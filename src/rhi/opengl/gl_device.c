@@ -39,7 +39,8 @@ static tb_rhi_result load_api(gl_device *d, tb_rhi_error *error)
     const tb_rhi_result result = tb_gl_context_bind(d->context, bindings, GL_ENTRIES, error);
     if (result == TB_RHI_OK)
     {
-#define TB_GL_PROC(returns, name, args) d->api.name = (returns(*) args)addresses[GL_ENTRY_##name];
+#define TB_GL_PROC(returns, name, args)                                                            \
+    d->api.name = (returns(TB_GL_CALL *) args)addresses[GL_ENTRY_##name];
 #include "gl_functions.inc"
 #undef TB_GL_PROC
     }

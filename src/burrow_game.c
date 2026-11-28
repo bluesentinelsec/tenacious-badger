@@ -81,6 +81,7 @@ typedef struct burrow_game
     bool developer;
     const char *switch_on_pause;
     bool recreate_on_pause;
+    tb_rhi_adapter_preference adapter;
     bool stage_scene_on_pause;
     bool lose_device_on_pause;
     /* The menus, and what they are made with; NULL menus where they could
@@ -403,7 +404,7 @@ static bool burrow_switch_paused(burrow_game *game, const burrow_capture *refere
                             game->switch_on_pause);
         return false;
     }
-    tb_rhi_device_options options = {0};
+    tb_rhi_device_options options = {.adapter = game->adapter};
     tb_engine_settings_device_options(game->engine, &options);
     options.backend = (tb_rhi_backend)index;
     if (tb_renderer_switch_device(game->renderer, &options, game->content, error) != TB_RHI_OK)
@@ -448,7 +449,7 @@ static bool burrow_reset_paused_device(burrow_game *game, const burrow_capture *
     {
         tb_rhi_device_info info = {0};
         tb_rhi_device_info_of(device, &info);
-        tb_rhi_device_options options = {0};
+        tb_rhi_device_options options = {.adapter = game->adapter};
         tb_engine_settings_device_options(game->engine, &options);
         options.backend = info.backend;
         options.bindless_resources = info.bindless_resources;
@@ -640,6 +641,7 @@ static burrow_menus_options burrow_menus_options_of(burrow_game *game)
 {
     return (burrow_menus_options){.content = game->content,
                                   .renderer = game->renderer,
+                                  .adapter = game->adapter,
                                   .catalog = game->catalog,
                                   .settings = game->loaded->settings,
                                   .engine = game->engine,
@@ -745,6 +747,7 @@ static int burrow_open_renderer(burrow_game *game)
     tb_rhi_result made = TB_RHI_OK;
 
     options.window = game->window;
+    options.device.adapter = game->adapter;
     /* Compare the same quality tier on both sides of a diagnostic switch,
      * including when one driver rasterizes on the CPU. */
     if (game->switch_on_pause != NULL)
@@ -839,6 +842,7 @@ int burrow_play(const burrow_settings *loaded, const burrow_play_options *option
     game->player = burrow_player_spawn(game->room->spawn, game->room->spawn_yaw);
     game->status = EXIT_SUCCESS;
     game->developer = options->developer;
+    game->adapter = options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE;
     game->switch_on_pause = options->switch_on_pause;
     game->recreate_on_pause = options->switch_on_pause != NULL || options->recreate_on_pause ||
                               options->lose_device_on_pause || options->stage_scene_on_pause;

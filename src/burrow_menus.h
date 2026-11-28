@@ -46,11 +46,12 @@
  * them. */
 typedef struct burrow_menus_options
 {
-    tb_renderer *renderer;            /* Optional live renderer for the graphics options. */
-    tb_vfs *content;                  /* Required: where the files are read. */
-    const tb_font_catalog *catalog;   /* Required: the menus' fonts. */
-    tb_settings *settings;            /* Required: what the options edit. */
-    const tb_engine_settings *engine; /* Required: the same, by field. */
+    tb_rhi_adapter_preference adapter; /* Retained when applying a renderer change. */
+    tb_renderer *renderer;             /* Optional live renderer for the graphics options. */
+    tb_vfs *content;                   /* Required: where the files are read. */
+    const tb_font_catalog *catalog;    /* Required: the menus' fonts. */
+    tb_settings *settings;             /* Required: what the options edit. */
+    const tb_engine_settings *engine;  /* Required: the same, by field. */
     /* The player's settings file, which Apply saves; NULL saves nothing. */
     const char *player_path;
     /* The game theme the menus are drawn by; NULL for the GUI's default,

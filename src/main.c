@@ -31,6 +31,7 @@ static bool burrow_lose_device_on_pause = false;
 static const char *burrow_switch_on_pause = NULL;
 static bool burrow_stage_scene_on_pause = false;
 static bool burrow_headless = false;
+static bool burrow_software = false;
 static const char *burrow_settings_file = NULL;
 static const char *burrow_values[BURROW_MOST_VALUES] = {0};
 static size_t burrow_value_count = 0;
@@ -76,6 +77,7 @@ static int burrow_run(const tb_cli_outcome *outcome, void *context)
         return status;
     }
     const burrow_play_options options = {.headless = burrow_headless,
+                                         .software = burrow_software,
                                          .developer = burrow_mode == 0,
                                          .navigate = burrow_navigation,
                                          .switch_on_pause = burrow_switch_on_pause,
@@ -189,6 +191,9 @@ static const tb_cli_option burrow_options[] = {
      .name = "FILE",
      .text = &burrow_settings_file,
      .help = "Use this settings file in place of the player's usual one."},
+    {.long_name = "software",
+     .flag = &burrow_software,
+     .help = "Request a software graphics adapter, including when switching renderers."},
     {.long_name = "headless",
      .flag = &burrow_headless,
      .help = "Play without a window, as a server or a test does; --frames=N stops it after "

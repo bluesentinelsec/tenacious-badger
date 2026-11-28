@@ -99,8 +99,7 @@ def verify_shader_libraries(folder, metadata, system):
         require('d3d11.tbsl' in libraries, 'The build wrote no D3D11 shader library')
     if system == 'Darwin':
         require('metal.tbsl' in libraries, 'The build wrote no Metal shader library')
-    if system in ('Darwin', 'Linux'):
-        require('opengl.tbsl' in libraries, 'The build wrote no OpenGL shader library')
+    require('opengl.tbsl' in libraries, 'The build wrote no OpenGL shader library')
     for name in libraries:
         library = shader_directory(folder, system) / name
         require(library.is_file(), f'Missing shader library: {name}')

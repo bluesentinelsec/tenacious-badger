@@ -303,11 +303,12 @@ static void tb_win32_read_size(tb_window *window)
 
 static DWORD tb_win32_windowed_style(const tb_window_options *options)
 {
+    const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
     if (options->fixed_size)
     {
-        return WS_OVERLAPPEDWINDOW & ~(DWORD)(WS_THICKFRAME | WS_MAXIMIZEBOX);
+        return style & ~(DWORD)(WS_THICKFRAME | WS_MAXIMIZEBOX);
     }
-    return WS_OVERLAPPEDWINDOW;
+    return style;
 }
 
 /* Give back the mode a fullscreen window set on its monitor. */
@@ -362,7 +363,7 @@ static void tb_win32_cover(HWND handle, const wchar_t *device, HWND after)
     DEVMODEW mode = {.dmSize = sizeof(DEVMODEW)};
 
     (void)EnumDisplaySettingsW(device, ENUM_CURRENT_SETTINGS, &mode);
-    (void)SetWindowLongPtrW(handle, GWL_STYLE, (LONG_PTR)(WS_POPUP | WS_VISIBLE));
+    (void)SetWindowLongPtrW(handle, GWL_STYLE, (LONG_PTR)(WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN));
     (void)SetWindowPos(handle, after, mode.dmPosition.x, mode.dmPosition.y, (int)mode.dmPelsWidth,
                        (int)mode.dmPelsHeight, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 }

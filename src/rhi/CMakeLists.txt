@@ -13,6 +13,7 @@ tb_select_platform_adapter("${CMAKE_SYSTEM_NAME}" "${TB_USE_DEFAULT_PLATFORM_ADA
 list(APPEND TB_RHI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${tb_rhi_platform}/rhi_backends.c")
 if(tb_rhi_platform STREQUAL "win32")
     list(APPEND TB_RHI_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/win32/gl_context.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_commands.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_device.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_guids.c"
@@ -37,7 +38,7 @@ if(tb_rhi_platform STREQUAL "linux")
     list(APPEND TB_RHI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/linux/gl_context.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/linux/gl_egl.c" "${CMAKE_CURRENT_SOURCE_DIR}/linux/gl_glx.c")
 endif()
-if(tb_rhi_platform STREQUAL "linux" OR tb_rhi_platform STREQUAL "macos")
+if(tb_rhi_platform MATCHES "^(win32|linux|macos)$")
     list(APPEND TB_RHI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_device.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_commands.c")
 endif()

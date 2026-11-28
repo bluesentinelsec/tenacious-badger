@@ -249,7 +249,7 @@ library again; shaders that did not change come from the cache.
 
 | Platform | Libraries |
 | --- | --- |
-| Windows | `d3d12.tbsl`, through DXC: the one in the Windows SDK, or beside `badger-shaderc`; and `d3d11.tbsl`, through D3DCompiler, part of Windows |
+| Windows | `d3d12.tbsl`, through DXC: the one in the Windows SDK, or beside `badger-shaderc`; and `d3d11.tbsl`, through D3DCompiler, part of Windows. OpenGL loads cooked GLSL from `opengl.tbsl`. |
 | macOS | `metal.tbsl` and `opengl.tbsl` in `Burrow.app/Contents/Resources/Shaders/`. The Metal and OpenGL drivers compile the cooked MSL and GLSL respectively. |
 | Linux | OpenGL raster shaders in `Shaders/opengl.tbsl` |
 

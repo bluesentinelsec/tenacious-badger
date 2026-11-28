@@ -7,7 +7,7 @@
 
 typedef struct gl_api
 {
-#define TB_GL_PROC(result, name, args) result(*name) args;
+#define TB_GL_PROC(result, name, args) result(TB_GL_CALL *name) args;
 #include "gl_functions.inc"
 #undef TB_GL_PROC
 } gl_api;

@@ -15,6 +15,7 @@ set(TB_APP_ID "io.github.${TB_PUBLISHER}.burrow")
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 if(WIN32)
     enable_language(RC)
+    add_compile_definitions("$<$<COMPILE_LANGUAGE:C>:TB_GL_CALL=__stdcall>")
 endif()
 
 set(CMAKE_C_STANDARD 17)

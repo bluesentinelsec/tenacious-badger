@@ -266,9 +266,13 @@ if(TB_BUILD_SHADERS)
     add_dependencies(tb_tests badger_shaders)
 endif()
 
-if(APPLE AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
     set_property(SOURCE shader/shader_library_msl_test.c APPEND PROPERTY COMPILE_DEFINITIONS
-        TB_TEST_BUILT_METAL_LIBRARY)
+        "TB_TEST_COOKED_GLSL=\"${PROJECT_BINARY_DIR}/bin/Shaders/opengl.tbsl\"")
+    if(APPLE)
+        set_property(SOURCE shader/shader_library_msl_test.c APPEND PROPERTY COMPILE_DEFINITIONS
+            "TB_TEST_COOKED_MSL=\"${PROJECT_BINARY_DIR}/bin/Shaders/metal.tbsl\"")
+    endif()
 endif()
 
 # Repeat the allocation contracts with the checking functions installed.
@@ -350,6 +354,9 @@ endif()
 # Input that a platform sends only to the window in front is handed to its
 # backend's handling directly.
 if(WIN32)
+    if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES rhi/gl_context_test.c rhi/gl_win32_test.c)
+    endif()
     list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/win32/random_fill_test.c
         platform/win32/window_raw_test.c
         platform/win32/gamepad_xinput_test.c platform/win32/gamepad_rawhid_test.c)
@@ -519,6 +526,12 @@ if(TARGET burrow)
             set_tests_properties("${test_name}" PROPERTIES SKIP_RETURN_CODE 77
                 ENVIRONMENT "MTL_DEBUG_LAYER=1" RESOURCE_LOCK burrow_metal_gpu TIMEOUT 210)
         endforeach()
+    endif()
+    if(WIN32 AND TB_BUILD_SANDBOX AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        add_test(NAME burrow.opengl_wgl COMMAND Python3::Interpreter
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_gl_play_test.py" "$<TARGET_FILE:burrow>"
+            "$<TARGET_FILE:badger-sandbox>")
+        set_tests_properties(burrow.opengl_wgl PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_BUILD_SANDBOX AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         foreach(transport IN ITEMS wayland x11 glx)
