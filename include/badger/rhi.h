@@ -225,6 +225,10 @@ typedef struct tb_rhi_device_options
      * category "rhi"; NULL drops them. Borrowed until the device is
      * destroyed. */
     struct tb_log *log;
+    /** Optional window identifying the native display to present on. Set this
+     * when creating a presenting device. Its window system outlives the device.
+     * NULL permits offscreen rendering. */
+    struct tb_window *presentation_window;
 } tb_rhi_device_options;
 
 /** @brief Features a device may have, as bits of tb_rhi_device_info::features. */

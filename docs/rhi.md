@@ -24,8 +24,26 @@ if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_AUTO
 | `d3d12` | Windows. Direct3D 12 through its COM C bindings, with `d3d12.dll` and `dxgi.dll` loaded at run time. Bindless where the device has Shader Model 6.6 and resource binding tier 3; the debug layer, its messages written to the log, with validation; flip-model swap chains that tear without vsync where the system allows, and show their images unscaled, so that a window dragged larger never stretches the last frame. Tested on WARP. |
 | `d3d11` | Windows, for GPUs and drivers without D3D12. Direct3D 11 through its COM C bindings, with `d3d11.dll` and `dxgi.dll` loaded at run time, at feature level 11_0 or 11_1. It imitates the explicit model (see [D3D11](#d3d11-what-it-imitates)): its own command lists, replayed when they are submitted; bindless resources for heap indices the same for a whole draw; constants copied into constant buffers of its own. Flip-model swap chains as D3D12's; the debug layer, its messages written to the log, where it is installed. Tested on WARP. |
 | `metal` | macOS. Draws and presents Burrow using the bundled Metal shaders. See [Metal on macOS](#metal-on-macos). |
-| `opengl` | macOS 4.1 core raster device with Cocoa presentation and cooked GLSL shaders. |
+| `opengl` | Native raster device on Linux (Wayland and X11) and macOS (Cocoa), using cooked GLSL shaders. |
 | `vulkan`, `software` | Planned. |
+
+### OpenGL on Linux
+
+Burrow selects OpenGL with `--renderer=opengl` or `auto`. It uses desktop EGL on
+Wayland and X11, with GLX as the X11 fallback. For driver diagnosis set
+`TB_OPENGL_X11=egl` or `TB_OPENGL_X11=glx` to force one X11 transport.
+The driver must supply OpenGL 4.1 or newer. A 4.6 driver runs the same GLSL
+410 raster pipeline. Compute-based skinning and mip generation use their
+CPU implementations. The Linux game carries `Shaders/opengl.tbsl`.
+
+RHI clients set `presentation_window` when creating a device for a native
+window. The window system owns the display connection and must outlive the
+device. Offscreen devices can use surfaceless EGL. A replacement device can
+stage resources before acquiring the existing window. Each context restores
+the previous native binding on exit. The adapter loads versioned system
+libraries at runtime, including `libwayland-egl.so.1` for Wayland drawables.
+GLX uses swap control where the server advertises it; otherwise the server
+controls presentation pacing.
 
 ### OpenGL on macOS
 
@@ -90,7 +108,7 @@ platform's order:
 | Platform | Order of preference | Written |
 | --- | --- | --- |
 | Windows | D3D12, D3D11, Vulkan, OpenGL, software | D3D12, D3D11 |
-| Linux and the Steam Deck | Vulkan, OpenGL, software | none yet |
+| Linux and the Steam Deck | Vulkan, OpenGL, software | OpenGL |
 | macOS | Metal, OpenGL, software | Metal, OpenGL |
 | Any other | none | — |
 

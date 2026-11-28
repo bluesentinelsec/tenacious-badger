@@ -25,8 +25,6 @@ if(tb_rhi_platform STREQUAL "win32")
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d11/d3d11_swap_chain.c")
 elseif(tb_rhi_platform STREQUAL "macos")
     list(APPEND TB_RHI_SOURCES
-        "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_device.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_commands.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/macos/gl_context.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_pipeline.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_heaps.c"
@@ -34,6 +32,14 @@ elseif(tb_rhi_platform STREQUAL "macos")
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_device.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_resources.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_swap_chain.c")
+endif()
+if(tb_rhi_platform STREQUAL "linux")
+    list(APPEND TB_RHI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/linux/gl_context.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/linux/gl_egl.c" "${CMAKE_CURRENT_SOURCE_DIR}/linux/gl_glx.c")
+endif()
+if(tb_rhi_platform STREQUAL "linux" OR tb_rhi_platform STREQUAL "macos")
+    list(APPEND TB_RHI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_device.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_commands.c")
 endif()
 set(TB_RHI_SOURCES ${TB_RHI_SOURCES} CACHE INTERNAL "Render hardware interface sources")
 target_sources(badger PRIVATE ${TB_RHI_SOURCES})

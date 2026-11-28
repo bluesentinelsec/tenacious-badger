@@ -595,6 +595,7 @@ typedef struct tb_wl_window
     uint32_t height;
     int32_t scale;
     int32_t preferred_scale; /* From wl_surface.preferred_buffer_scale; 0 before one. */
+    bool rendering;          /* EGL owns the surface buffers. */
     bool configured;
     tb_wl_proxy *locked_pointer; /* In relative mouse mode. */
 } tb_wl_window;
@@ -1711,27 +1712,29 @@ static void tb_wl_present(tb_window *window)
     const int32_t scale = tb_wl_window_scale(window);
     const uint32_t pixel_width = record->width * (uint32_t)scale;
     const uint32_t pixel_height = record->height * (uint32_t)scale;
-    tb_wl_proxy *const buffer = tb_wl_black_buffer(window, pixel_width, pixel_height);
     const uint32_t version = native->wl.get_version(record->surface);
-
-    if (buffer == NULL)
-    {
-        /* coverage-off: see tb_wl_black_buffer() */
-        return;
-        /* coverage-on */
-    }
     record->scale = scale;
     if (version >= 3)
     {
         (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_SET_BUFFER_SCALE, NULL,
                                        version, 0, scale);
     }
+    tb_window_resized(window, pixel_width, pixel_height, (double)scale);
+    if (record->rendering)
+        return;
+    tb_wl_proxy *const buffer = tb_wl_black_buffer(window, pixel_width, pixel_height);
+    if (!buffer)
+        return;
     (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_ATTACH, NULL, version, 0, buffer,
                                    0, 0);
     (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_DAMAGE, NULL, version, 0, 0, 0,
                                    (int32_t)record->width, (int32_t)record->height);
     (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_COMMIT, NULL, version, 0);
-    tb_window_resized(window, pixel_width, pixel_height, (double)scale);
+}
+
+void tb_wl_rendering(tb_window *window, bool active)
+{
+    tb_wl_window_of(window)->rendering = active;
 }
 
 /* ---------------------------------------------------------------------------

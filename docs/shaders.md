@@ -44,7 +44,7 @@ and writes each backend's input from that:
 | D3D12 | HLSL | DXC to DXIL: the Windows SDK's `dxc` when building, `dxcompiler.dll` at run time |
 | D3D11 | HLSL, Shader Model 5, written from the compiler's own form | `D3DCompiler_47.dll`, part of Windows |
 | Vulkan | SPIR-V | the driver |
-| OpenGL | GLSL 4.10 core on macOS | the driver |
+| OpenGL | GLSL 4.10 core on Linux and macOS | the driver |
 | Metal | Metal Shading Language | the OS |
 | Software | the compiler's own form | the software renderer, on the CPU |
 

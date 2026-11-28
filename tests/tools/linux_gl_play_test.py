@@ -1,0 +1,29 @@
+"""Draw a known checkerboard and resume the cooked game on one Linux window system."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def main():
+    transport, burrow, sandbox = sys.argv[1:]
+    env = os.environ.copy()
+    if transport == 'wayland':
+        if not env.get('WAYLAND_DISPLAY'):
+            return 77
+        env.pop('DISPLAY', None)
+    else:
+        if not env.get('DISPLAY'):
+            return 77
+        # An unset WAYLAND_DISPLAY would still open the default wayland-0 socket.
+        env['WAYLAND_DISPLAY'] = 'badger-no-wayland-display'
+        env['TB_OPENGL_X11'] = 'glx' if transport == 'glx' else 'egl'
+    test = Path(__file__).with_name('metal_play_test.py')
+    for args in [('sandbox', sandbox, 'opengl'),
+                 ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'opengl')]:
+        subprocess.run([sys.executable, test, *args], env=env, check=True)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

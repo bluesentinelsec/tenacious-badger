@@ -7,17 +7,26 @@
 #include "badger/rhi.h"
 
 typedef struct tb_gl_context tb_gl_context;
+typedef struct tb_gl_current
+{
+    void *context, *display;
+    uintptr_t draw, read;
+    unsigned api;
+} tb_gl_current;
 
 /* Open an offscreen core context without changing the thread's current context. */
-tb_rhi_result tb_gl_context_open(tb_gl_context **context, tb_rhi_error *error);
+tb_rhi_result tb_gl_context_open(struct tb_window *window, tb_gl_context **context,
+                                 tb_rhi_error *error);
 /* Whether the current native renderer rasterizes on the CPU. */
 bool tb_gl_context_is_software(tb_gl_context *context);
 void tb_gl_context_close(tb_gl_context *context);
 
 /* Save and restore the caller's current context. Scopes must be nested on the
  * same thread. The caller owns the saved native context for the scope. */
-tb_rhi_result tb_gl_context_enter(tb_gl_context *context, void **previous, tb_rhi_error *error);
-tb_rhi_result tb_gl_context_leave(tb_gl_context *context, void *previous, tb_rhi_error *error);
+tb_rhi_result tb_gl_context_enter(tb_gl_context *context, tb_gl_current *previous,
+                                  tb_rhi_error *error);
+tb_rhi_result tb_gl_context_leave(tb_gl_context *context, const tb_gl_current *previous,
+                                  tb_rhi_error *error);
 
 /* Presentation-thread operations. The caller keeps the window alive until
  * detach or close, and calls update after the backing size changes. */
