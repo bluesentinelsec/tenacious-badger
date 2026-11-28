@@ -359,6 +359,21 @@ TB_API tb_rhi_result tb_renderer_stage_resources(tb_renderer *renderer,
                                                  const struct tb_shader_library *library,
                                                  tb_rhi_device **staged, tb_rhi_error *error);
 
+/**
+ * @brief Switch devices between frames, preserving renderer-owned scene handles and indices.
+ * @param renderer Active presenting renderer. Release extra swap chains and caller-owned raw
+ * resources first. Reacquire the device and render graph after success.
+ * @param options Explicit destination backend and adapter.
+ * @param shaders VFS containing the destination's cooked shader library.
+ * @param error Optional diagnostic for allocation, shader lookup, upload or window attachment.
+ * @return #TB_RHI_OK once the new device owns the window. A failed switch keeps the old
+ * device and scene. If its window is temporarily unavailable, begin_frame retries attachment.
+ * @par Threading Stage-owned. Call on the presentation thread with exclusive device access.
+ */
+TB_API tb_rhi_result tb_renderer_switch_device(tb_renderer *renderer,
+                                               const tb_rhi_device_options *options,
+                                               struct tb_vfs *shaders, tb_rhi_error *error);
+
 /** @brief The renderer's device, for what draws through the RHI itself. */
 TB_API tb_rhi_device *tb_renderer_device(tb_renderer *renderer);
 

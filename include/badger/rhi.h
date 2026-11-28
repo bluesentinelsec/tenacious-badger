@@ -774,6 +774,10 @@ TB_API void tb_rhi_device_info_of(const tb_rhi_device *device, tb_rhi_device_inf
  */
 TB_API const char *tb_rhi_backend_name(tb_rhi_backend backend);
 
+/** @brief Whether this build contains the named backend. Automatic selection is not a backend.
+ * @par Threading Thread-safe. Runtime device capabilities are queried upon creation. */
+TB_API bool tb_rhi_backend_implemented(tb_rhi_backend backend);
+
 /**
  * @brief The name of a result: "TB_RHI_OK".
  * @return A static string; "unknown" for a value out of range.

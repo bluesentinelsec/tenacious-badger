@@ -79,6 +79,7 @@ typedef struct burrow_game
     uint64_t vsync_version; /* Of display.vsync, when the renderer last took it. */
     int status;
     bool developer;
+    const char *switch_on_pause;
     bool recreate_on_pause;
     bool stage_scene_on_pause;
     bool lose_device_on_pause;
@@ -348,6 +349,37 @@ static bool burrow_capture_hash(burrow_game *game, uint64_t *hash)
 static bool burrow_reset_paused_device(burrow_game *game, tb_rhi_error *error)
 {
     tb_rhi_device *const device = tb_renderer_device(game->renderer);
+    if (game->switch_on_pause != NULL)
+    {
+        tb_rhi_device_info info = {0};
+        tb_rhi_device_info_of(device, &info);
+        tb_rhi_device_options options = {0};
+        tb_engine_settings_device_options(game->engine, &options);
+        tb_rhi_backend backend = TB_RHI_BACKEND_NULL;
+        for (unsigned i = 1; i < TB_RHI_BACKEND_COUNT; i++)
+        {
+            if (tb_str_equal(game->switch_on_pause, tb_rhi_backend_name((tb_rhi_backend)i)))
+            {
+                backend = (tb_rhi_backend)i;
+                break;
+            }
+        }
+        options.backend = backend;
+        if (tb_renderer_switch_device(game->renderer, &options, game->content, error) != TB_RHI_OK)
+        {
+            return false;
+        }
+        uint64_t middle = 0;
+        if (!burrow_capture_hash(game, &middle))
+        {
+            return false;
+        }
+        (void)tb_fmt_print("burrow: drew paused scene with %s, frame %016" PRIx64 "\n",
+                           tb_rhi_backend_name(backend), middle);
+        options.backend = info.backend;
+        return tb_renderer_switch_device(game->renderer, &options, game->content, error) ==
+               TB_RHI_OK;
+    }
     if (game->stage_scene_on_pause)
     {
         tb_rhi_device_info info = {0};
@@ -409,7 +441,8 @@ static void burrow_frame(void *context, const tb_game_time *time)
             burrow_capture_hash(game, &after))
         {
             (void)tb_fmt_print("burrow: %s; paused frame %016" PRIx64 " -> %016" PRIx64 "\n",
-                               game->stage_scene_on_pause
+                               game->switch_on_pause != NULL ? "switched graphics device and back"
+                               : game->stage_scene_on_pause
                                    ? "staged scene resources on a second device"
                                    : "recreated graphics device",
                                before, after);
@@ -718,8 +751,9 @@ int burrow_play(const burrow_settings *loaded, const burrow_play_options *option
     game->player = burrow_player_spawn(game->room->spawn, game->room->spawn_yaw);
     game->status = EXIT_SUCCESS;
     game->developer = options->developer;
-    game->recreate_on_pause = options->recreate_on_pause || options->lose_device_on_pause ||
-                              options->stage_scene_on_pause;
+    game->switch_on_pause = options->switch_on_pause;
+    game->recreate_on_pause = options->switch_on_pause != NULL || options->recreate_on_pause ||
+                              options->lose_device_on_pause || options->stage_scene_on_pause;
     game->stage_scene_on_pause = options->stage_scene_on_pause;
     game->lose_device_on_pause = options->lose_device_on_pause;
     game->screen = BURROW_SCREEN_PLAYING;

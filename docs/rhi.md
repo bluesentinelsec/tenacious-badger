@@ -48,6 +48,20 @@ presented in the game window and cooked GLSL from the engine's HLSL. The
 macOS 4.1 target needs raster-compatible paths for operations that currently
 use compute, including material mip generation during device staging.
 
+At a frame boundary, `tb_renderer_switch_device()` opens an explicitly named
+destination, restores scene assets from their CPU descriptions, and rebuilds each
+active pipeline from the destination's cooked shader library. It releases the
+source swap chain only after staging succeeds. If the destination cannot attach,
+the source reacquires the window and can draw the same scene again. A successful
+switch starts fresh frame submissions, glyph uploads and temporal history.
+Renderer-owned meshes, materials, images and lights keep their game handles.
+Callers release extra swap chains and raw resources before switching and reacquire
+the borrowed device and graph afterward.
+
+Burrow's `--switch-renderer-on-pause=NAME` exercises both directions on the
+same window. It draws the paused scene on the destination, prints its frame
+hash, switches back, checks the original frame hash, and can resume play.
+
 ## Choosing a backend
 
 The `graphics.renderer` setting names the backend, or `auto`

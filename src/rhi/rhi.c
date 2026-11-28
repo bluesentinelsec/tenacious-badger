@@ -591,6 +591,12 @@ tb_rhi_result tb_rhi_device_create_from(const tb_rhi_backend_list *list,
     return result;
 }
 
+bool tb_rhi_backend_implemented(tb_rhi_backend backend)
+{
+    const tb_rhi_backend_entry *const entry = tb_rhi_entry_of(tb_rhi_platform_backends(), backend);
+    return backend == TB_RHI_BACKEND_NULL || (entry != NULL && entry->table != NULL);
+}
+
 tb_rhi_result tb_rhi_device_create(const tb_rhi_device_options *options, tb_rhi_device **device,
                                    tb_rhi_error *error)
 {
