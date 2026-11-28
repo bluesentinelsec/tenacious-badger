@@ -23,9 +23,10 @@ void tb_metal_device_destroy(void *state)
     tb_free(d);
 }
 
-tb_rhi_result tb_metal_device_create(const tb_rhi_device_options *options, void **state,
-                                     tb_rhi_device_info *info, tb_rhi_error *error)
+tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_device_options *options,
+                                     void **state, tb_rhi_device_info *info, tb_rhi_error *error)
 {
+    (void)window;
     if (options->adapter == TB_RHI_ADAPTER_SOFTWARE)
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "Metal requires a hardware GPU");
@@ -131,7 +132,7 @@ static tb_rhi_result metal_replacement(void *original, const tb_rhi_device_info 
     tb_rhi_device_info fresh_info = *info;
     void *state = NULL;
     const tb_rhi_result opened =
-        tb_metal_device_create(&(tb_rhi_device_options){0}, &state, &fresh_info, error);
+        tb_metal_device_create(NULL, &(tb_rhi_device_options){0}, &state, &fresh_info, error);
     if (state == NULL)
     {
         return opened;

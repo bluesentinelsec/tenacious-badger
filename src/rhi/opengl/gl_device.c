@@ -46,11 +46,11 @@ static tb_rhi_result load_api(gl_device *d, tb_rhi_error *error)
     return result;
 }
 
-static tb_rhi_result device_create(const tb_rhi_device_options *options, void **state,
-                                   tb_rhi_device_info *info, tb_rhi_error *error)
+static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device_options *options,
+                                   void **state, tb_rhi_device_info *info, tb_rhi_error *error)
 {
     gl_device *const d = TB_NEW(gl_device);
-    tb_rhi_result result = tb_gl_context_open(options->presentation_window, &d->context, error);
+    tb_rhi_result result = tb_gl_context_open(window, &d->context, error);
     if (result == TB_RHI_OK)
     {
         result = load_api(d, error);

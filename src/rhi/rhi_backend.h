@@ -109,8 +109,8 @@ typedef struct tb_rhi_backend_table
     tb_rhi_backend backend;
 
     /* The device. info arrives with the options' bindless sizes filled in. */
-    tb_rhi_result (*device_create)(const tb_rhi_device_options *options, void **state,
-                                   tb_rhi_device_info *info, tb_rhi_error *error);
+    tb_rhi_result (*device_create)(struct tb_window *window, const tb_rhi_device_options *options,
+                                   void **state, tb_rhi_device_info *info, tb_rhi_error *error);
     void (*device_destroy)(void *state);
     /* Optional pair: open an independent state compatible with the old swap
      * chains and fence timeline, then finish copying before returning. */
@@ -223,12 +223,12 @@ const tb_rhi_backend_list *tb_rhi_platform_backends(void);
 
 /* Make a device as tb_rhi_device_create() does, from a given list of
  * backends in place of the platform's: for tests of the choice itself. */
-tb_rhi_result tb_rhi_device_create_from(const tb_rhi_backend_list *list,
+tb_rhi_result tb_rhi_device_create_from(const tb_rhi_backend_list *list, struct tb_window *window,
                                         const tb_rhi_device_options *options,
                                         tb_rhi_device **device, tb_rhi_error *error);
 
 /* Make a device on a given table, for tests of the device itself. */
-tb_rhi_result tb_rhi_device_create_on(const tb_rhi_backend_table *table,
+tb_rhi_result tb_rhi_device_create_on(const tb_rhi_backend_table *table, struct tb_window *window,
                                       const tb_rhi_device_options *options, tb_rhi_device **device,
                                       tb_rhi_error *error);
 

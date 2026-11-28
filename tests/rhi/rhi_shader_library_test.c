@@ -8,8 +8,9 @@ static tb_rhi_device *open_device(tb_rhi_backend_table *table, tb_rhi_backend ba
     tb_rhi_device *device = NULL;
     *table = tb_rhi_null_backend;
     table->backend = backend;
-    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_on(table, &(tb_rhi_device_options){0}, &device, NULL),
-                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_device_create_on(table, NULL, &(tb_rhi_device_options){0}, &device, NULL), ==,
+        TB_RHI_OK);
     return device;
 }
 

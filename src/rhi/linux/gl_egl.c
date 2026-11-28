@@ -304,14 +304,18 @@ bool tb_linux_egl_open(tb_gl_context *ctx)
     {
         goto failed;
     }
-    const int attributes[] = {EGL_CONTEXT_MAJOR_VERSION,
-                              4,
-                              EGL_CONTEXT_MINOR_VERSION,
-                              1,
-                              EGL_CONTEXT_OPENGL_PROFILE_MASK,
-                              EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
-                              EGL_NONE};
-    e->context = e->CreateContext(e->display, e->config, NULL, attributes);
+    const int minor_versions[] = {6, 1};
+    for (size_t i = 0; i < sizeof(minor_versions) / sizeof(minor_versions[0]) && !e->context; i++)
+    {
+        const int attributes[] = {EGL_CONTEXT_MAJOR_VERSION,
+                                  4,
+                                  EGL_CONTEXT_MINOR_VERSION,
+                                  minor_versions[i],
+                                  EGL_CONTEXT_OPENGL_PROFILE_MASK,
+                                  EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
+                                  EGL_NONE};
+        e->context = e->CreateContext(e->display, e->config, NULL, attributes);
+    }
     if (!e->BindAPI(previous) || !e->context)
     {
         goto failed;

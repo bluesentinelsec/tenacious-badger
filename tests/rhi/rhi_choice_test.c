@@ -73,9 +73,10 @@ static void stop_listening(listener *opened)
 /* How often each made-up backend was asked for a device. */
 static size_t attempts[TB_RHI_BACKEND_COUNT];
 
-static tb_rhi_result refuse_device(const tb_rhi_device_options *options, void **state,
-                                   tb_rhi_device_info *info, tb_rhi_error *error)
+static tb_rhi_result refuse_device(struct tb_window *window, const tb_rhi_device_options *options,
+                                   void **state, tb_rhi_device_info *info, tb_rhi_error *error)
 {
+    (void)window;
     (void)options;
     (void)state;
     attempts[info->backend]++;
@@ -83,11 +84,11 @@ static tb_rhi_result refuse_device(const tb_rhi_device_options *options, void **
                        tb_rhi_backend_name(info->backend));
 }
 
-static tb_rhi_result make_device(const tb_rhi_device_options *options, void **state,
-                                 tb_rhi_device_info *info, tb_rhi_error *error)
+static tb_rhi_result make_device(struct tb_window *window, const tb_rhi_device_options *options,
+                                 void **state, tb_rhi_device_info *info, tb_rhi_error *error)
 {
     attempts[info->backend]++;
-    return tb_rhi_null_backend.device_create(options, state, info, error);
+    return tb_rhi_null_backend.device_create(window, options, state, info, error);
 }
 
 /* A backend of the null backend's objects that calls itself `backend`, and
@@ -145,8 +146,8 @@ TB_TEST(rhi_choice, auto_falls_back_in_order_and_says_why)
     make_testland(&platform, true);
     start_listening(&heard);
     const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_AUTOMATIC, .log = heard.log};
-    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_from(&platform.list, &options, &device, &error), ==,
-                         TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_from(&platform.list, NULL, &options, &device, &error),
+                         ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(backend_of(device), ==, TB_RHI_BACKEND_OPENGL);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(attempts[TB_RHI_BACKEND_D3D12], ==, 1);
@@ -171,8 +172,8 @@ TB_TEST(rhi_choice, auto_without_a_working_backend_is_unavailable)
     make_testland(&platform, false);
     start_listening(&heard);
     const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_AUTOMATIC, .log = heard.log};
-    TB_TEST_EXPECT_UINT(tb_rhi_device_create_from(&platform.list, &options, &device, &error), ==,
-                        TB_RHI_UNAVAILABLE);
+    TB_TEST_EXPECT_UINT(tb_rhi_device_create_from(&platform.list, NULL, &options, &device, &error),
+                        ==, TB_RHI_UNAVAILABLE);
     TB_TEST_EXPECT(device == NULL);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_RHI_UNAVAILABLE);
     TB_TEST_EXPECT_STRING(error.message, ==,
@@ -187,7 +188,7 @@ TB_TEST(rhi_choice, auto_without_a_working_backend_is_unavailable)
      * support; and without a log or an error, it says nothing. */
     const tb_rhi_backend_list empty = {"Nowhere", NULL, 0};
     const tb_rhi_device_options quiet = {.backend = TB_RHI_BACKEND_AUTOMATIC};
-    TB_TEST_EXPECT_UINT(tb_rhi_device_create_from(&empty, &quiet, &device, NULL), ==,
+    TB_TEST_EXPECT_UINT(tb_rhi_device_create_from(&empty, NULL, &quiet, &device, NULL), ==,
                         TB_RHI_UNAVAILABLE);
     TB_TEST_EXPECT(device == NULL);
 }
@@ -204,8 +205,8 @@ TB_TEST(rhi_choice, a_named_backend_is_the_only_one_tried)
     make_testland(&platform, true);
     start_listening(&heard);
     const tb_rhi_device_options opengl = {.backend = TB_RHI_BACKEND_OPENGL, .log = heard.log};
-    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_from(&platform.list, &opengl, &device, &error), ==,
-                         TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_from(&platform.list, NULL, &opengl, &device, &error),
+                         ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(backend_of(device), ==, TB_RHI_BACKEND_OPENGL);
     TB_TEST_EXPECT_UINT(attempts[TB_RHI_BACKEND_D3D12], ==, 0);
     TB_TEST_EXPECT_STRING(heard.heard.text, ==,
@@ -213,8 +214,8 @@ TB_TEST(rhi_choice, a_named_backend_is_the_only_one_tried)
     tb_rhi_device_destroy(device);
 
     const tb_rhi_device_options d3d12 = {.backend = TB_RHI_BACKEND_D3D12, .log = heard.log};
-    TB_TEST_EXPECT_UINT(tb_rhi_device_create_from(&platform.list, &d3d12, &device, &error), ==,
-                        TB_RHI_UNAVAILABLE);
+    TB_TEST_EXPECT_UINT(tb_rhi_device_create_from(&platform.list, NULL, &d3d12, &device, &error),
+                        ==, TB_RHI_UNAVAILABLE);
     TB_TEST_EXPECT(device == NULL);
     TB_TEST_EXPECT_STRING(error.message, ==, "d3d12: no GPU here");
     TB_TEST_EXPECT_UINT(attempts[TB_RHI_BACKEND_OPENGL], ==, 1);
@@ -230,7 +231,8 @@ TB_TEST(rhi_choice, every_platform_has_the_null_backend)
     const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_NULL};
     tb_rhi_device *device = NULL;
 
-    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_from(&empty, &options, &device, NULL), ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_from(&empty, NULL, &options, &device, NULL), ==,
+                         TB_RHI_OK);
     TB_TEST_EXPECT_UINT(backend_of(device), ==, TB_RHI_BACKEND_NULL);
     tb_rhi_device_destroy(device);
 }
@@ -248,7 +250,7 @@ static void create_named(void *context)
     const tb_rhi_device_options options = {.backend = choice->backend};
     tb_rhi_device *device = NULL;
 
-    (void)tb_rhi_device_create_from(choice->list, &options, &device, NULL);
+    (void)tb_rhi_device_create_from(choice->list, NULL, &options, &device, NULL);
     tb_rhi_device_destroy(device);
 }
 

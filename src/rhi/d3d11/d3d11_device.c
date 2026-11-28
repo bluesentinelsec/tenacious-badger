@@ -315,9 +315,11 @@ static tb_rhi_result tb_d3d11_constant_buffers(tb_d3d11_device *device, tb_rhi_e
 
 static void tb_d3d11_device_destroy(void *state);
 
-static tb_rhi_result tb_d3d11_device_create(const tb_rhi_device_options *options, void **state,
+static tb_rhi_result tb_d3d11_device_create(struct tb_window *window,
+                                            const tb_rhi_device_options *options, void **state,
                                             tb_rhi_device_info *info, tb_rhi_error *error)
 {
+    (void)window;
     tb_d3d11_device *device = tb_calloc(1, sizeof(*device));
     IDXGIFactory5 *factory5 = NULL;
     BOOL tearing = FALSE;

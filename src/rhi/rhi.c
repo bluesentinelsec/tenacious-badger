@@ -429,7 +429,7 @@ static void tb_rhi_retire(tb_rhi_device *device, tb_rhi_kind kind, uint32_t inde
  * Devices.
  * ------------------------------------------------------------------------- */
 
-tb_rhi_result tb_rhi_device_create_on(const tb_rhi_backend_table *table,
+tb_rhi_result tb_rhi_device_create_on(const tb_rhi_backend_table *table, struct tb_window *window,
                                       const tb_rhi_device_options *options, tb_rhi_device **device,
                                       tb_rhi_error *error)
 {
@@ -446,7 +446,7 @@ tb_rhi_result tb_rhi_device_create_on(const tb_rhi_backend_table *table,
         options->bindless_samplers == 0 ? TB_RHI_DEFAULT_SAMPLERS : options->bindless_samplers;
     TB_ASSERT_MSG(info.bindless_resources <= TB_RHI_MAX_RESOURCES, "too many bindless resources");
     TB_ASSERT_MSG(info.bindless_samplers <= TB_RHI_MAX_SAMPLERS, "too many bindless samplers");
-    result = table->device_create(options, &state, &info, error);
+    result = table->device_create(window, options, &state, &info, error);
     if (result != TB_RHI_OK)
     {
         return result;
@@ -511,11 +511,11 @@ static _Noreturn void tb_rhi_not_implemented(const tb_rhi_backend_list *list,
 }
 
 /* Make a device on a backend, saying in the log what came of it. */
-static tb_rhi_result tb_rhi_try(const tb_rhi_backend_table *table,
+static tb_rhi_result tb_rhi_try(const tb_rhi_backend_table *table, struct tb_window *window,
                                 const tb_rhi_device_options *options, tb_rhi_device **device,
                                 tb_rhi_error *error)
 {
-    const tb_rhi_result result = tb_rhi_device_create_on(table, options, device, error);
+    const tb_rhi_result result = tb_rhi_device_create_on(table, window, options, device, error);
 
     if (result == TB_RHI_OK)
     {
@@ -531,7 +531,7 @@ static tb_rhi_result tb_rhi_try(const tb_rhi_backend_table *table,
 
 /* `auto`: each backend of the list in turn, past any not written yet or
  * unavailable, saying why for each. Never the null backend. */
-static tb_rhi_result tb_rhi_choose(const tb_rhi_backend_list *list,
+static tb_rhi_result tb_rhi_choose(const tb_rhi_backend_list *list, struct tb_window *window,
                                    const tb_rhi_device_options *options, tb_rhi_device **device,
                                    tb_rhi_error *error)
 {
@@ -544,7 +544,7 @@ static tb_rhi_result tb_rhi_choose(const tb_rhi_backend_list *list,
                        tb_rhi_backend_name(entry->backend), list->platform);
             continue;
         }
-        if (tb_rhi_try(entry->table, options, device, error) == TB_RHI_OK)
+        if (tb_rhi_try(entry->table, window, options, device, error) == TB_RHI_OK)
         {
             return TB_RHI_OK;
         }
@@ -556,7 +556,7 @@ static tb_rhi_result tb_rhi_choose(const tb_rhi_backend_list *list,
                        list->platform);
 }
 
-tb_rhi_result tb_rhi_device_create_from(const tb_rhi_backend_list *list,
+tb_rhi_result tb_rhi_device_create_from(const tb_rhi_backend_list *list, struct tb_window *window,
                                         const tb_rhi_device_options *options,
                                         tb_rhi_device **device, tb_rhi_error *error)
 {
@@ -569,11 +569,11 @@ tb_rhi_result tb_rhi_device_create_from(const tb_rhi_backend_list *list,
     *device = NULL;
     if (options->backend == TB_RHI_BACKEND_AUTOMATIC)
     {
-        result = tb_rhi_choose(list, options, device, &attempt);
+        result = tb_rhi_choose(list, window, options, device, &attempt);
     }
     else if (options->backend == TB_RHI_BACKEND_NULL)
     {
-        result = tb_rhi_try(&tb_rhi_null_backend, options, device, &attempt);
+        result = tb_rhi_try(&tb_rhi_null_backend, window, options, device, &attempt);
     }
     else
     {
@@ -582,7 +582,7 @@ tb_rhi_result tb_rhi_device_create_from(const tb_rhi_backend_list *list,
         {
             tb_rhi_not_implemented(list, options, entry);
         }
-        result = tb_rhi_try(entry->table, options, device, &attempt);
+        result = tb_rhi_try(entry->table, window, options, device, &attempt);
     }
     if (error != NULL)
     {
@@ -600,7 +600,14 @@ bool tb_rhi_backend_implemented(tb_rhi_backend backend)
 tb_rhi_result tb_rhi_device_create(const tb_rhi_device_options *options, tb_rhi_device **device,
                                    tb_rhi_error *error)
 {
-    return tb_rhi_device_create_from(tb_rhi_platform_backends(), options, device, error);
+    return tb_rhi_device_create_for_window(NULL, options, device, error);
+}
+
+tb_rhi_result tb_rhi_device_create_for_window(struct tb_window *window,
+                                              const tb_rhi_device_options *options,
+                                              tb_rhi_device **device, tb_rhi_error *error)
+{
+    return tb_rhi_device_create_from(tb_rhi_platform_backends(), window, options, device, error);
 }
 
 void tb_rhi_device_destroy(tb_rhi_device *device)

@@ -225,10 +225,6 @@ typedef struct tb_rhi_device_options
      * category "rhi"; NULL drops them. Borrowed until the device is
      * destroyed. */
     struct tb_log *log;
-    /** Optional window identifying the native display to present on. Set this
-     * when creating a presenting device. Its window system outlives the device.
-     * NULL permits offscreen rendering. */
-    struct tb_window *presentation_window;
 } tb_rhi_device_options;
 
 /** @brief Features a device may have, as bits of tb_rhi_device_info::features. */
@@ -694,6 +690,20 @@ typedef struct tb_rhi_texture_copy
 TB_API tb_rhi_result tb_rhi_device_create(const tb_rhi_device_options *options,
                                           tb_rhi_device **device, tb_rhi_error *error);
 
+/**
+ * @brief Create a device on the native display of a presentation window.
+ * @param window Window identifying the display. Its window system must outlive
+ * the device. NULL selects an offscreen device as in tb_rhi_device_create().
+ * @param options Device options, as for tb_rhi_device_create().
+ * @param device Receives the device, or NULL on failure.
+ * @param error Optional diagnostic.
+ * @return The result of selecting and opening the requested backend.
+ * @par Threading Stage-owned: the window's thread when a window is supplied.
+ */
+TB_API tb_rhi_result tb_rhi_device_create_for_window(struct tb_window *window,
+                                                     const tb_rhi_device_options *options,
+                                                     tb_rhi_device **device, tb_rhi_error *error);
+
 /** @brief Live resources to allocate on another device under the same handles and heap indices.
  * Arrays are borrowed for the call. Each may be NULL at count zero. */
 typedef struct tb_rhi_resource_set
@@ -723,6 +733,22 @@ TB_API tb_rhi_result tb_rhi_device_stage_resources(tb_rhi_device *source,
                                                    const tb_rhi_device_options *options,
                                                    const tb_rhi_resource_set *resources,
                                                    tb_rhi_device **staged, tb_rhi_error *error);
+
+/**
+ * @brief Stage resources on the native display of a future presentation window.
+ * @param window Window identifying the destination display, as for
+ * tb_rhi_device_create_for_window().
+ * @param source Source device, externally synchronized between frames.
+ * @param options Destination device options.
+ * @param resources Live handles to reproduce, as for tb_rhi_device_stage_resources().
+ * @param staged Receives the independent destination, or NULL on failure.
+ * @param error Optional diagnostic.
+ * @return #TB_RHI_OK or a device or resource allocation error.
+ * @par Threading Stage-owned: the window's thread with exclusive access to the source.
+ */
+TB_API tb_rhi_result tb_rhi_device_stage_resources_for_window(
+    struct tb_window *window, tb_rhi_device *source, const tb_rhi_device_options *options,
+    const tb_rhi_resource_set *resources, tb_rhi_device **staged, tb_rhi_error *error);
 
 /**
  * @brief Destroy a device: wait for the GPU, then release everything.

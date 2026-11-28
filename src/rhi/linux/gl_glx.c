@@ -1,6 +1,6 @@
 /* GLX 1.3 fallback for X servers which cannot provide desktop EGL.
  * Keep an offscreen pbuffer for staging before the game window is attached.
- * Use the server's supported compatibility context, then verify GL 4.1. */
+ * Prefer a 4.6 core context and run the shared raster path down to 4.1. */
 #include "../../platform/linux/window_linux.h"
 #include "badger/memory.h"
 #include "badger/str.h"
@@ -19,6 +19,10 @@ enum
     GLX_WINDOW_BIT = 1,
     GLX_PBUFFER_BIT = 4,
     GLX_PBUFFER_WIDTH = 0x8041,
+    GLX_CONTEXT_MAJOR_VERSION_ARB = 0x2091,
+    GLX_CONTEXT_MINOR_VERSION_ARB = 0x2092,
+    GLX_CONTEXT_PROFILE_MASK_ARB = 0x9126,
+    GLX_CONTEXT_CORE_PROFILE_BIT_ARB = 1,
     GLX_PBUFFER_HEIGHT = 0x8040
 };
 #define GLX_ENTRIES(X)                                                                             \
@@ -124,6 +128,55 @@ static bool glx_swap(void *state)
 static const linux_gl_ops glx_ops = {glx_close,  glx_enter,  glx_leave,    glx_attach,
                                      glx_detach, glx_resize, glx_interval, glx_swap};
 
+static bool glx_extension(const char *extensions, const char *name)
+{
+    if (!extensions)
+    {
+        return false;
+    }
+    const size_t length = tb_str_length(name);
+    size_t at = 0;
+    while ((at = tb_str_find(extensions, at, TB_STR_END, name)) != TB_STR_NOT_FOUND)
+    {
+        if ((!at || extensions[at - 1] == ' ') &&
+            (extensions[at + length] == ' ' || !extensions[at + length]))
+        {
+            return true;
+        }
+        at += length;
+    }
+    return false;
+}
+
+static void *glx_context(glx_driver *x, const char *extensions)
+{
+    if (glx_extension(extensions, "GLX_ARB_create_context_profile"))
+    {
+        typedef void *(*create_context)(void *, void *, void *, int, const int *);
+        const create_context create = (create_context)x->GetProcAddressARB(
+            (const unsigned char *)"glXCreateContextAttribsARB");
+        const int minor_versions[] = {6, 1};
+        for (size_t i = 0; create && i < sizeof(minor_versions) / sizeof(minor_versions[0]); i++)
+        {
+            const int attributes[] = {GLX_CONTEXT_MAJOR_VERSION_ARB,
+                                      4,
+                                      GLX_CONTEXT_MINOR_VERSION_ARB,
+                                      minor_versions[i],
+                                      GLX_CONTEXT_PROFILE_MASK_ARB,
+                                      GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
+                                      0};
+            void *const context = create(x->display, x->config, NULL, 1, attributes);
+            if (context)
+            {
+                return context;
+            }
+        }
+    }
+    /* An older GLX transport can still expose modern desktop GL. The device
+     * verifies the actual version before loading the shared raster backend. */
+    return x->CreateNewContext(x->display, x->config, GLX_RGBA_TYPE, NULL, 1);
+}
+
 bool tb_linux_glx_open(tb_gl_context *ctx, tb_window *window)
 {
     glx_driver *const x = TB_NEW(glx_driver);
@@ -147,6 +200,7 @@ bool tb_linux_glx_open(tb_gl_context *ctx, tb_window *window)
     {
         goto failed;
     }
+    const char *const ext = x->QueryExtensionsString(x->display, screen);
     const int attributes[] = {GLX_DRAWABLE_TYPE,
                               GLX_WINDOW_BIT | GLX_PBUFFER_BIT,
                               GLX_RENDER_TYPE,
@@ -172,7 +226,7 @@ bool tb_linux_glx_open(tb_gl_context *ctx, tb_window *window)
             visual == (unsigned long)id)
         {
             x->config = configs[i];
-            x->context = x->CreateNewContext(x->display, configs[i], GLX_RGBA_TYPE, NULL, 1);
+            x->context = glx_context(x, ext);
             const int offscreen[] = {GLX_PBUFFER_WIDTH, 1, GLX_PBUFFER_HEIGHT, 1, 0};
             if (x->context)
             {
@@ -186,13 +240,12 @@ bool tb_linux_glx_open(tb_gl_context *ctx, tb_window *window)
     {
         goto failed;
     }
-    const char *const ext = x->QueryExtensionsString(x->display, screen);
-    if (ext && tb_str_find(ext, 0, TB_STR_END, "GLX_EXT_swap_control") != TB_STR_NOT_FOUND)
+    if (glx_extension(ext, "GLX_EXT_swap_control"))
     {
         x->swap_ext = (void (*)(void *, unsigned long, int))x->GetProcAddressARB(
             (const unsigned char *)"glXSwapIntervalEXT");
     }
-    if (ext && tb_str_find(ext, 0, TB_STR_END, "GLX_MESA_swap_control") != TB_STR_NOT_FOUND)
+    if (glx_extension(ext, "GLX_MESA_swap_control"))
     {
         x->swap_mesa =
             (int (*)(unsigned))x->GetProcAddressARB((const unsigned char *)"glXSwapIntervalMESA");

@@ -32,12 +32,11 @@ if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_AUTO
 Burrow selects OpenGL with `--renderer=opengl` or `auto`. It uses desktop EGL on
 Wayland and X11, with GLX as the X11 fallback. For driver diagnosis set
 `TB_OPENGL_X11=egl` or `TB_OPENGL_X11=glx` to force one X11 transport.
-The driver must supply OpenGL 4.1 or newer. A 4.6 driver runs the same GLSL
+The adapter requests OpenGL 4.6 first, then the 4.1 raster baseline. Both run the same GLSL
 410 raster pipeline. Compute-based skinning and mip generation use their
 CPU implementations. The Linux game carries `Shaders/opengl.tbsl`.
 
-RHI clients set `presentation_window` when creating a device for a native
-window. The window system owns the display connection and must outlive the
+RHI clients use `tb_rhi_device_create_for_window()` to create a presenting device. The window system owns the display connection and must outlive the
 device. Offscreen devices can use surfaceless EGL. A replacement device can
 stage resources before acquiring the existing window. Each context restores
 the previous native binding on exit. The adapter loads versioned system
