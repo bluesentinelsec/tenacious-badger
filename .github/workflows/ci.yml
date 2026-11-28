@@ -83,6 +83,19 @@ jobs:
       - name: Package, extract, and launch the native desktop export
         if: matrix.build_type == 'Release' && matrix.toolchain != 'linux-clang'
         run: python3 tools/package_desktop.py --build build/ci --output dist
+      - name: Start virtual displays for the exported Linux game
+        if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
+        run: bash .github/scripts/linux-render-displays.sh
+      - name: Play the extracted Linux game on EGL and GLX
+        if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
+        run: |
+          mkdir -p "$RUNNER_TEMP/linux-export"
+          tar -xzf dist/*-linux-*.tar.gz -C "$RUNNER_TEMP/linux-export"
+          for game in "$RUNNER_TEMP"/linux-export/*/burrow; do
+            for transport in wayland x11 glx; do
+              python3 tests/tools/linux_gl_play_test.py "$transport" "$game" "$GITHUB_WORKSPACE/build/ci/bin/badger-sandbox"
+            done
+          done
       - name: Package and externally invoke the dynamic/static SDK
         if: matrix.toolchain != 'linux-clang'
         run: python3 tools/package_sdk.py --build build/ci --prefix stage/sdk --configuration ${{ matrix.build_type }} --output dist
@@ -300,18 +313,7 @@ jobs:
       # socket.
       - name: Start an X server and a Wayland compositor for the window tests
         if: matrix.platform == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends xvfb weston
-          Xvfb :99 -screen 0 1920x1080x24 &
-          runtime="$(mktemp -d)"
-          chmod 700 "$runtime"
-          XDG_RUNTIME_DIR="$runtime" weston --backend=headless --socket=wayland-tb \
-            --width=1920 --height=1080 &
-          sleep 3
-          echo "DISPLAY=:99" >> "$GITHUB_ENV"
-          echo "XDG_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
-          echo "WAYLAND_DISPLAY=wayland-tb" >> "$GITHUB_ENV"
+        run: bash .github/scripts/linux-render-displays.sh
       - name: Run every test
         run: ctest --test-dir build/coverage --output-on-failure --timeout 120 --no-tests=error
       - name: Require 80 percent of the lines of every engine source to be run

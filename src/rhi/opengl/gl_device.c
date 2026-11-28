@@ -17,7 +17,7 @@ void tb_gl_enter(gl_device *d)
 }
 void tb_gl_leave(gl_device *d)
 {
-    const tb_rhi_result left = tb_gl_context_leave(d->context, d->previous, NULL);
+    const tb_rhi_result left = tb_gl_context_leave(d->context, &d->previous, NULL);
     TB_ASSERT_MSG(left == TB_RHI_OK, "could not restore the previous OpenGL context");
     tb_mutex_unlock(&d->lock);
 }
@@ -25,36 +25,32 @@ static tb_rhi_result load_api(gl_device *d, tb_rhi_error *error)
 {
     enum
     {
-#define TB_GL_PROC(type, name) GL_ENTRY_##name,
+#define TB_GL_PROC(returns, name, args) GL_ENTRY_##name,
 #include "gl_functions.inc"
 #undef TB_GL_PROC
         GL_ENTRIES
     };
     tb_library_function addresses[GL_ENTRIES] = {0};
     const tb_library_binding bindings[] = {
-#define TB_GL_PROC(type, name) {"gl" #name, &addresses[GL_ENTRY_##name], true},
+#define TB_GL_PROC(returns, name, args) {"gl" #name, &addresses[GL_ENTRY_##name], true},
 #include "gl_functions.inc"
 #undef TB_GL_PROC
     };
     const tb_rhi_result result = tb_gl_context_bind(d->context, bindings, GL_ENTRIES, error);
     if (result == TB_RHI_OK)
     {
-#define TB_GL_PROC(type, name) d->api.name = (type)addresses[GL_ENTRY_##name];
+#define TB_GL_PROC(returns, name, args) d->api.name = (returns(*) args)addresses[GL_ENTRY_##name];
 #include "gl_functions.inc"
 #undef TB_GL_PROC
     }
     return result;
 }
 
-static tb_rhi_result device_create(const tb_rhi_device_options *options, void **state,
-                                   tb_rhi_device_info *info, tb_rhi_error *error)
+static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device_options *options,
+                                   void **state, tb_rhi_device_info *info, tb_rhi_error *error)
 {
-    if (options->adapter == TB_RHI_ADAPTER_SOFTWARE)
-    {
-        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL needs a native core-profile GPU");
-    }
     gl_device *const d = TB_NEW(gl_device);
-    tb_rhi_result result = tb_gl_context_open(&d->context, error);
+    tb_rhi_result result = tb_gl_context_open(window, &d->context, error);
     if (result == TB_RHI_OK)
     {
         result = load_api(d, error);
@@ -65,16 +61,23 @@ static tb_rhi_result device_create(const tb_rhi_device_options *options, void **
         tb_free(d);
         return result;
     }
-    d->log = options->log;
-    d->view_count = info->bindless_resources;
-    d->sampler_count = info->bindless_samplers;
-    d->views = tb_calloc(d->view_count, sizeof(*d->views));
-    d->samplers = tb_calloc(d->sampler_count, sizeof(*d->samplers));
     tb_gl_enter(d);
     gl_api *const g = &d->api;
     GLint maximum = 0;
     g->GetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum);
     info->software = tb_gl_context_is_software(d->context);
+    if (options->adapter == TB_RHI_ADAPTER_SOFTWARE && !info->software)
+    {
+        tb_gl_leave(d);
+        tb_gl_context_close(d->context);
+        tb_free(d);
+        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL did not provide a software adapter");
+    }
+    d->log = options->log;
+    d->view_count = info->bindless_resources;
+    d->sampler_count = info->bindless_samplers;
+    d->views = tb_calloc(d->view_count, sizeof(*d->views));
+    d->samplers = tb_calloc(d->sampler_count, sizeof(*d->samplers));
     info->max_texture_size = (uint32_t)maximum;
     info->features = TB_RHI_FEATURE_HEAP_INDICES | TB_RHI_FEATURE_RASTER_ONLY;
     (void)tb_fmt_buffer(info->adapter, sizeof(info->adapter), "%s",
@@ -605,11 +608,13 @@ static tb_rhi_result chain_resize(void *state, void *object, uint32_t width, uin
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL window has no backing pixels");
     }
+    tb_mutex_lock(&d->lock);
     tb_rhi_result result = tb_gl_context_update(d->context, error);
     if (result == TB_RHI_OK)
     {
         result = tb_gl_context_vsync(d->context, vsync, error);
     }
+    tb_mutex_unlock(&d->lock);
     if (result != TB_RHI_OK)
     {
         return result;
@@ -643,7 +648,9 @@ static tb_rhi_result chain_create(void *state, tb_window *window,
                                   tb_rhi_swap_chain_images *images, tb_rhi_error *error)
 {
     gl_device *const d = state;
+    tb_mutex_lock(&d->lock);
     tb_rhi_result result = tb_gl_context_attach(d->context, window, error);
+    tb_mutex_unlock(&d->lock);
     if (result != TB_RHI_OK)
     {
         return result;
@@ -655,7 +662,9 @@ static tb_rhi_result chain_create(void *state, tb_window *window,
     result = chain_resize(d, chain, 0, 0, desc->vsync, images, error);
     if (result != TB_RHI_OK)
     {
+        tb_mutex_lock(&d->lock);
         tb_gl_context_detach(d->context);
+        tb_mutex_unlock(&d->lock);
         tb_free(chain);
         return result;
     }
@@ -667,7 +676,9 @@ static void chain_destroy(void *state, void *object)
     gl_device *const d = state;
     gl_chain *const chain = object;
     release_images(d, &chain->images);
+    tb_mutex_lock(&d->lock);
     tb_gl_context_detach(d->context);
+    tb_mutex_unlock(&d->lock);
     tb_free(chain);
 }
 static uint32_t chain_current(void *state, void *object)

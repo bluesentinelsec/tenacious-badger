@@ -35,9 +35,11 @@ static void *tb_rhi_null_object(void)
     return tb_calloc(1, 1);
 }
 
-static tb_rhi_result tb_rhi_null_device_create(const tb_rhi_device_options *options, void **state,
+static tb_rhi_result tb_rhi_null_device_create(struct tb_window *window,
+                                               const tb_rhi_device_options *options, void **state,
                                                tb_rhi_device_info *info, tb_rhi_error *error)
 {
+    (void)window;
     (void)options;
     (void)error;
     *state = tb_calloc(1, sizeof(tb_rhi_null_state));

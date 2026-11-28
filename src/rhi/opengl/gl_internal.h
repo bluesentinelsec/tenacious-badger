@@ -3,11 +3,11 @@
 #include "../rhi_backend.h"
 #include "badger/thread.h"
 #include "gl_context.h"
-#include <OpenGL/gl3.h>
+#include "gl_types.h"
 
 typedef struct gl_api
 {
-#define TB_GL_PROC(type, name) type name;
+#define TB_GL_PROC(result, name, args) result(*name) args;
 #include "gl_functions.inc"
 #undef TB_GL_PROC
 } gl_api;
@@ -22,7 +22,7 @@ typedef struct gl_device
     tb_gl_context *context;
     gl_api api;
     tb_mutex lock;
-    void *previous;
+    tb_gl_current previous;
     GLuint vao, push, empty_cube;
     uint64_t completed;
     tb_condition finished;

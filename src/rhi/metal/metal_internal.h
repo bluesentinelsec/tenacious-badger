@@ -85,8 +85,8 @@ static inline void *tb_metal_color(tb_metal_device *d, void *desc, unsigned long
 }
 
 extern const tb_rhi_backend_table tb_rhi_metal_backend;
-tb_rhi_result tb_metal_device_create(const tb_rhi_device_options *options, void **state,
-                                     tb_rhi_device_info *info, tb_rhi_error *error);
+tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_device_options *options,
+                                     void **state, tb_rhi_device_info *info, tb_rhi_error *error);
 void tb_metal_device_destroy(void *state);
 tb_rhi_result tb_metal_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                      tb_rhi_indices indices, void **object, tb_rhi_error *error);

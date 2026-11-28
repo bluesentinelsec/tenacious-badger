@@ -326,9 +326,11 @@ static tb_rhi_result tb_d3d12_root_signature(tb_d3d12_device *device, tb_rhi_err
 
 static void tb_d3d12_device_destroy(void *state);
 
-static tb_rhi_result tb_d3d12_device_create(const tb_rhi_device_options *options, void **state,
+static tb_rhi_result tb_d3d12_device_create(struct tb_window *window,
+                                            const tb_rhi_device_options *options, void **state,
                                             tb_rhi_device_info *info, tb_rhi_error *error)
 {
+    (void)window;
     tb_d3d12_device *device = tb_calloc(1, sizeof(*device));
     const D3D12_COMMAND_QUEUE_DESC queue = {D3D12_COMMAND_LIST_TYPE_DIRECT, 0,
                                             D3D12_COMMAND_QUEUE_FLAG_NONE, 0};

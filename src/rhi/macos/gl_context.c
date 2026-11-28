@@ -40,8 +40,10 @@ tb_rhi_result tb_gl_context_bind(tb_gl_context *context, const tb_library_bindin
     return TB_RHI_OK;
 }
 
-tb_rhi_result tb_gl_context_open(tb_gl_context **context, tb_rhi_error *error)
+tb_rhi_result tb_gl_context_open(struct tb_window *window, tb_gl_context **context,
+                                 tb_rhi_error *error)
 {
+    (void)window;
     TB_ASSERT(context != NULL);
     *context = NULL;
     tb_gl_context *const made = TB_NEW(tb_gl_context);
@@ -131,20 +133,22 @@ bool tb_gl_context_is_software(tb_gl_context *context)
            (renderer & kCGLRendererIDMatchingMask) == kCGLRendererGenericFloatID;
 }
 
-tb_rhi_result tb_gl_context_enter(tb_gl_context *context, void **previous, tb_rhi_error *error)
+tb_rhi_result tb_gl_context_enter(tb_gl_context *context, tb_gl_current *previous,
+                                  tb_rhi_error *error)
 {
     TB_ASSERT(context != NULL && previous != NULL);
-    *previous = context->current();
+    previous->context = context->current();
     const CGLError status = context->activate(context->native);
     return status == kCGLNoError ? TB_RHI_OK
                                  : tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR,
                                                "OpenGL: entering context (CGL %d)", (int)status);
 }
 
-tb_rhi_result tb_gl_context_leave(tb_gl_context *context, void *previous, tb_rhi_error *error)
+tb_rhi_result tb_gl_context_leave(tb_gl_context *context, const tb_gl_current *previous,
+                                  tb_rhi_error *error)
 {
     TB_ASSERT(context != NULL);
-    const CGLError status = context->activate(previous);
+    const CGLError status = context->activate(previous->context);
     return status == kCGLNoError ? TB_RHI_OK
                                  : tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR,
                                                "OpenGL: restoring context (CGL %d)", (int)status);

@@ -93,13 +93,24 @@ tb_rhi_result tb_rhi_device_stage_resources(tb_rhi_device *source,
                                             const tb_rhi_resource_set *resources,
                                             tb_rhi_device **staged, tb_rhi_error *error)
 {
+    return tb_rhi_device_stage_resources_for_window(NULL, source, options, resources, staged,
+                                                    error);
+}
+
+tb_rhi_result tb_rhi_device_stage_resources_for_window(struct tb_window *window,
+                                                       tb_rhi_device *source,
+                                                       const tb_rhi_device_options *options,
+                                                       const tb_rhi_resource_set *resources,
+                                                       tb_rhi_device **staged, tb_rhi_error *error)
+{
     TB_ASSERT(source != NULL && options != NULL && resources != NULL && staged != NULL);
     TB_ASSERT(resources->buffer_count == 0 || resources->buffers != NULL);
     TB_ASSERT(resources->texture_count == 0 || resources->textures != NULL);
     TB_ASSERT(resources->sampler_count == 0 || resources->samplers != NULL);
     *staged = NULL;
     stage work = {.source = source};
-    tb_rhi_result result = tb_rhi_device_create(options, &work.destination, error);
+    tb_rhi_result result =
+        tb_rhi_device_create_for_window(window, options, &work.destination, error);
     if (result != TB_RHI_OK)
     {
         return result;

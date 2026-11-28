@@ -95,7 +95,7 @@ TB_TEST(rhi_metal, raster_triangle_reads_each_draws_constants)
     tb_rhi_device *device = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result result = tb_rhi_device_create_on(
-        &tb_rhi_metal_backend, &(tb_rhi_device_options){0}, &device, &error);
+        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
     if (result == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
@@ -179,7 +179,7 @@ TB_TEST(rhi_metal, recreation_copies_nonzero_texture_levels_and_slices)
     tb_rhi_device *device = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result opened = tb_rhi_device_create_on(
-        &tb_rhi_metal_backend, &(tb_rhi_device_options){0}, &device, &error);
+        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
@@ -229,7 +229,7 @@ TB_TEST(rhi_metal, swap_chain_tracks_backing_pixels_and_presents_after_resize)
     tb_rhi_device *device = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result opened = tb_rhi_device_create_on(
-        &tb_rhi_metal_backend, &(tb_rhi_device_options){0}, &device, &error);
+        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);

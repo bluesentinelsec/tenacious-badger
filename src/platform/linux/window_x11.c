@@ -437,6 +437,7 @@ typedef struct tb_randr_api
 typedef struct tb_x11_system
 {
     tb_library *xlib;
+    tb_library *glx;
     tb_library *randr_library;
     tb_library *xkb_library;
     int (*keysym_to_utf8)(uint32_t symbol, char *buffer, size_t capacity);
@@ -1059,6 +1060,14 @@ static tb_window_result tb_x11_configure(tb_window *window, const tb_window_opti
     return TB_WINDOW_OK;
 }
 
+tb_library *tb_x11_glx_library(tb_window *window)
+{
+    tb_x11_system *const system = tb_x11_of(window->system);
+    if (!system->glx)
+        (void)tb_library_open("libGL.so.1", TB_LIBRARY_SEARCH_SYSTEM, &system->glx, NULL);
+    return system->glx;
+}
+
 static void tb_x11_native(const tb_window *window, tb_window_native *native)
 {
     native->system = tb_x11_of(window->system)->display;
@@ -1583,6 +1592,7 @@ static void tb_x11_release(tb_x11_system *native)
     {
         tb_linux_waker_close(&native->waker);
     }
+    tb_library_close(native->glx);
     tb_library_close(native->xi_library);
     tb_library_close(native->randr_library);
     tb_library_close(native->xkb_library);

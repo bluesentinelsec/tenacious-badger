@@ -251,7 +251,7 @@ library again; shaders that did not change come from the cache.
 | --- | --- |
 | Windows | `d3d12.tbsl`, through DXC: the one in the Windows SDK, or beside `badger-shaderc`; and `d3d11.tbsl`, through D3DCompiler, part of Windows |
 | macOS | `metal.tbsl` and `opengl.tbsl` in `Burrow.app/Contents/Resources/Shaders/`. The Metal and OpenGL drivers compile the cooked MSL and GLSL respectively. |
-| Linux | None yet: no backend there needs compiled shaders, and the build makes no library |
+| Linux | OpenGL raster shaders in `Shaders/opengl.tbsl` |
 
 `TB_BUILD_SHADERS` (on when the engine is built on its own, off when a game
 builds it in its tree) builds `badger-shaderc` and the libraries.

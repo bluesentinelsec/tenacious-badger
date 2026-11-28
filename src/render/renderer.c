@@ -419,8 +419,9 @@ static tb_rhi_result stage_resources(tb_renderer *renderer, bool for_frames,
                                            .samplers = samplers,
                                            .sampler_count = 3};
     tb_renderer_upload_target target = {0};
-    tb_rhi_result result =
-        tb_rhi_device_stage_resources(renderer->device, options, &resources, &target.device, error);
+    tb_rhi_result result = tb_rhi_device_stage_resources_for_window(
+        for_frames ? renderer->window : NULL, renderer->device, options, &resources, &target.device,
+        error);
     tb_array_destroy(textures);
     tb_array_destroy(buffers);
     if (result != TB_RHI_OK)
@@ -688,7 +689,7 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     renderer->vsync = options->vsync;
     device = options->device;
     device.log = device.log != NULL ? device.log : options->log;
-    result = tb_rhi_device_create(&device, &renderer->device, error);
+    result = tb_rhi_device_create_for_window(options->window, &device, &renderer->device, error);
     if (result != TB_RHI_OK)
     {
         goto failed;

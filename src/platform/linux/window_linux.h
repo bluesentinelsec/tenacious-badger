@@ -4,11 +4,19 @@
 
 #include "../shared/window.h"
 
+#include "badger/library.h"
 #include <stdbool.h>
 #include <stdint.h>
 
 /* Connect to a Wayland compositor; UNAVAILABLE without one. */
 tb_window_result tb_wayland_open(tb_window_system *system, tb_window_error *error);
+
+/* While EGL presents, configure events change size and scale without attaching a placeholder. */
+void tb_wl_rendering(tb_window *window, bool active);
+
+/* GLX installs XCloseDisplay callbacks. The display owns this library
+ * reference until those callbacks finish. Called by its window thread. */
+tb_library *tb_x11_glx_library(tb_window *window);
 
 /* Connect to an X server; UNAVAILABLE without one. */
 tb_window_result tb_x11_open(tb_window_system *system, tb_window_error *error);

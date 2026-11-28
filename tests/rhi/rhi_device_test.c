@@ -47,7 +47,8 @@ static tb_rhi_device *open_lagging(tb_rhi_backend_table *table)
     table->buffer_destroy = lagging_buffer_destroy;
     table->submit = lagging_submit;
     table->completed = lagging_completed;
-    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_on(table, &options, &device, NULL), ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_on(table, NULL, &options, &device, NULL), ==,
+                         TB_RHI_OK);
     return device;
 }
 
@@ -186,7 +187,8 @@ TB_TEST(rhi_device, an_unsuccessful_recreation_keeps_the_old_objects_and_can_be_
     tb_rhi_buffer buffer = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_device_create_on(&table, &(tb_rhi_device_options){0}, &device, NULL), ==, TB_RHI_OK);
+        tb_rhi_device_create_on(&table, NULL, &(tb_rhi_device_options){0}, &device, NULL), ==,
+        TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_buffer_create(device,
                              &(tb_rhi_buffer_desc){.size = 32, .memory = TB_RHI_MEMORY_UPLOAD},

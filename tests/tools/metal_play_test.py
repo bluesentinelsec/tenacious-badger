@@ -1,4 +1,4 @@
-"""Exercise Burrow's cooked shaders or read back a textured sandbox frame on Metal."""
+"""Exercise Burrow's cooked shaders or read back a textured sandbox frame on a native renderer."""
 import re
 import struct
 import subprocess
@@ -26,9 +26,11 @@ with tempfile.TemporaryDirectory(prefix='badger-metal-') as temporary:
     directory = Path(temporary)
     options = ['--set', 'display.window_mode=windowed', '--set', 'display.window_width=640',
                '--set', 'display.window_height=360']
+    if sys.argv[-1] == 'opengl' and sys.platform.startswith('linux'):
+        options += ['--set', 'display.vsync=off', '--set', 'gameplay.pause_when_unfocused=false']
     if sys.argv[1] == 'burrow':
         diagnostic = '--' + sys.argv[3]
-        backend = 'opengl' if diagnostic == '--switch-renderer-on-pause=metal' else 'metal'
+        backend = sys.argv[4] if len(sys.argv) > 4 else ('opengl' if diagnostic == '--switch-renderer-on-pause=metal' else 'metal')
         output = draw(sys.argv[2], [f'--renderer={backend}', '--frames=6', '--navigate=accept,back,wait,accept',
                                     diagnostic,
                                     '--settings-file', str(directory / 'settings.cfg'), '--set',
@@ -60,9 +62,10 @@ with tempfile.TemporaryDirectory(prefix='badger-metal-') as temporary:
             raise AssertionError(output)
     else:
         capture = directory / 'checker.bmp'
-        output = draw(sys.argv[2], ['--renderer', 'metal', '--scene', 'textured',
+        backend = sys.argv[3] if len(sys.argv) > 3 else 'metal'
+        output = draw(sys.argv[2], ['--renderer', backend, '--scene', 'textured',
                                     '--frames', '3', '--capture', str(capture), '--set',
-                                    'shaders.runtime_compile=true', *options], directory)
+                                    'shaders.runtime_compile=' + ('false' if backend == 'opengl' else 'true'), *options], directory)
         bmp = capture.read_bytes()
         offset, = struct.unpack_from('<I', bmp, 10)
         width, height = struct.unpack_from('<ii', bmp, 18)
