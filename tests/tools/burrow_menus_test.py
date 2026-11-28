@@ -59,6 +59,16 @@ with tempfile.TemporaryDirectory(prefix='tb-burrow-menus-') as temporary:
     expect(screens(out) == ['main', 'playing', 'pause', 'main', 'quit'],
            'play, pause, quit to the menu, and quit', out)
 
+    # Bad names and non-presenting targets produce specific diagnostics after
+    # reaching the paused scene. Null also exercises the missing cooked mip shader.
+    for option, reason in [
+            ('--switch-renderer-on-pause=unknown', 'Unknown renderer unknown'),
+            ('--switch-renderer-on-pause=null', 'null has no presenting renderer'),
+            ('--stage-scene-on-pause', 'cooked null shader library is required')]:
+        status, out, err = run(*common, '--frames=5', '--navigate=accept,back', option)
+        expect(status != 0 and reason in err and 'pause' in screens(out),
+               f'{option} should explain why it failed', out + err)
+
     # The options from the pause menu go back to it.
     status, out, err = run(*common, '--frames=40', '--lose-device-on-pause', '--navigate=accept,back,down,accept,back')
     expect(status == 0, f'options from the pause menu: status {status}', err)

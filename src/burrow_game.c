@@ -370,8 +370,12 @@ static bool burrow_switch_paused(burrow_game *game, tb_rhi_error *error)
     memcpy(reference, prior, count * 4);
     bool matches = false;
     uint64_t middle = 0;
-    if (tb_renderer_switch_device(game->renderer, &options, game->content, error) == TB_RHI_OK &&
-        burrow_capture_hash(game, &middle))
+    if (tb_renderer_switch_device(game->renderer, &options, game->content, error) != TB_RHI_OK)
+    {
+        tb_free(reference);
+        return false;
+    }
+    if (burrow_capture_hash(game, &middle))
     {
         uint32_t w = 0, h = 0;
         const uint8_t *const drawn = tb_renderer_captured(game->renderer, &w, &h);
@@ -397,13 +401,13 @@ static bool burrow_switch_paused(burrow_game *game, tb_rhi_error *error)
                                ", %zu of %zu pixels differ by over 4\n",
                                tb_rhi_backend_name(options.backend), middle, different, count);
         }
-        options.backend = original.backend;
-        if (tb_renderer_switch_device(game->renderer, &options, game->content, error) != TB_RHI_OK)
-            matches = false;
-        else if (!matches)
-            (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                                "Destination frame differs from the paused scene");
     }
+    options.backend = original.backend;
+    if (tb_renderer_switch_device(game->renderer, &options, game->content, error) != TB_RHI_OK)
+        matches = false;
+    else if (!matches)
+        (void)tb_fmt_buffer(error->message, sizeof(error->message),
+                            "Destination frame differs from the paused scene");
     tb_free(reference);
     return matches;
 }

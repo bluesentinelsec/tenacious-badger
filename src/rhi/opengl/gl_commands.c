@@ -199,25 +199,35 @@ static void begin_pass(gl_device *d, const tb_rhi_pass_ref *pass, GLuint *frameb
     g->ReadBuffer(pass->color_count ? GL_COLOR_ATTACHMENT0 : GL_NONE);
     const gl_texture *const depth = pass->depth_texture.object;
     if (depth)
+    {
         tb_gl_attach_image(d, GL_FRAMEBUFFER,
                            depth->desc.format == TB_RHI_FORMAT_D24_UNORM_S8_UINT
                                ? GL_DEPTH_STENCIL_ATTACHMENT
                                : GL_DEPTH_ATTACHMENT,
                            depth, 0, 0);
+    }
     g->Viewport(0, 0, (GLsizei)pass->width, (GLsizei)pass->height);
     g->DepthRange(0, 1);
     g->Enable(GL_SCISSOR_TEST);
     g->Scissor(0, 0, (GLsizei)pass->width, (GLsizei)pass->height);
     for (uint32_t i = 0; i < pass->color_count; i++)
+    {
         if (pass->colors[i].load == TB_RHI_LOAD_CLEAR)
+        {
             g->ClearBufferfv(GL_COLOR, (GLint)i, pass->colors[i].clear);
+        }
+    }
     if (depth && pass->depth.load == TB_RHI_LOAD_CLEAR)
     {
         g->DepthMask(GL_TRUE);
         if (depth->desc.format == TB_RHI_FORMAT_D24_UNORM_S8_UINT)
+        {
             g->ClearBufferfi(GL_DEPTH_STENCIL, 0, pass->depth.clear, pass->depth.stencil_clear);
+        }
         else
+        {
             g->ClearBufferfv(GL_DEPTH, 0, &pass->depth.clear);
+        }
     }
 }
 static uint32_t draw_index(gl_device *d, const gl_draw_state *s, const gl_binding *binding)
@@ -226,7 +236,9 @@ static uint32_t draw_index(gl_device *d, const gl_draw_state *s, const gl_bindin
     if (!binding->buffer)
     {
         if (binding->offset <= sizeof(s->push) - sizeof(index))
+        {
             memcpy(&index, s->push + binding->offset, sizeof(index));
+        }
     }
     else
     {
@@ -251,31 +263,39 @@ static void resources(gl_device *d, const gl_draw_state *s)
     {
         const gl_range r = s->constants[i];
         if (r.buffer)
+        {
             g->BindBufferRange(GL_UNIFORM_BUFFER, i + 1, r.buffer->name, (GLintptr)r.offset,
                                (GLsizeiptr)(r.buffer->size - r.offset));
+        }
     }
     for (unsigned k = 0; k < 2; k++)
     {
         const gl_stage *const stage = &s->pipeline->stages[k];
         GLuint sampler = 0;
         for (uint32_t j = 0; j < stage->count; j++)
+        {
             if (stage->bindings[j].heap == 6)
             {
                 const uint32_t index = draw_index(d, s, &stage->bindings[j]);
                 sampler = index < d->sampler_count ? d->samplers[index] : 0;
             }
+        }
         for (uint32_t j = 0; j < stage->count; j++)
         {
             const gl_binding *const b = &stage->bindings[j];
             if (b->unit < 0)
+            {
                 continue;
+            }
             const uint32_t index = draw_index(d, s, b);
             const GLenum target = b->heap == 0   ? GL_TEXTURE_BUFFER
                                   : b->heap == 3 ? GL_TEXTURE_CUBE_MAP
                                                  : GL_TEXTURE_2D;
             const gl_view view = index < d->view_count ? d->views[index] : (gl_view){0};
             g->ActiveTexture(GL_TEXTURE0 + (GLenum)b->unit);
-            g->BindTexture(target, view.target == target ? view.name : 0);
+            g->BindTexture(target, view.target == target
+                                       ? view.name
+                                       : (target == GL_TEXTURE_CUBE_MAP ? d->empty_cube : 0));
             g->BindSampler((GLuint)b->unit, b->heap == 0 ? 0 : sampler);
         }
     }
@@ -287,15 +307,23 @@ static void pipeline_state(gl_device *d, const gl_draw *draw)
     const tb_rhi_graphics_pipeline_desc *const desc = &p->desc;
     g->UseProgram(p->name);
     if (p->first_instance >= 0)
+    {
         g->Uniform1ui(p->first_instance, draw->first_instance);
+    }
     if (desc->depth_test)
+    {
         g->Enable(GL_DEPTH_TEST);
+    }
     else
+    {
         g->Disable(GL_DEPTH_TEST);
+    }
     g->DepthFunc(GL_NEVER + (GLenum)desc->depth_compare);
     g->DepthMask(desc->depth_write);
     if (desc->cull == TB_RHI_CULL_NONE)
+    {
         g->Disable(GL_CULL_FACE);
+    }
     else
     {
         g->Enable(GL_CULL_FACE);
@@ -309,7 +337,9 @@ static void pipeline_state(gl_device *d, const gl_draw *draw)
         g->PolygonOffset(desc->depth_bias_slope, desc->depth_bias);
     }
     else
+    {
         g->Disable(GL_POLYGON_OFFSET_FILL);
+    }
     static const GLenum ops[] = {GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT, GL_MIN,
                                  GL_MAX};
     static const GLenum factors[] = {GL_ZERO,      GL_ONE,
@@ -328,7 +358,9 @@ static void pipeline_state(gl_device *d, const gl_draw *draw)
             g->BlendEquationSeparatei(i, ops[b->color_op], ops[b->alpha_op]);
         }
         else
+        {
             g->Disablei(GL_BLEND, i);
+        }
         g->ColorMaski(i, !(b->write_mask_off & 1), !(b->write_mask_off & 2),
                       !(b->write_mask_off & 4), !(b->write_mask_off & 8));
     }
@@ -342,7 +374,9 @@ static void draw_geometry(gl_device *d, const gl_draw *draw)
     for (uint32_t i = 0; i < p->desc.attribute_count; i++)
     {
         if (p->locations[i] < 0)
+        {
             continue;
+        }
         const GLuint location = (GLuint)p->locations[i];
         const tb_rhi_vertex_attribute *const a = &p->attributes[i];
         const gl_range r = draw->state.vertices[a->buffer];
@@ -355,11 +389,15 @@ static void draw_geometry(gl_device *d, const gl_draw *draw)
         g->BindBuffer(GL_ARRAY_BUFFER, r.buffer->name);
         g->EnableVertexAttribArray(location);
         if (fmt.channels == GL_RED_INTEGER)
+        {
             g->VertexAttribIPointer(location, fmt.count, fmt.type, (GLsizei)layout.stride,
                                     (const void *)offset);
+        }
         else
+        {
             g->VertexAttribPointer(location, fmt.count, fmt.type, fmt.type == GL_UNSIGNED_BYTE,
                                    (GLsizei)layout.stride, (const void *)offset);
+        }
         g->VertexAttribDivisor(location, layout.step == TB_RHI_STEP_INSTANCE ? 1u : 0u);
     }
     const GLenum modes[] = {GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_LINES, GL_LINE_STRIP, GL_POINTS};
@@ -375,12 +413,51 @@ static void draw_geometry(gl_device *d, const gl_draw *draw)
             (const void *)offset, (GLsizei)draw->instances, draw->base);
     }
     else
+    {
         g->DrawArraysInstanced(mode, (GLint)draw->first, (GLsizei)draw->count,
                                (GLsizei)draw->instances);
+    }
     for (uint32_t i = 0; i < p->desc.attribute_count; i++)
+    {
         if (p->locations[i] >= 0)
+        {
             g->DisableVertexAttribArray((GLuint)p->locations[i]);
+        }
+    }
 }
+/* Map once per transfer, including narrow glyph and mip rows. The RHI row
+ * pitch may exceed the packed row; leave the padding of a readback alone. */
+static bool transfer_rows(gl_device *d, const gl_buffer *buffer,
+                          const tb_rhi_texture_copy_ref *copy, uint8_t *pixels, size_t row,
+                          bool upload)
+{
+    gl_api *const gl = &d->api;
+    const GLenum target = upload ? GL_COPY_READ_BUFFER : GL_COPY_WRITE_BUFFER;
+    const uint32_t height = copy->region.height;
+    const size_t span = (size_t)(height - 1) * copy->row_pitch + row;
+    gl->BindBuffer(target, buffer->name);
+    uint8_t *const mapped = gl->MapBufferRange(target, (GLintptr)copy->offset, (GLsizeiptr)span,
+                                               upload ? GL_MAP_READ_BIT : GL_MAP_WRITE_BIT);
+    if (!mapped)
+    {
+        return false;
+    }
+    for (uint32_t y = 0; y < height; y++)
+    {
+        uint8_t *const packed = pixels + y * row;
+        uint8_t *const padded = mapped + (size_t)y * copy->row_pitch;
+        if (upload)
+        {
+            memcpy(packed, padded, row);
+        }
+        else
+        {
+            memcpy(padded, packed, row);
+        }
+    }
+    return gl->UnmapBuffer(target) != GL_FALSE;
+}
+
 static void copy_image(gl_device *d, const tb_rhi_texture_copy_ref *copy, bool upload)
 {
     gl_api *const g = &d->api;
@@ -394,29 +471,30 @@ static void copy_image(gl_device *d, const tb_rhi_texture_copy_ref *copy, bool u
     uint8_t *const pixels = tb_calloc(r.height, row);
     if (upload)
     {
-        g->BindBuffer(GL_COPY_READ_BUFFER, b->name);
-        if (row == copy->row_pitch)
-            g->GetBufferSubData(GL_COPY_READ_BUFFER, (GLintptr)copy->offset,
-                                (GLsizeiptr)(row * r.height), pixels);
-        else
-            for (uint32_t y = 0; y < r.height; y++)
-                g->GetBufferSubData(GL_COPY_READ_BUFFER,
-                                    (GLintptr)(copy->offset + (uint64_t)y * copy->row_pitch),
-                                    (GLsizeiptr)row, pixels + y * row);
+        if (!transfer_rows(d, b, copy, pixels, row, true))
+        {
+            d->lost = true;
+            tb_free(pixels);
+            return;
+        }
         g->BindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
         g->BindTexture(t->view.target, t->view.name);
         g->PixelStorei(GL_UNPACK_ALIGNMENT, 1);
         g->PixelStorei(GL_UNPACK_ROW_LENGTH, 0);
         if (t->view.target == GL_TEXTURE_2D_ARRAY)
+        {
             g->TexSubImage3D(t->view.target, (GLint)copy->mip, r.x, r.y, (GLint)copy->layer,
                              (GLsizei)r.width, (GLsizei)r.height, 1, fmt.channels, fmt.type,
                              pixels);
+        }
         else
+        {
             g->TexSubImage2D(t->view.target == GL_TEXTURE_CUBE_MAP
                                  ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + copy->layer
                                  : GL_TEXTURE_2D,
                              (GLint)copy->mip, r.x, r.y, (GLsizei)r.width, (GLsizei)r.height,
                              fmt.channels, fmt.type, pixels);
+        }
     }
     else
     {
@@ -436,15 +514,10 @@ static void copy_image(gl_device *d, const tb_rhi_texture_copy_ref *copy, bool u
         g->ReadPixels(r.x, r.y, (GLsizei)r.width, (GLsizei)r.height, fmt.channels, fmt.type,
                       pixels);
         g->DeleteFramebuffers(1, &framebuffer);
-        g->BindBuffer(GL_COPY_WRITE_BUFFER, b->name);
-        if (row == copy->row_pitch)
-            g->BufferSubData(GL_COPY_WRITE_BUFFER, (GLintptr)copy->offset,
-                             (GLsizeiptr)(row * r.height), pixels);
-        else
-            for (uint32_t y = 0; y < r.height; y++)
-                g->BufferSubData(GL_COPY_WRITE_BUFFER,
-                                 (GLintptr)(copy->offset + (uint64_t)y * copy->row_pitch),
-                                 (GLsizeiptr)row, pixels + y * row);
+        if (!transfer_rows(d, b, copy, pixels, row, false))
+        {
+            d->lost = true;
+        }
     }
     tb_free(pixels);
 }
@@ -477,9 +550,22 @@ static void execute(gl_device *d, const gl_command *cmd, GLuint *framebuffer)
     case GL_COPY_BUFFER_OP:
         g->BindBuffer(GL_COPY_READ_BUFFER, cmd->data.copy.source.buffer->name);
         g->BindBuffer(GL_COPY_WRITE_BUFFER, cmd->data.copy.dest.buffer->name);
-        g->CopyBufferSubData(
-            GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, (GLintptr)cmd->data.copy.source.offset,
-            (GLintptr)cmd->data.copy.dest.offset, (GLsizeiptr)cmd->data.copy.bytes);
+        /* The Apple Silicon driver reports glCopyBufferSubData as unsupported.
+         * Copy in bounded chunks between the two GL buffers. */
+        {
+            uint8_t scratch[8192] = {0};
+            for (uint64_t at = 0; at < cmd->data.copy.bytes;)
+            {
+                const uint64_t left = cmd->data.copy.bytes - at;
+                const GLsizeiptr bytes =
+                    (GLsizeiptr)(left < sizeof(scratch) ? left : sizeof(scratch));
+                g->GetBufferSubData(GL_COPY_READ_BUFFER,
+                                    (GLintptr)(cmd->data.copy.source.offset + at), bytes, scratch);
+                g->BufferSubData(GL_COPY_WRITE_BUFFER, (GLintptr)(cmd->data.copy.dest.offset + at),
+                                 bytes, scratch);
+                at += (uint64_t)bytes;
+            }
+        }
         break;
     case GL_UPLOAD_OP:
     case GL_READ_OP:
@@ -503,9 +589,11 @@ tb_rhi_result tb_gl_submit(void *state, void *const *lists, size_t count, uint64
             if (status != GL_NO_ERROR)
             {
                 if (d->log)
+                {
                     (void)tb_log_printf(d->log, TB_LOG_ERROR, "rhi",
                                         "OpenGL command %u returned 0x%x", (unsigned)cmd->operation,
                                         status);
+                }
                 d->lost = true;
             }
         }
@@ -531,7 +619,9 @@ tb_rhi_result tb_gl_wait(void *state, uint64_t submission)
     gl_device *const d = state;
     tb_mutex_lock(&d->lock);
     while (d->completed < submission && !d->lost)
+    {
         tb_condition_wait(&d->finished, &d->lock);
+    }
     const tb_rhi_result result = d->lost ? TB_RHI_DEVICE_LOST : TB_RHI_OK;
     tb_mutex_unlock(&d->lock);
     return result;

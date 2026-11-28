@@ -757,3 +757,14 @@ field offsets against HLSL reflection. Indexed buffers, textures, texture
 views and samplers use Metal argument buffers. Vertex input fields carry
 their HLSL semantic names for pipeline reflection. Stage outputs use Metal
 position, varying and color attributes.
+
+### Compiling for OpenGL
+
+`TB_SHADER_TARGET_GLSL` writes GLSL 4.10 core with a `main` entry point.
+The macOS build cooks every raster variant in the engine manifest into
+`opengl.tbsl`. A stage can reference draw-uniform buffer and texture indices
+and one sampler. Indexed byte buffers use unsigned texture buffers. Stage
+variables link by HLSL semantic, and pixel outputs retain their color-target
+numbers. The vertex wrapper converts depth to OpenGL clip space and orients
+the private targets so shader coordinates, uploads and readbacks use the
+engine’s top-left origin. Presentation flips the final blit into the window.

@@ -621,10 +621,6 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     renderer->history_valid = false;
     renderer->jitter_frame = 0;
     renderer->glyph_texture_written = false;
-    if (renderer->glyph_atlas != NULL)
-    {
-        tb_font_atlas_reset(renderer->glyph_atlas);
-    }
     return TB_RHI_OK;
 done:
     tb_rhi_device_destroy(destination.device);
@@ -673,10 +669,6 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     renderer->history_state[1] = TB_RHI_STATE_COMMON;
     renderer->jitter_frame = 0;
     renderer->glyph_texture_written = false;
-    if (renderer->glyph_atlas != NULL)
-    {
-        tb_font_atlas_reset(renderer->glyph_atlas);
-    }
     return TB_RHI_OK;
 }
 

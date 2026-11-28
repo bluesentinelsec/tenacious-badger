@@ -49,7 +49,7 @@ static void transfer_canvas(tb_renderer *source, tb_renderer *destination)
     destination->canvas_pipeline = transferred;
 }
 
-TB_TEST(renderer_library, a_cooked_canvas_draws_after_releasing_the_source_renderer)
+static void check_pipeline(tb_rhi_backend destination_backend)
 {
     tb_window_system *system = NULL;
     if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
@@ -61,7 +61,7 @@ TB_TEST(renderer_library, a_cooked_canvas_draws_after_releasing_the_source_rende
                          TB_VFS_OK);
     tb_window *windows[2] = {0};
     tb_renderer *renderers[2] = {0};
-    const tb_rhi_backend backends[] = {TB_TEST_SOURCE_BACKEND, TB_TEST_DESTINATION_BACKEND};
+    const tb_rhi_backend backends[] = {TB_TEST_SOURCE_BACKEND, destination_backend};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     bool unavailable = false;
     for (size_t i = 0; i < 2; i++)
@@ -105,5 +105,14 @@ done:
     if (unavailable)
     {
         TB_TEST_SKIP("two devices with indexed canvas resources required: %s", error.message);
+    }
+}
+
+TB_TEST(renderer_library, a_cooked_canvas_draws_after_releasing_the_source_renderer)
+{
+    check_pipeline(TB_TEST_DESTINATION_BACKEND);
+    if (TB_TEST_SOURCE_BACKEND == TB_RHI_BACKEND_METAL)
+    {
+        check_pipeline(TB_RHI_BACKEND_OPENGL);
     }
 }

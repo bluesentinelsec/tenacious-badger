@@ -50,11 +50,15 @@ static tb_rhi_result device_create(const tb_rhi_device_options *options, void **
                                    tb_rhi_device_info *info, tb_rhi_error *error)
 {
     if (options->adapter == TB_RHI_ADAPTER_SOFTWARE)
+    {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL needs a native core-profile GPU");
+    }
     gl_device *const d = TB_NEW(gl_device);
     tb_rhi_result result = tb_gl_context_open(&d->context, error);
     if (result == TB_RHI_OK)
+    {
         result = load_api(d, error);
+    }
     if (result != TB_RHI_OK)
     {
         tb_gl_context_close(d->context);
@@ -77,14 +81,31 @@ static tb_rhi_result device_create(const tb_rhi_device_options *options, void **
     GLint extensions = 0;
     g->GetIntegerv(GL_NUM_EXTENSIONS, &extensions);
     for (GLint i = 0; i < extensions; i++)
+    {
         if (tb_str_equal((const char *)g->GetStringi(GL_EXTENSIONS, (GLuint)i),
                          "GL_EXT_texture_filter_anisotropic"))
+        {
             g->GetFloatv(0x84ff, &d->max_anisotropy);
+        }
+    }
+    /* An optional sky can leave its cube index unset. Keep the sampler
+     * complete even when the shader branch does not read it. */
+    const unsigned char black[4] = {0};
+    g->GenTextures(1, &d->empty_cube);
+    g->BindTexture(GL_TEXTURE_CUBE_MAP, d->empty_cube);
+    g->TexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, 0);
+    for (unsigned face = 0; face < 6; face++)
+    {
+        g->TexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA8, 1, 1, 0, GL_RGBA,
+                      GL_UNSIGNED_BYTE, black);
+    }
     g->GenVertexArrays(1, &d->vao);
     g->BindVertexArray(d->vao);
     g->GenBuffers(1, &d->push);
     g->BindBuffer(GL_UNIFORM_BUFFER, d->push);
     g->BufferData(GL_UNIFORM_BUFFER, TB_RHI_PUSH_CONSTANT_BYTES, NULL, GL_STREAM_DRAW);
+    /* Keep normalized color conversion reproducible across contexts. */
+    g->Disable(GL_DITHER);
     g->Enable(GL_FRAMEBUFFER_SRGB);
     tb_gl_leave(d);
     *state = d;
@@ -132,8 +153,10 @@ static tb_rhi_result buffer_create(void *state, const tb_rhi_buffer_desc *desc,
 {
     gl_device *const d = state;
     if (desc->size > PTRDIFF_MAX)
+    {
         return tb_rhi_fail(error, TB_RHI_OUT_OF_MEMORY,
                            "OpenGL buffer exceeds the host address range");
+    }
     gl_buffer *const b = TB_NEW(gl_buffer);
     b->size = desc->size;
     b->index = indices.read;
@@ -160,7 +183,9 @@ static tb_rhi_result buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                            status);
     }
     if (b->index != TB_RHI_NO_INDEX)
+    {
         d->views[b->index] = (gl_view){b->texture, GL_TEXTURE_BUFFER};
+    }
     tb_gl_leave(d);
     *object = b;
     return TB_RHI_OK;
@@ -171,7 +196,9 @@ static void buffer_destroy(void *state, void *object)
     gl_buffer *const b = object;
     tb_gl_enter(d);
     if (b->index != TB_RHI_NO_INDEX)
+    {
         d->views[b->index] = (gl_view){0};
+    }
     d->api.DeleteTextures(1, &b->texture);
     d->api.DeleteBuffers(1, &b->name);
     tb_gl_leave(d);
@@ -200,8 +227,10 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
 {
     gl_device *const d = state;
     if (desc->samples > 1 || (desc->kind == TB_RHI_TEXTURE_CUBE && desc->layers != 6))
+    {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
                            "OpenGL raster targets support single-sample images and six-face cubes");
+    }
     const gl_format fmt = tb_gl_format(desc->format);
     gl_texture *const t = TB_NEW(gl_texture);
     t->desc = *desc;
@@ -224,13 +253,19 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
         const GLsizei w = (GLsizei)tb_rhi_mip_size(desc->width, mip),
                       h = (GLsizei)tb_rhi_mip_size(desc->height, mip);
         if (target == GL_TEXTURE_2D_ARRAY)
+        {
             g->TexImage3D(target, (GLint)mip, fmt.internal, w, h, (GLsizei)desc->layers, 0,
                           fmt.channels, fmt.type, NULL);
+        }
         else
+        {
             for (uint32_t face = 0; face < desc->layers; face++)
+            {
                 g->TexImage2D(target == GL_TEXTURE_CUBE_MAP ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face
                                                             : target,
                               (GLint)mip, fmt.internal, w, h, 0, fmt.channels, fmt.type, NULL);
+            }
+        }
     }
     const GLenum status = g->GetError();
     if (status != GL_NO_ERROR)
@@ -242,7 +277,9 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
                            status);
     }
     if (indices.read != TB_RHI_NO_INDEX)
+    {
         d->views[indices.read] = t->view;
+    }
     tb_gl_leave(d);
     *object = t;
     return TB_RHI_OK;
@@ -253,7 +290,9 @@ static void texture_destroy(void *state, void *object)
     gl_texture *const t = object;
     tb_gl_enter(d);
     if (t->index != TB_RHI_NO_INDEX)
+    {
         d->views[t->index] = (gl_view){0};
+    }
     d->api.DeleteTextures(1, &t->view.name);
     tb_gl_leave(d);
     tb_free(t);
@@ -285,9 +324,11 @@ static tb_rhi_result sampler_create(void *state, const tb_rhi_sampler_desc *desc
                              (GLint)GL_NEVER + (GLint)desc->compare_op);
     }
     if (d->max_anisotropy >= 1.0f && desc->anisotropy > 1)
+    {
         g->SamplerParameterf(s->name, 0x84fe,
                              (float)desc->anisotropy > d->max_anisotropy ? d->max_anisotropy
                                                                          : (float)desc->anisotropy);
+    }
     const GLenum status = g->GetError();
     if (status != GL_NO_ERROR)
     {
@@ -317,8 +358,10 @@ static tb_rhi_result shader_create(void *state, const tb_rhi_shader_desc *desc, 
 {
     gl_device *const d = state;
     if (desc->stage == TB_RHI_STAGE_COMPUTE || desc->size > INT_MAX)
+    {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
                            "OpenGL 4.1 requires a raster shader of representable length");
+    }
     gl_shader *const shader = TB_NEW(gl_shader);
     tb_gl_enter(d);
     gl_api *const g = &d->api;
@@ -359,7 +402,9 @@ static bool stage_bindings(gl_device *d, gl_pipeline *p, const tb_rhi_shader_des
                            unsigned stage, GLint *unit)
 {
     if (!shader)
+    {
         return true;
+    }
     const char *const prefix = stage ? "tb_f" : "tb_v";
     gl_stage *const stage_data = &p->stages[stage];
     gl_api *const g = &d->api;
@@ -369,7 +414,9 @@ static bool stage_bindings(gl_device *d, gl_pipeline *p, const tb_rhi_shader_des
         (void)tb_fmt_buffer(name, sizeof(name), "%sb%u", prefix, i);
         const GLuint block = g->GetUniformBlockIndex(p->name, name);
         if (block != GL_INVALID_INDEX)
+        {
             g->UniformBlockBinding(p->name, block, i);
+        }
     }
     const char *line = shader->code;
     const char *const end = line + shader->size;
@@ -385,21 +432,29 @@ static bool stage_bindings(gl_device *d, gl_pipeline *p, const tb_rhi_shader_des
             for (unsigned i = 0; i < 4; i++)
             {
                 if (at == stop || *at < '0' || *at > '9')
+                {
                     return false;
+                }
                 do
                 {
                     const uint32_t digit = (uint32_t)(*at - '0');
                     if (fields[i] > (UINT32_MAX - digit) / 10u)
+                    {
                         return false;
+                    }
                     fields[i] = fields[i] * 10 + digit;
                     at++;
                 } while (at < stop && *at >= '0' && *at <= '9');
                 if (i < 3 && (at == stop || *at++ != ' '))
+                {
                     return false;
+                }
             }
             if (at != stop || stage_data->count >= 32 || fields[1] > 2 || fields[2] % 4 ||
                 (fields[0] != 0 && fields[0] != 1 && fields[0] != 3 && fields[0] != 6))
+            {
                 return false;
+            }
             gl_binding binding = {
                 .heap = fields[0], .buffer = fields[1], .offset = fields[2], .unit = -1};
             if (binding.heap != 6)
@@ -435,7 +490,9 @@ static tb_rhi_result pipeline_create(void *state, const tb_rhi_graphics_pipeline
     p->name = g->CreateProgram();
     g->AttachShader(p->name, ((const gl_shader *)ref->vertex)->name);
     if (ref->pixel)
+    {
         g->AttachShader(p->name, ((const gl_shader *)ref->pixel)->name);
+    }
     g->LinkProgram(p->name);
     GLint linked = 0;
     g->GetProgramiv(p->name, GL_LINK_STATUS, &linked);
@@ -504,13 +561,17 @@ void tb_gl_attach_image(gl_device *d, GLenum target, GLenum attachment, const gl
                         uint32_t mip, uint32_t layer)
 {
     if (t->view.target == GL_TEXTURE_2D_ARRAY)
+    {
         d->api.FramebufferTextureLayer(target, attachment, t->view.name, (GLint)mip, (GLint)layer);
+    }
     else
+    {
         d->api.FramebufferTexture2D(target, attachment,
                                     t->view.target == GL_TEXTURE_CUBE_MAP
                                         ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + layer
                                         : GL_TEXTURE_2D,
                                     t->view.name, (GLint)mip);
+    }
 }
 typedef struct gl_chain
 {
@@ -521,8 +582,12 @@ typedef struct gl_chain
 static void release_images(gl_device *d, tb_rhi_swap_chain_images *images)
 {
     for (uint32_t i = 0; i < images->count; i++)
+    {
         if (images->objects[i])
+        {
             texture_destroy(d, images->objects[i]);
+        }
+    }
 }
 static tb_rhi_result chain_resize(void *state, void *object, uint32_t width, uint32_t height,
                                   bool vsync, tb_rhi_swap_chain_images *images, tb_rhi_error *error)
@@ -536,12 +601,18 @@ static tb_rhi_result chain_resize(void *state, void *object, uint32_t width, uin
                                      .count = chain->images.count,
                                      .format = chain->images.format};
     if (!next.width || !next.height)
+    {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL window has no backing pixels");
+    }
     tb_rhi_result result = tb_gl_context_update(d->context, error);
     if (result == TB_RHI_OK)
+    {
         result = tb_gl_context_vsync(d->context, vsync, error);
+    }
     if (result != TB_RHI_OK)
+    {
         return result;
+    }
     for (uint32_t i = 0; i < next.count; i++)
     {
         const tb_rhi_texture_desc desc = {.width = next.width,
@@ -573,7 +644,9 @@ static tb_rhi_result chain_create(void *state, tb_window *window,
     gl_device *const d = state;
     tb_rhi_result result = tb_gl_context_attach(d->context, window, error);
     if (result != TB_RHI_OK)
+    {
         return result;
+    }
     gl_chain *const chain = TB_NEW(gl_chain);
     chain->window = window;
     chain->images.count = desc->images;

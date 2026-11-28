@@ -23,7 +23,7 @@ typedef struct gl_device
     gl_api api;
     tb_mutex lock;
     void *previous;
-    GLuint vao, push;
+    GLuint vao, push, empty_cube;
     uint64_t completed;
     tb_condition finished;
     struct tb_log *log;
