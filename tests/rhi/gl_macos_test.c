@@ -1,3 +1,4 @@
+#include "badger/window.h"
 #include "rhi/opengl/gl_context.h"
 #include "tb_test.h"
 
@@ -62,7 +63,7 @@ static GLuint triangle_program(tb_gl_context *context)
     return program;
 }
 
-static void draw_triangle(tb_gl_context *context)
+static void draw_triangle(tb_gl_context *context, bool offscreen)
 {
     GL_PROC(context, GenFramebuffers, void, (GLsizei, GLuint *));
     GL_PROC(context, BindFramebuffer, void, (GLenum, GLuint));
@@ -81,13 +82,16 @@ static void draw_triangle(tb_gl_context *context)
     GL_PROC(context, ReadPixels, void, (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *));
     GL_PROC(context, GetError, GLenum, (void));
     GLuint framebuffer = 0, color = 0, array = 0;
-    GenFramebuffers(1, &framebuffer);
-    BindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-    GenRenderbuffers(1, &color);
-    BindRenderbuffer(GL_RENDERBUFFER, color);
-    RenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 8, 8);
-    FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
-    TB_TEST_REQUIRE_UINT(CheckFramebufferStatus(GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
+    if (offscreen)
+    {
+        GenFramebuffers(1, &framebuffer);
+        BindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        GenRenderbuffers(1, &color);
+        BindRenderbuffer(GL_RENDERBUFFER, color);
+        RenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 8, 8);
+        FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+        TB_TEST_REQUIRE_UINT(CheckFramebufferStatus(GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
+    }
     GenVertexArrays(1, &array);
     BindVertexArray(array);
     UseProgram(triangle_program(context));
@@ -127,7 +131,7 @@ TB_TEST(rhi_opengl, macos_core_context_draws_and_restores_the_previous_context)
     Viewport(1, 2, 17, 19);
     TB_TEST_REQUIRE_UINT(tb_gl_context_open(&inner, &error), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_gl_context_enter(inner, &saved, &error), ==, TB_RHI_OK);
-    draw_triangle(inner);
+    draw_triangle(inner, true);
     TB_TEST_REQUIRE_UINT(tb_gl_context_leave(inner, saved, &error), ==, TB_RHI_OK);
     tb_gl_context_close(inner);
     GLint viewport[4] = {0};
@@ -141,4 +145,72 @@ TB_TEST(rhi_opengl, macos_core_context_draws_and_restores_the_previous_context)
         ==, TB_RHI_UNAVAILABLE);
     TB_TEST_REQUIRE_UINT(tb_gl_context_leave(outer, original, &error), ==, TB_RHI_OK);
     tb_gl_context_close(outer);
+}
+
+TB_TEST(rhi_opengl, metal_and_opengl_present_in_the_same_cocoa_window)
+{
+    tb_window_system *system = NULL;
+    if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
+    {
+        TB_TEST_SKIP("no window system");
+    }
+    tb_window *window = NULL;
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(system, &(tb_window_options){.width = 80, .height = 60}, &window, NULL),
+        ==, TB_WINDOW_OK);
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    tb_gl_context *gl = NULL;
+    tb_rhi_device *metal = NULL;
+    tb_rhi_result opened = tb_gl_context_open(&gl, &error);
+    if (opened == TB_RHI_OK)
+    {
+        opened = tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_METAL},
+                                      &metal, &error);
+    }
+    if (opened == TB_RHI_UNAVAILABLE)
+    {
+        tb_gl_context_close(gl);
+        tb_window_destroy(window);
+        tb_window_system_close(system);
+        TB_TEST_SKIP("%s", error.message);
+    }
+    TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
+    for (unsigned frame = 0; frame < 3; frame++)
+    {
+        if (frame == 1)
+        {
+            TB_TEST_EXPECT_UINT(tb_gl_context_present(gl, &error), ==, TB_RHI_UNAVAILABLE);
+            tb_rhi_result attached = tb_gl_context_attach(gl, window, &error);
+            TB_TEST_CONTEXT("%s", error.message);
+            TB_TEST_REQUIRE_UINT(attached, ==, TB_RHI_OK);
+            TB_TEST_EXPECT_UINT(tb_gl_context_attach(gl, window, &error), ==, TB_RHI_UNAVAILABLE);
+            void *previous = NULL;
+            TB_TEST_REQUIRE_UINT(tb_gl_context_enter(gl, &previous, &error), ==, TB_RHI_OK);
+            draw_triangle(gl, false);
+            TB_TEST_REQUIRE_UINT(tb_gl_context_present(gl, &error), ==, TB_RHI_OK);
+            TB_TEST_REQUIRE_UINT(tb_gl_context_leave(gl, previous, &error), ==, TB_RHI_OK);
+            tb_gl_context_detach(gl);
+            TB_TEST_EXPECT_UINT(tb_gl_context_update(gl, &error), ==, TB_RHI_UNAVAILABLE);
+            continue;
+        }
+        tb_rhi_swap_chain *chain = NULL;
+        TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(metal, window,
+                                                      &(tb_rhi_swap_chain_desc){.images = 2},
+                                                      &chain, &error),
+                             ==, TB_RHI_OK);
+        const tb_rhi_texture target = tb_rhi_swap_chain_current(chain);
+        tb_rhi_command_list *const list = tb_rhi_command_list_begin(metal);
+        tb_rhi_cmd_begin_pass(list, &(tb_rhi_pass){.color_count = 1,
+                                                   .colors = {{.texture = target,
+                                                               .load = TB_RHI_LOAD_CLEAR,
+                                                               .clear = {0, 0, 1, 1}}}});
+        tb_rhi_cmd_end_pass(list);
+        TB_TEST_REQUIRE_UINT(tb_rhi_wait(metal, tb_rhi_submit(metal, &list, 1)), ==, TB_RHI_OK);
+        TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
+        tb_rhi_swap_chain_destroy(chain);
+    }
+    tb_gl_context_close(gl);
+    tb_rhi_device_destroy(metal);
+    tb_window_destroy(window);
+    tb_window_system_close(system);
 }

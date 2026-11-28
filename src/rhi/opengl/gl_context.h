@@ -17,6 +17,14 @@ void tb_gl_context_close(tb_gl_context *context);
 tb_rhi_result tb_gl_context_enter(tb_gl_context *context, void **previous, tb_rhi_error *error);
 tb_rhi_result tb_gl_context_leave(tb_gl_context *context, void *previous, tb_rhi_error *error);
 
+/* Presentation-thread operations. The caller keeps the window alive until
+ * detach or close, and calls update after the backing size changes. */
+tb_rhi_result tb_gl_context_attach(tb_gl_context *context, struct tb_window *window,
+                                   tb_rhi_error *error);
+tb_rhi_result tb_gl_context_update(tb_gl_context *context, tb_rhi_error *error);
+tb_rhi_result tb_gl_context_present(tb_gl_context *context, tb_rhi_error *error);
+void tb_gl_context_detach(tb_gl_context *context);
+
 /* Resolve entry points for this context. Addresses live until it is closed. */
 tb_rhi_result tb_gl_context_bind(tb_gl_context *context, const tb_library_binding *bindings,
                                  size_t count, tb_rhi_error *error);

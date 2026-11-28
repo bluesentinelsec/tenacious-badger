@@ -24,7 +24,7 @@ if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_AUTO
 | `d3d12` | Windows. Direct3D 12 through its COM C bindings, with `d3d12.dll` and `dxgi.dll` loaded at run time. Bindless where the device has Shader Model 6.6 and resource binding tier 3; the debug layer, its messages written to the log, with validation; flip-model swap chains that tear without vsync where the system allows, and show their images unscaled, so that a window dragged larger never stretches the last frame. Tested on WARP. |
 | `d3d11` | Windows, for GPUs and drivers without D3D12. Direct3D 11 through its COM C bindings, with `d3d11.dll` and `dxgi.dll` loaded at run time, at feature level 11_0 or 11_1. It imitates the explicit model (see [D3D11](#d3d11-what-it-imitates)): its own command lists, replayed when they are submitted; bindless resources for heap indices the same for a whole draw; constants copied into constant buffers of its own. Flip-model swap chains as D3D12's; the debug layer, its messages written to the log, where it is installed. Tested on WARP. |
 | `metal` | macOS. Draws and presents Burrow using the bundled Metal shaders. See [Metal on macOS](#metal-on-macos). |
-| `opengl` | macOS offscreen 4.1 core context and native GLSL triangle readback. RHI device creation and window presentation are pending. |
+| `opengl` | macOS 4.1 core context with offscreen and Cocoa window drawables. RHI device creation is pending. |
 | `vulkan`, `software` | Planned. |
 
 ### OpenGL on macOS
@@ -35,7 +35,13 @@ enters it on one thread and restores the previous context before releasing
 it. An offscreen test compiles GLSL 410 vertex and fragment shaders, draws a
 triangle to RGBA8, and checks pixels inside and outside the triangle.
 
-Run the driver check with `ctest --preset debug -R rhi_opengl --output-on-failure`.
+For windowed drawing, the adapter wraps the same CGL context in an
+`NSOpenGLContext`, enables backing-pixel resolution on the content view,
+and swaps the double-buffered drawable. Detaching restores the view’s
+resolution preference. A second test releases a Metal swap chain, checks
+the pixels OpenGL drew into that window, then presents through Metal again.
+
+Run the driver checks with `ctest --preset debug -R rhi_opengl --output-on-failure`.
 The test skips when the machine cannot supply a core context. Metal remains
 the default for Burrow. The next OpenGL milestones are an RHI raster draw
 presented in the game window and cooked GLSL from the engine's HLSL. The
