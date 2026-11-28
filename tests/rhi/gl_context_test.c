@@ -19,7 +19,7 @@ static tb_library_function entry(tb_gl_context *context, const char *name)
 /* Keep the driver signature next to each name. Only the system loader
  * references the framework; the test executable needs no GL import library. */
 #define GL_PROC(ctx, name, returns, params)                                                        \
-    returns(*const name) params = (returns(*) params)entry(ctx, "gl" #name)
+    returns(TB_GL_CALL *const name) params = (returns(TB_GL_CALL *) params)entry(ctx, "gl" #name)
 
 static GLuint compile(tb_gl_context *context, GLenum stage, const char *source)
 {

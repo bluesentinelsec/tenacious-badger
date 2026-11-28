@@ -13,7 +13,8 @@ def draw(executable, arguments, directory):
     output = process.stdout + process.stderr
     if process.returncode:
         if any(reason in output for reason in ('no window:', 'no windowing:',
-                                               'Metal: no system default GPU')):
+                                               'Metal: no system default GPU',
+                                               'WGL: a desktop OpenGL 4.1 core driver is required')):
             print(output)
             sys.exit(77)
         raise RuntimeError(output)
@@ -26,7 +27,10 @@ with tempfile.TemporaryDirectory(prefix='badger-metal-') as temporary:
     directory = Path(temporary)
     options = ['--set', 'display.window_mode=windowed', '--set', 'display.window_width=640',
                '--set', 'display.window_height=360']
-    if sys.argv[-1] == 'opengl' and sys.platform.startswith('linux'):
+    if '--software' in sys.argv:
+        sys.argv.remove('--software')
+        options.append('--software')
+    if sys.platform == 'win32' or (sys.argv[-1] == 'opengl' and sys.platform.startswith('linux')):
         options += ['--set', 'display.vsync=off', '--set', 'gameplay.pause_when_unfocused=false']
     if sys.argv[1] == 'burrow':
         diagnostic = '--' + sys.argv[3]

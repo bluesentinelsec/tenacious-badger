@@ -60,6 +60,9 @@ jobs:
         run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
       - name: Build
         run: cmake --build build/ci --config ${{ matrix.build_type }} --parallel
+      - name: Verify a Windows OpenGL driver by drawing a triangle
+        if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
+        run: ./.github/scripts/windows-gl-driver.ps1 -Build build/ci
       - name: Test shared library, consumer, and native adapter
         run: ctest --test-dir build/ci -C ${{ matrix.build_type }} --output-on-failure --no-tests=error --timeout 300
       - name: Install the dynamic/static SDK and public headers
@@ -83,6 +86,14 @@ jobs:
       - name: Package, extract, and launch the native desktop export
         if: matrix.build_type == 'Release' && matrix.toolchain != 'linux-clang'
         run: python3 tools/package_desktop.py --build build/ci --output dist
+      - name: Play the extracted Windows game on OpenGL and Direct3D
+        if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
+        run: |
+          $zip = Get-Item dist/*-windows-*.zip
+          Expand-Archive $zip.FullName "$env:RUNNER_TEMP/wgl-export"
+          $game = Get-ChildItem "$env:RUNNER_TEMP/wgl-export" -Filter burrow.exe -Recurse -File
+          python tests/tools/windows_gl_play_test.py $game.FullName "$pwd/build/ci/bin/badger-sandbox.exe"
+          if ($LASTEXITCODE) { throw "Windows rendering verification exited $LASTEXITCODE" }
       - name: Start virtual displays for the exported Linux game
         if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
         run: bash .github/scripts/linux-render-displays.sh
@@ -335,6 +346,8 @@ jobs:
           persist-credentials: false
       - run: cmake -S . -B build/coverage -DTB_BUILD_BENCHMARKS=OFF -DTB_WINDOWS_SELF_SIGN=OFF
       - run: cmake --build build/coverage --config Debug --parallel
+      - name: Verify a Windows OpenGL driver by drawing a triangle
+        run: ./.github/scripts/windows-gl-driver.ps1 -Build build/coverage
       # MSVC has no coverage flag. The collector that ships with Visual Studio
       # watches the tests as they run and needs nothing from the build. It
       # moves functions to do so, which fails the two cases that compare the

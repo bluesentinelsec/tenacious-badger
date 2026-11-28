@@ -3,6 +3,10 @@
 #define TB_GL_TYPES_H
 #include <stddef.h>
 #include <stdint.h>
+/* Selected by the build for the GL driver ABI. */
+#ifndef TB_GL_CALL
+#define TB_GL_CALL
+#endif
 typedef unsigned int GLenum;
 typedef unsigned int GLuint;
 typedef unsigned int GLbitfield;

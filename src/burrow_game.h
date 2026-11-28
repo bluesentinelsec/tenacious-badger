@@ -15,6 +15,7 @@ typedef struct burrow_play_options
     /* Without a window, as a server or a test runs: the loop and the
      * player alone, drawing nothing, with no menus. */
     bool headless;
+    bool software; /* Use software graphics adapters for this session. */
     /* A developer build: the menus' files are read from the source tree
      * where it has them, and loaded again as they change. */
     bool developer;

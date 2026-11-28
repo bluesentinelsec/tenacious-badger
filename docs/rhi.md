@@ -24,8 +24,24 @@ if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_AUTO
 | `d3d12` | Windows. Direct3D 12 through its COM C bindings, with `d3d12.dll` and `dxgi.dll` loaded at run time. Bindless where the device has Shader Model 6.6 and resource binding tier 3; the debug layer, its messages written to the log, with validation; flip-model swap chains that tear without vsync where the system allows, and show their images unscaled, so that a window dragged larger never stretches the last frame. Tested on WARP. |
 | `d3d11` | Windows, for GPUs and drivers without D3D12. Direct3D 11 through its COM C bindings, with `d3d11.dll` and `dxgi.dll` loaded at run time, at feature level 11_0 or 11_1. It imitates the explicit model (see [D3D11](#d3d11-what-it-imitates)): its own command lists, replayed when they are submitted; bindless resources for heap indices the same for a whole draw; constants copied into constant buffers of its own. Flip-model swap chains as D3D12's; the debug layer, its messages written to the log, where it is installed. Tested on WARP. |
 | `metal` | macOS. Draws and presents Burrow using the bundled Metal shaders. See [Metal on macOS](#metal-on-macos). |
-| `opengl` | Native raster device on Linux (Wayland and X11) and macOS (Cocoa), using cooked GLSL shaders. |
+| `opengl` | Native raster device on Windows (WGL), Linux (Wayland and X11) and macOS (Cocoa), using cooked GLSL shaders. |
 | `vulkan`, `software` | Planned. |
+
+### OpenGL on Windows
+
+Select WGL with `burrow --renderer=opengl`. Automatic selection prefers D3D12
+and D3D11. WGL requests a 4.6 core context and falls back to 4.1. Both use the
+20 cooked GLSL raster entries in `Shaders/opengl.tbsl` and CPU skinning and
+mip generation. The engine loads opengl32.dll and gdi32.dll from System32.
+A driver that only supports legacy OpenGL reports the missing core profile.
+
+Resources are staged on a hidden drawable. On attachment WGL creates a child
+window with its own double-buffered pixel format. The game keeps its top-level
+window, focus and input across a switch to or from Direct3D. Resizing matches
+the child to the client area. The driver controls pacing when swap control is
+unavailable. For driver diagnostics, `TB_OPENGL_DRIVER` accepts the absolute
+path to a standalone WGL driver. Use `--software` to exercise software
+adapters, including WARP when the game switches to Direct3D.
 
 ### OpenGL on Linux
 

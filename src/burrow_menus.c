@@ -188,7 +188,7 @@ static void burrow_menus_switch_renderer(const tb_gui_event *event, void *user)
 {
     (void)event;
     burrow_menus *const menus = user;
-    tb_rhi_device_options options = {0};
+    tb_rhi_device_options options = {.adapter = menus->options.adapter};
     tb_engine_settings_device_options(menus->options.engine, &options);
     options.backend = burrow_next_renderer(menus);
     if (options.backend == TB_RHI_BACKEND_NULL)
