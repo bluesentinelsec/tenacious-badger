@@ -478,7 +478,9 @@ typedef enum tb_shader_target
     TB_SHADER_TARGET_DXBC,
     /** UTF-8 Metal Shading Language for one raster or compute stage. The Metal function is tb_main.
      */
-    TB_SHADER_TARGET_MSL
+    TB_SHADER_TARGET_MSL,
+    /** UTF-8 GLSL 4.10 core for a raster stage, with main as its entry point. */
+    TB_SHADER_TARGET_GLSL
 } tb_shader_target;
 
 /** @brief A shader model, as its major and minor versions: `TB_SHADER_MODEL(6, 6)`. */

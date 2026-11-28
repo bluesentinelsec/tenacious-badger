@@ -246,7 +246,10 @@ typedef enum tb_rhi_feature
      * before each draw. What the engine's shaders need. */
     TB_RHI_FEATURE_HEAP_INDICES = 1u << 7,
     TB_RHI_FEATURE_DEVICE_RECREATE = 1u << 8, /**< Recreate a healthy device on the same adapter. */
-    TB_RHI_FEATURE_DEVICE_RECOVERY = 1u << 9 /**< Restore objects after loss on the same adapter. */
+    TB_RHI_FEATURE_DEVICE_RECOVERY = 1u
+                                     << 9, /**< Restore objects after loss on the same adapter. */
+    TB_RHI_FEATURE_RASTER_ONLY =
+        1u << 10 /**< Raster stages only. Use CPU skinning and mip generation. */
 } tb_rhi_feature;
 
 /** @brief Bytes of an adapter's name, its NUL included. */
@@ -773,6 +776,10 @@ TB_API void tb_rhi_device_info_of(const tb_rhi_device *device, tb_rhi_device_inf
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_rhi_backend_name(tb_rhi_backend backend);
+
+/** @brief Whether this build contains the named backend. Automatic selection is not a backend.
+ * @par Threading Thread-safe. Runtime device capabilities are queried upon creation. */
+TB_API bool tb_rhi_backend_implemented(tb_rhi_backend backend);
 
 /**
  * @brief The name of a result: "TB_RHI_OK".

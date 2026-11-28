@@ -17,6 +17,18 @@ static tb_rhi_result reject_upload(tb_renderer_upload_target target, tb_renderer
     return error->result;
 }
 
+static tb_rhi_result refuse_window(tb_rhi_device *device, struct tb_window *window,
+                                   const tb_rhi_swap_chain_desc *desc, tb_rhi_swap_chain **chain,
+                                   tb_rhi_error *error)
+{
+    (void)device;
+    (void)window;
+    (void)desc;
+    *chain = NULL;
+    *error = (tb_rhi_error){.result = TB_RHI_UNAVAILABLE, .message = "injected drawable failure"};
+    return error->result;
+}
+
 static void capture_sprite(tb_renderer *renderer, tb_image *image, uint64_t *hash)
 {
     const tb_camera camera = tb_camera_orthographic(1);
@@ -79,7 +91,7 @@ static void check_uploads(tb_rhi_device *device, tb_rhi_texture image, tb_rhi_te
     TB_TEST_EXPECT_BYTES(triangle, expected, sizeof(expected));
 }
 
-TB_TEST(renderer_staging, a_failed_upload_preserves_the_frame_and_retry_restores_scene_bytes)
+static void check_staging(tb_rhi_backend destination_backend)
 {
     tb_window_system *system = NULL;
     if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
@@ -144,11 +156,11 @@ TB_TEST(renderer_staging, a_failed_upload_preserves_the_frame_and_retry_restores
     tb_shader_library *library = NULL;
     char name[64] = {0};
     const size_t length = tb_fmt_buffer(name, sizeof(name), "Shaders/%s.tbsl",
-                                        tb_rhi_backend_name(TB_TEST_DESTINATION_BACKEND));
+                                        tb_rhi_backend_name(destination_backend));
     TB_TEST_REQUIRE_UINT(tb_shader_library_load(vfs, name, length, &library), ==,
                          TB_SHADER_LIBRARY_OK);
     const tb_rhi_device_options destination = {
-        .backend = TB_TEST_DESTINATION_BACKEND, .adapter = TB_TEST_ADAPTER, .validation = true};
+        .backend = destination_backend, .adapter = TB_TEST_ADAPTER, .validation = true};
     tb_rhi_device *staged = NULL;
     uint64_t before = 0, after = 0;
     capture_sprite(renderer, image, &before);
@@ -170,6 +182,26 @@ TB_TEST(renderer_staging, a_failed_upload_preserves_the_frame_and_retry_restores
                         tb_texture_bindless_index(cube));
     TB_TEST_EXPECT_UINT(tb_rhi_sampler_index(staged, renderer->material_sampler), ==,
                         tb_rhi_sampler_index(renderer->device, renderer->material_sampler));
+    tb_rhi_device *const original = renderer->device;
+    TB_TEST_REQUIRE_UINT(
+        tb_renderer_switch_with(renderer, &destination, vfs, refuse_window, &error), ==,
+        TB_RHI_UNAVAILABLE);
+    TB_TEST_EXPECT_STRING(error.message, ==, "injected drawable failure");
+    TB_TEST_EXPECT_POINTER(renderer->device, ==, original);
+    capture_sprite(renderer, image, &after);
+    TB_TEST_EXPECT_UINT(after, ==, before);
+    const tb_rhi_device_options route[] = {destination, options.device};
+    for (size_t i = 0; i < TB_TEST_COUNT_OF(route); i++)
+    {
+        const tb_rhi_result switched = tb_renderer_switch_device(renderer, &route[i], vfs, &error);
+        TB_TEST_CONTEXT("%s", error.message);
+        TB_TEST_REQUIRE_UINT(switched, ==, TB_RHI_OK);
+        TB_TEST_EXPECT_UINT(renderer->info.backend, ==, route[i].backend);
+        TB_TEST_EXPECT_UINT(tb_rhi_texture_index(renderer->device, cube_handle), ==,
+                            tb_texture_bindless_index(cube));
+        capture_sprite(renderer, image, &after);
+        TB_TEST_EXPECT_UINT(after, ==, before);
+    }
     tb_mesh_destroy(renderer, mesh);
     tb_texture_destroy(renderer, cube);
     tb_image_destroy(renderer, image);
@@ -181,4 +213,13 @@ TB_TEST(renderer_staging, a_failed_upload_preserves_the_frame_and_retry_restores
     check_uploads(staged, image_handle, cube_handle, cube_desc.mips - 1, vertex_handle,
                   index_handle);
     tb_rhi_device_destroy(staged);
+}
+
+TB_TEST(renderer_staging, a_failed_upload_preserves_the_frame_and_retry_restores_scene_bytes)
+{
+    check_staging(TB_TEST_DESTINATION_BACKEND);
+    if (TB_TEST_SOURCE_BACKEND == TB_RHI_BACKEND_METAL)
+    {
+        check_staging(TB_RHI_BACKEND_OPENGL);
+    }
 }

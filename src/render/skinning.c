@@ -274,6 +274,12 @@ static void tb_renderer_skinning_pipeline(tb_renderer *renderer)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_result result = TB_RHI_OK;
 
+    if ((renderer->info.features & TB_RHI_FEATURE_RASTER_ONLY) != 0)
+    {
+        (void)tb_fmt_buffer(renderer->skin_unavailable, sizeof(renderer->skin_unavailable),
+                            "the device has no compute stage");
+        return;
+    }
     if ((renderer->info.features & TB_RHI_FEATURE_HEAP_INDICES) == 0)
     {
         /* The skinning shader reaches vertices and joints by index. */

@@ -44,7 +44,7 @@ and writes each backend's input from that:
 | D3D12 | HLSL | DXC to DXIL: the Windows SDK's `dxc` when building, `dxcompiler.dll` at run time |
 | D3D11 | HLSL, Shader Model 5, written from the compiler's own form | `D3DCompiler_47.dll`, part of Windows |
 | Vulkan | SPIR-V | the driver |
-| OpenGL | GLSL | the driver |
+| OpenGL | GLSL 4.10 core on macOS | the driver |
 | Metal | Metal Shading Language | the OS |
 | Software | the compiler's own form | the software renderer, on the CPU |
 
@@ -757,3 +757,14 @@ field offsets against HLSL reflection. Indexed buffers, textures, texture
 views and samplers use Metal argument buffers. Vertex input fields carry
 their HLSL semantic names for pipeline reflection. Stage outputs use Metal
 position, varying and color attributes.
+
+### Compiling for OpenGL
+
+`TB_SHADER_TARGET_GLSL` writes GLSL 4.10 core with a `main` entry point.
+The macOS build cooks every raster variant in the engine manifest into
+`opengl.tbsl`. A stage can reference draw-uniform buffer and texture indices
+and one sampler. Indexed byte buffers use unsigned texture buffers. Stage
+variables link by HLSL semantic, and pixel outputs retain their color-target
+numbers. The vertex wrapper converts depth to OpenGL clip space and orients
+the private targets so shader coordinates, uploads and readbacks use the
+engine’s top-left origin. Presentation flips the final blit into the window.

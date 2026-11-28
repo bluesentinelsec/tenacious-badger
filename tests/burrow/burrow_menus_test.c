@@ -11,6 +11,7 @@
 #include "badger/fs.h"
 #include "badger/path.h"
 #include "badger/str.h"
+#include "badger/window.h"
 
 #include "tb_test.h"
 
@@ -20,6 +21,9 @@
  * tree's root otherwise, as a lint of this file alone compiles it. */
 #ifndef BURROW_TEST_CONTENT
 #define BURROW_TEST_CONTENT "resources/burrow"
+#endif
+#ifndef BURROW_TEST_SHADER_DIRECTORY
+#define BURROW_TEST_SHADER_DIRECTORY "."
 #endif
 
 /* Bytes of a path the tests make. */
@@ -681,4 +685,67 @@ TB_TEST(burrow_menus, large_text_and_interface_scale_keep_options_reachable_on_t
     TB_TEST_EXPECT(question.x >= 0 && question.x + question.width <= view.size.x);
     TB_TEST_EXPECT(question.y >= 0 && question.y + question.height <= view.size.y);
     close_case(&made);
+}
+
+TB_TEST(burrow_menus, graphics_switch_button_changes_the_running_macos_renderer)
+{
+    if (!tb_rhi_backend_implemented(TB_RHI_BACKEND_METAL) ||
+        !tb_rhi_backend_implemented(TB_RHI_BACKEND_OPENGL))
+    {
+        TB_TEST_SKIP("requires the two macOS presenting backends");
+    }
+    tb_window_system *system = NULL;
+    if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
+        TB_TEST_SKIP("no window system");
+    tb_window *window = NULL;
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(system, &(tb_window_options){.width = 80, .height = 60}, &window, NULL),
+        ==, TB_WINDOW_OK);
+    menus_case made = {0};
+    open_case(&made);
+    mount_shipped(&made);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount_directory(made.content, "", 0, BURROW_TEST_SHADER_DIRECTORY, 1), ==,
+        TB_VFS_OK);
+    tb_vfs_info shader_info = {0};
+    if (tb_vfs_query(made.content, "Shaders/metal.tbsl", sizeof("Shaders/metal.tbsl") - 1,
+                     &shader_info) != TB_VFS_OK)
+    {
+        close_case(&made);
+        tb_window_destroy(window);
+        tb_window_system_close(system);
+        TB_TEST_SKIP("requires a build with cooked game shaders");
+    }
+    burrow_menus_options options = options_of(&made);
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const tb_rhi_result result =
+        tb_renderer_create(&(tb_renderer_options){.window = window,
+                                                  .shader_vfs = made.content,
+                                                  .shader_library_only = true,
+                                                  .device = {.backend = TB_RHI_BACKEND_METAL}},
+                           &options.renderer, &error);
+    if (result == TB_RHI_UNAVAILABLE)
+    {
+        close_case(&made);
+        tb_window_destroy(window);
+        tb_window_system_close(system);
+        TB_TEST_SKIP("%s", error.message);
+    }
+    TB_TEST_REQUIRE_UINT(result, ==, TB_RHI_OK);
+    make_menus(&made, &options);
+    const tb_widget button = find(&made, "options/panel/tabs/graphics/switch_renderer");
+    const tb_rhi_backend choices[] = {TB_RHI_BACKEND_OPENGL, TB_RHI_BACKEND_METAL};
+    for (size_t i = 0; i < TB_TEST_COUNT_OF(choices); i++)
+    {
+        TB_TEST_REQUIRE(tb_widget_invoke(button));
+        tb_rhi_device_info info = {0};
+        tb_rhi_device_info_of(tb_renderer_device(options.renderer), &info);
+        TB_TEST_EXPECT_UINT(info.backend, ==, choices[i]);
+        TB_TEST_EXPECT_UINT(tb_setting_choice(made.engine.graphics.renderer), ==,
+                            (size_t)choices[i]);
+    }
+    close_case(&made);
+    tb_renderer_destroy(options.renderer);
+    tb_window_destroy(window);
+    tb_window_system_close(system);
 }

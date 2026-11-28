@@ -811,6 +811,12 @@
                       "sticky": ["w"],
                       "pady": [6, 6]
                     }
+                  },
+                  {
+                    "kind": "button",
+                    "name": "switch_renderer",
+                    "properties": {"text": "Switch renderer", "command": "switch_renderer"},
+                    "grid": {"row": 8, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   }
                 ]
               },

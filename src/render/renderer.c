@@ -266,7 +266,8 @@ static void tb_renderer_report_profile(const tb_renderer *renderer)
  * for D3D11. False, with why, where it is unavailable. */
 static bool tb_renderer_open_compiler(tb_renderer *renderer, char *why, size_t size)
 {
-    if (renderer->info.backend == TB_RHI_BACKEND_METAL)
+    if (renderer->info.backend == TB_RHI_BACKEND_METAL ||
+        renderer->info.backend == TB_RHI_BACKEND_OPENGL)
     {
         return true;
     }
@@ -327,10 +328,11 @@ static tb_rhi_result tb_renderer_shader_sources(tb_renderer *renderer,
     return TB_RHI_OK;
 }
 
-static tb_rhi_result tb_renderer_open_chain(tb_renderer *renderer, tb_rhi_error *error)
+static tb_rhi_result attach_chain(tb_renderer *renderer, tb_renderer_attach *attach,
+                                  tb_rhi_error *error)
 {
     tb_rhi_texture_desc image = {0};
-    const tb_rhi_result result = tb_rhi_swap_chain_create(
+    const tb_rhi_result result = attach(
         renderer->device, renderer->window,
         &(tb_rhi_swap_chain_desc){.format = TB_RENDERER_COLOR_FORMAT, .vsync = renderer->vsync},
         &renderer->chain, error);
@@ -343,6 +345,11 @@ static tb_rhi_result tb_renderer_open_chain(tb_renderer *renderer, tb_rhi_error 
     renderer->height = image.height;
     tb_renderer_update_viewport(renderer);
     return TB_RHI_OK;
+}
+
+static tb_rhi_result tb_renderer_open_chain(tb_renderer *renderer, tb_rhi_error *error)
+{
+    return attach_chain(renderer, tb_rhi_swap_chain_create, error);
 }
 
 static tb_rhi_result upload_scene(tb_renderer *renderer, tb_renderer_upload_target target,
@@ -367,10 +374,10 @@ static tb_rhi_result upload_scene(tb_renderer *renderer, tb_renderer_upload_targ
     return TB_RHI_OK;
 }
 
-tb_rhi_result tb_renderer_stage_resources(tb_renderer *renderer,
-                                          const tb_rhi_device_options *options,
-                                          const tb_shader_library *library, tb_rhi_device **staged,
-                                          tb_rhi_error *error)
+static tb_rhi_result stage_resources(tb_renderer *renderer, bool for_frames,
+                                     const tb_rhi_device_options *options,
+                                     const tb_shader_library *library, tb_rhi_device **staged,
+                                     tb_rhi_error *error)
 {
     TB_ASSERT(renderer != NULL && options != NULL && staged != NULL && !renderer->in_frame);
     *staged = NULL;
@@ -390,6 +397,17 @@ tb_rhi_result tb_renderer_stage_resources(tb_renderer *renderer,
         {
             (void)tb_array_push(textures, &source->texture);
             mipmapped = mipmapped || source->mipmapped;
+        }
+    }
+    if (for_frames)
+    {
+        for (size_t i = 0; i < TB_RENDERER_FRAMES; i++)
+        {
+            (void)tb_array_push(buffers, &renderer->frames[i].upload);
+        }
+        if (renderer->glyph_texture.generation != 0)
+        {
+            (void)tb_array_push(textures, &renderer->glyph_texture);
         }
     }
     const tb_rhi_sampler samplers[] = {renderer->material_sampler, renderer->canvas_samplers[0],
@@ -413,21 +431,26 @@ tb_rhi_result tb_renderer_stage_resources(tb_renderer *renderer,
     {
         tb_rhi_device_info info = {0};
         tb_rhi_device_info_of(target.device, &info);
-        if (library == NULL && info.backend == renderer->info.backend)
+        if ((info.features & TB_RHI_FEATURE_RASTER_ONLY) == 0 &&
+            renderer->mip_pipeline.generation != 0)
         {
-            library = renderer->shader_library;
-        }
-        if (library == NULL)
-        {
-            result = tb_renderer_fail(error, TB_RHI_UNAVAILABLE,
-                                      "A cooked %s shader library is required to restore mipmaps",
-                                      tb_rhi_backend_name(info.backend));
-        }
-        else
-        {
-            result = tb_rhi_pipeline_create_from_library(renderer->device, renderer->mip_pipeline,
-                                                         target.device, library,
-                                                         &target.mip_pipeline, error);
+            if (library == NULL && info.backend == renderer->info.backend)
+            {
+                library = renderer->shader_library;
+            }
+            if (library == NULL)
+            {
+                result =
+                    tb_renderer_fail(error, TB_RHI_UNAVAILABLE,
+                                     "A cooked %s shader library is required to restore mipmaps",
+                                     tb_rhi_backend_name(info.backend));
+            }
+            else
+            {
+                result = tb_rhi_pipeline_create_from_library(renderer->device,
+                                                             renderer->mip_pipeline, target.device,
+                                                             library, &target.mip_pipeline, error);
+            }
         }
     }
     if (result == TB_RHI_OK)
@@ -442,6 +465,169 @@ tb_rhi_result tb_renderer_stage_resources(tb_renderer *renderer,
     }
     *staged = target.device;
     return TB_RHI_OK;
+}
+
+tb_rhi_result tb_renderer_stage_resources(tb_renderer *renderer,
+                                          const tb_rhi_device_options *options,
+                                          const tb_shader_library *library, tb_rhi_device **staged,
+                                          tb_rhi_error *error)
+{
+    return stage_resources(renderer, false, options, library, staged, error);
+}
+
+tb_rhi_result tb_renderer_switch_device(tb_renderer *renderer, const tb_rhi_device_options *options,
+                                        struct tb_vfs *shaders, tb_rhi_error *error)
+{
+    return tb_renderer_switch_with(renderer, options, shaders, tb_rhi_swap_chain_create, error);
+}
+
+tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device_options *options,
+                                      struct tb_vfs *shaders, tb_renderer_attach *attach,
+                                      tb_rhi_error *error)
+{
+    TB_ASSERT(renderer != NULL && options != NULL && !renderer->in_frame);
+    if (!tb_rhi_backend_implemented(options->backend) ||
+        tb_rhi_backend_shader_target(options->backend) == TB_SHADER_TARGET_NONE)
+    {
+        return tb_renderer_fail(error, TB_RHI_UNAVAILABLE,
+                                "%s has no presenting renderer on this platform",
+                                tb_rhi_backend_name(options->backend));
+    }
+
+    tb_renderer destination = {.window = renderer->window,
+                               .log = renderer->log,
+                               .vsync = renderer->vsync,
+                               .viewport_policy = renderer->viewport_policy,
+                               .aspect_ratio = renderer->aspect_ratio};
+    destination.info.backend = options->backend;
+    const tb_renderer_options sources = {.shader_vfs = shaders,
+                                         .shader_cache = renderer->shader_cache,
+                                         .shader_library_only = renderer->shader_library_only};
+    tb_rhi_result result = tb_renderer_shader_sources(&destination, &sources, error);
+    if (result != TB_RHI_OK)
+    {
+        goto done;
+    }
+    if (destination.shader_library == NULL)
+    {
+        result = tb_renderer_fail(error, TB_RHI_UNAVAILABLE,
+                                  "Switch requires the cooked %s shader library",
+                                  tb_rhi_backend_name(options->backend));
+        goto done;
+    }
+    result = stage_resources(renderer, true, options, destination.shader_library,
+                             &destination.device, error);
+    if (result != TB_RHI_OK)
+    {
+        goto done;
+    }
+    tb_rhi_device_info_of(destination.device, &destination.info);
+    if (renderer->deferred != ((destination.info.features & TB_RHI_FEATURE_HEAP_INDICES) != 0))
+    {
+        result = tb_renderer_fail(error, TB_RHI_UNAVAILABLE,
+                                  "Destination cannot reproduce the current raster path");
+        goto done;
+    }
+
+    result = tb_renderer_create_mip_pipeline(&destination, error);
+    if (result != TB_RHI_OK)
+        goto done;
+    result = tb_renderer_skinning_create(&destination, error);
+    if (result != TB_RHI_OK)
+        goto done;
+    /* Build every active pass before releasing the window. The source
+     * descriptors carry shader identities for both directions of a switch. */
+    tb_rhi_pipeline *const active[] = {&renderer->mesh_pipeline,     &renderer->line_pipeline,
+                                       &renderer->line_top_pipeline, &renderer->material_pipeline,
+                                       &renderer->sky_pipeline,      &renderer->lighting_pipeline,
+                                       &renderer->tonemap_pipeline,  &renderer->upscale_pipeline,
+                                       &renderer->temporal_pipeline, &renderer->canvas_pipeline};
+    tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
+    for (size_t i = 0; i < sizeof(active) / sizeof(active[0]); i++)
+    {
+        if (active[i]->generation != 0)
+        {
+            result = tb_rhi_pipeline_create_from_library(
+                renderer->device, *active[i], destination.device, destination.shader_library,
+                &replacements[i], error);
+            if (result != TB_RHI_OK)
+            {
+                goto done;
+            }
+        }
+    }
+    result = tb_rhi_wait_idle(renderer->device);
+    if (result != TB_RHI_OK)
+    {
+        result =
+            tb_renderer_fail(error, result, "Could not drain the current device before switching");
+        goto done;
+    }
+
+    /* Flip-model swap chains require exclusive ownership of their window.
+     * Keep the old device, scene and graph alive until its successor attaches. */
+    tb_rhi_swap_chain_destroy(renderer->chain);
+    renderer->chain = NULL;
+    result = attach_chain(&destination, attach, error);
+    if (result != TB_RHI_OK)
+    {
+        tb_rhi_error rollback = TB_RHI_ERROR_INIT;
+        if (tb_renderer_open_chain(renderer, &rollback) != TB_RHI_OK)
+        {
+            tb_rhi_error original = TB_RHI_ERROR_INIT;
+            if (error != NULL)
+            {
+                original = *error;
+            }
+            result = tb_renderer_fail(error, rollback.result,
+                                      "Destination: %s; restoring the previous window: %s",
+                                      original.message, rollback.message);
+        }
+        goto done;
+    }
+
+    tb_render_graph_destroy(renderer->graph);
+    tb_rhi_device_destroy(renderer->device);
+    tb_dxc_close(renderer->dxc);
+    tb_d3dcompiler_close(renderer->d3dcompiler);
+    tb_shader_library_close(renderer->shader_library);
+    renderer->device = destination.device;
+    renderer->chain = destination.chain;
+    renderer->info = destination.info;
+    renderer->dxc = destination.dxc;
+    renderer->d3dcompiler = destination.d3dcompiler;
+    renderer->shader_library = destination.shader_library;
+    renderer->skin_pipeline = destination.skin_pipeline;
+    renderer->mip_pipeline = destination.mip_pipeline;
+    memcpy(renderer->skin_unavailable, destination.skin_unavailable,
+           sizeof(renderer->skin_unavailable));
+    renderer->graph = tb_render_graph_create(renderer->device);
+    renderer->width = destination.width;
+    renderer->height = destination.height;
+    renderer->capabilities = tb_renderer_capabilities_for(&renderer->info, renderer->profile_asked);
+    tb_renderer_update_viewport(renderer);
+    for (size_t i = 0; i < sizeof(active) / sizeof(active[0]); i++)
+    {
+        *active[i] = replacements[i];
+    }
+    for (size_t i = 0; i < TB_RENDERER_FRAMES; i++)
+    {
+        renderer->frames[i].submission = 0;
+    }
+    renderer->capture = (tb_rhi_buffer){0};
+    memset(renderer->history, 0, sizeof(renderer->history));
+    renderer->history_width = 0;
+    renderer->history_height = 0;
+    renderer->history_valid = false;
+    renderer->jitter_frame = 0;
+    renderer->glyph_texture_written = false;
+    return TB_RHI_OK;
+done:
+    tb_rhi_device_destroy(destination.device);
+    tb_dxc_close(destination.dxc);
+    tb_d3dcompiler_close(destination.d3dcompiler);
+    tb_shader_library_close(destination.shader_library);
+    return result;
 }
 
 tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *error)
@@ -483,10 +669,6 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     renderer->history_state[1] = TB_RHI_STATE_COMMON;
     renderer->jitter_frame = 0;
     renderer->glyph_texture_written = false;
-    if (renderer->glyph_atlas != NULL)
-    {
-        tb_font_atlas_reset(renderer->glyph_atlas);
-    }
     return TB_RHI_OK;
 }
 
@@ -513,6 +695,7 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     }
     tb_rhi_device_info_of(renderer->device, &renderer->info);
     renderer->deferred = (renderer->info.features & TB_RHI_FEATURE_HEAP_INDICES) != 0;
+    renderer->profile_asked = options->profile;
     renderer->capabilities = tb_renderer_capabilities_for(&renderer->info, options->profile);
     renderer->quality_asked = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
     renderer->viewport_policy = (tb_viewport_policy)TB_VIEWPORT_POLICY_LOGICAL;
@@ -769,6 +952,10 @@ static bool tb_renderer_follow_window(tb_renderer *renderer)
     if (state.minimized || state.pixel_width == 0 || state.pixel_height == 0)
     {
         return false;
+    }
+    if (renderer->chain == NULL)
+    {
+        return tb_renderer_open_chain(renderer, &error) == TB_RHI_OK;
     }
     if (state.pixel_width == renderer->width && state.pixel_height == renderer->height &&
         !renderer->vsync_changed)

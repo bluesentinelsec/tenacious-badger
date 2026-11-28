@@ -219,6 +219,7 @@ struct tb_renderer
     tb_vec3 ambient_ground;
 
     /* What the frames are made with, and what they may be. */
+    tb_renderer_profile profile_asked;
     tb_renderer_capabilities capabilities;
     tb_renderer_quality quality_asked;
     tb_renderer_quality quality; /* in effect, within the capabilities */
@@ -311,6 +312,14 @@ struct tb_renderer
     uint32_t captured_height;
 };
 
+typedef tb_rhi_result tb_renderer_attach(tb_rhi_device *device, struct tb_window *window,
+                                         const tb_rhi_swap_chain_desc *desc,
+                                         tb_rhi_swap_chain **chain, tb_rhi_error *error);
+/* Attach is the destination's window acquisition. Source rollback always uses its real backend. */
+tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device_options *options,
+                                      struct tb_vfs *shaders, tb_renderer_attach *attach,
+                                      tb_rhi_error *error);
+
 void tb_renderer_mesh_init(tb_renderer *renderer, tb_mesh *mesh, const void *vertices,
                            size_t vertex_bytes, const uint32_t *indices, size_t index_count,
                            bool skinned);
@@ -371,6 +380,7 @@ tb_rhi_result tb_renderer_shader(tb_renderer *renderer, const char *path, const 
                                  tb_rhi_error *error);
 
 /* The materials' sampler, textures and pipelines (material.c). */
+tb_rhi_result tb_renderer_create_mip_pipeline(tb_renderer *renderer, tb_rhi_error *error);
 tb_rhi_result tb_renderer_materials_create(tb_renderer *renderer, uint32_t anisotropy,
                                            tb_rhi_error *error);
 void tb_renderer_materials_destroy(tb_renderer *renderer);

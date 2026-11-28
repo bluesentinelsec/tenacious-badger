@@ -405,7 +405,7 @@ static size_t tb_text_align_offset(size_t offset)
 static void tb_text_upload(tb_renderer *renderer)
 {
     size_t count = 0;
-    const tb_font_atlas_rect *const rects = tb_font_atlas_get_dirty(renderer->glyph_atlas, &count);
+    const tb_font_atlas_rect *rects = tb_font_atlas_get_dirty(renderer->glyph_atlas, &count);
     tb_font_atlas_image image = {0};
     size_t size = 0;
     uint8_t *staged = NULL;
@@ -415,6 +415,13 @@ static void tb_text_upload(tb_renderer *renderer)
     size_t offset = 0;
 
     tb_font_atlas_get_image(renderer->glyph_atlas, &image);
+    const tb_font_atlas_rect whole = {0, 0, image.width, image.height};
+    if (!renderer->glyph_texture_written)
+    {
+        /* A new device needs every cached glyph at its original UVs. */
+        rects = &whole;
+        count = 1;
+    }
     if (count == 0 || image.pixels == NULL)
     {
         return; /* nothing changed; an atlas always has its pixels */

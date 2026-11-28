@@ -52,6 +52,7 @@ typedef struct shaderc_backend
 
 static const shaderc_backend shaderc_known_backends[] = {
     {"d3d12", "d3d12.tbsl", TB_SHADER_TARGET_DXIL},
+    {"opengl", "opengl.tbsl", TB_SHADER_TARGET_GLSL},
     {"metal", "metal.tbsl", TB_SHADER_TARGET_MSL},
     {"d3d11", "d3d11.tbsl", TB_SHADER_TARGET_DXBC},
 };
@@ -198,9 +199,10 @@ static bool shaderc_build(const shaderc_backend *backend, const tb_shader_manife
                                  d3dcompiler_error.message);
         return false;
     }
-    compiler = backend->target == TB_SHADER_TARGET_MSL ? "badger-msl"
-               : dxc != NULL                           ? tb_dxc_version(dxc)
-                                                       : tb_d3dcompiler_version(d3dcompiler);
+    compiler = backend->target == TB_SHADER_TARGET_GLSL  ? "badger-glsl410"
+               : backend->target == TB_SHADER_TARGET_MSL ? "badger-msl"
+               : dxc != NULL                             ? tb_dxc_version(dxc)
+                                                         : tb_d3dcompiler_version(d3dcompiler);
     shaderc_work work = {0};
     work.backend = backend;
     work.loader = tb_shader_vfs_loader(vfs);
@@ -209,20 +211,26 @@ static bool shaderc_build(const shaderc_backend *backend, const tb_shader_manife
     work.cache = cache;
     work.shaders =
         tb_calloc(manifest->entry_count == 0 ? 1 : manifest->entry_count, sizeof(shaderc_shader));
+    size_t count = 0;
     for (size_t index = 0; index < manifest->entry_count; index++)
     {
-        work.shaders[index].entry = &manifest->entries[index];
+        if (backend->target == TB_SHADER_TARGET_GLSL &&
+            manifest->entries[index].stage == TB_SHADER_STAGE_COMPUTE)
+        {
+            continue; /* The macOS 4.1 core profile has no compute stage. */
+        }
+        work.shaders[count++].entry = &manifest->entries[index];
     }
-    tb_jobs_for(jobs, manifest->entry_count, 1, shaderc_compile_range, &work);
-    for (size_t index = 0; index < manifest->entry_count; index++)
+    tb_jobs_for(jobs, count, 1, shaderc_compile_range, &work);
+    for (size_t index = 0; index < count; index++)
     {
         built = shaderc_report(&work.shaders[index], shaderc_manifest_path) && built;
     }
     if (built)
     {
-        built = shaderc_write_library(&work, manifest->entry_count, compiler);
+        built = shaderc_write_library(&work, count, compiler);
     }
-    for (size_t index = 0; index < manifest->entry_count; index++)
+    for (size_t index = 0; index < count; index++)
     {
         tb_arena_destroy(work.shaders[index].arena);
     }

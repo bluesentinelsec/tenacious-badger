@@ -24,7 +24,7 @@ if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_AUTO
 | `d3d12` | Windows. Direct3D 12 through its COM C bindings, with `d3d12.dll` and `dxgi.dll` loaded at run time. Bindless where the device has Shader Model 6.6 and resource binding tier 3; the debug layer, its messages written to the log, with validation; flip-model swap chains that tear without vsync where the system allows, and show their images unscaled, so that a window dragged larger never stretches the last frame. Tested on WARP. |
 | `d3d11` | Windows, for GPUs and drivers without D3D12. Direct3D 11 through its COM C bindings, with `d3d11.dll` and `dxgi.dll` loaded at run time, at feature level 11_0 or 11_1. It imitates the explicit model (see [D3D11](#d3d11-what-it-imitates)): its own command lists, replayed when they are submitted; bindless resources for heap indices the same for a whole draw; constants copied into constant buffers of its own. Flip-model swap chains as D3D12's; the debug layer, its messages written to the log, where it is installed. Tested on WARP. |
 | `metal` | macOS. Draws and presents Burrow using the bundled Metal shaders. See [Metal on macOS](#metal-on-macos). |
-| `opengl` | macOS offscreen 4.1 core context and native GLSL triangle readback. RHI device creation and window presentation are pending. |
+| `opengl` | macOS 4.1 core raster device with Cocoa presentation and cooked GLSL shaders. |
 | `vulkan`, `software` | Planned. |
 
 ### OpenGL on macOS
@@ -35,12 +35,39 @@ enters it on one thread and restores the previous context before releasing
 it. An offscreen test compiles GLSL 410 vertex and fragment shaders, draws a
 triangle to RGBA8, and checks pixels inside and outside the triangle.
 
-Run the driver check with `ctest --preset debug -R rhi_opengl --output-on-failure`.
+For windowed drawing, the adapter wraps the same CGL context in an
+`NSOpenGLContext`, enables backing-pixel resolution on the content view,
+and swaps the double-buffered drawable. Detaching restores the view’s
+resolution preference. A second test releases a Metal swap chain, checks
+the pixels OpenGL drew into that window, then presents through Metal again.
+
+Run the driver checks with `ctest --preset debug -R rhi_opengl --output-on-failure`.
 The test skips when the machine cannot supply a core context. Metal remains
-the default for Burrow. The next OpenGL milestones are an RHI raster draw
-presented in the game window and cooked GLSL from the engine's HLSL. The
-macOS 4.1 target needs raster-compatible paths for operations that currently
-use compute, including material mip generation during device staging.
+the default for Burrow. The OpenGL RHI records independent command lists and
+submits raster passes on its native context. The shader compiler cooks the
+20 raster entries from the engine manifest as GLSL 410. It binds resources
+whose indices are uniform across a draw. Skinning and mip generation run on
+the CPU on this backend, including color-space filtering and normal
+renormalization. Compute pipelines are unavailable.
+
+At a frame boundary, `tb_renderer_switch_device()` opens an explicitly named
+destination, restores scene assets from their CPU descriptions, and rebuilds each
+active pipeline from the destination's cooked shader library. It releases the
+source swap chain only after staging succeeds. If the destination cannot attach,
+the source reacquires the window and can draw the same scene again. A successful
+switch starts fresh frame submissions, glyph uploads and temporal history.
+Renderer-owned meshes, materials, images and lights keep their game handles.
+Callers release extra swap chains and raw resources before switching and reacquire
+the borrowed device and graph afterward.
+
+Players can switch the running game in **Options → Graphics**.
+Burrow's `--switch-renderer-on-pause=NAME` exercises both directions on the
+same window. It draws the paused scene on the destination, prints its frame
+hash, switches back, checks the restored image, and can resume play. Hardware
+requires an exact return image. Apple's software OpenGL renderer varies even
+on repeat draws of a frozen scene. Its return comparison permits at most one
+pixel in 10,000 to differ by over four levels and a mean absolute channel
+difference of 0.05 on the 0–255 scale.
 
 ## Choosing a backend
 
@@ -64,7 +91,7 @@ platform's order:
 | --- | --- | --- |
 | Windows | D3D12, D3D11, Vulkan, OpenGL, software | D3D12, D3D11 |
 | Linux and the Steam Deck | Vulkan, OpenGL, software | none yet |
-| macOS | Metal, OpenGL, software | Metal |
+| macOS | Metal, OpenGL, software | Metal, OpenGL |
 | Any other | none | — |
 
 The null backend is in no list: every platform has it, and `auto` never

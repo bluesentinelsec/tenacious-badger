@@ -28,6 +28,7 @@ static size_t burrow_mode = BURROW_DEVELOPER ? 0u : 1u;
 static bool burrow_reset = false;
 static bool burrow_recreate_on_pause = false;
 static bool burrow_lose_device_on_pause = false;
+static const char *burrow_switch_on_pause = NULL;
 static bool burrow_stage_scene_on_pause = false;
 static bool burrow_headless = false;
 static const char *burrow_settings_file = NULL;
@@ -77,6 +78,7 @@ static int burrow_run(const tb_cli_outcome *outcome, void *context)
     const burrow_play_options options = {.headless = burrow_headless,
                                          .developer = burrow_mode == 0,
                                          .navigate = burrow_navigation,
+                                         .switch_on_pause = burrow_switch_on_pause,
                                          .recreate_on_pause = burrow_recreate_on_pause,
                                          .lose_device_on_pause = burrow_lose_device_on_pause,
                                          .stage_scene_on_pause = burrow_stage_scene_on_pause};
@@ -158,6 +160,10 @@ static const tb_cli_option burrow_options[] = {
      .maximum = INT64_MAX,
      .help = "Stop after this many frames, as tests do; the same as --set "
              "developer.frame_count=COUNT."},
+    {.long_name = "switch-renderer-on-pause",
+     .text = &burrow_switch_on_pause,
+     .name = "NAME",
+     .help = "Draw the paused scene with this backend, then switch back and compare the frame."},
     {.long_name = "stage-scene-on-pause",
      .flag = &burrow_stage_scene_on_pause,
      .help = "On the first pause, reject an undersized destination, stage the scene on a second "

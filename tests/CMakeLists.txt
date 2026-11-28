@@ -496,7 +496,7 @@ if(TARGET burrow)
     target_sources(tb_burrow_tests PRIVATE ${TB_BURROW_SOURCES})
     target_include_directories(tb_burrow_tests PRIVATE "${PROJECT_SOURCE_DIR}/src")
     target_compile_definitions(tb_burrow_tests PRIVATE
-        BURROW_TEST_CONTENT="${TB_BURROW_CONTENT}")
+        BURROW_TEST_CONTENT="${TB_BURROW_CONTENT}" BURROW_TEST_SHADER_DIRECTORY="${PROJECT_BINARY_DIR}/bin")
     # The game runs for a few frames, drawing the room in a window where
     # there is a display, and skips where there is none.
     add_test(NAME burrow.plays_a_number_of_frames
@@ -504,11 +504,16 @@ if(TARGET burrow)
             "$<TARGET_FILE:burrow>")
     set_tests_properties(burrow.plays_a_number_of_frames PROPERTIES SKIP_RETURN_CODE 77)
     if(APPLE AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        add_test(NAME burrow.plays_with_the_bundled_metal_shaders
-            COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/metal_play_test.py"
-                burrow "$<TARGET_FILE:burrow>")
-        set_tests_properties(burrow.plays_with_the_bundled_metal_shaders PROPERTIES
-            SKIP_RETURN_CODE 77 ENVIRONMENT "MTL_DEBUG_LAYER=1")
+        # Run each device transition separately so a software GPU gets a full
+        # test timeout for each playthrough. Keep the drawable tests serial.
+        foreach(diagnostic IN ITEMS recreate-renderer-on-pause lose-device-on-pause stage-scene-on-pause
+                switch-renderer-on-pause=opengl switch-renderer-on-pause=metal)
+            string(REPLACE "=" "_" test_name "burrow.cooked_shaders_${diagnostic}")
+            add_test(NAME "${test_name}" COMMAND Python3::Interpreter
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/metal_play_test.py" burrow "$<TARGET_FILE:burrow>" "${diagnostic}")
+            set_tests_properties("${test_name}" PROPERTIES SKIP_RETURN_CODE 77
+                ENVIRONMENT "MTL_DEBUG_LAYER=1" RESOURCE_LOCK burrow_metal_gpu TIMEOUT 210)
+        endforeach()
     endif()
     # Its menus, driven by navigation alone, in a window with the null
     # renderer; skipped where there is no display.
