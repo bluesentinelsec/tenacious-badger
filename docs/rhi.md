@@ -122,7 +122,7 @@ platform's order:
 
 | Platform | Order of preference | Written |
 | --- | --- | --- |
-| Windows | D3D12, D3D11, Vulkan, OpenGL, software | D3D12, D3D11 |
+| Windows | D3D12, D3D11, Vulkan, OpenGL, software | D3D12, D3D11, OpenGL |
 | Linux and the Steam Deck | Vulkan, OpenGL, software | OpenGL |
 | macOS | Metal, OpenGL, software | Metal, OpenGL |
 | Any other | none | — |

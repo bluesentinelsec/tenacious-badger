@@ -266,9 +266,13 @@ if(TB_BUILD_SHADERS)
     add_dependencies(tb_tests badger_shaders)
 endif()
 
-if(APPLE AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
     set_property(SOURCE shader/shader_library_msl_test.c APPEND PROPERTY COMPILE_DEFINITIONS
-        TB_TEST_BUILT_METAL_LIBRARY)
+        "TB_TEST_COOKED_GLSL=\"${PROJECT_BINARY_DIR}/bin/Shaders/opengl.tbsl\"")
+    if(APPLE)
+        set_property(SOURCE shader/shader_library_msl_test.c APPEND PROPERTY COMPILE_DEFINITIONS
+            "TB_TEST_COOKED_MSL=\"${PROJECT_BINARY_DIR}/bin/Shaders/metal.tbsl\"")
+    endif()
 endif()
 
 # Repeat the allocation contracts with the checking functions installed.

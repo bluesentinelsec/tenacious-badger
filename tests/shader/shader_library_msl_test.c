@@ -1,5 +1,4 @@
-/* Every engine shader compiles on each build host. On macOS the build also
- * cooks the manifest, so the key and every byte can be compared at runtime. */
+/* Compare each portable shader with the library cooked for this platform. */
 #include "badger/arena.h"
 #include "badger/fs.h"
 #include "badger/shader.h"
@@ -7,7 +6,14 @@
 #include "badger/str.h"
 #include "tb_test.h"
 
-static void check_manifest(tb_shader_target target)
+#ifndef TB_TEST_COOKED_MSL
+#define TB_TEST_COOKED_MSL NULL
+#endif
+#ifndef TB_TEST_COOKED_GLSL
+#define TB_TEST_COOKED_GLSL NULL
+#endif
+
+static void check_manifest(tb_shader_target target, const char *library_name)
 {
     tb_fs_buffer manifest_text = {0};
     tb_shader_manifest manifest = {0};
@@ -21,17 +27,15 @@ static void check_manifest(tb_shader_target target)
     const tb_shader_loader loader = tb_shader_engine_loader();
     tb_shader_library *library = NULL;
     tb_fs_buffer bytes = {0};
-#ifdef TB_TEST_BUILT_METAL_LIBRARY
-    const char *const name = target == TB_SHADER_TARGET_MSL
-                                 ? TB_TEST_SHADER_DIRECTORY "/Shaders/metal.tbsl"
-                                 : TB_TEST_SHADER_DIRECTORY "/Shaders/opengl.tbsl";
-    TB_TEST_REQUIRE_INT(tb_fs_read_file((tb_path_view){name, tb_str_length(name)}, NULL,
-                                        TB_SHADER_LIBRARY_MAX_SIZE, &bytes),
-                        ==, TB_FS_OK);
-    TB_TEST_REQUIRE_INT(tb_shader_library_open(bytes.data, bytes.length, &library), ==,
-                        TB_SHADER_LIBRARY_OK);
+    if (library_name)
+    {
+        const tb_path_view file = {library_name, tb_str_length(library_name)};
+        TB_TEST_REQUIRE_INT(tb_fs_read_file(file, NULL, TB_SHADER_LIBRARY_MAX_SIZE, &bytes), ==,
+                            TB_FS_OK);
+        TB_TEST_REQUIRE_INT(tb_shader_library_open(bytes.data, bytes.length, &library), ==,
+                            TB_SHADER_LIBRARY_OK);
+    }
 
-#endif
     size_t count = 0;
     for (size_t i = 0; i < manifest.entry_count; i++)
     {
@@ -71,9 +75,9 @@ static void check_manifest(tb_shader_target target)
 
 TB_TEST(shader_msl, engine_manifest_compiles_for_metal)
 {
-    check_manifest(TB_SHADER_TARGET_MSL);
+    check_manifest(TB_SHADER_TARGET_MSL, TB_TEST_COOKED_MSL);
 }
 TB_TEST(shader_glsl, engine_raster_manifest_compiles_for_opengl)
 {
-    check_manifest(TB_SHADER_TARGET_GLSL);
+    check_manifest(TB_SHADER_TARGET_GLSL, TB_TEST_COOKED_GLSL);
 }

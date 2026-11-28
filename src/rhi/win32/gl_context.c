@@ -267,14 +267,18 @@ static tb_rhi_result bootstrap(tb_gl_context *ctx, tb_rhi_error *error)
 tb_rhi_result tb_gl_context_open(tb_window *window, tb_gl_context **out, tb_rhi_error *error)
 {
     *out = NULL;
-    tb_gl_context *const ctx = TB_NEW(tb_gl_context);
     POINT origin = {0};
     if (window)
     {
         tb_window_native native = {0};
         tb_window_native_of(window, &native);
-        (void)ClientToScreen(native.window, &origin);
+        if (native.backend != TB_WINDOW_BACKEND_WIN32 || !native.window ||
+            !ClientToScreen(native.window, &origin))
+        {
+            return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "WGL: no Win32 display for this window");
+        }
     }
+    tb_gl_context *const ctx = TB_NEW(tb_gl_context);
     tb_library_error why = TB_LIBRARY_ERROR_INIT;
     tb_rhi_result result = TB_RHI_OK;
     if (!load_driver(ctx, &why))
@@ -352,7 +356,7 @@ tb_rhi_result tb_gl_context_attach(tb_gl_context *ctx, tb_window *window, tb_rhi
 {
     tb_window_native native = {0};
     tb_window_native_of(window, &native);
-    if (ctx->drawable.window || native.backend != TB_WINDOW_BACKEND_WIN32 ||
+    if (ctx->drawable.window || native.backend != TB_WINDOW_BACKEND_WIN32 || !native.window ||
         !open_surface(ctx, native.window, (POINT){0}, &ctx->drawable))
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "WGL: cannot attach this game window");
