@@ -330,20 +330,34 @@ static bool burrow_draw_frame(burrow_game *game)
 
 static bool burrow_capture_hash(burrow_game *game, uint64_t *hash)
 {
-    uint32_t width = 0, height = 0;
-    tb_renderer_capture_next_frame(game->renderer);
-    if (!burrow_draw_frame(game))
+    tb_rhi_device_info info = {0};
+    tb_rhi_device_info_of(tb_renderer_device(game->renderer), &info);
+    uint64_t previous = 0;
+    /* Apple's software OpenGL driver can change rasterization slightly during
+     * the first draws of the very same frozen scene. Compare settled images
+     * from both contexts. This only runs in the paused-frame diagnostic. */
+    for (unsigned frame = 0; frame < 12; frame++)
     {
-        return false;
+        uint32_t width = 0, height = 0;
+        tb_renderer_capture_next_frame(game->renderer);
+        if (!burrow_draw_frame(game))
+        {
+            return false;
+        }
+        const uint8_t *const pixels = tb_renderer_captured(game->renderer, &width, &height);
+        if (pixels == NULL)
+        {
+            return false;
+        }
+        *hash = tb_hash_bytes(pixels, (size_t)width * height * 4u);
+        if (info.backend != TB_RHI_BACKEND_OPENGL || (frame >= 5 && *hash == previous))
+        {
+            return true;
+        }
+        previous = *hash;
     }
-    const uint8_t *const pixels = tb_renderer_captured(game->renderer, &width, &height);
-    if (pixels == NULL)
-    {
-        return false;
-    }
-    /* The renderer has already allocated and packed exactly these rows. */
-    *hash = tb_hash_bytes(pixels, (size_t)width * height * 4u);
-    return true;
+    (void)tb_fmt_print_error("burrow: frozen OpenGL frame did not stabilize\n");
+    return false;
 }
 
 /* Compare the full image after the destination has drawn its own scene.

@@ -64,6 +64,8 @@ Players can switch the running game in **Options → Graphics**.
 Burrow's `--switch-renderer-on-pause=NAME` exercises both directions on the
 same window. It draws the paused scene on the destination, prints its frame
 hash, switches back, checks the original frame hash, and can resume play.
+For OpenGL the diagnostic redraws the frozen scene until consecutive readbacks
+match, since Apple's software renderer can vary in its first frames.
 
 ## Choosing a backend
 
