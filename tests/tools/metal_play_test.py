@@ -38,7 +38,16 @@ with tempfile.TemporaryDirectory(prefix='badger-metal-') as temporary:
             if line not in output:
                 raise AssertionError(output)
         hashes = re.search(r'paused frame ([0-9a-f]{16}) -> ([0-9a-f]{16})', output)
-        if not hashes or hashes[1] != hashes[2] or output.count('menu: playing') != 2:
+        software = re.search(r'restored software OpenGL, (\d+) of (\d+) pixels differ by over 4, total channel error (\d+)', output)
+        if backend == 'opengl' and 'on Apple Software Renderer' in output:
+            if not software:
+                raise AssertionError(output)
+            edges, count, total = map(int, software.groups())
+            if count == 0 or edges > count // 10000 or total > count // 5:
+                raise AssertionError(output)
+        elif not hashes or hashes[1] != hashes[2]:
+            raise AssertionError(output)
+        if not hashes or output.count('menu: playing') != 2:
             raise AssertionError(output)
         if diagnostic.startswith('--switch-renderer'):
             target = diagnostic.split('=')[1]

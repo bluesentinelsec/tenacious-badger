@@ -5,6 +5,7 @@
 #include "badger/memory.h"
 #include "badger/window.h"
 
+#include <OpenGL/CGLRenderers.h>
 #include <OpenGL/CGLTypes.h>
 #include <string.h>
 
@@ -121,6 +122,13 @@ void tb_gl_context_close(tb_gl_context *context)
     }
     tb_library_close(context->framework);
     tb_free(context);
+}
+
+bool tb_gl_context_is_software(tb_gl_context *context)
+{
+    int renderer = 0;
+    return context->parameter(context->native, kCGLCPCurrentRendererID, &renderer) == kCGLNoError &&
+           (renderer & kCGLRendererIDMatchingMask) == kCGLRendererGenericFloatID;
 }
 
 tb_rhi_result tb_gl_context_enter(tb_gl_context *context, void **previous, tb_rhi_error *error)

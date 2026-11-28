@@ -74,6 +74,7 @@ static tb_rhi_result device_create(const tb_rhi_device_options *options, void **
     gl_api *const g = &d->api;
     GLint maximum = 0;
     g->GetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum);
+    info->software = tb_gl_context_is_software(d->context);
     info->max_texture_size = (uint32_t)maximum;
     info->features = TB_RHI_FEATURE_HEAP_INDICES | TB_RHI_FEATURE_RASTER_ONLY;
     (void)tb_fmt_buffer(info->adapter, sizeof(info->adapter), "%s",

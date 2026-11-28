@@ -63,9 +63,11 @@ the borrowed device and graph afterward.
 Players can switch the running game in **Options → Graphics**.
 Burrow's `--switch-renderer-on-pause=NAME` exercises both directions on the
 same window. It draws the paused scene on the destination, prints its frame
-hash, switches back, checks the original frame hash, and can resume play.
-For OpenGL the diagnostic redraws the frozen scene until consecutive readbacks
-match, since Apple's software renderer can vary in its first frames.
+hash, switches back, checks the restored image, and can resume play. Hardware
+requires an exact return image. Apple's software OpenGL renderer varies even
+on repeat draws of a frozen scene. Its return comparison permits at most one
+pixel in 10,000 to differ by over four levels and a mean absolute channel
+difference of 0.05 on the 0–255 scale.
 
 ## Choosing a backend
 

@@ -10,6 +10,8 @@ typedef struct tb_gl_context tb_gl_context;
 
 /* Open an offscreen core context without changing the thread's current context. */
 tb_rhi_result tb_gl_context_open(tb_gl_context **context, tb_rhi_error *error);
+/* Whether the current native renderer rasterizes on the CPU. */
+bool tb_gl_context_is_software(tb_gl_context *context);
 void tb_gl_context_close(tb_gl_context *context);
 
 /* Save and restore the caller's current context. Scopes must be nested on the
