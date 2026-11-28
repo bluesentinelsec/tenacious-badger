@@ -60,7 +60,7 @@ jobs:
         run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
       - name: Build
         run: cmake --build build/ci --config ${{ matrix.build_type }} --parallel
-      - name: Verify a Windows OpenGL driver by drawing a triangle
+      - name: Install pinned Mesa and verify Windows OpenGL triangle readback
         if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
         run: ./.github/scripts/windows-gl-driver.ps1 -Build build/ci
       - name: Test shared library, consumer, and native adapter
@@ -346,7 +346,7 @@ jobs:
           persist-credentials: false
       - run: cmake -S . -B build/coverage -DTB_BUILD_BENCHMARKS=OFF -DTB_WINDOWS_SELF_SIGN=OFF
       - run: cmake --build build/coverage --config Debug --parallel
-      - name: Verify a Windows OpenGL driver by drawing a triangle
+      - name: Install pinned Mesa and verify Windows OpenGL triangle readback
         run: ./.github/scripts/windows-gl-driver.ps1 -Build build/coverage
       # MSVC has no coverage flag. The collector that ships with Visual Studio
       # watches the tests as they run and needs nothing from the build. It
