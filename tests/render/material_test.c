@@ -114,6 +114,12 @@ TB_TEST(material_texture, staging_requires_a_cooked_library_only_for_generated_m
     const uint8_t pixels[16] = {0};
     tb_texture *const texture = tb_texture_create(
         opened.renderer, &(tb_texture_desc){.width = 2, .height = 2}, pixels, sizeof(pixels));
+    const tb_rhi_device_options unavailable = {.backend = TB_RHI_BACKEND_NULL};
+    tb_rhi_error unavailable_error = TB_RHI_ERROR_INIT;
+    TB_TEST_EXPECT_UINT(
+        tb_renderer_switch_device(opened.renderer, &unavailable, NULL, &unavailable_error), ==,
+        TB_RHI_UNAVAILABLE);
+    TB_TEST_EXPECT_UINT(unavailable_error.result, ==, TB_RHI_UNAVAILABLE);
     TB_TEST_EXPECT_UINT(tb_renderer_stage_resources(opened.renderer, &options, NULL, &staged, NULL),
                         ==, TB_RHI_UNAVAILABLE);
     TB_TEST_EXPECT_POINTER(staged, ==, NULL);

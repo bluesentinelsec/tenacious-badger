@@ -246,7 +246,10 @@ typedef enum tb_rhi_feature
      * before each draw. What the engine's shaders need. */
     TB_RHI_FEATURE_HEAP_INDICES = 1u << 7,
     TB_RHI_FEATURE_DEVICE_RECREATE = 1u << 8, /**< Recreate a healthy device on the same adapter. */
-    TB_RHI_FEATURE_DEVICE_RECOVERY = 1u << 9 /**< Restore objects after loss on the same adapter. */
+    TB_RHI_FEATURE_DEVICE_RECOVERY = 1u
+                                     << 9, /**< Restore objects after loss on the same adapter. */
+    TB_RHI_FEATURE_RASTER_ONLY =
+        1u << 10 /**< Raster stages only. Use CPU skinning and mip generation. */
 } tb_rhi_feature;
 
 /** @brief Bytes of an adapter's name, its NUL included. */

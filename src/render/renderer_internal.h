@@ -380,6 +380,7 @@ tb_rhi_result tb_renderer_shader(tb_renderer *renderer, const char *path, const 
                                  tb_rhi_error *error);
 
 /* The materials' sampler, textures and pipelines (material.c). */
+tb_rhi_result tb_renderer_create_mip_pipeline(tb_renderer *renderer, tb_rhi_error *error);
 tb_rhi_result tb_renderer_materials_create(tb_renderer *renderer, uint32_t anisotropy,
                                            tb_rhi_error *error);
 void tb_renderer_materials_destroy(tb_renderer *renderer);

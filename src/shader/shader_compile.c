@@ -310,7 +310,8 @@ static bool reflect_entry(compile *state, const tb_shader_compile_request *reque
 /* What is wrong with the request's target, or NULL when nothing is. */
 static const char *check_target(const tb_shader_compile_request *request)
 {
-    if (request->target == TB_SHADER_TARGET_NONE || request->target == TB_SHADER_TARGET_MSL)
+    if (request->target == TB_SHADER_TARGET_NONE || request->target == TB_SHADER_TARGET_MSL ||
+        request->target == TB_SHADER_TARGET_GLSL)
     {
         return NULL;
     }
@@ -418,13 +419,13 @@ tb_shader_result tb_shader_compile(const tb_shader_compile_request *request, tb_
     {
         result = TB_SHADER_FAILED;
     }
-    else if (request->target == TB_SHADER_TARGET_MSL)
+    else if (request->target == TB_SHADER_TARGET_MSL || request->target == TB_SHADER_TARGET_GLSL)
     {
         tb_shader_location location = {0};
         const char *reason = NULL;
         const char *source = NULL;
-        if (tb_shader_write_msl(&state.entry, &reflection, state.scratch, &source, &state.code_size,
-                                &location, &reason))
+        if (tb_shader_write_native(request->target, &state.entry, &reflection, state.scratch,
+                                   &source, &state.code_size, &location, &reason))
         {
             state.code = source;
         }

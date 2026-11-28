@@ -23,6 +23,7 @@ tb_rhi_result tb_gl_context_attach(tb_gl_context *context, struct tb_window *win
                                    tb_rhi_error *error);
 tb_rhi_result tb_gl_context_update(tb_gl_context *context, tb_rhi_error *error);
 tb_rhi_result tb_gl_context_present(tb_gl_context *context, tb_rhi_error *error);
+tb_rhi_result tb_gl_context_vsync(tb_gl_context *context, bool enabled, tb_rhi_error *error);
 void tb_gl_context_detach(tb_gl_context *context);
 
 /* Resolve entry points for this context. Addresses live until it is closed. */

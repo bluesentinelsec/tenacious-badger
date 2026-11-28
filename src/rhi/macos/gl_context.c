@@ -21,6 +21,7 @@ struct tb_gl_context
     void *view;
     bool previous_resolution;
     CGLError (*parameter)(CGLContextObj, CGLContextParameter, int *);
+    CGLError (*set_parameter)(CGLContextObj, CGLContextParameter, const int *);
     CGLError (*flush)(CGLContextObj);
     CGLContextObj (*current)(void);
     CGLError (*activate)(CGLContextObj);
@@ -52,12 +53,13 @@ tb_rhi_result tb_gl_context_open(tb_gl_context **context, tb_rhi_error *error)
         goto failed;
     }
 
-    tb_library_function symbols[8] = {0};
+    tb_library_function symbols[9] = {0};
     const tb_library_binding bindings[] = {
         {"CGLChoosePixelFormat", &symbols[0], true}, {"CGLReleasePixelFormat", &symbols[1], true},
         {"CGLCreateContext", &symbols[2], true},     {"CGLReleaseContext", &symbols[3], true},
         {"CGLGetCurrentContext", &symbols[4], true}, {"CGLSetCurrentContext", &symbols[5], true},
-        {"CGLGetParameter", &symbols[6], true},      {"CGLFlushDrawable", &symbols[7], true}};
+        {"CGLGetParameter", &symbols[6], true},      {"CGLFlushDrawable", &symbols[7], true},
+        {"CGLSetParameter", &symbols[8], true}};
     result = tb_gl_context_bind(made, bindings, sizeof(bindings) / sizeof(bindings[0]), error);
     if (result != TB_RHI_OK)
     {
@@ -74,6 +76,7 @@ tb_rhi_result tb_gl_context_open(tb_gl_context **context, tb_rhi_error *error)
     memcpy(&made->activate, &symbols[5], sizeof(made->activate));
 
     memcpy(&made->parameter, &symbols[6], sizeof(made->parameter));
+    memcpy(&made->set_parameter, &symbols[8], sizeof(made->set_parameter));
     memcpy(&made->flush, &symbols[7], sizeof(made->flush));
 
     const CGLPixelFormatAttribute attributes[] = {
@@ -263,4 +266,13 @@ tb_rhi_result tb_gl_context_present(tb_gl_context *context, tb_rhi_error *error)
     return status == kCGLNoError ? TB_RHI_OK
                                  : tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR,
                                                "OpenGL swap failed (CGL %d)", (int)status);
+}
+
+tb_rhi_result tb_gl_context_vsync(tb_gl_context *context, bool enabled, tb_rhi_error *error)
+{
+    const int interval = enabled ? 1 : 0;
+    const CGLError status = context->set_parameter(context->native, kCGLCPSwapInterval, &interval);
+    return status == kCGLNoError ? TB_RHI_OK
+                                 : tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
+                                               "OpenGL swap interval (CGL %d)", (int)status);
 }

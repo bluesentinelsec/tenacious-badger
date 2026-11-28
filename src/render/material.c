@@ -9,6 +9,7 @@
 #include "badger/log.h"
 #include "badger/memory.h"
 
+#include <math.h>
 #include <string.h>
 
 /* The anisotropy a renderer filters with unless its options say. */
@@ -77,7 +78,8 @@ typedef struct tb_mip_constants
 
 static bool tb_texture_can_make_mips(const tb_renderer *renderer)
 {
-    return renderer->mip_pipeline.generation != 0;
+    return renderer->mip_pipeline.generation != 0 ||
+           (renderer->info.features & TB_RHI_FEATURE_RASTER_ONLY) != 0;
 }
 
 /* Make each level after the first from the one before. The texture is in
@@ -109,6 +111,51 @@ static void tb_texture_record_mips(tb_renderer_upload_target target, tb_rhi_comm
     }
 }
 
+/* The raster-only path uses the same clamped 2x2 footprint, color transfer
+ * and normal renormalization as GenerateMips.hlsl. The previous level has
+ * already been quantized, just as a storage texture would have been. */
+static void downsample_rgba(const uint8_t *previous, size_t pitch, uint32_t width, uint32_t height,
+                            tb_texture_content content, uint8_t *next, size_t next_pitch)
+{
+    for (uint32_t y = 0; y < tb_rhi_mip_size(height, 1); y++)
+    {
+        for (uint32_t x = 0; x < tb_rhi_mip_size(width, 1); x++)
+        {
+            float value[4] = {0};
+            for (unsigned sample = 0; sample < 4; sample++)
+            {
+                const uint32_t sx = x * 2 + (sample & 1u), sy = y * 2 + (sample >> 1);
+                const uint8_t *const pixel = previous + (sy < height ? sy : height - 1) * pitch +
+                                             4u * (sx < width ? sx : width - 1);
+                for (unsigned c = 0; c < 4; c++)
+                {
+                    float v = (float)pixel[c] / 255.0f;
+                    if (c < 3 && content == TB_TEXTURE_COLOR)
+                        v = v <= 0.04045f ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f);
+                    if (c < 3 && content == TB_TEXTURE_NORMAL)
+                        v = v * 2.0f - 1.0f;
+                    value[c] += v * 0.25f;
+                }
+            }
+            if (content == TB_TEXTURE_NORMAL)
+            {
+                const float length =
+                    sqrtf(value[0] * value[0] + value[1] * value[1] + value[2] * value[2]);
+                for (unsigned c = 0; c < 3; c++)
+                    value[c] =
+                        (length > 0 ? value[c] / length : (c == 2 ? 1.0f : 0.0f)) * 0.5f + 0.5f;
+            }
+            for (unsigned c = 0; c < 4; c++)
+            {
+                float v = fminf(1.0f, fmaxf(0.0f, value[c]));
+                if (c < 3 && content == TB_TEXTURE_COLOR)
+                    v = v <= 0.0031308f ? v * 12.92f : 1.055f * powf(v, 1.0f / 2.4f) - 0.055f;
+                next[y * next_pitch + x * 4u + c] = (uint8_t)lroundf(v * 255.0f);
+            }
+        }
+    }
+}
+
 /* Copy each layer's pixels into the texture's first level, make the levels
  * after, and leave it to be sampled. The copy is submitted at once, before
  * any frame that draws it. */
@@ -117,22 +164,36 @@ static tb_rhi_result tb_texture_upload(tb_renderer_upload_target target, const t
                                        const uint8_t *pixels, tb_rhi_error *error)
 {
     const size_t row = (size_t)texture->width * 4u;
-    const size_t pitch = (row + TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT - 1u) &
-                         ~(size_t)(TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT - 1u);
-    const size_t layer_bytes =
-        (pitch * texture->height + TB_RHI_TEXTURE_COPY_OFFSET_ALIGNMENT - 1u) &
-        ~(size_t)(TB_RHI_TEXTURE_COPY_OFFSET_ALIGNMENT - 1u);
-    const bool mips = texture->mips > 1;
+    const bool mips = texture->mips > 1 && target.mip_pipeline.generation != 0;
+    const uint32_t copied = mips ? 1 : texture->mips;
+    size_t pitches[TB_RHI_MAX_MIPS] = {0}, offsets[TB_RHI_MAX_MIPS] = {0}, layer_bytes = 0;
+    for (uint32_t mip = 0; mip < copied; mip++)
+    {
+        const size_t packed = (size_t)tb_rhi_mip_size(texture->width, mip) * 4u;
+        pitches[mip] = (packed + TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT - 1u) &
+                       ~(size_t)(TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT - 1u);
+        offsets[mip] = layer_bytes;
+        layer_bytes += (pitches[mip] * tb_rhi_mip_size(texture->height, mip) +
+                        TB_RHI_TEXTURE_COPY_OFFSET_ALIGNMENT - 1u) &
+                       ~(size_t)(TB_RHI_TEXTURE_COPY_OFFSET_ALIGNMENT - 1u);
+    }
     uint8_t *staged = tb_calloc(layers, layer_bytes);
     tb_rhi_buffer staging = {0};
     tb_rhi_command_list *list = NULL;
-
     for (uint32_t layer = 0; layer < layers; layer++)
     {
+        uint8_t *const face = staged + layer_bytes * layer;
         for (uint32_t y = 0; y < texture->height; y++)
         {
-            memcpy(&staged[layer_bytes * layer + pitch * y],
-                   &pixels[row * ((size_t)texture->height * layer + y)], row);
+            memcpy(face + pitches[0] * y, &pixels[row * ((size_t)texture->height * layer + y)],
+                   row);
+        }
+        for (uint32_t mip = 1; mip < copied; mip++)
+        {
+            downsample_rgba(face + offsets[mip - 1], pitches[mip - 1],
+                            tb_rhi_mip_size(texture->width, mip - 1),
+                            tb_rhi_mip_size(texture->height, mip - 1), content, face + offsets[mip],
+                            pitches[mip]);
         }
     }
     const tb_rhi_result result =
@@ -154,12 +215,16 @@ static tb_rhi_result tb_texture_upload(tb_renderer_upload_target target, const t
                                                .after = TB_RHI_STATE_COPY_DEST});
     for (uint32_t layer = 0; layer < layers; layer++)
     {
-        tb_rhi_cmd_copy_buffer_to_texture(list,
-                                          &(tb_rhi_texture_copy){.buffer = staging,
-                                                                 .offset = layer_bytes * layer,
-                                                                 .row_pitch = (uint32_t)pitch,
-                                                                 .texture = texture->source.texture,
-                                                                 .layer = layer});
+        for (uint32_t mip = 0; mip < copied; mip++)
+        {
+            tb_rhi_cmd_copy_buffer_to_texture(
+                list, &(tb_rhi_texture_copy){.buffer = staging,
+                                             .offset = layer_bytes * layer + offsets[mip],
+                                             .row_pitch = (uint32_t)pitches[mip],
+                                             .texture = texture->source.texture,
+                                             .layer = layer,
+                                             .mip = mip});
+        }
     }
     tb_rhi_cmd_barrier(
         list, &(tb_rhi_barrier){.texture = texture->source.texture,
@@ -428,7 +493,6 @@ static tb_rhi_result tb_material_pipelines(tb_renderer *renderer, tb_rhi_error *
         {.semantic = "NORMAL", .format = TB_RHI_FORMAT_R32G32B32_FLOAT, .offset = 12},
         {.semantic = "TEXCOORD", .format = TB_RHI_FORMAT_R32G32_FLOAT, .offset = 24}};
     tb_rhi_graphics_pipeline_desc desc = {0};
-    tb_rhi_shader mip = {0};
     tb_rhi_result result = TB_RHI_OK;
 
     desc.attributes = attributes;
@@ -451,8 +515,16 @@ static tb_rhi_result tb_material_pipelines(tb_renderer *renderer, tb_rhi_error *
     {
         return result;
     }
-    result = tb_renderer_shader(renderer, "/Engine/Private/GenerateMips.hlsl", NULL, "MainCS",
-                                TB_RHI_STAGE_COMPUTE, &mip, error);
+    return tb_renderer_create_mip_pipeline(renderer, error);
+}
+
+tb_rhi_result tb_renderer_create_mip_pipeline(tb_renderer *renderer, tb_rhi_error *error)
+{
+    if ((renderer->info.features & TB_RHI_FEATURE_RASTER_ONLY) != 0)
+        return TB_RHI_OK;
+    tb_rhi_shader mip = {0};
+    tb_rhi_result result = tb_renderer_shader(renderer, "/Engine/Private/GenerateMips.hlsl", NULL,
+                                              "MainCS", TB_RHI_STAGE_COMPUTE, &mip, error);
     if (result == TB_RHI_OK)
     {
         result = tb_rhi_compute_pipeline_create(

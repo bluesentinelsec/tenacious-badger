@@ -46,6 +46,7 @@
  * them. */
 typedef struct burrow_menus_options
 {
+    tb_renderer *renderer;            /* Optional live renderer for the graphics options. */
     tb_vfs *content;                  /* Required: where the files are read. */
     const tb_font_catalog *catalog;   /* Required: the menus' fonts. */
     tb_settings *settings;            /* Required: what the options edit. */

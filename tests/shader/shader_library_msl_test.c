@@ -7,7 +7,7 @@
 #include "badger/str.h"
 #include "tb_test.h"
 
-TB_TEST(shader_msl, engine_manifest_compiles_for_metal)
+static void check_manifest(tb_shader_target target)
 {
     tb_fs_buffer manifest_text = {0};
     tb_shader_manifest manifest = {0};
@@ -22,17 +22,23 @@ TB_TEST(shader_msl, engine_manifest_compiles_for_metal)
     tb_shader_library *library = NULL;
     tb_fs_buffer bytes = {0};
 #ifdef TB_TEST_BUILT_METAL_LIBRARY
-    const char name[] = TB_TEST_SHADER_DIRECTORY "/Shaders/metal.tbsl";
-    TB_TEST_REQUIRE_INT(tb_fs_read_file((tb_path_view){name, sizeof(name) - 1}, NULL,
+    const char *const name = target == TB_SHADER_TARGET_MSL
+                                 ? TB_TEST_SHADER_DIRECTORY "/Shaders/metal.tbsl"
+                                 : TB_TEST_SHADER_DIRECTORY "/Shaders/opengl.tbsl";
+    TB_TEST_REQUIRE_INT(tb_fs_read_file((tb_path_view){name, tb_str_length(name)}, NULL,
                                         TB_SHADER_LIBRARY_MAX_SIZE, &bytes),
                         ==, TB_FS_OK);
     TB_TEST_REQUIRE_INT(tb_shader_library_open(bytes.data, bytes.length, &library), ==,
                         TB_SHADER_LIBRARY_OK);
-    TB_TEST_EXPECT_UINT(tb_shader_library_count(library), ==, manifest.entry_count);
+
 #endif
+    size_t count = 0;
     for (size_t i = 0; i < manifest.entry_count; i++)
     {
         const tb_shader_manifest_entry *const entry = &manifest.entries[i];
+        if (target == TB_SHADER_TARGET_GLSL && entry->stage == TB_SHADER_STAGE_COMPUTE)
+            continue;
+        count++;
         TB_TEST_CONTEXT("%s %s", entry->path, entry->entry_point);
         tb_shader_compile_request request = {.source = {.path = entry->path,
                                                         .loader = &loader,
@@ -40,7 +46,7 @@ TB_TEST(shader_msl, engine_manifest_compiles_for_metal)
                                                         .define_count = entry->define_count},
                                              .stage = entry->stage,
                                              .entry_point = entry->entry_point,
-                                             .target = TB_SHADER_TARGET_MSL};
+                                             .target = target};
         tb_shader_compiled compiled = {0};
         TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
         TB_TEST_REQUIRE_UINT(compiled.code_size, >, 0);
@@ -55,8 +61,19 @@ TB_TEST(shader_msl, engine_manifest_compiles_for_metal)
             TB_TEST_EXPECT_BYTES(compiled.code, ahead, size);
         }
     }
+    if (library)
+        TB_TEST_EXPECT_UINT(tb_shader_library_count(library), ==, count);
     tb_shader_library_close(library);
     tb_fs_buffer_free(&bytes);
     tb_fs_buffer_free(&manifest_text);
     tb_arena_destroy(arena);
+}
+
+TB_TEST(shader_msl, engine_manifest_compiles_for_metal)
+{
+    check_manifest(TB_SHADER_TARGET_MSL);
+}
+TB_TEST(shader_glsl, engine_raster_manifest_compiles_for_opengl)
+{
+    check_manifest(TB_SHADER_TARGET_GLSL);
 }

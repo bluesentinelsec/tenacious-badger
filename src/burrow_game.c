@@ -346,40 +346,73 @@ static bool burrow_capture_hash(burrow_game *game, uint64_t *hash)
     return true;
 }
 
+/* Compare the full image after the destination has drawn its own scene.
+ * Allow driver rounding and a few edge pixels with different sample coverage. */
+static bool burrow_switch_paused(burrow_game *game, tb_rhi_error *error)
+{
+    tb_rhi_device_info original = {0};
+    tb_rhi_device_info_of(tb_renderer_device(game->renderer), &original);
+    const tb_setting *const choice = game->engine->graphics.renderer;
+    const size_t index = tb_setting_find_choice(choice, game->switch_on_pause);
+    if (index == tb_setting_choice_count(choice))
+    {
+        (void)tb_fmt_buffer(error->message, sizeof(error->message), "Unknown renderer %s",
+                            game->switch_on_pause);
+        return false;
+    }
+    tb_rhi_device_options options = {0};
+    tb_engine_settings_device_options(game->engine, &options);
+    options.backend = (tb_rhi_backend)index;
+    uint32_t width = 0, height = 0;
+    const uint8_t *const prior = tb_renderer_captured(game->renderer, &width, &height);
+    const size_t count = (size_t)width * height;
+    uint8_t *const reference = tb_malloc(count * 4);
+    memcpy(reference, prior, count * 4);
+    bool matches = false;
+    uint64_t middle = 0;
+    if (tb_renderer_switch_device(game->renderer, &options, game->content, error) == TB_RHI_OK &&
+        burrow_capture_hash(game, &middle))
+    {
+        uint32_t w = 0, h = 0;
+        const uint8_t *const drawn = tb_renderer_captured(game->renderer, &w, &h);
+        if (w == width && h == height)
+        {
+            size_t different = 0;
+            uint64_t total = 0;
+            for (size_t i = 0; i < count; i++)
+            {
+                unsigned worst = 0;
+                for (unsigned c = 0; c < 4; c++)
+                {
+                    const unsigned difference =
+                        (unsigned)abs((int)drawn[i * 4 + c] - (int)reference[i * 4 + c]);
+                    total += difference;
+                    if (difference > worst)
+                        worst = difference;
+                }
+                different += worst > 4u;
+            }
+            matches = different <= count / 200 && total <= (uint64_t)count * 4;
+            (void)tb_fmt_print("burrow: drew paused scene with %s, frame %016" PRIx64
+                               ", %zu of %zu pixels differ by over 4\n",
+                               tb_rhi_backend_name(options.backend), middle, different, count);
+        }
+        options.backend = original.backend;
+        if (tb_renderer_switch_device(game->renderer, &options, game->content, error) != TB_RHI_OK)
+            matches = false;
+        else if (!matches)
+            (void)tb_fmt_buffer(error->message, sizeof(error->message),
+                                "Destination frame differs from the paused scene");
+    }
+    tb_free(reference);
+    return matches;
+}
+
 static bool burrow_reset_paused_device(burrow_game *game, tb_rhi_error *error)
 {
     tb_rhi_device *const device = tb_renderer_device(game->renderer);
     if (game->switch_on_pause != NULL)
-    {
-        tb_rhi_device_info info = {0};
-        tb_rhi_device_info_of(device, &info);
-        tb_rhi_device_options options = {0};
-        tb_engine_settings_device_options(game->engine, &options);
-        tb_rhi_backend backend = TB_RHI_BACKEND_NULL;
-        for (unsigned i = 1; i < TB_RHI_BACKEND_COUNT; i++)
-        {
-            if (tb_str_equal(game->switch_on_pause, tb_rhi_backend_name((tb_rhi_backend)i)))
-            {
-                backend = (tb_rhi_backend)i;
-                break;
-            }
-        }
-        options.backend = backend;
-        if (tb_renderer_switch_device(game->renderer, &options, game->content, error) != TB_RHI_OK)
-        {
-            return false;
-        }
-        uint64_t middle = 0;
-        if (!burrow_capture_hash(game, &middle))
-        {
-            return false;
-        }
-        (void)tb_fmt_print("burrow: drew paused scene with %s, frame %016" PRIx64 "\n",
-                           tb_rhi_backend_name(backend), middle);
-        options.backend = info.backend;
-        return tb_renderer_switch_device(game->renderer, &options, game->content, error) ==
-               TB_RHI_OK;
-    }
+        return burrow_switch_paused(game, error);
     if (game->stage_scene_on_pause)
     {
         tb_rhi_device_info info = {0};
@@ -558,6 +591,7 @@ static tb_vfs *burrow_shader_sources(burrow_game *game)
 static burrow_menus_options burrow_menus_options_of(burrow_game *game)
 {
     return (burrow_menus_options){.content = game->content,
+                                  .renderer = game->renderer,
                                   .catalog = game->catalog,
                                   .settings = game->loaded->settings,
                                   .engine = game->engine,
