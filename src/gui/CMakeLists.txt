@@ -2,6 +2,7 @@
 # the renderer's canvas, on the layer it shares with the interface (src/ui).
 set(TB_GUI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/gui.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_actions.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_canvas.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_choice.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_combobox.c"

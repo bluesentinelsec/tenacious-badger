@@ -371,6 +371,7 @@ void tb_gui_destroy(tb_gui *gui)
     tb_gui_watches_free(gui);
     tb_gui_names_free(gui);
     tb_gui_vars_free(gui);
+    tb_gui_input_free(gui);
     tb_gui_navigation_free(gui);
     for (size_t index = 0; index < gui->node_count; index++)
     {
@@ -499,6 +500,7 @@ void tb_gui_update(tb_gui *gui, double delta_seconds)
     }
     tb_gui_layout(gui);
     tb_gui_dispatch_resized(gui);
+    tb_gui_input_update(gui);
     tb_gui_process_input(gui);
     tb_gui_vars_update(gui);
     for (int pass = 0; pass < TB_GUI_MOST_SETTLING_PASSES && gui->layout_dirty; pass++)

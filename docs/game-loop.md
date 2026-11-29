@@ -36,6 +36,71 @@ Time is counted exactly: the loop owes the simulation nanoseconds times the
 tick rate, so a tick of a sixtieth of a second, which is no whole number of
 nanoseconds, never drifts.
 
+## Input
+
+The loop owns the game's [input](input.md), so that a game reads actions
+and never devices. It makes one, of one player, with the engine's `ui`
+actions on the player's stack at `TB_GAME_LOOP_UI_PRIORITY` (0) and the
+`controls.*` settings followed, or takes the game's own (`input` in the
+options), to which it adds nothing. `disable_input` makes a loop with none,
+for a tool that reads the window's events itself; `tb_game_loop_input()`
+gives the input, or NULL.
+
+- **Events.** Every window event goes to the input, and then to the game's
+  `event` callback, which still sees all of them; a game that takes Escape
+  for its pause menu takes it from the loop, not from the input.
+- **Gamepads.** With a window, the loop opens the platform's
+  [gamepads](gamepad.md), or takes the game's (`gamepads`), polls them once
+  a frame after the window's events, and gives the input each pad's state.
+  `disable_gamepads` opens none; `tb_game_loop_gamepads()` gives them, or
+  NULL. Where the platform has none, the loop says why once, on standard
+  error, and the game plays on.
+- **Ticks.** The loop ticks the input once before each of the game's ticks,
+  with the tick's length, so the game's `tick` reads the actions of that
+  tick: a key tapped between two ticks is seen once, at any frame rate. While
+  the game is paused, the input goes on ticking at the tick rate in real
+  time, unscaled, so that menus drawn over a frozen world still have their
+  actions, and the game ticks not.
+- **Focus.** The window losing the focus releases every key and button
+  held, and stops every pad's rumble until the focus returns.
+- **Settings.** `controls.gamepad.vibration` scales rumble, and
+  `controls.gamepad.confirm_button` swaps south and east in the `ui` context
+  ([Accept on the east button](input.md#the-ui-context)), each at the frame
+  it changes. The input reads the other `controls.*` settings itself, at
+  every tick.
+
+**Players and pads.** Player 0 has the keyboard and the mouse, and the first
+pad. A pad plugged in later goes to the first player without one; with a
+single player, every pad is player 0's, so a Steam Deck's own controls and a
+pad plugged into it both play. Once every player has one, another pad is
+nobody's until a player's pad is unplugged. A pad unplugged releases what it
+held and belongs to nobody; the next pad plugged in, in any slot, takes the
+first player without one. A game reassigns a pad with
+`tb_input_assign_device(input, TB_INPUT_DEVICE_GAMEPAD(slot), player)`, and
+the loop keeps it so until the pad is unplugged.
+
+**Fake pads.** `tb_game_loop_inject_gamepad(loop, slot, &state, &info)` gives
+a slot a pad's state as if the gamepads had read it, for tests and
+demonstrations: a connected state plugs a pad in, assigned as any pad is,
+and one not connected unplugs it. `tb_game_loop_gamepad_info()` says what a
+slot's pad is, real or fake.
+
+**Prompts.** `tb_game_loop_action_prompt(loop, player, context, action,
+&prompt)` gives how to show the key a player presses for an action, for a
+hint bar: of the keyboard and mouse, or of the pad the player used last,
+labeled as its family labels it, with the keyboard's label in the active
+layout.
+
+**Replays.** `tb_input_record()` records the loop's input, tick by tick;
+`tb_game_loop_replay(loop, recording)` replays it, one recorded tick for
+each of the loop's input ticks, in place of the window's and the pads'
+input, which the input does not see until the recording ends
+(`tb_game_loop_replaying()`). A game started in the state of the recorded
+one plays the same ticks, at any frame rate: a regression test of gameplay,
+with `developer.frame_count` and a clock of the test's own. What a game does
+in its frames, as its menus, follows the frames, and is not replayed tick
+for tick.
+
 ## While the window is dragged
 
 While the player drags the window's border or title bar, Windows and macOS
