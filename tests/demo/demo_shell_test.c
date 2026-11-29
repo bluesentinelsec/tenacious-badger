@@ -280,38 +280,82 @@ TB_TEST(demo_shell, the_list_view_nests_categories)
     close_case(&made);
 }
 
-/* A test's words name the host's actions; others are refused. Without
- * gamepads, a poll gives none; Escape is the menu. */
-TB_TEST(demo_input, words_name_actions)
+/* A clock for a loop without a window, which moves on a fiftieth of a
+ * second each time it is read, so that every step of the loop runs a tick. */
+static uint64_t input_test_now(void *context)
+{
+    uint64_t *const now = context;
+
+    *now += 20000000u;
+    return *now;
+}
+
+static void input_test_wait(void *context, uint64_t nanoseconds)
+{
+    uint64_t *const now = context;
+
+    if (nanoseconds > *now)
+    {
+        *now = nanoseconds;
+    }
+}
+
+/* A test's words name the host's actions; others are refused. Escape is
+ * the menu. Attached to a loop's input, a gamepad's Start asks for the
+ * menu once, and the hints name the buttons of the pad last used;
+ * detached, the keyboard's keys. */
+TB_TEST(demo_input, words_menus_and_hints)
 {
     demo_input_action action = {0};
     demo_input input = {0};
-    demo_input_action actions[DEMO_INPUT_MOST_ACTIONS] = {0};
+    char hints[DEMO_INPUT_HINTS_CAPACITY] = {0};
 
     TB_TEST_REQUIRE(demo_input_named("menu", &action));
     TB_TEST_EXPECT_INT(action.action, ==, DEMO_ACTION_MENU);
     TB_TEST_REQUIRE(demo_input_named("tab_previous", &action));
     TB_TEST_EXPECT_INT(action.action, ==, DEMO_ACTION_NAVIGATE);
     TB_TEST_EXPECT_INT(action.nav, ==, TB_GUI_NAV_TAB_PREVIOUS);
+    TB_TEST_REQUIRE(demo_input_named("page_down", &action));
+    TB_TEST_EXPECT_INT(action.nav, ==, TB_GUI_NAV_PAGE_DOWN);
     TB_TEST_REQUIRE(demo_input_named("wait", &action));
     TB_TEST_EXPECT_INT(action.action, ==, DEMO_ACTION_NONE);
     TB_TEST_EXPECT(!demo_input_named("jump", &action));
-    demo_input_init(&input, NULL);
-    TB_TEST_EXPECT_UINT(demo_input_poll(&input, 0.1, actions), ==, 0);
     const tb_window_event escape = {.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_ESCAPE};
     const tb_window_event repeat = {
         .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_ESCAPE, .repeat = true};
     TB_TEST_EXPECT(demo_input_is_menu_event(&escape));
     TB_TEST_EXPECT(!demo_input_is_menu_event(&repeat));
-
-    /* The hints name the keys, or the buttons of the pad last used. */
-    char hints[DEMO_INPUT_HINTS_CAPACITY] = {0};
     demo_input_hints(&input, hints);
     TB_TEST_EXPECT(tb_str_starts_with(hints, "Enter"));
-    input.gamepad = true;
-    input.family = TB_GAMEPAD_FAMILY_PLAYSTATION;
+    TB_TEST_EXPECT(!demo_input_take_menu(&input));
+    demo_input_detach(&input);
+
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+    uint64_t now = 0;
+    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = true}, &engine);
+    const tb_game_clock clock = {
+        .now = input_test_now, .wait_until = input_test_wait, .context = &now};
+    tb_game_loop *const loop =
+        tb_game_loop_create(&(tb_game_loop_options){.settings = &engine, .clock = &clock});
+    tb_gui *const gui = tb_gui_create(NULL);
+    demo_input_attach(&input, loop, gui);
+    const tb_gamepad_info info = {.family = TB_GAMEPAD_FAMILY_PLAYSTATION};
+    const tb_gamepad_state idle = {.connected = true};
+    const tb_gamepad_state start = {.connected = true, .buttons = 1u << TB_GAMEPAD_BUTTON_START};
+    tb_game_loop_inject_gamepad(loop, 0, &idle, &info);
+    (void)tb_game_loop_step(loop);
+    tb_game_loop_inject_gamepad(loop, 0, &start, &info);
+    for (int frame = 0; frame < 3; frame++)
+    {
+        (void)tb_game_loop_step(loop);
+    }
+    TB_TEST_EXPECT(demo_input_take_menu(&input));
+    TB_TEST_EXPECT(!demo_input_take_menu(&input));
     demo_input_hints(&input, hints);
     TB_TEST_EXPECT(tb_str_starts_with(hints, "Cross"));
-    demo_input_note_event(&input, &escape);
-    TB_TEST_EXPECT(!input.gamepad);
+    demo_input_detach(&input);
+    tb_gui_destroy(gui);
+    tb_game_loop_destroy(loop);
+    tb_settings_destroy(settings);
 }

@@ -79,7 +79,7 @@ typedef struct demo_host
     tb_theme *theme;
     tb_display displays[DEMO_MOST_DISPLAYS];
     size_t display_count;
-    tb_gamepad_system *gamepads;
+    tb_gamepad_system *gamepads; /* The loop's; NULL without them. */
     demo_input input;
     char files_directory[DEMO_PATH_CAPACITY];
     demo_context *context;
@@ -212,26 +212,15 @@ static void demo_host_act(demo_host *host, const demo_input_action *action)
     }
 }
 
-/* What the player asked of the host this frame: the gamepads, and a test's
- * next action once nothing fades. */
-static void demo_host_read_input(demo_host *host, double seconds)
+/* What the player asked of the host this frame: a gamepad's menu, and a
+ * test's next action once nothing fades. The GUI navigates by the loop's
+ * `ui` actions itself. */
+static void demo_host_read_input(demo_host *host)
 {
-    demo_input_action actions[DEMO_INPUT_MOST_ACTIONS] = {0};
-
-    if (host->gamepads != NULL)
+    if (demo_input_take_menu(&host->input))
     {
-        tb_gamepad_event event = {0};
-        tb_gamepad_system_poll(host->gamepads);
-        while (tb_gamepad_system_next_event(host->gamepads, &event))
-        {
-            /* The pads in their slots are read below; their comings and
-             * goings need nothing more. */
-        }
-    }
-    const size_t count = demo_input_poll(&host->input, seconds, actions);
-    for (size_t index = 0; index < count; index++)
-    {
-        demo_host_act(host, &actions[index]);
+        const demo_input_action menu = {DEMO_ACTION_MENU, TB_GUI_NAV_NONE};
+        demo_host_act(host, &menu);
     }
     if (host->navigation_next < host->navigation_count && demo_director_settled(host->director))
     {
@@ -254,7 +243,6 @@ static bool demo_host_event(void *user, const tb_window_event *event)
     demo_host *const host = user;
     const tb_window_event_type type = event->type;
 
-    demo_input_note_event(&host->input, event);
     if (type == TB_WINDOW_EVENT_CLOSE_REQUESTED)
     {
         demo_host_close_requested(host);
@@ -525,7 +513,7 @@ static void demo_host_frame(void *user, const tb_game_time *time)
     uint32_t width = 0;
     uint32_t height = 0;
 
-    demo_host_read_input(host, time->frame_seconds);
+    demo_host_read_input(host);
     demo_host_apply_settings(host);
     tb_renderer_size(host->renderer, &width, &height);
     const demo_frame frame = {.seconds = time->frame_seconds,
@@ -759,16 +747,23 @@ static int demo_host_open_shell(demo_host *host)
     return EXIT_SUCCESS;
 }
 
+/* The game loop, which gathers input and opens the gamepads; the shell's
+ * GUI navigates by its `ui` actions. */
+static void demo_host_open_loop(demo_host *host)
+{
+    host->loop = tb_game_loop_create(&(tb_game_loop_options){.system = host->system,
+                                                             .window = host->window,
+                                                             .settings = host->engine,
+                                                             .callbacks = {.tick = demo_host_tick,
+                                                                           .frame = demo_host_frame,
+                                                                           .event = demo_host_event,
+                                                                           .context = host}});
+    host->gamepads = tb_game_loop_gamepads(host->loop);
+    demo_input_attach(&host->input, host->loop, demo_shell_gui(host->shell));
+}
+
 static void demo_host_open_scenes(demo_host *host)
 {
-    tb_gamepad_error error = TB_GAMEPAD_ERROR_INIT;
-
-    if (tb_gamepad_system_open(&host->gamepads, &error) != TB_GAMEPAD_OK)
-    {
-        (void)tb_fmt_print("badger-demo: no gamepads: %s\n", error.message);
-        host->gamepads = NULL;
-    }
-    demo_input_init(&host->input, host->gamepads);
     (void)demo_host_beside(DEMO_CONTENT_DIRECTORY "/" DEMO_FILES_DIRECTORY, host->files_directory);
     const demo_context_desc context = {.renderer = host->renderer,
                                        .system = host->system,
@@ -796,10 +791,13 @@ static void demo_host_close(demo_host *host)
     {
         (void)tb_rhi_wait_idle(tb_renderer_device(host->renderer));
     }
+    /* The scene leaves, and the GUI lets go of the loop's input, before the
+     * loop and its gamepads go. */
     demo_director_destroy(host->director);
     demo_context_destroy(host->context);
+    demo_input_detach(&host->input);
+    tb_game_loop_destroy(host->loop);
     demo_shell_destroy(host->shell, host->renderer);
-    tb_gamepad_system_close(host->gamepads);
     tb_theme_destroy(host->theme);
     tb_font_catalog_destroy(host->catalog);
     tb_vfs_destroy(host->content);
@@ -845,6 +843,7 @@ static int demo_host_open(demo_host *host)
     {
         return EXIT_FAILURE;
     }
+    demo_host_open_loop(host);
     demo_host_open_scenes(host);
     return EXIT_SUCCESS;
 }
@@ -877,16 +876,7 @@ int demo_host_run(const demo_host_options *options)
     status = demo_host_open(host);
     if (status == EXIT_SUCCESS)
     {
-        host->loop =
-            tb_game_loop_create(&(tb_game_loop_options){.system = host->system,
-                                                        .window = host->window,
-                                                        .settings = host->engine,
-                                                        .callbacks = {.tick = demo_host_tick,
-                                                                      .frame = demo_host_frame,
-                                                                      .event = demo_host_event,
-                                                                      .context = host}});
         tb_game_loop_run(host->loop);
-        tb_game_loop_destroy(host->loop);
         status = host->status;
     }
     demo_host_close(host);

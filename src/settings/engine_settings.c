@@ -111,6 +111,7 @@ static const char *const tb_engine_motion_blur[] = {"off", "low", "medium", "hig
 static const char *const tb_engine_speaker_modes[] = {"automatic", "stereo", "headphones",
                                                       "surround_5_1", "surround_7_1"};
 static const char *const tb_engine_dynamic_ranges[] = {"wide", "standard", "night"};
+static const char *const tb_engine_confirm_buttons[] = {"south", "east"};
 static const char *const tb_engine_overlays[] = {"off", "frame_rate", "detailed"};
 static const char *const tb_engine_subtitles[] = {"off", "dialogue", "captions"};
 static const char *const tb_engine_subtitle_sizes[] = {"small", "medium", "large", "largest"};
@@ -153,6 +154,7 @@ enum
     TB_ENGINE_UPSCALER_MODE_QUALITY = 1,
     TB_ENGINE_SPEAKERS_AUTOMATIC = 0,
     TB_ENGINE_DYNAMIC_RANGE_STANDARD = 1,
+    TB_ENGINE_CONFIRM_SOUTH = 0,
     TB_ENGINE_OVERLAY_OFF = 0,
     TB_ENGINE_SUBTITLES_DIALOGUE = 1,
     TB_ENGINE_SUBTITLE_SIZE_MEDIUM = 1,
@@ -485,6 +487,11 @@ static void tb_engine_add_controls(tb_settings *settings, tb_engine_settings *en
     engine->controls.gamepad_right_dead_zone =
         tb_engine_number(settings, "controls.gamepad.right_dead_zone",
                          "How far the right stick moves before it counts.", 0.1, 0.0, 0.9);
+    engine->controls.gamepad_confirm_button = TB_ENGINE_CHOICE(
+        settings, "controls.gamepad.confirm_button",
+        "The face button that accepts in menus: south, as on Xbox and PlayStation pads, or "
+        "east, as Nintendo's A; the other goes back.",
+        tb_engine_confirm_buttons, TB_ENGINE_CONFIRM_SOUTH);
     engine->controls.touch_sensitivity =
         tb_engine_number(settings, "controls.touch.sensitivity",
                          "How far the view turns as a finger moves.", 1.0, 0.1, 10.0);

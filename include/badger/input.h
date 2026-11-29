@@ -48,7 +48,8 @@
  *
  * **Gamepads.** A game reads its pads with `badger/gamepad.h` and hands each
  * pad's state to tb_input_feed_gamepad(), for the player its device is
- * assigned to; which pad is whose is the game's choice. A stick's four
+ * assigned to; which pad is whose is the game's choice. The game loop does
+ * this for a game on it (`badger/game_loop.h`). A stick's four
  * directions and each trigger are buttons too, with a threshold and
  * hysteresis (#TB_INPUT_KEY_GAMEPAD_LEFT_STICK_UP,
  * #TB_INPUT_KEY_GAMEPAD_LEFT_TRIGGER_BUTTON), as Unreal's
@@ -76,7 +77,8 @@
  * alone (tb_input_key_name(), tb_input_find_key(), tb_input_key_type(),
  * tb_input_key_class_of(), tb_input_key_prompt(), tb_input_key_from_window(),
  * tb_input_key_from_mouse_button(), tb_input_key_from_gamepad_button(),
- * tb_input_key_from_gamepad_axis()) are thread-safe.
+ * tb_input_key_from_gamepad_axis()) are thread-safe, and so is
+ * tb_input_ui_definitions().
  */
 #ifndef TB_INPUT_H
 #define TB_INPUT_H
@@ -572,6 +574,10 @@ TB_API tb_input_player *tb_input_player_at(tb_input *input, size_t index);
 /** @brief A player's index in its input. @param player Required. */
 TB_API size_t tb_input_player_index(const tb_input_player *player);
 
+/** @brief The input a player is of. @param player Required.
+ * @return Its input, which owns it. */
+TB_API tb_input *tb_input_player_input(const tb_input_player *player);
+
 /**
  * @brief Give a device's keys to a player, from the next key it feeds. A
  * device belongs to one player at a time.
@@ -756,6 +762,30 @@ typedef struct tb_input_action_rules_desc
 TB_API void tb_input_context_set_action_rules(tb_input *input, tb_input_context context,
                                               const tb_input_action_rules_desc *desc);
 
+/**
+ * @brief Let two keys change places in the defaults of a context's
+ * mappings, for every player, from the next tick: a mapping whose default is
+ * one is bound by default to the other. A player's rebinds stay as made.
+ * What the ui context's Accept and Back do when a player prefers to confirm
+ * with the east face button, as on Nintendo's pads
+ * (`controls.gamepad.confirm_button`). A context swaps one pair at a time,
+ * in place of the last; the swap is not part of the definitions, and
+ * tb_input_save() does not write it. Players that have the context start it
+ * over, as when it changes.
+ * @param input Required. @param context One of the input's.
+ * @param first A key; #TB_INPUT_KEY_NONE, or the same key twice, swaps none.
+ * @param second The other.
+ */
+TB_API void tb_input_context_swap_keys(tb_input *input, tb_input_context context,
+                                       tb_input_key first, tb_input_key second);
+
+/** @brief The two keys a context swaps, as tb_input_context_swap_keys() set
+ * them; none and none when it swaps none. @param input Required.
+ * @param context One of the input's. @param[out] first Required.
+ * @param[out] second Required. */
+TB_API void tb_input_context_swapped_keys(const tb_input *input, tb_input_context context,
+                                          tb_input_key *first, tb_input_key *second);
+
 /** @brief Why action rules could not be set, or NULL when they can.
  * @param input Required. @param desc Required. @return A short phrase, static. */
 TB_API const char *tb_input_check_action_rules(const tb_input *input,
@@ -902,6 +932,12 @@ typedef struct tb_input_action_status
     /** When it last triggered, in tb_input_seconds() at the end of that
      * tick; negative when it never has. */
     double last_triggered_at;
+    /** The #tb_input_key_class bits of the keys of its mappings that were
+     * under way in the last tick, ongoing or triggered: which devices drove
+     * it. 0 in state none, and for an action that its own triggers keep
+     * ongoing after its keys came up. What the GUI reads to tell a gamepad's
+     * Accept from the keyboard's, which reaches it as a window event. */
+    uint32_t classes;
 } tb_input_action_status;
 
 /** @brief An action as the last tick left it, for a player.
@@ -1459,5 +1495,38 @@ TB_API tb_input_file_result tb_input_load_bindings_file(tb_input_player *player,
 TB_API tb_input_file_result tb_input_save_bindings(const tb_input_player *player,
                                                    struct tb_stream *sink,
                                                    tb_input_file_error *error);
+
+/* ---------------------------------------------------------------------------
+ * The ui context.
+ * ------------------------------------------------------------------------- */
+
+/** @brief The name of the engine's context of interface actions. */
+#define TB_INPUT_UI_CONTEXT "ui"
+
+/**
+ * @brief Make the engine's interface actions and their context, `ui`, as
+ * the engine carries them (`src/input/ui.json`; see `docs/input.md`): the
+ * actions `ui_up`, `ui_down`, `ui_left`, `ui_right` (down while held),
+ * `ui_accept`, `ui_back`, `ui_menu`, `ui_tab_next`, `ui_tab_previous`,
+ * `ui_page_up`, `ui_page_down` (triggered when pressed), and `ui_scroll`
+ * (an axis1d), bound to the keyboard, the mouse's wheel, and a gamepad by
+ * the place of its buttons: south accepts and east goes back. The game loop
+ * makes them in the input it makes; the GUI navigates by them
+ * (tb_gui_use_input()).
+ * @param input Required; with no action or context of those names.
+ * @param[out] error Why it failed; NULL when nobody asks.
+ * @return #TB_INPUT_FILE_OK, or #TB_INPUT_FILE_INVALID for an input that
+ * has one of the names already, which is as it was.
+ */
+TB_API tb_input_file_result tb_input_load_ui(tb_input *input, tb_input_file_error *error);
+
+/**
+ * @brief The text of the engine's ui definitions, a `badger-input` file: for
+ * a game that starts its own from them, or a tool that shows them.
+ * @param[out] length Receives its bytes, without the NUL; required.
+ * @return The text, static, NUL-terminated.
+ * @par Threading Thread-safe.
+ */
+TB_API const char *tb_input_ui_definitions(size_t *length);
 
 #endif
