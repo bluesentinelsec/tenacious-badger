@@ -1,69 +1,79 @@
 #include <mruby.h>
-#include <mruby/error.h>
 #include <mruby/array.h>
+#include <mruby/error.h>
 #include <mruby/hash.h>
+#include <mruby/internal.h>
+#include <mruby/numeric.h>
+#include <mruby/presym.h>
+#include <mruby/proc.h>
 #include <mruby/range.h>
 #include <mruby/string.h>
-#include <mruby/numeric.h>
-#include <mruby/proc.h>
-#include <mruby/internal.h>
-#include <mruby/presym.h>
 
-static mrb_value
-mrb_f_caller(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_f_caller(mrb_state *mrb, mrb_value self)
 {
-  mrb_value bt, v;
-  mrb_int bt_len, argc, lev, n;
+    mrb_value bt, v;
+    mrb_int bt_len, argc, lev, n;
 
-  argc = mrb_get_args(mrb, "|oi", &v, &n);
+    argc = mrb_get_args(mrb, "|oi", &v, &n);
 
-  bt = mrb_get_backtrace(mrb);
-  bt_len = RARRAY_LEN(bt);
+    bt = mrb_get_backtrace(mrb);
+    bt_len = RARRAY_LEN(bt);
 
-  switch (argc) {
-  case 0:
-    lev = 1;
-    n = bt_len - 1;
-    break;
-  case 1:
-    if (mrb_range_p(v)) {
-      mrb_int beg, len;
-      if (mrb_range_beg_len(mrb, v, &beg, &len, bt_len, TRUE) == MRB_RANGE_OK) {
-        lev = beg;
-        n = len;
-      }
-      else {
+    switch (argc)
+    {
+    case 0:
+        lev = 1;
+        n = bt_len - 1;
+        break;
+    case 1:
+        if (mrb_range_p(v))
+        {
+            mrb_int beg, len;
+            if (mrb_range_beg_len(mrb, v, &beg, &len, bt_len, TRUE) == MRB_RANGE_OK)
+            {
+                lev = beg;
+                n = len;
+            }
+            else
+            {
+                return mrb_nil_value();
+            }
+        }
+        else
+        {
+            lev = mrb_as_int(mrb, v);
+            if (lev < 0)
+            {
+                mrb_raisef(mrb, E_ARGUMENT_ERROR, "negative level (%v)", v);
+            }
+            n = bt_len - lev;
+        }
+        break;
+    case 2:
+        lev = mrb_as_int(mrb, v);
+        break;
+    default:
+        /* not reached */
+        lev = n = 0;
+        break;
+    }
+    if (lev >= bt_len)
         return mrb_nil_value();
-      }
-    }
-    else {
-      lev = mrb_as_int(mrb, v);
-      if (lev < 0) {
+    if (lev < 0)
+    {
         mrb_raisef(mrb, E_ARGUMENT_ERROR, "negative level (%v)", v);
-      }
-      n = bt_len - lev;
     }
-    break;
-  case 2:
-    lev = mrb_as_int(mrb, v);
-    break;
-  default:
-    /* not reached */
-    lev = n = 0;
-    break;
-  }
-  if (lev >= bt_len) return mrb_nil_value();
-  if (lev < 0) {
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "negative level (%v)", v);
-  }
-  if (n < 0) {
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "negative size (%d)", n);
-  }
-  if (n == 0) {
-    return mrb_ary_new(mrb);
-  }
-  if (bt_len <= n + lev) n = bt_len - lev - 1;
-  return mrb_ary_new_from_values(mrb, n, RARRAY_PTR(bt)+lev+1);
+    if (n < 0)
+    {
+        mrb_raisef(mrb, E_ARGUMENT_ERROR, "negative size (%d)", n);
+    }
+    if (n == 0)
+    {
+        return mrb_ary_new(mrb);
+    }
+    if (bt_len <= n + lev)
+        n = bt_len - lev - 1;
+    return mrb_ary_new_from_values(mrb, n, RARRAY_PTR(bt) + lev + 1);
 }
 
 /*
@@ -74,17 +84,16 @@ mrb_f_caller(mrb_state *mrb, mrb_value self)
  *  If called outside of a method, it returns <code>nil</code>.
  *
  */
-static mrb_value
-mrb_f_method(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_f_method(mrb_state *mrb, mrb_value self)
 {
-  mrb_callinfo *ci = mrb->c->ci;
-  ci--;
-  if (ci->proc && ci->proc->e.env && ci->proc->e.env->tt == MRB_TT_ENV && ci->proc->e.env->mid)
-    return mrb_symbol_value(ci->proc->e.env->mid);
-  else if (ci->mid)
-    return mrb_symbol_value(ci->mid);
-  else
-    return mrb_nil_value();
+    mrb_callinfo *ci = mrb->c->ci;
+    ci--;
+    if (ci->proc && ci->proc->e.env && ci->proc->e.env->tt == MRB_TT_ENV && ci->proc->e.env->mid)
+        return mrb_symbol_value(ci->proc->e.env->mid);
+    else if (ci->mid)
+        return mrb_symbol_value(ci->mid);
+    else
+        return mrb_nil_value();
 }
 
 /*
@@ -95,15 +104,14 @@ mrb_f_method(mrb_state *mrb, mrb_value self)
  *  If called outside of a method, it returns <code>nil</code>.
  *
  */
-static mrb_value
-mrb_f_callee(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_f_callee(mrb_state *mrb, mrb_value self)
 {
-  mrb_callinfo *ci = mrb->c->ci;
-  ci--;
-  if (ci->mid)
-    return mrb_symbol_value(ci->mid);
-  else
-    return mrb_nil_value();
+    mrb_callinfo *ci = mrb->c->ci;
+    ci--;
+    if (ci->mid)
+        return mrb_symbol_value(ci->mid);
+    else
+        return mrb_nil_value();
 }
 
 /*
@@ -128,46 +136,52 @@ mrb_f_callee(mrb_state *mrb, mrb_value self)
  *     Integer("111", 2)   #=> 7
  *     Integer(nil)        #=> TypeError
  */
-static mrb_value
-mrb_f_integer(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_f_integer(mrb_state *mrb, mrb_value self)
 {
-  mrb_value val, tmp;
-  mrb_int base = 0;
+    mrb_value val, tmp;
+    mrb_int base = 0;
 
-  mrb_get_args(mrb, "o|i", &val, &base);
-  if (mrb_nil_p(val)) {
-    if (base != 0) goto arg_error;
-    mrb_raise(mrb, E_TYPE_ERROR, "can't convert nil into Integer");
-  }
-  switch (mrb_type(val)) {
+    mrb_get_args(mrb, "o|i", &val, &base);
+    if (mrb_nil_p(val))
+    {
+        if (base != 0)
+            goto arg_error;
+        mrb_raise(mrb, E_TYPE_ERROR, "can't convert nil into Integer");
+    }
+    switch (mrb_type(val))
+    {
 #ifndef MRB_NO_FLOAT
     case MRB_TT_FLOAT:
-      if (base != 0) goto arg_error;
-      return mrb_float_to_integer(mrb, val);
+        if (base != 0)
+            goto arg_error;
+        return mrb_float_to_integer(mrb, val);
 #endif
 
     case MRB_TT_INTEGER:
-      if (base != 0) goto arg_error;
-      return val;
+        if (base != 0)
+            goto arg_error;
+        return val;
 
     case MRB_TT_STRING:
     string_conv:
-      return mrb_str_to_integer(mrb, val, base, TRUE);
+        return mrb_str_to_integer(mrb, val, base, TRUE);
 
     default:
-      break;
-  }
-  if (base != 0) {
-    tmp = mrb_obj_as_string(mrb, val);
-    if (mrb_string_p(tmp)) {
-      val = tmp;
-      goto string_conv;
+        break;
     }
-arg_error:
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "base specified for non string value");
-  }
-  /* to raise TypeError */
-  return mrb_ensure_integer_type(mrb, val);
+    if (base != 0)
+    {
+        tmp = mrb_obj_as_string(mrb, val);
+        if (mrb_string_p(tmp))
+        {
+            val = tmp;
+            goto string_conv;
+        }
+    arg_error:
+        mrb_raise(mrb, E_ARGUMENT_ERROR, "base specified for non string value");
+    }
+    /* to raise TypeError */
+    return mrb_ensure_integer_type(mrb, val);
 }
 
 #ifndef MRB_NO_FLOAT
@@ -183,15 +197,15 @@ arg_error:
  *     Float("123.456")   #=> 123.456
  *     Float(nil)         #=> TypeError
  */
-static mrb_value
-mrb_f_float(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_f_float(mrb_state *mrb, mrb_value self)
 {
-  mrb_value arg = mrb_get_arg1(mrb);
+    mrb_value arg = mrb_get_arg1(mrb);
 
-  if (mrb_string_p(arg)) {
-    return mrb_float_value(mrb, mrb_str_to_dbl(mrb, arg, TRUE));
-  }
-  return mrb_ensure_float_type(mrb, arg);
+    if (mrb_string_p(arg))
+    {
+        return mrb_float_value(mrb, mrb_str_to_dbl(mrb, arg, TRUE));
+    }
+    return mrb_ensure_float_type(mrb, arg);
 }
 #endif
 
@@ -206,14 +220,13 @@ mrb_f_float(mrb_state *mrb, mrb_value self)
  *     String(self.class)  #=> "Object"
  *     String(123456)      #=> "123456"
  */
-static mrb_value
-mrb_f_string(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_f_string(mrb_state *mrb, mrb_value self)
 {
-  mrb_value arg = mrb_get_arg1(mrb);
-  mrb_value tmp;
+    mrb_value arg = mrb_get_arg1(mrb);
+    mrb_value tmp;
 
-  tmp = mrb_type_convert(mrb, arg, MRB_TT_STRING, MRB_SYM(to_s));
-  return tmp;
+    tmp = mrb_type_convert(mrb, arg, MRB_TT_STRING, MRB_SYM(to_s));
+    return tmp;
 }
 
 /*
@@ -225,18 +238,18 @@ mrb_f_string(mrb_state *mrb, mrb_value self)
  *     Array(1..5)   #=> [1, 2, 3, 4, 5]
  *
  */
-static mrb_value
-mrb_f_array(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_f_array(mrb_state *mrb, mrb_value self)
 {
-  mrb_value arg = mrb_get_arg1(mrb);
-  mrb_value tmp;
+    mrb_value arg = mrb_get_arg1(mrb);
+    mrb_value tmp;
 
-  tmp = mrb_type_convert_check(mrb, arg, MRB_TT_ARRAY, MRB_SYM(to_a));
-  if (mrb_nil_p(tmp)) {
-    return mrb_ary_new_from_values(mrb, 1, &arg);
-  }
+    tmp = mrb_type_convert_check(mrb, arg, MRB_TT_ARRAY, MRB_SYM(to_a));
+    if (mrb_nil_p(tmp))
+    {
+        return mrb_ary_new_from_values(mrb, 1, &arg);
+    }
 
-  return tmp;
+    return tmp;
 }
 
 /*
@@ -253,37 +266,35 @@ mrb_f_array(mrb_state *mrb, mrb_value self)
  *      Hash([1, 2, 3])   #=> TypeError
  *
  */
-static mrb_value
-mrb_f_hash(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_f_hash(mrb_state *mrb, mrb_value self)
 {
-  mrb_value arg = mrb_get_arg1(mrb);
+    mrb_value arg = mrb_get_arg1(mrb);
 
-  if (mrb_nil_p(arg) || (mrb_array_p(arg) && RARRAY_LEN(arg) == 0)) {
-    return mrb_hash_new(mrb);
-  }
-  mrb_ensure_hash_type(mrb, arg);
-  return arg;
+    if (mrb_nil_p(arg) || (mrb_array_p(arg) && RARRAY_LEN(arg) == 0))
+    {
+        return mrb_hash_new(mrb);
+    }
+    mrb_ensure_hash_type(mrb, arg);
+    return arg;
 }
 
-void
-mrb_mruby_kernel_ext_gem_init(mrb_state *mrb)
+void mrb_mruby_kernel_ext_gem_init(mrb_state *mrb)
 {
-  struct RClass *krn = mrb->kernel_module;
+    struct RClass *krn = mrb->kernel_module;
 
-  mrb_define_private_method_id(mrb, krn, MRB_SYM(fail), mrb_f_raise, MRB_ARGS_OPT(2));
-  mrb_define_private_method_id(mrb, krn, MRB_SYM(caller), mrb_f_caller, MRB_ARGS_OPT(2));
-  mrb_define_private_method_id(mrb, krn, MRB_SYM(__method__), mrb_f_method, MRB_ARGS_NONE());
-  mrb_define_private_method_id(mrb, krn, MRB_SYM(__callee__), mrb_f_callee, MRB_ARGS_NONE());
-  mrb_define_private_method_id(mrb, krn, MRB_SYM(Integer), mrb_f_integer, MRB_ARGS_ARG(1,1));
+    mrb_define_private_method_id(mrb, krn, MRB_SYM(fail), mrb_f_raise, MRB_ARGS_OPT(2));
+    mrb_define_private_method_id(mrb, krn, MRB_SYM(caller), mrb_f_caller, MRB_ARGS_OPT(2));
+    mrb_define_private_method_id(mrb, krn, MRB_SYM(__method__), mrb_f_method, MRB_ARGS_NONE());
+    mrb_define_private_method_id(mrb, krn, MRB_SYM(__callee__), mrb_f_callee, MRB_ARGS_NONE());
+    mrb_define_private_method_id(mrb, krn, MRB_SYM(Integer), mrb_f_integer, MRB_ARGS_ARG(1, 1));
 #ifndef MRB_NO_FLOAT
-  mrb_define_private_method_id(mrb, krn, MRB_SYM(Float), mrb_f_float, MRB_ARGS_REQ(1));
+    mrb_define_private_method_id(mrb, krn, MRB_SYM(Float), mrb_f_float, MRB_ARGS_REQ(1));
 #endif
-  mrb_define_private_method_id(mrb, krn, MRB_SYM(String), mrb_f_string, MRB_ARGS_REQ(1));
-  mrb_define_private_method_id(mrb, krn, MRB_SYM(Array), mrb_f_array, MRB_ARGS_REQ(1));
-  mrb_define_private_method_id(mrb, krn, MRB_SYM(Hash), mrb_f_hash, MRB_ARGS_REQ(1));
+    mrb_define_private_method_id(mrb, krn, MRB_SYM(String), mrb_f_string, MRB_ARGS_REQ(1));
+    mrb_define_private_method_id(mrb, krn, MRB_SYM(Array), mrb_f_array, MRB_ARGS_REQ(1));
+    mrb_define_private_method_id(mrb, krn, MRB_SYM(Hash), mrb_f_hash, MRB_ARGS_REQ(1));
 }
 
-void
-mrb_mruby_kernel_ext_gem_final(mrb_state *mrb)
+void mrb_mruby_kernel_ext_gem_final(mrb_state *mrb)
 {
 }

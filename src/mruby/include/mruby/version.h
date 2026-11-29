@@ -32,7 +32,7 @@ MRB_BEGIN_DECL
 /*
  * Ruby engine.
  */
-#define MRUBY_RUBY_ENGINE  "mruby"
+#define MRUBY_RUBY_ENGINE "mruby"
 
 /*
  * Major release version number.
@@ -60,22 +60,25 @@ MRB_BEGIN_DECL
 #define MRUBY_PATCHLEVEL_STR ""
 
 #ifndef MRUBY_PATCHLEVEL_STR
-# if MRUBY_PATCHLEVEL < 0
-#   define MRUBY_PATCHLEVEL_STR "dev"
-# else
-#   define MRUBY_PATCHLEVEL_STR "p"MRB_STRINGIZE(MRUBY_PATCHLEVEL)
-# endif
+#if MRUBY_PATCHLEVEL < 0
+#define MRUBY_PATCHLEVEL_STR "dev"
+#else
+#define MRUBY_PATCHLEVEL_STR "p" MRB_STRINGIZE(MRUBY_PATCHLEVEL)
+#endif
 #endif
 
 /*
  * The mruby version.
  */
-#define MRUBY_VERSION MRB_STRINGIZE(MRUBY_RELEASE_MAJOR) "." MRB_STRINGIZE(MRUBY_RELEASE_MINOR) "." MRB_STRINGIZE(MRUBY_RELEASE_TEENY)
+#define MRUBY_VERSION                                                                              \
+    MRB_STRINGIZE(MRUBY_RELEASE_MAJOR)                                                             \
+    "." MRB_STRINGIZE(MRUBY_RELEASE_MINOR) "." MRB_STRINGIZE(MRUBY_RELEASE_TEENY)
 
 /*
  * Release number.
  */
-#define MRUBY_RELEASE_NO (MRUBY_RELEASE_MAJOR * 100 * 100 + MRUBY_RELEASE_MINOR * 100 + MRUBY_RELEASE_TEENY)
+#define MRUBY_RELEASE_NO                                                                           \
+    (MRUBY_RELEASE_MAJOR * 100 * 100 + MRUBY_RELEASE_MINOR * 100 + MRUBY_RELEASE_TEENY)
 
 /*
  * Release year.
@@ -95,10 +98,8 @@ MRB_BEGIN_DECL
 /*
  * Release date as a string.
  */
-#define MRUBY_RELEASE_DATE    \
-  MRUBY_RELEASE_YEAR_STR "-"  \
-  MRUBY_RELEASE_MONTH_STR "-" \
-  MRUBY_RELEASE_DAY_STR
+#define MRUBY_RELEASE_DATE                                                                         \
+    MRUBY_RELEASE_YEAR_STR "-" MRUBY_RELEASE_MONTH_STR "-" MRUBY_RELEASE_DAY_STR
 #define MRUBY_RELEASE_YEAR_STR MRB_STRINGIZE(MRUBY_RELEASE_YEAR)
 #if MRUBY_RELEASE_MONTH < 10
 #define MRUBY_RELEASE_MONTH_STR "0" MRB_STRINGIZE(MRUBY_RELEASE_MONTH)
@@ -124,20 +125,15 @@ MRB_BEGIN_DECL
 /*
  * mruby's version, and release date.
  */
-#define MRUBY_DESCRIPTION     \
-  "mruby " MRUBY_VERSION      \
-  MRUBY_PATCHLEVEL_STR        \
-  " (" MRUBY_RELEASE_DATE ")" \
+#define MRUBY_DESCRIPTION "mruby " MRUBY_VERSION MRUBY_PATCHLEVEL_STR " (" MRUBY_RELEASE_DATE ")"
 
 /*
  * mruby's copyright information.
  */
-#define MRUBY_COPYRIGHT                \
-  "mruby - Copyright (c) "             \
-  MRB_STRINGIZE(MRUBY_BIRTH_YEAR)"-"   \
-  MRB_STRINGIZE(MRUBY_RELEASE_YEAR)" " \
-  MRUBY_AUTHOR                         \
+#define MRUBY_COPYRIGHT                                                                            \
+    "mruby - Copyright (c) " MRB_STRINGIZE(MRUBY_BIRTH_YEAR) "-" MRB_STRINGIZE(                    \
+        MRUBY_RELEASE_YEAR) " " MRUBY_AUTHOR
 
 MRB_END_DECL
 
-#endif  /* MRUBY_VERSION_H */
+#endif /* MRUBY_VERSION_H */

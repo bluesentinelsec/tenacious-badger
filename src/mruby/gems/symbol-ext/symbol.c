@@ -1,8 +1,8 @@
 #include <mruby.h>
 #include <mruby/array.h>
-#include <mruby/string.h>
 #include <mruby/internal.h>
 #include <mruby/presym.h>
+#include <mruby/string.h>
 
 /*
  *  call-seq:
@@ -20,20 +20,21 @@
  *                                     :wait2, :$>]
  */
 #ifdef MRB_USE_ALL_SYMBOLS
-static mrb_value
-mrb_sym_all_symbols(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_sym_all_symbols(mrb_state *mrb, mrb_value self)
 {
-  mrb_value ary = mrb_ary_new_capa(mrb, mrb->symidx);
+    mrb_value ary = mrb_ary_new_capa(mrb, mrb->symidx);
 
-  for (mrb_sym i=1; i<=MRB_PRESYM_MAX; i++) {
-    mrb_ary_push(mrb, ary, mrb_symbol_value(i));
-  }
-  mrb_sym lim = mrb->symidx + 1;
-  for (mrb_sym i=1; i<lim; i++) {
-    mrb_ary_push(mrb, ary, mrb_symbol_value(i+MRB_PRESYM_MAX));
-  }
+    for (mrb_sym i = 1; i <= MRB_PRESYM_MAX; i++)
+    {
+        mrb_ary_push(mrb, ary, mrb_symbol_value(i));
+    }
+    mrb_sym lim = mrb->symidx + 1;
+    for (mrb_sym i = 1; i < lim; i++)
+    {
+        mrb_ary_push(mrb, ary, mrb_symbol_value(i + MRB_PRESYM_MAX));
+    }
 
-  return ary;
+    return ary;
 }
 #endif
 
@@ -43,32 +44,29 @@ mrb_sym_all_symbols(mrb_state *mrb, mrb_value self)
  *
  * Same as <code>sym.to_s.length</code>.
  */
-static mrb_value
-mrb_sym_length(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_sym_length(mrb_state *mrb, mrb_value self)
 {
-  mrb_int len;
+    mrb_int len;
 #ifdef MRB_UTF8_STRING
-  mrb_int byte_len;
-  const char *name = mrb_sym_name_len(mrb, mrb_symbol(self), &byte_len);
-  len = mrb_utf8_strlen(name, byte_len);
+    mrb_int byte_len;
+    const char *name = mrb_sym_name_len(mrb, mrb_symbol(self), &byte_len);
+    len = mrb_utf8_strlen(name, byte_len);
 #else
-  mrb_sym_name_len(mrb, mrb_symbol(self), &len);
+    mrb_sym_name_len(mrb, mrb_symbol(self), &len);
 #endif
-  return mrb_fixnum_value(len);
+    return mrb_fixnum_value(len);
 }
 
-void
-mrb_mruby_symbol_ext_gem_init(mrb_state* mrb)
+void mrb_mruby_symbol_ext_gem_init(mrb_state *mrb)
 {
-  struct RClass *s = mrb->symbol_class;
+    struct RClass *s = mrb->symbol_class;
 #ifdef MRB_USE_ALL_SYMBOLS
-  mrb_define_class_method_id(mrb, s, MRB_SYM(all_symbols), mrb_sym_all_symbols, MRB_ARGS_NONE());
+    mrb_define_class_method_id(mrb, s, MRB_SYM(all_symbols), mrb_sym_all_symbols, MRB_ARGS_NONE());
 #endif
-  mrb_define_method_id(mrb, s, MRB_SYM(length), mrb_sym_length, MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, s, MRB_SYM(size), mrb_sym_length, MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, s, MRB_SYM(length), mrb_sym_length, MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, s, MRB_SYM(size), mrb_sym_length, MRB_ARGS_NONE());
 }
 
-void
-mrb_mruby_symbol_ext_gem_final(mrb_state* mrb)
+void mrb_mruby_symbol_ext_gem_final(mrb_state *mrb)
 {
 }

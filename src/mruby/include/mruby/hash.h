@@ -15,25 +15,26 @@
 MRB_BEGIN_DECL
 
 /* offset of `iv` must be 3 words */
-struct RHash {
-  MRB_OBJECT_HEADER;
+struct RHash
+{
+    MRB_OBJECT_HEADER;
 #ifdef MRB_64BIT
-  uint32_t size;
-  struct iv_tbl *iv;
-  uint32_t ea_capa;
-  uint32_t ea_n_used;
+    uint32_t size;
+    struct iv_tbl *iv;
+    uint32_t ea_capa;
+    uint32_t ea_n_used;
 #else
-  struct iv_tbl *iv;
-  uint32_t size;
+    struct iv_tbl *iv;
+    uint32_t size;
 #endif
-  union {
-    struct hash_entry *ea;
-    struct hash_table *ht;
-  } hsh;
+    union {
+        struct hash_entry *ea;
+        struct hash_table *ht;
+    } hsh;
 };
 
-#define mrb_hash_ptr(v)    ((struct RHash*)(mrb_ptr(v)))
-#define mrb_hash_value(p)  mrb_obj_value((void*)(p))
+#define mrb_hash_ptr(v) ((struct RHash *)(mrb_ptr(v)))
+#define mrb_hash_value(p) mrb_obj_value((void *)(p))
 
 MRB_API mrb_value mrb_hash_new_capa(mrb_state *mrb, mrb_int capa);
 
@@ -105,7 +106,8 @@ MRB_API mrb_value mrb_hash_fetch(mrb_state *mrb, mrb_value hash, mrb_value key, 
  * @param mrb The mruby state reference.
  * @param hash The target hash.
  * @param key The key to delete.
- * @return The deleted value. This value is not protected from GC. Use `mrb_gc_protect()` if necessary.
+ * @return The deleted value. This value is not protected from GC. Use `mrb_gc_protect()` if
+ * necessary.
  */
 MRB_API mrb_value mrb_hash_delete_key(mrb_state *mrb, mrb_value hash, mrb_value key);
 
@@ -208,27 +210,28 @@ MRB_API mrb_value mrb_hash_dup(mrb_state *mrb, mrb_value hash);
  */
 MRB_API void mrb_hash_merge(mrb_state *mrb, mrb_value hash1, mrb_value hash2);
 
-#define RHASH(hash) ((struct RHash*)(mrb_ptr(hash)))
+#define RHASH(hash) ((struct RHash *)(mrb_ptr(hash)))
 
-#define MRB_HASH_IB_BIT_BIT         5
-#define MRB_HASH_AR_EA_CAPA_BIT     5
-#define MRB_HASH_IB_BIT_SHIFT       0
-#define MRB_HASH_AR_EA_CAPA_SHIFT   0
+#define MRB_HASH_IB_BIT_BIT 5
+#define MRB_HASH_AR_EA_CAPA_BIT 5
+#define MRB_HASH_IB_BIT_SHIFT 0
+#define MRB_HASH_AR_EA_CAPA_SHIFT 0
 #define MRB_HASH_AR_EA_N_USED_SHIFT MRB_HASH_AR_EA_CAPA_BIT
-#define MRB_HASH_SIZE_FLAGS_SHIFT   (MRB_HASH_AR_EA_CAPA_BIT * 2)
-#define MRB_HASH_IB_BIT_MASK        ((1 << MRB_HASH_IB_BIT_BIT) - 1)
-#define MRB_HASH_AR_EA_CAPA_MASK    ((1 << MRB_HASH_AR_EA_CAPA_BIT) - 1)
-#define MRB_HASH_AR_EA_N_USED_MASK  (MRB_HASH_AR_EA_CAPA_MASK << MRB_HASH_AR_EA_N_USED_SHIFT)
-#define MRB_HASH_DEFAULT            (1 << (MRB_HASH_SIZE_FLAGS_SHIFT + 0))
-#define MRB_HASH_PROC_DEFAULT       (1 << (MRB_HASH_SIZE_FLAGS_SHIFT + 1))
-#define MRB_HASH_HT                 (1 << (MRB_HASH_SIZE_FLAGS_SHIFT + 2))
+#define MRB_HASH_SIZE_FLAGS_SHIFT (MRB_HASH_AR_EA_CAPA_BIT * 2)
+#define MRB_HASH_IB_BIT_MASK ((1 << MRB_HASH_IB_BIT_BIT) - 1)
+#define MRB_HASH_AR_EA_CAPA_MASK ((1 << MRB_HASH_AR_EA_CAPA_BIT) - 1)
+#define MRB_HASH_AR_EA_N_USED_MASK (MRB_HASH_AR_EA_CAPA_MASK << MRB_HASH_AR_EA_N_USED_SHIFT)
+#define MRB_HASH_DEFAULT (1 << (MRB_HASH_SIZE_FLAGS_SHIFT + 0))
+#define MRB_HASH_PROC_DEFAULT (1 << (MRB_HASH_SIZE_FLAGS_SHIFT + 1))
+#define MRB_HASH_HT (1 << (MRB_HASH_SIZE_FLAGS_SHIFT + 2))
 #define MRB_RHASH_DEFAULT_P(hash) (RHASH(hash)->flags & MRB_HASH_DEFAULT)
 #define MRB_RHASH_PROCDEFAULT_P(hash) (RHASH(hash)->flags & MRB_HASH_PROC_DEFAULT)
 
 /* return non zero to break the loop */
-typedef int (mrb_hash_foreach_func)(mrb_state *mrb, mrb_value key, mrb_value val, void *data);
-MRB_API void mrb_hash_foreach(mrb_state *mrb, struct RHash *hash, mrb_hash_foreach_func *func, void *p);
+typedef int(mrb_hash_foreach_func)(mrb_state *mrb, mrb_value key, mrb_value val, void *data);
+MRB_API void mrb_hash_foreach(mrb_state *mrb, struct RHash *hash, mrb_hash_foreach_func *func,
+                              void *p);
 
 MRB_END_DECL
 
-#endif  /* MRUBY_HASH_H */
+#endif /* MRUBY_HASH_H */

@@ -8,9 +8,9 @@
 #define MRUBY_PRESYM_H
 
 #if defined(MRB_NO_PRESYM)
-# include <mruby/presym/disable.h>
+#include <mruby/presym/disable.h>
 #elif !defined(MRB_PRESYM_SCANNING)
-# include <mruby/presym/enable.h>
+#include <mruby/presym/enable.h>
 #endif
 
 /*
@@ -38,4 +38,4 @@
  * names, you need to use macros with `_2` suffix, such as `MRB_SYM_2`.
  */
 
-#endif  /* MRUBY_PRESYM_H */
+#endif /* MRUBY_PRESYM_H */

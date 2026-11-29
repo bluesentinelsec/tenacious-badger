@@ -2,9 +2,9 @@
 #include <mruby/array.h>
 #include <mruby/class.h>
 #include <mruby/hash.h>
-#include <mruby/proc.h>
 #include <mruby/internal.h>
 #include <mruby/presym.h>
+#include <mruby/proc.h>
 
 /*
  *  call-seq:
@@ -13,10 +13,9 @@
  *  Always returns an empty array.
  */
 
-static mrb_value
-nil_to_a(mrb_state *mrb, mrb_value obj)
+static mrb_value nil_to_a(mrb_state *mrb, mrb_value obj)
 {
-  return mrb_ary_new(mrb);
+    return mrb_ary_new(mrb);
 }
 
 #ifndef MRB_NO_FLOAT
@@ -27,10 +26,9 @@ nil_to_a(mrb_state *mrb, mrb_value obj)
  *  Always returns zero.
  */
 
-static mrb_value
-nil_to_f(mrb_state *mrb, mrb_value obj)
+static mrb_value nil_to_f(mrb_state *mrb, mrb_value obj)
 {
-  return mrb_float_value(mrb, 0.0);
+    return mrb_float_value(mrb, 0.0);
 }
 #endif
 
@@ -41,10 +39,9 @@ nil_to_f(mrb_state *mrb, mrb_value obj)
  *  Always returns an empty hash.
  */
 
-static mrb_value
-nil_to_h(mrb_state *mrb, mrb_value obj)
+static mrb_value nil_to_h(mrb_state *mrb, mrb_value obj)
 {
-  return mrb_hash_new(mrb);
+    return mrb_hash_new(mrb);
 }
 
 /*
@@ -54,10 +51,9 @@ nil_to_h(mrb_state *mrb, mrb_value obj)
  *  Always returns zero.
  */
 
-static mrb_value
-nil_to_i(mrb_state *mrb, mrb_value obj)
+static mrb_value nil_to_i(mrb_state *mrb, mrb_value obj)
 {
-  return mrb_fixnum_value(0);
+    return mrb_fixnum_value(0);
 }
 
 /*
@@ -91,30 +87,28 @@ nil_to_i(mrb_state *mrb, mrb_value obj)
  *     k.instance_exec(5) {|x| @secret+x }   #=> 104
  */
 
-static mrb_value
-obj_instance_exec(mrb_state *mrb, mrb_value self)
+static mrb_value obj_instance_exec(mrb_state *mrb, mrb_value self)
 {
-  return mrb_object_exec(mrb, self, mrb_singleton_class_ptr(mrb, self));
+    return mrb_object_exec(mrb, self, mrb_singleton_class_ptr(mrb, self));
 }
 
-void
-mrb_mruby_object_ext_gem_init(mrb_state* mrb)
+void mrb_mruby_object_ext_gem_init(mrb_state *mrb)
 {
-  struct RClass * n = mrb->nil_class;
+    struct RClass *n = mrb->nil_class;
 
-  mrb_define_method_id(mrb, n, MRB_SYM(to_a), nil_to_a,       MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, n, MRB_SYM(to_a), nil_to_a, MRB_ARGS_NONE());
 #ifndef MRB_NO_FLOAT
-  mrb_define_method_id(mrb, n, MRB_SYM(to_f), nil_to_f,       MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, n, MRB_SYM(to_f), nil_to_f, MRB_ARGS_NONE());
 #endif
-  mrb_define_method_id(mrb, n, MRB_SYM(to_h), nil_to_h,       MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, n, MRB_SYM(to_i), nil_to_i,       MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, n, MRB_SYM(to_h), nil_to_h, MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, n, MRB_SYM(to_i), nil_to_i, MRB_ARGS_NONE());
 
-  mrb_define_method_id(mrb, mrb->kernel_module, MRB_SYM(itself), mrb_obj_itself, MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, mrb->kernel_module, MRB_SYM(itself), mrb_obj_itself, MRB_ARGS_NONE());
 
-  mrb_define_method_id(mrb, mrb_class_get_id(mrb, MRB_SYM(BasicObject)), MRB_SYM(instance_exec), obj_instance_exec, MRB_ARGS_ANY() | MRB_ARGS_BLOCK());
+    mrb_define_method_id(mrb, mrb_class_get_id(mrb, MRB_SYM(BasicObject)), MRB_SYM(instance_exec),
+                         obj_instance_exec, MRB_ARGS_ANY() | MRB_ARGS_BLOCK());
 }
 
-void
-mrb_mruby_object_ext_gem_final(mrb_state* mrb)
+void mrb_mruby_object_ext_gem_final(mrb_state *mrb)
 {
 }

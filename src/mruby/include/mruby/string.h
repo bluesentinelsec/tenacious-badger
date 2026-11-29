@@ -16,63 +16,72 @@ MRB_BEGIN_DECL
 
 extern const char mrb_digitmap[];
 
-#define RSTRING_EMBED_LEN_MAX \
-  ((mrb_int)(sizeof(void*) * 3 + sizeof(void*) - 32 / CHAR_BIT - 1))
+#define RSTRING_EMBED_LEN_MAX ((mrb_int)(sizeof(void *) * 3 + sizeof(void *) - 32 / CHAR_BIT - 1))
 
-struct RString {
-  MRB_OBJECT_HEADER;
-  union {
-    struct {
-      mrb_ssize len;
-      union {
-        mrb_ssize capa;
-        struct mrb_shared_string *shared;
-        struct RString *fshared;
-      } aux;
-      char *ptr;
-    } heap;
-  } as;
+struct RString
+{
+    MRB_OBJECT_HEADER;
+    union {
+        struct
+        {
+            mrb_ssize len;
+            union {
+                mrb_ssize capa;
+                struct mrb_shared_string *shared;
+                struct RString *fshared;
+            } aux;
+            char *ptr;
+        } heap;
+    } as;
 };
-struct RStringEmbed {
-  MRB_OBJECT_HEADER;
-  char ary[RSTRING_EMBED_LEN_MAX+1];
+struct RStringEmbed
+{
+    MRB_OBJECT_HEADER;
+    char ary[RSTRING_EMBED_LEN_MAX + 1];
 };
 
-#define RSTR_SET_TYPE(s, type) ((s)->flags = ((s)->flags & ~(MRB_STR_TYPE_MASK|MRB_STR_EMBED_LEN_MASK)) | MRB_STR_##type)
+#define RSTR_SET_TYPE(s, type)                                                                     \
+    ((s)->flags = ((s)->flags & ~(MRB_STR_TYPE_MASK | MRB_STR_EMBED_LEN_MASK)) | MRB_STR_##type)
 
-#define MRB_STR_NORMAL    0
-#define MRB_STR_SHARED    1
-#define MRB_STR_FSHARED   2
-#define MRB_STR_NOFREE    4
-#define MRB_STR_EMBED     8
+#define MRB_STR_NORMAL 0
+#define MRB_STR_SHARED 1
+#define MRB_STR_FSHARED 2
+#define MRB_STR_NOFREE 4
+#define MRB_STR_EMBED 8
 #define MRB_STR_TYPE_MASK 15
 
 #define MRB_STR_EMBED_LEN_SHIFT 6
 #define MRB_STR_EMBED_LEN_BITS 5
 #define MRB_STR_EMBED_LEN_MASK (((1 << MRB_STR_EMBED_LEN_BITS) - 1) << MRB_STR_EMBED_LEN_SHIFT)
 
-#define MRB_STR_BINARY    16
+#define MRB_STR_BINARY 16
 #define MRB_STR_SINGLE_BYTE 32
 #define MRB_STR_STATE_MASK 48
 
 #define RSTR_EMBED_P(s) ((s)->flags & MRB_STR_EMBED)
 #define RSTR_SET_EMBED_FLAG(s) ((s)->flags |= MRB_STR_EMBED)
-#define RSTR_SET_EMBED_LEN(s, n) do {\
-  size_t tmp_n = (n);\
-  (s)->flags &= ~MRB_STR_EMBED_LEN_MASK;\
-  (s)->flags |= (tmp_n) << MRB_STR_EMBED_LEN_SHIFT;\
-} while (0)
-#define RSTR_SET_LEN(s, n) do {\
-  if (RSTR_EMBED_P(s)) {\
-    RSTR_SET_EMBED_LEN((s),(n));\
-  }\
-  else {\
-    (s)->as.heap.len = (mrb_ssize)(n);\
-  }\
-} while (0)
-#define RSTR_EMBED_PTR(s) (((struct RStringEmbed*)(s))->ary)
-#define RSTR_EMBED_LEN(s)\
-  (mrb_int)(((s)->flags & MRB_STR_EMBED_LEN_MASK) >> MRB_STR_EMBED_LEN_SHIFT)
+#define RSTR_SET_EMBED_LEN(s, n)                                                                   \
+    do                                                                                             \
+    {                                                                                              \
+        size_t tmp_n = (n);                                                                        \
+        (s)->flags &= ~MRB_STR_EMBED_LEN_MASK;                                                     \
+        (s)->flags |= (tmp_n) << MRB_STR_EMBED_LEN_SHIFT;                                          \
+    } while (0)
+#define RSTR_SET_LEN(s, n)                                                                         \
+    do                                                                                             \
+    {                                                                                              \
+        if (RSTR_EMBED_P(s))                                                                       \
+        {                                                                                          \
+            RSTR_SET_EMBED_LEN((s), (n));                                                          \
+        }                                                                                          \
+        else                                                                                       \
+        {                                                                                          \
+            (s)->as.heap.len = (mrb_ssize)(n);                                                     \
+        }                                                                                          \
+    } while (0)
+#define RSTR_EMBED_PTR(s) (((struct RStringEmbed *)(s))->ary)
+#define RSTR_EMBED_LEN(s)                                                                          \
+    (mrb_int)(((s)->flags & MRB_STR_EMBED_LEN_MASK) >> MRB_STR_EMBED_LEN_SHIFT)
 #define RSTR_EMBEDDABLE_P(len) ((len) <= RSTRING_EMBED_LEN_MAX)
 
 #define RSTR_PTR(s) ((RSTR_EMBED_P(s)) ? RSTR_EMBED_PTR(s) : (s)->as.heap.ptr)
@@ -84,17 +93,18 @@ struct RStringEmbed {
 #define RSTR_NOFREE_P(s) ((s)->flags & MRB_STR_NOFREE)
 
 #ifdef MRB_UTF8_STRING
-# define RSTR_SINGLE_BYTE_P(s) ((s)->flags & MRB_STR_SINGLE_BYTE)
-# define RSTR_SET_SINGLE_BYTE_FLAG(s) ((s)->flags |= MRB_STR_SINGLE_BYTE)
-# define RSTR_UNSET_SINGLE_BYTE_FLAG(s) ((s)->flags &= ~MRB_STR_SINGLE_BYTE)
-# define RSTR_WRITE_SINGLE_BYTE_FLAG(s, v) (RSTR_UNSET_SINGLE_BYTE_FLAG(s), (s)->flags |= v)
-# define RSTR_COPY_SINGLE_BYTE_FLAG(dst, src) RSTR_WRITE_SINGLE_BYTE_FLAG(dst, RSTR_SINGLE_BYTE_P(src))
+#define RSTR_SINGLE_BYTE_P(s) ((s)->flags & MRB_STR_SINGLE_BYTE)
+#define RSTR_SET_SINGLE_BYTE_FLAG(s) ((s)->flags |= MRB_STR_SINGLE_BYTE)
+#define RSTR_UNSET_SINGLE_BYTE_FLAG(s) ((s)->flags &= ~MRB_STR_SINGLE_BYTE)
+#define RSTR_WRITE_SINGLE_BYTE_FLAG(s, v) (RSTR_UNSET_SINGLE_BYTE_FLAG(s), (s)->flags |= v)
+#define RSTR_COPY_SINGLE_BYTE_FLAG(dst, src)                                                       \
+    RSTR_WRITE_SINGLE_BYTE_FLAG(dst, RSTR_SINGLE_BYTE_P(src))
 #else
-# define RSTR_SINGLE_BYTE_P(s) TRUE
-# define RSTR_SET_SINGLE_BYTE_FLAG(s) (void)0
-# define RSTR_UNSET_SINGLE_BYTE_FLAG(s) (void)0
-# define RSTR_WRITE_SINGLE_BYTE_FLAG(s, v) (void)0
-# define RSTR_COPY_SINGLE_BYTE_FLAG(dst, src) (void)0
+#define RSTR_SINGLE_BYTE_P(s) TRUE
+#define RSTR_SET_SINGLE_BYTE_FLAG(s) (void)0
+#define RSTR_UNSET_SINGLE_BYTE_FLAG(s) (void)0
+#define RSTR_WRITE_SINGLE_BYTE_FLAG(s, v) (void)0
+#define RSTR_COPY_SINGLE_BYTE_FLAG(dst, src) (void)0
 #endif
 #define RSTR_SET_ASCII_FLAG(s) RSTR_SET_SINGLE_BYTE_FLAG(s)
 #define RSTR_BINARY_P(s) ((s)->flags & MRB_STR_BINARY)
@@ -102,14 +112,14 @@ struct RStringEmbed {
 /**
  * Returns a pointer from a Ruby string
  */
-#define mrb_str_ptr(s)       ((struct RString*)(mrb_ptr(s)))
-#define RSTRING(s)           mrb_str_ptr(s)
-#define RSTRING_PTR(s)       RSTR_PTR(RSTRING(s))
+#define mrb_str_ptr(s) ((struct RString *)(mrb_ptr(s)))
+#define RSTRING(s) mrb_str_ptr(s)
+#define RSTRING_PTR(s) RSTR_PTR(RSTRING(s))
 #define RSTRING_EMBED_LEN(s) RSTR_EMBED_LEN(RSTRING(s))
-#define RSTRING_LEN(s)       RSTR_LEN(RSTRING(s))
-#define RSTRING_CAPA(s)      RSTR_CAPA(RSTRING(s))
-#define RSTRING_END(s)       (RSTRING_PTR(s) + RSTRING_LEN(s))
-#define RSTRING_CSTR(mrb,s)  mrb_string_cstr(mrb, s)
+#define RSTRING_LEN(s) RSTR_LEN(RSTRING(s))
+#define RSTRING_CAPA(s) RSTR_CAPA(RSTRING(s))
+#define RSTRING_END(s) (RSTRING_PTR(s) + RSTRING_LEN(s))
+#define RSTRING_CSTR(mrb, s) mrb_string_cstr(mrb, s)
 
 MRB_API void mrb_str_modify(mrb_state *mrb, struct RString *s);
 /* mrb_str_modify() with keeping ASCII flag if set */
@@ -118,8 +128,10 @@ MRB_API void mrb_str_modify_keep_ascii(mrb_state *mrb, struct RString *s);
 /**
  * Finds the index of a substring in a string
  */
-MRB_API mrb_int mrb_str_index(mrb_state *mrb, mrb_value str, const char *p, mrb_int len, mrb_int offset);
-#define mrb_str_index_lit(mrb, str, lit, off) mrb_str_index(mrb, str, lit, mrb_strlen_lit(lit), off);
+MRB_API mrb_int mrb_str_index(mrb_state *mrb, mrb_value str, const char *p, mrb_int len,
+                              mrb_int offset);
+#define mrb_str_index_lit(mrb, str, lit, off)                                                      \
+    mrb_str_index(mrb, str, lit, mrb_strlen_lit(lit), off);
 
 /**
  * Appends self to other. Returns self as a concatenated string.
@@ -351,7 +363,8 @@ MRB_API mrb_value mrb_str_dup(mrb_state *mrb, mrb_value str);
  */
 MRB_API mrb_value mrb_str_intern(mrb_state *mrb, mrb_value self);
 
-MRB_API mrb_value mrb_str_to_integer(mrb_state *mrb, mrb_value str, mrb_int base, mrb_bool badcheck);
+MRB_API mrb_value mrb_str_to_integer(mrb_state *mrb, mrb_value str, mrb_int base,
+                                     mrb_bool badcheck);
 /* obsolete: use mrb_str_to_integer() */
 #define mrb_str_to_inum(mrb, str, base, badcheck) mrb_str_to_integer(mrb, str, base, badcheck)
 MRB_API double mrb_str_to_dbl(mrb_state *mrb, mrb_value str, mrb_bool badcheck);
@@ -397,7 +410,8 @@ MRB_API mrb_value mrb_str_cat_str(mrb_state *mrb, mrb_value str, mrb_value str2)
 MRB_API mrb_value mrb_str_append(mrb_state *mrb, mrb_value str, mrb_value str2);
 
 /**
- * Returns 0 if both Ruby strings are equal. Returns a value < 0 if Ruby str1 is less than Ruby str2. Returns a value > 0 if Ruby str2 is greater than Ruby str1.
+ * Returns 0 if both Ruby strings are equal. Returns a value < 0 if Ruby str1 is less than Ruby
+ * str2. Returns a value > 0 if Ruby str2 is greater than Ruby str1.
  */
 MRB_API int mrb_str_cmp(mrb_state *mrb, mrb_value str1, mrb_value str2);
 
@@ -425,4 +439,4 @@ MRB_API char *mrb_str_to_cstr(mrb_state *mrb, mrb_value str);
 
 MRB_END_DECL
 
-#endif  /* MRUBY_STRING_H */
+#endif /* MRUBY_STRING_H */

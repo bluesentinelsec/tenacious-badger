@@ -1,10 +1,10 @@
 #include <mruby.h>
-#include <mruby/value.h>
 #include <mruby/array.h>
-#include <mruby/range.h>
 #include <mruby/hash.h>
 #include <mruby/internal.h>
 #include <mruby/presym.h>
+#include <mruby/range.h>
+#include <mruby/value.h>
 
 /*
  *  call-seq:
@@ -26,20 +26,19 @@
  *     a.assoc("foo")      #=> nil
  */
 
-static mrb_value
-ary_assoc(mrb_state *mrb, mrb_value ary)
+static mrb_value ary_assoc(mrb_state *mrb, mrb_value ary)
 {
-  mrb_int i;
-  mrb_value v;
-  mrb_value k = mrb_get_arg1(mrb);
+    mrb_int i;
+    mrb_value v;
+    mrb_value k = mrb_get_arg1(mrb);
 
-  for (i = 0; i < RARRAY_LEN(ary); i++) {
-    v = mrb_check_array_type(mrb, RARRAY_PTR(ary)[i]);
-    if (!mrb_nil_p(v) && RARRAY_LEN(v) > 0 &&
-        mrb_equal(mrb, RARRAY_PTR(v)[0], k))
-      return v;
-  }
-  return mrb_nil_value();
+    for (i = 0; i < RARRAY_LEN(ary); i++)
+    {
+        v = mrb_check_array_type(mrb, RARRAY_PTR(ary)[i]);
+        if (!mrb_nil_p(v) && RARRAY_LEN(v) > 0 && mrb_equal(mrb, RARRAY_PTR(v)[0], k))
+            return v;
+    }
+    return mrb_nil_value();
 }
 
 /*
@@ -56,21 +55,19 @@ ary_assoc(mrb_state *mrb, mrb_value ary)
  *     a.rassoc("four")   #=> nil
  */
 
-static mrb_value
-ary_rassoc(mrb_state *mrb, mrb_value ary)
+static mrb_value ary_rassoc(mrb_state *mrb, mrb_value ary)
 {
-  mrb_int i;
-  mrb_value v;
-  mrb_value value = mrb_get_arg1(mrb);
+    mrb_int i;
+    mrb_value v;
+    mrb_value value = mrb_get_arg1(mrb);
 
-  for (i = 0; i < RARRAY_LEN(ary); i++) {
-    v = RARRAY_PTR(ary)[i];
-    if (mrb_array_p(v) &&
-        RARRAY_LEN(v) > 1 &&
-        mrb_equal(mrb, RARRAY_PTR(v)[1], value))
-      return v;
-  }
-  return mrb_nil_value();
+    for (i = 0; i < RARRAY_LEN(ary); i++)
+    {
+        v = RARRAY_PTR(ary)[i];
+        if (mrb_array_p(v) && RARRAY_LEN(v) > 1 && mrb_equal(mrb, RARRAY_PTR(v)[1], value))
+            return v;
+    }
+    return mrb_nil_value();
 }
 
 /*
@@ -86,27 +83,24 @@ ary_rassoc(mrb_state *mrb, mrb_value ary)
  *     a.at(-1)    #=> "e"
  */
 
-static mrb_value
-ary_at(mrb_state *mrb, mrb_value ary)
+static mrb_value ary_at(mrb_state *mrb, mrb_value ary)
 {
-  mrb_int pos = mrb_as_int(mrb,  mrb_get_arg1(mrb));
+    mrb_int pos = mrb_as_int(mrb, mrb_get_arg1(mrb));
 
-  return mrb_ary_entry(ary, pos);
+    return mrb_ary_entry(ary, pos);
 }
 
-static mrb_value
-ary_ref(mrb_state *mrb, mrb_value ary, mrb_int n)
+static mrb_value ary_ref(mrb_state *mrb, mrb_value ary, mrb_int n)
 {
-  return mrb_ary_entry(ary, n);
+    return mrb_ary_entry(ary, n);
 }
 
-static mrb_value
-ary_values_at(mrb_state *mrb, mrb_value self)
+static mrb_value ary_values_at(mrb_state *mrb, mrb_value self)
 {
-  mrb_int argc = mrb_get_argc(mrb);
-  const mrb_value *argv = mrb_get_argv(mrb);
+    mrb_int argc = mrb_get_argc(mrb);
+    const mrb_value *argv = mrb_get_argv(mrb);
 
-  return mrb_get_values_at(mrb, self, RARRAY_LEN(self), argc, argv, ary_ref);
+    return mrb_get_values_at(mrb, self, RARRAY_LEN(self), argc, argv, ary_ref);
 }
 
 mrb_value mrb_ary_delete_at(mrb_state *mrb, mrb_value self);
@@ -132,47 +126,55 @@ mrb_value mrb_ary_delete_at(mrb_state *mrb, mrb_value self);
  *     a               #=> ["a"]
  */
 
-static mrb_value
-ary_slice_bang(mrb_state *mrb, mrb_value self)
+static mrb_value ary_slice_bang(mrb_state *mrb, mrb_value self)
 {
-  struct RArray *a = mrb_ary_ptr(self);
-  mrb_int i, j, len, alen;
-  mrb_value *ptr;
-  mrb_value ary;
+    struct RArray *a = mrb_ary_ptr(self);
+    mrb_int i, j, len, alen;
+    mrb_value *ptr;
+    mrb_value ary;
 
-  mrb_ary_modify(mrb, a);
+    mrb_ary_modify(mrb, a);
 
-  if (mrb_get_argc(mrb) == 1) {
-    mrb_value index = mrb_get_arg1(mrb);
+    if (mrb_get_argc(mrb) == 1)
+    {
+        mrb_value index = mrb_get_arg1(mrb);
 
-    if (mrb_type(index) == MRB_TT_RANGE) {
-      if (mrb_range_beg_len(mrb, index, &i, &len, ARY_LEN(a), TRUE) == MRB_RANGE_OK) {
-        goto delete_pos_len;
-      }
-      return mrb_nil_value();
+        if (mrb_type(index) == MRB_TT_RANGE)
+        {
+            if (mrb_range_beg_len(mrb, index, &i, &len, ARY_LEN(a), TRUE) == MRB_RANGE_OK)
+            {
+                goto delete_pos_len;
+            }
+            return mrb_nil_value();
+        }
+        return mrb_ary_delete_at(mrb, self);
     }
-    return mrb_ary_delete_at(mrb, self);
-  }
 
-  mrb_get_args(mrb, "ii", &i, &len);
- delete_pos_len:
-  alen = ARY_LEN(a);
-  if (i < 0) i += alen;
-  if (i < 0 || alen < i) return mrb_nil_value();
-  if (len < 0) return mrb_nil_value();
-  if (alen == i) return mrb_ary_new(mrb);
-  if (len > alen - i) len = alen - i;
+    mrb_get_args(mrb, "ii", &i, &len);
+delete_pos_len:
+    alen = ARY_LEN(a);
+    if (i < 0)
+        i += alen;
+    if (i < 0 || alen < i)
+        return mrb_nil_value();
+    if (len < 0)
+        return mrb_nil_value();
+    if (alen == i)
+        return mrb_ary_new(mrb);
+    if (len > alen - i)
+        len = alen - i;
 
-  ptr = ARY_PTR(a) + i;
-  ary = mrb_ary_new_from_values(mrb, len, ptr);
+    ptr = ARY_PTR(a) + i;
+    ary = mrb_ary_new_from_values(mrb, len, ptr);
 
-  for (j = i; j < alen - len; j++) {
-    *ptr = *(ptr+len);
-    ptr++;
-  }
+    for (j = i; j < alen - len; j++)
+    {
+        *ptr = *(ptr + len);
+        ptr++;
+    }
 
-  mrb_ary_resize(mrb, self, alen - len);
-  return ary;
+    mrb_ary_resize(mrb, self, alen - len);
+    return ary;
 }
 
 /*
@@ -185,19 +187,20 @@ ary_slice_bang(mrb_state *mrb, mrb_value self)
  *                      #=> [ "a", "b", "c" ]
  */
 
-static mrb_value
-ary_compact(mrb_state *mrb, mrb_value self)
+static mrb_value ary_compact(mrb_state *mrb, mrb_value self)
 {
-  mrb_value ary = mrb_ary_new(mrb);
-  mrb_int len = RARRAY_LEN(self);
-  mrb_value *p = RARRAY_PTR(self);
+    mrb_value ary = mrb_ary_new(mrb);
+    mrb_int len = RARRAY_LEN(self);
+    mrb_value *p = RARRAY_PTR(self);
 
-  for (mrb_int i = 0; i < len; i++) {
-    if (!mrb_nil_p(p[i])) {
-      mrb_ary_push(mrb, ary, p[i]);
+    for (mrb_int i = 0; i < len; i++)
+    {
+        if (!mrb_nil_p(p[i]))
+        {
+            mrb_ary_push(mrb, ary, p[i]);
+        }
     }
-  }
-  return ary;
+    return ary;
 }
 
 /*
@@ -211,26 +214,28 @@ ary_compact(mrb_state *mrb, mrb_value self)
  *    [ "a", nil, "b", nil, "c" ].compact! #=> [ "a", "b", "c" ]
  *    [ "a", "b", "c" ].compact!           #=> nil
  */
-static mrb_value
-ary_compact_bang(mrb_state *mrb, mrb_value self)
+static mrb_value ary_compact_bang(mrb_state *mrb, mrb_value self)
 {
-  struct RArray *a = mrb_ary_ptr(self);
-  mrb_int i, j = 0;
-  mrb_int len = ARY_LEN(a);
+    struct RArray *a = mrb_ary_ptr(self);
+    mrb_int i, j = 0;
+    mrb_int len = ARY_LEN(a);
 
-  mrb_ary_modify(mrb, a);
-  mrb_value *p = ARY_PTR(a);
-  for (i = 0; i < len; i++) {
-    if (!mrb_nil_p(p[i])) {
-      if (i != j) p[j] = p[i];
-      j++;
+    mrb_ary_modify(mrb, a);
+    mrb_value *p = ARY_PTR(a);
+    for (i = 0; i < len; i++)
+    {
+        if (!mrb_nil_p(p[i]))
+        {
+            if (i != j)
+                p[j] = p[i];
+            j++;
+        }
     }
-  }
-  if (i == j) return mrb_nil_value();
-  ARY_SET_LEN(RARRAY(self), j);
-  return self;
+    if (i == j)
+        return mrb_nil_value();
+    ARY_SET_LEN(RARRAY(self), j);
+    return self;
 }
-
 
 /*
  *  call-seq:
@@ -248,39 +253,43 @@ ary_compact_bang(mrb_state *mrb, mrb_value self)
  *     a.rotate(2)      #=> ["c", "d", "a", "b"]
  *     a.rotate(-3)     #=> ["b", "c", "d", "a"]
  */
-static mrb_value
-ary_rotate(mrb_state *mrb, mrb_value self)
+static mrb_value ary_rotate(mrb_state *mrb, mrb_value self)
 {
-  mrb_int count=1;
-  mrb_get_args(mrb, "|i", &count);
+    mrb_int count = 1;
+    mrb_get_args(mrb, "|i", &count);
 
-  mrb_value ary = mrb_ary_new(mrb);
-  mrb_int len = RARRAY_LEN(self);
-  mrb_value *p = RARRAY_PTR(self);
-  mrb_int idx;
+    mrb_value ary = mrb_ary_new(mrb);
+    mrb_int len = RARRAY_LEN(self);
+    mrb_value *p = RARRAY_PTR(self);
+    mrb_int idx;
 
-  if (len <= 0) return ary;
-  if (count < 0) {
-    idx = len - (~count % len) - 1;
-  }
-  else {
-    idx = count % len;
-  }
-  for (mrb_int i = 0; i<len; i++) {
-    mrb_ary_push(mrb, ary, p[idx++]);
-    if (idx == len) idx = 0;
-  }
-  return ary;
+    if (len <= 0)
+        return ary;
+    if (count < 0)
+    {
+        idx = len - (~count % len) - 1;
+    }
+    else
+    {
+        idx = count % len;
+    }
+    for (mrb_int i = 0; i < len; i++)
+    {
+        mrb_ary_push(mrb, ary, p[idx++]);
+        if (idx == len)
+            idx = 0;
+    }
+    return ary;
 }
 
-static void
-rev(mrb_value *p, mrb_int beg, mrb_int end)
+static void rev(mrb_value *p, mrb_int beg, mrb_int end)
 {
-  for (mrb_int i=beg,j=end-1; i<j; i++,j--) {
-    mrb_value v = p[i];
-    p[i] = p[j];
-    p[j] = v;
-  }
+    for (mrb_int i = beg, j = end - 1; i < j; i++, j--)
+    {
+        mrb_value v = p[i];
+        p[i] = p[j];
+        p[j] = v;
+    }
 }
 
 /*
@@ -299,65 +308,67 @@ rev(mrb_value *p, mrb_int beg, mrb_int end)
  *     a.rotate!(2)     #=> ["d", "a", "b", "c"]
  *     a.rotate!(-3)    #=> ["a", "b", "c", "d"]
  */
-static mrb_value
-ary_rotate_bang(mrb_state *mrb, mrb_value self)
+static mrb_value ary_rotate_bang(mrb_state *mrb, mrb_value self)
 {
-  mrb_int count=1;
-  mrb_get_args(mrb, "|i", &count);
+    mrb_int count = 1;
+    mrb_get_args(mrb, "|i", &count);
 
-  struct RArray *a = mrb_ary_ptr(self);
-  mrb_int len = ARY_LEN(a);
-  mrb_int idx;
+    struct RArray *a = mrb_ary_ptr(self);
+    mrb_int len = ARY_LEN(a);
+    mrb_int idx;
 
-  mrb_ary_modify(mrb, a);
-  mrb_value *p = ARY_PTR(a);
-  if (len == 0 || count == 0) return self;
-  if (count == 1) {
-    mrb_value v = p[0];
-    for (mrb_int i=1; i<len; i++) {
-      p[i-1] = p[i];
+    mrb_ary_modify(mrb, a);
+    mrb_value *p = ARY_PTR(a);
+    if (len == 0 || count == 0)
+        return self;
+    if (count == 1)
+    {
+        mrb_value v = p[0];
+        for (mrb_int i = 1; i < len; i++)
+        {
+            p[i - 1] = p[i];
+        }
+        p[len - 1] = v;
+        return self;
     }
-    p[len-1] = v;
+    if (count < 0)
+    {
+        idx = len - (~count % len) - 1;
+    }
+    else
+    {
+        idx = count % len;
+    }
+    /* e.g. [1,2,3,4,5].rotate!(2) -> [3,4,5,1,2] */
+    /* first, reverse the whole array */
+    /* [1,2,3,4,5] -> [5,4,3,2,1] */
+    rev(p, 0, len);
+    /* then, re-reverse part before idx */
+    /* [5,4,3,2,1] -> [3,4,5,2,1] */
+    /*        ^idx     ~~~~~      */
+    rev(p, 0, len - idx);
+    /* finally, re-reverse part after idx */
+    /* [3,4,5,2,1] -> [3,4,5,1,2] */
+    /*        ^idx           ~~~  */
+    rev(p, len - idx, len);
     return self;
-  }
-  if (count < 0) {
-    idx = len - (~count % len) - 1;
-  }
-  else {
-    idx = count % len;
-  }
-  /* e.g. [1,2,3,4,5].rotate!(2) -> [3,4,5,1,2] */
-  /* first, reverse the whole array */
-  /* [1,2,3,4,5] -> [5,4,3,2,1] */
-  rev(p, 0, len);
-  /* then, re-reverse part before idx */
-  /* [5,4,3,2,1] -> [3,4,5,2,1] */
-  /*        ^idx     ~~~~~      */
-  rev(p, 0, len-idx);
-  /* finally, re-reverse part after idx */
-  /* [3,4,5,2,1] -> [3,4,5,1,2] */
-  /*        ^idx           ~~~  */
-  rev(p, len-idx, len);
-  return self;
 }
 
-void
-mrb_mruby_array_ext_gem_init(mrb_state* mrb)
+void mrb_mruby_array_ext_gem_init(mrb_state *mrb)
 {
-  struct RClass * a = mrb->array_class;
+    struct RClass *a = mrb->array_class;
 
-  mrb_define_method_id(mrb, a, MRB_SYM(assoc), ary_assoc,  MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, a, MRB_SYM(at), ary_at,     MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, a, MRB_SYM(rassoc), ary_rassoc, MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, a, MRB_SYM(values_at), ary_values_at, MRB_ARGS_ANY());
-  mrb_define_method_id(mrb, a, MRB_SYM_B(slice), ary_slice_bang, MRB_ARGS_ARG(1,1));
-  mrb_define_method_id(mrb, a, MRB_SYM(compact), ary_compact, MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, a, MRB_SYM_B(compact), ary_compact_bang, MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, a, MRB_SYM(rotate), ary_rotate, MRB_ARGS_OPT(1));
-  mrb_define_method_id(mrb, a, MRB_SYM_B(rotate), ary_rotate_bang, MRB_ARGS_OPT(1));
+    mrb_define_method_id(mrb, a, MRB_SYM(assoc), ary_assoc, MRB_ARGS_REQ(1));
+    mrb_define_method_id(mrb, a, MRB_SYM(at), ary_at, MRB_ARGS_REQ(1));
+    mrb_define_method_id(mrb, a, MRB_SYM(rassoc), ary_rassoc, MRB_ARGS_REQ(1));
+    mrb_define_method_id(mrb, a, MRB_SYM(values_at), ary_values_at, MRB_ARGS_ANY());
+    mrb_define_method_id(mrb, a, MRB_SYM_B(slice), ary_slice_bang, MRB_ARGS_ARG(1, 1));
+    mrb_define_method_id(mrb, a, MRB_SYM(compact), ary_compact, MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, a, MRB_SYM_B(compact), ary_compact_bang, MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, a, MRB_SYM(rotate), ary_rotate, MRB_ARGS_OPT(1));
+    mrb_define_method_id(mrb, a, MRB_SYM_B(rotate), ary_rotate_bang, MRB_ARGS_OPT(1));
 }
 
-void
-mrb_mruby_array_ext_gem_final(mrb_state* mrb)
+void mrb_mruby_array_ext_gem_final(mrb_state *mrb)
 {
 }

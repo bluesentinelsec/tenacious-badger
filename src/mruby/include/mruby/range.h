@@ -15,42 +15,45 @@
 MRB_BEGIN_DECL
 
 #if defined(MRB_NAN_BOXING) && defined(MRB_64BIT) || defined(MRB_WORD_BOXING)
-# define MRB_RANGE_EMBED
+#define MRB_RANGE_EMBED
 #endif
 
 #ifdef MRB_RANGE_EMBED
-struct RRange {
-  MRB_OBJECT_HEADER;
-  mrb_value beg;
-  mrb_value end;
-  mrb_bool excl;
+struct RRange
+{
+    MRB_OBJECT_HEADER;
+    mrb_value beg;
+    mrb_value end;
+    mrb_bool excl;
 };
-# define mrb_gc_free_range(mrb, p) ((void)0)
-# define RANGE_BEG(p) ((p)->beg)
-# define RANGE_END(p) ((p)->end)
+#define mrb_gc_free_range(mrb, p) ((void)0)
+#define RANGE_BEG(p) ((p)->beg)
+#define RANGE_END(p) ((p)->end)
 #else
-typedef struct mrb_range_edges {
-  mrb_value beg;
-  mrb_value end;
+typedef struct mrb_range_edges
+{
+    mrb_value beg;
+    mrb_value end;
 } mrb_range_edges;
-struct RRange {
-  MRB_OBJECT_HEADER;
-  mrb_range_edges *edges;
-  mrb_bool excl;
+struct RRange
+{
+    MRB_OBJECT_HEADER;
+    mrb_range_edges *edges;
+    mrb_bool excl;
 };
-# define mrb_gc_free_range(mrb, p) mrb_free(mrb, (p)->edges)
-# define RANGE_BEG(p) ((p)->edges->beg)
-# define RANGE_END(p) ((p)->edges->end)
+#define mrb_gc_free_range(mrb, p) mrb_free(mrb, (p)->edges)
+#define RANGE_BEG(p) ((p)->edges->beg)
+#define RANGE_END(p) ((p)->edges->end)
 #endif
 
 #define mrb_range_beg(mrb, r) RANGE_BEG(mrb_range_ptr(mrb, r))
 #define mrb_range_end(mrb, r) RANGE_END(mrb_range_ptr(mrb, r))
 #define mrb_range_excl_p(mrb, r) RANGE_EXCL(mrb_range_ptr(mrb, r))
-#define mrb_range_raw_ptr(r) ((struct RRange*)mrb_ptr(r))
-#define mrb_range_value(p) mrb_obj_value((void*)(p))
+#define mrb_range_raw_ptr(r) ((struct RRange *)mrb_ptr(r))
+#define mrb_range_value(p) mrb_obj_value((void *)(p))
 #define RANGE_EXCL(p) ((p)->excl)
 
-MRB_API struct RRange* mrb_range_ptr(mrb_state *mrb, mrb_value range);
+MRB_API struct RRange *mrb_range_ptr(mrb_state *mrb, mrb_value range);
 
 /*
  * Initializes a Range.
@@ -64,14 +67,16 @@ MRB_API struct RRange* mrb_range_ptr(mrb_state *mrb, mrb_value range);
  */
 MRB_API mrb_value mrb_range_new(mrb_state *mrb, mrb_value start, mrb_value end, mrb_bool exclude);
 
-enum mrb_range_beg_len {
-  MRB_RANGE_TYPE_MISMATCH = 0,  /* (failure) not range */
-  MRB_RANGE_OK = 1,             /* (success) range */
-  MRB_RANGE_OUT = 2             /* (failure) out of range */
+enum mrb_range_beg_len
+{
+    MRB_RANGE_TYPE_MISMATCH = 0, /* (failure) not range */
+    MRB_RANGE_OK = 1,            /* (success) range */
+    MRB_RANGE_OUT = 2            /* (failure) out of range */
 };
 
-MRB_API enum mrb_range_beg_len mrb_range_beg_len(mrb_state *mrb, mrb_value range, mrb_int *begp, mrb_int *lenp, mrb_int len, mrb_bool trunc);
+MRB_API enum mrb_range_beg_len mrb_range_beg_len(mrb_state *mrb, mrb_value range, mrb_int *begp,
+                                                 mrb_int *lenp, mrb_int len, mrb_bool trunc);
 
 MRB_END_DECL
 
-#endif  /* MRUBY_RANGE_H */
+#endif /* MRUBY_RANGE_H */

@@ -15,68 +15,73 @@
  */
 MRB_BEGIN_DECL
 
-enum irep_pool_type {
-  IREP_TT_STR = 0,    /* string (need free) */
-  IREP_TT_SSTR = 2,   /* string (static) */
-  IREP_TT_INT32 = 1,  /* 32-bit integer */
-  IREP_TT_INT64 = 3,  /* 64-bit integer */
-  IREP_TT_BIGINT = 7, /* big integer (not yet supported) */
-  IREP_TT_FLOAT = 5,  /* float (double/float) */
+enum irep_pool_type
+{
+    IREP_TT_STR = 0,    /* string (need free) */
+    IREP_TT_SSTR = 2,   /* string (static) */
+    IREP_TT_INT32 = 1,  /* 32-bit integer */
+    IREP_TT_INT64 = 3,  /* 64-bit integer */
+    IREP_TT_BIGINT = 7, /* big integer (not yet supported) */
+    IREP_TT_FLOAT = 5,  /* float (double/float) */
 };
 
 #define IREP_TT_NFLAG 1 /* number (non string) flag */
 #define IREP_TT_SFLAG 2 /* static string flag */
 
-typedef struct mrb_irep_pool {
-  uint32_t tt; /* packed type and length (for string) */
-  union {
-    const char *str;
-    int32_t i32;
-    int64_t i64;
+typedef struct mrb_irep_pool
+{
+    uint32_t tt; /* packed type and length (for string) */
+    union {
+        const char *str;
+        int32_t i32;
+        int64_t i64;
 #ifndef MRB_NO_FLOAT
-    mrb_float f;
+        mrb_float f;
 #endif
-  } u;
+    } u;
 } mrb_irep_pool;
 
-enum mrb_catch_type {
-  MRB_CATCH_RESCUE = 0,
-  MRB_CATCH_ENSURE = 1,
+enum mrb_catch_type
+{
+    MRB_CATCH_RESCUE = 0,
+    MRB_CATCH_ENSURE = 1,
 };
 
-struct mrb_irep_catch_handler {
-  uint8_t type; /* enum mrb_catch_type */
-  uint8_t begin[4];  /* The starting address to match the handler. Includes this. */
-  uint8_t end[4];    /* The endpoint address that matches the handler. Not Includes this. */
-  uint8_t target[4]; /* The address to jump to if a match is made. */
+struct mrb_irep_catch_handler
+{
+    uint8_t type;      /* enum mrb_catch_type */
+    uint8_t begin[4];  /* The starting address to match the handler. Includes this. */
+    uint8_t end[4];    /* The endpoint address that matches the handler. Not Includes this. */
+    uint8_t target[4]; /* The address to jump to if a match is made. */
 };
 
 /* Program data array struct */
-struct mrb_irep {
-  uint16_t nlocals; /* Number of local variables */
-  uint16_t nregs;   /* Number of register variables */
-  uint16_t clen;    /* Number of catch handlers */
-  uint8_t flags;
+struct mrb_irep
+{
+    uint16_t nlocals; /* Number of local variables */
+    uint16_t nregs;   /* Number of register variables */
+    uint16_t clen;    /* Number of catch handlers */
+    uint8_t flags;
 
-  const mrb_code *iseq;
-  /*
-   * A catch handler table is placed after the iseq entity.
-   * The reason it doesn't add fields to the structure is to keep the mrb_irep
-   * structure from bloating. The catch handler table can be obtained with
-   * `mrb_irep_catch_handler_table(irep)`.
-   */
-  const mrb_irep_pool *pool;
-  const mrb_sym *syms;
-  const struct mrb_irep *const *reps;
+    const mrb_code *iseq;
+    /*
+     * A catch handler table is placed after the iseq entity.
+     * The reason it doesn't add fields to the structure is to keep the mrb_irep
+     * structure from bloating. The catch handler table can be obtained with
+     * `mrb_irep_catch_handler_table(irep)`.
+     */
+    const mrb_irep_pool *pool;
+    const mrb_sym *syms;
+    const struct mrb_irep *const *reps;
 
-  const mrb_sym *lv;
-  /* debug info */
-  struct mrb_irep_debug_info *debug_info;
+    const mrb_sym *lv;
+    /* debug info */
+    struct mrb_irep_debug_info *debug_info;
 
-  uint32_t ilen;
-  uint16_t plen, slen;
-  uint16_t rlen;
-  uint16_t refcnt;
+    uint32_t ilen;
+    uint16_t plen, slen;
+    uint16_t rlen;
+    uint16_t refcnt;
 };
 
 #define MRB_ISEQ_NO_FREE 1
@@ -112,22 +117,21 @@ MRB_API mrb_value mrb_load_irep(mrb_state *, const uint8_t *);
 MRB_API mrb_value mrb_load_irep_buf(mrb_state *, const void *, size_t);
 
 /* @param [const uint8_t*] irep code, expected as a literal */
-MRB_API mrb_value mrb_load_irep_cxt(mrb_state *, const uint8_t *,
-                                    mrbc_context *);
+MRB_API mrb_value mrb_load_irep_cxt(mrb_state *, const uint8_t *, mrbc_context *);
 
 /*
  * @param [const void*] irep code
  * @param [size_t] size of irep buffer.
  */
-MRB_API mrb_value mrb_load_irep_buf_cxt(mrb_state *, const void *, size_t,
-                                        mrbc_context *);
+MRB_API mrb_value mrb_load_irep_buf_cxt(mrb_state *, const void *, size_t, mrbc_context *);
 
-struct mrb_insn_data {
-  uint8_t insn;
-  uint32_t a;
-  uint16_t b;
-  uint16_t c;
-  const mrb_code *addr;
+struct mrb_insn_data
+{
+    uint8_t insn;
+    uint32_t a;
+    uint16_t b;
+    uint16_t c;
+    const mrb_code *addr;
 };
 
 #define mrb_irep_catch_handler_pack(n, v) uint32_to_bin(n, v)

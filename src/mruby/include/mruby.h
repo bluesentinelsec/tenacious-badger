@@ -38,10 +38,10 @@
 #define __STDC_FORMAT_MACROS
 #endif
 
-#include <stdarg.h>
-#include <stdint.h>
-#include <stddef.h>
 #include <limits.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 #ifndef UINTPTR_MAX
@@ -57,47 +57,50 @@
 #endif
 
 #ifdef _MSC_VER
-# define __func__ __FUNCTION__
+#define __func__ __FUNCTION__
 #endif
 
 #ifdef MRB_DEBUG
 #include <assert.h>
 #define mrb_assert(p) assert(p)
-#define mrb_assert_int_fit(t1,n,t2,max) assert((n)>=0 && ((sizeof(n)<=sizeof(t2))||(n<=(t1)(max))))
+#define mrb_assert_int_fit(t1, n, t2, max)                                                         \
+    assert((n) >= 0 && ((sizeof(n) <= sizeof(t2)) || (n <= (t1)(max))))
 #else
 #define mrb_assert(p) ((void)0)
-#define mrb_assert_int_fit(t1,n,t2,max) ((void)0)
+#define mrb_assert_int_fit(t1, n, t2, max) ((void)0)
 #endif
 
 #if (defined __cplusplus && __cplusplus >= 201703L)
-# define mrb_static_assert(...) static_assert(__VA_ARGS__)
-# define mrb_static_assert1(exp) static_assert(exp)
-# define mrb_static_assert2(exp, str) static_assert(exp, str)
-#elif (defined __cplusplus && __cplusplus >= 201103L) || \
-    (defined _MSC_VER) || \
-    (defined __GXX_EXPERIMENTAL_CXX0X__)  /* for old G++/Clang++ */
-# define mrb_static_assert2(exp, str) static_assert(exp, str)
-#elif defined __STDC_VERSION__ && \
-        ((__STDC_VERSION__ >= 201112L) || \
-         (defined __GNUC__ && __GNUC__ * 100 + __GNUC_MINOR__ >= 406))
-# define mrb_static_assert2(exp, str) _Static_assert(exp, str)
+#define mrb_static_assert(...) static_assert(__VA_ARGS__)
+#define mrb_static_assert1(exp) static_assert(exp)
+#define mrb_static_assert2(exp, str) static_assert(exp, str)
+#elif (defined __cplusplus && __cplusplus >= 201103L) || (defined _MSC_VER) ||                     \
+    (defined __GXX_EXPERIMENTAL_CXX0X__) /* for old G++/Clang++ */
+#define mrb_static_assert2(exp, str) static_assert(exp, str)
+#elif defined __STDC_VERSION__ && ((__STDC_VERSION__ >= 201112L) ||                                \
+                                   (defined __GNUC__ && __GNUC__ * 100 + __GNUC_MINOR__ >= 406))
+#define mrb_static_assert2(exp, str) _Static_assert(exp, str)
 #else
-# /* alternative implementation of static_assert() */
-# define _mrb_static_assert_cat0(a, b) a##b
-# define _mrb_static_assert_cat(a, b) _mrb_static_assert_cat0(a, b)
-# ifdef __COUNTER__
-#  define _mrb_static_assert_id(prefix) _mrb_static_assert_cat(prefix, __COUNTER__)
-# else
-#  define _mrb_static_assert_id(prefix) _mrb_static_assert_cat(prefix, __LINE__)
-# endif
-# define mrb_static_assert2(exp, str) \
-   struct _mrb_static_assert_id(_mrb_static_assert_) { char x[(exp) ? 1 : -1]; }
+#/* alternative implementation of static_assert() */
+#define _mrb_static_assert_cat0(a, b) a##b
+#define _mrb_static_assert_cat(a, b) _mrb_static_assert_cat0(a, b)
+#ifdef __COUNTER__
+#define _mrb_static_assert_id(prefix) _mrb_static_assert_cat(prefix, __COUNTER__)
+#else
+#define _mrb_static_assert_id(prefix) _mrb_static_assert_cat(prefix, __LINE__)
+#endif
+#define mrb_static_assert2(exp, str)                                                               \
+    struct _mrb_static_assert_id(_mrb_static_assert_)                                              \
+    {                                                                                              \
+        char x[(exp) ? 1 : -1];                                                                    \
+    }
 #endif
 
 #ifndef mrb_static_assert
-# define mrb_static_assert1(exp) mrb_static_assert2(exp, #exp)
-# define mrb_static_assert_expand(...) __VA_ARGS__ /* for MSVC behaviour - https://stackoverflow.com/q/5530505 */
-# define mrb_static_assert_selector(a, b, name, ...) name
+#define mrb_static_assert1(exp) mrb_static_assert2(exp, #exp)
+#define mrb_static_assert_expand(...)                                                              \
+    __VA_ARGS__ /* for MSVC behaviour - https://stackoverflow.com/q/5530505 */
+#define mrb_static_assert_selector(a, b, name, ...) name
 /**
  * The `mrb_static_assert()` macro function takes one or two arguments.
  *
@@ -105,22 +108,24 @@
  *      mrb_static_assert(expect_condition);
  *      mrb_static_assert(expect_condition, error_message);
  */
-# define mrb_static_assert(...) \
-    mrb_static_assert_expand(mrb_static_assert_selector(__VA_ARGS__, mrb_static_assert2, mrb_static_assert1, _)(__VA_ARGS__))
+#define mrb_static_assert(...)                                                                     \
+    mrb_static_assert_expand(mrb_static_assert_selector(__VA_ARGS__, mrb_static_assert2,           \
+                                                        mrb_static_assert1, _)(__VA_ARGS__))
 #endif
 
-#define mrb_static_assert_powerof2(num) mrb_static_assert((num) > 0 && (num) == ((num) & -(num)), "need power of 2 for " #num)
+#define mrb_static_assert_powerof2(num)                                                            \
+    mrb_static_assert((num) > 0 && (num) == ((num) & -(num)), "need power of 2 for " #num)
 
 #include "mrbconf.h"
 
 #include <mruby/common.h>
-#include <mruby/value.h>
 #include <mruby/gc.h>
+#include <mruby/value.h>
 #include <mruby/version.h>
 
 #ifndef MRB_NO_FLOAT
-#include <math.h>
 #include <float.h>
+#include <math.h>
 #ifndef FLT_EPSILON
 #define FLT_EPSILON (1.19209290e-07f)
 #endif
@@ -166,58 +171,62 @@ struct mrb_state;
  *
  * See @see mrb_default_allocf for the default implementation.
  */
-typedef void* (*mrb_allocf) (struct mrb_state *mrb, void *ptr, size_t size, void *ud);
+typedef void *(*mrb_allocf)(struct mrb_state *mrb, void *ptr, size_t size, void *ud);
 
 #ifndef MRB_FIXED_STATE_ATEXIT_STACK_SIZE
 #define MRB_FIXED_STATE_ATEXIT_STACK_SIZE 5
 #endif
 
-typedef struct {
-  uint8_t n:4;                  /* (15=*) c=n|nk<<4 */
-  uint8_t nk:4;                 /* (15=*) */
-  uint8_t cci;                  /* called from C function */
-  uint8_t vis;                  /* visibility in the current scope */
-  mrb_sym mid;
-  const struct RProc *proc;
-  struct RProc *blk;
-  mrb_value *stack;
-  const mrb_code *pc;           /* current address on iseq of this proc */
-  union {
-    struct REnv *env;
-    struct RClass *target_class;
-    const void *keep_context;   /* if NULL, it means that the fiber has switched; for internal use */
-  } u;
+typedef struct
+{
+    uint8_t n : 4;  /* (15=*) c=n|nk<<4 */
+    uint8_t nk : 4; /* (15=*) */
+    uint8_t cci;    /* called from C function */
+    uint8_t vis;    /* visibility in the current scope */
+    mrb_sym mid;
+    const struct RProc *proc;
+    struct RProc *blk;
+    mrb_value *stack;
+    const mrb_code *pc; /* current address on iseq of this proc */
+    union {
+        struct REnv *env;
+        struct RClass *target_class;
+        const void
+            *keep_context; /* if NULL, it means that the fiber has switched; for internal use */
+    } u;
 } mrb_callinfo;
 
-enum mrb_fiber_state {
-  MRB_FIBER_CREATED = 0,
-  MRB_FIBER_RUNNING,
-  MRB_FIBER_RESUMED,
-  MRB_FIBER_SUSPENDED,
-  MRB_FIBER_TRANSFERRED,
-  MRB_FIBER_TERMINATED,
+enum mrb_fiber_state
+{
+    MRB_FIBER_CREATED = 0,
+    MRB_FIBER_RUNNING,
+    MRB_FIBER_RESUMED,
+    MRB_FIBER_SUSPENDED,
+    MRB_FIBER_TRANSFERRED,
+    MRB_FIBER_TERMINATED,
 };
 
-struct mrb_context {
-  struct mrb_context *prev;
+struct mrb_context
+{
+    struct mrb_context *prev;
 
-  mrb_value *stbase, *stend;              /* stack of virtual machine */
+    mrb_value *stbase, *stend; /* stack of virtual machine */
 
-  mrb_callinfo *ci;
-  mrb_callinfo *cibase, *ciend;
+    mrb_callinfo *ci;
+    mrb_callinfo *cibase, *ciend;
 
-  enum mrb_fiber_state status : 4;
-  mrb_bool vmexec : 1;
-  struct RFiber *fib;
+    enum mrb_fiber_state status : 4;
+    mrb_bool vmexec : 1;
+    struct RFiber *fib;
 };
 
 #ifdef MRB_METHOD_CACHE_SIZE
-# undef MRB_NO_METHOD_CACHE
+#undef MRB_NO_METHOD_CACHE
 mrb_static_assert_powerof2(MRB_METHOD_CACHE_SIZE);
 #else
 /* default method cache size: 256 */
 /* cache size needs to be power of 2 */
-# define MRB_METHOD_CACHE_SIZE (1<<8)
+#define MRB_METHOD_CACHE_SIZE (1 << 8)
 #endif
 
 /**
@@ -231,100 +240,105 @@ mrb_static_assert_powerof2(MRB_METHOD_CACHE_SIZE);
  */
 typedef mrb_value (*mrb_func_t)(struct mrb_state *mrb, mrb_value self);
 
-typedef struct {
-  uint32_t flags;                       /* compatible with mt keys in class.c */
+typedef struct
+{
+    uint32_t flags; /* compatible with mt keys in class.c */
 
-  union {
-    const struct RProc *proc;
-    mrb_func_t func;
-  } as;
+    union {
+        const struct RProc *proc;
+        mrb_func_t func;
+    } as;
 } mrb_method_t;
 
 #ifndef MRB_NO_METHOD_CACHE
-struct mrb_cache_entry {
-  struct RClass *c, *c0;
-  /* mrb_sym mid; // mid is stored in mrb_method_t::flags */
-  mrb_method_t m;
+struct mrb_cache_entry
+{
+    struct RClass *c, *c0;
+    /* mrb_sym mid; // mid is stored in mrb_method_t::flags */
+    mrb_method_t m;
 };
 #endif
 
 struct mrb_jmpbuf;
 
-typedef void (*mrb_atexit_func)(struct mrb_state*);
+typedef void (*mrb_atexit_func)(struct mrb_state *);
 
-typedef struct mrb_state {
-  struct mrb_jmpbuf *jmp;
+typedef struct mrb_state
+{
+    struct mrb_jmpbuf *jmp;
 
-  mrb_allocf allocf;                      /* memory allocation function */
-  void *allocf_ud;                        /* auxiliary data of allocf */
+    mrb_allocf allocf; /* memory allocation function */
+    void *allocf_ud;   /* auxiliary data of allocf */
 
-  struct mrb_context *c;
-  struct mrb_context *root_c;
-  struct iv_tbl *globals;                 /* global variable table */
+    struct mrb_context *c;
+    struct mrb_context *root_c;
+    struct iv_tbl *globals; /* global variable table */
 
-  struct RObject *exc;                    /* exception */
+    struct RObject *exc; /* exception */
 
-  struct RObject *top_self;
-  struct RClass *object_class;            /* Object class */
-  struct RClass *class_class;
-  struct RClass *module_class;
-  struct RClass *proc_class;
-  struct RClass *string_class;
-  struct RClass *array_class;
-  struct RClass *hash_class;
-  struct RClass *range_class;
+    struct RObject *top_self;
+    struct RClass *object_class; /* Object class */
+    struct RClass *class_class;
+    struct RClass *module_class;
+    struct RClass *proc_class;
+    struct RClass *string_class;
+    struct RClass *array_class;
+    struct RClass *hash_class;
+    struct RClass *range_class;
 
 #ifndef MRB_NO_FLOAT
-  struct RClass *float_class;
+    struct RClass *float_class;
 #endif
-  struct RClass *integer_class;
-  struct RClass *true_class;
-  struct RClass *false_class;
-  struct RClass *nil_class;
-  struct RClass *symbol_class;
-  struct RClass *kernel_module;
+    struct RClass *integer_class;
+    struct RClass *true_class;
+    struct RClass *false_class;
+    struct RClass *nil_class;
+    struct RClass *symbol_class;
+    struct RClass *kernel_module;
 
-  mrb_gc gc;
+    mrb_gc gc;
 
 #ifndef MRB_NO_METHOD_CACHE
-  struct mrb_cache_entry cache[MRB_METHOD_CACHE_SIZE];
+    struct mrb_cache_entry cache[MRB_METHOD_CACHE_SIZE];
 #endif
 
-  mrb_sym symidx;
-  const char **symtbl;
-  uint8_t *symlink;
-  uint8_t *symflags;
-  mrb_sym symhash[256];
-  size_t symcapa;
+    mrb_sym symidx;
+    const char **symtbl;
+    uint8_t *symlink;
+    uint8_t *symflags;
+    mrb_sym symhash[256];
+    size_t symcapa;
 #ifndef MRB_USE_ALL_SYMBOLS
-  char symbuf[8];                         /* buffer for small symbol names */
+    char symbuf[8]; /* buffer for small symbol names */
 #endif
 
 #ifdef MRB_USE_DEBUG_HOOK
-  void (*code_fetch_hook)(struct mrb_state* mrb, const struct mrb_irep *irep, const mrb_code *pc, mrb_value *regs);
-  void (*debug_op_hook)(struct mrb_state* mrb, const struct mrb_irep *irep, const mrb_code *pc, mrb_value *regs);
+    void (*code_fetch_hook)(struct mrb_state *mrb, const struct mrb_irep *irep, const mrb_code *pc,
+                            mrb_value *regs);
+    void (*debug_op_hook)(struct mrb_state *mrb, const struct mrb_irep *irep, const mrb_code *pc,
+                          mrb_value *regs);
 #endif
 
 #ifdef MRB_BYTECODE_DECODE_OPTION
-  mrb_code (*bytecode_decoder)(struct mrb_state* mrb, mrb_code code);
+    mrb_code (*bytecode_decoder)(struct mrb_state *mrb, mrb_code code);
 #endif
 
-  struct RClass *eException_class;
-  struct RClass *eStandardError_class;
-  struct RObject *nomem_err;              /* pre-allocated NoMemoryError */
-  struct RObject *stack_err;              /* pre-allocated SystemStackError */
+    struct RClass *eException_class;
+    struct RClass *eStandardError_class;
+    struct RObject *nomem_err; /* pre-allocated NoMemoryError */
+    struct RObject *stack_err; /* pre-allocated SystemStackError */
 #ifdef MRB_GC_FIXED_ARENA
-  struct RObject *arena_err;              /* pre-allocated arena overflow error */
+    struct RObject *arena_err; /* pre-allocated arena overflow error */
 #endif
 
-  void *ud; /* auxiliary data */
+    void *ud; /* auxiliary data */
 
 #ifdef MRB_FIXED_STATE_ATEXIT_STACK
-  mrb_atexit_func atexit_stack[MRB_FIXED_STATE_ATEXIT_STACK_SIZE];
+    mrb_atexit_func atexit_stack[MRB_FIXED_STATE_ATEXIT_STACK_SIZE];
 #else
-  mrb_atexit_func *atexit_stack;
+    mrb_atexit_func *atexit_stack;
 #endif
-  uint16_t atexit_stack_len;
+    uint16_t atexit_stack_len;
 } mrb_state;
 
 /**
@@ -416,7 +430,8 @@ MRB_API void mrb_prepend_module(mrb_state *mrb, struct RClass *cla, struct RClas
  *
  *     void mrb_example_gem_init(mrb_state* mrb)
  *     {
- *           mrb_define_method(mrb, mrb->kernel_module, "example_method", example_method, MRB_ARGS_NONE());
+ *           mrb_define_method(mrb, mrb->kernel_module, "example_method", example_method,
+ * MRB_ARGS_NONE());
  *     }
  *
  * @param mrb The mruby state reference.
@@ -426,10 +441,14 @@ MRB_API void mrb_prepend_module(mrb_state *mrb, struct RClass *cla, struct RClas
  * @param aspec The method parameters declaration.
  */
 
-MRB_API void mrb_define_method(mrb_state *mrb, struct RClass *cla, const char *name, mrb_func_t func, mrb_aspec aspec);
-MRB_API void mrb_define_method_id(mrb_state *mrb, struct RClass *c, mrb_sym mid, mrb_func_t func, mrb_aspec aspec);
-MRB_API void mrb_define_private_method(mrb_state *mrb, struct RClass *cla, const char *name, mrb_func_t func, mrb_aspec aspec);
-MRB_API void mrb_define_private_method_id(mrb_state *mrb, struct RClass *c, mrb_sym mid, mrb_func_t func, mrb_aspec aspec);
+MRB_API void mrb_define_method(mrb_state *mrb, struct RClass *cla, const char *name,
+                               mrb_func_t func, mrb_aspec aspec);
+MRB_API void mrb_define_method_id(mrb_state *mrb, struct RClass *c, mrb_sym mid, mrb_func_t func,
+                                  mrb_aspec aspec);
+MRB_API void mrb_define_private_method(mrb_state *mrb, struct RClass *cla, const char *name,
+                                       mrb_func_t func, mrb_aspec aspec);
+MRB_API void mrb_define_private_method_id(mrb_state *mrb, struct RClass *c, mrb_sym mid,
+                                          mrb_func_t func, mrb_aspec aspec);
 
 /**
  * Defines a class method.
@@ -456,16 +475,20 @@ MRB_API void mrb_define_private_method_id(mrb_state *mrb, struct RClass *c, mrb_
  * @param fun The function pointer to the class method definition.
  * @param aspec The method parameters declaration.
  */
-MRB_API void mrb_define_class_method(mrb_state *mrb, struct RClass *cla, const char *name, mrb_func_t fun, mrb_aspec aspec);
-MRB_API void mrb_define_class_method_id(mrb_state *mrb, struct RClass *cla, mrb_sym name, mrb_func_t fun, mrb_aspec aspec);
+MRB_API void mrb_define_class_method(mrb_state *mrb, struct RClass *cla, const char *name,
+                                     mrb_func_t fun, mrb_aspec aspec);
+MRB_API void mrb_define_class_method_id(mrb_state *mrb, struct RClass *cla, mrb_sym name,
+                                        mrb_func_t fun, mrb_aspec aspec);
 
 /**
  * Defines a singleton method
  *
  * @see mrb_define_class_method
  */
-MRB_API void mrb_define_singleton_method(mrb_state *mrb, struct RObject *cla, const char *name, mrb_func_t fun, mrb_aspec aspec);
-MRB_API void mrb_define_singleton_method_id(mrb_state *mrb, struct RObject *cla, mrb_sym name, mrb_func_t fun, mrb_aspec aspec);
+MRB_API void mrb_define_singleton_method(mrb_state *mrb, struct RObject *cla, const char *name,
+                                         mrb_func_t fun, mrb_aspec aspec);
+MRB_API void mrb_define_singleton_method_id(mrb_state *mrb, struct RObject *cla, mrb_sym name,
+                                            mrb_func_t fun, mrb_aspec aspec);
 
 /**
  *  Defines a module function.
@@ -492,8 +515,10 @@ MRB_API void mrb_define_singleton_method_id(mrb_state *mrb, struct RObject *cla,
  *  @param fun The function pointer to the module function definition.
  *  @param aspec The method parameters declaration.
  */
-MRB_API void mrb_define_module_function(mrb_state *mrb, struct RClass *cla, const char *name, mrb_func_t fun, mrb_aspec aspec);
-MRB_API void mrb_define_module_function_id(mrb_state *mrb, struct RClass *cla, mrb_sym name, mrb_func_t fun, mrb_aspec aspec);
+MRB_API void mrb_define_module_function(mrb_state *mrb, struct RClass *cla, const char *name,
+                                        mrb_func_t fun, mrb_aspec aspec);
+MRB_API void mrb_define_module_function_id(mrb_state *mrb, struct RClass *cla, mrb_sym name,
+                                           mrb_func_t fun, mrb_aspec aspec);
 
 /**
  *  Defines a constant.
@@ -521,8 +546,8 @@ MRB_API void mrb_define_module_function_id(mrb_state *mrb, struct RClass *cla, m
  *  @param name The name of the constant being defined.
  *  @param val The value for the constant.
  */
-MRB_API void mrb_define_const(mrb_state* mrb, struct RClass* cla, const char *name, mrb_value val);
-MRB_API void mrb_define_const_id(mrb_state* mrb, struct RClass* cla, mrb_sym name, mrb_value val);
+MRB_API void mrb_define_const(mrb_state *mrb, struct RClass *cla, const char *name, mrb_value val);
+MRB_API void mrb_define_const_id(mrb_state *mrb, struct RClass *cla, mrb_sym name, mrb_value val);
 
 /**
  * Undefines a method.
@@ -542,7 +567,8 @@ MRB_API void mrb_define_const_id(mrb_state* mrb, struct RClass* cla, mrb_sym nam
  *       undef_method :example_method
  *     end
  *
- *     ExampleClassB.new.example_method # => undefined method 'example_method' for ExampleClassB (NoMethodError)
+ *     ExampleClassB.new.example_method # => undefined method 'example_method' for ExampleClassB
+ * (NoMethodError)
  *
  *     // C style
  *     #include <stdio.h>
@@ -560,8 +586,8 @@ MRB_API void mrb_define_const_id(mrb_state* mrb, struct RClass* cla, mrb_sym nam
  *       struct RClass *example_class_c;
  *
  *       example_class_a = mrb_define_class(mrb, "ExampleClassA", mrb->object_class);
- *       mrb_define_method(mrb, example_class_a, "example_method", mrb_example_method, MRB_ARGS_NONE());
- *       example_class_b = mrb_define_class(mrb, "ExampleClassB", example_class_a);
+ *       mrb_define_method(mrb, example_class_a, "example_method", mrb_example_method,
+ * MRB_ARGS_NONE()); example_class_b = mrb_define_class(mrb, "ExampleClassB", example_class_a);
  *       example_class_c = mrb_define_class(mrb, "ExampleClassC", example_class_b);
  *       mrb_undef_method(mrb, example_class_c, "example_method");
  *     }
@@ -573,7 +599,7 @@ MRB_API void mrb_define_const_id(mrb_state* mrb, struct RClass* cla, mrb_sym nam
  * @param name The name of the method to be undefined.
  */
 MRB_API void mrb_undef_method(mrb_state *mrb, struct RClass *cla, const char *name);
-MRB_API void mrb_undef_method_id(mrb_state*, struct RClass*, mrb_sym);
+MRB_API void mrb_undef_method_id(mrb_state *, struct RClass *, mrb_sym);
 
 /**
  * Undefine a class method.
@@ -601,8 +627,8 @@ MRB_API void mrb_undef_method_id(mrb_state*, struct RClass*, mrb_sym);
  *     mrb_example_gem_init(mrb_state* mrb){
  *       struct RClass *example_class;
  *       example_class = mrb_define_class(mrb, "ExampleClass", mrb->object_class);
- *       mrb_define_class_method(mrb, example_class, "example_method", mrb_example_method, MRB_ARGS_NONE());
- *       mrb_undef_class_method(mrb, example_class, "example_method");
+ *       mrb_define_class_method(mrb, example_class, "example_method", mrb_example_method,
+ * MRB_ARGS_NONE()); mrb_undef_class_method(mrb, example_class, "example_method");
  *      }
  *
  *      void
@@ -633,8 +659,8 @@ MRB_API void mrb_undef_class_method_id(mrb_state *mrb, struct RClass *cls, mrb_s
  *     mrb_example_gem_init(mrb_state* mrb) {
  *       struct RClass *example_class;
  *       mrb_value obj;
- *       example_class = mrb_define_class(mrb, "ExampleClass", mrb->object_class); # => class ExampleClass; end
- *       obj = mrb_obj_new(mrb, example_class, 0, NULL); # => ExampleClass.new
+ *       example_class = mrb_define_class(mrb, "ExampleClass", mrb->object_class); # => class
+ * ExampleClass; end obj = mrb_obj_new(mrb, example_class, 0, NULL); # => ExampleClass.new
  *       mrb_p(mrb, obj); // => Kernel#p
  *      }
  * @param mrb The current mruby state.
@@ -643,12 +669,14 @@ MRB_API void mrb_undef_class_method_id(mrb_state *mrb, struct RClass *cls, mrb_s
  * @param argv Array of mrb_value to initialize the object
  * @return [mrb_value] The newly initialized object
  */
-MRB_API mrb_value mrb_obj_new(mrb_state *mrb, struct RClass *c, mrb_int argc, const mrb_value *argv);
+MRB_API mrb_value mrb_obj_new(mrb_state *mrb, struct RClass *c, mrb_int argc,
+                              const mrb_value *argv);
 
 /** @see mrb_obj_new */
-MRB_INLINE mrb_value mrb_class_new_instance(mrb_state *mrb, mrb_int argc, const mrb_value *argv, struct RClass *c)
+MRB_INLINE mrb_value mrb_class_new_instance(mrb_state *mrb, mrb_int argc, const mrb_value *argv,
+                                            struct RClass *c)
 {
-  return mrb_obj_new(mrb,c,argc,argv);
+    return mrb_obj_new(mrb, c, argc, argv);
 }
 
 /**
@@ -670,7 +698,7 @@ MRB_INLINE mrb_value mrb_class_new_instance(mrb_state *mrb, mrb_int argc, const 
  * @param super The super class or parent.
  * @return [struct RClass *] Reference to the new class.
  */
-MRB_API struct RClass * mrb_class_new(mrb_state *mrb, struct RClass *super);
+MRB_API struct RClass *mrb_class_new(mrb_state *mrb, struct RClass *super);
 
 /**
  * Creates a new module, Module.
@@ -686,7 +714,7 @@ MRB_API struct RClass * mrb_class_new(mrb_state *mrb, struct RClass *super);
  * @param mrb The current mruby state.
  * @return [struct RClass *] Reference to the new module.
  */
-MRB_API struct RClass * mrb_module_new(mrb_state *mrb);
+MRB_API struct RClass *mrb_module_new(mrb_state *mrb);
 
 /**
  * Returns an mrb_bool. True if class was defined, and false if the class was not defined.
@@ -722,21 +750,22 @@ MRB_API mrb_bool mrb_class_defined_id(mrb_state *mrb, mrb_sym name);
  * @param mrb The current mruby state.
  * @param name The name of the class.
  * @return [struct RClass *] A reference to the class.
-*/
-MRB_API struct RClass* mrb_class_get(mrb_state *mrb, const char *name);
-MRB_API struct RClass* mrb_class_get_id(mrb_state *mrb, mrb_sym name);
+ */
+MRB_API struct RClass *mrb_class_get(mrb_state *mrb, const char *name);
+MRB_API struct RClass *mrb_class_get_id(mrb_state *mrb, mrb_sym name);
 
 /**
  * Gets a exception class.
  * @param mrb The current mruby state.
  * @param name The name of the class.
  * @return [struct RClass *] A reference to the class.
-*/
-MRB_API struct RClass* mrb_exc_get_id(mrb_state *mrb, mrb_sym name);
+ */
+MRB_API struct RClass *mrb_exc_get_id(mrb_state *mrb, mrb_sym name);
 #define mrb_exc_get(mrb, name) mrb_exc_get_id(mrb, mrb_intern_cstr(mrb, name))
 
 /**
- * Returns an mrb_bool. True if inner class was defined, and false if the inner class was not defined.
+ * Returns an mrb_bool. True if inner class was defined, and false if the inner class was not
+ * defined.
  *
  * Example:
  *     void
@@ -746,8 +775,8 @@ MRB_API struct RClass* mrb_exc_get_id(mrb_state *mrb, mrb_sym name);
  *
  *       example_outer = mrb_define_module(mrb, "ExampleOuter");
  *
- *       example_inner = mrb_define_class_under(mrb, example_outer, "ExampleInner", mrb->object_class);
- *       cd = mrb_class_defined_under(mrb, example_outer, "ExampleInner");
+ *       example_inner = mrb_define_class_under(mrb, example_outer, "ExampleInner",
+ * mrb->object_class); cd = mrb_class_defined_under(mrb, example_outer, "ExampleInner");
  *
  *       // If mrb_class_defined_under returns TRUE then puts "True"
  *       // If mrb_class_defined_under returns FALSE then puts "False"
@@ -773,18 +802,18 @@ MRB_API mrb_bool mrb_class_defined_under_id(mrb_state *mrb, struct RClass *outer
  * @param outer The name of the parent class.
  * @param name The name of the class.
  * @return [struct RClass *] A reference to the class.
-*/
-MRB_API struct RClass * mrb_class_get_under(mrb_state *mrb, struct RClass *outer, const char *name);
-MRB_API struct RClass * mrb_class_get_under_id(mrb_state *mrb, struct RClass *outer, mrb_sym name);
+ */
+MRB_API struct RClass *mrb_class_get_under(mrb_state *mrb, struct RClass *outer, const char *name);
+MRB_API struct RClass *mrb_class_get_under_id(mrb_state *mrb, struct RClass *outer, mrb_sym name);
 
 /**
  * Gets a module.
  * @param mrb The current mruby state.
  * @param name The name of the module.
  * @return [struct RClass *] A reference to the module.
-*/
-MRB_API struct RClass * mrb_module_get(mrb_state *mrb, const char *name);
-MRB_API struct RClass * mrb_module_get_id(mrb_state *mrb, mrb_sym name);
+ */
+MRB_API struct RClass *mrb_module_get(mrb_state *mrb, const char *name);
+MRB_API struct RClass *mrb_module_get_id(mrb_state *mrb, mrb_sym name);
 
 /**
  * Gets a module defined under another module.
@@ -792,16 +821,16 @@ MRB_API struct RClass * mrb_module_get_id(mrb_state *mrb, mrb_sym name);
  * @param outer The name of the outer module.
  * @param name The name of the module.
  * @return [struct RClass *] A reference to the module.
-*/
-MRB_API struct RClass * mrb_module_get_under(mrb_state *mrb, struct RClass *outer, const char *name);
-MRB_API struct RClass * mrb_module_get_under_id(mrb_state *mrb, struct RClass *outer, mrb_sym name);
+ */
+MRB_API struct RClass *mrb_module_get_under(mrb_state *mrb, struct RClass *outer, const char *name);
+MRB_API struct RClass *mrb_module_get_under_id(mrb_state *mrb, struct RClass *outer, mrb_sym name);
 
 /* a function to raise NotImplementedError with current method name */
-MRB_API void mrb_notimplement(mrb_state*);
+MRB_API void mrb_notimplement(mrb_state *);
 /* a function to be replacement of unimplemented method */
-MRB_API mrb_value mrb_notimplement_m(mrb_state*, mrb_value);
+MRB_API mrb_value mrb_notimplement_m(mrb_state *, mrb_value);
 /* just return it self */
-MRB_API mrb_value mrb_obj_itself(mrb_state*, mrb_value);
+MRB_API mrb_value mrb_obj_itself(mrb_state *, mrb_value);
 
 /**
  * Duplicate an object.
@@ -854,7 +883,7 @@ MRB_API mrb_value mrb_obj_dup(mrb_state *mrb, mrb_value obj);
  * @param mid A symbol referencing a method id.
  * @return [mrb_bool] A boolean value.
  */
-MRB_API mrb_bool mrb_obj_respond_to(mrb_state *mrb, struct RClass* c, mrb_sym mid);
+MRB_API mrb_bool mrb_obj_respond_to(mrb_state *mrb, struct RClass *c, mrb_sym mid);
 
 /**
  * Defines a new class under a given module
@@ -866,11 +895,15 @@ MRB_API mrb_bool mrb_obj_respond_to(mrb_state *mrb, struct RClass* c, mrb_sym mi
  * @return [struct RClass *] Reference to the newly defined class
  * @see mrb_define_class
  */
-MRB_API struct RClass* mrb_define_class_under(mrb_state *mrb, struct RClass *outer, const char *name, struct RClass *super);
-MRB_API struct RClass* mrb_define_class_under_id(mrb_state *mrb, struct RClass *outer, mrb_sym name, struct RClass *super);
+MRB_API struct RClass *mrb_define_class_under(mrb_state *mrb, struct RClass *outer,
+                                              const char *name, struct RClass *super);
+MRB_API struct RClass *mrb_define_class_under_id(mrb_state *mrb, struct RClass *outer, mrb_sym name,
+                                                 struct RClass *super);
 
-MRB_API struct RClass* mrb_define_module_under(mrb_state *mrb, struct RClass *outer, const char *name);
-MRB_API struct RClass* mrb_define_module_under_id(mrb_state *mrb, struct RClass *outer, mrb_sym name);
+MRB_API struct RClass *mrb_define_module_under(mrb_state *mrb, struct RClass *outer,
+                                               const char *name);
+MRB_API struct RClass *mrb_define_module_under_id(mrb_state *mrb, struct RClass *outer,
+                                                  mrb_sym name);
 
 /**
  * Function requires n arguments.
@@ -878,7 +911,7 @@ MRB_API struct RClass* mrb_define_module_under_id(mrb_state *mrb, struct RClass 
  * @param n
  *      The number of required arguments.
  */
-#define MRB_ARGS_REQ(n)     ((mrb_aspec)((n)&0x1f) << 18)
+#define MRB_ARGS_REQ(n) ((mrb_aspec)((n) & 0x1f) << 18)
 
 /**
  * Function takes n optional arguments
@@ -886,7 +919,7 @@ MRB_API struct RClass* mrb_define_module_under_id(mrb_state *mrb, struct RClass 
  * @param n
  *      The number of optional arguments.
  */
-#define MRB_ARGS_OPT(n)     ((mrb_aspec)((n)&0x1f) << 13)
+#define MRB_ARGS_OPT(n) ((mrb_aspec)((n) & 0x1f) << 13)
 
 /**
  * Function takes n1 mandatory arguments and n2 optional arguments
@@ -896,68 +929,70 @@ MRB_API struct RClass* mrb_define_module_under_id(mrb_state *mrb, struct RClass 
  * @param n2
  *      The number of optional arguments.
  */
-#define MRB_ARGS_ARG(n1,n2)   (MRB_ARGS_REQ(n1)|MRB_ARGS_OPT(n2))
+#define MRB_ARGS_ARG(n1, n2) (MRB_ARGS_REQ(n1) | MRB_ARGS_OPT(n2))
 
 /** rest argument */
-#define MRB_ARGS_REST()     ((mrb_aspec)(1 << 12))
+#define MRB_ARGS_REST() ((mrb_aspec)(1 << 12))
 
 /** required arguments after rest */
-#define MRB_ARGS_POST(n)    ((mrb_aspec)((n)&0x1f) << 7)
+#define MRB_ARGS_POST(n) ((mrb_aspec)((n) & 0x1f) << 7)
 
 /** keyword arguments (n of keys, kdict) */
-#define MRB_ARGS_KEY(n1,n2) ((mrb_aspec)((((n1)&0x1f) << 2) | ((n2)?(1<<1):0)))
+#define MRB_ARGS_KEY(n1, n2) ((mrb_aspec)((((n1) & 0x1f) << 2) | ((n2) ? (1 << 1) : 0)))
 
 /**
  * Function takes a block argument
  */
-#define MRB_ARGS_BLOCK()    ((mrb_aspec)1)
+#define MRB_ARGS_BLOCK() ((mrb_aspec)1)
 
 /**
  * Function accepts any number of arguments
  */
-#define MRB_ARGS_ANY()      MRB_ARGS_REST()
+#define MRB_ARGS_ANY() MRB_ARGS_REST()
 
 /**
  * Function accepts no arguments
  */
-#define MRB_ARGS_NONE()     ((mrb_aspec)0)
+#define MRB_ARGS_NONE() ((mrb_aspec)0)
 
 /**
  * Format specifiers for {mrb_get_args} function
  *
  * Must be a C string composed of the following format specifiers:
  *
- * | char | Ruby type      | C types           | Notes                                              |
+ * | char | Ruby type      | C types           | Notes |
  * |:----:|----------------|-------------------|----------------------------------------------------|
- * | `o`  | {Object}       | {mrb_value}       | Could be used to retrieve any type of argument     |
- * | `C`  | {Class}/{Module} | {mrb_value}     | when `!` follows, the value may be `nil`           |
- * | `S`  | {String}       | {mrb_value}       | when `!` follows, the value may be `nil`           |
- * | `A`  | {Array}        | {mrb_value}       | when `!` follows, the value may be `nil`           |
- * | `H`  | {Hash}         | {mrb_value}       | when `!` follows, the value may be `nil`           |
- * | `s`  | {String}       | const char *, {mrb_int} | Receive two arguments; `s!` gives (`NULL`,`0`) for `nil` |
- * | `z`  | {String}       | const char *      | `NULL` terminated string; `z!` gives `NULL` for `nil` |
- * | `a`  | {Array}        | const {mrb_value} *, {mrb_int} | Receive two arguments; `a!` gives (`NULL`,`0`) for `nil` |
- * | `c`  | {Class}/{Module} | strcut RClass * | `c!` gives `NULL` for `nil`                        |
- * | `f`  | {Integer}/{Float} | {mrb_float}    |                                                    |
- * | `i`  | {Integer}/{Float} | {mrb_int}      |                                                    |
- * | `b`  | boolean        | {mrb_bool}        |                                                    |
- * | `n`  | {String}/{Symbol} | {mrb_sym}         |                                                    |
- * | `d`  | data           | void *, {mrb_data_type} const | 2nd argument will be used to check data type so it won't be modified; when `!` follows, the value may be `nil` |
- * | `I`  | inline struct  | void *, struct RClass | `I!` gives `NULL` for `nil`                    |
- * | `&`  | block          | {mrb_value}       | &! raises exception if no block given.             |
- * | `*`  | rest arguments | const {mrb_value} *, {mrb_int} | Receive the rest of arguments as an array; `*!` avoid copy of the stack.  |
- * | <code>\|</code> | optional     |                   | After this spec following specs would be optional. |
- * | `?`  | optional given | {mrb_bool}        | `TRUE` if preceding argument is given. Used to check optional argument is given. |
- * | `:`  | keyword args   | {mrb_kwargs} const | Get keyword arguments. @see mrb_kwargs |
+ * | `o`  | {Object}       | {mrb_value}       | Could be used to retrieve any type of argument | |
+ * `C`  | {Class}/{Module} | {mrb_value}     | when `!` follows, the value may be `nil`           |
+ * | `S`  | {String}       | {mrb_value}       | when `!` follows, the value may be `nil` | | `A`  |
+ * {Array}        | {mrb_value}       | when `!` follows, the value may be `nil`           | | `H`
+ * | {Hash}         | {mrb_value}       | when `!` follows, the value may be `nil`           | | `s`
+ * | {String}       | const char *, {mrb_int} | Receive two arguments; `s!` gives (`NULL`,`0`) for
+ * `nil` | | `z`  | {String}       | const char *      | `NULL` terminated string; `z!` gives `NULL`
+ * for `nil` | | `a`  | {Array}        | const {mrb_value} *, {mrb_int} | Receive two arguments;
+ * `a!` gives (`NULL`,`0`) for `nil` | | `c`  | {Class}/{Module} | strcut RClass * | `c!` gives
+ * `NULL` for `nil`                        | | `f`  | {Integer}/{Float} | {mrb_float}    | | | `i`
+ * | {Integer}/{Float} | {mrb_int}      |                                                    | | `b`
+ * | boolean        | {mrb_bool}        |                                                    | | `n`
+ * | {String}/{Symbol} | {mrb_sym}         |                                                    | |
+ * `d`  | data           | void *, {mrb_data_type} const | 2nd argument will be used to check data
+ * type so it won't be modified; when `!` follows, the value may be `nil` | | `I`  | inline struct
+ * | void *, struct RClass | `I!` gives `NULL` for `nil`                    | | `&`  | block |
+ * {mrb_value}       | &! raises exception if no block given.             | | `*`  | rest arguments
+ * | const {mrb_value} *, {mrb_int} | Receive the rest of arguments as an array; `*!` avoid copy of
+ * the stack.  | | <code>\|</code> | optional     |                   | After this spec following
+ * specs would be optional. | | `?`  | optional given | {mrb_bool}        | `TRUE` if preceding
+ * argument is given. Used to check optional argument is given. | | `:`  | keyword args   |
+ * {mrb_kwargs} const | Get keyword arguments. @see mrb_kwargs |
  *
  * @see mrb_get_args
  *
  * Immediately after format specifiers it can add format modifiers:
  *
- * | char | Notes                                                                                   |
+ * | char | Notes |
  * |:----:|-----------------------------------------------------------------------------------------|
- * | `!`  | Switch to the alternate mode; The behaviour changes depending on the format specifier   |
- * | `+`  | Request a not frozen object; However, except nil value                                  |
+ * | `!`  | Switch to the alternate mode; The behaviour changes depending on the format specifier |
+ * | `+`  | Request a not frozen object; However, except nil value |
  */
 typedef const char *mrb_args_format;
 
@@ -966,12 +1001,14 @@ typedef const char *mrb_args_format;
  *
  * `mrb_kwargs::num` indicates that the total number of keyword values.
  *
- * `mrb_kwargs::required` indicates that the specified number of keywords starting from the beginning of the `mrb_sym` array are required.
+ * `mrb_kwargs::required` indicates that the specified number of keywords starting from the
+ * beginning of the `mrb_sym` array are required.
  *
  * `mrb_kwargs::table` accepts a `mrb_sym` array of C.
  *
- * `mrb_kwargs::values` is an object array of C, and the keyword argument corresponding to the `mrb_sym` array is assigned.
- * Note that `undef` is assigned if there is no keyword argument corresponding over `mrb_kwargs::required` to `mrb_kwargs::num`.
+ * `mrb_kwargs::values` is an object array of C, and the keyword argument corresponding to the
+ * `mrb_sym` array is assigned. Note that `undef` is assigned if there is no keyword argument
+ * corresponding over `mrb_kwargs::required` to `mrb_kwargs::num`.
  *
  * `mrb_kwargs::rest` is the remaining keyword argument that can be accepted as `**rest` in Ruby.
  * If `NULL` is specified, `ArgumentError` is raised when there is an undefined keyword.
@@ -1011,11 +1048,11 @@ typedef struct mrb_kwargs mrb_kwargs;
 
 struct mrb_kwargs
 {
-  mrb_int num;                  /* number of keyword arguments */
-  mrb_int required;             /* number of required keyword arguments */
-  const mrb_sym *table;         /* C array of symbols for keyword names */
-  mrb_value *values;            /* keyword argument values */
-  mrb_value *rest;              /* keyword rest (dict) */
+    mrb_int num;          /* number of keyword arguments */
+    mrb_int required;     /* number of required keyword arguments */
+    const mrb_sym *table; /* C array of symbols for keyword names */
+    mrb_value *values;    /* keyword argument values */
+    mrb_value *rest;      /* keyword rest (dict) */
 };
 
 /**
@@ -1035,12 +1072,11 @@ MRB_API mrb_int mrb_get_args(mrb_state *mrb, mrb_args_format format, ...);
  *
  * @param ptr Array of void*, in the same order as the varargs version.
  */
-MRB_API mrb_int mrb_get_args_a(mrb_state *mrb, mrb_args_format format, void** ptr);
+MRB_API mrb_int mrb_get_args_a(mrb_state *mrb, mrb_args_format format, void **ptr);
 
-MRB_INLINE mrb_sym
-mrb_get_mid(mrb_state *mrb) /* get method symbol */
+MRB_INLINE mrb_sym mrb_get_mid(mrb_state *mrb) /* get method symbol */
 {
-  return mrb->c->ci->mid;
+    return mrb->c->ci->mid;
 }
 
 /**
@@ -1127,9 +1163,8 @@ MRB_API mrb_value mrb_funcall_id(mrb_state *mrb, mrb_value val, mrb_sym mid, mrb
  *
  *        FILE *fp = fopen("test.rb","r");
  *        mrb_value obj = mrb_load_file(mrb,fp);
- *        mrb_funcall_argv(mrb, obj, MRB_SYM(method_name), 1, &obj); // Calling ruby function from test.rb.
- *        fclose(fp);
- *        mrb_close(mrb);
+ *        mrb_funcall_argv(mrb, obj, MRB_SYM(method_name), 1, &obj); // Calling ruby function from
+ * test.rb. fclose(fp); mrb_close(mrb);
  *       }
  * @param mrb The current mruby state.
  * @param val A reference to an mruby value.
@@ -1139,11 +1174,13 @@ MRB_API mrb_value mrb_funcall_id(mrb_state *mrb, mrb_value val, mrb_sym mid, mrb
  * @return [mrb_value] mrb_value mruby function value.
  * @see mrb_funcall
  */
-MRB_API mrb_value mrb_funcall_argv(mrb_state *mrb, mrb_value val, mrb_sym name, mrb_int argc, const mrb_value *argv);
+MRB_API mrb_value mrb_funcall_argv(mrb_state *mrb, mrb_value val, mrb_sym name, mrb_int argc,
+                                   const mrb_value *argv);
 /**
  * Call existing ruby functions with a block.
  */
-MRB_API mrb_value mrb_funcall_with_block(mrb_state *mrb, mrb_value val, mrb_sym name, mrb_int argc, const mrb_value *argv, mrb_value block);
+MRB_API mrb_value mrb_funcall_with_block(mrb_state *mrb, mrb_value val, mrb_sym name, mrb_int argc,
+                                         const mrb_value *argv, mrb_value block);
 /**
  * Create a symbol from C string. But usually it's better to
  * use MRB_SYM, MRB_OPSYM, MRB_CVSYM, MRB_IVSYM, MRB_GVSYM,
@@ -1163,35 +1200,36 @@ MRB_API mrb_value mrb_funcall_with_block(mrb_state *mrb, mrb_value val, mrb_sym 
  * @param str The string to be symbolized
  * @return [mrb_sym] mrb_sym A symbol.
  */
-MRB_API mrb_sym mrb_intern_cstr(mrb_state *mrb, const char* str);
-MRB_API mrb_sym mrb_intern(mrb_state*,const char*,size_t);
-MRB_API mrb_sym mrb_intern_static(mrb_state*,const char*,size_t);
+MRB_API mrb_sym mrb_intern_cstr(mrb_state *mrb, const char *str);
+MRB_API mrb_sym mrb_intern(mrb_state *, const char *, size_t);
+MRB_API mrb_sym mrb_intern_static(mrb_state *, const char *, size_t);
 #define mrb_intern_lit(mrb, lit) mrb_intern_static(mrb, (lit ""), mrb_strlen_lit(lit))
-MRB_API mrb_sym mrb_intern_str(mrb_state*,mrb_value);
+MRB_API mrb_sym mrb_intern_str(mrb_state *, mrb_value);
 /* mrb_intern_check series functions returns 0 if the symbol is not defined */
-MRB_API mrb_sym mrb_intern_check_cstr(mrb_state*,const char*);
-MRB_API mrb_sym mrb_intern_check(mrb_state*,const char*,size_t);
-MRB_API mrb_sym mrb_intern_check_str(mrb_state*,mrb_value);
+MRB_API mrb_sym mrb_intern_check_cstr(mrb_state *, const char *);
+MRB_API mrb_sym mrb_intern_check(mrb_state *, const char *, size_t);
+MRB_API mrb_sym mrb_intern_check_str(mrb_state *, mrb_value);
 /* mrb_check_intern series functions returns nil if the symbol is not defined */
 /* otherwise returns mrb_value */
-MRB_API mrb_value mrb_check_intern_cstr(mrb_state*,const char*);
-MRB_API mrb_value mrb_check_intern(mrb_state*,const char*,size_t);
-MRB_API mrb_value mrb_check_intern_str(mrb_state*,mrb_value);
-MRB_API const char *mrb_sym_name(mrb_state*,mrb_sym);
-MRB_API const char *mrb_sym_name_len(mrb_state*,mrb_sym,mrb_int*);
-MRB_API const char *mrb_sym_dump(mrb_state*,mrb_sym);
-MRB_API mrb_value mrb_sym_str(mrb_state*,mrb_sym);
-#define mrb_sym2name(mrb,sym) mrb_sym_name(mrb,sym)
-#define mrb_sym2name_len(mrb,sym,len) mrb_sym_name_len(mrb,sym,len)
-#define mrb_sym2str(mrb,sym) mrb_sym_str(mrb,sym)
+MRB_API mrb_value mrb_check_intern_cstr(mrb_state *, const char *);
+MRB_API mrb_value mrb_check_intern(mrb_state *, const char *, size_t);
+MRB_API mrb_value mrb_check_intern_str(mrb_state *, mrb_value);
+MRB_API const char *mrb_sym_name(mrb_state *, mrb_sym);
+MRB_API const char *mrb_sym_name_len(mrb_state *, mrb_sym, mrb_int *);
+MRB_API const char *mrb_sym_dump(mrb_state *, mrb_sym);
+MRB_API mrb_value mrb_sym_str(mrb_state *, mrb_sym);
+#define mrb_sym2name(mrb, sym) mrb_sym_name(mrb, sym)
+#define mrb_sym2name_len(mrb, sym, len) mrb_sym_name_len(mrb, sym, len)
+#define mrb_sym2str(mrb, sym) mrb_sym_str(mrb, sym)
 
-MRB_API void *mrb_malloc(mrb_state*, size_t);         /* raise RuntimeError if no mem */
-MRB_API void *mrb_calloc(mrb_state*, size_t, size_t); /* ditto */
-MRB_API void *mrb_realloc(mrb_state*, void*, size_t); /* ditto */
-MRB_API void *mrb_realloc_simple(mrb_state*, void*, size_t); /* return NULL if no memory available */
-MRB_API void *mrb_malloc_simple(mrb_state*, size_t);  /* return NULL if no memory available */
-MRB_API struct RBasic *mrb_obj_alloc(mrb_state*, enum mrb_vtype, struct RClass*);
-MRB_API void mrb_free(mrb_state*, void*);
+MRB_API void *mrb_malloc(mrb_state *, size_t);          /* raise RuntimeError if no mem */
+MRB_API void *mrb_calloc(mrb_state *, size_t, size_t);  /* ditto */
+MRB_API void *mrb_realloc(mrb_state *, void *, size_t); /* ditto */
+MRB_API void *mrb_realloc_simple(mrb_state *, void *,
+                                 size_t);             /* return NULL if no memory available */
+MRB_API void *mrb_malloc_simple(mrb_state *, size_t); /* return NULL if no memory available */
+MRB_API struct RBasic *mrb_obj_alloc(mrb_state *, enum mrb_vtype, struct RClass *);
+MRB_API void mrb_free(mrb_state *, void *);
 
 /**
  * Allocates a Ruby object that matches the constant literal defined in
@@ -1202,31 +1240,31 @@ MRB_API void mrb_free(mrb_state*, void*);
  * @param klass A Class object
  * @return      Reference to the newly created object
  */
-#define MRB_OBJ_ALLOC(mrb, tt, klass) ((MRB_VTYPE_TYPEOF(tt)*)mrb_obj_alloc(mrb, tt, klass))
+#define MRB_OBJ_ALLOC(mrb, tt, klass) ((MRB_VTYPE_TYPEOF(tt) *)mrb_obj_alloc(mrb, tt, klass))
 
 MRB_API mrb_value mrb_str_new(mrb_state *mrb, const char *p, mrb_int len);
 
 /**
  * Turns a C string into a Ruby string value.
  */
-MRB_API mrb_value mrb_str_new_cstr(mrb_state*, const char*);
+MRB_API mrb_value mrb_str_new_cstr(mrb_state *, const char *);
 MRB_API mrb_value mrb_str_new_static(mrb_state *mrb, const char *p, mrb_int len);
 #define mrb_str_new_lit(mrb, lit) mrb_str_new_static(mrb, (lit), mrb_strlen_lit(lit))
 
-MRB_API mrb_value mrb_obj_freeze(mrb_state*, mrb_value);
-#define mrb_str_new_frozen(mrb,p,len) mrb_obj_freeze(mrb,mrb_str_new(mrb,p,len))
-#define mrb_str_new_cstr_frozen(mrb,p) mrb_obj_freeze(mrb,mrb_str_new_cstr(mrb,p))
-#define mrb_str_new_static_frozen(mrb,p,len) mrb_obj_freeze(mrb,mrb_str_new_static(mrb,p,len))
-#define mrb_str_new_lit_frozen(mrb,lit) mrb_obj_freeze(mrb,mrb_str_new_lit(mrb,lit))
+MRB_API mrb_value mrb_obj_freeze(mrb_state *, mrb_value);
+#define mrb_str_new_frozen(mrb, p, len) mrb_obj_freeze(mrb, mrb_str_new(mrb, p, len))
+#define mrb_str_new_cstr_frozen(mrb, p) mrb_obj_freeze(mrb, mrb_str_new_cstr(mrb, p))
+#define mrb_str_new_static_frozen(mrb, p, len) mrb_obj_freeze(mrb, mrb_str_new_static(mrb, p, len))
+#define mrb_str_new_lit_frozen(mrb, lit) mrb_obj_freeze(mrb, mrb_str_new_lit(mrb, lit))
 
 #ifdef _WIN32
-MRB_API char* mrb_utf8_from_locale(const char *p, int len);
-MRB_API char* mrb_locale_from_utf8(const char *p, int len);
+MRB_API char *mrb_utf8_from_locale(const char *p, int len);
+MRB_API char *mrb_locale_from_utf8(const char *p, int len);
 #define mrb_locale_free(p) free(p)
 #define mrb_utf8_free(p) free(p)
 #else
-#define mrb_utf8_from_locale(p, l) ((char*)(p))
-#define mrb_locale_from_utf8(p, l) ((char*)(p))
+#define mrb_utf8_from_locale(p, l) ((char *)(p))
+#define mrb_locale_from_utf8(p, l) ((char *)(p))
 #define mrb_locale_free(p)
 #define mrb_utf8_free(p)
 #endif
@@ -1237,7 +1275,7 @@ MRB_API char* mrb_locale_from_utf8(const char *p, int len);
  * @return
  *      Pointer to the newly created mrb_state.
  */
-MRB_API mrb_state* mrb_open(void);
+MRB_API mrb_state *mrb_open(void);
 
 /**
  * Create new mrb_state with custom allocators.
@@ -1250,7 +1288,7 @@ MRB_API mrb_state* mrb_open(void);
  * @return
  *      Pointer to the newly created mrb_state.
  */
-MRB_API mrb_state* mrb_open_allocf(mrb_allocf f, void *ud);
+MRB_API mrb_state *mrb_open_allocf(mrb_allocf f, void *ud);
 
 /**
  * Create new mrb_state with just the mruby core
@@ -1264,7 +1302,7 @@ MRB_API mrb_state* mrb_open_allocf(mrb_allocf f, void *ud);
  * @return
  *      Pointer to the newly created mrb_state.
  */
-MRB_API mrb_state* mrb_open_core(mrb_allocf f, void *ud);
+MRB_API mrb_state *mrb_open_core(mrb_allocf f, void *ud);
 
 /**
  * Closes and frees a mrb_state.
@@ -1279,7 +1317,7 @@ MRB_API void mrb_close(mrb_state *mrb);
  *
  * @see mrb_allocf
  */
-MRB_API void* mrb_default_allocf(mrb_state*, void*, size_t, void*);
+MRB_API void *mrb_default_allocf(mrb_state *, void *, size_t, void *);
 
 MRB_API mrb_value mrb_top_self(mrb_state *mrb);
 
@@ -1299,20 +1337,22 @@ MRB_API mrb_value mrb_top_self(mrb_state *mrb);
  *
  * @note
  *      When called from a C function defined as a method, the current stack is destroyed.
- *      If you want to use arguments obtained by `mrb_get_args()` or other methods after `mrb_top_run()`,
- *      you must protect them by `mrb_gc_protect()` or other ways before this function.
+ *      If you want to use arguments obtained by `mrb_get_args()` or other methods after
+ * `mrb_top_run()`, you must protect them by `mrb_gc_protect()` or other ways before this function.
  *      Or consider using `mrb_yield()` family functions.
  */
-MRB_API mrb_value mrb_top_run(mrb_state *mrb, const struct RProc *proc, mrb_value self, mrb_int stack_keep);
+MRB_API mrb_value mrb_top_run(mrb_state *mrb, const struct RProc *proc, mrb_value self,
+                              mrb_int stack_keep);
 
-MRB_API mrb_value mrb_vm_run(mrb_state *mrb, const struct RProc *proc, mrb_value self, mrb_int stack_keep);
+MRB_API mrb_value mrb_vm_run(mrb_state *mrb, const struct RProc *proc, mrb_value self,
+                             mrb_int stack_keep);
 MRB_API mrb_value mrb_vm_exec(mrb_state *mrb, const struct RProc *proc, const mrb_code *iseq);
 /* compatibility macros */
-#define mrb_toplevel_run_keep(m,p,k) mrb_top_run((m),(p),mrb_top_self(m),(k))
-#define mrb_toplevel_run(m,p) mrb_toplevel_run_keep((m),(p),0)
-#define mrb_context_run(m,p,s,k) mrb_vm_run((m),(p),(s),(k))
+#define mrb_toplevel_run_keep(m, p, k) mrb_top_run((m), (p), mrb_top_self(m), (k))
+#define mrb_toplevel_run(m, p) mrb_toplevel_run_keep((m), (p), 0)
+#define mrb_context_run(m, p, s, k) mrb_vm_run((m), (p), (s), (k))
 
-MRB_API void mrb_p(mrb_state*, mrb_value);
+MRB_API void mrb_p(mrb_state *, mrb_value);
 MRB_API mrb_int mrb_obj_id(mrb_value obj);
 MRB_API mrb_sym mrb_obj_to_sym(mrb_state *mrb, mrb_value name);
 
@@ -1333,27 +1373,37 @@ MRB_API mrb_int mrb_cmp(mrb_state *mrb, mrb_value obj1, mrb_value obj2);
 #define mrb_gc_arena_save(mrb) ((mrb)->gc.arena_idx)
 #define mrb_gc_arena_restore(mrb, idx) ((mrb)->gc.arena_idx = (idx))
 
-MRB_API void mrb_garbage_collect(mrb_state*);
-MRB_API void mrb_full_gc(mrb_state*);
-MRB_API void mrb_incremental_gc(mrb_state*);
-MRB_API void mrb_gc_mark(mrb_state*,struct RBasic*);
-#define mrb_gc_mark_value(mrb,val) do {\
-  if (!mrb_immediate_p(val)) mrb_gc_mark((mrb), mrb_basic_ptr(val)); \
-} while (0)
-MRB_API void mrb_field_write_barrier(mrb_state*, struct RBasic*, struct RBasic*);
-#define mrb_field_write_barrier_value(mrb, obj, val) do{\
-  if (!mrb_immediate_p(val)) mrb_field_write_barrier((mrb), (obj), mrb_basic_ptr(val)); \
-} while (0)
-MRB_API void mrb_write_barrier(mrb_state *, struct RBasic*);
+MRB_API void mrb_garbage_collect(mrb_state *);
+MRB_API void mrb_full_gc(mrb_state *);
+MRB_API void mrb_incremental_gc(mrb_state *);
+MRB_API void mrb_gc_mark(mrb_state *, struct RBasic *);
+#define mrb_gc_mark_value(mrb, val)                                                                \
+    do                                                                                             \
+    {                                                                                              \
+        if (!mrb_immediate_p(val))                                                                 \
+            mrb_gc_mark((mrb), mrb_basic_ptr(val));                                                \
+    } while (0)
+MRB_API void mrb_field_write_barrier(mrb_state *, struct RBasic *, struct RBasic *);
+#define mrb_field_write_barrier_value(mrb, obj, val)                                               \
+    do                                                                                             \
+    {                                                                                              \
+        if (!mrb_immediate_p(val))                                                                 \
+            mrb_field_write_barrier((mrb), (obj), mrb_basic_ptr(val));                             \
+    } while (0)
+MRB_API void mrb_write_barrier(mrb_state *, struct RBasic *);
 
-MRB_API mrb_value mrb_type_convert(mrb_state *mrb, mrb_value val, enum mrb_vtype type, mrb_sym method);
-#define mrb_convert_type(mrb, val, type, tname, method) mrb_type_convert(mrb, val, type, mrb_intern_lit(mrb, method))
-MRB_API mrb_value mrb_type_convert_check(mrb_state *mrb, mrb_value val, enum mrb_vtype type, mrb_sym method);
-#define mrb_check_convert_type(mrb, val, type, tname, method) mrb_type_convert_check(mrb, val, type, mrb_intern_lit(mrb, method))
+MRB_API mrb_value mrb_type_convert(mrb_state *mrb, mrb_value val, enum mrb_vtype type,
+                                   mrb_sym method);
+#define mrb_convert_type(mrb, val, type, tname, method)                                            \
+    mrb_type_convert(mrb, val, type, mrb_intern_lit(mrb, method))
+MRB_API mrb_value mrb_type_convert_check(mrb_state *mrb, mrb_value val, enum mrb_vtype type,
+                                         mrb_sym method);
+#define mrb_check_convert_type(mrb, val, type, tname, method)                                      \
+    mrb_type_convert_check(mrb, val, type, mrb_intern_lit(mrb, method))
 
 MRB_API mrb_value mrb_any_to_s(mrb_state *mrb, mrb_value obj);
-MRB_API const char * mrb_obj_classname(mrb_state *mrb, mrb_value obj);
-MRB_API struct RClass* mrb_obj_class(mrb_state *mrb, mrb_value obj);
+MRB_API const char *mrb_obj_classname(mrb_state *mrb, mrb_value obj);
+MRB_API struct RClass *mrb_obj_class(mrb_state *mrb, mrb_value obj);
 MRB_API mrb_value mrb_class_path(mrb_state *mrb, struct RClass *c);
 MRB_API mrb_bool mrb_obj_is_kind_of(mrb_state *mrb, mrb_value obj, struct RClass *c);
 MRB_API mrb_value mrb_obj_inspect(mrb_state *mrb, mrb_value self);
@@ -1396,35 +1446,37 @@ MRB_API mrb_value mrb_vformat(mrb_state *mrb, const char *format, va_list ap);
    + exception objects obtained from those macros are local to mrb
 */
 #define MRB_ERROR_SYM(sym) mrb_intern_lit(mrb, #sym)
-#define E_EXCEPTION          mrb->eException_class
-#define E_STANDARD_ERROR     mrb->eStandardError_class
-#define E_RUNTIME_ERROR      mrb_exc_get_id(mrb, MRB_ERROR_SYM(RuntimeError))
-#define E_TYPE_ERROR         mrb_exc_get_id(mrb, MRB_ERROR_SYM(TypeError))
-#define E_ZERODIV_ERROR      mrb_exc_get_id(mrb, MRB_ERROR_SYM(ZeroDivisionError))
-#define E_ARGUMENT_ERROR     mrb_exc_get_id(mrb, MRB_ERROR_SYM(ArgumentError))
-#define E_INDEX_ERROR        mrb_exc_get_id(mrb, MRB_ERROR_SYM(IndexError))
-#define E_RANGE_ERROR        mrb_exc_get_id(mrb, MRB_ERROR_SYM(RangeError))
-#define E_NAME_ERROR         mrb_exc_get_id(mrb, MRB_ERROR_SYM(NameError))
-#define E_NOMETHOD_ERROR     mrb_exc_get_id(mrb, MRB_ERROR_SYM(NoMethodError))
-#define E_SCRIPT_ERROR       mrb_exc_get_id(mrb, MRB_ERROR_SYM(ScriptError))
-#define E_SYNTAX_ERROR       mrb_exc_get_id(mrb, MRB_ERROR_SYM(SyntaxError))
-#define E_LOCALJUMP_ERROR    mrb_exc_get_id(mrb, MRB_ERROR_SYM(LocalJumpError))
-#define E_REGEXP_ERROR       mrb_exc_get_id(mrb, MRB_ERROR_SYM(RegexpError))
-#define E_FROZEN_ERROR       mrb_exc_get_id(mrb, MRB_ERROR_SYM(FrozenError))
-#define E_NOTIMP_ERROR       mrb_exc_get_id(mrb, MRB_ERROR_SYM(NotImplementedError))
-#define E_KEY_ERROR          mrb_exc_get_id(mrb, MRB_ERROR_SYM(KeyError))
+#define E_EXCEPTION mrb->eException_class
+#define E_STANDARD_ERROR mrb->eStandardError_class
+#define E_RUNTIME_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(RuntimeError))
+#define E_TYPE_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(TypeError))
+#define E_ZERODIV_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(ZeroDivisionError))
+#define E_ARGUMENT_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(ArgumentError))
+#define E_INDEX_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(IndexError))
+#define E_RANGE_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(RangeError))
+#define E_NAME_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(NameError))
+#define E_NOMETHOD_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(NoMethodError))
+#define E_SCRIPT_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(ScriptError))
+#define E_SYNTAX_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(SyntaxError))
+#define E_LOCALJUMP_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(LocalJumpError))
+#define E_REGEXP_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(RegexpError))
+#define E_FROZEN_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(FrozenError))
+#define E_NOTIMP_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(NotImplementedError))
+#define E_KEY_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(KeyError))
 #ifndef MRB_NO_FLOAT
-# define E_FLOATDOMAIN_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(FloatDomainError))
+#define E_FLOATDOMAIN_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(FloatDomainError))
 #endif
 
 MRB_API mrb_value mrb_yield(mrb_state *mrb, mrb_value b, mrb_value arg);
 MRB_API mrb_value mrb_yield_argv(mrb_state *mrb, mrb_value b, mrb_int argc, const mrb_value *argv);
-MRB_API mrb_value mrb_yield_with_class(mrb_state *mrb, mrb_value b, mrb_int argc, const mrb_value *argv, mrb_value self, struct RClass *c);
+MRB_API mrb_value mrb_yield_with_class(mrb_state *mrb, mrb_value b, mrb_int argc,
+                                       const mrb_value *argv, mrb_value self, struct RClass *c);
 
 /* continue execution to the proc */
 /* this function should always be called as the last function of a method */
 /* e.g. return mrb_yield_cont(mrb, proc, self, argc, argv); */
-mrb_value mrb_yield_cont(mrb_state *mrb, mrb_value b, mrb_value self, mrb_int argc, const mrb_value *argv);
+mrb_value mrb_yield_cont(mrb_state *mrb, mrb_value b, mrb_value self, mrb_int argc,
+                         const mrb_value *argv);
 
 /* mrb_gc_protect() leaves the object in the arena */
 MRB_API void mrb_gc_protect(mrb_state *mrb, mrb_value obj);
@@ -1441,8 +1493,8 @@ MRB_API mrb_value mrb_check_hash_type(mrb_state *mrb, mrb_value hash);
 MRB_API mrb_value mrb_ensure_string_type(mrb_state *mrb, mrb_value str);
 MRB_API mrb_value mrb_check_string_type(mrb_state *mrb, mrb_value str);
 /* obsolete: use mrb_ensure_string_type() instead */
-#define mrb_string_type(mrb, str) mrb_ensure_string_type(mrb,str)
-#define mrb_to_str(mrb, str) mrb_ensure_string_type(mrb,str)
+#define mrb_string_type(mrb, str) mrb_ensure_string_type(mrb, str)
+#define mrb_to_str(mrb, str) mrb_ensure_string_type(mrb, str)
 /* obsolete: use mrb_obj_as_string() instead */
 #define mrb_str_to_str(mrb, str) mrb_obj_as_string(mrb, str)
 /* check if val is an integer (including Bigint) */
@@ -1460,13 +1512,13 @@ MRB_API void mrb_check_frozen(mrb_state *mrb, void *);
 MRB_API void mrb_check_frozen_value(mrb_state *mrb, mrb_value v);
 MRB_API void mrb_define_alias(mrb_state *mrb, struct RClass *c, const char *a, const char *b);
 MRB_API void mrb_define_alias_id(mrb_state *mrb, struct RClass *c, mrb_sym a, mrb_sym b);
-MRB_API const char *mrb_class_name(mrb_state *mrb, struct RClass* klass);
+MRB_API const char *mrb_class_name(mrb_state *mrb, struct RClass *klass);
 MRB_API void mrb_define_global_const(mrb_state *mrb, const char *name, mrb_value val);
 
 MRB_API mrb_value mrb_attr_get(mrb_state *mrb, mrb_value obj, mrb_sym id);
 
 MRB_API mrb_bool mrb_respond_to(mrb_state *mrb, mrb_value obj, mrb_sym mid);
-MRB_API mrb_bool mrb_obj_is_instance_of(mrb_state *mrb, mrb_value obj, const struct RClass* c);
+MRB_API mrb_bool mrb_obj_is_instance_of(mrb_state *mrb, mrb_value obj, const struct RClass *c);
 MRB_API mrb_bool mrb_func_basic_p(mrb_state *mrb, mrb_value obj, mrb_sym mid, mrb_func_t func);
 
 /* obsolete function(s); will be removed */
@@ -1486,7 +1538,8 @@ MRB_API mrb_value mrb_fiber_new(mrb_state *mrb, const struct RProc *proc);
  *
  * Switches to the specified fiber and executes. Like the `Fiber#resume` method.
  */
-MRB_API mrb_value mrb_fiber_resume(mrb_state *mrb, mrb_value fib, mrb_int argc, const mrb_value *argv);
+MRB_API mrb_value mrb_fiber_resume(mrb_state *mrb, mrb_value fib, mrb_int argc,
+                                   const mrb_value *argv);
 
 /**
  * Yield a Fiber
@@ -1517,10 +1570,10 @@ MRB_API mrb_value mrb_fiber_alive_p(mrb_state *mrb, mrb_value fib);
  * Implemented in mruby-fiber
  */
 #define E_FIBER_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(FiberError))
-MRB_API void mrb_stack_extend(mrb_state*, mrb_int);
+MRB_API void mrb_stack_extend(mrb_state *, mrb_int);
 
 /* temporary memory allocation, only effective while GC arena is kept */
-MRB_API void* mrb_alloca(mrb_state *mrb, size_t);
+MRB_API void *mrb_alloca(mrb_state *mrb, size_t);
 
 MRB_API void mrb_state_atexit(mrb_state *mrb, mrb_atexit_func func);
 
@@ -1530,7 +1583,7 @@ MRB_API void mrb_show_copyright(mrb_state *mrb);
 MRB_API mrb_value mrb_format(mrb_state *mrb, const char *format, ...);
 
 #ifdef MRB_PRESYM_SCANNING
-# include <mruby/presym/scanning.h>
+#include <mruby/presym/scanning.h>
 #endif
 
 #if 0
@@ -1547,7 +1600,7 @@ mrbmemcpy(void *dst, const void *src, size_t n)
     *d++ = *s++;
   return d;
 }
-#define memcpy(a,b,c) mrbmemcpy(a,b,c)
+#define memcpy(a, b, c) mrbmemcpy(a, b, c)
 
 static void*
 mrbmemset(void *s, int c, size_t n)
@@ -1557,11 +1610,11 @@ mrbmemset(void *s, int c, size_t n)
     *t++ = c;
   return s;
 }
-#define memset(a,b,c) mrbmemset(a,b,c)
+#define memset(a, b, c) mrbmemset(a, b, c)
 #endif
 
-#define mrb_int_hash_func(mrb,key) (uint32_t)((key)^((key)<<2)^((key)>>2))
+#define mrb_int_hash_func(mrb, key) (uint32_t)((key) ^ ((key) << 2) ^ ((key) >> 2))
 
 MRB_END_DECL
 
-#endif  /* MRUBY_H */
+#endif /* MRUBY_H */

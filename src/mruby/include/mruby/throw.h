@@ -8,23 +8,32 @@
 #define MRB_THROW_H
 
 #if defined(MRB_USE_CXX_ABI) && !defined(__cplusplus)
-#  error Trying to use C++ exception handling in C code
+#error Trying to use C++ exception handling in C code
 #endif
 
 #if defined(MRB_USE_CXX_EXCEPTION)
 
-# if defined(__cplusplus)
+#if defined(__cplusplus)
 
-#define MRB_TRY(buf) try {
-#define MRB_CATCH(buf) } catch(mrb_jmpbuf *e) { if (e != (buf)) { throw e; }
-#define MRB_END_EXC(buf)  }
+#define MRB_TRY(buf)                                                                               \
+    try                                                                                            \
+    {
+#define MRB_CATCH(buf)                                                                             \
+    }                                                                                              \
+    catch (mrb_jmpbuf * e)                                                                         \
+    {                                                                                              \
+        if (e != (buf))                                                                            \
+        {                                                                                          \
+            throw e;                                                                               \
+        }
+#define MRB_END_EXC(buf) }
 
 #define MRB_THROW(buf) throw(buf)
 typedef void *mrb_jmpbuf_impl;
 
-# else
-# error "need to be compiled with C++ compiler"
-# endif  /* __cplusplus */
+#else
+#error "need to be compiled with C++ compiler"
+#endif /* __cplusplus */
 
 #else
 
@@ -41,8 +50,13 @@ typedef void *mrb_jmpbuf_impl;
 #define MRB_LONGJMP longjmp
 #endif
 
-#define MRB_TRY(buf) if (MRB_SETJMP((buf)->impl) == 0) {
-#define MRB_CATCH(buf) } else {
+#define MRB_TRY(buf)                                                                               \
+    if (MRB_SETJMP((buf)->impl) == 0)                                                              \
+    {
+#define MRB_CATCH(buf)                                                                             \
+    }                                                                                              \
+    else                                                                                           \
+    {
 #define MRB_END_EXC(buf) }
 
 #define MRB_THROW(buf) MRB_LONGJMP((buf)->impl, 1);
@@ -50,8 +64,9 @@ typedef void *mrb_jmpbuf_impl;
 
 #endif
 
-struct mrb_jmpbuf {
-  mrb_jmpbuf_impl impl;
+struct mrb_jmpbuf
+{
+    mrb_jmpbuf_impl impl;
 };
 
-#endif  /* MRB_THROW_H */
+#endif /* MRB_THROW_H */
