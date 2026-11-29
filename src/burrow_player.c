@@ -12,6 +12,13 @@ static const tb_vec3 burrow_up = {0.0f, 1.0f, 0.0f};
 static const tb_vec3 burrow_across = {1.0f, 0.0f, 0.0f};
 static const tb_vec3 burrow_ahead = {0.0f, 0.0f, -1.0f};
 
+burrow_look_options burrow_look_from_settings(const tb_engine_settings *engine)
+{
+    return (burrow_look_options){.sensitivity =
+                                     (float)tb_setting_number(engine->controls.mouse_sensitivity),
+                                 .invert_y = tb_setting_boolean(engine->controls.mouse_invert_y)};
+}
+
 burrow_player burrow_player_spawn(tb_vec3 position, float yaw)
 {
     burrow_player player = {0};

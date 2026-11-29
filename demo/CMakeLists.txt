@@ -39,12 +39,13 @@ set(TB_DEMO_CATEGORIES "3D Rendering" "2D Rendering" "Input Devices" "Audio" "GU
 # Register a demo: its name, a word; its title; its category, nested by '/';
 # a sentence or two of what it shows; the backends it draws with, by
 # graphics.renderer's names (none for all); its sources, relative to its
-# directory; and its files, a directory mounted at the root of its VFS
-# (`resources` beside its CMakeLists.txt when it has one). Its sources
-# define `const demo_scene demo_scene_<NAME>` (host/demo.h).
+# directory; the libraries they need, as a game's own library; and its
+# files, a directory mounted at the root of its VFS (`resources` beside its
+# CMakeLists.txt when it has one). Its sources define
+# `const demo_scene demo_scene_<NAME>` (host/demo.h).
 function(badger_demo_add)
     cmake_parse_arguments(PARSE_ARGV 0 DEMO "" "NAME;TITLE;CATEGORY;DESCRIPTION;RESOURCES"
-        "SOURCES;BACKENDS")
+        "SOURCES;BACKENDS;LIBRARIES")
     if(NOT DEMO_NAME MATCHES "^[a-z][a-z0-9_]*$")
         message(FATAL_ERROR "badger_demo_add: NAME must be a lower-case word: '${DEMO_NAME}'")
     endif()
@@ -83,6 +84,7 @@ function(badger_demo_add)
     endforeach()
     set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_BACKENDS "${backends}")
     set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_SOURCES "${sources}")
+    set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_LIBRARIES "${DEMO_LIBRARIES}")
 endfunction()
 
 # A text as a C string literal's contents.
@@ -106,9 +108,10 @@ get_property(demo_names GLOBAL PROPERTY TB_DEMO_NAMES)
 set(demo_declarations "")
 set(demo_rows "")
 set(demo_sources "")
+set(demo_libraries "")
 set(demo_resource_commands "")
 foreach(name IN LISTS demo_names)
-    foreach(field TITLE CATEGORY DESCRIPTION BACKENDS RESOURCES SOURCES)
+    foreach(field TITLE CATEGORY DESCRIPTION BACKENDS RESOURCES SOURCES LIBRARIES)
         get_property(demo_${field} GLOBAL PROPERTY TB_DEMO_${name}_${field})
     endforeach()
     foreach(field TITLE CATEGORY DESCRIPTION BACKENDS)
@@ -119,6 +122,7 @@ foreach(name IN LISTS demo_names)
         "     .category = \"${demo_CATEGORY}\",\n     .description = \"${demo_DESCRIPTION}\",\n"
         "     .backends = \"${demo_BACKENDS}\",\n     .scene = &demo_scene_${name}},\n")
     list(APPEND demo_sources ${demo_SOURCES})
+    list(APPEND demo_libraries ${demo_LIBRARIES})
     if(demo_RESOURCES)
         list(APPEND demo_resource_commands COMMAND "${CMAKE_COMMAND}" -E copy_directory
             "${demo_RESOURCES}" "$<TARGET_FILE_DIR:badger-demo>/Demo/Demos/${name}")
@@ -154,7 +158,7 @@ const size_t demo_category_count = @demo_category_count@;
 add_executable(badger-demo "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_main.c" ${TB_DEMO_HOST_SOURCES}
     ${demo_sources} "${demo_registry_source}")
 target_include_directories(badger-demo PRIVATE "${TB_DEMO_HOST_DIRECTORY}")
-target_link_libraries(badger-demo PRIVATE TenaciousBadger::badger)
+target_link_libraries(badger-demo PRIVATE TenaciousBadger::badger ${demo_libraries})
 target_compile_definitions(badger-demo PRIVATE
     "DEMO_DEVELOPER=$<IF:$<CONFIG:Release,MinSizeRel>,0,1>"
     # A developer build reads its content from the source tree first, so

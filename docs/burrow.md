@@ -206,7 +206,10 @@ game plays at once, Escape frees the mouse, and Escape again quits.
 ## How it is made
 
 The game is in `src/`, beside the engine, in files of one responsibility
-each:
+each. All but two are the game's library, `burrow_game`, a static library
+that the `burrow` executable, [badger-demo's Burrow](#burrow-in-badger-demo)
+and the game's tests link; `burrow_app.c` and `main.c` are the executable's
+alone. The library is not part of the engine's SDK.
 
 | File | Holds |
 | --- | --- |
@@ -219,8 +222,9 @@ each:
 | `burrow_hud.c` | The frame rate's average, and the HUD drawn through the canvas |
 | `burrow_menu.c` | The menus as a state machine: the screen shown, what each choice leads to, and where Back goes; and the main menu's orbiting camera |
 | `burrow_menus.c` | The menus as screens: built from their files, commands by name, the options applied, reverted, and set to their defaults, and the questions asked |
-| `burrow_game.c` | The window, the renderer, the menus, and the game loop's callbacks |
-| `burrow_settings.c`, `main.c` | The settings and the command line |
+| `burrow_settings.c` | The settings: the engine's, Burrow's defaults, the player's file, and the command line's, in layers |
+| `burrow_app.c` | The executable's: the window, the renderer, the menus, the game loop's callbacks, and the diagnostics of a paused device |
+| `main.c` | The executable's command line |
 | `resources/burrow/Content/` | Burrow's content: the menus' files, and the controls' (`Input/burrow.input.json`) |
 
 Burrow draws through the renderer's public interface alone: meshes,
@@ -260,6 +264,28 @@ and the HUD the display's scale, by themselves; the game loop applies
 changed display settings to the window, and Burrow applies `display.vsync`,
 `graphics.anisotropic_filtering` and the field of view at the next frame.
 
+## Burrow in badger-demo
+
+[badger-demo](demo.md) plays the same game, from the same library, as a
+demo in its **Games** row (`demo/scenes/burrow/`). The demo is a scene of
+the host's ([scenes](demo.md#scenes)): the host has the window, the
+renderer and the game loop, and its shell replaces Burrow's menus.
+
+| | `burrow` | Burrow in badger-demo |
+| --- | --- | --- |
+| Starts | At the main menu, the room behind it | Playing, as the demo enters |
+| Pauses | Escape or Start opens Burrow's pause menu | Escape or Start (`ui_menu`) opens the host's pause menu: Resume, Options, Return to home, Exit to desktop |
+| Options | Burrow's options screen | The engine's options menu (`badger/options_menu.h`), from the same file: the field of view, the mouse's sensitivity, the renderer, and the rest |
+| Settings | `burrow/settings.cfg`, over Burrow's defaults | `badger-demo/settings.cfg`, over the host's |
+| Controls | Burrow's gameplay context in the game loop's input, under the `ui` context; rebound in the Controls tab, kept in `bindings.json` | The same context and bindings in an input of the scene's own, which it feeds with the window's events and the gamepads and ticks at the simulation's rate; the host's input keeps the `ui` actions; no rebinding yet |
+| Content | `Content/` beside the executable | The demo's files, `Demo/Demos/burrow/Content/`, copied from `resources/burrow/Content` |
+
+The mouse is held for looking while the game plays, let go when the host
+pauses it, and held again when it resumes. Switching the renderer in the
+host's options rebuilds the room's meshes and materials on the new backend
+from their descriptions; the scene's handles stay valid. The room, the
+player, the HUD and the controls are the library's, so the two play alike.
+
 ## Testing
 
 `--frames=N` is the escape hatch that runs the game for a number of frames
@@ -291,6 +317,11 @@ gives the menus navigation actions, one a frame from the first (`up`,
   the null renderer by `--navigate`: playing, pausing, quitting to the menu
   and quitting; the options from the pause menu; a change applied on the
   way back, and saved in the player's file; and a change let go of.
+- `demo.burrow_plays_through_the_host` plays Burrow in badger-demo with the
+  null renderer by `--navigate`: entered, played, paused into the host's
+  pause menu, the options opened and left, resumed, returned home, found on
+  the home screen, played again, and exited; the mouse let go at each pause
+  and held at each resume. Where there is no display it is skipped.
 
 On macOS, `burrow --renderer=metal` draws the menus and the graybox room on a
 Metal GPU. Automatic selection tries Metal first. An exported game reads

@@ -67,9 +67,9 @@ else()
     message(STATUS "badger: Release is not optimized at link time; the toolchain cannot")
 endif()
 
-if(TB_BUILD_BURROW)
-    # Burrow's default settings travel in the executable; the file is edited
-    # as text, and the build turns it into a C source.
+if(TB_BUILD_BURROW OR TB_BUILD_DEMO)
+    # Burrow's default settings travel in the game's library; the file is
+    # edited as text, and the build turns it into a C source.
     set(burrow_defaults_source "${CMAKE_CURRENT_BINARY_DIR}/burrow_defaults.c")
     add_custom_command(OUTPUT "${burrow_defaults_source}"
         COMMAND "${CMAKE_COMMAND}" "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/burrow_defaults.cfg"
@@ -79,24 +79,28 @@ if(TB_BUILD_BURROW)
             "${PROJECT_SOURCE_DIR}/cmake/EmbedText.cmake"
         COMMENT "Embedding Burrow's default settings"
         VERBATIM)
-    # The game's logic and data, which its tests build too: the room, the
-    # world grid's texture, the player, the HUD, and the menus.
-    set(TB_BURROW_SOURCES
-        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_controls.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_grid.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_hud.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_menu.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_menus.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_player.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_rebind.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_room.c"
-        CACHE INTERNAL "Burrow's sources that its tests build")
+    # The game, a library of its logic and data that the burrow executable,
+    # badger-demo's Burrow, and the game's tests link: the room, the world
+    # grid's texture, the scene, the player, the controls, the HUD, the
+    # menus, and the settings. It is built for those consumers alone, and
+    # is not part of the engine's SDK.
+    add_library(burrow_game STATIC
+        burrow_controls.c burrow_grid.c burrow_hud.c burrow_menu.c burrow_menus.c
+        burrow_player.c burrow_rebind.c burrow_room.c burrow_scene.c burrow_settings.c
+        "${burrow_defaults_source}")
+    target_include_directories(burrow_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(burrow_game PUBLIC TenaciousBadger::badger)
+    tb_configure_target(burrow_game)
+    tb_analyze_target(burrow_game)
     # Burrow's content, resources/burrow/Content: the menus' layout files and
     # their theme, read at run time through a VFS. The build copies it
     # beside the executable, or into a macOS bundle's Resources, where the
     # game and its exports find it, as they find the shader libraries.
     set(TB_BURROW_CONTENT "${PROJECT_SOURCE_DIR}/resources/burrow"
         CACHE INTERNAL "Burrow's content, under Content/")
+endif()
+
+if(TB_BUILD_BURROW)
     file(GLOB_RECURSE burrow_content_files CONFIGURE_DEPENDS
         "${TB_BURROW_CONTENT}/Content/*")
     if(APPLE)
@@ -113,9 +117,10 @@ if(TB_BUILD_BURROW)
         COMMENT "Copying Burrow's content"
         VERBATIM)
     add_custom_target(burrow_content ALL DEPENDS "${burrow_content_stamp}")
-    add_executable(burrow main.c burrow_game.c burrow_scene.c burrow_settings.c
-        ${TB_BURROW_SOURCES} "${burrow_defaults_source}")
-    target_link_libraries(burrow PRIVATE TenaciousBadger::badger)
+    # The executable: the command line, the window, the game loop, and the
+    # menus around the game.
+    add_executable(burrow main.c burrow_app.c)
+    target_link_libraries(burrow PRIVATE burrow_game)
     # A developer build starts in a window and quits on Escape; Release and
     # MinSizeRel are release builds.
     target_compile_definitions(burrow PRIVATE

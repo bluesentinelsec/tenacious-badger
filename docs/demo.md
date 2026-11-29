@@ -39,6 +39,7 @@ badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "3D Render
 | `DESCRIPTION` | A sentence or two, for the home screen |
 | `SOURCES` | Its C sources, relative to its directory; one defines `const demo_scene demo_scene_<NAME>` |
 | `BACKENDS` | Optional: the backends it draws with, by `graphics.renderer`'s names; none for every backend |
+| `LIBRARIES` | Optional: the libraries its sources need, such as a game's own library: Burrow's demo links `burrow_game` |
 | `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one |
 
 The top-level categories are the registry's, in the order the home screen
@@ -232,6 +233,7 @@ script).
 | `tb_demo_tests` | The rows' grouping by the registry's categories, focus, scrolling, easing, growth, hit test and colors; the director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, pause menu, options and exit question; the input's words |
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
 | `demo.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone in a window on the null renderer; skipped without a display |
+| `demo.burrow_plays_through_the_host` | Burrow, from its library, played, paused, its options opened, resumed, returned home and played again; the mouse let go at each pause; skipped without a display |
 | `demo.lists_its_demos` | The registry |
 
 ## Known gaps
@@ -244,3 +246,6 @@ script).
 - Burrow keeps its own copy of the options code until it moves onto
   `badger/options_menu.h`.
 - Desktop exports carry Burrow alone; `badger-demo` is not packaged yet.
+- Burrow in the host has no rebinding of its controls (#446), and reads
+  neither Burrow's settings nor its bindings file
+  ([Burrow in badger-demo](burrow.md#burrow-in-badger-demo)).

@@ -527,15 +527,13 @@ if(TARGET burrow)
     tb_add_burrow_test(the_version_is_written --version 0 "^burrow ${PROJECT_VERSION}")
     tb_add_burrow_test(a_wrong_option_is_refused --nope 2
         "burrow: error: unknown option '--nope'")
-    # The game's room, world grid, player, HUD and menus, built from its
-    # sources; the menus from the layout files Burrow ships.
+    # The game's room, world grid, player, HUD and menus, from the game's
+    # library; the menus from the layout files Burrow ships.
     tb_add_tests(tb_burrow_tests
         SOURCES burrow/burrow_controls_test.c burrow/burrow_grid_test.c burrow/burrow_hud_test.c
             burrow/burrow_menu_test.c
             burrow/burrow_menus_test.c burrow/burrow_player_test.c burrow/burrow_room_test.c
-        LIBRARIES TenaciousBadger::badger)
-    target_sources(tb_burrow_tests PRIVATE ${TB_BURROW_SOURCES})
-    target_include_directories(tb_burrow_tests PRIVATE "${PROJECT_SOURCE_DIR}/src")
+        LIBRARIES burrow_game)
     target_compile_definitions(tb_burrow_tests PRIVATE
         BURROW_TEST_CONTENT="${TB_BURROW_CONTENT}" BURROW_TEST_SHADER_DIRECTORY="${PROJECT_BINARY_DIR}/bin")
     # The game runs for a few frames, drawing the room in a window where
@@ -602,6 +600,14 @@ if(TARGET badger-demo)
             "$<TARGET_FILE:badger-demo>")
     set_tests_properties(demo.the_host_plays_every_demo_and_returns PROPERTIES
         SKIP_RETURN_CODE 77)
+    # Burrow's game through the host: played, paused, resumed, returned
+    # from and played again; skipped where there is no display.
+    if(TARGET burrow_game)
+        add_test(NAME demo.burrow_plays_through_the_host
+            COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_burrow_test.py"
+                "$<TARGET_FILE:badger-demo>")
+        set_tests_properties(demo.burrow_plays_through_the_host PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
 endif()
 
 add_executable(tb_static_tests consumers/static/main.c)

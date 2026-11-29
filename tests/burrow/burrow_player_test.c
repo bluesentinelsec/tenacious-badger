@@ -152,6 +152,25 @@ TB_TEST(burrow_player, sensitivity_scales_and_inverting_flips_the_vertical)
     TB_TEST_EXPECT_FLOAT_NEAR(player.pitch, 20.0f * BURROW_LOOK_RADIANS, NEAR);
 }
 
+/* The executable and badger-demo's Burrow both look as the mouse's settings
+ * say, read at each event, so that the options menu's changes apply at
+ * once. */
+TB_TEST(burrow_player, the_look_follows_the_mouse_settings)
+{
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+
+    tb_engine_settings_add(settings, NULL, &engine);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.controls.mouse_sensitivity, 2.5), ==,
+                         TB_SETTING_OK);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_boolean(engine.controls.mouse_invert_y, true), ==,
+                         TB_SETTING_OK);
+    const burrow_look_options look = burrow_look_from_settings(&engine);
+    TB_TEST_EXPECT_FLOAT_NEAR(look.sensitivity, 2.5f, NEAR);
+    TB_TEST_EXPECT(look.invert_y);
+    tb_settings_destroy(settings);
+}
+
 TB_TEST(burrow_player, looking_far_holds_the_pitch_and_wraps_the_yaw)
 {
     burrow_player player = burrow_player_spawn((tb_vec3){0}, 0.0f);

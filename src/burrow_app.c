@@ -1,9 +1,10 @@
-/* Burrow's game: a window as the settings describe it, a renderer on it,
- * the menus, and the game loop, which flies the player through the graybox
- * room at its fixed ticks and draws the room, the HUD, and the menus
- * between them. Without a window the same loop runs the player, and draws
- * nothing. */
-#include "burrow_game.h"
+/* Burrow's application: a window as the settings describe it, a renderer on
+ * it, the menus, and the game loop, which flies the player through the
+ * graybox room at its fixed ticks and draws the room, the HUD, and the
+ * menus between them. Without a window the same loop runs the player, and
+ * draws nothing. The game itself, which badger-demo also plays, is the
+ * burrow_game library's. */
+#include "burrow_app.h"
 
 #include "burrow_controls.h"
 #include "burrow_hud.h"
@@ -179,9 +180,7 @@ static bool burrow_menus_take(burrow_game *game, const tb_window_event *event, b
 static bool burrow_event(void *context, const tb_window_event *event)
 {
     burrow_game *const game = context;
-    const burrow_look_options look = {
-        .sensitivity = (float)tb_setting_number(game->engine->controls.mouse_sensitivity),
-        .invert_y = tb_setting_boolean(game->engine->controls.mouse_invert_y)};
+    const burrow_look_options look = burrow_look_from_settings(game->engine);
     burrow_mouse_request request = BURROW_MOUSE_KEEP;
     bool taken = false;
 

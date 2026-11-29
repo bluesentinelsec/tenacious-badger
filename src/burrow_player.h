@@ -17,6 +17,7 @@
 #ifndef BURROW_PLAYER_H
 #define BURROW_PLAYER_H
 
+#include "badger/engine_settings.h"
 #include "badger/math.h"
 #include "badger/window.h"
 
@@ -63,6 +64,11 @@ typedef struct burrow_look_options
     float sensitivity; /* 1 turns BURROW_LOOK_RADIANS a unit. */
     bool invert_y;     /* Moving the mouse forward looks down. */
 } burrow_look_options;
+
+/* The mouse's look as the player set it: `controls.mouse.sensitivity` and
+ * `controls.mouse.invert_y`, read each time, so that a change applies at
+ * the next event. Burrow's executable and badger-demo's Burrow look alike. */
+burrow_look_options burrow_look_from_settings(const tb_engine_settings *engine);
 
 /* The player. Start from burrow_player_spawn(). */
 typedef struct burrow_player
