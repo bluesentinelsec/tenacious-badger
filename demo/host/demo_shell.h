@@ -16,6 +16,7 @@
 #define DEMO_SHELL_H
 
 #include "demo.h"
+#include "demo_rows.h"
 
 #include "badger/gui.h"
 #include "badger/viewport.h"
@@ -68,6 +69,8 @@ typedef struct demo_shell_options
     size_t display_count;
     const demo_entry *entries; /* The demos, in the order shown. */
     size_t entry_count;
+    const char *const *categories; /* The top-level categories, in order. */
+    size_t category_count;
     demo_shell_callbacks callbacks;
     bool watch; /* Load the files again as they change. */
     bool trace; /* Write each screen and choice to standard output. */
@@ -110,5 +113,12 @@ tb_cursor demo_shell_cursor(const demo_shell *shell);
 tb_gui *demo_shell_gui(demo_shell *shell);
 
 const char *demo_screen_name(demo_screen screen);
+
+/* Show the controls' hints at the home screen's foot, as the player's
+ * device names them. */
+void demo_shell_set_hints(demo_shell *shell, const char *hints);
+
+/* The home screen's rows, for tests. */
+const demo_rows *demo_shell_rows(const demo_shell *shell);
 
 #endif

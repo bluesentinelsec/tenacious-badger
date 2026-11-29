@@ -575,7 +575,7 @@ if(TARGET badger-demo)
     # badger-demo's director, shell and input, built from its sources; the
     # shell from the files the host ships.
     tb_add_tests(tb_demo_tests
-        SOURCES demo/demo_director_test.c demo/demo_shell_test.c
+        SOURCES demo/demo_director_test.c demo/demo_rows_test.c demo/demo_shell_test.c
         LIBRARIES TenaciousBadger::badger)
     target_sources(tb_demo_tests PRIVATE ${TB_DEMO_HOST_SOURCES})
     target_include_directories(tb_demo_tests PRIVATE "${TB_DEMO_HOST_DIRECTORY}")
@@ -583,7 +583,7 @@ if(TARGET badger-demo)
         DEMO_TEST_CONTENT="${TB_DEMO_CONTENT}" DEMO_TEST_OPTIONS="${TB_DEMO_OPTIONS}")
     add_test(NAME demo.lists_its_demos COMMAND badger-demo list)
     set_tests_properties(demo.lists_its_demos PROPERTIES PASS_REGULAR_EXPRESSION
-        "spinning_shapes +Rendering/Lighting")
+        "spinning_shapes +3D Rendering/Lighting")
     add_test(NAME demo.a_demo_not_registered_is_refused
         COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger-demo>"
             "-DTB_ARGUMENT=--demo=nope" "-DTB_STATUS=2" "-DTB_EXPECTED=no demo is named nope"

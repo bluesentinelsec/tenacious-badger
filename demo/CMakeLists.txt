@@ -10,12 +10,14 @@
 
 # The host's sources, apart from its main, which its tests build too.
 set(TB_DEMO_HOST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_cards.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_context.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_director.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_fade.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_home.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_host.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_input.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_rows.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_shell.c"
     CACHE INTERNAL "badger-demo's sources that its tests build")
 set(TB_DEMO_HOST_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/host" CACHE INTERNAL "badger-demo's headers")
@@ -27,6 +29,12 @@ set(TB_DEMO_OPTIONS "${PROJECT_SOURCE_DIR}/resources/burrow"
     CACHE INTERNAL "The options menu's content, under Content/UI/")
 
 set_property(GLOBAL PROPERTY TB_DEMO_NAMES "")
+
+# The top-level categories, in the order the home screen shows their rows.
+# A demo's CATEGORY begins with one of them; a category with no demo shows
+# no row.
+set(TB_DEMO_CATEGORIES "3D Rendering" "2D Rendering" "Input Devices" "Audio" "GUI" "Games" "Misc"
+    CACHE INTERNAL "badger-demo's top-level categories, in order")
 
 # Register a demo: its name, a word; its title; its category, nested by '/';
 # a sentence or two of what it shows; the backends it draws with, by
@@ -45,6 +53,17 @@ function(badger_demo_add)
             message(FATAL_ERROR "badger_demo_add(${DEMO_NAME}): ${required} is required")
         endif()
     endforeach()
+    string(FIND "${DEMO_CATEGORY}" "/" slash)
+    if(slash EQUAL -1)
+        set(top "${DEMO_CATEGORY}")
+    else()
+        string(SUBSTRING "${DEMO_CATEGORY}" 0 ${slash} top)
+    endif()
+    if(NOT top IN_LIST TB_DEMO_CATEGORIES)
+        list(JOIN TB_DEMO_CATEGORIES ", " known)
+        message(FATAL_ERROR "badger_demo_add(${DEMO_NAME}): CATEGORY \"${DEMO_CATEGORY}\" must "
+            "begin with a top-level category: ${known}")
+    endif()
     get_property(names GLOBAL PROPERTY TB_DEMO_NAMES)
     if(DEMO_NAME IN_LIST names)
         message(FATAL_ERROR "badger_demo_add: two demos are named ${DEMO_NAME}")
@@ -106,6 +125,12 @@ foreach(name IN LISTS demo_names)
     endif()
 endforeach()
 list(LENGTH demo_names demo_count)
+set(demo_category_rows "")
+foreach(category IN LISTS TB_DEMO_CATEGORIES)
+    tb_demo_c_string("${category}" category)
+    string(APPEND demo_category_rows "    \"${category}\",\n")
+endforeach()
+list(LENGTH TB_DEMO_CATEGORIES demo_category_count)
 set(demo_registry_source "${CMAKE_CURRENT_BINARY_DIR}/demo_registry.c")
 file(CONFIGURE OUTPUT "${demo_registry_source}" CONTENT
 "/* The demos the build registered, written by demo/CMakeLists.txt from each
@@ -119,6 +144,11 @@ const demo_entry demo_registry[] = {
 };
 
 const size_t demo_registry_count = @demo_count@;
+
+const char *const demo_categories[] = {
+@demo_category_rows@};
+
+const size_t demo_category_count = @demo_category_count@;
 " @ONLY)
 
 add_executable(badger-demo "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_main.c" ${TB_DEMO_HOST_SOURCES}

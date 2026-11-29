@@ -162,6 +162,8 @@ static int demo_run(const tb_cli_outcome *outcome, void *context)
                                            .player_path = player_path,
                                            .entries = demo_registry,
                                            .entry_count = demo_registry_count,
+                                           .categories = demo_categories,
+                                           .category_count = demo_category_count,
                                            .start = demo_start,
                                            .navigate = demo_navigation,
                                            .capture = demo_capture,
