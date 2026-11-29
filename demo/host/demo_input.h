@@ -1,23 +1,22 @@
-/* The host's input, in one place: the keys and gamepad buttons that move
- * through its screens and pause a scene, turned into actions. A scene's
- * own input it reads itself, from its events and the gamepads.
- *
- * This is the adapter between the host and the engine's input. Until the
- * game loop gathers input and the GUI navigates by the `ui_*` actions
- * (#441), it reads the window's events and polls the gamepads itself;
- * moving onto those actions changes this file alone.
+/* The host's input, in one place: the game loop's input and its `ui`
+ * actions (docs/input.md), which the shell's GUI navigates by, gamepads
+ * and keyboard alike; `ui_menu` from a gamepad's Start, which pauses a
+ * scene and resumes it; Escape, which reaches the host as a window event;
+ * and the hints of the controls, in the prompts of the device the player
+ * last used. A scene's own input it reads itself, from its events and the
+ * gamepads.
  *
  * Threading: stage-owned, on the thread that runs the game loop. */
 #ifndef DEMO_INPUT_H
 #define DEMO_INPUT_H
 
-#include "badger/gamepad.h"
+#include "badger/game_loop.h"
 #include "badger/gui.h"
+#include "badger/input.h"
 #include "badger/window.h"
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
 
 /* What the player asks of the host: a GUI's navigation, or the menu. */
 typedef enum demo_action
@@ -33,48 +32,45 @@ typedef struct demo_input_action
     tb_gui_nav nav;
 } demo_input_action;
 
-/* The most actions one poll gives. */
-#define DEMO_INPUT_MOST_ACTIONS 16u
-
+/* The host's hold on the loop's input. Zero is detached. */
 typedef struct demo_input
 {
-    tb_gamepad_system *gamepads;              /* NULL for none. */
-    uint32_t buttons[TB_GAMEPAD_SLOT_COUNT];  /* Down at the last poll. */
-    uint32_t virtuals[TB_GAMEPAD_SLOT_COUNT]; /* The sticks' buttons, likewise. */
-    tb_gui_nav held;                          /* The direction held, for repeating it. */
-    /* The player last used a gamepad, of this family; else the keyboard
-     * and mouse. */
-    bool gamepad;
-    tb_gamepad_family family;
-    double held_seconds; /* How long until it repeats. */
+    tb_game_loop *loop;      /* NULL while detached. */
+    tb_input_player *player; /* The first player, whose actions the host reads. */
+    tb_input_context ui;     /* The `ui` context. */
+    tb_input_binding menu;   /* `ui_menu`'s callback. */
+    tb_gui *gui;             /* The GUI navigating by the actions. */
+    bool menu_pressed;       /* A gamepad's `ui_menu` since the last take. */
 } demo_input;
 
-/* Start reading. `gamepads` is borrowed; NULL for none. */
-void demo_input_init(demo_input *input, tb_gamepad_system *gamepads);
+/* Read the loop's input: the GUI navigates by the first player's `ui`
+ * actions, and a gamepad's `ui_menu` is noted for demo_input_take_menu().
+ * A loop without an input leaves both as they are. */
+void demo_input_attach(demo_input *input, tb_game_loop *loop, tb_gui *gui);
+
+/* Let go of the loop's input, before the loop or the GUI is destroyed. */
+void demo_input_detach(demo_input *input);
+
+/* Whether a gamepad asked for the menu since the last call. The keyboard's
+ * Escape, which also drives `ui_menu`, comes as a window event, which the
+ * host and the GUI take as they always have. */
+bool demo_input_take_menu(demo_input *input);
 
 /* Whether a window event is the menu: Escape pressed. */
 bool demo_input_is_menu_event(const tb_window_event *event);
-
-/* Read the gamepads, once a frame after they were polled: their presses as
- * actions, and a direction held repeating. Returns how many. */
-size_t demo_input_poll(demo_input *input, double seconds,
-                       demo_input_action actions[DEMO_INPUT_MOST_ACTIONS]);
-
-/* Note a window event: a key or the mouse makes the keyboard the
- * player's device, for the hints. */
-void demo_input_note_event(demo_input *input, const tb_window_event *event);
 
 /* Bytes of the hints. */
 #define DEMO_INPUT_HINTS_CAPACITY 256u
 
 /* The home screen's hints of the controls, in the prompts of the device the
- * player last used: "Enter Play   Arrows Move   Escape Exit", or a
- * gamepad family's buttons. */
+ * player last used: "Enter  Play  ...", or a gamepad family's buttons, as
+ * the loop names them (tb_game_loop_action_prompt()). Detached, the
+ * keyboard's. */
 void demo_input_hints(const demo_input *input, char hints[DEMO_INPUT_HINTS_CAPACITY]);
 
 /* The action a word names, as a test's script writes it: the GUI's ("up",
- * "accept", "back", "tab_next", ...), "menu", or "wait" for none. False for
- * any other word. */
+ * "accept", "back", "tab_next", "page_up", ...), "menu", or "wait" for
+ * none. False for any other word. */
 bool demo_input_named(const char *word, demo_input_action *action);
 
 #endif

@@ -203,14 +203,21 @@ configuration directory. The host's defaults design its screens at 1920 by
 
 ## Input
 
-`demo/host/demo_input.c` is the one file between the host and the engine's
-input: Escape and a gamepad's Start are the menu; a gamepad's d-pad, left
-stick, A, B and shoulders navigate the shell, a held direction repeating as a
-key does; keys and the mouse go to the GUI as window events. Once the game
-loop gathers input and the GUI navigates by the `ui_*` actions (#441), the
-host moves onto them by changing this file.
+The host reads the game loop's input ([input](input.md)), in one file,
+`demo/host/demo_input.c`:
 
-A scene reads its own input from its `event` function and the gamepads.
+- The shell's GUI navigates by the first player's `ui` actions
+  (`tb_gui_use_input()`): a gamepad's d-pad, left stick, A, B, shoulders and
+  triggers, a held direction repeating; keys and the mouse reach the GUI as
+  window events, by the player's bindings of the `ui` context.
+- `ui_menu` from a gamepad, Start, pauses the scene that plays and resumes
+  it; Escape, which drives `ui_menu` too, comes as a window event, and is
+  taken once.
+- The hint bar names the controls as `tb_game_loop_action_prompt()` names
+  them for the device the player last used.
+
+The loop opens the gamepads; a scene reads them through `demo_gamepads()`,
+and its own input from its `event` function.
 
 ## Testing
 
