@@ -45,7 +45,9 @@ static void check_manifest(tb_shader_target target, const char *library_name)
     {
         const tb_shader_manifest_entry *const entry = &manifest.entries[i];
         if (target == TB_SHADER_TARGET_GLSL && entry->stage == TB_SHADER_STAGE_COMPUTE)
+        {
             continue;
+        }
         count++;
         TB_TEST_CONTEXT("%s %s", entry->path, entry->entry_point);
         tb_shader_compile_request request = {.source = {.path = entry->path,
@@ -78,7 +80,9 @@ static void check_manifest(tb_shader_target target, const char *library_name)
         }
     }
     if (library)
+    {
         TB_TEST_EXPECT_UINT(tb_shader_library_count(library), ==, count);
+    }
     tb_shader_library_close(library);
     tb_fs_buffer_free(&bytes);
     tb_fs_buffer_free(&manifest_text);

@@ -154,17 +154,23 @@ static void burrow_menus_apply(burrow_menus *menus)
 static tb_rhi_backend burrow_next_renderer(const burrow_menus *menus)
 {
     if (!menus->options.renderer)
+    {
         return TB_RHI_BACKEND_NULL;
+    }
     tb_rhi_device_info info = {0};
     tb_rhi_device_info_of(tb_renderer_device(menus->options.renderer), &info);
     if (info.backend == TB_RHI_BACKEND_NULL)
+    {
         return TB_RHI_BACKEND_NULL;
+    }
     for (unsigned step = 1; step < TB_RHI_BACKEND_COUNT; step++)
     {
         const tb_rhi_backend next =
             (tb_rhi_backend)(((unsigned)info.backend + step) % TB_RHI_BACKEND_COUNT);
         if (next != TB_RHI_BACKEND_NULL && tb_rhi_backend_implemented(next))
+        {
             return next;
+        }
     }
     return TB_RHI_BACKEND_NULL;
 }
@@ -173,7 +179,9 @@ static void burrow_renderer_button(burrow_menus *menus, tb_widget screen)
 {
     const tb_widget button = tb_widget_find(screen, "panel/tabs/graphics/switch_renderer");
     if (!tb_widget_alive(button))
+    {
         return;
+    }
     const tb_rhi_backend next = burrow_next_renderer(menus);
     tb_widget_set_visible(button, next != TB_RHI_BACKEND_NULL);
     if (next != TB_RHI_BACKEND_NULL)
@@ -192,7 +200,9 @@ static void burrow_menus_switch_renderer(const tb_gui_event *event, void *user)
     tb_engine_settings_device_options(menus->options.engine, &options);
     options.backend = burrow_next_renderer(menus);
     if (options.backend == TB_RHI_BACKEND_NULL)
+    {
         return;
+    }
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     if (tb_renderer_switch_device(menus->options.renderer, &options, menus->options.content,
                                   &error) != TB_RHI_OK)
@@ -422,7 +432,9 @@ static void burrow_menus_prepare(burrow_menus *menus, burrow_screen screen, tb_w
     }
     burrow_menus_name_displays(menus, widget);
     if (screen == BURROW_SCREEN_OPTIONS)
+    {
         burrow_renderer_button(menus, widget);
+    }
     menus->pending_shown = false;
     tb_widget_set_visible(widget, screen == menus->menu.screen);
 }

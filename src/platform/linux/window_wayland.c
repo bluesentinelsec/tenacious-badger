@@ -1721,10 +1721,14 @@ static void tb_wl_present(tb_window *window)
     }
     tb_window_resized(window, pixel_width, pixel_height, (double)scale);
     if (record->rendering)
+    {
         return;
+    }
     tb_wl_proxy *const buffer = tb_wl_black_buffer(window, pixel_width, pixel_height);
     if (!buffer)
+    {
         return;
+    }
     (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_ATTACH, NULL, version, 0, buffer,
                                    0, 0);
     (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_DAMAGE, NULL, version, 0, 0, 0,
