@@ -138,9 +138,9 @@ typedef struct script_fixture
 static script_fixture script_start(struct tb_log *log, const tb_allocator *allocator)
 {
     script_fixture fixture = {tb_vfs_create(NULL), NULL};
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(fixture.vfs, "", 0,
-                                      (tb_vfs_source){&script_functions, (void *)&game}, 0),
-                         ==, TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(fixture.vfs, "", 0, (tb_vfs_source){&script_functions, (void *)&game}, 0), ==,
+        TB_VFS_OK);
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = fixture.vfs;
     config.root = "Game/scripts";
@@ -226,8 +226,7 @@ TB_TEST(script, a_syntax_error_names_its_file_and_line)
     TB_TEST_EXPECT_INT(error->line, >=, 2);
     TB_TEST_EXPECT(error->message[0] != '\0');
     /* Required by a script, it raises SyntaxError there, with the place. */
-    TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "requires_broken"), ==,
-                        TB_SCRIPT_RAISED);
+    TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "requires_broken"), ==, TB_SCRIPT_RAISED);
     TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->class_name, ==, "SyntaxError");
     TB_TEST_EXPECT(tb_str_starts_with(tb_script_last_error(fixture.script)->message,
                                       "Game/scripts/broken.rb:"));
@@ -263,7 +262,8 @@ TB_TEST(script, a_missing_or_invalid_script_is_refused)
     script_fixture fixture = script_start(NULL, NULL);
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "nowhere"), ==, TB_SCRIPT_NOT_FOUND);
     TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->class_name, ==, "LoadError");
-    TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->file, ==, "Game/scripts/nowhere.rb");
+    TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->file, ==,
+                          "Game/scripts/nowhere.rb");
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "requires_missing"), ==, TB_SCRIPT_OK);
     script_expect(fixture.script, "raise unless $load_error.include?('Game/scripts/nowhere.rb')");
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "../../../outside"), ==,
@@ -277,8 +277,8 @@ TB_TEST(script, evaluated_source_is_named_in_its_errors)
 {
     script_fixture fixture = script_start(NULL, NULL);
     static const char source[] = "\n\nraise ArgumentError, 'from the console'";
-    TB_TEST_EXPECT_UINT(tb_script_eval(fixture.script, "(console)", source, sizeof(source) - 1),
-                        ==, TB_SCRIPT_RAISED);
+    TB_TEST_EXPECT_UINT(tb_script_eval(fixture.script, "(console)", source, sizeof(source) - 1), ==,
+                        TB_SCRIPT_RAISED);
     const tb_script_error *error = tb_script_last_error(fixture.script);
     TB_TEST_EXPECT_STRING(error->class_name, ==, "ArgumentError");
     TB_TEST_EXPECT_STRING(error->message, ==, "from the console");
@@ -305,7 +305,7 @@ TB_TEST(script, scripts_reach_nothing_outside_the_engine)
     script_expect(fixture.script, "raise 'open' if respond_to?(:open, true)");
     script_expect(fixture.script, "raise 'eval' if respond_to?(:eval, true)");
     script_expect(fixture.script, "raise 'exit' if respond_to?(:exit, true)");
-    script_expect(fixture.script, "begin; `ls`; raise 'backtick'; rescue NoMethodError; end");
+    script_expect(fixture.script, "begin; `ls`; raise 'backtick'; rescue NotImplementedError; end");
     script_expect(fixture.script, "raise 'ENV' if Object.const_defined?(:ENV)");
     script_stop(&fixture);
 }
@@ -373,8 +373,8 @@ typedef struct script_counting
     size_t refuse_after;
 } script_counting;
 
-static void *script_counting_function(void *context, void *memory, size_t old_size,
-                                      size_t new_size, size_t alignment)
+static void *script_counting_function(void *context, void *memory, size_t old_size, size_t new_size,
+                                      size_t alignment)
 {
     script_counting *counting = context;
     tb_allocator heap = tb_allocator_heap();

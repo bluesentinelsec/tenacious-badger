@@ -17,6 +17,7 @@
 #include <mruby/debug.h>
 #include <mruby/error.h>
 #include <mruby/internal.h>
+#include <mruby/presym.h>
 #include <mruby/proc.h>
 #include <mruby/string.h>
 #include <mruby/variable.h>
@@ -177,12 +178,9 @@ static tb_script_result tb_script_fail(tb_script *script, tb_script_result resul
     script->error_message = tb_script_copy(script, message, tb_str_length(message));
     script->error_file = tb_script_copy(script, file, tb_str_length(file));
     script->error_backtrace = tb_script_copy(script, backtrace, tb_str_length(backtrace));
-    script->error = (tb_script_error){result,
-                                      script->error_class,
-                                      script->error_message,
-                                      script->error_file,
-                                      line,
-                                      script->error_backtrace};
+    script->error =
+        (tb_script_error){result, script->error_class,    script->error_message, script->error_file,
+                          line,   script->error_backtrace};
     return result;
 }
 
@@ -225,7 +223,8 @@ typedef struct tb_script_exception_text
 static mrb_value tb_script_describe_exception(mrb_state *mrb, void *userdata)
 {
     tb_script_exception_text *text = userdata;
-    text->message = mrb_obj_as_string(mrb, mrb_funcall_id(mrb, text->exception, MRB_SYM(message), 0));
+    text->message =
+        mrb_obj_as_string(mrb, mrb_funcall_id(mrb, text->exception, MRB_SYM(message), 0));
     text->backtrace = mrb_exc_backtrace(mrb, text->exception);
     return mrb_nil_value();
 }
@@ -268,12 +267,13 @@ static tb_script_result tb_script_fail_raised(tb_script *script)
     {
         mrb_value first = RARRAY_PTR(lines)[0];
         size_t file_length = 0;
-        tb_script_frame_position(RSTRING_PTR(first), (size_t)RSTRING_LEN(first), &file_length, &line);
+        tb_script_frame_position(RSTRING_PTR(first), (size_t)RSTRING_LEN(first), &file_length,
+                                 &line);
         file = tb_script_copy(script, RSTRING_PTR(first), file_length);
     }
-    tb_script_result result = tb_script_fail(script, nomemory ? TB_SCRIPT_NO_MEMORY : TB_SCRIPT_RAISED,
-                                             class_name, message, file == NULL ? "" : file, line,
-                                             mrb_string_cstr(mrb, joined));
+    tb_script_result result =
+        tb_script_fail(script, nomemory ? TB_SCRIPT_NO_MEMORY : TB_SCRIPT_RAISED, class_name,
+                       message, file == NULL ? "" : file, line, mrb_string_cstr(mrb, joined));
     tb_script_release_text(script, &file);
     mrb_gc_arena_restore(mrb, arena);
     return result;
@@ -385,7 +385,7 @@ static char *tb_script_resolve(tb_script *script, const char *directory, const c
  * RAISED and SYNTAX_ERROR inside a script, `raise_in_script` re-raises it as
  * an exception for the script that required it to see. */
 static tb_script_result tb_script_run(tb_script *script, const char *name, const char *source,
-                                      size_t length)
+                                      size_t length, bool from_ruby)
 {
     mrb_state *mrb = script->mrb;
     int arena = mrb_gc_arena_save(mrb);
@@ -411,7 +411,9 @@ static tb_script_result tb_script_run(tb_script *script, const char *name, const
     (void)mrb_load_exec(mrb, parser, context);
     if (mrb->exc != NULL)
     {
-        result = tb_script_fail_raised(script);
+        /* Required by a script, the exception goes on to that script,
+         * backtrace and all, and is recorded only if nothing rescues it. */
+        result = from_ruby ? TB_SCRIPT_RAISED : tb_script_fail_raised(script);
     }
 cleanup:
     mrb_ccontext_free(mrb, context);
@@ -421,7 +423,8 @@ cleanup:
 
 /* Requires a resolved VFS name: true when it ran, false when it had run. On
  * failure, records the error and returns the result through `outcome`. */
-static bool tb_script_require_name(tb_script *script, char *name, tb_script_result *outcome)
+static bool tb_script_require_name(tb_script *script, char *name, bool from_ruby,
+                                   tb_script_result *outcome)
 {
     *outcome = TB_SCRIPT_OK;
     if (tb_script_names_find(&script->required, name) != SIZE_MAX)
@@ -451,8 +454,8 @@ static bool tb_script_require_name(tb_script *script, char *name, tb_script_resu
     tb_vfs_result read = tb_script_read(script, name, &source, &length);
     if (read != TB_VFS_OK)
     {
-        char *message = tb_fmt_string(NULL, "cannot load such file -- %s (%s)", name,
-                                      tb_vfs_result_name(read));
+        char *message =
+            tb_fmt_string(NULL, "cannot load such file -- %s (%s)", name, tb_vfs_result_name(read));
         tb_script_result result = TB_SCRIPT_INPUT_FAILED;
         if (read == TB_VFS_NOT_FOUND || read == TB_VFS_NOT_A_FILE)
         {
@@ -468,7 +471,7 @@ static bool tb_script_require_name(tb_script *script, char *name, tb_script_resu
         return false;
     }
     tb_script_names_push(script, &script->requiring, name);
-    *outcome = tb_script_run(script, name, source, length);
+    *outcome = tb_script_run(script, name, source, length, from_ruby);
     tb_free(source);
     script->requiring.count -= 1;
     if (*outcome != TB_SCRIPT_OK)
@@ -523,7 +526,11 @@ static mrb_value tb_script_require_from(mrb_state *mrb, const char *directory)
                    "cannot load such file -- %s (not a name of the game's files)", requested);
     }
     tb_script_result outcome = TB_SCRIPT_OK;
-    bool ran = tb_script_require_name(script, name, &outcome);
+    bool ran = tb_script_require_name(script, name, true, &outcome);
+    if (outcome != TB_SCRIPT_OK && mrb->exc != NULL)
+    {
+        mrb_exc_raise(mrb, mrb_obj_value(mrb->exc));
+    }
     if (outcome != TB_SCRIPT_OK)
     {
         tb_script_raise_recorded(script);
@@ -586,8 +593,8 @@ static mrb_value tb_script_join_arguments(mrb_state *mrb, bool inspect, const ch
         {
             mrb_str_cat_cstr(mrb, text, separator);
         }
-        mrb_value part = inspect ? mrb_inspect(mrb, values[index])
-                                 : mrb_obj_as_string(mrb, values[index]);
+        mrb_value part =
+            inspect ? mrb_inspect(mrb, values[index]) : mrb_obj_as_string(mrb, values[index]);
         mrb_str_cat_str(mrb, text, part);
     }
     return text;
@@ -659,6 +666,9 @@ static void tb_script_define(mrb_state *mrb)
     mrb_define_method(mrb, kernel, "print", tb_script_m_print, MRB_ARGS_ANY());
     mrb_define_method(mrb, kernel, "puts", tb_script_m_puts, MRB_ARGS_ANY());
     mrb_define_method(mrb, kernel, "p", tb_script_m_p, MRB_ARGS_ANY());
+    /* Ruby's error for a file that cannot be required, which mruby's core
+     * leaves to the gem that requires. */
+    mrb_define_class(mrb, "LoadError", mrb_class_get(mrb, "ScriptError"));
     struct RClass *badger = mrb_define_module(mrb, "Badger");
     mrb_define_module_function(mrb, badger, "log", tb_script_badger_log, MRB_ARGS_ANY());
     mrb_define_module_function(mrb, badger, "warn", tb_script_badger_warn, MRB_ARGS_ANY());
@@ -690,8 +700,8 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     const char *root = config->root == NULL ? "" : config->root;
     made->root = tb_script_copy(made, root, tb_str_length(root));
     tb_script_clear_error(made);
-    made->mrb = made->custom_allocator ? mrb_open_allocf(tb_script_allocf, &made->allocator)
-                                       : mrb_open();
+    made->mrb =
+        made->custom_allocator ? mrb_open_allocf(tb_script_allocf, &made->allocator) : mrb_open();
     if (made->mrb == NULL)
     {
         tb_script_destroy(made);
@@ -732,7 +742,7 @@ tb_script_result tb_script_require(tb_script *script, const char *name)
                               "not a name of the game's files", name, 0, "");
     }
     tb_script_result outcome = TB_SCRIPT_OK;
-    (void)tb_script_require_name(script, resolved, &outcome);
+    (void)tb_script_require_name(script, resolved, false, &outcome);
     return outcome;
 }
 
@@ -741,7 +751,7 @@ tb_script_result tb_script_eval(tb_script *script, const char *name, const char 
 {
     TB_ASSERT(script != NULL && name != NULL && (source != NULL || length == 0));
     tb_script_clear_error(script);
-    return tb_script_run(script, name, source == NULL ? "" : source, length);
+    return tb_script_run(script, name, source == NULL ? "" : source, length, false);
 }
 
 const tb_script_error *tb_script_last_error(const tb_script *script)

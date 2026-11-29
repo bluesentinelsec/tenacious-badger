@@ -61,9 +61,9 @@ struct tb_log;
 /** @brief What a call did, or why not. */
 typedef enum tb_script_result
 {
-    TB_SCRIPT_OK,          /**< Success. */
-    TB_SCRIPT_INVALID,     /**< A required argument is missing, or a name is not a script's. */
-    TB_SCRIPT_NOT_FOUND,   /**< No file of the VFS has the name. */
+    TB_SCRIPT_OK,           /**< Success. */
+    TB_SCRIPT_INVALID,      /**< A required argument is missing, or a name is not a script's. */
+    TB_SCRIPT_NOT_FOUND,    /**< No file of the VFS has the name. */
     TB_SCRIPT_INPUT_FAILED, /**< The VFS could not read the file. */
     TB_SCRIPT_SYNTAX_ERROR, /**< The source is not valid Ruby; the error says where. */
     TB_SCRIPT_RAISED,       /**< The script raised an exception it did not rescue. */

@@ -230,6 +230,7 @@ set(TB_TEST_CASE_SOURCES
     shader/shader_manifest_test.c
     shader/shader_preprocess_test.c
     vfs/vfs_test.c
+    script/script_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c
     framework/selftest/pattern_test.c
