@@ -60,9 +60,12 @@ jobs:
         run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
       - name: Build
         run: cmake --build build/ci --config ${{ matrix.build_type }} --parallel
-      - name: Install pinned Mesa and verify Windows OpenGL triangle readback
+      - name: Install pinned Mesa and verify Windows OpenGL and Vulkan triangle readback
         if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
         run: ./.github/scripts/windows-gl-driver.ps1 -Build build/ci
+      - name: Install Mesa's lavapipe and verify Linux Vulkan triangle readback
+        if: matrix.platform == 'Linux'
+        run: bash .github/scripts/linux-vulkan-driver.sh build/ci
       - name: Test shared library, consumer, and native adapter
         run: ctest --test-dir build/ci -C ${{ matrix.build_type }} --output-on-failure --no-tests=error --timeout 300
       - name: Install the dynamic/static SDK and public headers
@@ -325,6 +328,9 @@ jobs:
       - name: Start an X server and a Wayland compositor for the window tests
         if: matrix.platform == 'Linux'
         run: bash .github/scripts/linux-render-displays.sh
+      - name: Install Mesa's lavapipe for the Vulkan cases
+        if: matrix.platform == 'Linux'
+        run: bash .github/scripts/linux-vulkan-driver.sh
       - name: Run every test
         run: ctest --test-dir build/coverage --output-on-failure --timeout 120 --no-tests=error
       - name: Require 80 percent of the lines of every engine source to be run
@@ -346,7 +352,7 @@ jobs:
           persist-credentials: false
       - run: cmake -S . -B build/coverage -DTB_BUILD_BENCHMARKS=OFF -DTB_WINDOWS_SELF_SIGN=OFF
       - run: cmake --build build/coverage --config Debug --parallel
-      - name: Install pinned Mesa and verify Windows OpenGL triangle readback
+      - name: Install pinned Mesa and verify Windows OpenGL and Vulkan triangle readback
         run: ./.github/scripts/windows-gl-driver.ps1 -Build build/coverage
       # MSVC has no coverage flag. The collector that ships with Visual Studio
       # watches the tests as they run and needs nothing from the build. It
