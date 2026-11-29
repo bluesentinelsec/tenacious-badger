@@ -244,6 +244,12 @@ whole window sizes reach at display scales of 100%, 125%, 150%, 200% and
 the units of a light, read single pixels instead, through
 `tests/render/display_color.h`, which repeats the output transform.
 
+The same cases run on D3D11 on WARP and on OpenGL against the same golden
+images and tolerances. OpenGL draws on whatever driver is installed: Mesa's
+llvmpipe in the Windows Release and coverage jobs, the vendor's driver on a
+desktop. Without an OpenGL 4.1 core driver, as on the hosted Debug runner,
+those cases skip.
+
 ### How cases are found
 
 When a test executable builds, a CMake script scans its `SOURCES` for

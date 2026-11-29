@@ -74,16 +74,26 @@ static tb_shader_stage tb_renderer_stage(tb_rhi_stage stage)
     return TB_SHADER_STAGE_COMPUTE;
 }
 
-/* Load a renderer shader from the library or cache, or compile it for the device. */
-tb_rhi_result tb_renderer_shader(tb_renderer *renderer, const char *path, const char *source,
-                                 const char *entry, tb_rhi_stage stage, tb_rhi_shader *shader,
-                                 tb_rhi_error *error)
+/* Where a shader for a device comes from: a renderer's sources, or a
+ * destination library alone while a switch stages resources. */
+typedef struct tb_renderer_shader_origin
+{
+    tb_rhi_device *device;
+    tb_rhi_backend backend;
+    struct tb_dxc *dxc;
+    struct tb_d3dcompiler *d3dcompiler;
+    tb_shader_lookup lookup;
+} tb_renderer_shader_origin;
+
+static tb_rhi_result tb_renderer_shader_from(const tb_renderer_shader_origin *sources,
+                                             const char *path, const char *source,
+                                             const char *entry, tb_rhi_stage stage,
+                                             tb_rhi_shader *shader, tb_rhi_error *error)
 {
     const tb_shader_loader engine = tb_shader_engine_loader();
     tb_shader_file file = {path, source, 0};
     tb_shader_compile_request request = {0};
     tb_shader_compiled compiled = {0};
-    tb_shader_lookup lookup = {0};
     tb_shader_key key = {0};
     tb_shader_origin origin = TB_SHADER_ORIGIN_COMPILE;
     tb_arena *const arena = tb_arena_create(0);
@@ -99,13 +109,10 @@ tb_rhi_result tb_renderer_shader(tb_renderer *renderer, const char *path, const 
     }
     request.entry_point = entry;
     request.stage = tb_renderer_stage(stage);
-    request.target = tb_rhi_backend_shader_target(renderer->info.backend);
-    request.dxc = renderer->dxc;
-    request.d3dcompiler = renderer->d3dcompiler;
-    lookup.library = renderer->shader_library;
-    lookup.cache = renderer->shader_cache;
-    lookup.library_only = renderer->shader_library_only;
-    if (tb_shader_compile_cached(&request, &lookup, arena, &compiled, &key, &origin) !=
+    request.target = tb_rhi_backend_shader_target(sources->backend);
+    request.dxc = sources->dxc;
+    request.d3dcompiler = sources->d3dcompiler;
+    if (tb_shader_compile_cached(&request, &sources->lookup, arena, &compiled, &key, &origin) !=
         TB_SHADER_OK)
     {
         char line[TB_RHI_MESSAGE_CAPACITY] = {0};
@@ -123,11 +130,40 @@ tb_rhi_result tb_renderer_shader(tb_renderer *renderer, const char *path, const 
         compiled.code = source != NULL ? source : path;
         compiled.code_size = tb_str_length(compiled.code);
     }
-    result = tb_rhi_shader_create_compiled(renderer->device, &request, compiled.code,
+    result = tb_rhi_shader_create_compiled(sources->device, &request, compiled.code,
                                            compiled.code_size, shader, error);
 done:
     tb_arena_destroy(arena);
     return result;
+}
+
+/* Load a renderer shader from the library or cache, or compile it for the device. */
+tb_rhi_result tb_renderer_shader(tb_renderer *renderer, const char *path, const char *source,
+                                 const char *entry, tb_rhi_stage stage, tb_rhi_shader *shader,
+                                 tb_rhi_error *error)
+{
+    const tb_renderer_shader_origin sources = {
+        .device = renderer->device,
+        .backend = renderer->info.backend,
+        .dxc = renderer->dxc,
+        .d3dcompiler = renderer->d3dcompiler,
+        .lookup = {.library = renderer->shader_library,
+                   .cache = renderer->shader_cache,
+                   .library_only = renderer->shader_library_only}};
+    return tb_renderer_shader_from(&sources, path, source, entry, stage, shader, error);
+}
+
+tb_rhi_result tb_renderer_library_shader(tb_rhi_device *device, const tb_shader_library *library,
+                                         const char *path, const char *entry, tb_rhi_stage stage,
+                                         tb_rhi_shader *shader, tb_rhi_error *error)
+{
+    tb_rhi_device_info info = {0};
+    tb_rhi_device_info_of(device, &info);
+    const tb_renderer_shader_origin sources = {
+        .device = device,
+        .backend = info.backend,
+        .lookup = {.library = library, .library_only = true}};
+    return tb_renderer_shader_from(&sources, path, NULL, entry, stage, shader, error);
 }
 
 tb_rhi_result tb_renderer_pipeline(tb_renderer *renderer, const char *path, const char *source,
@@ -433,7 +469,16 @@ static tb_rhi_result stage_resources(tb_renderer *renderer, bool for_frames,
         tb_rhi_device_info info = {0};
         tb_rhi_device_info_of(target.device, &info);
         if ((info.features & TB_RHI_FEATURE_RASTER_ONLY) == 0 &&
-            renderer->mip_pipeline.generation != 0)
+            renderer->mip_pipeline.generation == 0 && library != NULL)
+        {
+            /* A raster-only source has no mip pipeline to copy. Make the
+             * destination's from its library, so that it draws the levels a
+             * device that started on its backend would. */
+            result = tb_renderer_create_library_mip_pipeline(target.device, library,
+                                                             &target.mip_pipeline, error);
+        }
+        else if ((info.features & TB_RHI_FEATURE_RASTER_ONLY) == 0 &&
+                 renderer->mip_pipeline.generation != 0)
         {
             if (library == NULL && info.backend == renderer->info.backend)
             {

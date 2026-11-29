@@ -40,10 +40,12 @@ tb_rhi_result tb_gl_context_bind(tb_gl_context *context, const tb_library_bindin
     return TB_RHI_OK;
 }
 
-tb_rhi_result tb_gl_context_open(struct tb_window *window, tb_gl_context **context,
+/* CGL offers no debug context: Apple's OpenGL 4.1 has no GL_KHR_debug. */
+tb_rhi_result tb_gl_context_open(struct tb_window *window, bool debug, tb_gl_context **context,
                                  tb_rhi_error *error)
 {
     (void)window;
+    (void)debug;
     TB_ASSERT(context != NULL);
     *context = NULL;
     tb_gl_context *const made = TB_NEW(tb_gl_context);

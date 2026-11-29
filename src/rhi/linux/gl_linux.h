@@ -26,6 +26,10 @@ struct tb_gl_context
     tb_window_native native;
     tb_window *attached;
     bool software;
+    bool debug; /* ask the transport for a debug context */
+    /* The version and renderer of a driver that made no 4.1 core context,
+     * for the message; empty where none was found. */
+    char offered[128];
 };
 
 bool tb_linux_egl_open(tb_gl_context *ctx);

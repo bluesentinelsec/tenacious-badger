@@ -6,13 +6,24 @@
 #include "badger/gui.h"
 #include "badger/window.h"
 
+#include "../render/golden.h"
 #include "tb_test.h"
 
 #include <math.h>
 #include <stddef.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11. */
+/* The backend the case runs on: each runs on D3D12, then on D3D11, then
+ * on OpenGL. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
+
+/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
+ * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
+ * driver skips the case. */
+static tb_rhi_adapter_preference tb_test_adapter(void)
+{
+    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
+                                                    : TB_RHI_ADAPTER_SOFTWARE;
+}
 
 /* Cells across the row. */
 #define CELLS 7
@@ -141,7 +152,7 @@ static void cells_land_on_whole_pixels_with_no_gaps_case(void)
         ==, TB_WINDOW_OK);
     options.window = window;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
+        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(window);
@@ -167,5 +178,12 @@ TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_d3d12)
 TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    cells_land_on_whole_pixels_with_no_gaps_case();
+}
+
+TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     cells_land_on_whole_pixels_with_no_gaps_case();
 }

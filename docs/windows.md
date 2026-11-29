@@ -7,7 +7,7 @@ implemented.
 
 | Platform | Windowing | How it is reached |
 | --- | --- | --- |
-| Windows | Win32, per-monitor DPI aware | user32 and gdi32, which the toolchain links by default; shcore loaded at run time |
+| Windows | Win32, per-monitor DPI aware, the process's default too | user32 and gdi32, which the toolchain links by default; shcore loaded at run time |
 | Linux and Steam Deck | Wayland where a compositor runs, else X11 | `libwayland-client.so.0`, `libX11.so.6` and `libXrandr.so.2`, loaded at run time; `libwayland-cursor.so.0`, `libxkbcommon.so.0` and `libXi.so.6` too, where they are, for the mouse and text |
 | macOS | Cocoa | `libobjc.A.dylib`, AppKit and CoreGraphics, loaded at run time |
 

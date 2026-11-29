@@ -44,6 +44,27 @@ unavailable. For driver diagnostics, `TB_OPENGL_DRIVER` accepts the absolute
 path to a standalone WGL driver. Use `--software` to exercise software
 adapters, including WARP when the game switches to Direct3D.
 
+WGL cannot choose an adapter. On a laptop with hybrid graphics, NVIDIA
+Optimus and AMD switchable graphics run OpenGL on the integrated GPU unless
+the executable exports `NvOptimusEnablement` and
+`AmdPowerXpressRequestHighPerformance`. The build links
+`src/platform/win32/gpu_preference.c`, which exports both, into each of the
+project's executables (`cmake/GpuPreference.cmake`), so OpenGL draws on the
+GPU Direct3D's high-performance adapter names. A game that consumes the SDK
+exports the same pair from its own executable; in a DLL the drivers ignore
+them.
+
+The window system makes the process per-monitor DPI aware, not only its own
+thread. A vendor driver can size its back buffer on a thread of its own, and
+a thread that saw logical pixels would have the compositor stretch every
+frame by the display scale.
+
+With validation, WGL asks for a debug context, and the driver's
+`GL_KHR_debug` messages are written to the log: errors and undefined behavior
+as errors, other high- and medium-severity reports as warnings, and
+performance notes as information. Vendor drivers report where they move a
+buffer's memory as they learn how it is used, which is not misuse.
+
 ### OpenGL on Linux
 
 Burrow selects OpenGL with `--renderer=opengl` or `auto`. It uses desktop EGL on
@@ -52,6 +73,13 @@ Wayland and X11, with GLX as the X11 fallback. For driver diagnosis set
 The adapter requests OpenGL 4.6 first, then the 4.1 raster baseline. Both run the same GLSL
 410 raster pipeline. Compute-based skinning and mip generation use their
 CPU implementations. The Linux game carries `Shaders/opengl.tbsl`.
+With validation, EGL and GLX ask for a debug context, and its
+`GL_KHR_debug` messages are logged as on Windows.
+
+A driver without a 4.1 core context is an unavailable capability. The
+Raspberry Pi 5's V3D offers desktop OpenGL 3.1 and OpenGL ES 3.1, so the
+renderer says `OpenGL: desktop GL 4.1 or later required (found 3.1 Mesa …
+on V3D 7.1.7.0)`, and the tests that need a context skip with that message.
 
 RHI clients use `tb_rhi_device_create_for_window()` to create a presenting device. The window system owns the display connection and must outlive the
 device. Offscreen devices can use surfaceless EGL. A replacement device can
@@ -86,7 +114,10 @@ renormalization. Compute pipelines are unavailable.
 
 At a frame boundary, `tb_renderer_switch_device()` opens an explicitly named
 destination, restores scene assets from their CPU descriptions, and rebuilds each
-active pipeline from the destination's cooked shader library. It releases the
+active pipeline from the destination's cooked shader library. A destination
+that makes mipmaps in a compute pass makes them so even when the source made
+them on the CPU, as OpenGL does: it loads the pass from its own library, so a
+round trip through OpenGL returns the image the game drew before. It releases the
 source swap chain only after staging succeeds. If the destination cannot attach,
 the source reacquires the window and can draw the same scene again. A successful
 switch starts fresh frame submissions, glyph uploads and temporal history.
