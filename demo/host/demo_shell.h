@@ -69,6 +69,8 @@ typedef struct demo_shell_options
     size_t display_count;
     const demo_entry *entries; /* The demos, in the order shown. */
     size_t entry_count;
+    const char *const *categories; /* The top-level categories, in order. */
+    size_t category_count;
     demo_shell_callbacks callbacks;
     bool watch; /* Load the files again as they change. */
     bool trace; /* Write each screen and choice to standard output. */

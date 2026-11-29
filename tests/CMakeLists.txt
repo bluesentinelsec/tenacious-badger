@@ -572,7 +572,7 @@ if(TARGET badger-demo)
         DEMO_TEST_CONTENT="${TB_DEMO_CONTENT}" DEMO_TEST_OPTIONS="${TB_DEMO_OPTIONS}")
     add_test(NAME demo.lists_its_demos COMMAND badger-demo list)
     set_tests_properties(demo.lists_its_demos PROPERTIES PASS_REGULAR_EXPRESSION
-        "spinning_shapes +Rendering/Lighting")
+        "spinning_shapes +3D Rendering/Lighting")
     add_test(NAME demo.a_demo_not_registered_is_refused
         COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger-demo>"
             "-DTB_ARGUMENT=--demo=nope" "-DTB_STATUS=2" "-DTB_EXPECTED=no demo is named nope"

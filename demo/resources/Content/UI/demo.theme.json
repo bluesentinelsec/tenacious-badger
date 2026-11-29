@@ -45,11 +45,11 @@
       "text_color": "#ffcc4d"
     },
     "HeroTitle.Label": {
-      "font": {"role": "heading", "weight": 400, "size": 84},
+      "font": {"role": "heading", "weight": 400, "size": 64},
       "text_color": "#f6f2ea"
     },
     "HeroBody.Label": {
-      "font": {"role": "body", "weight": 400, "size": 28},
+      "font": {"role": "body", "weight": 400, "size": 26},
       "text_color": "#d9d2c3"
     },
     "Title.Label": {

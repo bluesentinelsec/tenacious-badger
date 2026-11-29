@@ -26,6 +26,9 @@ static const demo_entry shell_test_entries[] = {
     {.name = "second", .title = "Second", .category = "C", .scene = &shell_test_scene},
 };
 
+/* The top-level categories, in the order of their rows. */
+static const char *const shell_test_categories[] = {"A", "C"};
+
 /* What the shell asked of the host. */
 typedef struct shell_calls
 {
@@ -89,6 +92,8 @@ static void open_case(shell_case *made)
                                         .engine = &made->engine,
                                         .entries = shell_test_entries,
                                         .entry_count = TB_TEST_COUNT_OF(shell_test_entries),
+                                        .categories = shell_test_categories,
+                                        .category_count = TB_TEST_COUNT_OF(shell_test_categories),
                                         .callbacks = {.play = on_open,
                                                       .resume = on_resume,
                                                       .return_home = on_return,

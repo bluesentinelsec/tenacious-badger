@@ -1,5 +1,6 @@
-/* The home screen's rows of cards: the demos grouped by the first part of
- * their category, a row a group, a card a demo, and where the focus is and
+/* The home screen's rows of cards: a row for each top-level category, in
+ * the registry's order of them, holding the demos whose category begins
+ * with it, by title; a card a demo; and where the focus is and
  * how far each row has scrolled. It knows the layout's sizes, not how
  * anything is drawn, so that its tests move the focus and the scroll frame
  * by frame.
@@ -7,7 +8,8 @@
  * The focus moves as on a television's home screen: left and right along a
  * row, which scrolls so the focused card stays in view; up and down between
  * rows, each row keeping the card it last had; the rows scroll so the
- * focused row stays in view. Scrolling and the focused card's growth ease
+ * focused row sits near the top, the row above it peeking in, and several
+ * rows are seen at once. Scrolling and the focused card's growth ease
  * toward where they go, at a rate that does not depend on the frame rate.
  *
  * Threading: externally synchronized; the host keeps one, on its thread. */
@@ -33,7 +35,8 @@ typedef struct demo_rows_layout
     float card_width;  /* A card's width, unfocused. */
     float card_height; /* Its height. */
     float card_gap;    /* Between two cards of a row. */
-    float row_height;  /* A row's height: its title and its cards. */
+    float row_height;  /* A row's height: its title, its cards, and the space under them. */
+    float card_top;    /* From a row's top to its cards': its title's height. */
     float margin;      /* Before a row's first card, and after its last. */
     float width;       /* The width the rows are seen in. */
     float height;      /* The height. */
@@ -43,6 +46,7 @@ typedef struct demo_rows_layout
 typedef struct demo_row
 {
     char title[DEMO_ROWS_TITLE_CAPACITY];
+    size_t category;     /* Its category's place among the categories given. */
     size_t first;        /* The index of its first demo in `order`. */
     size_t count;        /* How many demos it has. */
     size_t column;       /* The card it last had the focus on. */
@@ -70,10 +74,17 @@ typedef struct demo_rows
     demo_rows_layout layout;
 } demo_rows;
 
-/* Group the entries into rows, by the first part of their category, the
- * rows and the demos in each by name, ignoring case; the focus on the
- * first card. Entries past the capacity are left out. */
-void demo_rows_build(demo_rows *rows, const demo_entry *entries, size_t count);
+/* Group the entries into rows: a row for each top-level category in
+ * `categories`, in their order, with the entries whose category's first
+ * part is its name, by title, ignoring case; a category without entries
+ * has no row. The focus is on the first card. An entry in no category of
+ * the list, or past the capacity, is left out. */
+void demo_rows_build(demo_rows *rows, const demo_entry *entries, size_t count,
+                     const char *const *categories, size_t category_count);
+
+/* The place of a category's first part among the top-level categories;
+ * `count` for none. */
+size_t demo_rows_category(const char *category, const char *const *categories, size_t count);
 
 /* Lay them out by sizes in units; the scroll targets follow. */
 void demo_rows_set_layout(demo_rows *rows, const demo_rows_layout *layout);

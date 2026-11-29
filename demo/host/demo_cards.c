@@ -5,12 +5,14 @@
 
 #include "badger/bitmap.h"
 #include "badger/fmt.h"
-#include "badger/hash.h"
 #include "badger/memory.h"
 #include "badger/str.h"
 
 #include <math.h>
 #include <stdint.h>
+
+/* A turn's share between the hues of two categories: the golden angle. */
+#define DEMO_CARD_GOLDEN 0.381966
 
 /* A made card's size, in pixels: 16 by 9, small, since it is a gradient. */
 #define DEMO_CARD_MADE_WIDTH 64u
@@ -50,12 +52,11 @@ static tb_vec4 demo_card_hue(float hue, float saturation, float value)
     return (tb_vec4){value, low, falling, 1.0f};
 }
 
-tb_vec4 demo_card_color(const char *category)
+tb_vec4 demo_card_color(size_t category)
 {
-    const size_t slash = tb_str_find_char(category, 0, TB_STR_END, '/');
-    const size_t length = slash == TB_STR_NOT_FOUND ? tb_str_length(category) : slash;
-    const uint64_t hash = tb_hash_bytes(category, length);
-    const float hue = (float)(hash % 360u) / 360.0f;
+    /* The golden angle apart, so that neighbouring categories differ most. */
+    const double turns = 0.08 + (double)category * DEMO_CARD_GOLDEN;
+    const float hue = (float)(turns - floor(turns));
 
     return demo_card_hue(hue, 0.55f, 0.62f);
 }
@@ -87,10 +88,10 @@ static tb_image *demo_card_captured(tb_renderer *renderer, tb_vfs *files, const 
 
 /* A card made for the demo: its category's color, darkening down and to
  * the right. */
-static tb_image *demo_card_made(tb_renderer *renderer, const demo_entry *entry)
+static tb_image *demo_card_made(tb_renderer *renderer, const demo_entry *entry, size_t category)
 {
     uint8_t pixels[DEMO_CARD_MADE_WIDTH * DEMO_CARD_MADE_HEIGHT * 4u] = {0};
-    const tb_vec4 color = demo_card_color(entry->category);
+    const tb_vec4 color = demo_card_color(category);
     const tb_vec4 dark = {color.x * 0.25f, color.y * 0.25f, color.z * 0.3f, 1.0f};
     const tb_image_desc desc = {.width = DEMO_CARD_MADE_WIDTH,
                                 .height = DEMO_CARD_MADE_HEIGHT,
@@ -103,7 +104,7 @@ static tb_image *demo_card_made(tb_renderer *renderer, const demo_entry *entry)
 }
 
 tb_image *demo_card_create(tb_renderer *renderer, tb_vfs *files, const demo_entry *entry,
-                           bool *captured)
+                           size_t category, bool *captured)
 {
     tb_image *const image = demo_card_captured(renderer, files, entry);
 
@@ -112,5 +113,5 @@ tb_image *demo_card_create(tb_renderer *renderer, tb_vfs *files, const demo_entr
     {
         return image;
     }
-    return demo_card_made(renderer, entry);
+    return demo_card_made(renderer, entry, category);
 }

@@ -46,8 +46,9 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
     expect(status == 2, f'a wrong action: status {status}', err)
     expect("'jump' is not an action" in err, 'the wrong action is named', err)
 
-    # The home screen's rows, one a category: 2D, Audio, Interface,
-    # Rendering, a card each; the rows keep the card they had.
+    # The home screen's rows, one a top-level category in the registry's
+    # order: 3D Rendering, 2D Rendering, Audio, GUI, a card each; the rows
+    # keep the card they had.
     script = [
         # The first row's demo: play it, pause it, return home (the third
         # button).
@@ -56,8 +57,8 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
         # again, and return home.
         'down', 'accept', 'menu', 'down', 'accept', 'back', 'accept', 'menu', 'down', 'down',
         'accept',
-        # The fourth row's: pause, and exit to the desktop, answering Yes.
-        'down', 'down', 'accept', 'menu', 'down', 'down', 'down', 'accept', 'accept',
+        # The third row's: pause, and exit to the desktop, answering Yes.
+        'down', 'accept', 'menu', 'down', 'down', 'down', 'accept', 'accept',
     ]
     status, out, err = run(*common, '--frames=3000', '--navigate=' + ','.join(script))
     if status != 0 and 'no window' in err:
@@ -66,13 +67,13 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
     expect(status == 0, f'playing: status {status}', out + err)
     scenes = lines(out, 'badger-demo: scene ')
     expect(scenes == [
-        'canvas_orbits: create', 'canvas_orbits: enter', 'canvas_orbits: pause',
-        'canvas_orbits: destroy',
-        'quiet_chord: create'] + ['quiet_chord: load'] * 8 + [
-        'quiet_chord: enter', 'quiet_chord: pause', 'quiet_chord: resume',
-        'quiet_chord: pause', 'quiet_chord: leave', 'quiet_chord: destroy',
         'spinning_shapes: create', 'spinning_shapes: enter', 'spinning_shapes: pause',
-        'spinning_shapes: leave', 'spinning_shapes: destroy'],
+        'spinning_shapes: leave', 'spinning_shapes: destroy',
+        'canvas_orbits: create', 'canvas_orbits: enter', 'canvas_orbits: pause',
+        'canvas_orbits: resume', 'canvas_orbits: pause', 'canvas_orbits: destroy',
+        'quiet_chord: create'] + ['quiet_chord: load'] * 8 + [
+        'quiet_chord: enter', 'quiet_chord: pause', 'quiet_chord: leave',
+        'quiet_chord: destroy'],
         'each scene is made, entered, paused, left and destroyed in order', out)
     shell = lines(out, 'badger-demo: shell: ')
     expect('screen options' in shell and 'exit asked' in shell and 'exit confirmed' in shell,

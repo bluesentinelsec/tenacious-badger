@@ -740,6 +740,8 @@ static int demo_host_open_shell(demo_host *host)
         .display_count = host->display_count,
         .entries = options->entries,
         .entry_count = options->entry_count,
+        .categories = options->categories,
+        .category_count = options->category_count,
         .callbacks = {.play = demo_host_on_play,
                       .resume = demo_host_on_resume,
                       .return_home = demo_host_on_return_home,

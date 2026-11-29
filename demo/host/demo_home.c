@@ -11,22 +11,29 @@
 
 #include <string.h>
 
-/* The cards, in units of the layout's 1920 by 1080. */
-#define DEMO_HOME_CARD_WIDTH 352.0f
-#define DEMO_HOME_CARD_HEIGHT 198.0f
-#define DEMO_HOME_CARD_GAP 28.0f
-#define DEMO_HOME_ROW_HEIGHT 272.0f
+/* The cards, in units of the layout's 1920 by 1080: 16 by 9, small enough
+ * that two rows and a half are seen under the hero. */
+#define DEMO_HOME_CARD_WIDTH 304.0f
+#define DEMO_HOME_CARD_HEIGHT 171.0f
+#define DEMO_HOME_CARD_GAP 24.0f
+#define DEMO_HOME_ROW_HEIGHT 264.0f
 #define DEMO_HOME_MARGIN 72.0f
-#define DEMO_HOME_CARD_RADIUS 10.0f
+#define DEMO_HOME_CARD_RADIUS 8.0f
 
 /* A row's title: its size, and its height above the cards. */
-#define DEMO_HOME_ROW_TITLE_SIZE 30.0f
-#define DEMO_HOME_ROW_TITLE_HEIGHT 56.0f
+#define DEMO_HOME_ROW_TITLE_SIZE 28.0f
+#define DEMO_HOME_ROW_TITLE_HEIGHT 48.0f
+/* From a row's top to its cards': its title, and room for the focused card
+ * to grow without covering it. */
+#define DEMO_HOME_CARD_TOP 62.0f
 
-/* A card's caption: its size, and the band it sits in, at the card's foot. */
-#define DEMO_HOME_CAPTION_SIZE 24.0f
-#define DEMO_HOME_CAPTION_HEIGHT 52.0f
-#define DEMO_HOME_CAPTION_PADDING 14.0f
+/* A card's caption: the title's size, the band it sits in at the card's
+ * foot, and the focused card's taller band, which adds its description. */
+#define DEMO_HOME_CAPTION_SIZE 22.0f
+#define DEMO_HOME_CAPTION_HEIGHT 44.0f
+#define DEMO_HOME_CAPTION_PADDING 12.0f
+#define DEMO_HOME_SUMMARY_SIZE 17.0f
+#define DEMO_HOME_FOCUSED_BAND 0.76f
 
 /* The ring around the focused card. */
 #define DEMO_HOME_RING_WIDTH 4.0f
@@ -134,12 +141,21 @@ static void demo_home_draw_card(const demo_home *home, tb_gui_paint *paint, tb_c
     const demo_entry *const entry = demo_rows_entry(&home->rows, row, column);
     const tb_canvas_rect rect = demo_home_card_rect(home, area, row, column);
     const size_t index = (size_t)(entry - home->rows.entries);
-    const tb_canvas_rect band = {rect.x, rect.y + rect.height - DEMO_HOME_CAPTION_HEIGHT,
-                                 rect.width, DEMO_HOME_CAPTION_HEIGHT};
+    /* The focused card's band rises to hold its description. */
+    const float band_height =
+        focused ? rect.height * DEMO_HOME_FOCUSED_BAND : DEMO_HOME_CAPTION_HEIGHT;
+    const tb_canvas_rect band = {rect.x, rect.y + rect.height - band_height, rect.width,
+                                 band_height};
+    const float inner = band.width - DEMO_HOME_CAPTION_PADDING * 2.0f;
     const tb_gui_text_block caption = {
         .text = tb_text_from_cstr(entry->title),
         .font = {.role = TB_FONT_ROLE_HEADING, .size = DEMO_HOME_CAPTION_SIZE},
         .anchor = TB_GUI_ANCHOR_W};
+    const tb_gui_text_block summary = {
+        .text = tb_text_from_cstr(entry->description != NULL ? entry->description : ""),
+        .font = {.role = TB_FONT_ROLE_BODY, .size = DEMO_HOME_SUMMARY_SIZE},
+        .wrap_length = inner,
+        .anchor = TB_GUI_ANCHOR_NW};
 
     if (rect.x + rect.width < area.x || rect.x > area.x + area.width)
     {
@@ -151,15 +167,22 @@ static void demo_home_draw_card(const demo_home *home, tb_gui_paint *paint, tb_c
     }
     else
     {
-        tb_gui_paint_fill(paint, rect, DEMO_HOME_CARD_RADIUS, demo_card_color(entry->category));
+        tb_gui_paint_fill(paint, rect, DEMO_HOME_CARD_RADIUS,
+                          demo_card_color(home->rows.rows[row].category));
     }
     tb_gui_paint_fill(paint, band, 0.0f, demo_home_band);
     tb_gui_paint_text(paint, &caption,
-                      (tb_canvas_rect){band.x + DEMO_HOME_CAPTION_PADDING, band.y,
-                                       band.width - DEMO_HOME_CAPTION_PADDING * 2.0f, band.height},
+                      (tb_canvas_rect){band.x + DEMO_HOME_CAPTION_PADDING, band.y, inner,
+                                       DEMO_HOME_CAPTION_HEIGHT},
                       focused ? demo_home_text : demo_home_dim);
     if (focused)
     {
+        tb_gui_paint_text(
+            paint, &summary,
+            (tb_canvas_rect){band.x + DEMO_HOME_CAPTION_PADDING, band.y + DEMO_HOME_CAPTION_HEIGHT,
+                             inner,
+                             band.height - DEMO_HOME_CAPTION_HEIGHT - DEMO_HOME_CAPTION_PADDING},
+            demo_home_dim);
         tb_gui_paint_outline(paint, rect, DEMO_HOME_CARD_RADIUS, DEMO_HOME_RING_WIDTH,
                              demo_home_ring);
     }
@@ -218,6 +241,7 @@ static void demo_rows_widget_draw(tb_widget widget, const void *data, tb_gui_pai
                                      .card_height = DEMO_HOME_CARD_HEIGHT,
                                      .card_gap = DEMO_HOME_CARD_GAP,
                                      .row_height = DEMO_HOME_ROW_HEIGHT,
+                                     .card_top = DEMO_HOME_CARD_TOP,
                                      .margin = DEMO_HOME_MARGIN,
                                      .width = area.width,
                                      .height = area.height};
@@ -313,6 +337,25 @@ static bool demo_home_point(demo_home *home, const tb_gui_event *event, bool pla
     return play ? demo_home_choose(home) : true;
 }
 
+/* The mouse over a card selects it, as hovering does on a television's
+ * home screen; it moves nothing else. */
+static bool demo_home_hover(demo_home *home, const tb_gui_event *event)
+{
+    size_t row = 0;
+    size_t column = 0;
+
+    if (!demo_rows_hit(&home->rows, event->local.x, event->local.y, &row, &column))
+    {
+        return false;
+    }
+    if (row != home->rows.row || column != home->rows.rows[row].column)
+    {
+        (void)demo_rows_focus(&home->rows, row, column);
+        demo_home_show_hero(home, false);
+    }
+    return true;
+}
+
 static bool demo_rows_widget_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
     demo_home *const home = ((demo_rows_widget *)data)->home;
@@ -338,6 +381,8 @@ static bool demo_rows_widget_event(tb_widget widget, void *data, const tb_gui_ev
             demo_home_show_hero(home, false);
         }
         return true;
+    case TB_GUI_EVENT_MOTION:
+        return demo_home_hover(home, event);
     case TB_GUI_EVENT_ENTER:
     case TB_GUI_EVENT_LEAVE:
     case TB_GUI_EVENT_RELEASE:
@@ -347,7 +392,6 @@ static bool demo_rows_widget_event(tb_widget widget, void *data, const tb_gui_ev
     case TB_GUI_EVENT_FOCUS_OUT:
     case TB_GUI_EVENT_RESIZE:
     case TB_GUI_EVENT_CHANGED:
-    case TB_GUI_EVENT_MOTION:
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_POPUP_CLOSE:
     case TB_GUI_EVENT_BACK:
@@ -396,12 +440,17 @@ demo_home *demo_home_create(const demo_home_desc *desc)
     home->renderer = desc->renderer;
     home->chosen = desc->chosen;
     home->user = desc->user;
-    demo_rows_build(&home->rows, desc->entries, desc->count);
-    for (size_t index = 0; index < home->rows.entry_count && desc->renderer != NULL; index++)
+    demo_rows_build(&home->rows, desc->entries, desc->count, desc->categories,
+                    desc->category_count);
+    const size_t cards = desc->count < DEMO_ROWS_MOST_DEMOS ? desc->count : DEMO_ROWS_MOST_DEMOS;
+    for (size_t index = 0; index < cards && desc->renderer != NULL; index++)
     {
         bool captured = false;
         home->cards[index] =
-            demo_card_create(desc->renderer, desc->files, &desc->entries[index], &captured);
+            demo_card_create(desc->renderer, desc->files, &desc->entries[index],
+                             demo_rows_category(desc->entries[index].category, desc->categories,
+                                                desc->category_count),
+                             &captured);
     }
     demo_home_set_screen(home, desc->screen);
     return home;

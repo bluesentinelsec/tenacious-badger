@@ -25,6 +25,9 @@ typedef struct demo_home_desc
     tb_widget screen;          /* The home screen, loaded from its file. */
     const demo_entry *entries; /* The demos. */
     size_t count;
+    /* The top-level categories, a row each, in this order. */
+    const char *const *categories;
+    size_t category_count;
     tb_renderer *renderer; /* Makes the cards' pictures; NULL for none. */
     tb_vfs *files;         /* Where the captured cards are: Cards/<name>.png. */
     demo_home_chosen *chosen;

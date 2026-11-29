@@ -16,47 +16,58 @@ static const demo_entry rows_test_entries[] = {
      .title = "Shapes",
      .category = "Rendering/Lighting",
      .scene = &rows_test_scene},
-    {.name = "tone", .title = "Tone", .category = "audio", .scene = &rows_test_scene},
+    {.name = "tone", .title = "Tone", .category = "Audio", .scene = &rows_test_scene},
+    {.name = "stray", .title = "Stray", .category = "Elsewhere/Far", .scene = &rows_test_scene},
     {.name = "a1", .title = "Alpha", .category = "Rendering/Basics", .scene = &rows_test_scene},
     {.name = "a2", .title = "Bravo", .category = "Rendering", .scene = &rows_test_scene},
     {.name = "a3", .title = "Charlie", .category = "Rendering/Sky", .scene = &rows_test_scene},
     {.name = "a4", .title = "Delta", .category = "Rendering/Sky", .scene = &rows_test_scene},
-    {.name = "a5", .title = "Echo", .category = "Rendering/Sky", .scene = &rows_test_scene},
+    {.name = "a5", .title = "echo", .category = "Rendering/Sky", .scene = &rows_test_scene},
 };
+
+/* The top-level categories, in the order of their rows: one without a
+ * demo, which has no row. */
+static const char *const rows_test_categories[] = {"Audio", "Empty", "Rendering"};
 
 /* Three cards and a half across, two rows down. */
 static const demo_rows_layout rows_test_layout = {.card_width = 100.0f,
                                                   .card_height = 50.0f,
                                                   .card_gap = 10.0f,
                                                   .row_height = 80.0f,
+                                                  .card_top = 30.0f,
                                                   .margin = 20.0f,
                                                   .width = 400.0f,
                                                   .height = 160.0f};
 
 static void open_rows(demo_rows *rows)
 {
-    demo_rows_build(rows, rows_test_entries, TB_TEST_COUNT_OF(rows_test_entries));
+    demo_rows_build(rows, rows_test_entries, TB_TEST_COUNT_OF(rows_test_entries),
+                    rows_test_categories, TB_TEST_COUNT_OF(rows_test_categories));
     demo_rows_set_layout(rows, &rows_test_layout);
 }
 
-/* Rows by the first part of the category, ignoring case; cards by title. */
+/* A row for each top-level category with demos, in the list's order;
+ * cards by title, ignoring case; a demo of no listed category left out. */
 TB_TEST(demo_rows, demos_are_grouped_by_category)
 {
     demo_rows rows = {0};
     open_rows(&rows);
 
     TB_TEST_REQUIRE_UINT(rows.row_count, ==, 2);
-    TB_TEST_EXPECT_STRING(rows.rows[0].title, ==, "audio");
+    TB_TEST_EXPECT_STRING(rows.rows[0].title, ==, "Audio");
     TB_TEST_EXPECT_STRING(rows.rows[1].title, ==, "Rendering");
     TB_TEST_EXPECT_UINT(rows.rows[1].count, ==, 6);
     TB_TEST_EXPECT_STRING(demo_rows_entry(&rows, 1, 0)->title, ==, "Alpha");
+    TB_TEST_EXPECT_STRING(demo_rows_entry(&rows, 1, 4)->title, ==, "echo");
     TB_TEST_EXPECT_STRING(demo_rows_entry(&rows, 1, 5)->title, ==, "Shapes");
+    TB_TEST_EXPECT_UINT(rows.entry_count, ==, 7);
     TB_TEST_EXPECT_POINTER(demo_rows_entry(&rows, 1, 6), ==, NULL);
     TB_TEST_EXPECT_POINTER(demo_rows_entry(&rows, 2, 0), ==, NULL);
     TB_TEST_EXPECT_STRING(demo_rows_focused(&rows)->name, ==, "tone");
 
     demo_rows empty = {0};
-    demo_rows_build(&empty, rows_test_entries, 0);
+    demo_rows_build(&empty, rows_test_entries, 0, rows_test_categories,
+                    TB_TEST_COUNT_OF(rows_test_categories));
     TB_TEST_EXPECT_POINTER(demo_rows_focused(&empty), ==, NULL);
     TB_TEST_EXPECT(!demo_rows_move(&empty, 1, 0));
 }
@@ -121,11 +132,21 @@ TB_TEST(demo_rows, rows_scroll_to_the_focus)
     demo_rows_advance(&third, 0.0);
     demo_rows_advance(&third, -1.0);
 
-    /* The rows scroll down to a row below what is seen. */
+    /* With every row seen, the rows stay put. Shorter, they scroll the
+     * focused row near the top, a third of the row above it peeking in:
+     * 80 less 24; and never past their end, 160 less 100. */
+    TB_TEST_EXPECT_FLOAT(rows.scroll_target, ==, 0.0f);
     demo_rows_layout short_layout = rows_test_layout;
-    short_layout.height = 60.0f;
+    short_layout.height = 100.0f;
     demo_rows_set_layout(&rows, &short_layout);
-    TB_TEST_EXPECT_FLOAT(rows.scroll_target, ==, 100.0f);
+    TB_TEST_EXPECT_FLOAT_NEAR(rows.scroll_target, 56.0f, 1e-4f);
+    short_layout.height = 20.0f;
+    short_layout.row_height = 40.0f;
+    demo_rows_set_layout(&rows, &short_layout);
+    TB_TEST_EXPECT_FLOAT_NEAR(rows.scroll_target, 28.0f, 1e-4f);
+    short_layout.height = 100.0f;
+    short_layout.row_height = 80.0f;
+    demo_rows_set_layout(&rows, &short_layout);
     TB_TEST_REQUIRE(demo_rows_focus(&rows, 0, 0));
     TB_TEST_EXPECT_FLOAT(rows.scroll_target, ==, 0.0f);
 }
@@ -159,16 +180,18 @@ TB_TEST(demo_rows, the_focused_card_grows)
     TB_TEST_EXPECT(!demo_rows_hit(&rows, 5.0f, 5.0f, &row, &column));
 }
 
-/* A category's color is its first part's, whatever follows. */
-TB_TEST(demo_rows, a_category_has_a_color)
+/* A category is placed by its first part; each place has a color of its
+ * own, opaque, every hue of the circle reached. */
+TB_TEST(demo_rows, a_category_has_a_place_and_a_color)
 {
-    const tb_vec4 lighting = demo_card_color("Rendering/Lighting");
-    const tb_vec4 sky = demo_card_color("Rendering/Sky");
-    const tb_vec4 audio = demo_card_color("Audio");
-
-    TB_TEST_EXPECT_FLOAT(lighting.x, ==, sky.x);
-    TB_TEST_EXPECT_FLOAT(lighting.y, ==, sky.y);
-    TB_TEST_EXPECT_FLOAT(lighting.z, ==, sky.z);
-    TB_TEST_EXPECT(lighting.x != audio.x || lighting.y != audio.y || lighting.z != audio.z);
-    TB_TEST_EXPECT_FLOAT(audio.w, ==, 1.0f);
+    TB_TEST_EXPECT_UINT(demo_rows_category("Rendering/Sky", rows_test_categories, 3), ==, 2);
+    TB_TEST_EXPECT_UINT(demo_rows_category("Audio", rows_test_categories, 3), ==, 0);
+    TB_TEST_EXPECT_UINT(demo_rows_category("Nowhere", rows_test_categories, 3), ==, 3);
+    for (size_t place = 0; place < 12; place++)
+    {
+        const tb_vec4 color = demo_card_color(place);
+        const tb_vec4 next = demo_card_color(place + 1);
+        TB_TEST_EXPECT(color.x != next.x || color.y != next.y || color.z != next.z);
+        TB_TEST_EXPECT_FLOAT(color.w, ==, 1.0f);
+    }
 }

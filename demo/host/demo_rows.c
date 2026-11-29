@@ -1,6 +1,7 @@
 /* The home screen's rows of cards: grouping, focus, and eased scrolling. */
 #include "demo_rows.h"
 
+#include "badger/fmt.h"
 #include "badger/str.h"
 
 #include <math.h>
@@ -9,6 +10,9 @@
 /* How fast the scrolls and the growth close on their targets: the share
  * left after a second is e to the minus this. */
 #define DEMO_ROWS_EASE_RATE 14.0
+
+/* How much of the row above the focused one is seen, in rows. */
+#define DEMO_ROWS_PEEK 0.3f
 
 /* Closer than this, in units or in growth, is there. */
 #define DEMO_ROWS_SNAP 0.01f
@@ -53,59 +57,78 @@ static size_t demo_rows_group_length(const char *category)
     return slash == TB_STR_NOT_FOUND ? tb_str_length(category) : slash;
 }
 
-/* Whether entry `a` goes before entry `b`: by group, then by title. */
+/* Whether a demo belongs to a top-level category: its category's first
+ * part is the category's name. */
+static bool demo_rows_in(const demo_entry *entry, const char *category)
+{
+    const size_t length = demo_rows_group_length(entry->category);
+
+    return length == tb_str_length(category) && memcmp(entry->category, category, length) == 0;
+}
+
+/* Whether demo `a` goes before demo `b` in a row: by title. */
 static bool demo_rows_before(const demo_entry *a, const demo_entry *b)
 {
-    const int group = demo_rows_compare(a->category, demo_rows_group_length(a->category),
-                                        b->category, demo_rows_group_length(b->category));
-
-    if (group != 0)
-    {
-        return group < 0;
-    }
     return demo_rows_compare(a->title, tb_str_length(a->title), b->title, tb_str_length(b->title)) <
            0;
 }
 
-void demo_rows_build(demo_rows *rows, const demo_entry *entries, size_t count)
+/* Add the demos of a category as a row, by title; none adds no row. */
+static void demo_rows_add_row(demo_rows *rows, const char *category, size_t place, size_t count)
 {
-    const size_t kept = count < DEMO_ROWS_MOST_DEMOS ? count : DEMO_ROWS_MOST_DEMOS;
+    const size_t first = rows->entry_count;
 
-    *rows = (demo_rows){0};
-    rows->entries = entries;
-    rows->entry_count = kept;
-    /* An insertion sort: a home screen has tens of demos, not thousands. */
-    for (size_t index = 0; index < kept; index++)
+    for (size_t index = 0; index < count && rows->entry_count < DEMO_ROWS_MOST_DEMOS; index++)
     {
-        size_t at = index;
-        while (at > 0 && demo_rows_before(&entries[index], &entries[rows->order[at - 1]]))
+        if (!demo_rows_in(&rows->entries[index], category))
+        {
+            continue;
+        }
+        /* An insertion sort: a row has a handful of demos, not thousands. */
+        size_t at = rows->entry_count;
+        while (at > first &&
+               demo_rows_before(&rows->entries[index], &rows->entries[rows->order[at - 1]]))
         {
             rows->order[at] = rows->order[at - 1];
             at--;
         }
         rows->order[at] = index;
+        rows->entry_count++;
     }
-    for (size_t index = 0; index < kept; index++)
+    if (rows->entry_count == first)
     {
-        const demo_entry *const entry = &entries[rows->order[index]];
-        const size_t length = demo_rows_group_length(entry->category);
-        demo_row *last = rows->row_count > 0 ? &rows->rows[rows->row_count - 1] : NULL;
-        if (last == NULL || demo_rows_compare(last->title, tb_str_length(last->title),
-                                              entry->category, length) != 0)
+        return;
+    }
+    demo_row *const row = &rows->rows[rows->row_count];
+    rows->row_count++;
+    (void)tb_fmt_buffer(row->title, sizeof(row->title), "%s", category);
+    row->first = first;
+    row->category = place;
+    row->count = rows->entry_count - first;
+}
+
+size_t demo_rows_category(const char *category, const char *const *categories, size_t count)
+{
+    const demo_entry probe = {.category = category};
+
+    for (size_t index = 0; index < count; index++)
+    {
+        if (demo_rows_in(&probe, categories[index]))
         {
-            if (rows->row_count >= DEMO_ROWS_MOST)
-            {
-                rows->entry_count = index;
-                return;
-            }
-            last = &rows->rows[rows->row_count];
-            rows->row_count++;
-            const size_t copied =
-                length < DEMO_ROWS_TITLE_CAPACITY - 1 ? length : DEMO_ROWS_TITLE_CAPACITY - 1;
-            memcpy(last->title, entry->category, copied);
-            last->first = index;
+            return index;
         }
-        last->count++;
+    }
+    return count;
+}
+
+void demo_rows_build(demo_rows *rows, const demo_entry *entries, size_t count,
+                     const char *const *categories, size_t category_count)
+{
+    *rows = (demo_rows){0};
+    rows->entries = entries;
+    for (size_t index = 0; index < category_count && rows->row_count < DEMO_ROWS_MOST; index++)
+    {
+        demo_rows_add_row(rows, categories[index], index, count);
     }
 }
 
@@ -136,20 +159,20 @@ static void demo_rows_follow_focus(demo_rows *rows)
     {
         row->scroll_target = right - layout->width;
     }
-    const float top = (float)rows->row * layout->row_height;
-    const float bottom = top + layout->row_height;
-    if (top < rows->scroll_target)
+    /* The focused row sits near the top, the row above it peeking in, as
+     * a television's home screen keeps it; the rows stop at their ends. */
+    const float total = (float)rows->row_count * layout->row_height;
+    const float most = total > layout->height ? total - layout->height : 0.0f;
+    float target = (float)rows->row * layout->row_height - layout->row_height * DEMO_ROWS_PEEK;
+    if (target > most)
     {
-        rows->scroll_target = top;
+        target = most;
     }
-    else if (bottom > rows->scroll_target + layout->height)
+    if (target < 0.0f)
     {
-        rows->scroll_target = bottom - layout->height;
+        target = 0.0f;
     }
-    if (rows->scroll_target < 0.0f)
-    {
-        rows->scroll_target = 0.0f;
-    }
+    rows->scroll_target = target;
     if (row->scroll_target < 0.0f)
     {
         row->scroll_target = 0.0f;
@@ -290,8 +313,8 @@ demo_card_place demo_rows_card(const demo_rows *rows, size_t row, size_t column)
     /* A card grows about its middle. */
     place.x = demo_rows_column_x(rows, column) - rows->rows[row].scroll -
               (place.width - layout->card_width) * 0.5f;
-    place.y = (float)row * layout->row_height + (layout->row_height - layout->card_height) -
-              rows->scroll - (place.height - layout->card_height) * 0.5f;
+    place.y = (float)row * layout->row_height + layout->card_top - rows->scroll -
+              (place.height - layout->card_height) * 0.5f;
     return place;
 }
 

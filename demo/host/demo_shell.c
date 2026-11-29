@@ -398,6 +398,8 @@ static void demo_shell_make_home(demo_shell *shell)
     const demo_home_desc home = {.screen = shell->screens[DEMO_SCREEN_HOME],
                                  .entries = options->entries,
                                  .count = options->entry_count,
+                                 .categories = options->categories,
+                                 .category_count = options->category_count,
                                  .renderer = options->renderer,
                                  .files = options->content,
                                  .chosen = demo_shell_chosen,

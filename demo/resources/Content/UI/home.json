@@ -6,7 +6,7 @@
     "name": "home",
     "grid": {"sticky": ["n", "s", "e", "w"]},
     "columns": [{"weight": 1}],
-    "rows": [{}, {"minsize": 330}, {"weight": 1}, {}],
+    "rows": [{}, {"minsize": 250}, {"weight": 1}, {}],
     "children": [
       {
         "kind": "frame",
@@ -39,7 +39,7 @@
       {
         "kind": "frame",
         "name": "hero",
-        "grid": {"row": 1, "sticky": ["s", "w"], "padx": [72, 72], "pady": [24, 24]},
+        "grid": {"row": 1, "sticky": ["s", "w"], "padx": [72, 72], "pady": [12, 16]},
         "columns": [{"minsize": 900}],
         "children": [
           {
@@ -57,7 +57,7 @@
           {
             "kind": "label",
             "name": "description",
-            "properties": {"style": "HeroBody.Label", "text": "", "wrap_length": 1100},
+            "properties": {"style": "HeroBody.Label", "text": "", "wrap_length": 1200},
             "grid": {"row": 2, "sticky": ["w"], "pady": [8, 8]}
           },
           {
