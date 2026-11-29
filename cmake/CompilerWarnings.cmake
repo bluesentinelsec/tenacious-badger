@@ -1,5 +1,6 @@
 function(tb_configure_target target)
     tb_sign_windows_target(${target})
+    tb_prefer_discrete_gpu(${target})
     tb_cover_target(${target})
     tb_configure_compiler(${target})
 endfunction()

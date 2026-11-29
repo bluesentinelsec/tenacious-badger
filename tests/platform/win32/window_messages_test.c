@@ -11,6 +11,7 @@
 #include "badger/platform.h"
 #include "badger/settings.h"
 #include "badger/str.h"
+#include "badger/thread.h"
 #include "badger/window.h"
 
 #include "tb_test.h"
@@ -738,4 +739,28 @@ TB_TEST(platform_win32_window, the_game_loop_runs_frames_during_a_drag)
     tb_settings_destroy(settings);
     tb_free(engine);
     close_window(&made);
+}
+
+static void read_awareness(void *awareness)
+{
+    *(DPI_AWARENESS *)awareness =
+        GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext());
+}
+
+/* A thread the window system's thread did not set up, such as an OpenGL
+ * driver's, sees the display in physical pixels too: one that saw logical pixels would size a
+ * back buffer the compositor then stretches by the display scale. */
+TB_TEST(platform_win32_window, other_threads_are_per_monitor_aware)
+{
+    tb_window_system *system = NULL;
+    if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
+    {
+        TB_TEST_SKIP("no windowing here");
+    }
+    DPI_AWARENESS awareness = DPI_AWARENESS_INVALID;
+    tb_thread thread = {0};
+    tb_thread_create(&thread, read_awareness, &awareness);
+    tb_thread_join(&thread);
+    TB_TEST_EXPECT_INT(awareness, ==, DPI_AWARENESS_PER_MONITOR_AWARE);
+    tb_window_system_close(system);
 }

@@ -4,6 +4,7 @@
 #ifndef TB_TEST_GOLDEN_H
 #define TB_TEST_GOLDEN_H
 
+#include "badger/rhi.h"
 #include "badger/window.h"
 
 #include <stdint.h>
@@ -23,5 +24,11 @@ tb_window *golden_window(tb_window_system *system, const char *title);
  * frame beside the tests as `<name>.actual.bmp`, to look at or to take as
  * the golden image. */
 void expect_golden(const char *name, const uint8_t *pixels, uint32_t width, uint32_t height);
+
+/* Skip the case, before it opens anything, where the backend is OpenGL and
+ * the machine has no OpenGL 4.1 core driver, as the hosted runners' stock
+ * Windows has not: the warning the renderer would log fails a case that
+ * hears validation. Other backends return at once. */
+void golden_skip_without_backend(tb_rhi_backend backend);
 
 #endif
