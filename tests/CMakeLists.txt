@@ -39,6 +39,31 @@ tb_embed_test_data(TB_FONT_DATA_SOURCE tb_font_files fonts "*.ttf")
 # Shaders, and what DXC reports for them (tools/shader_reflection_goldens.py).
 tb_embed_test_data(TB_SHADER_REFLECTION_SOURCE tb_shader_reflection_files shader_reflection "*")
 
+# mruby's own Ruby test suites, with upstream's assertion library (MIT; see
+# data/mruby/README.md).
+tb_embed_test_data(TB_MRUBY_CORE_SOURCE tb_mruby_core_files mruby/core "*.rb")
+tb_embed_test_data(TB_MRUBY_GEM_SOURCE tb_mruby_gem_files mruby/gems "*/*.rb")
+tb_embed_test_data(TB_MRUBY_SUPPORT_SOURCE tb_mruby_support_files mruby/support "*.rb")
+# The engine's own Ruby tests of its runtime, in upstream's form.
+tb_embed_test_data(TB_MRUBY_ENGINE_SOURCE tb_mruby_engine_files mruby/engine "*.rb")
+# Bytecode for the tests of mruby's loader: badger-mrbc compiles a program to
+# a C array, as the build compiles mrblib (src/mruby/CMakeLists.txt).
+if(TB_MRBC)
+    set(tb_test_mrbc "${TB_MRBC}")
+else()
+    set(tb_test_mrbc badger-mrbc)
+endif()
+set(TB_MRUBY_LOADER_PROGRAM "${CMAKE_CURRENT_SOURCE_DIR}/data/mruby/bytecode/loader_program.rb")
+set(TB_MRUBY_LOADER_BYTECODE "${CMAKE_CURRENT_BINARY_DIR}/test_data/tb_mruby_loader_bytecode.c")
+add_custom_command(OUTPUT "${TB_MRUBY_LOADER_BYTECODE}"
+    COMMAND ${tb_test_mrbc} "${TB_MRUBY_LOADER_BYTECODE}" tb_mruby_loader_bytecode
+        "${TB_MRUBY_LOADER_PROGRAM}"
+    DEPENDS "${TB_MRUBY_LOADER_PROGRAM}" ${tb_test_mrbc}
+    COMMENT "Compiling the loader tests' program to mruby bytecode"
+    VERBATIM)
+add_custom_target(tb_mruby_loader_bytecode_data DEPENDS "${TB_MRUBY_LOADER_BYTECODE}")
+set_property(GLOBAL APPEND PROPERTY TB_TEST_DATA_TARGETS tb_mruby_loader_bytecode_data)
+
 # The cases of the embedded fonts expect what TB_EMBED_FONTS chose.
 set(tb_embed_fonts_modes all defaults none)
 list(FIND tb_embed_fonts_modes "${TB_EMBED_FONTS}" tb_embed_fonts_mode)
@@ -320,7 +345,25 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     shader/shader_hlsl_test.c
     shader/shader_parse_test.c
     platform/window_input_test.c
-    platform/window_size_test.c)
+    platform/window_size_test.c
+    # mruby's suites, which call the runtime's own headers.
+    mruby/mruby_suite_test.c
+    mruby/mruby_vformat.c
+    mruby/mruby_fiber.c
+    mruby/mruby_gem_helpers.c
+    mruby/mruby_parser_test.c
+    mruby/mruby_loader_test.c
+    mruby/mruby_api_test.c
+    mruby/mruby_numbers_test.c
+    ${TB_MRUBY_CORE_SOURCE}
+    ${TB_MRUBY_GEM_SOURCE}
+    ${TB_MRUBY_SUPPORT_SOURCE}
+    ${TB_MRUBY_ENGINE_SOURCE}
+    ${TB_MRUBY_LOADER_BYTECODE})
+set_source_files_properties(mruby/mruby_suite_test.c mruby/mruby_vformat.c mruby/mruby_fiber.c
+    mruby/mruby_gem_helpers.c mruby/mruby_parser_test.c mruby/mruby_loader_test.c
+    mruby/mruby_api_test.c mruby/mruby_numbers_test.c
+    PROPERTIES INCLUDE_DIRECTORIES "${TB_MRUBY_INCLUDE_DIRECTORIES}")
 # Gamepads are above the platform adapters, as windowing is: the shared
 # front with a backend of the test's own, and what each backend makes of
 # its system's pads. What an evdev device's codes mean, the protocols of
@@ -402,7 +445,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
-    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES})
+    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_MRUBY_OBJECTS})
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_AUDIO_DEVICE_SOURCES)
     # Named null PCMs let the ALSA test open a late registry entry on any host.
@@ -486,6 +529,12 @@ add_test(NAME source_checks.text
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_text.py")
 add_test(NAME source_checks.text_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_text.py" --self-test)
+add_test(NAME source_checks.mruby_configuration
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/mruby_config.py" --check)
+add_test(NAME source_checks.mruby_configuration_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/mruby_config.py" --self-test)
+add_test(NAME source_checks.mruby_parser_matches_its_grammar
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/generate_mruby_parser.py" --check)
 
 if(TARGET burrow)
     add_test(NAME burrow.smoke COMMAND burrow check)
@@ -703,7 +752,10 @@ if(TB_SANITIZER)
     # shared library and burrow never acquire sanitizer dependencies. The
     # build has one kind of sanitizer, address or thread (cmake/Sanitizers.cmake),
     # and the same executables are built for either.
-    # Each of these is built from the engine's sources.
+    # Each of these is built from the engine's sources, mruby's instrumented
+    # as theirs are.
+    string(REPLACE "${TB_MRUBY_OBJECTS}" "${TB_MRUBY_SANITIZED_OBJECTS}" TB_ENGINE_SOURCES
+        "${TB_ENGINE_SOURCES}")
     function(tb_make_standalone_sanitized target)
         tb_make_standalone(${target})
         tb_enable_sanitizers(${target})
