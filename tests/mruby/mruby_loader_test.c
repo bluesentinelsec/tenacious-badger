@@ -35,9 +35,9 @@ extern const uint8_t tb_mruby_loader_bytecode[];
 /* Offset of the major and minor versions in the header. */
 #define TB_LOADER_MAJOR_OFFSET 4
 #define TB_LOADER_MINOR_OFFSET 6
-/* Bytes after the end of a damaged image that stay readable: the loader's
- * bound for the irep section lies past its end by the section's header. */
-#define TB_LOADER_SLACK 64
+/* Random mutations of the compiler's bytecode, for the loader to refuse or
+ * read within bounds. */
+#define TB_LOADER_MUTATION_ROUNDS 3000
 /* Room for an image the tests assemble. */
 #define TB_LOADER_IMAGE_CAPACITY 1024
 
@@ -60,11 +60,15 @@ static size_t tb_loader_program_size(void)
     return tb_loader_read32(tb_mruby_loader_bytecode + TB_LOADER_BINARY_SIZE_OFFSET);
 }
 
-/* A copy of bytes with slack after them, which the caller frees. */
+/* A copy of exactly `size` bytes, which the caller frees: AddressSanitizer
+ * reports a read past its end. */
 static uint8_t *tb_loader_copy(const uint8_t *bytes, size_t size)
 {
-    uint8_t *copy = tb_calloc(size + TB_LOADER_SLACK, 1);
-    memcpy(copy, bytes, size);
+    uint8_t *copy = tb_malloc(size == 0 ? 1 : size);
+    if (size > 0)
+    {
+        memcpy(copy, bytes, size);
+    }
     return copy;
 }
 
@@ -188,29 +192,30 @@ TB_TEST(mruby_loader, a_damaged_header_is_refused)
     mrb_close(mrb);
 }
 
-/* Cut short anywhere, with the binary's and the cut section's sizes made to
- * agree with the cut, the bytecode loads without reading past it or leaking.
- * A cut in the irep section is not always noticed: the loader's bound for it
- * lies past its end by the size of the section's header. */
+/* Cut short anywhere in its irep section, with the binary's and the
+ * section's sizes made to agree with the cut, the bytecode is refused,
+ * without reading past the cut or leaking. */
 TB_TEST(mruby_loader, truncated_bytecode_loads_without_harm)
 {
     size_t section = sizeof(struct rite_binary_header);
     size_t section_size = tb_loader_read32(tb_mruby_loader_bytecode + section + 4);
     mrb_state *mrb = tb_loader_open();
     size_t refused = 0;
+    size_t cuts = 0;
     for (size_t cut = section + sizeof(struct rite_section_header) + 1;
          cut < section + section_size; cut++)
     {
         uint8_t *copy = tb_loader_copy(tb_mruby_loader_bytecode, cut);
         tb_loader_write32(copy + TB_LOADER_BINARY_SIZE_OFFSET, (uint32_t)cut);
         tb_loader_write32(copy + section + 4, (uint32_t)(cut - section));
+        cuts += 1;
         if (!tb_loader_reads(mrb, copy, cut))
         {
             refused += 1;
         }
         tb_free(copy);
     }
-    TB_TEST_EXPECT_UINT(refused, >, section_size / 2);
+    TB_TEST_EXPECT_UINT(refused, ==, cuts);
     mrb_close(mrb);
 }
 
@@ -758,5 +763,52 @@ TB_TEST(mruby_loader, an_irep_section_shorter_than_its_header_is_refused)
     tb_loader_end_section(&image);
     tb_loader_write32(image.bytes + TB_LOADER_BINARY_SIZE_OFFSET, (uint32_t)image.length);
     TB_TEST_EXPECT(!tb_loader_reads(mrb, image.bytes, image.length));
+    mrb_close(mrb);
+}
+
+/* Thousands of random mutations of the compiler's bytecode, each loaded from
+ * a copy of exactly its length: bytes changed, set to 0 or 0xff, sizes and
+ * counts made large, the image cut short. Whatever the loader makes of them,
+ * it reads nothing outside the copy (AddressSanitizer checks, in the
+ * sanitized tests) and releases everything (the leak check). */
+TB_TEST(mruby_loader, mutated_bytecode_never_reads_out_of_bounds)
+{
+    mrb_state *mrb = tb_loader_open();
+    size_t size = tb_loader_program_size();
+    uint8_t *mutated = tb_malloc(size);
+    for (size_t round = 0; round < TB_LOADER_MUTATION_ROUNDS; round++)
+    {
+        size_t length = size;
+        memcpy(mutated, tb_mruby_loader_bytecode, size);
+        size_t changes = 1 + (size_t)tb_test_random_below(4);
+        for (size_t change = 0; change < changes; change++)
+        {
+            size_t at = (size_t)tb_test_random_below(length);
+            switch (tb_test_random_below(5))
+            {
+            case 0:
+                mutated[at] = (uint8_t)tb_test_random_below(256);
+                break;
+            case 1:
+                mutated[at] = 0xff;
+                break;
+            case 2:
+                mutated[at] = 0;
+                break;
+            case 3:
+                /* The header's size of the binary, kept within what was given. */
+                tb_loader_write32(mutated + TB_LOADER_BINARY_SIZE_OFFSET,
+                                  (uint32_t)tb_test_random_below(length + 1));
+                break;
+            default:
+                length = at + 1;
+                break;
+            }
+        }
+        uint8_t *copy = tb_loader_copy(mutated, length);
+        (void)tb_loader_reads(mrb, copy, length);
+        tb_free(copy);
+    }
+    tb_free(mutated);
     mrb_close(mrb);
 }

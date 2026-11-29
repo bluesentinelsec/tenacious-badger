@@ -115,6 +115,20 @@ leak checks see every block a state keeps.
 Cross-compiling, the build cannot run `badger-mrbc`; build it natively first
 and name it with `-DTB_MRBC=<path>`.
 
+### Bytecode is read, not trusted
+
+The loader (`src/mruby/core/load.c`) reads bytecode as untrusted input:
+every read goes through a reader that knows how many bytes are left, so
+truncated or corrupted bytecode is refused without reading past its end. The
+tests load every cut of the compiler's bytecode, and thousands of random
+mutations of it, from copies of exactly their length, under AddressSanitizer
+in the sanitizer builds. Running bytecode is another matter: like every
+mruby, the VM executes the instructions it is given without verifying them,
+so bytecode the engine runs must come from the engine's own compiler: built
+in, or cooked into the game's packages. A script from anywhere else, such as
+a mod, is loaded as Ruby source, which the compiler turns into bytecode it
+made itself.
+
 ### The one suppression
 
 The runtime has a single warning suppression, approved by the author on
