@@ -43,6 +43,7 @@ enum
     OP_DECORATE = 71,
     OP_MEMBER_DECORATE = 72,
     OP_VECTOR_SHUFFLE = 79,
+    OP_COMPOSITE_CONSTRUCT = 80,
     OP_COMPOSITE_EXTRACT = 81,
     OP_IMAGE_SAMPLE_IMPLICIT_LOD = 87,
     OP_IMAGE_SAMPLE_EXPLICIT_LOD = 88,
@@ -400,6 +401,13 @@ static bool use_ids(checker *c)
             {
                 c->ids[id].used_in_function = true;
             }
+        }
+        /* A vector is made of at least two parts: drivers take no vector
+         * made of one vector. */
+        if (opcode == OP_COMPOSITE_CONSTRUCT && count >= 2 &&
+            c->ids[operands[0]].opcode == OP_TYPE_VECTOR && count < 4)
+        {
+            return refuse(c, "a vector is constructed from fewer than two parts", at, result);
         }
         if (opcode == OP_DECORATE && count >= 2)
         {

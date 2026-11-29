@@ -2127,8 +2127,13 @@ static uint32_t compose(spv_writer *w, const tb_shader_form_expression *expressi
     {
         parts[i] = argument_value(w, expression->first_operand, i);
     }
+    /* A value made of one part of its own type is that part: drivers take
+     * no construct of a vector from one vector. */
+    const bool whole =
+        expression->operand_count == 1 &&
+        expression_at(w, operand_at(w, expression->first_operand, 0))->type == expression->type;
     if ((type->kind == TB_SHADER_FORM_VECTOR && type->columns == 1) ||
-        type->kind == TB_SHADER_FORM_SCALAR)
+        type->kind == TB_SHADER_FORM_SCALAR || whole)
     {
         return parts[0];
     }
