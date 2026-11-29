@@ -25,7 +25,8 @@ if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_AUTO
 | `d3d11` | Windows, for GPUs and drivers without D3D12. Direct3D 11 through its COM C bindings, with `d3d11.dll` and `dxgi.dll` loaded at run time, at feature level 11_0 or 11_1. It imitates the explicit model (see [D3D11](#d3d11-what-it-imitates)): its own command lists, replayed when they are submitted; bindless resources for heap indices the same for a whole draw; constants copied into constant buffers of its own. Flip-model swap chains as D3D12's; the debug layer, its messages written to the log, where it is installed. Tested on WARP. |
 | `metal` | macOS. Draws and presents Burrow using the bundled Metal shaders. See [Metal on macOS](#metal-on-macos). |
 | `opengl` | Native raster device on Windows (WGL), Linux (Wayland and X11) and macOS (Cocoa), using cooked GLSL shaders. |
-| `vulkan`, `software` | Planned. |
+| `vulkan` | Windows and Linux, and the Steam Deck's native path. Vulkan 1.3 through `vulkan-1.dll` or `libvulkan.so.1`, loaded at run time, with the compiler's own SPIR-V. Bindless through descriptor indexing; validation where its layer is installed. Draws offscreen; presentation comes next. See [Vulkan](#vulkan-on-windows-and-linux). |
+| `software` | Planned. |
 
 ### OpenGL on Windows
 
@@ -153,8 +154,8 @@ platform's order:
 
 | Platform | Order of preference | Written |
 | --- | --- | --- |
-| Windows | D3D12, D3D11, Vulkan, OpenGL, software | D3D12, D3D11, OpenGL |
-| Linux and the Steam Deck | Vulkan, OpenGL, software | OpenGL |
+| Windows | D3D12, D3D11, Vulkan, OpenGL, software | D3D12, D3D11, Vulkan, OpenGL |
+| Linux and the Steam Deck | Vulkan, OpenGL, software | Vulkan, OpenGL |
 | macOS | Metal, OpenGL, software | Metal, OpenGL |
 | Any other | none | — |
 
@@ -166,7 +167,7 @@ are kept apart:
   written yet or that is unavailable on this machine (no GPU, no driver, a
   library missing), and takes the first that makes a device. The options'
   log says why it passed over each, and which it used: `auto passed over
-  vulkan: not implemented on Linux yet`, `d3d12 is unavailable: ...`, `using
+  software: not implemented on Linux yet`, `d3d12 is unavailable: ...`, `using
   d3d12 on NVIDIA GeForce RTX 4090, as graphics.renderer auto chose`. When
   none can, the result is `TB_RHI_UNAVAILABLE`.
 - **A backend named outright** is the only one tried. Unavailable on this
@@ -175,7 +176,7 @@ are kept apart:
 - **A backend named outright that the platform does not build, or has not
   written yet,** is "not implemented": `tb_fatal()` ends the process, naming
   the backend, the platform and the next step: `rhi: tb_rhi_device_create:
-  the vulkan backend is not implemented on Windows, not written yet; set
+  the software backend is not implemented on Windows, not written yet; set
   graphics.renderer to auto, or run with --renderer=auto`.
 
 ## Objects and handles
@@ -393,12 +394,52 @@ clears, copies, a triangle, indexed vertices with depth, a texture sampled
 by index, a compute shader writing a buffer by index, and a swap chain. Its
 shaders are `tests/data/rhi/*.hlsl`, compiled to DXIL by
 `tools/make_rhi_test_shaders.py` with the Windows SDK's DXC and committed.
+`tests/rhi/rhi_vulkan_test.c` holds Vulkan to the same on whatever Vulkan
+device the machine has, compiling the same shaders to SPIR-V at run time,
+and makes a pipeline of every shader of the engine's manifest, so the
+driver checks what the shader compiler wrote.
 
 ## Not yet
 
 - Timestamps, indirect draws, and queries.
 - Async compute and copy queues: one queue does everything for now.
 - Rebuilding every object on another backend while the game runs (#218).
+
+### Vulkan on Windows and Linux
+
+The backend (`src/rhi/vulkan/`) declares the part of Vulkan it calls in
+`vk_types.h`, from the specification, and finds every entry point through
+the loader at run time; it needs no Vulkan SDK to build. The platform's part
+(`src/rhi/win32/vk_platform.c`, `src/rhi/linux/vk_platform.c`) names the
+loader, opened from the system's libraries: `vulkan-1.dll`, which GPU drivers
+install, or `libvulkan.so.1`. Vulkan is not a macOS backend, where Metal is.
+
+**What a device needs.** Vulkan 1.3, for dynamic rendering, synchronization2
+and timeline semaphores, and the descriptor indexing the bindless heaps need:
+runtime descriptor arrays, partially bound, updated after binding while
+unused; and 128 bytes of push constants. A device without them is passed
+over, the log saying what it lacks, and a machine with none has Vulkan
+unavailable. Among those that qualify, the adapter preference chooses:
+discrete GPUs first for high performance, integrated ones for low power,
+and with `TB_RHI_ADAPTER_SOFTWARE` a CPU device such as Mesa's lavapipe.
+
+| What the RHI has | On Vulkan |
+| --- | --- |
+| Bindless heaps | One descriptor set of four arrays of the heap's size, indexed by the same heap index: sampled images, storage images (each level of a storage texture), storage buffers, and samplers ([Compiling for Vulkan](shaders.md#compiling-for-vulkan-spir-v)). Each object's descriptors are written when it is made |
+| Push constants (`b0`) and constant buffers (`b1`, `b2`) | Push constants of 128 bytes; two uniform buffers in a descriptor set the command list allocates from pools of its own whenever a draw or dispatch follows a new binding |
+| States and barriers | Every image is in the general layout from the submission after it is made, so a barrier is one memory dependency of the stages and accesses its states name |
+| Passes | Dynamic rendering. The viewport is flipped, of negative height, so that clip space and the target's origin are D3D's; a pipeline's winding is D3D's |
+| Submissions | One queue of graphics and compute; a timeline semaphore signalled with each submission's number |
+| Memory | The backend's own sub-allocator: 64 MiB blocks of each memory type, first fit, buffers and images in blocks of their own; a request of half a block or more has memory of its own. Upload and readback memory is host-coherent and stays mapped |
+| Stages | Vertex attributes reach the vertex shader's inputs by semantic, and a pixel shader's inputs the vertex shader's outputs, by the names the compiler gives them |
+| Validation | `VK_LAYER_KHRONOS_validation` and `VK_EXT_debug_utils` where they are installed, their messages written to the log; never required |
+
+`TB_VULKAN_DRIVER` names, by an absolute path, a driver to load in the
+loader's place, through its own `vk_icdGetInstanceProcAddr`: for driver
+diagnostics, and for CI's Windows runners, which have no Vulkan driver and
+load Mesa's lavapipe from a pinned, checksum-verified archive. Linux runners
+install lavapipe from the distribution (`mesa-vulkan-drivers`). Neither is
+shipped with the game.
 
 ### Metal on macOS
 
