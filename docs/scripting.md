@@ -1,0 +1,169 @@
+# Scripting
+
+Games script the engine in Ruby. The runtime is mruby, the embeddable Ruby
+of the Ruby language's author, which the engine carries in `src/mruby` as its
+own code: built by the engine's CMake, held to the engine's warnings,
+analyzers, sanitizers, formatting and foundation checks, and changed as the
+engine needs. It is not a dependency that the engine tracks: there is no
+upstream to merge from, and no patch set to keep apart.
+
+Scripts run on the game thread. An mruby state is single-threaded: one thread
+at a time calls into it, and nothing in it is shared with another state.
+
+## Where it came from
+
+The runtime began as mruby 3.4.0, released on 20 April 2025:
+
+| | |
+| --- | --- |
+| Tag | `3.4.0` of https://github.com/mruby/mruby |
+| Commit | `a309524d0bc90eef077a24634db2495a6f68e318` |
+| Release archive | `https://github.com/mruby/mruby/archive/refs/tags/3.4.0.tar.gz`, SHA-256 `183711c7a26d932b5342e64860d16953f1cc6518d07b2c30a02937fb362563f8`, identical to the tree at the tag |
+| License | MIT, Copyright (c) 2010- mruby developers: `src/mruby/LICENSE` |
+
+The commit that brought it in holds the release's files unchanged, so that
+every later change shows as a diff from upstream. mruby's MIT license and
+copyright notice travel with the engine: `NOTICE` names them, and the SDK and
+every desktop export carry the license as `licenses/mruby/LICENSE`, which the
+packaging scripts check.
+
+## What it holds
+
+| Path | What it is | From upstream's |
+| --- | --- | --- |
+| `src/mruby/include/` | The runtime's headers, private to the engine. Nothing of mruby is in `include/badger`. | `include/` |
+| `src/mruby/core/` | The virtual machine, the garbage collector, and the built-in classes. | `src/` |
+| `src/mruby/mrblib/` | The part of the built-in classes written in Ruby. | `mrblib/` |
+| `src/mruby/compiler/` | The compiler from Ruby source to bytecode: the lexer and parser (`parse.y`, `y.tab.c`, `lex.def`) and the code generator. | `mrbgems/mruby-compiler/core/` |
+| `src/mruby/gems/<gem>/` | Each gem the engine carries, its C and its Ruby side by side. | `mrbgems/mruby-<gem>/{src,mrblib}` |
+| `src/mruby/gems.c`, `gems.h` | Starts mrblib and the gems, in order, and ends the gems. Upstream's build wrote this for each configuration. | |
+| `tools/mrbc/` | `badger-mrbc`, which compiles Ruby to bytecode at build time. | `mrbgems/mruby-bin-mrbc/` |
+| `tests/data/mruby/` | mruby's own Ruby test suites, unchanged, which `tests/mruby` runs. | `test/`, `mrbgems/*/test` |
+
+## The gems
+
+A gem is part of the language's library. The engine carries the ones a game
+script needs to feel like Ruby, and leaves out every gem that reaches outside
+the state:
+
+| Gem | Why |
+| --- | --- |
+| `compar-ext`, `enum-ext`, `string-ext`, `numeric-ext`, `array-ext`, `hash-ext`, `range-ext`, `proc-ext`, `symbol-ext`, `object-ext`, `kernel-ext`, `class-ext` | The methods of the built-in classes that Ruby programmers expect (`String#start_with?`, `Array#sum`, `Hash#dig`, `Integer()`...). Pure computation. |
+| `fiber`, `enumerator` | Fibers, the coroutines on which a script waits across frames, and the enumerators built on them. |
+| `error` | `mrb_protect_error` and kin, through which the engine calls into a script and catches what it raises. |
+| `sprintf` | `format` and `String#%`. |
+| `struct` | `Struct`. |
+| `math` | `Math`. |
+
+Left out on purpose: `io`, `dir`, `socket`, `errno`, `exit`, `sleep` (a
+script reaches files, the network, the process and time only through the
+engine), `time` and `random` (the engine's clock and its seeded generators
+keep a game deterministic), `eval`, `binding`, `method`, `metaprog` and
+`objectspace` (not needed yet; each is a small addition when a game needs
+it), and `bigint`, `rational`, `complex`, `pack`, `set`, `encoding`, and the
+command-line programs. Adding a gem is a change to `TB_MRUBY_GEMS` in
+`src/mruby/CMakeLists.txt`, `gems.c` and `gems.h`, its sources and tests, and
+this table.
+
+## Its configuration
+
+mruby was written for many configurations, chosen by macros. The engine
+builds one, the same on every platform, set in
+`src/mruby/include/mrbconf.h`:
+
+- **Values are words** (`MRB_WORD_BOXING`): an integer, a symbol or a pointer
+  in one machine word. Integers are 64 bits on 64-bit platforms.
+- **No preallocated symbols** (`MRB_NO_PRESYM`): symbols are made when the
+  state starts. Preallocating them is a build step that runs CRuby.
+- **A switch dispatches instructions** (`MRB_USE_VM_SWITCH_DISPATCH`):
+  computed goto is not ISO C.
+- **Strings are UTF-8** (`MRB_UTF8_STRING`): lengths and indexes count
+  characters, as everywhere in the engine.
+- **No stdio** (`MRB_NO_STDIO`): the runtime opens no file and writes no
+  stream; what a script prints goes through the engine.
+- **String literals are copied** (`MRB_NO_DEFAULT_RO_DATA_P`): whether a
+  pointer is in read-only data is not a question the runtime asks the platform.
+
+The code of every other configuration has been removed, as `unifdef` would
+remove it. `tools/mruby_config.py` lists every macro the configuration
+settles; `--check`, run with the tests and in CI, fails if a source tests one
+of them again, and `--apply` removes what such a test guards.
+
+## How it is built
+
+mruby's own build is a set of rake tasks run by CRuby. The engine's is CMake
+alone (`src/mruby/CMakeLists.txt`):
+
+1. **badger-mrbc** is built from the runtime's C and the engine's core and
+   platform modules. It reads Ruby files through `badger/fs.h`, compiles them
+   as one program, and writes the bytecode as a C array. It cannot link the
+   engine library, which holds the bytecode it makes.
+2. **mrblib and each gem's Ruby** are compiled by it into
+   `generated/mruby/*.c`.
+3. **The runtime** compiles into the object library `tb_mruby`, whose objects
+   both engine libraries and the test programs built from the engine's
+   sources take. A sanitizer build compiles an instrumented twin for the
+   sanitized tests.
+
+Every source is compiled with the engine's warnings, as errors, on MSVC, GCC
+and Clang, and with the static analyzers in the analysis builds. Allocation
+goes through the engine's allocator: `mrb_default_allocf` is
+`tb_try_realloc` and `tb_free`, so running out of memory raises
+`NoMemoryError` in the script instead of ending the process, and the tests'
+leak checks see every block a state keeps.
+
+Cross-compiling, the build cannot run `badger-mrbc`; build it natively first
+and name it with `-DTB_MRBC=<path>`.
+
+### The one suppression
+
+The runtime has a single warning suppression, approved by the author on
+2026-11-29: GCC's `-Wanalyzer-va-arg-type-mismatch`, around the definition of
+`mrb_vformat()` in `src/mruby/core/error.c`, and on GCC only. `mrb_vformat()`
+is mruby's printf: it reads each argument as its format string says. GCC's
+analyzer follows a call such as `mrb_raisef(mrb, E_ARGUMENT_ERROR, "%d", n)`
+into it and tries every case of its switch for each argument, so it reports
+the `va_arg` of a case that the constant format never reaches as a mismatch.
+The format is data the analyzer cannot read; the arguments of every call
+match it. No other warning, analyzer finding, or check is suppressed or
+excluded anywhere in the engine.
+
+## The parser
+
+`src/mruby/compiler/y.tab.c` is generated from the grammar,
+`src/mruby/compiler/parse.y`, by lrama, the LALR parser generator mruby uses,
+which is written in Ruby. The engine builds without Ruby, so the parser is
+generated when the grammar changes and committed beside it. Never edit
+`y.tab.c`: change `parse.y` and generate it again, with Ruby and lrama 0.6.9
+(the version mruby 3.4.0 carries in `tools/lrama`):
+
+```sh
+python tools/generate_mruby_parser.py --lrama <mruby-3.4.0>/tools/lrama/exe/lrama
+```
+
+The script runs lrama, removes its `#line` directives, rewrites the few
+parts of lrama's skeleton that the engine's warnings and analyzers flag
+(each found exactly once, or it stops: the parser's stacks start
+zero-initialized, and code that this grammar leaves dead goes), resolves the
+conditionals that the configuration settles (which removes the skeleton's
+debugging output and its `alloca` and `malloc`: `parse.y` gives it the
+engine's allocator), records the grammar's SHA-256 in the first line, and
+formats the result. `--check`, run with the tests and in CI, needs no Ruby:
+it fails when `parse.y` is not the grammar `y.tab.c` records.
+
+The parser's skeleton is lrama's copy of Bison's, under the GPL with the
+special exception that lets a parser it generates be distributed under any
+license; the generated parser is the engine's under mruby's MIT license.
+
+`lex.def`, the table of keywords that gperf generated from `keywords`, is
+maintained by hand: the engine builds without gperf, and the keywords of the
+language change rarely. Change both together.
+
+## Tests
+
+`tests/mruby/mruby_suite_test.c` runs mruby's own suites, the core's and every
+carried gem's, each file in a state of its own after upstream's assertion
+library, as upstream's `mrbtest` does. They are the evidence that the
+engine's changes to the runtime keep the language what it was, and they count
+towards the runtime's coverage, which is held to the same bar as the rest of
+`src/`.
