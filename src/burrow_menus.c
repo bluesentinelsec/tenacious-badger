@@ -17,6 +17,7 @@
 /* Where each screen's widgets are, under its own. */
 #define BURROW_VERSION_PATH "version"
 #define BURROW_MONITOR_PATH "panel/tabs/display/monitor"
+#define BURROW_BINDINGS_PATH "panel/tabs/controls/bindings"
 #define BURROW_STATUS_PATH "panel/bar/status"
 
 /* What the status line says while changes wait to be applied. */
@@ -57,6 +58,8 @@ struct burrow_menus
     burrow_screen_watch watches[BURROW_SCREEN_FILES];
     bool pending_shown; /* The status line says changes wait. */
     char version[BURROW_DISPLAY_LINE_CAPACITY];
+    burrow_rebind rebind;     /* The Controls tab's bindings. */
+    tb_input_binding on_menu; /* Start, from the pause menu, resumes. */
 };
 
 static void burrow_menus_trace(const burrow_menus *menus, const char *what)
@@ -422,7 +425,10 @@ static void burrow_menus_prepare(burrow_menus *menus, burrow_screen screen, tb_w
     }
     burrow_menus_name_displays(menus, widget);
     if (screen == BURROW_SCREEN_OPTIONS)
+    {
         burrow_renderer_button(menus, widget);
+        burrow_rebind_build(&menus->rebind, tb_widget_find(widget, BURROW_BINDINGS_PATH));
+    }
     menus->pending_shown = false;
     tb_widget_set_visible(widget, screen == menus->menu.screen);
 }
@@ -503,6 +509,41 @@ static bool burrow_menus_load(burrow_menus *menus, char error[BURROW_MENUS_ERROR
  * The menus.
  * ------------------------------------------------------------------------- */
 
+/* Start, or Options, from the pause menu resumes, as on a console. Escape
+ * goes back through the GUI, as a key, so the keyboard's is passed over. */
+static void burrow_menus_on_menu(void *user, const tb_input_action_event *event)
+{
+    burrow_menus *const menus = user;
+
+    if (event->event == TB_INPUT_EVENT_TRIGGERED &&
+        (event->status.classes & TB_INPUT_CLASS_GAMEPAD) != 0 &&
+        menus->menu.screen == BURROW_SCREEN_PAUSE)
+    {
+        (void)burrow_menus_choose(menus, BURROW_CHOICE_RESUME);
+    }
+}
+
+/* Navigate by the controls' player's ui actions, and resume on Start. */
+static void burrow_menus_use_controls(burrow_menus *menus)
+{
+    burrow_controls *const controls = menus->options.controls;
+
+    menus->rebind = (burrow_rebind){.controls = controls,
+                                    .system = menus->options.system,
+                                    .bindings_path = menus->options.bindings_path};
+    if (controls == NULL)
+    {
+        return;
+    }
+    tb_gui_use_input(menus->gui, &(tb_gui_input_desc){.player = controls->player});
+    const tb_input_action menu = tb_input_find_action(controls->input, "ui_menu");
+    if (menu.id != 0)
+    {
+        menus->on_menu = tb_input_bind(controls->player, menu, TB_INPUT_EVENT_TRIGGERED,
+                                       burrow_menus_on_menu, menus);
+    }
+}
+
 burrow_menus *burrow_menus_create(const burrow_menus_options *options,
                                   char error[BURROW_MENUS_ERROR_CAPACITY])
 {
@@ -526,6 +567,7 @@ burrow_menus *burrow_menus_create(const burrow_menus_options *options,
         .theme = &palette, .catalog = options->catalog, .style_theme = options->theme});
     tb_gui_set_settings(menus->gui, options->settings);
     burrow_menus_register_commands(menus);
+    burrow_menus_use_controls(menus);
     menus->sizes = tb_theme_create();
     const tb_widget root = tb_gui_root(menus->gui);
     (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
@@ -556,6 +598,14 @@ void burrow_menus_destroy(burrow_menus *menus, tb_renderer *renderer)
             }
         }
     }
+    if (menus->options.controls != NULL)
+    {
+        tb_input_unbind(menus->options.controls->player, menus->on_menu);
+        if (menus->rebind.listening)
+        {
+            tb_input_stop_listening(menus->options.controls->input);
+        }
+    }
     tb_gui_destroy(menus->gui);
     tb_theme_destroy(menus->sizes);
     tb_ui_fonts_close(&menus->fonts);
@@ -570,6 +620,11 @@ const burrow_menu *burrow_menus_state(const burrow_menus *menus)
 tb_gui *burrow_menus_gui(burrow_menus *menus)
 {
     return menus->gui;
+}
+
+burrow_rebind *burrow_menus_rebind(burrow_menus *menus)
+{
+    return &menus->rebind;
 }
 
 bool burrow_menus_event(burrow_menus *menus, const tb_window_event *event)
@@ -635,6 +690,7 @@ void burrow_menus_update(burrow_menus *menus, const tb_viewport *viewport, doubl
         tb_gui_set_scale(menus->gui, fit * interface_scale);
     }
     tb_gui_set_viewport(menus->gui, viewport);
+    burrow_rebind_update(&menus->rebind);
     tb_gui_update(menus->gui, delta_seconds);
     burrow_menus_show_pending(menus);
 }
