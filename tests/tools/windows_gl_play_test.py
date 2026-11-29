@@ -13,7 +13,8 @@ for arguments in [('sandbox', sandbox, 'opengl'),
                   ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'd3d11'),
                   ('sandbox', sandbox, 'vulkan'),
                   ('burrow', burrow, 'switch-renderer-on-pause=d3d11', 'vulkan'),
-                  ('burrow', burrow, 'switch-renderer-on-pause=vulkan', 'd3d11')]:
+                  ('burrow', burrow, 'switch-renderer-on-pause=vulkan', 'd3d11'),
+                  ('burrow', burrow, 'lose-device-on-pause', 'vulkan')]:
     result = subprocess.run([sys.executable, test, *arguments, *adapter])
     if result.returncode:
         sys.exit(result.returncode)
