@@ -180,6 +180,23 @@ TB_TEST(game_loop_input, the_loop_makes_an_input_with_the_ui_context_on_its_stac
     release_loop(&made);
 }
 
+/* The engine's ui definitions are a badger-input file, given as text for a
+ * game that starts its own from them; made once, their names are taken. */
+TB_TEST(game_loop_input, the_ui_definitions_are_a_file_of_their_own)
+{
+    size_t length = 0;
+    const char *const text = tb_input_ui_definitions(&length);
+    tb_input *const input = tb_input_create(NULL);
+
+    TB_TEST_REQUIRE_UINT(length, >, 0);
+    TB_TEST_EXPECT(text[0] == '{');
+    TB_TEST_EXPECT(text[length] == '\0');
+    TB_TEST_EXPECT_INT(tb_input_load(input, text, length, "ui.json", NULL), ==, TB_INPUT_FILE_OK);
+    TB_TEST_EXPECT(tb_input_find_context(input, TB_INPUT_UI_CONTEXT).id != 0);
+    TB_TEST_EXPECT_INT(tb_input_load_ui(input, NULL), ==, TB_INPUT_FILE_INVALID);
+    tb_input_destroy(input);
+}
+
 TB_TEST(game_loop_input, a_tool_may_have_no_input_or_give_its_own)
 {
     game state = {.frame_cost = 10 * MILLISECOND};
