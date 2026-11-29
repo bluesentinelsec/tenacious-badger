@@ -875,6 +875,7 @@ tb_rhi_result tb_vk_graphics_pipeline_create(void *state,
     {
         return made;
     }
+    TB_ASSERT(made_pipeline != NULL);
     tb_vk_name(device, VK_OBJECT_TYPE_PIPELINE, made_pipeline->pipeline, desc->name);
     *object = made_pipeline;
     return TB_RHI_OK;

@@ -704,13 +704,14 @@ TB_TEST(rhi_vulkan, the_engine_shaders_make_pipelines)
     gpu opened = {0};
     tb_fs_buffer text = {0};
     tb_shader_manifest manifest = {0};
+    /* Opened first: a case skipped where there is no device holds nothing. */
+    open_vulkan(&opened);
     tb_arena *const arena = tb_arena_create(0);
     const tb_path_view path = {TB_TEST_SHADER_MANIFEST, sizeof(TB_TEST_SHADER_MANIFEST) - 1};
     TB_TEST_REQUIRE_INT(tb_fs_read_file(path, NULL, 1u << 20, &text), ==, TB_FS_OK);
     TB_TEST_REQUIRE_INT(tb_shader_manifest_read((const char *)text.data, text.length,
                                                 "Shaders.manifest", arena, &manifest),
                         ==, TB_SHADER_OK);
-    open_vulkan(&opened);
     const tb_rhi_vertex_attribute attributes[] = {
         {.semantic = "POSITION", .format = TB_RHI_FORMAT_R32G32B32_FLOAT},
         {.semantic = "NORMAL", .format = TB_RHI_FORMAT_R32G32B32_FLOAT, .offset = 12},
@@ -1004,8 +1005,8 @@ TB_TEST(rhi_vulkan, mips_generate_through_storage_views)
     tb_rhi_buffer readback = {0};
     tb_rhi_pipeline pipeline = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    tb_arena *const arena = tb_arena_create(0);
     open_vulkan(&opened);
+    tb_arena *const arena = tb_arena_create(0);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(
             opened.device,
