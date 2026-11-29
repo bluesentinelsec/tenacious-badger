@@ -1253,6 +1253,13 @@ and owns them: `push` puts one over the others, `pop` takes the top off,
 role `overlay` pauses every scene under it (`tb_scene_stack_paused()`), as
 a pause menu pauses the level.
 
+**In the demo host.** `badger-demo`'s *Data Orrery* (`demo/scenes/data_orrery`)
+is a scene of data: its planets are nested actors, its moons a scene placed
+three times as a prefab, two with overrides of their orbits, and the orbit
+a behavior the demo registers as a type of its own (`demo.orbit`), as a game
+module registers its behaviors. It loads the scene with `tb_scene_load()`
+from its files and draws the tree of actors with the canvas.
+
 **The flow.** `tb_flow_create()` makes a project's flow, in its initial
 state. `tb_flow_send()` takes the first of the state's transitions on an
 event a scene sends (`"play"`, `"next"`); `tb_flow_update()` counts the
@@ -1284,8 +1291,6 @@ stack with it, under the fade.
 - **A game's own schemas**: `badger-data` knows the engine's types; a game
   exports its own registry's with `tb_data_write_schema()`, and a
   `--export-schema` option of its executable is to come.
-- **The demo host hosting a data scene**: a demo of the host's that loads
-  a scene with `tb_scene_load()`, once the host (#443) is merged.
 - **An ECS behind the scene**: actors and components in archetypes, built
   from the scene's tree.
 - **Components bound** to the renderer, audio and the GUI; events, state
