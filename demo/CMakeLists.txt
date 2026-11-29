@@ -1,0 +1,153 @@
+# badger-demo: every demo of the engine, on a home screen. A demo is a scene
+# registered at build time: a directory under scenes/ whose CMakeLists.txt
+# says one line,
+#
+#   badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes"
+#       CATEGORY "Rendering/Lighting" DESCRIPTION "..." SOURCES spinning_shapes.c)
+#
+# and the build compiles its sources into the host and writes the registry,
+# demo_registry.c, that the host lists. See docs/demo.md.
+
+# The host's sources, apart from its main, which its tests build too.
+set(TB_DEMO_HOST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_context.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_director.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_fade.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_home.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_host.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_input.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_shell.c"
+    CACHE INTERNAL "badger-demo's sources that its tests build")
+set(TB_DEMO_HOST_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/host" CACHE INTERNAL "badger-demo's headers")
+# The host's content, read at run time through a VFS: its screens' layout
+# files and their theme, and the options menu, which is Burrow's own file.
+set(TB_DEMO_CONTENT "${CMAKE_CURRENT_SOURCE_DIR}/resources"
+    CACHE INTERNAL "badger-demo's content, under Content/")
+set(TB_DEMO_OPTIONS "${PROJECT_SOURCE_DIR}/resources/burrow"
+    CACHE INTERNAL "The options menu's content, under Content/UI/")
+
+set_property(GLOBAL PROPERTY TB_DEMO_NAMES "")
+
+# Register a demo: its name, a word; its title; its category, nested by '/';
+# a sentence or two of what it shows; the backends it draws with, by
+# graphics.renderer's names (none for all); its sources, relative to its
+# directory; and its files, a directory mounted at the root of its VFS
+# (`resources` beside its CMakeLists.txt when it has one). Its sources
+# define `const demo_scene demo_scene_<NAME>` (host/demo.h).
+function(badger_demo_add)
+    cmake_parse_arguments(PARSE_ARGV 0 DEMO "" "NAME;TITLE;CATEGORY;DESCRIPTION;RESOURCES"
+        "SOURCES;BACKENDS")
+    if(NOT DEMO_NAME MATCHES "^[a-z][a-z0-9_]*$")
+        message(FATAL_ERROR "badger_demo_add: NAME must be a lower-case word: '${DEMO_NAME}'")
+    endif()
+    foreach(required TITLE CATEGORY SOURCES)
+        if(NOT DEMO_${required})
+            message(FATAL_ERROR "badger_demo_add(${DEMO_NAME}): ${required} is required")
+        endif()
+    endforeach()
+    get_property(names GLOBAL PROPERTY TB_DEMO_NAMES)
+    if(DEMO_NAME IN_LIST names)
+        message(FATAL_ERROR "badger_demo_add: two demos are named ${DEMO_NAME}")
+    endif()
+    set(sources "")
+    foreach(source IN LISTS DEMO_SOURCES)
+        get_filename_component(absolute "${source}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        list(APPEND sources "${absolute}")
+    endforeach()
+    if(NOT DEMO_RESOURCES AND IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/resources")
+        set(DEMO_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/resources")
+    endif()
+    list(JOIN DEMO_BACKENDS " " backends)
+    set_property(GLOBAL APPEND PROPERTY TB_DEMO_NAMES "${DEMO_NAME}")
+    foreach(field TITLE CATEGORY DESCRIPTION RESOURCES)
+        set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_${field} "${DEMO_${field}}")
+    endforeach()
+    set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_BACKENDS "${backends}")
+    set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_SOURCES "${sources}")
+endfunction()
+
+# A text as a C string literal's contents.
+function(tb_demo_c_string text variable)
+    string(REPLACE "\\" "\\\\" text "${text}")
+    string(REPLACE "\"" "\\\"" text "${text}")
+    set(${variable} "${text}" PARENT_SCOPE)
+endfunction()
+
+# Every demo: each directory of scenes/ with a CMakeLists.txt, in the order
+# of their names.
+file(GLOB demo_lists CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scenes/*/CMakeLists.txt")
+list(SORT demo_lists)
+foreach(demo_list IN LISTS demo_lists)
+    get_filename_component(demo_directory "${demo_list}" DIRECTORY)
+    add_subdirectory("${demo_directory}")
+endforeach()
+
+# The registry: a table of every demo, written when the demos change.
+get_property(demo_names GLOBAL PROPERTY TB_DEMO_NAMES)
+set(demo_declarations "")
+set(demo_rows "")
+set(demo_sources "")
+set(demo_resource_commands "")
+foreach(name IN LISTS demo_names)
+    foreach(field TITLE CATEGORY DESCRIPTION BACKENDS RESOURCES SOURCES)
+        get_property(demo_${field} GLOBAL PROPERTY TB_DEMO_${name}_${field})
+    endforeach()
+    foreach(field TITLE CATEGORY DESCRIPTION BACKENDS)
+        tb_demo_c_string("${demo_${field}}" demo_${field})
+    endforeach()
+    string(APPEND demo_declarations "extern const demo_scene demo_scene_${name};\n")
+    string(APPEND demo_rows "    {.name = \"${name}\",\n     .title = \"${demo_TITLE}\",\n"
+        "     .category = \"${demo_CATEGORY}\",\n     .description = \"${demo_DESCRIPTION}\",\n"
+        "     .backends = \"${demo_BACKENDS}\",\n     .scene = &demo_scene_${name}},\n")
+    list(APPEND demo_sources ${demo_SOURCES})
+    if(demo_RESOURCES)
+        list(APPEND demo_resource_commands COMMAND "${CMAKE_COMMAND}" -E copy_directory
+            "${demo_RESOURCES}" "$<TARGET_FILE_DIR:badger-demo>/Demo/Demos/${name}")
+    endif()
+endforeach()
+list(LENGTH demo_names demo_count)
+set(demo_registry_source "${CMAKE_CURRENT_BINARY_DIR}/demo_registry.c")
+file(CONFIGURE OUTPUT "${demo_registry_source}" CONTENT
+"/* The demos the build registered, written by demo/CMakeLists.txt from each
+ * badger_demo_add(). Not edited by hand. */
+#include \"demo_registry.h\"
+
+@demo_declarations@
+/* The last row is none, so that the table is never empty. */
+const demo_entry demo_registry[] = {
+@demo_rows@    {0},
+};
+
+const size_t demo_registry_count = @demo_count@;
+" @ONLY)
+
+add_executable(badger-demo "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_main.c" ${TB_DEMO_HOST_SOURCES}
+    ${demo_sources} "${demo_registry_source}")
+target_include_directories(badger-demo PRIVATE "${TB_DEMO_HOST_DIRECTORY}")
+target_link_libraries(badger-demo PRIVATE TenaciousBadger::badger)
+target_compile_definitions(badger-demo PRIVATE
+    "DEMO_DEVELOPER=$<IF:$<CONFIG:Release,MinSizeRel>,0,1>"
+    # A developer build reads its content from the source tree first, so
+    # that the screens' files load again as an author saves them.
+    "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:DEMO_SOURCE_CONTENT=\"${TB_DEMO_CONTENT}\">"
+    "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:DEMO_SOURCE_OPTIONS=\"${TB_DEMO_OPTIONS}\">")
+tb_configure_target(badger-demo)
+tb_analyze_target(badger-demo)
+tb_strip_release(badger-demo)
+
+# The content beside the executable, in Demo/: the host's screens, the
+# options menu, and each demo's files in Demo/Demos/<name>.
+file(GLOB_RECURSE demo_content_files CONFIGURE_DEPENDS "${TB_DEMO_CONTENT}/Content/*")
+set(demo_content_stamp "${CMAKE_CURRENT_BINARY_DIR}/demo_content.stamp")
+add_custom_command(OUTPUT "${demo_content_stamp}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${TB_DEMO_CONTENT}/Content"
+        "$<TARGET_FILE_DIR:badger-demo>/Demo/Content"
+    COMMAND "${CMAKE_COMMAND}" -E copy "${TB_DEMO_OPTIONS}/Content/UI/options_menu.json"
+        "$<TARGET_FILE_DIR:badger-demo>/Demo/Content/UI/options_menu.json"
+    ${demo_resource_commands}
+    COMMAND "${CMAKE_COMMAND}" -E touch "${demo_content_stamp}"
+    DEPENDS ${demo_content_files} "${TB_DEMO_OPTIONS}/Content/UI/options_menu.json"
+    COMMENT "Copying badger-demo's content"
+    VERBATIM)
+add_custom_target(badger_demo_content ALL DEPENDS "${demo_content_stamp}")
+add_dependencies(badger-demo badger_demo_content)
