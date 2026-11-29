@@ -37,6 +37,7 @@ set(TB_SHADER_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/shader_path.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/shader_preprocessor.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/shader_reflect.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shader_spirv.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/shader_syntax_print.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/shader_types.c"
     CACHE INTERNAL "Shader compiler sources")

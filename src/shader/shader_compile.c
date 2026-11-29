@@ -11,6 +11,7 @@
 #include "shader_lower.h"
 #include "shader_msl.h"
 #include "shader_reflect.h"
+#include "shader_spirv.h"
 #include "shader_syntax.h"
 
 #include "badger/arena.h"
@@ -311,7 +312,7 @@ static bool reflect_entry(compile *state, const tb_shader_compile_request *reque
 static const char *check_target(const tb_shader_compile_request *request)
 {
     if (request->target == TB_SHADER_TARGET_NONE || request->target == TB_SHADER_TARGET_MSL ||
-        request->target == TB_SHADER_TARGET_GLSL)
+        request->target == TB_SHADER_TARGET_GLSL || request->target == TB_SHADER_TARGET_SPIRV)
     {
         return NULL;
     }
@@ -384,6 +385,29 @@ static bool write_dxbc(compile *state, const tb_shader_compile_request *request,
     return compiled;
 }
 
+/* Write SPIR-V from the entry point's form; false after an error, which
+ * says where in the sources the form uses what the writer does not write. */
+static bool write_spirv(compile *state, const tb_shader_reflection *reflection)
+{
+    tb_shader_location location = {0};
+    const char *reason = NULL;
+    const void *code = NULL;
+    size_t size = 0;
+    if (tb_shader_write_spirv(&state->entry, reflection, state->scratch, &code, &size, &location,
+                              &reason))
+    {
+        state->code = code;
+        state->code_size = size;
+        return true;
+    }
+    const char *const path =
+        location.file < state->unit.file_count ? state->unit.files[location.file] : "";
+    const tb_shader_diagnostic diagnostic = {TB_SHADER_ERROR, path, location.line, location.column,
+                                             reason};
+    add_diagnostics(state, &diagnostic, 1);
+    return false;
+}
+
 tb_shader_result tb_shader_compile(const tb_shader_compile_request *request, tb_arena *arena,
                                    tb_shader_compiled *output)
 {
@@ -438,6 +462,10 @@ tb_shader_result tb_shader_compile(const tb_shader_compile_request *request, tb_
             add_diagnostics(&state, &diagnostic, 1);
             result = TB_SHADER_FAILED;
         }
+    }
+    else if (request->target == TB_SHADER_TARGET_SPIRV && !write_spirv(&state, &reflection))
+    {
+        result = TB_SHADER_FAILED;
     }
     const tb_arena_mark mark = tb_arena_get_mark(arena);
     if (!copy_output(&state, result == TB_SHADER_OK ? &reflection : NULL, arena, output))
