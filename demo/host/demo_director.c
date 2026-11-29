@@ -114,6 +114,21 @@ bool demo_director_open(demo_director *director, const demo_entry *entry)
     return true;
 }
 
+static void demo_director_create_scene(demo_director *director);
+
+bool demo_director_play(demo_director *director, const demo_entry *entry)
+{
+    if (director->phase != DEMO_PHASE_HOME)
+    {
+        return false;
+    }
+    director->entry = entry;
+    director->failure[0] = '\0';
+    director->progress = 0.0f;
+    demo_director_create_scene(director);
+    return true;
+}
+
 bool demo_director_return_home(demo_director *director)
 {
     if (director->phase != DEMO_PHASE_PLAYING && director->phase != DEMO_PHASE_SCENE_IN)

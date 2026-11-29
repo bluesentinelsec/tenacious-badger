@@ -18,7 +18,13 @@ badger-demo --renderer d3d11         # draw with another backend
 badger-demo --no-audio               # open no audio device
 badger-demo --frames 120 --capture shot.png   # stop after 120 frames, saving the last
 badger-demo --set demo.fade_seconds=1         # slower fades
+badger-demo --software --validation           # WARP, under the API's validation
+badger-demo --inspector --ui-scale 150        # the developer demos' inspector, larger
 ```
+
+The engine's developer demos, once the sandbox's scenes, are among them,
+drawn with a kit of their own ([the developer demos](sandbox.md)).
+`badger-sandbox` plays one of them by itself, for tests.
 
 ## Adding a demo
 
@@ -39,7 +45,7 @@ badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "3D Render
 | `DESCRIPTION` | A sentence or two, for the home screen |
 | `SOURCES` | Its C sources, relative to its directory; one defines `const demo_scene demo_scene_<NAME>` |
 | `BACKENDS` | Optional: the backends it draws with, by `graphics.renderer`'s names; none for every backend |
-| `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one |
+| `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one. A developer build reads them from the source tree over their copy, so that a file an author saves is read again |
 
 The top-level categories are the registry's, in the order the home screen
 shows their rows: **3D Rendering, 2D Rendering, Input Devices, Audio, GUI,
@@ -99,7 +105,9 @@ The host gives each scene a `demo_context`, from `create` to `destroy`:
 | `demo_fonts()` | The engine's font catalog |
 | `demo_files()` | The demo's files, mounted at the root of a VFS |
 | `demo_entry_of()` | The demo as it was registered |
+| `demo_launch_of()` | What the command line asked of the demos: `--ui-scale`, `--inspector`, `--cpu-skinning`, and whether a card is being captured, when a demo draws none of a developer's overlays |
 | `demo_set_camera()`, `demo_set_clear()` | The camera the frame is drawn from, and the color behind everything |
+| `demo_set_whole_window()` | Lay the scene out as a tool is, in logical pixels over the whole window, with no design size |
 | `demo_log()` | A line in the log, after `badger-demo: <name>:` |
 | `demo_return_to_host()` | Go home after this frame, fading out |
 
@@ -233,6 +241,7 @@ script).
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
 | `demo.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone in a window on the null renderer; skipped without a display |
 | `demo.lists_its_demos` | The registry |
+| `sandbox.*` | Each developer demo played by itself with `badger-sandbox`, on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved ([the developer demos](sandbox.md)) |
 
 ## Known gaps
 

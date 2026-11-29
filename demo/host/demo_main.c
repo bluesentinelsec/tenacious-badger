@@ -40,6 +40,11 @@ static const char demo_defaults[] = "engine.tick_rate = 60\n"
                                     "display.stretch_scale_mode = fractional\n"
                                     "display.bar_color = \"#000000\"\n";
 
+/* --ui-scale's bounds and default, in percent. */
+#define DEMO_UI_SCALE_LEAST 50
+#define DEMO_UI_SCALE_MOST 400
+#define DEMO_UI_SCALE_DEFAULT 100
+
 /* The name the defaults' problems are reported under. */
 static char demo_defaults_name[] = "the defaults";
 
@@ -54,6 +59,10 @@ static const char *demo_capture = NULL;
 static const char *demo_settings_file = NULL;
 static const char *demo_log_file = NULL;
 static bool demo_software = false;
+static bool demo_validation = false;
+static bool demo_inspector = false;
+static bool demo_cpu_skinning = false;
+static int64_t demo_ui_scale = DEMO_UI_SCALE_DEFAULT;
 static bool demo_no_audio = false;
 static bool demo_trace = false;
 
@@ -169,8 +178,12 @@ static int demo_run(const tb_cli_outcome *outcome, void *context)
                                            .capture = demo_capture,
                                            .developer = DEMO_DEVELOPER,
                                            .software = demo_software,
+                                           .validation = demo_validation,
                                            .audio = !demo_no_audio,
-                                           .trace = demo_trace || demo_navigation != NULL};
+                                           .trace = demo_trace || demo_navigation != NULL,
+                                           .launch = {.ui_scale = (float)demo_ui_scale / 100.0f,
+                                                      .inspector = demo_inspector,
+                                                      .cpu_skinning = demo_cpu_skinning}};
         status = demo_host_run(&options);
     }
     tb_str_free(NULL, player_path);
@@ -241,6 +254,23 @@ static const tb_cli_option demo_options[] = {
     {.long_name = "software",
      .flag = &demo_software,
      .help = "Request a software graphics adapter, including when switching renderers."},
+    {.long_name = "validation",
+     .flag = &demo_validation,
+     .help = "Turn on the graphics API's validation, such as the D3D12 debug layer."},
+    {.long_name = "inspector",
+     .flag = &demo_inspector,
+     .help = "Start the demos that have an inspector with it shown: every setting, and the "
+             "frame's statistics. F1 or the backquote shows and hides it."},
+    {.long_name = "cpu-skinning",
+     .flag = &demo_cpu_skinning,
+     .help = "Skin meshes on the CPU, as a device that cannot skin on the GPU does."},
+    {.long_name = "ui-scale",
+     .name = "PERCENT",
+     .integer = &demo_ui_scale,
+     .minimum = DEMO_UI_SCALE_LEAST,
+     .maximum = DEMO_UI_SCALE_MOST,
+     .help = "Draw the demos' own interfaces at this share of the display's scale: 150 is half "
+             "as large again. The default is 100."},
     {.long_name = "log-file",
      .name = "FILE",
      .text = &demo_log_file,

@@ -20,6 +20,7 @@
 #include "badger/path.h"
 #include "badger/renderer.h"
 #include "badger/shader_cache.h"
+#include "badger/skinning.h"
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/vfs.h"
@@ -281,6 +282,16 @@ static void demo_host_tick(void *user, const tb_game_time *time)
     demo_director_tick(host->director, time->tick_seconds);
 }
 
+/* Each fade's length: the setting's, or none for a scene run by itself. */
+static double demo_host_fade_seconds(const demo_host *host)
+{
+    if (host->options->direct)
+    {
+        return 0.0;
+    }
+    return tb_setting_number(host->options->host->fade_seconds);
+}
+
 /* Settings the renderer takes as they change, and the scene is told of;
  * the game loop applies the window's. */
 static void demo_host_apply_settings(demo_host *host)
@@ -302,7 +313,7 @@ static void demo_host_apply_settings(demo_host *host)
     }
     if (fade != host->fade_version)
     {
-        demo_director_set_fade(host->director, tb_setting_number(host->options->host->fade_seconds),
+        demo_director_set_fade(host->director, demo_host_fade_seconds(host),
                                (demo_easing)tb_setting_choice(host->options->host->fade_easing));
         host->fade_version = fade;
     }
@@ -310,6 +321,12 @@ static void demo_host_apply_settings(demo_host *host)
     tb_renderer_quality_from_settings(engine, &quality);
     tb_renderer_set_quality(host->renderer, &quality);
     tb_viewport_policy_from_settings(engine, &policy);
+    if (demo_director_scene_shown(host->director) && demo_context_whole_window(host->context))
+    {
+        /* A tool's scene: logical pixels over the whole window. */
+        policy.design_width = 0;
+        policy.design_height = 0;
+    }
     tb_renderer_set_viewport_policy(host->renderer, &policy,
                                     tb_viewport_aspect_ratio_from_settings(engine));
     if (version != host->settings_version)
@@ -329,6 +346,20 @@ static void demo_host_apply_settings(demo_host *host)
     }
 }
 
+/* A scene run by itself ended, or was never shown: exit, failing if it
+ * was not. */
+static void demo_host_end_direct(demo_host *host)
+{
+    const char *const failure = demo_director_failure(host->director);
+
+    if (failure[0] != '\0')
+    {
+        (void)tb_fmt_print_error("badger-demo: %s\n", failure);
+        host->status = EXIT_FAILURE;
+    }
+    tb_game_loop_quit(host->loop);
+}
+
 /* Keep the shell's screen in step with the director, whatever phases a
  * long frame passed through: home while the home screen is settled or
  * fading in, nothing while a fade or a load covers the screen or a scene
@@ -346,6 +377,11 @@ static void demo_host_follow_director(demo_host *host)
     if (phase == DEMO_PHASE_EXITED)
     {
         tb_game_loop_quit(host->loop);
+    }
+    if (host->options->direct && host->start == NULL && home)
+    {
+        demo_host_end_direct(host);
+        return;
     }
     if ((covered || playing) && screen != DEMO_SCREEN_NONE)
     {
@@ -476,7 +512,8 @@ static bool demo_host_capturing(const demo_host *host, const tb_game_time *time)
     return host->options->capture != NULL && frames > 0 && time->frame + 1 == (uint64_t)frames;
 }
 
-/* Save the frame the renderer captured as a PNG file. */
+/* Save the frame the renderer captured: a BMP file when its name ends in
+ * .bmp, a PNG file otherwise. */
 static void demo_host_save_capture(demo_host *host)
 {
     const char *const path = host->options->capture;
@@ -494,7 +531,14 @@ static void demo_host_save_capture(demo_host *host)
         tb_bitmap *const bitmap = tb_bitmap_create_from(pixels, size, width, height,
                                                         (size_t)width * 4u, TB_BITMAP_BGRA8, NULL);
         const tb_bitmap_png_options png = {.color = TB_BITMAP_PNG_RGB8};
-        saved = tb_bitmap_write_png(bitmap, &png, &stream, NULL) == TB_BITMAP_OK;
+        if (tb_str_ends_with(path, ".bmp"))
+        {
+            saved = tb_bitmap_write_bmp(bitmap, TB_BITMAP_BMP_32, &stream, NULL) == TB_BITMAP_OK;
+        }
+        else
+        {
+            saved = tb_bitmap_write_png(bitmap, &png, &stream, NULL) == TB_BITMAP_OK;
+        }
         saved = tb_stream_close(&stream) == TB_STREAM_OK && saved;
         tb_bitmap_destroy(bitmap);
     }
@@ -515,6 +559,11 @@ static void demo_host_frame(void *user, const tb_game_time *time)
 
     demo_host_read_input(host);
     demo_host_apply_settings(host);
+    if (host->options->direct && host->start != NULL)
+    {
+        (void)demo_director_play(host->director, host->start);
+        host->start = NULL;
+    }
     tb_renderer_size(host->renderer, &width, &height);
     const demo_frame frame = {.seconds = time->frame_seconds,
                               .alpha = time->alpha,
@@ -676,6 +725,7 @@ static int demo_host_open_renderer(demo_host *host)
     options.window = host->window;
     options.device.adapter =
         host->options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE;
+    options.device.validation = host->options->validation;
     options.vsync = tb_setting_choice(host->engine->display.vsync) != 0;
     options.anisotropy = tb_engine_settings_anisotropy(host->engine);
     options.shader_vfs = host->shader_files;
@@ -689,6 +739,7 @@ static int demo_host_open_renderer(demo_host *host)
                                  error.message);
         return EXIT_FAILURE;
     }
+    tb_renderer_force_cpu_skinning(host->renderer, host->options->launch.cpu_skinning);
     tb_rhi_device_info_of(tb_renderer_device(host->renderer), &info);
     host->backend = info.backend;
     host->vsync_version = tb_setting_version(host->engine->display.vsync);
@@ -773,11 +824,12 @@ static void demo_host_open_scenes(demo_host *host)
                                        .gamepads = host->gamepads,
                                        .fonts = host->catalog,
                                        .files_directory = host->files_directory,
+                                       .launch = host->options->launch,
                                        .audio = host->options->audio};
     host->context = demo_context_create(&context);
     host->director = demo_director_create(&(demo_director_options){
         .context = host->context,
-        .fade_seconds = tb_setting_number(host->options->host->fade_seconds),
+        .fade_seconds = demo_host_fade_seconds(host),
         .easing = (demo_easing)tb_setting_choice(host->options->host->fade_easing),
         .trace = demo_host_trace,
         .user = host});
@@ -856,6 +908,12 @@ int demo_host_run(const demo_host_options *options)
     host->options = options;
     host->engine = options->engine;
     host->status = EXIT_SUCCESS;
+    if (options->direct && options->start == NULL)
+    {
+        (void)tb_fmt_print_error("badger-demo: error: no demo to play\n");
+        tb_free(host);
+        return TB_CLI_EXIT_USAGE;
+    }
     if (options->start != NULL)
     {
         host->start = demo_host_find(options, options->start);
