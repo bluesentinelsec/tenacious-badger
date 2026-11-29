@@ -226,6 +226,14 @@ list(APPEND TB_TEST_CASE_SOURCES shader/shader_msl_test.c shader/shader_library_
 
 set(tb_test_audio_display platform/audio_display_state.c)
 
+# Vulkan's cases, where the platform builds the backend: they skip where the
+# machine has no Vulkan device the backend runs on.
+if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_vulkan_test.c)
+    set_source_files_properties(rhi/rhi_vulkan_test.c PROPERTIES COMPILE_DEFINITIONS
+        "TB_TEST_SHADER_MANIFEST=\"${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest\"")
+endif()
+
 # Windowing is above the platform adapters, so its cases of one platform
 # are cases of the engine's tests.
 if(WIN32)
