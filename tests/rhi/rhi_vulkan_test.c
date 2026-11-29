@@ -1294,21 +1294,14 @@ TB_TEST(rhi_vulkan, the_intrinsics_shader_makes_pipelines)
     close_vulkan(&opened);
 }
 
-/* A device made for a window presents to it: a swap chain clears and
- * presents its images, which it turns through, with and without vsync,
- * resizes to the window and to a size of its own, and is made again. */
-TB_TEST(rhi_vulkan, a_swap_chain_presents)
+/* Present on one window system's window; false where Vulkan cannot. */
+static bool present_on(tb_window_system *system)
 {
     static const float colors[3][4] = {{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}};
-    tb_window_system *system = NULL;
     tb_window *window = NULL;
     tb_rhi_device *device = NULL;
     tb_rhi_swap_chain *chain = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
-    {
-        TB_TEST_SKIP("no windowing here");
-    }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(system,
                          &(tb_window_options){.title = "vulkan", .width = 320, .height = 180},
@@ -1321,8 +1314,7 @@ TB_TEST(rhi_vulkan, a_swap_chain_presents)
     {
         (void)tb_log_destroy(log);
         tb_window_destroy(window);
-        tb_window_system_close(system);
-        TB_TEST_SKIP("no Vulkan device for a window: %s", error.message);
+        return false;
     }
     const tb_rhi_result made = tb_rhi_swap_chain_create(
         device, window, &(tb_rhi_swap_chain_desc){.vsync = true}, &chain, &error);
@@ -1331,8 +1323,7 @@ TB_TEST(rhi_vulkan, a_swap_chain_presents)
         tb_rhi_device_destroy(device);
         (void)tb_log_destroy(log);
         tb_window_destroy(window);
-        tb_window_system_close(system);
-        TB_TEST_SKIP("no Vulkan presentation to this window: %s", error.message);
+        return false;
     }
     TB_TEST_CONTEXT("%s", error.message);
     TB_TEST_REQUIRE_UINT(made, ==, TB_RHI_OK);
@@ -1382,5 +1373,32 @@ TB_TEST(rhi_vulkan, a_swap_chain_presents)
     tb_rhi_device_destroy(device);
     (void)tb_log_destroy(log);
     tb_window_destroy(window);
-    tb_window_system_close(system);
+    return true;
+}
+
+/* A device made for a window presents to it, on each window system that
+ * opens here: a swap chain clears and presents its images, which it turns
+ * through, with and without vsync, resizes to the window and to a size of
+ * its own, and is made again. */
+TB_TEST(rhi_vulkan, a_swap_chain_presents)
+{
+    const tb_window_backend backends[] = {TB_WINDOW_BACKEND_WIN32, TB_WINDOW_BACKEND_WAYLAND,
+                                          TB_WINDOW_BACKEND_X11};
+    size_t presented = 0;
+    for (size_t i = 0; i < sizeof(backends) / sizeof(backends[0]); i++)
+    {
+        tb_window_system *system = NULL;
+        const tb_window_system_options options = {.backend = backends[i]};
+        if (tb_window_system_open(&options, &system, NULL) != TB_WINDOW_OK)
+        {
+            continue;
+        }
+        TB_TEST_CONTEXT("%s", tb_window_backend_name(backends[i]));
+        presented += present_on(system) ? 1u : 0u;
+        tb_window_system_close(system);
+    }
+    if (presented == 0)
+    {
+        TB_TEST_SKIP("no window system here that Vulkan presents to");
+    }
 }
