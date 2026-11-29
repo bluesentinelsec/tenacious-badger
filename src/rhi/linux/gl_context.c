@@ -42,9 +42,11 @@ unsigned long tb_linux_gl_visual(void *display, int *screen)
     return id;
 }
 
-tb_rhi_result tb_gl_context_open(tb_window *window, tb_gl_context **out, tb_rhi_error *error)
+tb_rhi_result tb_gl_context_open(tb_window *window, bool debug, tb_gl_context **out,
+                                 tb_rhi_error *error)
 {
     tb_gl_context *const ctx = TB_NEW(tb_gl_context);
+    ctx->debug = debug;
     *out = NULL;
     if (window)
     {
@@ -62,6 +64,14 @@ tb_rhi_result tb_gl_context_open(tb_window *window, tb_gl_context **out, tb_rhi_
     }
     if ((glx || !tb_linux_egl_open(ctx)) && (!x11 || egl || !tb_linux_glx_open(ctx, window)))
     {
+        if (ctx->offered[0])
+        {
+            const tb_rhi_result result =
+                tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
+                            "OpenGL: desktop GL 4.1 or later required (found %s)", ctx->offered);
+            tb_gl_context_close(ctx);
+            return result;
+        }
         tb_gl_context_close(ctx);
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
                            "OpenGL: no compatible %s context for this display",

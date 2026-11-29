@@ -4,10 +4,21 @@
 #include "badger/window.h"
 
 #include "display_color.h"
+#include "golden.h"
 #include "tb_test.h"
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11. */
+/* The backend the case runs on: each runs on D3D12, then on D3D11, then
+ * on OpenGL. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
+
+/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
+ * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
+ * driver skips the case. */
+static tb_rhi_adapter_preference tb_test_adapter(tb_rhi_backend backend)
+{
+    return backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
+                                            : TB_RHI_ADAPTER_SOFTWARE;
+}
 
 typedef struct screen
 {
@@ -35,7 +46,7 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
         ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device = (tb_rhi_device_options){
-        .backend = backend, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
+        .backend = backend, .adapter = tb_test_adapter(backend), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
      * it: WARP would take the low profile by itself. */
@@ -151,6 +162,13 @@ TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_d3d11)
     the_scene_is_letterboxed_between_bars_case();
 }
 
+TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    the_scene_is_letterboxed_between_bars_case();
+}
+
 /* On D3D12, the cube is red in the middle, as the output transform shows
  * it; the line on top is green over everything, as given, since lines are
  * drawn over the tone-mapped frame; and the corners are the clear color. */
@@ -195,6 +213,13 @@ TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_d3d12)
 TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    a_mesh_and_lines_land_where_they_should_case();
+}
+
+TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_mesh_and_lines_land_where_they_should_case();
 }
 
@@ -288,5 +313,12 @@ TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_
 TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    expand_keeps_the_design_view_whole_on_a_taller_frame_case();
+}
+
+TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     expand_keeps_the_design_view_whole_on_a_taller_frame_case();
 }

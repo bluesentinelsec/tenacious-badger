@@ -113,7 +113,7 @@ TB_TEST(rhi_opengl, offscreen_core_context_draws_and_restores_the_previous_conte
 {
     tb_gl_context *outer = NULL, *inner = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    const tb_rhi_result opened = tb_gl_context_open(NULL, &outer, &error);
+    const tb_rhi_result opened = tb_gl_context_open(NULL, true, &outer, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
@@ -130,7 +130,7 @@ TB_TEST(rhi_opengl, offscreen_core_context_draws_and_restores_the_previous_conte
     TB_TEST_REQUIRE(major > 4 || (major == 4 && minor >= 1));
     TB_TEST_REQUIRE((profile & GL_CONTEXT_CORE_PROFILE_BIT) != 0);
     Viewport(1, 2, 17, 19);
-    TB_TEST_REQUIRE_UINT(tb_gl_context_open(NULL, &inner, &error), ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_gl_context_open(NULL, false, &inner, &error), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_gl_context_enter(inner, &saved, &error), ==, TB_RHI_OK);
     tb_test_gl_triangle(inner, true);
     TB_TEST_REQUIRE_UINT(tb_gl_context_leave(inner, &saved, &error), ==, TB_RHI_OK);
@@ -146,4 +146,24 @@ TB_TEST(rhi_opengl, offscreen_core_context_draws_and_restores_the_previous_conte
         ==, TB_RHI_UNAVAILABLE);
     TB_TEST_REQUIRE_UINT(tb_gl_context_leave(outer, &original, &error), ==, TB_RHI_OK);
     tb_gl_context_close(outer);
+}
+
+void tb_test_gl_debug_context(bool debug)
+{
+    tb_gl_context *context = NULL;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const tb_rhi_result opened = tb_gl_context_open(NULL, debug, &context, &error);
+    if (opened == TB_RHI_UNAVAILABLE)
+    {
+        TB_TEST_SKIP("%s", error.message);
+    }
+    TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
+    tb_gl_current saved = {0};
+    TB_TEST_REQUIRE_UINT(tb_gl_context_enter(context, &saved, &error), ==, TB_RHI_OK);
+    GL_PROC(context, GetIntegerv, void, (GLenum, GLint *));
+    GLint flags = 0;
+    GetIntegerv(GL_CONTEXT_FLAGS, &flags);
+    TB_TEST_REQUIRE_UINT(tb_gl_context_leave(context, &saved, &error), ==, TB_RHI_OK);
+    tb_gl_context_close(context);
+    TB_TEST_EXPECT(((flags & GL_CONTEXT_FLAG_DEBUG_BIT) != 0) == debug);
 }

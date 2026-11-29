@@ -23,6 +23,8 @@ enum
     GLX_CONTEXT_MINOR_VERSION_ARB = 0x2092,
     GLX_CONTEXT_PROFILE_MASK_ARB = 0x9126,
     GLX_CONTEXT_CORE_PROFILE_BIT_ARB = 1,
+    GLX_CONTEXT_FLAGS_ARB = 0x2094,
+    GLX_CONTEXT_DEBUG_BIT_ARB = 1,
     GLX_PBUFFER_HEIGHT = 0x8040
 };
 #define GLX_ENTRIES(X)                                                                             \
@@ -148,7 +150,7 @@ static bool glx_extension(const char *extensions, const char *name)
     return false;
 }
 
-static void *glx_context(glx_driver *x, const char *extensions)
+static void *glx_context(glx_driver *x, const char *extensions, bool debug)
 {
     if (glx_extension(extensions, "GLX_ARB_create_context_profile"))
     {
@@ -164,6 +166,8 @@ static void *glx_context(glx_driver *x, const char *extensions)
                                       minor_versions[i],
                                       GLX_CONTEXT_PROFILE_MASK_ARB,
                                       GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
+                                      GLX_CONTEXT_FLAGS_ARB,
+                                      debug ? GLX_CONTEXT_DEBUG_BIT_ARB : 0,
                                       0};
             void *const context = create(x->display, x->config, NULL, 1, attributes);
             if (context)
@@ -226,7 +230,7 @@ bool tb_linux_glx_open(tb_gl_context *ctx, tb_window *window)
             visual == (unsigned long)id)
         {
             x->config = configs[i];
-            x->context = glx_context(x, ext);
+            x->context = glx_context(x, ext, ctx->debug);
             const int offscreen[] = {GLX_PBUFFER_WIDTH, 1, GLX_PBUFFER_HEIGHT, 1, 0};
             if (x->context)
             {
