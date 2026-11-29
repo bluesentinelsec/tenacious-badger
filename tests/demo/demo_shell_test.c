@@ -144,11 +144,14 @@ TB_TEST(demo_shell, home_lists_every_demo)
     TB_TEST_EXPECT_INT(demo_shell_screen(made.shell), ==, DEMO_SCREEN_HOME);
     TB_TEST_EXPECT(tb_widget_visible(find(&made, "home")));
     TB_TEST_EXPECT(!tb_widget_visible(find(&made, "pause")));
-    TB_TEST_EXPECT(focused(&made, "home/panel/demos/first"));
-    TB_TEST_EXPECT(tb_text_starts_with(tb_widget_text(find(&made, "home/version")),
+    TB_TEST_EXPECT(focused(&made, "home/rows"));
+    TB_TEST_EXPECT(tb_text_starts_with(tb_widget_text(find(&made, "home/bar/version")),
                                        TB_TEXT("Tenacious Badger ")));
     navigate(&made, TB_GUI_NAV_DOWN);
-    TB_TEST_EXPECT(focused(&made, "home/panel/demos/second"));
+    TB_TEST_EXPECT(focused(&made, "home/rows"));
+    TB_TEST_EXPECT_STRING(demo_rows_focused(demo_shell_rows(made.shell))->name, ==, "second");
+    demo_shell_set_hints(made.shell, "Enter  Play");
+    TB_TEST_EXPECT(tb_text_equal(tb_widget_text(find(&made, "home/bar/hints")), TB_TEXT("Enter  Play")));
     navigate(&made, TB_GUI_NAV_ACCEPT);
     TB_TEST_EXPECT_POINTER(made.calls.opened, ==, &shell_test_entries[1]);
     TB_TEST_EXPECT_INT(demo_shell_cursor(made.shell), ==, TB_CURSOR_ARROW);
@@ -221,7 +224,7 @@ TB_TEST(demo_shell, exiting_asks_first)
     demo_shell_say(made.shell, "Said", "A message.");
     update(&made);
     navigate(&made, TB_GUI_NAV_ACCEPT);
-    TB_TEST_EXPECT(focused(&made, "home/panel/demos/first"));
+    TB_TEST_EXPECT(focused(&made, "home/rows"));
     close_case(&made);
 }
 
@@ -248,4 +251,15 @@ TB_TEST(demo_input, words_name_actions)
         .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_ESCAPE, .repeat = true};
     TB_TEST_EXPECT(demo_input_is_menu_event(&escape));
     TB_TEST_EXPECT(!demo_input_is_menu_event(&repeat));
+
+    /* The hints name the keys, or the buttons of the pad last used. */
+    char hints[DEMO_INPUT_HINTS_CAPACITY] = {0};
+    demo_input_hints(&input, hints);
+    TB_TEST_EXPECT(tb_str_starts_with(hints, "Enter"));
+    input.gamepad = true;
+    input.family = TB_GAMEPAD_FAMILY_PLAYSTATION;
+    demo_input_hints(&input, hints);
+    TB_TEST_EXPECT(tb_str_starts_with(hints, "Cross"));
+    demo_input_note_event(&input, &escape);
+    TB_TEST_EXPECT(!input.gamepad);
 }

@@ -254,6 +254,7 @@ static bool demo_host_event(void *user, const tb_window_event *event)
     demo_host *const host = user;
     const tb_window_event_type type = event->type;
 
+    demo_input_note_event(&host->input, event);
     if (type == TB_WINDOW_EVENT_CLOSE_REQUESTED)
     {
         demo_host_close_requested(host);
@@ -542,6 +543,9 @@ static void demo_host_frame(void *user, const tb_game_time *time)
         host->start = NULL;
     }
     const tb_viewport viewport = tb_renderer_viewport(host->renderer);
+    char hints[DEMO_INPUT_HINTS_CAPACITY] = {0};
+    demo_input_hints(&host->input, hints);
+    demo_shell_set_hints(host->shell, hints);
     demo_shell_update(host->shell, &viewport, time->frame_seconds);
     if (demo_shell_screen(host->shell) != DEMO_SCREEN_NONE)
     {

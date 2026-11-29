@@ -564,7 +564,7 @@ if(TARGET badger-demo)
     # badger-demo's director, shell and input, built from its sources; the
     # shell from the files the host ships.
     tb_add_tests(tb_demo_tests
-        SOURCES demo/demo_director_test.c demo/demo_shell_test.c
+        SOURCES demo/demo_director_test.c demo/demo_rows_test.c demo/demo_shell_test.c
         LIBRARIES TenaciousBadger::badger)
     target_sources(tb_demo_tests PRIVATE ${TB_DEMO_HOST_SOURCES})
     target_include_directories(tb_demo_tests PRIVATE "${TB_DEMO_HOST_DIRECTORY}")

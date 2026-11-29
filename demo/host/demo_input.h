@@ -42,6 +42,10 @@ typedef struct demo_input
     uint32_t buttons[TB_GAMEPAD_SLOT_COUNT];  /* Down at the last poll. */
     uint32_t virtuals[TB_GAMEPAD_SLOT_COUNT]; /* The sticks' buttons, likewise. */
     tb_gui_nav held;     /* The direction held, for repeating it. */
+    /* The player last used a gamepad, of this family; else the keyboard
+     * and mouse. */
+    bool gamepad;
+    tb_gamepad_family family;
     double held_seconds; /* How long until it repeats. */
 } demo_input;
 
@@ -55,6 +59,18 @@ bool demo_input_is_menu_event(const tb_window_event *event);
  * actions, and a direction held repeating. Returns how many. */
 size_t demo_input_poll(demo_input *input, double seconds,
                        demo_input_action actions[DEMO_INPUT_MOST_ACTIONS]);
+
+/* Note a window event: a key or the mouse makes the keyboard the
+ * player's device, for the hints. */
+void demo_input_note_event(demo_input *input, const tb_window_event *event);
+
+/* Bytes of the hints. */
+#define DEMO_INPUT_HINTS_CAPACITY 256u
+
+/* The home screen's hints of the controls, in the prompts of the device the
+ * player last used: "Enter Play   Arrows Move   Escape Exit", or a
+ * gamepad family's buttons. */
+void demo_input_hints(const demo_input *input, char hints[DEMO_INPUT_HINTS_CAPACITY]);
 
 /* The action a word names, as a test's script writes it: the GUI's ("up",
  * "accept", "back", "tab_next", ...), "menu", or "wait" for none. False for

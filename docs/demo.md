@@ -135,6 +135,36 @@ the home screen or the scene is settled.
 The director (`demo/host/demo_director.c`) does all of this without drawing
 or reading input, so that its tests drive it frame by frame.
 
+## The home screen
+
+The home screen is a television's: the focused demo's **hero** at the top
+(its category, title, description, and the backends it draws with), over
+**rows of cards**, a row for each first part of a category (`Rendering` for
+`Rendering/Lighting`), in the order of their names, and the cards of a row
+by title.
+
+- The arrows, a gamepad's d-pad or left stick move the focus along a row
+  and between rows; each row keeps the card it last had, and Up from the
+  first row goes to the bar above (Options, Exit). Enter or A plays the
+  focused demo; a click plays the card clicked, and the wheel moves between
+  rows.
+- A row scrolls so that its focused card is wholly seen, and the rows
+  scroll so that the focused row is; the focused card grows, and the one
+  that had the focus shrinks back. Each eases toward where it goes at a
+  rate that does not depend on the frame rate.
+- A card is the picture of its demo that the build captured, read from
+  `Cards/<name>.png` among the host's files (`Demo/Cards/` beside the
+  executable), or, without one, a gradient made in its category's color.
+  Its title is written along its foot.
+- The bar at the foot hints at the controls, as the device the player last
+  used names them: the keyboard's keys, or the buttons of the gamepad's
+  family (A and B on an Xbox pad, Cross and Circle on a PlayStation pad).
+
+The rows are a kind of widget of the host's own, `demo_rows`, registered
+with the GUI before `home.json` is loaded; the layout file places it, and
+the hero's labels, as it places any widget. `demo/host/demo_rows.c` holds
+their grouping, focus and scrolling, apart from drawing, for its tests.
+
 ## The shell
 
 Every scene has the same shell around it, built with [the GUI](gui.md) from
@@ -178,16 +208,16 @@ script).
 
 | Test | Checks |
 | --- | --- |
-| `tb_demo_tests` | The director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, pause menu, options and exit question; the input's words |
+| `tb_demo_tests` | The rows' grouping, focus, scrolling, easing, growth and hit test; the director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, pause menu, options and exit question; the input's words |
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
 | `demo.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone in a window on the null renderer; skipped without a display |
 | `demo.lists_its_demos` | The registry |
 
 ## Known gaps
 
-- The home screen lists the demos in one column; the rows of cards by
-  category and the hierarchical list follow.
-- Cards captured at build time, and the hint bar of controller prompts.
+- The hierarchical list of categories follows.
+- Cards are captured at build time by a step still to come; until then
+  every card is made.
 - The options' Controls tab has no rebinding yet; the host takes it once the
   game loop's input is integrated.
 - Burrow keeps its own copy of the options code until it moves onto

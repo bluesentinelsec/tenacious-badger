@@ -32,6 +32,26 @@
       "tab_padding": [36, 10],
       "tab_line_width": 3
     },
+    "Brand.Label": {
+      "font": {"role": "heading", "weight": 400, "size": 40},
+      "text_color": "#ffcc4d"
+    },
+    "Bar.Button": {
+      "font": {"role": "heading", "weight": 400, "size": 24},
+      "padding": [28, 8]
+    },
+    "HeroCategory.Label": {
+      "font": {"role": "body", "weight": 400, "size": 24},
+      "text_color": "#ffcc4d"
+    },
+    "HeroTitle.Label": {
+      "font": {"role": "heading", "weight": 400, "size": 84},
+      "text_color": "#f6f2ea"
+    },
+    "HeroBody.Label": {
+      "font": {"role": "body", "weight": 400, "size": 28},
+      "text_color": "#d9d2c3"
+    },
     "Title.Label": {
       "font": {"role": "heading", "weight": 400, "size": 56},
       "text_color": "#ffcc4d"

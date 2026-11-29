@@ -2,6 +2,8 @@
  * navigation and the menu. */
 #include "demo_input.h"
 
+#include "badger/fmt.h"
+#include "badger/input.h"
 #include "badger/str.h"
 
 /* A direction held repeats after this long, then this often, in seconds,
@@ -103,6 +105,13 @@ static size_t demo_input_read_pad(demo_input *input, size_t slot, size_t count,
             count = demo_input_add(actions, count, DEMO_ACTION_NAVIGATE, demo_pad_stick[index].nav);
         }
     }
+    if (pressed != 0 || pushed != 0)
+    {
+        tb_gamepad_info info = {0};
+        tb_gamepad_get_info(input->gamepads, slot, &info);
+        input->gamepad = true;
+        input->family = info.family;
+    }
     input->buttons[slot] = state.buttons;
     input->virtuals[slot] = virtuals;
     return count;
@@ -139,6 +148,36 @@ size_t demo_input_poll(demo_input *input, double seconds,
         count = demo_input_add(actions, count, DEMO_ACTION_NAVIGATE, holding);
     }
     return count;
+}
+
+void demo_input_note_event(demo_input *input, const tb_window_event *event)
+{
+    if (event->type == TB_WINDOW_EVENT_KEY_DOWN || event->type == TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN)
+    {
+        input->gamepad = false;
+    }
+}
+
+/* A key's label, as the device's family prints it. */
+static const char *demo_input_label(const demo_input *input, tb_input_key key)
+{
+    tb_input_prompt prompt = {0};
+
+    tb_input_key_prompt(key, input->family, &prompt);
+    return prompt.label;
+}
+
+void demo_input_hints(const demo_input *input, char hints[DEMO_INPUT_HINTS_CAPACITY])
+{
+    if (!input->gamepad)
+    {
+        (void)tb_fmt_buffer(hints, DEMO_INPUT_HINTS_CAPACITY,
+                            "Enter  Play      Arrows  Move      Escape  Exit");
+        return;
+    }
+    (void)tb_fmt_buffer(hints, DEMO_INPUT_HINTS_CAPACITY, "%s  Play      D-pad  Move      %s  Exit",
+                        demo_input_label(input, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH),
+                        demo_input_label(input, TB_INPUT_KEY_GAMEPAD_FACE_EAST));
 }
 
 bool demo_input_named(const char *word, demo_input_action *action)

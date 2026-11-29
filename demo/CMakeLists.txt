@@ -10,12 +10,14 @@
 
 # The host's sources, apart from its main, which its tests build too.
 set(TB_DEMO_HOST_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_cards.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_context.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_director.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_fade.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_home.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_host.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_input.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_rows.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_shell.c"
     CACHE INTERNAL "badger-demo's sources that its tests build")
 set(TB_DEMO_HOST_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/host" CACHE INTERNAL "badger-demo's headers")
