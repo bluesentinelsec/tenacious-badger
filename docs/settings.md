@@ -298,6 +298,7 @@ keeps each group as they chose it.
 | `controls.gamepad.vibration` | number, 0 to 1 | `1.0` | [gamepads](gamepad.md#rumble), which scale rumble by it once a game gives it to `tb_gamepad_system_set_vibration()` |
 | `controls.gamepad.left_dead_zone` | number, 0 to 0.9 | `0.1` | [input](input.md#settings), through its settings modifier |
 | `controls.gamepad.right_dead_zone` | number, 0 to 0.9 | `0.1` | [input](input.md#settings), through its settings modifier |
+| `controls.gamepad.confirm_button` | `south`, `east` | `south` | the [game loop](game-loop.md#input), which swaps south and east in the `ui` context for `east` ([the ui context](input.md#the-ui-context)) |
 | `controls.touch.sensitivity` | number, 0.1 to 10 | `1.0` | [input](input.md#settings), through its settings modifier |
 
 Key and button bindings are not settings: they belong to the input module,
