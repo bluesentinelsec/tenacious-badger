@@ -124,6 +124,13 @@ set(TB_TEST_CASE_SOURCES
     media/wav_malformed_test.c
     media/wav_test.c
     media/wav_write_test.c
+    data_model/data_document_test.c
+    data_model/data_engine_formats_test.c
+    data_model/data_fixture.c
+    data_model/data_fuzz_test.c
+    data_model/data_migration_test.c
+    data_model/data_node_test.c
+    data_model/data_registry_test.c
     serialize/json_test.c
     serialize/json_suite_test.c
     ${TB_JSON_SUITE_SOURCE}
@@ -406,7 +413,7 @@ if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         "${tb_transfer_backends};TB_TEST_SHADER_DIRECTORY=\"${PROJECT_BINARY_DIR}/bin\"")
 endif()
 set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCES}
-    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
+    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
     ${TB_VFS_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
@@ -523,7 +530,8 @@ if(TARGET burrow)
     # The game's room, world grid, player, HUD and menus, built from its
     # sources; the menus from the layout files Burrow ships.
     tb_add_tests(tb_burrow_tests
-        SOURCES burrow/burrow_grid_test.c burrow/burrow_hud_test.c burrow/burrow_menu_test.c
+        SOURCES burrow/burrow_controls_test.c burrow/burrow_grid_test.c burrow/burrow_hud_test.c
+            burrow/burrow_menu_test.c
             burrow/burrow_menus_test.c burrow/burrow_player_test.c burrow/burrow_room_test.c
         LIBRARIES TenaciousBadger::badger)
     target_sources(tb_burrow_tests PRIVATE ${TB_BURROW_SOURCES})

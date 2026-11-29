@@ -341,9 +341,11 @@ typedef struct tb_vk_candidate
     VkPhysicalDeviceVulkan13Features features13;
     uint32_t family;
     bool swapchain;
+    bool presents; /* To the window the device is made for, or there is none. */
 } tb_vk_candidate;
 
-static void tb_vk_query(vk_device *device, VkPhysicalDevice physical, tb_vk_candidate *candidate)
+static void tb_vk_query(vk_device *device, VkPhysicalDevice physical, VkSurfaceKHR surface,
+                        tb_vk_candidate *candidate)
 {
     *candidate = (tb_vk_candidate){0};
     candidate->physical = physical;
@@ -385,6 +387,12 @@ static void tb_vk_query(vk_device *device, VkPhysicalDevice physical, tb_vk_cand
     (void)device->api.vkEnumerateDeviceExtensionProperties(physical, NULL, &available, extensions);
     candidate->swapchain = tb_vk_has_extension(extensions, available, "VK_KHR_swapchain");
     tb_free(extensions);
+    VkBool32 presents = VK_FALSE;
+    candidate->presents = surface == VK_NULL_HANDLE ||
+                          (candidate->swapchain && candidate->family != VK_QUEUE_FAMILY_IGNORED &&
+                           device->api.vkGetPhysicalDeviceSurfaceSupportKHR(
+                               physical, candidate->family, surface, &presents) == VK_SUCCESS &&
+                           presents);
 }
 
 /* What a device lacks of what the backend needs; NULL when it lacks nothing. */
@@ -425,6 +433,10 @@ static const char *tb_vk_lacks(const tb_vk_candidate *candidate)
     {
         return "dynamic indexing of descriptor arrays and draw parameters";
     }
+    if (!candidate->presents)
+    {
+        return "presentation to the window";
+    }
     if (candidate->properties.limits.maxPushConstantsSize < TB_RHI_PUSH_CONSTANT_BYTES ||
         candidate->properties.limits.maxBoundDescriptorSets < 2)
     {
@@ -460,7 +472,8 @@ static int tb_vk_rank(const tb_vk_candidate *candidate, tb_rhi_adapter_preferenc
 }
 
 static tb_rhi_result tb_vk_choose(vk_device *device, tb_rhi_adapter_preference preference,
-                                  tb_vk_candidate *chosen, tb_rhi_error *error)
+                                  VkSurfaceKHR surface, tb_vk_candidate *chosen,
+                                  tb_rhi_error *error)
 {
     uint32_t count = 0;
     VkResult result = device->api.vkEnumeratePhysicalDevices(device->instance, &count, NULL);
@@ -477,7 +490,7 @@ static tb_rhi_result tb_vk_choose(vk_device *device, tb_rhi_adapter_preference p
     char lacking[TB_RHI_MESSAGE_CAPACITY] = {0};
     for (uint32_t i = 0; i < count && (result == VK_SUCCESS || result == VK_INCOMPLETE); i++)
     {
-        tb_vk_query(device, physical[i], candidate);
+        tb_vk_query(device, physical[i], surface, candidate);
         const char *const lacks = tb_vk_lacks(candidate);
         const int rank = tb_vk_rank(candidate, preference);
         /* coverage-off: CI has no device that lacks what the backend needs */
@@ -861,62 +874,11 @@ static void tb_vk_device_destroy(void *state)
 }
 
 /* Presentation: swap chains of the platform's surfaces. */
-/* coverage-off: no Vulkan device presents yet, so nothing calls these */
-static tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
-                                             const tb_rhi_swap_chain_desc *desc, void **chain,
-                                             tb_rhi_swap_chain_images *images, tb_rhi_error *error)
-{
-    (void)state;
-    (void)window;
-    (void)desc;
-    (void)chain;
-    (void)images;
-    return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "the Vulkan backend does not present yet");
-}
-
-static void tb_vk_swap_chain_destroy(void *state, void *chain)
-{
-    (void)state;
-    (void)chain;
-}
-
-static uint32_t tb_vk_swap_chain_current(void *state, void *chain)
-{
-    (void)state;
-    (void)chain;
-    return 0;
-}
-
-static tb_rhi_result tb_vk_swap_chain_present(void *state, void *chain)
-{
-    (void)state;
-    (void)chain;
-    return TB_RHI_UNAVAILABLE;
-}
-
-static tb_rhi_result tb_vk_swap_chain_resize(void *state, void *chain, uint32_t width,
-                                             uint32_t height, bool vsync,
-                                             tb_rhi_swap_chain_images *images, tb_rhi_error *error)
-{
-    (void)state;
-    (void)chain;
-    (void)width;
-    (void)height;
-    (void)vsync;
-    (void)images;
-    return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "the Vulkan backend does not present yet");
-}
-/* coverage-on */
 
 static tb_rhi_result tb_vk_device_create(struct tb_window *window,
                                          const tb_rhi_device_options *options, void **state,
                                          tb_rhi_device_info *info, tb_rhi_error *error)
 {
-    if (window != NULL)
-    {
-        /* A device for a window presents; until it can, `auto` passes over it. */
-        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "the Vulkan backend does not present yet");
-    }
     vk_device *const device = tb_calloc(1, sizeof(*device));
     tb_vk_candidate *const chosen = tb_calloc(1, sizeof(*chosen));
     device->log = options->log;
@@ -925,9 +887,21 @@ static tb_rhi_result tb_vk_device_create(struct tb_window *window,
     {
         made = tb_vk_create_instance(device, options->validation, error);
     }
+    /* A surface of the window, to ask which queues present to it. */
+    VkSurfaceKHR probe = VK_NULL_HANDLE;
+    if (made == TB_RHI_OK && window != NULL)
+    {
+        made = device->surfaces ? tb_vk_platform_surface(device, window, &probe, error)
+                                : tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
+                                              "the Vulkan loader makes no surfaces of windows");
+    }
     if (made == TB_RHI_OK)
     {
-        made = tb_vk_choose(device, options->adapter, chosen, error);
+        made = tb_vk_choose(device, options->adapter, probe, chosen, error);
+    }
+    if (probe != VK_NULL_HANDLE)
+    {
+        device->api.vkDestroySurfaceKHR(device->instance, probe, NULL);
     }
     if (made == TB_RHI_OK)
     {
@@ -971,8 +945,8 @@ static tb_rhi_result tb_vk_device_create(struct tb_window *window,
         tb_vk_device_destroy(device);
         return made;
     }
-    tb_vk_describe(device, info);
     /* coverage-on */
+    tb_vk_describe(device, info);
     *state = device;
     return TB_RHI_OK;
 }

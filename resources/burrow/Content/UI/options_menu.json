@@ -149,6 +149,12 @@
       "deferred": true
     },
     {
+      "name": "gamepad_confirm",
+      "type": "int",
+      "setting": "controls.gamepad.confirm_button",
+      "deferred": true
+    },
+    {
       "name": "master_volume",
       "type": "float",
       "setting": "audio.master_volume",
@@ -1070,6 +1076,61 @@
                       "column": 1,
                       "sticky": ["w"],
                       "pady": [6, 6]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "gamepad_confirm_label",
+                    "properties": {
+                      "style": "Field.Label",
+                      "text": "Confirm button"
+                    },
+                    "grid": {
+                      "row": 9,
+                      "sticky": ["w"],
+                      "padx": [0, 32],
+                      "pady": [6, 6]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "gamepad_confirm",
+                    "properties": {
+                      "variable": "gamepad_confirm",
+                      "values": "South: A, Cross\nEast: Nintendo's A",
+                      "width": 22
+                    },
+                    "grid": {
+                      "row": 9,
+                      "column": 1,
+                      "sticky": ["w"],
+                      "pady": [6, 6]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "bindings_heading",
+                    "properties": {
+                      "style": "Heading.Label",
+                      "text": "Bindings"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "column": 2,
+                      "sticky": ["w"],
+                      "padx": [64, 0],
+                      "pady": [0, 8]
+                    }
+                  },
+                  {
+                    "kind": "frame",
+                    "name": "bindings",
+                    "grid": {
+                      "row": 1,
+                      "column": 2,
+                      "row_span": 9,
+                      "sticky": ["n", "w"],
+                      "padx": [64, 0]
                     }
                   }
                 ]
