@@ -15,6 +15,7 @@
 #define BURROW_MENUS_H
 
 #include "burrow_menu.h"
+#include "burrow_rebind.h"
 
 #include "badger/engine_settings.h"
 #include "badger/font_catalog.h"
@@ -62,6 +63,14 @@ typedef struct burrow_menus_options
     size_t display_count;
     bool watch; /* Load the files again as they change: development builds. */
     bool trace; /* Write each screen shown to standard output, for tests. */
+    /* The game's controls, whose player's ui actions the menus navigate by,
+     * and whose gameplay bindings the Controls tab rebinds; NULL for none,
+     * as the menus are then fed navigation and window events alone. */
+    burrow_controls *controls;
+    /* The window system, for the keyboard's labels; NULL for portable ones. */
+    tb_window_system *system;
+    /* Where the Controls tab saves the rebinds; NULL saves nothing. */
+    const char *bindings_path;
 } burrow_menus_options;
 
 /* Burrow's menus. Made by burrow_menus_create(); released by
@@ -84,6 +93,9 @@ const burrow_menu *burrow_menus_state(const burrow_menus *menus);
 
 /* The GUI the menus are built in, for tests that look inside. */
 tb_gui *burrow_menus_gui(burrow_menus *menus);
+
+/* The Controls tab's bindings, for tests that rebind. */
+burrow_rebind *burrow_menus_rebind(burrow_menus *menus);
 
 /* Choose as the game does: BURROW_CHOICE_PAUSE when the player presses
  * Escape while playing, or the window loses the focus. Returns whether the

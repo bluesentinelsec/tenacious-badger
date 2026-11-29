@@ -77,11 +77,15 @@ The foundation layer so far, one public header per module under
 | `render_graph.h` | [The render graph](render-graph.md): a frame's passes, culled, ordered, with their barriers and transient memory worked out |
 | `game_loop.h` | [The game loop](game-loop.md): fixed ticks, frames between them, frame pacing, pausing, settings applied as they change, and quitting |
 | `settings.h`, `engine_settings.h` | [Settings](settings.md): the options players and developers choose, in layers from defaults to run time, and the engine's catalog of them |
+| `options_menu.h` | An options menu over the engine's settings, from a layout file: Apply, Revert, Defaults, Back, and the renderer switched while the game runs ([the demo host](demo.md#the-shell)) |
 
 What these headers do the same way, such as how a function reports failure,
 is in [the conventions of the public API](conventions.md).
 
 [`badger-sandbox`](sandbox.md) draws the engine's test scenes in a window, to look at by eye.
+[`badger-demo`](demo.md) shows every demo of the engine on a home screen, each
+a scene registered at build time, with fades between them and a pause menu,
+options, return home, and exit around every one.
 [`badger-shaderc`](shader-cache.md#badger-shaderc) compiles shaders ahead of
 time into shader libraries; the build runs it on the engine's own shaders.
 

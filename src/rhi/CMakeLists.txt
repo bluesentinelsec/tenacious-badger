@@ -42,6 +42,16 @@ if(tb_rhi_platform MATCHES "^(win32|linux|macos)$")
     list(APPEND TB_RHI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_device.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_commands.c")
 endif()
+# Vulkan, on Windows and Linux: not a macOS backend, which has Metal.
+if(tb_rhi_platform MATCHES "^(win32|linux)$")
+    list(APPEND TB_RHI_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/${tb_rhi_platform}/vk_platform.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_commands.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_device.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_memory.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_resources.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_swap_chain.c")
+endif()
 set(TB_RHI_SOURCES ${TB_RHI_SOURCES} CACHE INTERNAL "Render hardware interface sources")
 target_sources(badger PRIVATE ${TB_RHI_SOURCES})
 target_sources(badger_static PRIVATE ${TB_RHI_SOURCES})
