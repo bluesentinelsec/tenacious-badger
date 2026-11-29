@@ -25,7 +25,7 @@ if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_AUTO
 | `d3d11` | Windows, for GPUs and drivers without D3D12. Direct3D 11 through its COM C bindings, with `d3d11.dll` and `dxgi.dll` loaded at run time, at feature level 11_0 or 11_1. It imitates the explicit model (see [D3D11](#d3d11-what-it-imitates)): its own command lists, replayed when they are submitted; bindless resources for heap indices the same for a whole draw; constants copied into constant buffers of its own. Flip-model swap chains as D3D12's; the debug layer, its messages written to the log, where it is installed. Tested on WARP. |
 | `metal` | macOS. Draws and presents Burrow using the bundled Metal shaders. See [Metal on macOS](#metal-on-macos). |
 | `opengl` | Native raster device on Windows (WGL), Linux (Wayland and X11) and macOS (Cocoa), using cooked GLSL shaders. |
-| `vulkan` | Windows and Linux, and the Steam Deck's native path. Vulkan 1.3 through `vulkan-1.dll` or `libvulkan.so.1`, loaded at run time, with the compiler's own SPIR-V. Bindless through descriptor indexing; validation where its layer is installed. Draws offscreen; presentation comes next. See [Vulkan](#vulkan-on-windows-and-linux). |
+| `vulkan` | Windows and Linux, and the Steam Deck's native path. Vulkan 1.3 through `vulkan-1.dll` or `libvulkan.so.1`, loaded at run time, with the compiler's own SPIR-V. Bindless through descriptor indexing; validation where its layer is installed. Presents to Win32, Wayland and X11 windows. See [Vulkan](#vulkan-on-windows-and-linux). |
 | `software` | Planned. |
 
 ### OpenGL on Windows
@@ -402,6 +402,20 @@ and with `TB_RHI_ADAPTER_SOFTWARE` a CPU device such as Mesa's lavapipe.
 | Memory | The backend's own sub-allocator: 64 MiB blocks of each memory type, first fit, buffers and images in blocks of their own; a request of half a block or more has memory of its own. Upload and readback memory is host-coherent and stays mapped |
 | Stages | Vertex attributes reach the vertex shader's inputs by semantic, and a pixel shader's inputs the vertex shader's outputs, by the names the compiler gives them |
 | Validation | `VK_LAYER_KHRONOS_validation` and `VK_EXT_debug_utils` where they are installed, their messages written to the log; never required |
+
+**Presentation.** A device made for a window takes only a queue that
+presents to the window's surface: `VK_KHR_win32_surface` on Windows,
+`VK_KHR_wayland_surface` or `VK_KHR_xlib_surface` on Linux, as the window
+system connected. The RHI draws into images of the backend's own, which
+keep their handles while the chain lives; presenting copies the current
+one into the image the Vulkan swap chain gives and presents that. So the
+RHI never waits to acquire an image, the surface may be of any format, and
+a chain Vulkan calls out of date or suboptimal is made again at the next
+present, without the RHI seeing it; a minimized window's frames are
+dropped until it has pixels again. With `display.vsync` the chain presents
+FIFO; without it, immediately where the surface can, else by mailbox, else
+FIFO. Resizing makes the RHI's images at the new size, the window's when
+it is given none.
 
 `TB_VULKAN_DRIVER` names, by an absolute path, a driver to load in the
 loader's place, through its own `vk_icdGetInstanceProcAddr`: for driver

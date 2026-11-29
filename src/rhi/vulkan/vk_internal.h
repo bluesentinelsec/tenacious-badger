@@ -218,6 +218,16 @@ tb_rhi_result tb_vk_compute_pipeline_create(void *state, const tb_rhi_compute_pi
                                             void **object, tb_rhi_error *error);
 void tb_vk_pipeline_destroy(void *state, void *object);
 
+tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
+                                      const tb_rhi_swap_chain_desc *desc, void **chain,
+                                      tb_rhi_swap_chain_images *images, tb_rhi_error *error);
+void tb_vk_swap_chain_destroy(void *state, void *chain);
+uint32_t tb_vk_swap_chain_current(void *state, void *chain);
+tb_rhi_result tb_vk_swap_chain_present(void *state, void *chain);
+tb_rhi_result tb_vk_swap_chain_resize(void *state, void *chain, uint32_t width, uint32_t height,
+                                      bool vsync, tb_rhi_swap_chain_images *images,
+                                      tb_rhi_error *error);
+
 void *tb_vk_list_begin(void *state);
 void tb_vk_list_discard(void *state, void *list);
 tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64_t submission);

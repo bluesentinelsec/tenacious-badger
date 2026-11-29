@@ -4,6 +4,7 @@
 
 #include "badger/memory.h"
 #include "badger/utf8.h"
+#include "badger/window.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -45,4 +46,29 @@ size_t tb_vk_platform_surface_extensions(const char **names, size_t capacity)
         names[i] = extensions[i];
     }
     return count < capacity ? count : capacity;
+}
+
+tb_rhi_result tb_vk_platform_surface(const vk_device *device, struct tb_window *window,
+                                     VkSurfaceKHR *surface, tb_rhi_error *error)
+{
+    tb_window_native native = {0};
+    tb_window_native_of(window, &native);
+    *surface = VK_NULL_HANDLE;
+    if (device->api.vkCreateWin32SurfaceKHR == NULL || native.window == NULL)
+    {
+        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
+                           "Vulkan cannot present to Win32 windows: VK_KHR_win32_surface is "
+                           "missing");
+    }
+    VkWin32SurfaceCreateInfoKHR info = {0};
+    info.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
+    info.hinstance = native.system;
+    info.hwnd = native.window;
+    const VkResult result =
+        device->api.vkCreateWin32SurfaceKHR(device->instance, &info, NULL, surface);
+    if (result != VK_SUCCESS)
+    {
+        return tb_vk_fail(error, result, "vkCreateWin32SurfaceKHR");
+    }
+    return TB_RHI_OK;
 }

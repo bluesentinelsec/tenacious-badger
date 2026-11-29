@@ -263,11 +263,13 @@ static void tb_renderer_report_profile(const tb_renderer *renderer)
 }
 
 /* Open the compiler of the device's backend: DXC for D3D12, D3DCompiler
- * for D3D11. False, with why, where it is unavailable. */
+ * for D3D11; Metal, OpenGL and Vulkan take what the shader compiler writes
+ * itself. False, with why, where it is unavailable. */
 static bool tb_renderer_open_compiler(tb_renderer *renderer, char *why, size_t size)
 {
     if (renderer->info.backend == TB_RHI_BACKEND_METAL ||
-        renderer->info.backend == TB_RHI_BACKEND_OPENGL)
+        renderer->info.backend == TB_RHI_BACKEND_OPENGL ||
+        renderer->info.backend == TB_RHI_BACKEND_VULKAN)
     {
         return true;
     }
