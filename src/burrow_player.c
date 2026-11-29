@@ -51,37 +51,22 @@ float burrow_vertical_fov(float horizontal_degrees)
     return 2.0f * atanf(half_width / BURROW_FOV_ASPECT);
 }
 
-/* +1 when only the first is held, -1 when only the second, else 0. */
-static float burrow_axis(const bool held[BURROW_CONTROL_COUNT], burrow_control positive,
-                         burrow_control negative)
+tb_vec3 burrow_move_direction(float yaw, const burrow_intent *intent)
 {
-    float value = 0.0f;
-
-    if (held[positive])
-    {
-        value += 1.0f;
-    }
-    if (held[negative])
-    {
-        value -= 1.0f;
-    }
-    return value;
-}
-
-tb_vec3 burrow_move_direction(float yaw, const bool held[BURROW_CONTROL_COUNT])
-{
-    const float ahead = burrow_axis(held, BURROW_CONTROL_FORWARD, BURROW_CONTROL_BACK);
-    const float aside = burrow_axis(held, BURROW_CONTROL_RIGHT, BURROW_CONTROL_LEFT);
-    const float rise = burrow_axis(held, BURROW_CONTROL_UP, BURROW_CONTROL_DOWN);
     /* Level forward and right for the yaw alone: (0, 0, -1) and (1, 0, 0)
      * turned about +Y. */
     const tb_vec3 forward = {-sinf(yaw), 0.0f, -cosf(yaw)};
     const tb_vec3 right = {cosf(yaw), 0.0f, -sinf(yaw)};
-    tb_vec3 move = tb_vec3_scale(forward, ahead);
+    tb_vec3 move = tb_vec3_scale(forward, intent->move.y);
 
-    move = tb_vec3_add(move, tb_vec3_scale(right, aside));
-    move.y += rise;
-    return tb_vec3_normalize(move);
+    move = tb_vec3_add(move, tb_vec3_scale(right, intent->move.x));
+    move.y += intent->rise;
+    /* Keys held together, forward and left and up, are no faster than one. */
+    if (tb_vec3_length(move) > 1.0f)
+    {
+        move = tb_vec3_normalize(move);
+    }
+    return move;
 }
 
 void burrow_player_look(burrow_player *player, double delta_x, double delta_y,
@@ -98,57 +83,7 @@ void burrow_player_look(burrow_player *player, double delta_x, double delta_y,
 
 void burrow_player_let_go(burrow_player *player)
 {
-    memset(player->held, 0, sizeof(player->held));
-}
-
-/* The keys and the controls they are bound to. */
-static const struct
-{
-    tb_key key;
-    burrow_control control;
-} burrow_bindings[] = {
-    {TB_KEY_W, BURROW_CONTROL_FORWARD},
-    {TB_KEY_S, BURROW_CONTROL_BACK},
-    {TB_KEY_A, BURROW_CONTROL_LEFT},
-    {TB_KEY_D, BURROW_CONTROL_RIGHT},
-    {TB_KEY_SPACE, BURROW_CONTROL_UP},
-    {TB_KEY_LEFT_CONTROL, BURROW_CONTROL_DOWN},
-    {TB_KEY_RIGHT_CONTROL, BURROW_CONTROL_DOWN},
-    {TB_KEY_C, BURROW_CONTROL_DOWN},
-    {TB_KEY_LEFT_SHIFT, BURROW_CONTROL_SPRINT},
-    {TB_KEY_RIGHT_SHIFT, BURROW_CONTROL_SPRINT},
-};
-
-/* The control a key is bound to; BURROW_CONTROL_COUNT for none. */
-static burrow_control burrow_control_of(tb_key key)
-{
-    for (size_t index = 0; index < sizeof(burrow_bindings) / sizeof(burrow_bindings[0]); index++)
-    {
-        if (burrow_bindings[index].key == key)
-        {
-            return burrow_bindings[index].control;
-        }
-    }
-    return BURROW_CONTROL_COUNT;
-}
-
-static bool burrow_player_key(burrow_player *player, const tb_window_event *event,
-                              burrow_mouse_request *request)
-{
-    const bool down = event->type == TB_WINDOW_EVENT_KEY_DOWN;
-    const burrow_control control = burrow_control_of(event->key);
-
-    if (event->key == TB_KEY_ESCAPE && down && player->captured)
-    {
-        *request = BURROW_MOUSE_RELEASE;
-        return true;
-    }
-    if (control == BURROW_CONTROL_COUNT)
-    {
-        return false;
-    }
-    player->held[control] = down;
-    return true;
+    player->intent = (burrow_intent){0};
 }
 
 bool burrow_player_event(burrow_player *player, const tb_window_event *event,
@@ -157,9 +92,10 @@ bool burrow_player_event(burrow_player *player, const tb_window_event *event,
     const tb_window_event_type type = event->type;
 
     *request = BURROW_MOUSE_KEEP;
-    if (type == TB_WINDOW_EVENT_KEY_DOWN || type == TB_WINDOW_EVENT_KEY_UP)
+    if (type == TB_WINDOW_EVENT_KEY_DOWN && event->key == TB_KEY_ESCAPE && player->captured)
     {
-        return burrow_player_key(player, event, request);
+        *request = BURROW_MOUSE_RELEASE;
+        return true;
     }
     if (type == TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN && event->button == TB_MOUSE_BUTTON_LEFT &&
         !player->captured)
@@ -181,10 +117,16 @@ bool burrow_player_event(burrow_player *player, const tb_window_event *event,
 
 void burrow_player_tick(burrow_player *player, double seconds)
 {
-    const tb_vec3 direction = burrow_move_direction(player->yaw, player->held);
+    const burrow_intent *const intent = &player->intent;
+    const float turn = BURROW_STICK_RADIANS_PER_SECOND * (float)seconds;
     float speed = BURROW_FLY_SPEED;
 
-    if (player->held[BURROW_CONTROL_SPRINT])
+    /* A stick to the right turns right, a negative yaw; up looks up. Its
+     * sensitivity and inverting are the input's settings modifier's. */
+    player->yaw = tb_wrap_angle(player->yaw - intent->look.x * turn);
+    player->pitch = burrow_clamp_pitch(player->pitch + intent->look.y * turn);
+    const tb_vec3 direction = burrow_move_direction(player->yaw, intent);
+    if (intent->sprint)
     {
         speed *= BURROW_SPRINT_FACTOR;
     }
