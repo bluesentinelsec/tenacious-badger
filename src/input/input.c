@@ -1267,6 +1267,7 @@ typedef struct tb_input_mapped
     tb_input_value value;         /* Their values, combined. */
     tb_input_trigger_state state; /* The highest of their states. */
     bool applied;                 /* Some mapping had triggers. */
+    uint32_t classes;             /* The classes of the keys of mappings under way. */
 } tb_input_mapped;
 
 static void tb_input_evaluate_mapping(const tb_input_player *player, const tb_input_entry *entry,
@@ -1294,6 +1295,10 @@ static void tb_input_evaluate_mapping(const tb_input_player *player, const tb_in
         tb_input_apply_triggers(player, extra, extra_states, value, seconds, &tracker);
     }
     const tb_input_trigger_state state = tb_input_tracker_state(&tracker, value);
+    if (state != TB_INPUT_STATE_NONE)
+    {
+        mapped->classes |= tb_input_key_class_of(entry->keys[index]);
+    }
     mapped->applied = mapped->applied || tracker.count > 0;
     mapped->state = state > mapped->state ? state : mapped->state;
     mapped->value = tb_input_accumulate(mapped->value, value, action->accumulation);
@@ -1318,12 +1323,13 @@ static uint32_t tb_input_transition(tb_input_trigger_state from, tb_input_trigge
 
 static void tb_input_settle(tb_input_player *player, tb_input_action_runtime *runtime,
                             const tb_input_action_def *def, tb_input_trigger_state state,
-                            tb_input_value value, double seconds)
+                            tb_input_value value, uint32_t classes, double seconds)
 {
     tb_input_action_status *const status = &runtime->status;
 
     status->events = tb_input_transition(status->state, state);
     status->state = state;
+    status->classes = state != TB_INPUT_STATE_NONE ? classes : 0u;
     status->value = state != TB_INPUT_STATE_NONE ? value : (tb_input_value){0};
     if (def->type == TB_INPUT_VALUE_BOOL)
     {
@@ -1372,7 +1378,7 @@ static void tb_input_evaluate_action(tb_input_player *player, size_t action, dou
     {
         state = mapped.state;
     }
-    tb_input_settle(player, runtime, def, state, value, seconds);
+    tb_input_settle(player, runtime, def, state, value, mapped.classes, seconds);
 }
 
 static void tb_input_compact_bindings(tb_input_player *player)
@@ -1921,6 +1927,57 @@ void tb_input_context_mapping_at(const tb_input *input, tb_input_context context
                                     .pass_through = def->mappings[mapping].pass_through};
 }
 
+/* A mapping's default key, after its context's swap. */
+static tb_input_key tb_input_default_key(const tb_input *input, tb_input_context context,
+                                         const tb_input_mapping_def *mapping)
+{
+    const tb_input_context_def *const def = tb_input_context_def_of(input, context);
+
+    if (def->swap_first != TB_INPUT_KEY_NONE && mapping->key == def->swap_first)
+    {
+        return def->swap_second;
+    }
+    if (def->swap_first != TB_INPUT_KEY_NONE && mapping->key == def->swap_second)
+    {
+        return def->swap_first;
+    }
+    return mapping->key;
+}
+
+void tb_input_context_swap_keys(tb_input *input, tb_input_context context, tb_input_key first,
+                                tb_input_key second)
+{
+    TB_ASSERT(input != NULL);
+    TB_ASSERT_MSG(tb_input_context_valid(input, context), "a context of the input");
+    TB_ASSERT_MSG((unsigned)first < (unsigned)TB_INPUT_KEY_COUNT &&
+                      (unsigned)second < (unsigned)TB_INPUT_KEY_COUNT,
+                  "two keys, or none");
+    tb_input_context_def *const def = &input->contexts[context.id - 1];
+    if (first == second || first == TB_INPUT_KEY_NONE || second == TB_INPUT_KEY_NONE)
+    {
+        first = TB_INPUT_KEY_NONE;
+        second = TB_INPUT_KEY_NONE;
+    }
+    if (def->swap_first == first && def->swap_second == second)
+    {
+        return;
+    }
+    def->swap_first = first;
+    def->swap_second = second;
+    tb_input_context_changed(input, context);
+}
+
+void tb_input_context_swapped_keys(const tb_input *input, tb_input_context context,
+                                   tb_input_key *first, tb_input_key *second)
+{
+    TB_ASSERT(input != NULL);
+    TB_ASSERT(first != NULL && second != NULL);
+    TB_ASSERT_MSG(tb_input_context_valid(input, context), "a context of the input");
+    const tb_input_context_def *const def = tb_input_context_def_of(input, context);
+    *first = def->swap_first;
+    *second = def->swap_second;
+}
+
 static const tb_input_mapping_def *tb_input_mapping_of(const tb_input *input,
                                                        tb_input_context context, size_t mapping)
 {
@@ -1959,7 +2016,7 @@ tb_input_key tb_input_binding_key(const tb_input_player *player, tb_input_contex
     TB_ASSERT(player != NULL);
     const tb_input_mapping_def *const def = tb_input_mapping_of(player->input, context, mapping);
     const size_t index = tb_input_rebind_place(player, context, mapping, &found);
-    return found ? player->rebinds[index].key : def->key;
+    return found ? player->rebinds[index].key : tb_input_default_key(player->input, context, def);
 }
 
 bool tb_input_is_rebound(const tb_input_player *player, tb_input_context context, size_t mapping)
@@ -1993,7 +2050,7 @@ void tb_input_rebind(tb_input_player *player, tb_input_context context, size_t m
     TB_ASSERT_MSG((unsigned)key < (unsigned)TB_INPUT_KEY_COUNT, "a key, or none");
     const tb_input_mapping_def *const def = tb_input_mapping_of(player->input, context, mapping);
     const size_t index = tb_input_rebind_place(player, context, mapping, &found);
-    if (key == def->key)
+    if (key == tb_input_default_key(player->input, context, def))
     {
         tb_input_reset_binding(player, context, mapping);
         return;

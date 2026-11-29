@@ -13,7 +13,11 @@
  * while the player drags the window, reading events does not return until
  * the drag ends. The window system calls the loop's refresh from inside it,
  * and the refresh runs the frames the drag would otherwise stop: the events
- * queued, settings, ticks, the frame, and pacing, as a step does. */
+ * queued, settings, ticks, the frame, and pacing, as a step does.
+ *
+ * The input is ticked once before each of the game's ticks, and on a clock
+ * of its own, unscaled, while the game is paused, so that its menus go on.
+ * Gamepads are read once a frame, after the window's events. */
 #include "badger/game_loop.h"
 
 #include "badger/assert.h"
@@ -32,6 +36,16 @@
 
 #define TB_GAME_LOOP_QUIT_TITLE "Quit?"
 #define TB_GAME_LOOP_QUIT_MESSAGE "Unsaved progress may be lost."
+
+/* A gamepad's slot as the loop knows it: real, as the gamepads read it,
+ * or fake, as tb_game_loop_inject_gamepad() gave it. */
+typedef struct tb_game_pad
+{
+    bool connected;
+    bool injected; /* Fake: the slot's real pad, if any, is passed over. */
+    tb_gamepad_state state;
+    tb_gamepad_info info;
+} tb_game_pad;
 
 struct tb_game_loop
 {
@@ -64,6 +78,18 @@ struct tb_game_loop
     /* Running a frame's settings, ticks, and callbacks, or a refresh: a
      * refresh that comes then runs no frame of its own. */
     bool busy;
+    tb_input *input; /* NULL without one. */
+    bool owns_input;
+    tb_gamepad_system *gamepads; /* NULL without them. */
+    bool owns_gamepads;
+    tb_game_pad pads[TB_GAMEPAD_SLOT_COUNT];
+    /* Input time owed while paused, in the accumulator's units. */
+    uint64_t input_accumulator;
+    const tb_input_recording *replay; /* NULL when not replaying. */
+    size_t replay_next;
+    bool controls_applied; /* The settings below have been applied once. */
+    uint64_t vibration_version;
+    uint64_t confirm_version;
 };
 
 static uint64_t tb_game_platform_now(void *context)
@@ -84,6 +110,63 @@ static uint64_t tb_game_now(const tb_game_loop *loop)
 }
 
 static void tb_game_loop_refresh(void *context);
+
+/* The input the loop makes: one player, the engine's ui actions on its
+ * stack, and the controls settings followed. */
+static tb_input *tb_game_loop_make_input(const tb_engine_settings *settings)
+{
+    tb_input *const input = tb_input_create(NULL);
+    tb_input_file_error error = {0};
+
+    const tb_input_file_result loaded = tb_input_load_ui(input, &error);
+    TB_ASSERT_MSG(loaded == TB_INPUT_FILE_OK, "the engine's ui definitions load");
+    (void)loaded;
+    const tb_input_context ui = tb_input_find_context(input, TB_INPUT_UI_CONTEXT);
+    for (size_t index = 0; index < tb_input_player_count(input); index++)
+    {
+        tb_input_add_context(tb_input_player_at(input, index), ui, TB_GAME_LOOP_UI_PRIORITY);
+    }
+    tb_input_follow_settings(input, settings);
+    return input;
+}
+
+/* The platform's gamepads, for a loop with a window. Where there are none,
+ * the game plays on without them, and says why once. */
+static tb_gamepad_system *tb_game_loop_open_gamepads(void)
+{
+    tb_gamepad_system *gamepads = NULL;
+    tb_gamepad_error error = TB_GAMEPAD_ERROR_INIT;
+
+    if (tb_gamepad_system_open(&gamepads, &error) != TB_GAMEPAD_OK)
+    {
+        (void)tb_fmt_print_error("game loop: no gamepads: %s\n", error.message);
+        return NULL;
+    }
+    return gamepads;
+}
+
+static void tb_game_loop_attach_input(tb_game_loop *loop, const tb_game_loop_options *options)
+{
+    if (!options->disable_input)
+    {
+        loop->input = options->input;
+        if (loop->input == NULL)
+        {
+            loop->input = tb_game_loop_make_input(loop->settings);
+            loop->owns_input = true;
+        }
+    }
+    if (options->disable_gamepads)
+    {
+        return;
+    }
+    loop->gamepads = options->gamepads;
+    if (loop->gamepads == NULL && loop->window != NULL)
+    {
+        loop->gamepads = tb_game_loop_open_gamepads();
+        loop->owns_gamepads = loop->gamepads != NULL;
+    }
+}
 
 tb_game_loop *tb_game_loop_create(const tb_game_loop_options *options)
 {
@@ -125,16 +208,292 @@ tb_game_loop *tb_game_loop_create(const tb_game_loop_options *options)
         loop->time.visible = !state.minimized;
         tb_window_system_set_refresh(loop->system, tb_game_loop_refresh, loop);
     }
+    tb_game_loop_attach_input(loop, options);
     return loop;
 }
 
 void tb_game_loop_destroy(tb_game_loop *loop)
 {
-    if (loop != NULL && loop->system != NULL)
+    if (loop == NULL)
+    {
+        return;
+    }
+    if (loop->system != NULL)
     {
         tb_window_system_set_refresh(loop->system, NULL, NULL);
     }
+    if (loop->owns_gamepads)
+    {
+        tb_gamepad_system_close(loop->gamepads);
+    }
+    if (loop->owns_input)
+    {
+        tb_input_destroy(loop->input);
+    }
     tb_free(loop);
+}
+
+tb_input *tb_game_loop_input(tb_game_loop *loop)
+{
+    TB_ASSERT(loop != NULL);
+    return loop->input;
+}
+
+tb_gamepad_system *tb_game_loop_gamepads(tb_game_loop *loop)
+{
+    TB_ASSERT(loop != NULL);
+    return loop->gamepads;
+}
+
+/* ---------------------------------------------------------------------------
+ * Gamepads.
+ * ------------------------------------------------------------------------- */
+
+/* The player a pad plugged in goes to: with one player, that player; else
+ * the first player that has no pad. */
+static size_t tb_game_loop_player_for_pad(const tb_game_loop *loop, size_t slot)
+{
+    const size_t count = tb_input_player_count(loop->input);
+    bool has_pad[TB_INPUT_MAX_PLAYERS] = {0};
+
+    if (count == 1)
+    {
+        return 0;
+    }
+    for (size_t other = 0; other < TB_GAMEPAD_SLOT_COUNT; other++)
+    {
+        const size_t owner = tb_input_device_player(loop->input, TB_INPUT_DEVICE_GAMEPAD(other));
+        if (other != slot && loop->pads[other].connected && owner < count)
+        {
+            has_pad[owner] = true;
+        }
+    }
+    for (size_t player = 0; player < count; player++)
+    {
+        if (!has_pad[player])
+        {
+            return player;
+        }
+    }
+    return TB_INPUT_NO_PLAYER;
+}
+
+/* Give the input a slot's state, unless a recording is replaying. */
+static void tb_game_loop_feed_pad(tb_game_loop *loop, size_t slot)
+{
+    if (loop->input != NULL && loop->replay == NULL)
+    {
+        tb_input_feed_gamepad(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot), &loop->pads[slot].state);
+    }
+}
+
+static void tb_game_loop_plug(tb_game_loop *loop, size_t slot, const tb_gamepad_info *info)
+{
+    tb_game_pad *const pad = &loop->pads[slot];
+
+    pad->connected = true;
+    pad->info = info != NULL ? *info : (tb_gamepad_info){0};
+    if (loop->input != NULL)
+    {
+        tb_input_assign_device(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot),
+                               tb_game_loop_player_for_pad(loop, slot));
+    }
+}
+
+/* A pad unplugged releases everything it held, for its player, and then
+ * belongs to nobody until a pad comes into its slot again. */
+static void tb_game_loop_unplug(tb_game_loop *loop, size_t slot)
+{
+    tb_game_pad *const pad = &loop->pads[slot];
+
+    pad->state = (tb_gamepad_state){0};
+    tb_game_loop_feed_pad(loop, slot);
+    *pad = (tb_game_pad){0};
+    if (loop->input != NULL)
+    {
+        tb_input_assign_device(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot), TB_INPUT_NO_PLAYER);
+    }
+}
+
+void tb_game_loop_inject_gamepad(tb_game_loop *loop, size_t slot, const tb_gamepad_state *state,
+                                 const tb_gamepad_info *info)
+{
+    TB_ASSERT(loop != NULL);
+    TB_ASSERT(state != NULL);
+    TB_ASSERT_MSG(slot < TB_GAMEPAD_SLOT_COUNT, "a gamepad's slot");
+    tb_game_pad *const pad = &loop->pads[slot];
+    if (!state->connected)
+    {
+        if (pad->connected)
+        {
+            tb_game_loop_unplug(loop, slot);
+        }
+        return;
+    }
+    if (!pad->connected || !pad->injected)
+    {
+        tb_game_loop_plug(loop, slot, info);
+    }
+    pad->injected = true;
+    pad->state = *state;
+    tb_game_loop_feed_pad(loop, slot);
+}
+
+void tb_game_loop_gamepad_info(const tb_game_loop *loop, size_t slot, tb_gamepad_info *info)
+{
+    TB_ASSERT(loop != NULL);
+    TB_ASSERT(info != NULL);
+    TB_ASSERT_MSG(slot < TB_GAMEPAD_SLOT_COUNT, "a gamepad's slot");
+    *info = loop->pads[slot].info;
+}
+
+/* Poll the gamepads: pads plugged in and unplugged, then every real pad's
+ * state, to the input. */
+static void tb_game_loop_read_gamepads(tb_game_loop *loop)
+{
+    tb_gamepad_event event = {0};
+
+    if (loop->gamepads == NULL)
+    {
+        return;
+    }
+    tb_gamepad_system_poll(loop->gamepads);
+    while (tb_gamepad_system_next_event(loop->gamepads, &event))
+    {
+        if (loop->pads[event.slot].injected)
+        {
+            continue;
+        }
+        if (event.type == TB_GAMEPAD_EVENT_CONNECTED)
+        {
+            tb_gamepad_info info = {0};
+            tb_gamepad_get_info(loop->gamepads, event.slot, &info);
+            tb_game_loop_plug(loop, event.slot, &info);
+        }
+        else if (loop->pads[event.slot].connected)
+        {
+            tb_game_loop_unplug(loop, event.slot);
+        }
+    }
+    for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
+    {
+        tb_game_pad *const pad = &loop->pads[slot];
+        if (pad->connected && !pad->injected)
+        {
+            tb_gamepad_get_state(loop->gamepads, slot, &pad->state);
+            tb_game_loop_feed_pad(loop, slot);
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * Prompts.
+ * ------------------------------------------------------------------------- */
+
+/* The slot of a gamepad's device, or TB_GAMEPAD_SLOT_COUNT for another. */
+static size_t tb_game_loop_slot_of(tb_input_device device)
+{
+    if (device < TB_INPUT_DEVICE_GAMEPAD(0) ||
+        device >= TB_INPUT_DEVICE_GAMEPAD(TB_GAMEPAD_SLOT_COUNT))
+    {
+        return TB_GAMEPAD_SLOT_COUNT;
+    }
+    return (size_t)(device - TB_INPUT_DEVICE_GAMEPAD(0));
+}
+
+/* The device a player's prompts are for: the one used last; before any,
+ * the keyboard when it is the player's, else the player's first pad. */
+static tb_input_device tb_game_loop_prompt_device(const tb_game_loop *loop,
+                                                  const tb_input_player *player)
+{
+    const size_t index = tb_input_player_index(player);
+    const tb_input_device last = tb_input_player_last_device(player);
+
+    if (last != TB_INPUT_DEVICE_NONE)
+    {
+        return last;
+    }
+    if (tb_input_device_player(loop->input, TB_INPUT_DEVICE_KEYBOARD) == index)
+    {
+        return TB_INPUT_DEVICE_KEYBOARD;
+    }
+    for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
+    {
+        if (loop->pads[slot].connected &&
+            tb_input_device_player(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot)) == index)
+        {
+            return TB_INPUT_DEVICE_GAMEPAD(slot);
+        }
+    }
+    return TB_INPUT_DEVICE_KEYBOARD;
+}
+
+bool tb_game_loop_action_prompt(const tb_game_loop *loop, size_t player, tb_input_context context,
+                                tb_input_action action, tb_input_window_prompt *prompt)
+{
+    TB_ASSERT(loop != NULL);
+    TB_ASSERT(prompt != NULL);
+    *prompt = (tb_input_window_prompt){.glyph = ""};
+    if (loop->input == NULL)
+    {
+        return false;
+    }
+    const tb_input_player *const who = tb_input_player_at(loop->input, player);
+    const size_t slot = tb_game_loop_slot_of(tb_game_loop_prompt_device(loop, who));
+    const bool gamepad = slot < TB_GAMEPAD_SLOT_COUNT;
+    const tb_gamepad_family family =
+        gamepad ? loop->pads[slot].info.family : TB_GAMEPAD_FAMILY_GENERIC;
+    tb_input_key key = tb_input_find_binding(
+        who, context, action, gamepad ? TB_INPUT_CLASS_GAMEPAD : TB_INPUT_CLASS_KEYBOARD_MOUSE);
+    if (key == TB_INPUT_KEY_NONE)
+    {
+        key = tb_input_find_binding(who, context, action, 0);
+    }
+    tb_input_key_prompt_for_window(loop->system, key, family, prompt);
+    return key != TB_INPUT_KEY_NONE;
+}
+
+/* ---------------------------------------------------------------------------
+ * Replaying.
+ * ------------------------------------------------------------------------- */
+
+void tb_game_loop_replay(tb_game_loop *loop, const tb_input_recording *recording)
+{
+    TB_ASSERT(loop != NULL);
+    TB_ASSERT_MSG(recording == NULL || loop->input != NULL, "a loop with an input replays");
+    loop->replay = recording;
+    loop->replay_next = 0;
+    if (recording != NULL && tb_input_recording_tick_count(recording) == 0)
+    {
+        loop->replay = NULL;
+    }
+}
+
+bool tb_game_loop_replaying(const tb_game_loop *loop)
+{
+    TB_ASSERT(loop != NULL);
+    return loop->replay != NULL;
+}
+
+/* One tick of the input: the next recorded one while replaying, else what
+ * was gathered since the last. */
+static void tb_game_loop_tick_input(tb_game_loop *loop, double seconds)
+{
+    if (loop->input == NULL)
+    {
+        return;
+    }
+    if (loop->replay == NULL)
+    {
+        tb_input_tick(loop->input, seconds);
+        return;
+    }
+    tb_input_replay_tick(loop->input, loop->replay, loop->replay_next);
+    loop->replay_next++;
+    if (loop->replay_next >= tb_input_recording_tick_count(loop->replay))
+    {
+        loop->replay = NULL;
+    }
 }
 
 /* ---------------------------------------------------------------------------
@@ -273,13 +632,25 @@ void tb_game_loop_inject(tb_game_loop *loop, const tb_window_event *event)
 {
     TB_ASSERT(loop != NULL);
     TB_ASSERT(event != NULL);
+    if (loop->input != NULL && loop->replay == NULL)
+    {
+        (void)tb_input_feed_window_event(loop->input, event);
+    }
     switch (event->type)
     {
     case TB_WINDOW_EVENT_FOCUS_GAINED:
         loop->time.focused = true;
+        if (loop->gamepads != NULL)
+        {
+            tb_gamepad_system_set_focus(loop->gamepads, true);
+        }
         break;
     case TB_WINDOW_EVENT_FOCUS_LOST:
         loop->time.focused = false;
+        if (loop->gamepads != NULL)
+        {
+            tb_gamepad_system_set_focus(loop->gamepads, false);
+        }
         break;
     case TB_WINDOW_EVENT_MINIMIZED:
         loop->time.visible = false;
@@ -337,6 +708,35 @@ static void tb_game_loop_read_events(tb_game_loop *loop)
     }
 }
 
+/* The controls settings the input does not follow itself: rumble's
+ * strength, and which face button accepts in the ui context. */
+static void tb_game_loop_apply_controls(tb_game_loop *loop)
+{
+    const tb_engine_settings *const settings = loop->settings;
+    const uint64_t vibration = tb_setting_version(settings->controls.gamepad_vibration);
+    const uint64_t confirm = tb_setting_version(settings->controls.gamepad_confirm_button);
+
+    if (loop->gamepads != NULL && (!loop->controls_applied || vibration != loop->vibration_version))
+    {
+        tb_gamepad_system_set_vibration(
+            loop->gamepads, (float)tb_setting_number(settings->controls.gamepad_vibration));
+    }
+    if (loop->input != NULL && (!loop->controls_applied || confirm != loop->confirm_version))
+    {
+        const tb_input_context ui = tb_input_find_context(loop->input, TB_INPUT_UI_CONTEXT);
+        const bool east = tb_setting_choice(settings->controls.gamepad_confirm_button) == 1;
+        if (ui.id != 0)
+        {
+            tb_input_context_swap_keys(loop->input, ui,
+                                       east ? TB_INPUT_KEY_GAMEPAD_FACE_SOUTH : TB_INPUT_KEY_NONE,
+                                       east ? TB_INPUT_KEY_GAMEPAD_FACE_EAST : TB_INPUT_KEY_NONE);
+        }
+    }
+    loop->controls_applied = true;
+    loop->vibration_version = vibration;
+    loop->confirm_version = confirm;
+}
+
 /* ---------------------------------------------------------------------------
  * Settings.
  * ------------------------------------------------------------------------- */
@@ -359,6 +759,7 @@ static void tb_game_loop_apply_settings(tb_game_loop *loop)
 {
     tb_window_options options = {0};
 
+    tb_game_loop_apply_controls(loop);
     tb_engine_settings_window_options(loop->settings, NULL, &options);
     tb_game_loop_recall_windowed_size(loop, &options);
     if (tb_game_window_options_equal(&options, &loop->window_options))
@@ -411,6 +812,7 @@ static void tb_game_loop_tick(tb_game_loop *loop, uint64_t elapsed)
     }
     while (loop->accumulator >= TB_GAME_LOOP_TICK && !loop->time.paused)
     {
+        tb_game_loop_tick_input(loop, loop->time.tick_seconds);
         if (loop->callbacks.tick != NULL)
         {
             loop->callbacks.tick(loop->callbacks.context, &loop->time);
@@ -418,6 +820,20 @@ static void tb_game_loop_tick(tb_game_loop *loop, uint64_t elapsed)
         loop->time.tick++;
         loop->time.seconds += loop->time.tick_seconds;
         loop->accumulator -= TB_GAME_LOOP_TICK;
+    }
+    /* A paused game's input goes on in real time, for its menus. */
+    if (loop->time.paused)
+    {
+        loop->input_accumulator += elapsed * rate;
+        while (loop->input_accumulator >= TB_GAME_LOOP_TICK)
+        {
+            tb_game_loop_tick_input(loop, loop->time.tick_seconds);
+            loop->input_accumulator -= TB_GAME_LOOP_TICK;
+        }
+    }
+    else
+    {
+        loop->input_accumulator = 0;
     }
     /* A paused game keeps what it owed, so a frame stands where it stood. */
     loop->time.alpha = (double)(loop->accumulator % TB_GAME_LOOP_TICK) / (double)TB_GAME_LOOP_TICK;
@@ -509,6 +925,7 @@ bool tb_game_loop_step(tb_game_loop *loop)
     {
         return false;
     }
+    tb_game_loop_read_gamepads(loop);
     tb_game_loop_run_frame(loop);
     if (loop->quitting)
     {
@@ -533,6 +950,7 @@ static void tb_game_loop_refresh(void *context)
     tb_game_loop_start(loop);
     loop->busy = true;
     tb_game_loop_read_events(loop);
+    tb_game_loop_read_gamepads(loop);
     loop->busy = false;
     if (loop->quitting)
     {

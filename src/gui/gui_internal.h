@@ -249,6 +249,8 @@ struct tb_gui
     size_t theme_chain_capacity;
     /* Navigation; made with the GUI. */
     tb_gui_navigation *navigation;
+    /* Navigation by a player's ui actions (gui_actions.c); NULL for none. */
+    struct tb_gui_input_bridge *input_bridge;
 
     /* What tb_gui_draw() draws. */
     tb_arena *arena;
@@ -332,6 +334,13 @@ uint32_t tb_gui_walk_next(tb_gui *gui, uint32_t index, uint32_t scope, bool into
 /* Whether a slot is walked for the focus within a scope: shown, and not a
  * modal widget or a popup of its own. */
 bool tb_gui_focus_walks(tb_gui *gui, uint32_t index, uint32_t scope);
+
+/* gui_actions.c: navigation by a player's ui actions. Stop following them;
+ * at each update, follow the player's keys and give the scroll owed; and
+ * whether the input listens for a key to bind, which the GUI must not see. */
+void tb_gui_input_free(tb_gui *gui);
+void tb_gui_input_update(tb_gui *gui);
+bool tb_gui_input_muted(const tb_gui *gui);
 
 /* gui_navigation.c: navigation by the keys and a gamepad. */
 void tb_gui_navigation_create(tb_gui *gui);

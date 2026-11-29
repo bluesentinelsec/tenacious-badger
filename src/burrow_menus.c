@@ -665,7 +665,9 @@ bool burrow_nav_named(const char *word, tb_gui_nav *action)
                                                         [TB_GUI_NAV_NEXT] = "next",
                                                         [TB_GUI_NAV_PREVIOUS] = "previous",
                                                         [TB_GUI_NAV_TAB_NEXT] = "tab_next",
-                                                        [TB_GUI_NAV_TAB_PREVIOUS] = "tab_previous"};
+                                                        [TB_GUI_NAV_TAB_PREVIOUS] = "tab_previous",
+                                                        [TB_GUI_NAV_PAGE_UP] = "page_up",
+                                                        [TB_GUI_NAV_PAGE_DOWN] = "page_down"};
 
     for (size_t index = 0; index < TB_GUI_NAV_COUNT; index++)
     {
