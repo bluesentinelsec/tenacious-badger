@@ -8,6 +8,7 @@
 #include "badger/window.h"
 
 #include "display_color.h"
+#include "golden.h"
 #include "tb_test.h"
 
 #include <stdlib.h>
@@ -256,6 +257,7 @@ TB_TEST(material_frame, texels_land_where_they_should_on_d3d11)
 TB_TEST(material_frame, texels_land_where_they_should_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     texels_land_where_they_should_case();
 }
 
@@ -323,6 +325,7 @@ TB_TEST(material_frame, mip_levels_average_in_linear_light_on_d3d11)
 TB_TEST(material_frame, mip_levels_average_in_linear_light_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     mip_levels_average_in_linear_light_case();
 }
 
@@ -396,5 +399,6 @@ TB_TEST(material_frame, a_normal_maps_up_is_up_on_d3d11)
 TB_TEST(material_frame, a_normal_maps_up_is_up_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_normal_maps_up_is_up_case();
 }

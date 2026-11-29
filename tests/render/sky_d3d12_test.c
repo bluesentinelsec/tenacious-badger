@@ -8,6 +8,7 @@
 #include "badger/window.h"
 
 #include "display_color.h"
+#include "golden.h"
 #include "tb_test.h"
 
 #include <stdlib.h>
@@ -220,6 +221,7 @@ TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_d3d11)
 TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_procedural_sky_shows_zenith_ground_and_sun_case();
 }
 
@@ -290,5 +292,6 @@ TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_d3d11)
 TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_cube_map_sky_shows_each_face_where_it_should_case();
 }

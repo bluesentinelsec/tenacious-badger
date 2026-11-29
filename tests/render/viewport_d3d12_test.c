@@ -8,6 +8,7 @@
 #include "badger/memory.h"
 #include "badger/window.h"
 
+#include "golden.h"
 #include "tb_test.h"
 
 #include <math.h>
@@ -258,6 +259,7 @@ TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_d3d11)
 TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     whole_pixels_a_unit_upscale_into_exact_blocks_case();
 }
 
@@ -355,5 +357,6 @@ TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on
 TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     fractional_scales_filter_linearly_between_exact_bars_case();
 }

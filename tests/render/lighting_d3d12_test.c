@@ -243,6 +243,7 @@ TB_TEST(lighting_frame, lights_light_a_white_surface_as_their_units_say_on_d3d11
 TB_TEST(lighting_frame, lights_light_a_white_surface_as_their_units_say_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     lights_light_a_white_surface_as_their_units_say_case();
 }
 
@@ -283,6 +284,7 @@ TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_groun
 TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_ground_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case();
 }
 
@@ -431,6 +433,7 @@ TB_TEST(lighting_frame, a_lit_scene_matches_its_golden_image_on_d3d11)
 TB_TEST(lighting_frame, a_lit_scene_matches_its_golden_image_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_lit_scene_matches_its_golden_image_case();
 }
 
@@ -488,6 +491,7 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_matches_its_golden_image_on_d3d11
 TB_TEST(lighting_frame, temporal_anti_aliasing_matches_its_golden_image_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_matches_its_golden_image_case();
 }
 
@@ -532,6 +536,7 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_upsamples_half_resolution_on_d3d1
 TB_TEST(lighting_frame, temporal_anti_aliasing_upsamples_half_resolution_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_upsamples_half_resolution_case();
 }
 
@@ -649,5 +654,6 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_d3d11)
 TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_smooths_edges_case();
 }

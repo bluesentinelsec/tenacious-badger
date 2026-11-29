@@ -6,6 +6,7 @@
 #include "badger/gui.h"
 #include "badger/window.h"
 
+#include "../render/golden.h"
 #include "tb_test.h"
 
 #include <math.h>
@@ -183,5 +184,6 @@ TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_d3d11)
 TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     cells_land_on_whole_pixels_with_no_gaps_case();
 }

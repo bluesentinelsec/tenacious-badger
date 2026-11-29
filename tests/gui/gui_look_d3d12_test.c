@@ -201,6 +201,7 @@ TB_TEST(gui_look, forms_match_their_golden_image_on_d3d11)
 TB_TEST(gui_look, forms_match_their_golden_image_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     forms_match_their_golden_image_case();
 }
 
@@ -267,6 +268,7 @@ TB_TEST(gui_look, themes_match_their_golden_images_on_d3d11)
 TB_TEST(gui_look, themes_match_their_golden_images_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     themes_match_their_golden_images_case();
 }
 
@@ -330,5 +332,6 @@ TB_TEST(gui_look, containers_match_their_golden_image_on_d3d11)
 TB_TEST(gui_look, containers_match_their_golden_image_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     containers_match_their_golden_image_case();
 }

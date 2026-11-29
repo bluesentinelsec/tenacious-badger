@@ -4,6 +4,7 @@
 #include "badger/canvas.h"
 #include "badger/window.h"
 
+#include "golden.h"
 #include "tb_test.h"
 
 #include <stdlib.h>
@@ -256,5 +257,6 @@ TB_TEST(canvas_frame, shapes_images_and_sprites_land_where_they_should_on_d3d11)
 TB_TEST(canvas_frame, shapes_images_and_sprites_land_where_they_should_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     shapes_images_and_sprites_land_where_they_should_case();
 }

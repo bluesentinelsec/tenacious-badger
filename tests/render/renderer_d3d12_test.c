@@ -4,6 +4,7 @@
 #include "badger/window.h"
 
 #include "display_color.h"
+#include "golden.h"
 #include "tb_test.h"
 
 /* The backend the case runs on: each runs on D3D12, then on D3D11, then
@@ -164,6 +165,7 @@ TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_d3d11)
 TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     the_scene_is_letterboxed_between_bars_case();
 }
 
@@ -217,6 +219,7 @@ TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_d3d11)
 TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_mesh_and_lines_land_where_they_should_case();
 }
 
@@ -316,5 +319,6 @@ TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_
 TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     expand_keeps_the_design_view_whole_on_a_taller_frame_case();
 }

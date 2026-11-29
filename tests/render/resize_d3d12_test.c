@@ -10,6 +10,7 @@
 #include "badger/viewport.h"
 #include "badger/window.h"
 
+#include "golden.h"
 #include "tb_test.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -160,6 +161,7 @@ TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_d3d11)
 TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_swap_chain_resizes_many_times_in_a_row_case();
 }
 
@@ -273,5 +275,6 @@ TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_d3d11)
 TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     follows_a_window_through_many_sizes_case();
 }

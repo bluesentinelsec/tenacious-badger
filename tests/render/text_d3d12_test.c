@@ -14,6 +14,7 @@
 #include "badger/str.h"
 #include "badger/window.h"
 
+#include "golden.h"
 #include "tb_test.h"
 #include "test_data.h"
 
@@ -245,6 +246,7 @@ TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_d3d11
 TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_string_lands_its_ink_where_its_layout_says_case();
 }
 
@@ -335,6 +337,7 @@ TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_d3d11)
 TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     pixel_fonts_draw_their_exact_pixels_case();
 }
 
@@ -387,6 +390,7 @@ TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_
 TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     glyphs_drawn_before_the_atlas_clears_are_drawn_right_case();
 }
 
@@ -430,6 +434,7 @@ TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_d3d11)
 TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     labels_are_centered_on_their_points_case();
 }
 
@@ -538,6 +543,7 @@ TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_
 TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     logical_text_is_rasterized_at_the_displays_pixels_case();
 }
 
@@ -592,6 +598,7 @@ TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_
 TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case();
 }
 
@@ -661,5 +668,6 @@ TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_
 TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     the_pixel_font_lands_on_whole_multiples_at_any_scale_case();
 }

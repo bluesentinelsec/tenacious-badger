@@ -10,6 +10,7 @@
 #include "badger/window.h"
 
 #include "display_color.h"
+#include "golden.h"
 #include "tb_test.h"
 
 #include <math.h>
@@ -251,6 +252,7 @@ TB_TEST(skinning_frame, a_bent_cylinder_lands_where_the_cpu_skins_it_on_d3d11)
 TB_TEST(skinning_frame, a_bent_cylinder_lands_where_the_cpu_skins_it_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_bent_cylinder_lands_where_the_cpu_skins_it_case();
 }
 
