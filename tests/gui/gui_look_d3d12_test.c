@@ -15,8 +15,18 @@
 
 #include <stddef.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11. */
+/* The backend the case runs on: each runs on D3D12, then on D3D11, then
+ * on OpenGL. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
+
+/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
+ * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
+ * driver skips the case. */
+static tb_rhi_adapter_preference tb_test_adapter(void)
+{
+    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
+                                                    : TB_RHI_ADAPTER_SOFTWARE;
+}
 
 /* What draws the frames: a window of the golden images' size, and a
  * renderer on WARP. */
@@ -41,7 +51,7 @@ static void open_look_screen(look_screen *opened)
     opened->window = golden_window(opened->system, "gui");
     options.window = opened->window;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
+        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(opened->window);
@@ -188,6 +198,13 @@ TB_TEST(gui_look, forms_match_their_golden_image_on_d3d11)
     forms_match_their_golden_image_case();
 }
 
+TB_TEST(gui_look, forms_match_their_golden_image_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    forms_match_their_golden_image_case();
+}
+
 /* The light theme, and the sample game theme in both its looks, in the
  * fonts of their roles: the forms, matched with their golden images. */
 static void themes_match_their_golden_images_case(void)
@@ -248,6 +265,13 @@ TB_TEST(gui_look, themes_match_their_golden_images_on_d3d11)
     themes_match_their_golden_images_case();
 }
 
+TB_TEST(gui_look, themes_match_their_golden_images_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    themes_match_their_golden_images_case();
+}
+
 /* A menu bar; a notebook of two tabs, its page a tree with an item open
  * and one chosen; and a list with an item chosen, scrolled by its bar. */
 static void containers_match_their_golden_image_case(void)
@@ -302,5 +326,12 @@ TB_TEST(gui_look, containers_match_their_golden_image_on_d3d12)
 TB_TEST(gui_look, containers_match_their_golden_image_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    containers_match_their_golden_image_case();
+}
+
+TB_TEST(gui_look, containers_match_their_golden_image_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     containers_match_their_golden_image_case();
 }

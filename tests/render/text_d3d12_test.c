@@ -14,6 +14,7 @@
 #include "badger/str.h"
 #include "badger/window.h"
 
+#include "golden.h"
 #include "tb_test.h"
 #include "test_data.h"
 
@@ -21,8 +22,18 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11. */
+/* The backend the case runs on: each runs on D3D12, then on D3D11, then
+ * on OpenGL. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
+
+/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
+ * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
+ * driver skips the case. */
+static tb_rhi_adapter_preference tb_test_adapter(void)
+{
+    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
+                                                    : TB_RHI_ADAPTER_SOFTWARE;
+}
 
 extern const tb_test_file tb_font_files[];
 extern const size_t tb_font_files_count;
@@ -83,7 +94,7 @@ static void open_screen(screen *opened, uint32_t atlas)
         ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
+        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
     options.glyph_atlas_size = atlas;
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -232,6 +243,13 @@ TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_d3d11
     a_string_lands_its_ink_where_its_layout_says_case();
 }
 
+TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    a_string_lands_its_ink_where_its_layout_says_case();
+}
+
 /* Check that a pixel font's glyph drawn by the canvas is, pixel for pixel,
  * the CPU's aliased bitmap of it in a color, with nothing around it. */
 static void expect_exact_glyph(const uint8_t *pixels, uint32_t width, const tb_font *font,
@@ -316,6 +334,13 @@ TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_d3d11)
     pixel_fonts_draw_their_exact_pixels_case();
 }
 
+TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    pixel_fonts_draw_their_exact_pixels_case();
+}
+
 /* A glyph drawn before the atlas clears, in the same frame, is placed again
  * and copied to the texture, and drawn exactly. */
 static void glyphs_drawn_before_the_atlas_clears_are_drawn_right_case(void)
@@ -362,6 +387,13 @@ TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_
     glyphs_drawn_before_the_atlas_clears_are_drawn_right_case();
 }
 
+TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    glyphs_drawn_before_the_atlas_clears_are_drawn_right_case();
+}
+
 /* A label is centered on where its point is drawn: the origin, seen from
  * straight ahead, is the middle of the frame. */
 static void labels_are_centered_on_their_points_case(void)
@@ -396,6 +428,13 @@ TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_d3d12)
 TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    labels_are_centered_on_their_points_case();
+}
+
+TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     labels_are_centered_on_their_points_case();
 }
 
@@ -501,6 +540,13 @@ TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_
     logical_text_is_rasterized_at_the_displays_pixels_case();
 }
 
+TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    logical_text_is_rasterized_at_the_displays_pixels_case();
+}
+
 /* Text placed at a fraction of a pixel at 150% has its baseline on the
  * nearest whole row of the display: it is the same image as the text placed
  * on a whole pixel whose baseline is that row, not one blurred across two
@@ -546,6 +592,13 @@ TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_
 TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case();
+}
+
+TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case();
 }
 
@@ -609,5 +662,12 @@ TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_
 TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    the_pixel_font_lands_on_whole_multiples_at_any_scale_case();
+}
+
+TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     the_pixel_font_lands_on_whole_multiples_at_any_scale_case();
 }

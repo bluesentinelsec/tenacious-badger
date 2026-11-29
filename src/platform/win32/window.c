@@ -1428,6 +1428,12 @@ tb_window_result tb_native_window_open(tb_window_system *system, tb_window_backe
                              (LPCWSTR)(void *)tb_win32_window_procedure, &native->instance);
     tb_win32_class_name("TenaciousBadgerWindow", system, native->window_class);
     tb_win32_class_name("TenaciousBadgerWake", system, native->wake_class);
+    /* Threads the process did not create take the process's default, not
+     * this thread's. An OpenGL driver that sizes its back buffer on a thread
+     * of its own would see logical pixels, and the compositor would stretch
+     * the frame by the display scale. This fails, harmlessly, where the
+     * game's manifest or code chose an awareness already. */
+    (void)SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     native->previous_awareness =
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     tb_win32_load_shcore(native);

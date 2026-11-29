@@ -14,8 +14,10 @@ typedef struct tb_gl_current
     unsigned api;
 } tb_gl_current;
 
-/* Open an offscreen core context without changing the thread's current context. */
-tb_rhi_result tb_gl_context_open(struct tb_window *window, tb_gl_context **context,
+/* Open an offscreen core context without changing the thread's current
+ * context. `debug` asks for a debug context, whose driver reports misuse
+ * through GL_KHR_debug, where the platform offers one. */
+tb_rhi_result tb_gl_context_open(struct tb_window *window, bool debug, tb_gl_context **context,
                                  tb_rhi_error *error);
 /* Whether the current native renderer rasterizes on the CPU. */
 bool tb_gl_context_is_software(tb_gl_context *context);

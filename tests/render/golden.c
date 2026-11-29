@@ -157,3 +157,20 @@ void expect_golden(const char *name, const uint8_t *pixels, uint32_t width, uint
                      name, different, name);
     }
 }
+
+void golden_skip_without_backend(tb_rhi_backend backend)
+{
+    if (backend != TB_RHI_BACKEND_OPENGL)
+    {
+        return;
+    }
+    tb_rhi_device *device = NULL;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const tb_rhi_device_options options = {.backend = backend,
+                                           .adapter = TB_RHI_ADAPTER_HIGH_PERFORMANCE};
+    if (tb_rhi_device_create(&options, &device, &error) != TB_RHI_OK)
+    {
+        TB_TEST_SKIP("%s", error.message);
+    }
+    tb_rhi_device_destroy(device);
+}

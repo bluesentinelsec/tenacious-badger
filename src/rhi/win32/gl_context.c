@@ -17,6 +17,8 @@ enum
 {
     WGL_CONTEXT_MAJOR_VERSION_ARB = 0x2091,
     WGL_CONTEXT_MINOR_VERSION_ARB = 0x2092,
+    WGL_CONTEXT_FLAGS_ARB = 0x2094,
+    WGL_CONTEXT_DEBUG_BIT_ARB = 1,
     WGL_CONTEXT_PROFILE_MASK_ARB = 0x9126,
     WGL_CONTEXT_CORE_PROFILE_BIT_ARB = 1
 };
@@ -45,7 +47,7 @@ struct tb_gl_context
     wgl_surface staging, drawable;
     int format;
     HGLRC core;
-    bool software;
+    bool software, debug;
 };
 
 /* A standalone WGL driver can be selected by absolute path for driver
@@ -211,6 +213,8 @@ static HGLRC create_core(tb_gl_context *ctx)
                                   minor_versions[i],
                                   WGL_CONTEXT_PROFILE_MASK_ARB,
                                   WGL_CONTEXT_CORE_PROFILE_BIT_ARB,
+                                  WGL_CONTEXT_FLAGS_ARB,
+                                  ctx->debug ? WGL_CONTEXT_DEBUG_BIT_ARB : 0,
                                   0};
         HGLRC const core = create(ctx->staging.dc, NULL, attributes);
         if (core)
@@ -264,7 +268,8 @@ static tb_rhi_result bootstrap(tb_gl_context *ctx, tb_rhi_error *error)
     return result;
 }
 
-tb_rhi_result tb_gl_context_open(tb_window *window, tb_gl_context **out, tb_rhi_error *error)
+tb_rhi_result tb_gl_context_open(tb_window *window, bool debug, tb_gl_context **out,
+                                 tb_rhi_error *error)
 {
     *out = NULL;
     POINT origin = {0};
@@ -279,6 +284,7 @@ tb_rhi_result tb_gl_context_open(tb_window *window, tb_gl_context **out, tb_rhi_
         }
     }
     tb_gl_context *const ctx = TB_NEW(tb_gl_context);
+    ctx->debug = debug;
     tb_library_error why = TB_LIBRARY_ERROR_INIT;
     tb_rhi_result result = TB_RHI_OK;
     if (!load_driver(ctx, &why))

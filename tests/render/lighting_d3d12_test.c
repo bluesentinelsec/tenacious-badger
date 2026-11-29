@@ -17,8 +17,18 @@
 #include <math.h>
 #include <stdlib.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11. */
+/* The backend the case runs on: each runs on D3D12, then on D3D11, and
+ * most on OpenGL. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
+
+/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
+ * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
+ * driver skips the case. */
+static tb_rhi_adapter_preference tb_test_adapter(void)
+{
+    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
+                                                    : TB_RHI_ADAPTER_SOFTWARE;
+}
 
 typedef struct screen
 {
@@ -75,7 +85,7 @@ static void open_screen_with(screen *opened, tb_renderer_profile profile)
     options.window = opened->window;
     options.log = opened->log;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
+        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
     options.profile = profile;
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -230,6 +240,13 @@ TB_TEST(lighting_frame, lights_light_a_white_surface_as_their_units_say_on_d3d11
     lights_light_a_white_surface_as_their_units_say_case();
 }
 
+TB_TEST(lighting_frame, lights_light_a_white_surface_as_their_units_say_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    lights_light_a_white_surface_as_their_units_say_case();
+}
+
 /* With a light of no intensity, the ambient light alone: a surface facing
  * the horizon takes half of the sky's and half of the ground's, plus a
  * little reflection of the horizon (0.4 of the environment BRDF's 0.016
@@ -261,6 +278,13 @@ TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_groun
 TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_ground_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case();
+}
+
+TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_ground_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case();
 }
 
@@ -406,6 +430,13 @@ TB_TEST(lighting_frame, a_lit_scene_matches_its_golden_image_on_d3d11)
     a_lit_scene_matches_its_golden_image_case();
 }
 
+TB_TEST(lighting_frame, a_lit_scene_matches_its_golden_image_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    a_lit_scene_matches_its_golden_image_case();
+}
+
 /* Draw the golden scene for some frames, the camera still, and give the
  * last. */
 static const uint8_t *golden_frames(screen *opened, const golden_scene *scene, int frames,
@@ -457,6 +488,13 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_matches_its_golden_image_on_d3d11
     temporal_anti_aliasing_matches_its_golden_image_case();
 }
 
+TB_TEST(lighting_frame, temporal_anti_aliasing_matches_its_golden_image_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    temporal_anti_aliasing_matches_its_golden_image_case();
+}
+
 /* At half the output's resolution, temporal anti-aliasing upsamples the
  * scene to the output's: the frame is the output's size, and the
  * accumulated jitter gives back detail a bilinear filter would not. */
@@ -492,6 +530,13 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_upsamples_half_resolution_on_d3d1
 TB_TEST(lighting_frame, temporal_anti_aliasing_upsamples_half_resolution_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    temporal_anti_aliasing_upsamples_half_resolution_case();
+}
+
+TB_TEST(lighting_frame, temporal_anti_aliasing_upsamples_half_resolution_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_upsamples_half_resolution_case();
 }
 
@@ -603,5 +648,12 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_d3d12)
 TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    temporal_anti_aliasing_smooths_edges_case();
+}
+
+TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_smooths_edges_case();
 }
