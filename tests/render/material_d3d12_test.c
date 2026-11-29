@@ -12,8 +12,18 @@
 
 #include <stdlib.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11. */
+/* The backend the case runs on: each runs on D3D12, then on D3D11, then
+ * on OpenGL. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
+
+/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
+ * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
+ * driver skips the case. */
+static tb_rhi_adapter_preference tb_test_adapter(void)
+{
+    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
+                                                    : TB_RHI_ADAPTER_SOFTWARE;
+}
 
 typedef struct screen
 {
@@ -76,7 +86,7 @@ static void open_screen(screen *opened)
     options.window = opened->window;
     options.log = opened->log;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
+        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
      * it: WARP would take the low profile by itself. */
@@ -243,6 +253,12 @@ TB_TEST(material_frame, texels_land_where_they_should_on_d3d11)
     texels_land_where_they_should_case();
 }
 
+TB_TEST(material_frame, texels_land_where_they_should_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    texels_land_where_they_should_case();
+}
+
 /* A checkerboard of single black and white texels, tiled so that many
  * texels fall in each pixel, is sampled from its smaller levels: an even
  * gray. The levels average in linear light, so the gray is half of white
@@ -301,6 +317,12 @@ TB_TEST(material_frame, mip_levels_average_in_linear_light_on_d3d12)
 TB_TEST(material_frame, mip_levels_average_in_linear_light_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    mip_levels_average_in_linear_light_case();
+}
+
+TB_TEST(material_frame, mip_levels_average_in_linear_light_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
     mip_levels_average_in_linear_light_case();
 }
 
@@ -368,5 +390,11 @@ TB_TEST(material_frame, a_normal_maps_up_is_up_on_d3d12)
 TB_TEST(material_frame, a_normal_maps_up_is_up_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    a_normal_maps_up_is_up_case();
+}
+
+TB_TEST(material_frame, a_normal_maps_up_is_up_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
     a_normal_maps_up_is_up_case();
 }

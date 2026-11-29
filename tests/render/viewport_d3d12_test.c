@@ -13,8 +13,18 @@
 #include <math.h>
 #include <stdlib.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11. */
+/* The backend the case runs on: each runs on D3D12, then on D3D11, then
+ * on OpenGL. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
+
+/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
+ * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
+ * driver skips the case. */
+static tb_rhi_adapter_preference tb_test_adapter(void)
+{
+    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
+                                                    : TB_RHI_ADAPTER_SOFTWARE;
+}
 
 /* The frame the cases ask for: 1280 by 720, four times a 320 by 180
  * design. A display that gives another size changes only how many pixels
@@ -53,7 +63,7 @@ static void open_screen(screen *opened)
                          ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
+        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(opened->window);
@@ -245,6 +255,12 @@ TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_d3d11)
     whole_pixels_a_unit_upscale_into_exact_blocks_case();
 }
 
+TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    whole_pixels_a_unit_upscale_into_exact_blocks_case();
+}
+
 /* The red a linear filter gives at a pixel of the frame, along a ramp of
  * `texels` from 0 to 255 shown across `pixels` of the viewport: the texel
  * centers' ramp, held at its ends. */
@@ -333,5 +349,11 @@ TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on
 TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    fractional_scales_filter_linearly_between_exact_bars_case();
+}
+
+TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
     fractional_scales_filter_linearly_between_exact_bars_case();
 }

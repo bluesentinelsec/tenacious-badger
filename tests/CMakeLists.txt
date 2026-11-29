@@ -375,6 +375,10 @@ endif()
 if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
     list(APPEND TB_INTERNAL_TEST_CASE_SOURCES render/pipeline_library_test.c render/stage_resources_test.c)
     if(WIN32)
+        # OpenGL makes mips on the CPU, and Direct3D in a compute pass.
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES render/stage_mips_win32_test.c)
+        set_source_files_properties(render/stage_mips_win32_test.c PROPERTIES COMPILE_DEFINITIONS
+            "TB_TEST_SHADER_DIRECTORY=\"${PROJECT_BINARY_DIR}/bin\"")
         set(tb_transfer_backends "TB_TEST_SOURCE_BACKEND=TB_RHI_BACKEND_D3D11;TB_TEST_DESTINATION_BACKEND=TB_RHI_BACKEND_D3D12;TB_TEST_ADAPTER=TB_RHI_ADAPTER_SOFTWARE")
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         set(tb_transfer_backends "TB_TEST_SOURCE_BACKEND=TB_RHI_BACKEND_OPENGL;TB_TEST_DESTINATION_BACKEND=TB_RHI_BACKEND_OPENGL;TB_TEST_ADAPTER=TB_RHI_ADAPTER_HIGH_PERFORMANCE")

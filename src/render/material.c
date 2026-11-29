@@ -518,6 +518,25 @@ static tb_rhi_result tb_material_pipelines(tb_renderer *renderer, tb_rhi_error *
     return tb_renderer_create_mip_pipeline(renderer, error);
 }
 
+tb_rhi_result tb_renderer_create_library_mip_pipeline(tb_rhi_device *device,
+                                                      const struct tb_shader_library *library,
+                                                      tb_rhi_pipeline *pipeline,
+                                                      tb_rhi_error *error)
+{
+    tb_rhi_shader mip = {0};
+    tb_rhi_result result =
+        tb_renderer_library_shader(device, library, "/Engine/Private/GenerateMips.hlsl", "MainCS",
+                                   TB_RHI_STAGE_COMPUTE, &mip, error);
+    if (result == TB_RHI_OK)
+    {
+        result = tb_rhi_compute_pipeline_create(
+            device, &(tb_rhi_compute_pipeline_desc){.compute = mip, .name = "generate mips"},
+            pipeline, error);
+    }
+    tb_rhi_shader_destroy(device, mip);
+    return result;
+}
+
 tb_rhi_result tb_renderer_create_mip_pipeline(tb_renderer *renderer, tb_rhi_error *error)
 {
     if ((renderer->info.features & TB_RHI_FEATURE_RASTER_ONLY) != 0)

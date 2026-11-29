@@ -1,5 +1,6 @@
 #include "badger/assert.h"
 #include "badger/fmt.h"
+#include "badger/log.h"
 #include "badger/memory.h"
 #include "badger/str.h"
 #include "badger/window.h"
@@ -47,11 +48,61 @@ static tb_rhi_result load_api(gl_device *d, tb_rhi_error *error)
     return result;
 }
 
+/* The driver's GL_KHR_debug messages, as the Direct3D backends write their
+ * debug layers': misuse and undefined behavior as errors, other serious
+ * reports as warnings, and the rest for diagnosis. Performance notes are
+ * information: a vendor driver reports where it moves memory as it learns
+ * how a buffer is used, which is not misuse. */
+static void TB_GL_CALL debug_message(GLenum source, GLenum type, GLuint id, GLenum severity,
+                                     GLsizei length, const GLchar *message, const void *state)
+{
+    (void)source;
+    const gl_device *const d = state;
+    tb_log_level level = TB_LOG_DEBUG;
+    if (type == GL_DEBUG_TYPE_ERROR || type == GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR)
+    {
+        level = TB_LOG_ERROR;
+    }
+    else if (type == GL_DEBUG_TYPE_PERFORMANCE)
+    {
+        level = TB_LOG_INFO;
+    }
+    else if (severity == GL_DEBUG_SEVERITY_HIGH || severity == GL_DEBUG_SEVERITY_MEDIUM)
+    {
+        level = TB_LOG_WARNING;
+    }
+    else if (severity == GL_DEBUG_SEVERITY_LOW)
+    {
+        level = TB_LOG_INFO;
+    }
+    (void)tb_log_printf(d->log, level, "rhi", "opengl: %.*s (%u)", length > 0 ? (int)length : 0,
+                        message, id);
+}
+
+/* Under validation, write what the driver reports through GL_KHR_debug, on
+ * the thread that makes each call. A driver without it reports nothing. */
+static void enable_debug_output(gl_device *d)
+{
+    typedef void(TB_GL_CALL * debug_callback)(GLenum, GLenum, GLuint, GLenum, GLsizei,
+                                              const GLchar *, const void *);
+    void(TB_GL_CALL * set_callback)(debug_callback, const void *) = NULL;
+    const tb_library_binding binding = {"glDebugMessageCallback",
+                                        (tb_library_function *)&set_callback, false};
+    if (d->log == NULL || tb_gl_context_bind(d->context, &binding, 1, NULL) != TB_RHI_OK ||
+        set_callback == NULL)
+    {
+        return;
+    }
+    d->api.Enable(GL_DEBUG_OUTPUT);
+    d->api.Enable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+    set_callback(debug_message, d);
+}
+
 static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device_options *options,
                                    void **state, tb_rhi_device_info *info, tb_rhi_error *error)
 {
     gl_device *const d = TB_NEW(gl_device);
-    tb_rhi_result result = tb_gl_context_open(window, &d->context, error);
+    tb_rhi_result result = tb_gl_context_open(window, options->validation, &d->context, error);
     if (result == TB_RHI_OK)
     {
         result = load_api(d, error);
@@ -75,6 +126,10 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL did not provide a software adapter");
     }
     d->log = options->log;
+    if (options->validation)
+    {
+        enable_debug_output(d);
+    }
     d->view_count = info->bindless_resources;
     d->sampler_count = info->bindless_samplers;
     d->views = tb_calloc(d->view_count, sizeof(*d->views));
