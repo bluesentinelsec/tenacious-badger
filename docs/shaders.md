@@ -52,7 +52,8 @@ DXC is the only compiler that writes DXIL, so D3D12 goes through it, and gets
 each new shader model as Microsoft ships it (see
 [Compiling for D3D12](#compiling-for-d3d12-dxil)). SPIR-V, GLSL and Metal are
 written by our compiler, so compiling at run time works on Linux, the Steam
-Deck and macOS with no SDK installed.
+Deck and macOS with no SDK installed (see
+[Compiling for Vulkan](#compiling-for-vulkan-spir-v)).
 
 **`badger-shaderc`** (`tools/shaderc/`) compiles the shaders a manifest lists
 into a library for each backend, in parallel, through the same shader module
@@ -757,6 +758,65 @@ field offsets against HLSL reflection. Indexed buffers, textures, texture
 views and samplers use Metal argument buffers. Vertex input fields carry
 their HLSL semantic names for pipeline reflection. Stage outputs use Metal
 position, varying and color attributes.
+
+### Compiling for Vulkan: SPIR-V
+
+`TB_SHADER_TARGET_SPIRV` writes SPIR-V 1.6 for Vulkan 1.3 from the part of
+the form a vertex, pixel or compute entry point runs
+(`src/shader/shader_spirv.c`). The compiler writes the binary itself: no
+glslang, DXC or SPIR-V Tools takes part, so a game compiles SPIR-V at run
+time on any platform, and the build cooks the engine's manifest into
+`vulkan.tbsl` on Windows and Linux.
+
+- **One module, one entry point.** Each module's entry point is `main`, which
+  reads the stage's inputs, calls the HLSL entry point as the form has it,
+  and writes its results. The form's statements become SPIR-V's structured
+  control flow one for one: an `if` is a selection with a merge block, a
+  `loop` a loop header with a continue block that runs the form's continuing
+  block and its `break if`, a `switch` an OpSwitch whose cases branch to the
+  next case where they fall through. Statements after a `return`, `break` or
+  `continue` in the same block are not written; they are never reached.
+- **Matrices** are written as DXC writes them for Vulkan: a row of an HLSL
+  matrix is a column of the SPIR-V matrix, so `m[i]` is the same vector in
+  both, `mul(M, v)` is `OpVectorTimesMatrix(v, M)`, and a constant buffer's
+  matrix, stored by HLSL's columns, is decorated `RowMajor`.
+- **Constants.** `b0` is the push-constant block, at most 128 bytes; `b1` and
+  `b2` are uniform buffers at bindings 0 and 1 of descriptor set 1. Each
+  block's members keep the offsets the reflection gives them, as HLSL packs
+  a constant buffer, which Vulkan's layout rules accept for the numbers,
+  vectors, matrices and arrays of them the writer lays out.
+- **Descriptor heaps.** Set 0 is the resource heap as four arrays, each of
+  the heap's size, indexed by the same heap index: sampled images at binding
+  0 (every 2D, 2D array and cube shape aliases it), storage images at 1,
+  byte-address buffers at 2, and samplers at 3. A resource or sampler a
+  shader holds is its heap index; each use takes the descriptor from the
+  array of its shape, through `RuntimeDescriptorArray`, and an index given
+  to `NonUniformResourceIndex()` is decorated `NonUniform`. A storage image of
+  `unorm float4` names its format, `Rgba8`; others are formatless.
+- **Stage variables** that are not system values are named after their
+  semantic, `in.var.TEXCOORD0` and `out.var.TEXCOORD0` as DXC names them, and
+  take locations in the order they are declared. The Vulkan backend links a
+  pipeline's vertex attributes to a vertex shader's inputs by those names,
+  and a pixel shader's inputs to its vertex shader's outputs. Integer inputs
+  of a pixel shader are flat, as Vulkan requires. `SV_InstanceID` counts from
+  the draw's first instance, as D3D does: `InstanceIndex - BaseInstance`.
+- **`discard`** demotes the pixel to a helper invocation, so derivatives go on
+  as DXIL's do. A pixel shader's origin is its top left.
+- **What the writer does not write yet** is an error, said once, where the
+  form first uses it: resources bound to registers rather than taken from a
+  heap, structured, typed and constant buffers from a heap, 16-bit and
+  64-bit types, wave operations, atomics, sampling with offsets or
+  comparisons, `GetDimensions`, and the stages other than vertex, pixel and
+  compute.
+
+The tests (`tests/shader/shader_spirv_test.c`) compile the RHI's test
+shaders, the engine's manifest and every shader of the reflection corpus the
+writer takes, and hold each module to a structural check of its own
+(`tests/support/spirv_check.c`): its header and sections, each id defined
+once and before its use, blocks that end in one terminator, merges before
+their branches, branches to labels of their function, every global a
+function uses in the entry point's interface, and the locations, built-ins,
+sets, bindings and `Block` decorations Vulkan requires.
 
 ### Compiling for OpenGL
 

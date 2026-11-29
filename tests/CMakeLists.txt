@@ -207,6 +207,7 @@ function(tb_add_tests target)
         ${ARGN})
     target_sources(${target} PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/support/engine_memory.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/support/spirv_check.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/support/test_allocator.c")
     target_include_directories(${target} PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/support"
@@ -220,7 +221,8 @@ function(tb_add_tests target)
 endfunction()
 
 tb_embed_test_data(TB_RHI_HLSL_SOURCE tb_rhi_hlsl_files rhi "*.hlsl")
-list(APPEND TB_TEST_CASE_SOURCES shader/shader_msl_test.c shader/shader_library_msl_test.c ${TB_RHI_HLSL_SOURCE})
+list(APPEND TB_TEST_CASE_SOURCES shader/shader_msl_test.c shader/shader_library_msl_test.c
+    shader/shader_spirv_test.c ${TB_RHI_HLSL_SOURCE})
 
 set(tb_test_audio_display platform/audio_display_state.c)
 
@@ -269,6 +271,10 @@ endif()
 if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
     set_property(SOURCE shader/shader_library_msl_test.c APPEND PROPERTY COMPILE_DEFINITIONS
         "TB_TEST_COOKED_GLSL=\"${PROJECT_BINARY_DIR}/bin/Shaders/opengl.tbsl\"")
+    if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        set_property(SOURCE shader/shader_library_msl_test.c APPEND PROPERTY COMPILE_DEFINITIONS
+            "TB_TEST_COOKED_SPIRV=\"${PROJECT_BINARY_DIR}/bin/Shaders/vulkan.tbsl\"")
+    endif()
     if(APPLE)
         set_property(SOURCE shader/shader_library_msl_test.c APPEND PROPERTY COMPILE_DEFINITIONS
             "TB_TEST_COOKED_MSL=\"${PROJECT_BINARY_DIR}/bin/Shaders/metal.tbsl\"")

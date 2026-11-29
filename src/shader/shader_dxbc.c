@@ -35,6 +35,8 @@ const char *tb_shader_compiler_name(const tb_shader_compile_request *request)
         return "badger-glsl410";
     case TB_SHADER_TARGET_MSL:
         return "badger-msl";
+    case TB_SHADER_TARGET_SPIRV:
+        return "badger-spirv";
     case TB_SHADER_TARGET_NONE:
         break;
     }

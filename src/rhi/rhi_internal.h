@@ -29,7 +29,7 @@ typedef enum tb_rhi_kind
 typedef struct tb_rhi_shader_origin
 {
     char *path;
-    tb_shader_key keys[TB_SHADER_TARGET_GLSL + 1];
+    tb_shader_key keys[TB_SHADER_TARGET_SPIRV + 1];
 } tb_rhi_shader_origin;
 
 /* One immutable copy of the compiled shader, shared by its live handle and

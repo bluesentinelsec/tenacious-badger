@@ -4,6 +4,7 @@
 #include "badger/shader.h"
 #include "badger/shader_library.h"
 #include "badger/str.h"
+#include "spirv_check.h"
 #include "tb_test.h"
 
 #ifndef TB_TEST_COOKED_MSL
@@ -11,6 +12,9 @@
 #endif
 #ifndef TB_TEST_COOKED_GLSL
 #define TB_TEST_COOKED_GLSL NULL
+#endif
+#ifndef TB_TEST_COOKED_SPIRV
+#define TB_TEST_COOKED_SPIRV NULL
 #endif
 
 static void check_manifest(tb_shader_target target, const char *library_name)
@@ -54,6 +58,14 @@ static void check_manifest(tb_shader_target target, const char *library_name)
         tb_shader_compiled compiled = {0};
         TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
         TB_TEST_REQUIRE_UINT(compiled.code_size, >, 0);
+        if (target == TB_SHADER_TARGET_SPIRV)
+        {
+            char why[256] = {0};
+            const bool checked =
+                tb_spirv_check(compiled.code, compiled.code_size, why, sizeof(why));
+            TB_TEST_CONTEXT("%s", why);
+            TB_TEST_EXPECT(checked);
+        }
         if (library != NULL)
         {
             tb_shader_key key = {0};
@@ -80,4 +92,8 @@ TB_TEST(shader_msl, engine_manifest_compiles_for_metal)
 TB_TEST(shader_glsl, engine_raster_manifest_compiles_for_opengl)
 {
     check_manifest(TB_SHADER_TARGET_GLSL, TB_TEST_COOKED_GLSL);
+}
+TB_TEST(shader_spirv, engine_manifest_compiles_for_vulkan)
+{
+    check_manifest(TB_SHADER_TARGET_SPIRV, TB_TEST_COOKED_SPIRV);
 }

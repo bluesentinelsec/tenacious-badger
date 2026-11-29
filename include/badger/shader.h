@@ -480,7 +480,12 @@ typedef enum tb_shader_target
      */
     TB_SHADER_TARGET_MSL,
     /** UTF-8 GLSL 4.10 core for a raster stage, with main as its entry point. */
-    TB_SHADER_TARGET_GLSL
+    TB_SHADER_TARGET_GLSL,
+    /** SPIR-V 1.6 for Vulkan 1.3, written by the compiler itself, for a vertex,
+     * pixel or compute stage: one module whose entry point is `main`, which
+     * reaches resources through the descriptor heaps as the Vulkan backend
+     * binds them (docs/shaders.md, Compiling for Vulkan). */
+    TB_SHADER_TARGET_SPIRV
 } tb_shader_target;
 
 /** @brief A shader model, as its major and minor versions: `TB_SHADER_MODEL(6, 6)`. */
