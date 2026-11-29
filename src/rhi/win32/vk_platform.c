@@ -4,6 +4,7 @@
 
 #include "badger/memory.h"
 #include "badger/utf8.h"
+#include "badger/window.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -45,4 +46,33 @@ size_t tb_vk_platform_surface_extensions(const char **names, size_t capacity)
         names[i] = extensions[i];
     }
     return count < capacity ? count : capacity;
+}
+
+tb_rhi_result tb_vk_platform_surface(const vk_device *device, struct tb_window *window,
+                                     VkSurfaceKHR *surface, tb_rhi_error *error)
+{
+    tb_window_native native = {0};
+    tb_window_native_of(window, &native);
+    *surface = VK_NULL_HANDLE;
+    /* coverage-off: every Windows driver tested makes Win32 surfaces */
+    if (device->api.vkCreateWin32SurfaceKHR == NULL || native.window == NULL)
+    {
+        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
+                           "Vulkan cannot present to Win32 windows: VK_KHR_win32_surface is "
+                           "missing");
+    }
+    /* coverage-on */
+    VkWin32SurfaceCreateInfoKHR info = {0};
+    info.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
+    info.hinstance = native.system;
+    info.hwnd = native.window;
+    const VkResult result =
+        device->api.vkCreateWin32SurfaceKHR(device->instance, &info, NULL, surface);
+    /* coverage-off: every Windows driver tested makes Win32 surfaces */
+    if (result != VK_SUCCESS)
+    {
+        return tb_vk_fail(error, result, "vkCreateWin32SurfaceKHR");
+    }
+    /* coverage-on */
+    return TB_RHI_OK;
 }

@@ -14,6 +14,7 @@
 #include "badger/shader.h"
 #include "badger/shader_library.h"
 #include "badger/str.h"
+#include "badger/window.h"
 
 #include "tb_test.h"
 #include "test_data.h"
@@ -1291,4 +1292,113 @@ TB_TEST(rhi_vulkan, the_intrinsics_shader_makes_pipelines)
     }
     tb_rhi_shader_destroy(opened.device, compute.compute);
     close_vulkan(&opened);
+}
+
+/* Present on one window system's window; false where Vulkan cannot. */
+static bool present_on(tb_window_system *system)
+{
+    static const float colors[3][4] = {{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}};
+    tb_window *window = NULL;
+    tb_rhi_device *device = NULL;
+    tb_rhi_swap_chain *chain = NULL;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(system,
+                         &(tb_window_options){.title = "vulkan", .width = 320, .height = 180},
+                         &window, NULL),
+        ==, TB_WINDOW_OK);
+    tb_log *const log = tb_log_create();
+    const tb_rhi_device_options options = {
+        .backend = TB_RHI_BACKEND_VULKAN, .validation = true, .log = log};
+    if (tb_rhi_device_create_for_window(window, &options, &device, &error) != TB_RHI_OK)
+    {
+        (void)tb_log_destroy(log);
+        tb_window_destroy(window);
+        return false;
+    }
+    const tb_rhi_result made = tb_rhi_swap_chain_create(
+        device, window, &(tb_rhi_swap_chain_desc){.vsync = true}, &chain, &error);
+    if (made == TB_RHI_UNAVAILABLE)
+    {
+        tb_rhi_device_destroy(device);
+        (void)tb_log_destroy(log);
+        tb_window_destroy(window);
+        return false;
+    }
+    TB_TEST_CONTEXT("%s", error.message);
+    TB_TEST_REQUIRE_UINT(made, ==, TB_RHI_OK);
+    for (uint32_t round = 0; round < 4; round++)
+    {
+        for (uint32_t frame = 0; frame < 3; frame++)
+        {
+            tb_window_event event = {0};
+            while (tb_window_system_poll(system, &event))
+            {
+            }
+            const tb_rhi_texture image = tb_rhi_swap_chain_current(chain);
+            tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
+            tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
+                                                       .before = TB_RHI_STATE_PRESENT,
+                                                       .after = TB_RHI_STATE_RENDER_TARGET});
+            tb_rhi_pass pass = {.color_count = 1};
+            pass.colors[0] = (tb_rhi_color_target){.texture = image, .load = TB_RHI_LOAD_CLEAR};
+            memcpy(pass.colors[0].clear, colors[frame], sizeof(colors[frame]));
+            tb_rhi_cmd_begin_pass(list, &pass);
+            tb_rhi_cmd_end_pass(list);
+            tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
+                                                       .before = TB_RHI_STATE_RENDER_TARGET,
+                                                       .after = TB_RHI_STATE_PRESENT});
+            (void)tb_rhi_submit(device, &list, 1);
+            TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
+        }
+        /* Without vsync; at a size of its own; then the window's again. */
+        const uint32_t width = round == 1 ? 200u : 0u;
+        const uint32_t height = round == 1 ? 120u : 0u;
+        TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_resize(chain, width, height, round % 2 == 0, &error),
+                            ==, TB_RHI_OK);
+        if (round == 2)
+        {
+            (void)tb_window_configure(
+                window, &(tb_window_options){.title = "vulkan", .width = 400, .height = 240}, NULL);
+        }
+    }
+    TB_TEST_EXPECT_UINT(tb_rhi_wait_idle(device), ==, TB_RHI_OK);
+    tb_rhi_swap_chain_destroy(chain);
+    chain = NULL;
+    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(device, window,
+                                                  &(tb_rhi_swap_chain_desc){.images = 2}, &chain,
+                                                  &error),
+                         ==, TB_RHI_OK);
+    tb_rhi_swap_chain_destroy(chain);
+    tb_rhi_device_destroy(device);
+    (void)tb_log_destroy(log);
+    tb_window_destroy(window);
+    return true;
+}
+
+/* A device made for a window presents to it, on each window system that
+ * opens here: a swap chain clears and presents its images, which it turns
+ * through, with and without vsync, resizes to the window and to a size of
+ * its own, and is made again. */
+TB_TEST(rhi_vulkan, a_swap_chain_presents)
+{
+    const tb_window_backend backends[] = {TB_WINDOW_BACKEND_WIN32, TB_WINDOW_BACKEND_WAYLAND,
+                                          TB_WINDOW_BACKEND_X11};
+    size_t presented = 0;
+    for (size_t i = 0; i < sizeof(backends) / sizeof(backends[0]); i++)
+    {
+        tb_window_system *system = NULL;
+        const tb_window_system_options options = {.backend = backends[i]};
+        if (tb_window_system_open(&options, &system, NULL) != TB_WINDOW_OK)
+        {
+            continue;
+        }
+        TB_TEST_CONTEXT("%s", tb_window_backend_name(backends[i]));
+        presented += present_on(system) ? 1u : 0u;
+        tb_window_system_close(system);
+    }
+    if (presented == 0)
+    {
+        TB_TEST_SKIP("no window system here that Vulkan presents to");
+    }
 }
