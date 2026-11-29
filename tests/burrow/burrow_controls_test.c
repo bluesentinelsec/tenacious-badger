@@ -198,8 +198,7 @@ TB_TEST(burrow_controls, failures_are_said)
     char file[PATH_CAPACITY] = {0};
     size_t required = 0;
     const tb_path_style style = tb_fs_native_style();
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(style, (tb_path_view){root, tb_str_length(root)},
                                       (tb_path_view){"Content", 7}, content, sizeof(content),
                                       &required),
@@ -232,10 +231,10 @@ TB_TEST(burrow_controls, failures_are_said)
     controls_case made = {0};
     open_case(&made);
     char bindings[PATH_CAPACITY] = {0};
-    TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), (tb_path_view){root, tb_str_length(root)},
-                                      (tb_path_view){"bindings.json", 13}, bindings,
-                                      sizeof(bindings), &required),
-                         ==, TB_PATH_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_path_join(tb_fs_native_style(), (tb_path_view){root, tb_str_length(root)},
+                     (tb_path_view){"bindings.json", 13}, bindings, sizeof(bindings), &required),
+        ==, TB_PATH_OK);
     static const char broken[] = "not json";
     TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){bindings, tb_str_length(bindings)}, broken,
                                           sizeof(broken) - 1),
@@ -245,7 +244,8 @@ TB_TEST(burrow_controls, failures_are_said)
     (void)tb_fs_remove((tb_path_view){bindings, tb_str_length(bindings)});
     /* A directory that is not there cannot be written in. */
     char missing[PATH_CAPACITY] = {0};
-    TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), (tb_path_view){root, tb_str_length(root)},
+    TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(),
+                                      (tb_path_view){root, tb_str_length(root)},
                                       (tb_path_view){"missing/bindings.json", 21}, missing,
                                       sizeof(missing), &required),
                          ==, TB_PATH_OK);
