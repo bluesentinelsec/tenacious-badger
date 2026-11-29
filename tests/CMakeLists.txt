@@ -378,7 +378,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     ${TB_MRUBY_LOADER_BYTECODE})
 set_source_files_properties(mruby/mruby_suite_test.c mruby/mruby_vformat.c mruby/mruby_fiber.c
     mruby/mruby_gem_helpers.c mruby/mruby_parser_test.c mruby/mruby_loader_test.c
-    mruby/mruby_api_test.c mruby/mruby_numbers_test.c
+    mruby/mruby_api_test.c mruby/mruby_numbers_test.c ${TB_SCRIPT_SOURCES}
     PROPERTIES INCLUDE_DIRECTORIES "${TB_MRUBY_INCLUDE_DIRECTORIES}")
 # Gamepads are above the platform adapters, as windowing is: the shared
 # front with a backend of the test's own, and what each backend makes of
@@ -457,7 +457,7 @@ if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
 endif()
 set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCES}
     ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
-    ${TB_VFS_SOURCES}
+    ${TB_VFS_SOURCES} ${TB_SCRIPT_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}

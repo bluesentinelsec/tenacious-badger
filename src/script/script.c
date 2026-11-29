@@ -1,0 +1,773 @@
+/* Script states: mruby with the engine's VFS, allocator, log and errors
+ * (badger/script.h, docs/scripting.md). */
+#include "badger/script.h"
+
+#include "badger/allocator.h"
+#include "badger/assert.h"
+#include "badger/fmt.h"
+#include "badger/log.h"
+#include "badger/memory.h"
+#include "badger/str.h"
+#include "badger/stream.h"
+#include "badger/vfs.h"
+
+#include <mruby.h>
+#include <mruby/array.h>
+#include <mruby/compile.h>
+#include <mruby/debug.h>
+#include <mruby/error.h>
+#include <mruby/internal.h>
+#include <mruby/proc.h>
+#include <mruby/string.h>
+#include <mruby/variable.h>
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+/* A script larger than this is not a script. */
+#define TB_SCRIPT_MAX_SOURCE ((size_t)16 << 20)
+/* Every block a custom allocator gives the state carries its size before it,
+ * in a header aligned for any object: mruby frees and resizes blocks without
+ * saying their size, which an allocator needs (badger/allocator.h). */
+#define TB_SCRIPT_BLOCK_ALIGNMENT 16
+#define TB_SCRIPT_BLOCK_HEADER 16
+/* The suffix of a script's file. */
+#define TB_SCRIPT_SUFFIX ".rb"
+/* The category of everything a script logs. */
+#define TB_SCRIPT_LOG_CATEGORY "script"
+
+/* A list of owned names: the files required, and the files being required. */
+typedef struct tb_script_names
+{
+    char **names;
+    size_t count;
+    size_t capacity;
+} tb_script_names;
+
+struct tb_script
+{
+    mrb_state *mrb;
+    tb_allocator allocator;
+    bool custom_allocator;
+    struct tb_vfs *vfs;
+    char *root;
+    struct tb_log *log;
+    tb_script_names required;
+    tb_script_names requiring;
+    tb_script_error error;
+    char *error_class;
+    char *error_message;
+    char *error_file;
+    char *error_backtrace;
+};
+
+/* ---------------------------------------------------------------------------
+ * Memory.
+ * ------------------------------------------------------------------------- */
+
+static void *tb_script_allocf(mrb_state *mrb, void *memory, size_t size, void *userdata)
+{
+    (void)mrb;
+    const tb_allocator *allocator = userdata;
+    unsigned char *block = memory == NULL ? NULL : (unsigned char *)memory - TB_SCRIPT_BLOCK_HEADER;
+    size_t old_size = 0;
+    if (block != NULL)
+    {
+        memcpy(&old_size, block, sizeof(old_size));
+    }
+    if (size == 0)
+    {
+        if (block != NULL)
+        {
+            tb_allocator_free(allocator, block, old_size + TB_SCRIPT_BLOCK_HEADER,
+                              TB_SCRIPT_BLOCK_ALIGNMENT);
+        }
+        return NULL;
+    }
+    if (size > SIZE_MAX - TB_SCRIPT_BLOCK_HEADER)
+    {
+        return NULL;
+    }
+    unsigned char *resized =
+        tb_allocator_try_realloc(allocator, block, old_size + TB_SCRIPT_BLOCK_HEADER,
+                                 size + TB_SCRIPT_BLOCK_HEADER, TB_SCRIPT_BLOCK_ALIGNMENT);
+    if (resized == NULL)
+    {
+        return NULL;
+    }
+    memcpy(resized, &size, sizeof(size));
+    return resized + TB_SCRIPT_BLOCK_HEADER;
+}
+
+static char *tb_script_copy(tb_script *script, const char *text, size_t length)
+{
+    char *copy = tb_allocator_alloc(&script->allocator, length + 1, 1);
+    memcpy(copy, text, length);
+    copy[length] = '\0';
+    return copy;
+}
+
+static void tb_script_release_text(tb_script *script, char **text)
+{
+    if (*text != NULL)
+    {
+        tb_allocator_free(&script->allocator, *text, tb_str_length(*text) + 1, 1);
+        *text = NULL;
+    }
+}
+
+static void tb_script_names_push(tb_script *script, tb_script_names *names, char *name)
+{
+    if (names->count == names->capacity)
+    {
+        size_t capacity = names->capacity == 0 ? 8 : names->capacity * 2;
+        names->names =
+            tb_allocator_realloc(&script->allocator, names->names, names->capacity * sizeof(char *),
+                                 capacity * sizeof(char *), _Alignof(char *));
+        names->capacity = capacity;
+    }
+    names->names[names->count] = name;
+    names->count += 1;
+}
+
+static size_t tb_script_names_find(const tb_script_names *names, const char *name)
+{
+    for (size_t index = 0; index < names->count; index++)
+    {
+        if (tb_str_equal(names->names[index], name))
+        {
+            return index;
+        }
+    }
+    return SIZE_MAX;
+}
+
+static void tb_script_names_release(tb_script *script, tb_script_names *names)
+{
+    for (size_t index = 0; index < names->count; index++)
+    {
+        tb_script_release_text(script, &names->names[index]);
+    }
+    tb_allocator_free(&script->allocator, names->names, names->capacity * sizeof(char *),
+                      _Alignof(char *));
+    *names = (tb_script_names){0};
+}
+
+/* ---------------------------------------------------------------------------
+ * Errors.
+ * ------------------------------------------------------------------------- */
+
+static void tb_script_clear_error(tb_script *script)
+{
+    tb_script_release_text(script, &script->error_class);
+    tb_script_release_text(script, &script->error_message);
+    tb_script_release_text(script, &script->error_file);
+    tb_script_release_text(script, &script->error_backtrace);
+    script->error = (tb_script_error){TB_SCRIPT_OK, "", "", "", 0, ""};
+}
+
+static tb_script_result tb_script_fail(tb_script *script, tb_script_result result,
+                                       const char *class_name, const char *message,
+                                       const char *file, int32_t line, const char *backtrace)
+{
+    tb_script_clear_error(script);
+    script->error_class = tb_script_copy(script, class_name, tb_str_length(class_name));
+    script->error_message = tb_script_copy(script, message, tb_str_length(message));
+    script->error_file = tb_script_copy(script, file, tb_str_length(file));
+    script->error_backtrace = tb_script_copy(script, backtrace, tb_str_length(backtrace));
+    script->error = (tb_script_error){result,
+                                      script->error_class,
+                                      script->error_message,
+                                      script->error_file,
+                                      line,
+                                      script->error_backtrace};
+    return result;
+}
+
+/* The file and line of a backtrace's frame, "file:line" or "file:line:in method". */
+static void tb_script_frame_position(const char *frame, size_t length, size_t *file_length,
+                                     int32_t *line)
+{
+    *file_length = length;
+    *line = 0;
+    size_t end = tb_str_find(frame, 0, length, ":in ");
+    if (end == TB_STR_NOT_FOUND)
+    {
+        end = length;
+    }
+    size_t colon = tb_str_rfind_char(frame, 0, end, ':');
+    if (colon == TB_STR_NOT_FOUND)
+    {
+        return;
+    }
+    int32_t value = 0;
+    for (size_t index = colon + 1; index < end; index++)
+    {
+        if (frame[index] < '0' || frame[index] > '9' || value > (INT32_MAX - 9) / 10)
+        {
+            return;
+        }
+        value = value * 10 + (frame[index] - '0');
+    }
+    *file_length = colon;
+    *line = value;
+}
+
+typedef struct tb_script_exception_text
+{
+    mrb_value exception;
+    mrb_value message;
+    mrb_value backtrace;
+} tb_script_exception_text;
+
+static mrb_value tb_script_describe_exception(mrb_state *mrb, void *userdata)
+{
+    tb_script_exception_text *text = userdata;
+    text->message = mrb_obj_as_string(mrb, mrb_funcall_id(mrb, text->exception, MRB_SYM(message), 0));
+    text->backtrace = mrb_exc_backtrace(mrb, text->exception);
+    return mrb_nil_value();
+}
+
+/* Records the exception that a script raised and did not rescue, and clears it. */
+static tb_script_result tb_script_fail_raised(tb_script *script)
+{
+    mrb_state *mrb = script->mrb;
+    int arena = mrb_gc_arena_save(mrb);
+    tb_script_exception_text text = {mrb_obj_value(mrb->exc), mrb_nil_value(), mrb_nil_value()};
+    mrb->exc = NULL;
+    bool nomemory = mrb_obj_ptr(text.exception) == mrb->nomem_err;
+    const char *class_name = mrb_obj_classname(mrb, text.exception);
+    mrb_bool failed = FALSE;
+    (void)mrb_protect_error(mrb, tb_script_describe_exception, &text, &failed);
+    mrb->exc = NULL;
+    const char *message = "";
+    if (!failed && mrb_string_p(text.message))
+    {
+        message = mrb_string_cstr(mrb, text.message);
+    }
+    mrb_value lines = mrb_ary_new(mrb);
+    if (!failed && mrb_array_p(text.backtrace))
+    {
+        lines = text.backtrace;
+    }
+    mrb_value joined = mrb_str_new(mrb, NULL, 0);
+    for (mrb_int index = 0; index < RARRAY_LEN(lines); index++)
+    {
+        mrb_value frame = RARRAY_PTR(lines)[index];
+        if (mrb_string_p(frame))
+        {
+            mrb_str_cat_str(mrb, joined, frame);
+            mrb_str_cat_lit(mrb, joined, "\n");
+        }
+    }
+    char *file = NULL;
+    int32_t line = 0;
+    if (RARRAY_LEN(lines) > 0 && mrb_string_p(RARRAY_PTR(lines)[0]))
+    {
+        mrb_value first = RARRAY_PTR(lines)[0];
+        size_t file_length = 0;
+        tb_script_frame_position(RSTRING_PTR(first), (size_t)RSTRING_LEN(first), &file_length, &line);
+        file = tb_script_copy(script, RSTRING_PTR(first), file_length);
+    }
+    tb_script_result result = tb_script_fail(script, nomemory ? TB_SCRIPT_NO_MEMORY : TB_SCRIPT_RAISED,
+                                             class_name, message, file == NULL ? "" : file, line,
+                                             mrb_string_cstr(mrb, joined));
+    tb_script_release_text(script, &file);
+    mrb_gc_arena_restore(mrb, arena);
+    return result;
+}
+
+/* ---------------------------------------------------------------------------
+ * Reading scripts.
+ * ------------------------------------------------------------------------- */
+
+/* Reads a file of the VFS in full; the caller releases it with tb_free(). */
+static tb_vfs_result tb_script_read(tb_script *script, const char *name, char **source,
+                                    size_t *length)
+{
+    tb_stream stream = {0};
+    uint64_t size = 0;
+    tb_vfs_result result = tb_vfs_open(script->vfs, name, tb_str_length(name), NULL, &stream);
+    if (result != TB_VFS_OK)
+    {
+        return result;
+    }
+    if (tb_stream_size(&stream, &size) != TB_STREAM_OK || size > TB_SCRIPT_MAX_SOURCE)
+    {
+        result = TB_VFS_INPUT_FAILED;
+        goto cleanup;
+    }
+    *length = (size_t)size;
+    *source = tb_malloc(*length + 1);
+    if (tb_stream_read_exact(&stream, *source, *length) != TB_STREAM_OK)
+    {
+        tb_free(*source);
+        *source = NULL;
+        result = TB_VFS_INPUT_FAILED;
+        goto cleanup;
+    }
+    (*source)[*length] = '\0';
+cleanup:
+    (void)tb_stream_close(&stream);
+    return result;
+}
+
+/* Joins a directory and a relative name, resolving "." and "..", into a VFS
+ * name; NULL when the name climbs out of the VFS. */
+static char *tb_script_join(tb_script *script, const char *directory, const char *name)
+{
+    char *joined = tb_fmt_string(NULL, "%s%s%s", directory, directory[0] == '\0' ? "" : "/", name);
+    size_t length = tb_str_length(joined);
+    char *normal = tb_malloc(length + 1);
+    size_t written = 0;
+    size_t start = 0;
+    bool valid = true;
+    while (start <= length)
+    {
+        size_t end = tb_str_find_char(joined, start, length, '/');
+        if (end == TB_STR_NOT_FOUND)
+        {
+            end = length;
+        }
+        size_t part = end - start;
+        if (part == 2 && joined[start] == '.' && joined[start + 1] == '.')
+        {
+            if (written == 0)
+            {
+                valid = false;
+                break;
+            }
+            size_t slash = tb_str_rfind_char(normal, 0, written, '/');
+            written = slash == TB_STR_NOT_FOUND ? 0 : slash;
+        }
+        else if (part > 0 && !(part == 1 && joined[start] == '.'))
+        {
+            if (written > 0)
+            {
+                normal[written++] = '/';
+            }
+            memcpy(normal + written, joined + start, part);
+            written += part;
+        }
+        start = end + 1;
+    }
+    normal[written] = '\0';
+    tb_free(joined);
+    if (!valid || written == 0)
+    {
+        tb_free(normal);
+        return NULL;
+    }
+    char *name_copy = tb_script_copy(script, normal, written);
+    tb_free(normal);
+    return name_copy;
+}
+
+/* The VFS name of the script a name requires, from a directory: the name with
+ * ".rb" if it has none. NULL when it is not a name of the VFS. */
+static char *tb_script_resolve(tb_script *script, const char *directory, const char *name)
+{
+    char *with_suffix = tb_str_ends_with(name, TB_SCRIPT_SUFFIX)
+                            ? tb_str_dup(NULL, name)
+                            : tb_str_cat(NULL, name, TB_SCRIPT_SUFFIX);
+    char *resolved = tb_script_join(script, directory, with_suffix);
+    tb_str_free(NULL, with_suffix);
+    return resolved;
+}
+
+/* ---------------------------------------------------------------------------
+ * Compiling and running.
+ * ------------------------------------------------------------------------- */
+
+/* Compiles and runs source named `name`. Returns OK, or records why not. On
+ * RAISED and SYNTAX_ERROR inside a script, `raise_in_script` re-raises it as
+ * an exception for the script that required it to see. */
+static tb_script_result tb_script_run(tb_script *script, const char *name, const char *source,
+                                      size_t length)
+{
+    mrb_state *mrb = script->mrb;
+    int arena = mrb_gc_arena_save(mrb);
+    tb_script_result result = TB_SCRIPT_OK;
+    mrb_ccontext *context = mrb_ccontext_new(mrb);
+    mrb_ccontext_filename(mrb, context, name);
+    context->capture_errors = TRUE;
+    struct mrb_parser_state *parser = mrb_parse_nstring(mrb, source, length, context);
+    if (parser == NULL)
+    {
+        result = tb_script_fail(script, TB_SCRIPT_NO_MEMORY, "NoMemoryError",
+                                "no memory to parse the script", name, 0, "");
+        goto cleanup;
+    }
+    if (parser->nerr > 0)
+    {
+        const struct mrb_parser_message *first = &parser->error_buffer[0];
+        result = tb_script_fail(script, TB_SCRIPT_SYNTAX_ERROR, "SyntaxError", first->message, name,
+                                first->lineno, "");
+        mrb_parser_free(parser);
+        goto cleanup;
+    }
+    (void)mrb_load_exec(mrb, parser, context);
+    if (mrb->exc != NULL)
+    {
+        result = tb_script_fail_raised(script);
+    }
+cleanup:
+    mrb_ccontext_free(mrb, context);
+    mrb_gc_arena_restore(mrb, arena);
+    return result;
+}
+
+/* Requires a resolved VFS name: true when it ran, false when it had run. On
+ * failure, records the error and returns the result through `outcome`. */
+static bool tb_script_require_name(tb_script *script, char *name, tb_script_result *outcome)
+{
+    *outcome = TB_SCRIPT_OK;
+    if (tb_script_names_find(&script->required, name) != SIZE_MAX)
+    {
+        tb_script_release_text(script, &name);
+        return false;
+    }
+    if (tb_script_names_find(&script->requiring, name) != SIZE_MAX)
+    {
+        char *cycle = tb_str_dup(NULL, "");
+        size_t from = tb_script_names_find(&script->requiring, name);
+        for (size_t index = from; index < script->requiring.count; index++)
+        {
+            char *longer = tb_fmt_string(NULL, "%s%s -> ", cycle, script->requiring.names[index]);
+            tb_str_free(NULL, cycle);
+            cycle = longer;
+        }
+        char *message = tb_fmt_string(NULL, "require cycle: %s%s", cycle, name);
+        *outcome = tb_script_fail(script, TB_SCRIPT_RAISED, "LoadError", message, name, 0, "");
+        tb_str_free(NULL, message);
+        tb_str_free(NULL, cycle);
+        tb_script_release_text(script, &name);
+        return false;
+    }
+    char *source = NULL;
+    size_t length = 0;
+    tb_vfs_result read = tb_script_read(script, name, &source, &length);
+    if (read != TB_VFS_OK)
+    {
+        char *message = tb_fmt_string(NULL, "cannot load such file -- %s (%s)", name,
+                                      tb_vfs_result_name(read));
+        tb_script_result result = TB_SCRIPT_INPUT_FAILED;
+        if (read == TB_VFS_NOT_FOUND || read == TB_VFS_NOT_A_FILE)
+        {
+            result = TB_SCRIPT_NOT_FOUND;
+        }
+        else if (read == TB_VFS_INVALID)
+        {
+            result = TB_SCRIPT_INVALID;
+        }
+        *outcome = tb_script_fail(script, result, "LoadError", message, name, 0, "");
+        tb_str_free(NULL, message);
+        tb_script_release_text(script, &name);
+        return false;
+    }
+    tb_script_names_push(script, &script->requiring, name);
+    *outcome = tb_script_run(script, name, source, length);
+    tb_free(source);
+    script->requiring.count -= 1;
+    if (*outcome != TB_SCRIPT_OK)
+    {
+        tb_script_release_text(script, &name);
+        return false;
+    }
+    tb_script_names_push(script, &script->required, name);
+    return true;
+}
+
+/* Raises in the running script the error that a nested require recorded. */
+static mrb_noreturn void tb_script_raise_recorded(tb_script *script)
+{
+    mrb_state *mrb = script->mrb;
+    const tb_script_error *error = &script->error;
+    struct RClass *class_ = mrb_exc_get_id(mrb, mrb_intern_cstr(mrb, error->class_name));
+    if (error->result == TB_SCRIPT_SYNTAX_ERROR)
+    {
+        mrb_raisef(mrb, class_, "%s:%d: %s", error->file, (int)error->line, error->message);
+    }
+    mrb_raise(mrb, class_, error->message);
+}
+
+/* The directory of the file the calling Ruby code is in: for require_relative. */
+static const char *tb_script_caller_file(mrb_state *mrb)
+{
+    const mrb_callinfo *ci = mrb->c->ci;
+    if (ci <= mrb->c->cibase)
+    {
+        return NULL;
+    }
+    const mrb_callinfo *caller = ci - 1;
+    if (caller->proc == NULL || MRB_PROC_CFUNC_P(caller->proc) || caller->pc == NULL)
+    {
+        return NULL;
+    }
+    mrb_irep *irep = caller->proc->body.irep;
+    uint32_t pc = (uint32_t)(caller->pc - irep->iseq);
+    return mrb_debug_get_filename(mrb, irep, pc > 0 ? pc - 1 : 0);
+}
+
+static mrb_value tb_script_require_from(mrb_state *mrb, const char *directory)
+{
+    tb_script *script = mrb->ud;
+    const char *requested = NULL;
+    mrb_get_args(mrb, "z", &requested);
+    char *name = tb_script_resolve(script, directory, requested);
+    if (name == NULL)
+    {
+        mrb_raisef(mrb, mrb_exc_get_id(mrb, MRB_SYM(LoadError)),
+                   "cannot load such file -- %s (not a name of the game's files)", requested);
+    }
+    tb_script_result outcome = TB_SCRIPT_OK;
+    bool ran = tb_script_require_name(script, name, &outcome);
+    if (outcome != TB_SCRIPT_OK)
+    {
+        tb_script_raise_recorded(script);
+    }
+    return mrb_bool_value(ran);
+}
+
+/* Kernel#require(name): a script of the root, once. */
+static mrb_value tb_script_m_require(mrb_state *mrb, mrb_value self)
+{
+    (void)self;
+    tb_script *script = mrb->ud;
+    return tb_script_require_from(mrb, script->root);
+}
+
+/* Kernel#require_relative(name): a script beside the file that calls it, once. */
+static mrb_value tb_script_m_require_relative(mrb_state *mrb, mrb_value self)
+{
+    (void)self;
+    tb_script *script = mrb->ud;
+    const char *caller = tb_script_caller_file(mrb);
+    if (caller == NULL)
+    {
+        return tb_script_require_from(mrb, script->root);
+    }
+    size_t slash = tb_str_rfind_char(caller, 0, TB_STR_END, '/');
+    char *directory =
+        slash == TB_STR_NOT_FOUND ? tb_str_dup(NULL, "") : tb_str_sub(NULL, caller, 0, slash);
+    /* The directory is copied into the state, so that a raise in the require
+     * leaks nothing. */
+    mrb_value kept = mrb_str_new_cstr(mrb, directory);
+    tb_str_free(NULL, directory);
+    return tb_script_require_from(mrb, RSTRING_CSTR(mrb, kept));
+}
+
+/* ---------------------------------------------------------------------------
+ * Logging.
+ * ------------------------------------------------------------------------- */
+
+static void tb_script_log(tb_script *script, tb_log_level level, mrb_value text)
+{
+    if (script->log == NULL)
+    {
+        return;
+    }
+    (void)tb_log_write(script->log, level, TB_SCRIPT_LOG_CATEGORY, RSTRING_PTR(text),
+                       (size_t)RSTRING_LEN(text));
+}
+
+/* Joins the arguments' strings, as print does. */
+static mrb_value tb_script_join_arguments(mrb_state *mrb, bool inspect, const char *separator)
+{
+    const mrb_value *values = NULL;
+    mrb_int count = 0;
+    mrb_get_args(mrb, "*", &values, &count);
+    mrb_value text = mrb_str_new(mrb, NULL, 0);
+    for (mrb_int index = 0; index < count; index++)
+    {
+        if (index > 0)
+        {
+            mrb_str_cat_cstr(mrb, text, separator);
+        }
+        mrb_value part = inspect ? mrb_inspect(mrb, values[index])
+                                 : mrb_obj_as_string(mrb, values[index]);
+        mrb_str_cat_str(mrb, text, part);
+    }
+    return text;
+}
+
+/* Kernel#print(*objects): one record of their strings, joined. */
+static mrb_value tb_script_m_print(mrb_state *mrb, mrb_value self)
+{
+    (void)self;
+    tb_script_log(mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, false, ""));
+    return mrb_nil_value();
+}
+
+/* Kernel#puts(*objects): one record of their strings, a line each. */
+static mrb_value tb_script_m_puts(mrb_state *mrb, mrb_value self)
+{
+    (void)self;
+    tb_script_log(mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, false, "\n"));
+    return mrb_nil_value();
+}
+
+/* Kernel#p(*objects): one record of their inspections; returns what Ruby's does. */
+static mrb_value tb_script_m_p(mrb_state *mrb, mrb_value self)
+{
+    (void)self;
+    tb_script_log(mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, true, "\n"));
+    const mrb_value *values = NULL;
+    mrb_int count = 0;
+    mrb_get_args(mrb, "*", &values, &count);
+    if (count == 0)
+    {
+        return mrb_nil_value();
+    }
+    if (count == 1)
+    {
+        return values[0];
+    }
+    return mrb_ary_new_from_values(mrb, count, values);
+}
+
+/* Badger.log(*objects), Badger.warn(*objects), Badger.error(*objects). */
+static mrb_value tb_script_badger_log(mrb_state *mrb, mrb_value self)
+{
+    (void)self;
+    tb_script_log(mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, false, " "));
+    return mrb_nil_value();
+}
+
+static mrb_value tb_script_badger_warn(mrb_state *mrb, mrb_value self)
+{
+    (void)self;
+    tb_script_log(mrb->ud, TB_LOG_WARNING, tb_script_join_arguments(mrb, false, " "));
+    return mrb_nil_value();
+}
+
+static mrb_value tb_script_badger_error(mrb_state *mrb, mrb_value self)
+{
+    (void)self;
+    tb_script_log(mrb->ud, TB_LOG_ERROR, tb_script_join_arguments(mrb, false, " "));
+    return mrb_nil_value();
+}
+
+static void tb_script_define(mrb_state *mrb)
+{
+    struct RClass *kernel = mrb->kernel_module;
+    mrb_define_method(mrb, kernel, "require", tb_script_m_require, MRB_ARGS_REQ(1));
+    mrb_define_method(mrb, kernel, "require_relative", tb_script_m_require_relative,
+                      MRB_ARGS_REQ(1));
+    mrb_define_method(mrb, kernel, "print", tb_script_m_print, MRB_ARGS_ANY());
+    mrb_define_method(mrb, kernel, "puts", tb_script_m_puts, MRB_ARGS_ANY());
+    mrb_define_method(mrb, kernel, "p", tb_script_m_p, MRB_ARGS_ANY());
+    struct RClass *badger = mrb_define_module(mrb, "Badger");
+    mrb_define_module_function(mrb, badger, "log", tb_script_badger_log, MRB_ARGS_ANY());
+    mrb_define_module_function(mrb, badger, "warn", tb_script_badger_warn, MRB_ARGS_ANY());
+    mrb_define_module_function(mrb, badger, "error", tb_script_badger_error, MRB_ARGS_ANY());
+}
+
+/* ---------------------------------------------------------------------------
+ * The public interface.
+ * ------------------------------------------------------------------------- */
+
+tb_script_result tb_script_create(const tb_script_config *config, tb_script **script)
+{
+    TB_ASSERT(config != NULL && script != NULL);
+    *script = NULL;
+    if (config->vfs == NULL)
+    {
+        return TB_SCRIPT_INVALID;
+    }
+    tb_allocator allocator = tb_allocator_resolve(config->allocator);
+    tb_script *made = tb_allocator_try_calloc(&allocator, 1, sizeof(*made), _Alignof(tb_script));
+    if (made == NULL)
+    {
+        return TB_SCRIPT_NO_MEMORY;
+    }
+    made->allocator = allocator;
+    made->custom_allocator = config->allocator != NULL;
+    made->vfs = config->vfs;
+    made->log = config->log;
+    const char *root = config->root == NULL ? "" : config->root;
+    made->root = tb_script_copy(made, root, tb_str_length(root));
+    tb_script_clear_error(made);
+    made->mrb = made->custom_allocator ? mrb_open_allocf(tb_script_allocf, &made->allocator)
+                                       : mrb_open();
+    if (made->mrb == NULL)
+    {
+        tb_script_destroy(made);
+        return TB_SCRIPT_NO_MEMORY;
+    }
+    made->mrb->ud = made;
+    tb_script_define(made->mrb);
+    *script = made;
+    return TB_SCRIPT_OK;
+}
+
+void tb_script_destroy(tb_script *script)
+{
+    if (script == NULL)
+    {
+        return;
+    }
+    if (script->mrb != NULL)
+    {
+        mrb_close(script->mrb);
+    }
+    tb_script_clear_error(script);
+    tb_script_names_release(script, &script->required);
+    tb_script_names_release(script, &script->requiring);
+    tb_script_release_text(script, &script->root);
+    tb_allocator allocator = script->allocator;
+    tb_allocator_free(&allocator, script, sizeof(*script), _Alignof(tb_script));
+}
+
+tb_script_result tb_script_require(tb_script *script, const char *name)
+{
+    TB_ASSERT(script != NULL && name != NULL);
+    tb_script_clear_error(script);
+    char *resolved = tb_script_resolve(script, script->root, name);
+    if (resolved == NULL)
+    {
+        return tb_script_fail(script, TB_SCRIPT_INVALID, "LoadError",
+                              "not a name of the game's files", name, 0, "");
+    }
+    tb_script_result outcome = TB_SCRIPT_OK;
+    (void)tb_script_require_name(script, resolved, &outcome);
+    return outcome;
+}
+
+tb_script_result tb_script_eval(tb_script *script, const char *name, const char *source,
+                                size_t length)
+{
+    TB_ASSERT(script != NULL && name != NULL && (source != NULL || length == 0));
+    tb_script_clear_error(script);
+    return tb_script_run(script, name, source == NULL ? "" : source, length);
+}
+
+const tb_script_error *tb_script_last_error(const tb_script *script)
+{
+    TB_ASSERT(script != NULL);
+    return &script->error;
+}
+
+const char *tb_script_result_name(tb_script_result result)
+{
+    switch (result)
+    {
+    case TB_SCRIPT_OK:
+        return "ok";
+    case TB_SCRIPT_INVALID:
+        return "invalid";
+    case TB_SCRIPT_NOT_FOUND:
+        return "not found";
+    case TB_SCRIPT_INPUT_FAILED:
+        return "input failed";
+    case TB_SCRIPT_SYNTAX_ERROR:
+        return "syntax error";
+    case TB_SCRIPT_RAISED:
+        return "raised";
+    case TB_SCRIPT_NO_MEMORY:
+        return "no memory";
+    }
+    return "unknown result";
+}
