@@ -5,6 +5,7 @@
  * nothing. */
 #include "burrow_game.h"
 
+#include "burrow_controls.h"
 #include "burrow_hud.h"
 #include "burrow_menus.h"
 #include "burrow_player.h"
@@ -74,6 +75,13 @@ typedef struct burrow_game
     burrow_scene *scene;
     burrow_hud *hud;
     tb_game_loop *loop;
+    /* The input the loop feeds and ticks, which outlives the loop for the
+     * menus that navigate by it; Burrow's controls in it, when its file
+     * loaded; and where the player's rebinds are saved, or "". */
+    tb_input *input;
+    burrow_controls controls;
+    bool has_controls;
+    char bindings_path[BURROW_PATH_CAPACITY];
     burrow_player player;
     tb_camera camera;
     uint64_t vsync_version; /* Of display.vsync, when the renderer last took it. */
@@ -100,10 +108,23 @@ typedef struct burrow_game
     size_t navigation_next;
 } burrow_game;
 
+/* A tick: the player does as the tick's actions ask, and Pause, Escape or
+ * Start, opens the pause menu. */
 static void burrow_tick(void *context, const tb_game_time *time)
 {
     burrow_game *const game = context;
 
+    if (game->has_controls)
+    {
+        burrow_controls_read(&game->controls, &game->player.intent);
+    }
+    if (game->player.intent.pause && game->menus != NULL &&
+        burrow_menus_state(game->menus)->screen == BURROW_SCREEN_PLAYING)
+    {
+        (void)burrow_menus_choose(game->menus, BURROW_CHOICE_PAUSE);
+        burrow_player_let_go(&game->player);
+        return;
+    }
     burrow_player_tick(&game->player, time->tick_seconds);
 }
 
@@ -118,7 +139,8 @@ static void burrow_capture_mouse(burrow_game *game, bool captured)
 }
 
 /* An event while the menus are there: a menu shown takes it; while
- * playing, Escape and the window losing the focus pause. */
+ * playing, the window losing the focus pauses, and Escape, which pauses as
+ * an action at the next tick, is not the loop's to quit by. */
 static bool burrow_menus_take(burrow_game *game, const tb_window_event *event, bool *taken)
 {
     const tb_window_event_type type = event->type;
@@ -136,10 +158,19 @@ static bool burrow_menus_take(burrow_game *game, const tb_window_event *event, b
      * says, as the game loop pauses the world. */
     const bool unfocused = type == TB_WINDOW_EVENT_FOCUS_LOST &&
                            tb_setting_boolean(game->engine->gameplay.pause_when_unfocused);
-    if ((type == TB_WINDOW_EVENT_KEY_DOWN && event->key == TB_KEY_ESCAPE) || unfocused)
+    if (unfocused)
     {
         (void)burrow_menus_choose(game->menus, BURROW_CHOICE_PAUSE);
-        *taken = type == TB_WINDOW_EVENT_KEY_DOWN;
+        return true;
+    }
+    if (type == TB_WINDOW_EVENT_KEY_DOWN && event->key == TB_KEY_ESCAPE)
+    {
+        /* Without the controls, Escape pauses here. */
+        if (!game->has_controls)
+        {
+            (void)burrow_menus_choose(game->menus, BURROW_CHOICE_PAUSE);
+        }
+        *taken = true;
         return true;
     }
     return false;
@@ -211,6 +242,10 @@ static void burrow_follow_menus(burrow_game *game)
     game->screen = menu->screen;
     tb_game_loop_set_paused(game->loop, !burrow_menu_simulates(menu));
     burrow_player_let_go(&game->player);
+    if (game->has_controls)
+    {
+        burrow_controls_set_playing(&game->controls, menu->screen == BURROW_SCREEN_PLAYING);
+    }
     burrow_capture_mouse(game, menu->screen == BURROW_SCREEN_PLAYING);
     if (menu->screen == BURROW_SCREEN_MAIN && !menu->in_game)
     {
@@ -554,7 +589,8 @@ static void burrow_run_loop(burrow_game *game, tb_window_system *system)
     game->loop = tb_game_loop_create(&(tb_game_loop_options){.system = system,
                                                              .window = game->window,
                                                              .settings = game->engine,
-                                                             .callbacks = callbacks});
+                                                             .callbacks = callbacks,
+                                                             .input = game->input});
     if (game->menus != NULL)
     {
         /* The main menu: the world waits for Play. */
@@ -650,7 +686,11 @@ static burrow_menus_options burrow_menus_options_of(burrow_game *game)
                                   .displays = game->displays,
                                   .display_count = game->display_count,
                                   .watch = game->developer,
-                                  .trace = game->navigation_count > 0};
+                                  .trace = game->navigation_count > 0,
+                                  .controls = game->has_controls ? &game->controls : NULL,
+                                  .system = game->system,
+                                  .bindings_path =
+                                      game->bindings_path[0] != '\0' ? game->bindings_path : NULL};
 }
 
 /* Make the menus, in the game theme; without them, the game plays at once,
@@ -679,6 +719,10 @@ static void burrow_open_menus(burrow_game *game)
         return;
     }
     game->screen = burrow_menus_state(game->menus)->screen;
+    if (game->has_controls)
+    {
+        burrow_controls_set_playing(&game->controls, game->screen == BURROW_SCREEN_PLAYING);
+    }
     if (options.trace)
     {
         (void)tb_fmt_print("burrow: menu: %s\n", burrow_screen_name(game->screen));
@@ -731,6 +775,41 @@ static bool burrow_read_navigation(burrow_game *game, const char *script)
         start = at + 1;
     }
     return true;
+}
+
+/* ---------------------------------------------------------------------------
+ * The controls.
+ * ------------------------------------------------------------------------- */
+
+/* The input the loop feeds and ticks, with the engine's ui actions and
+ * Burrow's controls from its content, and the player's rebinds from the
+ * bindings file beside the settings. Without the controls' file, Burrow
+ * plays on with the mouse alone, and says why. */
+static void burrow_open_controls(burrow_game *game)
+{
+    char error[BURROW_CONTROLS_ERROR_CAPACITY] = {0};
+    tb_input_file_error failure = {0};
+    tb_vfs *const content = burrow_files(game->developer);
+
+    game->input = tb_input_create(NULL);
+    tb_input_follow_settings(game->input, game->engine);
+    if (tb_input_load_ui(game->input, &failure) == TB_INPUT_FILE_OK &&
+        burrow_controls_open(&game->controls, game->input, content, error))
+    {
+        game->has_controls = true;
+    }
+    else
+    {
+        (void)tb_fmt_print_error("burrow: no controls: %s\n",
+                                 error[0] != '\0' ? error : failure.message);
+    }
+    tb_vfs_destroy(content);
+    if (game->has_controls && game->loaded->player_path != NULL &&
+        burrow_bindings_path(game->loaded->player_path, game->bindings_path,
+                             sizeof(game->bindings_path)))
+    {
+        (void)burrow_controls_load_bindings(&game->controls, game->bindings_path);
+    }
 }
 
 /* ---------------------------------------------------------------------------
@@ -854,6 +933,7 @@ int burrow_play(const burrow_settings *loaded, const burrow_play_options *option
         tb_free(game);
         return TB_CLI_EXIT_USAGE;
     }
+    burrow_open_controls(game);
     if (options->headless)
     {
         burrow_run_loop(game, NULL);
@@ -863,6 +943,7 @@ int burrow_play(const burrow_settings *loaded, const burrow_play_options *option
     {
         status = burrow_play_windowed(game);
     }
+    tb_input_destroy(game->input);
     tb_free(game);
     return status;
 }

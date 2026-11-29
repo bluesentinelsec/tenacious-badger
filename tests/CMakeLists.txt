@@ -523,7 +523,8 @@ if(TARGET burrow)
     # The game's room, world grid, player, HUD and menus, built from its
     # sources; the menus from the layout files Burrow ships.
     tb_add_tests(tb_burrow_tests
-        SOURCES burrow/burrow_grid_test.c burrow/burrow_hud_test.c burrow/burrow_menu_test.c
+        SOURCES burrow/burrow_controls_test.c burrow/burrow_grid_test.c burrow/burrow_hud_test.c
+            burrow/burrow_menu_test.c
             burrow/burrow_menus_test.c burrow/burrow_player_test.c burrow/burrow_room_test.c
         LIBRARIES TenaciousBadger::badger)
     target_sources(tb_burrow_tests PRIVATE ${TB_BURROW_SOURCES})
