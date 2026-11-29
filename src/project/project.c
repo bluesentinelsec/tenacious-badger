@@ -233,10 +233,11 @@ static bool tb_project_mount_one(const tb_project *project, struct tb_vfs *vfs,
 tb_project_result tb_project_mount(const tb_project *project, struct tb_vfs *vfs,
                                    const uint8_t *key, tb_data_diagnostics *diagnostics)
 {
-    const bool package = !project->development;
+    bool package = false;
     const tb_data_node *mounts = NULL;
 
     TB_ASSERT(project != NULL && vfs != NULL);
+    package = !project->development;
     mounts = tb_project_value(project, package ? "content.packages" : "content.mounts");
     for (size_t index = 0; index < tb_data_count(mounts); index++)
     {
