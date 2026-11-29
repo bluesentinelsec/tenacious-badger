@@ -16,7 +16,7 @@ TB_TEST(rhi_opengl, metal_and_opengl_present_in_the_same_cocoa_window)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_gl_context *gl = NULL;
     tb_rhi_device *metal = NULL;
-    tb_rhi_result opened = tb_gl_context_open(NULL, &gl, &error);
+    tb_rhi_result opened = tb_gl_context_open(NULL, false, &gl, &error);
     if (opened == TB_RHI_OK)
     {
         opened = tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_METAL},

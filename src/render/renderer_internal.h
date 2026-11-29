@@ -379,8 +379,22 @@ tb_rhi_result tb_renderer_shader(tb_renderer *renderer, const char *path, const 
                                  const char *entry, tb_rhi_stage stage, tb_rhi_shader *shader,
                                  tb_rhi_error *error);
 
+/* The engine's shader at `path` for any device, from a cooked library of the
+ * device's backend alone: what a switch's destination uses before it has a
+ * renderer of its own. */
+tb_rhi_result tb_renderer_library_shader(tb_rhi_device *device,
+                                         const struct tb_shader_library *library, const char *path,
+                                         const char *entry, tb_rhi_stage stage,
+                                         tb_rhi_shader *shader, tb_rhi_error *error);
+
 /* The materials' sampler, textures and pipelines (material.c). */
 tb_rhi_result tb_renderer_create_mip_pipeline(tb_renderer *renderer, tb_rhi_error *error);
+/* The same pipeline on a device that is not yet a renderer's, from the
+ * cooked library of its backend; UNAVAILABLE where it cannot be made there. */
+tb_rhi_result tb_renderer_create_library_mip_pipeline(tb_rhi_device *device,
+                                                      const struct tb_shader_library *library,
+                                                      tb_rhi_pipeline *pipeline,
+                                                      tb_rhi_error *error);
 tb_rhi_result tb_renderer_materials_create(tb_renderer *renderer, uint32_t anisotropy,
                                            tb_rhi_error *error);
 void tb_renderer_materials_destroy(tb_renderer *renderer);

@@ -1,5 +1,7 @@
 /* EGL 1.5 entry points. An EGLDisplay belongs to a native display connection,
  * so staging a second device must keep the first device's display alive. */
+#include "../opengl/gl_types.h"
+#include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/thread.h"
 #include "gl_linux.h"
@@ -21,6 +23,7 @@ enum
     EGL_CONTEXT_MINOR_VERSION = 0x30fb,
     EGL_CONTEXT_OPENGL_PROFILE_MASK = 0x30fd,
     EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT = 1,
+    EGL_CONTEXT_OPENGL_DEBUG = 0x31b0,
     EGL_DRAW = 0x3059,
     EGL_READ = 0x305a,
     EGL_PLATFORM_WAYLAND = 0x31d8,
@@ -255,6 +258,43 @@ static void *choose_config(egl_driver *e, const tb_window_native *native)
     tb_free(configs);
     return chosen;
 }
+/* coverage-off: CI's llvmpipe makes a 4.1 core context; checked on the Pi */
+/* Without a 4.1 core context, make the driver's default context for a
+ * moment, current without a surface, to say which version it offers: the
+ * Raspberry Pi's V3D, for one, stops at 3.1. */
+static void describe_offered(egl_driver *e, tb_gl_context *ctx)
+{
+    const int attributes[] = {EGL_NONE};
+    void *const probe = e->CreateContext(e->display, e->config, NULL, attributes);
+    const unsigned char *(*const string)(unsigned) =
+        (const unsigned char *(*)(unsigned))tb_linux_gl_symbol(ctx->gl, "glGetString");
+    if (!probe || !string)
+    {
+        goto done;
+    }
+    void *const context = e->GetCurrentContext();
+    void *const display = e->GetCurrentDisplay();
+    void *const draw = e->GetCurrentSurface(EGL_DRAW);
+    void *const read = e->GetCurrentSurface(EGL_READ);
+    if (e->MakeCurrent(e->display, NULL, NULL, probe))
+    {
+        const unsigned char *const version = string(GL_VERSION);
+        const unsigned char *const renderer = string(GL_RENDERER);
+        if (version && renderer)
+        {
+            (void)tb_fmt_buffer(ctx->offered, sizeof(ctx->offered), "%s on %s",
+                                (const char *)version, (const char *)renderer);
+        }
+        (void)e->MakeCurrent(display ? display : e->display, draw, read, context);
+    }
+done:
+    if (probe)
+    {
+        (void)e->DestroyContext(e->display, probe);
+    }
+}
+/* coverage-on */
+
 bool tb_linux_egl_open(tb_gl_context *ctx)
 {
     egl_driver *const e = TB_NEW(egl_driver);
@@ -313,8 +353,14 @@ bool tb_linux_egl_open(tb_gl_context *ctx)
                                   minor_versions[i],
                                   EGL_CONTEXT_OPENGL_PROFILE_MASK,
                                   EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
+                                  EGL_CONTEXT_OPENGL_DEBUG,
+                                  ctx->debug ? 1 : 0,
                                   EGL_NONE};
         e->context = e->CreateContext(e->display, e->config, NULL, attributes);
+    }
+    if (!e->context)
+    {
+        describe_offered(e, ctx);
     }
     if (!e->BindAPI(previous) || !e->context)
     {
