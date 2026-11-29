@@ -172,11 +172,14 @@ void demo_input_hints(const demo_input *input, char hints[DEMO_INPUT_HINTS_CAPAC
     if (!input->gamepad)
     {
         (void)tb_fmt_buffer(hints, DEMO_INPUT_HINTS_CAPACITY,
-                            "Enter  Play      Arrows  Move      Escape  Exit");
+                            "Enter  Play      Arrows  Move      Ctrl+Tab  View      Escape  Exit");
         return;
     }
-    (void)tb_fmt_buffer(hints, DEMO_INPUT_HINTS_CAPACITY, "%s  Play      D-pad  Move      %s  Exit",
+    (void)tb_fmt_buffer(hints, DEMO_INPUT_HINTS_CAPACITY,
+                        "%s  Play      D-pad  Move      %s / %s  View      %s  Exit",
                         demo_input_label(input, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH),
+                        demo_input_label(input, TB_INPUT_KEY_GAMEPAD_LEFT_SHOULDER),
+                        demo_input_label(input, TB_INPUT_KEY_GAMEPAD_RIGHT_SHOULDER),
                         demo_input_label(input, TB_INPUT_KEY_GAMEPAD_FACE_EAST));
 }
 
