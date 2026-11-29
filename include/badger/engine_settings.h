@@ -190,7 +190,10 @@ typedef struct tb_engine_settings
         tb_setting *gamepad_vibration;            /**< `controls.gamepad.vibration`. */
         tb_setting *gamepad_left_dead_zone;       /**< `controls.gamepad.left_dead_zone`. */
         tb_setting *gamepad_right_dead_zone;      /**< `controls.gamepad.right_dead_zone`. */
-        tb_setting *touch_sensitivity;            /**< `controls.touch.sensitivity`. */
+        /** `controls.gamepad.confirm_button`: the face button that accepts in
+         * menus, choice 0, south, or 1, east; the other goes back. */
+        tb_setting *gamepad_confirm_button;
+        tb_setting *touch_sensitivity; /**< `controls.touch.sensitivity`. */
     } controls;
     /** Family `interface`; `user_interface` here, because Windows headers make
      * `interface` a macro. */

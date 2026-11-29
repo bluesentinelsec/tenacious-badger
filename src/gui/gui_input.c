@@ -58,6 +58,13 @@ void tb_gui_feed_event(tb_gui *gui, const tb_window_event *event)
     {
         return;
     }
+    /* The key pressed to bind is the listener's alone. */
+    if (tb_gui_input_muted(gui) &&
+        (event->type == TB_WINDOW_EVENT_KEY_DOWN || event->type == TB_WINDOW_EVENT_TEXT_INPUT ||
+         event->type == TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN))
+    {
+        return;
+    }
     if (gui->queue_count == gui->queue_capacity)
     {
         gui->queue_capacity =

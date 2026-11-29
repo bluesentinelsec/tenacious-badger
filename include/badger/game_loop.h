@@ -68,6 +68,28 @@
  * replay, or a test. It runs the same, with no events but those given to
  * tb_game_loop_inject().
  *
+ * **Input.** The loop owns the game's input (`badger/input.h`) unless told
+ * not to: it makes one, with the engine's `ui` actions on every player's
+ * stack (tb_input_load_ui()), or takes the game's. It gives the input every
+ * window event, before the game's `event` callback sees it, reads the
+ * gamepads once a frame and gives the input their states, and ticks the
+ * input once before each of the game's ticks, so that the game reads the
+ * actions of that tick, the same at any frame rate, and a recording of
+ * them replays the same (tb_game_loop_replay()). While the game is paused
+ * the input goes on ticking at the tick rate, in real time, so that menus
+ * over a frozen world still have their actions.
+ *
+ * **Gamepads.** The loop opens the platform's gamepads when it has a window,
+ * or takes the game's gamepad system, and assigns each pad to a player as
+ * it comes: player 0 has the keyboard and the mouse and the first pad; a
+ * pad plugged in later goes to the first player without one, and with a
+ * single player every pad is player 0's. A game reassigns a pad with
+ * tb_input_assign_device() and #TB_INPUT_DEVICE_GAMEPAD(), and the loop
+ * keeps it so. The window losing the focus releases every key held and
+ * stops every pad's rumble. `controls.gamepad.vibration` scales rumble, and
+ * `controls.gamepad.confirm_button` swaps south and east in the `ui`
+ * context, both as they change.
+ *
  * @par Threading
  * Stage-owned: every function is called on the thread that runs the loop,
  * the window system's thread, including from the loop's callbacks, which
@@ -79,6 +101,8 @@
 
 #include "badger/api.h"
 #include "badger/engine_settings.h"
+#include "badger/gamepad.h"
+#include "badger/input.h"
 #include "badger/window.h"
 
 #include <stdbool.h>
@@ -159,7 +183,26 @@ typedef struct tb_game_loop_options
     /** Leave Alt+Enter, or Control+Command+F on a Mac, alone: the loop does
      * not switch the window to fullscreen and back. */
     bool disable_fullscreen_shortcut;
+    /** The game's input, which the loop feeds and ticks; borrowed, and it
+     * must outlive the loop. NULL for one the loop makes, of one player,
+     * with the engine's `ui` actions on its stack at priority 0, following
+     * the `controls.*` settings. */
+    tb_input *input;
+    /** No input at all: the loop feeds and ticks none, as for a tool that
+     * reads the window's events itself. */
+    bool disable_input;
+    /** The game's gamepads, which the loop polls once a frame, so that the
+     * game does not; borrowed, and they must outlive the loop. NULL for the
+     * platform's, which the loop opens when it has a window. */
+    tb_gamepad_system *gamepads;
+    /** No gamepads but those given to tb_game_loop_inject_gamepad(). */
+    bool disable_gamepads;
 } tb_game_loop_options;
+
+/** @brief The priority of the `ui` context on the stacks of the players of
+ * an input the loop makes: a game's gameplay context goes above it while
+ * playing, and a menu raises `ui` above that while it shows. */
+#define TB_GAME_LOOP_UI_PRIORITY 0
 
 /**
  * @brief Create a game loop, which has run no frame yet. With a window, the
@@ -224,6 +267,84 @@ TB_API bool tb_game_loop_paused(const tb_game_loop *loop);
  * @param event The event; required. Its window may be NULL.
  */
 TB_API void tb_game_loop_inject(tb_game_loop *loop, const tb_window_event *event);
+
+/**
+ * @brief The input the loop feeds and ticks: the game's, or the one the loop
+ * made; owned by the loop or the game as it was given, for as long as the
+ * loop lasts.
+ * @param loop Required non-null.
+ * @return The input; NULL with `disable_input`.
+ */
+TB_API tb_input *tb_game_loop_input(tb_game_loop *loop);
+
+/**
+ * @brief The gamepads the loop polls: the game's, or the platform's that the
+ * loop opened, for as long as the loop lasts.
+ * @param loop Required non-null.
+ * @return The gamepad system; NULL without one: with `disable_gamepads`,
+ * without a window, or where the platform has no gamepads.
+ */
+TB_API tb_gamepad_system *tb_game_loop_gamepads(tb_game_loop *loop);
+
+/**
+ * @brief Give a slot a pad's state as if the gamepads had read it: a fake
+ * pad, for tests and demonstrations. A state that is connected in a slot
+ * with no pad plugs one in, assigned as a pad plugged in is; one that is
+ * not unplugs it. The state holds until the next one; the slot's real pad,
+ * if any, is passed over while a fake one is in it. Given to the input at
+ * once.
+ * @param loop Required non-null.
+ * @param slot Below #TB_GAMEPAD_SLOT_COUNT.
+ * @param state Required; its axes finite.
+ * @param info What the pad is, for prompts, when it is plugged in; NULL for
+ * a generic pad.
+ */
+TB_API void tb_game_loop_inject_gamepad(tb_game_loop *loop, size_t slot,
+                                        const tb_gamepad_state *state, const tb_gamepad_info *info);
+
+/**
+ * @brief What a slot's pad is, real or fake: its family, for prompts.
+ * @param loop Required non-null. @param slot Below #TB_GAMEPAD_SLOT_COUNT.
+ * @param[out] info Receives it, all zero for an empty slot; required.
+ */
+TB_API void tb_game_loop_gamepad_info(const tb_game_loop *loop, size_t slot, tb_gamepad_info *info);
+
+/**
+ * @brief How to show the key a player presses for an action, for a hint bar
+ * ("[A] Accept  [B] Back"): the key bound in a context to the action, of
+ * the keyboard and mouse or of a gamepad as the player last used one, with
+ * the pad's family's label and glyph, and the keyboard's label in the
+ * active layout (tb_input_key_prompt_for_window()). A player who has used
+ * nothing yet is shown the keyboard's, or the pad's when the keyboard is
+ * another player's.
+ * @param loop Required non-null.
+ * @param player Below tb_input_player_count() of the loop's input.
+ * @param context A context of the loop's input.
+ * @param action An action of the loop's input.
+ * @param[out] prompt Receives it; an empty label and glyph when no key is
+ * bound; required.
+ * @return Whether a key is bound; false without an input.
+ */
+TB_API bool tb_game_loop_action_prompt(const tb_game_loop *loop, size_t player,
+                                       tb_input_context context, tb_input_action action,
+                                       tb_input_window_prompt *prompt);
+
+/**
+ * @brief Replay a recording of the input (tb_input_record()) tick by tick,
+ * one recorded tick for each of the loop's input ticks, in place of what the
+ * window and the gamepads give, which the input does not see until the
+ * recording ends. A game started in the state the recorded one was in
+ * plays the same. The game's `event` callback and the loop still see the
+ * window's events.
+ * @param loop Required non-null; with an input.
+ * @param recording Borrowed until it has been replayed or this is called
+ * again; NULL to stop.
+ */
+TB_API void tb_game_loop_replay(tb_game_loop *loop, const tb_input_recording *recording);
+
+/** @brief Whether the loop is replaying a recording, which has ticks left.
+ * @param loop Required non-null. */
+TB_API bool tb_game_loop_replaying(const tb_game_loop *loop);
 
 /**
  * @brief Whether an event is the key that switches between windowed and

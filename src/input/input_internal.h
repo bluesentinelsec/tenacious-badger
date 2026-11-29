@@ -159,15 +159,15 @@ typedef struct tb_input_context_def
     tb_input_action_rules_def *action_rules;
     size_t action_rules_count;
     size_t action_rules_capacity;
+    /* Two keys whose places change in its mappings' defaults; none for none. */
+    tb_input_key swap_first;
+    tb_input_key swap_second;
 } tb_input_context_def;
 
 /* The definitions of an input, for the file writer. */
 const tb_input_action_def *tb_input_action_def_of(const tb_input *input, tb_input_action action);
 const tb_input_context_def *tb_input_context_def_of(const tb_input *input,
                                                     tb_input_context context);
-
-/* The input a player is of. */
-tb_input *tb_input_player_input(const tb_input_player *player);
 
 /* Whether a name is one an action or a context may have. */
 bool tb_input_name_valid(const char *name);

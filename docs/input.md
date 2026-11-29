@@ -29,8 +29,9 @@ if (tb_input_action_triggered(player, jump)) { ... }
 const tb_input_value direction = tb_input_action_value(player, move); /* x right, y forward */
 ```
 
-The module is not yet driven by the [game loop](game-loop.md), the
-[GUI](gui.md) or Burrow: a game feeds it and ticks it itself. Gamepads
+The [game loop](game-loop.md#input) feeds it and ticks it, and the
+[GUI](gui.md#navigation-by-actions) navigates by its `ui` actions; a
+program without the loop feeds and ticks it itself, as above. Gamepads
 come from the [gamepad interface](gamepad.md), through
 `tb_input_feed_gamepad()`. Touch screens come in a later change, through
 `tb_input_feed_key()`; their keys are named now, so that definitions written
@@ -222,8 +223,10 @@ A game **polls** an action after a tick: `tb_input_action_value()`,
 `tb_input_action_triggered()`, `tb_input_action_events()`,
 `tb_input_action_state()`, and `tb_input_get_action_status()`, which adds how
 long the action has been under way (`elapsed_seconds`), how long triggered
-(`triggered_seconds`), and when it last triggered (`last_triggered_at`, in
-`tb_input_seconds()`).
+(`triggered_seconds`), when it last triggered (`last_triggered_at`, in
+`tb_input_seconds()`), and the classes of the keys that drove it in the tick
+(`classes`: the keyboard's, a gamepad's buttons), which is how the GUI tells
+a pad's Accept from the keyboard's.
 
 Or it **binds callbacks** to an action's events (`tb_input_bind()`). They are
 called at the end of `tb_input_tick()`, after every action of the player has
@@ -442,6 +445,55 @@ button for is named by its place.
 The table lists the portable labels. Window-aware prompts can display A for
 the physical `keyboard/q` binding on a French layout.
 
+## The ui context
+
+The engine carries one set of definitions of its own, `src/input/ui.json`:
+the actions every menu and tool navigates by, and the context `ui`
+(`TB_INPUT_UI_CONTEXT`) that binds them to the keyboard, the mouse's wheel,
+and a gamepad by the place of its buttons. `tb_input_load_ui()` makes them in
+an input; the [game loop](game-loop.md#input) makes them in the input it
+makes and puts `ui` on every player's stack, and the
+[GUI](gui.md#navigation-by-actions) navigates by them.
+`tb_input_ui_definitions()` gives the file's text, for a game that starts its
+own from it.
+
+| Action | Type | Fires | Keyboard and mouse | Gamepad |
+| --- | --- | --- | --- | --- |
+| `ui_up`, `ui_down`, `ui_left`, `ui_right` | bool | while held | the arrows | the d-pad; the left stick pushed that way |
+| `ui_accept` | bool | when pressed | Enter, Space | south: A, Cross |
+| `ui_back` | bool | when pressed | Escape | east: B, Circle |
+| `ui_menu` | bool | when pressed | Escape | Start: Menu, Options, + |
+| `ui_tab_next`, `ui_tab_previous` | bool | when pressed | | the right and left shoulders |
+| `ui_page_up`, `ui_page_down` | bool | when pressed | Page Up, Page Down | the left and right triggers squeezed |
+| `ui_scroll` | axis1d | while not zero | the wheel | the right stick's Y, with its dead zone |
+
+`ui_menu` is the game's, not the GUI's: it opens a pause menu while
+playing, or closes it, as Start does on a console. Escape drives both
+`ui_back` and `ui_menu`, since one context lets every mapping of a key see
+it; a game's gameplay context above `ui` that maps Escape to its own pause
+consumes it. Control+Tab and Shift+Tab are the GUI's own keys, not actions:
+the input has no keys with modifiers.
+
+**Accept on the east button.** The engine reads pads by place: south is the
+bottom face button whatever its label, and a Nintendo pad's printed A is on
+the east ([families](gamepad.md#families)). So by default south accepts
+everywhere, as Xbox and PlayStation players expect, and B accepts on a
+Switch Pro Controller. A player who prefers Nintendo's way sets
+`controls.gamepad.confirm_button` to `east`, and the game loop calls
+
+```c
+tb_input_context_swap_keys(input, ui, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH,
+                           TB_INPUT_KEY_GAMEPAD_FACE_EAST);
+```
+
+so that in the `ui` context each mapping whose default is one of the two
+keys is bound by default to the other: east accepts and south goes back,
+in every menu, with the prompts to match. Gameplay contexts are left
+alone, and so are a player's rebinds; the swap is a setting, not part of
+the definitions or of a bindings file. A game that wants it in a context of
+its own swaps that context too, and a game made for Nintendo players may
+ship `east` as its default.
+
 ## Recording and replaying
 
 `tb_input_record()` records every tick into a `tb_input_recording`: the keys
@@ -601,11 +653,10 @@ that thread, inside `tb_input_tick()`. The functions on keys alone
 `tb_input_key_class_of()`, `tb_input_key_prompt()`,
 `tb_input_key_from_window()`, `tb_input_key_from_mouse_button()`,
 `tb_input_key_from_gamepad_button()`, `tb_input_key_from_gamepad_axis()`) are
-thread-safe.
+thread-safe, and so is `tb_input_ui_definitions()`.
 
 ## Still to come
 
 - **Touch**, through `tb_input_feed_key()`.
-- **Integration**: the game loop gathers and ticks input, the GUI's
-  navigation reads `ui_*` actions, and Burrow's controls become actions.
+- Burrow's controls as actions, with rebinding in its Controls tab.
 - A file format for recordings.

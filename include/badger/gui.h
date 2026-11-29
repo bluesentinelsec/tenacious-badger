@@ -114,6 +114,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+struct tb_input_player;
 struct tb_vfs;
 
 /** @brief A GUI: its widgets, their layout, and their input. Made by
@@ -1028,6 +1029,8 @@ typedef enum tb_gui_nav
     TB_GUI_NAV_PREVIOUS,     /**< Shift+Tab. */
     TB_GUI_NAV_TAB_NEXT,     /**< A notebook's next tab: Control+Tab; the right shoulder. */
     TB_GUI_NAV_TAB_PREVIOUS, /**< Its previous tab: Control+Shift+Tab; the left shoulder. */
+    TB_GUI_NAV_PAGE_UP,      /**< A page up: Page Up; the left trigger. */
+    TB_GUI_NAV_PAGE_DOWN,    /**< A page down: Page Down; the right trigger. */
     TB_GUI_NAV_COUNT         /**< How many there are; not an action. */
 } tb_gui_nav;
 
@@ -1067,6 +1070,65 @@ TB_API tb_gui_nav tb_gui_key_action(const tb_gui *gui, tb_key key, uint32_t modi
 
 /** @brief Map the keys as a GUI starts: see tb_gui_map_key(). */
 TB_API void tb_gui_reset_key_map(tb_gui *gui);
+
+/** @brief The seconds a direction is held before it repeats, by default. */
+#define TB_GUI_REPEAT_DELAY 0.4
+
+/** @brief The seconds between a held direction's repeats, by default. */
+#define TB_GUI_REPEAT_INTERVAL 0.1
+
+/** @brief Notches of the wheel a second that `ui_scroll` at its full value
+ * scrolls the widget with the focus. */
+#define TB_GUI_SCROLL_NOTCHES_PER_SECOND 6.0
+
+/** @brief How the GUI navigates by a player's `ui` actions. Zero-initialize
+ * it, then set the player. */
+typedef struct tb_gui_input_desc
+{
+    /** The player whose actions the GUI follows; required. Its input must
+     * outlive the GUI's use of it: the GUI binds callbacks to its actions. */
+    struct tb_input_player *player;
+    /**
+     * The #tb_input_key_class bits of the keys whose actions the GUI takes;
+     * 0 for gamepads and touch. The keyboard and the mouse reach the GUI as
+     * window events (tb_gui_feed_event()), with their repeats, their
+     * modifiers and their order among the text typed, so their actions are
+     * left out by default and not taken twice.
+     */
+    uint32_t classes;
+    double
+        repeat_delay; /**< Seconds before a held direction repeats; 0 for #TB_GUI_REPEAT_DELAY. */
+    double repeat_interval; /**< Seconds between repeats; 0 for #TB_GUI_REPEAT_INTERVAL. */
+} tb_gui_input_desc;
+
+/**
+ * @brief Navigate by a player's `ui` actions (tb_input_load_ui()), as Godot's
+ * interface does by its `ui_*` actions, in place of the actions a game feeds
+ * by hand, which it still may.
+ *
+ * The GUI binds callbacks to the actions of the player's input named
+ * `ui_up`, `ui_down`, `ui_left`, `ui_right`, `ui_accept`, `ui_back`,
+ * `ui_tab_next`, `ui_tab_previous`, `ui_page_up` and `ui_page_down`, and
+ * feeds each, once triggered by a key of `classes`, as tb_gui_feed_navigation()
+ * does, so that the next tb_gui_update() handles it; a direction held
+ * repeats after `repeat_delay`, every `repeat_interval`, counted in the
+ * input's ticks. `ui_scroll` scrolls the widget with the focus, as the wheel
+ * does the one under the mouse. `ui_menu` is the game's: pause, or Start.
+ *
+ * The keyboard's keys of navigation follow the player's bindings of the
+ * `ui` context: the key map's Up, Down, Left, Right, Enter, Space and Escape
+ * without modifiers give way to the keyboard keys the player has bound to
+ * those actions, read again at every update, so that rebinding them in a
+ * Controls menu rebinds the menus. Tab and the keys with modifiers stay as
+ * mapped. While the input listens for a key to bind (tb_input_listen()),
+ * the GUI takes no keys, buttons or text, so that the key pressed to bind
+ * does not also act in the menu.
+ *
+ * @param gui Required.
+ * @param desc How; NULL to stop, unbinding the callbacks and mapping the
+ * keys as before. Called again, in place of the last.
+ */
+TB_API void tb_gui_use_input(tb_gui *gui, const tb_gui_input_desc *desc);
 
 /** @brief Unmap every key: the GUI then navigates only by the actions fed. */
 TB_API void tb_gui_clear_key_map(tb_gui *gui);
