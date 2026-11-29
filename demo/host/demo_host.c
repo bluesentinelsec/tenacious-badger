@@ -138,7 +138,7 @@ static void demo_host_pause(demo_host *host)
     demo_shell_show(host->shell, DEMO_SCREEN_PAUSE);
 }
 
-static void demo_host_on_open(void *user, const demo_entry *entry)
+static void demo_host_on_play(void *user, const demo_entry *entry)
 {
     demo_host *const host = user;
 
@@ -736,7 +736,7 @@ static int demo_host_open_shell(demo_host *host)
         .display_count = host->display_count,
         .entries = options->entries,
         .entry_count = options->entry_count,
-        .callbacks = {.open = demo_host_on_open,
+        .callbacks = {.play = demo_host_on_play,
                       .resume = demo_host_on_resume,
                       .return_home = demo_host_on_return_home,
                       .exit = demo_host_on_exit,

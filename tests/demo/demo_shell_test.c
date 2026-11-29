@@ -89,7 +89,7 @@ static void open_case(shell_case *made)
                                         .engine = &made->engine,
                                         .entries = shell_test_entries,
                                         .entry_count = TB_TEST_COUNT_OF(shell_test_entries),
-                                        .callbacks = {.open = on_open,
+                                        .callbacks = {.play = on_open,
                                                       .resume = on_resume,
                                                       .return_home = on_return,
                                                       .exit = on_exit,
