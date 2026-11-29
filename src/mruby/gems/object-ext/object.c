@@ -1,3 +1,5 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
@@ -15,10 +17,10 @@
 
 static mrb_value nil_to_a(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     return mrb_ary_new(mrb);
 }
 
-#ifndef MRB_NO_FLOAT
 /*
  *  call-seq:
  *     nil.to_f    -> 0.0
@@ -28,9 +30,9 @@ static mrb_value nil_to_a(mrb_state *mrb, mrb_value obj)
 
 static mrb_value nil_to_f(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     return mrb_float_value(mrb, 0.0);
 }
-#endif
 
 /*
  *  call-seq:
@@ -41,6 +43,7 @@ static mrb_value nil_to_f(mrb_state *mrb, mrb_value obj)
 
 static mrb_value nil_to_h(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     return mrb_hash_new(mrb);
 }
 
@@ -53,6 +56,8 @@ static mrb_value nil_to_h(mrb_state *mrb, mrb_value obj)
 
 static mrb_value nil_to_i(mrb_state *mrb, mrb_value obj)
 {
+    (void)mrb;
+    (void)obj;
     return mrb_fixnum_value(0);
 }
 
@@ -97,9 +102,7 @@ void mrb_mruby_object_ext_gem_init(mrb_state *mrb)
     struct RClass *n = mrb->nil_class;
 
     mrb_define_method_id(mrb, n, MRB_SYM(to_a), nil_to_a, MRB_ARGS_NONE());
-#ifndef MRB_NO_FLOAT
     mrb_define_method_id(mrb, n, MRB_SYM(to_f), nil_to_f, MRB_ARGS_NONE());
-#endif
     mrb_define_method_id(mrb, n, MRB_SYM(to_h), nil_to_h, MRB_ARGS_NONE());
     mrb_define_method_id(mrb, n, MRB_SYM(to_i), nil_to_i, MRB_ARGS_NONE());
 
@@ -111,4 +114,5 @@ void mrb_mruby_object_ext_gem_init(mrb_state *mrb)
 
 void mrb_mruby_object_ext_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

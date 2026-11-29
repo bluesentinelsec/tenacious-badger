@@ -13,9 +13,7 @@
 #define MRB_FIXNUM_MAX MRB_INT_MAX
 
 union mrb_value_union {
-#ifndef MRB_NO_FLOAT
     mrb_float f;
-#endif
     void *p;
     mrb_int i;
     mrb_sym sym;
@@ -29,9 +27,7 @@ typedef struct mrb_value
 
 #define mrb_ptr(o) (o).value.p
 #define mrb_cptr(o) mrb_ptr(o)
-#ifndef MRB_NO_FLOAT
 #define mrb_float(o) (o).value.f
-#endif
 #define mrb_fixnum(o) (o).value.i
 #define mrb_integer(o) mrb_fixnum(o)
 #define mrb_symbol(o) (o).value.sym
@@ -51,9 +47,7 @@ typedef struct mrb_value
 #define SET_BOOL_VALUE(r, b) BOXNO_SET_VALUE(r, b ? MRB_TT_TRUE : MRB_TT_FALSE, value.i, 1)
 #define SET_INT_VALUE(mrb, r, n) BOXNO_SET_VALUE(r, MRB_TT_INTEGER, value.i, (n))
 #define SET_FIXNUM_VALUE(r, n) BOXNO_SET_VALUE(r, MRB_TT_INTEGER, value.i, (n))
-#ifndef MRB_NO_FLOAT
 #define SET_FLOAT_VALUE(mrb, r, v) BOXNO_SET_VALUE(r, MRB_TT_FLOAT, value.f, (v))
-#endif
 #define SET_SYM_VALUE(r, v) BOXNO_SET_VALUE(r, MRB_TT_SYMBOL, value.sym, (v))
 #define SET_OBJ_VALUE(r, v) BOXNO_SET_VALUE(r, (((struct RObject *)(v))->tt), value.p, (v))
 #define SET_CPTR_VALUE(mrb, r, v) BOXNO_SET_VALUE(r, MRB_TT_CPTR, value.p, v)

@@ -14,11 +14,11 @@
 #include <mruby/presym.h>
 #include <mruby/proc.h>
 
-static const mrb_code call_iseq[] = {
+static mrb_code call_iseq[] = {
     OP_CALL,
 };
 
-static const mrb_irep call_irep = {
+static mrb_irep call_irep = {
     0,                                   /* nlocals */
     2,                                   /* nregs */
     0,                                   /* clen */
@@ -36,17 +36,17 @@ static const mrb_irep call_irep = {
     0,                                   /* refcnt */
 };
 
-mrb_alignas(8) static const struct RProc call_proc = {NULL,
-                                                      NULL,
-                                                      MRB_TT_PROC,
-                                                      MRB_GC_RED,
-                                                      MRB_OBJ_IS_FROZEN,
-                                                      MRB_PROC_SCOPE | MRB_PROC_STRICT,
-                                                      {&call_irep},
-                                                      NULL,
-                                                      {NULL}};
+mrb_alignas(8) static struct RProc call_proc = {NULL,
+                                                NULL,
+                                                MRB_TT_PROC,
+                                                MRB_GC_RED,
+                                                MRB_OBJ_IS_FROZEN,
+                                                MRB_PROC_SCOPE | MRB_PROC_STRICT,
+                                                {&call_irep},
+                                                NULL,
+                                                {NULL}};
 
-struct RProc *mrb_proc_new(mrb_state *mrb, const mrb_irep *irep)
+struct RProc *mrb_proc_new(mrb_state *mrb, mrb_irep *irep)
 {
     struct RProc *p;
     mrb_callinfo *ci = mrb->c->ci;
@@ -100,7 +100,7 @@ struct REnv *mrb_env_new(mrb_state *mrb, struct mrb_context *c, mrb_callinfo *ci
 static void closure_setup(mrb_state *mrb, struct RProc *p)
 {
     mrb_callinfo *ci = mrb->c->ci;
-    const struct RProc *up = p->upper;
+    struct RProc *up = p->upper;
     struct REnv *e = NULL;
 
     mrb_assert(ci != NULL);
@@ -118,9 +118,10 @@ static void closure_setup(mrb_state *mrb, struct RProc *p)
         }
         e = mrb_env_new(mrb, mrb->c, ci, up->body.irep->nlocals, ci->stack, tc);
         ci->u.env = e;
-        if (MRB_PROC_ENV_P(up) && MRB_PROC_ENV(up)->cxt == NULL)
+        struct REnv *up_env = MRB_PROC_ENV(up);
+        if (up_env != NULL && up_env->cxt == NULL)
         {
-            e->mid = MRB_PROC_ENV(up)->mid;
+            e->mid = up_env->mid;
         }
     }
     if (e)
@@ -131,7 +132,7 @@ static void closure_setup(mrb_state *mrb, struct RProc *p)
     }
 }
 
-struct RProc *mrb_closure_new(mrb_state *mrb, const mrb_irep *irep)
+struct RProc *mrb_closure_new(mrb_state *mrb, mrb_irep *irep)
 {
     struct RProc *p = mrb_proc_new(mrb, irep);
 
@@ -164,7 +165,7 @@ MRB_API struct RProc *mrb_proc_new_cfunc_with_env(mrb_state *mrb, mrb_func_t fun
     mrb_field_write_barrier(mrb, (struct RBasic *)p, (struct RBasic *)e);
     MRB_ENV_CLOSE(e);
 
-    e->stack = (mrb_value *)mrb_malloc(mrb, sizeof(mrb_value) * argc);
+    e->stack = (mrb_value *)mrb_malloc(mrb, sizeof(mrb_value) * (size_t)argc);
     MRB_ENV_SET_LEN(e, argc);
 
     if (argv)
@@ -191,7 +192,7 @@ MRB_API struct RProc *mrb_closure_new_cfunc(mrb_state *mrb, mrb_func_t func, int
 
 MRB_API mrb_value mrb_proc_cfunc_env_get(mrb_state *mrb, mrb_int idx)
 {
-    const struct RProc *p = mrb->c->ci->proc;
+    struct RProc *p = mrb->c->ci->proc;
     struct REnv *e;
 
     if (!p || !MRB_PROC_CFUNC_P(p))
@@ -212,7 +213,7 @@ MRB_API mrb_value mrb_proc_cfunc_env_get(mrb_state *mrb, mrb_int idx)
     return e->stack[idx];
 }
 
-mrb_value mrb_proc_get_self(mrb_state *mrb, const struct RProc *p, struct RClass **target_class_p)
+mrb_value mrb_proc_get_self(mrb_state *mrb, struct RProc *p, struct RClass **target_class_p)
 {
     if (MRB_PROC_CFUNC_P(p))
     {
@@ -240,7 +241,7 @@ mrb_value mrb_proc_get_self(mrb_state *mrb, const struct RProc *p, struct RClass
     }
 }
 
-void mrb_proc_copy(mrb_state *mrb, struct RProc *a, const struct RProc *b)
+void mrb_proc_copy(mrb_state *mrb, struct RProc *a, struct RProc *b)
 {
     if (a->body.irep)
     {
@@ -302,24 +303,37 @@ static mrb_value proc_arity(mrb_state *mrb, mrb_value self)
 
 mrb_bool mrb_proc_eql(mrb_state *mrb, mrb_value self, mrb_value other)
 {
+    (void)mrb;
     if (mrb_type(self) != MRB_TT_PROC)
+    {
         return FALSE;
+    }
     if (mrb_type(other) != MRB_TT_PROC)
+    {
         return FALSE;
+    }
 
-    const struct RProc *p1 = mrb_proc_ptr(self);
-    const struct RProc *p2 = mrb_proc_ptr(other);
+    struct RProc *p1 = mrb_proc_ptr(self);
+    struct RProc *p2 = mrb_proc_ptr(other);
     if (MRB_PROC_CFUNC_P(p1))
     {
         if (!MRB_PROC_CFUNC_P(p1))
+        {
             return FALSE;
+        }
         if (p1->body.func != p2->body.func)
+        {
             return FALSE;
+        }
     }
     else if (MRB_PROC_CFUNC_P(p2))
+    {
         return FALSE;
+    }
     else if (p1->body.irep != p2->body.irep)
+    {
         return FALSE;
+    }
     return TRUE;
 }
 
@@ -330,7 +344,7 @@ static mrb_value proc_eql(mrb_state *mrb, mrb_value self)
 
 static mrb_value proc_hash(mrb_state *mrb, mrb_value self)
 {
-    const struct RProc *p = mrb_proc_ptr(self);
+    struct RProc *p = mrb_proc_ptr(self);
     return mrb_int_value(mrb, (mrb_int)(((intptr_t)p->body.irep) ^ MRB_TT_PROC));
 }
 
@@ -345,8 +359,9 @@ static mrb_value proc_hash(mrb_state *mrb, mrb_value self)
  */
 static mrb_value proc_lambda(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_value blk;
-    const struct RProc *p;
+    struct RProc *p;
 
     mrb_get_args(mrb, "&", &blk);
     if (mrb_nil_p(blk))
@@ -365,9 +380,9 @@ static mrb_value proc_lambda(mrb_state *mrb, mrb_value self)
     return blk;
 }
 
-mrb_int mrb_proc_arity(const struct RProc *p)
+mrb_int mrb_proc_arity(struct RProc *p)
 {
-    const mrb_irep *irep;
+    mrb_irep *irep;
     const mrb_code *pc;
     mrb_aspec aspec;
     int ma, op, ra, pa, arity;
@@ -401,78 +416,6 @@ mrb_int mrb_proc_arity(const struct RProc *p)
     return arity;
 }
 
-mrb_value mrb_proc_local_variables(mrb_state *mrb, const struct RProc *proc)
-{
-    const mrb_irep *irep;
-    mrb_value vars;
-    size_t i;
-
-    if (proc == NULL || MRB_PROC_CFUNC_P(proc))
-    {
-        return mrb_ary_new(mrb);
-    }
-    vars = mrb_hash_new(mrb);
-    while (proc)
-    {
-        if (MRB_PROC_CFUNC_P(proc))
-            break;
-        irep = proc->body.irep;
-        if (irep->lv)
-        {
-            for (i = 0; i + 1 < irep->nlocals; i++)
-            {
-                if (irep->lv[i])
-                {
-                    mrb_sym sym = irep->lv[i];
-                    const char *name = mrb_sym_name(mrb, sym);
-                    switch (name[0])
-                    {
-                    case '*':
-                    case '&':
-                        break;
-                    default:
-                        mrb_hash_set(mrb, vars, mrb_symbol_value(sym), mrb_true_value());
-                        break;
-                    }
-                }
-            }
-        }
-        if (MRB_PROC_SCOPE_P(proc))
-            break;
-        proc = proc->upper;
-    }
-
-    return mrb_hash_keys(mrb, vars);
-}
-
-const struct RProc *mrb_proc_get_caller(mrb_state *mrb, struct REnv **envp)
-{
-    struct mrb_context *c = mrb->c;
-    mrb_callinfo *ci = (c->ci > c->cibase) ? c->ci - 1 : c->cibase;
-    const struct RProc *proc = ci->proc;
-
-    if (!proc || MRB_PROC_CFUNC_P(proc))
-    {
-        if (envp)
-            *envp = NULL;
-    }
-    else
-    {
-        struct REnv *e = mrb_vm_ci_env(ci);
-
-        if (e == NULL)
-        {
-            int nstacks = proc->body.irep->nlocals;
-            e = mrb_env_new(mrb, c, ci, nstacks, ci->stack, mrb_vm_ci_target_class(ci));
-            ci->u.env = e;
-        }
-        if (envp)
-            *envp = e;
-    }
-
-    return proc;
-}
-
 #define IREP_LVAR_MERGE_DEFAULT 50
 #define IREP_LVAR_MERGE_MINIMUM 8
 #define IREP_LVAR_MERGE_MAXIMUM 240
@@ -485,53 +428,6 @@ const struct RProc *mrb_proc_get_caller(mrb_state *mrb, struct REnv **envp)
 #else
 #define IREP_LVAR_MERGE_LIMIT IREP_LVAR_MERGE_DEFAULT
 #endif
-
-void mrb_proc_merge_lvar(mrb_state *mrb, mrb_irep *irep, struct REnv *env, int num,
-                         const mrb_sym *lv, const mrb_value *stack)
-{
-    mrb_assert(!(irep->flags & MRB_IREP_NO_FREE));
-
-    if ((irep->nlocals + num) > IREP_LVAR_MERGE_LIMIT)
-    {
-        mrb_raise(mrb, E_RUNTIME_ERROR, "too many local variables for binding (mruby limitation)");
-    }
-
-    if (!lv)
-    {
-        mrb_raise(mrb, E_RUNTIME_ERROR, "unavailable local variable names");
-    }
-
-    irep->lv = (mrb_sym *)mrb_realloc(mrb, (mrb_sym *)irep->lv,
-                                      sizeof(mrb_sym) * (irep->nlocals - 1 /* self */ + num));
-    env->stack =
-        (mrb_value *)mrb_realloc(mrb, env->stack, sizeof(mrb_value) * (irep->nlocals + num));
-
-    mrb_sym *destlv = (mrb_sym *)irep->lv + irep->nlocals - 1 /* self */;
-    mrb_value *destst = env->stack + irep->nlocals;
-    memmove(destlv, lv, sizeof(mrb_sym) * num);
-    if (stack)
-    {
-        memmove(destst, stack, sizeof(mrb_value) * num);
-        for (int i = 0; i < num; i++)
-        {
-            if (!mrb_immediate_p(stack[i]))
-            {
-                mrb_field_write_barrier(mrb, (struct RBasic *)env,
-                                        (struct RBasic *)mrb_obj_ptr(stack[i]));
-            }
-        }
-    }
-    else
-    {
-        for (int i = num; i > 0; i--, destst++)
-        {
-            *destst = mrb_nil_value();
-        }
-    }
-    irep->nlocals += num;
-    irep->nregs = irep->nlocals;
-    MRB_ENV_SET_LEN(env, irep->nlocals);
-}
 
 void mrb_init_proc(mrb_state *mrb)
 {

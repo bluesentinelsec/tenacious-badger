@@ -32,69 +32,28 @@
 #ifndef MRUBY_H
 #define MRUBY_H
 
-#ifdef __cplusplus
-#define __STDC_LIMIT_MACROS
-#define __STDC_CONSTANT_MACROS
-#define __STDC_FORMAT_MACROS
-#endif
-
 #include <limits.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#ifdef __cplusplus
-#ifndef UINTPTR_MAX
-#error Must be placed `#include <mruby.h>` before `#include <stdint.h>`
-#endif
-#ifndef SIZE_MAX
-#ifdef __SIZE_MAX__
-#define SIZE_MAX __SIZE_MAX__
-#else
-#define SIZE_MAX std::numeric_limits<size_t>::max()
-#endif
-#endif
-#endif
-
 #ifdef _MSC_VER
 #define __func__ __FUNCTION__
 #endif
 
+#include "badger/assert.h"
+
+/* mruby's own assertions stay compiled out unless MRB_DEBUG is defined, as upstream. */
 #ifdef MRB_DEBUG
-#include <assert.h>
-#define mrb_assert(p) assert(p)
+#define mrb_assert(p) TB_ASSERT(p)
 #define mrb_assert_int_fit(t1, n, t2, max)                                                         \
-    assert((n) >= 0 && ((sizeof(n) <= sizeof(t2)) || (n <= (t1)(max))))
+    TB_ASSERT((n) >= 0 && ((sizeof(n) <= sizeof(t2)) || (n <= (t1)(max))))
 #else
 #define mrb_assert(p) ((void)0)
 #define mrb_assert_int_fit(t1, n, t2, max) ((void)0)
 #endif
 
-#if (defined __cplusplus && __cplusplus >= 201703L)
-#define mrb_static_assert(...) static_assert(__VA_ARGS__)
-#define mrb_static_assert1(exp) static_assert(exp)
-#define mrb_static_assert2(exp, str) static_assert(exp, str)
-#elif (defined __cplusplus && __cplusplus >= 201103L) || (defined _MSC_VER) ||                     \
-    (defined __GXX_EXPERIMENTAL_CXX0X__) /* for old G++/Clang++ */
-#define mrb_static_assert2(exp, str) static_assert(exp, str)
-#elif defined __STDC_VERSION__ && ((__STDC_VERSION__ >= 201112L) ||                                \
-                                   (defined __GNUC__ && __GNUC__ * 100 + __GNUC_MINOR__ >= 406))
-#define mrb_static_assert2(exp, str) _Static_assert(exp, str)
-#else
-#/* alternative implementation of static_assert() */
-#define _mrb_static_assert_cat0(a, b) a##b
-#define _mrb_static_assert_cat(a, b) _mrb_static_assert_cat0(a, b)
-#ifdef __COUNTER__
-#define _mrb_static_assert_id(prefix) _mrb_static_assert_cat(prefix, __COUNTER__)
-#else
-#define _mrb_static_assert_id(prefix) _mrb_static_assert_cat(prefix, __LINE__)
-#endif
-#define mrb_static_assert2(exp, str)                                                               \
-    struct _mrb_static_assert_id(_mrb_static_assert_)                                              \
-    {                                                                                              \
-        char x[(exp) ? 1 : -1];                                                                    \
-    }
-#endif
+#define mrb_static_assert2(exp, str) TB_STATIC_ASSERT(exp, str)
 
 #ifndef mrb_static_assert
 #define mrb_static_assert1(exp) mrb_static_assert2(exp, #exp)
@@ -123,7 +82,6 @@
 #include <mruby/value.h>
 #include <mruby/version.h>
 
-#ifndef MRB_NO_FLOAT
 #include <float.h>
 #include <math.h>
 #ifndef FLT_EPSILON
@@ -136,12 +94,7 @@
 #define LDBL_EPSILON (1.08420217248550443401e-19L)
 #endif
 
-#ifdef MRB_USE_FLOAT32
-#define MRB_FLOAT_EPSILON FLT_EPSILON
-#else
 #define MRB_FLOAT_EPSILON DBL_EPSILON
-#endif
-#endif
 
 /**
  * mruby C API entry point
@@ -184,7 +137,7 @@ typedef struct
     uint8_t cci;    /* called from C function */
     uint8_t vis;    /* visibility in the current scope */
     mrb_sym mid;
-    const struct RProc *proc;
+    struct RProc *proc;
     struct RProc *blk;
     mrb_value *stack;
     const mrb_code *pc; /* current address on iseq of this proc */
@@ -245,7 +198,7 @@ typedef struct
     uint32_t flags; /* compatible with mt keys in class.c */
 
     union {
-        const struct RProc *proc;
+        struct RProc *proc;
         mrb_func_t func;
     } as;
 } mrb_method_t;
@@ -286,9 +239,7 @@ typedef struct mrb_state
     struct RClass *hash_class;
     struct RClass *range_class;
 
-#ifndef MRB_NO_FLOAT
     struct RClass *float_class;
-#endif
     struct RClass *integer_class;
     struct RClass *true_class;
     struct RClass *false_class;
@@ -303,21 +254,11 @@ typedef struct mrb_state
 #endif
 
     mrb_sym symidx;
-    const char **symtbl;
+    char **symtbl;
     uint8_t *symlink;
-    uint8_t *symflags;
     mrb_sym symhash[256];
     size_t symcapa;
-#ifndef MRB_USE_ALL_SYMBOLS
     char symbuf[8]; /* buffer for small symbol names */
-#endif
-
-#ifdef MRB_USE_DEBUG_HOOK
-    void (*code_fetch_hook)(struct mrb_state *mrb, const struct mrb_irep *irep, const mrb_code *pc,
-                            mrb_value *regs);
-    void (*debug_op_hook)(struct mrb_state *mrb, const struct mrb_irep *irep, const mrb_code *pc,
-                          mrb_value *regs);
-#endif
 
 #ifdef MRB_BYTECODE_DECODE_OPTION
     mrb_code (*bytecode_decoder)(struct mrb_state *mrb, mrb_code code);
@@ -327,17 +268,10 @@ typedef struct mrb_state
     struct RClass *eStandardError_class;
     struct RObject *nomem_err; /* pre-allocated NoMemoryError */
     struct RObject *stack_err; /* pre-allocated SystemStackError */
-#ifdef MRB_GC_FIXED_ARENA
-    struct RObject *arena_err; /* pre-allocated arena overflow error */
-#endif
 
     void *ud; /* auxiliary data */
 
-#ifdef MRB_FIXED_STATE_ATEXIT_STACK
-    mrb_atexit_func atexit_stack[MRB_FIXED_STATE_ATEXIT_STACK_SIZE];
-#else
     mrb_atexit_func *atexit_stack;
-#endif
     uint16_t atexit_stack_len;
 } mrb_state;
 
@@ -1257,18 +1191,6 @@ MRB_API mrb_value mrb_obj_freeze(mrb_state *, mrb_value);
 #define mrb_str_new_static_frozen(mrb, p, len) mrb_obj_freeze(mrb, mrb_str_new_static(mrb, p, len))
 #define mrb_str_new_lit_frozen(mrb, lit) mrb_obj_freeze(mrb, mrb_str_new_lit(mrb, lit))
 
-#ifdef _WIN32
-MRB_API char *mrb_utf8_from_locale(const char *p, int len);
-MRB_API char *mrb_locale_from_utf8(const char *p, int len);
-#define mrb_locale_free(p) free(p)
-#define mrb_utf8_free(p) free(p)
-#else
-#define mrb_utf8_from_locale(p, l) ((char *)(p))
-#define mrb_locale_from_utf8(p, l) ((char *)(p))
-#define mrb_locale_free(p)
-#define mrb_utf8_free(p)
-#endif
-
 /**
  * Creates new mrb_state.
  *
@@ -1341,12 +1263,12 @@ MRB_API mrb_value mrb_top_self(mrb_state *mrb);
  * `mrb_top_run()`, you must protect them by `mrb_gc_protect()` or other ways before this function.
  *      Or consider using `mrb_yield()` family functions.
  */
-MRB_API mrb_value mrb_top_run(mrb_state *mrb, const struct RProc *proc, mrb_value self,
+MRB_API mrb_value mrb_top_run(mrb_state *mrb, struct RProc *proc, mrb_value self,
                               mrb_int stack_keep);
 
-MRB_API mrb_value mrb_vm_run(mrb_state *mrb, const struct RProc *proc, mrb_value self,
+MRB_API mrb_value mrb_vm_run(mrb_state *mrb, struct RProc *proc, mrb_value self,
                              mrb_int stack_keep);
-MRB_API mrb_value mrb_vm_exec(mrb_state *mrb, const struct RProc *proc, const mrb_code *iseq);
+MRB_API mrb_value mrb_vm_exec(mrb_state *mrb, struct RProc *proc, const mrb_code *iseq);
 /* compatibility macros */
 #define mrb_toplevel_run_keep(m, p, k) mrb_top_run((m), (p), mrb_top_self(m), (k))
 #define mrb_toplevel_run(m, p) mrb_toplevel_run_keep((m), (p), 0)
@@ -1359,12 +1281,10 @@ MRB_API mrb_sym mrb_obj_to_sym(mrb_state *mrb, mrb_value name);
 MRB_API mrb_bool mrb_obj_eq(mrb_state *mrb, mrb_value a, mrb_value b);
 MRB_API mrb_bool mrb_obj_equal(mrb_state *mrb, mrb_value a, mrb_value b);
 MRB_API mrb_bool mrb_equal(mrb_state *mrb, mrb_value obj1, mrb_value obj2);
-#ifndef MRB_NO_FLOAT
 MRB_API mrb_value mrb_ensure_float_type(mrb_state *mrb, mrb_value val);
 #define mrb_as_float(mrb, x) mrb_float(mrb_ensure_float_type(mrb, x))
 /* obsolete: use mrb_ensure_float_type() instead */
 #define mrb_to_float(mrb, val) mrb_ensure_float_type(mrb, val)
-#endif
 MRB_API mrb_value mrb_inspect(mrb_state *mrb, mrb_value obj);
 MRB_API mrb_bool mrb_eql(mrb_state *mrb, mrb_value obj1, mrb_value obj2);
 /* mrb_cmp(mrb, obj1, obj2): 1:0:-1; -2 for error */
@@ -1463,9 +1383,7 @@ MRB_API mrb_value mrb_vformat(mrb_state *mrb, const char *format, va_list ap);
 #define E_FROZEN_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(FrozenError))
 #define E_NOTIMP_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(NotImplementedError))
 #define E_KEY_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(KeyError))
-#ifndef MRB_NO_FLOAT
 #define E_FLOATDOMAIN_ERROR mrb_exc_get_id(mrb, MRB_ERROR_SYM(FloatDomainError))
-#endif
 
 MRB_API mrb_value mrb_yield(mrb_state *mrb, mrb_value b, mrb_value arg);
 MRB_API mrb_value mrb_yield_argv(mrb_state *mrb, mrb_value b, mrb_int argc, const mrb_value *argv);
@@ -1529,7 +1447,7 @@ MRB_API mrb_bool mrb_func_basic_p(mrb_state *mrb, mrb_value obj, mrb_sym mid, mr
  *
  * Implemented in mruby-fiber
  */
-MRB_API mrb_value mrb_fiber_new(mrb_state *mrb, const struct RProc *proc);
+MRB_API mrb_value mrb_fiber_new(mrb_state *mrb, struct RProc *proc);
 
 /**
  * Resume a Fiber
@@ -1577,41 +1495,7 @@ MRB_API void *mrb_alloca(mrb_state *mrb, size_t);
 
 MRB_API void mrb_state_atexit(mrb_state *mrb, mrb_atexit_func func);
 
-MRB_API void mrb_show_version(mrb_state *mrb);
-MRB_API void mrb_show_copyright(mrb_state *mrb);
-
 MRB_API mrb_value mrb_format(mrb_state *mrb, const char *format, ...);
-
-#ifdef MRB_PRESYM_SCANNING
-#include <mruby/presym/scanning.h>
-#endif
-
-#if 0
-/* memcpy and memset does not work with gdb reverse-next on my box */
-/* use naive memcpy and memset instead */
-#undef memcpy
-#undef memset
-static void*
-mrbmemcpy(void *dst, const void *src, size_t n)
-{
-  char *d = (char*)dst;
-  const char *s = (const char*)src;
-  while (n--)
-    *d++ = *s++;
-  return d;
-}
-#define memcpy(a, b, c) mrbmemcpy(a, b, c)
-
-static void*
-mrbmemset(void *s, int c, size_t n)
-{
-  char *t = (char*)s;
-  while (n--)
-    *t++ = c;
-  return s;
-}
-#define memset(a, b, c) mrbmemset(a, b, c)
-#endif
 
 #define mrb_int_hash_func(mrb, key) (uint32_t)((key) ^ ((key) << 2) ^ ((key) >> 2))
 

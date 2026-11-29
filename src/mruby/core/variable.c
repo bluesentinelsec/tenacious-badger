@@ -47,11 +47,13 @@ static void iv_rehash(mrb_state *mrb, iv_tbl *t)
     int new_alloc = old_alloc > 0 ? old_alloc << 1 : IV_INITIAL_SIZE;
     mrb_value *old_ptr = t->ptr;
 
-    t->ptr = (mrb_value *)mrb_calloc(mrb, sizeof(mrb_value) + sizeof(mrb_sym), new_alloc);
+    t->ptr = (mrb_value *)mrb_calloc(mrb, sizeof(mrb_value) + sizeof(mrb_sym), (size_t)new_alloc);
     t->size = 0;
     t->alloc = new_alloc;
     if (old_alloc == 0)
+    {
         return;
+    }
 
     mrb_sym *keys = (mrb_sym *)&old_ptr[old_alloc];
     mrb_value *vals = old_ptr;
@@ -68,7 +70,8 @@ static void iv_rehash(mrb_state *mrb, iv_tbl *t)
 /* Set the value for the symbol in the instance variable table. */
 static void iv_put(mrb_state *mrb, iv_tbl *t, mrb_sym sym, mrb_value val)
 {
-    int hash, pos, start, dpos = -1;
+    uint32_t hash;
+    int pos, start, dpos = -1;
 
     if (t->alloc == 0)
     {
@@ -78,7 +81,7 @@ static void iv_put(mrb_state *mrb, iv_tbl *t, mrb_sym sym, mrb_value val)
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
     mrb_value *vals = t->ptr;
     hash = mrb_int_hash_func(mrb, sym);
-    start = pos = hash & (t->alloc - 1);
+    start = pos = (int)(hash & (uint32_t)(t->alloc - 1));
     for (;;)
     {
         mrb_sym key = keys[pos];
@@ -112,34 +115,43 @@ static void iv_put(mrb_state *mrb, iv_tbl *t, mrb_sym sym, mrb_value val)
             iv_rehash(mrb, t);
             keys = (mrb_sym *)&t->ptr[t->alloc];
             vals = t->ptr;
-            start = pos = hash & (t->alloc - 1);
+            start = pos = (int)(hash & (uint32_t)(t->alloc - 1));
         }
     }
 }
 
 /* Get a value for a symbol from the instance variable table. */
-static int iv_get(mrb_state *mrb, iv_tbl *t, mrb_sym sym, mrb_value *vp)
+static int iv_get(iv_tbl *t, mrb_sym sym, mrb_value *vp)
 {
-    int hash, pos, start;
+    uint32_t hash;
+    int pos, start;
 
     if (t == NULL)
+    {
         return 0;
+    }
     if (t->alloc == 0)
+    {
         return 0;
+    }
     if (t->size == 0)
+    {
         return 0;
+    }
 
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
     mrb_value *vals = t->ptr;
     hash = mrb_int_hash_func(mrb, sym);
-    start = pos = hash & (t->alloc - 1);
+    start = pos = (int)(hash & (uint32_t)(t->alloc - 1));
     for (;;)
     {
         mrb_sym key = keys[pos];
         if (key == sym)
         {
             if (vp)
+            {
                 *vp = vals[pos];
+            }
             return pos + 1;
         }
         else if (key == IV_EMPTY)
@@ -155,28 +167,37 @@ static int iv_get(mrb_state *mrb, iv_tbl *t, mrb_sym sym, mrb_value *vp)
 }
 
 /* Deletes the value for the symbol from the instance variable table. */
-static mrb_bool iv_del(mrb_state *mrb, iv_tbl *t, mrb_sym sym, mrb_value *vp)
+static mrb_bool iv_del(iv_tbl *t, mrb_sym sym, mrb_value *vp)
 {
-    int hash, pos, start;
+    uint32_t hash;
+    int pos, start;
 
     if (t == NULL)
+    {
         return FALSE;
+    }
     if (t->alloc == 0)
+    {
         return FALSE;
+    }
     if (t->size == 0)
+    {
         return FALSE;
+    }
 
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
     mrb_value *vals = t->ptr;
     hash = mrb_int_hash_func(mrb, sym);
-    start = pos = hash & (t->alloc - 1);
+    start = pos = (int)(hash & (uint32_t)(t->alloc - 1));
     for (;;)
     {
         mrb_sym key = keys[pos];
         if (key == sym)
         {
             if (vp)
+            {
                 *vp = vals[pos];
+            }
             t->size--;
             keys[pos] = IV_DELETED;
             return TRUE;
@@ -197,11 +218,17 @@ static mrb_bool iv_del(mrb_state *mrb, iv_tbl *t, mrb_sym sym, mrb_value *vp)
 static void iv_foreach(mrb_state *mrb, iv_tbl *t, mrb_iv_foreach_func *func, void *p)
 {
     if (t == NULL)
+    {
         return;
+    }
     if (t->alloc == 0)
+    {
         return;
+    }
     if (t->size == 0)
+    {
         return;
+    }
 
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
     mrb_value *vals = t->ptr;
@@ -220,10 +247,12 @@ static void iv_foreach(mrb_state *mrb, iv_tbl *t, mrb_iv_foreach_func *func, voi
 
 /* Get the size of the instance variable table. */
 /* Size is approximated by the allocated table size. */
-static size_t iv_size(mrb_state *mrb, iv_tbl *t)
+static size_t iv_size(iv_tbl *t)
 {
     if (t == NULL)
+    {
         return 0;
+    }
     return (size_t)t->size;
 }
 
@@ -233,11 +262,17 @@ static iv_tbl *iv_copy(mrb_state *mrb, iv_tbl *t)
     iv_tbl *t2;
 
     if (t == NULL)
+    {
         return NULL;
+    }
     if (t->alloc == 0)
+    {
         return NULL;
+    }
     if (t->size == 0)
+    {
         return NULL;
+    }
 
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
     mrb_value *vals = t->ptr;
@@ -261,6 +296,8 @@ static void iv_free(mrb_state *mrb, iv_tbl *t)
 
 static int iv_mark_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
 {
+    (void)p;
+    (void)sym;
     mrb_gc_mark_value(mrb, v);
     return 0;
 }
@@ -287,7 +324,7 @@ void mrb_gc_free_gv(mrb_state *mrb)
 size_t mrb_gc_mark_iv(mrb_state *mrb, struct RObject *obj)
 {
     mark_tbl(mrb, obj->iv);
-    return iv_size(mrb, obj->iv);
+    return iv_size(obj->iv);
 }
 
 void mrb_gc_free_iv(mrb_state *mrb, struct RObject *obj)
@@ -300,11 +337,16 @@ void mrb_gc_free_iv(mrb_state *mrb, struct RObject *obj)
 
 mrb_value mrb_vm_special_get(mrb_state *mrb, mrb_sym i)
 {
+    (void)mrb;
+    (void)i;
     return mrb_fixnum_value(0);
 }
 
 void mrb_vm_special_set(mrb_state *mrb, mrb_sym i, mrb_value v)
 {
+    (void)mrb;
+    (void)i;
+    (void)v;
 }
 
 static mrb_bool obj_iv_p(mrb_value obj)
@@ -319,6 +361,29 @@ static mrb_bool obj_iv_p(mrb_value obj)
     case MRB_TT_CDATA:
     case MRB_TT_EXCEPTION:
         return TRUE;
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_FLOAT:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         return FALSE;
     }
@@ -331,10 +396,13 @@ static iv_tbl *class_iv_ptr(struct RClass *c)
 
 MRB_API mrb_value mrb_obj_iv_get(mrb_state *mrb, struct RObject *obj, mrb_sym sym)
 {
+    (void)mrb;
     mrb_value v;
 
-    if (obj->iv && iv_get(mrb, obj->iv, sym, &v))
+    if (obj->iv && iv_get(obj->iv, sym, &v))
+    {
         return v;
+    }
     return mrb_nil_value();
 }
 
@@ -407,7 +475,9 @@ MRB_API void mrb_obj_iv_set(mrb_state *mrb, struct RObject *obj, mrb_sym sym, mr
 MRB_API void mrb_iv_foreach(mrb_state *mrb, mrb_value obj, mrb_iv_foreach_func *func, void *p)
 {
     if (!obj_iv_p(obj))
+    {
         return;
+    }
     iv_foreach(mrb, mrb_obj_ptr(obj)->iv, func, p);
 }
 
@@ -425,18 +495,23 @@ MRB_API void mrb_iv_set(mrb_state *mrb, mrb_value obj, mrb_sym sym, mrb_value v)
 
 MRB_API mrb_bool mrb_obj_iv_defined(mrb_state *mrb, struct RObject *obj, mrb_sym sym)
 {
+    (void)mrb;
     iv_tbl *t;
 
     t = obj->iv;
-    if (t && iv_get(mrb, t, sym, NULL))
+    if (t && iv_get(t, sym, NULL))
+    {
         return TRUE;
+    }
     return FALSE;
 }
 
 MRB_API mrb_bool mrb_iv_defined(mrb_state *mrb, mrb_value obj, mrb_sym sym)
 {
     if (!obj_iv_p(obj))
+    {
         return FALSE;
+    }
     return mrb_obj_iv_defined(mrb, mrb_obj_ptr(obj), sym);
 }
 
@@ -447,11 +522,17 @@ MRB_API mrb_bool mrb_iv_name_sym_p(mrb_state *mrb, mrb_sym iv_name)
 
     s = mrb_sym_name_len(mrb, iv_name, &len);
     if (len < 2)
+    {
         return FALSE;
+    }
     if (s[0] != '@')
+    {
         return FALSE;
+    }
     if (ISDIGIT(s[1]))
+    {
         return FALSE;
+    }
     return mrb_ident_p(s + 1, len - 1);
 }
 
@@ -499,7 +580,7 @@ static int inspect_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
         mrb_str_cat_lit(mrb, str, ", ");
     }
     s = mrb_sym_name_len(mrb, sym, &len);
-    mrb_str_cat(mrb, str, s, len);
+    mrb_str_cat(mrb, str, s, (size_t)len);
     mrb_str_cat_lit(mrb, str, "=");
     ins = mrb_inspect(mrb, v);
     mrb_str_cat_str(mrb, str, ins);
@@ -509,7 +590,7 @@ static int inspect_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
 mrb_value mrb_obj_iv_inspect(mrb_state *mrb, struct RObject *obj)
 {
     iv_tbl *t = obj->iv;
-    size_t len = iv_size(mrb, t);
+    size_t len = iv_size(t);
 
     if (len > 0)
     {
@@ -542,7 +623,7 @@ MRB_API mrb_value mrb_iv_remove(mrb_state *mrb, mrb_value obj, mrb_sym sym)
         mrb_value val;
 
         mrb_check_frozen(mrb, o);
-        if (iv_del(mrb, t, sym, &val))
+        if (iv_del(t, sym, &val))
         {
             return val;
         }
@@ -552,6 +633,7 @@ MRB_API mrb_value mrb_iv_remove(mrb_state *mrb, mrb_value obj, mrb_sym sym)
 
 static int iv_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
 {
+    (void)v;
     mrb_value ary;
     const char *s;
     mrb_int len;
@@ -596,6 +678,7 @@ mrb_value mrb_obj_instance_variables(mrb_state *mrb, mrb_value self)
 
 static int cv_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
 {
+    (void)v;
     mrb_value ary;
     const char *s;
     mrb_int len;
@@ -638,7 +721,9 @@ mrb_value mrb_mod_class_variables(mrb_state *mrb, mrb_value mod)
     {
         iv_foreach(mrb, class_iv_ptr(c), cv_i, &ary);
         if (!inherit)
+        {
             break;
+        }
         c = c->super;
     }
     return ary;
@@ -647,19 +732,21 @@ mrb_value mrb_mod_class_variables(mrb_state *mrb, mrb_value mod)
 mrb_value mrb_mod_cv_get(mrb_state *mrb, struct RClass *c, mrb_sym sym)
 {
     struct RClass *cls = c;
-    mrb_value v;
+    mrb_value v = mrb_nil_value();
     mrb_bool given = FALSE;
 
     while (c)
     {
-        if (iv_get(mrb, class_iv_ptr(c), sym, &v))
+        if (iv_get(class_iv_ptr(c), sym, &v))
         {
             given = TRUE;
         }
         c = c->super;
     }
     if (given)
+    {
         return v;
+    }
     if (cls && cls->tt == MRB_TT_SCLASS)
     {
         mrb_value klass;
@@ -671,19 +758,19 @@ mrb_value mrb_mod_cv_get(mrb_state *mrb, struct RClass *c, mrb_sym sym)
             given = FALSE;
             while (c)
             {
-                if (iv_get(mrb, class_iv_ptr(c), sym, &v))
+                if (iv_get(class_iv_ptr(c), sym, &v))
                 {
                     given = TRUE;
                 }
                 c = c->super;
             }
             if (given)
+            {
                 return v;
+            }
         }
     }
     mrb_name_error(mrb, sym, "uninitialized class variable %n in %C", sym, cls);
-    /* not reached */
-    return mrb_nil_value();
 }
 
 MRB_API mrb_value mrb_cv_get(mrb_state *mrb, mrb_value mod, mrb_sym sym)
@@ -695,10 +782,11 @@ MRB_API void mrb_mod_cv_set(mrb_state *mrb, struct RClass *c, mrb_sym sym, mrb_v
 {
     struct RClass *cls = c;
 
+    TB_ASSERT(cls != NULL);
     while (c)
     {
         iv_tbl *t = class_iv_ptr(c);
-        int pos = iv_get(mrb, t, sym, NULL);
+        int pos = iv_get(t, sym, NULL);
 
         if (pos)
         {
@@ -722,6 +810,33 @@ MRB_API void mrb_mod_cv_set(mrb_state *mrb, struct RClass *c, mrb_sym sym, mrb_v
         case MRB_TT_SCLASS:
             c = mrb_class_ptr(klass);
             break;
+        case MRB_TT_FALSE:
+        case MRB_TT_TRUE:
+        case MRB_TT_SYMBOL:
+        case MRB_TT_UNDEF:
+        case MRB_TT_FREE:
+        case MRB_TT_FLOAT:
+        case MRB_TT_INTEGER:
+        case MRB_TT_CPTR:
+        case MRB_TT_OBJECT:
+        case MRB_TT_HASH:
+        case MRB_TT_CDATA:
+        case MRB_TT_EXCEPTION:
+        case MRB_TT_ICLASS:
+        case MRB_TT_PROC:
+        case MRB_TT_ARRAY:
+        case MRB_TT_STRING:
+        case MRB_TT_RANGE:
+        case MRB_TT_ENV:
+        case MRB_TT_FIBER:
+        case MRB_TT_STRUCT:
+        case MRB_TT_ISTRUCT:
+        case MRB_TT_BREAK:
+        case MRB_TT_COMPLEX:
+        case MRB_TT_RATIONAL:
+        case MRB_TT_BIGINT:
+        case MRB_TT_BACKTRACE:
+        case MRB_TT_MAXDEFINE:
         default:
             c = cls;
             break;
@@ -753,11 +868,14 @@ MRB_API void mrb_cv_set(mrb_state *mrb, mrb_value mod, mrb_sym sym, mrb_value v)
 
 mrb_bool mrb_mod_cv_defined(mrb_state *mrb, struct RClass *c, mrb_sym sym)
 {
+    (void)mrb;
     while (c)
     {
         iv_tbl *t = class_iv_ptr(c);
-        if (iv_get(mrb, t, sym, NULL))
+        if (iv_get(t, sym, NULL))
+        {
             return TRUE;
+        }
         c = c->super;
     }
 
@@ -773,13 +891,15 @@ mrb_value mrb_vm_cv_get(mrb_state *mrb, mrb_sym sym)
 {
     struct RClass *c;
 
-    const struct RProc *p = mrb->c->ci->proc;
+    struct RProc *p = mrb->c->ci->proc;
 
     for (;;)
     {
         c = MRB_PROC_TARGET_CLASS(p);
         if (c && c->tt != MRB_TT_SCLASS)
+        {
             break;
+        }
         p = p->upper;
     }
     return mrb_mod_cv_get(mrb, c, sym);
@@ -788,13 +908,15 @@ mrb_value mrb_vm_cv_get(mrb_state *mrb, mrb_sym sym)
 void mrb_vm_cv_set(mrb_state *mrb, mrb_sym sym, mrb_value v)
 {
     struct RClass *c;
-    const struct RProc *p = mrb->c->ci->proc;
+    struct RProc *p = mrb->c->ci->proc;
 
     for (;;)
     {
         c = MRB_PROC_TARGET_CLASS(p);
         if (c && c->tt != MRB_TT_SCLASS)
+        {
             break;
+        }
         p = p->upper;
     }
     mrb_mod_cv_set(mrb, c, sym, v);
@@ -808,6 +930,33 @@ static void mod_const_check(mrb_state *mrb, mrb_value mod)
     case MRB_TT_MODULE:
     case MRB_TT_SCLASS:
         break;
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_FLOAT:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         mrb_raise(mrb, E_TYPE_ERROR, "constant look-up for non class/module");
         break;
@@ -820,19 +969,25 @@ static mrb_value const_get_nohook(mrb_state *mrb, struct RClass *base, mrb_sym s
     mrb_value v;
     mrb_bool retry = FALSE;
 
+    /* Every caller names the class or module to search. */
+    TB_ASSERT(base != NULL);
     /* if skip then skip the current class (already searched) */
     if (skip)
+    {
         c = c->super;
+    }
 L_RETRY:
     while (c)
     {
-        if (!MRB_FLAG_TEST(c, MRB_FL_CLASS_IS_PREPENDED) && iv_get(mrb, class_iv_ptr(c), sym, &v))
+        if (!MRB_FLAG_TEST(c, MRB_FL_CLASS_IS_PREPENDED) && iv_get(class_iv_ptr(c), sym, &v))
         {
             return v;
         }
         c = c->super;
         if (!skip && c == mrb->object_class)
+        {
             break;
+        }
     }
     if (!retry && base->tt == MRB_TT_MODULE && skip)
     {
@@ -877,12 +1032,14 @@ mrb_value mrb_vm_const_get(mrb_state *mrb, mrb_sym sym)
     struct RClass *c;
     struct RClass *c2;
     mrb_value v;
-    const struct RProc *proc = mrb->c->ci->proc;
+    struct RProc *proc = mrb->c->ci->proc;
 
     c = MRB_PROC_TARGET_CLASS(proc);
     if (!c)
+    {
         c = mrb->object_class;
-    if (iv_get(mrb, class_iv_ptr(c), sym, &v))
+    }
+    if (iv_get(class_iv_ptr(c), sym, &v))
     {
         return v;
     }
@@ -891,7 +1048,7 @@ mrb_value mrb_vm_const_get(mrb_state *mrb, mrb_sym sym)
     {
         mrb_value klass;
 
-        if (!iv_get(mrb, class_iv_ptr(c2), MRB_SYM(__attached__), &klass))
+        if (!iv_get(class_iv_ptr(c2), MRB_SYM(__attached__), &klass))
         {
             c2 = NULL;
             break;
@@ -899,14 +1056,18 @@ mrb_value mrb_vm_const_get(mrb_state *mrb, mrb_sym sym)
         c2 = mrb_class_ptr(klass);
     }
     if (c2 && (c2->tt == MRB_TT_CLASS || c2->tt == MRB_TT_MODULE))
+    {
         c = c2;
+    }
     proc = proc->upper;
     while (proc)
     {
         c2 = MRB_PROC_TARGET_CLASS(proc);
         if (!c2)
+        {
             c2 = mrb->object_class;
-        if (c2 && iv_get(mrb, class_iv_ptr(c2), sym, &v))
+        }
+        if (c2 && iv_get(class_iv_ptr(c2), sym, &v))
         {
             return v;
         }
@@ -931,7 +1092,9 @@ void mrb_vm_const_set(mrb_state *mrb, mrb_sym sym, mrb_value v)
 
     c = MRB_PROC_TARGET_CLASS(mrb->c->ci->proc);
     if (!c)
+    {
         c = mrb->object_class;
+    }
     mrb_obj_iv_set(mrb, (struct RObject *)c, sym, v);
 }
 
@@ -958,6 +1121,7 @@ MRB_API void mrb_define_global_const(mrb_state *mrb, const char *name, mrb_value
 
 static int const_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
 {
+    (void)v;
     mrb_value ary;
     const char *s;
     mrb_int len;
@@ -971,7 +1135,9 @@ static int const_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
         for (i = 0; i < alen; i++)
         {
             if (mrb_symbol(RARRAY_PTR(ary)[i]) == sym)
+            {
                 break;
+            }
         }
         if (i == alen)
         {
@@ -1000,10 +1166,14 @@ mrb_value mrb_mod_constants(mrb_state *mrb, mrb_value mod)
     {
         iv_foreach(mrb, class_iv_ptr(c), const_i, &ary);
         if (!inherit)
+        {
             break;
+        }
         c = c->super;
         if (c == mrb->object_class)
+        {
             break;
+        }
     }
     return ary;
 }
@@ -1012,8 +1182,10 @@ MRB_API mrb_value mrb_gv_get(mrb_state *mrb, mrb_sym sym)
 {
     mrb_value v;
 
-    if (iv_get(mrb, mrb->globals, sym, &v))
+    if (iv_get(mrb->globals, sym, &v))
+    {
         return v;
+    }
     return mrb_nil_value();
 }
 
@@ -1031,11 +1203,12 @@ MRB_API void mrb_gv_set(mrb_state *mrb, mrb_sym sym, mrb_value v)
 
 MRB_API void mrb_gv_remove(mrb_state *mrb, mrb_sym sym)
 {
-    iv_del(mrb, mrb->globals, sym, NULL);
+    iv_del(mrb->globals, sym, NULL);
 }
 
 static int gv_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
 {
+    (void)v;
     mrb_value ary;
 
     ary = *(mrb_value *)p;
@@ -1055,6 +1228,7 @@ static int gv_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
  */
 mrb_value mrb_f_global_variables(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     iv_tbl *t = mrb->globals;
     mrb_value ary = mrb_ary_new(mrb);
 
@@ -1069,16 +1243,20 @@ static mrb_bool const_defined_0(mrb_state *mrb, mrb_value mod, mrb_sym id, mrb_b
     struct RClass *tmp;
     mrb_bool mod_retry = FALSE;
 
+    /* The callers' contract: mod is a class or module. */
+    TB_ASSERT(klass != NULL);
     tmp = klass;
 retry:
     while (tmp)
     {
-        if (iv_get(mrb, class_iv_ptr(tmp), id, NULL))
+        if (iv_get(class_iv_ptr(tmp), id, NULL))
         {
             return TRUE;
         }
         if (!recurse && (klass != mrb->object_class))
+        {
             break;
+        }
         tmp = tmp->super;
     }
     if (!exclude && !mod_retry && (klass->tt == MRB_TT_MODULE))
@@ -1113,6 +1291,7 @@ struct csym_arg
 
 static int csym_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
 {
+    (void)mrb;
     struct csym_arg *a = (struct csym_arg *)p;
     struct RClass *c = a->c;
 
@@ -1129,9 +1308,13 @@ static mrb_sym find_class_sym(mrb_state *mrb, struct RClass *outer, struct RClas
     struct csym_arg arg;
 
     if (!outer)
+    {
         return 0;
+    }
     if (outer == c)
+    {
         return 0;
+    }
     arg.c = c;
     arg.sym = 0;
     iv_foreach(mrb, class_iv_ptr(outer), csym_i, &arg);
@@ -1144,12 +1327,42 @@ static struct RClass *outer_class(mrb_state *mrb, struct RClass *c)
 
     ov = mrb_obj_iv_get(mrb, (struct RObject *)c, MRB_SYM(__outer__));
     if (mrb_nil_p(ov))
+    {
         return NULL;
+    }
     switch (mrb_type(ov))
     {
     case MRB_TT_CLASS:
     case MRB_TT_MODULE:
         return mrb_class_ptr(ov);
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_FLOAT:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         break;
     }
@@ -1164,14 +1377,20 @@ static mrb_bool detect_outer_loop(mrb_state *mrb, struct RClass *c)
     for (;;)
     {
         if (h == NULL)
+        {
             return FALSE;
+        }
         h = outer_class(mrb, h);
         if (h == NULL)
+        {
             return FALSE;
+        }
         h = outer_class(mrb, h);
         t = outer_class(mrb, t);
         if (t == h)
+        {
             return TRUE;
+        }
     }
 }
 
@@ -1184,23 +1403,29 @@ mrb_value mrb_class_find_path(mrb_state *mrb, struct RClass *c)
     mrb_int len;
 
     if (detect_outer_loop(mrb, c))
+    {
         return mrb_nil_value();
+    }
     outer = outer_class(mrb, c);
     if (outer == NULL)
+    {
         return mrb_nil_value();
+    }
     name = find_class_sym(mrb, outer, c);
     if (name == 0)
+    {
         return mrb_nil_value();
+    }
     path = mrb_str_new_capa(mrb, 40);
     str = mrb_class_name(mrb, outer);
     mrb_str_cat_cstr(mrb, path, str);
     mrb_str_cat_cstr(mrb, path, "::");
 
     str = mrb_sym_name_len(mrb, name, &len);
-    mrb_str_cat(mrb, path, str, len);
+    mrb_str_cat(mrb, path, str, (size_t)len);
     if (RSTRING_PTR(path)[0] != '#')
     {
-        iv_del(mrb, c->iv, MRB_SYM(__outer__), NULL);
+        iv_del(c->iv, MRB_SYM(__outer__), NULL);
         iv_put(mrb, c->iv, MRB_SYM(__classname__), path);
         mrb_field_write_barrier_value(mrb, (struct RBasic *)c, path);
         path = mrb_str_dup(mrb, path);
@@ -1212,8 +1437,10 @@ size_t mrb_obj_iv_tbl_memsize(mrb_value obj)
 {
     iv_tbl *t = mrb_obj_ptr(obj)->iv;
     if (t == NULL)
+    {
         return 0;
-    return sizeof(iv_tbl) + t->alloc * (sizeof(mrb_value) + sizeof(mrb_sym));
+    }
+    return sizeof(iv_tbl) + (size_t)t->alloc * (sizeof(mrb_value) + sizeof(mrb_sym));
 }
 
 #define identchar(c) (ISALNUM(c) || (c) == '_' || !ISASCII(c))
@@ -1223,7 +1450,9 @@ mrb_bool mrb_ident_p(const char *s, mrb_int len)
     for (mrb_int i = 0; i < len; i++)
     {
         if (!identchar(s[i]))
+        {
             return FALSE;
+        }
     }
     return TRUE;
 }

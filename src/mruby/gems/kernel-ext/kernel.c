@@ -1,3 +1,5 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/error.h>
@@ -11,6 +13,7 @@
 
 static mrb_value mrb_f_caller(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_value bt, v;
     mrb_int bt_len, argc, lev, n;
 
@@ -58,7 +61,9 @@ static mrb_value mrb_f_caller(mrb_state *mrb, mrb_value self)
         break;
     }
     if (lev >= bt_len)
+    {
         return mrb_nil_value();
+    }
     if (lev < 0)
     {
         mrb_raisef(mrb, E_ARGUMENT_ERROR, "negative level (%v)", v);
@@ -72,7 +77,9 @@ static mrb_value mrb_f_caller(mrb_state *mrb, mrb_value self)
         return mrb_ary_new(mrb);
     }
     if (bt_len <= n + lev)
+    {
         n = bt_len - lev - 1;
+    }
     return mrb_ary_new_from_values(mrb, n, RARRAY_PTR(bt) + lev + 1);
 }
 
@@ -86,14 +93,21 @@ static mrb_value mrb_f_caller(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_f_method(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_callinfo *ci = mrb->c->ci;
     ci--;
     if (ci->proc && ci->proc->e.env && ci->proc->e.env->tt == MRB_TT_ENV && ci->proc->e.env->mid)
+    {
         return mrb_symbol_value(ci->proc->e.env->mid);
+    }
     else if (ci->mid)
+    {
         return mrb_symbol_value(ci->mid);
+    }
     else
+    {
         return mrb_nil_value();
+    }
 }
 
 /*
@@ -106,12 +120,17 @@ static mrb_value mrb_f_method(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_f_callee(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_callinfo *ci = mrb->c->ci;
     ci--;
     if (ci->mid)
+    {
         return mrb_symbol_value(ci->mid);
+    }
     else
+    {
         return mrb_nil_value();
+    }
 }
 
 /*
@@ -138,6 +157,7 @@ static mrb_value mrb_f_callee(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_f_integer(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_value val, tmp;
     mrb_int base = 0;
 
@@ -145,27 +165,58 @@ static mrb_value mrb_f_integer(mrb_state *mrb, mrb_value self)
     if (mrb_nil_p(val))
     {
         if (base != 0)
+        {
             goto arg_error;
+        }
         mrb_raise(mrb, E_TYPE_ERROR, "can't convert nil into Integer");
     }
     switch (mrb_type(val))
     {
-#ifndef MRB_NO_FLOAT
     case MRB_TT_FLOAT:
         if (base != 0)
+        {
             goto arg_error;
+        }
         return mrb_float_to_integer(mrb, val);
-#endif
 
     case MRB_TT_INTEGER:
         if (base != 0)
+        {
             goto arg_error;
+        }
         return val;
 
     case MRB_TT_STRING:
     string_conv:
         return mrb_str_to_integer(mrb, val, base, TRUE);
 
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         break;
     }
@@ -184,7 +235,6 @@ static mrb_value mrb_f_integer(mrb_state *mrb, mrb_value self)
     return mrb_ensure_integer_type(mrb, val);
 }
 
-#ifndef MRB_NO_FLOAT
 /*
  *  call-seq:
  *     Float(arg)    -> float
@@ -199,6 +249,7 @@ static mrb_value mrb_f_integer(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_f_float(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_value arg = mrb_get_arg1(mrb);
 
     if (mrb_string_p(arg))
@@ -207,7 +258,6 @@ static mrb_value mrb_f_float(mrb_state *mrb, mrb_value self)
     }
     return mrb_ensure_float_type(mrb, arg);
 }
-#endif
 
 /*
  *  call-seq:
@@ -222,6 +272,7 @@ static mrb_value mrb_f_float(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_f_string(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_value arg = mrb_get_arg1(mrb);
     mrb_value tmp;
 
@@ -240,6 +291,7 @@ static mrb_value mrb_f_string(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_f_array(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_value arg = mrb_get_arg1(mrb);
     mrb_value tmp;
 
@@ -268,6 +320,7 @@ static mrb_value mrb_f_array(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_f_hash(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_value arg = mrb_get_arg1(mrb);
 
     if (mrb_nil_p(arg) || (mrb_array_p(arg) && RARRAY_LEN(arg) == 0))
@@ -287,9 +340,7 @@ void mrb_mruby_kernel_ext_gem_init(mrb_state *mrb)
     mrb_define_private_method_id(mrb, krn, MRB_SYM(__method__), mrb_f_method, MRB_ARGS_NONE());
     mrb_define_private_method_id(mrb, krn, MRB_SYM(__callee__), mrb_f_callee, MRB_ARGS_NONE());
     mrb_define_private_method_id(mrb, krn, MRB_SYM(Integer), mrb_f_integer, MRB_ARGS_ARG(1, 1));
-#ifndef MRB_NO_FLOAT
     mrb_define_private_method_id(mrb, krn, MRB_SYM(Float), mrb_f_float, MRB_ARGS_REQ(1));
-#endif
     mrb_define_private_method_id(mrb, krn, MRB_SYM(String), mrb_f_string, MRB_ARGS_REQ(1));
     mrb_define_private_method_id(mrb, krn, MRB_SYM(Array), mrb_f_array, MRB_ARGS_REQ(1));
     mrb_define_private_method_id(mrb, krn, MRB_SYM(Hash), mrb_f_hash, MRB_ARGS_REQ(1));
@@ -297,4 +348,5 @@ void mrb_mruby_kernel_ext_gem_init(mrb_state *mrb)
 
 void mrb_mruby_kernel_ext_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

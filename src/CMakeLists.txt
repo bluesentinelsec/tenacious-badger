@@ -31,6 +31,8 @@ set_target_properties(badger PROPERTIES
     SOVERSION "${PROJECT_VERSION_MAJOR}")
 add_subdirectory(core)
 add_subdirectory(platform)
+# After core and platform, whose sources its compiler is built from.
+add_subdirectory(mruby)
 add_subdirectory(jobs)
 add_subdirectory(anim)
 add_subdirectory(codec)

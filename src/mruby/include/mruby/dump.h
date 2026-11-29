@@ -21,12 +21,6 @@ MRB_BEGIN_DECL
 #define MRB_DUMP_STATIC 2
 #define MRB_DUMP_NO_LVAR 4
 
-#ifndef MRB_NO_STDIO
-MRB_API mrb_value mrb_load_irep_file(mrb_state *, FILE *);
-MRB_API mrb_value mrb_load_irep_file_cxt(mrb_state *, FILE *, mrb_ccontext *);
-mrb_irep *mrb_read_irep_file(mrb_state *, FILE *);
-int mrb_dump_irep_binary(mrb_state *, const mrb_irep *, uint8_t, FILE *);
-#endif
 /* avoid mrb_read_irep(); use mrb_read_irep_buf() instead (may cause buffer overflow) */
 MRB_API mrb_irep *mrb_read_irep(mrb_state *, const uint8_t *);
 MRB_API mrb_irep *mrb_read_irep_buf(mrb_state *, const void *, size_t);
@@ -121,17 +115,17 @@ static inline size_t uint8_to_bin(uint8_t s, uint8_t *bin)
 
 static inline size_t uint16_to_bin(uint16_t s, uint8_t *bin)
 {
-    *bin++ = (s >> 8) & 0xff;
-    *bin = s & 0xff;
+    *bin++ = (uint8_t)(s >> 8);
+    *bin = (uint8_t)s;
     return sizeof(uint16_t);
 }
 
 static inline size_t uint32_to_bin(uint32_t l, uint8_t *bin)
 {
-    *bin++ = (l >> 24) & 0xff;
-    *bin++ = (l >> 16) & 0xff;
-    *bin++ = (l >> 8) & 0xff;
-    *bin = l & 0xff;
+    *bin++ = (uint8_t)(l >> 24);
+    *bin++ = (uint8_t)(l >> 16);
+    *bin++ = (uint8_t)(l >> 8);
+    *bin = (uint8_t)l;
     return sizeof(uint32_t);
 }
 
@@ -143,7 +137,7 @@ static inline uint32_t bin_to_uint32(const uint8_t *bin)
 
 static inline uint16_t bin_to_uint16(const uint8_t *bin)
 {
-    return (uint16_t)bin[0] << 8 | (uint16_t)bin[1];
+    return (uint16_t)(bin[0] << 8 | bin[1]);
 }
 
 static inline uint8_t bin_to_uint8(const uint8_t *bin)

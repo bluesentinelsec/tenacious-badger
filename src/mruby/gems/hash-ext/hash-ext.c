@@ -4,6 +4,8 @@
 ** See Copyright Notice in mruby.h
 */
 
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/hash.h>
@@ -30,7 +32,9 @@ static mrb_value hash_values_at(mrb_state *mrb, mrb_value hash)
     mrb_get_args(mrb, "*", &argv, &argc);
     result = mrb_ary_new_capa(mrb, argc);
     if (argc == 0)
+    {
         return result;
+    }
     ai = mrb_gc_arena_save(mrb);
     for (mrb_int i = 0; i < argc; i++)
     {
@@ -59,7 +63,9 @@ static mrb_value hash_slice(mrb_state *mrb, mrb_value hash)
     mrb_get_args(mrb, "*", &argv, &argc);
     result = mrb_hash_new_capa(mrb, argc);
     if (argc == 0)
+    {
         return result; /* empty hash */
+    }
     for (mrb_int i = 0; i < argc; i++)
     {
         mrb_value key = argv[i];
@@ -111,4 +117,5 @@ void mrb_mruby_hash_ext_gem_init(mrb_state *mrb)
 
 void mrb_mruby_hash_ext_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

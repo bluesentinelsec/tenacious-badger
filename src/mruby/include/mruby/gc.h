@@ -8,6 +8,7 @@
 #define MRUBY_GC_H
 
 #include "common.h"
+#include "value.h"
 
 /**
  * Uncommon memory management stuffs.
@@ -49,19 +50,15 @@ typedef struct mrb_gc
     mrb_gc_state state;               /* current state of gc */
     int interval_ratio;
     int step_ratio;
-    int current_white_part : 2; /* make white object by white_part */
-    mrb_bool iterating : 1;     /* currently iterating over objects */
-    mrb_bool disabled : 1;      /* GC disabled */
-    mrb_bool generational : 1;  /* generational GC mode */
-    mrb_bool full : 1;          /* major GC mode */
-    mrb_bool out_of_memory : 1; /* out-of-memory error occurred */
+    unsigned int current_white_part : 2; /* make white object by white_part */
+    mrb_bool iterating : 1;              /* currently iterating over objects */
+    mrb_bool disabled : 1;               /* GC disabled */
+    mrb_bool generational : 1;           /* generational GC mode */
+    mrb_bool full : 1;                   /* major GC mode */
+    mrb_bool out_of_memory : 1;          /* out-of-memory error occurred */
 
-#ifdef MRB_GC_FIXED_ARENA
-    struct RBasic *arena[MRB_GC_ARENA_SIZE]; /* GC protection array */
-#else
     struct RBasic **arena; /* GC protection array */
     int arena_capa;        /* size of protection array */
-#endif
     int arena_idx;
 } mrb_gc;
 

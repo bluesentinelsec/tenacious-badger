@@ -1,11 +1,9 @@
 #include <mruby.h>
 
-#ifndef MRB_NO_FLOAT
-
 #include <math.h>
 #include <string.h>
 
-MRB_API mrb_bool mrb_read_float(const char *str, char **endp, double *fp)
+MRB_API mrb_bool mrb_read_float(const char *str, const char **endp, double *fp)
 {
     const char *p = str;
     const char *a = p;
@@ -15,7 +13,9 @@ MRB_API mrb_bool mrb_read_float(const char *str, char **endp, double *fp)
 
     // Skip whitespace
     while (ISSPACE((unsigned char)*p))
+    {
         p++;
+    }
 
     // Handle sign
     if (*p == '-')
@@ -24,7 +24,9 @@ MRB_API mrb_bool mrb_read_float(const char *str, char **endp, double *fp)
         p++;
     }
     else if (*p == '+')
+    {
         p++;
+    }
 
     // Parse integer part
     while (ISDIGIT(*p))
@@ -51,7 +53,9 @@ MRB_API mrb_bool mrb_read_float(const char *str, char **endp, double *fp)
     if (digits == 0)
     {
         if (endp)
-            *endp = (char *)str;
+        {
+            *endp = str;
+        }
         *fp = 0.0;
         return FALSE;
     }
@@ -72,16 +76,22 @@ MRB_API mrb_bool mrb_read_float(const char *str, char **endp, double *fp)
             p++;
         }
         else if (*p == '+')
+        {
             p++;
+        }
 
         // If no digits follow 'e', ignore the exponent part
         if (!ISDIGIT(*p))
+        {
             goto done;
+        }
 
         while (ISDIGIT(*p))
         {
             if (e < 10000) // 10000 is big enough to get Infinity
+            {
                 e = e * 10 + (*p - '0');
+            }
             p++;
         }
         res *= pow(10.0, sign * e);
@@ -91,23 +101,12 @@ MRB_API mrb_bool mrb_read_float(const char *str, char **endp, double *fp)
     // Set endp
 done:
     if (endp)
-        *endp = (char *)a;
+    {
+        *endp = a;
+    }
     *fp = res;
 
     // strtod(3) stores ERANGE to errno for overflow/underflow
     // mruby does not require those checks
-#if 0
-  // Check for underflow after applying the exponent
-  if (res != 0.0 && fabs(res) < DBL_MIN) {
-    return FALSE;
-  }
-
-  // Check if the result is infinity or NaN
-  if (isinf(res) || isnan(res)) {
-    return FALSE;
-  }
-#endif
     return TRUE;
 }
-
-#endif

@@ -7,11 +7,7 @@
 #ifndef MRUBY_PRESYM_H
 #define MRUBY_PRESYM_H
 
-#if defined(MRB_NO_PRESYM)
 #include <mruby/presym/disable.h>
-#elif !defined(MRB_PRESYM_SCANNING)
-#include <mruby/presym/enable.h>
-#endif
 
 /*
  * Where `mrb_intern_lit` is allowed for symbol interning, it is directly

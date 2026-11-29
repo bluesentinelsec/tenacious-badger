@@ -7,21 +7,20 @@
 #include <mruby.h>
 #include <mruby/debug.h>
 #include <mruby/dump.h>
+#include <mruby/internal.h>
 #include <mruby/irep.h>
 #include <mruby/string.h>
 #include <string.h>
 
-#ifndef MRB_NO_FLOAT
 #include <mruby/endian.h>
-#endif
 
-static size_t get_irep_record_size_1(mrb_state *mrb, const mrb_irep *irep);
+static size_t get_irep_record_size_1(mrb_state *mrb, mrb_irep *irep);
 
 #if UINT32_MAX > SIZE_MAX
 #error This code cannot be built on your environment.
 #endif
 
-static size_t get_irep_header_size(mrb_state *mrb)
+static size_t get_irep_header_size(void)
 {
     size_t size = 0;
 
@@ -31,7 +30,7 @@ static size_t get_irep_header_size(mrb_state *mrb)
     return size;
 }
 
-static ptrdiff_t write_irep_header(mrb_state *mrb, const mrb_irep *irep, uint8_t *buf)
+static ptrdiff_t write_irep_header(mrb_state *mrb, mrb_irep *irep, uint8_t *buf)
 {
     uint8_t *cur = buf;
 
@@ -43,7 +42,7 @@ static ptrdiff_t write_irep_header(mrb_state *mrb, const mrb_irep *irep, uint8_t
     return cur - buf;
 }
 
-static size_t get_iseq_block_size(mrb_state *mrb, const mrb_irep *irep)
+static size_t get_iseq_block_size(mrb_irep *irep)
 {
     size_t size = 0;
 
@@ -55,7 +54,7 @@ static size_t get_iseq_block_size(mrb_state *mrb, const mrb_irep *irep)
     return size;
 }
 
-static ptrdiff_t write_iseq_block(mrb_state *mrb, const mrb_irep *irep, uint8_t *buf, uint8_t flags)
+static ptrdiff_t write_iseq_block(mrb_irep *irep, uint8_t *buf)
 {
     uint8_t *cur = buf;
     size_t seqlen =
@@ -69,13 +68,12 @@ static ptrdiff_t write_iseq_block(mrb_state *mrb, const mrb_irep *irep, uint8_t 
     return cur - buf;
 }
 
-#ifndef MRB_NO_FLOAT
-static void dump_float(mrb_state *mrb, uint8_t *buf, mrb_float f)
+static void dump_float(uint8_t *buf, mrb_float f)
 {
     /* dump IEEE754 binary in little endian */
     union {
         double f;
-        char s[sizeof(double)];
+        uint8_t s[sizeof(double)];
     } u = {(double)f};
 
     if (littleendian)
@@ -90,9 +88,8 @@ static void dump_float(mrb_state *mrb, uint8_t *buf, mrb_float f)
         }
     }
 }
-#endif
 
-static size_t get_pool_block_size(mrb_state *mrb, const mrb_irep *irep)
+static size_t get_pool_block_size(mrb_state *mrb, mrb_irep *irep)
 {
     size_t size = sizeof(uint16_t);       /* plen */
     size += irep->plen * sizeof(uint8_t); /* len(n) */
@@ -109,9 +106,13 @@ static size_t get_pool_block_size(mrb_state *mrb, const mrb_irep *irep)
             int64_t i = irep->pool[pool_no].u.i64;
 
             if (i < INT32_MIN || INT32_MAX < i)
+            {
                 size += 8;
+            }
             else
+            {
                 size += 4;
+            }
         }
         break;
 #else
@@ -128,12 +129,9 @@ static size_t get_pool_block_size(mrb_state *mrb, const mrb_irep *irep)
         }
         break;
 
-        case IREP_TT_FLOAT:
-#ifndef MRB_NO_FLOAT
-        {
+        case IREP_TT_FLOAT: {
             size += sizeof(double);
         }
-#endif
         break;
 
         default: /*  packed IREP_TT_STRING */
@@ -151,7 +149,7 @@ static size_t get_pool_block_size(mrb_state *mrb, const mrb_irep *irep)
     return size;
 }
 
-static ptrdiff_t write_pool_block(mrb_state *mrb, const mrb_irep *irep, uint8_t *buf)
+static ptrdiff_t write_pool_block(mrb_state *mrb, mrb_irep *irep, uint8_t *buf)
 {
     uint8_t *cur = buf;
     mrb_int len;
@@ -177,15 +175,15 @@ static ptrdiff_t write_pool_block(mrb_state *mrb, const mrb_irep *irep, uint8_t 
             }
             else
             {
-                cur += uint8_to_bin(IREP_TT_INT32, cur);              /* data type */
-                cur += uint32_to_bin(irep->pool[pool_no].u.i32, cur); /* i32 */
+                cur += uint8_to_bin(IREP_TT_INT32, cur);                        /* data type */
+                cur += uint32_to_bin((uint32_t)irep->pool[pool_no].u.i32, cur); /* i32 */
             }
         }
         break;
 #endif
         case IREP_TT_INT32:
-            cur += uint8_to_bin(IREP_TT_INT32, cur);              /* data type */
-            cur += uint32_to_bin(irep->pool[pool_no].u.i32, cur); /* i32 */
+            cur += uint8_to_bin(IREP_TT_INT32, cur);                        /* data type */
+            cur += uint32_to_bin((uint32_t)irep->pool[pool_no].u.i32, cur); /* i32 */
             break;
 
         case IREP_TT_BIGINT:
@@ -197,14 +195,10 @@ static ptrdiff_t write_pool_block(mrb_state *mrb, const mrb_irep *irep, uint8_t 
 
         case IREP_TT_FLOAT:
             cur += uint8_to_bin(IREP_TT_FLOAT, cur); /* data type */
-#ifndef MRB_NO_FLOAT
             {
-                dump_float(mrb, cur, irep->pool[pool_no].u.f);
+                dump_float(cur, irep->pool[pool_no].u.f);
                 cur += sizeof(double);
             }
-#else
-            cur += uint16_to_bin(0, cur); /* zero length */
-#endif
             break;
 
         default:                                   /* string */
@@ -224,7 +218,7 @@ static ptrdiff_t write_pool_block(mrb_state *mrb, const mrb_irep *irep, uint8_t 
     return cur - buf;
 }
 
-static size_t get_syms_block_size(mrb_state *mrb, const mrb_irep *irep)
+static size_t get_syms_block_size(mrb_state *mrb, mrb_irep *irep)
 {
     size_t size = 0;
     int sym_no;
@@ -237,14 +231,14 @@ static size_t get_syms_block_size(mrb_state *mrb, const mrb_irep *irep)
         if (irep->syms[sym_no] != 0)
         {
             mrb_sym_name_len(mrb, irep->syms[sym_no], &len);
-            size += len + 1; /* sn(n) + null char */
+            size += (size_t)len + 1; /* sn(n) + null char */
         }
     }
 
     return size;
 }
 
-static ptrdiff_t write_syms_block(mrb_state *mrb, const mrb_irep *irep, uint8_t *buf)
+static ptrdiff_t write_syms_block(mrb_state *mrb, mrb_irep *irep, uint8_t *buf)
 {
     uint8_t *cur = buf;
 
@@ -259,7 +253,7 @@ static ptrdiff_t write_syms_block(mrb_state *mrb, const mrb_irep *irep, uint8_t 
 
             mrb_assert_int_fit(mrb_int, len, uint16_t, UINT16_MAX);
             cur += uint16_to_bin((uint16_t)len, cur); /* length of symbol name */
-            memcpy(cur, name, len);                   /* symbol name */
+            memcpy(cur, name, (size_t)len);           /* symbol name */
             cur += (uint16_t)len;
             *cur++ = '\0';
         }
@@ -272,16 +266,16 @@ static ptrdiff_t write_syms_block(mrb_state *mrb, const mrb_irep *irep, uint8_t 
     return cur - buf;
 }
 
-static size_t get_irep_record_size_1(mrb_state *mrb, const mrb_irep *irep)
+static size_t get_irep_record_size_1(mrb_state *mrb, mrb_irep *irep)
 {
-    size_t size = get_irep_header_size(mrb);
-    size += get_iseq_block_size(mrb, irep);
+    size_t size = get_irep_header_size();
+    size += get_iseq_block_size(irep);
     size += get_pool_block_size(mrb, irep);
     size += get_syms_block_size(mrb, irep);
     return size;
 }
 
-static size_t get_irep_record_size(mrb_state *mrb, const mrb_irep *irep)
+static size_t get_irep_record_size(mrb_state *mrb, mrb_irep *irep)
 {
     size_t size = get_irep_record_size_1(mrb, irep);
 
@@ -292,8 +286,8 @@ static size_t get_irep_record_size(mrb_state *mrb, const mrb_irep *irep)
     return size;
 }
 
-static int write_irep_record(mrb_state *mrb, const mrb_irep *irep, uint8_t *bin,
-                             size_t *irep_record_size, uint8_t flags)
+static int write_irep_record(mrb_state *mrb, mrb_irep *irep, uint8_t *bin, size_t *irep_record_size,
+                             uint8_t flags)
 {
     uint8_t *src = bin;
 
@@ -303,7 +297,7 @@ static int write_irep_record(mrb_state *mrb, const mrb_irep *irep, uint8_t *bin,
     }
 
     bin += write_irep_header(mrb, irep, bin);
-    bin += write_iseq_block(mrb, irep, bin, flags);
+    bin += write_iseq_block(irep, bin);
     bin += write_pool_block(mrb, irep, bin);
     bin += write_syms_block(mrb, irep, bin);
 
@@ -319,11 +313,11 @@ static int write_irep_record(mrb_state *mrb, const mrb_irep *irep, uint8_t *bin,
         }
         bin += rsize;
     }
-    *irep_record_size = bin - src;
+    *irep_record_size = (size_t)(bin - src);
     return MRB_DUMP_OK;
 }
 
-static uint32_t write_footer(mrb_state *mrb, uint8_t *bin)
+static uint32_t write_footer(uint8_t *bin)
 {
     struct rite_binary_footer footer;
 
@@ -334,7 +328,7 @@ static uint32_t write_footer(mrb_state *mrb, uint8_t *bin)
     return sizeof(struct rite_binary_footer);
 }
 
-static int write_section_irep_header(mrb_state *mrb, size_t section_size, uint8_t *bin)
+static int write_section_irep_header(size_t section_size, uint8_t *bin)
 {
     struct rite_section_irep_header *header = (struct rite_section_irep_header *)bin;
 
@@ -347,7 +341,7 @@ static int write_section_irep_header(mrb_state *mrb, size_t section_size, uint8_
     return MRB_DUMP_OK;
 }
 
-static int write_section_irep(mrb_state *mrb, const mrb_irep *irep, uint8_t *bin, size_t *len_p,
+static int write_section_irep(mrb_state *mrb, mrb_irep *irep, uint8_t *bin, size_t *len_p,
                               uint8_t flags)
 {
     uint8_t *cur = bin;
@@ -366,13 +360,13 @@ static int write_section_irep(mrb_state *mrb, const mrb_irep *irep, uint8_t *bin
         return result;
     }
     mrb_assert(rsize == get_irep_record_size(mrb, irep));
-    *len_p = cur - bin + rsize;
-    write_section_irep_header(mrb, *len_p, bin);
+    *len_p = (size_t)(cur - bin) + rsize;
+    write_section_irep_header(*len_p, bin);
 
     return MRB_DUMP_OK;
 }
 
-static size_t get_debug_record_size(mrb_state *mrb, const mrb_irep *irep)
+static size_t get_debug_record_size(mrb_state *mrb, mrb_irep *irep)
 {
     size_t ret = sizeof(uint32_t); /* record size */
     ret += sizeof(uint16_t);       /* file count */
@@ -414,18 +408,20 @@ static size_t get_debug_record_size(mrb_state *mrb, const mrb_irep *irep)
     return ret;
 }
 
-static int find_filename_index(const mrb_sym *ary, int ary_len, mrb_sym s)
+static int find_filename_index(const mrb_sym *ary, size_t ary_len, mrb_sym s)
 {
-    for (int i = 0; i < ary_len; i++)
+    mrb_assert(ary_len <= INT32_MAX);
+    for (size_t i = 0; i < ary_len; i++)
     {
         if (ary[i] == s)
-            return i;
+        {
+            return (int)i;
+        }
     }
     return -1;
 }
 
-static size_t get_filename_table_size(mrb_state *mrb, const mrb_irep *irep, mrb_sym **fp,
-                                      uint16_t *lp)
+static size_t get_filename_table_size(mrb_state *mrb, mrb_irep *irep, mrb_sym **fp, uint16_t *lp)
 {
     mrb_sym *filenames = *fp;
     size_t size = 0;
@@ -457,8 +453,8 @@ static size_t get_filename_table_size(mrb_state *mrb, const mrb_irep *irep, mrb_
     return size;
 }
 
-static size_t write_debug_record_1(mrb_state *mrb, const mrb_irep *irep, uint8_t *bin,
-                                   mrb_sym const *filenames, uint16_t filenames_len)
+static size_t write_debug_record_1(mrb_irep *irep, uint8_t *bin, mrb_sym const *filenames,
+                                   uint16_t filenames_len)
 {
     uint8_t *cur;
 
@@ -480,7 +476,7 @@ static size_t write_debug_record_1(mrb_state *mrb, const mrb_irep *irep, uint8_t
 
         /* lines */
         cur += uint32_to_bin(file->line_entry_count, cur);
-        cur += uint8_to_bin(file->line_type, cur);
+        cur += uint8_to_bin((uint8_t)file->line_type, cur);
         switch (file->line_type)
         {
         case mrb_debug_line_ary: {
@@ -522,10 +518,10 @@ static size_t write_debug_record_1(mrb_state *mrb, const mrb_irep *irep, uint8_t
     return (size_t)ret;
 }
 
-static size_t write_debug_record(mrb_state *mrb, const mrb_irep *irep, uint8_t *bin,
+static size_t write_debug_record(mrb_state *mrb, mrb_irep *irep, uint8_t *bin,
                                  mrb_sym const *filenames, uint16_t filenames_len)
 {
-    size_t size = write_debug_record_1(mrb, irep, bin, filenames, filenames_len);
+    size_t size = write_debug_record_1(irep, bin, filenames, filenames_len);
 
     bin += size;
     for (int irep_no = 0; irep_no < irep->rlen; irep_no++)
@@ -539,17 +535,15 @@ static size_t write_debug_record(mrb_state *mrb, const mrb_irep *irep, uint8_t *
     return size;
 }
 
-static int write_section_debug(mrb_state *mrb, const mrb_irep *irep, uint8_t *cur,
+static int write_section_debug(mrb_state *mrb, mrb_irep *irep, uint8_t *cur,
                                mrb_sym const *filenames, uint16_t filenames_len)
 {
-    const uint8_t *bin = cur;
-
     if (mrb == NULL || cur == NULL)
     {
         return MRB_DUMP_INVALID_ARGUMENT;
     }
 
-    struct rite_section_debug_header *header = (struct rite_section_debug_header *)bin;
+    struct rite_section_debug_header *header = (struct rite_section_debug_header *)cur;
     size_t section_size = sizeof(struct rite_section_debug_header);
     cur += section_size;
 
@@ -564,9 +558,9 @@ static int write_section_debug(mrb_state *mrb, const mrb_irep *irep, uint8_t *cu
         sym = mrb_sym_name_len(mrb, filenames[i], &sym_len);
         mrb_assert(sym);
         cur += uint16_to_bin((uint16_t)sym_len, cur);
-        memcpy(cur, sym, sym_len);
+        memcpy(cur, sym, (size_t)sym_len);
         cur += sym_len;
-        section_size += sizeof(uint16_t) + sym_len;
+        section_size += sizeof(uint16_t) + (size_t)sym_len;
     }
 
     /* debug records */
@@ -580,8 +574,7 @@ static int write_section_debug(mrb_state *mrb, const mrb_irep *irep, uint8_t *cu
     return MRB_DUMP_OK;
 }
 
-static void create_lv_sym_table(mrb_state *mrb, const mrb_irep *irep, mrb_sym **syms,
-                                uint32_t *syms_len)
+static void create_lv_sym_table(mrb_state *mrb, mrb_irep *irep, mrb_sym **syms, uint32_t *syms_len)
 {
     if (*syms == NULL)
     {
@@ -592,9 +585,13 @@ static void create_lv_sym_table(mrb_state *mrb, const mrb_irep *irep, mrb_sym **
     {
         mrb_sym const name = irep->lv[i];
         if (name == 0)
+        {
             continue;
+        }
         if (find_filename_index(*syms, *syms_len, name) != -1)
+        {
             continue;
+        }
 
         (*syms_len)++;
         *syms = (mrb_sym *)mrb_realloc(mrb, *syms, sizeof(mrb_sym) * (*syms_len));
@@ -619,7 +616,7 @@ static int write_lv_sym_table(mrb_state *mrb, uint8_t **start, mrb_sym const *sy
         mrb_int str_len;
         const char *str = mrb_sym_name_len(mrb, syms[i], &str_len);
         cur += uint16_to_bin((uint16_t)str_len, cur);
-        memcpy(cur, str, str_len);
+        memcpy(cur, str, (size_t)str_len);
         cur += str_len;
     }
 
@@ -628,8 +625,8 @@ static int write_lv_sym_table(mrb_state *mrb, uint8_t **start, mrb_sym const *sy
     return MRB_DUMP_OK;
 }
 
-static int write_lv_record(mrb_state *mrb, const mrb_irep *irep, uint8_t **start,
-                           mrb_sym const *syms, uint32_t syms_len)
+static int write_lv_record(mrb_state *mrb, mrb_irep *irep, uint8_t **start, mrb_sym const *syms,
+                           uint32_t syms_len)
 {
     uint8_t *cur = *start;
 
@@ -643,8 +640,9 @@ static int write_lv_record(mrb_state *mrb, const mrb_irep *irep, uint8_t **start
         {
             int const sym_idx = find_filename_index(syms, syms_len, irep->lv[i]);
             mrb_assert(sym_idx != -1); /* local variable name must be in syms */
+            mrb_assert_int_fit(int, sym_idx, uint16_t, UINT16_MAX);
 
-            cur += uint16_to_bin(sym_idx, cur);
+            cur += uint16_to_bin((uint16_t)sym_idx, cur);
         }
     }
 
@@ -658,7 +656,7 @@ static int write_lv_record(mrb_state *mrb, const mrb_irep *irep, uint8_t **start
     return MRB_DUMP_OK;
 }
 
-static size_t get_lv_record_size(mrb_state *mrb, const mrb_irep *irep)
+static size_t get_lv_record_size(mrb_state *mrb, mrb_irep *irep)
 {
     size_t ret = sizeof(uint16_t) * (irep->nlocals - 1);
 
@@ -670,7 +668,7 @@ static size_t get_lv_record_size(mrb_state *mrb, const mrb_irep *irep)
     return ret;
 }
 
-static size_t get_lv_section_size(mrb_state *mrb, const mrb_irep *irep, mrb_sym const *syms,
+static size_t get_lv_section_size(mrb_state *mrb, mrb_irep *irep, mrb_sym const *syms,
                                   uint32_t syms_len)
 {
     size_t ret = sizeof(uint32_t);      /* syms_len */
@@ -679,7 +677,7 @@ static size_t get_lv_section_size(mrb_state *mrb, const mrb_irep *irep, mrb_sym 
     {
         mrb_int str_len;
         mrb_sym_name_len(mrb, syms[i], &str_len);
-        ret += str_len;
+        ret += (size_t)str_len;
     }
 
     ret += get_lv_record_size(mrb, irep);
@@ -687,8 +685,8 @@ static size_t get_lv_section_size(mrb_state *mrb, const mrb_irep *irep, mrb_sym 
     return ret;
 }
 
-static int write_section_lv(mrb_state *mrb, const mrb_irep *irep, uint8_t *start,
-                            mrb_sym const *syms, uint32_t const syms_len)
+static int write_section_lv(mrb_state *mrb, mrb_irep *irep, uint8_t *start, mrb_sym const *syms,
+                            uint32_t const syms_len)
 {
     uint8_t *cur = start;
 
@@ -721,7 +719,7 @@ static int write_section_lv(mrb_state *mrb, const mrb_irep *irep, uint8_t *start
     return result;
 }
 
-static int write_rite_binary_header(mrb_state *mrb, size_t binary_size, uint8_t *bin, uint8_t flags)
+static int write_rite_binary_header(size_t binary_size, uint8_t *bin)
 {
     struct rite_binary_header *header = (struct rite_binary_header *)bin;
 
@@ -736,33 +734,40 @@ static int write_rite_binary_header(mrb_state *mrb, size_t binary_size, uint8_t 
     return MRB_DUMP_OK;
 }
 
-static mrb_bool debug_info_defined_p(const mrb_irep *irep)
+static mrb_bool debug_info_defined_p(mrb_irep *irep)
 {
     if (!irep->debug_info)
+    {
         return FALSE;
+    }
     for (int i = 0; i < irep->rlen; i++)
     {
         if (!debug_info_defined_p(irep->reps[i]))
+        {
             return FALSE;
+        }
     }
     return TRUE;
 }
 
-static mrb_bool lv_defined_p(const mrb_irep *irep)
+static mrb_bool lv_defined_p(mrb_irep *irep)
 {
     if (irep->lv)
+    {
         return TRUE;
+    }
     for (int i = 0; i < irep->rlen; i++)
     {
         if (lv_defined_p(irep->reps[i]))
+        {
             return TRUE;
+        }
     }
 
     return FALSE;
 }
 
-int mrb_dump_irep(mrb_state *mrb, const mrb_irep *irep, uint8_t flags, uint8_t **bin,
-                  size_t *bin_size)
+int mrb_dump_irep(mrb_state *mrb, mrb_irep *irep, uint8_t flags, uint8_t **bin, size_t *bin_size)
 {
     size_t section_lineno_size = 0, section_lv_size = 0;
     uint8_t *cur = NULL;
@@ -835,8 +840,8 @@ int mrb_dump_irep(mrb_state *mrb, const mrb_irep *irep, uint8_t flags, uint8_t *
         cur += section_lv_size;
     }
 
-    write_footer(mrb, cur);
-    write_rite_binary_header(mrb, *bin_size, *bin, flags);
+    write_footer(cur);
+    write_rite_binary_header(*bin_size, *bin);
 
 error_exit:
     if (result != MRB_DUMP_OK)
@@ -848,87 +853,3 @@ error_exit:
     mrb_free(mrb, filenames);
     return result;
 }
-
-#ifndef MRB_NO_STDIO
-
-int mrb_dump_irep_binary(mrb_state *mrb, const mrb_irep *irep, uint8_t flags, FILE *fp)
-{
-    uint8_t *bin = NULL;
-
-    if (fp == NULL)
-    {
-        return MRB_DUMP_INVALID_ARGUMENT;
-    }
-
-    size_t bin_size;
-    int result = mrb_dump_irep(mrb, irep, flags, &bin, &bin_size);
-    if (result == MRB_DUMP_OK)
-    {
-        if (fwrite(bin, sizeof(bin[0]), bin_size, fp) != bin_size)
-        {
-            result = MRB_DUMP_WRITE_FAULT;
-        }
-    }
-
-    mrb_free(mrb, bin);
-    return result;
-}
-
-int mrb_dump_irep_cfunc(mrb_state *mrb, const mrb_irep *irep, uint8_t flags, FILE *fp,
-                        const char *initname)
-{
-    uint8_t *bin = NULL;
-
-    if (fp == NULL || initname == NULL || initname[0] == '\0')
-    {
-        return MRB_DUMP_INVALID_ARGUMENT;
-    }
-    size_t bin_size, bin_idx = 0;
-    int result = mrb_dump_irep(mrb, irep, flags, &bin, &bin_size);
-    if (result == MRB_DUMP_OK)
-    {
-        if (fprintf(fp, "#include <stdint.h>\n") < 0)
-        { /* for uint8_t under at least Darwin */
-            mrb_free(mrb, bin);
-            return MRB_DUMP_WRITE_FAULT;
-        }
-        if (fprintf(fp,
-                    "%s\n"
-                    "const uint8_t %s[] = {",
-                    (flags & MRB_DUMP_STATIC) ? "static"
-                                              : "#ifdef __cplusplus\n"
-                                                "extern\n"
-                                                "#endif",
-                    initname) < 0)
-        {
-            mrb_free(mrb, bin);
-            return MRB_DUMP_WRITE_FAULT;
-        }
-        while (bin_idx < bin_size)
-        {
-            if (bin_idx % 16 == 0)
-            {
-                if (fputs("\n", fp) == EOF)
-                {
-                    mrb_free(mrb, bin);
-                    return MRB_DUMP_WRITE_FAULT;
-                }
-            }
-            if (fprintf(fp, "0x%02x,", bin[bin_idx++]) < 0)
-            {
-                mrb_free(mrb, bin);
-                return MRB_DUMP_WRITE_FAULT;
-            }
-        }
-        if (fputs("\n};\n", fp) == EOF)
-        {
-            mrb_free(mrb, bin);
-            return MRB_DUMP_WRITE_FAULT;
-        }
-    }
-
-    mrb_free(mrb, bin);
-    return result;
-}
-
-#endif /* MRB_NO_STDIO */

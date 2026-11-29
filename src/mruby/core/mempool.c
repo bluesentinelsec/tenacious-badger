@@ -51,11 +51,6 @@ struct mrb_mempool
 };
 
 #undef TEST_POOL
-#ifdef TEST_POOL
-
-#define mrb_malloc_simple(m, s) malloc(s)
-#define mrb_free(m, p) free(p)
-#endif
 
 #ifdef POOL_ALIGNMENT
 #define ALIGN_PADDING(x) ((SIZE_MAX - (x) + 1) & (POOL_ALIGNMENT - 1))
@@ -80,7 +75,9 @@ MRB_API void mrb_mempool_close(mrb_mempool *pool)
     struct mrb_mempool_page *page;
 
     if (!pool)
+    {
         return;
+    }
     page = pool->pages;
     while (page)
     {
@@ -96,7 +93,9 @@ static struct mrb_mempool_page *page_alloc(mrb_mempool *pool, size_t len)
     struct mrb_mempool_page *page;
 
     if (len < POOL_PAGE_SIZE)
+    {
         len = POOL_PAGE_SIZE;
+    }
     page = (struct mrb_mempool_page *)mrb_malloc_simple(pool->mrb,
                                                         sizeof(struct mrb_mempool_page) + len);
     if (page)
@@ -113,7 +112,9 @@ MRB_API void *mrb_mempool_alloc(mrb_mempool *pool, size_t len)
     struct mrb_mempool_page *page;
 
     if (!pool)
+    {
         return NULL;
+    }
     len += ALIGN_PADDING(len);
     for (page = pool->pages; page; page = page->next)
     {
@@ -127,7 +128,9 @@ MRB_API void *mrb_mempool_alloc(mrb_mempool *pool, size_t len)
     }
     page = page_alloc(pool, len);
     if (!page)
+    {
         return NULL;
+    }
     page->offset = len;
     page->next = pool->pages;
     pool->pages = page;
@@ -139,21 +142,27 @@ MRB_API void *mrb_mempool_alloc(mrb_mempool *pool, size_t len)
 MRB_API void *mrb_mempool_realloc(mrb_mempool *pool, void *p, size_t oldlen, size_t newlen)
 {
     if (!pool)
+    {
         return NULL;
+    }
     if (newlen < oldlen)
+    {
         return p;
+    }
     oldlen += ALIGN_PADDING(oldlen);
     newlen += ALIGN_PADDING(newlen);
     for (struct mrb_mempool_page *page = pool->pages; page; page = page->next)
     {
         if (page->last == p)
         {
-            /* if p is a last allocation from the page */
-            size_t beg = (char *)p - page->page;
+            /* if p is a last allocation from the page; it lies within the page */
+            size_t beg = (size_t)((char *)p - page->page);
             /* check beg + oldlen points bottom */
             /* assert(beg + oldlen == page->offset) */
             if (beg + oldlen != page->offset)
+            {
                 break;
+            }
             if (beg + newlen > page->len)
             {
                 /* new allocation need more space */
@@ -173,23 +182,3 @@ MRB_API void *mrb_mempool_realloc(mrb_mempool *pool, void *p, size_t oldlen, siz
     memcpy(np, p, oldlen);
     return np;
 }
-
-#ifdef TEST_POOL
-int main(void)
-{
-    int i, len = 250;
-    mrb_mempool *pool;
-    void *p;
-
-    pool = mrb_mempool_open(NULL);
-    p = mrb_mempool_alloc(pool, len);
-    for (i = 1; i < 20; i++)
-    {
-        printf("%p (len=%d)\n", p, len);
-        p = mrb_mempool_realloc(pool, p, len, len * 2);
-        len *= 2;
-    }
-    mrb_mempool_close(pool);
-    return 0;
-}
-#endif

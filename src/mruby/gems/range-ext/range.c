@@ -1,3 +1,5 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/presym.h>
 #include <mruby/range.h>
@@ -43,7 +45,9 @@ static mrb_value range_cover(mrb_state *mrb, mrb_value range)
     mrb_value end = RANGE_END(r);
 
     if (mrb_nil_p(beg) && mrb_nil_p(end))
+    {
         return mrb_true_value();
+    }
 
     if (mrb_range_p(val))
     {
@@ -53,43 +57,61 @@ static mrb_value range_cover(mrb_state *mrb, mrb_value range)
 
         /* range.cover?(nil..nil) => true */
         if (mrb_nil_p(beg2) && mrb_nil_p(end2))
+        {
             return mrb_true_value();
+        }
 
         /* (a..b).cover?(c..d) */
         if (mrb_nil_p(end))
         { /* a.. */
             /* (a..).cover?(c..) => true */
             if (mrb_nil_p(end2))
+            {
                 return mrb_bool_value(mrb_cmp(mrb, beg, beg2) != -2);
+            }
             /* (a..).cover?(c..d) where d<a => false */
             if (r_less(mrb, end2, beg, RANGE_EXCL(r2)))
+            {
                 return mrb_false_value();
+            }
             return mrb_true_value();
         }
         else if (mrb_nil_p(beg))
         { /* ..b */
             /* (..b).cover?(..d) => true */
             if (mrb_nil_p(beg2))
+            {
                 return mrb_bool_value(mrb_cmp(mrb, end, end2) != -2);
+            }
             /* (..b).cover?(c..d) where b<c => false */
             if (r_less(mrb, end, beg2, RANGE_EXCL(r)))
+            {
                 return mrb_false_value();
+            }
             return mrb_true_value();
         }
         else
         { /* a..b */
             /* (a..b).cover?(c..) => (c<b) */
             if (mrb_nil_p(end2))
+            {
                 return mrb_bool_value(r_less(mrb, beg2, end, RANGE_EXCL(r)));
+            }
             /* (a..b).cover?(..d) => (a<d) */
             if (mrb_nil_p(beg2))
+            {
                 return mrb_bool_value(r_less(mrb, beg, end2, RANGE_EXCL(r2)));
+            }
             /* (a..b).cover?(c..d) where (b<c) => false */
             if (r_less(mrb, end, beg2, RANGE_EXCL(r)))
+            {
                 return mrb_false_value();
+            }
             /* (a..b).cover?(c..d) where (d<a) => false */
             if (r_less(mrb, end2, beg, RANGE_EXCL(r2)))
+            {
                 return mrb_false_value();
+            }
             return mrb_true_value();
         }
     }
@@ -101,7 +123,9 @@ static mrb_value range_cover(mrb_state *mrb, mrb_value range)
             return mrb_true_value();
         }
         if (r_less(mrb, val, end, RANGE_EXCL(r)))
+        {
             return mrb_true_value();
+        }
     }
     return mrb_false_value();
 }
@@ -117,7 +141,6 @@ static mrb_value range_cover(mrb_state *mrb, mrb_value range)
  *    ('a'..'z').size  #=> nil
  */
 
-#ifndef MRB_NO_FLOAT
 static mrb_value range_size(mrb_state *mrb, mrb_value range)
 {
     struct RRange *r = mrb_range_ptr(mrb, range);
@@ -134,11 +157,12 @@ static mrb_value range_size(mrb_state *mrb, mrb_value range)
     }
     if (mrb_integer_p(beg) && mrb_nil_p(end))
     {
-        return mrb_float_value(mrb, INFINITY);
+        return mrb_float_value(mrb, (mrb_float)INFINITY);
     }
 
     mrb_bool excl = RANGE_EXCL(r);
-    mrb_float beg_f, end_f;
+    mrb_float beg_f = 0.0;
+    mrb_float end_f = 0.0;
     mrb_bool num_p = TRUE;
 
     if (mrb_integer_p(beg))
@@ -171,65 +195,52 @@ static mrb_value range_size(mrb_state *mrb, mrb_value range)
         mrb_float err = (fabs(beg_f) + fabs(end_f) + fabs(end_f - beg_f)) * MRB_FLOAT_EPSILON;
 
         if (err > 0.5)
+        {
             err = 0.5;
+        }
         if (excl)
         {
             if (n <= 0)
+            {
                 return mrb_fixnum_value(0);
+            }
             if (n < 1)
+            {
                 n = 0;
+            }
             else
+            {
                 n = floor(n - err);
+            }
         }
         else
         {
             if (n < 0)
+            {
                 return mrb_fixnum_value(0);
+            }
             n = floor(n + err);
         }
         if (isinf(n + 1))
-            return mrb_float_value(mrb, INFINITY);
+        {
+            return mrb_float_value(mrb, (mrb_float)INFINITY);
+        }
         return mrb_fixnum_value((mrb_int)n + 1);
     }
     return mrb_nil_value();
 }
-#else
-static mrb_value range_size(mrb_state *mrb, mrb_value range)
-{
-    struct RRange *r = mrb_range_ptr(mrb, range);
-
-    mrb_value beg = RANGE_BEG(r);
-    mrb_value end = RANGE_END(r);
-    if (mrb_nil_p(beg))
-    {
-        mrb_raise(mrb, E_TYPE_ERROR, "can't iterate from nil");
-    }
-    if (mrb_integer_p(beg) && mrb_nil_p(end))
-    {
-        return mrb_nil_value();
-    }
-
-    mrb_int excl = RANGE_EXCL(r) ? 0 : 1;
-    if (mrb_integer_p(beg) && mrb_integer_p(end))
-    {
-        mrb_int a = mrb_integer(beg);
-        mrb_int b = mrb_integer(end);
-        mrb_int c = b - a + excl;
-
-        return mrb_int_value(mrb, c);
-    }
-    return mrb_nil_value();
-}
-#endif /* MRB_NO_FLOAT */
 
 static mrb_value range_empty_p(mrb_state *mrb, mrb_value range)
 {
+    (void)range;
     mrb_value b, e;
     mrb_bool excl;
 
     mrb_get_args(mrb, "oob", &b, &e, &excl);
     if (mrb_nil_p(b) || mrb_nil_p(e))
+    {
         return mrb_false_value();
+    }
 
     mrb_int comp = mrb_cmp(mrb, b, e);
     return mrb_bool_value(comp == -2 || comp > 0 || (comp == 0 && excl));
@@ -246,4 +257,5 @@ void mrb_mruby_range_ext_gem_init(mrb_state *mrb)
 
 void mrb_mruby_range_ext_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

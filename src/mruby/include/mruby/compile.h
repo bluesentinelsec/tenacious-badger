@@ -29,12 +29,11 @@ typedef struct mrb_ccontext
     void *partial_data;
     struct RClass *target_class;
     mrb_bool capture_errors : 1;
-    mrb_bool dump_result : 1;
     mrb_bool no_exec : 1;
     mrb_bool keep_lv : 1;
     mrb_bool no_optimize : 1;
     mrb_bool no_ext_ops : 1;
-    const struct RProc *upper;
+    struct RProc *upper;
 
     size_t parser_nerr;
 } mrb_ccontext; /* compiler context */
@@ -134,10 +133,6 @@ struct mrb_parser_state
     struct mrb_mempool *pool;
     mrb_ast_node *cells;
     const char *s, *send;
-#ifndef MRB_NO_STDIO
-    /* If both f and s are non-null, it will be taken preferentially from s until s < send. */
-    FILE *f;
-#endif
     mrb_ccontext *cxt;
     mrb_sym filename_sym;
     uint16_t lineno;
@@ -172,7 +167,7 @@ struct mrb_parser_state
     mrb_bool no_optimize : 1;
     mrb_bool capture_errors : 1;
     mrb_bool no_ext_ops : 1;
-    const struct RProc *upper;
+    struct RProc *upper;
     struct mrb_parser_message error_buffer[10];
     struct mrb_parser_message warn_buffer[10];
 
@@ -191,9 +186,6 @@ MRB_API void mrb_parser_set_filename(struct mrb_parser_state *, char const *);
 MRB_API mrb_sym mrb_parser_get_filename(struct mrb_parser_state *, uint16_t idx);
 
 /* utility functions */
-#ifndef MRB_NO_STDIO
-MRB_API struct mrb_parser_state *mrb_parse_file(mrb_state *, FILE *, mrb_ccontext *);
-#endif
 MRB_API struct mrb_parser_state *mrb_parse_string(mrb_state *, const char *, mrb_ccontext *);
 MRB_API struct mrb_parser_state *mrb_parse_nstring(mrb_state *, const char *, size_t,
                                                    mrb_ccontext *);
@@ -216,11 +208,6 @@ MRB_API mrb_value mrb_load_exec(mrb_state *mrb, struct mrb_parser_state *p, mrb_
  * If processing continues after this function, the objects obtained from the arguments
  * must be protected as needed before this function.
  */
-#ifndef MRB_NO_STDIO
-MRB_API mrb_value mrb_load_file(mrb_state *, FILE *);
-MRB_API mrb_value mrb_load_file_cxt(mrb_state *, FILE *, mrb_ccontext *cxt);
-MRB_API mrb_value mrb_load_detect_file_cxt(mrb_state *mrb, FILE *fp, mrb_ccontext *c);
-#endif
 MRB_API mrb_value mrb_load_string(mrb_state *mrb, const char *s);
 MRB_API mrb_value mrb_load_nstring(mrb_state *mrb, const char *s, size_t len);
 MRB_API mrb_value mrb_load_string_cxt(mrb_state *mrb, const char *s, mrb_ccontext *cxt);

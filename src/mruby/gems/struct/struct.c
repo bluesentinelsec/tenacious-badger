@@ -4,6 +4,8 @@
 ** See Copyright Notice in mruby.h
 */
 
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
@@ -117,7 +119,9 @@ static mrb_value mrb_struct_ref(mrb_state *mrb, mrb_value obj)
     mrb_value *ptr = RSTRUCT_PTR(obj);
 
     if (!ptr || len <= i)
+    {
         return mrb_nil_value();
+    }
     return ptr[i];
 }
 
@@ -142,7 +146,7 @@ static mrb_sym mrb_id_attrset(mrb_state *mrb, mrb_sym id)
     memcpy(buf, name, (size_t)len);
     buf[len] = '=';
 
-    mrb_sym mid = mrb_intern(mrb, buf, len + 1);
+    mrb_sym mid = mrb_intern(mrb, buf, (size_t)len + 1);
     if (buf != onstack)
     {
         mrb_free(mrb, buf);
@@ -347,7 +351,9 @@ static mrb_value mrb_struct_init_copy(mrb_state *mrb, mrb_value copy)
     mrb_value s = mrb_get_arg1(mrb);
 
     if (mrb_obj_equal(mrb, copy, s))
+    {
         return copy;
+    }
     if (!mrb_obj_is_instance_of(mrb, s, mrb_obj_class(mrb, copy)))
     {
         mrb_raise(mrb, E_TYPE_ERROR, "wrong argument class");
@@ -373,12 +379,13 @@ static mrb_value struct_aref_sym(mrb_state *mrb, mrb_value obj, mrb_sym id)
         if (mrb_symbol_p(slot) && mrb_symbol(slot) == id)
         {
             if (i < plen)
+            {
                 return ptr[i];
+            }
             return mrb_nil_value();
         }
     }
     mrb_name_error(mrb, id, "no member '%n' in struct", id);
-    return mrb_nil_value(); /* not reached */
 }
 
 static mrb_int struct_index(mrb_state *mrb, mrb_int i, mrb_int len)
@@ -386,9 +393,13 @@ static mrb_int struct_index(mrb_state *mrb, mrb_int i, mrb_int len)
     mrb_int idx = i < 0 ? len + i : i;
 
     if (idx < 0)
+    {
         mrb_raisef(mrb, E_INDEX_ERROR, "offset %i too small for struct(size:%i)", i, len);
+    }
     if (len <= idx)
+    {
         mrb_raisef(mrb, E_INDEX_ERROR, "offset %i too large for struct(size:%i)", i, len);
+    }
     return idx;
 }
 
@@ -396,7 +407,9 @@ static mrb_value struct_aref_int(mrb_state *mrb, mrb_value s, mrb_int i)
 {
     mrb_int idx = struct_index(mrb, i, num_members(mrb, s));
     if (idx >= RSTRUCT_LEN(s))
+    {
         return mrb_nil_value();
+    }
     return RSTRUCT_PTR(s)[idx];
 }
 
@@ -449,7 +462,6 @@ static mrb_value mrb_struct_aset_sym(mrb_state *mrb, mrb_value s, mrb_sym id, mr
         }
     }
     mrb_name_error(mrb, id, "no member '%n' in struct", id);
-    return val; /* not reach */
 }
 
 /* 15.2.18.4.3  */
@@ -595,6 +607,7 @@ static mrb_value mrb_struct_eql(mrb_state *mrb, mrb_value s)
  */
 static mrb_value mrb_struct_len(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     return mrb_fixnum_value(RSTRUCT_LEN(self));
 }
 
@@ -670,8 +683,10 @@ static mrb_value mrb_struct_to_s(mrb_state *mrb, mrb_value self)
         mrb_int len;
         const char *name = mrb_sym_name_len(mrb, mrb_symbol(mems[i]), &len);
         if (i > 0)
+        {
             mrb_str_cat_lit(mrb, ret, ", ");
-        mrb_str_cat(mrb, ret, name, len);
+        }
+        mrb_str_cat(mrb, ret, name, (size_t)len);
         mrb_str_cat_lit(mrb, ret, "=");
         mrb_str_cat_str(mrb, ret, mrb_inspect(mrb, mrb_ary_ref(mrb, self, i)));
         mrb_gc_arena_restore(mrb, ai);
@@ -734,4 +749,5 @@ void mrb_mruby_struct_gem_init(mrb_state *mrb)
 
 void mrb_mruby_struct_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

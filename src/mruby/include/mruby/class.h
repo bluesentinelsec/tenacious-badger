@@ -35,7 +35,9 @@ MRB_INLINE struct RClass *mrb_class(mrb_state *mrb, mrb_value v)
     {
     case MRB_TT_FALSE:
         if (mrb_fixnum(v))
+        {
             return mrb->false_class;
+        }
         return mrb->nil_class;
     case MRB_TT_TRUE:
         return mrb->true_class;
@@ -43,12 +45,34 @@ MRB_INLINE struct RClass *mrb_class(mrb_state *mrb, mrb_value v)
         return mrb->symbol_class;
     case MRB_TT_INTEGER:
         return mrb->integer_class;
-#ifndef MRB_NO_FLOAT
     case MRB_TT_FLOAT:
         return mrb->float_class;
-#endif
     case MRB_TT_CPTR:
         return mrb->object_class;
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         return NULL;
     }
@@ -80,13 +104,14 @@ MRB_INLINE struct RClass *mrb_class(mrb_state *mrb, mrb_value v)
 #define MRB_FL_CLASS_IS_INHERITED (1 << 17)
 #define MRB_INSTANCE_TT_MASK (0x1F)
 #define MRB_SET_INSTANCE_TT(c, tt)                                                                 \
-    ((c)->flags = (((c)->flags & ~MRB_INSTANCE_TT_MASK) | (char)(tt)))
+    ((c)->flags = (((c)->flags & MRB_FLAGS_EXCEPT(MRB_INSTANCE_TT_MASK)) | (uint32_t)(char)(tt)) & \
+                  MRB_FLAGS_MASK)
 #define MRB_INSTANCE_TT(c) (enum mrb_vtype)((c)->flags & MRB_INSTANCE_TT_MASK)
 #define MRB_FL_UNDEF_ALLOCATE (1 << 6)
 #define MRB_UNDEF_ALLOCATOR(c)                                                                     \
     (mrb_assert((c)->tt == MRB_TT_CLASS), (c)->flags |= MRB_FL_UNDEF_ALLOCATE)
 #define MRB_UNDEF_ALLOCATOR_P(c) ((c)->flags & MRB_FL_UNDEF_ALLOCATE)
-#define MRB_DEFINE_ALLOCATOR(c) ((c)->flags &= ~MRB_FL_UNDEF_ALLOCATE)
+#define MRB_DEFINE_ALLOCATOR(c) ((c)->flags &= MRB_FLAGS_EXCEPT(MRB_FL_UNDEF_ALLOCATE))
 
 MRB_API void mrb_define_method_raw(mrb_state *, struct RClass *, mrb_sym, mrb_method_t);
 MRB_API void mrb_alias_method(mrb_state *, struct RClass *c, mrb_sym a, mrb_sym b);

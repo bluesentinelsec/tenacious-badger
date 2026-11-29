@@ -31,10 +31,14 @@ static void ary_too_big(mrb_state *mrb)
 static inline void ary_check_too_big(mrb_state *mrb, mrb_int a, mrb_int b)
 {
     if (a > ARY_MAX_SIZE - b || a < 0)
+    {
         ary_too_big(mrb);
+    }
 #if MRB_ARY_LENGTH_MAX != 0
     if (a > MRB_ARY_LENGTH_MAX - b || a < 0)
+    {
         ary_too_big(mrb);
+    }
 #endif
 }
 
@@ -42,7 +46,7 @@ static struct RArray *ary_new_capa(mrb_state *mrb, mrb_int capa)
 {
     ary_check_too_big(mrb, capa, 0);
 
-    size_t blen = capa * sizeof(mrb_value);
+    size_t blen = (size_t)capa * sizeof(mrb_value);
     struct RArray *a = MRB_OBJ_ALLOC(mrb, MRB_TT_ARRAY, mrb->array_class);
 
     if (capa <= MRB_ARY_EMBED_LEN_MAX)
@@ -147,7 +151,8 @@ static void ary_modify(mrb_state *mrb, struct RArray *a)
         else
         {
             mrb_value *p = a->as.heap.ptr;
-            mrb_value *ptr = (mrb_value *)mrb_malloc(mrb, a->as.heap.len * sizeof(mrb_value));
+            mrb_value *ptr =
+                (mrb_value *)mrb_malloc(mrb, (size_t)a->as.heap.len * sizeof(mrb_value));
 
             if (p)
             {
@@ -179,7 +184,7 @@ static void ary_make_shared(mrb_state *mrb, struct RArray *a)
         if (a->as.heap.aux.capa > len)
         {
             a->as.heap.ptr = shared->ptr =
-                (mrb_value *)mrb_realloc(mrb, ptr, sizeof(mrb_value) * len + 1);
+                (mrb_value *)mrb_realloc(mrb, ptr, sizeof(mrb_value) * (size_t)len + 1);
         }
         else
         {
@@ -220,7 +225,7 @@ static void ary_expand_capa(mrb_state *mrb, struct RArray *a, mrb_int len)
     {
         mrb_value *ptr = ARY_EMBED_PTR(a);
         mrb_int slen = ARY_EMBED_LEN(a);
-        mrb_value *expanded_ptr = (mrb_value *)mrb_malloc(mrb, sizeof(mrb_value) * capa);
+        mrb_value *expanded_ptr = (mrb_value *)mrb_malloc(mrb, sizeof(mrb_value) * (size_t)capa);
 
         ARY_UNSET_EMBED_FLAG(a);
         array_copy(expanded_ptr, ptr, slen);
@@ -231,7 +236,7 @@ static void ary_expand_capa(mrb_state *mrb, struct RArray *a, mrb_int len)
     else if (capa > a->as.heap.aux.capa)
     {
         mrb_value *expanded_ptr =
-            (mrb_value *)mrb_realloc(mrb, a->as.heap.ptr, sizeof(mrb_value) * capa);
+            (mrb_value *)mrb_realloc(mrb, a->as.heap.ptr, sizeof(mrb_value) * (size_t)capa);
 
         a->as.heap.aux.capa = capa;
         a->as.heap.ptr = expanded_ptr;
@@ -241,14 +246,20 @@ static void ary_expand_capa(mrb_state *mrb, struct RArray *a, mrb_int len)
 static void ary_shrink_capa(mrb_state *mrb, struct RArray *a)
 {
     if (ARY_EMBED_P(a))
+    {
         return;
+    }
 
     mrb_int capa = a->as.heap.aux.capa;
 
     if (capa < ARY_DEFAULT_LEN * 2)
+    {
         return;
+    }
     if (capa <= a->as.heap.len * ARY_SHRINK_RATIO)
+    {
         return;
+    }
 
     do
     {
@@ -263,7 +274,8 @@ static void ary_shrink_capa(mrb_state *mrb, struct RArray *a)
     if (capa > a->as.heap.len && capa < a->as.heap.aux.capa)
     {
         a->as.heap.aux.capa = capa;
-        a->as.heap.ptr = (mrb_value *)mrb_realloc(mrb, a->as.heap.ptr, sizeof(mrb_value) * capa);
+        a->as.heap.ptr =
+            (mrb_value *)mrb_realloc(mrb, a->as.heap.ptr, sizeof(mrb_value) * (size_t)capa);
     }
 }
 
@@ -428,7 +440,9 @@ static void ary_replace(mrb_state *mrb, struct RArray *a, struct RArray *b)
 
     ary_modify_check(mrb, a);
     if (a == b)
+    {
         return;
+    }
     if (ARY_SHARED_P(a))
     {
         mrb_ary_decref(mrb, a->as.heap.aux.shared);
@@ -462,7 +476,9 @@ static void ary_replace(mrb_state *mrb, struct RArray *a, struct RArray *b)
         goto shared_b;
     }
     if (ARY_CAPA(a) < len)
+    {
         ary_expand_capa(mrb, a, len);
+    }
     array_copy(ARY_PTR(a), ARY_PTR(b), len);
     mrb_write_barrier(mrb, (struct RBasic *)a);
     ARY_SET_LEN(a, len);
@@ -506,7 +522,9 @@ static mrb_value mrb_ary_times(mrb_state *mrb, mrb_value self)
         mrb_raise(mrb, E_ARGUMENT_ERROR, "negative argument");
     }
     if (times == 0)
+    {
         return mrb_ary_new(mrb);
+    }
     if (ARY_MAX_SIZE / times < ARY_LEN(a1))
     {
         ary_too_big(mrb);
@@ -574,7 +592,9 @@ MRB_API void mrb_ary_push(mrb_state *mrb, mrb_value ary, mrb_value elem)
 
     ary_modify(mrb, a);
     if (len == ARY_CAPA(a))
+    {
         ary_expand_capa(mrb, a, len + 1);
+    }
     ARY_PTR(a)[len] = elem;
     ARY_SET_LEN(a, len + 1);
     mrb_field_write_barrier_value(mrb, (struct RBasic *)a, elem);
@@ -614,7 +634,9 @@ MRB_API mrb_value mrb_ary_pop(mrb_state *mrb, mrb_value ary)
 
     ary_modify_check(mrb, a);
     if (len == 0)
+    {
         return mrb_nil_value();
+    }
     ARY_SET_LEN(a, len - 1);
     return ARY_PTR(a)[len - 1];
 }
@@ -628,7 +650,9 @@ MRB_API mrb_value mrb_ary_shift(mrb_state *mrb, mrb_value self)
 
     ary_modify_check(mrb, a);
     if (len == 0)
+    {
         return mrb_nil_value();
+    }
     if (ARY_SHARED_P(a))
     {
     L_SHIFT:
@@ -671,11 +695,17 @@ static mrb_value mrb_ary_shift_m(mrb_state *mrb, mrb_value self)
 
     ary_modify_check(mrb, a);
     if (len == 0 || n == 0)
+    {
         return mrb_ary_new(mrb);
+    }
     if (n < 0)
+    {
         mrb_raise(mrb, E_ARGUMENT_ERROR, "negative array shift");
+    }
     if (n > len)
+    {
         n = len;
+    }
     mrb_value val = mrb_ary_new_from_values(mrb, n, ARY_PTR(a));
     if (ARY_SHARED_P(a))
     {
@@ -730,9 +760,11 @@ MRB_API mrb_value mrb_ary_unshift(mrb_state *mrb, mrb_value self, mrb_value item
 
         ary_modify(mrb, a);
         if (ARY_CAPA(a) < len + 1)
+        {
             ary_expand_capa(mrb, a, len + 1);
+        }
         ptr = ARY_PTR(a);
-        value_move(ptr + 1, ptr, len);
+        value_move(ptr + 1, ptr, (size_t)len);
         ptr[0] = item;
     }
     ARY_SET_LEN(a, len + 1);
@@ -787,11 +819,15 @@ static mrb_value mrb_ary_unshift_m(mrb_state *mrb, mrb_value self)
         mrb_bool same = vals == ARY_PTR(a);
         ary_modify(mrb, a);
         if (ARY_CAPA(a) < len + alen)
+        {
             ary_expand_capa(mrb, a, len + alen);
+        }
         ptr = ARY_PTR(a);
-        value_move(ptr + alen, ptr, len);
+        value_move(ptr + alen, ptr, (size_t)len);
         if (same)
+        {
             vals = ptr;
+        }
     }
     array_copy(ptr, vals, alen);
     ARY_SET_LEN(a, len + alen);
@@ -825,7 +861,9 @@ MRB_API void mrb_ary_set(mrb_state *mrb, mrb_value ary, mrb_int n, mrb_value val
     if (len <= n)
     {
         if (ARY_CAPA(a) <= n)
+        {
             ary_expand_capa(mrb, a, n + 1);
+        }
         ary_fill_with_nil(ARY_PTR(a) + len, n + 1 - len);
         ARY_SET_LEN(a, n + 1);
     }
@@ -852,14 +890,18 @@ MRB_API mrb_value mrb_ary_splice(mrb_state *mrb, mrb_value ary, mrb_int head, mr
 
     /* len check */
     if (len < 0)
+    {
         mrb_raisef(mrb, E_INDEX_ERROR, "negative length (%i)", len);
+    }
 
     /* range check */
     if (head < 0)
     {
         head += alen;
         if (head < 0)
+        {
             goto out_of_range;
+        }
     }
     if (head > ARY_MAX_SIZE - len)
     {
@@ -903,7 +945,9 @@ MRB_API mrb_value mrb_ary_splice(mrb_state *mrb, mrb_value ary, mrb_int head, mr
     if (head >= alen)
     {
         if (head > ARY_MAX_SIZE - argc)
+        {
             goto out_of_range;
+        }
         len = head + argc;
         if (len > ARY_CAPA(a))
         {
@@ -933,12 +977,12 @@ MRB_API mrb_value mrb_ary_splice(mrb_state *mrb, mrb_value ary, mrb_int head, mr
         if (len != argc)
         {
             mrb_value *ptr = ARY_PTR(a);
-            value_move(ptr + head + argc, ptr + tail, alen - tail);
+            value_move(ptr + head + argc, ptr + tail, (size_t)(alen - tail));
             ARY_SET_LEN(a, newlen);
         }
         if (argc > 0)
         {
-            value_move(ARY_PTR(a) + head, argv, argc);
+            value_move(ARY_PTR(a) + head, argv, (size_t)argc);
         }
     }
     mrb_write_barrier(mrb, (struct RBasic *)a);
@@ -986,12 +1030,10 @@ static mrb_int aget_index(mrb_state *mrb, mrb_value index)
     {
         return mrb_integer(index);
     }
-#ifndef MRB_NO_FLOAT
     else if (mrb_float_p(index))
     {
         return (mrb_int)mrb_float(index);
     }
-#endif
     else
     {
         mrb_int i, argc;
@@ -1052,6 +1094,34 @@ static mrb_value mrb_ary_aget(mrb_state *mrb, mrb_value self)
             }
         case MRB_TT_INTEGER:
             return mrb_ary_ref(mrb, self, mrb_integer(index));
+        case MRB_TT_FALSE:
+        case MRB_TT_TRUE:
+        case MRB_TT_SYMBOL:
+        case MRB_TT_UNDEF:
+        case MRB_TT_FREE:
+        case MRB_TT_FLOAT:
+        case MRB_TT_CPTR:
+        case MRB_TT_OBJECT:
+        case MRB_TT_CLASS:
+        case MRB_TT_MODULE:
+        case MRB_TT_SCLASS:
+        case MRB_TT_HASH:
+        case MRB_TT_CDATA:
+        case MRB_TT_EXCEPTION:
+        case MRB_TT_ICLASS:
+        case MRB_TT_PROC:
+        case MRB_TT_ARRAY:
+        case MRB_TT_STRING:
+        case MRB_TT_ENV:
+        case MRB_TT_FIBER:
+        case MRB_TT_STRUCT:
+        case MRB_TT_ISTRUCT:
+        case MRB_TT_BREAK:
+        case MRB_TT_COMPLEX:
+        case MRB_TT_RATIONAL:
+        case MRB_TT_BIGINT:
+        case MRB_TT_BACKTRACE:
+        case MRB_TT_MAXDEFINE:
         default:
             return mrb_ary_ref(mrb, self, aget_index(mrb, index));
         }
@@ -1061,15 +1131,25 @@ static mrb_value mrb_ary_aget(mrb_state *mrb, mrb_value self)
     i = aget_index(mrb, index);
     mrb_int alen = ARY_LEN(a);
     if (i < 0)
+    {
         i += alen;
+    }
     if (i < 0 || alen < i)
+    {
         return mrb_nil_value();
+    }
     if (len < 0)
+    {
         return mrb_nil_value();
+    }
     if (alen == i)
+    {
         return mrb_ary_new(mrb);
+    }
     if (len > alen - i)
+    {
         len = alen - i;
+    }
 
     return ary_subseq(mrb, a, i, len);
 }
@@ -1149,9 +1229,13 @@ mrb_value mrb_ary_delete_at(mrb_state *mrb, mrb_value self)
     mrb_int index = mrb_as_int(mrb, mrb_get_arg1(mrb));
     mrb_int alen = ARY_LEN(a);
     if (index < 0)
+    {
         index += alen;
+    }
     if (index < 0 || alen <= index)
+    {
         return mrb_nil_value();
+    }
 
     ary_modify(mrb, a);
     mrb_value *ptr = ARY_PTR(a);
@@ -1179,7 +1263,9 @@ static mrb_value mrb_ary_first(mrb_state *mrb, mrb_value self)
     if (mrb_get_argc(mrb) == 0)
     {
         if (ARY_LEN(a) > 0)
+        {
             return ARY_PTR(a)[0];
+        }
         return mrb_nil_value();
     }
     mrb_get_args(mrb, "|i", &size);
@@ -1190,7 +1276,9 @@ static mrb_value mrb_ary_first(mrb_state *mrb, mrb_value self)
 
     mrb_int alen = ARY_LEN(a);
     if (size > alen)
+    {
         size = alen;
+    }
     if (ARY_SHARED_P(a))
     {
         return ary_subseq(mrb, a, 0, size);
@@ -1206,7 +1294,9 @@ static mrb_value mrb_ary_last(mrb_state *mrb, mrb_value self)
     if (mrb_get_argc(mrb) == 0)
     {
         if (alen > 0)
+        {
             return ARY_PTR(a)[alen - 1];
+        }
         return mrb_nil_value();
     }
 
@@ -1216,7 +1306,9 @@ static mrb_value mrb_ary_last(mrb_state *mrb, mrb_value self)
         mrb_raise(mrb, E_ARGUMENT_ERROR, "negative array size");
     }
     if (size > alen)
+    {
         size = alen;
+    }
     if (ARY_SHARED_P(a) || size > ARY_DEFAULT_LEN)
     {
         return ary_subseq(mrb, a, alen - size, size);
@@ -1309,7 +1401,9 @@ static mrb_value mrb_ary_rindex_m(mrb_state *mrb, mrb_value self)
         {
             mrb_value eq = mrb_yield(mrb, blk, RARRAY_PTR(self)[i]);
             if (mrb_test(eq))
+            {
                 return mrb_int_value(mrb, i);
+            }
         }
         mrb_int len = RARRAY_LEN(self);
         if (i > len)
@@ -1367,21 +1461,19 @@ MRB_API mrb_value mrb_ary_clear(mrb_state *mrb, mrb_value self)
     {
         mrb_free(mrb, a->as.heap.ptr);
     }
-    if (MRB_ARY_EMBED_LEN_MAX > 0)
-    {
-        ARY_SET_EMBED_LEN(a, 0);
-    }
-    else
-    {
-        a->as.heap.ptr = NULL;
-        a->as.heap.aux.capa = 0;
-        ARY_SET_LEN(a, 0);
-    }
+#ifdef MRB_ARY_NO_EMBED
+    a->as.heap.ptr = NULL;
+    a->as.heap.aux.capa = 0;
+    ARY_SET_LEN(a, 0);
+#else
+    ARY_SET_EMBED_LEN(a, 0);
+#endif
     return self;
 }
 
 static mrb_value mrb_ary_empty_p(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     struct RArray *a = mrb_ary_ptr(self);
 
     return mrb_bool_value(ARY_LEN(a) == 0);
@@ -1394,9 +1486,13 @@ MRB_API mrb_value mrb_ary_entry(mrb_value ary, mrb_int n)
 
     /* range check */
     if (n < 0)
+    {
         n += len;
+    }
     if (n < 0 || len <= n)
+    {
         return mrb_nil_value();
+    }
 
     return ARY_PTR(a)[n];
 }
@@ -1437,6 +1533,34 @@ static mrb_value join_ary(mrb_state *mrb, mrb_value ary, mrb_value sep, mrb_valu
             mrb_str_cat_str(mrb, result, val);
             break;
 
+        case MRB_TT_FALSE:
+        case MRB_TT_TRUE:
+        case MRB_TT_SYMBOL:
+        case MRB_TT_UNDEF:
+        case MRB_TT_FREE:
+        case MRB_TT_FLOAT:
+        case MRB_TT_INTEGER:
+        case MRB_TT_CPTR:
+        case MRB_TT_OBJECT:
+        case MRB_TT_CLASS:
+        case MRB_TT_MODULE:
+        case MRB_TT_SCLASS:
+        case MRB_TT_HASH:
+        case MRB_TT_CDATA:
+        case MRB_TT_EXCEPTION:
+        case MRB_TT_ICLASS:
+        case MRB_TT_PROC:
+        case MRB_TT_RANGE:
+        case MRB_TT_ENV:
+        case MRB_TT_FIBER:
+        case MRB_TT_STRUCT:
+        case MRB_TT_ISTRUCT:
+        case MRB_TT_BREAK:
+        case MRB_TT_COMPLEX:
+        case MRB_TT_RATIONAL:
+        case MRB_TT_BIGINT:
+        case MRB_TT_BACKTRACE:
+        case MRB_TT_MAXDEFINE:
         default:
             if (!mrb_immediate_p(val))
             {
@@ -1511,7 +1635,9 @@ static mrb_value mrb_ary_to_s(mrb_state *mrb, mrb_value self)
     for (mrb_int i = 0; i < RARRAY_LEN(self); i++)
     {
         if (i > 0)
+        {
             mrb_str_cat_lit(mrb, ret, ", ");
+        }
         mrb_str_cat_str(mrb, ret, mrb_inspect(mrb, RARRAY_PTR(self)[i]));
         mrb_gc_arena_restore(mrb, ai);
     }
@@ -1524,11 +1650,17 @@ static mrb_value mrb_ary_to_s(mrb_state *mrb, mrb_value self)
 static mrb_int ary_eq(mrb_state *mrb, mrb_value ary1, mrb_value ary2)
 {
     if (mrb_obj_equal(mrb, ary1, ary2))
+    {
         return 1;
+    }
     if (!mrb_array_p(ary2))
+    {
         return 0;
+    }
     if (RARRAY_LEN(ary1) != RARRAY_LEN(ary2))
+    {
         return 0;
+    }
 
     return -1;
 }
@@ -1548,9 +1680,13 @@ static mrb_value mrb_ary_eq(mrb_state *mrb, mrb_value ary1)
     mrb_int n = ary_eq(mrb, ary1, ary2);
 
     if (n == 1)
+    {
         return mrb_true_value();
+    }
     if (n == 0)
+    {
         return mrb_false_value();
+    }
 
     int ai = mrb_gc_arena_save(mrb);
     for (mrb_int i = 0; i < RARRAY_LEN(ary1); i++)
@@ -1558,7 +1694,9 @@ static mrb_value mrb_ary_eq(mrb_state *mrb, mrb_value ary1)
         mrb_value eq =
             mrb_funcall_id(mrb, mrb_ary_entry(ary1, i), MRB_OPSYM(eq), 1, mrb_ary_entry(ary2, i));
         if (!mrb_test(eq))
+        {
             return mrb_false_value();
+        }
         mrb_gc_arena_restore(mrb, ai);
     }
     return mrb_true_value();
@@ -1578,9 +1716,13 @@ static mrb_value mrb_ary_eql(mrb_state *mrb, mrb_value ary1)
     mrb_int n = ary_eq(mrb, ary1, ary2);
 
     if (n == 1)
+    {
         return mrb_true_value();
+    }
     if (n == 0)
+    {
         return mrb_false_value();
+    }
 
     int ai = mrb_gc_arena_save(mrb);
     for (mrb_int i = 0; i < RARRAY_LEN(ary1); i++)
@@ -1588,7 +1730,9 @@ static mrb_value mrb_ary_eql(mrb_state *mrb, mrb_value ary1)
         mrb_value eq =
             mrb_funcall_id(mrb, mrb_ary_entry(ary1, i), MRB_SYM_Q(eql), 1, mrb_ary_entry(ary2, i));
         if (!mrb_test(eq))
+        {
             return mrb_false_value();
+        }
         mrb_gc_arena_restore(mrb, ai);
     }
     return mrb_true_value();
@@ -1613,30 +1757,45 @@ static mrb_value mrb_ary_cmp(mrb_state *mrb, mrb_value ary1)
     mrb_value ary2 = mrb_get_arg1(mrb);
 
     if (mrb_obj_equal(mrb, ary1, ary2))
+    {
         return mrb_fixnum_value(0);
+    }
     if (!mrb_array_p(ary2))
+    {
         return mrb_nil_value();
+    }
 
     for (mrb_int i = 0; i < RARRAY_LEN(ary1) && i < RARRAY_LEN(ary2); i++)
     {
         mrb_int n = mrb_cmp(mrb, RARRAY_PTR(ary1)[i], RARRAY_PTR(ary2)[i]);
         if (n == -2)
+        {
             return mrb_nil_value();
+        }
         if (n != 0)
+        {
             return mrb_fixnum_value(n);
+        }
     }
     mrb_int len = RARRAY_LEN(ary1) - RARRAY_LEN(ary2);
     if (len == 0)
+    {
         return mrb_fixnum_value(0);
+    }
     else if (len > 0)
+    {
         return mrb_fixnum_value(1);
+    }
     else
+    {
         return mrb_fixnum_value(-1);
+    }
 }
 
 /* internal method to convert multi-value to single value */
 static mrb_value mrb_ary_svalue(mrb_state *mrb, mrb_value ary)
 {
+    (void)mrb;
     switch (RARRAY_LEN(ary))
     {
     case 0:
@@ -1705,7 +1864,9 @@ static mrb_value mrb_ary_delete(mrb_state *mrb, mrb_value self)
     if (i == j)
     {
         if (mrb_nil_p(blk))
+        {
             return mrb_nil_value();
+        }
         return mrb_yield(mrb, blk, obj);
     }
 
@@ -1727,7 +1888,9 @@ static mrb_bool sort_cmp(mrb_state *mrb, mrb_value ary, mrb_value *p, mrb_int a,
     {
         cmp = mrb_cmp(mrb, p[a], p[b]);
         if (cmp == -2)
+        {
             cmp_failed(mrb, a, b);
+        }
     }
     else
     {
@@ -1784,7 +1947,9 @@ static mrb_value mrb_ary_sort_bang(mrb_state *mrb, mrb_value ary)
 
     mrb_int n = RARRAY_LEN(ary);
     if (n < 2)
+    {
         return ary;
+    }
 
     ary_modify(mrb, mrb_ary_ptr(ary));
     mrb_get_args(mrb, "&", &blk);

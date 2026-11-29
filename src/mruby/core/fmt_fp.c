@@ -1,7 +1,7 @@
 #include <mruby.h>
+#include <mruby/numeric.h>
 #include <string.h>
 
-#ifndef MRB_NO_FLOAT
 /***********************************************************************
 
   Routine for converting a single-precision
@@ -31,59 +31,32 @@
 
 #include <math.h>
 
-#ifdef MRB_USE_FLOAT32
-
-// 1 sign bit, 8 exponent bits, and 23 mantissa bits.
-// exponent values 0 and 255 are reserved, exponent can be 1 to 254.
-// exponent is stored with a bias of 127.
-// The min and max floats are on the order of 1x10^37 and 1x10^-37
-
-#define FLT_DECEXP 32
-#define FLT_ROUND_TO_ONE 0.9999995F
-#define FLT_MIN_BUF_SIZE 6 // -9e+99
-
-#else
-
 // 1 sign bit, 11 exponent bits, and 52 mantissa bits.
 
 #define FLT_DECEXP 256
 #define FLT_ROUND_TO_ONE 0.999999999995
 #define FLT_MIN_BUF_SIZE 7 // -9e+199
 
-#endif /* MRB_USE_FLOAT32 */
-
-static const mrb_float g_pos_pow[] = {
-#ifndef MRB_USE_FLOAT32
-    1e256, 1e128, 1e64,
-#endif
-    1e32,  1e16,  1e8,  1e4, 1e2, 1e1};
-static const mrb_float g_neg_pow[] = {
-#ifndef MRB_USE_FLOAT32
-    1e-256, 1e-128, 1e-64,
-#endif
-    1e-32,  1e-16,  1e-8,  1e-4, 1e-2, 1e-1};
+static const mrb_float g_pos_pow[] = {1e256, 1e128, 1e64, 1e32, 1e16, 1e8, 1e4, 1e2, 1e1};
+static const mrb_float g_neg_pow[] = {1e-256, 1e-128, 1e-64, 1e-32, 1e-16, 1e-8, 1e-4, 1e-2, 1e-1};
 
 /*
- * mrb_format_float(mrb_float f, char *buf, size_t buf_size, char fmt, int prec, char sign)
+ * mrb_format_float(mrb_float f, char *buf, size_t buf_size, int format, int prec, char sign)
  *
- * fmt: should be one of 'e', 'E', 'f', 'F', 'g', or 'G'. (|0x80 for '#')
+ * format: one of 'e', 'E', 'f', 'F', 'g', or 'G', or'ed with 0x80 for '#'.
  * prec: is the precision (as specified in printf)
  * sign: should be '\0', '+', or ' '  ('\0' is the normal one - only print
  *       a sign if ```f``` is negative. Anything else is printed as the
  *       sign character for positive numbers.
  */
 
-int mrb_format_float(mrb_float f, char *buf, size_t buf_size, char fmt, int prec, char sign)
+int mrb_format_float(mrb_float f, char *buf, size_t buf_size, int format, int prec, char sign)
 {
     char *s = buf;
     int buf_remaining = (int)buf_size - 1;
-    int alt_form = 0;
+    int alt_form = (format & 0x80) != 0;
+    char fmt = (char)(format & 0x7f);
 
-    if ((uint8_t)fmt & 0x80)
-    {
-        fmt &= 0x7f; /* turn off alt_form flag */
-        alt_form = 1;
-    }
     if (buf_size <= FLT_MIN_BUF_SIZE)
     {
         // Smallest exp notion is -9e+99 (-9e+199) which is 6 (7) chars plus terminating
@@ -317,7 +290,9 @@ int mrb_format_float(mrb_float f, char *buf, size_t buf_size, char fmt, int prec
     {
         num_digits = prec + 1;
         if (prec == 0)
+        {
             prec = 1;
+        }
     }
     else if (fmt == 'g')
     {
@@ -328,7 +303,7 @@ int mrb_format_float(mrb_float f, char *buf, size_t buf_size, char fmt, int prec
     for (int i = 0; i < num_digits; i++, dec--)
     {
         int8_t d = (int8_t)((int)f) % 10;
-        *s++ = '0' + d;
+        *s++ = (char)('0' + d);
         if (dec == 0 && (prec > 0 || alt_form))
         {
             *s++ = '.';
@@ -420,14 +395,13 @@ int mrb_format_float(mrb_float f, char *buf, size_t buf_size, char fmt, int prec
         *s++ = e_sign;
         if (e >= 100)
         {
-            *s++ = '0' + (e / 100);
+            *s++ = (char)('0' + (e / 100));
             e %= 100;
         }
-        *s++ = '0' + (e / 10);
-        *s++ = '0' + (e % 10);
+        *s++ = (char)('0' + (e / 10));
+        *s++ = (char)('0' + (e % 10));
     }
 
     *s = '\0';
     return (int)(s - buf);
 }
-#endif

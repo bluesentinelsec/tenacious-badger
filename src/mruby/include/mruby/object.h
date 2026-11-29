@@ -17,6 +17,12 @@
 
 #define MRB_FLAG_TEST(obj, flag) ((obj)->flags & (flag))
 
+/* Every bit of the 20-bit flags field above. A new flags value is masked with it to make the
+   truncation the bit-field store would perform explicit. */
+#define MRB_FLAGS_MASK 0xFFFFFu
+/* The flags field's bits other than `flag`, to clear `flag` with `&`. */
+#define MRB_FLAGS_EXCEPT(flag) (MRB_FLAGS_MASK & ~(uint32_t)(flag))
+
 struct RBasic
 {
     MRB_OBJECT_HEADER;

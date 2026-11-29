@@ -7,6 +7,7 @@
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
+#include <mruby/internal.h>
 #include <mruby/numeric.h>
 #include <mruby/presym.h>
 #include <mruby/range.h>
@@ -24,19 +25,16 @@ static void r_check(mrb_state *mrb, mrb_value a, mrb_value b)
 
     ta = mrb_type(a);
     tb = mrb_type(b);
-#ifdef MRB_NO_FLOAT
-    if (ta == MRB_TT_INTEGER && tb == MRB_TT_INTEGER)
-        return;
-#else
     if ((ta == MRB_TT_INTEGER || ta == MRB_TT_FLOAT) &&
         (tb == MRB_TT_INTEGER || tb == MRB_TT_FLOAT))
     {
         return;
     }
-#endif
 
     if (mrb_nil_p(a) || mrb_nil_p(b))
+    {
         return;
+    }
 
     n = mrb_cmp(mrb, a, b);
     if (n == -2)
@@ -50,7 +48,9 @@ static mrb_bool r_le(mrb_state *mrb, mrb_value a, mrb_value b)
     mrb_int n = mrb_cmp(mrb, a, b);
 
     if (n == 0 || n == -1)
+    {
         return TRUE;
+    }
     return FALSE;
 }
 
@@ -64,15 +64,10 @@ static mrb_bool r_ge(mrb_state *mrb, mrb_value a, mrb_value b)
     mrb_int n = mrb_cmp(mrb, a, b);
 
     if (n == 0 || n == 1)
+    {
         return TRUE;
+    }
     return FALSE;
-}
-
-static void range_ptr_alloc_edges(mrb_state *mrb, struct RRange *r)
-{
-#ifndef MRB_RANGE_EMBED
-    r->edges = (mrb_range_edges *)mrb_malloc(mrb, sizeof(mrb_range_edges));
-#endif
 }
 
 static struct RRange *range_ptr_init(mrb_state *mrb, struct RRange *r, mrb_value beg, mrb_value end,
@@ -87,15 +82,10 @@ static struct RRange *range_ptr_init(mrb_state *mrb, struct RRange *r, mrb_value
             /* Ranges are immutable, so that they should be initialized only once. */
             mrb_name_error(mrb, MRB_SYM(initialize), "'initialize' called twice");
         }
-        else
-        {
-            range_ptr_alloc_edges(mrb, r);
-        }
     }
     else
     {
         r = MRB_OBJ_ALLOC(mrb, MRB_TT_RANGE, mrb->range_class);
-        range_ptr_alloc_edges(mrb, r);
     }
 
     RANGE_BEG(r) = beg;
@@ -191,7 +181,9 @@ static mrb_value range_eq(mrb_state *mrb, mrb_value range)
     mrb_bool v1, v2;
 
     if (mrb_obj_equal(mrb, range, obj))
+    {
         return mrb_true_value();
+    }
     if (!mrb_obj_is_instance_of(mrb, obj, mrb_obj_class(mrb, range)))
     { /* same class? */
         return mrb_false_value();
@@ -318,9 +310,13 @@ static mrb_value range_eql(mrb_state *mrb, mrb_value range)
     struct RRange *r, *o;
 
     if (mrb_obj_equal(mrb, range, obj))
+    {
         return mrb_true_value();
+    }
     if (!mrb_range_p(obj))
+    {
         return mrb_false_value();
+    }
 
     r = mrb_range_ptr(mrb, range);
     o = mrb_range_ptr(mrb, obj);
@@ -339,7 +335,9 @@ static mrb_value range_initialize_copy(mrb_state *mrb, mrb_value copy)
     struct RRange *r;
 
     if (mrb_obj_equal(mrb, copy, src))
+    {
         return copy;
+    }
     if (!mrb_obj_is_instance_of(mrb, src, mrb_obj_class(mrb, copy)))
     {
         mrb_raise(mrb, E_TYPE_ERROR, "wrong argument class");
@@ -385,7 +383,9 @@ static mrb_value range_num_to_a(mrb_state *mrb, mrb_value range)
             if (!RANGE_EXCL(r))
             {
                 if (len == MRB_INT_MAX)
+                {
                     goto too_long;
+                }
                 len++;
             }
             ary = mrb_ary_new_capa(mrb, len);
@@ -397,22 +397,21 @@ static mrb_value range_num_to_a(mrb_state *mrb, mrb_value range)
             }
             return ary;
         }
-#ifndef MRB_NO_FLOAT
         if (mrb_float_p(end))
         {
             mrb_int a = mrb_integer(beg);
             mrb_float b = mrb_float(end);
 
-            if (a > b)
+            if ((mrb_float)a > b)
             {
                 return mrb_ary_new_capa(mrb, 0);
             }
-            mrb_int alen = (mrb_int)(b - a) + 1;
+            mrb_int alen = (mrb_int)(b - (mrb_float)a) + 1;
             ary = mrb_ary_new_capa(mrb, alen);
             mrb_value *ptr = RARRAY_PTR(ary);
             if (RANGE_EXCL(r))
             {
-                for (mrb_int i = 0; a < b; a++)
+                for (mrb_int i = 0; (mrb_float)a < b; a++)
                 {
                     ptr[i++] = mrb_int_value(mrb, a);
                     ARY_SET_LEN(RARRAY(ary), i);
@@ -420,7 +419,7 @@ static mrb_value range_num_to_a(mrb_state *mrb, mrb_value range)
             }
             else
             {
-                for (mrb_int i = 0; a <= b; a++)
+                for (mrb_int i = 0; (mrb_float)a <= b; a++)
                 {
                     ptr[i++] = mrb_int_value(mrb, a);
                     ARY_SET_LEN(RARRAY(ary), i);
@@ -428,7 +427,6 @@ static mrb_value range_num_to_a(mrb_state *mrb, mrb_value range)
             }
             return ary;
         }
-#endif
     }
     return mrb_nil_value();
 }
@@ -445,14 +443,10 @@ mrb_value mrb_get_values_at(mrb_state *mrb, mrb_value obj, mrb_int olen, mrb_int
     {
         mrb_value v = argv[i];
 
-        if (mrb_integer_p(v)
-#ifdef MRB_USE_BIGINT
-            || mrb_bigint_p(v)
-#endif
-        )
+        if (mrb_integer_p(v))
         {
-            mrb_int i = mrb_as_int(mrb, v);
-            mrb_ary_push(mrb, result, func(mrb, obj, i));
+            mrb_int index = mrb_as_int(mrb, v);
+            mrb_ary_push(mrb, result, func(mrb, obj, index));
         }
         else if (mrb_range_beg_len(mrb, v, &beg, &len, olen, FALSE) == MRB_RANGE_OK)
         {
@@ -479,7 +473,9 @@ mrb_value mrb_get_values_at(mrb_state *mrb, mrb_value obj, mrb_int olen, mrb_int
 size_t mrb_gc_mark_range(mrb_state *mrb, struct RRange *r)
 {
     if (!RANGE_INITIALIZED_P(r))
+    {
         return 0;
+    }
     mrb_gc_mark_value(mrb, RANGE_BEG(r));
     mrb_gc_mark_value(mrb, RANGE_END(r));
     return 2;
@@ -511,7 +507,9 @@ MRB_API enum mrb_range_beg_len mrb_range_beg_len(mrb_state *mrb, mrb_value range
     struct RRange *r;
 
     if (!mrb_range_p(range))
+    {
         return MRB_RANGE_TYPE_MISMATCH;
+    }
     r = mrb_range_ptr(mrb, range);
 
     beg = mrb_nil_p(RANGE_BEG(r)) ? 0 : mrb_as_int(mrb, RANGE_BEG(r));
@@ -522,24 +520,36 @@ MRB_API enum mrb_range_beg_len mrb_range_beg_len(mrb_state *mrb, mrb_value range
     {
         beg += len;
         if (beg < 0)
+        {
             return MRB_RANGE_OUT;
+        }
     }
 
     if (trunc)
     {
         if (beg > len)
+        {
             return MRB_RANGE_OUT;
+        }
         if (end > len)
+        {
             end = len;
+        }
     }
 
     if (end < 0)
+    {
         end += len;
+    }
     if (!excl && (!trunc || end < len))
+    {
         end++; /* include end point */
+    }
     len = end - beg;
     if (len < 0)
+    {
         len = 0;
+    }
 
     *begp = beg;
     *lenp = len;

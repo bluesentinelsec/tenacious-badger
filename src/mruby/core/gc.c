@@ -4,10 +4,6 @@
 ** See Copyright Notice in mruby.h
 */
 
-#include <string.h>
-#ifdef MRB_USE_MALLOC_TRIM
-#include <malloc.h>
-#endif
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
@@ -23,10 +19,7 @@
 #include <mruby/string.h>
 #include <mruby/throw.h>
 #include <mruby/variable.h>
-
-#ifdef MRB_GC_STRESS
-#include <stdlib.h>
-#endif
+#include <string.h>
 
 /*
   = Tri-color Incremental Garbage Collection
@@ -125,7 +118,7 @@ struct RVALUE
 {
     union {
         struct RVALUE_initializer init; /* must be first member to ensure initialization */
-        struct free_obj free;
+        struct free_obj free_slot;
         struct RBasic basic;
         struct RObject object;
         struct RClass klass;
@@ -142,12 +135,6 @@ struct RVALUE
         struct RBreak brk;
     } as;
 };
-
-#ifdef GC_DEBUG
-#define DEBUG(x) (x)
-#else
-#define DEBUG(x)
-#endif
 
 #ifndef MRB_HEAP_PAGE_SIZE
 #define MRB_HEAP_PAGE_SIZE 1024
@@ -182,22 +169,14 @@ mrb_static_assert(MRB_GC_RED <= GC_COLOR_MASK);
 #define is_white(o) ((o)->gc_color & GC_WHITES)
 #define is_black(o) ((o)->gc_color == GC_BLACK)
 #define is_red(o) ((o)->gc_color == GC_RED)
-#define flip_white_part(s) ((s)->current_white_part = other_white_part(s))
+#define flip_white_part(s) ((s)->current_white_part = other_white_part(s) & GC_WHITES)
 #define other_white_part(s) ((s)->current_white_part ^ GC_WHITES)
 #define is_dead(s, o) (((o)->gc_color & other_white_part(s) & GC_WHITES) || (o)->tt == MRB_TT_FREE)
-
-mrb_noreturn void mrb_raise_nomemory(mrb_state *mrb);
 
 MRB_API void *mrb_realloc_simple(mrb_state *mrb, void *p, size_t len)
 {
     void *p2;
 
-#if defined(MRB_GC_STRESS) && defined(MRB_DEBUG)
-    if (mrb->gc.state != MRB_GC_STATE_SWEEP)
-    {
-        mrb_full_gc(mrb);
-    }
-#endif
     p2 = (mrb->allocf)(mrb, p, len, mrb->allocf_ud);
     if (!p2 && len > 0 && mrb->gc.heaps && mrb->gc.state != MRB_GC_STATE_SWEEP)
     {
@@ -214,7 +193,9 @@ MRB_API void *mrb_realloc(mrb_state *mrb, void *p, size_t len)
 
     p2 = mrb_realloc_simple(mrb, p, len);
     if (len == 0)
+    {
         return p2;
+    }
     if (p2 == NULL)
     {
         mrb->gc.out_of_memory = TRUE;
@@ -293,7 +274,9 @@ MRB_API mrb_bool mrb_object_dead_p(mrb_state *mrb, struct RBasic *object)
 {
     mrb_gc *gc = &mrb->gc;
     if (!heap_p(gc, object))
+    {
         return TRUE;
+    }
     return is_dead(gc, object);
 }
 
@@ -305,8 +288,8 @@ static void add_heap(mrb_state *mrb, mrb_gc *gc)
 
     for (p = page->objects, e = p + MRB_HEAP_PAGE_SIZE; p < e; p++)
     {
-        p->as.free.tt = MRB_TT_FREE;
-        p->as.free.next = prev;
+        p->as.free_slot.tt = MRB_TT_FREE;
+        p->as.free_slot.next = prev;
         prev = p;
     }
     page->freelist = prev;
@@ -328,10 +311,8 @@ static void add_heap(mrb_state *mrb, mrb_gc *gc)
 
 void mrb_gc_init(mrb_state *mrb, mrb_gc *gc)
 {
-#ifndef MRB_GC_FIXED_ARENA
     gc->arena = (struct RBasic **)mrb_malloc(mrb, sizeof(struct RBasic *) * MRB_GC_ARENA_SIZE);
     gc->arena_capa = MRB_GC_ARENA_SIZE;
-#endif
 
     gc->current_white_part = GC_WHITE_A;
     gc->heaps = NULL;
@@ -359,8 +340,10 @@ static void free_heap(mrb_state *mrb, mrb_gc *gc)
         page = page->next;
         for (p = tmp->objects, e = p + MRB_HEAP_PAGE_SIZE; p < e; p++)
         {
-            if (p->as.free.tt != MRB_TT_FREE)
+            if (p->as.free_slot.tt != MRB_TT_FREE)
+            {
                 obj_free(mrb, &p->as.basic, TRUE);
+            }
         }
         mrb_free(mrb, tmp);
     }
@@ -369,39 +352,24 @@ static void free_heap(mrb_state *mrb, mrb_gc *gc)
 void mrb_gc_destroy(mrb_state *mrb, mrb_gc *gc)
 {
     free_heap(mrb, gc);
-#ifndef MRB_GC_FIXED_ARENA
     mrb_free(mrb, gc->arena);
-#endif
 }
 
 static void gc_arena_keep(mrb_state *mrb, mrb_gc *gc)
 {
-#ifdef MRB_GC_FIXED_ARENA
-    if (gc->arena_idx >= MRB_GC_ARENA_SIZE)
-    {
-        /* arena overflow error */
-        gc->arena_idx = MRB_GC_ARENA_SIZE - 4; /* force room in arena */
-        mrb_exc_raise(mrb, mrb_obj_value(mrb->arena_err));
-    }
-#else
     if (gc->arena_idx >= gc->arena_capa)
     {
         /* extend arena */
         int newcapa = gc->arena_capa * 3 / 2;
-        gc->arena =
-            (struct RBasic **)mrb_realloc(mrb, gc->arena, sizeof(struct RBasic *) * newcapa);
+        gc->arena = (struct RBasic **)mrb_realloc(mrb, gc->arena,
+                                                  sizeof(struct RBasic *) * (size_t)newcapa);
         gc->arena_capa = newcapa;
     }
-#endif
 }
 
-static inline void gc_protect(mrb_state *mrb, mrb_gc *gc, struct RBasic *p)
+static inline void gc_protect(mrb_gc *gc, struct RBasic *p)
 {
-#ifdef MRB_GC_FIXED_ARENA
-    mrb_assert(gc->arena_idx < MRB_GC_ARENA_SIZE);
-#else
     mrb_assert(gc->arena_idx < gc->arena_capa);
-#endif
     gc->arena[gc->arena_idx++] = p;
 }
 
@@ -409,12 +377,16 @@ static inline void gc_protect(mrb_state *mrb, mrb_gc *gc, struct RBasic *p)
 MRB_API void mrb_gc_protect(mrb_state *mrb, mrb_value obj)
 {
     if (mrb_immediate_p(obj))
+    {
         return;
+    }
     struct RBasic *p = mrb_basic_ptr(obj);
     if (is_red(p))
+    {
         return;
+    }
     gc_arena_keep(mrb, &mrb->gc);
-    gc_protect(mrb, &mrb->gc, p);
+    gc_protect(&mrb->gc, p);
 }
 
 #define GC_ROOT_SYM MRB_SYM(_gc_root_)
@@ -432,7 +404,9 @@ MRB_API void mrb_gc_register(mrb_state *mrb, mrb_value obj)
     mrb_value table;
 
     if (mrb_immediate_p(obj))
+    {
         return;
+    }
     table = mrb_gv_get(mrb, GC_ROOT_SYM);
     int ai = mrb_gc_arena_save(mrb);
     mrb_gc_protect(mrb, obj);
@@ -453,10 +427,14 @@ MRB_API void mrb_gc_unregister(mrb_state *mrb, mrb_value obj)
     struct RArray *a;
 
     if (mrb_immediate_p(obj))
+    {
         return;
+    }
     table = mrb_gv_get(mrb, GC_ROOT_SYM);
     if (!mrb_array_p(table))
+    {
         return;
+    }
     a = mrb_ary_ptr(table);
     mrb_ary_modify(mrb, a);
     mrb_int len = ARY_LEN(a) - 1;
@@ -466,7 +444,7 @@ MRB_API void mrb_gc_unregister(mrb_state *mrb, mrb_value obj)
         if (mrb_ptr(ptr[i]) == mrb_ptr(obj))
         {
             ARY_SET_LEN(a, len);
-            memmove(&ptr[i], &ptr[i + 1], (len - i) * sizeof(mrb_value));
+            memmove(&ptr[i], &ptr[i + 1], (size_t)(len - i) * sizeof(mrb_value));
             break;
         }
     }
@@ -474,7 +452,7 @@ MRB_API void mrb_gc_unregister(mrb_state *mrb, mrb_value obj)
 
 MRB_API struct RBasic *mrb_obj_alloc(mrb_state *mrb, enum mrb_vtype ttype, struct RClass *cls)
 {
-    static const RVALUE RVALUE_zero = {{{NULL, NULL, MRB_TT_FALSE}}};
+    static const RVALUE RVALUE_zero = {0};
     mrb_gc *gc = &mrb->gc;
 
     if (cls)
@@ -488,6 +466,32 @@ MRB_API struct RBasic *mrb_obj_alloc(mrb_state *mrb, enum mrb_vtype ttype, struc
         case MRB_TT_MODULE:
         case MRB_TT_ENV:
             break;
+        case MRB_TT_FALSE:
+        case MRB_TT_TRUE:
+        case MRB_TT_SYMBOL:
+        case MRB_TT_UNDEF:
+        case MRB_TT_FREE:
+        case MRB_TT_FLOAT:
+        case MRB_TT_INTEGER:
+        case MRB_TT_CPTR:
+        case MRB_TT_OBJECT:
+        case MRB_TT_HASH:
+        case MRB_TT_CDATA:
+        case MRB_TT_EXCEPTION:
+        case MRB_TT_ICLASS:
+        case MRB_TT_PROC:
+        case MRB_TT_ARRAY:
+        case MRB_TT_STRING:
+        case MRB_TT_RANGE:
+        case MRB_TT_FIBER:
+        case MRB_TT_STRUCT:
+        case MRB_TT_ISTRUCT:
+        case MRB_TT_BREAK:
+        case MRB_TT_COMPLEX:
+        case MRB_TT_RATIONAL:
+        case MRB_TT_BIGINT:
+        case MRB_TT_BACKTRACE:
+        case MRB_TT_MAXDEFINE:
         default:
             mrb_raise(mrb, E_TYPE_ERROR, "allocation failure");
         }
@@ -503,9 +507,6 @@ MRB_API struct RBasic *mrb_obj_alloc(mrb_state *mrb, enum mrb_vtype ttype, struc
         mrb_raisef(mrb, E_TYPE_ERROR, "allocation failure of %C (type %d)", cls, (int)ttype);
     }
 
-#ifdef MRB_GC_STRESS
-    mrb_full_gc(mrb);
-#endif
     if (gc->threshold < gc->live)
     {
         mrb_incremental_gc(mrb);
@@ -515,16 +516,18 @@ MRB_API struct RBasic *mrb_obj_alloc(mrb_state *mrb, enum mrb_vtype ttype, struc
     {
         add_heap(mrb, gc);
     }
+    /* add_heap() adds a page with free slots, or raises. */
+    TB_ASSERT(gc->free_heaps != NULL);
 
     RVALUE *p = gc->free_heaps->freelist;
-    gc->free_heaps->freelist = p->as.free.next;
+    gc->free_heaps->freelist = p->as.free_slot.next;
     if (gc->free_heaps->freelist == NULL)
     {
         gc->free_heaps = gc->free_heaps->free_next;
     }
 
     gc->live++;
-    gc_protect(mrb, gc, &p->as.basic);
+    gc_protect(gc, &p->as.basic);
     *p = RVALUE_zero;
     p->as.basic.tt = ttype;
     p->as.basic.c = cls;
@@ -534,12 +537,6 @@ MRB_API struct RBasic *mrb_obj_alloc(mrb_state *mrb, enum mrb_vtype ttype, struc
 
 static inline void add_gray_list(mrb_gc *gc, struct RBasic *obj)
 {
-#ifdef MRB_GC_STRESS
-    if (obj->tt > MRB_TT_MAXDEFINE)
-    {
-        abort();
-    }
-#endif
     paint_gray(obj);
     obj->gcnext = gc->gray_list;
     gc->gray_list = obj;
@@ -550,18 +547,22 @@ static void mark_context_stack(mrb_state *mrb, struct mrb_context *c)
     size_t i, e;
 
     if (c->stbase == NULL)
+    {
         return;
+    }
     if (c->ci)
     {
-        e = (c->ci->stack ? c->ci->stack - c->stbase : 0);
-        e += mrb_ci_nregs(c->ci);
+        e = (c->ci->stack ? (size_t)(c->ci->stack - c->stbase) : 0);
+        e += (size_t)mrb_ci_nregs(c->ci);
     }
     else
     {
         e = 0;
     }
     if (c->stbase + e > c->stend)
-        e = c->stend - c->stbase;
+    {
+        e = (size_t)(c->stend - c->stbase);
+    }
     for (i = 0; i < e; i++)
     {
         mrb_value v = c->stbase[i];
@@ -571,7 +572,7 @@ static void mark_context_stack(mrb_state *mrb, struct mrb_context *c)
             mrb_gc_mark(mrb, mrb_basic_ptr(v));
         }
     }
-    e = c->stend - c->stbase;
+    e = (size_t)(c->stend - c->stbase);
     for (; i < e; i++)
     {
         SET_NIL_VALUE(c->stbase[i]);
@@ -584,7 +585,9 @@ static void mark_context(mrb_state *mrb, struct mrb_context *c)
 
 start:
     if (c->status == MRB_FIBER_TERMINATED)
+    {
         return;
+    }
 
     /* mark VM stack */
     mark_context_stack(mrb, c);
@@ -607,7 +610,7 @@ start:
     }
 }
 
-static size_t gc_mark_children(mrb_state *mrb, mrb_gc *gc, struct RBasic *obj)
+static size_t gc_mark_children(mrb_state *mrb, struct RBasic *obj)
 {
     size_t children = 0;
 
@@ -663,7 +666,7 @@ static size_t gc_mark_children(mrb_state *mrb, mrb_gc *gc, struct RBasic *obj)
         {
             mrb_gc_mark_value(mrb, e->stack[i]);
         }
-        children += len;
+        children += (size_t)len;
     }
     break;
 
@@ -671,22 +674,28 @@ static size_t gc_mark_children(mrb_state *mrb, mrb_gc *gc, struct RBasic *obj)
         struct mrb_context *c = ((struct RFiber *)obj)->cxt;
 
         if (!c || c->status == MRB_FIBER_TERMINATED)
+        {
             break;
+        }
         mark_context(mrb, c);
         if (!c->ci)
+        {
             break;
+        }
 
         /* mark stack */
-        size_t i = c->ci->stack - c->stbase;
-        i += mrb_ci_nregs(c->ci);
+        size_t i = (size_t)(c->ci->stack - c->stbase);
+        i += (size_t)mrb_ci_nregs(c->ci);
         if (c->stbase + i > c->stend)
-            i = c->stend - c->stbase;
+        {
+            i = (size_t)(c->stend - c->stbase);
+        }
         children += i;
 
         /* mark closure */
         if (c->cibase)
         {
-            children += c->ci - c->cibase + 1;
+            children += (size_t)(c->ci - c->cibase + 1);
         }
     }
     break;
@@ -694,7 +703,7 @@ static size_t gc_mark_children(mrb_state *mrb, mrb_gc *gc, struct RBasic *obj)
     case MRB_TT_STRUCT:
     case MRB_TT_ARRAY: {
         struct RArray *a = (struct RArray *)obj;
-        size_t len = ARY_LEN(a);
+        size_t len = (size_t)ARY_LEN(a);
         mrb_value *p = ARY_PTR(a);
 
         for (size_t i = 0; i < len; i++)
@@ -747,12 +756,19 @@ static size_t gc_mark_children(mrb_state *mrb, mrb_gc *gc, struct RBasic *obj)
         children += ((struct RBacktrace *)obj)->len;
         break;
 
-#if defined(MRB_USE_RATIONAL) && defined(MRB_USE_BIGINT)
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_FLOAT:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_COMPLEX:
     case MRB_TT_RATIONAL:
-        children += mrb_rational_mark(mrb, obj);
-        break;
-#endif
-
+    case MRB_TT_BIGINT:
+    case MRB_TT_MAXDEFINE:
     default:
         break;
     }
@@ -762,18 +778,23 @@ static size_t gc_mark_children(mrb_state *mrb, mrb_gc *gc, struct RBasic *obj)
 MRB_API void mrb_gc_mark(mrb_state *mrb, struct RBasic *obj)
 {
     if (obj == 0)
+    {
         return;
+    }
     if (!is_white(obj))
+    {
         return;
+    }
     if (is_red(obj))
+    {
         return;
+    }
     mrb_assert((obj)->tt != MRB_TT_FREE);
     add_gray_list(&mrb->gc, obj);
 }
 
 static void obj_free(mrb_state *mrb, struct RBasic *obj, mrb_bool end)
 {
-    DEBUG(fprintf(stderr, "obj_free(%p,tt=%d)\n", obj, obj->tt));
     switch (obj->tt)
     {
     case MRB_TT_OBJECT:
@@ -790,13 +811,19 @@ static void obj_free(mrb_state *mrb, struct RBasic *obj, mrb_bool end)
         mrb_gc_free_mt(mrb, (struct RClass *)obj);
         mrb_gc_free_iv(mrb, (struct RObject *)obj);
         if (!end)
+        {
             mrb_mc_clear_by_class(mrb, (struct RClass *)obj);
+        }
         break;
     case MRB_TT_ICLASS:
         if (MRB_FLAG_TEST(obj, MRB_FL_CLASS_IS_ORIGIN))
+        {
             mrb_gc_free_mt(mrb, (struct RClass *)obj);
+        }
         if (!end)
+        {
             mrb_mc_clear_by_class(mrb, (struct RClass *)obj);
+        }
         break;
     case MRB_TT_ENV: {
         struct REnv *e = (struct REnv *)obj;
@@ -838,9 +865,13 @@ static void obj_free(mrb_state *mrb, struct RBasic *obj, mrb_bool end)
     case MRB_TT_STRUCT:
     case MRB_TT_ARRAY:
         if (ARY_SHARED_P(obj))
+        {
             mrb_ary_decref(mrb, ((struct RArray *)obj)->as.heap.aux.shared);
+        }
         else if (!ARY_EMBED_P(obj))
+        {
             mrb_free(mrb, ((struct RArray *)obj)->as.heap.ptr);
+        }
         break;
 
     case MRB_TT_HASH:
@@ -881,47 +912,37 @@ static void obj_free(mrb_state *mrb, struct RBasic *obj, mrb_bool end)
     }
     break;
 
-#if defined(MRB_USE_RATIONAL) && defined(MRB_INT64) && defined(MRB_32BIT)
-    case MRB_TT_RATIONAL: {
-        struct RData *o = (struct RData *)obj;
-        mrb_free(mrb, o->iv);
-    }
-    break;
-#endif
-
-#if defined(MRB_USE_COMPLEX) && defined(MRB_32BIT) && !defined(MRB_USE_FLOAT32)
-    case MRB_TT_COMPLEX: {
-        struct RData *o = (struct RData *)obj;
-        mrb_free(mrb, o->iv);
-    }
-    break;
-#endif
-
-#ifdef MRB_USE_BIGINT
-    case MRB_TT_BIGINT:
-        mrb_gc_free_bint(mrb, obj);
-        break;
-#endif
-
     case MRB_TT_BACKTRACE: {
         struct RBacktrace *bt = (struct RBacktrace *)obj;
         for (size_t i = 0; i < bt->len; i++)
         {
-            const mrb_irep *irep = bt->locations[i].irep;
+            mrb_irep *irep = bt->locations[i].irep;
             if (irep == NULL)
+            {
                 continue;
+            }
             mrb_irep_decref(mrb, (mrb_irep *)irep);
         }
         mrb_free(mrb, bt->locations);
     }
 
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_FLOAT:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_MAXDEFINE:
     default:
         break;
     }
-#if defined(MRB_GC_STRESS) && defined(MRB_DEBUG)
-    memset(obj, -1, sizeof(RVALUE));
-    paint_white(obj);
-#endif
     obj->tt = MRB_TT_FREE;
 }
 
@@ -953,9 +974,7 @@ static void root_scan_phase(mrb_state *mrb, mrb_gc *gc)
     mrb_gc_mark(mrb, (struct RBasic *)mrb->hash_class);
     mrb_gc_mark(mrb, (struct RBasic *)mrb->range_class);
 
-#ifndef MRB_NO_FLOAT
     mrb_gc_mark(mrb, (struct RBasic *)mrb->float_class);
-#endif
     mrb_gc_mark(mrb, (struct RBasic *)mrb->integer_class);
     mrb_gc_mark(mrb, (struct RBasic *)mrb->true_class);
     mrb_gc_mark(mrb, (struct RBasic *)mrb->false_class);
@@ -985,7 +1004,7 @@ static void gc_mark_gray_list(mrb_state *mrb, mrb_gc *gc)
         struct RBasic *obj = gc->gray_list;
         gc->gray_list = obj->gcnext;
         obj->gcnext = NULL;
-        gc_mark_children(mrb, gc, obj);
+        gc_mark_children(mrb, obj);
     }
 }
 
@@ -998,7 +1017,7 @@ static size_t incremental_marking_phase(mrb_state *mrb, mrb_gc *gc, size_t limit
         struct RBasic *obj = gc->gray_list;
         gc->gray_list = obj->gcnext;
         obj->gcnext = NULL;
-        tried_marks += gc_mark_children(mrb, gc, obj);
+        tried_marks += gc_mark_children(mrb, obj);
     }
 
     return tried_marks;
@@ -1007,9 +1026,13 @@ static size_t incremental_marking_phase(mrb_state *mrb, mrb_gc *gc, size_t limit
 static void clear_error_object(mrb_state *mrb, struct RObject *obj)
 {
     if (obj == 0)
+    {
         return;
+    }
     if (!is_white(obj))
+    {
         return;
+    }
     paint_black(obj);
     mrb_gc_mark(mrb, (struct RBasic *)obj->c);
     mrb_gc_free_iv(mrb, obj);
@@ -1039,9 +1062,6 @@ static void final_marking_phase(mrb_state *mrb, mrb_gc *gc)
     /* mark pre-allocated exception */
     clear_error_object(mrb, mrb->nomem_err);
     clear_error_object(mrb, mrb->stack_err);
-#ifdef MRB_GC_FIXED_ARENA
-    clear_error_object(mrb, mrb->arena_err);
-#endif
 
     gc_mark_gray_list(mrb, gc);
     mrb_assert(gc->gray_list == NULL);
@@ -1051,7 +1071,7 @@ static void final_marking_phase(mrb_state *mrb, mrb_gc *gc)
     mrb_assert(gc->gray_list == NULL);
 }
 
-static void prepare_incremental_sweep(mrb_state *mrb, mrb_gc *gc)
+static void prepare_incremental_sweep(mrb_gc *gc)
 {
     //  mrb_assert(gc->atomic_gray_list == NULL);
     //  mrb_assert(gc->gray_list == NULL);
@@ -1088,7 +1108,7 @@ static size_t incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
                     obj_free(mrb, &p->as.basic, FALSE);
                     if (p->as.basic.tt == MRB_TT_FREE)
                     {
-                        p->as.free.next = page->freelist;
+                        p->as.free_slot.next = page->freelist;
                         page->freelist = p;
                         freed++;
                     }
@@ -1101,7 +1121,9 @@ static size_t incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
             else
             {
                 if (!is_generational(gc))
+                {
                     paint_partial_white(gc, &p->as.basic); /* next gc target */
+                }
                 dead_slot = FALSE;
             }
             p++;
@@ -1113,9 +1135,13 @@ static size_t incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
             mrb_heap_page *next = page->next;
 
             if (prev)
+            {
                 prev->next = next;
+            }
             if (gc->heaps == page)
+            {
                 gc->heaps = page->next;
+            }
 
             mrb_free(mrb, page);
             page = next;
@@ -1123,9 +1149,13 @@ static size_t incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
         else
         {
             if (page->freelist == NULL && is_minor_gc(gc))
+            {
                 page->old = TRUE;
+            }
             else
+            {
                 page->old = FALSE;
+            }
             prev = page;
             page = page->next;
         }
@@ -1166,14 +1196,16 @@ static size_t incremental_gc(mrb_state *mrb, mrb_gc *gc, size_t limit)
         else
         {
             final_marking_phase(mrb, gc);
-            prepare_incremental_sweep(mrb, gc);
+            prepare_incremental_sweep(gc);
             return 0;
         }
     case MRB_GC_STATE_SWEEP: {
         size_t tried_sweep = 0;
         tried_sweep = incremental_sweep_phase(mrb, gc, limit);
         if (tried_sweep == 0)
+        {
             gc->state = MRB_GC_STATE_ROOT;
+        }
         return tried_sweep;
     }
     default:
@@ -1194,12 +1226,14 @@ static void incremental_gc_finish(mrb_state *mrb, mrb_gc *gc)
 static void incremental_gc_step(mrb_state *mrb, mrb_gc *gc)
 {
     size_t limit = 0, result = 0;
-    limit = (GC_STEP_SIZE / 100) * gc->step_ratio;
+    limit = (size_t)((GC_STEP_SIZE / 100) * gc->step_ratio);
     while (result < limit)
     {
         result += incremental_gc(mrb, gc, limit);
         if (gc->state == MRB_GC_STATE_ROOT)
+        {
             break;
+        }
     }
 
     gc->threshold = gc->live + GC_STEP_SIZE;
@@ -1216,7 +1250,7 @@ static void clear_all_old(mrb_state *mrb, mrb_gc *gc)
     /* Sweep the dead objects, then reset all the live objects
      * (including all the old objects, of course) to white. */
     gc->generational = FALSE;
-    prepare_incremental_sweep(mrb, gc);
+    prepare_incremental_sweep(gc);
     incremental_gc_finish(mrb, gc);
     gc->generational = TRUE;
     /* The gray objects have already been painted as white */
@@ -1228,7 +1262,9 @@ MRB_API void mrb_incremental_gc(mrb_state *mrb)
     mrb_gc *gc = &mrb->gc;
 
     if (gc->disabled || gc->iterating)
+    {
         return;
+    }
 
     if (is_minor_gc(gc))
     {
@@ -1242,7 +1278,7 @@ MRB_API void mrb_incremental_gc(mrb_state *mrb)
     if (gc->state == MRB_GC_STATE_ROOT)
     {
         mrb_assert(gc->live >= gc->live_after_mark);
-        gc->threshold = (gc->live_after_mark / 100) * gc->interval_ratio;
+        gc->threshold = (gc->live_after_mark / 100) * (size_t)gc->interval_ratio;
         if (gc->threshold < GC_STEP_SIZE)
         {
             gc->threshold = GC_STEP_SIZE;
@@ -1278,9 +1314,13 @@ MRB_API void mrb_full_gc(mrb_state *mrb)
     mrb_gc *gc = &mrb->gc;
 
     if (!mrb->c)
+    {
         return;
+    }
     if (gc->disabled || gc->iterating)
+    {
         return;
+    }
 
     if (is_generational(gc))
     {
@@ -1295,17 +1335,13 @@ MRB_API void mrb_full_gc(mrb_state *mrb)
     }
 
     incremental_gc_finish(mrb, gc);
-    gc->threshold = (gc->live_after_mark / 100) * gc->interval_ratio;
+    gc->threshold = (gc->live_after_mark / 100) * (size_t)gc->interval_ratio;
 
     if (is_generational(gc))
     {
         gc->oldgen_threshold = gc->live_after_mark / 100 * MAJOR_GC_INC_RATIO;
         gc->full = FALSE;
     }
-
-#ifdef MRB_USE_MALLOC_TRIM
-    malloc_trim(0);
-#endif
 }
 
 MRB_API void mrb_garbage_collect(mrb_state *mrb)
@@ -1323,13 +1359,21 @@ MRB_API void mrb_field_write_barrier(mrb_state *mrb, struct RBasic *obj, struct 
     mrb_gc *gc = &mrb->gc;
 
     if (!value)
+    {
         return;
+    }
     if (!is_black(obj))
+    {
         return;
+    }
     if (!is_white(value))
+    {
         return;
+    }
     if (is_red(value))
+    {
         return;
+    }
 
     mrb_assert(gc->state == MRB_GC_STATE_MARK || (!is_dead(gc, value) && !is_dead(gc, obj)));
     mrb_assert(is_generational(gc) || gc->state != MRB_GC_STATE_ROOT);
@@ -1359,7 +1403,9 @@ MRB_API void mrb_write_barrier(mrb_state *mrb, struct RBasic *obj)
     mrb_gc *gc = &mrb->gc;
 
     if (!is_black(obj))
+    {
         return;
+    }
 
     mrb_assert(!is_dead(gc, obj));
     mrb_assert(is_generational(gc) || gc->state != MRB_GC_STATE_ROOT);
@@ -1378,6 +1424,7 @@ MRB_API void mrb_write_barrier(mrb_state *mrb, struct RBasic *obj)
 
 static mrb_value gc_start(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_full_gc(mrb);
     return mrb_nil_value();
 }
@@ -1397,6 +1444,7 @@ static mrb_value gc_start(mrb_state *mrb, mrb_value obj)
 
 static mrb_value gc_enable(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_bool old = mrb->gc.disabled;
 
     mrb->gc.disabled = FALSE;
@@ -1418,6 +1466,7 @@ static mrb_value gc_enable(mrb_state *mrb, mrb_value obj)
 
 static mrb_value gc_disable(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_bool old = mrb->gc.disabled;
 
     mrb->gc.disabled = TRUE;
@@ -1435,6 +1484,7 @@ static mrb_value gc_disable(mrb_state *mrb, mrb_value obj)
 
 static mrb_value gc_interval_ratio_get(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     return mrb_int_value(mrb, mrb->gc.interval_ratio);
 }
 
@@ -1449,6 +1499,7 @@ static mrb_value gc_interval_ratio_get(mrb_state *mrb, mrb_value obj)
 
 static mrb_value gc_interval_ratio_set(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_int ratio;
 
     mrb_get_args(mrb, "i", &ratio);
@@ -1466,6 +1517,7 @@ static mrb_value gc_interval_ratio_set(mrb_state *mrb, mrb_value obj)
 
 static mrb_value gc_step_ratio_get(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     return mrb_int_value(mrb, mrb->gc.step_ratio);
 }
 
@@ -1480,6 +1532,7 @@ static mrb_value gc_step_ratio_get(mrb_state *mrb, mrb_value obj)
 
 static mrb_value gc_step_ratio_set(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_int ratio;
 
     mrb_get_args(mrb, "i", &ratio);
@@ -1519,6 +1572,7 @@ static void change_gen_gc_mode(mrb_state *mrb, mrb_gc *gc, mrb_bool enable)
 
 static mrb_value gc_generational_mode_get(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     return mrb_bool_value(mrb->gc.generational);
 }
 
@@ -1532,11 +1586,14 @@ static mrb_value gc_generational_mode_get(mrb_state *mrb, mrb_value self)
 
 static mrb_value gc_generational_mode_set(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_bool enable;
 
     mrb_get_args(mrb, "b", &enable);
     if (mrb->gc.generational != enable)
+    {
         change_gen_gc_mode(mrb, &mrb->gc, enable);
+    }
 
     return mrb_bool_value(enable);
 }
@@ -1555,7 +1612,9 @@ static void gc_each_objects(mrb_state *mrb, mrb_gc *gc, mrb_each_object_callback
         for (int i = 0; i < MRB_HEAP_PAGE_SIZE; i++)
         {
             if ((*callback)(mrb, &p[i].as.basic, data) == MRB_EACH_OBJ_BREAK)
+            {
                 return;
+            }
         }
         page = page->next;
     }

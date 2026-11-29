@@ -41,7 +41,8 @@ struct RStringEmbed
 };
 
 #define RSTR_SET_TYPE(s, type)                                                                     \
-    ((s)->flags = ((s)->flags & ~(MRB_STR_TYPE_MASK | MRB_STR_EMBED_LEN_MASK)) | MRB_STR_##type)
+    ((s)->flags = ((s)->flags & MRB_FLAGS_EXCEPT(MRB_STR_TYPE_MASK | MRB_STR_EMBED_LEN_MASK)) |    \
+                  MRB_STR_##type)
 
 #define MRB_STR_NORMAL 0
 #define MRB_STR_SHARED 1
@@ -63,9 +64,9 @@ struct RStringEmbed
 #define RSTR_SET_EMBED_LEN(s, n)                                                                   \
     do                                                                                             \
     {                                                                                              \
-        size_t tmp_n = (n);                                                                        \
-        (s)->flags &= ~MRB_STR_EMBED_LEN_MASK;                                                     \
-        (s)->flags |= (tmp_n) << MRB_STR_EMBED_LEN_SHIFT;                                          \
+        size_t tmp_n = (size_t)(n);                                                                \
+        (s)->flags &= MRB_FLAGS_EXCEPT(MRB_STR_EMBED_LEN_MASK);                                    \
+        (s)->flags |= (uint32_t)((tmp_n) << MRB_STR_EMBED_LEN_SHIFT) & MRB_FLAGS_MASK;             \
     } while (0)
 #define RSTR_SET_LEN(s, n)                                                                         \
     do                                                                                             \
@@ -92,20 +93,12 @@ struct RStringEmbed
 #define RSTR_FSHARED_P(s) ((s)->flags & MRB_STR_FSHARED)
 #define RSTR_NOFREE_P(s) ((s)->flags & MRB_STR_NOFREE)
 
-#ifdef MRB_UTF8_STRING
 #define RSTR_SINGLE_BYTE_P(s) ((s)->flags & MRB_STR_SINGLE_BYTE)
 #define RSTR_SET_SINGLE_BYTE_FLAG(s) ((s)->flags |= MRB_STR_SINGLE_BYTE)
-#define RSTR_UNSET_SINGLE_BYTE_FLAG(s) ((s)->flags &= ~MRB_STR_SINGLE_BYTE)
+#define RSTR_UNSET_SINGLE_BYTE_FLAG(s) ((s)->flags &= MRB_FLAGS_EXCEPT(MRB_STR_SINGLE_BYTE))
 #define RSTR_WRITE_SINGLE_BYTE_FLAG(s, v) (RSTR_UNSET_SINGLE_BYTE_FLAG(s), (s)->flags |= v)
 #define RSTR_COPY_SINGLE_BYTE_FLAG(dst, src)                                                       \
     RSTR_WRITE_SINGLE_BYTE_FLAG(dst, RSTR_SINGLE_BYTE_P(src))
-#else
-#define RSTR_SINGLE_BYTE_P(s) TRUE
-#define RSTR_SET_SINGLE_BYTE_FLAG(s) (void)0
-#define RSTR_UNSET_SINGLE_BYTE_FLAG(s) (void)0
-#define RSTR_WRITE_SINGLE_BYTE_FLAG(s, v) (void)0
-#define RSTR_COPY_SINGLE_BYTE_FLAG(dst, src) (void)0
-#endif
 #define RSTR_SET_ASCII_FLAG(s) RSTR_SET_SINGLE_BYTE_FLAG(s)
 #define RSTR_BINARY_P(s) ((s)->flags & MRB_STR_BINARY)
 
@@ -341,8 +334,6 @@ MRB_API const char *mrb_string_value_cstr(mrb_state *mrb, mrb_value *str);
 #define mrb_string_value_ptr(mrb, str) RSTRING_PTR(str)
 /* obsolete: use RSTRING_LEN() */
 #define mrb_string_value_len(mrb, str) RSTRING_LEN(str)
-/* obsolete: substituted by a macro; shall be removed */
-#define mrb_str_strlen(mrb, s) strlen(RSTR_PTR(s))
 
 /**
  * Duplicates a string object.

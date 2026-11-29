@@ -13,34 +13,8 @@
 
 MRB_API mrb_bool mrb_obj_eq(mrb_state *mrb, mrb_value v1, mrb_value v2)
 {
-#if defined(MRB_NAN_BOXING)
-    return v1.u == v2.u;
-#elif defined(MRB_WORD_BOXING)
+    (void)mrb;
     return v1.w == v2.w;
-#else /* MRB_NO_BOXING */
-    if (mrb_type(v1) != mrb_type(v2))
-        return FALSE;
-    switch (mrb_type(v1))
-    {
-    case MRB_TT_TRUE:
-        return TRUE;
-
-    case MRB_TT_FALSE:
-        return (mrb_fixnum(v1) == mrb_fixnum(v2));
-    case MRB_TT_INTEGER:
-        return (mrb_integer(v1) == mrb_integer(v2));
-    case MRB_TT_SYMBOL:
-        return (mrb_symbol(v1) == mrb_symbol(v2));
-
-#ifndef MRB_NO_FLOAT
-    case MRB_TT_FLOAT:
-        return (mrb_float(v1) == mrb_float(v2));
-#endif
-
-    default:
-        return (mrb_ptr(v1) == mrb_ptr(v2));
-    }
-#endif
 }
 
 MRB_API mrb_bool mrb_obj_equal(mrb_state *mrb, mrb_value v1, mrb_value v2)
@@ -52,32 +26,31 @@ MRB_API mrb_bool mrb_obj_equal(mrb_state *mrb, mrb_value v1, mrb_value v2)
 MRB_API mrb_bool mrb_equal(mrb_state *mrb, mrb_value obj1, mrb_value obj2)
 {
     if (mrb_obj_eq(mrb, obj1, obj2))
+    {
         return TRUE;
-#ifndef MRB_NO_FLOAT
+    }
     /* value mixing with integer and float */
     else if (mrb_integer_p(obj1) && mrb_float_p(obj2))
     {
         if ((mrb_float)mrb_integer(obj1) == mrb_float(obj2))
+        {
             return TRUE;
+        }
     }
     else if (mrb_float_p(obj1) && mrb_integer_p(obj2))
     {
         if (mrb_float(obj1) == (mrb_float)mrb_integer(obj2))
+        {
             return TRUE;
+        }
     }
-#endif
-#ifdef MRB_USE_BIGINT
-    else if (mrb_bigint_p(obj1) && (mrb_integer_p(obj2) || mrb_bigint_p(obj2) || mrb_float_p(obj2)))
-    {
-        if (mrb_bint_cmp(mrb, obj1, obj2) == 0)
-            return TRUE;
-    }
-#endif
     else if (!mrb_func_basic_p(mrb, obj1, MRB_OPSYM(eq), mrb_obj_equal_m))
     {
         mrb_value result = mrb_funcall_argv(mrb, obj1, MRB_OPSYM(eq), 1, &obj2);
         if (mrb_test(result))
+        {
             return TRUE;
+        }
     }
     return FALSE;
 }
@@ -98,6 +71,8 @@ MRB_API mrb_bool mrb_equal(mrb_state *mrb, mrb_value obj1, mrb_value obj2)
 
 static mrb_value mrb_true(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
+    (void)mrb;
     return mrb_true_value();
 }
 
@@ -111,6 +86,7 @@ static mrb_value mrb_true(mrb_state *mrb, mrb_value obj)
 
 static mrb_value nil_to_s(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_value str = mrb_str_new_frozen(mrb, NULL, 0);
     RSTR_SET_ASCII_FLAG(mrb_str_ptr(str));
     return str;
@@ -118,6 +94,7 @@ static mrb_value nil_to_s(mrb_state *mrb, mrb_value obj)
 
 static mrb_value nil_inspect(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_value str = mrb_str_new_lit_frozen(mrb, "nil");
     RSTR_SET_ASCII_FLAG(mrb_str_ptr(str));
     return str;
@@ -143,6 +120,7 @@ static mrb_value nil_inspect(mrb_state *mrb, mrb_value obj)
 
 static mrb_value true_and(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_bool obj2;
 
     mrb_get_args(mrb, "b", &obj2);
@@ -162,6 +140,7 @@ static mrb_value true_and(mrb_state *mrb, mrb_value obj)
 
 static mrb_value true_xor(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_bool obj2;
 
     mrb_get_args(mrb, "b", &obj2);
@@ -178,6 +157,7 @@ static mrb_value true_xor(mrb_state *mrb, mrb_value obj)
 
 static mrb_value true_to_s(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_value str = mrb_str_new_lit_frozen(mrb, "true");
     RSTR_SET_ASCII_FLAG(mrb_str_ptr(str));
     return str;
@@ -202,6 +182,8 @@ static mrb_value true_to_s(mrb_state *mrb, mrb_value obj)
 
 static mrb_value true_or(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
+    (void)mrb;
     return mrb_true_value();
 }
 
@@ -229,6 +211,8 @@ static mrb_value true_or(mrb_state *mrb, mrb_value obj)
 
 static mrb_value false_and(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
+    (void)mrb;
     return mrb_false_value();
 }
 
@@ -247,6 +231,7 @@ static mrb_value false_and(mrb_state *mrb, mrb_value obj)
 
 static mrb_value false_xor(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_bool obj2;
 
     mrb_get_args(mrb, "b", &obj2);
@@ -266,6 +251,7 @@ static mrb_value false_xor(mrb_state *mrb, mrb_value obj)
 
 static mrb_value false_or(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_bool obj2;
 
     mrb_get_args(mrb, "b", &obj2);
@@ -282,6 +268,7 @@ static mrb_value false_or(mrb_state *mrb, mrb_value obj)
 
 static mrb_value false_to_s(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_value str = mrb_str_new_lit_frozen(mrb, "false");
     RSTR_SET_ASCII_FLAG(mrb_str_ptr(str));
     return str;
@@ -331,6 +318,7 @@ static const char *type_name(enum mrb_vtype t)
         return name;
         MRB_VTYPE_FOREACH(MRB_VTYPE_NAME)
 #undef MRB_VTYPE_NAME
+    case MRB_TT_MAXDEFINE:
     default:
         return NULL;
     }
@@ -344,7 +332,9 @@ static mrb_value convert_type(mrb_state *mrb, mrb_value val, const char *tname, 
         if (raise)
         {
             if (tname)
+            {
                 mrb_raisef(mrb, E_TYPE_ERROR, "can't convert %Y into %s", val, tname);
+            }
             mrb_raisef(mrb, E_TYPE_ERROR, "can't convert %Y", val);
         }
         return mrb_nil_value();
@@ -359,13 +349,17 @@ MRB_API mrb_value mrb_type_convert(mrb_state *mrb, mrb_value val, enum mrb_vtype
     const char *tname;
 
     if (mrb_type(val) == type)
+    {
         return val;
+    }
     tname = type_name(type);
     v = convert_type(mrb, val, tname, method, TRUE);
     if (mrb_type(v) != type)
     {
         if (type == MRB_TT_STRING)
+        {
             return mrb_any_to_s(mrb, val);
+        }
         mrb_raisef(mrb, E_TYPE_ERROR, "%v cannot be converted to %s by #%n", val, tname, method);
     }
     return v;
@@ -377,10 +371,14 @@ MRB_API mrb_value mrb_type_convert_check(mrb_state *mrb, mrb_value val, enum mrb
     mrb_value v;
 
     if (mrb_type(val) == type && type != MRB_TT_CDATA && type != MRB_TT_ISTRUCT)
+    {
         return val;
+    }
     v = convert_type(mrb, val, type_name(type), method, FALSE);
     if (mrb_nil_p(v) || mrb_type(v) != type)
+    {
         return mrb_nil_value();
+    }
     return v;
 }
 
@@ -390,7 +388,9 @@ MRB_API void mrb_check_type(mrb_state *mrb, mrb_value x, enum mrb_vtype t)
     const char *tname, *ename;
 
     if (t == xt)
+    {
         return;
+    }
 
     tname = type_name(t);
     if (mrb_nil_p(x))
@@ -486,6 +486,32 @@ MRB_API mrb_bool mrb_obj_is_kind_of(mrb_state *mrb, mrb_value obj, struct RClass
     case MRB_TT_SCLASS:
         break;
 
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_FLOAT:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         mrb_raise(mrb, E_TYPE_ERROR, "class or module required");
     }
@@ -494,53 +520,22 @@ MRB_API mrb_bool mrb_obj_is_kind_of(mrb_state *mrb, mrb_value obj, struct RClass
     while (cl)
     {
         if (cl == c || cl->mt == c->mt)
+        {
             return TRUE;
+        }
         cl = cl->super;
     }
     return FALSE;
 }
 
-#ifdef MRB_USE_RATIONAL
-// provided by mruby-rational with MRB_USE_RATIONAL
-mrb_value mrb_rational_to_i(mrb_state *mrb, mrb_value rat);
-mrb_value mrb_rational_to_f(mrb_state *mrb, mrb_value rat);
-#endif
-#ifdef MRB_USE_COMPLEX
-// provided by mruby-complex with MRB_USE_COMPLEX
-mrb_value mrb_complex_to_f(mrb_state *mrb, mrb_value comp);
-mrb_value mrb_complex_to_i(mrb_state *mrb, mrb_value comp);
-#endif
-
 MRB_API mrb_value mrb_ensure_integer_type(mrb_state *mrb, mrb_value val)
 {
     if (!mrb_integer_p(val))
     {
-#ifndef MRB_NO_FLOAT
         if (mrb_float_p(val))
         {
             return mrb_float_to_integer(mrb, val);
         }
-        else
-        {
-            switch (mrb_type(val))
-            {
-#ifdef MRB_USE_BIGINT
-            case MRB_TT_BIGINT:
-                return val;
-#endif
-#ifdef MRB_USE_RATIONAL
-            case MRB_TT_RATIONAL:
-                return mrb_rational_to_i(mrb, val);
-#endif
-#ifdef MRB_USE_COMPLEX
-            case MRB_TT_COMPLEX:
-                return mrb_complex_to_i(mrb, val);
-#endif
-            default:
-                break;
-            }
-        }
-#endif
         mrb_raisef(mrb, E_TYPE_ERROR, "%Y cannot be converted to Integer", val);
     }
     return val;
@@ -549,16 +544,9 @@ MRB_API mrb_value mrb_ensure_integer_type(mrb_state *mrb, mrb_value val)
 MRB_API mrb_value mrb_ensure_int_type(mrb_state *mrb, mrb_value val)
 {
     val = mrb_ensure_integer_type(mrb, val);
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(val))
-    {
-        return mrb_int_value(mrb, mrb_bint_as_int(mrb, val));
-    }
-#endif
     return val;
 }
 
-#ifndef MRB_NO_FLOAT
 MRB_API mrb_value mrb_ensure_float_type(mrb_state *mrb, mrb_value val)
 {
     if (mrb_nil_p(val))
@@ -573,28 +561,38 @@ MRB_API mrb_value mrb_ensure_float_type(mrb_state *mrb, mrb_value val)
     case MRB_TT_FLOAT:
         return val;
 
-#ifdef MRB_USE_RATIONAL
-    case MRB_TT_RATIONAL:
-        return mrb_rational_to_f(mrb, val);
-#endif
-
-#ifdef MRB_USE_COMPLEX
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
     case MRB_TT_COMPLEX:
-        return mrb_complex_to_f(mrb, val);
-#endif
-
-#ifdef MRB_USE_BIGINT
+    case MRB_TT_RATIONAL:
     case MRB_TT_BIGINT:
-        return mrb_float_value(mrb, mrb_bint_as_float(mrb, val));
-#endif
-
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         mrb_raisef(mrb, E_TYPE_ERROR, "%Y cannot be converted to Float", val);
-        /* not reached */
-        return val;
     }
 }
-#endif
 
 MRB_API mrb_value mrb_ensure_string_type(mrb_state *mrb, mrb_value str)
 {
@@ -607,8 +605,11 @@ MRB_API mrb_value mrb_ensure_string_type(mrb_state *mrb, mrb_value str)
 
 MRB_API mrb_value mrb_check_string_type(mrb_state *mrb, mrb_value str)
 {
+    (void)mrb;
     if (!mrb_string_p(str))
+    {
         return mrb_nil_value();
+    }
     return str;
 }
 
@@ -623,8 +624,11 @@ MRB_API mrb_value mrb_ensure_array_type(mrb_state *mrb, mrb_value ary)
 
 MRB_API mrb_value mrb_check_array_type(mrb_state *mrb, mrb_value ary)
 {
+    (void)mrb;
     if (!mrb_array_p(ary))
+    {
         return mrb_nil_value();
+    }
     return ary;
 }
 
@@ -639,8 +643,11 @@ MRB_API mrb_value mrb_ensure_hash_type(mrb_state *mrb, mrb_value hash)
 
 MRB_API mrb_value mrb_check_hash_type(mrb_state *mrb, mrb_value hash)
 {
+    (void)mrb;
     if (!mrb_hash_p(hash))
+    {
         return mrb_nil_value();
+    }
     return hash;
 }
 
@@ -657,11 +664,14 @@ MRB_API mrb_value mrb_inspect(mrb_state *mrb, mrb_value obj)
 MRB_API mrb_bool mrb_eql(mrb_state *mrb, mrb_value obj1, mrb_value obj2)
 {
     if (mrb_obj_eq(mrb, obj1, obj2))
+    {
         return TRUE;
+    }
     return mrb_test(mrb_funcall_argv(mrb, obj1, MRB_SYM_Q(eql), 1, &obj2));
 }
 
 MRB_API mrb_value mrb_obj_itself(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     return self;
 }

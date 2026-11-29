@@ -1,3 +1,5 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
@@ -17,14 +19,18 @@
 static mrb_bool casecmp_p(const char *s1, mrb_int len1, const char *s2, mrb_int len2)
 {
     if (len1 != len2)
+    {
         return FALSE;
+    }
 
     const char *e1 = s1 + len1;
     const char *e2 = s2 + len2;
     while (s1 < e1 && s2 < e2)
     {
         if (*s1 != *s2 && TOUPPER(*s1) != TOUPPER(*s2))
+        {
             return FALSE;
+        }
         s1++;
         s2++;
     }
@@ -45,7 +51,6 @@ static mrb_value int_chr_binary(mrb_state *mrb, mrb_value num)
     return str;
 }
 
-#ifdef MRB_UTF8_STRING
 static mrb_value int_chr_utf8(mrb_state *mrb, mrb_value num)
 {
     mrb_int cp = mrb_int(mrb, num);
@@ -86,10 +91,9 @@ static mrb_value int_chr_utf8(mrb_state *mrb, mrb_value num)
         len = 4;
     }
     str = mrb_str_new(mrb, utf8, len);
-    mrb_str_ptr(str)->flags |= sb_flag;
+    mrb_str_ptr(str)->flags |= sb_flag & MRB_FLAGS_MASK;
     return str;
 }
-#endif
 
 /*
  *  call-seq:
@@ -123,7 +127,9 @@ static mrb_value str_swapcase_bang(mrb_state *mrb, mrb_value str)
     }
 
     if (modify)
+    {
         return str;
+    }
     return mrb_nil_value();
 }
 
@@ -149,7 +155,6 @@ static void str_concat(mrb_state *mrb, mrb_value self, mrb_value str, mrb_bool b
 {
     if (mrb_integer_p(str) || mrb_float_p(str))
     {
-#ifdef MRB_UTF8_STRING
         if (binary)
         {
             str = int_chr_binary(mrb, str);
@@ -158,12 +163,11 @@ static void str_concat(mrb_state *mrb, mrb_value self, mrb_value str, mrb_bool b
         {
             str = int_chr_utf8(mrb, str);
         }
-#else
-        str = int_chr_binary(mrb, str);
-#endif
     }
     else
+    {
         mrb_ensure_string_type(mrb, str);
+    }
     mrb_str_cat_str(mrb, self, str);
 }
 
@@ -245,8 +249,8 @@ static mrb_value str_start_with(mrb_state *mrb, mrb_value self)
         mrb_value sub = argv[i];
         mrb_ensure_string_type(mrb, sub);
         mrb_gc_arena_restore(mrb, ai);
-        size_t len_l = RSTRING_LEN(self);
-        size_t len_r = RSTRING_LEN(sub);
+        size_t len_l = (size_t)RSTRING_LEN(self);
+        size_t len_r = (size_t)RSTRING_LEN(sub);
         if (len_l >= len_r)
         {
             if (memcmp(RSTRING_PTR(self), RSTRING_PTR(sub), len_r) == 0)
@@ -276,8 +280,8 @@ static mrb_value str_end_with(mrb_state *mrb, mrb_value self)
         mrb_value sub = argv[i];
         mrb_ensure_string_type(mrb, sub);
         mrb_gc_arena_restore(mrb, ai);
-        size_t len_l = RSTRING_LEN(self);
-        size_t len_r = RSTRING_LEN(sub);
+        size_t len_l = (size_t)RSTRING_LEN(self);
+        size_t len_r = (size_t)RSTRING_LEN(sub);
         if (len_l >= len_r)
         {
             if (memcmp(RSTRING_PTR(self) + (len_l - len_r), RSTRING_PTR(sub), len_r) == 0)
@@ -357,17 +361,18 @@ static struct tr_pattern *tr_parse_pattern(mrb_state *mrb, struct tr_pattern *re
         if (pat1 == NULL)
         {
             if (pat0)
+            {
                 tr_free_pattern(mrb, pat0);
+            }
             tr_free_pattern(mrb, ret);
             mrb_exc_raise(mrb, mrb_obj_value(mrb->nomem_err));
-            return NULL; /* not reached */
         }
         if ((i + 2) < pattern_length && pattern[i] != '\\' && pattern[i + 1] == '-')
         {
             pat1->type = TR_RANGE;
             pat1->flag_reverse = flag_reverse;
             pat1->flag_on_heap = !ret_uninit;
-            pat1->n = pattern[i + 2] - pattern[i] + 1;
+            pat1->n = (uint16_t)(pattern[i + 2] - pattern[i] + 1);
             pat1->next = NULL;
             pat1->val.ch[0] = pattern[i];
             pat1->val.ch[1] = pattern[i + 2];
@@ -381,7 +386,9 @@ static struct tr_pattern *tr_parse_pattern(mrb_state *mrb, struct tr_pattern *re
             while (i < pattern_length)
             {
                 if ((i + 2) < pattern_length && pattern[i] != '\\' && pattern[i + 1] == '-')
+                {
                     break;
+                }
                 i++;
             }
 
@@ -389,10 +396,14 @@ static struct tr_pattern *tr_parse_pattern(mrb_state *mrb, struct tr_pattern *re
             if (len > UINT16_MAX)
             {
                 if (pat0)
+                {
                     tr_free_pattern(mrb, pat0);
+                }
                 tr_free_pattern(mrb, ret);
                 if (ret != pat1)
+                {
                     mrb_free(mrb, pat1);
+                }
                 mrb_raise(mrb, E_ARGUMENT_ERROR, "tr pattern too long (max 65535)");
             }
             pat1->type = TR_IN_ORDER;
@@ -430,13 +441,17 @@ static inline mrb_int tr_find_character(const struct tr_pattern *pat, const char
             for (int i = 0; i < pat->n; i++)
             {
                 if (pat_str[pat->val.start_pos + i] == ch)
+                {
                     ret = n_sum + i;
+                }
             }
         }
         else if (pat->type == TR_RANGE)
         {
             if (pat->val.ch[0] <= ch && ch <= pat->val.ch[1])
+            {
                 ret = n_sum + ch - pat->val.ch[0];
+            }
         }
         else
         {
@@ -497,7 +512,7 @@ static inline void tr_bitmap_set(uint8_t bitmap[32], uint8_t ch)
 {
     uint8_t idx1 = ch / 8;
     uint8_t idx2 = ch % 8;
-    bitmap[idx1] |= (1 << idx2);
+    bitmap[idx1] = (uint8_t)(bitmap[idx1] | (1u << idx2));
 }
 
 static inline mrb_bool tr_bitmap_detect(uint8_t bitmap[32], uint8_t ch)
@@ -505,7 +520,9 @@ static inline mrb_bool tr_bitmap_detect(uint8_t bitmap[32], uint8_t ch)
     uint8_t idx1 = ch / 8;
     uint8_t idx2 = ch % 8;
     if (bitmap[idx1] & (1 << idx2))
+    {
         return TRUE;
+    }
     return FALSE;
 }
 
@@ -516,7 +533,7 @@ static void tr_compile_pattern(const struct tr_pattern *pat, mrb_value pstr, uin
     mrb_int flag_reverse = pat ? pat->flag_reverse : 0;
     int i;
 
-    for (int i = 0; i < 32; i++)
+    for (i = 0; i < 32; i++)
     {
         bitmap[i] = 0;
     }
@@ -526,14 +543,14 @@ static void tr_compile_pattern(const struct tr_pattern *pat, mrb_value pstr, uin
         {
             for (i = 0; i < pat->n; i++)
             {
-                tr_bitmap_set(bitmap, pattern[pat->val.start_pos + i]);
+                tr_bitmap_set(bitmap, (uint8_t)pattern[pat->val.start_pos + i]);
             }
         }
         else if (pat->type == TR_RANGE)
         {
             for (i = pat->val.ch[0]; i < pat->val.ch[1]; i++)
             {
-                tr_bitmap_set(bitmap, i);
+                tr_bitmap_set(bitmap, (uint8_t)i);
             }
         }
         else
@@ -571,7 +588,9 @@ static mrb_bool str_tr(mrb_state *mrb, mrb_value str, mrb_value p1, mrb_value p2
         mrb_int n = tr_find_character(&pat, RSTRING_PTR(p1), s[i]);
 
         if (i > j)
+        {
             s[j] = s[i];
+        }
         if (n >= 0)
         {
             flag_changed = TRUE;
@@ -734,8 +753,10 @@ static mrb_bool str_squeeze(mrb_state *mrb, mrb_value str, mrb_value v_pat)
         for (i = j = 0; i < len; i++, j++)
         {
             if (i > j)
+            {
                 s[j] = s[i];
-            if (tr_bitmap_detect(bitmap, s[i]) && s[i] == lastch)
+            }
+            if (tr_bitmap_detect(bitmap, (uint8_t)s[i]) && s[i] == lastch)
             {
                 flag_changed = TRUE;
                 j--;
@@ -748,8 +769,11 @@ static mrb_bool str_squeeze(mrb_state *mrb, mrb_value str, mrb_value v_pat)
         for (i = j = 0; i < len; i++, j++)
         {
             if (i > j)
+            {
                 s[j] = s[i];
-            if (s[i] >= 0 && s[i] == lastch)
+            }
+            /* only ASCII bytes squeeze, so a multibyte character stays whole */
+            if ((unsigned char)s[i] < 0x80 && s[i] == lastch)
             {
                 flag_changed = TRUE;
                 j--;
@@ -827,8 +851,10 @@ static mrb_bool str_delete(mrb_state *mrb, mrb_value str, mrb_value v_pat)
     for (i = j = 0; i < len; i++, j++)
     {
         if (i > j)
+        {
             s[j] = s[i];
-        if (tr_bitmap_detect(bitmap, s[i]))
+        }
+        if (tr_bitmap_detect(bitmap, (uint8_t)s[i]))
         {
             flag_changed = TRUE;
             j--;
@@ -891,8 +917,10 @@ static mrb_value str_count(mrb_state *mrb, mrb_value str)
     mrb_int count = 0;
     for (mrb_int i = 0; i < len; i++)
     {
-        if (tr_bitmap_detect(bitmap, s[i]))
+        if (tr_bitmap_detect(bitmap, (uint8_t)s[i]))
+        {
             count++;
+        }
     }
     return mrb_fixnum_value(count);
 }
@@ -945,18 +973,14 @@ static mrb_value int_chr(mrb_state *mrb, mrb_value num)
     {
         return int_chr_binary(mrb, num);
     }
-#ifdef MRB_UTF8_STRING
     else if (ENC_COMP_P(enc, ENC_UTF8))
     {
         return int_chr_utf8(mrb, num);
     }
-#endif
     else
     {
         mrb_raisef(mrb, E_ARGUMENT_ERROR, "unknown encoding name - %v", enc);
     }
-    /* not reached */
-    return mrb_nil_value();
 }
 
 /*
@@ -975,7 +999,9 @@ static mrb_value str_succ_bang(mrb_state *mrb, mrb_value self)
     struct RString *s = mrb_str_ptr(self);
 
     if (RSTRING_LEN(self) == 0)
+    {
         return self;
+    }
 
     mrb_str_modify(mrb, s);
     mrb_int l = RSTRING_LEN(self);
@@ -988,7 +1014,9 @@ static mrb_value str_succ_bang(mrb_state *mrb, mrb_value self)
     while (e >= b)
     {
         if (ISALNUM(*e))
+        {
             break;
+        }
         e--;
     }
     if (e < b)
@@ -1003,11 +1031,15 @@ static mrb_value str_succ_bang(mrb_state *mrb, mrb_value self)
         while (b > p)
         {
             if (!ISALNUM(*b) || (ISALNUM(*b) && *b != '9' && *b != 'z' && *b != 'Z'))
+            {
                 break;
+            }
             b--;
         }
         if (!ISALNUM(*b))
+        {
             b++;
+        }
         result = mrb_str_new(mrb, (char *)p, b - p);
     }
 
@@ -1021,26 +1053,34 @@ static mrb_value str_succ_bang(mrb_state *mrb, mrb_value self)
                 (*e) = 0;
             }
             else
+            {
                 (*e)++;
+            }
             break;
         }
         prepend = NULL;
         if (*e == '9')
         {
             if (e == b)
+            {
                 prepend = "1";
+            }
             *e = '0';
         }
         else if (*e == 'z')
         {
             if (e == b)
+            {
                 prepend = "a";
+            }
             *e = 'a';
         }
         else if (*e == 'Z')
         {
             if (e == b)
+            {
                 prepend = "A";
+            }
             *e = 'A';
         }
         else
@@ -1049,13 +1089,15 @@ static mrb_value str_succ_bang(mrb_state *mrb, mrb_value self)
             break;
         }
         if (prepend)
+        {
             mrb_str_cat_cstr(mrb, result, prepend);
+        }
         e--;
     }
-    result = mrb_str_cat(mrb, result, (char *)b, t - b);
+    result = mrb_str_cat(mrb, result, (char *)b, (size_t)(t - b));
     l = RSTRING_LEN(result);
     mrb_str_resize(mrb, self, l);
-    memcpy(RSTRING_PTR(self), RSTRING_PTR(result), l);
+    memcpy(RSTRING_PTR(self), RSTRING_PTR(result), (size_t)l);
     return self;
 }
 
@@ -1066,34 +1108,39 @@ static mrb_value str_succ(mrb_state *mrb, mrb_value self)
     return str;
 }
 
-#ifdef MRB_UTF8_STRING
 extern const char mrb_utf8len_table[];
 
 MRB_INLINE mrb_int utf8code(mrb_state *mrb, const unsigned char *p, const unsigned char *e)
 {
     if (p[0] < 0x80)
+    {
         return p[0];
+    }
 
     mrb_int len = mrb_utf8len_table[p[0] >> 3];
     if (p + len <= e && len > 1 && (p[1] & 0xc0) == 0x80)
     {
         if (len == 2)
+        {
             return ((p[0] & 0x1f) << 6) + (p[1] & 0x3f);
+        }
         if ((p[2] & 0xc0) == 0x80)
         {
             if (len == 3)
+            {
                 return ((p[0] & 0x0f) << 12) + ((p[1] & 0x3f) << 6) + (p[2] & 0x3f);
+            }
             if ((p[3] & 0xc0) == 0x80)
             {
                 if (len == 4)
+                {
                     return ((p[0] & 0x07) << 18) + ((p[1] & 0x3f) << 12) + ((p[2] & 0x3f) << 6) +
                            (p[3] & 0x3f);
+                }
             }
         }
     }
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid UTF-8 byte sequence");
-    /* not reached */
-    return -1;
 }
 
 static mrb_value str_ord(mrb_state *mrb, mrb_value str)
@@ -1145,29 +1192,6 @@ static mrb_value str_codepoints(mrb_state *mrb, mrb_value str)
     }
     return result;
 }
-#else
-static mrb_value str_ord(mrb_state *mrb, mrb_value str)
-{
-    if (RSTRING_LEN(str) == 0)
-        mrb_raise(mrb, E_ARGUMENT_ERROR, "empty string");
-    return mrb_fixnum_value((unsigned char)RSTRING_PTR(str)[0]);
-}
-
-static mrb_value str_codepoints(mrb_state *mrb, mrb_value self)
-{
-    char *p = RSTRING_PTR(self);
-    char *e = p + RSTRING_LEN(self);
-
-    mrb->c->ci->mid = 0;
-    mrb_value result = mrb_ary_new(mrb);
-    while (p < e)
-    {
-        mrb_ary_push(mrb, result, mrb_int_value(mrb, (mrb_int)*p));
-        p++;
-    }
-    return result;
-}
-#endif
 
 /*
  *  call-seq:
@@ -1188,10 +1212,14 @@ static mrb_value str_del_prefix_bang(mrb_state *mrb, mrb_value self)
     mrb_get_args(mrb, "s", &ptr, &plen);
     mrb_int slen = RSTR_LEN(str);
     if (plen > slen)
+    {
         return mrb_nil_value();
+    }
     char *s = RSTR_PTR(str);
-    if (memcmp(s, ptr, plen) != 0)
+    if (memcmp(s, ptr, (size_t)plen) != 0)
+    {
         return mrb_nil_value();
+    }
     if (!mrb_frozen_p(str) && (RSTR_SHARED_P(str) || RSTR_FSHARED_P(str)))
     {
         str->as.heap.ptr += plen;
@@ -1200,7 +1228,7 @@ static mrb_value str_del_prefix_bang(mrb_state *mrb, mrb_value self)
     {
         mrb_str_modify(mrb, str);
         s = RSTR_PTR(str);
-        memmove(s, s + plen, slen - plen);
+        memmove(s, s + plen, (size_t)(slen - plen));
     }
     RSTR_SET_LEN(str, slen - plen);
     return self;
@@ -1223,9 +1251,13 @@ static mrb_value str_del_prefix(mrb_state *mrb, mrb_value self)
     mrb_get_args(mrb, "s", &ptr, &plen);
     mrb_int slen = RSTRING_LEN(self);
     if (plen > slen)
+    {
         return mrb_str_dup(mrb, self);
-    if (memcmp(RSTRING_PTR(self), ptr, plen) != 0)
+    }
+    if (memcmp(RSTRING_PTR(self), ptr, (size_t)plen) != 0)
+    {
         return mrb_str_dup(mrb, self);
+    }
     return mrb_str_substr(mrb, self, plen, slen - plen);
 }
 
@@ -1248,10 +1280,14 @@ static mrb_value str_del_suffix_bang(mrb_state *mrb, mrb_value self)
     mrb_get_args(mrb, "s", &ptr, &plen);
     mrb_int slen = RSTR_LEN(str);
     if (plen > slen)
+    {
         return mrb_nil_value();
+    }
     char *s = RSTR_PTR(str);
-    if (memcmp(s + slen - plen, ptr, plen) != 0)
+    if (memcmp(s + slen - plen, ptr, (size_t)plen) != 0)
+    {
         return mrb_nil_value();
+    }
     if (!mrb_frozen_p(str) && (RSTR_SHARED_P(str) || RSTR_FSHARED_P(str)))
     {
         /* no need to modify string */
@@ -1281,9 +1317,13 @@ static mrb_value str_del_suffix(mrb_state *mrb, mrb_value self)
     mrb_get_args(mrb, "s", &ptr, &plen);
     mrb_int slen = RSTRING_LEN(self);
     if (plen > slen)
+    {
         return mrb_str_dup(mrb, self);
-    if (memcmp(RSTRING_PTR(self) + slen - plen, ptr, plen) != 0)
+    }
+    if (memcmp(RSTRING_PTR(self) + slen - plen, ptr, (size_t)plen) != 0)
+    {
         return mrb_str_dup(mrb, self);
+    }
     return mrb_str_substr(mrb, self, 0, slen - plen);
 }
 
@@ -1305,7 +1345,9 @@ static mrb_value str_casecmp(mrb_state *mrb, mrb_value self)
     mrb_value str = mrb_get_arg1(mrb);
 
     if (!mrb_string_p(str))
+    {
         return mrb_nil_value();
+    }
 
     struct RString *s1 = mrb_str_ptr(self);
     struct RString *s2 = mrb_str_ptr(str);
@@ -1316,24 +1358,38 @@ static mrb_value str_casecmp(mrb_state *mrb, mrb_value self)
     char *p1 = RSTR_PTR(s1);
     char *p2 = RSTR_PTR(s2);
     if (p1 == p2)
+    {
         return mrb_fixnum_value(0);
+    }
 
     for (mrb_int i = 0; i < len; i++)
     {
         int c1 = p1[i], c2 = p2[i];
         if (ISASCII(c1) && ISUPPER(c1))
+        {
             c1 = TOLOWER(c1);
+        }
         if (ISASCII(c2) && ISUPPER(c2))
+        {
             c2 = TOLOWER(c2);
+        }
         if (c1 > c2)
+        {
             return mrb_fixnum_value(1);
+        }
         if (c1 < c2)
+        {
             return mrb_fixnum_value(-1);
+        }
     }
     if (len1 == len2)
+    {
         return mrb_fixnum_value(0);
+    }
     if (len1 > len2)
+    {
         return mrb_fixnum_value(1);
+    }
     return mrb_fixnum_value(-1);
 }
 
@@ -1348,7 +1404,9 @@ static mrb_value str_casecmp_p(mrb_state *mrb, mrb_value self)
 {
     mrb_value c = str_casecmp(mrb, self);
     if (mrb_nil_p(c))
+    {
         return c;
+    }
     return mrb_bool_value(mrb_fixnum(c) == 0);
 }
 
@@ -1367,9 +1425,13 @@ static mrb_value str_lines(mrb_state *mrb, mrb_value self)
     {
         t = p;
         while (p < e && *p != '\n')
+        {
             p++;
+        }
         if (*p == '\n')
+        {
             p++;
+        }
         len = (mrb_int)(p - t);
         mrb_ary_push(mrb, result, mrb_str_new(mrb, t, len));
         mrb_gc_arena_restore(mrb, ai);
@@ -1415,6 +1477,7 @@ static mrb_value str_uminus(mrb_state *mrb, mrb_value str)
 
 static mrb_value str_ascii_only_p(mrb_state *mrb, mrb_value str)
 {
+    (void)mrb;
     struct RString *s = mrb_str_ptr(str);
     const char *p = RSTR_PTR(s);
     const char *e = p + RSTR_LEN(s);
@@ -1422,7 +1485,9 @@ static mrb_value str_ascii_only_p(mrb_state *mrb, mrb_value str)
     while (p < e)
     {
         if (*p & 0x80)
+        {
             return mrb_false_value();
+        }
         p++;
     }
     mrb_str_ptr(str)->flags |= MRB_STR_SINGLE_BYTE;
@@ -1484,4 +1549,5 @@ void mrb_mruby_string_ext_gem_init(mrb_state *mrb)
 
 void mrb_mruby_string_ext_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

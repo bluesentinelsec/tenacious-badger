@@ -22,21 +22,11 @@ MRB_BEGIN_DECL
 #define POSFIXABLE(f) TYPED_POSFIXABLE(f, mrb_int)
 #define NEGFIXABLE(f) TYPED_NEGFIXABLE(f, mrb_int)
 #define FIXABLE(f) TYPED_FIXABLE(f, mrb_int)
-#ifndef MRB_NO_FLOAT
 #ifdef MRB_INT64
 #define FIXABLE_FLOAT(f) ((f) >= -9223372036854775808.0 && (f) < 9223372036854775808.0)
 #else
 #define FIXABLE_FLOAT(f) TYPED_FIXABLE(f, mrb_float)
 #endif
-#endif
-
-/* utility functions */
-MRB_API mrb_value mrb_num_add(mrb_state *mrb, mrb_value x, mrb_value y);
-MRB_API mrb_value mrb_num_sub(mrb_state *mrb, mrb_value x, mrb_value y);
-MRB_API mrb_value mrb_num_mul(mrb_state *mrb, mrb_value x, mrb_value y);
-/* obsolete old names */
-#define mrb_num_plus(mrb, x, y) mrb_num_add(mrb, x, y)
-#define mrb_num_minus(mrb, x, y) mrb_num_sub(mrb, x, y)
 
 MRB_API mrb_value mrb_integer_to_str(mrb_state *mrb, mrb_value x, mrb_int base);
 MRB_API char *mrb_int_to_cstr(char *buf, size_t len, mrb_int n, mrb_int base);
@@ -115,13 +105,21 @@ static inline mrb_bool mrb_int_mul_overflow(mrb_int a, mrb_int b, mrb_int *c)
     return n > MRB_INT_MAX || n < MRB_INT_MIN;
 #else /* MRB_INT64 */
     if (a > 0 && b > 0 && a > MRB_INT_MAX / b)
+    {
         return TRUE;
+    }
     if (a < 0 && b > 0 && a < MRB_INT_MIN / b)
+    {
         return TRUE;
+    }
     if (a > 0 && b < 0 && b < MRB_INT_MIN / a)
+    {
         return TRUE;
+    }
     if (a < 0 && b < 0 && (a <= MRB_INT_MIN || b <= MRB_INT_MIN || -a > MRB_INT_MAX / -b))
+    {
         return TRUE;
+    }
     *c = a * b;
     return FALSE;
 #endif
@@ -131,22 +129,8 @@ static inline mrb_bool mrb_int_mul_overflow(mrb_int a, mrb_int b, mrb_int *c)
 
 #endif
 
-#ifndef MRB_NO_FLOAT
-
 #define MRB_FLT_RADIX FLT_RADIX
 
-#ifdef MRB_USE_FLOAT32
-#define MRB_FLT_MANT_DIG FLT_MANT_DIG
-#define MRB_FLT_EPSILON FLT_EPSILON
-#define MRB_FLT_DIG FLT_DIG
-#define MRB_FLT_MIN_EXP FLT_MIN_EXP
-#define MRB_FLT_MIN FLT_MIN
-#define MRB_FLT_MIN_10_EXP FLT_MIN_10_EXP
-#define MRB_FLT_MAX_EXP FLT_MAX_EXP
-#define MRB_FLT_MAX FLT_MAX
-#define MRB_FLT_MAX_10_EXP FLT_MAX_10_EXP
-
-#else /* not MRB_USE_FLOAT32 */
 #define MRB_FLT_MANT_DIG DBL_MANT_DIG
 #define MRB_FLT_EPSILON DBL_EPSILON
 #define MRB_FLT_DIG DBL_DIG
@@ -156,16 +140,13 @@ static inline mrb_bool mrb_int_mul_overflow(mrb_int a, mrb_int b, mrb_int *c)
 #define MRB_FLT_MAX_EXP DBL_MAX_EXP
 #define MRB_FLT_MAX DBL_MAX
 #define MRB_FLT_MAX_10_EXP DBL_MAX_10_EXP
-#endif /* MRB_USE_FLOAT32 */
 
 MRB_API mrb_value mrb_float_to_integer(mrb_state *mrb, mrb_value val);
 
 /* internal functions */
 mrb_float mrb_div_float(mrb_float x, mrb_float y);
 mrb_value mrb_float_to_str(mrb_state *mrb, mrb_value x, const char *fmt);
-int mrb_format_float(mrb_float f, char *buf, size_t buf_size, char fmt, int prec, char sign);
-
-#endif /* MRB_NO_FLOAT */
+int mrb_format_float(mrb_float f, char *buf, size_t buf_size, int format, int prec, char sign);
 
 MRB_END_DECL
 

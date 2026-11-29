@@ -1,3 +1,5 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
@@ -19,6 +21,7 @@ static mrb_value mod_name(mrb_state *mrb, mrb_value self)
 
 static mrb_value mod_singleton_class_p(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     return mrb_bool_value(mrb_sclass_p(self));
 }
 
@@ -141,4 +144,5 @@ void mrb_mruby_class_ext_gem_init(mrb_state *mrb)
 
 void mrb_mruby_class_ext_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

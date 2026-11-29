@@ -4,58 +4,14 @@
 ** See Copyright Notice in mruby.h
 */
 
+#include <badger/str.h>
 #include <mruby.h>
 #include <mruby/class.h>
 #include <mruby/dump.h>
 #include <mruby/internal.h>
-#include <mruby/khash.h>
 #include <mruby/presym.h>
 #include <mruby/string.h>
 #include <string.h>
-
-#ifndef MRB_NO_PRESYM
-
-#ifndef MRB_PRESYM_SCANNING
-/* const uint16_t presym_length_table[]   */
-/* const char * const presym_name_table[] */
-#include <mruby/presym/table.h>
-#endif
-
-static mrb_sym presym_find(const char *name, size_t len)
-{
-    if (presym_length_table[MRB_PRESYM_MAX - 1] < len)
-        return 0;
-
-    mrb_sym presym_size = MRB_PRESYM_MAX;
-    for (mrb_sym start = 0; presym_size != 0; presym_size /= 2)
-    {
-        mrb_sym idx = start + presym_size / 2;
-        int cmp = (int)len - (int)presym_length_table[idx];
-        if (cmp == 0)
-        {
-            cmp = memcmp(name, presym_name_table[idx], len);
-            if (cmp == 0)
-                return idx + 1;
-        }
-        if (0 < cmp)
-        {
-            start = ++idx;
-            --presym_size;
-        }
-    }
-    return 0;
-}
-
-static const char *presym_sym2name(mrb_sym sym, mrb_int *lenp)
-{
-    if (sym > MRB_PRESYM_MAX)
-        return NULL;
-    if (lenp)
-        *lenp = presym_length_table[sym - 1];
-    return presym_name_table[sym - 1];
-}
-
-#endif /* MRB_NO_PRESYM */
 
 /* ------------------------------------------------------ */
 static void sym_validate_len(mrb_state *mrb, size_t len)
@@ -66,11 +22,6 @@ static void sym_validate_len(mrb_state *mrb, size_t len)
     }
 }
 
-#ifdef MRB_USE_ALL_SYMBOLS
-#define SYMBOL_INLINE_P(sym) FALSE
-#define sym_inline_pack(name, len) 0
-#define sym_inline_unpack(sym, buf, lenp) NULL
-#else
 #define SYMBOL_INLINE_P(sym) ((sym) >= (1 << 20))
 
 static const char pack_table[] = "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -81,19 +32,28 @@ static mrb_sym sym_inline_pack(const char *name, size_t len)
     mrb_sym sym = 0;
 
     if (len > pack_length_max)
+    {
         return 0; /* too long */
+    }
     if (len == 0)
+    {
         return 0; /* empty string */
+    }
     for (size_t i = 0; i < len; i++)
     {
         char c = name[i];
         if (c == 0)
+        {
             return 0; /* NUL in name */
-        const char *p = strchr(pack_table, (int)c);
-        if (p == 0)
+        }
+        size_t p = tb_str_find_char(pack_table, 0, TB_STR_END, c);
+        if (p == TB_STR_NOT_FOUND)
+        {
             return 0; /* non alnum char */
+        }
 
-        uint32_t bits = (uint32_t)(p - pack_table) + 1;
+        /* pack_table has 63 entries, so the index fits in the 6 bits of a slot */
+        uint32_t bits = (uint32_t)p + 1;
         sym |= bits << (20 - i * 6);
     }
     mrb_assert(SYMBOL_INLINE_P(sym));
@@ -111,34 +71,28 @@ static const char *sym_inline_unpack(mrb_sym sym, char *buf, mrb_int *lenp)
     {
         uint32_t bits = sym >> (20 - i * 6) & 0x3f;
         if (bits == 0)
+        {
             break;
+        }
         buf[i] = pack_table[bits - 1];
     }
     buf[i] = '\0';
     if (lenp)
-        *lenp = i;
+    {
+        *lenp = (mrb_int)i;
+    }
     return buf;
 }
-#endif
 
-#define sym_lit_p(mrb, i) (mrb->symflags[i >> 3] & (1 << (i & 7)))
-#define sym_lit_set(mrb, i) mrb->symflags[i >> 3] |= (1 << (i & 7))
-#define sym_flags_clear(mrb, i) mrb->symflags[i >> 3] &= ~(1 << (i & 7))
+/* Every symbol's name is a copy that the symbol table owns, its length
+ * packed in front of it, so that no name depends on the lifetime of the
+ * bytes it was made from. */
 
 static mrb_bool sym_check(mrb_state *mrb, const char *name, size_t len, mrb_sym i)
 {
-    const char *symname = mrb->symtbl[i];
-    size_t symlen;
-
-    if (sym_lit_p(mrb, i))
-    {
-        symlen = strlen(symname);
-    }
-    else
-    {
-        /* length in BER */
-        symlen = mrb_packed_int_decode((const uint8_t *)symname, (const uint8_t **)&symname);
-    }
+    const uint8_t *symname = (const uint8_t *)mrb->symtbl[i];
+    /* length in BER */
+    size_t symlen = mrb_packed_int_decode(symname, &symname);
     if (len == symlen && memcmp(symname, name, len) == 0)
     {
         return TRUE;
@@ -151,25 +105,25 @@ static mrb_sym find_symbol(mrb_state *mrb, const char *name, size_t len, uint8_t
     mrb_sym i;
     uint8_t hash;
 
-#ifndef MRB_NO_PRESYM
-    /* presym */
-    i = presym_find(name, len);
-    if (i > 0)
-        return i;
-#endif
-
     /* inline symbol */
     i = sym_inline_pack(name, len);
     if (i > 0)
+    {
         return i;
+    }
 
-    hash = mrb_byte_hash((const uint8_t *)name, len);
+    /* symhash has 256 buckets: the low byte of the hash selects one */
+    hash = (uint8_t)mrb_byte_hash((const uint8_t *)name, (mrb_int)len);
     if (hashp)
+    {
         *hashp = hash;
+    }
 
     i = mrb->symhash[hash];
     if (i == 0)
+    {
         return 0;
+    }
     for (;;)
     {
         if (sym_check(mrb, name, len, i))
@@ -191,13 +145,14 @@ static mrb_sym find_symbol(mrb_state *mrb, const char *name, size_t len, uint8_t
             return 0;
         }
         if (diff == 0)
+        {
             return 0;
+        }
         i -= diff;
     }
-    return 0;
 }
 
-static mrb_sym sym_intern(mrb_state *mrb, const char *name, size_t len, mrb_bool lit)
+static mrb_sym sym_intern(mrb_state *mrb, const char *name, size_t len)
 {
     mrb_sym sym;
     uint8_t hash;
@@ -205,7 +160,9 @@ static mrb_sym sym_intern(mrb_state *mrb, const char *name, size_t len, mrb_bool
     sym_validate_len(mrb, len);
     sym = find_symbol(mrb, name, len, &hash);
     if (sym > 0)
+    {
         return sym;
+    }
 
     /* registering a new symbol */
     sym = mrb->symidx + 1;
@@ -213,23 +170,17 @@ static mrb_sym sym_intern(mrb_state *mrb, const char *name, size_t len, mrb_bool
     {
         size_t symcapa = mrb->symcapa;
         if (symcapa == 0)
+        {
             symcapa = 100;
+        }
         else
+        {
             symcapa = (size_t)(symcapa * 6 / 5);
-        mrb->symtbl =
-            (const char **)mrb_realloc(mrb, (void *)mrb->symtbl, sizeof(char *) * symcapa);
-        mrb->symflags = (uint8_t *)mrb_realloc(mrb, mrb->symflags, symcapa / 8 + 1);
-        memset(mrb->symflags + mrb->symcapa / 8 + 1, 0, (symcapa - mrb->symcapa) / 8);
+        }
+        mrb->symtbl = (char **)mrb_realloc(mrb, mrb->symtbl, sizeof(char *) * symcapa);
         mrb->symlink = (uint8_t *)mrb_realloc(mrb, mrb->symlink, symcapa);
         mrb->symcapa = symcapa;
     }
-    sym_flags_clear(mrb, sym);
-    if ((lit || mrb_ro_data_p(name)) && name[len] == 0 && strlen(name) == len)
-    {
-        sym_lit_set(mrb, sym);
-        mrb->symtbl[sym] = name;
-    }
-    else
     {
         uint32_t ulen = (uint32_t)len;
         size_t ilen = mrb_packed_int_len(ulen);
@@ -243,9 +194,13 @@ static mrb_sym sym_intern(mrb_state *mrb, const char *name, size_t len, mrb_bool
     {
         mrb_sym i = sym - mrb->symhash[hash];
         if (i > 0xff)
+        {
             mrb->symlink[sym] = 0xff;
+        }
         else
-            mrb->symlink[sym] = i;
+        {
+            mrb->symlink[sym] = (uint8_t)i;
+        }
     }
     else
     {
@@ -258,22 +213,22 @@ static mrb_sym sym_intern(mrb_state *mrb, const char *name, size_t len, mrb_bool
 
 MRB_API mrb_sym mrb_intern(mrb_state *mrb, const char *name, size_t len)
 {
-    return sym_intern(mrb, name, len, FALSE);
+    return sym_intern(mrb, name, len);
 }
 
 MRB_API mrb_sym mrb_intern_static(mrb_state *mrb, const char *name, size_t len)
 {
-    return sym_intern(mrb, name, len, TRUE);
+    return sym_intern(mrb, name, len);
 }
 
 MRB_API mrb_sym mrb_intern_cstr(mrb_state *mrb, const char *name)
 {
-    return mrb_intern(mrb, name, strlen(name));
+    return mrb_intern(mrb, name, tb_str_length(name));
 }
 
 MRB_API mrb_sym mrb_intern_str(mrb_state *mrb, mrb_value str)
 {
-    return mrb_intern(mrb, RSTRING_PTR(str), RSTRING_LEN(str));
+    return mrb_intern(mrb, RSTRING_PTR(str), (size_t)RSTRING_LEN(str));
 }
 
 MRB_API mrb_sym mrb_intern_check(mrb_state *mrb, const char *name, size_t len)
@@ -283,7 +238,9 @@ MRB_API mrb_sym mrb_intern_check(mrb_state *mrb, const char *name, size_t len)
     sym_validate_len(mrb, len);
     sym = find_symbol(mrb, name, len, NULL);
     if (sym > 0)
+    {
         return sym;
+    }
     return 0;
 }
 
@@ -291,81 +248,77 @@ MRB_API mrb_value mrb_check_intern(mrb_state *mrb, const char *name, size_t len)
 {
     mrb_sym sym = mrb_intern_check(mrb, name, len);
     if (sym == 0)
+    {
         return mrb_nil_value();
+    }
     return mrb_symbol_value(sym);
 }
 
 MRB_API mrb_sym mrb_intern_check_cstr(mrb_state *mrb, const char *name)
 {
-    return mrb_intern_check(mrb, name, strlen(name));
+    return mrb_intern_check(mrb, name, tb_str_length(name));
 }
 
 MRB_API mrb_value mrb_check_intern_cstr(mrb_state *mrb, const char *name)
 {
     mrb_sym sym = mrb_intern_check_cstr(mrb, name);
     if (sym == 0)
+    {
         return mrb_nil_value();
+    }
     return mrb_symbol_value(sym);
 }
 
 MRB_API mrb_sym mrb_intern_check_str(mrb_state *mrb, mrb_value str)
 {
-    return mrb_intern_check(mrb, RSTRING_PTR(str), RSTRING_LEN(str));
+    return mrb_intern_check(mrb, RSTRING_PTR(str), (size_t)RSTRING_LEN(str));
 }
 
 MRB_API mrb_value mrb_check_intern_str(mrb_state *mrb, mrb_value str)
 {
     mrb_sym sym = mrb_intern_check_str(mrb, str);
     if (sym == 0)
+    {
         return mrb_nil_value();
+    }
     return mrb_symbol_value(sym);
 }
 
 static const char *sym2name_len(mrb_state *mrb, mrb_sym sym, char *buf, mrb_int *lenp)
 {
     if (sym == 0)
-        goto outofsym;
-    if (SYMBOL_INLINE_P(sym))
-        return sym_inline_unpack(sym, buf, lenp);
-
-#ifndef MRB_NO_PRESYM
     {
-        const char *name = presym_sym2name(sym, lenp);
-        if (name)
-            return name;
+        goto outofsym;
     }
-#endif
+    if (SYMBOL_INLINE_P(sym))
+    {
+        return sym_inline_unpack(sym, buf, lenp);
+    }
+
     sym -= MRB_PRESYM_MAX;
 
     if (mrb->symidx < sym)
     {
     outofsym:
         if (lenp)
+        {
             *lenp = 0;
+        }
         return NULL;
     }
 
-    const char *symname = mrb->symtbl[sym];
-    if (!sym_lit_p(mrb, sym))
+    const uint8_t *symname = (const uint8_t *)mrb->symtbl[sym];
+    uint32_t len = mrb_packed_int_decode(symname, &symname);
+    if (lenp)
     {
-        uint32_t len = mrb_packed_int_decode((const uint8_t *)symname, (const uint8_t **)&symname);
-        if (lenp)
-            *lenp = (mrb_int)len;
+        *lenp = (mrb_int)len;
     }
-    else if (lenp)
-    {
-        *lenp = (mrb_int)strlen(symname);
-    }
-    return symname;
+    return (const char *)symname;
 }
 
 MRB_API const char *mrb_sym_name_len(mrb_state *mrb, mrb_sym sym, mrb_int *lenp)
 {
-#ifdef MRB_USE_ALL_SYMBOLS
-    return sym2name_len(mrb, sym, NULL, lenp);
-#else
     return sym2name_len(mrb, sym, mrb->symbuf, lenp);
-#endif
 }
 
 void mrb_free_symtbl(mrb_state *mrb)
@@ -374,18 +327,15 @@ void mrb_free_symtbl(mrb_state *mrb)
 
     for (i = 1, lim = mrb->symidx + 1; i < lim; i++)
     {
-        if (!sym_lit_p(mrb, i))
-        {
-            mrb_free(mrb, (char *)mrb->symtbl[i]);
-        }
+        mrb_free(mrb, mrb->symtbl[i]);
     }
-    mrb_free(mrb, (void *)mrb->symtbl);
-    mrb_free(mrb, (void *)mrb->symlink);
-    mrb_free(mrb, (void *)mrb->symflags);
+    mrb_free(mrb, mrb->symtbl);
+    mrb_free(mrb, mrb->symlink);
 }
 
 void mrb_init_symtbl(mrb_state *mrb)
 {
+    (void)mrb;
 }
 
 /**********************************************************************
@@ -521,14 +471,19 @@ static mrb_bool is_special_global_name(const char *m)
     case '-':
         m++;
         if (is_identchar(*m))
+        {
             m += 1;
+        }
         break;
     default:
         if (!ISDIGIT(*m))
+        {
             return FALSE;
+        }
         do
+        {
             m++;
-        while (ISDIGIT(*m));
+        } while (ISDIGIT(*m));
         break;
     }
     return !*m;
@@ -540,7 +495,9 @@ static mrb_bool symname_p(const char *name)
     mrb_bool localid = FALSE;
 
     if (!m)
+    {
         return FALSE;
+    }
     switch (*m)
     {
     case '\0':
@@ -548,12 +505,16 @@ static mrb_bool symname_p(const char *name)
 
     case '$':
         if (is_special_global_name(++m))
+        {
             return TRUE;
+        }
         goto id;
 
     case '@':
         if (*++m == '@')
+        {
             ++m;
+        }
         goto id;
 
     case '<':
@@ -564,7 +525,9 @@ static mrb_bool symname_p(const char *name)
             break;
         case '=':
             if (*++m == '>')
+            {
                 m++;
+            }
             break;
         default:
             break;
@@ -591,7 +554,9 @@ static mrb_bool symname_p(const char *name)
             break;
         case '=':
             if (*++m == '=')
+            {
                 m++;
+            }
             break;
         default:
             return FALSE;
@@ -600,7 +565,9 @@ static mrb_bool symname_p(const char *name)
 
     case '*':
         if (*++m == '*')
+        {
             m++;
+        }
         break;
     case '!':
         switch (*++m)
@@ -613,15 +580,21 @@ static mrb_bool symname_p(const char *name)
     case '+':
     case '-':
         if (*++m == '@')
+        {
             m++;
+        }
         break;
     case '|':
         if (*++m == '|')
+        {
             m++;
+        }
         break;
     case '&':
         if (*++m == '&')
+        {
             m++;
+        }
         break;
 
     case '^':
@@ -634,18 +607,26 @@ static mrb_bool symname_p(const char *name)
 
     case '[':
         if (*++m != ']')
+        {
             return FALSE;
+        }
         if (*++m == '=')
+        {
             m++;
+        }
         break;
 
     default:
         localid = !ISUPPER(*m);
     id:
         if (*m != '_' && !ISALPHA(*m))
+        {
             return FALSE;
+        }
         while (is_identchar(*m))
+        {
             m += 1;
+        }
         if (localid)
         {
             switch (*m)
@@ -672,22 +653,24 @@ static mrb_value sym_inspect(mrb_state *mrb, mrb_value sym)
     char *sp;
 
     name = mrb_sym_name_len(mrb, id, &len);
+    /* A Symbol object always holds an interned symbol, which has a name. */
+    TB_ASSERT(name != NULL);
     str = mrb_str_new(mrb, NULL, len + 1);
     sp = RSTRING_PTR(str);
     sp[0] = ':';
-    memcpy(sp + 1, name, len);
     mrb_assert_int_fit(mrb_int, len, size_t, SIZE_MAX);
-    if (!symname_p(name) || strlen(name) != (size_t)len)
+    memcpy(sp + 1, name, (size_t)len);
+    if (!symname_p(name) || tb_str_length(name) != (size_t)len)
     {
         str = mrb_str_inspect(mrb, str);
         sp = RSTRING_PTR(str);
         sp[0] = ':';
         sp[1] = '"';
     }
-#ifdef MRB_UTF8_STRING
     if (SYMBOL_INLINE_P(id))
+    {
         RSTR_SET_ASCII_FLAG(mrb_str_ptr(str));
-#endif
+    }
     return str;
 }
 
@@ -697,7 +680,9 @@ MRB_API mrb_value mrb_sym_str(mrb_state *mrb, mrb_sym sym)
     const char *name = mrb_sym_name_len(mrb, sym, &len);
 
     if (!name)
+    {
         return mrb_undef_value(); /* can't happen */
+    }
     if (SYMBOL_INLINE_P(sym))
     {
         mrb_value str = mrb_str_new(mrb, name, len);
@@ -713,8 +698,10 @@ static const char *sym_cstr(mrb_state *mrb, mrb_sym sym, mrb_bool dump)
     const char *name = mrb_sym_name_len(mrb, sym, &len);
 
     if (!name)
+    {
         return NULL;
-    if (strlen(name) == (size_t)len && (!dump || symname_p(name)))
+    }
+    if (tb_str_length(name) == (size_t)len && (!dump || symname_p(name)))
     {
         return name;
     }
@@ -744,11 +731,15 @@ static mrb_value sym_cmp(mrb_state *mrb, mrb_value s1)
     mrb_sym sym1, sym2;
 
     if (!mrb_symbol_p(s2))
+    {
         return mrb_nil_value();
+    }
     sym1 = mrb_symbol(s1);
     sym2 = mrb_symbol(s2);
     if (sym1 == sym2)
+    {
         return mrb_fixnum_value(0);
+    }
     else
     {
         const char *p1, *p2;
@@ -758,18 +749,26 @@ static mrb_value sym_cmp(mrb_state *mrb, mrb_value s1)
 
         p1 = sym2name_len(mrb, sym1, buf1, &len1);
         p2 = sym2name_len(mrb, sym2, buf2, &len2);
+        /* Symbol objects always hold interned symbols, which have names. */
+        TB_ASSERT(p1 != NULL && p2 != NULL);
         len = lesser(len1, len2);
-        retval = memcmp(p1, p2, len);
+        retval = memcmp(p1, p2, (size_t)len);
         if (retval == 0)
         {
             if (len1 == len2)
+            {
                 return mrb_fixnum_value(0);
+            }
             if (len1 > len2)
+            {
                 return mrb_fixnum_value(1);
+            }
             return mrb_fixnum_value(-1);
         }
         if (retval > 0)
+        {
             return mrb_fixnum_value(1);
+        }
         return mrb_fixnum_value(-1);
     }
 }

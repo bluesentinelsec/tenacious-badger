@@ -13,22 +13,10 @@
 #endif
 #endif
 
-#ifdef __cplusplus
-#ifdef MRB_USE_CXX_ABI
-#define MRB_BEGIN_DECL
-#define MRB_END_DECL
-#else
-#define MRB_BEGIN_DECL                                                                             \
-    extern "C"                                                                                     \
-    {
-#define MRB_END_DECL }
-#endif
-#else
 /** Start declarations in C mode */
 #define MRB_BEGIN_DECL
 /** End declarations in C mode */
 #define MRB_END_DECL
-#endif
 
 #include <sys/types.h>
 #if defined _MSC_VER
@@ -63,10 +51,7 @@ MRB_BEGIN_DECL
 
 /** Declare a type or object as an alignment requirement. */
 #ifndef mrb_alignas
-#if defined(__cplusplus) && __cplusplus >= 201103L
-#// https://en.cppreference.com/w/cpp/language/alignas
-#define mrb_alignas(n) alignas(n)
-#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 #// https://en.cppreference.com/w/c/language/_Alignas
 #define mrb_alignas(n) _Alignas(n)
 #elif defined(_MSC_VER) || defined(__INTEL_COMPILER)
@@ -83,23 +68,13 @@ MRB_BEGIN_DECL
 
 /** Declare a function as always inlined. */
 #if defined _MSC_VER && _MSC_VER < 1900
-#ifndef __cplusplus
 #define inline __inline
-#endif
 #endif
 #define MRB_INLINE static inline
 
 /** Declare a public mruby API function. */
 #ifndef MRB_API
-#if defined(MRB_BUILD_AS_DLL)
-#if defined(MRB_CORE) || defined(MRB_LIB)
-#define MRB_API __declspec(dllexport)
-#else
-#define MRB_API __declspec(dllimport)
-#endif
-#else
 #define MRB_API extern
-#endif
 #endif
 
 /** Declare mingw versions */

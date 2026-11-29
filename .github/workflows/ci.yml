@@ -283,6 +283,12 @@ jobs:
         run: python3 tools/check_text.py --self-test
       - name: Check that no tracked text file begins with a byte-order mark
         run: python3 tools/check_text.py
+      - name: Check the mruby configuration checker against sources with known answers
+        run: python3 tools/mruby_config.py --self-test
+      - name: Check that mruby holds only the code of the configuration the engine builds
+        run: python3 tools/mruby_config.py --check
+      - name: Check that mruby's parser was generated from its grammar as it is
+        run: python3 tools/generate_mruby_parser.py --check
 
   coverage:
     name: Coverage / ${{ matrix.platform }} / ${{ matrix.compiler }}

@@ -4,6 +4,7 @@
 ** See Copyright Notice in mruby.h
 */
 
+#include "badger/str.h"
 #include "node.h"
 #include <ctype.h>
 #include <mruby.h>
@@ -61,7 +62,7 @@ typedef struct scope
     uint32_t pc;
     uint32_t lastpc;
     uint32_t lastlabel;
-    uint16_t ainfo : 15;
+    uint16_t ainfo;
     mrb_bool mscope : 1;
 
     struct loopinfo *loop;
@@ -83,7 +84,7 @@ typedef struct scope
     uint16_t nregs;
     int ai;
 
-    int debug_start_pos;
+    uint32_t debug_start_pos;
     uint16_t filename_index;
     parser_state *parser;
 
@@ -112,21 +113,15 @@ static void gen_massignment(codegen_scope *s, node *tree, int sp, int val);
 static void codegen(codegen_scope *s, node *tree, int val);
 static void raise_error(codegen_scope *s, const char *msg);
 
-static void codegen_error(codegen_scope *s, const char *message)
+/* Abandons code generation. Upstream prints a message here when it has stdio; the
+   engine builds without it, so each call names its reason in a comment. */
+static void codegen_error(codegen_scope *s)
 {
     if (!s)
+    {
         return;
-#ifndef MRB_NO_STDIO
-    if (s->filename_sym && s->lineno)
-    {
-        const char *filename = mrb_sym_name_len(s->mrb, s->filename_sym, NULL);
-        fprintf(stderr, "%s:%d: %s\n", filename, s->lineno, message);
     }
-    else
-    {
-        fprintf(stderr, "%s\n", message);
-    }
-#endif
+    mrb_state *mrb = s->mrb;
     while (s->prev)
     {
         codegen_scope *tmp = s->prev;
@@ -150,7 +145,9 @@ static void codegen_error(codegen_scope *s, const char *message)
                 for (int i = 0; i < s->irep->rlen; i++)
                 {
                     if (s->reps[i])
+                    {
                         mrb_irep_decref(s->mrb, (mrb_irep *)s->reps[i]);
+                    }
                 }
                 mrb_free(s->mrb, s->reps);
             }
@@ -159,7 +156,7 @@ static void codegen_error(codegen_scope *s, const char *message)
         mrb_mempool_close(s->mpool);
         s = tmp;
     }
-    MRB_THROW(s->mrb->jmp);
+    MRB_THROW(mrb->jmp);
 }
 
 static void *codegen_palloc(codegen_scope *s, size_t len)
@@ -167,7 +164,9 @@ static void *codegen_palloc(codegen_scope *s, size_t len)
     void *p = mrb_mempool_alloc(s->mpool, len);
 
     if (!p)
-        codegen_error(s, "pool memory allocation");
+    {
+        codegen_error(s); /* pool memory allocation */
+    }
     return p;
 }
 
@@ -176,7 +175,9 @@ static void *codegen_realloc(codegen_scope *s, void *p, size_t len)
     p = mrb_realloc_simple(s->mrb, p, len);
 
     if (!p && len > 0)
-        codegen_error(s, "mrb_realloc");
+    {
+        codegen_error(s); /* mrb_realloc */
+    }
     return p;
 }
 
@@ -184,11 +185,11 @@ static void check_no_ext_ops(codegen_scope *s, uint16_t a, uint16_t b)
 {
     if (s->parser->no_ext_ops && (a | b) > 0xff)
     {
-        codegen_error(s, "need OP_EXTs instruction (currently OP_EXTs are prohibited)");
+        codegen_error(s); /* need OP_EXTs instruction (currently OP_EXTs are prohibited) */
     }
 }
 
-static int new_label(codegen_scope *s)
+static uint32_t new_label(codegen_scope *s)
 {
     return s->lastlabel = s->pc;
 }
@@ -199,7 +200,7 @@ static void emit_B(codegen_scope *s, uint32_t pc, uint8_t i)
     {
         if (pc == UINT32_MAX)
         {
-            codegen_error(s, "too big code block");
+            codegen_error(s); /* too big code block */
         }
         if (pc >= UINT32_MAX / 2)
         {
@@ -218,17 +219,21 @@ static void emit_B(codegen_scope *s, uint32_t pc, uint8_t i)
     if (s->lines)
     {
         if (s->lineno > 0 || pc == 0)
+        {
             s->lines[pc] = s->lineno;
+        }
         else
+        {
             s->lines[pc] = s->lines[pc - 1];
+        }
     }
     s->iseq[pc] = i;
 }
 
-static void emit_S(codegen_scope *s, int pc, uint16_t i)
+static void emit_S(codegen_scope *s, uint32_t pc, uint16_t i)
 {
-    uint8_t hi = i >> 8;
-    uint8_t lo = i & 0xff;
+    uint8_t hi = (uint8_t)(i >> 8);
+    uint8_t lo = (uint8_t)(i & 0xff);
 
     emit_B(s, pc, hi);
     emit_B(s, pc + 1, lo);
@@ -252,8 +257,26 @@ static void genop_0(codegen_scope *s, mrb_code i)
     gen_B(s, i);
 }
 
-static void genop_1(codegen_scope *s, mrb_code i, uint16_t a)
+/* An operand is a register number, a symbol, pool or irep index, or a count. The code
+   that makes one keeps it in range: push_n_() bounds registers below 0xffff, new_sym()
+   bounds symbols, scope_add_irep() bounds ireps, and so on. */
+static uint16_t operand_S(int value)
 {
+    mrb_assert(value >= 0 && value <= UINT16_MAX);
+    return (uint16_t)value;
+}
+
+/* A third operand is a byte: an argument count or an upvar level. */
+static uint8_t operand_B(int value)
+{
+    mrb_assert(value >= 0 && value <= UINT8_MAX);
+    return (uint8_t)value;
+}
+
+static void genop_1(codegen_scope *s, mrb_code i, int operand_a)
+{
+    uint16_t a = operand_S(operand_a);
+
     s->lastpc = s->pc;
     check_no_ext_ops(s, a, 0);
     if (a > 0xff)
@@ -269,8 +292,11 @@ static void genop_1(codegen_scope *s, mrb_code i, uint16_t a)
     }
 }
 
-static void genop_2(codegen_scope *s, mrb_code i, uint16_t a, uint16_t b)
+static void genop_2(codegen_scope *s, mrb_code i, int operand_a, int operand_b)
 {
+    uint16_t a = operand_S(operand_a);
+    uint16_t b = operand_S(operand_b);
+
     s->lastpc = s->pc;
     check_no_ext_ops(s, a, b);
     if (a > 0xff && b > 0xff)
@@ -302,23 +328,23 @@ static void genop_2(codegen_scope *s, mrb_code i, uint16_t a, uint16_t b)
     }
 }
 
-static void genop_3(codegen_scope *s, mrb_code i, uint16_t a, uint16_t b, uint16_t c)
+static void genop_3(codegen_scope *s, mrb_code i, int a, int b, int c)
 {
     genop_2(s, i, a, b);
-    gen_B(s, (uint8_t)c);
+    gen_B(s, operand_B(c));
 }
 
-static void genop_2S(codegen_scope *s, mrb_code i, uint16_t a, uint16_t b)
+static void genop_2S(codegen_scope *s, mrb_code i, int a, int b)
 {
     genop_1(s, i, a);
-    gen_S(s, b);
+    gen_S(s, operand_S(b));
 }
 
-static void genop_2SS(codegen_scope *s, mrb_code i, uint16_t a, uint32_t b)
+static void genop_2SS(codegen_scope *s, mrb_code i, int a, uint32_t b)
 {
     genop_1(s, i, a);
-    gen_S(s, b >> 16);
-    gen_S(s, b & 0xffff);
+    gen_S(s, (uint16_t)(b >> 16));
+    gen_S(s, (uint16_t)(b & 0xffff));
 }
 
 static void genop_W(codegen_scope *s, mrb_code i, uint32_t a)
@@ -340,7 +366,9 @@ static void genop_W(codegen_scope *s, mrb_code i, uint32_t a)
 static mrb_bool no_optimize(codegen_scope *s)
 {
     if (s && s->parser && s->parser->no_optimize)
+    {
         return TRUE;
+    }
     return FALSE;
 }
 
@@ -348,10 +376,12 @@ struct mrb_insn_data mrb_decode_insn(const mrb_code *pc)
 {
     struct mrb_insn_data data = {0};
     if (pc == 0)
+    {
         return data;
+    }
     data.addr = pc;
     mrb_code insn = READ_B();
-    uint16_t a = 0;
+    uint32_t a = 0;
     uint16_t b = 0;
     uint16_t c = 0;
 
@@ -508,7 +538,8 @@ static struct mrb_insn_data mrb_last_insn(codegen_scope *s)
 {
     if (s->pc == 0)
     {
-        struct mrb_insn_data data = {OP_NOP, 0};
+        struct mrb_insn_data data = {0};
+        data.insn = OP_NOP;
         return data;
     }
     return mrb_decode_insn(&s->iseq[s->lastpc]);
@@ -529,11 +560,11 @@ static void gen_jmpdst(codegen_scope *s, uint32_t pc)
         pc = 0;
     }
     uint32_t pos2 = s->pc + 2;
-    int32_t off = pc - pos2;
+    int32_t off = (int32_t)(pc - pos2);
 
     if (off > INT16_MAX || INT16_MIN > off)
     {
-        codegen_error(s, "too big jump offset");
+        codegen_error(s); /* too big jump offset */
     }
     gen_S(s, (uint16_t)off);
 }
@@ -550,9 +581,10 @@ static uint32_t genjmp(codegen_scope *s, mrb_code i, uint32_t pc)
 
 #define genjmp_0(s, i) genjmp(s, i, JMPLINK_START)
 
-static uint32_t genjmp2(codegen_scope *s, mrb_code i, uint16_t a, uint32_t pc, int val)
+static uint32_t genjmp2(codegen_scope *s, mrb_code i, int operand_a, uint32_t pc, int val)
 {
     uint32_t pos;
+    uint16_t a = operand_S(operand_a);
 
     if (!no_peephole(s) && !val)
     {
@@ -630,14 +662,21 @@ static uint32_t genjmp2(codegen_scope *s, mrb_code i, uint16_t a, uint32_t pc, i
 #define genjmp2_0(s, i, a, val) genjmp2(s, i, a, JMPLINK_START, val)
 
 static mrb_bool get_int_operand(codegen_scope *s, struct mrb_insn_data *data, mrb_int *ns);
-static void gen_int(codegen_scope *s, uint16_t dst, mrb_int i);
+static void gen_int(codegen_scope *s, int dst, mrb_int i);
 
-static void gen_move(codegen_scope *s, uint16_t dst, uint16_t src, int nopeep)
+static void gen_move(codegen_scope *s, int operand_dst, int operand_src, int nopeep)
 {
+    uint16_t dst = operand_S(operand_dst);
+    uint16_t src = operand_S(operand_src);
+
     if (nopeep || no_peephole(s))
+    {
         goto normal;
+    }
     else if (dst == src)
+    {
         return;
+    }
     else
     {
         struct mrb_insn_data data = mrb_last_insn(s);
@@ -646,13 +685,19 @@ static void gen_move(codegen_scope *s, uint16_t dst, uint16_t src, int nopeep)
         {
         case OP_MOVE:
             if (dst == src)
+            {
                 return; /* remove useless MOVE */
+            }
             if (data.a == src)
             {
                 if (data.b == dst) /* skip swapping MOVE */
+                {
                     return;
+                }
                 if (data.a < s->nlocals)
+                {
                     goto normal;
+                }
                 rewind_pc(s);
                 s->lastpc = addr_pc(s, mrb_prev_pc(s, data.addr));
                 gen_move(s, dst, data.b, FALSE);
@@ -680,13 +725,17 @@ static void gen_move(codegen_scope *s, uint16_t dst, uint16_t src, int nopeep)
         case OP_LOADI_6:
         case OP_LOADI_7:
             if (data.a != src || data.a < s->nlocals)
+            {
                 goto normal;
+            }
             rewind_pc(s);
             genop_1(s, data.insn, dst);
             return;
         case OP_HASH:
             if (data.b != 0)
+            {
                 goto normal;
+            }
             /* fall through */
         case OP_LOADI8:
         case OP_LOADINEG:
@@ -703,19 +752,25 @@ static void gen_move(codegen_scope *s, uint16_t dst, uint16_t src, int nopeep)
         case OP_METHOD:
         case OP_BLKPUSH:
             if (data.a != src || data.a < s->nlocals)
+            {
                 goto normal;
+            }
             rewind_pc(s);
             genop_2(s, data.insn, dst, data.b);
             return;
         case OP_LOADI16:
             if (data.a != src || data.a < s->nlocals)
+            {
                 goto normal;
+            }
             rewind_pc(s);
             genop_2S(s, data.insn, dst, data.b);
             return;
         case OP_LOADI32:
             if (data.a != src || data.a < s->nlocals)
+            {
                 goto normal;
+            }
             else
             {
                 uint32_t i = (uint32_t)data.b << 16 | data.c;
@@ -725,35 +780,49 @@ static void gen_move(codegen_scope *s, uint16_t dst, uint16_t src, int nopeep)
             return;
         case OP_ARRAY:
             if (data.a != src || data.a < s->nlocals || data.a < dst)
+            {
                 goto normal;
+            }
             rewind_pc(s);
             if (data.b == 0 || dst == data.a)
+            {
                 genop_2(s, OP_ARRAY, dst, 0);
+            }
             else
-                genop_3(s, OP_ARRAY2, dst, data.a, data.b);
+            {
+                genop_3(s, OP_ARRAY2, dst, (int)data.a, data.b);
+            }
             return;
         case OP_ARRAY2:
             if (data.a != src || data.a < s->nlocals || data.a < dst)
+            {
                 goto normal;
+            }
             rewind_pc(s);
             genop_3(s, OP_ARRAY2, dst, data.b, data.c);
             return;
         case OP_AREF:
         case OP_GETUPVAR:
             if (data.a != src || data.a < s->nlocals)
+            {
                 goto normal;
+            }
             rewind_pc(s);
             genop_3(s, data.insn, dst, data.b, data.c);
             return;
         case OP_ADDI:
         case OP_SUBI:
             if (addr_pc(s, data.addr) == s->lastlabel || data.a != src || data.a < s->nlocals)
+            {
                 goto normal;
+            }
             else
             {
                 struct mrb_insn_data data0 = mrb_decode_insn(mrb_prev_pc(s, data.addr));
                 if (data0.insn != OP_MOVE || data0.a != data.a || data0.b != dst)
+                {
                     goto normal;
+                }
                 s->pc = addr_pc(s, data0.addr);
                 if (addr_pc(s, data0.addr) != s->lastlabel)
                 {
@@ -785,9 +854,10 @@ normal:
 
 static int search_upvar(codegen_scope *s, mrb_sym id, int *idx);
 
-static void gen_getupvar(codegen_scope *s, uint16_t dst, mrb_sym id)
+static void gen_getupvar(codegen_scope *s, int operand_dst, mrb_sym id)
 {
-    int idx;
+    uint16_t dst = operand_S(operand_dst);
+    int idx = 0;
     int lv = search_upvar(s, id, &idx);
 
     if (!no_peephole(s))
@@ -802,9 +872,10 @@ static void gen_getupvar(codegen_scope *s, uint16_t dst, mrb_sym id)
     genop_3(s, OP_GETUPVAR, dst, idx, lv);
 }
 
-static void gen_setupvar(codegen_scope *s, uint16_t dst, mrb_sym id)
+static void gen_setupvar(codegen_scope *s, int operand_dst, mrb_sym id)
 {
-    int idx;
+    uint16_t dst = operand_S(operand_dst);
+    int idx = 0;
     int lv = search_upvar(s, id, &idx);
 
     if (!no_peephole(s))
@@ -819,8 +890,10 @@ static void gen_setupvar(codegen_scope *s, uint16_t dst, mrb_sym id)
     genop_3(s, OP_SETUPVAR, dst, idx, lv);
 }
 
-static void gen_return(codegen_scope *s, uint8_t op, uint16_t src)
+static void gen_return(codegen_scope *s, uint8_t op, int operand_src)
 {
+    uint16_t src = operand_S(operand_src);
+
     if (no_peephole(s))
     {
         genop_1(s, op, src);
@@ -903,21 +976,25 @@ static int new_lit_str2(codegen_scope *s, const char *str1, mrb_int len1, const 
 static int find_pool_str(codegen_scope *s, const char *str1, mrb_int len1, const char *str2,
                          mrb_int len2);
 
-static void realloc_pool_str(codegen_scope *s, mrb_irep_pool *p, mrb_int len)
+/* Grows the pool entry's heap buffer to len bytes and returns it, for the caller to
+   fill. len is the combined length of two pool strings, so it is not negative. */
+static char *realloc_pool_str(codegen_scope *s, mrb_irep_pool *p, mrb_int len)
 {
     char *str;
+    mrb_assert(len >= 0);
     if ((p->tt & 3) == IREP_TT_SSTR)
     {
-        str = (char *)codegen_realloc(s, NULL, len + 1);
+        str = (char *)codegen_realloc(s, NULL, (size_t)len + 1);
     }
     else
     {
-        str = (char *)p->u.str;
-        str = (char *)codegen_realloc(s, str, len + 1);
+        str = p->u.str;
+        str = (char *)codegen_realloc(s, str, (size_t)len + 1);
     }
-    p->tt = len << 2 | IREP_TT_STR;
+    p->tt = (uint32_t)(len << 2) | IREP_TT_STR;
     str[len] = '\0';
-    p->u.str = (const char *)str;
+    p->u.str = str;
+    return str;
 }
 
 static void free_pool_str(codegen_scope *s, mrb_irep_pool *p)
@@ -944,9 +1021,13 @@ static void merge_op_string(codegen_scope *s, uint16_t dst, uint16_t b1, uint16_
         if (data.insn == OP_STRING)
         {
             if (data.b == b1)
+            {
                 used |= 1;
+            }
             if (data.b == b2)
+            {
                 used |= 2;
+            }
         }
         switch (i[0])
         {
@@ -970,7 +1051,7 @@ static void merge_op_string(codegen_scope *s, uint16_t dst, uint16_t b1, uint16_
     mrb_int len1 = p1->tt >> 2;
     mrb_int len2 = p2->tt >> 2;
     int off = find_pool_str(s, p1->u.str, len1, p2->u.str, len2);
-    ;
+    char *str = NULL;
 
     if (off < 0)
     {
@@ -980,8 +1061,8 @@ static void merge_op_string(codegen_scope *s, uint16_t dst, uint16_t b1, uint16_
         case 2: /* b2 is referenced */
             /* overwrite p1; free b2 if possible */
             off = b1;
-            realloc_pool_str(s, p1, len1 + len2);
-            memcpy((void *)(p1->u.str + len1), (void *)p2->u.str, len2);
+            str = realloc_pool_str(s, p1, len1 + len2);
+            memcpy(str + len1, p2->u.str, (size_t)len2);
             if (b1 != b2 && used == 0 && b2 + 1 == s->irep->plen)
             {
                 free_pool_str(s, p2);
@@ -990,9 +1071,9 @@ static void merge_op_string(codegen_scope *s, uint16_t dst, uint16_t b1, uint16_
         case 1: /* b1 is referenced */
             /* overwrite p2 */
             off = b2;
-            realloc_pool_str(s, p2, len1 + len2);
-            memmove((void *)(p2->u.str + len1), (void *)p2->u.str, len2);
-            memcpy((void *)p2->u.str, p1->u.str, len1);
+            str = realloc_pool_str(s, p2, len1 + len2);
+            memmove(str + len1, str, (size_t)len2);
+            memcpy(str, p1->u.str, (size_t)len1);
             break;
         case 3: /* both b1&b2 are referenced */
             /* create new pool */
@@ -1037,36 +1118,52 @@ static void gen_addsub(codegen_scope *s, uint8_t op, uint16_t dst)
         {
             /* OP_ADDI/OP_SUBI takes upto 8bits */
             if (n > UINT8_MAX || n < -UINT8_MAX)
+            {
                 goto normal;
+            }
             rewind_pc(s);
             if (n == 0)
+            {
                 return;
+            }
             if (n > 0)
             {
                 if (op == OP_ADD)
+                {
                     genop_2(s, OP_ADDI, dst, (uint16_t)n);
+                }
                 else
+                {
                     genop_2(s, OP_SUBI, dst, (uint16_t)n);
+                }
             }
             else
             { /* n < 0 */
                 n = -n;
                 if (op == OP_ADD)
+                {
                     genop_2(s, OP_SUBI, dst, (uint16_t)n);
+                }
                 else
+                {
                     genop_2(s, OP_ADDI, dst, (uint16_t)n);
+                }
             }
             return;
         }
         if (op == OP_ADD)
         {
             if (mrb_int_add_overflow(n0, n, &n))
+            {
                 goto normal;
+            }
         }
         else
         { /* OP_SUB */
             if (mrb_int_sub_overflow(n0, n, &n))
+            {
                 goto normal;
+            }
         }
         s->pc = addr_pc(s, data0.addr);
         gen_int(s, dst, n);
@@ -1098,14 +1195,20 @@ static void gen_muldiv(codegen_scope *s, uint8_t op, uint16_t dst)
         if (op == OP_MUL)
         {
             if (mrb_int_mul_overflow(n0, n, &n))
+            {
                 goto normal;
+            }
         }
         else
         { /* OP_DIV */
             if (n == 0)
+            {
                 goto normal;
+            }
             if (n0 == MRB_INT_MIN && n == -1)
+            {
                 goto normal;
+            }
             n = mrb_div_int(n0, n);
         }
         s->pc = addr_pc(s, data0.addr);
@@ -1113,12 +1216,12 @@ static void gen_muldiv(codegen_scope *s, uint8_t op, uint16_t dst)
     }
 }
 
-mrb_bool mrb_num_shift(mrb_state *mrb, mrb_int val, mrb_int width, mrb_int *num);
-
 static mrb_bool gen_binop(codegen_scope *s, mrb_sym op, uint16_t dst)
 {
     if (no_peephole(s))
+    {
         return FALSE;
+    }
     else if (op == MRB_OPSYM_2(s->mrb, aref))
     {
         genop_1(s, OP_GETIDX, dst);
@@ -1141,14 +1244,20 @@ static mrb_bool gen_binop(codegen_scope *s, mrb_sym op, uint16_t dst)
         if (op == MRB_OPSYM_2(s->mrb, lshift))
         {
             if (!mrb_num_shift(s->mrb, n0, n, &n))
+            {
                 return FALSE;
+            }
         }
         else if (op == MRB_OPSYM_2(s->mrb, rshift))
         {
             if (n == MRB_INT_MIN)
+            {
                 return FALSE;
+            }
             if (!mrb_num_shift(s->mrb, n0, -n, &n))
+            {
                 return FALSE;
+            }
         }
         else if (op == MRB_OPSYM_2(s->mrb, mod) && n != 0)
         {
@@ -1190,36 +1299,45 @@ static mrb_bool gen_binop(codegen_scope *s, mrb_sym op, uint16_t dst)
 
 static uint32_t dispatch(codegen_scope *s, uint32_t pos0)
 {
-    int32_t pos1;
+    uint32_t pos1;
     int32_t offset;
     int16_t newpos;
 
     if (pos0 == JMPLINK_START)
+    {
         return 0;
+    }
 
     pos1 = pos0 + 2;
-    offset = s->pc - pos1;
+    offset = (int32_t)(s->pc - pos1);
     if (offset > INT16_MAX)
     {
-        codegen_error(s, "too big jmp offset");
+        codegen_error(s); /* too big jmp offset */
     }
     s->lastlabel = s->pc;
     newpos = (int16_t)PEEK_S(s->iseq + pos0);
     emit_S(s, pos0, (uint16_t)offset);
     if (newpos == 0)
+    {
         return 0;
-    return pos1 + newpos;
+    }
+    /* newpos is a signed offset to the next jump of the chain, relative to pos1. */
+    return (uint32_t)((int64_t)pos1 + newpos);
 }
 
 static void dispatch_linked(codegen_scope *s, uint32_t pos)
 {
     if (pos == JMPLINK_START)
+    {
         return;
+    }
     for (;;)
     {
         pos = dispatch(s, pos);
         if (pos == 0)
+        {
             break;
+        }
     }
 }
 
@@ -1233,9 +1351,9 @@ static void push_n_(codegen_scope *s, int n)
 {
     if (s->sp + n >= 0xffff)
     {
-        codegen_error(s, "too complex expression");
+        codegen_error(s); /* too complex expression */
     }
-    s->sp += n;
+    s->sp = (uint16_t)(s->sp + n);
     nregs_update;
 }
 
@@ -1243,9 +1361,9 @@ static void pop_n_(codegen_scope *s, int n)
 {
     if ((int)s->sp - n < 0)
     {
-        codegen_error(s, "stack pointer underflow");
+        codegen_error(s); /* stack pointer underflow */
     }
-    s->sp -= n;
+    s->sp = (uint16_t)(s->sp - n);
 }
 
 #define push() push_n_(s, 1)
@@ -1271,20 +1389,24 @@ static int new_litbint(codegen_scope *s, const char *p, int base)
     size_t plen;
     mrb_irep_pool *pv;
 
-    plen = strlen(p);
+    plen = tb_str_length(p);
     if (plen > 255)
     {
-        codegen_error(s, "integer too big");
+        codegen_error(s); /* integer too big */
     }
     for (i = 0; i < s->irep->plen; i++)
     {
         size_t len;
         pv = &s->pool[i];
         if (pv->tt != IREP_TT_BIGINT)
+        {
             continue;
-        len = pv->u.str[0];
+        }
+        len = (size_t)pv->u.str[0];
         if (len == plen && pv->u.str[1] == base && memcmp(pv->u.str + 2, p, len) == 0)
+        {
             return i;
+        }
     }
 
     pv = lit_pool_extend(s);
@@ -1293,7 +1415,7 @@ static int new_litbint(codegen_scope *s, const char *p, int base)
     pv->tt = IREP_TT_BIGINT;
     buf = (char *)codegen_realloc(s, NULL, plen + 3);
     buf[0] = (char)plen;
-    buf[1] = base;
+    buf[1] = (char)base;
     memcpy(buf + 2, p, plen);
     buf[plen + 2] = '\0';
     pv->u.str = buf;
@@ -1308,17 +1430,25 @@ static int find_pool_str(codegen_scope *s, const char *str1, mrb_int len1, const
     mrb_int len = len1 + len2;
     int i;
 
+    /* Only a scope with a parent emits code; scope_add_irep() gives it its irep. */
+    TB_ASSERT(s->irep != NULL);
     for (i = 0; i < s->irep->plen; i++)
     {
         pool = &s->pool[i];
         if (pool->tt & IREP_TT_NFLAG)
+        {
             continue;
+        }
         mrb_int plen = pool->tt >> 2;
         if (len != plen)
+        {
             continue;
-        if (memcmp(pool->u.str, str1, len1) == 0 &&
-            (len2 == 0 || memcmp(pool->u.str + len1, str2, len2) == 0))
+        }
+        if (memcmp(pool->u.str, str1, (size_t)len1) == 0 &&
+            (len2 == 0 || memcmp(pool->u.str + len1, str2, (size_t)len2) == 0))
+        {
             return i;
+        }
     }
     return -1;
 }
@@ -1329,25 +1459,23 @@ static int new_lit_str2(codegen_scope *s, const char *str1, mrb_int len1, const 
     int i = find_pool_str(s, str1, len1, str2, len2);
 
     if (i >= 0)
+    {
         return i;
+    }
     i = s->irep->plen;
 
     mrb_irep_pool *pool = lit_pool_extend(s);
     mrb_int len = len1 + len2;
 
-    if (mrb_ro_data_p(str1) && !str2)
-    {
-        pool->tt = (uint32_t)(len << 2) | IREP_TT_SSTR;
-        pool->u.str = str1;
-    }
-    else
     {
         char *p;
         pool->tt = (uint32_t)(len << 2) | IREP_TT_STR;
-        p = (char *)codegen_realloc(s, NULL, len + 1);
-        memcpy(p, str1, len1);
+        p = (char *)codegen_realloc(s, NULL, (size_t)len + 1);
+        memcpy(p, str1, (size_t)len1);
         if (str2)
-            memcpy(p + len1, str2, len2);
+        {
+            memcpy(p + len1, str2, (size_t)len2);
+        }
         p[len] = '\0';
         pool->u.str = p;
     }
@@ -1362,7 +1490,7 @@ static int new_lit_str(codegen_scope *s, const char *str, mrb_int len)
 
 static int new_lit_cstr(codegen_scope *s, const char *str)
 {
-    return new_lit_str(s, str, (mrb_int)strlen(str));
+    return new_lit_str(s, str, (mrb_int)tb_str_length(str));
 }
 
 static int new_lit_int(codegen_scope *s, mrb_int num)
@@ -1370,19 +1498,25 @@ static int new_lit_int(codegen_scope *s, mrb_int num)
     int i;
     mrb_irep_pool *pool;
 
+    /* Only a scope with a parent emits code; scope_add_irep() gives it its irep. */
+    TB_ASSERT(s->irep != NULL);
     for (i = 0; i < s->irep->plen; i++)
     {
         pool = &s->pool[i];
         if (pool->tt == IREP_TT_INT32)
         {
             if (num == pool->u.i32)
+            {
                 return i;
+            }
         }
 #ifdef MRB_64BIT
         else if (pool->tt == IREP_TT_INT64)
         {
             if (num == pool->u.i64)
+            {
                 return i;
+            }
         }
         continue;
 #endif
@@ -1401,21 +1535,26 @@ static int new_lit_int(codegen_scope *s, mrb_int num)
     return i;
 }
 
-#ifndef MRB_NO_FLOAT
 static int new_lit_float(codegen_scope *s, mrb_float num)
 {
     int i;
     mrb_irep_pool *pool;
 
+    /* Only a scope with a parent emits code; scope_add_irep() gives it its irep. */
+    TB_ASSERT(s->irep != NULL);
     for (i = 0; i < s->irep->plen; i++)
     {
         mrb_float f;
         pool = &s->pool[i];
         if (pool->tt != IREP_TT_FLOAT)
+        {
             continue;
+        }
         f = pool->u.f;
         if (f == num && !signbit(f) == !signbit(num))
+        {
             return i;
+        }
     }
 
     pool = lit_pool_extend(s);
@@ -1425,7 +1564,6 @@ static int new_lit_float(codegen_scope *s, mrb_float num)
 
     return i;
 }
-#endif
 
 static int new_sym(codegen_scope *s, mrb_sym sym)
 {
@@ -1437,14 +1575,16 @@ static int new_sym(codegen_scope *s, mrb_sym sym)
     for (i = 0; i < len; i++)
     {
         if (s->syms[i] == sym)
+        {
             return i;
+        }
     }
     if (s->irep->slen >= s->scapa)
     {
         s->scapa *= 2;
         if (s->scapa > 0xffff)
         {
-            codegen_error(s, "too many symbols");
+            codegen_error(s); /* too many symbols */
         }
         s->syms = (mrb_sym *)codegen_realloc(s, s->syms, sizeof(mrb_sym) * s->scapa);
     }
@@ -1452,8 +1592,9 @@ static int new_sym(codegen_scope *s, mrb_sym sym)
     return s->irep->slen++;
 }
 
-static void gen_setxv(codegen_scope *s, uint8_t op, uint16_t dst, mrb_sym sym, int val)
+static void gen_setxv(codegen_scope *s, uint8_t op, int operand_dst, mrb_sym sym, int val)
 {
+    uint16_t dst = operand_S(operand_dst);
     int idx = new_sym(s, sym);
     if (!val && !no_peephole(s))
     {
@@ -1467,29 +1608,49 @@ static void gen_setxv(codegen_scope *s, uint8_t op, uint16_t dst, mrb_sym sym, i
     genop_2(s, op, dst, idx);
 }
 
-static void gen_int(codegen_scope *s, uint16_t dst, mrb_int i)
+static void gen_int(codegen_scope *s, int operand_dst, mrb_int i)
 {
+    uint16_t dst = operand_S(operand_dst);
+
     if (i < 0)
     {
         if (i == -1)
+        {
             genop_1(s, OP_LOADI__1, dst);
+        }
         else if (i >= -0xff)
+        {
             genop_2(s, OP_LOADINEG, dst, (uint16_t)-i);
+        }
         else if (i >= INT16_MIN)
+        {
             genop_2S(s, OP_LOADI16, dst, (uint16_t)i);
+        }
         else if (i >= INT32_MIN)
+        {
             genop_2SS(s, OP_LOADI32, dst, (uint32_t)i);
+        }
         else
+        {
             goto int_lit;
+        }
     }
     else if (i < 8)
+    {
         genop_1(s, OP_LOADI_0 + (uint8_t)i, dst);
+    }
     else if (i <= 0xff)
+    {
         genop_2(s, OP_LOADI8, dst, (uint16_t)i);
+    }
     else if (i <= INT16_MAX)
+    {
         genop_2S(s, OP_LOADI16, dst, (uint16_t)i);
+    }
     else if (i <= INT32_MAX)
+    {
         genop_2SS(s, OP_LOADI32, dst, (uint32_t)i);
+    }
     else
     {
     int_lit:
@@ -1500,12 +1661,16 @@ static void gen_int(codegen_scope *s, uint16_t dst, mrb_int i)
 static mrb_bool gen_uniop(codegen_scope *s, mrb_sym sym, uint16_t dst)
 {
     if (no_peephole(s))
+    {
         return FALSE;
+    }
     struct mrb_insn_data data = mrb_last_insn(s);
     mrb_int n;
 
     if (!get_int_operand(s, &data, &n))
+    {
         return FALSE;
+    }
     if (sym == MRB_OPSYM_2(s->mrb, plus))
     {
         /* unary plus does nothing */
@@ -1513,7 +1678,9 @@ static mrb_bool gen_uniop(codegen_scope *s, mrb_sym sym, uint16_t dst)
     else if (sym == MRB_OPSYM_2(s->mrb, minus))
     {
         if (n == MRB_INT_MIN)
+        {
             return FALSE;
+        }
         n = -n;
     }
     else if (sym == MRB_OPSYM_2(s->mrb, neg))
@@ -1555,7 +1722,9 @@ static int lv_idx(codegen_scope *s, mrb_sym id)
     while (lv)
     {
         if (lv_name(lv) == id)
+        {
             return n;
+        }
         n++;
         lv = lv->cdr;
     }
@@ -1564,7 +1733,7 @@ static int lv_idx(codegen_scope *s, mrb_sym id)
 
 static int search_upvar(codegen_scope *s, mrb_sym id, int *idx)
 {
-    const struct RProc *u;
+    struct RProc *u;
     int lv = 0;
     codegen_scope *up = s->prev;
 
@@ -1580,11 +1749,13 @@ static int search_upvar(codegen_scope *s, mrb_sym id, int *idx)
     }
 
     if (lv < 1)
+    {
         lv = 1;
+    }
     u = s->parser->upper;
     while (u && !MRB_PROC_CFUNC_P(u))
     {
-        const struct mrb_irep *ir = u->body.irep;
+        struct mrb_irep *ir = u->body.irep;
         uint_fast16_t n = ir->nlocals;
         int i;
 
@@ -1601,26 +1772,28 @@ static int search_upvar(codegen_scope *s, mrb_sym id, int *idx)
             }
         }
         if (MRB_PROC_SCOPE_P(u))
+        {
             break;
+        }
         u = u->upper;
         lv++;
     }
 
     if (id == MRB_OPSYM_2(s->mrb, and))
     {
-        codegen_error(s, "No anonymous block parameter");
+        codegen_error(s); /* No anonymous block parameter */
     }
     else if (id == MRB_OPSYM_2(s->mrb, mul))
     {
-        codegen_error(s, "No anonymous rest parameter");
+        codegen_error(s); /* No anonymous rest parameter */
     }
     else if (id == MRB_OPSYM_2(s->mrb, pow))
     {
-        codegen_error(s, "No anonymous keyword rest parameter");
+        codegen_error(s); /* No anonymous keyword rest parameter */
     }
     else
     {
-        codegen_error(s, "Can't find local variables");
+        codegen_error(s); /* Can't find local variables */
     }
     return -1; /* not reached */
 }
@@ -1718,14 +1891,15 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
 
         if (ma > 0x1f || oa > 0x1f || pa > 0x1f || ka > 0x1f)
         {
-            codegen_error(s, "too many formal arguments");
+            codegen_error(s); /* too many formal arguments */
         }
         /* (23bits = 5:5:1:5:5:1:1) */
         a = MRB_ARGS_REQ(ma) | MRB_ARGS_OPT(oa) | (ra ? MRB_ARGS_REST() : 0) | MRB_ARGS_POST(pa) |
             MRB_ARGS_KEY(ka, kd) | (ba ? MRB_ARGS_BLOCK() : 0);
         genop_W(s, OP_ENTER, a);
         /* (12bits = 5:1:5:1) */
-        s->ainfo = (((ma + oa) & 0x3f) << 7) | ((ra & 0x1) << 6) | ((pa & 0x1f) << 1) | (ka || kd);
+        s->ainfo = (uint16_t)((((ma + oa) & 0x3f) << 7) | ((ra & 0x1) << 6) | ((pa & 0x1f) << 1) |
+                              (ka || kd));
         /* generate jump table for optional arguments initializer */
         pos = new_label(s);
         for (i = 0; i < oa; i++)
@@ -1744,7 +1918,7 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
             int idx;
             mrb_sym id = nsym(opt->car->car);
 
-            dispatch(s, pos + i * 3 + 1);
+            dispatch(s, pos + (uint32_t)i * 3 + 1);
             codegen(s, opt->car->cdr, VAL);
             pop();
             idx = lv_idx(s, id);
@@ -1761,7 +1935,7 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
         }
         if (oa > 0)
         {
-            dispatch(s, pos + i * 3 + 1);
+            dispatch(s, pos + (uint32_t)i * 3 + 1);
         }
 
         /* keyword arguments */
@@ -1779,7 +1953,8 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
 
             while (kwds)
             {
-                int jmpif_key_p, jmp_def_set = -1;
+                uint32_t jmpif_key_p = JMPLINK_START;
+                uint32_t jmp_def_set = JMPLINK_START;
                 node *kwd = kwds->car, *def_arg = kwd->cdr->cdr->car;
                 mrb_sym kwd_sym = nsym(kwd->cdr->car);
 
@@ -1805,7 +1980,7 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
                     dispatch(s, jmpif_key_p);
                 }
                 genop_2(s, OP_KARG, lv_idx(s, kwd_sym), new_sym(s, kwd_sym));
-                if (jmp_def_set != -1)
+                if (jmp_def_set != JMPLINK_START)
                 {
                     dispatch(s, jmp_def_set);
                 }
@@ -1820,11 +1995,11 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
             if (ba)
             {
                 mrb_sym bparam = nsym(tail->cdr->cdr->cdr->car);
-                pos = ma + oa + ra + pa + (ka || kd);
+                int bpos = ma + oa + ra + pa + (ka || kd);
                 if (bparam)
                 {
                     int idx = lv_idx(s, bparam);
-                    genop_2(s, OP_MOVE, idx, pos + 1);
+                    genop_2(s, OP_MOVE, idx, bpos + 1);
                 }
             }
         }
@@ -1833,30 +2008,30 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
         if (margs)
         {
             node *n = margs;
+            int apos = 1;
 
-            pos = 1;
             while (n)
             {
                 if (nint(n->car->car) == NODE_MASGN)
                 {
-                    gen_massignment(s, n->car->cdr->car, pos, NOVAL);
+                    gen_massignment(s, n->car->cdr->car, apos, NOVAL);
                 }
-                pos++;
+                apos++;
                 n = n->cdr;
             }
         }
         if (pargs)
         {
             node *n = pargs;
+            int apos = ma + oa + ra + 1;
 
-            pos = ma + oa + ra + 1;
             while (n)
             {
                 if (nint(n->car->car) == NODE_MASGN)
                 {
-                    gen_massignment(s, n->car->cdr->car, pos, NOVAL);
+                    gen_massignment(s, n->car->cdr->car, apos, NOVAL);
                 }
-                pos++;
+                apos++;
                 n = n->cdr;
             }
         }
@@ -1876,7 +2051,7 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
     return parent->irep->rlen - 1;
 }
 
-static int scope_body(codegen_scope *s, node *tree, int val)
+static int scope_body(codegen_scope *s, node *tree)
 {
     codegen_scope *scope = scope_new(s->mrb, s, tree->car);
 
@@ -1900,7 +2075,9 @@ static mrb_bool nosplat(node *t)
     while (t)
     {
         if (nint(t->car->car) == NODE_SPLAT)
+        {
             return FALSE;
+        }
         t = t->cdr;
     }
     return TRUE;
@@ -1921,7 +2098,7 @@ static mrb_sym attrsym(codegen_scope *s, mrb_sym a)
     name2[len] = '=';
     name2[len + 1] = '\0';
 
-    return mrb_intern(s->mrb, name2, len + 1);
+    return mrb_intern(s->mrb, name2, (size_t)len + 1);
 }
 
 #define CALL_MAXARGS 15
@@ -1935,9 +2112,13 @@ static int gen_values(codegen_scope *s, node *t, int val, int limit)
     int slimit = GEN_VAL_STACK_MAX;
 
     if (limit == 0)
+    {
         limit = GEN_LIT_ARY_MAX;
+    }
     if (cursp() >= slimit)
+    {
         slimit = INT16_MAX;
+    }
 
     if (!val)
     {
@@ -2016,7 +2197,9 @@ static int gen_hash(codegen_scope *s, node *tree, int val, int limit)
 {
     int slimit = GEN_VAL_STACK_MAX;
     if (cursp() >= GEN_LIT_ARY_MAX)
+    {
         slimit = INT16_MAX;
+    }
     int len = 0;
     mrb_bool update = FALSE;
     mrb_bool first = TRUE;
@@ -2104,33 +2287,57 @@ static int gen_hash(codegen_scope *s, node *tree, int val, int limit)
 static void gen_call(codegen_scope *s, node *tree, int val, int safe)
 {
     mrb_sym sym = nsym(tree->cdr->car);
-    int skip = 0, n = 0, nk = 0, noop = no_optimize(s), noself = 0, blk = 0, sp_save = cursp();
+    int n = 0, nk = 0, noop = no_optimize(s), noself = 0, blk = 0;
+    uint32_t skip = 0;
+    uint16_t sp_save = cursp();
     enum mrb_insn opt_op = OP_NOP;
 
     if (!noop)
     {
         if (sym == MRB_OPSYM_2(s->mrb, add))
+        {
             opt_op = OP_ADD;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, sub))
+        {
             opt_op = OP_SUB;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, mul))
+        {
             opt_op = OP_MUL;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, div))
+        {
             opt_op = OP_DIV;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, lt))
+        {
             opt_op = OP_LT;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, le))
+        {
             opt_op = OP_LE;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, gt))
+        {
             opt_op = OP_GT;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, ge))
+        {
             opt_op = OP_GE;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, eq))
+        {
             opt_op = OP_EQ;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, aref))
+        {
             opt_op = OP_GETIDX;
+        }
         else if (sym == MRB_OPSYM_2(s->mrb, aset))
+        {
             opt_op = OP_SETIDX;
+        }
     }
     if (!tree->car || (opt_op == OP_NOP && nint(tree->car->car) == NODE_SELF))
     {
@@ -2165,7 +2372,9 @@ static void gen_call(codegen_scope *s, node *tree, int val, int safe)
             noop = 1;
             nk = gen_hash(s, tree->cdr->car->cdr, VAL, 14);
             if (nk < 0)
+            {
                 nk = 15;
+            }
         }
     }
     if (tree && tree->cdr && tree->cdr->cdr)
@@ -2275,11 +2484,11 @@ static void gen_assignment(codegen_scope *s, node *tree, node *rhs, int sp, int 
 
     case NODE_NVAR:
         /* never happens; should have already checked in the parser */
-        codegen_error(s, "Can't assign to numbered parameter");
+        codegen_error(s); /* Can't assign to numbered parameter */
         break;
 
     default:
-        codegen_error(s, "unknown lhs");
+        codegen_error(s); /* unknown lhs */
         break;
     }
 
@@ -2345,7 +2554,10 @@ static void gen_assignment(codegen_scope *s, node *tree, node *rhs, int sp, int 
 
     case NODE_CALL:
     case NODE_SCALL: {
-        int noself = 0, safe = (type == NODE_SCALL), skip = 0, top, call, n = 0;
+        int noself = 0, safe = (type == NODE_SCALL), n = 0;
+        uint32_t skip = 0;
+        uint16_t top = 0;
+        uint16_t call = 0;
         mrb_sym mid = nsym(tree->cdr->car);
 
         top = cursp();
@@ -2464,11 +2676,13 @@ static void gen_assignment(codegen_scope *s, node *tree, node *rhs, int sp, int 
         break;
 
     default:
-        codegen_error(s, "unknown lhs");
+        codegen_error(s); /* unknown lhs */
         break;
     }
     if (val)
+    {
         push();
+    }
 }
 
 static void gen_massignment(codegen_scope *s, node *tree, int rhs, int val)
@@ -2540,7 +2754,7 @@ static void gen_intern(codegen_scope *s)
         if (data.insn == OP_STRING && data.a == cursp())
         {
             rewind_pc(s);
-            genop_2(s, OP_SYMBOL, data.a, data.b);
+            genop_2(s, OP_SYMBOL, (int)data.a, data.b);
             push();
             return;
         }
@@ -2561,7 +2775,9 @@ static void gen_literal_array(codegen_scope *s, node *tree, mrb_bool sym, int va
             {
             case NODE_STR:
                 if ((tree->cdr == NULL) && (nint(tree->car->cdr->cdr) == 0))
+                {
                     break;
+                }
                 /* fall through */
             case NODE_BEGIN:
                 codegen(s, tree->car, VAL);
@@ -2574,7 +2790,9 @@ static void gen_literal_array(codegen_scope *s, node *tree, mrb_bool sym, int va
                     j = 0;
                     i++;
                     if (sym)
+                    {
                         gen_intern(s);
+                    }
                 }
                 break;
             }
@@ -2608,7 +2826,9 @@ static void gen_literal_array(codegen_scope *s, node *tree, mrb_bool sym, int va
         {
             i++;
             if (sym)
+            {
                 gen_intern(s);
+            }
         }
         pop_n(i);
         if (gen)
@@ -2646,12 +2866,14 @@ static void raise_error(codegen_scope *s, const char *msg)
 
 static mrb_int readint(codegen_scope *s, const char *p, int base, mrb_bool neg, mrb_bool *overflow)
 {
-    const char *e = p + strlen(p);
+    const char *e = p + tb_str_length(p);
     mrb_int result = 0;
 
     mrb_assert(base >= 2 && base <= 16);
     if (*p == '+')
+    {
         p++;
+    }
     while (p < e)
     {
         int n;
@@ -2689,7 +2911,7 @@ static mrb_int readint(codegen_scope *s, const char *p, int base, mrb_bool neg, 
             n = c - 'A' + 10;
             break;
         default:
-            codegen_error(s, "malformed readint input");
+            codegen_error(s); /* malformed readint input */
             *overflow = TRUE;
             /* not reached */
             return result;
@@ -2700,20 +2922,24 @@ static mrb_int readint(codegen_scope *s, const char *p, int base, mrb_bool neg, 
             *overflow = TRUE;
             return 0;
         }
-        mrb_uint tmp = ((mrb_uint)result) + n;
+        mrb_uint tmp = ((mrb_uint)result) + (mrb_uint)n;
         if (neg && tmp == (mrb_uint)MRB_INT_MAX + 1)
         {
             *overflow = FALSE;
             return MRB_INT_MIN;
         }
         if (tmp > MRB_INT_MAX)
+        {
             goto overflow;
+        }
         result = (mrb_int)tmp;
         p++;
     }
     *overflow = FALSE;
     if (neg)
+    {
         return -result;
+    }
     return result;
 }
 
@@ -2794,7 +3020,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
     s->rlev++;
     if (s->rlev > MRB_CODEGEN_LEVEL_MAX)
     {
-        codegen_error(s, "too complex expression");
+        codegen_error(s); /* too complex expression */
     }
     if (s->irep && s->filename_index != tree->filename_index)
     {
@@ -2827,13 +3053,17 @@ static void codegen(codegen_scope *s, node *tree, int val)
         break;
 
     case NODE_RESCUE: {
-        int noexc;
+        uint32_t noexc;
         uint32_t exend, pos1, pos2, tmp;
         struct loopinfo *lp;
-        int catch_entry, begin, end;
+        int catch_entry;
+        uint32_t begin = 0;
+        uint32_t end = 0;
 
         if (tree->car == NULL)
+        {
             goto exit;
+        }
         lp = loop_push(s, LOOP_BEGIN);
         lp->pc0 = new_label(s);
         catch_entry = catch_handler_new(s);
@@ -2906,7 +3136,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 {
                     codegen(s, n3->cdr->cdr->car, val);
                     if (val)
+                    {
                         pop();
+                    }
                 }
                 tmp = genjmp(s, OP_JMP, exend);
                 exend = tmp;
@@ -2936,10 +3168,14 @@ static void codegen(codegen_scope *s, node *tree, int val)
     break;
 
     case NODE_ENSURE:
-        if (!tree->cdr || !tree->cdr->cdr ||
-            (nint(tree->cdr->cdr->car) == NODE_BEGIN && tree->cdr->cdr->cdr))
+        /* new_ensure() makes (body . (nil . ensure_body)), so the cdr is never NULL. */
+        TB_ASSERT(tree->cdr != NULL);
+        if (!tree->cdr->cdr || (nint(tree->cdr->cdr->car) == NODE_BEGIN && tree->cdr->cdr->cdr))
         {
-            int catch_entry, begin, end, target;
+            int catch_entry;
+            uint32_t begin = 0;
+            uint32_t end = 0;
+            uint32_t target = 0;
             int idx;
 
             catch_entry = catch_handler_new(s);
@@ -3032,7 +3268,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
             }
             codegen(s, tree->cdr->car, val);
             if (val)
+            {
                 pop();
+            }
             if (elsepart || val)
             {
                 pos2 = genjmp_0(s, OP_JMP);
@@ -3142,7 +3380,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         struct loopinfo *lp = loop_push(s, LOOP_NORMAL);
 
         if (!val)
+        {
             lp->reg = -1;
+        }
         lp->pc0 = new_label(s);
         codegen(s, tree->car, VAL);
         pop();
@@ -3166,7 +3406,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
     case NODE_FOR:
         for_body(s, tree);
         if (val)
+        {
             push();
+        }
         break;
 
     case NODE_CASE: {
@@ -3220,7 +3462,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
             }
             codegen(s, tree->car->cdr, val);
             if (val)
+            {
                 pop();
+            }
             tmp = genjmp(s, OP_JMP, pos3);
             pos3 = tmp;
             dispatch(s, pos1);
@@ -3228,12 +3472,16 @@ static void codegen(codegen_scope *s, node *tree, int val)
         }
         if (val)
         {
-            uint32_t pos = cursp();
+            uint16_t pos = cursp();
             genop_1(s, OP_LOADNIL, cursp());
             if (pos3 != JMPLINK_START)
+            {
                 dispatch_linked(s, pos3);
+            }
             if (head)
+            {
                 pop();
+            }
             if (cursp() != pos)
             {
                 gen_move(s, cursp(), pos, 0);
@@ -3255,7 +3503,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
     break;
 
     case NODE_SCOPE:
-        scope_body(s, tree, NOVAL);
+        scope_body(s, tree);
         break;
 
     case NODE_CALL:
@@ -3297,7 +3545,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         pop();
         genop_2(s, OP_GETMCNST, cursp(), sym);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -3307,7 +3557,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         genop_1(s, OP_OCLASS, cursp());
         genop_2(s, OP_GETMCNST, cursp(), sym);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -3460,8 +3712,11 @@ static void codegen(codegen_scope *s, node *tree, int val)
         if ((len == 2 && name[0] == '|' && name[1] == '|') &&
             (nint(tree->car->car) == NODE_CONST || nint(tree->car->car) == NODE_CVAR))
         {
-            int catch_entry, begin, end;
-            int noexc, exc;
+            int catch_entry;
+            uint32_t begin = 0;
+            uint32_t end = 0;
+            uint32_t noexc;
+            int exc;
             struct loopinfo *lp;
 
             lp = loop_push(s, LOOP_BEGIN);
@@ -3649,7 +3904,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
             lv++;
             s2 = s2->prev;
             if (!s2)
+            {
                 break;
+            }
         }
         if (tree)
         {
@@ -3674,7 +3931,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
                     nk = 15;
                 }
                 else
+                {
                     st += nk * 2;
+                }
                 n |= nk << 4;
             }
             /* block arguments */
@@ -3683,7 +3942,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 codegen(s, tree->cdr->cdr, VAL);
             }
             else if (s2)
+            {
                 gen_blkmove(s, s2->ainfo, lv);
+            }
             else
             {
                 genop_1(s, OP_LOADNIL, cursp());
@@ -3693,7 +3954,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         else
         {
             if (s2)
+            {
                 gen_blkmove(s, s2->ainfo, lv);
+            }
             else
             {
                 genop_1(s, OP_LOADNIL, cursp());
@@ -3704,7 +3967,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         pop_n(st + 1);
         genop_2(s, OP_SUPER, cursp(), n);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -3713,7 +3978,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
         int lv = 0;
         uint16_t ainfo = 0;
         int n = CALL_MAXARGS;
-        int sp = cursp();
+        uint16_t sp = cursp();
 
         push(); /* room for receiver */
         while (!s2->mscope)
@@ -3721,17 +3986,22 @@ static void codegen(codegen_scope *s, node *tree, int val)
             lv++;
             s2 = s2->prev;
             if (!s2)
+            {
                 break;
+            }
         }
         if (s2 && s2->ainfo > 0)
         {
             ainfo = s2->ainfo;
         }
         if (lv > 0xf)
-            codegen_error(s, "too deep nesting");
+        {
+            codegen_error(s); /* too deep nesting */
+        }
         if (ainfo > 0)
         {
-            genop_2S(s, OP_ARGARY, cursp(), (ainfo << 4) | (lv & 0xf));
+            /* The operand keeps the low 16 bits, which is what the VM reads. */
+            genop_2S(s, OP_ARGARY, cursp(), (uint16_t)((ainfo << 4) | (lv & 0xf)));
             push();
             push();
             push(); /* ARGARY pushes 3 values at most */
@@ -3771,7 +4041,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         s->sp = sp;
         genop_2(s, OP_SUPER, cursp(), n);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -3793,7 +4065,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
             gen_return(s, OP_RETURN, cursp());
         }
         if (val)
+        {
             push();
+        }
         break;
 
     case NODE_YIELD: {
@@ -3806,16 +4080,22 @@ static void codegen(codegen_scope *s, node *tree, int val)
             lv++;
             s2 = s2->prev;
             if (!s2)
+            {
                 break;
+            }
         }
         if (s2)
         {
             ainfo = (int)s2->ainfo;
         }
         if (ainfo < 0)
-            codegen_error(s, "invalid yield (SyntaxError)");
+        {
+            codegen_error(s); /* invalid yield (SyntaxError) */
+        }
         if (lv > 0xf)
-            codegen_error(s, "too deep nesting");
+        {
+            codegen_error(s); /* too deep nesting */
+        }
         push();
         if (tree)
         {
@@ -3841,19 +4121,26 @@ static void codegen(codegen_scope *s, node *tree, int val)
         push();
         pop(); /* space for a block */
         pop_n(n + (nk == 15 ? 1 : nk * 2) + 1);
-        genop_2S(s, OP_BLKPUSH, cursp(), (ainfo << 4) | (lv & 0xf));
+        /* The operand keeps the low 16 bits, which is what the VM reads. */
+        genop_2S(s, OP_BLKPUSH, cursp(), (uint16_t)((ainfo << 4) | (lv & 0xf)));
         if (sendv)
+        {
             n = CALL_MAXARGS;
+        }
         genop_3(s, OP_SEND, cursp(), new_sym(s, MRB_SYM_2(s->mrb, call)), n | (nk << 4));
         if (val)
+        {
             push();
+        }
     }
     break;
 
     case NODE_BREAK:
         loop_break(s, tree);
         if (val)
+        {
             push();
+        }
         break;
 
     case NODE_NEXT:
@@ -3880,7 +4167,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
             gen_return(s, OP_RETURN, cursp());
         }
         if (val)
+        {
             push();
+        }
         break;
 
     case NODE_REDO:
@@ -3898,7 +4187,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
             }
         }
         if (val)
+        {
             push();
+        }
         break;
 
     case NODE_RETRY: {
@@ -3918,7 +4209,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
             genjmp(s, OP_JMPUW, lp->pc0);
         }
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -3955,7 +4248,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
 
         genop_2(s, OP_GETGV, cursp(), sym);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -3964,7 +4259,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
 
         genop_2(s, OP_GETIV, cursp(), sym);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -3973,7 +4270,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
 
         genop_2(s, OP_GETCV, cursp(), sym);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -3982,7 +4281,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
 
         genop_2(s, OP_GETCONST, cursp(), sym);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -4029,7 +4330,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 gen_move(s, cursp(), idx, val);
             }
             if (val)
+            {
                 push();
+            }
         }
         else
         {
@@ -4059,7 +4362,6 @@ static void codegen(codegen_scope *s, node *tree, int val)
         }
         break;
 
-#ifndef MRB_NO_FLOAT
     case NODE_FLOAT:
         if (val)
         {
@@ -4072,13 +4374,11 @@ static void codegen(codegen_scope *s, node *tree, int val)
             push();
         }
         break;
-#endif
 
     case NODE_NEGATE: {
         nt = nint(tree->car);
         switch (nt)
         {
-#ifndef MRB_NO_FLOAT
         case NODE_FLOAT:
             if (val)
             {
@@ -4091,7 +4391,6 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 push();
             }
             break;
-#endif
 
         case NODE_INT:
             if (val)
@@ -4127,7 +4426,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 genop_3(s, OP_SEND, cursp(), new_sym(s, minus), 0);
             }
             if (val)
+            {
                 push();
+            }
             break;
         }
     }
@@ -4196,7 +4497,6 @@ static void codegen(codegen_scope *s, node *tree, int val)
 
     case NODE_DXSTR: {
         node *n;
-        int sym = new_sym(s, MRB_SYM_2(s->mrb, Kernel));
 
         push();
         codegen(s, tree->car, VAL);
@@ -4217,10 +4517,12 @@ static void codegen(codegen_scope *s, node *tree, int val)
         }
         push(); /* for block */
         pop_n(3);
-        sym = new_sym(s, MRB_OPSYM_2(s->mrb, tick)); /* ` */
+        int sym = new_sym(s, MRB_OPSYM_2(s->mrb, tick)); /* ` */
         genop_3(s, OP_SSEND, cursp(), sym, 1);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -4239,7 +4541,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         sym = new_sym(s, MRB_OPSYM_2(s->mrb, tick)); /* ` */
         genop_3(s, OP_SEND, cursp(), sym, 1);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -4476,7 +4780,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
         }
         else
         {
-            idx = scope_body(s, body, val);
+            idx = scope_body(s, body);
             genop_2(s, OP_EXEC, cursp(), idx);
         }
         if (val)
@@ -4512,7 +4816,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
         }
         else
         {
-            idx = scope_body(s, tree->cdr->car, val);
+            idx = scope_body(s, tree->cdr->car);
             genop_2(s, OP_EXEC, cursp(), idx);
         }
         if (val)
@@ -4534,7 +4838,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
         }
         else
         {
-            idx = scope_body(s, tree->cdr->car, val);
+            idx = scope_body(s, tree->cdr->car);
             genop_2(s, OP_EXEC, cursp(), idx);
         }
         if (val)
@@ -4556,7 +4860,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         pop();
         genop_2(s, OP_DEF, cursp(), sym);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -4575,7 +4881,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         pop();
         genop_2(s, OP_DEF, cursp(), sym);
         if (val)
+        {
             push();
+        }
     }
     break;
 
@@ -4605,7 +4913,7 @@ static void scope_add_irep(codegen_scope *s)
     {
         if (prev->irep->rlen == UINT16_MAX)
         {
-            codegen_error(s, "too many nested blocks/methods");
+            codegen_error(s); /* too many nested blocks/methods */
         }
         s->irep = irep = mrb_add_irep(s->mrb);
         if (prev->irep->rlen == prev->rcapa)
@@ -4627,15 +4935,20 @@ static codegen_scope *scope_new(mrb_state *mrb, codegen_scope *prev, node *nlv)
 
     if (!s)
     {
+        mrb_mempool_close(pool);
         if (prev)
-            codegen_error(prev, "unexpected scope");
+        {
+            codegen_error(prev); /* unexpected scope */
+        }
         return NULL;
     }
     *s = codegen_scope_zero;
     s->mrb = mrb;
     s->mpool = pool;
     if (!prev)
+    {
         return s;
+    }
     s->prev = prev;
     s->ainfo = 0;
     s->mscope = 0;
@@ -4655,7 +4968,8 @@ static codegen_scope *scope_new(mrb_state *mrb, codegen_scope *prev, node *nlv)
     s->syms = (mrb_sym *)mrb_malloc(mrb, sizeof(mrb_sym) * s->scapa);
 
     s->lv = nlv;
-    s->sp += node_len(nlv) + 1; /* add self */
+    /* scope_finish() rejects more than 0xff locals */
+    s->sp = (uint16_t)(s->sp + node_len(nlv) + 1); /* add self */
     s->nlocals = s->sp;
     if (nlv)
     {
@@ -4704,18 +5018,19 @@ static void scope_finish(codegen_scope *s)
 
     if (s->nlocals > 0xff)
     {
-        codegen_error(s, "too many local variables");
+        codegen_error(s); /* too many local variables */
     }
     irep->flags = 0;
     if (s->iseq)
     {
         size_t catchsize = sizeof(struct mrb_irep_catch_handler) * irep->clen;
-        irep->iseq =
-            (const mrb_code *)codegen_realloc(s, s->iseq, sizeof(mrb_code) * s->pc + catchsize);
+        mrb_code *iseq =
+            (mrb_code *)codegen_realloc(s, s->iseq, sizeof(mrb_code) * s->pc + catchsize);
+        irep->iseq = iseq;
         irep->ilen = s->pc;
         if (irep->clen > 0)
         {
-            memcpy((void *)(irep->iseq + irep->ilen), s->catch_table, catchsize);
+            memcpy(iseq + irep->ilen, s->catch_table, catchsize);
         }
     }
     else
@@ -4724,10 +5039,9 @@ static void scope_finish(codegen_scope *s)
     }
     mrb_free(s->mrb, s->catch_table);
     s->catch_table = NULL;
-    irep->pool =
-        (const mrb_irep_pool *)codegen_realloc(s, s->pool, sizeof(mrb_irep_pool) * irep->plen);
-    irep->syms = (const mrb_sym *)codegen_realloc(s, s->syms, sizeof(mrb_sym) * irep->slen);
-    irep->reps = (const mrb_irep **)codegen_realloc(s, s->reps, sizeof(mrb_irep *) * irep->rlen);
+    irep->pool = (mrb_irep_pool *)codegen_realloc(s, s->pool, sizeof(mrb_irep_pool) * irep->plen);
+    irep->syms = (mrb_sym *)codegen_realloc(s, s->syms, sizeof(mrb_sym) * irep->slen);
+    irep->reps = (mrb_irep **)codegen_realloc(s, s->reps, sizeof(mrb_irep *) * irep->rlen);
     if (s->filename_sym)
     {
         mrb_sym fname = mrb_parser_get_filename(s->parser, s->filename_index);
@@ -4804,7 +5118,7 @@ static void loop_break(codegen_scope *s, node *tree)
 
         if (loop->type == LOOP_NORMAL)
         {
-            int tmp;
+            uint32_t tmp;
 
             if (loop->reg >= 0)
             {
@@ -4840,11 +5154,15 @@ static void loop_pop(codegen_scope *s, int val)
     dispatch_linked(s, s->loop->pc2);
     s->loop = s->loop->prev;
     if (val)
+    {
         push();
+    }
 }
 
 static int catch_handler_new(codegen_scope *s)
 {
+    /* Only a scope with a parent emits code; scope_add_irep() gives it its irep. */
+    TB_ASSERT(s->irep != NULL);
     size_t newsize = sizeof(struct mrb_irep_catch_handler) * (s->irep->clen + 1);
     s->catch_table =
         (struct mrb_irep_catch_handler *)codegen_realloc(s, (void *)s->catch_table, newsize);
@@ -4859,7 +5177,7 @@ static void catch_handler_set(codegen_scope *s, int ent, enum mrb_catch_type typ
     mrb_assert(ent >= 0 && ent < s->irep->clen);
 
     e = &s->catch_table[ent];
-    uint8_to_bin(type, &e->type);
+    uint8_to_bin((uint8_t)type, &e->type);
     mrb_irep_catch_handler_pack(begin, e->begin);
     mrb_irep_catch_handler_pack(end, e->end);
     mrb_irep_catch_handler_pack(target, e->target);
@@ -4872,6 +5190,10 @@ static struct RProc *generate_code(mrb_state *mrb, parser_state *p, int val)
     struct mrb_jmpbuf jmpbuf;
     struct RProc *proc;
 
+    if (!scope)
+    {
+        return NULL; /* out of memory; callers report a failed compilation */
+    }
     mrb->jmp = &jmpbuf;
 
     scope->mrb = mrb;

@@ -1,12 +1,12 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/internal.h>
 #include <mruby/numeric.h>
 #include <mruby/presym.h>
 
-#ifndef MRB_NO_FLOAT
 static mrb_value flo_remainder(mrb_state *mrb, mrb_value self);
-#endif
 
 /*
  *  call-seq:
@@ -21,34 +21,22 @@ static mrb_value int_remainder(mrb_state *mrb, mrb_value x)
     mrb_value y = mrb_get_arg1(mrb);
     mrb_int a, b;
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        if (mrb_integer_p(y) || mrb_bigint_p(y))
-        {
-            return mrb_bint_rem(mrb, x, y);
-        }
-        return flo_remainder(mrb, mrb_float_value(mrb, mrb_as_float(mrb, x)));
-    }
-#endif
     a = mrb_integer(x);
     if (mrb_integer_p(y))
     {
         b = mrb_integer(y);
         if (b == 0)
+        {
             mrb_int_zerodiv(mrb);
+        }
         if (a == MRB_INT_MIN && b == -1)
+        {
             return mrb_fixnum_value(0);
+        }
         return mrb_int_value(mrb, a % b);
     }
-#ifdef MRB_NO_FLOAT
-    mrb_raise(mrb, E_TYPE_ERROR, "non integer remainder");
-#else
     return flo_remainder(mrb, mrb_float_value(mrb, mrb_as_float(mrb, x)));
-#endif
 }
-
-mrb_value mrb_int_pow(mrb_state *mrb, mrb_value x, mrb_value y);
 
 /*
  * call-seq:
@@ -70,38 +58,34 @@ static mrb_value int_powm(mrb_state *mrb, mrb_value x)
         return mrb_int_pow(mrb, x, mrb_get_arg1(mrb));
     }
     mrb_get_args(mrb, "oo", &e, &m);
-    if (!mrb_integer_p(e)
-#ifdef MRB_USE_BIGINT
-        && !mrb_bigint_p(e)
-#endif
-    )
+    if (!mrb_integer_p(e))
     {
         mrb_raise(mrb, E_TYPE_ERROR,
                   "int.pow(n,m): 2nd argument not allowed unless 1st argument is an integer");
     }
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_bint_powm(mrb, x, e, m);
-    }
-    if (mrb_bigint_p(e) || mrb_bigint_p(m))
-    {
-        return mrb_bint_powm(mrb, mrb_bint_new_int(mrb, mrb_integer(x)), e, m);
-    }
-#endif
     exp = mrb_integer(e);
     if (exp < 0)
+    {
         mrb_raise(mrb, E_ARGUMENT_ERROR, "int.pow(n,m): n must be positive");
+    }
     if (!mrb_integer_p(m))
+    {
         mrb_raise(mrb, E_TYPE_ERROR, "int.pow(n,m): m must be integer");
+    }
     mod = mrb_integer(m);
     if (mod < 0)
+    {
         mrb_raise(mrb, E_ARGUMENT_ERROR,
                   "int.pow(n,m): m must be positive when 2nd argument specified");
+    }
     if (mod == 0)
+    {
         mrb_int_zerodiv(mrb);
+    }
     if (mod == 1)
+    {
         return mrb_fixnum_value(0);
+    }
     mrb_int base = mrb_integer(x);
     for (;;)
     {
@@ -114,28 +98,22 @@ static mrb_value int_powm(mrb_state *mrb, mrb_value x)
                 base %= mod;
                 if (mrb_int_mul_overflow(result, base, &tmp))
                 {
-#ifdef MRB_USE_BIGINT
-                    return mrb_bint_powm(mrb, mrb_bint_new_int(mrb, mrb_integer(x)), e, m);
-#else
                     mrb_int_overflow(mrb, "pow");
-#endif
                 }
             }
             result = tmp % mod;
         }
         exp >>= 1;
         if (exp == 0)
+        {
             break;
+        }
         if (mrb_int_mul_overflow(base, base, &tmp))
         {
             base %= mod;
             if (mrb_int_mul_overflow(base, base, &tmp))
             {
-#ifdef MRB_USE_BIGINT
-                return mrb_bint_powm(mrb, mrb_bint_new_int(mrb, mrb_integer(x)), e, m);
-#else
                 mrb_int_overflow(mrb, "pow");
-#endif
             }
         }
         base = tmp % mod;
@@ -172,43 +150,6 @@ static mrb_value int_digits(mrb_state *mrb, mrb_value self)
     {
         mrb_raisef(mrb, E_ARGUMENT_ERROR, "invalid radix %i", base);
     }
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(self))
-    {
-        mrb_value x = self;
-        mrb_value zero = mrb_fixnum_value(0);
-        mrb_value bv = mrb_int_value(mrb, base);
-        if (mrb_bint_cmp(mrb, x, zero) < 0)
-        {
-            mrb_raise(mrb, E_ARGUMENT_ERROR, "number should be positive");
-        }
-        mrb_value digits = mrb_ary_new(mrb);
-
-        while (mrb_bint_cmp(mrb, x, zero) == 0)
-        {
-            mrb_ary_push(mrb, digits, zero);
-            return digits;
-        }
-
-        while (mrb_bint_cmp(mrb, x, zero) > 0)
-        {
-            mrb_ary_push(mrb, digits, mrb_bint_mod(mrb, x, bv));
-            x = mrb_bint_div(mrb, x, bv);
-            if (!mrb_bigint_p(x))
-            {
-                mrb_int n = mrb_integer(x);
-                while (n > 0)
-                {
-                    mrb_int q = n % base;
-                    mrb_ary_push(mrb, digits, mrb_int_value(mrb, q));
-                    n /= base;
-                }
-                break;
-            }
-        }
-        return digits;
-    }
-#endif
     mrb_int n = mrb_integer(self);
     if (n < 0)
     {
@@ -249,27 +190,15 @@ static mrb_value int_digits(mrb_state *mrb, mrb_value self)
 
 static mrb_value int_size(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
+    (void)self;
     size_t size = sizeof(mrb_int);
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(self))
-    {
-        size = mrb_bint_memsize(self);
-    }
-#endif
     return mrb_fixnum_value((mrb_int)size);
 }
 
 static mrb_value int_even(mrb_state *mrb, mrb_value self)
 {
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(self))
-    {
-        mrb_value and1 = mrb_bint_and(mrb, self, mrb_fixnum_value(1));
-        if (mrb_integer(and1) == 0)
-            return mrb_true_value();
-        return mrb_false_value();
-    }
-#endif
+    (void)mrb;
     return mrb_bool_value(mrb_integer(self) % 2 == 0);
 }
 
@@ -280,7 +209,6 @@ static mrb_value int_odd(mrb_state *mrb, mrb_value self)
     return mrb_bool_value(odd);
 }
 
-#ifndef MRB_NO_FLOAT
 static mrb_value flo_remainder(mrb_state *mrb, mrb_value self)
 {
     mrb_float a, b;
@@ -288,12 +216,15 @@ static mrb_value flo_remainder(mrb_state *mrb, mrb_value self)
     a = mrb_float(self);
     mrb_get_args(mrb, "f", &b);
     if (b == 0)
+    {
         mrb_int_zerodiv(mrb);
+    }
     if (isinf(b))
+    {
         return mrb_float_value(mrb, a);
+    }
     return mrb_float_value(mrb, a - b * trunc(a / b));
 }
-#endif
 
 void mrb_mruby_numeric_ext_gem_init(mrb_state *mrb)
 {
@@ -308,7 +239,6 @@ void mrb_mruby_numeric_ext_gem_init(mrb_state *mrb)
     mrb_define_method_id(mrb, ic, MRB_SYM_Q(odd), int_odd, MRB_ARGS_NONE());
     mrb_define_method_id(mrb, ic, MRB_SYM_Q(even), int_even, MRB_ARGS_NONE());
 
-#ifndef MRB_NO_FLOAT
     struct RClass *fc = mrb->float_class;
 
     mrb_define_alias_id(mrb, fc, MRB_SYM(modulo), MRB_OPSYM(mod));
@@ -324,9 +254,9 @@ void mrb_mruby_numeric_ext_gem_init(mrb_state *mrb)
     mrb_define_const_id(mrb, fc, MRB_SYM(MAX_EXP), mrb_fixnum_value(MRB_FLT_MAX_EXP));
     mrb_define_const_id(mrb, fc, MRB_SYM(MAX), mrb_float_value(mrb, MRB_FLT_MAX));
     mrb_define_const_id(mrb, fc, MRB_SYM(MAX_10_EXP), mrb_fixnum_value(MRB_FLT_MAX_10_EXP));
-#endif /* MRB_NO_FLOAT */
 }
 
 void mrb_mruby_numeric_ext_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

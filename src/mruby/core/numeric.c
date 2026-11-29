@@ -4,6 +4,7 @@
 ** See Copyright Notice in mruby.h
 */
 
+#include <badger/str.h>
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
@@ -12,14 +13,6 @@
 #include <mruby/presym.h>
 #include <mruby/string.h>
 #include <string.h>
-
-#ifndef MRB_NO_FLOAT
-#ifdef MRB_USE_FLOAT32
-#define trunc(f) truncf(f)
-#define fmod(x, y) fmodf(x, y)
-#else
-#endif
-#endif
 
 mrb_noreturn void mrb_int_overflow(mrb_state *mrb, const char *reason)
 {
@@ -38,23 +31,10 @@ static mrb_noreturn void mrb_int_noconv(mrb_state *mrb, mrb_value y)
 
 mrb_value mrb_int_pow(mrb_state *mrb, mrb_value x, mrb_value y)
 {
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-#ifndef MRB_NO_FLOAT
-        if (mrb_float_p(y))
-        {
-            return mrb_float_value(mrb, pow(mrb_bint_as_float(mrb, x), mrb_float(y)));
-        }
-#endif
-        return mrb_bint_pow(mrb, x, y);
-    }
-#endif
     mrb_int base = mrb_integer(x);
     mrb_int result = 1;
     mrb_int exp;
 
-#ifndef MRB_NO_FLOAT
     if (mrb_float_p(y))
     {
         return mrb_float_value(mrb, pow((double)base, mrb_float(y)));
@@ -64,17 +44,12 @@ mrb_value mrb_int_pow(mrb_state *mrb, mrb_value x, mrb_value y)
         exp = mrb_integer(y);
     }
     else
-#endif
     {
         exp = mrb_as_int(mrb, y);
     }
     if (exp < 0)
     {
-#ifndef MRB_NO_FLOAT
         return mrb_float_value(mrb, pow((double)base, (double)exp));
-#else
-        mrb_int_overflow(mrb, "negative power");
-#endif
     }
     for (;;)
     {
@@ -82,23 +57,17 @@ mrb_value mrb_int_pow(mrb_state *mrb, mrb_value x, mrb_value y)
         {
             if (mrb_int_mul_overflow(result, base, &result))
             {
-#ifdef MRB_USE_BIGINT
-                return mrb_bint_pow(mrb, mrb_bint_new_int(mrb, mrb_integer(x)), y);
-#else
                 mrb_int_overflow(mrb, "power");
-#endif
             }
         }
         exp >>= 1;
         if (exp == 0)
+        {
             break;
+        }
         if (mrb_int_mul_overflow(base, base, &base))
         {
-#ifdef MRB_USE_BIGINT
-            return mrb_bint_pow(mrb, mrb_bint_new_int(mrb, mrb_integer(x)), y);
-#else
             mrb_int_overflow(mrb, "power");
-#endif
         }
     }
     return mrb_int_value(mrb, result);
@@ -137,11 +106,7 @@ mrb_value mrb_div_int_value(mrb_state *mrb, mrb_int x, mrb_int y)
     }
     else if (x == MRB_INT_MIN && y == -1)
     {
-#ifdef MRB_USE_BIGINT
-        return mrb_bint_mul_ii(mrb, x, y);
-#else
         mrb_int_overflow(mrb, "division");
-#endif
     }
     return mrb_int_value(mrb, mrb_div_int(x, y));
 }
@@ -158,40 +123,43 @@ mrb_value mrb_div_int_value(mrb_state *mrb, mrb_int x, mrb_int y)
 static mrb_value int_div(mrb_state *mrb, mrb_value x)
 {
     mrb_value y = mrb_get_arg1(mrb);
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        if (mrb_bigint_p(y) || mrb_integer_p(y))
-        {
-            return mrb_bint_div(mrb, x, y);
-        }
-    }
-    else
-#endif
-        if (mrb_integer_p(y))
+    if (mrb_integer_p(y))
     {
         return mrb_div_int_value(mrb, mrb_integer(x), mrb_integer(y));
     }
     switch (mrb_type(y))
     {
-#ifdef MRB_USE_BIGINT
-    case MRB_TT_INTEGER:
-    case MRB_TT_BIGINT:
-        return mrb_bint_div(mrb, mrb_as_bint(mrb, x), y);
-#endif
-#ifdef MRB_USE_RATIONAL
-    case MRB_TT_RATIONAL:
-        return mrb_rational_div(mrb, mrb_as_rational(mrb, x), y);
-#endif
-#ifdef MRB_USE_COMPLEX
-    case MRB_TT_COMPLEX:
-        x = mrb_complex_new(mrb, mrb_as_float(mrb, x), 0);
-        return mrb_complex_div(mrb, x, y);
-#endif
-#ifndef MRB_NO_FLOAT
     case MRB_TT_FLOAT:
         return mrb_float_value(mrb, mrb_div_float(mrb_as_float(mrb, x), mrb_as_float(mrb, y)));
-#endif
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         mrb_int_noconv(mrb, y);
     }
@@ -213,17 +181,10 @@ static mrb_value int_div(mrb_state *mrb, mrb_value x)
  */
 static mrb_value int_idiv(mrb_state *mrb, mrb_value x)
 {
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_bint_div(mrb, x, mrb_get_arg1(mrb));
-    }
-#endif
     mrb_int y = mrb_as_int(mrb, mrb_get_arg1(mrb));
     return mrb_div_int_value(mrb, mrb_integer(x), y);
 }
 
-#ifndef MRB_NO_FLOAT
 static mrb_value int_fdiv(mrb_state *mrb, mrb_value x)
 {
     mrb_float y = mrb_as_float(mrb, mrb_get_arg1(mrb));
@@ -232,63 +193,26 @@ static mrb_value int_fdiv(mrb_state *mrb, mrb_value x)
     {
         mrb_int_zerodiv(mrb);
     }
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_float_value(mrb, mrb_bint_as_float(mrb, x) / y);
-    }
-#endif
-    return mrb_float_value(mrb, mrb_integer(x) / y);
+    return mrb_float_value(mrb, (mrb_float)mrb_integer(x) / y);
 }
-#endif
 
 static mrb_value int_quo(mrb_state *mrb, mrb_value x)
 {
-#ifndef MRB_USE_RATIONAL
 
-#ifdef MRB_NO_FLOAT
-    return int_idiv(mrb, x);
-#else
     return int_fdiv(mrb, x);
-#endif
-
-#else
-    mrb_int a = mrb_integer(x);
-    mrb_value y = mrb_get_arg1(mrb);
-    if (mrb_integer_p(y) && mrb_class_defined_id(mrb, MRB_SYM(Rational)))
-    {
-        return mrb_rational_new(mrb, a, mrb_integer(y));
-    }
-    switch (mrb_type(y))
-    {
-    case MRB_TT_RATIONAL:
-        x = mrb_rational_new(mrb, a, 1);
-        return mrb_rational_div(mrb, x, y);
-    default:
-#ifndef MRB_NO_FLOAT
-        return mrb_float_value(mrb, mrb_div_float((mrb_float)a, mrb_as_float(mrb, y)));
-#else
-        mrb_int_noconv(mrb, y);
-        break;
-#endif
-    }
-#endif
 }
 
 static mrb_value coerce_step_counter(mrb_state *mrb, mrb_value self)
 {
     mrb->c->ci->mid = 0;
-#ifndef MRB_NO_FLOAT
     mrb_value step = mrb_get_arg1(mrb);
     if (mrb_float_p(step))
     {
         return mrb_ensure_float_type(mrb, self);
     }
-#endif
     return self;
 }
 
-#ifndef MRB_NO_FLOAT
 /********************************************************************
  *
  * Document-class: Float
@@ -321,11 +245,11 @@ mrb_float mrb_div_float(mrb_float x, mrb_float y)
     }
     else if (x == 0.0)
     {
-        return NAN;
+        return (mrb_float)NAN;
     }
     else
     {
-        return x * (signbit(y) ? -1.0 : 1.0) * INFINITY;
+        return x * (signbit(y) ? -1.0 : 1.0) * (mrb_float)INFINITY;
     }
 }
 
@@ -343,18 +267,42 @@ static mrb_value flo_div(mrb_state *mrb, mrb_value x)
 
     switch (mrb_type(y))
     {
-#ifdef MRB_USE_COMPLEX
-    case MRB_TT_COMPLEX:
-        return mrb_complex_div(mrb, mrb_complex_new(mrb, a, 0), y);
-#endif
     case MRB_TT_FLOAT:
         a = mrb_div_float(a, mrb_float(y));
         return mrb_float_value(mrb, a);
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         a = mrb_div_float(a, mrb_as_float(mrb, y));
         return mrb_float_value(mrb, a);
     }
-    return mrb_float_value(mrb, a);
 }
 
 static mrb_value num_fdiv(mrb_state *mrb, mrb_value x)
@@ -366,26 +314,27 @@ static mrb_value num_fdiv(mrb_state *mrb, mrb_value x)
 mrb_value mrb_float_to_str(mrb_state *mrb, mrb_value flo, const char *fmt)
 {
     char buf[25];
-#ifdef MRB_USE_FLOAT32
-    const int prec = 7;
-#else
     const int prec = 15;
-#endif
+    size_t len;
 
+    (void)fmt;
     mrb_format_float(mrb_float(flo), buf, sizeof(buf), 'g', prec, '\0');
-    for (char *p = buf; *p; p++)
+    len = tb_str_length(buf);
+    for (size_t i = 0; i < len; i++)
     {
-        if (*p == '.')
-            goto exit;
-        if (*p == 'e')
+        if (buf[i] == '.')
         {
-            memmove(p + 2, p, strlen(p) + 1);
-            p[0] = '.';
-            p[1] = '0';
+            goto exit;
+        }
+        if (buf[i] == 'e')
+        {
+            memmove(buf + i + 2, buf + i, len - i + 1);
+            buf[i] = '.';
+            buf[i + 1] = '0';
             goto exit;
         }
     }
-    strcat(buf, ".0");
+    memcpy(buf + len, ".0", sizeof(".0"));
 exit:
     return mrb_str_new_cstr(mrb, buf);
 }
@@ -444,10 +393,35 @@ static mrb_value flo_add(mrb_state *mrb, mrb_value x)
     {
     case MRB_TT_FLOAT:
         return mrb_float_value(mrb, a + mrb_float(y));
-#if defined(MRB_USE_COMPLEX)
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
     case MRB_TT_COMPLEX:
-        return mrb_complex_add(mrb, y, x);
-#endif
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         return mrb_float_value(mrb, a + mrb_as_float(mrb, y));
     }
@@ -471,10 +445,35 @@ static mrb_value flo_sub(mrb_state *mrb, mrb_value x)
     {
     case MRB_TT_FLOAT:
         return mrb_float_value(mrb, a - mrb_float(y));
-#if defined(MRB_USE_COMPLEX)
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
     case MRB_TT_COMPLEX:
-        return mrb_complex_sub(mrb, mrb_complex_new(mrb, a, 0), y);
-#endif
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         return mrb_float_value(mrb, a - mrb_as_float(mrb, y));
     }
@@ -498,10 +497,35 @@ static mrb_value flo_mul(mrb_state *mrb, mrb_value x)
     {
     case MRB_TT_FLOAT:
         return mrb_float_value(mrb, a * mrb_float(y));
-#if defined(MRB_USE_COMPLEX)
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
     case MRB_TT_COMPLEX:
-        return mrb_complex_mul(mrb, y, x);
-#endif
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         return mrb_float_value(mrb, a * mrb_as_float(mrb, y));
     }
@@ -537,12 +561,18 @@ static void flodivmod(mrb_state *mrb, double x, double y, mrb_float *divp, mrb_f
     {
         div = (x - mod) / y;
         if (modp && divp)
+        {
             div = round(div);
+        }
     }
     if (div == 0)
+    {
         div = 0.0;
+    }
     if (mod == 0)
+    {
         mod = 0.0;
+    }
     if (y * mod < 0)
     {
         mod += y;
@@ -550,9 +580,13 @@ static void flodivmod(mrb_state *mrb, double x, double y, mrb_float *divp, mrb_f
     }
 exit:
     if (modp)
+    {
         *modp = mod;
+    }
     if (divp)
+    {
         *divp = div;
+    }
 }
 
 /* 15.2.9.3.5 */
@@ -575,7 +609,6 @@ static mrb_value flo_mod(mrb_state *mrb, mrb_value x)
     flodivmod(mrb, mrb_float(x), mrb_as_float(mrb, y), NULL, &mod);
     return mrb_float_value(mrb, mod);
 }
-#endif
 
 /* 15.2.8.3.16 */
 /*
@@ -593,30 +626,25 @@ static mrb_value num_eql(mrb_state *mrb, mrb_value x)
 {
     mrb_value y = mrb_get_arg1(mrb);
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_bool_value(mrb_bint_cmp(mrb, x, y) == 0);
-    }
-#endif
-#ifndef MRB_NO_FLOAT
     if (mrb_float_p(x))
     {
         if (!mrb_float_p(y))
+        {
             return mrb_false_value();
+        }
         return mrb_bool_value(mrb_float(x) == mrb_float(y));
     }
-#endif
     if (mrb_integer_p(x))
     {
         if (!mrb_integer_p(y))
+        {
             return mrb_false_value();
+        }
         return mrb_bool_value(mrb_integer(x) == mrb_integer(y));
     }
     return mrb_bool_value(mrb_equal(mrb, x, y));
 }
 
-#ifndef MRB_NO_FLOAT
 /* 15.2.9.3.7 */
 /*
  *  call-seq:
@@ -640,14 +668,34 @@ static mrb_value flo_eq(mrb_state *mrb, mrb_value x)
         return mrb_bool_value(mrb_float(x) == (mrb_float)mrb_integer(y));
     case MRB_TT_FLOAT:
         return mrb_bool_value(mrb_float(x) == mrb_float(y));
-#ifdef MRB_USE_RATIONAL
-    case MRB_TT_RATIONAL:
-        return mrb_bool_value(mrb_float(x) == mrb_as_float(mrb, y));
-#endif
-#ifdef MRB_USE_COMPLEX
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
     case MRB_TT_COMPLEX:
-        return mrb_bool_value(mrb_equal(mrb, y, x));
-#endif
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         return mrb_false_value();
     }
@@ -678,6 +726,7 @@ static mrb_value flo_eq(mrb_state *mrb, mrb_value x)
 
 static mrb_value flo_infinite_p(mrb_state *mrb, mrb_value num)
 {
+    (void)mrb;
     mrb_float value = mrb_float(num);
 
     if (isinf(value))
@@ -700,6 +749,7 @@ static mrb_value flo_infinite_p(mrb_state *mrb, mrb_value num)
 
 static mrb_value flo_finite_p(mrb_state *mrb, mrb_value num)
 {
+    (void)mrb;
     return mrb_bool_value(isfinite(mrb_float(num)));
 }
 
@@ -733,11 +783,7 @@ static mrb_value flo_rounding_int(mrb_state *mrb, mrb_float f)
 {
     if (!FIXABLE_FLOAT(f))
     {
-#ifdef MRB_USE_BIGINT
-        return mrb_bint_new_float(mrb, f);
-#else
         mrb_int_overflow(mrb, "rounding");
-#endif
     }
     return mrb_int_value(mrb, (mrb_int)f);
 }
@@ -746,11 +792,7 @@ static mrb_value flo_rounding(mrb_state *mrb, mrb_value num, double (*func)(doub
 {
     mrb_float f = mrb_float(num);
     mrb_int ndigits = 0;
-#ifdef MRB_USE_FLOAT32
-    const int fprec = 7;
-#else
     const int fprec = 15;
-#endif
 
     mrb_get_args(mrb, "|i", &ndigits);
     if (f == 0.0)
@@ -760,7 +802,9 @@ static mrb_value flo_rounding(mrb_state *mrb, mrb_value num, double (*func)(doub
     if (ndigits > 0)
     {
         if (ndigits > fprec)
+        {
             return num;
+        }
         mrb_float d = pow(10, (double)ndigits);
         f = func(f * d) / d;
         mrb_check_num_exact(mrb, f);
@@ -916,26 +960,38 @@ static mrb_value flo_round(mrb_state *mrb, mrb_value num)
 
     f = 1.0;
     if (ndigits < -DBL_DIG - 2)
+    {
         return mrb_fixnum_value(0);
+    }
     i = ndigits >= 0 ? ndigits : -ndigits;
     if (ndigits > DBL_DIG + 2)
+    {
         return num;
+    }
     while (--i >= 0)
+    {
         f = f * 10.0;
+    }
 
     if (isinf(f))
     {
         if (ndigits < 0)
+        {
             number = 0;
+        }
     }
     else
     {
         double d;
 
         if (ndigits < 0)
+        {
             number /= f;
+        }
         else
+        {
             number *= f;
+        }
 
         /* home-made inline implementation of round(3) */
         if (number > 0.0)
@@ -950,19 +1006,27 @@ static mrb_value flo_round(mrb_state *mrb, mrb_value num)
         }
 
         if (ndigits < 0)
+        {
             number *= f;
+        }
         else
+        {
             number /= f;
+        }
     }
 
     if (ndigits > 0)
     {
         if (!isfinite(number))
+        {
             return num;
+        }
         return mrb_float_value(mrb, number);
     }
     if (!FIXABLE_FLOAT(number))
+    {
         return mrb_float_value(mrb, number);
+    }
     return mrb_int_value(mrb, (mrb_int)number);
 }
 
@@ -974,16 +1038,16 @@ static mrb_value flo_to_i(mrb_state *mrb, mrb_value num)
     mrb_check_num_exact(mrb, f);
     if (!FIXABLE_FLOAT(f))
     {
-#ifdef MRB_USE_BIGINT
-        return mrb_bint_new_float(mrb, f);
-#else
         mrb_int_overflow(mrb, "to_f");
-#endif
     }
     if (f > 0.0)
+    {
         f = floor(f);
+    }
     if (f < 0.0)
+    {
         f = ceil(f);
+    }
 
     return mrb_int_value(mrb, (mrb_int)f);
 }
@@ -1000,12 +1064,15 @@ static mrb_value flo_to_i(mrb_state *mrb, mrb_value num)
 static mrb_value flo_truncate(mrb_state *mrb, mrb_value num)
 {
     if (signbit(mrb_float(num)))
+    {
         return flo_ceil(mrb, num);
+    }
     return flo_floor(mrb, num);
 }
 
 static mrb_value flo_nan_p(mrb_state *mrb, mrb_value num)
 {
+    (void)mrb;
     return mrb_bool_value(isnan(mrb_float(num)));
 }
 
@@ -1014,10 +1081,11 @@ static mrb_value flo_abs(mrb_state *mrb, mrb_value num)
     mrb_float f = mrb_float(num);
 
     if (signbit(f))
+    {
         return mrb_float_value(mrb, -f);
+    }
     return num;
 }
-#endif
 
 /*
  * Document-class: Integer
@@ -1049,55 +1117,61 @@ mrb_value mrb_int_mul(mrb_state *mrb, mrb_value x, mrb_value y)
         mrb_int b, c;
 
         if (a == 0)
+        {
             return x;
+        }
         if (a == 1)
+        {
             return y;
+        }
         b = mrb_integer(y);
         if (b == 0)
+        {
             return y;
+        }
         if (b == 1)
+        {
             return x;
+        }
         if (mrb_int_mul_overflow(a, b, &c))
         {
-#ifdef MRB_USE_BIGINT
-            x = mrb_bint_new_int(mrb, a);
-            return mrb_bint_mul(mrb, x, y);
-#else
             mrb_int_overflow(mrb, "multiplication");
-#endif
         }
         return mrb_int_value(mrb, c);
     }
     switch (mrb_type(y))
     {
-#ifdef MRB_USE_BIGINT
-    case MRB_TT_BIGINT:
-        if (a == 0)
-            return x;
-        if (a == 1)
-            return y;
-        return mrb_bint_mul(mrb, y, x);
-#endif
-#ifdef MRB_USE_RATIONAL
-    case MRB_TT_RATIONAL:
-        if (a == 0)
-            return x;
-        if (a == 1)
-            return y;
-        return mrb_rational_mul(mrb, y, x);
-#endif
-#ifdef MRB_USE_COMPLEX
-    case MRB_TT_COMPLEX:
-        if (a == 0)
-            return x;
-        if (a == 1)
-            return y;
-        return mrb_complex_mul(mrb, y, x);
-#endif
-#ifndef MRB_NO_FLOAT
     case MRB_TT_FLOAT:
         return mrb_float_value(mrb, (mrb_float)a * mrb_as_float(mrb, y));
-#endif
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         mrb_int_noconv(mrb, y);
     }
@@ -1117,12 +1191,6 @@ static mrb_value int_mul(mrb_state *mrb, mrb_value x)
 {
     mrb_value y = mrb_get_arg1(mrb);
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_bint_mul(mrb, x, y);
-    }
-#endif
     return mrb_int_mul(mrb, x, y);
 }
 
@@ -1147,9 +1215,13 @@ static void intdivmod(mrb_state *mrb, mrb_int x, mrb_int y, mrb_int *divp, mrb_i
             div -= 1;
         }
         if (divp)
+        {
             *divp = div;
+        }
         if (modp)
+        {
             *modp = mod;
+        }
     }
 }
 
@@ -1167,26 +1239,22 @@ static mrb_value int_mod(mrb_state *mrb, mrb_value x)
     mrb_value y = mrb_get_arg1(mrb);
     mrb_int a, b;
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_bint_mod(mrb, x, y);
-    }
-    if (mrb_bigint_p(y))
-    {
-        return mrb_bint_mod(mrb, mrb_as_bint(mrb, x), y);
-    }
-#endif
     a = mrb_integer(x);
     if (a == 0)
+    {
         return x;
+    }
     if (mrb_integer_p(y))
     {
         b = mrb_integer(y);
         if (b == 0)
+        {
             mrb_int_zerodiv(mrb);
+        }
         if (a == MRB_INT_MIN && b == -1)
+        {
             return mrb_fixnum_value(0);
+        }
         mrb_int mod = a % b;
         if ((a < 0) != (b < 0) && mod != 0)
         {
@@ -1194,19 +1262,13 @@ static mrb_value int_mod(mrb_state *mrb, mrb_value x)
         }
         return mrb_int_value(mrb, mod);
     }
-#ifdef MRB_NO_FLOAT
-    mrb_raise(mrb, E_TYPE_ERROR, "non integer modulo");
-#else
     mrb_float mod;
 
     flodivmod(mrb, (mrb_float)a, mrb_as_float(mrb, y), NULL, &mod);
     return mrb_float_value(mrb, mod);
-#endif
 }
 
-#ifndef MRB_NO_FLOAT
 static mrb_value flo_divmod(mrb_state *mrb, mrb_value x);
-#endif
 
 /*
  *  call-seq:
@@ -1218,23 +1280,6 @@ static mrb_value int_divmod(mrb_state *mrb, mrb_value x)
 {
     mrb_value y = mrb_get_arg1(mrb);
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-#ifndef MRB_NO_FLOAT
-        if (mrb_float_p(y))
-        {
-            mrb_float f = mrb_bint_as_float(mrb, x);
-            return flo_divmod(mrb, mrb_float_value(mrb, f));
-        }
-#endif
-        return mrb_bint_divmod(mrb, x, y);
-    }
-    if (mrb_bigint_p(y))
-    {
-        return mrb_bint_divmod(mrb, mrb_as_bint(mrb, x), y);
-    }
-#endif
     if (mrb_integer_p(y))
     {
         mrb_int div, mod;
@@ -1242,14 +1287,9 @@ static mrb_value int_divmod(mrb_state *mrb, mrb_value x)
         intdivmod(mrb, mrb_integer(x), mrb_integer(y), &div, &mod);
         return mrb_assoc_new(mrb, mrb_int_value(mrb, div), mrb_int_value(mrb, mod));
     }
-#ifdef MRB_NO_FLOAT
-    mrb_raise(mrb, E_TYPE_ERROR, "non integer divmod");
-#else
     return flo_divmod(mrb, x);
-#endif
 }
 
-#ifndef MRB_NO_FLOAT
 static mrb_value flo_divmod(mrb_state *mrb, mrb_value x)
 {
     mrb_value y = mrb_get_arg1(mrb);
@@ -1258,13 +1298,16 @@ static mrb_value flo_divmod(mrb_state *mrb, mrb_value x)
 
     flodivmod(mrb, mrb_float(x), mrb_as_float(mrb, y), &div, &mod);
     if (!FIXABLE_FLOAT(div))
+    {
         a = mrb_float_value(mrb, div);
+    }
     else
+    {
         a = mrb_int_value(mrb, (mrb_int)div);
+    }
     b = mrb_float_value(mrb, mod);
     return mrb_assoc_new(mrb, a, b);
 }
-#endif
 
 /* 15.2.8.3.2 */
 /*
@@ -1286,22 +1329,36 @@ static mrb_value int_equal(mrb_state *mrb, mrb_value x)
     {
     case MRB_TT_INTEGER:
         return mrb_bool_value(mrb_integer(x) == mrb_integer(y));
-#ifndef MRB_NO_FLOAT
     case MRB_TT_FLOAT:
         return mrb_bool_value((mrb_float)mrb_integer(x) == mrb_float(y));
-#endif
-#ifdef MRB_USE_BIGINT
-    case MRB_TT_BIGINT:
-        return mrb_bool_value(mrb_bint_cmp(mrb, y, x) == 0);
-#endif
-#ifdef MRB_USE_RATIONAL
-    case MRB_TT_RATIONAL:
-        return mrb_bool_value(mrb_equal(mrb, y, x));
-#endif
-#ifdef MRB_USE_COMPLEX
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
     case MRB_TT_COMPLEX:
-        return mrb_bool_value(mrb_equal(mrb, y, x));
-#endif
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         return mrb_false_value();
     }
@@ -1320,12 +1377,6 @@ static mrb_value int_equal(mrb_state *mrb, mrb_value x)
 
 static mrb_value int_rev(mrb_state *mrb, mrb_value num)
 {
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(num))
-    {
-        return mrb_bint_rev(mrb, num);
-    }
-#endif
     mrb_int val = mrb_integer(num);
     return mrb_int_value(mrb, ~val);
 }
@@ -1348,16 +1399,6 @@ static mrb_value int_and(mrb_state *mrb, mrb_value x)
 {
     mrb_value y = mrb_get_arg1(mrb);
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_bint_and(mrb, x, y);
-    }
-    if (mrb_bigint_p(y))
-    {
-        return mrb_bint_and(mrb, mrb_as_bint(mrb, x), y);
-    }
-#endif
     bit_op(x, y, and, &);
 }
 
@@ -1373,16 +1414,6 @@ static mrb_value int_or(mrb_state *mrb, mrb_value x)
 {
     mrb_value y = mrb_get_arg1(mrb);
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_bint_or(mrb, x, y);
-    }
-    if (mrb_bigint_p(y))
-    {
-        return mrb_bint_or(mrb, mrb_as_bint(mrb, x), y);
-    }
-#endif
     bit_op(x, y, or, |);
 }
 
@@ -1398,16 +1429,6 @@ static mrb_value int_xor(mrb_state *mrb, mrb_value x)
 {
     mrb_value y = mrb_get_arg1(mrb);
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_bint_xor(mrb, x, y);
-    }
-    if (mrb_bigint_p(y))
-    {
-        return mrb_bint_xor(mrb, mrb_as_bint(mrb, x), y);
-    }
-#endif
     bit_op(x, y, xor, ^);
 }
 
@@ -1415,6 +1436,7 @@ static mrb_value int_xor(mrb_state *mrb, mrb_value x)
 
 mrb_bool mrb_num_shift(mrb_state *mrb, mrb_int val, mrb_int width, mrb_int *num)
 {
+    (void)mrb;
     if (width < 0)
     { /* rshift */
         if (width == MRB_INT_MIN || -width >= NUMERIC_SHIFT_WIDTH_MAX)
@@ -1448,9 +1470,13 @@ mrb_bool mrb_num_shift(mrb_state *mrb, mrb_int val, mrb_int width, mrb_int *num)
             return FALSE;
         }
         if (width == NUMERIC_SHIFT_WIDTH_MAX)
+        {
             *num = MRB_INT_MIN;
+        }
         else
+        {
             *num = val * ((mrb_int)1 << width);
+        }
     }
     return TRUE;
 }
@@ -1473,23 +1499,17 @@ static mrb_value int_lshift(mrb_state *mrb, mrb_value x)
         return x;
     }
     if (width == MRB_INT_MIN)
-        mrb_int_overflow(mrb, "bit shift");
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
     {
-        return mrb_bint_lshift(mrb, x, width);
+        mrb_int_overflow(mrb, "bit shift");
     }
-#endif
     val = mrb_integer(x);
     if (val == 0)
+    {
         return x;
+    }
     if (!mrb_num_shift(mrb, val, width, &val))
     {
-#ifdef MRB_USE_BIGINT
-        return mrb_bint_lshift(mrb, mrb_bint_new_int(mrb, val), width);
-#else
         mrb_int_overflow(mrb, "bit shift");
-#endif
     }
     return mrb_int_value(mrb, val);
 }
@@ -1512,28 +1532,22 @@ static mrb_value int_rshift(mrb_state *mrb, mrb_value x)
         return x;
     }
     if (width == MRB_INT_MIN)
-        mrb_int_overflow(mrb, "bit shift");
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
     {
-        return mrb_bint_rshift(mrb, x, width);
+        mrb_int_overflow(mrb, "bit shift");
     }
-#endif
     val = mrb_integer(x);
     if (val == 0)
+    {
         return x;
+    }
     if (!mrb_num_shift(mrb, val, -width, &val))
     {
-#ifdef MRB_USE_BIGINT
-        return mrb_bint_rshift(mrb, mrb_bint_new_int(mrb, val), width);
-#else
         mrb_int_overflow(mrb, "bit shift");
-#endif
     }
     return mrb_int_value(mrb, val);
 }
 
-static mrb_value prepare_int_rounding(mrb_state *mrb, mrb_value x)
+static mrb_value prepare_int_rounding(mrb_state *mrb)
 {
     mrb_int nd = 0;
     size_t bytes;
@@ -1543,15 +1557,8 @@ static mrb_value prepare_int_rounding(mrb_state *mrb, mrb_value x)
     {
         return mrb_nil_value();
     }
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        bytes = mrb_bint_memsize(x);
-    }
-    else
-#endif
-        bytes = sizeof(mrb_int);
-    if (-0.415241 * nd - 0.125 > bytes)
+    bytes = sizeof(mrb_int);
+    if (-0.415241 * (double)nd - 0.125 > (double)bytes)
     {
         return mrb_undef_value();
     }
@@ -1571,20 +1578,19 @@ static mrb_value prepare_int_rounding(mrb_state *mrb, mrb_value x)
  */
 static mrb_value int_ceil(mrb_state *mrb, mrb_value x)
 {
-    mrb_value f = prepare_int_rounding(mrb, x);
+    mrb_value f = prepare_int_rounding(mrb);
     if (mrb_undef_p(f))
-        return mrb_fixnum_value(0);
-    if (mrb_nil_p(f))
-        return x;
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
     {
-        x = mrb_bint_add_n(mrb, x, f);
-        return mrb_bint_sub(mrb, x, mrb_bint_mod(mrb, x, f));
+        return mrb_fixnum_value(0);
     }
-#endif
+    if (mrb_nil_p(f))
+    {
+        return x;
+    }
     mrb_int a = mrb_integer(x);
     mrb_int b = mrb_integer(f);
+    /* prepare_int_rounding() gives 10 ** -ndigits, which is at least 10. */
+    TB_ASSERT(b > 0);
     mrb_int c = a % b;
     int neg = a < 0;
     a -= c;
@@ -1592,12 +1598,7 @@ static mrb_value int_ceil(mrb_state *mrb, mrb_value x)
     {
         if (mrb_int_add_overflow(a, b, &c))
         {
-#ifdef MRB_USE_BIGINT
-            x = mrb_bint_new_int(mrb, a);
-            return mrb_bint_add(mrb, x, f);
-#else
             mrb_int_overflow(mrb, "ceil");
-#endif
         }
         a = c;
     }
@@ -1617,19 +1618,19 @@ static mrb_value int_ceil(mrb_state *mrb, mrb_value x)
  */
 static mrb_value int_floor(mrb_state *mrb, mrb_value x)
 {
-    mrb_value f = prepare_int_rounding(mrb, x);
+    mrb_value f = prepare_int_rounding(mrb);
     if (mrb_undef_p(f))
-        return mrb_fixnum_value(0);
-    if (mrb_nil_p(f))
-        return x;
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
     {
-        return mrb_bint_sub(mrb, x, mrb_bint_mod(mrb, x, f));
+        return mrb_fixnum_value(0);
     }
-#endif
+    if (mrb_nil_p(f))
+    {
+        return x;
+    }
     mrb_int a = mrb_integer(x);
     mrb_int b = mrb_integer(f);
+    /* prepare_int_rounding() gives 10 ** -ndigits, which is at least 10. */
+    TB_ASSERT(b > 0);
     mrb_int c = a % b;
     int neg = a < 0;
     a -= c;
@@ -1637,12 +1638,7 @@ static mrb_value int_floor(mrb_state *mrb, mrb_value x)
     {
         if (mrb_int_sub_overflow(a, b, &c))
         {
-#ifdef MRB_USE_BIGINT
-            x = mrb_bint_new_int(mrb, a);
-            return mrb_bint_sub(mrb, x, f);
-#else
             mrb_int_overflow(mrb, "floor");
-#endif
         }
         a = c;
     }
@@ -1662,31 +1658,19 @@ static mrb_value int_floor(mrb_state *mrb, mrb_value x)
  */
 static mrb_value int_round(mrb_state *mrb, mrb_value x)
 {
-    mrb_value f = prepare_int_rounding(mrb, x);
+    mrb_value f = prepare_int_rounding(mrb);
     if (mrb_undef_p(f))
-        return mrb_fixnum_value(0);
-    if (mrb_nil_p(f))
-        return x;
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
     {
-        mrb_value r = mrb_bint_mod(mrb, x, f);
-        mrb_value n = mrb_bint_sub(mrb, x, r);
-        mrb_value h =
-            mrb_bigint_p(f) ? mrb_bint_rshift(mrb, f, 1) : mrb_int_value(mrb, mrb_integer(f) >> 1);
-        mrb_int cmp = mrb_bigint_p(r) ? mrb_bint_cmp(mrb, r, h)
-                                      : (mrb_bigint_p(h) ? -mrb_bint_cmp(mrb, h, r)
-                                                         : (mrb_integer(r) - mrb_integer(h)));
-        if ((cmp > 0) || (cmp == 0 && mrb_bint_cmp(mrb, x, mrb_fixnum_value(0)) > 0))
-        {
-            n = mrb_as_bint(mrb, n);
-            n = mrb_bint_add(mrb, n, f);
-        }
-        return n;
+        return mrb_fixnum_value(0);
     }
-#endif
+    if (mrb_nil_p(f))
+    {
+        return x;
+    }
     mrb_int a = mrb_integer(x);
     mrb_int b = mrb_integer(f);
+    /* prepare_int_rounding() gives 10 ** -ndigits, which is at least 10. */
+    TB_ASSERT(b > 0);
     mrb_int c = a % b;
     a -= c;
     if (c < 0)
@@ -1696,12 +1680,7 @@ static mrb_value int_round(mrb_state *mrb, mrb_value x)
         {
             if (mrb_int_sub_overflow(a, b, &c))
             {
-#ifdef MRB_USE_BIGINT
-                x = mrb_bint_new_int(mrb, a);
-                return mrb_bint_sub(mrb, x, f);
-#else
                 mrb_int_overflow(mrb, "round");
-#endif
             }
         }
         a = c;
@@ -1712,12 +1691,7 @@ static mrb_value int_round(mrb_state *mrb, mrb_value x)
         {
             if (mrb_int_add_overflow(a, b, &c))
             {
-#ifdef MRB_USE_BIGINT
-                x = mrb_bint_new_int(mrb, a);
-                return mrb_bint_add(mrb, x, f);
-#else
                 mrb_int_overflow(mrb, "round");
-#endif
             }
         }
         a = c;
@@ -1738,25 +1712,19 @@ static mrb_value int_round(mrb_state *mrb, mrb_value x)
  */
 static mrb_value int_truncate(mrb_state *mrb, mrb_value x)
 {
-    mrb_value f = prepare_int_rounding(mrb, x);
+    mrb_value f = prepare_int_rounding(mrb);
     if (mrb_undef_p(f))
-        return mrb_fixnum_value(0);
-    if (mrb_nil_p(f))
-        return x;
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
     {
-        mrb_value m = mrb_bint_mod(mrb, x, f);
-        x = mrb_bint_sub_n(mrb, x, m);
-        if (mrb_bint_cmp(mrb, x, mrb_fixnum_value(0)) < 0)
-        {
-            return mrb_bint_add(mrb, x, f);
-        }
+        return mrb_fixnum_value(0);
+    }
+    if (mrb_nil_p(f))
+    {
         return x;
     }
-#endif
     mrb_int a = mrb_integer(x);
     mrb_int b = mrb_integer(f);
+    /* prepare_int_rounding() gives 10 ** -ndigits, which is at least 10. */
+    TB_ASSERT(b > 0);
     return mrb_int_value(mrb, a - (a % b));
 }
 
@@ -1769,15 +1737,8 @@ static mrb_value int_truncate(mrb_state *mrb, mrb_value x)
  *
  */
 
-#ifndef MRB_NO_FLOAT
 static mrb_value int_to_f(mrb_state *mrb, mrb_value num)
 {
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(num))
-    {
-        return mrb_float_value(mrb, mrb_bint_as_float(mrb, num));
-    }
-#endif
     return mrb_float_value(mrb, (mrb_float)mrb_integer(num));
 }
 
@@ -1794,7 +1755,6 @@ MRB_API mrb_value mrb_float_to_integer(mrb_state *mrb, mrb_value x)
     }
     return flo_to_i(mrb, x);
 }
-#endif
 
 mrb_value mrb_int_add(mrb_state *mrb, mrb_value x, mrb_value y)
 {
@@ -1806,42 +1766,21 @@ mrb_value mrb_int_add(mrb_state *mrb, mrb_value x, mrb_value y)
         mrb_int b, c;
 
         if (a == 0)
+        {
             return y;
+        }
         b = mrb_integer(y);
         if (b == 0)
+        {
             return x;
+        }
         if (mrb_int_add_overflow(a, b, &c))
         {
-#ifdef MRB_USE_BIGINT
-            x = mrb_bint_new_int(mrb, a);
-            return mrb_bint_add(mrb, x, y);
-#else
             mrb_int_overflow(mrb, "addition");
-#endif
         }
         return mrb_int_value(mrb, c);
     }
-    switch (mrb_type(y))
-    {
-#ifdef MRB_USE_BIGINT
-    case MRB_TT_BIGINT:
-        return mrb_bint_add(mrb, y, x);
-#endif
-#ifdef MRB_USE_RATIONAL
-    case MRB_TT_RATIONAL:
-        return mrb_rational_add(mrb, y, x);
-#endif
-#ifdef MRB_USE_COMPLEX
-    case MRB_TT_COMPLEX:
-        return mrb_complex_add(mrb, y, x);
-#endif
-    default:
-#ifdef MRB_NO_FLOAT
-        mrb_raise(mrb, E_TYPE_ERROR, "non integer addition");
-#else
-        return mrb_float_value(mrb, (mrb_float)a + mrb_as_float(mrb, y));
-#endif
-    }
+    return mrb_float_value(mrb, (mrb_float)a + mrb_as_float(mrb, y));
 }
 
 /* 15.2.8.3.3 */
@@ -1857,12 +1796,6 @@ static mrb_value int_add(mrb_state *mrb, mrb_value self)
 {
     mrb_value other = mrb_get_arg1(mrb);
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(self))
-    {
-        return mrb_bint_add(mrb, self, other);
-    }
-#endif
     return mrb_int_add(mrb, self, other);
 }
 
@@ -1878,36 +1811,11 @@ mrb_value mrb_int_sub(mrb_state *mrb, mrb_value x, mrb_value y)
         b = mrb_integer(y);
         if (mrb_int_sub_overflow(a, b, &c))
         {
-#ifdef MRB_USE_BIGINT
-            x = mrb_bint_new_int(mrb, a);
-            return mrb_bint_sub(mrb, x, y);
-#else
             mrb_int_overflow(mrb, "subtraction");
-#endif
         }
         return mrb_int_value(mrb, c);
     }
-    switch (mrb_type(y))
-    {
-#ifdef MRB_USE_BIGINT
-    case MRB_TT_BIGINT:
-        return mrb_bint_sub(mrb, mrb_bint_new_int(mrb, a), y);
-#endif
-#ifdef MRB_USE_RATIONAL
-    case MRB_TT_RATIONAL:
-        return mrb_rational_sub(mrb, mrb_rational_new(mrb, a, 1), y);
-#endif
-#ifdef MRB_USE_COMPLEX
-    case MRB_TT_COMPLEX:
-        return mrb_complex_sub(mrb, mrb_complex_new(mrb, (mrb_float)a, 0), y);
-#endif
-    default:
-#ifdef MRB_NO_FLOAT
-        mrb_raise(mrb, E_TYPE_ERROR, "non integer subtraction");
-#else
-        return mrb_float_value(mrb, (mrb_float)a - mrb_as_float(mrb, y));
-#endif
-    }
+    return mrb_float_value(mrb, (mrb_float)a - mrb_as_float(mrb, y));
 }
 
 /* 15.2.8.3.4 */
@@ -1923,12 +1831,6 @@ static mrb_value int_sub(mrb_state *mrb, mrb_value self)
 {
     mrb_value other = mrb_get_arg1(mrb);
 
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(self))
-    {
-        return mrb_bint_sub(mrb, self, other);
-    }
-#endif
     return mrb_int_sub(mrb, self, other);
 }
 
@@ -1938,9 +1840,13 @@ MRB_API char *mrb_int_to_cstr(char *buf, size_t len, mrb_int n, mrb_int base)
     char *b = bufend - 1;
 
     if (base < 2 || 36 < base)
+    {
         return NULL;
+    }
     if (len < 2)
+    {
         return NULL;
+    }
 
     if (n == 0)
     {
@@ -1955,11 +1861,15 @@ MRB_API char *mrb_int_to_cstr(char *buf, size_t len, mrb_int n, mrb_int base)
         do
         {
             if (b-- == buf)
+            {
                 return NULL;
+            }
             *b = mrb_digitmap[-(n % base)];
         } while (n /= base);
         if (b-- == buf)
+        {
             return NULL;
+        }
         *b = '-';
     }
     else
@@ -1967,7 +1877,9 @@ MRB_API char *mrb_int_to_cstr(char *buf, size_t len, mrb_int n, mrb_int base)
         do
         {
             if (b-- == buf)
+            {
                 return NULL;
+            }
             *b = mrb_digitmap[(int)(n % base)];
         } while (n /= base);
     }
@@ -1982,12 +1894,6 @@ MRB_API mrb_value mrb_integer_to_str(mrb_state *mrb, mrb_value x, mrb_int base)
     {
         mrb_raisef(mrb, E_ARGUMENT_ERROR, "invalid radix %i", base);
     }
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(x))
-    {
-        return mrb_bint_to_s(mrb, x, base);
-    }
-#endif
     mrb_int val = mrb_integer(x);
     const char *p = mrb_int_to_cstr(buf, sizeof(buf), val, base);
     mrb_assert(p != NULL);
@@ -2030,25 +1936,6 @@ static mrb_value int_to_s(mrb_state *mrb, mrb_value self)
 /* compare two numbers: (1:0:-1; -2 for error) */
 static mrb_int cmpnum(mrb_state *mrb, mrb_value v1, mrb_value v2)
 {
-#ifdef MRB_NO_FLOAT /* integer version */
-
-    if (!mrb_fixnum_p(v2))
-    {
-        if (!mrb_obj_is_kind_of(mrb, v2, mrb_class_get_id(mrb, MRB_SYM(Numeric))))
-        {
-            return -2;
-        }
-        v1 = mrb_funcall_argv(mrb, v2, MRB_OPSYM(cmp), 1, &v1);
-        if (mrb_integer_p(v1))
-        {
-            return -mrb_integer(v1);
-        }
-        return -2;
-    }
-    mrb_int x = mrb_as_int(mrb, v1);
-    mrb_int y = mrb_integer(v2);
-
-#else /* float version */
 
     mrb_float x, y;
 
@@ -2056,13 +1943,17 @@ static mrb_int cmpnum(mrb_state *mrb, mrb_value v1, mrb_value v2)
     {
         if (mrb_fixnum_p(v2))
         {
-            mrb_int x = mrb_integer(v1);
-            mrb_int y = mrb_integer(v2);
+            mrb_int xi = mrb_integer(v1);
+            mrb_int yi = mrb_integer(v2);
 
-            if (x > y)
+            if (xi > yi)
+            {
                 return 1;
-            else if (x < y)
+            }
+            else if (xi < yi)
+            {
                 return -1;
+            }
             return 0;
         }
         x = (mrb_float)mrb_integer(v1);
@@ -2074,12 +1965,6 @@ static mrb_int cmpnum(mrb_state *mrb, mrb_value v1, mrb_value v2)
 
     switch (mrb_type(v2))
     {
-#ifdef MRB_USE_RATIONAL
-    case MRB_TT_RATIONAL:
-#endif
-#ifdef MRB_USE_BIGINT
-    case MRB_TT_BIGINT:
-#endif
     case MRB_TT_INTEGER:
         if (mrb_fixnum_p(v2))
         {
@@ -2090,15 +1975,40 @@ static mrb_int cmpnum(mrb_state *mrb, mrb_value v1, mrb_value v2)
     case MRB_TT_FLOAT:
         y = mrb_as_float(mrb, v2);
         break;
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         if (!mrb_obj_is_kind_of(mrb, v2, mrb_class_get_id(mrb, MRB_SYM(Numeric))))
         {
             return -2;
         }
         /* fall through */
-#ifdef MRB_USE_COMPLEX
-    case MRB_TT_COMPLEX:
-#endif
         v1 = mrb_funcall_argv(mrb, v2, MRB_OPSYM(cmp), 1, &v1);
         if (mrb_fixnum_p(v1))
         {
@@ -2106,22 +2016,19 @@ static mrb_int cmpnum(mrb_state *mrb, mrb_value v1, mrb_value v2)
         }
         return -2;
     }
-#endif
     if (x > y)
+    {
         return 1;
+    }
     else if (x < y)
+    {
         return -1;
+    }
     return 0;
 }
 
 static mrb_value int_hash(mrb_state *mrb, mrb_value self)
 {
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(self))
-    {
-        return mrb_bint_hash(mrb, self);
-    }
-#endif
     mrb_int n = mrb_integer(self);
     return mrb_int_value(mrb, mrb_byte_hash((uint8_t *)&n, sizeof(n)));
 }
@@ -2146,7 +2053,9 @@ static mrb_value num_cmp(mrb_state *mrb, mrb_value self)
 
     n = cmpnum(mrb, self, other);
     if (n == -2)
+    {
         return mrb_nil_value();
+    }
     return mrb_fixnum_value(n);
 }
 
@@ -2162,9 +2071,13 @@ static mrb_value num_lt(mrb_state *mrb, mrb_value self)
 
     n = cmpnum(mrb, self, other);
     if (n == -2)
+    {
         cmperr(mrb, self, other);
+    }
     if (n < 0)
+    {
         return mrb_true_value();
+    }
     return mrb_false_value();
 }
 
@@ -2175,9 +2088,13 @@ static mrb_value num_le(mrb_state *mrb, mrb_value self)
 
     n = cmpnum(mrb, self, other);
     if (n == -2)
+    {
         cmperr(mrb, self, other);
+    }
     if (n <= 0)
+    {
         return mrb_true_value();
+    }
     return mrb_false_value();
 }
 
@@ -2188,9 +2105,13 @@ static mrb_value num_gt(mrb_state *mrb, mrb_value self)
 
     n = cmpnum(mrb, self, other);
     if (n == -2)
+    {
         cmperr(mrb, self, other);
+    }
     if (n > 0)
+    {
         return mrb_true_value();
+    }
     return mrb_false_value();
 }
 
@@ -2201,9 +2122,13 @@ static mrb_value num_ge(mrb_state *mrb, mrb_value self)
 
     n = cmpnum(mrb, self, other);
     if (n == -2)
+    {
         cmperr(mrb, self, other);
+    }
     if (n >= 0)
+    {
         return mrb_true_value();
+    }
     return mrb_false_value();
 }
 
@@ -2223,53 +2148,83 @@ MRB_API mrb_int mrb_cmp(mrb_state *mrb, mrb_value obj1, mrb_value obj2)
         return cmpnum(mrb, obj1, obj2);
     case MRB_TT_STRING:
         if (!mrb_string_p(obj2))
+        {
             return -2;
+        }
         return mrb_str_cmp(mrb, obj1, obj2);
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         v = mrb_funcall_argv(mrb, obj1, MRB_OPSYM(cmp), 1, &obj2);
         if (mrb_nil_p(v) || !mrb_integer_p(v))
+        {
             return -2;
+        }
         return mrb_integer(v);
     }
 }
 
 static mrb_value num_finite_p(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
+    (void)self;
     return mrb_true_value();
 }
 
 static mrb_value num_infinite_p(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
+    (void)self;
     return mrb_false_value();
 }
 
-#ifndef MRB_NO_FLOAT
 static mrb_value flo_hash(mrb_state *mrb, mrb_value flo)
 {
     mrb_float f = mrb_float(flo);
     /* normalize -0.0 to 0.0 */
     if (f == 0)
+    {
         f = 0.0;
+    }
     return mrb_int_value(mrb, (mrb_int)mrb_byte_hash((uint8_t *)&f, sizeof(f)));
 }
-#endif
 
 /* ------------------------------------------------------------------------*/
 void mrb_init_numeric(mrb_state *mrb)
 {
     struct RClass *numeric, *integer;
-#ifndef MRB_NO_FLOAT
     struct RClass *fl;
-#endif
 
     /* Numeric Class */
     numeric = mrb_define_class_id(mrb, MRB_SYM(Numeric), mrb->object_class); /* 15.2.7 */
     mrb_define_method_id(mrb, numeric, MRB_SYM_Q(finite), num_finite_p, MRB_ARGS_NONE());
     mrb_define_method_id(mrb, numeric, MRB_SYM_Q(infinite), num_infinite_p, MRB_ARGS_NONE());
     mrb_define_method_id(mrb, numeric, MRB_SYM_Q(eql), num_eql, MRB_ARGS_REQ(1)); /* 15.2.8.3.16 */
-#ifndef MRB_NO_FLOAT
     mrb_define_method_id(mrb, numeric, MRB_SYM(fdiv), num_fdiv, MRB_ARGS_REQ(1));
-#endif
 
     /* Integer Class */
     mrb->integer_class = integer = mrb_define_class_id(mrb, MRB_SYM(Integer), numeric); /* 15.2.8 */
@@ -2294,9 +2249,7 @@ void mrb_init_numeric(mrb_state *mrb)
     mrb_define_method_id(mrb, integer, MRB_OPSYM(div), int_div, MRB_ARGS_REQ(1)); /* 15.2.8.3.6 */
     mrb_define_method_id(mrb, integer, MRB_SYM(quo), int_quo, MRB_ARGS_REQ(1)); /* 15.2.7.4.5(x) */
     mrb_define_method_id(mrb, integer, MRB_SYM(div), int_idiv, MRB_ARGS_REQ(1));
-#ifndef MRB_NO_FLOAT
     mrb_define_method_id(mrb, integer, MRB_SYM(fdiv), int_fdiv, MRB_ARGS_REQ(1));
-#endif
     mrb_define_method_id(mrb, integer, MRB_OPSYM(eq), int_equal, MRB_ARGS_REQ(1)); /* 15.2.8.3.7 */
     mrb_define_method_id(mrb, integer, MRB_OPSYM(neg), int_rev, MRB_ARGS_NONE());  /* 15.2.8.3.8 */
     mrb_define_method_id(mrb, integer, MRB_OPSYM(and), int_and, MRB_ARGS_REQ(1));  /* 15.2.8.3.9 */
@@ -2314,9 +2267,7 @@ void mrb_init_numeric(mrb_state *mrb)
     mrb_define_method_id(mrb, integer, MRB_SYM(truncate), int_truncate,
                          MRB_ARGS_OPT(1));                                        /* 15.2.8.3.26 */
     mrb_define_method_id(mrb, integer, MRB_SYM(hash), int_hash, MRB_ARGS_NONE()); /* 15.2.8.3.18 */
-#ifndef MRB_NO_FLOAT
     mrb_define_method_id(mrb, integer, MRB_SYM(to_f), int_to_f, MRB_ARGS_NONE()); /* 15.2.8.3.23 */
-#endif
     mrb_define_method_id(mrb, integer, MRB_SYM(to_s), int_to_s, MRB_ARGS_OPT(1)); /* 15.2.8.3.25 */
     mrb_define_method_id(mrb, integer, MRB_SYM(inspect), int_to_s, MRB_ARGS_OPT(1));
     mrb_define_method_id(mrb, integer, MRB_SYM(divmod), int_divmod,
@@ -2327,7 +2278,6 @@ void mrb_init_numeric(mrb_state *mrb)
     /* Fixnum Class for compatibility */
     mrb_define_const_id(mrb, mrb->object_class, MRB_SYM(Fixnum), mrb_obj_value(integer));
 
-#ifndef MRB_NO_FLOAT
     /* Float Class */
     mrb->float_class = fl = mrb_define_class_id(mrb, MRB_SYM(Float), numeric); /* 15.2.9 */
     MRB_SET_INSTANCE_TT(fl, MRB_TT_FLOAT);
@@ -2368,10 +2318,9 @@ void mrb_init_numeric(mrb_state *mrb)
     mrb_define_method_id(mrb, fl, MRB_SYM(hash), flo_hash, MRB_ARGS_NONE());
 
 #ifdef INFINITY
-    mrb_define_const_id(mrb, fl, MRB_SYM(INFINITY), mrb_float_value(mrb, INFINITY));
+    mrb_define_const_id(mrb, fl, MRB_SYM(INFINITY), mrb_float_value(mrb, (mrb_float)INFINITY));
 #endif
 #ifdef NAN
-    mrb_define_const_id(mrb, fl, MRB_SYM(NAN), mrb_float_value(mrb, NAN));
-#endif
+    mrb_define_const_id(mrb, fl, MRB_SYM(NAN), mrb_float_value(mrb, (mrb_float)NAN));
 #endif
 }

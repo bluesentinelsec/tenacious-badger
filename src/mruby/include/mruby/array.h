@@ -21,11 +21,6 @@ typedef struct mrb_shared_array
     mrb_value *ptr;
 } mrb_shared_array;
 
-#if defined(MRB_32BIT) && defined(MRB_NO_BOXING) && !defined(MRB_USE_FLOAT32) &&                   \
-    !defined(MRB_ARY_NO_EMBED)
-#define MRB_ARY_NO_EMBED
-#endif
-
 #ifdef MRB_ARY_NO_EMBED
 #define MRB_ARY_EMBED_LEN_MAX 0
 #else
@@ -65,10 +60,11 @@ struct RArray
 #else
 #define MRB_ARY_EMBED_MASK 7
 #define ARY_EMBED_P(a) ((a)->flags & MRB_ARY_EMBED_MASK)
-#define ARY_UNSET_EMBED_FLAG(a) ((a)->flags &= ~(MRB_ARY_EMBED_MASK))
+#define ARY_UNSET_EMBED_FLAG(a) ((a)->flags &= MRB_FLAGS_EXCEPT(MRB_ARY_EMBED_MASK))
 #define ARY_EMBED_LEN(a) ((mrb_int)(((a)->flags & MRB_ARY_EMBED_MASK) - 1))
 #define ARY_SET_EMBED_LEN(a, len)                                                                  \
-    ((a)->flags = ((a)->flags & ~MRB_ARY_EMBED_MASK) | ((uint32_t)(len) + 1))
+    ((a)->flags = (((a)->flags & MRB_FLAGS_EXCEPT(MRB_ARY_EMBED_MASK)) | ((uint32_t)(len) + 1)) &  \
+                  MRB_FLAGS_MASK)
 #define ARY_EMBED_PTR(a) ((a)->as.ary)
 #endif
 
@@ -91,7 +87,7 @@ struct RArray
 #define MRB_ARY_SHARED 256
 #define ARY_SHARED_P(a) ((a)->flags & MRB_ARY_SHARED)
 #define ARY_SET_SHARED_FLAG(a) ((a)->flags |= MRB_ARY_SHARED)
-#define ARY_UNSET_SHARED_FLAG(a) ((a)->flags &= ~MRB_ARY_SHARED)
+#define ARY_UNSET_SHARED_FLAG(a) ((a)->flags &= MRB_FLAGS_EXCEPT(MRB_ARY_SHARED))
 
 MRB_API void mrb_ary_modify(mrb_state *, struct RArray *);
 MRB_API mrb_value mrb_ary_new_capa(mrb_state *, mrb_int);

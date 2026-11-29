@@ -11,14 +11,6 @@
 #define MRB_WORDBOX_NO_FLOAT_TRUNCATE
 #endif
 
-#if !defined(MRB_NO_FLOAT) && defined(MRB_WORDBOX_NO_FLOAT_TRUNCATE)
-struct RFloat
-{
-    MRB_OBJECT_HEADER;
-    mrb_float f;
-};
-#endif
-
 struct RInteger
 {
     MRB_OBJECT_HEADER;
@@ -53,13 +45,6 @@ enum mrb_special_consts
 #define WORDBOX_FIXNUM_FLAG (1 << (WORDBOX_FIXNUM_BIT_POS - 1))
 #define WORDBOX_FIXNUM_MASK ((1 << WORDBOX_FIXNUM_BIT_POS) - 1)
 
-#if defined(MRB_WORDBOX_NO_FLOAT_TRUNCATE)
-/* floats are allocated in heaps */
-#define WORDBOX_SYMBOL_BIT_POS 2
-#define WORDBOX_SYMBOL_SHIFT WORDBOX_SYMBOL_BIT_POS
-#define WORDBOX_SYMBOL_FLAG (1 << (WORDBOX_SYMBOL_BIT_POS - 1))
-#define WORDBOX_SYMBOL_MASK ((1 << WORDBOX_SYMBOL_BIT_POS) - 1)
-#else
 #define WORDBOX_FLOAT_FLAG 2
 #define WORDBOX_FLOAT_MASK 3
 #if defined(MRB_64BIT)
@@ -69,7 +54,6 @@ enum mrb_special_consts
 #endif
 #define WORDBOX_SYMBOL_FLAG 0x1c
 #define WORDBOX_SYMBOL_MASK 0x1f
-#endif
 
 #define WORDBOX_IMMEDIATE_MASK 0x07
 
@@ -118,13 +102,7 @@ typedef struct mrb_value
 union mrb_value_ {
     void *p;
     struct RBasic *bp;
-#ifndef MRB_NO_FLOAT
-#ifndef MRB_WORDBOX_NO_FLOAT_TRUNCATE
     mrb_float f;
-#else
-    struct RFloat *fp;
-#endif
-#endif
     struct RInteger *ip;
     struct RCptr *vp;
     uintptr_t w;
@@ -141,28 +119,22 @@ static inline union mrb_value_ mrb_val_union(mrb_value v)
 }
 
 MRB_API mrb_value mrb_word_boxing_cptr_value(struct mrb_state *, void *);
-#ifndef MRB_NO_FLOAT
 MRB_API mrb_value mrb_word_boxing_float_value(struct mrb_state *, mrb_float);
-#endif
 MRB_API mrb_value mrb_boxing_int_value(struct mrb_state *, mrb_int);
 
 #define mrb_immediate_p(o) ((o).w & WORDBOX_IMMEDIATE_MASK || (o).w == MRB_Qnil)
 
 #define mrb_ptr(o) mrb_val_union(o).p
 #define mrb_cptr(o) mrb_val_union(o).vp->p
-#ifndef MRB_NO_FLOAT
-#ifndef MRB_WORDBOX_NO_FLOAT_TRUNCATE
 MRB_API mrb_float mrb_word_boxing_value_float(mrb_value v);
 #define mrb_float(o) mrb_word_boxing_value_float(o)
-#else
-#define mrb_float(o) mrb_val_union(o).fp->f
-#endif
-#endif
 #define mrb_fixnum(o) (mrb_int)(((intptr_t)(o).w) >> WORDBOX_FIXNUM_SHIFT)
 MRB_INLINE mrb_int mrb_integer_func(mrb_value o)
 {
     if (mrb_immediate_p(o))
+    {
         return mrb_fixnum(o);
+    }
     return mrb_val_union(o).ip->i;
 }
 #define mrb_integer(o) mrb_integer_func(o)
@@ -176,15 +148,7 @@ MRB_INLINE mrb_int mrb_integer_func(mrb_value o)
 #define mrb_nil_p(o) ((o).w == MRB_Qnil)
 #define mrb_false_p(o) ((o).w == MRB_Qfalse)
 #define mrb_true_p(o) ((o).w == MRB_Qtrue)
-#ifndef MRB_NO_FLOAT
-#ifndef MRB_WORDBOX_NO_FLOAT_TRUNCATE
 #define mrb_float_p(o) WORDBOX_SHIFT_VALUE_P(o, FLOAT)
-#else
-#define mrb_float_p(o) WORDBOX_OBJ_TYPE_P(o, FLOAT)
-#endif
-#else
-#define mrb_float_p(o) FALSE
-#endif
 #define mrb_array_p(o) WORDBOX_OBJ_TYPE_P(o, ARRAY)
 #define mrb_string_p(o) WORDBOX_OBJ_TYPE_P(o, STRING)
 #define mrb_hash_p(o) WORDBOX_OBJ_TYPE_P(o, HASH)
@@ -204,9 +168,7 @@ MRB_INLINE mrb_int mrb_integer_func(mrb_value o)
 #define mrb_istruct_p(o) WORDBOX_OBJ_TYPE_P(o, ISTRUCT)
 #define mrb_break_p(o) WORDBOX_OBJ_TYPE_P(o, BREAK)
 
-#ifndef MRB_NO_FLOAT
 #define SET_FLOAT_VALUE(mrb, r, v) ((r) = mrb_word_boxing_float_value(mrb, v))
-#endif
 #define SET_CPTR_VALUE(mrb, r, v) ((r) = mrb_word_boxing_cptr_value(mrb, v))
 #define SET_UNDEF_VALUE(r) ((r).w = MRB_Qundef)
 #define SET_NIL_VALUE(r) ((r).w = MRB_Qnil)

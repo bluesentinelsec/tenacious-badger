@@ -1,3 +1,5 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/hash.h>
@@ -36,7 +38,9 @@ static mrb_value ary_assoc(mrb_state *mrb, mrb_value ary)
     {
         v = mrb_check_array_type(mrb, RARRAY_PTR(ary)[i]);
         if (!mrb_nil_p(v) && RARRAY_LEN(v) > 0 && mrb_equal(mrb, RARRAY_PTR(v)[0], k))
+        {
             return v;
+        }
     }
     return mrb_nil_value();
 }
@@ -65,7 +69,9 @@ static mrb_value ary_rassoc(mrb_state *mrb, mrb_value ary)
     {
         v = RARRAY_PTR(ary)[i];
         if (mrb_array_p(v) && RARRAY_LEN(v) > 1 && mrb_equal(mrb, RARRAY_PTR(v)[1], value))
+        {
             return v;
+        }
     }
     return mrb_nil_value();
 }
@@ -92,6 +98,7 @@ static mrb_value ary_at(mrb_state *mrb, mrb_value ary)
 
 static mrb_value ary_ref(mrb_state *mrb, mrb_value ary, mrb_int n)
 {
+    (void)mrb;
     return mrb_ary_entry(ary, n);
 }
 
@@ -102,8 +109,6 @@ static mrb_value ary_values_at(mrb_state *mrb, mrb_value self)
 
     return mrb_get_values_at(mrb, self, RARRAY_LEN(self), argc, argv, ary_ref);
 }
-
-mrb_value mrb_ary_delete_at(mrb_state *mrb, mrb_value self);
 
 /*
  *  call-seq:
@@ -154,15 +159,25 @@ static mrb_value ary_slice_bang(mrb_state *mrb, mrb_value self)
 delete_pos_len:
     alen = ARY_LEN(a);
     if (i < 0)
+    {
         i += alen;
+    }
     if (i < 0 || alen < i)
+    {
         return mrb_nil_value();
+    }
     if (len < 0)
+    {
         return mrb_nil_value();
+    }
     if (alen == i)
+    {
         return mrb_ary_new(mrb);
+    }
     if (len > alen - i)
+    {
         len = alen - i;
+    }
 
     ptr = ARY_PTR(a) + i;
     ary = mrb_ary_new_from_values(mrb, len, ptr);
@@ -227,12 +242,16 @@ static mrb_value ary_compact_bang(mrb_state *mrb, mrb_value self)
         if (!mrb_nil_p(p[i]))
         {
             if (i != j)
+            {
                 p[j] = p[i];
+            }
             j++;
         }
     }
     if (i == j)
+    {
         return mrb_nil_value();
+    }
     ARY_SET_LEN(RARRAY(self), j);
     return self;
 }
@@ -264,7 +283,9 @@ static mrb_value ary_rotate(mrb_state *mrb, mrb_value self)
     mrb_int idx;
 
     if (len <= 0)
+    {
         return ary;
+    }
     if (count < 0)
     {
         idx = len - (~count % len) - 1;
@@ -277,7 +298,9 @@ static mrb_value ary_rotate(mrb_state *mrb, mrb_value self)
     {
         mrb_ary_push(mrb, ary, p[idx++]);
         if (idx == len)
+        {
             idx = 0;
+        }
     }
     return ary;
 }
@@ -320,7 +343,9 @@ static mrb_value ary_rotate_bang(mrb_state *mrb, mrb_value self)
     mrb_ary_modify(mrb, a);
     mrb_value *p = ARY_PTR(a);
     if (len == 0 || count == 0)
+    {
         return self;
+    }
     if (count == 1)
     {
         mrb_value v = p[0];
@@ -371,4 +396,5 @@ void mrb_mruby_array_ext_gem_init(mrb_state *mrb)
 
 void mrb_mruby_array_ext_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

@@ -22,16 +22,7 @@
 #include <mruby/throw.h>
 #include <mruby/variable.h>
 
-#ifdef MRB_NO_STDIO
-#if defined(__cplusplus)
-extern "C"
-{
-#endif
-    void abort(void);
-#if defined(__cplusplus)
-} /* extern "C" */
-#endif
-#endif
+#include <badger/platform.h>
 
 #define STACK_INIT_SIZE 128
 #define CALLINFO_INIT_SIZE 32
@@ -62,13 +53,6 @@ The value below allows about 60000 recursive calls in the simplest case. */
 #define MRB_STACK_MAX (0x40000 - MRB_STACK_GROWTH)
 #endif
 
-#ifdef VM_DEBUG
-#define DEBUG(x) (x)
-#else
-#define DEBUG(x)
-#endif
-
-#ifndef MRB_GC_FIXED_ARENA
 static void mrb_gc_arena_shrink(mrb_state *mrb, int idx)
 {
     mrb_gc *gc = &mrb->gc;
@@ -84,15 +68,12 @@ static void mrb_gc_arena_shrink(mrb_state *mrb, int idx)
         }
         if (capa != gc->arena_capa)
         {
-            gc->arena =
-                (struct RBasic **)mrb_realloc(mrb, gc->arena, sizeof(struct RBasic *) * capa);
+            gc->arena = (struct RBasic **)mrb_realloc(mrb, gc->arena,
+                                                      sizeof(struct RBasic *) * (size_t)capa);
             gc->arena_capa = capa;
         }
     }
 }
-#else
-#define mrb_gc_arena_shrink(mrb, idx) mrb_gc_arena_restore(mrb, idx)
-#endif
 
 #define CALL_MAXARGS 15
 #define CALL_VARARGS (CALL_MAXARGS << 4 | CALL_MAXARGS)
@@ -109,7 +90,9 @@ static inline void stack_clear(mrb_value *from, size_t count)
 static inline void stack_copy(mrb_value *dst, const mrb_value *src, size_t size)
 {
     if (!src)
+    {
         return;
+    }
     memcpy(dst, src, sizeof(mrb_value) * size);
 }
 
@@ -138,7 +121,9 @@ static inline void envadjust(mrb_state *mrb, mrb_value *oldbase, mrb_value *newb
     ptrdiff_t delta = newbase - oldbase;
 
     if (delta == 0)
+    {
         return;
+    }
     while (ci <= mrb->c->ci)
     {
         struct REnv *e = mrb_vm_ci_env(ci);
@@ -160,25 +145,35 @@ static inline void envadjust(mrb_state *mrb, mrb_value *oldbase, mrb_value *newb
 static void stack_extend_alloc(mrb_state *mrb, mrb_int room)
 {
     mrb_value *oldbase = mrb->c->stbase;
-    size_t oldsize = mrb->c->stend - mrb->c->stbase;
+    size_t oldsize = (size_t)(mrb->c->stend - mrb->c->stbase);
     size_t size = oldsize;
-    size_t off = mrb->c->ci->stack ? mrb->c->stend - mrb->c->ci->stack : 0;
+    size_t off = mrb->c->ci->stack ? (size_t)(mrb->c->stend - mrb->c->ci->stack) : 0;
 
     if (off > size)
+    {
         size = off;
+    }
 #ifdef MRB_STACK_EXTEND_DOUBLING
     if ((size_t)room <= size)
+    {
         size *= 2;
+    }
     else
+    {
         size += room;
+    }
 #else
     /* Use linear stack growth.
        It is slightly slower than doubling the stack space,
        but it saves memory on small devices. */
     if (room <= MRB_STACK_GROWTH)
+    {
         size += MRB_STACK_GROWTH;
+    }
     else
-        size += room;
+    {
+        size += (size_t)room;
+    }
 #endif
 
     mrb_value *newstack = (mrb_value *)mrb_realloc(mrb, mrb->c->stbase, sizeof(mrb_value) * size);
@@ -227,27 +222,32 @@ static void stack_extend_adjust(mrb_state *mrb, mrb_int room, const mrb_value **
 
 static inline struct REnv *uvenv(mrb_state *mrb, mrb_int up)
 {
-    const struct RProc *proc = mrb->c->ci->proc;
+    struct RProc *proc = mrb->c->ci->proc;
 
     while (up--)
     {
         proc = proc->upper;
         if (!proc)
+        {
             return NULL;
+        }
     }
     struct REnv *e = MRB_PROC_ENV(proc);
     if (e)
+    {
         return e; /* proc has enclosed env */
+    }
     return NULL;
 }
 
-static inline const struct RProc *top_proc(mrb_state *mrb, const struct RProc *proc,
-                                           const struct REnv **envp)
+static inline struct RProc *top_proc(struct RProc *proc, const struct REnv **envp)
 {
     while (proc->upper)
     {
         if (MRB_PROC_SCOPE_P(proc) || MRB_PROC_STRICT_P(proc))
+        {
             return proc;
+        }
         *envp = proc->e.env;
         proc = proc->upper;
     }
@@ -262,7 +262,7 @@ static inline const struct RProc *top_proc(mrb_state *mrb, const struct RProc *p
         ci->pc = (p && !MRB_PROC_CFUNC_P(p) && p->body.irep) ? p->body.irep->iseq : NULL;          \
     } while (0)
 
-void mrb_vm_ci_proc_set(mrb_callinfo *ci, const struct RProc *p)
+void mrb_vm_ci_proc_set(mrb_callinfo *ci, struct RProc *p)
 {
     CI_PROC_SET(ci, p);
 }
@@ -346,7 +346,7 @@ MRB_API void mrb_vm_ci_env_clear(mrb_state *mrb, mrb_callinfo *ci)
 #define BLK_PTR(b) ((mrb_proc_p(b)) ? mrb_proc_ptr(b) : NULL)
 
 static inline mrb_callinfo *cipush(mrb_state *mrb, mrb_int push_stacks, uint8_t cci,
-                                   struct RClass *target_class, const struct RProc *proc,
+                                   struct RClass *target_class, struct RProc *proc,
                                    struct RProc *blk, mrb_sym mid, uint16_t argc)
 {
     struct mrb_context *c = mrb->c;
@@ -364,7 +364,8 @@ static inline mrb_callinfo *cipush(mrb_state *mrb, mrb_int push_stacks, uint8_t 
         {
             mrb_exc_raise(mrb, mrb_obj_value(mrb->stack_err));
         }
-        c->cibase = (mrb_callinfo *)mrb_realloc(mrb, c->cibase, sizeof(mrb_callinfo) * size * 2);
+        c->cibase =
+            (mrb_callinfo *)mrb_realloc(mrb, c->cibase, sizeof(mrb_callinfo) * (size_t)size * 2);
         c->ci = ci = c->cibase + size;
         c->ciend = c->cibase + size * 2;
     }
@@ -372,8 +373,8 @@ static inline mrb_callinfo *cipush(mrb_state *mrb, mrb_int push_stacks, uint8_t 
     CI_PROC_SET(ci, proc);
     ci->blk = blk;
     ci->stack = ci[-1].stack + push_stacks;
-    ci->n = argc & 0xf;
-    ci->nk = (argc >> 4) & 0xf;
+    ci->n = (uint8_t)(argc & 0xfu);
+    ci->nk = (uint8_t)((argc >> 4) & 0xfu);
     ci->cci = cci;
     ci->vis = MRB_METHOD_PUBLIC_FL;
     ci->u.target_class = target_class;
@@ -432,9 +433,13 @@ static void fiber_terminate(mrb_state *mrb, struct mrb_context *c, mrb_callinfo 
     /* fiber termination should automatic yield or transfer to root */
     mrb->c = c->prev;
     if (!mrb->c)
+    {
         mrb->c = mrb->root_c;
+    }
     else
+    {
         c->prev = NULL;
+    }
     mrb->c->status = MRB_FIBER_RUNNING;
 }
 
@@ -558,8 +563,7 @@ MRB_API mrb_value mrb_protect_error(mrb_state *mrb, mrb_protect_error_func *body
     return result;
 }
 
-void mrb_exc_set(mrb_state *mrb, mrb_value exc);
-static mrb_value mrb_run(mrb_state *mrb, const struct RProc *proc, mrb_value self);
+static mrb_value mrb_run(mrb_state *mrb, struct RProc *proc, mrb_value self);
 
 #ifndef MRB_FUNCALL_ARGC_MAX
 #define MRB_FUNCALL_ARGC_MAX 16
@@ -609,18 +613,26 @@ MRB_API mrb_value mrb_funcall_id(mrb_state *mrb, mrb_value self, mrb_sym mid, mr
 static mrb_int mrb_ci_kidx(const mrb_callinfo *ci)
 {
     if (ci->nk == 0)
+    {
         return -1;
+    }
     return (ci->n == CALL_MAXARGS) ? 2 : ci->n + 1;
 }
 
 static inline mrb_int mrb_bidx(uint8_t n, uint8_t k)
 {
     if (n == 15)
+    {
         n = 1;
+    }
     if (k == 15)
+    {
         n += 1;
+    }
     else
-        n += k * 2;
+    {
+        n = (uint8_t)(n + k * 2);
+    }
     return n + 1; /* self + args + kargs */
 }
 
@@ -637,17 +649,17 @@ mrb_int mrb_ci_bidx(mrb_callinfo *ci)
 mrb_int mrb_ci_nregs(mrb_callinfo *ci)
 {
     if (!ci)
+    {
         return 4;
+    }
     mrb_int nregs = ci_bidx(ci) + 1; /* self + args + kargs + blk */
-    const struct RProc *p = ci->proc;
+    struct RProc *p = ci->proc;
     if (p && !MRB_PROC_CFUNC_P(p) && p->body.irep && p->body.irep->nregs > nregs)
     {
         return p->body.irep->nregs;
     }
     return nregs;
 }
-
-mrb_value mrb_obj_missing(mrb_state *mrb, mrb_value mod);
 
 static mrb_method_t prepare_missing(mrb_state *mrb, mrb_callinfo *ci, mrb_value recv, mrb_sym mid,
                                     mrb_value blk, mrb_bool super)
@@ -659,17 +671,25 @@ static mrb_method_t prepare_missing(mrb_state *mrb, mrb_callinfo *ci, mrb_value 
 
     /* pack positional arguments */
     if (ci->n == 15)
+    {
         args = argv[0];
+    }
     else
+    {
         args = mrb_ary_new_from_values(mrb, ci->n, argv);
+    }
 
     if (mrb_func_basic_p(mrb, recv, missing, mrb_obj_missing))
     {
     method_missing:
         if (super)
+        {
             mrb_no_method_error(mrb, mid, args, "no superclass method '%n' for %T", mid, recv);
+        }
         else
+        {
             mrb_method_missing(mrb, mid, recv, args);
+        }
         /* not reached */
     }
     if (mid != missing)
@@ -678,7 +698,9 @@ static mrb_method_t prepare_missing(mrb_state *mrb, mrb_callinfo *ci, mrb_value 
     }
     m = mrb_vm_find_method(mrb, ci->u.target_class, &ci->u.target_class, missing);
     if (MRB_METHOD_UNDEF_P(m))
+    {
         goto method_missing; /* just in case */
+    }
     stack_extend(mrb, 4);
 
     argv = &ci->stack[1]; /* maybe reallocated */
@@ -715,9 +737,9 @@ static void funcall_args_capture(mrb_state *mrb, int stoff, mrb_int argc, const 
         stack_extend_adjust(mrb, extends, &argv);
 
         mrb_value *args = mrb->c->ci->stack + stoff + 1 /* self */;
-        stack_copy(args, argv, argc);
+        stack_copy(args, argv, (size_t)argc);
         args[argc] = block;
-        ci->n = (uint8_t)argc;
+        ci->n = (uint8_t)((size_t)argc & 0xfu);
     }
     else
     {
@@ -851,7 +873,7 @@ static void check_method_noarg(mrb_state *mrb, const mrb_callinfo *ci)
     }
 }
 
-static mrb_value exec_irep(mrb_state *mrb, mrb_value self, const struct RProc *p)
+static mrb_value exec_irep(mrb_state *mrb, mrb_value self, struct RProc *p)
 {
     mrb_callinfo *ci = mrb->c->ci;
 
@@ -862,6 +884,8 @@ static mrb_value exec_irep(mrb_state *mrb, mrb_value self, const struct RProc *p
         ci->mid = p->body.mid;
         p = p->upper;
     }
+    /* Callers pass a proc to run, and an alias is made of the method it names. */
+    TB_ASSERT(p != NULL);
     CI_PROC_SET(ci, p);
     if (MRB_PROC_CFUNC_P(p))
     {
@@ -870,6 +894,11 @@ static mrb_value exec_irep(mrb_state *mrb, mrb_value self, const struct RProc *p
             check_method_noarg(mrb, ci);
         }
         return MRB_PROC_CFUNC(p)(mrb, self);
+    }
+    /* A proc whose bytecode failed to load has none to run; #6065. */
+    if (p->body.irep == NULL)
+    {
+        return mrb_nil_value();
     }
     mrb_int nregs = p->body.irep->nregs;
     mrb_int keep = ci_bidx(ci) + 1;
@@ -880,7 +909,7 @@ static mrb_value exec_irep(mrb_state *mrb, mrb_value self, const struct RProc *p
     else
     {
         stack_extend(mrb, nregs);
-        stack_clear(ci->stack + keep, nregs - keep);
+        stack_clear(ci->stack + keep, (size_t)(nregs - keep));
     }
 
     cipush(mrb, 0, 0, NULL, NULL, NULL, 0, 0);
@@ -888,7 +917,7 @@ static mrb_value exec_irep(mrb_state *mrb, mrb_value self, const struct RProc *p
     return self;
 }
 
-mrb_value mrb_exec_irep(mrb_state *mrb, mrb_value self, const struct RProc *p)
+mrb_value mrb_exec_irep(mrb_state *mrb, mrb_value self, struct RProc *p)
 {
     mrb_callinfo *ci = mrb->c->ci;
     if (ci->cci == CINFO_NONE)
@@ -905,7 +934,7 @@ mrb_value mrb_exec_irep(mrb_state *mrb, mrb_value self, const struct RProc *p)
                 check_method_noarg(mrb, ci);
             }
             cipush(mrb, 0, CINFO_DIRECT, CI_TARGET_CLASS(ci), p, NULL, ci->mid,
-                   ci->n | (ci->nk << 4));
+                   (uint16_t)(ci->n | (ci->nk << 4)));
             mrb->exc = NULL;
             ret = MRB_PROC_CFUNC(p)(mrb, self);
             cipop(mrb);
@@ -914,7 +943,7 @@ mrb_value mrb_exec_irep(mrb_state *mrb, mrb_value self, const struct RProc *p)
         {
             mrb_int keep = ci_bidx(ci) + 1; /* receiver + block */
             cipush(mrb, 0, CINFO_SKIP, CI_TARGET_CLASS(ci), p, NULL, ci->mid,
-                   ci->n | (ci->nk << 4));
+                   (uint16_t)(ci->n | (ci->nk << 4)));
             ret = mrb_vm_run(mrb, p, self, keep);
         }
         if (mrb->exc && mrb->jmp)
@@ -928,7 +957,7 @@ mrb_value mrb_exec_irep(mrb_state *mrb, mrb_value self, const struct RProc *p)
 mrb_value mrb_object_exec(mrb_state *mrb, mrb_value self, struct RClass *target_class)
 {
     mrb_callinfo *ci = mrb->c->ci;
-    int bidx = mrb_ci_bidx(ci);
+    mrb_int bidx = mrb_ci_bidx(ci);
     mrb_value blk = ci->stack[bidx];
     if (mrb_nil_p(blk))
     {
@@ -988,7 +1017,9 @@ mrb_value mrb_f_send(mrb_state *mrb, mrb_value self)
     else if (n == 15)
     {
         if (RARRAY_LEN(regs[0]) == 0)
+        {
             goto argnum_error;
+        }
         name = mrb_obj_to_sym(mrb, RARRAY_PTR(regs[0])[0]);
     }
     else
@@ -1024,7 +1055,7 @@ mrb_value mrb_f_send(mrb_state *mrb, mrb_value self)
         ci->n--;
     }
 
-    const struct RProc *p;
+    struct RProc *p = NULL;
     if (MRB_METHOD_PROC_P(m))
     {
         p = MRB_METHOD_PROC(m);
@@ -1068,10 +1099,13 @@ static mrb_value eval_under(mrb_state *mrb, mrb_value self, mrb_value blk, struc
         return mrb_yield_with_class(mrb, blk, 1, &self, self, c);
     }
     ci->u.target_class = c;
-    const struct RProc *p = mrb_proc_ptr(blk);
+    struct RProc *p = mrb_proc_ptr(blk);
     /* just in case irep is NULL; #6065 */
     if (p->body.irep == NULL)
+    {
         return mrb_nil_value();
+    }
+    TB_ASSERT(p != NULL); /* blk is a Proc: check_block() raises otherwise */
     CI_PROC_SET(ci, p);
     ci->n = 1;
     ci->nk = 0;
@@ -1086,11 +1120,13 @@ static mrb_value eval_under(mrb_state *mrb, mrb_value self, mrb_value blk, struc
     }
     int nregs = p->body.irep->nregs;
     if (nregs < 4)
+    {
         nregs = 4;
+    }
     stack_extend(mrb, nregs);
     mrb->c->ci->stack[0] = self;
     mrb->c->ci->stack[1] = self;
-    stack_clear(mrb->c->ci->stack + 2, nregs - 2);
+    stack_clear(mrb->c->ci->stack + 2, (size_t)(nregs - 2));
     cipush(mrb, 0, 0, NULL, NULL, NULL, 0, 0);
 
     return self;
@@ -1156,7 +1192,7 @@ MRB_API mrb_value mrb_yield_with_class(mrb_state *mrb, mrb_value b, mrb_int argc
 
     mrb_callinfo *ci = mrb->c->ci;
     mrb_int n = mrb_ci_nregs(ci);
-    const struct RProc *p = mrb_proc_ptr(b);
+    struct RProc *p = mrb_proc_ptr(b);
     mrb_sym mid;
 
     if (MRB_PROC_ENV_P(p))
@@ -1194,7 +1230,7 @@ MRB_API mrb_value mrb_yield_with_class(mrb_state *mrb, mrb_value b, mrb_int argc
 
 MRB_API mrb_value mrb_yield_argv(mrb_state *mrb, mrb_value b, mrb_int argc, const mrb_value *argv)
 {
-    const struct RProc *p = mrb_proc_ptr(b);
+    struct RProc *p = mrb_proc_ptr(b);
     struct RClass *tc;
     mrb_value self = mrb_proc_get_self(mrb, p, &tc);
 
@@ -1203,7 +1239,7 @@ MRB_API mrb_value mrb_yield_argv(mrb_state *mrb, mrb_value b, mrb_int argc, cons
 
 MRB_API mrb_value mrb_yield(mrb_state *mrb, mrb_value b, mrb_value arg)
 {
-    const struct RProc *p = mrb_proc_ptr(b);
+    struct RProc *p = mrb_proc_ptr(b);
     struct RClass *tc;
     mrb_value self = mrb_proc_get_self(mrb, p, &tc);
 
@@ -1215,7 +1251,7 @@ mrb_value mrb_yield_cont(mrb_state *mrb, mrb_value b, mrb_value self, mrb_int ar
 {
     check_block(mrb, b);
 
-    const struct RProc *p = mrb_proc_ptr(b);
+    struct RProc *p = mrb_proc_ptr(b);
     mrb_callinfo *ci = mrb->c->ci;
 
     stack_extend_adjust(mrb, 4, &argv);
@@ -1242,13 +1278,14 @@ enum
 
 static inline uint32_t mrb_break_tag_get(struct RBreak *brk)
 {
-    return (brk->flags >> RBREAK_TAG_BIT_OFF) & RBREAK_TAG_MASK;
+    return ((uint32_t)brk->flags >> RBREAK_TAG_BIT_OFF) & RBREAK_TAG_MASK;
 }
 
 static inline void mrb_break_tag_set(struct RBreak *brk, uint32_t tag)
 {
-    brk->flags &= ~(RBREAK_TAG_MASK << RBREAK_TAG_BIT_OFF);
-    brk->flags |= (tag & RBREAK_TAG_MASK) << RBREAK_TAG_BIT_OFF;
+    brk->flags = ((brk->flags & MRB_FLAGS_EXCEPT(RBREAK_TAG_MASK << RBREAK_TAG_BIT_OFF)) |
+                  ((tag & RBREAK_TAG_MASK) << RBREAK_TAG_BIT_OFF)) &
+                 MRB_FLAGS_MASK;
 }
 
 static struct RBreak *break_new(mrb_state *mrb, uint32_t tag, const mrb_callinfo *return_ci,
@@ -1257,7 +1294,7 @@ static struct RBreak *break_new(mrb_state *mrb, uint32_t tag, const mrb_callinfo
     mrb_assert((size_t)(return_ci - mrb->c->cibase) <= (size_t)(mrb->c->ci - mrb->c->cibase));
 
     struct RBreak *brk = MRB_OBJ_ALLOC(mrb, MRB_TT_BREAK, NULL);
-    brk->ci_break_index = return_ci - mrb->c->cibase;
+    brk->ci_break_index = (uintptr_t)(return_ci - mrb->c->cibase);
     mrb_break_value_set(brk, val);
     mrb_break_tag_set(brk, tag);
 
@@ -1268,8 +1305,8 @@ static struct RBreak *break_new(mrb_state *mrb, uint32_t tag, const mrb_callinfo
 #define MRB_CATCH_FILTER_ENSURE (UINT32_C(1) << MRB_CATCH_ENSURE)
 #define MRB_CATCH_FILTER_ALL (MRB_CATCH_FILTER_RESCUE | MRB_CATCH_FILTER_ENSURE)
 
-static const struct mrb_irep_catch_handler *catch_handler_find(const mrb_irep *irep,
-                                                               const mrb_code *pc, uint32_t filter)
+static const struct mrb_irep_catch_handler *catch_handler_find(mrb_irep *irep, const mrb_code *pc,
+                                                               uint32_t filter)
 {
 /* The comparison operators use `>` and `<=` because pc already points to the next instruction */
 #define catch_cover_p(pc, beg, end) ((pc) > (ptrdiff_t)(beg) && (pc) <= (ptrdiff_t)(end))
@@ -1279,7 +1316,9 @@ static const struct mrb_irep_catch_handler *catch_handler_find(const mrb_irep *i
     /* If it retry at the top level, pc will be 0, so check with -1 as the start position */
     mrb_assert(catch_cover_p(xpc, -1, irep->ilen));
     if (!catch_cover_p(xpc, -1, irep->ilen))
+    {
         return NULL;
+    }
 
     /* Currently uses a simple linear search to avoid processing complexity. */
     size_t cnt = irep->clen;
@@ -1332,7 +1371,7 @@ static void argnum_error(mrb_state *mrb, mrb_int num)
     mrb_exc_set(mrb, exc);
 }
 
-static mrb_bool break_tag_p(struct RBreak *brk, uint32_t tag)
+static mrb_bool break_tag_p(struct RBreak *brk)
 {
     return (brk != NULL && brk->tt == MRB_TT_BREAK) ? TRUE : FALSE;
 }
@@ -1340,7 +1379,7 @@ static mrb_bool break_tag_p(struct RBreak *brk, uint32_t tag)
 static void prepare_tagged_break(mrb_state *mrb, uint32_t tag, const mrb_callinfo *return_ci,
                                  mrb_value val)
 {
-    if (break_tag_p((struct RBreak *)mrb->exc, tag))
+    if (break_tag_p((struct RBreak *)mrb->exc))
     {
         mrb_break_tag_set((struct RBreak *)mrb->exc, tag);
     }
@@ -1360,7 +1399,7 @@ static void prepare_tagged_break(mrb_state *mrb, uint32_t tag, const mrb_callinf
 #define UNWIND_ENSURE(mrb, ci, pc, tag, return_ci, val)                                            \
     do                                                                                             \
     {                                                                                              \
-        const struct RProc *proc = (ci)->proc;                                                     \
+        struct RProc *proc = (ci)->proc;                                                           \
         if (proc && !MRB_PROC_CFUNC_P(proc) && (irep = proc->body.irep) && irep->clen > 0 &&       \
             (ch = catch_handler_find(irep, pc, MRB_CATCH_FILTER_ENSURE)))                          \
         {                                                                                          \
@@ -1409,27 +1448,13 @@ static void prepare_tagged_break(mrb_state *mrb, uint32_t tag, const mrb_callinf
     }                                                                                              \
     while (0)
 
-#ifdef MRB_USE_DEBUG_HOOK
-#define CODE_FETCH_HOOK(mrb, irep, pc, regs)                                                       \
-    if ((mrb)->code_fetch_hook)                                                                    \
-        (mrb)->code_fetch_hook((mrb), (irep), (pc), (regs));
-#else
 #define CODE_FETCH_HOOK(mrb, irep, pc, regs)
-#endif
 
 #ifdef MRB_BYTECODE_DECODE_OPTION
 #define BYTECODE_DECODER(x) ((mrb)->bytecode_decoder) ? (mrb)->bytecode_decoder((mrb), (x)) : (x)
 #else
 #define BYTECODE_DECODER(x) (x)
 #endif
-
-#ifndef MRB_USE_VM_SWITCH_DISPATCH
-#if !defined __GNUC__ && !defined __clang__ && !defined __INTEL_COMPILER
-#define MRB_USE_VM_SWITCH_DISPATCH
-#endif
-#endif /* ifndef MRB_USE_VM_SWITCH_DISPATCH */
-
-#ifdef MRB_USE_VM_SWITCH_DISPATCH
 
 #define INIT_DISPATCH                                                                              \
     for (;;)                                                                                       \
@@ -1452,33 +1477,9 @@ static void prepare_tagged_break(mrb_state *mrb, uint32_t tag, const mrb_callinf
     }                                                                                              \
     }
 
-#else
-
-#define INIT_DISPATCH                                                                              \
-    JUMP;                                                                                          \
-    return mrb_nil_value();
-#define CASE(insn, ops)                                                                            \
-    L_##insn:                                                                                      \
-    {                                                                                              \
-        const mrb_code *pc = ci->pc + 1;                                                           \
-        FETCH_##ops();                                                                             \
-        ci->pc = pc;                                                                               \
-    }                                                                                              \
-    L_##insn##_BODY:
-#define NEXT                                                                                       \
-    insn = BYTECODE_DECODER(*ci->pc);                                                              \
-    CODE_FETCH_HOOK(mrb, irep, ci->pc, regs);                                                      \
-    goto *optable[insn]
-#define JUMP NEXT
-
-#define END_DISPATCH
-
-#endif
-
-MRB_API mrb_value mrb_vm_run(mrb_state *mrb, const struct RProc *proc, mrb_value self,
-                             mrb_int stack_keep)
+MRB_API mrb_value mrb_vm_run(mrb_state *mrb, struct RProc *proc, mrb_value self, mrb_int stack_keep)
 {
-    const mrb_irep *irep = proc->body.irep;
+    mrb_irep *irep = proc->body.irep;
     struct mrb_context *c = mrb->c;
 #ifdef MRB_DEBUG
     ptrdiff_t cioff = c->ci - c->cibase;
@@ -1490,7 +1491,9 @@ MRB_API mrb_value mrb_vm_run(mrb_state *mrb, const struct RProc *proc, mrb_value
         stack_init(mrb);
     }
     if (stack_keep > nregs)
+    {
         nregs = stack_keep;
+    }
     else
     {
         struct REnv *e = CI_ENV(mrb->c->ci);
@@ -1501,7 +1504,7 @@ MRB_API mrb_value mrb_vm_run(mrb_state *mrb, const struct RProc *proc, mrb_value
         }
     }
     stack_extend(mrb, nregs);
-    stack_clear(c->ci->stack + stack_keep, nregs - stack_keep);
+    stack_clear(c->ci->stack + stack_keep, (size_t)(nregs - stack_keep));
     c->ci->stack[0] = self;
     mrb_value result = mrb_vm_exec(mrb, proc, irep->iseq);
     mrb_assert(mrb->c == c); /* do not switch fibers via mrb_vm_run(), unlike mrb_vm_exec() */
@@ -1536,10 +1539,10 @@ static mrb_value hash_new_from_regs(mrb_state *mrb, mrb_int argc, mrb_int idx)
 
 #define ary_new_from_regs(mrb, argc, idx) mrb_ary_new_from_values(mrb, (argc), &regs[idx]);
 
-MRB_API mrb_value mrb_vm_exec(mrb_state *mrb, const struct RProc *begin_proc, const mrb_code *iseq)
+MRB_API mrb_value mrb_vm_exec(mrb_state *mrb, struct RProc *begin_proc, const mrb_code *iseq)
 {
     /* mrb_assert(MRB_PROC_CFUNC_P(begin_proc)) */
-    const mrb_irep *irep = begin_proc->body.irep;
+    mrb_irep *irep = begin_proc->body.irep;
     mrb_code insn;
     int ai = mrb_gc_arena_save(mrb);
     struct mrb_jmpbuf *prev_jmp = mrb->jmp;
@@ -1549,14 +1552,6 @@ MRB_API mrb_value mrb_vm_exec(mrb_state *mrb, const struct RProc *begin_proc, co
     uint16_t c;
     mrb_sym mid;
     const struct mrb_irep_catch_handler *ch;
-
-#ifndef MRB_USE_VM_SWITCH_DISPATCH
-    static const void *const optable[] = {
-#define OPCODE(x, _) &&L_OP_##x,
-#include <mruby/ops.h>
-#undef OPCODE
-    };
-#endif
 
     mrb->exc = NULL;
 
@@ -1573,7 +1568,9 @@ RETRY_TRY_BLOCK:
         {
             mrb_gc_arena_restore(mrb, ai);
             if (mrb->exc->tt == MRB_TT_BREAK)
+            {
                 goto L_BREAK;
+            }
             goto L_RAISE;
         }
         mrb->jmp = &c_jmp;
@@ -1614,20 +1611,10 @@ RETRY_TRY_BLOCK:
                     goto L_INT_OVERFLOW;
 #endif
                 case IREP_TT_BIGINT:
-#ifdef MRB_USE_BIGINT
-                {
-                    const char *s = irep->pool[b].u.str;
-                    regs[a] = mrb_bint_new_str(mrb, s + 2, (uint8_t)s[0], s[1]);
-                }
-                break;
-#else
                     goto L_INT_OVERFLOW;
-#endif
-#ifndef MRB_NO_FLOAT
                 case IREP_TT_FLOAT:
                     regs[a] = mrb_float_value(mrb, irep->pool[b].u.f);
                     break;
-#endif
                 default:
                     /* should not happen (tt:string) */
                     regs[a] = mrb_nil_value();
@@ -1772,7 +1759,9 @@ RETRY_TRY_BLOCK:
                 {
                 case MRB_TT_ARRAY:
                     if (!mrb_integer_p(vb))
+                    {
                         goto getidx_fallback;
+                    }
                     else
                     {
                         mrb_int idx = mrb_integer(vb);
@@ -1800,10 +1789,64 @@ RETRY_TRY_BLOCK:
                         va = mrb_str_aref(mrb, va, vb, mrb_undef_value());
                         regs[a] = va;
                         break;
+                    case MRB_TT_FALSE:
+                    case MRB_TT_TRUE:
+                    case MRB_TT_SYMBOL:
+                    case MRB_TT_UNDEF:
+                    case MRB_TT_FREE:
+                    case MRB_TT_FLOAT:
+                    case MRB_TT_CPTR:
+                    case MRB_TT_OBJECT:
+                    case MRB_TT_CLASS:
+                    case MRB_TT_MODULE:
+                    case MRB_TT_SCLASS:
+                    case MRB_TT_HASH:
+                    case MRB_TT_CDATA:
+                    case MRB_TT_EXCEPTION:
+                    case MRB_TT_ICLASS:
+                    case MRB_TT_PROC:
+                    case MRB_TT_ARRAY:
+                    case MRB_TT_ENV:
+                    case MRB_TT_FIBER:
+                    case MRB_TT_STRUCT:
+                    case MRB_TT_ISTRUCT:
+                    case MRB_TT_BREAK:
+                    case MRB_TT_COMPLEX:
+                    case MRB_TT_RATIONAL:
+                    case MRB_TT_BIGINT:
+                    case MRB_TT_BACKTRACE:
+                    case MRB_TT_MAXDEFINE:
                     default:
                         goto getidx_fallback;
                     }
                     break;
+                case MRB_TT_FALSE:
+                case MRB_TT_TRUE:
+                case MRB_TT_SYMBOL:
+                case MRB_TT_UNDEF:
+                case MRB_TT_FREE:
+                case MRB_TT_FLOAT:
+                case MRB_TT_INTEGER:
+                case MRB_TT_CPTR:
+                case MRB_TT_OBJECT:
+                case MRB_TT_CLASS:
+                case MRB_TT_MODULE:
+                case MRB_TT_SCLASS:
+                case MRB_TT_CDATA:
+                case MRB_TT_EXCEPTION:
+                case MRB_TT_ICLASS:
+                case MRB_TT_PROC:
+                case MRB_TT_RANGE:
+                case MRB_TT_ENV:
+                case MRB_TT_FIBER:
+                case MRB_TT_STRUCT:
+                case MRB_TT_ISTRUCT:
+                case MRB_TT_BREAK:
+                case MRB_TT_COMPLEX:
+                case MRB_TT_RATIONAL:
+                case MRB_TT_BIGINT:
+                case MRB_TT_BACKTRACE:
+                case MRB_TT_MAXDEFINE:
                 default:
                 getidx_fallback:
                     mid = MRB_OPSYM(aref);
@@ -1961,6 +2004,34 @@ RETRY_TRY_BLOCK:
                     case MRB_TT_EXCEPTION:
                         exc = mrb_obj_value(mrb->exc);
                         break;
+                    case MRB_TT_FALSE:
+                    case MRB_TT_TRUE:
+                    case MRB_TT_SYMBOL:
+                    case MRB_TT_UNDEF:
+                    case MRB_TT_FREE:
+                    case MRB_TT_FLOAT:
+                    case MRB_TT_INTEGER:
+                    case MRB_TT_CPTR:
+                    case MRB_TT_OBJECT:
+                    case MRB_TT_CLASS:
+                    case MRB_TT_MODULE:
+                    case MRB_TT_SCLASS:
+                    case MRB_TT_HASH:
+                    case MRB_TT_CDATA:
+                    case MRB_TT_ICLASS:
+                    case MRB_TT_PROC:
+                    case MRB_TT_ARRAY:
+                    case MRB_TT_STRING:
+                    case MRB_TT_RANGE:
+                    case MRB_TT_ENV:
+                    case MRB_TT_FIBER:
+                    case MRB_TT_STRUCT:
+                    case MRB_TT_ISTRUCT:
+                    case MRB_TT_COMPLEX:
+                    case MRB_TT_RATIONAL:
+                    case MRB_TT_BIGINT:
+                    case MRB_TT_BACKTRACE:
+                    case MRB_TT_MAXDEFINE:
                     default:
                         mrb_assert(!"bad mrb_type");
                         exc = mrb_nil_value();
@@ -1982,6 +2053,34 @@ RETRY_TRY_BLOCK:
                 case MRB_TT_CLASS:
                 case MRB_TT_MODULE:
                     break;
+                case MRB_TT_FALSE:
+                case MRB_TT_TRUE:
+                case MRB_TT_SYMBOL:
+                case MRB_TT_UNDEF:
+                case MRB_TT_FREE:
+                case MRB_TT_FLOAT:
+                case MRB_TT_INTEGER:
+                case MRB_TT_CPTR:
+                case MRB_TT_OBJECT:
+                case MRB_TT_SCLASS:
+                case MRB_TT_HASH:
+                case MRB_TT_CDATA:
+                case MRB_TT_EXCEPTION:
+                case MRB_TT_ICLASS:
+                case MRB_TT_PROC:
+                case MRB_TT_ARRAY:
+                case MRB_TT_STRING:
+                case MRB_TT_RANGE:
+                case MRB_TT_ENV:
+                case MRB_TT_FIBER:
+                case MRB_TT_STRUCT:
+                case MRB_TT_ISTRUCT:
+                case MRB_TT_BREAK:
+                case MRB_TT_COMPLEX:
+                case MRB_TT_RATIONAL:
+                case MRB_TT_BIGINT:
+                case MRB_TT_BACKTRACE:
+                case MRB_TT_MAXDEFINE:
                 default:
                     RAISE_LIT(mrb, E_TYPE_ERROR, "class or module required for rescue clause");
                 }
@@ -2042,14 +2141,18 @@ RETRY_TRY_BLOCK:
                         }
                         else
                         {
-                            struct mrb_context *c = mrb->c;
+                            struct mrb_context *ctx = mrb->c;
 
-                            fiber_terminate(mrb, c, ci);
-                            if (!c->vmexec)
+                            fiber_terminate(mrb, ctx, ci);
+                            if (!ctx->vmexec)
+                            {
                                 goto L_RAISE;
+                            }
                             mrb->jmp = prev_jmp;
                             if (!prev_jmp)
+                            {
                                 return mrb_obj_value(mrb->exc);
+                            }
                             MRB_THROW(prev_jmp);
                         }
                     }
@@ -2103,22 +2206,22 @@ RETRY_TRY_BLOCK:
             }
             else
             {
-                int n = c & 0xf;
-                int nk = (c >> 4) & 0xf;
+                uint8_t n = (uint8_t)(c & 0xfu);
+                uint8_t nk = (uint8_t)((c >> 4) & 0xfu);
                 bidx = a + mrb_bidx(n, nk);
                 new_bidx = bidx;
                 if (nk == CALL_MAXARGS)
                 {
-                    mrb_ensure_hash_type(mrb, regs[a + (n == CALL_MAXARGS ? 1 : n) + 1]);
+                    mrb_ensure_hash_type(mrb, regs[a + (n == CALL_MAXARGS ? 1u : (uint32_t)n) + 1]);
                 }
                 else if (nk > 0)
                 { /* pack keyword arguments */
-                    mrb_int kidx = a + (n == CALL_MAXARGS ? 1 : n) + 1;
+                    mrb_int kidx = a + (n == CALL_MAXARGS ? 1u : (uint32_t)n) + 1;
                     mrb_value kdict = hash_new_from_regs(mrb, nk, kidx);
                     ci = mrb->c->ci;
                     regs[kidx] = kdict;
                     nk = CALL_MAXARGS;
-                    c = n | (nk << 4);
+                    c = (uint16_t)(n | (nk << 4));
                     new_bidx = a + mrb_bidx(n, nk);
                 }
             }
@@ -2172,13 +2275,15 @@ RETRY_TRY_BLOCK:
 
             if (MRB_METHOD_PROC_P(m))
             {
-                const struct RProc *p = MRB_METHOD_PROC(m);
+                struct RProc *p = MRB_METHOD_PROC(m);
                 /* handle alias */
                 if (MRB_PROC_ALIAS_P(p))
                 {
                     ci->mid = p->body.mid;
                     p = p->upper;
                 }
+                /* An alias is made of the method it names. */
+                TB_ASSERT(p != NULL);
                 CI_PROC_SET(ci, p);
                 if (!MRB_PROC_CFUNC_P(p))
                 {
@@ -2209,7 +2314,9 @@ RETRY_TRY_BLOCK:
             /* cfunc epilogue */
             mrb_gc_arena_shrink(mrb, ai);
             if (mrb->exc)
+            {
                 goto L_RAISE;
+            }
             ci = mrb->c->ci;
             if (!ci->u.keep_context)
             { /* return from context modifying method (resume/yield) */
@@ -2234,7 +2341,7 @@ RETRY_TRY_BLOCK:
             CASE(OP_CALL, Z)
             {
                 mrb_value recv = ci->stack[0];
-                const struct RProc *p = mrb_proc_ptr(recv);
+                struct RProc *p = mrb_proc_ptr(recv);
 
                 /* handle alias */
                 if (MRB_PROC_ALIAS_P(p))
@@ -2246,6 +2353,8 @@ RETRY_TRY_BLOCK:
                 {
                     ci->mid = MRB_PROC_ENV(p)->mid;
                 }
+                /* An alias is made of the method it names. */
+                TB_ASSERT(p != NULL);
                 /* replace callinfo */
                 ci->u.target_class = MRB_PROC_TARGET_CLASS(p);
                 CI_PROC_SET(ci, p);
@@ -2256,7 +2365,9 @@ RETRY_TRY_BLOCK:
                     recv = MRB_PROC_CFUNC(p)(mrb, recv);
                     mrb_gc_arena_shrink(mrb, ai);
                     if (mrb->exc)
+                    {
                         goto L_RAISE;
+                    }
                     /* pop stackpos */
                     ci = cipop(mrb);
                     ci[1].stack[0] = recv;
@@ -2276,7 +2387,7 @@ RETRY_TRY_BLOCK:
                     if (nargs < irep->nregs)
                     {
                         stack_extend(mrb, irep->nregs);
-                        stack_clear(regs + nargs, irep->nregs - nargs);
+                        stack_clear(regs + nargs, (size_t)(irep->nregs - nargs));
                     }
                     if (MRB_PROC_ENV_P(p))
                     {
@@ -2330,14 +2441,20 @@ RETRY_TRY_BLOCK:
                     RAISE_LIT(mrb, E_NOMETHOD_ERROR, "super called outside of method");
                 }
                 if (lv == 0)
+                {
                     stack = regs + 1;
+                }
                 else
                 {
                     struct REnv *e = uvenv(mrb, lv - 1);
                     if (!e)
+                    {
                         goto L_NOSUPER;
+                    }
                     if (MRB_ENV_LEN(e) <= m1 + r + m2 + 1)
+                    {
                         goto L_NOSUPER;
+                    }
                     stack = e->stack + 1;
                 }
                 if (r == 0)
@@ -2361,15 +2478,15 @@ RETRY_TRY_BLOCK:
                     rest = mrb_ary_ptr(regs[a]);
                     if (m1 > 0)
                     {
-                        stack_copy(ARY_PTR(rest), stack, m1);
+                        stack_copy(ARY_PTR(rest), stack, (size_t)m1);
                     }
                     if (len > 0)
                     {
-                        stack_copy(ARY_PTR(rest) + m1, pp, len);
+                        stack_copy(ARY_PTR(rest) + m1, pp, (size_t)len);
                     }
                     if (m2 > 0)
                     {
-                        stack_copy(ARY_PTR(rest) + m1 + len, stack + m1 + 1, m2);
+                        stack_copy(ARY_PTR(rest) + m1 + len, stack + m1 + 1, (size_t)m2);
                     }
                     ARY_SET_LEN(rest, m1 + len + m2);
                 }
@@ -2394,7 +2511,7 @@ RETRY_TRY_BLOCK:
                 mrb_int m1 = MRB_ASPEC_REQ(a);
 
                 /* no other args */
-                if ((a & ~0x7c0001) == 0 && argc < 15 && MRB_PROC_STRICT_P(ci->proc))
+                if ((a & ~UINT32_C(0x7c0001)) == 0 && argc < 15 && MRB_PROC_STRICT_P(ci->proc))
                 {
                     if (argc + (ci->nk == 15) != m1)
                     { /* count kdict too */
@@ -2405,7 +2522,7 @@ RETRY_TRY_BLOCK:
                     mrb_int pos = m1 + 2; /* self+m1+blk */
                     if (irep->nlocals - pos > 0)
                     {
-                        stack_clear(&regs[pos], irep->nlocals - pos);
+                        stack_clear(&regs[pos], (size_t)(irep->nlocals - pos));
                     }
                     NEXT;
                 }
@@ -2500,20 +2617,20 @@ RETRY_TRY_BLOCK:
                     /* copy mandatory and optional arguments */
                     if (argv0 != argv && argv)
                     {
-                        value_move(&regs[1], argv, argc - mlen); /* m1 + o */
+                        value_move(&regs[1], argv, (size_t)(argc - mlen)); /* m1 + o */
                     }
                     if (argc < m1)
                     {
-                        stack_clear(&regs[argc + 1], m1 - argc);
+                        stack_clear(&regs[argc + 1], (size_t)(m1 - argc));
                     }
                     /* copy post mandatory arguments */
                     if (mlen)
                     {
-                        value_move(&regs[len - m2 + 1], &argv[argc - mlen], mlen);
+                        value_move(&regs[len - m2 + 1], &argv[argc - mlen], (size_t)mlen);
                     }
                     if (mlen < m2)
                     {
-                        stack_clear(&regs[len - m2 + mlen + 1], m2 - mlen);
+                        stack_clear(&regs[len - m2 + mlen + 1], (size_t)(m2 - mlen));
                     }
                     /* initialize rest arguments with empty Array */
                     if (r)
@@ -2523,7 +2640,9 @@ RETRY_TRY_BLOCK:
                     }
                     /* skip initializer of passed arguments */
                     if (o > 0 && argc > m1 + m2)
+                    {
                         ci->pc += (argc - m1 - m2) * 3;
+                    }
                 }
                 else
                 {
@@ -2531,7 +2650,7 @@ RETRY_TRY_BLOCK:
                     if (argv0 != argv)
                     {
                         mrb_gc_protect(mrb, blk);
-                        value_move(&regs[1], argv, m1 + o);
+                        value_move(&regs[1], argv, (size_t)(m1 + o));
                     }
                     if (r)
                     {
@@ -2541,7 +2660,7 @@ RETRY_TRY_BLOCK:
                     }
                     if (m2 > 0 && argc - m2 > m1)
                     {
-                        value_move(&regs[m1 + o + r + 1], &argv[m1 + o + rnum], m2);
+                        value_move(&regs[m1 + o + r + 1], &argv[m1 + o + rnum], (size_t)m2);
                     }
                     ci->pc += o * 3;
                 }
@@ -2561,12 +2680,12 @@ RETRY_TRY_BLOCK:
                 }
 
                 /* format arguments for generated code */
-                ci->n = (uint8_t)len;
+                ci->n = (uint8_t)((size_t)len & 0xfu);
 
                 /* clear local (but non-argument) variables */
                 if (irep->nlocals - blk_pos - 1 > 0)
                 {
-                    stack_clear(&regs[blk_pos + 1], irep->nlocals - blk_pos - 1);
+                    stack_clear(&regs[blk_pos + 1], (size_t)(irep->nlocals - blk_pos - 1));
                 }
                 JUMP;
             }
@@ -2621,11 +2740,13 @@ RETRY_TRY_BLOCK:
             CASE(OP_BREAK, B)
             {
                 if (MRB_PROC_STRICT_P(ci->proc))
+                {
                     goto NORMAL_RETURN;
+                }
                 if (!MRB_PROC_ORPHAN_P(ci->proc) && MRB_PROC_ENV_P(ci->proc) &&
                     ci->proc->e.env->cxt == mrb->c)
                 {
-                    const struct RProc *dst = ci->proc->upper;
+                    struct RProc *dst = ci->proc->upper;
                     for (ptrdiff_t i = ci - mrb->c->cibase; i > 0; i--, ci--)
                     {
                         if (ci[-1].proc == dst)
@@ -2645,7 +2766,7 @@ RETRY_TRY_BLOCK:
                 }
 
                 const struct REnv *env = ci->u.env;
-                const struct RProc *dst = top_proc(mrb, ci->proc, &env);
+                struct RProc *dst = top_proc(ci->proc, &env);
                 if (!MRB_PROC_ENV_P(dst) || dst->e.env->cxt == mrb->c)
                 {
                     /* check jump destination */
@@ -2716,8 +2837,8 @@ RETRY_TRY_BLOCK:
 
                 if (ci == mrb->c->cibase)
                 {
-                    struct mrb_context *c = mrb->c;
-                    if (c == mrb->root_c)
+                    struct mrb_context *ctx = mrb->c;
+                    if (ctx == mrb->root_c)
                     {
                         /* toplevel return */
                         mrb_gc_arena_restore(mrb, ai);
@@ -2725,14 +2846,14 @@ RETRY_TRY_BLOCK:
                         return v;
                     }
 
-                    fiber_terminate(mrb, c, ci);
-                    if (c->vmexec ||
+                    fiber_terminate(mrb, ctx, ci);
+                    if (ctx->vmexec ||
                         (mrb->c == mrb->root_c &&
                          mrb->c->ci ==
                              mrb->c->cibase) /* case using Fiber#transfer in mrb_fiber_resume() */)
                     {
                         mrb_gc_arena_restore(mrb, ai);
-                        c->vmexec = FALSE;
+                        ctx->vmexec = FALSE;
                         mrb->jmp = prev_jmp;
                         return v;
                     }
@@ -2754,7 +2875,6 @@ RETRY_TRY_BLOCK:
                     mrb->jmp = prev_jmp;
                     return v;
                 }
-                DEBUG(fprintf(stderr, "from :%s\n", mrb_sym_name(mrb, ci->mid)));
                 irep = ci->proc->body.irep;
 
                 ci[1].stack[0] = v;
@@ -2773,7 +2893,9 @@ RETRY_TRY_BLOCK:
                 mrb_value *stack;
 
                 if (lv == 0)
+                {
                     stack = regs + 1;
+                }
                 else
                 {
                     struct REnv *e = uvenv(mrb, lv - 1);
@@ -2792,10 +2914,8 @@ RETRY_TRY_BLOCK:
                 NEXT;
             }
 
-#if !defined(MRB_USE_BIGINT) || defined(MRB_INT32)
         L_INT_OVERFLOW:
             RAISE_LIT(mrb, E_RANGE_ERROR, "integer overflow");
-#endif
 
 #define TYPES2(a, b) ((((uint16_t)(a)) << 8) | (((uint16_t)(b)) & 0xff))
 #define OP_MATH(op_name)                                                                           \
@@ -2823,21 +2943,14 @@ RETRY_TRY_BLOCK:
             SET_INT_VALUE(mrb, regs[a], z);                                                        \
     }                                                                                              \
     break
-#ifdef MRB_NO_FLOAT
-#define OP_MATH_CASE_FLOAT(op_name, t1, t2) (void)0
-#else
 #define OP_MATH_CASE_FLOAT(op_name, t1, t2)                                                        \
     case TYPES2(OP_MATH_TT_##t1, OP_MATH_TT_##t2): {                                               \
-        mrb_float z = mrb_##t1(regs[a]) OP_MATH_OP_##op_name mrb_##t2(regs[a + 1]);                \
+        mrb_float z =                                                                              \
+            OP_MATH_VALUE_##t1(regs[a]) OP_MATH_OP_##op_name OP_MATH_VALUE_##t2(regs[a + 1]);      \
         SET_FLOAT_VALUE(mrb, regs[a], z);                                                          \
     }                                                                                              \
     break
-#endif
-#ifdef MRB_USE_BIGINT
-#define OP_MATH_OVERFLOW_INT(op, x, y) regs[a] = mrb_bint_##op##_ii(mrb, x, y)
-#else
 #define OP_MATH_OVERFLOW_INT(op, x, y) goto L_INT_OVERFLOW
-#endif
 #define OP_MATH_CASE_STRING_add()                                                                  \
     case TYPES2(MRB_TT_STRING, MRB_TT_STRING):                                                     \
         regs[a] = mrb_str_plus(mrb, regs[a], regs[a + 1]);                                         \
@@ -2850,6 +2963,8 @@ RETRY_TRY_BLOCK:
 #define OP_MATH_OP_mul *
 #define OP_MATH_TT_integer MRB_TT_INTEGER
 #define OP_MATH_TT_float MRB_TT_FLOAT
+#define OP_MATH_VALUE_integer(v) ((mrb_float)mrb_integer(v))
+#define OP_MATH_VALUE_float(v) mrb_float(v)
 
             CASE(OP_ADD, B)
             {
@@ -2868,20 +2983,17 @@ RETRY_TRY_BLOCK:
 
             CASE(OP_DIV, B)
             {
-#ifndef MRB_NO_FLOAT
                 mrb_float x, y, f;
-#endif
 
                 /* need to check if op is overridden */
                 switch (TYPES2(mrb_type(regs[a]), mrb_type(regs[a + 1])))
                 {
                 case TYPES2(MRB_TT_INTEGER, MRB_TT_INTEGER): {
-                    mrb_int x = mrb_integer(regs[a]);
-                    mrb_int y = mrb_integer(regs[a + 1]);
-                    regs[a] = mrb_div_int_value(mrb, x, y);
+                    mrb_int xi = mrb_integer(regs[a]);
+                    mrb_int yi = mrb_integer(regs[a + 1]);
+                    regs[a] = mrb_div_int_value(mrb, xi, yi);
                 }
                     NEXT;
-#ifndef MRB_NO_FLOAT
                 case TYPES2(MRB_TT_INTEGER, MRB_TT_FLOAT):
                     x = (mrb_float)mrb_integer(regs[a]);
                     y = mrb_float(regs[a + 1]);
@@ -2894,16 +3006,13 @@ RETRY_TRY_BLOCK:
                     x = mrb_float(regs[a]);
                     y = mrb_float(regs[a + 1]);
                     break;
-#endif
                 default:
                     mid = MRB_OPSYM(div);
                     goto L_SEND_SYM;
                 }
 
-#ifndef MRB_NO_FLOAT
                 f = mrb_div_float(x, y);
                 SET_FLOAT_VALUE(mrb, regs[a], f);
-#endif
                 NEXT;
             }
 
@@ -2913,6 +3022,34 @@ RETRY_TRY_BLOCK:
     {                                                                                              \
         OP_MATHI_CASE_INTEGER(op_name);                                                            \
         OP_MATHI_CASE_FLOAT(op_name);                                                              \
+    case MRB_TT_FALSE:                                                                             \
+    case MRB_TT_TRUE:                                                                              \
+    case MRB_TT_SYMBOL:                                                                            \
+    case MRB_TT_UNDEF:                                                                             \
+    case MRB_TT_FREE:                                                                              \
+    case MRB_TT_CPTR:                                                                              \
+    case MRB_TT_OBJECT:                                                                            \
+    case MRB_TT_CLASS:                                                                             \
+    case MRB_TT_MODULE:                                                                            \
+    case MRB_TT_SCLASS:                                                                            \
+    case MRB_TT_HASH:                                                                              \
+    case MRB_TT_CDATA:                                                                             \
+    case MRB_TT_EXCEPTION:                                                                         \
+    case MRB_TT_ICLASS:                                                                            \
+    case MRB_TT_PROC:                                                                              \
+    case MRB_TT_ARRAY:                                                                             \
+    case MRB_TT_STRING:                                                                            \
+    case MRB_TT_RANGE:                                                                             \
+    case MRB_TT_ENV:                                                                               \
+    case MRB_TT_FIBER:                                                                             \
+    case MRB_TT_STRUCT:                                                                            \
+    case MRB_TT_ISTRUCT:                                                                           \
+    case MRB_TT_BREAK:                                                                             \
+    case MRB_TT_COMPLEX:                                                                           \
+    case MRB_TT_RATIONAL:                                                                          \
+    case MRB_TT_BIGINT:                                                                            \
+    case MRB_TT_BACKTRACE:                                                                         \
+    case MRB_TT_MAXDEFINE:                                                                         \
     default:                                                                                       \
         SET_INT_VALUE(mrb, regs[a + 1], b);                                                        \
         mid = MRB_OPSYM(op_name);                                                                  \
@@ -2930,16 +3067,12 @@ RETRY_TRY_BLOCK:
             SET_INT_VALUE(mrb, regs[a], z);                                                        \
     }                                                                                              \
     break
-#ifdef MRB_NO_FLOAT
-#define OP_MATHI_CASE_FLOAT(op_name) (void)0
-#else
 #define OP_MATHI_CASE_FLOAT(op_name)                                                               \
     case MRB_TT_FLOAT: {                                                                           \
         mrb_float z = mrb_float(regs[a]) OP_MATH_OP_##op_name b;                                   \
         SET_FLOAT_VALUE(mrb, regs[a], z);                                                          \
     }                                                                                              \
     break
-#endif
 
             CASE(OP_ADDI, BB)
             {
@@ -2953,31 +3086,6 @@ RETRY_TRY_BLOCK:
 
 #define OP_CMP_BODY(op, v1, v2) (v1(regs[a]) op v2(regs[a + 1]))
 
-#ifdef MRB_NO_FLOAT
-#define OP_CMP(op, sym)                                                                            \
-    do                                                                                             \
-    {                                                                                              \
-        int result;                                                                                \
-        /* need to check if - is overridden */                                                     \
-        switch (TYPES2(mrb_type(regs[a]), mrb_type(regs[a + 1])))                                  \
-        {                                                                                          \
-        case TYPES2(MRB_TT_INTEGER, MRB_TT_INTEGER):                                               \
-            result = OP_CMP_BODY(op, mrb_fixnum, mrb_fixnum);                                      \
-            break;                                                                                 \
-        default:                                                                                   \
-            mid = MRB_OPSYM(sym);                                                                  \
-            goto L_SEND_SYM;                                                                       \
-        }                                                                                          \
-        if (result)                                                                                \
-        {                                                                                          \
-            SET_TRUE_VALUE(regs[a]);                                                               \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            SET_FALSE_VALUE(regs[a]);                                                              \
-        }                                                                                          \
-    } while (0)
-#else
 #define OP_CMP(op, sym)                                                                            \
     do                                                                                             \
     {                                                                                              \
@@ -2989,10 +3097,10 @@ RETRY_TRY_BLOCK:
             result = OP_CMP_BODY(op, mrb_integer, mrb_integer);                                    \
             break;                                                                                 \
         case TYPES2(MRB_TT_INTEGER, MRB_TT_FLOAT):                                                 \
-            result = OP_CMP_BODY(op, mrb_integer, mrb_float);                                      \
+            result = OP_CMP_BODY(op, OP_MATH_VALUE_integer, mrb_float);                            \
             break;                                                                                 \
         case TYPES2(MRB_TT_FLOAT, MRB_TT_INTEGER):                                                 \
-            result = OP_CMP_BODY(op, mrb_float, mrb_integer);                                      \
+            result = OP_CMP_BODY(op, mrb_float, OP_MATH_VALUE_integer);                            \
             break;                                                                                 \
         case TYPES2(MRB_TT_FLOAT, MRB_TT_FLOAT):                                                   \
             result = OP_CMP_BODY(op, mrb_float, mrb_float);                                        \
@@ -3010,7 +3118,6 @@ RETRY_TRY_BLOCK:
             SET_FALSE_VALUE(regs[a]);                                                              \
         }                                                                                          \
     } while (0)
-#endif
 
             CASE(OP_EQ, B)
             {
@@ -3161,11 +3268,11 @@ RETRY_TRY_BLOCK:
                     regs[a++] = v;
                     for (idx = 0; idx + pre < len; idx++)
                     {
-                        regs[a + idx] = ARY_PTR(ary)[pre + idx];
+                        regs[a + (uint32_t)idx] = ARY_PTR(ary)[pre + idx];
                     }
                     while (idx < post)
                     {
-                        SET_NIL_VALUE(regs[a + idx]);
+                        SET_NIL_VALUE(regs[a + (uint32_t)idx]);
                         idx++;
                     }
                 }
@@ -3229,9 +3336,9 @@ RETRY_TRY_BLOCK:
             CASE(OP_HASH, BB)
             {
                 mrb_value hash = mrb_hash_new_capa(mrb, b);
-                int lim = a + b * 2;
+                uint32_t lim = a + (uint32_t)b * 2;
 
-                for (int i = a; i < lim; i += 2)
+                for (uint32_t i = a; i < lim; i += 2)
                 {
                     mrb_hash_set(mrb, hash, regs[i], regs[i + 1]);
                     ci = mrb->c->ci;
@@ -3244,11 +3351,11 @@ RETRY_TRY_BLOCK:
             CASE(OP_HASHADD, BB)
             {
                 mrb_value hash;
-                int lim = a + b * 2 + 1;
+                uint32_t lim = a + (uint32_t)b * 2 + 1;
 
                 hash = regs[a];
                 mrb_ensure_hash_type(mrb, hash);
-                for (int i = a + 1; i < lim; i += 2)
+                for (uint32_t i = a + 1; i < lim; i += 2)
                 {
                     mrb_hash_set(mrb, hash, regs[i], regs[i + 1]);
                     ci = mrb->c->ci;
@@ -3271,7 +3378,7 @@ RETRY_TRY_BLOCK:
             c = OP_L_LAMBDA;
         L_MAKE_LAMBDA: {
             struct RProc *p;
-            const mrb_irep *nirep = irep->reps[b];
+            mrb_irep *nirep = irep->reps[b];
 
             if (c & OP_L_CAPTURE)
             {
@@ -3283,7 +3390,9 @@ RETRY_TRY_BLOCK:
                 p->flags |= MRB_PROC_SCOPE;
             }
             if (c & OP_L_STRICT)
+            {
                 p->flags |= MRB_PROC_STRICT;
+            }
             regs[a] = mrb_obj_value(p);
             mrb_gc_arena_restore(mrb, ai);
             NEXT;
@@ -3325,7 +3434,7 @@ RETRY_TRY_BLOCK:
 
             CASE(OP_CLASS, BB)
             {
-                struct RClass *c = 0, *baseclass;
+                struct RClass *cls = 0, *baseclass;
                 mrb_sym id = irep->syms[b];
                 mrb_value base = regs[a];
                 mrb_value super = regs[a + 1];
@@ -3334,12 +3443,14 @@ RETRY_TRY_BLOCK:
                 {
                     baseclass = MRB_PROC_TARGET_CLASS(ci->proc);
                     if (!baseclass)
+                    {
                         baseclass = mrb->object_class;
+                    }
                     base = mrb_obj_value(baseclass);
                 }
-                c = mrb_vm_define_class(mrb, base, super, id);
+                cls = mrb_vm_define_class(mrb, base, super, id);
                 ci = mrb->c->ci;
-                regs[a] = mrb_obj_value(c);
+                regs[a] = mrb_obj_value(cls);
                 mrb_gc_arena_restore(mrb, ai);
                 NEXT;
             }
@@ -3354,7 +3465,9 @@ RETRY_TRY_BLOCK:
                 {
                     baseclass = MRB_PROC_TARGET_CLASS(ci->proc);
                     if (!baseclass)
+                    {
                         baseclass = mrb->object_class;
+                    }
                     base = mrb_obj_value(baseclass);
                 }
                 cls = mrb_vm_define_module(mrb, base, id);
@@ -3367,22 +3480,22 @@ RETRY_TRY_BLOCK:
             CASE(OP_EXEC, BB)
             {
                 mrb_value recv = regs[a];
-                struct RClass *c = mrb_class_ptr(recv);
-                const mrb_irep *nirep = irep->reps[b];
+                struct RClass *cls = mrb_class_ptr(recv);
+                mrb_irep *nirep = irep->reps[b];
 
                 /* prepare closure */
                 struct RProc *p = mrb_proc_new(mrb, nirep);
                 p->c = NULL;
                 mrb_field_write_barrier(mrb, (struct RBasic *)p, (struct RBasic *)ci->proc);
-                MRB_PROC_SET_TARGET_CLASS(p, c);
+                MRB_PROC_SET_TARGET_CLASS(p, cls);
                 p->flags |= MRB_PROC_SCOPE;
 
                 /* prepare call stack */
-                ci = cipush(mrb, a, 0, c, p, NULL, 0, 0);
+                ci = cipush(mrb, a, 0, cls, p, NULL, 0, 0);
 
                 irep = p->body.irep;
                 stack_extend(mrb, irep->nregs);
-                stack_clear(regs + 1, irep->nregs - 1);
+                stack_clear(regs + 1, (size_t)(irep->nregs - 1));
                 ci->pc = irep->iseq;
                 JUMP;
             }
@@ -3390,17 +3503,17 @@ RETRY_TRY_BLOCK:
             CASE(OP_DEF, BB)
             {
                 struct RClass *target = mrb_class_ptr(regs[a]);
-                const struct RProc *p = mrb_proc_ptr(regs[a + 1]);
+                struct RProc *p = mrb_proc_ptr(regs[a + 1]);
                 mrb_method_t m;
-                mrb_sym mid = irep->syms[b];
+                mrb_sym method_id = irep->syms[b];
 
                 MRB_METHOD_FROM_PROC(m, p);
                 MRB_METHOD_SET_VISIBILITY(m, MRB_METHOD_VDEFAULT_FL);
-                mrb_define_method_raw(mrb, target, mid, m);
-                mrb_method_added(mrb, target, mid);
+                mrb_define_method_raw(mrb, target, method_id, m);
+                mrb_method_added(mrb, target, method_id);
                 ci = mrb->c->ci;
                 mrb_gc_arena_restore(mrb, ai);
-                regs[a] = mrb_symbol_value(mid);
+                regs[a] = mrb_symbol_value(method_id);
                 NEXT;
             }
 
@@ -3415,7 +3528,9 @@ RETRY_TRY_BLOCK:
             {
                 struct RClass *target = check_target_class(mrb);
                 if (!target)
+                {
                     goto L_RAISE;
+                }
                 regs[a] = mrb_obj_value(target);
                 NEXT;
             }
@@ -3425,7 +3540,9 @@ RETRY_TRY_BLOCK:
                 struct RClass *target = check_target_class(mrb);
 
                 if (!target)
+                {
                     goto L_RAISE;
+                }
                 mrb_alias_method(mrb, target, irep->syms[a], irep->syms[b]);
                 mrb_method_added(mrb, target, irep->syms[a]);
                 ci = mrb->c->ci;
@@ -3436,7 +3553,9 @@ RETRY_TRY_BLOCK:
                 struct RClass *target = check_target_class(mrb);
 
                 if (!target)
+                {
                     goto L_RAISE;
+                }
                 mrb_undef_method_id(mrb, target, irep->syms[a]);
                 ci = mrb->c->ci;
                 NEXT;
@@ -3447,16 +3566,12 @@ RETRY_TRY_BLOCK:
                 const mrb_code *pc = ci->pc;
                 FETCH_BBB();
                 ci->pc = pc;
-#ifdef MRB_USE_DEBUG_HOOK
-                mrb->debug_op_hook(mrb, irep, ci->pc, regs);
-#else
-#ifndef MRB_NO_STDIO
-                printf("OP_DEBUG %d %d %d\n", a, b, c);
-#else
-                abort();
-#endif
-#endif
-                NEXT;
+                {
+                    /* this configuration has no debug hook to run the instruction */
+                    static const char message[] = "mruby: OP_DEBUG is not supported\n";
+                    tb_platform_write_error(message, sizeof(message) - 1);
+                    tb_platform_abort();
+                }
             }
 
             CASE(OP_ERR, B)
@@ -3465,7 +3580,7 @@ RETRY_TRY_BLOCK:
                 mrb_value exc;
 
                 mrb_assert((irep->pool[a].tt & IREP_TT_NFLAG) == 0);
-                exc = mrb_exc_new(mrb, E_LOCALJUMP_ERROR, irep->pool[a].u.str, len);
+                exc = mrb_exc_new(mrb, E_LOCALJUMP_ERROR, irep->pool[a].u.str, (mrb_int)len);
                 RAISE_EXC(mrb, exc);
             }
 
@@ -3560,12 +3675,12 @@ RETRY_TRY_BLOCK:
     MRB_END_EXC(&c_jmp);
 }
 
-static mrb_value mrb_run(mrb_state *mrb, const struct RProc *proc, mrb_value self)
+static mrb_value mrb_run(mrb_state *mrb, struct RProc *proc, mrb_value self)
 {
     return mrb_vm_run(mrb, proc, self, ci_bidx(mrb->c->ci) + 1);
 }
 
-MRB_API mrb_value mrb_top_run(mrb_state *mrb, const struct RProc *proc, mrb_value self,
+MRB_API mrb_value mrb_top_run(mrb_state *mrb, struct RProc *proc, mrb_value self,
                               mrb_int stack_keep)
 {
     if (mrb->c->cibase && mrb->c->ci > mrb->c->cibase)

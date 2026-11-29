@@ -32,12 +32,10 @@ typedef struct mrb_irep_pool
 {
     uint32_t tt; /* packed type and length (for string) */
     union {
-        const char *str;
+        char *str;
         int32_t i32;
         int64_t i64;
-#ifndef MRB_NO_FLOAT
         mrb_float f;
-#endif
     } u;
 } mrb_irep_pool;
 
@@ -63,18 +61,18 @@ struct mrb_irep
     uint16_t clen;    /* Number of catch handlers */
     uint8_t flags;
 
-    const mrb_code *iseq;
+    mrb_code *iseq;
     /*
      * A catch handler table is placed after the iseq entity.
      * The reason it doesn't add fields to the structure is to keep the mrb_irep
      * structure from bloating. The catch handler table can be obtained with
      * `mrb_irep_catch_handler_table(irep)`.
      */
-    const mrb_irep_pool *pool;
-    const mrb_sym *syms;
-    const struct mrb_irep *const *reps;
+    mrb_irep_pool *pool;
+    mrb_sym *syms;
+    struct mrb_irep **reps;
 
-    const mrb_sym *lv;
+    mrb_sym *lv;
     /* debug info */
     struct mrb_irep_debug_info *debug_info;
 

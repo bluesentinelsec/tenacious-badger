@@ -101,35 +101,9 @@ typedef uint32_t mrb_uint;
 #define MRB_ENDIAN_LOHI(a, b) b a
 #endif
 
-MRB_API mrb_bool mrb_read_int(const char *p, const char *e, char **endp, mrb_int *np);
-/* obsolete; do not use mrb_int_read() */
-MRB_API mrb_int mrb_int_read(const char *, const char *, char **);
-#ifndef MRB_NO_FLOAT
-MRB_API mrb_bool mrb_read_float(const char *p, char **endp, double *fp);
-/* obsolete; do not use mrb_float_read() */
-MRB_API double mrb_float_read(const char *p, char **endp);
-#ifdef MRB_USE_FLOAT32
-typedef float mrb_float;
-#else
+MRB_API mrb_bool mrb_read_int(const char *p, const char *e, const char **endp, mrb_int *np);
+MRB_API mrb_bool mrb_read_float(const char *p, const char **endp, double *fp);
 typedef double mrb_float;
-#endif
-#endif
-
-#if defined _MSC_VER && _MSC_VER < 1900
-MRB_API int mrb_msvc_vsnprintf(char *s, size_t n, const char *format, va_list arg);
-MRB_API int mrb_msvc_snprintf(char *s, size_t n, const char *format, ...);
-#define vsnprintf(s, n, format, arg) mrb_msvc_vsnprintf(s, n, format, arg)
-#define snprintf(s, n, format, ...) mrb_msvc_snprintf(s, n, format, __VA_ARGS__)
-#if _MSC_VER < 1800 && !defined MRB_NO_FLOAT
-#define isfinite(n) _finite(n)
-#define isnan _isnan
-#define isinf(n) (!_finite(n) && !_isnan(n))
-#define signbit(n) (_copysign(1.0, (n)) < 0.0)
-static const unsigned int IEEE754_INFINITY_BITS_SINGLE = 0x7F800000;
-#define INFINITY (*(float *)&IEEE754_INFINITY_BITS_SINGLE)
-#define NAN ((float)(INFINITY - INFINITY))
-#endif
-#endif
 
 #define MRB_VTYPE_FOREACH(f)                                                                       \
     /* mrb_vtype */ /* c type */ /* ruby class */                                                  \
@@ -194,21 +168,13 @@ typedef void mrb_value;
 
 #endif
 
-#if defined(MRB_WORD_BOXING) || (defined(MRB_NAN_BOXING) && defined(MRB_64BIT))
 struct RCptr
 {
     MRB_OBJECT_HEADER;
     void *p;
 };
-#endif
 
-#if defined(MRB_NAN_BOXING)
-#include "boxing_nan.h"
-#elif defined(MRB_WORD_BOXING)
 #include "boxing_word.h"
-#else
-#include "boxing_no.h"
-#endif
 
 #if INTPTR_MAX < MRB_INT_MAX
 typedef intptr_t mrb_ssize;
@@ -243,11 +209,7 @@ typedef mrb_int mrb_ssize;
 #define mrb_true_p(o) (mrb_type(o) == MRB_TT_TRUE)
 #endif
 #ifndef mrb_float_p
-#ifndef MRB_NO_FLOAT
 #define mrb_float_p(o) (mrb_type(o) == MRB_TT_FLOAT)
-#else
-#define mrb_float_p(o) FALSE
-#endif
 #endif
 #ifndef mrb_array_p
 #define mrb_array_p(o) (mrb_type(o) == MRB_TT_ARRAY)
@@ -316,7 +278,6 @@ typedef mrb_int mrb_ssize;
  *
  * Takes a float and boxes it into an mrb_value
  */
-#ifndef MRB_NO_FLOAT
 MRB_INLINE mrb_value mrb_float_value(struct mrb_state *mrb, mrb_float f)
 {
     mrb_value v;
@@ -324,7 +285,6 @@ MRB_INLINE mrb_value mrb_float_value(struct mrb_state *mrb, mrb_float f)
     SET_FLOAT_VALUE(mrb, v, f);
     return v;
 }
-#endif
 
 MRB_INLINE mrb_value mrb_cptr_value(struct mrb_state *mrb, void *p)
 {
@@ -411,39 +371,6 @@ MRB_INLINE mrb_value mrb_undef_value(void)
     SET_UNDEF_VALUE(v);
     return v;
 }
-
-#if defined(MRB_USE_CUSTOM_RO_DATA_P)
-/* If you define `MRB_USE_CUSTOM_RO_DATA_P`, you must implement `mrb_ro_data_p()`. */
-mrb_bool mrb_ro_data_p(const char *p);
-#elif !defined(MRB_NO_DEFAULT_RO_DATA_P)
-#if defined(MRB_USE_ETEXT_RO_DATA_P)
-#define MRB_LINK_TIME_RO_DATA_P
-extern char etext, edata;
-static inline mrb_bool mrb_ro_data_p(const char *p)
-{
-    return &etext < p && p < &edata;
-}
-#elif defined(__APPLE__)
-#define MRB_LINK_TIME_RO_DATA_P
-#include <crt_externs.h> // for _NSGetMachExecuteHeader
-#include <mach-o/getsect.h>
-static inline mrb_bool mrb_ro_data_p(const char *p)
-{
-#ifdef __LP64__
-    struct mach_header_64 *mhp;
-#else
-    struct mach_header *mhp;
-#endif
-    mhp = _NSGetMachExecuteHeader();
-    unsigned long textsize;
-    char *text = (char *)getsegmentdata(mhp, SEG_TEXT, &textsize);
-    return text <= p && p < text + textsize;
-}
-#endif /* Linux or macOS */
-#endif /* MRB_NO_DEFAULT_RO_DATA_P */
-#ifndef MRB_LINK_TIME_RO_DATA_P
-#define mrb_ro_data_p(p) FALSE
-#endif
 
 MRB_END_DECL
 

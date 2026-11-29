@@ -7,14 +7,6 @@
 #ifndef MRUBY_BOXING_NAN_H
 #define MRUBY_BOXING_NAN_H
 
-#ifdef MRB_USE_FLOAT32
-#error ---->> MRB_NAN_BOXING and MRB_USE_FLOAT32 conflict <<----
-#endif
-
-#ifdef MRB_NO_FLOAT
-#error ---->> MRB_NAN_BOXING and MRB_NO_FLOAT conflict <<----
-#endif
-
 #define MRB_FIXNUM_MIN INT32_MIN
 #define MRB_FIXNUM_MAX INT32_MAX
 
@@ -84,14 +76,18 @@ struct RInteger
 MRB_INLINE enum mrb_vtype mrb_type(mrb_value o)
 {
     if (mrb_float_p(o))
+    {
         return MRB_TT_FLOAT;
+    }
 
     int64_t u = o.u;
     switch (mrb_nb_tt(o))
     {
     case MRB_NANBOX_TT_OBJECT: {
         if (u == 0)
+        {
             return MRB_TT_FALSE;
+        }
         return ((struct RBasic *)(uintptr_t)u)->tt;
     }
     case MRB_NANBOX_TT_INTEGER:

@@ -4,6 +4,8 @@
 ** See Copyright Notice in mruby.h
 */
 
+#include "gems.h"
+
 #include <ctype.h>
 #include <mruby.h>
 #include <mruby/hash.h>
@@ -13,11 +15,11 @@
 #include <mruby/string.h>
 #include <string.h>
 
+#include <badger/str.h>
+
 #define BIT_DIGITS(N) (((N) * 146) / 485 + 1) /* log2(10) =~ 146/485 */
 #define BITSPERDIG MRB_INT_BIT
 #define EXTENDSIGN(n, l) (((~0U << (n)) >> (((n) * (l)) % BITSPERDIG)) & ~(~0U << (n)))
-
-mrb_value mrb_bint_2comp(mrb_state *mrb, mrb_value x);
 
 static char *remove_sign_bits(char *str, int base)
 {
@@ -33,7 +35,8 @@ static char *remove_sign_bits(char *str, int base)
     }
     else if (base == 8)
     {
-        *t |= EXTENDSIGN(3, strlen(t));
+        /* EXTENDSIGN(3, ...) keeps three bits: it fits a char. */
+        *t = (char)(*t | (char)EXTENDSIGN(3, tb_str_length(t)));
         while (*t == '7')
         {
             t++;
@@ -80,7 +83,7 @@ static char *mrb_uint_to_cstr(char *buf, size_t len, mrb_int num, int base)
     *--b = '\0';
     do
     {
-        *--b = mrb_digitmap[(int)(val & mask)];
+        *--b = mrb_digitmap[(int)(val & (mrb_uint)mask)];
     } while (val >>= shift);
 
     if (num < 0)
@@ -101,8 +104,7 @@ static char *mrb_uint_to_cstr(char *buf, size_t len, mrb_int num, int base)
 #define FPREC 64
 #define FPREC0 128
 
-#ifndef MRB_NO_FLOAT
-static int fmt_float(char *buf, size_t buf_size, char fmt, int flags, int width, int prec,
+static int fmt_float(char *buf, size_t buf_size, int fmt, int flags, int width, int prec,
                      mrb_float f)
 {
     char sign = '\0';
@@ -110,15 +112,25 @@ static int fmt_float(char *buf, size_t buf_size, char fmt, int flags, int width,
     int zero_pad = 0;
 
     if (flags & FSHARP)
+    {
         fmt |= 0x80;
+    }
     if (flags & FPLUS)
+    {
         sign = '+';
+    }
     if (flags & FMINUS)
+    {
         left_align = 1;
+    }
     if (flags & FZERO)
+    {
         zero_pad = 1;
+    }
     if (flags & FSPACE)
+    {
         sign = ' ';
+    }
 
     int len = mrb_format_float(f, buf, buf_size, fmt, prec, sign);
 
@@ -142,21 +154,20 @@ static int fmt_float(char *buf, size_t buf_size, char fmt, int flags, int width,
     buf[width] = '\0';
     if (left_align)
     {
-        memset(&buf[len], ' ', width - len);
+        memset(&buf[len], ' ', (size_t)(width - len));
         return width;
     }
-    memmove(&buf[width - len], buf, len);
+    memmove(&buf[width - len], buf, (size_t)len);
     if (zero_pad)
     {
-        memset(buf, '0', width - len);
+        memset(buf, '0', (size_t)(width - len));
     }
     else
     {
-        memset(buf, ' ', width - len);
+        memset(buf, ' ', (size_t)(width - len));
     }
     return width;
 }
-#endif
 
 #define CHECK(l)                                                                                   \
     do                                                                                             \
@@ -178,7 +189,7 @@ static int fmt_float(char *buf, size_t buf_size, char fmt, int flags, int width,
     do                                                                                             \
     {                                                                                              \
         CHECK(l);                                                                                  \
-        memcpy(&buf[blen], s, l);                                                                  \
+        memcpy(&buf[blen], s, (size_t)(l));                                                        \
         blen += (mrb_int)(l);                                                                      \
     } while (0)
 
@@ -186,9 +197,19 @@ static int fmt_float(char *buf, size_t buf_size, char fmt, int flags, int width,
     do                                                                                             \
     {                                                                                              \
         CHECK(l);                                                                                  \
-        memset(&buf[blen], c, l);                                                                  \
+        memset(&buf[blen], c, (size_t)(l));                                                        \
         blen += (l);                                                                               \
     } while (0)
+
+/* The argument at nth, or ArgumentError when there are not that many. */
+static mrb_value get_nth_arg(mrb_state *mrb, mrb_int argc, const mrb_value *argv, mrb_int nth)
+{
+    if (nth >= argc)
+    {
+        mrb_raise(mrb, E_ARGUMENT_ERROR, "too few arguments");
+    }
+    return argv[nth];
+}
 
 static void check_next_arg(mrb_state *mrb, int posarg, int nextarg)
 {
@@ -239,16 +260,14 @@ static void check_name_arg(mrb_state *mrb, int posarg, const char *name, size_t 
 
 #define GETPOSARG(n) (check_pos_arg(mrb, posarg, n), (posarg = -1, GETNTHARG(n)))
 
-#define GETNTHARG(nth)                                                                             \
-    ((nth >= argc) ? (mrb_raise(mrb, E_ARGUMENT_ERROR, "too few arguments"), mrb_undef_value())    \
-                   : argv[nth])
+#define GETNTHARG(nth) get_nth_arg(mrb, argc, argv, nth)
 
 #define CHECKNAMEARG(name, len) (check_name_arg(mrb, posarg, name, len), posarg = -2)
 
 #define GETNUM(n, val)                                                                             \
     do                                                                                             \
     {                                                                                              \
-        if (!(p = get_num(mrb, p, end, &(n))))                                                     \
+        if (!(p = get_num(p, end, &(n))))                                                          \
             mrb_raise(mrb, E_ARGUMENT_ERROR, #val " too big");                                     \
     } while (0)
 
@@ -270,9 +289,9 @@ static void check_name_arg(mrb_state *mrb, int posarg, const char *name, size_t 
         num = (int)mrb_as_int(mrb, tmp_v);                                                         \
     } while (0)
 
-static const char *get_num(mrb_state *mrb, const char *p, const char *end, int *valp)
+static const char *get_num(const char *p, const char *end, int *valp)
 {
-    char *e;
+    const char *e = NULL;
     mrb_int n;
     if (!mrb_read_int(p, end, &e, &n) || INT_MAX < n)
     {
@@ -287,7 +306,9 @@ static void get_hash(mrb_state *mrb, mrb_value *hash, mrb_int argc, const mrb_va
     mrb_value tmp;
 
     if (!mrb_undef_p(*hash))
+    {
         return;
+    }
     if (argc != 2)
     {
         mrb_raise(mrb, E_ARGUMENT_ERROR, "one hash required");
@@ -344,7 +365,7 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
     bsiz = 120;
     result = mrb_str_new_capa(mrb, bsiz);
     buf = RSTRING_PTR(result);
-    memset(buf, 0, bsiz);
+    memset(buf, 0, (size_t)bsiz);
 
     int ai = mrb_gc_arena_save(mrb);
     for (; p < end; p++)
@@ -363,7 +384,9 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
         }
         PUSH(p, t - p);
         if (t >= end)
+        {
             goto sprint_exit; /* end of fmt string */
+        }
 
         p = t + 1; /* skip '%' */
 
@@ -438,14 +461,17 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             char term = (*p == '<') ? '>' : '}';
 
             for (; p < end && *p != term;)
+            {
                 p++;
+            }
             if (id)
             {
-                mrb_raisef(mrb, E_ARGUMENT_ERROR, "name%l after <%n>", start, p - start + 1, id);
+                mrb_raisef(mrb, E_ARGUMENT_ERROR, "name%l after <%n>", start,
+                           (size_t)(p - start + 1), id);
             }
-            CHECKNAMEARG(start, p - start + 1);
+            CHECKNAMEARG(start, (size_t)(p - start + 1));
             get_hash(mrb, &hash, argc, argv);
-            id = mrb_intern_check(mrb, start + 1, p - start - 1);
+            id = mrb_intern_check(mrb, start + 1, (size_t)(p - start - 1));
             if (id)
             {
                 nextvalue = mrb_hash_fetch(mrb, hash, mrb_symbol_value(id), mrb_undef_value());
@@ -455,7 +481,9 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                 mrb_raisef(mrb, E_KEY_ERROR, "key%l not found", start, p - start + 1);
             }
             if (term == '}')
+            {
                 goto format_s;
+            }
             p++;
             goto retry;
         }
@@ -524,26 +552,19 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             }
             else if (mrb_integer_p(val))
             {
-                mrb_int n = mrb_integer(val);
-#ifndef MRB_UTF8_STRING
-                char buf[1];
-
-                buf[0] = (char)n & 0xff;
-                tmp = mrb_str_new(mrb, buf, 1);
-#else
-                if (n < 0x80)
+                mrb_int code = mrb_integer(val);
+                if (code < 0x80)
                 {
-                    char buf[1];
+                    char chr[1];
 
-                    buf[0] = (char)n;
-                    tmp = mrb_str_new(mrb, buf, 1);
+                    chr[0] = (char)code;
+                    tmp = mrb_str_new(mrb, chr, 1);
                 }
                 else
                 {
                     tmp = mrb_funcall_argv(mrb, val, MRB_SYM(chr), 0, NULL);
                     mrb_check_type(mrb, tmp, MRB_TT_STRING);
                 }
-#endif
             }
             else
             {
@@ -559,12 +580,16 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             {
                 PUSH(c, n);
                 if (width > 0)
+                {
                     FILL(' ', width - 1);
+                }
             }
             else
             {
                 if (width > 0)
+                {
                     FILL(' ', width - 1);
+                }
                 PUSH(c, n);
             }
             mrb_gc_arena_restore(mrb, ai);
@@ -579,14 +604,14 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             mrb_int slen;
 
             if (*p == 'p')
+            {
                 arg = mrb_inspect(mrb, arg);
+            }
             str = mrb_obj_as_string(mrb, arg);
             len = RSTRING_LEN(str);
             if (RSTRING(result)->flags & MRB_STR_EMBED)
             {
-                mrb_int tmp_n = len;
-                RSTRING(result)->flags &= ~MRB_STR_EMBED_LEN_MASK;
-                RSTRING(result)->flags |= tmp_n << MRB_STR_EMBED_LEN_SHIFT;
+                RSTR_SET_EMBED_LEN(RSTRING(result), len);
             }
             else
             {
@@ -601,9 +626,9 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                 }
                 if ((flags & FPREC) && (prec < slen))
                 {
-                    char *p = RSTRING_PTR(str) + prec;
+                    char *prec_end = RSTRING_PTR(str) + prec;
                     slen = prec;
-                    len = (mrb_int)(p - RSTRING_PTR(str));
+                    len = (mrb_int)(prec_end - RSTRING_PTR(str));
                 }
                 /* need to adjust multi-byte string pos */
                 if ((flags & FWIDTH) && (width > slen))
@@ -694,34 +719,42 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
         bin_retry:
             switch (mrb_type(val))
             {
-#ifndef MRB_NO_FLOAT
             case MRB_TT_FLOAT:
                 val = mrb_float_to_integer(mrb, val);
                 goto bin_retry;
-#endif
-#ifdef MRB_USE_BIGINT
-            case MRB_TT_BIGINT: {
-                mrb_int n = (mrb_bint_cmp(mrb, val, mrb_fixnum_value(0)));
-                mrb_bool need_dots =
-                    ((flags & FPLUS) == 0) && (base == 16 || base == 8 || base == 2) && n < 0;
-                if (need_dots)
-                {
-                    val = mrb_bint_2comp(mrb, val);
-                    dots = 1;
-                    v = -1;
-                }
-                mrb_value str = mrb_bint_to_s(mrb, val, base);
-                s = RSTRING_PTR(str);
-                len = RSTRING_LEN(str);
-            }
-                goto str_skip;
-#endif
             case MRB_TT_STRING:
                 val = mrb_str_to_integer(mrb, val, 0, TRUE);
                 goto bin_retry;
             case MRB_TT_INTEGER:
                 v = mrb_integer(val);
                 break;
+            case MRB_TT_FALSE:
+            case MRB_TT_TRUE:
+            case MRB_TT_SYMBOL:
+            case MRB_TT_UNDEF:
+            case MRB_TT_FREE:
+            case MRB_TT_CPTR:
+            case MRB_TT_OBJECT:
+            case MRB_TT_CLASS:
+            case MRB_TT_MODULE:
+            case MRB_TT_SCLASS:
+            case MRB_TT_HASH:
+            case MRB_TT_CDATA:
+            case MRB_TT_EXCEPTION:
+            case MRB_TT_ICLASS:
+            case MRB_TT_PROC:
+            case MRB_TT_ARRAY:
+            case MRB_TT_RANGE:
+            case MRB_TT_ENV:
+            case MRB_TT_FIBER:
+            case MRB_TT_STRUCT:
+            case MRB_TT_ISTRUCT:
+            case MRB_TT_BREAK:
+            case MRB_TT_COMPLEX:
+            case MRB_TT_RATIONAL:
+            case MRB_TT_BIGINT:
+            case MRB_TT_BACKTRACE:
+            case MRB_TT_MAXDEFINE:
             default:
                 v = mrb_as_int(mrb, val);
                 break;
@@ -749,7 +782,9 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                 }
                 s = mrb_int_to_cstr(nbuf, sizeof(nbuf), v, base);
                 if (v < 0)
+                {
                     s++; /* skip minus sign */
+                }
             }
             else
             {
@@ -763,14 +798,11 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
 
             {
                 size_t size;
-                size = strlen(s);
+                size = tb_str_length(s);
                 /* PARANOID: assert(size <= MRB_INT_MAX) */
                 len = (int)size;
             }
 
-#ifdef MRB_USE_BIGINT
-        str_skip:
-#endif
             switch (base)
             {
             case 16:
@@ -803,7 +835,7 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                 int c;
                 while ((c = (int)(unsigned char)*pp) != 0)
                 {
-                    *pp = toupper(c);
+                    *pp = (char)toupper(c);
                     pp++;
                 }
                 if (base == 16)
@@ -822,7 +854,9 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                 {
                     len = 0;
                     if (flags & FPREC)
+                    {
                         prec--;
+                    }
                 }
                 else if ((flags & FPREC) && (prec > len))
                 {
@@ -837,7 +871,7 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             if (prefix)
             {
                 size_t size;
-                size = strlen(prefix);
+                size = tb_str_length(prefix);
                 /* PARANOID: assert(size <= MRB_INT_MAX).
                  *  this check is absolutely paranoid. */
                 width -= (int)size;
@@ -853,7 +887,9 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                 if (prec < len)
                 {
                     if (!prefix && prec == 0 && len == 1 && *s == '0')
+                    {
                         len = 0;
+                    }
                     prec = len;
                 }
                 width -= prec;
@@ -866,11 +902,13 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             }
 
             if (sc)
+            {
                 PUSH(&sc, 1);
+            }
 
             if (prefix)
             {
-                int plen = (int)strlen(prefix);
+                int plen = (int)tb_str_length(prefix);
                 PUSH(prefix, plen);
             }
             if (dots)
@@ -912,9 +950,6 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
         case 'G':
         case 'e':
         case 'E': {
-#ifdef MRB_NO_FLOAT
-            mrb_raisef(mrb, E_ARGUMENT_ERROR, "%%%c not supported with MRB_NO_FLOAT defined", *p);
-#else
             mrb_value val = GETARG();
             double fval;
             mrb_int need = 6;
@@ -936,13 +971,21 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                 }
                 need = elen;
                 if (!isnan(fval) && fval < 0.0)
+                {
                     sign = '-';
+                }
                 else if (flags & (FPLUS | FSPACE))
+                {
                     sign = (flags & FPLUS) ? '+' : ' ';
+                }
                 if (sign)
+                {
                     need++;
+                }
                 if ((flags & FWIDTH) && need < width)
+                {
                     need = width;
+                }
 
                 if (need < 0)
                 {
@@ -952,13 +995,17 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                 if (flags & FMINUS)
                 {
                     if (sign)
+                    {
                         buf[blen - need--] = sign;
-                    memcpy(&buf[blen - need], expr, elen);
+                    }
+                    memcpy(&buf[blen - need], expr, (size_t)elen);
                 }
                 else
                 {
                     if (sign)
+                    {
                         buf[blen - elen - 1] = sign;
+                    }
                     memcpy(&buf[blen - elen], expr, (size_t)elen);
                 }
                 break;
@@ -968,9 +1015,11 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             if (*p != 'e' && *p != 'E')
             {
                 int i;
-                frexp(fval, &i);
+                (void)frexp(fval, &i);
                 if (i > 0)
+                {
                     need = BIT_DIGITS(i);
+                }
             }
             if (need > MRB_INT_MAX - ((flags & FPREC) ? prec : 6))
             {
@@ -979,7 +1028,9 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             }
             need += (flags & FPREC) ? prec : 6;
             if ((flags & FWIDTH) && need < width)
+            {
                 need = width;
+            }
             if ((mrb_int)need > MRB_INT_MAX - 20)
             {
                 goto too_big_width_prec;
@@ -987,28 +1038,18 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             need += 20;
 
             CHECK(need);
-            n = fmt_float(&buf[blen], need, *p, flags, width, prec, fval);
+            n = fmt_float(&buf[blen], (size_t)need, *p, flags, width, prec, fval);
             if (n < 0 || n >= need)
             {
                 mrb_raise(mrb, E_RUNTIME_ERROR, "formatting error");
             }
             blen += n;
-#endif
         }
         break;
         }
     }
 
 sprint_exit:
-#if 0
-  /* XXX - We cannot validate the number of arguments if (digit)$ style used.
-   */
-  if (posarg >= 0 && nextarg < argc) {
-    const char *mesg = "too many arguments for format string";
-    if (mrb_test(ruby_debug)) mrb_raise(mrb, E_ARGUMENT_ERROR, mesg);
-    if (mrb_test(ruby_verbose)) mrb_warn(mrb, mesg);
-  }
-#endif
     mrb_str_resize(mrb, result, blen);
 
     return result;
@@ -1273,6 +1314,7 @@ sprint_exit:
 
 static mrb_value mrb_f_sprintf(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_int argc;
     const mrb_value *argv;
 
@@ -1281,7 +1323,6 @@ static mrb_value mrb_f_sprintf(mrb_state *mrb, mrb_value obj)
     if (argc <= 0)
     {
         mrb_raise(mrb, E_ARGUMENT_ERROR, "too few arguments");
-        return mrb_nil_value();
     }
     else
     {
@@ -1298,4 +1339,5 @@ void mrb_mruby_sprintf_gem_init(mrb_state *mrb)
 
 void mrb_mruby_sprintf_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

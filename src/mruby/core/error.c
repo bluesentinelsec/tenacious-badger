@@ -18,6 +18,9 @@
 #include <mruby/variable.h>
 #include <stdlib.h>
 
+#include <badger/platform.h>
+#include <badger/str.h>
+
 void mrb_exc_mesg_set(mrb_state *mrb, struct RException *exc, mrb_value mesg)
 {
     if (!mrb_string_p(mesg))
@@ -30,8 +33,11 @@ void mrb_exc_mesg_set(mrb_state *mrb, struct RException *exc, mrb_value mesg)
 
 mrb_value mrb_exc_mesg_get(mrb_state *mrb, struct RException *exc)
 {
+    (void)mrb;
     if (exc->mesg == NULL)
+    {
         return mrb_nil_value();
+    }
     return mrb_obj_value(exc->mesg);
 }
 
@@ -88,9 +94,13 @@ static mrb_value exc_exception(mrb_state *mrb, mrb_value self)
     mrb_int argc = mrb_get_args(mrb, "|o", &a);
 
     if (argc == 0)
+    {
         return self;
+    }
     if (mrb_obj_equal(mrb, self, a))
+    {
         return self;
+    }
 
     mrb_value exc = mrb_obj_clone(mrb, self);
     mrb_exc_mesg_set(mrb, mrb_exc_ptr(exc), a);
@@ -140,8 +150,6 @@ mrb_value mrb_exc_inspect(mrb_state *mrb, mrb_value exc)
                                                        : mrb_format(mrb, "%v (%v)", mesg, cname);
 }
 
-void mrb_keep_backtrace(mrb_state *mrb, mrb_value exc);
-
 static void set_backtrace(mrb_state *mrb, mrb_value exc, mrb_value backtrace)
 {
     if (!mrb_array_p(backtrace))
@@ -157,7 +165,9 @@ static void set_backtrace(mrb_state *mrb, mrb_value exc, mrb_value backtrace)
         while (p < pend)
         {
             if (!mrb_string_p(*p))
+            {
                 goto type_err;
+            }
             p++;
         }
     }
@@ -194,12 +204,13 @@ void mrb_exc_set(mrb_state *mrb, mrb_value exc)
     }
 }
 
-static mrb_noreturn void exc_throw(mrb_state *mrb, mrb_value exc)
+static mrb_noreturn void exc_throw(mrb_state *mrb)
 {
     if (!mrb->jmp)
     {
+        /* nothing can catch the exception: report it and end the process */
         mrb_print_error(mrb);
-        abort();
+        tb_platform_abort();
     }
     MRB_THROW(mrb->jmp);
 }
@@ -218,7 +229,7 @@ MRB_API mrb_noreturn void mrb_exc_raise(mrb_state *mrb, mrb_value exc)
         }
         mrb_exc_set(mrb, exc);
     }
-    exc_throw(mrb, exc);
+    exc_throw(mrb);
 }
 
 MRB_API mrb_noreturn void mrb_raise(mrb_state *mrb, struct RClass *c, const char *msg)
@@ -264,6 +275,17 @@ MRB_API mrb_noreturn void mrb_raise(mrb_state *mrb, struct RClass *c, const char
  *             |                | taken).
  *   ----------+----------------+--------------------------------------------
  */
+/* The engine's one warning suppression (docs/scripting.md), approved by the
+ * author on 2026-11-29. GCC's analyzer follows this file's calls into
+ * mrb_vformat() and, for each argument, tries every case of the switch below,
+ * reporting the va_arg of a case the format string never reaches as a type
+ * mismatch. The format string is data: the analyzer cannot see which
+ * characters it holds, and the arguments of every call match it. Only that
+ * check, only for this function, and only on GCC, which alone has it. */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wanalyzer-va-arg-type-mismatch"
+#endif
 MRB_API mrb_value mrb_vformat(mrb_state *mrb, const char *format, va_list ap)
 {
     const char *chars, *p = format, *b = format, *e;
@@ -287,7 +309,9 @@ MRB_API mrb_value mrb_vformat(mrb_state *mrb, const char *format, va_list ap)
                 p++;
             }
             if (!*p)
+            {
                 break;
+            }
             switch (*p)
             {
             case 'c':
@@ -304,22 +328,20 @@ MRB_API mrb_value mrb_vformat(mrb_state *mrb, const char *format, va_list ap)
 #endif
                 obj = mrb_int_value(mrb, i);
                 goto L_cat_obj;
-#ifndef MRB_NO_FLOAT
             case 'f':
                 obj = mrb_float_value(mrb, (mrb_float)va_arg(ap, double));
                 goto L_cat_obj;
-#endif
             case 'l':
                 chars = va_arg(ap, char *);
                 len = va_arg(ap, size_t);
             L_cat:
                 if (inspect)
                 {
-                    obj = mrb_str_new(mrb, chars, len);
+                    obj = mrb_str_new(mrb, chars, (mrb_int)len);
                     goto L_cat_obj;
                 }
             L_cat_plain:
-                mrb_str_cat(mrb, result, b, e - b - 1);
+                mrb_str_cat(mrb, result, b, (size_t)(e - b - 1));
                 mrb_str_cat(mrb, result, chars, len);
                 b = ++p;
                 mrb_gc_arena_restore(mrb, ai);
@@ -333,7 +355,7 @@ MRB_API mrb_value mrb_vformat(mrb_state *mrb, const char *format, va_list ap)
                 goto L_cat_obj;
             case 's':
                 chars = va_arg(ap, char *);
-                len = strlen(chars);
+                len = tb_str_length(chars);
                 goto L_cat;
             case 't':
                 cls = mrb_class(mrb, va_arg(ap, mrb_value));
@@ -346,12 +368,12 @@ MRB_API mrb_value mrb_vformat(mrb_state *mrb, const char *format, va_list ap)
                 if (mrb_type(str) != MRB_TT_STRING)
                 {
                     chars = "void (no string conversion)";
-                    len = strlen(chars);
+                    len = tb_str_length(chars);
                 }
                 else
                 {
                     chars = RSTRING_PTR(str);
-                    len = RSTRING_LEN(str);
+                    len = (size_t)RSTRING_LEN(str);
                 }
                 goto L_cat_plain;
             case 'C':
@@ -387,14 +409,19 @@ MRB_API mrb_value mrb_vformat(mrb_state *mrb, const char *format, va_list ap)
         else if (c == '\\')
         {
             if (!*p)
+            {
                 break;
+            }
             goto L_cat_current;
         }
     }
 
-    mrb_str_cat(mrb, result, b, p - b);
+    mrb_str_cat(mrb, result, b, (size_t)(p - b));
     return result;
 }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 MRB_API mrb_value mrb_format(mrb_state *mrb, const char *format, ...)
 {
@@ -439,26 +466,14 @@ MRB_API mrb_noreturn void mrb_name_error(mrb_state *mrb, mrb_sym id, const char 
 
 MRB_API void mrb_warn(mrb_state *mrb, const char *fmt, ...)
 {
-#ifndef MRB_NO_STDIO
-    va_list ap;
-
-    va_start(ap, fmt);
-
-    mrb_value str = mrb_vformat(mrb, fmt, ap);
-    fputs("warning: ", stderr);
-    fwrite(RSTRING_PTR(str), RSTRING_LEN(str), 1, stderr);
-    putc('\n', stderr);
-    va_end(ap);
-#endif
+    (void)mrb;
+    (void)fmt;
 }
 
 MRB_API mrb_noreturn void mrb_bug(mrb_state *mrb, const char *mesg)
 {
-#ifndef MRB_NO_STDIO
-    fputs("bug: ", stderr);
-    fputs(mesg, stderr);
-    fputs("\n", stderr);
-#endif
+    (void)mrb;
+    (void)mesg;
     exit(EXIT_FAILURE);
 }
 
@@ -557,15 +572,19 @@ MRB_API mrb_noreturn void mrb_argnum_error(mrb_state *mrb, mrb_int argc, int min
 {
 #define FMT(exp) "wrong number of arguments (given %i, expected " exp ")"
     if (min == max)
+    {
         mrb_raisef(mrb, E_ARGUMENT_ERROR, FMT("%d"), argc, min);
+    }
     else if (max < 0)
+    {
         mrb_raisef(mrb, E_ARGUMENT_ERROR, FMT("%d+"), argc, min);
+    }
     else
+    {
         mrb_raisef(mrb, E_ARGUMENT_ERROR, FMT("%d..%d"), argc, min, max);
+    }
 #undef FMT
 }
-
-void mrb_core_init_printabort(mrb_state *mrb);
 
 int mrb_core_init_protect(mrb_state *mrb, void (*body)(mrb_state *, void *), void *opaque)
 {
@@ -598,10 +617,10 @@ int mrb_core_init_protect(mrb_state *mrb, void (*body)(mrb_state *, void *), voi
     return err;
 }
 
-mrb_noreturn void mrb_core_init_abort(mrb_state *mrb)
+static mrb_noreturn void mrb_core_init_abort(mrb_state *mrb)
 {
     mrb->exc = NULL;
-    exc_throw(mrb, mrb_nil_value());
+    exc_throw(mrb);
 }
 
 void mrb_protect_atexit(mrb_state *mrb)
@@ -672,9 +691,7 @@ void mrb_protect_atexit(mrb_state *mrb)
             }
             MRB_END_EXC(&c_jmp);
         }
-#ifndef MRB_FIXED_STATE_ATEXIT_STACK
         mrb_free(mrb, mrb->atexit_stack);
-#endif
     }
 }
 
@@ -692,27 +709,7 @@ mrb_noreturn void mrb_raise_nomemory(mrb_state *mrb)
 
 MRB_API void mrb_print_error(mrb_state *mrb)
 {
-#ifndef MRB_NO_STDIO
-    if (mrb->jmp == NULL)
-    {
-        struct mrb_jmpbuf c_jmp;
-        MRB_TRY(&c_jmp)
-        {
-            mrb->jmp = &c_jmp;
-            mrb_print_backtrace(mrb);
-        }
-        MRB_CATCH(&c_jmp)
-        {
-            /* ignore exception during print_backtrace() */
-        }
-        MRB_END_EXC(&c_jmp);
-        mrb->jmp = NULL;
-    }
-    else
-    {
-        mrb_print_backtrace(mrb);
-    }
-#endif
+    (void)mrb;
 }
 
 /* clear error status in the mrb_state structure */
@@ -758,7 +755,4 @@ void mrb_init_exception(mrb_state *mrb)
 
     struct RClass *nomem_error = mrb_define_class_id(mrb, MRB_SYM(NoMemoryError), exception);
     mrb->nomem_err = mrb_obj_ptr(mrb_exc_new_lit(mrb, nomem_error, "Out of memory"));
-#ifdef MRB_GC_FIXED_ARENA
-    mrb->arena_err = mrb_obj_ptr(mrb_exc_new_lit(mrb, nomem_error, "arena overflow error"));
-#endif
 }

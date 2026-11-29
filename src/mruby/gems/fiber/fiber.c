@@ -1,3 +1,5 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
@@ -8,6 +10,8 @@
 #include <mruby/proc.h>
 #include <mruby/string.h>
 
+#include <badger/str.h>
+
 #define fiber_ptr(o) ((struct RFiber *)mrb_ptr(o))
 
 #define FIBER_STACK_INIT_SIZE 64
@@ -15,7 +19,7 @@
 /* copied from vm.c */
 #define CINFO_RESUMED 3
 
-static mrb_value init_fiber(mrb_state *mrb, struct RFiber *f, const struct RProc *p)
+static mrb_value init_fiber(mrb_state *mrb, struct RFiber *f, struct RProc *p)
 {
     static const struct mrb_context mrb_context_zero = {0};
 
@@ -151,9 +155,13 @@ static struct mrb_context *fiber_check(mrb_state *mrb, mrb_value fib)
 static mrb_value fiber_result(mrb_state *mrb, const mrb_value *a, mrb_int len)
 {
     if (len == 0)
+    {
         return mrb_nil_value();
+    }
     if (len == 1)
+    {
         return a[0];
+    }
     return mrb_ary_new_from_values(mrb, len, a);
 }
 
@@ -201,7 +209,7 @@ static void fiber_switch_context(mrb_state *mrb, struct mrb_context *c)
  */
 static mrb_value fiber_error(mrb_state *mrb, const char *mesg)
 {
-    mrb_value str = mrb_str_new_static(mrb, mesg, strlen(mesg));
+    mrb_value str = mrb_str_new_static(mrb, mesg, (mrb_int)tb_str_length(mesg));
     mrb_value exc = mrb_exc_new_str(mrb, E_FIBER_ERROR, str);
 
     if (mrb->jmp)
@@ -243,6 +251,8 @@ static mrb_value fiber_switch(mrb_state *mrb, mrb_value self, mrb_int len, const
     case MRB_FIBER_TERMINATED:
         return fiber_error(mrb, "resuming dead fiber");
         break;
+    case MRB_FIBER_CREATED:
+    case MRB_FIBER_SUSPENDED:
     default:
         break;
     }
@@ -287,7 +297,8 @@ static mrb_value fiber_switch(mrb_state *mrb, mrb_value self, mrb_int len, const
                 *b++ = *a++;
             }
         }
-        c->cibase->n = (uint8_t)len;
+        /* len <= 15 here; n is a 4-bit field */
+        c->cibase->n = (uint8_t)(len & 0xf);
         struct REnv *env = MRB_PROC_ENV(c->cibase->proc);
         if (env && env->stack)
         {
@@ -305,14 +316,16 @@ static mrb_value fiber_switch(mrb_state *mrb, mrb_value self, mrb_int len, const
         if (vmexec)
         {
             if (c->ci > c->cibase)
+            {
                 c->ci--; /* pop dummy callinfo */
+            }
             c->ci[1].stack[0] = value;
         }
     }
 
     if (vmexec)
     {
-        int cci = old_c->ci->cci;
+        uint8_t cci = old_c->ci->cci;
         c->vmexec = TRUE;
         value = mrb_vm_exec(mrb, c->ci->proc, c->ci->pc);
         mrb->c = old_c;
@@ -414,7 +427,7 @@ static mrb_value fiber_to_s(mrb_state *mrb, mrb_value self)
 
     const char *file;
     int32_t line;
-    const struct RProc *p;
+    struct RProc *p;
     if (f->cxt->status != MRB_FIBER_TERMINATED && !MRB_PROC_CFUNC_P(p = f->cxt->cibase->proc) &&
         !MRB_PROC_ALIAS_P(p) && mrb_debug_get_position(mrb, p->body.irep, 0, &line, &file))
     {
@@ -546,6 +559,7 @@ MRB_API mrb_value mrb_fiber_yield(mrb_state *mrb, mrb_int len, const mrb_value *
  */
 static mrb_value fiber_yield(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     const mrb_value *a;
     mrb_int len;
 
@@ -572,7 +586,7 @@ static mrb_value fiber_current(mrb_state *mrb, mrb_value self)
     return mrb_obj_value(mrb->c->fib);
 }
 
-MRB_API mrb_value mrb_fiber_new(mrb_state *mrb, const struct RProc *p)
+MRB_API mrb_value mrb_fiber_new(mrb_state *mrb, struct RProc *p)
 {
     struct RClass *c = mrb_class_get_id(mrb, MRB_SYM(Fiber));
     if (MRB_INSTANCE_TT(c) != MRB_TT_FIBER)
@@ -606,4 +620,5 @@ void mrb_mruby_fiber_gem_init(mrb_state *mrb)
 
 void mrb_mruby_fiber_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

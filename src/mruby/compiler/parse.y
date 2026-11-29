@@ -5,11 +5,21 @@
 */
 
 %{
-#undef PARSER_DEBUG
-#ifdef PARSER_DEBUG
-# define YYDEBUG 1
-#endif
-#define YYSTACK_USE_ALLOCA 1
+/* The parser's stack grows on the engine's heap, not with alloca. */
+#define YYSTACK_USE_ALLOCA 0
+#define YYMALLOC tb_try_malloc
+#define YYFREE tb_free
+/* Growing stacks are copied element by element, the skeleton's own way for
+   compilers other than GCC. GCC's analyzer cannot bound the length of the
+   skeleton's __builtin_memcpy, and reports it as reading past what was set. */
+#define YYCOPY(Dst, Src, Count)   do {     YYPTRDIFF_T yyi = 0;     for (yyi = 0; yyi < (Count); yyi++) {       (Dst)[yyi] = (Src)[yyi];     }   } while (0)
+/* The skeleton's messages are measured and copied with the engine's strings. */
+#define yystrlen(string) ((YYPTRDIFF_T)tb_str_length(string))
+#define yystpcpy parser_stpcpy
+
+#include "badger/fmt.h"
+#include "badger/memory.h"
+#include "badger/str.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -58,13 +68,21 @@ typedef unsigned int stack_type;
 #define CMDARG_LEXPOP() BITSTACK_LEXPOP(p->cmdarg_stack)
 #define CMDARG_P()      BITSTACK_SET_P(p->cmdarg_stack)
 
-#define SET_LINENO(c,n) ((c)->lineno = (n))
+/* AST nodes record line numbers in 16 bits, as mruby's debug info does. */
+#define SET_LINENO(c,n) ((c)->lineno = (uint16_t)(n))
 #define NODE_LINENO(c,n) do {\
   if (n) {\
      (c)->filename_index = (n)->filename_index;\
      (c)->lineno = (n)->lineno;\
   }\
 } while (0)
+
+/* Line numbers are 16 bits wide, as in mruby's debug info, and wrap past that. */
+static void
+add_lines(parser_state *p, int lines)
+{
+  p->lineno = (uint16_t)(p->lineno + lines);
+}
 
 #define sym(x) ((mrb_sym)(intptr_t)(x))
 #define nsym(x) ((node*)(intptr_t)(x))
@@ -95,7 +113,7 @@ static mrb_sym
 intern_numparam_gen(parser_state *p, int num)
 {
   char buf[3];
-  buf[0] = '_'; buf[1] = '0'+num; buf[2] = '\0';
+  buf[0] = '_'; buf[1] = (char)('0'+num); buf[2] = '\0';
   return intern(buf, 2);
 }
 #define intern_numparam(n) intern_numparam_gen(p,(n))
@@ -189,7 +207,7 @@ list6_gen(parser_state *p, node *a, node *b, node *c, node *d, node *e, node *f)
 #define list6(a,b,c,d,e,f) list6_gen(p, (a),(b),(c),(d),(e),(f))
 
 static node*
-append_gen(parser_state *p, node *a, node *b)
+append_gen(node *a, node *b)
 {
   node *c = a;
 
@@ -201,8 +219,8 @@ append_gen(parser_state *p, node *a, node *b)
   c->cdr = b;
   return a;
 }
-#define append(a,b) append_gen(p,(a),(b))
-#define push(a,b) append_gen(p,(a),list1(b))
+#define append(a,b) append_gen((a),(b))
+#define push(a,b) append_gen((a),list1(b))
 
 static char*
 parser_strndup(parser_state *p, const char *s, size_t len)
@@ -213,16 +231,22 @@ parser_strndup(parser_state *p, const char *s, size_t len)
   b[len] = '\0';
   return b;
 }
-#undef strndup
-#define strndup(s,len) parser_strndup(p, s, len)
 
 static char*
 parser_strdup(parser_state *p, const char *s)
 {
-  return parser_strndup(p, s, strlen(s));
+  return parser_strndup(p, s, tb_str_length(s));
 }
-#undef strdup
-#define strdup(s) parser_strdup(p, s)
+
+/* Copies a string, and returns where its terminator was copied to. */
+static char*
+parser_stpcpy(char *destination, const char *source)
+{
+  size_t length = tb_str_length(source);
+
+  memcpy(destination, source, length + 1);
+  return destination + length;
+}
 
 static void
 dump_int(uint16_t i, char *s)
@@ -231,7 +255,7 @@ dump_int(uint16_t i, char *s)
   char *t = s;
 
   while (i > 0) {
-    *p++ = (i % 10)+'0';
+    *p++ = (char)((i % 10)+'0');
     i /= 10;
   }
   if (p == s) *p++ = '0';
@@ -278,7 +302,7 @@ local_unnest(parser_state *p)
 static mrb_bool
 local_var_p(parser_state *p, mrb_sym sym)
 {
-  const struct RProc *u;
+  struct RProc *u;
   node *l = p->locals;
 
   while (l) {
@@ -292,7 +316,7 @@ local_var_p(parser_state *p, mrb_sym sym)
 
   u = p->upper;
   while (u && !MRB_PROC_CFUNC_P(u)) {
-    const struct mrb_irep *ir = u->body.irep;
+    struct mrb_irep *ir = u->body.irep;
     const mrb_sym *v = ir->lv;
     int i;
 
@@ -785,7 +809,7 @@ defn_setup(parser_state *p, node *d, node *a, node *b)
   node *n = d->cdr->cdr;
 
   n->car = locals_node(p);
-  p->cmdarg_stack = intn(n->cdr->car);
+  p->cmdarg_stack = (stack_type)intn(n->cdr->car);
   n->cdr->car = a;
   local_resume(p, n->cdr->cdr->car);
   n->cdr->cdr->car = b;
@@ -805,7 +829,7 @@ defs_setup(parser_state *p, node *d, node *a, node *b)
   node *n = d->cdr->cdr->cdr;
 
   n->car = locals_node(p);
-  p->cmdarg_stack = intn(n->cdr->car);
+  p->cmdarg_stack = (stack_type)intn(n->cdr->car);
   n->cdr->car = a;
   local_resume(p, n->cdr->cdr->car);
   n->cdr->cdr->car = b;
@@ -942,8 +966,8 @@ setup_numparams(parser_state *p, node *a)
   if (nvars > 0) {
     int i;
     mrb_sym sym;
-    // m || opt || rest || tail
-    if (a && (a->car || (a->cdr && a->cdr->car) || (a->cdr->cdr && a->cdr->cdr->car) || (a->cdr->cdr->cdr->cdr && a->cdr->cdr->cdr->cdr->car))) {
+    // m || opt || rest || tail; new_args() always links all five cells, only tail may be NULL
+    if (a && (a->car || a->cdr->car || a->cdr->cdr->car || (a->cdr->cdr->cdr->cdr && a->cdr->cdr->cdr->cdr->car))) {
       yyerror(NULL, p, "ordinary parameter is defined");
     }
     else if (p->locals) {
@@ -953,7 +977,7 @@ setup_numparams(parser_state *p, node *a)
         char buf[3];
 
         buf[0] = '_';
-        buf[1] = i+'0';
+        buf[1] = (char)(i+'0');
         buf[2] = '\0';
         sym = intern_cstr(buf);
         args = cons(new_arg(p, sym), args);
@@ -1016,7 +1040,7 @@ static node*
 new_imaginary(parser_state *p, node *imaginary)
 {
   return new_fcall(p, MRB_SYM_2(p->mrb, Complex),
-                  new_callargs(p, list2(list3((node*)NODE_INT, (node*)strdup("0"), nint(10)), imaginary), 0, 0));
+                  new_callargs(p, list2(list3((node*)NODE_INT, (node*)parser_strdup(p, "0"), nint(10)), imaginary), 0, 0));
 }
 
 static node*
@@ -1029,7 +1053,7 @@ new_rational(parser_state *p, node *rational)
 static node*
 new_int(parser_state *p, const char *s, int base, int suffix)
 {
-  node* result = list3((node*)NODE_INT, (node*)strdup(s), nint(base));
+  node* result = list3((node*)NODE_INT, (node*)parser_strdup(p, s), nint(base));
   if (suffix & NUM_SUFFIX_R) {
     result = new_rational(p, result);
   }
@@ -1039,12 +1063,11 @@ new_int(parser_state *p, const char *s, int base, int suffix)
   return result;
 }
 
-#ifndef MRB_NO_FLOAT
 /* (:float . i) */
 static node*
 new_float(parser_state *p, const char *s, int suffix)
 {
-  node* result = cons((node*)NODE_FLOAT, (node*)strdup(s));
+  node* result = cons((node*)NODE_FLOAT, (node*)parser_strdup(p, s));
   if (suffix & NUM_SUFFIX_R) {
     result = new_rational(p, result);
   }
@@ -1053,13 +1076,12 @@ new_float(parser_state *p, const char *s, int suffix)
   }
   return result;
 }
-#endif
 
 /* (:str . (s . len)) */
 static node*
 new_str(parser_state *p, const char *s, size_t len)
 {
-  return cons((node*)NODE_STR, cons((node*)strndup(s, len), nint(len)));
+  return cons((node*)NODE_STR, cons((node*)parser_strndup(p, s, len), nint(len)));
 }
 
 /* (:dstr . a) */
@@ -1151,9 +1173,9 @@ concat_string(parser_state *p, node *a, node *b)
 
 /* (:str . (s . len)) */
 static node*
-new_xstr(parser_state *p, const char *s, int len)
+new_xstr(parser_state *p, const char *s, size_t len)
 {
-  return cons((node*)NODE_XSTR, cons((node*)strndup(s, len), nint(len)));
+  return cons((node*)NODE_XSTR, cons((node*)parser_strndup(p, s, len), nint(len)));
 }
 
 /* (:xstr . a) */
@@ -1172,7 +1194,7 @@ new_dsym(parser_state *p, node *a)
 
 /* (:regx . (s . (opt . enc))) */
 static node*
-new_regx(parser_state *p, const char *p1, const char* p2, const char* p3)
+new_regx(parser_state *p, char *p1, char* p2, char* p3)
 {
   return cons((node*)NODE_REGX, cons((node*)p1, cons((node*)p2, (node*)p3)));
 }
@@ -1204,11 +1226,6 @@ new_heredoc(parser_state *p)
 {
   parser_heredoc_info *inf = (parser_heredoc_info*)parser_palloc(p, sizeof(parser_heredoc_info));
   return cons((node*)NODE_HEREDOC, (node*)inf);
-}
-
-static void
-new_bv(parser_state *p, mrb_sym id)
-{
 }
 
 static node*
@@ -1251,8 +1268,9 @@ call_bin_op(parser_state *p, node *recv, const char *m, node *arg1)
 static void
 args_with_block(parser_state *p, node *a, node *b)
 {
+  /* a is made by new_callargs(): (args kw . blk) */
   if (b) {
-    if (a->cdr && a->cdr->cdr) {
+    if (a->cdr->cdr) {
       yyerror(NULL, p, "both block arg and actual block given");
     }
     a->cdr->cdr = b;
@@ -1299,6 +1317,27 @@ call_with_block(parser_state *p, node *a, node *b)
     if (a->cdr == NULL) return;
     call_with_block(p, a->cdr, b);
     break;
+  case NODE_METHOD: case NODE_SCOPE: case NODE_BLOCK: case NODE_IF:
+  case NODE_CASE: case NODE_WHEN: case NODE_WHILE: case NODE_UNTIL:
+  case NODE_ITER: case NODE_FOR: case NODE_REDO: case NODE_RETRY:
+  case NODE_BEGIN: case NODE_RESCUE: case NODE_ENSURE: case NODE_AND:
+  case NODE_OR: case NODE_NOT: case NODE_MASGN: case NODE_ASGN:
+  case NODE_CDECL: case NODE_CVASGN: case NODE_CVDECL: case NODE_OP_ASGN:
+  case NODE_ARRAY: case NODE_ZARRAY: case NODE_HASH: case NODE_KW_HASH:
+  case NODE_YIELD: case NODE_LVAR: case NODE_DVAR: case NODE_GVAR:
+  case NODE_IVAR: case NODE_CONST: case NODE_CVAR: case NODE_NVAR:
+  case NODE_NTH_REF: case NODE_BACK_REF: case NODE_MATCH: case NODE_INT:
+  case NODE_FLOAT: case NODE_NEGATE: case NODE_LAMBDA: case NODE_SYM:
+  case NODE_STR: case NODE_DSTR: case NODE_XSTR: case NODE_DXSTR:
+  case NODE_REGX: case NODE_DREGX: case NODE_DREGX_ONCE: case NODE_ARG:
+  case NODE_ARGS_TAIL: case NODE_KW_ARG: case NODE_KW_REST_ARGS: case NODE_SPLAT:
+  case NODE_TO_ARY: case NODE_SVALUE: case NODE_BLOCK_ARG: case NODE_DEF:
+  case NODE_SDEF: case NODE_ALIAS: case NODE_UNDEF: case NODE_CLASS:
+  case NODE_MODULE: case NODE_SCLASS: case NODE_COLON2: case NODE_COLON3:
+  case NODE_DOT2: case NODE_DOT3: case NODE_SELF: case NODE_NIL:
+  case NODE_TRUE: case NODE_FALSE: case NODE_DEFINED: case NODE_POSTEXE:
+  case NODE_DSYM: case NODE_HEREDOC: case NODE_LITERAL_DELIM: case NODE_WORDS:
+  case NODE_SYMBOLS: case NODE_LAST:
   default:
     break;
   }
@@ -1385,7 +1424,7 @@ static parser_lex_strterm*
 new_strterm(parser_state *p, string_type type, int term, int paren)
 {
   parser_lex_strterm *lex = (parser_lex_strterm*)parser_palloc(p, sizeof(parser_lex_strterm));
-  lex->type = type;
+  lex->type = (int)type;
   lex->level = 0;
   lex->term = term;
   lex->paren = paren;
@@ -1448,7 +1487,7 @@ heredoc_end(parser_state *p)
   }
   else {
     /* next heredoc */
-    p->lex_strterm->type = parsing_heredoc_info(p)->type;
+    p->lex_strterm->type = (int)parsing_heredoc_info(p)->type;
   }
 }
 #define is_strterm_type(p,str_func) ((p)->lex_strterm->type & (str_func))
@@ -1472,6 +1511,27 @@ prohibit_literals(parser_state *p, node *n)
     case NODE_ARRAY:
     case NODE_HEREDOC:
       yyerror(NULL, p, "can't define singleton method for literals");
+      break;
+    case NODE_METHOD: case NODE_SCOPE: case NODE_BLOCK: case NODE_IF:
+    case NODE_CASE: case NODE_WHEN: case NODE_WHILE: case NODE_UNTIL:
+    case NODE_ITER: case NODE_FOR: case NODE_BREAK: case NODE_NEXT:
+    case NODE_REDO: case NODE_RETRY: case NODE_BEGIN: case NODE_RESCUE:
+    case NODE_ENSURE: case NODE_AND: case NODE_OR: case NODE_NOT:
+    case NODE_MASGN: case NODE_ASGN: case NODE_CDECL: case NODE_CVASGN:
+    case NODE_CVDECL: case NODE_OP_ASGN: case NODE_CALL: case NODE_SCALL:
+    case NODE_FCALL: case NODE_SUPER: case NODE_ZSUPER: case NODE_ZARRAY:
+    case NODE_HASH: case NODE_KW_HASH: case NODE_RETURN: case NODE_YIELD:
+    case NODE_LVAR: case NODE_DVAR: case NODE_GVAR: case NODE_IVAR:
+    case NODE_CONST: case NODE_CVAR: case NODE_NVAR: case NODE_NTH_REF:
+    case NODE_BACK_REF: case NODE_NEGATE: case NODE_LAMBDA: case NODE_SYM:
+    case NODE_REGX: case NODE_DREGX_ONCE: case NODE_ARG: case NODE_ARGS_TAIL:
+    case NODE_KW_ARG: case NODE_KW_REST_ARGS: case NODE_SPLAT: case NODE_TO_ARY:
+    case NODE_SVALUE: case NODE_BLOCK_ARG: case NODE_DEF: case NODE_SDEF:
+    case NODE_ALIAS: case NODE_UNDEF: case NODE_CLASS: case NODE_MODULE:
+    case NODE_SCLASS: case NODE_COLON2: case NODE_COLON3: case NODE_DOT2:
+    case NODE_DOT3: case NODE_SELF: case NODE_NIL: case NODE_TRUE:
+    case NODE_FALSE: case NODE_DEFINED: case NODE_POSTEXE: case NODE_DSYM:
+    case NODE_LITERAL_DELIM: case NODE_WORDS: case NODE_SYMBOLS: case NODE_LAST:
     default:
       break;
     }
@@ -3178,7 +3238,6 @@ bv_decls        : bvar
 bvar            : tIDENTIFIER
                     {
                       local_add_f(p, $1);
-                      new_bv(p, $1);
                     }
                 | f_bad_arg
                 ;
@@ -3648,7 +3707,7 @@ var_ref         : variable
                       if (!fn) {
                         fn = "(null)";
                       }
-                      $$ = new_str(p, fn, strlen(fn));
+                      $$ = new_str(p, fn, tb_str_length(fn));
                     }
                 | keyword__LINE__
                     {
@@ -4168,7 +4227,7 @@ term            : ';' {yyerrok;}
 
 nl              : '\n'
                     {
-                      p->lineno += $<num>1;
+                      add_lines(p, $<num>1);
                       p->column = 0;
                     }
                 | heredoc_body
@@ -4192,19 +4251,12 @@ yyerror(void *lp, parser_state *p, const char *s)
   char* c;
   size_t n;
 
+  (void)lp;
+
   if (! p->capture_errors) {
-#ifndef MRB_NO_STDIO
-    if (p->filename_sym) {
-      const char *filename = mrb_sym_name_len(p->mrb, p->filename_sym, NULL);
-      fprintf(stderr, "%s:%d:%d: %s\n", filename, p->lineno, p->column, s);
-    }
-    else {
-      fprintf(stderr, "line %d:%d: %s\n", p->lineno, p->column, s);
-    }
-#endif
   }
   else if (p->nerr < sizeof(p->error_buffer) / sizeof(p->error_buffer[0])) {
-    n = strlen(s);
+    n = tb_str_length(s);
     c = (char*)parser_palloc(p, n + 1);
     memcpy(c, s, n + 1);
     p->error_buffer[p->nerr].message = c;
@@ -4217,11 +4269,9 @@ yyerror(void *lp, parser_state *p, const char *s)
 static void
 yyerror_c(parser_state *p, const char *msg, char c)
 {
-  char buf[256];
+  char buf[256] = {0};
 
-  strncpy(buf, msg, sizeof(buf) - 2);
-  buf[sizeof(buf) - 2] = '\0';
-  strncat(buf, &c, 1);
+  (void)tb_fmt_buffer(buf, sizeof(buf), "%.254s%c", msg, c);
   yyerror(NULL, p, buf);
 }
 
@@ -4232,18 +4282,9 @@ yywarning(parser_state *p, const char *s)
   size_t n;
 
   if (! p->capture_errors) {
-#ifndef MRB_NO_STDIO
-    if (p->filename_sym) {
-      const char *filename = mrb_sym_name_len(p->mrb, p->filename_sym, NULL);
-      fprintf(stderr, "%s:%d:%d: warning: %s\n", filename, p->lineno, p->column, s);
-    }
-    else {
-      fprintf(stderr, "line %d:%d: warning: %s\n", p->lineno, p->column, s);
-    }
-#endif
   }
   else if (p->nwarn < sizeof(p->warn_buffer) / sizeof(p->warn_buffer[0])) {
-    n = strlen(s);
+    n = tb_str_length(s);
     c = (char*)parser_palloc(p, n + 1);
     memcpy(c, s, n + 1);
     p->warn_buffer[p->nwarn].message = c;
@@ -4256,12 +4297,9 @@ yywarning(parser_state *p, const char *s)
 static void
 yywarning_s(parser_state *p, const char *msg, const char *s)
 {
-  char buf[256];
+  char buf[256] = {0};
 
-  strncpy(buf, msg, sizeof(buf) - 1);
-  buf[sizeof(buf) - 1] = '\0';
-  strncat(buf, ": ", sizeof(buf) - strlen(buf) - 1);
-  strncat(buf, s, sizeof(buf) - strlen(buf) - 1);
+  (void)tb_fmt_buffer(buf, sizeof(buf), "%s: %s", msg, s);
   yywarning(p, buf);
 }
 
@@ -4329,14 +4367,6 @@ nextc0(parser_state *p)
     return (unsigned char)*p->s++;
   }
   else {
-#ifndef MRB_NO_STDIO
-    int c;
-
-    if (p->f) {
-      c = fgetc(p->f);
-      if (!feof(p->f)) return c;
-    }
-#endif
     return -1;
   }
 }
@@ -4431,18 +4461,8 @@ peek_n(parser_state *p, int c, int n)
 static mrb_bool
 peeks(parser_state *p, const char *s)
 {
-  size_t len = strlen(s);
+  size_t len = tb_str_length(s);
 
-#ifndef MRB_NO_STDIO
-  if (p->f) {
-    int n = 0;
-    while (*s) {
-      if (!peek_n(p, *s++, n++)) return FALSE;
-    }
-    return TRUE;
-  }
-  else
-#endif
     if (p->s && p->s + len <= p->send) {
       if (memcmp(p->s, s, len) == 0) return TRUE;
     }
@@ -4467,7 +4487,7 @@ skips(parser_state *p, const char *s)
     }
     s++;
     if (peeks(p, s)) {
-      size_t len = strlen(s);
+      size_t len = tb_str_length(s);
 
       while (len--) {
         if (nextc(p) == '\n') {
@@ -4481,7 +4501,6 @@ skips(parser_state *p, const char *s)
       s--;
     }
   }
-  return FALSE;
 }
 
 
@@ -4542,11 +4561,11 @@ tokadd(parser_state *p, int32_t c)
     }
     p->tsiz *= 2;
     if (p->tokbuf == p->buf) {
-      p->tokbuf = (char*)mrb_malloc(p->mrb, p->tsiz);
+      p->tokbuf = (char*)mrb_malloc(p->mrb, (size_t)p->tsiz);
       memcpy(p->tokbuf, p->buf, MRB_PARSER_TOKBUF_SIZE);
     }
     else {
-      p->tokbuf = (char*)mrb_realloc(p->mrb, p->tokbuf, p->tsiz);
+      p->tokbuf = (char*)mrb_realloc(p->mrb, p->tokbuf, (size_t)p->tsiz);
     }
   }
   for (i = 0; i < len; i++) {
@@ -4576,10 +4595,11 @@ tok(parser_state *p)
   return p->tokbuf;
 }
 
-static int
+static size_t
 toklen(parser_state *p)
 {
-  return p->tidx;
+  /* tidx counts the bytes of the token, so it is never negative. */
+  return (size_t)p->tidx;
 }
 
 #define IS_ARG() (p->lstate == EXPR_ARG || p->lstate == EXPR_CMDARG)
@@ -4606,17 +4626,18 @@ scan_oct(const int *start, int len, int *retlen)
 }
 
 static int32_t
-scan_hex(parser_state *p, const int *start, int len, int *retlen)
+scan_hex(const int *start, int len, int *retlen)
 {
   static const char hexdigit[] = "0123456789abcdef0123456789ABCDEF";
   const int *s = start;
   uint32_t retval = 0;
-  char *tmp;
+  size_t tmp;
 
   /* mrb_assert(len <= 8) */
-  while (len-- && *s && (tmp = (char*)strchr(hexdigit, *s))) {
+  while (len-- && *s > 0 && *s < 128 &&
+         (tmp = tb_str_find_char(hexdigit, 0, TB_STR_END, (char)*s)) != TB_STR_NOT_FOUND) {
     retval <<= 4;
-    retval |= (tmp - hexdigit) & 15;
+    retval |= tmp & 15;
     s++;
   }
   *retlen = (int)(s - start);
@@ -4653,8 +4674,8 @@ read_escape_unicode(parser_state *p, int limit)
   else {
     pushback(p, buf[0]);
   }
-  hex = scan_hex(p, buf, i, &i);
-  if (i == 0 || hex > 0x10FFFF || (hex & 0xFFFFF800) == 0xD800) {
+  hex = scan_hex(buf, i, &i);
+  if (i == 0 || hex > 0x10FFFF || ((uint32_t)hex & 0xFFFFF800) == 0xD800) {
     yyerror(NULL, p, "invalid Unicode code point");
     return -1;
   }
@@ -4728,7 +4749,7 @@ read_escape(parser_state *p)
       yyerror(NULL, p, "invalid hex escape");
       return -1;
     }
-    return scan_hex(p, buf, i, &i);
+    return scan_hex(buf, i, &i);
   }
 
   case 'u':     /* Unicode */
@@ -4771,6 +4792,7 @@ read_escape(parser_state *p)
       pushback(p, c);
       return '\0';
     }
+    /* fallthrough */
   case 'c':
     if ((c = nextc(p))== '\\') {
       c = read_escape(p);
@@ -4820,7 +4842,7 @@ heredoc_remove_indent(parser_state *p, parser_heredoc_info *hinfo)
   if (!hinfo->remove_indent || hinfo->indent == 0)
     return;
   node *indented, *n, *pair, *escaped, *nspaces;
-  const char *str;
+  char *str;
   size_t len, spaces, offset, start, end;
   indented = hinfo->indented;
   while (indented) {
@@ -4831,7 +4853,7 @@ heredoc_remove_indent(parser_state *p, parser_heredoc_info *hinfo)
     escaped = n->cdr->car;
     nspaces = n->cdr->cdr;
     if (escaped) {
-      char *newstr = strndup(str, len);
+      char *newstr = parser_strndup(p, str, len);
       size_t newlen = 0;
       start = 0;
       while (start < len) {
@@ -4889,7 +4911,7 @@ parse_string(parser_state *p)
   mrb_bool head = hinfo && hinfo->line_head;
   mrb_bool empty = TRUE;
   size_t spaces = 0;
-  size_t pos = -1;
+  size_t pos = SIZE_MAX;
   node *escaped = NULL;
   node *nspaces = NULL;
 
@@ -4909,14 +4931,14 @@ parse_string(parser_state *p)
       if (line_head) {
         /* check whether end of heredoc */
         const char *s = tok(p);
-        int len = toklen(p);
+        size_t len = toklen(p);
         if (hinfo->allow_indent) {
           while (ISSPACE(*s) && len > 0) {
             s++;
             len--;
           }
         }
-        if (hinfo->term_len > 0 && len-1 == hinfo->term_len && strncmp(s, hinfo->term, len-1) == 0) {
+        if (hinfo->term_len > 0 && len == (size_t)hinfo->term_len + 1 && memcmp(s, hinfo->term, len-1) == 0) {
           heredoc_remove_indent(p, hinfo);
           return tHEREDOC_END;
         }
@@ -4926,13 +4948,11 @@ parse_string(parser_state *p)
         const char s1[] = "can't find heredoc delimiter \"";
         const char s2[] = "\" anywhere before EOF";
 
-        if (sizeof(s1)+sizeof(s2)+strlen(hinfo->term)+1 >= sizeof(buf)) {
+        if (sizeof(s1)+sizeof(s2)+tb_str_length(hinfo->term)+1 >= sizeof(buf)) {
           yyerror(NULL, p, "can't find heredoc delimiter anywhere before EOF");
         }
         else {
-          strcpy(buf, s1);
-          strcat(buf, hinfo->term);
-          strcat(buf, s2);
+          (void)tb_fmt_buffer(buf, sizeof(buf), "%s%s%s", s1, hinfo->term, s2);
           yyerror(NULL, p, buf);
         }
         return 0;
@@ -5088,7 +5108,7 @@ parse_string(parser_state *p)
   if (type & STR_FUNC_REGEXP) {
     int f = 0;
     int re_opt;
-    char *s = strndup(tok(p), toklen(p));
+    char *s = parser_strndup(p, tok(p), toklen(p));
     char flags[3];
     char *flag = flags;
     char enc = '\0';
@@ -5111,13 +5131,9 @@ parse_string(parser_state *p)
     if (toklen(p)) {
       char msg[128];
 
-      strcpy(msg, "unknown regexp option");
       tokfix(p);
-      if (toklen(p) > 1) {
-        strcat(msg, "s");
-      }
-      strcat(msg, " - ");
-      strncat(msg, tok(p), sizeof(msg) - strlen(msg) - 1);
+      (void)tb_fmt_buffer(msg, sizeof(msg), "unknown regexp option%s - %s",
+                          toklen(p) > 1 ? "s" : "", tok(p));
       yyerror(NULL, p, msg);
     }
     if (f != 0) {
@@ -5128,13 +5144,13 @@ parse_string(parser_state *p)
       if (f & 32) enc = 'n';
     }
     if (flag > flags) {
-      dup = strndup(flags, (size_t)(flag - flags));
+      dup = parser_strndup(p, flags, (size_t)(flag - flags));
     }
     else {
       dup = NULL;
     }
     if (enc) {
-      encp = strndup(&enc, 1);
+      encp = parser_strndup(p, &enc, 1);
     }
     else {
       encp = NULL;
@@ -5246,8 +5262,9 @@ heredoc_identifier(parser_state *p)
   tokfix(p);
   newnode = new_heredoc(p);
   info = (parser_heredoc_info*)newnode->cdr;
-  info->term = strndup(tok(p), toklen(p));
-  info->term_len = toklen(p);
+  info->term = parser_strndup(p, tok(p), toklen(p));
+  /* tokfix() has kept the token shorter than MRB_PARSER_TOKBUF_MAX. */
+  info->term_len = (int)toklen(p);
   if (! quote)
     type |= STR_FUNC_EXPAND;
   info->type = (string_type)type;
@@ -5331,6 +5348,8 @@ parser_yylex(parser_state *p)
         }
       }
       goto retry;
+    case EXPR_END: case EXPR_ENDARG: case EXPR_ENDFN: case EXPR_ARG:
+    case EXPR_CMDARG: case EXPR_MID: case EXPR_MAX_STATE:
     default:
       break;
     }
@@ -5351,7 +5370,7 @@ parser_yylex(parser_state *p)
       case '.':
         if (!peek(p, '.')) {
           pushback(p, '.');
-          p->lineno+=nlines; nlines=1;
+          add_lines(p, nlines); nlines=1;
           goto retry;
         }
         pushback(p, c);
@@ -5359,7 +5378,7 @@ parser_yylex(parser_state *p)
       case '&':
         if (peek(p, '.')) {
           pushback(p, '&');
-          p->lineno+=nlines; nlines=1;
+          add_lines(p, nlines); nlines=1;
           goto retry;
         }
         pushback(p, c);
@@ -5458,7 +5477,7 @@ parser_yylex(parser_state *p)
             c = nextc(p);
           } while (!(c < 0 || ISSPACE(c)));
           if (c != '\n') skip(p, '\n');
-          p->lineno+=nlines; nlines=1;
+          add_lines(p, nlines); nlines=1;
           p->column = 0;
           goto retry;
         }
@@ -5607,11 +5626,9 @@ parser_yylex(parser_state *p)
           break;
         }
         if (c2) {
-          char buf[256];
-          char cc[] = { (char)c2, '\0' };
+          char buf[256] = {0};
 
-          strcpy(buf, "invalid character syntax; use ?\\");
-          strncat(buf, cc, 2);
+          (void)tb_fmt_buffer(buf, sizeof(buf), "invalid character syntax; use ?\\%c", c2);
           yyerror(NULL, p, buf);
         }
       }
@@ -5803,7 +5820,7 @@ parser_yylex(parser_state *p)
     }
     if (c == '0') {
 #define no_digits() do {yyerror(NULL, p,"numeric literal without digits"); return 0;} while (0)
-      int start = toklen(p);
+      size_t start = toklen(p);
       c = nextc(p);
       if (c == 'x' || c == 'X') {
         /* hexadecimal */
@@ -6001,11 +6018,6 @@ parser_yylex(parser_state *p)
     }
     tokfix(p);
     if (is_float) {
-#ifdef MRB_NO_FLOAT
-      yywarning_s(p, "floating-point numbers are not supported", tok(p));
-      pylval.nd = new_int(p, "0", 10, 0);
-      return tINTEGER;
-#else
       double d;
 
       if (!mrb_read_float(tok(p), NULL, &d)) {
@@ -6018,7 +6030,6 @@ parser_yylex(parser_state *p)
       }
       pylval.nd = new_float(p, tok(p), suffix);
       return tFLOAT;
-#endif
     }
     suffix = number_literal_suffix(p);
     pylval.nd = new_int(p, tok(p), 10, suffix);
@@ -6041,7 +6052,7 @@ parser_yylex(parser_state *p)
   case ':':
     c = nextc(p);
     if (c == ':') {
-      if (IS_BEG() || p->lstate == EXPR_CLASS || IS_SPCARG(-1)) {
+      if (IS_BEG() || IS_SPCARG(-1)) {
         p->lstate = EXPR_BEG;
         return tCOLON3;
       }
@@ -6185,7 +6196,7 @@ parser_yylex(parser_state *p)
   case '\\':
     c = nextc(p);
     if (c == '\n') {
-      p->lineno+=nlines; nlines=1;
+      add_lines(p, nlines); nlines=1;
       p->column = 0;
       space_seen = 1;
       goto retry; /* skip \\n */
@@ -6394,10 +6405,10 @@ parser_yylex(parser_state *p)
       }
       else if (ISDIGIT(c)) {
         if (p->tidx == 1) {
-          yyerror_c(p, "wrong instance variable name: @", c);
+          yyerror_c(p, "wrong instance variable name: @", (char)c);
         }
         else {
-          yyerror_c(p, "wrong class variable name: @@", c);
+          yyerror_c(p, "wrong class variable name: @@", (char)c);
         }
         return 0;
       }
@@ -6417,7 +6428,7 @@ parser_yylex(parser_state *p)
         const char s[] = "Invalid char in expression: 0x";
         const char hexdigits[] = "0123456789ABCDEF";
 
-        strcpy(buf, s);
+        memcpy(buf, s, sizeof(s) - 1);
         buf[sizeof(s)-1] = hexdigits[(c & 0xf0) >> 4];
         buf[sizeof(s)]   = hexdigits[(c & 0x0f)];
         buf[sizeof(s)+1] = 0;
@@ -6435,7 +6446,7 @@ parser_yylex(parser_state *p)
     if (c < 0) break;
   } while (identchar(c));
   if (token_column == 0 && toklen(p) == 7 && (c < 0 || c == '\n') &&
-      strncmp(tok(p), "__END__", toklen(p)) == 0)
+      memcmp(tok(p), "__END__", 7) == 0)
     return -1;
 
   switch (tok(p)[0]) {
@@ -6592,6 +6603,7 @@ parser_yylex(parser_state *p)
 static int
 yylex(void *lval, void *lp, parser_state *p)
 {
+  (void)lp;
   p->ylval = lval;
   return parser_yylex(p);
 }
@@ -6633,14 +6645,12 @@ parser_update_cxt(parser_state *p, mrb_ccontext *cxt)
     i++;
     n = n->cdr;
   }
-  cxt->syms = (mrb_sym*)mrb_realloc(p->mrb, cxt->syms, i*sizeof(mrb_sym));
+  cxt->syms = (mrb_sym*)mrb_realloc(p->mrb, cxt->syms, (size_t)i*sizeof(mrb_sym));
   cxt->slen = i;
   for (i=0, n=n0; n; i++,n=n->cdr) {
     cxt->syms[i] = sym(n->car);
   }
 }
-
-void mrb_parser_dump(mrb_state *mrb, node *tree, int offset);
 
 MRB_API void
 mrb_parser_parse(parser_state *p, mrb_ccontext *c)
@@ -6665,9 +6675,6 @@ mrb_parser_parse(parser_state *p, mrb_ccontext *c)
       return;
     }
     parser_update_cxt(p, c);
-    if (c && c->dump_result) {
-      mrb_parser_dump(p->mrb, p->tree, 0);
-    }
   }
   MRB_CATCH(p->mrb->jmp) {
     p->nerr++;
@@ -6698,9 +6705,6 @@ mrb_parser_new(mrb_state *mrb)
   p->pool = pool;
 
   p->s = p->send = NULL;
-#ifndef MRB_NO_STDIO
-  p->f = NULL;
-#endif
 
   p->cmd_start = TRUE;
   p->in_def = p->in_single = 0;
@@ -6708,15 +6712,12 @@ mrb_parser_new(mrb_state *mrb)
   p->capture_errors = FALSE;
   p->lineno = 1;
   p->column = 0;
-#if defined(PARSER_TEST) || defined(PARSER_DEBUG)
-  yydebug = 1;
-#endif
   p->tsiz = MRB_PARSER_TOKBUF_SIZE;
   p->tokbuf = p->buf;
 
   p->lex_strterm = NULL;
 
-  p->current_filename_index = -1;
+  p->current_filename_index = UINT16_MAX;
   p->filename_table = NULL;
   p->filename_table_length = 0;
 
@@ -6749,7 +6750,7 @@ MRB_API const char*
 mrb_ccontext_filename(mrb_state *mrb, mrb_ccontext *c, const char *s)
 {
   if (s) {
-    size_t len = strlen(s);
+    size_t len = tb_str_length(s);
     char *p = (char*)mrb_malloc_simple(mrb, len + 1);
 
     if (p == NULL) return NULL;
@@ -6765,6 +6766,7 @@ mrb_ccontext_filename(mrb_state *mrb, mrb_ccontext *c, const char *s)
 MRB_API void
 mrb_ccontext_partial_hook(mrb_state *mrb, mrb_ccontext *c, int (*func)(struct mrb_parser_state*), void *data)
 {
+  (void)mrb;
   c->partial_hook = func;
   c->partial_data = data;
 }
@@ -6820,33 +6822,6 @@ mrb_parser_get_filename(struct mrb_parser_state* p, uint16_t idx) {
   }
 }
 
-#ifndef MRB_NO_STDIO
-static struct mrb_parser_state *
-mrb_parse_file_continue(mrb_state *mrb, FILE *f, const void *prebuf, size_t prebufsize, mrb_ccontext *c)
-{
-  parser_state *p;
-
-  p = mrb_parser_new(mrb);
-  if (!p) return NULL;
-  if (prebuf) {
-    p->s = (const char*)prebuf;
-    p->send = (const char*)prebuf + prebufsize;
-  }
-  else {
-    p->s = p->send = NULL;
-  }
-  p->f = f;
-
-  mrb_parser_parse(p, c);
-  return p;
-}
-
-MRB_API parser_state*
-mrb_parse_file(mrb_state *mrb, FILE *f, mrb_ccontext *c)
-{
-  return mrb_parse_file_continue(mrb, f, NULL, 0, c);
-}
-#endif
 
 MRB_API parser_state*
 mrb_parse_nstring(mrb_state *mrb, const char *s, size_t len, mrb_ccontext *c)
@@ -6865,7 +6840,7 @@ mrb_parse_nstring(mrb_state *mrb, const char *s, size_t len, mrb_ccontext *c)
 MRB_API parser_state*
 mrb_parse_string(mrb_state *mrb, const char *s, mrb_ccontext *c)
 {
-  return mrb_parse_nstring(mrb, s, strlen(s), c);
+  return mrb_parse_nstring(mrb, s, tb_str_length(s), c);
 }
 
 MRB_API mrb_value
@@ -6884,11 +6859,9 @@ mrb_load_exec(mrb_state *mrb, struct mrb_parser_state *p, mrb_ccontext *c)
     if (p->capture_errors) {
       char buf[256];
 
-      strcpy(buf, "line ");
-      dump_int(p->error_buffer[0].lineno, buf+5);
-      strcat(buf, ": ");
-      strncat(buf, p->error_buffer[0].message, sizeof(buf) - strlen(buf) - 1);
-      mrb->exc = mrb_obj_ptr(mrb_exc_new(mrb, E_SYNTAX_ERROR, buf, strlen(buf)));
+      (void)tb_fmt_buffer(buf, sizeof(buf), "line %d: %s", p->error_buffer[0].lineno,
+                          p->error_buffer[0].message);
+      mrb->exc = mrb_obj_ptr(mrb_exc_new(mrb, E_SYNTAX_ERROR, buf, (mrb_int)tb_str_length(buf)));
       mrb_parser_free(p);
       return mrb_undef_value();
     }
@@ -6909,7 +6882,6 @@ mrb_load_exec(mrb_state *mrb, struct mrb_parser_state *p, mrb_ccontext *c)
     return mrb_undef_value();
   }
   if (c) {
-    if (c->dump_result) mrb_codedump_all(mrb, proc);
     if (c->no_exec) return mrb_obj_value(proc);
     if (c->target_class) {
       target = c->target_class;
@@ -6930,69 +6902,6 @@ mrb_load_exec(mrb_state *mrb, struct mrb_parser_state *p, mrb_ccontext *c)
   return v;
 }
 
-#ifndef MRB_NO_STDIO
-MRB_API mrb_value
-mrb_load_file_cxt(mrb_state *mrb, FILE *f, mrb_ccontext *c)
-{
-  return mrb_load_exec(mrb, mrb_parse_file(mrb, f, c), c);
-}
-
-MRB_API mrb_value
-mrb_load_file(mrb_state *mrb, FILE *f)
-{
-  return mrb_load_file_cxt(mrb, f, NULL);
-}
-
-#define DETECT_SIZE 64
-
-/*
- * In order to be recognized as a `.mrb` file, the following three points must be satisfied:
- * - File starts with "RITE"
- * - At least `sizeof(struct rite_binary_header)` bytes can be read
- * - `NUL` is included in the first 64 bytes of the file
- */
-MRB_API mrb_value
-mrb_load_detect_file_cxt(mrb_state *mrb, FILE *fp, mrb_ccontext *c)
-{
-  union {
-    char b[DETECT_SIZE];
-    struct rite_binary_header h;
-  } leading;
-  size_t bufsize;
-
-  if (mrb == NULL || fp == NULL) {
-    return mrb_nil_value();
-  }
-
-  bufsize = fread(leading.b, sizeof(char), sizeof(leading), fp);
-  if (bufsize < sizeof(leading.h) ||
-      memcmp(leading.h.binary_ident, RITE_BINARY_IDENT, sizeof(leading.h.binary_ident)) != 0 ||
-      memchr(leading.b, '\0', bufsize) == NULL) {
-    return mrb_load_exec(mrb, mrb_parse_file_continue(mrb, fp, leading.b, bufsize, c), c);
-  }
-  else {
-    mrb_int binsize;
-    uint8_t *bin;
-    mrb_value bin_obj = mrb_nil_value(); /* temporary string object */
-    mrb_value result;
-
-    binsize = bin_to_uint32(leading.h.binary_size);
-    bin_obj = mrb_str_new(mrb, NULL, binsize);
-    bin = (uint8_t*)RSTRING_PTR(bin_obj);
-    if ((size_t)binsize > bufsize)  {
-      memcpy(bin, leading.b, bufsize);
-      if (fread(bin + bufsize, binsize - bufsize, 1, fp) == 0) {
-        binsize = bufsize;
-        /* The error is reported by mrb_load_irep_buf_cxt() */
-      }
-    }
-
-    result = mrb_load_irep_buf_cxt(mrb, bin, binsize, c);
-    if (mrb_string_p(bin_obj)) mrb_str_resize(mrb, bin_obj, 0);
-    return result;
-  }
-}
-#endif
 
 MRB_API mrb_value
 mrb_load_nstring_cxt(mrb_state *mrb, const char *s, size_t len, mrb_ccontext *c)
@@ -7009,7 +6918,7 @@ mrb_load_nstring(mrb_state *mrb, const char *s, size_t len)
 MRB_API mrb_value
 mrb_load_string_cxt(mrb_state *mrb, const char *s, mrb_ccontext *c)
 {
-  return mrb_load_nstring_cxt(mrb, s, strlen(s), c);
+  return mrb_load_nstring_cxt(mrb, s, tb_str_length(s), c);
 }
 
 MRB_API mrb_value
@@ -7018,839 +6927,6 @@ mrb_load_string(mrb_state *mrb, const char *s)
   return mrb_load_string_cxt(mrb, s, NULL);
 }
 
-#ifndef MRB_NO_STDIO
-
-static void
-dump_prefix(node *tree, int offset)
-{
-  printf("%05d ", tree->lineno);
-  while (offset--) {
-    putc(' ', stdout);
-    putc(' ', stdout);
-  }
-}
-
-static void
-dump_recur(mrb_state *mrb, node *tree, int offset)
-{
-  while (tree) {
-    mrb_parser_dump(mrb, tree->car, offset);
-    tree = tree->cdr;
-  }
-}
-
-static void
-dump_args(mrb_state *mrb, node *n, int offset)
-{
-  if (n->car) {
-    dump_prefix(n, offset+1);
-    printf("mandatory args:\n");
-    dump_recur(mrb, n->car, offset+2);
-  }
-  n = n->cdr;
-  if (n->car) {
-    dump_prefix(n, offset+1);
-    printf("optional args:\n");
-    {
-      node *n2 = n->car;
-
-      while (n2) {
-        dump_prefix(n2, offset+2);
-        printf("%s=\n", mrb_sym_name(mrb, sym(n2->car->car)));
-        mrb_parser_dump(mrb, n2->car->cdr, offset+3);
-        n2 = n2->cdr;
-      }
-    }
-  }
-  n = n->cdr;
-  if (n->car) {
-    mrb_sym rest = sym(n->car);
-
-    dump_prefix(n, offset+1);
-    if (rest == MRB_OPSYM(mul))
-      printf("rest=*\n");
-    else
-      printf("rest=*%s\n", mrb_sym_name(mrb, rest));
-  }
-  n = n->cdr;
-  if (n->car) {
-    dump_prefix(n, offset+1);
-    printf("post mandatory args:\n");
-    dump_recur(mrb, n->car, offset+2);
-  }
-
-  n = n->cdr;
-  if (n) {
-    mrb_assert(intn(n->car) == NODE_ARGS_TAIL);
-    mrb_parser_dump(mrb, n, offset);
-  }
-}
-
-/*
- * This function restores the GC arena on return.
- * For this reason, if a process that further generates an object is
- * performed at the caller, the string pointer returned as the return
- * value may become invalid.
- */
-static const char*
-str_dump(mrb_state *mrb, const char *str, int len)
-{
-  int ai = mrb_gc_arena_save(mrb);
-  mrb_value s;
-# if INT_MAX > MRB_INT_MAX / 4
-  /* check maximum length with "\xNN" character */
-  if (len > MRB_INT_MAX / 4) {
-    len = MRB_INT_MAX / 4;
-  }
-# endif
-  s = mrb_str_new(mrb, str, (mrb_int)len);
-  s = mrb_str_dump(mrb, s);
-  mrb_gc_arena_restore(mrb, ai);
-  return RSTRING_PTR(s);
-}
-#endif
-
-void
-mrb_parser_dump(mrb_state *mrb, node *tree, int offset)
-{
-#ifndef MRB_NO_STDIO
-  int nodetype;
-
-  if (!tree) return;
-  again:
-  dump_prefix(tree, offset);
-  nodetype = intn(tree->car);
-  tree = tree->cdr;
-  switch (nodetype) {
-  case NODE_BEGIN:
-    printf("NODE_BEGIN:\n");
-    dump_recur(mrb, tree, offset+1);
-    break;
-
-  case NODE_RESCUE:
-    printf("NODE_RESCUE:\n");
-    if (tree->car) {
-      dump_prefix(tree, offset+1);
-      printf("body:\n");
-      mrb_parser_dump(mrb, tree->car, offset+2);
-    }
-    tree = tree->cdr;
-    if (tree->car) {
-      node *n2 = tree->car;
-
-      dump_prefix(n2, offset+1);
-      printf("rescue:\n");
-      while (n2) {
-        node *n3 = n2->car;
-        if (n3->car) {
-          dump_prefix(n2, offset+2);
-          printf("handle classes:\n");
-          dump_recur(mrb, n3->car, offset+3);
-        }
-        if (n3->cdr->car) {
-          dump_prefix(n3, offset+2);
-          printf("exc_var:\n");
-          mrb_parser_dump(mrb, n3->cdr->car, offset+3);
-        }
-        if (n3->cdr->cdr->car) {
-          dump_prefix(n3, offset+2);
-          printf("rescue body:\n");
-          mrb_parser_dump(mrb, n3->cdr->cdr->car, offset+3);
-        }
-        n2 = n2->cdr;
-      }
-    }
-    tree = tree->cdr;
-    if (tree->car) {
-      dump_prefix(tree, offset+1);
-      printf("else:\n");
-      mrb_parser_dump(mrb, tree->car, offset+2);
-    }
-    break;
-
-  case NODE_ENSURE:
-    printf("NODE_ENSURE:\n");
-    dump_prefix(tree, offset+1);
-    printf("body:\n");
-    mrb_parser_dump(mrb, tree->car, offset+2);
-    dump_prefix(tree, offset+1);
-    printf("ensure:\n");
-    mrb_parser_dump(mrb, tree->cdr->cdr, offset+2);
-    break;
-
-  case NODE_LAMBDA:
-    printf("NODE_LAMBDA:\n");
-    dump_prefix(tree, offset+1);
-    goto block;
-
-  case NODE_BLOCK:
-    block:
-    printf("NODE_BLOCK:\n");
-    tree = tree->cdr;
-    if (tree->car) {
-      dump_args(mrb, tree->car, offset+1);
-    }
-    dump_prefix(tree, offset+1);
-    printf("body:\n");
-    mrb_parser_dump(mrb, tree->cdr->car, offset+2);
-    break;
-
-  case NODE_IF:
-    printf("NODE_IF:\n");
-    dump_prefix(tree, offset+1);
-    printf("cond:\n");
-    mrb_parser_dump(mrb, tree->car, offset+2);
-    dump_prefix(tree, offset+1);
-    printf("then:\n");
-    mrb_parser_dump(mrb, tree->cdr->car, offset+2);
-    if (tree->cdr->cdr->car) {
-      dump_prefix(tree, offset+1);
-      printf("else:\n");
-      mrb_parser_dump(mrb, tree->cdr->cdr->car, offset+2);
-    }
-    break;
-
-  case NODE_AND:
-    printf("NODE_AND:\n");
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    mrb_parser_dump(mrb, tree->cdr, offset+1);
-    break;
-
-  case NODE_OR:
-    printf("NODE_OR:\n");
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    mrb_parser_dump(mrb, tree->cdr, offset+1);
-    break;
-
-  case NODE_CASE:
-    printf("NODE_CASE:\n");
-    if (tree->car) {
-      mrb_parser_dump(mrb, tree->car, offset+1);
-    }
-    tree = tree->cdr;
-    while (tree) {
-      dump_prefix(tree, offset+1);
-      printf("case:\n");
-      dump_recur(mrb, tree->car->car, offset+2);
-      dump_prefix(tree, offset+1);
-      printf("body:\n");
-      mrb_parser_dump(mrb, tree->car->cdr, offset+2);
-      tree = tree->cdr;
-    }
-    break;
-
-  case NODE_WHILE:
-    printf("NODE_WHILE:\n");
-    dump_prefix(tree, offset+1);
-    printf("cond:\n");
-    mrb_parser_dump(mrb, tree->car, offset+2);
-    dump_prefix(tree, offset+1);
-    printf("body:\n");
-    mrb_parser_dump(mrb, tree->cdr, offset+2);
-    break;
-
-  case NODE_UNTIL:
-    printf("NODE_UNTIL:\n");
-    dump_prefix(tree, offset+1);
-    printf("cond:\n");
-    mrb_parser_dump(mrb, tree->car, offset+2);
-    dump_prefix(tree, offset+1);
-    printf("body:\n");
-    mrb_parser_dump(mrb, tree->cdr, offset+2);
-    break;
-
-  case NODE_FOR:
-    printf("NODE_FOR:\n");
-    dump_prefix(tree, offset+1);
-    printf("var:\n");
-    {
-      node *n2 = tree->car;
-
-      if (n2->car) {
-        dump_prefix(n2, offset+2);
-        printf("pre:\n");
-        dump_recur(mrb, n2->car, offset+3);
-      }
-      n2 = n2->cdr;
-      if (n2) {
-        if (n2->car) {
-          dump_prefix(n2, offset+2);
-          printf("rest:\n");
-          mrb_parser_dump(mrb, n2->car, offset+3);
-        }
-        n2 = n2->cdr;
-        if (n2) {
-          if (n2->car) {
-            dump_prefix(n2, offset+2);
-            printf("post:\n");
-            dump_recur(mrb, n2->car, offset+3);
-          }
-        }
-      }
-    }
-    tree = tree->cdr;
-    dump_prefix(tree, offset+1);
-    printf("in:\n");
-    mrb_parser_dump(mrb, tree->car, offset+2);
-    tree = tree->cdr;
-    dump_prefix(tree, offset+1);
-    printf("do:\n");
-    mrb_parser_dump(mrb, tree->car, offset+2);
-    break;
-
-  case NODE_SCOPE:
-    printf("NODE_SCOPE:\n");
-    {
-      node *n2 = tree->car;
-      mrb_bool first_lval = TRUE;
-
-      if (n2 && (n2->car || n2->cdr)) {
-        dump_prefix(n2, offset+1);
-        printf("local variables:\n");
-        dump_prefix(n2, offset+2);
-        while (n2) {
-          if (n2->car) {
-            if (!first_lval) printf(", ");
-            printf("%s", mrb_sym_name(mrb, sym(n2->car)));
-            first_lval = FALSE;
-          }
-          n2 = n2->cdr;
-        }
-        printf("\n");
-      }
-    }
-    tree = tree->cdr;
-    offset++;
-    goto again;
-
-  case NODE_FCALL:
-  case NODE_CALL:
-  case NODE_SCALL:
-    switch (nodetype) {
-    case NODE_FCALL:
-      printf("NODE_FCALL:\n"); break;
-    case NODE_CALL:
-      printf("NODE_CALL(.):\n"); break;
-    case NODE_SCALL:
-      printf("NODE_SCALL(&.):\n"); break;
-    default:
-      break;
-    }
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    dump_prefix(tree, offset+1);
-    printf("method='%s' (%d)\n",
-        mrb_sym_dump(mrb, sym(tree->cdr->car)),
-        intn(tree->cdr->car));
-    tree = tree->cdr->cdr->car;
-    if (tree) {
-      dump_prefix(tree, offset+1);
-      printf("args:\n");
-      dump_recur(mrb, tree->car, offset+2);
-      if (tree->cdr) {
-        if (tree->cdr->car) {
-          dump_prefix(tree, offset+1);
-          printf("kwargs:\n");
-          mrb_parser_dump(mrb, tree->cdr->car, offset+2);
-        }
-        if (tree->cdr->cdr) {
-          dump_prefix(tree, offset+1);
-          printf("block:\n");
-          mrb_parser_dump(mrb, tree->cdr->cdr, offset+2);
-        }
-      }
-    }
-    break;
-
-  case NODE_DOT2:
-    printf("NODE_DOT2:\n");
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    mrb_parser_dump(mrb, tree->cdr, offset+1);
-    break;
-
-  case NODE_DOT3:
-    printf("NODE_DOT3:\n");
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    mrb_parser_dump(mrb, tree->cdr, offset+1);
-    break;
-
-  case NODE_COLON2:
-    printf("NODE_COLON2:\n");
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    dump_prefix(tree, offset+1);
-    printf("::%s\n", mrb_sym_name(mrb, sym(tree->cdr)));
-    break;
-
-  case NODE_COLON3:
-    printf("NODE_COLON3: ::%s\n", mrb_sym_name(mrb, sym(tree)));
-    break;
-
-  case NODE_ARRAY:
-    printf("NODE_ARRAY:\n");
-    dump_recur(mrb, tree, offset+1);
-    break;
-
-  case NODE_HASH:
-    printf("NODE_HASH:\n");
-    while (tree) {
-      dump_prefix(tree, offset+1);
-      printf("key:\n");
-      mrb_parser_dump(mrb, tree->car->car, offset+2);
-      dump_prefix(tree, offset+1);
-      printf("value:\n");
-      mrb_parser_dump(mrb, tree->car->cdr, offset+2);
-      tree = tree->cdr;
-    }
-    break;
-
-  case NODE_KW_HASH:
-    printf("NODE_KW_HASH:\n");
-    while (tree) {
-      dump_prefix(tree, offset+1);
-      printf("key:\n");
-      mrb_parser_dump(mrb, tree->car->car, offset+2);
-      dump_prefix(tree, offset+1);
-      printf("value:\n");
-      mrb_parser_dump(mrb, tree->car->cdr, offset+2);
-      tree = tree->cdr;
-    }
-    break;
-
-  case NODE_SPLAT:
-    printf("NODE_SPLAT:\n");
-    mrb_parser_dump(mrb, tree, offset+1);
-    break;
-
-  case NODE_ASGN:
-    printf("NODE_ASGN:\n");
-    dump_prefix(tree, offset+1);
-    printf("lhs:\n");
-    mrb_parser_dump(mrb, tree->car, offset+2);
-    dump_prefix(tree, offset+1);
-    printf("rhs:\n");
-    mrb_parser_dump(mrb, tree->cdr, offset+2);
-    break;
-
-  case NODE_MASGN:
-    printf("NODE_MASGN:\n");
-    dump_prefix(tree, offset+1);
-    printf("mlhs:\n");
-    {
-      node *n2 = tree->car;
-
-      if (n2->car) {
-        dump_prefix(tree, offset+2);
-        printf("pre:\n");
-        dump_recur(mrb, n2->car, offset+3);
-      }
-      n2 = n2->cdr;
-      if (n2) {
-        if (n2->car) {
-          dump_prefix(n2, offset+2);
-          printf("rest:\n");
-          if (n2->car == nint(-1)) {
-            dump_prefix(n2, offset+2);
-            printf("(empty)\n");
-          }
-          else {
-            mrb_parser_dump(mrb, n2->car, offset+3);
-          }
-        }
-        n2 = n2->cdr;
-        if (n2 && n2->car) {
-          dump_prefix(n2, offset+2);
-          printf("post:\n");
-          dump_recur(mrb, n2->car, offset+3);
-        }
-      }
-    }
-    dump_prefix(tree, offset+1);
-    printf("rhs:\n");
-    mrb_parser_dump(mrb, tree->cdr, offset+2);
-    break;
-
-  case NODE_OP_ASGN:
-    printf("NODE_OP_ASGN:\n");
-    dump_prefix(tree, offset+1);
-    printf("lhs:\n");
-    mrb_parser_dump(mrb, tree->car, offset+2);
-    tree = tree->cdr;
-    dump_prefix(tree, offset+1);
-    printf("op='%s' (%d)\n", mrb_sym_name(mrb, sym(tree->car)), intn(tree->car));
-    tree = tree->cdr;
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    break;
-
-  case NODE_SUPER:
-    printf("NODE_SUPER:\n");
-    if (tree) {
-      dump_prefix(tree, offset+1);
-      printf("args:\n");
-      dump_recur(mrb, tree->car, offset+2);
-      if (tree->cdr) {
-        dump_prefix(tree, offset+1);
-        printf("block:\n");
-        mrb_parser_dump(mrb, tree->cdr, offset+2);
-      }
-    }
-    break;
-
-  case NODE_ZSUPER:
-    printf("NODE_ZSUPER:\n");
-    if (tree) {
-      dump_prefix(tree, offset+1);
-      printf("args:\n");
-      dump_recur(mrb, tree->car, offset+2);
-      if (tree->cdr) {
-        dump_prefix(tree, offset+1);
-        printf("block:\n");
-        mrb_parser_dump(mrb, tree->cdr, offset+2);
-      }
-    }
-    break;
-
-  case NODE_RETURN:
-    printf("NODE_RETURN:\n");
-    mrb_parser_dump(mrb, tree, offset+1);
-    break;
-
-  case NODE_YIELD:
-    printf("NODE_YIELD:\n");
-    dump_recur(mrb, tree, offset+1);
-    break;
-
-  case NODE_BREAK:
-    printf("NODE_BREAK:\n");
-    mrb_parser_dump(mrb, tree, offset+1);
-    break;
-
-  case NODE_NEXT:
-    printf("NODE_NEXT:\n");
-    mrb_parser_dump(mrb, tree, offset+1);
-    break;
-
-  case NODE_REDO:
-    printf("NODE_REDO\n");
-    break;
-
-  case NODE_RETRY:
-    printf("NODE_RETRY\n");
-    break;
-
-  case NODE_LVAR:
-    printf("NODE_LVAR %s\n", mrb_sym_name(mrb, sym(tree)));
-    break;
-
-  case NODE_GVAR:
-    printf("NODE_GVAR %s\n", mrb_sym_name(mrb, sym(tree)));
-    break;
-
-  case NODE_IVAR:
-    printf("NODE_IVAR %s\n", mrb_sym_name(mrb, sym(tree)));
-    break;
-
-  case NODE_CVAR:
-    printf("NODE_CVAR %s\n", mrb_sym_name(mrb, sym(tree)));
-    break;
-
-  case NODE_NVAR:
-    printf("NODE_NVAR %d\n", intn(tree));
-    break;
-
-  case NODE_CONST:
-    printf("NODE_CONST %s\n", mrb_sym_name(mrb, sym(tree)));
-    break;
-
-  case NODE_MATCH:
-    printf("NODE_MATCH:\n");
-    dump_prefix(tree, offset + 1);
-    printf("lhs:\n");
-    mrb_parser_dump(mrb, tree->car, offset + 2);
-    dump_prefix(tree, offset + 1);
-    printf("rhs:\n");
-    mrb_parser_dump(mrb, tree->cdr, offset + 2);
-    break;
-
-  case NODE_BACK_REF:
-    printf("NODE_BACK_REF: $%c\n", intn(tree));
-    break;
-
-  case NODE_NTH_REF:
-    printf("NODE_NTH_REF: $%d\n", intn(tree));
-    break;
-
-  case NODE_ARG:
-    printf("NODE_ARG %s\n", mrb_sym_name(mrb, sym(tree)));
-    break;
-
-  case NODE_BLOCK_ARG:
-    printf("NODE_BLOCK_ARG:\n");
-    mrb_parser_dump(mrb, tree, offset+1);
-    break;
-
-  case NODE_INT:
-    printf("NODE_INT %s base %d\n", (char*)tree->car, intn(tree->cdr->car));
-    break;
-
-  case NODE_FLOAT:
-    printf("NODE_FLOAT %s\n", (char*)tree);
-    break;
-
-  case NODE_NEGATE:
-    printf("NODE_NEGATE:\n");
-    mrb_parser_dump(mrb, tree, offset+1);
-    break;
-
-  case NODE_STR:
-    printf("NODE_STR %s len %d\n", str_dump(mrb, (char*)tree->car, intn(tree->cdr)), intn(tree->cdr));
-    break;
-
-  case NODE_DSTR:
-    printf("NODE_DSTR:\n");
-    dump_recur(mrb, tree, offset+1);
-    break;
-
-  case NODE_XSTR:
-    printf("NODE_XSTR %s len %d\n", str_dump(mrb, (char*)tree->car, intn(tree->cdr)), intn(tree->cdr));
-    break;
-
-  case NODE_DXSTR:
-    printf("NODE_DXSTR:\n");
-    dump_recur(mrb, tree, offset+1);
-    break;
-
-  case NODE_REGX:
-    printf("NODE_REGX /%s/\n", (char*)tree->car);
-    if (tree->cdr->car) {
-      dump_prefix(tree, offset+1);
-      printf("opt: %s\n", (char*)tree->cdr->car);
-    }
-    if (tree->cdr->cdr) {
-      dump_prefix(tree, offset+1);
-      printf("enc: %s\n", (char*)tree->cdr->cdr);
-    }
-    break;
-
-  case NODE_DREGX:
-    printf("NODE_DREGX:\n");
-    dump_recur(mrb, tree->car, offset+1);
-    dump_prefix(tree, offset+1);
-    printf("tail: %s\n", (char*)tree->cdr->cdr->car);
-    if (tree->cdr->cdr->cdr->car) {
-      dump_prefix(tree, offset+1);
-      printf("opt: %s\n", (char*)tree->cdr->cdr->cdr->car);
-    }
-    if (tree->cdr->cdr->cdr->cdr) {
-      dump_prefix(tree, offset+1);
-      printf("enc: %s\n", (char*)tree->cdr->cdr->cdr->cdr);
-    }
-    break;
-
-  case NODE_SYM:
-    printf("NODE_SYM :%s (%d)\n", mrb_sym_dump(mrb, sym(tree)),
-           intn(tree));
-    break;
-
-  case NODE_DSYM:
-    printf("NODE_DSYM:\n");
-    mrb_parser_dump(mrb, tree, offset+1);
-    break;
-
-  case NODE_WORDS:
-    printf("NODE_WORDS:\n");
-    dump_recur(mrb, tree, offset+1);
-    break;
-
-  case NODE_SYMBOLS:
-    printf("NODE_SYMBOLS:\n");
-    dump_recur(mrb, tree, offset+1);
-    break;
-
-  case NODE_LITERAL_DELIM:
-    printf("NODE_LITERAL_DELIM\n");
-    break;
-
-  case NODE_SELF:
-    printf("NODE_SELF\n");
-    break;
-
-  case NODE_NIL:
-    printf("NODE_NIL\n");
-    break;
-
-  case NODE_TRUE:
-    printf("NODE_TRUE\n");
-    break;
-
-  case NODE_FALSE:
-    printf("NODE_FALSE\n");
-    break;
-
-  case NODE_ALIAS:
-    printf("NODE_ALIAS %s %s:\n",
-        mrb_sym_dump(mrb, sym(tree->car)),
-        mrb_sym_dump(mrb, sym(tree->cdr)));
-    break;
-
-  case NODE_UNDEF:
-    printf("NODE_UNDEF");
-    {
-      node *t = tree;
-      while (t) {
-        printf(" %s", mrb_sym_dump(mrb, sym(t->car)));
-        t = t->cdr;
-      }
-    }
-    printf(":\n");
-    break;
-
-  case NODE_CLASS:
-    printf("NODE_CLASS:\n");
-    if (tree->car->car == nint(0)) {
-      dump_prefix(tree, offset+1);
-      printf(":%s\n", mrb_sym_name(mrb, sym(tree->car->cdr)));
-    }
-    else if (tree->car->car == nint(1)) {
-      dump_prefix(tree, offset+1);
-      printf("::%s\n", mrb_sym_name(mrb, sym(tree->car->cdr)));
-    }
-    else {
-      mrb_parser_dump(mrb, tree->car->car, offset+1);
-      dump_prefix(tree, offset+1);
-      printf("::%s\n", mrb_sym_name(mrb, sym(tree->car->cdr)));
-    }
-    if (tree->cdr->car) {
-      dump_prefix(tree, offset+1);
-      printf("super:\n");
-      mrb_parser_dump(mrb, tree->cdr->car, offset+2);
-    }
-    dump_prefix(tree, offset+1);
-    printf("body:\n");
-    mrb_parser_dump(mrb, tree->cdr->cdr->car->cdr, offset+2);
-    break;
-
-  case NODE_MODULE:
-    printf("NODE_MODULE:\n");
-    if (tree->car->car == nint(0)) {
-      dump_prefix(tree, offset+1);
-      printf(":%s\n", mrb_sym_name(mrb, sym(tree->car->cdr)));
-    }
-    else if (tree->car->car == nint(1)) {
-      dump_prefix(tree, offset+1);
-      printf("::%s\n", mrb_sym_name(mrb, sym(tree->car->cdr)));
-    }
-    else {
-      mrb_parser_dump(mrb, tree->car->car, offset+1);
-      dump_prefix(tree, offset+1);
-      printf("::%s\n", mrb_sym_name(mrb, sym(tree->car->cdr)));
-    }
-    dump_prefix(tree, offset+1);
-    printf("body:\n");
-    mrb_parser_dump(mrb, tree->cdr->car->cdr, offset+2);
-    break;
-
-  case NODE_SCLASS:
-    printf("NODE_SCLASS:\n");
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    dump_prefix(tree, offset+1);
-    printf("body:\n");
-    mrb_parser_dump(mrb, tree->cdr->car->cdr, offset+2);
-    break;
-
-  case NODE_DEF:
-    printf("NODE_DEF:\n");
-    dump_prefix(tree, offset+1);
-    printf("%s\n", mrb_sym_dump(mrb, sym(tree->car)));
-    tree = tree->cdr;
-    {
-      node *n2 = tree->car;
-      mrb_bool first_lval = TRUE;
-
-      if (n2 && (n2->car || n2->cdr)) {
-        dump_prefix(n2, offset+1);
-        printf("local variables:\n");
-        dump_prefix(n2, offset+2);
-        while (n2) {
-          if (n2->car) {
-            if (!first_lval) printf(", ");
-            printf("%s", mrb_sym_name(mrb, sym(n2->car)));
-            first_lval = FALSE;
-          }
-          n2 = n2->cdr;
-        }
-        printf("\n");
-      }
-    }
-    tree = tree->cdr;
-    if (tree->car) {
-      dump_args(mrb, tree->car, offset);
-    }
-    mrb_parser_dump(mrb, tree->cdr->car, offset+1);
-    break;
-
-  case NODE_SDEF:
-    printf("NODE_SDEF:\n");
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    tree = tree->cdr;
-    dump_prefix(tree, offset+1);
-    printf(":%s\n", mrb_sym_dump(mrb, sym(tree->car)));
-    tree = tree->cdr->cdr;
-    if (tree->car) {
-      dump_args(mrb, tree->car, offset+1);
-    }
-    tree = tree->cdr;
-    mrb_parser_dump(mrb, tree->car, offset+1);
-    break;
-
-  case NODE_POSTEXE:
-    printf("NODE_POSTEXE:\n");
-    mrb_parser_dump(mrb, tree, offset+1);
-    break;
-
-  case NODE_HEREDOC:
-    printf("NODE_HEREDOC (<<%s):\n", ((parser_heredoc_info*)tree)->term);
-    dump_recur(mrb, ((parser_heredoc_info*)tree)->doc, offset+1);
-    break;
-
-  case NODE_ARGS_TAIL:
-    printf("NODE_ARGS_TAIL:\n");
-    {
-      node *kws = tree->car;
-
-      while (kws) {
-        mrb_parser_dump(mrb, kws->car, offset+1);
-        kws = kws->cdr;
-      }
-    }
-    tree = tree->cdr;
-    if (tree->car) {
-      mrb_assert(intn(tree->car->car) == NODE_KW_REST_ARGS);
-      mrb_parser_dump(mrb, tree->car, offset+1);
-    }
-    tree = tree->cdr;
-    if (tree->car) {
-      dump_prefix(tree, offset+1);
-      printf("block='%s'\n", mrb_sym_name(mrb, sym(tree->car)));
-    }
-    break;
-
-  case NODE_KW_ARG:
-    printf("NODE_KW_ARG %s:\n", mrb_sym_name(mrb, sym(tree->car)));
-    mrb_parser_dump(mrb, tree->cdr->car, offset + 1);
-    break;
-
-  case NODE_KW_REST_ARGS:
-    if (tree)
-      printf("NODE_KW_REST_ARGS %s\n", mrb_sym_name(mrb, sym(tree)));
-    else
-      printf("NODE_KW_REST_ARGS\n");
-    break;
-
-  default:
-    printf("node type: %d (0x%x)\n", nodetype, (unsigned)nodetype);
-    break;
-  }
-#endif
-}
 
 typedef mrb_bool mrb_parser_foreach_top_variable_func(mrb_state *mrb, mrb_sym sym, void *user);
 void mrb_parser_foreach_top_variable(mrb_state *mrb, struct mrb_parser_state *p, mrb_parser_foreach_top_variable_func *func, void *user);

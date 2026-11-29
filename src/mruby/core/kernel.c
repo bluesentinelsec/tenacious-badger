@@ -20,15 +20,21 @@ MRB_API mrb_bool mrb_func_basic_p(mrb_state *mrb, mrb_value obj, mrb_sym mid, mr
 {
     struct RClass *c = mrb_class(mrb, obj);
     mrb_method_t m = mrb_method_search_vm(mrb, &c, mid);
-    const struct RProc *p;
+    struct RProc *p;
 
     if (MRB_METHOD_UNDEF_P(m))
+    {
         return FALSE;
+    }
     if (MRB_METHOD_FUNC_P(m))
+    {
         return MRB_METHOD_FUNC(m) == func;
+    }
     p = MRB_METHOD_PROC(m);
     if (MRB_PROC_CFUNC_P(p) && (MRB_PROC_CFUNC(p) == func))
+    {
         return TRUE;
+    }
     return FALSE;
 }
 
@@ -92,7 +98,9 @@ static mrb_value mrb_cmp_m(mrb_state *mrb, mrb_value self)
     }
 
     if (mrb_equal(mrb, self, arg))
+    {
         return mrb_fixnum_value(0);
+    }
     return mrb_nil_value();
 }
 
@@ -137,6 +145,7 @@ static mrb_value mrb_obj_inspect_recursive_p(mrb_state *mrb, mrb_value obj)
  */
 mrb_value mrb_obj_id_m(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     return mrb_fixnum_value(mrb_obj_id(self));
 }
 
@@ -148,7 +157,9 @@ static int env_bidx(struct REnv *e)
     bidx = MRB_ENV_BIDX(e);
     /* bidx may be useless (e.g. define_method) */
     if (bidx >= MRB_ENV_LEN(e))
+    {
         return -1;
+    }
     return bidx;
 }
 
@@ -178,12 +189,13 @@ static int env_bidx(struct REnv *e)
  */
 static mrb_value mrb_f_block_given_p_m(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_callinfo *ci = &mrb->c->ci[-1];
     mrb_callinfo *cibase = mrb->c->cibase;
     mrb_value *bp;
     int bidx;
     struct REnv *e = NULL;
-    const struct RProc *p;
+    struct RProc *p;
 
     if (ci <= cibase)
     {
@@ -195,17 +207,23 @@ static mrb_value mrb_f_block_given_p_m(mrb_state *mrb, mrb_value self)
     while (p)
     {
         if (MRB_PROC_SCOPE_P(p))
+        {
             break;
+        }
         e = MRB_PROC_ENV(p);
         p = p->upper;
     }
     if (p == NULL)
+    {
         return mrb_false_value();
+    }
     if (e)
     {
         bidx = env_bidx(e);
         if (bidx < 0)
+        {
             return mrb_false_value();
+        }
         bp = &e->stack[bidx];
         goto block_given;
     }
@@ -213,29 +231,39 @@ static mrb_value mrb_f_block_given_p_m(mrb_state *mrb, mrb_value self)
     while (cibase < ci)
     {
         if (ci->proc == p)
+        {
             break;
+        }
         ci--;
     }
     if (ci == cibase)
     {
         /* proc is closure */
-        if (!MRB_PROC_ENV_P(p))
-            return mrb_false_value();
         e = MRB_PROC_ENV(p);
+        if (e == NULL)
+        {
+            return mrb_false_value();
+        }
         bidx = env_bidx(e);
         if (bidx < 0)
+        {
             return mrb_false_value();
+        }
         bp = &e->stack[bidx];
     }
     else if ((e = mrb_vm_ci_env(ci)) != NULL)
     {
         /* top-level does not have block slot (always false) */
         if (e->stack == mrb->c->stbase)
+        {
             return mrb_false_value();
+        }
         bidx = env_bidx(e);
         /* bidx may be useless (e.g. define_method) */
         if (bidx < 0)
+        {
             return mrb_false_value();
+        }
         bp = &e->stack[bidx];
     }
     else
@@ -247,7 +275,9 @@ static mrb_value mrb_f_block_given_p_m(mrb_state *mrb, mrb_value self)
     }
 block_given:
     if (mrb_nil_p(*bp))
+    {
         return mrb_false_value();
+    }
     return mrb_true_value();
 }
 
@@ -270,6 +300,7 @@ static mrb_value mrb_obj_class_m(mrb_state *mrb, mrb_value self)
 
 MRB_API mrb_value mrb_obj_freeze(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     if (!mrb_immediate_p(self))
     {
         struct RBasic *b = mrb_basic_ptr(self);
@@ -277,7 +308,9 @@ MRB_API mrb_value mrb_obj_freeze(mrb_state *mrb, mrb_value self)
         {
             b->frozen = 1;
             if (b->c->tt == MRB_TT_SCLASS)
+            {
                 b->c->frozen = 1;
+            }
         }
     }
     return self;
@@ -285,6 +318,7 @@ MRB_API mrb_value mrb_obj_freeze(mrb_state *mrb, mrb_value self)
 
 static mrb_value mrb_obj_frozen(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     return mrb_bool_value(mrb_immediate_p(self) || mrb_frozen_p(mrb_basic_ptr(self)));
 }
 
@@ -301,12 +335,6 @@ static mrb_value mrb_obj_frozen(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_obj_hash(mrb_state *mrb, mrb_value self)
 {
-#ifdef MRB_USE_BIGINT
-    if (mrb_bigint_p(self))
-    {
-        return mrb_bint_hash(mrb, self);
-    }
-#endif
     return mrb_int_value(mrb, mrb_obj_id(self));
 }
 
@@ -316,7 +344,9 @@ mrb_value mrb_obj_init_copy(mrb_state *mrb, mrb_value self)
     mrb_value orig = mrb_get_arg1(mrb);
 
     if (mrb_obj_equal(mrb, self, orig))
+    {
         return self;
+    }
     if ((mrb_type(self) != mrb_type(orig)) ||
         (mrb_obj_class(mrb, self) != mrb_obj_class(mrb, orig)))
     {
@@ -328,7 +358,9 @@ mrb_value mrb_obj_init_copy(mrb_state *mrb, mrb_value self)
 MRB_API mrb_bool mrb_obj_is_instance_of(mrb_state *mrb, mrb_value obj, const struct RClass *c)
 {
     if (mrb_obj_class(mrb, obj) == c)
+    {
         return TRUE;
+    }
     return FALSE;
 }
 
@@ -395,6 +427,8 @@ static mrb_value mrb_obj_is_kind_of_m(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_false(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
+    (void)mrb;
     return mrb_false_value();
 }
 
@@ -421,6 +455,7 @@ static mrb_value mrb_false(mrb_state *mrb, mrb_value self)
  */
 mrb_value mrb_f_raise(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_value exc, mesg;
     mrb_int argc;
 
@@ -430,7 +465,6 @@ mrb_value mrb_f_raise(mrb_state *mrb, mrb_value self)
     {
     case 0:
         mrb_raise(mrb, E_RUNTIME_ERROR, "");
-        break;
     case 1:
         if (mrb_string_p(exc))
         {
@@ -445,9 +479,7 @@ mrb_value mrb_f_raise(mrb_state *mrb, mrb_value self)
     default:
         exc = mrb_make_exception(mrb, exc, mesg);
         mrb_exc_raise(mrb, exc);
-        break;
     }
-    return mrb_nil_value(); /* not reached */
 }
 
 /* 15.3.1.3.41 */
@@ -543,7 +575,9 @@ static mrb_value mrb_obj_ceqq(mrb_state *mrb, mrb_value self)
     {
         mrb_value c = mrb_funcall_argv(mrb, self, eqq, 1, &v);
         if (mrb_test(c))
+        {
             return mrb_true_value();
+        }
         return mrb_false_value();
     }
     else
@@ -560,14 +594,15 @@ static mrb_value mrb_obj_ceqq(mrb_state *mrb, mrb_value self)
     {
         mrb_value c = mrb_funcall_argv(mrb, RARRAY_PTR(ary)[i], eqq, 1, &v);
         if (mrb_test(c))
+        {
             return mrb_true_value();
+        }
     }
     return mrb_false_value();
 }
 
 // ISO 15.3.1.2.10 Kernel.print
 // ISO 15.3.1.3.35 Kernel#print
-mrb_value mrb_print_m(mrb_state *mrb, mrb_value self);
 
 // ISO 15.3.1.2.9   Kernel.p
 // ISO 15.3.1.3.34  Kernel#p
@@ -576,6 +611,7 @@ mrb_value mrb_print_m(mrb_state *mrb, mrb_value self);
 //
 static mrb_value mrb_p_m(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_int argc;
     mrb_value *argv;
 
@@ -585,7 +621,9 @@ static mrb_value mrb_p_m(mrb_state *mrb, mrb_value self)
         mrb_p(mrb, argv[i]);
     }
     if (argc == 1)
+    {
         return argv[0];
+    }
     return mrb_ary_new_from_values(mrb, argc, argv);
 }
 
@@ -594,10 +632,6 @@ void mrb_init_kernel(mrb_state *mrb)
     struct RClass *krn;
 
     mrb->kernel_module = krn = mrb_define_module_id(mrb, MRB_SYM(Kernel)); /* 15.3.1 */
-#if 0
-  mrb_define_class_method_id(mrb, krn, MRB_SYM_Q(block_given),        mrb_f_block_given_p_m,           MRB_ARGS_NONE());    /* 15.3.1.2.2  */
-  mrb_define_class_method_id(mrb, krn, MRB_SYM_Q(iterator),           mrb_f_block_given_p_m,           MRB_ARGS_NONE());    /* 15.3.1.2.5  */
-#endif
     mrb_define_class_method_id(mrb, krn, MRB_SYM(raise), mrb_f_raise,
                                MRB_ARGS_OPT(2)); /* 15.3.1.2.12 */
 
@@ -631,10 +665,8 @@ void mrb_init_kernel(mrb_state *mrb)
     mrb_define_method_id(mrb, krn, MRB_SYM(object_id), mrb_obj_id_m,
                          MRB_ARGS_NONE());                                       /* 15.3.1.3.33 */
     mrb_define_private_method_id(mrb, krn, MRB_SYM(p), mrb_p_m, MRB_ARGS_ANY()); /* 15.3.1.3.34 */
-#ifndef HAVE_MRUBY_IO_GEM
     mrb_define_private_method_id(mrb, krn, MRB_SYM(print), mrb_print_m,
                                  MRB_ARGS_ANY()); /* 15.3.1.3.35 */
-#endif
     mrb_define_private_method_id(mrb, krn, MRB_SYM(raise), mrb_f_raise,
                                  MRB_ARGS_OPT(2)); /* 15.3.1.3.40 */
     mrb_define_method_id(mrb, krn, MRB_SYM(remove_instance_variable),

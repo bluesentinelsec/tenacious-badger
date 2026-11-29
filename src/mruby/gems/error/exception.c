@@ -1,3 +1,5 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/error.h>
 
@@ -77,8 +79,10 @@ MRB_API mrb_value mrb_rescue_exceptions(mrb_state *mrb, mrb_func_t body, mrb_val
 
 void mrb_mruby_error_gem_init(mrb_state *mrb)
 {
+    (void)mrb;
 }
 
 void mrb_mruby_error_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

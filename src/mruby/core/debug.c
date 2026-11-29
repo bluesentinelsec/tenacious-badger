@@ -1,7 +1,9 @@
 #include <mruby.h>
 #include <mruby/debug.h>
+#include <mruby/internal.h>
 #include <mruby/irep.h>
-#include <string.h>
+
+#include <badger/str.h>
 
 static mrb_irep_debug_info_file *get_file(mrb_irep_debug_info *info, uint32_t pc)
 {
@@ -60,7 +62,9 @@ size_t mrb_packed_int_encode(uint32_t num, uint8_t *p)
         uint8_t byte = num & 0x7f;
         num >>= 7;
         if (num != 0)
+        {
             byte |= 0x80;
+        }
         *p++ = byte;
         llen++;
     } while (num != 0);
@@ -80,21 +84,27 @@ uint32_t mrb_packed_int_decode(const uint8_t *p, const uint8_t **newpos)
         shift += 7;
     } while (shift < sizeof(uint32_t) * 8 && (p[i - 1] & 0x80));
     if (newpos)
+    {
         *newpos = p + i;
+    }
     return n;
 }
 
 static char const *debug_get_filename(mrb_state *mrb, mrb_irep_debug_info_file *f)
 {
     if (f == NULL)
+    {
         return NULL;
+    }
     return mrb_sym_name_len(mrb, f->filename_sym, NULL);
 }
 
-static int32_t debug_get_line(mrb_state *mrb, mrb_irep_debug_info_file *f, uint32_t pc)
+static int32_t debug_get_line(mrb_irep_debug_info_file *f, uint32_t pc)
 {
     if (f == NULL)
+    {
         return -1;
+    }
     switch (f->line_type)
     {
     case mrb_debug_line_ary:
@@ -111,49 +121,59 @@ static int32_t debug_get_line(mrb_state *mrb, mrb_irep_debug_info_file *f, uint3
             pos += mrb_packed_int_decode(p, &p);
             uint32_t line_diff = mrb_packed_int_decode(p, &p);
             if (pc < pos)
+            {
                 break;
+            }
             line += line_diff;
         }
-        return line;
+        /* line numbers come from uint16_t source lines */
+        return (int32_t)line;
     }
     }
     return -1;
 }
 
-MRB_API char const *mrb_debug_get_filename(mrb_state *mrb, const mrb_irep *irep, uint32_t pc)
+MRB_API char const *mrb_debug_get_filename(mrb_state *mrb, mrb_irep *irep, uint32_t pc)
 {
     if (irep && pc < irep->ilen)
     {
         if (!irep->debug_info)
+        {
             return NULL;
+        }
         return debug_get_filename(mrb, get_file(irep->debug_info, pc));
     }
     return NULL;
 }
 
-MRB_API int32_t mrb_debug_get_line(mrb_state *mrb, const mrb_irep *irep, uint32_t pc)
+MRB_API int32_t mrb_debug_get_line(mrb_state *mrb, mrb_irep *irep, uint32_t pc)
 {
+    (void)mrb;
     if (irep && pc < irep->ilen)
     {
         if (!irep->debug_info)
+        {
             return -1;
-        return debug_get_line(mrb, get_file(irep->debug_info, pc), pc);
+        }
+        return debug_get_line(get_file(irep->debug_info, pc), pc);
     }
     return -1;
 }
 
-MRB_API mrb_bool mrb_debug_get_position(mrb_state *mrb, const mrb_irep *irep, uint32_t pc,
-                                        int32_t *lp, const char **fp)
+MRB_API mrb_bool mrb_debug_get_position(mrb_state *mrb, mrb_irep *irep, uint32_t pc, int32_t *lp,
+                                        const char **fp)
 {
     if (irep && pc < irep->ilen && irep->debug_info)
     {
         mrb_irep_debug_info_file *f = get_file(irep->debug_info, pc);
-        *lp = debug_get_line(mrb, f, pc);
+        *lp = debug_get_line(f, pc);
         if (*lp > 0)
         {
             *fp = debug_get_filename(mrb, f);
             if (*fp)
+            {
                 return TRUE;
+            }
         }
     }
     *lp = -1;
@@ -177,9 +197,13 @@ MRB_API mrb_irep_debug_info_file *mrb_debug_info_append_file(mrb_state *mrb, mrb
                                                              uint32_t start_pos, uint32_t end_pos)
 {
     if (!d)
+    {
         return NULL;
+    }
     if (start_pos == end_pos)
+    {
         return NULL;
+    }
 
     mrb_assert(filename);
     mrb_assert(lines);
@@ -187,8 +211,10 @@ MRB_API mrb_irep_debug_info_file *mrb_debug_info_append_file(mrb_state *mrb, mrb
     if (d->flen > 0)
     {
         const char *fn = mrb_sym_name_len(mrb, d->files[d->flen - 1]->filename_sym, NULL);
-        if (strcmp(filename, fn) == 0)
+        if (tb_str_equal(filename, fn))
+        {
             return NULL;
+        }
     }
 
     mrb_irep_debug_info_file *f = (mrb_irep_debug_info_file *)mrb_malloc(mrb, sizeof(*f));
@@ -200,7 +226,7 @@ MRB_API mrb_irep_debug_info_file *mrb_debug_info_append_file(mrb_state *mrb, mrb
     f->start_pos = start_pos;
     d->pc_count = end_pos;
 
-    size_t fn_len = strlen(filename);
+    size_t fn_len = tb_str_length(filename);
     f->filename_sym = mrb_intern(mrb, filename, fn_len);
     f->line_type = mrb_debug_line_packed_map;
     f->lines.ptr = NULL;
@@ -213,7 +239,9 @@ MRB_API mrb_irep_debug_info_file *mrb_debug_info_append_file(mrb_state *mrb, mrb
     for (uint32_t i = 0; i < file_pc_count; i++)
     {
         if (lines[start_pos + i] == prev_line)
+        {
             continue;
+        }
         packed_size += mrb_packed_int_len(start_pos + i - prev_pc);
         prev_pc = start_pos + i;
         packed_size += mrb_packed_int_len(lines[start_pos + i] - prev_line);
@@ -225,7 +253,9 @@ MRB_API mrb_irep_debug_info_file *mrb_debug_info_append_file(mrb_state *mrb, mrb
     for (uint32_t i = 0; i < file_pc_count; i++)
     {
         if (lines[start_pos + i] == prev_line)
+        {
             continue;
+        }
         p += mrb_packed_int_encode(start_pos + i - prev_pc, p);
         prev_pc = start_pos + i;
         p += mrb_packed_int_encode(lines[start_pos + i] - prev_line, p);

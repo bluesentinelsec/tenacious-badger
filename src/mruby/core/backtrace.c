@@ -52,39 +52,57 @@ static size_t pack_backtrace(mrb_state *mrb, ptrdiff_t ciidx, struct mrb_backtra
             mrb_assert(!MRB_PROC_ALIAS_P(ci->proc));
             loc.irep = ci->proc->body.irep;
             if (!loc.irep)
+            {
                 continue;
+            }
             if (!loc.irep->debug_info)
+            {
                 continue;
+            }
             if (!ci->pc)
+            {
                 continue;
+            }
             pc = &ci->pc[-1];
-            loc.idx = (uint32_t)(pc - loc.irep->iseq);
+            loc.idx = (int32_t)(pc - loc.irep->iseq);
         }
         else
         {
             if (!loc.method_id)
+            {
                 continue;
+            }
             loc.irep = NULL;
             for (ptrdiff_t j = i - 1; j >= 0; j--)
             {
                 ci = &mrb->c->cibase[j];
 
                 if (!ci->proc)
+                {
                     continue;
+                }
                 if (MRB_PROC_CFUNC_P(ci->proc))
+                {
                     continue;
+                }
                 mrb_assert(!MRB_PROC_ALIAS_P(ci->proc));
 
-                const mrb_irep *irep = ci->proc->body.irep;
+                mrb_irep *irep = ci->proc->body.irep;
                 if (!irep)
+                {
                     continue;
+                }
                 if (!irep->debug_info)
+                {
                     continue;
+                }
                 if (!ci->pc)
+                {
                     continue;
+                }
                 pc = &ci->pc[-1];
                 loc.irep = irep;
-                loc.idx = (uint32_t)(pc - irep->iseq);
+                loc.idx = (int32_t)(pc - irep->iseq);
                 break;
             }
         }
@@ -99,13 +117,16 @@ static struct RBasic *packed_backtrace(mrb_state *mrb)
     ptrdiff_t ciidx = mrb->c->ci - mrb->c->cibase;
 
     if (ciidx >= mrb->c->ciend - mrb->c->cibase)
+    {
         ciidx = mrb->c->ciend - mrb->c->cibase; /* ciidx is broken... */
+    }
 
     ptrdiff_t len = ciidx + 1;
 
     struct RBacktrace *backtrace = MRB_OBJ_ALLOC(mrb, MRB_TT_BACKTRACE, NULL);
 
-    void *ptr = mrb_malloc(mrb, len * sizeof(struct mrb_backtrace_location));
+    /* ciidx >= 0, so len >= 1 */
+    void *ptr = mrb_malloc(mrb, (size_t)len * sizeof(struct mrb_backtrace_location));
     backtrace->locations = (struct mrb_backtrace_location *)ptr;
     backtrace->len = pack_backtrace(mrb, ciidx, backtrace->locations);
 
@@ -124,9 +145,13 @@ void mrb_keep_backtrace(mrb_state *mrb, mrb_value exc)
     int ai;
 
     if (mrb->c->ci == NULL)
+    {
         return;
+    }
     if (mrb_exc_ptr(exc)->backtrace)
+    {
         return;
+    }
     ai = mrb_gc_arena_save(mrb);
     struct RBasic *backtrace = packed_backtrace(mrb);
     store_backtrace(mrb, exc, backtrace);
@@ -139,7 +164,9 @@ static mrb_value decode_location(mrb_state *mrb, const struct mrb_backtrace_loca
     int32_t lineno;
     const char *filename;
 
-    if (!entry->irep || !mrb_debug_get_position(mrb, entry->irep, entry->idx, &lineno, &filename))
+    /* idx is an offset into the irep's iseq, never negative */
+    if (!entry->irep ||
+        !mrb_debug_get_position(mrb, entry->irep, (uint32_t)entry->idx, &lineno, &filename))
     {
         btline = mrb_str_new_lit(mrb, "(unknown):0");
     }
@@ -166,7 +193,9 @@ static struct RBasic *mrb_unpack_backtrace(mrb_state *mrb, struct RBasic *backtr
         return mrb_basic_ptr(mrb_ary_new_capa(mrb, 0));
     }
     if (backtrace->tt == MRB_TT_ARRAY)
+    {
         return backtrace;
+    }
 
     mrb_assert(backtrace->tt == MRB_TT_BACKTRACE);
 
@@ -208,90 +237,7 @@ mrb_value mrb_get_backtrace(mrb_state *mrb)
     return mrb_obj_value(mrb_unpack_backtrace(mrb, packed_backtrace(mrb)));
 }
 
-#ifndef MRB_NO_STDIO
-
-static void print_backtrace(mrb_state *mrb, struct RObject *exc, struct RBasic *ptr)
-{
-    struct RArray *ary = NULL;
-    struct RBacktrace *bt = NULL;
-    mrb_int n = 0;
-
-    if (ptr)
-    {
-        if (ptr->tt == MRB_TT_ARRAY)
-        {
-            ary = (struct RArray *)ptr;
-            n = ARY_LEN(ary);
-        }
-        else
-        {
-            bt = (struct RBacktrace *)ptr;
-            n = (mrb_int)bt->len;
-        }
-    }
-
-    if (n != 0)
-    {
-        mrb_value btline;
-
-        fputs("trace (most recent call last):\n", stderr);
-        for (mrb_int i = n - 1; i > 0; i--)
-        {
-            if (ary)
-                btline = ARY_PTR(ary)[i];
-            else
-                btline = decode_location(mrb, &bt->locations[i]);
-            if (mrb_string_p(btline))
-            {
-                fprintf(stderr, "\t[%d] ", (int)i);
-                fwrite(RSTRING_PTR(btline), (int)RSTRING_LEN(btline), 1, stderr);
-                fputc('\n', stderr);
-            }
-        }
-        if (ary)
-            btline = ARY_PTR(ary)[0];
-        else
-            btline = decode_location(mrb, &bt->locations[0]);
-        if (mrb_string_p(btline))
-        {
-            fwrite(RSTRING_PTR(btline), (int)RSTRING_LEN(btline), 1, stderr);
-            fputs(": ", stderr);
-        }
-    }
-    else
-    {
-        fputs("(unknown):0: ", stderr);
-    }
-
-    if (exc == mrb->nomem_err)
-    {
-        static const char nomem[] = "Out of memory (NoMemoryError)\n";
-        fwrite(nomem, sizeof(nomem) - 1, 1, stderr);
-    }
-    else
-    {
-        mrb_value mesg = mrb_exc_inspect(mrb, mrb_obj_value(exc));
-        fwrite(RSTRING_PTR(mesg), RSTRING_LEN(mesg), 1, stderr);
-        fputc('\n', stderr);
-    }
-}
-
-/* mrb_print_backtrace
-
-   function to retrieve backtrace information from the last exception.
-*/
-
 MRB_API void mrb_print_backtrace(mrb_state *mrb)
 {
-    if (!mrb->exc || mrb->exc->tt != MRB_TT_EXCEPTION)
-    {
-        return;
-    }
-
-    print_backtrace(mrb, mrb->exc, ((struct RException *)mrb->exc)->backtrace);
+    (void)mrb;
 }
-#else
-MRB_API void mrb_print_backtrace(mrb_state *mrb)
-{
-}
-#endif

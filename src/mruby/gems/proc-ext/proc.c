@@ -1,3 +1,5 @@
+#include "gems.h"
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/debug.h>
@@ -8,11 +10,12 @@
 
 static mrb_value proc_lambda_p(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     struct RProc *p = mrb_proc_ptr(self);
     return mrb_bool_value(MRB_PROC_STRICT_P(p));
 }
 
-mrb_value mrb_proc_source_location(mrb_state *mrb, const struct RProc *p)
+static mrb_value mrb_proc_source_location(mrb_state *mrb, struct RProc *p)
 {
     if (MRB_PROC_CFUNC_P(p))
     {
@@ -25,7 +28,7 @@ mrb_value mrb_proc_source_location(mrb_state *mrb, const struct RProc *p)
         p = p->upper;
     }
 
-    const mrb_irep *irep = p->body.irep;
+    mrb_irep *irep = p->body.irep;
     int32_t line;
     const char *filename;
 
@@ -49,7 +52,7 @@ static mrb_value proc_inspect(mrb_state *mrb, mrb_value self)
 
     if (!MRB_PROC_CFUNC_P(p))
     {
-        const mrb_irep *irep = p->body.irep;
+        mrb_irep *irep = p->body.irep;
         const char *filename;
         int32_t line;
         mrb_str_cat_lit(mrb, str, " ");
@@ -77,6 +80,7 @@ static mrb_value proc_inspect(mrb_state *mrb, mrb_value self)
 
 static mrb_value kernel_proc(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_value blk;
 
     mrb_get_args(mrb, "&!", &blk);
@@ -94,7 +98,7 @@ static mrb_value kernel_proc(mrb_state *mrb, mrb_value self)
  *    prc.parameters  #=> [[:req, :x], [:opt, :y], [:rest, :other]]
  */
 
-mrb_value mrb_proc_parameters(mrb_state *mrb, mrb_value self)
+static mrb_value mrb_proc_parameters(mrb_state *mrb, mrb_value self)
 {
     struct parameters_type
     {
@@ -104,13 +108,13 @@ mrb_value mrb_proc_parameters(mrb_state *mrb, mrb_value self)
               {MRB_SYM(req), 0},     {MRB_SYM(opt), 0},   {MRB_SYM(rest), 0}, {MRB_SYM(req), 0},
               {MRB_SYM(keyrest), 0}, {MRB_SYM(block), 0}, {MRB_SYM(key), 0},  {0, 0}};
     int i;
-    const struct RProc *proc = mrb_proc_ptr(self);
+    struct RProc *proc = mrb_proc_ptr(self);
     if (MRB_PROC_CFUNC_P(proc))
     {
         // TODO cfunc aspec is not implemented yet
         return mrb_ary_new(mrb);
     }
-    const struct mrb_irep *irep = proc->body.irep;
+    struct mrb_irep *irep = proc->body.irep;
     if (!irep || !irep->lv || *irep->iseq != OP_ENTER)
     {
         return mrb_ary_new(mrb);
@@ -122,7 +126,7 @@ mrb_value mrb_proc_parameters(mrb_state *mrb, mrb_value self)
         parameters_list[3].name = MRB_SYM(opt);
     }
 
-    mrb_aspec aspec = PEEK_W(irep->iseq + 1);
+    mrb_aspec aspec = (mrb_aspec)PEEK_W(irep->iseq + 1);
     parameters_list[0].size = MRB_ASPEC_REQ(aspec);
     parameters_list[1].size = MRB_ASPEC_OPT(aspec);
     parameters_list[2].size = MRB_ASPEC_REST(aspec);
@@ -171,12 +175,18 @@ mrb_value mrb_proc_parameters(mrb_state *mrb, mrb_value self)
         }
         /* need to skip empty block slot */
         if (p->size == 0 && p->name == MRB_SYM(block))
+        {
             i++;
+        }
     }
     if (!mrb_nil_p(krest))
+    {
         mrb_ary_push(mrb, parameters, krest);
+    }
     if (!mrb_nil_p(block))
+    {
         mrb_ary_push(mrb, parameters, block);
+    }
     return parameters;
 }
 
@@ -195,4 +205,5 @@ void mrb_mruby_proc_ext_gem_init(mrb_state *mrb)
 
 void mrb_mruby_proc_ext_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }

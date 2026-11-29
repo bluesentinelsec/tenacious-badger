@@ -20,9 +20,6 @@
 #error size_t must be at least 32 bits wide
 #endif
 
-#define FLAG_SRC_MALLOC 1
-#define FLAG_SRC_STATIC 0
-
 #define SIZE_ERROR_MUL(nmemb, size) ((size_t)(nmemb) > SIZE_MAX / (size))
 
 #define DEFINE_READ_IREP_FUNC(funcdecl, basecall)                                                  \
@@ -37,8 +34,7 @@
         return irep;                                                                               \
     }
 
-#ifndef MRB_NO_FLOAT
-static double str_to_double(mrb_state *mrb, const char *p)
+static double str_to_double(const char *p)
 {
     /* dump IEEE754 little endian binary */
     union {
@@ -60,16 +56,15 @@ static double str_to_double(mrb_state *mrb, const char *p)
     }
     return u.f;
 }
-#endif
 
 static mrb_bool read_irep_record_1(mrb_state *mrb, const uint8_t *bin, const uint8_t *end,
-                                   size_t *len, uint8_t flags, mrb_irep **irepp)
+                                   size_t *len, mrb_irep **irepp)
 {
-    int i;
+    uint16_t i;
     const uint8_t *src = bin;
     ptrdiff_t diff;
     uint16_t tt, pool_data_len, snl;
-    int plen;
+    uint16_t plen;
     mrb_irep_pool *pool;
     mrb_sym *syms;
     int ai = mrb_gc_arena_save(mrb);
@@ -109,18 +104,11 @@ static mrb_bool read_irep_record_1(mrb_state *mrb, const uint8_t *bin, const uin
             return FALSE;
         }
         if (src + data_len > end)
+        {
             return FALSE;
-        if ((flags & FLAG_SRC_MALLOC) == 0)
-        {
-            irep->iseq = (mrb_code *)src;
-            irep->flags |= MRB_ISEQ_NO_FREE;
         }
-        else
-        {
-            void *buf = mrb_malloc(mrb, data_len);
-            irep->iseq = (mrb_code *)buf;
-            memcpy(buf, src, data_len);
-        }
+        irep->iseq = (mrb_code *)mrb_malloc(mrb, data_len);
+        memcpy(irep->iseq, src, data_len);
         src += data_len;
     }
 
@@ -128,25 +116,25 @@ static mrb_bool read_irep_record_1(mrb_state *mrb, const uint8_t *bin, const uin
     plen = bin_to_uint16(src); /* number of pool */
     src += sizeof(uint16_t);
     if (src > end)
+    {
         return FALSE;
+    }
     if (plen > 0)
     {
-        if (SIZE_ERROR_MUL(plen, sizeof(mrb_value)))
-        {
-            return FALSE;
-        }
+        /* the pool count is 16-bit, so the pool's size cannot overflow */
+        mrb_static_assert(UINT16_MAX <= SIZE_MAX / sizeof(mrb_irep_pool));
         irep->pool = pool = (mrb_irep_pool *)mrb_calloc(mrb, sizeof(mrb_irep_pool), plen);
 
         for (i = 0; i < plen; i++)
         {
-            mrb_bool st = (flags & FLAG_SRC_MALLOC) == 0;
-
             tt = *src++; /* pool TT */
             switch (tt)
             { /* pool data */
             case IREP_TT_INT32: {
                 if (src + sizeof(uint32_t) > end)
+                {
                     return FALSE;
+                }
                 mrb_int v = (int32_t)bin_to_uint32(src);
                 src += sizeof(uint32_t);
 #ifdef MRB_64BIT
@@ -162,7 +150,9 @@ static mrb_bool read_irep_record_1(mrb_state *mrb, const uint8_t *bin, const uin
 #ifdef MRB_INT64
             {
                 if (src + sizeof(uint32_t) * 2 > end)
+                {
                     return FALSE;
+                }
                 uint64_t i64 = bin_to_uint32(src);
                 src += sizeof(uint32_t);
                 i64 <<= 32;
@@ -179,47 +169,43 @@ static mrb_bool read_irep_record_1(mrb_state *mrb, const uint8_t *bin, const uin
             case IREP_TT_BIGINT:
                 pool_data_len = bin_to_uint8(src) + 2; /* pool data length */
                 if (src + pool_data_len > end)
+                {
                     return FALSE;
+                }
                 else
                 {
                     char *p;
                     pool[i].tt = IREP_TT_BIGINT;
                     p = (char *)mrb_malloc(mrb, pool_data_len);
                     memcpy(p, src, pool_data_len);
-                    pool[i].u.str = (const char *)p;
+                    pool[i].u.str = p;
                 }
                 src += pool_data_len;
                 break;
 
             case IREP_TT_FLOAT:
-#ifndef MRB_NO_FLOAT
                 if (src + sizeof(double) > end)
+                {
                     return FALSE;
+                }
                 pool[i].tt = tt;
-                pool[i].u.f = str_to_double(mrb, (const char *)src);
+                pool[i].u.f = str_to_double((const char *)src);
                 src += sizeof(double);
                 break;
-#else
-                return FALSE; /* MRB_NO_FLOAT */
-#endif
 
             case IREP_TT_STR:
                 pool_data_len = bin_to_uint16(src); /* pool data length */
                 src += sizeof(uint16_t);
                 if (src + pool_data_len > end)
-                    return FALSE;
-                if (st)
                 {
-                    pool[i].tt = (pool_data_len << 2) | IREP_TT_SSTR;
-                    pool[i].u.str = (const char *)src;
+                    return FALSE;
                 }
-                else
                 {
                     char *p;
-                    pool[i].tt = (pool_data_len << 2) | IREP_TT_STR;
+                    pool[i].tt = ((uint32_t)pool_data_len << 2) | IREP_TT_STR;
                     p = (char *)mrb_malloc(mrb, pool_data_len + 1);
                     memcpy(p, src, pool_data_len + 1);
-                    pool[i].u.str = (const char *)p;
+                    pool[i].u.str = p;
                 }
                 src += pool_data_len + 1;
                 break;
@@ -228,7 +214,7 @@ static mrb_bool read_irep_record_1(mrb_state *mrb, const uint8_t *bin, const uin
                 /* should not happen */
                 return FALSE;
             }
-            irep->plen = i + 1;
+            irep->plen = (uint16_t)(i + 1);
         }
     }
 
@@ -236,7 +222,9 @@ static mrb_bool read_irep_record_1(mrb_state *mrb, const uint8_t *bin, const uin
     irep->slen = bin_to_uint16(src); /* syms length */
     src += sizeof(uint16_t);
     if (src > end)
+    {
         return FALSE;
+    }
     if (irep->slen > 0)
     {
         if (SIZE_ERROR_MUL(irep->slen, sizeof(mrb_sym)))
@@ -257,15 +245,10 @@ static mrb_bool read_irep_record_1(mrb_state *mrb, const uint8_t *bin, const uin
             }
 
             if (src + snl > end)
+            {
                 return FALSE;
-            if (flags & FLAG_SRC_MALLOC)
-            {
-                syms[i] = mrb_intern(mrb, (char *)src, snl);
             }
-            else
-            {
-                syms[i] = mrb_intern_static(mrb, (char *)src, snl);
-            }
+            syms[i] = mrb_intern(mrb, (const char *)src, snl);
             src += snl + 1;
             mrb_gc_arena_restore(mrb, ai);
         }
@@ -279,10 +262,10 @@ static mrb_bool read_irep_record_1(mrb_state *mrb, const uint8_t *bin, const uin
 }
 
 static mrb_bool read_irep_record(mrb_state *mrb, const uint8_t *bin, const uint8_t *end,
-                                 size_t *len, uint8_t flags, mrb_irep **irepp)
+                                 size_t *len, mrb_irep **irepp)
 {
     int ai = mrb_gc_arena_save(mrb);
-    mrb_bool readsuccess = read_irep_record_1(mrb, bin, end, len, flags, irepp);
+    mrb_bool readsuccess = read_irep_record_1(mrb, bin, end, len, irepp);
     mrb_irep **reps;
     int i;
 
@@ -293,14 +276,14 @@ static mrb_bool read_irep_record(mrb_state *mrb, const uint8_t *bin, const uint8
     }
 
     reps = (mrb_irep **)mrb_calloc(mrb, (*irepp)->rlen, sizeof(mrb_irep *));
-    (*irepp)->reps = (const mrb_irep **)reps;
+    (*irepp)->reps = reps;
 
     bin += *len;
     for (i = 0; i < (*irepp)->rlen; i++)
     {
         size_t rlen;
 
-        readsuccess = read_irep_record(mrb, bin, end, &rlen, flags, &reps[i]);
+        readsuccess = read_irep_record(mrb, bin, end, &rlen, &reps[i]);
         mrb_gc_arena_restore(mrb, ai);
         if (!readsuccess)
         {
@@ -313,21 +296,23 @@ static mrb_bool read_irep_record(mrb_state *mrb, const uint8_t *bin, const uint8
     return TRUE;
 }
 
-static mrb_irep *read_section_irep(mrb_state *mrb, const uint8_t *bin, size_t size, uint8_t flags,
+static mrb_irep *read_section_irep(mrb_state *mrb, const uint8_t *bin, size_t size,
                                    struct RProc **proc)
 {
     if (size < sizeof(struct rite_section_irep_header))
+    {
         return NULL;
+    }
     /*
      * This proc object keeps all the data in progress to avoid memory leaks
      * if something goes wrong while reading irep.
      */
     *proc = mrb_proc_new(mrb, NULL);
 
-    mrb_irep **irepp = (mrb_irep **)&(*proc)->body.irep;
+    mrb_irep **irepp = &(*proc)->body.irep;
     size_t len;
     bin += sizeof(struct rite_section_irep_header);
-    if (read_irep_record(mrb, bin, bin + size, &len, flags, irepp))
+    if (read_irep_record(mrb, bin, bin + size, &len, irepp))
     {
         return *irepp;
     }
@@ -363,7 +348,9 @@ static int read_debug_record(mrb_state *mrb, const uint8_t *start, const uint8_t
     debug->flen = bin_to_uint16(bin);
     bin += sizeof(uint16_t);
     if (bin > end)
+    {
         return MRB_DUMP_GENERAL_FAILURE;
+    }
     debug->files = (mrb_irep_debug_info_file **)mrb_calloc(mrb, irep->debug_info->flen,
                                                            sizeof(mrb_irep_debug_info *));
 
@@ -373,7 +360,9 @@ static int read_debug_record(mrb_state *mrb, const uint8_t *start, const uint8_t
         uint16_t filename_idx;
 
         if (bin > end)
+        {
             return MRB_DUMP_GENERAL_FAILURE;
+        }
         file = (mrb_irep_debug_info_file *)mrb_calloc(mrb, 1, sizeof(*file));
         debug->files[f_idx] = file;
 
@@ -396,7 +385,9 @@ static int read_debug_record(mrb_state *mrb, const uint8_t *start, const uint8_t
             size_t l = sizeof(uint16_t) * (size_t)file->line_entry_count;
 
             if (bin + l > end)
+            {
                 return MRB_DUMP_GENERAL_FAILURE;
+            }
             uint16_t *ary = (uint16_t *)mrb_malloc(mrb, l);
             for (l = 0; l < file->line_entry_count; l++)
             {
@@ -412,7 +403,9 @@ static int read_debug_record(mrb_state *mrb, const uint8_t *start, const uint8_t
             size_t n = sizeof(mrb_irep_debug_info_line);
 
             if (bin + c * n > end)
+            {
                 return MRB_DUMP_GENERAL_FAILURE;
+            }
             mrb_irep_debug_info_line *flat_map = (mrb_irep_debug_info_line *)mrb_calloc(mrb, c, n);
             for (size_t l = 0; l < file->line_entry_count; l++)
             {
@@ -429,7 +422,9 @@ static int read_debug_record(mrb_state *mrb, const uint8_t *start, const uint8_t
             size_t l = (size_t)file->line_entry_count;
 
             if (bin + l > end)
+            {
                 return MRB_DUMP_GENERAL_FAILURE;
+            }
             uint8_t *packed_map = (uint8_t *)mrb_malloc(mrb, l);
             memcpy(packed_map, bin, file->line_entry_count);
             file->lines.packed_map = packed_map;
@@ -458,7 +453,9 @@ static int read_debug_record(mrb_state *mrb, const uint8_t *start, const uint8_t
         ret = read_debug_record(mrb, bin, end, (mrb_irep *)irep->reps[i], &len, filenames,
                                 filenames_len);
         if (ret != MRB_DUMP_OK)
+        {
             return ret;
+        }
         bin += len;
     }
 
@@ -469,13 +466,12 @@ static int read_debug_record(mrb_state *mrb, const uint8_t *start, const uint8_t
     return MRB_DUMP_OK;
 }
 
-static int read_section_debug(mrb_state *mrb, const uint8_t *start, size_t size, mrb_irep *irep,
-                              uint8_t flags)
+static int read_section_debug(mrb_state *mrb, const uint8_t *start, size_t size, mrb_irep *irep)
 {
     const uint8_t *bin;
     const uint8_t *end = start + size;
     ptrdiff_t diff;
-    struct rite_section_debug_header *header;
+    const struct rite_section_debug_header *header;
     uint16_t i;
     size_t len = 0;
     int result;
@@ -484,14 +480,16 @@ static int read_section_debug(mrb_state *mrb, const uint8_t *start, size_t size,
     mrb_value filenames_obj;
 
     bin = start;
-    header = (struct rite_section_debug_header *)bin;
+    header = (const struct rite_section_debug_header *)bin;
     bin += sizeof(struct rite_section_debug_header);
 
     filenames_len = bin_to_uint16(bin);
     bin += sizeof(uint16_t);
     if (bin > end)
+    {
         return MRB_DUMP_GENERAL_FAILURE;
-    filenames_obj = mrb_str_new(mrb, NULL, sizeof(mrb_sym) * (size_t)filenames_len);
+    }
+    filenames_obj = mrb_str_new(mrb, NULL, (mrb_int)(sizeof(mrb_sym) * filenames_len));
     filenames = (mrb_sym *)RSTRING_PTR(filenames_obj);
     for (i = 0; i < filenames_len; i++)
     {
@@ -502,20 +500,15 @@ static int read_section_debug(mrb_state *mrb, const uint8_t *start, size_t size,
             result = MRB_DUMP_GENERAL_FAILURE;
             goto debug_exit;
         }
-        if (flags & FLAG_SRC_MALLOC)
-        {
-            filenames[i] = mrb_intern(mrb, (const char *)bin, (size_t)f_len);
-        }
-        else
-        {
-            filenames[i] = mrb_intern_static(mrb, (const char *)bin, (size_t)f_len);
-        }
+        filenames[i] = mrb_intern(mrb, (const char *)bin, (size_t)f_len);
         bin += f_len;
     }
 
     result = read_debug_record(mrb, bin, end, irep, &len, filenames, filenames_len);
     if (result != MRB_DUMP_OK)
+    {
         goto debug_exit;
+    }
 
     bin += len;
     diff = bin - start;
@@ -539,7 +532,9 @@ static int read_lv_record(mrb_state *mrb, const uint8_t *start, mrb_irep *irep, 
     int i;
 
     if (irep->nlocals == 0)
+    {
         return MRB_DUMP_GENERAL_FAILURE;
+    }
     irep->lv = lv = (mrb_sym *)mrb_malloc(mrb, sizeof(mrb_sym) * (irep->nlocals - 1));
 
     for (i = 0; i + 1 < irep->nlocals; i++)
@@ -567,7 +562,9 @@ static int read_lv_record(mrb_state *mrb, const uint8_t *start, mrb_irep *irep, 
 
         ret = read_lv_record(mrb, bin, (mrb_irep *)irep->reps[i], &len, syms, syms_len);
         if (ret != MRB_DUMP_OK)
+        {
             return ret;
+        }
         bin += len;
     }
 
@@ -578,8 +575,7 @@ static int read_lv_record(mrb_state *mrb, const uint8_t *start, mrb_irep *irep, 
     return MRB_DUMP_OK;
 }
 
-static int read_section_lv(mrb_state *mrb, const uint8_t *start, size_t size, mrb_irep *irep,
-                           uint8_t flags)
+static int read_section_lv(mrb_state *mrb, const uint8_t *start, size_t size, mrb_irep *irep)
 {
     const uint8_t *bin;
     const uint8_t *end = start + size;
@@ -591,8 +587,6 @@ static int read_section_lv(mrb_state *mrb, const uint8_t *start, size_t size, mr
     uint32_t syms_len;
     mrb_sym *syms;
     mrb_value syms_obj;
-    mrb_sym (*intern_func)(mrb_state *, const char *, size_t) =
-        (flags & FLAG_SRC_MALLOC) ? mrb_intern : mrb_intern_static;
 
     bin = start;
     header = (struct rite_section_lv_header const *)bin;
@@ -601,22 +595,29 @@ static int read_section_lv(mrb_state *mrb, const uint8_t *start, size_t size, mr
     syms_len = bin_to_uint32(bin);
     bin += sizeof(uint32_t);
     if (bin > end)
+    {
         return MRB_DUMP_READ_FAULT;
-    syms_obj = mrb_str_new(mrb, NULL, sizeof(mrb_sym) * (size_t)syms_len);
+    }
+    /* mrb_int is as wide as size_t; mrb_str_new raises for a length it cannot hold */
+    syms_obj = mrb_str_new(mrb, NULL, (mrb_int)(sizeof(mrb_sym) * (size_t)syms_len));
     syms = (mrb_sym *)RSTRING_PTR(syms_obj);
     for (i = 0; i < syms_len; i++)
     {
         uint16_t const str_len = bin_to_uint16(bin);
         bin += sizeof(uint16_t);
         if (bin > end)
+        {
             return MRB_DUMP_READ_FAULT;
-        syms[i] = intern_func(mrb, (const char *)bin, str_len);
+        }
+        syms[i] = mrb_intern(mrb, (const char *)bin, str_len);
         bin += str_len;
     }
 
     result = read_lv_record(mrb, bin, irep, &len, syms, syms_len);
     if (result != MRB_DUMP_OK)
+    {
         goto lv_exit;
+    }
 
     bin += len;
     diff = bin - start;
@@ -631,7 +632,7 @@ lv_exit:
     return result;
 }
 
-static int read_binary_header(const uint8_t *bin, size_t bufsize, size_t *bin_size, uint8_t *flags)
+static int read_binary_header(const uint8_t *bin, size_t bufsize, size_t *bin_size)
 {
     const struct rite_binary_header *header = (const struct rite_binary_header *)bin;
 
@@ -666,7 +667,7 @@ static int read_binary_header(const uint8_t *bin, size_t bufsize, size_t *bin_si
     return MRB_DUMP_OK;
 }
 
-static struct RProc *read_irep(mrb_state *mrb, const uint8_t *bin, size_t bufsize, uint8_t flags)
+static struct RProc *read_irep(mrb_state *mrb, const uint8_t *bin, size_t bufsize)
 {
     int result;
     struct RProc *proc = NULL;
@@ -679,7 +680,7 @@ static struct RProc *read_irep(mrb_state *mrb, const uint8_t *bin, size_t bufsiz
         return NULL;
     }
 
-    result = read_binary_header(bin, bufsize, &bin_size, &flags);
+    result = read_binary_header(bin, bufsize, &bin_size);
     if (result != MRB_DUMP_OK)
     {
         return NULL;
@@ -692,20 +693,26 @@ static struct RProc *read_irep(mrb_state *mrb, const uint8_t *bin, size_t bufsiz
         section_header = (const struct rite_section_header *)bin;
         uint32_t section_size = bin_to_uint32(section_header->section_size);
         if (bin_size < section_size)
+        {
             return NULL;
+        }
         if (memcmp(section_header->section_ident, RITE_SECTION_IREP_IDENT,
                    sizeof(section_header->section_ident)) == 0)
         {
-            irep = read_section_irep(mrb, bin, bin_size, flags, &proc);
+            irep = read_section_irep(mrb, bin, bin_size, &proc);
             if (!irep)
+            {
                 return NULL;
+            }
         }
         else if (memcmp(section_header->section_ident, RITE_SECTION_DEBUG_IDENT,
                         sizeof(section_header->section_ident)) == 0)
         {
             if (!irep)
+            {
                 return NULL; /* corrupted data */
-            result = read_section_debug(mrb, bin, bin_size, irep, flags);
+            }
+            result = read_section_debug(mrb, bin, bin_size, irep);
             if (result < MRB_DUMP_OK)
             {
                 return NULL;
@@ -715,8 +722,10 @@ static struct RProc *read_irep(mrb_state *mrb, const uint8_t *bin, size_t bufsiz
                         sizeof(section_header->section_ident)) == 0)
         {
             if (!irep)
+            {
                 return NULL;
-            result = read_section_lv(mrb, bin, bin_size, irep, flags);
+            }
+            result = read_section_lv(mrb, bin, bin_size, irep);
             if (result < MRB_DUMP_OK)
             {
                 return NULL;
@@ -737,9 +746,7 @@ static struct RProc *read_irep(mrb_state *mrb, const uint8_t *bin, size_t bufsiz
 
 static struct RProc *mrb_proc_read_irep(mrb_state *mrb, const uint8_t *bin)
 {
-    uint8_t flags = mrb_ro_data_p((char *)bin) ? FLAG_SRC_STATIC : FLAG_SRC_MALLOC;
-
-    return read_irep(mrb, bin, (size_t)UINT32_MAX, flags);
+    return read_irep(mrb, bin, (size_t)UINT32_MAX);
 }
 
 DEFINE_READ_IREP_FUNC(mrb_irep *mrb_read_irep(mrb_state *mrb, const uint8_t *bin),
@@ -747,14 +754,12 @@ DEFINE_READ_IREP_FUNC(mrb_irep *mrb_read_irep(mrb_state *mrb, const uint8_t *bin
 
 static struct RProc *mrb_proc_read_irep_buf(mrb_state *mrb, const void *buf, size_t bufsize)
 {
-    return read_irep(mrb, (const uint8_t *)buf, bufsize, FLAG_SRC_MALLOC);
+    return read_irep(mrb, (const uint8_t *)buf, bufsize);
 }
 
 DEFINE_READ_IREP_FUNC(MRB_API mrb_irep *mrb_read_irep_buf(mrb_state *mrb, const void *buf,
                                                           size_t bufsize),
                       mrb_proc_read_irep_buf(mrb, buf, bufsize))
-
-void mrb_exc_set(mrb_state *mrb, mrb_value exc);
 
 static void irep_error(mrb_state *mrb)
 {
@@ -769,10 +774,10 @@ static mrb_value load_irep(mrb_state *mrb, struct RProc *proc, mrb_ccontext *c)
         return mrb_nil_value();
     }
     proc->c = NULL;
-    if (c && c->dump_result)
-        mrb_codedump_all(mrb, proc);
     if (c && c->no_exec)
+    {
         return mrb_obj_value(proc);
+    }
     return mrb_top_run(mrb, proc, mrb_top_self(mrb), 0);
 }
 
@@ -780,7 +785,9 @@ MRB_API mrb_value mrb_load_irep_cxt(mrb_state *mrb, const uint8_t *bin, mrb_ccon
 {
     struct RProc *proc = mrb_proc_read_irep(mrb, bin);
     if (!proc)
+    {
         return mrb_undef_value();
+    }
     return load_irep(mrb, proc, c);
 }
 
@@ -800,60 +807,7 @@ MRB_API mrb_value mrb_load_irep_buf(mrb_state *mrb, const void *buf, size_t bufs
     return mrb_load_irep_buf_cxt(mrb, buf, bufsize, NULL);
 }
 
-MRB_API mrb_value mrb_load_proc(mrb_state *mrb, const struct RProc *proc)
+MRB_API mrb_value mrb_load_proc(mrb_state *mrb, struct RProc *proc)
 {
     return mrb_top_run(mrb, proc, mrb_top_self(mrb), 0);
 }
-
-#ifndef MRB_NO_STDIO
-
-static struct RProc *mrb_proc_read_irep_file(mrb_state *mrb, FILE *fp)
-{
-    struct RProc *proc = NULL;
-    uint8_t *buf;
-    const size_t header_size = sizeof(struct rite_binary_header);
-    size_t buf_size = 0;
-    uint8_t flags = 0;
-    int result;
-
-    if ((mrb == NULL) || (fp == NULL))
-    {
-        return NULL;
-    }
-
-    buf = (uint8_t *)mrb_malloc(mrb, header_size);
-    if (fread(buf, header_size, 1, fp) == 0)
-    {
-        goto irep_exit;
-    }
-    result = read_binary_header(buf, (size_t)-1, &buf_size, &flags);
-    if (result != MRB_DUMP_OK || buf_size <= header_size)
-    {
-        goto irep_exit;
-    }
-
-    buf = (uint8_t *)mrb_realloc(mrb, buf, buf_size);
-    if (fread(buf + header_size, buf_size - header_size, 1, fp) == 0)
-    {
-        goto irep_exit;
-    }
-    proc = read_irep(mrb, buf, (size_t)-1, FLAG_SRC_MALLOC);
-
-irep_exit:
-    mrb_free(mrb, buf);
-    return proc;
-}
-
-DEFINE_READ_IREP_FUNC(mrb_irep *mrb_read_irep_file(mrb_state *mrb, FILE *fp),
-                      mrb_proc_read_irep_file(mrb, fp))
-
-MRB_API mrb_value mrb_load_irep_file_cxt(mrb_state *mrb, FILE *fp, mrb_ccontext *c)
-{
-    return load_irep(mrb, mrb_proc_read_irep_file(mrb, fp), c);
-}
-
-MRB_API mrb_value mrb_load_irep_file(mrb_state *mrb, FILE *fp)
-{
-    return mrb_load_irep_file_cxt(mrb, fp, NULL);
-}
-#endif /* MRB_NO_STDIO */

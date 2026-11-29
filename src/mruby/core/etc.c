@@ -46,6 +46,7 @@ MRB_API void mrb_data_check_type(mrb_state *mrb, mrb_value obj, const mrb_data_t
 
 MRB_API void *mrb_data_check_get_ptr(mrb_state *mrb, mrb_value obj, const mrb_data_type *type)
 {
+    (void)mrb;
     if (!mrb_data_p(obj))
     {
         return NULL;
@@ -66,125 +67,59 @@ MRB_API void *mrb_data_get_ptr(mrb_state *mrb, mrb_value obj, const mrb_data_typ
 MRB_API mrb_sym mrb_obj_to_sym(mrb_state *mrb, mrb_value name)
 {
     if (mrb_symbol_p(name))
+    {
         return mrb_symbol(name);
+    }
     if (mrb_string_p(name))
+    {
         return mrb_intern_str(mrb, name);
+    }
     mrb_raisef(mrb, E_TYPE_ERROR, "%!v is not a symbol nor a string", name);
-    return 0; /* not reached */
 }
 
-#if !defined(MRB_NO_FLOAT) && !defined(MRB_NAN_BOXING)
 static mrb_int mrb_float_id(mrb_float f)
 {
     /* normalize -0.0 to 0.0 */
     if (f == 0)
+    {
         f = 0.0;
+    }
     return (mrb_int)mrb_byte_hash((uint8_t *)&f, sizeof(f));
 }
-#endif
 
 MRB_API mrb_int mrb_obj_id(mrb_value obj)
 {
-#if defined(MRB_NAN_BOXING)
-#ifdef MRB_INT64
-    return obj.u;
-#else
-    uint64_t u = obj.u;
-    return (mrb_int)(u >> 32) ^ u;
-#endif
-#elif defined(MRB_WORD_BOXING)
     if (!mrb_immediate_p(obj))
     {
         if (mrb_integer_p(obj))
+        {
             return mrb_integer(obj);
-#ifndef MRB_NO_FLOAT
+        }
         if (mrb_float_p(obj))
         {
             return mrb_float_id(mrb_float(obj));
         }
-#endif
     }
     return (mrb_int)obj.w;
-#else /* MRB_NO_BOXING */
-
-#define MakeID(p, t) (mrb_int)(((intptr_t)(p)) ^ (t))
-
-    enum mrb_vtype tt = mrb_type(obj);
-
-    switch (tt)
-    {
-    case MRB_TT_FREE:
-    case MRB_TT_UNDEF:
-        return MakeID(0, tt); /* should not happen */
-    case MRB_TT_FALSE:
-        if (mrb_nil_p(obj))
-            return MakeID(4, tt);
-        else
-            return MakeID(0, tt);
-    case MRB_TT_TRUE:
-        return MakeID(2, tt);
-    case MRB_TT_SYMBOL:
-        return MakeID(mrb_symbol(obj), tt);
-    case MRB_TT_INTEGER:
-        return MakeID(mrb_integer(obj), tt);
-#ifndef MRB_NO_FLOAT
-    case MRB_TT_FLOAT:
-        return MakeID(mrb_float_id(mrb_float(obj)), tt);
-#endif
-    case MRB_TT_STRING:
-    case MRB_TT_OBJECT:
-    case MRB_TT_CLASS:
-    case MRB_TT_MODULE:
-    case MRB_TT_ICLASS:
-    case MRB_TT_SCLASS:
-    case MRB_TT_PROC:
-    case MRB_TT_ARRAY:
-    case MRB_TT_HASH:
-    case MRB_TT_RANGE:
-    case MRB_TT_EXCEPTION:
-    case MRB_TT_CDATA:
-    case MRB_TT_ISTRUCT:
-    default:
-        return MakeID(mrb_ptr(obj), tt);
-    }
-#endif
 }
 
-#ifdef MRB_WORD_BOXING
-#ifndef MRB_NO_FLOAT
 MRB_API mrb_value mrb_word_boxing_float_value(mrb_state *mrb, mrb_float f)
 {
+    (void)mrb;
     union mrb_value_ v;
 
-#ifdef MRB_WORDBOX_NO_FLOAT_TRUNCATE
-    v.p = mrb_obj_alloc(mrb, MRB_TT_FLOAT, mrb->float_class);
-    v.fp->f = f;
-    v.bp->frozen = 1;
-#elif defined(MRB_64BIT) && defined(MRB_USE_FLOAT32)
-    v.w = 0;
     v.f = f;
-    v.w = (v.w << 2) | 2;
-#else
-    v.f = f;
-    v.w = (v.w & ~3) | 2;
-#endif
+    v.w = (v.w & ~(uintptr_t)3) | 2;
     return v.value;
 }
 
-#ifndef MRB_WORDBOX_NO_FLOAT_TRUNCATE
 MRB_API mrb_float mrb_word_boxing_value_float(mrb_value v)
 {
     union mrb_value_ u;
     u.value = v;
-#if defined(MRB_64BIT) && defined(MRB_USE_FLOAT32)
-    u.w >>= 2;
-#else
-    u.w &= ~3;
-#endif
+    u.w &= ~(uintptr_t)3;
     return u.f;
 }
-#endif
-#endif /* MRB_NO_FLOAT */
 
 MRB_API mrb_value mrb_word_boxing_cptr_value(mrb_state *mrb, void *p)
 {
@@ -195,13 +130,13 @@ MRB_API mrb_value mrb_word_boxing_cptr_value(mrb_state *mrb, void *p)
     cptr->p = p;
     return v;
 }
-#endif /* MRB_WORD_BOXING */
 
-#if defined(MRB_WORD_BOXING) || (defined(MRB_NAN_BOXING) && defined(MRB_INT64))
 MRB_API mrb_value mrb_boxing_int_value(mrb_state *mrb, mrb_int n)
 {
     if (FIXABLE(n))
+    {
         return mrb_fixnum_value(n);
+    }
     else
     {
         mrb_value v;
@@ -213,39 +148,3 @@ MRB_API mrb_value mrb_boxing_int_value(mrb_state *mrb, mrb_int n)
         return v;
     }
 }
-#endif
-
-#if defined _MSC_VER && _MSC_VER < 1900
-
-#ifndef va_copy
-static void mrb_msvc_va_copy(va_list *dest, va_list src)
-{
-    *dest = src;
-}
-#define va_copy(dest, src) mrb_msvc_va_copy(&(dest), src)
-#endif
-
-MRB_API int mrb_msvc_vsnprintf(char *s, size_t n, const char *format, va_list arg)
-{
-    int cnt;
-    va_list argcp;
-    va_copy(argcp, arg);
-    if (n == 0 || (cnt = _vsnprintf_s(s, n, _TRUNCATE, format, argcp)) < 0)
-    {
-        cnt = _vscprintf(format, arg);
-    }
-    va_end(argcp);
-    return cnt;
-}
-
-MRB_API int mrb_msvc_snprintf(char *s, size_t n, const char *format, ...)
-{
-    va_list arg;
-    va_start(arg, format);
-
-    int ret = mrb_msvc_vsnprintf(s, n, format, arg);
-    va_end(arg);
-    return ret;
-}
-
-#endif /* defined _MSC_VER && _MSC_VER < 1900 */

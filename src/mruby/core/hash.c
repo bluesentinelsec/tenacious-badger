@@ -84,7 +84,7 @@ typedef struct hash_table
     uint32_t ea_capa;
     uint32_t ea_n_used;
 #endif
-    uint32_t ib[];
+    /* The index buckets (`ib`) follow the struct in the same allocation; see ht_ib(). */
 } hash_table;
 
 typedef struct index_buckets_iter
@@ -128,8 +128,8 @@ typedef struct index_buckets_iter
 #define DEFINE_FLAG_SETTER(c_, n_, t_, k_)                                                         \
     MRB_INLINE void c_##_set_##n_(struct RHash *h, t_ v)                                           \
     {                                                                                              \
-        h->flags &= ~MRB_HASH_##k_##_MASK;                                                         \
-        h->flags |= v << MRB_HASH_##k_##_SHIFT;                                                    \
+        h->flags &= MRB_FLAGS_EXCEPT(MRB_HASH_##k_##_MASK);                                        \
+        h->flags |= (v << MRB_HASH_##k_##_SHIFT) & MRB_FLAGS_MASK;                                 \
     }
 #define DEFINE_FLAG_ACCESSOR(c_, n_, t_, k_)                                                       \
     DEFINE_FLAG_GETTER(c_, n_, t_, k_)                                                             \
@@ -151,7 +151,7 @@ typedef struct index_buckets_iter
     }                                                                                              \
     MRB_INLINE void h_##n_##_off(struct RHash *h)                                                  \
     {                                                                                              \
-        h->flags &= ~MRB_HASH_##k_;                                                                \
+        h->flags &= MRB_FLAGS_EXCEPT(MRB_HASH_##k_);                                               \
     }                                                                                              \
     MRB_INLINE mrb_bool h_##n_##_p(const struct RHash *h)                                          \
     {                                                                                              \
@@ -175,12 +175,16 @@ DEFINE_ACCESSOR(ar, ea, hash_entry *, hsh.ea)     /* ar_ea        ar_set_ea     
 DEFINE_DECREMENTER(ar, size)                      /* ar_dec_size                   */
 DEFINE_ACCESSOR(ht, size, uint32_t, size)         /* ht_size      ht_set_size      */
 DEFINE_ACCESSOR(ht, ea, hash_entry *, hsh.ht->ea) /* ht_ea        ht_set_ea        */
-DEFINE_GETTER(ht, ib, uint32_t *, hsh.ht->ib)     /* ht_ib                         */
 DEFINE_INCREMENTER(ht, size)                      /* ht_inc_size                   */
 DEFINE_DECREMENTER(ht, size)                      /* ht_dec_size                   */
 DEFINE_GETTER(h, size, uint32_t, size)            /* h_size                        */
 DEFINE_ACCESSOR(h, ht, hash_table *, hsh.ht)      /* h_ht         h_set_ht         */
 DEFINE_SWITCHER(ht, HT)                           /* h_ht_on  h_ht_off  h_ht_p     */
+
+MRB_INLINE uint32_t *ht_ib(const struct RHash *h)
+{
+    return (uint32_t *)(h->hsh.ht + 1);
+}
 
 #define EA_EACH_USED(ea, n_used, entry_var)                                                        \
     for (hash_entry *entry_var = (ea), *ea_end__ = (entry_var) + (n_used); entry_var < ea_end__;   \
@@ -196,29 +200,14 @@ DEFINE_SWITCHER(ht, HT)                           /* h_ht_on  h_ht_off  h_ht_p  
     for (index_buckets_iter it_var[1] = {ib_it_init(mrb, h, key)}; (ib_it_next(it_var), TRUE);     \
          /* do nothing */)
 
-#define IB_FIND_BY_KEY(mrb, h, key, it_var)                                                        \
-    for (index_buckets_iter it_var[1] = {ib_it_init(mrb, h, key)};                                 \
-         ib_it_find_by_key(mrb, it_var, key); it_var[0].h = NULL)
-
 #define H_EACH(h, entry_var)                                                                       \
     EA_EACH((h_ar_p(h) ? ar_ea(h) : ht_ea(h)), (h_ar_p(h) ? ar_size(h) : ht_size(h)), entry_var)
 
 /*
- * In `H_CHECK_MODIFIED()`, in the case of `MRB_NO_BOXING`, `ht_ea()` or
- * `ht_ea_capa()` for AR may read uninitialized area (#5332). Therefore, do
- * not use those macros for AR in `MRB_NO_BOXING` (but in the case of
- * `MRB_64BIT`, `ht_ea_capa()` is the same as `ar_ea_capa()`, so use it).
+ * `H_CHECK_MODIFIED()` compares `ht_ea()` and `ht_ea_capa()` for a hash of
+ * either kind: with word boxing they read initialized fields of an AR hash
+ * too (#5332 was about MRB_NO_BOXING, which the engine does not build).
  */
-#ifdef MRB_NO_BOXING
-#define H_CHECK_MODIFIED_USE_HT_EA_FOR_AR FALSE
-#ifdef MRB_64BIT
-#define H_CHECK_MODIFIED_USE_HT_EA_CAPA_FOR_AR TRUE
-#else
-#define H_CHECK_MODIFIED_USE_HT_EA_CAPA_FOR_AR FALSE
-#endif /* MRB_64BIT */
-#else
-#define H_CHECK_MODIFIED_USE_HT_EA_FOR_AR TRUE
-#define H_CHECK_MODIFIED_USE_HT_EA_CAPA_FOR_AR TRUE
 /*
  * `H_CHECK_MODIFIED` raises an exception when a dangerous modification is
  * made to `h` by executing `code`.
@@ -239,14 +228,13 @@ HT_ASSERT_SAFE_READ(ea);
 HT_ASSERT_SAFE_READ(ea_capa);
 #endif
 #undef HT_ASSERT_SAFE_READ
-#endif /* MRB_NO_BOXING */
 
 /*
  * `H_CHECK_MODIFIED` raises an exception when a dangerous modification is
  * made to `h` by executing code block.
  */
 #define H_CHECK_MODIFIED(mrb, h)                                                                   \
-    for (struct h_check_modified h_checker__ = h_check_modified_init(mrb, h); h_checker__.tbl;     \
+    for (struct h_check_modified h_checker__ = h_check_modified_init(h); h_checker__.tbl;          \
          h_check_modified_validate(mrb, &h_checker__, h), h_checker__.tbl = NULL)
 
 #define U32(v) ((uint32_t)(v))
@@ -267,7 +255,7 @@ static uint32_t next_power2(uint32_t v)
 {
     mrb_assert(v != 0);
 #ifdef __GNUC__
-    return U32(1) << ((sizeof(unsigned) * CHAR_BIT) - __builtin_clz(v));
+    return U32(1) << (U32(sizeof(unsigned) * CHAR_BIT) - U32(__builtin_clz(v)));
 #else
     v |= v >> 1;
     v |= v >> 2;
@@ -289,15 +277,15 @@ struct h_check_modified
 
 #define H_CHECK_MODIFIED_FLAGS_MASK (MRB_HASH_HT | MRB_HASH_IB_BIT_MASK | MRB_HASH_AR_EA_CAPA_MASK)
 
-static struct h_check_modified h_check_modified_init(mrb_state *mrb, struct RHash *h)
+static struct h_check_modified h_check_modified_init(struct RHash *h)
 {
     mrb_assert(h->hsh.ht);
 
     struct h_check_modified checker;
     checker.flags = h->flags & H_CHECK_MODIFIED_FLAGS_MASK;
     checker.tbl = h->hsh.ht;
-    checker.ht_ea_capa = (H_CHECK_MODIFIED_USE_HT_EA_CAPA_FOR_AR || h_ht_p(h)) ? ht_ea_capa(h) : 0;
-    checker.ht_ea = (H_CHECK_MODIFIED_USE_HT_EA_FOR_AR || h_ht_p(h)) ? ht_ea(h) : NULL;
+    checker.ht_ea_capa = ht_ea_capa(h);
+    checker.ht_ea = ht_ea(h);
     return checker;
 }
 
@@ -305,9 +293,7 @@ static void h_check_modified_validate(mrb_state *mrb, struct h_check_modified *c
                                       struct RHash *h)
 {
     if (checker->flags != (h->flags & H_CHECK_MODIFIED_FLAGS_MASK) || checker->tbl != h->hsh.ht ||
-        ((H_CHECK_MODIFIED_USE_HT_EA_CAPA_FOR_AR || h_ht_p(h)) &&
-         checker->ht_ea_capa != ht_ea_capa(h)) ||
-        ((H_CHECK_MODIFIED_USE_HT_EA_FOR_AR || h_ht_p(h)) && checker->ht_ea != ht_ea(h)))
+        checker->ht_ea_capa != ht_ea_capa(h) || checker->ht_ea != ht_ea(h))
     {
         mrb_raise(mrb, E_RUNTIME_ERROR, "hash modified");
     }
@@ -317,7 +303,7 @@ static uint32_t obj_hash_code(mrb_state *mrb, mrb_value key, struct RHash *h)
 {
     enum mrb_vtype tt = mrb_type(key);
     uint32_t hash_code;
-    mrb_value hash_code_obj;
+    mrb_value hash_code_obj = mrb_nil_value();
     switch (tt)
     {
     case MRB_TT_STRING:
@@ -334,12 +320,34 @@ static uint32_t obj_hash_code(mrb_state *mrb, mrb_value key, struct RHash *h)
             hash_code = U32(mrb_fixnum(key));
             break;
         }
-#ifndef MRB_NO_FLOAT
         /* fall through */
     case MRB_TT_FLOAT:
-#endif
         hash_code = U32(mrb_obj_id(key));
         break;
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         H_CHECK_MODIFIED(mrb, h)
         {
@@ -354,7 +362,7 @@ static uint32_t obj_hash_code(mrb_state *mrb, mrb_value key, struct RHash *h)
 
 static mrb_bool obj_eql(mrb_state *mrb, mrb_value a, mrb_value b, struct RHash *h)
 {
-    mrb_bool eql;
+    mrb_bool eql = FALSE;
 
     switch (mrb_type(a))
     {
@@ -363,21 +371,51 @@ static mrb_bool obj_eql(mrb_state *mrb, mrb_value a, mrb_value b, struct RHash *
 
     case MRB_TT_SYMBOL:
         if (!mrb_symbol_p(b))
+        {
             return FALSE;
+        }
         return mrb_symbol(a) == mrb_symbol(b);
 
     case MRB_TT_INTEGER:
         if (!mrb_integer_p(b))
+        {
             return FALSE;
+        }
         return mrb_integer(a) == mrb_integer(b);
 
-#ifndef MRB_NO_FLOAT
     case MRB_TT_FLOAT:
         if (!mrb_float_p(b))
+        {
             return FALSE;
+        }
         return mrb_float(a) == mrb_float(b);
-#endif
 
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         H_CHECK_MODIFIED(mrb, h)
         {
@@ -420,7 +458,9 @@ static uint32_t ea_next_capa_for(uint32_t size, uint32_t max_capa)
          */
         size_t capa = (size_t)size * EA_INCREASE_RATIO, inc = capa - size;
         if (EA_MAX_INCREASE < inc)
+        {
             capa = size + EA_MAX_INCREASE;
+        }
         return capa <= max_capa ? U32(capa) : max_capa;
     }
 }
@@ -436,9 +476,13 @@ static void ea_compress(hash_entry *ea, uint32_t n_used)
     EA_EACH_USED(ea, n_used, r_entry)
     {
         if (entry_deleted_p(r_entry))
+        {
             continue;
+        }
         if (r_entry != w_entry)
+        {
             *w_entry = *r_entry;
+        }
         w_entry++;
     }
 }
@@ -467,7 +511,9 @@ static hash_entry *ea_get_by_key(mrb_state *mrb, hash_entry *ea, uint32_t size, 
     EA_EACH(ea, size, entry)
     {
         if (obj_eql(mrb, key, entry->key, h))
+        {
             return entry;
+        }
     }
     return NULL;
 }
@@ -519,7 +565,9 @@ static mrb_bool ar_get(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_value
     EA_EACH(ar_ea(h), ar_size(h), entry)
     {
         if (!obj_eql(mrb, key, entry->key, h))
+        {
             continue;
+        }
         *valp = entry->val;
         return TRUE;
     }
@@ -568,7 +616,9 @@ static mrb_bool ar_delete(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_va
 {
     hash_entry *entry = ea_get_by_key(mrb, ar_ea(h), ar_size(h), key, h);
     if (!entry)
+    {
         return FALSE;
+    }
     *valp = entry->val;
     entry_delete(entry);
     ar_dec_size(h);
@@ -577,15 +627,17 @@ static mrb_bool ar_delete(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_va
 
 static void ar_shift(mrb_state *mrb, struct RHash *h, mrb_value *keyp, mrb_value *valp)
 {
+    (void)mrb;
     uint32_t size = ar_size(h);
-    EA_EACH(ar_ea(h), size, entry)
+    if (size == 0)
     {
-        *keyp = entry->key;
-        *valp = entry->val;
-        entry_delete(entry);
-        ar_set_size(h, --size);
         return;
     }
+    hash_entry *entry = entry_skip_deleted(ar_ea(h));
+    *keyp = entry->key;
+    *valp = entry->val;
+    entry_delete(entry);
+    ar_set_size(h, --size);
 }
 
 static void ar_rehash(mrb_state *mrb, struct RHash *h)
@@ -700,13 +752,17 @@ static void ib_it_next(index_buckets_iter *it)
 static mrb_bool ib_it_find_by_key(mrb_state *mrb, index_buckets_iter *it, mrb_value key)
 {
     if (!it->h)
+    {
         return FALSE;
+    }
 
     for (;;)
     {
         ib_it_next(it);
         if (ib_it_empty_p(it))
+        {
             return FALSE;
+        }
         if (!ib_it_deleted_p(it) && obj_eql(mrb, key, ib_it_entry(it)->key, it->h))
         {
             return TRUE;
@@ -771,7 +827,9 @@ static uint32_t ib_bit_for(uint32_t size)
 {
     uint32_t capa = next_power2(size);
     if (capa != IB_MAX_CAPA && ib_upper_bound_for(capa) < size)
+    {
         capa *= 2;
+    }
     return ib_capa_to_bit(capa);
 }
 
@@ -793,7 +851,9 @@ static void ib_init(mrb_state *mrb, struct RHash *h, uint32_t ib_bit, size_t ib_
         IB_CYCLE_BY_KEY(mrb, h, entry->key, it)
         {
             if (!ib_it_empty_p(it))
+            {
                 continue;
+            }
             ib_it_set(it, U32(entry - ea));
             break;
         }
@@ -849,7 +909,8 @@ static void ht_to_ar(mrb_state *mrb, struct RHash *h)
 
 static mrb_bool ht_get(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_value *valp)
 {
-    IB_FIND_BY_KEY(mrb, h, key, it)
+    index_buckets_iter it[1] = {ib_it_init(mrb, h, key)};
+    if (ib_it_find_by_key(mrb, it, key))
     {
         *valp = ib_it_entry(it)->val;
         return TRUE;
@@ -870,13 +931,17 @@ static void ht_set(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_value val
     if (ib_upper_bound_for(ib_capa) <= size)
     {
         if (size != ht_ea_n_used(h))
+        {
             ea_compress(ht_ea(h), ht_ea_n_used(h));
+        }
         ht_init(mrb, h, size, ht_ea(h), ht_ea_capa(h), h_ht(h), ++ib_bit_width);
     }
     else if (size != ht_ea_n_used(h))
     {
         if (ib_capa - EA_N_RESERVED_INDICES <= ht_ea_n_used(h))
+        {
             goto compress;
+        }
         if (ht_ea_capa(h) == ht_ea_n_used(h))
         {
             if (size <= AR_MAX_SIZE)
@@ -900,7 +965,9 @@ static void ht_set(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_value val
         if (ib_it_active_p(it))
         {
             if (!obj_eql(mrb, key, ib_it_entry(it)->key, h))
+            {
                 continue;
+            }
             ib_it_entry(it)->val = val;
         }
         else if (ib_it_deleted_p(it))
@@ -916,7 +983,9 @@ static void ht_set(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_value val
                 mrb_raise(mrb, E_ARGUMENT_ERROR, "hash too big");
             }
             if (ea_n_used == ht_ea_capa(h))
+            {
                 ht_adjust_ea(mrb, h, ea_n_used, EA_MAX_CAPA);
+            }
             ib_it_set(it, ea_n_used);
             ea_set(ht_ea(h), ea_n_used, key, val);
             ht_inc_size(h);
@@ -928,7 +997,8 @@ static void ht_set(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_value val
 
 static mrb_bool ht_delete(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_value *valp)
 {
-    IB_FIND_BY_KEY(mrb, h, key, it)
+    index_buckets_iter it[1] = {ib_it_init(mrb, h, key)};
+    if (ib_it_find_by_key(mrb, it, key))
     {
         hash_entry *entry = ib_it_entry(it);
         *valp = entry->val;
@@ -948,7 +1018,9 @@ static void ht_shift(mrb_state *mrb, struct RHash *h, mrb_value *keyp, mrb_value
         IB_CYCLE_BY_KEY(mrb, h, entry->key, it)
         {
             if (ib_it_get(it) != U32(entry - ea))
+            {
                 continue;
+            }
             *keyp = entry->key;
             *valp = entry->val;
             ib_it_delete(it);
@@ -981,7 +1053,9 @@ static void ht_rehash(mrb_state *mrb, struct RHash *h)
             if (ib_it_active_p(it))
             {
                 if (!obj_eql(mrb, r_entry->key, ib_it_entry(it)->key, h))
+                {
                     continue;
+                }
                 ib_it_entry(it)->val = r_entry->val;
                 ht_set_size(h, --size);
                 entry_delete(r_entry);
@@ -1132,23 +1206,28 @@ MRB_API void mrb_hash_foreach(mrb_state *mrb, struct RHash *h, mrb_hash_foreach_
 {
     H_EACH(h, entry)
     {
-        int n;
+        int n = 0;
         H_CHECK_MODIFIED(mrb, h)
         {
             n = func(mrb, entry->key, entry->val, data);
         }
         if (n != 0)
+        {
             return;
+        }
     }
 }
 
 mrb_value mrb_hash_first_key(mrb_state *mrb, mrb_value h)
 {
-    H_EACH(mrb_hash_ptr(h), entry)
+    (void)mrb;
+    struct RHash *hash = mrb_hash_ptr(h);
+    if (h_size(hash) == 0)
     {
-        return entry->key;
+        return mrb_nil_value();
     }
-    return mrb_nil_value();
+    hash_entry *entry = entry_skip_deleted(h_ar_p(hash) ? ar_ea(hash) : ht_ea(hash));
+    return entry->key;
 }
 
 MRB_API mrb_value mrb_hash_new(mrb_state *mrb)
@@ -1166,7 +1245,6 @@ MRB_API mrb_value mrb_hash_new_capa(mrb_state *mrb, mrb_int capa)
     if (capa < 0 || EA_MAX_CAPA < capa)
     {
         mrb_raise(mrb, E_ARGUMENT_ERROR, "hash too big");
-        return mrb_nil_value(); /* not reached */
     }
     else if (capa == 0)
     {
@@ -1215,7 +1293,6 @@ static mrb_value hash_default(mrb_state *mrb, mrb_value hash, mrb_value key)
 static void hash_replace(mrb_state *mrb, mrb_value self, mrb_value orig)
 {
     struct RHash *h = mrb_hash_ptr(self), *orig_h = mrb_hash_ptr(orig);
-    uint32_t mask = MRB_HASH_DEFAULT | MRB_HASH_PROC_DEFAULT;
     mrb_sym name;
     h_replace(mrb, h, orig_h);
     name = MRB_SYM(ifnone);
@@ -1227,8 +1304,8 @@ static void hash_replace(mrb_state *mrb, mrb_value self, mrb_value orig)
     {
         mrb_iv_remove(mrb, self, name);
     }
-    h->flags &= ~mask;
-    h->flags |= orig_h->flags & mask;
+    h->flags &= MRB_FLAGS_EXCEPT(MRB_HASH_DEFAULT | MRB_HASH_PROC_DEFAULT);
+    h->flags |= orig_h->flags & (MRB_HASH_DEFAULT | MRB_HASH_PROC_DEFAULT);
 }
 
 static mrb_value mrb_hash_init_copy(mrb_state *mrb, mrb_value self)
@@ -1237,7 +1314,9 @@ static mrb_value mrb_hash_init_copy(mrb_state *mrb, mrb_value self)
     mrb_get_args(mrb, "H", &orig);
     hash_modify(mrb, self);
     if (mrb_hash_ptr(self) != mrb_hash_ptr(orig))
+    {
         hash_replace(mrb, self, orig);
+    }
     return self;
 }
 
@@ -1294,12 +1373,14 @@ static void hash_set_default_proc(mrb_state *mrb, mrb_value hash, mrb_value proc
     struct RProc *p = mrb_proc_ptr(proc);
     if (MRB_PROC_STRICT_P(p))
     {
-        int n = mrb_proc_arity(p);
+        mrb_int n = mrb_proc_arity(p);
         if (n != 2 && (n >= 0 || n < -3))
         {
             if (n < 0)
+            {
                 n = -n - 1;
-            mrb_raisef(mrb, E_TYPE_ERROR, "default_proc takes two arguments (2 for %d)", n);
+            }
+            mrb_raisef(mrb, E_TYPE_ERROR, "default_proc takes two arguments (2 for %i)", n);
         }
     }
     mrb_iv_set(mrb, hash, MRB_SYM(ifnone), proc);
@@ -1422,7 +1503,9 @@ static mrb_value mrb_hash_default(mrb_state *mrb, mrb_value hash)
         if (MRB_RHASH_PROCDEFAULT_P(hash))
         {
             if (!given)
+            {
                 return mrb_nil_value();
+            }
             return mrb_funcall_id(mrb, RHASH_PROCDEFAULT(hash), MRB_SYM(call), 2, hash, key);
         }
         else
@@ -1460,14 +1543,14 @@ static mrb_value mrb_hash_set_default(mrb_state *mrb, mrb_value hash)
 
     hash_modify(mrb, hash);
     mrb_iv_set(mrb, hash, MRB_SYM(ifnone), ifnone);
-    RHASH(hash)->flags &= ~MRB_HASH_PROC_DEFAULT;
+    RHASH(hash)->flags &= MRB_FLAGS_EXCEPT(MRB_HASH_PROC_DEFAULT);
     if (!mrb_nil_p(ifnone))
     {
         RHASH(hash)->flags |= MRB_HASH_DEFAULT;
     }
     else
     {
-        RHASH(hash)->flags &= ~MRB_HASH_DEFAULT;
+        RHASH(hash)->flags &= MRB_FLAGS_EXCEPT(MRB_HASH_DEFAULT);
     }
     return ifnone;
 }
@@ -1525,8 +1608,8 @@ static mrb_value mrb_hash_set_default_proc(mrb_state *mrb, mrb_value hash)
     }
     else
     {
-        RHASH(hash)->flags &= ~MRB_HASH_DEFAULT;
-        RHASH(hash)->flags &= ~MRB_HASH_PROC_DEFAULT;
+        RHASH(hash)->flags &= MRB_FLAGS_EXCEPT(MRB_HASH_DEFAULT);
+        RHASH(hash)->flags &= MRB_FLAGS_EXCEPT(MRB_HASH_PROC_DEFAULT);
     }
     return ifnone;
 }
@@ -1642,6 +1725,7 @@ static mrb_value mrb_hash_aset(mrb_state *mrb, mrb_value self)
 
 MRB_API mrb_int mrb_hash_size(mrb_state *mrb, mrb_value hash)
 {
+    (void)mrb;
     return (mrb_int)h_size(mrb_hash_ptr(hash));
 }
 
@@ -1667,6 +1751,7 @@ static mrb_value mrb_hash_size_m(mrb_state *mrb, mrb_value self)
 
 MRB_API mrb_bool mrb_hash_empty_p(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     return h_size(mrb_hash_ptr(self)) == 0;
 }
 
@@ -1791,7 +1876,9 @@ static mrb_value mrb_hash_has_value(mrb_state *mrb, mrb_value hash)
         H_CHECK_MODIFIED(mrb, h)
         {
             if (mrb_equal(mrb, val, entry->val))
+            {
                 return mrb_true_value();
+            }
         }
     }
     return mrb_false_value();
@@ -1807,9 +1894,13 @@ MRB_API void mrb_hash_merge(mrb_state *mrb, mrb_value hash1, mrb_value hash2)
     h2 = mrb_hash_ptr(hash2);
 
     if (h1 == h2)
+    {
         return;
+    }
     if (h_size(h2) == 0)
+    {
         return;
+    }
     H_EACH(h2, entry)
     {
         H_CHECK_MODIFIED(mrb, h2)
@@ -1878,7 +1969,9 @@ static mrb_value mrb_hash_compact(mrb_state *mrb, mrb_value hash)
         }
     }
     if (dec == 0)
+    {
         return mrb_nil_value();
+    }
     size -= dec;
     if (ht_p)
     {
@@ -1914,7 +2007,9 @@ static mrb_value mrb_hash_to_s(mrb_state *mrb, mrb_value self)
     H_EACH(h, entry)
     {
         if (i++ > 0)
+        {
             mrb_str_cat_lit(mrb, ret, ", ");
+        }
         if (mrb_symbol_p(entry->key))
         {
             mrb_str_cat_str(mrb, ret, mrb_obj_as_string(mrb, entry->key));
@@ -1949,6 +2044,7 @@ static mrb_value mrb_hash_to_s(mrb_state *mrb, mrb_value self)
  */
 static mrb_value mrb_hash_to_hash(mrb_state *mrb, mrb_value self)
 {
+    (void)mrb;
     return self;
 }
 

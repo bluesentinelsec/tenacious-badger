@@ -21,8 +21,8 @@ enum mrb_insn
 #define OP_L_BLOCK OP_L_CAPTURE
 
 #define PEEK_B(pc) (*(pc))
-#define PEEK_S(pc) ((pc)[0] << 8 | (pc)[1])
-#define PEEK_W(pc) ((pc)[0] << 16 | (pc)[1] << 8 | (pc)[2])
+#define PEEK_S(pc) ((uint16_t)((pc)[0] << 8 | (pc)[1]))
+#define PEEK_W(pc) ((uint32_t)(pc)[0] << 16 | (uint32_t)(pc)[1] << 8 | (uint32_t)(pc)[2])
 
 #define READ_B() PEEK_B(pc++)
 #define READ_S() (pc += 2, PEEK_S(pc - 2))

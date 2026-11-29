@@ -4,6 +4,7 @@
 ** See Copyright Notice in mruby.h
 */
 
+#include <badger/str.h>
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
@@ -22,7 +23,7 @@
 #define METHOD_MID(m) MT_KEY_SYM((m).flags)
 
 union mt_ptr {
-    const struct RProc *proc;
+    struct RProc *proc;
     mrb_func_t func;
 };
 
@@ -77,11 +78,14 @@ static void mt_rehash(mrb_state *mrb, mt_tbl *t)
     int new_alloc = old_alloc > 0 ? old_alloc << 1 : 8;
     union mt_ptr *old_ptr = t->ptr;
 
-    t->ptr = (union mt_ptr *)mrb_calloc(mrb, sizeof(union mt_ptr) + sizeof(mrb_sym), new_alloc);
+    t->ptr =
+        (union mt_ptr *)mrb_calloc(mrb, sizeof(union mt_ptr) + sizeof(mrb_sym), (size_t)new_alloc);
     t->alloc = new_alloc;
     t->size = 0;
     if (old_alloc == 0)
+    {
         return;
+    }
 
     mrb_sym *keys = (mrb_sym *)&old_ptr[old_alloc];
     union mt_ptr *vals = old_ptr;
@@ -110,8 +114,8 @@ static void mt_put(mrb_state *mrb, mt_tbl *t, mrb_sym sym, mrb_sym flags, union 
 
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
     union mt_ptr *vals = t->ptr;
-    int hash = mrb_int_hash_func(mrb, sym);
-    start = pos = hash & (t->alloc - 1);
+    uint32_t hash = mrb_int_hash_func(mrb, sym);
+    start = pos = (int)(hash & (uint32_t)(t->alloc - 1));
     for (;;)
     {
         mrb_sym key = keys[pos];
@@ -142,7 +146,7 @@ static void mt_put(mrb_state *mrb, mt_tbl *t, mrb_sym sym, mrb_sym flags, union 
             }
             /* no room */
             mt_rehash(mrb, t);
-            start = pos = hash & (t->alloc - 1);
+            start = pos = (int)(hash & (uint32_t)(t->alloc - 1));
             keys = (mrb_sym *)&t->ptr[t->alloc];
             vals = t->ptr;
         }
@@ -150,20 +154,26 @@ static void mt_put(mrb_state *mrb, mt_tbl *t, mrb_sym sym, mrb_sym flags, union 
 }
 
 /* Get a value for a symbol from the method table. */
-static mrb_sym mt_get(mrb_state *mrb, mt_tbl *t, mrb_sym sym, union mt_ptr *pp)
+static mrb_sym mt_get(mt_tbl *t, mrb_sym sym, union mt_ptr *pp)
 {
     int pos;
 
     if (t == NULL)
+    {
         return 0;
+    }
     if (t->alloc == 0)
+    {
         return 0;
+    }
     if (t->size == 0)
+    {
         return 0;
+    }
 
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
     union mt_ptr *vals = t->ptr;
-    int hash = mrb_int_hash_func(mrb, sym);
+    uint32_t hash = mrb_int_hash_func(mrb, sym);
 #ifdef MRB_USE_INLINE_METHOD_CACHE
     int cpos = (hash ^ (uintptr_t)t) % MT_INLINE_CACHE_SIZE;
     pos = mt_cache[cpos];
@@ -180,7 +190,7 @@ static mrb_sym mt_get(mrb_state *mrb, mt_tbl *t, mrb_sym sym, union mt_ptr *pp)
         }
     }
 #endif
-    int start = pos = hash & (t->alloc - 1);
+    int start = pos = (int)(hash & (uint32_t)(t->alloc - 1));
     for (;;)
     {
         mrb_sym key = keys[pos];
@@ -208,20 +218,26 @@ static mrb_sym mt_get(mrb_state *mrb, mt_tbl *t, mrb_sym sym, union mt_ptr *pp)
 }
 
 /* Deletes the value for the symbol from the method table. */
-static mrb_bool mt_del(mrb_state *mrb, mt_tbl *t, mrb_sym sym)
+static mrb_bool mt_del(mt_tbl *t, mrb_sym sym)
 {
     int pos, start;
 
     if (t == NULL)
+    {
         return FALSE;
+    }
     if (t->alloc == 0)
+    {
         return FALSE;
+    }
     if (t->size == 0)
+    {
         return FALSE;
+    }
 
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
-    int hash = mrb_int_hash_func(mrb, sym);
-    start = pos = hash & (t->alloc - 1);
+    uint32_t hash = mrb_int_hash_func(mrb, sym);
+    start = pos = (int)(hash & (uint32_t)(t->alloc - 1));
     for (;;)
     {
         mrb_sym key = keys[pos];
@@ -249,11 +265,17 @@ static struct mt_tbl *mt_copy(mrb_state *mrb, mt_tbl *t)
     mt_tbl *t2;
 
     if (t == NULL)
+    {
         return NULL;
+    }
     if (t->alloc == 0)
+    {
         return NULL;
+    }
     if (t->size == 0)
+    {
         return NULL;
+    }
 
     t2 = mt_new(mrb);
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
@@ -275,7 +297,7 @@ static void mt_free(mrb_state *mrb, mt_tbl *t)
     mrb_free(mrb, t);
 }
 
-static inline mrb_method_t create_method_value(mrb_state *mrb, mrb_sym key, union mt_ptr val)
+static inline mrb_method_t create_method_value(mrb_sym key, union mt_ptr val)
 {
     mrb_method_t m = {key, {val.proc}};
     return m;
@@ -286,11 +308,17 @@ MRB_API void mrb_mt_foreach(mrb_state *mrb, struct RClass *c, mrb_mt_foreach_fun
     mt_tbl *t = c->mt;
 
     if (t == NULL)
+    {
         return;
+    }
     if (t->alloc == 0)
+    {
         return;
+    }
     if (t->size == 0)
+    {
         return;
+    }
 
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
     union mt_ptr *vals = t->ptr;
@@ -299,8 +327,10 @@ MRB_API void mrb_mt_foreach(mrb_state *mrb, struct RClass *c, mrb_mt_foreach_fun
         mrb_sym key = keys[i];
         if (MT_KEY_SYM(key))
         {
-            if (fn(mrb, MT_KEY_SYM(key), create_method_value(mrb, key, vals[i]), p) != 0)
+            if (fn(mrb, MT_KEY_SYM(key), create_method_value(key, vals[i]), p) != 0)
+            {
                 return;
+            }
         }
     }
     return;
@@ -311,11 +341,17 @@ size_t mrb_gc_mark_mt(mrb_state *mrb, struct RClass *c)
     mt_tbl *t = c->mt;
 
     if (t == NULL)
+    {
         return 0;
+    }
     if (t->alloc == 0)
+    {
         return 0;
+    }
     if (t->size == 0)
+    {
         return 0;
+    }
 
     mrb_sym *keys = (mrb_sym *)&t->ptr[t->alloc];
     union mt_ptr *vals = t->ptr;
@@ -323,28 +359,35 @@ size_t mrb_gc_mark_mt(mrb_state *mrb, struct RClass *c)
     {
         if (MT_KEY_P(keys[i]) && (keys[i] & MT_FUNC) == 0)
         { /* Proc pointer */
-            const struct RProc *p = vals[i].proc;
+            struct RProc *p = vals[i].proc;
             mrb_gc_mark(mrb, (struct RBasic *)p);
         }
     }
     if (!t)
+    {
         return 0;
+    }
     return (size_t)t->size;
 }
 
 size_t mrb_class_mt_memsize(mrb_state *mrb, struct RClass *c)
 {
+    (void)mrb;
     struct mt_tbl *h = c->mt;
 
     if (!h)
+    {
         return 0;
+    }
     return sizeof(struct mt_tbl) + (size_t)h->size * sizeof(mrb_method_t);
 }
 
 void mrb_gc_free_mt(mrb_state *mrb, struct RClass *c)
 {
     if (c->mt)
+    {
         mt_free(mrb, c->mt);
+    }
 }
 
 void mrb_class_name_class(mrb_state *mrb, struct RClass *outer, struct RClass *c, mrb_sym id)
@@ -353,7 +396,9 @@ void mrb_class_name_class(mrb_state *mrb, struct RClass *outer, struct RClass *c
     mrb_sym nsym = MRB_SYM(__classname__);
 
     if (mrb_obj_iv_defined(mrb, (struct RObject *)c, nsym))
+    {
         return;
+    }
     if (outer == NULL || outer == mrb->object_class)
     {
         name = mrb_symbol_value(id);
@@ -376,7 +421,7 @@ void mrb_class_name_class(mrb_state *mrb, struct RClass *outer, struct RClass *c
             const char *n = mrb_sym_name_len(mrb, id, &len);
 
             mrb_str_cat_lit(mrb, name, "::");
-            mrb_str_cat(mrb, name, n, len);
+            mrb_str_cat(mrb, name, n, (size_t)len);
         }
     }
     mrb_obj_iv_set_force(mrb, (struct RObject *)c, nsym, name);
@@ -384,6 +429,7 @@ void mrb_class_name_class(mrb_state *mrb, struct RClass *outer, struct RClass *c
 
 mrb_bool mrb_const_name_p(mrb_state *mrb, const char *name, mrb_int len)
 {
+    (void)mrb;
     return len > 0 && ISUPPER(name[0]) && mrb_ident_p(name + 1, len - 1);
 }
 
@@ -401,7 +447,9 @@ static void prepare_singleton_class(mrb_state *mrb, struct RBasic *o)
 
     mrb_assert(o->c);
     if (o->c->tt == MRB_TT_SCLASS)
+    {
         return;
+    }
     struct RClass *sc = MRB_OBJ_ALLOC(mrb, MRB_TT_SCLASS, mrb->class_class);
     sc->flags |= MRB_FL_CLASS_IS_INHERITED;
     sc->mt = NULL;
@@ -422,7 +470,9 @@ static void prepare_singleton_class(mrb_state *mrb, struct RBasic *o)
     {
         c = (struct RClass *)o;
         while (c->super->tt == MRB_TT_ICLASS)
+        {
             c = c->super;
+        }
         make_metaclass(mrb, c->super);
         sc->super = c->super->c;
     }
@@ -474,6 +524,33 @@ static mrb_bool class_ptr_p(mrb_value obj)
     case MRB_TT_SCLASS:
     case MRB_TT_MODULE:
         return TRUE;
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_FLOAT:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         return FALSE;
     }
@@ -600,7 +677,9 @@ static void mrb_class_inherited(mrb_state *mrb, struct RClass *super, struct RCl
 {
 
     if (!super)
+    {
         super = mrb->object_class;
+    }
     super->flags |= MRB_FL_CLASS_IS_INHERITED;
 
     mrb_value s = mrb_obj_value(super);
@@ -660,7 +739,9 @@ MRB_API mrb_bool mrb_class_defined(mrb_state *mrb, const char *name)
 {
     mrb_sym sym = mrb_intern_check_cstr(mrb, name);
     if (!sym)
+    {
         return FALSE;
+    }
     return mrb_const_defined(mrb, mrb_obj_value(mrb->object_class), sym);
 }
 
@@ -673,7 +754,9 @@ MRB_API mrb_bool mrb_class_defined_under(mrb_state *mrb, struct RClass *outer, c
 {
     mrb_sym sym = mrb_intern_check_cstr(mrb, name);
     if (!sym)
+    {
         return FALSE;
+    }
     return mrb_const_defined_at(mrb, mrb_obj_value(outer), sym);
 }
 
@@ -715,11 +798,11 @@ MRB_API struct RClass *mrb_exc_get_id(mrb_state *mrb, mrb_sym name)
     for (struct RClass *e = exc; e; e = e->super)
     {
         if (e == E_EXCEPTION)
+        {
             return exc;
+        }
     }
     mrb_raise(mrb, E_EXCEPTION, "non-exception raised");
-    /* not reached */
-    return NULL;
 }
 
 MRB_API struct RClass *mrb_module_get_under(mrb_state *mrb, struct RClass *outer, const char *name)
@@ -763,11 +846,6 @@ MRB_API struct RClass *mrb_define_class_under_id(mrb_state *mrb, struct RClass *
 {
     struct RClass *c;
 
-#if 0
-  if (!super) {
-    mrb_warn(mrb, "no super class for '%C::%n', Object assumed", outer, id);
-  }
-#endif
     c = define_class(mrb, name, super, outer);
     setup_class(mrb, outer, c, name);
     return c;
@@ -783,11 +861,13 @@ static mrb_callinfo *find_visibility_ci(mrb_state *mrb, const struct RClass *c, 
 {
     mrb_callinfo *ci = mrb->c->ci - n;
     const mrb_callinfo *cibase = mrb->c->cibase;
-    const struct RProc *p = ci->proc;
+    struct RProc *p = ci->proc;
 
     mrb_assert(p != NULL);
     if (c == NULL)
+    {
         c = mrb_vm_ci_target_class(ci);
+    }
     while (p->upper && cibase < ci)
     {
         p = p->upper;
@@ -827,7 +907,9 @@ MRB_API void mrb_define_method_raw(mrb_state *mrb, struct RClass *c, mrb_sym mid
         mrb_check_frozen(mrb, c);
     }
     if (!h)
+    {
         h = c->mt = mt_new(mrb);
+    }
     if (MRB_METHOD_PROC_P(m))
     {
         struct RProc *p = (struct RProc *)MRB_METHOD_PROC(m);
@@ -857,7 +939,7 @@ MRB_API void mrb_define_method_raw(mrb_state *mrb, struct RClass *c, mrb_sym mid
         ptr.func = MRB_METHOD_FUNC(m);
     }
 
-    int flags = MT_KEY_FLG(m.flags);
+    uint32_t flags = MT_KEY_FLG(m.flags);
     if (mid == MRB_SYM(initialize))
     {
         MRB_SET_VISIBILITY(flags, MT_PRIVATE);
@@ -925,6 +1007,7 @@ MRB_API void mrb_notimplement(mrb_state *mrb)
 /* a function to be replacement of unimplemented method */
 MRB_API mrb_value mrb_notimplement_m(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_notimplement(mrb);
     /* not reached */
     return mrb_nil_value();
@@ -984,7 +1067,9 @@ MRB_API mrb_value mrb_get_arg1(mrb_state *mrb)
     {
         mrb_int n = ci->n;
         if (n == 15)
+        {
             n = 1;
+        }
         return ci->stack[n + 1]; /* kwhash next to positional arguments */
     }
     if (argc != 1)
@@ -1031,7 +1116,9 @@ static mrb_int get_args_v(mrb_state *mrb, mrb_args_format format, void **ptr, va
             opt_skip = FALSE;
             argc_max = -1;
             if (!reqkarg)
-                reqkarg = strchr(fmt, ':') ? TRUE : FALSE;
+            {
+                reqkarg = tb_str_find_char(fmt, 0, TB_STR_END, ':') != TB_STR_NOT_FOUND;
+            }
             goto check_exit;
         case '!':
         case '+':
@@ -1042,11 +1129,15 @@ static mrb_int get_args_v(mrb_state *mrb, mrb_args_format format, void **ptr, va
         case '&':
         case '?':
             if (opt)
+            {
                 opt_skip = FALSE;
+            }
             break;
         default:
             if (!opt)
+            {
                 argc_min++;
+            }
             argc_max++;
             break;
         }
@@ -1112,12 +1203,16 @@ check_exit:
             {
             case '!':
                 if (altmode)
+                {
                     goto modifier_exit; /* not accept for multiple '!' */
+                }
                 altmode = TRUE;
                 break;
             case '+':
                 if (needmodify)
+                {
                     goto modifier_exit; /* not accept for multiple '+' */
+                }
                 needmodify = TRUE;
                 break;
             default:
@@ -1221,7 +1316,9 @@ check_exit:
             ps = GET_ARG(const char **);
             pl = GET_ARG(mrb_int *);
             if (needmodify)
+            {
                 goto bad_needmodify;
+            }
             if (pickarg)
             {
                 if (altmode && mrb_nil_p(*pickarg))
@@ -1243,7 +1340,9 @@ check_exit:
 
             ps = GET_ARG(const char **);
             if (needmodify)
+            {
                 goto bad_needmodify;
+            }
             if (pickarg)
             {
                 if (altmode && mrb_nil_p(*pickarg))
@@ -1266,7 +1365,9 @@ check_exit:
             pb = GET_ARG(const mrb_value **);
             pl = GET_ARG(mrb_int *);
             if (needmodify)
+            {
                 goto bad_needmodify;
+            }
             if (pickarg)
             {
                 if (altmode && mrb_nil_p(*pickarg))
@@ -1284,7 +1385,6 @@ check_exit:
             }
         }
         break;
-#ifndef MRB_NO_FLOAT
         case 'f': {
             mrb_float *p;
 
@@ -1295,7 +1395,6 @@ check_exit:
             }
         }
         break;
-#endif
         case 'i': {
             mrb_int *p;
 
@@ -1359,7 +1458,9 @@ check_exit:
         break;
         case '|':
             if (opt_skip && i == argc)
+            {
                 goto finish;
+            }
             opt = TRUE;
             break;
         case '?': {
@@ -1594,16 +1695,24 @@ static int include_module_at(mrb_state *mrb, struct RClass *c, struct RClass *in
         int superclass_seen = FALSE;
 
         if (c == ins_pos)
+        {
             original_seen = TRUE;
+        }
         if (m->flags & MRB_FL_CLASS_IS_PREPENDED)
+        {
             goto skip;
+        }
         if (klass_mt && klass_mt == m->mt)
+        {
             return -1;
+        }
 
         while (p)
         {
             if (c == p)
+            {
                 original_seen = TRUE;
+            }
             if (p->tt == MRB_TT_ICLASS)
             {
                 if (p->mt == m->mt)
@@ -1618,7 +1727,9 @@ static int include_module_at(mrb_state *mrb, struct RClass *c, struct RClass *in
             else if (p->tt == MRB_TT_CLASS)
             {
                 if (!search_super)
+                {
                     break;
+                }
                 superclass_seen = TRUE;
             }
             p = p->super;
@@ -1676,13 +1787,17 @@ static int fix_prepend_module(mrb_state *mrb, struct RBasic *obj, void *data)
         while (p)
         {
             if (c == m[0])
+            {
                 break;
+            }
             if (p == m[0]->super->c)
             {
                 ins_pos = c;
             }
             if (p->tt == MRB_TT_CLASS)
+            {
                 break;
+            }
             if (p->c == m[0])
             {
                 include_module_at(mrb, ins_pos, ins_pos, m[1], 0);
@@ -1775,7 +1890,9 @@ static mrb_value mrb_mod_include_p(mrb_state *mrb, mrb_value mod)
         if (c->tt == MRB_TT_ICLASS)
         {
             if (c->c == mrb_class_ptr(mod2))
+            {
                 return mrb_true_value();
+            }
         }
         c = c->super;
     }
@@ -1836,7 +1953,7 @@ static void mrb_mod_visibility(mrb_state *mrb, mrb_value mod, int vis)
     if (argc == 0)
     {
         mrb_callinfo *ci = find_visibility_ci(mrb, NULL, 1);
-        ci->vis = vis;
+        ci->vis = (uint8_t)vis; /* asserted above to be within MT_VMASK */
     }
     else
     {
@@ -1909,23 +2026,49 @@ MRB_API struct RClass *mrb_singleton_class_ptr(mrb_state *mrb, mrb_value v)
     {
     case MRB_TT_FALSE:
         if (mrb_nil_p(v))
+        {
             return mrb->nil_class;
+        }
         return mrb->false_class;
     case MRB_TT_TRUE:
         return mrb->true_class;
     case MRB_TT_CPTR:
     case MRB_TT_SYMBOL:
     case MRB_TT_INTEGER:
-#ifndef MRB_NO_FLOAT
     case MRB_TT_FLOAT:
-#endif
         return NULL;
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         break;
     }
     obj = mrb_basic_ptr(v);
     if (obj->c == NULL)
+    {
         return NULL;
+    }
     prepare_singleton_class(mrb, obj);
     return obj->c;
 }
@@ -2000,7 +2143,9 @@ void mrb_mc_clear_by_class(mrb_state *mrb, struct RClass *c)
     for (int i = 0; i < MRB_METHOD_CACHE_SIZE; mc++, i++)
     {
         if (mc->c == c || mc->c0 == c)
+        {
             mc->c = NULL;
+        }
     }
 }
 
@@ -2011,7 +2156,9 @@ static void mc_clear_by_id(mrb_state *mrb, mrb_sym id)
     for (int i = 0; i < MRB_METHOD_CACHE_SIZE; mc++, i++)
     {
         if (METHOD_MID(mc->m) == id)
+        {
             mc->c = NULL;
+        }
     }
 }
 #endif // MRB_NO_METHOD_CACHE
@@ -2021,8 +2168,9 @@ mrb_method_t mrb_vm_find_method(mrb_state *mrb, struct RClass *c, struct RClass 
     mrb_method_t m;
 #ifndef MRB_NO_METHOD_CACHE
     struct RClass *oc = c;
-    int h = mrb_int_hash_func(mrb, ((intptr_t)oc) ^ mid) & (MRB_METHOD_CACHE_SIZE - 1);
-    struct mrb_cache_entry *mc = &mrb->cache[h];
+    uint32_t cache_pos =
+        mrb_int_hash_func(mrb, ((uintptr_t)oc) ^ mid) & (MRB_METHOD_CACHE_SIZE - 1);
+    struct mrb_cache_entry *mc = &mrb->cache[cache_pos];
 
     if (mc->c == c && METHOD_MID(mc->m) == mid)
     {
@@ -2038,13 +2186,15 @@ mrb_method_t mrb_vm_find_method(mrb_state *mrb, struct RClass *c, struct RClass 
         if (h)
         {
             union mt_ptr ptr;
-            mrb_sym ret = mt_get(mrb, h, mid, &ptr);
+            mrb_sym ret = mt_get(h, mid, &ptr);
             if (ret)
             {
                 if (ptr.proc == 0)
+                {
                     break;
+                }
                 *cp = c;
-                m = create_method_value(mrb, ret, ptr);
+                m = create_method_value(ret, ptr);
 #ifndef MRB_NO_METHOD_CACHE
                 mc->c = oc;
                 mc->c0 = c;
@@ -2084,9 +2234,9 @@ static mrb_sym prepare_name_common(mrb_state *mrb, mrb_sym sym, const char *pref
     char onstack[ONSTACK_ALLOC_MAX];
     mrb_int sym_len;
     const char *sym_str = mrb_sym_name_len(mrb, sym, &sym_len);
-    size_t prefix_len = prefix ? strlen(prefix) : 0;
-    size_t suffix_len = suffix ? strlen(suffix) : 0;
-    size_t name_len = sym_len + prefix_len + suffix_len;
+    size_t prefix_len = prefix ? tb_str_length(prefix) : 0;
+    size_t suffix_len = suffix ? tb_str_length(suffix) : 0;
+    size_t name_len = (size_t)sym_len + prefix_len + suffix_len;
     char *buf = name_len > sizeof(onstack) ? (char *)mrb_alloca(mrb, name_len) : onstack;
     char *p = buf;
 
@@ -2096,7 +2246,7 @@ static mrb_sym prepare_name_common(mrb_state *mrb, mrb_sym sym, const char *pref
         p += prefix_len;
     }
 
-    memcpy(p, sym_str, sym_len);
+    memcpy(p, sym_str, (size_t)sym_len);
     p += sym_len;
 
     if (suffix_len > 0)
@@ -2189,7 +2339,9 @@ static mrb_value mrb_instance_alloc(mrb_state *mrb, mrb_value cv)
     enum mrb_vtype ttype = MRB_INSTANCE_TT(c);
 
     if (c->tt == MRB_TT_SCLASS)
+    {
         mrb_raise(mrb, E_TYPE_ERROR, "can't create instance of singleton class");
+    }
 
     if (c == mrb->nil_class || c == mrb->false_class)
     {
@@ -2273,6 +2425,7 @@ static mrb_value mrb_class_initialize(mrb_state *mrb, mrb_value obj)
 
 static mrb_value mrb_class_new_class(mrb_state *mrb, mrb_value cv)
 {
+    (void)cv;
     mrb_value super, blk;
     mrb_int n = mrb_get_args(mrb, "|C&", &super, &blk);
 
@@ -2296,6 +2449,7 @@ static mrb_value mrb_class_new_class(mrb_state *mrb, mrb_value cv)
 
 static mrb_value mrb_class_superclass(mrb_state *mrb, mrb_value klass)
 {
+    (void)mrb;
     struct RClass *c = mrb_class_ptr(klass);
 
     c = find_origin(c)->super;
@@ -2304,17 +2458,22 @@ static mrb_value mrb_class_superclass(mrb_state *mrb, mrb_value klass)
         c = find_origin(c)->super;
     }
     if (!c)
+    {
         return mrb_nil_value();
+    }
     return mrb_obj_value(c);
 }
 
 static mrb_value mrb_do_nothing(mrb_state *mrb, mrb_value cv)
 {
+    (void)cv;
+    (void)mrb;
     return mrb_nil_value();
 }
 
 static mrb_value mrb_bob_not(mrb_state *mrb, mrb_value cv)
 {
+    (void)mrb;
     return mrb_bool_value(!mrb_test(cv));
 }
 
@@ -2393,12 +2552,16 @@ MRB_API mrb_value mrb_class_path(mrb_state *mrb, struct RClass *c)
 MRB_API struct RClass *mrb_class_real(struct RClass *cl)
 {
     if (cl == 0)
+    {
         return NULL;
+    }
     while ((cl->tt == MRB_TT_SCLASS) || (cl->tt == MRB_TT_ICLASS))
     {
         cl = cl->super;
         if (cl == 0)
+        {
             return NULL;
+        }
     }
     return cl;
 }
@@ -2406,7 +2569,9 @@ MRB_API struct RClass *mrb_class_real(struct RClass *cl)
 MRB_API const char *mrb_class_name(mrb_state *mrb, struct RClass *c)
 {
     if (c == NULL)
+    {
         return NULL;
+    }
 
     mrb_value name = class_name_str(mrb, c);
     return RSTRING_PTR(name);
@@ -2495,12 +2660,16 @@ MRB_API struct RClass *mrb_obj_class(mrb_state *mrb, mrb_value obj)
 MRB_API void mrb_alias_method(mrb_state *mrb, struct RClass *c, mrb_sym a, mrb_sym b)
 {
     if (a == b)
+    {
         return;
+    }
     mrb_method_t m = mrb_method_search(mrb, c, b);
 
     if (!MRB_METHOD_CFUNC_P(m))
     {
-        const struct RProc *p = MRB_METHOD_PROC(m);
+        struct RProc *p = MRB_METHOD_PROC(m);
+        /* mrb_method_search() raises for an undefined method. */
+        TB_ASSERT(p != NULL);
         if (!MRB_PROC_CFUNC_P(p) && !MRB_PROC_ALIAS_P(p))
         {
             struct RProc *pnew = MRB_OBJ_ALLOC(mrb, MRB_TT_PROC, mrb->proc_class);
@@ -2633,7 +2802,7 @@ MRB_API void mrb_remove_method(mrb_state *mrb, struct RClass *c0, mrb_sym mid)
     MRB_CLASS_ORIGIN(c);
     mt_tbl *h = c->mt;
 
-    if (h && mt_del(mrb, h, mid))
+    if (h && mt_del(h, mid))
     {
         mrb_sym removed;
         mrb_value recv;
@@ -2725,11 +2894,15 @@ static mrb_value mrb_mod_const_get(mrb_state *mrb, mrb_value mod)
     {
         mrb_int end = mrb_str_index_lit(mrb, path, "::", off);
         if (end == -1)
+        {
             end = len;
-        mrb_sym id = mrb_intern(mrb, ptr + off, end - off);
+        }
+        mrb_sym id = mrb_intern(mrb, ptr + off, (size_t)(end - off));
         mod = mrb_const_get_sym(mrb, mod, id);
         if (end == len)
+        {
             off = end;
+        }
         else
         {
             off = end + 2;
@@ -2779,8 +2952,6 @@ mrb_value mrb_const_missing(mrb_state *mrb, mrb_value mod, mrb_sym sym)
     {
         mrb_name_error(mrb, sym, "uninitialized constant %n", sym);
     }
-    /* not reached */
-    return mrb_nil_value();
 }
 
 mrb_value mrb_mod_const_missing(mrb_state *mrb, mrb_value mod)
@@ -2848,7 +3019,7 @@ void mrb_method_added(mrb_state *mrb, struct RClass *c, mrb_sym mid)
     }
 }
 
-mrb_value define_method_m(mrb_state *mrb, struct RClass *c, int vis)
+static mrb_value define_method_m(mrb_state *mrb, struct RClass *c, int vis)
 {
     mrb_sym mid;
     mrb_value proc = mrb_undef_value();
@@ -2863,6 +3034,34 @@ mrb_value define_method_m(mrb_state *mrb, struct RClass *c, int vis)
     case MRB_TT_UNDEF:
         /* ignored */
         break;
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_FREE:
+    case MRB_TT_FLOAT:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_OBJECT:
+    case MRB_TT_CLASS:
+    case MRB_TT_MODULE:
+    case MRB_TT_SCLASS:
+    case MRB_TT_HASH:
+    case MRB_TT_CDATA:
+    case MRB_TT_EXCEPTION:
+    case MRB_TT_ICLASS:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_ISTRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         mrb_raisef(mrb, E_TYPE_ERROR, "wrong argument type %T (expected Proc)", proc);
         break;
@@ -2883,7 +3082,7 @@ mrb_value define_method_m(mrb_state *mrb, struct RClass *c, int vis)
     return mrb_symbol_value(mid);
 }
 
-mrb_value mrb_mod_define_method_m(mrb_state *mrb, struct RClass *c)
+static mrb_value mrb_mod_define_method_m(mrb_state *mrb, struct RClass *c)
 {
     return define_method_m(mrb, c, MT_PUBLIC);
 }
@@ -2895,6 +3094,7 @@ static mrb_value mod_define_method(mrb_state *mrb, mrb_value self)
 
 static mrb_value top_define_method(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     return define_method_m(mrb, mrb->object_class, MT_PRIVATE);
 }
 
@@ -2953,7 +3153,9 @@ static struct RClass *mrb_singleton_class_clone(mrb_state *mrb, mrb_value obj)
     struct RClass *klass = mrb_basic_ptr(obj)->c;
 
     if (klass->tt != MRB_TT_SCLASS)
+    {
         return klass;
+    }
     else
     {
         /* copy singleton(unnamed) class */
@@ -2964,6 +3166,34 @@ static struct RClass *mrb_singleton_class_clone(mrb_state *mrb, mrb_value obj)
         case MRB_TT_CLASS:
         case MRB_TT_SCLASS:
             break;
+        case MRB_TT_FALSE:
+        case MRB_TT_TRUE:
+        case MRB_TT_SYMBOL:
+        case MRB_TT_UNDEF:
+        case MRB_TT_FREE:
+        case MRB_TT_FLOAT:
+        case MRB_TT_INTEGER:
+        case MRB_TT_CPTR:
+        case MRB_TT_OBJECT:
+        case MRB_TT_MODULE:
+        case MRB_TT_HASH:
+        case MRB_TT_CDATA:
+        case MRB_TT_EXCEPTION:
+        case MRB_TT_ICLASS:
+        case MRB_TT_PROC:
+        case MRB_TT_ARRAY:
+        case MRB_TT_STRING:
+        case MRB_TT_RANGE:
+        case MRB_TT_ENV:
+        case MRB_TT_FIBER:
+        case MRB_TT_STRUCT:
+        case MRB_TT_ISTRUCT:
+        case MRB_TT_BREAK:
+        case MRB_TT_COMPLEX:
+        case MRB_TT_RATIONAL:
+        case MRB_TT_BIGINT:
+        case MRB_TT_BACKTRACE:
+        case MRB_TT_MAXDEFINE:
         default:
             clone->c = mrb_singleton_class_clone(mrb, mrb_obj_value(klass));
             break;
@@ -3025,7 +3255,6 @@ static void copy_class(mrb_state *mrb, mrb_value dst, mrb_value src)
 }
 
 /* 15.3.1.3.16 */
-mrb_value mrb_obj_init_copy(mrb_state *mrb, mrb_value self);
 
 static void init_copy(mrb_state *mrb, mrb_value dest, mrb_value obj)
 {
@@ -3051,29 +3280,28 @@ static void init_copy(mrb_state *mrb, mrb_value dest, mrb_value obj)
     case MRB_TT_ISTRUCT:
         mrb_istruct_copy(dest, obj);
         break;
-#if !defined(MRB_NO_FLOAT) && defined(MRB_WORDBOX_NO_FLOAT_TRUNCATE)
-    case MRB_TT_FLOAT: {
-        struct RFloat *f = (struct RFloat *)mrb_obj_ptr(dest);
-        f->f = mrb_float(obj);
-    }
-    break;
-#endif
-#ifdef MRB_USE_BIGINT
-    case MRB_TT_BIGINT:
-        mrb_bint_copy(mrb, dest, obj);
-        break;
-#endif
-#ifdef MRB_USE_RATIONAL
-    case MRB_TT_RATIONAL:
-        mrb_rational_copy(mrb, dest, obj);
-        break;
-#endif
-#ifdef MRB_USE_COMPLEX
-    case MRB_TT_COMPLEX:
-        mrb_complex_copy(mrb, dest, obj);
-        break;
-#endif
 
+    case MRB_TT_FALSE:
+    case MRB_TT_TRUE:
+    case MRB_TT_SYMBOL:
+    case MRB_TT_UNDEF:
+    case MRB_TT_FREE:
+    case MRB_TT_FLOAT:
+    case MRB_TT_INTEGER:
+    case MRB_TT_CPTR:
+    case MRB_TT_PROC:
+    case MRB_TT_ARRAY:
+    case MRB_TT_STRING:
+    case MRB_TT_RANGE:
+    case MRB_TT_ENV:
+    case MRB_TT_FIBER:
+    case MRB_TT_STRUCT:
+    case MRB_TT_BREAK:
+    case MRB_TT_COMPLEX:
+    case MRB_TT_RATIONAL:
+    case MRB_TT_BIGINT:
+    case MRB_TT_BACKTRACE:
+    case MRB_TT_MAXDEFINE:
     default:
         break;
     }
@@ -3169,7 +3397,6 @@ MRB_API mrb_value mrb_obj_dup(mrb_state *mrb, mrb_value obj)
 }
 
 /* implementation of __id__ */
-mrb_value mrb_obj_id_m(mrb_state *mrb, mrb_value self);
 
 mrb_noreturn void mrb_method_missing(mrb_state *mrb, mrb_sym name, mrb_value self, mrb_value args)
 {
@@ -3218,16 +3445,15 @@ mrb_value mrb_obj_missing(mrb_state *mrb, mrb_value mod)
     mrb->c->ci->mid = 0;
     mrb_get_args(mrb, "n*!", &name, &a, &alen);
     mrb_method_missing(mrb, name, mod, mrb_ary_new_from_values(mrb, alen, a));
-    /* not reached */
-    return mrb_nil_value();
 }
 
 static mrb_value inspect_main(mrb_state *mrb, mrb_value mod)
 {
+    (void)mod;
     return mrb_str_new_lit(mrb, "main");
 }
 
-static const mrb_code new_iseq[] = {
+static mrb_code new_iseq[] = {
     OP_ENTER,  0x0, 0x10, 0x3, // OP_ENTER     0:0:1:0:0:1:1
     OP_SSEND,  4,   0,    0,   // OP_SSEND     R4  :allocate  n=0
     OP_MOVE,   0,   4,         // OP_MOVE      R0  R4
@@ -3240,12 +3466,12 @@ static const mrb_code new_iseq[] = {
 
 MRB_PRESYM_DEFINE_VAR_AND_INITER(new_syms, 2, MRB_SYM(allocate), MRB_SYM(initialize))
 
-static const mrb_irep new_irep = {
+static mrb_irep new_irep = {
     4, 6, 0, MRB_IREP_STATIC, new_iseq, NULL, new_syms, NULL, NULL, NULL, sizeof(new_iseq), 0,
     2, 0, 0,
 };
 
-mrb_alignas(8) static const struct RProc new_proc = {
+mrb_alignas(8) static struct RProc new_proc = {
     NULL,        NULL, MRB_TT_PROC, MRB_GC_RED, MRB_OBJ_IS_FROZEN, MRB_PROC_SCOPE | MRB_PROC_STRICT,
     {&new_irep}, NULL, {NULL}};
 

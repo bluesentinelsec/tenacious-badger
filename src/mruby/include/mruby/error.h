@@ -44,12 +44,7 @@ MRB_API mrb_value mrb_exc_new_str(mrb_state *mrb, struct RClass *c, mrb_value st
 MRB_API mrb_noreturn void mrb_no_method_error(mrb_state *mrb, mrb_sym id, mrb_value args,
                                               const char *fmt, ...);
 
-#if defined(MRB_64BIT) || defined(MRB_USE_FLOAT32) || defined(MRB_NAN_BOXING) ||                   \
-    defined(MRB_WORD_BOXING)
 #undef MRB_USE_RBREAK_VALUE_UNION
-#else
-#define MRB_USE_RBREAK_VALUE_UNION 1
-#endif
 
 /*
  *  flags:

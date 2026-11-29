@@ -5,18 +5,22 @@
 */
 
 #include <mruby.h>
+#include <mruby/internal.h>
 #include <mruby/presym.h>
 #include <mruby/proc.h>
 
 /* internal method `__update_hash(oldhash, index, itemhash)` */
 static mrb_value enum_update_hash(mrb_state *mrb, mrb_value self)
 {
+    (void)self;
     mrb_int hash;
     mrb_int index;
     mrb_int hv;
 
     mrb_get_args(mrb, "iii", &hash, &index, &hv);
-    hash ^= ((uint32_t)hv << (index % 16));
+    /* The low 32 bits of the element's hash, rotated into place by its index. */
+    uint32_t shifted = (uint32_t)hv << ((uint32_t)index % 16u);
+    hash ^= (mrb_int)shifted;
 
     return mrb_int_value(mrb, hash);
 }

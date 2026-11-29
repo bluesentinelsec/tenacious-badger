@@ -1,410 +1,267 @@
+/* badger-mrbc: compile Ruby files to mruby bytecode, written as a C array that
+ * the engine library compiles in.
+ *
+ *     badger-mrbc <output.c> <symbol> <file.rb>...
+ *
+ * The files are compiled as one program, in the order given, as mruby's own
+ * mrbc compiles them. The output defines `const uint8_t <symbol>[]`, aligned
+ * as mruby's loader wants it, which mrb_load_irep() runs.
+ *
+ * The build runs it (src/mruby/CMakeLists.txt) to compile mrblib and the gems'
+ * Ruby, so it is built for the machine that builds, from the runtime's sources
+ * and the engine's core and platform modules; it cannot link the engine
+ * library, whose bytecode it makes. */
 #include <mruby.h>
-
-#ifdef MRB_NO_STDIO
-#error mruby-bin-mrbc conflicts 'MRB_NO_STDIO' in your build configuration
-#endif
-
 #include <mruby/compile.h>
 #include <mruby/dump.h>
 #include <mruby/internal.h>
 #include <mruby/proc.h>
+
+#include "badger/fmt.h"
+#include "badger/fs.h"
+#include "badger/memory.h"
+#include "badger/str.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
 
-#define RITEBIN_EXT ".mrb"
-#define C_EXT ".c"
+/* A Ruby source larger than this is not one the engine's runtime carries. */
+#define MRBC_MAX_SOURCE ((size_t)16 << 20)
+/* Bytes written to a line of the array. */
+#define MRBC_BYTES_PER_LINE 16
+/* Characters a byte takes in the array: "0xff,". */
+#define MRBC_CHARACTERS_PER_BYTE 5
+/* The alignment mruby's loader reads bytecode at. */
+#define MRBC_ALIGNMENT 8
 
-struct mrbc_args
+/* The arguments before the files. */
+enum
 {
-    const char *prog;
-    const char *outfile;
-    const char *initname;
-    char **argv;
-    int argc;
-    int idx;
-    mrb_bool dump_struct : 1;
-    mrb_bool check_syntax : 1;
-    mrb_bool verbose : 1;
-    mrb_bool no_ext_ops : 1;
-    mrb_bool no_optimize : 1;
-    uint8_t flags : 2;
+    MRBC_ARGUMENT_OUTPUT = 1,
+    MRBC_ARGUMENT_SYMBOL,
+    MRBC_ARGUMENT_FIRST_FILE,
 };
 
-static void usage(const char *name)
+/* The program's files, read in full, and the one the parser reads next. */
+typedef struct mrbc_sources
 {
-    static const char *const usage_msg[] = {
-        "switches:",
-        "-c           check syntax only",
-        "-o<outfile>  place the output into <outfile>; required for multi-files",
-        "-v           print version number, then turn on verbose mode",
-        "-g           produce debugging information",
-        "-B<symbol>   binary <symbol> output in C language format",
-        "-S           dump C struct (requires -B)",
-        "-s           define <symbol> as static variable",
-        "--remove-lv  remove local variables",
-        "--no-ext-ops prohibit using OP_EXTs",
-        "--no-optimize disable peephole optimization",
-        "--verbose    run at verbose mode",
-        "--version    print the version",
-        "--copyright  print the copyright",
-        NULL};
-    const char *const *p = usage_msg;
+    tb_fs_buffer *buffers;
+    char **names;
+    size_t count;
+    size_t next;
+} mrbc_sources;
 
-    printf("Usage: %s [switches] programfile...\n", name);
-    while (*p)
-        printf("  %s\n", *p++);
-}
-
-static char *get_outfilename(mrb_state *mrb, char *infile, const char *ext)
-{
-    size_t ilen, flen, elen;
-    char *outfile;
-    char *p = NULL;
-
-    ilen = strlen(infile);
-    flen = ilen;
-    if (*ext)
-    {
-        elen = strlen(ext);
-        if ((p = strrchr(infile, '.')))
-        {
-            ilen = p - infile;
-        }
-        flen += elen;
-    }
-    else
-    {
-        flen = ilen;
-    }
-    outfile = (char *)mrb_malloc(mrb, flen + 1);
-    strncpy(outfile, infile, ilen + 1);
-    if (p)
-    {
-        strncpy(outfile + ilen, ext, elen + 1);
-    }
-
-    return outfile;
-}
-
-static int parse_args(mrb_state *mrb, int argc, char **argv, struct mrbc_args *args)
-{
-    static const struct mrbc_args args_zero = {0};
-    int i;
-
-    *args = args_zero;
-    args->argc = argc;
-    args->argv = argv;
-    args->prog = argv[0];
-
-    for (i = 1; i < argc; i++)
-    {
-        if (argv[i][0] == '-')
-        {
-            switch ((argv[i])[1])
-            {
-            case 'o':
-                if (args->outfile)
-                {
-                    fprintf(stderr, "%s: an output file is already specified. (%s)\n", args->prog,
-                            args->outfile);
-                    return -1;
-                }
-                if (argv[i][2] == '\0' && argv[i + 1])
-                {
-                    i++;
-                    args->outfile = get_outfilename(mrb, argv[i], "");
-                }
-                else
-                {
-                    args->outfile = get_outfilename(mrb, argv[i] + 2, "");
-                }
-                break;
-            case 'S':
-                args->dump_struct = TRUE;
-                break;
-            case 'B':
-                if (argv[i][2] == '\0' && argv[i + 1])
-                {
-                    i++;
-                    args->initname = argv[i];
-                }
-                else
-                {
-                    args->initname = argv[i] + 2;
-                }
-                if (*args->initname == '\0')
-                {
-                    fprintf(stderr, "%s: function name is not specified.\n", args->prog);
-                    return -1;
-                }
-                break;
-            case 'c':
-                args->check_syntax = TRUE;
-                break;
-            case 'v':
-                if (!args->verbose)
-                    mrb_show_version(mrb);
-                args->verbose = TRUE;
-                break;
-            case 'g':
-                args->flags |= MRB_DUMP_DEBUG_INFO;
-                break;
-            case 's':
-                args->flags |= MRB_DUMP_STATIC;
-                break;
-            case 'E':
-            case 'e':
-                fprintf(stderr, "%s: -e/-E option no longer needed.\n", args->prog);
-                break;
-            case 'h':
-                return -1;
-            case '-':
-                if (argv[i][1] == '\n')
-                {
-                    return i;
-                }
-                if (strcmp(argv[i] + 2, "version") == 0)
-                {
-                    mrb_show_version(mrb);
-                    exit(EXIT_SUCCESS);
-                }
-                else if (strcmp(argv[i] + 2, "verbose") == 0)
-                {
-                    args->verbose = TRUE;
-                    break;
-                }
-                else if (strcmp(argv[i] + 2, "copyright") == 0)
-                {
-                    mrb_show_copyright(mrb);
-                    exit(EXIT_SUCCESS);
-                }
-                else if (strcmp(argv[i] + 2, "remove-lv") == 0)
-                {
-                    args->flags |= MRB_DUMP_NO_LVAR;
-                    break;
-                }
-                else if (strcmp(argv[i] + 2, "no-ext-ops") == 0)
-                {
-                    args->no_ext_ops = TRUE;
-                    break;
-                }
-                else if (strcmp(argv[i] + 2, "no-optimize") == 0)
-                {
-                    args->no_optimize = TRUE;
-                    break;
-                }
-                return -1;
-            default:
-                return i;
-            }
-        }
-        else
-        {
-            break;
-        }
-    }
-    return i;
-}
-
-static void cleanup(mrb_state *mrb, struct mrbc_args *args)
-{
-    mrb_free(mrb, (void *)args->outfile);
-    mrb_close(mrb);
-}
-
-static int partial_hook(struct mrb_parser_state *p)
-{
-    mrb_ccontext *c = p->cxt;
-    struct mrbc_args *args = (struct mrbc_args *)c->partial_data;
-    const char *fn;
-
-    if (p->f)
-        fclose(p->f);
-    if (args->idx >= args->argc)
-    {
-        p->f = NULL;
-        return -1;
-    }
-    fn = args->argv[args->idx++];
-    p->f = fopen(fn, "rb");
-    if (p->f == NULL)
-    {
-        fprintf(stderr, "%s: cannot open program file. (%s)\n", args->prog, fn);
-        return -1;
-    }
-    mrb_parser_set_filename(p, fn);
-    return 0;
-}
-
-static mrb_value load_file(mrb_state *mrb, struct mrbc_args *args)
-{
-    mrb_ccontext *c;
-    mrb_value result;
-    char *input = args->argv[args->idx];
-    FILE *infile;
-    mrb_bool need_close = FALSE;
-
-    c = mrb_ccontext_new(mrb);
-    if (args->verbose)
-        c->dump_result = TRUE;
-    c->no_exec = TRUE;
-    c->no_ext_ops = args->no_ext_ops;
-    c->no_optimize = args->no_optimize;
-    if (input[0] == '-' && input[1] == '\0')
-    {
-        infile = stdin;
-    }
-    else
-    {
-        need_close = TRUE;
-        if ((infile = fopen(input, "rb")) == NULL)
-        {
-            fprintf(stderr, "%s: cannot open program file. (%s)\n", args->prog, input);
-            return mrb_nil_value();
-        }
-    }
-    mrb_ccontext_filename(mrb, c, input);
-    args->idx++;
-    if (args->idx < args->argc)
-    {
-        need_close = FALSE;
-        mrb_ccontext_partial_hook(mrb, c, partial_hook, (void *)args);
-    }
-
-    result = mrb_load_file_cxt(mrb, infile, c);
-    if (need_close)
-        fclose(infile);
-    mrb_ccontext_free(mrb, c);
-    if (mrb_undef_p(result))
-    {
-        return mrb_nil_value();
-    }
-    return result;
-}
-
-static int dump_file(mrb_state *mrb, FILE *wfp, const char *outfile, const struct RProc *proc,
-                     struct mrbc_args *args)
-{
-    int n = MRB_DUMP_OK;
-    const mrb_irep *irep = proc->body.irep;
-
-    if (args->initname)
-    {
-        if (args->dump_struct)
-        {
-            n = mrb_dump_irep_cstruct(mrb, irep, args->flags, wfp, args->initname);
-        }
-        else
-        {
-            n = mrb_dump_irep_cfunc(mrb, irep, args->flags, wfp, args->initname);
-        }
-        if (n == MRB_DUMP_INVALID_ARGUMENT)
-        {
-            fprintf(stderr, "%s: invalid C language symbol name\n", args->initname);
-        }
-    }
-    else
-    {
-        n = mrb_dump_irep_binary(mrb, irep, args->flags, wfp);
-    }
-    if (n != MRB_DUMP_OK)
-    {
-        fprintf(stderr, "%s: error in mrb dump (%s) %d\n", args->prog, outfile, n);
-    }
-    return n;
-}
-
-int main(int argc, char **argv)
-{
-    mrb_state *mrb = mrb_open_core(NULL, NULL);
-    int n, result;
-    struct mrbc_args args;
-    FILE *wfp;
-    mrb_value load;
-
-    if (mrb == NULL)
-    {
-        fputs("Invalid mrb_state, exiting mrbc\n", stderr);
-        return EXIT_FAILURE;
-    }
-
-    n = parse_args(mrb, argc, argv, &args);
-    if (n < 0)
-    {
-        cleanup(mrb, &args);
-        usage(argv[0]);
-        return EXIT_FAILURE;
-    }
-    if (n == argc)
-    {
-        fprintf(stderr, "%s: no program file given\n", args.prog);
-        return EXIT_FAILURE;
-    }
-    if (args.outfile == NULL && !args.check_syntax)
-    {
-        if (n + 1 == argc)
-        {
-            args.outfile = get_outfilename(mrb, argv[n], args.initname ? C_EXT : RITEBIN_EXT);
-        }
-        else
-        {
-            fprintf(stderr, "%s: output file should be specified to compile multiple files\n",
-                    args.prog);
-            return EXIT_FAILURE;
-        }
-    }
-
-    args.idx = n;
-    load = load_file(mrb, &args);
-    if (mrb_nil_p(load))
-    {
-        cleanup(mrb, &args);
-        return EXIT_FAILURE;
-    }
-    if (args.check_syntax)
-    {
-        printf("%s:%s:Syntax OK\n", args.prog, argv[n]);
-    }
-
-    if (args.check_syntax)
-    {
-        cleanup(mrb, &args);
-        return EXIT_SUCCESS;
-    }
-
-    if (args.outfile)
-    {
-        if (strcmp("-", args.outfile) == 0)
-        {
-            wfp = stdout;
-        }
-        else if ((wfp = fopen(args.outfile, "wb")) == NULL)
-        {
-            fprintf(stderr, "%s: cannot open output file:(%s)\n", args.prog, args.outfile);
-            return EXIT_FAILURE;
-        }
-    }
-    else
-    {
-        fputs("Output file is required\n", stderr);
-        return EXIT_FAILURE;
-    }
-    result = dump_file(mrb, wfp, args.outfile, mrb_proc_ptr(load), &args);
-    fclose(wfp);
-    cleanup(mrb, &args);
-    if (result != MRB_DUMP_OK)
-    {
-        return EXIT_FAILURE;
-    }
-    return EXIT_SUCCESS;
-}
+/* The compiler needs neither mrblib nor the gems: it compiles them. The
+ * runtime starts both from functions that the engine defines in
+ * src/mruby/gems.c, and that are empty here. */
+void mrb_init_mrblib(mrb_state *mrb);
+void mrb_init_mrbgems(mrb_state *mrb);
 
 void mrb_init_mrblib(mrb_state *mrb)
 {
+    (void)mrb;
 }
 
-#ifndef MRB_NO_GEMS
 void mrb_init_mrbgems(mrb_state *mrb)
 {
+    (void)mrb;
 }
-#endif
+
+static tb_path_view mrbc_path(const char *path)
+{
+    tb_path_view view = {path, tb_str_length(path)};
+    return view;
+}
+
+static bool mrbc_read_sources(mrbc_sources *sources)
+{
+    for (size_t index = 0; index < sources->count; index++)
+    {
+        const char *name = sources->names[index];
+        tb_fs_result result =
+            tb_fs_read_file(mrbc_path(name), NULL, MRBC_MAX_SOURCE, &sources->buffers[index]);
+        if (result != TB_FS_OK)
+        {
+            tb_fmt_print_error("badger-mrbc: cannot read %s: %s\n", name,
+                               tb_fs_result_name(result));
+            return false;
+        }
+    }
+    return true;
+}
+
+static void mrbc_point_parser(struct mrb_parser_state *parser, const mrbc_sources *sources,
+                              size_t index)
+{
+    const tb_fs_buffer *buffer = &sources->buffers[index];
+    parser->s = (const char *)buffer->data;
+    parser->send = (const char *)buffer->data + buffer->length;
+    mrb_parser_set_filename(parser, sources->names[index]);
+}
+
+/* Called by the parser at the end of each file: the next file, or -1 after
+ * the last. */
+static int mrbc_next_source(struct mrb_parser_state *parser)
+{
+    mrbc_sources *sources = parser->cxt->partial_data;
+    if (sources->next >= sources->count)
+    {
+        return -1;
+    }
+    mrbc_point_parser(parser, sources, sources->next);
+    sources->next += 1;
+    return 0;
+}
+
+static mrb_irep *mrbc_compile(mrb_state *mrb, mrbc_sources *sources)
+{
+    mrb_irep *irep = NULL;
+    mrb_ccontext *context = mrb_ccontext_new(mrb);
+    struct mrb_parser_state *parser = mrb_parser_new(mrb);
+    if (context == NULL || parser == NULL)
+    {
+        tb_fmt_print_error("badger-mrbc: out of memory\n");
+        goto cleanup;
+    }
+    context->no_exec = true;
+    mrb_ccontext_filename(mrb, context, sources->names[0]);
+    mrb_ccontext_partial_hook(mrb, context, mrbc_next_source, sources);
+    mrbc_point_parser(parser, sources, 0);
+    sources->next = 1;
+    mrb_parser_parse(parser, context);
+    if (parser->nerr > 0)
+    {
+        tb_fmt_print_error("%s:%d:%d: %s\n", mrb_sym_name(mrb, parser->filename_sym),
+                           (int)parser->error_buffer[0].lineno, (int)parser->error_buffer[0].column,
+                           parser->error_buffer[0].message);
+        goto cleanup;
+    }
+    struct RProc *proc = mrb_generate_code(mrb, parser);
+    if (proc == NULL)
+    {
+        tb_fmt_print_error("badger-mrbc: %s: code generation failed\n", sources->names[0]);
+        goto cleanup;
+    }
+    irep = proc->body.irep;
+cleanup:
+    if (parser != NULL)
+    {
+        mrb_parser_free(parser);
+    }
+    if (context != NULL)
+    {
+        mrb_ccontext_free(mrb, context);
+    }
+    return irep;
+}
+
+static const char mrbc_hex[] = "0123456789abcdef";
+
+/* The C source of the array, which the caller releases with tb_free(). */
+static char *mrbc_write_c(const char *symbol, const uint8_t *bytes, size_t count, size_t *length)
+{
+    char *header = tb_fmt_string(NULL,
+                                 "/* Generated by badger-mrbc. Do not edit. */\n"
+                                 "#include <stdint.h>\n"
+                                 "\n"
+                                 "extern const uint8_t %s[];\n"
+                                 "_Alignas(%d) const uint8_t %s[] = {",
+                                 symbol, MRBC_ALIGNMENT, symbol);
+    static const char footer[] = "\n};\n";
+    size_t header_length = tb_str_length(header);
+    size_t lines = count / MRBC_BYTES_PER_LINE + 1;
+    size_t capacity = header_length + count * MRBC_CHARACTERS_PER_BYTE + lines + sizeof(footer);
+    char *source = tb_malloc(capacity);
+    size_t written = 0;
+    for (; written < header_length; written++)
+    {
+        source[written] = header[written];
+    }
+    tb_free(header);
+    for (size_t index = 0; index < count; index++)
+    {
+        if (index % MRBC_BYTES_PER_LINE == 0)
+        {
+            source[written++] = '\n';
+        }
+        source[written++] = '0';
+        source[written++] = 'x';
+        source[written++] = mrbc_hex[bytes[index] >> 4];
+        source[written++] = mrbc_hex[bytes[index] & 0xf];
+        source[written++] = ',';
+    }
+    for (size_t index = 0; index + 1 < sizeof(footer); index++)
+    {
+        source[written++] = footer[index];
+    }
+    *length = written;
+    return source;
+}
+
+static int mrbc_run(const char *output, const char *symbol, mrbc_sources *sources)
+{
+    int status = EXIT_FAILURE;
+    uint8_t *bytecode = NULL;
+    size_t bytecode_size = 0;
+    char *source = NULL;
+    size_t source_length = 0;
+    mrb_state *mrb = mrb_open_core(NULL, NULL);
+    if (mrb == NULL)
+    {
+        tb_fmt_print_error("badger-mrbc: cannot open an mruby state\n");
+        return EXIT_FAILURE;
+    }
+    if (!mrbc_read_sources(sources))
+    {
+        goto cleanup;
+    }
+    mrb_irep *irep = mrbc_compile(mrb, sources);
+    if (irep == NULL)
+    {
+        goto cleanup;
+    }
+    if (mrb_dump_irep(mrb, irep, 0, &bytecode, &bytecode_size) != MRB_DUMP_OK)
+    {
+        tb_fmt_print_error("badger-mrbc: cannot write the bytecode of %s\n", symbol);
+        goto cleanup;
+    }
+    source = mrbc_write_c(symbol, bytecode, bytecode_size, &source_length);
+    tb_fs_result result = tb_fs_write_file(mrbc_path(output), source, source_length);
+    if (result != TB_FS_OK)
+    {
+        tb_fmt_print_error("badger-mrbc: cannot write %s: %s\n", output, tb_fs_result_name(result));
+        goto cleanup;
+    }
+    status = EXIT_SUCCESS;
+cleanup:
+    tb_free(source);
+    if (bytecode != NULL)
+    {
+        mrb_free(mrb, bytecode);
+    }
+    mrb_close(mrb);
+    return status;
+}
+
+int main(int count, char **values)
+{
+    if (count <= MRBC_ARGUMENT_FIRST_FILE)
+    {
+        tb_fmt_print_error("usage: badger-mrbc <output.c> <symbol> <file.rb>...\n");
+        return EXIT_FAILURE;
+    }
+    size_t file_count = (size_t)count - MRBC_ARGUMENT_FIRST_FILE;
+    mrbc_sources sources = {0};
+    sources.buffers = TB_NEW_ARRAY(tb_fs_buffer, file_count);
+    sources.names = values + MRBC_ARGUMENT_FIRST_FILE;
+    sources.count = file_count;
+    int status = mrbc_run(values[MRBC_ARGUMENT_OUTPUT], values[MRBC_ARGUMENT_SYMBOL], &sources);
+    for (size_t index = 0; index < file_count; index++)
+    {
+        tb_fs_buffer_free(&sources.buffers[index]);
+    }
+    tb_free(sources.buffers);
+    return status;
+}

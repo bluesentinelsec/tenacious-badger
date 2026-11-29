@@ -4,11 +4,9 @@
 ** See Copyright Notice in mruby.h
 */
 
-#include <mruby.h>
+#include "gems.h"
 
-#ifdef MRB_NO_FLOAT
-#error Math conflicts with 'MRB_NO_FLOAT' configuration
-#endif
+#include <mruby.h>
 
 #include <mruby/array.h>
 #include <mruby/presym.h>
@@ -123,7 +121,9 @@ double erf(double x)
         sum += term / (2 * j + 1);
         j++;
         if (sum == 0)
+        {
             break;
+        }
     } while (fabs(term / sum) > DBL_EPSILON);
     return two_sqrtpi * sum;
 }
@@ -194,6 +194,7 @@ double log2(double x)
  */
 static mrb_value math_sin(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = sin(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -207,6 +208,7 @@ static mrb_value math_sin(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_cos(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = cos(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -219,6 +221,7 @@ static mrb_value math_cos(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_tan(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = tan(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -236,6 +239,7 @@ static mrb_value math_tan(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_asin(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = get_float_arg(mrb);
 
     if (x < -1.0 || x > 1.0)
@@ -255,6 +259,7 @@ static mrb_value math_asin(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_acos(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = get_float_arg(mrb);
 
     if (x < -1.0 || x > 1.0)
@@ -274,6 +279,7 @@ static mrb_value math_acos(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_atan(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = atan(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -299,6 +305,7 @@ static mrb_value math_atan(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_atan2(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x, y;
 
     mrb_get_args(mrb, "ff", &x, &y);
@@ -319,6 +326,7 @@ static mrb_value math_atan2(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_sinh(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = sinh(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -331,6 +339,7 @@ static mrb_value math_sinh(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_cosh(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = cosh(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -344,6 +353,7 @@ static mrb_value math_cosh(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_tanh(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = tanh(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -360,6 +370,7 @@ static mrb_value math_tanh(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_asinh(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = asinh(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -372,6 +383,7 @@ static mrb_value math_asinh(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_acosh(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = get_float_arg(mrb);
 
     if (x < 1.0)
@@ -391,6 +403,7 @@ static mrb_value math_acosh(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_atanh(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = get_float_arg(mrb);
 
     if (x < -1.0 || x > 1.0)
@@ -419,6 +432,7 @@ static mrb_value math_atanh(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_exp(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = exp(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -440,6 +454,7 @@ static mrb_value math_exp(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_log(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x, base;
     mrb_int argc;
 
@@ -474,6 +489,7 @@ static mrb_value math_log(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_log2(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = get_float_arg(mrb);
 
     if (x < 0.0)
@@ -498,6 +514,7 @@ static mrb_value math_log2(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_log10(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = get_float_arg(mrb);
 
     if (x < 0.0)
@@ -518,6 +535,7 @@ static mrb_value math_log10(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_sqrt(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = get_float_arg(mrb);
 
     if (x < 0.0)
@@ -562,6 +580,7 @@ static mrb_value math_sqrt(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_cbrt(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = cbrt(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -579,6 +598,7 @@ static mrb_value math_cbrt(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_frexp(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = get_float_arg(mrb);
     int exp;
 
@@ -598,6 +618,7 @@ static mrb_value math_frexp(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_ldexp(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x;
     mrb_int i;
 
@@ -618,6 +639,7 @@ static mrb_value math_ldexp(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_hypot(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x, y;
 
     mrb_get_args(mrb, "ff", &x, &y);
@@ -634,6 +656,7 @@ static mrb_value math_hypot(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_erf(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = erf(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -646,6 +669,7 @@ static mrb_value math_erf(mrb_state *mrb, mrb_value obj)
  */
 static mrb_value math_erfc(mrb_state *mrb, mrb_value obj)
 {
+    (void)obj;
     mrb_float x = erfc(get_float_arg(mrb));
     return mrb_float_value(mrb, x);
 }
@@ -705,4 +729,5 @@ void mrb_mruby_math_gem_init(mrb_state *mrb)
 
 void mrb_mruby_math_gem_final(mrb_state *mrb)
 {
+    (void)mrb;
 }
