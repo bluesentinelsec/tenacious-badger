@@ -153,7 +153,9 @@ bool demo_input_named(const char *word, demo_input_action *action)
                                                         [TB_GUI_NAV_NEXT] = "next",
                                                         [TB_GUI_NAV_PREVIOUS] = "previous",
                                                         [TB_GUI_NAV_TAB_NEXT] = "tab_next",
-                                                        [TB_GUI_NAV_TAB_PREVIOUS] = "tab_previous"};
+                                                        [TB_GUI_NAV_TAB_PREVIOUS] = "tab_previous",
+                                                        [TB_GUI_NAV_PAGE_UP] = "page_up",
+                                                        [TB_GUI_NAV_PAGE_DOWN] = "page_down"};
 
     if (tb_str_equal(word, "menu"))
     {

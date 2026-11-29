@@ -875,6 +875,10 @@ int demo_host_run(const demo_host_options *options)
             tb_game_loop_create(&(tb_game_loop_options){.system = host->system,
                                                         .window = host->window,
                                                         .settings = host->engine,
+                                                        /* The host reads the
+                                                         * gamepads itself
+                                                         * (demo_input.c). */
+                                                        .disable_gamepads = true,
                                                         .callbacks = {.tick = demo_host_tick,
                                                                       .frame = demo_host_frame,
                                                                       .event = demo_host_event,
