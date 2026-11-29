@@ -38,6 +38,8 @@ option(TB_BUILD_SHADERS
     "Build badger-shaderc, and compile the engine's shaders ahead of time into shader libraries"
     ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_TESTS "Build the in-house test harness" ${PROJECT_IS_TOP_LEVEL})
+option(TB_BUILD_DATA_TOOL "Build badger-data, which checks and formats project and scene files"
+    ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_BENCHMARKS "Build the benchmarks of the foundation modules" ${PROJECT_IS_TOP_LEVEL})
 option(TB_ENABLE_SANITIZERS
     "Add standalone Debug test binaries with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
@@ -79,6 +81,10 @@ endif()
 
 if(TB_BUILD_SHADERS)
     add_subdirectory(tools/shaderc)
+endif()
+
+if(TB_BUILD_DATA_TOOL)
+    add_subdirectory(tools/data)
 endif()
 
 # After the tests, so that its smoke tests are registered with them.

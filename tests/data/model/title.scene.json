@@ -1,0 +1,208 @@
+{
+  "format": "badger-scene",
+  "version": 1,
+  "id": "t1tle5cn",
+  "name": "Title",
+  "extends": "",
+  "role": "menu",
+  "world": {
+    "clock": {
+      "tick_rate": 0,
+      "time_scale": 1.0
+    },
+    "gravity": [
+      0.0,
+      -9.81,
+      0.0
+    ],
+    "physics": {}
+  },
+  "environment": {
+    "background": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "sky": "none",
+    "ambient": [
+      0.03,
+      0.03,
+      0.03,
+      1.0
+    ],
+    "exposure": 0.0,
+    "fog": {
+      "enabled": false,
+      "color": [
+        0.5,
+        0.55,
+        0.6,
+        1.0
+      ],
+      "density": 0.02
+    }
+  },
+  "camera": "camera",
+  "systems": [],
+  "input": {
+    "contexts": []
+  },
+  "audio": {
+    "music": "/Game/Audio/title.wav",
+    "ambience": "",
+    "fade": 1.0
+  },
+  "transitions": {
+    "in": {
+      "duration": 0.35,
+      "easing": "smooth",
+      "color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "out": {
+      "duration": 0.35,
+      "easing": "smooth",
+      "color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "variables": {},
+  "events": [],
+  "preload": [],
+  "actors": {
+    "camera": {
+      "name": "Camera",
+      "order": 0,
+      "enabled": true,
+      "tags": [],
+      "instance": "",
+      "overrides": {},
+      "components": {
+        "camera": {
+          "projection": "orthographic",
+          "fov": 70.0,
+          "size": 1080.0,
+          "near": 0.1,
+          "far": 1000.0
+        },
+        "transform2d": {
+          "position": [
+            0.0,
+            0.0
+          ],
+          "rotation": 0.0,
+          "scale": [
+            1.0,
+            1.0
+          ],
+          "layer": 0
+        }
+      },
+      "connections": [],
+      "children": {}
+    },
+    "menu": {
+      "name": "Menu",
+      "order": 1,
+      "enabled": true,
+      "tags": [],
+      "instance": "",
+      "overrides": {},
+      "components": {
+        "gui": {
+          "layout": "/Game/UI/title.json",
+          "theme": "",
+          "layer": 0,
+          "focus": true
+        }
+      },
+      "connections": [],
+      "children": {}
+    },
+    "ship": {
+      "name": "Ship",
+      "order": 2,
+      "enabled": true,
+      "tags": [
+        "decoration"
+      ],
+      "instance": "",
+      "overrides": {},
+      "components": {
+        "light#engine": {
+          "type": "point",
+          "color": [
+            1.0,
+            0.6,
+            0.2,
+            1.0
+          ],
+          "intensity": 2.0,
+          "range": 10.0,
+          "inner_angle": 30.0,
+          "outer_angle": 45.0,
+          "cast_shadows": false
+        },
+        "sprite": {
+          "sheet": "/Game/Sprites/ship.sprites.json",
+          "frame": "",
+          "animation": "idle",
+          "tint": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pivot": [
+            0.5,
+            0.5
+          ],
+          "flip_x": false,
+          "flip_y": false
+        },
+        "transform2d": {
+          "position": [
+            -400.0,
+            120.0
+          ],
+          "rotation": 0.0,
+          "scale": [
+            1.0,
+            1.0
+          ],
+          "layer": 0
+        }
+      },
+      "connections": [],
+      "children": {
+        "exhaust": {
+          "name": "",
+          "order": 0,
+          "enabled": true,
+          "tags": [],
+          "instance": "",
+          "overrides": {},
+          "components": {
+            "timer": {
+              "duration": 0.25,
+              "repeat": true,
+              "autostart": true,
+              "event": "timeout"
+            }
+          },
+          "connections": [],
+          "children": {}
+        }
+      }
+    }
+  }
+}
