@@ -1,6 +1,6 @@
+#include "badger/str.h"
 #include "badger/window.h"
 #include "gl_test.h"
-#include "badger/str.h"
 #include "tb_test.h"
 
 static void check_window(tb_window_backend backend)
@@ -17,7 +17,8 @@ static void check_window(tb_window_backend backend)
     tb_gl_context *context = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result opened = tb_gl_context_open(window, false, &context, &error);
-    if (opened == TB_RHI_UNAVAILABLE && tb_str_find(error.message, 0, TB_STR_END, "4.1 or later required") != TB_STR_NOT_FOUND)
+    if (opened == TB_RHI_UNAVAILABLE &&
+        tb_str_find(error.message, 0, TB_STR_END, "4.1 or later required") != TB_STR_NOT_FOUND)
     {
         tb_window_destroy(window);
         tb_window_system_close(system);
