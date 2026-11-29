@@ -94,6 +94,8 @@ endif()
 # build names it: mrblib_irep, and gem_mrblib_irep_<gem> with the gem's
 # dashes made underscores.
 set(tb_mruby_bytecode_sources)
+# Ninja makes the directory of a command's output; Makefiles do not.
+file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/generated/mruby")
 function(tb_mruby_compile_ruby symbol)
     set(source "${PROJECT_BINARY_DIR}/generated/mruby/${symbol}.c")
     add_custom_command(OUTPUT "${source}"

@@ -55,6 +55,8 @@ else()
 endif()
 set(TB_MRUBY_LOADER_PROGRAM "${CMAKE_CURRENT_SOURCE_DIR}/data/mruby/bytecode/loader_program.rb")
 set(TB_MRUBY_LOADER_BYTECODE "${CMAKE_CURRENT_BINARY_DIR}/test_data/tb_mruby_loader_bytecode.c")
+# badger-mrbc writes into it, and Makefiles do not make an output's directory.
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test_data")
 add_custom_command(OUTPUT "${TB_MRUBY_LOADER_BYTECODE}"
     COMMAND ${tb_test_mrbc} "${TB_MRUBY_LOADER_BYTECODE}" tb_mruby_loader_bytecode
         "${TB_MRUBY_LOADER_PROGRAM}"
