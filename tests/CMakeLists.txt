@@ -139,6 +139,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_file_kinds_test.c
     gui/gui_file_test.c
     gui/gui_fixture.c
+    menus/options_menu_test.c
     gui/gui_grid_test.c
     gui/gui_listbox_test.c
     gui/gui_menu_test.c
@@ -399,7 +400,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_VFS_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
-    ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
+    ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
     ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES})
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_AUDIO_DEVICE_SOURCES)
@@ -557,6 +558,32 @@ if(TARGET burrow)
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/burrow_menus_test.py"
             "$<TARGET_FILE:burrow>")
     set_tests_properties(burrow.menus_are_driven_by_navigation PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
+if(TARGET badger-demo)
+    # badger-demo's director, shell and input, built from its sources; the
+    # shell from the files the host ships.
+    tb_add_tests(tb_demo_tests
+        SOURCES demo/demo_director_test.c demo/demo_shell_test.c
+        LIBRARIES TenaciousBadger::badger)
+    target_sources(tb_demo_tests PRIVATE ${TB_DEMO_HOST_SOURCES})
+    target_include_directories(tb_demo_tests PRIVATE "${TB_DEMO_HOST_DIRECTORY}")
+    target_compile_definitions(tb_demo_tests PRIVATE
+        DEMO_TEST_CONTENT="${TB_DEMO_CONTENT}" DEMO_TEST_OPTIONS="${TB_DEMO_OPTIONS}")
+    add_test(NAME demo.lists_its_demos COMMAND badger-demo list)
+    set_tests_properties(demo.lists_its_demos PROPERTIES PASS_REGULAR_EXPRESSION
+        "spinning_shapes +Rendering/Lighting")
+    add_test(NAME demo.a_demo_not_registered_is_refused
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger-demo>"
+            "-DTB_ARGUMENT=--demo=nope" "-DTB_STATUS=2" "-DTB_EXPECTED=no demo is named nope"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    # The host driven by navigation alone, in a window with the null
+    # renderer, through every demo; skipped where there is no display.
+    add_test(NAME demo.the_host_plays_every_demo_and_returns
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_host_test.py"
+            "$<TARGET_FILE:badger-demo>")
+    set_tests_properties(demo.the_host_plays_every_demo_and_returns PROPERTIES
+        SKIP_RETURN_CODE 77)
 endif()
 
 add_executable(tb_static_tests consumers/static/main.c)

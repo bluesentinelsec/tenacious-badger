@@ -32,6 +32,8 @@ foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
 endforeach()
 
 option(TB_BUILD_BURROW "Build the Burrow showcase executable" ${PROJECT_IS_TOP_LEVEL})
+option(TB_BUILD_DEMO "Build badger-demo, the home screen of every demo of the engine"
+    ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_SANDBOX "Build badger-sandbox, which draws test scenes to look at by eye"
     ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_SHADERS
@@ -65,6 +67,9 @@ include(cmake/Sanitizers.cmake)
 include(cmake/EmbedFonts.cmake)
 configure_file(cmake/version.h.in generated/badger/version.h @ONLY)
 add_subdirectory(src)
+if(TB_BUILD_DEMO)
+    add_subdirectory(demo)
+endif()
 include(cmake/InstallSDK.cmake)
 
 if(TB_BUILD_TESTS)

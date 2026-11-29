@@ -1,0 +1,251 @@
+/* badger-demo's shell, built from the files the host ships, without a
+ * window: the home screen with a button for each demo; the pause menu's
+ * Resume, Options and Return to home; Back from each screen; exiting,
+ * which asks first and goes on only on Yes; and the host's input words. */
+#include "demo_input.h"
+#include "demo_shell.h"
+
+#include "badger/engine_settings.h"
+#include "badger/str.h"
+
+#include "tb_test.h"
+
+/* The host's content and the options' in the source tree, which the build
+ * names; from the tree's root otherwise, as a lint of this file compiles it. */
+#ifndef DEMO_TEST_CONTENT
+#define DEMO_TEST_CONTENT "demo/resources"
+#endif
+#ifndef DEMO_TEST_OPTIONS
+#define DEMO_TEST_OPTIONS "resources/burrow"
+#endif
+
+static const demo_scene shell_test_scene = {0};
+
+static const demo_entry shell_test_entries[] = {
+    {.name = "first", .title = "First", .category = "A/B", .scene = &shell_test_scene},
+    {.name = "second", .title = "Second", .category = "C", .scene = &shell_test_scene},
+};
+
+/* What the shell asked of the host. */
+typedef struct shell_calls
+{
+    const demo_entry *opened;
+    int resumed;
+    int returned;
+    int exited;
+} shell_calls;
+
+typedef struct shell_case
+{
+    tb_settings *settings;
+    tb_engine_settings engine;
+    tb_font_catalog *catalog;
+    tb_vfs *content;
+    demo_shell *shell;
+    shell_calls calls;
+} shell_case;
+
+static void on_open(void *user, const demo_entry *entry)
+{
+    ((shell_calls *)user)->opened = entry;
+}
+
+static void on_resume(void *user)
+{
+    ((shell_calls *)user)->resumed++;
+}
+
+static void on_return(void *user)
+{
+    ((shell_calls *)user)->returned++;
+}
+
+static void on_exit(void *user)
+{
+    ((shell_calls *)user)->exited++;
+}
+
+static void open_case(shell_case *made)
+{
+    char error[DEMO_SHELL_ERROR_CAPACITY] = {0};
+
+    made->catalog = tb_font_catalog_create(NULL);
+    if (tb_font_catalog_count(made->catalog) == 0)
+    {
+        tb_font_catalog_destroy(made->catalog);
+        TB_TEST_SKIP("this build of the engine carries no fonts");
+    }
+    made->settings = tb_settings_create();
+    tb_engine_settings_add(made->settings, &(tb_engine_settings_options){.developer = true},
+                           &made->engine);
+    made->content = tb_vfs_create(NULL);
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(made->content, "", 0, DEMO_TEST_CONTENT, 1), ==,
+                         TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(made->content, "", 0, DEMO_TEST_OPTIONS, 0), ==,
+                         TB_VFS_OK);
+    const demo_shell_options options = {.content = made->content,
+                                        .catalog = made->catalog,
+                                        .settings = made->settings,
+                                        .engine = &made->engine,
+                                        .entries = shell_test_entries,
+                                        .entry_count = TB_TEST_COUNT_OF(shell_test_entries),
+                                        .callbacks = {.open = on_open,
+                                                      .resume = on_resume,
+                                                      .return_home = on_return,
+                                                      .exit = on_exit,
+                                                      .user = &made->calls},
+                                        .trace = true};
+    made->shell = demo_shell_create(&options, error);
+    TB_TEST_CONTEXT("%s", error);
+    TB_TEST_REQUIRE(made->shell != NULL);
+    tb_test_context_clear();
+}
+
+static void close_case(shell_case *made)
+{
+    demo_shell_destroy(made->shell, NULL);
+    tb_vfs_destroy(made->content);
+    tb_settings_destroy(made->settings);
+    tb_font_catalog_destroy(made->catalog);
+}
+
+static void update(shell_case *made)
+{
+    const tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+    const tb_viewport viewport = tb_viewport_compute(
+        &policy, &(tb_viewport_frame){.width = 1920, .height = 1080, .display_scale = 1.0f});
+
+    demo_shell_update(made->shell, &viewport, 1.0 / 60.0);
+}
+
+static void navigate(shell_case *made, tb_gui_nav action)
+{
+    demo_shell_navigate(made->shell, action);
+    update(made);
+}
+
+static tb_widget find(shell_case *made, const char *path)
+{
+    return tb_widget_find(tb_gui_root(demo_shell_gui(made->shell)), path);
+}
+
+static bool focused(shell_case *made, const char *path)
+{
+    return (tb_widget_state(find(made, path)) & TB_WIDGET_FOCUSED) != 0;
+}
+
+/* The home screen lists every demo, the first focused; Accept plays it. */
+TB_TEST(demo_shell, home_lists_every_demo)
+{
+    shell_case made = {0};
+    open_case(&made);
+    update(&made);
+
+    TB_TEST_EXPECT_INT(demo_shell_screen(made.shell), ==, DEMO_SCREEN_HOME);
+    TB_TEST_EXPECT(tb_widget_visible(find(&made, "home")));
+    TB_TEST_EXPECT(!tb_widget_visible(find(&made, "pause")));
+    TB_TEST_EXPECT(focused(&made, "home/panel/demos/first"));
+    TB_TEST_EXPECT(tb_text_starts_with(tb_widget_text(find(&made, "home/version")),
+                                       TB_TEXT("Tenacious Badger ")));
+    navigate(&made, TB_GUI_NAV_DOWN);
+    TB_TEST_EXPECT(focused(&made, "home/panel/demos/second"));
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT_POINTER(made.calls.opened, ==, &shell_test_entries[1]);
+    TB_TEST_EXPECT_INT(demo_shell_cursor(made.shell), ==, TB_CURSOR_ARROW);
+    close_case(&made);
+}
+
+/* The pause menu: Back and Resume resume; Options opens the options,
+ * whose Back comes back to the pause menu; Return to home returns. While
+ * nothing shows, the shell takes no event. */
+TB_TEST(demo_shell, the_pause_menu_resumes_and_returns)
+{
+    shell_case made = {0};
+    open_case(&made);
+
+    demo_shell_show(made.shell, DEMO_SCREEN_NONE);
+    update(&made);
+    const tb_window_event key = {.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_W};
+    TB_TEST_EXPECT(!demo_shell_event(made.shell, &key));
+    demo_shell_navigate(made.shell, TB_GUI_NAV_ACCEPT);
+    demo_shell_show(made.shell, DEMO_SCREEN_PAUSE);
+    update(&made);
+    TB_TEST_EXPECT(focused(&made, "pause/panel/resume"));
+    TB_TEST_EXPECT(demo_shell_event(made.shell, &key));
+    navigate(&made, TB_GUI_NAV_BACK);
+    TB_TEST_EXPECT_INT(made.calls.resumed, ==, 1);
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT_INT(made.calls.resumed, ==, 2);
+
+    navigate(&made, TB_GUI_NAV_DOWN);
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT_INT(demo_shell_screen(made.shell), ==, DEMO_SCREEN_OPTIONS);
+    TB_TEST_EXPECT(tb_widget_visible(find(&made, "options")));
+    navigate(&made, TB_GUI_NAV_BACK);
+    TB_TEST_EXPECT_INT(demo_shell_screen(made.shell), ==, DEMO_SCREEN_PAUSE);
+
+    navigate(&made, TB_GUI_NAV_DOWN);
+    navigate(&made, TB_GUI_NAV_DOWN);
+    TB_TEST_EXPECT(focused(&made, "pause/panel/return_home"));
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT_INT(made.calls.returned, ==, 1);
+    TB_TEST_EXPECT_STRING(demo_screen_name(DEMO_SCREEN_PAUSE), ==, "pause");
+    TB_TEST_EXPECT_STRING(demo_screen_name(DEMO_SCREEN_COUNT), ==, "");
+    close_case(&made);
+}
+
+/* Exiting asks first: No stays, asking twice shows one question, and Yes
+ * exits. Back on the home screen asks too. */
+TB_TEST(demo_shell, exiting_asks_first)
+{
+    shell_case made = {0};
+    open_case(&made);
+    update(&made);
+
+    navigate(&made, TB_GUI_NAV_BACK);
+    TB_TEST_EXPECT_INT(made.calls.exited, ==, 0);
+    /* The question's default is Yes; Right moves to No. */
+    navigate(&made, TB_GUI_NAV_RIGHT);
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT_INT(made.calls.exited, ==, 0);
+    TB_TEST_EXPECT_INT(demo_shell_screen(made.shell), ==, DEMO_SCREEN_HOME);
+
+    demo_shell_ask_exit(made.shell);
+    demo_shell_ask_exit(made.shell);
+    update(&made);
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT_INT(made.calls.exited, ==, 1);
+    update(&made);
+    TB_TEST_EXPECT_INT(made.calls.exited, ==, 1);
+
+    demo_shell_say(made.shell, "Said", "A message.");
+    update(&made);
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT(focused(&made, "home/panel/demos/first"));
+    close_case(&made);
+}
+
+/* A test's words name the host's actions; others are refused. Without
+ * gamepads, a poll gives none; Escape is the menu. */
+TB_TEST(demo_input, words_name_actions)
+{
+    demo_input_action action = {0};
+    demo_input input = {0};
+    demo_input_action actions[DEMO_INPUT_MOST_ACTIONS] = {0};
+
+    TB_TEST_REQUIRE(demo_input_named("menu", &action));
+    TB_TEST_EXPECT_INT(action.action, ==, DEMO_ACTION_MENU);
+    TB_TEST_REQUIRE(demo_input_named("tab_previous", &action));
+    TB_TEST_EXPECT_INT(action.action, ==, DEMO_ACTION_NAVIGATE);
+    TB_TEST_EXPECT_INT(action.nav, ==, TB_GUI_NAV_TAB_PREVIOUS);
+    TB_TEST_REQUIRE(demo_input_named("wait", &action));
+    TB_TEST_EXPECT_INT(action.action, ==, DEMO_ACTION_NONE);
+    TB_TEST_EXPECT(!demo_input_named("jump", &action));
+    demo_input_init(&input, NULL);
+    TB_TEST_EXPECT_UINT(demo_input_poll(&input, 0.1, actions), ==, 0);
+    const tb_window_event escape = {.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_ESCAPE};
+    const tb_window_event repeat = {
+        .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_ESCAPE, .repeat = true};
+    TB_TEST_EXPECT(demo_input_is_menu_event(&escape));
+    TB_TEST_EXPECT(!demo_input_is_menu_event(&repeat));
+}
