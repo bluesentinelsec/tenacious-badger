@@ -911,6 +911,7 @@ static uint32_t image_scalar(spv_writer *w, image_kind kind)
 /* The type of each element of a heap array. */
 static uint32_t heap_element(spv_writer *w, heap_shape shape, image_kind kind)
 {
+    TB_ASSERT(shape < HEAP_SHAPE_COUNT && kind < IMAGE_KIND_COUNT);
     if (w->heap_elements[shape][kind] != 0)
     {
         return w->heap_elements[shape][kind];
@@ -973,6 +974,7 @@ static uint32_t heap_storage(heap_shape shape)
 /* The variable of the heap's array of a shape, made where it is first used. */
 static uint32_t heap_variable(spv_writer *w, heap_shape shape, image_kind kind)
 {
+    TB_ASSERT(shape < HEAP_SHAPE_COUNT && kind < IMAGE_KIND_COUNT);
     if (w->heap_variables[shape][kind] != 0)
     {
         return w->heap_variables[shape][kind];
@@ -1775,6 +1777,11 @@ static uint32_t load_texel(spv_writer *w, const tb_shader_form_expression *expre
     const tb_shader_form_type *const location = argument_type(w, first, 1);
     const uint32_t place = argument_value(w, first, 1);
     const uint32_t four = four_of(w, kind);
+    if (shape != HEAP_TEXTURE_2D && shape != HEAP_TEXTURE_2D_ARRAY && !is_storage_image(shape))
+    {
+        fail(w, "Vulkan output loads texels of 2D textures and 2D texture arrays only");
+        return constant_uint(w, 0);
+    }
     const uint32_t image = heap_load(w, shape, kind, argument_value(w, first, 0));
     uint32_t result = 0;
     if (is_storage_image(shape) && expression->operand_count == 2)

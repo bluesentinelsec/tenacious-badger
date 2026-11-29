@@ -220,6 +220,20 @@ TB_TEST(shader_spirv, what_vulkan_output_lacks_is_reported_where_it_is_written)
     tb_arena_destroy(arena);
 }
 
+/* A shader of most of HLSL's intrinsics, operators, conversions and
+ * control flow writes, for each of its stages, a module that checks. */
+TB_TEST(shader_spirv, the_intrinsics_shader_writes_each_stage)
+{
+    const tb_shader_file file = rhi_source("intrinsics.hlsl");
+    TB_TEST_REQUIRE_POINTER(file.text, !=, NULL);
+    tb_arena *const arena = tb_arena_create(0);
+    (void)compile_checked(&file, "MainVS", TB_SHADER_STAGE_VERTEX, arena);
+    const tb_shader_compiled pixel = compile_checked(&file, "MainPS", TB_SHADER_STAGE_PIXEL, arena);
+    (void)compile_checked(&file, "MainCS", TB_SHADER_STAGE_COMPUTE, arena);
+    TB_TEST_EXPECT(tb_spirv_has_capability(pixel.code, pixel.code_size, CAPABILITY_DEMOTE));
+    tb_arena_destroy(arena);
+}
+
 static bool read_first_line(const char *text, tb_shader_stage *stage, char *entry, size_t size)
 {
     static const struct
