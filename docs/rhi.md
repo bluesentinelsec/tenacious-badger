@@ -417,6 +417,15 @@ FIFO; without it, immediately where the surface can, else by mailbox, else
 FIFO. Resizing makes the RHI's images at the new size, the window's when
 it is given none.
 
+**Burrow on Vulkan.** `burrow --renderer=vulkan` draws with the cooked
+SPIR-V of `Shaders/vulkan.tbsl`, which Windows and Linux exports carry; on
+Linux `auto` chooses it first. Options → Graphics switches to and from it
+while the game runs, and `--switch-renderer-on-pause=NAME` checks it, as for
+the other backends: the paused scene drawn on the destination, then the
+source again with the restored frame exact. CI plays the extracted game on
+lavapipe: on Windows switching between Vulkan and Direct3D 11 (WARP), on
+Linux between Vulkan and OpenGL (llvmpipe) on Wayland and on X11.
+
 `TB_VULKAN_DRIVER` names, by an absolute path, a driver to load in the
 loader's place, through its own `vk_icdGetInstanceProcAddr`: for driver
 diagnostics, and for CI's Windows runners, which have no Vulkan driver and
