@@ -128,7 +128,9 @@ set(TB_TEST_CASE_SOURCES
     serialize/json_suite_test.c
     ${TB_JSON_SUITE_SOURCE}
     serialize/json_writer_test.c
+    game/game_loop_input_test.c
     game/game_loop_test.c
+    gui/gui_actions_test.c
     gui/gui_choice_test.c
     gui/gui_combobox_test.c
     gui/gui_deferred_test.c

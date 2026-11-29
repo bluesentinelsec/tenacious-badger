@@ -818,8 +818,10 @@ static int sandbox_main(const tb_cli_outcome *outcome, void *context)
             .system = system,
             .window = run.box.window,
             .settings = &run.engine,
-            .callbacks = {
-                .frame = sandbox_frame_callback, .event = sandbox_event, .context = &run}});
+            .callbacks = {.frame = sandbox_frame_callback, .event = sandbox_event, .context = &run},
+            /* The input and gamepad scenes read their own. */
+            .disable_input = true,
+            .disable_gamepads = true});
         run.vsync_version = tb_setting_version(run.engine.display.vsync);
         run.inspector =
             sandbox_inspector_create(&run.box, run.settings, &run.engine, sandbox_show_inspector);

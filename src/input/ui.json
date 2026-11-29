@@ -1,0 +1,61 @@
+{
+  "format": "badger-input",
+  "version": 1,
+  "actions": [
+    {"name": "ui_up", "type": "bool"},
+    {"name": "ui_down", "type": "bool"},
+    {"name": "ui_left", "type": "bool"},
+    {"name": "ui_right", "type": "bool"},
+    {"name": "ui_accept", "type": "bool"},
+    {"name": "ui_back", "type": "bool"},
+    {"name": "ui_menu", "type": "bool"},
+    {"name": "ui_tab_next", "type": "bool"},
+    {"name": "ui_tab_previous", "type": "bool"},
+    {"name": "ui_page_up", "type": "bool"},
+    {"name": "ui_page_down", "type": "bool"},
+    {"name": "ui_scroll", "type": "axis1d"}
+  ],
+  "contexts": [
+    {
+      "name": "ui",
+      "actions": [
+        {"action": "ui_accept", "triggers": [{"type": "pressed"}]},
+        {"action": "ui_back", "triggers": [{"type": "pressed"}]},
+        {"action": "ui_menu", "triggers": [{"type": "pressed"}]},
+        {"action": "ui_tab_next", "triggers": [{"type": "pressed"}]},
+        {"action": "ui_tab_previous", "triggers": [{"type": "pressed"}]},
+        {"action": "ui_page_up", "triggers": [{"type": "pressed"}]},
+        {"action": "ui_page_down", "triggers": [{"type": "pressed"}]}
+      ],
+      "mappings": [
+        {"action": "ui_up", "key": "up"},
+        {"action": "ui_up", "key": "gamepad_dpad_up"},
+        {"action": "ui_up", "key": "gamepad_left_stick_up"},
+        {"action": "ui_down", "key": "down"},
+        {"action": "ui_down", "key": "gamepad_dpad_down"},
+        {"action": "ui_down", "key": "gamepad_left_stick_down"},
+        {"action": "ui_left", "key": "left"},
+        {"action": "ui_left", "key": "gamepad_dpad_left"},
+        {"action": "ui_left", "key": "gamepad_left_stick_left"},
+        {"action": "ui_right", "key": "right"},
+        {"action": "ui_right", "key": "gamepad_dpad_right"},
+        {"action": "ui_right", "key": "gamepad_left_stick_right"},
+        {"action": "ui_accept", "key": "enter"},
+        {"action": "ui_accept", "key": "space"},
+        {"action": "ui_accept", "key": "gamepad_face_south"},
+        {"action": "ui_back", "key": "escape"},
+        {"action": "ui_back", "key": "gamepad_face_east"},
+        {"action": "ui_menu", "key": "escape"},
+        {"action": "ui_menu", "key": "gamepad_start"},
+        {"action": "ui_tab_next", "key": "gamepad_right_shoulder"},
+        {"action": "ui_tab_previous", "key": "gamepad_left_shoulder"},
+        {"action": "ui_page_up", "key": "page_up"},
+        {"action": "ui_page_up", "key": "gamepad_left_trigger_button"},
+        {"action": "ui_page_down", "key": "page_down"},
+        {"action": "ui_page_down", "key": "gamepad_right_trigger_button"},
+        {"action": "ui_scroll", "key": "mouse_wheel"},
+        {"action": "ui_scroll", "key": "gamepad_right_stick_y", "modifiers": [{"type": "settings", "source": "right_stick"}]}
+      ]
+    }
+  ]
+}
