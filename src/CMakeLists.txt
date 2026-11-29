@@ -39,6 +39,7 @@ add_subdirectory(codec)
 add_subdirectory(media)
 add_subdirectory(audio)
 add_subdirectory(serialize)
+add_subdirectory(data)
 add_subdirectory(font)
 add_subdirectory(vfs)
 add_subdirectory(shader)
@@ -46,6 +47,7 @@ add_subdirectory(rhi)
 add_subdirectory(render)
 add_subdirectory(ui)
 add_subdirectory(gui)
+add_subdirectory(menus)
 add_subdirectory(settings)
 add_subdirectory(input)
 add_subdirectory(game)
@@ -82,11 +84,13 @@ if(TB_BUILD_BURROW)
     # The game's logic and data, which its tests build too: the room, the
     # world grid's texture, the player, the HUD, and the menus.
     set(TB_BURROW_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_controls.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/burrow_grid.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/burrow_hud.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/burrow_menu.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/burrow_menus.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/burrow_player.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/burrow_rebind.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/burrow_room.c"
         CACHE INTERNAL "Burrow's sources that its tests build")
     # Burrow's content, resources/burrow/Content: the menus' layout files and

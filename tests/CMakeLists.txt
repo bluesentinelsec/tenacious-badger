@@ -149,6 +149,13 @@ set(TB_TEST_CASE_SOURCES
     media/wav_malformed_test.c
     media/wav_test.c
     media/wav_write_test.c
+    data_model/data_document_test.c
+    data_model/data_engine_formats_test.c
+    data_model/data_fixture.c
+    data_model/data_fuzz_test.c
+    data_model/data_migration_test.c
+    data_model/data_node_test.c
+    data_model/data_registry_test.c
     serialize/json_test.c
     serialize/json_suite_test.c
     ${TB_JSON_SUITE_SOURCE}
@@ -166,6 +173,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_file_kinds_test.c
     gui/gui_file_test.c
     gui/gui_fixture.c
+    menus/options_menu_test.c
     gui/gui_grid_test.c
     gui/gui_listbox_test.c
     gui/gui_menu_test.c
@@ -252,6 +260,14 @@ list(APPEND TB_TEST_CASE_SOURCES shader/shader_msl_test.c shader/shader_library_
     shader/shader_spirv_test.c ${TB_RHI_HLSL_SOURCE})
 
 set(tb_test_audio_display platform/audio_display_state.c)
+
+# Vulkan's cases, where the platform builds the backend: they skip where the
+# machine has no Vulkan device the backend runs on.
+if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_vulkan_test.c)
+    set_source_files_properties(rhi/rhi_vulkan_test.c PROPERTIES COMPILE_DEFINITIONS
+        "TB_TEST_SHADER_MANIFEST=\"${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest\"")
+endif()
 
 # Windowing is above the platform adapters, so its cases of one platform
 # are cases of the engine's tests.
@@ -440,11 +456,11 @@ if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         "${tb_transfer_backends};TB_TEST_SHADER_DIRECTORY=\"${PROJECT_BINARY_DIR}/bin\"")
 endif()
 set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCES}
-    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
+    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
     ${TB_VFS_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
-    ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
+    ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
     ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_MRUBY_OBJECTS})
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_AUDIO_DEVICE_SOURCES)
@@ -563,7 +579,8 @@ if(TARGET burrow)
     # The game's room, world grid, player, HUD and menus, built from its
     # sources; the menus from the layout files Burrow ships.
     tb_add_tests(tb_burrow_tests
-        SOURCES burrow/burrow_grid_test.c burrow/burrow_hud_test.c burrow/burrow_menu_test.c
+        SOURCES burrow/burrow_controls_test.c burrow/burrow_grid_test.c burrow/burrow_hud_test.c
+            burrow/burrow_menu_test.c
             burrow/burrow_menus_test.c burrow/burrow_player_test.c burrow/burrow_room_test.c
         LIBRARIES TenaciousBadger::badger)
     target_sources(tb_burrow_tests PRIVATE ${TB_BURROW_SOURCES})
@@ -608,6 +625,32 @@ if(TARGET burrow)
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/burrow_menus_test.py"
             "$<TARGET_FILE:burrow>")
     set_tests_properties(burrow.menus_are_driven_by_navigation PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
+if(TARGET badger-demo)
+    # badger-demo's director, shell and input, built from its sources; the
+    # shell from the files the host ships.
+    tb_add_tests(tb_demo_tests
+        SOURCES demo/demo_director_test.c demo/demo_rows_test.c demo/demo_shell_test.c
+        LIBRARIES TenaciousBadger::badger)
+    target_sources(tb_demo_tests PRIVATE ${TB_DEMO_HOST_SOURCES})
+    target_include_directories(tb_demo_tests PRIVATE "${TB_DEMO_HOST_DIRECTORY}")
+    target_compile_definitions(tb_demo_tests PRIVATE
+        DEMO_TEST_CONTENT="${TB_DEMO_CONTENT}" DEMO_TEST_OPTIONS="${TB_DEMO_OPTIONS}")
+    add_test(NAME demo.lists_its_demos COMMAND badger-demo list)
+    set_tests_properties(demo.lists_its_demos PROPERTIES PASS_REGULAR_EXPRESSION
+        "spinning_shapes +3D Rendering/Lighting")
+    add_test(NAME demo.a_demo_not_registered_is_refused
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger-demo>"
+            "-DTB_ARGUMENT=--demo=nope" "-DTB_STATUS=2" "-DTB_EXPECTED=no demo is named nope"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    # The host driven by navigation alone, in a window with the null
+    # renderer, through every demo; skipped where there is no display.
+    add_test(NAME demo.the_host_plays_every_demo_and_returns
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_host_test.py"
+            "$<TARGET_FILE:badger-demo>")
+    set_tests_properties(demo.the_host_plays_every_demo_and_returns PROPERTIES
+        SKIP_RETURN_CODE 77)
 endif()
 
 add_executable(tb_static_tests consumers/static/main.c)

@@ -1,9 +1,9 @@
-/* Burrow's player must look the way the mouse moves, never past straight up
- * or down, fly relative to where it faces but level whatever the pitch, at
- * a speed that does not depend on how many keys are held, and draw from
- * between its last two ticks. Its events must capture the mouse on a click,
- * free it on Escape without quitting, and let go of every key when the
- * window loses the focus. */
+/* Burrow's player must look the way the mouse and a stick move, never past
+ * straight up or down, fly relative to where it faces but level whatever
+ * the pitch, at a speed that does not depend on how many keys are held, and
+ * draw from between its last two ticks. Its events must capture the mouse
+ * on a click, free it on Escape without quitting, and ask nothing more when
+ * the window loses the focus. */
 #include "burrow_player.h"
 
 #include "tb_test.h"
@@ -40,10 +40,9 @@ TB_TEST(burrow_player, spawns_level_holding_nothing_and_not_yet_looking)
     TB_TEST_EXPECT_FLOAT_NEAR(player.yaw, 0.5f, NEAR);
     TB_TEST_EXPECT_FLOAT(player.pitch, ==, 0.0f);
     TB_TEST_EXPECT(!player.captured);
-    for (int control = 0; control < BURROW_CONTROL_COUNT; control++)
-    {
-        TB_TEST_EXPECT(!player.held[control]);
-    }
+    TB_TEST_EXPECT_FLOAT(tb_vec2_length(player.intent.move), ==, 0.0f);
+    TB_TEST_EXPECT_FLOAT(player.intent.rise, ==, 0.0f);
+    TB_TEST_EXPECT(!player.intent.sprint);
 }
 
 TB_TEST(burrow_player, a_level_view_looks_down_negative_z)
@@ -183,38 +182,35 @@ TB_TEST(burrow_player, the_field_of_view_is_horizontal_at_sixteen_by_nine)
 
 TB_TEST(burrow_player, moving_follows_the_yaw_and_stays_level)
 {
-    bool held[BURROW_CONTROL_COUNT] = {0};
+    burrow_intent intent = {.move = {0.0f, 1.0f}};
 
-    held[BURROW_CONTROL_FORWARD] = true;
-    expect_vec3(burrow_move_direction(0.0f, held), (tb_vec3){0.0f, 0.0f, -1.0f});
-    expect_vec3(burrow_move_direction(TB_PI * 0.5f, held), (tb_vec3){-1.0f, 0.0f, 0.0f});
-    held[BURROW_CONTROL_FORWARD] = false;
-    held[BURROW_CONTROL_RIGHT] = true;
-    expect_vec3(burrow_move_direction(0.0f, held), (tb_vec3){1.0f, 0.0f, 0.0f});
-    expect_vec3(burrow_move_direction(TB_PI * 0.5f, held), (tb_vec3){0.0f, 0.0f, -1.0f});
-    held[BURROW_CONTROL_RIGHT] = false;
-    held[BURROW_CONTROL_BACK] = true;
-    expect_vec3(burrow_move_direction(TB_PI, held), (tb_vec3){0.0f, 0.0f, -1.0f});
+    expect_vec3(burrow_move_direction(0.0f, &intent), (tb_vec3){0.0f, 0.0f, -1.0f});
+    expect_vec3(burrow_move_direction(TB_PI * 0.5f, &intent), (tb_vec3){-1.0f, 0.0f, 0.0f});
+    intent.move = (tb_vec2){1.0f, 0.0f};
+    expect_vec3(burrow_move_direction(0.0f, &intent), (tb_vec3){1.0f, 0.0f, 0.0f});
+    expect_vec3(burrow_move_direction(TB_PI * 0.5f, &intent), (tb_vec3){0.0f, 0.0f, -1.0f});
+    intent.move = (tb_vec2){0.0f, -1.0f};
+    expect_vec3(burrow_move_direction(TB_PI, &intent), (tb_vec3){0.0f, 0.0f, -1.0f});
 }
 
-TB_TEST(burrow_player, moving_is_as_fast_whatever_is_held)
+TB_TEST(burrow_player, moving_is_no_faster_whatever_is_held)
 {
     const float half = sqrtf(0.5f);
-    bool held[BURROW_CONTROL_COUNT] = {0};
+    burrow_intent intent = {0};
 
-    expect_vec3(burrow_move_direction(0.3f, held), (tb_vec3){0});
-    held[BURROW_CONTROL_FORWARD] = true;
-    held[BURROW_CONTROL_LEFT] = true;
-    expect_vec3(burrow_move_direction(0.0f, held), (tb_vec3){-half, 0.0f, -half});
-    held[BURROW_CONTROL_UP] = true;
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_vec3_length(burrow_move_direction(1.0f, held)), 1.0, NEAR);
-    /* Opposites cancel. */
-    held[BURROW_CONTROL_FORWARD] = false;
-    held[BURROW_CONTROL_LEFT] = false;
-    held[BURROW_CONTROL_DOWN] = true;
-    expect_vec3(burrow_move_direction(0.0f, held), (tb_vec3){0});
-    held[BURROW_CONTROL_UP] = false;
-    expect_vec3(burrow_move_direction(0.0f, held), (tb_vec3){0.0f, -1.0f, 0.0f});
+    expect_vec3(burrow_move_direction(0.3f, &intent), (tb_vec3){0});
+    /* Forward and left, as WASD give them, then up too: one speed. */
+    intent.move = (tb_vec2){-1.0f, 1.0f};
+    expect_vec3(burrow_move_direction(0.0f, &intent), (tb_vec3){-half, 0.0f, -half});
+    intent.rise = 1.0f;
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_vec3_length(burrow_move_direction(1.0f, &intent)), 1.0, NEAR);
+    intent.move = (tb_vec2){0};
+    intent.rise = -1.0f;
+    expect_vec3(burrow_move_direction(0.0f, &intent), (tb_vec3){0.0f, -1.0f, 0.0f});
+    /* A stick pushed half way flies at half the speed. */
+    intent.rise = 0.0f;
+    intent.move = (tb_vec2){0.0f, 0.5f};
+    expect_vec3(burrow_move_direction(0.0f, &intent), (tb_vec3){0.0f, 0.0f, -0.5f});
 }
 
 TB_TEST(burrow_player, a_tick_flies_at_the_speed_and_sprinting_is_faster)
@@ -222,11 +218,11 @@ TB_TEST(burrow_player, a_tick_flies_at_the_speed_and_sprinting_is_faster)
     burrow_player player = burrow_player_spawn((tb_vec3){0.0f, 1.0f, 0.0f}, 0.0f);
 
     player.pitch = -1.0f; /* looking down does not fly into the floor */
-    player.held[BURROW_CONTROL_FORWARD] = true;
+    player.intent.move = (tb_vec2){0.0f, 1.0f};
     burrow_player_tick(&player, 0.5);
     expect_vec3(player.previous_position, (tb_vec3){0.0f, 1.0f, 0.0f});
     expect_vec3(player.position, (tb_vec3){0.0f, 1.0f, -0.5f * BURROW_FLY_SPEED});
-    player.held[BURROW_CONTROL_SPRINT] = true;
+    player.intent.sprint = true;
     burrow_player_tick(&player, 0.5);
     expect_vec3(player.position,
                 (tb_vec3){0.0f, 1.0f, -0.5f * BURROW_FLY_SPEED * (1.0f + BURROW_SPRINT_FACTOR)});
@@ -240,7 +236,7 @@ TB_TEST(burrow_player, frames_draw_between_the_last_two_ticks)
 {
     burrow_player player = burrow_player_spawn((tb_vec3){0}, 0.0f);
 
-    player.held[BURROW_CONTROL_UP] = true;
+    player.intent.rise = 1.0f;
     burrow_player_tick(&player, 1.0);
     expect_vec3(burrow_player_eye(&player, 0.0), (tb_vec3){0});
     expect_vec3(burrow_player_eye(&player, 0.25), (tb_vec3){0.0f, 0.25f * BURROW_FLY_SPEED, 0.0f});
@@ -250,39 +246,34 @@ TB_TEST(burrow_player, frames_draw_between_the_last_two_ticks)
     expect_vec3(burrow_player_eye(&player, -1.0), (tb_vec3){0});
 }
 
-TB_TEST(burrow_player, keys_hold_and_release_their_controls)
+TB_TEST(burrow_player, a_stick_turns_the_view_at_its_rate)
 {
-    static const struct
-    {
-        tb_key key;
-        burrow_control control;
-    } bound[] = {{TB_KEY_W, BURROW_CONTROL_FORWARD},
-                 {TB_KEY_S, BURROW_CONTROL_BACK},
-                 {TB_KEY_A, BURROW_CONTROL_LEFT},
-                 {TB_KEY_D, BURROW_CONTROL_RIGHT},
-                 {TB_KEY_SPACE, BURROW_CONTROL_UP},
-                 {TB_KEY_LEFT_CONTROL, BURROW_CONTROL_DOWN},
-                 {TB_KEY_C, BURROW_CONTROL_DOWN},
-                 {TB_KEY_RIGHT_CONTROL, BURROW_CONTROL_DOWN},
-                 {TB_KEY_LEFT_SHIFT, BURROW_CONTROL_SPRINT},
-                 {TB_KEY_RIGHT_SHIFT, BURROW_CONTROL_SPRINT}};
+    burrow_player player = burrow_player_spawn((tb_vec3){0}, 0.0f);
+
+    /* All the way right for a quarter of a second turns right by a quarter
+     * of the rate; up looks up; the view does not move the player. */
+    player.intent.look = (tb_vec2){1.0f, 0.0f};
+    burrow_player_tick(&player, 0.25);
+    TB_TEST_EXPECT_FLOAT_NEAR(player.yaw, -0.25f * BURROW_STICK_RADIANS_PER_SECOND, NEAR);
+    player.intent.look = (tb_vec2){0.0f, 0.5f};
+    burrow_player_tick(&player, 0.25);
+    TB_TEST_EXPECT_FLOAT_NEAR(player.pitch, 0.125f * BURROW_STICK_RADIANS_PER_SECOND, NEAR);
+    expect_vec3(player.position, (tb_vec3){0});
+    /* Held long enough, it stops short of straight up. */
+    burrow_player_tick(&player, 100.0);
+    TB_TEST_EXPECT_FLOAT_NEAR(player.pitch, BURROW_MOST_PITCH, NEAR);
+}
+
+TB_TEST(burrow_player, keys_are_the_controls_not_the_players)
+{
     burrow_player player = burrow_player_spawn((tb_vec3){0}, 0.0f);
     burrow_mouse_request request = BURROW_MOUSE_CAPTURE;
 
-    for (size_t index = 0; index < TB_TEST_COUNT_OF(bound); index++)
-    {
-        tb_window_event event = key_event(bound[index].key, true);
-        TB_TEST_CONTEXT("%s", tb_key_name(bound[index].key));
-        TB_TEST_EXPECT(burrow_player_event(&player, &event, &plain_look, &request));
-        TB_TEST_EXPECT(player.held[bound[index].control]);
-        TB_TEST_EXPECT_INT(request, ==, BURROW_MOUSE_KEEP);
-        event = key_event(bound[index].key, false);
-        TB_TEST_EXPECT(burrow_player_event(&player, &event, &plain_look, &request));
-        TB_TEST_EXPECT(!player.held[bound[index].control]);
-    }
-    /* A key bound to nothing is left to the game loop. */
-    const tb_window_event other = key_event(TB_KEY_F1, true);
-    TB_TEST_EXPECT(!burrow_player_event(&player, &other, &plain_look, &request));
+    /* Movement reaches the player as actions: its keys go on to the loop. */
+    const tb_window_event w = key_event(TB_KEY_W, true);
+    TB_TEST_EXPECT(!burrow_player_event(&player, &w, &plain_look, &request));
+    TB_TEST_EXPECT_INT(request, ==, BURROW_MOUSE_KEEP);
+    TB_TEST_EXPECT_FLOAT(tb_vec2_length(player.intent.move), ==, 0.0f);
 }
 
 TB_TEST(burrow_player, escape_frees_the_mouse_and_only_then_quits)
@@ -344,11 +335,11 @@ TB_TEST(burrow_player, losing_the_focus_lets_go_of_every_key)
     burrow_mouse_request request = BURROW_MOUSE_KEEP;
     const tb_window_event lost = {.type = TB_WINDOW_EVENT_FOCUS_LOST};
 
-    player.held[BURROW_CONTROL_FORWARD] = true;
-    player.held[BURROW_CONTROL_SPRINT] = true;
+    player.intent.move = (tb_vec2){0.0f, 1.0f};
+    player.intent.sprint = true;
     /* The loop sees it too, to pause. */
     TB_TEST_EXPECT(!burrow_player_event(&player, &lost, &plain_look, &request));
-    TB_TEST_EXPECT(!player.held[BURROW_CONTROL_FORWARD]);
-    TB_TEST_EXPECT(!player.held[BURROW_CONTROL_SPRINT]);
+    TB_TEST_EXPECT_FLOAT(tb_vec2_length(player.intent.move), ==, 0.0f);
+    TB_TEST_EXPECT(!player.intent.sprint);
     TB_TEST_EXPECT_INT(request, ==, BURROW_MOUSE_KEEP);
 }

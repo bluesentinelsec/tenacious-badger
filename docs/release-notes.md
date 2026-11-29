@@ -375,3 +375,15 @@ formatter. See [arithmetic](arithmetic.md).
 Thread-safe synchronous logging now supports severity/category filters and
 replaceable callbacks, with stderr and native-file sinks. Sink failures and
 recursive logging are reported explicitly. See [logging](logging.md).
+
+Games and applications are data with `badger/data.h`: a project of scenes,
+scenes of nested actors, actors carrying components, each a JSON file. A
+registry of types, which the engine, a game module and scripts extend at run
+time, describes every field's kind, default, requirement, range and choices,
+and drives loading, checking, writing, migrating and schema export. A load
+reports every error at once, each with its file, line, column and JSON path;
+what is required depends on whether a file is edited, run or exported.
+Files are written in full, every key with its default, deterministically, and
+components whose type is not registered are kept as written. `badger-data`
+checks and formats files and writes their JSON Schemas. See [the data
+model](data-model.md).

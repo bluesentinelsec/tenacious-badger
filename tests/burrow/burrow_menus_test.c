@@ -3,6 +3,7 @@
  * walked by navigation alone, as a keyboard or a gamepad walks them; the
  * options' Apply, Revert, and Defaults, and Back's question when changes
  * wait; quitting; and the files' failures, and their reloads, reported. */
+#include "burrow_controls.h"
 #include "burrow_menus.h"
 
 #include "badger/engine_settings.h"
@@ -224,6 +225,62 @@ static tb_widget dialog_of(menus_case *made)
     return TB_WIDGET_NONE;
 }
 
+/* An input with the engine's ui actions and Burrow's controls, as the game
+ * makes it, and a fake gamepad in slot 0. */
+typedef struct actions_case
+{
+    tb_input *input;
+    burrow_controls controls;
+} actions_case;
+
+#define FAKE_PAD TB_INPUT_DEVICE_GAMEPAD(0)
+
+static void open_actions(actions_case *actions, menus_case *made)
+{
+    char error[BURROW_CONTROLS_ERROR_CAPACITY] = {0};
+
+    actions->input = tb_input_create(NULL);
+    TB_TEST_REQUIRE_INT(tb_input_load_ui(actions->input, NULL), ==, TB_INPUT_FILE_OK);
+    const bool opened =
+        burrow_controls_open(&actions->controls, actions->input, made->content, error);
+    TB_TEST_CONTEXT("%s", error);
+    TB_TEST_REQUIRE(opened);
+    tb_test_context_clear();
+    burrow_controls_set_playing(&actions->controls, false);
+    tb_input_assign_device(actions->input, FAKE_PAD, 0);
+}
+
+/* A tick of the input, then a frame of the menus, as the game loop runs
+ * them. */
+static void act(menus_case *made, actions_case *actions)
+{
+    tb_input_tick(actions->input, 1.0 / 60.0);
+    update(made);
+}
+
+/* A key pressed and let go, given to the input and the menus as the game
+ * loop gives them a window's events. */
+static void press_key(menus_case *made, actions_case *actions, tb_key key)
+{
+    const tb_window_event down = {.type = TB_WINDOW_EVENT_KEY_DOWN, .key = key};
+    const tb_window_event up = {.type = TB_WINDOW_EVENT_KEY_UP, .key = key};
+    (void)tb_input_feed_window_event(actions->input, &down);
+    (void)burrow_menus_event(made->menus, &down);
+    act(made, actions);
+    (void)tb_input_feed_window_event(actions->input, &up);
+    (void)burrow_menus_event(made->menus, &up);
+    act(made, actions);
+}
+
+/* A fake gamepad's button pressed for a tick and let go. */
+static void press_pad(menus_case *made, actions_case *actions, tb_input_key key)
+{
+    tb_input_feed_key(actions->input, FAKE_PAD, key, (tb_input_value){1.0f, 0.0f, 0.0f});
+    act(made, actions);
+    tb_input_feed_key(actions->input, FAKE_PAD, key, (tb_input_value){0});
+    act(made, actions);
+}
+
 /* ---------------------------------------------------------------------------
  * The screens.
  * ------------------------------------------------------------------------- */
@@ -253,6 +310,91 @@ TB_TEST(burrow_menus, the_main_menu_shows_from_its_file)
     TB_TEST_EXPECT_FLOAT(tb_gui_view_of(burrow_menus_gui(made.menus)).scale, ==, 1280.0f / 1920.0f);
     TB_TEST_EXPECT_INT(burrow_menus_cursor(made.menus), ==, TB_CURSOR_ARROW);
     close_case(&made);
+}
+
+/* The ui actions walk the menus: the keyboard's keys through the window's
+ * events, and a gamepad's buttons through the actions alone; Start
+ * resumes from the pause menu. */
+TB_TEST(burrow_menus, the_ui_actions_walk_the_menus_by_keyboard_and_gamepad)
+{
+    menus_case made = {0};
+    actions_case actions = {0};
+    open_case(&made);
+    mount_shipped(&made);
+    open_actions(&actions, &made);
+    burrow_menus_options options = options_of(&made);
+    options.controls = &actions.controls;
+    make_menus(&made, &options);
+    update(&made);
+
+    press_pad(&made, &actions, TB_INPUT_KEY_GAMEPAD_DPAD_DOWN);
+    TB_TEST_EXPECT(focused(&made, "main/buttons/options"));
+    press_key(&made, &actions, TB_KEY_UP);
+    TB_TEST_EXPECT(focused(&made, "main/buttons/play"));
+    press_pad(&made, &actions, TB_INPUT_KEY_GAMEPAD_DPAD_DOWN);
+    press_pad(&made, &actions, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH);
+    TB_TEST_EXPECT_INT(screen_of(&made), ==, BURROW_SCREEN_OPTIONS);
+    press_pad(&made, &actions, TB_INPUT_KEY_GAMEPAD_RIGHT_SHOULDER);
+    TB_TEST_EXPECT_UINT(tb_notebook_selected(find(&made, "options/panel/tabs")), ==, 1);
+    press_pad(&made, &actions, TB_INPUT_KEY_GAMEPAD_FACE_EAST);
+    TB_TEST_EXPECT_INT(screen_of(&made), ==, BURROW_SCREEN_MAIN);
+    press_key(&made, &actions, TB_KEY_ENTER);
+    TB_TEST_EXPECT_INT(screen_of(&made), ==, BURROW_SCREEN_PLAYING);
+    /* The game pauses on its gameplay action; Start from the pause menu
+     * resumes. */
+    TB_TEST_REQUIRE(burrow_menus_choose(made.menus, BURROW_CHOICE_PAUSE));
+    update(&made);
+    press_pad(&made, &actions, TB_INPUT_KEY_GAMEPAD_START);
+    TB_TEST_EXPECT_INT(screen_of(&made), ==, BURROW_SCREEN_PLAYING);
+    close_case(&made);
+    tb_input_destroy(actions.input);
+}
+
+/* The Controls tab rebinds a control: its button listens, the key pressed
+ * is bound, swapping with the control that had it, and saved; Reset
+ * Controls binds the defaults again. */
+TB_TEST(burrow_menus, the_controls_tab_rebinds_and_saves)
+{
+    menus_case made = {0};
+    actions_case actions = {0};
+    char bindings[PATH_CAPACITY] = {0};
+    open_case(&made);
+    mount_shipped(&made);
+    open_actions(&actions, &made);
+    join(made.root, "bindings.json", bindings);
+    burrow_menus_options options = options_of(&made);
+    options.controls = &actions.controls;
+    options.bindings_path = bindings;
+    make_menus(&made, &options);
+    update(&made);
+    burrow_rebind *const rebind = burrow_menus_rebind(made.menus);
+
+    /* Fly up, row 4, on the keyboard: Space, until E is pressed, which
+     * Interact had, and now has Space. */
+    TB_TEST_EXPECT_STRING(burrow_rebind_text(rebind, 4, 0), ==, "Space");
+    TB_TEST_REQUIRE(burrow_rebind_listen(rebind, 4, 0));
+    update(&made);
+    TB_TEST_EXPECT(burrow_rebind_listening(rebind));
+    TB_TEST_EXPECT_STRING(burrow_rebind_text(rebind, 4, 0), ==, "Press a key");
+    press_key(&made, &actions, TB_KEY_E);
+    TB_TEST_EXPECT(!burrow_rebind_listening(rebind));
+    TB_TEST_EXPECT_STRING(burrow_rebind_text(rebind, 4, 0), ==, "E");
+    TB_TEST_EXPECT_STRING(burrow_rebind_text(rebind, 7, 0), ==, "Space");
+    tb_fs_info info = {0};
+    TB_TEST_EXPECT_UINT(tb_fs_query(view(bindings), &info), ==, TB_FS_OK);
+    /* A gamepad's button, for the gamepad's column; Start cancels. */
+    TB_TEST_REQUIRE(burrow_rebind_listen(rebind, 4, 1));
+    press_pad(&made, &actions, TB_INPUT_KEY_GAMEPAD_START);
+    TB_TEST_EXPECT(!burrow_rebind_listening(rebind));
+    TB_TEST_EXPECT_STRING(burrow_rebind_text(rebind, 4, 1), ==, "A");
+    burrow_rebind_reset(rebind);
+    TB_TEST_EXPECT_STRING(burrow_rebind_text(rebind, 4, 0), ==, "Space");
+    TB_TEST_EXPECT_UINT(tb_input_rebind_count(actions.controls.player), ==, 0);
+    /* Movement on the stick is not rebound. */
+    TB_TEST_EXPECT(!burrow_rebind_listen(rebind, 0, 1));
+    (void)tb_fs_remove(view(bindings));
+    close_case(&made);
+    tb_input_destroy(actions.input);
 }
 
 /* Every screen is reached by navigation alone, as a keyboard or a gamepad

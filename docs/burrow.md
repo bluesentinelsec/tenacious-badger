@@ -20,16 +20,29 @@ burrow check                            # say that it starts against its engine
 
 ## Playing
 
-| Input | Does |
-| --- | --- |
-| Mouse | Looks around, while the mouse is captured |
-| W A S D | Fly forward, back, left and right, level whatever the view's pitch |
-| Space | Rise |
-| Ctrl or C | Sink |
-| Shift | Sprint: two and a half times as fast |
-| Escape | Pauses: the [pause menu](#the-menus) |
-| Left click | Captures the mouse again, should the system have let it go |
+| Action | Keyboard and mouse | Gamepad | Does |
+| --- | --- | --- | --- |
+| look | the mouse, while it is captured | the right stick | Looks around |
+| move | W A S D | the left stick | Fly forward, back, left and right, level whatever the view's pitch; a stick part of the way flies part of the speed |
+| jump | Space | south: A, Cross | Rise |
+| crouch | Left Ctrl or C | east: B, Circle | Sink |
+| sprint | Left Shift | the left stick pressed | Two and a half times as fast |
+| interact | E | west: X, Square | Nothing yet: the room has nothing to use |
+| pause | Escape | Start: Menu, Options | Pauses: the [pause menu](#the-menus) |
+| | Left click | | Captures the mouse again, should the system have let it go |
 
+Burrow's controls are [actions](input.md) of the context `gameplay`, in
+`resources/burrow/Content/Input/burrow.input.json`, which the game loop's
+input ticks with the game (`burrow_controls.c`). While playing, `gameplay`
+is above the engine's `ui` context on the player's stack; while a menu
+shows, `ui` is above it, and both are put on the stack again at the change,
+so that the Escape or Start that paused does not also go back, nor the one
+that resumed pause again. The mouse turns the view as it moves, at once,
+from the window's events; a stick turns it at the ticks, half a turn a
+second at full tilt, by `controls.gamepad.horizontal_sensitivity` and
+`vertical_sensitivity` and `invert_y`, past `controls.gamepad.right_dead_zone`.
+Any pad plugged in plays: the game loop gives every pad to Burrow's one
+player.
 Play captures the mouse, in relative mouse mode
 (`tb_window_set_relative_mouse()`): the cursor is hidden and held in the
 window, and the view turns by the mouse's own motion. The view looks up and
@@ -76,12 +89,15 @@ Quit asks first, in a message dialog, unless
 `developer.quit_without_asking` says not to, as it does in developer
 builds; Back from the main menu always asks.
 
-**Navigation.** Every screen is used with the keyboard alone, or the
-actions a gamepad gives ([navigation](gui.md#navigation)): each screen
-gives its first widget the focus as it shows, the arrows move it, Enter
-or Space presses, Escape goes back, and Control+Tab or a gamepad's
-shoulders turn the options' tabs. The mouse works as well. Burrow reads no
-gamepad yet; `burrow_menus_navigate()` takes the actions it will give.
+**Navigation.** Every screen is used with the keyboard alone, or a gamepad
+alone, by the engine's `ui` actions ([navigation by
+actions](gui.md#navigation-by-actions)): each screen gives its first widget
+the focus as it shows, the arrows, the d-pad or the left stick move it,
+Enter, Space or south presses, Escape or east goes back, and Control+Tab or
+the shoulders turn the options' tabs. Start resumes from the pause menu.
+`controls.gamepad.confirm_button` set to `east` swaps the face buttons, as
+Nintendo players expect. The mouse works as well. `burrow_menus_navigate()`
+takes navigation actions directly, as `--navigate` gives them.
 
 **The options.** Each option edits an engine setting
 ([settings](settings.md#the-engines-settings)) through a variable bound to
@@ -106,7 +122,18 @@ come (#252).
 | --- | --- |
 | Display | Window mode, display (named as the system names them), vertical sync, frame limit, brightness; the crosshair, the HUD's opacity, the performance overlay, and pausing in the background |
 | Graphics | Field of view, upscaler and its quality, render scale, sharpening, anti-aliasing, texture filtering, motion blur |
-| Controls | The mouse's sensitivity, inverted look, and raw input; the gamepad's sensitivities, inverted look, and vibration |
+| Controls | The mouse's sensitivity, inverted look, and raw input; the gamepad's sensitivities, inverted look, vibration, and confirm button; and the bindings |
+
+**Bindings.** The Controls tab lists each control with its keyboard key and
+its gamepad button, as the player has them bound. Choosing one listens for
+the next key or button of its device (`tb_input_listen()`); Escape or Start
+cancels, and while it listens the menus take no input, so the key pressed
+is the binding's alone. A key another control had is given that control's
+old key, so that no key does two things. Every change is saved at once to
+`bindings.json`, beside the player's settings file, as the differences from
+Burrow's defaults ([bindings files](input.md#bindings-files)), and loaded at
+the next start. Reset Controls binds every control to its default.
+Movement on the stick is not rebound.
 | Audio | The master, music, effects, voice, and interface volumes, muting in the background; subtitles, their size and their background |
 
 ### Editing the menus
@@ -185,14 +212,16 @@ each:
 | --- | --- |
 | `burrow_room.c` | The room as data: its pieces (boxes, ramps and pillars, each a size, a place, a quarter turn and a surface), the player's start, and the triangles of each piece, in the world's space with texture coordinates in meters |
 | `burrow_grid.c` | The world grid's texture: the canvas's checkerboard (`tb_image_fill_checkerboard()`), then the lines over it |
-| `burrow_player.c` | The player: the view's yaw and pitch and their basis, the field of view, the controls, flying at each tick, and where to draw between ticks |
+| `burrow_player.c` | The player: the view's yaw and pitch and their basis, the field of view, the mouse, flying and turning at each tick as its intent asks, and where to draw between ticks |
+| `burrow_controls.c` | The controls: the actions loaded into the game loop's input, the player's stack of contexts, each tick's actions read as the player's intent, and the bindings file |
+| `burrow_rebind.c` | The Controls tab's bindings: listening for a key, binding it, and saving |
 | `burrow_scene.c` | What the renderer draws: a mesh for each piece, the grid's texture, a material for each surface, and the sky |
 | `burrow_hud.c` | The frame rate's average, and the HUD drawn through the canvas |
 | `burrow_menu.c` | The menus as a state machine: the screen shown, what each choice leads to, and where Back goes; and the main menu's orbiting camera |
 | `burrow_menus.c` | The menus as screens: built from their files, commands by name, the options applied, reverted, and set to their defaults, and the questions asked |
 | `burrow_game.c` | The window, the renderer, the menus, and the game loop's callbacks |
 | `burrow_settings.c`, `main.c` | The settings and the command line |
-| `resources/burrow/Content/` | Burrow's content: the menus' files |
+| `resources/burrow/Content/` | Burrow's content: the menus' files, and the controls' (`Input/burrow.input.json`) |
 
 Burrow draws through the renderer's public interface alone: meshes,
 materials, the sky and the canvas, with no shaders of its own. Whatever
@@ -243,13 +272,17 @@ gives the menus navigation actions, one a frame from the first (`up`,
 - `tb_burrow_tests` builds the game's room, grid, player, HUD, and menus
   with their cases (`tests/burrow/`): the view's basis for a yaw and a
   pitch, the pitch's limits, moving relative to the yaw, the field of view,
-  the controls and the mouse's capture, interpolating between ticks, the
+  the intent of each tick and the mouse's capture, interpolating between
+  ticks, the controls from the file Burrow ships (moving, flying, looking,
+  pausing, the stack of contexts, and the bindings file), the
   pieces' triangles and texture coordinates, the room's layout, the grid's
   lines, the frame rate's average; the menus' state machine and their
   camera; and the menus built from the files Burrow ships, without a
   window: walked by navigation alone, the options applied, reverted, and
   set to their defaults, Back's question answered every way, quitting, the
-  files' failures said, and the files loaded again as they change.
+  files' failures said, the files loaded again as they change, the menus
+  walked by the keyboard's keys and a fake gamepad's buttons through the
+  `ui` actions, and a control rebound in the Controls tab.
 - `burrow.plays_a_number_of_frames` runs Burrow without a window, then in
   one with the null renderer, which takes every call that draws the room,
   the HUD and the menus on every platform. Where there is no display it is
@@ -293,6 +326,6 @@ and exits.
 
 - Collision against the room, and walking with gravity (#313).
 - A native renderer on Linux. Use `--renderer=null` or `--headless` there.
-- Gamepads (#338), and rebinding keys.
+- Prompts on the HUD for the device in hand.
 - The fifteen seconds that revert a display change unless the player keeps
   it (#252).
