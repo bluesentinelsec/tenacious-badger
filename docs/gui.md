@@ -1270,19 +1270,19 @@ tb_gui_feed_navigation(gui, TB_GUI_NAV_DOWN);
 ### Actions
 
 What a player asks is an action, `tb_gui_nav`. The keys become actions by
-the GUI's key map; a gamepad's are fed by the game with
-`tb_gui_feed_navigation`, and handled in their order among the window
-events fed, in the next update. The engine has no gamepad input yet, so a
-game reads its gamepad itself and repeats a direction held, as a key
-repeats.
+the GUI's key map; a gamepad's come from the player's `ui` actions
+([below](#navigation-by-actions)), or are fed by the game with
+`tb_gui_feed_navigation`, and are handled in their order among the window
+events fed, in the next update.
 
 | Action | Keys | A gamepad |
 | --- | --- | --- |
 | `TB_GUI_NAV_UP`, `_DOWN`, `_LEFT`, `_RIGHT` | the arrows | the d-pad, the left stick |
-| `TB_GUI_NAV_ACCEPT` | Enter, Space | A, Cross |
-| `TB_GUI_NAV_BACK` | Escape | B, Circle |
+| `TB_GUI_NAV_ACCEPT` | Enter, Space | south: A, Cross |
+| `TB_GUI_NAV_BACK` | Escape | east: B, Circle |
 | `TB_GUI_NAV_NEXT`, `_PREVIOUS` | Tab, Shift+Tab | |
 | `TB_GUI_NAV_TAB_NEXT`, `_TAB_PREVIOUS` | Control+Tab, Control+Shift+Tab, Control+Page Down and Up | the right and left shoulders |
+| `TB_GUI_NAV_PAGE_UP`, `_PAGE_DOWN` | Page Up, Page Down, which reach the widgets as keys | the left and right triggers |
 
 The key map is data the game changes, for players who rebind their keys:
 `tb_gui_map_key(gui, key, modifiers, action)` maps a key, with exactly
@@ -1317,6 +1317,59 @@ With nothing focused, a direction or Accept gives the focus to the widget
 marked `default_focus` in the modal widget in front, or in the GUI, and does
 no more; when none is marked, it does nothing, so that a game's own keys
 stay its own while its interface has no focus.
+
+### Navigation by actions
+
+A game on the [game loop](game-loop.md#input) has an input with the
+engine's `ui` actions ([the ui context](input.md#the-ui-context)), and the
+GUI navigates by them, as Godot's interface navigates by its `ui_*`
+actions:
+
+```c
+tb_gui_use_input(gui, &(tb_gui_input_desc){
+    .player = tb_input_player_at(tb_game_loop_input(loop), 0)});
+```
+
+The GUI binds callbacks to the player's `ui_up`, `ui_down`, `ui_left`,
+`ui_right`, `ui_accept`, `ui_back`, `ui_tab_next`, `ui_tab_previous`,
+`ui_page_up` and `ui_page_down`, and feeds each as it triggers, as
+`tb_gui_feed_navigation` would; the next update handles it. `ui_scroll`, the
+right stick, scrolls the widget with the focus, and its ancestors, as the
+wheel scrolls the one under the mouse, at most
+`TB_GUI_SCROLL_NOTCHES_PER_SECOND` (6) notches a second. `ui_menu` is not the
+GUI's: a game opens or closes its pause menu by it.
+
+- **A direction held repeats**, as a key held repeats: after
+  `repeat_delay` (0.4 seconds, `TB_GUI_REPEAT_DELAY`), every
+  `repeat_interval` (0.1, `TB_GUI_REPEAT_INTERVAL`), counted in the input's
+  ticks, so it is the same at any frame rate. Accept, Back and the tabs fire
+  once a press.
+- **The keyboard and the mouse are not taken twice.** They reach the GUI as
+  window events, with their repeats, their modifiers, and their order among
+  the text typed, so the GUI takes the actions of the classes of keys in the
+  description's `classes` alone: by default, gamepads and touch. An action
+  says which classes drove it in a tick (`tb_input_action_status`'s
+  `classes`).
+- **The keyboard's keys follow the player's bindings.** The key map's Up,
+  Down, Left, Right, Enter, Space and Escape without modifiers give way to
+  the keyboard keys the player has bound to the actions, read again at every
+  update, so that a player who rebinds `ui_down` to S in a Controls menu
+  moves down the menus with S. Tab and the keys with modifiers stay as
+  mapped.
+- **While the input listens for a key to bind** (`tb_input_listen`), the GUI
+  takes no key, button or text, so that the key pressed to bind does not
+  also press the button focused; the input gives the listened player no
+  actions meanwhile.
+
+`tb_gui_use_input(gui, NULL)` stops, unbinding the callbacks and mapping the
+keys as before. The input must outlive the GUI's use of it: stop, or
+destroy the GUI, before the input.
+
+**Prompts for a hint bar.** `tb_game_loop_action_prompt()` gives the label
+and glyph of the key a player presses for an action, of the device the
+player used last: "Enter" and `keyboard/enter`, or "Cross" and
+`playstation/cross` once a DualSense is used. A hint bar's labels show
+them, and change as the player moves from the keyboard to a pad.
 
 ### Moving by direction
 
@@ -1452,8 +1505,6 @@ thread that renders. GUIs are independent of one another.
 - A theme saved to a file, and a widget's own theme (`tb_widget_set_style_theme`)
   in layout files; a theme's images loaded from their paths by the engine,
   which has no image decoder at run time yet.
-- Gamepads read by the engine and fed to navigation; until then a game
-  feeds their actions itself.
 - Files watched by the system's own notices of change, rather than read
   every interval.
 

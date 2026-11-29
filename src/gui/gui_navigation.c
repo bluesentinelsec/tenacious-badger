@@ -248,6 +248,10 @@ tb_key tb_gui_action_key(tb_gui_nav action, uint32_t *modifiers)
     case TB_GUI_NAV_TAB_PREVIOUS:
         *modifiers = control_shift;
         return TB_KEY_TAB;
+    case TB_GUI_NAV_PAGE_UP:
+        return TB_KEY_PAGE_UP;
+    case TB_GUI_NAV_PAGE_DOWN:
+        return TB_KEY_PAGE_DOWN;
     case TB_GUI_NAV_NONE:
     case TB_GUI_NAV_COUNT:
         break;
