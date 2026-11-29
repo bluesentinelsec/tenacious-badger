@@ -36,10 +36,10 @@ typedef struct demo_host_options
     /* With developer.frame_count, save the last frame as this PNG file;
      * NULL for none. */
     const char *capture;
-    bool developer;       /* Read the content from the source tree, and watch it. */
-    bool software;        /* Ask for a software adapter. */
-    bool audio;           /* Open the audio device when a scene asks. */
-    bool trace;           /* Write each screen and choice to standard output. */
+    bool developer; /* Read the content from the source tree, and watch it. */
+    bool software;  /* Ask for a software adapter. */
+    bool audio;     /* Open the audio device when a scene asks. */
+    bool trace;     /* Write each screen and choice to standard output. */
 } demo_host_options;
 
 /* Add the `demo` family and its settings to a registry. */

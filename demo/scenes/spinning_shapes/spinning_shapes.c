@@ -95,11 +95,10 @@ static void shapes_draw(demo_context *context, void *state, const demo_time *tim
 {
     shapes_scene *const scene = state;
     tb_renderer *const renderer = demo_renderer(context);
-    const float angle =
-        scene->last_angle + (scene->angle - scene->last_angle) * (float)time->alpha;
+    const float angle = scene->last_angle + (scene->angle - scene->last_angle) * (float)time->alpha;
     const tb_quat spin = tb_quat_from_axis_angle((tb_vec3){0.0f, 1.0f, 0.0f}, angle);
-    const tb_quat tumble = tb_quat_mul(
-        spin, tb_quat_from_axis_angle((tb_vec3){1.0f, 0.0f, 0.0f}, angle * 0.7f));
+    const tb_quat tumble =
+        tb_quat_mul(spin, tb_quat_from_axis_angle((tb_vec3){1.0f, 0.0f, 0.0f}, angle * 0.7f));
 
     for (size_t index = 0; index < SHAPES_LAMP_COUNT; index++)
     {
@@ -108,17 +107,20 @@ static void shapes_draw(demo_context *context, void *state, const demo_time *tim
     }
     tb_renderer_draw_mesh(renderer, scene->floor,
                           tb_mat4_from_trs((tb_vec3){0.0f, 0.0f, 0.0f}, tb_quat_identity(),
-                                      (tb_vec3){10.0f, 1.0f, 10.0f}),
+                                           (tb_vec3){10.0f, 1.0f, 10.0f}),
                           (tb_vec4){0.5f, 0.5f, 0.52f, 1.0f});
-    tb_renderer_draw_mesh(renderer, scene->cube,
-                          tb_mat4_from_trs((tb_vec3){-1.8f, 0.6f, 0.0f}, tumble, (tb_vec3){1.0f, 1.0f, 1.0f}),
-                          (tb_vec4){0.85f, 0.3f, 0.25f, 1.0f});
-    tb_renderer_draw_mesh(renderer, scene->sphere,
-                          tb_mat4_from_trs((tb_vec3){0.0f, 0.7f, 0.0f}, spin, (tb_vec3){1.3f, 1.3f, 1.3f}),
-                          (tb_vec4){0.9f, 0.85f, 0.75f, 1.0f});
-    tb_renderer_draw_mesh(renderer, scene->torus,
-                          tb_mat4_from_trs((tb_vec3){1.8f, 0.7f, 0.0f}, tumble, (tb_vec3){1.2f, 1.2f, 1.2f}),
-                          (tb_vec4){0.25f, 0.6f, 0.4f, 1.0f});
+    tb_renderer_draw_mesh(
+        renderer, scene->cube,
+        tb_mat4_from_trs((tb_vec3){-1.8f, 0.6f, 0.0f}, tumble, (tb_vec3){1.0f, 1.0f, 1.0f}),
+        (tb_vec4){0.85f, 0.3f, 0.25f, 1.0f});
+    tb_renderer_draw_mesh(
+        renderer, scene->sphere,
+        tb_mat4_from_trs((tb_vec3){0.0f, 0.7f, 0.0f}, spin, (tb_vec3){1.3f, 1.3f, 1.3f}),
+        (tb_vec4){0.9f, 0.85f, 0.75f, 1.0f});
+    tb_renderer_draw_mesh(
+        renderer, scene->torus,
+        tb_mat4_from_trs((tb_vec3){1.8f, 0.7f, 0.0f}, tumble, (tb_vec3){1.2f, 1.2f, 1.2f}),
+        (tb_vec4){0.25f, 0.6f, 0.4f, 1.0f});
 }
 
 static void shapes_leave(demo_context *context, void *state)

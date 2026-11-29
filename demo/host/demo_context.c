@@ -4,10 +4,10 @@
 
 #include "badger/audio_device.h"
 #include "badger/fmt.h"
+#include "badger/fs.h"
 #include "badger/math.h"
 #include "badger/memory.h"
 #include "badger/path.h"
-#include "badger/fs.h"
 #include "badger/str.h"
 
 #include <stdarg.h>
@@ -292,8 +292,7 @@ static void demo_context_open_audio(demo_context *context, const tb_audio_format
                                        .context = context->mixer,
                                        .stream_name = "badger-demo"};
     if (tb_audio_system_open(&context->audio, &error) != TB_AUDIO_DEVICE_OK ||
-        tb_audio_device_open(context->audio, &desc, &context->device, &error) !=
-            TB_AUDIO_DEVICE_OK)
+        tb_audio_device_open(context->audio, &desc, &context->device, &error) != TB_AUDIO_DEVICE_OK)
     {
         (void)tb_fmt_print_error("badger-demo: no audio: %s\n", error.message);
         return;

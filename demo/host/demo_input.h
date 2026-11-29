@@ -38,11 +38,11 @@ typedef struct demo_input_action
 
 typedef struct demo_input
 {
-    tb_gamepad_system *gamepads; /* NULL for none. */
+    tb_gamepad_system *gamepads;              /* NULL for none. */
     uint32_t buttons[TB_GAMEPAD_SLOT_COUNT];  /* Down at the last poll. */
     uint32_t virtuals[TB_GAMEPAD_SLOT_COUNT]; /* The sticks' buttons, likewise. */
-    tb_gui_nav held;     /* The direction held, for repeating it. */
-    double held_seconds; /* How long until it repeats. */
+    tb_gui_nav held;                          /* The direction held, for repeating it. */
+    double held_seconds;                      /* How long until it repeats. */
 } demo_input;
 
 /* Start reading. `gamepads` is borrowed; NULL for none. */

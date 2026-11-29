@@ -271,8 +271,10 @@ static void demo_shell_register_commands(demo_shell *shell)
         const char *name;
         tb_gui_callback *callback;
     } commands[] = {
-        {"resume", demo_shell_on_resume},       {"options", demo_shell_on_options},
-        {"return_home", demo_shell_on_return_home}, {"exit", demo_shell_on_exit},
+        {"resume", demo_shell_on_resume},
+        {"options", demo_shell_on_options},
+        {"return_home", demo_shell_on_return_home},
+        {"exit", demo_shell_on_exit},
         {"back", demo_shell_on_back},
     };
 

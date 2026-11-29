@@ -48,9 +48,9 @@ void demo_home_set_screen(demo_home *home, tb_widget screen)
         const demo_entry *const entry = &home->entries[index];
         char text[DEMO_HOME_TEXT_CAPACITY] = {0};
         (void)tb_fmt_buffer(text, sizeof(text), "%s  -  %s", entry->title, entry->category);
-        const tb_widget button = tb_button(
-            demos, &(tb_button_desc){
-                       .text = text, .command = demo_home_on_choose, .user = &home->choices[index]});
+        const tb_widget button = tb_button(demos, &(tb_button_desc){.text = text,
+                                                                    .command = demo_home_on_choose,
+                                                                    .user = &home->choices[index]});
         tb_widget_set_name(button, entry->name);
         (void)tb_grid(button, &(tb_grid_options){.row = (int32_t)index,
                                                  .sticky = TB_STICKY_E | TB_STICKY_W,
