@@ -86,11 +86,11 @@ typedef struct demo_host
     demo_director *director;
     demo_shell *shell;
     tb_game_loop *loop;
-    tb_rhi_backend backend;   /* The renderer's, when last looked at. */
+    tb_rhi_backend backend;    /* The renderer's, when last looked at. */
     uint64_t settings_version; /* Of the registry, when last looked at. */
     uint64_t vsync_version;
     uint64_t fade_version;
-    demo_phase phase; /* The director's, when last looked at. */
+    demo_phase phase;  /* The director's, when last looked at. */
     bool failure_said; /* The director's failure was said. */
     const demo_entry *start;
     demo_input_action navigation[DEMO_MOST_NAVIGATION];
@@ -114,12 +114,12 @@ void demo_host_add_settings(tb_settings *settings, demo_host_settings *host)
                                            .type = TB_SETTING_NUMBER,
                                            .number = {0.35, 0.0, DEMO_MOST_FADE_SECONDS}});
     host->fade_easing = tb_settings_add(
-        settings, &(tb_setting_definition){.name = "demo.fade_easing",
-                                           .description = "How a fade moves: evenly, or slower at "
-                                                          "its ends.",
-                                           .type = TB_SETTING_CHOICE,
-                                           .choice = {demo_easing_choices, DEMO_EASING_COUNT,
-                                                      DEMO_EASING_SMOOTH}});
+        settings, &(tb_setting_definition){
+                      .name = "demo.fade_easing",
+                      .description = "How a fade moves: evenly, or slower at "
+                                     "its ends.",
+                      .type = TB_SETTING_CHOICE,
+                      .choice = {demo_easing_choices, DEMO_EASING_COUNT, DEMO_EASING_SMOOTH}});
 }
 
 /* ---------------------------------------------------------------------------
@@ -138,7 +138,7 @@ static void demo_host_pause(demo_host *host)
     demo_shell_show(host->shell, DEMO_SCREEN_PAUSE);
 }
 
-static void demo_host_on_open(void *user, const demo_entry *entry)
+static void demo_host_on_play(void *user, const demo_entry *entry)
 {
     demo_host *const host = user;
 
@@ -314,8 +314,7 @@ static void demo_host_apply_settings(demo_host *host)
     }
     if (fade != host->fade_version)
     {
-        demo_director_set_fade(host->director,
-                               tb_setting_number(host->options->host->fade_seconds),
+        demo_director_set_fade(host->director, tb_setting_number(host->options->host->fade_seconds),
                                (demo_easing)tb_setting_choice(host->options->host->fade_easing));
         host->fade_version = fade;
     }
@@ -353,8 +352,8 @@ static void demo_host_follow_director(demo_host *host)
     const bool covered = phase == DEMO_PHASE_TO_SCENE || phase == DEMO_PHASE_LOADING ||
                          phase == DEMO_PHASE_TO_EXIT || phase == DEMO_PHASE_TO_HOME;
     const bool home = phase == DEMO_PHASE_HOME || phase == DEMO_PHASE_HOME_IN;
-    const bool playing = demo_director_scene_shown(host->director) &&
-                         !demo_director_paused(host->director);
+    const bool playing =
+        demo_director_scene_shown(host->director) && !demo_director_paused(host->director);
 
     if (phase == DEMO_PHASE_EXITED)
     {
@@ -403,7 +402,8 @@ static void demo_host_draw_fade(demo_host *host)
     tb_canvas_set_layer(host->renderer, DEMO_FADE_LAYER);
     if (darkness > 0.0)
     {
-        tb_canvas_fill_rect(host->renderer, (tb_canvas_rect){0.0f, 0.0f, (float)width, (float)height},
+        tb_canvas_fill_rect(host->renderer,
+                            (tb_canvas_rect){0.0f, 0.0f, (float)width, (float)height},
                             (tb_vec4){0.0f, 0.0f, 0.0f, (float)darkness});
     }
     if (demo_director_phase(host->director) != DEMO_PHASE_LOADING)
@@ -498,10 +498,9 @@ static void demo_host_save_capture(demo_host *host)
     tb_stream stream = {0};
     bool saved = false;
 
-    if (pixels != NULL &&
-        tb_stream_open_file((tb_path_view){path, tb_str_length(path)},
-                            TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE, NULL,
-                            &stream) == TB_FS_OK)
+    if (pixels != NULL && tb_stream_open_file((tb_path_view){path, tb_str_length(path)},
+                                              TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE,
+                                              NULL, &stream) == TB_FS_OK)
     {
         const size_t size = (size_t)width * height * 4u;
         tb_bitmap *const bitmap = tb_bitmap_create_from(pixels, size, width, height,
@@ -577,8 +576,7 @@ static bool demo_host_beside(const char *relative, char path[DEMO_PATH_CAPACITY]
     size_t required = 0;
     const tb_path_style style = tb_fs_native_style();
 
-    if (tb_fs_get_location(TB_FS_EXECUTABLE, executable, sizeof(executable), &required) !=
-        TB_FS_OK)
+    if (tb_fs_get_location(TB_FS_EXECUTABLE, executable, sizeof(executable), &required) != TB_FS_OK)
     {
         return false;
     }
@@ -742,7 +740,7 @@ static int demo_host_open_shell(demo_host *host)
         .display_count = host->display_count,
         .entries = options->entries,
         .entry_count = options->entry_count,
-        .callbacks = {.open = demo_host_on_open,
+        .callbacks = {.play = demo_host_on_play,
                       .resume = demo_host_on_resume,
                       .return_home = demo_host_on_return_home,
                       .exit = demo_host_on_exit,
@@ -877,14 +875,14 @@ int demo_host_run(const demo_host_options *options)
     status = demo_host_open(host);
     if (status == EXIT_SUCCESS)
     {
-        host->loop = tb_game_loop_create(&(tb_game_loop_options){
-            .system = host->system,
-            .window = host->window,
-            .settings = host->engine,
-            .callbacks = {.tick = demo_host_tick,
-                          .frame = demo_host_frame,
-                          .event = demo_host_event,
-                          .context = host}});
+        host->loop =
+            tb_game_loop_create(&(tb_game_loop_options){.system = host->system,
+                                                        .window = host->window,
+                                                        .settings = host->engine,
+                                                        .callbacks = {.tick = demo_host_tick,
+                                                                      .frame = demo_host_frame,
+                                                                      .event = demo_host_event,
+                                                                      .context = host}});
         tb_game_loop_run(host->loop);
         tb_game_loop_destroy(host->loop);
         status = host->status;

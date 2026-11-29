@@ -43,9 +43,9 @@ typedef struct demo_rows_layout
 typedef struct demo_row
 {
     char title[DEMO_ROWS_TITLE_CAPACITY];
-    size_t first;  /* The index of its first demo in `order`. */
-    size_t count;  /* How many demos it has. */
-    size_t column; /* The card it last had the focus on. */
+    size_t first;        /* The index of its first demo in `order`. */
+    size_t count;        /* How many demos it has. */
+    size_t column;       /* The card it last had the focus on. */
     float scroll;        /* How far it has scrolled, in units: eased toward `scroll_target`. */
     float scroll_target; /* Where it scrolls to. */
 } demo_row;
@@ -58,7 +58,7 @@ typedef struct demo_rows
     size_t order[DEMO_ROWS_MOST_DEMOS]; /* The entries' indices, row by row. */
     demo_row rows[DEMO_ROWS_MOST];
     size_t row_count;
-    size_t row; /* The focused row. */
+    size_t row;          /* The focused row. */
     float scroll;        /* How far the rows have scrolled down, in units: eased. */
     float scroll_target; /* Where they scroll to. */
     float growth;        /* The focused card's growth, 0 to 1: eased. */

@@ -63,8 +63,8 @@ static bool demo_rows_before(const demo_entry *a, const demo_entry *b)
     {
         return group < 0;
     }
-    return demo_rows_compare(a->title, tb_str_length(a->title), b->title,
-                             tb_str_length(b->title)) < 0;
+    return demo_rows_compare(a->title, tb_str_length(a->title), b->title, tb_str_length(b->title)) <
+           0;
 }
 
 void demo_rows_build(demo_rows *rows, const demo_entry *entries, size_t count)
@@ -100,8 +100,8 @@ void demo_rows_build(demo_rows *rows, const demo_entry *entries, size_t count)
             }
             last = &rows->rows[rows->row_count];
             rows->row_count++;
-            const size_t copied = length < DEMO_ROWS_TITLE_CAPACITY - 1 ? length
-                                                                         : DEMO_ROWS_TITLE_CAPACITY - 1;
+            const size_t copied =
+                length < DEMO_ROWS_TITLE_CAPACITY - 1 ? length : DEMO_ROWS_TITLE_CAPACITY - 1;
             memcpy(last->title, entry->category, copied);
             last->first = index;
         }

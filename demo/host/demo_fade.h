@@ -18,10 +18,10 @@ typedef enum demo_easing
 /* A fade. Start from DEMO_FADE_CLEAR or DEMO_FADE_BLACK. */
 typedef struct demo_fade
 {
-    double from;     /* Darkness at its start, 0 clear to 1 black. */
-    double to;       /* Darkness at its end. */
-    double seconds;  /* How long it takes; 0 is at once. */
-    double elapsed;  /* How far it is, in seconds. */
+    double from;    /* Darkness at its start, 0 clear to 1 black. */
+    double to;      /* Darkness at its end. */
+    double seconds; /* How long it takes; 0 is at once. */
+    double elapsed; /* How far it is, in seconds. */
     demo_easing easing;
 } demo_fade;
 

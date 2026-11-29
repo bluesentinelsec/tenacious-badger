@@ -52,9 +52,9 @@ struct demo_home
     tb_widget screen;
     tb_widget rows_widget;
     demo_rows rows;
-    tb_renderer *renderer; /* NULL draws no cards' pictures. */
+    tb_renderer *renderer;                 /* NULL draws no cards' pictures. */
     tb_image *cards[DEMO_ROWS_MOST_DEMOS]; /* By the entries' indices. */
-    const demo_entry *shown; /* The demo the hero shows. */
+    const demo_entry *shown;               /* The demo the hero shows. */
     demo_home_chosen *chosen;
     void *user;
 };
@@ -134,8 +134,8 @@ static void demo_home_draw_card(const demo_home *home, tb_gui_paint *paint, tb_c
     const demo_entry *const entry = demo_rows_entry(&home->rows, row, column);
     const tb_canvas_rect rect = demo_home_card_rect(home, area, row, column);
     const size_t index = (size_t)(entry - home->rows.entries);
-    const tb_canvas_rect band = {rect.x, rect.y + rect.height - DEMO_HOME_CAPTION_HEIGHT, rect.width,
-                                 DEMO_HOME_CAPTION_HEIGHT};
+    const tb_canvas_rect band = {rect.x, rect.y + rect.height - DEMO_HOME_CAPTION_HEIGHT,
+                                 rect.width, DEMO_HOME_CAPTION_HEIGHT};
     const tb_gui_text_block caption = {
         .text = tb_text_from_cstr(entry->title),
         .font = {.role = TB_FONT_ROLE_HEADING, .size = DEMO_HOME_CAPTION_SIZE},
@@ -183,7 +183,8 @@ static void demo_home_draw_row(const demo_home *home, tb_gui_paint *paint, tb_ca
     }
     tb_gui_paint_text(paint, &title,
                       (tb_canvas_rect){area.x + DEMO_HOME_MARGIN, top,
-                                       area.width - DEMO_HOME_MARGIN * 2.0f, DEMO_HOME_ROW_TITLE_HEIGHT},
+                                       area.width - DEMO_HOME_MARGIN * 2.0f,
+                                       DEMO_HOME_ROW_TITLE_HEIGHT},
                       focused_row ? demo_home_text : demo_home_dim);
     for (size_t column = 0; column < about->count; column++)
     {
@@ -256,8 +257,8 @@ static bool demo_home_choose(demo_home *home)
     return true;
 }
 
-/* Enter plays the focused card. The arrows move along the rows; at their edge, the GUI moves the focus
- * out of them, as to the bar above. */
+/* Enter plays the focused card. The arrows move along the rows; at their edge, the GUI moves the
+ * focus out of them, as to the bar above. */
 static bool demo_home_key(demo_home *home, tb_key key)
 {
     int down = 0;
@@ -358,14 +359,14 @@ static bool demo_rows_widget_event(tb_widget widget, void *data, const tb_gui_ev
 
 /* The kind of the rows, "demo_rows" in a layout file: it takes the focus
  * by Tab, navigation and a click, as a television's rows do. */
-static const tb_widget_class demo_rows_kind = {
-    .name = "demo_rows",
-    .data_size = sizeof(demo_rows_widget),
-    .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK,
-    .mouse_filter = TB_GUI_MOUSE_STOP,
-    .measure = demo_rows_widget_measure,
-    .draw = demo_rows_widget_draw,
-    .event = demo_rows_widget_event};
+static const tb_widget_class demo_rows_kind = {.name = "demo_rows",
+                                               .data_size = sizeof(demo_rows_widget),
+                                               .flags = TB_WIDGET_CLASS_FOCUSABLE |
+                                                        TB_WIDGET_CLASS_FOCUS_ON_CLICK,
+                                               .mouse_filter = TB_GUI_MOUSE_STOP,
+                                               .measure = demo_rows_widget_measure,
+                                               .draw = demo_rows_widget_draw,
+                                               .event = demo_rows_widget_event};
 
 /* ---------------------------------------------------------------------------
  * The home.
@@ -380,7 +381,8 @@ void demo_home_set_screen(demo_home *home, tb_widget screen)
 {
     home->screen = screen;
     home->rows_widget = tb_widget_find(screen, DEMO_HOME_ROWS_PATH);
-    if (tb_widget_alive(home->rows_widget) && tb_widget_class_of(home->rows_widget) == &demo_rows_kind)
+    if (tb_widget_alive(home->rows_widget) &&
+        tb_widget_class_of(home->rows_widget) == &demo_rows_kind)
     {
         ((demo_rows_widget *)tb_widget_data(home->rows_widget))->home = home;
     }

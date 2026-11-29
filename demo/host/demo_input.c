@@ -203,7 +203,8 @@ bool demo_input_named(const char *word, demo_input_action *action)
     {
         if (tb_str_equal(word, names[index]))
         {
-            const demo_action kind = index == TB_GUI_NAV_NONE ? DEMO_ACTION_NONE : DEMO_ACTION_NAVIGATE;
+            const demo_action kind =
+                index == TB_GUI_NAV_NONE ? DEMO_ACTION_NONE : DEMO_ACTION_NAVIGATE;
             *action = (demo_input_action){kind, (tb_gui_nav)index};
             return true;
         }

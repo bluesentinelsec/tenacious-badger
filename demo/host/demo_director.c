@@ -9,8 +9,9 @@
 /* Bytes of why a scene was not shown. */
 #define DEMO_FAILURE_CAPACITY 256
 
-static const char *const demo_phase_names[DEMO_PHASE_COUNT] = {
-    "home", "to_scene", "loading", "scene_in", "playing", "to_home", "home_in", "to_exit", "exited"};
+static const char *const demo_phase_names[DEMO_PHASE_COUNT] = {"home",     "to_scene", "loading",
+                                                               "scene_in", "playing",  "to_home",
+                                                               "home_in",  "to_exit",  "exited"};
 
 struct demo_director
 {
@@ -186,8 +187,8 @@ void demo_director_tick(demo_director *director, double tick_seconds)
 /* The scene was not shown: say why, and fade the home screen back in. */
 static void demo_director_fail(demo_director *director, const char *why)
 {
-    (void)tb_fmt_buffer(director->failure, sizeof(director->failure), "%s %s", director->entry->title,
-                        why);
+    (void)tb_fmt_buffer(director->failure, sizeof(director->failure), "%s %s",
+                        director->entry->title, why);
     demo_director_trace_scene(director, "failed");
     demo_director_end_scene(director);
     director->phase = DEMO_PHASE_HOME_IN;
@@ -299,7 +300,8 @@ void demo_director_frame(demo_director *director, const demo_frame *frame)
     const demo_scene *scene = NULL;
 
     demo_fade_advance(&director->fade, frame->seconds);
-    if (director->phase == DEMO_PHASE_PLAYING && demo_context_take_return(director->options.context))
+    if (director->phase == DEMO_PHASE_PLAYING &&
+        demo_context_take_return(director->options.context))
     {
         (void)demo_director_return_home(director);
     }

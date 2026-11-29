@@ -85,13 +85,13 @@ static void panel_build(panel_scene *scene)
                                                 .length = 320.0f,
                                                 .show_value = true}),
                 2);
-    panel_place(tb_checkbutton(form, &(tb_checkbutton_desc){.text = "Outline",
-                                                            .variable = scene->outline}),
-                3);
-    panel_place(tb_button(form, &(tb_button_desc){.text = "Press me",
-                                                  .command = panel_on_count,
-                                                  .user = scene}),
-                4);
+    panel_place(
+        tb_checkbutton(form, &(tb_checkbutton_desc){.text = "Outline", .variable = scene->outline}),
+        3);
+    panel_place(
+        tb_button(form,
+                  &(tb_button_desc){.text = "Press me", .command = panel_on_count, .user = scene}),
+        4);
     scene->counter = tb_label(form, &(tb_label_desc){.text = "Pressed 0 times"});
     panel_place(scene->counter, 5);
     panel_place(tb_button(form, &(tb_button_desc){.text = "Return home",
@@ -113,8 +113,8 @@ static bool panel_create(demo_context *context, void **state)
         return false;
     }
     tb_ui_theme_set_fonts(&palette, &scene->fonts);
-    scene->gui = tb_gui_create(&(tb_gui_options){
-        .theme = &palette, .catalog = demo_fonts(context), .scale = PANEL_SCALE});
+    scene->gui = tb_gui_create(
+        &(tb_gui_options){.theme = &palette, .catalog = demo_fonts(context), .scale = PANEL_SCALE});
     panel_build(scene);
     return true;
 }

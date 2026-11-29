@@ -46,7 +46,7 @@ typedef enum demo_screen
 /* What the player chose, for the host to do. */
 typedef struct demo_shell_callbacks
 {
-    void (*open)(void *user, const demo_entry *entry); /* Play a demo. */
+    void (*play)(void *user, const demo_entry *entry); /* Play a demo. */
     void (*resume)(void *user);                        /* Back to the scene. */
     void (*return_home)(void *user);                   /* Leave the scene for home. */
     void (*exit)(void *user);                          /* Exit to the desktop: confirmed. */

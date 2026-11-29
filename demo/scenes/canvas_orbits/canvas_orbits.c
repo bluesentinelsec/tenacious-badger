@@ -62,8 +62,8 @@ static void orbits_draw(demo_context *context, void *state, const demo_time *tim
         tb_canvas_stroke_circle(renderer, middle, radius, 1.5f, (tb_vec4){1.0f, 1.0f, 1.0f, 0.08f});
         for (size_t dot = 0; dot < ORBITS_DOTS; dot++)
         {
-            const float angle = (float)scene->seconds * speed +
-                                (float)dot * 2.0f * TB_PI / (float)ORBITS_DOTS;
+            const float angle =
+                (float)scene->seconds * speed + (float)dot * 2.0f * TB_PI / (float)ORBITS_DOTS;
             const tb_vec2 at = {middle.x + radius * cosf(angle), middle.y + radius * sinf(angle)};
             const float pulse = 0.6f + 0.4f * sinf((float)scene->seconds * 2.0f + (float)dot);
             tb_canvas_fill_circle(renderer, at, ORBITS_DOT_RADIUS * pulse, color);

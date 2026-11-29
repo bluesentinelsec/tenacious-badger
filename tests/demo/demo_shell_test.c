@@ -89,7 +89,7 @@ static void open_case(shell_case *made)
                                         .engine = &made->engine,
                                         .entries = shell_test_entries,
                                         .entry_count = TB_TEST_COUNT_OF(shell_test_entries),
-                                        .callbacks = {.open = on_open,
+                                        .callbacks = {.play = on_open,
                                                       .resume = on_resume,
                                                       .return_home = on_return,
                                                       .exit = on_exit,
@@ -151,7 +151,8 @@ TB_TEST(demo_shell, home_lists_every_demo)
     TB_TEST_EXPECT(focused(&made, "home/rows"));
     TB_TEST_EXPECT_STRING(demo_rows_focused(demo_shell_rows(made.shell))->name, ==, "second");
     demo_shell_set_hints(made.shell, "Enter  Play");
-    TB_TEST_EXPECT(tb_text_equal(tb_widget_text(find(&made, "home/bar/hints")), TB_TEXT("Enter  Play")));
+    TB_TEST_EXPECT(
+        tb_text_equal(tb_widget_text(find(&made, "home/bar/hints")), TB_TEXT("Enter  Play")));
     navigate(&made, TB_GUI_NAV_ACCEPT);
     TB_TEST_EXPECT_POINTER(made.calls.opened, ==, &shell_test_entries[1]);
     TB_TEST_EXPECT_INT(demo_shell_cursor(made.shell), ==, TB_CURSOR_ARROW);

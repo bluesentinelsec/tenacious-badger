@@ -12,7 +12,10 @@ static const demo_scene rows_test_scene = {0};
 
 /* Out of order, as a build may register them. */
 static const demo_entry rows_test_entries[] = {
-    {.name = "shapes", .title = "Shapes", .category = "Rendering/Lighting", .scene = &rows_test_scene},
+    {.name = "shapes",
+     .title = "Shapes",
+     .category = "Rendering/Lighting",
+     .scene = &rows_test_scene},
     {.name = "tone", .title = "Tone", .category = "audio", .scene = &rows_test_scene},
     {.name = "a1", .title = "Alpha", .category = "Rendering/Basics", .scene = &rows_test_scene},
     {.name = "a2", .title = "Bravo", .category = "Rendering", .scene = &rows_test_scene},

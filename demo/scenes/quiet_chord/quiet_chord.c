@@ -135,11 +135,9 @@ static void chord_draw(demo_context *context, void *state, const demo_time *time
                                       (float)sin(seconds * 0.6 + (double)bar * 0.2);
         const float height = CHORD_BAR_HEIGHT * (0.15f + 0.85f * wave);
         const float x = middle.x - across * 0.5f + (float)bar * (CHORD_BAR_WIDTH + CHORD_BAR_GAP);
-        tb_canvas_fill_rounded_rect(renderer,
-                                    (tb_canvas_rect){x, middle.y - height * 0.5f, CHORD_BAR_WIDTH,
-                                                     height},
-                                    CHORD_BAR_WIDTH * 0.5f,
-                                    (tb_vec4){0.6f + 0.4f * wave, 0.35f, 0.9f, 0.85f});
+        tb_canvas_fill_rounded_rect(
+            renderer, (tb_canvas_rect){x, middle.y - height * 0.5f, CHORD_BAR_WIDTH, height},
+            CHORD_BAR_WIDTH * 0.5f, (tb_vec4){0.6f + 0.4f * wave, 0.35f, 0.9f, 0.85f});
     }
 }
 
