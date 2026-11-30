@@ -1635,16 +1635,18 @@ void mrb_objspace_each_objects(mrb_state *mrb, mrb_each_object_callback *callbac
         struct mrb_jmpbuf *prev_jmp = mrb->jmp;
         struct mrb_jmpbuf c_jmp;
 
+        /* This is the outermost iteration: no local is read after a raise,
+         * so none can be clobbered by the longjmp. */
         MRB_TRY(&c_jmp)
         {
             mrb->jmp = &c_jmp;
             gc_each_objects(mrb, &mrb->gc, callback, data);
             mrb->jmp = prev_jmp;
-            mrb->gc.iterating = iterating;
+            mrb->gc.iterating = FALSE;
         }
         MRB_CATCH(&c_jmp)
         {
-            mrb->gc.iterating = iterating;
+            mrb->gc.iterating = FALSE;
             mrb->jmp = prev_jmp;
             MRB_THROW(prev_jmp);
         }

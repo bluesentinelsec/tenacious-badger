@@ -89,7 +89,7 @@ jobs:
       - name: Package, extract, and launch the native desktop export
         if: matrix.build_type == 'Release' && matrix.toolchain != 'linux-clang'
         run: python3 tools/package_desktop.py --build build/ci --output dist
-      - name: Play the extracted Windows game on OpenGL and Direct3D
+      - name: Play the extracted Windows game on OpenGL, Vulkan and Direct3D
         if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
         run: |
           $zip = Get-Item dist/*-windows-*.zip
@@ -100,7 +100,7 @@ jobs:
       - name: Start virtual displays for the exported Linux game
         if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
         run: bash .github/scripts/linux-render-displays.sh
-      - name: Play the extracted Linux game on EGL and GLX
+      - name: Play the extracted Linux game on EGL, GLX and Vulkan
         if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
         run: |
           mkdir -p "$RUNNER_TEMP/linux-export"
@@ -129,12 +129,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A port builds mruby's bytecode compiler for the machine it builds on,
+      # as a cross-compiled build does (docs/scripting.md).
+      - name: Build badger-mrbc for the build machine
+        run: >
+          cmake -S . -B build/host-tools -DCMAKE_BUILD_TYPE=Debug -DTB_EMBED_FONTS=none
+          -DTB_BUILD_BURROW=OFF -DTB_BUILD_DEMO=OFF -DTB_BUILD_SANDBOX=OFF -DTB_BUILD_TESTS=OFF
+          -DTB_BUILD_BENCHMARKS=OFF -DTB_BUILD_SHADERS=OFF
+          && cmake --build build/host-tools --parallel --target badger-mrbc
       # It also embeds no font, so that the build of TB_EMBED_FONTS=none is
       # checked on every change.
       - name: Configure the engine as an unsupported platform would be, with the default adapter
         run: >
           cmake -S . -B build/default-adapter -DCMAKE_BUILD_TYPE=Debug
           -DTB_USE_DEFAULT_PLATFORM_ADAPTER=ON -DTB_EMBED_FONTS=none
+          -DTB_MRBC=${{ github.workspace }}/build/host-tools/bin/badger-mrbc
           -DTB_BUILD_BURROW=OFF -DTB_BUILD_DEMO=OFF -DTB_BUILD_SANDBOX=OFF -DTB_BUILD_TESTS=OFF -DTB_BUILD_BENCHMARKS=OFF
       - name: Build the shared and static libraries
         run: cmake --build build/default-adapter --parallel
