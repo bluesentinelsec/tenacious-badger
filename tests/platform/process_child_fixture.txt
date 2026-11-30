@@ -1,0 +1,1 @@
+This is the fixture of process_run_test: a file a child reads by a relative path.

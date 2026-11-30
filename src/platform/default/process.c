@@ -24,3 +24,33 @@ bool tb_process_write_output_to(const char *path)
     (void)path;
     tb_default_not_implemented("platform.process", "tb_process_write_output_to");
 }
+
+size_t tb_process_current_directory(char *buffer, size_t capacity)
+{
+    (void)buffer;
+    (void)capacity;
+    tb_default_not_implemented("platform.process", "tb_process_current_directory");
+}
+
+bool tb_process_set_current_directory(const char *path)
+{
+    (void)path;
+    tb_default_not_implemented("platform.process", "tb_process_set_current_directory");
+}
+
+bool tb_process_input_is_terminal(void)
+{
+    tb_default_not_implemented("platform.process", "tb_process_input_is_terminal");
+}
+
+bool tb_process_output_is_terminal(void)
+{
+    tb_default_not_implemented("platform.process", "tb_process_output_is_terminal");
+}
+
+tb_process_status tb_process_run(const tb_process_command *command, tb_process_outcome *outcome)
+{
+    (void)command;
+    (void)outcome;
+    tb_default_not_implemented("platform.process", "tb_process_run");
+}

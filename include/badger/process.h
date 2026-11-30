@@ -1,6 +1,7 @@
 /** @file process.h
- * @brief The running process: its command-line arguments, as UTF-8, and
- * where its standard output and standard error go.
+ * @brief The running process: its command-line arguments, as UTF-8, where
+ * its standard output and standard error go, its working directory, and
+ * the other programs it runs.
  *
  * Text in the engine is UTF-8. On Windows the C runtime gives `main` its
  * arguments in the system's ANSI code page, where a name outside that code
@@ -33,6 +34,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /** @brief The arguments of the process. Zero-initialize with
  * #TB_ARGUMENTS_INIT; release with tb_process_release_arguments(). */
@@ -98,5 +100,185 @@ TB_API void tb_process_release_arguments(tb_arguments *arguments);
  * buffering change only before it is first used.
  */
 TB_API bool tb_process_write_output_to(const char *path);
+
+/* -------------------------------------------------------------------------
+ * The working directory.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @brief The process's current working directory, as an absolute path in
+ * UTF-8.
+ *
+ * On Windows the path uses backslashes, as GetCurrentDirectoryW gives it;
+ * on Linux and macOS it is the bytes getcwd gives.
+ *
+ * @param buffer Receives the path, terminated, when it fits; may be NULL
+ * when `capacity` is 0, to measure.
+ * @param capacity Bytes of `buffer`.
+ * @return The path's length in bytes, without the terminator: it fit when
+ * this is less than `capacity`. 0 when the directory could not be read, as
+ * when it was removed.
+ * @par Threading Thread-safe, though another thread may change the directory
+ * between two calls.
+ */
+TB_API size_t tb_process_current_directory(char *buffer, size_t capacity);
+
+/**
+ * @brief Make a directory the process's current working directory, as
+ * `go -C` and `git -C` do before they run.
+ * @param path The directory, UTF-8, absolute or relative to the current one;
+ * required.
+ * @return Whether it is now the current directory; on false it is unchanged.
+ * @par Threading
+ * Call it before the program starts threads that use relative paths: the
+ * directory is the whole process's.
+ */
+TB_API bool tb_process_set_current_directory(const char *path);
+
+/**
+ * @brief Whether standard input is an interactive terminal: a console on
+ * Windows, a TTY on Linux and macOS. A program asks questions only when it
+ * is, as `npm init` does; with input from a pipe, a file or nothing, it
+ * takes its defaults.
+ * @return Whether a person can be typing at it.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_process_input_is_terminal(void);
+
+/**
+ * @brief Whether standard output is an interactive terminal, as
+ * tb_process_input_is_terminal() asks of standard input: a program colors
+ * its output only then, unless asked to always.
+ * @return Whether a person can be reading it as it is written.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_process_output_is_terminal(void);
+
+/* -------------------------------------------------------------------------
+ * Running another program.
+ * ------------------------------------------------------------------------- */
+
+/** @brief What a child process's standard stream is joined to. */
+typedef enum tb_process_pipe
+{
+    /** The parent's own stream: the child reads or writes where the parent
+     * does. */
+    TB_PROCESS_PIPE_INHERIT,
+    /** For output and error only: everything the child writes is kept, for
+     * the outcome. */
+    TB_PROCESS_PIPE_CAPTURE,
+    /** Nothing: input reads as ended, and output is thrown away. */
+    TB_PROCESS_PIPE_NULL
+} tb_process_pipe;
+
+/**
+ * @brief A program to run, with its arguments: never a command for a shell,
+ * so no argument is ever split, expanded or quoted by one. Zero-initialize
+ * with #TB_PROCESS_COMMAND_INIT. Each pointer is borrowed for the call.
+ */
+typedef struct tb_process_command
+{
+    /** Required: the program, UTF-8. A name without a directory, such as
+     * "git", is looked for in the directories of `PATH`, in order, and
+     * nowhere else: not the current directory. On Windows a name without an
+     * extension is looked for with ".exe". A path with a directory is used
+     * as it is. */
+    const char *program;
+    /** Its arguments, after its own name, which the child is given first;
+     * NULL with a count of 0. Each is passed as it is: spaces, quotes and
+     * backslashes included. */
+    const char *const *arguments;
+    size_t argument_count; /**< Number of `arguments`. */
+    /** The directory it starts in; NULL for the parent's current one. */
+    const char *directory;
+    /** Its whole environment, each "NAME=VALUE"; NULL for the parent's. */
+    const char *const *environment;
+    size_t environment_count; /**< Number of `environment`. */
+    tb_process_pipe input;    /**< INHERIT or NULL; never CAPTURE. */
+    tb_process_pipe output;   /**< Where its standard output goes. */
+    tb_process_pipe error;    /**< Where its standard error goes. */
+    /** How long to wait for it, in milliseconds; 0 to wait as long as it
+     * runs. A child still running then is ended. */
+    uint32_t timeout_milliseconds;
+} tb_process_command;
+
+/** @brief A command with every field at its default: inherit every stream,
+ * no time limit. */
+#define TB_PROCESS_COMMAND_INIT                                                                    \
+    {NULL,                                                                                         \
+     NULL,                                                                                         \
+     0,                                                                                            \
+     NULL,                                                                                         \
+     NULL,                                                                                         \
+     0,                                                                                            \
+     TB_PROCESS_PIPE_INHERIT,                                                                      \
+     TB_PROCESS_PIPE_INHERIT,                                                                      \
+     TB_PROCESS_PIPE_INHERIT,                                                                      \
+     0}
+
+/** @brief How a run of another program ended. */
+typedef enum tb_process_status
+{
+    TB_PROCESS_EXITED,       /**< It ran and ended; its exit code is in the outcome. */
+    TB_PROCESS_NOT_FOUND,    /**< No program of that name was found. */
+    TB_PROCESS_START_FAILED, /**< It was found but could not be started. */
+    TB_PROCESS_TIMED_OUT,    /**< It ran past the time limit, and was ended. */
+    TB_PROCESS_WAIT_FAILED   /**< It started, but waiting for it or reading it failed. */
+} tb_process_status;
+
+/** @brief What a run of another program came to. Release with
+ * tb_process_outcome_release(). */
+typedef struct tb_process_outcome
+{
+    tb_process_status status; /**< As tb_process_run() returned. */
+    /** For EXITED: the status it exited with, 0 to 255 on Linux and macOS,
+     * any 32-bit value on Windows. A child ended by a signal on Linux and
+     * macOS gives 128 plus the signal, as a shell does. */
+    int exit_code;
+    /** What it wrote to standard output, when that was captured: terminated,
+     * owned by the outcome; NULL otherwise. */
+    char *output;
+    size_t output_length; /**< Bytes of `output`, without the terminator. */
+    /** What it wrote to standard error, when that was captured, as `output`. */
+    char *error;
+    size_t error_length; /**< Bytes of `error`, without the terminator. */
+} tb_process_outcome;
+
+/** @brief An outcome before a run. */
+#define TB_PROCESS_OUTCOME_INIT {TB_PROCESS_EXITED, 0, NULL, 0, NULL, 0}
+
+/**
+ * @brief Run another program and wait for it to end.
+ *
+ * On Windows the program starts with CreateProcessW, its arguments quoted
+ * so that CommandLineToArgvW and the C runtime give them back exactly. On
+ * Linux and macOS it starts with posix_spawn. Captured output is read while
+ * the child runs, so a child that writes much never blocks on a full pipe.
+ *
+ * @param command Required, with a program.
+ * @param[out] outcome Required, as #TB_PROCESS_OUTCOME_INIT; filled whatever
+ * the status. Release it with tb_process_outcome_release().
+ * @return How it ended: EXITED, with the exit code in the outcome; or why it
+ * did not.
+ * @par Threading
+ * Thread-safe; each call runs its own child. A child inherits no handles or
+ * descriptors of the parent but its three standard streams.
+ */
+TB_API tb_process_status tb_process_run(const tb_process_command *command,
+                                        tb_process_outcome *outcome);
+
+/**
+ * @brief Release what an outcome holds, and make it as #TB_PROCESS_OUTCOME_INIT.
+ * @param outcome Required.
+ * @par Threading Must not race any use of the outcome.
+ */
+TB_API void tb_process_outcome_release(tb_process_outcome *outcome);
+
+/**
+ * @brief Name a status, for a message: "the program was not found".
+ * @param status Any value. @return A string with static storage duration.
+ * @par Threading Thread-safe.
+ */
+TB_API const char *tb_process_status_name(tb_process_status status);
 
 #endif
