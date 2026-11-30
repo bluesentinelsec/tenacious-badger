@@ -21,6 +21,9 @@
 /* The keys the case types before it resizes the console. */
 #define PROBE_KEYS 5
 
+/* The UTF-16 units of the text the probe writes and reads back. */
+#define PROBE_SHOWN_UNITS 11
+
 static char report[2048];
 
 static void note(const char *line)
@@ -133,15 +136,29 @@ static void run(tb_terminal *terminal)
             return;
         }
     } while (!(event.type == TB_TERMINAL_EVENT_KEY && event.scalar == 'q'));
-    /* A character split across two writes is shown whole. */
-    say(terminal, "caf\xC3");
-    say(terminal, "\xA9 \xE2\x82\xAC done\r\n");
+    /* A character split across two writes is shown whole: what the console
+     * holds at the top-left of its window is read back as UTF-16. */
+    say(terminal, "\x1b[H\x1b[2Kcaf\xC3");
+    say(terminal, "\xA9 \xE2\x82\xAC done");
+    static const WCHAR expected[] = L"caf\x00E9 \x20AC done";
+    WCHAR held[PROBE_SHOWN_UNITS] = {0};
+    DWORD got = 0;
+    CONSOLE_SCREEN_BUFFER_INFO information = {0};
+    (void)GetConsoleScreenBufferInfo(output, &information);
+    const COORD corner = {0, information.srWindow.Top};
+    (void)ReadConsoleOutputCharacterW(output, held, PROBE_SHOWN_UNITS, corner, &got);
+    bool same = got == PROBE_SHOWN_UNITS;
+    for (size_t index = 0; same && index < PROBE_SHOWN_UNITS; index++)
+    {
+        same = held[index] == expected[index];
+    }
+    note(same ? "shown: UTF-8 written as it was" : "shown: differs");
+    say(terminal, "\r\n");
 
     DWORD left_input = 0;
     tb_terminal_leave_raw(terminal);
     (void)GetConsoleMode(input, &left_input);
     note(left_input == cooked_input ? "left raw: input mode restored" : "left raw: input differs");
-    (void)output;
 }
 
 int main(int count, char **arguments)
