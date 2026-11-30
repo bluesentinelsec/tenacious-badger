@@ -109,6 +109,7 @@ typedef enum tb_script_result
     TB_SCRIPT_RAISED,       /**< The script raised an exception it did not rescue. */
     TB_SCRIPT_NO_MEMORY,    /**< The allocator could not give the state the memory it needs. */
     TB_SCRIPT_LIMIT,        /**< A script is too large, or requires nest or number too many. */
+    TB_SCRIPT_UNAVAILABLE,  /**< This build carries no debugger: a Release build. */
 } tb_script_result;
 
 /** @brief Bytes of a script's source, at most. */
@@ -434,6 +435,235 @@ TB_API const char *tb_script_instance_id(const tb_script_instance *instance);
  * @par Threading Stage-owned.
  */
 TB_API void tb_script_scene_behavior(tb_script *script, struct tb_scene_behavior *behavior);
+
+/* ---------------------------------------------------------------------------
+ * Debugging.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @defgroup script_debugger The debugger
+ *
+ * A source-level debugger for a state's Ruby, as gdb is for C: breakpoints by
+ * file and line or by method, with conditions; stepping into, over and out;
+ * the backtrace, its frames, their locals and instance variables; expressions
+ * evaluated in a frame; watches; and stopping when an exception is raised.
+ * The front end, a command line or an editor, is its caller's.
+ *
+ * Execution stops inside a call into Ruby, and the debugger calls the
+ * attachment's `stopped` function there, on the thread that runs the script.
+ * While it runs, the caller asks about the stop (frames, variables,
+ * expressions), changes breakpoints, and returns how to go on. A game keeps
+ * its window answering by pumping its events from it.
+ *
+ * It is built only where the VM carries its hook: every configuration but
+ * Release, unless CMake's TB_SCRIPT_DEBUGGER is off. Elsewhere attaching is
+ * TB_SCRIPT_UNAVAILABLE, and the VM pays nothing for it.
+ * @{
+ */
+
+/** @brief A debugger attached to a state. Released by
+ * tb_script_debugger_detach(), or with its state. */
+typedef struct tb_script_debugger tb_script_debugger;
+
+/** @brief Why execution stopped. */
+typedef enum tb_script_stop_reason
+{
+    TB_SCRIPT_STOP_BREAKPOINT, /**< A breakpoint, its condition true. */
+    TB_SCRIPT_STOP_STEP,       /**< A step, a next or a finish ended. */
+    TB_SCRIPT_STOP_WATCH,      /**< A watched expression changed. */
+    TB_SCRIPT_STOP_EXCEPTION,  /**< An exception was raised, before any frame unwound. */
+} tb_script_stop_reason;
+
+/** @brief How to go on from a stop. */
+typedef enum tb_script_resume
+{
+    TB_SCRIPT_RESUME_CONTINUE, /**< Run until a breakpoint, a watch or an exception. */
+    TB_SCRIPT_RESUME_STEP,     /**< Stop at the next line, in this frame or one it calls. */
+    TB_SCRIPT_RESUME_NEXT,     /**< Stop at the next line of this frame, or of a caller. */
+    TB_SCRIPT_RESUME_FINISH,   /**< Stop once this frame returns. */
+} tb_script_resume;
+
+/** @brief A stop, valid during the `stopped` call. */
+typedef struct tb_script_stop
+{
+    tb_script_stop_reason reason;
+    int breakpoint;     /**< The breakpoint's or watch's ID; 0 for a step or an exception. */
+    const char *file;   /**< The VFS name of the file where it stopped. */
+    int32_t line;       /**< Its line, from 1. */
+    const char *method; /**< The method it is in, "Ship#fire"; "" at the top of a file. */
+    /** For an exception, its class and message, "RuntimeError: jammed"; for a
+     * watch, its old value and its new one, "1 -> 2"; "" otherwise. */
+    const char *detail;
+} tb_script_stop;
+
+/**
+ * @brief Called when execution stops.
+ * @param context The attachment's. @param debugger The debugger, to ask
+ * about the stop. @param stop Why and where; valid for the call.
+ * @return How to go on.
+ */
+typedef tb_script_resume tb_script_stop_function(void *context, tb_script_debugger *debugger,
+                                                 const tb_script_stop *stop);
+
+/** @brief How a debugger is attached. Copied. */
+typedef struct tb_script_debugger_config
+{
+    tb_script_stop_function *stopped; /**< Required. */
+    void *context;                    /**< Given to `stopped`. */
+    bool break_on_raise;              /**< Stop when an exception is raised. */
+} tb_script_debugger_config;
+
+/** @brief A debugger configuration with every field at its default. */
+#define TB_SCRIPT_DEBUGGER_CONFIG_INIT {NULL, NULL, false}
+
+/** @brief A frame of the backtrace, valid until the debugger resumes. */
+typedef struct tb_script_frame
+{
+    const char *file;   /**< Its VFS name; "" for a frame of C. */
+    int32_t line;       /**< From 1; 0 for a frame of C. */
+    const char *method; /**< "Ship#fire", "Ship.make"; "" at the top of a file. */
+} tb_script_frame;
+
+/** @brief Which variables of a frame. */
+typedef enum tb_script_variables
+{
+    TB_SCRIPT_LOCALS,             /**< Its local variables, arguments first. */
+    TB_SCRIPT_INSTANCE_VARIABLES, /**< Its self's instance variables. */
+} tb_script_variables;
+
+/**
+ * @brief Whether this build carries the debugger.
+ * @return false for a Release build, or one with CMake's TB_SCRIPT_DEBUGGER off.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_script_debugger_available(void);
+
+/**
+ * @brief Attach a debugger to a state. One state has one at a time.
+ * @param script Required. @param config Required; copied.
+ * @param[out] debugger Required; the debugger on OK, NULL otherwise.
+ * @return OK; INVALID with no `stopped` function or a debugger attached
+ * already; UNAVAILABLE where tb_script_debugger_available() is false.
+ * @par Threading Stage-owned, as the state is.
+ */
+TB_API tb_script_result tb_script_debugger_attach(tb_script *script,
+                                                  const tb_script_debugger_config *config,
+                                                  tb_script_debugger **debugger);
+
+/**
+ * @brief Detach and release a debugger; scripts run on without it. NULL is
+ * accepted. Not from inside `stopped`. Destroying the state detaches its
+ * debugger.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_debugger_detach(tb_script_debugger *debugger);
+
+/**
+ * @brief Break at a line of a file. A file is named by its VFS name, or by
+ * its end after a slash: "ship.rb" is any file so named.
+ * @param debugger Required. @param file Required. @param line From 1.
+ * @param condition Ruby, evaluated in the frame each time the line is
+ * reached: it breaks only when true. NULL breaks each time.
+ * @param[out] id Required: the breakpoint's ID, from 1.
+ * @return OK; INVALID for a line below 1 or an empty file; SYNTAX_ERROR for a
+ * condition that does not compile. A condition that raises holds, so the
+ * stop shows why.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_debugger_break_line(tb_script_debugger *debugger,
+                                                      const char *file, int32_t line,
+                                                      const char *condition, int *id);
+
+/**
+ * @brief Break when a method is entered: "fire", any method so named;
+ * "Ship#fire", an instance method of a class; "Ship.make", a class's own.
+ * @param debugger Required. @param method Required. @param condition As
+ * tb_script_debugger_break_line(). @param[out] id Required.
+ * @return OK, INVALID for an empty name, or SYNTAX_ERROR.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_debugger_break_method(tb_script_debugger *debugger,
+                                                        const char *method, const char *condition,
+                                                        int *id);
+
+/**
+ * @brief Stop when an expression's value changes, as it is evaluated at
+ * each new line: `$score`, `Game.state.lives`. It is evaluated at the top
+ * level, as a line of a file is, so it reads globals, constants and what
+ * they reach, not a frame's locals or self, which differ from frame to
+ * frame. Its value is first taken here.
+ * @param debugger Required. @param expression Required Ruby.
+ * @param[out] id Required: the watch's ID, from the breakpoints' series.
+ * @return OK, or SYNTAX_ERROR for an expression that does not compile.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_debugger_watch(tb_script_debugger *debugger,
+                                                 const char *expression, int *id);
+
+/**
+ * @brief Delete a breakpoint or a watch by its ID.
+ * @return false for an ID of none.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_debugger_delete(tb_script_debugger *debugger, int id);
+
+/**
+ * @brief Frames of the backtrace of the stop, the innermost first. Only
+ * during `stopped`, as every call below.
+ * @par Threading Stage-owned.
+ */
+TB_API size_t tb_script_debugger_frame_count(const tb_script_debugger *debugger);
+
+/**
+ * @brief A frame of the stop's backtrace.
+ * @param debugger Required. @param index Below tb_script_debugger_frame_count().
+ * @param[out] frame Required; its strings live until the debugger resumes.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_debugger_frame(tb_script_debugger *debugger, size_t index,
+                                     tb_script_frame *frame);
+
+/**
+ * @brief Choose the frame the variables and expressions are of; the stop
+ * begins with its innermost frame of Ruby.
+ * @return false for an index of no frame, or a frame of C.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_debugger_select(tb_script_debugger *debugger, size_t index);
+
+/**
+ * @brief Variables of the selected frame.
+ * @par Threading Stage-owned.
+ */
+TB_API size_t tb_script_debugger_variable_count(tb_script_debugger *debugger,
+                                                tb_script_variables which);
+
+/**
+ * @brief A variable of the selected frame, its name and its value as Ruby's
+ * inspect gives it.
+ * @param debugger Required. @param which Locals or instance variables.
+ * @param index Below tb_script_debugger_variable_count().
+ * @param[out] name Required. @param[out] value Required. Both live until the
+ * debugger resumes.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_debugger_variable(tb_script_debugger *debugger, tb_script_variables which,
+                                        size_t index, const char **name, const char **value);
+
+/**
+ * @brief Evaluate Ruby in the selected frame: its self, instance variables,
+ * locals (read, not assigned) and globals. Breakpoints and watches sleep
+ * while it runs.
+ * @param debugger Required. @param expression Required.
+ * @param[out] value Required: the value as inspect gives it, or the error's
+ * class and message; it lives until the debugger resumes.
+ * @return OK, SYNTAX_ERROR or RAISED.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_debugger_evaluate(tb_script_debugger *debugger,
+                                                    const char *expression, const char **value);
+
+/** @} */
 
 /**
  * @brief What went wrong in the last call that did not return OK.

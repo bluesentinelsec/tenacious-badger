@@ -89,7 +89,7 @@ process, the clock or the environment: `File`, `IO`, `Dir`, `Time`,
 `exit`, `eval` and `binding` do not exist, a backtick raises
 NotImplementedError, and so does `instance_eval`, `class_eval` or
 `module_eval` of a String: no String is compiled as code but a script read
-through the VFS. The tests check each. A script that never returns holds its
+through the VFS, and what a developer types into the debugger. The tests check each. A script that never returns holds its
 thread: a budget of instructions, or a watchdog, is to come (#490).
 
 **Memory.** The Ruby heap comes from the configuration's allocator, or the
@@ -239,6 +239,48 @@ color, for C to draw.
 A scene's own hooks and the game's (`on_enter(params)`, `boot(args)` and the
 rest of decision 0004) are to come: #473.
 
+## Debugging
+
+`badger/script.h` carries a source-level debugger for a state's Ruby, as a C
+API, so that a command line (`badger debug`, #485) and a code editor drive
+the same one. It is built on two hooks of the engine's mruby: one before each
+instruction the VM runs, and one as an exception begins to unwind.
+
+| Function | What it does |
+| --- | --- |
+| `tb_script_debugger_attach`, `_detach` | Attach one debugger to a state, with the function called when execution stops; detach it, or destroy the state. |
+| `tb_script_debugger_break_line` | Break at `file:line`: a VFS name, or its end after a slash (`ship.rb`). |
+| `tb_script_debugger_break_method` | Break as a method is entered: `fire`, `Ship#fire`, or `Ship.make`, a class's own. |
+| `tb_script_debugger_watch` | Stop when an expression's value changes: `$score`, `Game.state.lives`. |
+| `tb_script_debugger_delete` | Delete a breakpoint or a watch. |
+| `tb_script_debugger_frame_count`, `_frame`, `_select` | The backtrace of the stop, innermost first: file, line and method of each; choose the frame to look at. |
+| `tb_script_debugger_variable_count`, `_variable` | The selected frame's locals, or its self's instance variables, by name, as `inspect` gives them. |
+| `tb_script_debugger_evaluate` | Ruby evaluated in the selected frame: its self, instance variables, locals and globals. |
+
+A breakpoint may have a condition, Ruby evaluated in the frame each time it
+is reached: it stops only when the condition is true, or raises, so the stop
+shows why. The stop function returns how to go on: continue, step (to the
+next line, into a call), next (to the next line of this frame or a caller),
+or finish (out of this frame). With `break_on_raise`, an exception stops
+execution where it is raised, before any frame unwinds, once however many
+loops of the VM it unwinds through; the script then rescues it, or not, as
+it would without a debugger.
+
+Execution stops inside the call into Ruby that reached the line, on the
+thread that runs the script, and stays stopped while the stop function runs.
+A game keeps its window answering by pumping its events from there. The
+debugger's own Ruby (conditions, expressions, watches) runs with the hooks
+set aside, so it never stops itself, and an exception in flight is set aside
+while it runs. An expression reads a frame's locals but does not assign
+them.
+
+**Development builds only.** CMake's `TB_SCRIPT_DEBUGGER` (on by default)
+builds the hooks into every configuration but Release. A Release build
+compiles no call into the VM's dispatch, and attaching reports
+`TB_SCRIPT_UNAVAILABLE`; `tb_script_debugger_available()` says which a build
+is. Where it is built and no debugger is attached, the cost is one test of a
+pointer an instruction.
+
 ## Ruby style, checked
 
 `tools/check_ruby_style.py` checks that the project's Ruby is written as
@@ -326,6 +368,11 @@ builds one, the same on every platform, set in
   stream; what a script prints goes through the engine.
 - **String literals are copied** (`MRB_NO_DEFAULT_RO_DATA_P`): whether a
   pointer is in read-only data is not a question the runtime asks the platform.
+- **The debugger's hooks are the engine's own** (`TB_SCRIPT_DEBUGGER`), in
+  place of upstream's `MRB_USE_DEBUG_HOOK`: `mrb_state` holds a code fetch
+  hook and a raise hook, which the VM calls only in a build that defines
+  `TB_SCRIPT_DEBUGGER`. The fields are in every build, so the state's layout
+  never depends on the configuration.
 
 The code of every other configuration has been removed, as `unifdef` would
 remove it. `tools/mruby_config.py` lists every macro the configuration
@@ -432,6 +479,10 @@ binding through `badger/script.h` alone: requiring, errors and backtraces,
 logging, what scripts can reach and running out of memory, then actor classes
 and their types in the registry, instances made from a scene's checked
 `script` component, hooks, and signals between Ruby and C.
+`tests/script/script_debug_test.c` runs scripted debugger sessions over a
+fixture project (`tests/data/script/debug`), and checks each stop in order
+and what it shows; in a Release build it checks that the debugger says it
+is not there.
 `tests/mruby/mruby_api_test.c` holds the C entry points that no Ruby method
 reaches, among them compiling that runs out of memory at each allocation in
 turn, which must leave nothing behind.

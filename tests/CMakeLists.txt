@@ -246,6 +246,7 @@ set(TB_TEST_CASE_SOURCES
     script/script_test.c
     script/script_actor_test.c
     script/script_confine_test.c
+    script/script_debug_test.c
     script/script_scene_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c

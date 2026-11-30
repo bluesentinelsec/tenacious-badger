@@ -47,6 +47,8 @@ struct tb_script
     char *error_message;
     char *error_file;
     char *error_backtrace;
+    /* The debugger attached, or NULL; released with the state. */
+    tb_script_debugger *debugger;
 };
 
 /* A copy of `length` bytes of text, terminated, on the engine's heap. */
@@ -73,6 +75,9 @@ tb_script_result tb_script_run(tb_script *script, const char *name, const char *
 
 /* Defines Badger::Actor in a new state. OK, or why not, recorded. */
 tb_script_result tb_script_actor_define(tb_script *script);
+
+/* The debugger's are in script_debug.c: tb_script_debugger_detach() is
+ * called as a state is destroyed, while its VM is open. */
 
 /* Releases every instance a state has left, before the state closes. */
 void tb_script_actor_release(tb_script *script);
