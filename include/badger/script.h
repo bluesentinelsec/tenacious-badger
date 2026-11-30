@@ -36,9 +36,10 @@
  * `puts` and `p` write to the engine's log, under the category "script", as
  * `Badger.log` does.
  *
- * **Memory.** Every block the state allocates comes from the allocator of
- * its configuration. When the allocator has no memory to give, the script
- * that asked raises NoMemoryError; the engine goes on.
+ * **Memory.** The Ruby heap, every object and string and every compiled
+ * script, comes from the allocator of the configuration. When it has no
+ * memory to give, the script that asked raises NoMemoryError, and the engine
+ * goes on. The state's own few records are on the engine's heap.
  *
  * @par Threading
  * Stage-owned: a script state, and every call that takes it, belongs to the
@@ -80,7 +81,7 @@ typedef struct tb_script_config
     const char *root;
     /** Where `Badger.log` and `print` write, borrowed; NULL writes nowhere. */
     struct tb_log *log;
-    /** Where the state's memory comes from; NULL for the engine's heap. */
+    /** Where the Ruby heap comes from; NULL for the engine's heap. */
     const tb_allocator *allocator;
 } tb_script_config;
 

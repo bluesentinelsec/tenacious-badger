@@ -102,31 +102,30 @@ static void *tb_script_allocf(mrb_state *mrb, void *memory, size_t size, void *u
     return resized + TB_SCRIPT_BLOCK_HEADER;
 }
 
-static char *tb_script_copy(tb_script *script, const char *text, size_t length)
+static char *tb_script_copy(const char *text, size_t length)
 {
-    char *copy = tb_allocator_alloc(&script->allocator, length + 1, 1);
+    char *copy = tb_allocator_alloc(NULL, length + 1, 1);
     memcpy(copy, text, length);
     copy[length] = '\0';
     return copy;
 }
 
-static void tb_script_release_text(tb_script *script, char **text)
+static void tb_script_release_text(char **text)
 {
     if (*text != NULL)
     {
-        tb_allocator_free(&script->allocator, *text, tb_str_length(*text) + 1, 1);
+        tb_allocator_free(NULL, *text, tb_str_length(*text) + 1, 1);
         *text = NULL;
     }
 }
 
-static void tb_script_names_push(tb_script *script, tb_script_names *names, char *name)
+static void tb_script_names_push(tb_script_names *names, char *name)
 {
     if (names->count == names->capacity)
     {
         size_t capacity = names->capacity == 0 ? 8 : names->capacity * 2;
-        names->names =
-            tb_allocator_realloc(&script->allocator, names->names, names->capacity * sizeof(char *),
-                                 capacity * sizeof(char *), _Alignof(char *));
+        names->names = tb_allocator_realloc(NULL, names->names, names->capacity * sizeof(char *),
+                                            capacity * sizeof(char *), _Alignof(char *));
         names->capacity = capacity;
     }
     names->names[names->count] = name;
@@ -145,14 +144,13 @@ static size_t tb_script_names_find(const tb_script_names *names, const char *nam
     return SIZE_MAX;
 }
 
-static void tb_script_names_release(tb_script *script, tb_script_names *names)
+static void tb_script_names_release(tb_script_names *names)
 {
     for (size_t index = 0; index < names->count; index++)
     {
-        tb_script_release_text(script, &names->names[index]);
+        tb_script_release_text(&names->names[index]);
     }
-    tb_allocator_free(&script->allocator, names->names, names->capacity * sizeof(char *),
-                      _Alignof(char *));
+    tb_allocator_free(NULL, names->names, names->capacity * sizeof(char *), _Alignof(char *));
     *names = (tb_script_names){0};
 }
 
@@ -162,10 +160,10 @@ static void tb_script_names_release(tb_script *script, tb_script_names *names)
 
 static void tb_script_clear_error(tb_script *script)
 {
-    tb_script_release_text(script, &script->error_class);
-    tb_script_release_text(script, &script->error_message);
-    tb_script_release_text(script, &script->error_file);
-    tb_script_release_text(script, &script->error_backtrace);
+    tb_script_release_text(&script->error_class);
+    tb_script_release_text(&script->error_message);
+    tb_script_release_text(&script->error_file);
+    tb_script_release_text(&script->error_backtrace);
     script->error = (tb_script_error){TB_SCRIPT_OK, "", "", "", 0, ""};
 }
 
@@ -174,10 +172,10 @@ static tb_script_result tb_script_fail(tb_script *script, tb_script_result resul
                                        const char *file, int32_t line, const char *backtrace)
 {
     tb_script_clear_error(script);
-    script->error_class = tb_script_copy(script, class_name, tb_str_length(class_name));
-    script->error_message = tb_script_copy(script, message, tb_str_length(message));
-    script->error_file = tb_script_copy(script, file, tb_str_length(file));
-    script->error_backtrace = tb_script_copy(script, backtrace, tb_str_length(backtrace));
+    script->error_class = tb_script_copy(class_name, tb_str_length(class_name));
+    script->error_message = tb_script_copy(message, tb_str_length(message));
+    script->error_file = tb_script_copy(file, tb_str_length(file));
+    script->error_backtrace = tb_script_copy(backtrace, tb_str_length(backtrace));
     script->error =
         (tb_script_error){result, script->error_class,    script->error_message, script->error_file,
                           line,   script->error_backtrace};
@@ -269,12 +267,12 @@ static tb_script_result tb_script_fail_raised(tb_script *script)
         size_t file_length = 0;
         tb_script_frame_position(RSTRING_PTR(first), (size_t)RSTRING_LEN(first), &file_length,
                                  &line);
-        file = tb_script_copy(script, RSTRING_PTR(first), file_length);
+        file = tb_script_copy(RSTRING_PTR(first), file_length);
     }
     tb_script_result result =
         tb_script_fail(script, nomemory ? TB_SCRIPT_NO_MEMORY : TB_SCRIPT_RAISED, class_name,
                        message, file == NULL ? "" : file, line, mrb_string_cstr(mrb, joined));
-    tb_script_release_text(script, &file);
+    tb_script_release_text(&file);
     mrb_gc_arena_restore(mrb, arena);
     return result;
 }
@@ -316,7 +314,7 @@ cleanup:
 
 /* Joins a directory and a relative name, resolving "." and "..", into a VFS
  * name; NULL when the name climbs out of the VFS. */
-static char *tb_script_join(tb_script *script, const char *directory, const char *name)
+static char *tb_script_join(const char *directory, const char *name)
 {
     char *joined = tb_fmt_string(NULL, "%s%s%s", directory, directory[0] == '\0' ? "" : "/", name);
     size_t length = tb_str_length(joined);
@@ -360,19 +358,19 @@ static char *tb_script_join(tb_script *script, const char *directory, const char
         tb_free(normal);
         return NULL;
     }
-    char *name_copy = tb_script_copy(script, normal, written);
+    char *name_copy = tb_script_copy(normal, written);
     tb_free(normal);
     return name_copy;
 }
 
 /* The VFS name of the script a name requires, from a directory: the name with
  * ".rb" if it has none. NULL when it is not a name of the VFS. */
-static char *tb_script_resolve(tb_script *script, const char *directory, const char *name)
+static char *tb_script_resolve(const char *directory, const char *name)
 {
     char *with_suffix = tb_str_ends_with(name, TB_SCRIPT_SUFFIX)
                             ? tb_str_dup(NULL, name)
                             : tb_str_cat(NULL, name, TB_SCRIPT_SUFFIX);
-    char *resolved = tb_script_join(script, directory, with_suffix);
+    char *resolved = tb_script_join(directory, with_suffix);
     tb_str_free(NULL, with_suffix);
     return resolved;
 }
@@ -381,42 +379,86 @@ static char *tb_script_resolve(tb_script *script, const char *directory, const c
  * Compiling and running.
  * ------------------------------------------------------------------------- */
 
-/* Compiles and runs source named `name`. Returns OK, or records why not. On
- * RAISED and SYNTAX_ERROR inside a script, `raise_in_script` re-raises it as
- * an exception for the script that required it to see. */
+/* What one compile-and-run needs, kept outside the frame that mruby may
+ * longjmp out of. */
+typedef struct tb_script_job
+{
+    const char *name;
+    const char *source;
+    size_t length;
+    mrb_ccontext *context;
+    struct mrb_parser_state *parser;
+    /* Set when the source does not compile: where, and why. */
+    bool syntax_error;
+    int32_t line;
+    char *message;
+} tb_script_job;
+
+/* Compiles the job's source and runs it. mruby may raise from anywhere in
+ * here, out of memory included, and a nested run passes what its script
+ * raises on to the caller's: the caller protects it. */
+static mrb_value tb_script_run_job(mrb_state *mrb, void *userdata)
+{
+    tb_script_job *job = userdata;
+    job->context = mrb_ccontext_new(mrb);
+    mrb_ccontext_filename(mrb, job->context, job->name);
+    job->context->capture_errors = TRUE;
+    job->parser = mrb_parse_nstring(mrb, job->source, job->length, job->context);
+    if (job->parser == NULL)
+    {
+        mrb_raise_nomemory(mrb);
+    }
+    if (job->parser->nerr > 0)
+    {
+        const struct mrb_parser_message *first = &job->parser->error_buffer[0];
+        job->syntax_error = true;
+        job->line = first->lineno;
+        job->message = tb_str_dup(NULL, first->message == NULL ? "" : first->message);
+        return mrb_nil_value();
+    }
+    struct mrb_parser_state *parser = job->parser;
+    /* mrb_load_exec() releases the parser. */
+    job->parser = NULL;
+    (void)mrb_load_exec(mrb, parser, job->context);
+    if (mrb->exc != NULL)
+    {
+        mrb_exc_raise(mrb, mrb_obj_value(mrb->exc));
+    }
+    return mrb_nil_value();
+}
+
+/* Compiles and runs source named `name`. Returns OK, or records why not. A
+ * run from a script's require leaves what the script raised in mrb->exc,
+ * for the require to raise again in the script that required it, backtrace
+ * and all. */
 static tb_script_result tb_script_run(tb_script *script, const char *name, const char *source,
                                       size_t length, bool from_ruby)
 {
     mrb_state *mrb = script->mrb;
     int arena = mrb_gc_arena_save(mrb);
     tb_script_result result = TB_SCRIPT_OK;
-    mrb_ccontext *context = mrb_ccontext_new(mrb);
-    mrb_ccontext_filename(mrb, context, name);
-    context->capture_errors = TRUE;
-    struct mrb_parser_state *parser = mrb_parse_nstring(mrb, source, length, context);
-    if (parser == NULL)
+    tb_script_job job = {name, source, length, NULL, NULL, false, 0, NULL};
+    mrb_bool raised = FALSE;
+    mrb_value exception = mrb_protect_error(mrb, tb_script_run_job, &job, &raised);
+    if (job.parser != NULL)
     {
-        result = tb_script_fail(script, TB_SCRIPT_NO_MEMORY, "NoMemoryError",
-                                "no memory to parse the script", name, 0, "");
-        goto cleanup;
+        mrb_parser_free(job.parser);
     }
-    if (parser->nerr > 0)
+    if (job.context != NULL)
     {
-        const struct mrb_parser_message *first = &parser->error_buffer[0];
-        result = tb_script_fail(script, TB_SCRIPT_SYNTAX_ERROR, "SyntaxError", first->message, name,
-                                first->lineno, "");
-        mrb_parser_free(parser);
-        goto cleanup;
+        mrb_ccontext_free(mrb, job.context);
     }
-    (void)mrb_load_exec(mrb, parser, context);
-    if (mrb->exc != NULL)
+    if (job.syntax_error)
     {
-        /* Required by a script, the exception goes on to that script,
-         * backtrace and all, and is recorded only if nothing rescues it. */
+        result = tb_script_fail(script, TB_SCRIPT_SYNTAX_ERROR, "SyntaxError", job.message, name,
+                                job.line, "");
+    }
+    else if (raised)
+    {
+        mrb->exc = mrb_obj_ptr(exception);
         result = from_ruby ? TB_SCRIPT_RAISED : tb_script_fail_raised(script);
     }
-cleanup:
-    mrb_ccontext_free(mrb, context);
+    tb_str_free(NULL, job.message);
     mrb_gc_arena_restore(mrb, arena);
     return result;
 }
@@ -429,7 +471,7 @@ static bool tb_script_require_name(tb_script *script, char *name, bool from_ruby
     *outcome = TB_SCRIPT_OK;
     if (tb_script_names_find(&script->required, name) != SIZE_MAX)
     {
-        tb_script_release_text(script, &name);
+        tb_script_release_text(&name);
         return false;
     }
     if (tb_script_names_find(&script->requiring, name) != SIZE_MAX)
@@ -446,7 +488,7 @@ static bool tb_script_require_name(tb_script *script, char *name, bool from_ruby
         *outcome = tb_script_fail(script, TB_SCRIPT_RAISED, "LoadError", message, name, 0, "");
         tb_str_free(NULL, message);
         tb_str_free(NULL, cycle);
-        tb_script_release_text(script, &name);
+        tb_script_release_text(&name);
         return false;
     }
     char *source = NULL;
@@ -467,19 +509,19 @@ static bool tb_script_require_name(tb_script *script, char *name, bool from_ruby
         }
         *outcome = tb_script_fail(script, result, "LoadError", message, name, 0, "");
         tb_str_free(NULL, message);
-        tb_script_release_text(script, &name);
+        tb_script_release_text(&name);
         return false;
     }
-    tb_script_names_push(script, &script->requiring, name);
+    tb_script_names_push(&script->requiring, name);
     *outcome = tb_script_run(script, name, source, length, from_ruby);
     tb_free(source);
     script->requiring.count -= 1;
     if (*outcome != TB_SCRIPT_OK)
     {
-        tb_script_release_text(script, &name);
+        tb_script_release_text(&name);
         return false;
     }
-    tb_script_names_push(script, &script->required, name);
+    tb_script_names_push(&script->required, name);
     return true;
 }
 
@@ -519,7 +561,7 @@ static mrb_value tb_script_require_from(mrb_state *mrb, const char *directory)
     tb_script *script = mrb->ud;
     const char *requested = NULL;
     mrb_get_args(mrb, "z", &requested);
-    char *name = tb_script_resolve(script, directory, requested);
+    char *name = tb_script_resolve(directory, requested);
     if (name == NULL)
     {
         mrb_raisef(mrb, mrb_exc_get_id(mrb, MRB_SYM(LoadError)),
@@ -688,17 +730,15 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
         return TB_SCRIPT_INVALID;
     }
     tb_allocator allocator = tb_allocator_resolve(config->allocator);
-    tb_script *made = tb_allocator_try_calloc(&allocator, 1, sizeof(*made), _Alignof(tb_script));
-    if (made == NULL)
-    {
-        return TB_SCRIPT_NO_MEMORY;
-    }
+    /* The state's own records are the engine's, on its heap; the Ruby heap
+     * comes from the allocator. */
+    tb_script *made = TB_NEW(tb_script);
     made->allocator = allocator;
     made->custom_allocator = config->allocator != NULL;
     made->vfs = config->vfs;
     made->log = config->log;
     const char *root = config->root == NULL ? "" : config->root;
-    made->root = tb_script_copy(made, root, tb_str_length(root));
+    made->root = tb_script_copy(root, tb_str_length(root));
     tb_script_clear_error(made);
     made->mrb =
         made->custom_allocator ? mrb_open_allocf(tb_script_allocf, &made->allocator) : mrb_open();
@@ -724,18 +764,17 @@ void tb_script_destroy(tb_script *script)
         mrb_close(script->mrb);
     }
     tb_script_clear_error(script);
-    tb_script_names_release(script, &script->required);
-    tb_script_names_release(script, &script->requiring);
-    tb_script_release_text(script, &script->root);
-    tb_allocator allocator = script->allocator;
-    tb_allocator_free(&allocator, script, sizeof(*script), _Alignof(tb_script));
+    tb_script_names_release(&script->required);
+    tb_script_names_release(&script->requiring);
+    tb_script_release_text(&script->root);
+    tb_free(script);
 }
 
 tb_script_result tb_script_require(tb_script *script, const char *name)
 {
     TB_ASSERT(script != NULL && name != NULL);
     tb_script_clear_error(script);
-    char *resolved = tb_script_resolve(script, script->root, name);
+    char *resolved = tb_script_resolve(script->root, name);
     if (resolved == NULL)
     {
         return tb_script_fail(script, TB_SCRIPT_INVALID, "LoadError",
