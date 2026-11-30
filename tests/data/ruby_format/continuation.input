@@ -1,0 +1,28 @@
+result = compute(first,
+second,
+     third)
+total = first +
+second +
+third
+names = [
+"a",
+     "b",
+]
+options = {
+speed: 1,
+  size: 2
+}
+chained = list
+.select do |x|
+x > 1
+end
+.map do |x|
+x * 2
+end
+long = first &&
+second
+call(nested(a,
+b),
+c)
+value = 1 \
++ 2
