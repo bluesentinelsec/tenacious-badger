@@ -283,7 +283,9 @@ static tb_command_root tb_command_root_make(const tb_command_registry *registry,
     TB_ASSERT(program != NULL && program->name != NULL);
     /* One element at least, so that an empty registry has a table too. */
     root.children = tb_calloc(registry->count > 0 ? registry->count : 1u, sizeof(tb_cli_command));
-    for (size_t index = 0; index < registry->count; index++)
+    /* A registry with commands has a table of them. */
+    TB_ASSERT(registry->entries != NULL || registry->count == 0);
+    for (size_t index = 0; registry->entries != NULL && index < registry->count; index++)
     {
         root.children[index].name = registry->entries[index].name;
         root.children[index].summary = registry->entries[index].summary;
