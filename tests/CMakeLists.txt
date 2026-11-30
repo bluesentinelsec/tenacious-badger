@@ -181,6 +181,7 @@ set(TB_TEST_CASE_SOURCES
     data_model/data_node_test.c
     data_model/data_registry_test.c
     project/project_test.c
+    tool/tool_test.c
     scene/scene_test.c
     scene/scene_run_test.c
     serialize/json_test.c
@@ -261,6 +262,7 @@ set(TB_TEST_CASE_SOURCES
     script/script_actor_test.c
     script/script_confine_test.c
     script/script_debug_test.c
+    script/script_feature_test.c
     script/script_scene_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c

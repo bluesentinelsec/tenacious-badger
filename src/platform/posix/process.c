@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 /* The process's arguments on Linux and macOS: the bytes the program was
- * started with, as main received them; and its standard streams sent to a
- * file. */
+ * started with, as main received them; its standard streams, read and
+ * written; and its standard streams sent to a file. */
 #include "badger/process.h"
 
 #include "badger/assert.h"
@@ -106,4 +106,47 @@ cleanup:
         (void)close(saved_output);
     }
     return moved;
+}
+
+bool tb_process_read_input(void *bytes, size_t capacity, size_t *length)
+{
+    TB_ASSERT(bytes != NULL && length != NULL && capacity > 0);
+    *length = 0;
+    for (;;)
+    {
+        ssize_t got = read(STDIN_FILENO, bytes, capacity);
+        if (got >= 0)
+        {
+            *length = (size_t)got;
+            return true;
+        }
+        if (errno != EINTR)
+        {
+            return false;
+        }
+    }
+}
+
+bool tb_process_write(tb_process_stream stream, const void *bytes, size_t length)
+{
+    TB_ASSERT(bytes != NULL || length == 0);
+    int descriptor = stream == TB_PROCESS_ERROR ? STDERR_FILENO : STDOUT_FILENO;
+    const char *next = bytes;
+    size_t left = length;
+    while (left > 0)
+    {
+        ssize_t wrote = write(descriptor, next, left);
+        if (wrote < 0 && errno == EINTR)
+        {
+            continue;
+        }
+        if (wrote < 0)
+        {
+            /* A stream that was never opened takes nothing, as a detached process's. */
+            return errno == EBADF;
+        }
+        next += wrote;
+        left -= (size_t)wrote;
+    }
+    return true;
 }

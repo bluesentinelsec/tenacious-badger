@@ -87,6 +87,23 @@ TB_API const char *tb_project_name(const tb_project *project);
 TB_API bool tb_project_is_application(const tb_project *project);
 
 /**
+ * @brief How many features the project's `features` grants (decision 0009).
+ * @param project Required.
+ * @par Threading As the project.
+ */
+TB_API size_t tb_project_feature_count(const tb_project *project);
+
+/**
+ * @brief A feature the project's `features` grants, by its name, such as
+ * "console", in the file's order. Whether the engine knows it, and carries
+ * it, badger/script.h's tb_script_features_check() says.
+ * @param project Required. @param index Below tb_project_feature_count().
+ * @return Valid as long as the project.
+ * @par Threading As the project.
+ */
+TB_API const char *tb_project_feature(const tb_project *project, size_t index);
+
+/**
  * @brief The scene the project starts in: its flow's initial state's scene,
  * or else `startup.scene`.
  * @param project Required.
