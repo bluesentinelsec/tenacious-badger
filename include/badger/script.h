@@ -36,6 +36,26 @@
  * `puts` and `p` write to the engine's log, under the category "script", as
  * `Badger.log` does.
  *
+ * **Actors.** A script class of `Badger::Actor` is what an actor's `script`
+ * component names. It declares properties, which register in the data
+ * model's type registry, and signals; the engine makes an instance of it for
+ * each actor, from the component's checked properties, and calls its hooks:
+ *
+ * @code{.rb}
+ * class Ship < Badger::Actor
+ *   property :speed, :float, default: 12, min: 0, doc: "Its top speed, in meters a second."
+ *   signal :destroyed
+ *
+ *   def ready
+ *     Badger.log("#{id} is ready, at #{speed}")
+ *   end
+ *
+ *   def update(seconds)
+ *     emit(:destroyed) if speed > 100
+ *   end
+ * end
+ * @endcode
+ *
  * **Memory.** The Ruby heap, every object and string and every compiled
  * script, comes from the allocator of the configuration. When it has no
  * memory to give, the script that asked raises NoMemoryError, and the engine
@@ -58,6 +78,8 @@
 
 struct tb_vfs;
 struct tb_log;
+struct tb_data_registry;
+struct tb_data_node;
 
 /** @brief What a call did, or why not. */
 typedef enum tb_script_result
@@ -83,10 +105,14 @@ typedef struct tb_script_config
     struct tb_log *log;
     /** Where the Ruby heap comes from; NULL for the engine's heap. */
     const tb_allocator *allocator;
+    /** Where script classes register their properties' types, borrowed; it
+     * must outlive the state. NULL registers them nowhere: instances still
+     * have their properties, at the values the class declares. */
+    struct tb_data_registry *registry;
 } tb_script_config;
 
 /** @brief A configuration with every field at its default. */
-#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, NULL, NULL}
+#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, NULL, NULL, NULL}
 
 /** @brief What went wrong in the last call that failed. Owned by the state. */
 typedef struct tb_script_error
@@ -107,6 +133,9 @@ typedef struct tb_script_error
 
 /** @brief A script state, owned by its creator. */
 typedef struct tb_script tb_script;
+
+/** @brief An instance of a script class of `Badger::Actor`, owned by its creator. */
+typedef struct tb_script_instance tb_script_instance;
 
 /**
  * @brief Make a script state, with Ruby's core, the engine's gems and `Badger`.
@@ -150,6 +179,144 @@ TB_API tb_script_result tb_script_require(tb_script *script, const char *name);
  */
 TB_API tb_script_result tb_script_eval(tb_script *script, const char *name, const char *source,
                                        size_t length);
+
+/* ---------------------------------------------------------------------------
+ * Actors.
+ * ------------------------------------------------------------------------- */
+
+/** @brief How an instance is made. Copied by tb_script_instance_create(). */
+typedef struct tb_script_instance_config
+{
+    /** Required: the class, by its full name, such as "Ship" or "Enemy::Turret". */
+    const char *class_name;
+    /** The actor's ID, which the instance's `id` gives; NULL for "". */
+    const char *id;
+    /** The `properties` of the actor's `script` component, checked against the
+     * class's type, borrowed for the call. A property it does not hold, and
+     * every property when it is NULL, takes the class's default. */
+    const struct tb_data_node *properties;
+} tb_script_instance_config;
+
+/** @brief An instance configuration with every field at its default. */
+#define TB_SCRIPT_INSTANCE_CONFIG_INIT {NULL, NULL, NULL}
+
+/**
+ * @brief Make an instance of a script class, with its properties set, and run
+ * its `initialize`.
+ * @param script Required. @param config Required; copied.
+ * @param[out] instance Required; the instance on OK, NULL otherwise.
+ * @return OK; INVALID for a missing class name; NOT_FOUND for a class that is
+ * not defined, or is not a `Badger::Actor`; RAISED when a property's value is
+ * not of its kind, or `initialize` raised; NO_MEMORY.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_create(tb_script *script,
+                                                  const tb_script_instance_config *config,
+                                                  tb_script_instance **instance);
+
+/**
+ * @brief Release an instance. NULL is accepted. Its Ruby object lives on while
+ * Ruby code holds it, but C's signal handlers on it are called no more.
+ * Instances left when the state is destroyed are released with it.
+ * @param instance The instance, which the caller does not use again.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_instance_destroy(tb_script_instance *instance);
+
+/**
+ * @brief Call `ready`: the actor, and those it carries, have entered the scene.
+ *
+ * Each hook is called only when the class defines it; one it does not
+ * define is OK at no cost. A hook that raises leaves the instance as it was
+ * when it raised, and the next hook is called as usual.
+ * @param instance Required.
+ * @return OK, RAISED or NO_MEMORY; on failure tb_script_last_error() of the
+ * instance's state says why.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_ready(tb_script_instance *instance);
+
+/**
+ * @brief Call `update(seconds)`, once a frame.
+ * @param instance Required. @param seconds Since the last frame.
+ * @return As tb_script_instance_ready().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_update(tb_script_instance *instance, double seconds);
+
+/**
+ * @brief Call `fixed_update(seconds)`, once a fixed tick of the simulation.
+ * @param instance Required. @param seconds The tick's length.
+ * @return As tb_script_instance_ready().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_fixed_update(tb_script_instance *instance,
+                                                        double seconds);
+
+/**
+ * @brief Call `on_input(action, value)`: an input action changed.
+ *
+ * `action` is a Symbol. `value` is true for an action without a value, a
+ * Float for one value, as a trigger's, and an Array of Floats for more, as a
+ * stick's two.
+ * @param instance Required. @param action Required, terminated UTF-8.
+ * @param values The action's values, borrowed for the call; NULL when `count` is 0.
+ * @param count Values in `values`.
+ * @return As tb_script_instance_ready().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_input(tb_script_instance *instance, const char *action,
+                                                 const double *values, size_t count);
+
+/**
+ * @brief Call `exit`: the actor is leaving the scene.
+ * @param instance Required.
+ * @return As tb_script_instance_ready().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_exit(tb_script_instance *instance);
+
+/**
+ * @brief Called when a signal an instance declares is emitted.
+ *
+ * It is called during the emit, which may be Ruby's or C's. It may call any
+ * script function except tb_script_destroy() and tb_script_instance_destroy()
+ * of the instance that emits.
+ * @param context As connected. @param instance The instance that emitted.
+ * @param signal The signal's name, valid for the call.
+ */
+typedef void tb_script_signal_function(void *context, tb_script_instance *instance,
+                                       const char *signal);
+
+/**
+ * @brief Connect a C function to a signal the instance's class declares.
+ *
+ * Handlers are called in the order they were connected, Ruby's and C's
+ * alike, each time the signal is emitted, until the instance is destroyed.
+ * @param instance Required. @param signal Required, terminated UTF-8.
+ * @param function Required. @param context Given to `function`; borrowed.
+ * @return OK; RAISED for a signal the class does not declare; NO_MEMORY.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_connect(tb_script_instance *instance, const char *signal,
+                                                   tb_script_signal_function *function,
+                                                   void *context);
+
+/**
+ * @brief Emit a signal of the instance, without arguments, as `emit` does.
+ * @param instance Required. @param signal Required, terminated UTF-8.
+ * @return OK; RAISED for a signal the class does not declare, or a handler
+ * that raised, after which later handlers are not called; NO_MEMORY.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_emit(tb_script_instance *instance, const char *signal);
+
+/**
+ * @brief The state an instance belongs to.
+ * @param instance Required. @return The state; never NULL.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script *tb_script_instance_state(const tb_script_instance *instance);
 
 /**
  * @brief What went wrong in the last call that did not return OK.

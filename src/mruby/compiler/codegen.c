@@ -89,6 +89,10 @@ typedef struct scope
     parser_state *parser;
 
     int rlev; /* recursion levels */
+    /* In the outermost scope, which has no irep of its own: the innermost
+     * scope still open, or itself. A raise from anywhere in code generation,
+     * running out of memory included, releases the open scopes from it out. */
+    struct scope *innermost;
 } codegen_scope;
 
 static codegen_scope *scope_new(mrb_state *mrb, codegen_scope *prev, node *lv);
@@ -115,20 +119,29 @@ static void raise_error(codegen_scope *s, const char *msg);
 
 /* Abandons code generation. Upstream prints a message here when it has stdio; the
    engine builds without it, so each call names its reason in a comment. */
-static void codegen_error(codegen_scope *s)
+/* The outermost scope of a scope. */
+static codegen_scope *scope_root(codegen_scope *s)
 {
-    if (!s)
+    while (s->prev)
     {
-        return;
+        s = s->prev;
     }
-    mrb_state *mrb = s->mrb;
+    return s;
+}
+
+/* Releases every scope still open, from the innermost out, and what each holds
+ * that scope_finish() has not given to its irep: code generation was abandoned.
+ * The outermost scope's irep and pool are its caller's to release. */
+static void scope_release_open(codegen_scope *root)
+{
+    codegen_scope *s = root->innermost;
     while (s->prev)
     {
         codegen_scope *tmp = s->prev;
         if (s->irep)
         {
             mrb_free(s->mrb, s->iseq);
-            for (int i = 0; i < s->irep->plen; i++)
+            for (int i = 0; s->pool && i < s->irep->plen; i++)
             {
                 mrb_irep_pool *p = &s->pool[i];
                 if ((p->tt & 0x3) == IREP_TT_STR || p->tt == IREP_TT_BIGINT)
@@ -156,6 +169,17 @@ static void codegen_error(codegen_scope *s)
         mrb_mempool_close(s->mpool);
         s = tmp;
     }
+    root->innermost = root;
+}
+
+static void codegen_error(codegen_scope *s)
+{
+    if (!s)
+    {
+        return;
+    }
+    mrb_state *mrb = s->mrb;
+    scope_release_open(scope_root(s));
     MRB_THROW(mrb->jmp);
 }
 
@@ -1380,7 +1404,11 @@ static mrb_irep_pool *lit_pool_extend(codegen_scope *s)
         s->pool = (mrb_irep_pool *)codegen_realloc(s, s->pool, sizeof(mrb_irep_pool) * s->pcapa);
     }
 
-    return &s->pool[s->irep->plen++];
+    /* Empty until its caller fills it: if the caller's allocation fails, the
+     * error's release of the scope frees no string the entry never had. */
+    mrb_irep_pool *entry = &s->pool[s->irep->plen++];
+    *entry = (mrb_irep_pool){0};
+    return entry;
 }
 
 static int new_litbint(codegen_scope *s, const char *p, int base)
@@ -1394,6 +1422,8 @@ static int new_litbint(codegen_scope *s, const char *p, int base)
     {
         codegen_error(s); /* integer too big */
     }
+    /* Only a scope with a parent emits code; scope_add_irep() gives it its irep. */
+    TB_ASSERT(s->irep != NULL);
     for (i = 0; i < s->irep->plen; i++)
     {
         size_t len;
@@ -4952,6 +4982,8 @@ static codegen_scope *scope_new(mrb_state *mrb, codegen_scope *prev, node *nlv)
     s->prev = prev;
     s->ainfo = 0;
     s->mscope = 0;
+    /* Open from here on, so that a raise below releases it. */
+    scope_root(prev)->innermost = s;
 
     scope_add_irep(s);
 
@@ -5028,6 +5060,9 @@ static void scope_finish(codegen_scope *s)
             (mrb_code *)codegen_realloc(s, s->iseq, sizeof(mrb_code) * s->pc + catchsize);
         irep->iseq = iseq;
         irep->ilen = s->pc;
+        /* Each buffer the irep takes is the irep's from here on: an error
+         * below releases the scope, and must not release it too. */
+        s->iseq = NULL;
         if (irep->clen > 0)
         {
             memcpy(iseq + irep->ilen, s->catch_table, catchsize);
@@ -5040,8 +5075,11 @@ static void scope_finish(codegen_scope *s)
     mrb_free(s->mrb, s->catch_table);
     s->catch_table = NULL;
     irep->pool = (mrb_irep_pool *)codegen_realloc(s, s->pool, sizeof(mrb_irep_pool) * irep->plen);
+    s->pool = NULL;
     irep->syms = (mrb_sym *)codegen_realloc(s, s->syms, sizeof(mrb_sym) * irep->slen);
+    s->syms = NULL;
     irep->reps = (mrb_irep **)codegen_realloc(s, s->reps, sizeof(mrb_irep *) * irep->rlen);
+    s->reps = NULL;
     if (s->filename_sym)
     {
         mrb_sym fname = mrb_parser_get_filename(s->parser, s->filename_index);
@@ -5051,11 +5089,14 @@ static void scope_finish(codegen_scope *s)
                                    s->debug_start_pos, s->pc);
     }
     mrb_free(s->mrb, s->lines);
+    s->lines = NULL;
 
     irep->nlocals = s->nlocals;
     irep->nregs = s->nregs;
 
     mrb_gc_arena_restore(mrb, s->ai);
+    /* The scope itself is in its pool. */
+    scope_root(s)->innermost = s->prev;
     mrb_mempool_close(s->mpool);
 }
 
@@ -5197,6 +5238,7 @@ static struct RProc *generate_code(mrb_state *mrb, parser_state *p, int val)
     mrb->jmp = &jmpbuf;
 
     scope->mrb = mrb;
+    scope->innermost = scope;
     scope->parser = p;
     scope->filename_sym = p->filename_sym;
     scope->filename_index = p->current_filename_index;
@@ -5218,7 +5260,13 @@ static struct RProc *generate_code(mrb_state *mrb, parser_state *p, int val)
     }
     MRB_CATCH(mrb->jmp)
     {
-        mrb_irep_decref(mrb, scope->irep);
+        /* A raise, out of memory say, may leave scopes open that
+         * codegen_error() did not release. */
+        scope_release_open(scope);
+        if (scope->irep)
+        {
+            mrb_irep_decref(mrb, scope->irep);
+        }
         mrb_mempool_close(scope->mpool);
         mrb->jmp = prev_jmp;
         return NULL;

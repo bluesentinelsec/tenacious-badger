@@ -174,9 +174,7 @@ static mrb_value tb_api_env_get_outside_a_proc(mrb_state *mrb, void *data)
 }
 
 /* Calls proc from Ruby code, as Ruby calls a proc it was given: what
- * proc.call returned, or nil with the exception it raised in *exception.
- * Called with Proc#call straight from mrb_funcall(), a C proc does not
- * return to C, so these cases call it from Ruby. */
+ * proc.call returned, or nil with the exception it raised in *exception. */
 static mrb_value tb_api_call_from_ruby(mrb_state *mrb, mrb_value proc, mrb_value *exception)
 {
     mrb_gv_set(mrb, mrb_intern_lit(mrb, "$tb_api_proc"), proc);
@@ -244,6 +242,45 @@ TB_TEST(mruby_api, c_procs_yield_and_compare)
     TB_TEST_EXPECT(!mrb_test(mrb_funcall(mrb, echo, "==", 1, other)));
     TB_TEST_EXPECT(!mrb_test(mrb_funcall(mrb, ruby_proc, "==", 1, echo)));
     TB_TEST_EXPECT(!mrb_test(mrb_funcall(mrb, echo, "==", 1, ruby_proc)));
+    mrb_close(mrb);
+}
+
+/* Calls a C proc with Proc#call straight from C, as the engine calls a
+ * signal's handlers. */
+static mrb_value tb_api_call_env_beyond(mrb_state *mrb, void *data)
+{
+    (void)data;
+    mrb_value beyond = mrb_obj_value(mrb_closure_new_cfunc(mrb, tb_api_env_beyond, 2));
+    return mrb_funcall(mrb, beyond, "call", 0);
+}
+
+/* A C proc called with Proc#call from C returns to C, with its value or
+ * its exception, and leaves the state's calls as they were: the next call
+ * from C and the next script run as if it had not been made. Before the
+ * fix, the call ran on into the bytecode of the frame below it, and never
+ * returned. */
+TB_TEST(mruby_api, c_procs_called_from_c_return_to_c)
+{
+    mrb_state *mrb = mrb_open();
+    TB_TEST_REQUIRE(mrb != NULL);
+    mrb_value echo = mrb_obj_value(mrb_proc_new_cfunc(mrb, tb_api_yield_arg));
+    mrb_gc_register(mrb, echo);
+    TB_TEST_EXPECT(mrb_obj_eq(mrb, mrb_funcall(mrb, echo, "call", 1, mrb_fixnum_value(7)),
+                              mrb_fixnum_value(7)));
+    TB_TEST_EXPECT(mrb_nil_p(mrb_funcall(mrb, echo, "call", 0)));
+    TB_TEST_REQUIRE(mrb->exc == NULL);
+
+    TB_TEST_EXPECT(tb_api_raised(mrb, tb_api_rescue(mrb, tb_api_call_env_beyond, NULL),
+                                 E_INDEX_ERROR,
+                                 "Env index out of range: 5 (expected: 0 <= index < 2)"));
+
+    mrb_gv_set(mrb, mrb_intern_lit(mrb, "$tb_api_echo"), echo);
+    mrb_value from_ruby = mrb_load_string(mrb, "[$tb_api_echo.call(1), $tb_api_echo.(2), 3]");
+    TB_TEST_REQUIRE(mrb->exc == NULL);
+    mrb_value expected = mrb_load_string(mrb, "[1, 2, 3]");
+    TB_TEST_EXPECT(mrb_equal(mrb, from_ruby, expected));
+    TB_TEST_EXPECT(mrb_obj_eq(mrb, mrb_funcall(mrb, echo, "call", 1, mrb_fixnum_value(8)),
+                              mrb_fixnum_value(8)));
     mrb_close(mrb);
 }
 
@@ -581,4 +618,62 @@ TB_TEST(mruby_api, opening_a_state_survives_running_out_of_memory)
             mrb_close(mrb);
         }
     }
+}
+
+/* Source of nested scopes: a class, methods, and blocks in blocks. */
+static const char tb_api_nested_source[] =
+    "class Nested\n"
+    "  def outer(list)\n"
+    "    list.map { |item| [1, 2].map { |x| \"#{item}-#{x}\" } }\n"
+    "  end\n"
+    "\n"
+    "  def self.make(n) = Array.new(n) { |i| i * 2.5 }\n"
+    "end\n";
+
+/* Compiles the nested source without running it. */
+static mrb_value tb_api_compile_nested(mrb_state *mrb, void *data)
+{
+    mrb_ccontext **context = data;
+    *context = mrb_ccontext_new(mrb);
+    (*context)->no_exec = TRUE;
+    (void)mrb_load_nstring_cxt(mrb, tb_api_nested_source, sizeof(tb_api_nested_source) - 1,
+                               *context);
+    return mrb_nil_value();
+}
+
+/* Compiling that runs out of memory at any allocation fails, cleanly: what
+ * the parser and the code generator held, in every scope still open, is
+ * released, which the test's leak check sees, and the state compiles again. */
+TB_TEST(mruby_api, compiling_survives_running_out_of_memory)
+{
+    tb_api_exhaustion exhaustion = {0, SIZE_MAX};
+    mrb_state *mrb = mrb_open_allocf(tb_api_exhausting_allocf, &exhaustion);
+    TB_TEST_REQUIRE(mrb != NULL);
+    mrb_ccontext *context = NULL;
+    size_t before = exhaustion.allocations;
+    mrb_bool raised = FALSE;
+    (void)mrb_protect_error(mrb, tb_api_compile_nested, &context, &raised);
+    TB_TEST_REQUIRE(!raised && mrb->exc == NULL);
+    mrb_ccontext_free(mrb, context);
+    size_t total = exhaustion.allocations - before;
+    TB_TEST_REQUIRE_UINT(total, >, 50);
+
+    for (size_t failure = 0; failure < total; failure++)
+    {
+        context = NULL;
+        exhaustion.fail_at = exhaustion.allocations + failure;
+        (void)mrb_protect_error(mrb, tb_api_compile_nested, &context, &raised);
+        mrb->exc = NULL;
+        exhaustion.fail_at = SIZE_MAX;
+        if (context != NULL)
+        {
+            mrb_ccontext_free(mrb, context);
+        }
+    }
+    exhaustion.fail_at = SIZE_MAX;
+    context = NULL;
+    (void)mrb_protect_error(mrb, tb_api_compile_nested, &context, &raised);
+    TB_TEST_EXPECT(!raised && mrb->exc == NULL);
+    mrb_ccontext_free(mrb, context);
+    mrb_close(mrb);
 }

@@ -1,0 +1,75 @@
+/* What the parts of a script state share: the state itself, and how they
+ * record errors and run source. Private to src/script. */
+#ifndef TB_SCRIPT_INTERNAL_H
+#define TB_SCRIPT_INTERNAL_H
+
+#include "badger/allocator.h"
+#include "badger/script.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+struct mrb_state;
+struct tb_vfs;
+struct tb_log;
+struct tb_data_registry;
+
+/* A list of owned names: the files required, and the files being required. */
+typedef struct tb_script_names
+{
+    char **names;
+    size_t count;
+    size_t capacity;
+} tb_script_names;
+
+struct tb_script
+{
+    struct mrb_state *mrb;
+    tb_allocator allocator;
+    bool custom_allocator;
+    struct tb_vfs *vfs;
+    char *root;
+    struct tb_log *log;
+    /* Where script classes register their types; NULL for nowhere. */
+    struct tb_data_registry *registry;
+    /* The instances not yet destroyed, newest first. */
+    tb_script_instance *instances;
+    tb_script_names required;
+    tb_script_names requiring;
+    tb_script_error error;
+    char *error_class;
+    char *error_message;
+    char *error_file;
+    char *error_backtrace;
+};
+
+/* A copy of `length` bytes of text, terminated, on the engine's heap. */
+char *tb_script_copy(const char *text, size_t length);
+
+/* Releases a copy, and sets the pointer to NULL. */
+void tb_script_release_text(char **text);
+
+/* Forgets the last error. */
+void tb_script_clear_error(tb_script *script);
+
+/* Records an error, and returns its result. */
+tb_script_result tb_script_fail(tb_script *script, tb_script_result result, const char *class_name,
+                                const char *message, const char *file, int32_t line,
+                                const char *backtrace);
+
+/* Records the exception in mrb->exc, which a script raised and did not
+ * rescue, and clears it. Returns RAISED, or NO_MEMORY for NoMemoryError. */
+tb_script_result tb_script_fail_raised(tb_script *script);
+
+/* Compiles and runs source named `name`, as tb_script_eval() does. */
+tb_script_result tb_script_run(tb_script *script, const char *name, const char *source,
+                               size_t length, bool from_ruby);
+
+/* Defines Badger::Actor in a new state. OK, or why not, recorded. */
+tb_script_result tb_script_actor_define(tb_script *script);
+
+/* Releases every instance a state has left, before the state closes. */
+void tb_script_actor_release(tb_script *script);
+
+#endif

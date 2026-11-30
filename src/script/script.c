@@ -2,6 +2,8 @@
  * (badger/script.h, docs/scripting.md). */
 #include "badger/script.h"
 
+#include "script_internal.h"
+
 #include "badger/allocator.h"
 #include "badger/assert.h"
 #include "badger/fmt.h"
@@ -38,31 +40,6 @@
 #define TB_SCRIPT_SUFFIX ".rb"
 /* The category of everything a script logs. */
 #define TB_SCRIPT_LOG_CATEGORY "script"
-
-/* A list of owned names: the files required, and the files being required. */
-typedef struct tb_script_names
-{
-    char **names;
-    size_t count;
-    size_t capacity;
-} tb_script_names;
-
-struct tb_script
-{
-    mrb_state *mrb;
-    tb_allocator allocator;
-    bool custom_allocator;
-    struct tb_vfs *vfs;
-    char *root;
-    struct tb_log *log;
-    tb_script_names required;
-    tb_script_names requiring;
-    tb_script_error error;
-    char *error_class;
-    char *error_message;
-    char *error_file;
-    char *error_backtrace;
-};
 
 /* ---------------------------------------------------------------------------
  * Memory.
@@ -102,7 +79,7 @@ static void *tb_script_allocf(mrb_state *mrb, void *memory, size_t size, void *u
     return resized + TB_SCRIPT_BLOCK_HEADER;
 }
 
-static char *tb_script_copy(const char *text, size_t length)
+char *tb_script_copy(const char *text, size_t length)
 {
     char *copy = tb_allocator_alloc(NULL, length + 1, 1);
     memcpy(copy, text, length);
@@ -110,7 +87,7 @@ static char *tb_script_copy(const char *text, size_t length)
     return copy;
 }
 
-static void tb_script_release_text(char **text)
+void tb_script_release_text(char **text)
 {
     if (*text != NULL)
     {
@@ -158,7 +135,7 @@ static void tb_script_names_release(tb_script_names *names)
  * Errors.
  * ------------------------------------------------------------------------- */
 
-static void tb_script_clear_error(tb_script *script)
+void tb_script_clear_error(tb_script *script)
 {
     tb_script_release_text(&script->error_class);
     tb_script_release_text(&script->error_message);
@@ -167,9 +144,9 @@ static void tb_script_clear_error(tb_script *script)
     script->error = (tb_script_error){TB_SCRIPT_OK, "", "", "", 0, ""};
 }
 
-static tb_script_result tb_script_fail(tb_script *script, tb_script_result result,
-                                       const char *class_name, const char *message,
-                                       const char *file, int32_t line, const char *backtrace)
+tb_script_result tb_script_fail(tb_script *script, tb_script_result result, const char *class_name,
+                                const char *message, const char *file, int32_t line,
+                                const char *backtrace)
 {
     tb_script_clear_error(script);
     script->error_class = tb_script_copy(class_name, tb_str_length(class_name));
@@ -228,7 +205,7 @@ static mrb_value tb_script_describe_exception(mrb_state *mrb, void *userdata)
 }
 
 /* Records the exception that a script raised and did not rescue, and clears it. */
-static tb_script_result tb_script_fail_raised(tb_script *script)
+tb_script_result tb_script_fail_raised(tb_script *script)
 {
     mrb_state *mrb = script->mrb;
     int arena = mrb_gc_arena_save(mrb);
@@ -433,8 +410,8 @@ static mrb_value tb_script_run_job(mrb_state *mrb, void *userdata)
  * run from a script's require leaves what the script raised in mrb->exc,
  * for the require to raise again in the script that required it, backtrace
  * and all. */
-static tb_script_result tb_script_run(tb_script *script, const char *name, const char *source,
-                                      size_t length, bool from_ruby)
+tb_script_result tb_script_run(tb_script *script, const char *name, const char *source,
+                               size_t length, bool from_ruby)
 {
     mrb_state *mrb = script->mrb;
     int arena = mrb_gc_arena_save(mrb);
@@ -739,6 +716,7 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     made->custom_allocator = config->allocator != NULL;
     made->vfs = config->vfs;
     made->log = config->log;
+    made->registry = config->registry;
     const char *root = config->root == NULL ? "" : config->root;
     made->root = tb_script_copy(root, tb_str_length(root));
     tb_script_clear_error(made);
@@ -751,6 +729,12 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     }
     made->mrb->ud = made;
     tb_script_define(made->mrb);
+    tb_script_result defined = tb_script_actor_define(made);
+    if (defined != TB_SCRIPT_OK)
+    {
+        tb_script_destroy(made);
+        return defined;
+    }
     *script = made;
     return TB_SCRIPT_OK;
 }
@@ -763,6 +747,7 @@ void tb_script_destroy(tb_script *script)
     }
     if (script->mrb != NULL)
     {
+        tb_script_actor_release(script);
         mrb_close(script->mrb);
     }
     tb_script_clear_error(script);
