@@ -1,0 +1,167 @@
+/** @file ruby_format.h
+ * @brief The Ruby formatter: Ruby source in one fixed layout, as gofmt does
+ * for Go, and the style rules that a layout cannot fix, reported.
+ *
+ * The layout is AGENTS.md's "Ruby style", made automatic: two spaces of
+ * indentation, `do ... end` blocks with their bodies on lines of their own,
+ * one statement a line, one space around operators and after commas, at most
+ * one blank line in a row, and a blank line around each method, class and
+ * module. It has no options. docs/ruby-format.md lists every rule.
+ *
+ * The formatter reads Ruby with the engine's own parser, which reports each
+ * token and comment it reads, so the layout follows the grammar's reading of
+ * every token. Three things are guaranteed:
+ *
+ * - **Meaning is kept.** The formatter compiles the source and its result,
+ *   and compares the two programs, instruction by instruction. A layout that
+ *   would change the program is not used: the formatter falls back to a
+ *   layout that keeps every line where it was, and failing that, returns
+ *   UNSAFE with the source unchanged.
+ * - **Comments are kept**, each on its line, with its text as written.
+ * - **Formatting is idempotent**: the result of formatting a formatted source
+ *   is the same source.
+ *
+ * What the layout cannot fix, such as `unless`, a statement modifier, a
+ * ternary or `&:symbol`, is reported as a diagnostic with its rule, file and
+ * line, and left as it is.
+ *
+ * @code
+ * tb_ruby_format_output *output = NULL;
+ * tb_ruby_format_result result = tb_ruby_format_source("ship.rb", source, length, &output);
+ * for (size_t index = 0; index < tb_ruby_format_diagnostic_count(output); index++)
+ * {
+ *     const tb_ruby_format_diagnostic *diagnostic = tb_ruby_format_diagnostic_at(output, index);
+ *     tb_fmt_print("%s:%u: %s: %s\n", diagnostic->file, (unsigned)diagnostic->line,
+ *                  diagnostic->rule, diagnostic->message);
+ * }
+ * if (result == TB_RUBY_FORMAT_OK && tb_ruby_format_changed(output))
+ * {
+ *     size_t formatted_length = 0;
+ *     const char *formatted = tb_ruby_format_text(output, &formatted_length);
+ *     // Write formatted back to ship.rb.
+ * }
+ * tb_ruby_format_destroy(output);
+ * @endcode
+ *
+ * @par Threading
+ * Thread-safe: each call to tb_ruby_format_source() makes a Ruby state of its
+ * own, so calls on different threads share nothing but what mruby's states
+ * share (#458). An output is immutable
+ * once made, and may be read from any thread; tb_ruby_format_destroy() is
+ * externally synchronized with those reads.
+ */
+#ifndef TB_RUBY_FORMAT_H
+#define TB_RUBY_FORMAT_H
+
+#include "badger/api.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/** @brief What tb_ruby_format_source() did, or why not. */
+typedef enum tb_ruby_format_result
+{
+    TB_RUBY_FORMAT_OK, /**< The source is formatted; its diagnostics, if any, are style faults. */
+    TB_RUBY_FORMAT_INVALID,      /**< The source is not UTF-8. */
+    TB_RUBY_FORMAT_SYNTAX_ERROR, /**< The source is not Ruby the engine compiles; a diagnostic says
+                                    where. */
+    TB_RUBY_FORMAT_UNSAFE,       /**< No layout the formatter knows keeps the program the same. */
+    TB_RUBY_FORMAT_NO_MEMORY,    /**< The parser could not have the memory it needs. */
+    TB_RUBY_FORMAT_TOO_LARGE,    /**< The source has more lines than the parser counts, 65535. */
+} tb_ruby_format_result;
+
+/** @brief One fault in a source: a syntax error, or a style rule the layout cannot fix. */
+typedef struct tb_ruby_format_diagnostic
+{
+    /** The file's name as tb_ruby_format_source() was given it, or "" without one. */
+    const char *file;
+    /** The line, from 1; 0 for the file as a whole. A style fault's line is
+     * the formatted text's; a syntax error's is the source's. */
+    uint32_t line;
+    /** The byte of the line where it is, from 1; 0 for the whole line. */
+    uint32_t column;
+    /** The rule's name, such as "unless" or "syntax-error"; docs/ruby-format.md lists them. */
+    const char *rule;
+    /** What is wrong, and what to write instead, in one line of UTF-8. */
+    const char *message;
+} tb_ruby_format_diagnostic;
+
+/** @brief What formatting a source gave: its text and its diagnostics. Owned by the caller. */
+typedef struct tb_ruby_format_output tb_ruby_format_output;
+
+/**
+ * @brief Format Ruby source, and find what the layout cannot fix.
+ *
+ * Lines may end in "\n" or "\r\n"; the text ends its lines in "\n" and ends
+ * in one. The source is parsed and compiled, but never run.
+ * @param file The file's name, for diagnostics and for the rule that a file
+ * holds the class it is named after (`ship.rb` holds `Ship`); NULL for
+ * neither. Borrowed for the call.
+ * @param source Required unless `length` is 0: UTF-8, borrowed for the call;
+ * need not be terminated.
+ * @param length Bytes of `source`.
+ * @param[out] output Required. Always set to a new output, which the caller
+ * releases with tb_ruby_format_destroy(): on OK its text is the formatted
+ * source; on any other result its text is the source as given, and its
+ * diagnostics say why.
+ * @return OK, INVALID, SYNTAX_ERROR, UNSAFE, NO_MEMORY or TOO_LARGE.
+ * @par Errors The output's own memory comes from the engine's heap, whose
+ * exhaustion ends the process; the parser's runs out as NO_MEMORY.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_ruby_format_result tb_ruby_format_source(const char *file, const char *source,
+                                                   size_t length, tb_ruby_format_output **output);
+
+/**
+ * @brief Release an output, its text and its diagnostics. NULL is accepted.
+ * @param output The output, which the caller does not use again.
+ * @par Threading Externally synchronized with every read of the output.
+ */
+TB_API void tb_ruby_format_destroy(tb_ruby_format_output *output);
+
+/**
+ * @brief The output's text: the formatted source, or the source unchanged.
+ * @param output Required.
+ * @param[out] length Required; the text's bytes, without the terminating zero.
+ * @return Terminated UTF-8, owned by the output.
+ * @par Threading Thread-safe.
+ */
+TB_API const char *tb_ruby_format_text(const tb_ruby_format_output *output, size_t *length);
+
+/**
+ * @brief Whether the text differs from the source, byte for byte.
+ * @param output Required.
+ * @return True when formatting changed the source; false when the source was
+ * formatted already, or was not formatted.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_ruby_format_changed(const tb_ruby_format_output *output);
+
+/**
+ * @brief How many diagnostics the output has.
+ * @param output Required.
+ * @return The count; 0 for a formatted source that keeps every rule.
+ * @par Threading Thread-safe.
+ */
+TB_API size_t tb_ruby_format_diagnostic_count(const tb_ruby_format_output *output);
+
+/**
+ * @brief One diagnostic, in the order of the text: by line, then column.
+ * @param output Required.
+ * @param index Less than tb_ruby_format_diagnostic_count().
+ * @return The diagnostic, owned by the output.
+ * @par Threading Thread-safe.
+ */
+TB_API const tb_ruby_format_diagnostic *tb_ruby_format_diagnostic_at(
+    const tb_ruby_format_output *output, size_t index);
+
+/**
+ * @brief Name a result for a log or a message, such as "syntax error".
+ * @param result Any value.
+ * @return A static string; "unknown result" for a value that is not a result.
+ * @par Threading Thread-safe.
+ */
+TB_API const char *tb_ruby_format_result_name(tb_ruby_format_result result);
+
+#endif

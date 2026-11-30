@@ -1,0 +1,27 @@
+# A file's header comment.
+require("ship")
+
+module Fleet
+  # A ship.
+  class Ship
+    attr_reader(:name)
+
+    # Makes a ship.
+    def initialize(name)
+      @name = name
+    end
+
+    def fire
+    end
+
+    private
+
+    def secret
+    end
+  end
+
+  class Boat
+  end
+end
+
+x = 1

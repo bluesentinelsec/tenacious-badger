@@ -1,0 +1,33 @@
+list.each do |item|
+  p(item)
+end
+list.each do |item|
+  p(item)
+end
+counts = list.map do |item|
+  item * 2
+end.select do |count|
+  count > 2
+end
+loop do
+  break
+end
+ready = lambda do |a, b|
+  a + b
+end
+square = ->(x) do
+  x * x
+end
+list.each do |item|
+  p(item)
+end
+list.each_with_index do |item, index|
+  p(item, index)
+end
+list.each do
+end
+list.each do
+end
+puts [1, 2].map { |x| x * 2 }
+hash = { a: 1, b: { c: 2 } }
+empty = {}
