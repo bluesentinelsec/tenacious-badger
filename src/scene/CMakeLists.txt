@@ -3,6 +3,7 @@
 set(TB_SCENE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/scene.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene_flow.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/scene_run.c"
     CACHE INTERNAL "Scene sources")
 target_sources(badger PRIVATE ${TB_SCENE_SOURCES})
 target_sources(badger_static PRIVATE ${TB_SCENE_SOURCES})

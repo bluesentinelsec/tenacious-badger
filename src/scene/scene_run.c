@@ -1,0 +1,416 @@
+/* What runs on a scene: behaviors attached to its actors' components, and
+ * the calls of each actor's lifecycle, in Godot's order (badger/scene.h,
+ * docs/data-model.md). */
+#include "badger/scene.h"
+
+#include "scene_internal.h"
+
+#include "badger/assert.h"
+#include "badger/memory.h"
+#include "badger/str.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* The calls a walk makes. */
+typedef enum tb_scene_call
+{
+    TB_SCENE_CALL_UPDATE,
+    TB_SCENE_CALL_FIXED_UPDATE,
+    TB_SCENE_CALL_INPUT
+} tb_scene_call;
+
+typedef struct tb_scene_walk
+{
+    tb_scene_call call;
+    double seconds;
+    const char *action;
+    const double *values;
+    size_t count;
+} tb_scene_walk;
+
+bool tb_scene_add_behavior(tb_scene *scene, const tb_scene_behavior *behavior)
+{
+    TB_ASSERT(scene != NULL && !scene->started);
+    TB_ASSERT(behavior != NULL && behavior->component != NULL && behavior->attach != NULL);
+    if (scene->behavior_count == TB_SCENE_MOST_BEHAVIORS)
+    {
+        return false;
+    }
+    scene->behaviors[scene->behavior_count] = *behavior;
+    scene->behavior_count++;
+    return true;
+}
+
+bool tb_scene_started(const tb_scene *scene)
+{
+    TB_ASSERT(scene != NULL);
+    return scene->started;
+}
+
+/* ---------------------------------------------------------------------------
+ * Walking the tree.
+ * ------------------------------------------------------------------------- */
+
+/* The actor after one, top down, within a subtree (root 0 for the scene). */
+static uint32_t tb_scene_next_down(const tb_scene *scene, uint32_t at, uint32_t root)
+{
+    if (scene->actors[at].first_child != 0)
+    {
+        return scene->actors[at].first_child;
+    }
+    while (at != root)
+    {
+        if (scene->actors[at].next_sibling != 0)
+        {
+            return scene->actors[at].next_sibling;
+        }
+        at = scene->actors[at].parent;
+    }
+    return 0;
+}
+
+/* The first actor, children first, of a subtree from an actor. */
+static uint32_t tb_scene_first_up(const tb_scene *scene, uint32_t at)
+{
+    while (scene->actors[at].first_child != 0)
+    {
+        at = scene->actors[at].first_child;
+    }
+    return at;
+}
+
+/* The actor after one, children first, within a subtree (root 0 for the scene). */
+static uint32_t tb_scene_next_up(const tb_scene *scene, uint32_t at, uint32_t root)
+{
+    if (at == root)
+    {
+        return 0;
+    }
+    if (scene->actors[at].next_sibling != 0)
+    {
+        return tb_scene_first_up(scene, scene->actors[at].next_sibling);
+    }
+    return scene->actors[at].parent;
+}
+
+/* Whether an actor is a subtree's root or under it; every actor is under 0. */
+static bool tb_scene_under(const tb_scene *scene, uint32_t at, uint32_t root)
+{
+    if (root == 0)
+    {
+        return true;
+    }
+    while (at != 0)
+    {
+        if (at == root)
+        {
+            return true;
+        }
+        at = scene->actors[at].parent;
+    }
+    return false;
+}
+
+/* Whether a behavior serves a component's key: its type, or `type#name`. */
+static bool tb_scene_serves(const tb_scene_behavior *behavior, const char *key)
+{
+    const size_t length = tb_str_length(behavior->component);
+    return tb_str_starts_with(key, behavior->component) &&
+           (key[length] == '\0' || key[length] == '#');
+}
+
+/* ---------------------------------------------------------------------------
+ * Entering and leaving.
+ * ------------------------------------------------------------------------- */
+
+static void tb_scene_attach_actor(tb_scene *scene, uint32_t index)
+{
+    const tb_actor actor = {index, scene->actors[index].generation};
+    tb_data_node *const components = tb_data_get(scene->actors[index].node, "components");
+    const size_t first = scene->attachment_count;
+    for (size_t at = 0; components != NULL && at < tb_data_count(components); at++)
+    {
+        const char *const key = tb_data_key_at(components, at);
+        for (size_t which = 0; which < scene->behavior_count; which++)
+        {
+            const tb_scene_behavior *const behavior = &scene->behaviors[which];
+            void *state = NULL;
+            if (!tb_scene_serves(behavior, key) ||
+                !behavior->attach(behavior->context, scene, actor, tb_data_at(components, at),
+                                  &state))
+            {
+                continue;
+            }
+            if (scene->attachment_count == scene->attachment_capacity)
+            {
+                scene->attachment_capacity =
+                    scene->attachment_capacity == 0 ? 16 : scene->attachment_capacity * 2;
+                scene->attachments = tb_realloc_array(
+                    scene->attachments, scene->attachment_capacity, sizeof(tb_scene_attachment));
+            }
+            scene->attachments[scene->attachment_count] =
+                (tb_scene_attachment){actor, key, which, state, false, true};
+            scene->attachment_count++;
+        }
+    }
+    scene->actors[index].first_attachment = first;
+    scene->actors[index].attachment_count = scene->attachment_count - first;
+}
+
+/* Calls ready of every attachment of a subtree not ready yet, children first. */
+static void tb_scene_ready_subtree(tb_scene *scene, uint32_t root)
+{
+    const uint32_t start = root == 0 ? scene->first : root;
+    if (start == 0)
+    {
+        return;
+    }
+    for (uint32_t at = tb_scene_first_up(scene, start); at != 0;
+         at = tb_scene_next_up(scene, at, root))
+    {
+        const size_t first = scene->actors[at].first_attachment;
+        const size_t count = scene->actors[at].attachment_count;
+        for (size_t index = first; index < first + count; index++)
+        {
+            tb_scene_attachment *const attachment = &scene->attachments[index];
+            if (!attachment->attached || attachment->ready)
+            {
+                continue;
+            }
+            attachment->ready = true;
+            const tb_scene_behavior *const behavior = &scene->behaviors[attachment->behavior];
+            if (behavior->ready != NULL)
+            {
+                behavior->ready(behavior->context, attachment->state);
+            }
+        }
+    }
+}
+
+/* Spawns' readies, and removals, that waited for a walk to end; what they
+ * call may queue more, which are done in turn. */
+static void tb_scene_settle(tb_scene *scene)
+{
+    TB_ASSERT(!scene->walking);
+    while (scene->removal_count > 0 || scene->spawned_count > 0)
+    {
+        if (scene->removal_count > 0)
+        {
+            const tb_actor actor = scene->removals[0];
+            scene->removal_count--;
+            for (size_t index = 0; index < scene->removal_count; index++)
+            {
+                scene->removals[index] = scene->removals[index + 1];
+            }
+            if (tb_scene_alive(scene, actor))
+            {
+                tb_scene_remove(scene, actor);
+            }
+            continue;
+        }
+        const tb_actor actor = scene->spawned[0];
+        scene->spawned_count--;
+        for (size_t index = 0; index < scene->spawned_count; index++)
+        {
+            scene->spawned[index] = scene->spawned[index + 1];
+        }
+        if (tb_scene_alive(scene, actor))
+        {
+            scene->walking = true;
+            tb_scene_ready_subtree(scene, actor.index);
+            scene->walking = false;
+        }
+    }
+}
+
+static void tb_scene_queue(tb_actor **queue, size_t *count, size_t *capacity, tb_actor actor)
+{
+    if (*count == *capacity)
+    {
+        *capacity = *capacity == 0 ? 8 : *capacity * 2;
+        *queue = tb_realloc_array(*queue, *capacity, sizeof(tb_actor));
+    }
+    (*queue)[*count] = actor;
+    *count += 1;
+}
+
+void tb_scene_run_enter(tb_scene *scene, tb_actor root)
+{
+    const bool walking = scene->walking;
+    const uint32_t start = tb_actor_is_none(root) ? scene->first : root.index;
+    scene->walking = true;
+    for (uint32_t at = start; at != 0; at = tb_scene_next_down(scene, at, root.index))
+    {
+        tb_scene_attach_actor(scene, at);
+    }
+    if (walking)
+    {
+        /* Ready once the walk under way ends. */
+        tb_scene_queue(&scene->spawned, &scene->spawned_count, &scene->spawned_capacity, root);
+        return;
+    }
+    tb_scene_ready_subtree(scene, root.index);
+    scene->walking = false;
+    tb_scene_settle(scene);
+}
+
+void tb_scene_run_leave(tb_scene *scene, tb_actor root)
+{
+    const bool walking = scene->walking;
+    scene->walking = true;
+    for (size_t index = scene->attachment_count; index > 0; index--)
+    {
+        const tb_scene_attachment attachment = scene->attachments[index - 1];
+        const tb_scene_behavior *const behavior = &scene->behaviors[attachment.behavior];
+        if (attachment.attached && behavior->exit != NULL &&
+            tb_scene_under(scene, attachment.actor.index, root.index))
+        {
+            behavior->exit(behavior->context, attachment.state);
+        }
+    }
+    for (size_t index = scene->attachment_count; index > 0; index--)
+    {
+        tb_scene_attachment *const attachment = &scene->attachments[index - 1];
+        const tb_scene_behavior *const behavior = &scene->behaviors[attachment->behavior];
+        if (!attachment->attached || !tb_scene_under(scene, attachment->actor.index, root.index))
+        {
+            continue;
+        }
+        attachment->attached = false;
+        if (behavior->detach != NULL)
+        {
+            behavior->detach(behavior->context, attachment->state);
+        }
+    }
+    scene->walking = walking;
+}
+
+void tb_scene_remove(tb_scene *scene, tb_actor actor)
+{
+    TB_ASSERT(scene != NULL && tb_scene_alive(scene, actor));
+    if (!scene->started)
+    {
+        tb_scene_remove_now(scene, actor);
+        return;
+    }
+    if (scene->walking)
+    {
+        tb_scene_queue(&scene->removals, &scene->removal_count, &scene->removal_capacity, actor);
+        return;
+    }
+    tb_scene_run_leave(scene, actor);
+    if (tb_scene_alive(scene, actor))
+    {
+        tb_scene_remove_now(scene, actor);
+    }
+    tb_scene_settle(scene);
+}
+
+/* ---------------------------------------------------------------------------
+ * Running.
+ * ------------------------------------------------------------------------- */
+
+void *tb_actor_behavior_state(const tb_scene *scene, tb_actor actor, const char *key)
+{
+    TB_ASSERT(scene != NULL && key != NULL && tb_scene_alive(scene, actor));
+    const size_t first = scene->actors[actor.index].first_attachment;
+    const size_t count = scene->actors[actor.index].attachment_count;
+    for (size_t index = first; scene->started && index < first + count; index++)
+    {
+        const tb_scene_attachment *const attachment = &scene->attachments[index];
+        if (attachment->attached && tb_str_equal(attachment->key, key))
+        {
+            return attachment->state;
+        }
+    }
+    return NULL;
+}
+
+void tb_scene_start(tb_scene *scene)
+{
+    TB_ASSERT(scene != NULL && !scene->started);
+    scene->started = true;
+    tb_scene_run_enter(scene, TB_ACTOR_NONE);
+}
+
+static void tb_scene_call_all(tb_scene *scene, const tb_scene_walk *walk)
+{
+    TB_ASSERT(scene != NULL && !scene->walking);
+    if (!scene->started)
+    {
+        return;
+    }
+    scene->walking = true;
+    /* What enters during the walk is not reached by it. */
+    const size_t end = scene->attachment_count;
+    for (size_t index = 0; index < end; index++)
+    {
+        const tb_scene_attachment attachment = scene->attachments[index];
+        if (!attachment.attached || !attachment.ready || !tb_actor_enabled(scene, attachment.actor))
+        {
+            continue;
+        }
+        const tb_scene_behavior *const behavior = &scene->behaviors[attachment.behavior];
+        if (walk->call == TB_SCENE_CALL_UPDATE && behavior->update != NULL)
+        {
+            behavior->update(behavior->context, attachment.state, walk->seconds);
+        }
+        else if (walk->call == TB_SCENE_CALL_FIXED_UPDATE && behavior->fixed_update != NULL)
+        {
+            behavior->fixed_update(behavior->context, attachment.state, walk->seconds);
+        }
+        else if (walk->call == TB_SCENE_CALL_INPUT && behavior->input != NULL)
+        {
+            behavior->input(behavior->context, attachment.state, walk->action, walk->values,
+                            walk->count);
+        }
+    }
+    scene->walking = false;
+    tb_scene_settle(scene);
+}
+
+void tb_scene_update(tb_scene *scene, double seconds)
+{
+    const tb_scene_walk walk = {TB_SCENE_CALL_UPDATE, seconds, NULL, NULL, 0};
+    tb_scene_call_all(scene, &walk);
+}
+
+void tb_scene_fixed_update(tb_scene *scene, double seconds)
+{
+    const tb_scene_walk walk = {TB_SCENE_CALL_FIXED_UPDATE, seconds, NULL, NULL, 0};
+    tb_scene_call_all(scene, &walk);
+}
+
+void tb_scene_input(tb_scene *scene, const char *action, const double *values, size_t count)
+{
+    TB_ASSERT(action != NULL && (values != NULL || count == 0));
+    const tb_scene_walk walk = {TB_SCENE_CALL_INPUT, 0.0, action, values, count};
+    tb_scene_call_all(scene, &walk);
+}
+
+void tb_scene_stop(tb_scene *scene)
+{
+    TB_ASSERT(scene != NULL && !scene->walking);
+    if (!scene->started)
+    {
+        return;
+    }
+    tb_scene_run_leave(scene, TB_ACTOR_NONE);
+    /* What the exits queued has nothing left to run on. */
+    scene->removal_count = 0;
+    scene->spawned_count = 0;
+    scene->attachment_count = 0;
+    scene->started = false;
+}
+
+void tb_scene_run_release(tb_scene *scene)
+{
+    tb_free(scene->attachments);
+    tb_free(scene->removals);
+    tb_free(scene->spawned);
+    scene->attachments = NULL;
+    scene->removals = NULL;
+    scene->spawned = NULL;
+}

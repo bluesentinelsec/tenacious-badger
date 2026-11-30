@@ -33,6 +33,8 @@
 #define TB_SCRIPT_SIGNALS "@__badger_signals"
 /* A class's type in the registry, when the state has one. */
 #define TB_SCRIPT_TYPE "@__badger_type"
+/* Numbers tb_script_instance_floats() reads at most: a 4 by 4 matrix's. */
+#define TB_SCRIPT_MOST_NUMBERS 16
 /* An enum's choices, at most. */
 #define TB_SCRIPT_MOST_CHOICES 64
 /* The name errors and backtraces give the Ruby half of Badger::Actor. */
@@ -110,6 +112,8 @@ struct tb_script_instance
     mrb_value handlers;
     /* [object, handlers], kept from the garbage collector while the instance lives. */
     mrb_value kept;
+    /* The actor's ID, on the engine's heap. */
+    char *id;
     tb_script_instance *previous;
     tb_script_instance *next;
 };
@@ -878,6 +882,7 @@ tb_script_result tb_script_instance_create(tb_script *script,
     made->kept = job.kept;
     made->object = RARRAY_PTR(job.kept)[0];
     made->handlers = RARRAY_PTR(job.kept)[1];
+    made->id = tb_str_dup(NULL, config->id == NULL ? "" : config->id);
     made->next = script->instances;
     if (script->instances != NULL)
     {
@@ -904,6 +909,7 @@ void tb_script_instance_destroy(tb_script_instance *instance)
         handler->instance = NULL;
     }
     mrb_gc_unregister(mrb, instance->kept);
+    tb_str_free(NULL, instance->id);
     if (instance->previous != NULL)
     {
         instance->previous->next = instance->next;
@@ -925,6 +931,85 @@ void tb_script_actor_release(tb_script *script)
     {
         tb_script_instance_destroy(script->instances);
     }
+}
+
+typedef struct tb_script_read_job
+{
+    mrb_value object;
+    const char *property;
+    double *values;
+    size_t count;
+    bool read;
+} tb_script_read_job;
+
+static bool tb_script_number_of(mrb_value value, double *number)
+{
+    if (mrb_integer_p(value))
+    {
+        *number = (double)mrb_integer(value);
+        return true;
+    }
+    if (mrb_float_p(value))
+    {
+        *number = mrb_float(value);
+        return true;
+    }
+    return false;
+}
+
+static mrb_value tb_script_read_body(mrb_state *mrb, void *userdata)
+{
+    tb_script_read_job *job = userdata;
+    mrb_value name = mrb_str_new_lit(mrb, "@");
+    mrb_str_cat_cstr(mrb, name, job->property);
+    const mrb_value value = mrb_iv_get(mrb, job->object, mrb_intern_str(mrb, name));
+    if (job->count == 1)
+    {
+        job->read = tb_script_number_of(value, &job->values[0]);
+        return mrb_nil_value();
+    }
+    if (!mrb_array_p(value) || RARRAY_LEN(value) != (mrb_int)job->count)
+    {
+        return mrb_nil_value();
+    }
+    double numbers[TB_SCRIPT_MOST_NUMBERS] = {0};
+    for (size_t index = 0; index < job->count; index++)
+    {
+        if (!tb_script_number_of(RARRAY_PTR(value)[index], &numbers[index]))
+        {
+            return mrb_nil_value();
+        }
+    }
+    for (size_t index = 0; index < job->count; index++)
+    {
+        job->values[index] = numbers[index];
+    }
+    job->read = true;
+    return mrb_nil_value();
+}
+
+bool tb_script_instance_floats(tb_script_instance *instance, const char *property, double *values,
+                               size_t count)
+{
+    TB_ASSERT(instance != NULL && property != NULL && values != NULL && count > 0);
+    if (count > TB_SCRIPT_MOST_NUMBERS)
+    {
+        return false;
+    }
+    tb_script_read_job job = {instance->object, property, values, count, false};
+    mrb_state *mrb = instance->script->mrb;
+    const int arena = mrb_gc_arena_save(mrb);
+    mrb_bool raised = FALSE;
+    (void)mrb_protect_error(mrb, tb_script_read_body, &job, &raised);
+    mrb->exc = NULL;
+    mrb_gc_arena_restore(mrb, arena);
+    return !raised && job.read;
+}
+
+const char *tb_script_instance_id(const tb_script_instance *instance)
+{
+    TB_ASSERT(instance != NULL);
+    return instance->id;
 }
 
 tb_script *tb_script_instance_state(const tb_script_instance *instance)

@@ -10,7 +10,22 @@ struct tb_scene_stack
     tb_scene **scenes; /* bottom first */
     size_t count;
     size_t capacity;
+    /* What every scene it is given runs. */
+    tb_scene_behavior behaviors[TB_SCENE_MOST_BEHAVIORS];
+    size_t behavior_count;
 };
+
+bool tb_scene_stack_add_behavior(tb_scene_stack *stack, const tb_scene_behavior *behavior)
+{
+    TB_ASSERT(stack != NULL && behavior != NULL);
+    if (stack->behavior_count == TB_SCENE_MOST_BEHAVIORS)
+    {
+        return false;
+    }
+    stack->behaviors[stack->behavior_count] = *behavior;
+    stack->behavior_count++;
+    return true;
+}
 
 tb_scene_stack *tb_scene_stack_create(void)
 {
@@ -41,6 +56,15 @@ void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)
     }
     stack->scenes[stack->count] = scene;
     stack->count++;
+    if (tb_scene_started(scene))
+    {
+        return;
+    }
+    for (size_t index = 0; index < stack->behavior_count; index++)
+    {
+        (void)tb_scene_add_behavior(scene, &stack->behaviors[index]);
+    }
+    tb_scene_start(scene);
 }
 
 bool tb_scene_stack_pop(tb_scene_stack *stack)
@@ -89,6 +113,40 @@ bool tb_scene_stack_paused(const tb_scene_stack *stack, size_t index)
         }
     }
     return false;
+}
+
+void tb_scene_stack_update(tb_scene_stack *stack, double seconds)
+{
+    TB_ASSERT(stack != NULL);
+    for (size_t index = 0; index < stack->count; index++)
+    {
+        if (!tb_scene_stack_paused(stack, index))
+        {
+            tb_scene_update(stack->scenes[index], seconds);
+        }
+    }
+}
+
+void tb_scene_stack_fixed_update(tb_scene_stack *stack, double seconds)
+{
+    TB_ASSERT(stack != NULL);
+    for (size_t index = 0; index < stack->count; index++)
+    {
+        if (!tb_scene_stack_paused(stack, index))
+        {
+            tb_scene_fixed_update(stack->scenes[index], seconds);
+        }
+    }
+}
+
+void tb_scene_stack_input(tb_scene_stack *stack, const char *action, const double *values,
+                          size_t count)
+{
+    TB_ASSERT(stack != NULL);
+    if (stack->count > 0)
+    {
+        tb_scene_input(stack->scenes[stack->count - 1], action, values, count);
+    }
 }
 
 /* ---------------------------------------------------------------------------

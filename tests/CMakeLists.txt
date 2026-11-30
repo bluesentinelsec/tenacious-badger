@@ -160,6 +160,7 @@ set(TB_TEST_CASE_SOURCES
     data_model/data_registry_test.c
     project/project_test.c
     scene/scene_test.c
+    scene/scene_run_test.c
     serialize/json_test.c
     serialize/json_suite_test.c
     ${TB_JSON_SUITE_SOURCE}
@@ -234,6 +235,7 @@ set(TB_TEST_CASE_SOURCES
     vfs/vfs_test.c
     script/script_test.c
     script/script_actor_test.c
+    script/script_scene_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c
     framework/selftest/pattern_test.c

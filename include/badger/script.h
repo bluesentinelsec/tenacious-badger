@@ -73,6 +73,7 @@
 #include "badger/allocator.h"
 #include "badger/api.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -80,6 +81,7 @@ struct tb_vfs;
 struct tb_log;
 struct tb_data_registry;
 struct tb_data_node;
+struct tb_scene_behavior;
 
 /** @brief What a call did, or why not. */
 typedef enum tb_script_result
@@ -317,6 +319,43 @@ TB_API tb_script_result tb_script_instance_emit(tb_script_instance *instance, co
  * @par Threading Stage-owned.
  */
 TB_API tb_script *tb_script_instance_state(const tb_script_instance *instance);
+
+/**
+ * @brief Read numbers an instance holds in a property, as C draws what a
+ * script moves: a number for `count` 1, an Array of `count` numbers for more.
+ * @param instance Required. @param property Required: the property's name,
+ * or that of any instance variable, without its `@`.
+ * @param[out] values Room for `count`; written only on true.
+ * @param count Numbers wanted, at least 1.
+ * @return true when the variable holds them; false for anything else.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_instance_floats(tb_script_instance *instance, const char *property,
+                                      double *values, size_t count);
+
+/**
+ * @brief The actor's ID an instance was made with.
+ * @param instance Required. @return The ID, "" for none; it lives as long as the instance.
+ * @par Threading Stage-owned.
+ */
+TB_API const char *tb_script_instance_id(const tb_script_instance *instance);
+
+/**
+ * @brief The behavior that runs a scene's `script` components with a state's
+ * classes (badger/scene.h).
+ *
+ * Each `script` component gets an instance of its `class`, made from its
+ * checked `properties` and the actor's ID when the actor enters, and its
+ * hooks are called in the scene's lifecycle; the instance is destroyed when
+ * the actor leaves. What fails, an instance that cannot be made or a hook
+ * that raises, is logged to the state's log as an error, with the actor's
+ * ID and the backtrace, and the scene goes on.
+ * @param script Required; it must outlive every scene that runs the behavior.
+ * @param[out] behavior Required; add it with tb_scene_add_behavior() or
+ * tb_scene_stack_add_behavior().
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_scene_behavior(tb_script *script, struct tb_scene_behavior *behavior);
 
 /**
  * @brief What went wrong in the last call that did not return OK.
