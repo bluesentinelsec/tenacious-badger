@@ -1,0 +1,26 @@
+# Decisions
+
+Each file here records one decision the author made: when, what, why, and
+what it rules out. Agents read these before starting work, and do not decide
+again what a record has settled. Changing a decision takes the author, and a
+new record that names the one it replaces.
+
+A record is named `NNNN-short-title.md`. It has these sections:
+
+- **Date:** when the author decided.
+- **Decision:** what was decided, in a few sentences.
+- **Why:** the reason the author gave.
+- **Rules out:** what the decision excludes, so that nobody proposes it again
+  by accident.
+- **Replaces:** the earlier record it changes, if there is one.
+
+| Record | Decision |
+| --- | --- |
+| [0001](0001-own-mruby.md) | mruby is vendored and owned as engine code |
+| [0002](0002-json-full-files.md) | Engine data is JSON, written in full |
+| [0003](0003-nested-actors.md) | Actors nest inside actors |
+| [0004](0004-script-lifecycle.md) | The script lifecycle's hooks, and how a hook decides |
+| [0005](0005-managed-rendering.md) | Scripts render through components |
+| [0006](0006-game-context.md) | Engine state and game state reach scripts explicitly |
+| [0007](0007-plain-ruby.md) | The Ruby API is defined in C, and Ruby is written plainly |
+| [0008](0008-badger-is-the-studio.md) | `badger` is the studio, and the runtime holds all shared logic |
