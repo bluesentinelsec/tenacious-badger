@@ -62,6 +62,82 @@ exist, and a backtick raises NotImplementedError. The tests check each.
 engine's heap. When it has no memory to give, the script that asked raises
 NoMemoryError, the call returns `TB_SCRIPT_NO_MEMORY`, and the state goes on.
 
+## Actors
+
+An actor's behavior is a script class of `Badger::Actor`, which the actor's
+`script` component names by its full name (`Ship`, `Enemy::Turret`). The class
+declares its **properties**, which a scene sets, and its **signals**, which it
+emits; the engine makes an instance of it for each actor and calls its
+**hooks**, as Godot calls a node's:
+
+```ruby
+class Ship < Badger::Actor
+  property :speed, :float, default: 12, min: 0, doc: "Its top speed, in meters a second."
+  property :mode, :enum, choices: [:cruise, :attack]
+  property :hull, :resource, required: true
+  signal :destroyed, :hit
+
+  def ready
+    connect(:hit) { |damage| emit(:destroyed) if damage > 10 }
+  end
+
+  def update(seconds)
+    Badger.log("#{id} flies at #{speed}") if speed > 100
+  end
+end
+```
+
+**Properties.** `property name, kind` declares one, with a reader and a
+writer, and with the keywords `default:`, `min:`, `max:`, `choices:`, `doc:`
+and `required:`. The kinds are the data model's: `:bool`, `:int`, `:float`,
+`:string`, `:enum` (whose values are Symbols), `:vec2`, `:vec3`, `:vec4`,
+`:color` (Arrays of Floats), `:resource`, `:scene` and `:actor` (Strings). A
+property without a default has its kind's own, as a file's field does. A
+declaration the data model could not hold raises in the class body: a name
+that is not `a-z 0-9 _`, a default of the wrong kind or out of the range,
+choices on a kind without them, or `required:` on a kind whose default will
+do. A subclass starts with its superclass's properties and signals.
+
+**Types in the registry.** Given the data model's registry
+(`tb_script_config::registry`), each class registers a struct type, named by
+the class and of origin `"script"`, of a field for each property in the
+order declared, its superclass's first. That is the type a scene's `script`
+component checks its `properties` against ([data model](data-model.md#scripts-and-the-game-module)),
+and that writes them in full. A class whose name a type has already refuses
+to be defined, with a TypeError. Types stay in the registry when the state
+is destroyed, as documents checked by them may outlive it.
+
+**Instances.** `tb_script_instance_create()` makes one from the class's name,
+the actor's ID (`id` in Ruby) and the component's checked `properties`. Each
+property takes its value from the component, or its default, a copy of its
+own, and then `initialize` runs. A value not of its property's kind, as a
+scene loaded before its class registered keeps, raises TypeError, and the
+instance is not made. An instance is released with
+`tb_script_instance_destroy()`, or with its state.
+
+**Hooks.** Each is called when the class defines it; one it does not
+define costs nothing:
+
+| C | Ruby | When |
+| --- | --- | --- |
+| `tb_script_instance_ready()` | `ready` | The actor, and those it carries, entered the scene |
+| `tb_script_instance_update()` | `update(seconds)` | Each frame |
+| `tb_script_instance_fixed_update()` | `fixed_update(seconds)` | Each fixed tick of the simulation |
+| `tb_script_instance_input()` | `on_input(action, value)` | An input action changed: `action` a Symbol, `value` true, a Float, or an Array of Floats |
+| `tb_script_instance_exit()` | `exit` | The actor is leaving the scene |
+
+A hook that raises returns `TB_SCRIPT_RAISED` with the error and its
+backtrace, and the instance goes on: the next call runs as usual.
+
+**Signals.** `signal :name, ...` declares them. `connect(signal, handler)` or
+`connect(signal) { ... }` adds a handler, anything that responds to `call`,
+and returns it; `disconnect(signal, handler)` removes it; `emit(signal, *arguments)`
+calls the handlers in the order they were connected. A signal the class does
+not declare raises ArgumentError. C connects a function with
+`tb_script_instance_connect()`, which takes its turn among Ruby's handlers,
+and emits with `tb_script_instance_emit()`; a C handler is called no more
+once its instance is destroyed, though Ruby may still hold the object.
+
 ## Where it came from
 
 The runtime began as mruby 3.4.0, released on 20 April 2025:
@@ -235,3 +311,12 @@ library, as upstream's `mrbtest` does. They are the evidence that the
 engine's changes to the runtime keep the language what it was, and they count
 towards the runtime's coverage, which is held to the same bar as the rest of
 `src/`.
+
+`tests/script/script_test.c` and `tests/script/script_actor_test.c` test the
+binding through `badger/script.h` alone: requiring, errors and backtraces,
+logging, what scripts can reach and running out of memory, then actor classes
+and their types in the registry, instances made from a scene's checked
+`script` component, hooks, and signals between Ruby and C.
+`tests/mruby/mruby_api_test.c` holds the C entry points that no Ruby method
+reaches, among them compiling that runs out of memory at each allocation in
+turn, which must leave nothing behind.
