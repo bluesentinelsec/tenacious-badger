@@ -1,31 +1,28 @@
 add_subdirectory(framework)
 
-# Embeds the files of a directory of tests/data that match a glob, as the array
+# Embeds the files of a directory of tests/data that match a glob ("**/" to
+# look at any depth), as the array
 # NAME of tb_test_file (see support/test_data.h), in the C source that OUTPUT
 # names, to add to a test executable's sources. Several executables share the
 # source, so one target makes it, and each of them waits for that target: with
 # Makefiles, executables that each ran the command would race to write it.
 #
-# A directory that is absolute is taken as it is, and RECURSE after the
-# pattern finds the files in its subdirectories too, each named by its path
-# within the directory.
+# A directory that is absolute is taken as it is, in place of one of tests/data.
 function(tb_embed_test_data output name directory pattern)
     if(IS_ABSOLUTE "${directory}")
         set(source_directory "${directory}")
     else()
         set(source_directory "${CMAKE_CURRENT_SOURCE_DIR}/data/${directory}")
     endif()
-    set(recurse OFF)
-    if(ARGN STREQUAL "RECURSE")
-        set(recurse ON)
-        file(GLOB_RECURSE files CONFIGURE_DEPENDS "${source_directory}/${pattern}")
+    if(pattern MATCHES "^\\*\\*/(.*)$")
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS "${source_directory}/${CMAKE_MATCH_1}")
     else()
         file(GLOB files CONFIGURE_DEPENDS "${source_directory}/${pattern}")
     endif()
     set(source "${CMAKE_CURRENT_BINARY_DIR}/test_data/${name}.c")
     add_custom_command(OUTPUT "${source}"
         COMMAND "${CMAKE_COMMAND}" "-DOUTPUT=${source}" "-DNAME=${name}"
-            "-DDIRECTORY=${source_directory}" "-DPATTERN=${pattern}" "-DRECURSE=${recurse}"
+            "-DDIRECTORY=${source_directory}" "-DPATTERN=${pattern}"
             -P "${PROJECT_SOURCE_DIR}/cmake/EmbedTestData.cmake"
         DEPENDS ${files} "${PROJECT_SOURCE_DIR}/cmake/EmbedTestData.cmake"
         COMMENT "Embedding test data ${directory}/${pattern}"
@@ -58,6 +55,9 @@ tb_embed_test_data(TB_SHADER_REFLECTION_SOURCE tb_shader_reflection_files shader
 tb_embed_test_data(TB_MRUBY_CORE_SOURCE tb_mruby_core_files mruby/core "*.rb")
 tb_embed_test_data(TB_MRUBY_GEM_SOURCE tb_mruby_gem_files mruby/gems "*/*.rb")
 tb_embed_test_data(TB_MRUBY_SUPPORT_SOURCE tb_mruby_support_files mruby/support "*.rb")
+# The scripts, and the scenes that run them, of the tests of badger/script.h:
+# Ruby in files of its own, so that tools/check_ruby_style.py reads it.
+tb_embed_test_data(TB_SCRIPT_DATA_SOURCE tb_script_test_files script "**/*")
 # The engine's own Ruby tests of its runtime, in upstream's form.
 tb_embed_test_data(TB_MRUBY_ENGINE_SOURCE tb_mruby_engine_files mruby/engine "*.rb")
 # The Ruby formatter's golden pairs: each input, and the layout it must have.
@@ -65,9 +65,9 @@ tb_embed_test_data(TB_RUBY_FORMAT_INPUT_SOURCE tb_ruby_format_inputs ruby_format
 tb_embed_test_data(TB_RUBY_FORMAT_EXPECTED_SOURCE tb_ruby_format_expected ruby_format "*.expected")
 # Every Ruby file of the project, which the formatter must format idempotently
 # and without changing what it does: the demos', the runtime's, the tests'.
-tb_embed_test_data(TB_RUBY_DEMO_SOURCE tb_ruby_demo_files "${PROJECT_SOURCE_DIR}/demo" "*.rb" RECURSE)
-tb_embed_test_data(TB_RUBY_RUNTIME_SOURCE tb_ruby_runtime_files "${PROJECT_SOURCE_DIR}/src" "*.rb" RECURSE)
-tb_embed_test_data(TB_RUBY_TEST_DATA_SOURCE tb_ruby_test_data_files "${CMAKE_CURRENT_SOURCE_DIR}/data" "*.rb" RECURSE)
+tb_embed_test_data(TB_RUBY_DEMO_SOURCE tb_ruby_demo_files "${PROJECT_SOURCE_DIR}/demo" "**/*.rb")
+tb_embed_test_data(TB_RUBY_RUNTIME_SOURCE tb_ruby_runtime_files "${PROJECT_SOURCE_DIR}/src" "**/*.rb")
+tb_embed_test_data(TB_RUBY_TEST_DATA_SOURCE tb_ruby_test_data_files "${CMAKE_CURRENT_SOURCE_DIR}/data" "**/*.rb")
 # Bytecode for the tests of mruby's loader: badger-mrbc compiles a program to
 # a C array, as the build compiles mrblib (src/mruby/CMakeLists.txt).
 if(TB_MRBC)
@@ -255,6 +255,8 @@ set(TB_TEST_CASE_SOURCES
     shader/shader_manifest_test.c
     shader/shader_preprocess_test.c
     vfs/vfs_test.c
+    script/script_fixture.c
+    ${TB_SCRIPT_DATA_SOURCE}
     script/script_test.c
     script/script_actor_test.c
     script/script_scene_test.c
@@ -577,6 +579,15 @@ add_test(NAME source_checks.contracts
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py")
 add_test(NAME source_checks.contracts_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py" --self-test)
+add_test(NAME source_checks.ruby_style
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_style.py")
+add_test(NAME source_checks.ruby_style_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_style.py" --self-test)
+add_test(NAME source_checks.ruby_cheatsheet
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_cheatsheet.py")
+add_test(NAME source_checks.ruby_cheatsheet_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_cheatsheet.py"
+        --self-test)
 add_test(NAME source_checks.benchmark_comparison_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_benchmarks.py" --self-test)
 add_test(NAME source_checks.coverage_self_test

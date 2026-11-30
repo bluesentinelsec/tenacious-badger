@@ -68,26 +68,43 @@ An actor's behavior is a script class of `Badger::Actor`, which the actor's
 `script` component names by its full name (`Ship`, `Enemy::Turret`). The class
 declares its **properties**, which a scene sets, and its **signals**, which it
 emits; the engine makes an instance of it for each actor and calls its
-**hooks**, as Godot calls a node's:
+**hooks**, as Godot calls a node's. Every method of the Ruby API is defined
+in C, and written plainly in Ruby, as AGENTS.md's "Ruby style" asks
+([decision 0007](decisions/0007-plain-ruby.md)); the
+[cheat sheet](ruby-cheatsheet.md) lists them all on one page.
 
 ```ruby
 class Ship < Badger::Actor
-  property :speed, :float, default: 12, min: 0, doc: "Its top speed, in meters a second."
-  property :mode, :enum, choices: [:cruise, :attack]
-  property :hull, :resource, required: true
-  signal :destroyed, :hit
+  property(:speed, :float, default: 12.0, min: 0.0, doc: "Its top speed, in meters a second.")
+  property(:mode, :enum, choices: [:cruise, :attack])
+  property(:hull, :resource, required: true)
+  signal(:destroyed, :hit)
 
   def ready
-    connect(:hit) { |damage| emit(:destroyed) if damage > 10 }
+    self.connect(:hit) do |damage|
+      if damage > 10
+        self.emit(:destroyed)
+      end
+    end
   end
 
-  def update(seconds)
-    Badger.log("#{id} flies at #{speed}") if speed > 100
+  def update(dt)
+    if self.speed > 100.0
+      id = self.id
+      Badger.log("#{id} flies too fast")
+    end
+  end
+
+  def on_input(event)
+    if event.action == :brake
+      self.speed = 0.0
+      event.consume!
+    end
   end
 end
 ```
 
-**Properties.** `property name, kind` declares one, with a reader and a
+**Properties.** `property(name, kind)` declares one, with a reader and a
 writer, and with the keywords `default:`, `min:`, `max:`, `choices:`, `doc:`
 and `required:`. The kinds are the data model's: `:bool`, `:int`, `:float`,
 `:string`, `:enum` (whose values are Symbols), `:vec2`, `:vec3`, `:vec4`,
@@ -115,41 +132,92 @@ scene loaded before its class registered keeps, raises TypeError, and the
 instance is not made. An instance is released with
 `tb_script_instance_destroy()`, or with its state.
 
-**Hooks.** Each is called when the class defines it; one it does not
-define costs nothing:
+**Signals.** `signal(:name, ...)` declares them. `connect(signal, handler)`,
+or `connect(signal)` with a block, adds a handler, anything that responds to
+`call`, and returns it; `disconnect(signal, handler)` removes it;
+`emit(signal, *arguments)` calls the handlers in the order they were
+connected. A signal the class does not declare raises ArgumentError. C
+connects a function with `tb_script_instance_connect()`, which takes its
+turn among Ruby's handlers, and emits with `tb_script_instance_emit()`; a C
+handler is called no more once its instance is destroyed, though Ruby may
+still hold the object.
 
-| C | Ruby | When |
+**Failure.** What the engine fails at raises `Badger::Error`, as an input
+event used after its `on_input` does; a wrong argument raises Ruby's own
+ArgumentError or TypeError.
+
+## The lifecycle
+
+An actor's hooks are those of [decision 0004](decisions/0004-script-lifecycle.md).
+Each is called when the class defines it, and one it does not define costs
+nothing. **A hook's value is never used**: a hook that decides something
+says so on its argument, as `event.consume!` does. A hook that raises is
+logged with its actor's ID and the backtrace, and the game goes on; the next
+call runs as usual. Only a raise in `initialize` stops the instance from
+being made.
+
+| Ruby | C | When |
 | --- | --- | --- |
-| `tb_script_instance_ready()` | `ready` | The actor, and those it carries, entered the scene |
-| `tb_script_instance_update()` | `update(seconds)` | Each frame |
-| `tb_script_instance_fixed_update()` | `fixed_update(seconds)` | Each fixed tick of the simulation |
-| `tb_script_instance_input()` | `on_input(action, value)` | An input action changed: `action` a Symbol, `value` true, a Float, or an Array of Floats |
-| `tb_script_instance_exit()` | `exit` | The actor is leaving the scene |
+| `initialize` | `tb_script_instance_create()` | The actor enters its scene: the instance is made, its properties set |
+| `enter` | `tb_script_instance_enter()` | After `initialize`, from the top of the tree down, before any actor under it is ready |
+| `ready` | `tb_script_instance_ready()` | The actor and every actor under it have entered: children first |
+| `fixed_update(dt)` | `tb_script_instance_fixed_update()` | Each fixed tick of the simulation, `dt` its length |
+| `update(dt)` | `tb_script_instance_update()` | Each frame, `dt` the seconds since the last |
+| `late_update(dt)` | `tb_script_instance_late_update()` | Each frame, after every actor's `update` |
+| `on_input(event)` | `tb_script_instance_input()` | An input action's event, until an actor consumes it |
+| `on_enabled`, `on_disabled` | `tb_script_instance_enabled()`, `_disabled()` | The actor became enabled or disabled: `tb_actor_set_enabled()` |
+| `on_paused`, `on_resumed` | `tb_script_instance_paused()`, `_resumed()` | The actor's scene was paused or resumed: an overlay above it came or went |
+| `leave` | `tb_script_instance_leave()` | The actor is leaving: removed, or its scene stopped; children first |
 
-A hook that raises returns `TB_SCRIPT_RAISED` with the error and its
-backtrace, and the instance goes on: the next call runs as usual.
+**A frame, in order.**
 
-**Signals.** `signal :name, ...` declares them. `connect(signal, handler)` or
-`connect(signal) { ... }` adds a handler, anything that responds to `call`,
-and returns it; `disconnect(signal, handler)` removes it; `emit(signal, *arguments)`
-calls the handlers in the order they were connected. A signal the class does
-not declare raises ArgumentError. C connects a function with
-`tb_script_instance_connect()`, which takes its turn among Ruby's handlers,
-and emits with `tb_script_instance_emit()`; a C handler is called no more
-once its instance is destroyed, though Ruby may still hold the object.
+1. Input: each input event reaches the scenes on the stack that are not
+   paused, from the top down, and in each the enabled actors in the order
+   they entered, until one calls `event.consume!`.
+2. Each fixed tick the frame holds: `fixed_update(dt)` of the enabled
+   actors, in the order they entered.
+3. `update(dt)` of the enabled actors, in the order they entered.
+4. `late_update(dt)` of the same, once every `update` has run.
+5. What hooks changed takes effect at the end of each walk: actors removed
+   `leave`, children first; scenes spawned are `ready`, children first.
+
+**Input events.** `on_input` is given a `Badger::InputEvent`: `action` is
+the action's name, a Symbol; `value` is `true` for a button, a Float for a
+trigger, and an Array of Floats for a stick; `phase` is `:started`,
+`:ongoing`, `:triggered`, `:completed` or `:canceled`, as `badger/input.h`
+has them. `consume!` takes the event: no later actor, and no lower scene,
+gets it. One event object serves every `on_input` of a state, so that input
+allocates nothing a call; it is the engine's only during the call, and used
+afterwards it raises `Badger::Error`.
 
 **In a scene.** `tb_script_scene_behavior()` gives the behavior that runs a
 scene's `script` components ([data model](data-model.md#what-runs-on-a-scene)):
-each gets an instance of its class when its actor enters, made from the
-component's checked properties and the actor's ID, and its hooks are called
-in the scene's lifecycle, `ready` children first and `exit` in reverse; the
-instance is destroyed when the actor leaves. An instance that cannot be made,
-and a hook that raises, is logged as an error with its actor's ID and the
-backtrace, and the scene goes on. Require the scripts before the scene
-loads, so that their classes' types check its components' properties.
-`tb_actor_behavior_state(scene, actor, "script")` gives an actor's instance,
-for C to connect to its signals, and `tb_script_instance_floats()` reads
-back numbers it holds, a position or a color, for C to draw.
+each gets an instance of its class when its actor enters, and its hooks are
+called in the order above; the instance is destroyed when the actor leaves.
+An instance that cannot be made, and a hook that raises, is logged as an
+error with its actor's ID and the backtrace, and the scene goes on. Require
+the scripts before the scene loads, so that their classes' types check its
+components' properties. `tb_actor_behavior_state(scene, actor, "script")`
+gives an actor's instance, for C to connect to its signals, and
+`tb_script_instance_floats()` reads back numbers it holds, a position or a
+color, for C to draw.
+
+A scene's own hooks and the game's (`on_enter(params)`, `boot(args)` and the
+rest of decision 0004) are to come: #473.
+
+## Ruby style, checked
+
+`tools/check_ruby_style.py` checks that the project's Ruby is written as
+AGENTS.md's "Ruby style" asks: every `.rb` file the project owns, every
+```` ```ruby ```` block of the docs, and every `@code{.rb}` block of a public
+header. It reports the forms the style rules out, and those it asks for that
+a line can show; it cannot see whether a method's value is used, so an
+explicit `return`, and `self.`, are for review. mruby's own Ruby
+(`src/mruby`) and the tests of mruby's language support (`tests/data/mruby`),
+which exist to prove the forms the style rules out, are out of its scope.
+`tools/check_ruby_cheatsheet.py` checks that the [cheat sheet](ruby-cheatsheet.md)
+names every method the engine defines in C, and no other. Both run in CI
+and as ctest cases (`source_checks.ruby_*`), with self-tests.
 
 ## Where it came from
 

@@ -9,6 +9,7 @@
 #include "badger/data.h"
 #include "badger/decimal.h"
 #include "badger/memory.h"
+#include "badger/scene.h"
 #include "badger/str.h"
 
 #include <mruby.h>
@@ -37,71 +38,8 @@
 #define TB_SCRIPT_MOST_NUMBERS 16
 /* An enum's choices, at most. */
 #define TB_SCRIPT_MOST_CHOICES 64
-/* The name errors and backtraces give the Ruby half of Badger::Actor. */
-#define TB_SCRIPT_PRELUDE_NAME "(badger)"
-
-/* The Ruby half of Badger::Actor: signals, and what the C half does not
- * need to do. The C half, below, declares properties and registers types. */
-static const char tb_script_prelude[] =
-    "module Badger\n"
-    "  class Actor\n"
-    "    @__badger_properties = {}\n"
-    "    @__badger_signals = []\n"
-    "\n"
-    "    attr_reader :id\n"
-    "\n"
-    "    def self.signal(*names)\n"
-    "      names.each do |name|\n"
-    "        unless name.is_a?(Symbol)\n"
-    "          raise ArgumentError, \"a signal is named by a Symbol, not #{name.inspect}\"\n"
-    "        end\n"
-    "        @__badger_signals << name unless @__badger_signals.include?(name)\n"
-    "      end\n"
-    "      nil\n"
-    "    end\n"
-    "\n"
-    "    def self.signals\n"
-    "      @__badger_signals.dup\n"
-    "    end\n"
-    "\n"
-    "    def self.properties\n"
-    "      @__badger_properties.keys\n"
-    "    end\n"
-    "\n"
-    "    def connect(signal, handler = nil, &block)\n"
-    "      __badger_declared(signal)\n"
-    "      handler = block || handler\n"
-    "      unless handler.respond_to?(:call)\n"
-    "        raise ArgumentError, \"a handler of #{signal.inspect} must respond to call\"\n"
-    "      end\n"
-    "      @__badger_connections ||= {}\n"
-    "      (@__badger_connections[signal] ||= []) << handler\n"
-    "      handler\n"
-    "    end\n"
-    "\n"
-    "    def disconnect(signal, handler)\n"
-    "      __badger_declared(signal)\n"
-    "      handlers = @__badger_connections && @__badger_connections[signal]\n"
-    "      return false unless handlers && handlers.include?(handler)\n"
-    "      handlers.delete(handler)\n"
-    "      true\n"
-    "    end\n"
-    "\n"
-    "    def emit(signal, *arguments)\n"
-    "      __badger_declared(signal)\n"
-    "      handlers = @__badger_connections && @__badger_connections[signal]\n"
-    "      handlers.dup.each { |handler| handler.call(*arguments) } if handlers\n"
-    "      self\n"
-    "    end\n"
-    "\n"
-    "    private\n"
-    "\n"
-    "    def __badger_declared(signal)\n"
-    "      return if self.class.signals.include?(signal)\n"
-    "      raise ArgumentError, \"#{self.class} declares no signal #{signal.inspect}\"\n"
-    "    end\n"
-    "  end\n"
-    "end\n";
+/* An instance's connections: a Hash of each signal, a Symbol, to its handlers. */
+#define TB_SCRIPT_CONNECTIONS "@__badger_connections"
 
 struct tb_script_instance
 {
@@ -434,6 +372,18 @@ static mrb_value tb_script_class_iv(mrb_state *mrb, mrb_value klass, const char 
     return mrb_iv_get(mrb, klass, mrb_intern_cstr(mrb, name));
 }
 
+/* Badger::Actor. */
+static struct RClass *tb_script_actor_class(mrb_state *mrb)
+{
+    return mrb_class_get_under(mrb, mrb_module_get(mrb, "Badger"), "Actor");
+}
+
+/* Badger::Error, what the engine raises for a failure of its own. */
+static struct RClass *tb_script_error_class(mrb_state *mrb)
+{
+    return mrb_class_get_under(mrb, mrb_module_get(mrb, "Badger"), "Error");
+}
+
 static tb_data_type *tb_script_class_type(mrb_state *mrb, mrb_value klass)
 {
     mrb_value type = tb_script_class_iv(mrb, klass, TB_SCRIPT_TYPE);
@@ -608,7 +558,7 @@ static mrb_value tb_script_actor_property(mrb_state *mrb, mrb_value self)
     mrb_get_args(mrb, "nn:", &name, &kind_name, &kwargs);
 
     mrb_value properties = tb_script_class_iv(mrb, self, TB_SCRIPT_PROPERTIES);
-    struct RClass *actor = mrb_class_get_under(mrb, mrb_module_get(mrb, "Badger"), "Actor");
+    struct RClass *actor = tb_script_actor_class(mrb);
     if (!mrb_hash_p(properties) || mrb_class_ptr(self) == actor)
     {
         mrb_raise(mrb, E_TYPE_ERROR, "properties are declared in a class of Badger::Actor");
@@ -646,13 +596,293 @@ static mrb_value tb_script_actor_property(mrb_state *mrb, mrb_value self)
     return symbol;
 }
 
+/* ---------------------------------------------------------------------------
+ * Signals and the rest of Badger::Actor.
+ * ------------------------------------------------------------------------- */
+
+/* Raises unless an instance's class declares the signal. */
+static void tb_script_check_declared(mrb_state *mrb, mrb_value self, mrb_sym signal)
+{
+    mrb_value klass = mrb_obj_value(mrb_obj_class(mrb, self));
+    mrb_value signals = tb_script_class_iv(mrb, klass, TB_SCRIPT_SIGNALS);
+    if (mrb_array_p(signals) && tb_script_includes(mrb, signals, mrb_symbol_value(signal)))
+    {
+        return;
+    }
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "%v declares no signal %!v", klass, mrb_symbol_value(signal));
+}
+
+/* The handlers of a signal of an instance, made when `make` and there are none; nil otherwise. */
+static mrb_value tb_script_handlers_of(mrb_state *mrb, mrb_value self, mrb_sym signal, bool make)
+{
+    const mrb_sym name = mrb_intern_lit(mrb, TB_SCRIPT_CONNECTIONS);
+    mrb_value connections = mrb_iv_get(mrb, self, name);
+    if (!mrb_hash_p(connections))
+    {
+        if (!make)
+        {
+            return mrb_nil_value();
+        }
+        connections = mrb_hash_new(mrb);
+        mrb_iv_set(mrb, self, name, connections);
+    }
+    mrb_value handlers = mrb_hash_get(mrb, connections, mrb_symbol_value(signal));
+    if (mrb_array_p(handlers) || !make)
+    {
+        return handlers;
+    }
+    handlers = mrb_ary_new(mrb);
+    mrb_hash_set(mrb, connections, mrb_symbol_value(signal), handlers);
+    return handlers;
+}
+
+/* Badger::Actor.signal(*names): declares signals of the class. */
+static mrb_value tb_script_actor_signal(mrb_state *mrb, mrb_value self)
+{
+    const mrb_value *names = NULL;
+    mrb_int count = 0;
+    mrb_get_args(mrb, "*", &names, &count);
+    mrb_value signals = tb_script_class_iv(mrb, self, TB_SCRIPT_SIGNALS);
+    if (!mrb_array_p(signals) || mrb_class_ptr(self) == tb_script_actor_class(mrb))
+    {
+        mrb_raise(mrb, E_TYPE_ERROR, "signals are declared in a class of Badger::Actor");
+    }
+    for (mrb_int index = 0; index < count; index++)
+    {
+        if (!mrb_symbol_p(names[index]))
+        {
+            mrb_raisef(mrb, E_ARGUMENT_ERROR, "a signal is named by a Symbol, not %!v",
+                       names[index]);
+        }
+        if (!tb_script_includes(mrb, signals, names[index]))
+        {
+            mrb_ary_push(mrb, signals, names[index]);
+        }
+    }
+    return mrb_nil_value();
+}
+
+/* Badger::Actor.signals: the signals the class declares, in order, a new Array. */
+static mrb_value tb_script_actor_signals(mrb_state *mrb, mrb_value self)
+{
+    mrb_value signals = tb_script_class_iv(mrb, self, TB_SCRIPT_SIGNALS);
+    if (!mrb_array_p(signals))
+    {
+        return mrb_ary_new(mrb);
+    }
+    return mrb_ary_new_from_values(mrb, RARRAY_LEN(signals), RARRAY_PTR(signals));
+}
+
+/* Badger::Actor.properties: the names of the class's properties, in order. */
+static mrb_value tb_script_actor_properties(mrb_state *mrb, mrb_value self)
+{
+    mrb_value properties = tb_script_class_iv(mrb, self, TB_SCRIPT_PROPERTIES);
+    if (!mrb_hash_p(properties))
+    {
+        return mrb_ary_new(mrb);
+    }
+    return mrb_hash_keys(mrb, properties);
+}
+
+/* actor.id: the actor's ID. */
+static mrb_value tb_script_actor_id(mrb_state *mrb, mrb_value self)
+{
+    return mrb_iv_get(mrb, self, mrb_intern_lit(mrb, "@id"));
+}
+
+/* actor.connect(signal, handler = nil) { ... }: adds a handler; returns it. */
+static mrb_value tb_script_actor_connect(mrb_state *mrb, mrb_value self)
+{
+    mrb_sym signal = 0;
+    mrb_value handler = mrb_nil_value();
+    mrb_value block = mrb_nil_value();
+    mrb_get_args(mrb, "n|o&", &signal, &handler, &block);
+    tb_script_check_declared(mrb, self, signal);
+    if (!mrb_nil_p(block))
+    {
+        handler = block;
+    }
+    if (!mrb_respond_to(mrb, handler, mrb_intern_lit(mrb, "call")))
+    {
+        mrb_raisef(mrb, E_ARGUMENT_ERROR, "a handler of %!v must respond to call",
+                   mrb_symbol_value(signal));
+    }
+    mrb_ary_push(mrb, tb_script_handlers_of(mrb, self, signal, true), handler);
+    return handler;
+}
+
+/* actor.disconnect(signal, handler): removes a handler; whether it was connected. */
+static mrb_value tb_script_actor_disconnect(mrb_state *mrb, mrb_value self)
+{
+    mrb_sym signal = 0;
+    mrb_value handler = mrb_nil_value();
+    mrb_get_args(mrb, "no", &signal, &handler);
+    tb_script_check_declared(mrb, self, signal);
+    mrb_value handlers = tb_script_handlers_of(mrb, self, signal, false);
+    if (!mrb_array_p(handlers))
+    {
+        return mrb_false_value();
+    }
+    mrb_value kept = mrb_ary_new(mrb);
+    bool found = false;
+    for (mrb_int index = 0; index < RARRAY_LEN(handlers); index++)
+    {
+        mrb_value each = RARRAY_PTR(handlers)[index];
+        if (mrb_equal(mrb, each, handler))
+        {
+            found = true;
+        }
+        else
+        {
+            mrb_ary_push(mrb, kept, each);
+        }
+    }
+    mrb_ary_replace(mrb, handlers, kept);
+    return mrb_bool_value(found);
+}
+
+/* actor.emit(signal, *arguments): calls each handler, in the order connected; returns self. */
+static mrb_value tb_script_actor_emit(mrb_state *mrb, mrb_value self)
+{
+    mrb_sym signal = 0;
+    const mrb_value *arguments = NULL;
+    mrb_int count = 0;
+    mrb_get_args(mrb, "n*", &signal, &arguments, &count);
+    tb_script_check_declared(mrb, self, signal);
+    mrb_value handlers = tb_script_handlers_of(mrb, self, signal, false);
+    if (!mrb_array_p(handlers))
+    {
+        return self;
+    }
+    /* A handler may connect or disconnect: the emit calls those it began with. */
+    mrb_value calling = mrb_ary_new_from_values(mrb, RARRAY_LEN(handlers), RARRAY_PTR(handlers));
+    /* The arguments too, as a handler may raise or allocate and move them. */
+    mrb_value kept = mrb_ary_new_from_values(mrb, count, arguments);
+    const mrb_sym call = mrb_intern_lit(mrb, "call");
+    for (mrb_int index = 0; index < RARRAY_LEN(calling); index++)
+    {
+        (void)mrb_funcall_argv(mrb, RARRAY_PTR(calling)[index], call, RARRAY_LEN(kept),
+                               RARRAY_PTR(kept));
+    }
+    return self;
+}
+
+/* ---------------------------------------------------------------------------
+ * Input events.
+ * ------------------------------------------------------------------------- */
+
+/* The event a Badger::InputEvent wraps: the scene's, during on_input; NULL otherwise. */
+static const mrb_data_type tb_script_input_type = {"Badger::InputEvent", NULL};
+
+static tb_scene_input_event *tb_script_event_of(mrb_state *mrb, mrb_value self)
+{
+    tb_scene_input_event *event = mrb_data_check_get_ptr(mrb, self, &tb_script_input_type);
+    if (event == NULL)
+    {
+        mrb_raise(mrb, tb_script_error_class(mrb),
+                  "an input event is used only during the on_input it is given to");
+    }
+    return event;
+}
+
+/* event.action: the action's name, a Symbol. */
+static mrb_value tb_script_event_action(mrb_state *mrb, mrb_value self)
+{
+    const tb_scene_input_event *event = tb_script_event_of(mrb, self);
+    return mrb_symbol_value(mrb_intern_cstr(mrb, event->action));
+}
+
+/* event.value: true for a button, a Float for one value, an Array of Floats for more. */
+static mrb_value tb_script_event_value(mrb_state *mrb, mrb_value self)
+{
+    const tb_scene_input_event *event = tb_script_event_of(mrb, self);
+    if (event->count == 0)
+    {
+        return mrb_true_value();
+    }
+    if (event->count == 1)
+    {
+        return mrb_float_value(mrb, event->values[0]);
+    }
+    mrb_value array = mrb_ary_new_capa(mrb, (mrb_int)event->count);
+    for (size_t index = 0; index < event->count; index++)
+    {
+        mrb_ary_push(mrb, array, mrb_float_value(mrb, event->values[index]));
+    }
+    return array;
+}
+
+/* event.phase: :started, :ongoing, :triggered, :completed or :canceled. */
+static mrb_value tb_script_event_phase(mrb_state *mrb, mrb_value self)
+{
+    const tb_scene_input_event *event = tb_script_event_of(mrb, self);
+    switch (event->phase)
+    {
+    case TB_INPUT_EVENT_STARTED:
+        return mrb_symbol_value(mrb_intern_lit(mrb, "started"));
+    case TB_INPUT_EVENT_ONGOING:
+        return mrb_symbol_value(mrb_intern_lit(mrb, "ongoing"));
+    case TB_INPUT_EVENT_TRIGGERED:
+        return mrb_symbol_value(mrb_intern_lit(mrb, "triggered"));
+    case TB_INPUT_EVENT_COMPLETED:
+        return mrb_symbol_value(mrb_intern_lit(mrb, "completed"));
+    case TB_INPUT_EVENT_CANCELED:
+        return mrb_symbol_value(mrb_intern_lit(mrb, "canceled"));
+    }
+    return mrb_nil_value();
+}
+
+/* event.consume!: no later actor, and no lower scene, gets the event. */
+static mrb_value tb_script_event_consume(mrb_state *mrb, mrb_value self)
+{
+    tb_scene_input_event *event = tb_script_event_of(mrb, self);
+    event->consumed = true;
+    return mrb_nil_value();
+}
+
+/* event.consumed?: whether an actor has consumed it. */
+static mrb_value tb_script_event_consumed(mrb_state *mrb, mrb_value self)
+{
+    const tb_scene_input_event *event = tb_script_event_of(mrb, self);
+    return mrb_bool_value(event->consumed);
+}
+
+/* ---------------------------------------------------------------------------
+ * Defining Badger::Actor.
+ * ------------------------------------------------------------------------- */
+
 static mrb_value tb_script_define_body(mrb_state *mrb, void *userdata)
 {
-    (void)userdata;
+    tb_script *script = userdata;
     struct RClass *badger = mrb_module_get(mrb, "Badger");
     struct RClass *actor = mrb_define_class_under(mrb, badger, "Actor", mrb->object_class);
+    mrb_value actor_value = mrb_obj_value(actor);
+    mrb_iv_set(mrb, actor_value, mrb_intern_lit(mrb, TB_SCRIPT_PROPERTIES), mrb_hash_new(mrb));
+    mrb_iv_set(mrb, actor_value, mrb_intern_lit(mrb, TB_SCRIPT_SIGNALS), mrb_ary_new(mrb));
     mrb_define_class_method(mrb, actor, "inherited", tb_script_actor_inherited, MRB_ARGS_REQ(1));
     mrb_define_class_method(mrb, actor, "property", tb_script_actor_property, MRB_ARGS_ANY());
+    mrb_define_class_method(mrb, actor, "signal", tb_script_actor_signal, MRB_ARGS_ANY());
+    mrb_define_class_method(mrb, actor, "signals", tb_script_actor_signals, MRB_ARGS_NONE());
+    mrb_define_class_method(mrb, actor, "properties", tb_script_actor_properties, MRB_ARGS_NONE());
+    mrb_define_method(mrb, actor, "id", tb_script_actor_id, MRB_ARGS_NONE());
+    mrb_define_method(mrb, actor, "connect", tb_script_actor_connect,
+                      MRB_ARGS_REQ(1) | MRB_ARGS_OPT(1) | MRB_ARGS_BLOCK());
+    mrb_define_method(mrb, actor, "disconnect", tb_script_actor_disconnect, MRB_ARGS_REQ(2));
+    mrb_define_method(mrb, actor, "emit", tb_script_actor_emit, MRB_ARGS_REQ(1) | MRB_ARGS_REST());
+
+    struct RClass *input = mrb_define_class_under(mrb, badger, "InputEvent", mrb->object_class);
+    MRB_SET_INSTANCE_TT(input, MRB_TT_CDATA);
+    mrb_undef_class_method(mrb, input, "new");
+    mrb_define_method(mrb, input, "action", tb_script_event_action, MRB_ARGS_NONE());
+    mrb_define_method(mrb, input, "value", tb_script_event_value, MRB_ARGS_NONE());
+    mrb_define_method(mrb, input, "phase", tb_script_event_phase, MRB_ARGS_NONE());
+    mrb_define_method(mrb, input, "consume!", tb_script_event_consume, MRB_ARGS_NONE());
+    mrb_define_method(mrb, input, "consumed?", tb_script_event_consumed, MRB_ARGS_NONE());
+    /* One event object serves every on_input of the state, so that input
+     * allocates no object a call. */
+    struct RData *event = mrb_data_object_alloc(mrb, input, NULL, &tb_script_input_type);
+    mrb_gc_register(mrb, mrb_obj_value(event));
+    script->input_event = event;
     return mrb_nil_value();
 }
 
@@ -660,14 +890,13 @@ tb_script_result tb_script_actor_define(tb_script *script)
 {
     mrb_state *mrb = script->mrb;
     mrb_bool raised = FALSE;
-    mrb_value exception = mrb_protect_error(mrb, tb_script_define_body, NULL, &raised);
+    mrb_value exception = mrb_protect_error(mrb, tb_script_define_body, script, &raised);
     if (raised)
     {
         mrb->exc = mrb_obj_ptr(exception);
         return tb_script_fail_raised(script);
     }
-    return tb_script_run(script, TB_SCRIPT_PRELUDE_NAME, tb_script_prelude,
-                         sizeof(tb_script_prelude) - 1, false);
+    return TB_SCRIPT_OK;
 }
 
 /* ---------------------------------------------------------------------------
@@ -728,7 +957,7 @@ static struct RClass *tb_script_find_class(mrb_state *mrb, const char *name)
 
 static bool tb_script_is_actor_class(mrb_state *mrb, const struct RClass *klass)
 {
-    struct RClass *actor = mrb_class_get_under(mrb, mrb_module_get(mrb, "Badger"), "Actor");
+    struct RClass *actor = tb_script_actor_class(mrb);
     if (klass == actor || klass->tt != MRB_TT_CLASS)
     {
         return false;
@@ -1026,7 +1255,7 @@ typedef enum tb_script_hook_arguments
 {
     TB_SCRIPT_HOOK_NONE,
     TB_SCRIPT_HOOK_SECONDS,
-    TB_SCRIPT_HOOK_INPUT
+    TB_SCRIPT_HOOK_EVENT
 } tb_script_hook_arguments;
 
 typedef struct tb_script_hook_job
@@ -1035,28 +1264,8 @@ typedef struct tb_script_hook_job
     const char *hook;
     tb_script_hook_arguments arguments;
     double seconds;
-    const char *action;
-    const double *values;
-    size_t count;
+    struct RData *event;
 } tb_script_hook_job;
-
-static mrb_value tb_script_input_value(mrb_state *mrb, const double *values, size_t count)
-{
-    if (count == 0)
-    {
-        return mrb_true_value();
-    }
-    if (count == 1)
-    {
-        return mrb_float_value(mrb, values[0]);
-    }
-    mrb_value array = mrb_ary_new_capa(mrb, (mrb_int)count);
-    for (size_t index = 0; index < count; index++)
-    {
-        mrb_ary_push(mrb, array, mrb_float_value(mrb, values[index]));
-    }
-    return array;
-}
 
 static mrb_value tb_script_hook_body(mrb_state *mrb, void *userdata)
 {
@@ -1066,72 +1275,94 @@ static mrb_value tb_script_hook_body(mrb_state *mrb, void *userdata)
     {
         return mrb_nil_value();
     }
-    mrb_value arguments[2] = {mrb_nil_value(), mrb_nil_value()};
+    mrb_value argument = mrb_nil_value();
     mrb_int count = 0;
     if (job->arguments == TB_SCRIPT_HOOK_SECONDS)
     {
-        arguments[0] = mrb_float_value(mrb, job->seconds);
+        argument = mrb_float_value(mrb, job->seconds);
         count = 1;
     }
-    else if (job->arguments == TB_SCRIPT_HOOK_INPUT)
+    else if (job->arguments == TB_SCRIPT_HOOK_EVENT)
     {
-        arguments[0] = mrb_symbol_value(mrb_intern_cstr(mrb, job->action));
-        arguments[1] = tb_script_input_value(mrb, job->values, job->count);
-        count = 2;
+        argument = mrb_obj_value(job->event);
+        count = 1;
     }
-    return mrb_funcall_argv(mrb, job->object, hook, count, arguments);
+    /* A hook's value is never used (decision 0004). */
+    (void)mrb_funcall_argv(mrb, job->object, hook, count, &argument);
+    return mrb_nil_value();
 }
 
-static tb_script_result tb_script_hook(tb_script_instance *instance, tb_script_hook_job *job)
+static tb_script_result tb_script_hook(tb_script_instance *instance, const char *hook,
+                                       tb_script_hook_arguments arguments, double seconds)
 {
     TB_ASSERT(instance != NULL);
-    job->object = instance->object;
-    return tb_script_protect(instance->script, tb_script_hook_body, job);
+    tb_script_hook_job job = {instance->object, hook, arguments, seconds, NULL};
+    return tb_script_protect(instance->script, tb_script_hook_body, &job);
+}
+
+tb_script_result tb_script_instance_enter(tb_script_instance *instance)
+{
+    return tb_script_hook(instance, "enter", TB_SCRIPT_HOOK_NONE, 0.0);
 }
 
 tb_script_result tb_script_instance_ready(tb_script_instance *instance)
 {
-    tb_script_hook_job job = {0};
-    job.hook = "ready";
-    return tb_script_hook(instance, &job);
-}
-
-tb_script_result tb_script_instance_update(tb_script_instance *instance, double seconds)
-{
-    tb_script_hook_job job = {0};
-    job.hook = "update";
-    job.arguments = TB_SCRIPT_HOOK_SECONDS;
-    job.seconds = seconds;
-    return tb_script_hook(instance, &job);
+    return tb_script_hook(instance, "ready", TB_SCRIPT_HOOK_NONE, 0.0);
 }
 
 tb_script_result tb_script_instance_fixed_update(tb_script_instance *instance, double seconds)
 {
-    tb_script_hook_job job = {0};
-    job.hook = "fixed_update";
-    job.arguments = TB_SCRIPT_HOOK_SECONDS;
-    job.seconds = seconds;
-    return tb_script_hook(instance, &job);
+    return tb_script_hook(instance, "fixed_update", TB_SCRIPT_HOOK_SECONDS, seconds);
 }
 
-tb_script_result tb_script_instance_input(tb_script_instance *instance, const char *action,
-                                          const double *values, size_t count)
+tb_script_result tb_script_instance_update(tb_script_instance *instance, double seconds)
 {
-    TB_ASSERT(action != NULL && (values != NULL || count == 0));
-    tb_script_hook_job job = {0};
-    job.hook = "on_input";
-    job.arguments = TB_SCRIPT_HOOK_INPUT;
-    job.action = action;
-    job.values = values;
-    job.count = count;
-    return tb_script_hook(instance, &job);
+    return tb_script_hook(instance, "update", TB_SCRIPT_HOOK_SECONDS, seconds);
 }
 
-tb_script_result tb_script_instance_exit(tb_script_instance *instance)
+tb_script_result tb_script_instance_late_update(tb_script_instance *instance, double seconds)
 {
-    tb_script_hook_job job = {0};
-    job.hook = "exit";
-    return tb_script_hook(instance, &job);
+    return tb_script_hook(instance, "late_update", TB_SCRIPT_HOOK_SECONDS, seconds);
+}
+
+tb_script_result tb_script_instance_input(tb_script_instance *instance, tb_scene_input_event *event)
+{
+    TB_ASSERT(instance != NULL && event != NULL && event->action != NULL);
+    TB_ASSERT(event->values != NULL || event->count == 0);
+    struct RData *object = instance->script->input_event;
+    /* An on_input may give another input to C, which gives it to Ruby: the
+     * event object wraps each in turn. */
+    void *outer = object->data;
+    object->data = event;
+    tb_script_hook_job job = {instance->object, "on_input", TB_SCRIPT_HOOK_EVENT, 0.0, object};
+    tb_script_result result = tb_script_protect(instance->script, tb_script_hook_body, &job);
+    object->data = outer;
+    return result;
+}
+
+tb_script_result tb_script_instance_enabled(tb_script_instance *instance)
+{
+    return tb_script_hook(instance, "on_enabled", TB_SCRIPT_HOOK_NONE, 0.0);
+}
+
+tb_script_result tb_script_instance_disabled(tb_script_instance *instance)
+{
+    return tb_script_hook(instance, "on_disabled", TB_SCRIPT_HOOK_NONE, 0.0);
+}
+
+tb_script_result tb_script_instance_paused(tb_script_instance *instance)
+{
+    return tb_script_hook(instance, "on_paused", TB_SCRIPT_HOOK_NONE, 0.0);
+}
+
+tb_script_result tb_script_instance_resumed(tb_script_instance *instance)
+{
+    return tb_script_hook(instance, "on_resumed", TB_SCRIPT_HOOK_NONE, 0.0);
+}
+
+tb_script_result tb_script_instance_leave(tb_script_instance *instance)
+{
+    return tb_script_hook(instance, "leave", TB_SCRIPT_HOOK_NONE, 0.0);
 }
 
 /* ---------------------------------------------------------------------------

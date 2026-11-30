@@ -3,6 +3,8 @@
  * log through the engine, and reach nothing outside it. */
 #include "tb_test.h"
 
+#include "script_fixture.h"
+
 #include "badger/allocator.h"
 #include "badger/log.h"
 #include "badger/memory.h"
@@ -15,120 +17,8 @@
 #include <stddef.h>
 #include <string.h>
 
-/* ---------------------------------------------------------------------------
- * A VFS of the test's own files.
- * ------------------------------------------------------------------------- */
-
-typedef struct script_file
-{
-    const char *name;
-    const char *text;
-} script_file;
-
-typedef struct script_files
-{
-    const script_file *files;
-    size_t count;
-} script_files;
-
-static const script_file *script_find(const script_files *files, const char *name, size_t length)
-{
-    for (size_t index = 0; index < files->count; index++)
-    {
-        const char *candidate = files->files[index].name;
-        if (tb_str_length(candidate) == length && memcmp(candidate, name, length) == 0)
-        {
-            return &files->files[index];
-        }
-    }
-    return NULL;
-}
-
-static tb_vfs_result script_open(void *state, const char *name, size_t length,
-                                 const tb_allocator *allocator, tb_stream *stream)
-{
-    const script_file *file = script_find(state, name, length);
-    if (file == NULL)
-    {
-        return TB_VFS_NOT_FOUND;
-    }
-    tb_stream_open_memory(file->text, tb_str_length(file->text), allocator, stream);
-    return TB_VFS_OK;
-}
-
-static tb_vfs_result script_query(void *state, const char *name, size_t length, tb_vfs_info *info)
-{
-    const script_file *file = script_find(state, name, length);
-    if (file == NULL)
-    {
-        return TB_VFS_NOT_FOUND;
-    }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = tb_str_length(file->text)};
-    return TB_VFS_OK;
-}
-
-static tb_vfs_result script_list(void *state, const char *directory, size_t length,
-                                 tb_vfs_list_function *function, void *context)
-{
-    (void)state;
-    (void)directory;
-    (void)length;
-    (void)function;
-    (void)context;
-    return TB_VFS_NOT_FOUND;
-}
-
-static void script_release(void *state)
-{
-    (void)state;
-}
-
-static const tb_vfs_source_functions script_functions = {script_open, script_query, script_list,
-                                                         script_release};
-
-static const script_file game_files[] = {
-    {"Game/scripts/main.rb", "require 'lib/ship'\n"
-                             "require_relative 'helper'\n"
-                             "$order << :main\n"},
-    {"Game/scripts/lib/ship.rb", "require_relative 'engine'\n"
-                                 "$order << :ship\n"
-                                 "class Ship\n"
-                                 "  def speed = Engine::SPEED\n"
-                                 "end\n"},
-    {"Game/scripts/lib/engine.rb", "$order << :engine\n"
-                                   "module Engine\n"
-                                   "  SPEED = 5\n"
-                                   "end\n"},
-    {"Game/scripts/helper.rb", "$order << :helper\n"
-                               "$required_again = require 'lib/ship'\n"},
-    {"Game/scripts/count.rb", "$count = ($count || 0) + 1\n"},
-    {"Game/scripts/a.rb", "require 'b'\n"},
-    {"Game/scripts/b.rb", "require 'a'\n"},
-    {"Game/scripts/broken.rb", "x = 1\n"
-                               "def oops(\n"},
-    {"Game/scripts/raises.rb", "class Turret\n"
-                               "  def fire\n"
-                               "    missing_method_of_the_turret\n"
-                               "  end\n"
-                               "end\n"
-                               "Turret.new.fire\n"},
-    {"Game/scripts/requires_broken.rb", "require 'broken'\n"},
-    {"Game/scripts/requires_missing.rb", "begin\n"
-                                         "  require 'nowhere'\n"
-                                         "rescue LoadError => error\n"
-                                         "  $load_error = error.message\n"
-                                         "end\n"},
-    {"Game/scripts/logs.rb", "Badger.log 'hello', 1\n"
-                             "Badger.warn 'careful'\n"
-                             "Badger.error 'broken'\n"
-                             "print 'a', :b\n"
-                             "puts 'one', 'two'\n"
-                             "$p_result = p(:x)\n"},
-};
-
-static script_files game = {game_files, sizeof(game_files) / sizeof(game_files[0])};
-
-/* A VFS of the files above, and a state over its scripts directory. */
+/* A VFS of tests/data/script/game under Game/scripts, and a state over it,
+ * with the tests' checks (support/check.rb) defined. */
 typedef struct script_fixture
 {
     tb_vfs *vfs;
@@ -138,15 +28,18 @@ typedef struct script_fixture
 static script_fixture script_start(struct tb_log *log, const tb_allocator *allocator)
 {
     script_fixture fixture = {tb_vfs_create(NULL), NULL};
-    TB_TEST_REQUIRE_UINT(
-        tb_vfs_mount(fixture.vfs, "", 0, (tb_vfs_source){&script_functions, &game}, 0), ==,
-        TB_VFS_OK);
+    script_fixture_mount(fixture.vfs, "game", "Game/scripts");
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = fixture.vfs;
     config.root = "Game/scripts";
     config.log = log;
     config.allocator = allocator;
     TB_TEST_REQUIRE_UINT(tb_script_create(&config, &fixture.script), ==, TB_SCRIPT_OK);
+    size_t length = 0;
+    const char *check = script_fixture_text("support/check.rb", &length);
+    TB_TEST_REQUIRE(check != NULL);
+    TB_TEST_REQUIRE_UINT(tb_script_eval(fixture.script, "check.rb", check, length), ==,
+                         TB_SCRIPT_OK);
     return fixture;
 }
 
@@ -156,7 +49,7 @@ static void script_stop(script_fixture *fixture)
     tb_vfs_destroy(fixture->vfs);
 }
 
-/* Runs Ruby that raises when what it checks is false. */
+/* Runs Ruby that raises when what it checks is false: a Check.that(...). */
 static void script_expect(tb_script *script, const char *check)
 {
     tb_script_result result = tb_script_eval(script, "(check)", check, tb_str_length(check));
@@ -188,15 +81,15 @@ TB_TEST(script, scripts_require_one_another_once)
     script_fixture fixture = script_start(NULL, NULL);
     script_expect(fixture.script, "$order = []");
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "main"), ==, TB_SCRIPT_OK);
-    script_expect(fixture.script, "raise $order.inspect unless $order == [:engine, :ship, :helper, "
-                                  ":main]");
-    script_expect(fixture.script, "raise unless $required_again == false");
-    script_expect(fixture.script, "raise unless Ship.new.speed == 5");
+    script_expect(fixture.script,
+                  "Check.that($order == [:engine, :ship, :helper, :main], \"order\")");
+    script_expect(fixture.script, "Check.that($required_again == false, \"once\")");
+    script_expect(fixture.script, "Check.that(Ship.new.speed == 5, \"speed\")");
     /* ".rb" may be named, and a file is not run again from C either. */
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "count.rb"), ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "count"), ==, TB_SCRIPT_OK);
-    script_expect(fixture.script, "raise unless $count == 1");
-    script_expect(fixture.script, "raise unless require('count') == false");
+    script_expect(fixture.script, "Check.that($count == 1, \"count\")");
+    script_expect(fixture.script, "Check.that(require(\"count\") == false, \"again\")");
     script_stop(&fixture);
 }
 
@@ -243,10 +136,10 @@ TB_TEST(script, an_uncaught_exception_has_a_backtrace_of_vfs_names)
     TB_TEST_EXPECT_STRING(error->class_name, ==, "NoMethodError");
     TB_TEST_EXPECT(tb_str_find(error->message, 0, TB_STR_END, "missing_method_of_the_turret") !=
                    TB_STR_NOT_FOUND);
-    TB_TEST_EXPECT_STRING(error->file, ==, "Game/scripts/raises.rb");
+    TB_TEST_EXPECT_STRING(error->file, ==, "Game/scripts/turret.rb");
     TB_TEST_EXPECT_INT(error->line, ==, 3);
-    TB_TEST_EXPECT(tb_str_starts_with(error->backtrace, "Game/scripts/raises.rb:3"));
-    TB_TEST_EXPECT(tb_str_find(error->backtrace, 0, TB_STR_END, "Game/scripts/raises.rb:6") !=
+    TB_TEST_EXPECT(tb_str_starts_with(error->backtrace, "Game/scripts/turret.rb:3"));
+    TB_TEST_EXPECT(tb_str_find(error->backtrace, 0, TB_STR_END, "Game/scripts/raises.rb:3") !=
                    TB_STR_NOT_FOUND);
     /* The state goes on after an error, and the error clears. */
     script_expect(fixture.script, "1 + 1");
@@ -265,10 +158,11 @@ TB_TEST(script, a_missing_or_invalid_script_is_refused)
     TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->file, ==,
                           "Game/scripts/nowhere.rb");
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "requires_missing"), ==, TB_SCRIPT_OK);
-    script_expect(fixture.script, "raise unless $load_error.include?('Game/scripts/nowhere.rb')");
+    script_expect(fixture.script,
+                  "Check.that($load_error.include?(\"Game/scripts/nowhere.rb\"), \"name\")");
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "../../../outside"), ==,
                         TB_SCRIPT_INVALID);
-    script_expect(fixture.script, "begin; require '../../../x'; raise; rescue LoadError; end");
+    TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "climbs_out"), ==, TB_SCRIPT_OK);
     script_stop(&fixture);
 }
 
@@ -276,7 +170,7 @@ TB_TEST(script, a_missing_or_invalid_script_is_refused)
 TB_TEST(script, evaluated_source_is_named_in_its_errors)
 {
     script_fixture fixture = script_start(NULL, NULL);
-    static const char source[] = "\n\nraise ArgumentError, 'from the console'";
+    static const char source[] = "\n\nraise(ArgumentError, \"from the console\")";
     TB_TEST_EXPECT_UINT(tb_script_eval(fixture.script, "(console)", source, sizeof(source) - 1), ==,
                         TB_SCRIPT_RAISED);
     const tb_script_error *error = tb_script_last_error(fixture.script);
@@ -293,20 +187,7 @@ TB_TEST(script, evaluated_source_is_named_in_its_errors)
 TB_TEST(script, scripts_reach_nothing_outside_the_engine)
 {
     script_fixture fixture = script_start(NULL, NULL);
-    script_expect(fixture.script, "raise 'File' if Object.const_defined?(:File)");
-    script_expect(fixture.script, "raise 'IO' if Object.const_defined?(:IO)");
-    script_expect(fixture.script, "raise 'Dir' if Object.const_defined?(:Dir)");
-    script_expect(fixture.script, "raise 'Socket' if Object.const_defined?(:Socket)");
-    script_expect(fixture.script, "raise 'Time' if Object.const_defined?(:Time)");
-    script_expect(fixture.script, "raise 'Random' if Object.const_defined?(:Random)");
-    script_expect(fixture.script, "raise 'system' if respond_to?(:system, true)");
-    script_expect(fixture.script, "raise 'exec' if respond_to?(:exec, true)");
-    script_expect(fixture.script, "raise 'spawn' if respond_to?(:spawn, true)");
-    script_expect(fixture.script, "raise 'open' if respond_to?(:open, true)");
-    script_expect(fixture.script, "raise 'eval' if respond_to?(:eval, true)");
-    script_expect(fixture.script, "raise 'exit' if respond_to?(:exit, true)");
-    script_expect(fixture.script, "begin; `ls`; raise 'backtick'; rescue NotImplementedError; end");
-    script_expect(fixture.script, "raise 'ENV' if Object.const_defined?(:ENV)");
+    TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "sandbox"), ==, TB_SCRIPT_OK);
     script_stop(&fixture);
 }
 
@@ -354,8 +235,9 @@ TB_TEST(script, scripts_log_through_the_engine)
     TB_TEST_EXPECT_UINT(capture.warnings, ==, 1);
     TB_TEST_EXPECT_UINT(capture.errors, ==, 1);
     TB_TEST_EXPECT(!capture.wrong_category);
-    script_expect(fixture.script, "raise unless $p_result == :x");
-    script_expect(fixture.script, "raise unless p(1, 2) == [1, 2] && p.nil?");
+    script_expect(fixture.script, "Check.that($p_result == :x, \"p of one\")");
+    script_expect(fixture.script, "Check.that(p(1, 2) == [1, 2], \"p of two\")");
+    script_expect(fixture.script, "Check.that(p == nil, \"p of none\")");
     script_stop(&fixture);
     (void)tb_log_destroy(log);
 
@@ -441,7 +323,10 @@ TB_TEST(script, running_out_of_memory_is_reported)
     tb_script *script = NULL;
     TB_TEST_REQUIRE_UINT(tb_script_create(&config, &script), ==, TB_SCRIPT_OK);
     counting.refuse_after = counting.calls + 50;
-    static const char greedy[] = "a = []; loop { a << ('x' * 1000) }";
+    static const char greedy[] = "texts = []\n"
+                                 "while true\n"
+                                 "  texts.push(\"x\" * 1000)\n"
+                                 "end\n";
     TB_TEST_EXPECT_UINT(tb_script_eval(script, "(greedy)", greedy, sizeof(greedy) - 1), ==,
                         TB_SCRIPT_NO_MEMORY);
     TB_TEST_EXPECT_STRING(tb_script_last_error(script)->class_name, ==, "NoMemoryError");
