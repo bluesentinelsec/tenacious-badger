@@ -1,0 +1,14 @@
+{
+  "format": "badger-scene",
+  "version": 1,
+  "id": "",
+  "camera": "nobody",
+  "actors": {
+    "ship": {
+      "components": {
+        "sprite": {"tint": [1, 1, 1]},
+        "light": {"type": "laser", "intensity": -1}
+      }
+    }
+  }
+}

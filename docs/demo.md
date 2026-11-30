@@ -26,7 +26,7 @@ A demo lives in a directory of `demo/scenes/`, with its sources and a
 `CMakeLists.txt` of one line:
 
 ```cmake
-badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "Rendering/Lighting"
+badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "3D Rendering/Lighting"
     DESCRIPTION "A cube, a sphere and a torus turning on a floor, lit by a sun and two lamps."
     SOURCES spinning_shapes.c)
 ```
@@ -35,11 +35,17 @@ badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "Rendering
 | --- | --- |
 | `NAME` | A lower-case word, unique among the demos: the scene's symbol is `demo_scene_<NAME>`, and `--demo NAME` plays it |
 | `TITLE` | What the home screen calls it |
-| `CATEGORY` | Where it belongs, nested by `/`: `Rendering/Lighting`, `2D/Canvas` |
+| `CATEGORY` | Where it belongs, nested by `/`, beginning with a top-level category: `3D Rendering/Lighting`, `2D Rendering/Canvas` |
 | `DESCRIPTION` | A sentence or two, for the home screen |
 | `SOURCES` | Its C sources, relative to its directory; one defines `const demo_scene demo_scene_<NAME>` |
 | `BACKENDS` | Optional: the backends it draws with, by `graphics.renderer`'s names; none for every backend |
 | `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one |
+
+The top-level categories are the registry's, in the order the home screen
+shows their rows: **3D Rendering, 2D Rendering, Input Devices, Audio, GUI,
+Games, Misc** (`TB_DEMO_CATEGORIES` in `demo/CMakeLists.txt`). A `CATEGORY`
+that begins with none of them stops the build, naming them. A category
+without a demo has no row.
 
 `demo/CMakeLists.txt` finds every directory of `demo/scenes/` that has a
 `CMakeLists.txt`, in the order of their names, compiles each demo's sources
@@ -135,6 +141,44 @@ the home screen or the scene is settled.
 The director (`demo/host/demo_director.c`) does all of this without drawing
 or reading input, so that its tests drive it frame by frame.
 
+## The home screen
+
+The home screen is a television's: the focused demo's **hero** at the top
+(its category, title, description, and the backends it draws with), over
+**rows of cards**, several seen at once, a row for each top-level category
+with a demo, in the registry's order, and the cards of a row by title. A
+demo is in the row of its category's first part: `3D Rendering/Lighting` in
+`3D Rendering`.
+
+- The arrows, a gamepad's d-pad or left stick move the selection along a
+  row and between rows; each row keeps the card it last had, and Up from
+  the first row goes to the bar above (Options, Exit). Enter or A plays the
+  selected demo. The mouse selects the card it is over, a click plays it,
+  and the wheel moves between rows.
+- A row scrolls so that its selected card is wholly seen. The rows scroll
+  so that the selected row sits near the top, a third of the row above it
+  peeking in, and the rows below it seen. The selected card grows and is
+  ringed, its band rising to show its description; the card that had the
+  selection shrinks back. Each eases toward where it goes at a rate that
+  does not depend on the frame rate.
+- A card is the picture of its demo that the build captured, read from
+  `Cards/<name>.png` among the host's files (`Demo/Cards/` beside the
+  executable), or, without one, a gradient made in its category's color,
+  each top-level category's a hue of its own. Its title is written along
+  its foot.
+- The bar at the foot hints at the controls, as the device the player last
+  used names them: the keyboard's keys, or the buttons of the gamepad's
+  family (A and B on an Xbox pad, Cross and Circle on a PlayStation pad).
+
+Everything is laid out at 1920 by 1080 units and scaled to the viewport, so
+the home screen is the same at every window size and display scale; a
+taller window shows more rows.
+
+The rows are a kind of widget of the host's own, `demo_rows`, registered
+with the GUI before `home.json` is loaded; the layout file places it, and
+the hero's labels, as it places any widget. `demo/host/demo_rows.c` holds
+their grouping, focus and scrolling, apart from drawing, for its tests.
+
 ## The shell
 
 Every scene has the same shell around it, built with [the GUI](gui.md) from
@@ -159,14 +203,21 @@ configuration directory. The host's defaults design its screens at 1920 by
 
 ## Input
 
-`demo/host/demo_input.c` is the one file between the host and the engine's
-input: Escape and a gamepad's Start are the menu; a gamepad's d-pad, left
-stick, A, B and shoulders navigate the shell, a held direction repeating as a
-key does; keys and the mouse go to the GUI as window events. Once the game
-loop gathers input and the GUI navigates by the `ui_*` actions (#441), the
-host moves onto them by changing this file.
+The host reads the game loop's input ([input](input.md)), in one file,
+`demo/host/demo_input.c`:
 
-A scene reads its own input from its `event` function and the gamepads.
+- The shell's GUI navigates by the first player's `ui` actions
+  (`tb_gui_use_input()`): a gamepad's d-pad, left stick, A, B, shoulders and
+  triggers, a held direction repeating; keys and the mouse reach the GUI as
+  window events, by the player's bindings of the `ui` context.
+- `ui_menu` from a gamepad, Start, pauses the scene that plays and resumes
+  it; Escape, which drives `ui_menu` too, comes as a window event, and is
+  taken once.
+- The hint bar names the controls as `tb_game_loop_action_prompt()` names
+  them for the device the player last used.
+
+The loop opens the gamepads; a scene reads them through `demo_gamepads()`,
+and its own input from its `event` function.
 
 ## Testing
 
@@ -178,16 +229,16 @@ script).
 
 | Test | Checks |
 | --- | --- |
-| `tb_demo_tests` | The director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, pause menu, options and exit question; the input's words |
+| `tb_demo_tests` | The rows' grouping by the registry's categories, focus, scrolling, easing, growth, hit test and colors; the director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, pause menu, options and exit question; the input's words |
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
 | `demo.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone in a window on the null renderer; skipped without a display |
 | `demo.lists_its_demos` | The registry |
 
 ## Known gaps
 
-- The home screen lists the demos in one column; the rows of cards by
-  category and the hierarchical list follow.
-- Cards captured at build time, and the hint bar of controller prompts.
+- The hierarchical list of categories follows.
+- Cards are captured at build time by a step still to come; until then
+  every card is made.
 - The options' Controls tab has no rebinding yet; the host takes it once the
   game loop's input is integrated.
 - Burrow keeps its own copy of the options code until it moves onto

@@ -19,7 +19,10 @@
 #define DEMO_SHELL_HEIGHT 1080.0f
 
 /* Where the version goes, under the home screen. */
-#define DEMO_VERSION_PATH "version"
+#define DEMO_VERSION_PATH "bar/version"
+
+/* Where the hints of the controls go, under the home screen. */
+#define DEMO_HINTS_PATH "bar/hints"
 
 /* Bytes of the version's text. */
 #define DEMO_VERSION_CAPACITY 96
@@ -392,8 +395,17 @@ static void demo_shell_make_home(demo_shell *shell)
 {
     const demo_shell_options *const options = &shell->options;
 
-    shell->home = demo_home_create(shell->screens[DEMO_SCREEN_HOME], options->entries,
-                                   options->entry_count, demo_shell_chosen, shell);
+    const demo_home_desc home = {.screen = shell->screens[DEMO_SCREEN_HOME],
+                                 .entries = options->entries,
+                                 .count = options->entry_count,
+                                 .categories = options->categories,
+                                 .category_count = options->category_count,
+                                 .renderer = options->renderer,
+                                 .files = options->content,
+                                 .chosen = demo_shell_chosen,
+                                 .user = shell};
+
+    shell->home = demo_home_create(&home);
 }
 
 demo_shell *demo_shell_create(const demo_shell_options *options,
@@ -422,6 +434,7 @@ demo_shell *demo_shell_create(const demo_shell_options *options,
                                                  .layer = DEMO_SHELL_LAYER});
     tb_gui_set_settings(shell->gui, options->settings);
     demo_shell_register_commands(shell);
+    demo_home_register(shell->gui);
     demo_shell_make_options(shell);
     shell->sizes = tb_theme_create();
     const tb_widget root = tb_gui_root(shell->gui);
@@ -506,6 +519,7 @@ void demo_shell_update(demo_shell *shell, const tb_viewport *viewport, double de
         tb_gui_set_scale(shell->gui, fit * interface_scale);
     }
     tb_gui_set_viewport(shell->gui, viewport);
+    demo_home_update(shell->home, delta_seconds);
     tb_gui_update(shell->gui, delta_seconds);
     tb_options_menu_update(shell->menu);
 }
@@ -527,4 +541,19 @@ tb_cursor demo_shell_cursor(const demo_shell *shell)
 tb_gui *demo_shell_gui(demo_shell *shell)
 {
     return shell->gui;
+}
+
+void demo_shell_set_hints(demo_shell *shell, const char *hints)
+{
+    const tb_widget label = tb_widget_find(shell->screens[DEMO_SCREEN_HOME], DEMO_HINTS_PATH);
+
+    if (tb_widget_alive(label) && !tb_text_equal(tb_widget_text(label), tb_text_from_cstr(hints)))
+    {
+        (void)tb_widget_set_text(label, hints);
+    }
+}
+
+const demo_rows *demo_shell_rows(const demo_shell *shell)
+{
+    return demo_home_rows(shell->home);
 }

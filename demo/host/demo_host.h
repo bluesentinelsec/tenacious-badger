@@ -31,6 +31,8 @@ typedef struct demo_host_options
     const char *player_path;          /* The player's settings file; NULL saves none. */
     const demo_entry *entries;        /* The demos. */
     size_t entry_count;
+    const char *const *categories; /* The top-level categories, in order. */
+    size_t category_count;
     const char *start;    /* A demo to play at once, by name; NULL for home. */
     const char *navigate; /* A test's actions, one a frame, as demo_input_named() names. */
     /* With developer.frame_count, save the last frame as this PNG file;

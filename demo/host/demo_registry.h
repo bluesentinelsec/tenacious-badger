@@ -13,4 +13,9 @@
 extern const demo_entry demo_registry[];
 extern const size_t demo_registry_count;
 
+/* The top-level categories, in the order the home screen shows them: every
+ * demo's category begins with one of them, which the build checks. */
+extern const char *const demo_categories[];
+extern const size_t demo_category_count;
+
 #endif
