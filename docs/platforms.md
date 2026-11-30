@@ -884,6 +884,15 @@ front, `src/platform/shared/window.c` and `gamepad.c`, over a backend of each
 adapter: Win32, and XInput with raw HID, on Windows; Wayland, X11 and evdev on
 Linux; Cocoa and the GameController framework on macOS.
 
+## Terminals
+
+The terminal interface (`terminal.h`) is built on the foundation modules too,
+and has a page of its own: [terminals](terminal.md). Its front,
+`src/terminal/terminal.c`, holds the decoder of what terminals send and the
+virtual terminal, over a driver of each adapter: the Console API on Windows
+(`src/platform/win32/terminal.c`), and termios on Linux and macOS
+(`src/platform/posix/terminal.c`).
+
 ## Audio output
 
 The audio device interface pulls interleaved float samples from the game.

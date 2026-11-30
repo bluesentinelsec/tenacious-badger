@@ -74,3 +74,11 @@ target_sources(badger_static PRIVATE ${TB_DXC_SOURCES})
 configure_file(api.h.in "${PROJECT_BINARY_DIR}/generated/badger/api.h" @ONLY)
 configure_file(thread_storage.h.in
     "${PROJECT_BINARY_DIR}/generated/badger/thread_storage.h" COPYONLY)
+
+# The terminal driver: the console's modes and input records, through the
+# Console API. The front it serves is src/terminal, built on the foundation
+# modules, as windowing is.
+set(TB_TERMINAL_DRIVER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/terminal.c"
+    CACHE INTERNAL "Selected terminal driver sources")
+target_sources(badger PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
+target_sources(badger_static PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})

@@ -18,6 +18,7 @@
 #include "badger/random.h"
 #include "badger/stack.h"
 #include "badger/system.h"
+#include "badger/terminal.h"
 #include "badger/thread.h"
 #include "badger/window.h"
 
@@ -865,4 +866,16 @@ TB_TEST(platform_default, tb_window_show_cursor)
 TB_TEST(platform_default, tb_mouse_button_name)
 {
     (void)tb_mouse_button_name(TB_MOUSE_BUTTON_LEFT);
+}
+
+TB_TEST(platform_default, tb_terminal_stream_is_terminal)
+{
+    (void)tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_INPUT);
+}
+
+TB_TEST(platform_default, tb_terminal_open)
+{
+    tb_terminal *terminal = NULL;
+
+    (void)tb_terminal_open(NULL, &terminal, NULL);
 }
