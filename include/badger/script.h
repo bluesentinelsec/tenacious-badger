@@ -43,15 +43,19 @@
  *
  * @code{.rb}
  * class Ship < Badger::Actor
- *   property :speed, :float, default: 12, min: 0, doc: "Its top speed, in meters a second."
- *   signal :destroyed
+ *   property(:speed, :float, default: 12.0, min: 0.0, doc: "Its top speed, in meters a second.")
+ *   signal(:destroyed)
  *
  *   def ready
+ *     id = self.id
+ *     speed = self.speed
  *     Badger.log("#{id} is ready, at #{speed}")
  *   end
  *
- *   def update(seconds)
- *     emit(:destroyed) if speed > 100
+ *   def update(dt)
+ *     if self.speed > 100.0
+ *       self.emit(:destroyed)
+ *     end
  *   end
  * end
  * @endcode

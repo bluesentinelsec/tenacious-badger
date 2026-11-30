@@ -557,6 +557,15 @@ add_test(NAME source_checks.contracts
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py")
 add_test(NAME source_checks.contracts_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py" --self-test)
+add_test(NAME source_checks.ruby_style
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_style.py")
+add_test(NAME source_checks.ruby_style_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_style.py" --self-test)
+add_test(NAME source_checks.ruby_cheatsheet
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_cheatsheet.py")
+add_test(NAME source_checks.ruby_cheatsheet_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_cheatsheet.py"
+        --self-test)
 add_test(NAME source_checks.benchmark_comparison_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_benchmarks.py" --self-test)
 add_test(NAME source_checks.coverage_self_test
