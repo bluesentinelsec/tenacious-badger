@@ -1,4 +1,8 @@
-/* The home screen's rows: the focused demo's hero (its title, category,
+/* The home screen: the focused demo's hero, over one of two views: rows of
+ * cards (below), or a tree of categories (demo_list.h), which the bar's
+ * `view` button and Control+Tab, or a gamepad's shoulders, switch between.
+ *
+ * The rows: the focused demo's hero (its title, category,
  * description and backends, in the screen's `hero` labels) over rows of
  * cards by category, drawn in the screen's `rows` widget, of the kind
  * "demo_rows", which takes the focus, the arrows, Accept, the mouse and the
@@ -14,6 +18,7 @@
 
 #include "badger/gui.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 
 /* Told that the player chose a demo. */
@@ -52,6 +57,16 @@ void demo_home_destroy(demo_home *home);
 /* Ease its scrolling and the focused card's growth over real time: once a
  * frame, before the GUI updates. */
 void demo_home_update(demo_home *home, double seconds);
+
+/* Switch between the rows and the tree of categories, giving the view
+ * shown the focus. */
+void demo_home_toggle_view(demo_home *home);
+
+/* Whether the tree of categories is the view shown. */
+bool demo_home_listing(const demo_home *home);
+
+/* Give the view shown the focus. */
+void demo_home_focus(demo_home *home);
 
 /* The rows, for tests. */
 const demo_rows *demo_home_rows(const demo_home *home);
