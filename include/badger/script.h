@@ -114,7 +114,7 @@ typedef enum tb_script_result
 /** @brief Bytes of a script's source, at most. */
 #define TB_SCRIPT_MOST_SOURCE ((size_t)16 << 20)
 /** @brief Requires nested in one another, at most. */
-#define TB_SCRIPT_MOST_DEPTH 64
+#define TB_SCRIPT_MOST_DEPTH 32
 /** @brief Files a state loads, at most. */
 #define TB_SCRIPT_MOST_FILES 4096
 /** @brief Bytes of a name a script requires, at most. */

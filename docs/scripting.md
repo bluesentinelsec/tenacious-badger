@@ -77,7 +77,7 @@ on disk does not follow links ([VFS](vfs.md)), so a link in it, to a file or
 a directory outside its root, is not found.
 
 **Limits.** A state reads no script larger than 16 MiB
-(`TB_SCRIPT_MOST_SOURCE`), nests requires no deeper than 64
+(`TB_SCRIPT_MOST_SOURCE`), nests requires no deeper than 32
 (`TB_SCRIPT_MOST_DEPTH`), and loads no more than 4096 files
 (`TB_SCRIPT_MOST_FILES`). Past one, the require raises a LoadError that says
 which, and C gets `TB_SCRIPT_LIMIT`.
