@@ -58,8 +58,14 @@ jobs:
           persist-credentials: false
       - name: Configure
         run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      # Make, given --parallel with no count, starts every job it can at
+      # once, which runs a macOS runner out of processes (posix_spawn fails).
+      # Every build here runs one job a core, as the sanitizer builds do.
       - name: Build
-        run: cmake --build build/ci --config ${{ matrix.build_type }} --parallel
+        shell: bash
+        run: >
+          cmake --build build/ci --config ${{ matrix.build_type }}
+          --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
       - name: Install pinned Mesa and verify Windows OpenGL and Vulkan triangle readback
         if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
         run: ./.github/scripts/windows-gl-driver.ps1 -Build build/ci
@@ -77,13 +83,19 @@ jobs:
       - name: Configure an independent static-library consumer
         run: cmake -S tests/consumers/static -B build/static-consumer -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/stage/sdk"
       - name: Build the independent static-library consumer
-        run: cmake --build build/static-consumer --config ${{ matrix.build_type }} --parallel
+        shell: bash
+        run: >
+          cmake --build build/static-consumer --config ${{ matrix.build_type }}
+          --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
       - name: Run the independent static-library consumer
         run: ctest --test-dir build/static-consumer -C ${{ matrix.build_type }} --output-on-failure --no-tests=error
       - name: Configure a FetchContent shared-library consumer without downloads
         run: cmake -S tests/consumers/fetch -B build/fetch-consumer -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} "-DTB_SOURCE_ROOT=${{ github.workspace }}"
       - name: Build the FetchContent consumer
-        run: cmake --build build/fetch-consumer --config ${{ matrix.build_type }} --parallel
+        shell: bash
+        run: >
+          cmake --build build/fetch-consumer --config ${{ matrix.build_type }}
+          --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
       - name: Run the FetchContent consumer
         run: ctest --test-dir build/fetch-consumer -C ${{ matrix.build_type }} --output-on-failure --no-tests=error
       - name: Package, extract, and launch the native desktop export
