@@ -83,12 +83,12 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
     expect(phases[-1:] == ['exited'], 'the host faded out, then exited', out)
 
     # The list view: a shoulder switches to it, the focus on the first demo
-    # by the registry's categories; Accept plays it, and the list is there
+    # by the registry's categories, Skinning (3D Rendering/Animation); Accept plays it, and the list is there
     # again on return. The frame count ends the run.
     status, out, err = run(*common, '--frames=900',
                            '--navigate=tab_next,accept,menu,down,down,accept,wait,wait')
     expect(status == 0, f'the list view: status {status}', out + err)
-    expect(lines(out, 'badger-demo: shell: ')[:2] == ['view list', 'open spinning_shapes'],
+    expect(lines(out, 'badger-demo: shell: ')[:2] == ['view list', 'open skinning'],
            'the list view played its first demo', out)
-    expect('spinning_shapes: destroy' in lines(out, 'badger-demo: scene '),
+    expect('skinning: destroy' in lines(out, 'badger-demo: scene '),
            'the demo was left for home', out)
