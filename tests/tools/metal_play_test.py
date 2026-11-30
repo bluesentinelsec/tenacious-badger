@@ -74,7 +74,9 @@ with tempfile.TemporaryDirectory(prefix='badger-metal-') as temporary:
         bmp = capture.read_bytes()
         offset, = struct.unpack_from('<I', bmp, 10)
         width, height = struct.unpack_from('<ii', bmp, 18)
-        height = -height
+        # Rows from the bottom or, with a negative height, from the top; the
+        # middle third sampled below is the same either way.
+        height = abs(height)
         if width < 3 or height < 3 or len(bmp) != offset + width * height * 4:
             raise AssertionError('Incomplete BGRA capture')
         # The center of the rotating square contains alternating light gray

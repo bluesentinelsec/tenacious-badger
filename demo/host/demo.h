@@ -119,7 +119,25 @@ typedef struct demo_entry
      * separated by spaces; "" for all. */
     const char *backends;
     const demo_scene *scene;
+    /* RESOURCES where they are in the source tree, which a developer build
+     * mounts over their copy beside the executable, so that a file an
+     * author saves is read again; NULL in a release build, or for none. */
+    const char *source_files;
 } demo_entry;
+
+/* What the host's command line asked of the demos: what a developer's demo
+ * reads, such as one that draws an inspector over itself. */
+typedef struct demo_launch
+{
+    /* The interface's zoom over the display's scale, from --ui-scale: 1 is
+     * 100%. */
+    float ui_scale;
+    bool inspector;    /* --inspector: a demo's inspector starts shown. */
+    bool cpu_skinning; /* --cpu-skinning: the renderer skins meshes on the CPU. */
+    /* The host is capturing the demo's card: it draws what it shows, and
+     * none of a developer's overlays, such as the frame time. */
+    bool card;
+} demo_launch;
 
 /* The renderer, for meshes, lights and the canvas. */
 tb_renderer *demo_renderer(demo_context *context);
@@ -154,10 +172,18 @@ tb_vfs *demo_files(demo_context *context);
 /* The demo, as registered. */
 const demo_entry *demo_entry_of(demo_context *context);
 
+/* What the host's command line asked of the demos. */
+const demo_launch *demo_launch_of(demo_context *context);
+
 /* The camera the frame is drawn from; a perspective one until set. */
 void demo_set_camera(demo_context *context, const tb_camera *camera);
 /* The color behind everything; dark gray until set. */
 void demo_set_clear(demo_context *context, tb_vec4 color);
+
+/* Lay the scene out as a tool is, in logical pixels over the whole window,
+ * with no design size, whatever the display policy says; or as the policy
+ * says, as every scene begins. */
+void demo_set_whole_window(demo_context *context, bool whole);
 
 /* Write a line to the log, after "badger-demo: <name>: ". */
 void demo_log(demo_context *context, const char *format, ...);

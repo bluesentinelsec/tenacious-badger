@@ -81,7 +81,8 @@ The foundation layer so far, one public header per module under
 What these headers do the same way, such as how a function reports failure,
 is in [the conventions of the public API](conventions.md).
 
-[`badger-sandbox`](sandbox.md) draws the engine's test scenes in a window, to look at by eye.
+[`badger-sandbox`](sandbox.md) plays one of badger-demo's [developer demos](sandbox.md) by
+name in a window, for the tests that capture its frames.
 [`badger-demo`](demo.md) shows every demo of the engine on a home screen, each
 a scene registered at build time, with fades between them and a pause menu,
 options, return home, and exit around every one.

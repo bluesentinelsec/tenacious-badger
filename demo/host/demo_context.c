@@ -42,6 +42,7 @@ struct demo_context
     tb_vfs *files;           /* The demo's; NULL between scenes. */
     tb_camera camera;
     tb_vec4 clear;
+    bool whole_window;
     bool return_asked;
     /* The audio, opened at the first demo_mixer(). */
     bool audio_tried;
@@ -119,8 +120,13 @@ void demo_context_begin(demo_context *context, const demo_entry *entry)
     context->entry = entry;
     context->files = tb_vfs_create(NULL);
     demo_context_mount(context, context->desc.files_directory, 0);
+    if (entry->source_files != NULL && entry->source_files[0] != '\0')
+    {
+        (void)tb_vfs_mount_directory(context->files, "", 0, entry->source_files, 1);
+    }
     context->camera = tb_camera_perspective(tb_radians(DEMO_DEFAULT_FOV));
     context->clear = demo_default_clear;
+    context->whole_window = false;
     context->return_asked = false;
 }
 
@@ -129,6 +135,7 @@ void demo_context_end(demo_context *context)
     tb_vfs_destroy(context->files);
     context->files = NULL;
     context->entry = NULL;
+    context->whole_window = false;
     context->return_asked = false;
 }
 
@@ -148,6 +155,11 @@ const tb_camera *demo_context_camera(const demo_context *context)
 tb_vec4 demo_context_clear(const demo_context *context)
 {
     return context->clear;
+}
+
+bool demo_context_whole_window(const demo_context *context)
+{
+    return context->whole_window;
 }
 
 void demo_release_clip(demo_context *context, tb_mixer_clip *clip)
@@ -248,6 +260,11 @@ const demo_entry *demo_entry_of(demo_context *context)
     return context->entry;
 }
 
+const demo_launch *demo_launch_of(demo_context *context)
+{
+    return &context->desc.launch;
+}
+
 void demo_set_camera(demo_context *context, const tb_camera *camera)
 {
     context->camera = *camera;
@@ -256,6 +273,11 @@ void demo_set_camera(demo_context *context, const tb_camera *camera)
 void demo_set_clear(demo_context *context, tb_vec4 color)
 {
     context->clear = color;
+}
+
+void demo_set_whole_window(demo_context *context, bool whole)
+{
+    context->whole_window = whole;
 }
 
 void demo_return_to_host(demo_context *context)
