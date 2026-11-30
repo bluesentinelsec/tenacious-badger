@@ -105,6 +105,19 @@ makes nothing. `--vcs` defaults to `git` when it is found and the
 destination is not inside a repository already, as Cargo's does, and to
 `none` otherwise.
 
+## A program's arguments: `--args`
+
+A command that runs a program (`badger run` now; `badger test` and
+`badger debug` later) takes the program's arguments after `--args`, as gdb
+does, and nowhere else. Every word after it is the program's, word for
+word, flags and `--` included; `--args` last gives none. A word or a `--`
+before it is a usage error that says to use `--args`:
+`badger run: error: use --args to pass arguments to the program`.
+
+`badger/command.h` makes this one rule for every such command:
+`tb_command_args_option()` declares `--args` (badger/cli.h's terminator,
+`rest`), and `tb_command_check_args()` refuses what comes before it.
+
 ## Exit codes
 
 | Code | Means |
@@ -173,6 +186,7 @@ application adds its own through `tb_host_program::commands`.
 | `new` makes `0.1.0`, `--vcs git` by default but none inside a repository, `init` | Cargo |
 | A module path as the project's identity; Windows device names refused | Go |
 | Questions with defaults at a terminal, `--yes` | npm |
+| A program's arguments after `--args`, and only there | gdb |
 
 `badger` with no command opening the studio is our own: `go` and `cargo`
 have nothing to open.

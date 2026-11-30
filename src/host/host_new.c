@@ -456,7 +456,7 @@ static void tb_new_next_steps(tb_new_run *run)
         (void)tb_command_print(run->call, "\n");
     }
     (void)tb_command_print(run->call,
-                           "  badger run -- Seattle        run it, passing \"Seattle\" to "
+                           "  badger run --args Seattle    run it, passing \"Seattle\" to "
                            "main(args)\n"
                            "  badger test                  run its tests\n"
                            "  badger package               build it to ship\n");

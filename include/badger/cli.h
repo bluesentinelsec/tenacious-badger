@@ -123,6 +123,8 @@ typedef struct tb_cli_outcome tb_cli_outcome;
  * | `number` | a finite decimal, as tb_decimal_parse() reads it | the value |
  * | `choice` | one of `choices` | its index in `choices` |
  * | `texts` | any text, each time it is given | appended, up to `capacity`, with `*count` |
+ * | `rest` | none: it ends the command line | every argument after it, word for word, with `*count`
+ * |
  *
  * A destination keeps its value when the entry is not given: that is its
  * default, which the help shows for text, integers, numbers and choices.
@@ -130,6 +132,13 @@ typedef struct tb_cli_outcome tb_cli_outcome;
  *
  * Only an argument with `texts` takes more than one argument: it takes all
  * that are left, and must be the command's last argument.
+ *
+ * **A terminator** (`rest`) is an option, by long name only, after which
+ * nothing is read as the command's own: every argument that follows is
+ * given to the program it runs, as gdb's `--args` gives them, flags and
+ * `--` included. `badger run --args a --verbose` gives `a` and `--verbose`.
+ * A command that runs a program declares one, `--args` by convention, so
+ * that every such command passes arguments the same way.
  */
 typedef struct tb_cli_option
 {
@@ -168,6 +177,11 @@ typedef struct tb_cli_option
     const char *environment;
     /** Optional key in the program's flat configuration file. */
     const char *config_key;
+    /** Destination of a terminator: set to the arguments after it, which stay
+     * the caller's, word for word; `count` receives how many, 0 when it is
+     * last. Only a long option may have it, and not from the environment or
+     * the configuration file. */
+    const char *const **rest;
 } tb_cli_option;
 
 /**

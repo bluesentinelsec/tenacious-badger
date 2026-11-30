@@ -829,7 +829,7 @@ static char *tb_project_readme(tb_project_plan *plan)
                          "## Run it\n"
                          "\n"
                          "```\n"
-                         "badger run -- Seattle\n"
+                         "badger run --args Seattle\n"
                          "```\n"
                          "\n"
                          "## Test it\n"
