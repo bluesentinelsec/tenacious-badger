@@ -400,3 +400,12 @@ overrides applied, and the scene it extends merged in by ID, with handles to
 actors that go stale when they are removed. A stack holds the scenes that
 run, an overlay pausing what is under it, and a project's flow moves between
 its scenes on events and timeouts, with each transition's fade.
+
+Games script the engine in Ruby, with `badger/script.h`: mruby, carried as
+the engine's own code, runs scripts read through the VFS. Script actors are
+classes of `Badger::Actor` whose properties register as types of the data
+model, and a scene runs them: behaviors attached to its actors' components
+are made ready children first, updated each frame and tick, and exited in
+reverse, as Godot's nodes are, while actors are removed and scenes spawned
+under them at run time. `badger-demo`'s *Scripted Fireflies* is a scene of
+Ruby actors.

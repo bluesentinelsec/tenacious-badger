@@ -1,0 +1,220 @@
+{
+  "format": "badger-scene",
+  "version": 1,
+  "id": "f1ref1y5",
+  "name": "Fireflies",
+  "extends": "",
+  "role": "level",
+  "world": {
+    "clock": {
+      "tick_rate": 0,
+      "time_scale": 1.0
+    },
+    "gravity": [
+      0.0,
+      -9.81,
+      0.0
+    ],
+    "physics": {}
+  },
+  "environment": {
+    "background": [
+      0.01,
+      0.02,
+      0.04,
+      1.0
+    ],
+    "sky": "none",
+    "ambient": [
+      0.03,
+      0.03,
+      0.03,
+      1.0
+    ],
+    "exposure": 0.0,
+    "fog": {
+      "enabled": false,
+      "color": [
+        0.5,
+        0.55,
+        0.6,
+        1.0
+      ],
+      "density": 0.02
+    }
+  },
+  "camera": "",
+  "systems": [],
+  "input": {
+    "contexts": []
+  },
+  "audio": {
+    "music": "",
+    "ambience": "",
+    "fade": 1.0
+  },
+  "transitions": {
+    "in": {
+      "duration": 0.35,
+      "easing": "smooth",
+      "color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "out": {
+      "duration": 0.35,
+      "easing": "smooth",
+      "color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "variables": {},
+  "events": [],
+  "preload": [],
+  "actors": {
+    "meadow": {
+      "name": "Meadow",
+      "order": 0,
+      "enabled": true,
+      "tags": [],
+      "instance": "",
+      "overrides": {},
+      "components": {
+        "script": {
+          "class": "Meadow",
+          "properties": {}
+        }
+      },
+      "connections": [],
+      "children": {
+        "amber": {
+          "name": "",
+          "order": 0,
+          "enabled": true,
+          "tags": [],
+          "instance": "",
+          "overrides": {},
+          "components": {
+            "script": {
+              "class": "Firefly",
+              "properties": {
+                "center": [
+                  -220.0,
+                  40.0
+                ],
+                "color": [
+                  1.0,
+                  0.75,
+                  0.25,
+                  1.0
+                ],
+                "phase": 0.0,
+                "radius": 120.0,
+                "speed": 0.9
+              }
+            }
+          },
+          "connections": [],
+          "children": {}
+        },
+        "lime": {
+          "name": "",
+          "order": 1,
+          "enabled": true,
+          "tags": [],
+          "instance": "",
+          "overrides": {},
+          "components": {
+            "script": {
+              "class": "Firefly",
+              "properties": {
+                "center": [
+                  0.0,
+                  -60.0
+                ],
+                "color": [
+                  0.6,
+                  1.0,
+                  0.35,
+                  1.0
+                ],
+                "phase": 1.5,
+                "radius": 180.0,
+                "speed": 0.6
+              }
+            }
+          },
+          "connections": [],
+          "children": {}
+        },
+        "teal": {
+          "name": "",
+          "order": 2,
+          "enabled": true,
+          "tags": [],
+          "instance": "",
+          "overrides": {},
+          "components": {
+            "script": {
+              "class": "Firefly",
+              "properties": {
+                "center": [
+                  210.0,
+                  30.0
+                ],
+                "color": [
+                  0.3,
+                  0.95,
+                  0.9,
+                  1.0
+                ],
+                "phase": 3.0,
+                "radius": 90.0,
+                "speed": 1.3
+              }
+            }
+          },
+          "connections": [],
+          "children": {}
+        },
+        "rose": {
+          "name": "",
+          "order": 3,
+          "enabled": true,
+          "tags": [],
+          "instance": "",
+          "overrides": {},
+          "components": {
+            "script": {
+              "class": "Firefly",
+              "properties": {
+                "center": [
+                  60.0,
+                  120.0
+                ],
+                "color": [
+                  1.0,
+                  0.45,
+                  0.6,
+                  1.0
+                ],
+                "phase": 4.5,
+                "radius": 150.0,
+                "speed": 0.75
+              }
+            }
+          },
+          "connections": [],
+          "children": {}
+        }
+      }
+    }
+  }
+}

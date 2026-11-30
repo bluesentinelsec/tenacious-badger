@@ -373,6 +373,22 @@ TB_TEST(script_actor, instances_without_values_take_the_defaults)
         actor_expect(fixture.script, "raise unless $ship.armed == false && $ship.mode == :attack");
         actor_expect(fixture.script, "raise unless $ship.tint == [1.0, 1.0, 1.0, 1.0]");
         actor_expect(fixture.script, "raise unless $ship.hull == '' && $ship.phase == 1");
+        /* C reads numbers back: a number, or an Array of them. */
+        double numbers[4] = {0};
+        TB_TEST_EXPECT(tb_script_instance_floats(second, "speed", numbers, 1));
+        TB_TEST_EXPECT(numbers[0] == 12.0);
+        TB_TEST_EXPECT(tb_script_instance_floats(second, "lives", numbers, 1));
+        TB_TEST_EXPECT(numbers[0] == 3.0);
+        TB_TEST_EXPECT(tb_script_instance_floats(second, "heading", numbers, 3));
+        TB_TEST_EXPECT(numbers[0] == 0.0 && numbers[1] == 1.0 && numbers[2] == 0.0);
+        TB_TEST_EXPECT(!tb_script_instance_floats(second, "heading", numbers, 2));
+        TB_TEST_EXPECT(!tb_script_instance_floats(second, "heading", numbers, 1));
+        TB_TEST_EXPECT(!tb_script_instance_floats(second, "name", numbers, 1));
+        TB_TEST_EXPECT(!tb_script_instance_floats(second, "nothing", numbers, 1));
+        actor_expect(fixture.script, "$ship.tint = [1, :x, 0, 1]");
+        TB_TEST_EXPECT(!tb_script_instance_floats(second, "tint", numbers, 4));
+        double many[17] = {0};
+        TB_TEST_EXPECT(!tb_script_instance_floats(second, "tint", many, 17));
         tb_script_instance_destroy(first);
         tb_script_instance_destroy(second);
         tb_script_instance_destroy(NULL);

@@ -138,6 +138,19 @@ not declare raises ArgumentError. C connects a function with
 and emits with `tb_script_instance_emit()`; a C handler is called no more
 once its instance is destroyed, though Ruby may still hold the object.
 
+**In a scene.** `tb_script_scene_behavior()` gives the behavior that runs a
+scene's `script` components ([data model](data-model.md#what-runs-on-a-scene)):
+each gets an instance of its class when its actor enters, made from the
+component's checked properties and the actor's ID, and its hooks are called
+in the scene's lifecycle, `ready` children first and `exit` in reverse; the
+instance is destroyed when the actor leaves. An instance that cannot be made,
+and a hook that raises, is logged as an error with its actor's ID and the
+backtrace, and the scene goes on. Require the scripts before the scene
+loads, so that their classes' types check its components' properties.
+`tb_actor_behavior_state(scene, actor, "script")` gives an actor's instance,
+for C to connect to its signals, and `tb_script_instance_floats()` reads
+back numbers it holds, a position or a color, for C to draw.
+
 ## Where it came from
 
 The runtime began as mruby 3.4.0, released on 20 April 2025:
