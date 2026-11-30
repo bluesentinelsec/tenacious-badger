@@ -1,0 +1,69 @@
+# Status
+
+What exists today, measured against [AGENTS.md](../AGENTS.md). AGENTS.md says
+what the project is for and how it is built; this page says how far it has
+come. A pull request that builds, removes or retires something listed here
+updates this page in the same change.
+
+Each area is **done** (meets AGENTS.md), **partial** (usable, with named
+gaps) or **not started**. Gaps link their issues.
+
+## Platform layer
+
+| Interface | Status | Notes |
+| --- | --- | --- |
+| Windowing and events | Done | Win32; Cocoa; Wayland and X11. See [windows](windows.md), [display](display.md). |
+| Keyboard and mouse | Done | See [input](input.md). |
+| Gamepads | Done | XInput and raw HID (DualSense, Switch 2 Pro) on Windows, evdev on Linux, Game Controller on macOS; virtual buttons for sticks and triggers; rumble. See [gamepad](gamepad.md). |
+| Audio device | Done | WASAPI; PipeWire, then ALSA; Core Audio. See [audio](audio.md). |
+| Time, threads, memory, files, dynamic libraries, system information and crashes | Done | See [platforms](platforms.md). |
+| Async I/O and directory watching | Not started | Directory watching is what hot reload needs. |
+
+## Rendering
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| RHI backends | Partial | D3D12, D3D11, Vulkan and OpenGL on Windows; Vulkan and OpenGL on Linux; Metal and OpenGL on macOS. The software backend is not started. See [rhi](rhi.md). |
+| Switching backends while running | Done | Handles stay valid across a switch. |
+| Recovering a lost device | Partial | Metal and Vulkan. Vulkan gaps: #437, #438, #439. |
+| Shaders written once in HLSL | Done | Our compiler writes HLSL, SPIR-V, GLSL and MSL. See [shaders](shaders.md). |
+| Render graph | Partial | See its "Not yet" section in [render-graph](render-graph.md). |
+| Lighting modes | Partial | Raster only; hybrid and path tracing are not started. |
+| Vendor upscalers and latency plugins | Not started | Each SDK needs the author's approval. |
+
+## Runtime
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Core, collections, strings, math, logging, codecs, VFS, packages | Done | See the module pages in `docs/`. |
+| Media: bitmaps, PNG, BMP, TGA, sprites, WAV | Done | See [media](media.md). |
+| Mixer | Partial | See [audio](audio.md). 3D spatialization and streaming are not started. |
+| Input actions, contexts and rebinding | Done | Unreal's Enhanced Input. See [input](input.md). |
+| GUI and the shared menus | Partial | Retained GUI on `ui`; pause and options menus shared by Burrow and the host. See [gui](gui.md). |
+| Data model | Done | Type registry, full-file JSON, migration, schemas. See [data-model](data-model.md). |
+| Projects | Partial | A project loads, mounts its content and names its first scene. Nothing boots from `project.json` yet. |
+| Scenes | Partial | Actor trees, prefabs, a scene stack and a flow, with behaviors run in Godot's order. The flow is not yet wired to the stack, and input does not reach scenes: #473. |
+| Scripting | Partial | mruby owned in `src/mruby`; scripts loaded through the VFS with `require`; actor classes with properties and signals; `script` components run in scenes. See [scripting](scripting.md). The lifecycle contract of [decision 0004](decisions/0004-script-lifecycle.md) is not implemented yet. There is no cheat sheet yet. Open defects: #457. |
+| ECS | Not started | See AGENTS.md, Open Questions. |
+| Physics | Not started | |
+| Console and cvars | Partial | Settings, config files and the command line exist; the drop-down console and its commands do not. See [settings](settings.md). |
+| Hot reload | Not started | Shader hot reload in development builds is the only reload today. |
+
+## Studio and demos
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Host application | Partial | Built as `badger-demo`; to be renamed `badger` ([decision 0008](decisions/0008-badger-is-the-studio.md)). It has a home screen and a category list, fades, and the pause and options menus. Card art is captured at build time. See [demo](demo.md). |
+| Demos | Partial | Twenty-six demos, all in C except Scripted Fireflies. Card gaps: #471. |
+| Burrow | Partial | It plays standalone and as a demo, through the `burrow_game` library. Its options layout still lives in its own content: #472. |
+| `badger-sandbox` | Retiring | A command line over the same demos, kept until its tests move to the host. |
+| Studio plugins | Not started | |
+
+## Releases
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| SDKs, FetchContent, ctypes and static consumers | Done | See [releasing](releasing.md), [consuming](consuming.md). |
+| Desktop exports (Windows ZIP, macOS `.app`, Linux archive) | Done | Checked in CI. |
+| Windows code signing | Done | The contract test is slow under sanitizers: #465. |
+| Browser, Android and iOS exports | Not started | |
