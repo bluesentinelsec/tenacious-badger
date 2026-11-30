@@ -38,6 +38,10 @@ typedef struct demo_host_options
      * exit when it ends: a scene run by itself, as a test or a card's
      * capture runs it. */
     bool direct;
+    /* Run on a clock of one tick a frame, whatever the time, so that frame N
+     * shows the scene at the same simulated time on every run: what a
+     * card's capture asks, with `direct`. */
+    bool fixed_clock;
     const char *navigate; /* A test's actions, one a frame, as demo_input_named() names. */
     /* With developer.frame_count, save the last frame as this PNG file;
      * NULL for none. */

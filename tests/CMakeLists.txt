@@ -657,6 +657,12 @@ if(TARGET badger-demo)
             "$<TARGET_FILE:badger-demo>")
     set_tests_properties(demo.the_host_plays_every_demo_and_returns PROPERTIES
         SKIP_RETURN_CODE 77)
+    # A card captured as the build captures it, twice the same; skipped
+    # where there is no display.
+    add_test(NAME demo.captures_a_card_the_same_each_time
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_card_test.py"
+            "$<TARGET_FILE:badger-demo>" ${TB_DEMO_CARD_ARGUMENTS})
+    set_tests_properties(demo.captures_a_card_the_same_each_time PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
 add_executable(tb_static_tests consumers/static/main.c)
