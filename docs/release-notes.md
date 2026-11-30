@@ -405,7 +405,11 @@ Games script the engine in Ruby, with `badger/script.h`: mruby, carried as
 the engine's own code, runs scripts read through the VFS. Script actors are
 classes of `Badger::Actor` whose properties register as types of the data
 model, and a scene runs them: behaviors attached to its actors' components
-are made ready children first, updated each frame and tick, and exited in
-reverse, as Godot's nodes are, while actors are removed and scenes spawned
-under them at run time. `badger-demo`'s *Scripted Fireflies* is a scene of
-Ruby actors.
+enter top down and are made ready children first, are updated each tick and
+frame, told when they are enabled, disabled, paused and resumed, given input
+events until one consumes them, and leave in reverse, as Godot's nodes are,
+while actors are removed and scenes spawned under them at run time. A hook's
+value is never used. The Ruby API is defined in C and written in plain Ruby,
+which a check of its own holds the project's Ruby to, and
+`docs/ruby-cheatsheet.md` lists it on one page. `badger-demo`'s *Scripted
+Fireflies* is a scene of Ruby actors.

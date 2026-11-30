@@ -104,11 +104,18 @@ TB_TEST(script_scene, script_components_run_in_the_scene_lifecycle)
     tb_scene_input_event take = {"take", TB_INPUT_EVENT_TRIGGERED, NULL, 0, false};
     TB_TEST_EXPECT(tb_scene_input(scene, &take));
     tb_scene_fixed_update(scene, 0.25);
+    /* What the scene says of its actors reaches their instances. */
+    tb_scene_set_paused(scene, true);
+    tb_scene_set_paused(scene, false);
+    tb_actor_set_enabled(scene, tb_scene_find(scene, "lead"), false);
+    tb_actor_set_enabled(scene, tb_scene_find(scene, "lead"), true);
     tb_scene_destroy(scene);
     scene_expect(script, "expected = [\"enter lead\", \"enter wing\", \"ready wing  5.0\", "
                          "\"ready lead Comet 2.0\", \"update lead 0.5\", \"update wing 0.5\", "
                          "\"late lead 0.5\", \"late wing 0.5\", \"input lead fire\", "
-                         "\"input wing fire\", \"input lead take\", \"leave wing\", "
+                         "\"input wing fire\", \"input lead take\", \"paused lead\", "
+                         "\"paused wing\", \"disabled wing\", \"disabled lead\", "
+                         "\"leave wing\", "
                          "\"leave lead\"]\n"
                          "Check.that($events == expected, $events.inspect)");
 

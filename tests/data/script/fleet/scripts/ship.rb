@@ -35,6 +35,16 @@ class Ship < Badger::Actor
     end
   end
 
+  def on_paused
+    id = self.id
+    $events.push("paused #{id}")
+  end
+
+  def on_disabled
+    id = self.id
+    $events.push("disabled #{id}")
+  end
+
   def leave
     id = self.id
     $events.push("leave #{id}")
