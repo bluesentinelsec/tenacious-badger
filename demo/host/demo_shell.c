@@ -107,6 +107,10 @@ void demo_shell_show(demo_shell *shell, demo_screen screen)
         tb_gui_close_popups(shell->gui);
         tb_gui_clear_focus(shell->gui);
     }
+    else if (screen == DEMO_SCREEN_HOME && shell->home != NULL)
+    {
+        demo_home_focus(shell->home);
+    }
     else
     {
         (void)tb_widget_focus_default(shell->screens[screen]);
@@ -245,6 +249,27 @@ static void demo_shell_on_exit(const tb_gui_event *event, void *user)
     demo_shell_ask_exit(user);
 }
 
+static void demo_shell_on_toggle_view(const tb_gui_event *event, void *user)
+{
+    demo_shell *const shell = user;
+
+    (void)event;
+    demo_home_toggle_view(shell->home);
+    demo_shell_trace(shell, demo_home_listing(shell->home) ? "view list" : "view rows");
+}
+
+/* Control+Tab and Control+Shift+Tab, which a gamepad's shoulders give
+ * too, switch the home screen's view. */
+static void demo_shell_on_home_key(const tb_gui_event *event, void *user)
+{
+    if (event->key != TB_KEY_TAB || (event->modifiers & TB_MODIFIER_CONTROL) == 0)
+    {
+        return;
+    }
+    tb_gui_accept_event(event);
+    demo_shell_on_toggle_view(event, user);
+}
+
 static void demo_shell_options_closed(void *user)
 {
     demo_shell *const shell = user;
@@ -279,6 +304,7 @@ static void demo_shell_register_commands(demo_shell *shell)
         {"return_home", demo_shell_on_return_home},
         {"exit", demo_shell_on_exit},
         {"back", demo_shell_on_back},
+        {"toggle_view", demo_shell_on_toggle_view},
     };
 
     for (size_t index = 0; index < sizeof(commands) / sizeof(commands[0]); index++)
@@ -310,6 +336,10 @@ static void demo_shell_prepare(demo_shell *shell, demo_screen screen, tb_widget 
     if (tb_widget_alive(version))
     {
         (void)tb_widget_set_text(version, shell->version);
+    }
+    if (screen == DEMO_SCREEN_HOME)
+    {
+        (void)tb_bind(widget, TB_GUI_EVENT_KEY, demo_shell_on_home_key, shell);
     }
     if (screen == DEMO_SCREEN_HOME && shell->home != NULL)
     {

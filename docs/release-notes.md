@@ -387,3 +387,9 @@ Files are written in full, every key with its default, deterministically, and
 components whose type is not registered are kept as written. `badger-data`
 checks and formats files and writes their JSON Schemas. See [the data
 model](data-model.md).
+
+A game or an application boots from its project with `badger/project.h`:
+`project.json` loaded from its directory, its content mounted, its defaults
+of settings put under the player's by build, and the scene it starts in.
+`badger-data project --stage export` checks a project and every scene it
+reaches, as the desktop export now does for Burrow's before it packages.

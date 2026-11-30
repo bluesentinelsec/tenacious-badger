@@ -53,6 +53,7 @@ The foundation layer so far, one public header per module under
 | `vfs.h` | [The virtual file system](vfs.md): directories, archive files, and archives in memory, mounted into one namespace |
 | `json.h` | [JSON](serialization.md): a reader of events, documents in arenas, and a writer |
 | `data.h` | [The data model](data-model.md): projects, scenes, nested actors and components in JSON, read, checked, migrated and written in full by a registry of types a game and its scripts extend |
+| `project.h` | [Projects](data-model.md#booting-a-project): a project's `project.json` loaded, its content mounted, its defaults of settings layered, its first scene, and an export's check |
 | `bitmap.h` | [Bitmaps](media.md#bitmaps): pixels in memory to read, change, blit and scale, and the image files they load from, BMP for now |
 | `font.h` | [Fonts](fonts.md): TrueType fonts read from bytes: glyphs, outlines of lines and curves, advances, kerning, metrics, and names |
 | `font_catalog.h` | [Embedded fonts](fonts.md#embedded-fonts): the fonts the engine carries, a catalog that finds fonts by family, weight, and slant, and the default roles |
@@ -80,7 +81,8 @@ The foundation layer so far, one public header per module under
 What these headers do the same way, such as how a function reports failure,
 is in [the conventions of the public API](conventions.md).
 
-[`badger-sandbox`](sandbox.md) draws the engine's test scenes in a window, to look at by eye.
+[`badger-sandbox`](sandbox.md) plays one of badger-demo's [developer demos](sandbox.md) by
+name in a window, for the tests that capture its frames.
 [`badger-demo`](demo.md) shows every demo of the engine on a home screen, each
 a scene registered at build time, with fades between them and a pause menu,
 options, return home, and exit around every one.

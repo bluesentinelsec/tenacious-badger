@@ -30,7 +30,8 @@ with tempfile.TemporaryDirectory(prefix='badger-metal-') as temporary:
     if '--software' in sys.argv:
         sys.argv.remove('--software')
         options.append('--software')
-    if sys.platform == 'win32' or (sys.argv[-1] == 'opengl' and sys.platform.startswith('linux')):
+    if sys.platform == 'win32' or (sys.argv[-1] in ('opengl', 'vulkan') and
+                                   sys.platform.startswith('linux')):
         options += ['--set', 'display.vsync=off', '--set', 'gameplay.pause_when_unfocused=false']
     if sys.argv[1] == 'burrow':
         diagnostic = '--' + sys.argv[3]
@@ -73,7 +74,9 @@ with tempfile.TemporaryDirectory(prefix='badger-metal-') as temporary:
         bmp = capture.read_bytes()
         offset, = struct.unpack_from('<I', bmp, 10)
         width, height = struct.unpack_from('<ii', bmp, 18)
-        height = -height
+        # Rows from the bottom or, with a negative height, from the top; the
+        # middle third sampled below is the same either way.
+        height = abs(height)
         if width < 3 or height < 3 or len(bmp) != offset + width * height * 4:
             raise AssertionError('Incomplete BGRA capture')
         # The center of the rotating square contains alternating light gray

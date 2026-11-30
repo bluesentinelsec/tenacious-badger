@@ -1,4 +1,6 @@
-"""Draw a known checkerboard and resume the cooked game on one Linux window system."""
+"""Draw a known checkerboard and resume the cooked game on one Linux window system,
+on OpenGL, and on Vulkan where the window system is Wayland or X11's Xlib, switching
+between the two while the game is paused."""
 import os
 from pathlib import Path
 import subprocess
@@ -19,8 +21,14 @@ def main():
         env['WAYLAND_DISPLAY'] = 'badger-no-wayland-display'
         env['TB_OPENGL_X11'] = 'glx' if transport == 'glx' else 'egl'
     test = Path(__file__).with_name('metal_play_test.py')
-    for args in [('sandbox', sandbox, 'opengl'),
-                 ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'opengl')]:
+    runs = [('sandbox', sandbox, 'opengl'),
+            ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'opengl')]
+    if transport != 'glx':
+        runs += [('sandbox', sandbox, 'vulkan'),
+                 ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'vulkan'),
+                 ('burrow', burrow, 'switch-renderer-on-pause=vulkan', 'opengl'),
+                 ('burrow', burrow, 'lose-device-on-pause', 'vulkan')]
+    for args in runs:
         subprocess.run([sys.executable, test, *args], env=env, check=True)
     return 0
 

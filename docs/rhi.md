@@ -448,6 +448,15 @@ FIFO; without it, immediately where the surface can, else by mailbox, else
 FIFO. Resizing makes the RHI's images at the new size, the window's when
 it is given none.
 
+**Burrow on Vulkan.** `burrow --renderer=vulkan` draws with the cooked
+SPIR-V of `Shaders/vulkan.tbsl`, which Windows and Linux exports carry; on
+Linux `auto` chooses it first. Options → Graphics switches to and from it
+while the game runs, and `--switch-renderer-on-pause=NAME` checks it, as for
+the other backends: the paused scene drawn on the destination, then the
+source again with the restored frame exact. CI plays the extracted game on
+lavapipe: on Windows switching between Vulkan and Direct3D 11 (WARP), on
+Linux between Vulkan and OpenGL (llvmpipe) on Wayland and on X11.
+
 `TB_VULKAN_DRIVER` names, by an absolute path, a driver to load in the
 loader's place, through its own `vk_icdGetInstanceProcAddr`: for driver
 diagnostics, and for CI's Windows runners, which have no Vulkan driver and
@@ -476,6 +485,16 @@ content scale for the layer. The render targets have stable handles until
 resize. Presentation copies the current target to a freshly acquired drawable
 on the same command queue. A hidden window can temporarily have no drawable.
 Destroying the chain restores the view's previous layer.
+
+### Recovering a lost Vulkan device
+
+Vulkan advertises `TB_RHI_FEATURE_DEVICE_RECOVERY`. Recovery makes a new
+logical device on the same physical device, sharing the loader and the
+instance, whose timeline goes on from the last submission; the RHI makes
+every object again on it under the same handles and heap indices, and the
+renderer restores their contents from its CPU copies, as on Metal. Burrow's
+`--lose-device-on-pause` checks it in CI on lavapipe on Windows and Linux.
+Recreating a healthy Vulkan device with its contents copied is not offered.
 
 ### Recreating a healthy device
 

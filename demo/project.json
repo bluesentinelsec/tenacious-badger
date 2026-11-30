@@ -1,0 +1,108 @@
+{
+  "format": "badger-project",
+  "version": 1,
+  "id": "io.github.bluesentinelsec.badgerdemo",
+  "name": "Badger Demo",
+  "kind": "game",
+  "description": "Every demo of the Tenacious Badger engine, on a home screen of cards.",
+  "publisher": "bluesentinelsec",
+  "copyright": "Copyright 2026 bluesentinelsec",
+  "homepage": "https://github.com/bluesentinelsec/tenacious-badger",
+  "icon": "",
+  "startup": {
+    "scene": "/Game/Scenes/home.scene.json"
+  },
+  "flow": {
+    "initial": "",
+    "states": {}
+  },
+  "persistent": [],
+  "content": {
+    "mounts": [
+      {
+        "point": "Game",
+        "directory": "resources/Content",
+        "priority": 0
+      }
+    ],
+    "packages": []
+  },
+  "settings": {
+    "defaults": {
+      "demo.fade_seconds": 0.35
+    },
+    "development": {},
+    "release": {}
+  },
+  "input": {
+    "definitions": [],
+    "contexts": []
+  },
+  "rendering": {
+    "backends": [],
+    "lighting": "raster",
+    "design_resolution": [
+      1920.0,
+      1080.0
+    ],
+    "minimum_tier": "low"
+  },
+  "audio": {
+    "buses": [
+      {
+        "name": "music",
+        "parent": "master",
+        "volume": 1.0
+      },
+      {
+        "name": "effects",
+        "parent": "master",
+        "volume": 1.0
+      },
+      {
+        "name": "voice",
+        "parent": "master",
+        "volume": 1.0
+      }
+    ]
+  },
+  "localization": {
+    "default_language": "en",
+    "languages": [
+      "en"
+    ],
+    "string_tables": []
+  },
+  "modules": {
+    "engine": [],
+    "plugins": [],
+    "game": ""
+  },
+  "platforms": {
+    "windows": {
+      "executable": "",
+      "icon": ""
+    },
+    "macos": {
+      "bundle_id": "",
+      "minimum_os": "11.0",
+      "category": "public.app-category.games",
+      "info_plist": {}
+    },
+    "linux": {
+      "categories": [
+        "Game"
+      ],
+      "summary": "",
+      "metadata_license": "CC0-1.0",
+      "project_license": "Apache-2.0"
+    }
+  },
+  "application": {
+    "single_instance": false,
+    "file_types": [],
+    "render_on_demand": false,
+    "remember_window": false,
+    "confirm_close": false
+  }
+}

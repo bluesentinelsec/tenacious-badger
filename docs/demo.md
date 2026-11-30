@@ -18,7 +18,13 @@ badger-demo --renderer d3d11         # draw with another backend
 badger-demo --no-audio               # open no audio device
 badger-demo --frames 120 --capture shot.png   # stop after 120 frames, saving the last
 badger-demo --set demo.fade_seconds=1         # slower fades
+badger-demo --software --validation           # WARP, under the API's validation
+badger-demo --inspector --ui-scale 150        # the developer demos' inspector, larger
 ```
+
+The engine's developer demos, once the sandbox's scenes, are among them,
+drawn with a kit of their own ([the developer demos](sandbox.md)).
+`badger-sandbox` plays one of them by itself, for tests.
 
 ## Adding a demo
 
@@ -38,9 +44,9 @@ badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "3D Render
 | `CATEGORY` | Where it belongs, nested by `/`, beginning with a top-level category: `3D Rendering/Lighting`, `2D Rendering/Canvas` |
 | `DESCRIPTION` | A sentence or two, for the home screen |
 | `SOURCES` | Its C sources, relative to its directory; one defines `const demo_scene demo_scene_<NAME>` |
+| `LIBRARIES` | Optional: libraries its sources need, such as a game's own |
 | `BACKENDS` | Optional: the backends it draws with, by `graphics.renderer`'s names; none for every backend |
-| `LIBRARIES` | Optional: the libraries its sources need, such as a game's own library: Burrow's demo links `burrow_game` |
-| `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one |
+| `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one. A developer build reads them from the source tree over their copy, so that a file an author saves is read again |
 
 The top-level categories are the registry's, in the order the home screen
 shows their rows: **3D Rendering, 2D Rendering, Input Devices, Audio, GUI,
@@ -100,7 +106,9 @@ The host gives each scene a `demo_context`, from `create` to `destroy`:
 | `demo_fonts()` | The engine's font catalog |
 | `demo_files()` | The demo's files, mounted at the root of a VFS |
 | `demo_entry_of()` | The demo as it was registered |
+| `demo_launch_of()` | What the command line asked of the demos: `--ui-scale`, `--inspector`, `--cpu-skinning`, and whether a card is being captured, when a demo draws none of a developer's overlays |
 | `demo_set_camera()`, `demo_set_clear()` | The camera the frame is drawn from, and the color behind everything |
+| `demo_set_whole_window()` | Lay the scene out as a tool is, in logical pixels over the whole window, with no design size |
 | `demo_log()` | A line in the log, after `badger-demo: <name>:` |
 | `demo_return_to_host()` | Go home after this frame, fading out |
 
@@ -171,6 +179,19 @@ demo is in the row of its category's first part: `3D Rendering/Lighting` in
   used names them: the keyboard's keys, or the buttons of the gamepad's
   family (A and B on an Xbox pad, Cross and Circle on a PlayStation pad).
 
+**The list of categories** is the home screen's second view: every demo in
+a tree of its categories, nested by `/` (`3D Rendering`, then `Lighting`,
+then *Spinning Shapes*), the top-level categories in the registry's order
+and the rest by name. Every category starts open. The arrows move, Right
+opens a category and Left closes it, and Enter or A opens or closes the
+category the focus is on, or plays the demo; a double click plays one. The
+hero shows the demo the focus is on.
+
+The bar's View button switches between the rows and the list, as do
+Control+Tab and Control+Shift+Tab, and a gamepad's shoulders; the view
+shown keeps its place when the other is shown, and when a demo returns
+home.
+
 Everything is laid out at 1920 by 1080 units and scaled to the viewport, so
 the home screen is the same at every window size and display scale; a
 taller window shows more rows.
@@ -178,7 +199,9 @@ taller window shows more rows.
 The rows are a kind of widget of the host's own, `demo_rows`, registered
 with the GUI before `home.json` is loaded; the layout file places it, and
 the hero's labels, as it places any widget. `demo/host/demo_rows.c` holds
-their grouping, focus and scrolling, apart from drawing, for its tests.
+their grouping, focus and scrolling, apart from drawing, for its tests;
+`demo/host/demo_list.c` fills the engine's tree view, `list` in the same
+layout file, with the categories.
 
 ## The shell
 
@@ -230,15 +253,15 @@ script).
 
 | Test | Checks |
 | --- | --- |
-| `tb_demo_tests` | The rows' grouping by the registry's categories, focus, scrolling, easing, growth, hit test and colors; the director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, pause menu, options and exit question; the input's words |
+| `tb_demo_tests` | The rows' grouping by the registry's categories, focus, scrolling, easing, growth, hit test and colors; the director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, list view, pause menu, options and exit question; the input's words |
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
-| `demo.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone in a window on the null renderer; skipped without a display |
+| `demo.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone from the rows, and one from the list, in a window on the null renderer; skipped without a display |
 | `demo.burrow_plays_through_the_host` | Burrow, from its library, played, paused, its options opened, resumed, returned home and played again; the mouse let go at each pause; skipped without a display |
 | `demo.lists_its_demos` | The registry |
+| `sandbox.*` | Each developer demo played by itself with `badger-sandbox`, on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved ([the developer demos](sandbox.md)) |
 
 ## Known gaps
 
-- The hierarchical list of categories follows.
 - Cards are captured at build time by a step still to come; until then
   every card is made.
 - The options' Controls tab has no rebinding yet; the host takes it once the

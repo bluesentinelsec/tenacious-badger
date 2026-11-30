@@ -47,18 +47,19 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
     expect("'jump' is not an action" in err, 'the wrong action is named', err)
 
     # The home screen's rows, one a top-level category in the registry's
-    # order: 3D Rendering, 2D Rendering, Audio, GUI, a card each; the rows
-    # keep the card they had.
+    # order: 3D Rendering, 2D Rendering, Input Devices, Audio, GUI, Misc;
+    # the cards of a row by title, and the rows keep the card they had.
     script = [
-        # The first row's demo: play it, pause it, return home (the third
-        # button).
+        # The first row's first demo, Bindless Texture: play it, pause it,
+        # return home (the third button).
         'accept', 'menu', 'down', 'down', 'accept',
-        # The second row's: pause, open the options, go back, resume, pause
-        # again, and return home.
+        # The second row's, Canvas: pause, open the options, go back,
+        # resume, pause again, and return home.
         'down', 'accept', 'menu', 'down', 'accept', 'back', 'accept', 'menu', 'down', 'down',
         'accept',
-        # The third row's: pause, and exit to the desktop, answering Yes.
-        'down', 'accept', 'menu', 'down', 'down', 'down', 'accept', 'accept',
+        # The fourth row's second, Quiet Chord, which loads in steps: pause,
+        # and exit to the desktop, answering Yes.
+        'down', 'down', 'right', 'accept', 'menu', 'down', 'down', 'down', 'accept', 'accept',
     ]
     status, out, err = run(*common, '--frames=3000', '--navigate=' + ','.join(script))
     if status != 0 and 'no window' in err:
@@ -67,10 +68,9 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
     expect(status == 0, f'playing: status {status}', out + err)
     scenes = lines(out, 'badger-demo: scene ')
     expect(scenes == [
-        'spinning_shapes: create', 'spinning_shapes: enter', 'spinning_shapes: pause',
-        'spinning_shapes: leave', 'spinning_shapes: destroy',
-        'canvas_orbits: create', 'canvas_orbits: enter', 'canvas_orbits: pause',
-        'canvas_orbits: resume', 'canvas_orbits: pause', 'canvas_orbits: destroy',
+        'textured: create', 'textured: enter', 'textured: pause', 'textured: destroy',
+        'canvas: create', 'canvas: enter', 'canvas: pause', 'canvas: resume', 'canvas: pause',
+        'canvas: destroy',
         'quiet_chord: create'] + ['quiet_chord: load'] * 8 + [
         'quiet_chord: enter', 'quiet_chord: pause', 'quiet_chord: leave',
         'quiet_chord: destroy'],
@@ -81,3 +81,14 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
     expect(shell.count('return home') == 2, 'two demos returned home', out)
     phases = lines(out, 'badger-demo: phase ')
     expect(phases[-1:] == ['exited'], 'the host faded out, then exited', out)
+
+    # The list view: a shoulder switches to it, the focus on the first demo
+    # by the registry's categories, Skinning (3D Rendering/Animation); Accept plays it, and the list is there
+    # again on return. The frame count ends the run.
+    status, out, err = run(*common, '--frames=900',
+                           '--navigate=tab_next,accept,menu,down,down,accept,wait,wait')
+    expect(status == 0, f'the list view: status {status}', out + err)
+    expect(lines(out, 'badger-demo: shell: ')[:2] == ['view list', 'open skinning'],
+           'the list view played its first demo', out)
+    expect('skinning: destroy' in lines(out, 'badger-demo: scene '),
+           'the demo was left for home', out)

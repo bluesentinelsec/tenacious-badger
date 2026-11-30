@@ -379,6 +379,29 @@ TB_API size_t tb_data_diagnostics_warnings(const tb_data_diagnostics *diagnostic
 TB_API void tb_data_diagnostics_at(const tb_data_diagnostics *diagnostics, size_t index,
                                    tb_data_diagnostic *diagnostic);
 
+/**
+ * @brief Add a diagnostic of a file as a whole, such as one that cannot be
+ * read, as a module that reads files of the data model reports them.
+ * @param diagnostics A list, or NULL to do nothing. @param severity Error or warning.
+ * @param file_name The file's name; NULL for none. Copied.
+ * @param reason A short phrase in lower case with static storage duration.
+ * @param detail What was named; NULL for none. Copied.
+ */
+TB_API void tb_data_diagnostics_add(tb_data_diagnostics *diagnostics, tb_data_severity severity,
+                                    const char *file_name, const char *reason, const char *detail);
+
+/**
+ * @brief Add a diagnostic at a value of a document, with its document's file,
+ * the value's line, column and JSON path, as a module that uses a document
+ * reports what it refuses of it.
+ * @param diagnostics A list, or NULL to do nothing. @param severity Error or warning.
+ * @param node Required. @param reason As tb_data_diagnostics_add().
+ * @param detail As tb_data_diagnostics_add().
+ */
+TB_API void tb_data_diagnostics_add_at(tb_data_diagnostics *diagnostics, tb_data_severity severity,
+                                       const tb_data_node *node, const char *reason,
+                                       const char *detail);
+
 /* -------------------------------------------------------------------------
  * Documents.
  * ------------------------------------------------------------------------- */
