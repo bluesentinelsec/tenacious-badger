@@ -579,10 +579,14 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
 
     result = tb_renderer_create_mip_pipeline(&destination, error);
     if (result != TB_RHI_OK)
+    {
         goto done;
+    }
     result = tb_renderer_skinning_create(&destination, error);
     if (result != TB_RHI_OK)
+    {
         goto done;
+    }
     /* Build every active pass before releasing the window. The source
      * descriptors carry shader identities for both directions of a switch. */
     tb_rhi_pipeline *const active[] = {&renderer->mesh_pipeline,     &renderer->line_pipeline,

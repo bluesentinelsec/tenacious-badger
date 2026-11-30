@@ -66,6 +66,17 @@ static const tb_vec4 demo_progress_fill = {0.95f, 0.75f, 0.30f, 0.9f};
 
 static const char *const demo_easing_choices[DEMO_EASING_COUNT] = {"linear", "smooth", "cubic"};
 
+/* Nanoseconds a second, for the fixed clock. */
+#define DEMO_NANOSECONDS 1000000000.0
+
+/* A clock that moves a tick each frame, for captures that must be the same
+ * on every run. */
+typedef struct demo_fixed_clock
+{
+    uint64_t now;  /* nanoseconds */
+    uint64_t step; /* a tick's */
+} demo_fixed_clock;
+
 typedef struct demo_host
 {
     const demo_host_options *options;
@@ -97,6 +108,7 @@ typedef struct demo_host
     demo_input_action navigation[DEMO_MOST_NAVIGATION];
     size_t navigation_count;
     size_t navigation_next;
+    demo_fixed_clock fixed_clock;
     int status;
 } demo_host;
 
@@ -598,6 +610,8 @@ static void demo_host_frame(void *user, const tb_game_time *time)
     {
         demo_host_save_capture(host);
     }
+    /* The next frame is a tick later. */
+    host->fixed_clock.now += host->fixed_clock.step;
 }
 
 /* ---------------------------------------------------------------------------
@@ -798,17 +812,38 @@ static int demo_host_open_shell(demo_host *host)
     return EXIT_SUCCESS;
 }
 
+static uint64_t demo_fixed_now(void *context)
+{
+    const demo_fixed_clock *const clock = context;
+
+    return clock->now;
+}
+
+static void demo_fixed_wait_until(void *context, uint64_t nanoseconds)
+{
+    /* The fixed clock never waits: its frames run as fast as they can. */
+    (void)context;
+    (void)nanoseconds;
+}
+
 /* The game loop, which gathers input and opens the gamepads; the shell's
  * GUI navigates by its `ui` actions. */
 static void demo_host_open_loop(demo_host *host)
 {
-    host->loop = tb_game_loop_create(&(tb_game_loop_options){.system = host->system,
-                                                             .window = host->window,
-                                                             .settings = host->engine,
-                                                             .callbacks = {.tick = demo_host_tick,
-                                                                           .frame = demo_host_frame,
-                                                                           .event = demo_host_event,
-                                                                           .context = host}});
+    const double rate = (double)tb_setting_integer(host->engine->engine.tick_rate);
+    const tb_game_clock fixed = {
+        .now = demo_fixed_now, .wait_until = demo_fixed_wait_until, .context = &host->fixed_clock};
+
+    host->fixed_clock.step = (uint64_t)(DEMO_NANOSECONDS / (rate > 0.0 ? rate : 60.0));
+    host->loop = tb_game_loop_create(
+        &(tb_game_loop_options){.system = host->system,
+                                .window = host->window,
+                                .settings = host->engine,
+                                .clock = host->options->fixed_clock ? &fixed : NULL,
+                                .callbacks = {.tick = demo_host_tick,
+                                              .frame = demo_host_frame,
+                                              .event = demo_host_event,
+                                              .context = host}});
     host->gamepads = tb_game_loop_gamepads(host->loop);
     demo_input_attach(&host->input, host->loop, demo_shell_gui(host->shell));
 }

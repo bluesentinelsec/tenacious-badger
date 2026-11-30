@@ -131,9 +131,13 @@ static void downsample_rgba(const uint8_t *previous, size_t pitch, uint32_t widt
                 {
                     float v = (float)pixel[c] / 255.0f;
                     if (c < 3 && content == TB_TEXTURE_COLOR)
+                    {
                         v = v <= 0.04045f ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f);
+                    }
                     if (c < 3 && content == TB_TEXTURE_NORMAL)
+                    {
                         v = v * 2.0f - 1.0f;
+                    }
                     value[c] += v * 0.25f;
                 }
             }
@@ -142,14 +146,18 @@ static void downsample_rgba(const uint8_t *previous, size_t pitch, uint32_t widt
                 const float length =
                     sqrtf(value[0] * value[0] + value[1] * value[1] + value[2] * value[2]);
                 for (unsigned c = 0; c < 3; c++)
+                {
                     value[c] =
                         (length > 0 ? value[c] / length : (c == 2 ? 1.0f : 0.0f)) * 0.5f + 0.5f;
+                }
             }
             for (unsigned c = 0; c < 4; c++)
             {
                 float v = fminf(1.0f, fmaxf(0.0f, value[c]));
                 if (c < 3 && content == TB_TEXTURE_COLOR)
+                {
                     v = v <= 0.0031308f ? v * 12.92f : 1.055f * powf(v, 1.0f / 2.4f) - 0.055f;
+                }
                 next[y * next_pitch + x * 4u + c] = (uint8_t)lroundf(v * 255.0f);
             }
         }
@@ -540,7 +548,9 @@ tb_rhi_result tb_renderer_create_library_mip_pipeline(tb_rhi_device *device,
 tb_rhi_result tb_renderer_create_mip_pipeline(tb_renderer *renderer, tb_rhi_error *error)
 {
     if ((renderer->info.features & TB_RHI_FEATURE_RASTER_ONLY) != 0)
+    {
         return TB_RHI_OK;
+    }
     tb_rhi_shader mip = {0};
     tb_rhi_result result = tb_renderer_shader(renderer, "/Engine/Private/GenerateMips.hlsl", NULL,
                                               "MainCS", TB_RHI_STAGE_COMPUTE, &mip, error);

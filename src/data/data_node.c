@@ -627,6 +627,15 @@ tb_data_node *tb_data_node_copy(tb_data_document *document, tb_data_node *parent
     return top;
 }
 
+void tb_data_set_copy(tb_data_node *node, const tb_data_node *source)
+{
+    tb_data_node *copy = NULL;
+
+    TB_ASSERT(node != NULL && source != NULL && node != source);
+    copy = tb_data_node_copy(node->document, node->parent, source);
+    tb_data_move(copy, node);
+}
+
 static void tb_data_scalar_from_json(tb_data_document *document, tb_data_node *node,
                                      const tb_json_value *json)
 {

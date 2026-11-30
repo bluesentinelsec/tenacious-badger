@@ -2,3 +2,5 @@ BasedOnStyle: Microsoft
 ColumnLimit: 100
 SortIncludes: true
 IncludeBlocks: Preserve
+# Every if, else and loop body has braces (AGENTS.md).
+InsertBraces: true

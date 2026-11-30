@@ -258,7 +258,9 @@ static const char *gl_select(msl_writer *w, uint32_t type, const char *condition
                              const char *no, bool vector_condition)
 {
     if (!vector_condition)
+    {
         return tb_fmt_string(&w->allocator, "(%s ? %s : %s)", condition, yes, no);
+    }
     const tb_shader_form_type *const shape = tb_shader_form_type_at(w->form, type);
     const char *components = "";
     for (unsigned i = 0; i < shape->columns; i++)
@@ -279,12 +281,14 @@ static const char *intrinsic(msl_writer *writer, const tb_shader_form_expression
     if (id == TB_SHADER_INTRINSIC_SELECT)
     {
         if (writer->glsl)
+        {
             return gl_select(
                 writer, expr->type, arg_value(writer, expr->first_operand, 0),
                 arg_value(writer, expr->first_operand, 1),
                 arg_value(writer, expr->first_operand, 2),
                 tb_shader_form_type_at(writer->form, arg(writer, expr->first_operand, 0)->type)
                         ->kind == TB_SHADER_FORM_VECTOR);
+        }
         return tb_fmt_string(
             &writer->allocator, "select(%s,%s,%s)", arg_value(writer, expr->first_operand, 2),
             arg_value(writer, expr->first_operand, 1), arg_value(writer, expr->first_operand, 0));
@@ -445,6 +449,7 @@ static const char *expression(msl_writer *writer, const tb_shader_form_expressio
     }
     case TB_SHADER_FORM_SELECT:
         if (writer->glsl)
+        {
             return gl_select(
                 writer, expr->type, values[expr->operands[0]], values[expr->operands[1]],
                 values[expr->operands[2]],
@@ -452,6 +457,7 @@ static const char *expression(msl_writer *writer, const tb_shader_form_expressio
                     writer->form,
                     tb_shader_form_expression_at(writer->function, expr->operands[0])->type)
                         ->kind == TB_SHADER_FORM_VECTOR);
+        }
         return tb_fmt_string(allocator, "select(%s,%s,%s)", values[expr->operands[2]],
                              values[expr->operands[1]], values[expr->operands[0]]);
     case TB_SHADER_FORM_INTRINSIC:
@@ -1009,11 +1015,17 @@ static void write_source(msl_writer *writer, const tb_shader_reflection *reflect
 static const char *gl_input(msl_writer *w, const char *semantic, bool vertex)
 {
     if (tb_str_equal(semantic, "SV_VertexID"))
+    {
         return "uint(gl_VertexID)";
+    }
     if (tb_str_equal(semantic, "SV_InstanceID"))
+    {
         return "uint(gl_InstanceID) + tb_first_instance";
+    }
     if (!vertex && tb_str_equal(semantic, "SV_Position"))
+    {
         return "gl_FragCoord";
+    }
     return tb_fmt_string(&w->allocator, "%s%s", vertex ? "a_" : "v_", semantic);
 }
 
@@ -1066,12 +1078,16 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
     append(w, "#version 410 core\n#define saturate(x) clamp((x),0.0,1.0)\n"
               "");
     if (vertex)
+    {
         append(w, "uniform uint tb_first_instance;\n");
+    }
     for (size_t i = 0; i < tb_array_length(f->types); i++)
     {
         const tb_shader_form_type *const type = tb_shader_form_type_at(f, (uint32_t)i);
         if (type->kind != TB_SHADER_FORM_STRUCT)
+        {
             continue;
+        }
         append(w, "struct s%zu {\n", i);
         for (uint32_t j = 0; j < type->member_count; j++)
         {
@@ -1085,13 +1101,17 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
     {
         const tb_shader_form_global *const g = TB_ARRAY_AT(f->globals, tb_shader_form_global, i);
         if (tb_shader_form_type_at(f, g->type)->kind == TB_SHADER_FORM_RESOURCE)
+        {
             continue;
+        }
         const tb_shader_binding *const binding = tb_shader_binding_named(reflection, g->name);
         const tb_shader_constant_buffer *buffer = NULL;
         for (size_t j = 0; j < reflection->buffer_count; j++)
         {
             if (tb_str_equal(reflection->buffers[j].name, g->name))
+            {
                 buffer = &reflection->buffers[j];
+            }
         }
         if (!binding || !buffer || binding->space || binding->register_index > 2 ||
             !uniform_layout(f, g, buffer))
@@ -1134,7 +1154,9 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
     for (unsigned i = 0; i < sizeof(heaps) / sizeof(heaps[0]); i++)
     {
         if (w->heap_sizes[i])
+        {
             append(w, "uniform %s %sh%u[%u];\n", heaps[i], w->stage_prefix, i, w->heap_sizes[i]);
+        }
     }
     for (uint32_t i = 0; i < w->slot_count; i++)
     {
@@ -1158,7 +1180,9 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
                     tb_shader_form_member_at(f, type->first_member + j);
                 gl_interface(w, m, vertex, true);
                 if (w->reason)
+                {
                     return;
+                }
                 value = tb_fmt_string(&w->allocator, "%s%s%s", value, j ? "," : "",
                                       gl_input(w, m->semantic, vertex));
             }
@@ -1189,7 +1213,9 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
             fields ? tb_shader_form_member_at(f, output->first_member + j) : &single;
         gl_interface(w, m, vertex, false);
         if (w->reason)
+        {
             return;
+        }
         const char *const to =
             tb_str_equal(m->semantic, "SV_Position")
                 ? "gl_Position"
@@ -1212,9 +1238,11 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
     append(w, "void main(){\n%s result = f%u(%s);\n%s", type_name(w, fn->result), entry->function,
            args, stores);
     if (vertex)
+    {
         append(
             w,
             "gl_Position.y = -gl_Position.y;\ngl_Position.z = 2.0*gl_Position.z-gl_Position.w;\n");
+    }
     append(w, "}\n");
 }
 

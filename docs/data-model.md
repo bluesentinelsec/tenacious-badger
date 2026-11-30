@@ -1201,6 +1201,73 @@ A behavior of the game module's, written in C, with its properties.
 | `type` | string | `""` | to run | The behavior, by the name the game module registers it by. |
 | `properties` | map of any | `{}` |  | Values of the behavior's properties, typed by what it registers. |
 
+## Scenes at run time
+
+`badger/scene.h`, in `src/scene/`, makes a scene file into what runs:
+
+```c
+tb_scene *title = NULL;
+if (tb_scene_load(registry, vfs, tb_project_start_scene(project), NULL, &title, diagnostics) ==
+    TB_SCENE_OK)
+{
+    tb_scene_stack_replace(stack, title);
+}
+tb_actor gun = tb_scene_find(title, "ship/gun/barrel");
+const tb_data_node *mesh = tb_actor_component(title, gun, "mesh");
+```
+
+**One tree of actors.** A loaded scene holds every actor at every depth:
+its own, those of the scenes it places, and those of the scene it extends.
+Each actor's children are in the order of their `order` and then their ID,
+which `tb_scene_first_child()` and `tb_scene_next_sibling()` walk;
+`tb_scene_find()` finds one by its path of IDs, through instances too. A
+component is the document's node of it, described by its type, so a system
+reads its fields with the data model's accessors.
+
+**Instances.** An actor whose `instance` names a scene gets that scene's
+actors as its children, before its own children, which are merged into
+them by ID. Each of its `overrides` then sets one value of what was placed:
+`"barrel/mesh.visible": false` is the `visible` field of the `mesh`
+component of the placed actor `barrel`; a field's path may go into it,
+`"barrel/light.color.1"`. An override that names no actor, component or
+field is an error, at the override.
+
+**Bases.** A scene that `extends` another has the base's actors, with its
+own merged into them by ID: an actor of the same ID takes its `name`,
+`order`, `enabled`, tags, instance, overrides and connections, keeps the
+base's components it does not name and takes those it does, and merges its
+children the same way. The scene's other keys, its world and environment,
+are its own: its file holds them all.
+
+**Cycles.** A scene that places or extends itself, through any number of
+others, is `TB_SCENE_TOO_DEEP`, and so are scenes nested more than 16 deep.
+
+**Handles.** An actor is a `tb_actor`, an index and a generation, as an
+entity of an ECS is: `tb_scene_remove()` removes an actor and every actor
+under it, and their handles go stale (`tb_scene_alive()`). The scene is the
+representation an ECS of archetypes can be built from; it is not one yet.
+
+**The stack.** `tb_scene_stack` holds the scenes that run, bottom to top,
+and owns them: `push` puts one over the others, `pop` takes the top off,
+`replace` puts one in place of all of them, as a flow moves on. A scene of
+role `overlay` pauses every scene under it (`tb_scene_stack_paused()`), as
+a pause menu pauses the level.
+
+**In the demo host.** `badger-demo`'s *Data Orrery* (`demo/scenes/data_orrery`)
+is a scene of data: its planets are nested actors, its moons a scene placed
+three times as a prefab, two with overrides of their orbits, and the orbit
+a behavior the demo registers as a type of its own (`demo.orbit`), as a game
+module registers its behaviors. It loads the scene with `tb_scene_load()`
+from its files and draws the tree of actors with the canvas.
+
+**The flow.** `tb_flow_create()` makes a project's flow, in its initial
+state. `tb_flow_send()` takes the first of the state's transitions on an
+event a scene sends (`"play"`, `"next"`); `tb_flow_update()` counts the
+seconds in the state and takes a transition on `"timeout"` once its `after`
+has passed. Either gives a `tb_flow_change`: the new state, its scene, and
+the fade between them, for the host to load the scene and replace the
+stack with it, under the fade.
+
 ## Tests
 
 | Suite | What it checks |
@@ -1213,6 +1280,7 @@ A behavior of the game module's, written in C, with its properties.
 | `data_fuzz` | Damaged scenes, mutated and cut 1,500 ways under AddressSanitizer, loaded safely, and whatever loads written to a form that loads again to the same text; nesting deeper than the limit |
 | `data_schema` | Schemas parse as JSON, are the same each time, and describe every type |
 | `project_boot` | A project read from its directory; its flow's start; one that cannot be read, and why; its content mounted, and a package not there; its settings under the player's, by build; settings it cannot set; an export's check of every scene it reaches |
+| `scene_graph` | A scene's actors in order, by path, with tags, components and `enabled`; an instance placed with its overrides; overrides of nothing; a base extended; cycles and missing scenes; actors removed and their handles stale; the stack and its overlays; a flow on events and timeouts |
 | `data_tool.*` | `badger-data` checks a scene, finds the tree's example and Burrow's files in their full form, reports every error of a damaged one and where, finds Burrow ready to export, refuses a relative project directory, and writes the schemas |
 
 ## Not done yet
@@ -1223,9 +1291,8 @@ A behavior of the game module's, written in C, with its properties.
 - **A game's own schemas**: `badger-data` knows the engine's types; a game
   exports its own registry's with `tb_data_write_schema()`, and a
   `--export-schema` option of its executable is to come.
-- **The run-time scene graph**: scenes in memory, instances and their
-  overrides, `extends`, a scene stack and the flow, and the demo host
-  hosting a data scene.
+- **An ECS behind the scene**: actors and components in archetypes, built
+  from the scene's tree.
 - **Components bound** to the renderer, audio and the GUI; events, state
   machines and timers run.
 - **Cooked binary** of the same keys, for release builds that read packages.

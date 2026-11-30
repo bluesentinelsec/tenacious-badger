@@ -58,8 +58,14 @@ jobs:
           persist-credentials: false
       - name: Configure
         run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      # Make, given --parallel with no count, starts every job it can at
+      # once, which runs a macOS runner out of processes (posix_spawn fails).
+      # Every build here runs one job a core, as the sanitizer builds do.
       - name: Build
-        run: cmake --build build/ci --config ${{ matrix.build_type }} --parallel
+        shell: bash
+        run: >
+          cmake --build build/ci --config ${{ matrix.build_type }}
+          --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
       - name: Install pinned Mesa and verify Windows OpenGL and Vulkan triangle readback
         if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
         run: ./.github/scripts/windows-gl-driver.ps1 -Build build/ci
@@ -77,13 +83,19 @@ jobs:
       - name: Configure an independent static-library consumer
         run: cmake -S tests/consumers/static -B build/static-consumer -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/stage/sdk"
       - name: Build the independent static-library consumer
-        run: cmake --build build/static-consumer --config ${{ matrix.build_type }} --parallel
+        shell: bash
+        run: >
+          cmake --build build/static-consumer --config ${{ matrix.build_type }}
+          --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
       - name: Run the independent static-library consumer
         run: ctest --test-dir build/static-consumer -C ${{ matrix.build_type }} --output-on-failure --no-tests=error
       - name: Configure a FetchContent shared-library consumer without downloads
         run: cmake -S tests/consumers/fetch -B build/fetch-consumer -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} "-DTB_SOURCE_ROOT=${{ github.workspace }}"
       - name: Build the FetchContent consumer
-        run: cmake --build build/fetch-consumer --config ${{ matrix.build_type }} --parallel
+        shell: bash
+        run: >
+          cmake --build build/fetch-consumer --config ${{ matrix.build_type }}
+          --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
       - name: Run the FetchContent consumer
         run: ctest --test-dir build/fetch-consumer -C ${{ matrix.build_type }} --output-on-failure --no-tests=error
       - name: Package, extract, and launch the native desktop export
@@ -129,12 +141,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A port builds mruby's bytecode compiler for the machine it builds on,
+      # as a cross-compiled build does (docs/scripting.md).
+      - name: Build badger-mrbc for the build machine
+        run: >
+          cmake -S . -B build/host-tools -DCMAKE_BUILD_TYPE=Debug -DTB_EMBED_FONTS=none
+          -DTB_BUILD_BURROW=OFF -DTB_BUILD_DEMO=OFF -DTB_BUILD_SANDBOX=OFF -DTB_BUILD_TESTS=OFF
+          -DTB_BUILD_BENCHMARKS=OFF -DTB_BUILD_SHADERS=OFF
+          && cmake --build build/host-tools --parallel --target badger-mrbc
       # It also embeds no font, so that the build of TB_EMBED_FONTS=none is
       # checked on every change.
       - name: Configure the engine as an unsupported platform would be, with the default adapter
         run: >
           cmake -S . -B build/default-adapter -DCMAKE_BUILD_TYPE=Debug
           -DTB_USE_DEFAULT_PLATFORM_ADAPTER=ON -DTB_EMBED_FONTS=none
+          -DTB_MRBC=${{ github.workspace }}/build/host-tools/bin/badger-mrbc
           -DTB_BUILD_BURROW=OFF -DTB_BUILD_DEMO=OFF -DTB_BUILD_SANDBOX=OFF -DTB_BUILD_TESTS=OFF -DTB_BUILD_BENCHMARKS=OFF
       - name: Build the shared and static libraries
         run: cmake --build build/default-adapter --parallel
@@ -286,6 +307,12 @@ jobs:
         run: python3 tools/check_text.py --self-test
       - name: Check that no tracked text file begins with a byte-order mark
         run: python3 tools/check_text.py
+      - name: Check the mruby configuration checker against sources with known answers
+        run: python3 tools/mruby_config.py --self-test
+      - name: Check that mruby holds only the code of the configuration the engine builds
+        run: python3 tools/mruby_config.py --check
+      - name: Check that mruby's parser was generated from its grammar as it is
+        run: python3 tools/generate_mruby_parser.py --check
 
   coverage:
     name: Coverage / ${{ matrix.platform }} / ${{ matrix.compiler }}

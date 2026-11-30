@@ -838,7 +838,9 @@ TB_TEST(burrow_menus, graphics_switch_button_changes_the_running_macos_renderer)
     }
     tb_window_system *system = NULL;
     if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
+    {
         TB_TEST_SKIP("no window system");
+    }
     tb_window *window = NULL;
     TB_TEST_REQUIRE_UINT(
         tb_window_create(system, &(tb_window_options){.width = 80, .height = 60}, &window, NULL),
