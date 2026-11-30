@@ -35,7 +35,7 @@ tb_script_result tb_script_debugger_attach(tb_script *script,
 
 void tb_script_debugger_detach(tb_script_debugger *debugger)
 {
-    TB_ASSERT(debugger == NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
 }
 
 /* No debugger exists to be given to the rest: each is a caller's error. */
@@ -47,7 +47,7 @@ tb_script_result tb_script_debugger_break_line(tb_script_debugger *debugger, con
     (void)line;
     (void)condition;
     (void)id;
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
     return TB_SCRIPT_UNAVAILABLE;
 }
 
@@ -57,7 +57,7 @@ tb_script_result tb_script_debugger_break_method(tb_script_debugger *debugger, c
     (void)method;
     (void)condition;
     (void)id;
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
     return TB_SCRIPT_UNAVAILABLE;
 }
 
@@ -66,20 +66,20 @@ tb_script_result tb_script_debugger_watch(tb_script_debugger *debugger, const ch
 {
     (void)expression;
     (void)id;
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
     return TB_SCRIPT_UNAVAILABLE;
 }
 
 bool tb_script_debugger_delete(tb_script_debugger *debugger, int id)
 {
     (void)id;
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
     return false;
 }
 
 size_t tb_script_debugger_frame_count(const tb_script_debugger *debugger)
 {
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
     return 0;
 }
 
@@ -87,20 +87,20 @@ void tb_script_debugger_frame(tb_script_debugger *debugger, size_t index, tb_scr
 {
     (void)index;
     (void)frame;
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
 }
 
 bool tb_script_debugger_select(tb_script_debugger *debugger, size_t index)
 {
     (void)index;
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
     return false;
 }
 
 size_t tb_script_debugger_variable_count(tb_script_debugger *debugger, tb_script_variables which)
 {
     (void)which;
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
     return 0;
 }
 
@@ -111,7 +111,7 @@ void tb_script_debugger_variable(tb_script_debugger *debugger, tb_script_variabl
     (void)index;
     (void)name;
     (void)value;
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
 }
 
 tb_script_result tb_script_debugger_evaluate(tb_script_debugger *debugger, const char *expression,
@@ -119,7 +119,7 @@ tb_script_result tb_script_debugger_evaluate(tb_script_debugger *debugger, const
 {
     (void)expression;
     (void)value;
-    TB_ASSERT(debugger != NULL && "this build carries no debugger");
+    TB_ASSERT_MSG(debugger == NULL, "this build carries no debugger, so none can be given");
     return TB_SCRIPT_UNAVAILABLE;
 }
 
