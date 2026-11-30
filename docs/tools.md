@@ -79,5 +79,6 @@ src/main.rb:2:in jam: jammed (RuntimeError)
 ## Not yet
 
 The manifest's version 2, with the kind `tool` (#495), is to come; until it
-lands, a run does not check the kind. `badger new tool` (#495) makes a tool
-project, and `badger run` (#497) runs one.
+lands, a run does not check the kind, and loads the manifest as an editor
+does (#500). `badger new tool` (#495) makes a tool project, and `badger run`
+(#497) runs one.
