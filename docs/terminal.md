@@ -242,11 +242,77 @@ marks, joiners, variation selectors and format characters, one for the rest.
 The ranges are compiled in. A grapheme takes the cells of its first character,
 and a flag two.
 
+## The screen
+
+`screen.h` is the layer full-screen programs draw with, as curses is. A screen
+keeps two grids of cells the terminal's size: what the terminal shows, and
+what the program has drawn since. A program draws into windows, rectangles of
+the screen, and flushes; the flush writes only the cells that differ, in one
+write.
+
+```c
+tb_screen *screen = NULL;
+(void)tb_screen_open(terminal, NULL, &screen, &error);
+const tb_screen_window whole = tb_screen_window_of(screen);
+const tb_screen_window status = tb_screen_window_sub(&whole, 0, whole.rows - 1, whole.columns, 1);
+const tb_screen_style reverse = {.attributes = TB_SCREEN_REVERSE};
+tb_screen_fill(&status, &reverse);
+(void)tb_screen_put_text(&status, 1, 0, &reverse, "ready", 5);
+(void)tb_screen_flush(screen, &error);
+```
+
+**The terminal's screen.** Opening a screen switches the terminal to its
+alternate screen (`CSI ?1049h`) and hides the cursor; closing it resets the
+style, shows the cursor, and gives the main screen back. A screen opened with
+`main_screen` draws on the main screen instead. The first flush, and the first
+after `tb_screen_resize()` or `tb_screen_invalidate()`, clears the terminal
+and draws every cell.
+
+**Cells and text.** A cell holds a grapheme, up to 15 bytes of UTF-8, and a
+style. A wide grapheme takes two cells, and drawing over either half leaves a
+space in the other. One that would cross a window's right edge is a space.
+Control characters and graphemes of no cells are not drawn, and bytes that are
+not UTF-8 are U+FFFD.
+
+**Windows** are values: a screen and a rectangle. `tb_screen_window_sub()` cuts
+a window to fit inside its parent, and drawing never leaves a window or the
+screen.
+
+**Styles.** A style is a foreground and a background color and attributes:
+bold, dim, italic, underline, reverse and strikethrough. A color is the
+terminal's default, one of 256 indexed colors, or 24-bit RGB. The flush writes
+each style as one SGR sequence from the default, only when the style changes,
+and the default again at its end. A terminal that shows fewer colors gets the
+nearest it shows:
+
+| Colors | RGB | Indexed 16 to 255 | Indexed 0 to 15 |
+| --- | --- | --- | --- |
+| `TRUECOLOR` | `38;2;r;g;b` | `38;5;n` | `30` to `37`, `90` to `97` |
+| `256` | The nearest of the cube and the grays, `38;5;n` | `38;5;n` | The same |
+| `16` | The nearest of xterm's 16 | The nearest of xterm's 16 | The same |
+| `NONE` | Nothing | Nothing | Nothing |
+
+`TB_SCREEN_COLORS_AUTOMATIC` reads the environment: none where `NO_COLOR` is
+set; truecolor where `COLORTERM` is `truecolor` or `24bit`, under Windows
+Terminal (`WT_SESSION`), or where `TERM` is not set, as in a Windows console;
+256 where `TERM` names 256 colors; 16 otherwise.
+
+**Cursor motion.** The flush visits changed cells row by row and moves the
+cursor the shortest way it knows: not at all to the next cell, a carriage
+return to the start of the row, `CSI n C` forward, `CSI n D` back, a carriage
+return and line feed to the start of the next row, and `CSI row;col H`
+otherwise. After writing into the last column the cursor's place is not
+trusted, since terminals differ there, and the next move is absolute. The
+cursor is shown at the cell `tb_screen_show_cursor()` names, or hidden.
+
+**Resizes.** On `TB_TERMINAL_EVENT_RESIZE` a program calls `tb_screen_resize()`
+with the new size, which blanks the screen, and draws it again.
+
 ## Threading
 
-A terminal, and a line editor, is externally synchronized: one thread at a
-time calls the functions that name it. The functions of `cells.h` are
-thread-safe.
+A terminal, a line editor and a screen are each externally synchronized:
+one thread at a time calls the functions that name it. The functions of
+`cells.h` are thread-safe.
 
 ## Tests
 
@@ -266,7 +332,9 @@ test makes, never on the one a person is using:
 
 The line editor is tested on virtual terminals: recorded keys are fed as a
 terminal sends them, and the line read and every byte the editor wrote are
-compared with what is expected (`tests/terminal/line_editor_test.c`).
+compared with what is expected (`tests/terminal/line_editor_test.c`). The
+screen is tested the same way: what each flush writes is compared byte for
+byte, and recorded keys are decoded and drawn (`tests/terminal/screen_test.c`).
 
 ## Not yet
 
