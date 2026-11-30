@@ -6,7 +6,7 @@
 #include "badger/process.h"
 #include "badger/version.h"
 
-#include "burrow_game.h"
+#include "burrow_app.h"
 #include "burrow_settings.h"
 
 #include <inttypes.h>

@@ -285,6 +285,7 @@ script).
 | `tb_demo_tests` | The rows' grouping by the registry's categories, focus, scrolling, easing, growth, hit test and colors; the director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, list view, pause menu, options and exit question; the input's words |
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
 | `demo.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone from the rows, and one from the list, in a window on the null renderer; skipped without a display |
+| `demo.burrow_plays_through_the_host` | Burrow, from its library, played, paused, its options opened, resumed, returned home and played again; the mouse let go at each pause; skipped without a display |
 | `demo.lists_its_demos` | The registry |
 | `demo.captures_a_card_the_same_each_time` | A card captured twice as the build captures it, the same bytes both times, and a later frame different; `--card` without `--demo` refused; skipped without a display |
 | `sandbox.*` | Each developer demo played by itself with `badger-sandbox`, on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved ([the developer demos](sandbox.md)) |
@@ -296,6 +297,7 @@ script).
   every card.
 - The options' Controls tab has no rebinding yet; the host takes it once the
   game loop's input is integrated.
-- Burrow keeps its own copy of the options code until it moves onto
-  `badger/options_menu.h`.
 - Desktop exports carry Burrow alone; `badger-demo` is not packaged yet.
+- Burrow in the host has no rebinding of its controls (#446), and reads
+  neither Burrow's settings nor its bindings file
+  ([Burrow in badger-demo](burrow.md#burrow-in-badger-demo)).

@@ -1,6 +1,7 @@
-/* Burrow's game: its window, its renderer, its menus, and its loop. */
-#ifndef BURROW_GAME_H
-#define BURROW_GAME_H
+/* Burrow's application: its window, its renderer, its menus, and its loop,
+ * around the game that the burrow_game library holds. */
+#ifndef BURROW_APP_H
+#define BURROW_APP_H
 
 #include "burrow_settings.h"
 
