@@ -30,7 +30,7 @@
   - the binary and directory name, in ASCII letters, digits and single hyphens, starting with a letter: `Weather-Report`, and `Weather-Report.exe` on Windows;
   - a lowercase reverse-DNS identifier for platform metadata, `io.github.<handle>.weather-report`;
   - a lowercase module path, `github.com/<handle>/weather-report`.
-- **Every argument is a named flag** (`badger new --name "Weather Report" --type tool --version 0.1.0`). There are no positional arguments, and no short forms except the global `-C`.
+- **Every argument is a named flag** (`badger new --name "Weather Report" --type tool --version 0.1.0`). There are no positional arguments, and no short forms except the global `-C`. Arguments for a program that `badger` runs follow `--args`, as in gdb: everything after it goes to the program word for word (`badger run --args input.txt "two words"`). `--` is not accepted, so there is one spelling.
 - **`badger new` asks for every mandatory field**, each with a sane default chosen for software that ships, so Enter accepts it:
   - name, type, version, description, publisher and license;
   - the copyright, identifier, module path, directory and version control are derived, then shown for editing before anything is written.

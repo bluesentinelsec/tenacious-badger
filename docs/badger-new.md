@@ -120,7 +120,7 @@ Created tool `Weather-Report` in ./Weather-Report
 
 Next:
   cd Weather-Report
-  badger run -- Seattle        run it, passing "Seattle" to main(args)
+  badger run --args Seattle    run it, passing "Seattle" to main(args)
   badger test                  run its tests
   badger package               build it to ship
 ```
