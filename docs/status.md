@@ -18,6 +18,7 @@ gaps) or **not started**. Gaps link their issues.
 | Audio device | Done | WASAPI; PipeWire, then ALSA; Core Audio. See [audio](audio.md). |
 | Terminals | Partial | The Console API on Windows; termios on Linux and macOS. Raw mode put back on every exit, decoded keys, pastes, mouse, resizes and focus, VT output, and virtual terminals. See [terminal](terminal.md). The line editor and the screen layer on top are #509; the Ruby surface is not started. |
 | Time, threads, memory, files, dynamic libraries, system information and crashes | Done | See [platforms](platforms.md). |
+| Running other programs, and the working directory | Done | `tb_process_run()`: a program found on PATH, its arguments passed exactly, its streams inherited, captured or discarded, with a time limit. See [platforms](platforms.md#running-another-program). |
 | Async I/O and directory watching | Not started | Directory watching is what hot reload needs. |
 
 ## Rendering

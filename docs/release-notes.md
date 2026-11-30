@@ -413,3 +413,12 @@ value is never used. The Ruby API is defined in C and written in plain Ruby,
 which a check of its own holds the project's Ruby to, and
 `docs/ruby-cheatsheet.md` lists it on one page. `badger-demo`'s *Scripted
 Fireflies* is a scene of Ruby actors.
+
+`badger/process.h` runs other programs and waits for them: `tb_process_run()`
+finds a program on `PATH`, never in the current directory, passes it a list
+of arguments that arrive exactly as given, never a string for a shell,
+starts it in a directory and environment of the caller's choosing, and
+inherits, captures or discards each of its standard streams, ending it past
+a time limit. The process's working directory can be read and changed, and
+`tb_process_input_is_terminal()` says whether a person is at standard input.
+See [platforms](platforms.md#running-another-program).

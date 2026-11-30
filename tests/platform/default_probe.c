@@ -293,6 +293,35 @@ TB_TEST(platform_default, tb_process_write_output_to)
     (void)tb_process_write_output_to("output.log");
 }
 
+TB_TEST(platform_default, tb_process_current_directory)
+{
+    (void)tb_process_current_directory(NULL, 0);
+}
+
+TB_TEST(platform_default, tb_process_set_current_directory)
+{
+    (void)tb_process_set_current_directory(".");
+}
+
+TB_TEST(platform_default, tb_process_input_is_terminal)
+{
+    (void)tb_process_input_is_terminal();
+}
+
+TB_TEST(platform_default, tb_process_output_is_terminal)
+{
+    (void)tb_process_output_is_terminal();
+}
+
+TB_TEST(platform_default, tb_process_run)
+{
+    tb_process_command command = TB_PROCESS_COMMAND_INIT;
+    tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
+
+    command.program = "program";
+    (void)tb_process_run(&command, &outcome);
+}
+
 TB_TEST(platform_default, tb_platform_clock_nanoseconds)
 {
     (void)tb_platform_clock_nanoseconds();

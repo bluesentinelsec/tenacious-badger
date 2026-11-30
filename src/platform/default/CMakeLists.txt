@@ -14,6 +14,7 @@ set(TB_PLATFORM_DEFAULT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/gamepad.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/library.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/process.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/process_outcome.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/not_implemented.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/random.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/stack.c"
