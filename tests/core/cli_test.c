@@ -768,3 +768,78 @@ TB_TEST(core_cli, generated_completions_describe_each_scope)
     TB_TEST_EXPECT(!tb_cli_write_completion(&tool, "other", collect, &empty));
     TB_TEST_EXPECT_UINT(empty.length, ==, 0);
 }
+
+/* -------------------------------------------------------------------------
+ * A terminator: `--args`, after which everything is the program's.
+ * ------------------------------------------------------------------------- */
+
+typedef struct terminated
+{
+    bool quiet;
+    const char *const *rest;
+    size_t count;
+} terminated;
+
+/* The help, when it is asked for, is written here, while the declaration lives. */
+static collected terminated_help;
+
+static tb_cli_result parse_terminated(terminated *into, size_t count, const char *const *line,
+                                      tb_cli_outcome *outcome)
+{
+    const tb_cli_option options[] = {
+        {.long_name = "quiet", .flag = &into->quiet, .help = "Say less."},
+        {.long_name = "args", .rest = &into->rest, .count = &into->count, .help = "Its arguments."},
+    };
+    const tb_cli_command command = {
+        .name = "runner", .options = options, .option_count = TB_CLI_COUNT_OF(options)};
+    const tb_cli_result result = tb_cli_parse(&command, count, line, outcome);
+    if (result == TB_CLI_HELP)
+    {
+        memset(&terminated_help, 0, sizeof(terminated_help));
+        tb_cli_write_help(outcome, collect, &terminated_help);
+    }
+    return result;
+}
+
+TB_TEST(core_cli, a_terminator_gives_everything_after_it_word_for_word)
+{
+    /* Flags, a second --args, -- and an empty word are the program's. */
+    const char *const line[] = {"runner", "--quiet", "--args", "a", "--quiet",
+                                "--",     "--args",  "",       "-x"};
+    terminated terms = {0};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+
+    TB_TEST_REQUIRE_UINT(parse_terminated(&terms, TB_CLI_COUNT_OF(line), line, &outcome), ==,
+                         TB_CLI_OK);
+    TB_TEST_EXPECT(terms.quiet);
+    TB_TEST_REQUIRE_UINT(terms.count, ==, 6);
+    TB_TEST_EXPECT_POINTER(terms.rest, ==, line + 3);
+    TB_TEST_EXPECT_STRING(terms.rest[1], ==, "--quiet");
+    TB_TEST_EXPECT_STRING(terms.rest[3], ==, "--args");
+    TB_TEST_EXPECT_STRING(terms.rest[5], ==, "-x");
+}
+
+TB_TEST(core_cli, a_terminator_last_gives_nothing_and_takes_no_value)
+{
+    const char *const last[] = {"runner", "--args"};
+    const char *const joined[] = {"runner", "--args=a"};
+    terminated terms = {0};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+
+    TB_TEST_REQUIRE_UINT(parse_terminated(&terms, 2, last, &outcome), ==, TB_CLI_OK);
+    TB_TEST_EXPECT_UINT(terms.count, ==, 0);
+    TB_TEST_EXPECT(terms.rest != NULL);
+    TB_TEST_EXPECT_UINT(parse_terminated(&terms, 2, joined, &outcome), ==, TB_CLI_ERROR);
+    TB_TEST_EXPECT_STRING(outcome.message, ==, "option '--args' takes no value");
+}
+
+TB_TEST(core_cli, a_terminator_is_shown_with_its_arguments_in_the_help)
+{
+    const char *const line[] = {"runner", "--help"};
+    terminated terms = {0};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+
+    TB_TEST_REQUIRE_UINT(parse_terminated(&terms, 2, line, &outcome), ==, TB_CLI_HELP);
+    TB_TEST_EXPECT(tb_str_find(terminated_help.text, 0, TB_STR_END, "--args ARGUMENTS...") !=
+                   TB_STR_NOT_FOUND);
+}

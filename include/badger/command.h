@@ -67,6 +67,13 @@
  *   `NAME help COMMAND` runs `NAME COMMAND --help`, as Cargo's does.
  * - `NAME version` writes what `NAME --version` writes, as Cargo's does.
  *
+ * **A program's arguments.** A command that runs a program, as
+ * `badger run`, `badger test` and `badger debug` do, takes the program's
+ * arguments after `--args`, as gdb does, and nowhere else: every word after
+ * it is the program's, flags and `--` included. tb_command_args_option()
+ * declares it, and tb_command_check_args() refuses a word or a `--` before
+ * it, pointing to `--args`, so that every such command reads the same way.
+ *
  * **Exit codes.** 0 for success, 1 for a failure, and #TB_CLI_EXIT_USAGE (2)
  * for a wrong command line, as Go's commands give them. A command that runs
  * a program exits with that program's code.
@@ -298,6 +305,30 @@ TB_API void tb_command_error(const tb_command_call *call, const char *format, ..
  * @return The status to exit with, as tb_cli_finish() returns it.
  */
 TB_API int tb_command_finish(const tb_command_call *call, const tb_cli_outcome *outcome);
+
+/** @brief The option after which every argument is the program's: `--args`. */
+#define TB_COMMAND_ARGS "args"
+
+/**
+ * @brief Declare `--args`, the terminator after which every argument is the
+ * program's, word for word (badger/cli.h's `rest`).
+ * @param arguments Receives the program's arguments, borrowed from the
+ * command line; left as it is when `--args` is not given. Required.
+ * @param count Receives how many; 0 when `--args` is last. Required.
+ * @return The option, for a command's table.
+ */
+TB_API tb_cli_option tb_command_args_option(const char *const **arguments, size_t *count);
+
+/**
+ * @brief Refuse what may only come after `--args`: a word that is not an
+ * option, or `--`, before it. The command's own options must give their
+ * values as `--name=value`. Writes "NAME: error: use --args to pass
+ * arguments to the program" to the call's error stream.
+ * @param call Required.
+ * @return Whether the command line is right; false after the error is written,
+ * and the command exits with #TB_CLI_EXIT_USAGE.
+ */
+TB_API bool tb_command_check_args(const tb_command_call *call);
 
 /** @brief Name a result, for a message: "a command of that name is
  * registered already".

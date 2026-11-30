@@ -517,3 +517,100 @@ TB_TEST(core_command, write_help_needs_no_command_line)
     TB_TEST_EXPECT(tb_str_starts_with(text.text, "usage: tool [options] [<command> ...]\n"));
     tb_command_registry_destroy(registry);
 }
+
+/* -------------------------------------------------------------------------
+ * A program's arguments: --args, and nothing before it.
+ * ------------------------------------------------------------------------- */
+
+typedef struct program_arguments
+{
+    size_t calls;
+    bool verbose;
+    const char *const *rest;
+    size_t count;
+    /* The words, kept: the command line they point into is the call's. */
+    const char *words[8];
+    int status;
+} program_arguments;
+
+/* A command that runs a program: `--verbose`, then `--args`. */
+static int runner(const tb_command_call *call)
+{
+    program_arguments *const into = call->context;
+    tb_cli_option options[2] = {
+        {.long_name = "verbose", .flag = &into->verbose, .help = "Say more."},
+        {0},
+    };
+    options[1] = tb_command_args_option(&into->rest, &into->count);
+    const tb_cli_command command = {
+        .name = call->name, .options = options, .option_count = TB_CLI_COUNT_OF(options)};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+
+    into->calls++;
+    if (!tb_command_check_args(call))
+    {
+        return TB_CLI_EXIT_USAGE;
+    }
+    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    {
+        return tb_command_finish(call, &outcome);
+    }
+    for (size_t index = 0; index < into->count && index < TB_CLI_COUNT_OF(into->words); index++)
+    {
+        into->words[index] = into->rest[index];
+    }
+    return into->status;
+}
+
+static int run_runner(program_arguments *into, size_t count, const char *const *line, streams *out)
+{
+    tb_command_registry *const registry = tb_command_registry_create();
+    const tb_command entry = {.name = "run", .run = runner, .context = into};
+    TB_TEST_REQUIRE_UINT(tb_command_register(registry, &entry), ==, TB_COMMAND_OK);
+    const int status = run_line(registry, &tool, count, line, out);
+    tb_command_registry_destroy(registry);
+    return status;
+}
+
+TB_TEST(core_command, args_gives_the_program_every_word_after_it)
+{
+    program_arguments given = {0};
+    streams out;
+    const char *const line[] = {"tool",   "run",       "--verbose", "--args",
+                                "in.txt", "two words", "--verbose", "--"};
+
+    TB_TEST_EXPECT_INT(run_runner(&given, TB_CLI_COUNT_OF(line), line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(given.verbose);
+    TB_TEST_REQUIRE_UINT(given.count, ==, 4);
+    TB_TEST_EXPECT_STRING(given.words[0], ==, "in.txt");
+    TB_TEST_EXPECT_STRING(given.words[1], ==, "two words");
+    TB_TEST_EXPECT_STRING(given.words[2], ==, "--verbose");
+    TB_TEST_EXPECT_STRING(given.words[3], ==, "--");
+
+    /* --args last: no arguments; and none at all: none either. */
+    program_arguments empty = {0};
+    const char *const last[] = {"tool", "run", "--args"};
+    TB_TEST_EXPECT_INT(run_runner(&empty, 3, last, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_UINT(empty.count, ==, 0);
+}
+
+TB_TEST(core_command, a_word_or_a_double_dash_before_args_points_to_args)
+{
+    static const char *const words[] = {"tool", "run", "input.txt"};
+    static const char *const dashes[] = {"tool", "run", "--", "input.txt"};
+    static const char *const late[] = {"tool", "run", "--verbose", "x", "--args", "y"};
+    const char *const *const lines[] = {words, dashes, late};
+    const size_t counts[] = {3, 4, 6};
+
+    for (size_t index = 0; index < TB_CLI_COUNT_OF(lines); index++)
+    {
+        program_arguments given = {0};
+        streams out;
+        TB_TEST_CONTEXT("line %zu", index);
+        TB_TEST_EXPECT_INT(run_runner(&given, counts[index], lines[index], &out), ==,
+                           TB_CLI_EXIT_USAGE);
+        TB_TEST_EXPECT_STRING(out.error.text, ==,
+                              "tool run: error: use --args to pass arguments to the program\n");
+        TB_TEST_EXPECT_UINT(given.count, ==, 0);
+    }
+}

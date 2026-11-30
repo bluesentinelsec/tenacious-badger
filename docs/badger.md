@@ -47,6 +47,19 @@ badger --log-file out.log demos # any command's output in a file
 - **An unknown command** is an error that names the nearest:
   `badger: error: unknown command 'demso'; did you mean 'demos'?`.
 
+## A program's arguments: `--args`
+
+A command that runs a program (`badger run` now; `badger test` and
+`badger debug` later) takes the program's arguments after `--args`, as gdb
+does, and nowhere else. Every word after it is the program's, word for
+word, flags and `--` included; `--args` last gives none. A word or a `--`
+before it is a usage error that says to use `--args`:
+`badger run: error: use --args to pass arguments to the program`.
+
+`badger/command.h` makes this one rule for every such command:
+`tb_command_args_option()` declares `--args` (badger/cli.h's terminator,
+`rest`), and `tb_command_check_args()` refuses what comes before it.
+
 ## Exit codes
 
 | Code | Means |
@@ -111,6 +124,7 @@ application adds its own through `tb_host_program::commands`.
 | `version` writes what `--version` writes, `badger X.Y.Z` | Cargo |
 | Exit codes 0, 1 and 2 | Go |
 | An unknown command names the nearest | Cargo and git |
+| A program's arguments after `--args`, and only there | gdb |
 
 `badger` with no command opening the studio is our own: `go` and `cargo`
 have nothing to open.
