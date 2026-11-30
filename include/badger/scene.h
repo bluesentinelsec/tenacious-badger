@@ -12,6 +12,16 @@
  * representation an ECS can be built from later, and keeps each component
  * as the document's node of it.
  *
+ * **What runs on a scene** is behaviors: a behavior serves every component
+ * of one type, `"script"` for one, and gets the calls of each actor's
+ * lifecycle, after Godot's. Started, a scene attaches its behaviors to the
+ * components of its actors from the top down, then calls `ready` children
+ * first; each frame `update` and each tick `fixed_update` reach the actors
+ * that are enabled, and `input` the same; stopped, it exits and detaches
+ * them in the reverse of the order they entered. A scene can remove actors
+ * and spawn scenes under them while it runs, from a hook too: what a hook
+ * changes takes effect when the walk that called it ends.
+ *
  * A **scene stack** holds the scenes that run: one replaced by the next, or
  * an overlay pushed over another, which pauses what is under it. A
  * **flow** is a project's scenes as states, moved between by events and
@@ -186,9 +196,141 @@ TB_API tb_data_node *tb_actor_component(const tb_scene *scene, tb_actor actor, c
 
 /**
  * @brief Remove an actor and every actor under it: their handles go stale.
+ *
+ * On a scene that has started, what runs on them exits and is detached,
+ * the actors under it first. Called from a hook, the removal waits until the
+ * walk that called the hook ends; until then the actors are alive.
  * @param scene Required. @param actor Alive.
  */
 TB_API void tb_scene_remove(tb_scene *scene, tb_actor actor);
+
+/**
+ * @brief Place a scene under an actor while the scene runs, as a prefab, the
+ * way an actor's `instance` places one when the scene loads.
+ *
+ * The new actor, of the ID given, has the placed scene's actors as its
+ * children, takes its place among its siblings by its ID, and starts as the
+ * scene's own actors did: attached top down, then ready children first.
+ * Spawned from a hook, it is ready once the walk that called the hook ends,
+ * and the walk does not reach it.
+ * @param scene Required. @param parent An actor alive, or #TB_ACTOR_NONE
+ * for the top. @param id Required: the new actor's ID, `A-Z a-z 0-9 _ -`,
+ * not the ID of a sibling, alive or removed.
+ * @param instance Required: the scene to place, by its VFS path.
+ * @param[out] spawned Required; the new actor on OK, #TB_ACTOR_NONE otherwise.
+ * @param diagnostics Optional; what was wrong with the placed scene.
+ * @return OK; INVALID for an ID that is malformed or taken, or a scene with
+ * errors; NOT_FOUND; TOO_DEEP.
+ */
+TB_API tb_scene_result tb_scene_spawn(tb_scene *scene, tb_actor parent, const char *id,
+                                      const char *instance, tb_actor *spawned,
+                                      tb_data_diagnostics *diagnostics);
+
+/* -------------------------------------------------------------------------
+ * What runs on a scene.
+ * ------------------------------------------------------------------------- */
+
+/** @brief Behaviors a scene runs at most. */
+#define TB_SCENE_MOST_BEHAVIORS 16
+
+/**
+ * @brief Start serving one actor's component.
+ * @param context The behavior's. @param scene The scene. @param actor The actor.
+ * @param component The component's checked node; it lives as long as the actor.
+ * @param[out] state What the other calls are given, for this component.
+ * @return true to serve it; false when it cannot be served, which the
+ * behavior reports in its own way: the component then gets no calls.
+ */
+typedef bool tb_scene_attach_function(void *context, tb_scene *scene, tb_actor actor,
+                                      tb_data_node *component, void **state);
+
+/** @brief A call of the lifecycle without arguments: ready, exit, detach. */
+typedef void tb_scene_hook_function(void *context, void *state);
+
+/** @brief A call with the seconds passed: update, fixed_update. */
+typedef void tb_scene_tick_function(void *context, void *state, double seconds);
+
+/**
+ * @brief An input action changed.
+ * @param values Its values, borrowed for the call; NULL when `count` is 0.
+ */
+typedef void tb_scene_input_function(void *context, void *state, const char *action,
+                                     const double *values, size_t count);
+
+/**
+ * @brief What serves components of one type on a scene. Copied when added.
+ *
+ * Every call but `attach` is optional. A hook may remove actors and spawn
+ * scenes; it must not start, stop or destroy the scene.
+ */
+typedef struct tb_scene_behavior
+{
+    /** Required: the component type it serves, `"script"`, which takes in
+     * `"script#name"` too. Borrowed: it must outlive the scene. */
+    const char *component;
+    void *context;                        /**< Given to every call. */
+    tb_scene_attach_function *attach;     /**< Required. */
+    tb_scene_hook_function *ready;        /**< Its actor and those under it have entered. */
+    tb_scene_tick_function *update;       /**< Each frame. */
+    tb_scene_tick_function *fixed_update; /**< Each fixed tick. */
+    tb_scene_input_function *input;       /**< An input action changed. */
+    tb_scene_hook_function *exit;         /**< Its actor is leaving. */
+    tb_scene_hook_function *detach;       /**< Last: release `state`. */
+} tb_scene_behavior;
+
+/**
+ * @brief Add a behavior, to run once the scene starts.
+ * @param scene Required, not started. @param behavior Required; copied.
+ * @return false when the scene has #TB_SCENE_MOST_BEHAVIORS already.
+ */
+TB_API bool tb_scene_add_behavior(tb_scene *scene, const tb_scene_behavior *behavior);
+
+/**
+ * @brief Start a scene: attach its behaviors to its actors' components, top
+ * down, then call their `ready`, an actor's after those under it.
+ * @param scene Required; not started.
+ */
+TB_API void tb_scene_start(tb_scene *scene);
+
+/**
+ * @brief What a behavior's attach gave for an actor's component, such as the
+ * script instance of its `"script"`.
+ * @param scene Required. @param actor Alive. @param key The component's key,
+ * `"script"` or `"script#name"`.
+ * @return The state, or NULL when nothing runs on the component: the scene
+ * has not started, no behavior serves it, or its behavior refused it.
+ */
+TB_API void *tb_actor_behavior_state(const tb_scene *scene, tb_actor actor, const char *key);
+
+/** @brief Whether a scene has started and not stopped. @param scene Required. */
+TB_API bool tb_scene_started(const tb_scene *scene);
+
+/**
+ * @brief Call `update` of what runs on each enabled actor, in the order
+ * they entered. @param scene Required. @param seconds Since the last frame.
+ */
+TB_API void tb_scene_update(tb_scene *scene, double seconds);
+
+/**
+ * @brief Call `fixed_update` of what runs on each enabled actor.
+ * @param scene Required. @param seconds The tick's length.
+ */
+TB_API void tb_scene_fixed_update(tb_scene *scene, double seconds);
+
+/**
+ * @brief Call `input` of what runs on each enabled actor.
+ * @param scene Required. @param action Required. @param values The action's
+ * values; NULL when `count` is 0. @param count Values in `values`.
+ */
+TB_API void tb_scene_input(tb_scene *scene, const char *action, const double *values, size_t count);
+
+/**
+ * @brief Stop a scene: call `exit` of what runs on its actors, then
+ * `detach`, in the reverse of the order they entered. Destroying a scene
+ * that has started stops it first.
+ * @param scene Required. Stopping one that is not started does nothing.
+ */
+TB_API void tb_scene_stop(tb_scene *scene);
 
 /* -------------------------------------------------------------------------
  * The scene stack.
@@ -204,7 +346,15 @@ TB_API tb_scene_stack *tb_scene_stack_create(void);
 TB_API void tb_scene_stack_destroy(tb_scene_stack *stack);
 
 /**
- * @brief Put a scene on top, over what is there.
+ * @brief Add a behavior to every scene the stack is given from now on.
+ * @param stack Required. @param behavior Required; copied.
+ * @return false when the stack has #TB_SCENE_MOST_BEHAVIORS already.
+ */
+TB_API bool tb_scene_stack_add_behavior(tb_scene_stack *stack, const tb_scene_behavior *behavior);
+
+/**
+ * @brief Put a scene on top, over what is there, and start it with the
+ * stack's behaviors, unless it has started.
  * @param stack Required. @param scene Required; the stack owns it from now on.
  */
 TB_API void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene);
@@ -237,6 +387,27 @@ TB_API tb_scene *tb_scene_stack_at(const tb_scene_stack *stack, size_t index);
  * @param stack Required. @param index Below tb_scene_stack_count().
  */
 TB_API bool tb_scene_stack_paused(const tb_scene_stack *stack, size_t index);
+
+/**
+ * @brief tb_scene_update() of each scene that is not paused, bottom to top.
+ * @param stack Required. @param seconds Since the last frame.
+ */
+TB_API void tb_scene_stack_update(tb_scene_stack *stack, double seconds);
+
+/**
+ * @brief tb_scene_fixed_update() of each scene that is not paused, bottom to top.
+ * @param stack Required. @param seconds The tick's length.
+ */
+TB_API void tb_scene_stack_fixed_update(tb_scene_stack *stack, double seconds);
+
+/**
+ * @brief tb_scene_input() of the scene on top only, as an overlay takes the
+ * input from what is under it. An empty stack does nothing.
+ * @param stack Required. @param action Required. @param values As
+ * tb_scene_input(). @param count Values in `values`.
+ */
+TB_API void tb_scene_stack_input(tb_scene_stack *stack, const char *action, const double *values,
+                                 size_t count);
 
 /* -------------------------------------------------------------------------
  * The flow.

@@ -2,6 +2,8 @@
  * scenes it places and extends merged in, and handles to its actors. */
 #include "badger/scene.h"
 
+#include "scene_internal.h"
+
 #include "badger/assert.h"
 #include "badger/memory.h"
 #include "badger/sort.h"
@@ -14,28 +16,6 @@
 #define TB_SCENE_MOST_KEY 256u
 /* Actors nested in one another at most, instances and bases included. */
 #define TB_SCENE_MOST_DEPTH 256u
-
-typedef struct tb_scene_actor
-{
-    tb_data_node *node;
-    uint32_t parent; /* 0 at the top */
-    uint32_t first_child;
-    uint32_t next_sibling;
-    uint32_t generation;
-    bool alive;
-    const char *id; /* the key it has in its map */
-} tb_scene_actor;
-
-struct tb_scene
-{
-    tb_data_document *document;
-    char *path;
-    tb_scene_actor *actors; /* [0] is unused: index 0 is no actor */
-    size_t count;           /* slots used, the unused one included */
-    size_t capacity;
-    size_t alive;
-    uint32_t first; /* the first actor at the top */
-};
 
 /* What one load needs: the files on the way to this one, against cycles. */
 typedef struct tb_scene_loader
@@ -526,6 +506,9 @@ tb_scene_result tb_scene_load(const tb_data_registry *registry, struct tb_vfs *v
     *scene = tb_calloc(1, sizeof(tb_scene));
     (*scene)->document = document;
     (*scene)->path = tb_str_dup(NULL, path);
+    (*scene)->registry = registry;
+    (*scene)->vfs = vfs;
+    (*scene)->stage = loader.stage;
     tb_scene_build(*scene);
     return TB_SCENE_OK;
 }
@@ -536,6 +519,8 @@ void tb_scene_destroy(tb_scene *scene)
     {
         return;
     }
+    tb_scene_stop(scene);
+    tb_scene_run_release(scene);
     tb_data_document_destroy(scene->document);
     tb_str_free(NULL, scene->path);
     tb_free(scene->actors);
@@ -748,7 +733,7 @@ tb_data_node *tb_actor_component(const tb_scene *scene, tb_actor actor, const ch
     return components != NULL ? tb_data_get(components, key) : NULL;
 }
 
-void tb_scene_remove(tb_scene *scene, tb_actor actor)
+void tb_scene_remove_now(tb_scene *scene, tb_actor actor)
 {
     tb_scene_actor *removed = NULL;
     uint32_t *link = NULL;
@@ -776,4 +761,123 @@ void tb_scene_remove(tb_scene *scene, tb_actor actor)
             scene->alive--;
         }
     }
+}
+
+/* ---------------------------------------------------------------------------
+ * Spawning.
+ * ------------------------------------------------------------------------- */
+
+/* An ID, as the data model has them: 1 to 64 of A-Z a-z 0-9 _ -. */
+static bool tb_scene_valid_id(const char *id)
+{
+    const size_t length = tb_str_length(id);
+    if (length == 0 || length > 64)
+    {
+        return false;
+    }
+    for (size_t index = 0; index < length; index++)
+    {
+        const char c = id[index];
+        const bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        const bool digit = c >= '0' && c <= '9';
+        if (!letter && !digit && c != '_' && c != '-')
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Links a new actor into its parent's children, at its place by order and ID. */
+static void tb_scene_link_sibling(tb_scene *scene, uint32_t made)
+{
+    const tb_scene_actor *const actor = &scene->actors[made];
+    const tb_data_node *const order_node = tb_data_get(actor->node, "order");
+    const tb_scene_sibling mine = {.order = order_node != NULL ? tb_data_int(order_node) : 0,
+                                   .id = actor->id};
+    uint32_t *link = actor->parent == 0 ? &scene->first : &scene->actors[actor->parent].first_child;
+    while (*link != 0)
+    {
+        const tb_scene_actor *const sibling = &scene->actors[*link];
+        const tb_data_node *const other = tb_data_get(sibling->node, "order");
+        const tb_scene_sibling theirs = {.order = other != NULL ? tb_data_int(other) : 0,
+                                         .id = sibling->id};
+        if (tb_scene_compare_siblings(&mine, &theirs, NULL) < 0)
+        {
+            break;
+        }
+        link = &scene->actors[*link].next_sibling;
+    }
+    scene->actors[made].next_sibling = *link;
+    *link = made;
+}
+
+/* The key of a map's member, as the map keeps it. */
+static const char *tb_scene_key(const tb_data_node *map, const char *key)
+{
+    for (size_t index = 0; index < tb_data_count(map); index++)
+    {
+        if (tb_str_equal(tb_data_key_at(map, index), key))
+        {
+            return tb_data_key_at(map, index);
+        }
+    }
+    return NULL;
+}
+
+tb_scene_result tb_scene_spawn(tb_scene *scene, tb_actor parent, const char *id,
+                               const char *instance, tb_actor *spawned,
+                               tb_data_diagnostics *diagnostics)
+{
+    TB_ASSERT(scene != NULL && id != NULL && instance != NULL && spawned != NULL);
+    TB_ASSERT(tb_actor_is_none(parent) || tb_scene_alive(scene, parent));
+    *spawned = TB_ACTOR_NONE;
+    tb_data_node *const map = tb_actor_is_none(parent)
+                                  ? tb_scene_object(tb_data_root(scene->document), "actors")
+                                  : tb_scene_object(scene->actors[parent.index].node, "children");
+    if (!tb_scene_valid_id(id))
+    {
+        tb_data_diagnostics_add(diagnostics, TB_DATA_ERROR, instance,
+                                "an actor's ID is 1 to 64 of A-Z a-z 0-9 _ -", id);
+        return TB_SCENE_INVALID;
+    }
+    if (tb_data_get(map, id) != NULL)
+    {
+        tb_data_diagnostics_add(diagnostics, TB_DATA_ERROR, instance,
+                                "the ID of an actor there already", id);
+        return TB_SCENE_INVALID;
+    }
+    tb_scene_loader loader = {.registry = scene->registry,
+                              .vfs = scene->vfs,
+                              .stage = scene->stage,
+                              .diagnostics = diagnostics};
+    tb_data_node *const actor = tb_data_put(map, id);
+    tb_data_set_object(actor);
+    tb_data_set_string(tb_data_put(actor, "instance"), instance, tb_str_length(instance));
+    tb_scene_result result = tb_scene_place(&loader, actor);
+    if (result != TB_SCENE_OK)
+    {
+        (void)tb_data_remove(map, id);
+        return result;
+    }
+    /* What was placed is described, and filled in, by its types. */
+    (void)tb_data_check_document(scene->document, &(tb_data_load_options){.stage = scene->stage},
+                                 NULL);
+    const uint32_t made = tb_scene_new_actor(scene, actor, tb_scene_key(map, id), parent.index);
+    tb_scene_link_sibling(scene, made);
+    for (size_t index = made; index < scene->count; index++)
+    {
+        tb_data_node *const children = tb_data_get(scene->actors[index].node, "children");
+        if (children != NULL)
+        {
+            scene->actors[index].first_child =
+                tb_scene_add_children(scene, children, (uint32_t)index);
+        }
+    }
+    *spawned = tb_scene_handle(scene, made);
+    if (scene->started)
+    {
+        tb_scene_run_enter(scene, *spawned);
+    }
+    return TB_SCENE_OK;
 }
