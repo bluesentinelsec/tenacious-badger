@@ -234,6 +234,52 @@ TB_TEST(demo_shell, exiting_asks_first)
     close_case(&made);
 }
 
+/* The bar's View button, and Control+Tab, switch to the tree of
+ * categories, nested by '/', every category open, the focus on the first
+ * demo and engaged; Enter plays a demo, and opens or closes a category. */
+TB_TEST(demo_shell, the_list_view_nests_categories)
+{
+    shell_case made = {0};
+    open_case(&made);
+    update(&made);
+
+    TB_TEST_REQUIRE(tb_widget_invoke(find(&made, "home/top/view")));
+    update(&made);
+    const tb_widget tree = find(&made, "home/list");
+    TB_TEST_EXPECT(tb_widget_visible(tree));
+    TB_TEST_EXPECT(!tb_widget_visible(find(&made, "home/rows")));
+    TB_TEST_EXPECT(focused(&made, "home/list"));
+    TB_TEST_EXPECT(tb_text_equal(tb_widget_text(find(&made, "home/top/view")), TB_TEXT("Rows")));
+    const tb_tree_item a = tb_treeview_first_child(tree, TB_TREE_ROOT);
+    TB_TEST_EXPECT(tb_text_equal(tb_treeview_text(tree, a), TB_TEXT("A")));
+    const tb_tree_item b = tb_treeview_first_child(tree, a);
+    TB_TEST_EXPECT(tb_text_equal(tb_treeview_text(tree, b), TB_TEXT("B")));
+    const tb_tree_item first = tb_treeview_first_child(tree, b);
+    TB_TEST_EXPECT(tb_text_equal(tb_treeview_text(tree, first), TB_TEXT("First")));
+    const tb_tree_item c = tb_treeview_next_sibling(tree, a);
+    TB_TEST_EXPECT(tb_text_equal(tb_treeview_text(tree, c), TB_TEXT("C")));
+    TB_TEST_EXPECT(tb_treeview_is_open(tree, a) && tb_treeview_is_open(tree, b));
+    TB_TEST_EXPECT_UINT(tb_treeview_focus_item(tree), ==, first);
+
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT_POINTER(made.calls.opened, ==, &shell_test_entries[0]);
+    TB_TEST_REQUIRE(tb_treeview_set_focus_item(tree, b));
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT(!tb_treeview_is_open(tree, b));
+    navigate(&made, TB_GUI_NAV_ACCEPT);
+    TB_TEST_EXPECT(tb_treeview_is_open(tree, b));
+
+    /* Control+Tab goes back to the rows, and gives them the focus. */
+    const tb_window_event tab = {
+        .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_TAB, .modifiers = TB_MODIFIER_CONTROL};
+    TB_TEST_EXPECT(demo_shell_event(made.shell, &tab));
+    update(&made);
+    TB_TEST_EXPECT(tb_widget_visible(find(&made, "home/rows")));
+    TB_TEST_EXPECT(!tb_widget_visible(tree));
+    TB_TEST_EXPECT(focused(&made, "home/rows"));
+    close_case(&made);
+}
+
 /* A clock for a loop without a window, which moves on a fiftieth of a
  * second each time it is read, so that every step of the loop runs a tick. */
 static uint64_t input_test_now(void *context)

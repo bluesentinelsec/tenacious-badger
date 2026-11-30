@@ -62,6 +62,25 @@ void tb_data_check_warning(tb_data_check *check, const tb_data_node *node, const
     tb_data_report(check, TB_DATA_WARNING, node, NULL, reason, detail);
 }
 
+void tb_data_diagnostics_add(tb_data_diagnostics *diagnostics, tb_data_severity severity,
+                             const char *file_name, const char *reason, const char *detail)
+{
+    TB_ASSERT(reason != NULL);
+    tb_data_report_plain(diagnostics, severity, file_name, 0, 0, "", reason, detail);
+}
+
+void tb_data_diagnostics_add_at(tb_data_diagnostics *diagnostics, tb_data_severity severity,
+                                const tb_data_node *node, const char *reason, const char *detail)
+{
+    tb_data_check check = {0};
+
+    TB_ASSERT(node != NULL && reason != NULL);
+    check = (tb_data_check){.registry = node->document->registry,
+                            .document = node->document,
+                            .diagnostics = diagnostics};
+    tb_data_report(&check, severity, node, NULL, reason, detail);
+}
+
 const tb_data_registry *tb_data_check_registry(const tb_data_check *check)
 {
     TB_ASSERT(check != NULL);
