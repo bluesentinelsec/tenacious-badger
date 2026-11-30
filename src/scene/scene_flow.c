@@ -1,0 +1,232 @@
+/* The scenes that run, and a project's flow between them. */
+#include "badger/scene.h"
+
+#include "badger/assert.h"
+#include "badger/memory.h"
+#include "badger/str.h"
+
+struct tb_scene_stack
+{
+    tb_scene **scenes; /* bottom first */
+    size_t count;
+    size_t capacity;
+};
+
+tb_scene_stack *tb_scene_stack_create(void)
+{
+    return tb_calloc(1, sizeof(tb_scene_stack));
+}
+
+void tb_scene_stack_destroy(tb_scene_stack *stack)
+{
+    if (stack == NULL)
+    {
+        return;
+    }
+    while (tb_scene_stack_pop(stack))
+    {
+        /* Each pop destroys the scene on top. */
+    }
+    tb_free(stack->scenes);
+    tb_free(stack);
+}
+
+void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)
+{
+    TB_ASSERT(stack != NULL && scene != NULL);
+    if (stack->count == stack->capacity)
+    {
+        stack->capacity = stack->capacity == 0 ? 4 : stack->capacity * 2;
+        stack->scenes = tb_realloc_array(stack->scenes, stack->capacity, sizeof(tb_scene *));
+    }
+    stack->scenes[stack->count] = scene;
+    stack->count++;
+}
+
+bool tb_scene_stack_pop(tb_scene_stack *stack)
+{
+    TB_ASSERT(stack != NULL);
+    if (stack->count == 0)
+    {
+        return false;
+    }
+    stack->count--;
+    tb_scene_destroy(stack->scenes[stack->count]);
+    stack->scenes[stack->count] = NULL;
+    return true;
+}
+
+void tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene)
+{
+    TB_ASSERT(stack != NULL && scene != NULL);
+    while (tb_scene_stack_pop(stack))
+    {
+        /* Each pop destroys the scene on top. */
+    }
+    tb_scene_stack_push(stack, scene);
+}
+
+size_t tb_scene_stack_count(const tb_scene_stack *stack)
+{
+    TB_ASSERT(stack != NULL);
+    return stack->count;
+}
+
+tb_scene *tb_scene_stack_at(const tb_scene_stack *stack, size_t index)
+{
+    TB_ASSERT(stack != NULL && index < stack->count);
+    return stack->scenes[index];
+}
+
+bool tb_scene_stack_paused(const tb_scene_stack *stack, size_t index)
+{
+    TB_ASSERT(stack != NULL && index < stack->count);
+    for (size_t above = index + 1; above < stack->count; above++)
+    {
+        if (tb_str_equal(tb_scene_role(stack->scenes[above]), "overlay"))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* ---------------------------------------------------------------------------
+ * The flow.
+ * ------------------------------------------------------------------------- */
+
+struct tb_flow
+{
+    tb_data_node *states;
+    const char *state;     /* the state's key, in the project's document */
+    tb_data_node *current; /* the state's object */
+    double elapsed;        /* seconds in the state */
+};
+
+/* A state by name, or NULL. */
+static tb_data_node *tb_flow_find(const tb_flow *flow, const char *name, const char **key)
+{
+    for (size_t index = 0; index < tb_data_count(flow->states); index++)
+    {
+        if (tb_str_equal(tb_data_key_at(flow->states, index), name))
+        {
+            *key = tb_data_key_at(flow->states, index);
+            return tb_data_at(flow->states, index);
+        }
+    }
+    return NULL;
+}
+
+bool tb_flow_create(tb_data_document *project, tb_flow **flow)
+{
+    tb_data_node *const root = tb_data_root(project);
+    const tb_data_node *const initial = tb_data_find(root, "flow.initial");
+    tb_data_node *const states = tb_data_find(root, "flow.states");
+    tb_flow *made = NULL;
+    const char *key = NULL;
+    tb_data_node *state = NULL;
+
+    TB_ASSERT(flow != NULL);
+    *flow = NULL;
+    if (initial == NULL || states == NULL || tb_data_string(initial, NULL)[0] == '\0')
+    {
+        return false;
+    }
+    made = tb_calloc(1, sizeof(tb_flow));
+    made->states = states;
+    state = tb_flow_find(made, tb_data_string(initial, NULL), &key);
+    if (state == NULL)
+    {
+        /* A checked project's initial state is one of its states. */
+        tb_free(made);
+        return false;
+    }
+    made->state = key;
+    made->current = state;
+    *flow = made;
+    return true;
+}
+
+void tb_flow_destroy(tb_flow *flow)
+{
+    tb_free(flow);
+}
+
+const char *tb_flow_state(const tb_flow *flow)
+{
+    TB_ASSERT(flow != NULL);
+    return flow->state;
+}
+
+const char *tb_flow_scene(const tb_flow *flow)
+{
+    TB_ASSERT(flow != NULL);
+    return tb_data_string(tb_data_get(flow->current, "scene"), NULL);
+}
+
+/* Go by a transition, and say where to. */
+static bool tb_flow_take(tb_flow *flow, const tb_data_node *transition, tb_flow_change *change)
+{
+    const char *key = NULL;
+    tb_data_node *const state =
+        tb_flow_find(flow, tb_data_string(tb_data_get(transition, "to"), NULL), &key);
+    const tb_data_node *const fade = tb_data_get(transition, "fade");
+
+    if (state == NULL)
+    {
+        return false;
+    }
+    flow->state = key;
+    flow->current = state;
+    flow->elapsed = 0.0;
+    if (change != NULL)
+    {
+        *change = (tb_flow_change){
+            .state = key,
+            .scene = tb_flow_scene(flow),
+            .fade = fade != NULL ? tb_data_float(tb_data_get(fade, "duration")) : 0.0,
+            .easing = fade != NULL ? tb_data_string(tb_data_get(fade, "easing"), NULL) : "smooth",
+            .color = {0.0, 0.0, 0.0, 1.0}};
+        if (fade != NULL)
+        {
+            (void)tb_data_floats(tb_data_get(fade, "color"), change->color, 4);
+        }
+    }
+    return true;
+}
+
+bool tb_flow_send(tb_flow *flow, const char *event, tb_flow_change *change)
+{
+    const tb_data_node *transitions = NULL;
+
+    TB_ASSERT(flow != NULL && event != NULL);
+    transitions = tb_data_get(flow->current, "transitions");
+    for (size_t index = 0; transitions != NULL && index < tb_data_count(transitions); index++)
+    {
+        const tb_data_node *const transition = tb_data_at(transitions, index);
+        if (tb_str_equal(tb_data_string(tb_data_get(transition, "on"), NULL), event))
+        {
+            return tb_flow_take(flow, transition, change);
+        }
+    }
+    return false;
+}
+
+bool tb_flow_update(tb_flow *flow, double seconds, tb_flow_change *change)
+{
+    const tb_data_node *transitions = NULL;
+
+    TB_ASSERT(flow != NULL && seconds >= 0.0);
+    flow->elapsed += seconds;
+    transitions = tb_data_get(flow->current, "transitions");
+    for (size_t index = 0; transitions != NULL && index < tb_data_count(transitions); index++)
+    {
+        const tb_data_node *const transition = tb_data_at(transitions, index);
+        if (tb_str_equal(tb_data_string(tb_data_get(transition, "on"), NULL), "timeout") &&
+            flow->elapsed >= tb_data_float(tb_data_get(transition, "after")))
+        {
+            return tb_flow_take(flow, transition, change);
+        }
+    }
+    return false;
+}

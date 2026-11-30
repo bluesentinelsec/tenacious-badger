@@ -1,0 +1,61 @@
+/* The shapes: every shape the renderer generates, lit, turning, on a grid,
+ * which several demos draw under what they show. */
+#include "demo_kit.h"
+
+#include "badger/memory.h"
+
+bool demo_kit_shapes_create(demo_kit *box, void **state)
+{
+    demo_kit_shapes *const scene = tb_calloc(1, sizeof(*scene));
+
+    *state = scene;
+    for (int shape = 0; shape < DEMO_KIT_SHAPE_COUNT; shape++)
+    {
+        scene->meshes[shape] = tb_mesh_create_shape(box->renderer, (tb_mesh_shape)shape, 0);
+    }
+    scene->floor = tb_mesh_create_shape(box->renderer, TB_MESH_PLANE, 0);
+    return true;
+}
+
+void demo_kit_shapes_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+{
+    static const tb_vec4 colors[DEMO_KIT_SHAPE_COUNT] = {
+        {0.90f, 0.35f, 0.30f, 1}, {0.85f, 0.85f, 0.85f, 1}, {0.30f, 0.70f, 0.95f, 1},
+        {0.95f, 0.75f, 0.25f, 1}, {0.55f, 0.85f, 0.40f, 1}, {0.80f, 0.45f, 0.90f, 1},
+        {0.95f, 0.55f, 0.20f, 1}};
+    const demo_kit_shapes *const scene = state;
+    const float turn = (float)frame->seconds * 0.6f;
+
+    tb_renderer_draw_mesh(
+        box->renderer, scene->floor,
+        tb_mat4_from_trs((tb_vec3){0, -0.01f, 0}, tb_quat_identity(), (tb_vec3){24, 1, 24}),
+        (tb_vec4){0.22f, 0.23f, 0.25f, 1});
+    for (int shape = 0; shape < DEMO_KIT_SHAPE_COUNT; shape++)
+    {
+        const float x = ((float)shape - (float)(DEMO_KIT_SHAPE_COUNT - 1) * 0.5f) * 1.6f;
+        const tb_quat spin = tb_quat_mul(tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, turn),
+                                         tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, 0.4f));
+        const tb_mat4 transform =
+            tb_mat4_from_trs((tb_vec3){x, 0.75f, 0}, spin, (tb_vec3){1, 1, 1});
+        tb_renderer_draw_mesh(box->renderer, scene->meshes[shape], transform, colors[shape]);
+        tb_debug_box(box->renderer, transform, (tb_vec3){0.5f, 0.5f, 0.5f},
+                     (tb_vec4){1, 1, 1, 0.25f}, 0);
+    }
+    tb_debug_grid(box->renderer, (tb_vec3){0, 0, 0}, 24.0f, 24, (tb_vec4){0.35f, 0.36f, 0.4f, 1},
+                  0);
+    tb_debug_axes(box->renderer, tb_mat4_identity(), 1.0f, TB_DEBUG_ON_TOP);
+    tb_debug_arrow(box->renderer, (tb_vec3){0, 2.5f, 0}, (tb_vec3){0, 1.6f, 0},
+                   (tb_vec4){1, 1, 0.3f, 1}, 0);
+}
+
+void demo_kit_shapes_destroy(demo_kit *box, void *state)
+{
+    demo_kit_shapes *const scene = state;
+
+    for (int shape = 0; shape < DEMO_KIT_SHAPE_COUNT; shape++)
+    {
+        tb_mesh_destroy(box->renderer, scene->meshes[shape]);
+    }
+    tb_mesh_destroy(box->renderer, scene->floor);
+    tb_free(scene);
+}

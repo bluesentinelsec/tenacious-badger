@@ -74,6 +74,12 @@ void demo_director_set_fade(demo_director *director, double seconds, demo_easing
  * made. False, changing nothing, anywhere but home. */
 bool demo_director_open(demo_director *director, const demo_entry *entry);
 
+/* Begin a scene at once, from home, with no fade: it is made now, and its
+ * first load step runs in the next demo_director_frame(), so that a scene
+ * that loads in one step is drawn in the frame it began, as a test or a
+ * card's capture wants. False, changing nothing, anywhere but home. */
+bool demo_director_play(demo_director *director, const demo_entry *entry);
+
 /* Go home from a scene, paused or not: it fades out, then is left. False,
  * changing nothing, without a scene seen. */
 bool demo_director_return_home(demo_director *director);

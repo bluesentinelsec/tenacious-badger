@@ -23,8 +23,9 @@ typedef struct demo_context_desc
     /* Where the demos' files are: <directory>/<name>, one directory a demo;
      * NULL for none. */
     const char *files_directory;
-    bool audio; /* Open the audio device when a scene asks for the mixer. */
-    bool quiet; /* Write nothing to the log. */
+    demo_launch launch; /* What the command line asked of the demos. */
+    bool audio;         /* Open the audio device when a scene asks for the mixer. */
+    bool quiet;         /* Write nothing to the log. */
 } demo_context_desc;
 
 /* Make a context. Never NULL. */
@@ -47,6 +48,9 @@ bool demo_context_take_return(demo_context *context);
 /* The camera and clear color the scene set. */
 const tb_camera *demo_context_camera(const demo_context *context);
 tb_vec4 demo_context_clear(const demo_context *context);
+
+/* Whether the scene asked to be laid out over the whole window. */
+bool demo_context_whole_window(const demo_context *context);
 
 /* Once a frame: release the clips no voice plays any longer; without an
  * audio device, mix a block to nothing, so that the mixer's commands are

@@ -1,13 +1,15 @@
-# badger-sandbox: draws the engine's test scenes in a window, to look at by
-# eye. A developer tool: built with the engine, never shipped with a game.
-add_executable(badger-sandbox sandbox.c sandbox_capture.c sandbox_display.c sandbox_scenes.c
-    sandbox_skinning.c sandbox_gui.c sandbox_gui_fonts.c sandbox_gui_options.c sandbox_gui_tool.c
-    sandbox_audio.c sandbox_gamepad.c sandbox_input.c sandbox_inspector.c sandbox_lighting.c sandbox_ui.c)
-target_link_libraries(badger-sandbox PRIVATE TenaciousBadger::badger)
-# Read where they are in the source tree, so that the author edits them
-# while the sandbox runs, and sees them loaded again.
-target_compile_definitions(badger-sandbox PRIVATE
-    SANDBOX_RESOURCES="${CMAKE_CURRENT_SOURCE_DIR}/resources")
+# badger-sandbox: one of badger-demo's demos, run by itself in a window,
+# for the tests that drive a scene by name and capture its last frame. A
+# developer tool: built with the engine, never shipped with a game. Its
+# scenes are badger-demo's (demo/), so it is built only with them.
+if(NOT TARGET badger_demo_scenes)
+    message(FATAL_ERROR "badger-sandbox plays badger-demo's demos: configure with TB_BUILD_DEMO=ON, "
+        "or TB_BUILD_SANDBOX=OFF")
+endif()
+add_executable(badger-sandbox sandbox_main.c)
+target_link_libraries(badger-sandbox PRIVATE badger_demo_scenes)
+# The host's screens and the demos' files beside it, in Demo/.
+add_dependencies(badger-sandbox badger_demo_content)
 
 tb_configure_target(badger-sandbox)
 tb_analyze_target(badger-sandbox)
@@ -62,7 +64,7 @@ if(TB_BUILD_TESTS)
         sandbox.shows_input_on_the_null_backend
         sandbox.opens_audio_on_the_null_backend
         sandbox.shows_gamepads_on_the_null_backend PROPERTIES
-        SKIP_REGULAR_EXPRESSION "no windowing")
+        SKIP_REGULAR_EXPRESSION "no window")
     if(WIN32)
         # The shapes drawn by D3D12 on WARP, the last frame saved.
         add_test(NAME sandbox.draws_and_captures_on_d3d12
