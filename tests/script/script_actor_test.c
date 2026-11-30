@@ -27,6 +27,9 @@ typedef struct actor_fixture
     tb_script *script;
 } actor_fixture;
 
+/* The game's one script root. */
+static const char *const actor_roots[] = {"Game/scripts"};
+
 static actor_fixture actor_start(bool with_registry)
 {
     actor_fixture fixture = {tb_vfs_create(NULL), NULL, NULL};
@@ -39,7 +42,8 @@ static actor_fixture actor_start(bool with_registry)
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = fixture.vfs;
     config.registry = fixture.registry;
-    config.root = "Game/scripts";
+    config.roots = actor_roots;
+    config.root_count = 1;
     TB_TEST_REQUIRE_UINT(tb_script_create(&config, &fixture.script), ==, TB_SCRIPT_OK);
     size_t length = 0;
     const char *check = script_fixture_text("support/check.rb", &length);

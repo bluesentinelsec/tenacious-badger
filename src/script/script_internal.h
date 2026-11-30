@@ -30,7 +30,9 @@ struct tb_script
     tb_allocator allocator;
     bool custom_allocator;
     struct tb_vfs *vfs;
-    char *root;
+    /* The project's script roots, owned; "" is the whole VFS. */
+    char **roots;
+    size_t root_count;
     struct tb_log *log;
     /* Where script classes register their types; NULL for nowhere. */
     struct tb_data_registry *registry;

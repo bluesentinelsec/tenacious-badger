@@ -259,6 +259,7 @@ set(TB_TEST_CASE_SOURCES
     ${TB_SCRIPT_DATA_SOURCE}
     script/script_test.c
     script/script_actor_test.c
+    script/script_confine_test.c
     script/script_scene_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c
@@ -332,6 +333,10 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
 endif()
 
 list(APPEND TB_TEST_CASE_SOURCES ${tb_test_audio_display})
+# Links on disk, which a test can make only where making one needs no privilege.
+if(NOT WIN32)
+    list(APPEND TB_TEST_CASE_SOURCES script/script_links_test.c)
+endif()
 tb_add_tests(tb_tests SOURCES ${TB_TEST_CASE_SOURCES} LIBRARIES TenaciousBadger::badger)
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
