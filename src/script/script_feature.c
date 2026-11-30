@@ -138,6 +138,8 @@ tb_script_result tb_script_features_check(const char *const *features, size_t co
     for (size_t index = 0; index < count; index++)
     {
         const tb_script_feature *feature = tb_script_feature_find(features[index]);
+        /* The loop above found each. */
+        TB_ASSERT(feature != NULL);
         for (size_t need = 0; need < feature->require_count; need++)
         {
             if (!tb_script_features_name(features, count, feature->requires[need]))
