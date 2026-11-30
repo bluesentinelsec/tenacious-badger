@@ -434,6 +434,7 @@ working where they were; `badger studio` names it, `badger demos` lists the
 demos in place of `badger list`, and `--log-file` before any command sends
 that command's output to a file. `tb_cli_finish_to()` finishes a command
 line to the caller's own streams. See [the badger command line](badger.md).
+
 `badger/process.h` runs other programs and waits for them: `tb_process_run()`
 finds a program on `PATH`, never in the current directory, passes it a list
 of arguments that arrive exactly as given, never a string for a shell,

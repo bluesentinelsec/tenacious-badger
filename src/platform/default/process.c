@@ -39,6 +39,8 @@ bool tb_process_read_input(void *bytes, size_t capacity, size_t *length)
     (void)capacity;
     (void)length;
     tb_default_not_implemented("platform.process", "tb_process_read_input");
+}
+
 size_t tb_process_current_directory(char *buffer, size_t capacity)
 {
     (void)buffer;

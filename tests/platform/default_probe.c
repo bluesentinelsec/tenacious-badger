@@ -303,6 +303,8 @@ TB_TEST(platform_default, tb_process_read_input)
     size_t length = 0;
 
     (void)tb_process_read_input(bytes, sizeof(bytes), &length);
+}
+
 TB_TEST(platform_default, tb_process_current_directory)
 {
     (void)tb_process_current_directory(NULL, 0);
