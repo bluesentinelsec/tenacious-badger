@@ -393,3 +393,10 @@ A game or an application boots from its project with `badger/project.h`:
 of settings put under the player's by build, and the scene it starts in.
 `badger-data project --stage export` checks a project and every scene it
 reaches, as the desktop export now does for Burrow's before it packages.
+
+Scenes run with `badger/scene.h`: a scene file made into one tree of actors
+in order, the scenes it places as prefabs put under their actors with their
+overrides applied, and the scene it extends merged in by ID, with handles to
+actors that go stale when they are removed. A stack holds the scenes that
+run, an overlay pausing what is under it, and a project's flow moves between
+its scenes on events and timeouts, with each transition's fade.

@@ -1,0 +1,109 @@
+{
+  "format": "badger-scene",
+  "version": 1,
+  "id": "moon0000",
+  "name": "Moon",
+  "extends": "",
+  "role": "level",
+  "world": {
+    "clock": {
+      "tick_rate": 0,
+      "time_scale": 1.0
+    },
+    "gravity": [
+      0.0,
+      -9.81,
+      0.0
+    ],
+    "physics": {}
+  },
+  "environment": {
+    "background": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "sky": "none",
+    "ambient": [
+      0.03,
+      0.03,
+      0.03,
+      1.0
+    ],
+    "exposure": 0.0,
+    "fog": {
+      "enabled": false,
+      "color": [
+        0.5,
+        0.55,
+        0.6,
+        1.0
+      ],
+      "density": 0.02
+    }
+  },
+  "camera": "",
+  "systems": [],
+  "input": {
+    "contexts": []
+  },
+  "audio": {
+    "music": "",
+    "ambience": "",
+    "fade": 1.0
+  },
+  "transitions": {
+    "in": {
+      "duration": 0.35,
+      "easing": "smooth",
+      "color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "out": {
+      "duration": 0.35,
+      "easing": "smooth",
+      "color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "variables": {},
+  "events": [],
+  "preload": [],
+  "actors": {
+    "body": {
+      "name": "Moon",
+      "order": 0,
+      "enabled": true,
+      "tags": [],
+      "instance": "",
+      "overrides": {},
+      "components": {
+        "behavior": {
+          "type": "demo.orbit",
+          "properties": {
+            "color": [
+              0.8,
+              0.82,
+              0.9,
+              1
+            ],
+            "period": 3,
+            "radius": 40,
+            "size": 6
+          }
+        }
+      },
+      "connections": [],
+      "children": {}
+    }
+  }
+}

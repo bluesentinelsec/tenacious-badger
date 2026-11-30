@@ -1,0 +1,235 @@
+{
+  "format": "badger-scene",
+  "version": 1,
+  "id": "orrery00",
+  "name": "Orrery",
+  "extends": "",
+  "role": "level",
+  "world": {
+    "clock": {
+      "tick_rate": 0,
+      "time_scale": 1.0
+    },
+    "gravity": [
+      0.0,
+      -9.81,
+      0.0
+    ],
+    "physics": {}
+  },
+  "environment": {
+    "background": [
+      0.02,
+      0.02,
+      0.05,
+      1.0
+    ],
+    "sky": "none",
+    "ambient": [
+      0.03,
+      0.03,
+      0.03,
+      1.0
+    ],
+    "exposure": 0.0,
+    "fog": {
+      "enabled": false,
+      "color": [
+        0.5,
+        0.55,
+        0.6,
+        1.0
+      ],
+      "density": 0.02
+    }
+  },
+  "camera": "",
+  "systems": [],
+  "input": {
+    "contexts": []
+  },
+  "audio": {
+    "music": "",
+    "ambience": "",
+    "fade": 1.0
+  },
+  "transitions": {
+    "in": {
+      "duration": 0.35,
+      "easing": "smooth",
+      "color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "out": {
+      "duration": 0.35,
+      "easing": "smooth",
+      "color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "variables": {},
+  "events": [],
+  "preload": [],
+  "actors": {
+    "sun": {
+      "name": "Sun",
+      "order": 0,
+      "enabled": true,
+      "tags": [],
+      "instance": "",
+      "overrides": {},
+      "components": {
+        "behavior": {
+          "type": "demo.orbit",
+          "properties": {
+            "color": [
+              1,
+              0.8,
+              0.3,
+              1
+            ],
+            "size": 48
+          }
+        }
+      },
+      "connections": [],
+      "children": {
+        "inner": {
+          "name": "Inner",
+          "order": 1,
+          "enabled": true,
+          "tags": [],
+          "instance": "",
+          "overrides": {},
+          "components": {
+            "behavior": {
+              "type": "demo.orbit",
+              "properties": {
+                "color": [
+                  0.9,
+                  0.5,
+                  0.3,
+                  1
+                ],
+                "period": 8,
+                "radius": 140,
+                "size": 14
+              }
+            }
+          },
+          "connections": [],
+          "children": {}
+        },
+        "blue": {
+          "name": "Blue",
+          "order": 2,
+          "enabled": true,
+          "tags": [],
+          "instance": "",
+          "overrides": {},
+          "components": {
+            "behavior": {
+              "type": "demo.orbit",
+              "properties": {
+                "color": [
+                  0.3,
+                  0.6,
+                  1,
+                  1
+                ],
+                "period": 16,
+                "phase": 0.25,
+                "radius": 260,
+                "size": 20
+              }
+            }
+          },
+          "connections": [],
+          "children": {
+            "moon": {
+              "name": "Moon",
+              "order": 0,
+              "enabled": true,
+              "tags": [],
+              "instance": "/moon.scene.json",
+              "overrides": {},
+              "components": {},
+              "connections": [],
+              "children": {}
+            }
+          }
+        },
+        "giant": {
+          "name": "Giant",
+          "order": 3,
+          "enabled": true,
+          "tags": [],
+          "instance": "",
+          "overrides": {},
+          "components": {
+            "behavior": {
+              "type": "demo.orbit",
+              "properties": {
+                "color": [
+                  0.85,
+                  0.7,
+                  0.5,
+                  1
+                ],
+                "period": 30,
+                "phase": 0.6,
+                "radius": 420,
+                "size": 34
+              }
+            }
+          },
+          "connections": [],
+          "children": {
+            "first": {
+              "name": "First moon",
+              "order": 1,
+              "enabled": true,
+              "tags": [],
+              "instance": "/moon.scene.json",
+              "overrides": {
+                "body/behavior.properties.period": 4,
+                "body/behavior.properties.radius": 60
+              },
+              "components": {},
+              "connections": [],
+              "children": {}
+            },
+            "second": {
+              "name": "Second moon",
+              "order": 2,
+              "enabled": true,
+              "tags": [],
+              "instance": "/moon.scene.json",
+              "overrides": {
+                "body/behavior.properties.color": [
+                  0.6,
+                  0.9,
+                  0.7,
+                  1
+                ],
+                "body/behavior.properties.period": 7,
+                "body/behavior.properties.radius": 85
+              },
+              "components": {},
+              "connections": [],
+              "children": {}
+            }
+          }
+        }
+      }
+    }
+  }
+}
