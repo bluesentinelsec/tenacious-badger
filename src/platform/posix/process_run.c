@@ -507,18 +507,18 @@ tb_process_status tb_process_run(const tb_process_command *command, tb_process_o
 {
     tb_posix_capture captures[3] = {
         {-1, -1, NULL, 0, 0}, {-1, -1, NULL, 0, 0}, {-1, -1, NULL, 0, 0}};
-    const tb_process_pipe pipes[] = {command->input, command->output, command->error};
     const tb_process_outcome empty = TB_PROCESS_OUTCOME_INIT;
-    const int64_t deadline =
-        command->timeout_milliseconds == 0
-            ? -1
-            : tb_posix_now_milliseconds() + (int64_t)command->timeout_milliseconds;
     char *path = NULL;
     pid_t child = 0;
     bool failed = false;
     tb_process_status status = TB_PROCESS_EXITED;
 
     TB_ASSERT(command != NULL && command->program != NULL && outcome != NULL);
+    const tb_process_pipe pipes[] = {command->input, command->output, command->error};
+    const int64_t deadline =
+        command->timeout_milliseconds == 0
+            ? -1
+            : tb_posix_now_milliseconds() + (int64_t)command->timeout_milliseconds;
     TB_ASSERT(command->input != TB_PROCESS_PIPE_CAPTURE);
     TB_ASSERT(command->arguments != NULL || command->argument_count == 0);
     TB_ASSERT(command->environment != NULL || command->environment_count == 0);

@@ -792,10 +792,10 @@ tb_process_status tb_process_run(const tb_process_command *command, tb_process_o
     tb_win32_command converted = {0};
     tb_win32_streams streams = {0};
     PROCESS_INFORMATION process = {0};
-    const tb_process_pipe pipes[] = {command->input, command->output, command->error};
     tb_process_status status = TB_PROCESS_EXITED;
 
     TB_ASSERT(command != NULL && command->program != NULL && outcome != NULL);
+    const tb_process_pipe pipes[] = {command->input, command->output, command->error};
     TB_ASSERT(command->input != TB_PROCESS_PIPE_CAPTURE);
     TB_ASSERT(command->arguments != NULL || command->argument_count == 0);
     TB_ASSERT(command->environment != NULL || command->environment_count == 0);
