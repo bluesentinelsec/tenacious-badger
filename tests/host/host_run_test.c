@@ -36,10 +36,7 @@ static const char run_test_manifest[] =
 static void write_file(const char *root, const char *name, const char *text)
 {
     char path[TEST_PATH_CAPACITY] = {0};
-    char parent[TEST_PATH_CAPACITY] = {0};
     (void)tb_fmt_buffer(path, sizeof(path), "%s/%s", root, name);
-    (void)tb_fmt_buffer(parent, sizeof(parent), "%s/src", root);
-    (void)tb_fs_make_directories((tb_path_view){parent, tb_str_length(parent)});
     TB_TEST_REQUIRE_UINT(
         tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
         TB_FS_OK);
@@ -88,7 +85,7 @@ static int run_counter(const char *const *arguments, size_t count)
     TB_TEST_REQUIRE_UINT(
         tb_fs_temp_directory((tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==, TB_FS_OK);
     write_file(workspace, "project.json", run_test_manifest);
-    write_file(workspace, "src/main.rb", run_test_main);
+    write_file(workspace, "main.rb", run_test_main);
     TB_TEST_REQUIRE_UINT(tb_process_current_directory(previous, sizeof(previous)), >, 0);
     TB_TEST_REQUIRE(tb_process_set_current_directory(workspace));
     (void)tb_command_register(commands, &run);

@@ -26,7 +26,7 @@ int tb_host_command_run(const tb_command_call *call)
         .description =
             "Run the tool project in the current directory, as go run . and cargo run do: its "
             "manifest and layout checked, granted only the features it declares, its "
-            "src/main.rb loaded and main(args) called with the words after --args. Its "
+            "main.rb loaded and main(args) called with the words after --args. Its "
             "standard input, output and error are badger's, and its exit code is badger's.\n\n",
         .epilog = "For example: badger run --args Seattle; and badger -C tools/weather run --args "
                   "--verbose Seattle, which runs a project elsewhere and gives main both "

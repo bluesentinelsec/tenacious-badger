@@ -1,5 +1,5 @@
 /* A tool project, run (badger/tool.h): its manifest loaded, its features
- * granted, its src/main.rb required, and its main(args) called. What cannot
+ * granted, its main.rb required, and its main(args) called. What cannot
  * run is a diagnostic on the console's error stream, in decision 0010's one
  * shape; what main raises and does not rescue is written as Ruby writes it. */
 #include "badger/tool.h"
@@ -19,11 +19,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Where a tool's Ruby is, in its directory and in the VFS. */
-#define TB_TOOL_SOURCE "src"
-/* Its entrypoint, required by its name in the source directory. */
+/* A tool's Ruby is its whole directory, mounted at the VFS's root, so that
+ * a require is rooted at the project (decision 0011): "lib/cli/app" is
+ * lib/cli/app.rb. Its entrypoint is main.rb at the root. */
 #define TB_TOOL_ENTRY "main"
-#define TB_TOOL_ENTRY_FILE "src/main.rb"
+#define TB_TOOL_ENTRY_FILE "main.rb"
 
 /* What a run holds, released at its end. */
 typedef struct tb_tool_run_state
@@ -126,30 +126,25 @@ static bool tb_tool_grant(tb_tool_run_state *run)
     return false;
 }
 
-/* Mounts src/ and makes the script state; false, said, when it cannot. */
+/* Mounts the project's directory and makes the script state; false, said,
+ * when it cannot. */
 static bool tb_tool_start(tb_tool_run_state *run, const tb_tool_options *options)
 {
-    tb_path_result joined = TB_PATH_OK;
-    run->source =
-        tb_path_join_new(NULL, tb_fs_native_style(),
-                         (tb_path_view){options->directory, tb_str_length(options->directory)},
-                         (tb_path_view){TB_TOOL_SOURCE, sizeof(TB_TOOL_SOURCE) - 1}, &joined);
+    run->source = tb_str_dup(NULL, options->directory);
     run->vfs = tb_vfs_create(NULL);
-    if (run->source == NULL ||
-        tb_vfs_mount_directory(run->vfs, TB_TOOL_SOURCE, sizeof(TB_TOOL_SOURCE) - 1, run->source,
-                               0) != TB_VFS_OK)
+    if (tb_vfs_mount_directory(run->vfs, "", 0, run->source, 0) != TB_VFS_OK)
     {
         tb_tool_say(run->console,
-                    "%s:1:1: error: a tool's Ruby is in src, which is missing: add src/main.rb, "
+                    "%s:1:1: error: the project's directory could not be read: add main.rb, "
                     "defining main(args) [tool-main]\n",
                     TB_TOOL_ENTRY_FILE);
         return false;
     }
-    static const char *const roots[] = {TB_TOOL_SOURCE};
+    /* One root, the whole VFS: the project's directory. */
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = run->vfs;
-    config.roots = roots;
-    config.root_count = 1;
+    config.roots = NULL;
+    config.root_count = 0;
     config.features = run->features;
     config.feature_count = run->feature_count;
     config.console = run->console;
@@ -210,7 +205,7 @@ static int tb_tool_failed(const tb_tool_run_state *run, tb_script_result result)
     if (result == TB_SCRIPT_NOT_FOUND && tb_str_equal(error->file, TB_TOOL_ENTRY_FILE))
     {
         tb_tool_say(run->console,
-                    "%s:1:1: error: a tool's entrypoint is src/main.rb, which is missing: add it, "
+                    "%s:1:1: error: a tool's entrypoint is main.rb, which is missing: add it, "
                     "defining main(args) [tool-main]\n",
                     TB_TOOL_ENTRY_FILE);
         return TB_TOOL_EXIT_FAILURE;
@@ -219,7 +214,7 @@ static int tb_tool_failed(const tb_tool_run_state *run, tb_script_result result)
     return TB_TOOL_EXIT_FAILURE;
 }
 
-/* Requires src/main.rb and calls main(args): the exit code. */
+/* Requires main.rb and calls main(args): the exit code. */
 static int tb_tool_main(tb_tool_run_state *run, const tb_tool_options *options)
 {
     tb_script_result required = tb_script_require(run->script, TB_TOOL_ENTRY);

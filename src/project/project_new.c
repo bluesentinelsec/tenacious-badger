@@ -46,6 +46,10 @@ struct tb_project_plan
     bool asked_user;
     char user_name[TB_PROJECT_VALUE_CAPACITY];
     char user_handle[TB_PROJECT_VALUE_CAPACITY];
+    /* Whether --no-scaffold left the examples out. */
+    bool no_examples;
+    /* The text tb_project_plan_file_text() last made. */
+    char *file_text;
 };
 
 static const struct
@@ -115,6 +119,7 @@ void tb_project_plan_destroy(tb_project_plan *plan)
         tb_str_free(NULL, plan->current[index]);
     }
     tb_str_free(NULL, plan->working_directory);
+    tb_str_free(NULL, plan->file_text);
     tb_free(plan);
 }
 
@@ -747,24 +752,19 @@ bool tb_project_plan_check(tb_project_plan *plan, tb_project_field field, char *
  * The files.
  * ------------------------------------------------------------------------- */
 
-size_t tb_project_plan_files(tb_project_plan *plan, const char **names, size_t capacity)
-{
-    const tb_vcs_backend *const backend =
-        tb_vcs_find(plan->vcs, tb_project_plan_get(plan, TB_PROJECT_FIELD_VCS));
-    const char *const ignore =
-        backend != NULL && backend->ignore_file != NULL ? backend->ignore_file : ".gitignore";
-    const char *const files[] = {TB_PROJECT_FILE_NAME, "src/main.rb", "test/main_test.rb", ignore,
-                                 "README.md"};
-    size_t count = 0;
+/* Makes a file's text, from malloc. */
+typedef char *tb_project_text_function(tb_project_plan *plan);
 
-    TB_ASSERT(names != NULL || capacity == 0);
-    for (size_t index = 0; index < sizeof(files) / sizeof(files[0]) && count < capacity; index++)
-    {
-        names[count] = files[index];
-        count++;
-    }
-    return count;
-}
+/* What a template is given: the project's names and words, made safe for
+ * where they go. Each is from malloc. */
+typedef struct tb_project_words
+{
+    char *name;        /* For a comment: as the user gave it. */
+    char *binary;      /* For a Ruby string. */
+    char *description; /* For a Ruby string. */
+    char *version;     /* For a Ruby string. */
+    char namespace_constant[TB_NAME_CAPACITY];
+} tb_project_words;
 
 /* Text for a Ruby string in double quotes: backslashes, quotes and `#`
  * escaped, so that nothing in it is interpolated. */
@@ -783,39 +783,222 @@ static char *tb_project_ruby_string(const char *text)
     return result;
 }
 
+static tb_project_words tb_project_words_make(tb_project_plan *plan)
+{
+    tb_project_words words = {0};
+    words.name = tb_str_dup(NULL, tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME));
+    words.binary = tb_project_ruby_string(tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY));
+    words.description =
+        tb_project_ruby_string(tb_project_plan_get(plan, TB_PROJECT_FIELD_DESCRIPTION));
+    words.version = tb_project_ruby_string(tb_project_plan_get(plan, TB_PROJECT_FIELD_VERSION));
+    /* The binary was checked before anything is written, so this is too. */
+    (void)tb_name_namespace(tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY),
+                            words.namespace_constant, sizeof(words.namespace_constant));
+    return words;
+}
+
+static void tb_project_words_release(tb_project_words *words)
+{
+    tb_str_free(NULL, words->name);
+    tb_str_free(NULL, words->binary);
+    tb_str_free(NULL, words->description);
+    tb_str_free(NULL, words->version);
+}
+
+/* main.rb: the one entry point, which only hands the arguments to the
+ * application. */
 static char *tb_project_main_rb(tb_project_plan *plan)
 {
-    char *const name = tb_project_ruby_string(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME));
-    char *const binary = tb_project_ruby_string(tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY));
-    char *const text =
-        tb_fmt_string(NULL,
-                      "# %s: %s\n"
-                      "def main(args)\n"
-                      "  if args.length == 0\n"
-                      "    STDERR.puts(\"usage: %s <city>\")\n"
-                      "    exit(2)\n"
-                      "  end\n"
-                      "\n"
-                      "  city = args[0]\n"
-                      "  puts(\"Hello from %s! You asked about #{city}.\")\n"
-                      "end\n",
-                      tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME),
-                      tb_project_plan_get(plan, TB_PROJECT_FIELD_DESCRIPTION), binary, name);
-    tb_str_free(NULL, name);
-    tb_str_free(NULL, binary);
+    tb_project_words words = tb_project_words_make(plan);
+    char *const text = tb_fmt_string(NULL,
+                                     "# %s: the entry point, which runs the command-line "
+                                     "application.\n"
+                                     "require(\"lib/cli/app\")\n"
+                                     "\n"
+                                     "def main(args)\n"
+                                     "  app = %s::Cli::App.new\n"
+                                     "  app.run(args)\n"
+                                     "end\n",
+                                     words.name, words.namespace_constant);
+    tb_project_words_release(&words);
     return text;
 }
 
-static const char tb_project_main_test_rb[] = "class MainTest < Badger::Test\n"
-                                              "  def test_greets_the_city\n"
-                                              "    result = run_main([\"Seattle\"])\n"
-                                              "    assert_equal(0, result.exit_code)\n"
-                                              "    assert_includes(result.stdout, \"Seattle\")\n"
-                                              "  end\n"
-                                              "end\n";
+/* lib/cli/app.rb: the command-line application, which greets a name with
+ * the example module, or by itself without the examples. */
+static char *tb_project_app_rb(tb_project_plan *plan)
+{
+    const bool examples = tb_project_plan_examples(plan);
+    tb_project_words words = tb_project_words_make(plan);
+    char greet[TB_PROJECT_VALUE_CAPACITY] = {0};
 
-static const char tb_project_ignore[] = ".badger/\n"
-                                        "out/\n";
+    if (examples)
+    {
+        (void)tb_fmt_buffer(greet, sizeof(greet), "puts(%s::Greeting.greet(first))",
+                            words.namespace_constant);
+    }
+    else
+    {
+        (void)tb_fmt_buffer(greet, sizeof(greet), "puts(\"Hello, #{first}!\")");
+    }
+    char *const text = tb_fmt_string(
+        NULL,
+        "%s"
+        "module %s\n"
+        "  module Cli\n"
+        "    # The command-line application that main(args) runs: its usage, its version\n"
+        "    # and its one action.\n"
+        "    class App\n"
+        "      USAGE = \"usage: %s [--help | --version | NAME]\"\n"
+        "\n"
+        "      def run(args)\n"
+        "        if args.length == 0\n"
+        "          STDERR.puts(USAGE)\n"
+        "          exit(2)\n"
+        "        end\n"
+        "\n"
+        "        first = args[0]\n"
+        "        if first == \"--help\"\n"
+        "          puts(USAGE)\n"
+        "          puts(\"%s\")\n"
+        "          return\n"
+        "        end\n"
+        "        if first == \"--version\"\n"
+        "          puts(\"%s %s\")\n"
+        "          return\n"
+        "        end\n"
+        "\n"
+        "        %s\n"
+        "      end\n"
+        "    end\n"
+        "  end\n"
+        "end\n",
+        examples ? "require(\"lib/greeting\")\n\n" : "", words.namespace_constant, words.binary,
+        words.description, words.binary, words.version, greet);
+    tb_project_words_release(&words);
+    return text;
+}
+
+static char *tb_project_app_test_rb(tb_project_plan *plan)
+{
+    tb_project_words words = tb_project_words_make(plan);
+    char *const text = tb_fmt_string(NULL,
+                                     "module %s\n"
+                                     "  module Cli\n"
+                                     "    class AppTest < Badger::Test\n"
+                                     "      def test_without_a_name_it_says_how_to_use_it\n"
+                                     "        result = run_main([])\n"
+                                     "        assert_equal(2, result.exit_code)\n"
+                                     "        assert_includes(result.stderr, \"usage: %s\")\n"
+                                     "      end\n"
+                                     "\n"
+                                     "      def test_it_says_its_version\n"
+                                     "        result = run_main([\"--version\"])\n"
+                                     "        assert_equal(0, result.exit_code)\n"
+                                     "        assert_includes(result.stdout, \"%s\")\n"
+                                     "      end\n"
+                                     "\n"
+                                     "      def test_it_greets_a_name\n"
+                                     "        result = run_main([\"Seattle\"])\n"
+                                     "        assert_equal(0, result.exit_code)\n"
+                                     "        assert_includes(result.stdout, \"Hello, Seattle!\")\n"
+                                     "      end\n"
+                                     "    end\n"
+                                     "  end\n"
+                                     "end\n",
+                                     words.namespace_constant, words.binary, words.version);
+    tb_project_words_release(&words);
+    return text;
+}
+
+static char *tb_project_greeting_rb(tb_project_plan *plan)
+{
+    tb_project_words words = tb_project_words_make(plan);
+    char *const text =
+        tb_fmt_string(NULL,
+                      "require(\"internal/punctuation\")\n"
+                      "\n"
+                      "module %s\n"
+                      "  # Greets a name: an example of a public module, which other projects may\n"
+                      "  # require.\n"
+                      "  module Greeting\n"
+                      "    def self.greet(name)\n"
+                      "      greeting = \"Hello, #{name}\"\n"
+                      "      return %s::Internal::Punctuation.exclaim(greeting)\n"
+                      "    end\n"
+                      "  end\n"
+                      "end\n",
+                      words.namespace_constant, words.namespace_constant);
+    tb_project_words_release(&words);
+    return text;
+}
+
+static char *tb_project_greeting_test_rb(tb_project_plan *plan)
+{
+    tb_project_words words = tb_project_words_make(plan);
+    char *const text =
+        tb_fmt_string(NULL,
+                      "require(\"lib/greeting\")\n"
+                      "\n"
+                      "module %s\n"
+                      "  class GreetingTest < Badger::Test\n"
+                      "    def test_greets_a_name\n"
+                      "      assert_equal(\"Hello, Seattle!\", %s::Greeting.greet(\"Seattle\"))\n"
+                      "    end\n"
+                      "  end\n"
+                      "end\n",
+                      words.namespace_constant, words.namespace_constant);
+    tb_project_words_release(&words);
+    return text;
+}
+
+static char *tb_project_punctuation_rb(tb_project_plan *plan)
+{
+    tb_project_words words = tb_project_words_make(plan);
+    char *const text = tb_fmt_string(
+        NULL,
+        "module %s\n"
+        "  module Internal\n"
+        "    # Ends a sentence: an example of a private module, which only this project's\n"
+        "    # code may require.\n"
+        "    module Punctuation\n"
+        "      def self.exclaim(text)\n"
+        "        return \"#{text}!\"\n"
+        "      end\n"
+        "    end\n"
+        "  end\n"
+        "end\n",
+        words.namespace_constant);
+    tb_project_words_release(&words);
+    return text;
+}
+
+static char *tb_project_punctuation_test_rb(tb_project_plan *plan)
+{
+    tb_project_words words = tb_project_words_make(plan);
+    char *const text = tb_fmt_string(
+        NULL,
+        "require(\"internal/punctuation\")\n"
+        "\n"
+        "module %s\n"
+        "  module Internal\n"
+        "    class PunctuationTest < Badger::Test\n"
+        "      def test_exclaims\n"
+        "        assert_equal(\"Hello!\", %s::Internal::Punctuation.exclaim(\"Hello\"))\n"
+        "      end\n"
+        "    end\n"
+        "  end\n"
+        "end\n",
+        words.namespace_constant, words.namespace_constant);
+    tb_project_words_release(&words);
+    return text;
+}
+
+static char *tb_project_ignore(tb_project_plan *plan)
+{
+    (void)plan;
+    return tb_str_dup(NULL, ".badger/\nout/\n");
+}
 
 static char *tb_project_readme(tb_project_plan *plan)
 {
@@ -844,11 +1027,106 @@ static char *tb_project_readme(tb_project_plan *plan)
                          "badger package\n"
                          "```\n"
                          "\n"
+                         "## Where things are\n"
+                         "\n"
+                         "- `main.rb`: the one entry point, `main(args)`, which runs the "
+                         "application.\n"
+                         "- `lib/`: the public code, which other projects may require; "
+                         "`lib/cli/app.rb` is the command-line application.\n"
+                         "- `internal/`: code only this project may require.\n"
+                         "- `*_test.rb`: tests, beside the code they test.\n"
+                         "\n"
                          "%s. Licensed under %s.\n",
                          tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME),
                          tb_project_plan_get(plan, TB_PROJECT_FIELD_DESCRIPTION),
                          tb_project_plan_get(plan, TB_PROJECT_FIELD_COPYRIGHT),
                          tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE));
+}
+
+/* A file of the layout of decision 0011, and what makes it. The manifest,
+ * first, is the data model's. */
+typedef struct tb_project_file
+{
+    const char *name;
+    bool example; /* Left out with --no-scaffold. */
+    tb_project_text_function *make;
+} tb_project_file;
+
+static const tb_project_file tb_project_layout[] = {
+    {TB_PROJECT_FILE_NAME, false, NULL},
+    {"README.md", false, tb_project_readme},
+    {NULL, false, tb_project_ignore}, /* The ignore file, named by the version control. */
+    {"main.rb", false, tb_project_main_rb},
+    {"lib/cli/app.rb", false, tb_project_app_rb},
+    {"lib/cli/app_test.rb", false, tb_project_app_test_rb},
+    {"lib/greeting.rb", true, tb_project_greeting_rb},
+    {"lib/greeting_test.rb", true, tb_project_greeting_test_rb},
+    {"internal/punctuation.rb", true, tb_project_punctuation_rb},
+    {"internal/punctuation_test.rb", true, tb_project_punctuation_test_rb},
+};
+
+/* A layout file's name: its own, or the ignore file's. */
+static const char *tb_project_file_name(tb_project_plan *plan, const tb_project_file *file)
+{
+    if (file->name != NULL)
+    {
+        return file->name;
+    }
+    const tb_vcs_backend *const backend =
+        tb_vcs_find(plan->vcs, tb_project_plan_get(plan, TB_PROJECT_FIELD_VCS));
+    return backend != NULL && backend->ignore_file != NULL ? backend->ignore_file : ".gitignore";
+}
+
+void tb_project_plan_set_examples(tb_project_plan *plan, bool examples)
+{
+    TB_ASSERT(plan != NULL);
+    plan->no_examples = !examples;
+}
+
+bool tb_project_plan_examples(const tb_project_plan *plan)
+{
+    TB_ASSERT(plan != NULL);
+    return !plan->no_examples;
+}
+
+size_t tb_project_plan_files(tb_project_plan *plan, const char **names, size_t capacity)
+{
+    size_t count = 0;
+
+    TB_ASSERT(names != NULL || capacity == 0);
+    for (size_t index = 0; index < sizeof(tb_project_layout) / sizeof(tb_project_layout[0]);
+         index++)
+    {
+        const tb_project_file *const file = &tb_project_layout[index];
+        if (file->example && !tb_project_plan_examples(plan))
+        {
+            continue;
+        }
+        if (count < capacity)
+        {
+            names[count] = tb_project_file_name(plan, file);
+        }
+        count++;
+    }
+    return count < capacity ? count : capacity;
+}
+
+const char *tb_project_plan_file_text(tb_project_plan *plan, const char *name)
+{
+    TB_ASSERT(plan != NULL && name != NULL);
+    for (size_t index = 0; index < sizeof(tb_project_layout) / sizeof(tb_project_layout[0]);
+         index++)
+    {
+        const tb_project_file *const file = &tb_project_layout[index];
+        if (file->make == NULL || !tb_str_equal(tb_project_file_name(plan, file), name))
+        {
+            continue;
+        }
+        tb_str_free(NULL, plan->file_text);
+        plan->file_text = file->make(plan);
+        return plan->file_text;
+    }
+    return NULL;
 }
 
 /* Sets a string at a dotted path of the manifest. */
@@ -981,22 +1259,23 @@ static bool tb_project_write_files(tb_project_plan *plan, const char *root)
 {
     char *manifest = NULL;
     size_t manifest_length = 0;
-    const char *names[TB_PROJECT_MOST_FILES] = {NULL};
-    bool written = tb_project_manifest(plan, &manifest, &manifest_length);
-    char *const main_rb = tb_project_main_rb(plan);
-    char *const readme = tb_project_readme(plan);
+    bool written = tb_project_manifest(plan, &manifest, &manifest_length) &&
+                   tb_project_write_file(root, TB_PROJECT_FILE_NAME, manifest, manifest_length);
 
-    (void)tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES);
-    written = written && tb_project_write_file(root, names[0], manifest, manifest_length);
-    written = written && tb_project_write_file(root, names[1], main_rb, tb_str_length(main_rb));
-    written = written && tb_project_write_file(root, names[2], tb_project_main_test_rb,
-                                               sizeof(tb_project_main_test_rb) - 1u);
-    written = written && tb_project_write_file(root, names[3], tb_project_ignore,
-                                               sizeof(tb_project_ignore) - 1u);
-    written = written && tb_project_write_file(root, names[4], readme, tb_str_length(readme));
     tb_str_free(NULL, manifest);
-    tb_str_free(NULL, main_rb);
-    tb_str_free(NULL, readme);
+    for (size_t index = 0;
+         written && index < sizeof(tb_project_layout) / sizeof(tb_project_layout[0]); index++)
+    {
+        const tb_project_file *const file = &tb_project_layout[index];
+        if (file->make == NULL || (file->example && !tb_project_plan_examples(plan)))
+        {
+            continue;
+        }
+        char *const text = file->make(plan);
+        written = tb_project_write_file(root, tb_project_file_name(plan, file), text,
+                                        tb_str_length(text));
+        tb_str_free(NULL, text);
+    }
     return written;
 }
 

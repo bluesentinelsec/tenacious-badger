@@ -10,6 +10,7 @@
 #include "badger/fs.h"
 #include "badger/path.h"
 #include "badger/project.h"
+#include "badger/ruby_format.h"
 #include "badger/str.h"
 
 #include "tb_test.h"
@@ -389,13 +390,13 @@ TB_TEST(project_new, a_tool_is_written_and_loads_as_a_project)
     tb_project_plan *const plan = make_plan(workspace, registry);
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Prints today's forecast for a city");
-    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 5);
+    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 10);
     TB_TEST_REQUIRE_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
                          TB_PROJECT_WRITE_OK);
     TB_TEST_EXPECT_UINT(fake.creates, ==, 1);
     (void)tb_fmt_buffer(project_directory, sizeof(project_directory), "%s/Weather-Report",
                         workspace);
-    for (size_t index = 0; index < 5; index++)
+    for (size_t index = 0; index < 10; index++)
     {
         TB_TEST_CONTEXT("%s", names[index]);
         TB_TEST_EXPECT(exists(project_directory, names[index]));
@@ -432,38 +433,101 @@ TB_TEST(project_new, a_tool_is_written_and_loads_as_a_project)
     remove_tree(workspace);
 }
 
-TB_TEST(project_new, the_main_script_holds_main_with_the_name_escaped)
+TB_TEST(project_new, the_ruby_holds_the_description_escaped)
 {
-    char workspace[TEST_PATH_CAPACITY] = {0};
-    char path[TEST_PATH_CAPACITY] = {0};
-    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    /* A description with quotes and an interpolation is text in the help. */
     fake_vcs fake = {.available = true, .user_name = "M"};
     tb_vcs_registry *const registry = fake_registry(&fake);
-    tb_fs_buffer text = {0};
+    tb_project_plan *const plan = make_plan("/work", registry);
 
-    make_workspace(workspace, sizeof(workspace));
-    tb_project_plan *const plan = make_plan(workspace, registry);
-    set(plan, TB_PROJECT_FIELD_NAME, "Say \"#{hi}\"");
-    set(plan, TB_PROJECT_FIELD_VCS, "none");
-    TB_TEST_REQUIRE_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
-                         TB_PROJECT_WRITE_OK);
-    TB_TEST_EXPECT_UINT(fake.creates, ==, 0);
-    (void)tb_fmt_buffer(path, sizeof(path), "%s/Say-hi/src/main.rb", workspace);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, 65536, &text), ==,
-        TB_FS_OK);
-    TB_TEST_EXPECT(tb_str_find((const char *)text.data, 0, TB_STR_END, "def main(args)") !=
+    set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
+    set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Say \"#{hi}\" \\ there");
+    const char *const app = tb_project_plan_file_text(plan, "lib/cli/app.rb");
+    TB_TEST_REQUIRE(app != NULL);
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "puts(\"Say \\\"\\#{hi}\\\" \\\\ there\")") !=
                    TB_STR_NOT_FOUND);
-    TB_TEST_EXPECT(
-        tb_str_find((const char *)text.data, 0, TB_STR_END,
-                    "puts(\"Hello from Say \\\"\\#{hi}\\\"! You asked about #{city}.\")") !=
-        TB_STR_NOT_FOUND);
-    TB_TEST_EXPECT(tb_str_find((const char *)text.data, 0, TB_STR_END,
-                               "STDERR.puts(\"usage: Say-hi <city>\")") != TB_STR_NOT_FOUND);
-    tb_fs_buffer_free(&text);
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "module WeatherReport\n  module Cli\n") !=
+                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END,
+                               "USAGE = \"usage: Weather-Report [--help | --version | NAME]\"") !=
+                   TB_STR_NOT_FOUND);
+    const char *const main_rb = tb_project_plan_file_text(plan, "main.rb");
+    TB_TEST_REQUIRE(main_rb != NULL);
+    TB_TEST_EXPECT_STRING(main_rb, ==,
+                          "# Weather Report: the entry point, which runs the command-line "
+                          "application.\n"
+                          "require(\"lib/cli/app\")\n"
+                          "\n"
+                          "def main(args)\n"
+                          "  app = WeatherReport::Cli::App.new\n"
+                          "  app.run(args)\n"
+                          "end\n");
+    TB_TEST_EXPECT(tb_project_plan_file_text(plan, "project.json") == NULL);
+    TB_TEST_EXPECT(tb_project_plan_file_text(plan, "nothing.rb") == NULL);
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
-    remove_tree(workspace);
+}
+
+/* Every file of Ruby the plan writes, with the examples and without, is as
+ * the formatter writes it, with nothing for it to say. */
+static void expect_formatted(tb_project_plan *plan)
+{
+    const char *names[TB_PROJECT_MOST_FILES] = {NULL};
+    const size_t count = tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES);
+
+    for (size_t index = 0; index < count; index++)
+    {
+        if (!tb_str_ends_with(names[index], ".rb"))
+        {
+            continue;
+        }
+        tb_ruby_format_output *output = NULL;
+        const char *const text = tb_project_plan_file_text(plan, names[index]);
+        char file[TEST_PATH_CAPACITY] = {0};
+        TB_TEST_CONTEXT("%s", names[index]);
+        TB_TEST_REQUIRE(text != NULL);
+        /* The formatter names a file by its last part, as a class's file is. */
+        const size_t slash = tb_str_rfind_char(names[index], 0, TB_STR_END, '/');
+        (void)tb_fmt_buffer(file, sizeof(file), "%s",
+                            slash == TB_STR_NOT_FOUND ? names[index] : names[index] + slash + 1);
+        TB_TEST_EXPECT_UINT(tb_ruby_format_source(file, text, tb_str_length(text), &output), ==,
+                            TB_RUBY_FORMAT_OK);
+        TB_TEST_EXPECT(!tb_ruby_format_changed(output));
+        for (size_t at = 0; at < tb_ruby_format_diagnostic_count(output); at++)
+        {
+            const tb_ruby_format_diagnostic *const said = tb_ruby_format_diagnostic_at(output, at);
+            TB_TEST_CONTEXT("%s:%u: %s [%s]", said->file, (unsigned)said->line, said->message,
+                            said->rule);
+            TB_TEST_EXPECT(false);
+        }
+        tb_ruby_format_destroy(output);
+    }
+}
+
+TB_TEST(project_new, the_ruby_is_as_the_formatter_writes_it)
+{
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+    const char *names[TB_PROJECT_MOST_FILES] = {NULL};
+
+    set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
+    TB_TEST_EXPECT(tb_project_plan_examples(plan));
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 10);
+    expect_formatted(plan);
+    tb_project_plan_set_examples(plan, false);
+    TB_TEST_EXPECT(!tb_project_plan_examples(plan));
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 6);
+    expect_formatted(plan);
+    /* Without the example, the application greets by itself. */
+    const char *const app = tb_project_plan_file_text(plan, "lib/cli/app.rb");
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "require") == TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "puts(\"Hello, #{first}!\")") !=
+                   TB_STR_NOT_FOUND);
+    /* Room for fewer names than there are gives as many as fit. */
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, 2), ==, 2);
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
 }
 
 TB_TEST(project_new, a_directory_with_only_a_repository_is_reused)

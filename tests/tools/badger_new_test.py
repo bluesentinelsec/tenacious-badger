@@ -3,8 +3,10 @@
     python badger_new_test.py <badger> <source tree>
 
 The project it makes must be a version 2 manifest of a tool granted the
-console, with src/main.rb, a test, a README and an ignore file, all of its
-Ruby in the project's plain style (tools/check_ruby_style.py); a
+console, in decision 0011's layout: a thin main.rb, the application in
+lib/cli with its test, the examples in lib/ and internal/ unless
+--no-scaffold leaves them out, a README and an ignore file; all of its Ruby
+in the project's plain style (tools/check_ruby_style.py); a
 repository when git is found; and nothing at all when a flag is wrong, the
 directory is taken, or the run is dry. With no terminal it never asks.
 """
@@ -45,8 +47,12 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     expect(status == 0, f'making it: status {status}', out + err)
     expect(out == 'Created tool `Weather-Report` in ./Weather-Report\n', 'what it says', out)
     project = root / 'Weather-Report'
-    for name in ['project.json', 'src/main.rb', 'test/main_test.rb', 'README.md', '.gitignore']:
+    ruby = ['main.rb', 'lib/cli/app.rb', 'lib/cli/app_test.rb', 'lib/greeting.rb',
+            'lib/greeting_test.rb', 'internal/punctuation.rb', 'internal/punctuation_test.rb']
+    for name in ['project.json', 'README.md', '.gitignore', *ruby]:
         expect((project / name).is_file(), f'{name} is made')
+    expect(not (project / 'src').exists() and not (project / 'test').exists(),
+           'no src/ or test/')
     manifest = json.loads((project / 'project.json').read_text(encoding='utf-8'))
     expect(manifest['format'] == 'badger-project' and manifest['version'] == 2,
            'a version 2 manifest', manifest)
@@ -54,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
            'a tool named Weather-Report', manifest)
     expect(manifest['features'] == ['console'] and manifest['dependencies'] == [],
            'granted the console, and no dependencies', manifest)
-    for name in ['src/main.rb', 'test/main_test.rb']:
+    for name in ruby:
         faults = ruby_faults(project / name)
         expect(faults == [], f'{name} is plain Ruby', faults)
     ignored = (project / '.gitignore').read_text(encoding='utf-8').splitlines()
@@ -75,6 +81,16 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     status, out, err = run(root, '-C', 'Weather-Report', 'new', '--directory', '.', '--yes')
     expect(status == 2 and 'this directory is already a badger project' in err,
            '-C into a project', out + err)
+
+    # --no-scaffold leaves the examples out, and keeps the application.
+    status, out, err = run(root, 'new', '--name', 'Bare', '--no-scaffold', '--vcs', 'none')
+    expect(status == 0, f'--no-scaffold: status {status}', out + err)
+    expect((root / 'Bare' / 'lib' / 'cli' / 'app.rb').is_file()
+           and not (root / 'Bare' / 'lib' / 'greeting.rb').exists()
+           and not (root / 'Bare' / 'internal').exists(), '--no-scaffold')
+    for name in ['main.rb', 'lib/cli/app.rb', 'lib/cli/app_test.rb']:
+        faults = ruby_faults(root / 'Bare' / name)
+        expect(faults == [], f'Bare/{name} is plain Ruby', faults)
 
     # With no terminal and no --yes, it asks nothing; init is new.
     status, out, err = run(root, 'init', '--directory', 'sub_tool', '--vcs', 'none')
