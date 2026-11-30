@@ -503,7 +503,10 @@ static void tb_data_check_properties(tb_data_check *check, tb_data_node *object,
     if (type == NULL)
     {
         tb_data_check_warning(check, name,
-                              "a class not registered; its properties are kept as written", text);
+                              tb_str_equal(key, "class")
+                                  ? "a class not registered; its properties are kept as written"
+                                  : "a behavior not registered; its properties are kept as written",
+                              text);
         return;
     }
     if (type->info.role != TB_DATA_ROLE_STRUCT)
