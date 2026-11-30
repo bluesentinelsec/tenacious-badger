@@ -82,6 +82,7 @@ struct tb_log;
 struct tb_data_registry;
 struct tb_data_node;
 struct tb_scene_behavior;
+struct tb_scene_input_event;
 
 /** @brief What a call did, or why not. */
 typedef enum tb_script_result
@@ -226,57 +227,101 @@ TB_API tb_script_result tb_script_instance_create(tb_script *script,
 TB_API void tb_script_instance_destroy(tb_script_instance *instance);
 
 /**
- * @brief Call `ready`: the actor, and those it carries, have entered the scene.
+ * @brief Call `enter`: the actor entered its scene; those under it enter
+ * after it, and none is ready yet.
  *
  * Each hook is called only when the class defines it; one it does not
- * define is OK at no cost. A hook that raises leaves the instance as it was
- * when it raised, and the next hook is called as usual.
+ * define is OK at no cost. A hook's value is never used (decision 0004). A
+ * hook that raises leaves the instance as it was when it raised, and the next
+ * hook is called as usual. docs/scripting.md has the order of them all.
  * @param instance Required.
  * @return OK, RAISED or NO_MEMORY; on failure tb_script_last_error() of the
  * instance's state says why.
  * @par Threading Stage-owned.
  */
+TB_API tb_script_result tb_script_instance_enter(tb_script_instance *instance);
+
+/**
+ * @brief Call `ready`: the actor, and those it carries, have entered the scene.
+ * @param instance Required. @return As tb_script_instance_enter().
+ * @par Threading Stage-owned.
+ */
 TB_API tb_script_result tb_script_instance_ready(tb_script_instance *instance);
 
 /**
- * @brief Call `update(seconds)`, once a frame.
- * @param instance Required. @param seconds Since the last frame.
- * @return As tb_script_instance_ready().
- * @par Threading Stage-owned.
- */
-TB_API tb_script_result tb_script_instance_update(tb_script_instance *instance, double seconds);
-
-/**
- * @brief Call `fixed_update(seconds)`, once a fixed tick of the simulation.
+ * @brief Call `fixed_update(dt)`, once a fixed tick of the simulation.
  * @param instance Required. @param seconds The tick's length.
- * @return As tb_script_instance_ready().
+ * @return As tb_script_instance_enter().
  * @par Threading Stage-owned.
  */
 TB_API tb_script_result tb_script_instance_fixed_update(tb_script_instance *instance,
                                                         double seconds);
 
 /**
- * @brief Call `on_input(action, value)`: an input action changed.
- *
- * `action` is a Symbol. `value` is true for an action without a value, a
- * Float for one value, as a trigger's, and an Array of Floats for more, as a
- * stick's two.
- * @param instance Required. @param action Required, terminated UTF-8.
- * @param values The action's values, borrowed for the call; NULL when `count` is 0.
- * @param count Values in `values`.
- * @return As tb_script_instance_ready().
+ * @brief Call `update(dt)`, once a frame.
+ * @param instance Required. @param seconds Since the last frame.
+ * @return As tb_script_instance_enter().
  * @par Threading Stage-owned.
  */
-TB_API tb_script_result tb_script_instance_input(tb_script_instance *instance, const char *action,
-                                                 const double *values, size_t count);
+TB_API tb_script_result tb_script_instance_update(tb_script_instance *instance, double seconds);
 
 /**
- * @brief Call `exit`: the actor is leaving the scene.
- * @param instance Required.
- * @return As tb_script_instance_ready().
+ * @brief Call `late_update(dt)`, once a frame, after every `update`.
+ * @param instance Required. @param seconds Since the last frame.
+ * @return As tb_script_instance_enter().
  * @par Threading Stage-owned.
  */
-TB_API tb_script_result tb_script_instance_exit(tb_script_instance *instance);
+TB_API tb_script_result tb_script_instance_late_update(tb_script_instance *instance,
+                                                       double seconds);
+
+/**
+ * @brief Call `on_input(event)`: an input action's event.
+ *
+ * `event` is a `Badger::InputEvent`, valid only during the call: its
+ * `action` is a Symbol, its `value` true, a Float or an Array of Floats, its
+ * `phase` a Symbol of the event's phase, and `consume!` sets
+ * `event->consumed`, so that the event reaches nothing more.
+ * @param instance Required. @param event Required, borrowed for the call.
+ * @return As tb_script_instance_enter().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_input(tb_script_instance *instance,
+                                                 struct tb_scene_input_event *event);
+
+/**
+ * @brief Call `on_enabled`: the actor became enabled.
+ * @param instance Required. @return As tb_script_instance_enter().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_enabled(tb_script_instance *instance);
+
+/**
+ * @brief Call `on_disabled`: the actor became disabled.
+ * @param instance Required. @return As tb_script_instance_enter().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_disabled(tb_script_instance *instance);
+
+/**
+ * @brief Call `on_paused`: the actor's scene was paused.
+ * @param instance Required. @return As tb_script_instance_enter().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_paused(tb_script_instance *instance);
+
+/**
+ * @brief Call `on_resumed`: the actor's scene was resumed.
+ * @param instance Required. @return As tb_script_instance_enter().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_resumed(tb_script_instance *instance);
+
+/**
+ * @brief Call `leave`: the actor is leaving the scene.
+ * @param instance Required. @return As tb_script_instance_enter().
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_instance_leave(tb_script_instance *instance);
 
 /**
  * @brief Called when a signal an instance declares is emitted.

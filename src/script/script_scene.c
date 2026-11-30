@@ -58,16 +58,16 @@ static void tb_script_scene_check(tb_script_instance *instance, tb_script_result
     }
 }
 
+static void tb_script_scene_enter(void *context, void *state)
+{
+    (void)context;
+    tb_script_scene_check(state, tb_script_instance_enter(state), "enter");
+}
+
 static void tb_script_scene_ready(void *context, void *state)
 {
     (void)context;
     tb_script_scene_check(state, tb_script_instance_ready(state), "ready");
-}
-
-static void tb_script_scene_update(void *context, void *state, double seconds)
-{
-    (void)context;
-    tb_script_scene_check(state, tb_script_instance_update(state, seconds), "update");
 }
 
 static void tb_script_scene_fixed_update(void *context, void *state, double seconds)
@@ -76,18 +76,52 @@ static void tb_script_scene_fixed_update(void *context, void *state, double seco
     tb_script_scene_check(state, tb_script_instance_fixed_update(state, seconds), "fixed_update");
 }
 
-static void tb_script_scene_input(void *context, void *state, const char *action,
-                                  const double *values, size_t count)
+static void tb_script_scene_update(void *context, void *state, double seconds)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_input(state, action, values, count),
-                          "on_input");
+    tb_script_scene_check(state, tb_script_instance_update(state, seconds), "update");
 }
 
-static void tb_script_scene_exit(void *context, void *state)
+static void tb_script_scene_late_update(void *context, void *state, double seconds)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_exit(state), "exit");
+    tb_script_scene_check(state, tb_script_instance_late_update(state, seconds), "late_update");
+}
+
+static void tb_script_scene_input(void *context, void *state, tb_scene_input_event *event)
+{
+    (void)context;
+    tb_script_scene_check(state, tb_script_instance_input(state, event), "on_input");
+}
+
+static void tb_script_scene_enabled(void *context, void *state)
+{
+    (void)context;
+    tb_script_scene_check(state, tb_script_instance_enabled(state), "on_enabled");
+}
+
+static void tb_script_scene_disabled(void *context, void *state)
+{
+    (void)context;
+    tb_script_scene_check(state, tb_script_instance_disabled(state), "on_disabled");
+}
+
+static void tb_script_scene_paused(void *context, void *state)
+{
+    (void)context;
+    tb_script_scene_check(state, tb_script_instance_paused(state), "on_paused");
+}
+
+static void tb_script_scene_resumed(void *context, void *state)
+{
+    (void)context;
+    tb_script_scene_check(state, tb_script_instance_resumed(state), "on_resumed");
+}
+
+static void tb_script_scene_leave(void *context, void *state)
+{
+    (void)context;
+    tb_script_scene_check(state, tb_script_instance_leave(state), "leave");
 }
 
 static void tb_script_scene_detach(void *context, void *state)
@@ -102,10 +136,16 @@ void tb_script_scene_behavior(tb_script *script, tb_scene_behavior *behavior)
     *behavior = (tb_scene_behavior){.component = "script",
                                     .context = script,
                                     .attach = tb_script_scene_attach,
+                                    .enter = tb_script_scene_enter,
                                     .ready = tb_script_scene_ready,
-                                    .update = tb_script_scene_update,
                                     .fixed_update = tb_script_scene_fixed_update,
+                                    .update = tb_script_scene_update,
+                                    .late_update = tb_script_scene_late_update,
                                     .input = tb_script_scene_input,
-                                    .exit = tb_script_scene_exit,
+                                    .enabled = tb_script_scene_enabled,
+                                    .disabled = tb_script_scene_disabled,
+                                    .paused = tb_script_scene_paused,
+                                    .resumed = tb_script_scene_resumed,
+                                    .leave = tb_script_scene_leave,
                                     .detach = tb_script_scene_detach};
 }

@@ -1,0 +1,5 @@
+{"format": "badger-scene", "version": 1, "id": "fleet", "actors": {
+  "lead": {"order": 0, "components": {"script": {"class": "Ship", "properties": {"name": "Comet"}}},
+    "children": {"wing": {"components": {"script": {"class": "Ship", "properties": {"speed": 5}}}}}},
+  "wreck": {"order": 1, "components": {"script": {"class": "Wreck"}}},
+  "ghost": {"order": 2, "components": {"script": {"class": "Nobody"}}}}}

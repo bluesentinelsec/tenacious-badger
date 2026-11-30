@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 struct mrb_state;
+struct RData;
 struct tb_vfs;
 struct tb_log;
 struct tb_data_registry;
@@ -35,6 +36,8 @@ struct tb_script
     struct tb_data_registry *registry;
     /* The instances not yet destroyed, newest first. */
     tb_script_instance *instances;
+    /* The Badger::InputEvent every on_input is given, kept from the collector. */
+    struct RData *input_event;
     tb_script_names required;
     tb_script_names requiring;
     tb_script_error error;

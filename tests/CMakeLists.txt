@@ -1,13 +1,18 @@
 add_subdirectory(framework)
 
-# Embeds the files of a directory of tests/data that match a glob, as the array
+# Embeds the files of a directory of tests/data that match a glob ("**/" to
+# look at any depth), as the array
 # NAME of tb_test_file (see support/test_data.h), in the C source that OUTPUT
 # names, to add to a test executable's sources. Several executables share the
 # source, so one target makes it, and each of them waits for that target: with
 # Makefiles, executables that each ran the command would race to write it.
 function(tb_embed_test_data output name directory pattern)
     set(source_directory "${CMAKE_CURRENT_SOURCE_DIR}/data/${directory}")
-    file(GLOB files CONFIGURE_DEPENDS "${source_directory}/${pattern}")
+    if(pattern MATCHES "^\\*\\*/(.*)$")
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS "${source_directory}/${CMAKE_MATCH_1}")
+    else()
+        file(GLOB files CONFIGURE_DEPENDS "${source_directory}/${pattern}")
+    endif()
     set(source "${CMAKE_CURRENT_BINARY_DIR}/test_data/${name}.c")
     add_custom_command(OUTPUT "${source}"
         COMMAND "${CMAKE_COMMAND}" "-DOUTPUT=${source}" "-DNAME=${name}"
@@ -44,6 +49,9 @@ tb_embed_test_data(TB_SHADER_REFLECTION_SOURCE tb_shader_reflection_files shader
 tb_embed_test_data(TB_MRUBY_CORE_SOURCE tb_mruby_core_files mruby/core "*.rb")
 tb_embed_test_data(TB_MRUBY_GEM_SOURCE tb_mruby_gem_files mruby/gems "*/*.rb")
 tb_embed_test_data(TB_MRUBY_SUPPORT_SOURCE tb_mruby_support_files mruby/support "*.rb")
+# The scripts, and the scenes that run them, of the tests of badger/script.h:
+# Ruby in files of its own, so that tools/check_ruby_style.py reads it.
+tb_embed_test_data(TB_SCRIPT_DATA_SOURCE tb_script_test_files script "**/*")
 # The engine's own Ruby tests of its runtime, in upstream's form.
 tb_embed_test_data(TB_MRUBY_ENGINE_SOURCE tb_mruby_engine_files mruby/engine "*.rb")
 # Bytecode for the tests of mruby's loader: badger-mrbc compiles a program to
@@ -233,6 +241,8 @@ set(TB_TEST_CASE_SOURCES
     shader/shader_manifest_test.c
     shader/shader_preprocess_test.c
     vfs/vfs_test.c
+    script/script_fixture.c
+    ${TB_SCRIPT_DATA_SOURCE}
     script/script_test.c
     script/script_actor_test.c
     script/script_scene_test.c

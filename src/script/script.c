@@ -678,8 +678,10 @@ static mrb_value tb_script_badger_error(mrb_state *mrb, mrb_value self)
     return mrb_nil_value();
 }
 
-static void tb_script_define(mrb_state *mrb)
+/* Defines what the engine adds to Ruby; it raises when memory runs out. */
+static mrb_value tb_script_define(mrb_state *mrb, void *userdata)
 {
+    (void)userdata;
     struct RClass *kernel = mrb->kernel_module;
     mrb_define_method(mrb, kernel, "require", tb_script_m_require, MRB_ARGS_REQ(1));
     mrb_define_method(mrb, kernel, "require_relative", tb_script_m_require_relative,
@@ -691,9 +693,12 @@ static void tb_script_define(mrb_state *mrb)
      * leaves to the gem that requires. */
     mrb_define_class(mrb, "LoadError", mrb_class_get(mrb, "ScriptError"));
     struct RClass *badger = mrb_define_module(mrb, "Badger");
+    /* What the engine raises for a failure of its own, as AGENTS.md has it. */
+    mrb_define_class_under(mrb, badger, "Error", E_STANDARD_ERROR);
     mrb_define_module_function(mrb, badger, "log", tb_script_badger_log, MRB_ARGS_ANY());
     mrb_define_module_function(mrb, badger, "warn", tb_script_badger_warn, MRB_ARGS_ANY());
     mrb_define_module_function(mrb, badger, "error", tb_script_badger_error, MRB_ARGS_ANY());
+    return mrb_nil_value();
 }
 
 /* ---------------------------------------------------------------------------
@@ -728,7 +733,15 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
         return TB_SCRIPT_NO_MEMORY;
     }
     made->mrb->ud = made;
-    tb_script_define(made->mrb);
+    mrb_bool raised = FALSE;
+    mrb_value exception = mrb_protect_error(made->mrb, tb_script_define, NULL, &raised);
+    if (raised)
+    {
+        made->mrb->exc = mrb_obj_ptr(exception);
+        tb_script_result failed = tb_script_fail_raised(made);
+        tb_script_destroy(made);
+        return failed;
+    }
     tb_script_result defined = tb_script_actor_define(made);
     if (defined != TB_SCRIPT_OK)
     {
