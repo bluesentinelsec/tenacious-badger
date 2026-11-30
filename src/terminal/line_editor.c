@@ -133,9 +133,14 @@ void tb_line_editor_destroy(tb_line_editor *editor)
     TB_ALLOCATOR_DELETE(&allocator, tb_line_editor, editor);
 }
 
+/* Where an array of no storage points: an empty text, so that offsets from
+ * it and copies of no bytes are made on a real address, never on NULL. */
+static char tb_line_nothing[1];
+
 static char *tb_line_bytes(const tb_array *text)
 {
-    return TB_ARRAY_DATA(text, char);
+    char *data = TB_ARRAY_DATA(text, char);
+    return data != NULL ? data : tb_line_nothing;
 }
 
 static void tb_line_set(tb_array *text, const char *bytes, size_t length)
