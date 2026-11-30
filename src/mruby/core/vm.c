@@ -2380,10 +2380,13 @@ RETRY_TRY_BLOCK:
                     {
                         goto L_RAISE;
                     }
-                    /* pop stackpos */
-                    ci = cipop(mrb);
-                    ci[1].stack[0] = recv;
-                    irep = ci->proc->body.irep;
+                    /* Return as a method returns: to the Ruby code below, or
+                     * to C when C called Proc#call, as mrb_funcall() does.
+                     * Popping into the frame below and running on would run
+                     * the bytecode of a frame that C owns. */
+                    ci->stack[0] = recv;
+                    a = 0;
+                    goto L_OP_RETURN_BODY;
                 }
                 else
                 {
