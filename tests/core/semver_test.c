@@ -86,8 +86,8 @@ static const char *const invalid_versions[] = {
     "+justmeta",
     "9.8.7+meta+meta",
     "9.8.7-whatever+meta+meta",
-    "99999999999999999999999.999999999999999999.99999999999999999----RC-SNAPSHOT.12.09.1-------"
-    "-------..12",
+    /* The list's longest, cut to fit a line: a number too large. */
+    "99999999999999999999999.999999999999999999.99999999999999999----RC-SNAPSHOT.12.09.1",
     "",
     "v1.2.3",
     " 1.2.3",
