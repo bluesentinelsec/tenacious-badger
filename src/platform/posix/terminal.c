@@ -11,6 +11,7 @@
 #include "badger/allocator.h"
 #include "badger/assert.h"
 #include "badger/platform.h"
+#include "badger/process.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -424,7 +425,7 @@ static tb_terminal_result tb_posix_terminal_read(void *native, uint64_t nanoseco
         return TB_TERMINAL_OK;
     }
     /* A terminal hung up reads as the end of the input, or as EIO. */
-    if (length == 0 || errno == EIO)
+    if (length == 0 || errno == EIO || errno == ENXIO)
     {
         return TB_TERMINAL_CLOSED;
     }
@@ -464,7 +465,7 @@ static tb_terminal_result tb_posix_terminal_write(void *native, const char *byte
             (void)select(terminal->output + 1, NULL, &writable, NULL, NULL);
             continue;
         }
-        if (written < 0 && (errno == EIO || errno == EPIPE))
+        if (written < 0 && (errno == EIO || errno == EPIPE || errno == ENXIO))
         {
             return tb_terminal_fail(error, TB_TERMINAL_CLOSED, "the terminal is gone");
         }
@@ -525,36 +526,16 @@ tb_terminal_result tb_posix_terminal_open_descriptors(int input, int output,
     return TB_TERMINAL_OK;
 }
 
-static int tb_posix_terminal_descriptor(tb_terminal_stream stream)
-{
-    switch (stream)
-    {
-    case TB_TERMINAL_STANDARD_INPUT:
-        return STDIN_FILENO;
-    case TB_TERMINAL_STANDARD_OUTPUT:
-        return STDOUT_FILENO;
-    case TB_TERMINAL_STANDARD_ERROR:
-        return STDERR_FILENO;
-    }
-    return -1;
-}
-
-bool tb_terminal_stream_is_terminal(tb_terminal_stream stream)
-{
-    const int descriptor = tb_posix_terminal_descriptor(stream);
-    return descriptor >= 0 && isatty(descriptor) == 1;
-}
-
 tb_terminal_result tb_terminal_open(const tb_terminal_options *options, tb_terminal **terminal,
                                     tb_terminal_error *error)
 {
     TB_ASSERT(terminal != NULL);
     *terminal = NULL;
-    if (!tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_INPUT))
+    if (!tb_process_input_is_terminal())
     {
         return tb_terminal_fail(error, TB_TERMINAL_UNAVAILABLE, "standard input is not a terminal");
     }
-    if (!tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_OUTPUT))
+    if (!tb_process_output_is_terminal())
     {
         return tb_terminal_fail(error, TB_TERMINAL_UNAVAILABLE,
                                 "standard output is not a terminal");

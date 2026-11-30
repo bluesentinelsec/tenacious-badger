@@ -6,6 +6,7 @@
  * the exit handler puts the console's modes back. */
 #include "badger/fmt.h"
 #include "badger/fs.h"
+#include "badger/process.h"
 #include "badger/str.h"
 #include "badger/terminal.h"
 
@@ -155,8 +156,8 @@ int main(int count, char **arguments)
     {
         return 2;
     }
-    const bool input_is = tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_INPUT);
-    const bool output_is = tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_OUTPUT);
+    const bool input_is = tb_process_input_is_terminal();
+    const bool output_is = tb_process_output_is_terminal();
     note(input_is && output_is ? "terminals: input output" : "terminals: not both");
     (void)GetConsoleMode(output, &output_mode);
     if (tb_terminal_open(&options, &terminal, NULL) != TB_TERMINAL_OK)

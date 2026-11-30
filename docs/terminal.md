@@ -22,7 +22,7 @@ tb_terminal *terminal = NULL;
 tb_terminal_error error = TB_TERMINAL_ERROR_INIT;
 const tb_terminal_options options = {.bracketed_paste = true};
 
-if (!tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_INPUT))
+if (!tb_process_input_is_terminal())
 {
     /* Piped input: read plain lines instead. */
 }
@@ -49,7 +49,7 @@ tb_terminal_close(terminal);
 standard output, when both are terminals. Otherwise it returns
 `TB_TERMINAL_UNAVAILABLE`: a capability that is missing, as it is when a
 program's input comes from a pipe or a file. A program asks
-`tb_terminal_stream_is_terminal()` first, and reads plain lines when the
+`tb_process_input_is_terminal()` (`process.h`) first, and reads plain lines when the
 answer is no. A process has one terminal of the system open at a time.
 
 On Windows, opening turns on the console's VT processing, which closing turns
@@ -166,7 +166,7 @@ recorded input is played back through one.
 ## Threading
 
 A terminal is externally synchronized: one thread at a time calls the
-functions that name it. `tb_terminal_stream_is_terminal()` is thread-safe.
+functions that name it.
 
 ## Tests
 

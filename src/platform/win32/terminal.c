@@ -8,6 +8,7 @@
 #include "badger/allocator.h"
 #include "badger/assert.h"
 #include "badger/platform.h"
+#include "badger/process.h"
 #include "badger/utf8.h"
 
 #include <signal.h>
@@ -678,37 +679,16 @@ tb_terminal_result tb_win32_terminal_open_handles(HANDLE input, HANDLE output,
     return TB_TERMINAL_OK;
 }
 
-static DWORD tb_win32_standard_handle(tb_terminal_stream stream)
-{
-    switch (stream)
-    {
-    case TB_TERMINAL_STANDARD_INPUT:
-        return STD_INPUT_HANDLE;
-    case TB_TERMINAL_STANDARD_OUTPUT:
-        return STD_OUTPUT_HANDLE;
-    case TB_TERMINAL_STANDARD_ERROR:
-        return STD_ERROR_HANDLE;
-    }
-    return STD_INPUT_HANDLE;
-}
-
-bool tb_terminal_stream_is_terminal(tb_terminal_stream stream)
-{
-    const HANDLE handle = GetStdHandle(tb_win32_standard_handle(stream));
-    DWORD mode = 0;
-    return handle != NULL && handle != INVALID_HANDLE_VALUE && GetConsoleMode(handle, &mode) != 0;
-}
-
 tb_terminal_result tb_terminal_open(const tb_terminal_options *options, tb_terminal **terminal,
                                     tb_terminal_error *error)
 {
     TB_ASSERT(terminal != NULL);
     *terminal = NULL;
-    if (!tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_INPUT))
+    if (!tb_process_input_is_terminal())
     {
         return tb_terminal_fail(error, TB_TERMINAL_UNAVAILABLE, "standard input is not a console");
     }
-    if (!tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_OUTPUT))
+    if (!tb_process_output_is_terminal())
     {
         return tb_terminal_fail(error, TB_TERMINAL_UNAVAILABLE, "standard output is not a console");
     }

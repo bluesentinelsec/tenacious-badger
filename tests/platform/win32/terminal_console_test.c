@@ -8,6 +8,7 @@
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/platform.h"
+#include "badger/process.h"
 #include "badger/str.h"
 #include "badger/thread.h"
 
@@ -228,7 +229,7 @@ TB_TEST(platform_terminal_win32, pipes_are_not_consoles)
     const HANDLE saved_input = GetStdHandle(STD_INPUT_HANDLE);
     const HANDLE saved_output = GetStdHandle(STD_OUTPUT_HANDLE);
     (void)SetStdHandle(STD_INPUT_HANDLE, reader);
-    const bool is_terminal = tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_INPUT);
+    const bool is_terminal = tb_process_input_is_terminal();
     const tb_terminal_result standard = tb_terminal_open(NULL, &terminal, NULL);
     (void)SetStdHandle(STD_INPUT_HANDLE, saved_input);
     (void)SetStdHandle(STD_OUTPUT_HANDLE, saved_output);

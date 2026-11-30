@@ -6,7 +6,7 @@
  * A terminal is opened on the process's standard input and standard output,
  * when both are terminals: a Windows console, Windows Terminal, macOS
  * Terminal, or any terminal emulator on Linux. A program whose input is a
- * pipe or a file asks first with tb_terminal_stream_is_terminal(), and reads
+ * pipe or a file asks first with tb_process_input_is_terminal(), and reads
  * plain lines instead.
  *
  * @code
@@ -69,8 +69,7 @@
  * @par Threading
  * Externally synchronized: the caller serializes every call that names the
  * same terminal. A process opens one terminal of the system at a time;
- * virtual terminals are independent. tb_terminal_stream_is_terminal() is
- * thread-safe.
+ * virtual terminals are independent.
  */
 #ifndef TB_TERMINAL_H
 #define TB_TERMINAL_H
@@ -112,14 +111,6 @@ typedef struct tb_terminal_error
 
 /** @brief An error before a call. */
 #define TB_TERMINAL_ERROR_INIT {TB_TERMINAL_OK, {0}}
-
-/** @brief A standard stream of the process. */
-typedef enum tb_terminal_stream
-{
-    TB_TERMINAL_STANDARD_INPUT,  /**< Standard input. */
-    TB_TERMINAL_STANDARD_OUTPUT, /**< Standard output. */
-    TB_TERMINAL_STANDARD_ERROR   /**< Standard error. */
-} tb_terminal_stream;
 
 /** @brief As a timeout of tb_terminal_read(): wait until something comes. */
 #define TB_TERMINAL_WAIT_FOREVER UINT64_MAX
@@ -265,15 +256,6 @@ typedef struct tb_terminal_event
     const char *paste;
     size_t paste_length; /**< For a paste: bytes of `paste`. */
 } tb_terminal_event;
-
-/**
- * @brief Whether a standard stream of the process is a terminal.
- * @param stream Which.
- * @return true for a terminal or a console; false for a pipe, a file, a
- * device that is not a terminal, or a stream the process does not have.
- * @par Threading Thread-safe.
- */
-TB_API bool tb_terminal_stream_is_terminal(tb_terminal_stream stream);
 
 /**
  * @brief Open the terminal of the process's standard input and output.

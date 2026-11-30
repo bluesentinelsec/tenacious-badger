@@ -7,6 +7,7 @@
 #include "platform/posix/terminal_posix.h"
 
 #include "badger/fmt.h"
+#include "badger/process.h"
 #include "badger/terminal.h"
 
 #include "tb_test.h"
@@ -305,14 +306,14 @@ TB_TEST(platform_terminal_posix, the_standard_streams)
     TB_TEST_REQUIRE(saved_input >= 0 && saved_output >= 0);
 
     (void)dup2(pipe_ends[0], STDIN_FILENO);
-    const bool pipe_is_terminal = tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_INPUT);
+    const bool pipe_is_terminal = tb_process_input_is_terminal();
     const tb_terminal_result from_pipe = tb_terminal_open(NULL, &terminal, &error);
     (void)dup2(pair.slave, STDIN_FILENO);
     (void)dup2(pipe_ends[1], STDOUT_FILENO);
     const tb_terminal_result to_pipe = tb_terminal_open(NULL, &terminal, NULL);
     (void)dup2(pair.slave, STDOUT_FILENO);
-    const bool input_is_terminal = tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_INPUT);
-    const bool output_is_terminal = tb_terminal_stream_is_terminal(TB_TERMINAL_STANDARD_OUTPUT);
+    const bool input_is_terminal = tb_process_input_is_terminal();
+    const bool output_is_terminal = tb_process_output_is_terminal();
     const tb_terminal_result opened = tb_terminal_open(NULL, &terminal, NULL);
     tb_terminal_close(terminal);
 
@@ -329,7 +330,6 @@ TB_TEST(platform_terminal_posix, the_standard_streams)
     TB_TEST_EXPECT_INT(to_pipe, ==, TB_TERMINAL_UNAVAILABLE);
     TB_TEST_EXPECT(input_is_terminal && output_is_terminal);
     TB_TEST_EXPECT_INT(opened, ==, TB_TERMINAL_OK);
-    TB_TEST_EXPECT(!tb_terminal_stream_is_terminal((tb_terminal_stream)99));
 }
 
 /* A child that makes the slave raw, then ends as `how` says; returns

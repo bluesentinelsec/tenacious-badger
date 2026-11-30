@@ -42,11 +42,11 @@ typedef struct tb_terminal_driver
      * for input, and hand what came to `input`. OK when something was read,
      * though it may decode to nothing; TIMEOUT; CLOSED at the end of the
      * input; SYSTEM_ERROR. */
-    tb_terminal_result (*receive)(void *native, uint64_t nanoseconds, const tb_terminal_input *input,
-                               tb_terminal_error *error);
+    tb_terminal_result (*receive)(void *native, uint64_t nanoseconds,
+                                  const tb_terminal_input *input, tb_terminal_error *error);
     /* Write every byte, or say why not. */
     tb_terminal_result (*send)(void *native, const char *bytes, size_t length,
-                                tb_terminal_error *error);
+                               tb_terminal_error *error);
 } tb_terminal_driver;
 
 /* Make the front of a terminal around a driver; the terminal owns `native`
