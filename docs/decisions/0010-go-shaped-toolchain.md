@@ -26,14 +26,17 @@
   The last two are ignored by git.
 - **The manifest is the single source of truth** for the project's name, version, kind, features, dependencies and the metadata that exports and signatures need.
 - **Versions are semantic versions, rigidly checked.** A new project starts at `0.1.0`.
-- **Names are normalized.** The display name is free text, such as "My Tool". From it, `badger` derives:
-  - the project and binary name, in lowercase ASCII letters, digits and hyphens, starting with a letter (`my-tool`);
-  - a reverse-DNS identifier for platform metadata (`io.github.<publisher>.my-tool`).
-- **`badger new` prompts for what is mandatory, offering sane defaults** chosen for software that ships:
-  - name, version, publisher, copyright, license, description and identifier;
-  - the module path for publishing.
+- **Names are normalized, keeping their case.** The display name is free text, such as "Weather Report". From it, `badger` derives:
+  - the binary and directory name, in ASCII letters, digits and single hyphens, starting with a letter: `Weather-Report`, and `Weather-Report.exe` on Windows;
+  - a lowercase reverse-DNS identifier for platform metadata, `io.github.<handle>.weather-report`;
+  - a lowercase module path, `github.com/<handle>/weather-report`.
+- **Every argument is a named flag** (`badger new --name "Weather Report" --type tool --version 0.1.0`). There are no positional arguments, and no short forms except the global `-C`.
+- **`badger new` asks for every mandatory field**, each with a sane default chosen for software that ships, so Enter accepts it:
+  - name, type, version, description, publisher and license;
+  - the copyright, identifier, module path, directory and version control are derived, then shown for editing before anything is written.
 
-  Every prompt has a flag. With every value given, or `--yes` to accept the defaults, it runs without asking, and with no terminal it never asks.
+  With every flag given, with `--yes`, or with no terminal, it never asks. `badger init` is an alias of `badger new`. The full experience is in `docs/badger-new.md`.
+- **Version control goes through a backend interface.** The first backend runs the user's `git` as a subprocess, and others can be added later.
 - **Diagnostics have one shape everywhere:** file, line, column, severity, rule and message. They are printed as `file:line:column: severity: message [rule]`, available as JSON, and shown in the GUI's Problems panel.
 - **Packages are decentralized, as Go's modules are.**
   - A package is a git repository, named by its module path (`github.com/user/name`).
@@ -42,6 +45,9 @@
   - Fetching runs no code.
 
   Go's rough edges are smoothed where Cargo does better. In particular, a new major version needs no `/v2` suffix in import paths.
+- **`badger get` and `badger install` are one command under two names.** What it does depends on the type of the package it fetches:
+  - a `library` is added to the current project's dependencies;
+  - a `tool` or `app` is built and installed for the user.
 - **Installed programs go in one per-user directory**, as Go's and Cargo's do: `~/.badger/bin`, which `BADGER_HOME` moves.
 - **Tests follow Go's shape**: test files beside the code they test, in `test/`, run by `badger test`, with a small in-house test library.
 
