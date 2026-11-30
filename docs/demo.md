@@ -44,6 +44,7 @@ badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "3D Render
 | `CATEGORY` | Where it belongs, nested by `/`, beginning with a top-level category: `3D Rendering/Lighting`, `2D Rendering/Canvas` |
 | `DESCRIPTION` | A sentence or two, for the home screen |
 | `SOURCES` | Its C sources, relative to its directory; one defines `const demo_scene demo_scene_<NAME>` |
+| `LIBRARIES` | Optional: libraries its sources need, such as a game's own |
 | `BACKENDS` | Optional: the backends it draws with, by `graphics.renderer`'s names; none for every backend |
 | `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one. A developer build reads them from the source tree over their copy, so that a file an author saves is read again |
 
