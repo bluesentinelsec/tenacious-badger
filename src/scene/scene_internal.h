@@ -53,6 +53,7 @@ struct tb_scene
     tb_scene_behavior behaviors[TB_SCENE_MOST_BEHAVIORS];
     size_t behavior_count;
     bool started;
+    bool paused;  /* tb_scene_set_paused() */
     bool walking; /* a hook of a walk is being called */
     /* In the order the components entered: the tree's, top down. */
     tb_scene_attachment *attachments;
