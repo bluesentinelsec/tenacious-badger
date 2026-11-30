@@ -13,13 +13,15 @@ at a time calls into it, and nothing in it is shared with another state.
 ## Running scripts
 
 `badger/script.h` is the engine's interface to the runtime. A script state
-reads a game's Ruby from a [VFS](vfs.md), under one directory of it, and
-compiles each file as it reads it:
+reads a game's Ruby from a [VFS](vfs.md), under the project's **script
+roots**, and compiles each file as it reads it:
 
 ```c
 tb_script_config config = TB_SCRIPT_CONFIG_INIT;
 config.vfs = vfs;
-config.root = "Game/scripts";
+static const char *const roots[] = {"Game/scripts", "Game/shared"};
+config.roots = roots;
+config.root_count = 2;
 config.log = log;
 tb_script *script = NULL;
 if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
@@ -36,13 +38,12 @@ if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
 
 | Ruby | What it does |
 | --- | --- |
-| `require 'lib/ship'` | Runs `<root>/lib/ship.rb` the first time, and returns true; after that, returns false. ".rb" may be written or left out. |
-| `require_relative 'engine'` | The same, from the directory of the file that calls it. |
+| `require("lib/ship")` | Runs the first `<root>/lib/ship.rb` of the roots, in their order, the first time, and returns true; after that, returns false. ".rb" may be written or left out. |
+| `require_relative("engine")` | The same, from the directory of the file that calls it, in its root. |
 | `print`, `puts`, `p` | Write one record each to the state's log, at INFO, under the category "script"; with no log, nowhere. They return what Ruby's return. |
 | `Badger.log`, `Badger.warn`, `Badger.error` | Write their arguments, joined by spaces, at INFO, WARNING or ERROR. |
 
-Names are VFS names, and resolving `.` and `..` cannot climb out of the VFS.
-A file that requires itself, through any chain of others, raises a LoadError
+Names are VFS names, under the rules below. A file that requires itself, through any chain of others, raises a LoadError
 that names every file of the cycle, and none of them counts as required. A
 file that is not there raises LoadError; one that does not compile raises
 SyntaxError with its file and line. What a script raises and does not
@@ -52,11 +53,44 @@ message, the VFS file and line where it was raised, and the backtrace, one
 reaches the script that required it with its backtrace whole, so that script
 may rescue it.
 
+**Confined to the project's roots.** A script requires only files under
+the project's script roots, so it never reaches another mount of the VFS,
+the engine's own content, or another plugin's files. A name is refused,
+with a LoadError (`TB_SCRIPT_INVALID` from C), before the VFS is asked, when
+it:
+
+- climbs, with `..`, out of the root it starts from, even into another root;
+- is absolute (`/Game/x`), or empty, or longer than 1024 bytes;
+- holds a control character, a backslash (`\\server`, `\\.\device`), or a
+  colon (`C:`, `file:stream`);
+- names a device Windows keeps, in any case and with any extension: `CON`,
+  `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, `CLOCK$`, `CONIN$`
+  and `CONOUT$`;
+- has an empty component, or one that ends with a dot or a space, which
+  Windows drops;
+- names a directory (`..`, `lib/.`);
+- differs only by case from a file the state has loaded: where the system
+  folds case they are one file, which would run twice.
+
+A NUL is refused by Ruby itself, with an ArgumentError. A directory mounted
+on disk does not follow links ([VFS](vfs.md)), so a link in it, to a file or
+a directory outside its root, is not found.
+
+**Limits.** A state reads no script larger than 16 MiB
+(`TB_SCRIPT_MOST_SOURCE`), nests requires no deeper than 64
+(`TB_SCRIPT_MOST_DEPTH`), and loads no more than 4096 files
+(`TB_SCRIPT_MOST_FILES`). Past one, the require raises a LoadError that says
+which, and C gets `TB_SCRIPT_LIMIT`.
+
 **What scripts can reach.** The language, its core library, the gems below,
 and `Badger`. No class or method reaches a file, a stream, the network, a
 process, the clock or the environment: `File`, `IO`, `Dir`, `Time`,
-`Random`, `ENV`, `system`, `exec`, `spawn`, `open`, `exit` and `eval` do not
-exist, and a backtick raises NotImplementedError. The tests check each.
+`Random`, `ENV`, `Process`, `system`, `exec`, `spawn`, `open`, `load`,
+`exit`, `eval` and `binding` do not exist, a backtick raises
+NotImplementedError, and so does `instance_eval`, `class_eval` or
+`module_eval` of a String: no String is compiled as code but a script read
+through the VFS. The tests check each. A script that never returns holds its
+thread: a budget of instructions, or a watchdog, is to come (#490).
 
 **Memory.** The Ruby heap comes from the configuration's allocator, or the
 engine's heap. When it has no memory to give, the script that asked raises

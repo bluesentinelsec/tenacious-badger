@@ -2,20 +2,30 @@
  * @brief Ruby scripts: a state that loads Ruby source files through a VFS and
  * runs them, with the engine's allocator, log, and errors.
  *
- * A game is Ruby source files under one directory of the game's files, such
- * as `Game/scripts`. A script state compiles each file as it reads it,
- * through the VFS, so a mod or a development directory mounted over the
- * game's packages replaces a script as it replaces any other file. Scripts
- * load one another with `require` and `require_relative`, each file once; a
- * file that requires itself, directly or through others, raises a LoadError
- * that names every file of the cycle. What a script raises and does not
- * rescue comes back as a tb_script_error: the exception's class, its message,
- * and a backtrace whose lines name each file by its VFS name and line.
+ * A game is Ruby source files under its **script roots**, directories of the
+ * game's files such as `Game/scripts`. A script state compiles each file as
+ * it reads it, through the VFS, so a mod or a development directory mounted
+ * over the game's packages replaces a script as it replaces any other file.
+ * Scripts load one another with `require` and `require_relative`, each file
+ * once; a file that requires itself, directly or through others, raises a
+ * LoadError that names every file of the cycle. What a script raises and
+ * does not rescue comes back as a tb_script_error: the exception's class,
+ * its message, and a backtrace whose lines name each file by its VFS name
+ * and line.
+ *
+ * **Confined to its roots.** A script requires only files under the
+ * project's script roots: no name climbs out of the root it starts from, and
+ * no name is absolute, holds a control character, a backslash or a colon,
+ * names a device Windows reserves (`CON`, `NUL`, `COM1`...), ends a
+ * component with a dot or a space, or differs only by case from a file the
+ * state has loaded. docs/scripting.md has the whole of it, and the limits.
  *
  * @code
  * tb_script_config config = TB_SCRIPT_CONFIG_INIT;
  * config.vfs = vfs;
- * config.root = "Game/scripts";
+ * static const char *const roots[] = {"Game/scripts"};
+ * config.roots = roots;
+ * config.root_count = 1;
  * tb_script *script = NULL;
  * if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
  * {
@@ -98,16 +108,32 @@ typedef enum tb_script_result
     TB_SCRIPT_SYNTAX_ERROR, /**< The source is not valid Ruby; the error says where. */
     TB_SCRIPT_RAISED,       /**< The script raised an exception it did not rescue. */
     TB_SCRIPT_NO_MEMORY,    /**< The allocator could not give the state the memory it needs. */
+    TB_SCRIPT_LIMIT,        /**< A script is too large, or requires nest or number too many. */
 } tb_script_result;
+
+/** @brief Bytes of a script's source, at most. */
+#define TB_SCRIPT_MOST_SOURCE ((size_t)16 << 20)
+/** @brief Requires nested in one another, at most. */
+#define TB_SCRIPT_MOST_DEPTH 64
+/** @brief Files a state loads, at most. */
+#define TB_SCRIPT_MOST_FILES 4096
+/** @brief Bytes of a name a script requires, at most. */
+#define TB_SCRIPT_MOST_NAME 1024
+/** @brief Script roots of a state, at most. */
+#define TB_SCRIPT_MOST_ROOTS 16
 
 /** @brief How a script state is made. Copied by tb_script_create(). */
 typedef struct tb_script_config
 {
     /** Required, borrowed: where scripts are read from. It must outlive the state. */
     struct tb_vfs *vfs;
-    /** The directory of the VFS under which `require` finds scripts, such as
-     * "Game/scripts", without a trailing slash; NULL or "" for the VFS's root. */
-    const char *root;
+    /** The project's script roots, borrowed for the call: directories of the
+     * VFS, such as "Game/scripts", without a slash at either end. `require`
+     * looks in each in turn, and no script reaches a file outside them. NULL,
+     * with a count of 0, for one root: the whole VFS. */
+    const char *const *roots;
+    /** Roots in `roots`, at most #TB_SCRIPT_MOST_ROOTS. */
+    size_t root_count;
     /** Where `Badger.log` and `print` write, borrowed; NULL writes nowhere. */
     struct tb_log *log;
     /** Where the Ruby heap comes from; NULL for the engine's heap. */
@@ -119,7 +145,7 @@ typedef struct tb_script_config
 } tb_script_config;
 
 /** @brief A configuration with every field at its default. */
-#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, NULL, NULL, NULL}
+#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, 0, NULL, NULL, NULL}
 
 /** @brief What went wrong in the last call that failed. Owned by the state. */
 typedef struct tb_script_error
@@ -148,8 +174,8 @@ typedef struct tb_script_instance tb_script_instance;
  * @brief Make a script state, with Ruby's core, the engine's gems and `Badger`.
  * @param config Required; copied. `config->vfs` is required.
  * @param[out] script Required; the new state on OK, NULL otherwise.
- * @return OK, INVALID for a missing VFS or a root that is not a VFS name, or
- * NO_MEMORY.
+ * @return OK, INVALID for a missing VFS, too many roots, or a root that is
+ * not a name of the VFS; or NO_MEMORY.
  * @par Threading Stage-owned: the state belongs to the calling thread.
  */
 TB_API tb_script_result tb_script_create(const tb_script_config *config, tb_script **script);
@@ -162,14 +188,17 @@ TB_API tb_script_result tb_script_create(const tb_script_config *config, tb_scri
 TB_API void tb_script_destroy(tb_script *script);
 
 /**
- * @brief Run a script of the root, once: what Ruby's `require` does.
+ * @brief Run a script of the roots, once: what Ruby's `require` does.
  *
- * `name` is relative to the root, with or without ".rb": "main" runs
- * "<root>/main.rb". A file already required, by C or by a script, does not
- * run again, and the call is OK.
+ * `name` is relative to a root, with or without ".rb": "main" runs the first
+ * "<root>/main.rb" of the roots, in their order. A file already required, by
+ * C or by a script, does not run again, and the call is OK.
  * @param script Required. @param name Required, terminated UTF-8.
- * @return OK; INVALID for a name the VFS refuses; NOT_FOUND; INPUT_FAILED;
- * SYNTAX_ERROR; RAISED; NO_MEMORY. On failure tb_script_last_error() says why.
+ * @return OK; INVALID for a name a script may not require; NOT_FOUND;
+ * INPUT_FAILED; SYNTAX_ERROR; RAISED; NO_MEMORY; LIMIT for a script larger
+ * than #TB_SCRIPT_MOST_SOURCE, requires nested deeper than
+ * #TB_SCRIPT_MOST_DEPTH, or more than #TB_SCRIPT_MOST_FILES files. On failure
+ * tb_script_last_error() says why.
  * @par Threading Stage-owned.
  */
 TB_API tb_script_result tb_script_require(tb_script *script, const char *name);

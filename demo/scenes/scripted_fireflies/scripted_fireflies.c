@@ -79,7 +79,9 @@ static bool fireflies_start(fireflies_scene *fireflies)
     const tb_log_config log_config = {TB_LOG_INFO, NULL, fireflies_log_write, NULL, context};
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = demo_files(context);
-    config.root = "scripts";
+    static const char *const roots[] = {"scripts"};
+    config.roots = roots;
+    config.root_count = 1;
     config.log = fireflies->log;
     config.registry = fireflies->registry;
     if (tb_data_register_engine(fireflies->registry) != TB_DATA_OK ||

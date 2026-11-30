@@ -25,13 +25,17 @@ typedef struct script_fixture
     tb_script *script;
 } script_fixture;
 
+/* The game's one script root. */
+static const char *const script_roots[] = {"Game/scripts"};
+
 static script_fixture script_start(struct tb_log *log, const tb_allocator *allocator)
 {
     script_fixture fixture = {tb_vfs_create(NULL), NULL};
     script_fixture_mount(fixture.vfs, "game", "Game/scripts");
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = fixture.vfs;
-    config.root = "Game/scripts";
+    config.roots = script_roots;
+    config.root_count = 1;
     config.log = log;
     config.allocator = allocator;
     TB_TEST_REQUIRE_UINT(tb_script_create(&config, &fixture.script), ==, TB_SCRIPT_OK);
@@ -188,6 +192,18 @@ TB_TEST(script, scripts_reach_nothing_outside_the_engine)
 {
     script_fixture fixture = script_start(NULL, NULL);
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "sandbox"), ==, TB_SCRIPT_OK);
+    /* No String is compiled as code: these are what the style rules out in
+     * a script, so they are asked here, of the runtime. */
+    static const char *const evaluated[] = {
+        "Object.instance_eval(\"1\")", "Object.class_eval(\"1\")", "Object.module_eval(\"1\")"};
+    for (size_t index = 0; index < sizeof(evaluated) / sizeof(evaluated[0]); index++)
+    {
+        TB_TEST_EXPECT_UINT(tb_script_eval(fixture.script, "(evaluated)", evaluated[index],
+                                           tb_str_length(evaluated[index])),
+                            ==, TB_SCRIPT_RAISED);
+        TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->class_name, ==,
+                              "NotImplementedError");
+    }
     script_stop(&fixture);
 }
 
