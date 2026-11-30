@@ -2,7 +2,7 @@
  * shapes. The window events go to the interface first, which takes the
  * mouse over its windows and the keys while it has the focus; the fly
  * camera has the rest. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -46,13 +46,13 @@ typedef struct ui_scene
     int32_t clicks;
 } ui_scene;
 
-static bool ui_scene_create(demo_kit *box, void **state)
+static bool ui_scene_create(tb_host_kit *box, void **state)
 {
     ui_scene *const scene = tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
 
     *state = scene;
-    (void)demo_kit_shapes_create(box, &scene->shapes);
+    (void)tb_host_kit_shapes_create(box, &scene->shapes);
     scene->vsync = true;
     scene->shadows = true;
     scene->quality = 2;
@@ -66,7 +66,7 @@ static bool ui_scene_create(demo_kit *box, void **state)
     memcpy(scene->tag, "prop", sizeof("prop"));
     if (!tb_ui_fonts_open(box->catalog, NULL, &scene->fonts))
     {
-        (void)tb_fmt_print("badger-demo: ui: this build of the engine carries no UI font; "
+        (void)tb_fmt_print("badger: ui: this build of the engine carries no UI font; "
                            "the interface is not drawn\n");
         return true;
     }
@@ -75,7 +75,7 @@ static bool ui_scene_create(demo_kit *box, void **state)
     return true;
 }
 
-static void ui_scene_destroy(demo_kit *box, void *state)
+static void ui_scene_destroy(tb_host_kit *box, void *state)
 {
     ui_scene *const scene = state;
 
@@ -95,12 +95,12 @@ static void ui_scene_destroy(demo_kit *box, void *state)
     tb_ui_fonts_close(&scene->fonts);
     if (scene->shapes != NULL)
     {
-        demo_kit_shapes_destroy(box, scene->shapes);
+        tb_host_kit_shapes_destroy(box, scene->shapes);
     }
     tb_free(scene);
 }
 
-static bool ui_scene_event(demo_kit *box, void *state, const tb_window_event *event)
+static bool ui_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
     ui_scene *const scene = state;
     const tb_window_event_type type = event->type;
@@ -215,7 +215,7 @@ static void ui_inspector(tb_ui *ui, ui_scene *scene)
     tb_ui_end_window(ui);
 }
 
-static void ui_statistics(tb_ui *ui, const ui_scene *scene, const demo_kit_frame *frame,
+static void ui_statistics(tb_ui *ui, const ui_scene *scene, const tb_host_kit_frame *frame,
                           float right)
 {
     static const char *const headers[] = {"Pass", "CPU", "GPU"};
@@ -256,14 +256,14 @@ static void ui_statistics(tb_ui *ui, const ui_scene *scene, const demo_kit_frame
     tb_ui_end_window(ui);
 }
 
-static void ui_scene_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void ui_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     ui_scene *const scene = state;
     tb_ui *const ui = scene->ui;
     uint32_t width = 0;
     uint32_t height = 0;
 
-    demo_kit_shapes_draw(box, scene->shapes, frame);
+    tb_host_kit_shapes_draw(box, scene->shapes, frame);
     if (ui == NULL)
     {
         return;
@@ -287,22 +287,10 @@ static void ui_scene_draw(demo_kit *box, void *state, const demo_kit_frame *fram
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene ui_kit = {.create = ui_scene_create,
-                                      .draw = ui_scene_draw,
-                                      .destroy = ui_scene_destroy,
-                                      .event = ui_scene_event,
-                                      .clear = {0.10f, 0.11f, 0.13f, 1}};
+static const tb_host_kit_scene ui_kit = {.create = ui_scene_create,
+                                         .draw = ui_scene_draw,
+                                         .destroy = ui_scene_destroy,
+                                         .event = ui_scene_event,
+                                         .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-static bool ui_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &ui_kit, state);
-}
-
-const demo_scene demo_scene_ui = {.create = ui_demo_create,
-                                  .enter = demo_kit_enter,
-                                  .update = demo_kit_update,
-                                  .draw = demo_kit_draw,
-                                  .event = demo_kit_event,
-                                  .pause = demo_kit_pause,
-                                  .settings_changed = demo_kit_settings_changed,
-                                  .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_ui = {.kit = &ui_kit};

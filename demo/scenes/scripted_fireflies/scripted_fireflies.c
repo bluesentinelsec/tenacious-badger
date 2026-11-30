@@ -4,7 +4,7 @@
  * the script behavior: each firefly is an instance of its class, moved by
  * its fixed_update; the demo reads where it is and how bright, draws it with
  * the 2D canvas, and rings each flash its script signals. */
-#include "demo.h"
+#include "badger/host.h"
 
 #include "badger/canvas.h"
 #include "badger/data.h"
@@ -32,7 +32,7 @@ typedef struct fireflies_flash
 
 typedef struct fireflies_scene
 {
-    demo_context *context;
+    tb_host_context *context;
     tb_data_registry *registry;
     tb_log *log;
     tb_script *script;
@@ -45,7 +45,7 @@ typedef struct fireflies_scene
 /* What the scripts log goes to the demo's log. */
 static bool fireflies_log_write(void *context, const tb_log_record *record)
 {
-    demo_log(context, "%.*s", (int)record->length, record->message);
+    tb_host_context_log(context, "%.*s", (int)record->length, record->message);
     return true;
 }
 
@@ -68,7 +68,7 @@ static void fireflies_heard(void *context, tb_script_instance *instance, const c
 
 static bool fireflies_start(fireflies_scene *fireflies)
 {
-    demo_context *const context = fireflies->context;
+    tb_host_context *const context = fireflies->context;
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_scene_behavior behavior = {0};
     tb_scene_result loaded = TB_SCENE_OK;
@@ -78,7 +78,7 @@ static bool fireflies_start(fireflies_scene *fireflies)
     fireflies->log = tb_log_create();
     const tb_log_config log_config = {TB_LOG_INFO, NULL, fireflies_log_write, NULL, context};
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
-    config.vfs = demo_files(context);
+    config.vfs = tb_host_context_files(context);
     config.root = "scripts";
     config.log = fireflies->log;
     config.registry = fireflies->registry;
@@ -86,7 +86,7 @@ static bool fireflies_start(fireflies_scene *fireflies)
         tb_log_configure(fireflies->log, &log_config) != TB_LOG_OK ||
         tb_script_create(&config, &fireflies->script) != TB_SCRIPT_OK)
     {
-        demo_log(context, "the fireflies' scripts could not start");
+        tb_host_context_log(context, "the fireflies' scripts could not start");
         goto cleanup;
     }
     /* The classes register their types first, so that the scene's
@@ -94,21 +94,22 @@ static bool fireflies_start(fireflies_scene *fireflies)
     if (tb_script_require(fireflies->script, "fireflies") != TB_SCRIPT_OK)
     {
         const tb_script_error *const error = tb_script_last_error(fireflies->script);
-        demo_log(context, "%s:%d: %s (%s)", error->file, (int)error->line, error->message,
-                 error->class_name);
+        tb_host_context_log(context, "%s:%d: %s (%s)", error->file, (int)error->line,
+                            error->message, error->class_name);
         goto cleanup;
     }
-    loaded = tb_scene_load(fireflies->registry, demo_files(context), "/fireflies.scene.json", NULL,
-                           &fireflies->scene, diagnostics);
+    loaded = tb_scene_load(fireflies->registry, tb_host_context_files(context),
+                           "/fireflies.scene.json", NULL, &fireflies->scene, diagnostics);
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {
         tb_data_diagnostic diagnostic = {0};
         tb_data_diagnostics_at(diagnostics, index, &diagnostic);
-        demo_log(context, "%s: %s", diagnostic.path, diagnostic.message);
+        tb_host_context_log(context, "%s: %s", diagnostic.path, diagnostic.message);
     }
     if (loaded != TB_SCENE_OK)
     {
-        demo_log(context, "the fireflies' scene did not load: %s", tb_scene_result_name(loaded));
+        tb_host_context_log(context, "the fireflies' scene did not load: %s",
+                            tb_scene_result_name(loaded));
         goto cleanup;
     }
     tb_script_scene_behavior(fireflies->script, &behavior);
@@ -136,7 +137,7 @@ static void fireflies_connect(fireflies_scene *fireflies)
     }
 }
 
-static bool fireflies_create(demo_context *context, void **state)
+static bool fireflies_create(tb_host_context *context, void **state)
 {
     fireflies_scene *const fireflies = tb_calloc(1, sizeof(fireflies_scene));
     *state = fireflies;
@@ -149,18 +150,18 @@ static bool fireflies_create(demo_context *context, void **state)
     return true;
 }
 
-static void fireflies_enter(demo_context *context, void *state)
+static void fireflies_enter(tb_host_context *context, void *state)
 {
     const fireflies_scene *const fireflies = state;
     double background[4] = {0.0, 0.0, 0.0, 1.0};
 
     (void)tb_data_floats(tb_data_find(tb_scene_root(fireflies->scene), "environment.background"),
                          background, 4);
-    demo_set_clear(context, (tb_vec4){(float)background[0], (float)background[1],
-                                      (float)background[2], (float)background[3]});
+    tb_host_context_set_clear(context, (tb_vec4){(float)background[0], (float)background[1],
+                                                 (float)background[2], (float)background[3]});
 }
 
-static void fireflies_tick(demo_context *context, void *state, const demo_time *time)
+static void fireflies_tick(tb_host_context *context, void *state, const tb_host_time *time)
 {
     fireflies_scene *const fireflies = state;
     (void)context;
@@ -168,7 +169,7 @@ static void fireflies_tick(demo_context *context, void *state, const demo_time *
     tb_scene_fixed_update(fireflies->scene, time->tick_seconds);
 }
 
-static void fireflies_update(demo_context *context, void *state, const demo_time *time)
+static void fireflies_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
     fireflies_scene *const fireflies = state;
     (void)context;
@@ -208,10 +209,10 @@ static void fireflies_draw_one(fireflies_scene *fireflies, tb_renderer *renderer
     }
 }
 
-static void fireflies_draw(demo_context *context, void *state, const demo_time *time)
+static void fireflies_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
     fireflies_scene *const fireflies = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     const tb_canvas_view view = tb_canvas_view_viewport(&viewport);
     const tb_vec2 middle = tb_viewport_design_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
@@ -231,7 +232,7 @@ static void fireflies_draw(demo_context *context, void *state, const demo_time *
     }
 }
 
-static void fireflies_destroy(demo_context *context, void *state)
+static void fireflies_destroy(tb_host_context *context, void *state)
 {
     fireflies_scene *const fireflies = state;
 
@@ -242,7 +243,8 @@ static void fireflies_destroy(demo_context *context, void *state)
     }
     if (fireflies->flashed > 0)
     {
-        demo_log(fireflies->context, "the fireflies flashed %zu times", fireflies->flashed);
+        tb_host_context_log(fireflies->context, "the fireflies flashed %zu times",
+                            fireflies->flashed);
     }
     /* The scene's instances belong to the script state, and its values are
      * described by the registry's types: the scene goes first. */
@@ -253,9 +255,9 @@ static void fireflies_destroy(demo_context *context, void *state)
     tb_free(fireflies);
 }
 
-const demo_scene demo_scene_scripted_fireflies = {.create = fireflies_create,
-                                                  .enter = fireflies_enter,
-                                                  .tick = fireflies_tick,
-                                                  .update = fireflies_update,
-                                                  .draw = fireflies_draw,
-                                                  .destroy = fireflies_destroy};
+const tb_host_scene demo_scene_scripted_fireflies = {.create = fireflies_create,
+                                                     .enter = fireflies_enter,
+                                                     .tick = fireflies_tick,
+                                                     .update = fireflies_update,
+                                                     .draw = fireflies_draw,
+                                                     .destroy = fireflies_destroy};

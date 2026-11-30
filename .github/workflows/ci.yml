@@ -107,7 +107,7 @@ jobs:
           $zip = Get-Item dist/*-windows-*.zip
           Expand-Archive $zip.FullName "$env:RUNNER_TEMP/wgl-export"
           $game = Get-ChildItem "$env:RUNNER_TEMP/wgl-export" -Filter burrow.exe -Recurse -File
-          python tests/tools/windows_gl_play_test.py $game.FullName "$pwd/build/ci/bin/badger-sandbox.exe"
+          python tests/tools/windows_gl_play_test.py $game.FullName "$pwd/build/ci/bin/badger.exe"
           if ($LASTEXITCODE) { throw "Windows rendering verification exited $LASTEXITCODE" }
       - name: Start virtual displays for the exported Linux game
         if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
@@ -119,7 +119,7 @@ jobs:
           tar -xzf dist/*-linux-*.tar.gz -C "$RUNNER_TEMP/linux-export"
           for game in "$RUNNER_TEMP"/linux-export/*/burrow; do
             for transport in wayland x11 glx; do
-              python3 tests/tools/linux_gl_play_test.py "$transport" "$game" "$GITHUB_WORKSPACE/build/ci/bin/badger-sandbox"
+              python3 tests/tools/linux_gl_play_test.py "$transport" "$game" "$GITHUB_WORKSPACE/build/ci/bin/badger"
             done
           done
       - name: Package and externally invoke the dynamic/static SDK
@@ -146,7 +146,7 @@ jobs:
       - name: Build badger-mrbc for the build machine
         run: >
           cmake -S . -B build/host-tools -DCMAKE_BUILD_TYPE=Debug -DTB_EMBED_FONTS=none
-          -DTB_BUILD_BURROW=OFF -DTB_BUILD_DEMO=OFF -DTB_BUILD_SANDBOX=OFF -DTB_BUILD_TESTS=OFF
+          -DTB_BUILD_BURROW=OFF -DTB_BUILD_STUDIO=OFF -DTB_BUILD_TESTS=OFF
           -DTB_BUILD_BENCHMARKS=OFF -DTB_BUILD_SHADERS=OFF
           && cmake --build build/host-tools --parallel --target badger-mrbc
       # It also embeds no font, so that the build of TB_EMBED_FONTS=none is
@@ -156,7 +156,7 @@ jobs:
           cmake -S . -B build/default-adapter -DCMAKE_BUILD_TYPE=Debug
           -DTB_USE_DEFAULT_PLATFORM_ADAPTER=ON -DTB_EMBED_FONTS=none
           -DTB_MRBC=${{ github.workspace }}/build/host-tools/bin/badger-mrbc
-          -DTB_BUILD_BURROW=OFF -DTB_BUILD_DEMO=OFF -DTB_BUILD_SANDBOX=OFF -DTB_BUILD_TESTS=OFF -DTB_BUILD_BENCHMARKS=OFF
+          -DTB_BUILD_BURROW=OFF -DTB_BUILD_STUDIO=OFF -DTB_BUILD_TESTS=OFF -DTB_BUILD_BENCHMARKS=OFF
       - name: Build the shared and static libraries
         run: cmake --build build/default-adapter --parallel
 

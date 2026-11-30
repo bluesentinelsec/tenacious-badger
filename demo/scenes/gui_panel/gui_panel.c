@@ -2,7 +2,7 @@
  * widgets steer: a slider for its speed, a check box for its outline, a
  * counter, and a button that asks the host to return home. The scene feeds
  * its GUI the window's events; the host's pause menu draws over it. */
-#include "demo.h"
+#include "badger/host.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -29,7 +29,7 @@
 
 typedef struct panel_scene
 {
-    demo_context *context;
+    tb_host_context *context;
     tb_ui_fonts fonts;
     tb_gui *gui;
     tb_var speed;
@@ -55,7 +55,7 @@ static void panel_on_return(const tb_gui_event *event, void *user)
     const panel_scene *const scene = user;
 
     (void)event;
-    demo_return_to_host(scene->context);
+    tb_host_context_return_home(scene->context);
 }
 
 static void panel_place(tb_widget widget, int32_t row)
@@ -100,32 +100,32 @@ static void panel_build(panel_scene *scene)
                 6);
 }
 
-static bool panel_create(demo_context *context, void **state)
+static bool panel_create(tb_host_context *context, void **state)
 {
     panel_scene *const scene = tb_calloc(1, sizeof(*scene));
     tb_ui_theme palette = tb_ui_theme_dark();
 
     *state = scene;
     scene->context = context;
-    if (!tb_ui_fonts_open(demo_fonts(context), NULL, &scene->fonts))
+    if (!tb_ui_fonts_open(tb_host_context_fonts(context), NULL, &scene->fonts))
     {
-        demo_log(context, "this build of the engine carries no fonts");
+        tb_host_context_log(context, "this build of the engine carries no fonts");
         return false;
     }
     tb_ui_theme_set_fonts(&palette, &scene->fonts);
-    scene->gui = tb_gui_create(
-        &(tb_gui_options){.theme = &palette, .catalog = demo_fonts(context), .scale = PANEL_SCALE});
+    scene->gui = tb_gui_create(&(tb_gui_options){
+        .theme = &palette, .catalog = tb_host_context_fonts(context), .scale = PANEL_SCALE});
     panel_build(scene);
     return true;
 }
 
-static void panel_enter(demo_context *context, void *state)
+static void panel_enter(tb_host_context *context, void *state)
 {
     (void)state;
-    demo_set_clear(context, (tb_vec4){0.10f, 0.11f, 0.14f, 1.0f});
+    tb_host_context_set_clear(context, (tb_vec4){0.10f, 0.11f, 0.14f, 1.0f});
 }
 
-static bool panel_event(demo_context *context, void *state, const tb_window_event *event)
+static bool panel_event(tb_host_context *context, void *state, const tb_window_event *event)
 {
     panel_scene *const scene = state;
 
@@ -134,7 +134,7 @@ static bool panel_event(demo_context *context, void *state, const tb_window_even
     return tb_gui_wants_mouse(scene->gui) || tb_gui_wants_keyboard(scene->gui);
 }
 
-static void panel_tick(demo_context *context, void *state, const demo_time *time)
+static void panel_tick(tb_host_context *context, void *state, const tb_host_time *time)
 {
     panel_scene *const scene = state;
 
@@ -142,19 +142,19 @@ static void panel_tick(demo_context *context, void *state, const demo_time *time
     scene->angle += (float)(tb_var_get_float(scene->speed) * time->tick_seconds);
 }
 
-static void panel_update(demo_context *context, void *state, const demo_time *time)
+static void panel_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
     panel_scene *const scene = state;
-    const tb_viewport viewport = tb_renderer_viewport(demo_renderer(context));
+    const tb_viewport viewport = tb_renderer_viewport(tb_host_context_renderer(context));
 
     tb_gui_set_viewport(scene->gui, &viewport);
     tb_gui_update(scene->gui, time->frame_seconds);
 }
 
-static void panel_draw(demo_context *context, void *state, const demo_time *time)
+static void panel_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
     const panel_scene *const scene = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     const tb_canvas_view view = tb_canvas_view_viewport(&viewport);
     const tb_vec2 middle = tb_viewport_design_anchor(&viewport, (tb_vec2){PANEL_SQUARE_X, 0.5f});
@@ -180,10 +180,10 @@ static void panel_draw(demo_context *context, void *state, const demo_time *time
     tb_gui_draw(scene->gui, renderer);
 }
 
-static void panel_destroy(demo_context *context, void *state)
+static void panel_destroy(tb_host_context *context, void *state)
 {
     panel_scene *const scene = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
 
     if (scene == NULL)
     {
@@ -205,10 +205,10 @@ static void panel_destroy(demo_context *context, void *state)
     tb_free(scene);
 }
 
-const demo_scene demo_scene_gui_panel = {.create = panel_create,
-                                         .enter = panel_enter,
-                                         .tick = panel_tick,
-                                         .update = panel_update,
-                                         .draw = panel_draw,
-                                         .event = panel_event,
-                                         .destroy = panel_destroy};
+const tb_host_scene demo_scene_gui_panel = {.create = panel_create,
+                                            .enter = panel_enter,
+                                            .tick = panel_tick,
+                                            .update = panel_update,
+                                            .draw = panel_draw,
+                                            .event = panel_event,
+                                            .destroy = panel_destroy};

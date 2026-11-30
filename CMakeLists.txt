@@ -32,9 +32,7 @@ foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
 endforeach()
 
 option(TB_BUILD_BURROW "Build the Burrow showcase executable" ${PROJECT_IS_TOP_LEVEL})
-option(TB_BUILD_DEMO "Build badger-demo, the home screen of every demo of the engine"
-    ${PROJECT_IS_TOP_LEVEL})
-option(TB_BUILD_SANDBOX "Build badger-sandbox, which draws test scenes to look at by eye"
+option(TB_BUILD_STUDIO "Build badger, the studio: the host application, with every demo on its home screen"
     ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_SHADERS
     "Build badger-shaderc, and compile the engine's shaders ahead of time into shader libraries"
@@ -69,7 +67,7 @@ include(cmake/Sanitizers.cmake)
 include(cmake/EmbedFonts.cmake)
 configure_file(cmake/version.h.in generated/badger/version.h @ONLY)
 add_subdirectory(src)
-if(TB_BUILD_DEMO)
+if(TB_BUILD_STUDIO)
     add_subdirectory(demo)
 endif()
 include(cmake/InstallSDK.cmake)
@@ -90,11 +88,6 @@ endif()
 
 if(TB_BUILD_DATA_TOOL)
     add_subdirectory(tools/data)
-endif()
-
-# After the tests, so that its smoke tests are registered with them.
-if(TB_BUILD_SANDBOX)
-    add_subdirectory(tools/sandbox)
 endif()
 
 include(cmake/Formatting.cmake)

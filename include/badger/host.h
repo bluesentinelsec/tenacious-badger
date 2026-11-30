@@ -1,0 +1,411 @@
+/** @file host.h
+ * @brief The host: an application that shows the scenes registered with it
+ * on a home screen, plays the one the player chooses, and gives every scene
+ * the same shell of pause, options, return home and exit, with fades
+ * between them. The studio, `badger`, is a host whose scenes are the demos;
+ * see docs/demo.md.
+ *
+ * A host application is a table of entries and a main:
+ *
+ * @code
+ * extern const tb_host_scene spinning_shapes_scene;
+ *
+ * static const tb_host_entry entries[] = {
+ *     {.name = "spinning_shapes", .title = "Spinning Shapes",
+ *      .category = "3D Rendering/Lighting", .scene = &spinning_shapes_scene},
+ * };
+ * static const char *const categories[] = {"3D Rendering"};
+ *
+ * int main(int count, char **values)
+ * {
+ *     const tb_host_program program = {
+ *         .name = "badger", .content_directory = "Demo",
+ *         .entries = entries, .entry_count = 1,
+ *         .categories = categories, .category_count = 1};
+ *     return tb_host_main(&program, count, values);
+ * }
+ * @endcode
+ *
+ * **Scenes and their lifecycle.** A host scene is a table of functions,
+ * tb_host_scene, which the host calls in this order, as Unreal calls a
+ * world's actors and Godot a scene tree's nodes:
+ *
+ *   create -> load* -> enter -> (tick* update draw)* -> leave -> destroy
+ *
+ * with pause and resume around a pause, resize when the frame's size
+ * changes, and settings_changed when a setting does. `create` makes the
+ * scene's state, quickly; `load`, behind the black of the fade, is called
+ * once a frame until it says it is done, so that a long load keeps the
+ * window answering and shows its progress; `enter` is BeginPlay and
+ * _ready: the scene is about to be seen. `tick` runs at the fixed rate of
+ * the simulation, `update` once a frame before drawing, and `draw` between
+ * the renderer's begin and end, for the scene's meshes and its canvas.
+ * `leave` is EndPlay, after the fade back to black; `destroy` releases the
+ * state. Only `draw` is required, unless the scene is a developer scene of
+ * the host's kit (badger/host_kit.h), which names its kit scene in `kit` and
+ * no function. A host scene is not a scene of actors (badger/scene.h): it
+ * is what the host runs, which may load one.
+ *
+ * **What a scene must not do.** A scene creates no window and runs no game
+ * loop of its own: the host has them. It removes what it adds to the
+ * renderer (lights, the sky) by `destroy`, and stops the voices it plays.
+ *
+ * **Time.** A scene's simulated time stands still while it is paused: no
+ * ticks, and `seconds` does not move; frames go on, with `paused` set.
+ *
+ * @par Threading
+ * Stage-owned. tb_host_main() and tb_host_run() run on the main thread,
+ * which owns the window. The host calls every function of a scene, and a
+ * scene calls every function of its context, on that thread, which runs
+ * the game loop and renders. A scene may run work on jobs of its own, and
+ * waits for them by `leave`. tb_host_settings_add() is externally
+ * synchronized, as the settings registry is.
+ */
+#ifndef TB_HOST_H
+#define TB_HOST_H
+
+#include "badger/api.h"
+#include "badger/engine_settings.h"
+#include "badger/font_catalog.h"
+#include "badger/gamepad.h"
+#include "badger/mixer.h"
+#include "badger/renderer.h"
+#include "badger/settings.h"
+#include "badger/vfs.h"
+#include "badger/window.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/** @brief What the host gives a scene: the renderer, the window, the
+ * settings, the mixer, the gamepads, the scene's files, and a way back.
+ * The host's; valid from the scene's create to its destroy. */
+typedef struct tb_host_context tb_host_context;
+
+/** @brief Where a scene's tick or frame stands in time. */
+typedef struct tb_host_time
+{
+    uint64_t frame;       /**< Frames the scene has drawn before this one. */
+    uint64_t tick;        /**< Ticks the scene has run before this one. */
+    double tick_seconds;  /**< The length of a tick: 1 over engine.tick_rate. */
+    double frame_seconds; /**< Real time since the last frame. */
+    /** The scene's simulated time since it entered: ticks run times their
+     * length; still while it is paused. */
+    double seconds;
+    /** For a frame: how far from the last tick toward the next, 0 to 1. */
+    double alpha;
+    bool paused; /**< The host's pause menu is over the scene. */
+} tb_host_time;
+
+/** @brief What a load step says. */
+typedef enum tb_host_load
+{
+    TB_HOST_LOAD_DONE,  /**< Loaded: the scene enters. */
+    TB_HOST_LOAD_MORE,  /**< Call again next frame. */
+    TB_HOST_LOAD_FAILED /**< It cannot be loaded: the host returns home and says why. */
+} tb_host_load;
+
+/** @brief What changed, for a scene's settings_changed: bits. */
+typedef enum tb_host_change
+{
+    TB_HOST_CHANGE_SETTINGS = 1u << 0, /**< A setting's value. */
+    TB_HOST_CHANGE_RENDERER = 1u << 1  /**< The renderer moved to another backend. */
+} tb_host_change;
+
+struct tb_host_kit_scene;
+
+/** @brief A scene: the functions the host calls. Each but draw is optional,
+ * NULL for none. */
+typedef struct tb_host_scene
+{
+    /** A developer scene drawn with the host's kit (badger/host_kit.h):
+     * the host runs it with the kit's functions, and every function below
+     * is ignored. NULL for a scene of its own functions. */
+    const struct tb_host_kit_scene *kit;
+    /** Make the scene's state: false when it cannot be, with the reason
+     * logged. `state` is the scene's, given to every function after. */
+    bool (*create)(tb_host_context *context, void **state);
+    /** One step of loading, behind the black; `progress`, 0 to 1, is shown. */
+    tb_host_load (*load)(tb_host_context *context, void *state, float *progress);
+    /** The scene is about to be seen. */
+    void (*enter)(tb_host_context *context, void *state);
+    /** A tick of the simulation, while the scene is not paused. */
+    void (*tick)(tb_host_context *context, void *state, const tb_host_time *time);
+    /** Once a frame, before drawing, paused or not. */
+    void (*update)(tb_host_context *context, void *state, const tb_host_time *time);
+    /** Draw, between the renderer's begin and end. Required without a kit. */
+    void (*draw)(tb_host_context *context, void *state, const tb_host_time *time);
+    /** A window event, while the scene plays: true to take it. Escape, a
+     * gamepad's Start, and the loss of the focus pause, and go to the host. */
+    bool (*event)(tb_host_context *context, void *state, const tb_window_event *event);
+    /** The host's pause menu opened over the scene. */
+    void (*pause)(tb_host_context *context, void *state);
+    /** The pause menu closed. */
+    void (*resume)(tb_host_context *context, void *state);
+    /** The frame's size in pixels changed. */
+    void (*resize)(tb_host_context *context, void *state, uint32_t width, uint32_t height);
+    /** Settings changed: tb_host_change bits. */
+    void (*settings_changed)(tb_host_context *context, void *state, uint32_t changes);
+    /** After the fade back to black. */
+    void (*leave)(tb_host_context *context, void *state);
+    /** Release the state, which may be NULL, or half made by a failed
+     * create or load. */
+    void (*destroy)(tb_host_context *context, void *state);
+} tb_host_scene;
+
+/** @brief A scene as it is registered with the host: for the studio, the
+ * arguments of a demo's badger_demo_add(). */
+typedef struct tb_host_entry
+{
+    const char *name;        /**< A word, unique: "spinning_shapes". */
+    const char *title;       /**< "Spinning Shapes". */
+    const char *category;    /**< Nested by '/': "3D Rendering/Lighting". */
+    const char *description; /**< A sentence or two. */
+    /** The backends it draws with, by graphics.renderer's names, separated
+     * by spaces; "" for all. */
+    const char *backends;
+    const tb_host_scene *scene; /**< Required. */
+    /** Its files where they are in the source tree, which a developer build
+     * mounts over their copy beside the executable, so that a file an
+     * author saves is read again; NULL in a release build, or for none. */
+    const char *source_files;
+} tb_host_entry;
+
+/** @brief What the host's command line asked of the scenes: what a
+ * developer's scene reads, such as one that draws an inspector over itself. */
+typedef struct tb_host_launch
+{
+    /** The interface's zoom over the display's scale, from --ui-scale: 1 is
+     * 100%. */
+    float ui_scale;
+    bool inspector;    /**< --inspector: a scene's inspector starts shown. */
+    bool cpu_skinning; /**< --cpu-skinning: the renderer skins meshes on the CPU. */
+    /** The host is capturing the scene's card: it draws what it shows, and
+     * none of a developer's overlays, such as the frame time. */
+    bool card;
+} tb_host_launch;
+
+/** @brief The renderer, for meshes, lights and the canvas.
+ * @param context Required. @return Never NULL while a scene runs. */
+TB_API tb_renderer *tb_host_context_renderer(tb_host_context *context);
+
+/** @brief The window. @param context Required. @return NULL where the host
+ * has none, as a test has none. */
+TB_API tb_window *tb_host_context_window(tb_host_context *context);
+
+/** @brief The window's system. @param context Required. @return NULL where
+ * the host has none. */
+TB_API tb_window_system *tb_host_context_window_system(tb_host_context *context);
+
+/** @brief The settings registry. @param context Required. */
+TB_API tb_settings *tb_host_context_settings(tb_host_context *context);
+
+/** @brief The engine's settings, by field. @param context Required.
+ * @return Never NULL. */
+TB_API const tb_engine_settings *tb_host_context_engine_settings(tb_host_context *context);
+
+/**
+ * @brief The mixer the host plays to the audio device, opened at the first
+ * call. Its voices are silent where the machine has no output, or the host
+ * was told --no-audio. A scene stops its voices by destroy.
+ * @param context Required.
+ * @return Never NULL.
+ */
+TB_API tb_mixer *tb_host_context_mixer(tb_host_context *context);
+
+/**
+ * @brief Give the host a clip of the mixer to destroy once no voice plays
+ * it: what a scene does with its clips by destroy, as a voice it stopped may
+ * still be fading.
+ * @param context Required. @param clip The host's from now on; NULL is
+ * ignored.
+ */
+TB_API void tb_host_context_release_clip(tb_host_context *context, tb_mixer_clip *clip);
+
+/** @brief The gamepads, polled by the host once a frame.
+ * @param context Required. @return NULL without them. */
+TB_API tb_gamepad_system *tb_host_context_gamepads(tb_host_context *context);
+
+/** @brief The fonts of the engine's catalog. @param context Required.
+ * @return NULL where the host has none. */
+TB_API const tb_font_catalog *tb_host_context_fonts(tb_host_context *context);
+
+/** @brief The scene's files: the directory its entry registered, mounted at
+ * the root, and in a developer build its `source_files` over it.
+ * @param context Required. @return Never NULL while a scene runs; empty for
+ * a scene with no files. */
+TB_API tb_vfs *tb_host_context_files(tb_host_context *context);
+
+/** @brief The scene's entry, as registered. @param context Required.
+ * @return NULL between scenes. */
+TB_API const tb_host_entry *tb_host_context_entry(tb_host_context *context);
+
+/** @brief What the host's command line asked of the scenes.
+ * @param context Required. @return Never NULL. */
+TB_API const tb_host_launch *tb_host_context_launch(tb_host_context *context);
+
+/** @brief The host's name, which its messages begin with: "badger".
+ * @param context Required. @return Never NULL. */
+TB_API const char *tb_host_context_name(const tb_host_context *context);
+
+/** @brief The camera the frame is drawn from; a perspective one until set.
+ * @param context Required. @param camera Required; copied. */
+TB_API void tb_host_context_set_camera(tb_host_context *context, const tb_camera *camera);
+
+/** @brief The color behind everything; dark gray until set.
+ * @param context Required. @param color Linear RGBA. */
+TB_API void tb_host_context_set_clear(tb_host_context *context, tb_vec4 color);
+
+/**
+ * @brief Lay the scene out as a tool is, in logical pixels over the whole
+ * window, with no design size, whatever the display policy says; or as the
+ * policy says, as every scene begins.
+ * @param context Required. @param whole Whether to.
+ */
+TB_API void tb_host_context_set_whole_window(tb_host_context *context, bool whole);
+
+/**
+ * @brief Write a line to standard output, after "<host>: <scene>: ", such
+ * as "badger: lighting: ".
+ * @param context Required. @param format A tb_fmt format, required. @param ...
+ * Its arguments.
+ */
+TB_API void tb_host_context_log(tb_host_context *context, const char *format, ...);
+
+/** @brief Go back to the home screen, after this frame: the host fades out.
+ * A scene the host runs by itself (tb_host_options::direct) ends, and the
+ * host exits. @param context Required. */
+TB_API void tb_host_context_return_home(tb_host_context *context);
+
+/** @brief The host's own settings, in the `demo` family: how it moves
+ * between its home screen and its scenes. Filled by tb_host_settings_add();
+ * the handles are the registry's. */
+typedef struct tb_host_settings
+{
+    tb_setting *fade_seconds; /**< demo.fade_seconds: each fade's length, 0 to 5; 0 cuts. */
+    tb_setting *fade_easing;  /**< demo.fade_easing: linear, smooth or cubic. */
+} tb_host_settings;
+
+/**
+ * @brief Add the `demo` family and its settings to a registry.
+ * @param settings Required: the registry, which has no `demo` family yet.
+ * @param host Required: filled with the settings' handles.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
+ */
+TB_API void tb_host_settings_add(tb_settings *settings, tb_host_settings *host);
+
+/** @brief How the host runs: what tb_host_main() makes of the command line,
+ * for a host with a command line of its own. Each pointer is borrowed for
+ * the run. */
+typedef struct tb_host_options
+{
+    /** Required: the host's name, its window's title, and what its messages
+     * begin with: "badger". */
+    const char *name;
+    tb_settings *settings;            /**< Required: the registry. */
+    const tb_engine_settings *engine; /**< Required: the engine's settings in it. */
+    const tb_host_settings *host;     /**< Required: the host's settings in it. */
+    const char *player_path;          /**< The player's settings file; NULL saves none. */
+    const tb_host_entry *entries;     /**< The scenes; NULL at count zero. */
+    size_t entry_count;               /**< Number of `entries`. */
+    /** The top-level categories, a row of the home screen each, in order;
+     * every entry's category begins with one of them. */
+    const char *const *categories;
+    size_t category_count; /**< Number of `categories`. */
+    /** Required: the directory beside the executable that holds the host's
+     * content (`Content/UI/`), each entry's files (`Demos/<name>/`) and the
+     * cards (`Cards/<name>.png`): "Demo". */
+    const char *content_directory;
+    /** In a developer build, directories mounted over the content, the
+     * last highest, so that the host's files load again as an author saves
+     * them: the source tree's. NULL at count zero. */
+    const char *const *source_content;
+    size_t source_content_count; /**< Number of `source_content`. */
+    const char *start;           /**< A scene to play at once, by name; NULL for home. */
+    /** Play `start` at once, with no home screen before it and no fade, and
+     * exit when it ends: a scene run by itself, as a test or a card's
+     * capture runs it. */
+    bool direct;
+    /** Run on a clock of one tick a frame, whatever the time, so that frame N
+     * shows the scene at the same simulated time on every run: what a
+     * card's capture asks, with `direct`. */
+    bool fixed_clock;
+    /** A test's actions, one a frame once nothing fades, joined by commas:
+     * up, down, left, right, accept, back, next, previous, tab_next,
+     * tab_previous, page_up, page_down, menu, or wait. NULL for none. */
+    const char *navigate;
+    /** With developer.frame_count, save the last frame as this file: BMP
+     * when its name ends in .bmp, PNG otherwise. NULL for none. */
+    const char *capture;
+    bool developer;        /**< Read the source content, and watch it. */
+    bool software;         /**< Ask for a software adapter. */
+    bool validation;       /**< Turn on the graphics API's validation. */
+    bool audio;            /**< Open the audio device when a scene asks. */
+    bool trace;            /**< Write each screen, scene and choice to standard output. */
+    tb_host_launch launch; /**< What the command line asked of the scenes. */
+} tb_host_options;
+
+/**
+ * @brief Open a window as the settings describe it, a renderer on it, the
+ * shell and the game loop, and run until the player exits, or
+ * developer.frame_count frames have run.
+ * @param options Required.
+ * @return The process's exit status: EXIT_SUCCESS; TB_CLI_EXIT_USAGE for a
+ * `start` no entry has, a `direct` run without one, or a `navigate` that is
+ * not a script of actions; EXIT_FAILURE when there is no window or renderer,
+ * the shell's files are missing, a capture cannot be written, or a scene
+ * run `direct` could not be shown. Each failure is written to standard
+ * error.
+ */
+TB_API int tb_host_run(const tb_host_options *options);
+
+/** @brief A host application: what tb_host_main() runs. Each pointer is
+ * borrowed for the call. */
+typedef struct tb_host_program
+{
+    /** Required: the program's name, for its help, its window's title, its
+     * messages, and the directory of the player's settings file in the
+     * user's configuration directory: "badger". */
+    const char *name;
+    /** Paragraphs for its help; NULL for none. */
+    const char *description;
+    const tb_host_entry *entries;  /**< The scenes; NULL at count zero. */
+    size_t entry_count;            /**< Number of `entries`. */
+    const char *const *categories; /**< As tb_host_options::categories. */
+    size_t category_count;         /**< Number of `categories`. */
+    const char *content_directory; /**< Required: as tb_host_options::content_directory. */
+    /** As tb_host_options::source_content; read only in a developer build. */
+    const char *const *source_content;
+    size_t source_content_count; /**< Number of `source_content`. */
+    /** A developer build: the engine's developer settings, and the source
+     * content read and watched. */
+    bool developer;
+} tb_host_program;
+
+/**
+ * @brief A host application's main: read the command line, the settings
+ * (the engine's, the host's, its defaults, then the player's file, then the
+ * command line's), and run (tb_host_run()), or list the scenes.
+ *
+ * The command line is `NAME [list] [--demo NAME] [--set NAME=VALUE]...
+ * [--renderer NAME] [--frames COUNT] [--navigate ACTIONS] [--capture FILE]
+ * [--card] [--trace] [--no-audio] [--settings-file FILE] [--software]
+ * [--validation] [--inspector] [--cpu-skinning] [--ui-scale PERCENT]
+ * [--log-file FILE]`, with `--help` and `--version`; docs/demo.md says what
+ * each does. `--card` captures a scene's card: the scene by itself, with no
+ * home screen, fades or overlays, in a window of 640 by 360, on a clock of
+ * one tick a frame, without the player's file.
+ *
+ * It catches crashes (tb_crash_catch()) and writes their dumps.
+ * @param program Required.
+ * @param count The number of `values`, as main() has it.
+ * @param values The arguments, as main() has them: in the system's
+ * encoding, read again as UTF-8 where the system says so.
+ * @return The process's exit status: as tb_host_run()'s, TB_CLI_EXIT_USAGE
+ * for a wrong command line, and EXIT_SUCCESS for help, the version and the
+ * list.
+ */
+TB_API int tb_host_main(const tb_host_program *program, int count, char **values);
+
+#endif

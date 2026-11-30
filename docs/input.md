@@ -36,7 +36,7 @@ come from the [gamepad interface](gamepad.md), through
 `tb_input_feed_gamepad()`. Touch screens come in a later change, through
 `tb_input_feed_key()`; their keys are named now, so that definitions written
 today hold them.
-The sandbox's `input` scene ([sandbox](sandbox.md)) shows every action of a
+The studio's `input` demo ([developer demos](demo.md#the-developer-demos)) shows every action of a
 file live.
 
 ## Actions

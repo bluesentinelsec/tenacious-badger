@@ -1193,7 +1193,7 @@ static size_t find_real_pad(tb_gamepad_system *system, uint16_t vendor, uint16_t
 /* A real DualSense, over USB or Bluetooth, through the system's own
  * libraries: found once, named, and read in the layout's ranges. Skipped
  * without one, as on CI. Its buttons and sticks are whatever the player is
- * doing, so they are not checked; the sandbox's gamepad scene shows them. */
+ * doing, so they are not checked; the studio's gamepad demo shows them. */
 TB_TEST(platform_win32_gamepad_rawhid, a_real_dualsense_is_read)
 {
     tb_gamepad_system *system = NULL;
@@ -1237,7 +1237,7 @@ TB_TEST(platform_win32_gamepad_rawhid, a_real_dualsense_is_read)
 /* A real Switch 2 Pro Controller, through the system's own libraries:
  * found, named, and read in the layout's ranges. Skipped without one, as
  * on CI. Its buttons and sticks are whatever the player is doing, so they
- * are not checked; the sandbox's gamepad scene shows them. */
+ * are not checked; the studio's gamepad demo shows them. */
 TB_TEST(platform_win32_gamepad_rawhid, a_real_switch2_pad_is_read)
 {
     tb_gamepad_system *system = NULL;

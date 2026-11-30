@@ -5,7 +5,7 @@
  * too, and consumes them, so movement stops while it is up. The scene runs
  * input once a frame with the frame's time, where a game runs it once a
  * tick. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -55,14 +55,14 @@ typedef struct input_scene
     char error[TB_INPUT_FILE_ERROR_CAPACITY];
 } input_scene;
 
-static bool input_scene_create(demo_kit *box, void **state)
+static bool input_scene_create(tb_host_kit *box, void **state)
 {
     input_scene *const scene = tb_calloc(1, sizeof(*scene));
     tb_input_file_error error = {0};
     bool made = false;
 
     *state = scene;
-    made = demo_kit_shapes_create(box, &scene->shapes);
+    made = tb_host_kit_shapes_create(box, &scene->shapes);
     scene->input = tb_input_create(NULL);
     scene->player = tb_input_player_at(scene->input, 0);
     tb_input_follow_settings(scene->input, box->engine);
@@ -72,7 +72,7 @@ static bool input_scene_create(demo_kit *box, void **state)
     }
     if (scene->error[0] != '\0')
     {
-        (void)tb_fmt_print("badger-demo: input: %s\n", scene->error);
+        (void)tb_fmt_print("badger: input: %s\n", scene->error);
         return made;
     }
     scene->gameplay = tb_input_find_context(scene->input, "gameplay");
@@ -85,7 +85,7 @@ static bool input_scene_create(demo_kit *box, void **state)
     return made;
 }
 
-static bool input_scene_event(demo_kit *box, void *state, const tb_window_event *event)
+static bool input_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
     input_scene *const scene = state;
 
@@ -108,11 +108,11 @@ static void input_toggle_menu(input_scene *scene)
     }
 }
 
-static float input_line(demo_kit *box, const char *text, float y, tb_vec4 color)
+static float input_line(tb_host_kit *box, const char *text, float y, tb_vec4 color)
 {
-    tb_canvas_draw_text(box->renderer, box->fonts[DEMO_KIT_FONT_MONOSPACE], tb_text_from_cstr(text),
-                        box->specs[DEMO_KIT_FONT_MONOSPACE].size, (tb_vec2){INPUT_MARGIN, y}, color,
-                        NULL);
+    tb_canvas_draw_text(box->renderer, box->fonts[TB_HOST_KIT_FONT_MONOSPACE],
+                        tb_text_from_cstr(text), box->specs[TB_HOST_KIT_FONT_MONOSPACE].size,
+                        (tb_vec2){INPUT_MARGIN, y}, color, NULL);
     return y + INPUT_LINE;
 }
 
@@ -131,7 +131,7 @@ static tb_vec4 input_state_color(tb_input_trigger_state state)
 
 /* An action's line: its name, state, value, time under way, and the
  * letters of its events lit in the last frames. */
-static float input_action_line(demo_kit *box, input_scene *scene, size_t index, float y)
+static float input_action_line(tb_host_kit *box, input_scene *scene, size_t index, float y)
 {
     const tb_input_action action = tb_input_action_at(scene->input, index);
     tb_input_action_status status = {0};
@@ -158,7 +158,7 @@ static float input_action_line(demo_kit *box, input_scene *scene, size_t index, 
     return input_line(box, line, y, input_state_color(status.state));
 }
 
-static void input_scene_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void input_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     input_scene *const scene = state;
     const tb_canvas_view view = tb_canvas_view_logical(box->renderer);
@@ -168,8 +168,8 @@ static void input_scene_draw(demo_kit *box, void *state, const demo_kit_frame *f
 
     tb_input_tick(scene->input, frame->delta_seconds);
     input_toggle_menu(scene);
-    demo_kit_shapes_draw(box, scene->shapes, frame);
-    if (box->fonts[DEMO_KIT_FONT_MONOSPACE] == NULL)
+    tb_host_kit_shapes_draw(box, scene->shapes, frame);
+    if (box->fonts[TB_HOST_KIT_FONT_MONOSPACE] == NULL)
     {
         return;
     }
@@ -196,7 +196,7 @@ static void input_scene_draw(demo_kit *box, void *state, const demo_kit_frame *f
     }
 }
 
-static void input_scene_destroy(demo_kit *box, void *state)
+static void input_scene_destroy(tb_host_kit *box, void *state)
 {
     input_scene *const scene = state;
 
@@ -204,7 +204,7 @@ static void input_scene_destroy(demo_kit *box, void *state)
     {
         return;
     }
-    demo_kit_shapes_destroy(box, scene->shapes);
+    tb_host_kit_shapes_destroy(box, scene->shapes);
     tb_input_destroy(scene->input);
     tb_free(scene);
 }
@@ -213,22 +213,10 @@ static void input_scene_destroy(demo_kit *box, void *state)
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene input_kit = {.create = input_scene_create,
-                                         .draw = input_scene_draw,
-                                         .destroy = input_scene_destroy,
-                                         .event = input_scene_event,
-                                         .clear = {0.10f, 0.11f, 0.13f, 1}};
+static const tb_host_kit_scene input_kit = {.create = input_scene_create,
+                                            .draw = input_scene_draw,
+                                            .destroy = input_scene_destroy,
+                                            .event = input_scene_event,
+                                            .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-static bool input_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &input_kit, state);
-}
-
-const demo_scene demo_scene_input = {.create = input_demo_create,
-                                     .enter = demo_kit_enter,
-                                     .update = demo_kit_update,
-                                     .draw = demo_kit_draw,
-                                     .event = demo_kit_event,
-                                     .pause = demo_kit_pause,
-                                     .settings_changed = demo_kit_settings_changed,
-                                     .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_input = {.kit = &input_kit};

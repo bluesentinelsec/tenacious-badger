@@ -407,5 +407,16 @@ classes of `Badger::Actor` whose properties register as types of the data
 model, and a scene runs them: behaviors attached to its actors' components
 are made ready children first, updated each frame and tick, and exited in
 reverse, as Godot's nodes are, while actors are removed and scenes spawned
-under them at run time. `badger-demo`'s *Scripted Fireflies* is a scene of
+under them at run time. `badger`'s *Scripted Fireflies* is a scene of
 Ruby actors.
+
+`badger-demo` is now `badger`, the studio, and everything it did is the
+runtime's: `badger/host.h` runs the scenes registered with it from a home
+screen of cards and a list of categories, with fades between them and the
+same pause, options, return home and exit around every one, from its own
+command line (`tb_host_main()`). `badger/host_kit.h` is the kit the
+engine's developer demos draw with: a fly camera, an inspector of every
+setting, the fonts of the catalog's roles and a shader compiler. The
+executable holds its `main` and the list of demos the build registered.
+`badger-sandbox` is retired: `badger --demo NAME --card` plays a demo by
+itself. See [the studio](demo.md).

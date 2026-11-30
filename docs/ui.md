@@ -4,8 +4,8 @@ The `ui` module is an immediate-mode GUI, in the manner of Dear ImGui and
 microui, written in the engine's C: the game describes its interface every
 frame, by calling a function for each widget, and each function returns
 what the player did to it. Its code lives in `src/ui/` and its interface in
-`badger/ui.h`. It is the base of the engine's tools: the sandbox's
-inspector now, and the editor later.
+`badger/ui.h`. It is the base of the engine's tools: the developer
+demos' inspector now, and the editor later.
 
 ```c
 /* once */
@@ -123,7 +123,7 @@ After each frame the interface says what it takes:
 | `tb_ui_cursor` | the cursor to show: an I-beam over text fields, arrows over edges that resize |
 
 A game gives the interface every event, and keeps for itself those it does
-not want: the sandbox's fly camera turns only when the right button goes
+not want: the developer demos' fly camera turns only when the right button goes
 down outside the windows.
 
 ## Windows and layout
@@ -245,5 +245,5 @@ scroll bar, what the interface wants of the mouse and keyboard, ids told
 apart by ids pushed, state forgotten, and tooltips; and that text is
 measured at the display's pixels at scales of 1.5 and 2, and that a change
 of scale between frames is laid out at the new scale. `ui_draw_test.c`
-draws a frame on the null backend's canvas. The sandbox's `ui` scene shows every
-widget by eye ([sandbox](sandbox.md)).
+draws a frame on the null backend's canvas. The studio's `ui` demo shows every
+widget by eye ([developer demos](demo.md#the-developer-demos)).

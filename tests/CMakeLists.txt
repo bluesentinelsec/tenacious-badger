@@ -179,6 +179,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_file_test.c
     gui/gui_fixture.c
     menus/options_menu_test.c
+    host/host_test.c
     gui/gui_grid_test.c
     gui/gui_listbox_test.c
     gui/gui_menu_test.c
@@ -352,6 +353,12 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     codec/crc32_table_test.c
     font/font_embedded_cache_test.c
     game/game_loop_refresh_test.c
+    # The host's director, home screen rows, shell and kit, which it keeps
+    # to itself; the shell from the files the host ships.
+    host/host_director_test.c
+    host/host_kit_test.c
+    host/host_rows_test.c
+    host/host_shell_test.c
     jobs/deque_test.c
     render/canvas_batch_test.c
     # A window's scale changed as its adapter changes it, with Roboto of the test data.
@@ -388,6 +395,10 @@ set_source_files_properties(mruby/mruby_suite_test.c mruby/mruby_vformat.c mruby
     mruby/mruby_gem_helpers.c mruby/mruby_parser_test.c mruby/mruby_loader_test.c
     mruby/mruby_api_test.c mruby/mruby_numbers_test.c ${TB_SCRIPT_SOURCES}
     PROPERTIES INCLUDE_DIRECTORIES "${TB_MRUBY_INCLUDE_DIRECTORIES}")
+# The host's tests read its content and the options menu's file from the
+# source tree.
+set_source_files_properties(host/host_shell_test.c host/host_test.c PROPERTIES COMPILE_DEFINITIONS
+    "TB_HOST_TEST_CONTENT=\"${TB_HOST_CONTENT}\";TB_HOST_TEST_OPTIONS=\"${PROJECT_SOURCE_DIR}/resources/burrow\"")
 # Gamepads are above the platform adapters, as windowing is: the shared
 # front with a backend of the test's own, and what each backend makes of
 # its system's pads. What an evdev device's codes mean, the protocols of
@@ -470,7 +481,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_VFS_SOURCES} ${TB_SCRIPT_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
-    ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
+    ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
     ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_MRUBY_OBJECTS})
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_AUDIO_DEVICE_SOURCES)
@@ -613,17 +624,17 @@ if(TARGET burrow)
                 ENVIRONMENT "MTL_DEBUG_LAYER=1" RESOURCE_LOCK burrow_metal_gpu TIMEOUT 210)
         endforeach()
     endif()
-    if(WIN32 AND TB_BUILD_SANDBOX AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+    if(WIN32 AND TARGET badger_studio AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         add_test(NAME burrow.opengl_wgl COMMAND Python3::Interpreter
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_gl_play_test.py" "$<TARGET_FILE:burrow>"
-            "$<TARGET_FILE:badger-sandbox>")
+            "$<TARGET_FILE:badger_studio>")
         set_tests_properties(burrow.opengl_wgl PROPERTIES SKIP_RETURN_CODE 77)
     endif()
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_BUILD_SANDBOX AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET badger_studio AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         foreach(transport IN ITEMS wayland x11 glx)
             add_test(NAME burrow.opengl_${transport} COMMAND Python3::Interpreter
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/linux_gl_play_test.py" ${transport} "$<TARGET_FILE:burrow>"
-                "$<TARGET_FILE:badger-sandbox>")
+                "$<TARGET_FILE:badger_studio>")
             set_tests_properties(burrow.opengl_${transport} PROPERTIES SKIP_RETURN_CODE 77)
         endforeach()
     endif()
@@ -635,44 +646,132 @@ if(TARGET burrow)
     set_tests_properties(burrow.menus_are_driven_by_navigation PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
-if(TARGET badger-demo)
-    # badger-demo's director, shell and input, built from its sources; the
-    # shell from the files the host ships.
-    tb_add_tests(tb_demo_tests
-        SOURCES demo/demo_director_test.c demo/demo_rows_test.c demo/demo_shell_test.c
-        LIBRARIES TenaciousBadger::badger)
-    target_sources(tb_demo_tests PRIVATE ${TB_DEMO_HOST_SOURCES})
-    target_include_directories(tb_demo_tests PRIVATE "${TB_DEMO_HOST_DIRECTORY}")
-    target_compile_definitions(tb_demo_tests PRIVATE
-        DEMO_TEST_CONTENT="${TB_DEMO_CONTENT}" DEMO_TEST_OPTIONS="${TB_DEMO_OPTIONS}")
-    add_test(NAME demo.lists_its_demos COMMAND badger-demo list)
-    set_tests_properties(demo.lists_its_demos PROPERTIES PASS_REGULAR_EXPRESSION
+if(TARGET badger_studio)
+    # badger, the studio: the runtime's host with every demo. Its command
+    # line: the list, a demo not registered, and the output in a file.
+    add_test(NAME studio.lists_its_demos COMMAND badger_studio list)
+    set_tests_properties(studio.lists_its_demos PROPERTIES PASS_REGULAR_EXPRESSION
         "spinning_shapes +3D Rendering/Lighting")
-    add_test(NAME demo.a_demo_not_registered_is_refused
-        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger-demo>"
+    add_test(NAME studio.a_demo_not_registered_is_refused
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
             "-DTB_ARGUMENT=--demo=nope" "-DTB_STATUS=2" "-DTB_EXPECTED=no demo is named nope"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    add_test(NAME studio.a_card_needs_a_demo
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
+            "-DTB_ARGUMENT=--card" "-DTB_STATUS=2" "-DTB_EXPECTED=--card needs --demo"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    add_test(NAME studio.help_is_written
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
+            "-DTB_ARGUMENT=--help" "-DTB_STATUS=0" "-DTB_EXPECTED=^usage: badger \\[options\\]"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    add_test(NAME studio.writes_its_output_to_a_log_file
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/log_file_test.py"
+            "$<TARGET_FILE:badger_studio>" "shapes" list)
     # The host driven by navigation alone, in a window with the null
     # renderer, through every demo; skipped where there is no display.
-    add_test(NAME demo.the_host_plays_every_demo_and_returns
+    add_test(NAME studio.the_host_plays_every_demo_and_returns
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_host_test.py"
-            "$<TARGET_FILE:badger-demo>")
-    set_tests_properties(demo.the_host_plays_every_demo_and_returns PROPERTIES
+            "$<TARGET_FILE:badger_studio>")
+    set_tests_properties(studio.the_host_plays_every_demo_and_returns PROPERTIES
         SKIP_RETURN_CODE 77)
     # Burrow's game through the host: played, paused, resumed, returned
     # from and played again; skipped where there is no display.
     if(TARGET burrow_game)
-        add_test(NAME demo.burrow_plays_through_the_host
+        add_test(NAME studio.burrow_plays_through_the_host
             COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_burrow_test.py"
-                "$<TARGET_FILE:badger-demo>")
-        set_tests_properties(demo.burrow_plays_through_the_host PROPERTIES SKIP_RETURN_CODE 77)
+                "$<TARGET_FILE:badger_studio>")
+        set_tests_properties(studio.burrow_plays_through_the_host PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     # A card captured as the build captures it, twice the same; skipped
     # where there is no display.
-    add_test(NAME demo.captures_a_card_the_same_each_time
+    add_test(NAME studio.captures_a_card_the_same_each_time
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_card_test.py"
-            "$<TARGET_FILE:badger-demo>" ${TB_DEMO_CARD_ARGUMENTS})
-    set_tests_properties(demo.captures_a_card_the_same_each_time PROPERTIES SKIP_RETURN_CODE 77)
+            "$<TARGET_FILE:badger_studio>" ${TB_DEMO_CARD_ARGUMENTS})
+    set_tests_properties(studio.captures_a_card_the_same_each_time PROPERTIES SKIP_RETURN_CODE 77)
+
+    # Each developer demo played by itself as a card is captured (--card:
+    # no home screen, no fades, one tick a frame), for a few frames. A demo
+    # played with an overlay of the kit, which a card draws none of, or
+    # with sound, which a card opens no device for, is played from the home
+    # screen with fades that cut.
+    if(APPLE AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        add_test(NAME studio.samples_a_checkerboard_on_metal
+            COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/metal_play_test.py"
+                studio "$<TARGET_FILE:badger_studio>")
+        set_tests_properties(studio.samples_a_checkerboard_on_metal PROPERTIES
+            SKIP_RETURN_CODE 77 ENVIRONMENT "MTL_DEBUG_LAYER=1")
+    endif()
+    set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
+    set(tb_studio_null_tests "")
+    foreach(demo triangle text ui gui gui_tool gui_fonts lighting display input gamepad)
+        add_test(NAME studio.draws_${demo}_on_the_null_backend
+            COMMAND badger_studio --renderer null --demo ${demo} --card --frames 3)
+        list(APPEND tb_studio_null_tests studio.draws_${demo}_on_the_null_backend)
+    endforeach()
+    add_test(NAME studio.shows_the_inspector_on_the_null_backend
+        COMMAND badger_studio --renderer null --demo shapes --inspector ${tb_studio_cut})
+    add_test(NAME studio.opens_audio_on_the_null_backend
+        COMMAND badger_studio --renderer null --demo audio ${tb_studio_cut})
+    # A machine without a display, as some CI runners are, has no window.
+    set_tests_properties(${tb_studio_null_tests} studio.shows_the_inspector_on_the_null_backend
+        studio.opens_audio_on_the_null_backend PROPERTIES SKIP_REGULAR_EXPRESSION "no window")
+    if(WIN32)
+        # The demos drawn by D3D12 and D3D11 on WARP, under validation, the
+        # last frame saved: the shapes, materials (textures uploaded and
+        # mipmapped on the GPU), the raster lighting mode, a cube map's faces
+        # drawn as the sky, text, skinning (clips blended on the job system,
+        # skinned by a compute pass), the interface, the retained GUI as a
+        # form, an editor and a font browser, and the display policy (a lit
+        # scene expanded to fill a 4:3 frame). D3D11's shaders are written for
+        # Shader Model 5, its resources bound from their heap indices.
+        foreach(backend d3d12 d3d11)
+            foreach(demo shapes materials lighting sky_cube text skinning ui gui gui_tool gui_fonts
+                    display)
+                if(backend STREQUAL "d3d11" AND demo STREQUAL "gui_fonts")
+                    continue()
+                endif()
+                set(window "")
+                if(demo STREQUAL "display")
+                    set(window --set display.window_width=800 --set display.window_height=600)
+                endif()
+                add_test(NAME studio.draws_${demo}_on_${backend}
+                    COMMAND badger_studio --renderer ${backend} --software --validation
+                        --demo ${demo} --card ${window} --frames 3
+                        --capture "${CMAKE_CURRENT_BINARY_DIR}/studio_${demo}_${backend}.bmp")
+                set_tests_properties(studio.draws_${demo}_on_${backend} PROPERTIES
+                    PASS_REGULAR_EXPRESSION "saved")
+            endforeach()
+        endforeach()
+        # The retained GUI at half as large again.
+        add_test(NAME studio.draws_the_gui_larger_on_d3d12
+            COMMAND badger_studio --renderer d3d12 --software --validation --demo gui --card
+                --ui-scale 150 --frames 3 --capture "${CMAKE_CURRENT_BINARY_DIR}/studio_gui_150.bmp")
+        # The inspector: every setting, and the frame's statistics.
+        add_test(NAME studio.shows_the_inspector_on_d3d12
+            COMMAND badger_studio --renderer d3d12 --software --validation --demo shapes
+                --inspector ${tb_studio_cut}
+                --capture "${CMAKE_CURRENT_BINARY_DIR}/studio_inspector.bmp")
+        # Skinned on the CPU, from the frame's uploads, with the inspector
+        # saying so.
+        add_test(NAME studio.draws_skinning_on_the_cpu_on_d3d12
+            COMMAND badger_studio --renderer d3d12 --software --validation --demo skinning
+                --cpu-skinning --inspector ${tb_studio_cut}
+                --capture "${CMAKE_CURRENT_BINARY_DIR}/studio_skinning_cpu.bmp")
+        set_tests_properties(studio.draws_the_gui_larger_on_d3d12 studio.shows_the_inspector_on_d3d12
+            studio.draws_skinning_on_the_cpu_on_d3d12 PROPERTIES PASS_REGULAR_EXPRESSION "saved")
+        # Without a shader compiler, as under Proton, which has no DXC, the
+        # demos the renderer draws from its shader libraries are drawn, and
+        # one that compiles its own shaders says why it cannot be. A card
+        # turns run-time compiling on, and --set comes after it.
+        add_test(NAME studio.draws_without_a_shader_compiler_on_d3d12
+            COMMAND badger_studio --renderer d3d12 --software --validation --demo shapes --card
+                --set shaders.runtime_compile=false --frames 3)
+        add_test(NAME studio.a_demo_that_compiles_says_it_needs_a_compiler_on_d3d12
+            COMMAND badger_studio --renderer d3d12 --software --demo triangle --card
+                --set shaders.runtime_compile=false --frames 3)
+        set_tests_properties(studio.a_demo_that_compiles_says_it_needs_a_compiler_on_d3d12
+            PROPERTIES PASS_REGULAR_EXPRESSION "compiles its shaders as it runs")
+    endif()
 endif()
 
 add_executable(tb_static_tests consumers/static/main.c)

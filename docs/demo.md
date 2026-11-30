@@ -1,31 +1,100 @@
-# The demo host
+# The studio, `badger`, and the host
 
-`badger-demo` shows every demo of the engine on a home screen. The player
-chooses one, plays it, pauses it, changes the options, and returns home or
-exits to the desktop. Each demo is a **scene** that the build registers: a
-directory and one line of CMake. The host's code does not change when a demo
-is added.
+`badger` is the studio: it shows every demo of the engine on a home screen.
+The player chooses one, plays it, pauses it, changes the options, and
+returns home or exits to the desktop. Each demo is a **scene** that the
+build registers: a directory and one line of CMake. Nothing else changes
+when a demo is added.
 
-The host is a consumer of the engine's public API, as Burrow and the sandbox
-are. It is built with the engine (`TB_BUILD_DEMO`, on when the engine is the
-top-level project).
+Everything `badger` does is the runtime's **host** module
+(`badger/host.h`, in `badger.dll` and `badger_static`): its command line,
+the settings, the home screen and the list of categories, the fades, the
+shell of pause, options, return home and exit, and the capture of a card. The
+executable holds only its `main` and the list of demos the build
+registered. The engine's developer demos draw with the host's **kit**
+(`badger/host_kit.h`). `badger` is built with the engine
+(`TB_BUILD_STUDIO`, on when the engine is the top-level project).
 
 ```
-badger-demo                          # the home screen
-badger-demo list                     # every demo, with its category
-badger-demo --demo spinning_shapes   # play a demo at once
-badger-demo --renderer d3d11         # draw with another backend
-badger-demo --no-audio               # open no audio device
-badger-demo --frames 120 --capture shot.png   # stop after 120 frames, saving the last
-badger-demo --set demo.fade_seconds=1         # slower fades
-badger-demo --software --validation           # WARP, under the API's validation
-badger-demo --inspector --ui-scale 150        # the developer demos' inspector, larger
-badger-demo --demo lighting --card --frames 121 --capture lighting.png   # a card, as the build captures it
+badger                                    # the home screen
+badger list                               # every demo, with its category
+badger --demo spinning_shapes             # play a demo at once
+badger --renderer d3d11                   # draw with another backend
+badger --no-audio                         # open no audio device
+badger --frames 120 --capture shot.png    # stop after 120 frames, saving the last
+badger --set demo.fade_seconds=1          # slower fades
+badger --software --validation            # WARP, under the API's validation
+badger --inspector --ui-scale 150         # the developer demos' inspector, larger
+badger --demo lighting --card --frames 121 --capture lighting.png   # a card, as the build captures it
+badger --demo triangle --card --frames 3  # one demo by itself, as the tests play it
+badger --log-file badger.log              # the output in a file, as under Proton
 ```
 
-The engine's developer demos, once the sandbox's scenes, are among them,
-drawn with a kit of their own ([the developer demos](sandbox.md)).
-`badger-sandbox` plays one of them by itself, for tests.
+| Option | Does |
+| --- | --- |
+| `list` | Lists every demo: its name, its category and its title |
+| `--demo NAME` | Plays the demo at once, from the home screen |
+| `--set NAME=VALUE` | Gives a setting a value for the session; may be given more than once |
+| `--renderer NAME` | The same as `--set graphics.renderer=NAME` |
+| `--frames COUNT` | Stops after this many frames: the same as `--set developer.frame_count=COUNT` |
+| `--capture FILE` | With `--frames`, saves the last frame: a 32-bit BMP file when the name ends in `.bmp`, a PNG file otherwise |
+| `--card` | With `--demo`, plays the demo by itself, as the build captures its [card](#cards) |
+| `--navigate ACTIONS` | Gives the host actions, one a frame, as tests do ([testing](#testing)) |
+| `--trace` | Writes each screen, scene and phase to standard output |
+| `--no-audio` | Opens no audio device |
+| `--settings-file FILE` | Uses this file in place of the player's |
+| `--software` | Asks for a software adapter, also when the options switch the renderer |
+| `--validation` | Turns on the graphics API's validation, such as the D3D12 debug layer |
+| `--inspector` | Starts the developer demos with their [inspector](#the-inspector) shown |
+| `--cpu-skinning` | Skins meshes on the CPU, as a device that cannot skin on the GPU does |
+| `--ui-scale PERCENT` | Draws the developer demos' own interfaces at this share of the display's scale, 50 to 400 |
+| `--log-file FILE` | Writes the log and all other output to this file, in place of standard output and standard error |
+
+## A host application
+
+A host application is a table of entries and a `main`. `badger`'s is
+`demo/badger_main.c`, and its table is the registry the build writes:
+
+```c
+#include "badger/host.h"
+
+int main(int count, char **values)
+{
+    const tb_host_program program = {
+        .name = "badger",
+        .entries = demo_registry,
+        .entry_count = demo_registry_count,
+        .categories = demo_categories,
+        .category_count = demo_category_count,
+        .content_directory = "Demo",
+        .developer = DEMO_DEVELOPER,
+    };
+    return tb_host_main(&program, count, values);
+}
+```
+
+`tb_host_main()` reads the command line above and the settings in their
+layers: the engine's and the host's, the host's defaults (screens designed
+at 1920 by 1080, expanded to fill any window), the player's file
+(`<name>/settings.cfg` in the user's configuration directory), then the
+command line. It then runs the host (`tb_host_run()`), which an application
+with a command line of its own calls with a `tb_host_options`. The program's
+name is its window's title and begins every line the host writes:
+`badger: drawing with d3d12 on ...`.
+
+The host's own settings are the `demo` family (`tb_host_settings_add()`):
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `demo.fade_seconds` | 0.35 | Each fade's length, 0 to 5 seconds; 0 cuts |
+| `demo.fade_easing` | `smooth` | How a fade moves: `linear`, `smooth` (smoothstep) or `cubic` |
+
+The host's content is its screens' layout files and their theme
+(`resources/host/Content/UI/`, which `TB_HOST_CONTENT` names), read through a
+VFS from the content directory beside the executable: `Demo/Content/` for
+`badger`. A developer build reads the source tree's over it
+(`tb_host_program::source_content`), so that a screen's file an author saves
+is read again. The options menu's file is Burrow's own, copied beside it.
 
 ## Adding a demo
 
@@ -44,7 +113,7 @@ badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "3D Render
 | `TITLE` | What the home screen calls it |
 | `CATEGORY` | Where it belongs, nested by `/`, beginning with a top-level category: `3D Rendering/Lighting`, `2D Rendering/Canvas` |
 | `DESCRIPTION` | A sentence or two, for the home screen |
-| `SOURCES` | Its C sources, relative to its directory; one defines `const demo_scene demo_scene_<NAME>` |
+| `SOURCES` | Its C sources, relative to its directory; one defines `const tb_host_scene demo_scene_<NAME>` |
 | `LIBRARIES` | Optional: libraries its sources need, such as a game's own |
 | `CARD_TIME` | Optional: when its card is captured, in seconds after it begins, with at most three decimals; 2 by default |
 | `BACKENDS` | Optional: the backends it draws with, by `graphics.renderer`'s names; none for every backend |
@@ -58,15 +127,19 @@ without a demo has no row.
 
 `demo/CMakeLists.txt` finds every directory of `demo/scenes/` that has a
 `CMakeLists.txt`, in the order of their names, compiles each demo's sources
-into `badger-demo`, and writes the registry, `demo_registry.c`, a table of
-every demo's arguments. A demo's files are copied beside the executable, to
-`Demo/Demos/<NAME>/`, and the scene reads them through `demo_files()`.
+into `badger`, and writes the registry, `demo_registry.c`, a table of
+every demo's arguments (`tb_host_entry`). A demo's files are copied beside
+the executable, to `Demo/Demos/<NAME>/`, and the scene reads them through
+`tb_host_context_files()`.
+
+The CMake target is `badger_studio`, since the engine's library is the
+target `badger`; the executable is named `badger`.
 
 ## Scenes
 
-`demo/host/demo.h` is the scene interface. A scene is a table of functions,
-`demo_scene`, which the host calls in this order, as Unreal calls a world's
-actors and Godot a scene tree's nodes:
+`badger/host.h` is the scene interface. A host scene is a table of
+functions, `tb_host_scene`, which the host calls in this order, as Unreal
+calls a world's actors and Godot a scene tree's nodes:
 
 ```
 create -> load* -> enter -> (tick* update draw)* -> leave -> destroy
@@ -75,7 +148,7 @@ create -> load* -> enter -> (tick* update draw)* -> leave -> destroy
 | Function | When | Unreal and Godot |
 | --- | --- | --- |
 | `create` | Under the black, once the home screen has faded out: make the scene's state, quickly | the constructor, `_init` |
-| `load` | Once a frame under the black until it returns `DEMO_LOAD_DONE`, with its progress from 0 to 1; `DEMO_LOAD_FAILED` returns home and says so | async loading |
+| `load` | Once a frame under the black until it returns `TB_HOST_LOAD_DONE`, with its progress from 0 to 1; `TB_HOST_LOAD_FAILED` returns home and says so | async loading |
 | `enter` | Once loaded, under the black: the scene is about to be seen | `BeginPlay`, `_ready` |
 | `tick` | At the simulation's fixed rate, `engine.tick_rate` a second, while the scene is not paused | `_physics_process` |
 | `update` | Once a frame, before drawing, paused or not | `Tick`, `_process` |
@@ -83,36 +156,42 @@ create -> load* -> enter -> (tick* update draw)* -> leave -> destroy
 | `event` | A window event while the scene plays; true takes it | `_input` |
 | `pause`, `resume` | The host's pause menu opened or closed | |
 | `resize` | The frame's size in pixels changed | |
-| `settings_changed` | A setting changed (`DEMO_CHANGE_SETTINGS`), or the renderer moved to another backend (`DEMO_CHANGE_RENDERER`) | |
+| `settings_changed` | A setting changed (`TB_HOST_CHANGE_SETTINGS`), or the renderer moved to another backend (`TB_HOST_CHANGE_RENDERER`) | |
 | `leave` | After the fade back to black | `EndPlay`, `_exit_tree` |
 | `destroy` | Release the state, which may be half made by a failed `create` or `load` | the destructor |
 
-Only `draw` is required. A scene's time, `demo_time`, counts its frames and
-ticks, the tick's length, the real time since the last frame, the simulated
-time since it entered, and how far a frame is between two ticks, for drawing
-motion smoothly. While the scene is paused, it runs no ticks and its
-simulated time stands still; frames go on, with `paused` set.
+Only `draw` is required, unless the scene is a developer demo of the
+[kit](#the-kit), which names its kit scene in `kit` and no function. A
+scene's time, `tb_host_time`, counts its frames and ticks, the tick's
+length, the real time since the last frame, the simulated time since it
+entered, and how far a frame is between two ticks, for drawing motion
+smoothly. While the scene is paused, it runs no ticks and its simulated time
+stands still; frames go on, with `paused` set.
+
+A host scene is not a scene of actors ([`badger/scene.h`](scripting.md)): it
+is what the host runs, which may load one, as *Scripted Fireflies* does.
 
 ### The context
 
-The host gives each scene a `demo_context`, from `create` to `destroy`:
+The host gives each scene a `tb_host_context`, from `create` to `destroy`:
 
 | Function | Gives |
 | --- | --- |
-| `demo_renderer()` | The renderer: meshes, lights, the canvas, the viewport |
-| `demo_window()`, `demo_window_system()` | The window and its system |
-| `demo_settings()`, `demo_engine_settings()` | The settings, and the engine's by field |
-| `demo_mixer()` | The mixer the host plays to the audio device, opened at the first call |
-| `demo_release_clip()` | Gives the host a clip to destroy once no voice plays it |
-| `demo_gamepads()` | The gamepads, which the host polls once a frame |
-| `demo_fonts()` | The engine's font catalog |
-| `demo_files()` | The demo's files, mounted at the root of a VFS |
-| `demo_entry_of()` | The demo as it was registered |
-| `demo_launch_of()` | What the command line asked of the demos: `--ui-scale`, `--inspector`, `--cpu-skinning`, and whether a card is being captured, when a demo draws none of a developer's overlays |
-| `demo_set_camera()`, `demo_set_clear()` | The camera the frame is drawn from, and the color behind everything |
-| `demo_set_whole_window()` | Lay the scene out as a tool is, in logical pixels over the whole window, with no design size |
-| `demo_log()` | A line in the log, after `badger-demo: <name>:` |
-| `demo_return_to_host()` | Go home after this frame, fading out |
+| `tb_host_context_renderer()` | The renderer: meshes, lights, the canvas, the viewport |
+| `tb_host_context_window()`, `tb_host_context_window_system()` | The window and its system |
+| `tb_host_context_settings()`, `tb_host_context_engine_settings()` | The settings, and the engine's by field |
+| `tb_host_context_mixer()` | The mixer the host plays to the audio device, opened at the first call |
+| `tb_host_context_release_clip()` | Gives the host a clip to destroy once no voice plays it |
+| `tb_host_context_gamepads()` | The gamepads, which the host polls once a frame |
+| `tb_host_context_fonts()` | The engine's font catalog |
+| `tb_host_context_files()` | The demo's files, mounted at the root of a VFS |
+| `tb_host_context_entry()` | The demo as it was registered |
+| `tb_host_context_launch()` | What the command line asked of the demos: `--ui-scale`, `--inspector`, `--cpu-skinning`, and whether a card is being captured, when a demo draws none of a developer's overlays |
+| `tb_host_context_name()` | The host's name, which its messages begin with |
+| `tb_host_context_set_camera()`, `tb_host_context_set_clear()` | The camera the frame is drawn from, and the color behind everything |
+| `tb_host_context_set_whole_window()` | Lay the scene out as a tool is, in logical pixels over the whole window, with no design size |
+| `tb_host_context_log()` | A line in the log, after `badger: <name>:` |
+| `tb_host_context_return_home()` | Go home after this frame, fading out |
 
 ### What a scene must not do
 
@@ -120,8 +199,8 @@ The host gives each scene a `demo_context`, from `create` to `destroy`:
 - Leave anything in the renderer: a scene removes the lights it adds, and
   restores the sky and ambient light it changes, by `destroy`.
 - Leave a voice playing: it stops its voices by `leave`, and gives its clips
-  to `demo_release_clip()` by `destroy`, since a voice it stopped may still
-  be fading on the audio device's thread.
+  to `tb_host_context_release_clip()` by `destroy`, since a voice it stopped
+  may still be fading on the audio device's thread.
 
 ### Threading
 
@@ -139,17 +218,16 @@ the frame is still black, and the black then lifts. Returning home reverses
 it: the scene fades to black, is left and destroyed, and the home screen
 fades in. Exiting fades to black, leaves the scene, and quits.
 
-Each fade takes `demo.fade_seconds` (0.35 by default; 0 cuts) and moves by
-`demo.fade_easing`: `linear`, `smooth` (smoothstep, the default) or `cubic`.
-The fade covers the whole frame, the bars of the display policy included,
-and is drawn each frame at the frame's size, so a window resized while it
-fades stays covered. The mixer's master volume follows the fade, so a
-scene's sound fades with its picture.
+Each fade takes `demo.fade_seconds` and moves by `demo.fade_easing`. The
+fade covers the whole frame, the bars of the display policy included, and is
+drawn each frame at the frame's size, so a window resized while it fades
+stays covered. The mixer's master volume follows the fade, so a scene's
+sound fades with its picture.
 
 While anything fades or loads, the host takes no choice: input waits until
 the home screen or the scene is settled.
 
-The director (`demo/host/demo_director.c`) does all of this without drawing
+The director (`src/host/host_director.c`) does all of this without drawing
 or reading input, so that its tests drive it frame by frame.
 
 ## The home screen
@@ -198,46 +276,44 @@ Everything is laid out at 1920 by 1080 units and scaled to the viewport, so
 the home screen is the same at every window size and display scale; a
 taller window shows more rows.
 
-The rows are a kind of widget of the host's own, `demo_rows`, registered
+The rows are a kind of widget of the host's own, `host_rows`, registered
 with the GUI before `home.json` is loaded; the layout file places it, and
-the hero's labels, as it places any widget. `demo/host/demo_rows.c` holds
+the hero's labels, as it places any widget. `src/host/host_rows.c` holds
 their grouping, focus and scrolling, apart from drawing, for its tests;
-`demo/host/demo_list.c` fills the engine's tree view, `list` in the same
+`src/host/host_list.c` fills the engine's tree view, `list` in the same
 layout file, with the categories.
 
 ## Cards
 
 The build captures each demo's card (`badger_demo_cards`, on with
-`TB_DEMO_CARDS`, after `badger-demo` and its content): it plays the demo by
-itself with `badger-demo --demo NAME --card`, for its `CARD_TIME`, and
-saves the last frame as `Demo/Cards/<NAME>.png` beside the executable,
-which the home screen reads. `--card` gives the demo no home screen before
-it, no fades, and none of a developer's overlays, in a window of 640 by 360
-that draws as fast as it can and never pauses, without the player's
-settings file, compiling shaders at run time for the demos that compile
-their own, and on a clock of one tick a frame, so that a frame shows
-the demo at the same simulated time on every run, whatever the machine's
-speed: the same build captures the same card each time. The renderer is
-`TB_DEMO_CARD_ARGUMENTS`'s: WARP on Windows, the software adapter
-(lavapipe or llvmpipe) on Linux, and Metal on macOS.
+`TB_DEMO_CARDS`, after `badger` and its content): it plays the demo by
+itself with `badger --demo NAME --card`, for its `CARD_TIME`, and saves the
+last frame as `Demo/Cards/<NAME>.png` beside the executable, which the home
+screen reads. `--card` gives the demo no home screen before it, no fades,
+and none of a developer's overlays, in a window of 640 by 360 that draws as
+fast as it can and never pauses, without the player's settings file,
+compiling shaders at run time for the demos that compile their own, and on
+a clock of one tick a frame, so that a frame shows the demo at the same
+simulated time on every run, whatever the machine's speed: the same build
+captures the same card each time. The renderer is
+`TB_DEMO_CARD_ARGUMENTS`'s: WARP on Windows, the software adapter (lavapipe
+or llvmpipe) on Linux, and Metal on macOS.
 
 `demo/cards.cmake` keeps each card in `TB_DEMO_CARD_CACHE`, by the hash of
-the demo's sources, its files, its card time and the capture's options;
-a build whose demo has the same hash copies the card from there, so that
-a build where nothing changed takes about a second. The rest are captured
-`TB_DEMO_CARD_JOBS` at a time, half the machine's cores and at most six.
-A demo whose card cannot be captured, as on a machine with no display, is
+the demo's sources, its files, its card time and the capture's options; a
+build whose demo has the same hash copies the card from there, so that a
+build where nothing changed takes about a second. The rest are captured
+`TB_DEMO_CARD_JOBS` at a time, half the machine's cores and at most six. A
+demo whose card cannot be captured, as on a machine with no display, is
 warned about, with the errors of its log, which is kept beside the cache,
-and the home screen makes
-its card; the build goes on. A change to the engine alone captures no
-card again: delete the cache for that.
+and the home screen makes its card; the build goes on. A change to the
+engine alone captures no card again: delete the cache for that.
 
 ## The shell
 
 Every scene has the same shell around it, built with [the GUI](gui.md) from
-layout files in `demo/resources/Content/UI/`, laid out at 1920 by 1080 units
-and scaled to the viewport, then by `interface.scale` and
-`accessibility.text_size`:
+the host's layout files, laid out at 1920 by 1080 units and scaled to the
+viewport, then by `interface.scale` and `accessibility.text_size`:
 
 - **Pause**: Escape, a gamepad's Start, or the window losing the focus when
   `gameplay.pause_when_unfocused` is on. The pause menu has Resume, Options,
@@ -250,14 +326,13 @@ and scaled to the viewport, then by `interface.scale` and
 - **Exit to desktop** asks first. So does Back on the home screen, and the
   window's close button, unless `developer.quit_without_asking` is on.
 
-The player's settings file is `badger-demo/settings.cfg` in the user's
-configuration directory. The host's defaults design its screens at 1920 by
-1080, expanded to fill any window ([display](display.md)).
+The player's settings file is `badger/settings.cfg` in the user's
+configuration directory.
 
 ## Input
 
 The host reads the game loop's input ([input](input.md)), in one file,
-`demo/host/demo_input.c`:
+`src/host/host_input.c`:
 
 - The shell's GUI navigates by the first player's `ui` actions
   (`tb_gui_use_input()`): a gamepad's d-pad, left stick, A, B, shoulders and
@@ -269,8 +344,247 @@ The host reads the game loop's input ([input](input.md)), in one file,
 - The hint bar names the controls as `tb_game_loop_action_prompt()` names
   them for the device the player last used.
 
-The loop opens the gamepads; a scene reads them through `demo_gamepads()`,
-and its own input from its `event` function.
+The loop opens the gamepads; a scene reads them through
+`tb_host_context_gamepads()`, and its own input from its `event` function.
+
+## The developer demos
+
+The engine's developer demos show by eye what the tests check by numbers:
+whether a triangle turns smoothly, how a window resizes, what validation
+says. Each is a demo of `demo/scenes/` drawn with the [kit](#the-kit), on
+the home screen with the rest; `--demo NAME --card` plays one by itself, as
+the tests do.
+
+Holding the right mouse button flies the camera, as in Unreal's viewport:
+the mouse looks, W A S D move, Q and E go down and up, Shift goes faster,
+and the wheel changes the speed. The frame time is drawn in the bottom
+left corner of every developer demo.
+
+| Demo | Category | What it shows |
+| --- | --- | --- |
+| `shapes` | 3D Rendering | Every shape the renderer generates, lit and turning on a floor, with debug boxes, a grid, axes and an arrow |
+| `materials` | 3D Rendering | The shapes with materials of textures made in memory (a checkerboard, a gradient, noise), mipmapped on the GPU, on a checkered floor that shows the filtering toward the horizon; behind them, the same with a normal map of beveled tiles, every other one metal |
+| `lighting` | 3D Rendering | [The raster lighting mode](renderer.md#lighting): a row of plastic spheres and a row of gold ones, from smooth to rough, and textured shapes, on a checkered floor, lit by a sun, three colored point lights that circle them and a spot light that sweeps across them, under a procedural sky; a window turns each light, their movement and the sky on and off |
+| `sky` | 3D Rendering | The shapes under a procedural sky: a gradient from the horizon to the zenith, a ground, and a sun that circles once a minute |
+| `sky_cube` | 3D Rendering | The shapes under a cube-map sky made in memory: a dusk, with lines every 15 degrees of latitude and longitude to show its seams and orientation |
+| `skinning` | 3D Rendering | A row of tentacles, each a tapered cylinder skinned to a chain of seven joints, played by two clips made in code, a wave that runs up the tentacle and a curl toward the viewer, blended by a weight that drifts at each tentacle's own phase (labeled under it); evaluated on the job system, skinned by the GPU's compute pass (or on the CPU, with `--cpu-skinning` or the inspector's switch), the middle one with a checkered material, and their bones drawn over them |
+| `triangle` | 3D Rendering | A triangle of three colored corners, turning, drawn through the RHI itself inside the renderer's scene pass |
+| `textured` | 3D Rendering | A checkerboard made in memory, sampled through the texture's and sampler's bindless indices |
+| `canvas` | 2D Rendering | The 2D layer over the shapes: rounded panels, circles, rectangles, lines of any thickness, images made in memory, and a turning sprite, in logical units |
+| `text` | 2D Rendering | Text over the shapes in the font roles at their own sizes: a heading, a line of monospace, the UI font at sizes from 10 to 48, a paragraph of body text wrapping in three panels (left, centered and right) whose width changes over time, the pixel font at its size and twice it, and labels in the world naming the shapes |
+| `input` | Input Devices | [Input](input.md): the actions and mapping contexts of `demo/scenes/input/resources/input.json`, fed the window's events, and each action's state, events and value live as text over the shapes. WASD move, the mouse looks, Space jumps, the left button fires in pulses, F charges when held, Shift and a tap of C dodge, and the wheel zooms; M puts the menu context above gameplay, which takes WASD for itself, or takes it off. The demo runs input once a frame, where a game runs it once a tick |
+| `gamepad` | Input Devices | [Gamepads](gamepad.md): every connected pad, its name and whether it rumbles, the buttons down, the sticks and triggers, and the buttons the sticks and triggers make, both as `tb_gamepad_virtual_buttons()` makes them and as the input module's keys; a `(h)` or `(k)` marks one that only the helper or only the keys have. R rumbles every pad for a quarter of a second at half strength, scaled by `controls.gamepad.vibration`. Losing the window's focus stops rumble |
+| `audio` | Audio | The output backend, sample format and estimated latency. Press Space to play one quarter-second 440 Hz tone at a peak of 0.025 (about -32 dBFS), scaled by the master and effects levels. Opening the demo plays silence |
+| `ui` | GUI | [The interface](ui.md) over the shapes: an inspector of every widget (headers, checkboxes, combos, sliders, dragged numbers, a color, text fields, radio buttons, a swatch, a progress bar, buttons with tooltips, and a tree) and a window of statistics (a heading, wrapped text, a table, and a panel that scrolls) |
+| `gui` | GUI | [The GUI](gui.md) over the shapes: a form laid out by grid that follows the window as it is resized (a title in the heading font, a wrapped paragraph, fields with their labels, rows of buttons of one width in nested grids, a row of radio buttons that switches the theme, a status line at the bottom) and a modal dialog that asks to confirm; and a panel of options of every widget that edits a value, bound to the engine's settings; and, below it, a panel built from a [layout file](gui.md#layout-files), `demo/scenes/gui/resources/panel.json`, built again whenever it is saved |
+| `gui_tool` | GUI | [The GUI](gui.md) in the shape of an editor: a menu bar (cascades, check and radio items, accelerators' text, mnemonics) over a paned window of an outliner, a tree view with a column of types, and a notebook of an asset list in a scroll frame with a context menu, a page of details with tooltips, and a viewport drawn by a canvas callback beside an image; message dialogs confirm quitting and deleting |
+| `gui_fonts` | GUI | [The GUI](gui.md) as a small tool built from code alone, in the dark tool theme: a font browser over the [font catalog](fonts.md), with a tree view of its families and their styles and weights, an entry of sample text, a preview of the chosen font at the size of each of the catalog's roles drawn by a canvas widget in the font itself, and the font's facts (family, style, weight, italic, category, license, pixel size, file) in a grid, beside the tree in a paned window |
+| `display` | Misc | [The display policy](display.md): the shapes, lit under a sky, in the viewport; the design's border, its corners and middle, the edge of what the viewport shows, a grid, pixel art still and turning, and a line of text, in the design's units; a GUI panel of a button for each hotkey; and what the window, the frame, the viewport, its design rectangle, its target, the mouse, the camera and the policy are. F1 to F7 change the aspect, the scale mode, the render mode, the design size, the window's mode, whether resizing keeps the design's aspect, and the camera's axis constraint; Alt+Enter switches windowed and borderless |
+| `clear` | Misc | The swap chain cleared to a plain color |
+
+Every developer demo takes the [display policy](display.md) from the
+settings, as a game does: the host's design of 1920 by 1080, expanded, so
+the 3D demos fill a window of any shape and see at least the design's view,
+and `--set display.stretch_aspect=keep` letterboxes them instead. The
+`gui`, `gui_tool`, `gui_fonts` and `audio` demos are tools, and lay
+themselves out over the whole window with no design size
+(`tb_host_context_set_whole_window()`), as a tool would in its default
+file: their units are logical pixels. The inspector, the `ui` demo and the
+frame time are overlays in logical pixels over the whole window, bars
+included.
+
+## The kit
+
+A developer demo is a **kit scene**: a create, a draw and a destroy over a
+`tb_host_kit` (`badger/host_kit.h`), which holds the scene's context, the
+renderer and its device, the fonts of the catalog's roles at their sizes, a
+shader compiler for the backend, the demo's files, and the fly camera. Its
+host scene names the kit scene, and the host runs it with the kit:
+
+```c
+static const tb_host_kit_scene grid_kit = {
+    .create = grid_create, .draw = grid_draw, .destroy = grid_destroy,
+    .clear = {0.1f, 0.1f, 0.12f, 1.0f}};
+
+const tb_host_scene demo_scene_grid = {.kit = &grid_kit};
+```
+
+The kit draws the scene at its simulated time, which stands still while it
+is paused and is the same at any frame rate; flies the camera; draws the
+inspector and the frame time over it, but not while the host captures a
+demo's card; and gives the scene each window event before the inspector and
+the camera, or after the inspector for a scene that takes the function keys
+(`function_keys`). The shapes, which several demos draw under what they
+show, are the kit's (`tb_host_kit_shapes_create()` and its peers).
+
+The kit draws through [the renderer](renderer.md); the `triangle` and
+`textured` demos record their own RHI commands into its scene pass with
+`tb_renderer_draw_custom()`, from pipelines the kit makes
+(`tb_host_kit_pipeline()`). It draws text in the engine's own fonts, from
+the font catalog: each role's font, at the role's size
+([fonts](fonts.md#roles)); a build that carries none of them draws no text.
+Labels are drawn in the renderer's default debug font, the UI role's.
+
+The renderer's shaders come from the shader libraries the build writes
+beside the executable. The `triangle` and `textured` demos' own shaders
+are HLSL in their sources, compiled when the demo starts by the engine's
+compiler, through DXC to DXIL for D3D12 and D3DCompiler to DXBC for
+D3D11. Where DXC is missing, as on a machine without the Windows SDK or
+under Proton, or where `shaders.runtime_compile` is off, the kit says so
+when a demo starts, those two demos say why they cannot be drawn, and
+every other demo is drawn. When the options move the renderer to another
+backend, the kit takes the new device and its compiler, and makes those
+two again (`forget`), since their objects went with the old device.
+
+## The inspector
+
+F1, or the backquote, shows and hides the inspector over any developer demo
+(`--inspector` starts with it shown). Its **Settings** window lists every
+engine setting, a header for each family, each changed by the widget its
+type wants: a checkbox for a switch, a slider within its range for a number
+or a whole number of a narrow range, a number dragged for a wide one, a
+combo for a choice, and a text field for text. A change is made at the
+runtime layer and applied at once: the game loop changes the window (its
+mode, size, and display), the host gives the renderer the vertical sync
+and anisotropic filtering, and the kit gives the camera its field of view.
+Graphics begins with the overall quality, which sets every quality group,
+as an options menu does (`tb_engine_settings_set_quality()`), and reads
+custom when they differ. Each family can be restored to its defaults.
+Settings the device is made with take effect at the next start; the
+renderer is switched from the host's options. A setting's description is
+its tooltip.
+
+The host gives the renderer the quality the graphics settings
+describe (`tb_renderer_quality_from_settings()`): the upscaler's mode and
+the render scale, anti-aliasing, and the light and reflection quality.
+
+Its **Frame** window shows the frame times of the last 120 frames as a
+graph, their average and worst, the frames a second, the scene, the
+backend and adapter, the renderer's profile (and why it is low), its render
+size and the quality it draws with, where skinned meshes are skinned and why
+(the GPU's compute pass, or the CPU), with a switch that forces the CPU to
+compare the two, what the canvas drew in the last frame, and the
+render graph's description of its passes and barriers
+(`tb_render_graph_dump()`), read again every half second. GPU timings wait
+for timestamp queries in the RHI.
+
+The inspector takes the mouse over its windows and the keys while it has
+the focus, before the scene and the fly camera.
+
+## The ui demo
+
+In the `ui` demo the interface sees the window's events first: it takes
+the mouse over its windows, and the keys while a text field or Tab has its
+focus, and the fly camera has the rest. Tab moves the interface's focus.
+`--ui-scale` draws the interface at a share of the display's scale, to look
+at it larger or smaller; it zooms the inspector too.
+
+## The gui demo
+
+In the `gui` demo the GUI sees the window's events first, as the interface
+does in the `ui` demo: it takes the mouse over the form, the keys while a
+widget has the focus, Tab, and the arrows, and the fly camera has the rest.
+The demo is used from the keyboard alone: an arrow focuses the Rename
+button, the arrows move the focus by [navigation](gui.md#navigation),
+ringed while the keyboard moves it, Enter or Space presses, and Escape
+pauses, as in every demo. Resizing the window lays the form out again: its
+middle column takes the extra width, and an empty row the extra height.
+`--ui-scale` is the GUI's factor on top of the display's scale.
+
+The options panel on the right edits the engine's own settings through
+variables: anti-aliasing in a combo box, the field of view in a slider and
+a spin box on one variable, the frame limit in a spin box, the master
+volume in a slider and a progress bar, subtitles in radio buttons, and the
+crosshair and the mouse's inverted look in check buttons. The host
+applies them as they change, and the inspector (F1) shows them move. Below
+them, an entry that refuses digits, a password, a text box, and a progress
+bar that only says work goes on edit variables of their own.
+
+The form's **Theme** row switches the GUI's [style theme](gui.md#styles) as
+it runs: the dark tool theme, which is the default; the light one; the
+sample game theme of beveled nine-slice panels and buttons, in the heading
+and body roles' fonts; and its retro look, in pixel art drawn by whole
+pixels in the pixel role's font. The title asks only for its size, so its
+family is its theme's.
+
+The `gui_tool` demo covers the window with the GUI, which takes every key
+but Escape, which pauses. Drag the sash between the outliner and the
+notebook, and a heading's right edge to widen its column.
+
+The `gui_fonts` demo covers the window as `gui_tool` does. It is made in
+C alone, with no layout file, as a tool is written with Tkinter: a paned
+window, a tree view filled from the catalog, an entry on a text variable,
+a canvas widget whose callback draws the sample at each role's size in the
+chosen font (`tb_gui_text_block::face`), and a grid of labels set when the
+tree's selection changes. It starts on the UI role's font.
+
+## The display demo
+
+The `display` demo shows the [display policy](display.md) and the
+viewport it gives the window, to try a policy on windows of every size and
+shape by resizing the window, or by its keys:
+
+```
+badger --demo display
+```
+
+| Key | Changes |
+| --- | --- |
+| F1 | The aspect: `keep`, `keep_width`, `keep_height`, `expand`, `ignore` |
+| F2 | The scale mode: `fractional` or `integer` |
+| F3 | The render mode: `canvas`, at the window's own pixels, or `viewport`, into a target of a pixel a unit, upscaled |
+| F4 | The design size: 1920 by 1080, 1280 by 720, 640 by 360, 320 by 180 |
+| F5 | The window's mode: windowed, borderless, fullscreen |
+| F6 | Resizing the window kept at the design's aspect (`display.window_aspect_width` and `_height`, 16 by 9 for 1920 by 1080), or free |
+| F7 | The camera's [axis constraint](display.md#the-camera): `design`, `vertical`, `horizontal` |
+| Alt+Enter | Windowed or borderless, as in every app on the game loop (Control+Command+F on a Mac) |
+
+Each changes its setting at the runtime layer, as the inspector does, and
+the inspector shows it change; in this demo the backquote alone shows the
+inspector, since the demo takes F1 to F7 first. The panel's buttons do
+what the keys do, and a press on the bars beside the viewport reaches none
+of them.
+
+The shapes are drawn in the viewport, lit by a sun under a procedural sky.
+Over them, in the design's units: the design's border, its corners and its
+middle in gold, at the viewport's [design rectangle](display.md#the-design-rectangle),
+centered in what is shown; the edge of what the viewport shows in blue
+(the same as the border in `keep`; larger in `expand`); and a grid of nine
+cells a design's height, centered; and a badger's face in pixel art, still
+and turning, over a line of text, placed in the design rectangle and as
+large against any design as at 320 by 180, where a texel of the art is a
+unit. The GUI panel is pinned to the bottom right corner of what is shown.
+In the top left corner of what is shown, laid out at 1920 by 1080 of its
+own (scaled by the smaller axis of the viewport's rectangle) and drawn at
+the window's pixels, so that it keeps its place in every window mode: the
+window's logical size, the frame's pixels and the display's scale; the
+viewport's rectangle, its pixels a unit and the units it shows; the design
+rectangle; the camera's axis constraint, with the viewport's aspect and
+the design's; the mouse in pixels and in units, and whether it is in the
+viewport or on a bar; the policy, with the player's aspect ratio; and the
+viewport render mode's target.
+
+On a 16:10 window, the default `expand` shows the scene and the gold
+border whole, with more above and below; F7 to `vertical` crops the
+scene's sides, so that what the design's view holds at its left and right
+edges is off the frame, and `horizontal` shows less above and below on a
+wider window.
+
+The render modes are told apart at a small design, such as 320 by 180 in
+the `integer` scale mode:
+
+```
+badger --demo display --set display.design_width=320 --set display.design_height=180 --set display.stretch_scale_mode=integer --set display.stretch_render_mode=viewport
+```
+
+In the canvas mode, the turning art's texels turn smoothly, the text and
+the debug lines are drawn at the window's pixels, and the panel is crisp.
+In the viewport mode, everything in the design's units, the 3D scene
+included, is drawn at 320 by 180 and upscaled: the turning art stays on the
+target's pixels, the text is a few pixels to the em, and the panel, laid
+out at 960 by 540 units' worth, is too small to read, as a game's
+interface not made for its design size would be. The facts in the corner
+and the frame time stay crisp in both, as overlays.
 
 ## Testing
 
@@ -280,15 +594,22 @@ and its own input from its `event` function.
 lifecycle, each screen and each phase (`--trace` writes them without a
 script).
 
+`--frames` with `--capture` makes any demo a check in CI: the tests play the
+developer demos by name, as cards, on the null backend wherever there is a
+window, and on WARP on Windows, on D3D12 and D3D11, and save their last
+frame.
+
 | Test | Checks |
 | --- | --- |
-| `tb_demo_tests` | The rows' grouping by the registry's categories, focus, scrolling, easing, growth, hit test and colors; the director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, list view, pause menu, options and exit question; the input's words |
+| `host_settings.*`, `host_run.*` in `tb_tests` | The `demo` family; the runs refused before anything opens; a scene run by itself on the null renderer through its lifecycle, every part of its context given, a return home that ends the run, a scene that cannot be made failing it, and a scene played from home by a script; skipped without a display |
+| `host_*` in `tb_internal_tests` | The rows' grouping by the registry's categories, focus, scrolling, easing, growth, hit test and colors; the director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, list view, pause menu, options and exit question; the input's words; the kit's scene made, drawn under the inspector, made again on another device and released, its events, and a pipeline from HLSL |
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
-| `demo.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone from the rows, and one from the list, in a window on the null renderer; skipped without a display |
-| `demo.burrow_plays_through_the_host` | Burrow, from its library, played, paused, its options opened, resumed, returned home and played again; the mouse let go at each pause; skipped without a display |
-| `demo.lists_its_demos` | The registry |
-| `demo.captures_a_card_the_same_each_time` | A card captured twice as the build captures it, the same bytes both times, and a later frame different; `--card` without `--demo` refused; skipped without a display |
-| `sandbox.*` | Each developer demo played by itself with `badger-sandbox`, on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved ([the developer demos](sandbox.md)) |
+| `studio.lists_its_demos`, `studio.help_is_written`, `studio.a_demo_not_registered_is_refused`, `studio.a_card_needs_a_demo`, `studio.writes_its_output_to_a_log_file` | The command line |
+| `studio.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone from the rows, and one from the list, in a window on the null renderer; skipped without a display |
+| `studio.burrow_plays_through_the_host` | Burrow, from its library, played, paused, its options opened, resumed, returned home and played again; the mouse let go at each pause; skipped without a display |
+| `studio.captures_a_card_the_same_each_time` | A card captured twice as the build captures it, the same bytes both times, and a later frame different; skipped without a display |
+| `studio.draws_*`, `studio.shows_*`, `studio.opens_audio_on_the_null_backend` | Each developer demo played by itself on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved; the inspector and audio from the home screen with fades that cut |
+| `burrow.opengl_*`, `studio.samples_a_checkerboard_on_metal` | The `textured` demo's checkerboard read back on OpenGL, Vulkan and Metal |
 
 ## Known gaps
 
@@ -297,7 +618,9 @@ script).
   every card.
 - The options' Controls tab has no rebinding yet; the host takes it once the
   game loop's input is integrated.
-- Desktop exports carry Burrow alone; `badger-demo` is not packaged yet.
-- Burrow in the host has no rebinding of its controls (#446), and reads
+- Desktop exports carry Burrow alone; `badger` is not packaged yet.
+- Burrow in the studio has no rebinding of its controls (#446), and reads
   neither Burrow's settings nor its bindings file
-  ([Burrow in badger-demo](burrow.md#burrow-in-badger-demo)).
+  ([Burrow in the studio](burrow.md#burrow-in-the-studio)).
+- `badger`'s subcommands (`badger new`, `badger run`, `badger test`) wait
+  for the author's design of the project manager.
