@@ -304,6 +304,21 @@ TB_API void tb_cli_write_usage(const tb_cli_outcome *outcome, tb_fmt_sink *sink,
 TB_API int tb_cli_finish(const tb_cli_outcome *outcome);
 
 /**
+ * @brief Write what a parse that did not succeed calls for, as
+ * tb_cli_finish() does, to sinks of the caller's: for a program whose output
+ * goes somewhere else, or a test that reads it.
+ * @param outcome A parse's outcome; required.
+ * @param output Receives the help or the version; required.
+ * @param output_context Passed to `output`.
+ * @param error Receives the usage and the error; required.
+ * @param error_context Passed to `error`.
+ * @return The status to exit with: `EXIT_SUCCESS` for TB_CLI_OK, help or the
+ * version, and #TB_CLI_EXIT_USAGE after an error.
+ */
+TB_API int tb_cli_finish_to(const tb_cli_outcome *outcome, tb_fmt_sink *output,
+                            void *output_context, tb_fmt_sink *error, void *error_context);
+
+/**
  * @brief Parse a command line and run the command it chooses.
  *
  * tb_cli_parse(), then the chosen command's `run`. A command line that does

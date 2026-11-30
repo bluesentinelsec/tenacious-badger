@@ -1,0 +1,519 @@
+/* A program of commands: the registry, the dispatch from a command line to
+ * a command, the built-in help and version, the program's own options, and
+ * the exit codes. Users read these messages, so the tests compare them. */
+#include "badger/command.h"
+#include "badger/str.h"
+
+#include "tb_test.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+/* -------------------------------------------------------------------------
+ * Streams that keep what is written, and a command that records its call.
+ * ------------------------------------------------------------------------- */
+
+#define CAPTURE_CAPACITY 4096
+
+typedef struct capture
+{
+    char text[CAPTURE_CAPACITY];
+    size_t length;
+} capture;
+
+static void capture_write(void *context, const char *bytes, size_t length)
+{
+    capture *const into = context;
+    const size_t room = CAPTURE_CAPACITY - 1 - into->length;
+    const size_t taken = length < room ? length : room;
+    memcpy(into->text + into->length, bytes, taken);
+    into->length += taken;
+    into->text[into->length] = '\0';
+}
+
+typedef struct streams
+{
+    capture output;
+    capture error;
+    tb_command_io io;
+} streams;
+
+static void streams_start(streams *into)
+{
+    memset(into, 0, sizeof(*into));
+    into->io.output = capture_write;
+    into->io.output_context = &into->output;
+    into->io.error = capture_write;
+    into->io.error_context = &into->error;
+}
+
+/* What the last call of the recording command saw. */
+typedef struct recorded
+{
+    size_t calls;
+    char name[64];
+    size_t count;
+    char arguments[8][32];
+    int status;
+} recorded;
+
+static int record(const tb_command_call *call)
+{
+    recorded *const into = call->context;
+    into->calls++;
+    (void)tb_fmt_buffer(into->name, sizeof(into->name), "%s", call->name);
+    into->count = call->count;
+    for (size_t index = 0; index < call->count && index < 8; index++)
+    {
+        (void)tb_fmt_buffer(into->arguments[index], sizeof(into->arguments[index]), "%s",
+                            call->arguments[index]);
+    }
+    (void)tb_command_print_error(call, "%s ran\n", call->name);
+    return into->status;
+}
+
+/* A command with its own command line, for the help: `greet [WHO]`. */
+static int greet(const tb_command_call *call)
+{
+    const char *who = "world";
+    const tb_cli_option options[] = {{.name = "WHO", .text = &who, .help = "Whom to greet."}};
+    const tb_cli_command command = {
+        .name = call->name, .options = options, .option_count = TB_CLI_COUNT_OF(options)};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    {
+        return tb_command_finish(call, &outcome);
+    }
+    (void)tb_command_print(call, "hello, %s\n", who);
+    return EXIT_SUCCESS;
+}
+
+static tb_command_registry *make_registry(recorded *into)
+{
+    tb_command_registry *const registry = tb_command_registry_create();
+    const tb_command build = {
+        .name = "build", .summary = "Build it.", .run = record, .context = into, .version = 1};
+    const tb_command hello = {.name = "greet", .summary = "Greet someone.", .run = greet};
+    TB_TEST_REQUIRE_UINT(tb_command_register(registry, &build), ==, TB_COMMAND_OK);
+    TB_TEST_REQUIRE_UINT(tb_command_register(registry, &hello), ==, TB_COMMAND_OK);
+    return registry;
+}
+
+static int run_line(const tb_command_registry *registry, const tb_command_program *program,
+                    size_t count, const char *const *line, streams *into)
+{
+    streams_start(into);
+    return tb_command_main(registry, program, count, line, &into->io);
+}
+
+static const tb_command_program tool = {.name = "tool", .version = "1.2.3"};
+
+/* -------------------------------------------------------------------------
+ * The registry.
+ * ------------------------------------------------------------------------- */
+
+TB_TEST(core_command, a_new_registry_holds_help_and_version)
+{
+    tb_command_registry *const registry = tb_command_registry_create();
+    TB_TEST_REQUIRE_UINT(tb_command_count(registry), ==, 2);
+    TB_TEST_EXPECT_STRING(tb_command_at(registry, 0)->name, ==, "help");
+    TB_TEST_EXPECT_STRING(tb_command_at(registry, 1)->name, ==, "version");
+    TB_TEST_EXPECT(tb_command_find(registry, "help") != NULL);
+    TB_TEST_EXPECT(tb_command_find(registry, "nope") == NULL);
+    tb_command_registry_destroy(registry);
+    tb_command_registry_destroy(NULL);
+}
+
+TB_TEST(core_command, commands_are_kept_in_the_order_of_their_names)
+{
+    /* The help lists them in this order, whatever order they came in. */
+    recorded seen = {0};
+    tb_command_registry *const registry = tb_command_registry_create();
+    const char *const names[] = {"zeta",  "alpha", "mu",    "beta-2", "a1",
+                                 "omega", "kappa", "delta", "gamma",  "epsilon"};
+    for (size_t index = 0; index < TB_CLI_COUNT_OF(names); index++)
+    {
+        const tb_command command = {.name = names[index], .run = record, .context = &seen};
+        TB_TEST_REQUIRE_UINT(tb_command_register(registry, &command), ==, TB_COMMAND_OK);
+    }
+    TB_TEST_REQUIRE_UINT(tb_command_count(registry), ==, TB_CLI_COUNT_OF(names) + 2);
+    for (size_t index = 1; index < tb_command_count(registry); index++)
+    {
+        TB_TEST_EXPECT_INT(tb_str_compare(tb_command_at(registry, index - 1)->name,
+                                          tb_command_at(registry, index)->name),
+                           <, 0);
+    }
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, a_second_command_of_a_name_is_refused_until_the_first_is_removed)
+{
+    /* Replacing a command is removing it and registering another. */
+    recorded first = {0};
+    recorded second = {0};
+    tb_command_registry *const registry = tb_command_registry_create();
+    const tb_command one = {.name = "build", .run = record, .context = &first, .version = 1};
+    const tb_command two = {.name = "build", .run = record, .context = &second, .version = 2};
+    TB_TEST_REQUIRE_UINT(tb_command_register(registry, &one), ==, TB_COMMAND_OK);
+    TB_TEST_EXPECT_UINT(tb_command_register(registry, &two), ==, TB_COMMAND_DUPLICATE);
+    TB_TEST_EXPECT_UINT(tb_command_find(registry, "build")->version, ==, 1);
+    TB_TEST_EXPECT_UINT(tb_command_unregister(registry, "build"), ==, TB_COMMAND_OK);
+    TB_TEST_EXPECT_UINT(tb_command_unregister(registry, "build"), ==, TB_COMMAND_NOT_FOUND);
+    TB_TEST_EXPECT_UINT(tb_command_register(registry, &two), ==, TB_COMMAND_OK);
+    TB_TEST_EXPECT_UINT(tb_command_find(registry, "build")->version, ==, 2);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, results_have_names)
+{
+    TB_TEST_EXPECT_STRING(tb_command_result_name(TB_COMMAND_OK), ==, "ok");
+    TB_TEST_EXPECT_STRING(tb_command_result_name(TB_COMMAND_DUPLICATE), ==,
+                          "a command of that name is registered already");
+    TB_TEST_EXPECT_STRING(tb_command_result_name(TB_COMMAND_NOT_FOUND), ==,
+                          "no command of that name is registered");
+    TB_TEST_EXPECT_STRING(tb_command_result_name((tb_command_result)99), ==, "unknown result");
+}
+
+/* -------------------------------------------------------------------------
+ * Dispatch.
+ * ------------------------------------------------------------------------- */
+
+TB_TEST(core_command, a_command_gets_its_own_arguments_under_its_full_name)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "build", "--release", "--", "x"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 5, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_REQUIRE_UINT(seen.calls, ==, 1);
+    TB_TEST_EXPECT_STRING(seen.name, ==, "tool build");
+    TB_TEST_REQUIRE_UINT(seen.count, ==, 4);
+    TB_TEST_EXPECT_STRING(seen.arguments[0], ==, "tool build");
+    TB_TEST_EXPECT_STRING(seen.arguments[1], ==, "--release");
+    TB_TEST_EXPECT_STRING(seen.arguments[2], ==, "--");
+    TB_TEST_EXPECT_STRING(seen.arguments[3], ==, "x");
+    TB_TEST_EXPECT_STRING(out.error.text, ==, "tool build ran\n");
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, a_command_s_status_is_the_program_s)
+{
+    /* A command that runs a program exits with that program's code. */
+    recorded seen = {.status = 7};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "build"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, line, &out), ==, 7);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, an_unknown_command_names_the_nearest)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "biuld"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, line, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT(tb_str_find(out.error.text, 0, TB_STR_END,
+                               "tool: error: unknown command 'biuld'; did you mean 'build'?") !=
+                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT_UINT(out.output.length, ==, 0);
+    TB_TEST_EXPECT_UINT(seen.calls, ==, 0);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, no_command_runs_the_default_one)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const tb_command_program program = {.name = "tool", .default_command = "build"};
+    const char *const line[] = {"tool"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 1, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_REQUIRE_UINT(seen.calls, ==, 1);
+    TB_TEST_EXPECT_STRING(seen.name, ==, "tool");
+    TB_TEST_EXPECT_UINT(seen.count, ==, 1);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, options_first_are_the_default_command_s)
+{
+    /* So badger's studio keeps `badger --demo NAME`, under badger's name. */
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const tb_command_program program = {.name = "tool", .default_command = "build"};
+    const char *const line[] = {"tool", "--demo", "x", "build"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 4, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_REQUIRE_UINT(seen.calls, ==, 1);
+    TB_TEST_REQUIRE_UINT(seen.count, ==, 4);
+    TB_TEST_EXPECT_STRING(seen.arguments[0], ==, "tool");
+    TB_TEST_EXPECT_STRING(seen.arguments[1], ==, "--demo");
+    TB_TEST_EXPECT_STRING(seen.arguments[3], ==, "build");
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, no_command_and_no_default_is_the_help_as_an_error)
+{
+    /* As `go` alone does: the help to standard error, and status 2. */
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 1, line, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT(tb_str_starts_with(out.error.text, "usage: tool [options] [<command> ...]"));
+    TB_TEST_EXPECT_UINT(out.output.length, ==, 0);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, an_unknown_option_without_a_default_is_an_error)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "--frobnicate", "build"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 3, line, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT(tb_str_find(out.error.text, 0, TB_STR_END,
+                               "tool: error: unknown option '--frobnicate'") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT_UINT(seen.calls, ==, 0);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, a_double_dash_ends_the_program_s_options)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "--", "build", "now"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 4, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_REQUIRE_UINT(seen.calls, ==, 1);
+    TB_TEST_REQUIRE_UINT(seen.count, ==, 2);
+    TB_TEST_EXPECT_STRING(seen.arguments[1], ==, "now");
+    tb_command_registry_destroy(registry);
+}
+
+/* -------------------------------------------------------------------------
+ * The program's own options.
+ * ------------------------------------------------------------------------- */
+
+typedef struct started
+{
+    size_t calls;
+    int status;
+} started;
+
+static int start(const tb_command_program *program, void *context)
+{
+    started *const into = context;
+    (void)program;
+    into->calls++;
+    return into->status;
+}
+
+TB_TEST(core_command, the_program_s_options_come_before_the_command)
+{
+    /* As `git -C DIR status`: read, then the start, then the command. */
+    recorded seen = {0};
+    started began = {0};
+    streams out;
+    const char *log = NULL;
+    bool quiet = false;
+    const tb_cli_option options[] = {
+        {.long_name = "log-file", .name = "FILE", .text = &log, .help = "Log there."},
+        {.short_name = 'q', .flag = &quiet, .help = "Say less."},
+    };
+    const tb_command_program program = {.name = "tool",
+                                        .options = options,
+                                        .option_count = TB_CLI_COUNT_OF(options),
+                                        .start = start,
+                                        .context = &began};
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "--log-file", "a.log", "-q", "build", "--log-file"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 6, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(log, ==, "a.log");
+    TB_TEST_EXPECT(quiet);
+    TB_TEST_EXPECT_UINT(began.calls, ==, 1);
+    TB_TEST_REQUIRE_UINT(seen.count, ==, 2);
+    TB_TEST_EXPECT_STRING(seen.arguments[1], ==, "--log-file");
+
+    const char *const joined[] = {"tool", "--log-file=b.log", "build"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 3, joined, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(log, ==, "b.log");
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, a_start_that_fails_ends_the_program)
+{
+    recorded seen = {0};
+    started began = {.status = EXIT_FAILURE};
+    streams out;
+    const tb_command_program program = {.name = "tool", .start = start, .context = &began};
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "build"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 2, line, &out), ==, EXIT_FAILURE);
+    TB_TEST_EXPECT_UINT(seen.calls, ==, 0);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, a_program_option_without_its_value_is_an_error)
+{
+    recorded seen = {0};
+    streams out;
+    const char *log = NULL;
+    const tb_cli_option options[] = {
+        {.long_name = "log-file", .name = "FILE", .text = &log, .help = "Log there."},
+    };
+    const tb_command_program program = {
+        .name = "tool", .options = options, .option_count = TB_CLI_COUNT_OF(options)};
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "--log-file"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 2, line, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT(tb_str_find(out.error.text, 0, TB_STR_END, "--log-file") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT_UINT(seen.calls, ==, 0);
+    tb_command_registry_destroy(registry);
+}
+
+/* -------------------------------------------------------------------------
+ * Help and the version.
+ * ------------------------------------------------------------------------- */
+
+TB_TEST(core_command, help_lists_every_command_and_says_how_to_learn_more)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const asked[] = {"tool", "--help"};
+    const char *const command[] = {"tool", "help"};
+    const char *const expected = "usage: tool [options] [<command> ...]\n"
+                                 "\n"
+                                 "options:\n"
+                                 "  -h, --help     Show this help and exit.\n"
+                                 "      --version  Show the version and exit.\n"
+                                 "\n"
+                                 "commands:\n"
+                                 "  build          Build it.\n"
+                                 "  greet          Greet someone.\n"
+                                 "  help           Explain the program, or one of its commands.\n"
+                                 "  version        Write the program's version.\n"
+                                 "\n"
+                                 "Run 'tool help COMMAND' to learn more about a command.\n"
+                                 "\n";
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, asked, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(out.output.text, ==, expected);
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, command, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(out.output.text, ==, expected);
+    TB_TEST_EXPECT_UINT(out.error.length, ==, 0);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, a_program_s_own_epilog_replaces_how_to_learn_more)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const tb_command_program program = {.name = "tool", .epilog = "See the manual.\n\n"};
+    const char *const line[] = {"tool", "-h"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 2, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(tb_str_ends_with(out.output.text, "version.\n\nSee the manual.\n\n"));
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, help_for_a_command_is_its_own)
+{
+    /* `tool help greet` is `tool greet --help`, as Cargo's help is. */
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "help", "greet"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 3, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(tb_str_starts_with(out.output.text, "usage: tool greet [options] [WHO]\n"));
+
+    const char *const recorded_line[] = {"tool", "help", "build"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 3, recorded_line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_REQUIRE_UINT(seen.count, ==, 2);
+    TB_TEST_EXPECT_STRING(seen.arguments[0], ==, "tool build");
+    TB_TEST_EXPECT_STRING(seen.arguments[1], ==, "--help");
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, help_for_an_unknown_command_names_the_nearest)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "help", "gret"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 3, line, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT(tb_str_find(out.error.text, 0, TB_STR_END,
+                               "unknown command 'gret'; did you mean 'greet'?") !=
+                   TB_STR_NOT_FOUND);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, help_takes_one_command)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "help", "greet", "build"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 4, line, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT(tb_str_find(out.error.text, 0, TB_STR_END, "tool help: error:") !=
+                   TB_STR_NOT_FOUND);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, the_version_command_writes_what_the_option_writes)
+{
+    /* As Cargo's `cargo version` and `cargo --version` do. */
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const option[] = {"tool", "--version"};
+    const char *const command[] = {"tool", "version"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, option, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(out.output.text, ==, "tool 1.2.3\n");
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, command, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(out.output.text, ==, "tool 1.2.3\n");
+
+    const char *const extra[] = {"tool", "version", "--short"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 3, extra, &out), ==, TB_CLI_EXIT_USAGE);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, a_program_without_a_version_says_so)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const tb_command_program program = {.name = "tool"};
+    const char *const line[] = {"tool", "version"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 2, line, &out), ==, EXIT_FAILURE);
+    TB_TEST_EXPECT_STRING(out.error.text, ==, "tool version: error: tool has no version\n");
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, a_command_s_bad_arguments_are_its_usage_error)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "greet", "--loud"};
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 3, line, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_STRING(out.error.text, ==,
+                          "usage: tool greet [options] [WHO]\n"
+                          "tool greet: error: unknown option '--loud'\n");
+    TB_TEST_EXPECT_INT(
+        run_line(registry, &tool, 3, (const char *const[]){"tool", "greet", "badger"}, &out), ==,
+        EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(out.output.text, ==, "hello, badger\n");
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, write_help_needs_no_command_line)
+{
+    recorded seen = {0};
+    capture text = {0};
+    tb_command_registry *const registry = make_registry(&seen);
+    tb_command_write_help(registry, &tool, capture_write, &text);
+    TB_TEST_EXPECT(tb_str_starts_with(text.text, "usage: tool [options] [<command> ...]\n"));
+    tb_command_registry_destroy(registry);
+}

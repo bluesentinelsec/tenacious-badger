@@ -105,6 +105,7 @@ set(TB_TEST_CASE_SOURCES
     core/bit_test.c
     core/cli_test.c
     core/cli_benchmark_test.c
+    core/command_test.c
     core/decimal_test.c
     core/exclusive_test.c
     core/fatal_test.c
@@ -667,8 +668,9 @@ endif()
 
 if(TARGET badger_studio)
     # badger, the studio: the runtime's host with every demo. Its command
-    # line: the list, a demo not registered, and the output in a file.
-    add_test(NAME studio.lists_its_demos COMMAND badger_studio list)
+    # line (badger/command.h): the commands, the list, a demo not
+    # registered, and the output in a file.
+    add_test(NAME studio.lists_its_demos COMMAND badger_studio demos)
     set_tests_properties(studio.lists_its_demos PROPERTIES PASS_REGULAR_EXPRESSION
         "spinning_shapes +3D Rendering/Lighting")
     add_test(NAME studio.a_demo_not_registered_is_refused
@@ -683,9 +685,33 @@ if(TARGET badger_studio)
         COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
             "-DTB_ARGUMENT=--help" "-DTB_STATUS=0" "-DTB_EXPECTED=^usage: badger \\[options\\]"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    add_test(NAME studio.help_lists_its_commands
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
+            "-DTB_ARGUMENT=help" "-DTB_STATUS=0"
+            "-DTB_EXPECTED=commands:.*demos .*studio .*Run 'badger help COMMAND'"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    add_test(NAME studio.help_for_a_command_is_its_own
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
+            "-DTB_ARGUMENT=help|studio" "-DTB_STATUS=0"
+            "-DTB_EXPECTED=^usage: badger studio \\[options\\].*--renderer NAME"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    add_test(NAME studio.an_unknown_command_names_the_nearest
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
+            "-DTB_ARGUMENT=demso" "-DTB_STATUS=2"
+            "-DTB_EXPECTED=unknown command 'demso'; did you mean 'demos'\\?"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    add_test(NAME studio.version_is_written
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
+            "-DTB_ARGUMENT=version" "-DTB_STATUS=0" "-DTB_EXPECTED=^badger ${PROJECT_VERSION}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    add_test(NAME studio.a_studio_option_after_a_command_is_refused
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
+            "-DTB_ARGUMENT=demos|--renderer|null" "-DTB_STATUS=2"
+            "-DTB_EXPECTED=badger demos: error: unknown option '--renderer'"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
     add_test(NAME studio.writes_its_output_to_a_log_file
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/log_file_test.py"
-            "$<TARGET_FILE:badger_studio>" "shapes" list)
+            "$<TARGET_FILE:badger_studio>" "shapes" demos)
     # The host driven by navigation alone, in a window with the null
     # renderer, through every demo; skipped where there is no display.
     add_test(NAME studio.the_host_plays_every_demo_and_returns

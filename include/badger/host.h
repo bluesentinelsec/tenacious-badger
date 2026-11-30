@@ -65,6 +65,7 @@
 #define TB_HOST_H
 
 #include "badger/api.h"
+#include "badger/command.h"
 #include "badger/engine_settings.h"
 #include "badger/font_catalog.h"
 #include "badger/gamepad.h"
@@ -381,30 +382,40 @@ typedef struct tb_host_program
     /** A developer build: the engine's developer settings, and the source
      * content read and watched. */
     bool developer;
+    /** The program's own commands, registered after the host's (`studio`,
+     * `demos`, `help` and `version`), whose names they must not take; NULL
+     * at count zero. Each is borrowed for the call. */
+    const tb_command *commands;
+    size_t command_count; /**< Number of `commands`. */
 } tb_host_program;
 
 /**
- * @brief A host application's main: read the command line, the settings
- * (the engine's, the host's, its defaults, then the player's file, then the
- * command line's), and run (tb_host_run()), or list the scenes.
+ * @brief A host application's main: run the command its command line names
+ * (badger/command.h), as `NAME <command> <arguments>...`.
  *
- * The command line is `NAME [list] [--demo NAME] [--set NAME=VALUE]...
- * [--renderer NAME] [--frames COUNT] [--navigate ACTIONS] [--capture FILE]
- * [--card] [--trace] [--no-audio] [--settings-file FILE] [--software]
- * [--validation] [--inspector] [--cpu-skinning] [--ui-scale PERCENT]
- * [--log-file FILE]`, with `--help` and `--version`; docs/demo.md says what
- * each does. `--card` captures a scene's card: the scene by itself, with no
- * home screen, fades or overlays, in a window of 640 by 360, on a clock of
- * one tick a frame, without the player's file.
+ * The host's commands are:
+ * - `studio`, the default: read the settings (the engine's, the host's, its
+ *   defaults, then the player's file, then the command line's), and run
+ *   (tb_host_run()). Its options are `[--demo NAME] [--set NAME=VALUE]...
+ *   [--renderer NAME] [--frames COUNT] [--navigate ACTIONS] [--capture FILE]
+ *   [--card] [--trace] [--no-audio] [--settings-file FILE] [--software]
+ *   [--validation] [--inspector] [--cpu-skinning] [--ui-scale PERCENT]
+ *   [--log-file FILE]`; docs/demo.md says what each does. `--card` captures
+ *   a scene's card: the scene by itself, with no home screen, fades or
+ *   overlays, in a window of 640 by 360, on a clock of one tick a frame,
+ *   without the player's file. A command line that begins with an option
+ *   other than `--help` or `--version` is the studio's.
+ * - `demos`: list the scenes.
+ * - `help` and `version`, and the program's own `commands`.
  *
  * It catches crashes (tb_crash_catch()) and writes their dumps.
  * @param program Required.
  * @param count The number of `values`, as main() has it.
  * @param values The arguments, as main() has them: in the system's
  * encoding, read again as UTF-8 where the system says so.
- * @return The process's exit status: as tb_host_run()'s, TB_CLI_EXIT_USAGE
- * for a wrong command line, and EXIT_SUCCESS for help, the version and the
- * list.
+ * @return The process's exit status: the command's; as tb_host_run()'s for
+ * the studio; TB_CLI_EXIT_USAGE for a wrong command line; and EXIT_SUCCESS
+ * for help, the version and the list.
  */
 TB_API int tb_host_main(const tb_host_program *program, int count, char **values);
 

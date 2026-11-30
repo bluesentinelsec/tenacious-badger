@@ -1731,30 +1731,59 @@ static void tb_cli_to_error(void *context, const char *bytes, size_t length)
     (void)tb_fmt_print_error("%.*s", (int)length, bytes);
 }
 
-int tb_cli_finish(const tb_cli_outcome *outcome)
+/* Formats into a sink, for the parts of a finish. */
+static void tb_cli_write_to(tb_fmt_sink *sink, void *context, const char *format, ...)
 {
+    va_list arguments;
+    va_start(arguments, format);
+    (void)tb_fmt_vwrite(sink, context, format, arguments);
+    va_end(arguments);
+}
+
+int tb_cli_finish_to(const tb_cli_outcome *outcome, tb_fmt_sink *output, void *output_context,
+                     tb_fmt_sink *error, void *error_context)
+{
+    TB_ASSERT(output != NULL && error != NULL);
     tb_cli_check_outcome(outcome);
     switch (outcome->result)
     {
     case TB_CLI_OK:
         return EXIT_SUCCESS;
     case TB_CLI_HELP:
-        tb_cli_write_help(outcome, tb_cli_to_output, NULL);
-        return tb_fmt_flush() ? EXIT_SUCCESS : EXIT_FAILURE;
+        tb_cli_write_help(outcome, output, output_context);
+        return EXIT_SUCCESS;
     case TB_CLI_VERSION:
-        (void)tb_fmt_print("%s %s\n", outcome->program, outcome->path[0]->version);
-        return tb_fmt_flush() ? EXIT_SUCCESS : EXIT_FAILURE;
+        tb_cli_write_to(output, output_context, "%s %s\n", outcome->program,
+                        outcome->path[0]->version);
+        return EXIT_SUCCESS;
     case TB_CLI_ERROR:
         break;
     }
-    tb_cli_write_usage(outcome, tb_cli_to_error, NULL);
-    (void)tb_fmt_print_error("%s", outcome->program);
+    tb_cli_write_usage(outcome, error, error_context);
+    tb_cli_write_to(error, error_context, "%s", outcome->program);
     for (size_t depth = 1; depth < outcome->depth; depth++)
     {
-        (void)tb_fmt_print_error(" %s", outcome->path[depth]->name);
+        tb_cli_write_to(error, error_context, " %s", outcome->path[depth]->name);
     }
-    (void)tb_fmt_print_error(": error: %s\n", outcome->message);
-    return tb_fmt_flush_error() ? TB_CLI_EXIT_USAGE : EXIT_FAILURE;
+    tb_cli_write_to(error, error_context, ": error: %s\n", outcome->message);
+    return TB_CLI_EXIT_USAGE;
+}
+
+int tb_cli_finish(const tb_cli_outcome *outcome)
+{
+    const int status = tb_cli_finish_to(outcome, tb_cli_to_output, NULL, tb_cli_to_error, NULL);
+
+    switch (outcome->result)
+    {
+    case TB_CLI_OK:
+        return status;
+    case TB_CLI_HELP:
+    case TB_CLI_VERSION:
+        return tb_fmt_flush() ? status : EXIT_FAILURE;
+    case TB_CLI_ERROR:
+        break;
+    }
+    return tb_fmt_flush_error() ? status : EXIT_FAILURE;
 }
 
 int tb_cli_run(const tb_cli_command *program, size_t count, const char *const *arguments,

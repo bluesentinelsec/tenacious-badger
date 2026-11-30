@@ -167,7 +167,12 @@ tool: error: unknown option '--jbos'; did you mean '--jobs'?
 to standard error. It returns `EXIT_SUCCESS`, or `TB_CLI_EXIT_USAGE` (2) after
 an error, as argparse and most command-line programs do. Nothing here ends
 the process: the program returns the status from `main`.
-`tb_cli_write_help()` and `tb_cli_write_usage()` write to any sink.
+`tb_cli_write_help()` and `tb_cli_write_usage()` write to any sink, and
+`tb_cli_finish_to()` finishes as `tb_cli_finish()` does, to sinks of the
+caller's.
+
+A program of many commands, `badger <command> <arguments>...`, is built on
+these with `badger/command.h`: see [the badger command line](badger.md).
 
 ## Contracts
 
