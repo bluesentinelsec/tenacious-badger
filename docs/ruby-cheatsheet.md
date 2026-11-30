@@ -12,8 +12,8 @@ adds.
 
 ## `Kernel`
 
-- `require(name)` → `true`, or `false` when it had run: runs a script of the root once, by its VFS name, ".rb" left out or not
-- `require_relative(name)` → `true` or `false`: the same, from the directory of the file that calls it
+- `require(name)` → `true`, or `false` when it had run: runs a script of the project's script roots once, ".rb" left out or not; raises LoadError for a name outside them
+- `require_relative(name)` → `true` or `false`: the same, from the directory of the file that calls it, within its root
 - `print(*objects)` → `nil`: writes their strings, joined, as one record of the log
 - `puts(*objects)` → `nil`: writes their strings, a line each, as one record of the log
 - `p(*objects)` → the object, an Array of them, or `nil`: writes their inspections to the log

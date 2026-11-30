@@ -1,0 +1,10 @@
+a = 1; b = 2;
+class Empty; end
+class Point < Struct; def x; 1; end; end
+if a then b else c end
+while running do tick() end
+until done do step end
+for item in list do p(item) end
+case a when 1 then "one" when 2 then "two" else "many" end
+x = if a then 1 else 2 end
+begin; work; rescue StandardError => error; p(error); ensure; done; end

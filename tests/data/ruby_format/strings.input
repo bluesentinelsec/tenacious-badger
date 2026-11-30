@@ -1,0 +1,20 @@
+plain = "text"
+single = 'single'
+interpolated = "#{name} and #{@count}"
+multi = "first line
+second line"   ;   after = 1
+text = <<~EOS
+  Indented #{name}
+    kept as written
+EOS
+call(<<~ONE, <<~TWO) { |x| x }
+  one
+ONE
+  two
+TWO
+words = %w[a b c]
+symbols = %i[a b]
+regexp = /a b/i
+symbol = :"quoted #{name}"
+char = ?a
+command = `ls`

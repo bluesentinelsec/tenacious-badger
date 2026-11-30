@@ -29,8 +29,6 @@
 #include <stdint.h>
 #include <string.h>
 
-/* A script larger than this is not a script. */
-#define TB_SCRIPT_MAX_SOURCE ((size_t)16 << 20)
 /* Every block a custom allocator gives the state carries its size before it,
  * in a header aligned for any object: mruby frees and resizes blocks without
  * saying their size, which an allocator needs (badger/allocator.h). */
@@ -269,7 +267,7 @@ static tb_vfs_result tb_script_read(tb_script *script, const char *name, char **
     {
         return result;
     }
-    if (tb_stream_size(&stream, &size) != TB_STREAM_OK || size > TB_SCRIPT_MAX_SOURCE)
+    if (tb_stream_size(&stream, &size) != TB_STREAM_OK || size > TB_SCRIPT_MOST_SOURCE)
     {
         result = TB_VFS_INPUT_FAILED;
         goto cleanup;
@@ -342,16 +340,292 @@ static char *tb_script_join(const char *directory, const char *name)
     return name_copy;
 }
 
-/* The VFS name of the script a name requires, from a directory: the name with
- * ".rb" if it has none. NULL when it is not a name of the VFS. */
-static char *tb_script_resolve(const char *directory, const char *name)
+/* The names Windows keeps for devices, which a file of any extension is on
+ * Windows whatever its directory: "con.rb" is the console. */
+static const char *const tb_script_devices[] = {
+    "CON",  "PRN",  "AUX",  "NUL",  "COM1", "COM2", "COM3",   "COM4",   "COM5",
+    "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3",   "LPT4",   "LPT5",
+    "LPT6", "LPT7", "LPT8", "LPT9", "COM0", "LPT0", "CLOCK$", "CONIN$", "CONOUT$",
+};
+
+static char tb_script_upper(char c)
 {
-    char *with_suffix = tb_str_ends_with(name, TB_SCRIPT_SUFFIX)
-                            ? tb_str_dup(NULL, name)
-                            : tb_str_cat(NULL, name, TB_SCRIPT_SUFFIX);
-    char *resolved = tb_script_join(directory, with_suffix);
+    if (c >= 'a' && c <= 'z')
+    {
+        return (char)(c - 'a' + 'A');
+    }
+    return c;
+}
+
+/* Whether two names are the same but for the case of their ASCII letters. */
+static bool tb_script_same_but_case(const char *left, const char *right)
+{
+    size_t index = 0;
+    while (left[index] != '\0' && right[index] != '\0')
+    {
+        if (tb_script_upper(left[index]) != tb_script_upper(right[index]))
+        {
+            return false;
+        }
+        index++;
+    }
+    return left[index] == right[index];
+}
+
+/* Whether a component, of `length` bytes, is a device's name, with or
+ * without an extension. */
+static bool tb_script_is_device(const char *part, size_t length)
+{
+    size_t stem = 0;
+    while (stem < length && part[stem] != '.')
+    {
+        stem++;
+    }
+    for (size_t index = 0; index < sizeof(tb_script_devices) / sizeof(tb_script_devices[0]);
+         index++)
+    {
+        const char *device = tb_script_devices[index];
+        size_t matched = 0;
+        while (matched < stem && device[matched] != '\0' &&
+               tb_script_upper(part[matched]) == device[matched])
+        {
+            matched++;
+        }
+        if (matched == stem && device[matched] == '\0')
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Why a script may not require a name, or NULL when it may. The VFS refuses
+ * some of these too; a script is told each in its own words. */
+static const char *tb_script_name_fault(const char *name)
+{
+    const size_t length = tb_str_length(name);
+    if (length == 0)
+    {
+        return "an empty name";
+    }
+    if (length > TB_SCRIPT_MOST_NAME)
+    {
+        return "a name longer than a script may name";
+    }
+    if (name[0] == '/')
+    {
+        return "an absolute name: a script names files from its root";
+    }
+    for (size_t index = 0; index < length; index++)
+    {
+        const unsigned char c = (unsigned char)name[index];
+        if (c < 0x20 || c == 0x7f)
+        {
+            return "a control character";
+        }
+        if (c == '\\')
+        {
+            return "a backslash: a name is written with /";
+        }
+        if (c == ':')
+        {
+            return "a colon: no drive, device or stream";
+        }
+    }
+    size_t start = 0;
+    while (start <= length)
+    {
+        size_t end = tb_str_find_char(name, start, length, '/');
+        if (end == TB_STR_NOT_FOUND)
+        {
+            end = length;
+        }
+        const char *part = name + start;
+        const size_t part_length = end - start;
+        const bool dots = (part_length == 1 && part[0] == '.') ||
+                          (part_length == 2 && part[0] == '.' && part[1] == '.');
+        if (part_length == 0)
+        {
+            return "an empty component";
+        }
+        if (!dots && (part[part_length - 1] == '.' || part[part_length - 1] == ' '))
+        {
+            return "a component that ends with a dot or a space, which Windows drops";
+        }
+        if (tb_script_is_device(part, part_length))
+        {
+            return "a name Windows keeps for a device";
+        }
+        if (dots && end == length)
+        {
+            return "a name of a directory, not of a script";
+        }
+        start = end + 1;
+    }
+    return NULL;
+}
+
+/* Whether a root is a name of the VFS, or "" for the whole of it. */
+static bool tb_script_valid_root(const char *root)
+{
+    if (root[0] == '\0')
+    {
+        return true;
+    }
+    const size_t length = tb_str_length(root);
+    if (root[length - 1] == '/' || tb_script_name_fault(root) != NULL)
+    {
+        return false;
+    }
+    char *normal = tb_script_join("", root);
+    const bool same = normal != NULL && tb_str_equal(normal, root);
+    tb_script_release_text(&normal);
+    return same;
+}
+
+/* Whether a VFS name is under a root. */
+static bool tb_script_under(const char *root, const char *name)
+{
+    const size_t length = tb_str_length(root);
+    if (length == 0)
+    {
+        return true;
+    }
+    return tb_str_starts_with(name, root) && name[length] == '/';
+}
+
+/* The first root a VFS name is under, by its index; SIZE_MAX for none. */
+static size_t tb_script_root_of(const tb_script *script, const char *name)
+{
+    for (size_t index = 0; index < script->root_count; index++)
+    {
+        if (tb_script_under(script->roots[index], name))
+        {
+            return index;
+        }
+    }
+    return SIZE_MAX;
+}
+
+/* A file the state has loaded, or is loading, whose name differs from this
+ * one only by case; NULL for none. On a system that folds case they are one
+ * file, which would run twice. */
+static const char *tb_script_case_twin(const tb_script *script, const char *name)
+{
+    const tb_script_names *lists[2] = {&script->required, &script->requiring};
+    for (size_t list = 0; list < 2; list++)
+    {
+        for (size_t index = 0; index < lists[list]->count; index++)
+        {
+            const char *other = lists[list]->names[index];
+            if (!tb_str_equal(other, name) && tb_script_same_but_case(other, name))
+            {
+                return other;
+            }
+        }
+    }
+    return NULL;
+}
+
+static bool tb_script_is_file(tb_script *script, const char *name)
+{
+    tb_vfs_info info = {0};
+    return tb_vfs_query(script->vfs, name, tb_str_length(name), &info) == TB_VFS_OK &&
+           info.kind == TB_VFS_FILE;
+}
+
+/* The VFS name of the script a name requires: from `directory`, a directory
+ * under one of the roots, as require_relative asks; or from each root in
+ * turn, as require does, when it is NULL. The name takes ".rb" if it has
+ * none. NULL when it may not be required, or is in no root, with why
+ * recorded. */
+static char *tb_script_locate(tb_script *script, const char *directory, const char *requested,
+                              tb_script_result *result)
+{
+    *result = TB_SCRIPT_OK;
+    const char *fault = tb_script_name_fault(requested);
+    if (fault != NULL)
+    {
+        char *message = tb_fmt_string(NULL, "cannot load such file -- %s (%s)", requested, fault);
+        *result = tb_script_fail(script, TB_SCRIPT_INVALID, "LoadError", message, "", 0, "");
+        tb_str_free(NULL, message);
+        return NULL;
+    }
+    char *with_suffix = tb_str_ends_with(requested, TB_SCRIPT_SUFFIX)
+                            ? tb_str_dup(NULL, requested)
+                            : tb_str_cat(NULL, requested, TB_SCRIPT_SUFFIX);
+    char *found = NULL;
+    char *first = NULL;
+    const char *refusal = NULL;
+    const char *twin = NULL;
+    const size_t from_root = directory == NULL ? SIZE_MAX : tb_script_root_of(script, directory);
+    for (size_t index = 0; index < script->root_count && found == NULL && refusal == NULL; index++)
+    {
+        if (from_root != SIZE_MAX && index != from_root)
+        {
+            continue;
+        }
+        const char *base = from_root == SIZE_MAX ? script->roots[index] : directory;
+        char *candidate = tb_script_join(base, with_suffix);
+        if (candidate == NULL || !tb_script_under(script->roots[index], candidate))
+        {
+            refusal = "it climbs out of its script root";
+            tb_script_release_text(&candidate);
+            break;
+        }
+        twin = tb_script_case_twin(script, candidate);
+        if (twin != NULL)
+        {
+            /* Checked before the VFS is asked: on a system that folds case
+             * the twin would be found, and run again. */
+            found = candidate;
+            break;
+        }
+        if (tb_script_is_file(script, candidate))
+        {
+            found = candidate;
+            break;
+        }
+        if (first == NULL)
+        {
+            /* What a name in no root is called in its error. */
+            first = candidate;
+        }
+        else
+        {
+            tb_script_release_text(&candidate);
+        }
+    }
     tb_str_free(NULL, with_suffix);
-    return resolved;
+    if (found == NULL && refusal == NULL && first != NULL)
+    {
+        /* In no root: the first is the name its error gives. */
+        char *message = tb_fmt_string(NULL, "cannot load such file -- %s (not found)", first);
+        *result = tb_script_fail(script, TB_SCRIPT_NOT_FOUND, "LoadError", message, first, 0, "");
+        tb_str_free(NULL, message);
+        tb_script_release_text(&first);
+        return NULL;
+    }
+    tb_script_release_text(&first);
+    if (refusal != NULL)
+    {
+        char *message = tb_fmt_string(NULL, "cannot load such file -- %s (%s)", requested, refusal);
+        *result = tb_script_fail(script, TB_SCRIPT_INVALID, "LoadError", message, "", 0, "");
+        tb_str_free(NULL, message);
+        return NULL;
+    }
+    if (twin != NULL)
+    {
+        char *message = tb_fmt_string(NULL,
+                                      "cannot load such file -- %s (it differs only by case "
+                                      "from %s, which is loaded)",
+                                      found, twin);
+        *result = tb_script_fail(script, TB_SCRIPT_INVALID, "LoadError", message, found, 0, "");
+        tb_str_free(NULL, message);
+        tb_script_release_text(&found);
+        return NULL;
+    }
+    return found;
 }
 
 /* ---------------------------------------------------------------------------
@@ -470,6 +744,29 @@ static bool tb_script_require_name(tb_script *script, char *name, bool from_ruby
         tb_script_release_text(&name);
         return false;
     }
+    const char *limit = NULL;
+    tb_vfs_info info = {0};
+    if (script->requiring.count >= TB_SCRIPT_MOST_DEPTH)
+    {
+        limit = "requires nested deeper than a state allows";
+    }
+    else if (script->required.count >= TB_SCRIPT_MOST_FILES)
+    {
+        limit = "more files than a state loads";
+    }
+    else if (tb_vfs_query(script->vfs, name, tb_str_length(name), &info) == TB_VFS_OK &&
+             info.size > TB_SCRIPT_MOST_SOURCE)
+    {
+        limit = "a script larger than a state reads";
+    }
+    if (limit != NULL)
+    {
+        char *message = tb_fmt_string(NULL, "cannot load such file -- %s (%s)", name, limit);
+        *outcome = tb_script_fail(script, TB_SCRIPT_LIMIT, "LoadError", message, name, 0, "");
+        tb_str_free(NULL, message);
+        tb_script_release_text(&name);
+        return false;
+    }
     char *source = NULL;
     size_t length = 0;
     tb_vfs_result read = tb_script_read(script, name, &source, &length);
@@ -535,18 +832,19 @@ static const char *tb_script_caller_file(mrb_state *mrb)
     return mrb_debug_get_filename(mrb, irep, pc > 0 ? pc - 1 : 0);
 }
 
+/* Requires a name, from a directory under a root or from the roots (NULL);
+ * raises what the require raised, or what it recorded. */
 static mrb_value tb_script_require_from(mrb_state *mrb, const char *directory)
 {
     tb_script *script = mrb->ud;
     const char *requested = NULL;
     mrb_get_args(mrb, "z", &requested);
-    char *name = tb_script_resolve(directory, requested);
+    tb_script_result outcome = TB_SCRIPT_OK;
+    char *name = tb_script_locate(script, directory, requested, &outcome);
     if (name == NULL)
     {
-        mrb_raisef(mrb, mrb_exc_get_id(mrb, MRB_SYM(LoadError)),
-                   "cannot load such file -- %s (not a name of the game's files)", requested);
+        tb_script_raise_recorded(script);
     }
-    tb_script_result outcome = TB_SCRIPT_OK;
     bool ran = tb_script_require_name(script, name, true, &outcome);
     if (outcome != TB_SCRIPT_OK && mrb->exc != NULL)
     {
@@ -559,23 +857,23 @@ static mrb_value tb_script_require_from(mrb_state *mrb, const char *directory)
     return mrb_bool_value(ran);
 }
 
-/* Kernel#require(name): a script of the root, once. */
+/* Kernel#require(name): a script of the roots, once. */
 static mrb_value tb_script_m_require(mrb_state *mrb, mrb_value self)
 {
     (void)self;
-    tb_script *script = mrb->ud;
-    return tb_script_require_from(mrb, script->root);
+    return tb_script_require_from(mrb, NULL);
 }
 
-/* Kernel#require_relative(name): a script beside the file that calls it, once. */
+/* Kernel#require_relative(name): a script beside the file that calls it, once;
+ * from the roots when the caller is no file of a root, as a console line is not. */
 static mrb_value tb_script_m_require_relative(mrb_state *mrb, mrb_value self)
 {
     (void)self;
     tb_script *script = mrb->ud;
     const char *caller = tb_script_caller_file(mrb);
-    if (caller == NULL)
+    if (caller == NULL || tb_script_root_of(script, caller) == SIZE_MAX)
     {
-        return tb_script_require_from(mrb, script->root);
+        return tb_script_require_from(mrb, NULL);
     }
     size_t slash = tb_str_rfind_char(caller, 0, TB_STR_END, '/');
     char *directory =
@@ -722,9 +1020,25 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     made->vfs = config->vfs;
     made->log = config->log;
     made->registry = config->registry;
-    const char *root = config->root == NULL ? "" : config->root;
-    made->root = tb_script_copy(root, tb_str_length(root));
     tb_script_clear_error(made);
+    if (config->root_count > TB_SCRIPT_MOST_ROOTS ||
+        (config->roots == NULL && config->root_count > 0))
+    {
+        tb_script_destroy(made);
+        return TB_SCRIPT_INVALID;
+    }
+    made->root_count = config->root_count == 0 ? 1 : config->root_count;
+    made->roots = tb_calloc(made->root_count, sizeof(char *));
+    for (size_t index = 0; index < made->root_count; index++)
+    {
+        const char *root = config->root_count == 0 ? "" : config->roots[index];
+        if (root == NULL || !tb_script_valid_root(root))
+        {
+            tb_script_destroy(made);
+            return TB_SCRIPT_INVALID;
+        }
+        made->roots[index] = tb_script_copy(root, tb_str_length(root));
+    }
     made->mrb =
         made->custom_allocator ? mrb_open_allocf(tb_script_allocf, &made->allocator) : mrb_open();
     if (made->mrb == NULL)
@@ -766,7 +1080,11 @@ void tb_script_destroy(tb_script *script)
     tb_script_clear_error(script);
     tb_script_names_release(&script->required);
     tb_script_names_release(&script->requiring);
-    tb_script_release_text(&script->root);
+    for (size_t index = 0; script->roots != NULL && index < script->root_count; index++)
+    {
+        tb_script_release_text(&script->roots[index]);
+    }
+    tb_free(script->roots);
     tb_free(script);
 }
 
@@ -774,13 +1092,12 @@ tb_script_result tb_script_require(tb_script *script, const char *name)
 {
     TB_ASSERT(script != NULL && name != NULL);
     tb_script_clear_error(script);
-    char *resolved = tb_script_resolve(script->root, name);
+    tb_script_result outcome = TB_SCRIPT_OK;
+    char *resolved = tb_script_locate(script, NULL, name, &outcome);
     if (resolved == NULL)
     {
-        return tb_script_fail(script, TB_SCRIPT_INVALID, "LoadError",
-                              "not a name of the game's files", name, 0, "");
+        return outcome;
     }
-    tb_script_result outcome = TB_SCRIPT_OK;
     (void)tb_script_require_name(script, resolved, false, &outcome);
     return outcome;
 }
@@ -817,6 +1134,8 @@ const char *tb_script_result_name(tb_script_result result)
         return "raised";
     case TB_SCRIPT_NO_MEMORY:
         return "no memory";
+    case TB_SCRIPT_LIMIT:
+        return "limit";
     }
     return "unknown result";
 }

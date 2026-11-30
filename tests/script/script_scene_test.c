@@ -70,7 +70,9 @@ TB_TEST(script_scene, script_components_run_in_the_scene_lifecycle)
 
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = vfs;
-    config.root = "Game/scripts";
+    static const char *const roots[] = {"Game/scripts"};
+    config.roots = roots;
+    config.root_count = 1;
     config.log = log;
     config.registry = registry;
     tb_script *script = NULL;
