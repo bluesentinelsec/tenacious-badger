@@ -1,0 +1,46 @@
+a = 1
+b = 2
+
+class Empty
+end
+
+class Point < Struct
+  def x
+    1
+  end
+end
+
+if a
+  b
+else
+  c
+end
+while running
+  tick()
+end
+until done
+  step
+end
+for item in list
+  p(item)
+end
+case a
+when 1
+  "one"
+when 2
+  "two"
+else
+  "many"
+end
+x = if a
+  1
+else
+  2
+end
+begin
+  work
+rescue StandardError => error
+  p(error)
+ensure
+  done
+end

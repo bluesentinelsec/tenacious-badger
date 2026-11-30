@@ -1,0 +1,25 @@
+class Turret < Badger::Actor
+  property(:range, :float, default: 8.0, min: 0.0, doc: "How far it sees, in meters.")
+  signal(:fired)
+
+  def ready
+    @cooldown = 0.0
+  end
+
+  def update(dt)
+    @cooldown = @cooldown - dt
+    if @cooldown > 0.0
+      return
+    end
+
+    targets = self.scene.query(Damageable)
+    targets.each do |target|
+      if self.distance_to(target) <= self.range
+        target.damage(10)
+        self.emit(:fired, target)
+        @cooldown = 1.0
+        return
+      end
+    end
+  end
+end
