@@ -43,7 +43,7 @@ gaps) or **not started**. Gaps link their issues.
 | Data model | Done | Type registry, full-file JSON, migration, schemas. See [data-model](data-model.md). |
 | Projects | Partial | A project loads, mounts its content and names its first scene. Nothing boots from `project.json` yet. |
 | Scenes | Partial | Actor trees, prefabs, a scene stack and a flow, with behaviors run in Godot's order. The flow is not yet wired to the stack, and input does not reach scenes: #473. |
-| Scripting | Partial | mruby owned in `src/mruby`; scripts loaded through the VFS with `require`; actor classes with properties and signals; `script` components run in scenes. See [scripting](scripting.md). The lifecycle contract of [decision 0004](decisions/0004-script-lifecycle.md) is not implemented yet. There is no cheat sheet yet. Open defects: #457. |
+| Scripting | Partial | mruby owned in `src/mruby`; scripts loaded through the VFS with `require`; actor classes with properties and signals, defined in C; `script` components run in scenes with the actor hooks of [decision 0004](decisions/0004-script-lifecycle.md). The project's Ruby is checked against the plain style, and the [cheat sheet](ruby-cheatsheet.md) against the API. See [scripting](scripting.md). Scene and game hooks are not implemented yet: #473. Open defects: #457. |
 | ECS | Not started | See AGENTS.md, Open Questions. |
 | Physics | Not started | |
 | Console and cvars | Partial | Settings, config files and the command line exist; the drop-down console and its commands do not. See [settings](settings.md). |

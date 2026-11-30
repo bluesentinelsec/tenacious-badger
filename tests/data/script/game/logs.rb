@@ -1,0 +1,6 @@
+Badger.log("hello", 1)
+Badger.warn("careful")
+Badger.error("broken")
+print("a", :b)
+puts("one", "two")
+$p_result = p(:x)

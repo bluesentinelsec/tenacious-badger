@@ -4,8 +4,11 @@
  * handlers and C's alike. */
 #include "tb_test.h"
 
+#include "script_fixture.h"
+
 #include "badger/data.h"
 #include "badger/fmt.h"
+#include "badger/scene.h"
 #include "badger/script.h"
 #include "badger/str.h"
 #include "badger/vfs.h"
@@ -24,75 +27,10 @@ typedef struct actor_fixture
     tb_script *script;
 } actor_fixture;
 
-static const char actor_classes[] =
-    "class Ship < Badger::Actor\n"
-    "  property :speed, :float, default: 12, min: 0, doc: 'Its top speed.'\n"
-    "  property :lives, :int, default: 3, min: 1, max: 9\n"
-    "  property :name, :string, default: 'Swift'\n"
-    "  property :armed, :bool\n"
-    "  property :mode, :enum, choices: [:cruise, 'attack'], default: :attack\n"
-    "  property :heading, :vec3, default: [0, 1, 0]\n"
-    "  property :tint, :color\n"
-    "  property :hull, :resource, required: true\n"
-    "  signal :destroyed, :hit\n"
-    "\n"
-    "  def initialize\n"
-    "    $made << [id, speed]\n"
-    "  end\n"
-    "\n"
-    "  def ready\n"
-    "    $calls << [:ready, id]\n"
-    "  end\n"
-    "\n"
-    "  def update(seconds)\n"
-    "    $calls << [:update, seconds]\n"
-    "  end\n"
-    "\n"
-    "  def fixed_update(seconds)\n"
-    "    $calls << [:fixed_update, seconds]\n"
-    "  end\n"
-    "\n"
-    "  def on_input(action, value)\n"
-    "    $calls << [:on_input, action, value]\n"
-    "  end\n"
-    "\n"
-    "  def exit\n"
-    "    $calls << [:exit, id]\n"
-    "    $ship = self\n"
-    "  end\n"
-    "end\n"
-    "\n"
-    "class Boss < Ship\n"
-    "  property :phase, :int, default: 1\n"
-    "  signal :enraged\n"
-    "end\n"
-    "\n"
-    "module Enemy\n"
-    "  class Turret < Badger::Actor\n"
-    "    def update(seconds)\n"
-    "      raise 'jammed' if seconds > 1\n"
-    "    end\n"
-    "  end\n"
-    "end\n"
-    "\n"
-    "class Rock < Badger::Actor\n"
-    "end\n"
-    "\n"
-    "class Plain\n"
-    "end\n"
-    "\n"
-    "class Grumpy < Badger::Actor\n"
-    "  def initialize\n"
-    "    raise ArgumentError, 'not today'\n"
-    "  end\n"
-    "end\n"
-    "\n"
-    "$made = []\n"
-    "$calls = []\n";
-
 static actor_fixture actor_start(bool with_registry)
 {
     actor_fixture fixture = {tb_vfs_create(NULL), NULL, NULL};
+    script_fixture_mount(fixture.vfs, "actors", "Game/scripts");
     if (with_registry)
     {
         fixture.registry = tb_data_registry_create();
@@ -101,9 +39,14 @@ static actor_fixture actor_start(bool with_registry)
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = fixture.vfs;
     config.registry = fixture.registry;
+    config.root = "Game/scripts";
     TB_TEST_REQUIRE_UINT(tb_script_create(&config, &fixture.script), ==, TB_SCRIPT_OK);
-    tb_script_result result =
-        tb_script_eval(fixture.script, "classes.rb", actor_classes, sizeof(actor_classes) - 1);
+    size_t length = 0;
+    const char *check = script_fixture_text("support/check.rb", &length);
+    TB_TEST_REQUIRE(check != NULL);
+    TB_TEST_REQUIRE_UINT(tb_script_eval(fixture.script, "check.rb", check, length), ==,
+                         TB_SCRIPT_OK);
+    tb_script_result result = tb_script_require(fixture.script, "all");
     if (result != TB_SCRIPT_OK)
     {
         TB_TEST_CONTEXT("%s", tb_script_last_error(fixture.script)->message);
@@ -124,7 +67,7 @@ static bool actor_contains(const char *text, const char *pattern)
     return tb_str_find(text, 0, TB_STR_END, pattern) != TB_STR_NOT_FOUND;
 }
 
-/* Runs Ruby that raises when what it checks is false. */
+/* Runs Ruby that raises when what it checks is false: Check.that(...). */
 static void actor_expect(tb_script *script, const char *check)
 {
     tb_script_result result = tb_script_eval(script, "(check)", check, tb_str_length(check));
@@ -247,11 +190,14 @@ TB_TEST(script_actor, classes_register_their_properties_as_types)
     TB_TEST_EXPECT_STRING(phase.name, ==, "phase");
     TB_TEST_EXPECT(tb_data_find_type(fixture.registry, "Enemy::Turret") != NULL);
 
-    actor_expect(fixture.script, "raise unless Ship.properties == [:speed, :lives, :name, :armed, "
-                                 ":mode, :heading, :tint, :hull]");
-    actor_expect(fixture.script, "raise unless Boss.properties.last == :phase");
-    actor_expect(fixture.script, "raise unless Ship.signals == [:destroyed, :hit]");
-    actor_expect(fixture.script, "raise unless Boss.signals == [:destroyed, :hit, :enraged]");
+    actor_expect(fixture.script, "Check.that(Ship.properties == [:speed, :lives, :name, :armed, "
+                                 ":mode, :heading, :tint, :hull], \"properties\")");
+    actor_expect(fixture.script, "Check.that(Boss.properties.last == :phase, \"inherited\")");
+    actor_expect(fixture.script, "Check.that(Ship.signals == [:destroyed, :hit], \"signals\")");
+    actor_expect(fixture.script,
+                 "Check.that(Boss.signals == [:destroyed, :hit, :enraged], \"inherited\")");
+    actor_expect(fixture.script, "Check.that(Rock.signals == [], \"none\")");
+    actor_expect(fixture.script, "Check.that(Plain.respond_to?(:signals) == false, \"plain\")");
     actor_stop(&fixture);
 }
 
@@ -265,45 +211,50 @@ TB_TEST(script_actor, malformed_declarations_raise)
         const char *class_name;
         const char *text;
     } cases[] = {
-        {"class A < Badger::Actor; property :Speed, :float; end", "ArgumentError", "a-z"},
-        {"class A < Badger::Actor; property :speed, :decimal; end", "ArgumentError",
+        {"class A < Badger::Actor\n  property(:Speed, :float)\nend", "ArgumentError", "a-z"},
+        {"class A < Badger::Actor\n  property(:speed, :decimal)\nend", "ArgumentError",
          "not a kind of property"},
-        {"class B < Badger::Actor; property :b, :int; property :b, :int; end", "ArgumentError",
-         "declared already"},
-        {"class A < Badger::Actor; property :a, :int, default: 1.5; end", "TypeError", "Integer"},
-        {"class A < Badger::Actor; property :a, :bool, default: 1; end", "TypeError",
+        {"class B < Badger::Actor\n  property(:b, :int)\n  property(:b, :int)\nend",
+         "ArgumentError", "declared already"},
+        {"class A < Badger::Actor\n  property(:a, :int, default: 1.5)\nend", "TypeError",
+         "Integer"},
+        {"class A < Badger::Actor\n  property(:a, :bool, default: 1)\nend", "TypeError",
          "true or false"},
-        {"class A < Badger::Actor; property :a, :float, default: 'x'; end", "TypeError",
+        {"class A < Badger::Actor\n  property(:a, :float, default: \"x\")\nend", "TypeError",
          "finite number"},
-        {"class A < Badger::Actor; property :a, :float, default: 1.0 / 0; end", "TypeError",
+        {"class A < Badger::Actor\n  property(:a, :float, default: 1.0 / 0)\nend", "TypeError",
          "finite number"},
-        {"class A < Badger::Actor; property :a, :string, default: 4; end", "TypeError", "String"},
-        {"class A < Badger::Actor; property :a, :vec2, default: [1]; end", "TypeError",
+        {"class A < Badger::Actor\n  property(:a, :string, default: 4)\nend", "TypeError",
+         "String"},
+        {"class A < Badger::Actor\n  property(:a, :vec2, default: [1])\nend", "TypeError",
          "Array of 2 numbers"},
-        {"class A < Badger::Actor; property :a, :vec2, default: [1, :x]; end", "TypeError",
+        {"class A < Badger::Actor\n  property(:a, :vec2, default: [1, :x])\nend", "TypeError",
          "finite number"},
-        {"class A < Badger::Actor; property :a, :enum; end", "ArgumentError", "needs its choices"},
-        {"class A < Badger::Actor; property :a, :enum, choices: []; end", "ArgumentError",
+        {"class A < Badger::Actor\n  property(:a, :enum)\nend", "ArgumentError",
+         "needs its choices"},
+        {"class A < Badger::Actor\n  property(:a, :enum, choices: [])\nend", "ArgumentError",
          "Array of 1 to 64"},
-        {"class A < Badger::Actor; property :a, :enum, choices: [1]; end", "TypeError", "a Symbol"},
-        {"class A < Badger::Actor; property :a, :enum, choices: [:x], default: :y; end",
+        {"class A < Badger::Actor\n  property(:a, :enum, choices: [1])\nend", "TypeError",
+         "a Symbol"},
+        {"class A < Badger::Actor\n  property(:a, :enum, choices: [:x], default: :y)\nend",
          "ArgumentError", "one of"},
-        {"class A < Badger::Actor; property :a, :int, choices: [:x]; end", "ArgumentError",
+        {"class A < Badger::Actor\n  property(:a, :int, choices: [:x])\nend", "ArgumentError",
          "no choices"},
-        {"class A < Badger::Actor; property :a, :string, min: 0; end", "ArgumentError", "no range"},
-        {"class A < Badger::Actor; property :a, :int, max: 'x'; end", "TypeError", "max"},
-        {"class A < Badger::Actor; property :a, :int, required: true; end", "ArgumentError",
+        {"class A < Badger::Actor\n  property(:a, :string, min: 0)\nend", "ArgumentError",
+         "no range"},
+        {"class A < Badger::Actor\n  property(:a, :int, max: \"x\")\nend", "TypeError", "max"},
+        {"class A < Badger::Actor\n  property(:a, :int, required: true)\nend", "ArgumentError",
          "cannot be required"},
-        {"class A < Badger::Actor; property :a, :string, required: 1; end", "TypeError",
+        {"class A < Badger::Actor\n  property(:a, :string, required: 1)\nend", "TypeError",
          "true or false"},
-        {"class A < Badger::Actor; property :a, :string, doc: 1; end", "TypeError", "doc"},
-        {"class A < Badger::Actor; property :a, :int, color: 1; end", "ArgumentError", "color"},
-        {"class A < Badger::Actor; property :a, :int, default: 5, min: 6; end", "ArgumentError",
+        {"class A < Badger::Actor\n  property(:a, :string, doc: 1)\nend", "TypeError", "doc"},
+        {"class A < Badger::Actor\n  property(:a, :int, color: 1)\nend", "ArgumentError", "color"},
+        {"class A < Badger::Actor\n  property(:a, :int, default: 5, min: 6)\nend", "ArgumentError",
          "registry refuses the property a"},
-        {"Badger::Actor.property :a, :int", "TypeError", "class of Badger::Actor"},
-        {"class A < Badger::Actor; signal 'a'; end", "ArgumentError", "named by a Symbol"},
+        {"Badger::Actor.property(:a, :int)", "TypeError", "class of Badger::Actor"},
+        {"class A < Badger::Actor\n  signal(\"a\")\nend", "ArgumentError", "named by a Symbol"},
         {"Class.new(Badger::Actor)", "ArgumentError", "needs a name"},
-        {"class Taken < Badger::Actor; end", "TypeError",
+        {"class Taken < Badger::Actor\nend", "TypeError",
          "registry refuses the class Taken: already registered"},
     };
     actor_fixture fixture = actor_start(true);
@@ -318,7 +269,7 @@ TB_TEST(script_actor, malformed_declarations_raise)
                            cases[index].text);
     }
     /* A declaration that raised declared nothing. */
-    actor_expect(fixture.script, "raise unless A.properties.empty?");
+    actor_expect(fixture.script, "Check.that(A.properties == [], \"nothing declared\")");
     actor_stop(&fixture);
 }
 
@@ -341,15 +292,17 @@ TB_TEST(script_actor, instances_take_the_values_of_their_component)
         actor_make(fixture.script, "Ship", "player", actor_properties(scene));
     tb_data_document_destroy(scene);
     TB_TEST_EXPECT(tb_script_instance_state(ship) == fixture.script);
-    actor_expect(fixture.script, "raise unless $made == [['player', 6.5]]");
+    actor_expect(fixture.script, "Check.that($made == [[\"player\", 6.5]], \"made\")");
     TB_TEST_REQUIRE_UINT(tb_script_instance_ready(ship), ==, TB_SCRIPT_OK);
-    TB_TEST_REQUIRE_UINT(tb_script_instance_exit(ship), ==, TB_SCRIPT_OK);
-    actor_expect(fixture.script, "raise unless $ship.lives == 3 && $ship.name == 'Comet'");
-    actor_expect(fixture.script, "raise unless $ship.armed == true && $ship.mode == :cruise");
-    actor_expect(fixture.script, "raise unless $ship.heading == [0.0, 1.0, 0.0]");
-    actor_expect(fixture.script, "raise unless $ship.tint == [1.0, 0.0, 0.0, 0.5]");
-    actor_expect(fixture.script, "raise unless $ship.hull == '/Game/ship.mesh'");
-    actor_expect(fixture.script, "$ship.speed = 2; raise unless $ship.speed == 2");
+    TB_TEST_REQUIRE_UINT(tb_script_instance_leave(ship), ==, TB_SCRIPT_OK);
+    actor_expect(fixture.script, "Check.that($ship.lives == 3, \"lives\")");
+    actor_expect(fixture.script, "Check.that($ship.name == \"Comet\", \"name\")");
+    actor_expect(fixture.script, "Check.that($ship.armed == true, \"armed\")");
+    actor_expect(fixture.script, "Check.that($ship.mode == :cruise, \"mode\")");
+    actor_expect(fixture.script, "Check.that($ship.heading == [0.0, 1.0, 0.0], \"heading\")");
+    actor_expect(fixture.script, "Check.that($ship.tint == [1.0, 0.0, 0.0, 0.5], \"tint\")");
+    actor_expect(fixture.script, "Check.that($ship.hull == \"/Game/ship.mesh\", \"hull\")");
+    actor_expect(fixture.script, "$ship.speed = 2\nCheck.that($ship.speed == 2, \"set\")");
     tb_script_instance_destroy(ship);
     actor_stop(&fixture);
 }
@@ -363,16 +316,21 @@ TB_TEST(script_actor, instances_without_values_take_the_defaults)
     {
         actor_fixture fixture = actor_start(with_registry == 1);
         tb_script_instance *first = actor_make(fixture.script, "Boss", NULL, NULL);
-        TB_TEST_REQUIRE_UINT(tb_script_instance_exit(first), ==, TB_SCRIPT_OK);
-        actor_expect(fixture.script, "$first = $ship; $first.name << '!'; $first.heading[0] = 5.0");
+        TB_TEST_REQUIRE_UINT(tb_script_instance_leave(first), ==, TB_SCRIPT_OK);
+        actor_expect(fixture.script,
+                     "$first = $ship\n$first.name.concat(\"!\")\n$first.heading[0] = 5.0");
         tb_script_instance *second = actor_make(fixture.script, "Boss", "b", NULL);
-        TB_TEST_REQUIRE_UINT(tb_script_instance_exit(second), ==, TB_SCRIPT_OK);
-        actor_expect(fixture.script, "raise unless $first.id == '' && $ship.id == 'b'");
-        actor_expect(fixture.script, "raise unless $ship.name == 'Swift' && $ship.speed == 12.0");
-        actor_expect(fixture.script, "raise unless $ship.heading == [0.0, 1.0, 0.0]");
-        actor_expect(fixture.script, "raise unless $ship.armed == false && $ship.mode == :attack");
-        actor_expect(fixture.script, "raise unless $ship.tint == [1.0, 1.0, 1.0, 1.0]");
-        actor_expect(fixture.script, "raise unless $ship.hull == '' && $ship.phase == 1");
+        TB_TEST_REQUIRE_UINT(tb_script_instance_leave(second), ==, TB_SCRIPT_OK);
+        actor_expect(fixture.script, "Check.that($first.id == \"\", \"no ID\")");
+        actor_expect(fixture.script, "Check.that($ship.id == \"b\", \"ID\")");
+        actor_expect(fixture.script, "Check.that($ship.name == \"Swift\", \"name\")");
+        actor_expect(fixture.script, "Check.that($ship.speed == 12.0, \"speed\")");
+        actor_expect(fixture.script, "Check.that($ship.heading == [0.0, 1.0, 0.0], \"heading\")");
+        actor_expect(fixture.script, "Check.that($ship.armed == false, \"armed\")");
+        actor_expect(fixture.script, "Check.that($ship.mode == :attack, \"mode\")");
+        actor_expect(fixture.script, "Check.that($ship.tint == [1.0, 1.0, 1.0, 1.0], \"tint\")");
+        actor_expect(fixture.script, "Check.that($ship.hull == \"\", \"hull\")");
+        actor_expect(fixture.script, "Check.that($ship.phase == 1, \"phase\")");
         /* C reads numbers back: a number, or an Array of them. */
         double numbers[4] = {0};
         TB_TEST_EXPECT(tb_script_instance_floats(second, "speed", numbers, 1));
@@ -430,7 +388,7 @@ TB_TEST(script_actor, instances_that_cannot_be_made_are_refused)
     /* The registry has no class Comet yet: its properties are kept as written. */
     tb_data_document *scene = actor_scene(
         fixture.registry, "{\"class\":\"Comet\",\"properties\":{\"tail\":\"long\"}}", TB_DATA_OK);
-    actor_expect(fixture.script, "class Comet < Badger::Actor; property :tail, :float; end");
+    TB_TEST_REQUIRE_UINT(tb_script_require(fixture.script, "comet"), ==, TB_SCRIPT_OK);
     config.class_name = "Comet";
     config.properties = actor_properties(scene);
     TB_TEST_EXPECT_UINT(tb_script_instance_create(fixture.script, &config, &instance), ==,
@@ -452,32 +410,63 @@ TB_TEST(script_actor, instances_that_cannot_be_made_are_refused)
  * Hooks.
  * ------------------------------------------------------------------------- */
 
-/* Each hook gets its arguments: seconds as a Float, an input's action as a
- * Symbol with its value true, a Float, or an Array of Floats. A hook a class
- * does not define is OK. */
+/* Each hook gets its arguments: seconds as a Float, and an input event whose
+ * action is a Symbol, its value true, a Float or an Array of Floats, and its
+ * phase a Symbol; consume! takes the event, and kept past its on_input the
+ * event refuses. A hook a class does not define is OK. */
 TB_TEST(script_actor, hooks_are_called_with_their_arguments)
 {
     actor_fixture fixture = actor_start(true);
     tb_script_instance *ship = actor_make(fixture.script, "Ship", "s", NULL);
+    TB_TEST_EXPECT_UINT(tb_script_instance_enter(ship), ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT_UINT(tb_script_instance_ready(ship), ==, TB_SCRIPT_OK);
-    TB_TEST_EXPECT_UINT(tb_script_instance_update(ship, 0.25), ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT_UINT(tb_script_instance_fixed_update(ship, 0.5), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_update(ship, 0.25), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_late_update(ship, 0.25), ==, TB_SCRIPT_OK);
     const double stick[2] = {0.5, -1.0};
-    TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, "fire", NULL, 0), ==, TB_SCRIPT_OK);
-    TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, "throttle", stick, 1), ==, TB_SCRIPT_OK);
-    TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, "move", stick, 2), ==, TB_SCRIPT_OK);
-    TB_TEST_EXPECT_UINT(tb_script_instance_exit(ship), ==, TB_SCRIPT_OK);
+    tb_scene_input_event fire = {"fire", TB_INPUT_EVENT_TRIGGERED, NULL, 0, false};
+    tb_scene_input_event throttle = {"throttle", TB_INPUT_EVENT_STARTED, stick, 1, false};
+    tb_scene_input_event move = {"move", TB_INPUT_EVENT_ONGOING, stick, 2, false};
+    tb_scene_input_event take = {"take", TB_INPUT_EVENT_COMPLETED, NULL, 0, false};
+    tb_scene_input_event cancel = {"cancel", TB_INPUT_EVENT_CANCELED, NULL, 0, false};
+    TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, &fire), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, &throttle), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, &move), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, &take), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, &cancel), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT(!fire.consumed && !move.consumed && !cancel.consumed);
+    TB_TEST_EXPECT(take.consumed);
+    TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "stale_event"), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_disabled(ship), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_enabled(ship), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_paused(ship), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_resumed(ship), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_leave(ship), ==, TB_SCRIPT_OK);
     actor_expect(fixture.script,
-                 "raise $calls.inspect unless $calls == [[:ready, 's'], [:update, 0.25], "
-                 "[:fixed_update, 0.5], [:on_input, :fire, true], [:on_input, :throttle, 0.5], "
-                 "[:on_input, :move, [0.5, -1.0]], [:exit, 's']]");
+                 "expected = [[:enter, \"s\"], [:ready, \"s\"], [:fixed_update, 0.5], "
+                 "[:update, 0.25], [:late_update, 0.25], [:on_input, :fire, true, :triggered], "
+                 "[:on_input, :throttle, 0.5, :started], "
+                 "[:on_input, :move, [0.5, -1.0], :ongoing], [:on_input, :take, true, :completed], "
+                 "[:on_input, :cancel, true, :canceled], [:on_disabled, \"s\"], "
+                 "[:on_enabled, \"s\"], [:on_paused, \"s\"], [:on_resumed, \"s\"], "
+                 "[:leave, \"s\"]]\n"
+                 "Check.that($calls == expected, $calls.inspect)");
+
+    /* A phase that is no one phase has none. */
+    tb_scene_input_event odd = {"odd", TB_INPUT_EVENT_STARTED | TB_INPUT_EVENT_COMPLETED, NULL, 0,
+                                false};
+    TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, &odd), ==, TB_SCRIPT_OK);
+    actor_expect(fixture.script, "Check.that($calls.last == [:on_input, :odd, true, nil], "
+                                 "$calls.last.inspect)");
 
     tb_script_instance *rock = actor_make(fixture.script, "Rock", "r", NULL);
+    TB_TEST_EXPECT_UINT(tb_script_instance_enter(rock), ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT_UINT(tb_script_instance_ready(rock), ==, TB_SCRIPT_OK);
-    TB_TEST_EXPECT_UINT(tb_script_instance_update(rock, 1.0), ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT_UINT(tb_script_instance_fixed_update(rock, 1.0), ==, TB_SCRIPT_OK);
-    TB_TEST_EXPECT_UINT(tb_script_instance_input(rock, "fire", NULL, 0), ==, TB_SCRIPT_OK);
-    TB_TEST_EXPECT_UINT(tb_script_instance_exit(rock), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_update(rock, 1.0), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_late_update(rock, 1.0), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_input(rock, &fire), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_instance_leave(rock), ==, TB_SCRIPT_OK);
     tb_script_instance_destroy(rock);
     tb_script_instance_destroy(ship);
     actor_stop(&fixture);
@@ -493,9 +482,9 @@ TB_TEST(script_actor, a_hook_that_raises_is_reported_and_the_instance_goes_on)
     const tb_script_error *error = tb_script_last_error(fixture.script);
     TB_TEST_EXPECT_STRING(error->class_name, ==, "RuntimeError");
     TB_TEST_EXPECT_STRING(error->message, ==, "jammed");
-    TB_TEST_EXPECT_STRING(error->file, ==, "classes.rb");
-    TB_TEST_EXPECT_INT(error->line, ==, 46);
-    TB_TEST_EXPECT(actor_contains(error->backtrace, "classes.rb:46:in update"));
+    TB_TEST_EXPECT_STRING(error->file, ==, "Game/scripts/enemy/turret.rb");
+    TB_TEST_EXPECT_INT(error->line, ==, 6);
+    TB_TEST_EXPECT(actor_contains(error->backtrace, "Game/scripts/enemy/turret.rb:6:in update"));
     TB_TEST_EXPECT_UINT(tb_script_instance_update(turret, 0.5), ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT_UINT(tb_script_last_error(fixture.script)->result, ==, TB_SCRIPT_OK);
     tb_script_instance_destroy(turret);
@@ -513,24 +502,11 @@ TB_TEST(script_actor, ruby_connects_and_emits_signals)
 {
     actor_fixture fixture = actor_start(true);
     tb_script_instance *boss = actor_make(fixture.script, "Boss", "boss", NULL);
-    TB_TEST_REQUIRE_UINT(tb_script_instance_exit(boss), ==, TB_SCRIPT_OK);
-    actor_expect(fixture.script,
-                 "$heard = []\n"
-                 "first = $ship.connect(:hit) { |damage, by| $heard << [:first, damage, by] }\n"
-                 "$ship.connect(:hit, ->(*arguments) { $heard << [:second, *arguments] })\n"
-                 "$ship.connect(:enraged) { $heard << :enraged }\n"
-                 "raise unless $ship.emit(:hit, 5, :laser).equal?($ship)\n"
-                 "raise unless $ship.disconnect(:hit, first) == true\n"
-                 "raise unless $ship.disconnect(:hit, first) == false\n"
-                 "raise unless $ship.disconnect(:destroyed, first) == false\n"
-                 "$ship.emit(:hit, 1)\n"
-                 "$ship.emit(:enraged)\n"
-                 "$ship.emit(:destroyed)\n"
-                 "raise $heard.inspect unless $heard == [[:first, 5, :laser], "
-                 "[:second, 5, :laser], [:second, 1], :enraged]");
+    TB_TEST_REQUIRE_UINT(tb_script_instance_leave(boss), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "signals"), ==, TB_SCRIPT_OK);
     actor_expect_raise(fixture.script, "$ship.emit(:landed)", "ArgumentError",
                        "Boss declares no signal :landed");
-    actor_expect_raise(fixture.script, "$ship.connect(:landed) {}", "ArgumentError",
+    actor_expect_raise(fixture.script, "$ship.connect(:landed) do\nend", "ArgumentError",
                        "declares no signal");
     actor_expect_raise(fixture.script, "$ship.disconnect(:landed, nil)", "ArgumentError",
                        "declares no signal");
@@ -570,15 +546,15 @@ TB_TEST(script_actor, c_connects_and_emits_signals)
 {
     actor_fixture fixture = actor_start(true);
     tb_script_instance *ship = actor_make(fixture.script, "Ship", "s", NULL);
-    TB_TEST_REQUIRE_UINT(tb_script_instance_exit(ship), ==, TB_SCRIPT_OK);
+    TB_TEST_REQUIRE_UINT(tb_script_instance_leave(ship), ==, TB_SCRIPT_OK);
     actor_heard heard = {0};
     actor_heard destroyed = {0};
-    actor_expect(fixture.script, "$order = []; $ship.connect(:hit) { $order << :ruby }");
+    actor_expect(fixture.script, "$order = []\n$ship.connect(:hit) do\n  $order.push(:ruby)\nend");
     TB_TEST_REQUIRE_UINT(tb_script_instance_connect(ship, "hit", actor_hear, &heard), ==,
                          TB_SCRIPT_OK);
     TB_TEST_REQUIRE_UINT(tb_script_instance_connect(ship, "destroyed", actor_hear, &destroyed), ==,
                          TB_SCRIPT_OK);
-    actor_expect(fixture.script, "$ship.connect(:hit) { $order << :after }");
+    actor_expect(fixture.script, "$ship.connect(:hit) do\n  $order.push(:after)\nend");
 
     TB_TEST_EXPECT_UINT(tb_script_instance_emit(ship, "hit"), ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT_INT(heard.count, ==, 1);
@@ -586,7 +562,7 @@ TB_TEST(script_actor, c_connects_and_emits_signals)
     TB_TEST_EXPECT_STRING(heard.signal, ==, "hit");
     actor_expect(fixture.script, "$ship.emit(:hit, 3)");
     TB_TEST_EXPECT_INT(heard.count, ==, 2);
-    actor_expect(fixture.script, "raise unless $order == [:ruby, :after, :ruby, :after]");
+    actor_expect(fixture.script, "Check.that($order == [:ruby, :after, :ruby, :after], \"order\")");
 
     heard.emit_again = "destroyed";
     TB_TEST_EXPECT_UINT(tb_script_instance_emit(ship, "hit"), ==, TB_SCRIPT_OK);
@@ -598,7 +574,8 @@ TB_TEST(script_actor, c_connects_and_emits_signals)
     TB_TEST_EXPECT_UINT(tb_script_instance_connect(ship, "landed", actor_hear, &heard), ==,
                         TB_SCRIPT_RAISED);
     TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->class_name, ==, "ArgumentError");
-    actor_expect(fixture.script, "$ship.connect(:destroyed) { raise 'boom' }");
+    actor_expect(fixture.script,
+                 "$ship.connect(:destroyed) do\n  raise(RuntimeError, \"boom\")\nend");
     TB_TEST_EXPECT_UINT(tb_script_instance_emit(ship, "destroyed"), ==, TB_SCRIPT_RAISED);
     TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->message, ==, "boom");
     TB_TEST_EXPECT_INT(destroyed.count, ==, 2);

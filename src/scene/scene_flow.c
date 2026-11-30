@@ -32,18 +32,38 @@ tb_scene_stack *tb_scene_stack_create(void)
     return tb_calloc(1, sizeof(tb_scene_stack));
 }
 
+static void tb_scene_stack_drop_all(tb_scene_stack *stack);
+
 void tb_scene_stack_destroy(tb_scene_stack *stack)
 {
     if (stack == NULL)
     {
         return;
     }
-    while (tb_scene_stack_pop(stack))
-    {
-        /* Each pop destroys the scene on top. */
-    }
+    tb_scene_stack_drop_all(stack);
     tb_free(stack->scenes);
     tb_free(stack);
+}
+
+/* Destroys every scene, top first, without resuming those under it: they
+ * are going too. */
+static void tb_scene_stack_drop_all(tb_scene_stack *stack)
+{
+    while (stack->count > 0)
+    {
+        stack->count--;
+        tb_scene_destroy(stack->scenes[stack->count]);
+        stack->scenes[stack->count] = NULL;
+    }
+}
+
+/* Pauses each scene an overlay covers, and resumes each it no longer does. */
+static void tb_scene_stack_cover(tb_scene_stack *stack)
+{
+    for (size_t index = 0; index < stack->count; index++)
+    {
+        tb_scene_set_paused(stack->scenes[index], tb_scene_stack_paused(stack, index));
+    }
 }
 
 void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)
@@ -56,15 +76,15 @@ void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)
     }
     stack->scenes[stack->count] = scene;
     stack->count++;
-    if (tb_scene_started(scene))
+    if (!tb_scene_started(scene))
     {
-        return;
+        for (size_t index = 0; index < stack->behavior_count; index++)
+        {
+            (void)tb_scene_add_behavior(scene, &stack->behaviors[index]);
+        }
+        tb_scene_start(scene);
     }
-    for (size_t index = 0; index < stack->behavior_count; index++)
-    {
-        (void)tb_scene_add_behavior(scene, &stack->behaviors[index]);
-    }
-    tb_scene_start(scene);
+    tb_scene_stack_cover(stack);
 }
 
 bool tb_scene_stack_pop(tb_scene_stack *stack)
@@ -77,16 +97,14 @@ bool tb_scene_stack_pop(tb_scene_stack *stack)
     stack->count--;
     tb_scene_destroy(stack->scenes[stack->count]);
     stack->scenes[stack->count] = NULL;
+    tb_scene_stack_cover(stack);
     return true;
 }
 
 void tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene)
 {
     TB_ASSERT(stack != NULL && scene != NULL);
-    while (tb_scene_stack_pop(stack))
-    {
-        /* Each pop destroys the scene on top. */
-    }
+    tb_scene_stack_drop_all(stack);
     tb_scene_stack_push(stack, scene);
 }
 
@@ -139,14 +157,30 @@ void tb_scene_stack_fixed_update(tb_scene_stack *stack, double seconds)
     }
 }
 
-void tb_scene_stack_input(tb_scene_stack *stack, const char *action, const double *values,
-                          size_t count)
+void tb_scene_stack_late_update(tb_scene_stack *stack, double seconds)
 {
     TB_ASSERT(stack != NULL);
-    if (stack->count > 0)
+    for (size_t index = 0; index < stack->count; index++)
     {
-        tb_scene_input(stack->scenes[stack->count - 1], action, values, count);
+        if (!tb_scene_stack_paused(stack, index))
+        {
+            tb_scene_late_update(stack->scenes[index], seconds);
+        }
     }
+}
+
+bool tb_scene_stack_input(tb_scene_stack *stack, tb_scene_input_event *event)
+{
+    TB_ASSERT(stack != NULL && event != NULL);
+    for (size_t above = stack->count; above > 0; above--)
+    {
+        if (!tb_scene_stack_paused(stack, above - 1) &&
+            tb_scene_input(stack->scenes[above - 1], event))
+        {
+            return true;
+        }
+    }
+    return event->consumed;
 }
 
 /* ---------------------------------------------------------------------------

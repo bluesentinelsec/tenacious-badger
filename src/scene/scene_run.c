@@ -16,8 +16,9 @@
 /* The calls a walk makes. */
 typedef enum tb_scene_call
 {
-    TB_SCENE_CALL_UPDATE,
     TB_SCENE_CALL_FIXED_UPDATE,
+    TB_SCENE_CALL_UPDATE,
+    TB_SCENE_CALL_LATE_UPDATE,
     TB_SCENE_CALL_INPUT
 } tb_scene_call;
 
@@ -25,9 +26,7 @@ typedef struct tb_scene_walk
 {
     tb_scene_call call;
     double seconds;
-    const char *action;
-    const double *values;
-    size_t count;
+    tb_scene_input_event *event;
 } tb_scene_walk;
 
 bool tb_scene_add_behavior(tb_scene *scene, const tb_scene_behavior *behavior)
@@ -159,6 +158,26 @@ static void tb_scene_attach_actor(tb_scene *scene, uint32_t index)
     scene->actors[index].attachment_count = scene->attachment_count - first;
 }
 
+/* Calls enter of every attachment of a subtree, top down. */
+static void tb_scene_enter_subtree(tb_scene *scene, uint32_t root)
+{
+    const uint32_t start = root == 0 ? scene->first : root;
+    for (uint32_t at = start; at != 0; at = tb_scene_next_down(scene, at, root))
+    {
+        const size_t first = scene->actors[at].first_attachment;
+        const size_t count = scene->actors[at].attachment_count;
+        for (size_t index = first; index < first + count; index++)
+        {
+            const tb_scene_attachment attachment = scene->attachments[index];
+            const tb_scene_behavior *const behavior = &scene->behaviors[attachment.behavior];
+            if (attachment.attached && behavior->enter != NULL)
+            {
+                behavior->enter(behavior->context, attachment.state);
+            }
+        }
+    }
+}
+
 /* Calls ready of every attachment of a subtree not ready yet, children first. */
 static void tb_scene_ready_subtree(tb_scene *scene, uint32_t root)
 {
@@ -245,6 +264,7 @@ void tb_scene_run_enter(tb_scene *scene, tb_actor root)
     {
         tb_scene_attach_actor(scene, at);
     }
+    tb_scene_enter_subtree(scene, root.index);
     if (walking)
     {
         /* Ready once the walk under way ends. */
@@ -264,10 +284,10 @@ void tb_scene_run_leave(tb_scene *scene, tb_actor root)
     {
         const tb_scene_attachment attachment = scene->attachments[index - 1];
         const tb_scene_behavior *const behavior = &scene->behaviors[attachment.behavior];
-        if (attachment.attached && behavior->exit != NULL &&
+        if (attachment.attached && behavior->leave != NULL &&
             tb_scene_under(scene, attachment.actor.index, root.index))
         {
-            behavior->exit(behavior->context, attachment.state);
+            behavior->leave(behavior->context, attachment.state);
         }
     }
     for (size_t index = scene->attachment_count; index > 0; index--)
@@ -353,41 +373,179 @@ static void tb_scene_call_all(tb_scene *scene, const tb_scene_walk *walk)
             continue;
         }
         const tb_scene_behavior *const behavior = &scene->behaviors[attachment.behavior];
-        if (walk->call == TB_SCENE_CALL_UPDATE && behavior->update != NULL)
-        {
-            behavior->update(behavior->context, attachment.state, walk->seconds);
-        }
-        else if (walk->call == TB_SCENE_CALL_FIXED_UPDATE && behavior->fixed_update != NULL)
+        if (walk->call == TB_SCENE_CALL_FIXED_UPDATE && behavior->fixed_update != NULL)
         {
             behavior->fixed_update(behavior->context, attachment.state, walk->seconds);
         }
+        else if (walk->call == TB_SCENE_CALL_UPDATE && behavior->update != NULL)
+        {
+            behavior->update(behavior->context, attachment.state, walk->seconds);
+        }
+        else if (walk->call == TB_SCENE_CALL_LATE_UPDATE && behavior->late_update != NULL)
+        {
+            behavior->late_update(behavior->context, attachment.state, walk->seconds);
+        }
         else if (walk->call == TB_SCENE_CALL_INPUT && behavior->input != NULL)
         {
-            behavior->input(behavior->context, attachment.state, walk->action, walk->values,
-                            walk->count);
+            behavior->input(behavior->context, attachment.state, walk->event);
+            if (walk->event->consumed)
+            {
+                break;
+            }
         }
     }
     scene->walking = false;
     tb_scene_settle(scene);
 }
 
-void tb_scene_update(tb_scene *scene, double seconds)
-{
-    const tb_scene_walk walk = {TB_SCENE_CALL_UPDATE, seconds, NULL, NULL, 0};
-    tb_scene_call_all(scene, &walk);
-}
-
 void tb_scene_fixed_update(tb_scene *scene, double seconds)
 {
-    const tb_scene_walk walk = {TB_SCENE_CALL_FIXED_UPDATE, seconds, NULL, NULL, 0};
+    const tb_scene_walk walk = {TB_SCENE_CALL_FIXED_UPDATE, seconds, NULL};
     tb_scene_call_all(scene, &walk);
 }
 
-void tb_scene_input(tb_scene *scene, const char *action, const double *values, size_t count)
+void tb_scene_update(tb_scene *scene, double seconds)
 {
-    TB_ASSERT(action != NULL && (values != NULL || count == 0));
-    const tb_scene_walk walk = {TB_SCENE_CALL_INPUT, 0.0, action, values, count};
+    const tb_scene_walk walk = {TB_SCENE_CALL_UPDATE, seconds, NULL};
     tb_scene_call_all(scene, &walk);
+}
+
+void tb_scene_late_update(tb_scene *scene, double seconds)
+{
+    const tb_scene_walk walk = {TB_SCENE_CALL_LATE_UPDATE, seconds, NULL};
+    tb_scene_call_all(scene, &walk);
+}
+
+bool tb_scene_input(tb_scene *scene, tb_scene_input_event *event)
+{
+    TB_ASSERT(event != NULL && event->action != NULL);
+    TB_ASSERT(event->values != NULL || event->count == 0);
+    if (event->consumed)
+    {
+        return true;
+    }
+    const tb_scene_walk walk = {TB_SCENE_CALL_INPUT, 0.0, event};
+    tb_scene_call_all(scene, &walk);
+    return event->consumed;
+}
+
+/* ---------------------------------------------------------------------------
+ * Enabling and pausing.
+ * ------------------------------------------------------------------------- */
+
+/* What an actor or its scene is told. */
+typedef enum tb_scene_notice
+{
+    TB_SCENE_NOTICE_ENABLED,
+    TB_SCENE_NOTICE_DISABLED,
+    TB_SCENE_NOTICE_PAUSED,
+    TB_SCENE_NOTICE_RESUMED
+} tb_scene_notice;
+
+static tb_scene_hook_function *tb_scene_notice_hook(const tb_scene_behavior *behavior,
+                                                    tb_scene_notice notice)
+{
+    switch (notice)
+    {
+    case TB_SCENE_NOTICE_ENABLED:
+        return behavior->enabled;
+    case TB_SCENE_NOTICE_DISABLED:
+        return behavior->disabled;
+    case TB_SCENE_NOTICE_PAUSED:
+        return behavior->paused;
+    case TB_SCENE_NOTICE_RESUMED:
+        return behavior->resumed;
+    }
+    return NULL;
+}
+
+/* Tells each attachment that is ready, and chosen when `chosen` is not NULL,
+ * in the order they entered or its reverse. */
+static void tb_scene_tell(tb_scene *scene, tb_scene_notice notice, const bool *chosen, bool reverse)
+{
+    const bool walking = scene->walking;
+    const size_t count = scene->attachment_count;
+    scene->walking = true;
+    for (size_t step = 0; step < count; step++)
+    {
+        const size_t index = reverse ? count - 1 - step : step;
+        const tb_scene_attachment attachment = scene->attachments[index];
+        if (!attachment.attached || !attachment.ready || (chosen != NULL && !chosen[index]))
+        {
+            continue;
+        }
+        const tb_scene_behavior *const behavior = &scene->behaviors[attachment.behavior];
+        tb_scene_hook_function *const hook = tb_scene_notice_hook(behavior, notice);
+        if (hook != NULL)
+        {
+            hook(behavior->context, attachment.state);
+        }
+    }
+    scene->walking = walking;
+    if (!walking)
+    {
+        tb_scene_settle(scene);
+    }
+}
+
+void tb_actor_set_enabled(tb_scene *scene, tb_actor actor, bool enabled)
+{
+    TB_ASSERT(scene != NULL && tb_scene_alive(scene, actor));
+    tb_data_node *const node = scene->actors[actor.index].node;
+    if (!scene->started || scene->attachment_count == 0)
+    {
+        tb_data_set_bool(tb_data_put(node, "enabled"), enabled);
+        return;
+    }
+    /* Which attachments' actors change, under the one set. */
+    const size_t count = scene->attachment_count;
+    bool *const changed = tb_calloc(count, sizeof(bool));
+    for (size_t index = 0; index < count; index++)
+    {
+        const tb_scene_attachment *const attachment = &scene->attachments[index];
+        changed[index] = attachment->attached &&
+                         tb_scene_under(scene, attachment->actor.index, actor.index) &&
+                         tb_actor_enabled(scene, attachment->actor);
+    }
+    tb_data_set_bool(tb_data_put(node, "enabled"), enabled);
+    bool any = false;
+    for (size_t index = 0; index < count; index++)
+    {
+        const tb_scene_attachment *const attachment = &scene->attachments[index];
+        const bool under =
+            attachment->attached && tb_scene_under(scene, attachment->actor.index, actor.index);
+        const bool now = under && tb_actor_enabled(scene, attachment->actor);
+        changed[index] = under && changed[index] != now;
+        any = any || changed[index];
+    }
+    if (any)
+    {
+        /* Disabled children first; enabled top down. */
+        tb_scene_tell(scene, enabled ? TB_SCENE_NOTICE_ENABLED : TB_SCENE_NOTICE_DISABLED, changed,
+                      !enabled);
+    }
+    tb_free(changed);
+}
+
+void tb_scene_set_paused(tb_scene *scene, bool paused)
+{
+    TB_ASSERT(scene != NULL);
+    if (scene->paused == paused)
+    {
+        return;
+    }
+    scene->paused = paused;
+    if (scene->started)
+    {
+        tb_scene_tell(scene, paused ? TB_SCENE_NOTICE_PAUSED : TB_SCENE_NOTICE_RESUMED, NULL,
+                      false);
+    }
+}
+
+bool tb_scene_paused(const tb_scene *scene)
+{
+    TB_ASSERT(scene != NULL);
+    return scene->paused;
 }
 
 void tb_scene_stop(tb_scene *scene)
@@ -398,7 +556,7 @@ void tb_scene_stop(tb_scene *scene)
         return;
     }
     tb_scene_run_leave(scene, TB_ACTOR_NONE);
-    /* What the exits queued has nothing left to run on. */
+    /* What the leaves queued has nothing left to run on. */
     scene->removal_count = 0;
     scene->spawned_count = 0;
     scene->attachment_count = 0;

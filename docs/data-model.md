@@ -1261,29 +1261,37 @@ the calls of each actor's lifecycle, after Godot's:
 
 | Call | When | Order |
 | --- | --- | --- |
-| `attach` | The actor enters: the scene starts, or the actor is spawned | Top down: a parent before its children, siblings in order |
+| `attach`, then `enter` | The actor enters: the scene starts, or the actor is spawned | Top down: a parent before its children, siblings in order |
 | `ready` | The actor and every actor under it have entered | Children first: an actor after those under it |
-| `update`, `fixed_update`, `input` | `tb_scene_update()` each frame, `tb_scene_fixed_update()` each tick, `tb_scene_input()` | The order they entered; actors not enabled are skipped |
-| `exit`, then `detach` | The actor is removed, or the scene stops or is destroyed | The reverse of the order they entered |
+| `fixed_update`, `update`, `late_update` | `tb_scene_fixed_update()` each tick; `tb_scene_update()`, then `tb_scene_late_update()`, each frame | The order they entered; actors not enabled are skipped |
+| `input` | `tb_scene_input()` with a `tb_scene_input_event` | The order they entered, until one sets the event's `consumed` |
+| `enabled`, `disabled` | `tb_actor_set_enabled()` changes whether the actor is enabled | `enabled` top down; `disabled` children first |
+| `paused`, `resumed` | `tb_scene_set_paused()`; the stack's overlays | The order they entered |
+| `leave`, then `detach` | The actor is removed, or the scene stops or is destroyed | The reverse of the order they entered |
 
 ```c
 tb_scene_behavior scripts = {0};
 tb_script_scene_behavior(script, &scripts); /* badger/script.h: script components */
 tb_scene_stack_add_behavior(stack, &scripts);
 tb_scene_stack_replace(stack, title);       /* starts it */
+tb_scene_stack_input(stack, &event);        /* each input event, top down */
 tb_scene_stack_fixed_update(stack, tick);   /* each tick */
 tb_scene_stack_update(stack, frame);        /* each frame */
+tb_scene_stack_late_update(stack, frame);   /* and after it */
 ```
 
 `attach` gives back the component's state, which every other call is
 given and `tb_actor_behavior_state()` finds by the component's key; one it
 refuses gets no calls. A scene runs at most 16 behaviors. The stack adds
-its behaviors to each scene it is given and starts it; it updates the
-scenes that are not paused, gives input to the top one only, as an overlay
-takes it, and stops a scene it takes off.
+its behaviors to each scene it is given and starts it; it pauses the scenes
+an overlay covers, and resumes them when it goes; it updates the scenes that
+are not paused, gives an input event to them from the top down until one
+consumes it, and stops a scene it takes off. The script lifecycle's whole
+contract, a frame's order included, is in [scripting](scripting.md#the-lifecycle).
 
-**Changes while it runs.** `tb_scene_remove()` on a scene that runs exits
-and detaches what runs on the actors removed, the actors under it first.
+**Changes while it runs.** `tb_scene_remove()` on a scene that runs calls
+`leave` and detaches what runs on the actors removed, the actors under it
+first.
 `tb_scene_spawn()` places a scene under an actor as an instance does, a new
 actor of the ID it is given with the placed scene's actors as its children,
 and starts it. A hook may do either: what it does waits until the walk that
@@ -1324,7 +1332,7 @@ stack with it, under the fade.
 | `data_schema` | Schemas parse as JSON, are the same each time, and describe every type |
 | `project_boot` | A project read from its directory; its flow's start; one that cannot be read, and why; its content mounted, and a package not there; its settings under the player's, by build; settings it cannot set; an export's check of every scene it reaches |
 | `scene_graph` | A scene's actors in order, by path, with tags, components and `enabled`; an instance placed with its overrides; overrides of nothing; a base extended; cycles and missing scenes; actors removed and their handles stale; the stack and its overlays; a flow on events and timeouts |
-| `scene_run` | Behaviors attached top down, ready children first, updated in order and only while enabled, exited and detached in reverse; refused components; removals and spawns from hooks that wait for the walk; spawning prefabs, and the IDs and scenes refused; the stack starting its scenes, pausing what an overlay covers, and giving input to the top |
+| `scene_run` | Behaviors attached and entered top down, ready children first, updated and late-updated in order and only while enabled, left and detached in reverse; actors enabled and disabled, scenes paused and resumed; input events stopping where they are consumed, top scene first; refused components; removals and spawns from hooks that wait for the walk; spawning prefabs, and the IDs and scenes refused; the stack starting its scenes and pausing what an overlay covers |
 | `script_scene` | A scene's script components run as instances of their classes, with their checked properties, in the lifecycle's order; an instance that cannot be made and a hook that raises logged with their actor, and the rest run on |
 | `data_tool.*` | `badger-data` checks a scene, finds the tree's example and Burrow's files in their full form, reports every error of a damaged one and where, finds Burrow ready to export, refuses a relative project directory, and writes the schemas |
 
