@@ -33,22 +33,30 @@ typedef struct demo_host_options
     size_t entry_count;
     const char *const *categories; /* The top-level categories, in order. */
     size_t category_count;
-    const char *start;    /* A demo to play at once, by name; NULL for home. */
+    const char *start; /* A demo to play at once, by name; NULL for home. */
+    /* Play `start` at once, with no home screen before it and no fade, and
+     * exit when it ends: a scene run by itself, as a test or a card's
+     * capture runs it. */
+    bool direct;
     const char *navigate; /* A test's actions, one a frame, as demo_input_named() names. */
     /* With developer.frame_count, save the last frame as this PNG file;
      * NULL for none. */
     const char *capture;
-    bool developer; /* Read the content from the source tree, and watch it. */
-    bool software;  /* Ask for a software adapter. */
-    bool audio;     /* Open the audio device when a scene asks. */
-    bool trace;     /* Write each screen and choice to standard output. */
+    bool developer;     /* Read the content from the source tree, and watch it. */
+    bool software;      /* Ask for a software adapter. */
+    bool validation;    /* Turn on the graphics API's validation. */
+    bool audio;         /* Open the audio device when a scene asks. */
+    bool trace;         /* Write each screen and choice to standard output. */
+    demo_launch launch; /* What the command line asked of the demos. */
 } demo_host_options;
 
 /* Add the `demo` family and its settings to a registry. */
 void demo_host_add_settings(tb_settings *settings, demo_host_settings *host);
 
 /* Run until the player exits, or developer.frame_count frames have run.
- * Returns the process's exit status. */
+ * Returns the process's exit status: a failure too when a scene run
+ * `direct` could not be shown. With `capture`, the last frame is saved as a
+ * BMP file when its name ends in .bmp, and as a PNG file otherwise. */
 int demo_host_run(const demo_host_options *options);
 
 #endif

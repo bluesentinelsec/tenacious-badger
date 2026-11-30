@@ -1004,8 +1004,8 @@ watch ends when its widget is destroyed other than by a reload, or with
 `tb_gui_unwatch`.
 
 Watching is for development: a game turns it on in its development builds,
-and a shipped game, whose files are in packages, does not. The sandbox's
-`gui` scene builds a panel from `tools/sandbox/resources/gui/panel.json`
+and a shipped game, whose files are in packages, does not. badger-demo's
+`gui` demo builds a panel from `demo/scenes/gui/resources/panel.json`
 and watches it.
 
 ## Styles

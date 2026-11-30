@@ -691,6 +691,15 @@ TB_API bool tb_data_rename(tb_data_node *node, const char *from, const char *to)
  */
 TB_API void tb_data_move(tb_data_node *from, tb_data_node *to);
 
+/**
+ * @brief Make a node a copy of another, and of everything inside it, as a
+ * scene's instance copies the actors of the scene it places.
+ * @param node Required; its old value is released with its document.
+ * @param source Required; of any document, and not inside `node`. Check the
+ * document again (tb_data_check_document()) to describe what was copied.
+ */
+TB_API void tb_data_set_copy(tb_data_node *node, const tb_data_node *source);
+
 /* -------------------------------------------------------------------------
  * Checks, for types' check functions and migrations.
  * ------------------------------------------------------------------------- */
