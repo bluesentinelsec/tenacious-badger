@@ -11,4 +11,9 @@
  * tb_vcs_registry to use in place of the built-in backends. */
 int tb_host_command_new(const tb_command_call *call);
 
+/* `NAME run [ARGUMENTS]... [-- ARGUMENTS...]`: the tool project in the
+ * current directory run (badger/tool.h) with its program's arguments; its
+ * exit code is the command's. */
+int tb_host_command_run(const tb_command_call *call);
+
 #endif

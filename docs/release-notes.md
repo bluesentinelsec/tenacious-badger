@@ -458,3 +458,10 @@ becomes `Weather-Report`) and checks identifiers and module paths,
 SPDX licenses and suggests the nearest. Project files are now version 2:
 `kind` is `type`, a game is an `app`, and version 1 files migrate. `badger`
 takes `-C DIR`, `--quiet`, `--verbose` and `--color` before any command.
+
+`badger run` runs the tool project in the current directory, as `go run .`
+and `cargo run --` do: its manifest and layout checked first, only the
+features it declares granted, and `main(args)` called with everything after
+`--`. Its standard streams are badger's, and its exit code is badger's;
+`badger -C DIR run` runs one elsewhere. See [the badger command
+line](badger.md#badger-run).

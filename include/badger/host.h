@@ -408,6 +408,8 @@ typedef struct tb_host_program
  * - `demos`: list the scenes.
  * - `new`, and `init`, the same command: create a project
  *   (badger/project_new.h), as docs/badger-new.md specifies.
+ * - `run`: run the tool project in the current directory (badger/tool.h),
+ *   everything after `--` its program's arguments, and exit with its code.
  * - `help` and `version`, and the program's own `commands`.
  *
  * Its own options, before any command, are `-C DIR`, `--quiet`,

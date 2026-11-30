@@ -396,6 +396,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     host/host_director_test.c
     host/host_kit_test.c
     host/host_new_test.c
+    host/host_run_test.c
     host/host_rows_test.c
     host/host_shell_test.c
     jobs/deque_test.c
@@ -750,6 +751,11 @@ if(TARGET badger_studio)
     add_test(NAME studio.new_makes_a_tool_project
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_new_test.py"
             "$<TARGET_FILE:badger_studio>" "${PROJECT_SOURCE_DIR}")
+    # badger run: tool projects run with their arguments, their exit codes,
+    # their streams, and what cannot run.
+    add_test(NAME studio.run_runs_a_tool_project
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_run_test.py"
+            "$<TARGET_FILE:badger_studio>")
     add_test(NAME studio.writes_its_output_to_a_log_file
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/log_file_test.py"
             "$<TARGET_FILE:badger_studio>" "shapes" demos)

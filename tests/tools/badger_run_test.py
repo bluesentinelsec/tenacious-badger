@@ -1,0 +1,122 @@
+"""Run tool projects with `badger run`, as `go run .` and `cargo run --` run theirs.
+
+    python badger_run_test.py <badger>
+
+Each fixture is a project `badger new` makes, its src/main.rb replaced. The
+program's arguments are what follows `--` (and those before it that are not
+badger's), exactly; its exit code is badger's; its standard input, output
+and error are badger's own; a project elsewhere runs with -C; and a
+missing main, a feature it does not declare and a directory with no
+project are diagnostics that exit 1.
+"""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+badger = sys.argv[1]
+
+
+def run(directory, *arguments, input_text=None):
+    result = subprocess.run([badger, *arguments], cwd=directory, capture_output=True,
+                            input=None if input_text is None else input_text.encode('utf-8'),
+                            stdin=subprocess.DEVNULL if input_text is None else None,
+                            timeout=120)
+    out = result.stdout.decode('utf-8').replace('\r\n', '\n')
+    err = result.stderr.decode('utf-8').replace('\r\n', '\n')
+    return result.returncode, out, err
+
+
+def expect(condition, message, output=''):
+    if not condition:
+        raise AssertionError(f'{message}\n--- output:\n{output}')
+
+
+def make_tool(root, name, main_rb, features=None):
+    status, out, err = run(root, 'new', '--name', name, '--vcs', 'none', '--yes')
+    expect(status == 0, f'making {name}: status {status}', out + err)
+    project = root / name
+    (project / 'src' / 'main.rb').write_text(main_rb, encoding='utf-8')
+    if features is not None:
+        manifest_path = project / 'project.json'
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        manifest['features'] = features
+        manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+    return project
+
+
+ECHO = '''def main(args)
+  args.each do |argument|
+    puts("[#{argument}]")
+  end
+  STDERR.puts("to the error stream")
+  if args.length > 0
+    if args[0] == "fail"
+      exit(7)
+    end
+  end
+end
+'''
+
+READ = '''def main(args)
+  line = gets
+  puts("read #{line}")
+end
+'''
+
+RAISE = '''def main(args)
+  raise ArgumentError, "it went wrong"
+end
+'''
+
+NO_MAIN = '''def helper(args)
+  return args
+end
+'''
+
+with tempfile.TemporaryDirectory(prefix='tb-badger-run-') as temporary:
+    root = Path(temporary)
+    echo = make_tool(root, 'Echo', ECHO)
+
+    # Everything after -- is the program's, exactly; and its streams are badger's.
+    status, out, err = run(echo, 'run', '--', 'Seattle', 'two words', '--flag', '-x', '')
+    expect(status == 0, f'echo: status {status}', out + err)
+    expect(out == '[Seattle]\n[two words]\n[--flag]\n[-x]\n[]\n', 'the arguments', out)
+    expect('to the error stream' in err, 'standard error is badger\'s', err)
+
+    # Arguments before -- that are not badger's are the program's too.
+    status, out, err = run(echo, 'run', 'a', 'b', '--', 'c')
+    expect(status == 0 and out == '[a]\n[b]\n[c]\n', 'arguments on both sides of --', out + err)
+
+    # The program's exit code is badger's.
+    status, out, err = run(echo, 'run', '--', 'fail')
+    expect(status == 7, f'exit(7): status {status}', out + err)
+
+    # -C runs a project elsewhere.
+    status, out, err = run(root, '-C', 'Echo', 'run', '--', 'elsewhere')
+    expect(status == 0 and out.startswith('[elsewhere]\n'), '-C', out + err)
+
+    # Standard input is badger's.
+    reader = make_tool(root, 'Reader', READ)
+    status, out, err = run(reader, 'run', input_text='hello\n')
+    expect(status == 0 and out == 'read hello\n', 'standard input', out + err)
+
+    # What cannot run is a diagnostic, and exits 1.
+    raising = make_tool(root, 'Raiser', RAISE)
+    status, out, err = run(raising, 'run')
+    expect(status == 1 and 'it went wrong' in err, 'an exception main does not rescue',
+           out + err)
+    missing = make_tool(root, 'Missing', NO_MAIN)
+    status, out, err = run(missing, 'run')
+    expect(status == 1 and 'main' in err, 'a missing main', out + err)
+    undeclared = make_tool(root, 'Undeclared', ECHO, features=[])
+    status, out, err = run(undeclared, 'run', '--', 'x')
+    expect(status == 1 and 'console' in err, 'a feature it does not declare', out + err)
+    status, out, err = run(root, 'run')
+    expect(status == 1 and err != '', 'a directory with no project', out + err)
+
+    # badger's own wrong command line is a usage error, 2.
+    status, out, err = run(echo, 'run', '--frobnicate')
+    expect(status == 2 and "unknown option '--frobnicate'" in err, 'a wrong option', out + err)
+print('badger run ran tool projects with their arguments, exit codes and streams.')
