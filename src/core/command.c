@@ -332,6 +332,38 @@ void tb_command_registry_destroy(tb_command_registry *registry)
     tb_free(registry);
 }
 
+tb_cli_option tb_command_args_option(const char *const **arguments, size_t *count)
+{
+    const tb_cli_option option = {
+        .long_name = TB_COMMAND_ARGS,
+        .rest = arguments,
+        .count = count,
+        .help = "Pass everything after it to the program, word for word, flags and -- "
+                "included, as gdb's --args does."};
+
+    TB_ASSERT(arguments != NULL && count != NULL);
+    return option;
+}
+
+bool tb_command_check_args(const tb_command_call *call)
+{
+    TB_ASSERT(call != NULL);
+    for (size_t index = 1; index < call->count; index++)
+    {
+        const char *const argument = call->arguments[index];
+        if (tb_str_equal(argument, "--" TB_COMMAND_ARGS))
+        {
+            return true;
+        }
+        if (tb_str_equal(argument, "--") || argument[0] != '-' || argument[1] == '\0')
+        {
+            tb_command_error(call, "use --%s to pass arguments to the program", TB_COMMAND_ARGS);
+            return false;
+        }
+    }
+    return true;
+}
+
 const char *tb_command_result_name(tb_command_result result)
 {
     switch (result)

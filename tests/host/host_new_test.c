@@ -249,7 +249,7 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
                         "  To make the same project without questions:\n"
                         "    badger new --name \"Weather Report\" --description \"Prints "
                         "today's forecast for a city\" --yes\n"));
-    TB_TEST_EXPECT(said(&result.output, "Next:\n  cd Weather-Report\n  badger run -- Seattle"));
+    TB_TEST_EXPECT(said(&result.output, "Next:\n  cd Weather-Report\n  badger run --args Seattle"));
     TB_TEST_EXPECT_UINT(result.error.length, ==, 0);
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/project.json"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/main.rb"));

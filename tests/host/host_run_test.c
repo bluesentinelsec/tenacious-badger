@@ -1,6 +1,6 @@
 /* `badger run` in process: a tool project in the current directory run with
- * the arguments after `--`, and before it, its exit code the command's; and
- * badger's own wrong command line a usage error. The program writes to the
+ * the arguments after `--args`, its exit code the command's; and anything
+ * before `--args` that is not badger's own a usage error. The program writes to the
  * process's streams, which tests/tools/badger_run_test.py reads. */
 #include "host/host_commands.h"
 
@@ -99,11 +99,12 @@ static int run_counter(const char *const *arguments, size_t count)
     return status;
 }
 
-TB_TEST(host_command_run, the_arguments_after_the_separator_are_the_program_s)
+TB_TEST(host_command_run, the_words_after_args_are_the_program_s)
 {
-    static const char *const none[] = {"--"};
-    static const char *const three[] = {"--", "a", "--b", "-c"};
-    static const char *const ten[] = {"--", "ten", "x"};
+    /* Flags, -- and --args itself, after --args, are the program's. */
+    static const char *const none[] = {"--args"};
+    static const char *const three[] = {"--args", "a", "--b", "--"};
+    static const char *const ten[] = {"--args", "ten", "--args"};
 
     TB_TEST_EXPECT_INT(run_counter(NULL, 0), ==, 0);
     TB_TEST_EXPECT_INT(run_counter(none, TB_TEST_COUNT_OF(none)), ==, 0);
@@ -111,18 +112,16 @@ TB_TEST(host_command_run, the_arguments_after_the_separator_are_the_program_s)
     TB_TEST_EXPECT_INT(run_counter(ten, TB_TEST_COUNT_OF(ten)), ==, 12);
 }
 
-TB_TEST(host_command_run, arguments_before_the_separator_come_first)
+TB_TEST(host_command_run, anything_before_args_that_is_not_badger_s_is_a_usage_error)
 {
-    static const char *const both[] = {"ten", "--", "y"};
-    static const char *const leading[] = {"a", "b"};
+    /* A word, --, and an option run has not. */
+    static const char *const word[] = {"a", "b"};
+    static const char *const dashes[] = {"--", "a"};
+    static const char *const late[] = {"a", "--args", "b"};
+    static const char *const wrong[] = {"--frobnicate", "--args", "a"};
 
-    TB_TEST_EXPECT_INT(run_counter(both, TB_TEST_COUNT_OF(both)), ==, 12);
-    TB_TEST_EXPECT_INT(run_counter(leading, TB_TEST_COUNT_OF(leading)), ==, 2);
-}
-
-TB_TEST(host_command_run, a_wrong_command_line_of_badger_s_is_a_usage_error)
-{
-    static const char *const wrong[] = {"--frobnicate", "--", "a"};
-
+    TB_TEST_EXPECT_INT(run_counter(word, TB_TEST_COUNT_OF(word)), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_INT(run_counter(dashes, TB_TEST_COUNT_OF(dashes)), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_INT(run_counter(late, TB_TEST_COUNT_OF(late)), ==, TB_CLI_EXIT_USAGE);
     TB_TEST_EXPECT_INT(run_counter(wrong, TB_TEST_COUNT_OF(wrong)), ==, TB_CLI_EXIT_USAGE);
 }

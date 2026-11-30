@@ -17,7 +17,7 @@ badger --log-file out.log demos # any command's output in a file
 badger new                      # a new tool project, asking for what it needs
 badger new --name "Weather Report" --yes   # the same, asking nothing
 badger -C tools init --directory weather   # init is new; -C runs it in tools/
-badger run -- Seattle           # run the tool project here, main(args) given ["Seattle"]
+badger run --args Seattle       # run the tool project here, main(args) given ["Seattle"]
 badger -C tools/weather run     # run one elsewhere
 ```
 
@@ -28,7 +28,7 @@ badger -C tools/weather run     # run one elsewhere
 | `studio` | Opens the studio. Its options are in [the studio](demo.md). |
 | `demos` | Lists every demo: its name, its category and its title. |
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
-| `run [ARGUMENTS]... [-- ARGUMENTS...]` | Runs the tool project in the current directory: [badger run](#badger-run). |
+| `run [--args ARGUMENTS...]` | Runs the tool project in the current directory: [badger run](#badger-run). |
 | `help [COMMAND]` | Explains the program and lists its commands, or explains one command. |
 | `version` | Writes `badger` and its version. |
 
@@ -122,14 +122,29 @@ and `cargo run --` run theirs. It is the front end of `tb_tool_run()`
   that calls on a feature it did not declare meets `Badger::FeatureMissing`,
   as its shipped build would.
 - **The program's arguments** are its `main(args)` and `ARGV`: everything
-  after `--`, as in gdb's `run`, after any before `--` that are not
-  badger's own. `badger run -- --verbose Seattle` gives `main` both.
+  after `--args`, word for word, as gdb's `--args` gives them, and nothing
+  else ([below](#a-programs-arguments---args)). `badger run --args
+  --verbose Seattle` gives `main` both; `badger run Seattle` and
+  `badger run -- Seattle` are usage errors that say to use `--args`.
 - **Its streams and its exit code are badger's.** Its standard input,
   output and error are badger's own, and badger exits with its code: 0
   when `main` returns, what `exit(code)` gives, and 1 for an exception it
   did not rescue, written with its backtrace.
 - **`-C DIR`**, badger's own option, runs a project elsewhere:
   `badger -C tools/weather run`.
+
+## A program's arguments: `--args`
+
+A command that runs a program (`badger run` now; `badger test` and
+`badger debug` later) takes the program's arguments after `--args`, as gdb
+does, and nowhere else. Every word after it is the program's, word for
+word, flags and `--` included; `--args` last gives none. A word or a `--`
+before it is a usage error that says to use `--args`:
+`badger run: error: use --args to pass arguments to the program`.
+
+`badger/command.h` makes this one rule for every such command:
+`tb_command_args_option()` declares `--args` (badger/cli.h's terminator,
+`rest`), and `tb_command_check_args()` refuses what comes before it.
 
 ## Exit codes
 
@@ -196,10 +211,11 @@ application adds its own through `tb_host_program::commands`.
 | Exit codes 0, 1 and 2 | Go |
 | An unknown command names the nearest | Cargo and git |
 | `badger -C DIR` | Go, git and Cargo |
-| `run`, the program's arguments after `--`, its exit code badger's | `go run .`, `cargo run --`, and gdb's `run` |
+| `run`, its exit code badger's | `go run .`, `cargo run` |
 | `new` makes `0.1.0`, `--vcs git` by default but none inside a repository, `init` | Cargo |
 | A module path as the project's identity; Windows device names refused | Go |
 | Questions with defaults at a terminal, `--yes` | npm |
+| A program's arguments after `--args`, and only there | gdb |
 
 `badger` with no command opening the studio is our own: `go` and `cargo`
 have nothing to open.

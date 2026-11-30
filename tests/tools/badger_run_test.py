@@ -1,10 +1,11 @@
-"""Run tool projects with `badger run`, as `go run .` and `cargo run --` run theirs.
+"""Run tool projects with `badger run`, as `go run .` and `cargo run` run theirs.
 
     python badger_run_test.py <badger>
 
 Each fixture is a project `badger new` makes, its src/main.rb replaced. The
-program's arguments are what follows `--` (and those before it that are not
-badger's), exactly; its exit code is badger's; its standard input, output
+program's arguments are what follows `--args`, word for word, and nothing
+else: a word or `--` before it is a usage error that names `--args`. Its
+exit code is badger's; its standard input, output
 and error are badger's own; a project elsewhere runs with -C; and a
 missing main, a feature it does not declare and a directory with no
 project are diagnostics that exit 1.
@@ -79,22 +80,31 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-run-') as temporary:
     root = Path(temporary)
     echo = make_tool(root, 'Echo', ECHO)
 
-    # Everything after -- is the program's, exactly; and its streams are badger's.
-    status, out, err = run(echo, 'run', '--', 'Seattle', 'two words', '--flag', '-x', '')
+    # Everything after --args is the program's, word for word; and its
+    # streams are badger's.
+    status, out, err = run(echo, 'run', '--args', 'Seattle', 'two words', '--flag', '-x', '--',
+                           '--args', '')
     expect(status == 0, f'echo: status {status}', out + err)
-    expect(out == '[Seattle]\n[two words]\n[--flag]\n[-x]\n[]\n', 'the arguments', out)
+    expect(out == '[Seattle]\n[two words]\n[--flag]\n[-x]\n[--]\n[--args]\n[]\n',
+           'the arguments', out)
     expect('to the error stream' in err, 'standard error is badger\'s', err)
 
-    # Arguments before -- that are not badger's are the program's too.
-    status, out, err = run(echo, 'run', 'a', 'b', '--', 'c')
-    expect(status == 0 and out == '[a]\n[b]\n[c]\n', 'arguments on both sides of --', out + err)
+    # --args last, or none at all: no arguments.
+    status, out, err = run(echo, 'run', '--args')
+    expect(status == 0 and out == '', '--args last', out + err)
+
+    # A word or -- before --args points to --args.
+    for line in [['run', 'Seattle'], ['run', '--', 'Seattle'], ['run', 'a', '--args', 'b']]:
+        status, out, err = run(echo, *line)
+        expect(status == 2 and 'use --args to pass arguments to the program' in err,
+               f'{line}: status {status}', out + err)
 
     # The program's exit code is badger's.
-    status, out, err = run(echo, 'run', '--', 'fail')
+    status, out, err = run(echo, 'run', '--args', 'fail')
     expect(status == 7, f'exit(7): status {status}', out + err)
 
     # -C runs a project elsewhere.
-    status, out, err = run(root, '-C', 'Echo', 'run', '--', 'elsewhere')
+    status, out, err = run(root, '-C', 'Echo', 'run', '--args', 'elsewhere')
     expect(status == 0 and out.startswith('[elsewhere]\n'), '-C', out + err)
 
     # Standard input is badger's.
@@ -111,12 +121,12 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-run-') as temporary:
     status, out, err = run(missing, 'run')
     expect(status == 1 and 'main' in err, 'a missing main', out + err)
     undeclared = make_tool(root, 'Undeclared', ECHO, features=[])
-    status, out, err = run(undeclared, 'run', '--', 'x')
+    status, out, err = run(undeclared, 'run', '--args', 'x')
     expect(status == 1 and 'console' in err, 'a feature it does not declare', out + err)
     status, out, err = run(root, 'run')
     expect(status == 1 and err != '', 'a directory with no project', out + err)
 
     # badger's own wrong command line is a usage error, 2.
-    status, out, err = run(echo, 'run', '--frobnicate')
+    status, out, err = run(echo, 'run', '--frobnicate', '--args', 'x')
     expect(status == 2 and "unknown option '--frobnicate'" in err, 'a wrong option', out + err)
 print('badger run ran tool projects with their arguments, exit codes and streams.')

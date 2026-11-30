@@ -68,7 +68,7 @@ static bool tb_cli_is_argument(const tb_cli_option *option)
 
 static bool tb_cli_takes_value(const tb_cli_option *option)
 {
-    return option->flag == NULL && option->counter == NULL;
+    return option->flag == NULL && option->counter == NULL && option->rest == NULL;
 }
 
 static bool tb_cli_is_letter(char character)
@@ -91,6 +91,7 @@ static size_t tb_cli_destinations(const tb_cli_option *option)
     count += option->number != NULL ? 1u : 0u;
     count += option->choice != NULL ? 1u : 0u;
     count += option->texts != NULL ? 1u : 0u;
+    count += option->rest != NULL ? 1u : 0u;
     return count;
 }
 
@@ -139,6 +140,13 @@ static void tb_cli_check_option(const tb_cli_option *option, bool versioned)
     if (option->texts != NULL)
     {
         TB_ASSERT(option->capacity > 0 && option->count != NULL);
+    }
+    if (option->rest != NULL)
+    {
+        TB_ASSERT(option->long_name != NULL && option->short_name == '\0' &&
+                  option->single_dash == NULL);
+        TB_ASSERT(option->count != NULL && option->environment == NULL &&
+                  option->config_key == NULL);
     }
 }
 
@@ -561,6 +569,13 @@ static tb_cli_result tb_cli_apply(tb_cli_parser *parser, const tb_cli_found *fou
             return tb_cli_wrong_choice(parser, option, label, value);
         }
         *option->choice = index;
+    }
+    else if (option->rest != NULL)
+    {
+        /* A terminator: what follows is the program's, and the parse ends. */
+        *option->rest = parser->arguments + parser->index;
+        *option->count = parser->count - parser->index;
+        parser->index = parser->count;
     }
     else
     {
@@ -1348,6 +1363,13 @@ static void tb_cli_entry_name(const tb_cli_option *option, char *text, size_t ca
     if (tb_cli_takes_value(option))
     {
         tb_cli_value_name(option, value, sizeof(value));
+    }
+    else if (option->rest != NULL)
+    {
+        used = tb_fmt_buffer(value, sizeof(value), "%s...",
+                             option->name != NULL ? option->name : "ARGUMENTS");
+        tb_cli_cut_at_character(value, used, sizeof(value));
+        used = 0;
     }
     if (option->short_name != '\0' && option->long_name != NULL)
     {
