@@ -22,6 +22,13 @@
           },
           {
             "kind": "button",
+            "name": "view",
+            "properties": {"style": "Bar.Button", "text": "Categories", "command": "toggle_view",
+                           "focus_down": "home/rows"},
+            "grid": {"column": 1, "padx": [16, 0]}
+          },
+          {
+            "kind": "button",
             "name": "options",
             "properties": {"style": "Bar.Button", "text": "Options", "command": "options",
                            "focus_down": "home/rows"},
@@ -73,6 +80,12 @@
         "name": "rows",
         "properties": {"default_focus": true},
         "grid": {"row": 2, "sticky": ["n", "s", "e", "w"]}
+      },
+      {
+        "kind": "treeview",
+        "name": "list",
+        "properties": {"no_headings": true, "style": "Categories.Treeview"},
+        "grid": {"row": 2, "sticky": ["n", "s", "e", "w"], "padx": [72, 72], "pady": [8, 8]}
       },
       {
         "kind": "frame",

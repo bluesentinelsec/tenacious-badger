@@ -486,6 +486,16 @@ resize. Presentation copies the current target to a freshly acquired drawable
 on the same command queue. A hidden window can temporarily have no drawable.
 Destroying the chain restores the view's previous layer.
 
+### Recovering a lost Vulkan device
+
+Vulkan advertises `TB_RHI_FEATURE_DEVICE_RECOVERY`. Recovery makes a new
+logical device on the same physical device, sharing the loader and the
+instance, whose timeline goes on from the last submission; the RHI makes
+every object again on it under the same handles and heap indices, and the
+renderer restores their contents from its CPU copies, as on Metal. Burrow's
+`--lose-device-on-pause` checks it in CI on lavapipe on Windows and Linux.
+Recreating a healthy Vulkan device with its contents copied is not offered.
+
 ### Recreating a healthy device
 
 Metal and the null backend advertise `TB_RHI_FEATURE_DEVICE_RECREATE`.

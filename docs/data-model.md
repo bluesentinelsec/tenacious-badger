@@ -392,6 +392,46 @@ them.
 own releases are published (see AGENTS.md); a project of someone else's
 sets its own.
 
+### Booting a project
+
+`badger/project.h` is the boot path that reads a project file, in
+`src/project/`:
+
+```c
+tb_project *project = NULL;
+tb_project_options options = {.stage = TB_DATA_STAGE_RUN, .development = BURROW_DEVELOPER};
+if (tb_project_load(registry, "C:/Games/Burrow", &options, &project, diagnostics) != TB_PROJECT_OK)
+{
+    /* C:/Games/Burrow/project.json:1:1: error: $.name: missing required value */
+}
+tb_project_mount(project, vfs, package_key, diagnostics);   /* Content at Game, or the packages */
+tb_project_apply_settings(project, settings, diagnostics); /* under the player's file */
+const char *first = tb_project_start_scene(project);       /* "/Game/Scenes/title.scene.json" */
+```
+
+| Function | What |
+| --- | --- |
+| `tb_project_load()` | Reads `project.json` from the project's directory, an absolute path, and checks it for the stage. Its diagnostics name the file by its path |
+| `tb_project_mount()` | Mounts `content.mounts` in development, each directory relative to the project's, and `content.packages` in a release, with their key |
+| `tb_project_apply_settings()` | Sets `settings.defaults`, then `settings.development` or `settings.release`, in the settings' default file layer, under the player's file and the command line. A setting not there, and a value it refuses, are reported where they are written, and the rest are applied |
+| `tb_project_start_scene()` | The flow's initial state's scene, or else `startup.scene` |
+| `tb_project_check()` | Checks the project and every scene it reaches, for a stage, with every file each names required to be in the VFS: the start-up scene, the flow's and the persistent scenes, and the scenes those place, spawn or extend, each once |
+
+A value of `settings` is written as its setting takes it: `true` or
+`false`, a number, or a choice or text as a string
+(`"display.vsync": "off"`). A project's defaults sit where a game's default
+file does; the player's choices and the command line stay over them.
+
+**Exports.** `badger-data project --stage export DIRECTORY` loads a project,
+mounts its content, and checks it and every scene it reaches for export.
+`tools/package_desktop.py` runs it on Burrow's project before it packages,
+and refuses an export whose project file's `id` or `publisher` is not the
+build's. `resources/burrow/project.json` is Burrow's; it is checked in CI
+(`data_tool.burrow_is_ready_to_export`), and is not yet what Burrow boots
+from: its room is still made in C, and its scene, `Content/Scenes/room.scene.json`,
+describes it with `behavior` components the game module will register.
+`demo/project.json` is the demo host's, for when it hosts data scenes.
+
 ### Keys of the project
 
 Every type of a project file, from its root.
@@ -1172,13 +1212,17 @@ A behavior of the game module's, written in C, with its properties.
 | `data_engine_formats` | Actor references, a scene's camera, bodies and colliders, state machines, script properties typed by their class, variables, a project's start and flow, its id and homepage, and an application's defaults |
 | `data_fuzz` | Damaged scenes, mutated and cut 1,500 ways under AddressSanitizer, loaded safely, and whatever loads written to a form that loads again to the same text; nesting deeper than the limit |
 | `data_schema` | Schemas parse as JSON, are the same each time, and describe every type |
-| `data_tool.*` | `badger-data` checks a scene, finds the tree's example in its full form, reports every error of a damaged one and where, and writes the schemas |
+| `project_boot` | A project read from its directory; its flow's start; one that cannot be read, and why; its content mounted, and a package not there; its settings under the player's, by build; settings it cannot set; an export's check of every scene it reaches |
+| `data_tool.*` | `badger-data` checks a scene, finds the tree's example and Burrow's files in their full form, reports every error of a damaged one and where, finds Burrow ready to export, refuses a relative project directory, and writes the schemas |
 
 ## Not done yet
 
-- **The project's boot path**: loading `project.json`, layering its settings,
-  mounting its content and starting its first scene, with export's checks
-  in `tools/package_desktop.py`.
+- **Booting from the project file**: Burrow and the demo host have their
+  project files, and the boot path reads them, but both still start as
+  before; each moves onto `tb_project_load()` with its data scenes.
+- **A game's own schemas**: `badger-data` knows the engine's types; a game
+  exports its own registry's with `tb_data_write_schema()`, and a
+  `--export-schema` option of its executable is to come.
 - **The run-time scene graph**: scenes in memory, instances and their
   overrides, `extends`, a scene stack and the flow, and the demo host
   hosting a data scene.

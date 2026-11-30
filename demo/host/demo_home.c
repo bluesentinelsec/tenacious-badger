@@ -3,6 +3,7 @@
 #include "demo_home.h"
 
 #include "demo_cards.h"
+#include "demo_list.h"
 #include "demo_rows.h"
 
 #include "badger/fmt.h"
@@ -43,6 +44,8 @@
 
 /* Where the hero's labels are, under the home screen. */
 #define DEMO_HOME_ROWS_PATH "rows"
+#define DEMO_HOME_LIST_PATH "list"
+#define DEMO_HOME_VIEW_PATH "top/view"
 #define DEMO_HOME_TITLE_PATH "hero/title"
 #define DEMO_HOME_CATEGORY_PATH "hero/category"
 #define DEMO_HOME_DESCRIPTION_PATH "hero/description"
@@ -62,6 +65,8 @@ struct demo_home
     tb_renderer *renderer;                 /* NULL draws no cards' pictures. */
     tb_image *cards[DEMO_ROWS_MOST_DEMOS]; /* By the entries' indices. */
     const demo_entry *shown;               /* The demo the hero shows. */
+    demo_list *list;                       /* The tree of categories. */
+    bool listing;                          /* The tree is the view shown, not the rows. */
     demo_home_chosen *chosen;
     void *user;
 };
@@ -100,11 +105,10 @@ static void demo_home_category_line(const char *category, char line[DEMO_HOME_LI
     line[used] = '\0';
 }
 
-/* The hero shows the focused demo: its title, its category, what it shows,
- * and the backends it draws with. */
-static void demo_home_show_hero(demo_home *home, bool always)
+/* The hero shows a demo: its title, its category, what it shows, and the
+ * backends it draws with. */
+static void demo_home_show_entry(demo_home *home, const demo_entry *entry, bool always)
 {
-    const demo_entry *const entry = demo_rows_focused(&home->rows);
     char line[DEMO_HOME_LINE_CAPACITY] = {0};
 
     if (entry == NULL || (entry == home->shown && !always))
@@ -121,6 +125,12 @@ static void demo_home_show_hero(demo_home *home, bool always)
     (void)tb_fmt_buffer(line, sizeof(line), "Draws with %s",
                         every ? "every backend" : entry->backends);
     demo_home_set_label(home, DEMO_HOME_BACKENDS_PATH, line);
+}
+
+/* The hero shows the rows' selected demo. */
+static void demo_home_show_hero(demo_home *home, bool always)
+{
+    demo_home_show_entry(home, demo_rows_focused(&home->rows), always);
 }
 
 /* ---------------------------------------------------------------------------
@@ -421,6 +431,77 @@ void demo_home_register(tb_gui *gui)
     (void)tb_gui_register_class(gui, &demo_rows_kind);
 }
 
+/* Show the rows or the tree, give it the focus, and name the other on the
+ * bar's button. */
+static void demo_home_show_view(demo_home *home)
+{
+    const tb_widget list = tb_widget_find(home->screen, DEMO_HOME_LIST_PATH);
+    const tb_widget view = tb_widget_find(home->screen, DEMO_HOME_VIEW_PATH);
+
+    if (tb_widget_alive(home->rows_widget))
+    {
+        tb_widget_set_visible(home->rows_widget, !home->listing);
+    }
+    if (tb_widget_alive(list))
+    {
+        tb_widget_set_visible(list, home->listing);
+    }
+    if (tb_widget_alive(view))
+    {
+        (void)tb_widget_set_text(view, home->listing ? "Rows" : "Categories");
+    }
+    if (home->listing)
+    {
+        demo_home_show_entry(home, demo_list_focused_entry(home->list), false);
+    }
+    else
+    {
+        demo_home_show_hero(home, false);
+    }
+}
+
+void demo_home_focus(demo_home *home)
+{
+    const tb_widget shown =
+        home->listing ? tb_widget_find(home->screen, DEMO_HOME_LIST_PATH) : home->rows_widget;
+
+    /* The tree is engaged at once, so that the arrows move in it without
+     * an Accept first. */
+    if (tb_widget_focus_default(shown) && home->listing)
+    {
+        (void)tb_widget_engage(shown, true);
+    }
+}
+
+void demo_home_toggle_view(demo_home *home)
+{
+    home->listing = !home->listing;
+    demo_home_show_view(home);
+    demo_home_focus(home);
+}
+
+bool demo_home_listing(const demo_home *home)
+{
+    return home->listing;
+}
+
+static void demo_home_list_focused(void *user, const demo_entry *entry)
+{
+    demo_home *const home = user;
+
+    if (home->listing)
+    {
+        demo_home_show_entry(home, entry, false);
+    }
+}
+
+static void demo_home_list_chosen(void *user, const demo_entry *entry)
+{
+    demo_home *const home = user;
+
+    home->chosen(home->user, entry);
+}
+
 void demo_home_set_screen(demo_home *home, tb_widget screen)
 {
     home->screen = screen;
@@ -430,7 +511,12 @@ void demo_home_set_screen(demo_home *home, tb_widget screen)
     {
         ((demo_rows_widget *)tb_widget_data(home->rows_widget))->home = home;
     }
+    if (home->list != NULL)
+    {
+        demo_list_set_screen(home->list, screen);
+    }
     demo_home_show_hero(home, true);
+    demo_home_show_view(home);
 }
 
 demo_home *demo_home_create(const demo_home_desc *desc)
@@ -452,6 +538,13 @@ demo_home *demo_home_create(const demo_home_desc *desc)
                                                 desc->category_count),
                              &captured);
     }
+    home->list = demo_list_create(&(demo_list_desc){.entries = desc->entries,
+                                                    .count = desc->count,
+                                                    .categories = desc->categories,
+                                                    .category_count = desc->category_count,
+                                                    .focused = demo_home_list_focused,
+                                                    .chosen = demo_home_list_chosen,
+                                                    .user = home});
     demo_home_set_screen(home, desc->screen);
     return home;
 }
@@ -469,12 +562,14 @@ void demo_home_destroy(demo_home *home)
             tb_image_destroy(home->renderer, home->cards[index]);
         }
     }
+    demo_list_destroy(home->list);
     tb_free(home);
 }
 
 void demo_home_update(demo_home *home, double seconds)
 {
     demo_rows_advance(&home->rows, seconds);
+    demo_list_update(home->list);
 }
 
 const demo_rows *demo_home_rows(const demo_home *home)

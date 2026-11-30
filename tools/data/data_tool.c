@@ -10,6 +10,7 @@
 #include "badger/memory.h"
 #include "badger/path.h"
 #include "badger/process.h"
+#include "badger/project.h"
 #include "badger/str.h"
 #include "badger/version.h"
 #include "badger/vfs.h"
@@ -34,6 +35,8 @@ static size_t data_tool_mount_count = 0;
 static size_t data_tool_stage = 1;
 static bool data_tool_check_only = false;
 static const char *data_tool_output = ".";
+static const char *data_tool_project = NULL;
+static bool data_tool_release = false;
 
 /* The VFS that references are checked in: each --mount POINT=DIRECTORY. */
 static bool data_tool_mount(tb_vfs *vfs)
@@ -239,6 +242,58 @@ static int data_tool_schema(const tb_cli_outcome *outcome, void *context)
     return EXIT_SUCCESS;
 }
 
+/* A project and every scene it reaches, checked with its content mounted. */
+static int data_tool_check_project(const tb_cli_outcome *outcome, void *context)
+{
+    const tb_data_registry *const registry = context;
+    tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
+    tb_vfs *const vfs = tb_vfs_create(NULL);
+    const tb_data_stage stage = data_tool_stage_of[data_tool_stage];
+    const tb_project_options options = {.stage = stage, .development = !data_tool_release};
+    tb_project *project = NULL;
+    int status = EXIT_FAILURE;
+
+    (void)outcome;
+    if (tb_project_load(registry, data_tool_project, &options, &project, diagnostics) !=
+        TB_PROJECT_OK)
+    {
+        goto cleanup;
+    }
+    if (tb_project_mount(project, vfs, NULL, diagnostics) != TB_PROJECT_OK)
+    {
+        goto cleanup;
+    }
+    if (tb_project_check(project, vfs, stage, diagnostics) != TB_PROJECT_OK)
+    {
+        goto cleanup;
+    }
+    (void)tb_fmt_print("badger-data: %s (%s) is ready to %s; it starts in %s\n",
+                       tb_project_name(project), tb_project_id(project),
+                       data_tool_stages[data_tool_stage], tb_project_start_scene(project));
+    status = EXIT_SUCCESS;
+cleanup:
+    data_tool_print(diagnostics);
+    tb_project_destroy(project);
+    tb_vfs_destroy(vfs);
+    tb_data_diagnostics_destroy(diagnostics);
+    return status;
+}
+
+static const tb_cli_option data_tool_project_options[] = {
+    {.long_name = "stage",
+     .choice = &data_tool_stage,
+     .choices = data_tool_stages,
+     .choice_count = TB_CLI_COUNT_OF(data_tool_stages),
+     .help = "What the project is checked for: edit, run, or export, which needs more."},
+    {.long_name = "release",
+     .flag = &data_tool_release,
+     .help = "Mount the project's packages, as a release does, rather than its directories."},
+    {.name = "DIRECTORY",
+     .text = &data_tool_project,
+     .required = true,
+     .help = "The project's directory, which holds project.json; an absolute path."},
+};
+
 static const tb_cli_option data_tool_check_options[] = {
     {.long_name = "stage",
      .choice = &data_tool_stage,
@@ -290,6 +345,11 @@ static const tb_cli_command data_tool_commands[] = {
      .options = data_tool_format_options,
      .option_count = TB_CLI_COUNT_OF(data_tool_format_options),
      .run = data_tool_format},
+    {.name = "project",
+     .summary = "Check a project and every scene it reaches, its content mounted.",
+     .options = data_tool_project_options,
+     .option_count = TB_CLI_COUNT_OF(data_tool_project_options),
+     .run = data_tool_check_project},
     {.name = "schema",
      .summary = "Write the JSON Schemas of the project and scene formats.",
      .options = data_tool_schema_options,
