@@ -89,7 +89,7 @@ jobs:
       - name: Package, extract, and launch the native desktop export
         if: matrix.build_type == 'Release' && matrix.toolchain != 'linux-clang'
         run: python3 tools/package_desktop.py --build build/ci --output dist
-      - name: Play the extracted Windows game on OpenGL and Direct3D
+      - name: Play the extracted Windows game on OpenGL, Vulkan and Direct3D
         if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
         run: |
           $zip = Get-Item dist/*-windows-*.zip
@@ -100,7 +100,7 @@ jobs:
       - name: Start virtual displays for the exported Linux game
         if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
         run: bash .github/scripts/linux-render-displays.sh
-      - name: Play the extracted Linux game on EGL and GLX
+      - name: Play the extracted Linux game on EGL, GLX and Vulkan
         if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
         run: |
           mkdir -p "$RUNNER_TEMP/linux-export"
@@ -340,9 +340,10 @@ jobs:
     name: Coverage / Windows / MSVC
     runs-on: windows-2025-vs2026
     # Every test runs one at a time under the collector, the cases on WARP of
-    # D3D12 and D3D11 among them, which takes 25 to 40 minutes: the limit is
-    # half again the longest, while a hang still ends the job.
-    timeout-minutes: 60
+    # D3D12 and D3D11 and those on OpenGL and Vulkan among them, which takes
+    # 40 to 60 minutes when several pull requests share the runners: the limit
+    # is half again the longest, while a hang still ends the job.
+    timeout-minutes: 90
     env:
       CMAKE_GENERATOR: Visual Studio 18 2026
       CMAKE_GENERATOR_PLATFORM: x64
