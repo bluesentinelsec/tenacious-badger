@@ -37,6 +37,34 @@ set(TB_DEMO_OPTIONS "${PROJECT_SOURCE_DIR}/resources/burrow"
 
 set_property(GLOBAL PROPERTY TB_DEMO_NAMES "")
 
+# Cards captured at build time (cards.cmake): each demo played by itself
+# for its card time, its last frame saved as Demo/Cards/<name>.png, which
+# the home screen shows.
+option(TB_DEMO_CARDS "Capture each demo's card for badger-demo's home screen as it builds" ON)
+if(WIN32)
+    # WARP: the same pixels on every Windows machine.
+    set(demo_card_default_arguments "--renderer=d3d12;--software")
+elseif(APPLE)
+    set(demo_card_default_arguments "")
+else()
+    # Mesa's lavapipe or llvmpipe, where there is no other.
+    set(demo_card_default_arguments "--software")
+endif()
+set(TB_DEMO_CARD_ARGUMENTS "${demo_card_default_arguments}" CACHE STRING
+    "badger-demo's options for capturing the cards, such as the renderer")
+cmake_host_system_information(RESULT demo_card_cores QUERY NUMBER_OF_LOGICAL_CORES)
+math(EXPR demo_card_jobs "${demo_card_cores} / 2")
+if(demo_card_jobs LESS 1)
+    set(demo_card_jobs 1)
+elseif(demo_card_jobs GREATER 6)
+    set(demo_card_jobs 6)
+endif()
+set(TB_DEMO_CARD_JOBS "${demo_card_jobs}" CACHE STRING "Cards captured at once")
+set(TB_DEMO_CARD_CACHE "${CMAKE_CURRENT_BINARY_DIR}/cards" CACHE PATH
+    "Where captured cards are kept by their demo's hash")
+# A card's time when its demo gives none, in seconds after it begins.
+set(TB_DEMO_CARD_TIME 2)
+
 # The top-level categories, in the order the home screen shows their rows.
 # A demo's CATEGORY begins with one of them; a category with no demo shows
 # no row.
@@ -46,12 +74,14 @@ set(TB_DEMO_CATEGORIES "3D Rendering" "2D Rendering" "Input Devices" "Audio" "GU
 # Register a demo: its name, a word; its title; its category, nested by '/';
 # a sentence or two of what it shows; the backends it draws with, by
 # graphics.renderer's names (none for all); its sources, relative to its
-# directory; the libraries they need, as a game's own library; and its
-# files, a directory mounted at the root of its VFS (`resources` beside its
-# CMakeLists.txt when it has one). Its sources define
+# directory; the libraries they need, as a game's own library; its files,
+# a directory mounted at the root of its VFS (`resources` beside its
+# CMakeLists.txt when it has one); and when its card is captured, in seconds
+# after it begins (CARD_TIME, 2 by default). Its sources define
 # `const demo_scene demo_scene_<NAME>` (host/demo.h).
 function(badger_demo_add)
-    cmake_parse_arguments(PARSE_ARGV 0 DEMO "" "NAME;TITLE;CATEGORY;DESCRIPTION;RESOURCES"
+    cmake_parse_arguments(PARSE_ARGV 0 DEMO ""
+        "NAME;TITLE;CATEGORY;DESCRIPTION;RESOURCES;CARD_TIME"
         "SOURCES;BACKENDS;LIBRARIES")
     if(NOT DEMO_NAME MATCHES "^[a-z][a-z0-9_]*$")
         message(FATAL_ERROR "badger_demo_add: NAME must be a lower-case word: '${DEMO_NAME}'")
@@ -72,6 +102,13 @@ function(badger_demo_add)
         message(FATAL_ERROR "badger_demo_add(${DEMO_NAME}): CATEGORY \"${DEMO_CATEGORY}\" must "
             "begin with a top-level category: ${known}")
     endif()
+    if(NOT DEFINED DEMO_CARD_TIME)
+        set(DEMO_CARD_TIME ${TB_DEMO_CARD_TIME})
+    endif()
+    if(NOT DEMO_CARD_TIME MATCHES "^[0-9]+(\\.[0-9]?[0-9]?[0-9]?)?$")
+        message(FATAL_ERROR "badger_demo_add(${DEMO_NAME}): CARD_TIME is seconds, with at most "
+            "three decimals: '${DEMO_CARD_TIME}'")
+    endif()
     get_property(names GLOBAL PROPERTY TB_DEMO_NAMES)
     if(DEMO_NAME IN_LIST names)
         message(FATAL_ERROR "badger_demo_add: two demos are named ${DEMO_NAME}")
@@ -86,7 +123,7 @@ function(badger_demo_add)
     endif()
     list(JOIN DEMO_BACKENDS " " backends)
     set_property(GLOBAL APPEND PROPERTY TB_DEMO_NAMES "${DEMO_NAME}")
-    foreach(field TITLE CATEGORY DESCRIPTION RESOURCES)
+    foreach(field TITLE CATEGORY DESCRIPTION RESOURCES CARD_TIME)
         set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_${field} "${DEMO_${field}}")
     endforeach()
     set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_BACKENDS "${backends}")
@@ -117,8 +154,9 @@ set(demo_rows "")
 set(demo_sources "")
 set(demo_libraries "")
 set(demo_resource_commands "")
+set(demo_card_lines "")
 foreach(name IN LISTS demo_names)
-    foreach(field TITLE CATEGORY DESCRIPTION BACKENDS RESOURCES SOURCES LIBRARIES)
+    foreach(field TITLE CATEGORY DESCRIPTION BACKENDS RESOURCES SOURCES LIBRARIES CARD_TIME)
         get_property(demo_${field} GLOBAL PROPERTY TB_DEMO_${name}_${field})
     endforeach()
     foreach(field TITLE CATEGORY DESCRIPTION BACKENDS)
@@ -136,6 +174,16 @@ foreach(name IN LISTS demo_names)
         "     .source_files = ${demo_source_files}},\n")
     list(APPEND demo_sources ${demo_SOURCES})
     list(APPEND demo_libraries ${demo_LIBRARIES})
+    # What its card is captured from: its sources and files, whose hash
+    # says when it must be captured again.
+    set(demo_card_files ${demo_SOURCES})
+    if(demo_RESOURCES)
+        file(GLOB_RECURSE demo_resource_files "${demo_RESOURCES}/*")
+        list(SORT demo_resource_files)
+        list(APPEND demo_card_files ${demo_resource_files})
+    endif()
+    list(JOIN demo_card_files "|" demo_card_files)
+    string(APPEND demo_card_lines "${name}|${demo_CARD_TIME}|${demo_card_files}\n")
     if(demo_RESOURCES)
         list(APPEND demo_resource_commands COMMAND "${CMAKE_COMMAND}" -E copy_directory
             "${demo_RESOURCES}" "$<TARGET_FILE_DIR:badger-demo>/Demo/Demos/${name}")
@@ -216,3 +264,25 @@ add_custom_command(OUTPUT "${demo_content_stamp}"
     VERBATIM)
 add_custom_target(badger_demo_content ALL DEPENDS "${demo_content_stamp}")
 add_dependencies(badger-demo badger_demo_content)
+
+# The cards, after badger-demo and its content: each demo whose hash is new
+# is captured, the rest taken from the cache. It runs at every build, and
+# is quick when nothing changed; a card that cannot be captured is warned
+# about, and never stops the build.
+if(TB_DEMO_CARDS)
+    set(demo_card_list "${CMAKE_CURRENT_BINARY_DIR}/cards.txt")
+    # Joined by commas: a list would be split on its way to the script.
+    list(JOIN TB_DEMO_CARD_ARGUMENTS "," demo_card_arguments)
+    file(CONFIGURE OUTPUT "${demo_card_list}" CONTENT "${demo_card_lines}" @ONLY)
+    add_custom_target(badger_demo_cards ALL
+        COMMAND "${CMAKE_COMMAND}" "-DTB_DEMO=$<TARGET_FILE:badger-demo>"
+            "-DTB_DEMO_LIST=${demo_card_list}"
+            "-DTB_DEMO_CARDS=$<TARGET_FILE_DIR:badger-demo>/Demo/Cards"
+            "-DTB_DEMO_CACHE=${TB_DEMO_CARD_CACHE}/$<CONFIG>"
+            "-DTB_DEMO_JOBS=${TB_DEMO_CARD_JOBS}"
+            "-DTB_DEMO_ARGUMENTS=${demo_card_arguments}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cards.cmake"
+        COMMENT "Capturing badger-demo's cards"
+        VERBATIM)
+    add_dependencies(badger_demo_cards badger-demo badger_demo_content)
+endif()

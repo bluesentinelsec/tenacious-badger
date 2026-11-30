@@ -20,6 +20,7 @@ badger-demo --frames 120 --capture shot.png   # stop after 120 frames, saving th
 badger-demo --set demo.fade_seconds=1         # slower fades
 badger-demo --software --validation           # WARP, under the API's validation
 badger-demo --inspector --ui-scale 150        # the developer demos' inspector, larger
+badger-demo --demo lighting --card --frames 121 --capture lighting.png   # a card, as the build captures it
 ```
 
 The engine's developer demos, once the sandbox's scenes, are among them,
@@ -45,6 +46,7 @@ badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "3D Render
 | `DESCRIPTION` | A sentence or two, for the home screen |
 | `SOURCES` | Its C sources, relative to its directory; one defines `const demo_scene demo_scene_<NAME>` |
 | `LIBRARIES` | Optional: libraries its sources need, such as a game's own |
+| `CARD_TIME` | Optional: when its card is captured, in seconds after it begins, with at most three decimals; 2 by default |
 | `BACKENDS` | Optional: the backends it draws with, by `graphics.renderer`'s names; none for every backend |
 | `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one. A developer build reads them from the source tree over their copy, so that a file an author saves is read again |
 
@@ -170,7 +172,7 @@ demo is in the row of its category's first part: `3D Rendering/Lighting` in
   ringed, its band rising to show its description; the card that had the
   selection shrinks back. Each eases toward where it goes at a rate that
   does not depend on the frame rate.
-- A card is the picture of its demo that the build captured, read from
+- A card is the picture of its demo that the build captured ([cards](#cards)), read from
   `Cards/<name>.png` among the host's files (`Demo/Cards/` beside the
   executable), or, without one, a gradient made in its category's color,
   each top-level category's a hue of its own. Its title is written along
@@ -187,6 +189,31 @@ The rows are a kind of widget of the host's own, `demo_rows`, registered
 with the GUI before `home.json` is loaded; the layout file places it, and
 the hero's labels, as it places any widget. `demo/host/demo_rows.c` holds
 their grouping, focus and scrolling, apart from drawing, for its tests.
+
+## Cards
+
+The build captures each demo's card (`badger_demo_cards`, on with
+`TB_DEMO_CARDS`, after `badger-demo` and its content): it plays the demo by
+itself with `badger-demo --demo NAME --card`, for its `CARD_TIME`, and
+saves the last frame as `Demo/Cards/<NAME>.png` beside the executable,
+which the home screen reads. `--card` gives the demo no home screen before
+it, no fades, and none of a developer's overlays, in a window of 640 by 360
+that draws as fast as it can and never pauses, without the player's
+settings file, and on a clock of one tick a frame, so that a frame shows
+the demo at the same simulated time on every run, whatever the machine's
+speed: the same build captures the same card each time. The renderer is
+`TB_DEMO_CARD_ARGUMENTS`'s: WARP on Windows, the software adapter
+(lavapipe or llvmpipe) on Linux, and Metal on macOS.
+
+`demo/cards.cmake` keeps each card in `TB_DEMO_CARD_CACHE`, by the hash of
+the demo's sources, its files, its card time and the capture's options;
+a build whose demo has the same hash copies the card from there, so that
+a build where nothing changed takes about a second. The rest are captured
+`TB_DEMO_CARD_JOBS` at a time, half the machine's cores and at most six.
+A demo whose card cannot be captured, as on a machine with no display, is
+warned about, with its log beside the cache, and the home screen makes
+its card; the build goes on. A change to the engine alone captures no
+card again: delete the cache for that.
 
 ## The shell
 
@@ -242,13 +269,15 @@ script).
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
 | `demo.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone in a window on the null renderer; skipped without a display |
 | `demo.lists_its_demos` | The registry |
+| `demo.captures_a_card_the_same_each_time` | A card captured twice as the build captures it, the same bytes both times, and a later frame different; `--card` without `--demo` refused; skipped without a display |
 | `sandbox.*` | Each developer demo played by itself with `badger-sandbox`, on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved ([the developer demos](sandbox.md)) |
 
 ## Known gaps
 
 - The hierarchical list of categories follows.
-- Cards are captured at build time by a step still to come; until then
-  every card is made.
+- Cards are captured in a window: the renderer draws to a window, so a
+  build machine with no display, as a headless CI runner, warns and makes
+  every card.
 - The options' Controls tab has no rebinding yet; the host takes it once the
   game loop's input is integrated.
 - Burrow keeps its own copy of the options code until it moves onto

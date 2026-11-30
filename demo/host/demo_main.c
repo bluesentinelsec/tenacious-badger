@@ -45,8 +45,22 @@ static const char demo_defaults[] = "engine.tick_rate = 60\n"
 #define DEMO_UI_SCALE_MOST 400
 #define DEMO_UI_SCALE_DEFAULT 100
 
+/* What a card's capture runs with, over the defaults and in place of the
+ * player's file: a small window of the cards' shape, drawn as fast as it
+ * can, never paused, and quitting without asking. The command line's
+ * --set comes after. */
+static const char demo_card_settings[] = "display.window_mode = windowed\n"
+                                         "display.window_width = 640\n"
+                                         "display.window_height = 360\n"
+                                         "display.vsync = off\n"
+                                         "display.frame_limit = 0\n"
+                                         "display.background_frame_limit = 0\n"
+                                         "gameplay.pause_when_unfocused = false\n"
+                                         "developer.quit_without_asking = true\n";
+
 /* The name the defaults' problems are reported under. */
 static char demo_defaults_name[] = "the defaults";
+static char demo_card_settings_name[] = "the card's settings";
 
 /* The command line's choices. */
 static const char *demo_values[DEMO_MOST_VALUES] = {0};
@@ -65,6 +79,7 @@ static bool demo_cpu_skinning = false;
 static int64_t demo_ui_scale = DEMO_UI_SCALE_DEFAULT;
 static bool demo_no_audio = false;
 static bool demo_trace = false;
+static bool demo_card = false;
 
 static void demo_report(void *context, const tb_settings_problem *problem)
 {
@@ -161,8 +176,22 @@ static int demo_run(const tb_cli_outcome *outcome, void *context)
     demo_host_add_settings(settings, &host);
     (void)tb_settings_load_text(settings, TB_SETTING_LAYER_DEFAULT_FILE, demo_defaults,
                                 sizeof(demo_defaults) - 1, demo_report, demo_defaults_name);
-    player_path = demo_load_player_file(settings);
+    if (demo_card)
+    {
+        (void)tb_settings_load_text(settings, TB_SETTING_LAYER_PLAYER_FILE, demo_card_settings,
+                                    sizeof(demo_card_settings) - 1, demo_report,
+                                    demo_card_settings_name);
+    }
+    else
+    {
+        player_path = demo_load_player_file(settings);
+    }
     status = demo_apply_command_line(settings);
+    if (status == EXIT_SUCCESS && demo_card && demo_start == NULL)
+    {
+        (void)tb_fmt_print_error("badger-demo: error: --card needs --demo\n");
+        status = TB_CLI_EXIT_USAGE;
+    }
     if (status == EXIT_SUCCESS)
     {
         const demo_host_options options = {.settings = settings,
@@ -174,16 +203,19 @@ static int demo_run(const tb_cli_outcome *outcome, void *context)
                                            .categories = demo_categories,
                                            .category_count = demo_category_count,
                                            .start = demo_start,
+                                           .direct = demo_card,
+                                           .fixed_clock = demo_card,
                                            .navigate = demo_navigation,
                                            .capture = demo_capture,
                                            .developer = DEMO_DEVELOPER,
                                            .software = demo_software,
                                            .validation = demo_validation,
-                                           .audio = !demo_no_audio,
+                                           .audio = !demo_no_audio && !demo_card,
                                            .trace = demo_trace || demo_navigation != NULL,
                                            .launch = {.ui_scale = (float)demo_ui_scale / 100.0f,
                                                       .inspector = demo_inspector,
-                                                      .cpu_skinning = demo_cpu_skinning}};
+                                                      .cpu_skinning = demo_cpu_skinning,
+                                                      .card = demo_card}};
         status = demo_host_run(&options);
     }
     tb_str_free(NULL, player_path);
@@ -241,6 +273,11 @@ static const tb_cli_option demo_options[] = {
      .name = "FILE",
      .text = &demo_capture,
      .help = "With --frames, save the last frame as this PNG file."},
+    {.long_name = "card",
+     .flag = &demo_card,
+     .help = "Capture the card of the demo --demo names, as the build does: the demo by itself, "
+             "with no home screen, fades or overlays, in a small window, one tick a frame, so "
+             "that with --frames and --capture each run saves the same picture."},
     {.long_name = "trace",
      .flag = &demo_trace,
      .help = "Write each screen shown and each choice to standard output."},
