@@ -11,6 +11,8 @@ install(FILES "${PROJECT_SOURCE_DIR}/LICENSE" "${PROJECT_SOURCE_DIR}/NOTICE"
 # The fonts the library carries are under licenses that travel with them (NOTICE).
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/resources/fonts/licenses/" DESTINATION licenses/fonts)
 install(FILES "${PROJECT_SOURCE_DIR}/resources/fonts/README.md" DESTINATION licenses/fonts)
+# So is mruby, which the library carries as its scripting runtime (NOTICE).
+install(FILES "${PROJECT_SOURCE_DIR}/src/mruby/LICENSE" DESTINATION licenses/mruby)
 if(WIN32 AND TB_WINDOWS_SELF_SIGN)
     install(FILES "${TB_SIGNING_DIRECTORY}/self-signing.cer"
         "${TB_SIGNING_DIRECTORY}/signing.json" DESTINATION .)

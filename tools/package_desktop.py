@@ -68,6 +68,21 @@ def copy_font_licenses(folder):
     shutil.copy2(ROOT / 'resources/fonts/README.md', folder / 'licenses/fonts/README.md')
 
 
+def verify_mruby_license(folder):
+    """mruby's MIT license travels with the engine library that carries it (NOTICE)."""
+    shipped = folder / 'licenses/mruby/LICENSE'
+    require(shipped.is_file(), 'Missing the license of mruby')
+    require(shipped.read_bytes() == (ROOT / 'src/mruby/LICENSE').read_bytes(),
+            'The shipped license of mruby is not its license')
+    require('mruby 3.4.0' in (folder / 'NOTICE').read_text(encoding='utf-8'),
+            'Missing the attribution of mruby')
+
+
+def copy_mruby_license(folder):
+    (folder / 'licenses/mruby').mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / 'src/mruby/LICENSE', folder / 'licenses/mruby/LICENSE')
+
+
 def shader_directory(folder, system):
     """Where an export keeps the renderer's shader libraries: beside the
     executable, or in a macOS bundle's Resources, where Burrow looks."""
@@ -170,6 +185,7 @@ def metadata_check(folder, metadata, system):
     require((folder / 'LICENSE').is_file(), 'Missing Apache-2.0 license')
     require(publisher in (folder / 'NOTICE').read_text(), 'Missing personal attribution')
     verify_font_licenses(folder)
+    verify_mruby_license(folder)
     verify_shader_libraries(folder, metadata, system)
     verify_content(folder, metadata, system)
     if system == 'Windows':
@@ -294,6 +310,7 @@ def main():
         for document in ['LICENSE', 'NOTICE']:
             shutil.copy2(ROOT / document, folder / document)
         copy_font_licenses(folder)
+        copy_mruby_license(folder)
         (folder / 'README.txt').write_text(f"Tenacious Badger — under construction\n\n{launch}\n\nBurrow draws a graybox room to fly through: the mouse looks, WASD moves, Space and Ctrl rise and sink, and Shift sprints. It starts at its main menu; Escape pauses, and the pause menu has the options. The renderer's compiled shaders, where the platform has them, are in Shaders/, and the menus' files in Content/ (Contents/Resources in the macOS bundle). Run it with check to print a line that proves it starts, and with --help for its options.\nPublisher: {metadata['publisher']}\nLicense: Apache-2.0\n", encoding='utf-8')
         (folder / 'BUILD-INFO.json').write_text(json.dumps(metadata, indent=2) + '\n')
         metadata_check(folder, metadata, system)

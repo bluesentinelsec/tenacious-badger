@@ -1064,7 +1064,9 @@ tb_library *tb_x11_glx_library(tb_window *window)
 {
     tb_x11_system *const system = tb_x11_of(window->system);
     if (!system->glx)
+    {
         (void)tb_library_open("libGL.so.1", TB_LIBRARY_SEARCH_SYSTEM, &system->glx, NULL);
+    }
     return system->glx;
 }
 
