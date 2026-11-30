@@ -3233,9 +3233,12 @@ static void copy_class(mrb_state *mrb, mrb_value dst, mrb_value src)
         TB_ASSERT(c0 != NULL);
         while (!(c0->flags & MRB_FL_CLASS_IS_ORIGIN))
         {
+            /* The next class is read before the copy is linked in: the copy
+             * belongs to the new class, never to the chain being copied. */
+            struct RClass *next = c0->super;
             c1->super = mrb_class_ptr(mrb_obj_dup(mrb, mrb_obj_value(c0)));
             c1 = c1->super;
-            c0 = c0->super;
+            c0 = next;
             TB_ASSERT(c0 != NULL);
         }
         c1->super = mrb_class_ptr(mrb_obj_dup(mrb, mrb_obj_value(c0)));
