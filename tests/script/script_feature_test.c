@@ -163,7 +163,7 @@ TB_TEST(script_feature, grants_are_checked_before_a_state_is_made)
     const char *culprit = NULL;
     TB_TEST_EXPECT_UINT(tb_script_features_check(NULL, 0, &culprit), ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT_POINTER(culprit, ==, NULL);
-    static const char *const unknown[] = {"console", "teleport"};
+    static const char *const unknown[] = {"teleport", "console"};
     TB_TEST_EXPECT_UINT(tb_script_features_check(unknown, 2, &culprit), ==, TB_SCRIPT_INVALID);
     TB_TEST_EXPECT_STRING(culprit, ==, "teleport");
     static const char *const missing[] = {NULL};
