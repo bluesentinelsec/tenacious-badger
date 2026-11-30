@@ -126,7 +126,7 @@ static const script_file game_files[] = {
                              "$p_result = p(:x)\n"},
 };
 
-static const script_files game = {game_files, sizeof(game_files) / sizeof(game_files[0])};
+static script_files game = {game_files, sizeof(game_files) / sizeof(game_files[0])};
 
 /* A VFS of the files above, and a state over its scripts directory. */
 typedef struct script_fixture
@@ -139,7 +139,7 @@ static script_fixture script_start(struct tb_log *log, const tb_allocator *alloc
 {
     script_fixture fixture = {tb_vfs_create(NULL), NULL};
     TB_TEST_REQUIRE_UINT(
-        tb_vfs_mount(fixture.vfs, "", 0, (tb_vfs_source){&script_functions, (void *)&game}, 0), ==,
+        tb_vfs_mount(fixture.vfs, "", 0, (tb_vfs_source){&script_functions, &game}, 0), ==,
         TB_VFS_OK);
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = fixture.vfs;

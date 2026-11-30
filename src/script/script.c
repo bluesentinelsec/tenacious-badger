@@ -337,6 +337,8 @@ static char *tb_script_join(const char *directory, const char *name)
                 valid = false;
                 break;
             }
+            /* The string functions read a terminated string. */
+            normal[written] = '\0';
             size_t slash = tb_str_rfind_char(normal, 0, written, '/');
             written = slash == TB_STR_NOT_FOUND ? 0 : slash;
         }
