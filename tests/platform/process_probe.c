@@ -19,6 +19,31 @@ TB_TEST(process_probe, both_streams_go_to_the_file)
     (void)tb_fmt_print("output 4\n");
 }
 
+/* Standard input, read to its end in small pieces, is written back to
+ * standard output after a line of tb_fmt_print(), in order; and a line goes
+ * to standard error. A character of UTF-8 is written whole. */
+TB_TEST(process_probe, standard_input_is_echoed_to_standard_output)
+{
+    static const char error[] = "to standard error\n";
+    char bytes[16] = {0};
+    size_t length = 0;
+
+    (void)tb_fmt_print("before the input\n");
+    /* The C runtime's buffer goes first, as tb_process_write() asks. */
+    TB_TEST_REQUIRE(tb_fmt_flush());
+    for (;;)
+    {
+        TB_TEST_REQUIRE(tb_process_read_input(bytes, sizeof(bytes), &length));
+        if (length == 0)
+        {
+            break;
+        }
+        TB_TEST_REQUIRE(tb_process_write(TB_PROCESS_OUTPUT, bytes, length));
+    }
+    TB_TEST_REQUIRE(tb_process_write(TB_PROCESS_OUTPUT, "", 0));
+    TB_TEST_REQUIRE(tb_process_write(TB_PROCESS_ERROR, error, sizeof(error) - 1));
+}
+
 /* A file that cannot be made leaves both streams where they were. */
 TB_TEST(process_probe, a_file_that_cannot_be_made_moves_nothing)
 {
