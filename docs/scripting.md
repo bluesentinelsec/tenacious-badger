@@ -10,6 +10,58 @@ upstream to merge from, and no patch set to keep apart.
 Scripts run on the game thread. An mruby state is single-threaded: one thread
 at a time calls into it, and nothing in it is shared with another state.
 
+## Running scripts
+
+`badger/script.h` is the engine's interface to the runtime. A script state
+reads a game's Ruby from a [VFS](vfs.md), under one directory of it, and
+compiles each file as it reads it:
+
+```c
+tb_script_config config = TB_SCRIPT_CONFIG_INIT;
+config.vfs = vfs;
+config.root = "Game/scripts";
+config.log = log;
+tb_script *script = NULL;
+if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
+{
+    if (tb_script_require(script, "main") != TB_SCRIPT_OK)
+    {
+        const tb_script_error *error = tb_script_last_error(script);
+        tb_log_printf(log, TB_LOG_ERROR, "script", "%s:%d: %s (%s)", error->file,
+                      (int)error->line, error->message, error->class_name);
+    }
+    tb_script_destroy(script);
+}
+```
+
+| Ruby | What it does |
+| --- | --- |
+| `require 'lib/ship'` | Runs `<root>/lib/ship.rb` the first time, and returns true; after that, returns false. ".rb" may be written or left out. |
+| `require_relative 'engine'` | The same, from the directory of the file that calls it. |
+| `print`, `puts`, `p` | Write one record each to the state's log, at INFO, under the category "script"; with no log, nowhere. They return what Ruby's return. |
+| `Badger.log`, `Badger.warn`, `Badger.error` | Write their arguments, joined by spaces, at INFO, WARNING or ERROR. |
+
+Names are VFS names, and resolving `.` and `..` cannot climb out of the VFS.
+A file that requires itself, through any chain of others, raises a LoadError
+that names every file of the cycle, and none of them counts as required. A
+file that is not there raises LoadError; one that does not compile raises
+SyntaxError with its file and line. What a script raises and does not
+rescue comes back to C as a `tb_script_error`: the exception's class and
+message, the VFS file and line where it was raised, and the backtrace, one
+`file:line:in method` frame a line. An exception raised in a required file
+reaches the script that required it with its backtrace whole, so that script
+may rescue it.
+
+**What scripts can reach.** The language, its core library, the gems below,
+and `Badger`. No class or method reaches a file, a stream, the network, a
+process, the clock or the environment: `File`, `IO`, `Dir`, `Time`,
+`Random`, `ENV`, `system`, `exec`, `spawn`, `open`, `exit` and `eval` do not
+exist, and a backtick raises NotImplementedError. The tests check each.
+
+**Memory.** The Ruby heap comes from the configuration's allocator, or the
+engine's heap. When it has no memory to give, the script that asked raises
+NoMemoryError, the call returns `TB_SCRIPT_NO_MEMORY`, and the state goes on.
+
 ## Where it came from
 
 The runtime began as mruby 3.4.0, released on 20 April 2025:
