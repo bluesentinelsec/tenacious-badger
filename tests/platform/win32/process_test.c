@@ -80,28 +80,20 @@ static void restore_handles(saved_handles saved)
     (void)SetStdHandle(STD_ERROR_HANDLE, saved.error);
 }
 
-/* A pipe takes what is written byte for byte, gives what is fed to it the
- * same way, and its writer closing it is the end of the input. */
+/* What is written to a pipe as standard output is read from it as standard
+ * input byte for byte, and its writer closing it is the end of the input. */
 TB_TEST(platform_process_win32, a_pipe_is_written_and_read_byte_for_byte)
 {
-    static const char text[] = "caf\xC3\xA9\n";
+    static const char text[] = "caf\xC3\xA9\ntwo";
     HANDLE reader = NULL;
     HANDLE writer = NULL;
     char bytes[64] = {0};
-    DWORD got = 0;
     size_t length = 0;
 
     TB_TEST_REQUIRE(CreatePipe(&reader, &writer, NULL, 0));
     saved_handles saved = save_handles();
     (void)SetStdHandle(STD_OUTPUT_HANDLE, writer);
     bool written = tb_process_write(TB_PROCESS_OUTPUT, text, sizeof(text) - 1);
-    restore_handles(saved);
-    TB_TEST_EXPECT(written);
-    TB_TEST_REQUIRE(ReadFile(reader, bytes, sizeof(bytes), &got, NULL));
-    TB_TEST_REQUIRE_UINT(got, ==, sizeof(text) - 1);
-    TB_TEST_EXPECT_BYTES(bytes, text, sizeof(text) - 1);
-
-    TB_TEST_REQUIRE(WriteFile(writer, "two\nlines", 9, &got, NULL));
     (void)CloseHandle(writer);
     (void)SetStdHandle(STD_INPUT_HANDLE, reader);
     bool read = tb_process_read_input(bytes, sizeof(bytes), &length);
@@ -109,9 +101,9 @@ TB_TEST(platform_process_win32, a_pipe_is_written_and_read_byte_for_byte)
     bool ended = tb_process_read_input(bytes + first, sizeof(bytes) - first, &length);
     restore_handles(saved);
     (void)CloseHandle(reader);
-    TB_TEST_EXPECT(read && ended);
-    TB_TEST_REQUIRE_UINT(first, ==, 9);
-    TB_TEST_EXPECT_BYTES(bytes, "two\nlines", 9);
+    TB_TEST_EXPECT(written && read && ended);
+    TB_TEST_REQUIRE_UINT(first, ==, sizeof(text) - 1);
+    TB_TEST_EXPECT_BYTES(bytes, text, sizeof(text) - 1);
     TB_TEST_EXPECT_UINT(length, ==, 0);
 }
 
@@ -157,6 +149,13 @@ static bool open_console(bool *allocated, HANDLE *screen)
     *screen =
         CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                   NULL, CONSOLE_TEXTMODE_BUFFER, NULL);
+    if (*screen == INVALID_HANDLE_VALUE)
+    {
+        /* With none, the console made becomes the standard handles. */
+        (void)SetStdHandle(STD_INPUT_HANDLE, NULL);
+        (void)SetStdHandle(STD_OUTPUT_HANDLE, NULL);
+        (void)SetStdHandle(STD_ERROR_HANDLE, NULL);
+    }
     if (*screen == INVALID_HANDLE_VALUE && AllocConsole())
     {
         *allocated = true;
@@ -260,20 +259,19 @@ TB_TEST(platform_process_win32, a_console_line_is_read_as_utf8)
         TB_TEST_SKIP("the process has a console already; nothing is typed into it");
         return;
     }
-    HANDLE input = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE,
-                               FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-    bool opened = input != INVALID_HANDLE_VALUE;
+    /* The console made is the process's standard input now. */
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD mode = 0;
+    bool opened = input != NULL && input != INVALID_HANDLE_VALUE && GetConsoleMode(input, &mode);
     bool line = false;
     bool ended = false;
     if (opened)
     {
-        (void)SetStdHandle(STD_INPUT_HANDLE, input);
         line = press(input, typed, TB_TEST_COUNT_OF(typed)) &&
                tb_process_read_input(bytes, sizeof(bytes), &length);
         first = length;
         ended = press(input, end, TB_TEST_COUNT_OF(end)) &&
                 tb_process_read_input(bytes + first, sizeof(bytes) - first, &length);
-        (void)CloseHandle(input);
     }
     (void)FreeConsole();
     restore_handles(saved);
