@@ -88,8 +88,15 @@ function(card_capture batch)
     foreach(name IN LISTS batch)
         set(captured "${TB_DEMO_CACHE}/${name}.capture.png")
         if(NOT EXISTS "${captured}")
+            # Why, from the log: its errors and what could not be done.
+            set(why "")
+            if(EXISTS "${TB_DEMO_CACHE}/${name}.log")
+                file(STRINGS "${TB_DEMO_CACHE}/${name}.log" why
+                    REGEX "error|could not|cannot|not implemented|no window|no renderer")
+                list(JOIN why "\n  " why)
+            endif()
             message(WARNING "badger-demo: the card of ${name} could not be captured, and the home "
-                "screen makes one; ${TB_DEMO_CACHE}/${name}.log says why")
+                "screen makes one; ${TB_DEMO_CACHE}/${name}.log says why:\n  ${why}")
             continue()
         endif()
         file(GLOB stale "${TB_DEMO_CACHE}/${name}-*.png")

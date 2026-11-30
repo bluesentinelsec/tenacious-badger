@@ -199,7 +199,8 @@ saves the last frame as `Demo/Cards/<NAME>.png` beside the executable,
 which the home screen reads. `--card` gives the demo no home screen before
 it, no fades, and none of a developer's overlays, in a window of 640 by 360
 that draws as fast as it can and never pauses, without the player's
-settings file, and on a clock of one tick a frame, so that a frame shows
+settings file, compiling shaders at run time for the demos that compile
+their own, and on a clock of one tick a frame, so that a frame shows
 the demo at the same simulated time on every run, whatever the machine's
 speed: the same build captures the same card each time. The renderer is
 `TB_DEMO_CARD_ARGUMENTS`'s: WARP on Windows, the software adapter
@@ -211,7 +212,8 @@ a build whose demo has the same hash copies the card from there, so that
 a build where nothing changed takes about a second. The rest are captured
 `TB_DEMO_CARD_JOBS` at a time, half the machine's cores and at most six.
 A demo whose card cannot be captured, as on a machine with no display, is
-warned about, with its log beside the cache, and the home screen makes
+warned about, with the errors of its log, which is kept beside the cache,
+and the home screen makes
 its card; the build goes on. A change to the engine alone captures no
 card again: delete the cache for that.
 

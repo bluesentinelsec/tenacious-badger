@@ -47,8 +47,10 @@ static const char demo_defaults[] = "engine.tick_rate = 60\n"
 
 /* What a card's capture runs with, over the defaults and in place of the
  * player's file: a small window of the cards' shape, drawn as fast as it
- * can, never paused, and quitting without asking. The command line's
- * --set comes after. */
+ * can, never paused, and quitting without asking; and shaders compiled at
+ * run time, as a developer build does, for the demos that compile their
+ * own, which a release build does not otherwise. The command line's --set
+ * comes after. */
 static const char demo_card_settings[] = "display.window_mode = windowed\n"
                                          "display.window_width = 640\n"
                                          "display.window_height = 360\n"
@@ -56,7 +58,8 @@ static const char demo_card_settings[] = "display.window_mode = windowed\n"
                                          "display.frame_limit = 0\n"
                                          "display.background_frame_limit = 0\n"
                                          "gameplay.pause_when_unfocused = false\n"
-                                         "developer.quit_without_asking = true\n";
+                                         "developer.quit_without_asking = true\n"
+                                         "shaders.runtime_compile = true\n";
 
 /* The name the defaults' problems are reported under. */
 static char demo_defaults_name[] = "the defaults";
