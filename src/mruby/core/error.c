@@ -670,17 +670,21 @@ void mrb_protect_atexit(mrb_state *mrb)
 
         struct mrb_jmpbuf *prev_jmp = mrb->jmp;
         struct mrb_jmpbuf c_jmp;
-        int i = mrb->atexit_stack_len;
-        while (i > 0)
+        /* The count of functions left lives in the state, not in a local: a
+         * function that raises returns here by longjmp, after which a local
+         * changed since the setjmp has no defined value, and the one that
+         * raised would run again and again. */
+        while (mrb->atexit_stack_len > 0)
         {
             MRB_TRY(&c_jmp)
             {
                 mrb->jmp = &c_jmp;
                 do
                 {
-                    mrb->atexit_stack[--i](mrb);
+                    mrb->atexit_stack_len = (uint16_t)(mrb->atexit_stack_len - 1);
+                    mrb->atexit_stack[mrb->atexit_stack_len](mrb);
                     mrb_gc_arena_restore(mrb, 0);
-                } while (i > 0);
+                } while (mrb->atexit_stack_len > 0);
                 mrb->jmp = prev_jmp;
             }
             MRB_CATCH(&c_jmp)

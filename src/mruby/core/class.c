@@ -3228,12 +3228,15 @@ static void copy_class(mrb_state *mrb, mrb_value dst, mrb_value src)
         struct RClass *c0 = sc->super;
         struct RClass *c1 = dc;
 
-        /* copy prepended iclasses */
+        /* copy prepended iclasses: a prepended class's chain of superclasses
+         * reaches its origin class before it ends */
+        TB_ASSERT(c0 != NULL);
         while (!(c0->flags & MRB_FL_CLASS_IS_ORIGIN))
         {
             c1->super = mrb_class_ptr(mrb_obj_dup(mrb, mrb_obj_value(c0)));
             c1 = c1->super;
             c0 = c0->super;
+            TB_ASSERT(c0 != NULL);
         }
         c1->super = mrb_class_ptr(mrb_obj_dup(mrb, mrb_obj_value(c0)));
         c1->super->flags |= MRB_FL_CLASS_IS_ORIGIN;

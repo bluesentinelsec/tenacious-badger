@@ -1539,6 +1539,18 @@ static mrb_value hash_new_from_regs(mrb_state *mrb, mrb_int argc, mrb_int idx)
 
 #define ary_new_from_regs(mrb, argc, idx) mrb_ary_new_from_values(mrb, (argc), &regs[idx]);
 
+/* OP_DEF: a method of a class, from a proc. Out of mrb_vm_exec(), so that
+ * its locals are not live across the interpreter's setjmp. */
+static void vm_define_method(mrb_state *mrb, struct RClass *target, struct RProc *p,
+                             mrb_sym method_id)
+{
+    mrb_method_t m = {0};
+    MRB_METHOD_FROM_PROC(m, p);
+    MRB_METHOD_SET_VISIBILITY(m, MRB_METHOD_VDEFAULT_FL);
+    mrb_define_method_raw(mrb, target, method_id, m);
+    mrb_method_added(mrb, target, method_id);
+}
+
 MRB_API mrb_value mrb_vm_exec(mrb_state *mrb, struct RProc *begin_proc, const mrb_code *iseq)
 {
     /* mrb_assert(MRB_PROC_CFUNC_P(begin_proc)) */
@@ -3502,15 +3514,8 @@ RETRY_TRY_BLOCK:
 
             CASE(OP_DEF, BB)
             {
-                struct RClass *target = mrb_class_ptr(regs[a]);
-                struct RProc *p = mrb_proc_ptr(regs[a + 1]);
-                mrb_method_t m;
                 mrb_sym method_id = irep->syms[b];
-
-                MRB_METHOD_FROM_PROC(m, p);
-                MRB_METHOD_SET_VISIBILITY(m, MRB_METHOD_VDEFAULT_FL);
-                mrb_define_method_raw(mrb, target, method_id, m);
-                mrb_method_added(mrb, target, method_id);
+                vm_define_method(mrb, mrb_class_ptr(regs[a]), mrb_proc_ptr(regs[a + 1]), method_id);
                 ci = mrb->c->ci;
                 mrb_gc_arena_restore(mrb, ai);
                 regs[a] = mrb_symbol_value(method_id);

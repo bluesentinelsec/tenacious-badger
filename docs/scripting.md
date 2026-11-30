@@ -112,8 +112,10 @@ goes through the engine's allocator: `mrb_default_allocf` is
 `NoMemoryError` in the script instead of ending the process, and the tests'
 leak checks see every block a state keeps.
 
-Cross-compiling, the build cannot run `badger-mrbc`; build it natively first
-and name it with `-DTB_MRBC=<path>`.
+Cross-compiling, or building with the default platform adapter (whose every
+function ends the process), the build cannot run `badger-mrbc`; build it
+natively first and name it with `-DTB_MRBC=<path>`, as CI's default-adapter
+job does.
 
 ### Bytecode is read, not trusted
 

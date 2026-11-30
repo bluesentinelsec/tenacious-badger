@@ -69,6 +69,15 @@ else()
             "Ruby code. Build the target badger-mrbc natively and pass its path as "
             "-DTB_MRBC=<path>.")
     endif()
+    # badger-mrbc is built from the engine's core and platform modules, and
+    # with the default adapter every platform function ends the process: it
+    # could not run. A port builds it for the machine it builds on.
+    if(TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        message(FATAL_ERROR
+            "With the default platform adapter, the build cannot run badger-mrbc, which "
+            "compiles mruby's own Ruby code. Build the target badger-mrbc natively, without "
+            "the default adapter, and pass its path as -DTB_MRBC=<path>.")
+    endif()
     # The core and platform modules, as an archive, so that the tool takes
     # only the objects that it calls.
     add_library(tb_mrbc_foundation STATIC ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES})
