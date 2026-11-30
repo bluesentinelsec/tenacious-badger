@@ -1,31 +1,77 @@
-# Tenacious Badger: Project Vision (Draft)
+# Tenacious Badger: Project Vision
+
+This file holds the project's lasting principles and rules. What is built
+so far is in [`docs/status.md`](docs/status.md), and each decision the
+author has made is recorded in [`docs/decisions/`](docs/decisions/). When
+these sources disagree, this file wins, then `docs/`, then the code.
 
 ## Names
 
 | What | Name |
 | --- | --- |
 | Project | **Tenacious Badger** |
-| Engine shared library | `badger` (`badger.dll`, `libbadger.so`, `libbadger.dylib`) |
-| Engine static library | `badger_static`, with the same public C headers |
-| Showcase game executable | `burrow` (`burrow.exe`), the graybox FPS |
+| Runtime shared library | `badger` (`badger.dll`, `libbadger.so`, `libbadger.dylib`), which holds all shared logic |
+| Runtime static library | `badger_static`, with the same public C headers |
+| Host application | `badger` (`badger.exe`): the studio, which runs demos and tool plugins |
+| Showcase game | **Burrow** (`burrow`), the graybox first-person shooter |
 | Public symbol prefix | `tb_` for functions and types, `TB_` for macros and constants |
+| Ruby namespace | `Badger` |
 
 ## Purpose
 
-Build a high-performance 3D game engine (`badger`) and a showcase game (`burrow`) in **C17**. Use only **native platform APIs** and **DirectX** on Windows, and roll our own code for everything else. The project is a deliberate practice ground for Windows-native game programming and modern GPU features: hardware ray tracing, path tracing, DLSS, FSR, XeSS and low-latency modes.
+Tenacious Badger is a rapid application development suite for video games, written in **C17**. It has three layers, each built on the one below:
 
-Windows comes first, but the deeper practice is building software that scales cleanly to other platforms. In effect, this is our own SDL: a platform layer and engine where we control every design decision and every implementation. Windows, macOS and Linux (including the Steam Deck) each implement every platform interface (see [Platform implementations](#platform-implementations)). Any other platform fails by default: its build stops, and its code reports "not implemented" (see [Unsupported platforms](#unsupported-platforms)). Adding a platform means implementing those interfaces, not rewriting the core.
+1. **A platform layer of our own: our SDL.** Windows, macOS and Linux (including the Steam Deck) behind narrow C interfaces: windows, input, audio, files, threads, time, dynamic libraries and GPU backends. We use only native platform APIs and roll our own code for everything else.
+2. **A runtime that ships games and applications.** Projects, scenes and actors, the data model, rendering, audio, GUI, scripting in mruby, packaging and exports: everything a game needs beyond the platform layer, and everything an application built like a game needs.
+3. **An opinionated studio.** The `badger` host application, whose tool plugins (an image editor, an actor studio, a level designer, a GUI designer and more) are built on the same runtime as the games they make. It also bootstraps, builds, runs, tests and debugs plugins.
 
-The engine is general-purpose: it must support first-person and third-person 3D, isometric RTS and 2D games. A **graybox first-person shooter** is the first game target. It keeps the engine honest: every feature must serve something playable.
+The developer experience is **code-first**. Everything the studio does, code can do through the C API or the Ruby API, and every file a tool writes can be written by hand. The tools add speed, not capability.
+
+Windows is the reference platform, where the D3D12 path and the vendor features (hardware ray tracing, path tracing, DLSS, FSR, XeSS, low-latency modes) are developed first. The deeper practice is software that scales cleanly to other platforms. Windows, macOS and Linux each implement every platform interface (see [Platform implementations](#platform-implementations)). Any other platform fails by default: its build stops, and its code reports "not implemented" (see [Unsupported platforms](#unsupported-platforms)). Adding a platform means implementing those interfaces, not rewriting the core.
+
+The runtime is general-purpose: it must support first-person and third-person 3D, isometric RTS and 2D games, and tools. **Burrow** is the first showcase game, and the studio's **demos** prove each subsystem. They keep the runtime honest: every feature must serve something playable or usable.
 
 ## Guiding Principles
 
-1. **C and native APIs only.** No third-party packages. Anything the platform does not provide (containers, JSON, compression, image/audio decoding, UI) we write ourselves. The project's C idioms (see [Engineering Standards](#engineering-standards)) are binding. They cover warnings as errors, zero-initialization, explicit ownership, arenas, `goto` cleanup, checked arithmetic and Doxygen on public APIs.
+1. **C and native APIs only.** No third-party packages. Anything the platform does not provide (containers, JSON, compression, image/audio decoding, UI) we write ourselves. The one exception is mruby, which we vendored and own as engine code: it is no longer a dependency or a fork, and it follows every rule here with no exemptions (see [Scripting](#scripting-mruby)). The project's C idioms (see [Engineering Standards](#engineering-standards)) are binding. They cover warnings as errors, zero-initialization, explicit ownership, arenas, `goto` cleanup, checked arithmetic and Doxygen on public APIs.
 2. **Platform code lives behind interfaces. This is non-negotiable.** Every platform- or API-specific symbol sits behind an engine interface. Every interface is implemented for Windows, macOS and Linux, and has a default implementation for every other platform that fails with a **"not implemented"** error. The build system selects implementations; shared code contains no `#ifdef _WIN32` checks.
 3. **Performance by design.** Data-oriented layouts, multi-core execution and an explicit, modern GPU model. Measure before and after optimizing; profiling is built in, not added later.
 4. **Thread safety as a requirement.** Most engine subsystems must be safe to use from worker threads. Each public API documents its threading contract.
-5. **Borrow proven idioms.** Take patterns from Unreal: modules, an RHI, a render dependency graph, console variables, stat commands, cooking. Take the console and cvars from Quake. Adapt them to C instead of emulating C++ object systems.
+5. **Borrow proven idioms.** Each domain has one model to borrow from (see [Where we borrow from](#where-we-borrow-from)). Adapt its patterns to C instead of emulating C++ object systems.
 6. **Tested foundations.** Test-driven development, deterministic simulation and automated regression checks are evidence of correctness, not optional extras.
+7. **C first, then Ruby, then tools.** Every feature lands in that order, and dependencies point only downward:
+
+   ```
+   platform  →  runtime (C API)  →  Ruby API (defined in C)  →  studio plugins, demos and games
+   ```
+
+   - A feature is first a documented, tested C API, usable without Ruby.
+   - Its Ruby API is a thin layer defined in C over that C API (see [Scripting](#scripting-mruby)).
+   - A tool never holds logic the runtime lacks. Whatever a studio plugin does, code can do too.
+   - The runtime never depends on the studio, and a plugin never depends on another plugin's internals.
+8. **Extensible at run time.** Many plugins, scenes, actors and types must onboard cleanly, while the program runs as well as at build time.
+   - **Everything pluggable goes through a registry**: types, components, behaviors, script classes, scenes, demos, studio plugins, importers, exporters and RHI backends. A registry accepts entries at build time and at run time, and lists what it holds.
+   - **Adding something never means editing a central list.** A new plugin, demo, component or backend is new files plus one registration.
+   - **Every registered thing declares a version.** When a file outlives the code that wrote it, the registry migrates the file.
+9. **Everything loaded can be reloaded.** Hot reload keeps iteration fast. Scripts, assets, shaders, scenes, settings and plugins are replaced while the program runs.
+   - Live objects keep stable handles across a replace, as GPU resources already do across a backend switch.
+   - They carry their state across it through the data model: the old state is written out and read back into the new code.
+   - A design that cannot be reloaded needs the author's approval.
+
+## Where we borrow from
+
+Where a convention is open, follow the model named for its domain, so that work by different hands stays consistent:
+
+| Domain | Model |
+| --- | --- |
+| Platform layer: windows, input devices, audio devices, files, threads | SDL |
+| Architecture: modules, the RHI, the render graph, shaders, cooking, subsystems, a game instance that outlives levels | Unreal |
+| Input: actions, contexts, triggers, rebinding | Unreal's Enhanced Input |
+| Rendering, materials and lighting | Unreal |
+| Scenes, actors, their lifecycle, signals, groups and the editor's shape | Godot |
+| Application-level callbacks and a small, flat scripting API | Love2D and Raylib |
+| Console, cvars and config files | Quake |
+| Packaging and export polish | Unity and Godot |
 
 ## Target Hardware
 
@@ -91,11 +137,11 @@ Every platform interface is implemented on Windows, macOS and Linux in the chang
 | Audio device | WASAPI | PipeWire or ALSA | Core Audio |
 | System information and crashes | DbgHelp minidumps, stack walking | `/proc`, signal handlers | `sysctl`, signal handlers |
 
-Rendering backends and vendor plugins are not platform interfaces, and arrive one at a time. Until one is written, selecting it is a "not implemented" failure on a platform we otherwise support.
+Rendering backends and vendor plugins are not platform interfaces, and arrive one at a time. Until one is written, selecting it is a "not implemented" failure on a platform we otherwise support. Which ones exist today is in [`docs/status.md`](docs/status.md).
 
 | Backend or plugin | Windows | Linux and Steam Deck | macOS |
 | --- | --- | --- | --- |
-| RHI backends | D3D12 (first); D3D11, Vulkan, OpenGL, software (later) | Vulkan, OpenGL, software (later) | Metal, OpenGL, software (later) |
+| RHI backends | D3D12, D3D11, Vulkan, OpenGL, software | Vulkan, OpenGL, software | Metal, OpenGL, software |
 | Upscaler and latency plugins | DLSS, FSR, XeSS, Reflex, Anti-Lag 2 | Vendor plugins that support Vulkan on Linux | MetalFX |
 
 A missing vendor plugin on a platform where it will never exist (DLSS on macOS, for example) is an *unavailable capability*, not missing work.
@@ -129,7 +175,7 @@ renderer          — scene representation, render graph, passes, lighting model
    │  RHI calls only
 RHI interface     — devices, queues, command lists, resources, pipelines, bindless heaps,
    │                acceleration structures, barriers, timestamps
-backends          — d3d12 (implemented) | d3d11 | opengl | vulkan | metal | software (not implemented)
+backends          — d3d12 | d3d11 | vulkan | opengl | metal | software (see docs/status.md)
 ```
 
 - **RHI.** The RHI is a function table for each backend. It is shaped after explicit APIs (D3D12, Vulkan, Metal) so modern backends map onto it cleanly. Older backends (D3D11, OpenGL) and the software renderer emulate what they lack, or report the capability as unavailable.
@@ -184,7 +230,7 @@ Upscalers, frame generation and latency reducers are **plugins** behind engine i
 
 ### Modules
 
-The engine is a set of focused modules with explicit startup and shutdown order and declared dependencies, similar to Unreal's modules. Each module exposes a small C API and owns its resources. The modules build into the `badger` dynamic library and `badger_static` static library, exposing the same public C headers; `burrow` and the tools are separate consumers of that API. All shared logic belongs behind public module APIs, following the library-consumption model of SDL.
+The engine is a set of focused modules with explicit startup and shutdown order and declared dependencies, similar to Unreal's modules. Each module exposes a small C API and owns its resources. The modules build into the `badger` dynamic library and `badger_static` static library, exposing the same public C headers. The `badger` host application, its plugins, Burrow, the demos and the command-line tools are separate consumers of that API. All shared logic belongs behind public module APIs in the runtime, following the library-consumption model of SDL: an executable holds only what is particular to it.
 
 | Module | Responsibility |
 | --- | --- |
@@ -203,6 +249,11 @@ The engine is a set of focused modules with explicit startup and shutdown order 
 | `serialize` | JSON, binary readers/writers, versioned formats |
 | `codec` | Compression, encoding (base64, UTF), checksums and hashes, package obfuscation |
 | `media` | Image, audio, font and model decoders, mostly used by tools |
+| `data` | The type registry: every field a file can hold, with loading, checking, writing, migration and schema export |
+| `project`, `scene` | Project files, and scenes as trees of actors on a stack, moved by a project's flow |
+| `script` | mruby, owned as engine code, and the engine's Ruby API defined over the C API |
+| `game` | The game loop: fixed ticks, frames, input contexts and the running scenes |
+| `gui`, `menus` | The retained GUI built on `ui`, and the shared menus (pause, options) |
 
 `core` and the other platform-independent modules never include OS or graphics-API headers.
 
@@ -251,6 +302,111 @@ Shared mutable state uses atomics or synchronization primitives, never `volatile
 - **Source and cooked formats.** Tools import source formats (PNG, glTF, WAV and others) into engine-native cooked formats. The runtime loads only cooked data; this is Unreal's cooking model. All importers and decoders are our own.
 - **Packaging.** Cooked assets ship in package files mounted through the VFS. Packages are compressed with our codecs and optionally **obfuscated**. Obfuscation deters casual extraction; it is not security.
 - **Loading.** Async streaming through the task system and native async I/O, with hot reload of assets and configuration in development builds.
+
+## Scripting (mruby)
+
+Games, applications, demos and studio plugins are written in Ruby, run by **mruby**. The engine owns its copy of mruby (based on 3.4.0) as engine code, held to every rule in this file with no exemptions. See `docs/scripting.md`.
+
+### The Ruby API is defined in C
+
+- **Every method of the Ruby API is implemented in C** (`mrb_define_method` and its peers) over the public C API, so the engine keeps control of memory, performance and threading.
+- **Ruby source in the engine (`mrblib`) is the exception**: it is allowed only for small conveniences with no cost in memory or speed, each with a comment saying why it is not in C.
+- **The Ruby layer holds no logic of its own.** It converts arguments, calls the C API and converts results. A rule that both C and Ruby need lives in C.
+- **Memory goes through the engine's allocator.** Code called every frame must not allocate a Ruby object per call where a reused one will do.
+- **One name means one thing.** A Ruby method takes its name from the C function it wraps (`tb_scene_spawn` is `scene.spawn`). There are no aliases: each operation has exactly one name.
+- **Failure raises.** A Ruby method reports failure by raising a documented `Badger::Error` subclass, never by returning `nil` or `false` for an error. `nil` means only "absent", as `NULL` does in C.
+
+### The lifecycle
+
+Actors, scenes and the game receive callbacks at fixed points, as in Godot, Unity and Love2D. The contract is in `docs/scripting.md`, and these rules hold for all of it:
+
+- An actor's hooks are `initialize`, `enter`, `ready`, `fixed_update(dt)`, `update(dt)`, `late_update(dt)`, `on_input(event)`, `on_enabled`, `on_disabled`, `on_paused`, `on_resumed` and `leave`.
+- **A hook's return value is never used.** Ruby returns the last expression whether asked to or not, so a hook that decides something does it with an explicit call on its argument: `event.consume!`, `request.cancel!`.
+- **A hook that raises is logged** with its actor and backtrace, and the game goes on. Only a raise in `initialize` stops the instance from being made.
+- **Engine state comes through an explicit context**: `scene.game` gives settings, the renderer, display, audio, input, time and the scene stack. There are no global singletons.
+- **State the game defines** is declared with the same `property` declarations as actors, so the data model checks, writes and migrates it. It reaches scenes through the flow's parameters and reaches spawned actors through theirs.
+- **Rendering is managed.** Scripts describe what to draw through components (sprites, meshes, cameras, lights, text). The engine draws them. Ergonomic helpers are welcome, but scripts do no raw immediate-mode drawing.
+
+### Ruby style: plain and obvious
+
+Ruby in this project is written for a human to read at a glance. **Use no syntactic sugar by default.** Prefer the explicit, even painfully obvious form. These rules bind every Ruby file: engine, demos, plugins, tests and documentation examples.
+
+- **Parentheses** around the arguments of every call that has them, and the parameters of every `def` that has them: `property(:speed, :float, default: 12.0)`, `scene.spawn("enemy", under: self)`, `def update(dt)`. A method without parameters is written `def ready`.
+- **Conditionals:**
+  - Use only `if`, `elsif`, `else` and `end`.
+  - Don't use `unless`, statement modifiers (`x if y`), the ternary operator, or `and`, `or` and `not`; use `&&`, `||` and `!`.
+  - Compare explicitly: `if count == 0`, `if target == nil`.
+- **Loops:**
+  - Use `while`, or `each do |name| ... end` with a named block parameter.
+  - Don't use `{ }` blocks on one line, numbered or `it` parameters, `&:symbol` or `&method(...)`.
+- **One step per statement.**
+  - Name intermediate values instead of chaining `map`, `select` and `reduce`.
+  - An explicit loop is better than a clever expression.
+- **Assignment:**
+  - Don't use `||=`, `&&=`, multiple assignment or the safe-navigation operator `&.`.
+  - Refer to an object's own properties and methods through `self.`: `self.speed = 0.0`.
+  - Keep private state in instance variables (`@cooldown`), set in `initialize` or `ready`.
+- **Return:** a method whose value is used ends with an explicit `return`.
+- **Literals:**
+  - Write strings in double quotes.
+  - Interpolate only plain names: `"#{name} has #{count}"`.
+  - Don't use `%w`, `%i` or other percent literals.
+- **Names:**
+  - Use `snake_case` with whole words and no abbreviations.
+  - A predicate ends in `?`.
+  - `!` marks only the engine's explicit decisions, such as `consume!`.
+- **Errors:** use `begin`, `rescue SpecificError => error` and `end`. Never write a bare `rescue`, and never use `rescue` as a modifier.
+- **No metaprogramming** in games, demos or plugins:
+  - not `send`, `public_send`, `method_missing`, `define_method`, `instance_variable_get` or `eval`;
+  - no refinements, and no reopening of core or engine classes.
+  - The engine's own declarations, `property` and `signal`, are defined in C.
+- **Files:** one class per file, named after it (`ship.rb` holds `Ship`), loaded with `require` by its path in the project.
+- **Comments** explain why, not what.
+
+```ruby
+class Turret < Badger::Actor
+  property(:range, :float, default: 8.0, min: 0.0, doc: "How far it sees, in meters.")
+  signal(:fired)
+
+  def ready
+    @cooldown = 0.0
+  end
+
+  def update(dt)
+    @cooldown = @cooldown - dt
+    if @cooldown > 0.0
+      return
+    end
+
+    targets = self.scene.query(Damageable)
+    targets.each do |target|
+      if self.distance_to(target) <= self.range
+        target.damage(10)
+        self.emit(:fired, target)
+        @cooldown = 1.0
+        return
+      end
+    end
+  end
+end
+```
+
+### The cheat sheet
+
+`docs/ruby-cheatsheet.md` lists the whole Ruby API on one page, as Raylib's cheat sheet does for its C API. It has one line for each method, with its arguments and what it returns, grouped by module.
+- A change that adds, changes or removes a Ruby method updates the cheat sheet in the same pull request.
+- A check compares it with the methods defined in C.
+
+## The studio (`badger`) and its plugins
+
+The `badger` host application is the studio. It runs demos and tool plugins, and it will bootstrap, build, run, test and debug plugins (`badger new`, `badger run`, `badger test` and the like). `badger-demo` is its earlier name, which is being retired.
+
+- **One plugin, one job, done very well.** Planned plugins include an image editor, an actor studio, a level designer and a GUI designer. Each is self-contained.
+- **Plugins talk only through files in agnostic formats**: images in PNG or BMP, sound in WAV, data in the engine's JSON formats (projects, scenes, actors, GUI layouts, input). The image editor writes bitmaps that any other plugin, or any game, reads.
+- **A plugin is a project written in Ruby** on the Ruby API, registered with the studio through its registry and reloaded while the studio runs. It never calls another plugin's code.
+- **The studio is built like a game**, on the same runtime. Plugins and demos are scenes that the host gives pause, options, transitions and hot reload.
+- **Every output has a code-first path**: a C or Ruby API, or a command-line tool.
+- **Demos prove the runtime.** Each demo exercises one subsystem and carries an automated test: a fixed number of ticks with recorded input, then checks of its state and, where it draws, a golden image. Every demo is eventually an mruby project; the demos written in C are ported over time.
 
 ## Build, Tests and CI
 
@@ -474,6 +630,64 @@ These C and workflow standards are binding for all project code.
 - Use comments to explain intent, constraints, or non-obvious decisions; do not use comments to narrate code that is already clear (with possible exceptions for public symbols/functions).
 - Prefer functions over function-like macros for behavior. Use macros when the C language or build configuration calls for them, and keep their effects obvious.
 
+## Agent Working Agreement
+
+Work on this project passes between many agents and sessions. These rules keep each handoff lossless.
+
+### Before starting
+
+- Read this file, then [`docs/status.md`](docs/status.md) for what exists, the relevant `docs/*.md`, and [`docs/decisions/`](docs/decisions/) for what the author has decided. Do not decide again what a record has settled. A change to a decision needs the author, and a new record.
+- Find the issue for the work, or open one. Every pull request names its issue.
+
+### Recording what you learn
+
+- **An author's decision becomes a record** in `docs/decisions/NNNN-short-title.md`, in the same pull request that acts on it: the date, the decision, the reason and what it rules out. A decision that lives only in a chat, an issue comment or an agent's memory will be lost.
+- **This file holds principles only.** What is built, what is partly built and what is missing goes in `docs/status.md`, updated by the pull request that changes it.
+- **Known gaps become issues before the merge.** A gap named only in a pull request's body will be lost.
+- **Every new term is a glossary term.** Use the glossary's words, each with one meaning. A new concept gets an entry.
+
+### Pull requests
+
+- One focused change, with a summary, the rationale, the validation and the known gaps. The body ends with `Closes #N` or `Part of #N`.
+- **Stacked pull requests:**
+  - Branch each one from its parent, and bring changes in with merges, never rebases.
+  - Once a parent is squash-merged, its child conflicts with `main`. Where `main`'s copy of a conflicting file equals the parent's tip, take the child's side.
+- **Before a merge**, check whether `main` has moved since the pull request's CI ran, in the same files. If it has, merge `main` in and test again.
+
+### Validation ladder
+
+A pull request's body says which rungs it climbed:
+
+1. **Local:** the MSVC build and the tests that cover the change.
+2. **Other platforms, quickly:** when the author has given access to machines on the local network (Linux, macOS, and the Steam Deck for Windows builds under Proton), build and test there before relying on CI. Their addresses are given by the author, never committed.
+3. **CI:** the full suite, sanitizers, analyzers and coverage on every platform. A pull request is ready only when CI is green, or every red check is a known, tracked flake.
+
+### Hardware safety
+
+Tests and agents may run on the author's real devices.
+
+- **Rumble:** never without saying so first, and then one pulse of at most 250 ms at low strength.
+- **Sound:** no louder than -30 dBFS, and for at most 0.5 s.
+- **Shared machines:**
+  - Don't install packages, use `sudo` or add containers without the author's approval.
+  - Leave every machine's disk with room to spare: the Steam Deck keeps at least 15 GB free.
+  - Remove your build folders when the work merges.
+
+### Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Project | A game or application: its `project.json`, content directories, scenes and scripts |
+| Scene | A tree of actors, loaded from a scene file; scenes stack, and a project's flow moves between them |
+| Actor | A node of a scene, with an ID, children and components |
+| Component | Data on an actor, of a type in the registry (`transform`, `sprite`, `script`) |
+| Behavior | Code that runs for each component of one type in a running scene, as a table of lifecycle functions |
+| Prefab | A scene placed inside another scene, with overrides |
+| Flow | A project's moves between scenes, on events and timeouts, each with its transition |
+| Registry | A table that accepts entries at build time and at run time, and can replace them |
+| Plugin | A self-contained tool of the studio, written in Ruby, that exchanges files with other tools |
+| Demo | A project the studio runs to prove one subsystem, with an automated test |
+
 ## Open Questions
 
 Raise the following open questions when they can no longer be deferred:
@@ -481,5 +695,6 @@ Raise the following open questions when they can no longer be deferred:
 - **Vendor SDKs.** Which headers and redistributable DLLs we adopt for DLSS (NGX or Streamline), FSR (FidelityFX API), XeSS, Reflex (NVAPI) and Anti-Lag 2. We could hand-declare minimal entry points where the license allows, or vendor the official headers. Each needs explicit approval.
 - **D3D12 Agility SDK.** Do we ship Microsoft's redistributable `D3D12Core.dll` to get newer shader models and features (work graphs, SM 6.8+), or stay on the OS runtime?
 - **Physics scope.** Collision queries only, or a full rigid-body solver?
-- **Gameplay code iteration.** Do we hot-reload game code as a runtime-loaded DLL, or is there a scripting layer?
+- **Actors and the ECS.** Scenes are now trees of actors with components. Is the archetype ECS above still the storage for hot simulation data under that tree (as Unreal's Mass sits under its actors), or does the actor tree replace it?
+- **Native plugins.** Plugins are written in Ruby. Will a plugin ever need C code of its own, loaded as a dynamic library, and on what terms?
 - **Fibers.** Are task-system fibers worth adopting after we profile the first scheduler?
