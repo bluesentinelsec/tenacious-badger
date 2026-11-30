@@ -26,7 +26,8 @@ def main():
     if transport != 'glx':
         runs += [('sandbox', sandbox, 'vulkan'),
                  ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'vulkan'),
-                 ('burrow', burrow, 'switch-renderer-on-pause=vulkan', 'opengl')]
+                 ('burrow', burrow, 'switch-renderer-on-pause=vulkan', 'opengl'),
+                 ('burrow', burrow, 'lose-device-on-pause', 'vulkan')]
     for args in runs:
         subprocess.run([sys.executable, test, *args], env=env, check=True)
     return 0

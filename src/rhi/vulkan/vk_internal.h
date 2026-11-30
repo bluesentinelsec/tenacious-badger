@@ -69,6 +69,9 @@ typedef struct vk_device
     vk_api api;
     struct tb_log *log;
     VkInstance instance;
+    /* Devices sharing the loader and the instance: a device made again
+     * after loss uses its predecessor's, and the last destroyed frees them. */
+    uint32_t *instance_users;
     VkDebugUtilsMessengerEXT messenger;
     bool debug_utils;
     bool surfaces;   /* VK_KHR_surface and the platform's surface extensions. */
@@ -84,6 +87,7 @@ typedef struct vk_device
     uint32_t family;
     tb_mutex queue_lock;  /* Submissions and presents to the one queue. */
     VkSemaphore timeline; /* Signalled with each submission's number. */
+    uint64_t first_value; /* The timeline's, where the device it replaces left off. */
     bool lost;
 
     VkDescriptorSetLayout heap_layout;

@@ -617,6 +617,7 @@ static tb_rhi_result tb_vk_create_logical(vk_device *device, tb_vk_candidate *ch
     VkSemaphoreTypeCreateInfo timeline = {0};
     timeline.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;
     timeline.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    timeline.initialValue = device->first_value;
     VkSemaphoreCreateInfo semaphore = {0};
     semaphore.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
     semaphore.pNext = &timeline;
@@ -809,7 +810,8 @@ static void tb_vk_describe(const vk_device *device, tb_rhi_device_info *info)
             info->video_memory += heap->size;
         }
     }
-    info->features = TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES;
+    info->features =
+        TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES | TB_RHI_FEATURE_DEVICE_RECOVERY;
     /* The shader model whose descriptor heaps the bindless arrays stand for. */
     info->shader_model = 66;
     info->max_texture_size = properties->limits.maxImageDimension2D;
@@ -859,6 +861,16 @@ static void tb_vk_device_destroy(void *state)
         tb_vk_memory_release(device);
         device->api.vkDestroyDevice(device->device, NULL);
     }
+    if (device->instance_users != NULL && *device->instance_users > 1)
+    {
+        /* Another device, made again after loss, goes on with the instance. */
+        (*device->instance_users)--;
+        tb_free(device->setup);
+        tb_free(device->setup_aspects);
+        tb_free(device);
+        return;
+    }
+    tb_free(device->instance_users);
     if (device->messenger != VK_NULL_HANDLE && device->api.vkDestroyDebugUtilsMessengerEXT != NULL)
     {
         device->api.vkDestroyDebugUtilsMessengerEXT(device->instance, device->messenger, NULL);
@@ -875,6 +887,9 @@ static void tb_vk_device_destroy(void *state)
 
 /* Presentation: swap chains of the platform's surfaces. */
 
+static tb_rhi_result tb_vk_finish(vk_device *device, tb_vk_candidate *chosen,
+                                  const tb_rhi_device_info *info, tb_rhi_error *error);
+
 static tb_rhi_result tb_vk_device_create(struct tb_window *window,
                                          const tb_rhi_device_options *options, void **state,
                                          tb_rhi_device_info *info, tb_rhi_error *error)
@@ -887,6 +902,8 @@ static tb_rhi_result tb_vk_device_create(struct tb_window *window,
     {
         made = tb_vk_create_instance(device, options->validation, error);
     }
+    device->instance_users = tb_calloc(1, sizeof(*device->instance_users));
+    *device->instance_users = 1;
     /* A surface of the window, to ask which queues present to it. */
     VkSurfaceKHR probe = VK_NULL_HANDLE;
     if (made == TB_RHI_OK && window != NULL)
@@ -905,8 +922,64 @@ static tb_rhi_result tb_vk_device_create(struct tb_window *window,
     }
     if (made == TB_RHI_OK)
     {
-        made = tb_vk_create_logical(device, chosen, error);
+        made = tb_vk_finish(device, chosen, info, error);
     }
+    tb_free(chosen);
+    /* coverage-off: the machines the tests run on make a device */
+    if (made != TB_RHI_OK)
+    {
+        tb_vk_device_destroy(device);
+        return made;
+    }
+    /* coverage-on */
+    tb_vk_describe(device, info);
+    *state = device;
+    return TB_RHI_OK;
+}
+
+/* A device made again on the adapter of one that was lost, sharing its
+ * loader and instance, its timeline going on from the submission that was
+ * last; its objects are made again by the RHI. */
+static tb_rhi_result tb_vk_device_replacement(void *old, const tb_rhi_device_info *info,
+                                              uint64_t submission, void **replacement,
+                                              tb_rhi_error *error)
+{
+    const vk_device *const lost = old;
+    vk_device *const device = tb_calloc(1, sizeof(*device));
+    tb_vk_candidate *const chosen = tb_calloc(1, sizeof(*chosen));
+    device->log = lost->log;
+    device->library = lost->library;
+    device->get_instance_proc = lost->get_instance_proc;
+    device->api = lost->api;
+    device->instance = lost->instance;
+    device->instance_users = lost->instance_users;
+    (*device->instance_users)++;
+    device->debug_utils = lost->debug_utils;
+    device->surfaces = lost->surfaces;
+    device->first_value = submission;
+    tb_vk_query(device, lost->physical, VK_NULL_HANDLE, chosen);
+    tb_rhi_device_info described = *info;
+    const tb_rhi_result made = tb_vk_finish(device, chosen, &described, error);
+    tb_free(chosen);
+    /* coverage-off: only a device whose adapter refuses a second device fails here */
+    if (made != TB_RHI_OK)
+    {
+        tb_vk_device_destroy(device);
+        return made;
+    }
+    /* coverage-on */
+    *replacement = device;
+    return TB_RHI_OK;
+}
+
+/* What a device has once its adapter is chosen: the logical device and its
+ * queue, the one pipeline layout and the bindless heap, the constant
+ * buffer that slots read before one is bound, and the commands that set up
+ * new images. */
+static tb_rhi_result tb_vk_finish(vk_device *device, tb_vk_candidate *chosen,
+                                  const tb_rhi_device_info *info, tb_rhi_error *error)
+{
+    tb_rhi_result made = tb_vk_create_logical(device, chosen, error);
     if (made == TB_RHI_OK)
     {
         device->memory.granularity = device->properties.limits.bufferImageGranularity;
@@ -938,17 +1011,7 @@ static tb_rhi_result tb_vk_device_create(struct tb_window *window,
         }
         made = result == VK_SUCCESS ? TB_RHI_OK : tb_vk_fail(error, result, "the setup commands");
     }
-    tb_free(chosen);
-    /* coverage-off: the machines the tests run on make a device */
-    if (made != TB_RHI_OK)
-    {
-        tb_vk_device_destroy(device);
-        return made;
-    }
-    /* coverage-on */
-    tb_vk_describe(device, info);
-    *state = device;
-    return TB_RHI_OK;
+    return made;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1182,6 +1245,7 @@ const tb_rhi_backend_table tb_rhi_vulkan_backend = {
     .backend = TB_RHI_BACKEND_VULKAN,
     .device_create = tb_vk_device_create,
     .device_destroy = tb_vk_device_destroy,
+    .device_replacement = tb_vk_device_replacement,
     .buffer_create = tb_vk_buffer_create,
     .buffer_destroy = tb_vk_buffer_destroy,
     .buffer_write = tb_vk_buffer_write,
