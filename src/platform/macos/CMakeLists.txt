@@ -16,6 +16,9 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/library_system.c"
     # The arguments are main's own on Linux and macOS.
     "${CMAKE_CURRENT_SOURCE_DIR}/../posix/process.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../posix/process_run.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/process_spawn.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/process_outcome.c"
     # A loaded library's record, the checks of its name, and its messages.
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/library.c"
     # Capturing a stack and naming an address are the same on Linux and macOS.

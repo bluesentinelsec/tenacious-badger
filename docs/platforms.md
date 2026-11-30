@@ -725,6 +725,63 @@ console does; a process with no stream, started detached, writes nowhere.
 | Linux, macOS | `write` on descriptors 1 and 2, and `read` on descriptor 0, each again when a signal interrupts it |
 | Other | "not implemented" |
 
+### The working directory and the terminal
+
+`tb_process_current_directory` gives the process's working directory as an
+absolute UTF-8 path, measured first when the buffer is too small, and
+`tb_process_set_current_directory` changes it, as `go -C` and `git -C` do
+before they run a command. `tb_process_input_is_terminal` says whether a
+person can be typing at standard input, so that a command asks its
+questions only then, as `npm init` does, and takes its defaults otherwise;
+`tb_process_output_is_terminal` says whether one is reading standard
+output, so that a command colors it only then.
+
+| Platform | Directory | Terminal |
+| --- | --- | --- |
+| Windows | `GetCurrentDirectoryW` and `SetCurrentDirectoryW` | A character device with a console mode: `GetFileType` and `GetConsoleMode`, so `NUL` is not one |
+| Linux, macOS | `getcwd` and `chdir` | `isatty` |
+| Other | "not implemented" | "not implemented" |
+
+## Running another program
+
+Public declaration: `include/badger/process.h`. `tb_process_run` runs
+another program and waits for it to end, as `badger new` runs `git` and
+`badger build` will run CMake and the compiler. A `tb_process_command`
+names:
+
+- **the program**: a name such as `git`, looked for in `PATH`'s directories
+  and nowhere else, never the current directory; or a path, used as it is;
+- **its arguments**, a list, never one string for a shell to split: each
+  reaches the child exactly, spaces, quotes and backslashes included;
+- **the directory it starts in**, and its **whole environment**, or the
+  parent's;
+- **each standard stream**: the parent's own (`INHERIT`), kept for the
+  outcome (`CAPTURE`, for output and error), or nothing (`NULL`);
+- **a time limit**, past which the child is ended.
+
+The outcome says how it ended: it **exited**, with its exit code; it was
+**not found**; it **could not be started**; it ran **past its time**; or
+**waiting failed**. Captured output is read while the child runs, so a child
+that writes much to both streams never blocks on a full pipe, and comes back
+terminated, for `tb_process_outcome_release` to free.
+
+A child is given its three standard streams and nothing else of its
+parent's: no other handle or descriptor leaks into it.
+
+| Platform | How |
+| --- | --- |
+| Windows | `CreateProcessW`, with a command line quoted so that `CommandLineToArgvW` and the C runtime give back each argument exactly; a name without an extension is looked for with `.exe`; the three handles passed in a `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`; captured pipes read by a thread each; `TerminateProcess` past the time limit |
+| Linux | `posix_spawn`, with `posix_spawn_file_actions_addclosefrom_np` and `posix_spawn_file_actions_addchdir_np`; captured pipes read with `poll`; `SIGKILL` past the time limit. A child ended by a signal exits with 128 plus the signal, as a shell says |
+| macOS | The same, with `POSIX_SPAWN_CLOEXEC_DEFAULT` and `posix_spawn_file_actions_addinherit_np` in place of closing from descriptor 3 |
+| Other | "not implemented" |
+
+The tests run `tb_process_child`, a program in standard C built beside them,
+with arguments full of spaces, quotes and backslashes, exit codes, captured
+and discarded streams, a megabyte on each stream at once, a directory, an
+environment, empty input and a time limit. On Windows they also split every
+command line back with `CommandLineToArgvW`; on Linux and macOS they check
+a signal's exit code and that no descriptor leaks.
+
 ## Shared libraries
 
 Public declaration: `include/badger/library.h`. `tb_library_open` loads a

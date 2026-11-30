@@ -873,6 +873,7 @@ set(TB_PLATFORM_TEST_SOURCES
     platform/fs_test.c platform/virtual_memory_test.c
     platform/atomic_test.c platform/contract_test.c platform/crash_text_test.c
     platform/library_test.c platform/name_test.c platform/process_test.c
+    platform/process_run_test.c
     platform/random_test.c platform/semaphore_test.c platform/stack_test.c platform/system_test.c
     platform/thread_local_test.c
     platform/thread_options_test.c platform/thread_test.c platform/time_test.c)
@@ -885,7 +886,7 @@ if(WIN32)
     list(APPEND TB_PLATFORM_TEST_SOURCES
         platform/win32/affinity_test.c platform/win32/counter_test.c
         platform/win32/crash_dump_test.c platform/win32/library_test.c
-        platform/win32/process_test.c
+        platform/win32/process_test.c platform/win32/process_run_test.c
         platform/win32/processors_test.c platform/win32/thread_priority_test.c
         platform/win32/thread_wait_test.c)
     set(TB_PLATFORM_PRIVATE_DIRECTORY "${PROJECT_SOURCE_DIR}/src/platform/win32")
@@ -893,12 +894,13 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND TB_PLATFORM_TEST_SOURCES
         platform/linux/affinity_test.c platform/linux/library_test.c
         platform/linux/processors_test.c
-        platform/linux/thread_priority_test.c platform/posix/crash_dump_test.c)
+        platform/linux/thread_priority_test.c platform/posix/crash_dump_test.c
+        platform/posix/process_run_test.c)
     set(TB_PLATFORM_PRIVATE_DIRECTORY "${PROJECT_SOURCE_DIR}/src/platform/linux")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     list(APPEND TB_PLATFORM_TEST_SOURCES platform/macos/library_test.c
         platform/macos/thread_priority_test.c
-        platform/posix/crash_dump_test.c)
+        platform/posix/crash_dump_test.c platform/posix/process_run_test.c)
 endif()
 
 # A shared library for the platform tests to load at run time and never link.
@@ -907,6 +909,15 @@ endif()
 add_library(tb_library_fixture MODULE platform/library_fixture.c)
 set_target_properties(tb_library_fixture PROPERTIES PREFIX "" WINDOWS_EXPORT_ALL_SYMBOLS ON)
 tb_configure_target(tb_library_fixture)
+
+# A program for the platform tests to run as a child process, in standard C,
+# with a file beside it that it reads by a relative path.
+add_executable(tb_process_child platform/process_child.c)
+tb_configure_target(tb_process_child)
+add_custom_command(TARGET tb_process_child POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/process_child_fixture.txt"
+        "$<TARGET_FILE_DIR:tb_process_child>/process_child_fixture.txt")
 
 # The arguments go to tb_add_test_executable.
 function(tb_add_platform_tests target)
@@ -919,7 +930,10 @@ function(tb_add_platform_tests target)
     endif()
     tb_configure_target(${target})
     tb_make_standalone(${target})
-    add_dependencies(${target} tb_library_fixture)
+    add_dependencies(${target} tb_library_fixture tb_process_child)
+    target_compile_definitions(${target} PRIVATE
+        "TB_PROCESS_CHILD_PATH=\"$<TARGET_FILE:tb_process_child>\""
+        "TB_PROCESS_CHILD_DIRECTORY=\"$<TARGET_FILE_DIR:tb_process_child>\"")
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_definitions(${target} PRIVATE
             "TB_LIBRARY_FIXTURE_PATH=\"$<TARGET_FILE:tb_library_fixture>\"")
@@ -961,7 +975,7 @@ add_test(NAME platform_default.every_function_reports_not_implemented
     COMMAND "${CMAKE_COMMAND}" "-DTB_PROBE=$<TARGET_FILE:tb_platform_default_probe>"
         "-DTB_HEADERS=${tb_platform_interface_headers}"
         "-DTB_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
-        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c"
+        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformDefault.cmake")
 # The package key: compiled in from a key file and from a password, it comes
 # back whole and is nowhere in the executable; and keys are made and kept.
