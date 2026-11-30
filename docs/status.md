@@ -53,10 +53,9 @@ gaps) or **not started**. Gaps link their issues.
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Host application | Partial | Built as `badger-demo`; to be renamed `badger` ([decision 0008](decisions/0008-badger-is-the-studio.md)). It has a home screen and a category list, fades, and the pause and options menus. Card art is captured at build time. See [demo](demo.md). |
+| Host application | Partial | `badger` ([decision 0008](decisions/0008-badger-is-the-studio.md)), on the runtime's `host` module (`badger/host.h`, `badger/host_kit.h`): a home screen and a category list, fades, the pause and options menus, and card art captured at build time. Its internals are not public yet (#479), consumers cannot get its screens (#480), and some names stay the demo host's (#481); commands wait for #483. See [demo](demo.md). |
 | Demos | Partial | Twenty-six demos, all in C except Scripted Fireflies. Card gaps: #471. |
 | Burrow | Partial | It plays standalone and as a demo, through the `burrow_game` library. Its options layout still lives in its own content: #472. |
-| `badger-sandbox` | Retiring | A command line over the same demos, kept until its tests move to the host. |
 | Studio plugins | Not started | |
 
 ## Releases
