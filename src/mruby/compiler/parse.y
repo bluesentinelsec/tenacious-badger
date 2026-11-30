@@ -6698,7 +6698,10 @@ mrb_parser_new(mrb_state *mrb)
   pool = mrb_mempool_open(mrb);
   if (!pool) return NULL;
   p = (parser_state*)mrb_mempool_alloc(pool, sizeof(parser_state));
-  if (!p) return NULL;
+  if (!p) {
+    mrb_mempool_close(pool);
+    return NULL;
+  }
 
   *p = parser_state_zero;
   p->mrb = mrb;

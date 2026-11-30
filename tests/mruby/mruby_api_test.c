@@ -619,3 +619,61 @@ TB_TEST(mruby_api, opening_a_state_survives_running_out_of_memory)
         }
     }
 }
+
+/* Source of nested scopes: a class, methods, and blocks in blocks. */
+static const char tb_api_nested_source[] =
+    "class Nested\n"
+    "  def outer(list)\n"
+    "    list.map { |item| [1, 2].map { |x| \"#{item}-#{x}\" } }\n"
+    "  end\n"
+    "\n"
+    "  def self.make(n) = Array.new(n) { |i| i * 2.5 }\n"
+    "end\n";
+
+/* Compiles the nested source without running it. */
+static mrb_value tb_api_compile_nested(mrb_state *mrb, void *data)
+{
+    mrb_ccontext **context = data;
+    *context = mrb_ccontext_new(mrb);
+    (*context)->no_exec = TRUE;
+    (void)mrb_load_nstring_cxt(mrb, tb_api_nested_source, sizeof(tb_api_nested_source) - 1,
+                               *context);
+    return mrb_nil_value();
+}
+
+/* Compiling that runs out of memory at any allocation fails, cleanly: what
+ * the parser and the code generator held, in every scope still open, is
+ * released, which the test's leak check sees, and the state compiles again. */
+TB_TEST(mruby_api, compiling_survives_running_out_of_memory)
+{
+    tb_api_exhaustion exhaustion = {0, SIZE_MAX};
+    mrb_state *mrb = mrb_open_allocf(tb_api_exhausting_allocf, &exhaustion);
+    TB_TEST_REQUIRE(mrb != NULL);
+    mrb_ccontext *context = NULL;
+    size_t before = exhaustion.allocations;
+    mrb_bool raised = FALSE;
+    (void)mrb_protect_error(mrb, tb_api_compile_nested, &context, &raised);
+    TB_TEST_REQUIRE(!raised && mrb->exc == NULL);
+    mrb_ccontext_free(mrb, context);
+    size_t total = exhaustion.allocations - before;
+    TB_TEST_REQUIRE_UINT(total, >, 50);
+
+    for (size_t failure = 0; failure < total; failure++)
+    {
+        context = NULL;
+        exhaustion.fail_at = exhaustion.allocations + failure;
+        (void)mrb_protect_error(mrb, tb_api_compile_nested, &context, &raised);
+        mrb->exc = NULL;
+        exhaustion.fail_at = SIZE_MAX;
+        if (context != NULL)
+        {
+            mrb_ccontext_free(mrb, context);
+        }
+    }
+    exhaustion.fail_at = SIZE_MAX;
+    context = NULL;
+    (void)mrb_protect_error(mrb, tb_api_compile_nested, &context, &raised);
+    TB_TEST_EXPECT(!raised && mrb->exc == NULL);
+    mrb_ccontext_free(mrb, context);
+    mrb_close(mrb);
+}
