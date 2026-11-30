@@ -5,13 +5,27 @@ add_subdirectory(framework)
 # names, to add to a test executable's sources. Several executables share the
 # source, so one target makes it, and each of them waits for that target: with
 # Makefiles, executables that each ran the command would race to write it.
+#
+# A directory that is absolute is taken as it is, and RECURSE after the
+# pattern finds the files in its subdirectories too, each named by its path
+# within the directory.
 function(tb_embed_test_data output name directory pattern)
-    set(source_directory "${CMAKE_CURRENT_SOURCE_DIR}/data/${directory}")
-    file(GLOB files CONFIGURE_DEPENDS "${source_directory}/${pattern}")
+    if(IS_ABSOLUTE "${directory}")
+        set(source_directory "${directory}")
+    else()
+        set(source_directory "${CMAKE_CURRENT_SOURCE_DIR}/data/${directory}")
+    endif()
+    set(recurse OFF)
+    if(ARGN STREQUAL "RECURSE")
+        set(recurse ON)
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS "${source_directory}/${pattern}")
+    else()
+        file(GLOB files CONFIGURE_DEPENDS "${source_directory}/${pattern}")
+    endif()
     set(source "${CMAKE_CURRENT_BINARY_DIR}/test_data/${name}.c")
     add_custom_command(OUTPUT "${source}"
         COMMAND "${CMAKE_COMMAND}" "-DOUTPUT=${source}" "-DNAME=${name}"
-            "-DDIRECTORY=${source_directory}" "-DPATTERN=${pattern}"
+            "-DDIRECTORY=${source_directory}" "-DPATTERN=${pattern}" "-DRECURSE=${recurse}"
             -P "${PROJECT_SOURCE_DIR}/cmake/EmbedTestData.cmake"
         DEPENDS ${files} "${PROJECT_SOURCE_DIR}/cmake/EmbedTestData.cmake"
         COMMENT "Embedding test data ${directory}/${pattern}"
@@ -46,6 +60,14 @@ tb_embed_test_data(TB_MRUBY_GEM_SOURCE tb_mruby_gem_files mruby/gems "*/*.rb")
 tb_embed_test_data(TB_MRUBY_SUPPORT_SOURCE tb_mruby_support_files mruby/support "*.rb")
 # The engine's own Ruby tests of its runtime, in upstream's form.
 tb_embed_test_data(TB_MRUBY_ENGINE_SOURCE tb_mruby_engine_files mruby/engine "*.rb")
+# The Ruby formatter's golden pairs: each input, and the layout it must have.
+tb_embed_test_data(TB_RUBY_FORMAT_INPUT_SOURCE tb_ruby_format_inputs ruby_format "*.input")
+tb_embed_test_data(TB_RUBY_FORMAT_EXPECTED_SOURCE tb_ruby_format_expected ruby_format "*.expected")
+# Every Ruby file of the project, which the formatter must format idempotently
+# and without changing what it does: the demos', the runtime's, the tests'.
+tb_embed_test_data(TB_RUBY_DEMO_SOURCE tb_ruby_demo_files "${PROJECT_SOURCE_DIR}/demo" "*.rb" RECURSE)
+tb_embed_test_data(TB_RUBY_RUNTIME_SOURCE tb_ruby_runtime_files "${PROJECT_SOURCE_DIR}/src" "*.rb" RECURSE)
+tb_embed_test_data(TB_RUBY_TEST_DATA_SOURCE tb_ruby_test_data_files "${CMAKE_CURRENT_SOURCE_DIR}/data" "*.rb" RECURSE)
 # Bytecode for the tests of mruby's loader: badger-mrbc compiles a program to
 # a C array, as the build compiles mrblib (src/mruby/CMakeLists.txt).
 if(TB_MRBC)
@@ -379,6 +401,13 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     mruby/mruby_loader_test.c
     mruby/mruby_api_test.c
     mruby/mruby_numbers_test.c
+    ruby_format/ruby_format_test.c
+    ruby_format/ruby_format_corpus_test.c
+    ${TB_RUBY_FORMAT_INPUT_SOURCE}
+    ${TB_RUBY_FORMAT_EXPECTED_SOURCE}
+    ${TB_RUBY_DEMO_SOURCE}
+    ${TB_RUBY_RUNTIME_SOURCE}
+    ${TB_RUBY_TEST_DATA_SOURCE}
     ${TB_MRUBY_CORE_SOURCE}
     ${TB_MRUBY_GEM_SOURCE}
     ${TB_MRUBY_SUPPORT_SOURCE}
@@ -387,6 +416,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
 set_source_files_properties(mruby/mruby_suite_test.c mruby/mruby_vformat.c mruby/mruby_fiber.c
     mruby/mruby_gem_helpers.c mruby/mruby_parser_test.c mruby/mruby_loader_test.c
     mruby/mruby_api_test.c mruby/mruby_numbers_test.c ${TB_SCRIPT_SOURCES}
+    ruby_format/ruby_format_corpus_test.c ${TB_RUBY_FORMAT_SOURCES}
     PROPERTIES INCLUDE_DIRECTORIES "${TB_MRUBY_INCLUDE_DIRECTORIES}")
 # Gamepads are above the platform adapters, as windowing is: the shared
 # front with a backend of the test's own, and what each backend makes of
@@ -467,7 +497,7 @@ if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
 endif()
 set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCES}
     ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_PROJECT_SOURCES} ${TB_SCENE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
-    ${TB_VFS_SOURCES} ${TB_SCRIPT_SOURCES}
+    ${TB_VFS_SOURCES} ${TB_SCRIPT_SOURCES} ${TB_RUBY_FORMAT_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}

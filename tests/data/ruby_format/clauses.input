@@ -1,0 +1,28 @@
+def risky(value)
+begin
+work(value)
+rescue ArgumentError => error
+
+# Why it is fine.
+log(error)
+else
+done
+ensure
+cleanup
+
+end
+end
+def pick(kind)
+case kind
+when :a
+1
+when :b, :c
+2
+else
+3
+end
+end
+x = [1, 2,
+3].map do |n|
+n * 2
+end

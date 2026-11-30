@@ -7,6 +7,8 @@
 #   NAME       the array of tb_test_file it defines, and NAME_count, its length.
 #   DIRECTORY  the directory of the files.
 #   PATTERN    which files of DIRECTORY to embed, as a glob such as "*.json".
+#   RECURSE    optional: ON to find them in DIRECTORY's subdirectories too,
+#              each named by its path relative to DIRECTORY.
 #
 # Files are in the order of their names. Each array of bytes ends with a zero
 # that its length does not count, so text can be read as a C string, and an
@@ -18,7 +20,11 @@ foreach(variable OUTPUT NAME DIRECTORY PATTERN)
     endif()
 endforeach()
 
-file(GLOB files RELATIVE "${DIRECTORY}" "${DIRECTORY}/${PATTERN}")
+if(RECURSE)
+    file(GLOB_RECURSE files RELATIVE "${DIRECTORY}" "${DIRECTORY}/${PATTERN}")
+else()
+    file(GLOB files RELATIVE "${DIRECTORY}" "${DIRECTORY}/${PATTERN}")
+endif()
 list(SORT files)
 
 # Sixteen bytes to a line.

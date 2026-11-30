@@ -44,6 +44,7 @@ gaps) or **not started**. Gaps link their issues.
 | Projects | Partial | A project loads, mounts its content and names its first scene. Nothing boots from `project.json` yet. |
 | Scenes | Partial | Actor trees, prefabs, a scene stack and a flow, with behaviors run in Godot's order. The flow is not yet wired to the stack, and input does not reach scenes: #473. |
 | Scripting | Partial | mruby owned in `src/mruby`; scripts loaded through the VFS with `require`; actor classes with properties and signals; `script` components run in scenes. See [scripting](scripting.md). The lifecycle contract of [decision 0004](decisions/0004-script-lifecycle.md) is not implemented yet. There is no cheat sheet yet. Open defects: #457. |
+| Ruby formatter | Partial | One fixed layout for Ruby, which keeps every program and comment, and the style rules it cannot fix, reported; a runtime C API read by the engine's own parser. See [ruby-format](ruby-format.md). `badger format` (#483) and the C replacement of the Python style check (#487) are not built yet. |
 | ECS | Not started | See AGENTS.md, Open Questions. |
 | Physics | Not started | |
 | Console and cvars | Partial | Settings, config files and the command line exist; the drop-down console and its commands do not. See [settings](settings.md). |
