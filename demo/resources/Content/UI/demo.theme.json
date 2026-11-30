@@ -32,6 +32,11 @@
       "tab_padding": [36, 10],
       "tab_line_width": 3
     },
+    "Categories.Treeview": {
+      "font": {"role": "body", "weight": 400, "size": 30},
+      "padding": [16, 10],
+      "indent": 40
+    },
     "Brand.Label": {
       "font": {"role": "heading", "weight": 400, "size": 40},
       "text_color": "#ffcc4d"

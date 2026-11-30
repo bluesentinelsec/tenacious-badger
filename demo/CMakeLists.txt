@@ -17,6 +17,7 @@ set(TB_DEMO_HOST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_home.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_host.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_input.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_list.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_rows.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_shell.c"
     CACHE INTERNAL "badger-demo's sources that its tests build")
