@@ -150,6 +150,19 @@ def verify_content(folder, metadata, system):
                 f'Content differs from the build: {name}')
 
 
+def check_project(build, metadata, system):
+    """Burrow's project file, and every scene it reaches, must hold what an
+    export needs (docs/data-model.md), and name the game as the build does."""
+    tool = build / 'bin' / ('badger-data.exe' if system == 'Windows' else 'badger-data')
+    require(tool.is_file(), 'The build has no badger-data to check the project with')
+    run([tool, 'project', '--stage', 'export', ROOT / 'resources/burrow'])
+    project = json.loads((ROOT / 'resources/burrow/project.json').read_text(encoding='utf-8'))
+    require(project['id'] == metadata['identifier'],
+            f"The project's id {project['id']} is not the build's {metadata['identifier']}")
+    require(project['publisher'] == metadata['publisher'],
+            f"The project's publisher {project['publisher']} is not the build's")
+
+
 def metadata_check(folder, metadata, system):
     version = metadata['version']
     publisher = metadata['publisher']
@@ -234,6 +247,7 @@ def main():
     architecture = {'amd64': 'x86_64', 'x86_64': 'x86_64', 'arm64': 'arm64', 'aarch64': 'arm64'}[platform.machine().lower()]
     operating_system = {'Windows': 'windows', 'Darwin': 'macos', 'Linux': 'linux'}[system]
     name = f"tenacious-badger-{metadata['version']}-{operating_system}-{architecture}"
+    check_project(build, metadata, system)
     with tempfile.TemporaryDirectory(prefix='tb-export-') as staging:
         folder = Path(staging) / name
         folder.mkdir()
