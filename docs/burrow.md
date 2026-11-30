@@ -221,7 +221,7 @@ alone. The library is not part of the engine's SDK.
 | `burrow_scene.c` | What the renderer draws: a mesh for each piece, the grid's texture, a material for each surface, and the sky |
 | `burrow_hud.c` | The frame rate's average, and the HUD drawn through the canvas |
 | `burrow_menu.c` | The menus as a state machine: the screen shown, what each choice leads to, and where Back goes; and the main menu's orbiting camera |
-| `burrow_menus.c` | The menus as screens: built from their files, commands by name, the options applied, reverted, and set to their defaults, and the questions asked |
+| `burrow_menus.c` | The menus as screens: built from their files, commands by name, the question asked before quitting, and the options screen given to the engine's options menu (`badger/options_menu.h`), which applies, reverts, sets the defaults, asks before leaving with changes, and switches the renderer |
 | `burrow_settings.c` | The settings: the engine's, Burrow's defaults, the player's file, and the command line's, in layers |
 | `burrow_app.c` | The executable's: the window, the renderer, the menus, the game loop's callbacks, and the diagnostics of a paused device |
 | `main.c` | The executable's command line |

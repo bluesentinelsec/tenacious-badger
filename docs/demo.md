@@ -266,8 +266,6 @@ script).
   every card is made.
 - The options' Controls tab has no rebinding yet; the host takes it once the
   game loop's input is integrated.
-- Burrow keeps its own copy of the options code until it moves onto
-  `badger/options_menu.h`.
 - Desktop exports carry Burrow alone; `badger-demo` is not packaged yet.
 - Burrow in the host has no rebinding of its controls (#446), and reads
   neither Burrow's settings nor its bindings file
