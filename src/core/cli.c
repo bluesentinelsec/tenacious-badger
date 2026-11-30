@@ -111,7 +111,8 @@ static bool tb_cli_long_name_is_valid(const char *name)
 }
 
 /* Asserts what tb_cli_option documents of one entry. */
-static void tb_cli_check_option(const tb_cli_option *option)
+/* `versioned`: whether the program has --version, which no option may then take. */
+static void tb_cli_check_option(const tb_cli_option *option, bool versioned)
 {
     TB_ASSERT(tb_cli_destinations(option) == 1);
     if (tb_cli_is_argument(option))
@@ -127,8 +128,9 @@ static void tb_cli_check_option(const tb_cli_option *option)
                   (tb_cli_is_letter(option->single_dash[0]) && option->single_dash[1] != '\0' &&
                    tb_str_find_char(option->single_dash, 0, TB_STR_END, '=') == TB_STR_NOT_FOUND));
         TB_ASSERT(option->long_name == NULL || tb_cli_long_name_is_valid(option->long_name));
-        TB_ASSERT(option->long_name == NULL || (!tb_str_equal(option->long_name, "help") &&
-                                                !tb_str_equal(option->long_name, "version")));
+        TB_ASSERT(option->long_name == NULL || !tb_str_equal(option->long_name, "help"));
+        TB_ASSERT(option->long_name == NULL || !versioned ||
+                  !tb_str_equal(option->long_name, "version"));
     }
     if (option->choice != NULL)
     {
@@ -142,7 +144,7 @@ static void tb_cli_check_option(const tb_cli_option *option)
 
 /* Asserts what tb_cli_command documents of one command: its entries, no
  * name twice, and arguments in an order that can be read. */
-static void tb_cli_check_command(const tb_cli_command *command)
+static void tb_cli_check_command(const tb_cli_command *command, bool versioned)
 {
     bool optional_seen = false;
     bool variadic_seen = false;
@@ -154,7 +156,7 @@ static void tb_cli_check_command(const tb_cli_command *command)
     for (size_t index = 0; index < command->option_count; index++)
     {
         const tb_cli_option *const option = &command->options[index];
-        tb_cli_check_option(option);
+        tb_cli_check_option(option, versioned);
         for (size_t earlier = 0; earlier < index; earlier++)
         {
             const tb_cli_option *const other = &command->options[earlier];
@@ -866,7 +868,7 @@ static tb_cli_result tb_cli_read_word(tb_cli_parser *parser, const char *word)
                 continue;
             }
             TB_ASSERT(outcome->depth < TB_CLI_DEPTH);
-            tb_cli_check_command(chosen);
+            tb_cli_check_command(chosen, outcome->path[0]->version != NULL);
             outcome->path[outcome->depth] = chosen;
             outcome->depth++;
             outcome->command = chosen;
@@ -1146,7 +1148,7 @@ tb_cli_result tb_cli_parse(const tb_cli_command *program, size_t count,
     outcome->depth = 1;
     outcome->command = program;
     tb_cli_program_name(program, arguments[0], outcome);
-    tb_cli_check_command(program);
+    tb_cli_check_command(program, program->version != NULL);
     parser.outcome = outcome;
     parser.count = count;
     parser.arguments = arguments;

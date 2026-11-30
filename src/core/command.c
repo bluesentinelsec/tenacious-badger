@@ -8,11 +8,13 @@
 #include "badger/assert.h"
 #include "badger/fatal.h"
 #include "badger/memory.h"
+#include "badger/process.h"
 #include "badger/size.h"
 #include "badger/str.h"
 
 #include <stdarg.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* The registry's first capacity, in commands. */
 #define TB_COMMAND_FIRST_CAPACITY 8
@@ -28,16 +30,75 @@ struct tb_command_registry
  * Streams.
  * ------------------------------------------------------------------------- */
 
+/* The process's streams, written beneath the C runtime's buffers, which are
+ * emptied first so that what the program printed comes before. */
 static void tb_command_to_output(void *context, const char *bytes, size_t length)
 {
     (void)context;
-    (void)tb_fmt_print("%.*s", (int)length, bytes);
+    (void)tb_fmt_flush();
+    (void)tb_process_write(TB_PROCESS_OUTPUT, bytes, length);
 }
 
 static void tb_command_to_error(void *context, const char *bytes, size_t length)
 {
     (void)context;
-    (void)tb_fmt_print_error("%.*s", (int)length, bytes);
+    (void)tb_fmt_flush_error();
+    (void)tb_process_write(TB_PROCESS_ERROR, bytes, length);
+}
+
+/* Bytes of standard input read ahead of the line asked for. */
+#define TB_COMMAND_INPUT_CAPACITY 4096
+
+/* What was read of standard input past the last line given: the process
+ * has one standard input, read by one thread at a time. */
+static char tb_command_input[TB_COMMAND_INPUT_CAPACITY];
+static size_t tb_command_input_length = 0;
+static bool tb_command_input_ended = false;
+
+/* A line of standard input, without "\n" or "\r\n". */
+static bool tb_command_read_standard(void *context, char *buffer, size_t capacity, size_t *length)
+{
+    (void)context;
+    for (;;)
+    {
+        const size_t newline =
+            tb_command_input_length == 0
+                ? TB_STR_NOT_FOUND
+                : tb_str_find_char(tb_command_input, 0, tb_command_input_length, '\n');
+        const bool full = tb_command_input_length == sizeof(tb_command_input);
+        if (newline != TB_STR_NOT_FOUND || full ||
+            (tb_command_input_ended && tb_command_input_length > 0))
+        {
+            const size_t end = newline != TB_STR_NOT_FOUND ? newline : tb_command_input_length;
+            size_t line = end;
+            if (line > 0 && tb_command_input[line - 1] == '\r')
+            {
+                line--;
+            }
+            *length = line < capacity ? line : capacity - 1u;
+            memcpy(buffer, tb_command_input, *length);
+            buffer[*length] = '\0';
+            const size_t consumed = newline != TB_STR_NOT_FOUND ? end + 1u : end;
+            memmove(tb_command_input, tb_command_input + consumed,
+                    tb_command_input_length - consumed);
+            tb_command_input_length -= consumed;
+            return true;
+        }
+        if (tb_command_input_ended)
+        {
+            *length = 0;
+            buffer[0] = '\0';
+            return false;
+        }
+        size_t read = 0;
+        if (!tb_process_read_input(tb_command_input + tb_command_input_length,
+                                   sizeof(tb_command_input) - tb_command_input_length, &read) ||
+            read == 0)
+        {
+            tb_command_input_ended = true;
+        }
+        tb_command_input_length += read;
+    }
 }
 
 /* A call's streams, with the process's in place of those not given. */
@@ -58,6 +119,12 @@ static tb_command_io tb_command_streams(const tb_command_io *given)
     {
         io.error = tb_command_to_error;
         io.error_context = NULL;
+    }
+    if (io.read_line == NULL)
+    {
+        io.read_line = tb_command_read_standard;
+        io.input_context = NULL;
+        io.interactive = tb_process_input_is_terminal();
     }
     return io;
 }
@@ -96,6 +163,23 @@ void tb_command_error(const tb_command_call *call, const char *format, ...)
     (void)tb_fmt_vwrite(call->io->error, call->io->error_context, format, arguments);
     va_end(arguments);
     (void)tb_fmt_write(call->io->error, call->io->error_context, "\n");
+}
+
+bool tb_command_read_line(const tb_command_call *call, char *buffer, size_t capacity,
+                          size_t *length)
+{
+    TB_ASSERT(call != NULL && call->io != NULL && buffer != NULL && capacity > 0);
+    TB_ASSERT(length != NULL);
+    *length = 0;
+    buffer[0] = '\0';
+    return call->io->read_line(call->io->input_context, buffer, capacity, length);
+}
+
+void tb_command_flush(const tb_command_call *call)
+{
+    TB_ASSERT(call != NULL);
+    (void)tb_fmt_flush();
+    (void)tb_fmt_flush_error();
 }
 
 int tb_command_finish(const tb_command_call *call, const tb_cli_outcome *outcome)
@@ -334,6 +418,9 @@ void tb_command_write_help(const tb_command_registry *registry, const tb_command
     tb_command_root_release(&root);
 }
 
+/* How a program without a style of its own speaks. */
+static const tb_command_style tb_command_plain_style = TB_COMMAND_STYLE_INIT;
+
 /* Run an entry with a command line whose first argument is `name` and whose
  * others are `rest`. */
 static int tb_command_run_entry(const tb_command_registry *registry,
@@ -364,6 +451,8 @@ static int tb_command_run_entry(const tb_command_registry *registry,
                                   .count = count,
                                   .arguments = arguments,
                                   .io = io,
+                                  .style = program->style != NULL ? program->style
+                                                                  : &tb_command_plain_style,
                                   .context = command->context};
     status = command->run(&call);
     tb_free(arguments);

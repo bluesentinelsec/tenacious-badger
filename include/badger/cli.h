@@ -59,7 +59,9 @@
  * output named "--verbose". `--output=--verbose` gives that name.
  *
  * **Help.** Every command accepts `-h` and `--help`, and a program with a
- * version `--version`; a declaration may not use those names. The help says
+ * version `--version`; a declaration may not use those names. A program
+ * without a version may have an option of its own named `--version`, as
+ * `badger new --version 0.1.0` does. The help says
  * how to use the command, then its description, arguments, options and
  * commands, and its epilog, at 80 columns.
  *

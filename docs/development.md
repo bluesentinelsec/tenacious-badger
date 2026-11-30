@@ -42,6 +42,9 @@ The foundation layer so far, one public header per module under
 | `log.h` | [Logging](logging.md) with replaceable sinks |
 | `cli.h` | [Command lines](command-line.md): options, arguments, subcommands, help, and errors |
 | `command.h` | [A program of commands](badger.md): `NAME <command> <arguments>...`, its commands in a registry, with help and the version built in |
+| `semver.h` | [Semantic versions](badger.md#names-versions-and-licenses), rigidly checked, and ordered by precedence |
+| `naming.h` | [A project's names](badger.md#names-versions-and-licenses): its binary and directory from its display name, its identifier and module path, and their rules |
+| `license.h` | [Licenses](badger.md#names-versions-and-licenses) by SPDX identifier, with suggestions for one mistyped |
 | `process.h` | [The process's command-line arguments](platforms.md#command-line-arguments), as UTF-8 on every platform, its [standard streams](platforms.md#standard-streams), its [working directory](platforms.md#the-working-directory-and-the-terminal), and [other programs run](platforms.md#running-another-program) and waited for |
 | `base64.h` | [Base64](codecs.md#base64): bytes as text and back, strictly |
 | `checksum.h` | [Checksums](codecs.md#checksums): CRC-32 and Adler-32 |
@@ -55,6 +58,8 @@ The foundation layer so far, one public header per module under
 | `json.h` | [JSON](serialization.md): a reader of events, documents in arenas, and a writer |
 | `data.h` | [The data model](data-model.md): projects, scenes, nested actors and components in JSON, read, checked, migrated and written in full by a registry of types a game and its scripts extend |
 | `project.h` | [Projects](data-model.md#booting-a-project): a project's `project.json` loaded, its content mounted, its defaults of settings layered, its first scene, and an export's check |
+| `project_new.h` | [A new project](badger.md#badger-new): its values with their defaults and rules, and its files written at once |
+| `vcs.h` | [Version control](badger.md#version-control) through backends: git, run as a child process, and none |
 | `scene.h` | [Scenes at run time](data-model.md#scenes-at-run-time): a scene file made into a tree of actors with its instances and base, a stack of scenes, and a project's flow |
 | `ruby_format.h` | [The Ruby formatter](ruby-format.md): Ruby in one fixed layout, keeping its program and its comments, with the style rules a layout cannot fix reported |
 | `bitmap.h` | [Bitmaps](media.md#bitmaps): pixels in memory to read, change, blit and scale, and the image files they load from, BMP for now |

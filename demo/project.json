@@ -1,15 +1,20 @@
 {
   "format": "badger-project",
-  "version": 1,
-  "id": "io.github.bluesentinelsec.badger",
+  "version": 2,
+  "type": "app",
   "name": "Badger",
-  "kind": "game",
+  "binary": "",
+  "project_version": "0.1.0",
   "description": "Every demo of the Tenacious Badger engine, on a home screen of cards.",
   "publisher": "bluesentinelsec",
   "copyright": "Copyright 2026 bluesentinelsec",
+  "license": "Apache-2.0",
+  "id": "io.github.bluesentinelsec.badger",
+  "module": "",
   "homepage": "https://github.com/bluesentinelsec/tenacious-badger",
   "icon": "",
   "features": [],
+  "dependencies": [],
   "startup": {
     "scene": "/Game/Scenes/home.scene.json"
   },

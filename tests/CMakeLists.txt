@@ -120,6 +120,9 @@ set(TB_TEST_CASE_SOURCES
     core/cli_test.c
     core/cli_benchmark_test.c
     core/command_test.c
+    core/license_test.c
+    core/naming_test.c
+    core/semver_test.c
     core/decimal_test.c
     core/exclusive_test.c
     core/fatal_test.c
@@ -182,6 +185,8 @@ set(TB_TEST_CASE_SOURCES
     data_model/data_node_test.c
     data_model/data_registry_test.c
     project/project_test.c
+    project/project_new_test.c
+    project/vcs_test.c
     tool/tool_test.c
     scene/scene_test.c
     scene/scene_run_test.c
@@ -390,6 +395,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     # to itself; the shell from the files the host ships.
     host/host_director_test.c
     host/host_kit_test.c
+    host/host_new_test.c
     host/host_rows_test.c
     host/host_shell_test.c
     jobs/deque_test.c
@@ -739,6 +745,11 @@ if(TARGET badger_studio)
             "-DTB_ARGUMENT=demos|--renderer|null" "-DTB_STATUS=2"
             "-DTB_EXPECTED=badger demos: error: unknown option '--renderer'"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    # badger new, as a user runs it without a terminal: the project, its
+    # plain Ruby, and what it refuses.
+    add_test(NAME studio.new_makes_a_tool_project
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_new_test.py"
+            "$<TARGET_FILE:badger_studio>" "${PROJECT_SOURCE_DIR}")
     add_test(NAME studio.writes_its_output_to_a_log_file
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/log_file_test.py"
             "$<TARGET_FILE:badger_studio>" "shapes" demos)

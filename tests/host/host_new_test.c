@@ -1,0 +1,474 @@
+/* `badger new` with a person at the terminal, played from a script of
+ * answers: the questions and their defaults, refused answers asked again,
+ * the summary and its edits, cancelling, and the line that makes the same
+ * project without questions; and without a person, from flags. Each case
+ * runs in a temporary directory of its own, with a version-control backend
+ * of the test's, so that none depends on the machine's git. */
+#include "host/host_commands.h"
+
+#include "badger/command.h"
+#include "badger/file.h"
+#include "badger/fmt.h"
+#include "badger/process.h"
+#include "badger/str.h"
+#include "badger/vcs.h"
+
+#include "tb_test.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#define TEST_CAPTURE_CAPACITY 16384
+#define TEST_PATH_CAPACITY 4096
+
+/* -------------------------------------------------------------------------
+ * Streams: output kept, answers read from a script.
+ * ------------------------------------------------------------------------- */
+
+typedef struct capture
+{
+    char text[TEST_CAPTURE_CAPACITY];
+    size_t length;
+} capture;
+
+static void capture_write(void *context, const char *bytes, size_t length)
+{
+    capture *const into = context;
+    const size_t room = TEST_CAPTURE_CAPACITY - 1 - into->length;
+    const size_t taken = length < room ? length : room;
+    memcpy(into->text + into->length, bytes, taken);
+    into->length += taken;
+    into->text[into->length] = '\0';
+}
+
+typedef struct script
+{
+    const char *const *answers;
+    size_t count;
+    size_t next;
+} script;
+
+static bool script_read(void *context, char *buffer, size_t capacity, size_t *length)
+{
+    script *const answers = context;
+    if (answers->next >= answers->count)
+    {
+        return false;
+    }
+    (void)tb_fmt_buffer(buffer, capacity, "%s", answers->answers[answers->next]);
+    *length = tb_str_length(buffer);
+    answers->next++;
+    return true;
+}
+
+/* -------------------------------------------------------------------------
+ * A version-control backend that makes a repository's directory.
+ * ------------------------------------------------------------------------- */
+
+static size_t created_repositories = 0;
+
+static bool fake_available(void *context)
+{
+    (void)context;
+    return true;
+}
+
+static bool fake_inside(void *context, const char *path)
+{
+    (void)context;
+    (void)path;
+    return false;
+}
+
+static bool fake_create(void *context, const char *path, char *message, size_t capacity)
+{
+    char metadata[TEST_PATH_CAPACITY] = {0};
+    (void)context;
+    (void)message;
+    (void)capacity;
+    created_repositories++;
+    (void)tb_fmt_buffer(metadata, sizeof(metadata), "%s/.git", path);
+    return tb_fs_make_directory((tb_path_view){metadata, tb_str_length(metadata)}) == TB_FS_OK;
+}
+
+static bool fake_user_name(void *context, char *buffer, size_t capacity)
+{
+    (void)context;
+    (void)tb_fmt_buffer(buffer, capacity, "Michael Long");
+    return true;
+}
+
+static tb_vcs_registry *fake_registry(void)
+{
+    tb_vcs_registry *const registry = tb_vcs_registry_create();
+    const tb_vcs_backend git = {.name = "git",
+                                .summary = "git",
+                                .metadata_directory = ".git",
+                                .ignore_file = ".gitignore",
+                                .version = 1,
+                                .available = fake_available,
+                                .inside_repository = fake_inside,
+                                .create_repository = fake_create,
+                                .user_name = fake_user_name};
+    tb_vcs_register(registry, &git);
+    return registry;
+}
+
+/* -------------------------------------------------------------------------
+ * A run of `badger new` in a temporary directory.
+ * ------------------------------------------------------------------------- */
+
+typedef struct run
+{
+    capture output;
+    capture error;
+    char workspace[TEST_PATH_CAPACITY];
+    int status;
+} run;
+
+static void remove_tree(const char *path)
+{
+    tb_directory directory = {0};
+    char name[TEST_PATH_CAPACITY] = {0};
+    size_t required = 0;
+    tb_fs_info info = {0};
+    const tb_path_view view = {path, tb_str_length(path)};
+
+    if (tb_fs_query(view, &info) != TB_FS_OK)
+    {
+        return;
+    }
+    if (info.kind == TB_FS_DIRECTORY && tb_directory_open(view, &directory) == TB_FS_OK)
+    {
+        while (tb_directory_next(&directory, name, sizeof(name), &required) == TB_FS_OK)
+        {
+            char child[TEST_PATH_CAPACITY] = {0};
+            (void)tb_fmt_buffer(child, sizeof(child), "%s/%s", path, name);
+            remove_tree(child);
+        }
+        (void)tb_directory_close(&directory);
+    }
+    (void)tb_fs_remove(view);
+}
+
+static bool exists_in(const run *result, const char *name)
+{
+    char path[TEST_PATH_CAPACITY] = {0};
+    tb_fs_info info = {0};
+    (void)tb_fmt_buffer(path, sizeof(path), "%s/%s", result->workspace, name);
+    return tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK;
+}
+
+static bool said(const capture *text, const char *expected)
+{
+    return tb_str_find(text->text, 0, TB_STR_END, expected) != TB_STR_NOT_FOUND;
+}
+
+/* Runs `badger new` with its arguments, the answers, and a person at the
+ * terminal or not, in a new temporary directory, which the caller removes. */
+static void run_new(run *result, const char *const *arguments, size_t argument_count,
+                    const char *const *answers, size_t answer_count, bool interactive)
+{
+    char previous[TEST_PATH_CAPACITY] = {0};
+    const char *line[32] = {"badger", "new"};
+    script played = {answers, answer_count, 0};
+    tb_vcs_registry *const registry = fake_registry();
+    tb_command_registry *const commands = tb_command_registry_create();
+    const tb_command create = {.name = "new",
+                               .summary = "Create a project.",
+                               .run = tb_host_command_new,
+                               .context = registry,
+                               .version = 1};
+    const tb_command_program program = {.name = "badger"};
+    const tb_command_io io = {.output = capture_write,
+                              .output_context = &result->output,
+                              .error = capture_write,
+                              .error_context = &result->error,
+                              .read_line = script_read,
+                              .input_context = &played,
+                              .interactive = interactive};
+
+    memset(result, 0, sizeof(*result));
+    TB_TEST_REQUIRE_UINT(argument_count + 2u, <=, 32u);
+    for (size_t index = 0; index < argument_count; index++)
+    {
+        line[index + 2u] = arguments[index];
+    }
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory((tb_path_view){NULL, 0}, result->workspace, sizeof(result->workspace)),
+        ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_process_current_directory(previous, sizeof(previous)), >, 0);
+    TB_TEST_REQUIRE(tb_process_set_current_directory(result->workspace));
+    (void)tb_command_register(commands, &create);
+    created_repositories = 0;
+    result->status = tb_command_main(commands, &program, argument_count + 2u, line, &io);
+    TB_TEST_EXPECT(tb_process_set_current_directory(previous));
+    tb_command_registry_destroy(commands);
+    tb_vcs_registry_destroy(registry);
+}
+
+/* -------------------------------------------------------------------------
+ * With a person at the terminal.
+ * ------------------------------------------------------------------------- */
+
+TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
+{
+    /* docs/badger-new.md's first session: a name and a description typed,
+     * every other question answered with Enter. */
+    static const char *const answers[] = {
+        "Weather Report", "", "", "Prints today's forecast for a city", "", "", ""};
+    run result;
+
+    run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(said(&result.output, "Let's create a badger project. Press Enter to accept "
+                                        "the value in brackets.\n\n"));
+    TB_TEST_EXPECT(said(&result.output, "  Name (--name)                 [My Tool] \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "  Type (--type)                 [tool] \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "  Version (--version)           [0.1.0] \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "  Description (--description)   [A command-line tool "
+                                        "made with badger.] \xe2\x80\xba "));
+    TB_TEST_EXPECT(
+        said(&result.output, "  Publisher (--publisher)       [Michael Long] \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "  License (--license)           [MIT] \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x8c Weather-Report \xe2\x94\x80"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --type          tool (a command-line "
+                                        "program)\n"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --binary        Weather-Report        "
+                                        "(the program: Weather-Report.exe on Windows)\n"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --copyright     Copyright "));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --id            "
+                                        "io.github.michaellong.weather-report\n"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --module        "
+                                        "github.com/michaellong/weather-report\n"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --directory     ./Weather-Report\n"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --vcs           git\n"));
+    TB_TEST_EXPECT(said(&result.output, "  Create it? [Y/n/edit] \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "Created tool `Weather-Report` in ./Weather-Report\n"));
+    TB_TEST_EXPECT(said(&result.output,
+                        "  To make the same project without questions:\n"
+                        "    badger new --name \"Weather Report\" --description \"Prints "
+                        "today's forecast for a city\" --yes\n"));
+    TB_TEST_EXPECT(said(&result.output, "Next:\n  cd Weather-Report\n  badger run -- Seattle"));
+    TB_TEST_EXPECT_UINT(result.error.length, ==, 0);
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/project.json"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/main.rb"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/test/main_test.rb"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/.git"));
+    TB_TEST_EXPECT_UINT(created_repositories, ==, 1);
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, a_wrong_answer_says_why_and_is_asked_again)
+{
+    static const char *const answers[] = {
+        "3D Viewer", "con", "Weather Report", "", "1.0", "", "", "", "GPL", "", ""};
+    run result;
+
+    run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 A name must start with a letter. Try "
+                                        "\"Viewer 3D\".\n"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 \"con\" is reserved by Windows and can't "
+                                        "be a program's name. Try \"Con Tool\".\n"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 \"1.0\" is not a semantic version. Use "
+                                        "MAJOR.MINOR.PATCH, such as 1.0.0.\n"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x9c\x97 \"GPL\" is not an SPDX license "
+                                        "identifier. Did you mean GPL-3.0-only or "
+                                        "GPL-3.0-or-later?\n"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/project.json"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, edit_changes_a_derived_value_before_anything_is_written)
+{
+    static const char *const answers[] = {"Weather Report",
+                                          "",
+                                          "",
+                                          "",
+                                          "",
+                                          "",
+                                          "edit",
+                                          "--module",
+                                          "github.com/bluesentinelsec/weather",
+                                          ""};
+    run result;
+    tb_fs_buffer manifest = {0};
+    char path[TEST_PATH_CAPACITY] = {0};
+
+    run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(said(&result.output, "  Which one?  --binary --copyright --id --module "
+                                        "--directory --vcs\n"));
+    TB_TEST_EXPECT(said(&result.output, "  --module   [github.com/michaellong/weather-report] "
+                                        "\xe2\x80\xba "));
+    (void)tb_fmt_buffer(path, sizeof(path), "%s/Weather-Report/project.json", result.workspace);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, 65536, &manifest), ==,
+        TB_FS_OK);
+    TB_TEST_EXPECT(tb_str_find((const char *)manifest.data, 0, TB_STR_END,
+                               "\"module\": \"github.com/bluesentinelsec/weather\"") !=
+                   TB_STR_NOT_FOUND);
+    tb_fs_buffer_free(&manifest);
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, no_at_the_summary_cancels_and_leaves_nothing)
+{
+    static const char *const answers[] = {"", "", "", "", "", "", "n"};
+    run result;
+
+    run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_FAILURE);
+    TB_TEST_EXPECT(said(&result.output, "Cancelled. Nothing was created.\n"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-Tool"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, input_that_ends_cancels_and_leaves_nothing)
+{
+    /* Ctrl+D, or Ctrl+Z on Windows, at a question. */
+    static const char *const answers[] = {"Weather Report", ""};
+    run result;
+
+    run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_FAILURE);
+    TB_TEST_EXPECT(said(&result.output, "Cancelled. Nothing was created.\n"));
+    TB_TEST_EXPECT(!exists_in(&result, "Weather-Report"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, flags_given_are_not_asked_for)
+{
+    static const char *const arguments[] = {"--name", "Weather Report", "--license", "Apache-2.0"};
+    static const char *const answers[] = {"", "", "", "", ""};
+    run result;
+
+    run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), answers, TB_TEST_COUNT_OF(answers),
+            true);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(!said(&result.output, "Name (--name)"));
+    TB_TEST_EXPECT(!said(&result.output, "License (--license)"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --license       Apache-2.0\n"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, yes_asks_nothing_even_at_a_terminal)
+{
+    static const char *const arguments[] = {"--name", "Weather Report", "--yes"};
+    run result;
+
+    run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), NULL, 0, true);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.output.text, ==,
+                          "Created tool `Weather-Report` in ./Weather-Report\n");
+    remove_tree(result.workspace);
+}
+
+/* -------------------------------------------------------------------------
+ * Without a person: flags and defaults only.
+ * ------------------------------------------------------------------------- */
+
+TB_TEST(host_new, without_a_terminal_every_default_is_taken)
+{
+    run result;
+
+    run_new(&result, NULL, 0, NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created tool `My-Tool` in ./My-Tool\n");
+    TB_TEST_EXPECT(exists_in(&result, "My-Tool/project.json"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, every_flag_is_taken)
+{
+    static const char *const arguments[] = {"--type",
+                                            "tool",
+                                            "--name",
+                                            "Weather Report",
+                                            "--version",
+                                            "1.2.3",
+                                            "--description",
+                                            "Forecasts",
+                                            "--publisher",
+                                            "bluesentinelsec",
+                                            "--license",
+                                            "Apache-2.0",
+                                            "--module=github.com/bluesentinelsec/weather-report",
+                                            "--directory",
+                                            "tools/weather",
+                                            "--binary",
+                                            "weather",
+                                            "--copyright",
+                                            "Copyright 2026 bluesentinelsec",
+                                            "--id",
+                                            "io.github.bluesentinelsec.weather",
+                                            "--vcs",
+                                            "none"};
+    run result;
+
+    run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created tool `weather` in tools/weather\n");
+    TB_TEST_EXPECT(exists_in(&result, "tools/weather/project.json"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, a_value_that_breaks_its_rule_is_a_usage_error)
+{
+    static const char *const arguments[] = {"--name", "Weather Report", "--version", "1.0"};
+    run result;
+
+    run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_STRING(result.error.text, ==,
+                          "error: --version \"1.0\" is not a semantic version. Use "
+                          "MAJOR.MINOR.PATCH, such as 1.0.0.\n");
+    TB_TEST_EXPECT(!exists_in(&result, "Weather-Report"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, a_flag_given_twice_is_a_usage_error)
+{
+    static const char *const arguments[] = {"--name", "A", "--name=B"};
+    run result;
+
+    run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_STRING(result.error.text, ==,
+                          "error: --name is given more than once; give each flag once.\n");
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, a_dry_run_shows_what_would_be_made)
+{
+    static const char *const arguments[] = {"--name", "Weather Report", "--yes", "--dry-run"};
+    run result;
+
+    run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.output.text, ==,
+                          "Would create tool `Weather-Report` in ./Weather-Report:\n"
+                          "  project.json\n"
+                          "  src/main.rb\n"
+                          "  test/main_test.rb\n"
+                          "  .gitignore\n"
+                          "  README.md\n"
+                          "and run `git init`.\n");
+    TB_TEST_EXPECT(!exists_in(&result, "Weather-Report"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, quiet_says_nothing_and_none_makes_no_repository)
+{
+    static const char *const arguments[] = {"--quiet", "--vcs", "none"};
+    run result;
+
+    run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_UINT(result.output.length, ==, 0);
+    TB_TEST_EXPECT(exists_in(&result, "My-Tool/project.json"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-Tool/.git"));
+    TB_TEST_EXPECT_UINT(created_repositories, ==, 0);
+    remove_tree(result.workspace);
+}

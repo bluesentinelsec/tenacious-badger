@@ -406,7 +406,12 @@ typedef struct tb_host_program
  *   without the player's file. A command line that begins with an option
  *   other than `--help` or `--version` is the studio's.
  * - `demos`: list the scenes.
+ * - `new`, and `init`, the same command: create a project
+ *   (badger/project_new.h), as docs/badger-new.md specifies.
  * - `help` and `version`, and the program's own `commands`.
+ *
+ * Its own options, before any command, are `-C DIR`, `--quiet`,
+ * `--verbose`, `--color auto|always|never` and `--log-file FILE`.
  *
  * It catches crashes (tb_crash_catch()) and writes their dumps.
  * @param program Required.

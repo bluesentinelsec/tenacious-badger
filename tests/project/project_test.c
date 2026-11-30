@@ -116,7 +116,8 @@ TB_TEST(project_boot, a_project_is_read_from_its_directory)
                          TB_PROJECT_OK);
     TB_TEST_EXPECT_STRING(tb_project_id(project), ==, "io.github.someone.game");
     TB_TEST_EXPECT_STRING(tb_project_name(project), ==, "Game");
-    TB_TEST_EXPECT(!tb_project_is_application(project));
+    /* A version 1 game is a version 2 app. */
+    TB_TEST_EXPECT(tb_project_is_application(project));
     TB_TEST_EXPECT_STRING(tb_project_start_scene(project), ==, "/Game/Scenes/play.scene.json");
     TB_TEST_EXPECT_STRING(tb_data_document_format(tb_project_document(project)), ==,
                           "badger-project");
