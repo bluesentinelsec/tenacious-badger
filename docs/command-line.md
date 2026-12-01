@@ -21,6 +21,13 @@ destination is set says what kind of entry it is:
 | `number` | a finite decimal | the value |
 | `choice` | one of `choices` | its index |
 | `texts` | any text, each time it is given | appended to an array of `capacity`, with `*count` |
+| `rest` | nothing: it ends the command line | every argument after it, word for word, with `*count` |
+
+A `rest` option is a **terminator**, as gdb's `--args` is: nothing after it
+is read as the command's own, so a program it runs gets its flags and `--`
+too. Only a long option may be one. `badger/command.h` declares the one
+every command of `badger` that runs a program uses, `--args`
+(`tb_command_args_option()`).
 
 An entry with a `short_name`, `long_name`, or `single_dash` is an option. An entry without any of these is
 a positional argument, named by `name`. An argument with `texts` takes all
@@ -167,7 +174,12 @@ tool: error: unknown option '--jbos'; did you mean '--jobs'?
 to standard error. It returns `EXIT_SUCCESS`, or `TB_CLI_EXIT_USAGE` (2) after
 an error, as argparse and most command-line programs do. Nothing here ends
 the process: the program returns the status from `main`.
-`tb_cli_write_help()` and `tb_cli_write_usage()` write to any sink.
+`tb_cli_write_help()` and `tb_cli_write_usage()` write to any sink, and
+`tb_cli_finish_to()` finishes as `tb_cli_finish()` does, to sinks of the
+caller's.
+
+A program of many commands, `badger <command> <arguments>...`, is built on
+these with `badger/command.h`: see [the badger command line](badger.md).
 
 ## Contracts
 
