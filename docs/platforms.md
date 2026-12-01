@@ -710,6 +710,21 @@ report lands in the same file, in order, and it leaves both unbuffered.
 | Linux, macOS | `open`, duplicated onto descriptors 1 and 2 with `dup2` |
 | Other | "not implemented" |
 
+### Standard streams
+
+`tb_process_write` writes UTF-8 to standard output or standard error, and
+`tb_process_read_input` reads standard input. A command-line tool's `STDIN`,
+`STDOUT` and `STDERR` are these ([tools](tools.md)). Writes go to the
+system's stream at once, beneath the C runtime's buffers, so a caller that
+also prints with `tb_fmt_print` calls `tb_fmt_flush` first, as the script
+console does; a process with no stream, started detached, writes nowhere.
+
+| Platform | How |
+| --- | --- |
+| Windows | A console is written with `WriteConsoleW` and read with `ReadConsoleW`, as UTF-16, so it shows UTF-8 whatever its code page; a line typed ends in `"\n"`, and Ctrl+Z at a line's start ends the input. A file or a pipe is written with `WriteFile` and read with `ReadFile`, byte for byte; a pipe's writer closing it is its end |
+| Linux, macOS | `write` on descriptors 1 and 2, and `read` on descriptor 0, each again when a signal interrupts it |
+| Other | "not implemented" |
+
 ### The working directory and the terminal
 
 `tb_process_current_directory` gives the process's working directory as an

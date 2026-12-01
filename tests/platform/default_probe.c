@@ -293,6 +293,19 @@ TB_TEST(platform_default, tb_process_write_output_to)
     (void)tb_process_write_output_to("output.log");
 }
 
+TB_TEST(platform_default, tb_process_write)
+{
+    (void)tb_process_write(TB_PROCESS_OUTPUT, "", 0);
+}
+
+TB_TEST(platform_default, tb_process_read_input)
+{
+    char bytes[8] = {0};
+    size_t length = 0;
+
+    (void)tb_process_read_input(bytes, sizeof(bytes), &length);
+}
+
 TB_TEST(platform_default, tb_process_current_directory)
 {
     (void)tb_process_current_directory(NULL, 0);

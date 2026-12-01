@@ -181,6 +181,7 @@ set(TB_TEST_CASE_SOURCES
     data_model/data_node_test.c
     data_model/data_registry_test.c
     project/project_test.c
+    tool/tool_test.c
     scene/scene_test.c
     scene/scene_run_test.c
     serialize/json_test.c
@@ -261,6 +262,8 @@ set(TB_TEST_CASE_SOURCES
     script/script_test.c
     script/script_actor_test.c
     script/script_confine_test.c
+    script/script_debug_test.c
+    script/script_feature_test.c
     script/script_scene_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c
@@ -520,7 +523,7 @@ if(TB_TERMINAL_DRIVER_SOURCES)
     endif()
 endif()
 set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCES}
-    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_PROJECT_SOURCES} ${TB_SCENE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
+    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_PROJECT_SOURCES} ${TB_TOOL_SOURCES} ${TB_SCENE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
     ${TB_VFS_SOURCES} ${TB_SCRIPT_SOURCES} ${TB_RUBY_FORMAT_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
