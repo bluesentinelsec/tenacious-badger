@@ -163,10 +163,90 @@ input, after which a read returns `TB_TERMINAL_CLOSED`.
 A program's terminal code is tested on a virtual terminal byte for byte, and
 recorded input is played back through one.
 
+## The line editor
+
+`line_editor.h` reads a line as readline does: a prompt, a line edited with
+Emacs's keys, a history to recall and search, and completion. It is
+platform-agnostic, over a terminal of `terminal.h`, real or virtual.
+
+```c
+tb_line_editor *editor = NULL;
+tb_line_editor_create(&(tb_line_editor_options){.complete = complete_command}, &editor);
+const char *line = NULL;
+size_t length = 0;
+while (tb_line_editor_read(editor, terminal, "> ", &line, &length, NULL) != TB_LINE_END)
+{
+    tb_line_editor_add_history(editor, line);
+}
+```
+
+A read puts the terminal in raw mode, and gives it back as it was. It draws
+the prompt and the line on the row the cursor is on, and draws them again,
+whole and in one write, after every key: a carriage return, the prompt, the
+part of the line that fits, an erase to the end of the row, and a move to the
+cursor's column. A line wider than the row scrolls sideways to keep the cursor
+in sight, with the last column left empty so that a full row never wraps. A
+prompt may hold SGR colors, which take no cells.
+
+| Keys | What they do |
+| --- | --- |
+| Left, Ctrl+B; Right, Ctrl+F | Move a character |
+| Alt+B, Ctrl+Left; Alt+F, Ctrl+Right | Move a word |
+| Home, Ctrl+A; End, Ctrl+E | Move to the start or the end |
+| Backspace, Ctrl+H; Delete | Delete the character before or under the cursor |
+| Ctrl+D | Delete the character under the cursor; on an empty line, end the input |
+| Ctrl+K; Ctrl+U | Cut to the end; cut to the start |
+| Ctrl+W; Alt+Backspace; Alt+D | Cut the word before back to a space; back to a word's start; cut the word after |
+| Ctrl+Y | Paste what was cut last; cuts in a row are cut together |
+| Ctrl+T | Swap the characters before and under the cursor |
+| Up, Ctrl+P; Down, Ctrl+N | Recall the history |
+| Ctrl+R | Search the history as you type |
+| Tab | Complete; a second Tab lists what is possible |
+| Ctrl+L | Clear the screen |
+| Ctrl+C | Abandon the line: `TB_LINE_INTERRUPTED` |
+| Enter | Take the line |
+
+A character, to the cursor, is a grapheme: a character with its combining
+marks, an emoji sequence, or a flag, which take the cells `cells.h` says, so
+a wide character is moved over and deleted as one and drawn two cells wide.
+
+**History.** The history is in memory, the oldest first, up to the options'
+capacity (1000 lines). A line is added by the caller, with
+`tb_line_editor_add_history()`, unless it is empty or the same as the last.
+`tb_line_editor_save_history()` writes it to a file, a line each, replacing the
+file whole; `tb_line_editor_load_history()` adds a file's lines. Ctrl+R shows
+`(reverse-i-search)` and the query, and the newest line that holds it; Ctrl+R
+again finds an older one, Backspace shortens the query, Enter takes the line,
+Escape or Ctrl+G gives back the line from before, and any other key takes the
+line and does what it does.
+
+**Completion.** Tab calls the options' completion function with the line and
+the cursor. It adds candidates with `tb_line_completions_add()`; each replaces
+the text from the start of the word before the cursor, or from where
+`tb_line_completions_replace_from()` says. One candidate is typed; several are
+typed as far as they agree; when they agree no further, Tab rings the bell,
+and a second Tab lists them in columns under the line. A command line built
+with `cli.h` bridges its commands and options to this function.
+
+**Without a terminal.** A program whose input is a pipe or a file, as
+`tb_terminal_stream_is_terminal()` says, reads lines with
+`tb_line_editor_read_plain()`: the bytes up to each line feed, without a
+carriage return before it, with no prompt and no editing. It reads standard
+input, or a reader the caller gives.
+
+## Cells
+
+`cells.h` says how many cells a character takes, as terminals give it: two
+for East Asian wide and fullwidth characters and emoji, none for combining
+marks, joiners, variation selectors and format characters, one for the rest.
+The ranges are compiled in. A grapheme takes the cells of its first character,
+and a flag two.
+
 ## Threading
 
-A terminal is externally synchronized: one thread at a time calls the
-functions that name it.
+A terminal, and a line editor, is externally synchronized: one thread at a
+time calls the functions that name it. The functions of `cells.h` are
+thread-safe.
 
 ## Tests
 
@@ -184,6 +264,14 @@ test makes, never on the one a person is using:
   (`tests/platform/win32/terminal_console_test.c`). The translation of input
   records is tested with records the test makes.
 
+The line editor is tested on virtual terminals: recorded keys are fed as a
+terminal sends them, and the line read and every byte the editor wrote are
+compared with what is expected (`tests/terminal/line_editor_test.c`).
+
 ## Not yet
 
-- A Ruby surface, `Badger::Terminal`.
+- A Ruby surface, `Badger::Terminal`: #513.
+- Width and grapheme tables generated from the Unicode data: #515.
+- The Windows console's mode put back after a crash: #516.
+- Completion from a `cli.h` command tree: #517.
+- Lines longer than the terminal edited on several rows: #518.
