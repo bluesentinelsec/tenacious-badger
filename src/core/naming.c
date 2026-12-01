@@ -490,6 +490,37 @@ tb_name_result tb_name_module(const char *handle, const char *binary, char *buff
     return result == TB_NAME_OK ? tb_name_check_module(buffer) : result;
 }
 
+tb_name_result tb_name_namespace(const char *binary, char *buffer, size_t capacity)
+{
+    size_t length = 0;
+    bool part_start = true;
+
+    TB_ASSERT(binary != NULL && buffer != NULL);
+    const tb_name_result checked = tb_name_check_binary(binary);
+    if (checked != TB_NAME_OK)
+    {
+        return checked;
+    }
+    for (size_t index = 0; binary[index] != '\0'; index++)
+    {
+        const char c = binary[index];
+        if (c == '-')
+        {
+            part_start = true;
+            continue;
+        }
+        if (length + 1u >= capacity)
+        {
+            return TB_NAME_NO_ROOM;
+        }
+        buffer[length] = part_start ? tb_name_upper(c) : c;
+        length++;
+        part_start = false;
+    }
+    buffer[length] = '\0';
+    return TB_NAME_OK;
+}
+
 tb_name_result tb_name_check_identifier(const char *identifier)
 {
     size_t labels = 0;

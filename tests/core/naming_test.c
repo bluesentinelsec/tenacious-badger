@@ -246,6 +246,30 @@ TB_TEST(core_naming, module_paths_follow_go_s_rules_in_lowercase)
     }
 }
 
+TB_TEST(core_naming, a_binary_gives_the_ruby_namespace)
+{
+    static const struct
+    {
+        const char *binary;
+        const char *expected;
+    } cases[] = {
+        {"Weather-Report", "WeatherReport"}, {"my-tool", "MyTool"},    {"weather", "Weather"},
+        {"HTTPServer", "HTTPServer"},        {"v2-tool-3", "V2Tool3"},
+    };
+    char constant[TB_NAME_CAPACITY] = {0};
+
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
+    {
+        TB_TEST_CONTEXT("%s", cases[index].binary);
+        TB_TEST_EXPECT_UINT(tb_name_namespace(cases[index].binary, constant, sizeof(constant)), ==,
+                            TB_NAME_OK);
+        TB_TEST_EXPECT_STRING(constant, ==, cases[index].expected);
+    }
+    TB_TEST_EXPECT_UINT(tb_name_namespace("3d", constant, sizeof(constant)), ==,
+                        TB_NAME_NOT_LETTER_FIRST);
+    TB_TEST_EXPECT_UINT(tb_name_namespace("Weather-Report", constant, 4), ==, TB_NAME_NO_ROOM);
+}
+
 TB_TEST(core_naming, results_have_reasons)
 {
     TB_TEST_EXPECT_STRING(tb_name_result_name(TB_NAME_NOT_LETTER_FIRST), ==,

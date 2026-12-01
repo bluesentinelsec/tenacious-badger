@@ -82,7 +82,7 @@ static char *tool_manifest(const char *features)
                          features);
 }
 
-/* A project: its manifest, and its src/main.rb unless `main` is NULL. */
+/* A project: its manifest, and its main.rb unless `main` is NULL. */
 static void tool_open(tool_tree *tree, const char *features, const char *main)
 {
     *tree = (tool_tree){0};
@@ -91,10 +91,9 @@ static void tool_open(tool_tree *tree, const char *features, const char *main)
     char *manifest = tool_manifest(features);
     tool_file(tree, "project.json", manifest);
     tb_str_free(NULL, manifest);
-    tool_directory(tree, "src");
     if (main != NULL)
     {
-        tool_file(tree, "src/main.rb", main);
+        tool_file(tree, "main.rb", main);
     }
 }
 
@@ -182,8 +181,8 @@ TB_TEST(tool, main_is_called_with_the_arguments_and_returns_zero)
               "  puts(Greeting.for(args))\n"
               "  warn(\"argv #{ARGV.size}\")\n"
               "end\n");
-    tool_directory(&tree, "src/lib");
-    tool_file(&tree, "src/lib/greeting.rb",
+    tool_directory(&tree, "lib");
+    tool_file(&tree, "lib/greeting.rb",
               "module Greeting\n  def self.for(names)\n    \"hello #{names.join(' ')}\"\n  "
               "end\nend\n");
     static const char *const arguments[] = {"wren", "finch"};
@@ -220,8 +219,8 @@ TB_TEST(tool, an_exception_main_does_not_rescue_is_written_and_exits_one)
     tool_open(&tree, "", "def jam\n  raise(\"jammed\")\nend\n\ndef main(args)\n  jam\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
-    tool_expect_error(&console, "src/main.rb:2:in jam: jammed (RuntimeError)\n");
-    tool_expect_error(&console, "\tfrom src/main.rb:6:in main\n");
+    tool_expect_error(&console, "main.rb:2:in jam: jammed (RuntimeError)\n");
+    tool_expect_error(&console, "\tfrom main.rb:6:in main\n");
     TB_TEST_EXPECT_STRING(console.output, ==, "");
     tool_console_release(&console);
     tool_close(&tree);
@@ -259,15 +258,15 @@ TB_TEST(tool, a_missing_main_names_the_fix)
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
     TB_TEST_EXPECT_STRING(console.error, ==,
-                          "src/main.rb:1:1: error: a tool defines main(args): add \"def "
-                          "main(args)\" to src/main.rb [tool-main]\n");
+                          "main.rb:1:1: error: a tool defines main(args): add \"def "
+                          "main(args)\" to main.rb [tool-main]\n");
     tool_console_release(&console);
     tool_close(&tree);
 
     tool_open(&tree, "", NULL);
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
     TB_TEST_EXPECT_STRING(console.error, ==,
-                          "src/main.rb:1:1: error: a tool's entrypoint is src/main.rb, which is "
+                          "main.rb:1:1: error: a tool's entrypoint is main.rb, which is "
                           "missing: add it, defining main(args) [tool-main]\n");
     tool_console_release(&console);
     tool_close(&tree);
@@ -279,7 +278,7 @@ TB_TEST(tool, a_syntax_error_is_a_diagnostic)
     tool_open(&tree, "", "def main(args)\n  puts(\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
-    tool_expect_error(&console, "src/main.rb:");
+    tool_expect_error(&console, "main.rb:");
     tool_expect_error(&console, ": error: ");
     tool_expect_error(&console, " [syntax]\n");
     tool_console_release(&console);

@@ -1,7 +1,7 @@
 # Tools
 
 A **tool** is a command-line program written in Ruby: a project of kind
-`tool` (decision 0010), whose entrypoint is `src/main.rb`, defining
+`tool` (decision 0010), whose entrypoint is `main.rb`, defining
 `def main(args)`. `badger/tool.h` runs one. `tb_tool_run()` is what
 `badger run` calls, and what a tool's own executable calls from its `main`.
 
@@ -17,11 +17,12 @@ end
 | File | What it is |
 | --- | --- |
 | `project.json` | The manifest: its name, its id, and the features it is granted, `"features": ["console"]` |
-| `src/main.rb` | The entrypoint, which defines `main(args)` |
-| `src/...` | The rest of its Ruby, required by its name under `src`: `require("lib/greeting")` is `src/lib/greeting.rb` |
+| `main.rb` | The one entry point, at the root, which defines `main(args)` |
+| `lib/...`, `internal/...` | The rest of its Ruby, required by its path from the project's root: `require("lib/cli/app")` is `lib/cli/app.rb` |
 
-`src` is the project's one script root, so a tool requires nothing outside
-it ([scripting](scripting.md#running-scripts)).
+The project's directory is its one script root, so a tool requires nothing
+outside it ([scripting](scripting.md#running-scripts)); decision 0011 sets
+the layout, and [`badger new`](badger.md#badger-new) writes it.
 
 ## Running one
 
@@ -40,7 +41,7 @@ A run:
 2. checks the features it declares, and grants its scripts those and no
    others, so a feature it did not declare is missing in development
    exactly as in the program it ships as;
-3. mounts `src`, and requires `main`;
+3. mounts the project's directory, and requires `main`;
 4. checks that `main` is defined, and calls it with the arguments, an Array
    of Strings, which `ARGV` also holds when `console` is granted.
 
@@ -66,14 +67,14 @@ Every diagnostic has decision 0010's one shape, on standard error:
 | --- | --- |
 | `manifest` | `project.json` is missing or has errors |
 | `feature` | `features` names a feature the engine does not know, one this build does not carry, or one whose requirement it does not declare |
-| `tool-main` | There is no `src/main.rb`, or it does not define `main`: `src/main.rb:1:1: error: a tool defines main(args): add "def main(args)" to src/main.rb [tool-main]` |
+| `tool-main` | There is no `main.rb`, or it does not define `main`: `main.rb:1:1: error: a tool defines main(args): add "def main(args)" to main.rb [tool-main]` |
 | `syntax` | A file does not compile |
 
 An exception that `main` does not rescue is written as Ruby writes one:
 
 ```text
-src/main.rb:2:in jam: jammed (RuntimeError)
-	from src/main.rb:6:in main
+main.rb:2:in jam: jammed (RuntimeError)
+	from main.rb:6:in main
 ```
 
 ## Not yet
