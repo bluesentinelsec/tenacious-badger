@@ -711,7 +711,6 @@ static tb_ruby_format_result tb_rf_format_in_state(mrb_state *mrb, const char *n
         if (rewrote)
         {
             tb_rf_source_release(&rewritten);
-            rewrote = false;
         }
         attempt = tb_rf_rewrite_all(mrb, name, next, job.program, rewritten_text, &rewritten);
         rewrote = true;
@@ -721,7 +720,8 @@ static tb_ruby_format_result tb_rf_format_in_state(mrb_state *mrb, const char *n
             goto cleanup;
         }
         bool settled = laid_out_kept && rewritten.length == formatted.length &&
-                       memcmp(rewritten.text, formatted.text, formatted.length) == 0;
+                       (formatted.length == 0 ||
+                        memcmp(rewritten.text, formatted.text, formatted.length) == 0);
         if (settled)
         {
             break;
