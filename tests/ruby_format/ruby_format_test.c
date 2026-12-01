@@ -231,14 +231,24 @@ TB_TEST(ruby_format, a_program_that_reads_its_lines_keeps_them)
 
 TB_TEST(ruby_format, a_brace_block_that_do_would_change_keeps_its_braces)
 {
-    /* do would give the block to puts, not to map. */
-    static const char source[] = "puts [1, 2].map { |x| x * 2 }\n";
-    tb_ruby_format_output *output = format_ok("puts.rb", source, sizeof(source) - 1);
+    /* In a loop's condition, do would end the condition. */
+    static const char source[] = "while list.any? { |x| x > 0 }\n  step\nend\n";
+    tb_ruby_format_output *output = format_ok("loop.rb", source, sizeof(source) - 1);
     TB_TEST_EXPECT_STRING(format_text(output), ==, source);
     TB_TEST_EXPECT(has_rule(output, "brace-block"));
-    TB_TEST_EXPECT(has_rule(output, "call-parentheses"));
-    TB_TEST_EXPECT(
-        tb_rf_same_program(source, sizeof(source) - 1, format_text(output), sizeof(source) - 1));
+    tb_ruby_format_destroy(output);
+}
+
+TB_TEST(ruby_format, a_command_given_parentheses_lets_its_block_be_written_with_do)
+{
+    /* Without parentheses, do would give the block to puts, not to map;
+     * with them, it gives it to map, as the braces do. */
+    static const char source[] = "puts [1, 2].map { |x| x * 2 }\n";
+    static const char expected[] = "puts([1, 2].map do |x|\n  x * 2\nend)\n";
+    tb_ruby_format_output *output = format_ok("puts.rb", source, sizeof(source) - 1);
+    TB_TEST_EXPECT_STRING(format_text(output), ==, expected);
+    TB_TEST_EXPECT_UINT(tb_ruby_format_diagnostic_count(output), ==, 0);
+    TB_TEST_EXPECT(tb_rf_same_program(source, sizeof(source) - 1, expected, sizeof(expected) - 1));
     tb_ruby_format_destroy(output);
 }
 
@@ -281,6 +291,70 @@ TB_TEST(ruby_format, the_same_program_check_tells_programs_apart)
         "def f(b)\n  begin\n    g(b)\n  rescue E => e\n    h(e)\n  end\nend\n";
     TB_TEST_EXPECT(!tb_rf_same_program(rescued, sizeof(rescued) - 1, ensured, sizeof(ensured) - 1));
     TB_TEST_EXPECT(!tb_rf_same_program(rescued, sizeof(rescued) - 1, renamed, sizeof(renamed) - 1));
+}
+
+/* Two spellings the comparison counts as one program, or tells apart. */
+typedef struct program_pair
+{
+    const char *first;
+    const char *second;
+} program_pair;
+
+TB_TEST(ruby_format, the_same_program_check_counts_one_meaning_spelled_two_ways_as_one)
+{
+    /* What the canonical compile (mrb_parser_state's canonical) makes one:
+     * the parentheses around a condition and each ! before it, folded into
+     * the branch or loop; and an assignment to a variable, or a return, of
+     * an if with both branches, moved into the branches. */
+    static const program_pair same[] = {
+        {"unless c\n  x\nend\n", "if !c\n  x\nend\n"},
+        {"unless c\n  x\nelse\n  y\nend\n", "if !(c)\n  x\nelse\n  y\nend\n"},
+        {"x unless c.nil?\n", "if !(c.nil?)\n  x\nend\n"},
+        {"until c\n  x\nend\n", "while !c\n  x\nend\n"},
+        {"x while (c)\n", "while c\n  x\nend\n"},
+        {"if !!c\n  x\nend\n", "if c\n  x\nend\n"},
+        {"x = a ? b : c\n", "if a\n  x = b\nelse\n  x = c\nend\n"},
+        {"@x = a ? b : c ? d : e\n", "if a\n  @x = b\nelsif c\n  @x = d\nelse\n  @x = e\nend\n"},
+        {"def f\n  return a ? b : c\nend\n",
+         "def f\n  if a\n    return b\n  else\n    return c\n  end\nend\n"},
+        /* Spellings the parser itself makes one. */
+        {"a and b\n", "a && b\n"},
+        {"not a\n", "!a\n"},
+        {"x = 'a'\n", "x = \"a\"\n"},
+        {"x = { :a => 1 }\n", "x = { a: 1 }\n"},
+        {"x = 1\nx += 2\n", "x = 1\nx = x + 2\n"},
+        {"begin\n  x\nrescue => e\n  y\nend\n",
+         "begin\n  x\nrescue StandardError => e\n  y\nend\n"},
+    };
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(same); index++)
+    {
+        const program_pair *pair = &same[index];
+        if (!tb_rf_same_program(pair->first, tb_str_length(pair->first), pair->second,
+                                tb_str_length(pair->second)))
+        {
+            TB_TEST_FAIL("expected one program:\n%s\n%s", pair->first, pair->second);
+        }
+    }
+    /* What it still tells apart: the folding is not a looser comparison. */
+    static const program_pair different[] = {
+        {"if c\n  x\nend\n", "if !c\n  x\nend\n"},
+        {"x = a ? b : c\n", "if a\n  x = c\nelse\n  x = b\nend\n"},
+        {"x = a ? b : c\n", "if a\n  y = b\nelse\n  x = c\nend\n"},
+        /* An attribute's assignment calls a method: it is not moved. */
+        {"a.b = c ? d : e\n", "if c\n  a.b = d\nelse\n  a.b = e\nend\n"},
+        {"x = (a if c)\n", "if c\n  x = a\nend\n"},
+        {"while c\n  x\nend\n", "until c\n  x\nend\n"},
+        {"if c.!(1)\n  x\nend\n", "if !c\n  x\nend\n"},
+    };
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(different); index++)
+    {
+        const program_pair *pair = &different[index];
+        if (tb_rf_same_program(pair->first, tb_str_length(pair->first), pair->second,
+                               tb_str_length(pair->second)))
+        {
+            TB_TEST_FAIL("expected two programs:\n%s\n%s", pair->first, pair->second);
+        }
+    }
 }
 
 /* ---------------------------------------------------------------------------
@@ -404,17 +478,23 @@ static const rule_case rule_cases[] = {
     {"raise(RuntimeError, \"jammed\")\n", NULL},
     {"respond_to?(:eval, true)\n", NULL},
     {"while true\n  break\nend\n", NULL},
-    {"x = 1 if y\n", "modifier"},
-    {"x = 1 while y\n", "modifier"},
+    /* What the rewrites fix leaves no diagnostic. */
+    {"x = 1 if y\n", NULL},
+    {"unless ready\n  x = 1\nend\n", NULL},
+    {"a = b ? c : d\n", NULL},
+    {"if a and b\n  x = 1\nend\n", NULL},
+    {"begin\n  x = 1\nrescue => error\n  x = 2\nend\n", NULL},
+    /* What they cannot is reported: a rescue modifier rescues what the
+     * statement raises, a begin ... end while runs its body first, and in
+     * a program that reads its own lines, a rewrite that moves a line is
+     * not made. */
     {"value = risky rescue nil\n", "modifier"},
-    {"return unless ready\n", "unless"},
-    {"unless ready\n  x = 1\nend\n", "unless"},
-    {"until done\n  x = 1\nend\n", "until"},
-    {"x = 1 until done\n", "until"},
-    {"a = b ? c : d\n", "ternary"},
-    {"if a and b\n  x = 1\nend\n", "word-operator"},
-    {"if not ready\n  x = 1\nend\n", "word-operator"},
-    {"puts [1].map { |x| p(x) }\n", "brace-block"},
+    {"begin\n  x = 1\nend while y\n", "modifier"},
+    {"return unless ready\nline = __LINE__\n", "unless"},
+    {"return unless ready\nline = __LINE__\n", "modifier"},
+    {"begin\n  x = 1\nend until done\n", "until"},
+    {"p(a ? b : c)\n", "ternary"},
+    {"while list.any? { |x| p(x) }\n  x = 1\nend\n", "brace-block"},
     {"list.map { _1 * 2 }\n", "numbered-parameter"},
     {"list.each do\n  p(it)\nend\n", "numbered-parameter"},
     {"list.map(&:name)\n", "symbol-block"},
@@ -423,26 +503,19 @@ static const rule_case rule_cases[] = {
     {"@ready &&= false\n", "or-assign"},
     {"target&.damage(1)\n", "safe-navigation"},
     {"a, b = 1, 2\n", "multiple-assignment"},
-    {"names = %w[a b]\n", "percent-literal"},
     {"names = %i[a b]\n", "percent-literal"},
-    {"text = %(a b)\n", "percent-literal"},
+    {"names = %W[#{a} b]\n", "percent-literal"},
     {"pattern = %r{a}\n", "percent-literal"},
     {"x = (y = 1; y + 1)\n", "semicolon"},
     {"handler = ->(x) do\n  p(x)\nend\n", "stabby-lambda"},
     {"def speed = 5\n", "endless-def"},
-    {"def speed() = 5\n", "endless-def"},
-    {"def update dt\nend\n", "def-parentheses"},
-    {"name = 'Swift'\n", "single-quote"},
+    {"name = \"#{'Swift'}\"\n", "single-quote"},
     {"x = \"#{ship.name}\"\n", "interpolation"},
     {"begin\n  x = 1\nrescue\n  x = 2\nend\n", "rescue"},
-    {"begin\n  x = 1\nrescue => error\n  x = 2\nend\n", "rescue"},
     {"begin\n  x = 1\nrescue LoadError\n  x = 2\nend\n", "rescue"},
     {"target.send(:fire)\n", "metaprogramming"},
     {"define_method(:fire) do\n  x = 1\nend\n", "metaprogramming"},
-    {"property :speed, :float\n", "call-parentheses"},
-    {"require \"ship\"\n", "call-parentheses"},
-    {"raise ArgumentError, \"no\"\n", "call-parentheses"},
-    {"ship.fire -1\n", "call-parentheses"},
+    {"x = \"#{format \"%d\", 1}\"\n", "call-parentheses"},
 };
 
 TB_TEST(ruby_format, each_rule_the_layout_cannot_fix_is_reported)
@@ -468,15 +541,140 @@ TB_TEST(ruby_format, each_rule_the_layout_cannot_fix_is_reported)
     }
 }
 
+/* ---------------------------------------------------------------------------
+ * The rewrites: one spelling of each thing, written in place of the others.
+ * ------------------------------------------------------------------------- */
+
+typedef struct rewrite_case
+{
+    const char *source;
+    const char *expected;
+} rewrite_case;
+
+static const rewrite_case rewrite_cases[] = {
+    /* Strings: double quotes, and no escape that does nothing. */
+    {"name = 'Swift'\n", "name = \"Swift\"\n"},
+    {"x = 'a\\'b \"c\" #{d}'\n", "x = \"a'b \\\"c\\\" \\#{d}\"\n"},
+    {"x = 'back\\\\slash \\n'\n", "x = \"back\\\\slash \\\\n\"\n"},
+    {"x = %q(a (b) \\) c)\n", "x = \"a (b) ) c\"\n"},
+    {"x = %Q(a \"b\" #{c})\n", "x = \"a \\\"b\\\" #{c}\"\n"},
+    {"x = %(a)\n", "x = \"a\"\n"},
+    {"x = \"a\\(b\\-c\\x4F\\u00E9\"\n", "x = \"a(b-c\\x4f\\u00e9\"\n"},
+    {"x = \"keep \\\" \\\\ \\#{x} \\n\"\n", "x = \"keep \\\" \\\\ \\#{x} \\n\"\n"},
+    {"x = \"\\#x #{y}\\'\"\n", "x = \"#x #{y}'\"\n"},
+    {"x = ?a\n", "x = \"a\"\n"},
+    {"x = :\"name\"\n", "x = :name\n"},
+    {"x = :\"two words\"\n", "x = :\"two words\"\n"},
+    /* Word lists, numbers and hashes. */
+    {"x = %w[a b\\ c]\n", "x = [\"a\", \"b c\"]\n"},
+    {"x = %w[\n  a\n  b\n]\n", "x = [\n  \"a\",\n  \"b\"\n]\n"},
+    {"x = %w[]\n", "x = []\n"},
+    {"x = [0X1F, 017, 1E3, 0d10]\n", "x = [0x1f, 0o17, 1e3, 10]\n"},
+    {"x = { :a => 1, \"b\" => 2 }\n", "x = { a: 1, \"b\" => 2 }\n"},
+    {"f(:key => 1)\n", "f(key: 1)\n"},
+    {"x = [1, 2,]\ny = { a: 1, }\nf(1,)\n", "x = [1, 2]\ny = { a: 1 }\nf(1)\n"},
+    /* Calls: parentheses around arguments and parameters, none around nothing. */
+    {"puts \"a\"\n", "puts(\"a\")\n"},
+    {"raise ArgumentError, \"no\"\n", "raise(ArgumentError, \"no\")\n"},
+    {"ship.fire -1\n", "ship.fire(-1)\n"},
+    {"puts format \"%d\", 1\n", "puts(format(\"%d\", 1))\n"},
+    {"foo x do |y|\n  y\nend\n", "foo(x) do |y|\n  y\nend\n"},
+    {"def update dt, other\nend\n", "def update(dt, other)\nend\n"},
+    {"def ready()\n  x\nend\n", "def ready\n  x\nend\n"},
+    {"x = a.b()\n", "x = a.b\n"},
+    {"x = Foo::bar\n", "x = Foo.bar\n"},
+    {"handler.(1)\n", "handler.call(1)\n"},
+    {"def run(x)\n  super x\nend\n", "def run(x)\n  super(x)\nend\n"},
+    {"def call(*args) = [:call, *args]\n", "def call(*args)\n  [:call, *args]\nend\n"},
+    {"begin\n  x\nrescue => error\n  y\nend\n",
+     "begin\n  x\nrescue StandardError => error\n  y\nend\n"},
+    /* Operators. */
+    {"x = 1\nx += 2\n", "x = 1\nx = x + 2\n"},
+    {"@count -= a + b\n", "@count = @count - (a + b)\n"},
+    {"x = 1\nx *= y.size\n", "x = 1\nx = x * y.size\n"},
+    {"if not ready\n  x\nend\n", "if !ready\n  x\nend\n"},
+    {"a and b or c\n", "a && b || c\n"},
+    {"a or b and c\n", "(a || b) && c\n"},
+    {"x = y or raise \"missing\"\n", "(x = y) || raise(\"missing\")\n"},
+    /* Conditionals: if and while, on lines of their own. */
+    {"a = b ? c : d\n", "if b\n  a = c\nelse\n  a = d\nend\n"},
+    {"ready ? go : wait\n", "if ready\n  go\nelse\n  wait\nend\n"},
+    {"def size(x)\n  return x > 0 ? x : -x\nend\n",
+     "def size(x)\n  if x > 0\n    return x\n  else\n    return -x\n  end\nend\n"},
+    {"x = a ? 1 : b ? 2 : 3\n", "if a\n  x = 1\nelsif b\n  x = 2\nelse\n  x = 3\nend\n"},
+    {"x = 1 if y\n", "if y\n  x = 1\nend\n"},
+    {"return unless ready\n", "if !ready\n  return\nend\n"},
+    {"step while running\n", "while running\n  step\nend\n"},
+    {"x = 1 if a if b\n", "if b\n  if a\n    x = 1\n  end\nend\n"},
+    {"foo x if y\n", "if y\n  foo(x)\nend\n"},
+    {"x = 1 if y # why\n", "if y\n  x = 1\nend # why\n"},
+    {"if (ready)\n  x\nend\n", "if ready\n  x\nend\n"},
+    {"while (line = gets)\n  p(line)\nend\n", "while (line = gets)\n  p(line)\nend\n"},
+    {"unless a == b\n  x\nend\n", "if !(a == b)\n  x\nend\n"},
+    {"unless !done\n  x\nend\n", "if done\n  x\nend\n"},
+    {"until done\n  step\nend\n", "while !done\n  step\nend\n"},
+    /* A program that reads its lines: what keeps them is still rewritten. */
+    {"puts 'a' if y\nline = __LINE__\n", "puts(\"a\") if y\nline = __LINE__\n"},
+};
+
+TB_TEST(ruby_format, each_spelling_is_rewritten_to_the_one_the_style_writes)
+{
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(rewrite_cases); index++)
+    {
+        const rewrite_case *check = &rewrite_cases[index];
+        size_t source_length = tb_str_length(check->source);
+        size_t expected_length = tb_str_length(check->expected);
+        tb_ruby_format_output *output = format_ok("rewrites.rb", check->source, source_length);
+        if (!tb_str_equal(format_text(output), check->expected))
+        {
+            TB_TEST_FAIL("%s: formatted as\n%s\nexpected\n%s", check->source, format_text(output),
+                         check->expected);
+        }
+        TB_TEST_EXPECT(
+            tb_rf_same_program(check->source, source_length, check->expected, expected_length));
+        tb_ruby_format_destroy(output);
+        output = format_ok("rewrites.rb", check->expected, expected_length);
+        if (tb_ruby_format_changed(output))
+        {
+            TB_TEST_FAIL("%s: formatting it again gives\n%s", check->expected, format_text(output));
+        }
+        tb_ruby_format_destroy(output);
+    }
+}
+
+TB_TEST(ruby_format, a_rewrite_keeps_the_comments_it_moves)
+{
+    static const char source[] = "x = a ? # the condition\n  b : c\n"
+                                 "step if ready && # the first\n  set # the second\n";
+    tb_ruby_format_output *output = format_ok("comments.rb", source, sizeof(source) - 1);
+    const char *text = format_text(output);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "# the condition") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "# the first") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "# the second") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_rf_same_program(source, sizeof(source) - 1, text, tb_str_length(text)));
+    tb_ruby_format_destroy(output);
+}
+
+TB_TEST(ruby_format, a_statement_that_starts_a_here_document_is_not_moved)
+{
+    /* The body follows the line that starts it: an if around the statement
+     * would put end inside the body. */
+    static const char source[] = "puts(<<~TEXT) if verbose\n  hello\nTEXT\n";
+    tb_ruby_format_output *output = format_ok("heredoc.rb", source, sizeof(source) - 1);
+    TB_TEST_EXPECT_STRING(format_text(output), ==, source);
+    TB_TEST_EXPECT(has_rule(output, "modifier"));
+    tb_ruby_format_destroy(output);
+}
+
 TB_TEST(ruby_format, a_diagnostic_says_where_in_the_formatted_text)
 {
-    static const char source[] = "x = 1\n\n\n\ny = 2 if x\n";
+    static const char source[] = "x = 1\n\n\n\ny = risky rescue nil\n";
     tb_ruby_format_output *output = format_ok("where.rb", source, sizeof(source) - 1);
     TB_TEST_REQUIRE_UINT(tb_ruby_format_diagnostic_count(output), ==, 1);
     const tb_ruby_format_diagnostic *diagnostic = tb_ruby_format_diagnostic_at(output, 0);
     TB_TEST_EXPECT_STRING(diagnostic->file, ==, "where.rb");
     TB_TEST_EXPECT_UINT(diagnostic->line, ==, 3);
-    TB_TEST_EXPECT_UINT(diagnostic->column, ==, 7);
+    TB_TEST_EXPECT_UINT(diagnostic->column, ==, 11);
     TB_TEST_EXPECT_STRING(diagnostic->rule, ==, "modifier");
     tb_ruby_format_destroy(output);
 }

@@ -6,8 +6,12 @@ flag = a && b || c
 range = 1..10
 other = (1...x)
 compare = a <=> b
-value = x ? 1 : 2
-hash = { :a => 1, b: 2 }
+if x
+  value = 1
+else
+  value = 2
+end
+hash = { a: 1, b: 2 }
 call(*args, **options, &block)
 call(a, b)
 array = [1, 2, 3]
@@ -15,9 +19,9 @@ index = array[0]
 symbol = :name
 path = Badger::Actor
 safe = x&.b
-p -1
 p(-1)
-x += 1
+p(-1)
+x = x + 1
 y ||= 2
 a, b = b, a
 

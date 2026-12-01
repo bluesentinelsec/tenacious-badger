@@ -1,5 +1,5 @@
 plain = "text"
-single = 'single'
+single = "single"
 interpolated = "#{name} and #{@count}"
 multi = "first line
 second line"
@@ -13,9 +13,9 @@ call(<<~ONE, <<~TWO) { |x| x }
 ONE
   two
 TWO
-words = %w[a b c]
+words = ["a", "b", "c"]
 symbols = %i[a b]
 regexp = /a b/i
 symbol = :"quoted #{name}"
-char = ?a
+char = "a"
 command = `ls`

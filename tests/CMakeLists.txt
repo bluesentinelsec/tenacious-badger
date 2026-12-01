@@ -434,6 +434,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     mruby/mruby_numbers_test.c
     ruby_format/ruby_format_test.c
     ruby_format/ruby_format_corpus_test.c
+    ruby_format/ruby_format_tree_test.c
     ${TB_RUBY_FORMAT_INPUT_SOURCE}
     ${TB_RUBY_FORMAT_EXPECTED_SOURCE}
     ${TB_RUBY_DEMO_SOURCE}
