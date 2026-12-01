@@ -17,6 +17,7 @@ gaps) or **not started**. Gaps link their issues.
 | Gamepads | Done | XInput and raw HID (DualSense, Switch 2 Pro) on Windows, evdev on Linux, Game Controller on macOS; virtual buttons for sticks and triggers; rumble. See [gamepad](gamepad.md). |
 | Audio device | Done | WASAPI; PipeWire, then ALSA; Core Audio. See [audio](audio.md). |
 | Time, threads, memory, files, dynamic libraries, system information and crashes | Done | See [platforms](platforms.md). |
+| Running other programs, and the working directory | Done | `tb_process_run()`: a program found on PATH, its arguments passed exactly, its streams inherited, captured or discarded, with a time limit. See [platforms](platforms.md#running-another-program). |
 | Async I/O and directory watching | Not started | Directory watching is what hot reload needs. |
 
 ## Rendering

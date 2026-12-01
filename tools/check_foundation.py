@@ -246,6 +246,22 @@ AUTHORIZED = {
        for path, names in {
            'src/platform/win32/process.c': 'malloc free',
        }.items()},
+    # Other programs are run beneath the foundation too, so that the platform
+    # tests build the adapter alone.
+    **{path: (set(names.split()),
+              'implements running other programs beneath the foundation modules')
+       for path, names in {
+           'src/platform/win32/process_run.c': 'malloc calloc realloc free',
+           'src/platform/posix/process_run.c': 'malloc calloc realloc free strlen strchr',
+           'src/platform/shared/process_outcome.c': 'free',
+       }.items()},
+    # The program those tests run, in standard C, built without the engine.
+    'tests/platform/process_child.c': (
+        {'printf', 'fprintf', 'fputs', 'fwrite', 'putchar', 'fopen', 'fclose', 'strcmp'},
+        'is a program in standard C that the platform tests run as a child, built without '
+        'the engine'),
+    'tests/platform/win32/process_run_test.c': (
+        {'free'}, 'frees the command lines the Windows adapter makes with malloc'),
 
     # The modules that implement the replacements.
     'src/core/memory.c': (

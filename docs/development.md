@@ -42,7 +42,7 @@ The foundation layer so far, one public header per module under
 | `log.h` | [Logging](logging.md) with replaceable sinks |
 | `cli.h` | [Command lines](command-line.md): options, arguments, subcommands, help, and errors |
 | `command.h` | [A program of commands](badger.md): `NAME <command> <arguments>...`, its commands in a registry, with help and the version built in |
-| `process.h` | [The process's command-line arguments](platforms.md#command-line-arguments), as UTF-8 on every platform |
+| `process.h` | [The process's command-line arguments](platforms.md#command-line-arguments), as UTF-8 on every platform, its [working directory](platforms.md#the-working-directory-and-the-terminal), and [other programs run](platforms.md#running-another-program) and waited for |
 | `base64.h` | [Base64](codecs.md#base64): bytes as text and back, strictly |
 | `checksum.h` | [Checksums](codecs.md#checksums): CRC-32 and Adler-32 |
 | `sha256.h` | [SHA-256 and HMAC-SHA256](codecs.md#sha-256), for keys and content |
