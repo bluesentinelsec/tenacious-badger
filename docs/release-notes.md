@@ -507,4 +507,9 @@ Names are looked up in go doc's forms (`Greeting`, `Cli::App`,
 `Greeting.greet`, `App#run`), case first and then without it, with the
 candidates of an ambiguous name; private methods and `internal/` show only
 when asked for. The index renders as go doc's text, wrapped to a width, or
-as JSON for a GUI. See [doc](doc.md); the `badger doc` command is to come.
+as JSON for a GUI. See [doc](doc.md).
+
+`badger doc` shows it in the terminal, as `go doc` does: the project with
+no argument, or a symbol (`badger doc Greeting.greet`, `badger doc
+App#run`), with go doc's `-u`, `-all` and `-src`, and `--json` for a
+program (decision 0013). See [badger-doc](badger-doc.md).

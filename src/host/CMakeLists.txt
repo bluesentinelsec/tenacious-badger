@@ -14,6 +14,7 @@ set(TB_HOST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/host_kit_inspector.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_kit_shapes.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_list.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host_doc.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_main.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_new.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_run.c"
