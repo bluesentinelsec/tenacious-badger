@@ -194,7 +194,11 @@ the chain, and a file newer than the engine, are errors.
 so a tool can say it migrated; writing the document writes the current
 version, and `badger-data format` rewrites a project's files so.
 
-Both formats are at version 1 and have no migrations yet.
+Scenes are at version 1. Projects are at version 2: the migration from 1
+renames `kind` to `type`, makes a game or an application an `app` (an
+application's own defaults written out), and takes the license and the
+binary from what the platforms' exports named, or derives the binary from
+the name ([projects](#projects)).
 
 ## The type registry
 
@@ -328,18 +332,24 @@ same function.
 ## Projects
 
 A project is one `project.json`, at the root of the project's directory,
-format `badger-project`. It is what the game or the application is, as its
-exports and its stores name it; how it starts; what it mounts; the defaults
-of its settings; and what each platform's export needs.
+format `badger-project`, its manifest (decision 0010). It is what the project
+is: its type (an app, a tool, a library or a plugin), its names, version and
+license, as its exports, its stores and its packages name it; what it is
+granted and what it uses; how it starts; what it mounts; the defaults of its
+settings; and what each platform's export needs. `badger new` writes one
+([the badger command line](badger.md#badger-new)).
 
 ```json
 {
   "format": "badger-project",
-  "version": 1,
-  "id": "io.github.bluesentinelsec.burrow",
+  "version": 2,
+  "type": "app",
   "name": "Burrow",
-  "kind": "game",
+  "binary": "burrow",
+  "project_version": "0.1.0",
   "copyright": "Copyright 2026 bluesentinelsec",
+  "license": "Apache-2.0",
+  "id": "io.github.bluesentinelsec.burrow",
   "icon": "/Game/Icons/burrow.png",
   "startup": {"scene": "/Game/Scenes/title.scene.json"},
   ...
@@ -348,15 +358,19 @@ of its settings; and what each platform's export needs.
 
 (Every key is written in a real file; this one is cut short.)
 
-**What the project file does not hold.** The version is the root `VERSION`
-file's, as every other version of a release is (see
-[releasing](releasing.md)); a second place to keep it would drift. The
+**The version.** `project_version` is the project's own semantic version,
+which a tool or a package is known by. The engine's and Burrow's releases
+take theirs from the root `VERSION` file, as every other version of a
+release does (see [releasing](releasing.md)). The
 player's own settings are the player's file's, layered over the project's
 `settings`, as [settings](settings.md) layers them.
 
 **The project's own checks.** `id` is a reverse-DNS name, two or more labels
 of `a-z 0-9 -` separated by dots, as macOS bundles, Linux desktop entries
-and AppStream want it. `homepage`, when there is one, begins `https://` or
+and AppStream want it. `binary`, `project_version`, `license` and `module`,
+when they are given, follow the rules of `badger/naming.h`,
+`badger/semver.h` and `badger/license.h`. Only an app or a plugin starts in
+a scene; a tool or a library needs none. `homepage`, when there is one, begins `https://` or
 `http://`. The project starts in `startup.scene`, or in the flow's
 `initial` state: one of them is required, as a required field is. Every
 state a flow's transitions and `initial` name is one of its states.
@@ -443,15 +457,20 @@ A game or an application: its identity, start-up, content and exports.
 
 | Key | Kind | Default | Required | What |
 | --- | --- | --- | --- | --- |
-| `id` | string | `""` | to run | A reverse-DNS name, unique to it: io.github.bluesentinelsec.burrow. |
-| `name` | string | `""` | to run | Its name, as players see it. |
-| `kind` | enum: `game`, `application` | `"game"` |  | A game or an application, which changes defaults. |
+| `type` | enum: `app`, `tool`, `library`, `plugin` | `"app"` |  | What it is: an app (a game or a GUI application), a tool (a command-line program), a library of Ruby, or a plugin of the studio. |
+| `name` | string | `""` | to run | Its name, as people see it: Weather Report. |
+| `binary` | string | `""` |  | The program's file name, without .exe, and the project's directory: ASCII letters keeping their case, digits and single hyphens: Weather-Report. |
+| `project_version` | string | `"0.1.0"` |  | Its version, a semantic version: MAJOR.MINOR.PATCH. |
 | `description` | string | `""` |  | A sentence about it, for stores and desktop entries. |
 | `publisher` | string | `"bluesentinelsec"` | to export | Who publishes it, in exports' metadata. |
 | `copyright` | string | `""` | to export | Its copyright line, in exports' metadata. |
+| `license` | string | `""` |  | Its license: an SPDX identifier or expression, such as MIT, or proprietary. |
+| `id` | string | `""` | to run | A reverse-DNS name, unique to it: io.github.bluesentinelsec.burrow. |
+| `module` | string | `""` |  | Its module path, for sharing and fetching, all lowercase: github.com/bluesentinelsec/burrow. |
 | `homepage` | string | `""` |  | Its web page, beginning https://. |
 | `icon` | resource | `""` | to export | Its icon, a square PNG of at least 512 pixels, from which every platform's are made. |
 | `features` | list of string | `[]` |  | The runtime's features it is granted, by name, such as console (decision 0009). |
+| `dependencies` | list of [`dependency`](#dependency) | `[]` |  | The packages it uses, each by module path and version. |
 | `startup` | [`project_startup`](#project_startup) | its fields' |  | How it starts. |
 | `flow` | [`flow`](#flow) | its fields' |  | Its scenes as states, and what moves between them. |
 | `persistent` | list of scene | `[]` |  | Scenes that live from start to end, across scene changes, as Godot's autoloads. |
@@ -464,6 +483,15 @@ A game or an application: its identity, start-up, content and exports.
 | `modules` | [`project_modules`](#project_modules) | its fields' |  | What it is built from. |
 | `platforms` | [`project_platforms`](#project_platforms) | its fields' |  | What each platform's export needs beyond the rest. |
 | `application` | [`project_application`](#project_application) | its fields' |  | What an application does that a game does not; a game ignores it. |
+
+### `dependency`
+
+A package a project uses; `badger get` will fill the list (#499).
+
+| Key | Kind | Default | Required | What |
+| --- | --- | --- | --- | --- |
+| `module` | string | `""` | to run | The package's module path: github.com/user/name. |
+| `version` | string | `""` | to run | The semantic version of it the project needs. |
 
 ### `project_startup`
 

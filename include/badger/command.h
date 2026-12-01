@@ -78,8 +78,12 @@
  * for a wrong command line, as Go's commands give them. A command that runs
  * a program exits with that program's code.
  *
- * **Output.** A call writes through its streams (tb_command_io): standard
- * output and standard error unless the caller gives others, as tests do.
+ * **Input and output.** A call reads and writes through its streams
+ * (tb_command_io): the process's standard input, output and error unless
+ * the caller gives others, as tests do. A command asks questions only when
+ * the streams are interactive: when a person is at the process's terminal,
+ * or when a test says so. On a Windows console the process's text is
+ * written and read as UTF-16, so it shows whatever the console's code page.
  *
  * @par Threading
  * Externally synchronized: a registry is changed and run by one thread at a
@@ -104,8 +108,19 @@
 typedef struct tb_command_registry tb_command_registry;
 
 /**
- * @brief Where a call's output goes. Each sink left NULL is the process's
- * stream: standard output for `output`, standard error for `error`.
+ * @brief Reads one line of input, without its line ending.
+ * @param context The stream's context.
+ * @param buffer Receives the line, terminated; a longer line is cut.
+ * @param capacity Bytes of `buffer`; at least 1.
+ * @param[out] length The line's length in `buffer`.
+ * @return false at the end of the input, or when it cannot be read.
+ */
+typedef bool tb_command_read_function(void *context, char *buffer, size_t capacity, size_t *length);
+
+/**
+ * @brief Where a call's input comes from and its output goes. Each sink left
+ * NULL is the process's stream: standard output for `output`, standard
+ * error for `error`, and standard input for `read_line`.
  */
 typedef struct tb_command_io
 {
@@ -113,10 +128,30 @@ typedef struct tb_command_io
     void *output_context; /**< Passed to `output`. */
     tb_fmt_sink *error;   /**< Receives errors, warnings and usage. */
     void *error_context;  /**< Passed to `error`. */
+    /** Reads a line of the user's answers. */
+    tb_command_read_function *read_line;
+    void *input_context; /**< Passed to `read_line`. */
+    /** Whether a person is at the streams, so questions may be asked. With
+     * `read_line` NULL it is replaced: by whether standard input is a
+     * terminal. */
+    bool interactive;
 } tb_command_io;
 
 /** @brief Streams that are the process's own. */
-#define TB_COMMAND_IO_INIT {NULL, NULL, NULL, NULL}
+#define TB_COMMAND_IO_INIT {NULL, NULL, NULL, NULL, NULL, NULL, false}
+
+/** @brief How much a program says, and how: its `--quiet`, `--verbose` and
+ * `--color`, which a program's own options set, for every command. */
+typedef struct tb_command_style
+{
+    /** Less than 0 for quiet, 0 for normal, more than 0 for verbose. */
+    int verbosity;
+    /** Whether output may be colored. */
+    bool color;
+} tb_command_style;
+
+/** @brief Normal output, without color. */
+#define TB_COMMAND_STYLE_INIT {0, false}
 
 typedef struct tb_command_program tb_command_program;
 
@@ -150,6 +185,9 @@ struct tb_command_program
     size_t option_count;              /**< Number of `options`. */
     tb_command_start_function *start; /**< Called before the command; NULL for nothing. */
     void *context;                    /**< Given to `start`. */
+    /** How much it says, which `start` may set from its options; NULL for
+     * normal output without color. */
+    const tb_command_style *style;
 };
 
 typedef struct tb_command_call tb_command_call;
@@ -191,8 +229,9 @@ struct tb_command_call
     size_t count;
     /** Its command line, `name` first, for tb_cli_parse(). */
     const char *const *arguments;
-    const tb_command_io *io; /**< Where it writes; never NULL. */
-    void *context;           /**< Its entry's `context`. */
+    const tb_command_io *io;       /**< Where it reads and writes; never NULL. */
+    const tb_command_style *style; /**< How much it says; never NULL. */
+    void *context;                 /**< Its entry's `context`. */
 };
 
 /** @brief What a change to a registry came to. */
@@ -290,6 +329,24 @@ TB_API size_t tb_command_print(const tb_command_call *call, const char *format, 
  * @return The number of bytes written.
  */
 TB_API size_t tb_command_print_error(const tb_command_call *call, const char *format, ...);
+
+/**
+ * @brief Read a line of input: the user's answer to a question.
+ * @param call Required. @param buffer Receives it, terminated, without its
+ * line ending; required. @param capacity Bytes of `buffer`; at least 1.
+ * @param[out] length Its length; required.
+ * @return false at the end of the input: the user closed it, or there is none.
+ */
+TB_API bool tb_command_read_line(const tb_command_call *call, char *buffer, size_t capacity,
+                                 size_t *length);
+
+/**
+ * @brief Make what was written so far reach the user, before a question
+ * waits for an answer. The process's streams write at once, so this only
+ * matters to a caller's buffered sink.
+ * @param call Required.
+ */
+TB_API void tb_command_flush(const tb_command_call *call);
 
 /**
  * @brief Write an error as a command's errors are written: "badger new:

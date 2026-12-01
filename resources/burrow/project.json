@@ -1,15 +1,20 @@
 {
   "format": "badger-project",
-  "version": 1,
-  "id": "io.github.bluesentinelsec.burrow",
+  "version": 2,
+  "type": "app",
   "name": "Burrow",
-  "kind": "game",
+  "binary": "burrow",
+  "project_version": "0.1.0",
   "description": "A graybox first-person shooter that keeps the Tenacious Badger engine honest.",
   "publisher": "bluesentinelsec",
   "copyright": "Copyright 2026 bluesentinelsec",
+  "license": "Apache-2.0",
+  "id": "io.github.bluesentinelsec.burrow",
+  "module": "",
   "homepage": "https://github.com/bluesentinelsec/tenacious-badger",
   "icon": "/Game/Icons/burrow.png",
   "features": [],
+  "dependencies": [],
   "startup": {
     "scene": "/Game/Scenes/room.scene.json"
   },

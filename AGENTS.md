@@ -689,6 +689,10 @@ Tests and agents may run on the author's real devices.
 | Plugin | A self-contained tool of the studio, written in Ruby, that exchanges files with other tools |
 | Demo | A project the studio runs to prove one subsystem, with an automated test |
 | Host scene | What the host runs: a table of lifecycle functions registered with it (`tb_host_scene`), a demo today and a plugin later; not a scene of actors, though it may load one |
+| Manifest | A project's `project.json`: the single source of truth for its name, type, version, features, dependencies and metadata (decision 0010) |
+| Command | An entry of a program's registry of commands, run as `badger <command> <arguments>...` (`badger/command.h`) |
+| Module path | A package's name and where it is fetched from, as Go's modules have it: `github.com/user/name` |
+| Version-control backend | A version-control system's table of operations, chosen by name (`badger/vcs.h`): git, or none |
 
 ## Open Questions
 

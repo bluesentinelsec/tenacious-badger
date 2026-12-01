@@ -3,7 +3,10 @@
  * scenes. The command line's choices are kept in one structure for the
  * call, which its option tables point into, so that nothing is left between
  * calls. */
+#define _CRT_SECURE_NO_WARNINGS /* getenv returns borrowed storage by design. */
 #include "badger/host.h"
+
+#include "host_commands.h"
 
 #include "badger/assert.h"
 #include "badger/cli.h"
@@ -18,6 +21,14 @@
 
 #include <inttypes.h>
 #include <stdlib.h>
+
+/* --color's choices. */
+enum tb_host_color
+{
+    TB_HOST_COLOR_AUTO,
+    TB_HOST_COLOR_ALWAYS,
+    TB_HOST_COLOR_NEVER
+};
 
 /* The most --set options one command line may give. */
 #define TB_HOST_MOST_VALUES 64
@@ -69,6 +80,11 @@ typedef struct tb_host_cli
     const char *settings_file;
     const char *log_file;
     const char *program_log_file;
+    const char *program_directory;
+    bool quiet;
+    bool verbose;
+    size_t color;
+    tb_command_style style;
     bool software;
     bool validation;
     bool inspector;
@@ -381,7 +397,7 @@ static int tb_host_cli_studio(const tb_command_call *call)
  * --log-file says, before any command writes. */
 static int tb_host_cli_start(const tb_command_program *commands, void *context)
 {
-    const tb_host_cli *const cli = context;
+    tb_host_cli *const cli = context;
 
     if (cli->program_log_file != NULL && !tb_process_write_output_to(cli->program_log_file))
     {
@@ -389,8 +405,37 @@ static int tb_host_cli_start(const tb_command_program *commands, void *context)
                                  commands->name, cli->program_log_file);
         return EXIT_FAILURE;
     }
+    /* -C DIR: run as if started there, as go, git and cargo do. */
+    if (cli->program_directory != NULL && !tb_process_set_current_directory(cli->program_directory))
+    {
+        (void)tb_fmt_print_error("%s: error: -C %s: no such directory\n", commands->name,
+                                 cli->program_directory);
+        return TB_CLI_EXIT_USAGE;
+    }
+    if (cli->quiet && cli->verbose)
+    {
+        (void)tb_fmt_print_error("%s: error: --quiet and --verbose cannot both be given\n",
+                                 commands->name);
+        return TB_CLI_EXIT_USAGE;
+    }
+    cli->style.verbosity = 0;
+    if (cli->quiet)
+    {
+        cli->style.verbosity = -1;
+    }
+    else if (cli->verbose)
+    {
+        cli->style.verbosity = 1;
+    }
+    /* auto colors a terminal unless NO_COLOR says not to (no-color.org). */
+    cli->style.color = cli->color == TB_HOST_COLOR_ALWAYS ||
+                       (cli->color == TB_HOST_COLOR_AUTO && tb_process_output_is_terminal() &&
+                        getenv("NO_COLOR") == NULL);
     return EXIT_SUCCESS;
 }
+
+/* --color's choices, in the order of tb_host_color. */
+static const char *const tb_host_color_choices[] = {"auto", "always", "never"};
 
 /* The commands every host has, then the program's own. */
 static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli)
@@ -408,8 +453,20 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                               .context = cli,
                               .version = 1};
 
+    const tb_command create = {.name = "new",
+                               .summary = "Create a project, asking for what is not given.",
+                               .run = tb_host_command_new,
+                               .version = 1};
+    /* The same command under Cargo's other name for it. */
+    const tb_command initialize = {.name = "init",
+                                   .summary = "Create a project: the same as new.",
+                                   .run = tb_host_command_new,
+                                   .version = 1};
+
     (void)tb_command_register(registry, &studio);
     (void)tb_command_register(registry, &demos);
+    (void)tb_command_register(registry, &create);
+    (void)tb_command_register(registry, &initialize);
     for (size_t index = 0; index < program->command_count; index++)
     {
         const tb_command_result result = tb_command_register(registry, &program->commands[index]);
@@ -424,6 +481,19 @@ int tb_host_main(const tb_host_program *program, int count, char **values)
     tb_host_cli *const cli = tb_calloc(1, sizeof(*cli));
     tb_command_registry *const registry = tb_command_registry_create();
     const tb_cli_option options[] = {
+        {.short_name = 'C',
+         .name = "DIR",
+         .text = &cli->program_directory,
+         .help = "Run as if started in DIR, as go, git and cargo do."},
+        {.long_name = "quiet", .flag = &cli->quiet, .help = "Say less."},
+        {.long_name = "verbose", .flag = &cli->verbose, .help = "Say more."},
+        {.long_name = "color",
+         .name = "WHEN",
+         .choice = &cli->color,
+         .choices = tb_host_color_choices,
+         .choice_count = TB_CLI_COUNT_OF(tb_host_color_choices),
+         .help = "Color the output: auto (on a terminal, unless NO_COLOR is set), always, or "
+                 "never."},
         {.long_name = "log-file",
          .name = "FILE",
          .text = &cli->program_log_file,
@@ -438,7 +508,8 @@ int tb_host_main(const tb_host_program *program, int count, char **values)
                                          .options = options,
                                          .option_count = TB_CLI_COUNT_OF(options),
                                          .start = tb_host_cli_start,
-                                         .context = cli};
+                                         .context = cli,
+                                         .style = &cli->style};
     int status = EXIT_FAILURE;
 
     TB_ASSERT(program->name != NULL && program->content_directory != NULL);

@@ -301,7 +301,9 @@ TB_TEST(data_engine_formats, a_project_id_is_reverse_dns_and_its_homepage_a_web_
 
 /* An application draws on demand and asks before closing, unless its file
  * says otherwise; a game does neither. */
-TB_TEST(data_engine_formats, an_application_changes_defaults)
+/* Version 2 has no application kind: a version 1 application becomes an
+ * app, its own defaults written out, and a game an app with a game's. */
+TB_TEST(data_engine_formats, an_application_keeps_its_defaults_as_an_app)
 {
     tb_data_registry *const registry = data_engine_registry();
     tb_data_document *document = NULL;
@@ -315,6 +317,8 @@ TB_TEST(data_engine_formats, an_application_changes_defaults)
                   TB_DATA_STAGE_RUN, &document, NULL),
         ==, TB_DATA_OK);
     application = tb_data_get(tb_data_root(document), "application");
+    TB_TEST_EXPECT_STRING(tb_data_string(tb_data_get(tb_data_root(document), "type"), NULL), ==,
+                          "app");
     TB_TEST_EXPECT(tb_data_bool(tb_data_get(application, "render_on_demand")));
     TB_TEST_EXPECT(!tb_data_bool(tb_data_get(application, "confirm_close")));
     TB_TEST_EXPECT(!tb_data_bool(tb_data_get(application, "remember_window")));
@@ -326,8 +330,83 @@ TB_TEST(data_engine_formats, an_application_changes_defaults)
                   TB_DATA_STAGE_RUN, &document, NULL),
         ==, TB_DATA_OK);
     application = tb_data_get(tb_data_root(document), "application");
+    TB_TEST_EXPECT_STRING(tb_data_string(tb_data_get(tb_data_root(document), "type"), NULL), ==,
+                          "app");
     TB_TEST_EXPECT(!tb_data_bool(tb_data_get(application, "render_on_demand")));
     TB_TEST_EXPECT(!tb_data_bool(tb_data_get(application, "confirm_close")));
     tb_data_document_destroy(document);
+    tb_data_registry_destroy(registry);
+}
+
+/* Version 1 to 2: `kind` becomes `type`, Burrow's game an app; the license
+ * and the binary come from what the exports named, and a binary is derived
+ * from the name where they named none. */
+TB_TEST(data_engine_formats, a_version_1_project_migrates_to_version_2)
+{
+    tb_data_registry *const registry = data_engine_registry();
+    tb_data_document *document = NULL;
+    tb_data_node *root = NULL;
+
+    TB_TEST_REQUIRE_UINT(
+        data_load(
+            registry,
+            "{\"format\":\"badger-project\",\"version\":1,\"id\":\"io.x.y\",\"name\":"
+            "\"Burrow Game\",\"kind\":\"game\",\"startup\":{\"scene\":\"/Game/a.scene.json\"},"
+            "\"platforms\":{\"linux\":{\"project_license\":\"Apache-2.0\"}}}",
+            TB_DATA_STAGE_RUN, &document, NULL),
+        ==, TB_DATA_OK);
+    root = tb_data_root(document);
+    TB_TEST_EXPECT_INT(tb_data_document_file_version(document), ==, 1);
+    TB_TEST_EXPECT(tb_data_get(root, "kind") == NULL);
+    TB_TEST_EXPECT_STRING(tb_data_string(tb_data_get(root, "type"), NULL), ==, "app");
+    TB_TEST_EXPECT_STRING(tb_data_string(tb_data_get(root, "license"), NULL), ==, "Apache-2.0");
+    TB_TEST_EXPECT_STRING(tb_data_string(tb_data_get(root, "binary"), NULL), ==, "Burrow-Game");
+    TB_TEST_EXPECT_STRING(tb_data_string(tb_data_get(root, "project_version"), NULL), ==, "0.1.0");
+    TB_TEST_EXPECT_UINT(tb_data_count(tb_data_get(root, "dependencies")), ==, 0);
+    tb_data_document_destroy(document);
+
+    /* The Windows export's executable is the binary, where it named one. */
+    TB_TEST_REQUIRE_UINT(
+        data_load(registry,
+                  "{\"format\":\"badger-project\",\"version\":1,\"id\":\"io.x.y\",\"name\":\"N\","
+                  "\"startup\":{\"scene\":\"/Game/a.scene.json\"},"
+                  "\"platforms\":{\"windows\":{\"executable\":\"burrow\"}}}",
+                  TB_DATA_STAGE_RUN, &document, NULL),
+        ==, TB_DATA_OK);
+    TB_TEST_EXPECT_STRING(tb_data_string(tb_data_get(tb_data_root(document), "binary"), NULL), ==,
+                          "burrow");
+    tb_data_document_destroy(document);
+    tb_data_registry_destroy(registry);
+}
+
+/* A tool starts in no scene; its version, license, binary and module path
+ * follow their rules. */
+TB_TEST(data_engine_formats, a_tool_needs_no_scene_and_its_names_are_checked)
+{
+    tb_data_registry *const registry = data_engine_registry();
+    tb_data_document *document = NULL;
+    tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
+
+    TB_TEST_EXPECT_UINT(
+        data_load(
+            registry,
+            "{\"format\":\"badger-project\",\"version\":2,\"type\":\"tool\",\"id\":\"io.x.y\","
+            "\"name\":\"N\",\"binary\":\"N\",\"project_version\":\"1.2.3\",\"license\":"
+            "\"MIT OR Apache-2.0\",\"module\":\"github.com/x/n\"}",
+            TB_DATA_STAGE_RUN, &document, diagnostics),
+        ==, TB_DATA_OK);
+    tb_data_document_destroy(document);
+    document = NULL;
+    TB_TEST_EXPECT_UINT(
+        data_load(
+            registry,
+            "{\"format\":\"badger-project\",\"version\":2,\"type\":\"tool\",\"id\":\"io.x.y\","
+            "\"name\":\"N\",\"binary\":\"con\",\"project_version\":\"1.2\",\"license\":"
+            "\"GPL\",\"module\":\"x/n\"}",
+            TB_DATA_STAGE_RUN, &document, diagnostics),
+        ==, TB_DATA_INVALID);
+    TB_TEST_EXPECT_UINT(tb_data_diagnostics_errors(diagnostics), ==, 4);
+    tb_data_document_destroy(document);
+    tb_data_diagnostics_destroy(diagnostics);
     tb_data_registry_destroy(registry);
 }

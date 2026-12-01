@@ -178,7 +178,7 @@ const char *tb_project_name(const tb_project *project)
 bool tb_project_is_application(const tb_project *project)
 {
     TB_ASSERT(project != NULL);
-    return tb_str_equal(tb_data_string(tb_project_value(project, "kind"), NULL), "application");
+    return tb_str_equal(tb_data_string(tb_project_value(project, "type"), NULL), "app");
 }
 
 size_t tb_project_feature_count(const tb_project *project)
