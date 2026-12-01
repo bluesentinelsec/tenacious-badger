@@ -181,6 +181,7 @@ set(TB_TEST_CASE_SOURCES
     data_model/data_node_test.c
     data_model/data_registry_test.c
     project/project_test.c
+    tool/tool_test.c
     scene/scene_test.c
     scene/scene_run_test.c
     serialize/json_test.c
@@ -259,6 +260,9 @@ set(TB_TEST_CASE_SOURCES
     ${TB_SCRIPT_DATA_SOURCE}
     script/script_test.c
     script/script_actor_test.c
+    script/script_confine_test.c
+    script/script_debug_test.c
+    script/script_feature_test.c
     script/script_scene_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c
@@ -332,6 +336,10 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
 endif()
 
 list(APPEND TB_TEST_CASE_SOURCES ${tb_test_audio_display})
+# Links on disk, which a test can make only where making one needs no privilege.
+if(NOT WIN32)
+    list(APPEND TB_TEST_CASE_SOURCES script/script_links_test.c)
+endif()
 tb_add_tests(tb_tests SOURCES ${TB_TEST_CASE_SOURCES} LIBRARIES TenaciousBadger::badger)
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
@@ -498,7 +506,7 @@ if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         "${tb_transfer_backends};TB_TEST_SHADER_DIRECTORY=\"${PROJECT_BINARY_DIR}/bin\"")
 endif()
 set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCES}
-    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_PROJECT_SOURCES} ${TB_SCENE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
+    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_PROJECT_SOURCES} ${TB_TOOL_SOURCES} ${TB_SCENE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
     ${TB_VFS_SOURCES} ${TB_SCRIPT_SOURCES} ${TB_RUBY_FORMAT_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}

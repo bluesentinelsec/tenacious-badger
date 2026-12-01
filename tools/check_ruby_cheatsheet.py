@@ -36,6 +36,7 @@ MODULE = re.compile(r'(\w+)\s*=\s*mrb_define_module\(\s*mrb\s*,\s*"(\w+)"\s*\)')
 CLASS_UNDER = re.compile(
     r'(\w+)\s*=\s*mrb_define_class_under\(\s*mrb\s*,\s*(\w+)\s*,\s*"(\w+)"')
 MODULE_GET = re.compile(r'(\w+)\s*=\s*mrb_module_get\(\s*mrb\s*,\s*"(\w+)"\s*\)')
+CLASS = re.compile(r'(\w+)\s*=\s*mrb_define_class\(\s*mrb\s*,\s*"(\w+)"')
 KERNEL = re.compile(r'(\w+)\s*=\s*mrb->kernel_module\b')
 
 
@@ -47,6 +48,7 @@ def methods_of_c(texts):
         for line in text.splitlines():
             for pattern, make in ((MODULE, lambda m: m.group(2)),
                                   (MODULE_GET, lambda m: m.group(2)),
+                                  (CLASS, lambda m: m.group(2)),
                                   (KERNEL, lambda m: 'Kernel')):
                 match = pattern.search(line)
                 if match:
@@ -68,6 +70,8 @@ def methods_of_c(texts):
 ENTRY = re.compile(r'^- `([^`]+)`')
 HEADING = re.compile(r'^## `([\w:]+)`\s*$')
 CALL = re.compile(r'^(?:([\w:]+)\.)?([a-z_]\w*[?!=]?)')
+# An operator method of an instance: `io << object`.
+OPERATOR = re.compile(r'^[a-z_]\w* (<<|<=>|===|==|<=|>=|<|>|\+|-|\*|/|%) ')
 
 
 def methods_of_cheatsheet(text):
@@ -82,6 +86,10 @@ def methods_of_cheatsheet(text):
             continue
         entry = ENTRY.match(line)
         if module is None or entry is None:
+            continue
+        operator = OPERATOR.match(entry.group(1))
+        if operator is not None:
+            methods.add((module, 'instance', operator.group(1)))
             continue
         call = CALL.match(entry.group(1))
         if call is None:
@@ -132,6 +140,9 @@ SELF_TEST_C = '''
     mrb_define_class_method(mrb, actor, "signal", f, MRB_ARGS_ANY());
     mrb_define_class_method(mrb, actor, "inherited", f, MRB_ARGS_REQ(1));
     mrb_define_method(mrb, actor, "emit", f, MRB_ARGS_ANY());
+    struct RClass *io = mrb_define_class(mrb, "IO", mrb->object_class);
+    mrb_define_method(mrb, io, "gets", f, MRB_ARGS_NONE());
+    mrb_define_method(mrb, io, "<<", f, MRB_ARGS_REQ(1));
 '''
 
 SELF_TEST_SHEET = '''
@@ -142,6 +153,9 @@ SELF_TEST_SHEET = '''
 ## `Badger::Actor`
 - `Badger::Actor.signal(*names)` -> nil
 - `actor.connect(signal, handler)` -> handler
+## `IO`
+- `io.gets` -> String
+- `io << object` -> io
 ## Hooks an actor defines
 - `update(dt)`: not checked
 '''
@@ -151,13 +165,15 @@ def self_test():
     failures = []
     c_methods = methods_of_c([SELF_TEST_C])
     expected_c = {('Kernel', 'instance', 'require'), ('Badger', 'singleton', 'log'),
-                  ('Badger::Actor', 'singleton', 'signal'), ('Badger::Actor', 'instance', 'emit')}
+                  ('Badger::Actor', 'singleton', 'signal'), ('Badger::Actor', 'instance', 'emit'),
+                  ('IO', 'instance', 'gets'), ('IO', 'instance', '<<')}
     if c_methods != expected_c:
         failures.append(f'methods of C: {sorted(c_methods)}')
     sheet_methods, faults = methods_of_cheatsheet(SELF_TEST_SHEET)
     expected_sheet = {('Kernel', 'instance', 'require'), ('Badger', 'singleton', 'log'),
                       ('Badger::Actor', 'singleton', 'signal'),
-                      ('Badger::Actor', 'instance', 'connect')}
+                      ('Badger::Actor', 'instance', 'connect'), ('IO', 'instance', 'gets'),
+                      ('IO', 'instance', '<<')}
     if sheet_methods != expected_sheet or faults:
         failures.append(f'methods of the sheet: {sorted(sheet_methods)}, {faults}')
     found = compare(c_methods, sheet_methods)

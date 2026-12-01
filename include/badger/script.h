@@ -2,20 +2,30 @@
  * @brief Ruby scripts: a state that loads Ruby source files through a VFS and
  * runs them, with the engine's allocator, log, and errors.
  *
- * A game is Ruby source files under one directory of the game's files, such
- * as `Game/scripts`. A script state compiles each file as it reads it,
- * through the VFS, so a mod or a development directory mounted over the
- * game's packages replaces a script as it replaces any other file. Scripts
- * load one another with `require` and `require_relative`, each file once; a
- * file that requires itself, directly or through others, raises a LoadError
- * that names every file of the cycle. What a script raises and does not
- * rescue comes back as a tb_script_error: the exception's class, its message,
- * and a backtrace whose lines name each file by its VFS name and line.
+ * A game is Ruby source files under its **script roots**, directories of the
+ * game's files such as `Game/scripts`. A script state compiles each file as
+ * it reads it, through the VFS, so a mod or a development directory mounted
+ * over the game's packages replaces a script as it replaces any other file.
+ * Scripts load one another with `require` and `require_relative`, each file
+ * once; a file that requires itself, directly or through others, raises a
+ * LoadError that names every file of the cycle. What a script raises and
+ * does not rescue comes back as a tb_script_error: the exception's class,
+ * its message, and a backtrace whose lines name each file by its VFS name
+ * and line.
+ *
+ * **Confined to its roots.** A script requires only files under the
+ * project's script roots: no name climbs out of the root it starts from, and
+ * no name is absolute, holds a control character, a backslash or a colon,
+ * names a device Windows reserves (`CON`, `NUL`, `COM1`...), ends a
+ * component with a dot or a space, or differs only by case from a file the
+ * state has loaded. docs/scripting.md has the whole of it, and the limits.
  *
  * @code
  * tb_script_config config = TB_SCRIPT_CONFIG_INIT;
  * config.vfs = vfs;
- * config.root = "Game/scripts";
+ * static const char *const roots[] = {"Game/scripts"};
+ * config.roots = roots;
+ * config.root_count = 1;
  * tb_script *script = NULL;
  * if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
  * {
@@ -98,16 +108,147 @@ typedef enum tb_script_result
     TB_SCRIPT_SYNTAX_ERROR, /**< The source is not valid Ruby; the error says where. */
     TB_SCRIPT_RAISED,       /**< The script raised an exception it did not rescue. */
     TB_SCRIPT_NO_MEMORY,    /**< The allocator could not give the state the memory it needs. */
+    TB_SCRIPT_LIMIT,        /**< A script is too large, or requires nest or number too many. */
+    TB_SCRIPT_UNAVAILABLE,  /**< This build carries no debugger: a Release build. */
 } tb_script_result;
+
+/** @brief Bytes of a script's source, at most. */
+#define TB_SCRIPT_MOST_SOURCE ((size_t)16 << 20)
+/** @brief Requires nested in one another, at most. */
+#define TB_SCRIPT_MOST_DEPTH 32
+/** @brief Files a state loads, at most. */
+#define TB_SCRIPT_MOST_FILES 4096
+/** @brief Bytes of a name a script requires, at most. */
+#define TB_SCRIPT_MOST_NAME 1024
+/** @brief Script roots of a state, at most. */
+#define TB_SCRIPT_MOST_ROOTS 16
+
+/* ---------------------------------------------------------------------------
+ * Features.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @defgroup script_features Features
+ *
+ * A feature is an optional part of the runtime, with the Ruby it defines
+ * (decision 0009): `console` is ARGV, the standard streams and `exit`. The
+ * build compiles some in, CMake's `TB_SCRIPT_FEATURES` choosing which; the
+ * `badger` host compiles in every one. A state is granted a subset of those,
+ * by its configuration: what its project declares.
+ *
+ * What a state is not granted is not defined: `const_defined?(:ARGV)` and
+ * `respond_to?(:exit, true)` are false. A script that names it anyway raises
+ * `Badger::FeatureMissing`, whose message names the feature and how to grant
+ * it, and whose `feature` is its name, so a missing feature is never a bare
+ * NameError or NoMethodError.
+ * @{
+ */
+
+/** @brief A feature the engine knows, compiled in or not. Static. */
+typedef struct tb_script_feature
+{
+    const char *name;    /**< "console". */
+    const char *version; /**< The semantic version of what it defines: "0.1.0". */
+    const char *summary; /**< What it is, in a line. */
+    /** Features it needs granted with it, by name. */
+    const char *const *
+        requires;
+    size_t require_count; /**< Names in `requires`. */
+    bool compiled;        /**< Whether this build carries it. */
+} tb_script_feature;
+
+/**
+ * @brief The features the engine knows, compiled in or not.
+ * @par Threading Thread-safe.
+ */
+TB_API size_t tb_script_feature_count(void);
+
+/**
+ * @brief A feature the engine knows, in a fixed order.
+ * @param index Below tb_script_feature_count().
+ * @return The feature; static.
+ * @par Threading Thread-safe.
+ */
+TB_API const tb_script_feature *tb_script_feature_at(size_t index);
+
+/**
+ * @brief A feature the engine knows, by name.
+ * @param name Required.
+ * @return The feature, static; NULL for a name of none.
+ * @par Threading Thread-safe.
+ */
+TB_API const tb_script_feature *tb_script_feature_find(const char *name);
+
+/**
+ * @brief Whether features may be granted together, as tb_script_create()
+ * checks them, for a caller that reports why not before it makes a state.
+ * @param features The names, borrowed; NULL with a count of 0.
+ * @param count Names in `features`.
+ * @param[out] culprit Optional: on failure, the name at fault: the one
+ * unknown, not compiled in, or not granted though another requires it.
+ * Borrowed from `features`, or static.
+ * @return OK; INVALID for a NULL name, a name of no feature, or a feature
+ * whose requirement is not granted; UNAVAILABLE for a feature this build
+ * does not carry.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_script_result tb_script_features_check(const char *const *features, size_t count,
+                                                 const char **culprit);
+
+/** @} */
+
+/* ---------------------------------------------------------------------------
+ * The console.
+ * ------------------------------------------------------------------------- */
+
+/** @brief A stream the console feature writes. */
+typedef enum tb_script_stream
+{
+    TB_SCRIPT_OUTPUT, /**< `STDOUT`: what a tool gives. */
+    TB_SCRIPT_ERROR,  /**< `STDERR`: what it says went wrong. */
+} tb_script_stream;
+
+/**
+ * @brief Where the console feature reads and writes: the process's standard
+ * streams, or a caller's, such as a test's or a GUI's. Borrowed; it must
+ * outlive the state.
+ *
+ * Its functions are called on the thread that runs the state's scripts.
+ */
+typedef struct tb_script_console
+{
+    /** Write `length` bytes of UTF-8 to a stream; false when they could not
+     * be. Required. */
+    bool (*write_stream)(void *context, tb_script_stream stream, const char *bytes, size_t length);
+    /** Read up to `capacity` bytes of input into `bytes`, waiting for one;
+     * `*length` is 0 at the end of the input. false when it could not be
+     * read. Required. */
+    bool (*read_input)(void *context, char *bytes, size_t capacity, size_t *length);
+    /** Write out what the streams hold. false when it could not be. Required. */
+    bool (*flush)(void *context);
+    void *context; /**< Given to each. */
+} tb_script_console;
+
+/**
+ * @brief The process's standard input, output and error, through
+ * badger/process.h.
+ * @return Static.
+ * @par Threading Thread-safe; one thread reads standard input at a time.
+ */
+TB_API const tb_script_console *tb_script_standard_console(void);
 
 /** @brief How a script state is made. Copied by tb_script_create(). */
 typedef struct tb_script_config
 {
     /** Required, borrowed: where scripts are read from. It must outlive the state. */
     struct tb_vfs *vfs;
-    /** The directory of the VFS under which `require` finds scripts, such as
-     * "Game/scripts", without a trailing slash; NULL or "" for the VFS's root. */
-    const char *root;
+    /** The project's script roots, borrowed for the call: directories of the
+     * VFS, such as "Game/scripts", without a slash at either end. `require`
+     * looks in each in turn, and no script reaches a file outside them. NULL,
+     * with a count of 0, for one root: the whole VFS. */
+    const char *const *roots;
+    /** Roots in `roots`, at most #TB_SCRIPT_MOST_ROOTS. */
+    size_t root_count;
     /** Where `Badger.log` and `print` write, borrowed; NULL writes nowhere. */
     struct tb_log *log;
     /** Where the Ruby heap comes from; NULL for the engine's heap. */
@@ -116,10 +257,23 @@ typedef struct tb_script_config
      * must outlive the state. NULL registers them nowhere: instances still
      * have their properties, at the values the class declares. */
     struct tb_data_registry *registry;
+    /** The features granted, by name, borrowed for the call: what the
+     * project declares. NULL, with a count of 0, grants none. */
+    const char *const *features;
+    /** Names in `features`. */
+    size_t feature_count;
+    /** Where the console feature reads and writes, borrowed; NULL for the
+     * process's standard streams. */
+    const tb_script_console *console;
+    /** `ARGV`, for the console feature: the program's arguments, without its
+     * name, copied. NULL with a count of 0 for none. */
+    const char *const *arguments;
+    /** Strings in `arguments`. */
+    size_t argument_count;
 } tb_script_config;
 
 /** @brief A configuration with every field at its default. */
-#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, NULL, NULL, NULL}
+#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0}
 
 /** @brief What went wrong in the last call that failed. Owned by the state. */
 typedef struct tb_script_error
@@ -136,6 +290,10 @@ typedef struct tb_script_error
     /** Every frame of the backtrace, innermost first, a line each:
      * "Game/scripts/ship.rb:12:in fire". "" when there is none. */
     const char *backtrace;
+    /** For a `SystemExit`, which the console feature's `exit` raises, the
+     * status it was given: 0 for `exit` or `exit(true)`, 1 for
+     * `exit(false)`. 0 for any other error. */
+    int32_t exit_status;
 } tb_script_error;
 
 /** @brief A script state, owned by its creator. */
@@ -148,8 +306,10 @@ typedef struct tb_script_instance tb_script_instance;
  * @brief Make a script state, with Ruby's core, the engine's gems and `Badger`.
  * @param config Required; copied. `config->vfs` is required.
  * @param[out] script Required; the new state on OK, NULL otherwise.
- * @return OK, INVALID for a missing VFS or a root that is not a VFS name, or
- * NO_MEMORY.
+ * @return OK; INVALID for a missing VFS, too many roots, a root that is not
+ * a name of the VFS, or features that tb_script_features_check() refuses as
+ * INVALID; UNAVAILABLE for a feature granted that this build does not carry;
+ * or NO_MEMORY.
  * @par Threading Stage-owned: the state belongs to the calling thread.
  */
 TB_API tb_script_result tb_script_create(const tb_script_config *config, tb_script **script);
@@ -162,17 +322,43 @@ TB_API tb_script_result tb_script_create(const tb_script_config *config, tb_scri
 TB_API void tb_script_destroy(tb_script *script);
 
 /**
- * @brief Run a script of the root, once: what Ruby's `require` does.
+ * @brief Run a script of the roots, once: what Ruby's `require` does.
  *
- * `name` is relative to the root, with or without ".rb": "main" runs
- * "<root>/main.rb". A file already required, by C or by a script, does not
- * run again, and the call is OK.
+ * `name` is relative to a root, with or without ".rb": "main" runs the first
+ * "<root>/main.rb" of the roots, in their order. A file already required, by
+ * C or by a script, does not run again, and the call is OK.
  * @param script Required. @param name Required, terminated UTF-8.
- * @return OK; INVALID for a name the VFS refuses; NOT_FOUND; INPUT_FAILED;
- * SYNTAX_ERROR; RAISED; NO_MEMORY. On failure tb_script_last_error() says why.
+ * @return OK; INVALID for a name a script may not require; NOT_FOUND;
+ * INPUT_FAILED; SYNTAX_ERROR; RAISED; NO_MEMORY; LIMIT for a script larger
+ * than #TB_SCRIPT_MOST_SOURCE, requires nested deeper than
+ * #TB_SCRIPT_MOST_DEPTH, or more than #TB_SCRIPT_MOST_FILES files. On failure
+ * tb_script_last_error() says why.
  * @par Threading Stage-owned.
  */
 TB_API tb_script_result tb_script_require(tb_script *script, const char *name);
+
+/**
+ * @brief Whether the state's scripts define a method at the top level, as
+ * `def main(args)` in a file defines `main`.
+ * @param script Required. @param method Required: its name.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_defines(const tb_script *script, const char *method);
+
+/**
+ * @brief Call a method defined at the top level with one argument: an Array
+ * of the strings, as a tool's `main(args)` is called.
+ * @param script Required. @param method Required: its name.
+ * @param strings Borrowed for the call: UTF-8, each terminated; NULL with a
+ * count of 0.
+ * @param count Strings in `strings`.
+ * @return OK; RAISED, with tb_script_last_error() saying what, among it a
+ * `SystemExit` and its `exit_status`; or NO_MEMORY. A method that is not
+ * defined raises NoMethodError.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_call_with_strings(tb_script *script, const char *method,
+                                                    const char *const *strings, size_t count);
 
 /**
  * @brief Compile and run Ruby source that is not a file, such as a console line.
@@ -405,6 +591,235 @@ TB_API const char *tb_script_instance_id(const tb_script_instance *instance);
  * @par Threading Stage-owned.
  */
 TB_API void tb_script_scene_behavior(tb_script *script, struct tb_scene_behavior *behavior);
+
+/* ---------------------------------------------------------------------------
+ * Debugging.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @defgroup script_debugger The debugger
+ *
+ * A source-level debugger for a state's Ruby, as gdb is for C: breakpoints by
+ * file and line or by method, with conditions; stepping into, over and out;
+ * the backtrace, its frames, their locals and instance variables; expressions
+ * evaluated in a frame; watches; and stopping when an exception is raised.
+ * The front end, a command line or an editor, is its caller's.
+ *
+ * Execution stops inside a call into Ruby, and the debugger calls the
+ * attachment's `stopped` function there, on the thread that runs the script.
+ * While it runs, the caller asks about the stop (frames, variables,
+ * expressions), changes breakpoints, and returns how to go on. A game keeps
+ * its window answering by pumping its events from it.
+ *
+ * It is built only where the VM carries its hook: every configuration but
+ * Release, unless CMake's TB_SCRIPT_DEBUGGER is off. Elsewhere attaching is
+ * TB_SCRIPT_UNAVAILABLE, and the VM pays nothing for it.
+ * @{
+ */
+
+/** @brief A debugger attached to a state. Released by
+ * tb_script_debugger_detach(), or with its state. */
+typedef struct tb_script_debugger tb_script_debugger;
+
+/** @brief Why execution stopped. */
+typedef enum tb_script_stop_reason
+{
+    TB_SCRIPT_STOP_BREAKPOINT, /**< A breakpoint, its condition true. */
+    TB_SCRIPT_STOP_STEP,       /**< A step, a next or a finish ended. */
+    TB_SCRIPT_STOP_WATCH,      /**< A watched expression changed. */
+    TB_SCRIPT_STOP_EXCEPTION,  /**< An exception was raised, before any frame unwound. */
+} tb_script_stop_reason;
+
+/** @brief How to go on from a stop. */
+typedef enum tb_script_resume
+{
+    TB_SCRIPT_RESUME_CONTINUE, /**< Run until a breakpoint, a watch or an exception. */
+    TB_SCRIPT_RESUME_STEP,     /**< Stop at the next line, in this frame or one it calls. */
+    TB_SCRIPT_RESUME_NEXT,     /**< Stop at the next line of this frame, or of a caller. */
+    TB_SCRIPT_RESUME_FINISH,   /**< Stop once this frame returns. */
+} tb_script_resume;
+
+/** @brief A stop, valid during the `stopped` call. */
+typedef struct tb_script_stop
+{
+    tb_script_stop_reason reason;
+    int breakpoint;     /**< The breakpoint's or watch's ID; 0 for a step or an exception. */
+    const char *file;   /**< The VFS name of the file where it stopped. */
+    int32_t line;       /**< Its line, from 1. */
+    const char *method; /**< The method it is in, "Ship#fire"; "" at the top of a file. */
+    /** For an exception, its class and message, "RuntimeError: jammed"; for a
+     * watch, its old value and its new one, "1 -> 2"; "" otherwise. */
+    const char *detail;
+} tb_script_stop;
+
+/**
+ * @brief Called when execution stops.
+ * @param context The attachment's. @param debugger The debugger, to ask
+ * about the stop. @param stop Why and where; valid for the call.
+ * @return How to go on.
+ */
+typedef tb_script_resume tb_script_stop_function(void *context, tb_script_debugger *debugger,
+                                                 const tb_script_stop *stop);
+
+/** @brief How a debugger is attached. Copied. */
+typedef struct tb_script_debugger_config
+{
+    tb_script_stop_function *stopped; /**< Required. */
+    void *context;                    /**< Given to `stopped`. */
+    bool break_on_raise;              /**< Stop when an exception is raised. */
+} tb_script_debugger_config;
+
+/** @brief A debugger configuration with every field at its default. */
+#define TB_SCRIPT_DEBUGGER_CONFIG_INIT {NULL, NULL, false}
+
+/** @brief A frame of the backtrace, valid until the debugger resumes. */
+typedef struct tb_script_frame
+{
+    const char *file;   /**< Its VFS name; "" for a frame of C. */
+    int32_t line;       /**< From 1; 0 for a frame of C. */
+    const char *method; /**< "Ship#fire", "Ship.make"; "" at the top of a file. */
+} tb_script_frame;
+
+/** @brief Which variables of a frame. */
+typedef enum tb_script_variables
+{
+    TB_SCRIPT_LOCALS,             /**< Its local variables, arguments first. */
+    TB_SCRIPT_INSTANCE_VARIABLES, /**< Its self's instance variables. */
+} tb_script_variables;
+
+/**
+ * @brief Whether this build carries the debugger.
+ * @return false for a Release build, or one with CMake's TB_SCRIPT_DEBUGGER off.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_script_debugger_available(void);
+
+/**
+ * @brief Attach a debugger to a state. One state has one at a time.
+ * @param script Required. @param config Required; copied.
+ * @param[out] debugger Required; the debugger on OK, NULL otherwise.
+ * @return OK; INVALID with no `stopped` function or a debugger attached
+ * already; UNAVAILABLE where tb_script_debugger_available() is false.
+ * @par Threading Stage-owned, as the state is.
+ */
+TB_API tb_script_result tb_script_debugger_attach(tb_script *script,
+                                                  const tb_script_debugger_config *config,
+                                                  tb_script_debugger **debugger);
+
+/**
+ * @brief Detach and release a debugger; scripts run on without it. NULL is
+ * accepted. Not from inside `stopped`. Destroying the state detaches its
+ * debugger.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_debugger_detach(tb_script_debugger *debugger);
+
+/**
+ * @brief Break at a line of a file. A file is named by its VFS name, or by
+ * its end after a slash: "ship.rb" is any file so named.
+ * @param debugger Required. @param file Required. @param line From 1.
+ * @param condition Ruby, evaluated in the frame each time the line is
+ * reached: it breaks only when true. NULL breaks each time.
+ * @param[out] id Required: the breakpoint's ID, from 1.
+ * @return OK; INVALID for a line below 1 or an empty file; SYNTAX_ERROR for a
+ * condition that does not compile. A condition that raises holds, so the
+ * stop shows why.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_debugger_break_line(tb_script_debugger *debugger,
+                                                      const char *file, int32_t line,
+                                                      const char *condition, int *id);
+
+/**
+ * @brief Break when a method is entered: "fire", any method so named;
+ * "Ship#fire", an instance method of a class; "Ship.make", a class's own.
+ * @param debugger Required. @param method Required. @param condition As
+ * tb_script_debugger_break_line(). @param[out] id Required.
+ * @return OK, INVALID for an empty name, or SYNTAX_ERROR.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_debugger_break_method(tb_script_debugger *debugger,
+                                                        const char *method, const char *condition,
+                                                        int *id);
+
+/**
+ * @brief Stop when an expression's value changes, as it is evaluated at
+ * each new line: `$score`, `Game.state.lives`. It is evaluated at the top
+ * level, as a line of a file is, so it reads globals, constants and what
+ * they reach, not a frame's locals or self, which differ from frame to
+ * frame. Its value is first taken here.
+ * @param debugger Required. @param expression Required Ruby.
+ * @param[out] id Required: the watch's ID, from the breakpoints' series.
+ * @return OK, or SYNTAX_ERROR for an expression that does not compile.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_debugger_watch(tb_script_debugger *debugger,
+                                                 const char *expression, int *id);
+
+/**
+ * @brief Delete a breakpoint or a watch by its ID.
+ * @return false for an ID of none.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_debugger_delete(tb_script_debugger *debugger, int id);
+
+/**
+ * @brief Frames of the backtrace of the stop, the innermost first. Only
+ * during `stopped`, as every call below.
+ * @par Threading Stage-owned.
+ */
+TB_API size_t tb_script_debugger_frame_count(const tb_script_debugger *debugger);
+
+/**
+ * @brief A frame of the stop's backtrace.
+ * @param debugger Required. @param index Below tb_script_debugger_frame_count().
+ * @param[out] frame Required; its strings live until the debugger resumes.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_debugger_frame(tb_script_debugger *debugger, size_t index,
+                                     tb_script_frame *frame);
+
+/**
+ * @brief Choose the frame the variables and expressions are of; the stop
+ * begins with its innermost frame of Ruby.
+ * @return false for an index of no frame, or a frame of C.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_debugger_select(tb_script_debugger *debugger, size_t index);
+
+/**
+ * @brief Variables of the selected frame.
+ * @par Threading Stage-owned.
+ */
+TB_API size_t tb_script_debugger_variable_count(tb_script_debugger *debugger,
+                                                tb_script_variables which);
+
+/**
+ * @brief A variable of the selected frame, its name and its value as Ruby's
+ * inspect gives it.
+ * @param debugger Required. @param which Locals or instance variables.
+ * @param index Below tb_script_debugger_variable_count().
+ * @param[out] name Required. @param[out] value Required. Both live until the
+ * debugger resumes.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_debugger_variable(tb_script_debugger *debugger, tb_script_variables which,
+                                        size_t index, const char **name, const char **value);
+
+/**
+ * @brief Evaluate Ruby in the selected frame: its self, instance variables,
+ * locals (read, not assigned) and globals. Breakpoints and watches sleep
+ * while it runs.
+ * @param debugger Required. @param expression Required.
+ * @param[out] value Required: the value as inspect gives it, or the error's
+ * class and message; it lives until the debugger resumes.
+ * @return OK, SYNTAX_ERROR or RAISED.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_debugger_evaluate(tb_script_debugger *debugger,
+                                                    const char *expression, const char **value);
+
+/** @} */
 
 /**
  * @brief What went wrong in the last call that did not return OK.
