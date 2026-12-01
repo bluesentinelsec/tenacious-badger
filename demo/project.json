@@ -9,6 +9,7 @@
   "copyright": "Copyright 2026 bluesentinelsec",
   "homepage": "https://github.com/bluesentinelsec/tenacious-badger",
   "icon": "",
+  "features": [],
   "startup": {
     "scene": "/Game/Scenes/home.scene.json"
   },
