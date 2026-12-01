@@ -1074,6 +1074,7 @@ void tb_script_destroy(tb_script *script)
     }
     if (script->mrb != NULL)
     {
+        tb_script_debugger_detach(script->debugger);
         tb_script_actor_release(script);
         mrb_close(script->mrb);
     }
@@ -1136,6 +1137,8 @@ const char *tb_script_result_name(tb_script_result result)
         return "no memory";
     case TB_SCRIPT_LIMIT:
         return "limit";
+    case TB_SCRIPT_UNAVAILABLE:
+        return "unavailable";
     }
     return "unknown result";
 }
