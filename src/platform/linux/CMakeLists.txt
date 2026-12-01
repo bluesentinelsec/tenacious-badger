@@ -94,3 +94,11 @@ set(TB_DXC_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../posix/dxc.c"
     CACHE INTERNAL "Selected shader compiler sources")
 target_sources(badger PRIVATE ${TB_DXC_SOURCES})
 target_sources(badger_static PRIVATE ${TB_DXC_SOURCES})
+
+# The terminal driver: termios, TIOCGWINSZ and SIGWINCH, the same on Linux
+# and macOS. The front it serves is src/terminal, built on the foundation
+# modules, as windowing is.
+set(TB_TERMINAL_DRIVER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../posix/terminal.c"
+    CACHE INTERNAL "Selected terminal driver sources")
+target_sources(badger PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
+target_sources(badger_static PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
