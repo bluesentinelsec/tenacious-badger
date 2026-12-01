@@ -101,7 +101,9 @@ static void tb_posix_terminal_restore(bool report_off)
         tb_posix_terminal_write_all(tb_posix_terminal_raw_output, tb_posix_terminal_leave,
                                     tb_posix_terminal_leave_length);
     }
-    while (tcsetattr(tb_posix_terminal_raw_descriptor, TCSADRAIN, &tb_posix_terminal_cooked) != 0 &&
+    /* At once, not once the output has drained: a signal handler must not
+     * wait for a terminal that may never read what was written. */
+    while (tcsetattr(tb_posix_terminal_raw_descriptor, TCSANOW, &tb_posix_terminal_cooked) != 0 &&
            errno == EINTR)
     {
     }

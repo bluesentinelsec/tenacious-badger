@@ -25,7 +25,7 @@
 
 /* How long a case waits for bytes or an event that should come at once. */
 #define PATIENCE_NANOSECONDS ((uint64_t)2000000000)
-#define PATIENCE_MICROSECONDS 2000000
+#define PATIENCE_SECONDS 2
 
 typedef struct pty
 {
@@ -70,7 +70,7 @@ static size_t read_master(int master, char *bytes, size_t length)
     while (got < length)
     {
         fd_set ready;
-        struct timeval wait = {0, PATIENCE_MICROSECONDS};
+        struct timeval wait = {PATIENCE_SECONDS, 0};
         FD_ZERO(&ready);
         FD_SET(master, &ready);
         if (select(master + 1, &ready, NULL, NULL, &wait) <= 0)
