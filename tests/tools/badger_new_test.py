@@ -1,12 +1,12 @@
 """Run `badger new` as a user would, without a terminal, and check what it made.
 
-    python badger_new_test.py <badger> <source tree>
+    python badger_new_test.py <badger>
 
 The project it makes must be a version 2 manifest of a tool granted the
 console, in decision 0011's layout: a thin main.rb, the application in
 lib/cli with its test, the examples in lib/ and internal/ unless
 --no-scaffold leaves them out, a README and an ignore file; all of its Ruby
-in the project's plain style (tools/check_ruby_style.py); a
+in the project's plain style, formatted as `badger format --check` wants; a
 repository when git is found; and nothing at all when a flag is wrong, the
 directory is taken, or the run is dry. With no terminal it never asks.
 """
@@ -18,9 +18,6 @@ import sys
 import tempfile
 
 badger = sys.argv[1]
-source = Path(sys.argv[2])
-sys.path.insert(0, str(source / 'tools'))
-import check_ruby_style  # noqa: E402
 
 
 def run(directory, *arguments):
@@ -34,9 +31,10 @@ def expect(condition, message, output=''):
         raise AssertionError(f'{message}\n--- output:\n{output}')
 
 
-def ruby_faults(path):
-    lines, faults = check_ruby_style.check_lines(path.read_text(encoding='utf-8').splitlines())
-    return faults + check_ruby_style.file_rules(path, lines)
+def expect_plain_ruby(project):
+    status, out, err = run(project, 'format', '--check')
+    expect(status == 0 and out == '' and err == '', f'{project.name} is plain, formatted Ruby',
+           out + err)
 
 
 with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
@@ -60,9 +58,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
            'a tool named Weather-Report', manifest)
     expect(manifest['features'] == ['console'] and manifest['dependencies'] == [],
            'granted the console, and no dependencies', manifest)
-    for name in ruby:
-        faults = ruby_faults(project / name)
-        expect(faults == [], f'{name} is plain Ruby', faults)
+    expect_plain_ruby(project)
     ignored = (project / '.gitignore').read_text(encoding='utf-8').splitlines()
     expect('.badger/' in ignored and 'out/' in ignored, 'the ignore file', ignored)
     if shutil.which('git') is not None:
@@ -88,9 +84,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     expect((root / 'Bare' / 'lib' / 'cli' / 'app.rb').is_file()
            and not (root / 'Bare' / 'lib' / 'greeting.rb').exists()
            and not (root / 'Bare' / 'internal').exists(), '--no-scaffold')
-    for name in ['main.rb', 'lib/cli/app.rb', 'lib/cli/app_test.rb']:
-        faults = ruby_faults(root / 'Bare' / name)
-        expect(faults == [], f'Bare/{name} is plain Ruby', faults)
+    expect_plain_ruby(root / 'Bare')
 
     # With no terminal and no --yes, it asks nothing; init is new.
     status, out, err = run(root, 'init', '--directory', 'sub_tool', '--vcs', 'none')

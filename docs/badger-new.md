@@ -367,7 +367,7 @@ Weather-Report/
 
 The project's namespace comes from its name: "Weather Report" is
 `WeatherReport`, and each class's constant follows its path. Every file is
-plain Ruby, as `tools/check_ruby_style.py` and the formatter want it.
+plain Ruby, formatted as `badger format --check` wants it.
 
 `main.rb`, which only hands the arguments to the application, and is not
 tested:

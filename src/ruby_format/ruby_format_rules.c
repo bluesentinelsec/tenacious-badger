@@ -1,7 +1,6 @@
 /* The Ruby formatter's style rules (docs/ruby-format.md): what AGENTS.md's
  * "Ruby style" rules out and a layout cannot fix, found in the tokens of a
- * formatted source. Each rule has the name tools/check_ruby_style.py gives
- * it, so that the two report alike. */
+ * formatted source, each by the name docs/ruby-format.md gives it. */
 #include "ruby_format_internal.h"
 
 #include "badger/array.h"

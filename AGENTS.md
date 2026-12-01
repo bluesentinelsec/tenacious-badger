@@ -330,7 +330,7 @@ Actors, scenes and the game receive callbacks at fixed points, as in Godot, Unit
 
 ### Ruby style: plain and obvious
 
-Ruby in this project is written for a human to read at a glance. **Use no syntactic sugar by default.** Prefer the explicit, even painfully obvious form. These rules bind every Ruby file: engine, demos, plugins, tests and documentation examples. The tests of mruby's own language support (`tests/data/mruby`) are exempt, because they exist to prove the very forms these rules rule out; `tools/check_ruby_style.py` checks the rest.
+Ruby in this project is written for a human to read at a glance. **Use no syntactic sugar by default.** Prefer the explicit, even painfully obvious form. These rules bind every Ruby file: engine, demos, plugins, tests and documentation examples. The tests of mruby's own language support (`tests/data/mruby`) are exempt, because they exist to prove the very forms these rules rule out; the runtime's Ruby formatter checks the rest, as `badger format --check` does (`ruby_style` tests).
 
 - **Parentheses** around the arguments of every call that has them, and the parameters of every `def` that has them: `property(:speed, :float, default: 12.0)`, `scene.spawn("enemy", under: self)`, `def update(dt)`. A method without parameters is written `def ready`.
 - **Conditionals:**

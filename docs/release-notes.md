@@ -521,3 +521,10 @@ formatted and `--diff` shows how, each changing nothing and exiting 1 when
 there is one, for CI. What the formatter cannot fix is reported as
 `file:line:column: error: message [rule]` and fails the command. See
 [badger format](badger-format.md).
+
+The project's Ruby is now held to its style by the runtime's formatter, in
+place of `tools/check_ruby_style.py`, which is gone: the `ruby_style` tests
+of every build check that each `.rb` file the project owns is formatted and
+breaks no rule, and so is each ```` ```ruby ```` block of the docs and
+`@code{.rb}` block of a public header. `badger new`'s test checks what it
+writes with `badger format --check`.
