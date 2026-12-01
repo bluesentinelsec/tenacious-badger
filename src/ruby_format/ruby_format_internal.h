@@ -55,6 +55,65 @@ uint32_t tb_rf_column_of(const tb_rf_source *source, size_t offset);
  * one of those literals. */
 size_t tb_rf_literal_end(const tb_rf_token *tokens, size_t count, size_t first, bool *ends);
 
+/* Whether a token kind begins a string, command string, regular expression
+ * or word list: a literal of more than one token. */
+bool tb_rf_is_literal_begin(int kind);
+
+/* Whether a token kind is part of a here document's body. */
+bool tb_rf_is_heredoc_part(int kind);
+
+/* The index after a here document's body whose first token is at first. */
+size_t tb_rf_heredoc_end(const tb_rf_token *tokens, size_t count, size_t first);
+
+/* Whether a token kind begins an argument of a call written without
+ * parentheses, as the lexer reads it after the call's name. */
+bool tb_rf_begins_argument(int kind);
+
+/* The rewrites (docs/ruby-format.md, "What it rewrites"), in the order the
+ * formatter tries them. Each writes the one spelling the project's style
+ * chooses in place of another that Ruby allows. */
+typedef enum tb_rf_rewrite
+{
+    TB_RF_REWRITE_STRINGS,               /* double quotes, needless escapes, ?a, %q, %Q, :"name" */
+    TB_RF_REWRITE_WORDS,                 /* %w[a b] as ["a", "b"] */
+    TB_RF_REWRITE_NUMBERS,               /* 0X1F as 0x1f, 017 as 0o17 */
+    TB_RF_REWRITE_HASH_LABELS,           /* :name => value as name: value */
+    TB_RF_REWRITE_TRAILING_COMMAS,       /* [1, 2,] as [1, 2] */
+    TB_RF_REWRITE_ENDLESS_DEFS,          /* def name = value as def name, value, end */
+    TB_RF_REWRITE_CALLS,                 /* parentheses around arguments and parameters */
+    TB_RF_REWRITE_RESCUE,                /* rescue => error as rescue StandardError => error */
+    TB_RF_REWRITE_OPERATOR_ASSIGN,       /* x += 1 as x = x + 1 */
+    TB_RF_REWRITE_NOT,                   /* not x as !x */
+    TB_RF_REWRITE_AND_OR,                /* and, or as &&, || */
+    TB_RF_REWRITE_TERNARY,               /* x = c ? a : b as an if */
+    TB_RF_REWRITE_MODIFIERS,             /* x if c as an if */
+    TB_RF_REWRITE_CONDITION_PARENTHESES, /* if (c) as if c */
+    TB_RF_REWRITE_UNLESS,                /* unless c as if !c, until c as while !c */
+    TB_RF_REWRITE_COUNT,
+} tb_rf_rewrite;
+
+/* One edit of a source: the bytes from begin to end replaced by text, which
+ * is on the engine's heap and owned by the edit. */
+typedef struct tb_rf_edit
+{
+    size_t begin;
+    size_t end;
+    char *text;
+    size_t length;
+} tb_rf_edit;
+
+/* Appends to edits (tb_rf_edit) the edits of one rewrite of a parsed
+ * source, in the order of the source, none overlapping another. */
+void tb_rf_find_edits(const tb_rf_source *source, tb_rf_rewrite rewrite, tb_array *edits);
+
+/* Releases each edit's text, and empties the array. */
+void tb_rf_clear_edits(tb_array *edits);
+
+/* Fills result, a char array the caller made, with text after the edits
+ * whose chosen[i] is true; edits are in order and do not overlap. */
+void tb_rf_apply_edits(const char *text, size_t length, const tb_rf_edit *edits, size_t count,
+                       const bool *chosen, tb_array *result);
+
 /* Lays the source out at a level. Returns false when the source holds text
  * between its tokens that the layout does not know, which it would lose;
  * otherwise fills text, a char array that the caller made, with the result. */

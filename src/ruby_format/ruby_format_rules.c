@@ -253,7 +253,7 @@ static void tb_rf_check_name(tb_rf_rules *rules, size_t index)
 }
 
 /* Whether a token begins an argument of a call written without parentheses. */
-static bool tb_rf_begins_argument(int kind)
+bool tb_rf_begins_argument(int kind)
 {
     switch (kind)
     {

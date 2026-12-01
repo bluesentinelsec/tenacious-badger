@@ -478,3 +478,13 @@ project, `require("lib/cli/app")`, and `tb_tool_run()` runs the root
 `main.rb`. `badger new` writes the layout with example modules in `lib/`
 and `internal/`, which `--no-scaffold` leaves out, and
 `tb_name_namespace()` makes the project's Ruby namespace from its name.
+
+The Ruby formatter (`badger/ruby_format.h`) writes one spelling of each
+thing, as gofmt does for Go (decision 0013): it rewrites `unless` as `if
+!`, modifiers and statement ternaries as `if` blocks, `and` and `or` as
+`&&` and `||`, single quotes as double, `%w` lists as arrays, hash
+rockets as labels, and gives calls and defs their parentheses, among the
+rest of the style's forms. A rewrite is kept only where mruby compiles the
+result to the same program, and mruby's own suites pass as the formatter
+writes them; what it cannot rewrite, such as `x rescue y` or `||=`, it
+reports. See [the Ruby formatter](ruby-format.md#one-form-for-each-thing).

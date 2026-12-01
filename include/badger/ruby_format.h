@@ -1,6 +1,13 @@
 /** @file ruby_format.h
- * @brief The Ruby formatter: Ruby source in one fixed layout, as gofmt does
- * for Go, and the style rules that a layout cannot fix, reported.
+ * @brief The Ruby formatter: Ruby source in one fixed layout and one
+ * spelling of each thing, as gofmt does for Go, and the style rules that it
+ * cannot fix, reported.
+ *
+ * Where Ruby allows several spellings of one thing, the formatter writes the
+ * one the style chooses (decision 0013): `unless c` as `if !c`, `x if c` and
+ * a statement's ternary as an if on lines of its own, `and` as `&&`, 'a' as
+ * "a", `puts "a"` as `puts("a")`, and the rest that docs/ruby-format.md
+ * lists. Each rewrite is kept only where the program stays the same.
  *
  * The layout is AGENTS.md's "Ruby style", made automatic: two spaces of
  * indentation, `do ... end` blocks with their bodies on lines of their own,
@@ -13,16 +20,17 @@
  * every token. Three things are guaranteed:
  *
  * - **Meaning is kept.** The formatter compiles the source and its result,
- *   and compares the two programs, instruction by instruction. A layout that
- *   would change the program is not used: the formatter falls back to a
- *   layout that keeps every line where it was, and failing that, returns
- *   UNSAFE with the source unchanged.
+ *   and compares the two programs, instruction by instruction, counting as
+ *   one only the spellings of one meaning that docs/ruby-format.md lists. A
+ *   rewrite that would change the program is not made. A layout that would
+ *   is not used: the formatter falls back to a layout that keeps every line
+ *   where it was, and failing that, returns UNSAFE with the source unchanged.
  * - **Comments are kept**, each on its line, with its text as written.
  * - **Formatting is idempotent**: the result of formatting a formatted source
  *   is the same source.
  *
- * What the layout cannot fix, such as `unless`, a statement modifier, a
- * ternary or `&:symbol`, is reported as a diagnostic with its rule, file and
+ * What no rewrite can fix without changing the program, such as `x rescue y`,
+ * `||=` or `&:symbol`, is reported as a diagnostic with its rule, file and
  * line, and left as it is.
  *
  * @code

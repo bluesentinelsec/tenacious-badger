@@ -6,7 +6,7 @@ total = first +
   third
 names = [
   "a",
-  "b",
+  "b"
 ]
 options = {
   speed: 1,
