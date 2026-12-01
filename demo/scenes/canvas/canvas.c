@@ -1,6 +1,6 @@
 /* Canvas: the 2D layer: shapes, lines, images made in memory, and
  * sprites, in logical units, over the shapes. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -14,13 +14,13 @@
 
 typedef struct canvas_scene
 {
-    demo_kit_shapes *shapes;
+    tb_host_kit_shapes *shapes;
     tb_image *checker;
     tb_image *gradient;
     tb_image *noise;
 } canvas_scene;
 
-static tb_image *canvas_image(demo_kit *box, int kind)
+static tb_image *canvas_image(tb_host_kit *box, int kind)
 {
     const size_t size = (size_t)CANVAS_IMAGE * CANVAS_IMAGE * 4u;
     uint8_t *const pixels = tb_malloc(size);
@@ -51,13 +51,13 @@ static tb_image *canvas_image(demo_kit *box, int kind)
     return image;
 }
 
-static bool canvas_create(demo_kit *box, void **state)
+static bool canvas_create(tb_host_kit *box, void **state)
 {
     canvas_scene *const scene = tb_calloc(1, sizeof(*scene));
     void *shapes = NULL;
 
     *state = scene;
-    (void)demo_kit_shapes_create(box, &shapes);
+    (void)tb_host_kit_shapes_create(box, &shapes);
     scene->shapes = shapes;
     scene->checker = canvas_image(box, 0);
     scene->gradient = canvas_image(box, 1);
@@ -65,7 +65,7 @@ static bool canvas_create(demo_kit *box, void **state)
     return true;
 }
 
-static void canvas_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void canvas_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     const canvas_scene *const scene = state;
     const float t = (float)frame->seconds;
@@ -73,7 +73,7 @@ static void canvas_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
     const tb_vec4 panel = {0.08f, 0.09f, 0.11f, 0.85f};
     const tb_vec4 accent = {0.35f, 0.65f, 1.0f, 1};
 
-    demo_kit_shapes_draw(box, scene->shapes, frame);
+    tb_host_kit_shapes_draw(box, scene->shapes, frame);
     tb_canvas_set_view(box->renderer, &view);
     tb_canvas_set_layer(box->renderer, 0);
     tb_canvas_fill_rounded_rect(box->renderer, (tb_canvas_rect){20, 20, 380, 300}, 14.0f, panel);
@@ -109,13 +109,13 @@ static void canvas_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
     }
 }
 
-static void canvas_destroy(demo_kit *box, void *state)
+static void canvas_destroy(tb_host_kit *box, void *state)
 {
     canvas_scene *const scene = state;
 
     if (scene->shapes != NULL)
     {
-        demo_kit_shapes_destroy(box, scene->shapes);
+        tb_host_kit_shapes_destroy(box, scene->shapes);
     }
     tb_image_destroy(box->renderer, scene->checker);
     tb_image_destroy(box->renderer, scene->gradient);
@@ -127,21 +127,9 @@ static void canvas_destroy(demo_kit *box, void *state)
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene canvas_kit = {.create = canvas_create,
-                                          .draw = canvas_draw,
-                                          .destroy = canvas_destroy,
-                                          .clear = {0.10f, 0.11f, 0.13f, 1}};
+static const tb_host_kit_scene canvas_kit = {.create = canvas_create,
+                                             .draw = canvas_draw,
+                                             .destroy = canvas_destroy,
+                                             .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-static bool canvas_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &canvas_kit, state);
-}
-
-const demo_scene demo_scene_canvas = {.create = canvas_demo_create,
-                                      .enter = demo_kit_enter,
-                                      .update = demo_kit_update,
-                                      .draw = demo_kit_draw,
-                                      .event = demo_kit_event,
-                                      .pause = demo_kit_pause,
-                                      .settings_changed = demo_kit_settings_changed,
-                                      .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_canvas = {.kit = &canvas_kit};

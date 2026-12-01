@@ -772,7 +772,7 @@ parent's: no other handle or descriptor leaks into it.
 | --- | --- |
 | Windows | `CreateProcessW`, with a command line quoted so that `CommandLineToArgvW` and the C runtime give back each argument exactly; a name without an extension is looked for with `.exe`; the three handles passed in a `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`; captured pipes read by a thread each; `TerminateProcess` past the time limit |
 | Linux | `posix_spawn`, with `posix_spawn_file_actions_addclosefrom_np` and `posix_spawn_file_actions_addchdir_np`; captured pipes read with `poll`; `SIGKILL` past the time limit. A child ended by a signal exits with 128 plus the signal, as a shell says |
-| macOS | The same, with `POSIX_SPAWN_CLOEXEC_DEFAULT` and `posix_spawn_file_actions_addinherit_np` in place of closing from descriptor 3 |
+| macOS | The same, with `POSIX_SPAWN_CLOEXEC_DEFAULT` and `posix_spawn_file_actions_addinherit_np` in place of closing from descriptor 3. A build whose minimum macOS is 26 or later changes directory with the standard `posix_spawn_file_actions_addchdir`, which replaces the `_np` form there |
 | Other | "not implemented" |
 
 The tests run `tb_process_child`, a program in standard C built beside them,

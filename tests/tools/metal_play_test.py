@@ -1,4 +1,4 @@
-"""Exercise Burrow's cooked shaders or read back a textured sandbox frame on a native renderer."""
+"""Exercise Burrow's cooked shaders or read back a textured frame of the studio's demo, played as a card, on a native renderer."""
 import re
 import struct
 import subprocess
@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix='badger-metal-') as temporary:
     else:
         capture = directory / 'checker.bmp'
         backend = sys.argv[3] if len(sys.argv) > 3 else 'metal'
-        output = draw(sys.argv[2], ['--renderer', backend, '--scene', 'textured',
+        output = draw(sys.argv[2], ['--renderer', backend, '--demo', 'textured', '--card',
                                     '--frames', '3', '--capture', str(capture), '--set',
                                     'shaders.runtime_compile=' + ('false' if backend == 'opengl' else 'true'), *options], directory)
         bmp = capture.read_bytes()

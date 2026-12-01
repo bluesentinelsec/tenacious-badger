@@ -67,7 +67,7 @@ typedef struct burrow_look_options
 
 /* The mouse's look as the player set it: `controls.mouse.sensitivity` and
  * `controls.mouse.invert_y`, read each time, so that a change applies at
- * the next event. Burrow's executable and badger-demo's Burrow look alike. */
+ * the next event. Burrow's executable and badger's Burrow look alike. */
 burrow_look_options burrow_look_from_settings(const tb_engine_settings *engine);
 
 /* The player. Start from burrow_player_spawn(). */

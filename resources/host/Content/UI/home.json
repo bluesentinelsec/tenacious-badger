@@ -1,0 +1,112 @@
+{
+  "format": "badger-gui",
+  "version": 1,
+  "root": {
+    "kind": "frame",
+    "name": "home",
+    "grid": {"sticky": ["n", "s", "e", "w"]},
+    "columns": [{"weight": 1}],
+    "rows": [{}, {"minsize": 250}, {"weight": 1}, {}],
+    "children": [
+      {
+        "kind": "frame",
+        "name": "top",
+        "grid": {"row": 0, "sticky": ["e", "w"], "padx": [72, 72], "pady": [36, 0]},
+        "columns": [{"weight": 1}, {}, {}, {}],
+        "children": [
+          {
+            "kind": "label",
+            "name": "brand",
+            "properties": {"style": "Brand.Label", "text": "BADGER DEMOS"},
+            "grid": {"column": 0, "sticky": ["w"]}
+          },
+          {
+            "kind": "button",
+            "name": "view",
+            "properties": {"style": "Bar.Button", "text": "Categories", "command": "toggle_view",
+                           "focus_down": "home/rows"},
+            "grid": {"column": 1, "padx": [16, 0]}
+          },
+          {
+            "kind": "button",
+            "name": "options",
+            "properties": {"style": "Bar.Button", "text": "Options", "command": "options",
+                           "focus_down": "home/rows"},
+            "grid": {"column": 2, "padx": [16, 0]}
+          },
+          {
+            "kind": "button",
+            "name": "exit",
+            "properties": {"style": "Bar.Button", "text": "Exit", "command": "exit",
+                           "focus_down": "home/rows"},
+            "grid": {"column": 3, "padx": [16, 0]}
+          }
+        ]
+      },
+      {
+        "kind": "frame",
+        "name": "hero",
+        "grid": {"row": 1, "sticky": ["s", "w"], "padx": [72, 72], "pady": [12, 16]},
+        "columns": [{"minsize": 900}],
+        "children": [
+          {
+            "kind": "label",
+            "name": "category",
+            "properties": {"style": "HeroCategory.Label", "text": ""},
+            "grid": {"row": 0, "sticky": ["w"]}
+          },
+          {
+            "kind": "label",
+            "name": "title",
+            "properties": {"style": "HeroTitle.Label", "text": ""},
+            "grid": {"row": 1, "sticky": ["w"]}
+          },
+          {
+            "kind": "label",
+            "name": "description",
+            "properties": {"style": "HeroBody.Label", "text": "", "wrap_length": 1200},
+            "grid": {"row": 2, "sticky": ["w"], "pady": [8, 8]}
+          },
+          {
+            "kind": "label",
+            "name": "backends",
+            "properties": {"style": "Hint.Label", "text": ""},
+            "grid": {"row": 3, "sticky": ["w"]}
+          }
+        ]
+      },
+      {
+        "kind": "host_rows",
+        "name": "rows",
+        "properties": {"default_focus": true},
+        "grid": {"row": 2, "sticky": ["n", "s", "e", "w"]}
+      },
+      {
+        "kind": "treeview",
+        "name": "list",
+        "properties": {"no_headings": true, "style": "Categories.Treeview"},
+        "grid": {"row": 2, "sticky": ["n", "s", "e", "w"], "padx": [72, 72], "pady": [8, 8]}
+      },
+      {
+        "kind": "frame",
+        "name": "bar",
+        "grid": {"row": 3, "sticky": ["e", "w"], "padx": [72, 72], "pady": [8, 28]},
+        "columns": [{"weight": 1}, {}],
+        "children": [
+          {
+            "kind": "label",
+            "name": "hints",
+            "properties": {"style": "Hint.Label", "text": ""},
+            "grid": {"column": 0, "sticky": ["w"]}
+          },
+          {
+            "kind": "label",
+            "name": "version",
+            "properties": {"style": "Hint.Label", "text": ""},
+            "grid": {"column": 1, "sticky": ["e"]}
+          }
+        ]
+      }
+    ]
+  }
+}

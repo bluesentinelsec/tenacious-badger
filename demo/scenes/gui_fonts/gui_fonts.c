@@ -7,7 +7,7 @@
  * preview of the chosen font at the size of each role of the catalog,
  * drawn by a canvas widget in the font itself, and the font's facts in a
  * grid of labels. A paned window shares the width between them. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -50,7 +50,7 @@ static const char *const fonts_fact_names[FONTS_FACT_COUNT] = {
 
 typedef struct fonts_scene
 {
-    demo_kit *box;
+    tb_host_kit *box;
     tb_gui *gui;
     tb_ui_fonts fonts;
     tb_widget tree;
@@ -318,7 +318,7 @@ static void fonts_build(fonts_scene *scene, tb_widget root)
  * The scene.
  * ------------------------------------------------------------------------- */
 
-static bool gui_fonts_scene_create(demo_kit *box, void **state)
+static bool gui_fonts_scene_create(tb_host_kit *box, void **state)
 {
     fonts_scene *const scene = tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
@@ -328,7 +328,7 @@ static bool gui_fonts_scene_create(demo_kit *box, void **state)
     scene->chosen = SIZE_MAX;
     if (!tb_ui_fonts_open(box->catalog, NULL, &scene->fonts))
     {
-        (void)tb_fmt_print("badger-demo: gui_fonts: this build of the engine carries no "
+        (void)tb_fmt_print("badger: gui_fonts: this build of the engine carries no "
                            "fonts; there is nothing to browse\n");
         return true;
     }
@@ -340,7 +340,7 @@ static bool gui_fonts_scene_create(demo_kit *box, void **state)
     return true;
 }
 
-static void gui_fonts_scene_destroy(demo_kit *box, void *state)
+static void gui_fonts_scene_destroy(tb_host_kit *box, void *state)
 {
     fonts_scene *const scene = state;
 
@@ -367,7 +367,7 @@ static void gui_fonts_scene_destroy(demo_kit *box, void *state)
     tb_free(scene);
 }
 
-static bool gui_fonts_scene_event(demo_kit *box, void *state, const tb_window_event *event)
+static bool gui_fonts_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
     fonts_scene *const scene = state;
     const tb_window_event_type type = event->type;
@@ -390,7 +390,7 @@ static bool gui_fonts_scene_event(demo_kit *box, void *state, const tb_window_ev
     return false;
 }
 
-static void gui_fonts_scene_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void gui_fonts_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     fonts_scene *const scene = state;
 
@@ -409,23 +409,11 @@ static void gui_fonts_scene_draw(demo_kit *box, void *state, const demo_kit_fram
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene gui_fonts_kit = {.create = gui_fonts_scene_create,
-                                             .draw = gui_fonts_scene_draw,
-                                             .destroy = gui_fonts_scene_destroy,
-                                             .event = gui_fonts_scene_event,
-                                             .clear = {0.10f, 0.11f, 0.13f, 1},
-                                             .whole_window = true};
+static const tb_host_kit_scene gui_fonts_kit = {.create = gui_fonts_scene_create,
+                                                .draw = gui_fonts_scene_draw,
+                                                .destroy = gui_fonts_scene_destroy,
+                                                .event = gui_fonts_scene_event,
+                                                .clear = {0.10f, 0.11f, 0.13f, 1},
+                                                .whole_window = true};
 
-static bool gui_fonts_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &gui_fonts_kit, state);
-}
-
-const demo_scene demo_scene_gui_fonts = {.create = gui_fonts_demo_create,
-                                         .enter = demo_kit_enter,
-                                         .update = demo_kit_update,
-                                         .draw = demo_kit_draw,
-                                         .event = demo_kit_event,
-                                         .pause = demo_kit_pause,
-                                         .settings_changed = demo_kit_settings_changed,
-                                         .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_gui_fonts = {.kit = &gui_fonts_kit};

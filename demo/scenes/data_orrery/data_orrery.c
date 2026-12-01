@@ -3,7 +3,7 @@
  * and their orbits a behavior the demo registers as a type of its own, as a
  * game module registers its behaviors. The demo loads the scene through the
  * data model and draws its tree of actors with the 2D canvas. */
-#include "demo.h"
+#include "badger/host.h"
 
 #include "badger/canvas.h"
 #include "badger/data.h"
@@ -64,18 +64,18 @@ static bool orrery_register(tb_data_registry *registry)
     return true;
 }
 
-static void orrery_log(demo_context *context, const tb_data_diagnostics *diagnostics)
+static void orrery_log(tb_host_context *context, const tb_data_diagnostics *diagnostics)
 {
     tb_data_diagnostic diagnostic = {0};
 
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {
         tb_data_diagnostics_at(diagnostics, index, &diagnostic);
-        demo_log(context, "%s", diagnostic.message);
+        tb_host_context_log(context, "%s", diagnostic.message);
     }
 }
 
-static bool orrery_create(demo_context *context, void **state)
+static bool orrery_create(tb_host_context *context, void **state)
 {
     orrery_scene *const orrery = tb_calloc(1, sizeof(orrery_scene));
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
@@ -88,30 +88,31 @@ static bool orrery_create(demo_context *context, void **state)
         tb_data_diagnostics_destroy(diagnostics);
         return false;
     }
-    loaded = tb_scene_load(orrery->registry, demo_files(context), "/orrery.scene.json", NULL,
-                           &orrery->scene, diagnostics);
+    loaded = tb_scene_load(orrery->registry, tb_host_context_files(context), "/orrery.scene.json",
+                           NULL, &orrery->scene, diagnostics);
     orrery_log(context, diagnostics);
     tb_data_diagnostics_destroy(diagnostics);
     if (loaded != TB_SCENE_OK)
     {
-        demo_log(context, "the orrery's scene did not load: %s", tb_scene_result_name(loaded));
+        tb_host_context_log(context, "the orrery's scene did not load: %s",
+                            tb_scene_result_name(loaded));
         return false;
     }
     return true;
 }
 
-static void orrery_enter(demo_context *context, void *state)
+static void orrery_enter(tb_host_context *context, void *state)
 {
     const orrery_scene *const orrery = state;
     double background[4] = {0.0, 0.0, 0.0, 1.0};
 
     (void)tb_data_floats(tb_data_find(tb_scene_root(orrery->scene), "environment.background"),
                          background, 4);
-    demo_set_clear(context, (tb_vec4){(float)background[0], (float)background[1],
-                                      (float)background[2], (float)background[3]});
+    tb_host_context_set_clear(context, (tb_vec4){(float)background[0], (float)background[1],
+                                                 (float)background[2], (float)background[3]});
 }
 
-static void orrery_update(demo_context *context, void *state, const demo_time *time)
+static void orrery_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
     orrery_scene *const orrery = state;
 
@@ -134,10 +135,10 @@ typedef struct orrery_frame
 
 /* Each enabled actor with an orbit, around its parent, and its children
  * around it, without recursion. */
-static void orrery_draw(demo_context *context, void *state, const demo_time *time)
+static void orrery_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
     orrery_scene *const orrery = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     const tb_canvas_view view = tb_canvas_view_viewport(&viewport);
     const tb_vec2 middle = tb_viewport_design_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
@@ -194,7 +195,7 @@ static void orrery_draw(demo_context *context, void *state, const demo_time *tim
     }
 }
 
-static void orrery_destroy(demo_context *context, void *state)
+static void orrery_destroy(tb_host_context *context, void *state)
 {
     orrery_scene *const orrery = state;
 
@@ -209,8 +210,8 @@ static void orrery_destroy(demo_context *context, void *state)
     tb_free(orrery);
 }
 
-const demo_scene demo_scene_data_orrery = {.create = orrery_create,
-                                           .enter = orrery_enter,
-                                           .update = orrery_update,
-                                           .draw = orrery_draw,
-                                           .destroy = orrery_destroy};
+const tb_host_scene demo_scene_data_orrery = {.create = orrery_create,
+                                              .enter = orrery_enter,
+                                              .update = orrery_update,
+                                              .draw = orrery_draw,
+                                              .destroy = orrery_destroy};

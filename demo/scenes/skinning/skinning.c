@@ -3,7 +3,7 @@
  * whose blend drifts over time, evaluated on the job system and skinned on
  * the GPU, or on the CPU where it cannot or is forced to, with their bones
  * drawn over them. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/anim.h"
 #include "badger/canvas.h"
@@ -182,7 +182,7 @@ static tb_skinned_mesh *skinning_mesh(tb_renderer *renderer)
     return mesh;
 }
 
-static bool skinning_create(demo_kit *box, void **state)
+static bool skinning_create(tb_host_kit *box, void **state)
 {
     skinning_scene *const scene = tb_calloc(1, sizeof(*scene));
     uint8_t *const pixels = tb_malloc((size_t)CHECKER_SIZE * CHECKER_SIZE * 4u);
@@ -228,7 +228,7 @@ static tb_mat4 skinning_place(uint32_t tentacle)
 
 /* Each bone as a line from its joint to the next, the last to the tip, and
  * each joint as a small sphere, over everything. */
-static void skinning_draw_bones(demo_kit *box, const tb_mat4 *model, tb_mat4 place)
+static void skinning_draw_bones(tb_host_kit *box, const tb_mat4 *model, tb_mat4 place)
 {
     static const tb_vec4 bone_color = {1.0f, 0.95f, 0.3f, 1.0f};
 
@@ -245,7 +245,7 @@ static void skinning_draw_bones(demo_kit *box, const tb_mat4 *model, tb_mat4 pla
     }
 }
 
-static void skinning_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void skinning_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     static const tb_vec4 colors[TENTACLES] = {{0.85f, 0.35f, 0.40f, 1},
                                               {0.35f, 0.70f, 0.85f, 1},
@@ -295,7 +295,7 @@ static void skinning_draw(demo_kit *box, void *state, const demo_kit_frame *fram
                   0);
 }
 
-static void skinning_destroy(demo_kit *box, void *state)
+static void skinning_destroy(tb_host_kit *box, void *state)
 {
     skinning_scene *const scene = state;
 
@@ -314,21 +314,9 @@ static void skinning_destroy(demo_kit *box, void *state)
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene skinning_kit = {.create = skinning_create,
-                                            .draw = skinning_draw,
-                                            .destroy = skinning_destroy,
-                                            .clear = {0.10f, 0.11f, 0.13f, 1}};
+static const tb_host_kit_scene skinning_kit = {.create = skinning_create,
+                                               .draw = skinning_draw,
+                                               .destroy = skinning_destroy,
+                                               .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-static bool skinning_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &skinning_kit, state);
-}
-
-const demo_scene demo_scene_skinning = {.create = skinning_demo_create,
-                                        .enter = demo_kit_enter,
-                                        .update = demo_kit_update,
-                                        .draw = demo_kit_draw,
-                                        .event = demo_kit_event,
-                                        .pause = demo_kit_pause,
-                                        .settings_changed = demo_kit_settings_changed,
-                                        .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_skinning = {.kit = &skinning_kit};
