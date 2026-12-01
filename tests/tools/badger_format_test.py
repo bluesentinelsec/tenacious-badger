@@ -8,8 +8,8 @@ without them. A file that is not formatted is listed by --check and shown by
 in place and lists it, and `badger fmt` is the same command. What the
 formatter cannot fix is reported as file:line:column: error: message [rule],
 and exits 1. Hidden directories, those beginning with _, and out/ are left
-alone, -C formats a
-project elsewhere, and a directory with no project exits 1.
+alone, -C formats a project elsewhere, and a directory with no project exits
+1.
 """
 from pathlib import Path
 import subprocess
