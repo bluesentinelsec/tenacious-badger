@@ -64,6 +64,12 @@ bool tb_ruby_format_selects(const char *path)
         }
         bool first = begin == 0;
         bool directory = at < length;
+        /* A directory whose name begins with _ is set aside, as badger
+         * test and Go's tools set it aside. */
+        if (directory && at > begin && path[begin] == '_')
+        {
+            return false;
+        }
         if (first && directory && at - begin == tb_str_length(TB_RF_TREE_OUTPUT_DIRECTORY) &&
             memcmp(path + begin, TB_RF_TREE_OUTPUT_DIRECTORY, at - begin) == 0)
         {

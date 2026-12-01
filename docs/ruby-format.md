@@ -61,7 +61,7 @@ tb_ruby_format_report_destroy(report);
 - **The files** are the `.rb` files under the root, tests (`*_test.rb`)
   among them, found without following links and formatted in order of
   path. `tb_ruby_format_selects()` says which: none that is hidden or under
-  a hidden directory (`.git`, `.badger`), and none under the root's `out/`,
+  a hidden directory (`.git`, `.badger`) or one whose name begins with `_`, as `badger test` sets them aside, and none under the root's `out/`,
   where builds and packages go (decisions
   [0010](decisions/0010-go-shaped-toolchain.md) and
   [0011](decisions/0011-tool-project-layout.md)). A caller leaves more out
