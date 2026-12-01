@@ -14,9 +14,13 @@ adds.
 
 - `require(name)` → `true`, or `false` when it had run: runs a script of the project's script roots once, ".rb" left out or not; raises LoadError for a name outside them
 - `require_relative(name)` → `true` or `false`: the same, from the directory of the file that calls it, within its root
-- `print(*objects)` → `nil`: writes their strings, joined, as one record of the log
-- `puts(*objects)` → `nil`: writes their strings, a line each, as one record of the log
-- `p(*objects)` → the object, an Array of them, or `nil`: writes their inspections to the log
+- `print(*objects)` → `nil`: writes their strings, joined, as one record of the log; with `console`, to `$stdout`
+- `puts(*objects)` → `nil`: writes their strings, a line each, as one record of the log; with `console`, to `$stdout`, an Array's elements each on a line
+- `p(*objects)` → the object, an Array of them, or `nil`: writes their inspections to the log; with `console`, to `$stdout`
+- `gets` → String with its `"\n"`, or `nil` at the end of the input: `$stdin.gets` (`console`)
+- `warn(*messages)` → `nil`: writes them to `$stderr`, a line each (`console`)
+- `exit(status = true)` → never returns: raises SystemExit; `true` is 0, `false` 1, an Integer itself (`console`)
+- `abort(message = nil)` → never returns: writes the message to `$stderr`, and exits 1 (`console`)
 
 ## `Badger`
 
@@ -46,6 +50,40 @@ An input event is given to `on_input`, and is the engine's only during it.
 - `event.phase` → `:started`, `:ongoing`, `:triggered`, `:completed` or `:canceled`
 - `event.consume!` → `nil`: no later actor, and no lower scene, gets the event
 - `event.consumed?` → `true` or `false`: whether an actor has consumed it
+
+## `Badger::FeatureMissing`
+
+What a script raises when it names a feature its project is not granted
+(decision 0009), a `Badger::Error`: its message names the feature and how to
+grant it.
+
+- `error.feature` → String: the feature's name, `"console"`
+
+## `IO`
+
+The `console` feature: `STDIN`, `STDOUT` and `STDERR`, also `$stdin`,
+`$stdout` and `$stderr`; no script opens another. `ARGV` is an Array of the
+program's arguments, as Strings. Reading from `STDOUT`, or writing to
+`STDIN`, raises IOError.
+
+- `io.puts(*objects)` → `nil`: their strings, a line each; an Array's elements each on a line
+- `io.print(*objects)` → `nil`: their strings, one after another
+- `io.write(*objects)` → Integer: the same, and returns the bytes written
+- `io << object` → the IO: writes its string, to chain
+- `io.gets` → String with its `"\n"`, the rest at the end, or `nil` after it
+- `io.read` → String: the rest of the input; `""` at its end
+- `io.each_line { |line| }` → the IO: each line of the input, to its end
+- `io.flush` → the IO: writes out what the streams hold
+- `io.fileno` → 0, 1 or 2
+- `io.inspect` → `"#<IO:<STDOUT>>"`
+
+## `SystemExit`
+
+What `exit` and `abort` raise (`console`): no StandardError, so a bare
+`rescue` lets it go. A tool's exit code is its status.
+
+- `error.status` → Integer: the status it exits with
+- `error.success?` → `true` or `false`: whether the status is 0
 
 ## Hooks an actor defines
 

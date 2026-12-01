@@ -16,6 +16,9 @@ struct tb_vfs;
 struct tb_log;
 struct tb_data_registry;
 
+/* Features the engine knows, at most: a state keeps which it is granted. */
+#define TB_SCRIPT_FEATURE_SLOTS 32
+
 /* A list of owned names: the files required, and the files being required. */
 typedef struct tb_script_names
 {
@@ -49,6 +52,17 @@ struct tb_script
     char *error_backtrace;
     /* The debugger attached, or NULL; released with the state. */
     tb_script_debugger *debugger;
+    /* Which features it is granted, by their index in the catalog. */
+    bool granted[TB_SCRIPT_FEATURE_SLOTS];
+    /* The console feature's: where it reads and writes; ARGV, owned; and
+     * the input read and not yet given, owned, and whether it has ended. */
+    const tb_script_console *console;
+    char **arguments;
+    size_t argument_count;
+    char *input;
+    size_t input_length;
+    size_t input_capacity;
+    bool input_ended;
 };
 
 /* A copy of `length` bytes of text, terminated, on the engine's heap. */
@@ -75,6 +89,11 @@ tb_script_result tb_script_run(tb_script *script, const char *name, const char *
 
 /* Defines Badger::Actor in a new state. OK, or why not, recorded. */
 tb_script_result tb_script_actor_define(tb_script *script);
+
+/* Defines what the granted features define, and the hooks that make the
+ * rest raise Badger::FeatureMissing (script_feature.c). OK, or why not,
+ * recorded. */
+tb_script_result tb_script_features_define(tb_script *script);
 
 /* The debugger's are in script_debug.c: tb_script_debugger_detach() is
  * called as a state is destroyed, while its VM is open. */

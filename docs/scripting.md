@@ -239,6 +239,49 @@ color, for C to draw.
 A scene's own hooks and the game's (`on_enter(params)`, `boot(args)` and the
 rest of decision 0004) are to come: #473.
 
+## Features
+
+A **feature** is an optional part of the runtime, with the Ruby it defines
+(decision 0009). The engine knows each by its name and version;
+`tb_script_feature_count()`, `tb_script_feature_at()` and
+`tb_script_feature_find()` list them.
+
+| Feature | Version | What it defines |
+| --- | --- | --- |
+| `console` | 0.1.0 | `ARGV`; `STDIN`, `STDOUT` and `STDERR`, of class `IO`, and `$stdin`, `$stdout` and `$stderr`; `gets`, `warn`, `exit` and `abort`, and `puts`, `print` and `p` on `$stdout`; `IOError` and `SystemExit` |
+
+**Compiled in, then granted.** CMake's `TB_SCRIPT_FEATURES` chooses which
+features a build compiles in; it defaults to every one, as the `badger`
+host has them all. A state is granted those its configuration names in
+`features`, what the project declares in `project.json`'s `features`; a name
+the engine does not know, or one it knows but this build does not carry, is
+refused when the state is made, and `tb_script_features_check()` says which
+name before then.
+
+**Missing loudly.** What a state is not granted is not defined:
+`Object.const_defined?(:ARGV)` and `respond_to?(:exit, true)` are false, so
+a library can ask. A script that names it anyway raises
+`Badger::FeatureMissing`, a `Badger::Error`, whose message names the
+feature and how to grant it, and whose `feature` is its name:
+
+```text
+ARGV needs the feature console, which this project does not grant: add "console" to "features" in project.json
+```
+
+A name of no feature at all raises the NameError or NoMethodError it always
+did. Without `console`, `puts`, `print` and `p` write to the log, as they
+always have.
+
+**The console** reads and writes the configuration's `tb_script_console`,
+three functions and a context: the process's standard streams by default
+(`tb_script_standard_console()`), or a caller's, as a test's or a GUI's.
+Its names, and what they do, are Ruby's: `puts` writes an Array's elements
+each on a line, `gets` returns a line with its `"\n"` and `nil` at the end
+of the input, and `exit` raises `SystemExit`, which a bare `rescue` lets go,
+so a tool's exit code is the status of the `SystemExit` that ends it
+(`tb_script_error`'s `exit_status`). `Kernel#gets` reads `$stdin`, never the
+files `ARGV` names. The [cheat sheet](ruby-cheatsheet.md) has each method.
+
 ## Debugging
 
 `badger/script.h` carries a source-level debugger for a state's Ruby, as a C

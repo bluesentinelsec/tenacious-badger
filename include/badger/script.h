@@ -123,6 +123,120 @@ typedef enum tb_script_result
 /** @brief Script roots of a state, at most. */
 #define TB_SCRIPT_MOST_ROOTS 16
 
+/* ---------------------------------------------------------------------------
+ * Features.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @defgroup script_features Features
+ *
+ * A feature is an optional part of the runtime, with the Ruby it defines
+ * (decision 0009): `console` is ARGV, the standard streams and `exit`. The
+ * build compiles some in, CMake's `TB_SCRIPT_FEATURES` choosing which; the
+ * `badger` host compiles in every one. A state is granted a subset of those,
+ * by its configuration: what its project declares.
+ *
+ * What a state is not granted is not defined: `const_defined?(:ARGV)` and
+ * `respond_to?(:exit, true)` are false. A script that names it anyway raises
+ * `Badger::FeatureMissing`, whose message names the feature and how to grant
+ * it, and whose `feature` is its name, so a missing feature is never a bare
+ * NameError or NoMethodError.
+ * @{
+ */
+
+/** @brief A feature the engine knows, compiled in or not. Static. */
+typedef struct tb_script_feature
+{
+    const char *name;    /**< "console". */
+    const char *version; /**< The semantic version of what it defines: "0.1.0". */
+    const char *summary; /**< What it is, in a line. */
+    /** Features it needs granted with it, by name. */
+    const char *const *
+        requires;
+    size_t require_count; /**< Names in `requires`. */
+    bool compiled;        /**< Whether this build carries it. */
+} tb_script_feature;
+
+/**
+ * @brief The features the engine knows, compiled in or not.
+ * @par Threading Thread-safe.
+ */
+TB_API size_t tb_script_feature_count(void);
+
+/**
+ * @brief A feature the engine knows, in a fixed order.
+ * @param index Below tb_script_feature_count().
+ * @return The feature; static.
+ * @par Threading Thread-safe.
+ */
+TB_API const tb_script_feature *tb_script_feature_at(size_t index);
+
+/**
+ * @brief A feature the engine knows, by name.
+ * @param name Required.
+ * @return The feature, static; NULL for a name of none.
+ * @par Threading Thread-safe.
+ */
+TB_API const tb_script_feature *tb_script_feature_find(const char *name);
+
+/**
+ * @brief Whether features may be granted together, as tb_script_create()
+ * checks them, for a caller that reports why not before it makes a state.
+ * @param features The names, borrowed; NULL with a count of 0.
+ * @param count Names in `features`.
+ * @param[out] culprit Optional: on failure, the name at fault: the one
+ * unknown, not compiled in, or not granted though another requires it.
+ * Borrowed from `features`, or static.
+ * @return OK; INVALID for a NULL name, a name of no feature, or a feature
+ * whose requirement is not granted; UNAVAILABLE for a feature this build
+ * does not carry.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_script_result tb_script_features_check(const char *const *features, size_t count,
+                                                 const char **culprit);
+
+/** @} */
+
+/* ---------------------------------------------------------------------------
+ * The console.
+ * ------------------------------------------------------------------------- */
+
+/** @brief A stream the console feature writes. */
+typedef enum tb_script_stream
+{
+    TB_SCRIPT_OUTPUT, /**< `STDOUT`: what a tool gives. */
+    TB_SCRIPT_ERROR,  /**< `STDERR`: what it says went wrong. */
+} tb_script_stream;
+
+/**
+ * @brief Where the console feature reads and writes: the process's standard
+ * streams, or a caller's, such as a test's or a GUI's. Borrowed; it must
+ * outlive the state.
+ *
+ * Its functions are called on the thread that runs the state's scripts.
+ */
+typedef struct tb_script_console
+{
+    /** Write `length` bytes of UTF-8 to a stream; false when they could not
+     * be. Required. */
+    bool (*write_stream)(void *context, tb_script_stream stream, const char *bytes, size_t length);
+    /** Read up to `capacity` bytes of input into `bytes`, waiting for one;
+     * `*length` is 0 at the end of the input. false when it could not be
+     * read. Required. */
+    bool (*read_input)(void *context, char *bytes, size_t capacity, size_t *length);
+    /** Write out what the streams hold. false when it could not be. Required. */
+    bool (*flush)(void *context);
+    void *context; /**< Given to each. */
+} tb_script_console;
+
+/**
+ * @brief The process's standard input, output and error, through
+ * badger/process.h.
+ * @return Static.
+ * @par Threading Thread-safe; one thread reads standard input at a time.
+ */
+TB_API const tb_script_console *tb_script_standard_console(void);
+
 /** @brief How a script state is made. Copied by tb_script_create(). */
 typedef struct tb_script_config
 {
@@ -143,10 +257,23 @@ typedef struct tb_script_config
      * must outlive the state. NULL registers them nowhere: instances still
      * have their properties, at the values the class declares. */
     struct tb_data_registry *registry;
+    /** The features granted, by name, borrowed for the call: what the
+     * project declares. NULL, with a count of 0, grants none. */
+    const char *const *features;
+    /** Names in `features`. */
+    size_t feature_count;
+    /** Where the console feature reads and writes, borrowed; NULL for the
+     * process's standard streams. */
+    const tb_script_console *console;
+    /** `ARGV`, for the console feature: the program's arguments, without its
+     * name, copied. NULL with a count of 0 for none. */
+    const char *const *arguments;
+    /** Strings in `arguments`. */
+    size_t argument_count;
 } tb_script_config;
 
 /** @brief A configuration with every field at its default. */
-#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, 0, NULL, NULL, NULL}
+#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0}
 
 /** @brief What went wrong in the last call that failed. Owned by the state. */
 typedef struct tb_script_error
@@ -163,6 +290,10 @@ typedef struct tb_script_error
     /** Every frame of the backtrace, innermost first, a line each:
      * "Game/scripts/ship.rb:12:in fire". "" when there is none. */
     const char *backtrace;
+    /** For a `SystemExit`, which the console feature's `exit` raises, the
+     * status it was given: 0 for `exit` or `exit(true)`, 1 for
+     * `exit(false)`. 0 for any other error. */
+    int32_t exit_status;
 } tb_script_error;
 
 /** @brief A script state, owned by its creator. */
@@ -175,8 +306,10 @@ typedef struct tb_script_instance tb_script_instance;
  * @brief Make a script state, with Ruby's core, the engine's gems and `Badger`.
  * @param config Required; copied. `config->vfs` is required.
  * @param[out] script Required; the new state on OK, NULL otherwise.
- * @return OK, INVALID for a missing VFS, too many roots, or a root that is
- * not a name of the VFS; or NO_MEMORY.
+ * @return OK; INVALID for a missing VFS, too many roots, a root that is not
+ * a name of the VFS, or features that tb_script_features_check() refuses as
+ * INVALID; UNAVAILABLE for a feature granted that this build does not carry;
+ * or NO_MEMORY.
  * @par Threading Stage-owned: the state belongs to the calling thread.
  */
 TB_API tb_script_result tb_script_create(const tb_script_config *config, tb_script **script);
@@ -203,6 +336,29 @@ TB_API void tb_script_destroy(tb_script *script);
  * @par Threading Stage-owned.
  */
 TB_API tb_script_result tb_script_require(tb_script *script, const char *name);
+
+/**
+ * @brief Whether the state's scripts define a method at the top level, as
+ * `def main(args)` in a file defines `main`.
+ * @param script Required. @param method Required: its name.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_defines(const tb_script *script, const char *method);
+
+/**
+ * @brief Call a method defined at the top level with one argument: an Array
+ * of the strings, as a tool's `main(args)` is called.
+ * @param script Required. @param method Required: its name.
+ * @param strings Borrowed for the call: UTF-8, each terminated; NULL with a
+ * count of 0.
+ * @param count Strings in `strings`.
+ * @return OK; RAISED, with tb_script_last_error() saying what, among it a
+ * `SystemExit` and its `exit_status`; or NO_MEMORY. A method that is not
+ * defined raises NoMethodError.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_call_with_strings(tb_script *script, const char *method,
+                                                    const char *const *strings, size_t count);
 
 /**
  * @brief Compile and run Ruby source that is not a file, such as a console line.
