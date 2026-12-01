@@ -7,7 +7,8 @@ without them. A file that is not formatted is listed by --check and shown by
 --diff, both of which change nothing and exit 1; `badger format` formats it
 in place and lists it, and `badger fmt` is the same command. What the
 formatter cannot fix is reported as file:line:column: error: message [rule],
-and exits 1. Hidden directories and out/ are left alone, -C formats a
+and exits 1. Hidden directories, those beginning with _, and out/ are left
+alone, -C formats a
 project elsewhere, and a directory with no project exits 1.
 """
 from pathlib import Path
@@ -59,6 +60,9 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-format-') as temporary:
     built = project / 'out' / 'built.rb'
     built.parent.mkdir(exist_ok=True)
     built.write_text(UNFORMATTED, encoding='utf-8')
+    scratch = project / '_scratch' / 'try.rb'
+    scratch.parent.mkdir(exist_ok=True)
+    scratch.write_text(UNFORMATTED, encoding='utf-8')
 
     # --check lists it, changes nothing, and exits 1.
     status, out, err = run(project, 'format', '--check')
@@ -83,6 +87,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-format-') as temporary:
     expect(status == 0 and out == '', 'formatted, there is nothing left to do', out + err)
     expect(hidden.read_text(encoding='utf-8') == UNFORMATTED, 'hidden directories are left alone')
     expect(built.read_text(encoding='utf-8') == UNFORMATTED, 'out/ is left alone')
+    expect(scratch.read_text(encoding='utf-8') == UNFORMATTED, '_scratch/ is left alone')
 
     # What the formatter cannot fix is reported, in the one shape, and exits 1.
     risky = project / 'lib' / 'risky.rb'
