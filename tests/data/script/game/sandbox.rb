@@ -22,3 +22,10 @@ rescue NotImplementedError => error
   refused = true
 end
 Check.that(refused, "a backtick")
+
+# No string is compiled as code but a script's own source, read through the VFS.
+Check.that(respond_to?(:load, true) == false, "load")
+Check.that(respond_to?(:binding, true) == false, "binding")
+Check.that(Object.const_defined?(:RubyVM) == false, "RubyVM")
+Check.that(Object.const_defined?(:Process) == false, "Process")
+Check.that(Object.const_defined?(:Kernel) == true, "Kernel")

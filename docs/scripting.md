@@ -13,13 +13,15 @@ at a time calls into it, and nothing in it is shared with another state.
 ## Running scripts
 
 `badger/script.h` is the engine's interface to the runtime. A script state
-reads a game's Ruby from a [VFS](vfs.md), under one directory of it, and
-compiles each file as it reads it:
+reads a game's Ruby from a [VFS](vfs.md), under the project's **script
+roots**, and compiles each file as it reads it:
 
 ```c
 tb_script_config config = TB_SCRIPT_CONFIG_INIT;
 config.vfs = vfs;
-config.root = "Game/scripts";
+static const char *const roots[] = {"Game/scripts", "Game/shared"};
+config.roots = roots;
+config.root_count = 2;
 config.log = log;
 tb_script *script = NULL;
 if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
@@ -36,13 +38,12 @@ if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
 
 | Ruby | What it does |
 | --- | --- |
-| `require 'lib/ship'` | Runs `<root>/lib/ship.rb` the first time, and returns true; after that, returns false. ".rb" may be written or left out. |
-| `require_relative 'engine'` | The same, from the directory of the file that calls it. |
+| `require("lib/ship")` | Runs the first `<root>/lib/ship.rb` of the roots, in their order, the first time, and returns true; after that, returns false. ".rb" may be written or left out. |
+| `require_relative("engine")` | The same, from the directory of the file that calls it, in its root. |
 | `print`, `puts`, `p` | Write one record each to the state's log, at INFO, under the category "script"; with no log, nowhere. They return what Ruby's return. |
 | `Badger.log`, `Badger.warn`, `Badger.error` | Write their arguments, joined by spaces, at INFO, WARNING or ERROR. |
 
-Names are VFS names, and resolving `.` and `..` cannot climb out of the VFS.
-A file that requires itself, through any chain of others, raises a LoadError
+Names are VFS names, under the rules below. A file that requires itself, through any chain of others, raises a LoadError
 that names every file of the cycle, and none of them counts as required. A
 file that is not there raises LoadError; one that does not compile raises
 SyntaxError with its file and line. What a script raises and does not
@@ -52,11 +53,44 @@ message, the VFS file and line where it was raised, and the backtrace, one
 reaches the script that required it with its backtrace whole, so that script
 may rescue it.
 
+**Confined to the project's roots.** A script requires only files under
+the project's script roots, so it never reaches another mount of the VFS,
+the engine's own content, or another plugin's files. A name is refused,
+with a LoadError (`TB_SCRIPT_INVALID` from C), before the VFS is asked, when
+it:
+
+- climbs, with `..`, out of the root it starts from, even into another root;
+- is absolute (`/Game/x`), or empty, or longer than 1024 bytes;
+- holds a control character, a backslash (`\\server`, `\\.\device`), or a
+  colon (`C:`, `file:stream`);
+- names a device Windows keeps, in any case and with any extension: `CON`,
+  `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, `CLOCK$`, `CONIN$`
+  and `CONOUT$`;
+- has an empty component, or one that ends with a dot or a space, which
+  Windows drops;
+- names a directory (`..`, `lib/.`);
+- differs only by case from a file the state has loaded: where the system
+  folds case they are one file, which would run twice.
+
+A NUL is refused by Ruby itself, with an ArgumentError. A directory mounted
+on disk does not follow links ([VFS](vfs.md)), so a link in it, to a file or
+a directory outside its root, is not found.
+
+**Limits.** A state reads no script larger than 16 MiB
+(`TB_SCRIPT_MOST_SOURCE`), nests requires no deeper than 32
+(`TB_SCRIPT_MOST_DEPTH`), and loads no more than 4096 files
+(`TB_SCRIPT_MOST_FILES`). Past one, the require raises a LoadError that says
+which, and C gets `TB_SCRIPT_LIMIT`.
+
 **What scripts can reach.** The language, its core library, the gems below,
 and `Badger`. No class or method reaches a file, a stream, the network, a
 process, the clock or the environment: `File`, `IO`, `Dir`, `Time`,
-`Random`, `ENV`, `system`, `exec`, `spawn`, `open`, `exit` and `eval` do not
-exist, and a backtick raises NotImplementedError. The tests check each.
+`Random`, `ENV`, `Process`, `system`, `exec`, `spawn`, `open`, `load`,
+`exit`, `eval` and `binding` do not exist, a backtick raises
+NotImplementedError, and so does `instance_eval`, `class_eval` or
+`module_eval` of a String: no String is compiled as code but a script read
+through the VFS, and what a developer types into the debugger. The tests check each. A script that never returns holds its
+thread: a budget of instructions, or a watchdog, is to come (#490).
 
 **Memory.** The Ruby heap comes from the configuration's allocator, or the
 engine's heap. When it has no memory to give, the script that asked raises
@@ -205,6 +239,91 @@ color, for C to draw.
 A scene's own hooks and the game's (`on_enter(params)`, `boot(args)` and the
 rest of decision 0004) are to come: #473.
 
+## Features
+
+A **feature** is an optional part of the runtime, with the Ruby it defines
+(decision 0009). The engine knows each by its name and version;
+`tb_script_feature_count()`, `tb_script_feature_at()` and
+`tb_script_feature_find()` list them.
+
+| Feature | Version | What it defines |
+| --- | --- | --- |
+| `console` | 0.1.0 | `ARGV`; `STDIN`, `STDOUT` and `STDERR`, of class `IO`, and `$stdin`, `$stdout` and `$stderr`; `gets`, `warn`, `exit` and `abort`, and `puts`, `print` and `p` on `$stdout`; `IOError` and `SystemExit` |
+
+**Compiled in, then granted.** CMake's `TB_SCRIPT_FEATURES` chooses which
+features a build compiles in; it defaults to every one, as the `badger`
+host has them all. A state is granted those its configuration names in
+`features`, what the project declares in `project.json`'s `features`; a name
+the engine does not know, or one it knows but this build does not carry, is
+refused when the state is made, and `tb_script_features_check()` says which
+name before then.
+
+**Missing loudly.** What a state is not granted is not defined:
+`Object.const_defined?(:ARGV)` and `respond_to?(:exit, true)` are false, so
+a library can ask. A script that names it anyway raises
+`Badger::FeatureMissing`, a `Badger::Error`, whose message names the
+feature and how to grant it, and whose `feature` is its name:
+
+```text
+ARGV needs the feature console, which this project does not grant: add "console" to "features" in project.json
+```
+
+A name of no feature at all raises the NameError or NoMethodError it always
+did. Without `console`, `puts`, `print` and `p` write to the log, as they
+always have.
+
+**The console** reads and writes the configuration's `tb_script_console`,
+three functions and a context: the process's standard streams by default
+(`tb_script_standard_console()`), or a caller's, as a test's or a GUI's.
+Its names, and what they do, are Ruby's: `puts` writes an Array's elements
+each on a line, `gets` returns a line with its `"\n"` and `nil` at the end
+of the input, and `exit` raises `SystemExit`, which a bare `rescue` lets go,
+so a tool's exit code is the status of the `SystemExit` that ends it
+(`tb_script_error`'s `exit_status`). `Kernel#gets` reads `$stdin`, never the
+files `ARGV` names. The [cheat sheet](ruby-cheatsheet.md) has each method.
+
+## Debugging
+
+`badger/script.h` carries a source-level debugger for a state's Ruby, as a C
+API, so that a command line (`badger debug`, #485) and a code editor drive
+the same one. It is built on two hooks of the engine's mruby: one before each
+instruction the VM runs, and one as an exception begins to unwind.
+
+| Function | What it does |
+| --- | --- |
+| `tb_script_debugger_attach`, `_detach` | Attach one debugger to a state, with the function called when execution stops; detach it, or destroy the state. |
+| `tb_script_debugger_break_line` | Break at `file:line`: a VFS name, or its end after a slash (`ship.rb`). |
+| `tb_script_debugger_break_method` | Break as a method is entered: `fire`, `Ship#fire`, or `Ship.make`, a class's own. |
+| `tb_script_debugger_watch` | Stop when an expression's value changes: `$score`, `Game.state.lives`. |
+| `tb_script_debugger_delete` | Delete a breakpoint or a watch. |
+| `tb_script_debugger_frame_count`, `_frame`, `_select` | The backtrace of the stop, innermost first: file, line and method of each; choose the frame to look at. |
+| `tb_script_debugger_variable_count`, `_variable` | The selected frame's locals, or its self's instance variables, by name, as `inspect` gives them. |
+| `tb_script_debugger_evaluate` | Ruby evaluated in the selected frame: its self, instance variables, locals and globals. |
+
+A breakpoint may have a condition, Ruby evaluated in the frame each time it
+is reached: it stops only when the condition is true, or raises, so the stop
+shows why. The stop function returns how to go on: continue, step (to the
+next line, into a call), next (to the next line of this frame or a caller),
+or finish (out of this frame). With `break_on_raise`, an exception stops
+execution where it is raised, before any frame unwinds, once however many
+loops of the VM it unwinds through; the script then rescues it, or not, as
+it would without a debugger.
+
+Execution stops inside the call into Ruby that reached the line, on the
+thread that runs the script, and stays stopped while the stop function runs.
+A game keeps its window answering by pumping its events from there. The
+debugger's own Ruby (conditions, expressions, watches) runs with the hooks
+set aside, so it never stops itself, and an exception in flight is set aside
+while it runs. An expression reads a frame's locals but does not assign
+them.
+
+**Development builds only.** CMake's `TB_SCRIPT_DEBUGGER` (on by default)
+builds the hooks into every configuration but Release. A Release build
+compiles no call into the VM's dispatch, and attaching reports
+`TB_SCRIPT_UNAVAILABLE`; `tb_script_debugger_available()` says which a build
+is. Where it is built and no debugger is attached, the cost is one test of a
+pointer an instruction.
+
 ## Ruby style, checked
 
 `tools/check_ruby_style.py` checks that the project's Ruby is written as
@@ -292,6 +411,11 @@ builds one, the same on every platform, set in
   stream; what a script prints goes through the engine.
 - **String literals are copied** (`MRB_NO_DEFAULT_RO_DATA_P`): whether a
   pointer is in read-only data is not a question the runtime asks the platform.
+- **The debugger's hooks are the engine's own** (`TB_SCRIPT_DEBUGGER`), in
+  place of upstream's `MRB_USE_DEBUG_HOOK`: `mrb_state` holds a code fetch
+  hook and a raise hook, which the VM calls only in a build that defines
+  `TB_SCRIPT_DEBUGGER`. The fields are in every build, so the state's layout
+  never depends on the configuration.
 
 The code of every other configuration has been removed, as `unifdef` would
 remove it. `tools/mruby_config.py` lists every macro the configuration
@@ -398,6 +522,10 @@ binding through `badger/script.h` alone: requiring, errors and backtraces,
 logging, what scripts can reach and running out of memory, then actor classes
 and their types in the registry, instances made from a scene's checked
 `script` component, hooks, and signals between Ruby and C.
+`tests/script/script_debug_test.c` runs scripted debugger sessions over a
+fixture project (`tests/data/script/debug`), and checks each stop in order
+and what it shows; in a Release build it checks that the debugger says it
+is not there.
 `tests/mruby/mruby_api_test.c` holds the C entry points that no Ruby method
 reaches, among them compiling that runs out of memory at each allocation in
 turn, which must leave nothing behind.

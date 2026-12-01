@@ -1,6 +1,7 @@
 /* The process's arguments, read from the system as UTF-16 rather than from
- * the C runtime, which converts them to the ANSI code page; and its standard
- * streams sent to a file. */
+ * the C runtime, which converts them to the ANSI code page; its standard
+ * streams, read and written, as UTF-16 where they are a console; and its
+ * standard streams sent to a file. */
 #include "process_arguments.h"
 
 #include "badger/assert.h"
@@ -213,4 +214,172 @@ cleanup:
     }
     free(wide);
     return moved;
+}
+
+/* UTF-16 units read from a console at a time: each is at most three bytes
+ * of UTF-8, and a surrogate pair four. */
+#define TB_WIN32_CONSOLE_UNITS 1024
+
+/* The console a standard handle is, or NULL when it is a file or a pipe. */
+static HANDLE tb_win32_console(DWORD which)
+{
+    HANDLE handle = GetStdHandle(which);
+    DWORD mode = 0;
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE || !GetConsoleMode(handle, &mode))
+    {
+        return NULL;
+    }
+    return handle;
+}
+
+/* UTF-8 written to a console at a time: as UTF-16, never more units. */
+#define TB_WIN32_CONSOLE_BYTES 1024
+
+/* The bytes of `text` that end on a character's boundary, at most `most`. */
+static size_t tb_win32_whole_characters(const char *text, size_t length, size_t most)
+{
+    if (length <= most)
+    {
+        return length;
+    }
+    size_t end = most;
+    /* Back over continuation bytes, 10xxxxxx, to a character's first byte. */
+    while (end > 0 && ((unsigned char)text[end] & 0xC0) == 0x80)
+    {
+        end -= 1;
+    }
+    return end == 0 ? most : end;
+}
+
+static bool tb_win32_write_console(HANDLE console, const char *bytes, size_t length)
+{
+    WCHAR wide[TB_WIN32_CONSOLE_BYTES] = {0};
+    size_t done = 0;
+    while (done < length)
+    {
+        size_t piece =
+            tb_win32_whole_characters(bytes + done, length - done, TB_WIN32_CONSOLE_BYTES);
+        int units =
+            MultiByteToWideChar(CP_UTF8, 0, bytes + done, (int)piece, wide, TB_WIN32_CONSOLE_BYTES);
+        if (units <= 0)
+        {
+            return false;
+        }
+        int written = 0;
+        while (written < units)
+        {
+            DWORD wrote = 0;
+            if (!WriteConsoleW(console, wide + written, (DWORD)(units - written), &wrote, NULL) ||
+                wrote == 0)
+            {
+                return false;
+            }
+            written += (int)wrote;
+        }
+        done += piece;
+    }
+    return true;
+}
+
+static bool tb_win32_write_file(HANDLE file, const char *bytes, size_t length)
+{
+    size_t done = 0;
+    while (done < length)
+    {
+        size_t left = length - done;
+        DWORD wanted = left > MAXDWORD ? MAXDWORD : (DWORD)left;
+        DWORD wrote = 0;
+        if (!WriteFile(file, bytes + done, wanted, &wrote, NULL))
+        {
+            return false;
+        }
+        done += wrote;
+    }
+    return true;
+}
+
+bool tb_process_write(tb_process_stream stream, const void *bytes, size_t length)
+{
+    TB_ASSERT(bytes != NULL || length == 0);
+    DWORD which = stream == TB_PROCESS_ERROR ? STD_ERROR_HANDLE : STD_OUTPUT_HANDLE;
+    if (length == 0)
+    {
+        return true;
+    }
+    HANDLE console = tb_win32_console(which);
+    if (console != NULL)
+    {
+        return tb_win32_write_console(console, bytes, length);
+    }
+    HANDLE handle = GetStdHandle(which);
+    /* A process started detached has no stream: what it writes goes nowhere. */
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE)
+    {
+        return true;
+    }
+    return tb_win32_write_file(handle, bytes, length);
+}
+
+/* A console's line, as UTF-8 with "\n" for its "\r\n"; Ctrl+Z at its start
+ * ends the input. */
+static bool tb_win32_read_console(HANDLE console, char *bytes, size_t capacity, size_t *length)
+{
+    WCHAR wide[TB_WIN32_CONSOLE_UNITS] = {0};
+    size_t room = capacity / 3;
+    DWORD wanted = (DWORD)(room < TB_WIN32_CONSOLE_UNITS ? room : TB_WIN32_CONSOLE_UNITS);
+    DWORD read = 0;
+    if (!ReadConsoleW(console, wide, wanted, &read, NULL))
+    {
+        return false;
+    }
+    if (read == 0 || wide[0] == 0x1A)
+    {
+        return true;
+    }
+    DWORD kept = 0;
+    for (DWORD index = 0; index < read; index++)
+    {
+        bool carriage = wide[index] == L'\r' && index + 1 < read && wide[index + 1] == L'\n';
+        if (!carriage)
+        {
+            wide[kept] = wide[index];
+            kept += 1;
+        }
+    }
+    int made = WideCharToMultiByte(CP_UTF8, 0, wide, (int)kept, bytes, (int)capacity, NULL, NULL);
+    if (made <= 0)
+    {
+        return false;
+    }
+    *length = (size_t)made;
+    return true;
+}
+
+bool tb_process_read_input(void *bytes, size_t capacity, size_t *length)
+{
+    TB_ASSERT(bytes != NULL && length != NULL && capacity >= 8);
+    *length = 0;
+    if (capacity > (size_t)INT_MAX)
+    {
+        capacity = (size_t)INT_MAX;
+    }
+    HANDLE console = tb_win32_console(STD_INPUT_HANDLE);
+    if (console != NULL)
+    {
+        return tb_win32_read_console(console, bytes, capacity, length);
+    }
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    if (input == NULL || input == INVALID_HANDLE_VALUE)
+    {
+        return true;
+    }
+    DWORD read = 0;
+    DWORD wanted = capacity > MAXDWORD ? MAXDWORD : (DWORD)capacity;
+    if (!ReadFile(input, bytes, wanted, &read, NULL))
+    {
+        /* The writer of a pipe closing it is its end. */
+        return GetLastError() == ERROR_BROKEN_PIPE;
+    }
+    *length = read;
+    return true;
 }

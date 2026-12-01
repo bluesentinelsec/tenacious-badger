@@ -4503,6 +4503,53 @@ skips(parser_state *p, const char *s)
   }
 }
 
+/* The offset in the source of the next character the lexer reads: what it
+ * has read, less what it pushed back. Asked only when a token hook is set. */
+static size_t
+lex_position(parser_state *p)
+{
+  size_t pushed = 0;
+  const node *cell = p->pb;
+
+  while (cell) {
+    if (intn(cell->car) >= 0) {
+      pushed++;
+    }
+    cell = cell->cdr;
+  }
+  return (size_t)(p->s - p->token_source) - pushed;
+}
+
+static void
+lex_mark_token_begin(parser_state *p)
+{
+  if (p->token_hook) {
+    p->token_begin = lex_position(p);
+  }
+}
+
+/* Reports what the lexer skipped, from begin to where it is now, less the
+ * newline that ends it. */
+static void
+lex_report_skipped(parser_state *p, int kind, size_t begin)
+{
+  struct mrb_parser_token token = {0};
+  size_t end;
+
+  if (!p->token_hook) return;
+  end = lex_position(p);
+  if (end > begin && p->token_source[end - 1] == '\n') {
+    end--;
+  }
+  token.kind = kind;
+  token.begin = begin;
+  token.end = end;
+  token.lineno = p->lineno;
+  token.state_before = (uint8_t)p->lstate;
+  token.state_after = (uint8_t)p->lstate;
+  p->token_hook(p, &token, p->token_data);
+}
+
 
 static int
 newtok(parser_state *p)
@@ -5300,6 +5347,7 @@ parser_yylex(parser_state *p)
   enum mrb_lex_state_enum last_state;
   int token_column;
 
+  lex_mark_token_begin(p);
   if (p->lex_strterm) {
     if (is_strterm_type(p, STR_FUNC_HEREDOC)) {
       if (p->parsing_heredoc != NULL)
@@ -5312,6 +5360,7 @@ parser_yylex(parser_state *p)
   p->cmd_start = FALSE;
   retry:
   last_state = p->lstate;
+  lex_mark_token_begin(p);
   switch (c = nextc(p)) {
   case '\004':  /* ^D */
   case '\032':  /* ^Z */
@@ -5329,6 +5378,7 @@ parser_yylex(parser_state *p)
 
   case '#':     /* it's a comment */
     skip(p, '\n');
+    lex_report_skipped(p, MRB_TOKEN_COMMENT, p->token_begin);
     /* fall through */
   case -2:      /* end of a file */
   case '\n':
@@ -5344,6 +5394,7 @@ parser_yylex(parser_state *p)
       p->lineno++;
       if (p->parsing_heredoc != NULL) {
         if (p->lex_strterm) {
+          lex_mark_token_begin(p);
           return parse_string(p);
         }
       }
@@ -5364,7 +5415,12 @@ parser_yylex(parser_state *p)
         space_seen = 1;
         break;
       case '#': /* comment as a whitespace */
-        skip(p, '\n');
+        {
+          size_t comment_begin = p->token_hook ? lex_position(p) - 1 : 0;
+
+          skip(p, '\n');
+          lex_report_skipped(p, MRB_TOKEN_COMMENT, comment_begin);
+        }
         nlines++;
         break;
       case '.':
@@ -5477,6 +5533,7 @@ parser_yylex(parser_state *p)
             c = nextc(p);
           } while (!(c < 0 || ISSPACE(c)));
           if (c != '\n') skip(p, '\n');
+          lex_report_skipped(p, MRB_TOKEN_EMBEDDED_DOCUMENT, p->token_begin);
           add_lines(p, nlines); nlines=1;
           p->column = 0;
           goto retry;
@@ -6446,8 +6503,10 @@ parser_yylex(parser_state *p)
     if (c < 0) break;
   } while (identchar(c));
   if (token_column == 0 && toklen(p) == 7 && (c < 0 || c == '\n') &&
-      memcmp(tok(p), "__END__", 7) == 0)
+      memcmp(tok(p), "__END__", 7) == 0) {
+    lex_report_skipped(p, MRB_TOKEN_DATA, p->token_begin);
     return -1;
+  }
 
   switch (tok(p)[0]) {
   case '@': case '$':
@@ -6600,12 +6659,156 @@ parser_yylex(parser_state *p)
   }
 }
 
+/* The grammar's token as a tool sees it: enum mrb_token_kind (mruby/compile.h). */
+static int
+token_kind(int token)
+{
+  if (token < 256) return token;
+  switch (token) {
+  case keyword_class: return MRB_TOKEN_CLASS;
+  case keyword_module: return MRB_TOKEN_MODULE;
+  case keyword_def: return MRB_TOKEN_DEF;
+  case keyword_begin: return MRB_TOKEN_BEGIN;
+  case keyword_if: return MRB_TOKEN_IF;
+  case keyword_unless: return MRB_TOKEN_UNLESS;
+  case keyword_while: return MRB_TOKEN_WHILE;
+  case keyword_until: return MRB_TOKEN_UNTIL;
+  case keyword_for: return MRB_TOKEN_FOR;
+  case keyword_undef: return MRB_TOKEN_UNDEF;
+  case keyword_rescue: return MRB_TOKEN_RESCUE;
+  case keyword_ensure: return MRB_TOKEN_ENSURE;
+  case keyword_end: return MRB_TOKEN_END;
+  case keyword_then: return MRB_TOKEN_THEN;
+  case keyword_elsif: return MRB_TOKEN_ELSIF;
+  case keyword_else: return MRB_TOKEN_ELSE;
+  case keyword_case: return MRB_TOKEN_CASE;
+  case keyword_when: return MRB_TOKEN_WHEN;
+  case keyword_break: return MRB_TOKEN_BREAK;
+  case keyword_next: return MRB_TOKEN_NEXT;
+  case keyword_redo: return MRB_TOKEN_REDO;
+  case keyword_retry: return MRB_TOKEN_RETRY;
+  case keyword_in: return MRB_TOKEN_IN;
+  case keyword_do: return MRB_TOKEN_DO;
+  case keyword_do_cond: return MRB_TOKEN_DO_COND;
+  case keyword_do_block: return MRB_TOKEN_DO_BLOCK;
+  case keyword_do_LAMBDA: return MRB_TOKEN_DO_LAMBDA;
+  case keyword_return: return MRB_TOKEN_RETURN;
+  case keyword_yield: return MRB_TOKEN_YIELD;
+  case keyword_super: return MRB_TOKEN_SUPER;
+  case keyword_self: return MRB_TOKEN_SELF;
+  case keyword_nil: return MRB_TOKEN_NIL;
+  case keyword_true: return MRB_TOKEN_TRUE;
+  case keyword_false: return MRB_TOKEN_FALSE;
+  case keyword_and: return MRB_TOKEN_AND;
+  case keyword_or: return MRB_TOKEN_OR;
+  case keyword_not: return MRB_TOKEN_NOT;
+  case modifier_if: return MRB_TOKEN_MODIFIER_IF;
+  case modifier_unless: return MRB_TOKEN_MODIFIER_UNLESS;
+  case modifier_while: return MRB_TOKEN_MODIFIER_WHILE;
+  case modifier_until: return MRB_TOKEN_MODIFIER_UNTIL;
+  case modifier_rescue: return MRB_TOKEN_MODIFIER_RESCUE;
+  case keyword_alias: return MRB_TOKEN_ALIAS;
+  case keyword_BEGIN: return MRB_TOKEN_BEGIN_BLOCK;
+  case keyword_END: return MRB_TOKEN_END_BLOCK;
+  case keyword__LINE__: return MRB_TOKEN_LINE;
+  case keyword__FILE__: return MRB_TOKEN_FILE;
+  case keyword__ENCODING__: return MRB_TOKEN_ENCODING;
+  case tIDENTIFIER: return MRB_TOKEN_IDENTIFIER;
+  case tFID: return MRB_TOKEN_FID;
+  case tGVAR: return MRB_TOKEN_GVAR;
+  case tIVAR: return MRB_TOKEN_IVAR;
+  case tCONSTANT: return MRB_TOKEN_CONSTANT;
+  case tCVAR: return MRB_TOKEN_CVAR;
+  case tLABEL_TAG: return MRB_TOKEN_LABEL_TAG;
+  case tINTEGER: return MRB_TOKEN_INTEGER;
+  case tFLOAT: return MRB_TOKEN_FLOAT;
+  case tCHAR: return MRB_TOKEN_CHAR;
+  case tXSTRING: return MRB_TOKEN_XSTRING;
+  case tREGEXP: return MRB_TOKEN_REGEXP;
+  case tSTRING: return MRB_TOKEN_STRING;
+  case tSTRING_PART: return MRB_TOKEN_STRING_PART;
+  case tSTRING_MID: return MRB_TOKEN_STRING_MID;
+  case tNTH_REF: return MRB_TOKEN_NTH_REF;
+  case tBACK_REF: return MRB_TOKEN_BACK_REF;
+  case tNUMPARAM: return MRB_TOKEN_NUMPARAM;
+  case tUPLUS: return MRB_TOKEN_UPLUS;
+  case tUMINUS: return MRB_TOKEN_UMINUS;
+  case tUMINUS_NUM: return MRB_TOKEN_UMINUS_NUM;
+  case tCMP: return MRB_TOKEN_CMP;
+  case tEQ: return MRB_TOKEN_EQ;
+  case tEQQ: return MRB_TOKEN_EQQ;
+  case tNEQ: return MRB_TOKEN_NEQ;
+  case tGEQ: return MRB_TOKEN_GEQ;
+  case tLEQ: return MRB_TOKEN_LEQ;
+  case tANDOP: return MRB_TOKEN_ANDOP;
+  case tOROP: return MRB_TOKEN_OROP;
+  case tMATCH: return MRB_TOKEN_MATCH;
+  case tNMATCH: return MRB_TOKEN_NMATCH;
+  case tDOT2: return MRB_TOKEN_DOT2;
+  case tDOT3: return MRB_TOKEN_DOT3;
+  case tBDOT2: return MRB_TOKEN_BDOT2;
+  case tBDOT3: return MRB_TOKEN_BDOT3;
+  case tAREF: return MRB_TOKEN_AREF;
+  case tASET: return MRB_TOKEN_ASET;
+  case tLSHFT: return MRB_TOKEN_LSHFT;
+  case tRSHFT: return MRB_TOKEN_RSHFT;
+  case tCOLON2: return MRB_TOKEN_COLON2;
+  case tCOLON3: return MRB_TOKEN_COLON3;
+  case tOP_ASGN: return MRB_TOKEN_OP_ASGN;
+  case tASSOC: return MRB_TOKEN_ASSOC;
+  case tLPAREN: return MRB_TOKEN_LPAREN;
+  case tLPAREN_ARG: return MRB_TOKEN_LPAREN_ARG;
+  case tLBRACK: return MRB_TOKEN_LBRACK;
+  case tLBRACE: return MRB_TOKEN_LBRACE;
+  case tLBRACE_ARG: return MRB_TOKEN_LBRACE_ARG;
+  case tSTAR: return MRB_TOKEN_STAR;
+  case tPOW: return MRB_TOKEN_POW;
+  case tDSTAR: return MRB_TOKEN_DSTAR;
+  case tAMPER: return MRB_TOKEN_AMPER;
+  case tLAMBDA: return MRB_TOKEN_LAMBDA;
+  case tANDDOT: return MRB_TOKEN_ANDDOT;
+  case tSYMBEG: return MRB_TOKEN_SYMBEG;
+  case tSTRING_BEG: return MRB_TOKEN_STRING_BEG;
+  case tXSTRING_BEG: return MRB_TOKEN_XSTRING_BEG;
+  case tSTRING_DVAR: return MRB_TOKEN_STRING_DVAR;
+  case tREGEXP_BEG: return MRB_TOKEN_REGEXP_BEG;
+  case tWORDS_BEG: return MRB_TOKEN_WORDS_BEG;
+  case tSYMBOLS_BEG: return MRB_TOKEN_SYMBOLS_BEG;
+  case tLAMBEG: return MRB_TOKEN_LAMBEG;
+  case tHEREDOC_BEG: return MRB_TOKEN_HEREDOC_BEG;
+  case tHEREDOC_END: return MRB_TOKEN_HEREDOC_END;
+  case tLITERAL_DELIM: return MRB_TOKEN_LITERAL_DELIM;
+  case tHD_LITERAL_DELIM: return MRB_TOKEN_HD_LITERAL_DELIM;
+  case tHD_STRING_PART: return MRB_TOKEN_HD_STRING_PART;
+  case tHD_STRING_MID: return MRB_TOKEN_HD_STRING_MID;
+  default: return MRB_TOKEN_OTHER;
+  }
+}
+
 static int
 yylex(void *lval, void *lp, parser_state *p)
 {
+  struct mrb_parser_token token = {0};
+  int result;
+
   (void)lp;
   p->ylval = lval;
-  return parser_yylex(p);
+  if (!p->token_hook) {
+    return parser_yylex(p);
+  }
+  token.state_before = (uint8_t)p->lstate;
+  token.in_condition = COND_P() ? TRUE : FALSE;
+  token.in_command_arguments = CMDARG_P() ? TRUE : FALSE;
+  result = parser_yylex(p);
+  if (result > 0) {
+    token.kind = token_kind(result);
+    token.begin = p->token_begin;
+    token.end = lex_position(p);
+    token.lineno = p->lineno;
+    token.state_after = (uint8_t)p->lstate;
+    p->token_hook(p, &token, p->token_data);
+  }
+  return result;
 }
 
 static void
@@ -6686,6 +6889,15 @@ mrb_parser_parse(parser_state *p, mrb_ccontext *c)
   }
   MRB_END_EXC(p->jmp);
   p->mrb->jmp = prev;
+}
+
+MRB_API void
+mrb_parser_set_token_hook(parser_state *p, mrb_parser_token_hook *hook, void *data)
+{
+  p->token_hook = hook;
+  p->token_data = data;
+  p->token_source = p->s;
+  p->token_begin = 0;
 }
 
 MRB_API parser_state*

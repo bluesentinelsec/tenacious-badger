@@ -1,0 +1,9 @@
+x = 1
+=begin
+An embedded document,
+  kept as written.
+=end
+    y = 2
+__END__
+data   kept
+  as written

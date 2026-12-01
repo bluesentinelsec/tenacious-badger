@@ -52,6 +52,9 @@ option(TB_ENABLE_STATIC_ANALYSIS
     "Analyze every project-owned target with the compiler's static analyzer" OFF)
 option(TB_ENABLE_COVERAGE
     "Record which lines of the engine the tests run, with the compiler's instrumentation" OFF)
+option(TB_SCRIPT_DEBUGGER
+    "Build the Ruby debugger's hook into the VM of every configuration but Release, which carries none"
+    ON)
 set(TB_EMBED_FONTS "defaults" CACHE STRING
     "Which fonts of resources/fonts the engine library carries: defaults (the families of the default font roles), all, or none")
 set_property(CACHE TB_EMBED_FONTS PROPERTY STRINGS all defaults none)
@@ -66,6 +69,11 @@ include(cmake/CompilerWarnings.cmake)
 include(cmake/Sanitizers.cmake)
 include(cmake/EmbedFonts.cmake)
 configure_file(cmake/version.h.in generated/badger/version.h @ONLY)
+# The debugger's hook (badger/script.h): every target is built with it or
+# without, as the VM's state has it or not.
+if(TB_SCRIPT_DEBUGGER)
+    add_compile_definitions("$<$<NOT:$<CONFIG:Release>>:TB_SCRIPT_DEBUGGER>")
+endif()
 add_subdirectory(src)
 if(TB_BUILD_STUDIO)
     add_subdirectory(demo)

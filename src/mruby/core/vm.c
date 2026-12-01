@@ -1448,7 +1448,18 @@ static void prepare_tagged_break(mrb_state *mrb, uint32_t tag, const mrb_callinf
     }                                                                                              \
     while (0)
 
+#ifdef TB_SCRIPT_DEBUGGER
+/* The debugger may run Ruby while the VM waits, which may move the frames:
+ * the frame is found again after it. */
+#define CODE_FETCH_HOOK(mrb, irep, pc, regs)                                                       \
+    if ((mrb)->code_fetch_hook != NULL)                                                            \
+    {                                                                                              \
+        (mrb)->code_fetch_hook((mrb), (irep), (pc), (regs));                                       \
+        ci = (mrb)->c->ci;                                                                         \
+    }
+#else
 #define CODE_FETCH_HOOK(mrb, irep, pc, regs)
+#endif
 
 #ifdef MRB_BYTECODE_DECODE_OPTION
 #define BYTECODE_DECODER(x) ((mrb)->bytecode_decoder) ? (mrb)->bytecode_decoder((mrb), (x)) : (x)
@@ -2130,6 +2141,12 @@ RETRY_TRY_BLOCK:
                 {
                     mrb_exc_set(mrb, exc);
                 L_RAISE:
+#ifdef TB_SCRIPT_DEBUGGER
+                    if (mrb->raise_hook != NULL)
+                    {
+                        mrb->raise_hook(mrb);
+                    }
+#endif
                     ci = mrb->c->ci;
                     while (!ci->proc || MRB_PROC_CFUNC_P(ci->proc) ||
                            !(irep = ci->proc->body.irep) || irep->clen < 1 ||

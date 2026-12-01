@@ -1,9 +1,11 @@
-"""Check that tb_process_write_output_to() sends both standard streams to a file.
+"""Check that tb_process_write_output_to() sends both standard streams to a file,
+and that the standard streams are read and written.
 
     python output_file_test.py <tb_probe executable>
 
 A game run from a launcher, or under Proton, has no standard output or error
-that anything reads, so its log is lost unless the streams go to a file.
+that anything reads, so its log is lost unless the streams go to a file. A
+command-line tool reads its standard input, and writes its results, in order.
 """
 from pathlib import Path
 import os
@@ -43,4 +45,20 @@ with tempfile.TemporaryDirectory(prefix='tb-detached-output-') as temporary:
     assert result.returncode == 0, result
     written = (Path(temporary) / 'output.log').read_bytes().replace(b'\r\n', b'\n')
     assert expected in written, written
-print('Inherited and detached streams went to the log, and a refused file moved neither.')
+# Standard input, in more pieces than one read takes, comes back on standard
+# output byte for byte, after what tb_fmt_print() wrote; a pipe is given as
+# its bytes, UTF-8 included.
+typed = b'first line\nl\xc3\xa9 second, longer than one read of sixteen bytes\nend'
+result = subprocess.run([probe, 'process_probe.standard_input_is_echoed_to_standard_output'],
+                        input=typed, capture_output=True, timeout=20)
+assert result.returncode == 0, result
+output = result.stdout.replace(b'\r\n', b'\n')
+assert b'before the input\n' + typed.replace(b'\r\n', b'\n') in output, result
+assert b'to standard error' in result.stderr, result
+# No input at all is its end, at once.
+result = subprocess.run([probe, 'process_probe.standard_input_is_echoed_to_standard_output'],
+                        stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+assert result.returncode == 0, result
+assert b'before the input\n' in result.stdout.replace(b'\r\n', b'\n'), result
+print('Inherited and detached streams went to the log, a refused file moved neither, '
+      'and standard input came back on standard output.')
