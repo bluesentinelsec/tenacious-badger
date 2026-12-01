@@ -402,6 +402,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     host/host_kit_test.c
     host/host_new_test.c
     host/host_run_test.c
+    host/host_format_command_test.c
     host/host_test_command_test.c
     host/host_rows_test.c
     host/host_shell_test.c
@@ -786,6 +787,11 @@ if(TARGET badger_studio)
     # without; a failing test exits 1; --run and --json.
     add_test(NAME studio.test_runs_a_tool_project_s_tests
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_test_test.py"
+            "$<TARGET_FILE:badger_studio>")
+    # badger format: what badger new writes is formatted; --check, --diff,
+    # in place, fmt, diagnostics, and what it leaves alone.
+    add_test(NAME studio.format_formats_a_tool_project
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_format_test.py"
             "$<TARGET_FILE:badger_studio>")
     add_test(NAME studio.writes_its_output_to_a_log_file
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/log_file_test.py"

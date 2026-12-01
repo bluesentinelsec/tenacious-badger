@@ -475,10 +475,22 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                              .run = tb_host_command_test,
                              .version = 1};
 
+    const tb_command format = {.name = "format",
+                               .summary = "Format the Ruby of the project here, as gofmt does.",
+                               .run = tb_host_command_format,
+                               .version = 1};
+    /* The same command under Go's name for it. */
+    const tb_command format_short = {.name = "fmt",
+                                     .summary = "Format the project here: the same as format.",
+                                     .run = tb_host_command_format,
+                                     .version = 1};
+
     (void)tb_command_register(registry, &create);
     (void)tb_command_register(registry, &initialize);
     (void)tb_command_register(registry, &run);
     (void)tb_command_register(registry, &test);
+    (void)tb_command_register(registry, &format);
+    (void)tb_command_register(registry, &format_short);
     for (size_t index = 0; index < program->command_count; index++)
     {
         const tb_command_result result = tb_command_register(registry, &program->commands[index]);
