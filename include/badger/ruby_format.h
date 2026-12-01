@@ -197,7 +197,8 @@ TB_API char *tb_ruby_format_diff(const char *path, const char *before, size_t be
 /**
  * @brief Whether the format applies to a file, by its path relative to a
  * project's root: a `.rb` file, tests (`*_test.rb`) included, that is not
- * under a hidden directory (`.git`, `.badger`), is not hidden itself, and is
+ * under a hidden directory (`.git`, `.badger`) or one whose name begins with
+ * `_`, is not hidden itself, and is
  * not under the root's `out/`, which holds builds and packages.
  * @param path Required: relative, with `/` or `\` between its parts.
  * @return True for a file tb_ruby_format_tree() formats.

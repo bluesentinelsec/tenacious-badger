@@ -139,6 +139,10 @@ TB_TEST(ruby_format_tree, hidden_files_build_output_and_other_files_are_left_out
     TB_TEST_EXPECT(!tb_ruby_format_selects(".git/hooks/x.rb"));
     TB_TEST_EXPECT(!tb_ruby_format_selects("lib/.cache/x.rb"));
     TB_TEST_EXPECT(!tb_ruby_format_selects("out/package/main.rb"));
+    TB_TEST_EXPECT(!tb_ruby_format_selects("_scratch/try.rb"));
+    TB_TEST_EXPECT(!tb_ruby_format_selects("lib/_old/x.rb"));
+    /* A file may begin with _: only a directory is set aside. */
+    TB_TEST_EXPECT(tb_ruby_format_selects("lib/_helpers.rb"));
 }
 
 /* ---------------------------------------------------------------------------
