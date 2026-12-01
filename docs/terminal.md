@@ -271,7 +271,6 @@ compared with what is expected (`tests/terminal/line_editor_test.c`).
 ## Not yet
 
 - A Ruby surface, `Badger::Terminal`: #513.
-- Plain lines read through `process.h` rather than the C library: #514.
 - Width and grapheme tables generated from the Unicode data: #515.
 - The Windows console's mode put back after a crash: #516.
 - Completion from a `cli.h` command tree: #517.

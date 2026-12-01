@@ -9,10 +9,10 @@
 #include "badger/cells.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
+#include "badger/process.h"
 #include "badger/str.h"
 #include "badger/utf8.h"
 
-#include <stdio.h>
 #include <string.h>
 
 /* The history's capacity when the options give none. */
@@ -1138,19 +1138,12 @@ tb_line_result tb_line_editor_read(tb_line_editor *editor, tb_terminal *terminal
     return result;
 }
 
-/* The process's standard input, through the C library: what is read when
- * no reader is given. */
+/* The process's standard input, through process.h: what is read when no
+ * reader is given. A Windows console's input comes as UTF-8 too. */
 static bool tb_line_read_standard_input(void *context, char *bytes, size_t capacity, size_t *length)
 {
     (void)context;
-    const int room = capacity > (size_t)INT32_MAX ? INT32_MAX : (int)capacity;
-    *length = 0;
-    if (fgets(bytes, room, stdin) == NULL)
-    {
-        return ferror(stdin) == 0;
-    }
-    *length = tb_str_length(bytes);
-    return true;
+    return tb_process_read_input(bytes, capacity, length);
 }
 
 tb_line_result tb_line_editor_read_plain(tb_line_editor *editor, tb_line_reader *reader,
