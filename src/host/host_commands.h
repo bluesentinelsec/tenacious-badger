@@ -16,4 +16,9 @@ int tb_host_command_new(const tb_command_call *call);
  * `--args`; its exit code is the command's. */
 int tb_host_command_run(const tb_command_call *call);
 
+/* `NAME test [--run TEXT] [--json]`: the tests of the tool project in the
+ * current directory run (badger/tool.h); 0 when every test passes, and 1
+ * otherwise. */
+int tb_host_command_test(const tb_command_call *call);
+
 #endif

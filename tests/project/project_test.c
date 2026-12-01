@@ -117,10 +117,33 @@ TB_TEST(project_boot, a_project_is_read_from_its_directory)
     TB_TEST_EXPECT_STRING(tb_project_id(project), ==, "io.github.someone.game");
     TB_TEST_EXPECT_STRING(tb_project_name(project), ==, "Game");
     /* A version 1 game is a version 2 app. */
+    TB_TEST_EXPECT_STRING(tb_project_type(project), ==, "app");
     TB_TEST_EXPECT(tb_project_is_application(project));
     TB_TEST_EXPECT_STRING(tb_project_start_scene(project), ==, "/Game/Scenes/play.scene.json");
     TB_TEST_EXPECT_STRING(tb_data_document_format(tb_project_document(project)), ==,
                           "badger-project");
+    tb_project_destroy(project);
+    tree_close(&files);
+    tb_data_registry_destroy(registry);
+}
+
+/* A tool runs with no start-up scene, which only an app or a plugin starts
+ * in, and says its type. */
+TB_TEST(project_boot, a_tool_loads_to_run_without_a_scene)
+{
+    tree files = {0};
+    tb_data_registry *const registry = engine_registry();
+    tb_project *project = NULL;
+    const tb_project_options options = {.stage = TB_DATA_STAGE_RUN, .development = true};
+
+    tree_open(&files);
+    tree_file(&files, "project.json",
+              "{\"format\":\"badger-project\",\"version\":2,\"type\":\"tool\","
+              "\"id\":\"io.a.greet\",\"name\":\"Greet\"}");
+    TB_TEST_REQUIRE_UINT(tb_project_load(registry, files.root, &options, &project, NULL), ==,
+                         TB_PROJECT_OK);
+    TB_TEST_EXPECT_STRING(tb_project_type(project), ==, "tool");
+    TB_TEST_EXPECT(!tb_project_is_application(project));
     tb_project_destroy(project);
     tree_close(&files);
     tb_data_registry_destroy(registry);

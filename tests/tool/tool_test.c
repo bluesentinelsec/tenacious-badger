@@ -1,11 +1,14 @@
 /* badger/tool.h: tool projects made in a temporary directory, each run as
- * `badger run` runs one, over a console the test records: what main writes,
- * the exit code, and the diagnostics of a project that cannot run. */
+ * `badger run` runs one, and tested as `badger test` tests one, over a
+ * console the test records: what main writes, the exit code, the
+ * diagnostics of a project that cannot run, and the report of its tests. */
 #include "tb_test.h"
 
+#include "badger/arena.h"
 #include "badger/file.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
+#include "badger/json.h"
 #include "badger/memory.h"
 #include "badger/path.h"
 #include "badger/script.h"
@@ -16,7 +19,7 @@
 #include <stddef.h>
 
 /* Files at most a test's project holds, its directories counted. */
-#define TOOL_MOST 8
+#define TOOL_MOST 16
 
 /* A project's directory, made for a test and removed after it. */
 typedef struct tool_tree
@@ -72,11 +75,11 @@ static void tool_close(tool_tree *tree)
                         TB_FS_OK);
 }
 
-/* A manifest granting `features`, a JSON list's insides. */
+/* A tool's manifest granting `features`, a JSON list's insides. */
 static char *tool_manifest(const char *features)
 {
     return tb_fmt_string(NULL,
-                         "{\"format\":\"badger-project\",\"version\":1,"
+                         "{\"format\":\"badger-project\",\"version\":2,\"type\":\"tool\","
                          "\"id\":\"io.github.someone.greet\",\"name\":\"Greet\","
                          "\"features\":[%s]}",
                          features);
@@ -145,6 +148,33 @@ static int tool_run(const tool_tree *tree, tool_console *console, const char *co
     options.argument_count = count;
     options.console = &functions;
     return tb_tool_run(&options);
+}
+
+/* Runs the project's tests, selecting those `run` names, as JSON when
+ * `json` is; the exit code. */
+static int tool_test(const tool_tree *tree, tool_console *console, const char *run, bool json)
+{
+    console->output = tb_str_dup(NULL, "");
+    console->error = tb_str_dup(NULL, "");
+    tb_script_console functions = {tool_write, tool_read, tool_flush, console};
+    tb_tool_test_options options = TB_TOOL_TEST_OPTIONS_INIT;
+    options.directory = tree->root;
+    options.run = run;
+    options.json = json;
+    options.console = &functions;
+    return tb_tool_test(&options);
+}
+
+static void tool_expect_output(const tool_console *console, const char *text)
+{
+    TB_TEST_CONTEXT("standard output: %s", console->output);
+    TB_TEST_EXPECT(tb_str_find(console->output, 0, TB_STR_END, text) != TB_STR_NOT_FOUND);
+}
+
+static void tool_expect_no_output(const tool_console *console, const char *text)
+{
+    TB_TEST_CONTEXT("standard output: %s", console->output);
+    TB_TEST_EXPECT(tb_str_find(console->output, 0, TB_STR_END, text) == TB_STR_NOT_FOUND);
 }
 
 static void tool_console_release(tool_console *console)
@@ -294,6 +324,207 @@ TB_TEST(tool, a_directory_without_a_project_is_a_diagnostic)
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
     tool_expect_error(&console, "no project file");
     tool_expect_error(&console, " [manifest]\n");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+TB_TEST(tool, a_project_of_another_type_is_not_run_as_a_tool)
+{
+    /* A version 1 game is an app, which starts in a scene, not in main. */
+    tool_tree tree = {0};
+    tool_open(&tree, "", "def main(args)\nend\n");
+    TB_TEST_REQUIRE_UINT(tree.count, ==, 2);
+    static const char app[] = "{\"format\":\"badger-project\",\"version\":2,\"type\":\"app\","
+                              "\"id\":\"io.github.someone.game\",\"name\":\"Game\","
+                              "\"startup\":{\"scene\":\"/Game/title.scene.json\"}}";
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){tree.made[0], tb_str_length(tree.made[0])},
+                                          app, sizeof(app) - 1),
+                         ==, TB_FS_OK);
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
+    TB_TEST_EXPECT_STRING(console.error, ==,
+                          "project.json:1:1: error: a project of type \"app\" is not a tool, "
+                          "which runs main(args): set \"type\": \"tool\" [tool-type]\n");
+    tool_console_release(&console);
+
+    /* Its tests are not a tool's either. */
+    TB_TEST_EXPECT_INT(tool_test(&tree, &console, NULL, false), ==, TB_TOOL_EXIT_FAILURE);
+    tool_expect_error(&console, "[tool-type]");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+/* ---------------------------------------------------------------------------
+ * Tests of a tool.
+ * ------------------------------------------------------------------------- */
+
+static const char tool_greeting[] = "module Greeting\n"
+                                    "  def self.greet(name)\n"
+                                    "    return \"Hello, #{name}!\"\n"
+                                    "  end\n"
+                                    "end\n";
+
+TB_TEST(tool, every_test_file_is_found_and_its_tests_pass)
+{
+    /* Beside the code, at any depth; never in a hidden directory, one
+     * beginning with "_", or out/. */
+    tool_tree tree = {0};
+    tool_open(&tree, "", "def main(args)\nend\n");
+    tool_directory(&tree, "lib");
+    tool_file(&tree, "lib/greeting.rb", tool_greeting);
+    tool_file(&tree, "lib/greeting_test.rb",
+              "require(\"lib/greeting\")\n"
+              "\n"
+              "class GreetingTest < Badger::Test\n"
+              "  def test_greets_a_name\n"
+              "    assert_equal(\"Hello, Seattle!\", Greeting.greet(\"Seattle\"))\n"
+              "  end\n"
+              "end\n");
+    tool_directory(&tree, "internal");
+    tool_directory(&tree, "internal/deep");
+    tool_file(&tree, "internal/deep/sum_test.rb",
+              "class SumTest < Badger::Test\n"
+              "  def test_adds\n"
+              "    assert_equal(4, 2 + 2)\n"
+              "  end\n"
+              "end\n");
+    static const char failing[] = "class NeverTest < Badger::Test\n"
+                                  "  def test_never\n"
+                                  "    assert_true(false)\n"
+                                  "  end\n"
+                                  "end\n";
+    tool_directory(&tree, ".hidden");
+    tool_file(&tree, ".hidden/never_test.rb", failing);
+    tool_directory(&tree, "_scratch");
+    tool_file(&tree, "_scratch/never_test.rb", failing);
+    tool_directory(&tree, "out");
+    tool_file(&tree, "out/never_test.rb", failing);
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_test(&tree, &console, NULL, false), ==, TB_TOOL_EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(console.output, ==,
+                          "PASS  internal/deep/sum_test.rb SumTest#test_adds\n"
+                          "PASS  lib/greeting_test.rb GreetingTest#test_greets_a_name\n"
+                          "ok    2 passed\n");
+    TB_TEST_EXPECT_STRING(console.error, ==, "");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+TB_TEST(tool, a_failure_says_where_and_an_error_says_what)
+{
+    TOOL_REQUIRE_CONSOLE();
+    tool_tree tree = {0};
+    tool_open(&tree, "\"console\"", "def main(args)\nend\n");
+    tool_file(&tree, "checks_test.rb",
+              "class ChecksTest < Badger::Test\n"
+              "  def test_fails\n"
+              "    puts(\"looking\")\n"
+              "    assert_equal(1, 2)\n"
+              "  end\n"
+              "\n"
+              "  def test_raises\n"
+              "    raise(\"jammed\")\n"
+              "  end\n"
+              "\n"
+              "  def test_passes\n"
+              "    assert_true(true)\n"
+              "  end\n"
+              "end\n");
+    tool_file(&tree, "broken_test.rb", "class BrokenTest < Badger::Test\n  def test_x(\nend\n");
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_test(&tree, &console, NULL, false), ==, TB_TOOL_EXIT_FAILURE);
+    tool_expect_output(&console, "ERROR broken_test.rb\n    broken_test.rb:");
+    tool_expect_output(&console, " [syntax]\n");
+    tool_expect_output(&console, "FAIL  checks_test.rb ChecksTest#test_fails\n"
+                                 "    checks_test.rb:4: expected 1, got 2\n"
+                                 "    wrote:\n"
+                                 "    looking\n");
+    tool_expect_output(&console, "PASS  checks_test.rb ChecksTest#test_passes\n");
+    tool_expect_output(&console, "ERROR checks_test.rb ChecksTest#test_raises\n"
+                                 "    checks_test.rb:8:in test_raises: jammed (RuntimeError)\n");
+    tool_expect_output(&console, "FAIL  1 passed, 1 failed, 2 errored\n");
+    tool_console_release(&console);
+
+    /* --run selects the tests whose names hold its text. */
+    TB_TEST_EXPECT_INT(tool_test(&tree, &console, "test_passes", false), ==, TB_TOOL_EXIT_FAILURE);
+    tool_expect_output(&console, "PASS  checks_test.rb ChecksTest#test_passes\n");
+    tool_expect_no_output(&console, "ChecksTest#test_fails");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+TB_TEST(tool, the_tests_of_one_file_are_selected_and_reported_as_json)
+{
+    tool_tree tree = {0};
+    tool_open(&tree, "", "def main(args)\nend\n");
+    tool_file(&tree, "checks_test.rb",
+              "class ChecksTest < Badger::Test\n"
+              "  def test_fails\n"
+              "    assert_includes([1], 2)\n"
+              "  end\n"
+              "\n"
+              "  def test_passes\n"
+              "    assert_false(false)\n"
+              "  end\n"
+              "end\n");
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_test(&tree, &console, "passes", true), ==, TB_TOOL_EXIT_SUCCESS);
+    tb_arena *arena = tb_arena_create(4096);
+    const tb_json_value *top = NULL;
+    TB_TEST_CONTEXT("standard output: %s", console.output);
+    TB_TEST_REQUIRE_UINT(
+        tb_json_parse(console.output, tb_str_length(console.output), NULL, arena, &top, NULL), ==,
+        TB_JSON_OK);
+    const tb_json_value *tests = tb_json_find(top, "tests", 5);
+    TB_TEST_REQUIRE_UINT(tb_json_count(tests), ==, 1);
+    const tb_json_value *test = tb_json_at(tests, 0);
+    size_t length = 0;
+    TB_TEST_EXPECT_STRING(tb_json_as_text(tb_json_find(test, "name", 4), &length), ==,
+                          "ChecksTest#test_passes");
+    TB_TEST_EXPECT_STRING(tb_json_as_text(tb_json_find(test, "status", 6), &length), ==, "pass");
+    TB_TEST_EXPECT_STRING(tb_json_as_text(tb_json_find(test, "file", 4), &length), ==,
+                          "checks_test.rb");
+    uint64_t passed = 0;
+    TB_TEST_EXPECT(tb_json_as_uint64(tb_json_find(top, "passed", 6), &passed));
+    TB_TEST_EXPECT_UINT(passed, ==, 1);
+    tb_arena_destroy(arena);
+    tool_console_release(&console);
+
+    TB_TEST_EXPECT_INT(tool_test(&tree, &console, NULL, true), ==, TB_TOOL_EXIT_FAILURE);
+    tool_expect_output(&console, "\"location\": \"checks_test.rb:3\"");
+    tool_expect_output(&console, "\"message\": \"expected [1] to include 2\"");
+    tool_expect_output(&console, "\"failed\": 1");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+TB_TEST(tool, tests_have_only_the_features_the_manifest_declares)
+{
+    /* As the shipped program would: a test that needs console, undeclared,
+     * errs with the feature named. */
+    tool_tree tree = {0};
+    tool_open(&tree, "", "def main(args)\nend\n");
+    tool_file(&tree, "speaks_test.rb",
+              "class SpeaksTest < Badger::Test\n"
+              "  def test_speaks\n"
+              "    STDOUT.puts(\"hi\")\n"
+              "  end\n"
+              "end\n");
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_test(&tree, &console, NULL, false), ==, TB_TOOL_EXIT_FAILURE);
+    tool_expect_output(&console, "ERROR speaks_test.rb SpeaksTest#test_speaks\n");
+    tool_expect_output(&console, "(Badger::FeatureMissing)");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+TB_TEST(tool, a_project_without_tests_passes)
+{
+    tool_tree tree = {0};
+    tool_open(&tree, "", "def main(args)\nend\n");
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_test(&tree, &console, NULL, false), ==, TB_TOOL_EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(console.output, ==, "ok    no tests to run\n");
     tool_console_release(&console);
     tool_close(&tree);
 }
