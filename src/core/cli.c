@@ -530,6 +530,13 @@ static tb_cli_result tb_cli_apply(tb_cli_parser *parser, const tb_cli_found *fou
             (*option->counter)++;
         }
     }
+    else if (option->rest != NULL)
+    {
+        /* A terminator: what follows is the program's, and the parse ends. */
+        *option->rest = parser->arguments + parser->index;
+        *option->count = parser->count - parser->index;
+        parser->index = parser->count;
+    }
     else if (option->text != NULL)
     {
         *option->text = value;
@@ -567,13 +574,6 @@ static tb_cli_result tb_cli_apply(tb_cli_parser *parser, const tb_cli_found *fou
             return tb_cli_wrong_choice(parser, option, label, value);
         }
         *option->choice = index;
-    }
-    else if (option->rest != NULL)
-    {
-        /* A terminator: what follows is the program's, and the parse ends. */
-        *option->rest = parser->arguments + parser->index;
-        *option->count = parser->count - parser->index;
-        parser->index = parser->count;
     }
     else
     {
