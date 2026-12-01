@@ -59,6 +59,30 @@ grant it.
 
 - `error.feature` → String: the feature's name, `"console"`
 
+## `Badger::Test`
+
+The test library, which only a run of tests defines, as `badger test`
+makes one ([tools](tools.md#testing-a-tool)). A test is a public method
+whose name begins with `test_`, of a class under `Badger::Test`; each runs
+on an instance of its own. An assertion that does not hold raises
+`Badger::Test::Failure`, a `Badger::Error`, whose message says what was
+expected and what was got, at the assertion's line.
+
+- `assert_equal(expected, actual)` → `true`: `actual == expected`
+- `assert_true(value)` → `true`: the value is `true` itself; `nil` and other objects are not
+- `assert_false(value)` → `true`: the value is `false` itself
+- `assert_includes(collection, item)` → `true`: `collection.include?(item)`, as of an Array, a Hash or a String
+- `assert_raises(error_class) do ... end` → the error: the block raises an `error_class`
+- `run_main(args)` → `Badger::Test::Result`: requires `main.rb` and calls a tool's `main(args)`, with the console captured and no input
+
+## `Badger::Test::Result`
+
+What `run_main` returns: what `badger run` would have ended with, and written.
+
+- `result.exit_code` → Integer: 0 when `main` returns; the status of `exit`; 1 for an exception it did not rescue
+- `result.stdout` → String: what it wrote to `$stdout`
+- `result.stderr` → String: what it wrote to `$stderr`, and the backtrace of an exception it did not rescue
+
 ## `IO`
 
 The `console` feature: `STDIN`, `STDOUT` and `STDERR`, also `$stdin`,

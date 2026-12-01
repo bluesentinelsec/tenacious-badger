@@ -1117,6 +1117,10 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     {
         defined = tb_script_features_define(made);
     }
+    if (defined == TB_SCRIPT_OK && config->test)
+    {
+        defined = tb_script_test_define(made);
+    }
     if (defined != TB_SCRIPT_OK)
     {
         tb_script_destroy(made);
@@ -1139,6 +1143,7 @@ void tb_script_destroy(tb_script *script)
         mrb_close(script->mrb);
     }
     tb_script_clear_error(script);
+    tb_script_test_release(script);
     tb_script_names_release(&script->required);
     tb_script_names_release(&script->requiring);
     for (size_t index = 0; script->roots != NULL && index < script->root_count; index++)

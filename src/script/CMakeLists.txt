@@ -38,6 +38,7 @@ set(TB_SCRIPT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/script_debug.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/script_feature.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/script_scene.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/script_test.c"
     ${tb_script_feature_sources}
     CACHE INTERNAL "Script sources")
 # The binding calls mruby, whose headers are the engine's own and private.
