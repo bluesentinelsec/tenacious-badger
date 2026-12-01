@@ -6,7 +6,7 @@
  * and a viewport drawn by a canvas callback beside an image. Message
  * dialogs confirm and inform; a status line says what was done. The window
  * events go to the GUI first, which covers the window. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -406,7 +406,7 @@ static void tool_build(tool_scene *scene, tb_widget root)
                                                     .pady = {0.0f, TOOL_MARGIN}});
 }
 
-static void tool_make_checker(demo_kit *box, tool_scene *scene)
+static void tool_make_checker(tb_host_kit *box, tool_scene *scene)
 {
     const size_t size = (size_t)TOOL_IMAGE_SIZE * TOOL_IMAGE_SIZE * 4u;
     uint8_t *const pixels = tb_calloc(size, 1);
@@ -423,7 +423,7 @@ static void tool_make_checker(demo_kit *box, tool_scene *scene)
     tb_free(pixels);
 }
 
-static bool gui_tool_scene_create(demo_kit *box, void **state)
+static bool gui_tool_scene_create(tb_host_kit *box, void **state)
 {
     tool_scene *const scene = tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
@@ -432,7 +432,7 @@ static bool gui_tool_scene_create(demo_kit *box, void **state)
     scene->grid_shown = true;
     if (!tb_ui_fonts_open(box->catalog, NULL, &scene->fonts))
     {
-        (void)tb_fmt_print("badger-demo: gui_tool: this build of the engine carries no UI "
+        (void)tb_fmt_print("badger: gui_tool: this build of the engine carries no UI "
                            "font; the GUI is not drawn\n");
         return true;
     }
@@ -444,7 +444,7 @@ static bool gui_tool_scene_create(demo_kit *box, void **state)
     return true;
 }
 
-static void gui_tool_scene_destroy(demo_kit *box, void *state)
+static void gui_tool_scene_destroy(tb_host_kit *box, void *state)
 {
     tool_scene *const scene = state;
 
@@ -470,7 +470,7 @@ static void gui_tool_scene_destroy(demo_kit *box, void *state)
     tb_free(scene);
 }
 
-static bool gui_tool_scene_event(demo_kit *box, void *state, const tb_window_event *event)
+static bool gui_tool_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
     tool_scene *const scene = state;
     const tb_window_event_type type = event->type;
@@ -493,7 +493,7 @@ static bool gui_tool_scene_event(demo_kit *box, void *state, const tb_window_eve
     return false;
 }
 
-static void gui_tool_scene_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void gui_tool_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     tool_scene *const scene = state;
 
@@ -512,23 +512,11 @@ static void gui_tool_scene_draw(demo_kit *box, void *state, const demo_kit_frame
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene gui_tool_kit = {.create = gui_tool_scene_create,
-                                            .draw = gui_tool_scene_draw,
-                                            .destroy = gui_tool_scene_destroy,
-                                            .event = gui_tool_scene_event,
-                                            .clear = {0.10f, 0.11f, 0.13f, 1},
-                                            .whole_window = true};
+static const tb_host_kit_scene gui_tool_kit = {.create = gui_tool_scene_create,
+                                               .draw = gui_tool_scene_draw,
+                                               .destroy = gui_tool_scene_destroy,
+                                               .event = gui_tool_scene_event,
+                                               .clear = {0.10f, 0.11f, 0.13f, 1},
+                                               .whole_window = true};
 
-static bool gui_tool_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &gui_tool_kit, state);
-}
-
-const demo_scene demo_scene_gui_tool = {.create = gui_tool_demo_create,
-                                        .enter = demo_kit_enter,
-                                        .update = demo_kit_update,
-                                        .draw = demo_kit_draw,
-                                        .event = demo_kit_event,
-                                        .pause = demo_kit_pause,
-                                        .settings_changed = demo_kit_settings_changed,
-                                        .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_gui_tool = {.kit = &gui_tool_kit};

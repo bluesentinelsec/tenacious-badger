@@ -1,16 +1,16 @@
 # Capture each demo's card: run by `cmake -P` from the badger_demo_cards
 # target (demo/CMakeLists.txt). A demo whose sources, files and card time
 # have not changed since its card was last captured takes it from the
-# cache; the rest are captured, a few at a time, by badger-demo --card.
+# cache; the rest are captured, a few at a time, by badger --card.
 # Whatever happens, the build goes on: a card that cannot be captured is
 # warned about, and the home screen makes one for it.
 #
-#   -DTB_DEMO=<badger-demo>         the executable
+#   -DTB_DEMO=<badger>              the executable
 #   -DTB_DEMO_LIST=<file>           one demo a line: NAME;SECONDS;FILE;FILE...
 #   -DTB_DEMO_CARDS=<directory>     where the host reads cards: Demo/Cards
 #   -DTB_DEMO_CACHE=<directory>     the cards captured, by name and hash
 #   -DTB_DEMO_JOBS=<count>          captures at once
-#   -DTB_DEMO_ARGUMENTS=<options>   more of badger-demo's options, joined by commas
+#   -DTB_DEMO_ARGUMENTS=<options>   more of badger's options, joined by commas
 cmake_minimum_required(VERSION 3.25)
 
 # What a card's hash covers besides its demo's files: changed when the
@@ -30,10 +30,10 @@ file(MAKE_DIRECTORY "${TB_DEMO_CARDS}" "${TB_DEMO_CACHE}")
 string(REPLACE "," ";" card_arguments "${TB_DEMO_ARGUMENTS}")
 
 # A demo's card time, in seconds with up to three decimals, as ticks of
-# badger-demo's 60 a second.
+# badger's 60 a second.
 function(card_frames seconds variable)
     if(NOT seconds MATCHES "^([0-9]+)(\\.([0-9]?[0-9]?[0-9]?))?$")
-        message(WARNING "badger-demo: a card time of '${seconds}' is not seconds; capturing at 2")
+        message(WARNING "badger: a card time of '${seconds}' is not seconds; capturing at 2")
         set(${variable} 121 PARENT_SCOPE)
         return()
     endif()
@@ -71,7 +71,7 @@ list(LENGTH pending pending_count)
 if(pending_count EQUAL 0)
     return()
 endif()
-message(STATUS "badger-demo: capturing ${pending_count} cards, ${TB_DEMO_JOBS} at a time")
+message(STATUS "badger: capturing ${pending_count} cards, ${TB_DEMO_JOBS} at a time")
 
 # A batch of captures at once: execute_process runs its commands together.
 function(card_capture batch)
@@ -95,7 +95,7 @@ function(card_capture batch)
                     REGEX "error|could not|cannot|not implemented|no window|no renderer")
                 list(JOIN why "\n  " why)
             endif()
-            message(WARNING "badger-demo: the card of ${name} could not be captured, and the home "
+            message(WARNING "badger: the card of ${name} could not be captured, and the home "
                 "screen makes one; ${TB_DEMO_CACHE}/${name}.log says why:\n  ${why}")
             continue()
         endif()

@@ -1,8 +1,8 @@
 {
   "format": "badger-project",
   "version": 1,
-  "id": "io.github.bluesentinelsec.badgerdemo",
-  "name": "Badger Demo",
+  "id": "io.github.bluesentinelsec.badger",
+  "name": "Badger",
   "kind": "game",
   "description": "Every demo of the Tenacious Badger engine, on a home screen of cards.",
   "publisher": "bluesentinelsec",

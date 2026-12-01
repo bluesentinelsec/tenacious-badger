@@ -372,7 +372,7 @@ TB_TEST(shader_dxil, every_corpus_shader_compiles_into_signed_dxil)
     tb_dxc_close(dxc);
 }
 
-/* The sandbox's textured pixel shader (#268), which reaches its texture and
+/* The textured demo's pixel shader (#268), which reaches its texture and
  * its sampler through the RHI's bindless heaps, as docs/rhi.md binds them. */
 static const char *const bindless_source =
     "struct DrawConstants { uint Texture; uint Sampler; float Angle; float Aspect; };\n"

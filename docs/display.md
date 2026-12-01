@@ -152,8 +152,8 @@ into the viewport, as a pixel-art game wants:
 - **Over it**, at the frame's own pixels, go the overlays: what the canvas
   draws in a view of the frame (`tb_canvas_view_pixels()`,
   `tb_canvas_view_logical()`, `tb_canvas_view_fit()`) and the renderer's
-  labels. The engine's inspector, consoles, statistics and the sandbox's
-  status line stay crisp in either mode.
+  labels. The engine's inspector, consoles, statistics and the developer
+  demos' frame time stay crisp in either mode.
 
 The mouse is placed by the viewport in either mode, so input is the same
 in both.
@@ -308,9 +308,9 @@ rectangle's corner, its clip the rectangle, and its scale the rectangle's
 pixels over the units the overlay is laid out at. The `display` scene's
 facts are drawn so.
 
-## In the sandbox
+## In the studio
 
-The sandbox's [`display` scene](sandbox.md#the-display-scene) shows the
+The studio's [`display` demo](demo.md#the-display-demo) shows the
 policy at work: a lit scene in the viewport, the design's border, centered
 in what is shown, and a grid, pixel art and a line of text, a GUI panel
 pinned to the bottom right, and what the viewport is. F1 to F5 change the
@@ -323,10 +323,10 @@ the text smoothly at the window's pixels, and the viewport mode in whole
 blocks of the target's, the panel's text included.
 
 ```
-badger-sandbox --scene display
-badger-sandbox --scene display --set display.stretch_aspect=keep
-badger-sandbox --scene display --set display.design_width=320 --set display.design_height=180 --set display.stretch_scale_mode=integer
-badger-sandbox --scene display --set display.design_width=320 --set display.design_height=180 --set display.stretch_scale_mode=integer --set display.stretch_render_mode=viewport
+badger --demo display
+badger --demo display --set display.stretch_aspect=keep
+badger --demo display --set display.design_width=320 --set display.design_height=180 --set display.stretch_scale_mode=integer
+badger --demo display --set display.design_width=320 --set display.design_height=180 --set display.stretch_scale_mode=integer --set display.stretch_render_mode=viewport
 ```
 
 ## Threading

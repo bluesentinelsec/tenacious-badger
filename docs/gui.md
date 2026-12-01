@@ -1004,7 +1004,7 @@ watch ends when its widget is destroyed other than by a reload, or with
 `tb_gui_unwatch`.
 
 Watching is for development: a game turns it on in its development builds,
-and a shipped game, whose files are in packages, does not. badger-demo's
+and a shipped game, whose files are in packages, does not. The studio's
 `gui` demo builds a panel from `demo/scenes/gui/resources/panel.json`
 and watches it.
 
@@ -1171,8 +1171,8 @@ theme. `tb_widget_measure_text` measures text in a widget's style;
 
 The tool theme of any palette is `tb_theme_create_tool(&palette)`. A game
 theme's images are made on its renderer, so it is destroyed before it.
-The sandbox's `gui` scene switches between all four as it runs
-([sandbox](sandbox.md#the-gui-scene)).
+The studio's `gui` demo switches between all four as it runs
+([the gui demo](demo.md#the-gui-demo)).
 
 ### Theme files
 
@@ -1521,8 +1521,8 @@ Two programs show the GUI at work, one of each of its uses:
   1920 by 1080 units in the viewport of Burrow's display policy, drawn in
   the game theme with a theme file over it, and walked by the keyboard and
   a gamepad's actions alone.
-- **A tool, from code.** The sandbox's [`gui_fonts`](sandbox.md#the-gui-scene)
-  scene is a font browser written in C as a Tkinter tool is written: a
+- **A tool, from code.** The studio's [`gui_fonts`](demo.md#the-gui-demo)
+  demo is a font browser written in C as a Tkinter tool is written: a
   paned window of a tree view and a pane of an entry, a canvas widget, and
   a grid of labels, in the dark tool theme.
 
@@ -1579,6 +1579,6 @@ nine-slice panels cut on whole pixels at scales 1, 1.5, and 2. The forms
 and containers are drawn on WARP and matched with golden images in the
 default theme, and the forms in the light, game, and retro themes
 (`gui_look_d3d12_test.c`); the default's were taken before styles, and
-still match. The sandbox's
-`gui` scene shows a form by eye, and its `gui_tool` scene an editor's shape
-([sandbox](sandbox.md)), and the tests draw it on WARP at two scales.
+still match. The studio's
+`gui` demo shows a form by eye, and its `gui_tool` demo an editor's shape
+([developer demos](demo.md#the-developer-demos)), and the tests draw it on WARP at two scales.

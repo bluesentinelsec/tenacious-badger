@@ -1,9 +1,9 @@
 #include "badger/canvas.h"
 #include "badger/fmt.h"
+#include "badger/host_kit.h"
 #include "badger/math.h"
 #include "badger/memory.h"
 #include "badger/mixer.h"
-#include "demo_kit.h"
 
 #define TONE_RATE 48000u
 #define TONE_FRAMES (TONE_RATE / 4u)
@@ -43,7 +43,7 @@ static bool prepare_tone(audio_scene *scene)
     return result == TB_SOUND_OK;
 }
 
-static bool audio_scene_create(demo_kit *box, void **state)
+static bool audio_scene_create(tb_host_kit *box, void **state)
 {
     audio_scene *const scene = tb_calloc(1, sizeof(*scene));
     const tb_audio_format format = {.sample_rate = TONE_RATE, .channels = 2};
@@ -63,7 +63,7 @@ static bool audio_scene_create(demo_kit *box, void **state)
                                        .format = format,
                                        .render = tb_mixer_render,
                                        .context = scene->mixer,
-                                       .stream_name = "badger-demo"};
+                                       .stream_name = "badger"};
     if (tb_audio_system_open(&scene->system, &error) != TB_AUDIO_DEVICE_OK ||
         tb_audio_device_open(scene->system, &desc, &scene->device, &error) != TB_AUDIO_DEVICE_OK)
     {
@@ -82,11 +82,11 @@ static bool audio_scene_create(demo_kit *box, void **state)
         tb_mixer_apply_settings(scene->mixer, box->engine, scene->focused);
         tb_audio_device_start(scene->device);
     }
-    (void)tb_fmt_print("badger-demo: audio: %s\n", scene->status);
+    (void)tb_fmt_print("badger: audio: %s\n", scene->status);
     return true;
 }
 
-static bool audio_scene_event(demo_kit *box, void *state, const tb_window_event *event)
+static bool audio_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
     audio_scene *const scene = state;
     if (event->type == TB_WINDOW_EVENT_FOCUS_GAINED || event->type == TB_WINDOW_EVENT_FOCUS_LOST)
@@ -107,7 +107,7 @@ static bool audio_scene_event(demo_kit *box, void *state, const tb_window_event 
     return false;
 }
 
-static void audio_scene_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void audio_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     audio_scene *const scene = state;
     tb_audio_device_event event = {0};
@@ -125,26 +125,26 @@ static void audio_scene_draw(demo_kit *box, void *state, const demo_kit_frame *f
                                 event.device_name);
         }
     }
-    if (box->fonts[DEMO_KIT_FONT_BODY] == NULL)
+    if (box->fonts[TB_HOST_KIT_FONT_BODY] == NULL)
     {
         return;
     }
     const tb_canvas_view view = tb_canvas_view_logical(box->renderer);
     tb_canvas_set_view(box->renderer, &view);
-    const float size = box->specs[DEMO_KIT_FONT_BODY].size;
+    const float size = box->specs[TB_HOST_KIT_FONT_BODY].size;
     const tb_vec4 color = {.9f, .9f, .95f, 1};
-    tb_canvas_draw_text(box->renderer, box->fonts[DEMO_KIT_FONT_BODY],
+    tb_canvas_draw_text(box->renderer, box->fonts[TB_HOST_KIT_FONT_BODY],
                         tb_text_from_cstr(scene->status), size, (tb_vec2){24, 32}, color, NULL);
     if (scene->device != NULL)
     {
         tb_canvas_draw_text(
-            box->renderer, box->fonts[DEMO_KIT_FONT_BODY],
+            box->renderer, box->fonts[TB_HOST_KIT_FONT_BODY],
             tb_text_from_cstr("Space: play a quiet 440 Hz tone for a quarter second"), size,
             (tb_vec2){24, 32 + size * 1.5f}, color, NULL);
     }
 }
 
-static void audio_scene_destroy(demo_kit *box, void *state)
+static void audio_scene_destroy(tb_host_kit *box, void *state)
 {
     audio_scene *const scene = state;
     (void)box;
@@ -163,23 +163,11 @@ static void audio_scene_destroy(demo_kit *box, void *state)
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene audio_kit = {.create = audio_scene_create,
-                                         .draw = audio_scene_draw,
-                                         .destroy = audio_scene_destroy,
-                                         .event = audio_scene_event,
-                                         .clear = {0.10f, 0.11f, 0.13f, 1},
-                                         .whole_window = true};
+static const tb_host_kit_scene audio_kit = {.create = audio_scene_create,
+                                            .draw = audio_scene_draw,
+                                            .destroy = audio_scene_destroy,
+                                            .event = audio_scene_event,
+                                            .clear = {0.10f, 0.11f, 0.13f, 1},
+                                            .whole_window = true};
 
-static bool audio_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &audio_kit, state);
-}
-
-const demo_scene demo_scene_audio = {.create = audio_demo_create,
-                                     .enter = demo_kit_enter,
-                                     .update = demo_kit_update,
-                                     .draw = demo_kit_draw,
-                                     .event = demo_kit_event,
-                                     .pause = demo_kit_pause,
-                                     .settings_changed = demo_kit_settings_changed,
-                                     .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_audio = {.kit = &audio_kit};

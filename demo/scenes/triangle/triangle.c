@@ -1,6 +1,6 @@
 /* Triangle: three colored corners, turning, drawn through the RHI itself
  * inside the renderer's scene pass, with shaders compiled as it starts. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -30,14 +30,15 @@ typedef struct triangle_scene
     float angle;
 } triangle_scene;
 
-static bool triangle_create(demo_kit *box, void **state)
+static bool triangle_create(tb_host_kit *box, void **state)
 {
     triangle_scene *const scene = tb_calloc(1, sizeof(*scene));
-    tb_rhi_graphics_pipeline_desc desc = demo_kit_pipeline_desc(box);
+    tb_rhi_graphics_pipeline_desc desc = tb_host_kit_pipeline_desc(box);
 
     *state = scene;
     desc.name = "triangle";
-    return demo_kit_pipeline(box, "/Demo/Triangle.hlsl", triangle_source, &desc, &scene->pipeline);
+    return tb_host_kit_pipeline(box, "/Demo/Triangle.hlsl", triangle_source, &desc,
+                                &scene->pipeline);
 }
 
 static void triangle_record(const tb_renderer_draw_context *draw)
@@ -50,7 +51,7 @@ static void triangle_record(const tb_renderer_draw_context *draw)
     tb_rhi_cmd_draw(draw->list, 3, 1, 0, 0);
 }
 
-static void triangle_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void triangle_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     triangle_scene *const scene = state;
 
@@ -58,7 +59,7 @@ static void triangle_draw(demo_kit *box, void *state, const demo_kit_frame *fram
     tb_renderer_draw_custom(box->renderer, triangle_record, scene);
 }
 
-static void triangle_destroy(demo_kit *box, void *state)
+static void triangle_destroy(tb_host_kit *box, void *state)
 {
     triangle_scene *const scene = state;
 
@@ -76,22 +77,10 @@ static void triangle_forget(void *state)
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene triangle_kit = {.create = triangle_create,
-                                            .draw = triangle_draw,
-                                            .destroy = triangle_destroy,
-                                            .forget = triangle_forget,
-                                            .clear = {0.08f, 0.09f, 0.11f, 1}};
+static const tb_host_kit_scene triangle_kit = {.create = triangle_create,
+                                               .draw = triangle_draw,
+                                               .destroy = triangle_destroy,
+                                               .forget = triangle_forget,
+                                               .clear = {0.08f, 0.09f, 0.11f, 1}};
 
-static bool triangle_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &triangle_kit, state);
-}
-
-const demo_scene demo_scene_triangle = {.create = triangle_demo_create,
-                                        .enter = demo_kit_enter,
-                                        .update = demo_kit_update,
-                                        .draw = demo_kit_draw,
-                                        .event = demo_kit_event,
-                                        .pause = demo_kit_pause,
-                                        .settings_changed = demo_kit_settings_changed,
-                                        .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_triangle = {.kit = &triangle_kit};

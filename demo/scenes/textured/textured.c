@@ -1,6 +1,6 @@
 /* Textured: a checkerboard made in memory, on a turning quad, reached by
  * the texture's and the sampler's bindless indices. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -47,7 +47,7 @@ typedef struct textured_scene
 } textured_scene;
 
 /* Fill the texture through a staging buffer, once, before any frame uses it. */
-static bool textured_upload(demo_kit *box, textured_scene *scene)
+static bool textured_upload(tb_host_kit *box, textured_scene *scene)
 {
     uint8_t *texels = tb_calloc(CHECKER_SIZE * CHECKER_PITCH, 1);
     tb_rhi_buffer staging = {0};
@@ -90,10 +90,10 @@ static bool textured_upload(demo_kit *box, textured_scene *scene)
     return true;
 }
 
-static bool textured_create(demo_kit *box, void **state)
+static bool textured_create(tb_host_kit *box, void **state)
 {
     textured_scene *const scene = tb_calloc(1, sizeof(*scene));
-    tb_rhi_graphics_pipeline_desc desc = demo_kit_pipeline_desc(box);
+    tb_rhi_graphics_pipeline_desc desc = tb_host_kit_pipeline_desc(box);
 
     *state = scene;
     if (tb_rhi_texture_create(box->device,
@@ -115,7 +115,8 @@ static bool textured_create(demo_kit *box, void **state)
     scene->sampler_index = tb_rhi_sampler_index(box->device, scene->sampler);
     desc.topology = TB_RHI_TOPOLOGY_TRIANGLE_STRIP;
     desc.name = "textured";
-    return demo_kit_pipeline(box, "/Demo/Textured.hlsl", textured_source, &desc, &scene->pipeline);
+    return tb_host_kit_pipeline(box, "/Demo/Textured.hlsl", textured_source, &desc,
+                                &scene->pipeline);
 }
 
 static void textured_record(const tb_renderer_draw_context *draw)
@@ -135,7 +136,7 @@ static void textured_record(const tb_renderer_draw_context *draw)
     tb_rhi_cmd_draw(draw->list, 4, 1, 0, 0);
 }
 
-static void textured_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void textured_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     textured_scene *const scene = state;
 
@@ -143,7 +144,7 @@ static void textured_draw(demo_kit *box, void *state, const demo_kit_frame *fram
     tb_renderer_draw_custom(box->renderer, textured_record, scene);
 }
 
-static void textured_destroy(demo_kit *box, void *state)
+static void textured_destroy(tb_host_kit *box, void *state)
 {
     textured_scene *const scene = state;
 
@@ -163,22 +164,10 @@ static void textured_forget(void *state)
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene textured_kit = {.create = textured_create,
-                                            .draw = textured_draw,
-                                            .destroy = textured_destroy,
-                                            .forget = textured_forget,
-                                            .clear = {0.08f, 0.09f, 0.11f, 1}};
+static const tb_host_kit_scene textured_kit = {.create = textured_create,
+                                               .draw = textured_draw,
+                                               .destroy = textured_destroy,
+                                               .forget = textured_forget,
+                                               .clear = {0.08f, 0.09f, 0.11f, 1}};
 
-static bool textured_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &textured_kit, state);
-}
-
-const demo_scene demo_scene_textured = {.create = textured_demo_create,
-                                        .enter = demo_kit_enter,
-                                        .update = demo_kit_update,
-                                        .draw = demo_kit_draw,
-                                        .event = demo_kit_event,
-                                        .pause = demo_kit_pause,
-                                        .settings_changed = demo_kit_settings_changed,
-                                        .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_textured = {.kit = &textured_kit};

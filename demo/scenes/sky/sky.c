@@ -15,7 +15,7 @@
 
 typedef struct sky_scene
 {
-    demo_kit_shapes *shapes;
+    tb_host_kit_shapes *shapes;
     tb_texture *cube; /* NULL for the procedural sky */
 } sky_scene;
 
@@ -76,13 +76,13 @@ static void sky_fill_face(uint8_t *pixels, uint32_t face)
     }
 }
 
-bool sky_create_any(demo_kit *box, void **state, bool cube)
+bool sky_create_any(tb_host_kit *box, void **state, bool cube)
 {
     sky_scene *const scene = tb_calloc(1, sizeof(*scene));
     void *shapes = NULL;
 
     *state = scene;
-    (void)demo_kit_shapes_create(box, &shapes);
+    (void)tb_host_kit_shapes_create(box, &shapes);
     scene->shapes = shapes;
     if (cube)
     {
@@ -104,12 +104,12 @@ bool sky_create_any(demo_kit *box, void **state, bool cube)
     return true;
 }
 
-static bool sky_create(demo_kit *box, void **state)
+static bool sky_create(tb_host_kit *box, void **state)
 {
     return sky_create_any(box, state, false);
 }
 
-void sky_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+void sky_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     const sky_scene *const scene = state;
 
@@ -122,10 +122,10 @@ void sky_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
         sky.sun_direction = (tb_vec3){sinf(turn) + 0.3f, 0.3f - 0.2f * cosf(turn), -cosf(turn)};
         tb_renderer_set_sky(box->renderer, &sky);
     }
-    demo_kit_shapes_draw(box, scene->shapes, frame);
+    tb_host_kit_shapes_draw(box, scene->shapes, frame);
 }
 
-void sky_destroy(demo_kit *box, void *state)
+void sky_destroy(tb_host_kit *box, void *state)
 {
     sky_scene *const scene = state;
 
@@ -134,7 +134,7 @@ void sky_destroy(demo_kit *box, void *state)
     tb_texture_destroy(box->renderer, scene->cube);
     if (scene->shapes != NULL)
     {
-        demo_kit_shapes_destroy(box, scene->shapes);
+        tb_host_kit_shapes_destroy(box, scene->shapes);
     }
     tb_free(scene);
 }
@@ -143,21 +143,9 @@ void sky_destroy(demo_kit *box, void *state)
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene sky_kit = {.create = sky_create,
-                                       .draw = sky_draw,
-                                       .destroy = sky_destroy,
-                                       .clear = {0.10f, 0.11f, 0.13f, 1}};
+static const tb_host_kit_scene sky_kit = {.create = sky_create,
+                                          .draw = sky_draw,
+                                          .destroy = sky_destroy,
+                                          .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-static bool sky_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &sky_kit, state);
-}
-
-const demo_scene demo_scene_sky = {.create = sky_demo_create,
-                                   .enter = demo_kit_enter,
-                                   .update = demo_kit_update,
-                                   .draw = demo_kit_draw,
-                                   .event = demo_kit_event,
-                                   .pause = demo_kit_pause,
-                                   .settings_changed = demo_kit_settings_changed,
-                                   .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_sky = {.kit = &sky_kit};
