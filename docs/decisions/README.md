@@ -27,5 +27,6 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0009](0009-features-and-shipped-shape.md) | The host has every feature; what a project ships, it declares |
 | [0010](0010-go-shaped-toolchain.md) | `badger` is a project manager shaped like the Go toolchain (its layout superseded by 0011) |
 | [0011](0011-tool-project-layout.md) | A tool project has one entry point, `lib/`, `internal/`, and tests beside the code |
+| [0012](0012-doc-comments.md) | Ruby is documented with plain doc comments, as Go is |
 | [0013](0013-one-form-formatter.md) | The Ruby formatter writes one form: it rewrites what it can and reports what it cannot |
 | [0015](0015-windows-coverage-on-demand.md) | Windows coverage runs when asked, not on every change |

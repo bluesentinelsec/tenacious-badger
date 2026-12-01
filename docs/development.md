@@ -61,6 +61,7 @@ The foundation layer so far, one public header per module under
 | `project_new.h` | [A new project](badger.md#badger-new): its values with their defaults and rules, and its files written at once |
 | `vcs.h` | [Version control](badger.md#version-control) through backends: git, run as a child process, and none |
 | `scene.h` | [Scenes at run time](data-model.md#scenes-at-run-time): a scene file made into a tree of actors with its instances and base, a stack of scenes, and a project's flow |
+| `doc.h` | [Documentation of a project's Ruby](doc.md): what it declares, each with its doc comment, looked up as go doc does and rendered for a terminal or as JSON |
 | `ruby_format.h` | [The Ruby formatter](ruby-format.md): Ruby in one fixed layout, keeping its program and its comments, with the style rules a layout cannot fix reported |
 | `bitmap.h` | [Bitmaps](media.md#bitmaps): pixels in memory to read, change, blit and scale, and the image files they load from, BMP for now |
 | `font.h` | [Fonts](fonts.md): TrueType fonts read from bytes: glyphs, outlines of lines and curves, advances, kerning, metrics, and names |
