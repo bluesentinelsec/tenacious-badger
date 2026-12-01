@@ -48,7 +48,7 @@ def path_to_burrow():
     card of the first row to Burrow's: down to the Games row, then along it
     to Burrow's card, the cards of a row being in the order of their
     titles."""
-    status, out, err = run('list')
+    status, out, err = run('demos')
     expect(status == 0, f'listing: status {status}', out + err)
     demos = []
     for line in out.splitlines():

@@ -41,6 +41,7 @@ The foundation layer so far, one public header per module under
 | `fs.h`, `file.h` | [Files and directories](files.md): `fs.h` is the module's header, and includes the native interface in `file.h` |
 | `log.h` | [Logging](logging.md) with replaceable sinks |
 | `cli.h` | [Command lines](command-line.md): options, arguments, subcommands, help, and errors |
+| `command.h` | [A program of commands](badger.md): `NAME <command> <arguments>...`, its commands in a registry, with help and the version built in |
 | `process.h` | [The process's command-line arguments](platforms.md#command-line-arguments), as UTF-8 on every platform |
 | `base64.h` | [Base64](codecs.md#base64): bytes as text and back, strictly |
 | `checksum.h` | [Checksums](codecs.md#checksums): CRC-32 and Adler-32 |

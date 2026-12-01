@@ -121,6 +121,8 @@ typedef struct tb_cli_outcome tb_cli_outcome;
  * | `number` | a finite decimal, as tb_decimal_parse() reads it | the value |
  * | `choice` | one of `choices` | its index in `choices` |
  * | `texts` | any text, each time it is given | appended, up to `capacity`, with `*count` |
+ * | `rest` | none: it ends the command line | every argument after it, word for word, with `*count`
+ * |
  *
  * A destination keeps its value when the entry is not given: that is its
  * default, which the help shows for text, integers, numbers and choices.
@@ -128,6 +130,13 @@ typedef struct tb_cli_outcome tb_cli_outcome;
  *
  * Only an argument with `texts` takes more than one argument: it takes all
  * that are left, and must be the command's last argument.
+ *
+ * **A terminator** (`rest`) is an option, by long name only, after which
+ * nothing is read as the command's own: every argument that follows is
+ * given to the program it runs, as gdb's `--args` gives them, flags and
+ * `--` included. `badger run --args a --verbose` gives `a` and `--verbose`.
+ * A command that runs a program declares one, `--args` by convention, so
+ * that every such command passes arguments the same way.
  */
 typedef struct tb_cli_option
 {
@@ -166,6 +175,11 @@ typedef struct tb_cli_option
     const char *environment;
     /** Optional key in the program's flat configuration file. */
     const char *config_key;
+    /** Destination of a terminator: set to the arguments after it, which stay
+     * the caller's, word for word; `count` receives how many, 0 when it is
+     * last. Only a long option may have it, and not from the environment or
+     * the configuration file. */
+    const char *const **rest;
 } tb_cli_option;
 
 /**
@@ -302,6 +316,21 @@ TB_API void tb_cli_write_usage(const tb_cli_outcome *outcome, tb_fmt_sink *sink,
  * written.
  */
 TB_API int tb_cli_finish(const tb_cli_outcome *outcome);
+
+/**
+ * @brief Write what a parse that did not succeed calls for, as
+ * tb_cli_finish() does, to sinks of the caller's: for a program whose output
+ * goes somewhere else, or a test that reads it.
+ * @param outcome A parse's outcome; required.
+ * @param output Receives the help or the version; required.
+ * @param output_context Passed to `output`.
+ * @param error Receives the usage and the error; required.
+ * @param error_context Passed to `error`.
+ * @return The status to exit with: `EXIT_SUCCESS` for TB_CLI_OK, help or the
+ * version, and #TB_CLI_EXIT_USAGE after an error.
+ */
+TB_API int tb_cli_finish_to(const tb_cli_outcome *outcome, tb_fmt_sink *output,
+                            void *output_context, tb_fmt_sink *error, void *error_context);
 
 /**
  * @brief Parse a command line and run the command it chooses.
