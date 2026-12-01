@@ -496,3 +496,15 @@ the tests a state defines. A tool's manifest is now checked as it is to
 run, and a project whose `type` is not `tool` is refused by `badger run`
 and `badger test`; `tb_project_type()` says it. See [the badger command
 line](badger.md#badger-test).
+
+A project's Ruby is documented as Go's is, and the runtime reads it:
+`badger/doc.h` parses a project with the engine's own parser into an index
+of its modules, classes, methods, constants, attributes, properties and
+signals, each with its doc comment, file and line, and whether it is
+exported. A doc comment is the plain `#` lines directly above a
+declaration, its first sentence the summary, with no tags (decision 0012).
+Names are looked up in go doc's forms (`Greeting`, `Cli::App`,
+`Greeting.greet`, `App#run`), case first and then without it, with the
+candidates of an ambiguous name; private methods and `internal/` show only
+when asked for. The index renders as go doc's text, wrapped to a width, or
+as JSON for a GUI. See [doc](doc.md); the `badger doc` command is to come.
