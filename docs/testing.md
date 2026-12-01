@@ -463,9 +463,18 @@ under the lock that the thread wrote it under.
 ## Coverage
 
 Every source under `src/` must have at least 80% of its lines of code run by
-the tests. CI measures it on each platform, so that each platform adapter is
-measured where it is compiled, and fails on any file under the bar. No list of
-files is kept: a new source is held to the bar from the change that adds it.
+the tests. CI measures it on Linux and macOS on every change, and fails on
+any file under the bar. No list of files is kept: a new source is held to the
+bar from the change that adds it.
+
+Windows coverage runs only when asked ([decision
+0015](decisions/0015-windows-coverage-on-demand.md)): the collector takes over
+an hour, so it is not part of CI. Run it locally (below), or start the
+`Windows coverage` workflow on a branch, as for a change to a Windows adapter:
+
+```sh
+gh workflow run windows-coverage.yml --ref <branch>
+```
 
 | Platform | Instrumented by | Read by |
 | --- | --- | --- |
