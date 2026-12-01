@@ -425,6 +425,16 @@ executable holds its `main` and the list of demos the build registered.
 `badger-sandbox` is retired: `badger --demo NAME --card` plays a demo by
 itself. See [the studio](demo.md).
 
+`badger` is a program of commands, `badger <command> <arguments>...`, as
+`go` and `cargo` are. `badger/command.h` holds a program's commands in a
+registry that accepts them at build time and while it runs, with `help` and
+`version` built in, an unknown command answered with the nearest, and Go's
+exit codes. `badger` with no command opens the studio, and its options keep
+working where they were; `badger studio` names it, `badger demos` lists the
+demos in place of `badger list`, and `--log-file` before any command sends
+that command's output to a file. `tb_cli_finish_to()` finishes a command
+line to the caller's own streams. See [the badger command line](badger.md).
+
 `badger/process.h` runs other programs and waits for them: `tb_process_run()`
 finds a program on `PATH`, never in the current directory, passes it a list
 of arguments that arrive exactly as given, never a string for a shell,
