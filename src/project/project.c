@@ -193,6 +193,18 @@ const char *tb_project_feature(const tb_project *project, size_t index)
     return tb_data_string(tb_data_at(tb_project_value(project, "features"), index), NULL);
 }
 
+size_t tb_project_feature_count(const tb_project *project)
+{
+    TB_ASSERT(project != NULL);
+    return tb_data_count(tb_project_value(project, "features"));
+}
+
+const char *tb_project_feature(const tb_project *project, size_t index)
+{
+    TB_ASSERT(project != NULL && index < tb_project_feature_count(project));
+    return tb_data_string(tb_data_at(tb_project_value(project, "features"), index), NULL);
+}
+
 const char *tb_project_start_scene(const tb_project *project)
 {
     const char *initial = NULL;
