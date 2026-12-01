@@ -152,6 +152,31 @@ TB_TEST(host_command_format, a_check_lists_what_is_not_formatted_and_changes_not
     format_project_remove(workspace);
 }
 
+TB_TEST(host_command_format, c_and_d_abbreviate_check_and_diff)
+{
+    char workspace[FORMAT_PATH_CAPACITY] = {0};
+    static const char *const check[] = {"-c"};
+    static const char *const diff[] = {"-d"};
+    static const char *const both[] = {"-cd"};
+    format_run run = {0};
+    format_project(workspace);
+
+    format_in(workspace, check, TB_TEST_COUNT_OF(check), &run);
+    TB_TEST_EXPECT_INT(run.status, ==, 1);
+    TB_TEST_EXPECT_STRING(run.output.text, ==, "area.rb\n");
+
+    format_in(workspace, diff, TB_TEST_COUNT_OF(diff), &run);
+    TB_TEST_EXPECT_INT(run.status, ==, 1);
+    TB_TEST_EXPECT(tb_str_starts_with(run.output.text, "--- a/area.rb\n"));
+
+    /* Grouped, as one-letter flags are: the name, then the diff. */
+    format_in(workspace, both, TB_TEST_COUNT_OF(both), &run);
+    TB_TEST_EXPECT_INT(run.status, ==, 1);
+    TB_TEST_EXPECT(tb_str_starts_with(run.output.text, "area.rb\n--- a/area.rb\n"));
+    TB_TEST_EXPECT(format_file_is(workspace, "area.rb", format_unformatted));
+    format_project_remove(workspace);
+}
+
 TB_TEST(host_command_format, by_default_it_formats_in_place_and_lists_what_it_changed)
 {
     char workspace[FORMAT_PATH_CAPACITY] = {0};
