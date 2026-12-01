@@ -254,6 +254,7 @@ The engine is a set of focused modules with explicit startup and shutdown order 
 | `script` | mruby, owned as engine code, and the engine's Ruby API defined over the C API |
 | `game` | The game loop: fixed ticks, frames, input contexts and the running scenes |
 | `gui`, `menus` | The retained GUI built on `ui`, and the shared menus (pause, options) |
+| `host` | The host the studio is built on: scenes registered with an application, a home screen of them, fades, the shell of pause, options, return home and exit, its command line, and the kit the developer demos draw with |
 
 `core` and the other platform-independent modules never include OS or graphics-API headers.
 
@@ -399,7 +400,7 @@ end
 
 ## The studio (`badger`) and its plugins
 
-The `badger` host application is the studio. It runs demos and tool plugins, and it will bootstrap, build, run, test and debug plugins (`badger new`, `badger run`, `badger test` and the like). `badger-demo` is its earlier name, which is being retired.
+The `badger` host application is the studio. It runs demos and tool plugins, and it will bootstrap, build, run, test and debug plugins (`badger new`, `badger run`, `badger test` and the like). Its logic is the runtime's `host` module (`badger/host.h`); the executable holds only its `main` and its list of demos.
 
 - **One plugin, one job, done very well.** Planned plugins include an image editor, an actor studio, a level designer and a GUI designer. Each is self-contained.
 - **Plugins talk only through files in agnostic formats**: images in PNG or BMP, sound in WAV, data in the engine's JSON formats (projects, scenes, actors, GUI layouts, input). The image editor writes bitmaps that any other plugin, or any game, reads.
@@ -687,6 +688,7 @@ Tests and agents may run on the author's real devices.
 | Registry | A table that accepts entries at build time and at run time, and can replace them |
 | Plugin | A self-contained tool of the studio, written in Ruby, that exchanges files with other tools |
 | Demo | A project the studio runs to prove one subsystem, with an automated test |
+| Host scene | What the host runs: a table of lifecycle functions registered with it (`tb_host_scene`), a demo today and a plugin later; not a scene of actors, though it may load one |
 
 ## Open Questions
 

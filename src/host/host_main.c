@@ -1,0 +1,402 @@
+/* A host application's main: the command line, the settings in their
+ * layers, and the run; or the list of its scenes. The command line's
+ * choices are kept in one structure for the call, which its option tables
+ * point into, so that nothing is left between calls. */
+#include "badger/host.h"
+
+#include "badger/assert.h"
+#include "badger/cli.h"
+#include "badger/crash.h"
+#include "badger/fmt.h"
+#include "badger/fs.h"
+#include "badger/memory.h"
+#include "badger/process.h"
+#include "badger/str.h"
+#include "badger/version.h"
+
+#include <inttypes.h>
+#include <stdlib.h>
+
+/* The most --set options one command line may give. */
+#define TB_HOST_MOST_VALUES 64
+
+/* Bytes enough for any int64_t in decimal. */
+#define TB_HOST_FRAMES_CAPACITY 24
+
+/* --ui-scale's bounds and default, in percent. */
+#define TB_HOST_UI_SCALE_LEAST 50
+#define TB_HOST_UI_SCALE_MOST 400
+#define TB_HOST_UI_SCALE_DEFAULT 100
+
+/* The host's defaults, over the engine's: screens designed at 1920 by 1080,
+ * expanded to fill any window, as Burrow's are. */
+static const char tb_host_defaults[] = "engine.tick_rate = 60\n"
+                                       "display.design_width = 1920\n"
+                                       "display.design_height = 1080\n"
+                                       "display.stretch_aspect = expand\n"
+                                       "display.stretch_scale_mode = fractional\n"
+                                       "display.bar_color = \"#000000\"\n";
+
+/* What a card's capture runs with, over the defaults and in place of the
+ * player's file: a small window of the cards' shape, drawn as fast as it
+ * can, never paused, and quitting without asking; and shaders compiled at
+ * run time, as a developer build does, for the scenes that compile their
+ * own, which a release build does not otherwise. The command line's --set
+ * comes after. */
+static const char tb_host_card_settings[] = "display.window_mode = windowed\n"
+                                            "display.window_width = 640\n"
+                                            "display.window_height = 360\n"
+                                            "display.vsync = off\n"
+                                            "display.frame_limit = 0\n"
+                                            "display.background_frame_limit = 0\n"
+                                            "gameplay.pause_when_unfocused = false\n"
+                                            "developer.quit_without_asking = true\n"
+                                            "shaders.runtime_compile = true\n";
+
+/* The command line's choices, and the program they are for. */
+typedef struct tb_host_cli
+{
+    const tb_host_program *program;
+    const char *values[TB_HOST_MOST_VALUES];
+    size_t value_count;
+    const char *renderer_name;
+    int64_t frames;
+    const char *start;
+    const char *navigation;
+    const char *capture;
+    const char *settings_file;
+    const char *log_file;
+    bool software;
+    bool validation;
+    bool inspector;
+    bool cpu_skinning;
+    int64_t ui_scale;
+    bool no_audio;
+    bool trace;
+    bool card;
+} tb_host_cli;
+
+/* Where a layer of settings came from, for its problems. */
+typedef struct tb_host_cli_source
+{
+    const char *program;
+    const char *source;
+} tb_host_cli_source;
+
+static void tb_host_cli_report(void *context, const tb_settings_problem *problem)
+{
+    const tb_host_cli_source *const source = context;
+
+    (void)tb_fmt_print_error("%s: %s: %s\n", source->program, source->source, problem->message);
+}
+
+static int tb_host_cli_set(const tb_host_cli *cli, tb_settings *settings, const char *name,
+                           const char *value, const char *given)
+{
+    const tb_setting_result result =
+        tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE, name, value);
+
+    if (result != TB_SETTING_OK)
+    {
+        (void)tb_fmt_print_error("%s: error: %s: %s\n", cli->program->name, given,
+                                 tb_setting_result_name(result));
+        return TB_CLI_EXIT_USAGE;
+    }
+    return EXIT_SUCCESS;
+}
+
+/* Each NAME=VALUE of the command line, then --renderer and --frames. */
+static int tb_host_cli_apply(const tb_host_cli *cli, tb_settings *settings)
+{
+    int status = EXIT_SUCCESS;
+
+    for (size_t index = 0; index < cli->value_count && status == EXIT_SUCCESS; index++)
+    {
+        const char *const assignment = cli->values[index];
+        const size_t equals = tb_str_find_char(assignment, 0, TB_STR_END, '=');
+        if (equals == TB_STR_NOT_FOUND)
+        {
+            (void)tb_fmt_print_error("%s: error: --set %s: expected NAME=VALUE\n",
+                                     cli->program->name, assignment);
+            return TB_CLI_EXIT_USAGE;
+        }
+        char *const name = tb_str_sub(NULL, assignment, 0, equals);
+        status = tb_host_cli_set(cli, settings, name, assignment + equals + 1, assignment);
+        tb_str_free(NULL, name);
+    }
+    if (status == EXIT_SUCCESS && cli->renderer_name != NULL)
+    {
+        status =
+            tb_host_cli_set(cli, settings, "graphics.renderer", cli->renderer_name, "--renderer");
+    }
+    if (status == EXIT_SUCCESS && cli->frames > 0)
+    {
+        char value[TB_HOST_FRAMES_CAPACITY] = {0};
+        (void)tb_fmt_buffer(value, sizeof(value), "%" PRId64, cli->frames);
+        status = tb_host_cli_set(cli, settings, "developer.frame_count", value, "--frames");
+    }
+    return status;
+}
+
+/* The player's file: the one the command line names, or the usual one;
+ * read when it is there. */
+static char *tb_host_cli_load_player_file(const tb_host_cli *cli, tb_settings *settings)
+{
+    char *path = NULL;
+
+    if (cli->settings_file != NULL)
+    {
+        path = tb_str_dup(NULL, cli->settings_file);
+    }
+    else if (tb_settings_player_file_path(cli->program->name, NULL, &path) != TB_FS_OK)
+    {
+        /* coverage-off: only a system without a configuration directory fails */
+        (void)tb_fmt_print_error("%s: no place for the settings file; not saving\n",
+                                 cli->program->name);
+        return NULL;
+        /* coverage-on */
+    }
+    tb_host_cli_source source = {cli->program->name, path};
+    const tb_fs_result result = tb_settings_load_file(settings, TB_SETTING_LAYER_PLAYER_FILE,
+                                                      (tb_path_view){path, tb_str_length(path)},
+                                                      tb_host_cli_report, &source);
+    if (result != TB_FS_OK && result != TB_FS_NOT_FOUND)
+    {
+        (void)tb_fmt_print_error("%s: %s could not be read: %s; starting from the defaults\n",
+                                 cli->program->name, path, tb_fs_result_name(result));
+    }
+    return path;
+}
+
+/* The settings in their layers: the engine's and the host's, the host's
+ * defaults, then the player's file or a card's settings in its place, then
+ * the command line. */
+static int tb_host_cli_settings(const tb_host_cli *cli, tb_settings *settings,
+                                tb_engine_settings *engine, tb_host_settings *host,
+                                char **player_path)
+{
+    tb_host_cli_source defaults = {cli->program->name, "the defaults"};
+    tb_host_cli_source card = {cli->program->name, "the card's settings"};
+
+    tb_engine_settings_add(
+        settings, &(tb_engine_settings_options){.developer = cli->program->developer}, engine);
+    tb_host_settings_add(settings, host);
+    (void)tb_settings_load_text(settings, TB_SETTING_LAYER_DEFAULT_FILE, tb_host_defaults,
+                                sizeof(tb_host_defaults) - 1, tb_host_cli_report, &defaults);
+    if (cli->card)
+    {
+        (void)tb_settings_load_text(settings, TB_SETTING_LAYER_PLAYER_FILE, tb_host_card_settings,
+                                    sizeof(tb_host_card_settings) - 1, tb_host_cli_report, &card);
+    }
+    else
+    {
+        *player_path = tb_host_cli_load_player_file(cli, settings);
+    }
+    const int status = tb_host_cli_apply(cli, settings);
+    if (status == EXIT_SUCCESS && cli->card && cli->start == NULL)
+    {
+        (void)tb_fmt_print_error("%s: error: --card needs --demo\n", cli->program->name);
+        return TB_CLI_EXIT_USAGE;
+    }
+    return status;
+}
+
+static int tb_host_cli_run(const tb_cli_outcome *outcome, void *context)
+{
+    const tb_host_cli *const cli = context;
+    const tb_host_program *const program = cli->program;
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+    tb_host_settings host = {0};
+    char *player_path = NULL;
+
+    (void)outcome;
+    int status = tb_host_cli_settings(cli, settings, &engine, &host, &player_path);
+    if (status == EXIT_SUCCESS)
+    {
+        const tb_host_options options = {.name = program->name,
+                                         .settings = settings,
+                                         .engine = &engine,
+                                         .host = &host,
+                                         .player_path = player_path,
+                                         .entries = program->entries,
+                                         .entry_count = program->entry_count,
+                                         .categories = program->categories,
+                                         .category_count = program->category_count,
+                                         .content_directory = program->content_directory,
+                                         .source_content = program->source_content,
+                                         .source_content_count = program->source_content_count,
+                                         .start = cli->start,
+                                         .direct = cli->card,
+                                         .fixed_clock = cli->card,
+                                         .navigate = cli->navigation,
+                                         .capture = cli->capture,
+                                         .developer = program->developer,
+                                         .software = cli->software,
+                                         .validation = cli->validation,
+                                         .audio = !cli->no_audio && !cli->card,
+                                         .trace = cli->trace || cli->navigation != NULL,
+                                         .launch = {.ui_scale = (float)cli->ui_scale / 100.0f,
+                                                    .inspector = cli->inspector,
+                                                    .cpu_skinning = cli->cpu_skinning,
+                                                    .card = cli->card}};
+        status = tb_host_run(&options);
+    }
+    tb_str_free(NULL, player_path);
+    tb_settings_destroy(settings);
+    if (!tb_fmt_flush())
+    {
+        return EXIT_FAILURE;
+    }
+    return status;
+}
+
+/* `NAME list`: every scene registered. */
+static int tb_host_cli_list(const tb_cli_outcome *outcome, void *context)
+{
+    const tb_host_cli *const cli = context;
+
+    (void)outcome;
+    for (size_t index = 0; index < cli->program->entry_count; index++)
+    {
+        const tb_host_entry *const entry = &cli->program->entries[index];
+        (void)tb_fmt_print("%-20s %-28s %s\n", entry->name, entry->category, entry->title);
+    }
+    return tb_fmt_flush() ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+/* Read the command line, send the output where --log-file says before
+ * anything is written, then run the command chosen. */
+static int tb_host_cli_parse_and_run(tb_host_cli *cli, const tb_arguments *arguments)
+{
+    const tb_cli_option options[] = {
+        {.long_name = "demo",
+         .name = "NAME",
+         .text = &cli->start,
+         .help = "Play this demo at once, from the home screen; the list command names them."},
+        {.long_name = "set",
+         .name = "NAME=VALUE",
+         .texts = cli->values,
+         .capacity = TB_HOST_MOST_VALUES,
+         .count = &cli->value_count,
+         .help = "Give a setting a value for this session; may be given more than once."},
+        {.long_name = "renderer",
+         .name = "NAME",
+         .text = &cli->renderer_name,
+         .help = "The graphics API to draw through: auto, d3d12, d3d11, vulkan, opengl, metal, "
+                 "software, or null; the same as --set graphics.renderer=NAME."},
+        {.long_name = "frames",
+         .name = "COUNT",
+         .integer = &cli->frames,
+         .minimum = 1,
+         .maximum = INT64_MAX,
+         .help = "Stop after this many frames, as tests do; the same as --set "
+                 "developer.frame_count=COUNT."},
+        {.long_name = "navigate",
+         .name = "ACTIONS",
+         .text = &cli->navigation,
+         .help = "Give the host these actions, one a frame while nothing fades, as tests do: up, "
+                 "down, left, right, accept, back, next, previous, tab_next, tab_previous, menu, "
+                 "or wait, joined by commas; each screen and scene is then written out."},
+        {.long_name = "capture",
+         .name = "FILE",
+         .text = &cli->capture,
+         .help = "With --frames, save the last frame as this file: BMP when it ends in .bmp, PNG "
+                 "otherwise."},
+        {.long_name = "card",
+         .flag = &cli->card,
+         .help = "Capture the card of the demo --demo names, as the build does: the demo by "
+                 "itself, with no home screen, fades or overlays, in a small window, one tick a "
+                 "frame, so that with --frames and --capture each run saves the same picture."},
+        {.long_name = "trace",
+         .flag = &cli->trace,
+         .help = "Write each screen shown and each choice to standard output."},
+        {.long_name = "no-audio",
+         .flag = &cli->no_audio,
+         .help = "Open no audio device: the demos' sounds play to nothing."},
+        {.long_name = "settings-file",
+         .name = "FILE",
+         .text = &cli->settings_file,
+         .help = "Use this settings file in place of the player's usual one."},
+        {.long_name = "software",
+         .flag = &cli->software,
+         .help = "Request a software graphics adapter, including when switching renderers."},
+        {.long_name = "validation",
+         .flag = &cli->validation,
+         .help = "Turn on the graphics API's validation, such as the D3D12 debug layer."},
+        {.long_name = "inspector",
+         .flag = &cli->inspector,
+         .help = "Start the demos that have an inspector with it shown: every setting, and the "
+                 "frame's statistics. F1 or the backquote shows and hides it."},
+        {.long_name = "cpu-skinning",
+         .flag = &cli->cpu_skinning,
+         .help = "Skin meshes on the CPU, as a device that cannot skin on the GPU does."},
+        {.long_name = "ui-scale",
+         .name = "PERCENT",
+         .integer = &cli->ui_scale,
+         .minimum = TB_HOST_UI_SCALE_LEAST,
+         .maximum = TB_HOST_UI_SCALE_MOST,
+         .help = "Draw the demos' own interfaces at this share of the display's scale: 150 is "
+                 "half as large again. The default is 100."},
+        {.long_name = "log-file",
+         .name = "FILE",
+         .text = &cli->log_file,
+         .help = "Write the log and all other output to this file, made or emptied, in place of "
+                 "standard output and standard error, which nothing reads under Proton."},
+    };
+    const tb_cli_command commands[] = {
+        {.name = "list",
+         .summary = "List the demos, with their categories.",
+         .run = tb_host_cli_list},
+    };
+    const tb_cli_command command = {
+        .name = cli->program->name,
+        .version = TB_VERSION_STRING,
+        .description = cli->program->description,
+        .options = options,
+        .option_count = TB_CLI_COUNT_OF(options),
+        .commands = commands,
+        .command_count = TB_CLI_COUNT_OF(commands),
+        .command_optional = true,
+        .run = tb_host_cli_run,
+    };
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+
+    if (tb_cli_parse(&command, arguments->count, arguments->values, &outcome) != TB_CLI_OK)
+    {
+        return tb_cli_finish(&outcome);
+    }
+    if (cli->log_file != NULL && !tb_process_write_output_to(cli->log_file))
+    {
+        (void)tb_fmt_print_error("%s: error: --log-file %s: the file could not be made\n",
+                                 cli->program->name, cli->log_file);
+        return EXIT_FAILURE;
+    }
+    TB_ASSERT(outcome.command != NULL && outcome.command->run != NULL);
+    return outcome.command->run(&outcome, cli);
+}
+
+int tb_host_main(const tb_host_program *program, int count, char **values)
+{
+    tb_arguments arguments = TB_ARGUMENTS_INIT;
+    tb_host_cli *const cli = tb_calloc(1, sizeof(*cli));
+    int status = EXIT_FAILURE;
+
+    TB_ASSERT(program->name != NULL && program->content_directory != NULL);
+    tb_crash_catch();
+    (void)tb_crash_write_dumps(NULL);
+    cli->program = program;
+    cli->ui_scale = TB_HOST_UI_SCALE_DEFAULT;
+    /* coverage-off: only a system out of memory cannot give them */
+    if (!tb_process_get_arguments(count, values, &arguments))
+    {
+        (void)tb_fmt_print_error("%s: the command line could not be read\n", program->name);
+        tb_free(cli);
+        return EXIT_FAILURE;
+    }
+    /* coverage-on */
+    status = tb_host_cli_parse_and_run(cli, &arguments);
+    tb_process_release_arguments(&arguments);
+    tb_free(cli);
+    return status;
+}

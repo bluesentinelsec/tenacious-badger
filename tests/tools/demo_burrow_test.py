@@ -1,6 +1,6 @@
-"""Play Burrow through badger-demo's scene interface, by navigation alone.
+"""Play Burrow through badger's scene interface, by navigation alone.
 
-    python demo_burrow_test.py <badger-demo executable>
+    python demo_burrow_test.py <badger executable>
 
 Burrow's game, from the burrow_game library, is a demo of the host: the
 host's shell replaces Burrow's own menus. The test starts it at once with
@@ -86,18 +86,18 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-burrow-') as temporary:
            out + err)
     once = ['create', 'enter', 'pause', 'resume', 'pause', 'leave', 'destroy']
     again = ['create', 'enter', 'pause', 'leave', 'destroy']
-    scenes = lines(out, 'badger-demo: scene burrow: ')
+    scenes = lines(out, 'badger: scene burrow: ')
     expect(scenes == once + again,
            'Burrow is made, entered, paused, resumed, left and destroyed, then again', out)
-    said = lines(out, 'badger-demo: burrow: ')
+    said = lines(out, 'badger: burrow: ')
     playing = [line for line in said if line.startswith('playing; the mouse is ')]
     paused = [line for line in said if line.startswith('paused; ')]
     expect(len(playing) == 3, 'Burrow takes the mouse as it enters and resumes', out)
     expect(paused == ['paused; the mouse is free'] * 3, 'Burrow lets the mouse go on each pause',
            out)
-    shell = lines(out, 'badger-demo: shell: ')
+    shell = lines(out, 'badger: shell: ')
     expect('screen options' in shell, "the host's options showed over Burrow", out)
     expect(shell.count('return home') == 1 and 'exit confirmed' in shell,
            'Burrow returned home once, then the host exited', out)
-    phases = lines(out, 'badger-demo: phase ')
+    phases = lines(out, 'badger: phase ')
     expect(phases[-1:] == ['exited'], 'the host faded out, then exited', out)

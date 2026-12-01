@@ -269,9 +269,9 @@ tb_renderer_force_cpu_skinning(renderer, true);   /* the CPU from the next frame
 Which path skins is a capability, never a failure: the renderer logs it
 when it is made, and again whenever it changes, and
 `tb_renderer_skinning_info()` reports it with the reason, for an options
-screen or [the sandbox's inspector](sandbox.md#the-inspector).
+screen or [the developer demos' inspector](demo.md#the-inspector).
 `tb_renderer_force_cpu_skinning()` takes the CPU path where the GPU's is
-there, from the next frame on, so that tests and the sandbox compare the
+there, from the next frame on, so that tests and the developer demos compare the
 two on the same machine.
 
 `tb_skin_vertices()` stands on its own: it reads a range of bound vertices

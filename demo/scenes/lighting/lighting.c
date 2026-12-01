@@ -4,7 +4,7 @@
  * point lights that circle them and a spot light that sweeps across them,
  * under a procedural sky or the plain ambient light; a window turns each on
  * and off. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -57,7 +57,8 @@ typedef struct lighting_scene
 static const tb_vec3 lighting_point_colors[LIGHTING_POINTS] = {
     {1.0f, 0.35f, 0.25f}, {0.3f, 1.0f, 0.4f}, {0.3f, 0.5f, 1.0f}};
 
-static tb_material *lighting_material(demo_kit *box, tb_vec4 color, float roughness, float metallic)
+static tb_material *lighting_material(tb_host_kit *box, tb_vec4 color, float roughness,
+                                      float metallic)
 {
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
@@ -67,13 +68,13 @@ static tb_material *lighting_material(demo_kit *box, tb_vec4 color, float roughn
     return tb_material_create(box->renderer, &desc);
 }
 
-static void lighting_open_ui(lighting_scene *scene, demo_kit *box)
+static void lighting_open_ui(lighting_scene *scene, tb_host_kit *box)
 {
     tb_ui_theme theme = tb_ui_theme_dark();
 
     if (!tb_ui_fonts_open(box->catalog, NULL, &scene->fonts))
     {
-        (void)tb_fmt_print("badger-demo: lighting: this build of the engine carries no UI "
+        (void)tb_fmt_print("badger: lighting: this build of the engine carries no UI "
                            "font; the switches are not drawn\n");
         return;
     }
@@ -81,7 +82,7 @@ static void lighting_open_ui(lighting_scene *scene, demo_kit *box)
     scene->ui = tb_ui_create(&(tb_ui_options){.theme = &theme});
 }
 
-static bool lighting_create(demo_kit *box, void **state)
+static bool lighting_create(tb_host_kit *box, void **state)
 {
     lighting_scene *const scene = tb_calloc(1, sizeof(*scene));
     uint8_t *const pixels = tb_malloc((size_t)LIGHTING_TEXTURE * LIGHTING_TEXTURE * 4u);
@@ -128,7 +129,7 @@ static bool lighting_create(demo_kit *box, void **state)
     return true;
 }
 
-static void lighting_destroy(demo_kit *box, void *state)
+static void lighting_destroy(tb_host_kit *box, void *state)
 {
     lighting_scene *const scene = state;
 
@@ -164,7 +165,7 @@ static void lighting_destroy(demo_kit *box, void *state)
     tb_free(scene);
 }
 
-static bool lighting_event(demo_kit *box, void *state, const tb_window_event *event)
+static bool lighting_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
     lighting_scene *const scene = state;
 
@@ -188,7 +189,7 @@ static bool lighting_event(demo_kit *box, void *state, const tb_window_event *ev
 
 /* Add a light when its switch is on and it is not in the scene, change it
  * when both, and take it out when its switch is off. */
-static void lighting_keep(demo_kit *box, tb_light_id *id, bool on, const tb_light *light)
+static void lighting_keep(tb_host_kit *box, tb_light_id *id, bool on, const tb_light *light)
 {
     if (!on)
     {
@@ -204,7 +205,7 @@ static void lighting_keep(demo_kit *box, tb_light_id *id, bool on, const tb_ligh
 
 /* The lights where the clock puts them: the point lights circle the
  * spheres at their own heights, and the spot sweeps across them. */
-static void lighting_place(demo_kit *box, lighting_scene *scene)
+static void lighting_place(tb_host_kit *box, lighting_scene *scene)
 {
     const tb_sky sky = TB_SKY_PROCEDURAL_INIT;
     const float t = (float)scene->clock;
@@ -274,7 +275,7 @@ static void lighting_window(lighting_scene *scene)
     tb_ui_end_window(ui);
 }
 
-static void lighting_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void lighting_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     lighting_scene *const scene = state;
     uint32_t width = 0;
@@ -329,22 +330,10 @@ static void lighting_draw(demo_kit *box, void *state, const demo_kit_frame *fram
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene lighting_kit = {.create = lighting_create,
-                                            .draw = lighting_draw,
-                                            .destroy = lighting_destroy,
-                                            .event = lighting_event,
-                                            .clear = {0.10f, 0.11f, 0.13f, 1}};
+static const tb_host_kit_scene lighting_kit = {.create = lighting_create,
+                                               .draw = lighting_draw,
+                                               .destroy = lighting_destroy,
+                                               .event = lighting_event,
+                                               .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-static bool lighting_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &lighting_kit, state);
-}
-
-const demo_scene demo_scene_lighting = {.create = lighting_demo_create,
-                                        .enter = demo_kit_enter,
-                                        .update = demo_kit_update,
-                                        .draw = demo_kit_draw,
-                                        .event = demo_kit_event,
-                                        .pause = demo_kit_pause,
-                                        .settings_changed = demo_kit_settings_changed,
-                                        .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_lighting = {.kit = &lighting_kit};

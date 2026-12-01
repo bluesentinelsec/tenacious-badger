@@ -280,7 +280,7 @@ keeps each group as they chose it.
 | `audio.voice_volume` | number, 0 to 1 | `1.0` | [audio mixer](audio.md#mixing-sound-effects-and-music) |
 | `audio.interface_volume` | number, 0 to 1 | `1.0` | [audio mixer](audio.md#mixing-sound-effects-and-music) |
 | `audio.mute_when_unfocused` | boolean | `false` | the mixer when its caller reports window focus |
-| `audio.output_device` | text | `""`, the system's | the audio sandbox when opening its device |
+| `audio.output_device` | text | `""`, the system's | the studio's mixer when opening its device |
 | `audio.speaker_mode` | `automatic`, `stereo`, `headphones`, `surround_5_1`, `surround_7_1` | `automatic` | the mixer, to come |
 | `audio.dynamic_range` | `wide`, `standard`, `night` | `standard` | the mixer, to come |
 

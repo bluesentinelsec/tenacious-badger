@@ -3,7 +3,7 @@
  * load, a slice a frame behind the black, to show a load's progress; it
  * fades out when the scene pauses and back in when it resumes, and stops
  * when the scene is left. */
-#include "demo.h"
+#include "badger/host.h"
 
 #include "badger/canvas.h"
 #include "badger/math.h"
@@ -44,7 +44,7 @@ typedef struct chord_scene
     tb_mixer *mixer;
 } chord_scene;
 
-static bool chord_create(demo_context *context, void **state)
+static bool chord_create(tb_host_context *context, void **state)
 {
     chord_scene *const scene = tb_calloc(1, sizeof(*scene));
     const tb_sound_spec spec = {
@@ -53,14 +53,14 @@ static bool chord_create(demo_context *context, void **state)
     *state = scene;
     if (tb_sound_create(&spec, CHORD_FRAMES, NULL, &scene->sound) != TB_SOUND_OK)
     {
-        demo_log(context, "the chord could not be made");
+        tb_host_context_log(context, "the chord could not be made");
         return false;
     }
     return true;
 }
 
 /* One slice of the chord a frame; then a clip of it for the mixer. */
-static demo_load chord_load(demo_context *context, void *state, float *progress)
+static tb_host_load chord_load(tb_host_context *context, void *state, float *progress)
 {
     chord_scene *const scene = state;
     const size_t slice = CHORD_FRAMES / CHORD_SLICES;
@@ -81,17 +81,17 @@ static demo_load chord_load(demo_context *context, void *state, float *progress)
     *progress = (float)scene->made / (float)CHORD_FRAMES;
     if (scene->made < CHORD_FRAMES)
     {
-        return DEMO_LOAD_MORE;
+        return TB_HOST_LOAD_MORE;
     }
-    scene->mixer = demo_mixer(context);
+    scene->mixer = tb_host_context_mixer(context);
     if (tb_mixer_prepare_clip(scene->mixer, scene->sound, &scene->clip) != TB_SOUND_OK)
     {
-        return DEMO_LOAD_FAILED;
+        return TB_HOST_LOAD_FAILED;
     }
-    return DEMO_LOAD_DONE;
+    return TB_HOST_LOAD_DONE;
 }
 
-static void chord_enter(demo_context *context, void *state)
+static void chord_enter(tb_host_context *context, void *state)
 {
     chord_scene *const scene = state;
     tb_mixer_play_desc play = TB_MIXER_PLAY_INIT;
@@ -99,10 +99,10 @@ static void chord_enter(demo_context *context, void *state)
     play.bus = TB_MIXER_MUSIC;
     play.loop = true;
     scene->voice = tb_mixer_play(scene->mixer, scene->clip, &play);
-    demo_set_clear(context, (tb_vec4){0.05f, 0.03f, 0.07f, 1.0f});
+    tb_host_context_set_clear(context, (tb_vec4){0.05f, 0.03f, 0.07f, 1.0f});
 }
 
-static void chord_pause(demo_context *context, void *state)
+static void chord_pause(tb_host_context *context, void *state)
 {
     chord_scene *const scene = state;
 
@@ -110,7 +110,7 @@ static void chord_pause(demo_context *context, void *state)
     (void)tb_mixer_fade(scene->mixer, scene->voice, 0.0f, CHORD_FADE_FRAMES);
 }
 
-static void chord_resume(demo_context *context, void *state)
+static void chord_resume(tb_host_context *context, void *state)
 {
     chord_scene *const scene = state;
 
@@ -118,10 +118,10 @@ static void chord_resume(demo_context *context, void *state)
     (void)tb_mixer_fade(scene->mixer, scene->voice, 1.0f, CHORD_FADE_FRAMES);
 }
 
-static void chord_draw(demo_context *context, void *state, const demo_time *time)
+static void chord_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
     (void)state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     const tb_canvas_view view = tb_canvas_view_viewport(&viewport);
     const tb_vec2 middle = tb_viewport_design_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
@@ -141,7 +141,7 @@ static void chord_draw(demo_context *context, void *state, const demo_time *time
     }
 }
 
-static void chord_leave(demo_context *context, void *state)
+static void chord_leave(tb_host_context *context, void *state)
 {
     chord_scene *const scene = state;
 
@@ -149,7 +149,7 @@ static void chord_leave(demo_context *context, void *state)
     (void)tb_mixer_stop(scene->mixer, scene->voice, CHORD_FADE_FRAMES);
 }
 
-static void chord_destroy(demo_context *context, void *state)
+static void chord_destroy(tb_host_context *context, void *state)
 {
     chord_scene *const scene = state;
 
@@ -157,16 +157,16 @@ static void chord_destroy(demo_context *context, void *state)
     {
         return;
     }
-    demo_release_clip(context, scene->clip);
+    tb_host_context_release_clip(context, scene->clip);
     tb_sound_destroy(scene->sound);
     tb_free(scene);
 }
 
-const demo_scene demo_scene_quiet_chord = {.create = chord_create,
-                                           .load = chord_load,
-                                           .enter = chord_enter,
-                                           .pause = chord_pause,
-                                           .resume = chord_resume,
-                                           .draw = chord_draw,
-                                           .leave = chord_leave,
-                                           .destroy = chord_destroy};
+const tb_host_scene demo_scene_quiet_chord = {.create = chord_create,
+                                              .load = chord_load,
+                                              .enter = chord_enter,
+                                              .pause = chord_pause,
+                                              .resume = chord_resume,
+                                              .draw = chord_draw,
+                                              .leave = chord_leave,
+                                              .destroy = chord_destroy};

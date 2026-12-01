@@ -1,8 +1,8 @@
 """Capture a demo's card twice, as the build does, and check that both are the same.
 
-    python demo_card_test.py <badger-demo executable> [badger-demo options...]
+    python demo_card_test.py <badger executable> [badger options...]
 
-badger-demo --card plays the demo by itself, one tick a frame, with no home
+badger --card plays the demo by itself, one tick a frame, with no home
 screen, fades or overlays, so that the frame --frames ends on shows the
 demo at the same simulated time on every run, whatever the machine's speed.
 The two captures must be PNG files of the same bytes, and a third, later,

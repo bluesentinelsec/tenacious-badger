@@ -4,7 +4,7 @@
  * triggers make, both as tb_gamepad_virtual_buttons() makes them and as the
  * input module's keys. R rumbles every pad for a quarter of a second, as
  * strongly as `controls.gamepad.vibration` allows. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -52,11 +52,11 @@ typedef struct gamepad_scene
     char status[TB_GAMEPAD_MESSAGE_CAPACITY + 32];
 } gamepad_scene;
 
-static bool gamepad_scene_create(demo_kit *box, void **state)
+static bool gamepad_scene_create(tb_host_kit *box, void **state)
 {
     gamepad_scene *const scene = tb_calloc(1, sizeof(*scene));
     tb_gamepad_error error = TB_GAMEPAD_ERROR_INIT;
-    const bool made = demo_kit_shapes_create(box, &scene->shapes);
+    const bool made = tb_host_kit_shapes_create(box, &scene->shapes);
 
     *state = scene;
     scene->input = tb_input_create(&(tb_input_options){.player_count = TB_GAMEPAD_SLOT_COUNT});
@@ -67,12 +67,12 @@ static bool gamepad_scene_create(demo_kit *box, void **state)
     if (tb_gamepad_system_open(&scene->gamepads, &error) != TB_GAMEPAD_OK)
     {
         (void)tb_fmt_buffer(scene->status, sizeof(scene->status), "no gamepads: %s", error.message);
-        (void)tb_fmt_print("badger-demo: gamepad: %s\n", scene->status);
+        (void)tb_fmt_print("badger: gamepad: %s\n", scene->status);
     }
     return made;
 }
 
-static bool gamepad_scene_event(demo_kit *box, void *state, const tb_window_event *event)
+static bool gamepad_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
     gamepad_scene *const scene = state;
 
@@ -93,11 +93,11 @@ static bool gamepad_scene_event(demo_kit *box, void *state, const tb_window_even
     return false;
 }
 
-static float gamepad_line(demo_kit *box, const char *text, float y, tb_vec4 color)
+static float gamepad_line(tb_host_kit *box, const char *text, float y, tb_vec4 color)
 {
-    tb_canvas_draw_text(box->renderer, box->fonts[DEMO_KIT_FONT_MONOSPACE], tb_text_from_cstr(text),
-                        box->specs[DEMO_KIT_FONT_MONOSPACE].size, (tb_vec2){GAMEPAD_MARGIN, y},
-                        color, NULL);
+    tb_canvas_draw_text(box->renderer, box->fonts[TB_HOST_KIT_FONT_MONOSPACE],
+                        tb_text_from_cstr(text), box->specs[TB_HOST_KIT_FONT_MONOSPACE].size,
+                        (tb_vec2){GAMEPAD_MARGIN, y}, color, NULL);
     return y + GAMEPAD_LINE;
 }
 
@@ -113,7 +113,7 @@ static void gamepad_append(char *line, size_t capacity, const char *text)
 }
 
 /* Read every pad, give each to its player, and rumble when R was pressed. */
-static void gamepad_update(demo_kit *box, gamepad_scene *scene, double seconds)
+static void gamepad_update(tb_host_kit *box, gamepad_scene *scene, double seconds)
 {
     tb_gamepad_event event = {0};
     size_t rumbled = 0;
@@ -123,7 +123,7 @@ static void gamepad_update(demo_kit *box, gamepad_scene *scene, double seconds)
     tb_gamepad_system_poll(scene->gamepads);
     while (tb_gamepad_system_next_event(scene->gamepads, &event))
     {
-        (void)tb_fmt_print("badger-demo: gamepad: slot %zu %s\n", event.slot,
+        (void)tb_fmt_print("badger: gamepad: slot %zu %s\n", event.slot,
                            event.type == TB_GAMEPAD_EVENT_CONNECTED ? "connected" : "disconnected");
     }
     for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
@@ -153,7 +153,7 @@ static void gamepad_update(demo_kit *box, gamepad_scene *scene, double seconds)
 
 /* A pad's lines: what it is, its buttons, its axes, and its virtual
  * buttons as the helper and as the input module's keys see them. */
-static float gamepad_pad_lines(demo_kit *box, const gamepad_scene *scene, size_t slot, float y)
+static float gamepad_pad_lines(tb_host_kit *box, const gamepad_scene *scene, size_t slot, float y)
 {
     const tb_vec4 plain = {0.9f, 0.9f, 0.9f, 1};
     const tb_vec4 lit = {1.0f, 0.85f, 0.4f, 1};
@@ -208,7 +208,7 @@ static float gamepad_pad_lines(demo_kit *box, const gamepad_scene *scene, size_t
     return gamepad_line(box, line, y, scene->virtual_buttons[slot] != 0 ? lit : plain);
 }
 
-static void gamepad_scene_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void gamepad_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     gamepad_scene *const scene = state;
     const tb_canvas_view view = tb_canvas_view_logical(box->renderer);
@@ -226,8 +226,8 @@ static void gamepad_scene_draw(demo_kit *box, void *state, const demo_kit_frame 
             connected += pad.connected ? 1u : 0u;
         }
     }
-    demo_kit_shapes_draw(box, scene->shapes, frame);
-    if (box->fonts[DEMO_KIT_FONT_MONOSPACE] == NULL)
+    tb_host_kit_shapes_draw(box, scene->shapes, frame);
+    if (box->fonts[TB_HOST_KIT_FONT_MONOSPACE] == NULL)
     {
         return;
     }
@@ -255,7 +255,7 @@ static void gamepad_scene_draw(demo_kit *box, void *state, const demo_kit_frame 
     }
 }
 
-static void gamepad_scene_destroy(demo_kit *box, void *state)
+static void gamepad_scene_destroy(tb_host_kit *box, void *state)
 {
     gamepad_scene *const scene = state;
 
@@ -263,7 +263,7 @@ static void gamepad_scene_destroy(demo_kit *box, void *state)
     {
         return;
     }
-    demo_kit_shapes_destroy(box, scene->shapes);
+    tb_host_kit_shapes_destroy(box, scene->shapes);
     tb_gamepad_system_close(scene->gamepads);
     tb_input_destroy(scene->input);
     tb_free(scene);
@@ -273,22 +273,10 @@ static void gamepad_scene_destroy(demo_kit *box, void *state)
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene gamepad_kit = {.create = gamepad_scene_create,
-                                           .draw = gamepad_scene_draw,
-                                           .destroy = gamepad_scene_destroy,
-                                           .event = gamepad_scene_event,
-                                           .clear = {0.10f, 0.11f, 0.13f, 1}};
+static const tb_host_kit_scene gamepad_kit = {.create = gamepad_scene_create,
+                                              .draw = gamepad_scene_draw,
+                                              .destroy = gamepad_scene_destroy,
+                                              .event = gamepad_scene_event,
+                                              .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-static bool gamepad_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &gamepad_kit, state);
-}
-
-const demo_scene demo_scene_gamepad = {.create = gamepad_demo_create,
-                                       .enter = demo_kit_enter,
-                                       .update = demo_kit_update,
-                                       .draw = demo_kit_draw,
-                                       .event = demo_kit_event,
-                                       .pause = demo_kit_pause,
-                                       .settings_changed = demo_kit_settings_changed,
-                                       .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_gamepad = {.kit = &gamepad_kit};

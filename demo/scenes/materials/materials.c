@@ -1,7 +1,7 @@
 /* Materials: the shapes with textures made in memory, mipmapped on the
  * GPU, a checkered floor that shows the filtering toward the horizon, and a
  * row of normal-mapped and metallic variants behind. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -18,7 +18,7 @@
 
 typedef struct materials_scene
 {
-    demo_kit_shapes *shapes;
+    tb_host_kit_shapes *shapes;
     tb_texture *checker;
     tb_texture *gradient;
     tb_texture *noise;
@@ -83,7 +83,7 @@ static void materials_fill_surface(uint8_t *pixels)
     }
 }
 
-static tb_texture *materials_texture(demo_kit *box, int kind)
+static tb_texture *materials_texture(tb_host_kit *box, int kind)
 {
     const size_t size = (size_t)MATERIAL_TEXTURE * MATERIAL_TEXTURE * 4u;
     uint8_t *const pixels = tb_malloc(size);
@@ -124,7 +124,7 @@ static tb_texture *materials_texture(demo_kit *box, int kind)
     return texture;
 }
 
-static bool materials_create(demo_kit *box, void **state)
+static bool materials_create(tb_host_kit *box, void **state)
 {
     static const tb_vec4 tints[MATERIAL_COUNT] = {
         {1, 1, 1, 1}, {1, 1, 1, 1}, {0.95f, 0.75f, 0.55f, 1},
@@ -135,7 +135,7 @@ static bool materials_create(demo_kit *box, void **state)
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
     *state = scene;
-    (void)demo_kit_shapes_create(box, &shapes);
+    (void)tb_host_kit_shapes_create(box, &shapes);
     scene->shapes = shapes;
     scene->checker = materials_texture(box, 0);
     scene->gradient = materials_texture(box, 1);
@@ -166,7 +166,7 @@ static bool materials_create(demo_kit *box, void **state)
     return true;
 }
 
-static void materials_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void materials_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     static const tb_mesh_shape shapes[MATERIAL_COUNT] = {TB_MESH_CUBE,     TB_MESH_SPHERE,
                                                          TB_MESH_CYLINDER, TB_MESH_TORUS,
@@ -194,7 +194,7 @@ static void materials_draw(demo_kit *box, void *state, const demo_kit_frame *fra
     }
 }
 
-static void materials_destroy(demo_kit *box, void *state)
+static void materials_destroy(tb_host_kit *box, void *state)
 {
     materials_scene *const scene = state;
 
@@ -211,7 +211,7 @@ static void materials_destroy(demo_kit *box, void *state)
     tb_texture_destroy(box->renderer, scene->surface);
     if (scene->shapes != NULL)
     {
-        demo_kit_shapes_destroy(box, scene->shapes);
+        tb_host_kit_shapes_destroy(box, scene->shapes);
     }
     tb_free(scene);
 }
@@ -220,21 +220,9 @@ static void materials_destroy(demo_kit *box, void *state)
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene materials_kit = {.create = materials_create,
-                                             .draw = materials_draw,
-                                             .destroy = materials_destroy,
-                                             .clear = {0.10f, 0.11f, 0.13f, 1}};
+static const tb_host_kit_scene materials_kit = {.create = materials_create,
+                                                .draw = materials_draw,
+                                                .destroy = materials_destroy,
+                                                .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-static bool materials_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &materials_kit, state);
-}
-
-const demo_scene demo_scene_materials = {.create = materials_demo_create,
-                                         .enter = demo_kit_enter,
-                                         .update = demo_kit_update,
-                                         .draw = demo_kit_draw,
-                                         .event = demo_kit_event,
-                                         .pause = demo_kit_pause,
-                                         .settings_changed = demo_kit_settings_changed,
-                                         .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_materials = {.kit = &materials_kit};

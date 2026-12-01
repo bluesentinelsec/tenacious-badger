@@ -206,7 +206,7 @@ int main(int count, char **values)
 
 ## The engine's programs
 
-Burrow and the sandbox declare their own command lines with this module,
+Burrow and the studio (`tb_host_main()`) declare their command lines with this module,
 and share some options by name, so a habit learned on one works on the
 other: `--renderer NAME`, `--frames COUNT`, `--set NAME=VALUE`, and
 `--log-file FILE`. The last sends standard output and standard error to the
