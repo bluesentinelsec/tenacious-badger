@@ -723,12 +723,13 @@ static tb_doc_index *weather_report(void)
     return index;
 }
 
-/* Renders, and checks the text against what is expected, printing both
- * when they differ. */
-static void expect_text(char *text, size_t length, const char *expected)
+/* Checks a rendering against what is expected, printing both when they
+ * differ. The length is read through a pointer, after the rendering has set
+ * it: the order in which arguments are evaluated is unspecified. */
+static void expect_text(char *text, const size_t *length, const char *expected)
 {
     TB_TEST_REQUIRE_POINTER(text, !=, NULL);
-    TB_TEST_EXPECT_UINT(length, ==, tb_str_length(text));
+    TB_TEST_EXPECT_UINT(*length, ==, tb_str_length(text));
     if (!tb_str_equal(text, expected))
     {
         tb_fmt_print("--- rendered:\n%s--- expected:\n%s---\n", text, expected);
@@ -741,7 +742,7 @@ TB_TEST(doc_render, the_project_shows_its_namespace_description_and_every_type)
 {
     tb_doc_index *index = weather_report();
     size_t length = 0;
-    expect_text(tb_doc_render_project(index, NULL, &length), length,
+    expect_text(tb_doc_render_project(index, NULL, &length), &length,
                 "module WeatherReport # github.com/bluesentinelsec/weather-report\n"
                 "\n"
                 "A command-line tool made with badger.\n"
@@ -784,7 +785,7 @@ TB_TEST(doc_render, a_class_shows_its_doc_then_its_members)
     size_t length = 0;
     expect_text(
         tb_doc_render_entry(index, entry_at(index, "WeatherReport::Cli::App"), NULL, &length),
-        length,
+        &length,
         "class WeatherReport::Cli::App\n"
         "    The command-line application that main(args) runs: its usage, its version\n"
         "    and its one action.\n"
@@ -812,7 +813,7 @@ TB_TEST(doc_render, an_actor_shows_its_properties_and_signals)
     tb_doc_index *index = weather_report();
     size_t length = 0;
     expect_text(tb_doc_render_entry(index, entry_at(index, "WeatherReport::Turret"), NULL, &length),
-                length,
+                &length,
                 "class WeatherReport::Turret < Badger::Actor\n"
                 "    Shoots what comes near.\n"
                 "\n"
@@ -832,7 +833,7 @@ TB_TEST(doc_render, a_member_shows_what_holds_it_then_its_declaration_and_doc)
     options.width = 40;
     expect_text(tb_doc_render_entry(index, entry_at(index, "WeatherReport::Cli::App#run"), &options,
                                     &length),
-                length,
+                &length,
                 "class WeatherReport::Cli::App\n"
                 "\n"
                 "def run(args)\n"
@@ -900,7 +901,7 @@ TB_TEST(doc_render, an_internal_module_shows_its_public_members_and_hides_its_pr
                                                          "  end\n"
                                                          "end\n");
     size_t length = 0;
-    expect_text(tb_doc_render_entry(index, entry_at(index, "Helper"), NULL, &length), length,
+    expect_text(tb_doc_render_entry(index, entry_at(index, "Helper"), NULL, &length), &length,
                 "module Helper\n"
                 "    Helps.\n"
                 "\n"
@@ -914,11 +915,11 @@ TB_TEST(doc_render, a_project_without_a_namespace_is_headed_by_its_name_or_nothi
 {
     tb_doc_index *index = index_of("lib/thing.rb", "class Thing\nend\n");
     size_t length = 0;
-    expect_text(tb_doc_render_project(index, NULL, &length), length, "class Thing\n");
+    expect_text(tb_doc_render_project(index, NULL, &length), &length, "class Thing\n");
     tb_doc_project project = {0};
     project.name = "Things";
     tb_doc_index_set_project(index, &project);
-    expect_text(tb_doc_render_project(index, NULL, &length), length,
+    expect_text(tb_doc_render_project(index, NULL, &length), &length,
                 "# Things\n"
                 "\n"
                 "class Thing\n");
