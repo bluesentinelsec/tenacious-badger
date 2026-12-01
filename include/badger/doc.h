@@ -137,6 +137,9 @@ typedef struct tb_doc_entry
     const char *file;
     /** The line of the file it is declared on, from 1. */
     uint32_t line;
+    /** The line its source ends on: the `end` of a module, class or method, or the last
+     * line of any other statement; at least `line`. */
+    uint32_t end_line;
     /** Its access. */
     tb_doc_access access;
     /** Whether it is declared in an `internal/` directory. */
@@ -369,6 +372,21 @@ TB_API char *tb_doc_render_project(const tb_doc_index *index, const tb_doc_rende
  */
 TB_API char *tb_doc_render_entry(const tb_doc_index *index, const tb_doc_entry *entry,
                                  const tb_doc_render_options *options, size_t *length);
+
+/**
+ * @brief Render an entry's source, as `go doc -src` does: the lines of its
+ * file from its doc comment to its `end`, as written; for a module or class
+ * opened in several files, the declaration that has its doc.
+ * @param index Required; the index the entry is of, which keeps every source
+ * it read.
+ * @param entry Required.
+ * @param[out] length Required; the text's bytes, without its terminator.
+ * @return The text, terminated UTF-8 ending in "\n", which the caller
+ * releases with tb_free().
+ * @par Threading Thread-safe once the index is filled.
+ */
+TB_API char *tb_doc_render_source(const tb_doc_index *index, const tb_doc_entry *entry,
+                                  size_t *length);
 
 /**
  * @brief Render the index as JSON: the project, every entry with every field

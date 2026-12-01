@@ -122,6 +122,12 @@ TB_TEST(doc_extract, a_module_its_methods_and_constants_have_their_doc_comments)
     TB_TEST_EXPECT_UINT(greet->line, ==, 12);
     TB_TEST_EXPECT_UINT(greet->access, ==, TB_DOC_PUBLIC);
 
+    /* Where each one's source ends: its `end`, or its statement's last line. */
+    TB_TEST_EXPECT_UINT(greet->end_line, ==, 15);
+    TB_TEST_EXPECT_UINT(word->end_line, ==, 8);
+    TB_TEST_EXPECT_UINT(greeting->end_line, ==, 16);
+    TB_TEST_EXPECT_UINT(namespace_entry->end_line, ==, 17);
+
     /* The local variable and the require inside are not declarations. */
     TB_TEST_EXPECT_UINT(tb_doc_index_count(index), ==, 4);
     tb_doc_index_destroy(index);
@@ -275,6 +281,7 @@ TB_TEST(doc_extract, an_actor_s_properties_signals_and_attributes_are_members)
                           "property(:range, :float, default: 8.0, min: 0.0)");
     TB_TEST_EXPECT_STRING(range->doc, ==, "How far it sees, in meters.");
     TB_TEST_EXPECT_UINT(range->line, ==, 3);
+    TB_TEST_EXPECT_UINT(range->end_line, ==, 4);
     const tb_doc_entry *rate = entry_at(index, "Turret#rate");
     TB_TEST_EXPECT_STRING(rate->doc, ==,
                           "Shots a \"second\".\n\nWhy the default is low: it is a test.");
@@ -321,6 +328,8 @@ TB_TEST(doc_extract, a_long_value_is_cut_and_a_multiline_declaration_is_one_line
     TB_TEST_EXPECT_STRING(entry_at(index, "Long#==")->declaration, ==, "def ==(other)");
     TB_TEST_EXPECT_STRING(entry_at(index, "Long#name=")->declaration, ==, "def name=(value)");
     TB_TEST_EXPECT_STRING(entry_at(index, "Long#short")->declaration, ==, "def short");
+    TB_TEST_EXPECT_UINT(entry_at(index, "Long#short")->end_line, ==, 13);
+    TB_TEST_EXPECT_UINT(entry_at(index, "Long#wide")->end_line, ==, 6);
     /* The endless def has no end, so the class goes on after it. */
     TB_TEST_EXPECT_POINTER(entry_at(index, "Long#after")->parent, ==, entry_at(index, "Long"));
     tb_doc_index_destroy(index);
@@ -871,6 +880,7 @@ TB_TEST(doc_render, the_index_as_json_has_every_field)
         "\"type\": \"float\"",
         "\"file\": \"lib/greeting.rb\"",
         "\"line\": 12",
+        "\"end_line\": 15",
         "\"access\": \"public\"",
         "\"exported\": true",
         "\"problems\": []",
@@ -923,6 +933,35 @@ TB_TEST(doc_render, a_project_without_a_namespace_is_headed_by_its_name_or_nothi
                 "# Things\n"
                 "\n"
                 "class Thing\n");
+    tb_doc_index_destroy(index);
+}
+
+TB_TEST(doc_render, the_source_runs_from_the_doc_comment_to_the_end)
+{
+    tb_doc_index *index = index_of("lib/greeting.rb", greeting_source);
+    size_t length = 0;
+    const tb_doc_entry *greet = entry_at(index, "WeatherReport::Greeting.greet");
+    expect_text(tb_doc_render_source(index, greet, &length), &length,
+                "    # Returns the greeting for `name`, ending in punctuation. Other text\n"
+                "    # follows the first sentence.\n"
+                "    def self.greet(name, loud: false)\n"
+                "      greeting = \"#{WORD}, #{name}\"\n"
+                "      return WeatherReport::Internal::Punctuation.exclaim(greeting)\n"
+                "    end\n");
+    expect_text(
+        tb_doc_render_source(index, entry_at(index, "WeatherReport::Greeting::WORD"), &length),
+        &length,
+        "    # The greeting's word.\n"
+        "    WORD = \"Hello\"\n");
+    tb_doc_index_destroy(index);
+}
+
+TB_TEST(doc_render, a_last_line_without_a_line_break_is_part_of_the_source)
+{
+    tb_doc_index *index = index_of("lib/short.rb", "class Short\nend");
+    size_t length = 0;
+    expect_text(tb_doc_render_source(index, entry_at(index, "Short"), &length), &length,
+                "class Short\nend\n");
     tb_doc_index_destroy(index);
 }
 

@@ -549,6 +549,74 @@ char *tb_doc_render_entry(const tb_doc_index *index, const tb_doc_entry *entry,
 }
 
 /* ---------------------------------------------------------------------------
+ * Source.
+ * ------------------------------------------------------------------------- */
+
+/* Where each line of a text begins, then where its last line ends. */
+static tb_array *tb_doc_lines_of(const char *text, size_t length)
+{
+    tb_array *starts = TB_ARRAY_CREATE(NULL, size_t);
+    size_t first = 0;
+    tb_array_push(starts, &first);
+    for (size_t offset = 0; offset < length; offset++)
+    {
+        if (text[offset] == '\n')
+        {
+            size_t next = offset + 1;
+            tb_array_push(starts, &next);
+        }
+    }
+    /* A last line without a line break ends at the end of the text. */
+    if (length > 0 && text[length - 1] != '\n')
+    {
+        tb_array_push(starts, &length);
+    }
+    return starts;
+}
+
+/* Whether a line, from 1, holds only a comment. */
+static bool tb_doc_is_comment_line(const char *text, const size_t *starts, size_t line)
+{
+    size_t offset = starts[line - 1];
+    while (tb_doc_is_blank_char(text[offset]))
+    {
+        offset++;
+    }
+    return text[offset] == '#';
+}
+
+char *tb_doc_render_source(const tb_doc_index *index, const tb_doc_entry *entry, size_t *length)
+{
+    TB_ASSERT(index != NULL);
+    TB_ASSERT(entry != NULL);
+    TB_ASSERT(length != NULL);
+    tb_doc_renderer renderer = {0};
+    tb_doc_renderer_init(&renderer, index, NULL);
+    size_t source_length = 0;
+    const char *source = tb_doc_index_source(index, entry->file, &source_length);
+    if (source == NULL)
+    {
+        tb_doc_write_text(&renderer, entry->declaration);
+        return tb_doc_take_text(&renderer, length);
+    }
+    tb_array *lines = tb_doc_lines_of(source, source_length);
+    const size_t *starts = TB_ARRAY_DATA(lines, size_t);
+    size_t line_count = tb_array_length(lines) - 1;
+    size_t first = entry->line;
+    size_t last = entry->end_line < line_count ? entry->end_line : line_count;
+    while (first > 1 && tb_doc_is_comment_line(source, starts, first - 1))
+    {
+        first--;
+    }
+    if (first <= last)
+    {
+        tb_doc_write(&renderer, source + starts[first - 1], starts[last] - starts[first - 1]);
+    }
+    tb_array_destroy(lines);
+    return tb_doc_take_text(&renderer, length);
+}
+
+/* ---------------------------------------------------------------------------
  * JSON.
  * ------------------------------------------------------------------------- */
 
@@ -603,6 +671,8 @@ static void tb_doc_json_entry(tb_doc_json *json, const tb_doc_entry *entry)
     tb_doc_json_string(json, "file", entry->file);
     tb_doc_json_take(json, tb_json_write_key(writer, "line", 4));
     tb_doc_json_take(json, tb_json_write_uint64(writer, entry->line));
+    tb_doc_json_take(json, tb_json_write_key(writer, "end_line", 8));
+    tb_doc_json_take(json, tb_json_write_uint64(writer, entry->end_line));
     tb_doc_json_string(json, "access", tb_doc_access_name(entry->access));
     tb_doc_json_take(json, tb_json_write_key(writer, "internal", 8));
     tb_doc_json_take(json, tb_json_write_bool(writer, entry->internal));

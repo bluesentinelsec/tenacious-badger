@@ -183,6 +183,8 @@ typedef struct tb_doc_frame
     tb_doc_entry *entry;  /* the module or class; NULL at the top */
     tb_doc_access access; /* what `private` and its kin set for the defs after them */
     size_t depth;         /* the brackets open where the frame began */
+    tb_doc_entry *closes; /* what its `end` ends, declared on closes_line; NULL for nothing */
+    uint32_t closes_line;
 } tb_doc_frame;
 
 /* An access set by name, as `private(:name)` does, applied after the file. */
@@ -610,12 +612,44 @@ static void tb_doc_push(tb_doc_walker *walker, tb_doc_frame_kind kind, tb_doc_en
     tb_array_push(walker->frames, &frame);
 }
 
-static void tb_doc_pop(tb_doc_walker *walker)
+/* Pushes a frame whose `end` ends the declaration of `closes` on `line`. */
+static void tb_doc_push_closing(tb_doc_walker *walker, tb_doc_frame_kind kind, tb_doc_entry *entry,
+                                tb_doc_entry *closes, uint32_t line)
 {
-    if (tb_array_length(walker->frames) > 1)
+    tb_doc_push(walker, kind, entry);
+    tb_doc_frame *frame = tb_doc_top(walker);
+    frame->closes = closes;
+    frame->closes_line = line;
+}
+
+/* Pops the frame that the `end` at position ends. */
+static void tb_doc_pop(tb_doc_walker *walker, size_t position)
+{
+    if (tb_array_length(walker->frames) <= 1)
     {
-        tb_array_pop(walker->frames, NULL);
+        return;
     }
+    tb_doc_frame frame = {0};
+    tb_array_pop(walker->frames, &frame);
+    if (frame.closes != NULL)
+    {
+        uint32_t end_line = tb_doc_line_of(walker, tb_doc_token_at(walker, position)->begin);
+        tb_doc_index_close(frame.closes, walker->file, frame.closes_line, end_line);
+    }
+}
+
+/* The line on which the statement that holds position ends. */
+static uint32_t tb_doc_last_line(const tb_doc_walker *walker, size_t position)
+{
+    size_t end = tb_doc_statement_end(walker, position);
+    size_t last = end > position ? end - 1 : position;
+    while (last > position && tb_doc_is_comment(walker->tokens[last].kind))
+    {
+        last--;
+    }
+    const tb_doc_token *token = tb_doc_token_at(walker, last);
+    size_t offset = token->end > token->begin ? token->end - 1 : token->begin;
+    return tb_doc_line_of(walker, offset);
 }
 
 /* ---------------------------------------------------------------------------
@@ -752,7 +786,7 @@ static void tb_doc_on_module_or_class(tb_doc_walker *walker, size_t position, bo
     tb_str_free(NULL, path);
     tb_str_free(NULL, superclass);
     tb_str_free(NULL, written);
-    tb_doc_push(walker, TB_DOC_FRAME_NAMESPACE, entry);
+    tb_doc_push_closing(walker, TB_DOC_FRAME_NAMESPACE, entry, entry, line);
 }
 
 static void tb_doc_on_def(tb_doc_walker *walker, size_t position, bool declaring)
@@ -806,6 +840,7 @@ static void tb_doc_on_def(tb_doc_walker *walker, size_t position, bool declaring
     /* `def name = value` has no end. */
     bool endless = tb_doc_kind_at(walker, after) == '=';
     bool can_declare = declaring && frame.kind != TB_DOC_FRAME_OTHER;
+    tb_doc_entry *declared = NULL;
     if (can_declare)
     {
         bool class_method = has_receiver || frame.kind == TB_DOC_FRAME_SINGLETON;
@@ -824,7 +859,11 @@ static void tb_doc_on_def(tb_doc_walker *walker, size_t position, bool declaring
         declaration.line = line;
         declaration.access = access;
         declaration.internal = walker->internal;
-        (void)tb_doc_index_declare(walker->index, &declaration);
+        if (endless)
+        {
+            declaration.end_line = tb_doc_last_line(walker, after);
+        }
+        declared = tb_doc_index_declare(walker->index, &declaration);
         tb_str_free(NULL, doc);
         tb_str_free(NULL, text);
         tb_str_free(NULL, method);
@@ -833,7 +872,7 @@ static void tb_doc_on_def(tb_doc_walker *walker, size_t position, bool declaring
     tb_str_free(NULL, receiver);
     if (!endless)
     {
-        tb_doc_push(walker, TB_DOC_FRAME_OTHER, NULL);
+        tb_doc_push_closing(walker, TB_DOC_FRAME_OTHER, NULL, declared, line);
     }
 }
 
@@ -862,6 +901,7 @@ static void tb_doc_on_constant(tb_doc_walker *walker, size_t position)
     declaration.doc = doc;
     declaration.file = walker->file;
     declaration.line = line;
+    declaration.end_line = tb_doc_last_line(walker, position);
     declaration.internal = walker->internal;
     (void)tb_doc_index_declare(walker->index, &declaration);
     tb_str_free(NULL, doc);
@@ -989,9 +1029,9 @@ static char *tb_doc_string_value(const tb_doc_walker *walker, size_t first, size
     return tb_doc_finish(text);
 }
 
-static void tb_doc_declare_member(tb_doc_walker *walker, tb_doc_kind kind, const char *name,
-                                  const char *text, const char *type, const char *doc,
-                                  uint32_t line)
+static void tb_doc_declare_member(tb_doc_walker *walker, size_t position, tb_doc_kind kind,
+                                  const char *name, const char *text, const char *type,
+                                  const char *doc, uint32_t line)
 {
     tb_doc_declaration declaration = {0};
     declaration.kind = kind;
@@ -1002,6 +1042,7 @@ static void tb_doc_declare_member(tb_doc_walker *walker, tb_doc_kind kind, const
     declaration.doc = doc;
     declaration.file = walker->file;
     declaration.line = line;
+    declaration.end_line = tb_doc_last_line(walker, position);
     declaration.internal = walker->internal;
     (void)tb_doc_index_declare(walker->index, &declaration);
 }
@@ -1051,7 +1092,7 @@ static void tb_doc_on_property(tb_doc_walker *walker, size_t position, uint32_t 
     {
         doc = tb_str_dup(NULL, doc_argument != NULL ? doc_argument : comment);
     }
-    tb_doc_declare_member(walker, TB_DOC_PROPERTY, name, declaration, type, doc, line);
+    tb_doc_declare_member(walker, position, TB_DOC_PROPERTY, name, declaration, type, doc, line);
     tb_str_free(NULL, doc);
     tb_str_free(NULL, comment);
     tb_str_free(NULL, declaration);
@@ -1077,7 +1118,7 @@ static void tb_doc_on_names(tb_doc_walker *walker, size_t position, uint32_t lin
             continue;
         }
         char *text = tb_fmt_string(NULL, "%s(:%s)", call, name);
-        tb_doc_declare_member(walker, kind, name, text, NULL, doc, line);
+        tb_doc_declare_member(walker, position, kind, name, text, NULL, doc, line);
         tb_str_free(NULL, text);
         tb_str_free(NULL, name);
     }
@@ -1272,7 +1313,7 @@ static void tb_doc_walk_tokens(tb_doc_walker *walker)
         }
         else if (kind == MRB_TOKEN_END)
         {
-            tb_doc_pop(walker);
+            tb_doc_pop(walker, position);
         }
         else if (kind == MRB_TOKEN_CONSTANT && declaring && in_body)
         {

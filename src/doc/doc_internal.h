@@ -24,6 +24,7 @@ typedef struct tb_doc_declaration
     const char *doc;
     const char *file;
     uint32_t line;
+    uint32_t end_line; /* 0 for `line` */
     tb_doc_access access;
     bool internal;
 } tb_doc_declaration;
@@ -43,6 +44,18 @@ tb_doc_entry *tb_doc_index_namespace(tb_doc_index *index, const char *path, cons
 /* Sets an entry's access, as `private(:name)` does after its def. */
 void tb_doc_index_set_access(tb_doc_index *index, const tb_doc_entry *parent, tb_doc_kind kind,
                              const char *name, tb_doc_access access);
+
+/* Sets where an entry's source ends, when the entry's place is the
+ * declaration on `line` of `file`: a module or class opened again elsewhere
+ * keeps the end of the declaration it shows. */
+void tb_doc_index_close(tb_doc_entry *entry, const char *file, uint32_t line, uint32_t end_line);
+
+/* Keeps a source the index read, for tb_doc_render_source(). */
+void tb_doc_index_keep_source(tb_doc_index *index, const char *file, const char *text,
+                              size_t length);
+
+/* A source the index read, or NULL. */
+const char *tb_doc_index_source(const tb_doc_index *index, const char *file, size_t *length);
 
 /* Keeps a problem of a file. */
 void tb_doc_index_add_problem(tb_doc_index *index, const char *file, uint32_t line,

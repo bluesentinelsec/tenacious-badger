@@ -184,6 +184,10 @@ def run(args)
 `include_unexported` shows what is not exported too, and `all` shows each
 member's whole doc in place of its summary, as go doc's `-u` and `-all` do.
 
+`tb_doc_render_source()` shows an entry's source, as `go doc -src` does:
+the lines of its file from its doc comment to its `end` (`end_line`), as
+written. The index keeps every source it read for it.
+
 ## JSON
 
 `tb_doc_render_json()` writes the index for a program, such as a GUI or an
@@ -198,7 +202,7 @@ editor's plugin:
     {"kind": "class method", "name": "greet", "path": "WeatherReport::Greeting.greet",
      "parent": "WeatherReport::Greeting", "declaration": "def self.greet(name)",
      "parameters": "(name)", "superclass": "", "type": "", "doc": "...", "summary": "...",
-     "file": "lib/greeting.rb", "line": 7, "access": "public", "internal": false,
+     "file": "lib/greeting.rb", "line": 7, "end_line": 10, "access": "public", "internal": false,
      "exported": true}
   ],
   "problems": [{"file": "lib/broken.rb", "line": 4, "message": "syntax error, ..."}]

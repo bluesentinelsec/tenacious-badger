@@ -32,11 +32,20 @@
  * links cannot keep it going. */
 #define TB_DOC_MAX_DEPTH 32
 
+/* A source the index read, normalized, in its arena. */
+typedef struct tb_doc_source
+{
+    const char *file;
+    const char *text;
+    size_t length;
+} tb_doc_source;
+
 struct tb_doc_index
 {
     tb_arena *arena;    /* the entries, the problems and every string of them */
     tb_array *entries;  /* tb_doc_entry *, in the order declared */
     tb_array *problems; /* tb_doc_problem */
+    tb_array *sources;  /* tb_doc_source: what each file read held */
     tb_doc_project project;
 };
 
@@ -75,6 +84,7 @@ tb_doc_index *tb_doc_index_create(void)
     index->arena = tb_arena_create(0);
     index->entries = TB_ARRAY_CREATE(NULL, tb_doc_entry *);
     index->problems = TB_ARRAY_CREATE(NULL, tb_doc_problem);
+    index->sources = TB_ARRAY_CREATE(NULL, tb_doc_source);
     index->project.name = "";
     index->project.namespace_name = "";
     index->project.module = "";
@@ -91,6 +101,7 @@ void tb_doc_index_destroy(tb_doc_index *index)
     }
     tb_array_destroy(index->entries);
     tb_array_destroy(index->problems);
+    tb_array_destroy(index->sources);
     tb_arena_destroy(index->arena);
     tb_free(index);
 }
@@ -238,6 +249,8 @@ tb_doc_entry *tb_doc_index_declare(tb_doc_index *index, const tb_doc_declaration
     tb_str_free(NULL, summary);
     entry->file = tb_doc_keep(index, declaration->file);
     entry->line = declaration->line;
+    entry->end_line =
+        declaration->end_line > declaration->line ? declaration->end_line : declaration->line;
     entry->access = declaration->access;
     return entry;
 }
@@ -279,6 +292,40 @@ tb_doc_entry *tb_doc_index_namespace(tb_doc_index *index, const char *path, cons
     tb_str_free(NULL, text);
     tb_str_free(NULL, parent_path);
     return made;
+}
+
+void tb_doc_index_close(tb_doc_entry *entry, const char *file, uint32_t line, uint32_t end_line)
+{
+    if (entry->line == line && end_line >= line && tb_str_equal(entry->file, file))
+    {
+        entry->end_line = end_line;
+    }
+}
+
+void tb_doc_index_keep_source(tb_doc_index *index, const char *file, const char *text,
+                              size_t length)
+{
+    tb_doc_source source = {0};
+    source.file = tb_doc_keep(index, file);
+    source.text = tb_doc_keep_bytes(index, text, length);
+    source.length = length;
+    tb_array_push(index->sources, &source);
+}
+
+const char *tb_doc_index_source(const tb_doc_index *index, const char *file, size_t *length)
+{
+    size_t count = tb_array_length(index->sources);
+    for (size_t position = 0; position < count; position++)
+    {
+        const tb_doc_source *source = TB_ARRAY_AT(index->sources, tb_doc_source, position);
+        if (tb_str_equal(source->file, file))
+        {
+            *length = source->length;
+            return source->text;
+        }
+    }
+    *length = 0;
+    return NULL;
 }
 
 void tb_doc_index_set_access(tb_doc_index *index, const tb_doc_entry *parent, tb_doc_kind kind,
@@ -428,6 +475,10 @@ tb_doc_result tb_doc_index_add_source(tb_doc_index *index, const char *file, con
     size_t text_length = tb_array_length(text);
     tb_array_push(text, &terminator);
     tb_doc_result result = tb_doc_extract(index, file, TB_ARRAY_DATA(text, char), text_length);
+    if (result == TB_DOC_OK)
+    {
+        tb_doc_index_keep_source(index, file, TB_ARRAY_DATA(text, char), text_length);
+    }
     tb_array_destroy(text);
     tb_doc_index_refresh(index);
     return result;
