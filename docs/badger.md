@@ -24,6 +24,8 @@ badger test --run Greeting      # only those whose names hold "Greeting"
 badger test --json              # the report as JSON, for a program
 badger doc                      # the project's documentation, as go doc shows Go's
 badger doc Greeting.greet       # one symbol's
+badger format                   # format the project's Ruby in place
+badger fmt --check              # list what is not formatted, and fail; for CI
 ```
 
 ## Commands
@@ -36,6 +38,7 @@ badger doc Greeting.greet       # one symbol's
 | `run [--args ARGUMENTS...]` | Runs the tool project in the current directory: [badger run](#badger-run). |
 | `test [--run TEXT] [--json]` | Runs the tests of the tool project in the current directory: [badger test](#badger-test). |
 | `doc [-u] [-all] [-src] [--json] [SYMBOL]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
+| `format [--check] [--diff]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |
 | `help [COMMAND]` | Explains the program and lists its commands, or explains one command. |
 | `version` | Writes `badger` and its version. |
 
@@ -174,6 +177,24 @@ as `go test` and `cargo test` run theirs. It is the front end of
 - **It exits 0** when every test passes, and when there are none; and 1
   otherwise.
 
+## badger format
+
+`badger format`, or `badger fmt`, formats the Ruby of the project in the
+current directory, as `go fmt` and `cargo fmt` format theirs; its whole
+specification is [badger format](badger-format.md). It is the front end of
+`tb_ruby_format_tree()` ([the Ruby formatter](ruby-format.md#a-projects-tree)):
+
+- **Every `.rb` file of the project**, tests included, is written in one
+  layout with one spelling of each thing; hidden directories, those whose
+  names begin with `_`, and `out/` are left alone.
+- **By default it formats in place**, each file replaced whole, and lists
+  the files it changed.
+- **`--check`** lists the files that are not formatted, and **`--diff`**
+  shows how they would change; neither changes a file, and each exits 1
+  when there is one, so CI runs `badger format --check`.
+- **What the formatter cannot fix** is reported on standard error as
+  `file:line:column: error: message [rule]`, and makes it exit 1.
+
 ## badger doc
 
 `badger doc` shows the documentation of the project in the current
@@ -189,7 +210,7 @@ it. It is the front end of `badger/doc.h` ([doc](doc.md)):
   doc, **`-src`** the source, and **`--json`** the whole index.
 
 Its symbol is a positional argument, and its flags have go doc's
-spelling, as [decision 0013](decisions/0013-badger-doc-is-go-doc.md)
+spelling, as [decision 0014](decisions/0014-badger-doc-is-go-doc.md)
 settles for this command alone.
 
 ## A program's arguments: `--args`

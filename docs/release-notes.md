@@ -512,4 +512,29 @@ as JSON for a GUI. See [doc](doc.md).
 `badger doc` shows it in the terminal, as `go doc` does: the project with
 no argument, or a symbol (`badger doc Greeting.greet`, `badger doc
 App#run`), with go doc's `-u`, `-all` and `-src`, and `--json` for a
-program (decision 0013). See [badger-doc](badger-doc.md).
+program (decision 0014). See [badger-doc](badger-doc.md).
+
+The Ruby formatter (`badger/ruby_format.h`) writes one spelling of each
+thing, as gofmt does for Go (decision 0013): it rewrites `unless` as `if
+!`, modifiers and statement ternaries as `if` blocks, `and` and `or` as
+`&&` and `||`, single quotes as double, `%w` lists as arrays, hash
+rockets as labels, and gives calls and defs their parentheses, among the
+rest of the style's forms. A rewrite is kept only where mruby compiles the
+result to the same program, and mruby's own suites pass as the formatter
+writes them; what it cannot rewrite, such as `x rescue y` or `||=`, it
+reports. See [the Ruby formatter](ruby-format.md#one-form-for-each-thing).
+
+`tb_ruby_format_tree()` formats a project's tree, as `go/format` and
+`gofmt -l`, `-d` and `-w` do: each `.rb` file under the root that is not
+hidden or under `out/`, tests included, with whether it is formatted, its
+diagnostics and a unified diff (`tb_ruby_format_diff()`), and each changed
+file written back whole, atomically. See [the Ruby
+formatter](ruby-format.md#a-projects-tree).
+
+`badger format`, or `badger fmt`, formats the Ruby of the project in the
+current directory, as `go fmt` and `cargo fmt` do: in place by default,
+listing the files it changed; `--check` lists the files that are not
+formatted and `--diff` shows how, each changing nothing and exiting 1 when
+there is one, for CI. What the formatter cannot fix is reported as
+`file:line:column: error: message [rule]` and fails the command. See
+[badger format](badger-format.md).

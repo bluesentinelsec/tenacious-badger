@@ -1,4 +1,4 @@
-# 0013: `badger doc` takes go doc's surface
+# 0014: `badger doc` takes go doc's surface
 
 **Date:** 2026-12-01
 

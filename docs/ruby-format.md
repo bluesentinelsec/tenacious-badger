@@ -1,13 +1,17 @@
 # The Ruby formatter
 
-Ruby in this project has one layout, and the formatter writes it, as gofmt
-does for Go. It is [AGENTS.md](../AGENTS.md)'s "Ruby style: plain and
-obvious" made automatic: what a layout can fix, it fixes, and what it cannot,
-such as `unless` or a ternary, it reports. There are no options.
+Ruby in this project has one layout and one spelling of each thing, and the
+formatter writes them, as gofmt and `gofmt -s` do for Go. It is
+[AGENTS.md](../AGENTS.md)'s "Ruby style: plain and obvious" made automatic:
+where Ruby allows several forms, it writes the one the style chooses,
+rewriting `unless`, modifiers, ternaries, single quotes and the rest; what it
+cannot rewrite without changing the program, such as `x rescue y` or `||=`,
+it reports ([decision 0013](decisions/0013-one-form-formatter.md)). There are
+no options.
 
 The formatter is part of the runtime ([decision
 0008](decisions/0008-badger-is-the-studio.md)), so that every front end
-formats with the same code: `badger format` (#483), the style check, and a
+formats with the same code: [`badger format`](badger-format.md), the style check, and a
 code editor's plugin to come. `badger/ruby_format.h` is its interface:
 
 ```c
@@ -35,14 +39,72 @@ tb_ruby_format_destroy(output);
 | `NO_MEMORY` | The parser could not have its memory. | The source, unchanged |
 | `TOO_LARGE` | The source has more lines than the parser counts, 65535. | The source, unchanged |
 
+## A project's tree
+
+`tb_ruby_format_tree()` formats a whole project, as Go's `go/format` and
+`gofmt -l`, `-d` and `-w` do: front ends such as `badger format` list,
+diff or write its files.
+
+```c
+tb_ruby_format_tree_options options = {0};
+options.write = true; /* zero: check only */
+tb_ruby_format_report *report = NULL;
+tb_fs_result walked = tb_ruby_format_tree("Weather-Report", &options, &report);
+for (size_t index = 0; index < tb_ruby_format_report_count(report); index++)
+{
+    const tb_ruby_format_file *file = tb_ruby_format_report_file(report, index);
+    /* file->path, file->changed, file->written, file->diff, file->output */
+}
+tb_ruby_format_report_destroy(report);
+```
+
+- **The files** are the `.rb` files under the root, tests (`*_test.rb`)
+  among them, found without following links and formatted in order of
+  path. `tb_ruby_format_selects()` says which: none that is hidden or under
+  a hidden directory (`.git`, `.badger`) or one whose name begins with `_`, as `badger test` sets them aside, and none under the root's `out/`,
+  where builds and packages go (decisions
+  [0010](decisions/0010-go-shaped-toolchain.md) and
+  [0011](decisions/0011-tool-project-layout.md)). A caller leaves more out
+  with `options.exclude`, paths relative to the root. A root that is a file
+  is formatted alone, whatever its name.
+- **Each file's entry** says whether formatting changes it (it is not
+  formatted, as `gofmt -l` lists), what formatting gave, its diagnostics,
+  and a unified diff to its formatted text. A file that cannot be read, or
+  written back, says why in its entry; only a directory that cannot be
+  read stops the walk.
+- **Writing back** replaces each changed file whole, through
+  `tb_fs_replace_file()`: a reader sees the old file or the new one, never
+  part of either. A file the formatter refuses is not written.
+- **The diff**, `tb_ruby_format_diff()`, is `diff -u`'s: `--- a/path` and
+  `+++ b/path`, then each change in a hunk with three lines of context,
+  found by Myers' algorithm. Past 1024 differences between the texts'
+  common start and end, it writes the lines between as one change, which
+  is correct if not the shortest.
+
 ## What it promises
 
 - **The program does not change.** The formatter compiles the source and
   its result with the engine's mruby, and compares the two programs
   instruction by instruction: their instructions, constants, symbols,
   locals, exception handlers and nested methods and blocks. Only the lines
-  that their debug information records may differ. A layout whose program
-  differs is not used.
+  that their debug information records may differ. A rewrite or a layout
+  whose program differs is not used.
+- **Two spellings of one meaning compile alike** for the comparison, and
+  only these (mruby's `canonical` compile, `src/mruby/include/mruby/compile.h`;
+  a program compiled so is compared, never run):
+  - the condition of an `if`, `while` or `until` without the parentheses
+    around it and the `!` before it, which swaps the branches or turns
+    `while` into `until`: `if !(x)` is `unless x`. That assumes `!` is
+    `BasicObject#!`, which the style, reopening no core class, keeps;
+  - a local, instance, global or class variable assigned an `if` with both
+    branches, or a method returning one, as the `if` with the assignment or
+    the `return` in each branch: `x = c ? a : b` is `if c` with `x = a` and
+    `x = b`.
+
+  Everything else the parser already compiles alike: `and` and `&&`, `not`
+  and `!`, `'a'` and `"a"`, `:a => 1` and `a: 1`, `x += 1` and `x = x + 1`,
+  a bare `rescue` and `rescue StandardError`. The same suites the
+  formatter is tested on, mruby's, also run as it writes them, and pass.
 - **Comments are kept**, each with its text, in its order.
 - **Formatting is idempotent.** A formatted source formats to itself.
 - **A source it refuses is left as it is**, byte for byte.
@@ -50,6 +112,52 @@ tb_ruby_format_destroy(output);
 The tests hold it to each promise over every Ruby file of the project, the
 demos', the runtime's own (`mrblib` and the gems) and mruby's suites, which
 use every form of the language.
+
+## One form for each thing
+
+The formatter rewrites each spelling below to the one the style writes,
+then lays the result out. Rewriting and layout alternate until the text
+settles, since a layout can uncover a rewrite. Each rewrite is tried on
+every place it applies, and a rewrite is kept only where the program stays
+the same; the places where it does not are found by halving the set, and
+left as they are. A program that reads its own lines (`__LINE__`,
+backtraces) keeps the rewrites that move no line.
+
+| Ruby allows | The formatter writes | Notes |
+| --- | --- | --- |
+| `unless c` | `if !c` | `!c` for one name or literal, `!(c)` for more; `unless !c` becomes `if c` |
+| `until c` | `while !c` | as `unless` |
+| `x if c`, `x unless c`, `x while c`, `x until c` | `if c`, `x`, `end` on lines of their own | The last modifier of a statement first: `x if a if b` becomes two `if`s. Not `begin ... end while c`, which runs its body first, nor a statement that starts a here document |
+| `c ? a : b` as a statement | `if c`, `a`, `else`, `b`, `end` | `c ? a : d ? b : e` becomes `if`, `elsif`, `else` |
+| `x = c ? a : b`, `return c ? a : b` | an `if` that assigns or returns in each branch | `x` a local, instance, global or class variable |
+| `if (c)`, `while (c)` and their kin | `if c` | Kept around an assignment, `while (line = gets)` |
+| `not x`, `a and b`, `a or b` | `!x`, `a && b`, `a \|\| b` | With parentheses where `&&` and `\|\|` bind tighter than `and` and `or` did: `a or b and c` becomes `(a \|\| b) && c` |
+| `x += 1` and every operator but `\|\|=` and `&&=` | `x = x + 1` | `x` a variable; the right side in parentheses unless it is one operand |
+| `puts "a"`, `super x`, `yield x` | `puts("a")`, `super(x)`, `yield(x)` | A command's arguments end where Ruby ends them: at the line's end, a modifier, `and`, `or`, or the command's `do` |
+| `def name a, b` | `def name(a, b)` | |
+| `def name()` | `def name` | |
+| `receiver.name()` | `receiver.name` | A call without a receiver keeps its `()`, which tells it from a local variable |
+| `def name(a) = value` | `def name(a)`, `value`, `end` | |
+| `Foo::name`, `Foo::Name()` | `Foo.name`, `Foo.Name()` | `::` is for constants |
+| `proc.(x)` | `proc.call(x)` | |
+| `rescue => error`, `rescue` | `rescue StandardError => error`, `rescue StandardError` | The class a bare `rescue` rescues, named |
+| `'text'`, `%q(text)` | `"text"` | Escaping `"`, `\` and a `#` before `{`, `$` or `@` |
+| `%Q(text)`, `%(text)` | `"text"` | |
+| `"\(\-"` | `"(-"` | No backslash before punctuation that needs none; `\"`, `\\` and `\#{` keep theirs |
+| `"\x4Fé"` | `"\x4fé"` | Hexadecimal escapes in lowercase |
+| `?a` | `"a"` | |
+| `:"name"` | `:name` | When the name needs no quotes |
+| `%w[a b]` | `["a", "b"]` | One element a line when the list was on several |
+| `:name => value` | `name: value` | For a name that is a label; other keys keep `=>` |
+| `[1, 2,]`, `{ a: 1, }`, `f(1,)` | `[1, 2]`, `{ a: 1 }`, `f(1)` | No trailing comma, on one line or several |
+| `0X1F`, `1E3`, `017`, `0d10` | `0x1f`, `1e3`, `0o17`, `10` | Lowercase letters, `0o` for octal, no `0d` |
+| `{ \|x\| ... }` | `do \|x\| ... end` | The layout's (below) |
+| `then`, `;`, a loop's `do` | a line break | The layout's |
+
+What a rewrite does not reach stays as written, and its rule reports it:
+code inside a string's interpolation, a ternary inside an expression
+(`p(a ? b : c)`), and the forms no rewrite can make equal, listed under
+[the rules it reports](#the-rules-it-reports).
 
 ## The layout
 
@@ -128,25 +236,30 @@ Each diagnostic has its file, line, column and rule. A rule's name is the
 name `tools/check_ruby_style.py` gives it. The lines are the formatted
 text's: a file is checked as it will be written.
 
+A rule whose spelling the formatter rewrites reports only what a rewrite
+left: a modifier in a statement that starts a here document, `unless` in a
+program whose lines a rewrite would move. The others report what no rewrite
+can make the same program, and say why below.
+
 | Rule | What it reports |
 | --- | --- |
-| `unless`, `until` | `unless` and `until`, and their modifiers |
-| `modifier` | A statement modifier: `x if y`, `x while y`, `x rescue y` |
-| `ternary` | `a ? b : c` |
-| `word-operator` | `and`, `or` and `not` |
-| `brace-block` | A block's braces that `do` would change |
-| `numbered-parameter` | `_1` and `it` |
-| `symbol-block` | `&:symbol` and `&method(...)` |
-| `or-assign` | `\|\|=` and `&&=` |
-| `safe-navigation` | `&.` |
-| `multiple-assignment` | `a, b = 1, 2` |
-| `percent-literal` | `%w`, `%i`, `%q`, `%(...)`, `%r` and the rest |
+| `unless`, `until` | `unless` and `until` the rewrites left: in `begin ... end until c`, or where they would move a line a program reads |
+| `modifier` | A statement modifier left as it is: always `x rescue y`, which rescues what `x` raises, and `begin ... end while c` |
+| `ternary` | `a ? b : c` inside an expression, such as an argument |
+| `word-operator` | `and`, `or` and `not` the rewrites left |
+| `brace-block` | A block's braces that `do` would change: in a loop's condition |
+| `numbered-parameter` | `_1` and `it`: naming the parameter changes the block's locals |
+| `symbol-block` | `&:symbol` and `&method(...)`: a block differs in arity and in what it may call |
+| `or-assign` | `\|\|=` and `&&=`: an `if` would differ in the statement's value and in `false` |
+| `safe-navigation` | `&.`: comparing with `nil` would treat `false` otherwise |
+| `multiple-assignment` | `a, b = 1, 2`: the right side is evaluated before any assignment |
+| `percent-literal` | `%i`, `%W`, `%I`, `%r`, `%x` and `%s`: `%i` makes its symbols at run time, the others interpolate or are no string |
 | `semicolon` | A semicolon the layout keeps, inside parentheses |
-| `stabby-lambda` | `->` |
-| `endless-def` | `def name = value` |
-| `def-parentheses` | A method's parameters without parentheses |
-| `call-parentheses` | A call's arguments without parentheses: `puts "a"` |
-| `single-quote` | A string in single quotes |
+| `stabby-lambda` | `->`: `lambda` is a method call, `->` is not |
+| `endless-def` | `def name = value` without parentheses, which compiles otherwise than its `def ... end` |
+| `def-parentheses` | A method's parameters without parentheses, left as they are |
+| `call-parentheses` | A call's arguments without parentheses, left as they are: in an interpolation |
+| `single-quote` | A string in single quotes, left as it is: in an interpolation |
 | `interpolation` | An interpolation of anything but a plain name: `"#{ship.name}"` |
 | `rescue` | A `rescue` that does not name a class and a variable: `rescue Error => error` |
 | `metaprogramming` | `send`, `public_send`, `method_missing`, `define_method`, `instance_variable_get`, `eval` and their kin |
@@ -172,6 +285,13 @@ modifier `if` from a statement. The layout never changes a token's text,
 apart from braces that become `do` and `end`, and the spacing rules keep
 the space that the lexer reads a token by, as in `foo -1` and `foo [1]`.
 
+The rewrites read the same tokens, with the brackets and keyword bodies
+paired and each token's depth, and find the statement or expression around
+a token from them: a statement ends at a newline the lexer returns, a `;`,
+`then` and their kin, or the closer of what holds it, and a command's
+arguments also at a modifier, `and`, `or` and the command's `do`. Each
+rewrite is an edit of the text, kept or left by the comparison.
+
 ## What it leaves alone
 
 - **Line length.** Long lines are not wrapped, and short ones are not
@@ -181,9 +301,10 @@ the space that the lexer reads a token by, as in `foo -1` and `foo [1]`.
 
 ## Not yet
 
-- **The front ends.** `badger format [--check] <paths>...` waits for the
-  command shape (#483). The style check in Python, `tools/check_ruby_style.py`,
+- **The style check.** The style check in Python, `tools/check_ruby_style.py`,
   is to be replaced by these rules (#487).
 - **Ruby in documentation**, the ` ```ruby ` blocks of Markdown and the
   `@code{.rb}` blocks of headers, is neither formatted nor checked by the
   formatter yet (#487).
+- **`%i[a b]`** is reported, not rewritten: the comparison tells its
+  symbols, made at run time, from `[:a, :b]`'s (#536).

@@ -2,7 +2,12 @@
  * runtime: the evidence that the engine's changes to mruby keep the language
  * what it was. Each file runs in a state of its own, after upstream's
  * assertion library, as upstream's mrbtest runs them; a file passes when no
- * assertion fails and no exception escapes. */
+ * assertion fails and no exception escapes.
+ *
+ * Each suite runs again as the Ruby formatter writes it (badger/ruby_format.h):
+ * the suites use every form of the language, and their passing when
+ * rewritten is the evidence, beyond the formatter's own comparison of
+ * programs, that its rewrites keep what a program does. */
 #include "mruby_suite.h"
 #include "tb_test.h"
 #include "test_data.h"
@@ -10,6 +15,7 @@
 #include "badger/assert.h"
 #include "badger/fmt.h"
 #include "badger/memory.h"
+#include "badger/ruby_format.h"
 #include "badger/str.h"
 
 #include <mruby.h>
@@ -244,32 +250,55 @@ cleanup:
     return passed;
 }
 
+/* How a suite's files run: as they are, or as the formatter writes them. */
+typedef enum tb_mruby_suite_source
+{
+    TB_MRUBY_SUITE_AS_WRITTEN,
+    TB_MRUBY_SUITE_FORMATTED,
+} tb_mruby_suite_source;
+
 static void tb_mruby_run_suite(const char *suite, tb_mruby_suite_state state,
-                               const tb_test_file *files, size_t count)
+                               const tb_test_file *files, size_t count,
+                               tb_mruby_suite_source source)
 {
     TB_TEST_REQUIRE_UINT(count, >, 0);
     TB_TEST_REQUIRE_UINT(tb_mruby_support_files_count, ==, 1);
     for (size_t index = 0; index < count; index++)
     {
-        bool passed = tb_mruby_run_suite_file(suite, state, &files[index]);
+        tb_test_file file = files[index];
+        tb_ruby_format_output *output = NULL;
+        if (source == TB_MRUBY_SUITE_FORMATTED)
+        {
+            /* A file the formatter refuses, such as one that tests a syntax
+             * error, runs as it is: the output's text is the source. */
+            (void)tb_ruby_format_source(file.name, (const char *)file.bytes, file.length, &output);
+            size_t length = 0;
+            file.bytes = (const unsigned char *)tb_ruby_format_text(output, &length);
+            file.length = length;
+        }
+        bool passed = tb_mruby_run_suite_file(suite, state, &file);
         if (!passed)
         {
-            tb_fmt_print_error("failed: %s/%s\n", suite, files[index].name);
+            tb_fmt_print_error("failed: %s/%s%s\n", suite, files[index].name,
+                               source == TB_MRUBY_SUITE_FORMATTED ? ", formatted" : "");
         }
         TB_TEST_EXPECT(passed);
+        tb_ruby_format_destroy(output);
     }
 }
 
 /* The core's suite: the language and its built-in classes. */
 TB_TEST(mruby_suite, the_core_passes_its_own_tests)
 {
-    tb_mruby_run_suite("core", TB_MRUBY_SUITE_CORE, tb_mruby_core_files, tb_mruby_core_files_count);
+    tb_mruby_run_suite("core", TB_MRUBY_SUITE_CORE, tb_mruby_core_files, tb_mruby_core_files_count,
+                       TB_MRUBY_SUITE_AS_WRITTEN);
 }
 
 /* The suite of each gem the engine carries. */
 TB_TEST(mruby_suite, every_gem_passes_its_own_tests)
 {
-    tb_mruby_run_suite("gems", TB_MRUBY_SUITE_GEMS, tb_mruby_gem_files, tb_mruby_gem_files_count);
+    tb_mruby_run_suite("gems", TB_MRUBY_SUITE_GEMS, tb_mruby_gem_files, tb_mruby_gem_files_count,
+                       TB_MRUBY_SUITE_AS_WRITTEN);
 }
 
 /* The engine's own tests of its runtime (tests/data/mruby/engine), in
@@ -278,5 +307,24 @@ TB_TEST(mruby_suite, every_gem_passes_its_own_tests)
 TB_TEST(mruby_suite, the_engine_tests_of_the_runtime_pass)
 {
     tb_mruby_run_suite("engine", TB_MRUBY_SUITE_GEMS, tb_mruby_engine_files,
-                       tb_mruby_engine_files_count);
+                       tb_mruby_engine_files_count, TB_MRUBY_SUITE_AS_WRITTEN);
+}
+
+/* Each suite again, as the Ruby formatter rewrites and lays it out. */
+TB_TEST(mruby_suite, the_core_passes_its_own_tests_formatted)
+{
+    tb_mruby_run_suite("core", TB_MRUBY_SUITE_CORE, tb_mruby_core_files, tb_mruby_core_files_count,
+                       TB_MRUBY_SUITE_FORMATTED);
+}
+
+TB_TEST(mruby_suite, every_gem_passes_its_own_tests_formatted)
+{
+    tb_mruby_run_suite("gems", TB_MRUBY_SUITE_GEMS, tb_mruby_gem_files, tb_mruby_gem_files_count,
+                       TB_MRUBY_SUITE_FORMATTED);
+}
+
+TB_TEST(mruby_suite, the_engine_tests_of_the_runtime_pass_formatted)
+{
+    tb_mruby_run_suite("engine", TB_MRUBY_SUITE_GEMS, tb_mruby_engine_files,
+                       tb_mruby_engine_files_count, TB_MRUBY_SUITE_FORMATTED);
 }

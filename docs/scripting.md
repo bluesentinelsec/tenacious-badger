@@ -522,6 +522,19 @@ The parser's skeleton is lrama's copy of Bison's, under the GPL with the
 special exception that lets a parser it generates be distributed under any
 license; the generated parser is the engine's under mruby's MIT license.
 
+Two additions serve tools that read Ruby without running it, such as the
+Ruby formatter ([ruby-format](ruby-format.md)), and change nothing for a
+program that runs:
+
+- `mrb_parser_set_token_hook()` reports each token, comment and embedded
+  document the lexer reads.
+- The parser state's `canonical` flag makes `mrb_generate_code()` compile
+  two spellings of one meaning alike, for comparing programs: a
+  condition's parentheses and `!` folded into its branch or loop, and an
+  assignment or return of an `if` moved into its branches. A program
+  compiled so assumes `!` is `BasicObject#!`, and is compared, never run.
+  It lives in `codegen.c`, so the grammar and `y.tab.c` are unchanged.
+
 `lex.def`, the table of keywords that gperf generated from `keywords`, is
 maintained by hand: the engine builds without gperf, and the keywords of the
 language change rarely. Change both together.

@@ -26,4 +26,10 @@ int tb_host_command_test(const tb_command_call *call);
  * docs/badger-doc.md specifies it. */
 int tb_host_command_doc(const tb_command_call *call);
 
+/* `NAME format [--check] [--diff]` and `NAME fmt`: the Ruby of the project
+ * in the current directory formatted (badger/ruby_format.h), as
+ * docs/badger-format.md specifies; 0 when every file is formatted, or was,
+ * with nothing reported, and 1 otherwise. */
+int tb_host_command_format(const tb_command_call *call);
+
 #endif

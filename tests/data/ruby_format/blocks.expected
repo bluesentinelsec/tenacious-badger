@@ -28,6 +28,8 @@ list.each do
 end
 list.each do
 end
-puts [1, 2].map { |x| x * 2 }
+puts([1, 2].map do |x|
+  x * 2
+end)
 hash = { a: 1, b: { c: 2 } }
 empty = {}

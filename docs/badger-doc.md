@@ -3,7 +3,7 @@
 **Status:** the specification `badger doc` is built to. The author set its
 surface on 2026-12-01: go doc's, a symbol as a positional argument and
 `-u`, `-all` and `-src` with go doc's spelling, beside `--json` ([decision
-0013](decisions/0013-badger-doc-is-go-doc.md)). The doc comments it shows
+0014](decisions/0014-badger-doc-is-go-doc.md)). The doc comments it shows
 are [decision 0012](decisions/0012-doc-comments.md)'s, and the runtime API
 under it is `badger/doc.h` ([doc](doc.md)).
 
