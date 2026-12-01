@@ -922,20 +922,13 @@ typedef struct tb_doc_argument
 static void tb_doc_read_arguments(const tb_doc_walker *walker, size_t position, tb_array *arguments)
 {
     size_t open = tb_doc_next(walker, position);
-    size_t first = open;
-    size_t last = open;
     bool parenthesized = tb_doc_opens_parenthesis(tb_doc_kind_at(walker, open)) &&
                          open < walker->count &&
                          walker->tokens[open].begin == walker->tokens[position].end;
-    if (parenthesized)
-    {
-        first = tb_doc_next(walker, open);
-        last = tb_doc_matching_close(walker, open);
-    }
-    else
-    {
-        last = tb_doc_statement_end(walker, open);
-    }
+    /* Inside the parentheses, or to the end of the statement without them. */
+    size_t first = parenthesized ? tb_doc_next(walker, open) : open;
+    size_t last =
+        parenthesized ? tb_doc_matching_close(walker, open) : tb_doc_statement_end(walker, open);
     size_t depth = 0;
     size_t start = first;
     for (size_t at = first; at < last; at++)
