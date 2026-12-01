@@ -104,7 +104,7 @@ static void states(generator *g, const tb_cli_command *cmd, size_t depth, size_t
         for (size_t i = 0; i < level->option_count; i++)
         {
             const tb_cli_option *o = &level->options[i];
-            bool value = !o->flag && !o->counter;
+            bool value = !o->flag && !o->counter && !o->rest;
             if (o->short_name)
             {
                 char name[] = {o->short_name, 0};

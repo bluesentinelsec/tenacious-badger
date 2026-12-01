@@ -7,7 +7,7 @@ build registers: a directory and one line of CMake. Nothing else changes
 when a demo is added.
 
 Everything `badger` does is the runtime's **host** module
-(`badger/host.h`, in `badger.dll` and `badger_static`): its command line,
+(`badger/host.h`, in `badger.dll` and `badger_static`): its commands,
 the settings, the home screen and the list of categories, the fades, the
 shell of pause, options, return home and exit, and the capture of a card. The
 executable holds only its `main` and the list of demos the build
@@ -15,9 +15,13 @@ registered. The engine's developer demos draw with the host's **kit**
 (`badger/host_kit.h`). `badger` is built with the engine
 (`TB_BUILD_STUDIO`, on when the engine is the top-level project).
 
+`badger` is a program of commands, and the studio is the one it runs when
+none is named; [the `badger` command line](badger.md) describes them all.
+The studio's options follow `badger studio`, or come first with no command:
+
 ```
 badger                                    # the home screen
-badger list                               # every demo, with its category
+badger demos                              # every demo, with its category
 badger --demo spinning_shapes             # play a demo at once
 badger --renderer d3d11                   # draw with another backend
 badger --no-audio                         # open no audio device
@@ -28,11 +32,12 @@ badger --inspector --ui-scale 150         # the developer demos' inspector, larg
 badger --demo lighting --card --frames 121 --capture lighting.png   # a card, as the build captures it
 badger --demo triangle --card --frames 3  # one demo by itself, as the tests play it
 badger --log-file badger.log              # the output in a file, as under Proton
+badger studio --help                      # every option of the studio
 ```
 
 | Option | Does |
 | --- | --- |
-| `list` | Lists every demo: its name, its category and its title |
+| `badger demos` | Lists every demo: its name, its category and its title |
 | `--demo NAME` | Plays the demo at once, from the home screen |
 | `--set NAME=VALUE` | Gives a setting a value for the session; may be given more than once |
 | `--renderer NAME` | The same as `--set graphics.renderer=NAME` |

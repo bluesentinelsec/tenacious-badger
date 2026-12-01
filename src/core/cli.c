@@ -68,7 +68,7 @@ static bool tb_cli_is_argument(const tb_cli_option *option)
 
 static bool tb_cli_takes_value(const tb_cli_option *option)
 {
-    return option->flag == NULL && option->counter == NULL;
+    return option->flag == NULL && option->counter == NULL && option->rest == NULL;
 }
 
 static bool tb_cli_is_letter(char character)
@@ -91,6 +91,7 @@ static size_t tb_cli_destinations(const tb_cli_option *option)
     count += option->number != NULL ? 1u : 0u;
     count += option->choice != NULL ? 1u : 0u;
     count += option->texts != NULL ? 1u : 0u;
+    count += option->rest != NULL ? 1u : 0u;
     return count;
 }
 
@@ -137,6 +138,13 @@ static void tb_cli_check_option(const tb_cli_option *option)
     if (option->texts != NULL)
     {
         TB_ASSERT(option->capacity > 0 && option->count != NULL);
+    }
+    if (option->rest != NULL)
+    {
+        TB_ASSERT(option->long_name != NULL && option->short_name == '\0' &&
+                  option->single_dash == NULL);
+        TB_ASSERT(option->count != NULL && option->environment == NULL &&
+                  option->config_key == NULL);
     }
 }
 
@@ -521,6 +529,13 @@ static tb_cli_result tb_cli_apply(tb_cli_parser *parser, const tb_cli_found *fou
         {
             (*option->counter)++;
         }
+    }
+    else if (option->rest != NULL)
+    {
+        /* A terminator: what follows is the program's, and the parse ends. */
+        *option->rest = parser->arguments + parser->index;
+        *option->count = parser->count - parser->index;
+        parser->index = parser->count;
     }
     else if (option->text != NULL)
     {
@@ -1347,6 +1362,13 @@ static void tb_cli_entry_name(const tb_cli_option *option, char *text, size_t ca
     {
         tb_cli_value_name(option, value, sizeof(value));
     }
+    else if (option->rest != NULL)
+    {
+        used = tb_fmt_buffer(value, sizeof(value), "%s...",
+                             option->name != NULL ? option->name : "ARGUMENTS");
+        tb_cli_cut_at_character(value, used, sizeof(value));
+        used = 0;
+    }
     if (option->short_name != '\0' && option->long_name != NULL)
     {
         used = tb_fmt_buffer(text, capacity, "-%c, --%s", option->short_name, option->long_name);
@@ -1731,30 +1753,59 @@ static void tb_cli_to_error(void *context, const char *bytes, size_t length)
     (void)tb_fmt_print_error("%.*s", (int)length, bytes);
 }
 
-int tb_cli_finish(const tb_cli_outcome *outcome)
+/* Formats into a sink, for the parts of a finish. */
+static void tb_cli_write_to(tb_fmt_sink *sink, void *context, const char *format, ...)
 {
+    va_list arguments;
+    va_start(arguments, format);
+    (void)tb_fmt_vwrite(sink, context, format, arguments);
+    va_end(arguments);
+}
+
+int tb_cli_finish_to(const tb_cli_outcome *outcome, tb_fmt_sink *output, void *output_context,
+                     tb_fmt_sink *error, void *error_context)
+{
+    TB_ASSERT(output != NULL && error != NULL);
     tb_cli_check_outcome(outcome);
     switch (outcome->result)
     {
     case TB_CLI_OK:
         return EXIT_SUCCESS;
     case TB_CLI_HELP:
-        tb_cli_write_help(outcome, tb_cli_to_output, NULL);
-        return tb_fmt_flush() ? EXIT_SUCCESS : EXIT_FAILURE;
+        tb_cli_write_help(outcome, output, output_context);
+        return EXIT_SUCCESS;
     case TB_CLI_VERSION:
-        (void)tb_fmt_print("%s %s\n", outcome->program, outcome->path[0]->version);
-        return tb_fmt_flush() ? EXIT_SUCCESS : EXIT_FAILURE;
+        tb_cli_write_to(output, output_context, "%s %s\n", outcome->program,
+                        outcome->path[0]->version);
+        return EXIT_SUCCESS;
     case TB_CLI_ERROR:
         break;
     }
-    tb_cli_write_usage(outcome, tb_cli_to_error, NULL);
-    (void)tb_fmt_print_error("%s", outcome->program);
+    tb_cli_write_usage(outcome, error, error_context);
+    tb_cli_write_to(error, error_context, "%s", outcome->program);
     for (size_t depth = 1; depth < outcome->depth; depth++)
     {
-        (void)tb_fmt_print_error(" %s", outcome->path[depth]->name);
+        tb_cli_write_to(error, error_context, " %s", outcome->path[depth]->name);
     }
-    (void)tb_fmt_print_error(": error: %s\n", outcome->message);
-    return tb_fmt_flush_error() ? TB_CLI_EXIT_USAGE : EXIT_FAILURE;
+    tb_cli_write_to(error, error_context, ": error: %s\n", outcome->message);
+    return TB_CLI_EXIT_USAGE;
+}
+
+int tb_cli_finish(const tb_cli_outcome *outcome)
+{
+    const int status = tb_cli_finish_to(outcome, tb_cli_to_output, NULL, tb_cli_to_error, NULL);
+
+    switch (outcome->result)
+    {
+    case TB_CLI_OK:
+        return status;
+    case TB_CLI_HELP:
+    case TB_CLI_VERSION:
+        return tb_fmt_flush() ? status : EXIT_FAILURE;
+    case TB_CLI_ERROR:
+        break;
+    }
+    return tb_fmt_flush_error() ? status : EXIT_FAILURE;
 }
 
 int tb_cli_run(const tb_cli_command *program, size_t count, const char *const *arguments,
