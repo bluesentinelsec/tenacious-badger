@@ -238,6 +238,7 @@ set(TB_TEST_CASE_SOURCES
     platform/window_test.c
     settings/engine_settings_test.c
     settings/settings_test.c
+    terminal/terminal_test.c
     shader/shader_cache_test.c
     shader/shader_compile_test.c
     ${TB_SHADER_REFLECTION_SOURCE}
@@ -383,6 +384,7 @@ target_compile_definitions(tb_memory_checked_tests PRIVATE TB_TEST_CHECK_MEMORY)
 # "jobs/deque.h".
 set(TB_INTERNAL_TEST_CASE_SOURCES
     core/decimal_fast_test.c
+    terminal/terminal_decode_test.c
     core/decimal_rounding_test.c
     core/exclusive_list_test.c
     core/fs_transaction_test.c
@@ -523,13 +525,29 @@ if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
     set_source_files_properties(render/pipeline_library_test.c render/stage_resources_test.c PROPERTIES COMPILE_DEFINITIONS
         "${tb_transfer_backends};TB_TEST_SHADER_DIRECTORY=\"${PROJECT_BINARY_DIR}/bin\"")
 endif()
+# Terminal drivers, on terminals each case makes: a pseudoconsole on
+# Windows, in which tb_terminal_probe runs as a command-line program, and a
+# pseudo-terminal on Linux and macOS.
+if(TB_TERMINAL_DRIVER_SOURCES)
+    if(WIN32)
+        add_executable(tb_terminal_probe platform/win32/terminal_probe.c)
+        target_link_libraries(tb_terminal_probe PRIVATE TenaciousBadger::badger)
+        tb_configure_target(tb_terminal_probe)
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/win32/terminal_console_test.c)
+        set_source_files_properties(platform/win32/terminal_console_test.c PROPERTIES
+            COMPILE_DEFINITIONS "TB_TERMINAL_PROBE=\"$<TARGET_FILE:tb_terminal_probe>\"")
+    else()
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/posix/terminal_pty_test.c)
+    endif()
+endif()
 set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCES}
     ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_PROJECT_SOURCES} ${TB_TOOL_SOURCES} ${TB_SCENE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
     ${TB_VFS_SOURCES} ${TB_SCRIPT_SOURCES} ${TB_RUBY_FORMAT_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
-    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_MRUBY_OBJECTS})
+    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES}
+    ${TB_TERMINAL_DRIVER_SOURCES} ${TB_MRUBY_OBJECTS})
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_AUDIO_DEVICE_SOURCES)
     # Named null PCMs let the ALSA test open a late registry entry on any host.
@@ -548,6 +566,9 @@ function(tb_add_internal_tests target)
     tb_add_tests(${target} SOURCES ${TB_INTERNAL_TEST_CASE_SOURCES} ${ARGN})
     if(tb_transfer_backends)
         add_dependencies(${target} badger_shaders)
+    endif()
+    if(TARGET tb_terminal_probe)
+        add_dependencies(${target} tb_terminal_probe)
     endif()
     target_sources(${target} PRIVATE ${TB_ENGINE_SOURCES})
     target_link_libraries(${target} PRIVATE ${TB_MATH_LIBRARIES})
@@ -979,6 +1000,7 @@ set(TB_PLATFORM_INTERFACE_HEADERS
     "${PROJECT_SOURCE_DIR}/include/badger/random.h"
     "${PROJECT_SOURCE_DIR}/include/badger/stack.h"
     "${PROJECT_SOURCE_DIR}/include/badger/system.h"
+    "${PROJECT_SOURCE_DIR}/include/badger/terminal.h"
     "${PROJECT_SOURCE_DIR}/include/badger/thread.h"
     "${PROJECT_SOURCE_DIR}/include/badger/window.h")
 list(JOIN TB_PLATFORM_INTERFACE_HEADERS "," tb_platform_interface_headers)
@@ -986,7 +1008,7 @@ add_test(NAME platform_default.every_function_reports_not_implemented
     COMMAND "${CMAKE_COMMAND}" "-DTB_PROBE=$<TARGET_FILE:tb_platform_default_probe>"
         "-DTB_HEADERS=${tb_platform_interface_headers}"
         "-DTB_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
-        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c"
+        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformDefault.cmake")
 # The package key: compiled in from a key file and from a password, it comes
 # back whole and is nowhere in the executable; and keys are made and kept.
