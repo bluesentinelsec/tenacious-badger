@@ -420,8 +420,9 @@ module WeatherReport
 end
 ```
 
-`lib/cli/app_test.rb`. The test library comes with `badger test`, and the
-tests are written in its shape:
+`lib/cli/app_test.rb`, in the shape of `Badger::Test`, the test library
+`badger test` runs ([tools](tools.md#testing-a-tool)); every test
+`badger new` writes passes under it:
 
 ```ruby
 module WeatherReport

@@ -282,6 +282,19 @@ so a tool's exit code is the status of the `SystemExit` that ends it
 (`tb_script_error`'s `exit_status`). `Kernel#gets` reads `$stdin`, never the
 files `ARGV` names. The [cheat sheet](ruby-cheatsheet.md) has each method.
 
+## Tests of a project's Ruby
+
+A state whose configuration sets `test` defines `Badger::Test`, the test
+library `badger test` runs ([tools](tools.md#testing-a-tool)); no other
+state has the name. A caller requires the test files, then
+`tb_script_test_count()` collects the tests they define: each class under
+`Badger::Test` in the order defined, and each of its public `test_` methods
+in the order of their names. `tb_script_test_name()` names one,
+`Class#test_name`, and `tb_script_test_run()` runs it on an instance of its
+own and says whether it passed, failed an assertion
+(`Badger::Test::Failure`, with the file and line of the assertion in
+`tb_script_last_error()`), or raised anything else.
+
 ## Debugging
 
 `badger/script.h` carries a source-level debugger for a state's Ruby, as a C
@@ -522,6 +535,10 @@ binding through `badger/script.h` alone: requiring, errors and backtraces,
 logging, what scripts can reach and running out of memory, then actor classes
 and their types in the registry, instances made from a scene's checked
 `script` component, hooks, and signals between Ruby and C.
+`tests/script/script_testing_test.c` tests `Badger::Test`: which states
+define it, the order tests are collected in, each assertion passing and
+failing at its own line, and `run_main` over a fixture tool
+(`tests/data/script/tested`).
 `tests/script/script_debug_test.c` runs scripted debugger sessions over a
 fixture project (`tests/data/script/debug`), and checks each stop in order
 and what it shows; in a Release build it checks that the debugger says it

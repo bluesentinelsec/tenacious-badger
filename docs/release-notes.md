@@ -478,3 +478,21 @@ project, `require("lib/cli/app")`, and `tb_tool_run()` runs the root
 `main.rb`. `badger new` writes the layout with example modules in `lib/`
 and `internal/`, which `--no-scaffold` leaves out, and
 `tb_name_namespace()` makes the project's Ruby namespace from its name.
+
+`badger test` runs a tool project's tests, as `go test` and `cargo test` do:
+every `*_test.rb` in the project, beside the code it tests, each in a
+script state of its own, headless and granted only the features the
+project declares. `Badger::Test`, the test library, is Ruby defined in C: a
+test is a class under it and each of its `test_` methods, with
+`assert_equal`, `assert_true`, `assert_false`, `assert_includes` and
+`assert_raises`, a failure naming the file and line of the assertion; and
+`run_main(args)` runs a tool's `main(args)` with the console captured,
+returning its exit code, standard output and standard error. `--run`
+selects tests by name, and `--json` reports for a program; it exits 0 when
+every test passes, and 1 otherwise. The tests `badger new` writes pass.
+`tb_tool_test()` (`badger/tool.h`) is the runtime API, and
+`tb_script_test_count()` and `tb_script_test_run()` (`badger/script.h`) run
+the tests a state defines. A tool's manifest is now checked as it is to
+run, and a project whose `type` is not `tool` is refused by `badger run`
+and `badger test`; `tb_project_type()` says it. See [the badger command
+line](badger.md#badger-test).
