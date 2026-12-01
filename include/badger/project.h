@@ -83,6 +83,15 @@ TB_API const char *tb_project_id(const tb_project *project);
 /** @brief The project's `name`. @param project Required. @return Valid as long as the project. */
 TB_API const char *tb_project_name(const tb_project *project);
 
+/**
+ * @brief The project's `type`: "app", "tool", "library" or "plugin"
+ * (decision 0010); a version 1 project's `kind` migrates to it.
+ * @param project Required.
+ * @return Valid as long as the project.
+ * @par Threading As the project.
+ */
+TB_API const char *tb_project_type(const tb_project *project);
+
 /** @brief Whether the project's `type` is `app`: a game or a GUI application,
  * as opposed to a tool, a library or a plugin. @param project Required. */
 TB_API bool tb_project_is_application(const tb_project *project);

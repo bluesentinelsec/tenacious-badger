@@ -28,6 +28,8 @@ CHEATSHEET = 'docs/ruby-cheatsheet.md'
 NOT_API = {
     # Ruby calls it when a class of Badger::Actor is defined; scripts do not.
     ('Badger::Actor', 'singleton', 'inherited'),
+    # Ruby calls it when a class of tests is defined, which collects it.
+    ('Badger::Test', 'singleton', 'inherited'),
 }
 
 DEFINITION = re.compile(

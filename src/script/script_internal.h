@@ -63,6 +63,11 @@ struct tb_script
     size_t input_length;
     size_t input_capacity;
     bool input_ended;
+    /* Badger::Test's (script_test.c): whether the state defines it, and the
+     * names of the tests the last count collected, owned. */
+    bool test_defined;
+    char **test_names;
+    size_t test_count;
 };
 
 /* A copy of `length` bytes of text, terminated, on the engine's heap. */
@@ -97,6 +102,13 @@ tb_script_result tb_script_features_define(tb_script *script);
 
 /* The debugger's are in script_debug.c: tb_script_debugger_detach() is
  * called as a state is destroyed, while its VM is open. */
+
+/* Defines Badger::Test, for a state of tests (script_test.c). OK, or why
+ * not, recorded. */
+tb_script_result tb_script_test_define(tb_script *script);
+
+/* Releases the names of the tests a state collected. */
+void tb_script_test_release(tb_script *script);
 
 /* Releases every instance a state has left, before the state closes. */
 void tb_script_actor_release(tb_script *script);
