@@ -152,7 +152,7 @@ TB_TEST(burrow_player, sensitivity_scales_and_inverting_flips_the_vertical)
     TB_TEST_EXPECT_FLOAT_NEAR(player.pitch, 20.0f * BURROW_LOOK_RADIANS, NEAR);
 }
 
-/* The executable and badger-demo's Burrow both look as the mouse's settings
+/* The executable and badger's Burrow both look as the mouse's settings
  * say, read at each event, so that the options menu's changes apply at
  * once. */
 TB_TEST(burrow_player, the_look_follows_the_mouse_settings)

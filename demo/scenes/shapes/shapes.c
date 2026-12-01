@@ -1,27 +1,32 @@
 /* Shapes: every shape the renderer generates, lit, turning, on a grid,
- * under the fly camera. The kit draws them (demo_kit_shapes.c), as other
+ * under the fly camera. The kit draws them (host_kit_shapes.c), as other
  * demos draw them under what they show. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 /* ---------------------------------------------------------------------------
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene shapes_kit = {.create = demo_kit_shapes_create,
-                                          .draw = demo_kit_shapes_draw,
-                                          .destroy = demo_kit_shapes_destroy,
-                                          .clear = {0.10f, 0.11f, 0.13f, 1}};
-
-static bool shapes_demo_create(demo_context *context, void **state)
+/* The kit's shapes are the scene. A table cannot hold the address of a
+ * function of the engine's shared library, so it holds these. */
+static bool shapes_create(tb_host_kit *box, void **state)
 {
-    return demo_kit_create(context, &shapes_kit, state);
+    return tb_host_kit_shapes_create(box, state);
 }
 
-const demo_scene demo_scene_shapes = {.create = shapes_demo_create,
-                                      .enter = demo_kit_enter,
-                                      .update = demo_kit_update,
-                                      .draw = demo_kit_draw,
-                                      .event = demo_kit_event,
-                                      .pause = demo_kit_pause,
-                                      .settings_changed = demo_kit_settings_changed,
-                                      .destroy = demo_kit_destroy};
+static void shapes_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
+{
+    tb_host_kit_shapes_draw(box, state, frame);
+}
+
+static void shapes_destroy(tb_host_kit *box, void *state)
+{
+    tb_host_kit_shapes_destroy(box, state);
+}
+
+static const tb_host_kit_scene shapes_kit = {.create = shapes_create,
+                                             .draw = shapes_draw,
+                                             .destroy = shapes_destroy,
+                                             .clear = {0.10f, 0.11f, 0.13f, 1}};
+
+const tb_host_scene demo_scene_shapes = {.kit = &shapes_kit};

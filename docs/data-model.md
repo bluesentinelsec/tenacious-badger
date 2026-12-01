@@ -431,7 +431,7 @@ build's. `resources/burrow/project.json` is Burrow's; it is checked in CI
 (`data_tool.burrow_is_ready_to_export`), and is not yet what Burrow boots
 from: its room is still made in C, and its scene, `Content/Scenes/room.scene.json`,
 describes it with `behavior` components the game module will register.
-`demo/project.json` is the demo host's, for when it hosts data scenes.
+`demo/project.json` is the studio's, for when it hosts data scenes.
 
 ### Keys of the project
 
@@ -1300,7 +1300,7 @@ and starts it. A hook may do either: what it does waits until the walk that
 called it ends, so a walk never reaches an actor spawned during it, and an
 actor removed during it is updated to its end.
 
-**In the demo host.** `badger-demo`'s *Data Orrery* (`demo/scenes/data_orrery`)
+**In the studio.** `badger`'s *Data Orrery* (`demo/scenes/data_orrery`)
 is a scene of data: its planets are nested actors, its moons a scene placed
 three times as a prefab, two with overrides of their orbits, and the orbit
 a behavior the demo registers as a type of its own (`demo.orbit`), as a game

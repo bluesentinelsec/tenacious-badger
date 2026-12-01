@@ -2,7 +2,7 @@
  * it, the menus, and the game loop, which flies the player through the
  * graybox room at its fixed ticks and draws the room, the HUD, and the
  * menus between them. Without a window the same loop runs the player, and
- * draws nothing. The game itself, which badger-demo also plays, is the
+ * draws nothing. The game itself, which badger also plays, is the
  * burrow_game library's. */
 #include "burrow_app.h"
 

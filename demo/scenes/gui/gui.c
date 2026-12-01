@@ -12,7 +12,7 @@
  * takes the mouse over the form, the keys while a widget has the focus,
  * and Tab and the arrows, which navigate it from the keyboard alone; the
  * fly camera has the rest. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 #include "gui_options.h"
 
 #include "badger/canvas.h"
@@ -215,11 +215,11 @@ static void gui_on_panel_reload(tb_widget panel, const tb_gui_file_error *error,
     (void)panel;
     if (error == NULL)
     {
-        (void)tb_fmt_print("badger-demo: gui: %s loaded again\n", GUI_PANEL_PATH);
+        (void)tb_fmt_print("badger: gui: %s loaded again\n", GUI_PANEL_PATH);
         gui_set_status(scene, "The panel was loaded again.");
         return;
     }
-    (void)tb_fmt_print("badger-demo: gui: %s\n", error->message);
+    (void)tb_fmt_print("badger: gui: %s\n", error->message);
     (void)tb_fmt_buffer(scene->text, sizeof(scene->text), "The panel's file: %s.", error->reason);
     gui_set_status(scene, scene->text);
 }
@@ -399,7 +399,7 @@ static void gui_build_panel(gui_scene *scene, tb_widget root)
     (void)tb_gui_register_command(scene->gui, "show_reset_dialog", gui_on_show_dialog, scene);
     if (tb_gui_load_file(root, scene->resources, GUI_PANEL_PATH, &panel, &error) != TB_GUI_FILE_OK)
     {
-        (void)tb_fmt_print("badger-demo: gui: %s\n", error.message);
+        (void)tb_fmt_print("badger: gui: %s\n", error.message);
         return;
     }
     (void)tb_gui_watch(panel, scene->resources, GUI_PANEL_PATH,
@@ -410,18 +410,18 @@ static void gui_build_panel(gui_scene *scene, tb_widget root)
  * The scene.
  * ------------------------------------------------------------------------- */
 
-static bool gui_scene_create(demo_kit *box, void **state)
+static bool gui_scene_create(tb_host_kit *box, void **state)
 {
     gui_scene *const scene = tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
 
     *state = scene;
-    (void)demo_kit_shapes_create(box, &scene->shapes);
+    (void)tb_host_kit_shapes_create(box, &scene->shapes);
     scene->resources = box->files;
     scene->volume_percent = 70;
     if (!tb_ui_fonts_open(box->catalog, NULL, &scene->fonts))
     {
-        (void)tb_fmt_print("badger-demo: gui: this build of the engine carries no UI font; "
+        (void)tb_fmt_print("badger: gui: this build of the engine carries no UI font; "
                            "the GUI is not drawn\n");
         return true;
     }
@@ -446,7 +446,7 @@ static bool gui_scene_create(demo_kit *box, void **state)
     return true;
 }
 
-static void gui_scene_destroy(demo_kit *box, void *state)
+static void gui_scene_destroy(tb_host_kit *box, void *state)
 {
     gui_scene *const scene = state;
 
@@ -478,12 +478,12 @@ static void gui_scene_destroy(demo_kit *box, void *state)
     tb_ui_fonts_close(&scene->fonts);
     if (scene->shapes != NULL)
     {
-        demo_kit_shapes_destroy(box, scene->shapes);
+        tb_host_kit_shapes_destroy(box, scene->shapes);
     }
     tb_free(scene);
 }
 
-static bool gui_scene_event(demo_kit *box, void *state, const tb_window_event *event)
+static bool gui_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
     gui_scene *const scene = state;
     const tb_window_event_type type = event->type;
@@ -510,11 +510,11 @@ static bool gui_scene_event(demo_kit *box, void *state, const tb_window_event *e
     return false;
 }
 
-static void gui_scene_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void gui_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     gui_scene *const scene = state;
 
-    demo_kit_shapes_draw(box, scene->shapes, frame);
+    tb_host_kit_shapes_draw(box, scene->shapes, frame);
     if (scene->gui == NULL)
     {
         return;
@@ -530,23 +530,11 @@ static void gui_scene_draw(demo_kit *box, void *state, const demo_kit_frame *fra
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene gui_kit = {.create = gui_scene_create,
-                                       .draw = gui_scene_draw,
-                                       .destroy = gui_scene_destroy,
-                                       .event = gui_scene_event,
-                                       .clear = {0.10f, 0.11f, 0.13f, 1},
-                                       .whole_window = true};
+static const tb_host_kit_scene gui_kit = {.create = gui_scene_create,
+                                          .draw = gui_scene_draw,
+                                          .destroy = gui_scene_destroy,
+                                          .event = gui_scene_event,
+                                          .clear = {0.10f, 0.11f, 0.13f, 1},
+                                          .whole_window = true};
 
-static bool gui_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &gui_kit, state);
-}
-
-const demo_scene demo_scene_gui = {.create = gui_demo_create,
-                                   .enter = demo_kit_enter,
-                                   .update = demo_kit_update,
-                                   .draw = demo_kit_draw,
-                                   .event = demo_kit_event,
-                                   .pause = demo_kit_pause,
-                                   .settings_changed = demo_kit_settings_changed,
-                                   .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_gui = {.kit = &gui_kit};

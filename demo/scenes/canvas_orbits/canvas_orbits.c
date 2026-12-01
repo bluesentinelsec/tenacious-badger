@@ -2,7 +2,7 @@
  * with the 2D canvas in the viewport's units, so that the picture keeps its
  * place at every window size and display scale. A scene with no 3D at all:
  * it draws its canvas over the clear color alone. */
-#include "demo.h"
+#include "badger/host.h"
 
 #include "badger/canvas.h"
 #include "badger/math.h"
@@ -20,20 +20,20 @@ typedef struct orbits_scene
     double seconds; /* The scene's simulated time, at the last frame. */
 } orbits_scene;
 
-static bool orbits_create(demo_context *context, void **state)
+static bool orbits_create(tb_host_context *context, void **state)
 {
     (void)context;
     *state = tb_calloc(1, sizeof(orbits_scene));
     return true;
 }
 
-static void orbits_enter(demo_context *context, void *state)
+static void orbits_enter(tb_host_context *context, void *state)
 {
     (void)state;
-    demo_set_clear(context, (tb_vec4){0.03f, 0.04f, 0.08f, 1.0f});
+    tb_host_context_set_clear(context, (tb_vec4){0.03f, 0.04f, 0.08f, 1.0f});
 }
 
-static void orbits_update(demo_context *context, void *state, const demo_time *time)
+static void orbits_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
     orbits_scene *const scene = state;
 
@@ -42,10 +42,10 @@ static void orbits_update(demo_context *context, void *state, const demo_time *t
     scene->seconds = time->seconds + time->alpha * time->tick_seconds;
 }
 
-static void orbits_draw(demo_context *context, void *state, const demo_time *time)
+static void orbits_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
     const orbits_scene *const scene = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     const tb_canvas_view view = tb_canvas_view_viewport(&viewport);
     const tb_vec2 middle = tb_viewport_design_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
@@ -71,14 +71,14 @@ static void orbits_draw(demo_context *context, void *state, const demo_time *tim
     }
 }
 
-static void orbits_destroy(demo_context *context, void *state)
+static void orbits_destroy(tb_host_context *context, void *state)
 {
     (void)context;
     tb_free(state);
 }
 
-const demo_scene demo_scene_canvas_orbits = {.create = orbits_create,
-                                             .enter = orbits_enter,
-                                             .update = orbits_update,
-                                             .draw = orbits_draw,
-                                             .destroy = orbits_destroy};
+const tb_host_scene demo_scene_canvas_orbits = {.create = orbits_create,
+                                                .enter = orbits_enter,
+                                                .update = orbits_update,
+                                                .draw = orbits_draw,
+                                                .destroy = orbits_destroy};

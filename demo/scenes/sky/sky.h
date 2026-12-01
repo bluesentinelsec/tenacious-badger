@@ -3,13 +3,13 @@
 #ifndef SKY_H
 #define SKY_H
 
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include <stdbool.h>
 
 /* Make the shapes and the sky: a cube map's when `cube` is true. */
-bool sky_create_any(demo_kit *box, void **state, bool cube);
-void sky_draw(demo_kit *box, void *state, const demo_kit_frame *frame);
-void sky_destroy(demo_kit *box, void *state);
+bool sky_create_any(tb_host_kit *box, void **state, bool cube);
+void sky_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame);
+void sky_destroy(tb_host_kit *box, void *state);
 
 #endif

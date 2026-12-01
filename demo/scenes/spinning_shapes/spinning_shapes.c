@@ -2,7 +2,7 @@
  * a sun and two colored lamps that circle them. The simplest 3D demo: meshes
  * the renderer generates, lights added on entering and removed on leaving,
  * motion at the fixed tick, and frames drawn between ticks. */
-#include "demo.h"
+#include "badger/host.h"
 
 #include "badger/light.h"
 #include "badger/math.h"
@@ -34,9 +34,9 @@ typedef struct shapes_scene
 static const tb_vec3 shapes_lamp_colors[SHAPES_LAMP_COUNT] = {{1.0f, 0.55f, 0.25f},
                                                               {0.3f, 0.6f, 1.0f}};
 
-static bool shapes_create(demo_context *context, void **state)
+static bool shapes_create(tb_host_context *context, void **state)
 {
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
     shapes_scene *const scene = tb_calloc(1, sizeof(*scene));
 
     *state = scene;
@@ -61,10 +61,10 @@ static tb_light shapes_lamp(size_t index, float angle)
     return lamp;
 }
 
-static void shapes_enter(demo_context *context, void *state)
+static void shapes_enter(tb_host_context *context, void *state)
 {
     shapes_scene *const scene = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
     tb_light sun = TB_LIGHT_INIT;
     tb_camera camera = tb_camera_perspective(tb_radians(55.0f));
 
@@ -78,11 +78,11 @@ static void shapes_enter(demo_context *context, void *state)
         scene->lamps[index] = tb_renderer_add_light(renderer, &lamp);
     }
     (void)tb_camera_look_at(&camera, (tb_vec3){0.0f, 2.4f, 6.0f}, (tb_vec3){0.0f, 0.5f, 0.0f});
-    demo_set_camera(context, &camera);
-    demo_set_clear(context, (tb_vec4){0.08f, 0.09f, 0.12f, 1.0f});
+    tb_host_context_set_camera(context, &camera);
+    tb_host_context_set_clear(context, (tb_vec4){0.08f, 0.09f, 0.12f, 1.0f});
 }
 
-static void shapes_tick(demo_context *context, void *state, const demo_time *time)
+static void shapes_tick(tb_host_context *context, void *state, const tb_host_time *time)
 {
     shapes_scene *const scene = state;
 
@@ -91,10 +91,10 @@ static void shapes_tick(demo_context *context, void *state, const demo_time *tim
     scene->angle += SHAPES_TURN_SPEED * (float)time->tick_seconds;
 }
 
-static void shapes_draw(demo_context *context, void *state, const demo_time *time)
+static void shapes_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
     shapes_scene *const scene = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
     const float angle = scene->last_angle + (scene->angle - scene->last_angle) * (float)time->alpha;
     const tb_quat spin = tb_quat_from_axis_angle((tb_vec3){0.0f, 1.0f, 0.0f}, angle);
     const tb_quat tumble =
@@ -123,10 +123,10 @@ static void shapes_draw(demo_context *context, void *state, const demo_time *tim
         (tb_vec4){0.25f, 0.6f, 0.4f, 1.0f});
 }
 
-static void shapes_leave(demo_context *context, void *state)
+static void shapes_leave(tb_host_context *context, void *state)
 {
     shapes_scene *const scene = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
 
     tb_renderer_remove_light(renderer, scene->sun);
     for (size_t index = 0; index < SHAPES_LAMP_COUNT; index++)
@@ -135,10 +135,10 @@ static void shapes_leave(demo_context *context, void *state)
     }
 }
 
-static void shapes_destroy(demo_context *context, void *state)
+static void shapes_destroy(tb_host_context *context, void *state)
 {
     shapes_scene *const scene = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
 
     if (scene == NULL)
     {
@@ -151,9 +151,9 @@ static void shapes_destroy(demo_context *context, void *state)
     tb_free(scene);
 }
 
-const demo_scene demo_scene_spinning_shapes = {.create = shapes_create,
-                                               .enter = shapes_enter,
-                                               .tick = shapes_tick,
-                                               .draw = shapes_draw,
-                                               .leave = shapes_leave,
-                                               .destroy = shapes_destroy};
+const tb_host_scene demo_scene_spinning_shapes = {.create = shapes_create,
+                                                  .enter = shapes_enter,
+                                                  .tick = shapes_tick,
+                                                  .draw = shapes_draw,
+                                                  .leave = shapes_leave,
+                                                  .destroy = shapes_destroy};

@@ -1,0 +1,985 @@
+/* The host: the window, the renderer, the shell and the director, run by
+ * the game loop. Each frame reads the host's input, applies the settings,
+ * moves the director on, keeps the shell's screen in step with it, then
+ * draws the scene or the home screen, the shell, and the fade over all. */
+#include "badger/host.h"
+
+#include "host_context.h"
+#include "host_director.h"
+#include "host_input.h"
+#include "host_shell.h"
+
+#include "badger/assert.h"
+#include "badger/bitmap.h"
+#include "badger/canvas.h"
+#include "badger/cli.h"
+#include "badger/fmt.h"
+#include "badger/fs.h"
+#include "badger/game_loop.h"
+#include "badger/material.h"
+#include "badger/memory.h"
+#include "badger/path.h"
+#include "badger/renderer.h"
+#include "badger/shader_cache.h"
+#include "badger/skinning.h"
+#include "badger/str.h"
+#include "badger/stream.h"
+#include "badger/vfs.h"
+#include "badger/viewport.h"
+#include "badger/window.h"
+
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Bytes of a directory the host finds its files in. */
+#define TB_HOST_PATH_CAPACITY 4096
+
+/* Where each entry's files are in the host's content directory:
+ * Demos/<name>. */
+#define TB_HOST_FILES_DIRECTORY "Demos"
+
+/* The most displays the options name. */
+#define TB_HOST_MOST_DISPLAYS 16
+
+/* The most actions of a test's script, and the bytes of one of its words. */
+#define TB_HOST_MOST_NAVIGATION 512
+#define TB_HOST_WORD_CAPACITY 32
+
+/* The canvas layer of the fade and of the load's progress: over everything. */
+#define TB_HOST_FADE_LAYER 100000
+
+/* The load's progress bar: its height and margin, in units of the design. */
+#define TB_HOST_PROGRESS_HEIGHT 6.0f
+#define TB_HOST_PROGRESS_MARGIN 96.0f
+
+/* The longest a fade may be, in seconds. */
+#define TB_HOST_MOST_FADE_SECONDS 5.0
+
+/* Behind the home screen. */
+static const tb_vec4 tb_host_home_clear = {0.05f, 0.05f, 0.07f, 1.0f};
+
+/* The progress bar's track and fill. */
+static const tb_vec4 tb_host_progress_track = {1.0f, 1.0f, 1.0f, 0.12f};
+static const tb_vec4 tb_host_progress_fill = {0.95f, 0.75f, 0.30f, 0.9f};
+
+static const char *const tb_host_easing_choices[TB_HOST_EASING_COUNT] = {"linear", "smooth",
+                                                                         "cubic"};
+
+/* Nanoseconds a second, for the fixed clock. */
+#define TB_HOST_NANOSECONDS 1000000000.0
+
+/* A clock that moves a tick each frame, for captures that must be the same
+ * on every run. */
+typedef struct tb_host_fixed_clock
+{
+    uint64_t now;  /* nanoseconds */
+    uint64_t step; /* a tick's */
+} tb_host_fixed_clock;
+
+typedef struct tb_host
+{
+    const tb_host_options *options;
+    const tb_engine_settings *engine;
+    tb_window_system *system;
+    tb_window *window;
+    tb_renderer *renderer;
+    tb_shader_cache *shader_cache;
+    tb_vfs *shader_files; /* Beside the executable: Shaders/<backend>.tbsl. */
+    tb_vfs *content;
+    tb_font_catalog *catalog;
+    tb_theme *theme;
+    tb_display displays[TB_HOST_MOST_DISPLAYS];
+    size_t display_count;
+    tb_gamepad_system *gamepads; /* The loop's; NULL without them. */
+    tb_host_input input;
+    char files_directory[TB_HOST_PATH_CAPACITY];
+    tb_host_context *context;
+    tb_host_director *director;
+    tb_host_shell *shell;
+    tb_game_loop *loop;
+    tb_rhi_backend backend;    /* The renderer's, when last looked at. */
+    uint64_t settings_version; /* Of the registry, when last looked at. */
+    uint64_t vsync_version;
+    uint64_t fade_version;
+    tb_host_phase phase; /* The director's, when last looked at. */
+    bool failure_said;   /* The director's failure was said. */
+    const tb_host_entry *start;
+    tb_host_input_action navigation[TB_HOST_MOST_NAVIGATION];
+    size_t navigation_count;
+    size_t navigation_next;
+    tb_host_fixed_clock fixed_clock;
+    int status;
+} tb_host;
+
+void tb_host_settings_add(tb_settings *settings, tb_host_settings *host)
+{
+    tb_settings_add_family(settings,
+                           &(tb_settings_family){.name = "demo",
+                                                 .title = "Demo host",
+                                                 .description = "How the host moves between "
+                                                                "its home screen and its scenes.",
+                                                 .for_players = true});
+    host->fade_seconds = tb_settings_add(
+        settings, &(tb_setting_definition){.name = "demo.fade_seconds",
+                                           .description = "How long the fades to black and back "
+                                                          "take, in seconds; 0 cuts.",
+                                           .type = TB_SETTING_NUMBER,
+                                           .number = {0.35, 0.0, TB_HOST_MOST_FADE_SECONDS}});
+    host->fade_easing = tb_settings_add(
+        settings, &(tb_setting_definition){.name = "demo.fade_easing",
+                                           .description = "How a fade moves: evenly, or slower at "
+                                                          "its ends.",
+                                           .type = TB_SETTING_CHOICE,
+                                           .choice = {tb_host_easing_choices, TB_HOST_EASING_COUNT,
+                                                      TB_HOST_EASING_SMOOTH}});
+}
+
+/* ---------------------------------------------------------------------------
+ * Pausing, returning, and exiting.
+ * ------------------------------------------------------------------------- */
+
+static void tb_host_pause(tb_host *host)
+{
+    if (tb_host_director_phase(host->director) != TB_HOST_PHASE_PLAYING ||
+        tb_host_director_paused(host->director))
+    {
+        return;
+    }
+    tb_host_director_set_paused(host->director, true);
+    (void)tb_window_set_relative_mouse(host->window, false, NULL);
+    tb_host_shell_show(host->shell, TB_HOST_SCREEN_PAUSE);
+}
+
+static void tb_host_on_play(void *user, const tb_host_entry *entry)
+{
+    tb_host *const host = user;
+
+    (void)tb_host_director_open(host->director, entry);
+}
+
+static void tb_host_on_resume(void *user)
+{
+    tb_host *const host = user;
+
+    tb_host_director_set_paused(host->director, false);
+    tb_host_shell_show(host->shell, TB_HOST_SCREEN_NONE);
+}
+
+static void tb_host_on_return_home(void *user)
+{
+    tb_host *const host = user;
+
+    tb_host_shell_show(host->shell, TB_HOST_SCREEN_NONE);
+    (void)tb_host_director_return_home(host->director);
+}
+
+static void tb_host_on_exit(void *user)
+{
+    tb_host *const host = user;
+
+    tb_host_shell_show(host->shell, TB_HOST_SCREEN_NONE);
+    (void)tb_host_director_exit(host->director);
+}
+
+/* Closing the window asks first, over the pause menu when a scene plays;
+ * a developer build's `developer.quit_without_asking` exits at once. */
+static void tb_host_close_requested(tb_host *host)
+{
+    if (tb_setting_boolean(host->engine->developer.quit_without_asking))
+    {
+        tb_host_on_exit(host);
+        return;
+    }
+    tb_host_pause(host);
+    tb_host_shell_ask_exit(host->shell);
+}
+
+/* ---------------------------------------------------------------------------
+ * Input.
+ * ------------------------------------------------------------------------- */
+
+static void tb_host_act(tb_host *host, const tb_host_input_action *action)
+{
+    const tb_host_screen screen = tb_host_shell_screen(host->shell);
+
+    if (!tb_host_director_settled(host->director))
+    {
+        return;
+    }
+    if (action->action == TB_HOST_ACTION_MENU)
+    {
+        if (screen == TB_HOST_SCREEN_NONE)
+        {
+            tb_host_pause(host);
+        }
+        else if (screen == TB_HOST_SCREEN_PAUSE)
+        {
+            tb_host_on_resume(host);
+        }
+        return;
+    }
+    if (action->action == TB_HOST_ACTION_NAVIGATE)
+    {
+        tb_host_shell_navigate(host->shell, action->nav);
+    }
+}
+
+/* What the player asked of the host this frame: a gamepad's menu, and a
+ * test's next action once nothing fades. The GUI navigates by the loop's
+ * `ui` actions itself. */
+static void tb_host_read_input(tb_host *host)
+{
+    if (tb_host_input_take_menu(&host->input))
+    {
+        const tb_host_input_action menu = {TB_HOST_ACTION_MENU, TB_GUI_NAV_NONE};
+        tb_host_act(host, &menu);
+    }
+    if (host->navigation_next < host->navigation_count && tb_host_director_settled(host->director))
+    {
+        const tb_host_input_action action = host->navigation[host->navigation_next];
+        host->navigation_next++;
+        tb_host_act(host, &action);
+    }
+}
+
+static bool tb_host_is_input(tb_window_event_type type)
+{
+    return type == TB_WINDOW_EVENT_KEY_DOWN || type == TB_WINDOW_EVENT_KEY_UP ||
+           type == TB_WINDOW_EVENT_TEXT_INPUT || type == TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN ||
+           type == TB_WINDOW_EVENT_MOUSE_BUTTON_UP || type == TB_WINDOW_EVENT_MOUSE_WHEEL ||
+           type == TB_WINDOW_EVENT_MOUSE_MOVED || type == TB_WINDOW_EVENT_MOUSE_RELATIVE_MOTION;
+}
+
+static bool tb_host_on_event(void *user, const tb_window_event *event)
+{
+    tb_host *const host = user;
+    const tb_window_event_type type = event->type;
+
+    if (type == TB_WINDOW_EVENT_CLOSE_REQUESTED)
+    {
+        tb_host_close_requested(host);
+        return true;
+    }
+    if (type == TB_WINDOW_EVENT_FOCUS_LOST &&
+        tb_setting_boolean(host->engine->gameplay.pause_when_unfocused))
+    {
+        tb_host_pause(host);
+    }
+    if (!tb_host_director_settled(host->director))
+    {
+        /* Nothing is chosen while a fade covers the screen. */
+        return tb_host_is_input(type);
+    }
+    if (tb_host_shell_screen(host->shell) == TB_HOST_SCREEN_NONE)
+    {
+        if (tb_host_input_is_menu_event(event))
+        {
+            tb_host_pause(host);
+            return true;
+        }
+        return tb_host_director_event(host->director, event);
+    }
+    return tb_host_shell_event(host->shell, event);
+}
+
+/* ---------------------------------------------------------------------------
+ * Frames.
+ * ------------------------------------------------------------------------- */
+
+static void tb_host_on_tick(void *user, const tb_game_time *time)
+{
+    tb_host *const host = user;
+
+    tb_host_director_tick(host->director, time->tick_seconds);
+}
+
+/* Each fade's length: the setting's, or none for a scene run by itself. */
+static double tb_host_fade_seconds(const tb_host *host)
+{
+    if (host->options->direct)
+    {
+        return 0.0;
+    }
+    return tb_setting_number(host->options->host->fade_seconds);
+}
+
+/* Settings the renderer takes as they change, and the scene is told of;
+ * the game loop applies the window's. */
+static void tb_host_apply_settings(tb_host *host)
+{
+    const tb_engine_settings *const engine = host->engine;
+    const uint64_t vsync = tb_setting_version(engine->display.vsync);
+    const uint64_t version = tb_settings_version(host->options->settings);
+    const uint64_t fade = tb_setting_version(host->options->host->fade_seconds) +
+                          tb_setting_version(host->options->host->fade_easing);
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+    tb_rhi_device_info info = {0};
+    uint32_t changes = 0;
+
+    if (vsync != host->vsync_version)
+    {
+        tb_renderer_set_vsync(host->renderer, tb_setting_choice(engine->display.vsync) != 0);
+        host->vsync_version = vsync;
+    }
+    if (fade != host->fade_version)
+    {
+        tb_host_director_set_fade(
+            host->director, tb_host_fade_seconds(host),
+            (tb_host_easing)tb_setting_choice(host->options->host->fade_easing));
+        host->fade_version = fade;
+    }
+    tb_renderer_set_anisotropy(host->renderer, tb_engine_settings_anisotropy(engine));
+    tb_renderer_quality_from_settings(engine, &quality);
+    tb_renderer_set_quality(host->renderer, &quality);
+    tb_viewport_policy_from_settings(engine, &policy);
+    if (tb_host_director_scene_shown(host->director) && tb_host_context_whole_window(host->context))
+    {
+        /* A tool's scene: logical pixels over the whole window. */
+        policy.design_width = 0;
+        policy.design_height = 0;
+    }
+    tb_renderer_set_viewport_policy(host->renderer, &policy,
+                                    tb_viewport_aspect_ratio_from_settings(engine));
+    if (version != host->settings_version)
+    {
+        changes |= TB_HOST_CHANGE_SETTINGS;
+        host->settings_version = version;
+    }
+    tb_rhi_device_info_of(tb_renderer_device(host->renderer), &info);
+    if (info.backend != host->backend)
+    {
+        changes |= TB_HOST_CHANGE_RENDERER;
+        host->backend = info.backend;
+    }
+    if (changes != 0)
+    {
+        tb_host_director_settings_changed(host->director, changes);
+    }
+}
+
+/* A scene run by itself ended, or was never shown: exit, failing if it
+ * was not. */
+static void tb_host_end_direct(tb_host *host)
+{
+    const char *const failure = tb_host_director_failure(host->director);
+
+    if (failure[0] != '\0')
+    {
+        (void)tb_fmt_print_error("%s: %s\n", host->options->name, failure);
+        host->status = EXIT_FAILURE;
+    }
+    tb_game_loop_quit(host->loop);
+}
+
+/* Keep the shell's screen in step with the director, whatever phases a
+ * long frame passed through: home while the home screen is settled or
+ * fading in, nothing while a fade or a load covers the screen or a scene
+ * plays unpaused; and say why a scene was not shown, once. */
+static void tb_host_follow_director(tb_host *host)
+{
+    const tb_host_phase phase = tb_host_director_phase(host->director);
+    const tb_host_screen screen = tb_host_shell_screen(host->shell);
+    const bool covered = phase == TB_HOST_PHASE_TO_SCENE || phase == TB_HOST_PHASE_LOADING ||
+                         phase == TB_HOST_PHASE_TO_EXIT || phase == TB_HOST_PHASE_TO_HOME;
+    const bool home = phase == TB_HOST_PHASE_HOME || phase == TB_HOST_PHASE_HOME_IN;
+    const bool playing =
+        tb_host_director_scene_shown(host->director) && !tb_host_director_paused(host->director);
+
+    if (phase == TB_HOST_PHASE_EXITED)
+    {
+        tb_game_loop_quit(host->loop);
+    }
+    if (host->options->direct && host->start == NULL && home)
+    {
+        tb_host_end_direct(host);
+        return;
+    }
+    if ((covered || playing) && screen != TB_HOST_SCREEN_NONE)
+    {
+        tb_host_shell_show(host->shell, TB_HOST_SCREEN_NONE);
+    }
+    if (home && screen == TB_HOST_SCREEN_NONE)
+    {
+        tb_host_shell_show(host->shell, TB_HOST_SCREEN_HOME);
+    }
+    if (phase == host->phase)
+    {
+        return;
+    }
+    host->phase = phase;
+    if (host->options->trace)
+    {
+        (void)tb_fmt_print("%s: phase %s\n", host->options->name, tb_host_phase_name(phase));
+    }
+    const char *const failure = tb_host_director_failure(host->director);
+    if (home && failure[0] != '\0' && !host->failure_said)
+    {
+        tb_host_shell_say(host->shell, "The demo did not start", failure);
+        host->failure_said = true;
+    }
+    if (!home)
+    {
+        host->failure_said = false;
+    }
+}
+
+/* The fade over everything, across the whole frame, bars included; and
+ * the load's progress over the black. */
+static void tb_host_draw_fade(tb_host *host)
+{
+    const double darkness = tb_host_director_darkness(host->director);
+    const tb_canvas_view pixels = tb_canvas_view_pixels();
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_renderer_size(host->renderer, &width, &height);
+    tb_canvas_set_view(host->renderer, &pixels);
+    tb_canvas_set_layer(host->renderer, TB_HOST_FADE_LAYER);
+    if (darkness > 0.0)
+    {
+        tb_canvas_fill_rect(host->renderer,
+                            (tb_canvas_rect){0.0f, 0.0f, (float)width, (float)height},
+                            (tb_vec4){0.0f, 0.0f, 0.0f, (float)darkness});
+    }
+    if (tb_host_director_phase(host->director) != TB_HOST_PHASE_LOADING)
+    {
+        return;
+    }
+    const tb_viewport viewport = tb_renderer_viewport(host->renderer);
+    const tb_canvas_view design = tb_canvas_view_viewport(&viewport);
+    const float across = viewport.size.x - TB_HOST_PROGRESS_MARGIN * 2.0f;
+    const float down = viewport.size.y - TB_HOST_PROGRESS_MARGIN;
+    tb_canvas_set_view(host->renderer, &design);
+    tb_canvas_set_layer(host->renderer, TB_HOST_FADE_LAYER + 1);
+    tb_canvas_fill_rect(
+        host->renderer,
+        (tb_canvas_rect){TB_HOST_PROGRESS_MARGIN, down, across, TB_HOST_PROGRESS_HEIGHT},
+        tb_host_progress_track);
+    tb_canvas_fill_rect(host->renderer,
+                        (tb_canvas_rect){TB_HOST_PROGRESS_MARGIN, down,
+                                         across * tb_host_director_progress(host->director),
+                                         TB_HOST_PROGRESS_HEIGHT},
+                        tb_host_progress_fill);
+}
+
+static void tb_host_recover(tb_host *host)
+{
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+
+    if (tb_renderer_recover_device(host->renderer, &error) == TB_RHI_OK)
+    {
+        (void)tb_fmt_print("%s: recovered the graphics device\n", host->options->name);
+        return;
+    }
+    (void)tb_fmt_print_error("%s: the graphics device was lost: %s\n", host->options->name,
+                             error.message);
+    host->status = EXIT_FAILURE;
+    tb_game_loop_quit(host->loop);
+}
+
+static void tb_host_draw(tb_host *host, const tb_host_frame *frame)
+{
+    const bool scene = tb_host_director_scene_shown(host->director);
+    const tb_vec4 clear = scene ? tb_host_context_clear(host->context) : tb_host_home_clear;
+    const tb_camera *const camera = tb_host_context_camera(host->context);
+
+    if (!tb_renderer_begin_frame(host->renderer, camera, clear))
+    {
+        if (tb_rhi_wait(tb_renderer_device(host->renderer), 0) == TB_RHI_DEVICE_LOST)
+        {
+            tb_host_recover(host);
+        }
+        return;
+    }
+    tb_host_director_draw(host->director, frame);
+    tb_host_shell_draw(host->shell, host->renderer);
+    tb_host_draw_fade(host);
+    if (tb_renderer_end_frame(host->renderer) == TB_RHI_DEVICE_LOST)
+    {
+        tb_host_recover(host);
+    }
+}
+
+/* The mixer follows the settings, and the fade: a scene's sound fades with
+ * its picture. */
+static void tb_host_follow_audio(tb_host *host, const tb_game_time *time)
+{
+    tb_mixer *const mixer = tb_host_context_mixer_if_open(host->context);
+
+    if (mixer == NULL)
+    {
+        return;
+    }
+    tb_mixer_apply_settings(mixer, host->engine, time->focused);
+    const double master = tb_setting_number(host->engine->audio.master_volume);
+    const double light = 1.0 - tb_host_director_darkness(host->director);
+    tb_mixer_set_volume(mixer, TB_MIXER_MASTER, (float)(master * light));
+}
+
+/* Whether this frame is the last of developer.frame_count, which
+ * --capture saves. */
+static bool tb_host_capturing(const tb_host *host, const tb_game_time *time)
+{
+    const int64_t frames = tb_setting_integer(host->engine->developer.frame_count);
+
+    return host->options->capture != NULL && frames > 0 && time->frame + 1 == (uint64_t)frames;
+}
+
+/* Save the frame the renderer captured: a BMP file when its name ends in
+ * .bmp, a PNG file otherwise. */
+static void tb_host_save_capture(tb_host *host)
+{
+    const char *const path = host->options->capture;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    const uint8_t *const pixels = tb_renderer_captured(host->renderer, &width, &height);
+    tb_stream stream = {0};
+    bool saved = false;
+
+    if (pixels != NULL && tb_stream_open_file((tb_path_view){path, tb_str_length(path)},
+                                              TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE,
+                                              NULL, &stream) == TB_FS_OK)
+    {
+        const size_t size = (size_t)width * height * 4u;
+        tb_bitmap *const bitmap = tb_bitmap_create_from(pixels, size, width, height,
+                                                        (size_t)width * 4u, TB_BITMAP_BGRA8, NULL);
+        const tb_bitmap_png_options png = {.color = TB_BITMAP_PNG_RGB8};
+        if (tb_str_ends_with(path, ".bmp"))
+        {
+            saved = tb_bitmap_write_bmp(bitmap, TB_BITMAP_BMP_32, &stream, NULL) == TB_BITMAP_OK;
+        }
+        else
+        {
+            saved = tb_bitmap_write_png(bitmap, &png, &stream, NULL) == TB_BITMAP_OK;
+        }
+        saved = tb_stream_close(&stream) == TB_STREAM_OK && saved;
+        tb_bitmap_destroy(bitmap);
+    }
+    if (saved)
+    {
+        (void)tb_fmt_print("%s: saved %s\n", host->options->name, path);
+        return;
+    }
+    (void)tb_fmt_print_error("%s: %s could not be written\n", host->options->name, path);
+    host->status = EXIT_FAILURE;
+}
+
+static void tb_host_on_frame(void *user, const tb_game_time *time)
+{
+    tb_host *const host = user;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_host_read_input(host);
+    tb_host_apply_settings(host);
+    if (host->options->direct && host->start != NULL)
+    {
+        (void)tb_host_director_play(host->director, host->start);
+        host->start = NULL;
+    }
+    tb_renderer_size(host->renderer, &width, &height);
+    const tb_host_frame frame = {.seconds = time->frame_seconds,
+                                 .alpha = time->alpha,
+                                 .tick_seconds = time->tick_seconds,
+                                 .width = width,
+                                 .height = height};
+    tb_host_director_frame(host->director, &frame);
+    tb_game_loop_set_paused(host->loop, tb_host_director_paused(host->director));
+    tb_host_follow_director(host);
+    if (host->start != NULL && tb_host_director_phase(host->director) == TB_HOST_PHASE_HOME)
+    {
+        (void)tb_host_director_open(host->director, host->start);
+        host->start = NULL;
+    }
+    const tb_viewport viewport = tb_renderer_viewport(host->renderer);
+    char hints[TB_HOST_INPUT_HINTS_CAPACITY] = {0};
+    tb_host_input_hints(&host->input, hints);
+    tb_host_shell_set_hints(host->shell, hints);
+    tb_host_shell_update(host->shell, &viewport, time->frame_seconds);
+    if (tb_host_shell_screen(host->shell) != TB_HOST_SCREEN_NONE)
+    {
+        tb_window_set_cursor(host->window, tb_host_shell_cursor(host->shell));
+    }
+    tb_host_follow_audio(host, time);
+    tb_host_context_collect(host->context);
+    if (tb_host_capturing(host, time))
+    {
+        tb_renderer_capture_next_frame(host->renderer);
+    }
+    tb_host_draw(host, &frame);
+    if (tb_host_capturing(host, time))
+    {
+        tb_host_save_capture(host);
+    }
+    /* The next frame is a tick later. */
+    host->fixed_clock.now += host->fixed_clock.step;
+}
+
+/* ---------------------------------------------------------------------------
+ * Files.
+ * ------------------------------------------------------------------------- */
+
+/* A directory beside the executable, normalized; false when it cannot be
+ * named. */
+static bool tb_host_beside(const char *relative, char path[TB_HOST_PATH_CAPACITY])
+{
+    char executable[TB_HOST_PATH_CAPACITY] = {0};
+    char joined[TB_HOST_PATH_CAPACITY] = {0};
+    size_t required = 0;
+    const tb_path_style style = tb_fs_native_style();
+
+    if (tb_fs_get_location(TB_FS_EXECUTABLE, executable, sizeof(executable), &required) != TB_FS_OK)
+    {
+        return false;
+    }
+    return tb_path_join(style, (tb_path_view){executable, tb_str_length(executable)},
+                        (tb_path_view){relative, tb_str_length(relative)}, joined, sizeof(joined),
+                        &required) == TB_PATH_OK &&
+           tb_path_normalize(style, (tb_path_view){joined, tb_str_length(joined)}, path,
+                             TB_HOST_PATH_CAPACITY, &required) == TB_PATH_OK;
+}
+
+/* The host's content: beside the executable, in its content directory; in
+ * a developer build, the source tree's over it, where an author edits it as
+ * it runs. */
+static tb_vfs *tb_host_content(const tb_host_options *options)
+{
+    tb_vfs *const vfs = tb_vfs_create(NULL);
+    char directory[TB_HOST_PATH_CAPACITY] = {0};
+
+    if (tb_host_beside(options->content_directory, directory))
+    {
+        (void)tb_vfs_mount_directory(vfs, "", 0, directory, 0);
+    }
+    if (!options->developer)
+    {
+        return vfs;
+    }
+    for (size_t index = 0; index < options->source_content_count; index++)
+    {
+        const int priority = index < (size_t)INT_MAX - 1 ? (int)index + 1 : INT_MAX;
+        (void)tb_vfs_mount_directory(vfs, "", 0, options->source_content[index], priority);
+    }
+    return vfs;
+}
+
+/* Where the renderer finds the shader libraries the build writes, beside
+ * the executable; and the user's shader cache, while shaders may be
+ * compiled at run time. */
+static void tb_host_shader_files(tb_host *host)
+{
+    char directory[TB_HOST_PATH_CAPACITY] = {0};
+    char cache[TB_HOST_PATH_CAPACITY] = {0};
+
+    host->shader_files = tb_vfs_create(NULL);
+    if (tb_host_beside(".", directory))
+    {
+        (void)tb_vfs_mount_directory(host->shader_files, "", 0, directory, 0);
+    }
+    if (tb_setting_boolean(host->engine->shaders.runtime_compile) &&
+        tb_shader_cache_default_directory(cache, sizeof(cache)))
+    {
+        (void)tb_shader_cache_open(cache, &host->shader_cache);
+    }
+}
+
+/* Read a script of actions: words joined by commas. */
+static bool tb_host_read_navigation(tb_host *host, const char *script)
+{
+    const size_t length = tb_str_length(script);
+    size_t start = 0;
+
+    for (size_t at = 0; at <= length; at++)
+    {
+        if (at < length && script[at] != ',')
+        {
+            continue;
+        }
+        char word[TB_HOST_WORD_CAPACITY] = {0};
+        const size_t size = at - start;
+        tb_host_input_action action = {0};
+        if (size >= sizeof(word) || host->navigation_count >= TB_HOST_MOST_NAVIGATION)
+        {
+            (void)tb_fmt_print_error("%s: error: --navigate: too long\n", host->options->name);
+            return false;
+        }
+        memcpy(word, script + start, size);
+        if (!tb_host_input_named(word, &action))
+        {
+            (void)tb_fmt_print_error("%s: error: --navigate: '%s' is not an action\n",
+                                     host->options->name, word);
+            return false;
+        }
+        host->navigation[host->navigation_count] = action;
+        host->navigation_count++;
+        start = at + 1;
+    }
+    return true;
+}
+
+/* ---------------------------------------------------------------------------
+ * Starting and stopping.
+ * ------------------------------------------------------------------------- */
+
+static void tb_host_trace(void *user, const tb_host_entry *entry, const char *what)
+{
+    const tb_host *const host = user;
+
+    (void)tb_fmt_print("%s: scene %s: %s\n", host->options->name, entry->name, what);
+}
+
+static int tb_host_open_renderer(tb_host *host)
+{
+    tb_renderer_options options = {0};
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    tb_rhi_device_info info = {0};
+
+    tb_host_shader_files(host);
+    options.window = host->window;
+    options.device.adapter =
+        host->options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE;
+    options.device.validation = host->options->validation;
+    options.vsync = tb_setting_choice(host->engine->display.vsync) != 0;
+    options.anisotropy = tb_engine_settings_anisotropy(host->engine);
+    options.shader_vfs = host->shader_files;
+    options.shader_cache = host->shader_cache;
+    options.shader_library_only = !tb_setting_boolean(host->engine->shaders.runtime_compile);
+    tb_engine_settings_device_options(host->engine, &options.device);
+    if (tb_renderer_create(&options, &host->renderer, &error) != TB_RHI_OK)
+    {
+        (void)tb_fmt_print_error("%s: error: no renderer: %s; --renderer=null runs "
+                                 "without drawing\n",
+                                 host->options->name, error.message);
+        return EXIT_FAILURE;
+    }
+    tb_renderer_force_cpu_skinning(host->renderer, host->options->launch.cpu_skinning);
+    tb_rhi_device_info_of(tb_renderer_device(host->renderer), &info);
+    host->backend = info.backend;
+    host->vsync_version = tb_setting_version(host->engine->display.vsync);
+    (void)tb_fmt_print("%s: drawing with %s on %s\n", host->options->name,
+                       tb_rhi_backend_name(info.backend), info.adapter);
+    return EXIT_SUCCESS;
+}
+
+static int tb_host_open_shell(tb_host *host)
+{
+    char error[TB_HOST_SHELL_ERROR_CAPACITY] = {0};
+    const tb_host_options *const options = host->options;
+
+    host->content = tb_host_content(options);
+    host->catalog = tb_font_catalog_create(NULL);
+    host->theme = tb_theme_create_game(host->renderer, TB_THEME_GAME_FANTASY);
+    host->display_count = tb_window_system_display_count(host->system);
+    if (host->display_count > TB_HOST_MOST_DISPLAYS)
+    {
+        host->display_count = TB_HOST_MOST_DISPLAYS;
+    }
+    for (size_t index = 0; index < host->display_count; index++)
+    {
+        tb_window_system_display(host->system, index, &host->displays[index]);
+    }
+    const tb_host_shell_options shell = {
+        .name = options->name,
+        .content = host->content,
+        .catalog = host->catalog,
+        .settings = options->settings,
+        .engine = host->engine,
+        .renderer = host->renderer,
+        .adapter = options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
+        .shader_files = host->shader_files,
+        .player_path = options->player_path,
+        .theme = host->theme,
+        .displays = host->displays,
+        .display_count = host->display_count,
+        .entries = options->entries,
+        .entry_count = options->entry_count,
+        .categories = options->categories,
+        .category_count = options->category_count,
+        .callbacks = {.play = tb_host_on_play,
+                      .resume = tb_host_on_resume,
+                      .return_home = tb_host_on_return_home,
+                      .exit = tb_host_on_exit,
+                      .user = host},
+        .watch = options->developer,
+        .trace = options->trace};
+    host->shell = tb_host_shell_create(&shell, error);
+    if (host->shell == NULL)
+    {
+        (void)tb_fmt_print_error("%s: error: the home screen cannot be built: %s\n",
+                                 host->options->name, error);
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+}
+
+static uint64_t tb_host_fixed_now(void *context)
+{
+    const tb_host_fixed_clock *const clock = context;
+
+    return clock->now;
+}
+
+static void tb_host_fixed_wait_until(void *context, uint64_t nanoseconds)
+{
+    /* The fixed clock never waits: its frames run as fast as they can. */
+    (void)context;
+    (void)nanoseconds;
+}
+
+/* The game loop, which gathers input and opens the gamepads; the shell's
+ * GUI navigates by its `ui` actions. */
+static void tb_host_open_loop(tb_host *host)
+{
+    const double rate = (double)tb_setting_integer(host->engine->engine.tick_rate);
+    const tb_game_clock fixed = {.now = tb_host_fixed_now,
+                                 .wait_until = tb_host_fixed_wait_until,
+                                 .context = &host->fixed_clock};
+
+    host->fixed_clock.step = (uint64_t)(TB_HOST_NANOSECONDS / (rate > 0.0 ? rate : 60.0));
+    host->loop = tb_game_loop_create(
+        &(tb_game_loop_options){.system = host->system,
+                                .window = host->window,
+                                .settings = host->engine,
+                                .clock = host->options->fixed_clock ? &fixed : NULL,
+                                .callbacks = {.tick = tb_host_on_tick,
+                                              .frame = tb_host_on_frame,
+                                              .event = tb_host_on_event,
+                                              .context = host}});
+    host->gamepads = tb_game_loop_gamepads(host->loop);
+    tb_host_input_attach(&host->input, host->loop, tb_host_shell_gui(host->shell));
+}
+
+static void tb_host_open_scenes(tb_host *host)
+{
+    char files[TB_HOST_PATH_CAPACITY] = {0};
+    (void)tb_fmt_buffer(files, sizeof(files), "%s/%s", host->options->content_directory,
+                        TB_HOST_FILES_DIRECTORY);
+    (void)tb_host_beside(files, host->files_directory);
+    const tb_host_context_desc context = {.name = host->options->name,
+                                          .renderer = host->renderer,
+                                          .system = host->system,
+                                          .window = host->window,
+                                          .settings = host->options->settings,
+                                          .engine = host->engine,
+                                          .gamepads = host->gamepads,
+                                          .fonts = host->catalog,
+                                          .files_directory = host->files_directory,
+                                          .launch = host->options->launch,
+                                          .audio = host->options->audio};
+    host->context = tb_host_context_create(&context);
+    host->director = tb_host_director_create(&(tb_host_director_options){
+        .context = host->context,
+        .fade_seconds = tb_host_fade_seconds(host),
+        .easing = (tb_host_easing)tb_setting_choice(host->options->host->fade_easing),
+        .trace = tb_host_trace,
+        .user = host});
+    host->fade_version = tb_setting_version(host->options->host->fade_seconds) +
+                         tb_setting_version(host->options->host->fade_easing);
+}
+
+static void tb_host_close(tb_host *host)
+{
+    if (host->renderer != NULL)
+    {
+        (void)tb_rhi_wait_idle(tb_renderer_device(host->renderer));
+    }
+    /* The scene leaves, and the GUI lets go of the loop's input, before the
+     * loop and its gamepads go. */
+    tb_host_director_destroy(host->director);
+    tb_host_context_destroy(host->context);
+    tb_host_input_detach(&host->input);
+    tb_game_loop_destroy(host->loop);
+    tb_host_shell_destroy(host->shell, host->renderer);
+    tb_theme_destroy(host->theme);
+    tb_font_catalog_destroy(host->catalog);
+    tb_vfs_destroy(host->content);
+    tb_renderer_destroy(host->renderer);
+    tb_vfs_destroy(host->shader_files);
+    tb_shader_cache_close(host->shader_cache);
+    tb_window_destroy(host->window);
+    tb_window_system_close(host->system);
+}
+
+static const tb_host_entry *tb_host_find(const tb_host_options *options, const char *name)
+{
+    for (size_t index = 0; index < options->entry_count; index++)
+    {
+        if (tb_str_equal(options->entries[index].name, name))
+        {
+            return &options->entries[index];
+        }
+    }
+    return NULL;
+}
+
+static int tb_host_open(tb_host *host)
+{
+    tb_window_options window = {0};
+    tb_window_error error = TB_WINDOW_ERROR_INIT;
+
+    if (tb_window_system_open(NULL, &host->system, &error) != TB_WINDOW_OK)
+    {
+        (void)tb_fmt_print_error("%s: error: no window: %s\n", host->options->name, error.message);
+        return EXIT_FAILURE;
+    }
+    tb_engine_settings_window_options(host->engine, host->options->name, &window);
+    /* coverage-off: only a system out of resources refuses a window */
+    if (tb_window_create(host->system, &window, &host->window, &error) != TB_WINDOW_OK)
+    {
+        (void)tb_fmt_print_error("%s: error: the window could not be made: %s\n",
+                                 host->options->name, error.message);
+        return EXIT_FAILURE;
+    }
+    /* coverage-on */
+    if (tb_host_open_renderer(host) != EXIT_SUCCESS || tb_host_open_shell(host) != EXIT_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
+    tb_host_open_loop(host);
+    tb_host_open_scenes(host);
+    return EXIT_SUCCESS;
+}
+
+int tb_host_run(const tb_host_options *options)
+{
+    tb_host *const host = tb_calloc(1, sizeof(*host));
+    int status = EXIT_SUCCESS;
+
+    TB_ASSERT(options->name != NULL && options->content_directory != NULL);
+    host->options = options;
+    host->engine = options->engine;
+    host->status = EXIT_SUCCESS;
+    if (options->direct && options->start == NULL)
+    {
+        (void)tb_fmt_print_error("%s: error: no demo to play\n", host->options->name);
+        tb_free(host);
+        return TB_CLI_EXIT_USAGE;
+    }
+    if (options->start != NULL)
+    {
+        host->start = tb_host_find(options, options->start);
+        if (host->start == NULL)
+        {
+            (void)tb_fmt_print_error("%s: error: no demo is named %s; `%s list` names them\n",
+                                     options->name, options->start, options->name);
+            tb_free(host);
+            return TB_CLI_EXIT_USAGE;
+        }
+    }
+    if (options->navigate != NULL && !tb_host_read_navigation(host, options->navigate))
+    {
+        tb_free(host);
+        return TB_CLI_EXIT_USAGE;
+    }
+    status = tb_host_open(host);
+    if (status == EXIT_SUCCESS)
+    {
+        tb_game_loop_run(host->loop);
+        status = host->status;
+    }
+    tb_host_close(host);
+    tb_free(host);
+    return status;
+}
