@@ -21,7 +21,7 @@ int tb_host_command_run(const tb_command_call *call);
  * otherwise. */
 int tb_host_command_test(const tb_command_call *call);
 
-/* `NAME doc [-u] [-all] [-src] [--json] [SYMBOL]`: the documentation of
+/* `NAME doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]`: the documentation of
  * the project in the current directory (badger/doc.h), as go doc shows Go's;
  * docs/badger-doc.md specifies it. */
 int tb_host_command_doc(const tb_command_call *call);

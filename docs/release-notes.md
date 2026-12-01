@@ -510,9 +510,11 @@ when asked for. The index renders as go doc's text, wrapped to a width, or
 as JSON for a GUI. See [doc](doc.md).
 
 `badger doc` shows it in the terminal, as `go doc` does: the project with
-no argument, or a symbol (`badger doc Greeting.greet`, `badger doc
-App#run`), with go doc's `-u`, `-all` and `-src`, and `--json` for a
-program (decision 0014). See [badger-doc](badger-doc.md).
+no flag, or a symbol (`badger doc --symbol Greeting.greet`, `badger doc -s
+App#run`), with `--unexported` (`-u`), `--all` (`-a`) and `--src` for go
+doc's `-u`, `-all` and `-src`, and `--json` for a program. Every argument
+of badger is a named flag, and any flag may have a one-letter abbreviation
+(decision 0014). See [badger-doc](badger-doc.md).
 
 The Ruby formatter (`badger/ruby_format.h`) writes one spelling of each
 thing, as gofmt does for Go (decision 0013): it rewrites `unless` as `if

@@ -23,7 +23,7 @@ badger test                     # run the tool project's tests
 badger test --run Greeting      # only those whose names hold "Greeting"
 badger test --json              # the report as JSON, for a program
 badger doc                      # the project's documentation, as go doc shows Go's
-badger doc Greeting.greet       # one symbol's
+badger doc --symbol Greeting.greet   # one symbol's; -s is short for --symbol
 badger format                   # format the project's Ruby in place
 badger fmt --check              # list what is not formatted, and fail; for CI
 ```
@@ -37,7 +37,7 @@ badger fmt --check              # list what is not formatted, and fail; for CI
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
 | `run [--args ARGUMENTS...]` | Runs the tool project in the current directory: [badger run](#badger-run). |
 | `test [--run TEXT] [--json]` | Runs the tests of the tool project in the current directory: [badger test](#badger-test). |
-| `doc [-u] [-all] [-src] [--json] [SYMBOL]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
+| `doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
 | `format [--check] [--diff]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |
 | `help [COMMAND]` | Explains the program and lists its commands, or explains one command. |
 | `version` | Writes `badger` and its version. |
@@ -201,17 +201,17 @@ specification is [badger format](badger-format.md). It is the front end of
 directory, as `go doc` shows Go's; [badger-doc](badger-doc.md) specifies
 it. It is the front end of `badger/doc.h` ([doc](doc.md)):
 
-- **With no symbol**, the project: its namespace and module path, its
+- **Without `--symbol`**, the project: its namespace and module path, its
   description, then every module and class with its summary.
-- **With a symbol**, in go doc's forms (`Greeting`, `Cli::App`,
-  `Greeting.greet`, `App#run`), its declaration and doc, then its members'
-  summaries; an ambiguous symbol lists its candidates.
-- **`-u`** shows what is not exported, **`-all`** every member's whole
-  doc, **`-src`** the source, and **`--json`** the whole index.
+- **`--symbol SYMBOL`**, or `-s`, in go doc's forms (`Greeting`,
+  `Cli::App`, `Greeting.greet`, `App#run`): its declaration and doc, then
+  its members' summaries; an ambiguous symbol lists its candidates.
+- **`--unexported`** (`-u`) shows what is not exported, **`--all`** (`-a`)
+  every member's whole doc, **`--src`** the source, and **`--json`** the
+  whole index.
 
-Its symbol is a positional argument, and its flags have go doc's
-spelling, as [decision 0014](decisions/0014-badger-doc-is-go-doc.md)
-settles for this command alone.
+Every argument is a named flag, each with a one-letter abbreviation where
+one is obvious ([decision 0014](decisions/0014-named-flags.md)).
 
 ## A program's arguments: `--args`
 
@@ -293,7 +293,7 @@ application adds its own through `tb_host_program::commands`.
 | `badger -C DIR` | Go, git and Cargo |
 | `run`, its exit code badger's | `go run .`, `cargo run` |
 | `test`, tests beside the code, `--run` and `--json` | `go test`, `go test -run`, `go test -json` |
-| `doc`, a positional symbol, `-u`, `-all`, `-src` | `go doc`, with `ri`'s `#` |
+| `doc`, a symbol in go doc's forms, unexported, all, source | `go doc`, with `ri`'s `#` |
 | `new` makes `0.1.0`, `--vcs git` by default but none inside a repository, `init` | Cargo |
 | A module path as the project's identity; Windows device names refused | Go |
 | Questions with defaults at a terminal, `--yes` | npm |

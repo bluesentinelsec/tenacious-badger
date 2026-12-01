@@ -1,9 +1,10 @@
 /* `badger doc`: the documentation of the project in the current directory,
- * as `go doc` shows Go's; the front end of badger/doc.h. With no symbol, the
- * project's summary; with one, what it names, in go doc's forms. -u shows
- * what is not exported, -all every member's whole doc, -src the source,
- * and --json the whole index for a program. -C, badger's own option, shows
- * a project elsewhere. docs/badger-doc.md specifies it. */
+ * as `go doc` shows Go's; the front end of badger/doc.h. Without --symbol,
+ * the project's summary; with it, what it names, in go doc's forms.
+ * --unexported shows what is not exported, --all every member's whole doc,
+ * --src the source, and --json the whole index for a program. -C, badger's
+ * own option, shows a project elsewhere. Every argument is a named flag
+ * (decision 0014). docs/badger-doc.md specifies it. */
 #include "host_commands.h"
 
 #include "badger/cli.h"
@@ -87,8 +88,10 @@ static int tb_doc_not_shown(const tb_command_call *call, const char *symbol,
     }
     if (result == TB_DOC_LOOKUP_UNEXPORTED)
     {
-        tb_command_error(call, "%s is private or internal: badger doc -u %s shows it", symbol,
-                         symbol);
+        tb_command_error(call,
+                         "%s is private or internal: badger doc --unexported --symbol %s "
+                         "shows it",
+                         symbol, symbol);
     }
     else
     {
@@ -144,7 +147,9 @@ int tb_host_command_doc(const tb_command_call *call)
 {
     tb_doc_request request = {0};
     const tb_cli_option options[] = {
-        {.name = "SYMBOL",
+        {.short_name = 's',
+         .long_name = "symbol",
+         .name = "SYMBOL",
          .text = &request.symbol,
          .help = "What to show: a module, class or constant by its name or path (Greeting, "
                  "Cli::App), or a member of one (Greeting.greet, App#run). Without it, the "
@@ -153,12 +158,11 @@ int tb_host_command_doc(const tb_command_call *call)
          .long_name = "unexported",
          .flag = &request.unexported,
          .help = "Show what is not exported too: private methods, and internal/."},
-        {.single_dash = "all",
+        {.short_name = 'a',
          .long_name = "all",
          .flag = &request.all,
          .help = "Show each member's whole doc, not only its summary."},
-        {.single_dash = "src",
-         .long_name = "src",
+        {.long_name = "src",
          .flag = &request.source,
          .help = "Show the symbol's source, from its doc comment to its end."},
         {.long_name = "json",
@@ -169,12 +173,13 @@ int tb_host_command_doc(const tb_command_call *call)
         .name = call->name,
         .description =
             "Show the documentation of the project in the current directory, as go doc does: "
-            "with no symbol, its namespace, description, and each module and class with its "
-            "summary; with one, its declaration and doc, then its members'. Names match as "
-            "written first, then without case. Only what another project may use is shown, "
-            "unless -u is given.\n\n",
-        .epilog = "For example: badger doc; badger doc Greeting; badger doc Greeting.greet; "
-                  "badger doc -src App#run; and badger -C tools/weather doc --json.\n\n",
+            "without --symbol, its namespace, description, and each module and class with "
+            "its summary; with it, the symbol's declaration and doc, then its members'. Names "
+            "match as written first, then without case. Only what another project may use is "
+            "shown, unless --unexported is given.\n\n",
+        .epilog = "For example: badger doc; badger doc --symbol Greeting; badger doc -s "
+                  "Greeting.greet; badger doc --src --symbol App#run; and badger -C "
+                  "tools/weather doc --json.\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
     };
@@ -187,13 +192,13 @@ int tb_host_command_doc(const tb_command_call *call)
     }
     if (request.json && (request.symbol != NULL || request.source))
     {
-        tb_command_error(call, "--json writes the whole index: give it no symbol and no -src");
+        tb_command_error(call, "--json writes the whole index: give it no --symbol and no --src");
         return TB_CLI_EXIT_USAGE;
     }
     if (request.source && request.symbol == NULL)
     {
-        tb_command_error(call, "-src shows a symbol's source: name one, as badger doc -src "
-                               "Greeting");
+        tb_command_error(call, "--src shows a symbol's source: name one, as badger doc --src "
+                               "--symbol Greeting");
         return TB_CLI_EXIT_USAGE;
     }
     const size_t length = tb_process_current_directory(directory, sizeof(directory));

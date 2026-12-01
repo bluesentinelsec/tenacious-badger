@@ -172,8 +172,8 @@ TB_TEST(host_command_doc, alone_it_shows_the_project_and_lists_files_it_could_no
 
 TB_TEST(host_command_doc, a_symbol_shows_its_doc_and_its_members)
 {
-    static const char *const greeting[] = {"greeting"};
-    static const char *const greet[] = {"Greeting.greet"};
+    static const char *const greeting[] = {"--symbol", "greeting"};
+    static const char *const greet[] = {"-s", "Greeting.greet"};
     doc_run result = {0};
 
     doc_run_in_project(&result, greeting, TB_TEST_COUNT_OF(greeting));
@@ -198,7 +198,7 @@ TB_TEST(host_command_doc, a_symbol_shows_its_doc_and_its_members)
 
 TB_TEST(host_command_doc, src_shows_the_source_and_json_the_index)
 {
-    static const char *const source[] = {"-src", "Greeting.greet"};
+    static const char *const source[] = {"--src", "--symbol", "Greeting.greet"};
     static const char *const json[] = {"--json"};
     doc_run result = {0};
 
@@ -216,16 +216,17 @@ TB_TEST(host_command_doc, src_shows_the_source_and_json_the_index)
     TB_TEST_EXPECT(!doc_said(&result.output, "Report#hidden"));
 }
 
-TB_TEST(host_command_doc, u_shows_what_is_private_and_all_the_whole_docs)
+TB_TEST(host_command_doc, unexported_shows_what_is_private_and_all_the_whole_docs)
 {
-    static const char *const hidden[] = {"Report#hidden"};
-    static const char *const shown[] = {"-u", "Report#hidden"};
-    static const char *const all[] = {"-all", "-u"};
+    static const char *const hidden[] = {"--symbol", "Report#hidden"};
+    static const char *const shown[] = {"-u", "-s", "Report#hidden"};
+    static const char *const all[] = {"--all", "--unexported"};
     doc_run result = {0};
 
     doc_run_in_project(&result, hidden, TB_TEST_COUNT_OF(hidden));
     TB_TEST_EXPECT_INT(result.status, ==, 1);
-    TB_TEST_EXPECT(doc_said(&result.error, "badger doc -u Report#hidden shows it"));
+    TB_TEST_EXPECT(
+        doc_said(&result.error, "badger doc --unexported --symbol Report#hidden shows it"));
     TB_TEST_EXPECT(doc_said(&result.error, "WeatherReport::Report#hidden (instance method"));
 
     doc_run_in_project(&result, shown, TB_TEST_COUNT_OF(shown));
@@ -239,11 +240,14 @@ TB_TEST(host_command_doc, u_shows_what_is_private_and_all_the_whole_docs)
 
 TB_TEST(host_command_doc, a_symbol_it_cannot_show_says_why)
 {
-    static const char *const part[] = {"part"};
-    static const char *const nothing[] = {"Nothing"};
-    static const char *const malformed[] = {"Report#"};
-    static const char *const json_symbol[] = {"--json", "Greeting"};
-    static const char *const source_alone[] = {"-src"};
+    static const char *const part[] = {"--symbol", "part"};
+    static const char *const nothing[] = {"--symbol", "Nothing"};
+    static const char *const malformed[] = {"--symbol", "Report#"};
+    static const char *const json_symbol[] = {"--json", "--symbol", "Greeting"};
+    static const char *const source_alone[] = {"--src"};
+    /* Every argument is a named flag (decision 0014): a bare word is no symbol. */
+    static const char *const positional[] = {"Greeting"};
+    static const char *const single_dash[] = {"-all"};
     doc_run result = {0};
 
     doc_run_in_project(&result, part, TB_TEST_COUNT_OF(part));
@@ -263,5 +267,12 @@ TB_TEST(host_command_doc, a_symbol_it_cannot_show_says_why)
     TB_TEST_EXPECT_INT(result.status, ==, TB_CLI_EXIT_USAGE);
 
     doc_run_in_project(&result, source_alone, TB_TEST_COUNT_OF(source_alone));
+    TB_TEST_EXPECT_INT(result.status, ==, TB_CLI_EXIT_USAGE);
+
+    doc_run_in_project(&result, positional, TB_TEST_COUNT_OF(positional));
+    TB_TEST_EXPECT_INT(result.status, ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "");
+
+    doc_run_in_project(&result, single_dash, TB_TEST_COUNT_OF(single_dash));
     TB_TEST_EXPECT_INT(result.status, ==, TB_CLI_EXIT_USAGE);
 }
