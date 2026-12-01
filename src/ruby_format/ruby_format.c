@@ -171,6 +171,8 @@ static mrb_value tb_rf_run_compile_job(mrb_state *mrb, void *userdata)
     {
         mrb_raise_nomemory(mrb);
     }
+    /* Programs are compared, never run: spellings of one meaning compile alike. */
+    job->parser->canonical = TRUE;
     job->parser->s = job->source->text;
     job->parser->send = job->source->text + job->source->length;
     mrb_parser_set_token_hook(job->parser, tb_rf_collect_token, job->source);
@@ -431,18 +433,12 @@ typedef enum tb_rf_attempt
     TB_RF_ATTEMPT_NO_MEMORY,
 } tb_rf_attempt;
 
-/* Lays out the input at a level, and compiles the result. On KEPT, laid_out
- * holds the result and source describes it, with its tokens. */
-static tb_rf_attempt tb_rf_try_level(mrb_state *mrb, const char *name, const tb_rf_source *input,
-                                     const struct RProc *program, tb_rf_level level,
-                                     tb_array *laid_out, tb_rf_source *source)
+/* Compiles text, a char array. On KEPT, the program is the same as program,
+ * and source describes text, with its tokens; otherwise source is released. */
+static tb_rf_attempt tb_rf_check_text(mrb_state *mrb, const char *name, const tb_array *text,
+                                      const struct RProc *program, tb_rf_source *source)
 {
-    tb_array_clear(laid_out);
-    if (!tb_rf_layout(input, level, laid_out))
-    {
-        return TB_RF_ATTEMPT_DIFFERENT;
-    }
-    tb_rf_source_init(source, TB_ARRAY_DATA(laid_out, char), tb_array_length(laid_out));
+    tb_rf_source_init(source, TB_ARRAY_DATA(text, char), tb_array_length(text));
     int arena = mrb_gc_arena_save(mrb);
     tb_rf_compile_job job = {0};
     job.name = name;
@@ -467,8 +463,208 @@ static tb_rf_attempt tb_rf_try_level(mrb_state *mrb, const char *name, const tb_
     return attempt;
 }
 
+/* Lays out the input at a level, and compiles the result. On KEPT, laid_out
+ * holds the result and source describes it, with its tokens. */
+static tb_rf_attempt tb_rf_try_level(mrb_state *mrb, const char *name, const tb_rf_source *input,
+                                     const struct RProc *program, tb_rf_level level,
+                                     tb_array *laid_out, tb_rf_source *source)
+{
+    tb_array_clear(laid_out);
+    if (!tb_rf_layout(input, level, laid_out))
+    {
+        return TB_RF_ATTEMPT_DIFFERENT;
+    }
+    return tb_rf_check_text(mrb, name, laid_out, program, source);
+}
+
+/* ---------------------------------------------------------------------------
+ * Rewriting: the edits of each rewrite that keep the program.
+ * ------------------------------------------------------------------------- */
+
+/* The most times the rewrites are each tried in turn. A round can uncover
+ * a rewrite nested in one it made, `x if a if b` written as two ifs. */
+#define TB_RF_MAX_REWRITE_ROUNDS 16
+
+/* A text, a char array, and what the parser read of it. */
+typedef struct tb_rf_parsed
+{
+    tb_array *text;
+    tb_rf_source source;
+    bool parsed;
+} tb_rf_parsed;
+
+typedef struct tb_rf_rewriting
+{
+    mrb_state *mrb;
+    const char *name;
+    const struct RProc *program;
+    tb_rf_parsed current;  /* the text with every edit kept so far */
+    tb_rf_parsed accepted; /* the current text with this rewrite's edits kept so far */
+    tb_array *edits;       /* tb_rf_edit, of the current text */
+    tb_array *chosen;      /* bool, for each edit: tried now */
+    tb_array *kept;        /* bool, for each edit: keeps the program */
+    bool no_memory;
+} tb_rf_rewriting;
+
+static void tb_rf_parsed_release(tb_rf_parsed *parsed)
+{
+    if (parsed->parsed)
+    {
+        tb_rf_source_release(&parsed->source);
+        parsed->parsed = false;
+    }
+}
+
+/* Tries the edits from first up to end with those kept already: keeps them
+ * all when the program stays the same, otherwise tries each half. */
+static void tb_rf_try_edits(tb_rf_rewriting *rewriting, size_t first, size_t end)
+{
+    if (rewriting->no_memory || first >= end)
+    {
+        return;
+    }
+    size_t count = tb_array_length(rewriting->edits);
+    bool *chosen = TB_ARRAY_DATA(rewriting->chosen, bool);
+    bool *kept = TB_ARRAY_DATA(rewriting->kept, bool);
+    for (size_t index = 0; index < count; index++)
+    {
+        chosen[index] = kept[index] || (index >= first && index < end);
+    }
+    tb_array *candidate = TB_ARRAY_CREATE(NULL, char);
+    tb_rf_apply_edits(rewriting->current.source.text, rewriting->current.source.length,
+                      TB_ARRAY_DATA(rewriting->edits, tb_rf_edit), count, chosen, candidate);
+    tb_rf_source source = {0};
+    tb_rf_attempt attempt =
+        tb_rf_check_text(rewriting->mrb, rewriting->name, candidate, rewriting->program, &source);
+    if (attempt == TB_RF_ATTEMPT_KEPT)
+    {
+        for (size_t index = first; index < end; index++)
+        {
+            kept[index] = true;
+        }
+        tb_rf_parsed_release(&rewriting->accepted);
+        tb_array_destroy(rewriting->accepted.text);
+        rewriting->accepted.text = candidate;
+        rewriting->accepted.source = source;
+        rewriting->accepted.parsed = true;
+        return;
+    }
+    tb_array_destroy(candidate);
+    if (attempt == TB_RF_ATTEMPT_NO_MEMORY)
+    {
+        rewriting->no_memory = true;
+        return;
+    }
+    if (end - first > 1)
+    {
+        size_t middle = first + (end - first) / 2;
+        tb_rf_try_edits(rewriting, first, middle);
+        tb_rf_try_edits(rewriting, middle, end);
+    }
+}
+
+/* Makes one rewrite's edits of the current text, and keeps those that keep
+ * the program. Returns whether any was kept. */
+static bool tb_rf_apply_rewrite(tb_rf_rewriting *rewriting, tb_rf_rewrite rewrite)
+{
+    tb_rf_clear_edits(rewriting->edits);
+    tb_rf_find_edits(&rewriting->current.source, rewrite, rewriting->edits);
+    size_t count = tb_array_length(rewriting->edits);
+    if (count == 0)
+    {
+        return false;
+    }
+    tb_array_resize(rewriting->chosen, count);
+    tb_array_resize(rewriting->kept, count);
+    memset(tb_array_data(rewriting->kept), 0, count * sizeof(bool));
+    tb_rf_try_edits(rewriting, 0, count);
+    if (!rewriting->accepted.parsed)
+    {
+        return false;
+    }
+    tb_rf_parsed_release(&rewriting->current);
+    tb_array *old = rewriting->current.text;
+    rewriting->current = rewriting->accepted;
+    rewriting->accepted.text = old;
+    rewriting->accepted.parsed = false;
+    return true;
+}
+
+/* Rewrites the input, whose program is program, to the one spelling of each
+ * thing the rewrites know. On KEPT, result describes the rewritten text,
+ * which text holds; the caller releases both. */
+static tb_rf_attempt tb_rf_rewrite_all(mrb_state *mrb, const char *name, const tb_rf_source *input,
+                                       const struct RProc *program, tb_array *text,
+                                       tb_rf_source *result)
+{
+    tb_rf_rewriting rewriting = {0};
+    rewriting.mrb = mrb;
+    rewriting.name = name;
+    rewriting.program = program;
+    rewriting.current.text = TB_ARRAY_CREATE(NULL, char);
+    rewriting.accepted.text = TB_ARRAY_CREATE(NULL, char);
+    rewriting.edits = TB_ARRAY_CREATE(NULL, tb_rf_edit);
+    rewriting.chosen = TB_ARRAY_CREATE(NULL, bool);
+    rewriting.kept = TB_ARRAY_CREATE(NULL, bool);
+    if (input->length > 0)
+    {
+        tb_array_append(rewriting.current.text, input->text, input->length);
+    }
+    tb_rf_source_init(&rewriting.current.source, TB_ARRAY_DATA(rewriting.current.text, char),
+                      tb_array_length(rewriting.current.text));
+    tb_array_append(rewriting.current.source.tokens, tb_array_data(input->tokens),
+                    tb_array_length(input->tokens));
+    rewriting.current.parsed = true;
+    bool changed = true;
+    for (size_t round = 0; changed && round < TB_RF_MAX_REWRITE_ROUNDS; round++)
+    {
+        changed = false;
+        for (int rewrite = 0; rewrite < TB_RF_REWRITE_COUNT && !rewriting.no_memory; rewrite++)
+        {
+            changed = tb_rf_apply_rewrite(&rewriting, (tb_rf_rewrite)rewrite) || changed;
+        }
+    }
+    tb_rf_clear_edits(rewriting.edits);
+    tb_array_destroy(rewriting.edits);
+    tb_array_destroy(rewriting.chosen);
+    tb_array_destroy(rewriting.kept);
+    tb_rf_parsed_release(&rewriting.accepted);
+    tb_array_destroy(rewriting.accepted.text);
+    tb_array_clear(text);
+    tb_array_append(text, tb_array_data(rewriting.current.text),
+                    tb_array_length(rewriting.current.text));
+    tb_rf_source_init(result, TB_ARRAY_DATA(text, char), tb_array_length(text));
+    tb_array_append(result->tokens, tb_array_data(rewriting.current.source.tokens),
+                    tb_array_length(rewriting.current.source.tokens));
+    tb_rf_parsed_release(&rewriting.current);
+    tb_array_destroy(rewriting.current.text);
+    return rewriting.no_memory ? TB_RF_ATTEMPT_NO_MEMORY : TB_RF_ATTEMPT_KEPT;
+}
+
 /* The layouts to try, the first that keeps the program winning. */
 static const tb_rf_level tb_rf_levels[] = {TB_RF_LEVEL_FULL, TB_RF_LEVEL_KEEP_LINES};
+
+/* The most times rewriting and layout alternate before the text settles. */
+#define TB_RF_MAX_PASSES 4
+
+/* Lays out a source at the first level that keeps the program. On KEPT,
+ * laid_out holds the result and formatted describes it. */
+static tb_rf_attempt tb_rf_lay_out(mrb_state *mrb, const char *name, const tb_rf_source *source,
+                                   const struct RProc *program, tb_array *laid_out,
+                                   tb_rf_source *formatted)
+{
+    tb_rf_attempt attempt = TB_RF_ATTEMPT_DIFFERENT;
+    for (size_t index = 0; index < sizeof(tb_rf_levels) / sizeof(tb_rf_levels[0]); index++)
+    {
+        attempt =
+            tb_rf_try_level(mrb, name, source, program, tb_rf_levels[index], laid_out, formatted);
+        if (attempt != TB_RF_ATTEMPT_DIFFERENT)
+        {
+            break;
+        }
+    }
+    return attempt;
+}
 
 /* Formats normalized input in a state, and fills the output. */
 static tb_ruby_format_result tb_rf_format_in_state(mrb_state *mrb, const char *name,
@@ -482,6 +678,10 @@ static tb_ruby_format_result tb_rf_format_in_state(mrb_state *mrb, const char *n
     tb_rf_attempt attempt = TB_RF_ATTEMPT_DIFFERENT;
     int arena = mrb_gc_arena_save(mrb);
     tb_array *laid_out = TB_ARRAY_CREATE(NULL, char);
+    tb_array *rewritten_text = TB_ARRAY_CREATE(NULL, char);
+    tb_rf_source rewritten = {0};
+    bool rewrote = false;
+    bool laid_out_kept = false;
     tb_rf_source_init(&input, TB_ARRAY_DATA(normalized, char), tb_array_length(normalized));
     if (tb_array_length(input.line_starts) > TB_RF_MAX_LINES)
     {
@@ -502,35 +702,67 @@ static tb_ruby_format_result tb_rf_format_in_state(mrb_state *mrb, const char *n
     {
         goto cleanup;
     }
-    for (size_t index = 0; index < sizeof(tb_rf_levels) / sizeof(tb_rf_levels[0]); index++)
+    /* Rewriting and layout alternate until the text settles: a layout can
+     * uncover a rewrite, as a def's () when it puts the body on a line of
+     * its own. */
+    const tb_rf_source *next = &input;
+    for (size_t pass = 0; pass < TB_RF_MAX_PASSES; pass++)
     {
-        attempt = tb_rf_try_level(mrb, name, &input, job.program, tb_rf_levels[index], laid_out,
-                                  &formatted);
-        if (attempt != TB_RF_ATTEMPT_DIFFERENT)
+        if (rewrote)
+        {
+            tb_rf_source_release(&rewritten);
+        }
+        attempt = tb_rf_rewrite_all(mrb, name, next, job.program, rewritten_text, &rewritten);
+        rewrote = true;
+        if (attempt == TB_RF_ATTEMPT_NO_MEMORY)
+        {
+            result = TB_RUBY_FORMAT_NO_MEMORY;
+            goto cleanup;
+        }
+        bool settled = laid_out_kept && rewritten.length == formatted.length &&
+                       (formatted.length == 0 ||
+                        memcmp(rewritten.text, formatted.text, formatted.length) == 0);
+        if (settled)
         {
             break;
         }
-    }
-    if (attempt == TB_RF_ATTEMPT_NO_MEMORY)
-    {
-        result = TB_RUBY_FORMAT_NO_MEMORY;
-        goto cleanup;
-    }
-    if (attempt == TB_RF_ATTEMPT_DIFFERENT)
-    {
-        result = TB_RUBY_FORMAT_UNSAFE;
-        tb_rf_output_add(output, 0, 0, "unsafe",
-                         "no layout keeps what the program does; the file is left as it is");
-        goto cleanup;
+        if (laid_out_kept)
+        {
+            tb_rf_source_release(&formatted);
+            laid_out_kept = false;
+        }
+        attempt = tb_rf_lay_out(mrb, name, &rewritten, job.program, laid_out, &formatted);
+        if (attempt == TB_RF_ATTEMPT_NO_MEMORY)
+        {
+            result = TB_RUBY_FORMAT_NO_MEMORY;
+            goto cleanup;
+        }
+        if (attempt == TB_RF_ATTEMPT_DIFFERENT)
+        {
+            result = TB_RUBY_FORMAT_UNSAFE;
+            tb_rf_output_add(output, 0, 0, "unsafe",
+                             "no layout keeps what the program does; the file is left as it is");
+            goto cleanup;
+        }
+        laid_out_kept = true;
+        next = &formatted;
     }
     tb_rf_output_set_text(output, formatted.text, formatted.length);
     tb_rf_check_rules(&formatted, output->file, output->diagnostics, output->messages);
-    tb_rf_source_release(&formatted);
 
 cleanup:
     mrb_gc_arena_restore(mrb, arena);
     tb_free(job.error_message);
     tb_rf_source_release(&input);
+    if (laid_out_kept)
+    {
+        tb_rf_source_release(&formatted);
+    }
+    if (rewrote)
+    {
+        tb_rf_source_release(&rewritten);
+    }
+    tb_array_destroy(rewritten_text);
     tb_array_destroy(laid_out);
     return result;
 }

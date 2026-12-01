@@ -90,7 +90,7 @@ static bool tb_rf_is_block_do(int kind)
     return kind == MRB_TOKEN_DO || kind == MRB_TOKEN_DO_BLOCK || kind == MRB_TOKEN_DO_LAMBDA;
 }
 
-static bool tb_rf_is_literal_begin(int kind)
+bool tb_rf_is_literal_begin(int kind)
 {
     return kind == MRB_TOKEN_STRING_BEG || kind == MRB_TOKEN_XSTRING_BEG ||
            kind == MRB_TOKEN_REGEXP_BEG || kind == MRB_TOKEN_WORDS_BEG ||
@@ -102,7 +102,7 @@ static bool tb_rf_is_literal_end(int kind)
     return kind == MRB_TOKEN_STRING || kind == MRB_TOKEN_XSTRING || kind == MRB_TOKEN_REGEXP;
 }
 
-static bool tb_rf_is_heredoc_part(int kind)
+bool tb_rf_is_heredoc_part(int kind)
 {
     return kind == MRB_TOKEN_HD_STRING_PART || kind == MRB_TOKEN_HD_STRING_MID ||
            kind == MRB_TOKEN_HD_LITERAL_DELIM || kind == MRB_TOKEN_HEREDOC_END;
@@ -180,7 +180,7 @@ size_t tb_rf_literal_end(const tb_rf_token *tokens, size_t count, size_t first, 
 }
 
 /* The index after a here document's body that begins at first. */
-static size_t tb_rf_heredoc_end(const tb_rf_token *tokens, size_t count, size_t first)
+size_t tb_rf_heredoc_end(const tb_rf_token *tokens, size_t count, size_t first)
 {
     for (size_t index = first; index < count; index++)
     {
@@ -1267,8 +1267,10 @@ static bool tb_rf_place(tb_rf_layout_state *state, size_t index)
         return true;
     }
     state->pending_break = false;
-    state->previous_code = index;
+    /* The frames read the code before this item: an endless def's = follows
+     * its name or its parameters. */
     tb_rf_track_frames(state, index);
+    state->previous_code = index;
     state->at_statement_start = false;
     tb_rf_after_token(state, index);
     return true;

@@ -18,7 +18,7 @@ end
 while running
   tick()
 end
-until done
+while !done
   step
 end
 for item in list

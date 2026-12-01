@@ -336,6 +336,20 @@ struct mrb_parser_state
     void *token_data;
     const char *token_source; /* the first byte of the source */
     size_t token_begin;       /* where the token being read began */
+
+    /* Set by a tool that compares two programs, such as the Ruby formatter,
+     * and never for a program that runs: mrb_generate_code() then compiles
+     * spellings of one meaning to the same code.
+     * - The condition of an if, while or until is compiled without the
+     *   parentheses around it and without each ! before it, which swaps the
+     *   branches or turns while into until: `if !(x)` compiles as
+     *   `unless x` does. That assumes ! is BasicObject#!, as the project's
+     *   style, which reopens no core class, keeps it.
+     * - An if with both branches whose value a variable is assigned, or a
+     *   method returns, is compiled as the if with the assignment or the
+     *   return in each branch: `x = c ? a : b` compiles as
+     *   `if c then x = a else x = b end` does. */
+    mrb_bool canonical : 1;
 };
 
 MRB_API struct mrb_parser_state *mrb_parser_new(mrb_state *);

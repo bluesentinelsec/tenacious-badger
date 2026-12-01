@@ -3014,6 +3014,131 @@ static mrb_bool false_always(node *tree)
     }
 }
 
+/* Whether the parser asks for canonical code (mrb_parser_state's canonical):
+ * code for comparing programs, never for running them. */
+static mrb_bool canonical(codegen_scope *s)
+{
+    return s && s->parser && s->parser->canonical;
+}
+
+/* The one statement of parentheses around it, `(x)`; otherwise the node. */
+static node *without_parentheses(node *tree)
+{
+    while (tree && nint(tree->car) == NODE_BEGIN && tree->cdr && tree->cdr->car && !tree->cdr->cdr)
+    {
+        tree = tree->cdr->car;
+    }
+    return tree;
+}
+
+/* What a canonical condition tests: the condition without its parentheses
+ * and without each ! before it. Each ! toggles *negated. */
+static node *canonical_condition(codegen_scope *s, node *condition, mrb_bool *negated)
+{
+    mrb_sym not_symbol = MRB_OPSYM_2(s->mrb, not);
+    condition = without_parentheses(condition);
+    while (condition && nint(condition->car) == NODE_CALL)
+    {
+        node *call = condition->cdr;
+        mrb_bool is_not = nsym(call->cdr->car) == not_symbol && call->cdr->cdr->car == NULL;
+        if (!is_not || call->car == NULL)
+        {
+            break;
+        }
+        *negated = !*negated;
+        condition = without_parentheses(call->car);
+    }
+    return condition;
+}
+
+/* The if whose value is assigned or returned, when canonical code moves the
+ * assignment or the return into its branches: an if with both. */
+static node *canonical_branches(codegen_scope *s, node *value)
+{
+    if (!canonical(s))
+    {
+        return NULL;
+    }
+    value = without_parentheses(value);
+    if (!value || nint(value->car) != NODE_IF)
+    {
+        return NULL;
+    }
+    node *parts = value->cdr;
+    if (!parts->car || !parts->cdr->car || !parts->cdr->cdr->car)
+    {
+        return NULL;
+    }
+    return value;
+}
+
+/* Whether a variable's assignment may move into the branches of its value:
+ * assigning a local, instance, global or class variable evaluates nothing. */
+static mrb_bool assigns_variable(node *variable)
+{
+    switch (nint(variable->car))
+    {
+    case NODE_LVAR:
+    case NODE_IVAR:
+    case NODE_GVAR:
+    case NODE_CVAR:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+/* Cells of an if built on the stack: (:if cond then else), each branch
+ * (type . (first . rest)), for canonical code. */
+typedef struct canonical_if
+{
+    node cells[4];
+    node then_cells[2];
+    node else_cells[2];
+} canonical_if;
+
+/* Compiles an if whose branches are each wrapped in a node of a type: an
+ * assignment to variable (NODE_ASGN), or a return (NODE_RETURN, variable
+ * NULL). */
+static void gen_in_branches(codegen_scope *s, node *branches, int type, node *variable, int val)
+{
+    canonical_if made = {0};
+    node *parts = branches->cdr;
+    node *values[2] = {parts->cdr->car, parts->cdr->cdr->car};
+    node *wrapped[2] = {made.then_cells, made.else_cells};
+    for (int index = 0; index < 2; index++)
+    {
+        node *cells = wrapped[index];
+        cells[0].car = (node *)(intptr_t)type;
+        if (type == NODE_ASGN)
+        {
+            cells[0].cdr = &cells[1];
+            cells[1].car = variable;
+            cells[1].cdr = values[index];
+        }
+        else
+        {
+            cells[0].cdr = values[index];
+        }
+    }
+    made.cells[0].car = (node *)(intptr_t)NODE_IF;
+    made.cells[0].cdr = &made.cells[1];
+    made.cells[1].car = parts->car;
+    made.cells[1].cdr = &made.cells[2];
+    made.cells[2].car = made.then_cells;
+    made.cells[2].cdr = &made.cells[3];
+    made.cells[3].car = made.else_cells;
+    node *all[] = {&made.cells[0],      &made.cells[1],      &made.cells[2],
+                   &made.cells[3],      &made.then_cells[0], &made.then_cells[1],
+                   &made.else_cells[0], &made.else_cells[1]};
+    for (size_t index = 0; index < sizeof(all) / sizeof(all[0]); index++)
+    {
+        all[index]->lineno = branches->lineno;
+        all[index]->filename_index = branches->filename_index;
+    }
+    codegen(s, made.cells, val);
+}
+
 static void gen_blkmove(codegen_scope *s, uint16_t ainfo, int lv)
 {
     int m1 = (ainfo >> 7) & 0x3f;
@@ -3251,26 +3376,39 @@ static void codegen(codegen_scope *s, node *tree, int val)
     case NODE_IF: {
         uint32_t pos1, pos2;
         mrb_bool nil_p = FALSE;
+        node *condition = tree->car;
+        node *thenpart = tree->cdr->car;
         node *elsepart = tree->cdr->cdr->car;
 
-        if (!tree->car)
+        if (canonical(s))
+        {
+            mrb_bool negated = FALSE;
+            condition = canonical_condition(s, condition, &negated);
+            if (negated)
+            {
+                node *swapped = thenpart;
+                thenpart = elsepart;
+                elsepart = swapped;
+            }
+        }
+        if (!condition)
         {
             codegen(s, elsepart, val);
             goto exit;
         }
-        if (true_always(tree->car))
+        if (true_always(condition))
         {
-            codegen(s, tree->cdr->car, val);
+            codegen(s, thenpart, val);
             goto exit;
         }
-        if (false_always(tree->car))
+        if (false_always(condition))
         {
             codegen(s, elsepart, val);
             goto exit;
         }
-        if (nint(tree->car->car) == NODE_CALL)
+        if (nint(condition->car) == NODE_CALL)
         {
-            node *n = tree->car->cdr;
+            node *n = condition->cdr;
             mrb_sym mid = nsym(n->cdr->car);
             mrb_sym sym_nil_p = MRB_SYM_Q_2(s->mrb, nil);
             if (mid == sym_nil_p && n->cdr->cdr->car == NULL)
@@ -3281,10 +3419,10 @@ static void codegen(codegen_scope *s, node *tree, int val)
         }
         if (!nil_p)
         {
-            codegen(s, tree->car, VAL);
+            codegen(s, condition, VAL);
         }
         pop();
-        if (val || tree->cdr->car)
+        if (val || thenpart)
         {
             if (nil_p)
             {
@@ -3296,7 +3434,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
             {
                 pos1 = genjmp2_0(s, OP_JMPNOT, cursp(), val);
             }
-            codegen(s, tree->cdr->car, val);
+            codegen(s, thenpart, val);
             if (val)
             {
                 pop();
@@ -3381,9 +3519,20 @@ static void codegen(codegen_scope *s, node *tree, int val)
 
     case NODE_WHILE:
     case NODE_UNTIL: {
-        if (true_always(tree->car))
+        node *condition = tree->car;
+        int loop_type = nt;
+        if (canonical(s))
         {
-            if (nt == NODE_UNTIL)
+            mrb_bool negated = FALSE;
+            condition = canonical_condition(s, condition, &negated);
+            if (negated)
+            {
+                loop_type = loop_type == NODE_WHILE ? NODE_UNTIL : NODE_WHILE;
+            }
+        }
+        if (true_always(condition))
+        {
+            if (loop_type == NODE_UNTIL)
             {
                 if (val)
                 {
@@ -3393,9 +3542,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 goto exit;
             }
         }
-        else if (false_always(tree->car))
+        else if (false_always(condition))
         {
-            if (nt == NODE_WHILE)
+            if (loop_type == NODE_WHILE)
             {
                 if (val)
                 {
@@ -3414,9 +3563,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
             lp->reg = -1;
         }
         lp->pc0 = new_label(s);
-        codegen(s, tree->car, VAL);
+        codegen(s, condition, VAL);
         pop();
-        if (nt == NODE_WHILE)
+        if (loop_type == NODE_WHILE)
         {
             pos = genjmp2_0(s, OP_JMPNOT, cursp(), NOVAL);
         }
@@ -3625,9 +3774,16 @@ static void codegen(codegen_scope *s, node *tree, int val)
         codegen(s, tree, val);
         break;
 
-    case NODE_ASGN:
+    case NODE_ASGN: {
+        node *branches = canonical_branches(s, tree->cdr);
+        if (branches && assigns_variable(tree->car))
+        {
+            gen_in_branches(s, branches, NODE_ASGN, tree->car, val);
+            break;
+        }
         gen_assignment(s, tree->car, tree->cdr, 0, val);
-        break;
+    }
+    break;
 
     case NODE_MASGN: {
         int len = 0, n = 0, post = 0;
@@ -4078,6 +4234,11 @@ static void codegen(codegen_scope *s, node *tree, int val)
     break;
 
     case NODE_RETURN:
+        if (tree && canonical_branches(s, tree))
+        {
+            gen_in_branches(s, canonical_branches(s, tree), NODE_RETURN, NULL, val);
+            break;
+        }
         if (tree)
         {
             gen_retval(s, tree);
