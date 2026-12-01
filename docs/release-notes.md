@@ -443,3 +443,18 @@ inherits, captures or discards each of its standard streams, ending it past
 a time limit. The process's working directory can be read and changed, and
 `tb_process_input_is_terminal()` says whether a person is at standard input.
 See [platforms](platforms.md#running-another-program).
+
+`badger new`, and `badger init`, make a command-line tool project, as
+`docs/badger-new.md` specifies: every value a named flag; at a terminal,
+each mandatory one asked for with a default that Enter accepts, then a
+summary to edit; with `--yes` or no terminal, nothing asked; `--dry-run` to
+see what it would make. It writes a version 2 manifest through the data
+model, `src/main.rb` with `main(args)`, a test, a README and an ignore file,
+beside the destination and then moved into place, and makes a git
+repository through `badger/vcs.h`. Its rules are runtime APIs of their own:
+`badger/naming.h` makes a binary of a display name ("Weather Report"
+becomes `Weather-Report`) and checks identifiers and module paths,
+`badger/semver.h` reads semantic versions, and `badger/license.h` checks
+SPDX licenses and suggests the nearest. Project files are now version 2:
+`kind` is `type`, a game is an `app`, and version 1 files migrate. `badger`
+takes `-C DIR`, `--quiet`, `--verbose` and `--color` before any command.

@@ -14,6 +14,9 @@ badger help                     # every command
 badger help studio              # one command's options, as `badger studio --help`
 badger version                  # the version, as `badger --version`
 badger --log-file out.log demos # any command's output in a file
+badger new                      # a new tool project, asking for what it needs
+badger new --name "Weather Report" --yes   # the same, asking nothing
+badger -C tools init --directory weather   # init is new; -C runs it in tools/
 ```
 
 ## Commands
@@ -22,6 +25,7 @@ badger --log-file out.log demos # any command's output in a file
 | --- | --- |
 | `studio` | Opens the studio. Its options are in [the studio](demo.md). |
 | `demos` | Lists every demo: its name, its category and its title. |
+| `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
 | `help [COMMAND]` | Explains the program and lists its commands, or explains one command. |
 | `version` | Writes `badger` and its version. |
 
@@ -35,6 +39,9 @@ badger --log-file out.log demos # any command's output in a file
 
   | Option | Does |
   | --- | --- |
+  | `-C DIR` | Runs the command as if it were started in `DIR`, as `go -C`, `git -C` and `cargo -C` do |
+  | `--quiet`, `--verbose` | Says less, or more |
+  | `--color auto\|always\|never` | Colors the output: `auto` on a terminal unless `NO_COLOR` is set, as [no-color.org](https://no-color.org) asks |
   | `--log-file FILE` | Writes the command's output, the log included, to this file in place of standard output and standard error, which nothing reads under Proton |
   | `-h`, `--help` | Writes the help: the usage, the options and every command |
   | `--version` | Writes `badger` and its version |
@@ -46,6 +53,57 @@ badger --log-file out.log demos # any command's output in a file
   documented `--demo NAME --card`.
 - **An unknown command** is an error that names the nearest:
   `badger: error: unknown command 'demso'; did you mean 'demos'?`.
+
+## badger new
+
+`badger new`, or `badger init`, creates a project, as
+[docs/badger-new.md](badger-new.md) specifies: a command-line tool, in the
+fixed layout of decision 0010.
+
+- **Every value is a named flag**: `--name`, `--type`, `--version`,
+  `--description`, `--publisher`, `--license`, and the derived `--binary`,
+  `--copyright`, `--id`, `--module`, `--directory` and `--vcs`. Each is
+  given once, in any order. There are no positional arguments.
+- **At a terminal**, the six mandatory values not given are asked for, each
+  with a default that Enter accepts and its flag named. A wrong answer says
+  why and is asked again. Then a summary shows every value by its flag, and
+  `edit` changes a derived one before anything is written. Ending the input
+  (Ctrl+D, or Ctrl+Z on Windows) cancels it.
+- **Without a terminal, or with `--yes`**, nothing is asked: each value comes
+  from its flag or its default, and a wrong one is a usage error.
+- **`--dry-run`** shows what would be made and makes nothing.
+- **What it makes**: `project.json`, a version 2 manifest written in full by
+  the data model, of a tool granted the `console` feature;
+  `src/main.rb`, which defines `main(args)`; `test/main_test.rb`;
+  `README.md`; and `.gitignore`. They are written beside the destination,
+  and moved into place at the end, so a failure leaves nothing.
+- **Where**: `--directory`, by default `./<binary>`, which must not exist or
+  must be empty. One that holds only `.git` counts as empty, and its
+  repository is kept.
+
+### Names, versions and licenses
+
+Each rule `badger new` checks is a runtime API of its own, which the
+manifest's own checks share:
+
+| API | Does |
+| --- | --- |
+| `badger/naming.h` | Derives the binary and the directory from the display name, keeping case: "Weather Report" gives `Weather-Report`; folds accented letters; refuses Windows device names and the names badger keeps (`badger`, `test`, `example`); suggests a name for one refused; makes and checks the lowercase identifier and module path |
+| `badger/semver.h` | Reads a semantic version to the letter of Semantic Versioning 2.0.0, with a reason and a place for each refusal, and orders two by precedence |
+| `badger/license.h` | Checks an SPDX license identifier or expression, or `proprietary`, and suggests the nearest: `GPL` suggests `GPL-3.0-only` and `GPL-3.0-or-later` |
+
+`badger/project_new.h` holds the values of a new project, their defaults and
+their rules, and writes it; `badger new` is its front end on the command
+line.
+
+### Version control
+
+Repositories are made through backends, function tables registered by
+name (`badger/vcs.h`), so another system is one more registration. The
+`git` backend runs the user's own `git` through `tb_process_run()`; `none`
+makes nothing. `--vcs` defaults to `git` when it is found and the
+destination is not inside a repository already, as Cargo's does, and to
+`none` otherwise.
 
 ## A program's arguments: `--args`
 
@@ -124,6 +182,10 @@ application adds its own through `tb_host_program::commands`.
 | `version` writes what `--version` writes, `badger X.Y.Z` | Cargo |
 | Exit codes 0, 1 and 2 | Go |
 | An unknown command names the nearest | Cargo and git |
+| `badger -C DIR` | Go, git and Cargo |
+| `new` makes `0.1.0`, `--vcs git` by default but none inside a repository, `init` | Cargo |
+| A module path as the project's identity; Windows device names refused | Go |
+| Questions with defaults at a terminal, `--yes` | npm |
 | A program's arguments after `--args`, and only there | gdb |
 
 `badger` with no command opening the studio is our own: `go` and `cargo`

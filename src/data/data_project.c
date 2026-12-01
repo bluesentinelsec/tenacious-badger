@@ -1,11 +1,20 @@
-/* The project file, `badger-project`: what a game or an application is, how
- * it starts, what it mounts, and what an export needs to know. See
- * docs/data-model.md for each key and why it is so. */
+/* The project file, `badger-project`: what a project is, how it starts,
+ * what it mounts, and what an export needs to know. See docs/data-model.md
+ * for each key and why it is so. Version 2 names a project's type (`type`,
+ * once `kind`), and adds its binary, version, license, module path and
+ * dependencies (decision 0010). */
 #include "data_internal.h"
 
+#include "badger/license.h"
+#include "badger/naming.h"
+#include "badger/semver.h"
 #include "badger/str.h"
 
-static const char *const tb_data_project_kinds[] = {"game", "application"};
+/* The version of project files this engine writes. */
+#define TB_DATA_PROJECT_VERSION 2
+
+/* The four types of project of decision 0010. */
+static const char *const tb_data_project_types[] = {"app", "tool", "library", "plugin"};
 static const char *const tb_data_easings[] = {"smooth", "linear", "cubic"};
 static const char *const tb_data_backends[] = {"d3d12",  "d3d11",    "vulkan", "metal",
                                                "opengl", "software", "null"};
@@ -325,20 +334,36 @@ static const tb_data_field_info tb_data_application_fields[] = {
      .doc = "Ask before closing with work not saved; an application's default."},
 };
 
-static const tb_data_field_info tb_data_project_fields[] = {
-    {.name = "id",
+static const tb_data_field_info tb_data_dependency_fields[] = {
+    {.name = "module",
      .kind = TB_DATA_KIND_STRING,
      .requirement = TB_DATA_REQUIRED,
-     .doc = "A reverse-DNS name, unique to it: io.github.bluesentinelsec.burrow."},
+     .doc = "The package's module path: github.com/user/name."},
+    {.name = "version",
+     .kind = TB_DATA_KIND_STRING,
+     .requirement = TB_DATA_REQUIRED,
+     .doc = "The semantic version of it the project needs."},
+};
+
+static const tb_data_field_info tb_data_project_fields[] = {
+    {.name = "type",
+     .kind = TB_DATA_KIND_ENUM,
+     .choices = tb_data_project_types,
+     .choice_count = TB_DATA_COUNT_OF(tb_data_project_types),
+     .doc = "What it is: an app (a game or a GUI application), a tool (a command-line program), "
+            "a library of Ruby, or a plugin of the studio."},
     {.name = "name",
      .kind = TB_DATA_KIND_STRING,
      .requirement = TB_DATA_REQUIRED,
-     .doc = "Its name, as players see it."},
-    {.name = "kind",
-     .kind = TB_DATA_KIND_ENUM,
-     .choices = tb_data_project_kinds,
-     .choice_count = TB_DATA_COUNT_OF(tb_data_project_kinds),
-     .doc = "A game or an application, which changes defaults."},
+     .doc = "Its name, as people see it: Weather Report."},
+    {.name = "binary",
+     .kind = TB_DATA_KIND_STRING,
+     .doc = "The program's file name, without .exe, and the project's directory: ASCII letters "
+            "keeping their case, digits and single hyphens: Weather-Report."},
+    {.name = "project_version",
+     .kind = TB_DATA_KIND_STRING,
+     .default_json = "\"0.1.0\"",
+     .doc = "Its version, a semantic version: MAJOR.MINOR.PATCH."},
     {.name = "description",
      .kind = TB_DATA_KIND_STRING,
      .doc = "A sentence about it, for stores and desktop entries."},
@@ -351,6 +376,17 @@ static const tb_data_field_info tb_data_project_fields[] = {
      .kind = TB_DATA_KIND_STRING,
      .requirement = TB_DATA_REQUIRED_TO_EXPORT,
      .doc = "Its copyright line, in exports' metadata."},
+    {.name = "license",
+     .kind = TB_DATA_KIND_STRING,
+     .doc = "Its license: an SPDX identifier or expression, such as MIT, or proprietary."},
+    {.name = "id",
+     .kind = TB_DATA_KIND_STRING,
+     .requirement = TB_DATA_REQUIRED,
+     .doc = "A reverse-DNS name, unique to it: io.github.bluesentinelsec.burrow."},
+    {.name = "module",
+     .kind = TB_DATA_KIND_STRING,
+     .doc = "Its module path, for sharing and fetching, all lowercase: "
+            "github.com/bluesentinelsec/burrow."},
     {.name = "homepage", .kind = TB_DATA_KIND_STRING, .doc = "Its web page, beginning https://."},
     {.name = "icon",
      .kind = TB_DATA_KIND_RESOURCE,
@@ -361,6 +397,11 @@ static const tb_data_field_info tb_data_project_fields[] = {
      .kind = TB_DATA_KIND_LIST,
      .element_kind = TB_DATA_KIND_STRING,
      .doc = "The runtime's features it is granted, by name, such as console (decision 0009)."},
+    {.name = "dependencies",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRUCT,
+     .type = "dependency",
+     .doc = "The packages it uses, each by module path and version."},
     {.name = "startup",
      .kind = TB_DATA_KIND_STRUCT,
      .type = "project_startup",
@@ -439,27 +480,6 @@ static bool tb_data_reverse_dns(const char *text)
     }
 }
 
-/* An application's defaults differ from a game's where the file left them out. */
-static void tb_data_application_defaults(tb_data_node *project)
-{
-    tb_data_node *const application = tb_data_get(project, "application");
-    static const char *const defaults_on[] = {"render_on_demand", "confirm_close"};
-
-    if (application == NULL)
-    {
-        return;
-    }
-    for (size_t index = 0; index < TB_DATA_COUNT_OF(defaults_on); index++)
-    {
-        tb_data_node *const value = tb_data_get(application, defaults_on[index]);
-        if (value != NULL && tb_data_node_defaulted(value))
-        {
-            tb_data_set_bool(value, true);
-            value->defaulted = true;
-        }
-    }
-}
-
 /* A project starts in startup.scene, or in its flow's initial state: one of
  * them is required, as a required field is. */
 static void tb_data_check_start(tb_data_check *check, tb_data_node *project)
@@ -481,10 +501,54 @@ static void tb_data_check_start(tb_data_check *check, tb_data_node *project)
     tb_data_check_error(check, scene, "missing required value, or a flow's initial state", NULL);
 }
 
+/* A string key that, when it is not empty, must follow a rule of its own. */
+static void tb_data_check_named(tb_data_check *check, const tb_data_node *node, bool valid,
+                                const char *reason)
+{
+    if (node != NULL && tb_data_string(node, NULL)[0] != '\0' && !valid)
+    {
+        tb_data_check_error(check, node, reason, tb_data_string(node, NULL));
+    }
+}
+
+/* The keys of version 2 whose values have rules: the binary, the version,
+ * the license and the module path. */
+static void tb_data_check_identity(tb_data_check *check, tb_data_node *project)
+{
+    const tb_data_node *const binary = tb_data_get(project, "binary");
+    const tb_data_node *const version = tb_data_get(project, "project_version");
+    const tb_data_node *const license = tb_data_get(project, "license");
+    const tb_data_node *const module = tb_data_get(project, "module");
+
+    tb_data_check_named(check, binary,
+                        binary == NULL ||
+                            tb_name_check_binary(tb_data_string(binary, NULL)) == TB_NAME_OK,
+                        "expected letters, digits and single hyphens, beginning with a letter, "
+                        "and no reserved name");
+    tb_data_check_named(check, version,
+                        version == NULL || tb_semver_is_valid(tb_data_string(version, NULL)),
+                        "expected a semantic version, MAJOR.MINOR.PATCH");
+    tb_data_check_named(check, license,
+                        license == NULL ||
+                            tb_license_check(tb_data_string(license, NULL)) == TB_LICENSE_OK,
+                        "expected an SPDX license identifier, or proprietary");
+    tb_data_check_named(check, module,
+                        module == NULL ||
+                            tb_name_check_module(tb_data_string(module, NULL)) == TB_NAME_OK,
+                        "expected a lowercase module path such as github.com/user/name");
+}
+
+/* Whether a project of this type starts in a scene: an app or a plugin. */
+static bool tb_data_project_has_scenes(const tb_data_node *project)
+{
+    const tb_data_node *const type = tb_data_get(project, "type");
+    const char *const name = type != NULL ? tb_data_string(type, NULL) : "app";
+    return tb_str_equal(name, "app") || tb_str_equal(name, "plugin");
+}
+
 static void tb_data_check_project(tb_data_check *check, tb_data_node *project, void *context)
 {
     const tb_data_node *const id = tb_data_get(project, "id");
-    const tb_data_node *const kind = tb_data_get(project, "kind");
     const tb_data_node *const homepage = tb_data_get(project, "homepage");
 
     (void)context;
@@ -501,10 +565,87 @@ static void tb_data_check_project(tb_data_check *check, tb_data_node *project, v
         tb_data_check_error(check, homepage, "expected a web address beginning https://",
                             tb_data_string(homepage, NULL));
     }
-    tb_data_check_start(check, project);
-    if (kind != NULL && tb_str_equal(tb_data_string(kind, NULL), "application"))
+    tb_data_check_identity(check, project);
+    if (tb_data_project_has_scenes(project))
     {
-        tb_data_application_defaults(project);
+        tb_data_check_start(check, project);
+    }
+}
+
+/* What version 1 gave an application, where its file left them out, which
+ * version 2 writes out: an app's defaults are a game's. */
+static void tb_data_migrate_application_defaults(tb_data_node *root)
+{
+    static const char *const defaults_on[] = {"render_on_demand", "confirm_close"};
+    tb_data_node *application = tb_data_get(root, "application");
+
+    if (application == NULL)
+    {
+        application = tb_data_put(root, "application");
+        tb_data_set_object(application);
+    }
+    if (tb_data_node_shape(application) != TB_DATA_OBJECT)
+    {
+        return;
+    }
+    for (size_t index = 0; index < TB_DATA_COUNT_OF(defaults_on); index++)
+    {
+        if (tb_data_get(application, defaults_on[index]) == NULL)
+        {
+            tb_data_set_bool(tb_data_put(application, defaults_on[index]), true);
+        }
+    }
+}
+
+/* Version 1 to 2: `kind` becomes `type`, a game or an application an app;
+ * an application's own defaults are written out; and the license, and the
+ * binary, come from what the platforms' exports named. */
+static void tb_data_migrate_project_1(tb_data_check *check, tb_data_node *root, void *context)
+{
+    tb_data_node *type = NULL;
+    const tb_data_node *const license = tb_data_find(root, "platforms.linux.project_license");
+    const tb_data_node *const executable = tb_data_find(root, "platforms.windows.executable");
+    const tb_data_node *const name = tb_data_get(root, "name");
+    char binary[TB_NAME_CAPACITY] = {0};
+
+    (void)check;
+    (void)context;
+    if (tb_data_get(root, "kind") != NULL)
+    {
+        (void)tb_data_rename(root, "kind", "type");
+    }
+    type = tb_data_get(root, "type");
+    if (type != NULL && tb_data_node_shape(type) == TB_DATA_STRING)
+    {
+        const char *const value = tb_data_string(type, NULL);
+        if (tb_str_equal(value, "application"))
+        {
+            tb_data_migrate_application_defaults(root);
+        }
+        if (tb_str_equal(value, "game") || tb_str_equal(value, "application"))
+        {
+            tb_data_set_string(type, "app", 3);
+        }
+    }
+    if (tb_data_get(root, "license") == NULL && license != NULL &&
+        tb_data_node_shape(license) == TB_DATA_STRING &&
+        tb_license_check(tb_data_string(license, NULL)) == TB_LICENSE_OK)
+    {
+        tb_data_set_copy(tb_data_put(root, "license"), license);
+    }
+    if (tb_data_get(root, "binary") != NULL)
+    {
+        return;
+    }
+    if (executable != NULL && tb_data_node_shape(executable) == TB_DATA_STRING &&
+        tb_name_check_binary(tb_data_string(executable, NULL)) == TB_NAME_OK)
+    {
+        tb_data_set_copy(tb_data_put(root, "binary"), executable);
+    }
+    else if (name != NULL && tb_data_node_shape(name) == TB_DATA_STRING &&
+             tb_name_binary_from(tb_data_string(name, NULL), binary, sizeof(binary)) == TB_NAME_OK)
+    {
+        tb_data_set_string(tb_data_put(root, "binary"), binary, tb_str_length(binary));
     }
 }
 
@@ -583,20 +724,22 @@ static const tb_data_project_table tb_data_project_tables[] = {
     TB_DATA_STRUCT("file_type", "A kind of file an application opens.", tb_data_file_type_fields),
     TB_DATA_STRUCT("project_application", "What an application does that a game does not.",
                    tb_data_application_fields),
+    TB_DATA_STRUCT("dependency", "A package a project uses.", tb_data_dependency_fields),
 };
 
 tb_data_result tb_data_register_project(tb_data_registry *registry)
 {
     const tb_data_type_info project = {
         .name = "project",
-        .doc = "A game or an application: its identity, start-up, content and exports.",
+        .doc = "A project: an app, a tool, a library or a plugin; its identity, start-up, "
+               "content and exports.",
         .check = tb_data_check_project};
     const tb_data_type_info flow = {
         .name = "flow",
         .doc = "A project's scenes as states, and the transitions between them.",
         .check = tb_data_check_flow};
     const tb_data_format_info format = {.name = "badger-project",
-                                        .version = 1,
+                                        .version = TB_DATA_PROJECT_VERSION,
                                         .root_type = "project",
                                         .doc = "A project file, project.json."};
     tb_data_result result = TB_DATA_OK;
@@ -620,6 +763,11 @@ tb_data_result tb_data_register_project(tb_data_registry *registry)
     if (result == TB_DATA_OK)
     {
         result = tb_data_define_format(registry, &format);
+    }
+    if (result == TB_DATA_OK)
+    {
+        result =
+            tb_data_add_migration(registry, "badger-project", 1, tb_data_migrate_project_1, NULL);
     }
     return result;
 }

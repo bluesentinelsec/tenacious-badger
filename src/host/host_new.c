@@ -1,0 +1,770 @@
+/* `badger new` and its alias `badger init`: the front end of
+ * badger/project_new.h on the command line, as docs/badger-new.md
+ * specifies it. Every value is a named flag; what is not given is asked for
+ * when a person is at the terminal, with a default that Enter accepts; then
+ * a summary that can be edited, and nothing is written until it is
+ * accepted. */
+#include "host_commands.h"
+
+#include "badger/assert.h"
+#include "badger/cli.h"
+#include "badger/command.h"
+#include "badger/fmt.h"
+#include "badger/process.h"
+#include "badger/project_new.h"
+#include "badger/str.h"
+#include "badger/vcs.h"
+
+#include <stdlib.h>
+#include <time.h>
+
+/* Bytes enough for a path, an answer or a line. */
+#define TB_NEW_LINE_CAPACITY 4096
+
+/* The label and flag of a question are padded to this, then a space and its default. */
+#define TB_NEW_QUESTION_WIDTH 29
+
+/* Where a summary row's value begins: the flag padded to this. */
+#define TB_NEW_FLAG_WIDTH 16
+
+/* Where the binary's note begins in the summary. */
+#define TB_NEW_BINARY_WIDTH 22
+
+/* The width of the summary's box, in characters. */
+#define TB_NEW_BOX_WIDTH 64
+
+/* The year a run without a clock writes in a copyright line. */
+#define TB_NEW_BASE_YEAR 1900
+
+/* The exit code of a project not made: cancelled, or a failure. */
+#define TB_NEW_FAILED 1
+
+/* What the command line gave. */
+typedef struct tb_new_flags
+{
+    const char *values[TB_PROJECT_FIELD_COUNT];
+    bool yes;
+    bool dry_run;
+    /* badger's own, which may come after the command too, as Cargo takes them. */
+    bool quiet;
+    bool verbose;
+    size_t color;
+    bool color_given;
+} tb_new_flags;
+
+/* --color's choices, as badger's own --color has them. */
+static const char *const tb_new_color_choices[] = {"auto", "always", "never"};
+
+/* The color of a mark of failure, and the end of any color. */
+#define TB_NEW_RED "\x1b[31m"
+#define TB_NEW_BOLD "\x1b[1m"
+#define TB_NEW_PLAIN "\x1b[0m"
+
+/* A run of `badger new`. */
+typedef struct tb_new_run
+{
+    const tb_command_call *call;
+    tb_project_plan *plan;
+    bool interactive;
+    /* Less than 0 quiet, more than 0 verbose; and whether to color. */
+    int verbosity;
+    bool color;
+    /* What the user answered, for the line that makes the same project. */
+    bool answered[TB_PROJECT_FIELD_COUNT];
+} tb_new_run;
+
+/* -------------------------------------------------------------------------
+ * Output.
+ * ------------------------------------------------------------------------- */
+
+static void tb_new_say(const tb_new_run *run, const char *format, const char *text)
+{
+    (void)tb_command_print(run->call, format, text);
+}
+
+/* `error: MESSAGE` on standard error, as docs/badger-new.md shows. */
+static void tb_new_error(const tb_new_run *run, const char *message)
+{
+    (void)tb_command_print_error(run->call, "%serror:%s %s\n", run->color ? TB_NEW_RED : "",
+                                 run->color ? TB_NEW_PLAIN : "", message);
+}
+
+/* A mark of failure before a reason, under a question. */
+static void tb_new_refused(const tb_new_run *run, const char *message)
+{
+    (void)tb_command_print(run->call, "  %s\xe2\x9c\x97%s %s\n", run->color ? TB_NEW_RED : "",
+                           run->color ? TB_NEW_PLAIN : "", message);
+}
+
+/* A value for the command line that would give it: quoted when it holds a
+ * space or a quote. */
+static void tb_new_print_argument(const tb_new_run *run, const char *value)
+{
+    if (tb_str_find_any(value, 0, TB_STR_END, " \"'\\$") == TB_STR_NOT_FOUND && value[0] != '\0')
+    {
+        tb_new_say(run, "%s", value);
+        return;
+    }
+    (void)tb_command_print(run->call, "\"");
+    for (size_t index = 0; value[index] != '\0'; index++)
+    {
+        const char c = value[index];
+        if (c == '"' || c == '\\' || c == '$')
+        {
+            (void)tb_command_print(run->call, "\\");
+        }
+        (void)tb_command_print(run->call, "%c", c);
+    }
+    (void)tb_command_print(run->call, "\"");
+}
+
+/* -------------------------------------------------------------------------
+ * Questions.
+ * ------------------------------------------------------------------------- */
+
+/* Reads an answer; false at the end of the input. */
+static bool tb_new_read(const tb_new_run *run, char *answer, size_t capacity)
+{
+    size_t length = 0;
+
+    (void)tb_command_flush(run->call);
+    if (!tb_command_read_line(run->call, answer, capacity, &length))
+    {
+        return false;
+    }
+    /* Spaces at either end are never meant. */
+    while (length > 0 && (answer[length - 1] == ' ' || answer[length - 1] == '\t'))
+    {
+        length--;
+    }
+    answer[length] = '\0';
+    size_t start = 0;
+    while (answer[start] == ' ' || answer[start] == '\t')
+    {
+        start++;
+    }
+    if (start > 0)
+    {
+        (void)tb_fmt_buffer(answer, capacity, "%s", answer + start);
+    }
+    return true;
+}
+
+/* Asks for a field until it is given a value its rule keeps; an empty
+ * answer takes the default. False at the end of the input. */
+static bool tb_new_ask(tb_new_run *run, tb_project_field field, bool by_flag)
+{
+    char answer[TB_NEW_LINE_CAPACITY] = {0};
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    char question[TB_NEW_LINE_CAPACITY] = {0};
+
+    if (by_flag)
+    {
+        (void)tb_fmt_buffer(question, sizeof(question), "%s", tb_project_field_flag(field));
+    }
+    else
+    {
+        (void)tb_fmt_buffer(question, sizeof(question), "%s (%s)", tb_project_field_label(field),
+                            tb_project_field_flag(field));
+    }
+    for (;;)
+    {
+        char *const fallback = tb_str_dup(NULL, tb_project_plan_get(run->plan, field));
+        (void)tb_command_print(run->call, "  %-*s [%s] \xe2\x80\xba ",
+                               by_flag ? TB_NEW_FLAG_WIDTH - 6 : TB_NEW_QUESTION_WIDTH, question,
+                               fallback);
+        if (!tb_new_read(run, answer, sizeof(answer)))
+        {
+            tb_str_free(NULL, fallback);
+            return false;
+        }
+        const char *const value = answer[0] != '\0' ? answer : fallback;
+        const bool kept = tb_project_plan_set(run->plan, field, value, message, sizeof(message));
+        tb_str_free(NULL, fallback);
+        if (kept)
+        {
+            run->answered[field] = answer[0] != '\0';
+            return true;
+        }
+        tb_new_refused(run, message);
+    }
+}
+
+/* -------------------------------------------------------------------------
+ * The summary.
+ * ------------------------------------------------------------------------- */
+
+static void tb_new_rule(const tb_new_run *run, size_t count)
+{
+    for (size_t index = 0; index < count; index++)
+    {
+        (void)tb_command_print(run->call, "\xe2\x94\x80");
+    }
+}
+
+/* One row of the summary: the flag, its value, and a note. */
+static void tb_new_row(const tb_new_run *run, tb_project_field field, const char *note)
+{
+    const char *const value = tb_project_plan_get(run->plan, field);
+
+    if (note == NULL)
+    {
+        (void)tb_command_print(run->call, "  \xe2\x94\x82 %-*s%s\n", TB_NEW_FLAG_WIDTH,
+                               tb_project_field_flag(field), value);
+        return;
+    }
+    (void)tb_command_print(run->call, "  \xe2\x94\x82 %-*s%-*s%s\n", TB_NEW_FLAG_WIDTH,
+                           tb_project_field_flag(field), TB_NEW_BINARY_WIDTH, value, note);
+}
+
+static void tb_new_summary(tb_new_run *run)
+{
+    char note[TB_NEW_LINE_CAPACITY] = {0};
+    char *const binary = tb_str_dup(NULL, tb_project_plan_get(run->plan, TB_PROJECT_FIELD_BINARY));
+    const size_t title = tb_str_length(binary) + 3u;
+
+    (void)tb_command_print(run->call, "\n  \xe2\x94\x8c %s%s%s ", run->color ? TB_NEW_BOLD : "",
+                           binary, run->color ? TB_NEW_PLAIN : "");
+    tb_new_rule(run, title < TB_NEW_BOX_WIDTH ? TB_NEW_BOX_WIDTH - title : 1u);
+    (void)tb_command_print(run->call, "\n");
+    (void)tb_fmt_buffer(
+        note, sizeof(note), "%s (%s)", tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE),
+        tb_project_type_summary(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE)));
+    (void)tb_command_print(run->call, "  \xe2\x94\x82 %-*s%s\n", TB_NEW_FLAG_WIDTH, "--type", note);
+    tb_new_row(run, TB_PROJECT_FIELD_NAME, NULL);
+    (void)tb_fmt_buffer(note, sizeof(note), "(the program: %s.exe on Windows)", binary);
+    tb_new_row(run, TB_PROJECT_FIELD_BINARY, note);
+    tb_new_row(run, TB_PROJECT_FIELD_VERSION, NULL);
+    tb_new_row(run, TB_PROJECT_FIELD_DESCRIPTION, NULL);
+    if (tb_project_plan_given(run->plan, TB_PROJECT_FIELD_PUBLISHER) ||
+        !tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_PUBLISHER),
+                      "Unknown Publisher"))
+    {
+        tb_new_row(run, TB_PROJECT_FIELD_PUBLISHER, NULL);
+    }
+    else
+    {
+        tb_new_row(run, TB_PROJECT_FIELD_PUBLISHER,
+                   "(warning: set --publisher, or git's user.name)");
+    }
+    tb_new_row(run, TB_PROJECT_FIELD_COPYRIGHT, NULL);
+    tb_new_row(run, TB_PROJECT_FIELD_LICENSE, NULL);
+    tb_new_row(run, TB_PROJECT_FIELD_ID, NULL);
+    tb_new_row(run, TB_PROJECT_FIELD_MODULE, NULL);
+    tb_new_row(run, TB_PROJECT_FIELD_DIRECTORY, NULL);
+    if (tb_project_plan_reuses_repository(run->plan))
+    {
+        tb_new_row(run, TB_PROJECT_FIELD_VCS, "(the existing repository)");
+    }
+    else
+    {
+        tb_new_row(run, TB_PROJECT_FIELD_VCS, NULL);
+    }
+    (void)tb_command_print(run->call, "  \xe2\x94\x94");
+    tb_new_rule(run, TB_NEW_BOX_WIDTH - 2u);
+    (void)tb_command_print(run->call, "\n\n");
+    tb_str_free(NULL, binary);
+}
+
+/* The derived fields the summary can change, by flag; false at the end of
+ * the input. */
+static bool tb_new_edit(tb_new_run *run)
+{
+    char answer[TB_NEW_LINE_CAPACITY] = {0};
+
+    for (;;)
+    {
+        (void)tb_command_print(run->call, "\n  Which one? ");
+        for (size_t index = TB_PROJECT_FIELD_BINARY; index < TB_PROJECT_FIELD_COUNT; index++)
+        {
+            (void)tb_command_print(run->call, " %s",
+                                   tb_project_field_flag((tb_project_field)index));
+        }
+        (void)tb_command_print(run->call, "\n  \xe2\x80\xba ");
+        if (!tb_new_read(run, answer, sizeof(answer)))
+        {
+            return false;
+        }
+        for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
+        {
+            const char *const flag = tb_project_field_flag((tb_project_field)index);
+            if (tb_str_equal(answer, flag) || tb_str_equal(answer, flag + 2))
+            {
+                return tb_new_ask(run, (tb_project_field)index, true);
+            }
+        }
+        char reason[TB_NEW_LINE_CAPACITY] = {0};
+        (void)tb_fmt_buffer(reason, sizeof(reason), "\"%s\" is not one of them.", answer);
+        tb_new_refused(run, reason);
+    }
+}
+
+/* -------------------------------------------------------------------------
+ * The run.
+ * ------------------------------------------------------------------------- */
+
+/* The bytes of a long flag's name, `--name` of `--name=value`. */
+static size_t tb_new_flag_length(const char *argument)
+{
+    const size_t equals = tb_str_find_char(argument, 0, TB_STR_END, '=');
+    return equals == TB_STR_NOT_FOUND ? tb_str_length(argument) : equals;
+}
+
+/* Whether two arguments give the same long flag. */
+static bool tb_new_same_flag(const char *left, const char *right)
+{
+    const size_t length = tb_new_flag_length(left);
+
+    if (tb_new_flag_length(right) != length)
+    {
+        return false;
+    }
+    for (size_t index = 0; index < length; index++)
+    {
+        if (left[index] != right[index])
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* A flag given twice, which is an error: each is given once. NULL for none. */
+static const char *tb_new_repeated(const tb_command_call *call)
+{
+    for (size_t index = 1; index < call->count; index++)
+    {
+        const char *const argument = call->arguments[index];
+        if (tb_str_equal(argument, "--"))
+        {
+            return NULL;
+        }
+        if (!tb_str_starts_with(argument, "--"))
+        {
+            continue;
+        }
+        for (size_t other = index + 1; other < call->count; other++)
+        {
+            if (tb_str_equal(call->arguments[other], "--"))
+            {
+                break;
+            }
+            if (tb_new_same_flag(argument, call->arguments[other]))
+            {
+                return argument;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* Gives the plan what the command line gave; false with the error said. */
+static bool tb_new_apply_flags(tb_new_run *run, const tb_new_flags *flags)
+{
+    /* The directory and the binary first: the name's rule looks at them. */
+    static const tb_project_field order[] = {
+        TB_PROJECT_FIELD_DIRECTORY, TB_PROJECT_FIELD_BINARY,  TB_PROJECT_FIELD_NAME,
+        TB_PROJECT_FIELD_TYPE,      TB_PROJECT_FIELD_VERSION, TB_PROJECT_FIELD_DESCRIPTION,
+        TB_PROJECT_FIELD_PUBLISHER, TB_PROJECT_FIELD_LICENSE, TB_PROJECT_FIELD_COPYRIGHT,
+        TB_PROJECT_FIELD_ID,        TB_PROJECT_FIELD_MODULE,  TB_PROJECT_FIELD_VCS,
+    };
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    char line[TB_NEW_LINE_CAPACITY] = {0};
+
+    for (size_t index = 0; index < sizeof(order) / sizeof(order[0]); index++)
+    {
+        const tb_project_field field = order[index];
+        const char *const value = flags->values[field];
+        if (value == NULL || tb_project_plan_set(run->plan, field, value, message, sizeof(message)))
+        {
+            continue;
+        }
+        if (message[0] == '"')
+        {
+            (void)tb_fmt_buffer(line, sizeof(line), "%s %s", tb_project_field_flag(field), message);
+        }
+        else
+        {
+            (void)tb_fmt_buffer(line, sizeof(line), "%s \"%s\": %s", tb_project_field_flag(field),
+                                value, message);
+        }
+        tb_new_error(run, line);
+        return false;
+    }
+    return true;
+}
+
+/* "./Weather-Report", or "here" for the current directory. */
+static const char *tb_new_where(tb_new_run *run)
+{
+    const char *const directory = tb_project_plan_get(run->plan, TB_PROJECT_FIELD_DIRECTORY);
+    return tb_str_equal(directory, ".") || tb_str_equal(directory, "./") ? "here" : directory;
+}
+
+static void tb_new_dry_run(tb_new_run *run)
+{
+    const char *names[TB_PROJECT_MOST_FILES] = {NULL};
+    const size_t count = tb_project_plan_files(run->plan, names, TB_PROJECT_MOST_FILES);
+    const bool here = tb_str_equal(tb_new_where(run), "here");
+
+    (void)tb_command_print(run->call, "Would create %s `%s` %s%s:\n",
+                           tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE),
+                           tb_project_plan_get(run->plan, TB_PROJECT_FIELD_BINARY),
+                           here ? "" : "in ", tb_new_where(run));
+    for (size_t index = 0; index < count; index++)
+    {
+        (void)tb_command_print(run->call, "  %s\n", names[index]);
+    }
+    if (tb_project_plan_makes_repository(run->plan))
+    {
+        (void)tb_command_print(run->call, "and run `%s init`.\n",
+                               tb_project_plan_get(run->plan, TB_PROJECT_FIELD_VCS));
+    }
+    else if (tb_project_plan_reuses_repository(run->plan))
+    {
+        (void)tb_command_print(run->call, "in the existing %s repository.\n",
+                               tb_project_plan_get(run->plan, TB_PROJECT_FIELD_VCS));
+    }
+}
+
+/* What a person reads once it is made: the one line that makes it again
+ * without questions, and what to do next. */
+static void tb_new_next_steps(tb_new_run *run)
+{
+    (void)tb_command_print(run->call, "\n  To make the same project without questions:\n    "
+                                      "badger new");
+    for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
+    {
+        const tb_project_field field = (tb_project_field)index;
+        if (!run->answered[field] && !tb_project_plan_given(run->plan, field))
+        {
+            continue;
+        }
+        if (!run->answered[field] && tb_project_field_asked(field))
+        {
+            continue;
+        }
+        (void)tb_command_print(run->call, " %s ", tb_project_field_flag(field));
+        tb_new_print_argument(run, tb_project_plan_get(run->plan, field));
+    }
+    (void)tb_command_print(run->call, " --yes\n\nNext:\n");
+    if (!tb_str_equal(tb_new_where(run), "here"))
+    {
+        const char *const directory = tb_project_plan_get(run->plan, TB_PROJECT_FIELD_DIRECTORY);
+        (void)tb_command_print(run->call, "  cd ");
+        tb_new_print_argument(run, tb_str_starts_with(directory, "./") ? directory + 2 : directory);
+        (void)tb_command_print(run->call, "\n");
+    }
+    (void)tb_command_print(run->call,
+                           "  badger run --args Seattle    run it, passing \"Seattle\" to "
+                           "main(args)\n"
+                           "  badger test                  run its tests\n"
+                           "  badger package               build it to ship\n");
+}
+
+static int tb_new_create(tb_new_run *run)
+{
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    const bool reused = tb_project_plan_reuses_repository(run->plan);
+    const tb_project_write_result result =
+        tb_project_plan_write(run->plan, message, sizeof(message));
+
+    if (result == TB_PROJECT_WRITE_INVALID || result == TB_PROJECT_WRITE_TAKEN)
+    {
+        tb_new_error(run, message);
+        return TB_CLI_EXIT_USAGE;
+    }
+    if (result != TB_PROJECT_WRITE_OK)
+    {
+        tb_new_error(run, message);
+        return TB_NEW_FAILED;
+    }
+    if (run->verbosity < 0)
+    {
+        return EXIT_SUCCESS;
+    }
+    const bool here = tb_str_equal(tb_new_where(run), "here");
+    (void)tb_command_print(run->call, "Created %s `%s` %s%s",
+                           tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE),
+                           tb_project_plan_get(run->plan, TB_PROJECT_FIELD_BINARY),
+                           here ? "" : "in ", tb_new_where(run));
+    if (reused)
+    {
+        (void)tb_command_print(run->call, ", in the existing %s repository.\n",
+                               tb_project_plan_get(run->plan, TB_PROJECT_FIELD_VCS));
+    }
+    else
+    {
+        (void)tb_command_print(run->call, "\n");
+    }
+    if (run->interactive)
+    {
+        tb_new_next_steps(run);
+    }
+    return EXIT_SUCCESS;
+}
+
+/* Without a person to ask: every value from its flag or its default, each
+ * checked, and the destination. */
+static int tb_new_without_questions(tb_new_run *run, bool dry_run)
+{
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    char line[TB_NEW_LINE_CAPACITY] = {0};
+
+    for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
+    {
+        const tb_project_field field = (tb_project_field)index;
+        if (!tb_project_plan_check(run->plan, field, message, sizeof(message)))
+        {
+            (void)tb_fmt_buffer(line, sizeof(line), "%s %s", tb_project_field_flag(field), message);
+            tb_new_error(run, line);
+            return TB_CLI_EXIT_USAGE;
+        }
+    }
+    if (!tb_project_plan_check_destination(run->plan, message, sizeof(message)))
+    {
+        tb_new_error(run, message);
+        return TB_CLI_EXIT_USAGE;
+    }
+    if (dry_run)
+    {
+        tb_new_dry_run(run);
+        return EXIT_SUCCESS;
+    }
+    return tb_new_create(run);
+}
+
+static int tb_new_cancelled(tb_new_run *run)
+{
+    (void)tb_command_print(run->call, "\nCancelled. Nothing was created.\n");
+    return TB_NEW_FAILED;
+}
+
+/* With a person to ask: each mandatory field not given, then the summary,
+ * until it is accepted or cancelled. */
+static int tb_new_with_questions(tb_new_run *run, bool dry_run)
+{
+    char answer[TB_NEW_LINE_CAPACITY] = {0};
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+
+    (void)tb_command_print(run->call, "\nLet's create a badger project. Press Enter to accept "
+                                      "the value in brackets.\n\n");
+    for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
+    {
+        const tb_project_field field = (tb_project_field)index;
+        if (tb_project_field_asked(field) && !tb_project_plan_given(run->plan, field) &&
+            !tb_new_ask(run, field, false))
+        {
+            return tb_new_cancelled(run);
+        }
+    }
+    for (;;)
+    {
+        tb_new_summary(run);
+        for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
+        {
+            if (!tb_project_plan_check(run->plan, (tb_project_field)index, message,
+                                       sizeof(message)))
+            {
+                char reason[TB_NEW_LINE_CAPACITY] = {0};
+                (void)tb_fmt_buffer(reason, sizeof(reason), "%s %s",
+                                    tb_project_field_flag((tb_project_field)index), message);
+                tb_new_refused(run, reason);
+            }
+        }
+        if (!tb_project_plan_check_destination(run->plan, message, sizeof(message)))
+        {
+            tb_new_refused(run, message);
+        }
+        if (dry_run)
+        {
+            tb_new_dry_run(run);
+            return EXIT_SUCCESS;
+        }
+        (void)tb_command_print(run->call, "  Create it? [Y/n/edit] \xe2\x80\xba ");
+        if (!tb_new_read(run, answer, sizeof(answer)))
+        {
+            return tb_new_cancelled(run);
+        }
+        if (answer[0] == '\0' || tb_str_equal(answer, "y") || tb_str_equal(answer, "Y") ||
+            tb_str_equal(answer, "yes"))
+        {
+            (void)tb_command_print(run->call, "\n");
+            return tb_new_create(run);
+        }
+        if (tb_str_equal(answer, "n") || tb_str_equal(answer, "N") || tb_str_equal(answer, "no"))
+        {
+            return tb_new_cancelled(run);
+        }
+        if (tb_str_equal(answer, "edit") && !tb_new_edit(run))
+        {
+            return tb_new_cancelled(run);
+        }
+    }
+}
+
+/* How much to say, and whether in color: the command's own flags over
+ * badger's. */
+static void tb_new_style(tb_new_run *run, const tb_new_flags *flags)
+{
+    run->verbosity = run->call->style->verbosity;
+    run->color = run->call->style->color;
+    if (flags->quiet)
+    {
+        run->verbosity = -1;
+    }
+    else if (flags->verbose)
+    {
+        run->verbosity = 1;
+    }
+    if (flags->color_given)
+    {
+        /* auto leaves it to badger's own, which looks at the terminal. */
+        run->color = flags->color == 1u || (flags->color == 0u && run->call->style->color);
+    }
+}
+
+/* The current year, for the copyright line. */
+static int tb_new_year(void)
+{
+    const time_t now = time(NULL);
+    const struct tm *const calendar = gmtime(&now);
+    return calendar != NULL ? calendar->tm_year + TB_NEW_BASE_YEAR : TB_NEW_BASE_YEAR;
+}
+
+int tb_host_command_new(const tb_command_call *call)
+{
+    tb_new_flags flags = {0};
+    const tb_cli_option options[] = {
+        {.long_name = "name",
+         .name = "TEXT",
+         .text = &flags.values[TB_PROJECT_FIELD_NAME],
+         .help = "The display name, from which the others are derived. Default: My Tool, or the "
+                 "name of --directory."},
+        {.long_name = "type",
+         .name = "TYPE",
+         .text = &flags.values[TB_PROJECT_FIELD_TYPE],
+         .help = "The kind of project: tool (app, library and plugin come later)."},
+        {.long_name = "version",
+         .name = "SEMVER",
+         .text = &flags.values[TB_PROJECT_FIELD_VERSION],
+         .help = "The starting version, MAJOR.MINOR.PATCH. Default: 0.1.0."},
+        {.long_name = "description",
+         .name = "TEXT",
+         .text = &flags.values[TB_PROJECT_FIELD_DESCRIPTION],
+         .help = "One line about it."},
+        {.long_name = "publisher",
+         .name = "TEXT",
+         .text = &flags.values[TB_PROJECT_FIELD_PUBLISHER],
+         .help = "The person or organization that publishes it. Default: git's user.name."},
+        {.long_name = "license",
+         .name = "SPDX",
+         .text = &flags.values[TB_PROJECT_FIELD_LICENSE],
+         .help = "An SPDX license identifier, or proprietary. Default: MIT."},
+        {.long_name = "binary",
+         .name = "NAME",
+         .text = &flags.values[TB_PROJECT_FIELD_BINARY],
+         .help = "The program's file name, when it should differ from what --name gives."},
+        {.long_name = "copyright",
+         .name = "TEXT",
+         .text = &flags.values[TB_PROJECT_FIELD_COPYRIGHT],
+         .help = "The copyright line. Default: Copyright <year> <publisher>."},
+        {.long_name = "id",
+         .name = "REVERSE-DNS",
+         .text = &flags.values[TB_PROJECT_FIELD_ID],
+         .help = "The identifier of platform metadata and signatures. Default: "
+                 "io.github.<handle>.<binary>."},
+        {.long_name = "module",
+         .name = "PATH",
+         .text = &flags.values[TB_PROJECT_FIELD_MODULE],
+         .help = "The module path, for sharing and fetching. Default: "
+                 "github.com/<handle>/<binary>."},
+        {.long_name = "directory",
+         .name = "PATH",
+         .text = &flags.values[TB_PROJECT_FIELD_DIRECTORY],
+         .help = "Where to create it; it must not exist, or must be empty. Default: ./<binary>."},
+        {.long_name = "vcs",
+         .name = "NAME",
+         .text = &flags.values[TB_PROJECT_FIELD_VCS],
+         .help = "Version control: git or none. Default: git when it is found and the directory "
+                 "is not inside a repository."},
+        {.long_name = "yes", .flag = &flags.yes, .help = "Accept every default; ask nothing."},
+        {.long_name = "dry-run",
+         .flag = &flags.dry_run,
+         .help = "Show what would be created, and create nothing."},
+        {.long_name = "quiet", .flag = &flags.quiet, .help = "Say nothing once it is made."},
+        {.long_name = "verbose", .flag = &flags.verbose, .help = "Say more."},
+        {.long_name = "color",
+         .name = "WHEN",
+         .choice = &flags.color,
+         .choices = tb_new_color_choices,
+         .choice_count = TB_CLI_COUNT_OF(tb_new_color_choices),
+         .given = &flags.color_given,
+         .help = "Color the output: auto, always or never; as badger's own --color."},
+    };
+    const tb_cli_command command = {
+        .name = call->name,
+        .description =
+            "Create a project: a command-line tool, with its manifest, src/main.rb, a test, a "
+            "README and a repository. Every value is a named flag. What is not given is asked "
+            "for when a person is at the terminal, each with a default that Enter accepts, then "
+            "shown in a summary that can be edited; nothing is written until it is accepted. "
+            "With --yes, or with no terminal, nothing is asked.\n\n",
+        .epilog = "Examples:\n\n"
+                  "  badger new\n"
+                  "  badger new --name \"Weather Report\"\n"
+                  "  badger new --name \"Weather Report\" --license MIT --yes\n"
+                  "  badger init --directory .\n\n",
+        .options = options,
+        .option_count = TB_CLI_COUNT_OF(options),
+    };
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+    char working_directory[TB_NEW_LINE_CAPACITY] = {0};
+    tb_new_run run = {.call = call};
+    int status = EXIT_SUCCESS;
+
+    const char *const repeated = tb_new_repeated(call);
+    if (repeated != NULL)
+    {
+        char line[TB_NEW_LINE_CAPACITY] = {0};
+        (void)tb_fmt_buffer(line, sizeof(line),
+                            "%.*s is given more than once; give each flag once.",
+                            (int)tb_new_flag_length(repeated), repeated);
+        tb_new_error(&run, line);
+        return TB_CLI_EXIT_USAGE;
+    }
+    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    {
+        return tb_command_finish(call, &outcome);
+    }
+    tb_new_style(&run, &flags);
+    const size_t length =
+        tb_process_current_directory(working_directory, sizeof(working_directory));
+    if (length == 0 || length >= sizeof(working_directory))
+    {
+        tb_new_error(&run, "the current directory could not be read.");
+        return TB_NEW_FAILED;
+    }
+    tb_vcs_registry *const vcs = call->context != NULL ? NULL : tb_vcs_registry_create();
+    const tb_project_plan_options plan_options = {
+        .working_directory = working_directory,
+        .vcs = vcs != NULL ? vcs : (const tb_vcs_registry *)call->context,
+        .year = tb_new_year()};
+    run.plan = tb_project_plan_create(&plan_options);
+    run.interactive = call->io->interactive && !flags.yes;
+    if (!tb_new_apply_flags(&run, &flags))
+    {
+        status = TB_CLI_EXIT_USAGE;
+    }
+    else if (run.interactive)
+    {
+        status = tb_new_with_questions(&run, flags.dry_run);
+    }
+    else
+    {
+        status = tb_new_without_questions(&run, flags.dry_run);
+    }
+    tb_project_plan_destroy(run.plan);
+    tb_vcs_registry_destroy(vcs);
+    return status;
+}
