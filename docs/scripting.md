@@ -338,6 +338,11 @@ which exist to prove the forms the style rules out, are out of its scope.
 names every method the engine defines in C, and no other. Both run in CI
 and as ctest cases (`source_checks.ruby_*`), with self-tests.
 
+A declaration is documented by the plain `#` lines directly above it, its
+first sentence the summary, as Go's are ([decision
+0012](decisions/0012-doc-comments.md)); `badger/doc.h` reads them
+([doc](doc.md)).
+
 ## Where it came from
 
 The runtime began as mruby 3.4.0, released on 20 April 2025:

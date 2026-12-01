@@ -478,3 +478,15 @@ project, `require("lib/cli/app")`, and `tb_tool_run()` runs the root
 `main.rb`. `badger new` writes the layout with example modules in `lib/`
 and `internal/`, which `--no-scaffold` leaves out, and
 `tb_name_namespace()` makes the project's Ruby namespace from its name.
+
+A project's Ruby is documented as Go's is, and the runtime reads it:
+`badger/doc.h` parses a project with the engine's own parser into an index
+of its modules, classes, methods, constants, attributes, properties and
+signals, each with its doc comment, file and line, and whether it is
+exported. A doc comment is the plain `#` lines directly above a
+declaration, its first sentence the summary, with no tags (decision 0012).
+Names are looked up in go doc's forms (`Greeting`, `Cli::App`,
+`Greeting.greet`, `App#run`), case first and then without it, with the
+candidates of an ambiguous name; private methods and `internal/` show only
+when asked for. The index renders as go doc's text, wrapped to a width, or
+as JSON for a GUI. See [doc](doc.md); the `badger doc` command is to come.
