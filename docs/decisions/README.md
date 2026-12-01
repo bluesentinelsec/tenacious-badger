@@ -30,3 +30,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0012](0012-doc-comments.md) | Ruby is documented with plain doc comments, as Go is |
 | [0013](0013-one-form-formatter.md) | The Ruby formatter writes one form: it rewrites what it can and reports what it cannot |
 | [0014](0014-badger-doc-is-go-doc.md) | `badger doc` takes go doc's surface: a positional symbol, `-u`, `-all`, `-src` |
+| [0015](0015-windows-coverage-on-demand.md) | Windows coverage runs when asked, not on every change |
