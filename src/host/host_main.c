@@ -1,11 +1,13 @@
-/* A host application's main: the command line, the settings in their
- * layers, and the run; or the list of its scenes. The command line's
- * choices are kept in one structure for the call, which its option tables
- * point into, so that nothing is left between calls. */
+/* A host application's main: its commands (badger/command.h), the
+ * studio's settings in their layers, and the run; or the list of its
+ * scenes. The command line's choices are kept in one structure for the
+ * call, which its option tables point into, so that nothing is left between
+ * calls. */
 #include "badger/host.h"
 
 #include "badger/assert.h"
 #include "badger/cli.h"
+#include "badger/command.h"
 #include "badger/crash.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
@@ -66,6 +68,7 @@ typedef struct tb_host_cli
     const char *capture;
     const char *settings_file;
     const char *log_file;
+    const char *program_log_file;
     bool software;
     bool validation;
     bool inspector;
@@ -201,16 +204,14 @@ static int tb_host_cli_settings(const tb_host_cli *cli, tb_settings *settings,
     return status;
 }
 
-static int tb_host_cli_run(const tb_cli_outcome *outcome, void *context)
+static int tb_host_cli_run(const tb_host_cli *cli)
 {
-    const tb_host_cli *const cli = context;
     const tb_host_program *const program = cli->program;
     tb_settings *const settings = tb_settings_create();
     tb_engine_settings engine = {0};
     tb_host_settings host = {0};
     char *player_path = NULL;
 
-    (void)outcome;
     int status = tb_host_cli_settings(cli, settings, &engine, &host, &player_path);
     if (status == EXIT_SUCCESS)
     {
@@ -251,29 +252,38 @@ static int tb_host_cli_run(const tb_cli_outcome *outcome, void *context)
     return status;
 }
 
-/* `NAME list`: every scene registered. */
-static int tb_host_cli_list(const tb_cli_outcome *outcome, void *context)
+/* `NAME demos`: every scene registered. */
+static int tb_host_cli_demos(const tb_command_call *call)
 {
-    const tb_host_cli *const cli = context;
+    const tb_host_cli *const cli = call->context;
+    const tb_cli_command command = {.name = call->name,
+                                    .description = "List the demos, each with its category and "
+                                                   "title; `studio --demo NAME` plays one.\n\n"};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
 
-    (void)outcome;
+    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    {
+        return tb_command_finish(call, &outcome);
+    }
     for (size_t index = 0; index < cli->program->entry_count; index++)
     {
         const tb_host_entry *const entry = &cli->program->entries[index];
-        (void)tb_fmt_print("%-20s %-28s %s\n", entry->name, entry->category, entry->title);
+        (void)tb_command_print(call, "%-20s %-28s %s\n", entry->name, entry->category,
+                               entry->title);
     }
-    return tb_fmt_flush() ? EXIT_SUCCESS : EXIT_FAILURE;
+    return EXIT_SUCCESS;
 }
 
-/* Read the command line, send the output where --log-file says before
- * anything is written, then run the command chosen. */
-static int tb_host_cli_parse_and_run(tb_host_cli *cli, const tb_arguments *arguments)
+/* `NAME studio`: read the studio's options, send the output where
+ * --log-file says before anything is written, then run the host. */
+static int tb_host_cli_studio(const tb_command_call *call)
 {
+    tb_host_cli *const cli = call->context;
     const tb_cli_option options[] = {
         {.long_name = "demo",
          .name = "NAME",
          .text = &cli->start,
-         .help = "Play this demo at once, from the home screen; the list command names them."},
+         .help = "Play this demo at once, from the home screen; the demos command names them."},
         {.long_name = "set",
          .name = "NAME=VALUE",
          .texts = cli->values,
@@ -342,44 +352,93 @@ static int tb_host_cli_parse_and_run(tb_host_cli *cli, const tb_arguments *argum
          .name = "FILE",
          .text = &cli->log_file,
          .help = "Write the log and all other output to this file, made or emptied, in place of "
-                 "standard output and standard error, which nothing reads under Proton."},
-    };
-    const tb_cli_command commands[] = {
-        {.name = "list",
-         .summary = "List the demos, with their categories.",
-         .run = tb_host_cli_list},
+                 "standard output and standard error, which nothing reads under Proton; as the "
+                 "program's own --log-file, given here for the studio alone."},
     };
     const tb_cli_command command = {
-        .name = cli->program->name,
-        .version = TB_VERSION_STRING,
+        .name = call->name,
         .description = cli->program->description,
+        .epilog = "The studio is what runs when no command is named; its options may then be "
+                  "given without the command's name.\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
-        .commands = commands,
-        .command_count = TB_CLI_COUNT_OF(commands),
-        .command_optional = true,
-        .run = tb_host_cli_run,
     };
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
 
-    if (tb_cli_parse(&command, arguments->count, arguments->values, &outcome) != TB_CLI_OK)
+    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
     {
-        return tb_cli_finish(&outcome);
+        return tb_command_finish(call, &outcome);
     }
     if (cli->log_file != NULL && !tb_process_write_output_to(cli->log_file))
     {
-        (void)tb_fmt_print_error("%s: error: --log-file %s: the file could not be made\n",
-                                 cli->program->name, cli->log_file);
+        tb_command_error(call, "--log-file %s: the file could not be made", cli->log_file);
         return EXIT_FAILURE;
     }
-    TB_ASSERT(outcome.command != NULL && outcome.command->run != NULL);
-    return outcome.command->run(&outcome, cli);
+    return tb_host_cli_run(cli);
+}
+
+/* Once the program's own options are read: send the output where its
+ * --log-file says, before any command writes. */
+static int tb_host_cli_start(const tb_command_program *commands, void *context)
+{
+    const tb_host_cli *const cli = context;
+
+    if (cli->program_log_file != NULL && !tb_process_write_output_to(cli->program_log_file))
+    {
+        (void)tb_fmt_print_error("%s: error: --log-file %s: the file could not be made\n",
+                                 commands->name, cli->program_log_file);
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+}
+
+/* The commands every host has, then the program's own. */
+static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli)
+{
+    const tb_host_program *const program = cli->program;
+    const tb_command studio = {.name = "studio",
+                               .summary = "Open the studio, the home screen of demos; what runs "
+                                          "when no command is named.",
+                               .run = tb_host_cli_studio,
+                               .context = cli,
+                               .version = 1};
+    const tb_command demos = {.name = "demos",
+                              .summary = "List the demos, with their categories.",
+                              .run = tb_host_cli_demos,
+                              .context = cli,
+                              .version = 1};
+
+    (void)tb_command_register(registry, &studio);
+    (void)tb_command_register(registry, &demos);
+    for (size_t index = 0; index < program->command_count; index++)
+    {
+        const tb_command_result result = tb_command_register(registry, &program->commands[index]);
+        TB_ASSERT(result == TB_COMMAND_OK);
+        (void)result;
+    }
 }
 
 int tb_host_main(const tb_host_program *program, int count, char **values)
 {
     tb_arguments arguments = TB_ARGUMENTS_INIT;
     tb_host_cli *const cli = tb_calloc(1, sizeof(*cli));
+    tb_command_registry *const registry = tb_command_registry_create();
+    const tb_cli_option options[] = {
+        {.long_name = "log-file",
+         .name = "FILE",
+         .text = &cli->program_log_file,
+         .help = "Write the log and all other output of the command to this file, made or "
+                 "emptied, in place of standard output and standard error, which nothing reads "
+                 "under Proton."},
+    };
+    const tb_command_program commands = {.name = program->name,
+                                         .version = TB_VERSION_STRING,
+                                         .description = program->description,
+                                         .default_command = "studio",
+                                         .options = options,
+                                         .option_count = TB_CLI_COUNT_OF(options),
+                                         .start = tb_host_cli_start,
+                                         .context = cli};
     int status = EXIT_FAILURE;
 
     TB_ASSERT(program->name != NULL && program->content_directory != NULL);
@@ -391,12 +450,15 @@ int tb_host_main(const tb_host_program *program, int count, char **values)
     if (!tb_process_get_arguments(count, values, &arguments))
     {
         (void)tb_fmt_print_error("%s: the command line could not be read\n", program->name);
+        tb_command_registry_destroy(registry);
         tb_free(cli);
         return EXIT_FAILURE;
     }
     /* coverage-on */
-    status = tb_host_cli_parse_and_run(cli, &arguments);
+    tb_host_cli_register(registry, cli);
+    status = tb_command_main(registry, &commands, arguments.count, arguments.values, NULL);
     tb_process_release_arguments(&arguments);
+    tb_command_registry_destroy(registry);
     tb_free(cli);
     return status;
 }
