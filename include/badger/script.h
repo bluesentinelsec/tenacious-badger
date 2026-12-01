@@ -270,10 +270,14 @@ typedef struct tb_script_config
     const char *const *arguments;
     /** Strings in `arguments`. */
     size_t argument_count;
+    /** Define `Badger::Test`, the test library, for a run of tests such as
+     * `badger test` makes; false for every other state, which has no such
+     * name. */
+    bool test;
 } tb_script_config;
 
 /** @brief A configuration with every field at its default. */
-#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0}
+#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0, false}
 
 /** @brief What went wrong in the last call that failed. Owned by the state. */
 typedef struct tb_script_error
@@ -818,6 +822,98 @@ TB_API void tb_script_debugger_variable(tb_script_debugger *debugger, tb_script_
  */
 TB_API tb_script_result tb_script_debugger_evaluate(tb_script_debugger *debugger,
                                                     const char *expression, const char **value);
+
+/** @} */
+
+/* ---------------------------------------------------------------------------
+ * Tests.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @defgroup script_tests Tests
+ *
+ * `Badger::Test` is the test library a state defines when its configuration
+ * sets `test` (docs/tools.md). A test is a public method whose name begins
+ * with `test_`, of a class under `Badger::Test`:
+ *
+ * @code{.rb}
+ * class GreetingTest < Badger::Test
+ *   def test_greets_a_name
+ *     assert_equal("Hello, Seattle!", Greeting.greet("Seattle"))
+ *   end
+ * end
+ * @endcode
+ *
+ * Its assertions are `assert_equal(expected, actual)`, `assert_true(value)`,
+ * `assert_false(value)`, `assert_includes(collection, item)` and
+ * `assert_raises(error_class) do ... end`; one that does not hold raises
+ * `Badger::Test::Failure`, whose backtrace begins at the assertion's line.
+ * `run_main(args)` requires `main.rb` and calls a tool's `main(args)` with
+ * the console captured and no input, and returns a `Badger::Test::Result`:
+ * its `exit_code`, `stdout` and `stderr`, as `badger run` would have ended
+ * and written them.
+ *
+ * A caller requires the test files, counts the tests they define with
+ * tb_script_test_count(), and runs each with tb_script_test_run(): a fresh
+ * instance of its class, its method called.
+ * @{
+ */
+
+/** @brief How a test ended. */
+typedef enum tb_script_test_status
+{
+    TB_SCRIPT_TEST_PASSED,  /**< It returned. */
+    TB_SCRIPT_TEST_FAILED,  /**< An assertion did not hold: a `Badger::Test::Failure`. */
+    TB_SCRIPT_TEST_ERRORED, /**< It raised anything else, `SystemExit` among it. */
+} tb_script_test_status;
+
+/**
+ * @brief Collect the tests the state's scripts define, and count them: each
+ * class under `Badger::Test`, in the order they were defined, and each of
+ * its test methods, its own and those it inherits from classes under
+ * `Badger::Test`, in the order of their names.
+ *
+ * Each call collects them anew, so it follows the files required since; the
+ * indexes and names of an earlier call are no longer valid.
+ * @param script Required.
+ * @return The tests; 0 for a state whose configuration did not set `test`.
+ * @par Threading Stage-owned.
+ */
+TB_API size_t tb_script_test_count(tb_script *script);
+
+/**
+ * @brief A test's name: its class's, then "#", then its method's, as
+ * "Weather::GreetingTest#test_greets_a_name".
+ * @param script Required.
+ * @param index Below what tb_script_test_count() last returned.
+ * @return Owned by the state; valid until the next tb_script_test_count(),
+ * or the state is destroyed.
+ * @par Threading Stage-owned.
+ */
+TB_API const char *tb_script_test_name(const tb_script *script, size_t index);
+
+/**
+ * @brief Run a test: make an instance of its class, and call its method.
+ * @param script Required.
+ * @param index Below what tb_script_test_count() last returned.
+ * @param[out] status Required: how it ended, on OK. On FAILED and ERRORED,
+ * tb_script_last_error() says what and where: for a failure, its message,
+ * and the file and line of the assertion; for an error, the exception's
+ * class, message and backtrace.
+ * @return OK when the test ran, however it ended; INVALID for an index of
+ * no test; NO_MEMORY when the state ran out.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_test_run(tb_script *script, size_t index,
+                                           tb_script_test_status *status);
+
+/**
+ * @brief A short name of a status: "pass", "fail" or "error".
+ * @param status Any value; one that is no status is named "unknown".
+ * @return A string with static storage duration; never NULL.
+ * @par Threading Thread-safe.
+ */
+TB_API const char *tb_script_test_status_name(tb_script_test_status status);
 
 /** @} */
 

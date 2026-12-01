@@ -1,12 +1,14 @@
 /** @file tool.h
  * @brief A command-line tool project, run: its `main.rb` loaded and its
- * `main(args)` called (decisions 0009 and 0010).
+ * `main(args)` called (decisions 0009 and 0010); and its tests run.
  *
- * A tool project is a directory with `project.json` and `main.rb`, which
- * defines `def main(args)`. tb_tool_run() is what `badger run` calls, and
- * what a tool's own executable calls from `main`: it loads the project,
- * grants its scripts only the features its manifest declares, calls `main`
- * with the program's arguments, and returns the exit code.
+ * A tool project is a directory with `project.json`, whose `type` is
+ * `tool`, and `main.rb`, which defines `def main(args)`. tb_tool_run() is
+ * what `badger run` calls, and what a tool's own executable calls from
+ * `main`: it loads the project, grants its scripts only the features its
+ * manifest declares, calls `main` with the program's arguments, and returns
+ * the exit code. tb_tool_test() is what `badger test` calls: it runs every
+ * `*_test.rb` of the project.
  *
  * @code
  * int main(int count, char **values)
@@ -36,6 +38,7 @@
 #include "badger/api.h"
 #include "badger/script.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 
 /** @brief The exit code of `main` returning, or of `exit` or `exit(true)`. */
@@ -43,8 +46,8 @@
 
 /** @brief The exit code of an exception `main` did not rescue, its backtrace
  * written to standard error; and of a project that cannot run: no or a bad
- * manifest, a feature refused, no `main.rb`, a syntax error, or no
- * `main`, each a diagnostic on standard error. */
+ * manifest, a type other than `tool`, a feature refused, no `main.rb`, a
+ * syntax error, or no `main`, each a diagnostic on standard error. */
 #define TB_TOOL_EXIT_FAILURE 1
 
 /** @brief Reserved for the `badger` command's errors of usage, as Go's tools
@@ -72,9 +75,9 @@ typedef struct tb_tool_options
 #define TB_TOOL_OPTIONS_INIT {NULL, NULL, 0, NULL}
 
 /**
- * @brief Run a tool project: load its manifest, grant its scripts the
- * features it declares and no others, require `main.rb`, and call
- * `main(args)`.
+ * @brief Run a tool project: load its manifest, as it is checked to run,
+ * check that its `type` is `tool`, grant its scripts the features it
+ * declares and no others, require `main.rb`, and call `main(args)`.
  *
  * Diagnostics, for a project that cannot run, are written to the console's
  * error stream in one shape: `file:line:column: severity: message [rule]`,
@@ -87,5 +90,49 @@ typedef struct tb_tool_options
  * @par Threading Stage-owned by the calling thread for the run.
  */
 TB_API int tb_tool_run(const tb_tool_options *options);
+
+/** @brief How to run a tool's tests. Zero-initialize with #TB_TOOL_TEST_OPTIONS_INIT. */
+typedef struct tb_tool_test_options
+{
+    /** Required, borrowed for the call: the project's directory, an
+     * absolute path, as tb_tool_options has it. */
+    const char *directory;
+    /** Borrowed for the call: run only the tests whose names hold this text,
+     * as "GreetingTest" or "test_greets"; NULL or "" runs every test. */
+    const char *run;
+    /** Report as one JSON document on the output stream, for a program to
+     * read, in place of lines for a person. */
+    bool json;
+    /** Where the report goes, on the output stream, and the diagnostics of
+     * a project that cannot run, on the error stream; borrowed for the
+     * call; NULL for the process's standard streams. */
+    const tb_script_console *console;
+} tb_tool_test_options;
+
+/** @brief Test options with every field at its default. */
+#define TB_TOOL_TEST_OPTIONS_INIT {NULL, NULL, false, NULL}
+
+/**
+ * @brief Run a tool project's tests, as `go test` runs a package's: every
+ * `*_test.rb` under its directory, at any depth (decision 0011), each in a
+ * script state of its own, granted the features the manifest declares and
+ * no others, with `Badger::Test` defined (badger/script.h).
+ *
+ * The project is opened as tb_tool_run() opens it, and the same
+ * diagnostics say why one cannot run. A directory whose name begins with
+ * "." or "_", and `out`, are not searched. Each test runs with the console
+ * captured: what it writes is reported with it. A file that cannot be
+ * required, or raises as it loads, is reported as an error of its own.
+ *
+ * For a person, the report is a line for each test, `PASS`, `FAIL` or
+ * `ERROR`, its file and its name; under one that did not pass, where and
+ * why, and what it wrote; then a summary. docs/tools.md has the JSON.
+ * @param options Required; `options->directory` is required.
+ * @return #TB_TOOL_EXIT_SUCCESS when every test run passed, none failing to
+ * load, and when there are none; #TB_TOOL_EXIT_FAILURE otherwise, and for a
+ * project that cannot run.
+ * @par Threading Stage-owned by the calling thread for the run.
+ */
+TB_API int tb_tool_test(const tb_tool_test_options *options);
 
 #endif

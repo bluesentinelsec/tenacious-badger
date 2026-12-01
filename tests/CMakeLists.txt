@@ -240,6 +240,7 @@ set(TB_TEST_CASE_SOURCES
     settings/settings_test.c
     terminal/cells_test.c
     terminal/line_editor_test.c
+    terminal/screen_test.c
     terminal/terminal_test.c
     shader/shader_cache_test.c
     shader/shader_compile_test.c
@@ -273,6 +274,7 @@ set(TB_TEST_CASE_SOURCES
     script/script_confine_test.c
     script/script_debug_test.c
     script/script_feature_test.c
+    script/script_testing_test.c
     script/script_scene_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c
@@ -401,6 +403,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     host/host_kit_test.c
     host/host_new_test.c
     host/host_run_test.c
+    host/host_test_command_test.c
     host/host_rows_test.c
     host/host_shell_test.c
     jobs/deque_test.c
@@ -779,6 +782,11 @@ if(TARGET badger_studio)
     # their streams, and what cannot run.
     add_test(NAME studio.run_runs_a_tool_project
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_run_test.py"
+            "$<TARGET_FILE:badger_studio>")
+    # badger test: the tests badger new writes pass, with the examples and
+    # without; a failing test exits 1; --run and --json.
+    add_test(NAME studio.test_runs_a_tool_project_s_tests
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_test_test.py"
             "$<TARGET_FILE:badger_studio>")
     add_test(NAME studio.writes_its_output_to_a_log_file
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/log_file_test.py"

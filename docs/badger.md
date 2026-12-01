@@ -19,6 +19,9 @@ badger new --name "Weather Report" --yes   # the same, asking nothing
 badger -C tools init --directory weather   # init is new; -C runs it in tools/
 badger run --args Seattle       # run the tool project here, main(args) given ["Seattle"]
 badger -C tools/weather run     # run one elsewhere
+badger test                     # run the tool project's tests
+badger test --run Greeting      # only those whose names hold "Greeting"
+badger test --json              # the report as JSON, for a program
 ```
 
 ## Commands
@@ -29,6 +32,7 @@ badger -C tools/weather run     # run one elsewhere
 | `demos` | Lists every demo: its name, its category and its title. |
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
 | `run [--args ARGUMENTS...]` | Runs the tool project in the current directory: [badger run](#badger-run). |
+| `test [--run TEXT] [--json]` | Runs the tests of the tool project in the current directory: [badger test](#badger-test). |
 | `help [COMMAND]` | Explains the program and lists its commands, or explains one command. |
 | `version` | Writes `badger` and its version. |
 
@@ -137,10 +141,40 @@ and `cargo run --` run theirs. It is the front end of `tb_tool_run()`
 - **`-C DIR`**, badger's own option, runs a project elsewhere:
   `badger -C tools/weather run`.
 
+A project whose `type` is not `tool` is not run as one: `project.json:1:1:
+error: a project of type "app" is not a tool, which runs main(args): set
+"type": "tool" [tool-type]`.
+
+## badger test
+
+`badger test` runs the tests of the tool project in the current directory,
+as `go test` and `cargo test` run theirs. It is the front end of
+`tb_tool_test()` (`badger/tool.h`, [tools](tools.md#testing-a-tool)):
+
+- **Every `*_test.rb` of the project** is a test file, beside the code it
+  tests, in `lib/`, `internal/` or anywhere else, at any depth (decision
+  0011); there is no `test/` directory, and no `main_test.rb`. A directory
+  whose name begins with `.` or `_`, and `out/`, are not searched.
+- **A test** is a public method whose name begins with `test_`, of a class
+  under `Badger::Test`, the small test library defined in C
+  ([the cheat sheet](ruby-cheatsheet.md#badgertest)).
+- **It checks first, and grants only what the manifest declares**, as
+  `badger run` does: each test file runs in a script state of its own,
+  headless, with the project's features and no others.
+- **It reports each test**, `PASS`, `FAIL` or `ERROR` with its file and
+  name; under one that did not pass, the file and line of the assertion,
+  or the exception and its backtrace, and what the test wrote; then a
+  summary. A file that does not load is an `ERROR` of its own.
+- **`--run TEXT`** runs only the tests whose names, as
+  `WeatherReport::GreetingTest#test_greets_a_name`, hold the text.
+- **`--json`** writes the report as one JSON document.
+- **It exits 0** when every test passes, and when there are none; and 1
+  otherwise.
+
 ## A program's arguments: `--args`
 
-A command that runs a program (`badger run` now; `badger test` and
-`badger debug` later) takes the program's arguments after `--args`, as gdb
+A command that runs a program (`badger run` now; `badger debug` later)
+takes the program's arguments after `--args`, as gdb
 does, and nowhere else. Every word after it is the program's, word for
 word, flags and `--` included; `--args` last gives none. A word or a `--`
 before it is a usage error that says to use `--args`:
@@ -216,6 +250,7 @@ application adds its own through `tb_host_program::commands`.
 | An unknown command names the nearest | Cargo and git |
 | `badger -C DIR` | Go, git and Cargo |
 | `run`, its exit code badger's | `go run .`, `cargo run` |
+| `test`, tests beside the code, `--run` and `--json` | `go test`, `go test -run`, `go test -json` |
 | `new` makes `0.1.0`, `--vcs git` by default but none inside a repository, `init` | Cargo |
 | A module path as the project's identity; Windows device names refused | Go |
 | Questions with defaults at a terminal, `--yes` | npm |
