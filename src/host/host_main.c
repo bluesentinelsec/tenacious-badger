@@ -465,8 +465,14 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
 
     (void)tb_command_register(registry, &studio);
     (void)tb_command_register(registry, &demos);
+    const tb_command run = {.name = "run",
+                            .summary = "Run the tool project here, with its program's arguments.",
+                            .run = tb_host_command_run,
+                            .version = 1};
+
     (void)tb_command_register(registry, &create);
     (void)tb_command_register(registry, &initialize);
+    (void)tb_command_register(registry, &run);
     for (size_t index = 0; index < program->command_count; index++)
     {
         const tb_command_result result = tb_command_register(registry, &program->commands[index]);
