@@ -129,7 +129,10 @@ TB_TEST(platform_terminal_posix, raw_mode_is_entered_and_left)
     TB_TEST_EXPECT_BYTES(shown, "\x1b[?2004h", 8);
     tb_terminal_leave_raw(terminal);
     TB_TEST_EXPECT(tcgetattr(pair.slave, &after) == 0);
-    TB_TEST_EXPECT_UINT(after.c_lflag, ==, before.c_lflag);
+    /* The local flags raw mode changes; macOS also sets PENDIN, the
+     * kernel's own note to retype pending input, when ICANON comes back. */
+    const tcflag_t local = ICANON | ECHO | ISIG | IEXTEN;
+    TB_TEST_EXPECT_UINT(after.c_lflag & local, ==, before.c_lflag & local);
     TB_TEST_EXPECT_UINT(after.c_iflag, ==, before.c_iflag);
     TB_TEST_EXPECT_UINT(after.c_oflag, ==, before.c_oflag);
     TB_TEST_EXPECT_UINT(read_master(pair.master, shown, 8), ==, 8);
