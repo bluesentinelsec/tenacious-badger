@@ -139,6 +139,19 @@ TB_API tb_name_result tb_name_module(const char *handle, const char *binary, cha
                                      size_t capacity);
 
 /**
+ * @brief Make the project's Ruby namespace, the constant every class of it
+ * lives under (decision 0011), from its binary name: each part between
+ * hyphens begins with a capital, and the hyphens go. `Weather-Report` gives
+ * `WeatherReport`, and `my-tool` gives `MyTool`.
+ * @param binary A binary name that follows tb_name_check_binary()'s rules;
+ * required.
+ * @param buffer Receives the constant, terminated; required.
+ * @param capacity Bytes of `buffer`.
+ * @return OK, NO_ROOM, or the rule `binary` breaks.
+ */
+TB_API tb_name_result tb_name_namespace(const char *binary, char *buffer, size_t capacity);
+
+/**
  * @brief Check an identifier: reverse DNS, all lowercase, two or more labels
  * of letters, digits and hyphens, none empty.
  * @param identifier Terminated; required. @return OK, or the first rule it breaks.

@@ -2,6 +2,10 @@
 
 **Date:** 2026-11-30
 
+**Superseded in part by [0011](0011-tool-project-layout.md):** the layout of
+a project below (`src/`, `test/`, and a tool's `src/main.rb`) is 0011's: one
+`main.rb` at the root, `lib/`, `internal/`, and tests beside the code.
+
 **Decision:**
 - **`badger` is a toolchain in the shape of Go's**, drawing next on Rust's Cargo, then on the best of other languages' toolchains. Every command has the form `badger <command> <arguments>...`. Each command is a C API in the runtime first, so the command line and the studio's GUI are two front ends that cannot disagree.
 - **It is opinionated, as Go is.** For each kind of project, the layout, the entrypoint, where tests live, the formatting and the build are fixed. A project that breaks a convention gets an error with the fix, not an option.

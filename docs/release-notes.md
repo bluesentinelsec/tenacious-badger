@@ -468,3 +468,13 @@ or a `--` before it. Its standard streams are badger's, and its exit code
 is badger's;
 `badger -C DIR run` runs one elsewhere. See [the badger command
 line](badger.md#badger-run).
+
+A tool project is laid out as decision 0011 says, as Go's are: one
+`main.rb` at its root, a thin entry point that runs the application;
+`lib/` for its public code, with the command-line application in
+`lib/cli/app.rb`; `internal/` for code only the project may require; and
+each `*_test.rb` beside the code it tests. Requires are rooted at the
+project, `require("lib/cli/app")`, and `tb_tool_run()` runs the root
+`main.rb`. `badger new` writes the layout with example modules in `lib/`
+and `internal/`, which `--no-scaffold` leaves out, and
+`tb_name_namespace()` makes the project's Ruby namespace from its name.

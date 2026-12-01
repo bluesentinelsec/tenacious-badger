@@ -75,10 +75,14 @@ fixed layout of decision 0010.
 - **Without a terminal, or with `--yes`**, nothing is asked: each value comes
   from its flag or its default, and a wrong one is a usage error.
 - **`--dry-run`** shows what would be made and makes nothing.
-- **What it makes**: `project.json`, a version 2 manifest written in full by
-  the data model, of a tool granted the `console` feature;
-  `src/main.rb`, which defines `main(args)`; `test/main_test.rb`;
-  `README.md`; and `.gitignore`. They are written beside the destination,
+- **What it makes** is decision 0011's layout: `project.json`, a version 2
+  manifest written in full by the data model, of a tool granted the
+  `console` feature; `README.md`; `.gitignore`; a thin `main.rb`, the one
+  entry point, which hands `main(args)` to the application,
+  `<Namespace>::Cli::App` in `lib/cli/app.rb`, with its test beside it; and,
+  unless `--no-scaffold` leaves them out, an example public module in
+  `lib/greeting.rb` and an example private one in `internal/punctuation.rb`,
+  each with its test. They are written beside the destination,
   and moved into place at the end, so a failure leaves nothing.
 - **Where**: `--directory`, by default `./<binary>`, which must not exist or
   must be empty. One that holds only `.git` counts as empty, and its
@@ -115,7 +119,7 @@ and `cargo run --` run theirs. It is the front end of `tb_tool_run()`
 (`badger/tool.h`, [tools](tools.md)):
 
 - **It checks first.** A directory without a project, a manifest that is
-  wrong, a feature the engine does not carry, a missing `src/main.rb` or
+  wrong, a feature the engine does not carry, a missing `main.rb` or
   `main`, and a syntax error are each a diagnostic on standard error, in
   decision 0010's one shape, and badger exits 1.
 - **It grants only what the manifest declares** (decision 0009): a tool
