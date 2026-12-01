@@ -57,6 +57,7 @@ add_subdirectory(tool)
 add_subdirectory(scene)
 add_subdirectory(input)
 add_subdirectory(game)
+add_subdirectory(host)
 tb_strip_release(badger)
 
 # The engine's modules call one another across source files, and a compiler
@@ -75,7 +76,7 @@ else()
     message(STATUS "badger: Release is not optimized at link time; the toolchain cannot")
 endif()
 
-if(TB_BUILD_BURROW OR TB_BUILD_DEMO)
+if(TB_BUILD_BURROW OR TB_BUILD_STUDIO)
     # Burrow's default settings travel in the game's library; the file is
     # edited as text, and the build turns it into a C source.
     set(burrow_defaults_source "${CMAKE_CURRENT_BINARY_DIR}/burrow_defaults.c")
@@ -88,7 +89,7 @@ if(TB_BUILD_BURROW OR TB_BUILD_DEMO)
         COMMENT "Embedding Burrow's default settings"
         VERBATIM)
     # The game, a library of its logic and data that the burrow executable,
-    # badger-demo's Burrow, and the game's tests link: the room, the world
+    # the studio's Burrow, and the game's tests link: the room, the world
     # grid's texture, the scene, the player, the controls, the HUD, the
     # menus, and the settings. It is built for those consumers alone, and
     # is not part of the engine's SDK.

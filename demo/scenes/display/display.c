@@ -31,7 +31,7 @@
  * units are centered in it, at the viewport's design rectangle; the facts
  * pin to the top left of what is shown, and the panel to its bottom
  * right. */
-#include "demo_kit.h"
+#include "badger/host_kit.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"
@@ -143,7 +143,7 @@ static uint32_t display_art_color(char letter)
 
 struct display_scene
 {
-    demo_kit *box;
+    tb_host_kit *box;
     void *shapes;
     tb_image *art; /* the pixel art, filtered nearest */
     tb_light_id sun;
@@ -419,7 +419,7 @@ static tb_image *display_make_art(tb_renderer *renderer)
                            pixels, sizeof(pixels));
 }
 
-static bool display_scene_create(demo_kit *box, void **state)
+static bool display_scene_create(tb_host_kit *box, void **state)
 {
     display_scene *const scene = tb_calloc(1, sizeof(*scene));
     const tb_sky sky = TB_SKY_PROCEDURAL_INIT;
@@ -428,7 +428,7 @@ static bool display_scene_create(demo_kit *box, void **state)
 
     *state = scene;
     scene->box = box;
-    if (!demo_kit_shapes_create(box, &scene->shapes))
+    if (!tb_host_kit_shapes_create(box, &scene->shapes))
     {
         return false;
     }
@@ -441,7 +441,7 @@ static bool display_scene_create(demo_kit *box, void **state)
     scene->art = display_make_art(box->renderer);
     if (!tb_ui_fonts_open(box->catalog, NULL, &scene->fonts))
     {
-        (void)tb_fmt_print("badger-demo: display: this build of the engine carries no fonts; "
+        (void)tb_fmt_print("badger: display: this build of the engine carries no fonts; "
                            "the panel and the facts are not drawn\n");
         return true;
     }
@@ -451,7 +451,7 @@ static bool display_scene_create(demo_kit *box, void **state)
     return true;
 }
 
-static void display_scene_destroy(demo_kit *box, void *state)
+static void display_scene_destroy(tb_host_kit *box, void *state)
 {
     display_scene *const scene = state;
 
@@ -480,7 +480,7 @@ static void display_scene_destroy(demo_kit *box, void *state)
     tb_ui_fonts_close(&scene->fonts);
     if (scene->shapes != NULL)
     {
-        demo_kit_shapes_destroy(box, scene->shapes);
+        tb_host_kit_shapes_destroy(box, scene->shapes);
     }
     tb_free(scene);
 }
@@ -502,7 +502,7 @@ static bool display_hotkey(display_scene *scene, const tb_window_event *event)
     return true;
 }
 
-static bool display_scene_event(demo_kit *box, void *state, const tb_window_event *event)
+static bool display_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
     display_scene *const scene = state;
     const tb_window_event_type type = event->type;
@@ -625,9 +625,9 @@ static void display_text_under(tb_renderer *renderer, const tb_font *font, const
  * target's: at 320 by 180, the turning art stays on the target's pixels,
  * and the text is rasterized at a few pixels to the em, then upscaled. */
 static void display_draw_art(display_scene *scene, const tb_viewport *viewport,
-                             const demo_kit_frame *frame)
+                             const tb_host_kit_frame *frame)
 {
-    demo_kit *const box = scene->box;
+    tb_host_kit *const box = scene->box;
     tb_renderer *const renderer = box->renderer;
     const tb_canvas_view view = tb_canvas_view_viewport(viewport);
     const tb_vec2 design = viewport->design_size;
@@ -637,7 +637,7 @@ static void display_draw_art(display_scene *scene, const tb_viewport *viewport,
     const float side = (float)DISPLAY_ART_SIDE * texel;
     const tb_vec2 still = {at.x - side * 0.75f, at.y};
     const tb_vec2 turning = {at.x + side * 0.75f, at.y - side * 0.5f};
-    const tb_font *const font = box->fonts[DEMO_KIT_FONT_UI];
+    const tb_font *const font = box->fonts[TB_HOST_KIT_FONT_UI];
 
     tb_canvas_set_view(renderer, &view);
     tb_canvas_set_layer(renderer, DISPLAY_LINES_LAYER);
@@ -664,7 +664,7 @@ static void display_draw_art(display_scene *scene, const tb_viewport *viewport,
 static size_t display_facts(display_scene *scene, const tb_viewport_policy *policy,
                             const tb_viewport *viewport)
 {
-    demo_kit *const box = scene->box;
+    tb_host_kit *const box = scene->box;
     const tb_engine_settings *const engine = box->engine;
     tb_window_state state = {0};
     uint32_t width = 0;
@@ -770,9 +770,9 @@ static void display_draw_facts(display_scene *scene, const tb_viewport_policy *p
                                const tb_viewport *viewport)
 {
     tb_renderer *const renderer = scene->box->renderer;
-    const tb_font *const font = scene->box->fonts[DEMO_KIT_FONT_MONOSPACE] != NULL
-                                    ? scene->box->fonts[DEMO_KIT_FONT_MONOSPACE]
-                                    : scene->box->fonts[DEMO_KIT_FONT_UI];
+    const tb_font *const font = scene->box->fonts[TB_HOST_KIT_FONT_MONOSPACE] != NULL
+                                    ? scene->box->fonts[TB_HOST_KIT_FONT_MONOSPACE]
+                                    : scene->box->fonts[TB_HOST_KIT_FONT_UI];
     const tb_canvas_view view = display_facts_view(renderer, policy, viewport);
     const size_t count = display_facts(scene, policy, viewport);
     float widest = 0.0f;
@@ -808,9 +808,9 @@ static void display_draw_facts(display_scene *scene, const tb_viewport_policy *p
 }
 
 static void display_draw_panel(display_scene *scene, const tb_viewport *viewport,
-                               const demo_kit_frame *frame)
+                               const tb_host_kit_frame *frame)
 {
-    demo_kit *const box = scene->box;
+    tb_host_kit *const box = scene->box;
     /* The panel keeps its size against the viewport, at any design size. */
     const float fit =
         fminf(viewport->size.x / DISPLAY_PANEL_WIDTH, viewport->size.y / DISPLAY_PANEL_HEIGHT);
@@ -830,14 +830,14 @@ static void display_draw_panel(display_scene *scene, const tb_viewport *viewport
     tb_window_set_cursor(box->window, tb_gui_cursor(scene->gui));
 }
 
-static void display_scene_draw(demo_kit *box, void *state, const demo_kit_frame *frame)
+static void display_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
     display_scene *const scene = state;
     const tb_viewport viewport = tb_renderer_viewport(box->renderer);
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
 
     tb_renderer_viewport_policy(box->renderer, &policy);
-    demo_kit_shapes_draw(box, scene->shapes, frame);
+    tb_host_kit_shapes_draw(box, scene->shapes, frame);
     display_draw_design(box->renderer, &viewport);
     display_draw_art(scene, &viewport, frame);
     display_draw_panel(scene, &viewport, frame);
@@ -848,23 +848,11 @@ static void display_scene_draw(demo_kit *box, void *state, const demo_kit_frame 
  * The demo.
  * ------------------------------------------------------------------------- */
 
-static const demo_kit_scene display_kit = {.create = display_scene_create,
-                                           .draw = display_scene_draw,
-                                           .destroy = display_scene_destroy,
-                                           .event = display_scene_event,
-                                           .clear = {0.10f, 0.11f, 0.13f, 1},
-                                           .function_keys = true};
+static const tb_host_kit_scene display_kit = {.create = display_scene_create,
+                                              .draw = display_scene_draw,
+                                              .destroy = display_scene_destroy,
+                                              .event = display_scene_event,
+                                              .clear = {0.10f, 0.11f, 0.13f, 1},
+                                              .function_keys = true};
 
-static bool display_demo_create(demo_context *context, void **state)
-{
-    return demo_kit_create(context, &display_kit, state);
-}
-
-const demo_scene demo_scene_display = {.create = display_demo_create,
-                                       .enter = demo_kit_enter,
-                                       .update = demo_kit_update,
-                                       .draw = demo_kit_draw,
-                                       .event = demo_kit_event,
-                                       .pause = demo_kit_pause,
-                                       .settings_changed = demo_kit_settings_changed,
-                                       .destroy = demo_kit_destroy};
+const tb_host_scene demo_scene_display = {.kit = &display_kit};

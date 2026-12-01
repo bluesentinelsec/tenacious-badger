@@ -1,38 +1,17 @@
-# badger-demo: every demo of the engine, on a home screen. A demo is a scene
+# badger, the studio: the host application of the runtime (badger/host.h),
+# with every demo of the engine on its home screen. A demo is a scene
 # registered at build time: a directory under scenes/ whose CMakeLists.txt
 # says one line,
 #
 #   badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes"
 #       CATEGORY "Rendering/Lighting" DESCRIPTION "..." SOURCES spinning_shapes.c)
 #
-# and the build compiles its sources into the host and writes the registry,
-# demo_registry.c, that the host lists. See docs/demo.md.
+# and the build compiles its sources into badger and writes the registry,
+# demo_registry.c, the table of demos that badger's main gives the host.
+# Everything else badger does is the runtime's. See docs/demo.md.
 
-# The host's sources, apart from its main, which its tests build too.
-set(TB_DEMO_HOST_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_cards.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_context.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_director.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_fade.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_home.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_host.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_input.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_list.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_rows.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_shell.c"
-    CACHE INTERNAL "badger-demo's sources that its tests build")
-set(TB_DEMO_HOST_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/host" CACHE INTERNAL "badger-demo's headers")
-# The kit that the engine's developer demos, once the sandbox's scenes, draw
-# with: a fly camera, the inspector, the fonts of the catalog's roles, and
-# the shapes (kit/demo_kit.h).
-set(TB_DEMO_KIT_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/kit/demo_kit.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/kit/demo_kit_inspector.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/kit/demo_kit_shapes.c")
-# The host's content, read at run time through a VFS: its screens' layout
-# files and their theme, and the options menu, which is Burrow's own file.
-set(TB_DEMO_CONTENT "${CMAKE_CURRENT_SOURCE_DIR}/resources"
-    CACHE INTERNAL "badger-demo's content, under Content/")
+# The options menu's content, which is Burrow's own file; the host's own
+# screens are the runtime's (TB_HOST_CONTENT).
 set(TB_DEMO_OPTIONS "${PROJECT_SOURCE_DIR}/resources/burrow"
     CACHE INTERNAL "The options menu's content, under Content/UI/")
 
@@ -41,7 +20,7 @@ set_property(GLOBAL PROPERTY TB_DEMO_NAMES "")
 # Cards captured at build time (cards.cmake): each demo played by itself
 # for its card time, its last frame saved as Demo/Cards/<name>.png, which
 # the home screen shows.
-option(TB_DEMO_CARDS "Capture each demo's card for badger-demo's home screen as it builds" ON)
+option(TB_DEMO_CARDS "Capture each demo's card for badger's home screen as it builds" ON)
 if(WIN32)
     # WARP: the same pixels on every Windows machine.
     set(demo_card_default_arguments "--renderer=d3d12;--software")
@@ -52,7 +31,7 @@ else()
     set(demo_card_default_arguments "--software")
 endif()
 set(TB_DEMO_CARD_ARGUMENTS "${demo_card_default_arguments}" CACHE STRING
-    "badger-demo's options for capturing the cards, such as the renderer")
+    "badger's options for capturing the cards, such as the renderer")
 cmake_host_system_information(RESULT demo_card_cores QUERY NUMBER_OF_LOGICAL_CORES)
 math(EXPR demo_card_jobs "${demo_card_cores} / 2")
 if(demo_card_jobs LESS 1)
@@ -70,7 +49,7 @@ set(TB_DEMO_CARD_TIME 2)
 # A demo's CATEGORY begins with one of them; a category with no demo shows
 # no row.
 set(TB_DEMO_CATEGORIES "3D Rendering" "2D Rendering" "Input Devices" "Audio" "GUI" "Games" "Misc"
-    CACHE INTERNAL "badger-demo's top-level categories, in order")
+    CACHE INTERNAL "badger's top-level categories, in order")
 
 # Register a demo: its name, a word; its title; its category, nested by '/';
 # a sentence or two of what it shows; the backends it draws with, by
@@ -79,7 +58,7 @@ set(TB_DEMO_CATEGORIES "3D Rendering" "2D Rendering" "Input Devices" "Audio" "GU
 # a directory mounted at the root of its VFS (`resources` beside its
 # CMakeLists.txt when it has one); and when its card is captured, in seconds
 # after it begins (CARD_TIME, 2 by default). Its sources define
-# `const demo_scene demo_scene_<NAME>` (host/demo.h).
+# `const tb_host_scene demo_scene_<NAME>` (badger/host.h).
 function(badger_demo_add)
     cmake_parse_arguments(PARSE_ARGV 0 DEMO ""
         "NAME;TITLE;CATEGORY;DESCRIPTION;RESOURCES;CARD_TIME"
@@ -163,7 +142,7 @@ foreach(name IN LISTS demo_names)
     foreach(field TITLE CATEGORY DESCRIPTION BACKENDS)
         tb_demo_c_string("${demo_${field}}" demo_${field})
     endforeach()
-    string(APPEND demo_declarations "extern const demo_scene demo_scene_${name};\n")
+    string(APPEND demo_declarations "extern const tb_host_scene demo_scene_${name};\n")
     set(demo_source_files "NULL")
     if(demo_RESOURCES)
         tb_demo_c_string("${demo_RESOURCES}" demo_source_files)
@@ -187,7 +166,7 @@ foreach(name IN LISTS demo_names)
     string(APPEND demo_card_lines "${name}|${demo_CARD_TIME}|${demo_card_files}\n")
     if(demo_RESOURCES)
         list(APPEND demo_resource_commands COMMAND "${CMAKE_COMMAND}" -E copy_directory
-            "${demo_RESOURCES}" "$<TARGET_FILE_DIR:badger-demo>/Demo/Demos/${name}")
+            "${demo_RESOURCES}" "$<TARGET_FILE_DIR:badger_studio>/Demo/Demos/${name}")
     endif()
 endforeach()
 list(LENGTH demo_names demo_count)
@@ -201,7 +180,7 @@ set(demo_registry_source "${CMAKE_CURRENT_BINARY_DIR}/demo_registry.c")
 file(CONFIGURE OUTPUT "${demo_registry_source}" CONTENT
 "/* The demos the build registered, written by demo/CMakeLists.txt from each
  * badger_demo_add(). Not edited by hand. */
-#include \"demo_registry.h\"
+#include \"badger/host.h\"
 
 #include <stddef.h>
 
@@ -214,8 +193,13 @@ file(CONFIGURE OUTPUT "${demo_registry_source}" CONTENT
 #endif
 
 @demo_declarations@
+extern const tb_host_entry demo_registry[];
+extern const size_t demo_registry_count;
+extern const char *const demo_categories[];
+extern const size_t demo_category_count;
+
 /* The last row is none, so that the table is never empty. */
-const demo_entry demo_registry[] = {
+const tb_host_entry demo_registry[] = {
 @demo_rows@    {0},
 };
 
@@ -227,48 +211,46 @@ const char *const demo_categories[] = {
 const size_t demo_category_count = @demo_category_count@;
 " @ONLY)
 
-# The host, the kit, every demo and the registry, which badger-demo and
-# badger-sandbox, its command line for tests, are built from.
-add_library(badger_demo_scenes STATIC ${TB_DEMO_HOST_SOURCES} ${TB_DEMO_KIT_SOURCES}
-    ${demo_sources} "${demo_registry_source}")
-target_include_directories(badger_demo_scenes PUBLIC "${TB_DEMO_HOST_DIRECTORY}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/kit")
-target_link_libraries(badger_demo_scenes PUBLIC TenaciousBadger::badger ${demo_libraries})
-target_compile_definitions(badger_demo_scenes PUBLIC
+# badger: its main, the registry and every demo. The CMake target is
+# badger_studio, since the engine's library is the target `badger`; the
+# executable is named badger.
+add_executable(badger_studio "${CMAKE_CURRENT_SOURCE_DIR}/badger_main.c" ${demo_sources}
+    "${demo_registry_source}")
+set_target_properties(badger_studio PROPERTIES OUTPUT_NAME badger
+    # Its symbols and import library beside the engine library's badger.pdb
+    # and badger.lib, not over them.
+    PDB_NAME badger_studio ARCHIVE_OUTPUT_NAME badger_studio)
+target_link_libraries(badger_studio PRIVATE TenaciousBadger::badger ${demo_libraries})
+target_compile_definitions(badger_studio PRIVATE
     "DEMO_DEVELOPER=$<IF:$<CONFIG:Release,MinSizeRel>,0,1>"
-    # A developer build reads its content from the source tree first, so
-    # that the screens' files load again as an author saves them.
-    "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:DEMO_SOURCE_CONTENT=\"${TB_DEMO_CONTENT}\">"
+    # A developer build reads the host's content from the source tree first,
+    # so that the screens' files load again as an author saves them.
+    "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:DEMO_SOURCE_CONTENT=\"${TB_HOST_CONTENT}\">"
     "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:DEMO_SOURCE_OPTIONS=\"${TB_DEMO_OPTIONS}\">")
-tb_configure_target(badger_demo_scenes)
-tb_analyze_target(badger_demo_scenes)
-
-add_executable(badger-demo "${CMAKE_CURRENT_SOURCE_DIR}/host/demo_main.c")
-target_link_libraries(badger-demo PRIVATE badger_demo_scenes)
-tb_configure_target(badger-demo)
-tb_analyze_target(badger-demo)
-tb_strip_release(badger-demo)
+tb_configure_target(badger_studio)
+tb_analyze_target(badger_studio)
+tb_strip_release(badger_studio)
 
 # The content beside the executable, in Demo/: the host's screens, the
 # options menu, and each demo's files in Demo/Demos/<name>.
-file(GLOB_RECURSE demo_content_files CONFIGURE_DEPENDS "${TB_DEMO_CONTENT}/Content/*")
+file(GLOB_RECURSE demo_content_files CONFIGURE_DEPENDS "${TB_HOST_CONTENT}/Content/*")
 set(demo_content_stamp "${CMAKE_CURRENT_BINARY_DIR}/demo_content.stamp")
 add_custom_command(OUTPUT "${demo_content_stamp}"
-    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${TB_DEMO_CONTENT}/Content"
-        "$<TARGET_FILE_DIR:badger-demo>/Demo/Content"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${TB_HOST_CONTENT}/Content"
+        "$<TARGET_FILE_DIR:badger_studio>/Demo/Content"
     COMMAND "${CMAKE_COMMAND}" -E copy "${TB_DEMO_OPTIONS}/Content/UI/options_menu.json"
-        "$<TARGET_FILE_DIR:badger-demo>/Demo/Content/UI/options_menu.json"
+        "$<TARGET_FILE_DIR:badger_studio>/Demo/Content/UI/options_menu.json"
     ${demo_resource_commands}
     COMMAND "${CMAKE_COMMAND}" -E touch "${demo_content_stamp}"
     DEPENDS ${demo_content_files} "${TB_DEMO_OPTIONS}/Content/UI/options_menu.json"
-    COMMENT "Copying badger-demo's content"
+    COMMENT "Copying badger's content"
     VERBATIM)
 add_custom_target(badger_demo_content ALL DEPENDS "${demo_content_stamp}")
-add_dependencies(badger-demo badger_demo_content)
+add_dependencies(badger_studio badger_demo_content)
 
-# The cards, after badger-demo and its content: each demo whose hash is new
-# is captured, the rest taken from the cache. It runs at every build, and
-# is quick when nothing changed; a card that cannot be captured is warned
+# The cards, after badger and its content: each demo whose hash is new is
+# captured, the rest taken from the cache. It runs at every build, and is
+# quick when nothing changed; a card that cannot be captured is warned
 # about, and never stops the build.
 if(TB_DEMO_CARDS)
     set(demo_card_list "${CMAKE_CURRENT_BINARY_DIR}/cards.txt")
@@ -276,14 +258,14 @@ if(TB_DEMO_CARDS)
     list(JOIN TB_DEMO_CARD_ARGUMENTS "," demo_card_arguments)
     file(CONFIGURE OUTPUT "${demo_card_list}" CONTENT "${demo_card_lines}" @ONLY)
     add_custom_target(badger_demo_cards ALL
-        COMMAND "${CMAKE_COMMAND}" "-DTB_DEMO=$<TARGET_FILE:badger-demo>"
+        COMMAND "${CMAKE_COMMAND}" "-DTB_DEMO=$<TARGET_FILE:badger_studio>"
             "-DTB_DEMO_LIST=${demo_card_list}"
-            "-DTB_DEMO_CARDS=$<TARGET_FILE_DIR:badger-demo>/Demo/Cards"
+            "-DTB_DEMO_CARDS=$<TARGET_FILE_DIR:badger_studio>/Demo/Cards"
             "-DTB_DEMO_CACHE=${TB_DEMO_CARD_CACHE}/$<CONFIG>"
             "-DTB_DEMO_JOBS=${TB_DEMO_CARD_JOBS}"
             "-DTB_DEMO_ARGUMENTS=${demo_card_arguments}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cards.cmake"
-        COMMENT "Capturing badger-demo's cards"
+        COMMENT "Capturing badger's cards"
         VERBATIM)
-    add_dependencies(badger_demo_cards badger-demo badger_demo_content)
+    add_dependencies(badger_demo_cards badger_studio badger_demo_content)
 endif()

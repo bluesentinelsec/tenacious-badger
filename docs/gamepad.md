@@ -63,7 +63,7 @@ A game reads pads through the [input module](input.md) as actions, which
 `tb_input_feed_gamepad()` feeds, or reads their states directly. The
 [game loop](game-loop.md#input) opens the gamepads, polls them, feeds their
 states and assigns them to players, so a game on the loop does none of the
-above itself. The sandbox's `gamepad` scene ([sandbox](sandbox.md)) shows every
+above itself. The studio's `gamepad` demo ([developer demos](demo.md#the-developer-demos)) shows every
 connected pad live, and rumbles them on R.
 
 ## Slots and hot-plugging

@@ -1,6 +1,6 @@
-"""Drive badger-demo by navigation alone, as a keyboard or a gamepad does.
+"""Drive badger by navigation alone, as a keyboard or a gamepad does.
 
-    python demo_host_test.py <badger-demo executable>
+    python demo_host_test.py <badger executable>
 
 The host runs in a window with the null renderer, which draws nothing, and
 is given actions one a frame with --navigate, each once nothing fades; it
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
         print(f'skipped: no display: {err.strip()}')
         sys.exit(SKIPPED)
     expect(status == 0, f'playing: status {status}', out + err)
-    scenes = lines(out, 'badger-demo: scene ')
+    scenes = lines(out, 'badger: scene ')
     expect(scenes == [
         'textured: create', 'textured: enter', 'textured: pause', 'textured: destroy',
         'canvas: create', 'canvas: enter', 'canvas: pause', 'canvas: resume', 'canvas: pause',
@@ -75,11 +75,11 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
         'quiet_chord: enter', 'quiet_chord: pause', 'quiet_chord: leave',
         'quiet_chord: destroy'],
         'each scene is made, entered, paused, left and destroyed in order', out)
-    shell = lines(out, 'badger-demo: shell: ')
+    shell = lines(out, 'badger: shell: ')
     expect('screen options' in shell and 'exit asked' in shell and 'exit confirmed' in shell,
            'the options showed, and exiting asked first', out)
     expect(shell.count('return home') == 2, 'two demos returned home', out)
-    phases = lines(out, 'badger-demo: phase ')
+    phases = lines(out, 'badger: phase ')
     expect(phases[-1:] == ['exited'], 'the host faded out, then exited', out)
 
     # The list view: a shoulder switches to it, the focus on the first demo
@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='tb-demo-host-') as temporary:
     status, out, err = run(*common, '--frames=900',
                            '--navigate=tab_next,accept,menu,down,down,accept,wait,wait')
     expect(status == 0, f'the list view: status {status}', out + err)
-    expect(lines(out, 'badger-demo: shell: ')[:2] == ['view list', 'open skinning'],
+    expect(lines(out, 'badger: shell: ')[:2] == ['view list', 'open skinning'],
            'the list view played its first demo', out)
-    expect('skinning: destroy' in lines(out, 'badger-demo: scene '),
+    expect('skinning: destroy' in lines(out, 'badger: scene '),
            'the demo was left for home', out)

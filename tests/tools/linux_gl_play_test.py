@@ -8,7 +8,7 @@ import sys
 
 
 def main():
-    transport, burrow, sandbox = sys.argv[1:]
+    transport, burrow, studio = sys.argv[1:]
     env = os.environ.copy()
     if transport == 'wayland':
         if not env.get('WAYLAND_DISPLAY'):
@@ -21,10 +21,10 @@ def main():
         env['WAYLAND_DISPLAY'] = 'badger-no-wayland-display'
         env['TB_OPENGL_X11'] = 'glx' if transport == 'glx' else 'egl'
     test = Path(__file__).with_name('metal_play_test.py')
-    runs = [('sandbox', sandbox, 'opengl'),
+    runs = [('studio', studio, 'opengl'),
             ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'opengl')]
     if transport != 'glx':
-        runs += [('sandbox', sandbox, 'vulkan'),
+        runs += [('studio', studio, 'vulkan'),
                  ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'vulkan'),
                  ('burrow', burrow, 'switch-renderer-on-pause=vulkan', 'opengl'),
                  ('burrow', burrow, 'lose-device-on-pause', 'vulkan')]

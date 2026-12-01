@@ -1,4 +1,4 @@
-/* Burrow in badger-demo: the game of the burrow_game library, the same room,
+/* Burrow in badger: the game of the burrow_game library, the same room,
  * player, controls and HUD as the burrow executable plays, run through the
  * host's scene interface instead of a game loop of its own.
  *
@@ -13,7 +13,7 @@
  * events and the gamepads' states and ticks at the simulation's rate, as the
  * executable's game loop does for it. The host's input keeps the `ui`
  * actions its shell navigates by. */
-#include "demo.h"
+#include "badger/host.h"
 
 #include "burrow_controls.h"
 #include "burrow_hud.h"
@@ -42,9 +42,9 @@ typedef struct burrow_demo
 /* Hold the mouse for looking, or let it go, as the executable does. Where
  * the system cannot hold it, the view does not turn, and the HUD asks for a
  * click. */
-static void burrow_demo_capture_mouse(demo_context *context, burrow_demo *demo, bool captured)
+static void burrow_demo_capture_mouse(tb_host_context *context, burrow_demo *demo, bool captured)
 {
-    tb_window *const window = demo_window(context);
+    tb_window *const window = tb_host_context_window(context);
     tb_window_result result = TB_WINDOW_UNAVAILABLE;
 
     if (window != NULL)
@@ -65,7 +65,7 @@ static void burrow_demo_let_go(burrow_demo *demo)
     burrow_player_let_go(&demo->player);
 }
 
-static bool burrow_demo_create(demo_context *context, void **state)
+static bool burrow_demo_create(tb_host_context *context, void **state)
 {
     burrow_demo *const demo = tb_calloc(1, sizeof(*demo));
     char error[BURROW_CONTROLS_ERROR_CAPACITY] = {0};
@@ -73,41 +73,42 @@ static bool burrow_demo_create(demo_context *context, void **state)
     *state = demo;
     demo->room = burrow_room_graybox();
     demo->input = tb_input_create(NULL);
-    tb_input_follow_settings(demo->input, demo_engine_settings(context));
+    tb_input_follow_settings(demo->input, tb_host_context_engine_settings(context));
     for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
         tb_input_assign_device(demo->input, TB_INPUT_DEVICE_GAMEPAD(slot), 0);
     }
-    if (!burrow_controls_open(&demo->controls, demo->input, demo_files(context), error))
+    if (!burrow_controls_open(&demo->controls, demo->input, tb_host_context_files(context), error))
     {
-        demo_log(context, "no controls: %s", error);
+        tb_host_context_log(context, "no controls: %s", error);
         return false;
     }
-    demo->scene = burrow_scene_create(demo_renderer(context), demo->room);
+    demo->scene = burrow_scene_create(tb_host_context_renderer(context), demo->room);
     demo->hud = burrow_hud_create();
     demo->player = burrow_player_spawn(demo->room->spawn, demo->room->spawn_yaw);
-    demo->camera = tb_camera_perspective(burrow_vertical_fov(
-        (float)tb_setting_number(demo_engine_settings(context)->graphics.field_of_view)));
+    demo->camera = tb_camera_perspective(burrow_vertical_fov((float)tb_setting_number(
+        tb_host_context_engine_settings(context)->graphics.field_of_view)));
     return true;
 }
 
-static void burrow_demo_enter(demo_context *context, void *state)
+static void burrow_demo_enter(tb_host_context *context, void *state)
 {
     burrow_demo *const demo = state;
 
-    demo_set_clear(context, burrow_demo_clear);
+    tb_host_context_set_clear(context, burrow_demo_clear);
     burrow_controls_set_playing(&demo->controls, true);
     burrow_demo_capture_mouse(context, demo, true);
-    demo_log(context, "playing; the mouse is %s", demo->player.captured ? "held" : "free");
+    tb_host_context_log(context, "playing; the mouse is %s",
+                        demo->player.captured ? "held" : "free");
 }
 
 /* A tick: the gamepads' states and the actions of the tick, then the player
  * flies as they ask. Burrow's own pause action is the host's to take, as
  * `ui_menu`, so it is passed over here. */
-static void burrow_demo_tick(demo_context *context, void *state, const demo_time *time)
+static void burrow_demo_tick(tb_host_context *context, void *state, const tb_host_time *time)
 {
     burrow_demo *const demo = state;
-    tb_gamepad_system *const gamepads = demo_gamepads(context);
+    tb_gamepad_system *const gamepads = tb_host_context_gamepads(context);
 
     for (size_t slot = 0; gamepads != NULL && slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
@@ -123,38 +124,39 @@ static void burrow_demo_tick(demo_context *context, void *state, const demo_time
 
 /* The eye between the last two ticks, at the field of view the options
  * set. */
-static void burrow_demo_update(demo_context *context, void *state, const demo_time *time)
+static void burrow_demo_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
     burrow_demo *const demo = state;
-    const tb_engine_settings *const engine = demo_engine_settings(context);
+    const tb_engine_settings *const engine = tb_host_context_engine_settings(context);
 
     burrow_hud_count_frame(demo->hud, time->frame_seconds);
     demo->camera.vertical_fov =
         burrow_vertical_fov((float)tb_setting_number(engine->graphics.field_of_view));
     demo->camera.position = burrow_player_eye(&demo->player, time->alpha);
     demo->camera.orientation = burrow_view_orientation(demo->player.yaw, demo->player.pitch);
-    demo_set_camera(context, &demo->camera);
+    tb_host_context_set_camera(context, &demo->camera);
 }
 
-static void burrow_demo_draw(demo_context *context, void *state, const demo_time *time)
+static void burrow_demo_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
     burrow_demo *const demo = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
 
     burrow_scene_draw(demo->scene, renderer);
     if (!time->paused)
     {
-        burrow_hud_draw(demo->hud, renderer, demo_engine_settings(context), demo->player.captured,
-                        true);
+        burrow_hud_draw(demo->hud, renderer, tb_host_context_engine_settings(context),
+                        demo->player.captured, true);
     }
 }
 
 /* A window event while playing: the keys and buttons for the controls, and
  * the mouse for looking. A click holds the mouse again. */
-static bool burrow_demo_event(demo_context *context, void *state, const tb_window_event *event)
+static bool burrow_demo_event(tb_host_context *context, void *state, const tb_window_event *event)
 {
     burrow_demo *const demo = state;
-    const burrow_look_options look = burrow_look_from_settings(demo_engine_settings(context));
+    const burrow_look_options look =
+        burrow_look_from_settings(tb_host_context_engine_settings(context));
     burrow_mouse_request request = BURROW_MOUSE_KEEP;
 
     (void)tb_input_feed_window_event(demo->input, event);
@@ -166,41 +168,42 @@ static bool burrow_demo_event(demo_context *context, void *state, const tb_windo
     return taken;
 }
 
-static void burrow_demo_pause(demo_context *context, void *state)
+static void burrow_demo_pause(tb_host_context *context, void *state)
 {
     burrow_demo *const demo = state;
 
     burrow_demo_let_go(demo);
     burrow_controls_set_playing(&demo->controls, false);
     burrow_demo_capture_mouse(context, demo, false);
-    demo_log(context, "paused; the mouse is free");
+    tb_host_context_log(context, "paused; the mouse is free");
 }
 
-static void burrow_demo_resume(demo_context *context, void *state)
+static void burrow_demo_resume(tb_host_context *context, void *state)
 {
     burrow_demo *const demo = state;
 
     burrow_controls_set_playing(&demo->controls, true);
     burrow_demo_capture_mouse(context, demo, true);
-    demo_log(context, "playing; the mouse is %s", demo->player.captured ? "held" : "free");
+    tb_host_context_log(context, "playing; the mouse is %s",
+                        demo->player.captured ? "held" : "free");
 }
 
 /* The room's meshes and materials are the renderer's to rebuild on another
  * backend, from their descriptions; the scene keeps its handles. */
-static void burrow_demo_settings_changed(demo_context *context, void *state, uint32_t changes)
+static void burrow_demo_settings_changed(tb_host_context *context, void *state, uint32_t changes)
 {
     tb_rhi_device_info info = {0};
 
     (void)state;
-    if ((changes & DEMO_CHANGE_RENDERER) == 0)
+    if ((changes & TB_HOST_CHANGE_RENDERER) == 0)
     {
         return;
     }
-    tb_rhi_device_info_of(tb_renderer_device(demo_renderer(context)), &info);
-    demo_log(context, "drawing with %s", tb_rhi_backend_name(info.backend));
+    tb_rhi_device_info_of(tb_renderer_device(tb_host_context_renderer(context)), &info);
+    tb_host_context_log(context, "drawing with %s", tb_rhi_backend_name(info.backend));
 }
 
-static void burrow_demo_leave(demo_context *context, void *state)
+static void burrow_demo_leave(tb_host_context *context, void *state)
 {
     burrow_demo *const demo = state;
 
@@ -208,10 +211,10 @@ static void burrow_demo_leave(demo_context *context, void *state)
     burrow_demo_capture_mouse(context, demo, false);
 }
 
-static void burrow_demo_destroy(demo_context *context, void *state)
+static void burrow_demo_destroy(tb_host_context *context, void *state)
 {
     burrow_demo *const demo = state;
-    tb_renderer *const renderer = demo_renderer(context);
+    tb_renderer *const renderer = tb_host_context_renderer(context);
 
     if (demo == NULL)
     {
@@ -223,14 +226,14 @@ static void burrow_demo_destroy(demo_context *context, void *state)
     tb_free(demo);
 }
 
-const demo_scene demo_scene_burrow = {.create = burrow_demo_create,
-                                      .enter = burrow_demo_enter,
-                                      .tick = burrow_demo_tick,
-                                      .update = burrow_demo_update,
-                                      .draw = burrow_demo_draw,
-                                      .event = burrow_demo_event,
-                                      .pause = burrow_demo_pause,
-                                      .resume = burrow_demo_resume,
-                                      .settings_changed = burrow_demo_settings_changed,
-                                      .leave = burrow_demo_leave,
-                                      .destroy = burrow_demo_destroy};
+const tb_host_scene demo_scene_burrow = {.create = burrow_demo_create,
+                                         .enter = burrow_demo_enter,
+                                         .tick = burrow_demo_tick,
+                                         .update = burrow_demo_update,
+                                         .draw = burrow_demo_draw,
+                                         .event = burrow_demo_event,
+                                         .pause = burrow_demo_pause,
+                                         .resume = burrow_demo_resume,
+                                         .settings_changed = burrow_demo_settings_changed,
+                                         .leave = burrow_demo_leave,
+                                         .destroy = burrow_demo_destroy};
