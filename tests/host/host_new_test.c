@@ -252,8 +252,9 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
     TB_TEST_EXPECT(said(&result.output, "Next:\n  cd Weather-Report\n  badger run --args Seattle"));
     TB_TEST_EXPECT_UINT(result.error.length, ==, 0);
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/project.json"));
-    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/main.rb"));
-    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/test/main_test.rb"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/main.rb"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/lib/cli/app_test.rb"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/internal/punctuation.rb"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/.git"));
     TB_TEST_EXPECT_UINT(created_repositories, ==, 1);
     remove_tree(result.workspace);
@@ -450,12 +451,46 @@ TB_TEST(host_new, a_dry_run_shows_what_would_be_made)
     TB_TEST_EXPECT_STRING(result.output.text, ==,
                           "Would create tool `Weather-Report` in ./Weather-Report:\n"
                           "  project.json\n"
-                          "  src/main.rb\n"
-                          "  test/main_test.rb\n"
-                          "  .gitignore\n"
                           "  README.md\n"
+                          "  .gitignore\n"
+                          "  main.rb\n"
+                          "  lib/cli/app.rb\n"
+                          "  lib/cli/app_test.rb\n"
+                          "  lib/greeting.rb\n"
+                          "  lib/greeting_test.rb\n"
+                          "  internal/punctuation.rb\n"
+                          "  internal/punctuation_test.rb\n"
                           "and run `git init`.\n");
     TB_TEST_EXPECT(!exists_in(&result, "Weather-Report"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, no_scaffold_leaves_the_examples_out)
+{
+    static const char *const dry[] = {"--name", "Weather Report", "--no-scaffold", "--dry-run"};
+    static const char *const made[] = {"--name", "Weather Report", "--no-scaffold"};
+    run result;
+
+    run_new(&result, dry, TB_TEST_COUNT_OF(dry), NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.output.text, ==,
+                          "Would create tool `Weather-Report` in ./Weather-Report, without the "
+                          "examples (--no-scaffold):\n"
+                          "  project.json\n"
+                          "  README.md\n"
+                          "  .gitignore\n"
+                          "  main.rb\n"
+                          "  lib/cli/app.rb\n"
+                          "  lib/cli/app_test.rb\n"
+                          "and run `git init`.\n");
+    remove_tree(result.workspace);
+
+    run_new(&result, made, TB_TEST_COUNT_OF(made), NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/main.rb"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/lib/cli/app.rb"));
+    TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/lib/greeting.rb"));
+    TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/internal"));
     remove_tree(result.workspace);
 }
 

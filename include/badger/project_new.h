@@ -28,11 +28,23 @@
  * The handle is the version-control system's user handle (git's
  * `github.user`), or else the publisher's name made a handle.
  *
- * **What is written** is the fixed layout of a tool: `project.json`, the
- * manifest, written in full by the data model (decision 0002) with
- * `"features": ["console"]`; `src/main.rb`, which defines `main(args)`;
- * `test/main_test.rb`; `README.md`; and the version-control system's ignore
- * file, which ignores `.badger/` and `out/`.
+ * **What is written** is the fixed layout of a tool (decision 0011):
+ * - `project.json`, the manifest, written in full by the data model
+ *   (decision 0002) with `"features": ["console"]`; `README.md`; and the
+ *   version-control system's ignore file, which ignores `.badger/` and `out/`;
+ * - `main.rb`, the one entry point: `def main(args)`, which only hands the
+ *   arguments to the application;
+ * - `lib/cli/app.rb`, the command-line application, `<Namespace>::Cli::App`,
+ *   with its test beside it, `lib/cli/app_test.rb`;
+ * - unless the examples are left out (`--no-scaffold`), an example public
+ *   module, `lib/greeting.rb`, and an example private one,
+ *   `internal/punctuation.rb`, each with its test beside it.
+ *
+ * The namespace is the project's binary name as a constant
+ * (tb_name_namespace()): "Weather Report" gives `WeatherReport`, and a
+ * class's constant follows its path, `internal/punctuation.rb` holding
+ * `WeatherReport::Internal::Punctuation`. Every file of Ruby is written in
+ * the project's plain style, as the formatter writes it.
  *
  * **Where.** The directory must not exist, or must be empty. One that holds
  * only a version-control system's own directory (`.git`) counts as empty: its
@@ -58,7 +70,7 @@
 #define TB_PROJECT_MESSAGE_CAPACITY 512
 
 /** @brief The most files a plan writes. */
-#define TB_PROJECT_MOST_FILES 8
+#define TB_PROJECT_MOST_FILES 16
 
 /** @brief A value of a new project. The first six are asked for when not given. */
 typedef enum tb_project_field
@@ -173,7 +185,7 @@ TB_API bool tb_project_plan_makes_repository(tb_project_plan *plan);
 
 /**
  * @brief The files a plan writes, relative to its directory, in the order
- * they are written: `project.json`, `src/main.rb` and the rest.
+ * they are written: `project.json`, `README.md` and the rest.
  * @param plan Required.
  * @param[out] names Receives up to `capacity` names, each valid until the
  * plan changes; required. #TB_PROJECT_MOST_FILES is enough.
@@ -181,6 +193,26 @@ TB_API bool tb_project_plan_makes_repository(tb_project_plan *plan);
  * @return How many there are.
  */
 TB_API size_t tb_project_plan_files(tb_project_plan *plan, const char **names, size_t capacity);
+
+/**
+ * @brief Leave the examples out, or put them back: `lib/greeting.rb`,
+ * `internal/punctuation.rb` and their tests. They are in by default.
+ * @param plan Required. @param examples Whether to write them.
+ */
+TB_API void tb_project_plan_set_examples(tb_project_plan *plan, bool examples);
+
+/** @brief Whether the plan writes the examples. @param plan Required. */
+TB_API bool tb_project_plan_examples(const tb_project_plan *plan);
+
+/**
+ * @brief The text a plan writes into one of its files, as it stands: for a
+ * preview, or a test.
+ * @param plan Required.
+ * @param name A name tb_project_plan_files() gives; required.
+ * @return The text, valid until the next call or the plan's release; NULL
+ * for the manifest, which the data model writes, or a name not of the plan.
+ */
+TB_API const char *tb_project_plan_file_text(tb_project_plan *plan, const char *name);
 
 /**
  * @brief Write the project: check every field and the destination, write

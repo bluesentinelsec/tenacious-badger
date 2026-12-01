@@ -1,8 +1,8 @@
 /** @file tool.h
- * @brief A command-line tool project, run: its `src/main.rb` loaded and its
+ * @brief A command-line tool project, run: its `main.rb` loaded and its
  * `main(args)` called (decisions 0009 and 0010).
  *
- * A tool project is a directory with `project.json` and `src/main.rb`, which
+ * A tool project is a directory with `project.json` and `main.rb`, which
  * defines `def main(args)`. tb_tool_run() is what `badger run` calls, and
  * what a tool's own executable calls from `main`: it loads the project,
  * grants its scripts only the features its manifest declares, calls `main`
@@ -43,7 +43,7 @@
 
 /** @brief The exit code of an exception `main` did not rescue, its backtrace
  * written to standard error; and of a project that cannot run: no or a bad
- * manifest, a feature refused, no `src/main.rb`, a syntax error, or no
+ * manifest, a feature refused, no `main.rb`, a syntax error, or no
  * `main`, each a diagnostic on standard error. */
 #define TB_TOOL_EXIT_FAILURE 1
 
@@ -55,7 +55,7 @@
 typedef struct tb_tool_options
 {
     /** Required, borrowed for the call: the project's directory, which holds
-     * `project.json` and `src/main.rb`; an absolute path, as
+     * `project.json` and `main.rb`; an absolute path, as
      * tb_project_load() takes. */
     const char *directory;
     /** `main`'s `args`, and `ARGV`: the program's arguments, without its
@@ -73,7 +73,7 @@ typedef struct tb_tool_options
 
 /**
  * @brief Run a tool project: load its manifest, grant its scripts the
- * features it declares and no others, require `src/main.rb`, and call
+ * features it declares and no others, require `main.rb`, and call
  * `main(args)`.
  *
  * Diagnostics, for a project that cannot run, are written to the console's

@@ -45,6 +45,7 @@ typedef struct tb_new_flags
     const char *values[TB_PROJECT_FIELD_COUNT];
     bool yes;
     bool dry_run;
+    bool no_scaffold;
     /* badger's own, which may come after the command too, as Cargo takes them. */
     bool quiet;
     bool verbose;
@@ -407,10 +408,12 @@ static void tb_new_dry_run(tb_new_run *run)
     const size_t count = tb_project_plan_files(run->plan, names, TB_PROJECT_MOST_FILES);
     const bool here = tb_str_equal(tb_new_where(run), "here");
 
-    (void)tb_command_print(run->call, "Would create %s `%s` %s%s:\n",
-                           tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE),
-                           tb_project_plan_get(run->plan, TB_PROJECT_FIELD_BINARY),
-                           here ? "" : "in ", tb_new_where(run));
+    (void)tb_command_print(
+        run->call, "Would create %s `%s` %s%s%s:\n",
+        tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE),
+        tb_project_plan_get(run->plan, TB_PROJECT_FIELD_BINARY), here ? "" : "in ",
+        tb_new_where(run),
+        tb_project_plan_examples(run->plan) ? "" : ", without the examples (--no-scaffold)");
     for (size_t index = 0; index < count; index++)
     {
         (void)tb_command_print(run->call, "  %s\n", names[index]);
@@ -446,6 +449,10 @@ static void tb_new_next_steps(tb_new_run *run)
         }
         (void)tb_command_print(run->call, " %s ", tb_project_field_flag(field));
         tb_new_print_argument(run, tb_project_plan_get(run->plan, field));
+    }
+    if (!tb_project_plan_examples(run->plan))
+    {
+        (void)tb_command_print(run->call, " --no-scaffold");
     }
     (void)tb_command_print(run->call, " --yes\n\nNext:\n");
     if (!tb_str_equal(tb_new_where(run), "here"))
@@ -692,6 +699,10 @@ int tb_host_command_new(const tb_command_call *call)
         {.long_name = "dry-run",
          .flag = &flags.dry_run,
          .help = "Show what would be created, and create nothing."},
+        {.long_name = "no-scaffold",
+         .flag = &flags.no_scaffold,
+         .help = "Leave out the examples, lib/greeting.rb and internal/punctuation.rb with "
+                 "their tests; main.rb and the application in lib/cli are always written."},
         {.long_name = "quiet", .flag = &flags.quiet, .help = "Say nothing once it is made."},
         {.long_name = "verbose", .flag = &flags.verbose, .help = "Say more."},
         {.long_name = "color",
@@ -705,7 +716,9 @@ int tb_host_command_new(const tb_command_call *call)
     const tb_cli_command command = {
         .name = call->name,
         .description =
-            "Create a project: a command-line tool, with its manifest, src/main.rb, a test, a "
+            "Create a project: a command-line tool, with its manifest, a thin main.rb, the "
+            "application in lib/cli with its test, examples in lib/ and internal/ (unless "
+            "--no-scaffold), a "
             "README and a repository. Every value is a named flag. What is not given is asked "
             "for when a person is at the terminal, each with a default that Enter accepts, then "
             "shown in a summary that can be edited; nothing is written until it is accepted. "
@@ -752,6 +765,7 @@ int tb_host_command_new(const tb_command_call *call)
         .year = tb_new_year()};
     run.plan = tb_project_plan_create(&plan_options);
     run.interactive = call->io->interactive && !flags.yes;
+    tb_project_plan_set_examples(run.plan, !flags.no_scaffold);
     if (!tb_new_apply_flags(&run, &flags))
     {
         status = TB_CLI_EXIT_USAGE;

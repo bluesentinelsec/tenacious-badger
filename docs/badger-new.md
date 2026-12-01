@@ -236,10 +236,27 @@ error: unknown flag --colour. Did you mean --color?
 $ badger new --name "Weather Report" --yes --dry-run
 Would create tool `Weather-Report` in ./Weather-Report:
   project.json
-  src/main.rb
-  test/main_test.rb
-  .gitignore
   README.md
+  .gitignore
+  main.rb
+  lib/cli/app.rb
+  lib/cli/app_test.rb
+  lib/greeting.rb
+  lib/greeting_test.rb
+  internal/punctuation.rb
+  internal/punctuation_test.rb
+and run `git init`.
+```
+
+```text
+$ badger new --name "Weather Report" --yes --no-scaffold --dry-run
+Would create tool `Weather-Report` in ./Weather-Report, without the examples (--no-scaffold):
+  project.json
+  README.md
+  .gitignore
+  main.rb
+  lib/cli/app.rb
+  lib/cli/app_test.rb
 and run `git init`.
 ```
 
@@ -263,6 +280,7 @@ and run `git init`.
 | `--vcs <git\|none>` | Version control | `git` when git is found; `none` when it isn't, or when the directory is already inside a repository | No: shown, editable |
 | `--yes` | Accept every default and don't ask | Off | |
 | `--dry-run` | Show what would be created, and create nothing | Off | |
+| `--no-scaffold` | Leave out the examples (`lib/greeting.rb`, `internal/punctuation.rb` and their tests); `main.rb` and the application in `lib/cli/` are always written | Off: the examples are written | |
 | `-C <dir>` | Run as if started in `<dir>` (global, as in go, git and cargo) | Current directory | |
 | `--quiet` / `--verbose` | Less or more output (global) | Normal | |
 | `--color <auto\|always\|never>` | Color (global; `NO_COLOR` is honored) | `auto` | |
@@ -326,41 +344,166 @@ Windows device names. Unlike Go, it never needs a `/vN` suffix (decision
 
 ## 7. What it creates
 
+The layout is decision [0011](decisions/0011-tool-project-layout.md)'s: one
+entry point at the root, the public code in `lib/`, the private code in
+`internal/`, and each test beside the code it tests.
+
 ```text
 Weather-Report/
 ├── project.json         every key written, defaults included (decision 0002)
-├── src/
-│   └── main.rb          main(args), in plain Ruby
-├── test/
-│   └── main_test.rb     a test that passes once `badger test` exists
 ├── README.md            name, description, and how to run, test and package it
-└── .gitignore           .badger/ and out/
+├── .gitignore           .badger/ and out/
+├── main.rb              the one entry point: main(args), which runs the application
+├── lib/                 public: what other projects may require
+│   ├── cli/
+│   │   ├── app.rb       WeatherReport::Cli::App, the command-line application
+│   │   └── app_test.rb
+│   ├── greeting.rb      an example public module (left out by --no-scaffold)
+│   └── greeting_test.rb
+└── internal/            private to this project (left out by --no-scaffold)
+    ├── punctuation.rb   an example private module
+    └── punctuation_test.rb
 ```
 
-`src/main.rb`:
+The project's namespace comes from its name: "Weather Report" is
+`WeatherReport`, and each class's constant follows its path. Every file is
+plain Ruby, as `tools/check_ruby_style.py` and the formatter want it.
+
+`main.rb`, which only hands the arguments to the application, and is not
+tested:
 
 ```ruby
-# Weather Report: Prints today's forecast for a city.
-def main(args)
-  if args.length == 0
-    STDERR.puts("usage: Weather-Report <city>")
-    exit(2)
-  end
+# Weather Report: the entry point, which runs the command-line application.
+require("lib/cli/app")
 
-  city = args[0]
-  puts("Hello from Weather Report! You asked about #{city}.")
+def main(args)
+  app = WeatherReport::Cli::App.new
+  app.run(args)
 end
 ```
 
-`test/main_test.rb`. The test library comes with `badger test`, and this
-file is written in its shape:
+`lib/cli/app.rb`, the application: its usage, its version, and its one
+action, which greets a name with the example module. With `--no-scaffold` it
+greets by itself, `puts("Hello, #{first}!")`, and requires nothing.
 
 ```ruby
-class MainTest < Badger::Test
-  def test_greets_the_city
-    result = run_main(["Seattle"])
-    assert_equal(0, result.exit_code)
-    assert_includes(result.stdout, "Seattle")
+require("lib/greeting")
+
+module WeatherReport
+  module Cli
+    # The command-line application that main(args) runs: its usage, its version
+    # and its one action.
+    class App
+      USAGE = "usage: Weather-Report [--help | --version | NAME]"
+
+      def run(args)
+        if args.length == 0
+          STDERR.puts(USAGE)
+          exit(2)
+        end
+
+        first = args[0]
+        if first == "--help"
+          puts(USAGE)
+          puts("Prints today's forecast for a city")
+          return
+        end
+        if first == "--version"
+          puts("Weather-Report 0.1.0")
+          return
+        end
+
+        puts(WeatherReport::Greeting.greet(first))
+      end
+    end
+  end
+end
+```
+
+`lib/cli/app_test.rb`. The test library comes with `badger test`, and the
+tests are written in its shape:
+
+```ruby
+module WeatherReport
+  module Cli
+    class AppTest < Badger::Test
+      def test_without_a_name_it_says_how_to_use_it
+        result = run_main([])
+        assert_equal(2, result.exit_code)
+        assert_includes(result.stderr, "usage: Weather-Report")
+      end
+
+      def test_it_says_its_version
+        result = run_main(["--version"])
+        assert_equal(0, result.exit_code)
+        assert_includes(result.stdout, "0.1.0")
+      end
+
+      def test_it_greets_a_name
+        result = run_main(["Seattle"])
+        assert_equal(0, result.exit_code)
+        assert_includes(result.stdout, "Hello, Seattle!")
+      end
+    end
+  end
+end
+```
+
+`lib/greeting.rb`, an example public module, and its test:
+
+```ruby
+require("internal/punctuation")
+
+module WeatherReport
+  # Greets a name: an example of a public module, which other projects may
+  # require.
+  module Greeting
+    def self.greet(name)
+      greeting = "Hello, #{name}"
+      return WeatherReport::Internal::Punctuation.exclaim(greeting)
+    end
+  end
+end
+```
+
+```ruby
+require("lib/greeting")
+
+module WeatherReport
+  class GreetingTest < Badger::Test
+    def test_greets_a_name
+      assert_equal("Hello, Seattle!", WeatherReport::Greeting.greet("Seattle"))
+    end
+  end
+end
+```
+
+`internal/punctuation.rb`, an example private module, and its test:
+
+```ruby
+module WeatherReport
+  module Internal
+    # Ends a sentence: an example of a private module, which only this project's
+    # code may require.
+    module Punctuation
+      def self.exclaim(text)
+        return "#{text}!"
+      end
+    end
+  end
+end
+```
+
+```ruby
+require("internal/punctuation")
+
+module WeatherReport
+  module Internal
+    class PunctuationTest < Badger::Test
+      def test_exclaims
+        assert_equal("Hello!", WeatherReport::Internal::Punctuation.exclaim("Hello"))
+      end
+    end
   end
 end
 ```

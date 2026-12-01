@@ -361,7 +361,7 @@ Ruby in this project is written for a human to read at a glance. **Use no syntac
   - not `send`, `public_send`, `method_missing`, `define_method`, `instance_variable_get` or `eval`;
   - no refinements, and no reopening of core or engine classes.
   - The engine's own declarations, `property` and `signal`, are defined in C.
-- **Files:** one class per file, named after it (`ship.rb` holds `Ship`), loaded with `require` by its path in the project.
+- **Files:** one class per file, named after it (`ship.rb` holds `Ship`), loaded with `require` by its path from the project's root (`require("lib/ship")`). A tool's files follow decision 0011's layout: its constant follows its path under the project's namespace, and loading a file outside `main.rb` runs no code.
 - **Comments** explain why, not what.
 
 ```ruby
@@ -693,6 +693,8 @@ Tests and agents may run on the author's real devices.
 | Command | An entry of a program's registry of commands, run as `badger <command> <arguments>...` (`badger/command.h`) |
 | Module path | A package's name and where it is fetched from, as Go's modules have it: `github.com/user/name` |
 | Version-control backend | A version-control system's table of operations, chosen by name (`badger/vcs.h`): git, or none |
+| Entry point | A tool's one `main.rb`, at its root, defining `main(args)`; thin, untested, the only file whose loading runs code (decision 0011) |
+| `internal/` | A directory of code private to the directory that holds it: only code inside that directory may require it, as in Go (decision 0011) |
 
 ## Open Questions
 

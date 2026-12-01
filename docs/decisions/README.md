@@ -25,4 +25,5 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0007](0007-plain-ruby.md) | The Ruby API is defined in C, and Ruby is written plainly |
 | [0008](0008-badger-is-the-studio.md) | `badger` is the studio, and the runtime holds all shared logic |
 | [0009](0009-features-and-shipped-shape.md) | The host has every feature; what a project ships, it declares |
-| [0010](0010-go-shaped-toolchain.md) | `badger` is a project manager shaped like the Go toolchain |
+| [0010](0010-go-shaped-toolchain.md) | `badger` is a project manager shaped like the Go toolchain (its layout superseded by 0011) |
+| [0011](0011-tool-project-layout.md) | A tool project has one entry point, `lib/`, `internal/`, and tests beside the code |

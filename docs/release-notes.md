@@ -458,3 +458,23 @@ becomes `Weather-Report`) and checks identifiers and module paths,
 SPDX licenses and suggests the nearest. Project files are now version 2:
 `kind` is `type`, a game is an `app`, and version 1 files migrate. `badger`
 takes `-C DIR`, `--quiet`, `--verbose` and `--color` before any command.
+
+`badger run` runs the tool project in the current directory, as `go run .`
+and `cargo run --` do: its manifest and layout checked first, only the
+features it declares granted, and `main(args)` called with everything after
+`--args`, word for word, as gdb's `--args` gives them: `badger/command.h`
+declares `--args` for every command that runs a program, and refuses a word
+or a `--` before it. Its standard streams are badger's, and its exit code
+is badger's;
+`badger -C DIR run` runs one elsewhere. See [the badger command
+line](badger.md#badger-run).
+
+A tool project is laid out as decision 0011 says, as Go's are: one
+`main.rb` at its root, a thin entry point that runs the application;
+`lib/` for its public code, with the command-line application in
+`lib/cli/app.rb`; `internal/` for code only the project may require; and
+each `*_test.rb` beside the code it tests. Requires are rooted at the
+project, `require("lib/cli/app")`, and `tb_tool_run()` runs the root
+`main.rb`. `badger new` writes the layout with example modules in `lib/`
+and `internal/`, which `--no-scaffold` leaves out, and
+`tb_name_namespace()` makes the project's Ruby namespace from its name.
