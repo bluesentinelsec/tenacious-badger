@@ -213,8 +213,19 @@ struct mrb_cache_entry
 #endif
 
 struct mrb_jmpbuf;
+struct mrb_irep;
 
 typedef void (*mrb_atexit_func)(struct mrb_state *);
+
+/* The engine's debugger (badger/script.h): called before each instruction
+ * the VM runs, with the instruction's irep, its address and the frame's
+ * registers. */
+typedef void (*mrb_code_fetch_hook)(struct mrb_state *mrb, struct mrb_irep *irep,
+                                    const mrb_code *pc, mrb_value *regs);
+
+/* The engine's debugger: called when the VM begins to unwind for the
+ * exception in mrb->exc, before any frame is left. */
+typedef void (*mrb_raise_hook)(struct mrb_state *mrb);
 
 typedef struct mrb_state
 {
@@ -273,6 +284,12 @@ typedef struct mrb_state
 
     mrb_atexit_func *atexit_stack;
     uint16_t atexit_stack_len;
+
+    /* Set while the engine's debugger is attached, and called only in builds
+     * that define TB_SCRIPT_DEBUGGER: a build without it compiles no call,
+     * and pays nothing. NULL otherwise. */
+    mrb_code_fetch_hook code_fetch_hook;
+    mrb_raise_hook raise_hook;
 } mrb_state;
 
 /**

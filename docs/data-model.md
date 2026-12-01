@@ -415,6 +415,7 @@ const char *first = tb_project_start_scene(project);       /* "/Game/Scenes/titl
 | `tb_project_mount()` | Mounts `content.mounts` in development, each directory relative to the project's, and `content.packages` in a release, with their key |
 | `tb_project_apply_settings()` | Sets `settings.defaults`, then `settings.development` or `settings.release`, in the settings' default file layer, under the player's file and the command line. A setting not there, and a value it refuses, are reported where they are written, and the rest are applied |
 | `tb_project_start_scene()` | The flow's initial state's scene, or else `startup.scene` |
+| `tb_project_feature_count()`, `tb_project_feature()` | The features `features` grants, by name, for badger/script.h's `features` |
 | `tb_project_check()` | Checks the project and every scene it reaches, for a stage, with every file each names required to be in the VFS: the start-up scene, the flow's and the persistent scenes, and the scenes those place, spawn or extend, each once |
 
 A value of `settings` is written as its setting takes it: `true` or
@@ -450,6 +451,7 @@ A game or an application: its identity, start-up, content and exports.
 | `copyright` | string | `""` | to export | Its copyright line, in exports' metadata. |
 | `homepage` | string | `""` |  | Its web page, beginning https://. |
 | `icon` | resource | `""` | to export | Its icon, a square PNG of at least 512 pixels, from which every platform's are made. |
+| `features` | list of string | `[]` |  | The runtime's features it is granted, by name, such as console (decision 0009). |
 | `startup` | [`project_startup`](#project_startup) | its fields' |  | How it starts. |
 | `flow` | [`flow`](#flow) | its fields' |  | Its scenes as states, and what moves between them. |
 | `persistent` | list of scene | `[]` |  | Scenes that live from start to end, across scene changes, as Godot's autoloads. |

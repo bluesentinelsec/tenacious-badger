@@ -139,7 +139,7 @@ void tb_script_clear_error(tb_script *script)
     tb_script_release_text(&script->error_message);
     tb_script_release_text(&script->error_file);
     tb_script_release_text(&script->error_backtrace);
-    script->error = (tb_script_error){TB_SCRIPT_OK, "", "", "", 0, ""};
+    script->error = (tb_script_error){TB_SCRIPT_OK, "", "", "", 0, "", 0};
 }
 
 tb_script_result tb_script_fail(tb_script *script, tb_script_result result, const char *class_name,
@@ -151,9 +151,13 @@ tb_script_result tb_script_fail(tb_script *script, tb_script_result result, cons
     script->error_message = tb_script_copy(message, tb_str_length(message));
     script->error_file = tb_script_copy(file, tb_str_length(file));
     script->error_backtrace = tb_script_copy(backtrace, tb_str_length(backtrace));
-    script->error =
-        (tb_script_error){result, script->error_class,    script->error_message, script->error_file,
-                          line,   script->error_backtrace};
+    script->error = (tb_script_error){.result = result,
+                                      .class_name = script->error_class,
+                                      .message = script->error_message,
+                                      .file = script->error_file,
+                                      .line = line,
+                                      .backtrace = script->error_backtrace,
+                                      .exit_status = 0};
     return result;
 }
 
@@ -202,6 +206,26 @@ static mrb_value tb_script_describe_exception(mrb_state *mrb, void *userdata)
     return mrb_nil_value();
 }
 
+/* The status a SystemExit carries; 0 for any other exception. */
+static int32_t tb_script_exit_status(mrb_state *mrb, mrb_value exception)
+{
+    if (!tb_str_equal(mrb_obj_classname(mrb, exception), "SystemExit"))
+    {
+        return 0;
+    }
+    mrb_value status = mrb_iv_get(mrb, exception, mrb_intern_lit(mrb, "@status"));
+    if (!mrb_integer_p(status))
+    {
+        return 0;
+    }
+    mrb_int value = mrb_integer(status);
+    if (value < INT32_MIN || value > INT32_MAX)
+    {
+        return 1;
+    }
+    return (int32_t)value;
+}
+
 /* Records the exception that a script raised and did not rescue, and clears it. */
 tb_script_result tb_script_fail_raised(tb_script *script)
 {
@@ -244,9 +268,11 @@ tb_script_result tb_script_fail_raised(tb_script *script)
                                  &line);
         file = tb_script_copy(RSTRING_PTR(first), file_length);
     }
+    int32_t status = tb_script_exit_status(mrb, text.exception);
     tb_script_result result =
         tb_script_fail(script, nomemory ? TB_SCRIPT_NO_MEMORY : TB_SCRIPT_RAISED, class_name,
                        message, file == NULL ? "" : file, line, mrb_string_cstr(mrb, joined));
+    script->error.exit_status = status;
     tb_script_release_text(&file);
     mrb_gc_arena_restore(mrb, arena);
     return result;
@@ -1020,7 +1046,37 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     made->vfs = config->vfs;
     made->log = config->log;
     made->registry = config->registry;
+    made->console = config->console == NULL ? tb_script_standard_console() : config->console;
     tb_script_clear_error(made);
+    tb_script_result granted =
+        tb_script_features_check(config->features, config->feature_count, NULL);
+    if (granted == TB_SCRIPT_OK && config->arguments == NULL && config->argument_count > 0)
+    {
+        granted = TB_SCRIPT_INVALID;
+    }
+    if (granted != TB_SCRIPT_OK)
+    {
+        tb_script_destroy(made);
+        return granted;
+    }
+    for (size_t index = 0; index < config->feature_count; index++)
+    {
+        for (size_t known = 0; known < tb_script_feature_count(); known++)
+        {
+            if (tb_str_equal(tb_script_feature_at(known)->name, config->features[index]))
+            {
+                made->granted[known] = true;
+            }
+        }
+    }
+    made->argument_count = config->argument_count;
+    made->arguments =
+        tb_calloc(config->argument_count == 0 ? 1 : config->argument_count, sizeof(char *));
+    for (size_t index = 0; index < config->argument_count; index++)
+    {
+        const char *argument = config->arguments[index] == NULL ? "" : config->arguments[index];
+        made->arguments[index] = tb_script_copy(argument, tb_str_length(argument));
+    }
     if (config->root_count > TB_SCRIPT_MOST_ROOTS ||
         (config->roots == NULL && config->root_count > 0))
     {
@@ -1057,6 +1113,10 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
         return failed;
     }
     tb_script_result defined = tb_script_actor_define(made);
+    if (defined == TB_SCRIPT_OK)
+    {
+        defined = tb_script_features_define(made);
+    }
     if (defined != TB_SCRIPT_OK)
     {
         tb_script_destroy(made);
@@ -1074,6 +1134,7 @@ void tb_script_destroy(tb_script *script)
     }
     if (script->mrb != NULL)
     {
+        tb_script_debugger_detach(script->debugger);
         tb_script_actor_release(script);
         mrb_close(script->mrb);
     }
@@ -1085,6 +1146,12 @@ void tb_script_destroy(tb_script *script)
         tb_script_release_text(&script->roots[index]);
     }
     tb_free(script->roots);
+    for (size_t index = 0; script->arguments != NULL && index < script->argument_count; index++)
+    {
+        tb_script_release_text(&script->arguments[index]);
+    }
+    tb_free(script->arguments);
+    tb_free(script->input);
     tb_free(script);
 }
 
@@ -1108,6 +1175,54 @@ tb_script_result tb_script_eval(tb_script *script, const char *name, const char 
     TB_ASSERT(script != NULL && name != NULL && (source != NULL || length == 0));
     tb_script_clear_error(script);
     return tb_script_run(script, name, source == NULL ? "" : source, length, false);
+}
+
+bool tb_script_defines(const tb_script *script, const char *method)
+{
+    TB_ASSERT(script != NULL && method != NULL);
+    mrb_state *mrb = script->mrb;
+    mrb_sym name = mrb_intern_check_cstr(mrb, method);
+    return name != 0 && mrb_obj_respond_to(mrb, mrb->object_class, name);
+}
+
+/* A call with an Array of strings, kept outside the frame mruby may longjmp out of. */
+typedef struct tb_script_call
+{
+    const char *method;
+    const char *const *strings;
+    size_t count;
+} tb_script_call;
+
+static mrb_value tb_script_call_body(mrb_state *mrb, void *userdata)
+{
+    const tb_script_call *call = userdata;
+    mrb_value strings = mrb_ary_new_capa(mrb, (mrb_int)call->count);
+    for (size_t index = 0; index < call->count; index++)
+    {
+        mrb_ary_push(mrb, strings, mrb_str_new_cstr(mrb, call->strings[index]));
+    }
+    return mrb_funcall_argv(mrb, mrb_top_self(mrb), mrb_intern_cstr(mrb, call->method), 1,
+                            &strings);
+}
+
+tb_script_result tb_script_call_with_strings(tb_script *script, const char *method,
+                                             const char *const *strings, size_t count)
+{
+    TB_ASSERT(script != NULL && method != NULL && (strings != NULL || count == 0));
+    tb_script_clear_error(script);
+    mrb_state *mrb = script->mrb;
+    int arena = mrb_gc_arena_save(mrb);
+    tb_script_call call = {method, strings, count};
+    mrb_bool raised = FALSE;
+    mrb_value exception = mrb_protect_error(mrb, tb_script_call_body, &call, &raised);
+    tb_script_result result = TB_SCRIPT_OK;
+    if (raised)
+    {
+        mrb->exc = mrb_obj_ptr(exception);
+        result = tb_script_fail_raised(script);
+    }
+    mrb_gc_arena_restore(mrb, arena);
+    return result;
 }
 
 const tb_script_error *tb_script_last_error(const tb_script *script)
@@ -1136,6 +1251,8 @@ const char *tb_script_result_name(tb_script_result result)
         return "no memory";
     case TB_SCRIPT_LIMIT:
         return "limit";
+    case TB_SCRIPT_UNAVAILABLE:
+        return "unavailable";
     }
     return "unknown result";
 }

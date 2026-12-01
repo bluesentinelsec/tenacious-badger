@@ -1,6 +1,7 @@
 /** @file process.h
- * @brief The running process: its command-line arguments, as UTF-8, and
- * where its standard output and standard error go.
+ * @brief The running process: its command-line arguments, as UTF-8; its
+ * standard streams, read and written; and where its standard output and
+ * standard error go.
  *
  * Text in the engine is UTF-8. On Windows the C runtime gives `main` its
  * arguments in the system's ANSI code page, where a name outside that code
@@ -98,5 +99,46 @@ TB_API void tb_process_release_arguments(tb_arguments *arguments);
  * buffering change only before it is first used.
  */
 TB_API bool tb_process_write_output_to(const char *path);
+
+/** @brief A standard stream the process writes to. */
+typedef enum tb_process_stream
+{
+    TB_PROCESS_OUTPUT, /**< Standard output: a program's results. */
+    TB_PROCESS_ERROR,  /**< Standard error: its diagnostics. */
+} tb_process_stream;
+
+/**
+ * @brief Write bytes of UTF-8 to standard output or standard error.
+ *
+ * They go to the system's stream at once, unbuffered: what tb_fmt_print()
+ * and tb_fmt_print_error() hold in the C runtime is not written first, so a
+ * caller that writes both calls tb_fmt_flush() before this, to keep their
+ * order. Where the stream is a Windows console, the text is written as
+ * UTF-16, so the console shows it whatever its code page. A process with no
+ * such stream, as one started detached, writes nowhere, and succeeds.
+ *
+ * @param stream Which. @param bytes Required unless `length` is 0.
+ * @param length Bytes to write.
+ * @return Whether every byte was written.
+ * @par Threading Thread-safe; writes of one stream from several threads may
+ * interleave.
+ */
+TB_API bool tb_process_write(tb_process_stream stream, const void *bytes, size_t length);
+
+/**
+ * @brief Read bytes of standard input, as many as there are, up to `capacity`,
+ * waiting for at least one.
+ *
+ * Where standard input is a Windows console, what was typed is read as
+ * UTF-16 and given as UTF-8, a line ending as "
+", and Ctrl+Z at the start
+ * of a line ends the input. Elsewhere the bytes are given as they come.
+ *
+ * @param bytes Required. @param capacity Bytes `bytes` holds; at least 8.
+ * @param[out] length Required: bytes read; 0 at the end of the input.
+ * @return false when the input could not be read; `length` is then 0.
+ * @par Threading One thread reads standard input at a time.
+ */
+TB_API bool tb_process_read_input(void *bytes, size_t capacity, size_t *length);
 
 #endif
