@@ -340,6 +340,14 @@ AUTHORIZED = {
     'tests/platform/win32/affinity_test.c': (
         {'GetProcessAffinityMask'},
         'reads the processors of the process to confine it and to give them back'),
+    # Terminal drivers are tested on terminals the cases make, whose other
+    # end a case reads and writes as a terminal emulator would.
+    'tests/platform/posix/terminal_pty_test.c': (
+        {'open', 'close', 'read', 'write'},
+        'plays the terminal emulator on the master of a pseudo-terminal'),
+    'tests/platform/win32/terminal_console_test.c': (
+        {'ReadFile', 'WriteFile'},
+        'plays the terminal emulator on the pipes of a pseudoconsole'),
     'tests/platform/linux/window_input_test.c': (
         {'write', 'lseek', 'close'},
         'supplies an anonymous Wayland keymap descriptor and checks its shared file offset'),
