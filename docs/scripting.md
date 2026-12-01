@@ -356,6 +356,11 @@ are out of its scope. `tools/check_ruby_cheatsheet.py` checks that the
 C, and no other; it runs in CI and as the ctest cases
 `source_checks.ruby_cheatsheet*`.
 
+A declaration is documented by the plain `#` lines directly above it, its
+first sentence the summary, as Go's are ([decision
+0012](decisions/0012-doc-comments.md)); `badger/doc.h` reads them
+([doc](doc.md)).
+
 ## Where it came from
 
 The runtime began as mruby 3.4.0, released on 20 April 2025:

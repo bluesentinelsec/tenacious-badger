@@ -696,6 +696,8 @@ Tests and agents may run on the author's real devices.
 | Entry point | A tool's one `main.rb`, at its root, defining `main(args)`; thin, untested, the only file whose loading runs code (decision 0011) |
 | `internal/` | A directory of code private to the directory that holds it: only code inside that directory may require it, as in Go (decision 0011) |
 | Test file | A `*_test.rb` beside the code it tests, anywhere in a project, whose classes under `Badger::Test` `badger test` runs (decision 0011) |
+| Doc comment | The `#` lines directly above a Ruby declaration, with no blank line between, whose first sentence is its summary; plain prose, without tags (decision 0012) |
+| Exported | Of a declaration: one another project may use, being public, outside `internal/`, and in `main.rb` or `lib/`; what `badger doc` shows unless asked for more |
 
 ## Open Questions
 
