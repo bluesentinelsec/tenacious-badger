@@ -67,11 +67,13 @@ int tb_host_command_format(const tb_command_call *call)
     bool check = false;
     bool diff = false;
     const tb_cli_option options[] = {
-        {.long_name = "check",
+        {.short_name = 'c',
+         .long_name = "check",
          .flag = &check,
          .help = "List the files that are not formatted, and change none, as gofmt -l does. It "
                  "exits 1 when there is one."},
-        {.long_name = "diff",
+        {.short_name = 'd',
+         .long_name = "diff",
          .flag = &diff,
          .help = "Show how each file that is not formatted would change, as a unified diff, and "
                  "change none, as gofmt -d does. It exits 1 when there is one."},
@@ -85,7 +87,7 @@ int tb_host_command_format(const tb_command_call *call)
             "each file is formatted in place, and the files it changed are listed. What the "
             "formatter cannot fix is reported as file:line:column: error: message [rule], and "
             "any report makes it exit 1.\n\n",
-        .epilog = "For example: badger format; badger fmt --check, for CI; and badger -C "
+        .epilog = "For example: badger format; badger fmt -c, for CI; and badger -C "
                   "tools/weather format --diff. See docs/badger-format.md.\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),

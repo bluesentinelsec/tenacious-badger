@@ -1,7 +1,7 @@
 # `badger format`: the command-line experience
 
-**Status:** the specification `badger format` is built to (decisions 0010
-and 0013). `badger fmt` is the same command, under Go's name for it.
+**Status:** the specification `badger format` is built to (decisions 0010,
+0013 and 0014). `badger fmt` is the same command, under Go's name for it.
 
 `badger format` keeps a project's Ruby in one layout, with one spelling of
 each thing, as gofmt keeps Go's. A user runs it with no flags and their
@@ -32,12 +32,13 @@ but only where the program stays the same
 ## 2. The shape of the command
 
 ```text
-badger [-C DIR] format [--check] [--diff]
-badger [-C DIR] fmt [--check] [--diff]
+badger [-C DIR] format [--check | -c] [--diff | -d]
+badger [-C DIR] fmt [--check | -c] [--diff | -d]
 ```
 
 As every badger command, it takes named flags only, and no positional
-arguments (decision 0010). It formats the project in the current directory,
+arguments (decision 0010); a flag may have a one-letter abbreviation
+(decision 0014). It formats the project in the current directory,
 the one that holds `project.json`; `-C DIR`, badger's own option, names
 another.
 
@@ -46,12 +47,13 @@ another.
 | Flag | Does |
 | --- | --- |
 | (none) | Formats every file in place, atomically, and lists each file it changed, one a line, relative to the project's root. |
-| `--check` | Lists each file that is not formatted, and changes nothing. It exits 1 when it lists one. `gofmt -l`. |
-| `--diff` | Writes a unified diff of each file that is not formatted, and changes nothing. It exits 1 when it writes one. `gofmt -d`. |
-| `--check --diff` | Both: each file's name, then its diff. |
+| `--check`, `-c` | Lists each file that is not formatted, and changes nothing. It exits 1 when it lists one. `gofmt -l`. |
+| `--diff`, `-d` | Writes a unified diff of each file that is not formatted, and changes nothing. It exits 1 when it writes one. `gofmt -d`. |
+| `--check --diff`, `-cd` | Both: each file's name, then its diff. |
 
-There are no short forms: `-l` and `-d` would be a second spelling of each
-flag, and decision 0010 gives badger none, apart from `-C`.
+`-c` and `-d` are the one-letter abbreviations decision 0014 allows, and
+group as one-letter flags do: `-cd`. gofmt's `-l` is `-c` here, the
+letter of the flag it abbreviates.
 
 ## 4. What it formats
 
