@@ -62,6 +62,7 @@
 #define TB_RUBY_FORMAT_H
 
 #include "badger/api.h"
+#include "badger/file.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -171,5 +172,122 @@ TB_API const tb_ruby_format_diagnostic *tb_ruby_format_diagnostic_at(
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_ruby_format_result_name(tb_ruby_format_result result);
+
+/* ---------------------------------------------------------------------------
+ * Trees: a project's Ruby, as go/format and gofmt -l, -d and -w do for Go's.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @brief Write a unified diff of two texts, as `diff -u` and `gofmt -d` do:
+ * `--- a/path` and `+++ b/path`, then each change in a hunk with three lines
+ * of context. Two equal texts give an empty diff.
+ * @param path Required: the name both sides are given. Borrowed for the call.
+ * @param before The first text, required unless before_length is 0; borrowed.
+ * @param before_length Its bytes.
+ * @param after The second text, required unless after_length is 0; borrowed.
+ * @param after_length Its bytes.
+ * @param[out] length Required; the diff's bytes, without the terminating zero.
+ * @return The diff, terminated, on the engine's heap: release it with tb_free().
+ * @par Errors The engine's heap's exhaustion ends the process.
+ * @par Threading Thread-safe.
+ */
+TB_API char *tb_ruby_format_diff(const char *path, const char *before, size_t before_length,
+                                 const char *after, size_t after_length, size_t *length);
+
+/**
+ * @brief Whether the format applies to a file, by its path relative to a
+ * project's root: a `.rb` file, tests (`*_test.rb`) included, that is not
+ * under a hidden directory (`.git`, `.badger`), is not hidden itself, and is
+ * not under the root's `out/`, which holds builds and packages.
+ * @param path Required: relative, with `/` or `\` between its parts.
+ * @return True for a file tb_ruby_format_tree() formats.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_ruby_format_selects(const char *path);
+
+/** @brief How tb_ruby_format_tree() treats a tree. Zero checks it, and writes nothing. */
+typedef struct tb_ruby_format_tree_options
+{
+    /** Write each file that formatting changes back, atomically: readers
+     * see the old file or the new one, whole (tb_fs_replace_file()). */
+    bool write;
+    /** Paths relative to the root, with `/`, of files or directories left
+     * out besides those tb_ruby_format_selects() leaves; NULL when
+     * exclude_count is 0. Borrowed for the call. */
+    const char *const *exclude;
+    size_t exclude_count; /**< How many paths exclude holds. */
+} tb_ruby_format_tree_options;
+
+/** @brief One file tb_ruby_format_tree() formatted. Owned by its report. */
+typedef struct tb_ruby_format_file
+{
+    /** Its path relative to the root, with `/`; or, for a root that is a
+     * file, the root as given. */
+    const char *path;
+    /** TB_FS_OK, or why it could not be read, or written back. */
+    tb_fs_result io;
+    /** What formatting it gave; INVALID when it could not be read. */
+    tb_ruby_format_result result;
+    /** Formatting changes it: it is not formatted, as gofmt -l lists. */
+    bool changed;
+    /** It was written back, formatted. */
+    bool written;
+    /** Its formatted text and diagnostics; NULL when it could not be read. */
+    const tb_ruby_format_output *output;
+    /** The unified diff from the file to its formatted text, as
+     * tb_ruby_format_diff() writes it; "" when unchanged. */
+    const char *diff;
+    size_t diff_length; /**< The diff's bytes. */
+} tb_ruby_format_file;
+
+/** @brief What tb_ruby_format_tree() found: its files, in order of path. */
+typedef struct tb_ruby_format_report tb_ruby_format_report;
+
+/**
+ * @brief Format every Ruby file of a project's tree, and with options'
+ * write, write each changed file back.
+ *
+ * The files are those tb_ruby_format_selects() selects under root, less
+ * options' exclusions, found without following links, and formatted in
+ * order of path. A root that is a file is formatted alone, whatever its name.
+ * @param root Required: a directory or a file, borrowed for the call.
+ * @param options NULL to check only; borrowed for the call.
+ * @param[out] report Required. Always set to a new report, which the caller
+ * releases with tb_ruby_format_report_destroy(); on failure it holds the
+ * files formatted before it.
+ * @return TB_FS_OK, or the failure reading root or a directory under it. A
+ * file that cannot be read or written back is not a failure of the walk:
+ * its report entry's io says why.
+ * @par Errors The engine's heap's exhaustion ends the process.
+ * @par Threading Thread-safe, on trees no other call changes meanwhile.
+ */
+TB_API tb_fs_result tb_ruby_format_tree(const char *root,
+                                        const tb_ruby_format_tree_options *options,
+                                        tb_ruby_format_report **report);
+
+/**
+ * @brief How many files a report holds.
+ * @param report Required.
+ * @return The count.
+ * @par Threading Thread-safe.
+ */
+TB_API size_t tb_ruby_format_report_count(const tb_ruby_format_report *report);
+
+/**
+ * @brief One file of a report, in order of path.
+ * @param report Required.
+ * @param index Less than tb_ruby_format_report_count().
+ * @return The file, owned by the report.
+ * @par Threading Thread-safe.
+ */
+TB_API const tb_ruby_format_file *tb_ruby_format_report_file(const tb_ruby_format_report *report,
+                                                             size_t index);
+
+/**
+ * @brief Release a report and its files. NULL is accepted.
+ * @param report The report, which the caller does not use again.
+ * @par Threading Externally synchronized with every read of the report.
+ */
+TB_API void tb_ruby_format_report_destroy(tb_ruby_format_report *report);
 
 #endif

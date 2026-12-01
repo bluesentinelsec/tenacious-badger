@@ -488,3 +488,10 @@ rest of the style's forms. A rewrite is kept only where mruby compiles the
 result to the same program, and mruby's own suites pass as the formatter
 writes them; what it cannot rewrite, such as `x rescue y` or `||=`, it
 reports. See [the Ruby formatter](ruby-format.md#one-form-for-each-thing).
+
+`tb_ruby_format_tree()` formats a project's tree, as `go/format` and
+`gofmt -l`, `-d` and `-w` do: each `.rb` file under the root that is not
+hidden or under `out/`, tests included, with whether it is formatted, its
+diagnostics and a unified diff (`tb_ruby_format_diff()`), and each changed
+file written back whole, atomically. See [the Ruby
+formatter](ruby-format.md#a-projects-tree).

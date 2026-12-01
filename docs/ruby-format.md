@@ -39,6 +39,48 @@ tb_ruby_format_destroy(output);
 | `NO_MEMORY` | The parser could not have its memory. | The source, unchanged |
 | `TOO_LARGE` | The source has more lines than the parser counts, 65535. | The source, unchanged |
 
+## A project's tree
+
+`tb_ruby_format_tree()` formats a whole project, as Go's `go/format` and
+`gofmt -l`, `-d` and `-w` do: front ends such as `badger format` list,
+diff or write its files.
+
+```c
+tb_ruby_format_tree_options options = {0};
+options.write = true; /* zero: check only */
+tb_ruby_format_report *report = NULL;
+tb_fs_result walked = tb_ruby_format_tree("Weather-Report", &options, &report);
+for (size_t index = 0; index < tb_ruby_format_report_count(report); index++)
+{
+    const tb_ruby_format_file *file = tb_ruby_format_report_file(report, index);
+    /* file->path, file->changed, file->written, file->diff, file->output */
+}
+tb_ruby_format_report_destroy(report);
+```
+
+- **The files** are the `.rb` files under the root, tests (`*_test.rb`)
+  among them, found without following links and formatted in order of
+  path. `tb_ruby_format_selects()` says which: none that is hidden or under
+  a hidden directory (`.git`, `.badger`), and none under the root's `out/`,
+  where builds and packages go (decisions
+  [0010](decisions/0010-go-shaped-toolchain.md) and
+  [0011](decisions/0011-tool-project-layout.md)). A caller leaves more out
+  with `options.exclude`, paths relative to the root. A root that is a file
+  is formatted alone, whatever its name.
+- **Each file's entry** says whether formatting changes it (it is not
+  formatted, as `gofmt -l` lists), what formatting gave, its diagnostics,
+  and a unified diff to its formatted text. A file that cannot be read, or
+  written back, says why in its entry; only a directory that cannot be
+  read stops the walk.
+- **Writing back** replaces each changed file whole, through
+  `tb_fs_replace_file()`: a reader sees the old file or the new one, never
+  part of either. A file the formatter refuses is not written.
+- **The diff**, `tb_ruby_format_diff()`, is `diff -u`'s: `--- a/path` and
+  `+++ b/path`, then each change in a hunk with three lines of context,
+  found by Myers' algorithm. Past 1024 differences between the texts'
+  common start and end, it writes the lines between as one change, which
+  is correct if not the shortest.
+
 ## What it promises
 
 - **The program does not change.** The formatter compiles the source and
