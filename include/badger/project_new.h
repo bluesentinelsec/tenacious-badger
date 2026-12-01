@@ -1,0 +1,212 @@
+/** @file project_new.h
+ * @brief A new project, planned and written: every value it needs, the
+ * defaults derived from what is given, each checked, and the files of its
+ * fixed layout written at once (decision 0010, `docs/badger-new.md`).
+ *
+ * This is what `badger new` does, as a C API, so that the command line and
+ * the studio's GUI ask the same questions and make the same project. A plan
+ * holds one value for each field. A field the caller set keeps its value;
+ * every other field takes a default, derived afresh each time it is read
+ * from the fields it depends on:
+ *
+ * | Field | Flag | Default |
+ * | --- | --- | --- |
+ * | Name | `--name` | "My Tool", or the name of `--directory` when it is given |
+ * | Type | `--type` | `tool` |
+ * | Version | `--version` | `0.1.0` |
+ * | Description | `--description` | "A command-line tool made with badger." |
+ * | Publisher | `--publisher` | The version-control system's user name, or "Unknown Publisher" |
+ * | License | `--license` | `MIT` |
+ * | Binary | `--binary` | Derived from the name (badger/naming.h) |
+ * | Copyright | `--copyright` | "Copyright <year> <publisher>" |
+ * | Identifier | `--id` | `io.github.<handle>.<binary, lowercase>` |
+ * | Module path | `--module` | `github.com/<handle>/<binary, lowercase>` |
+ * | Directory | `--directory` | `./<binary>` |
+ * | Version control | `--vcs` | `git` when it is available and the directory is not inside a
+ * repository; `none` otherwise |
+ *
+ * The handle is the version-control system's user handle (git's
+ * `github.user`), or else the publisher's name made a handle.
+ *
+ * **What is written** is the fixed layout of a tool: `project.json`, the
+ * manifest, written in full by the data model (decision 0002) with
+ * `"features": ["console"]`; `src/main.rb`, which defines `main(args)`;
+ * `test/main_test.rb`; `README.md`; and the version-control system's ignore
+ * file, which ignores `.badger/` and `out/`.
+ *
+ * **Where.** The directory must not exist, or must be empty. One that holds
+ * only a version-control system's own directory (`.git`) counts as empty: its
+ * repository is reused, and none is made. A directory that holds
+ * `project.json` is already a project. Everything is written into a
+ * temporary directory beside the destination, the repository made there,
+ * and the whole moved into place at the end, so a failure, or an interrupted
+ * run, leaves nothing where the project was to be.
+ *
+ * @par Threading
+ * Externally synchronized: a plan is used by one thread at a time.
+ */
+#ifndef TB_PROJECT_NEW_H
+#define TB_PROJECT_NEW_H
+
+#include "badger/api.h"
+#include "badger/vcs.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+
+/** @brief Bytes enough for any message of a plan. */
+#define TB_PROJECT_MESSAGE_CAPACITY 512
+
+/** @brief The most files a plan writes. */
+#define TB_PROJECT_MOST_FILES 8
+
+/** @brief A value of a new project. The first six are asked for when not given. */
+typedef enum tb_project_field
+{
+    TB_PROJECT_FIELD_NAME,        /**< The display name, free text. */
+    TB_PROJECT_FIELD_TYPE,        /**< The type: `tool`. */
+    TB_PROJECT_FIELD_VERSION,     /**< The starting version, a semantic version. */
+    TB_PROJECT_FIELD_DESCRIPTION, /**< One line about it. */
+    TB_PROJECT_FIELD_PUBLISHER,   /**< Who publishes it. */
+    TB_PROJECT_FIELD_LICENSE,     /**< An SPDX license, or `proprietary`. */
+    TB_PROJECT_FIELD_BINARY,      /**< The program's file name, and the directory's. */
+    TB_PROJECT_FIELD_COPYRIGHT,   /**< Its copyright line. */
+    TB_PROJECT_FIELD_ID,          /**< Its reverse-DNS identifier. */
+    TB_PROJECT_FIELD_MODULE,      /**< Its module path. */
+    TB_PROJECT_FIELD_DIRECTORY,   /**< Where it is made, as given: `./Weather-Report`. */
+    TB_PROJECT_FIELD_VCS,         /**< The version-control system, by backend name. */
+    TB_PROJECT_FIELD_COUNT        /**< The number of fields. */
+} tb_project_field;
+
+/** @brief What a plan needs of its surroundings. Each pointer is borrowed
+ * for the plan's life. */
+typedef struct tb_project_plan_options
+{
+    /** Required: the absolute directory a relative `--directory` is from. */
+    const char *working_directory;
+    /** Required: the version-control backends, `--vcs` names one. */
+    const tb_vcs_registry *vcs;
+    /** The year of the copyright line, as 2026. */
+    int year;
+} tb_project_plan_options;
+
+/** @brief A new project's values. Opaque. */
+typedef struct tb_project_plan tb_project_plan;
+
+/** @brief How writing a plan ended. */
+typedef enum tb_project_write_result
+{
+    TB_PROJECT_WRITE_OK,      /**< Written, and its repository made. */
+    TB_PROJECT_WRITE_INVALID, /**< A value breaks its rule; the message says which. */
+    TB_PROJECT_WRITE_TAKEN,   /**< The directory exists and is not empty, or is a project. */
+    TB_PROJECT_WRITE_FAILED   /**< A file, a directory or the repository could not be made. */
+} tb_project_write_result;
+
+/**
+ * @brief Make a plan with every field at its default.
+ * @param options Required.
+ * @return The plan; never NULL. Release it with tb_project_plan_destroy().
+ */
+TB_API tb_project_plan *tb_project_plan_create(const tb_project_plan_options *options);
+
+/** @brief Release a plan. @param plan A plan, or NULL. */
+TB_API void tb_project_plan_destroy(tb_project_plan *plan);
+
+/**
+ * @brief Give a field a value, checked by its rule.
+ * @param plan Required. @param field Less than TB_PROJECT_FIELD_COUNT.
+ * @param value UTF-8, terminated; required; copied.
+ * @param message Receives why it was refused, as a sentence for a person:
+ * `"1.0" is not a semantic version. Use MAJOR.MINOR.PATCH, such as 1.0.0.`
+ * Required. @param capacity Bytes of `message`.
+ * @return Whether it was kept; when false the field is as it was.
+ */
+TB_API bool tb_project_plan_set(tb_project_plan *plan, tb_project_field field, const char *value,
+                                char *message, size_t capacity);
+
+/**
+ * @brief A field's value: the one given, or its default as derived now.
+ * @param plan Required. @param field Less than TB_PROJECT_FIELD_COUNT.
+ * @return The value; never NULL. It stays valid until a field is set, or
+ * until this field's derived value changes: reading other fields, which
+ * derives them afresh, leaves it as it was.
+ */
+TB_API const char *tb_project_plan_get(tb_project_plan *plan, tb_project_field field);
+
+/** @brief Whether a field was given a value. @param plan Required. @param field Any field. */
+TB_API bool tb_project_plan_given(const tb_project_plan *plan, tb_project_field field);
+
+/**
+ * @brief Check a field's value as it stands, a derived one included: a
+ * binary derived from a name may break its rules.
+ * @param plan Required. @param field Less than TB_PROJECT_FIELD_COUNT.
+ * @param message Receives why, as tb_project_plan_set() writes it; required.
+ * @param capacity Bytes of `message`.
+ * @return Whether it follows its rule.
+ */
+TB_API bool tb_project_plan_check(tb_project_plan *plan, tb_project_field field, char *message,
+                                  size_t capacity);
+
+/**
+ * @brief Check where the project is to be made: that the directory does not
+ * exist, or is empty, or holds only a repository.
+ * @param plan Required. @param message Receives why not; required.
+ * @param capacity Bytes of `message`.
+ * @return Whether the project can be made there.
+ */
+TB_API bool tb_project_plan_check_destination(tb_project_plan *plan, char *message,
+                                              size_t capacity);
+
+/**
+ * @brief Whether the destination holds a repository already, which the
+ * project reuses: a directory that holds only `.git`.
+ * @param plan Required.
+ */
+TB_API bool tb_project_plan_reuses_repository(tb_project_plan *plan);
+
+/**
+ * @brief Whether the plan makes a repository: its version control is not
+ * `none`, and the destination has none to reuse.
+ * @param plan Required.
+ */
+TB_API bool tb_project_plan_makes_repository(tb_project_plan *plan);
+
+/**
+ * @brief The files a plan writes, relative to its directory, in the order
+ * they are written: `project.json`, `src/main.rb` and the rest.
+ * @param plan Required.
+ * @param[out] names Receives up to `capacity` names, each valid until the
+ * plan changes; required. #TB_PROJECT_MOST_FILES is enough.
+ * @param capacity Room in `names`.
+ * @return How many there are.
+ */
+TB_API size_t tb_project_plan_files(tb_project_plan *plan, const char **names, size_t capacity);
+
+/**
+ * @brief Write the project: check every field and the destination, write
+ * the files into a temporary directory beside it, make its repository
+ * there, and move it into place.
+ * @param plan Required.
+ * @param message Receives why it failed; required. @param capacity Bytes of it.
+ * @return How it ended; on any but OK, nothing is left at the destination
+ * that was not there before.
+ */
+TB_API tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *message,
+                                                     size_t capacity);
+
+/** @brief A field's flag: "--name". @param field Less than TB_PROJECT_FIELD_COUNT. */
+TB_API const char *tb_project_field_flag(tb_project_field field);
+
+/** @brief A field's label, for a question: "Name". @param field Less than TB_PROJECT_FIELD_COUNT.
+ */
+TB_API const char *tb_project_field_label(tb_project_field field);
+
+/** @brief Whether a field is asked for when it was not given: the first six.
+ * @param field Less than TB_PROJECT_FIELD_COUNT. */
+TB_API bool tb_project_field_asked(tb_project_field field);
+
+/** @brief The type's description, for a summary: "a command-line program".
+ * @param type A type, as `--type` gives it. @return Never NULL. */
+TB_API const char *tb_project_type_summary(const char *type);
+
+#endif

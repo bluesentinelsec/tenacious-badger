@@ -1,0 +1,14 @@
+/* The host's commands beyond the studio and its demos, each the front end
+ * of a runtime API, registered by tb_host_main(); and tested in
+ * tb_internal_tests. */
+#ifndef TB_HOST_COMMANDS_H
+#define TB_HOST_COMMANDS_H
+
+#include "badger/command.h"
+
+/* `NAME new` and `NAME init`: a new project (badger/project_new.h), as
+ * docs/badger-new.md specifies. The call's context, when not NULL, is the
+ * tb_vcs_registry to use in place of the built-in backends. */
+int tb_host_command_new(const tb_command_call *call);
+
+#endif

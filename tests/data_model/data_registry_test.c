@@ -290,7 +290,7 @@ TB_TEST(data_registry, the_engine_registers_its_formats_and_components)
     TB_TEST_REQUIRE_UINT(tb_data_document_create(registry, "badger-project", &document), ==,
                          TB_DATA_OK);
     TB_TEST_EXPECT_STRING(tb_data_document_format(document), ==, "badger-project");
-    TB_TEST_EXPECT_INT(tb_data_document_file_version(document), ==, 1);
+    TB_TEST_EXPECT_INT(tb_data_document_file_version(document), ==, 2);
     tb_data_document_destroy(document);
     TB_TEST_EXPECT_UINT(tb_data_document_create(registry, "badger-nothing", &document), ==,
                         TB_DATA_NOT_FOUND);

@@ -15,6 +15,7 @@ set(TB_HOST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/host_kit_shapes.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_list.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_main.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host_new.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_rows.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_shell.c"
     CACHE INTERNAL "Host sources")
