@@ -56,7 +56,7 @@ static const char *const display_window_modes[DISPLAY_WINDOW_MODES] = {"windowed
                                                                        "fullscreen"};
 
 /* The panel is laid out at this many units of the viewport's, whatever the
- * design size, as Burrow's menus are at theirs. */
+ * design size, as the host's screens are at theirs. */
 #define DISPLAY_PANEL_WIDTH 960.0f
 #define DISPLAY_PANEL_HEIGHT 540.0f
 #define DISPLAY_PANEL_MARGIN 12.0f

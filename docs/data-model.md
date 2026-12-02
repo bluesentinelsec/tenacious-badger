@@ -344,13 +344,13 @@ settings; and what each platform's export needs. `badger new` writes one
   "format": "badger-project",
   "version": 2,
   "type": "app",
-  "name": "Burrow",
-  "binary": "burrow",
+  "name": "Weather Report",
+  "binary": "Weather-Report",
   "project_version": "0.1.0",
   "copyright": "Copyright 2026 bluesentinelsec",
   "license": "Apache-2.0",
-  "id": "io.github.bluesentinelsec.burrow",
-  "icon": "/Game/Icons/burrow.png",
+  "id": "io.github.bluesentinelsec.weather-report",
+  "icon": "/Game/Icons/weather-report.png",
   "startup": {"scene": "/Game/Scenes/title.scene.json"},
   ...
 }
@@ -359,7 +359,7 @@ settings; and what each platform's export needs. `badger new` writes one
 (Every key is written in a real file; this one is cut short.)
 
 **The version.** `project_version` is the project's own semantic version,
-which a tool or a package is known by. The engine's and Burrow's releases
+which a tool or a package is known by. The engine's and badger's releases
 take theirs from the root `VERSION` file, as every other version of a
 release does (see [releasing](releasing.md)). The
 player's own settings are the player's file's, layered over the project's
@@ -413,10 +413,10 @@ sets its own.
 
 ```c
 tb_project *project = NULL;
-tb_project_options options = {.stage = TB_DATA_STAGE_RUN, .development = BURROW_DEVELOPER};
-if (tb_project_load(registry, "C:/Games/Burrow", &options, &project, diagnostics) != TB_PROJECT_OK)
+tb_project_options options = {.stage = TB_DATA_STAGE_RUN, .development = true};
+if (tb_project_load(registry, "C:/Games/Weather-Report", &options, &project, diagnostics) != TB_PROJECT_OK)
 {
-    /* C:/Games/Burrow/project.json:1:1: error: $.name: missing required value */
+    /* C:/Games/Weather-Report/project.json:1:1: error: $.name: missing required value */
 }
 tb_project_mount(project, vfs, package_key, diagnostics);   /* Content at Game, or the packages */
 tb_project_apply_settings(project, settings, diagnostics); /* under the player's file */
@@ -439,12 +439,6 @@ file does; the player's choices and the command line stay over them.
 
 **Exports.** `badger-data project --stage export DIRECTORY` loads a project,
 mounts its content, and checks it and every scene it reaches for export.
-`tools/package_desktop.py` runs it on Burrow's project before it packages,
-and refuses an export whose project file's `id` or `publisher` is not the
-build's. `resources/burrow/project.json` is Burrow's; it is checked in CI
-(`data_tool.burrow_is_ready_to_export`), and is not yet what Burrow boots
-from: its room is still made in C, and its scene, `Content/Scenes/room.scene.json`,
-describes it with `behavior` components the game module will register.
 `demo/project.json` is the studio's, for when it hosts data scenes.
 
 ### Keys of the project
@@ -465,8 +459,8 @@ A game or an application: its identity, start-up, content and exports.
 | `publisher` | string | `"bluesentinelsec"` | to export | Who publishes it, in exports' metadata. |
 | `copyright` | string | `""` | to export | Its copyright line, in exports' metadata. |
 | `license` | string | `""` |  | Its license: an SPDX identifier or expression, such as MIT, or proprietary. |
-| `id` | string | `""` | to run | A reverse-DNS name, unique to it: io.github.bluesentinelsec.burrow. |
-| `module` | string | `""` |  | Its module path, for sharing and fetching, all lowercase: github.com/bluesentinelsec/burrow. |
+| `id` | string | `""` | to run | A reverse-DNS name, unique to it: io.github.bluesentinelsec.weather-report. |
+| `module` | string | `""` |  | Its module path, for sharing and fetching, all lowercase: github.com/bluesentinelsec/weather-report. |
 | `homepage` | string | `""` |  | Its web page, beginning https://. |
 | `icon` | resource | `""` | to export | Its icon, a square PNG of at least 512 pixels, from which every platform's are made. |
 | `features` | list of string | `[]` |  | The runtime's features it is granted, by name, such as console (decision 0009). |
@@ -1364,13 +1358,13 @@ stack with it, under the fade.
 | `scene_graph` | A scene's actors in order, by path, with tags, components and `enabled`; an instance placed with its overrides; overrides of nothing; a base extended; cycles and missing scenes; actors removed and their handles stale; the stack and its overlays; a flow on events and timeouts |
 | `scene_run` | Behaviors attached and entered top down, ready children first, updated and late-updated in order and only while enabled, left and detached in reverse; actors enabled and disabled, scenes paused and resumed; input events stopping where they are consumed, top scene first; refused components; removals and spawns from hooks that wait for the walk; spawning prefabs, and the IDs and scenes refused; the stack starting its scenes and pausing what an overlay covers |
 | `script_scene` | A scene's script components run as instances of their classes, with their checked properties, in the lifecycle's order; an instance that cannot be made and a hook that raises logged with their actor, and the rest run on |
-| `data_tool.*` | `badger-data` checks a scene, finds the tree's example and Burrow's files in their full form, reports every error of a damaged one and where, finds Burrow ready to export, refuses a relative project directory, and writes the schemas |
+| `data_tool.*` | `badger-data` checks a scene, finds the tree's example in its full form, reports every error of a damaged one and where, refuses a relative project directory, and writes the schemas |
 
 ## Not done yet
 
-- **Booting from the project file**: Burrow and the demo host have their
-  project files, and the boot path reads them, but both still start as
-  before; each moves onto `tb_project_load()` with its data scenes.
+- **Booting from the project file**: the demo host has its project file,
+  and the boot path reads it, but the host still starts as before; it moves
+  onto `tb_project_load()` with its data scenes.
 - **A game's own schemas**: `badger-data` knows the engine's types; a game
   exports its own registry's with `tb_data_write_schema()`, and a
   `--export-schema` option of its executable is to come.

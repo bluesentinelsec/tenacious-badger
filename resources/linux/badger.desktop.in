@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Badger
+GenericName=Game Development Studio
+Comment=The Tenacious Badger studio: the engine's demos, and the toolchain behind badger new, run and test
+Exec=badger
+Icon=@TB_APP_ID@
+Terminal=false
+Categories=Development;IDE;
+Keywords=game;engine;studio;
+StartupNotify=false
+X-AppVersion=@PROJECT_VERSION@
+X-Publisher=@TB_PUBLISHER@

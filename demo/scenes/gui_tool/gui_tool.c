@@ -128,7 +128,7 @@ static void tool_build_menus(tool_scene *scene, tb_widget parent)
     tool_add(file, (tb_menu_item_desc){.kind = TB_MENU_ITEM_SEPARATOR}, NULL, scene);
     tool_add(file, (tb_menu_item_desc){.label = "&Quit", .accelerator = "Alt+F4"}, tool_on_quit,
              scene);
-    tool_add(recent, (tb_menu_item_desc){.label = "&1 burrow.level"}, tool_on_command, scene);
+    tool_add(recent, (tb_menu_item_desc){.label = "&1 cavern.level"}, tool_on_command, scene);
     tool_add(recent, (tb_menu_item_desc){.label = "&2 warren.level"}, tool_on_command, scene);
     tool_add(
         view,
@@ -184,7 +184,7 @@ static tb_widget tool_build_outliner(tool_scene *scene, tb_widget parent)
     char name[TOOL_NAME_CAPACITY] = {0};
 
     (void)tb_treeview_add_column(tree, &(tb_treeview_column_desc){.heading = "Type", .width = 110});
-    const tb_tree_item world = tool_item(tree, TB_TREE_ROOT, "Burrow", "Level", true);
+    const tb_tree_item world = tool_item(tree, TB_TREE_ROOT, "Cavern", "Level", true);
     const tb_tree_item lights = tool_item(tree, world, "Lights", "Group", true);
     (void)tool_item(tree, lights, "Sun", "Directional", false);
     (void)tool_item(tree, lights, "Lantern", "Point", false);

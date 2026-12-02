@@ -5,6 +5,7 @@
 #define TB_HOST_COMMANDS_H
 
 #include "badger/command.h"
+#include "badger/host.h"
 
 /* `NAME new` and `NAME init`: a new project (badger/project_new.h), as
  * docs/badger-new.md specifies. The call's context, when not NULL, is the
@@ -31,5 +32,13 @@ int tb_host_command_doc(const tb_command_call *call);
  * docs/badger-format.md specifies; 0 when every file is formatted, or was,
  * with nothing reported, and 1 otherwise. */
 int tb_host_command_format(const tb_command_call *call);
+
+/* Build the host's screens from its content, without a window, as
+ * `NAME selftest` does: its content directory found beside the executable or
+ * in a macOS bundle's Resources, and in a developer build the source
+ * content over it. Says so on standard output; returns EXIT_SUCCESS, or
+ * EXIT_FAILURE with why on standard error. Only `options`'s name, settings,
+ * engine, entries, categories and content are read. */
+int tb_host_check_content(const tb_host_options *options);
 
 #endif

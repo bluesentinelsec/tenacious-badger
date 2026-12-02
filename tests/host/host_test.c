@@ -19,9 +19,6 @@
 #ifndef TB_HOST_TEST_CONTENT
 #define TB_HOST_TEST_CONTENT "resources/host"
 #endif
-#ifndef TB_HOST_TEST_OPTIONS
-#define TB_HOST_TEST_OPTIONS "resources/burrow"
-#endif
 
 /* What the probe scene was told, and what its context gave it. */
 typedef struct probe_record
@@ -149,7 +146,7 @@ static const tb_host_entry probe_entries[] = {
 
 static const char *const probe_categories[] = {"Tests"};
 
-static const char *const probe_source_content[] = {TB_HOST_TEST_OPTIONS, TB_HOST_TEST_CONTENT};
+static const char *const probe_source_content[] = {TB_HOST_TEST_CONTENT};
 
 /* The settings a run reads, on the null renderer, for some frames. */
 typedef struct host_case

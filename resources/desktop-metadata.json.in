@@ -1,6 +1,6 @@
 {
   "project": "Tenacious Badger",
-  "application": "Burrow",
+  "application": "badger",
   "identifier": "@TB_APP_ID@",
   "version": "@PROJECT_VERSION@",
   "publisher": "@TB_PUBLISHER@",

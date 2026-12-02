@@ -7,27 +7,53 @@ Push the annotated tag using the repository's SSH remote. The release workflow
 checks the version, reruns all CI and sanitizers on the tag, verifies all nine
 exports, and publishes them with release notes and `SHA256SUMS`.
 
-CI produces Windows x86_64 ZIP, macOS Apple silicon ZIP containing `Burrow.app`,
-and Linux x86_64 tar.gz exports. It also publishes six SDK archives: Debug and
-Release for each desktop platform, with dynamic/static libraries, headers, and
-relocatable CMake metadata. Debug SDKs include available symbols. See
-[library consumption](consuming.md) for integration details. Each archive has native product metadata and
-icons, its engine library, license/notice, launch instructions, and build metadata.
-The Windows runtime is statically linked; macOS uses a bundled Frameworks
-directory; Linux uses `$ORIGIN/lib`. The shader libraries the build writes
-(`bin/Shaders/d3d12.tbsl` on Windows) travel in `Shaders/` beside the
-executable, or in `Burrow.app/Contents/Resources/Shaders` on macOS, where
-Burrow finds them: a Release build compiles no shaders at run time
-(`shaders.runtime_compile` is off), so it draws only with what they hold.
-Burrow's content, the menus' [layout files](gui.md#layout-files) and their
-theme (`bin/Content`), travels the same way, in `Content/` beside the
-executable or in `Burrow.app/Contents/Resources/Content`. The export's
-check requires each shader library and each file of the content to match
-the build's, and `burrow check` builds the menus from the export's own
-content. Exports contain no third-party packages,
-SDKs, tests, or sanitizer runtimes. macOS minimum deployment is 13; Linux records
-the build's libc baseline. See [release notes](release-notes.md) for current scope
-and signing limitations.
+CI produces Windows x86_64 ZIP, macOS Apple silicon ZIP containing `Badger.app`,
+and Linux x86_64 tar.gz exports of `badger`, the studio and toolchain
+([decision 0008](decisions/0008-badger-is-the-studio.md)). It also publishes six
+SDK archives: Debug and Release for each desktop platform, with dynamic/static
+libraries, headers, and relocatable CMake metadata. Debug SDKs include available
+symbols. See [library consumption](consuming.md) for integration details. Each
+archive has native product metadata and icons, its engine library,
+license/notice, launch instructions, and build metadata:
+
+- **Windows:** `badger.exe` and `badger.dll`, with version resources (product
+  Tenacious Badger, file description Tenacious Badger Studio) and the icon. The
+  C runtime is statically linked.
+- **macOS:** `Badger.app`, with `Contents/MacOS/badger`, the engine library in
+  `Contents/Frameworks`, the icon and badger's files in `Contents/Resources`,
+  and an `Info.plist` naming the executable, the identifier
+  `io.github.bluesentinelsec.badger`, the version, the copyright and the
+  minimum system.
+- **Linux:** `badger` and `lib/`, found through `$ORIGIN/lib`, with a desktop
+  entry, AppStream metadata and icons under `share/`.
+
+**One executable, a GUI and a command line.** `badger` opens the studio when
+it is given no command, and runs a command when it is given one (`badger new`,
+`badger run`, `badger test`). It is therefore one plain executable in the build
+tree on every platform, run from a terminal as any toolchain is, its engine
+library in `bin/lib` on macOS and Linux and beside it on Windows. The macOS
+export assembles `Badger.app` around that executable instead of building the
+bundle in the tree: opened from the Finder, the bundle starts the studio, and
+from a terminal `Badger.app/Contents/MacOS/badger` takes every command. Its
+run path names `@executable_path/../Frameworks` first, the bundle's library,
+then `@executable_path/lib`, the build tree's. badger finds its files beside
+itself, or in `../Resources` when it runs in a bundle.
+
+**badger's files.** The shader libraries the build writes (`bin/Shaders`,
+`d3d12.tbsl` and the rest) travel in `Shaders/`, and badger's content
+(`bin/Demo`: the studio's [layout files](gui.md#layout-files) and theme, each
+demo's files, and the cards) in `Demo/`, beside the executable or in
+`Badger.app/Contents/Resources`. A Release build compiles no shaders at run
+time (`shaders.runtime_compile` is off), so it draws only with what the
+libraries hold. The export's check requires each shader library and each file
+of the content to match the build's, and `badger selftest` builds the home,
+pause and options screens from the export's own content. CI then plays the
+extracted Windows export on OpenGL, Vulkan and Direct3D, and the Linux export
+on EGL, GLX and Vulkan, switching the graphics device while a demo is paused
+(`--switch-renderer-on-pause`, [renderer](rhi.md)). Exports contain no
+third-party packages, SDKs, tests, or sanitizer runtimes. macOS minimum
+deployment is 13; Linux records the build's libc baseline. See
+[release notes](release-notes.md) for current scope and signing limitations.
 
 To generate and verify an export locally with Python 3.12+ already installed:
 
@@ -38,7 +64,7 @@ ctest --preset release
 python3 tools/package_desktop.py --build build/release --output dist
 ```
 
-The script stages the native files, validates metadata, launches the demo, creates
+The script stages the native files, validates metadata, runs `badger selftest`, creates
 an archive, extracts it to a separate directory, and repeats validation and launch
 without development library-path overrides. Windows also checks PE imports for
 unwanted runtime dependencies; macOS verifies the bundle's ad-hoc signature.
@@ -67,12 +93,12 @@ users/machines create their own identities; ephemeral CI runners create their ow
 per-job identities.
 
 CMake invokes the script after linking each project-owned EXE, DLL, or module
-library. This includes the game, engine, tests, sanitizer binaries, and the two
+library. This includes badger, the engine, tests, sanitizer binaries, and the two
 external consumer test programs. Static archives, import libraries, headers, PDBs,
 and toolchain-owned binaries are not signed. Signing failures stop the build.
 
 The script writes public `self-signing.cer`, `signing.json`, and a thumbprint file
-under `build/<configuration>/signing` (or the chosen binary directory). Game and
+under `build/<configuration>/signing` (or the chosen binary directory). badger and
 SDK archives include the public certificate and signing metadata. Packaging checks
 signatures again after staging and extraction, accepting an untrusted chain only
 when the embedded signer matches the explicitly supplied certificate. Unsigned,
@@ -104,7 +130,7 @@ it directly:
 
 ```powershell
 powershell -NoProfile -File scripts/windows/Sign-Binary.ps1 `
-  -FilePath build/vs/bin/burrow.exe
+  -FilePath build/vs/bin/badger.exe
 ```
 
 Self-signing is our ad-hoc distribution policy; it does not establish external

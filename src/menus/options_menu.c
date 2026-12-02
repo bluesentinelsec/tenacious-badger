@@ -61,7 +61,7 @@ static tb_rhi_backend tb_options_next_backend(const tb_options_menu *menu)
         return TB_RHI_BACKEND_NULL;
     }
     /* coverage-off: switching needs a renderer that presents, which the engine's headless
-     * tests have not; badger's and Burrow's tests switch in a window */
+     * tests have not; badger's tests switch in a window */
     tb_rhi_device_info_of(tb_renderer_device(menu->desc.renderer), &info);
     if (info.backend == TB_RHI_BACKEND_NULL)
     {
@@ -98,7 +98,7 @@ static void tb_options_show_switch(const tb_options_menu *menu)
         return;
     }
     /* coverage-off: switching needs a renderer that presents, which the engine's headless
-     * tests have not; badger's and Burrow's tests switch in a window */
+     * tests have not; badger's tests switch in a window */
     (void)tb_fmt_buffer(text, sizeof(text), "Switch to %s", tb_rhi_backend_name(next));
     if (!tb_text_equal(tb_widget_text(button), tb_text_from_cstr(text)))
     {
@@ -120,7 +120,7 @@ bool tb_options_menu_switch_renderer(tb_options_menu *menu)
         return false;
     }
     /* coverage-off: switching needs a renderer that presents, which the engine's headless
-     * tests have not; badger's and Burrow's tests switch in a window */
+     * tests have not; badger's tests switch in a window */
     if (tb_renderer_switch_device(menu->desc.renderer, &options, menu->desc.shader_files, &error) !=
         TB_RHI_OK)
     {

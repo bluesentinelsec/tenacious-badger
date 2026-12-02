@@ -1,6 +1,6 @@
-Development release of Tenacious Badger, a dependency-free C17 engine
-foundation and its Burrow showcase executable. This project is under construction:
-the demo prints `2 + 3 = 5` and exits; there is no renderer or playable game yet.
+Development release of Tenacious Badger, a dependency-free C17 game runtime,
+as shared and static libraries, and `badger`, its studio and toolchain. This
+project is under construction.
 
 Windows builds now automatically create/reuse a local signing identity and sign
 project-owned executables and DLLs after linking. An existing certificate can be
@@ -243,7 +243,7 @@ Included foundations:
 
 - `badger` dynamic library and `badger_static` static library with the same
   documented, overflow-checked C17 module API.
-- Separate `burrow` consumer and an in-house test harness.
+- `badger`, the studio and toolchain, a separate consumer, and an in-house test harness.
 - `tb_bench`, an in-house benchmark of the foundation modules, run at a small
   size by the tests on every platform.
 - A monotonic clock in nanoseconds, native on Windows, Linux, and macOS.
@@ -254,15 +254,16 @@ Included foundations:
 
 Downloads:
 
-- **Windows x86_64:** extract the ZIP and run `burrow.exe` in a terminal.
+- **Windows x86_64:** extract the ZIP and run `badger.exe` for the studio, or in a
+  terminal with a command (`badger.exe help`).
   Windows 10 or newer; the standard C runtime is statically linked. The executable
   is Authenticode-signed with a self-created local code-signing certificate.
   The public certificate and signing metadata are included; no public trust is implied.
-- **macOS Apple silicon:** extract the ZIP and run
-  `Burrow.app/Contents/MacOS/burrow` in Terminal to see the output. Requires macOS
+- **macOS Apple silicon:** extract the ZIP and open `Badger.app`, or run
+  `Badger.app/Contents/MacOS/badger` in Terminal with a command. Requires macOS
   13 or newer. The app is ad-hoc signed, without Developer ID signing or Apple
   notarization; macOS may require explicit approval for a downloaded app.
-- **Linux x86_64:** extract the tarball and run `./burrow`. Built on Ubuntu 26.04;
+- **Linux x86_64:** extract the tarball and run `./badger`. Built on Ubuntu 26.04;
   the archive's `BUILD-INFO.json` records the libc baseline. Desktop entry,
   AppStream metadata, and icons are included for optional desktop integration.
 
@@ -392,7 +393,7 @@ A game or an application boots from its project with `badger/project.h`:
 `project.json` loaded from its directory, its content mounted, its defaults
 of settings put under the player's by build, and the scene it starts in.
 `badger-data project --stage export` checks a project and every scene it
-reaches, as the desktop export now does for Burrow's before it packages.
+reaches.
 
 Scenes run with `badger/scene.h`: a scene file made into one tree of actors
 in order, the scenes it places as prefabs put under their actors with their
@@ -582,6 +583,26 @@ file (decision 0017). `badger help COMMAND` writes the same text. A wrong
 command line ends with where to learn more, `Run 'badger new --help' for
 more.`, and the examples in a command's help keep their lines. See [the
 badger command line](badger.md#help) and [command lines](command-line.md).
+
+The desktop exports are now of `badger`, the studio and toolchain, in place
+of Burrow: `badger.exe` with its version resources and icon on Windows;
+`Badger.app` on macOS, assembled around the build's executable, so that
+`Badger.app/Contents/MacOS/badger` takes every command from a terminal; and
+a desktop entry and AppStream metadata on Linux. The application identifier
+is `io.github.bluesentinelsec.badger`. `badger selftest` checks that badger is
+whole: its runtime loads, and its screens build from its content. What
+Burrow had that any game needs is the runtime's: the world grid texture
+(`tb_image_fill_world_grid()`), a first-person controller
+(`badger/first_person.h`), and `tb_renderer_check_device()`, which proves
+that a switch, a recreation, a stage or a recovery of the graphics device
+keeps the frame, and which badger runs at a demo's first pause with
+`--switch-renderer-on-pause` and its kin. See [releasing](releasing.md).
+
+Burrow, the graybox first-person shooter that was the engine's showcase game,
+is retired ([decision 0016](decisions/0016-retire-burrow.md)): its executable,
+its game library, its content and its demo in the studio are gone, and with
+them `TB_BUILD_BURROW`. The project's outputs are `badger` and the runtime. A
+first-person demo written in Ruby is to take its place (#552).
 
 Logging follows Python's `logging` (decision 0020). `tb_log_get("app.net")`
 gives a named logger in a hierarchy, and `tb_log_info(log, "loaded %s",

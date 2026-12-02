@@ -183,13 +183,26 @@ run on a clock of its own, which tests use to count ticks and frames exactly.
 `developer.frame_count` stops the loop after that many frames, the escape
 hatch for running a game for a fixed number of frames in tests and CI.
 
-## Burrow
+## A first-person controller
 
-`burrow` opens a window as the display settings say and runs the loop: the
-player flies at its ticks, and each frame draws the room between them
-([Burrow](burrow.md#how-it-is-made)). `burrow --headless` runs without a window,
-and `burrow --headless --frames=30` runs thirty frames and exits. `burrow check` prints a line that proves the game starts against its
-engine, which the packaged exports run.
+`badger/first_person.h` is a camera that flies (noclip), as Unreal's spectator
+pawn does, for a first-person game or a tool's viewport. The mouse turns it at
+once, as each event comes; a tick's intent (move, rise, sprint, and a stick's
+look) moves it at the loop's fixed ticks; and each frame draws its eye between
+the last two ticks, at the loop's `alpha`. `tb_first_person_event()` asks the
+game to capture the mouse on a click and to free it on Escape, which then does
+not quit. Its look follows `controls.mouse.sensitivity` and
+`controls.mouse.invert_y`, read at each event, and
+`tb_first_person_vertical_fov()` turns `graphics.field_of_view`, horizontal
+degrees at 16:9, into the camera's vertical field of view.
+
+## The studio
+
+`badger` opens a window as the display settings say and runs the loop: the
+scene a demo plays ticks at its fixed rate, and each frame draws it between
+them ([the studio](demo.md)). `badger --frames=30` runs thirty frames and
+exits, and `badger selftest` checks, without a window, that badger starts
+against its runtime, which the packaged exports run.
 
 ## Known gaps
 

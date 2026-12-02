@@ -4,6 +4,7 @@
  * draws the scene or the home screen, the shell, and the fade over all. */
 #include "badger/host.h"
 
+#include "host_commands.h"
 #include "host_context.h"
 #include "host_director.h"
 #include "host_input.h"
@@ -13,6 +14,7 @@
 #include "badger/bitmap.h"
 #include "badger/canvas.h"
 #include "badger/cli.h"
+#include "badger/file.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/game_loop.h"
@@ -28,12 +30,18 @@
 #include "badger/viewport.h"
 #include "badger/window.h"
 
+#include <inttypes.h>
 #include <limits.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 /* Bytes of a directory the host finds its files in. */
 #define TB_HOST_PATH_CAPACITY 4096
+
+/* Where a macOS application bundle keeps its resources, from its
+ * executable's directory, Contents/MacOS. */
+#define TB_HOST_BUNDLE_RESOURCES "../Resources"
 
 /* Where each entry's files are in the host's content directory:
  * Demos/<name>. */
@@ -109,6 +117,7 @@ typedef struct tb_host
     size_t navigation_count;
     size_t navigation_next;
     tb_host_fixed_clock fixed_clock;
+    bool pause_checked; /* The device check of options->pause_check was made. */
     int status;
 } tb_host;
 
@@ -479,7 +488,9 @@ static void tb_host_recover(tb_host *host)
     tb_game_loop_quit(host->loop);
 }
 
-static void tb_host_draw(tb_host *host, const tb_host_frame *frame)
+/* Draw the frame: the scene or the home screen, the shell, and the fade.
+ * Returns whether it was drawn. */
+static bool tb_host_draw(tb_host *host, const tb_host_frame *frame)
 {
     const bool scene = tb_host_director_scene_shown(host->director);
     const tb_vec4 clear = scene ? tb_host_context_clear(host->context) : tb_host_home_clear;
@@ -491,7 +502,7 @@ static void tb_host_draw(tb_host *host, const tb_host_frame *frame)
         {
             tb_host_recover(host);
         }
-        return;
+        return false;
     }
     tb_host_director_draw(host->director, frame);
     tb_host_shell_draw(host->shell, host->renderer);
@@ -499,6 +510,128 @@ static void tb_host_draw(tb_host *host, const tb_host_frame *frame)
     if (tb_renderer_end_frame(host->renderer) == TB_RHI_DEVICE_LOST)
     {
         tb_host_recover(host);
+        return false;
+    }
+    return true;
+}
+
+/* ---------------------------------------------------------------------------
+ * The check of the device at the first pause.
+ * ------------------------------------------------------------------------- */
+
+/* What a frame of the check draws: the host's frame, as it was. */
+typedef struct tb_host_check_frame
+{
+    tb_host *host;
+    const tb_host_frame *frame;
+} tb_host_check_frame;
+
+static bool tb_host_draw_for_check(void *user)
+{
+    const tb_host_check_frame *const drawn = user;
+
+    return tb_host_draw(drawn->host, drawn->frame);
+}
+
+/* Whether this frame makes the check: the first that shows the pause menu
+ * once nothing fades. */
+static bool tb_host_check_due(const tb_host *host)
+{
+    return host->options->pause_check.enabled && !host->pause_checked &&
+           tb_host_shell_screen(host->shell) == TB_HOST_SCREEN_PAUSE &&
+           tb_host_director_settled(host->director);
+}
+
+/* What the check did, for its line of output. */
+static const char *tb_host_check_name(tb_renderer_device_change change)
+{
+    switch (change)
+    {
+    case TB_RENDERER_DEVICE_RECREATE:
+        return "recreated the graphics device";
+    case TB_RENDERER_DEVICE_SWITCH:
+        return "switched the graphics device and back";
+    case TB_RENDERER_DEVICE_STAGE:
+        return "staged the scene's resources on a second device";
+    case TB_RENDERER_DEVICE_LOSE:
+        return "lost the graphics device and recovered it";
+    }
+    /* coverage-off: every change is one of the above */
+    return "changed the graphics device";
+    /* coverage-on */
+}
+
+static void tb_host_check_failed(tb_host *host, const char *why)
+{
+    (void)tb_fmt_print_error("%s: the paused device check failed: %s\n", host->options->name, why);
+    host->status = EXIT_FAILURE;
+    tb_game_loop_quit(host->loop);
+}
+
+/* Make the check, and say what it found. */
+static void tb_host_check_paused(tb_host *host, const tb_host_frame *frame)
+{
+    const tb_host_pause_check *const asked = &host->options->pause_check;
+    tb_host_check_frame drawn = {host, frame};
+    tb_rhi_device *const device = tb_renderer_device(host->renderer);
+    tb_renderer_device_check check = {.change = asked->change,
+                                      .shaders = host->shader_files,
+                                      .draw = tb_host_draw_for_check,
+                                      .user = &drawn};
+    tb_renderer_device_report report = {0};
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const char *const name = host->options->name;
+
+    host->pause_checked = true;
+    check.device.adapter =
+        host->options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE;
+    tb_engine_settings_device_options(host->engine, &check.device);
+    if (asked->change == TB_RENDERER_DEVICE_SWITCH)
+    {
+        const tb_setting *const choice = host->engine->graphics.renderer;
+        const size_t index =
+            asked->renderer != NULL ? tb_setting_find_choice(choice, asked->renderer) : SIZE_MAX;
+        if (index >= tb_setting_choice_count(choice))
+        {
+            tb_host_check_failed(host, "no such renderer to switch to");
+            return;
+        }
+        check.device.backend = (tb_rhi_backend)index;
+    }
+    const tb_rhi_result result = tb_renderer_check_device(host->renderer, &check, &report, &error);
+    /* A scene that holds the device, or objects of its own on it, follows a
+     * new one, as it does after the options switch it. It is told once the
+     * check is over, so that it makes its objects again on the device it
+     * keeps, not on a switch's destination; while the check draws, it draws
+     * through the renderer alone. */
+    if (tb_renderer_device(host->renderer) != device)
+    {
+        tb_host_director_settings_changed(host->director, TB_HOST_CHANGE_RENDERER);
+    }
+    if (result != TB_RHI_OK)
+    {
+        tb_host_check_failed(host, error.message);
+        return;
+    }
+    if (asked->change == TB_RENDERER_DEVICE_SWITCH)
+    {
+        (void)tb_fmt_print(
+            "%s: drew the paused scene with %s%s, frame %016" PRIx64
+            ", %zu of %zu pixels differ by over 4, total channel error %" PRIu64 "\n",
+            name, asked->renderer, report.switched_software ? " on a software rasterizer" : "",
+            report.switched, report.switched_changed, report.pixels, report.switched_error);
+    }
+    (void)tb_fmt_print("%s: %s; paused frame %016" PRIx64 " -> %016" PRIx64 "\n", name,
+                       tb_host_check_name(asked->change), report.before, report.after);
+    if (report.tolerant)
+    {
+        (void)tb_fmt_print("%s: restored software OpenGL, %zu of %zu pixels differ by over 4, "
+                           "total channel error %" PRIu64 "\n",
+                           name, report.changed, report.pixels, report.error);
+    }
+    if (!report.matches)
+    {
+        tb_host_check_failed(host, "the frame after the change differs from the frame before");
     }
 }
 
@@ -604,14 +737,21 @@ static void tb_host_on_frame(void *user, const tb_game_time *time)
     }
     tb_host_follow_audio(host, time);
     tb_host_context_collect(host->context);
-    if (tb_host_capturing(host, time))
+    if (tb_host_check_due(host))
     {
-        tb_renderer_capture_next_frame(host->renderer);
+        tb_host_check_paused(host, &frame);
     }
-    tb_host_draw(host, &frame);
-    if (tb_host_capturing(host, time))
+    else
     {
-        tb_host_save_capture(host);
+        if (tb_host_capturing(host, time))
+        {
+            tb_renderer_capture_next_frame(host->renderer);
+        }
+        (void)tb_host_draw(host, &frame);
+        if (tb_host_capturing(host, time))
+        {
+            tb_host_save_capture(host);
+        }
     }
     /* The next frame is a tick later. */
     host->fixed_clock.now += host->fixed_clock.step;
@@ -641,15 +781,38 @@ static bool tb_host_beside(const char *relative, char path[TB_HOST_PATH_CAPACITY
                              TB_HOST_PATH_CAPACITY, &required) == TB_PATH_OK;
 }
 
-/* The host's content: beside the executable, in its content directory; in
- * a developer build, the source tree's over it, where an author edits it as
- * it runs. */
+/* A directory of the host's files: beside the executable, or in a macOS
+ * application bundle's Resources when it is there. False when neither can
+ * be named; `path` then holds the first. */
+static bool tb_host_files(const char *relative, char path[TB_HOST_PATH_CAPACITY])
+{
+    char resources[TB_HOST_PATH_CAPACITY] = {0};
+    char bundled[TB_HOST_PATH_CAPACITY] = {0};
+    tb_fs_info info = {0};
+
+    if (!tb_host_beside(relative, path))
+    {
+        return false;
+    }
+    (void)tb_fmt_buffer(resources, sizeof(resources), "%s/%s", TB_HOST_BUNDLE_RESOURCES, relative);
+    if (tb_host_beside(resources, bundled) &&
+        tb_fs_query((tb_path_view){bundled, tb_str_length(bundled)}, &info) == TB_FS_OK &&
+        info.kind == TB_FS_DIRECTORY)
+    {
+        (void)tb_fmt_buffer(path, TB_HOST_PATH_CAPACITY, "%s", bundled);
+    }
+    return true;
+}
+
+/* The host's content: beside the executable, in its content directory, or
+ * in a macOS bundle's Resources; in a developer build, the source tree's
+ * over it, where an author edits it as it runs. */
 static tb_vfs *tb_host_content(const tb_host_options *options)
 {
     tb_vfs *const vfs = tb_vfs_create(NULL);
     char directory[TB_HOST_PATH_CAPACITY] = {0};
 
-    if (tb_host_beside(options->content_directory, directory))
+    if (tb_host_files(options->content_directory, directory))
     {
         (void)tb_vfs_mount_directory(vfs, "", 0, directory, 0);
     }
@@ -666,15 +829,15 @@ static tb_vfs *tb_host_content(const tb_host_options *options)
 }
 
 /* Where the renderer finds the shader libraries the build writes, beside
- * the executable; and the user's shader cache, while shaders may be
- * compiled at run time. */
+ * the executable or in a macOS bundle's Resources; and the user's shader
+ * cache, while shaders may be compiled at run time. */
 static void tb_host_shader_files(tb_host *host)
 {
     char directory[TB_HOST_PATH_CAPACITY] = {0};
     char cache[TB_HOST_PATH_CAPACITY] = {0};
 
     host->shader_files = tb_vfs_create(NULL);
-    if (tb_host_beside(".", directory))
+    if (tb_host_files(".", directory))
     {
         (void)tb_vfs_mount_directory(host->shader_files, "", 0, directory, 0);
     }
@@ -741,6 +904,13 @@ static int tb_host_open_renderer(tb_host *host)
     options.device.adapter =
         host->options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE;
     options.device.validation = host->options->validation;
+    /* Both sides of a switch the pause check makes draw the same tier,
+     * including when one driver rasterizes on the CPU. */
+    if (host->options->pause_check.enabled &&
+        host->options->pause_check.change == TB_RENDERER_DEVICE_SWITCH)
+    {
+        options.profile = TB_RENDERER_PROFILE_FULL;
+    }
     options.vsync = tb_setting_choice(host->engine->display.vsync) != 0;
     options.anisotropy = tb_engine_settings_anisotropy(host->engine);
     options.shader_vfs = host->shader_files;
@@ -856,7 +1026,7 @@ static void tb_host_open_scenes(tb_host *host)
     char files[TB_HOST_PATH_CAPACITY] = {0};
     (void)tb_fmt_buffer(files, sizeof(files), "%s/%s", host->options->content_directory,
                         TB_HOST_FILES_DIRECTORY);
-    (void)tb_host_beside(files, host->files_directory);
+    (void)tb_host_files(files, host->files_directory);
     const tb_host_context_desc context = {.name = host->options->name,
                                           .renderer = host->renderer,
                                           .system = host->system,
@@ -981,5 +1151,43 @@ int tb_host_run(const tb_host_options *options)
     }
     tb_host_close(host);
     tb_free(host);
+    return status;
+}
+
+int tb_host_check_content(const tb_host_options *options)
+{
+    tb_vfs *const content = tb_host_content(options);
+    tb_font_catalog *const catalog = tb_font_catalog_create(NULL);
+    char error[TB_HOST_SHELL_ERROR_CAPACITY] = {0};
+    int status = EXIT_SUCCESS;
+
+    if (tb_font_catalog_count(catalog) == 0)
+    {
+        (void)tb_fmt_print("content: not built; this build of the runtime carries no fonts\n");
+        goto cleanup;
+    }
+    const tb_host_shell_options shell = {.name = options->name,
+                                         .content = content,
+                                         .catalog = catalog,
+                                         .settings = options->settings,
+                                         .engine = options->engine,
+                                         .entries = options->entries,
+                                         .entry_count = options->entry_count,
+                                         .categories = options->categories,
+                                         .category_count = options->category_count};
+    tb_host_shell *const made = tb_host_shell_create(&shell, error);
+    if (made == NULL)
+    {
+        (void)tb_fmt_print_error("%s: error: the home screen cannot be built: %s\n", options->name,
+                                 error);
+        status = EXIT_FAILURE;
+        goto cleanup;
+    }
+    tb_host_shell_destroy(made, NULL);
+    (void)tb_fmt_print("content: the home, pause and options screens build\n");
+
+cleanup:
+    tb_font_catalog_destroy(catalog);
+    tb_vfs_destroy(content);
     return status;
 }
