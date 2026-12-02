@@ -56,7 +56,7 @@ tb_embed_test_data(TB_MRUBY_CORE_SOURCE tb_mruby_core_files mruby/core "*.rb")
 tb_embed_test_data(TB_MRUBY_GEM_SOURCE tb_mruby_gem_files mruby/gems "*/*.rb")
 tb_embed_test_data(TB_MRUBY_SUPPORT_SOURCE tb_mruby_support_files mruby/support "*.rb")
 # The scripts, and the scenes that run them, of the tests of badger/script.h:
-# Ruby in files of its own, so that tools/check_ruby_style.py reads it.
+# Ruby in files of its own, so that the Ruby style check reads it.
 tb_embed_test_data(TB_SCRIPT_DATA_SOURCE tb_script_test_files script "**/*")
 # The engine's own Ruby tests of its runtime, in upstream's form.
 tb_embed_test_data(TB_MRUBY_ENGINE_SOURCE tb_mruby_engine_files mruby/engine "*.rb")
@@ -440,6 +440,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     ruby_format/ruby_format_test.c
     ruby_format/ruby_format_corpus_test.c
     ruby_format/ruby_format_tree_test.c
+    ruby_format/ruby_style_test.c
     ${TB_RUBY_FORMAT_INPUT_SOURCE}
     ${TB_RUBY_FORMAT_EXPECTED_SOURCE}
     ${TB_RUBY_DEMO_SOURCE}
@@ -455,6 +456,10 @@ set_source_files_properties(mruby/mruby_suite_test.c mruby/mruby_vformat.c mruby
     mruby/mruby_api_test.c mruby/mruby_numbers_test.c ${TB_SCRIPT_SOURCES}
     ruby_format/ruby_format_corpus_test.c ${TB_RUBY_FORMAT_SOURCES} ${TB_DOC_SOURCES}
     PROPERTIES INCLUDE_DIRECTORIES "${TB_MRUBY_INCLUDE_DIRECTORIES}")
+# The Ruby style check reads the project's Ruby from the source tree,
+# leaving out the build tree when it is inside it.
+set_source_files_properties(ruby_format/ruby_style_test.c PROPERTIES COMPILE_DEFINITIONS
+    "TB_RUBY_STYLE_ROOT=\"${PROJECT_SOURCE_DIR}\";TB_RUBY_STYLE_BUILD=\"${PROJECT_BINARY_DIR}\"")
 # The host's tests read its content and the options menu's file from the
 # source tree.
 set_source_files_properties(host/host_shell_test.c host/host_test.c PROPERTIES COMPILE_DEFINITIONS
@@ -637,10 +642,6 @@ add_test(NAME source_checks.contracts
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py")
 add_test(NAME source_checks.contracts_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py" --self-test)
-add_test(NAME source_checks.ruby_style
-    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_style.py")
-add_test(NAME source_checks.ruby_style_self_test
-    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_style.py" --self-test)
 add_test(NAME source_checks.ruby_cheatsheet
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_cheatsheet.py")
 add_test(NAME source_checks.ruby_cheatsheet_self_test
@@ -781,7 +782,7 @@ if(TARGET badger_studio)
     # plain Ruby, and what it refuses.
     add_test(NAME studio.new_makes_a_tool_project
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_new_test.py"
-            "$<TARGET_FILE:badger_studio>" "${PROJECT_SOURCE_DIR}")
+            "$<TARGET_FILE:badger_studio>")
     # badger run: tool projects run with their arguments, their exit codes,
     # their streams, and what cannot run.
     add_test(NAME studio.run_runs_a_tool_project

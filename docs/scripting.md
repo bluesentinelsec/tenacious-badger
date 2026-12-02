@@ -339,17 +339,22 @@ pointer an instruction.
 
 ## Ruby style, checked
 
-`tools/check_ruby_style.py` checks that the project's Ruby is written as
-AGENTS.md's "Ruby style" asks: every `.rb` file the project owns, every
-```` ```ruby ```` block of the docs, and every `@code{.rb}` block of a public
-header. It reports the forms the style rules out, and those it asks for that
-a line can show; it cannot see whether a method's value is used, so an
-explicit `return`, and `self.`, are for review. mruby's own Ruby
-(`src/mruby`) and the tests of mruby's language support (`tests/data/mruby`),
-which exist to prove the forms the style rules out, are out of its scope.
-`tools/check_ruby_cheatsheet.py` checks that the [cheat sheet](ruby-cheatsheet.md)
-names every method the engine defines in C, and no other. Both run in CI
-and as ctest cases (`source_checks.ruby_*`), with self-tests.
+The runtime's [Ruby formatter](ruby-format.md) checks that the project's
+Ruby is written as AGENTS.md's "Ruby style" asks, as `badger format --check`
+checks a project: every `.rb` file the project owns is formatted and breaks
+no rule, and every ```` ```ruby ```` block of the docs and `@code{.rb}`
+block of a public header, each a source of its own whose lines map back to
+its document's, is formatted and breaks no rule but those of a file. It
+runs in every build's tests, as the `ruby_style` cases
+(`tests/ruby_format/ruby_style_test.c`). It cannot see whether a method's
+value is used, so an explicit `return`, and `self.`, are for review. mruby's
+own Ruby (`src/mruby`), the tests of mruby's language support
+(`tests/data/mruby`), which exist to prove the forms the style rules out,
+and a script that tests what the engine makes of one that does not parse
+are out of its scope. `tools/check_ruby_cheatsheet.py` checks that the
+[cheat sheet](ruby-cheatsheet.md) names every method the engine defines in
+C, and no other; it runs in CI and as the ctest cases
+`source_checks.ruby_cheatsheet*`.
 
 A declaration is documented by the plain `#` lines directly above it, its
 first sentence the summary, as Go's are ([decision

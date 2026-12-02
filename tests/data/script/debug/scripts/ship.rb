@@ -7,7 +7,7 @@ class Ship
 
   def fire(power)
     boost = power * 2
-    @shots += 1
+    @shots = @shots + 1
     boost + @shots
   end
 

@@ -303,10 +303,6 @@ jobs:
         run: python3 tools/check_contracts.py --self-test
       - name: Check that every public function states its threading contract
         run: python3 tools/check_contracts.py
-      - name: Check the Ruby style checker against lines with known answers
-        run: python3 tools/check_ruby_style.py --self-test
-      - name: Check that the project's Ruby is written plainly
-        run: python3 tools/check_ruby_style.py
       - name: Check the cheat sheet checker against sources with known answers
         run: python3 tools/check_ruby_cheatsheet.py --self-test
       - name: Check that the Ruby cheat sheet names every method defined in C

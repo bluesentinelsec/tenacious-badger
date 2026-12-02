@@ -232,9 +232,8 @@ of the formatted file.
 
 ## The rules it reports
 
-Each diagnostic has its file, line, column and rule. A rule's name is the
-name `tools/check_ruby_style.py` gives it. The lines are the formatted
-text's: a file is checked as it will be written.
+Each diagnostic has its file, line, column and rule. The lines are the
+formatted text's: a file is checked as it will be written.
 
 A rule whose spelling the formatter rewrites reports only what a rewrite
 left: a modifier in a statement that starts a here document, `unless` in a
@@ -301,10 +300,5 @@ rewrite is an edit of the text, kept or left by the comparison.
 
 ## Not yet
 
-- **The style check.** The style check in Python, `tools/check_ruby_style.py`,
-  is to be replaced by these rules (#487).
-- **Ruby in documentation**, the ` ```ruby ` blocks of Markdown and the
-  `@code{.rb}` blocks of headers, is neither formatted nor checked by the
-  formatter yet (#487).
 - **`%i[a b]`** is reported, not rewritten: the comparison tells its
   symbols, made at run time, from `[:a, :b]`'s (#536).
