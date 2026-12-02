@@ -497,6 +497,16 @@ run, and a project whose `type` is not `tool` is refused by `badger run`
 and `badger test`; `tb_project_type()` says it. See [the badger command
 line](badger.md#badger-test).
 
+The Ruby formatter (`badger/ruby_format.h`) writes one spelling of each
+thing, as gofmt does for Go (decision 0013): it rewrites `unless` as `if
+!`, modifiers and statement ternaries as `if` blocks, `and` and `or` as
+`&&` and `||`, single quotes as double, `%w` lists as arrays, hash
+rockets as labels, and gives calls and defs their parentheses, among the
+rest of the style's forms. A rewrite is kept only where mruby compiles the
+result to the same program, and mruby's own suites pass as the formatter
+writes them; what it cannot rewrite, such as `x rescue y` or `||=`, it
+reports. See [the Ruby formatter](ruby-format.md#one-form-for-each-thing).
+
 A project's Ruby is documented as Go's is, and the runtime reads it:
 `badger/doc.h` parses a project with the engine's own parser into an index
 of its modules, classes, methods, constants, attributes, properties and
@@ -515,16 +525,6 @@ App#run`), with `--unexported` (`-u`), `--all` (`-a`) and `--src` for go
 doc's `-u`, `-all` and `-src`, and `--json` for a program. Every argument
 of badger is a named flag, and any flag may have a one-letter abbreviation
 (decision 0014). See [badger-doc](badger-doc.md).
-
-The Ruby formatter (`badger/ruby_format.h`) writes one spelling of each
-thing, as gofmt does for Go (decision 0013): it rewrites `unless` as `if
-!`, modifiers and statement ternaries as `if` blocks, `and` and `or` as
-`&&` and `||`, single quotes as double, `%w` lists as arrays, hash
-rockets as labels, and gives calls and defs their parentheses, among the
-rest of the style's forms. A rewrite is kept only where mruby compiles the
-result to the same program, and mruby's own suites pass as the formatter
-writes them; what it cannot rewrite, such as `x rescue y` or `||=`, it
-reports. See [the Ruby formatter](ruby-format.md#one-form-for-each-thing).
 
 `tb_ruby_format_tree()` formats a project's tree, as `go/format` and
 `gofmt -l`, `-d` and `-w` do: each `.rb` file under the root that is not
