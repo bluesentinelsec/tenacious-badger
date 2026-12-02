@@ -9,8 +9,14 @@ lib/cli with its test, the examples in lib/ and internal/ unless
 in the project's plain style, formatted as `badger format --check` wants; a
 repository when git is found; and nothing at all when a flag is wrong, the
 directory is taken, or the run is dry. With no terminal it never asks.
+
+Then the machine's git, played three ways: off PATH, where the project is
+made with a warning, and asking for git by name is an error that makes
+nothing; failing, where git's reason is a warning and the project is kept;
+and around the project, where one line says no repository was made.
 """
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -20,10 +26,33 @@ import tempfile
 badger = sys.argv[1]
 
 
-def run(directory, *arguments):
+def run(directory, *arguments, environment=None):
     result = subprocess.run([badger, *arguments], cwd=directory, stdin=subprocess.DEVNULL,
-                            capture_output=True, timeout=120)
+                            capture_output=True, timeout=120, env=environment)
     return result.returncode, result.stdout.decode('utf-8'), result.stderr.decode('utf-8')
+
+
+def without_git():
+    """This environment with every directory that holds git taken off PATH."""
+    entries = os.environ.get('PATH', '').split(os.pathsep)
+    while True:
+        found = shutil.which('git', path=os.pathsep.join(entries))
+        if found is None:
+            break
+        holder = os.path.normcase(os.path.dirname(os.path.abspath(found)))
+        entries = [entry for entry in entries
+                   if entry != '' and os.path.normcase(os.path.abspath(entry)) != holder]
+    return dict(os.environ, PATH=os.pathsep.join(entries))
+
+
+def with_failing_git():
+    """This environment with git found, but unable to read its configuration,
+    so that `git init` fails while `git --version` succeeds."""
+    return dict(os.environ, GIT_CONFIG_PARAMETERS="'bogus")
+
+
+def is_repository(directory):
+    return (directory / '.git').exists()
 
 
 def expect(condition, message, output=''):
@@ -60,9 +89,17 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
            'granted the console, and no dependencies', manifest)
     expect_plain_ruby(project)
     ignored = (project / '.gitignore').read_text(encoding='utf-8').splitlines()
-    expect('.badger/' in ignored and 'out/' in ignored, 'the ignore file', ignored)
+    for pattern in ['/.badger/', '/out/', '.DS_Store', 'Thumbs.db', '*.swp']:
+        expect(pattern in ignored, f'the ignore file holds {pattern}', ignored)
     if shutil.which('git') is not None:
-        expect((project / '.git').is_dir(), 'a repository when git is found')
+        expect(is_repository(project) and err == '',
+               'a repository when git is found, and nothing to warn of', out + err)
+        # Nothing badger new writes is ignored: the ignore file over-reaches nowhere.
+        checked = subprocess.run(['git', 'check-ignore', 'project.json', 'README.md',
+                                  '.gitignore', *ruby], cwd=project, capture_output=True,
+                                 timeout=60)
+        expect(checked.returncode == 1, 'git ignores none of what badger new wrote',
+               checked.stdout.decode('utf-8') + checked.stderr.decode('utf-8'))
 
     # Taken, wrong, and dry: nothing is made, and a usage error is 2.
     status, out, err = run(root, 'new', '--name', 'Weather Report', '--yes')
@@ -92,4 +129,63 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
            out + err)
     expect(out == 'Created tool `Sub-Tool` in sub_tool\n', 'named from its directory', out)
     expect(not (root / 'sub_tool' / '.git').exists(), '--vcs none makes no repository')
-print('badger new made a tool project, in plain Ruby, and refused what it should.')
+
+# git off PATH: the project is made, with a warning that says what to do; asked
+# for by name, git is an error, and nothing is made.
+with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
+    root = Path(temporary)
+    no_git = without_git()
+
+    status, out, err = run(root, 'new', '--name', 'Lonely', '--yes', environment=no_git)
+    expect(status == 0 and out == 'Created tool `Lonely` in ./Lonely\n',
+           f'made without git: status {status}', out + err)
+    expect(err.startswith('warning: git was not found, so the project has no repository.')
+           and 'run `git init` in the project' in err and err.count('\n') == 1,
+           'one warning, on standard error, naming the fix', err)
+    expect((root / 'Lonely' / 'project.json').is_file()
+           and (root / 'Lonely' / '.gitignore').is_file()
+           and not is_repository(root / 'Lonely'), 'the project, ready for git init', err)
+
+    status, out, err = run(root, 'new', '--name', 'Wanted', '--vcs', 'git', '--yes',
+                           environment=no_git)
+    expect(status == 2 and err.startswith('error: --vcs "git": git was not found.'),
+           f'--vcs git without git: status {status}', out + err)
+    expect(not (root / 'Wanted').exists() and sorted(entry.name for entry in root.iterdir())
+           == ['Lonely'], 'nothing made, nothing left beside it')
+
+    status, out, err = run(root, 'new', '--name', 'Unwanted', '--vcs', 'none', '--yes',
+                           environment=no_git)
+    expect(status == 0 and err == '', '--vcs none without git: nothing to warn of', out + err)
+
+# git found, but failing: its reason is a warning, and the project is kept.
+if shutil.which('git') is not None:
+    with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
+        root = Path(temporary)
+        status, out, err = run(root, 'new', '--name', 'Stubborn', '--yes',
+                               environment=with_failing_git())
+        expect(status == 0 and out == 'Created tool `Stubborn` in ./Stubborn\n',
+               f'made though git init failed: status {status}', out + err)
+        expect(err.startswith('warning: git init failed: ') and 'GIT_CONFIG_PARAMETERS' in err
+               and 'The project was made without a repository' in err,
+               "git's reason, as a warning", err)
+        expect((root / 'Stubborn' / 'project.json').is_file()
+               and not is_repository(root / 'Stubborn'),
+               'the project, without the half-made repository', err)
+        expect(sorted(entry.name for entry in root.iterdir()) == ['Stubborn'],
+               'nothing left beside it')
+
+    # Around the project, a repository already: one line says none was made.
+    with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
+        root = Path(temporary)
+        made = subprocess.run(['git', 'init', '--quiet'], cwd=root, capture_output=True,
+                              timeout=60)
+        expect(made.returncode == 0, 'a repository to make the project in',
+               made.stderr.decode('utf-8'))
+        status, out, err = run(root, 'new', '--name', 'Nested', '--yes')
+        expect(status == 0 and err == '' and out == (
+            'Created tool `Nested` in ./Nested\n'
+            'No git repository is made: the project is inside one already.\n'),
+            f'inside a repository: status {status}', out + err)
+        expect(not is_repository(root / 'Nested'), 'no repository inside the repository')
+print('badger new made a tool project, in plain Ruby, refused what it should, and said what '
+      'became of its repository.')

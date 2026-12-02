@@ -31,7 +31,10 @@
  * **What is written** is the fixed layout of a tool (decision 0011):
  * - `project.json`, the manifest, written in full by the data model
  *   (decision 0002) with `"features": ["console"]`; `README.md`; and the
- *   version-control system's ignore file, which ignores `.badger/` and `out/`;
+ *   version-control system's ignore file, written whatever the version
+ *   control: badger's own `.badger/` and `out/` at the root, the files
+ *   operating systems leave (`.DS_Store`, `Thumbs.db`) and editors' swap
+ *   and backup files, each group under a comment;
  * - `main.rb`, the one entry point: `def main(args)`, which only hands the
  *   arguments to the application;
  * - `lib/cli/app.rb`, the command-line application, `<Namespace>::Cli::App`,
@@ -53,6 +56,12 @@
  * temporary directory beside the destination, the repository made there,
  * and the whole moved into place at the end, so a failure, or an interrupted
  * run, leaves nothing where the project was to be.
+ *
+ * **The repository** is a convenience, not the project: when the
+ * version-control system cannot make one, the project is written without
+ * it, and the write says why (#TB_PROJECT_WRITE_UNVERSIONED). Why a plan
+ * makes no repository, by default or by request, is
+ * tb_project_plan_repository()'s answer, for a warning or a note.
  *
  * @par Threading
  * Externally synchronized: a plan is used by one thread at a time.
@@ -111,8 +120,26 @@ typedef enum tb_project_write_result
     TB_PROJECT_WRITE_OK,      /**< Written, and its repository made. */
     TB_PROJECT_WRITE_INVALID, /**< A value breaks its rule; the message says which. */
     TB_PROJECT_WRITE_TAKEN,   /**< The directory exists and is not empty, or is a project. */
-    TB_PROJECT_WRITE_FAILED   /**< A file, a directory or the repository could not be made. */
+    TB_PROJECT_WRITE_FAILED,  /**< A file or a directory could not be made; nothing is left. */
+    /** Written, but its repository could not be made: the message gives the
+     * version-control system's reason, for a warning. The project is whole,
+     * and holds nothing of the failed repository. */
+    TB_PROJECT_WRITE_UNVERSIONED
 } tb_project_write_result;
+
+/** @brief What a plan does about a repository, and why. */
+typedef enum tb_project_repository
+{
+    TB_PROJECT_REPOSITORY_MADE,   /**< One is made: `git init`. */
+    TB_PROJECT_REPOSITORY_REUSED, /**< The destination holds only a repository, which is kept. */
+    TB_PROJECT_REPOSITORY_NONE,   /**< None, as `--vcs none` asks. */
+    /** None by default: git was not found. Worth a warning: most projects
+     * want one, and the fix is to install git and run `git init`. */
+    TB_PROJECT_REPOSITORY_UNAVAILABLE,
+    /** None by default: the destination is inside a repository already, which
+     * holds the project, as Cargo does. */
+    TB_PROJECT_REPOSITORY_INSIDE
+} tb_project_repository;
 
 /**
  * @brief Make a plan with every field at its default.
@@ -184,6 +211,19 @@ TB_API bool tb_project_plan_reuses_repository(tb_project_plan *plan);
 TB_API bool tb_project_plan_makes_repository(tb_project_plan *plan);
 
 /**
+ * @brief What the plan does about a repository, and why: the version control
+ * given, or its default as derived now.
+ * @param plan Required.
+ * @param message Receives a sentence for a person when the answer is
+ * UNAVAILABLE or INSIDE, saying so and, for UNAVAILABLE, what to do;
+ * otherwise empty. Required. @param capacity Bytes of `message`.
+ * @return The answer. UNAVAILABLE and INSIDE come only from the default: a
+ * `--vcs` given is used, or refused when its system is not found.
+ */
+TB_API tb_project_repository tb_project_plan_repository(tb_project_plan *plan, char *message,
+                                                        size_t capacity);
+
+/**
  * @brief The files a plan writes, relative to its directory, in the order
  * they are written: `project.json`, `README.md` and the rest.
  * @param plan Required.
@@ -219,9 +259,10 @@ TB_API const char *tb_project_plan_file_text(tb_project_plan *plan, const char *
  * the files into a temporary directory beside it, make its repository
  * there, and move it into place.
  * @param plan Required.
- * @param message Receives why it failed; required. @param capacity Bytes of it.
- * @return How it ended; on any but OK, nothing is left at the destination
- * that was not there before.
+ * @param message Receives why it failed, or, for UNVERSIONED, why it has no
+ * repository; empty for OK. Required. @param capacity Bytes of it.
+ * @return How it ended; on any but OK and UNVERSIONED, nothing is left at the
+ * destination that was not there before.
  */
 TB_API tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *message,
                                                      size_t capacity);
