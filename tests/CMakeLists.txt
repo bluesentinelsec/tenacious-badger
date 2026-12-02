@@ -119,6 +119,7 @@ set(TB_TEST_CASE_SOURCES
     core/bit_test.c
     core/cli_test.c
     core/cli_benchmark_test.c
+    core/color_test.c
     core/command_test.c
     core/license_test.c
     core/naming_test.c

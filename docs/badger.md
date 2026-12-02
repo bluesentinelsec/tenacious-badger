@@ -54,7 +54,7 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
   | --- | --- |
   | `-C DIR` | Runs the command as if it were started in `DIR`, as `go -C`, `git -C` and `cargo -C` do |
   | `--quiet`, `--verbose` | Says less, or more |
-  | `--color auto\|always\|never` | Colors the output: `auto` on a terminal unless `NO_COLOR` is set, as [no-color.org](https://no-color.org) asks |
+  | `--color auto\|always\|never` | Colors the output, [as decision 0019 says](#color): `auto`, the default, colors each stream at a terminal unless `NO_COLOR` is set, as [no-color.org](https://no-color.org) asks |
   | `--log-file FILE` | Writes the command's output, the log included, to this file in place of standard output and standard error, which nothing reads under Proton |
   | `-h`, `--help` | Writes the help: the usage, the options and every command; `--HELP` and `-H` too |
   | `--version` | Writes `badger` and its version |
@@ -255,6 +255,37 @@ before it is a usage error that says to use `--args`:
 `tb_command_args_option()` declares `--args` (badger/cli.h's terminator,
 `rest`), and `tb_command_check_args()` refuses what comes before it, unless
 help is asked for there.
+
+## Color
+
+Console messages are colored by default ([decision
+0019](decisions/0019-console-color.md)), by one policy in the runtime,
+`badger/color.h`:
+
+| What | Colored |
+| --- | --- |
+| A diagnostic, `file:line:column: error: message [rule]`, and a command's or a usage error | The place bold, `error:` red, `warning:` yellow, `note:` dim, the `[rule]` dim |
+| Help | `usage:`, `options:`, `commands:` and the other headings bold; option and command names bold cyan |
+| `badger test` | `PASS` green, `FAIL` red, `ERROR` yellow, and the summary's `ok` green or `FAIL` red |
+| `badger format --diff` | The `---` and `+++` lines bold, `@@` lines dim, removed lines red, added lines green |
+| `badger new` | `Created` green, a refused answer's mark red, the summary's name bold, a warning yellow and an aside dim |
+
+Standard output and standard error are decided each on its own, so
+`badger test > report.txt` writes a plain report while its errors are red at
+the terminal:
+
+- **`--color never`** colors nothing, and **`--color always`** colors
+  everything, a pipe and a file included. Either may come after the command,
+  as `badger new --color never`, and holds for the whole process.
+- **`--color auto`**, the default, colors a stream when `NO_COLOR` is unset
+  or empty; when `FORCE_COLOR` or `CLICOLOR_FORCE` is set, not empty and not
+  `0`, whatever the stream is; and otherwise only when the stream is a
+  terminal whose `TERM` is not `dumb`. On Windows, badger turns on the
+  console's virtual-terminal processing, and writes plain text to a console
+  that refuses it.
+
+What a project's own program writes, under `badger run` or in a test, is
+never colored or changed, and neither is `--json`.
 
 ## Exit codes
 

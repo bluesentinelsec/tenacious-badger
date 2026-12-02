@@ -7,6 +7,7 @@
 #include "badger/cli.h"
 
 #include "badger/assert.h"
+#include "badger/color.h"
 #include "badger/decimal.h"
 #include "badger/fmt.h"
 #include "badger/str.h"
@@ -1335,6 +1336,7 @@ typedef struct tb_cli_writer
     tb_fmt_sink *sink;
     void *context;
     size_t column;
+    bool color; /* Whether headings and names are styled (badger/color.h). */
 } tb_cli_writer;
 
 static void tb_cli_put(tb_cli_writer *writer, const char *bytes, size_t length)
@@ -1360,6 +1362,29 @@ static void tb_cli_put(tb_cli_writer *writer, const char *bytes, size_t length)
 static void tb_cli_puts(tb_cli_writer *writer, const char *text)
 {
     tb_cli_put(writer, text, tb_str_length(text));
+}
+
+/* Writes text in a style. The escapes take no columns, so they go to the
+ * sink beside the writer's count. */
+static void tb_cli_styled(tb_cli_writer *writer, tb_color_style style, const char *text)
+{
+    const char *const escape = tb_color_style_escape(style);
+    const bool styled = writer->color && escape[0] != '\0';
+    if (styled)
+    {
+        writer->sink(writer->context, escape, tb_str_length(escape));
+    }
+    tb_cli_puts(writer, text);
+    if (styled)
+    {
+        writer->sink(writer->context, TB_COLOR_RESET, tb_str_length(TB_COLOR_RESET));
+    }
+}
+
+/* A heading of the help: "options:". */
+static void tb_cli_heading(tb_cli_writer *writer, const char *text)
+{
+    tb_cli_styled(writer, TB_COLOR_STYLE_HEADING, text);
 }
 
 static void tb_cli_spaces(tb_cli_writer *writer, size_t count)
@@ -1595,8 +1620,11 @@ static void tb_cli_entry_notes(const tb_cli_option *option, char *text, size_t c
 static void tb_cli_row(tb_cli_writer *writer, const char *name, const char *help, const char *notes,
                        size_t column)
 {
+    /* The name picked out, past the spaces that align a long option. */
+    const size_t indent = tb_str_span(name, 0, TB_STR_END, " ");
     tb_cli_puts(writer, "  ");
-    tb_cli_puts(writer, name);
+    tb_cli_put(writer, name, indent);
+    tb_cli_styled(writer, TB_COLOR_STYLE_EMPHASIS, name + indent);
     if (writer->column + 2 > column)
     {
         tb_cli_puts(writer, "\n");
@@ -1762,12 +1790,13 @@ static void tb_cli_usage_words(tb_cli_writer *writer, const tb_cli_outcome *outc
     }
 }
 
-static tb_cli_writer tb_cli_start(tb_fmt_sink *sink, void *context)
+static tb_cli_writer tb_cli_start(tb_fmt_sink *sink, void *context, bool color)
 {
     tb_cli_writer writer = {0};
     TB_ASSERT(sink != NULL);
     writer.sink = sink;
     writer.context = context;
+    writer.color = color;
     return writer;
 }
 
@@ -1778,19 +1807,32 @@ static void tb_cli_check_outcome(const tb_cli_outcome *outcome)
     TB_ASSERT(outcome->command == outcome->path[outcome->depth - 1]);
 }
 
-void tb_cli_write_usage(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *context)
+/* The usage line, its heading styled when `color` says. */
+static void tb_cli_usage_line(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *context,
+                              bool color)
 {
-    tb_cli_writer writer = tb_cli_start(sink, context);
+    tb_cli_writer writer = tb_cli_start(sink, context, color);
     tb_cli_check_outcome(outcome);
-    tb_cli_puts(&writer, "usage:");
+    tb_cli_heading(&writer, "usage:");
     /* Lines after the first begin under the program's name. */
     tb_cli_usage_words(&writer, outcome, tb_str_length("usage: "));
     tb_cli_puts(&writer, "\n");
 }
 
+void tb_cli_write_usage(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *context)
+{
+    tb_cli_usage_line(outcome, sink, context, false);
+}
+
 void tb_cli_write_help(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *context)
 {
-    tb_cli_writer writer = tb_cli_start(sink, context);
+    tb_cli_write_help_colored(outcome, sink, context, false);
+}
+
+void tb_cli_write_help_colored(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *context,
+                               bool colored)
+{
+    tb_cli_writer writer = tb_cli_start(sink, context, colored);
     const tb_cli_command *command = NULL;
     char name[256] = {0};
     char notes[TB_CLI_MESSAGE_CAPACITY] = {0};
@@ -1800,7 +1842,7 @@ void tb_cli_write_help(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *c
     tb_cli_check_outcome(outcome);
     command = outcome->command;
     column = tb_cli_column(outcome);
-    tb_cli_write_usage(outcome, sink, context);
+    tb_cli_usage_line(outcome, sink, context, colored);
     tb_cli_puts(&writer, "\n");
     if (command->description != NULL)
     {
@@ -1819,7 +1861,8 @@ void tb_cli_write_help(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *c
         }
         if (!arguments)
         {
-            tb_cli_puts(&writer, "arguments:\n");
+            tb_cli_heading(&writer, "arguments:");
+            tb_cli_puts(&writer, "\n");
             arguments = true;
         }
         tb_cli_entry_name(option, name, sizeof(name));
@@ -1830,7 +1873,8 @@ void tb_cli_write_help(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *c
     {
         tb_cli_puts(&writer, "\n");
     }
-    tb_cli_puts(&writer, "options:\n");
+    tb_cli_heading(&writer, "options:");
+    tb_cli_puts(&writer, "\n");
     tb_cli_row(&writer, "-h, --help", "Show this help and exit.", NULL, column);
     if (outcome->depth == 1 && command->version != NULL)
     {
@@ -1846,20 +1890,27 @@ void tb_cli_write_help(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *c
         {
             continue;
         }
-        tb_cli_puts(&writer, "options of ");
-        tb_cli_puts(&writer, outcome->program);
-        for (size_t above = 1; above < depth; above++)
+        char heading[TB_CLI_MESSAGE_CAPACITY] = {0};
+        size_t used = tb_fmt_buffer(heading, sizeof(heading), "options of %s", outcome->program);
+        for (size_t above = 1; above < depth && used < sizeof(heading); above++)
         {
-            tb_cli_puts(&writer, " ");
-            tb_cli_puts(&writer, outcome->path[above]->name);
+            used += tb_fmt_buffer(heading + used, sizeof(heading) - used, " %s",
+                                  outcome->path[above]->name);
         }
-        tb_cli_puts(&writer, ":\n");
+        if (used < sizeof(heading))
+        {
+            used += tb_fmt_buffer(heading + used, sizeof(heading) - used, ":");
+        }
+        tb_cli_cut_at_character(heading, used, sizeof(heading));
+        tb_cli_heading(&writer, heading);
+        tb_cli_puts(&writer, "\n");
         tb_cli_option_rows(&writer, level, column);
         tb_cli_puts(&writer, "\n");
     }
     if (command->command_count > 0)
     {
-        tb_cli_puts(&writer, "commands:\n");
+        tb_cli_heading(&writer, "commands:");
+        tb_cli_puts(&writer, "\n");
         for (size_t index = 0; index < command->command_count; index++)
         {
             tb_cli_row(&writer, command->commands[index].name, command->commands[index].summary,
@@ -1898,44 +1949,61 @@ static void tb_cli_write_to(tb_fmt_sink *sink, void *context, const char *format
     va_end(arguments);
 }
 
-int tb_cli_finish_to(const tb_cli_outcome *outcome, tb_fmt_sink *output, void *output_context,
-                     tb_fmt_sink *error, void *error_context)
+int tb_cli_finish_with(const tb_cli_outcome *outcome, const tb_cli_streams *streams)
 {
-    TB_ASSERT(output != NULL && error != NULL);
+    TB_ASSERT(streams != NULL && streams->output != NULL && streams->error != NULL);
     tb_cli_check_outcome(outcome);
     switch (outcome->result)
     {
     case TB_CLI_OK:
         return EXIT_SUCCESS;
     case TB_CLI_HELP:
-        tb_cli_write_help(outcome, output, output_context);
+        tb_cli_write_help_colored(outcome, streams->output, streams->output_context,
+                                  streams->output_color);
         return EXIT_SUCCESS;
     case TB_CLI_VERSION:
-        tb_cli_write_to(output, output_context, "%s %s\n", outcome->program,
+        tb_cli_write_to(streams->output, streams->output_context, "%s %s\n", outcome->program,
                         outcome->path[0]->version);
         return EXIT_SUCCESS;
     case TB_CLI_ERROR:
         break;
     }
-    tb_cli_write_usage(outcome, error, error_context);
-    tb_cli_write_to(error, error_context, "%s", outcome->program);
+    tb_cli_usage_line(outcome, streams->error, streams->error_context, streams->error_color);
+    /* "tool build: error: MESSAGE", in a diagnostic's one shape, then where to
+     * learn more. */
+    char *line = tb_str_dup(NULL, outcome->program);
     for (size_t depth = 1; depth < outcome->depth; depth++)
     {
-        tb_cli_write_to(error, error_context, " %s", outcome->path[depth]->name);
+        char *const longer = tb_fmt_string(NULL, "%s %s", line, outcome->path[depth]->name);
+        tb_str_free(NULL, line);
+        line = longer;
     }
-    tb_cli_write_to(error, error_context, ": error: %s\n", outcome->message);
-    tb_cli_write_to(error, error_context, "Run '%s", outcome->program);
-    for (size_t depth = 1; depth < outcome->depth; depth++)
-    {
-        tb_cli_write_to(error, error_context, " %s", outcome->path[depth]->name);
-    }
-    tb_cli_write_to(error, error_context, " --help' for more.\n");
+    char *const message = tb_fmt_string(NULL, "%s: error: %s\n", line, outcome->message);
+    tb_color_write_diagnostic(streams->error, streams->error_context, streams->error_color, message,
+                              tb_str_length(message));
+    tb_str_free(NULL, message);
+    tb_cli_write_to(streams->error, streams->error_context, "Run '%s --help' for more.\n", line);
+    tb_str_free(NULL, line);
     return TB_CLI_EXIT_USAGE;
+}
+
+int tb_cli_finish_to(const tb_cli_outcome *outcome, tb_fmt_sink *output, void *output_context,
+                     tb_fmt_sink *error, void *error_context)
+{
+    const tb_cli_streams streams = {.output = output,
+                                    .output_context = output_context,
+                                    .error = error,
+                                    .error_context = error_context};
+    return tb_cli_finish_with(outcome, &streams);
 }
 
 int tb_cli_finish(const tb_cli_outcome *outcome)
 {
-    const int status = tb_cli_finish_to(outcome, tb_cli_to_output, NULL, tb_cli_to_error, NULL);
+    const tb_cli_streams streams = {.output = tb_cli_to_output,
+                                    .output_color = tb_color_enabled(TB_PROCESS_OUTPUT),
+                                    .error = tb_cli_to_error,
+                                    .error_color = tb_color_enabled(TB_PROCESS_ERROR)};
+    const int status = tb_cli_finish_with(outcome, &streams);
 
     switch (outcome->result)
     {

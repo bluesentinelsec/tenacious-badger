@@ -89,6 +89,11 @@
  * checks is reported with tb_command_usage_error(), in the shape of the
  * parser's errors.
  *
+ * **Color.** Each stream of a call is colored or not on its own
+ * (tb_command_colors()), by the program's `--color` (tb_command_style) and
+ * badger/color.h's policy. Errors (tb_command_error()), usage errors, and
+ * the help's headings and names are colored where their stream is.
+ *
  * **Input and output.** A call reads and writes through its streams
  * (tb_command_io): the process's standard input, output and error unless
  * the caller gives others, as tests do. A command asks questions only when
@@ -106,7 +111,9 @@
 
 #include "badger/api.h"
 #include "badger/cli.h"
+#include "badger/color.h"
 #include "badger/fmt.h"
+#include "badger/process.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -157,12 +164,13 @@ typedef struct tb_command_style
 {
     /** Less than 0 for quiet, 0 for normal, more than 0 for verbose. */
     int verbosity;
-    /** Whether output may be colored. */
-    bool color;
+    /** When to color, as `--color` says: tb_command_colors() decides each
+     * stream of a call by it. */
+    tb_color_when color;
 } tb_command_style;
 
-/** @brief Normal output, without color. */
-#define TB_COMMAND_STYLE_INIT {0, false}
+/** @brief Normal output, colored at a terminal. */
+#define TB_COMMAND_STYLE_INIT {0, TB_COLOR_AUTO}
 
 typedef struct tb_command_program tb_command_program;
 
@@ -197,7 +205,7 @@ struct tb_command_program
     tb_command_start_function *start; /**< Called before the command; NULL for nothing. */
     void *context;                    /**< Given to `start`. */
     /** How much it says, which `start` may set from its options; NULL for
-     * normal output without color. */
+     * normal output, colored at a terminal. */
     const tb_command_style *style;
 };
 
@@ -360,11 +368,31 @@ TB_API bool tb_command_read_line(const tb_command_call *call, char *buffer, size
 TB_API void tb_command_flush(const tb_command_call *call);
 
 /**
+ * @brief Whether a stream of a call is colored: one of the process's own as
+ * tb_color_for() says under the style's `color`, and a sink of the
+ * caller's, which is no terminal, only under #TB_COLOR_ALWAYS.
+ * @param call Required. @param stream Which: the call's output or its error.
+ * @return Whether to color what is written to it.
+ */
+TB_API bool tb_command_colors(const tb_command_call *call, tb_process_stream stream);
+
+/**
  * @brief Write an error as a command's errors are written: "badger new:
- * error: MESSAGE\n", to the call's error stream.
+ * error: MESSAGE\n", to the call's error stream, its `error:` red where the
+ * stream is colored.
  * @param call Required. @param format Required. @param ... Its arguments.
  */
 TB_API void tb_command_error(const tb_command_call *call, const char *format, ...);
+
+/**
+ * @brief Write diagnostics in their one shape (decision 0010),
+ * `file:line:column: severity: message [rule]`, formatted as tb_fmt_print()
+ * does, to the call's error stream, colored as tb_color_write_diagnostic()
+ * colors them where the stream is.
+ * @param call Required. @param format Required; the lines it makes end in
+ * "\n". @param ... Its arguments.
+ */
+TB_API void tb_command_diagnostic(const tb_command_call *call, const char *format, ...);
 
 /**
  * @brief Report a wrong command line that the command found itself, such as
@@ -378,7 +406,8 @@ TB_API int tb_command_usage_error(const tb_command_call *call, const char *forma
 
 /**
  * @brief Finish a parse of a command's own command line that did not
- * succeed, as tb_cli_finish() does, to the call's streams.
+ * succeed, as tb_cli_finish() does, to the call's streams, each colored as
+ * tb_command_colors() says.
  * @param call Required. @param outcome A parse's outcome; required.
  * @return The status to exit with, as tb_cli_finish() returns it.
  */

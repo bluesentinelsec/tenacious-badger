@@ -619,6 +619,141 @@ TB_TEST(core_command, a_word_or_a_double_dash_before_args_points_to_args)
 }
 
 /* -------------------------------------------------------------------------
+ * Color: a caller's streams, which are no terminal, are colored only under
+ * always, and then byte for byte as badger/color.h styles them.
+ * ------------------------------------------------------------------------- */
+
+/* The red error: of a command, and the usage error of its command line. */
+TB_TEST(core_command, always_colors_a_commands_errors)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const tb_command_style style = {.color = TB_COLOR_ALWAYS};
+    const tb_command_program program = {.name = "tool", .style = &style};
+    const char *const line[] = {"tool", "version"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 2, line, &out), ==, EXIT_FAILURE);
+    TB_TEST_EXPECT_STRING(out.error.text, ==,
+                          "\x1b[1mtool version:\x1b[0m \x1b[1;31merror:\x1b[0m tool has no "
+                          "version\n");
+
+    const char *const wrong[] = {"tool", "greet", "--loud"};
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 3, wrong, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_STRING(out.error.text, ==,
+                          "\x1b[1musage:\x1b[0m tool greet [options] [WHO]\n"
+                          "\x1b[1mtool greet:\x1b[0m \x1b[1;31merror:\x1b[0m unknown option "
+                          "'--loud'\n"
+                          "Run 'tool greet --help' for more.\n");
+    tb_command_registry_destroy(registry);
+}
+
+/* The help's headings bold and its names picked out; the columns are those
+ * of the plain help, the escapes taking none. */
+TB_TEST(core_command, always_colors_the_helps_headings_and_names)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const tb_command_style style = {.color = TB_COLOR_ALWAYS};
+    const tb_command_program program = {.name = "tool", .version = "1.2.3", .style = &style};
+    const char *const asked[] = {"tool", "--help"};
+    const char *const expected =
+        "\x1b[1musage:\x1b[0m tool [options] [<command> ...]\n"
+        "\n"
+        "\x1b[1moptions:\x1b[0m\n"
+        "  \x1b[1;36m-h, --help\x1b[0m     Show this help and exit.\n"
+        "      \x1b[1;36m--version\x1b[0m  Show the version and exit.\n"
+        "\n"
+        "\x1b[1mcommands:\x1b[0m\n"
+        "  \x1b[1;36mbuild\x1b[0m          Build it.\n"
+        "  \x1b[1;36mgreet\x1b[0m          Greet someone.\n"
+        "  \x1b[1;36mhelp\x1b[0m           Explain the program, or one of its commands.\n"
+        "  \x1b[1;36mversion\x1b[0m        Write the program's version.\n"
+        "\n"
+        "Run 'tool help COMMAND' to learn more about a command.\n"
+        "\n";
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 2, asked, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(out.output.text, ==, expected);
+    tb_command_registry_destroy(registry);
+}
+
+/* auto and never write no escape byte to a caller's streams. */
+TB_TEST(core_command, auto_and_never_write_no_escapes_to_a_callers_streams)
+{
+    const tb_color_when whens[] = {TB_COLOR_AUTO, TB_COLOR_NEVER};
+    for (size_t index = 0; index < TB_CLI_COUNT_OF(whens); index++)
+    {
+        recorded seen = {0};
+        streams out;
+        tb_command_registry *const registry = make_registry(&seen);
+        const tb_command_style style = {.color = whens[index]};
+        const tb_command_program program = {.name = "tool", .style = &style};
+        const char *const wrong[] = {"tool", "greet", "--loud"};
+        const char *const help[] = {"tool", "help"};
+        TB_TEST_CONTEXT("%s", tb_color_when_name(whens[index]));
+        (void)run_line(registry, &program, 3, wrong, &out);
+        TB_TEST_EXPECT(tb_str_find_char(out.error.text, 0, TB_STR_END, '\x1b') == TB_STR_NOT_FOUND);
+        (void)run_line(registry, &program, 2, help, &out);
+        TB_TEST_EXPECT(tb_str_find_char(out.output.text, 0, TB_STR_END, '\x1b') ==
+                       TB_STR_NOT_FOUND);
+        tb_command_registry_destroy(registry);
+    }
+}
+
+/* What a command asks: its two streams, each on its own. */
+static int ask_colors(const tb_command_call *call)
+{
+    bool *const answers = call->context;
+    answers[0] = tb_command_colors(call, TB_PROCESS_OUTPUT);
+    answers[1] = tb_command_colors(call, TB_PROCESS_ERROR);
+    return EXIT_SUCCESS;
+}
+
+TB_TEST(core_command, a_command_asks_whether_each_stream_is_colored)
+{
+    bool answers[2] = {false, false};
+    tb_command_registry *const registry = tb_command_registry_create();
+    const tb_command ask = {.name = "ask", .run = ask_colors, .context = answers, .version = 1};
+    const tb_command_style always = {.color = TB_COLOR_ALWAYS};
+    const tb_command_program program = {.name = "tool", .style = &always};
+    const char *const line[] = {"tool", "ask"};
+    streams out;
+
+    TB_TEST_REQUIRE_UINT(tb_command_register(registry, &ask), ==, TB_COMMAND_OK);
+    TB_TEST_EXPECT_INT(run_line(registry, &program, 2, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(answers[0] && answers[1]);
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(!answers[0] && !answers[1]);
+    tb_command_registry_destroy(registry);
+}
+
+/* A diagnostic of a command, in its one shape, colored where its stream is. */
+static int diagnose(const tb_command_call *call)
+{
+    tb_command_diagnostic(call, "%s:%d:%d: warning: %s [%s]\n", "main.rb", 4, 2, "unused", "style");
+    return EXIT_SUCCESS;
+}
+
+TB_TEST(core_command, a_diagnostic_is_colored_where_its_stream_is)
+{
+    tb_command_registry *const registry = tb_command_registry_create();
+    const tb_command lint = {.name = "lint", .run = diagnose, .version = 1};
+    const tb_command_style always = {.color = TB_COLOR_ALWAYS};
+    const tb_command_program colored = {.name = "tool", .style = &always};
+    const char *const line[] = {"tool", "lint"};
+    streams out;
+
+    TB_TEST_REQUIRE_UINT(tb_command_register(registry, &lint), ==, TB_COMMAND_OK);
+    TB_TEST_EXPECT_INT(run_line(registry, &colored, 2, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(out.error.text, ==,
+                          "\x1b[1mmain.rb:4:2:\x1b[0m \x1b[1;33mwarning:\x1b[0m unused "
+                          "\x1b[2m[style]\x1b[0m\n");
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(out.error.text, ==, "main.rb:4:2: warning: unused [style]\n");
+    tb_command_registry_destroy(registry);
+}
+
+/* -------------------------------------------------------------------------
  * Help, in every spelling, wherever it is given (issue #549).
  * ------------------------------------------------------------------------- */
 
