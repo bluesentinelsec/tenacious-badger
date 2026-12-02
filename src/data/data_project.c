@@ -345,6 +345,24 @@ static const tb_data_field_info tb_data_dependency_fields[] = {
      .doc = "The semantic version of it the project needs."},
 };
 
+/* Where `badger build` puts a program's data. */
+static const char *const tb_data_build_data[] = {"embed", "archive"};
+
+static const tb_data_field_info tb_data_build_fields[] = {
+    {.name = "data",
+     .kind = TB_DATA_KIND_ENUM,
+     .choices = tb_data_build_data,
+     .choice_count = TB_DATA_COUNT_OF(tb_data_build_data),
+     .default_json = "\"embed\"",
+     .doc = "Where its data goes: embed compiles it into the program; archive writes "
+            "<binary>.bpk beside it."},
+    {.name = "obfuscate",
+     .kind = TB_DATA_KIND_BOOL,
+     .default_json = "false",
+     .doc = "Obfuscate its data with a key compiled into the program; this deters casual "
+            "extraction and is not security."},
+};
+
 static const tb_data_field_info tb_data_project_fields[] = {
     {.name = "type",
      .kind = TB_DATA_KIND_ENUM,
@@ -402,6 +420,10 @@ static const tb_data_field_info tb_data_project_fields[] = {
      .element_kind = TB_DATA_KIND_STRUCT,
      .type = "dependency",
      .doc = "The packages it uses, each by module path and version."},
+    {.name = "build",
+     .kind = TB_DATA_KIND_STRUCT,
+     .type = "project_build",
+     .doc = "How badger build ships it, where its flags do not say."},
     {.name = "startup",
      .kind = TB_DATA_KIND_STRUCT,
      .type = "project_startup",
@@ -725,6 +747,7 @@ static const tb_data_project_table tb_data_project_tables[] = {
     TB_DATA_STRUCT("project_application", "What an application does that a game does not.",
                    tb_data_application_fields),
     TB_DATA_STRUCT("dependency", "A package a project uses.", tb_data_dependency_fields),
+    TB_DATA_STRUCT("project_build", "How badger build ships a project.", tb_data_build_fields),
 };
 
 tb_data_result tb_data_register_project(tb_data_registry *registry)

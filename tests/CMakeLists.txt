@@ -190,6 +190,7 @@ set(TB_TEST_CASE_SOURCES
     project/project_test.c
     project/project_new_test.c
     project/vcs_test.c
+    tool/tool_package_test.c
     tool/tool_test.c
     scene/scene_test.c
     scene/scene_run_test.c

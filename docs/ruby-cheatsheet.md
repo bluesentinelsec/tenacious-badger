@@ -26,6 +26,17 @@ adds.
 
 `Badger::Error` is what the engine raises for a failure of its own.
 
+## `Badger::Data`
+
+The files of the project's `data/` directory, by their names under it, read
+through the VFS: from the project's directory in `badger run` and
+`badger test`, and from the program's package once `badger build` has
+shipped it ([tools](tools.md#data)). Each failure raises
+`Badger::Data::Error`, a `Badger::Error`.
+
+- `Badger::Data.read(name)` → String: the bytes of `data/<name>`, whole: `Badger::Data.read("words/hello.txt")`; raises for a name that is missing, a directory, or not a path under `data/`
+- `Badger::Data.exist?(name)` → `true` or `false`: whether `data/<name>` is a file
+
 ## `Badger::Log`
 
 The engine's loggers, on Python's model ([logging](logging.md), decision

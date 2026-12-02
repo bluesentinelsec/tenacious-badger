@@ -20,6 +20,7 @@ end
 | `project.json` | The manifest: its type, `"type": "tool"`, its name, its id, and the features it is granted, `"features": ["console"]` |
 | `main.rb` | The one entry point, at the root, which defines `main(args)` |
 | `lib/...`, `internal/...` | The rest of its Ruby, required by its path from the project's root: `require("lib/cli/app")` is `lib/cli/app.rb` |
+| `data/...` | Its data: any files it reads with `Badger::Data`, which ship with it ([below](#data)) |
 | `..._test.rb` | Its tests, beside the code they test, anywhere in the project |
 
 The project's directory is its one script root, so a tool requires nothing
@@ -51,6 +52,68 @@ A run:
 `options.console` is where the `console` feature reads and writes, and where
 the run's own diagnostics go: NULL for the process's standard streams, or a
 caller's `tb_script_console`, as the tests' and a GUI's.
+
+## Data
+
+A tool's data is the files under its `data/` directory, any kind and any
+depth. Its Ruby reads them by their names under `data/`:
+
+```ruby
+words = Badger::Data.read("words/hello.txt")
+if Badger::Data.exist?("words/extra.txt")
+  # ...
+end
+```
+
+They are read through the VFS ([decision 0022](decisions/0022-badger-build.md)),
+the same way in development and once shipped:
+
+- **In `badger run` and `badger test`**, the VFS is the project's directory,
+  so `data/words/hello.txt` is read from disk, as it is now.
+- **In a program `badger build` made**, the VFS is its package, which holds
+  `data/` whole, by the same names: compiled into the program, or in
+  `<binary>.bpk` beside it.
+
+A name that is missing, a directory, or not a path under `data/`, such as
+`../main.rb`, raises `Badger::Data::Error`. The
+[cheat sheet](ruby-cheatsheet.md#badgerdata) has both methods.
+
+## A shipped tool
+
+`badger build` ships a tool as one native program. Its package, a
+[package](packages.md) of the engine's own, holds:
+
+- the bytecode of `main.rb` and of each file under `lib/` and `internal/`,
+  `*_test.rb` left out, each beside its source's name: `main.mrb`,
+  `lib/cli/app.mrb` (`tb_script_compile()`);
+- every file under `data/`, as it is.
+
+The program's `main` calls `tb_tool_run_package()`, which mounts the
+package at the root of a VFS, compiled in (`bytes`) or from its file
+(`path`, beside the program), with its key when it is obfuscated; grants
+the features the project declared, which it was built with; requires
+`main` from its bytecode; and calls `main(args)`, with the exit codes
+below. A script requires by the source's names, and its backtraces give
+them, as in `badger run`.
+
+```c
+tb_tool_package_options options = TB_TOOL_PACKAGE_OPTIONS_INIT;
+options.name = "Weather-Report";
+options.bytes = weather_report_package;      /* or options.path, beside the program */
+options.length = weather_report_package_size;
+options.features = features;                 /* {"console"} */
+options.feature_count = 1;
+options.arguments = arguments.values + 1;
+options.argument_count = arguments.count - 1;
+int code = tb_tool_run_package(&options);
+```
+
+A package that is missing, made with another key, or damaged is a
+diagnostic that begins with the program's name, under the rule `package`:
+
+```text
+Weather-Report: error: its data, /opt/weather/Weather-Report.bpk, is missing or cannot be read: ship it beside the program, as badger build made them [package]
+```
 
 ## Exit codes
 

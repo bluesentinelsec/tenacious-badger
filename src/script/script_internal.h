@@ -39,6 +39,8 @@ struct tb_script
     struct tb_log *log;
     /* Where script classes register their types; NULL for nowhere. */
     struct tb_data_registry *registry;
+    /* Whether a script's bytecode is read where its source is not. */
+    bool bytecode;
     /* The instances not yet destroyed, newest first. */
     tb_script_instance *instances;
     /* The Badger::InputEvent every on_input is given, kept from the collector. */
@@ -92,12 +94,21 @@ tb_script_result tb_script_fail_raised(tb_script *script);
 tb_script_result tb_script_run(tb_script *script, const char *name, const char *source,
                                size_t length, bool from_ruby);
 
+/* Loads and runs the bytecode of the file named `name`, as tb_script_run()
+ * runs its source; tb_script_compile() made it. */
+tb_script_result tb_script_run_bytecode(tb_script *script, const char *name, const uint8_t *bytes,
+                                        size_t size, bool from_ruby);
+
 /* Defines Badger::Actor in a new state. OK, or why not, recorded. */
 tb_script_result tb_script_actor_define(tb_script *script);
 
 /* Defines Badger::Log, the engine's loggers (script_log.c). OK, or why not,
  * recorded. */
 tb_script_result tb_script_log_define(tb_script *script);
+
+/* Defines Badger::Data, the project's data files (script_data.c). OK, or why
+ * not, recorded. */
+tb_script_result tb_script_data_define(tb_script *script);
 
 /* Defines what the granted features define, and the hooks that make the
  * rest raise Badger::FeatureMissing (script_feature.c). OK, or why not,

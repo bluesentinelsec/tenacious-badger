@@ -11,6 +11,7 @@
 #include "badger/data.h"
 #include "badger/fmt.h"
 #include "badger/memory.h"
+#include "badger/package.h"
 #include "badger/project.h"
 #include "badger/str.h"
 #include "badger/vfs.h"
@@ -22,6 +23,9 @@
 
 /* The type a project has to be, to run as a tool. */
 #define TB_TOOL_TYPE "tool"
+
+TB_STATIC_ASSERT(TB_TOOL_PACKAGE_KEY_SIZE == TB_PACKAGE_KEY_SIZE,
+                 "a tool's package is keyed as every package is");
 
 bool tb_tool_colors(const tb_script_console *console, tb_color_when when, tb_process_stream stream)
 {
@@ -294,7 +298,7 @@ static int tb_tool_failed(const tb_script_console *console, tb_script *script,
 
 /* Requires main.rb and calls main(args): the exit code. */
 static int tb_tool_main(const tb_script_console *console, tb_script *script,
-                        const tb_tool_options *options)
+                        const char *const *arguments, size_t argument_count)
 {
     tb_script_result required = tb_script_require(script, TB_TOOL_ENTRY);
     if (required != TB_SCRIPT_OK)
@@ -309,13 +313,118 @@ static int tb_tool_main(const tb_script_console *console, tb_script *script,
                     TB_TOOL_ENTRY_FILE, TB_TOOL_ENTRY_FILE);
         return TB_TOOL_EXIT_FAILURE;
     }
-    tb_script_result called = tb_script_call_with_strings(script, TB_TOOL_ENTRY, options->arguments,
-                                                          options->argument_count);
+    tb_script_result called =
+        tb_script_call_with_strings(script, TB_TOOL_ENTRY, arguments, argument_count);
     if (called != TB_SCRIPT_OK)
     {
         return tb_tool_failed(console, script, called);
     }
     return TB_TOOL_EXIT_SUCCESS;
+}
+
+/* ---------------------------------------------------------------------------
+ * A run from a package.
+ * ------------------------------------------------------------------------- */
+
+/* Mounts a tool's package at the root; false, said, when it cannot be read. */
+static bool tb_tool_mount_package(const tb_script_console *console, struct tb_vfs *vfs,
+                                  const tb_tool_package_options *options)
+{
+    const bool embedded = options->bytes != NULL;
+    const tb_vfs_result mounted =
+        embedded ? tb_vfs_mount_archive_memory(vfs, "", 0, options->bytes, options->length,
+                                               options->key, 0)
+                 : tb_vfs_mount_archive_file(vfs, "", 0, options->path, options->key, 0);
+    if (mounted == TB_VFS_OK)
+    {
+        return true;
+    }
+    const char *name = options->name;
+    const char *where = embedded ? "compiled into it" : options->path;
+    if (!embedded && (mounted == TB_VFS_NOT_FOUND || mounted == TB_VFS_INPUT_FAILED))
+    {
+        tb_tool_say(console,
+                    "%s: error: its data, %s, is missing or cannot be read: ship it beside the "
+                    "program, as badger build made them [package]\n",
+                    name, where);
+    }
+    else if (mounted == TB_VFS_KEY_REQUIRED)
+    {
+        tb_tool_say(console,
+                    "%s: error: its data, %s, is obfuscated, and the program has no key: ship "
+                    "the program and its data from one build [package]\n",
+                    name, where);
+    }
+    else if (mounted == TB_VFS_WRONG_KEY)
+    {
+        tb_tool_say(console,
+                    "%s: error: its data, %s, was made with another key: ship the program and "
+                    "its data from one build [package]\n",
+                    name, where);
+    }
+    else
+    {
+        tb_tool_say(console, "%s: error: its data, %s, is damaged or not a package: %s [package]\n",
+                    name, where, tb_vfs_result_name(mounted));
+    }
+    return false;
+}
+
+/* Checks the features a package's program grants; false, said, when one is
+ * refused, which only a program built wrongly meets. */
+static bool tb_tool_grant_package(const tb_script_console *console,
+                                  const tb_tool_package_options *options)
+{
+    const char *culprit = NULL;
+    tb_script_result checked =
+        tb_script_features_check(options->features, options->feature_count, &culprit);
+    if (checked == TB_SCRIPT_OK)
+    {
+        return true;
+    }
+    tb_tool_say(console,
+                "%s: error: it needs the feature \"%s\", which its build does not carry: build it "
+                "again with badger build [feature]\n",
+                options->name, culprit == NULL ? "" : culprit);
+    return false;
+}
+
+int tb_tool_run_package(const tb_tool_package_options *options)
+{
+    TB_ASSERT(options != NULL && options->name != NULL);
+    TB_ASSERT((options->bytes != NULL) != (options->path != NULL));
+    TB_ASSERT(options->arguments != NULL || options->argument_count == 0);
+    tb_tool_session session = {0};
+    tb_tool_begin(&session, options->console, options->color);
+    const tb_script_console *console = session.console;
+    struct tb_vfs *vfs = tb_vfs_create(NULL);
+    tb_script *script = NULL;
+    int code = TB_TOOL_EXIT_FAILURE;
+    if (!tb_tool_grant_package(console, options) || !tb_tool_mount_package(console, vfs, options))
+    {
+        goto done;
+    }
+    tb_script_config config = TB_SCRIPT_CONFIG_INIT;
+    config.vfs = vfs;
+    config.features = options->features;
+    config.feature_count = options->feature_count;
+    config.console = session.script_console;
+    config.arguments = options->arguments;
+    config.argument_count = options->argument_count;
+    config.bytecode = true;
+    tb_script_result made = tb_script_create(&config, &script);
+    if (made != TB_SCRIPT_OK)
+    {
+        tb_tool_say(console, "%s: error: the Ruby runtime could not start: %s [engine]\n",
+                    options->name, tb_script_result_name(made));
+        goto done;
+    }
+    code = tb_tool_main(console, script, options->arguments, options->argument_count);
+done:
+    (void)console->flush(console->context);
+    tb_script_destroy(script);
+    tb_vfs_destroy(vfs);
+    return code;
 }
 
 int tb_tool_run(const tb_tool_options *options)
@@ -342,7 +451,7 @@ int tb_tool_run(const tb_tool_options *options)
                     options->directory, tb_script_result_name(made));
         goto done;
     }
-    code = tb_tool_main(console, script, options);
+    code = tb_tool_main(console, script, options->arguments, options->argument_count);
 done:
     (void)console->flush(console->context);
     tb_script_destroy(script);

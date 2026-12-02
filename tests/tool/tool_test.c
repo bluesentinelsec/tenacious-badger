@@ -241,6 +241,28 @@ TB_TEST(tool, main_is_called_with_the_arguments_and_returns_zero)
     tool_close(&tree);
 }
 
+/* badger run reads the project's data/ through the VFS, by the names a
+ * program badger build made reads it by in its package. */
+TB_TEST(tool, data_files_are_read_from_the_project_s_data_directory)
+{
+    TOOL_REQUIRE_CONSOLE();
+    tool_tree tree = {0};
+    tool_open(&tree, "\"console\"",
+              "def main(args)\n"
+              "  puts(Badger::Data.read(\"words/hello.txt\"))\n"
+              "  puts(Badger::Data.exist?(\"words/none.txt\"))\n"
+              "end\n");
+    tool_directory(&tree, "data");
+    tool_directory(&tree, "data/words");
+    tool_file(&tree, "data/words/hello.txt", "Hello");
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(console.output, ==, "Hello\nfalse\n");
+    TB_TEST_EXPECT_STRING(console.error, ==, "");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
 TB_TEST(tool, exit_sets_the_code_wherever_it_is_called)
 {
     TOOL_REQUIRE_CONSOLE();
