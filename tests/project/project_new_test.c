@@ -50,15 +50,18 @@ static bool fake_create(void *context, const char *path, char *message, size_t c
     fake_vcs *const fake = context;
     fake->creates++;
     (void)tb_fmt_buffer(fake->created_in, sizeof(fake->created_in), "%s", path);
+    /* As git does, a directory of its own in the repository's root; a
+     * failure may leave it half made. */
+    char metadata[TEST_PATH_CAPACITY] = {0};
+    (void)tb_fmt_buffer(metadata, sizeof(metadata), "%s/.git", path);
+    const bool made =
+        tb_fs_make_directory((tb_path_view){metadata, tb_str_length(metadata)}) == TB_FS_OK;
     if (fake->fail_create)
     {
         (void)tb_fmt_buffer(message, capacity, "git init failed: no");
         return false;
     }
-    /* As git does, a directory of its own in the repository's root. */
-    char metadata[TEST_PATH_CAPACITY] = {0};
-    (void)tb_fmt_buffer(metadata, sizeof(metadata), "%s/.git", path);
-    return tb_fs_make_directory((tb_path_view){metadata, tb_str_length(metadata)}) == TB_FS_OK;
+    return made;
 }
 
 static bool fake_user_name(void *context, char *buffer, size_t capacity)
@@ -280,19 +283,44 @@ TB_TEST(project_new, version_control_is_git_only_where_it_can_be)
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
 
-    /* Without git, none; and asking for git says how to get it. */
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+
+    /* Without git, none, with a warning that says what to do; and asking for
+     * git says how to get it. */
     TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_VCS), ==, "none");
+    TB_TEST_EXPECT_UINT(tb_project_plan_repository(plan, message, sizeof(message)), ==,
+                        TB_PROJECT_REPOSITORY_UNAVAILABLE);
+    TB_TEST_EXPECT_STRING(message, ==,
+                          "git was not found, so the project has no repository. Once git is "
+                          "installed, run `git init` in the project. Install git.");
     expect_refused(plan, TB_PROJECT_FIELD_VCS, "git", "git was not found. Install git.");
     expect_refused(plan, TB_PROJECT_FIELD_VCS, "svn",
                    "\"svn\" is not a version-control system badger knows. Use git or none.");
+    /* --vcs none says no repository is wanted: nothing to warn of. */
     set(plan, TB_PROJECT_FIELD_VCS, "none");
     TB_TEST_EXPECT(!tb_project_plan_makes_repository(plan));
+    TB_TEST_EXPECT_UINT(tb_project_plan_repository(plan, message, sizeof(message)), ==,
+                        TB_PROJECT_REPOSITORY_NONE);
+    TB_TEST_EXPECT_STRING(message, ==, "");
 
-    /* Inside a repository already, as Cargo does: none. */
+    /* Inside a repository already, as Cargo does: none, said in one line. */
     tb_project_plan *const inside = make_plan("/work", registry);
     fake.available = true;
     fake.inside = true;
     TB_TEST_EXPECT_STRING(tb_project_plan_get(inside, TB_PROJECT_FIELD_VCS), ==, "none");
+    TB_TEST_EXPECT_UINT(tb_project_plan_repository(inside, message, sizeof(message)), ==,
+                        TB_PROJECT_REPOSITORY_INSIDE);
+    TB_TEST_EXPECT_STRING(message, ==,
+                          "No git repository is made: the project is inside one already.");
+
+    /* With git, outside any repository, one is made, given or not. */
+    fake.inside = false;
+    TB_TEST_EXPECT_UINT(tb_project_plan_repository(inside, message, sizeof(message)), ==,
+                        TB_PROJECT_REPOSITORY_MADE);
+    TB_TEST_EXPECT_STRING(message, ==, "");
+    set(inside, TB_PROJECT_FIELD_VCS, "git");
+    TB_TEST_EXPECT_UINT(tb_project_plan_repository(inside, message, sizeof(message)), ==,
+                        TB_PROJECT_REPOSITORY_MADE);
     tb_project_plan_destroy(inside);
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
@@ -594,22 +622,59 @@ TB_TEST(project_new, a_directory_not_empty_is_refused_and_left_alone)
     remove_tree(workspace);
 }
 
-TB_TEST(project_new, a_failed_repository_leaves_nothing)
+TB_TEST(project_new, a_failed_repository_keeps_the_project_without_one)
 {
     char workspace[TEST_PATH_CAPACITY] = {0};
+    char project_directory[TEST_PATH_CAPACITY] = {0};
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
     fake_vcs fake = {.available = true, .user_name = "M", .fail_create = true};
     tb_vcs_registry *const registry = fake_registry(&fake);
 
+    /* A repository is a convenience: the project is made without it, with
+     * git's reason to warn of, and keeps nothing of the half-made one. */
     make_workspace(workspace, sizeof(workspace));
     tb_project_plan *const plan = make_plan(workspace, registry);
     TB_TEST_EXPECT_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
-                        TB_PROJECT_WRITE_FAILED);
+                        TB_PROJECT_WRITE_UNVERSIONED);
     TB_TEST_EXPECT_STRING(message, ==, "git init failed: no");
-    TB_TEST_EXPECT_UINT(entries(workspace), ==, 0);
+    TB_TEST_EXPECT_UINT(fake.creates, ==, 1);
+    (void)tb_fmt_buffer(project_directory, sizeof(project_directory), "%s/My-Tool", workspace);
+    TB_TEST_EXPECT(exists(project_directory, "project.json"));
+    TB_TEST_EXPECT(exists(project_directory, ".gitignore"));
+    TB_TEST_EXPECT(!exists(project_directory, ".git"));
+    TB_TEST_EXPECT_UINT(entries(workspace), ==, 1);
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
     remove_tree(workspace);
+}
+
+TB_TEST(project_new, the_ignore_file_is_short_and_says_why)
+{
+    fake_vcs fake = {.available = false, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+
+    /* Written even without git, so that a later `git init` finds it:
+     * badger's own directories at the root, then what systems and editors
+     * leave, and nothing a project might mean to keep. */
+    const char *const text = tb_project_plan_file_text(plan, ".gitignore");
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT_STRING(text, ==,
+                          "# badger's own, at the project's root: its working files, and the\n"
+                          "# builds and packages it writes.\n"
+                          "/.badger/\n"
+                          "/out/\n"
+                          "\n"
+                          "# What operating systems leave in a folder.\n"
+                          ".DS_Store\n"
+                          "Thumbs.db\n"
+                          "\n"
+                          "# Editors' swap and backup files.\n"
+                          "*.swp\n"
+                          "*.swo\n"
+                          "*~\n");
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
 }
 
 TB_TEST(project_new, a_value_that_breaks_its_rule_is_not_written)
