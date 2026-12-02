@@ -66,30 +66,45 @@ static bool script_read(void *context, char *buffer, size_t capacity, size_t *le
  * A version-control backend that makes a repository's directory.
  * ------------------------------------------------------------------------- */
 
-static size_t created_repositories = 0;
+/* What the fake git does, set by a test before its run; run_new() puts
+ * them back to a git that is found, outside any repository, and works. */
+typedef struct fake_git
+{
+    bool missing;
+    bool inside;
+    bool fails;
+    size_t created_repositories;
+} fake_git;
+
+static fake_git git_behavior = {0};
 
 static bool fake_available(void *context)
 {
     (void)context;
-    return true;
+    return !git_behavior.missing;
 }
 
 static bool fake_inside(void *context, const char *path)
 {
     (void)context;
     (void)path;
-    return false;
+    return git_behavior.inside;
 }
 
 static bool fake_create(void *context, const char *path, char *message, size_t capacity)
 {
     char metadata[TEST_PATH_CAPACITY] = {0};
     (void)context;
-    (void)message;
-    (void)capacity;
-    created_repositories++;
+    git_behavior.created_repositories++;
     (void)tb_fmt_buffer(metadata, sizeof(metadata), "%s/.git", path);
-    return tb_fs_make_directory((tb_path_view){metadata, tb_str_length(metadata)}) == TB_FS_OK;
+    const bool made =
+        tb_fs_make_directory((tb_path_view){metadata, tb_str_length(metadata)}) == TB_FS_OK;
+    if (git_behavior.fails)
+    {
+        (void)tb_fmt_buffer(message, capacity, "git init failed: fatal: no room");
+        return false;
+    }
+    return made;
 }
 
 static bool fake_user_name(void *context, char *buffer, size_t capacity)
@@ -108,6 +123,7 @@ static tb_vcs_registry *fake_registry(void)
                                 .ignore_file = ".gitignore",
                                 .version = 1,
                                 .available = fake_available,
+                                .install_hint = "Install git.",
                                 .inside_repository = fake_inside,
                                 .create_repository = fake_create,
                                 .user_name = fake_user_name};
@@ -165,10 +181,12 @@ static bool said(const capture *text, const char *expected)
     return tb_str_find(text->text, 0, TB_STR_END, expected) != TB_STR_NOT_FOUND;
 }
 
-/* Runs `badger new` with its arguments, the answers, and a person at the
- * terminal or not, in a new temporary directory, which the caller removes. */
-static void run_new(run *result, const char *const *arguments, size_t argument_count,
-                    const char *const *answers, size_t answer_count, bool interactive)
+/* Runs `badger new` with its arguments, the answers, a person at the
+ * terminal or not, and git as `git` has it, in a new temporary directory,
+ * which the caller removes. */
+static void run_new_with_git(run *result, const char *const *arguments, size_t argument_count,
+                             const char *const *answers, size_t answer_count, bool interactive,
+                             fake_git git)
 {
     char previous[TEST_PATH_CAPACITY] = {0};
     const char *line[32] = {"badger", "new"};
@@ -201,11 +219,21 @@ static void run_new(run *result, const char *const *arguments, size_t argument_c
     TB_TEST_REQUIRE_UINT(tb_process_current_directory(previous, sizeof(previous)), >, 0);
     TB_TEST_REQUIRE(tb_process_set_current_directory(result->workspace));
     (void)tb_command_register(commands, &create);
-    created_repositories = 0;
+    git_behavior = git;
+    git_behavior.created_repositories = 0;
     result->status = tb_command_main(commands, &program, argument_count + 2u, line, &io);
     TB_TEST_EXPECT(tb_process_set_current_directory(previous));
     tb_command_registry_destroy(commands);
     tb_vcs_registry_destroy(registry);
+}
+
+/* As run_new_with_git(), with a git that is found and works. */
+static void run_new(run *result, const char *const *arguments, size_t argument_count,
+                    const char *const *answers, size_t answer_count, bool interactive)
+{
+    const fake_git working = {0};
+    run_new_with_git(result, arguments, argument_count, answers, answer_count, interactive,
+                     working);
 }
 
 /* -------------------------------------------------------------------------
@@ -257,7 +285,7 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/lib/cli/app_test.rb"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/internal/punctuation.rb"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/.git"));
-    TB_TEST_EXPECT_UINT(created_repositories, ==, 1);
+    TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 1);
     remove_tree(result.workspace);
 }
 
@@ -505,7 +533,124 @@ TB_TEST(host_new, quiet_says_nothing_and_none_makes_no_repository)
     TB_TEST_EXPECT_UINT(result.output.length, ==, 0);
     TB_TEST_EXPECT(exists_in(&result, "My-Tool/project.json"));
     TB_TEST_EXPECT(!exists_in(&result, "My-Tool/.git"));
-    TB_TEST_EXPECT_UINT(created_repositories, ==, 0);
+    TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 0);
+    remove_tree(result.workspace);
+}
+
+/* -------------------------------------------------------------------------
+ * Version control: git missing, failing, or a repository around the project.
+ * ------------------------------------------------------------------------- */
+
+/* The warning `badger new` gives when git is not found and --vcs was not given. */
+#define TEST_GIT_MISSING                                                                           \
+    "warning: git was not found, so the project has no repository. Once git is installed, run "    \
+    "`git init` in the project. Install git.\n"
+
+TB_TEST(host_new, without_git_the_project_is_made_with_a_warning)
+{
+    const fake_git missing = {.missing = true};
+    run result;
+
+    /* Most projects want a repository: its absence is said, on standard
+     * error, with what to do, and the project is still made. */
+    run_new_with_git(&result, NULL, 0, NULL, 0, false, missing);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created tool `My-Tool` in ./My-Tool\n");
+    TB_TEST_EXPECT_STRING(result.error.text, ==, TEST_GIT_MISSING);
+    TB_TEST_EXPECT(exists_in(&result, "My-Tool/project.json"));
+    TB_TEST_EXPECT(exists_in(&result, "My-Tool/.gitignore"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-Tool/.git"));
+    TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 0);
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, without_git_quiet_still_warns_and_a_dry_run_warns_too)
+{
+    static const char *const quiet[] = {"--quiet"};
+    static const char *const dry[] = {"--dry-run"};
+    const fake_git missing = {.missing = true};
+    run result;
+
+    /* --quiet silences what was made, not what needs fixing. */
+    run_new_with_git(&result, quiet, TB_TEST_COUNT_OF(quiet), NULL, 0, false, missing);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_UINT(result.output.length, ==, 0);
+    TB_TEST_EXPECT_STRING(result.error.text, ==, TEST_GIT_MISSING);
+    remove_tree(result.workspace);
+
+    /* A dry run says what would happen: no `git init`, and why. */
+    run_new_with_git(&result, dry, TB_TEST_COUNT_OF(dry), NULL, 0, false, missing);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(!said(&result.output, "git init`.\n"));
+    TB_TEST_EXPECT_STRING(result.error.text, ==, TEST_GIT_MISSING);
+    TB_TEST_EXPECT(!exists_in(&result, "My-Tool"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, without_git_the_summary_flags_it)
+{
+    static const char *const answers[] = {"", "", "", "", "", "", ""};
+    const fake_git missing = {.missing = true};
+    run result;
+
+    run_new_with_git(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true, missing);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --vcs           none                  "
+                                        "(warning: git was not found)\n"));
+    TB_TEST_EXPECT_STRING(result.error.text, ==, TEST_GIT_MISSING);
+    TB_TEST_EXPECT(exists_in(&result, "My-Tool/project.json"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, asking_for_git_without_it_is_an_error_and_makes_nothing)
+{
+    static const char *const arguments[] = {"--vcs", "git"};
+    const fake_git missing = {.missing = true};
+    run result;
+
+    /* Asked for by name, a repository is not optional: nothing is made. */
+    run_new_with_git(&result, arguments, TB_TEST_COUNT_OF(arguments), NULL, 0, false, missing);
+    TB_TEST_EXPECT_INT(result.status, ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_STRING(result.error.text, ==,
+                          "error: --vcs \"git\": git was not found. Install git.\n");
+    TB_TEST_EXPECT_UINT(result.output.length, ==, 0);
+    TB_TEST_EXPECT(!exists_in(&result, "My-Tool"));
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, inside_a_repository_one_line_says_none_was_made)
+{
+    const fake_git inside = {.inside = true};
+    run result;
+
+    run_new_with_git(&result, NULL, 0, NULL, 0, false, inside);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.output.text, ==,
+                          "Created tool `My-Tool` in ./My-Tool\n"
+                          "No git repository is made: the project is inside one already.\n");
+    TB_TEST_EXPECT_UINT(result.error.length, ==, 0);
+    TB_TEST_EXPECT(!exists_in(&result, "My-Tool/.git"));
+    TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 0);
+    remove_tree(result.workspace);
+}
+
+TB_TEST(host_new, a_failed_git_init_warns_and_keeps_the_project)
+{
+    const fake_git failing = {.fails = true};
+    run result;
+
+    /* git's own reason, as a warning; the project stands without the
+     * half-made repository, and the run succeeds. */
+    run_new_with_git(&result, NULL, 0, NULL, 0, false, failing);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created tool `My-Tool` in ./My-Tool\n");
+    TB_TEST_EXPECT_STRING(result.error.text, ==,
+                          "warning: git init failed: fatal: no room\n"
+                          "  The project was made without a repository; run `git init` in it "
+                          "to make one.\n");
+    TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 1);
+    TB_TEST_EXPECT(exists_in(&result, "My-Tool/project.json"));
+    TB_TEST_EXPECT(!exists_in(&result, "My-Tool/.git"));
     remove_tree(result.workspace);
 }
 
@@ -554,6 +699,28 @@ TB_TEST(host_new, color_always_colors_the_questions_and_the_summary)
     TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --binary        Weather-Report        "
                                         "\x1b[2m(the program: Weather-Report.exe on "
                                         "Windows)\x1b[0m\n"));
+    remove_tree(result.workspace);
+    tb_color_set_when(TB_COLOR_AUTO);
+}
+
+/* The warning that git is missing: warning: yellow on standard error, and
+ * the summary's note yellow. */
+TB_TEST(host_new, color_always_colors_the_warnings)
+{
+    static const char *const arguments[] = {"--color", "always"};
+    static const char *const answers[] = {"", "", "", "", "", "", ""};
+    const fake_git missing = {.missing = true};
+    run result;
+
+    run_new_with_git(&result, arguments, TB_TEST_COUNT_OF(arguments), answers,
+                     TB_TEST_COUNT_OF(answers), true, missing);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.error.text, ==,
+                          "\x1b[1;33mwarning:\x1b[0m git was not found, so the project has no "
+                          "repository. Once git is installed, run `git init` in the project. "
+                          "Install git.\n");
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --vcs           none                  "
+                                        "\x1b[1;33m(warning: git was not found)\x1b[0m\n"));
     remove_tree(result.workspace);
     tb_color_set_when(TB_COLOR_AUTO);
 }

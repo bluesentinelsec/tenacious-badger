@@ -97,6 +97,16 @@ static void tb_new_error(const tb_new_run *run, const char *message)
     tb_str_free(NULL, line);
 }
 
+/* `warning: MESSAGE` on standard error: something the user should fix, which
+ * did not stop the project being made. Said even with --quiet. */
+static void tb_new_warning(const tb_new_run *run, const char *message)
+{
+    char *const line = tb_fmt_string(NULL, "warning: %s\n", message);
+    tb_color_write_diagnostic(run->call->io->error, run->call->io->error_context, run->color_error,
+                              line, tb_str_length(line));
+    tb_str_free(NULL, line);
+}
+
 /* A mark of failure before a reason, under a question. */
 static void tb_new_refused(const tb_new_run *run, const char *message)
 {
@@ -231,6 +241,44 @@ static void tb_new_row(const tb_new_run *run, tb_project_field field, const char
     (void)tb_command_print(run->call, "\n");
 }
 
+/* The summary's note on --vcs: why there is no repository, or that one is
+ * kept; NULL when one is made, or none was asked for. */
+static const char *tb_new_repository_note(tb_new_run *run)
+{
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+
+    switch (tb_project_plan_repository(run->plan, message, sizeof(message)))
+    {
+    case TB_PROJECT_REPOSITORY_REUSED:
+        return "(the existing repository)";
+    case TB_PROJECT_REPOSITORY_UNAVAILABLE:
+        return "(warning: git was not found)";
+    case TB_PROJECT_REPOSITORY_INSIDE:
+        return "(inside a repository already)";
+    case TB_PROJECT_REPOSITORY_MADE:
+    case TB_PROJECT_REPOSITORY_NONE:
+        break;
+    }
+    return NULL;
+}
+
+/* What is said of the repository once the project is made, or would be: a
+ * warning when git was not found, and a line when the project is inside a
+ * repository already. `repository` and `message` are what
+ * tb_project_plan_repository() said before anything was written. */
+static void tb_new_say_repository(const tb_new_run *run, tb_project_repository repository,
+                                  const char *message)
+{
+    if (repository == TB_PROJECT_REPOSITORY_UNAVAILABLE)
+    {
+        tb_new_warning(run, message);
+    }
+    else if (repository == TB_PROJECT_REPOSITORY_INSIDE && run->verbosity >= 0)
+    {
+        (void)tb_command_print(run->call, "%s\n", message);
+    }
+}
+
 static void tb_new_summary(tb_new_run *run)
 {
     char note[TB_NEW_LINE_CAPACITY] = {0};
@@ -267,14 +315,7 @@ static void tb_new_summary(tb_new_run *run)
     tb_new_row(run, TB_PROJECT_FIELD_ID, NULL);
     tb_new_row(run, TB_PROJECT_FIELD_MODULE, NULL);
     tb_new_row(run, TB_PROJECT_FIELD_DIRECTORY, NULL);
-    if (tb_project_plan_reuses_repository(run->plan))
-    {
-        tb_new_row(run, TB_PROJECT_FIELD_VCS, "(the existing repository)");
-    }
-    else
-    {
-        tb_new_row(run, TB_PROJECT_FIELD_VCS, NULL);
-    }
+    tb_new_row(run, TB_PROJECT_FIELD_VCS, tb_new_repository_note(run));
     (void)tb_command_print(run->call, "  \xe2\x94\x94");
     tb_new_rule(run, TB_NEW_BOX_WIDTH - 2u);
     (void)tb_command_print(run->call, "\n\n");
@@ -421,6 +462,9 @@ static void tb_new_dry_run(tb_new_run *run)
     const char *names[TB_PROJECT_MOST_FILES] = {NULL};
     const size_t count = tb_project_plan_files(run->plan, names, TB_PROJECT_MOST_FILES);
     const bool here = tb_str_equal(tb_new_where(run), "here");
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    const tb_project_repository repository =
+        tb_project_plan_repository(run->plan, message, sizeof(message));
 
     (void)tb_command_print(
         run->call, "Would create %s `%s` %s%s%s:\n",
@@ -432,16 +476,17 @@ static void tb_new_dry_run(tb_new_run *run)
     {
         (void)tb_command_print(run->call, "  %s\n", names[index]);
     }
-    if (tb_project_plan_makes_repository(run->plan))
+    if (repository == TB_PROJECT_REPOSITORY_MADE)
     {
         (void)tb_command_print(run->call, "and run `%s init`.\n",
                                tb_project_plan_get(run->plan, TB_PROJECT_FIELD_VCS));
     }
-    else if (tb_project_plan_reuses_repository(run->plan))
+    else if (repository == TB_PROJECT_REPOSITORY_REUSED)
     {
         (void)tb_command_print(run->call, "in the existing %s repository.\n",
                                tb_project_plan_get(run->plan, TB_PROJECT_FIELD_VCS));
     }
+    tb_new_say_repository(run, repository, message);
 }
 
 /* What a person reads once it is made: the one line that makes it again
@@ -483,27 +528,10 @@ static void tb_new_next_steps(tb_new_run *run)
                            "  badger package               build it to ship\n");
 }
 
-static int tb_new_create(tb_new_run *run)
+/* "Created tool `Weather-Report` in ./Weather-Report", and the repository
+ * it is in when that was there before. */
+static void tb_new_say_created(tb_new_run *run, bool reused)
 {
-    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
-    const bool reused = tb_project_plan_reuses_repository(run->plan);
-    const tb_project_write_result result =
-        tb_project_plan_write(run->plan, message, sizeof(message));
-
-    if (result == TB_PROJECT_WRITE_INVALID || result == TB_PROJECT_WRITE_TAKEN)
-    {
-        tb_new_error(run, message);
-        return TB_CLI_EXIT_USAGE;
-    }
-    if (result != TB_PROJECT_WRITE_OK)
-    {
-        tb_new_error(run, message);
-        return TB_NEW_FAILED;
-    }
-    if (run->verbosity < 0)
-    {
-        return EXIT_SUCCESS;
-    }
     const bool here = tb_str_equal(tb_new_where(run), "here");
     tb_new_styled(run, TB_COLOR_STYLE_SUCCESS, "Created");
     (void)tb_command_print(run->call, " %s `%s` %s%s",
@@ -514,12 +542,47 @@ static int tb_new_create(tb_new_run *run)
     {
         (void)tb_command_print(run->call, ", in the existing %s repository.\n",
                                tb_project_plan_get(run->plan, TB_PROJECT_FIELD_VCS));
+        return;
     }
-    else
+    (void)tb_command_print(run->call, "\n");
+}
+
+static int tb_new_create(tb_new_run *run)
+{
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    char why[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    char failed[TB_NEW_LINE_CAPACITY] = {0};
+    /* Asked before writing: once it is written, the project is its own
+     * repository, or holds one. */
+    const tb_project_repository repository =
+        tb_project_plan_repository(run->plan, why, sizeof(why));
+    const tb_project_write_result result =
+        tb_project_plan_write(run->plan, message, sizeof(message));
+
+    if (result == TB_PROJECT_WRITE_INVALID || result == TB_PROJECT_WRITE_TAKEN)
     {
-        (void)tb_command_print(run->call, "\n");
+        tb_new_error(run, message);
+        return TB_CLI_EXIT_USAGE;
     }
-    if (run->interactive)
+    if (result == TB_PROJECT_WRITE_FAILED)
+    {
+        tb_new_error(run, message);
+        return TB_NEW_FAILED;
+    }
+    if (run->verbosity >= 0)
+    {
+        tb_new_say_created(run, repository == TB_PROJECT_REPOSITORY_REUSED);
+    }
+    if (result == TB_PROJECT_WRITE_UNVERSIONED)
+    {
+        (void)tb_fmt_buffer(failed, sizeof(failed),
+                            "%s\n  The project was made without a repository; run `%s init` "
+                            "in it to make one.",
+                            message, tb_project_plan_get(run->plan, TB_PROJECT_FIELD_VCS));
+        tb_new_warning(run, failed);
+    }
+    tb_new_say_repository(run, repository, why);
+    if (run->verbosity >= 0 && run->interactive)
     {
         tb_new_next_steps(run);
     }
