@@ -88,19 +88,58 @@ static bool tb_vcs_git_inside(void *context, const char *path)
     return inside;
 }
 
+/* What git wrote to standard error, on one line for a message: each run of
+ * line breaks a "; ", and none at either end. False when it wrote nothing. */
+static bool tb_vcs_one_line(const tb_process_outcome *outcome, char *buffer, size_t capacity)
+{
+    static const char breaks[] = "\r\n";
+    size_t used = 0;
+    size_t begin = 0;
+
+    if (outcome->error == NULL || capacity == 0)
+    {
+        return false;
+    }
+    buffer[0] = '\0';
+    while (begin < outcome->error_length)
+    {
+        begin += tb_str_span(outcome->error, begin, outcome->error_length, breaks);
+        if (begin >= outcome->error_length)
+        {
+            break;
+        }
+        size_t end = tb_str_find_any(outcome->error, begin, outcome->error_length, breaks);
+        if (end == TB_STR_NOT_FOUND)
+        {
+            end = outcome->error_length;
+        }
+        used += tb_fmt_buffer(buffer + used, capacity - used, "%s%.*s", used > 0 ? "; " : "",
+                              (int)(end - begin), outcome->error + begin);
+        if (used >= capacity)
+        {
+            /* Cut short, and terminated, by the buffer. */
+            break;
+        }
+        begin = end;
+    }
+    return buffer[0] != '\0';
+}
+
 static bool tb_vcs_git_create(void *context, const char *path, char *message, size_t capacity)
 {
     const char *const arguments[] = {"init", "--quiet"};
     tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
+    char said[TB_VCS_MESSAGE_CAPACITY] = {0};
 
     (void)context;
     TB_ASSERT(path != NULL && message != NULL);
     const bool created = tb_vcs_git_run(path, arguments, 2, &outcome);
     if (!created)
     {
-        const char *const said = outcome.error != NULL && outcome.error_length > 0
-                                     ? outcome.error
-                                     : tb_process_status_name(outcome.status);
+        if (!tb_vcs_one_line(&outcome, said, sizeof(said)))
+        {
+            (void)tb_fmt_buffer(said, sizeof(said), "%s", tb_process_status_name(outcome.status));
+        }
         (void)tb_fmt_buffer(message, capacity, "git init failed: %s", said);
     }
     tb_process_outcome_release(&outcome);
