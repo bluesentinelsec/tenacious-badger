@@ -525,3 +525,11 @@ hidden or under `out/`, tests included, with whether it is formatted, its
 diagnostics and a unified diff (`tb_ruby_format_diff()`), and each changed
 file written back whole, atomically. See [the Ruby
 formatter](ruby-format.md#a-projects-tree).
+
+`badger format`, or `badger fmt`, formats the Ruby of the project in the
+current directory, as `go fmt` and `cargo fmt` do: in place by default,
+listing the files it changed; `--check` lists the files that are not
+formatted and `--diff` shows how, each changing nothing and exiting 1 when
+there is one, for CI. What the formatter cannot fix is reported as
+`file:line:column: error: message [rule]` and fails the command. See
+[badger format](badger-format.md).

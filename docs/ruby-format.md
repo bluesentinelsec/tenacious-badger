@@ -11,7 +11,7 @@ no options.
 
 The formatter is part of the runtime ([decision
 0008](decisions/0008-badger-is-the-studio.md)), so that every front end
-formats with the same code: `badger format` (#483), the style check, and a
+formats with the same code: [`badger format`](badger-format.md), the style check, and a
 code editor's plugin to come. `badger/ruby_format.h` is its interface:
 
 ```c
@@ -301,8 +301,7 @@ rewrite is an edit of the text, kept or left by the comparison.
 
 ## Not yet
 
-- **The front ends.** `badger format [--check] <paths>...` waits for the
-  command shape (#483). The style check in Python, `tools/check_ruby_style.py`,
+- **The style check.** The style check in Python, `tools/check_ruby_style.py`,
   is to be replaced by these rules (#487).
 - **Ruby in documentation**, the ` ```ruby ` blocks of Markdown and the
   `@code{.rb}` blocks of headers, is neither formatted nor checked by the
