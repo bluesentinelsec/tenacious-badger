@@ -519,27 +519,17 @@ static bool tb_host_draw(tb_host *host, const tb_host_frame *frame)
  * The check of the device at the first pause.
  * ------------------------------------------------------------------------- */
 
-/* What a frame of the check draws: the host's frame, as it was, on the
- * device the renderer has, which the check may have replaced. */
+/* What a frame of the check draws: the host's frame, as it was. */
 typedef struct tb_host_check_frame
 {
     tb_host *host;
     const tb_host_frame *frame;
-    tb_rhi_device *device; /* The device the scene was last told of. */
 } tb_host_check_frame;
 
 static bool tb_host_draw_for_check(void *user)
 {
-    tb_host_check_frame *const drawn = user;
-    tb_rhi_device *const device = tb_renderer_device(drawn->host->renderer);
+    const tb_host_check_frame *const drawn = user;
 
-    /* A scene that holds the device, or objects of its own on it, follows
-     * a new one before it draws, as it does after the options switch it. */
-    if (device != drawn->device)
-    {
-        drawn->device = device;
-        tb_host_director_settings_changed(drawn->host->director, TB_HOST_CHANGE_RENDERER);
-    }
     return tb_host_draw(drawn->host, drawn->frame);
 }
 
@@ -582,7 +572,8 @@ static void tb_host_check_failed(tb_host *host, const char *why)
 static void tb_host_check_paused(tb_host *host, const tb_host_frame *frame)
 {
     const tb_host_pause_check *const asked = &host->options->pause_check;
-    tb_host_check_frame drawn = {host, frame, tb_renderer_device(host->renderer)};
+    tb_host_check_frame drawn = {host, frame};
+    tb_rhi_device *const device = tb_renderer_device(host->renderer);
     tb_renderer_device_check check = {.change = asked->change,
                                       .shaders = host->shader_files,
                                       .draw = tb_host_draw_for_check,
@@ -608,8 +599,12 @@ static void tb_host_check_paused(tb_host *host, const tb_host_frame *frame)
         check.device.backend = (tb_rhi_backend)index;
     }
     const tb_rhi_result result = tb_renderer_check_device(host->renderer, &check, &report, &error);
-    /* A check that failed may still have left a new device behind. */
-    if (tb_renderer_device(host->renderer) != drawn.device)
+    /* A scene that holds the device, or objects of its own on it, follows a
+     * new one, as it does after the options switch it. It is told once the
+     * check is over, so that it makes its objects again on the device it
+     * keeps, not on a switch's destination; while the check draws, it draws
+     * through the renderer alone. */
+    if (tb_renderer_device(host->renderer) != device)
     {
         tb_host_director_settings_changed(host->director, TB_HOST_CHANGE_RENDERER);
     }

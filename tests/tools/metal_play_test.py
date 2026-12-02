@@ -37,7 +37,7 @@ def draw(executable, arguments, directory):
                                                'WGL: a desktop OpenGL 4.1 core driver is required')):
             print(output)
             sys.exit(77)
-        raise RuntimeError(output)
+        raise RuntimeError(f'exit status {process.returncode}' + chr(10) + output)
     if 'could not be made' in output:
         raise RuntimeError(output)
     return output
