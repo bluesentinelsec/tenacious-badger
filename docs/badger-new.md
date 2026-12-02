@@ -122,7 +122,7 @@ Next:
   cd Weather-Report
   badger run --args Seattle    run it, passing "Seattle" to main(args)
   badger test                  run its tests
-  badger package               build it to ship
+  badger build                 ship it as one program, in out/dist
 ```
 
 **Why it is shaped this way:**
@@ -351,7 +351,7 @@ entry point at the root, the public code in `lib/`, the private code in
 ```text
 Weather-Report/
 ├── project.json         every key written, defaults included (decision 0002)
-├── README.md            name, description, and how to run, test and package it
+├── README.md            name, description, and how to run, test and ship it
 ├── .gitignore           badger's /.badger/ and /out/, OS and editor leftovers (section 9)
 ├── main.rb              the one entry point: main(args), which runs the application
 ├── lib/                 public: what other projects may require
