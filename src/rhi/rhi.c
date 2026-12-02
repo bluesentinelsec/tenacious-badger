@@ -476,7 +476,7 @@ static void tb_rhi_log(const tb_rhi_device_options *options, tb_log_level level,
         return;
     }
     va_start(arguments, format);
-    (void)tb_log_vprintf(options->log, level, "rhi", format, arguments);
+    (void)tb_log_vformat(options->log, level, NULL, 0, format, arguments);
     va_end(arguments);
 }
 

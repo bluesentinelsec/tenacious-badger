@@ -14,7 +14,7 @@
  * tb_sprite_error error = {0};
  * if (tb_sprite_sheet_load_file(sheet, vfs, "sprites/hero.sprites.json", &error) != TB_SPRITE_OK)
  * {
- *     tb_log_printf(log, TB_LOG_ERROR, "media", "%s", error.message);
+ *     tb_log_error(log, "%s", error.message);
  * }
  * const size_t walk = tb_sprite_sheet_find_animation(sheet, "walk");
  * const tb_sprite_animation *const animation = tb_sprite_sheet_animation(sheet, walk);

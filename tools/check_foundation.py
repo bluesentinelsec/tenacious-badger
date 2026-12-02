@@ -103,7 +103,7 @@ FAILURES = rule('badger/assert.h', 'include/badger/assert.h', {
 })
 
 TIMING = rule('badger/platform.h', 'docs/platforms.md', {
-    'tb_platform_clock_nanoseconds':
+    'tb_platform_clock_nanoseconds, or tb_platform_utc_nanoseconds for the time of day':
         'timespec_get clock_gettime clock_gettime_nsec_np gettimeofday '
         'QueryPerformanceCounter QueryPerformanceFrequency GetTickCount GetTickCount64 '
         'mach_absolute_time mach_continuous_time',

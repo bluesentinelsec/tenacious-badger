@@ -12,6 +12,7 @@
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/vfs.h"
+#include "engine_test.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -218,10 +219,13 @@ typedef struct script_log_capture
     bool wrong_category;
 } script_log_capture;
 
-static bool script_capture_write(void *context, const tb_log_record *record)
+static bool script_capture_write(void *context, const tb_log_record *record, const char *text,
+                                 size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     script_log_capture *capture = context;
-    if (!tb_str_equal(record->category, "script"))
+    if (!tb_str_equal(record->name, "test.script"))
     {
         capture->wrong_category = true;
     }
@@ -241,9 +245,7 @@ static bool script_capture_write(void *context, const tb_log_record *record)
 TB_TEST(script, scripts_log_through_the_engine)
 {
     script_log_capture capture = {0};
-    tb_log *log = tb_log_create();
-    tb_log_config config = {TB_LOG_TRACE, NULL, script_capture_write, NULL, &capture};
-    TB_TEST_REQUIRE_UINT(tb_log_configure(log, &config), ==, TB_LOG_OK);
+    tb_log *log = tb_engine_test_log("test.script", script_capture_write, &capture);
     script_fixture fixture = script_start(log, NULL);
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "logs"), ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT_STRING(capture.text, ==, "hello 1|careful|broken|ab|one\ntwo|:x|");
@@ -255,7 +257,7 @@ TB_TEST(script, scripts_log_through_the_engine)
     script_expect(fixture.script, "Check.that(p(1, 2) == [1, 2], \"p of two\")");
     script_expect(fixture.script, "Check.that(p == nil, \"p of none\")");
     script_stop(&fixture);
-    (void)tb_log_destroy(log);
+    (void)tb_log_shutdown();
 
     /* With no log, what scripts print goes nowhere. */
     script_fixture quiet = script_start(NULL, NULL);

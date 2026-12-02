@@ -11,6 +11,7 @@
 #include "badger/rhi.h"
 #include "badger/str.h"
 #include "badger/window.h"
+#include "engine_test.h"
 
 #include "tb_test.h"
 #include "test_data.h"
@@ -26,8 +27,10 @@ typedef struct heard
     size_t count;
 } heard;
 
-static bool hear(void *context, const tb_log_record *record)
+static bool hear(void *context, const tb_log_record *record, const char *text, size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     heard *const messages = context;
     (void)record;
     messages->count++;
@@ -48,19 +51,13 @@ static void open_warp(gpu *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_device_options options = {
         .backend = TB_RHI_BACKEND_D3D12, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
-    tb_log_config config = TB_LOG_CONFIG_INIT;
 
     *opened = (gpu){0};
-    opened->log = tb_log_create();
-    config.minimum = TB_LOG_TRACE;
-    config.write_record = hear;
-    config.flush = NULL;
-    config.context = &opened->messages;
-    TB_TEST_REQUIRE_UINT(tb_log_configure(opened->log, &config), ==, TB_LOG_OK);
+    opened->log = tb_engine_test_log("test.d3d12", hear, &opened->messages);
     options.log = opened->log;
     if (tb_rhi_device_create(&options, &opened->device, &error) != TB_RHI_OK)
     {
-        (void)tb_log_destroy(opened->log);
+        (void)tb_log_shutdown();
         TB_TEST_SKIP("no WARP device: %s", error.message);
     }
     tb_rhi_device_info_of(opened->device, &opened->info);
@@ -69,7 +66,7 @@ static void open_warp(gpu *opened)
 static void close_warp(gpu *opened)
 {
     tb_rhi_device_destroy(opened->device);
-    (void)tb_log_destroy(opened->log);
+    (void)tb_log_shutdown();
 }
 
 static const tb_test_file *shader_file(const char *name)
@@ -764,8 +761,11 @@ typedef struct first_record
     char text[256];
 } first_record;
 
-static bool remember_first(void *context, const tb_log_record *record)
+static bool remember_first(void *context, const tb_log_record *record, const char *text,
+                           size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     first_record *const first = context;
     const size_t length =
         record->length < sizeof(first->text) - 1 ? record->length : sizeof(first->text) - 1;
@@ -784,8 +784,7 @@ static tb_rhi_device *open_chosen(const char *renderer, first_record *first)
 {
     tb_settings *const settings = tb_settings_create();
     tb_engine_settings engine = {0};
-    tb_log *const log = tb_log_create();
-    tb_log_config config = TB_LOG_CONFIG_INIT;
+    tb_log *const log = tb_engine_test_log("test.d3d12_chosen", remember_first, first);
     tb_rhi_device_options options = {.adapter = TB_RHI_ADAPTER_SOFTWARE};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_device *device = NULL;
@@ -797,14 +796,11 @@ static tb_rhi_device *open_chosen(const char *renderer, first_record *first)
         TB_SETTING_OK);
     tb_engine_settings_device_options(&engine, &options);
     tb_settings_destroy(settings);
-    config.minimum = TB_LOG_INFO;
-    config.write_record = remember_first;
-    config.flush = NULL;
-    config.context = first;
-    TB_TEST_REQUIRE_UINT(tb_log_configure(log, &config), ==, TB_LOG_OK);
+    /* The first record of INFO or above, which says what was chosen. */
+    TB_TEST_REQUIRE_UINT(tb_log_set_level(log, TB_LOG_INFO), ==, TB_LOG_OK);
     options.log = log;
     result = tb_rhi_device_create(&options, &device, &error);
-    (void)tb_log_destroy(log);
+    (void)tb_log_shutdown();
     if (result != TB_RHI_OK)
     {
         TB_TEST_SKIP("no WARP device: %s", error.message);

@@ -19,7 +19,7 @@ tb_bitmap *sheet = NULL;
 tb_bitmap_error error = {0};
 if (tb_bitmap_load(vfs, "sprites/hero.bmp", NULL, NULL, &sheet, &error) != TB_BITMAP_OK)
 {
-    tb_log_printf(log, TB_LOG_ERROR, "media", "%s", error.message);
+    tb_log_error(log, "%s", error.message);
     /* sprites/hero.bmp: byte 54: the pixels end early */
     return;
 }

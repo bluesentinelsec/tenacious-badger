@@ -32,7 +32,7 @@
  *     if (tb_script_require(script, "main") != TB_SCRIPT_OK)
  *     {
  *         const tb_script_error *error = tb_script_last_error(script);
- *         tb_log_printf(log, TB_LOG_ERROR, "script", "%s:%d: %s (%s)", error->file,
+ *         tb_log_error(log, "%s:%d: %s (%s)", error->file,
  *                       (int)error->line, error->message, error->class_name);
  *     }
  *     tb_script_destroy(script);
@@ -43,7 +43,7 @@
  * gems docs/scripting.md lists, and the module `Badger`. A script opens no
  * file, reaches no network, starts no process, and reads no clock except
  * through the engine: the runtime carries no gem that could. `Kernel#print`,
- * `puts` and `p` write to the engine's log, under the category "script", as
+ * `puts` and `p` write to the state's log, as
  * `Badger.log` does.
  *
  * **Actors.** A script class of `Badger::Actor` is what an actor's `script`

@@ -130,6 +130,22 @@ static void tb_win32_sleep_once(uint64_t nanoseconds)
     (void)CloseHandle(timer);
 }
 
+/* A FILETIME counts 100-nanosecond ticks from 1601; these are the ticks from
+ * then to 1970. */
+#define TB_WIN32_TICKS_FROM_1601_TO_1970 INT64_C(116444736000000000)
+#define TB_WIN32_NANOSECONDS_PER_TICK 100
+
+int64_t tb_platform_utc_nanoseconds(void)
+{
+    FILETIME now = {0};
+    int64_t ticks = {0};
+
+    /* The time of day, as precise as the system keeps it; it cannot fail. */
+    GetSystemTimePreciseAsFileTime(&now);
+    ticks = (int64_t)(((uint64_t)now.dwHighDateTime << 32) | now.dwLowDateTime);
+    return (ticks - TB_WIN32_TICKS_FROM_1601_TO_1970) * TB_WIN32_NANOSECONDS_PER_TICK;
+}
+
 void tb_platform_sleep(uint64_t nanoseconds)
 {
     uint64_t start = 0;

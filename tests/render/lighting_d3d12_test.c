@@ -9,6 +9,7 @@
 #include "badger/material.h"
 #include "badger/sky.h"
 #include "badger/window.h"
+#include "engine_test.h"
 
 #include "display_color.h"
 #include "golden.h"
@@ -40,8 +41,10 @@ typedef struct screen
 } screen;
 
 /* What validation warns of fails the case. */
-static bool hear(void *context, const tb_log_record *record)
+static bool hear(void *context, const tb_log_record *record, const char *text, size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     (void)context;
     if (record->level >= TB_LOG_WARNING)
     {
@@ -69,7 +72,6 @@ static void open_screen_with(screen *opened, tb_renderer_profile profile)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
     tb_rhi_device_info info = {0};
-    tb_log_config config = TB_LOG_CONFIG_INIT;
 
     *opened = (screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
@@ -77,11 +79,7 @@ static void open_screen_with(screen *opened, tb_renderer_profile profile)
         TB_TEST_SKIP("no windowing here");
     }
     opened->window = golden_window(opened->system, "lighting");
-    opened->log = tb_log_create();
-    config.minimum = TB_LOG_TRACE;
-    config.write_record = hear;
-    config.flush = NULL;
-    TB_TEST_REQUIRE_UINT(tb_log_configure(opened->log, &config), ==, TB_LOG_OK);
+    opened->log = tb_engine_test_log("test.lighting", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
     options.device = (tb_rhi_device_options){
@@ -89,7 +87,7 @@ static void open_screen_with(screen *opened, tb_renderer_profile profile)
     options.profile = profile;
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
-        (void)tb_log_destroy(opened->log);
+        (void)tb_log_shutdown();
         tb_window_destroy(opened->window);
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no renderer: %s", error.message);
@@ -102,7 +100,7 @@ static void open_screen_with(screen *opened, tb_renderer_profile profile)
     if ((info.features & TB_RHI_FEATURE_HEAP_INDICES) == 0)
     {
         tb_renderer_destroy(opened->renderer);
-        (void)tb_log_destroy(opened->log);
+        (void)tb_log_shutdown();
         tb_window_destroy(opened->window);
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no bindless resources on this device, so no raster lighting mode");
@@ -131,7 +129,7 @@ static void close_screen(screen *opened)
 {
     tb_mesh_destroy(opened->renderer, opened->quad);
     tb_renderer_destroy(opened->renderer);
-    (void)tb_log_destroy(opened->log);
+    (void)tb_log_shutdown();
     tb_window_destroy(opened->window);
     tb_window_system_close(opened->system);
 }

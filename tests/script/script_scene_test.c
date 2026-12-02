@@ -12,6 +12,7 @@
 #include "badger/script.h"
 #include "badger/str.h"
 #include "badger/vfs.h"
+#include "engine_test.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -24,8 +25,11 @@ typedef struct scene_log
     size_t errors;
 } scene_log;
 
-static bool scene_capture(void *context, const tb_log_record *record)
+static bool scene_capture(void *context, const tb_log_record *record, const char *text,
+                          size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     scene_log *log = context;
     log->errors += record->level == TB_LOG_ERROR ? 1 : 0;
     if (record->length + 1 < sizeof(log->text) - log->length)
@@ -64,9 +68,7 @@ TB_TEST(script_scene, script_components_run_in_the_scene_lifecycle)
     tb_data_registry *registry = tb_data_registry_create();
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(registry), ==, TB_DATA_OK);
     scene_log captured = {0};
-    tb_log *log = tb_log_create();
-    tb_log_config log_config = {TB_LOG_TRACE, NULL, scene_capture, NULL, &captured};
-    TB_TEST_REQUIRE_UINT(tb_log_configure(log, &log_config), ==, TB_LOG_OK);
+    tb_log *log = tb_engine_test_log("test.script_scene", scene_capture, &captured);
 
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = vfs;
@@ -122,7 +124,7 @@ TB_TEST(script_scene, script_components_run_in_the_scene_lifecycle)
                          "Check.that($events == expected, $events.inspect)");
 
     tb_script_destroy(script);
-    (void)tb_log_destroy(log);
+    (void)tb_log_shutdown();
     tb_data_registry_destroy(registry);
     tb_vfs_destroy(vfs);
 }

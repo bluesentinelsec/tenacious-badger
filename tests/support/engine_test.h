@@ -18,6 +18,7 @@
 #define TB_ENGINE_TEST_H
 
 #include "badger/assert.h"
+#include "badger/log.h"
 
 #include <stddef.h>
 
@@ -80,5 +81,18 @@ void tb_engine_test_before_case(void *context);
  * the cleanup that follows it.
  */
 void tb_engine_test_after_case(void *context);
+
+/**
+ * @brief A logger of the case's own, whose records go only to a function.
+ *
+ * The logger is at TRACE, propagates to no ancestor, and has one handler,
+ * `write` with `context`. End the case with tb_log_shutdown(), which frees
+ * it, so the case leaks nothing.
+ * @param name Required logger name, such as "test.render".
+ * @param write Required.
+ * @param context Given to `write`; borrowed until tb_log_shutdown().
+ * @return The logger.
+ */
+tb_log *tb_engine_test_log(const char *name, tb_log_handler_write *write, void *context);
 
 #endif

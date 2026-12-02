@@ -1,36 +1,184 @@
 # Logging
 
-`badger/log.h` provides synchronous logging with TRACE through FATAL severity,
-an optional exact category filter, and replaceable record/flush callbacks.
-FATAL is a severity label; the caller decides whether to terminate. The default
-logger accepts INFO and above and writes `[LEVEL] [category] message` to stderr.
-There is no background thread or queue. A native file sink borrows an open file
-handle and writes at its cursor; the caller chooses creation/append positioning
-and closes the handle after the logger releases it.
+`badger/log.h` is logging on Python's `logging` model, adapted to C
+([decision 0020](decisions/0020-python-style-logging.md)): named loggers in a
+hierarchy, levels that are numbers, and handlers that each have a level and a
+format of their own.
 
-One logger serializes whole records and configuration changes. Callback records
-and messages are borrowed only for that call. Configuration borrows its category
-filter and context until a successful replacement or destruction returns; the
-caller can then release the old state. Replacement does not flush the old sink.
-Callbacks must return normally and must not wait for another thread that needs
-a logger. Recursive calls into any logger return REENTRANT before taking a lock.
-Different loggers sharing a sink require external synchronization. Destruction
-requires exclusive lifetime access and flushes once, consuming the logger even
-if flushing fails. Logging is not safe in a signal handler.
+```c
+tb_log *const log = tb_log_get("app.net");
 
-Messages are bounded UTF-8 without embedded NUL. The raw write API accepts any
-length; the printf API uses a 4096-byte stack buffer and reports TOO_LARGE rather
-than truncating. Rejected messages are not formatted. Formatting uses badger's
-formatter and allocates no memory. Write/flush failures return IO, possibly after
-a partial record, and never recursively log an error. A custom sink can recover
-on a subsequent call. The stderr sink flushes each record and reports stderr's
-sticky error state independently of stdout; file writes require explicit flush
-or logger destruction for a native flush. No ordering or atomicity is promised
-against writers outside the logger.
+tb_log_info(log, "connected to %s on port %u", host, port);
+// [INFO] [app.net] connected to example.org on port 443
+```
+
+With nothing configured, that is all it takes: the root logger is at DEBUG
+and writes every record to standard error.
+
+## Loggers
+
+A logger is named with dots, as a module is: `badger.render`, `app.net`,
+`app.net.http`. `tb_log_get(name)` finds it, or makes it and every ancestor
+it lacks; the same name always gives the same logger, until
+`tb_log_shutdown()`. The root's name is `""`, and records show it as `root`.
+A name that is malformed (an empty part, as in `"app..net"`, a part that is
+not UTF-8, or more than 255 bytes) gives NULL.
+
+A logger has:
+
+- **a level**, its threshold. A record below it is dropped before it is
+  formatted, which costs one atomic read and no lock. A logger whose level
+  is `TB_LOG_NOTSET`, as every new logger's is, takes its nearest
+  ancestor's: `tb_log_effective_level()` says which applies, and
+  `tb_log_is_enabled()` asks before work that only a record needs.
+  `TB_LOG_OFF` passes nothing.
+- **handlers**, up to eight, attached with `tb_log_add_handler()`.
+- **propagation**, on unless turned off with `tb_log_set_propagate()`. A
+  record that passes its logger's level goes to that logger's handlers, then
+  to its parent's, and on up to the root's, stopping after a logger that does
+  not propagate. Only the first logger's level decides; an ancestor's level
+  does not filter what a descendant sent, as in Python.
+
+## Levels
+
+| Level | Number | How it is logged |
+| --- | --- | --- |
+| TRACE | 5 | `tb_log_log(log, TB_LOG_TRACE, ...)` |
+| DEBUG | 10 | `tb_log_debug(log, ...)` |
+| INFO | 20 | `tb_log_info(log, ...)` |
+| WARNING | 30 | `tb_log_warning(log, ...)` |
+| ERROR | 40 | `tb_log_error(log, ...)` |
+| FATAL | 50 | `tb_log_log(log, TB_LOG_FATAL, ...)` |
+
+The four defaults have macros of their own. TRACE and FATAL are registered
+beside them, and are logged as a program's own levels are, with
+`tb_log_log()`. FATAL labels a record; ending the program is the caller's
+choice.
+
+A record's level is any number from 1 to 999. A program names its own with
+`tb_log_add_level(25, "AUDIT")`, as Python's `addLevelName`: a name is
+upper-case letters, digits and underscores, starting with a letter, and each
+number has one name and each name one number. A program registers up to 32.
+A level with no name is shown as `LEVEL 25`. `tb_log_level_name()` and
+`tb_log_level_named()` look levels up both ways.
+
+## Handlers
+
+A handler is where records go:
+
+| Made by | Writes to |
+| --- | --- |
+| `tb_log_handler_create_stderr()` | standard error |
+| `tb_log_handler_create_stdout()` | standard output |
+| `tb_log_handler_open_file(path, append, &handler)` | a file it opens, empties unless `append`, and closes when freed |
+| `tb_log_handler_create(write, flush, context)` | a function, given the record and its text |
+
+Each writes a record whole, with a final newline, and flushes it before the
+call returns: nothing is lost when the program crashes after it. Each has a
+level of its own (`tb_log_handler_set_level()`), `TB_LOG_NOTSET` at first,
+which passes everything its logger passes; one handler can take everything
+while another takes only errors.
+
+A handler is counted by reference. Its creator holds one, and each logger
+it is attached to holds one; it is flushed and freed when the last goes. The
+usual pattern attaches it, then releases the creator's:
+
+```c
+tb_log_handler *file = NULL;
+if (tb_log_handler_open_file("game.log", true, &file) == TB_LOG_OK)
+{
+    (void)tb_log_add_handler(tb_log_get(""), file);
+    tb_log_handler_release(file); // the root holds it now
+}
+```
+
+To replace the root's standard error handler, clear the root's handlers
+with `tb_log_clear_handlers(tb_log_get(""))` and add others.
+
+## Formats
+
+A handler's format, set with `tb_log_handler_set_format()`, is text with
+fields in braces:
+
+| Field | Is |
+| --- | --- |
+| `{time}` | when the record was made, in UTC: `2026-12-01T09:30:05.123Z` |
+| `{level}` | the level's name: `WARNING`, `AUDIT`, `LEVEL 25` |
+| `{name}` | the logger's name: `app.net`, `root` |
+| `{message}` | the message |
+| `{file}` | the source file's name, without its directories: `client.c` |
+| `{line}` | the source line |
+| `{thread}` | the number of the thread that logged, as `tb_thread_current_id()` gives it |
+
+`{{` and `}}` are braces. A new handler's format is
+`[{level}] [{name}] {message}`. A format with an unknown field or an
+unmatched brace is refused. `tb_log_format_record()` writes a record in a
+format, as a handler does, for a handler function or a test.
+
+## Color
+
+A handler's styler, set with `tb_log_handler_set_styler()`, chooses the text
+written before and after `{level}`. It is the seam for color: the console
+color policy ([#556](https://github.com/bluesentinelsec/tenacious-badger/issues/556))
+gives standard error and standard output a styler that colors a level when
+the stream is a terminal. With no styler, output is plain.
+
+## Messages
+
+`tb_log_info()` and its peers format with [badger/fmt.h](strings.md)'s
+printf conversions, only after the level has passed, and add the caller's
+file and line. `tb_log_write()` takes a message that is text already, such
+as one from a script. A message may be of any length; it must be UTF-8
+without NUL, or the call returns `TB_LOG_INVALID` and nothing is written.
+`tb_log_format()` is the function the macros call, for code that has the
+file and line from elsewhere.
+
+What a call returns:
+
+| Result | Means |
+| --- | --- |
+| `TB_LOG_OK` | every handler that took the record accepted it |
+| `TB_LOG_FILTERED` | the level is below the logger's; nothing was formatted |
+| `TB_LOG_INVALID` | a level out of range, or a message that is not UTF-8 or holds a NUL |
+| `TB_LOG_IO` | a handler failed to write; every other handler still ran |
+| `TB_LOG_REENTRANT` | it was called from a handler, a styler or a conversion |
+
+Most callers ignore the result: a failed log record is not a reason for the
+program to fail.
+
+## Threads
+
+Every function but `tb_log_shutdown()` is thread-safe. One process-wide lock
+is held while a record goes to its handlers, so a handler gets whole records
+one at a time, in the order they took the lock, and never two at once; a
+handler function needs no lock of its own for that. Configuration takes the
+same lock, so a record sees a change wholly or not at all, and threads may
+log while another configures. Writers to the standard streams outside this
+module may come between records, never within one.
+
+A handler, a styler and a format conversion run inside the module. A call
+from one of them back into it, on the same thread, returns
+`TB_LOG_REENTRANT` (or NULL from `tb_log_get()`) and does nothing; reads,
+such as `tb_log_level_of()`, are answered. They must return normally, and
+must not wait for another thread that logs. Logging is not safe in a signal
+handler.
+
+`tb_log_shutdown()` flushes every handler, frees every logger, and puts the
+module back as it started. It is for the end of a program, and for tests,
+which call it at the end of each case. No other thread may use the module
+while it runs, and every `tb_log` is invalid after it.
+
+## Subsystems
+
+The renderer, the RHI and the script state log to the `tb_log` given in
+their options (`tb_renderer_options.log`, `tb_rhi_device_options.log`,
+`tb_script_config.log`); NULL writes nowhere. A program gives each the
+logger it wants, such as `tb_log_get("badger.render")`, and configures that
+logger and its ancestors as it likes.
 
 ## Writing the log to a file
 
-The default logger, `tb_fmt_print_error()` and the crash reporter all write
+The root's handler, `tb_fmt_print_error()` and the crash reporter all write
 to standard error, and the programs' results go to standard output. Where
 nothing reads those streams they are lost: a game started from a launcher
 or a desktop shortcut, and every Windows program run under Proton, whose
@@ -51,9 +199,9 @@ the program runs, so `tail -f` follows it.
 
 A program of its own does the same: read its command line, call
 `tb_process_write_output_to()` ([platforms](platforms.md#output-to-a-file))
-with the file, then start. Moving the streams rather than adding a sink
-catches what the logger never sees: a C runtime's assertion, and a crash's
-stack.
+with the file, then start. Moving the streams rather than adding a file
+handler catches what the logger never sees: a C runtime's assertion, and a
+crash's stack.
 
 Unreal writes its log to `Saved/Logs/<Game>.log` whether asked or not, and
 `-log` opens a console for it as well. The engine writes no file unless asked:
@@ -61,9 +209,13 @@ the file is the developer's choice, named on the command line.
 
 ## Testing
 
-Tests cover all severity thresholds, category filters, invalid UTF-8, format
-bounds, recursive callbacks, failure/recovery, native file ownership and exact
-output, concurrent writers with configuration replacement, and stderr failures.
-The logging source runs under ASan/UBSan/TSan where supported, alongside Debug
-and Release tests on all three platforms, and is held to the
+`tests/core/log_test.c` covers the levels and thresholds, custom levels and
+the registry's bounds, the hierarchy, inheritance and propagation, several
+handlers with their own levels and formats, byte for byte, every format
+field and calendar dates, the styler, reference counting, failing handlers,
+file handlers, reentrancy from handlers and conversions, and threads that log
+while another reconfigures, each record whole and none lost. A probe checks
+the standard error and standard output handlers in a child process. The
+tests run under ASan, UBSan and TSan where supported, alongside Debug and
+Release on all three platforms, and are held to the
 [coverage](testing.md#coverage) that every source of the engine is.

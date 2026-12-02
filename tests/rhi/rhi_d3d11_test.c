@@ -48,11 +48,11 @@ static void open_warp(gpu *opened)
     {
         TB_TEST_SKIP("no D3DCompiler: %s", compiler_error.message);
     }
-    opened->log = tb_log_create();
+    opened->log = tb_log_get("test.d3d11");
     options.log = opened->log;
     if (tb_rhi_device_create(&options, &opened->device, &error) != TB_RHI_OK)
     {
-        (void)tb_log_destroy(opened->log);
+        (void)tb_log_shutdown();
         tb_d3dcompiler_close(opened->compiler);
         TB_TEST_SKIP("no WARP device: %s", error.message);
     }
@@ -62,7 +62,7 @@ static void open_warp(gpu *opened)
 static void close_warp(gpu *opened)
 {
     tb_rhi_device_destroy(opened->device);
-    (void)tb_log_destroy(opened->log);
+    (void)tb_log_shutdown();
     tb_d3dcompiler_close(opened->compiler);
 }
 
@@ -770,8 +770,11 @@ typedef struct warnings
     size_t count;
 } warnings;
 
-static bool count_warnings(void *context, const tb_log_record *record)
+static bool count_warnings(void *context, const tb_log_record *record, const char *text,
+                           size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     warnings *const heard = context;
     heard->count += record->level == TB_LOG_WARNING ? 1u : 0u;
     return true;
@@ -781,16 +784,15 @@ TB_TEST(rhi_d3d11, what_it_cannot_copy_is_said_once)
 {
     gpu opened = {0};
     warnings heard = {0};
-    tb_log_config config = TB_LOG_CONFIG_INIT;
+    tb_log_handler *counter = NULL;
     tb_rhi_buffer source = {0};
     tb_rhi_texture texture = {0};
 
     open_warp(&opened);
-    config.minimum = TB_LOG_TRACE;
-    config.write_record = count_warnings;
-    config.flush = NULL;
-    config.context = &heard;
-    TB_TEST_REQUIRE_UINT(tb_log_configure(opened.log, &config), ==, TB_LOG_OK);
+    counter = tb_log_handler_create(count_warnings, NULL, &heard);
+    TB_TEST_REQUIRE_UINT(tb_log_set_propagate(opened.log, false), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(opened.log, counter), ==, TB_LOG_OK);
+    tb_log_handler_release(counter);
     TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
                                               &(tb_rhi_buffer_desc){.size = PITCH * 4,
                                                                     .usage = TB_RHI_BUFFER_STORAGE},

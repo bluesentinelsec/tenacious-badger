@@ -88,12 +88,12 @@ int main(int argc, char **argv)
     size_t reservation = {0};
     tb_fs_result result = {0};
     int status = EXIT_FAILURE;
-    log = tb_log_create();
+    log = tb_log_get("copy");
     if (argc < 2 || argc > 4 || (argc > 2 && !parse_size(argv[2], &maximum)) ||
         (argc > 3 && !parse_size(argv[3], &reservation)))
     {
-        (void)tb_log_printf(log, TB_LOG_ERROR, "copy",
-                            "usage: foundation_copy request.txt [maximum-bytes] [reserve-bytes]");
+        (void)tb_log_error(log,
+                           "usage: foundation_copy request.txt [maximum-bytes] [reserve-bytes]");
         goto cleanup;
     }
     /* Only the bootstrap filename uses argv. The request contains native UTF-8
@@ -102,8 +102,7 @@ int main(int argc, char **argv)
     {
         if ((unsigned char)argv[1][index] > 127)
         {
-            (void)tb_log_printf(log, TB_LOG_ERROR, "copy",
-                                "use an ASCII request filename; place UTF-8 paths inside it");
+            (void)tb_log_error(log, "use an ASCII request filename; place UTF-8 paths inside it");
             goto cleanup;
         }
     }
@@ -111,31 +110,30 @@ int main(int argc, char **argv)
         tb_fs_read_file((tb_path_view){argv[1], tb_str_length(argv[1])}, NULL, 65536, &request);
     if (result != TB_FS_OK || !parse_request(&request, &source, &destination))
     {
-        (void)tb_log_printf(log, TB_LOG_ERROR, "copy", "invalid or unreadable UTF-8 request");
+        (void)tb_log_error(log, "invalid or unreadable UTF-8 request");
         goto cleanup;
     }
     arena = tb_arena_try_create_reserved(reservation);
     if (arena == NULL)
     {
-        (void)tb_log_printf(log, TB_LOG_ERROR, "copy", "reservation failed");
+        (void)tb_log_error(log, "reservation failed");
         goto cleanup;
     }
     allocator = tb_arena_allocator(arena);
     result = tb_fs_read_file(source, &allocator, maximum, &content);
     if (result != TB_FS_OK)
     {
-        (void)tb_log_printf(log, TB_LOG_ERROR, "copy", "read failed: %u", (unsigned)result);
+        (void)tb_log_error(log, "read failed: %u", (unsigned)result);
         goto cleanup;
     }
     result = tb_fs_replace_file(destination, content.data, content.length);
     if (result != TB_FS_OK)
     {
-        (void)tb_log_printf(log, TB_LOG_ERROR, "copy", "replacement failed: %u", (unsigned)result);
+        (void)tb_log_error(log, "replacement failed: %u", (unsigned)result);
         goto cleanup;
     }
-    if (tb_log_printf(log, TB_LOG_INFO, "copy",
-                      "copied %zu bytes; committed %zu of %zu reserved bytes", content.length,
-                      tb_arena_committed_size(arena), tb_arena_reserved_size(arena)) != TB_LOG_OK)
+    if (tb_log_info(log, "copied %zu bytes; committed %zu of %zu reserved bytes", content.length,
+                    tb_arena_committed_size(arena), tb_arena_reserved_size(arena)) != TB_LOG_OK)
     {
         goto cleanup;
     }
@@ -144,7 +142,7 @@ cleanup:
     tb_fs_buffer_free(&content);
     tb_arena_destroy(arena);
     tb_fs_buffer_free(&request);
-    if (tb_log_destroy(log) != TB_LOG_OK)
+    if (tb_log_shutdown() != TB_LOG_OK)
     {
         status = EXIT_FAILURE;
     }

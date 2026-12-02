@@ -30,6 +30,24 @@
 TB_API uint64_t tb_platform_clock_nanoseconds(void);
 
 /**
+ * @brief Read the time of day, in nanoseconds since 1970-01-01T00:00:00 UTC.
+ *
+ * This is the clock to say when something happened, as a log record does.
+ * It follows the system's date and time, so it jumps, even backward, when
+ * they are set: to measure a length of time, use
+ * tb_platform_clock_nanoseconds() instead.
+ *
+ * @return Nanoseconds since 1970 began in UTC, negative before it, without
+ * leap seconds, as POSIX time counts. Readings are as fine as the system's
+ * clock: 100 nanoseconds on Windows, finer on Linux and macOS.
+ * @par Errors A native clock that cannot be read ends the process with a
+ * diagnostic.
+ * @par Ownership No allocations or caller-owned resources.
+ * @par Threading Thread-safe; no shared mutable engine state.
+ */
+TB_API int64_t tb_platform_utc_nanoseconds(void);
+
+/**
  * @brief Stop the calling thread for a length of time.
  *
  * The thread uses no processor while it sleeps. It sleeps for at least the

@@ -40,11 +40,11 @@ static void open_vulkan(gpu *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_VULKAN, .validation = true};
     *opened = (gpu){0};
-    opened->log = tb_log_create();
+    opened->log = tb_log_get("test.vulkan");
     options.log = opened->log;
     if (tb_rhi_device_create(&options, &opened->device, &error) != TB_RHI_OK)
     {
-        (void)tb_log_destroy(opened->log);
+        (void)tb_log_shutdown();
         TB_TEST_SKIP("no Vulkan device: %s", error.message);
     }
     tb_rhi_device_info_of(opened->device, &opened->info);
@@ -53,7 +53,7 @@ static void open_vulkan(gpu *opened)
 static void close_vulkan(gpu *opened)
 {
     tb_rhi_device_destroy(opened->device);
-    (void)tb_log_destroy(opened->log);
+    (void)tb_log_shutdown();
 }
 
 static tb_shader_stage shader_stage(tb_rhi_stage stage)
@@ -1307,12 +1307,12 @@ static bool present_on(tb_window_system *system)
                          &(tb_window_options){.title = "vulkan", .width = 320, .height = 180},
                          &window, NULL),
         ==, TB_WINDOW_OK);
-    tb_log *const log = tb_log_create();
+    tb_log *const log = tb_log_get("test.vulkan");
     const tb_rhi_device_options options = {
         .backend = TB_RHI_BACKEND_VULKAN, .validation = true, .log = log};
     if (tb_rhi_device_create_for_window(window, &options, &device, &error) != TB_RHI_OK)
     {
-        (void)tb_log_destroy(log);
+        (void)tb_log_shutdown();
         tb_window_destroy(window);
         return false;
     }
@@ -1321,7 +1321,7 @@ static bool present_on(tb_window_system *system)
     if (made == TB_RHI_UNAVAILABLE)
     {
         tb_rhi_device_destroy(device);
-        (void)tb_log_destroy(log);
+        (void)tb_log_shutdown();
         tb_window_destroy(window);
         return false;
     }
@@ -1371,7 +1371,7 @@ static bool present_on(tb_window_system *system)
                          ==, TB_RHI_OK);
     tb_rhi_swap_chain_destroy(chain);
     tb_rhi_device_destroy(device);
-    (void)tb_log_destroy(log);
+    (void)tb_log_shutdown();
     tb_window_destroy(window);
     return true;
 }

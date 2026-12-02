@@ -10,6 +10,7 @@
 #include "badger/fatal.h"
 #include "badger/log.h"
 #include "badger/str.h"
+#include "engine_test.h"
 
 #include "tb_test.h"
 
@@ -29,8 +30,10 @@ typedef struct transcript
     size_t length;
 } transcript;
 
-static bool hear(void *context, const tb_log_record *record)
+static bool hear(void *context, const tb_log_record *record, const char *text, size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     transcript *const log = context;
     const size_t room = sizeof(log->text) - log->length - 1;
     const size_t length = record->length < room ? record->length : room;
@@ -54,20 +57,15 @@ typedef struct listener
 
 static void start_listening(listener *opened)
 {
-    tb_log_config config = TB_LOG_CONFIG_INIT;
 
     *opened = (listener){0};
-    opened->log = tb_log_create();
-    config.minimum = TB_LOG_TRACE;
-    config.write_record = hear;
-    config.flush = NULL;
-    config.context = &opened->heard;
-    TB_TEST_REQUIRE_UINT(tb_log_configure(opened->log, &config), ==, TB_LOG_OK);
+    opened->log = tb_engine_test_log("test.rhi_choice", hear, &opened->heard);
 }
 
 static void stop_listening(listener *opened)
 {
-    (void)tb_log_destroy(opened->log);
+    opened->log = NULL;
+    (void)tb_log_shutdown();
 }
 
 /* How often each made-up backend was asked for a device. */

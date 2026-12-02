@@ -75,8 +75,7 @@ static void TB_GL_CALL debug_message(GLenum source, GLenum type, GLuint id, GLen
     {
         level = TB_LOG_INFO;
     }
-    (void)tb_log_printf(d->log, level, "rhi", "opengl: %.*s (%u)", length > 0 ? (int)length : 0,
-                        message, id);
+    (void)tb_log_log(d->log, level, "opengl: %.*s (%u)", length > 0 ? (int)length : 0, message, id);
 }
 
 /* Under validation, write what the driver reports through GL_KHR_debug, on

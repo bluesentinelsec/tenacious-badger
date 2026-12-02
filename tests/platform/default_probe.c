@@ -340,6 +340,11 @@ TB_TEST(platform_default, tb_platform_clock_nanoseconds)
     (void)tb_platform_clock_nanoseconds();
 }
 
+TB_TEST(platform_default, tb_platform_utc_nanoseconds)
+{
+    (void)tb_platform_utc_nanoseconds();
+}
+
 TB_TEST(platform_default, tb_stack_capture)
 {
     void *frames[1] = {0};

@@ -43,8 +43,11 @@ typedef struct fireflies_scene
 } fireflies_scene;
 
 /* What the scripts log goes to the demo's log. */
-static bool fireflies_log_write(void *context, const tb_log_record *record)
+static bool fireflies_log_write(void *context, const tb_log_record *record, const char *text,
+                                size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     tb_host_context_log(context, "%.*s", (int)record->length, record->message);
     return true;
 }
@@ -75,8 +78,11 @@ static bool fireflies_start(fireflies_scene *fireflies)
     bool started = false;
 
     fireflies->registry = tb_data_registry_create();
-    fireflies->log = tb_log_create();
-    const tb_log_config log_config = {TB_LOG_INFO, NULL, fireflies_log_write, NULL, context};
+    /* The demo's own logger, which keeps what the scripts say to the demo. */
+    fireflies->log = tb_log_get("demo.scripted_fireflies");
+    tb_log_handler *const handler = tb_log_handler_create(fireflies_log_write, NULL, context);
+    (void)tb_log_set_level(fireflies->log, TB_LOG_INFO);
+    (void)tb_log_set_propagate(fireflies->log, false);
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = tb_host_context_files(context);
     static const char *const roots[] = {"scripts"};
@@ -84,8 +90,9 @@ static bool fireflies_start(fireflies_scene *fireflies)
     config.root_count = 1;
     config.log = fireflies->log;
     config.registry = fireflies->registry;
-    if (tb_data_register_engine(fireflies->registry) != TB_DATA_OK ||
-        tb_log_configure(fireflies->log, &log_config) != TB_LOG_OK ||
+    const bool heard = tb_log_add_handler(fireflies->log, handler) == TB_LOG_OK;
+    tb_log_handler_release(handler);
+    if (tb_data_register_engine(fireflies->registry) != TB_DATA_OK || !heard ||
         tb_script_create(&config, &fireflies->script) != TB_SCRIPT_OK)
     {
         tb_host_context_log(context, "the fireflies' scripts could not start");
@@ -252,7 +259,7 @@ static void fireflies_destroy(tb_host_context *context, void *state)
      * described by the registry's types: the scene goes first. */
     tb_scene_destroy(fireflies->scene);
     tb_script_destroy(fireflies->script);
-    (void)tb_log_destroy(fireflies->log);
+    (void)tb_log_clear_handlers(fireflies->log);
     tb_data_registry_destroy(fireflies->registry);
     tb_free(fireflies);
 }

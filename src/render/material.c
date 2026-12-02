@@ -569,8 +569,7 @@ tb_rhi_result tb_renderer_create_mip_pipeline(tb_renderer *renderer, tb_rhi_erro
          * level, as it says. */
         if (renderer->log != NULL)
         {
-            (void)tb_log_printf(renderer->log, TB_LOG_WARNING, "renderer",
-                                "textures have one level: %s", error->message);
+            (void)tb_log_warning(renderer->log, "textures have one level: %s", error->message);
         }
         return TB_RHI_OK;
         /* coverage-on */

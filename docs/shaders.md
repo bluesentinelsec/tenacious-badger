@@ -20,7 +20,7 @@ if (tb_shader_preprocess(&request, arena, &output) != TB_SHADER_OK)
     {
         char line[512] = {0};
         (void)tb_shader_diagnostic_format(&output.diagnostics[index], line, sizeof(line));
-        (void)tb_log_printf(log, TB_LOG_ERROR, "shader", "%s", line);
+        (void)tb_log_error(log, "%s", line);
     }
 }
 ```

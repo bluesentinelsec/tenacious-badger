@@ -106,8 +106,8 @@ void tb_d3d11_drain_messages(tb_d3d11_device *device)
                 ID3D11InfoQueue_GetMessage(device->info_queue, at, &storage.message, &size)) &&
             device->log != NULL)
         {
-            (void)tb_log_printf(device->log, tb_d3d11_level(storage.message.Severity), "rhi",
-                                "d3d11: %s", storage.message.pDescription);
+            (void)tb_log_log(device->log, tb_d3d11_level(storage.message.Severity), "d3d11: %s",
+                             storage.message.pDescription);
         }
     }
     ID3D11InfoQueue_ClearStoredMessages(device->info_queue);
@@ -123,7 +123,7 @@ void tb_d3d11_warn(tb_d3d11_device *device, tb_d3d11_warning warning, const char
     device->warned |= (uint64_t)warning;
     if (device->log != NULL)
     {
-        (void)tb_log_printf(device->log, TB_LOG_WARNING, "rhi", "d3d11: %s", message);
+        (void)tb_log_warning(device->log, "d3d11: %s", message);
     }
 }
 
@@ -175,10 +175,10 @@ static HRESULT tb_d3d11_make(tb_d3d11_device *device, IDXGIAdapter1 *adapter, bo
         /* coverage-off: the machines the tests run on have the debug layer */
         if (device->log != NULL)
         {
-            (void)tb_log_printf(device->log, TB_LOG_WARNING, "rhi",
-                                "d3d11: the debug layer is not installed (0x%08lx); validating "
-                                "without it. Install Windows's Graphics Tools to have it",
-                                (unsigned long)result);
+            (void)tb_log_warning(device->log,
+                                 "d3d11: the debug layer is not installed (0x%08lx); validating "
+                                 "without it. Install Windows's Graphics Tools to have it",
+                                 (unsigned long)result);
         }
         /* coverage-on */
     }
