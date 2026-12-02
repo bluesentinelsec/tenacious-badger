@@ -162,12 +162,42 @@ The help shows each option's range, choices, how often it may repeat, and
 its default. A default is shown for text, integers, numbers, and choices
 that are not required.
 
-A wrong command line gets the usage and one line that says what is wrong.
-Where a name is near what was typed, it is offered:
+A description or epilog is paragraphs, each ended by a blank line, and
+each wrapped. A paragraph that begins with a space is preformatted and
+keeps its lines, so a list of examples stays a list:
+
+```c
+.epilog = "Examples:\n\n"
+          "  tool build game\n"
+          "  tool build --release game\n\n",
+```
+
+### Help, in any case, wherever it is given
+
+[Decision 0017](decisions/0017-help-everywhere.md) holds for every program
+built on this module:
+
+- **`-h` and `--help` are matched in any case**: `--HELP`, `--Help` and `-H`
+  are help too. `-H` stays a command's own when it declares it, as curl's
+  header option is. No other option ignores case, `--version` included.
+  `tb_cli_is_help()` tells a program that looks at its arguments before it
+  parses them whether one asks for help.
+- **Help wins wherever it is given**, before `--` or a terminator: after
+  other options, and after a mistake. `tool build --jbos --help` explains
+  `build`; `tool build -- --help` gives `--help` to `build` as an argument.
+  `--version` wins the same way.
+- **A command parses first**, before it checks anything else of its command
+  line or acts, so that help does nothing more than write the help.
+
+### Errors
+
+A wrong command line gets the usage, one line that says what is wrong, and
+where to learn more. Where a name is near what was typed, it is offered:
 
 ```
 usage: tool [options] <command> ...
 tool: error: unknown option '--jbos'; did you mean '--jobs'?
+Run 'tool --help' for more.
 ```
 
 `tb_cli_finish()` writes the help or version to standard output and an error
@@ -187,7 +217,8 @@ A declaration that cannot be read is a contract violation, caught by an
 assertion when it is parsed. That includes:
 
 - an entry with no destination or two;
-- `-h`, `--help`, or `--version` declared by the program;
+- `-h`, `--help` in any case, or, by a program with a version, `--version`
+  declared by the program;
 - a name used twice in one command;
 - a required argument after an optional one;
 - an argument after one that takes all the rest;
@@ -218,9 +249,9 @@ int main(int count, char **values)
 
 ## The engine's programs
 
-Burrow and the studio (`tb_host_main()`) declare their command lines with this module,
-and share some options by name, so a habit learned on one works on the
-other: `--renderer NAME`, `--frames COUNT`, `--set NAME=VALUE`, and
+The studio (`tb_host_main()`), `badger-data` and `badger-shaderc` declare
+their command lines with this module. The studio's options include
+`--renderer NAME`, `--frames COUNT`, `--set NAME=VALUE`, and
 `--log-file FILE`. The last sends standard output and standard error to the
 file for the chosen command ([logging](logging.md#writing-the-log-to-a-file)).
 Help, version information and parsing errors use the original streams. The

@@ -57,7 +57,7 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
   | `--quiet`, `--verbose` | Says less, or more |
   | `--color auto\|always\|never` | Colors the output, [as decision 0019 says](#color): `auto`, the default, colors each stream at a terminal unless `NO_COLOR` is set, as [no-color.org](https://no-color.org) asks |
   | `--log-file FILE` | Writes the command's output, the log included, to this file in place of standard output and standard error, which nothing reads under Proton |
-  | `-h`, `--help` | Writes the help: the usage, the options and every command |
+  | `-h`, `--help` | Writes the help: the usage, the options and every command; `--HELP` and `-H` too |
   | `--version` | Writes `badger` and its version |
 
 - **No command** opens the studio. A command line that begins with an option
@@ -67,6 +67,34 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
   documented `--demo NAME --card`.
 - **An unknown command** is an error that names the nearest:
   `badger: error: unknown command 'demso'; did you mean 'demos'?`.
+
+## Help
+
+Every command, and `badger` itself, shows its help ([decision
+0017](decisions/0017-help-everywhere.md)):
+
+- **On `--help` or `-h`, in any case**: `badger new --HELP` and
+  `badger new -H` are `badger new --help`. Only help ignores case.
+- **Wherever it is given**, before `--args`: `badger new --name x --colour
+  --help` shows `new`'s help, not the mistake. Help does nothing else: `badger
+  new --help` never asks a question and never creates a file, and `badger run
+  --help` runs nothing. After `--args`, `--help` is the program's.
+- **The same from `help`**: `badger help new` writes what `badger new --help`
+  writes.
+- **To standard output, with status 0.** The examples at the end of a
+  command's help keep their lines.
+
+A wrong command line is written to standard error, with status 2: the
+usage, one line of error, and where to learn more.
+
+```
+usage: badger new [options]
+badger new: error: unknown option '--colour'; did you mean '--color'?
+Run 'badger new --help' for more.
+```
+
+A test runs every command `badger --help` lists with each spelling, in an
+empty directory, and checks that the help is all that happens.
 
 ## badger new
 
@@ -221,11 +249,13 @@ takes the program's arguments after `--args`, as gdb
 does, and nowhere else. Every word after it is the program's, word for
 word, flags and `--` included; `--args` last gives none. A word or a `--`
 before it is a usage error that says to use `--args`:
-`badger run: error: use --args to pass arguments to the program`.
+`badger run: error: use --args to pass arguments to the program`, then
+`Run 'badger run --help' for more.`
 
 `badger/command.h` makes this one rule for every such command:
 `tb_command_args_option()` declares `--args` (badger/cli.h's terminator,
-`rest`), and `tb_command_check_args()` refuses what comes before it.
+`rest`), and `tb_command_check_args()` refuses what comes before it, unless
+help is asked for there.
 
 ## Color
 
@@ -264,7 +294,7 @@ never colored or changed, and neither is `--json`.
 | --- | --- |
 | 0 | Success, help, or the version. |
 | 1 | The command failed, and said why on standard error. |
-| 2 | The command line is wrong: an unknown command or option, or a missing or bad value. The usage and the error are on standard error. |
+| 2 | The command line is wrong: an unknown command or option, or a missing or bad value. The usage, the error and where to learn more are on standard error. |
 
 A command that runs a program exits with that program's code. These are
 Go's codes: 2 for usage, as `go` and argparse give it.
@@ -288,6 +318,9 @@ front end, so the studio's GUI and the command line cannot disagree
   `badger/cli.h`, calls the program's `start`, then runs the command named,
   or the default one. Each command reads its own arguments with
   `badger/cli.h`, under its full name: errors begin `badger studio: error:`.
+  It parses before anything else, so that help wins; a wrong command line
+  it finds beyond the parser's checks is reported with
+  `tb_command_usage_error()`, in the parser's shape.
 - **Each call has its streams** (`tb_command_io`): the process's standard
   output and standard error, or sinks that a test reads.
 
@@ -322,6 +355,7 @@ application adds its own through `tb_host_program::commands`.
 | `version` writes what `--version` writes, `badger X.Y.Z` | Cargo |
 | Exit codes 0, 1 and 2 | Go |
 | An unknown command names the nearest | Cargo and git |
+| `--help` wins wherever it is given; errors end with where to learn more | GNU, [clig.dev](https://clig.dev) |
 | `badger -C DIR` | Go, git and Cargo |
 | `run`, its exit code badger's | `go run .`, `cargo run` |
 | `test`, tests beside the code, `--run` and `--json` | `go test`, `go test -run`, `go test -json` |

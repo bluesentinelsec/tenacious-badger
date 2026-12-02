@@ -177,9 +177,12 @@ int tb_host_command_doc(const tb_command_call *call)
             "its summary; with it, the symbol's declaration and doc, then its members'. Names "
             "match as written first, then without case. Only what another project may use is "
             "shown, unless --unexported is given.\n\n",
-        .epilog = "For example: badger doc; badger doc --symbol Greeting; badger doc -s "
-                  "Greeting.greet; badger doc --src --symbol App#run; and badger -C "
-                  "tools/weather doc --json.\n\n",
+        .epilog = "Examples:\n\n"
+                  "  badger doc\n"
+                  "  badger doc --symbol Greeting\n"
+                  "  badger doc -s Greeting.greet\n"
+                  "  badger doc --src --symbol App#run\n"
+                  "  badger -C tools/weather doc --json\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
     };
@@ -192,14 +195,13 @@ int tb_host_command_doc(const tb_command_call *call)
     }
     if (request.json && (request.symbol != NULL || request.source))
     {
-        tb_command_error(call, "--json writes the whole index: give it no --symbol and no --src");
-        return TB_CLI_EXIT_USAGE;
+        return tb_command_usage_error(
+            call, "--json writes the whole index: give it no --symbol and no --src");
     }
     if (request.source && request.symbol == NULL)
     {
-        tb_command_error(call, "--src shows a symbol's source: name one, as badger doc --src "
-                               "--symbol Greeting");
-        return TB_CLI_EXIT_USAGE;
+        return tb_command_usage_error(call, "--src shows a symbol's source: name one, as badger "
+                                            "doc --src --symbol Greeting");
     }
     const size_t length = tb_process_current_directory(directory, sizeof(directory));
     if (length == 0 || length >= sizeof(directory))
