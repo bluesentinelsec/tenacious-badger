@@ -497,11 +497,78 @@ TB_TEST(core_cli, help_is_asked_for_at_any_point)
     TB_TEST_EXPECT_UINT(outcome.depth, ==, 1);
     TB_TEST_EXPECT_UINT(PARSE(&outcome, "build", "-vh"), ==, TB_CLI_HELP);
     TB_TEST_EXPECT_POINTER(outcome.command, ==, &commands[0]);
-    /* Reading stops at the first thing that ends it: an error before the
-     * help, or the help before an error. */
-    TB_TEST_EXPECT_UINT(PARSE(&outcome, "--jobs=900", "--help"), ==, TB_CLI_ERROR);
     TB_TEST_EXPECT_UINT(PARSE(&outcome, "--help", "--jobs=900"), ==, TB_CLI_HELP);
     TB_TEST_EXPECT_STRING(outcome.message, ==, "");
+}
+
+TB_TEST(core_cli, help_is_spelled_in_any_case_and_with_a_capital_h)
+{
+    static const char *const spellings[] = {"--help", "-h", "--HELP", "--Help", "-H"};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(spellings); index++)
+    {
+        TB_TEST_CONTEXT("%s", spellings[index]);
+        reset();
+        TB_TEST_EXPECT_UINT(PARSE(&outcome, spellings[index]), ==, TB_CLI_HELP);
+        TB_TEST_EXPECT_UINT(PARSE(&outcome, "build", spellings[index]), ==, TB_CLI_HELP);
+        TB_TEST_EXPECT_POINTER(outcome.command, ==, &commands[0]);
+        TB_TEST_EXPECT(tb_cli_is_help(spellings[index]));
+    }
+    /* -H in a group, as -h is. */
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "build", "-vH"), ==, TB_CLI_HELP);
+    /* Only help ignores case: no other option does. */
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "--VERBOSE"), ==, TB_CLI_ERROR);
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "--VERSION"), ==, TB_CLI_ERROR);
+    TB_TEST_EXPECT(!tb_cli_is_help("--helps") && !tb_cli_is_help("-hv") &&
+                   !tb_cli_is_help("help") && !tb_cli_is_help("--help=yes"));
+}
+
+TB_TEST(core_cli, a_command_that_declares_a_capital_h_keeps_it)
+{
+    /* curl's -H is a header; --HELP and -h are help still. */
+    const char *header = NULL;
+    const tb_cli_option options[] = {
+        {.short_name = 'H', .name = "HEADER", .text = &header, .help = "Send this header."}};
+    const tb_cli_command curl = {
+        .name = "curl", .options = options, .option_count = TB_CLI_COUNT_OF(options)};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+
+    TB_TEST_EXPECT_UINT(
+        parse_arguments(&curl, &outcome, (const char *const[]){"-H", "Accept: x", NULL}), ==,
+        TB_CLI_OK);
+    TB_TEST_EXPECT_STRING(header, ==, "Accept: x");
+    TB_TEST_EXPECT_UINT(parse_arguments(&curl, &outcome, (const char *const[]){"--HELP", NULL}), ==,
+                        TB_CLI_HELP);
+    /* After a mistake, -H is still the header's, and not help. */
+    TB_TEST_EXPECT_UINT(
+        parse_arguments(&curl, &outcome, (const char *const[]){"--nope", "-H", "x", NULL}), ==,
+        TB_CLI_ERROR);
+}
+
+TB_TEST(core_cli, help_wins_over_a_mistake_before_it)
+{
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+    reset();
+    /* A value out of range, an unknown option, a missing value, an unknown
+     * command, and an argument too many: --help after each explains the
+     * command, which the mistake left chosen. */
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "--jobs=900", "--help"), ==, TB_CLI_HELP);
+    TB_TEST_EXPECT_STRING(outcome.message, ==, "");
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "build", "--jbos", "-H"), ==, TB_CLI_HELP);
+    TB_TEST_EXPECT_POINTER(outcome.command, ==, &commands[0]);
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "--output", "--HELP"), ==, TB_CLI_HELP);
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "biuld", "-h"), ==, TB_CLI_HELP);
+    TB_TEST_EXPECT_POINTER(outcome.command, ==, &tool);
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "clean", "extra", "--help"), ==, TB_CLI_HELP);
+    /* What is missing is never reported over help. */
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "build", "-h"), ==, TB_CLI_HELP);
+    /* --version wins the same way. */
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "--jobs=900", "--version"), ==, TB_CLI_VERSION);
+    /* After --, --help is an argument, and the mistake stands. */
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "--jobs=900", "--", "--help"), ==, TB_CLI_ERROR);
+    TB_TEST_EXPECT_UINT(PARSE(&outcome, "clean", "--", "x", "--help"), ==, TB_CLI_ERROR);
+    TB_TEST_EXPECT_STRING(outcome.message, ==, "unexpected argument 'x'");
 }
 
 TB_TEST(core_cli, version_is_offered_only_by_a_program_with_one)
@@ -646,6 +713,28 @@ TB_TEST(core_cli, long_help_wraps_under_its_column)
     TB_TEST_EXPECT_STRING(help.text, ==, expected);
 }
 
+TB_TEST(core_cli, a_paragraph_that_begins_with_a_space_keeps_its_lines)
+{
+    /* Examples are lines, not prose: rewrapped, they would run together.
+     * Prose keeps being rewrapped: "Does one\nthing," is one line. */
+    const tb_cli_command program = {
+        .name = "tool",
+        .description = "Does one\nthing,\n\n",
+        .epilog = "Examples:\n\n  tool\n  tool --name \"Weather Report\"   # quoted\n\nThe end.",
+    };
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+    collected help = {0};
+
+    TB_TEST_REQUIRE_UINT(parse_arguments(&program, &outcome, (const char *const[]){"-h", NULL}), ==,
+                         TB_CLI_HELP);
+    tb_cli_write_help(&outcome, collect, &help);
+    TB_TEST_EXPECT(tb_str_find(help.text, 0, TB_STR_END,
+                               "Examples:\n\n  tool\n  tool --name \"Weather Report\"   # "
+                               "quoted\n\nThe end.\n\n") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(help.text, 0, TB_STR_END, "Does one thing,\n\n") !=
+                   TB_STR_NOT_FOUND);
+}
+
 TB_TEST(core_cli, a_long_usage_line_wraps_under_the_programs_name)
 {
     const char *texts[4] = {0};
@@ -725,6 +814,7 @@ TB_TEST(core_cli, a_wrong_declaration_violates_the_contract)
     static const tb_cli_option two_destinations[] = {
         {.long_name = "both", .flag = &flag, .text = &text}};
     static const tb_cli_option help_taken[] = {{.short_name = 'h', .flag = &flag}};
+    static const tb_cli_option help_in_capitals[] = {{.long_name = "HELP", .flag = &flag}};
     static const tb_cli_option twice[] = {{.long_name = "same", .flag = &flag},
                                           {.long_name = "same", .text = &text}};
     static const tb_cli_option required_after_optional[] = {
@@ -736,6 +826,7 @@ TB_TEST(core_cli, a_wrong_declaration_violates_the_contract)
         {.name = "c", .options = twice, .option_count = 2},
         {.name = "d", .options = required_after_optional, .option_count = 2},
         {.name = "e", .options = flag_argument, .option_count = 1},
+        {.name = "f", .options = help_in_capitals, .option_count = 1},
     };
 
     if (!tb_assert_library_enabled())

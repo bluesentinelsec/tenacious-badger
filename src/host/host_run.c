@@ -28,9 +28,10 @@ int tb_host_command_run(const tb_command_call *call)
             "manifest and layout checked, granted only the features it declares, its "
             "main.rb loaded and main(args) called with the words after --args. Its "
             "standard input, output and error are badger's, and its exit code is badger's.\n\n",
-        .epilog = "For example: badger run --args Seattle; and badger -C tools/weather run --args "
-                  "--verbose Seattle, which runs a project elsewhere and gives main both "
-                  "words.\n\n",
+        .epilog = "Examples:\n\n"
+                  "  badger run --args Seattle\n"
+                  "  badger -C tools/weather run --args --verbose Seattle\n\n"
+                  "The second runs a project elsewhere, and gives main both words.\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
     };

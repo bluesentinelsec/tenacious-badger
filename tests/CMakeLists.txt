@@ -799,6 +799,26 @@ if(TARGET badger_studio)
     add_test(NAME studio.format_formats_a_tool_project
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_format_test.py"
             "$<TARGET_FILE:badger_studio>")
+    # Every command badger lists, and badger itself, answers --help, -h,
+    # --HELP and -H with its help alone, and does nothing else (#549).
+    add_test(NAME studio.every_command_answers_help
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>" "-DTB_NAME=badger"
+            "-DTB_WORK=${CMAKE_CURRENT_BINARY_DIR}/every_command_help/badger"
+            "-DTB_HELP_COMMAND=ON"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectEveryCommandHelp.cmake")
+    # A wrong command line: the usage, the error, and where to learn more,
+    # on standard error, with status 2.
+    add_test(NAME studio.a_usage_error_says_where_to_learn_more
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
+            "-DTB_ARGUMENT=new|--colour=always" "-DTB_STATUS=2"
+            "-DTB_EXPECTED=^usage: badger new \\[options\\][^a-z]+badger new: error: unknown option '--colour'; did you mean '--color'\\?[^a-z]+Run 'badger new --help' for more\\.[^a-z]*$"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+    # Help wins over a mistake before it, and never asks or creates.
+    add_test(NAME studio.help_wins_over_a_mistake
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
+            "-DTB_ARGUMENT=new|--name|x|--name|y|--colour|--HELP" "-DTB_STATUS=0"
+            "-DTB_EXPECTED=^usage: badger new \\[options\\]"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
     add_test(NAME studio.writes_its_output_to_a_log_file
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/log_file_test.py"
             "$<TARGET_FILE:badger_studio>" "shapes" demos)
@@ -1138,4 +1158,21 @@ if(TB_SANITIZER)
             COMMAND "${CMAKE_COMMAND}" "-DTB_PROBE=$<TARGET_FILE:tb_race_probe_sanitized>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectDataRace.cmake")
     endif()
+endif()
+
+# The other programs built on badger/cli.h answer every spelling of help, and
+# so does each command they list (#549). Their targets are made after this
+# directory, so they are named by the options that build them.
+if(TB_BUILD_DATA_TOOL)
+    add_test(NAME data_tool.every_command_answers_help
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger-data>" "-DTB_NAME=badger-data"
+            "-DTB_WORK=${CMAKE_CURRENT_BINARY_DIR}/every_command_help/badger-data"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectEveryCommandHelp.cmake")
+endif()
+if(TB_BUILD_SHADERS)
+    add_test(NAME shaderc.answers_help
+        COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger-shaderc>"
+            "-DTB_NAME=badger-shaderc"
+            "-DTB_WORK=${CMAKE_CURRENT_BINARY_DIR}/every_command_help/badger-shaderc"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectEveryCommandHelp.cmake")
 endif()
