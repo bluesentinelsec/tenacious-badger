@@ -778,8 +778,9 @@ int tb_host_command_new(const tb_command_call *call)
         {.long_name = "vcs",
          .name = "NAME",
          .text = &flags.values[TB_PROJECT_FIELD_VCS],
-         .help = "Version control: git or none. Default: git when it is found and the directory "
-                 "is not inside a repository."},
+         .help = "Version control: git or none. Default: git; none, with one line saying so, "
+                 "inside an existing repository; and none, with a warning, when git is not "
+                 "found. --vcs git without git is an error, and nothing is made."},
         {.long_name = "yes", .flag = &flags.yes, .help = "Accept every default; ask nothing."},
         {.long_name = "dry-run",
          .flag = &flags.dry_run,
@@ -824,6 +825,12 @@ int tb_host_command_new(const tb_command_call *call)
     run.color_output = tb_command_colors(call, TB_PROCESS_OUTPUT);
     run.color_error = tb_command_colors(call, TB_PROCESS_ERROR);
 
+    /* The parse first: help, wherever it is given, is all that is done. */
+    const tb_cli_result parsed = tb_cli_parse(&command, call->count, call->arguments, &outcome);
+    if (parsed == TB_CLI_HELP || parsed == TB_CLI_VERSION)
+    {
+        return tb_command_finish(call, &outcome);
+    }
     const char *const repeated = tb_new_repeated(call);
     if (repeated != NULL)
     {
@@ -834,7 +841,7 @@ int tb_host_command_new(const tb_command_call *call)
         tb_new_error(&run, line);
         return TB_CLI_EXIT_USAGE;
     }
-    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    if (parsed != TB_CLI_OK)
     {
         return tb_command_finish(call, &outcome);
     }
