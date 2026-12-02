@@ -96,6 +96,29 @@ static size_t tb_cli_destinations(const tb_cli_option *option)
     return count;
 }
 
+/* Whether `length` bytes of text spell `word`, a lowercase ASCII word, in
+ * any case. */
+static bool tb_cli_spells(const char *text, size_t length, const char *word)
+{
+    if (length != tb_str_length(word))
+    {
+        return false;
+    }
+    for (size_t index = 0; index < length; index++)
+    {
+        char character = text[index];
+        if (character >= 'A' && character <= 'Z')
+        {
+            character = (char)(character - 'A' + 'a');
+        }
+        if (character != word[index])
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool tb_cli_long_name_is_valid(const char *name)
 {
     if (!tb_cli_is_letter(name[0]) && !tb_cli_is_digit(name[0]))
@@ -130,7 +153,9 @@ static void tb_cli_check_option(const tb_cli_option *option, bool versioned)
                   (tb_cli_is_letter(option->single_dash[0]) && option->single_dash[1] != '\0' &&
                    tb_str_find_char(option->single_dash, 0, TB_STR_END, '=') == TB_STR_NOT_FOUND));
         TB_ASSERT(option->long_name == NULL || tb_cli_long_name_is_valid(option->long_name));
-        TB_ASSERT(option->long_name == NULL || !tb_str_equal(option->long_name, "help"));
+        /* --help is help in any case, so no option may be spelled so. */
+        TB_ASSERT(option->long_name == NULL ||
+                  !tb_cli_spells(option->long_name, tb_str_length(option->long_name), "help"));
         TB_ASSERT(option->long_name == NULL || !versioned ||
                   !tb_str_equal(option->long_name, "version"));
     }
@@ -698,7 +723,7 @@ static tb_cli_result tb_cli_read_long(tb_cli_parser *parser, const char *argumen
     const char *value = NULL;
     tb_cli_found found = {0};
 
-    const bool help = length == 4 && memcmp(name, "help", 4) == 0;
+    const bool help = tb_cli_spells(name, length, "help");
     const bool version =
         length == 7 && memcmp(name, "version", 7) == 0 && parser->outcome->path[0]->version != NULL;
 
@@ -777,7 +802,8 @@ static tb_cli_result tb_cli_read_short(tb_cli_parser *parser, const char *argume
         tb_cli_found found = {0};
         tb_cli_result result = TB_CLI_OK;
 
-        if (letter == 'h')
+        /* -H is help too, unless a command declares it for itself. */
+        if (letter == 'h' || (letter == 'H' && !tb_cli_find(parser, NULL, 0, 'H', &found)))
         {
             parser->outcome->result = TB_CLI_HELP;
             return TB_CLI_HELP;
@@ -1119,6 +1145,95 @@ static tb_cli_result tb_cli_check_required(tb_cli_parser *parser)
     return TB_CLI_OK;
 }
 
+bool tb_cli_is_help(const char *argument)
+{
+    TB_ASSERT(argument != NULL);
+    if (tb_str_equal(argument, "-h") || tb_str_equal(argument, "-H"))
+    {
+        return true;
+    }
+    return tb_str_starts_with(argument, "--") &&
+           tb_cli_spells(argument + 2, tb_str_length(argument + 2), "help");
+}
+
+/* Whether an argument names a terminator of the commands chosen so far, as
+ * "--args" does: nothing after it is the command's own. */
+static bool tb_cli_is_terminator(const tb_cli_parser *parser, const char *argument)
+{
+    tb_cli_found found = {0};
+    const char *name = NULL;
+    size_t length = 0;
+
+    if (!tb_str_starts_with(argument, "--"))
+    {
+        return false;
+    }
+    name = argument + 2;
+    length = tb_str_find_char(name, 0, TB_STR_END, '=');
+    if (length == TB_STR_NOT_FOUND)
+    {
+        length = tb_str_length(name);
+    }
+    if (!tb_cli_find(parser, name, length, '\0', &found))
+    {
+        return false;
+    }
+    TB_ASSERT(found.option != NULL);
+    return found.option->rest != NULL;
+}
+
+/* Whether a whole argument asks for help of the commands chosen so far:
+ * as tb_cli_is_help() says, with -H left to a command that declares it. */
+static bool tb_cli_asks_for_help(const tb_cli_parser *parser, const char *argument)
+{
+    tb_cli_found found = {0};
+    if (tb_str_equal(argument, "-H") && tb_cli_find(parser, NULL, 0, 'H', &found))
+    {
+        return false;
+    }
+    return tb_cli_is_help(argument);
+}
+
+/* After an error: help, or the version, asked for by an argument not yet
+ * read wins over it, as GNU's programs have it, so that "--help" added to a
+ * wrong command line always explains it. The arguments after "--" or a
+ * terminator are not the command's, and are not looked at. */
+static tb_cli_result tb_cli_help_wins(tb_cli_parser *parser)
+{
+    tb_cli_outcome *const outcome = parser->outcome;
+    const bool versioned = outcome->path[0]->version != NULL;
+
+    if (parser->options_ended)
+    {
+        return TB_CLI_ERROR;
+    }
+    for (size_t index = parser->index; index < parser->count; index++)
+    {
+        const char *const argument = parser->arguments[index];
+        tb_cli_result result = TB_CLI_ERROR;
+        if (tb_str_equal(argument, "--") || tb_cli_is_terminator(parser, argument))
+        {
+            break;
+        }
+        if (tb_cli_asks_for_help(parser, argument))
+        {
+            result = TB_CLI_HELP;
+        }
+        else if (versioned && tb_str_equal(argument, "--version"))
+        {
+            result = TB_CLI_VERSION;
+        }
+        else
+        {
+            continue;
+        }
+        outcome->message[0] = '\0';
+        outcome->result = result;
+        return result;
+    }
+    return TB_CLI_ERROR;
+}
+
 /* The program's name from its first argument: without a directory, or an
  * ".exe" in any case. */
 static void tb_cli_program_name(const tb_cli_command *program, const char *first,
@@ -1191,6 +1306,10 @@ tb_cli_result tb_cli_parse(const tb_cli_command *program, size_t count,
         {
             result = tb_cli_read_short(&parser, argument);
         }
+    }
+    if (result == TB_CLI_ERROR)
+    {
+        result = tb_cli_help_wins(&parser);
     }
     if (result == TB_CLI_OK)
     {
@@ -1327,8 +1446,9 @@ static void tb_cli_wrap(tb_cli_writer *writer, const char *text, size_t length, 
     }
 }
 
-/* Writes paragraphs, each ended by a blank line in the text, wrapped, with
- * a blank line after each. */
+/* Writes paragraphs, each ended by a blank line in the text, with a blank
+ * line after each. A paragraph that begins with a space is preformatted, as
+ * a list of examples is, and keeps its lines; any other is wrapped. */
 static void tb_cli_paragraphs(tb_cli_writer *writer, const char *text)
 {
     const size_t length = tb_str_length(text);
@@ -1340,11 +1460,25 @@ static void tb_cli_paragraphs(tb_cli_writer *writer, const char *text)
         {
             end = length;
         }
-        if (tb_cli_width(text + begin, end - begin) > 0)
+        if (tb_cli_width(text + begin, end - begin) == 0)
+        {
+            begin = end + 2;
+            continue;
+        }
+        if (text[begin] == ' ')
+        {
+            size_t last = end;
+            while (last > begin && text[last - 1] == '\n')
+            {
+                last--;
+            }
+            tb_cli_put(writer, text + begin, last - begin);
+        }
+        else
         {
             tb_cli_wrap(writer, text + begin, end - begin, 0);
-            tb_cli_puts(writer, "\n\n");
         }
+        tb_cli_puts(writer, "\n\n");
         begin = end + 2;
     }
 }
@@ -1835,7 +1969,8 @@ int tb_cli_finish_with(const tb_cli_outcome *outcome, const tb_cli_streams *stre
         break;
     }
     tb_cli_usage_line(outcome, streams->error, streams->error_context, streams->error_color);
-    /* "burrow build: error: MESSAGE", in a diagnostic's one shape. */
+    /* "tool build: error: MESSAGE", in a diagnostic's one shape, then where to
+     * learn more. */
     char *line = tb_str_dup(NULL, outcome->program);
     for (size_t depth = 1; depth < outcome->depth; depth++)
     {
@@ -1847,6 +1982,7 @@ int tb_cli_finish_with(const tb_cli_outcome *outcome, const tb_cli_streams *stre
     tb_color_write_diagnostic(streams->error, streams->error_context, streams->error_color, message,
                               tb_str_length(message));
     tb_str_free(NULL, message);
+    tb_cli_write_to(streams->error, streams->error_context, "Run '%s --help' for more.\n", line);
     tb_str_free(NULL, line);
     return TB_CLI_EXIT_USAGE;
 }

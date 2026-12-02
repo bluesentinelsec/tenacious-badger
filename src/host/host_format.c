@@ -87,8 +87,11 @@ int tb_host_command_format(const tb_command_call *call)
             "each file is formatted in place, and the files it changed are listed. What the "
             "formatter cannot fix is reported as file:line:column: error: message [rule], and "
             "any report makes it exit 1.\n\n",
-        .epilog = "For example: badger format; badger fmt -c, for CI; and badger -C "
-                  "tools/weather format --diff. See docs/badger-format.md.\n\n",
+        .epilog = "Examples:\n\n"
+                  "  badger format\n"
+                  "  badger fmt -c                     # for CI\n"
+                  "  badger -C tools/weather format --diff\n\n"
+                  "See docs/badger-format.md.\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
     };
