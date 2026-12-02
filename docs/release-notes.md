@@ -574,6 +574,15 @@ error what `tb_process_output_is_terminal()` asks of standard output.
 in place of a `bool`, and `tb_command_colors()` answers for a call's stream;
 `tb_tool_options` and `tb_tool_test_options` take a `color` too.
 
+Every command of `badger`, and every program built on `badger/cli.h`, shows
+its help on `--help` or `-h` in any case (`--HELP`, `-H`), wherever it is
+given: after other flags and after a mistake, writing the help alone, to
+standard output, with status 0, and never asking a question or writing a
+file (decision 0017). `badger help COMMAND` writes the same text. A wrong
+command line ends with where to learn more, `Run 'badger new --help' for
+more.`, and the examples in a command's help keep their lines. See [the
+badger command line](badger.md#help) and [command lines](command-line.md).
+
 Logging follows Python's `logging` (decision 0020). `tb_log_get("app.net")`
 gives a named logger in a hierarchy, and `tb_log_info(log, "loaded %s",
 name)` writes to it, with the caller's file and line; `tb_log_debug`,
