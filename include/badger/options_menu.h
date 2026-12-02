@@ -21,7 +21,7 @@
  * - **What code fills in**: the displays' names in the monitor's list, the
  *   switch button's text, and a status line while changes wait.
  *
- * The widgets are found by their paths under the screen, as Burrow's options
+ * The widgets are found by their paths under the screen, as the host's options
  * file names them: `panel/tabs/display/monitor`, `panel/tabs/graphics/switch_renderer`,
  * and `panel/bar/status`. A screen without one goes without it.
  *

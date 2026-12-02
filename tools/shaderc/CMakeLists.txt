@@ -47,24 +47,14 @@ else()
     message(STATUS "badger: no backend of ${CMAKE_SYSTEM_NAME} needs shaders compiled ahead of "
         "time yet; no shader library is built")
 endif()
-if("metal" IN_LIST TB_SHADER_BACKENDS AND TARGET burrow)
-    set(bundle_shaders "")
-    foreach(backend IN LISTS TB_SHADER_BACKENDS)
-        set(bundle_library "${PROJECT_BINARY_DIR}/bin/burrow.app/Contents/Resources/Shaders/${backend}.tbsl")
-        set(cooked "${TB_SHADER_LIBRARY_DIRECTORY}/${backend}.tbsl")
-        add_custom_command(OUTPUT "${bundle_library}"
-            COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:burrow>/Resources/Shaders"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${cooked}" "${bundle_library}"
-            DEPENDS "${cooked}" VERBATIM)
-        list(APPEND bundle_shaders "${bundle_library}")
-    endforeach()
-    add_custom_target(burrow_shader_library DEPENDS ${bundle_shaders})
-    add_dependencies(burrow burrow_shader_library)
-endif()
 add_custom_target(badger_shaders ALL DEPENDS ${TB_SHADER_LIBRARIES})
-if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND TARGET burrow)
-    add_dependencies(burrow badger_shaders)
-endif()
+# The executables that draw find the libraries beside them, in bin/Shaders;
+# the macOS export copies them into Badger.app's Resources.
+foreach(target badger_studio burrow)
+    if(TARGET ${target})
+        add_dependencies(${target} badger_shaders)
+    endif()
+endforeach()
 set(TB_SHADER_LIBRARIES "${TB_SHADER_LIBRARIES}" CACHE INTERNAL "The engine's shader libraries")
 
 if(TB_BUILD_TESTS)

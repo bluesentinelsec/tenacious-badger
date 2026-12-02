@@ -12,7 +12,7 @@
 #ifndef BURROW_CONTROLS_H
 #define BURROW_CONTROLS_H
 
-#include "burrow_player.h"
+#include "badger/first_person.h"
 
 #include "badger/input.h"
 #include "badger/vfs.h"
@@ -64,7 +64,7 @@ bool burrow_controls_open(burrow_controls *controls, tb_input *input, tb_vfs *co
 void burrow_controls_set_playing(burrow_controls *controls, bool playing);
 
 /* What the last tick's actions ask of the player. */
-void burrow_controls_read(const burrow_controls *controls, burrow_intent *intent);
+void burrow_controls_read(const burrow_controls *controls, tb_first_person_intent *intent);
 
 /* Give the player the rebinds of a bindings file at a path, if there is one.
  * Returns false, saying why on standard error, for a file that cannot be

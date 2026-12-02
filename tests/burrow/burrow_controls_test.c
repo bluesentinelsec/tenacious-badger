@@ -58,9 +58,9 @@ static void key(controls_case *made, tb_key which, bool down)
     (void)tb_input_feed_window_event(made->input, &event);
 }
 
-static burrow_intent tick(controls_case *made)
+static tb_first_person_intent tick(controls_case *made)
 {
-    burrow_intent intent = {0};
+    tb_first_person_intent intent = {0};
     tb_input_tick(made->input, TICK);
     burrow_controls_read(&made->controls, &intent);
     return intent;
@@ -72,7 +72,7 @@ TB_TEST(burrow_controls, the_keys_and_the_left_stick_move)
     open_case(&made);
 
     key(&made, TB_KEY_W, true);
-    burrow_intent intent = tick(&made);
+    tb_first_person_intent intent = tick(&made);
     TB_TEST_EXPECT_FLOAT_NEAR(intent.move.x, 0.0, 1e-6);
     TB_TEST_EXPECT_FLOAT_NEAR(intent.move.y, 1.0, 1e-6);
     key(&made, TB_KEY_A, true);
@@ -101,7 +101,7 @@ TB_TEST(burrow_controls, flying_sprinting_and_looking)
 
     key(&made, TB_KEY_SPACE, true);
     key(&made, TB_KEY_LEFT_SHIFT, true);
-    burrow_intent intent = tick(&made);
+    tb_first_person_intent intent = tick(&made);
     TB_TEST_EXPECT_FLOAT(intent.rise, ==, 1.0f);
     TB_TEST_EXPECT(intent.sprint);
     key(&made, TB_KEY_LEFT_CONTROL, true);
@@ -125,7 +125,7 @@ TB_TEST(burrow_controls, pause_is_gameplays_and_a_menu_takes_the_keys)
 
     tb_input_feed_key(made.input, PAD, TB_INPUT_KEY_GAMEPAD_START,
                       (tb_input_value){1.0f, 0.0f, 0.0f});
-    burrow_intent intent = tick(&made);
+    tb_first_person_intent intent = tick(&made);
     TB_TEST_EXPECT(intent.pause);
     /* The menu opens with Start still held: neither context sees it until
      * it is let go. */

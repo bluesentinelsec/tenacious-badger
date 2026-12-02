@@ -2,8 +2,7 @@
  * the sky. */
 #include "burrow_scene.h"
 
-#include "burrow_grid.h"
-
+#include "badger/canvas.h"
 #include "badger/memory.h"
 #include "badger/sky.h"
 
@@ -32,16 +31,16 @@ static const char *const burrow_surface_names[BURROW_SURFACE_COUNT] = {
 
 static tb_texture *burrow_make_grid(tb_renderer *renderer)
 {
-    uint8_t *const pixels = tb_malloc(BURROW_GRID_BYTES);
+    uint8_t *const pixels = tb_malloc(TB_WORLD_GRID_BYTES);
     tb_texture *texture = NULL;
 
-    burrow_grid_fill(pixels, BURROW_GRID_BYTES);
+    tb_image_fill_world_grid(pixels, TB_WORLD_GRID_BYTES);
     texture = tb_texture_create(renderer,
-                                &(tb_texture_desc){.width = BURROW_GRID_SIZE,
-                                                   .height = BURROW_GRID_SIZE,
+                                &(tb_texture_desc){.width = TB_WORLD_GRID_SIZE,
+                                                   .height = TB_WORLD_GRID_SIZE,
                                                    .content = TB_TEXTURE_COLOR,
                                                    .name = "burrow world grid"},
-                                pixels, BURROW_GRID_BYTES);
+                                pixels, TB_WORLD_GRID_BYTES);
     tb_free(pixels);
     return texture;
 }
@@ -49,7 +48,7 @@ static tb_texture *burrow_make_grid(tb_renderer *renderer)
 static void burrow_make_materials(burrow_scene *scene, tb_renderer *renderer)
 {
     /* The pieces' texture coordinates are meters; the grid spans a few. */
-    const float repeat = 1.0f / BURROW_GRID_METERS;
+    const float repeat = 1.0f / TB_WORLD_GRID_METERS;
 
     for (size_t surface = 0; surface < BURROW_SURFACE_COUNT; surface++)
     {

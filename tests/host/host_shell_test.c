@@ -15,9 +15,6 @@
 #ifndef TB_HOST_TEST_CONTENT
 #define TB_HOST_TEST_CONTENT "resources/host"
 #endif
-#ifndef TB_HOST_TEST_OPTIONS
-#define TB_HOST_TEST_OPTIONS "resources/burrow"
-#endif
 
 static const tb_host_scene shell_test_scene = {0};
 
@@ -83,8 +80,6 @@ static void open_case(shell_case *made)
                            &made->engine);
     made->content = tb_vfs_create(NULL);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(made->content, "", 0, TB_HOST_TEST_CONTENT, 1), ==,
-                         TB_VFS_OK);
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(made->content, "", 0, TB_HOST_TEST_OPTIONS, 0), ==,
                          TB_VFS_OK);
     const tb_host_shell_options options = {.name = "test",
                                            .content = made->content,

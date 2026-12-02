@@ -149,10 +149,11 @@ is linked, on every toolchain that can do so. That is automatic: there is no
 option for it and nothing to do differently.
 Warnings are errors for all project code.
 
-The executable is `build/local/bin/burrow` (`burrow.exe` on Windows). On macOS
-it is `build/local/bin/burrow.app/Contents/MacOS/burrow`, with the engine in the
-bundle Frameworks directory. Linux keeps the engine under `bin/lib`. Runtime
-paths are relative so the exported layout works outside the build tree.
+The executable is `build/local/bin/badger` (`badger.exe` on Windows), a plain
+command line program on every platform. macOS and Linux keep the engine under
+`bin/lib`; Windows keeps it beside the executable. Runtime paths are relative
+so the exported layout works outside the build tree, and the macOS export
+assembles `Badger.app` around the executable ([releasing](releasing.md)).
 
 With Ninja available, use the committed presets:
 

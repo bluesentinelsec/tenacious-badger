@@ -54,7 +54,7 @@ When using the dynamic library, deploy its DLL beside the Windows executable.
 On macOS/Linux, give your application the appropriate runtime library path and
 bundle the engine with your distribution. The exported CMake target carries
 include paths and linkage; it does not package the application's runtime files.
-See [desktop releases](releasing.md) for Burrow's reference layouts.
+See [desktop releases](releasing.md) for badger's reference layouts.
 
 ## API example and interoperability checks
 

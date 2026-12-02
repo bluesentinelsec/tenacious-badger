@@ -21,7 +21,9 @@ jobs:
   build:
     name: ${{ matrix.platform }} / ${{ matrix.compiler }} / ${{ matrix.build_type }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Release jobs also package the export and play it on every backend,
+    # which brings Windows and Linux close to 15 minutes; they get 20.
+    timeout-minutes: ${{ matrix.build_type == 'Release' && 20 || 15 }}
     strategy:
       fail-fast: false
       matrix:
@@ -101,25 +103,25 @@ jobs:
       - name: Package, extract, and launch the native desktop export
         if: matrix.build_type == 'Release' && matrix.toolchain != 'linux-clang'
         run: python3 tools/package_desktop.py --build build/ci --output dist
-      - name: Play the extracted Windows game on OpenGL, Vulkan and Direct3D
+      - name: Play the extracted Windows badger on OpenGL, Vulkan and Direct3D
         if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
         run: |
           $zip = Get-Item dist/*-windows-*.zip
           Expand-Archive $zip.FullName "$env:RUNNER_TEMP/wgl-export"
-          $game = Get-ChildItem "$env:RUNNER_TEMP/wgl-export" -Filter burrow.exe -Recurse -File
-          python tests/tools/windows_gl_play_test.py $game.FullName "$pwd/build/ci/bin/badger.exe"
+          $badger = Get-ChildItem "$env:RUNNER_TEMP/wgl-export" -Filter badger.exe -Recurse -File
+          python tests/tools/windows_gl_play_test.py $badger.FullName
           if ($LASTEXITCODE) { throw "Windows rendering verification exited $LASTEXITCODE" }
-      - name: Start virtual displays for the exported Linux game
+      - name: Start virtual displays for the exported Linux badger
         if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
         run: bash .github/scripts/linux-render-displays.sh
-      - name: Play the extracted Linux game on EGL, GLX and Vulkan
+      - name: Play the extracted Linux badger on EGL, GLX and Vulkan
         if: matrix.toolchain == 'linux-gcc' && matrix.build_type == 'Release'
         run: |
           mkdir -p "$RUNNER_TEMP/linux-export"
           tar -xzf dist/*-linux-*.tar.gz -C "$RUNNER_TEMP/linux-export"
-          for game in "$RUNNER_TEMP"/linux-export/*/burrow; do
+          for badger in "$RUNNER_TEMP"/linux-export/*/badger; do
             for transport in wayland x11 glx; do
-              python3 tests/tools/linux_gl_play_test.py "$transport" "$game" "$GITHUB_WORKSPACE/build/ci/bin/badger"
+              python3 tests/tools/linux_gl_play_test.py "$transport" "$badger"
             done
           done
       - name: Package and externally invoke the dynamic/static SDK

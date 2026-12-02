@@ -183,6 +183,19 @@ run on a clock of its own, which tests use to count ticks and frames exactly.
 `developer.frame_count` stops the loop after that many frames, the escape
 hatch for running a game for a fixed number of frames in tests and CI.
 
+## A first-person controller
+
+`badger/first_person.h` is a camera that flies (noclip), as Unreal's spectator
+pawn does, for a first-person game or a tool's viewport. The mouse turns it at
+once, as each event comes; a tick's intent (move, rise, sprint, and a stick's
+look) moves it at the loop's fixed ticks; and each frame draws its eye between
+the last two ticks, at the loop's `alpha`. `tb_first_person_event()` asks the
+game to capture the mouse on a click and to free it on Escape, which then does
+not quit. Its look follows `controls.mouse.sensitivity` and
+`controls.mouse.invert_y`, read at each event, and
+`tb_first_person_vertical_fov()` turns `graphics.field_of_view`, horizontal
+degrees at 16:9, into the camera's vertical field of view.
+
 ## Burrow
 
 `burrow` opens a window as the display settings say and runs the loop: the

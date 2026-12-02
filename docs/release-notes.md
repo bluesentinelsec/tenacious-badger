@@ -582,3 +582,17 @@ file (decision 0017). `badger help COMMAND` writes the same text. A wrong
 command line ends with where to learn more, `Run 'badger new --help' for
 more.`, and the examples in a command's help keep their lines. See [the
 badger command line](badger.md#help) and [command lines](command-line.md).
+
+The desktop exports are now of `badger`, the studio and toolchain, in place
+of Burrow: `badger.exe` with its version resources and icon on Windows;
+`Badger.app` on macOS, assembled around the build's executable, so that
+`Badger.app/Contents/MacOS/badger` takes every command from a terminal; and
+a desktop entry and AppStream metadata on Linux. The application identifier
+is `io.github.bluesentinelsec.badger`. `badger selftest` checks that badger is
+whole: its runtime loads, and its screens build from its content. What
+Burrow had that any game needs is the runtime's: the world grid texture
+(`tb_image_fill_world_grid()`), a first-person controller
+(`badger/first_person.h`), and `tb_renderer_check_device()`, which proves
+that a switch, a recreation, a stage or a recovery of the graphics device
+keeps the frame, and which badger runs at a demo's first pause with
+`--switch-renderer-on-pause` and its kin. See [releasing](releasing.md).

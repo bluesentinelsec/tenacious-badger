@@ -1,5 +1,6 @@
 /* Pixels for images, made in memory: checkerboards, gradients and noise
- * for tools and samples before assets are loaded, and premultiplying. */
+ * for tools and samples before assets are loaded, the world grid a graybox
+ * level is drawn with, and premultiplying. */
 #include "canvas_internal.h"
 
 #include "badger/assert.h"
@@ -146,6 +147,69 @@ void tb_image_premultiply(uint8_t *pixels, size_t count)
         for (size_t channel = 0; channel < 3; channel++)
         {
             pixel[channel] = (uint8_t)((pixel[channel] * alpha + 127u) / 255u);
+        }
+    }
+}
+
+/* The world grid's lines: texels across a meter's line and a quarter's,
+ * half on each side of where it falls. */
+#define TB_WORLD_GRID_METER_LINE 4u
+#define TB_WORLD_GRID_QUARTER_LINE 2u
+
+/* The world grid's shades, in sRGB: its two squares, a meter's line, and a
+ * quarter's. */
+#define TB_WORLD_GRID_LIGHT 0.70f
+#define TB_WORLD_GRID_DARK 0.64f
+#define TB_WORLD_GRID_METER_SHADE 64u
+#define TB_WORLD_GRID_QUARTER_SHADE 128u
+
+/* Whether a texel's column or row lies on a line every `spacing` texels,
+ * `width` texels across. */
+static bool tb_world_grid_on_line(uint32_t texel, uint32_t spacing, uint32_t width)
+{
+    const uint32_t offset = (texel + width / 2u) % spacing;
+
+    return offset < width;
+}
+
+/* The shade of a line over a texel, or 0 for none: a meter's line over a
+ * quarter's where they cross. */
+static uint8_t tb_world_grid_line_shade(uint32_t x, uint32_t y)
+{
+    if (tb_world_grid_on_line(x, TB_WORLD_GRID_METER, TB_WORLD_GRID_METER_LINE) ||
+        tb_world_grid_on_line(y, TB_WORLD_GRID_METER, TB_WORLD_GRID_METER_LINE))
+    {
+        return TB_WORLD_GRID_METER_SHADE;
+    }
+    if (tb_world_grid_on_line(x, TB_WORLD_GRID_QUARTER, TB_WORLD_GRID_QUARTER_LINE) ||
+        tb_world_grid_on_line(y, TB_WORLD_GRID_QUARTER, TB_WORLD_GRID_QUARTER_LINE))
+    {
+        return TB_WORLD_GRID_QUARTER_SHADE;
+    }
+    return 0u;
+}
+
+void tb_image_fill_world_grid(uint8_t *pixels, size_t size)
+{
+    const tb_vec4 light = {TB_WORLD_GRID_LIGHT, TB_WORLD_GRID_LIGHT, TB_WORLD_GRID_LIGHT, 1.0f};
+    const tb_vec4 dark = {TB_WORLD_GRID_DARK, TB_WORLD_GRID_DARK, TB_WORLD_GRID_DARK, 1.0f};
+
+    TB_ASSERT(size >= TB_WORLD_GRID_BYTES);
+    tb_image_fill_checkerboard(pixels, size, TB_WORLD_GRID_SIZE, TB_WORLD_GRID_SIZE,
+                               TB_WORLD_GRID_METER, light, dark);
+    for (uint32_t y = 0; y < TB_WORLD_GRID_SIZE; y++)
+    {
+        for (uint32_t x = 0; x < TB_WORLD_GRID_SIZE; x++)
+        {
+            const uint8_t shade = tb_world_grid_line_shade(x, y);
+            uint8_t *const texel = &pixels[((size_t)y * TB_WORLD_GRID_SIZE + x) * 4u];
+            if (shade == 0u)
+            {
+                continue;
+            }
+            texel[0] = shade;
+            texel[1] = shade;
+            texel[2] = shade;
         }
     }
 }

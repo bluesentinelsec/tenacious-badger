@@ -90,13 +90,13 @@ if(TB_BUILD_BURROW OR TB_BUILD_STUDIO)
         COMMENT "Embedding Burrow's default settings"
         VERBATIM)
     # The game, a library of its logic and data that the burrow executable,
-    # the studio's Burrow, and the game's tests link: the room, the world
-    # grid's texture, the scene, the player, the controls, the HUD, the
+    # the studio's Burrow, and the game's tests link: the room, the
+    # scene, the controls, the HUD, the
     # menus, and the settings. It is built for those consumers alone, and
     # is not part of the engine's SDK.
     add_library(burrow_game STATIC
-        burrow_controls.c burrow_grid.c burrow_hud.c burrow_menu.c burrow_menus.c
-        burrow_player.c burrow_rebind.c burrow_room.c burrow_scene.c burrow_settings.c
+        burrow_controls.c burrow_hud.c burrow_menu.c burrow_menus.c
+        burrow_rebind.c burrow_room.c burrow_scene.c burrow_settings.c
         "${burrow_defaults_source}")
     target_include_directories(burrow_game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(burrow_game PUBLIC TenaciousBadger::badger)
@@ -113,17 +113,16 @@ endif()
 if(TB_BUILD_BURROW)
     file(GLOB_RECURSE burrow_content_files CONFIGURE_DEPENDS
         "${TB_BURROW_CONTENT}/Content/*")
-    if(APPLE)
-        set(burrow_content_destination "$<TARGET_BUNDLE_CONTENT_DIR:burrow>/Resources/Content")
-    else()
-        set(burrow_content_destination "$<TARGET_FILE_DIR:burrow>/Content")
-    endif()
+    set(burrow_content_destination "$<TARGET_FILE_DIR:burrow>/Content")
     set(burrow_content_stamp "${CMAKE_CURRENT_BINARY_DIR}/burrow_content.stamp")
+    # The options menu's file is the host's, which Burrow's menus read too.
     add_custom_command(OUTPUT "${burrow_content_stamp}"
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${TB_BURROW_CONTENT}/Content"
             "${burrow_content_destination}"
+        COMMAND "${CMAKE_COMMAND}" -E copy "${TB_HOST_CONTENT}/Content/UI/options_menu.json"
+            "${burrow_content_destination}/UI/options_menu.json"
         COMMAND "${CMAKE_COMMAND}" -E touch "${burrow_content_stamp}"
-        DEPENDS ${burrow_content_files}
+        DEPENDS ${burrow_content_files} "${TB_HOST_CONTENT}/Content/UI/options_menu.json"
         COMMENT "Copying Burrow's content"
         VERBATIM)
     add_custom_target(burrow_content ALL DEPENDS "${burrow_content_stamp}")
@@ -139,11 +138,11 @@ if(TB_BUILD_BURROW)
     # copy, so that the menus' files load again as an author saves them; a
     # release build knows no source tree.
     target_compile_definitions(burrow PRIVATE
-        "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:BURROW_SOURCE_CONTENT=\"${TB_BURROW_CONTENT}\">")
+        "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:BURROW_SOURCE_CONTENT=\"${TB_BURROW_CONTENT}\">"
+        "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:BURROW_SOURCE_HOST_CONTENT=\"${TB_HOST_CONTENT}\">")
     add_dependencies(burrow burrow_content)
     tb_configure_target(burrow)
     tb_analyze_target(burrow)
     tb_strip_release(burrow)
 endif()
 
-include("${PROJECT_SOURCE_DIR}/cmake/DesktopExports.cmake")

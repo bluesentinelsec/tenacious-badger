@@ -15,9 +15,9 @@
  * actions its shell navigates by. */
 #include "badger/host.h"
 
+#include "badger/first_person.h"
 #include "burrow_controls.h"
 #include "burrow_hud.h"
-#include "burrow_player.h"
 #include "burrow_room.h"
 #include "burrow_scene.h"
 
@@ -35,7 +35,7 @@ typedef struct burrow_demo
     /* The scene's input, holding Burrow's actions and gameplay context. */
     tb_input *input;
     burrow_controls controls;
-    burrow_player player;
+    tb_first_person player;
     tb_camera camera;
 } burrow_demo;
 
@@ -62,7 +62,7 @@ static void burrow_demo_let_go(burrow_demo *demo)
     const tb_window_event unfocused = {.type = TB_WINDOW_EVENT_FOCUS_LOST};
 
     (void)tb_input_feed_window_event(demo->input, &unfocused);
-    burrow_player_let_go(&demo->player);
+    tb_first_person_let_go(&demo->player);
 }
 
 static bool burrow_demo_create(tb_host_context *context, void **state)
@@ -85,8 +85,8 @@ static bool burrow_demo_create(tb_host_context *context, void **state)
     }
     demo->scene = burrow_scene_create(tb_host_context_renderer(context), demo->room);
     demo->hud = burrow_hud_create();
-    demo->player = burrow_player_spawn(demo->room->spawn, demo->room->spawn_yaw);
-    demo->camera = tb_camera_perspective(burrow_vertical_fov((float)tb_setting_number(
+    demo->player = tb_first_person_spawn(demo->room->spawn, demo->room->spawn_yaw);
+    demo->camera = tb_camera_perspective(tb_first_person_vertical_fov((float)tb_setting_number(
         tb_host_context_engine_settings(context)->graphics.field_of_view)));
     return true;
 }
@@ -119,7 +119,7 @@ static void burrow_demo_tick(tb_host_context *context, void *state, const tb_hos
     tb_input_tick(demo->input, time->tick_seconds);
     burrow_controls_read(&demo->controls, &demo->player.intent);
     demo->player.intent.pause = false;
-    burrow_player_tick(&demo->player, time->tick_seconds);
+    tb_first_person_tick(&demo->player, time->tick_seconds);
 }
 
 /* The eye between the last two ticks, at the field of view the options
@@ -131,9 +131,9 @@ static void burrow_demo_update(tb_host_context *context, void *state, const tb_h
 
     burrow_hud_count_frame(demo->hud, time->frame_seconds);
     demo->camera.vertical_fov =
-        burrow_vertical_fov((float)tb_setting_number(engine->graphics.field_of_view));
-    demo->camera.position = burrow_player_eye(&demo->player, time->alpha);
-    demo->camera.orientation = burrow_view_orientation(demo->player.yaw, demo->player.pitch);
+        tb_first_person_vertical_fov((float)tb_setting_number(engine->graphics.field_of_view));
+    demo->camera.position = tb_first_person_eye(&demo->player, time->alpha);
+    demo->camera.orientation = tb_first_person_orientation(demo->player.yaw, demo->player.pitch);
     tb_host_context_set_camera(context, &demo->camera);
 }
 
@@ -155,15 +155,15 @@ static void burrow_demo_draw(tb_host_context *context, void *state, const tb_hos
 static bool burrow_demo_event(tb_host_context *context, void *state, const tb_window_event *event)
 {
     burrow_demo *const demo = state;
-    const burrow_look_options look =
-        burrow_look_from_settings(tb_host_context_engine_settings(context));
-    burrow_mouse_request request = BURROW_MOUSE_KEEP;
+    const tb_first_person_look_options look =
+        tb_first_person_look_from_settings(tb_host_context_engine_settings(context));
+    tb_first_person_mouse request = TB_FIRST_PERSON_MOUSE_KEEP;
 
     (void)tb_input_feed_window_event(demo->input, event);
-    const bool taken = burrow_player_event(&demo->player, event, &look, &request);
-    if (request != BURROW_MOUSE_KEEP)
+    const bool taken = tb_first_person_event(&demo->player, event, &look, &request);
+    if (request != TB_FIRST_PERSON_MOUSE_KEEP)
     {
-        burrow_demo_capture_mouse(context, demo, request == BURROW_MOUSE_CAPTURE);
+        burrow_demo_capture_mouse(context, demo, request == TB_FIRST_PERSON_MOUSE_CAPTURE);
     }
     return taken;
 }

@@ -197,6 +197,7 @@ set(TB_TEST_CASE_SOURCES
     serialize/json_suite_test.c
     ${TB_JSON_SUITE_SOURCE}
     serialize/json_writer_test.c
+    game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c
     gui/gui_actions_test.c
@@ -250,11 +251,13 @@ set(TB_TEST_CASE_SOURCES
     ${TB_SHADER_REFLECTION_SOURCE}
     render/canvas_slice_test.c
     render/canvas_test.c
+    render/device_check_test.c
     render/light_test.c
     render/material_test.c
     render/quality_test.c
     render/text_test.c
     render/viewport_test.c
+    render/world_grid_test.c
     render/render_graph_test.c
     render/renderer_test.c
     render/skinning_test.c
@@ -461,10 +464,9 @@ set_source_files_properties(mruby/mruby_suite_test.c mruby/mruby_vformat.c mruby
 # leaving out the build tree when it is inside it.
 set_source_files_properties(ruby_format/ruby_style_test.c PROPERTIES COMPILE_DEFINITIONS
     "TB_RUBY_STYLE_ROOT=\"${PROJECT_SOURCE_DIR}\";TB_RUBY_STYLE_BUILD=\"${PROJECT_BINARY_DIR}\"")
-# The host's tests read its content and the options menu's file from the
-# source tree.
+# The host's tests read its content from the source tree.
 set_source_files_properties(host/host_shell_test.c host/host_test.c PROPERTIES COMPILE_DEFINITIONS
-    "TB_HOST_TEST_CONTENT=\"${TB_HOST_CONTENT}\";TB_HOST_TEST_OPTIONS=\"${PROJECT_SOURCE_DIR}/resources/burrow\"")
+    "TB_HOST_TEST_CONTENT=\"${TB_HOST_CONTENT}\"")
 # Gamepads are above the platform adapters, as windowing is: the shared
 # front with a backend of the test's own, and what each backend makes of
 # its system's pads. What an evdev device's codes mean, the protocols of
@@ -687,47 +689,22 @@ if(TARGET burrow)
     tb_add_burrow_test(the_version_is_written --version 0 "^burrow ${PROJECT_VERSION}")
     tb_add_burrow_test(a_wrong_option_is_refused --nope 2
         "burrow: error: unknown option '--nope'")
-    # The game's room, world grid, player, HUD and menus, from the game's
+    # The game's room, controls, HUD and menus, from the game's
     # library; the menus from the layout files Burrow ships.
     tb_add_tests(tb_burrow_tests
-        SOURCES burrow/burrow_controls_test.c burrow/burrow_grid_test.c burrow/burrow_hud_test.c
+        SOURCES burrow/burrow_controls_test.c burrow/burrow_hud_test.c
             burrow/burrow_menu_test.c
-            burrow/burrow_menus_test.c burrow/burrow_player_test.c burrow/burrow_room_test.c
+            burrow/burrow_menus_test.c burrow/burrow_room_test.c
         LIBRARIES burrow_game)
     target_compile_definitions(tb_burrow_tests PRIVATE
-        BURROW_TEST_CONTENT="${TB_BURROW_CONTENT}" BURROW_TEST_SHADER_DIRECTORY="${PROJECT_BINARY_DIR}/bin")
+        BURROW_TEST_CONTENT="${TB_BURROW_CONTENT}" BURROW_TEST_HOST_CONTENT="${TB_HOST_CONTENT}"
+        BURROW_TEST_SHADER_DIRECTORY="${PROJECT_BINARY_DIR}/bin")
     # The game runs for a few frames, drawing the room in a window where
     # there is a display, and skips where there is none.
     add_test(NAME burrow.plays_a_number_of_frames
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/burrow_play_test.py"
             "$<TARGET_FILE:burrow>")
     set_tests_properties(burrow.plays_a_number_of_frames PROPERTIES SKIP_RETURN_CODE 77)
-    if(APPLE AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        # Run each device transition separately so a software GPU gets a full
-        # test timeout for each playthrough. Keep the drawable tests serial.
-        foreach(diagnostic IN ITEMS recreate-renderer-on-pause lose-device-on-pause stage-scene-on-pause
-                switch-renderer-on-pause=opengl switch-renderer-on-pause=metal)
-            string(REPLACE "=" "_" test_name "burrow.cooked_shaders_${diagnostic}")
-            add_test(NAME "${test_name}" COMMAND Python3::Interpreter
-                "${CMAKE_CURRENT_SOURCE_DIR}/tools/metal_play_test.py" burrow "$<TARGET_FILE:burrow>" "${diagnostic}")
-            set_tests_properties("${test_name}" PROPERTIES SKIP_RETURN_CODE 77
-                ENVIRONMENT "MTL_DEBUG_LAYER=1" RESOURCE_LOCK burrow_metal_gpu TIMEOUT 210)
-        endforeach()
-    endif()
-    if(WIN32 AND TARGET badger_studio AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        add_test(NAME burrow.opengl_wgl COMMAND Python3::Interpreter
-            "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_gl_play_test.py" "$<TARGET_FILE:burrow>"
-            "$<TARGET_FILE:badger_studio>")
-        set_tests_properties(burrow.opengl_wgl PROPERTIES SKIP_RETURN_CODE 77)
-    endif()
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET badger_studio AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        foreach(transport IN ITEMS wayland x11 glx)
-            add_test(NAME burrow.opengl_${transport} COMMAND Python3::Interpreter
-                "${CMAKE_CURRENT_SOURCE_DIR}/tools/linux_gl_play_test.py" ${transport} "$<TARGET_FILE:burrow>"
-                "$<TARGET_FILE:badger_studio>")
-            set_tests_properties(burrow.opengl_${transport} PROPERTIES SKIP_RETURN_CODE 77)
-        endforeach()
-    endif()
     # Its menus, driven by navigation alone, in a window with the null
     # renderer; skipped where there is no display.
     add_test(NAME burrow.menus_are_driven_by_navigation
@@ -852,10 +829,46 @@ if(TARGET badger_studio)
     if(APPLE AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         add_test(NAME studio.samples_a_checkerboard_on_metal
             COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/metal_play_test.py"
-                studio "$<TARGET_FILE:badger_studio>")
+                card "$<TARGET_FILE:badger_studio>")
         set_tests_properties(studio.samples_a_checkerboard_on_metal PROPERTIES
             SKIP_RETURN_CODE 77 ENVIRONMENT "MTL_DEBUG_LAYER=1")
     endif()
+    # A demo paused, the graphics device changed at the pause, and the
+    # paused frame the same after (tb_renderer_check_device()), drawn by
+    # the cooked shaders alone. Each change runs by itself, so that a
+    # software GPU has a whole timeout for each; the drawable tests are
+    # serial.
+    if(APPLE AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        foreach(diagnostic IN ITEMS recreate-renderer-on-pause lose-device-on-pause
+                stage-scene-on-pause switch-renderer-on-pause=opengl
+                switch-renderer-on-pause=metal)
+            string(REPLACE "=" "_" test_name "studio.cooked_shaders_${diagnostic}")
+            add_test(NAME "${test_name}" COMMAND Python3::Interpreter
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/metal_play_test.py" paused
+                "$<TARGET_FILE:badger_studio>" "${diagnostic}")
+            set_tests_properties("${test_name}" PROPERTIES SKIP_RETURN_CODE 77
+                ENVIRONMENT "MTL_DEBUG_LAYER=1" RESOURCE_LOCK studio_metal_gpu TIMEOUT 210)
+        endforeach()
+    endif()
+    if(WIN32 AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        add_test(NAME studio.opengl_wgl COMMAND Python3::Interpreter
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_gl_play_test.py"
+            "$<TARGET_FILE:badger_studio>")
+        set_tests_properties(studio.opengl_wgl PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        foreach(transport IN ITEMS wayland x11 glx)
+            add_test(NAME studio.opengl_${transport} COMMAND Python3::Interpreter
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/linux_gl_play_test.py" ${transport}
+                "$<TARGET_FILE:badger_studio>")
+            set_tests_properties(studio.opengl_${transport} PROPERTIES SKIP_RETURN_CODE 77)
+        endforeach()
+    endif()
+    # badger selftest: the runtime loads, and the screens build from the
+    # content beside the executable, without a window.
+    add_test(NAME studio.selftest_finds_the_runtime_and_the_content COMMAND badger_studio selftest)
+    set_tests_properties(studio.selftest_finds_the_runtime_and_the_content PROPERTIES
+        PASS_REGULAR_EXPRESSION "runtime: loaded\ncontent: ")
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")
     foreach(demo triangle text ui gui gui_tool gui_fonts lighting display input gamepad)

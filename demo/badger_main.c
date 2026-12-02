@@ -20,10 +20,10 @@ extern const size_t demo_category_count;
 #endif
 
 /* A developer build reads the source tree's content over its copy: the
- * options menu's file, then the host's screens. The build names them. */
-#if DEMO_DEVELOPER && defined(DEMO_SOURCE_OPTIONS) && defined(DEMO_SOURCE_CONTENT)
-static const char *const badger_source_content[] = {DEMO_SOURCE_OPTIONS, DEMO_SOURCE_CONTENT};
-#define BADGER_SOURCE_CONTENT_COUNT 2u
+ * host's screens and its options menu. The build names it. */
+#if DEMO_DEVELOPER && defined(DEMO_SOURCE_CONTENT)
+static const char *const badger_source_content[] = {DEMO_SOURCE_CONTENT};
+#define BADGER_SOURCE_CONTENT_COUNT 1u
 #else
 static const char *const badger_source_content[] = {NULL};
 #define BADGER_SOURCE_CONTENT_COUNT 0u
