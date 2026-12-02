@@ -1,5 +1,6 @@
 #include "badger/log.h"
 #include "badger/assert.h"
+#include "badger/color.h"
 #include "badger/fatal.h"
 #include "badger/file.h"
 #include "badger/fmt.h"
@@ -360,8 +361,52 @@ static const char *tb_log_base_name(const char *path)
     return name;
 }
 
+/* How a record's `{level}` is written: between a styler's two strings, or
+ * in a color of the console color policy's. */
+typedef struct tb_log_level_look
+{
+    const char *before;
+    const char *after;
+    bool colored;
+    tb_color_style style;
+} tb_log_level_look;
+
+#define TB_LOG_LEVEL_LOOK_PLAIN {"", "", false, TB_COLOR_STYLE_PLAIN}
+
+/* A level's color: that of the nearest standard level at or below it, so a
+ * program's own levels are colored as their neighbors are. */
+static tb_color_style tb_log_level_color(tb_log_level level)
+{
+    if (level >= TB_LOG_ERROR)
+    {
+        return TB_COLOR_STYLE_ERROR;
+    }
+    if (level >= TB_LOG_WARNING)
+    {
+        return TB_COLOR_STYLE_WARNING;
+    }
+    if (level >= TB_LOG_INFO)
+    {
+        return TB_COLOR_STYLE_PLAIN;
+    }
+    return TB_COLOR_STYLE_DIM;
+}
+
+static void tb_log_put_level(tb_log_text *text, const tb_log_record *record,
+                             const tb_log_level_look *look)
+{
+    if (look->colored)
+    {
+        (void)tb_color_write(tb_log_text_put, text, true, look->style, "%s", record->level_name);
+        return;
+    }
+    tb_log_text_put_string(text, look->before);
+    tb_log_text_put_string(text, record->level_name);
+    tb_log_text_put_string(text, look->after);
+}
+
 static void tb_log_put_field(tb_log_text *text, tb_log_field field, const tb_log_record *record,
-                             const char *before, const char *after)
+                             const tb_log_level_look *look)
 {
     switch (field)
     {
@@ -369,9 +414,7 @@ static void tb_log_put_field(tb_log_text *text, tb_log_field field, const tb_log
         tb_log_put_time(text, record);
         break;
     case TB_LOG_FIELD_LEVEL:
-        tb_log_text_put_string(text, before);
-        tb_log_text_put_string(text, record->level_name);
-        tb_log_text_put_string(text, after);
+        tb_log_put_level(text, record, look);
         break;
     case TB_LOG_FIELD_NAME:
         tb_log_text_put_string(text, record->name);
@@ -393,9 +436,9 @@ static void tb_log_put_field(tb_log_text *text, tb_log_field field, const tb_log
     }
 }
 
-/* Writes a record in a valid format; `before` and `after` style its level. */
+/* Writes a record in a valid format, its level as `look` says. */
 static void tb_log_render(tb_log_text *text, const char *format, const tb_log_record *record,
-                          const char *before, const char *after)
+                          const tb_log_level_look *look)
 {
     const size_t length = tb_str_length(format);
     size_t at = {0};
@@ -416,7 +459,7 @@ static void tb_log_render(tb_log_text *text, const char *format, const tb_log_re
             TB_ASSERT(close != NULL);
             tb_log_put_field(text,
                              tb_log_field_named(format + at + 1, (size_t)(close - format) - at - 1),
-                             record, before, after);
+                             record, look);
             at = (size_t)(close - format) + 1;
             continue;
         }
@@ -434,10 +477,11 @@ size_t tb_log_format_record(const char *format, const tb_log_record *record, cha
 {
     tb_log_text text = {0};
     size_t copied = {0};
+    const tb_log_level_look plain = TB_LOG_LEVEL_LOOK_PLAIN;
     TB_ASSERT(format != NULL && record != NULL && (buffer != NULL || capacity == 0));
     TB_ASSERT(tb_log_format_is_valid(format));
     tb_log_text_start(&text);
-    tb_log_render(&text, format, record, "", "");
+    tb_log_render(&text, format, record, &plain);
     if (capacity > 0)
     {
         copied = text.length < capacity ? text.length : capacity - 1;
@@ -553,16 +597,25 @@ static bool tb_log_file_write(tb_file *file, const char *bytes, size_t length)
 static bool tb_log_handler_emit(tb_log_handler *handler, const tb_log_record *record)
 {
     tb_log_text text = {0};
-    const char *before = "";
-    const char *after = "";
+    tb_log_level_look look = TB_LOG_LEVEL_LOOK_PLAIN;
     bool written = false;
     if (handler->styler != NULL)
     {
-        handler->styler(handler->styler_context, record->level, &before, &after);
+        handler->styler(handler->styler_context, record->level, &look.before, &look.after);
+        look.before = look.before != NULL ? look.before : "";
+        look.after = look.after != NULL ? look.after : "";
+    }
+    else if (handler->destination == TB_LOG_TO_STDERR || handler->destination == TB_LOG_TO_STDOUT)
+    {
+        /* A standard stream is colored as the console color policy decides,
+         * for that stream alone. */
+        look.colored = tb_color_enabled(
+            handler->destination == TB_LOG_TO_STDERR ? TB_PROCESS_ERROR : TB_PROCESS_OUTPUT);
+        look.style = tb_log_level_color(record->level);
     }
     tb_log_text_start(&text);
     tb_log_render(&text, handler->format != NULL ? handler->format : TB_LOG_DEFAULT_FORMAT, record,
-                  before != NULL ? before : "", after != NULL ? after : "");
+                  &look);
     tb_log_text_put(&text, "\n", 1);
     switch (handler->destination)
     {

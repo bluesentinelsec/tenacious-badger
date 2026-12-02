@@ -38,7 +38,7 @@ gaps) or **not started**. Gaps link their issues.
 | Area | Status | Notes |
 | --- | --- | --- |
 | Core, collections, strings, math, codecs, VFS, packages | Done | See the module pages in `docs/`. |
-| Logging | Partial | Python's `logging` model ([decision 0020](decisions/0020-python-style-logging.md)): named loggers in a hierarchy with propagation, numeric levels with custom ones, handlers to standard error, standard output, files and functions, each with a level and a format; the root at DEBUG on standard error; thread-safe. See [logging](logging.md). Color through the console color policy is a seam not yet wired (#561); the Ruby surface, `Badger::Log`, is to come; the studio does not yet give its subsystems named loggers (#562). |
+| Logging | Partial | Python's `logging` model ([decision 0020](decisions/0020-python-style-logging.md)): named loggers in a hierarchy with propagation, numeric levels with custom ones, handlers to standard error, standard output, files and functions, each with a level and a format; the root at DEBUG on standard error; thread-safe. See [logging](logging.md). Levels are colored at a terminal through the console color policy; the Ruby surface, `Badger::Log`, is to come; the studio does not yet give its subsystems named loggers (#562). |
 | Media: bitmaps, PNG, BMP, TGA, sprites, WAV | Done | See [media](media.md). |
 | Mixer | Partial | See [audio](audio.md). 3D spatialization and streaming are not started. |
 | Input actions, contexts and rebinding | Done | Unreal's Enhanced Input. See [input](input.md). |

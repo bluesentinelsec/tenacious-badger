@@ -586,5 +586,6 @@ standard output, a file or a function. With nothing configured, the root
 logger writes everything from DEBUG up to standard error. Threads may log
 and configure at once; each handler gets whole records. This replaces the
 earlier `tb_log_create`, `tb_log_configure` and its category filter, and
-`tb_log_printf`; see [logging](logging.md). `tb_platform_utc_nanoseconds`
+`tb_log_printf`; see [logging](logging.md). At a terminal, a level is
+colored through the console color policy. `tb_platform_utc_nanoseconds`
 reads the time of day.
