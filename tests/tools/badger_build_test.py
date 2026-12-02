@@ -93,8 +93,8 @@ def extract(archive, destination):
             opened.extractall(destination)
 
 
-def build_and_run(project, label, build_arguments, expect_bpk, extra=None):
-    status, out, err = run(project, 'build', *build_arguments, extra=extra)
+def build_and_run(project, label, build_arguments, expect_bpk, extra=None, command='build'):
+    status, out, err = run(project, command, *build_arguments, extra=extra)
     expect(status == 0, f'{label}: badger build: status {status}', out + err)
     expect('Built Weather-Report 0.1.0' in out, f'{label}: what it built', out + err)
     name = f'Weather-Report-0.1.0-{TARGET}'
@@ -191,11 +191,44 @@ def checks_before_building(project, root):
     expect(status == 0 and '--obfuscate' in out, 'help', out + err)
 
 
+def check_unix_toolchain_errors(project, root):
+    """Exercise discovery and failed builds without using the machine's toolchain."""
+    tools = root / 'toolchain'
+    tools.mkdir()
+    compiler = tools / 'cc'
+    compiler.write_text('#!/bin/sh\necho "fixture compiler"\n', encoding='ascii')
+    compiler.chmod(0o755)
+    env = {'PATH': str(tools), 'CC': str(compiler), 'BADGER_CACHE': str(root / 'fixture-cache')}
+    status, out, err = run(project, 'build', extra=env)
+    expect(status == 1 and 'CMake was not found' in err and '3.25' in err, 'missing CMake', out + err)
+
+    cmake = tools / 'cmake'
+    cmake.write_text('#!/bin/sh\nprintf "cmake version 3.24.4"\n', encoding='ascii')
+    cmake.chmod(0o755)
+    status, out, err = run(project, 'build', extra=env)
+    expect(status == 1 and 'cmake version 3.24.4 is too old' in err, 'old CMake', out + err)
+
+    cmake.write_text('#!/bin/sh\n'
+                     'if [ "$1" = "--version" ]; then echo "cmake version 3.25"; exit 0; fi\n'
+                     'printf "configure output"\nprintf "configure diagnostic" >&2\nexit 7\n',
+                     encoding='ascii')
+    for flags in ([], ['--verbose']):
+        status, out, err = run(project, *flags, 'build', extra=env)
+        expect(status == 1 and 'configuring the runtime failed' in err and 'exited 7' in err,
+               'failed CMake configuration', out + err)
+        expect('configure output' in out + err and 'configure diagnostic' in out + err,
+               'both CMake output streams are visible', out + err)
+        if flags:
+            expect('cmake -S ' in out, 'verbose mode prints the configure command', out + err)
+
+
 TARGET = target()
 root = Path(tempfile.mkdtemp(prefix='badger-build-'))
 try:
     project = make_project(root)
     checks_before_building(project, root)
+    if os.name == 'posix':
+        check_unix_toolchain_errors(project, root)
     build_and_run(project, 'embed', [], expect_bpk=False)
     program = build_and_run(project, 'archive, obfuscated with the project key',
                             ['--data', 'archive', '--obfuscate'], expect_bpk=True)
@@ -209,6 +242,14 @@ try:
     built = (shipped / program).read_bytes()
     expect(key_hex.encode('ascii') not in built and bytes.fromhex(key_hex)[:8] not in built,
            'the key is in the program')
+    explicit_key = root / 'distribution.key'
+    explicit_key.write_text('0123456789abcdef' * 4, encoding='ascii')
+    build_and_run(project, 'package alias with an explicit key file',
+                  ['--obfuscate', '--key-file', str(explicit_key)], expect_bpk=False,
+                  command='package')
+    build_and_run(project, 'dist alias with a command-line password',
+                  ['--obfuscate', '--password', 'fixture password'], expect_bpk=False,
+                  command='dist')
     password = root / 'password.txt'
     password.write_text('correct horse\n', encoding='utf-8')
     build_and_run(project, 'embed, obfuscated with a password file',
