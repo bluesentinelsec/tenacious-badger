@@ -521,4 +521,32 @@ TB_API void tb_image_fill_gradient(uint8_t *pixels, size_t size, uint32_t width,
 TB_API void tb_image_fill_noise(uint8_t *pixels, size_t size, uint32_t width, uint32_t height,
                                 uint32_t cell, uint64_t seed);
 
+/** @brief Texels a side of the world grid (tb_image_fill_world_grid()). */
+#define TB_WORLD_GRID_SIZE 512u
+/** @brief Meters a side of the world grid spans: two squares of a meter. */
+#define TB_WORLD_GRID_METERS 2.0f
+/** @brief Texels from one meter's line of the world grid to the next. */
+#define TB_WORLD_GRID_METER (TB_WORLD_GRID_SIZE / 2u)
+/** @brief Texels from one quarter meter's line of the world grid to the next. */
+#define TB_WORLD_GRID_QUARTER (TB_WORLD_GRID_METER / 4u)
+/** @brief Bytes of the world grid's RGBA pixels. */
+#define TB_WORLD_GRID_BYTES ((size_t)TB_WORLD_GRID_SIZE * TB_WORLD_GRID_SIZE * 4u)
+
+/**
+ * @brief Fill RGBA pixels with the world grid, the texture a graybox level
+ * is drawn with, as Unreal's WorldGridMaterial is: squares of a meter in two
+ * shades of gray, a dark line at every meter and fainter lines at every
+ * quarter, so that any surface shows its size and distance at a glance.
+ *
+ * The texture is #TB_WORLD_GRID_SIZE texels a side, 8 bits a channel in
+ * sRGB, rows from the top, and spans #TB_WORLD_GRID_METERS; it repeats
+ * without a seam, a line at its edge split half on each side. Drawn with
+ * texture coordinates in meters divided by #TB_WORLD_GRID_METERS, it keeps
+ * its scale on every surface.
+ * @param pixels Required; `size` bytes, at least #TB_WORLD_GRID_BYTES.
+ * @param size Bytes of `pixels`.
+ * @par Threading Thread-safe.
+ */
+TB_API void tb_image_fill_world_grid(uint8_t *pixels, size_t size);
+
 #endif

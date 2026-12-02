@@ -19,8 +19,8 @@
  * @code
  * render: the built-in shaders could not be loaded (file not found)
  *     #0 tb_fatal (badger.dll+0x1a40)
- *     #1 start_renderer (burrow.exe+0x2f1c) renderer.c:212
- *     #2 main (burrow.exe+0x1108) main.c:40
+ *     #1 start_renderer (game.exe+0x2f1c) renderer.c:212
+ *     #2 main (game.exe+0x1108) main.c:40
  * @endcode
  *
  * Use it for what a correct program in a working system never meets. A

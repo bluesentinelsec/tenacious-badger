@@ -37,7 +37,7 @@ Known gaps, each a Wayland limitation or work for later:
 - A Wayland client cannot place its windows, so a new window is wherever the
   compositor puts it.
 - Wayland windows have decorations only where the compositor offers
-  xdg-decoration; GNOME does not, so a windowed Burrow there has no frame.
+  xdg-decoration; GNOME does not, so a windowed `badger` there has no frame.
 - Wayland scale is the integer scale of the outputs a window is on;
   fractional scales arrive with `wp_fractional_scale_v1`.
 - Wayland reports no minimizing.

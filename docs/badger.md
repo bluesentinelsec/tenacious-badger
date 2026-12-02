@@ -34,6 +34,7 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | --- | --- |
 | `studio` | Opens the studio. Its options are in [the studio](demo.md). |
 | `demos` | Lists every demo: its name, its category and its title. |
+| `selftest` | Checks that this badger is whole, without a window: its runtime library loads, and its home, pause and options screens build from its content. An export runs it to prove that it starts and carries its files ([releasing](releasing.md)). |
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
 | `run [--args ARGUMENTS...]` | Runs the tool project in the current directory: [badger run](#badger-run). |
 | `test [--run TEXT] [--json]` | Runs the tests of the tool project in the current directory: [badger test](#badger-test). |
@@ -340,7 +341,7 @@ static int greet(const tb_command_call *call)
 }
 ```
 
-The host (`badger/host.h`) registers `studio` and `demos`, and a host
+The host (`badger/host.h`) registers `studio`, `demos` and `selftest`, and a host
 application adds its own through `tb_host_program::commands`.
 
 ## Where it follows Go and Cargo

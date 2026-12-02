@@ -12,7 +12,7 @@
  * tb_window_error error = TB_WINDOW_ERROR_INIT;
  *
  * if (tb_window_system_open(NULL, &system, &error) != TB_WINDOW_OK ||
- *     tb_window_create(system, &(tb_window_options){.title = "Burrow"}, &window, &error) !=
+ *     tb_window_create(system, &(tb_window_options){.title = "Game"}, &window, &error) !=
  *         TB_WINDOW_OK)
  * {
  *     report(error.message);

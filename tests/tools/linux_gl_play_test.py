@@ -1,6 +1,9 @@
-"""Draw a known checkerboard and resume the cooked game on one Linux window system,
-on OpenGL, and on Vulkan where the window system is Wayland or X11's Xlib, switching
-between the two while the game is paused."""
+"""Draw a known checkerboard and resume a paused demo of badger on one Linux window
+system, on OpenGL, and on Vulkan where the window system is Wayland or X11's Xlib,
+switching between the two while the demo is paused.
+
+    python linux_gl_play_test.py <wayland|x11|glx> <badger>
+"""
 import os
 from pathlib import Path
 import subprocess
@@ -8,7 +11,7 @@ import sys
 
 
 def main():
-    transport, burrow, studio = sys.argv[1:]
+    transport, badger = sys.argv[1:]
     env = os.environ.copy()
     if transport == 'wayland':
         if not env.get('WAYLAND_DISPLAY'):
@@ -21,13 +24,13 @@ def main():
         env['WAYLAND_DISPLAY'] = 'badger-no-wayland-display'
         env['TB_OPENGL_X11'] = 'glx' if transport == 'glx' else 'egl'
     test = Path(__file__).with_name('metal_play_test.py')
-    runs = [('studio', studio, 'opengl'),
-            ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'opengl')]
+    runs = [('card', badger, 'opengl'),
+            ('paused', badger, 'switch-renderer-on-pause=opengl', 'opengl')]
     if transport != 'glx':
-        runs += [('studio', studio, 'vulkan'),
-                 ('burrow', burrow, 'switch-renderer-on-pause=opengl', 'vulkan'),
-                 ('burrow', burrow, 'switch-renderer-on-pause=vulkan', 'opengl'),
-                 ('burrow', burrow, 'lose-device-on-pause', 'vulkan')]
+        runs += [('card', badger, 'vulkan'),
+                 ('paused', badger, 'switch-renderer-on-pause=opengl', 'vulkan'),
+                 ('paused', badger, 'switch-renderer-on-pause=vulkan', 'opengl'),
+                 ('paused', badger, 'lose-device-on-pause', 'vulkan')]
     for args in runs:
         subprocess.run([sys.executable, test, *args], env=env, check=True)
     return 0

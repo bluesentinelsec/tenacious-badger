@@ -305,7 +305,7 @@ static const tb_cli_option data_tool_check_options[] = {
      .texts = data_tool_mounts,
      .capacity = DATA_TOOL_MOST_MOUNTS,
      .count = &data_tool_mount_count,
-     .help = "Mount a directory, as Game=resources/burrow/Content, so that every file a "
+     .help = "Mount a directory, as Game=assets/Content, so that every file a "
              "reference names must be there. May be given more than once."},
     {.name = "FILE",
      .texts = data_tool_files,

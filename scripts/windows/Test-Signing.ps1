@@ -102,7 +102,7 @@ try {
     $sourceDirectory = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
     & cmake -S $sourceDirectory -B $controlledBuild `
         "-DTB_WINDOWS_SIGNING_THUMBPRINT=$($overrideCertificate.Thumbprint)" `
-        -DTB_BUILD_TESTS=OFF -DTB_BUILD_BURROW=OFF
+        -DTB_BUILD_TESTS=OFF
     if ($LASTEXITCODE -ne 0) { throw 'Existing-certificate configure failed.' }
     & cmake --build $controlledBuild --config Release --parallel
     if ($LASTEXITCODE -ne 0) { throw 'Existing-certificate build failed.' }

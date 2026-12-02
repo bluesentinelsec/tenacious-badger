@@ -21,8 +21,8 @@ set_target_properties(my_game PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 ```
 
-Embedded builds default to libraries only: `TB_BUILD_BURROW`, `TB_BUILD_TESTS`,
-and `TB_BUILD_BENCHMARKS` are off. The engine has no package dependencies or dependency downloads. Source
+Embedded builds default to libraries only: `TB_BUILD_STUDIO`, `TB_BUILD_SHADERS`,
+`TB_BUILD_DATA_TOOL`, `TB_BUILD_TESTS` and `TB_BUILD_BENCHMARKS` are off. The engine has no package dependencies or dependency downloads. Source
 consumption fetches only this project. For static linking, use
 `TenaciousBadger::badger_static` instead; the target supplies `TB_STATIC` to headers.
 
@@ -54,7 +54,7 @@ When using the dynamic library, deploy its DLL beside the Windows executable.
 On macOS/Linux, give your application the appropriate runtime library path and
 bundle the engine with your distribution. The exported CMake target carries
 include paths and linkage; it does not package the application's runtime files.
-See [desktop releases](releasing.md) for Burrow's reference layouts.
+See [desktop releases](releasing.md) for badger's reference layouts.
 
 ## API example and interoperability checks
 

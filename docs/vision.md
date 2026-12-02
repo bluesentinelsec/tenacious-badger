@@ -6,12 +6,12 @@
 | --- | --- |
 | Project | **Tenacious Badger** |
 | Engine shared library | `badger` (`badger.dll`, `libbadger.so`, `libbadger.dylib`) |
-| Showcase game executable | `burrow` (`burrow.exe`), the graybox FPS |
+| Studio executable | `badger` (`badger.exe`), the studio and toolchain; its demos keep the runtime honest. A showcase game, Burrow, was retired in decision 0016 |
 | Public symbol prefix | `tb_` for functions and types, `TB_` for macros and constants |
 
 ## Purpose
 
-Build a high-performance 3D game engine (`badger`) and a showcase game (`burrow`) in **C17**. Use only **native platform APIs** and **DirectX** on Windows, and roll our own code for everything else. The project is a deliberate practice ground for Windows-native game programming and modern GPU features: hardware ray tracing, path tracing, DLSS, FSR, XeSS and low-latency modes.
+Build a high-performance 3D game engine (`badger`) and its studio (`badger`), whose demos keep the runtime honest, in **C17**. Use only **native platform APIs** and **DirectX** on Windows, and roll our own code for everything else. The project is a deliberate practice ground for Windows-native game programming and modern GPU features: hardware ray tracing, path tracing, DLSS, FSR, XeSS and low-latency modes.
 
 Windows comes first, but the deeper practice is building software that scales cleanly to other platforms. In effect, this is our own SDL: a platform layer and engine where we control every design decision and every implementation. Windows, macOS and Linux (including the Steam Deck) each implement every platform interface (see [Platform implementations](#platform-implementations)). Any other platform fails by default: its build stops, and its code reports "not implemented" (see [Unsupported platforms](#unsupported-platforms)). Adding a platform means implementing those interfaces, not rewriting the core.
 
@@ -165,7 +165,7 @@ Upscalers, frame generation and latency reducers are **plugins** behind engine i
 
 ### Modules
 
-The engine is a set of focused modules with explicit startup and shutdown order and declared dependencies, similar to Unreal's modules. Each module exposes a small C API and owns its resources. The modules build into the `badger` shared library; `burrow` and the tools are separate consumers of its public API.
+The engine is a set of focused modules with explicit startup and shutdown order and declared dependencies, similar to Unreal's modules. Each module exposes a small C API and owns its resources. The modules build into the `badger` shared library; the studio and the tools are separate consumers of its public API.
 
 | Module | Responsibility |
 | --- | --- |

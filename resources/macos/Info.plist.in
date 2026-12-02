@@ -2,17 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Burrow</string>
-    <key>CFBundleDisplayName</key><string>Burrow</string>
-    <key>CFBundleExecutable</key><string>burrow</string>
+    <key>CFBundleName</key><string>Badger</string>
+    <key>CFBundleDisplayName</key><string>Badger</string>
+    <key>CFBundleExecutable</key><string>badger</string>
     <key>CFBundleIdentifier</key><string>@TB_APP_ID@</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleIconFile</key><string>burrow.icns</string>
+    <key>CFBundleIconFile</key><string>badger.icns</string>
     <key>CFBundleShortVersionString</key><string>@PROJECT_VERSION@</string>
     <key>CFBundleVersion</key><string>@PROJECT_VERSION@</string>
+    <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
     <key>NSHumanReadableCopyright</key><string>Copyright 2026 @TB_PUBLISHER@</string>
     <key>LSMinimumSystemVersion</key><string>@CMAKE_OSX_DEPLOYMENT_TARGET@</string>
-    <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+    <key>LSArchitecturePriority</key><array><string>@CMAKE_SYSTEM_PROCESSOR@</string></array>
+    <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>

@@ -3,11 +3,16 @@
   <id>@TB_APP_ID@</id>
   <metadata_license>Apache-2.0</metadata_license>
   <project_license>Apache-2.0</project_license>
-  <name>Burrow</name>
-  <summary>Tenacious Badger game engine bootstrap</summary>
+  <name>Badger</name>
+  <summary>The Tenacious Badger studio and toolchain</summary>
   <developer id="io.github.@TB_PUBLISHER@"><name>@TB_PUBLISHER@</name></developer>
-  <description><p>A dependency-free C17 game engine foundation. Under construction; this release runs a small arithmetic demonstration.</p></description>
+  <description>
+    <p>The studio of the Tenacious Badger game engine, a rapid application development suite for video games written in C17. Opened from the desktop, it shows the engine's demos on a home screen. From a terminal, it is the toolchain: badger new, run, test, doc and format.</p>
+  </description>
   <launchable type="desktop-id">@TB_APP_ID@.desktop</launchable>
   <url type="homepage">https://github.com/@TB_PUBLISHER@/tenacious-badger</url>
+  <releases>
+    <release version="@PROJECT_VERSION@"/>
+  </releases>
   <content_rating type="oars-1.1"/>
 </component>

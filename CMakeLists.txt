@@ -11,7 +11,7 @@ endif()
 project(TenaciousBadger VERSION "${TB_VERSION}" LANGUAGES C)
 
 set(TB_PUBLISHER "bluesentinelsec")
-set(TB_APP_ID "io.github.${TB_PUBLISHER}.burrow")
+set(TB_APP_ID "io.github.${TB_PUBLISHER}.badger")
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 if(WIN32)
     enable_language(RC)
@@ -31,7 +31,6 @@ foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
     set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${config} "${PROJECT_BINARY_DIR}/lib")
 endforeach()
 
-option(TB_BUILD_BURROW "Build the Burrow showcase executable" ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_STUDIO "Build badger, the studio: the host application, with every demo on its home screen"
     ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_SHADERS
@@ -78,6 +77,8 @@ add_subdirectory(src)
 if(TB_BUILD_STUDIO)
     add_subdirectory(demo)
 endif()
+# The exported application's metadata, once its target exists.
+include(cmake/DesktopExports.cmake)
 include(cmake/InstallSDK.cmake)
 
 if(TB_BUILD_TESTS)

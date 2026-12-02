@@ -118,7 +118,7 @@ void tb_bench_utf8(tb_bench *bench)
     text.wide = tb_calloc(text.wide_size, sizeof(uint16_t));
     text.rounds = tb_bench_size(bench, 64);
 
-    fill_text(&text, "assets/levels/burrow_01/geometry.mesh ");
+    fill_text(&text, "assets/levels/level_01/geometry.mesh ");
     measure_text(bench, &text, "ASCII");
     /* One, two, three, and four bytes to a character, in turn. */
     fill_text(&text, "a\xC3\xA9\xE6\xBC\xA2\xF0\x9F\xA6\xA1 na\xC3\xAFve \xE2\x82\xAC ");
@@ -144,7 +144,7 @@ typedef struct units_paths
 static void run_normalize(void *context)
 {
     const units_paths *const paths = context;
-    const tb_path_view tangled = view_of("assets/./levels/../levels//burrow_01/geometry.mesh");
+    const tb_path_view tangled = view_of("assets/./levels/../levels//level_01/geometry.mesh");
     uint64_t total = 0;
 
     for (size_t round = 0; round < paths->rounds; round++)
@@ -161,7 +161,7 @@ static void run_normalize(void *context)
 static void run_join(void *context)
 {
     const units_paths *const paths = context;
-    const tb_path_view root = view_of("C:\\Users\\player\\AppData\\Local\\burrow");
+    const tb_path_view root = view_of("C:\\Users\\player\\AppData\\Local\\badger");
     const tb_path_view name = view_of("saves/slot_3/world.sav");
     uint64_t total = 0;
 
@@ -179,7 +179,7 @@ static void run_join(void *context)
 static void run_parse(void *context)
 {
     const units_paths *const paths = context;
-    const tb_path_view path = view_of("/home/player/.local/share/burrow/saves/world.sav.bak");
+    const tb_path_view path = view_of("/home/player/.local/share/badger/saves/world.sav.bak");
     uint64_t total = 0;
 
     for (size_t round = 0; round < paths->rounds; round++)

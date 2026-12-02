@@ -1,6 +1,6 @@
 #include <winver.h>
 
-1 ICON "@PROJECT_SOURCE_DIR@/resources/icons/burrow.ico"
+1 ICON "@PROJECT_SOURCE_DIR@/resources/icons/badger.ico"
 
 1 VERSIONINFO
 FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0

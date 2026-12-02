@@ -1,4 +1,4 @@
-"""Generate our geometric Burrow emblem using only Python's standard library."""
+"""Generate the geometric badger emblem, the application icon of badger, using only Python's standard library."""
 import binascii
 from pathlib import Path
 import struct
@@ -49,9 +49,9 @@ def png(size):
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     paths = [f'<path fill="{color}" d="M ' + " L ".join(f"{x} {y}" for x, y in points) + ' Z"/>' for color, points in SHAPES]
-    (ROOT / "burrow.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' + "".join(paths) + '</svg>\n')
+    (ROOT / "badger.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' + "".join(paths) + '</svg>\n')
     images = {size: png(size) for size in [16, 32, 48, 64, 128, 256, 512, 1024]}
-    (ROOT / "burrow.png").write_bytes(images[256])
+    (ROOT / "badger.png").write_bytes(images[256])
     sizes = [16, 32, 48, 256]
     offset = 6 + 16 * len(sizes)
     entries = bytearray()
@@ -61,9 +61,9 @@ def main():
         entries.extend(struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(data), offset))
         payload.extend(data)
         offset += len(data)
-    (ROOT / "burrow.ico").write_bytes(struct.pack("<HHH", 0, 1, len(sizes)) + entries + payload)
+    (ROOT / "badger.ico").write_bytes(struct.pack("<HHH", 0, 1, len(sizes)) + entries + payload)
     payload = b"".join(kind + struct.pack(">I", len(images[size]) + 8) + images[size] for size, kind in [(128, b"ic07"), (256, b"ic08"), (512, b"ic09"), (1024, b"ic10")])
-    (ROOT / "burrow.icns").write_bytes(b"icns" + struct.pack(">I", len(payload) + 8) + payload)
+    (ROOT / "badger.icns").write_bytes(b"icns" + struct.pack(">I", len(payload) + 8) + payload)
 
 
 if __name__ == "__main__":

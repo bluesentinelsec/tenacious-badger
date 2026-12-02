@@ -56,7 +56,7 @@ static void run_log_printf(void *context)
     for (size_t index = 0; index < state->records; index++)
     {
         (void)tb_log_info(state->log, "level %s loaded: %zu entities, %d MiB of assets",
-                          "burrow_01", index, 88);
+                          "level_01", index, 88);
     }
     tb_bench_keep(state->bytes);
 }
@@ -70,7 +70,7 @@ static void run_log_filtered(void *context)
     for (size_t index = 0; index < state->records; index++)
     {
         (void)tb_log_log(state->log, TB_LOG_TRACE,
-                         "level %s loaded: %zu entities, %d MiB of assets", "burrow_01", index, 88);
+                         "level %s loaded: %zu entities, %d MiB of assets", "level_01", index, 88);
     }
     tb_bench_keep(state->bytes);
 }

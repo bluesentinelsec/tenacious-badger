@@ -749,7 +749,8 @@ Metal source compiler. Compute payloads record the HLSL thread-group dimensions
 in their first line so dispatch can use the group shape declared by the shader.
 
 The macOS build cooks the engine manifest with `badger-shaderc --backend metal`
-and places `metal.tbsl` in Burrow's bundle under `Contents/Resources/Shaders`.
+and writes `metal.tbsl` to `Shaders/`; the macOS export carries it in
+`Badger.app/Contents/Resources/Shaders`.
 The build and runtime share the compiler and cache. Tests compare every
 packaged payload with the runtime output.
 

@@ -664,12 +664,12 @@ TB_API tb_fs_result tb_settings_save_file(const tb_settings *settings, tb_path_v
  *
  * | Platform | Path |
  * | --- | --- |
- * | Windows | `%APPDATA%\Burrow\settings.cfg` |
- * | Linux | `$XDG_CONFIG_HOME/Burrow/settings.cfg`, or `~/.config/Burrow/settings.cfg` |
- * | macOS | `~/Library/Preferences/Burrow/settings.cfg` |
+ * | Windows | `%APPDATA%\Game\settings.cfg` |
+ * | Linux | `$XDG_CONFIG_HOME/Game/settings.cfg`, or `~/.config/Game/settings.cfg` |
+ * | macOS | `~/Library/Preferences/Game/settings.cfg` |
  *
  * @param application The game's directory name: one path component, such as
- * "Burrow"; required.
+ * "Game"; required.
  * @param allocator Allocates the path; NULL for the heap.
  * @param[out] path Receives the path, NUL-terminated, on success, to release
  * with tb_str_free() and the same allocator; NULL on failure. Required.

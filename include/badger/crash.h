@@ -11,8 +11,8 @@
  *
  * @code
  * crash: access violation writing 0x0000000000000000, at 0x00007FF6A2C41F3A
- *     #0 load_level (burrow.exe+0x1f3a) level.c:88
- *     #1 main (burrow.exe+0x1108) main.c:40
+ *     #0 load_level (game.exe+0x1f3a) level.c:88
+ *     #1 main (game.exe+0x1108) main.c:40
  * @endcode
  *
  * Then the process ends, as after tb_fatal().
@@ -82,11 +82,11 @@ TB_API void tb_crash_report_abort(int signal_number);
  * process, its stack, and the memory it pointed at, as they were.
  *
  * The dump is named after the program and the process, as in
- * `burrow-1234.dmp`, and the report's first line ends with where it is:
+ * `game-1234.dmp`, and the report's first line ends with where it is:
  *
  * @code
  * crash: access violation writing 0x0000000000000000, at 0x00007FF6A2C41F3A; dump:
- * C:\Temp\burrow-1234.dmp
+ * C:\Temp\game-1234.dmp
  * @endcode
  *
  * Only crashes that tb_crash_catch() reports are dumped, and only the first

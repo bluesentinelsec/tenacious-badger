@@ -10,11 +10,6 @@
 # demo_registry.c, the table of demos that badger's main gives the host.
 # Everything else badger does is the runtime's. See docs/demo.md.
 
-# The options menu's content, which is Burrow's own file; the host's own
-# screens are the runtime's (TB_HOST_CONTENT).
-set(TB_DEMO_OPTIONS "${PROJECT_SOURCE_DIR}/resources/burrow"
-    CACHE INTERNAL "The options menu's content, under Content/UI/")
-
 set_property(GLOBAL PROPERTY TB_DEMO_NAMES "")
 
 # Cards captured at build time (cards.cmake): each demo played by itself
@@ -225,24 +220,21 @@ target_compile_definitions(badger_studio PRIVATE
     "DEMO_DEVELOPER=$<IF:$<CONFIG:Release,MinSizeRel>,0,1>"
     # A developer build reads the host's content from the source tree first,
     # so that the screens' files load again as an author saves them.
-    "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:DEMO_SOURCE_CONTENT=\"${TB_HOST_CONTENT}\">"
-    "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:DEMO_SOURCE_OPTIONS=\"${TB_DEMO_OPTIONS}\">")
+    "$<$<NOT:$<CONFIG:Release,MinSizeRel>>:DEMO_SOURCE_CONTENT=\"${TB_HOST_CONTENT}\">")
 tb_configure_target(badger_studio)
 tb_analyze_target(badger_studio)
 tb_strip_release(badger_studio)
 
-# The content beside the executable, in Demo/: the host's screens, the
-# options menu, and each demo's files in Demo/Demos/<name>.
+# The content beside the executable, in Demo/: the host's screens, its
+# options menu among them, and each demo's files in Demo/Demos/<name>.
 file(GLOB_RECURSE demo_content_files CONFIGURE_DEPENDS "${TB_HOST_CONTENT}/Content/*")
 set(demo_content_stamp "${CMAKE_CURRENT_BINARY_DIR}/demo_content.stamp")
 add_custom_command(OUTPUT "${demo_content_stamp}"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${TB_HOST_CONTENT}/Content"
         "$<TARGET_FILE_DIR:badger_studio>/Demo/Content"
-    COMMAND "${CMAKE_COMMAND}" -E copy "${TB_DEMO_OPTIONS}/Content/UI/options_menu.json"
-        "$<TARGET_FILE_DIR:badger_studio>/Demo/Content/UI/options_menu.json"
     ${demo_resource_commands}
     COMMAND "${CMAKE_COMMAND}" -E touch "${demo_content_stamp}"
-    DEPENDS ${demo_content_files} "${TB_DEMO_OPTIONS}/Content/UI/options_menu.json"
+    DEPENDS ${demo_content_files}
     COMMENT "Copying badger's content"
     VERBATIM)
 add_custom_target(badger_demo_content ALL DEPENDS "${demo_content_stamp}")
