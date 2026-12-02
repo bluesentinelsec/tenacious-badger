@@ -74,10 +74,11 @@ def play_paused(executable, diagnostic, backend, options, directory):
                            rf'frame [0-9a-f]{{16}}, (\d+) of (\d+) pixels', output)
         if not middle or int(middle[3]) == 0:
             raise AssertionError(output)
-        # The destination's frame is near the first, but on Apple's software
-        # OpenGL, whose background differs from Metal's (#566), where it need
-        # only have been drawn.
-        apple_software = middle[1] is not None and sys.platform == 'darwin'
+        # The destination's frame is near the first, but where Apple's
+        # software OpenGL is either side of the switch, whose background
+        # differs from Metal's (#566), it need only have been drawn.
+        apple_software = sys.platform == 'darwin' and (
+            middle[1] is not None or 'on Apple Software Renderer' in output)
         if not apple_software and int(middle[2]) > int(middle[3]) // 200:
             raise AssertionError(output)
     expected = {'stage-scene-on-pause': "staged the scene's resources on a second device",

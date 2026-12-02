@@ -212,6 +212,7 @@ typedef struct tb_tool_report
 {
     const tb_tool_test_options *options;
     const tb_script_console *console;
+    bool color; /* Whether the output stream is colored (badger/color.h). */
     tb_tool_result *results;
     size_t count;
     size_t capacity;
@@ -245,24 +246,54 @@ static void tb_tool_write_indented(const tb_tool_report *report, const char *tex
     }
 }
 
+/* A word of the report in a style, where the output is colored. */
+static void tb_tool_write_word(const tb_tool_report *report, tb_color_style style, const char *word)
+{
+    if (report->color)
+    {
+        tb_tool_write(report, "%s%s%s", tb_color_style_escape(style), word, TB_COLOR_RESET);
+    }
+    else
+    {
+        tb_tool_write(report, "%s", word);
+    }
+}
+
 static const char *tb_tool_status_word(tb_script_test_status status)
 {
     switch (status)
     {
     case TB_SCRIPT_TEST_PASSED:
-        return "PASS ";
+        return "PASS";
     case TB_SCRIPT_TEST_FAILED:
-        return "FAIL ";
+        return "FAIL";
     case TB_SCRIPT_TEST_ERRORED:
         return "ERROR";
     }
-    return "?    ";
+    return "?";
 }
 
-/* A result's lines, for a person. */
+/* PASS green, FAIL red and ERROR yellow. */
+static tb_color_style tb_tool_status_style(tb_script_test_status status)
+{
+    switch (status)
+    {
+    case TB_SCRIPT_TEST_PASSED:
+        return TB_COLOR_STYLE_SUCCESS;
+    case TB_SCRIPT_TEST_FAILED:
+        return TB_COLOR_STYLE_ERROR;
+    case TB_SCRIPT_TEST_ERRORED:
+        return TB_COLOR_STYLE_WARNING;
+    }
+    return TB_COLOR_STYLE_PLAIN;
+}
+
+/* A result's lines, for a person: the status word in a column of five. */
 static void tb_tool_write_result(const tb_tool_report *report, const tb_tool_result *result)
 {
-    tb_tool_write(report, "%s %s%s%s\n", tb_tool_status_word(result->status), result->file,
+    const char *const word = tb_tool_status_word(result->status);
+    tb_tool_write_word(report, tb_tool_status_style(result->status), word);
+    tb_tool_write(report, "%*s %s%s%s\n", (int)(5u - tb_str_length(word)), "", result->file,
                   result->name[0] == '\0' ? "" : " ", result->name);
     if (result->status == TB_SCRIPT_TEST_PASSED)
     {
@@ -380,16 +411,19 @@ static void tb_tool_write_summary(const tb_tool_report *report)
 {
     if (report->count == 0)
     {
-        tb_tool_write(report, "ok    no tests to run\n");
+        tb_tool_write_word(report, TB_COLOR_STYLE_SUCCESS, "ok");
+        tb_tool_write(report, "    no tests to run\n");
         return;
     }
     if (report->failed == 0 && report->errored == 0)
     {
-        tb_tool_write(report, "ok    %zu passed\n", report->passed);
+        tb_tool_write_word(report, TB_COLOR_STYLE_SUCCESS, "ok");
+        tb_tool_write(report, "    %zu passed\n", report->passed);
         return;
     }
-    tb_tool_write(report, "FAIL  %zu passed, %zu failed, %zu errored\n", report->passed,
-                  report->failed, report->errored);
+    tb_tool_write_word(report, TB_COLOR_STYLE_ERROR, "FAIL");
+    tb_tool_write(report, "  %zu passed, %zu failed, %zu errored\n", report->passed, report->failed,
+                  report->errored);
 }
 
 /* ---------------------------------------------------------------------------
@@ -530,10 +564,12 @@ int tb_tool_test(const tb_tool_test_options *options)
 {
     TB_ASSERT(options != NULL && options->directory != NULL);
     tb_tool_session session = {0};
-    session.console = options->console == NULL ? tb_script_standard_console() : options->console;
+    tb_tool_begin(&session, options->console, options->color);
+    TB_ASSERT(session.console != NULL && session.script_console != NULL);
     tb_tool_report report = {0};
     report.options = options;
-    report.console = session.console;
+    report.console = session.script_console;
+    report.color = tb_tool_colors(session.script_console, options->color, TB_PROCESS_OUTPUT);
     tb_tool_names files = {0};
     int code = TB_TOOL_EXIT_FAILURE;
     if (!tb_tool_open(&session, options->directory))

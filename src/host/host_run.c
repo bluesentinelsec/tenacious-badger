@@ -56,5 +56,6 @@ int tb_host_command_run(const tb_command_call *call)
     run.directory = directory;
     run.arguments = argument_count > 0 ? arguments : NULL;
     run.argument_count = argument_count;
+    run.color = call->style->color;
     return tb_tool_run(&run);
 }

@@ -283,7 +283,7 @@ and run `git init`.
 | `--no-scaffold` | Leave out the examples (`lib/greeting.rb`, `internal/punctuation.rb` and their tests); `main.rb` and the application in `lib/cli/` are always written | Off: the examples are written | |
 | `-C <dir>` | Run as if started in `<dir>` (global, as in go, git and cargo) | Current directory | |
 | `--quiet` / `--verbose` | Less or more output (global) | Normal | |
-| `--color <auto\|always\|never>` | Color (global; `NO_COLOR` is honored) | `auto` | |
+| `--color <auto\|always\|never>` | Color (global; `NO_COLOR` is honored; [decision 0019](decisions/0019-console-color.md)) | `auto` | |
 | `--help` | Help, with the examples above | | |
 
 **Rules for every flag:**

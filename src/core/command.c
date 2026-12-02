@@ -129,6 +129,52 @@ static tb_command_io tb_command_streams(const tb_command_io *given)
     return io;
 }
 
+/* Whether a stream of a call's is colored, under `when`: the process's own
+ * by the policy, and a caller's sink only when always says so. */
+static bool tb_command_io_colors(const tb_command_io *io, tb_color_when when,
+                                 tb_process_stream stream)
+{
+    tb_fmt_sink *const sink = stream == TB_PROCESS_ERROR ? io->error : io->output;
+    tb_fmt_sink *const standard =
+        stream == TB_PROCESS_ERROR ? tb_command_to_error : tb_command_to_output;
+
+    if (sink != standard)
+    {
+        return when == TB_COLOR_ALWAYS;
+    }
+    if (when == tb_color_get_when())
+    {
+        return tb_color_enabled(stream);
+    }
+    return tb_color_for(when, stream);
+}
+
+/* When a program colors: as its style says, or automatically. */
+static tb_color_when tb_command_when(const tb_command_program *program)
+{
+    return program->style != NULL ? program->style->color : TB_COLOR_AUTO;
+}
+
+/* A parse's finish to a call's streams, each colored under `when`. */
+static int tb_command_finish_io(const tb_cli_outcome *outcome, const tb_command_io *io,
+                                tb_color_when when)
+{
+    const tb_cli_streams streams = {
+        .output = io->output,
+        .output_context = io->output_context,
+        .output_color = tb_command_io_colors(io, when, TB_PROCESS_OUTPUT),
+        .error = io->error,
+        .error_context = io->error_context,
+        .error_color = tb_command_io_colors(io, when, TB_PROCESS_ERROR)};
+    return tb_cli_finish_with(outcome, &streams);
+}
+
+bool tb_command_colors(const tb_command_call *call, tb_process_stream stream)
+{
+    TB_ASSERT(call != NULL && call->io != NULL && call->style != NULL);
+    return tb_command_io_colors(call->io, call->style->color, stream);
+}
+
 size_t tb_command_print(const tb_command_call *call, const char *format, ...)
 {
     va_list arguments;
@@ -158,11 +204,24 @@ void tb_command_error(const tb_command_call *call, const char *format, ...)
     va_list arguments;
 
     TB_ASSERT(call != NULL && call->io != NULL && format != NULL);
-    (void)tb_fmt_write(call->io->error, call->io->error_context, "%s: error: ", call->name);
     va_start(arguments, format);
-    (void)tb_fmt_vwrite(call->io->error, call->io->error_context, format, arguments);
+    char *const message = tb_fmt_vstring(NULL, format, arguments);
     va_end(arguments);
-    (void)tb_fmt_write(call->io->error, call->io->error_context, "\n");
+    tb_command_diagnostic(call, "%s: error: %s\n", call->name, message);
+    tb_str_free(NULL, message);
+}
+
+void tb_command_diagnostic(const tb_command_call *call, const char *format, ...)
+{
+    va_list arguments;
+
+    TB_ASSERT(call != NULL && call->io != NULL && format != NULL);
+    va_start(arguments, format);
+    char *const text = tb_fmt_vstring(NULL, format, arguments);
+    va_end(arguments);
+    tb_color_write_diagnostic(call->io->error, call->io->error_context,
+                              tb_command_colors(call, TB_PROCESS_ERROR), text, tb_str_length(text));
+    tb_str_free(NULL, text);
 }
 
 bool tb_command_read_line(const tb_command_call *call, char *buffer, size_t capacity,
@@ -184,9 +243,8 @@ void tb_command_flush(const tb_command_call *call)
 
 int tb_command_finish(const tb_command_call *call, const tb_cli_outcome *outcome)
 {
-    TB_ASSERT(call != NULL && call->io != NULL);
-    return tb_cli_finish_to(outcome, call->io->output, call->io->output_context, call->io->error,
-                            call->io->error_context);
+    TB_ASSERT(call != NULL && call->io != NULL && call->style != NULL);
+    return tb_command_finish_io(outcome, call->io, call->style->color);
 }
 
 /* -------------------------------------------------------------------------
@@ -436,8 +494,10 @@ static void tb_command_root_release(tb_command_root *root)
     root->epilog = NULL;
 }
 
-void tb_command_write_help(const tb_command_registry *registry, const tb_command_program *program,
-                           tb_fmt_sink *sink, void *context)
+/* The program's help, colored when `colored` says. */
+static void tb_command_help_to(const tb_command_registry *registry,
+                               const tb_command_program *program, tb_fmt_sink *sink, void *context,
+                               bool colored)
 {
     tb_command_root root = tb_command_root_make(registry, program);
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
@@ -448,8 +508,14 @@ void tb_command_write_help(const tb_command_registry *registry, const tb_command
     outcome.depth = 1;
     outcome.command = &root.command;
     (void)tb_fmt_buffer(outcome.program, sizeof(outcome.program), "%s", program->name);
-    tb_cli_write_help(&outcome, sink, context);
+    tb_cli_write_help_colored(&outcome, sink, context, colored);
     tb_command_root_release(&root);
+}
+
+void tb_command_write_help(const tb_command_registry *registry, const tb_command_program *program,
+                           tb_fmt_sink *sink, void *context)
+{
+    tb_command_help_to(registry, program, sink, context, false);
 }
 
 /* How a program without a style of its own speaks. */
@@ -507,8 +573,7 @@ static int tb_command_dispatch(const tb_command_registry *registry,
         tb_command_root root = tb_command_root_make(registry, program);
         tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
         (void)tb_cli_parse(&root.command, 2, arguments, &outcome);
-        status = tb_cli_finish_to(&outcome, io->output, io->output_context, io->error,
-                                  io->error_context);
+        status = tb_command_finish_io(&outcome, io, tb_command_when(program));
         tb_command_root_release(&root);
         return status;
     }
@@ -625,13 +690,13 @@ static int tb_command_choose(const tb_command_registry *registry, const tb_comma
         tb_command_root root = tb_command_root_make(registry, program);
         tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
         (void)tb_cli_parse(&root.command, first + 1, arguments, &outcome);
-        const int status = tb_cli_finish_to(&outcome, io->output, io->output_context, io->error,
-                                            io->error_context);
+        const int status = tb_command_finish_io(&outcome, io, tb_command_when(program));
         tb_command_root_release(&root);
         return status;
     }
     /* No command and no default: the help, as a usage error, as go's. */
-    tb_command_write_help(registry, program, io->error, io->error_context);
+    tb_command_help_to(registry, program, io->error, io->error_context,
+                       tb_command_io_colors(io, tb_command_when(program), TB_PROCESS_ERROR));
     return TB_CLI_EXIT_USAGE;
 }
 
@@ -650,8 +715,7 @@ int tb_command_main(const tb_command_registry *registry, const tb_command_progra
     root = tb_command_root_make(registry, program);
     if (tb_cli_parse(&root.command, first, arguments, &outcome) != TB_CLI_OK)
     {
-        status = tb_cli_finish_to(&outcome, streams.output, streams.output_context, streams.error,
-                                  streams.error_context);
+        status = tb_command_finish_io(&outcome, &streams, tb_command_when(program));
     }
     else if (program->start != NULL)
     {
@@ -704,8 +768,8 @@ static int tb_command_help(const tb_command_call *call)
     }
     if (topic == NULL)
     {
-        tb_command_write_help(call->registry, call->program, call->io->output,
-                              call->io->output_context);
+        tb_command_help_to(call->registry, call->program, call->io->output,
+                           call->io->output_context, tb_command_colors(call, TB_PROCESS_OUTPUT));
         return EXIT_SUCCESS;
     }
     const char *const line[] = {call->program->name, topic, "--help"};

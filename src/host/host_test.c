@@ -62,5 +62,6 @@ int tb_host_command_test(const tb_command_call *call)
     test.directory = directory;
     test.run = run;
     test.json = json;
+    test.color = call->style->color;
     return tb_tool_test(&test);
 }

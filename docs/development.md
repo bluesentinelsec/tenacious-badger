@@ -41,6 +41,7 @@ The foundation layer so far, one public header per module under
 | `fs.h`, `file.h` | [Files and directories](files.md): `fs.h` is the module's header, and includes the native interface in `file.h` |
 | `log.h` | [Logging](logging.md) with replaceable sinks |
 | `cli.h` | [Command lines](command-line.md): options, arguments, subcommands, help, and errors |
+| `color.h` | [Color in console text](badger.md#color): whether each standard stream is colored, as `--color`, the environment and the terminal say, and text, diagnostics and diffs written in styles |
 | `command.h` | [A program of commands](badger.md): `NAME <command> <arguments>...`, its commands in a registry, with help and the version built in |
 | `semver.h` | [Semantic versions](badger.md#names-versions-and-licenses), rigidly checked, and ordered by precedence |
 | `naming.h` | [A project's names](badger.md#names-versions-and-licenses): its binary and directory from its display name, its identifier and module path, and their rules |
