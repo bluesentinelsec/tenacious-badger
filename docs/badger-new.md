@@ -352,7 +352,7 @@ entry point at the root, the public code in `lib/`, the private code in
 Weather-Report/
 ├── project.json         every key written, defaults included (decision 0002)
 ├── README.md            name, description, and how to run, test and package it
-├── .gitignore           .badger/ and out/
+├── .gitignore           badger's /.badger/ and /out/, OS and editor leftovers (section 9)
 ├── main.rb              the one entry point: main(args), which runs the application
 ├── lib/                 public: what other projects may require
 │   ├── cli/
@@ -567,8 +567,50 @@ error: this directory is already a badger project (project.json).
 
 - **Through a backend.** Repositories are created through a version-control backend interface: a function table with one entry per operation (create a repository, find whether a path is inside one, add an ignore file, commit later), chosen by `--vcs`.
 - **git first.** The first backend is git, run as a subprocess of the user's own `git` (decision 0009 makes git a requirement). Other backends can be added later behind the same interface without changing `badger new`.
-- **`--vcs none`** creates no repository.
-- **When git is missing**, the summary says so and `--vcs` defaults to `none`. Asking for `--vcs git` explicitly is then an error that says how to install git.
+- **`--vcs none`** creates no repository, and says nothing about it.
+- **By default a project is a repository**, since most projects want one: `git init` runs in the project after its files are written, as a subprocess.
+- **When git is missing**, `--vcs` defaults to `none`, the summary flags it, and the project is still made. A warning on standard error says what to do, and the exit code is 0. `--quiet` keeps the warning:
+
+  ```text
+  $ badger new --name "Weather Report" --yes
+  Created tool `Weather-Report` in ./Weather-Report
+  warning: git was not found, so the project has no repository. Once git is installed, run `git init` in the project. Install git from https://git-scm.com, or choose --vcs none.
+  ```
+
+- **Asking for `--vcs git` when git is missing** is a usage error (exit code 2) that says how to install git, and nothing is made.
+- **When `git init` fails**, the project is kept without the half-made repository, and git's own reason is a warning. The exit code is 0:
+
+  ```text
+  Created tool `Weather-Report` in ./Weather-Report
+  warning: git init failed: <git's message, its lines joined by "; ">
+    The project was made without a repository; run `git init` in it to make one.
+  ```
+
+- **Inside an existing repository**, as Cargo does, no repository is made, and one line says so:
+
+  ```text
+  $ cd my-monorepo && badger new --name "Weather Report" --yes
+  Created tool `Weather-Report` in ./Weather-Report
+  No git repository is made: the project is inside one already.
+  ```
+
+- **`.gitignore` is always written**, with or without git, so that a later `git init` finds it. It is short, and each group says why it is there. It ignores what badger writes and what machines leave behind, never anything a project might mean to keep, such as editor settings:
+
+  ```text
+  # badger's own, at the project's root: its working files, and the
+  # builds and packages it writes.
+  /.badger/
+  /out/
+
+  # What operating systems leave in a folder.
+  .DS_Store
+  Thumbs.db
+
+  # Editors' swap and backup files.
+  *.swp
+  *.swo
+  *~
+  ```
 
 ---
 
@@ -576,7 +618,7 @@ error: this directory is already a badger project (project.json).
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Created, or `--dry-run` showed it |
+| 0 | Created, or `--dry-run` showed it; also when git is missing or `git init` fails, with a warning |
 | 1 | It failed: I/O, git, a cancelled prompt |
 | 2 | Usage error: an unknown or repeated flag, or a value that doesn't validate when nobody can be asked |
 
