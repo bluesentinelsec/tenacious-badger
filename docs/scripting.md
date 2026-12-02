@@ -283,6 +283,30 @@ so a tool's exit code is the status of the `SystemExit` that ends it
 (`tb_script_error`'s `exit_status`). `Kernel#gets` reads `$stdin`, never the
 files `ARGV` names. The [cheat sheet](ruby-cheatsheet.md) has each method.
 
+## A project's data
+
+`Badger::Data` reads the files of a project's `data/` directory by their
+names under it: `Badger::Data.read("words/hello.txt")` is the bytes of
+`data/words/hello.txt`, and `Badger::Data.exist?(name)` says whether it is
+there. It reads through the state's VFS, so a project sees the same files
+the same way wherever it runs: from its directory in `badger run` and
+`badger test`, and from its package once `badger build` has shipped it
+([tools](tools.md#data)). It is not a feature: a program reads only its own
+data, never the host's files. A name that is missing, a directory, or not a
+path under `data/` raises `Badger::Data::Error`, a `Badger::Error`.
+
+## Bytecode
+
+`tb_script_compile()` compiles a file's source to bytecode without running
+it, keeping its name and lines, so that a backtrace of the code reads as one
+of its source does. A state configured with `bytecode` runs a script's
+bytecode where its source is not: `require("lib/cli/app")` runs
+`lib/cli/app.mrb` when the VFS has no `lib/cli/app.rb`, and the file is
+known by the source's name. `badger build` ships a tool's Ruby that way
+([tools](tools.md#a-shipped-tool)). A state reads bytecode only when it is
+asked to: the VM runs bytecode without verifying it, so only a VFS of files
+the engine's own compiler wrote may hold it.
+
 ## Tests of a project's Ruby
 
 A state whose configuration sets `test` defines `Badger::Test`, the test
@@ -389,7 +413,7 @@ packaging scripts check.
 | `src/mruby/compiler/` | The compiler from Ruby source to bytecode: the lexer and parser (`parse.y`, `y.tab.c`, `lex.def`) and the code generator. | `mrbgems/mruby-compiler/core/` |
 | `src/mruby/gems/<gem>/` | Each gem the engine carries, its C and its Ruby side by side. | `mrbgems/mruby-<gem>/{src,mrblib}` |
 | `src/mruby/gems.c`, `gems.h` | Starts mrblib and the gems, in order, and ends the gems. Upstream's build wrote this for each configuration. | |
-| `tools/mrbc/` | `badger-mrbc`, which compiles Ruby to bytecode at build time. | `mrbgems/mruby-bin-mrbc/` |
+| `tools/mrbc/` | `badger-mrbc`, which compiles Ruby to bytecode at build time; the engine compiles a project's with `tb_script_compile()`, from `core/dump.c`. | `mrbgems/mruby-bin-mrbc/` |
 | `tests/data/mruby/` | mruby's own Ruby test suites, unchanged, which `tests/mruby` runs. | `test/`, `mrbgems/*/test` |
 
 ## The gems

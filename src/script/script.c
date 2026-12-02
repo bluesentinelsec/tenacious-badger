@@ -17,8 +17,10 @@
 #include <mruby/array.h>
 #include <mruby/compile.h>
 #include <mruby/debug.h>
+#include <mruby/dump.h>
 #include <mruby/error.h>
 #include <mruby/internal.h>
+#include <mruby/irep.h>
 #include <mruby/presym.h>
 #include <mruby/proc.h>
 #include <mruby/string.h>
@@ -280,23 +282,33 @@ tb_script_result tb_script_fail_raised(tb_script *script)
  * Reading scripts.
  * ------------------------------------------------------------------------- */
 
-/* Reads a file of the VFS in full; the caller releases it with tb_free(). */
+/* Reads a file of the VFS in full; the caller releases it with tb_free().
+ * Its size is the VFS's: a compressed entry of a package is a stream that
+ * cannot tell its own. */
 static tb_vfs_result tb_script_read(tb_script *script, const char *name, char **source,
                                     size_t *length)
 {
     tb_stream stream = {0};
-    uint64_t size = 0;
-    tb_vfs_result result = tb_vfs_open(script->vfs, name, tb_str_length(name), NULL, &stream);
+    tb_vfs_info info = {0};
+    tb_vfs_result result = tb_vfs_query(script->vfs, name, tb_str_length(name), &info);
+    if (result == TB_VFS_OK && info.kind != TB_VFS_FILE)
+    {
+        result = TB_VFS_NOT_A_FILE;
+    }
     if (result != TB_VFS_OK)
     {
         return result;
     }
-    if (tb_stream_size(&stream, &size) != TB_STREAM_OK || size > TB_SCRIPT_MOST_SOURCE)
+    if (info.size > TB_SCRIPT_MOST_SOURCE)
     {
-        result = TB_VFS_INPUT_FAILED;
-        goto cleanup;
+        return TB_VFS_INPUT_FAILED;
     }
-    *length = (size_t)size;
+    result = tb_vfs_open(script->vfs, name, tb_str_length(name), NULL, &stream);
+    if (result != TB_VFS_OK)
+    {
+        return result;
+    }
+    *length = (size_t)info.size;
     *source = tb_malloc(*length + 1);
     if (tb_stream_read_exact(&stream, *source, *length) != TB_STREAM_OK)
     {
@@ -551,11 +563,40 @@ static const char *tb_script_case_twin(const tb_script *script, const char *name
     return NULL;
 }
 
-static bool tb_script_is_file(tb_script *script, const char *name)
+/* The name of the bytecode of a script's file: "lib/app.rb" gives
+ * "lib/app.mrb". The caller releases it. */
+static char *tb_script_bytecode_name(const char *name)
+{
+    size_t stem = tb_str_length(name) - (sizeof(TB_SCRIPT_SUFFIX) - 1);
+    char *base = tb_str_sub(NULL, name, 0, stem);
+    char *bytecode = tb_str_cat(NULL, base, TB_SCRIPT_BYTECODE_SUFFIX);
+    tb_str_free(NULL, base);
+    return bytecode;
+}
+
+static bool tb_script_vfs_has_file(tb_script *script, const char *name)
 {
     tb_vfs_info info = {0};
     return tb_vfs_query(script->vfs, name, tb_str_length(name), &info) == TB_VFS_OK &&
            info.kind == TB_VFS_FILE;
+}
+
+/* Whether a script's file is there: its source, or, in a state that reads
+ * bytecode, its bytecode. */
+static bool tb_script_is_file(tb_script *script, const char *name)
+{
+    if (tb_script_vfs_has_file(script, name))
+    {
+        return true;
+    }
+    if (!script->bytecode || !tb_str_ends_with(name, TB_SCRIPT_SUFFIX))
+    {
+        return false;
+    }
+    char *bytecode = tb_script_bytecode_name(name);
+    bool found = tb_script_vfs_has_file(script, bytecode);
+    tb_str_free(NULL, bytecode);
+    return found;
 }
 
 /* The VFS name of the script a name requires: from `directory`, a directory
@@ -740,6 +781,197 @@ tb_script_result tb_script_run(tb_script *script, const char *name, const char *
     return result;
 }
 
+/* What one load of bytecode needs, kept outside the frame that mruby may
+ * longjmp out of. */
+typedef struct tb_script_bytecode_job
+{
+    const char *name;
+    const uint8_t *bytes;
+    size_t size;
+    mrb_ccontext *context;
+} tb_script_bytecode_job;
+
+/* Loads the job's bytecode and runs it; protected by the caller, as
+ * tb_script_run_job() is. */
+static mrb_value tb_script_run_bytecode_job(mrb_state *mrb, void *userdata)
+{
+    tb_script_bytecode_job *job = userdata;
+    job->context = mrb_ccontext_new(mrb);
+    mrb_ccontext_filename(mrb, job->context, job->name);
+    job->context->no_exec = TRUE;
+    /* The loader copies what it keeps, so the bytes may go after the call. */
+    mrb_value loaded = mrb_load_irep_buf_cxt(mrb, job->bytes, job->size, job->context);
+    if (mrb->exc != NULL)
+    {
+        mrb_exc_raise(mrb, mrb_obj_value(mrb->exc));
+    }
+    /* Run at the top level, as mrb_load_exec() runs source: definitions go
+     * to Object, whatever method, such as require, runs the file. */
+    struct RProc *proc = mrb_proc_ptr(loaded);
+    MRB_PROC_SET_TARGET_CLASS(proc, mrb->object_class);
+    if (mrb->c->ci != NULL)
+    {
+        mrb_vm_ci_target_class_set(mrb->c->ci, mrb->object_class);
+    }
+    (void)mrb_top_run(mrb, proc, mrb_top_self(mrb), 0);
+    if (mrb->exc != NULL)
+    {
+        mrb_exc_raise(mrb, mrb_obj_value(mrb->exc));
+    }
+    return mrb_nil_value();
+}
+
+tb_script_result tb_script_run_bytecode(tb_script *script, const char *name, const uint8_t *bytes,
+                                        size_t size, bool from_ruby)
+{
+    mrb_state *mrb = script->mrb;
+    int arena = mrb_gc_arena_save(mrb);
+    tb_script_result result = TB_SCRIPT_OK;
+    tb_script_bytecode_job job = {name, bytes, size, NULL};
+    mrb_bool raised = FALSE;
+    mrb_value exception = mrb_protect_error(mrb, tb_script_run_bytecode_job, &job, &raised);
+    if (job.context != NULL)
+    {
+        mrb_ccontext_free(mrb, job.context);
+    }
+    if (raised)
+    {
+        mrb->exc = mrb_obj_ptr(exception);
+        result = from_ruby ? TB_SCRIPT_RAISED : tb_script_fail_raised(script);
+    }
+    mrb_gc_arena_restore(mrb, arena);
+    return result;
+}
+
+/* What one compile to bytecode needs, kept outside the frame that mruby may
+ * longjmp out of. */
+typedef struct tb_script_compile_job
+{
+    const char *name;
+    const char *source;
+    size_t length;
+    mrb_ccontext *context;
+    struct mrb_parser_state *parser;
+    tb_script_syntax *syntax;
+    bool syntax_error;
+    uint8_t *dumped;
+    size_t dumped_size;
+} tb_script_compile_job;
+
+/* Sets a syntax error, its message cut short at its capacity. */
+static void tb_script_syntax_set(tb_script_syntax *syntax, int32_t line, int32_t column,
+                                 const char *message)
+{
+    syntax->line = line;
+    syntax->column = column;
+    size_t length = tb_str_length(message);
+    if (length >= sizeof(syntax->message))
+    {
+        length = sizeof(syntax->message) - 1;
+    }
+    memcpy(syntax->message, message, length);
+    syntax->message[length] = '\0';
+}
+
+/* Parses the job's source and writes its bytecode, without running it. */
+static mrb_value tb_script_compile_job_run(mrb_state *mrb, void *userdata)
+{
+    tb_script_compile_job *job = userdata;
+    job->context = mrb_ccontext_new(mrb);
+    mrb_ccontext_filename(mrb, job->context, job->name);
+    job->context->capture_errors = TRUE;
+    job->context->no_exec = TRUE;
+    job->parser = mrb_parse_nstring(mrb, job->source, job->length, job->context);
+    if (job->parser == NULL)
+    {
+        mrb_raise_nomemory(mrb);
+    }
+    if (job->parser->nerr > 0)
+    {
+        job->syntax_error = true;
+        const struct mrb_parser_message *first = &job->parser->error_buffer[0];
+        tb_script_syntax_set(job->syntax, first->lineno, first->column,
+                             first->message == NULL ? "" : first->message);
+        return mrb_nil_value();
+    }
+    struct RProc *proc = mrb_generate_code(mrb, job->parser);
+    if (proc == NULL)
+    {
+        mrb_raise_nomemory(mrb);
+    }
+    if (mrb_dump_irep(mrb, proc->body.irep, MRB_DUMP_DEBUG_INFO, &job->dumped, &job->dumped_size) !=
+        MRB_DUMP_OK)
+    {
+        mrb_raise_nomemory(mrb);
+    }
+    return mrb_nil_value();
+}
+
+tb_script_result tb_script_compile(const char *name, const char *source, size_t length,
+                                   uint8_t **bytecode, size_t *size, tb_script_syntax *syntax)
+{
+    TB_ASSERT(name != NULL && bytecode != NULL && size != NULL);
+    TB_ASSERT(source != NULL || length == 0);
+    *bytecode = NULL;
+    *size = 0;
+    tb_script_syntax unused = {0};
+    tb_script_syntax *reported = syntax == NULL ? &unused : syntax;
+    *reported = (tb_script_syntax){0};
+    if (length > TB_SCRIPT_MOST_SOURCE)
+    {
+        return TB_SCRIPT_LIMIT;
+    }
+    /* A state of its own, with only Ruby's core: compiling needs no gem. */
+    mrb_state *mrb = mrb_open_core(NULL, NULL);
+    if (mrb == NULL)
+    {
+        return TB_SCRIPT_NO_MEMORY;
+    }
+    tb_script_result result = TB_SCRIPT_OK;
+    tb_script_compile_job job = {
+        name, length == 0 ? "" : source, length, NULL, NULL, reported, false, NULL, 0};
+    mrb_bool raised = FALSE;
+    mrb_value exception = mrb_protect_error(mrb, tb_script_compile_job_run, &job, &raised);
+    if (job.parser != NULL)
+    {
+        mrb_parser_free(job.parser);
+    }
+    if (job.context != NULL)
+    {
+        mrb_ccontext_free(mrb, job.context);
+    }
+    if (job.syntax_error)
+    {
+        result = TB_SCRIPT_SYNTAX_ERROR;
+    }
+    else if (raised && mrb_obj_ptr(exception) != mrb->nomem_err)
+    {
+        /* The code generator refused what the parser took, such as a method
+         * of more registers than the VM has: the source is at fault. */
+        char *message = tb_fmt_string(NULL, "the code generator refused it (%s)",
+                                      mrb_obj_classname(mrb, exception));
+        tb_script_syntax_set(reported, 0, 0, message);
+        tb_str_free(NULL, message);
+        result = TB_SCRIPT_SYNTAX_ERROR;
+    }
+    else if (raised || job.dumped == NULL)
+    {
+        result = TB_SCRIPT_NO_MEMORY;
+    }
+    else
+    {
+        *bytecode = tb_malloc(job.dumped_size == 0 ? 1 : job.dumped_size);
+        memcpy(*bytecode, job.dumped, job.dumped_size);
+        *size = job.dumped_size;
+    }
+    if (job.dumped != NULL)
+    {
+        mrb_free(mrb, job.dumped);
+    }
+    mrb_close(mrb);
+    return result;
+}
+
 /* Requires a resolved VFS name: true when it ran, false when it had run. On
  * failure, records the error and returns the result through `outcome`. */
 static bool tb_script_require_name(tb_script *script, char *name, bool from_ruby,
@@ -793,7 +1025,15 @@ static bool tb_script_require_name(tb_script *script, char *name, bool from_ruby
     }
     char *source = NULL;
     size_t length = 0;
+    bool bytecode = false;
     tb_vfs_result read = tb_script_read(script, name, &source, &length);
+    if (read == TB_VFS_NOT_FOUND && script->bytecode && tb_str_ends_with(name, TB_SCRIPT_SUFFIX))
+    {
+        char *compiled = tb_script_bytecode_name(name);
+        read = tb_script_read(script, compiled, &source, &length);
+        tb_str_free(NULL, compiled);
+        bytecode = read == TB_VFS_OK;
+    }
     if (read != TB_VFS_OK)
     {
         char *message =
@@ -813,7 +1053,14 @@ static bool tb_script_require_name(tb_script *script, char *name, bool from_ruby
         return false;
     }
     tb_script_names_push(&script->requiring, name);
-    *outcome = tb_script_run(script, name, source, length, from_ruby);
+    if (bytecode)
+    {
+        *outcome = tb_script_run_bytecode(script, name, (const uint8_t *)source, length, from_ruby);
+    }
+    else
+    {
+        *outcome = tb_script_run(script, name, source, length, from_ruby);
+    }
     tb_free(source);
     script->requiring.count -= 1;
     if (*outcome != TB_SCRIPT_OK)
@@ -1016,6 +1263,7 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     made->allocator = allocator;
     made->custom_allocator = config->allocator != NULL;
     made->vfs = config->vfs;
+    made->bytecode = config->bytecode;
     made->log = config->log;
     made->registry = config->registry;
     made->console = config->console == NULL ? tb_script_standard_console() : config->console;
@@ -1088,6 +1336,10 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     if (defined == TB_SCRIPT_OK)
     {
         defined = tb_script_log_define(made);
+    }
+    if (defined == TB_SCRIPT_OK)
+    {
+        defined = tb_script_data_define(made);
     }
     if (defined == TB_SCRIPT_OK)
     {

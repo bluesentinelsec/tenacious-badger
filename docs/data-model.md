@@ -465,6 +465,7 @@ A game or an application: its identity, start-up, content and exports.
 | `icon` | resource | `""` | to export | Its icon, a square PNG of at least 512 pixels, from which every platform's are made. |
 | `features` | list of string | `[]` |  | The runtime's features it is granted, by name, such as console (decision 0009). |
 | `dependencies` | list of [`dependency`](#dependency) | `[]` |  | The packages it uses, each by module path and version. |
+| `build` | [`project_build`](#project_build) | its fields' |  | How badger build ships it, where its flags do not say. |
 | `startup` | [`project_startup`](#project_startup) | its fields' |  | How it starts. |
 | `flow` | [`flow`](#flow) | its fields' |  | Its scenes as states, and what moves between them. |
 | `persistent` | list of scene | `[]` |  | Scenes that live from start to end, across scene changes, as Godot's autoloads. |
@@ -486,6 +487,15 @@ A package a project uses; `badger get` will fill the list (#499).
 | --- | --- | --- | --- | --- |
 | `module` | string | `""` | to run | The package's module path: github.com/user/name. |
 | `version` | string | `""` | to run | The semantic version of it the project needs. |
+
+### `project_build`
+
+How `badger build` ships a project ([decision 0022](decisions/0022-badger-build.md)); its flags override each key.
+
+| Key | Kind | Default | Required | What |
+| --- | --- | --- | --- | --- |
+| `data` | enum: `embed`, `archive` | `"embed"` |  | Where its data goes: embed compiles it into the program; archive writes <binary>.bpk beside it. |
+| `obfuscate` | bool | `false` |  | Obfuscate its data with a key compiled into the program; this deters casual extraction and is not security. |
 
 ### `project_startup`
 
