@@ -11,7 +11,7 @@ endif()
 project(TenaciousBadger VERSION "${TB_VERSION}" LANGUAGES C)
 
 set(TB_PUBLISHER "bluesentinelsec")
-set(TB_APP_ID "io.github.${TB_PUBLISHER}.burrow")
+set(TB_APP_ID "io.github.${TB_PUBLISHER}.badger")
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 if(WIN32)
     enable_language(RC)
@@ -78,6 +78,8 @@ add_subdirectory(src)
 if(TB_BUILD_STUDIO)
     add_subdirectory(demo)
 endif()
+# The exported application's metadata, once its target exists.
+include(cmake/DesktopExports.cmake)
 include(cmake/InstallSDK.cmake)
 
 if(TB_BUILD_TESTS)

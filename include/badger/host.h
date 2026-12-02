@@ -296,6 +296,20 @@ typedef struct tb_host_settings
  */
 TB_API void tb_host_settings_add(tb_settings *settings, tb_host_settings *host);
 
+/** @brief A check of the graphics device the host makes once, at the first
+ * pause of a scene, once nothing fades: the paused frame drawn, the device
+ * changed, the frame drawn again, and the two compared
+ * (tb_renderer_check_device()), as the engine's play tests ask. A frame
+ * that differs, or a change that fails, ends the run with EXIT_FAILURE. */
+typedef struct tb_host_pause_check
+{
+    bool enabled;                     /**< Make the check. */
+    tb_renderer_device_change change; /**< The change made. */
+    /** With #TB_RENDERER_DEVICE_SWITCH, the backend switched to and back
+     * from, by `graphics.renderer`'s names: "opengl". */
+    const char *renderer;
+} tb_host_pause_check;
+
 /** @brief How the host runs: what tb_host_main() makes of the command line,
  * for a host with a command line of its own. Each pointer is borrowed for
  * the run. */
@@ -316,7 +330,9 @@ typedef struct tb_host_options
     size_t category_count; /**< Number of `categories`. */
     /** Required: the directory beside the executable that holds the host's
      * content (`Content/UI/`), each entry's files (`Demos/<name>/`) and the
-     * cards (`Cards/<name>.png`): "Demo". */
+     * cards (`Cards/<name>.png`): "Demo". In a macOS application bundle,
+     * whose executable is in `Contents/MacOS`, it is found in
+     * `Contents/Resources`, as the shader libraries are. */
     const char *content_directory;
     /** In a developer build, directories mounted over the content, the
      * last highest, so that the host's files load again as an author saves
@@ -339,12 +355,13 @@ typedef struct tb_host_options
     /** With developer.frame_count, save the last frame as this file: BMP
      * when its name ends in .bmp, PNG otherwise. NULL for none. */
     const char *capture;
-    bool developer;        /**< Read the source content, and watch it. */
-    bool software;         /**< Ask for a software adapter. */
-    bool validation;       /**< Turn on the graphics API's validation. */
-    bool audio;            /**< Open the audio device when a scene asks. */
-    bool trace;            /**< Write each screen, scene and choice to standard output. */
-    tb_host_launch launch; /**< What the command line asked of the scenes. */
+    bool developer;                  /**< Read the source content, and watch it. */
+    bool software;                   /**< Ask for a software adapter. */
+    bool validation;                 /**< Turn on the graphics API's validation. */
+    bool audio;                      /**< Open the audio device when a scene asks. */
+    bool trace;                      /**< Write each screen, scene and choice to standard output. */
+    tb_host_launch launch;           /**< What the command line asked of the scenes. */
+    tb_host_pause_check pause_check; /**< A check of the device at the first pause; or none. */
 } tb_host_options;
 
 /**

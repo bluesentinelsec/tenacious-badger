@@ -12,7 +12,7 @@
   "id": "io.github.bluesentinelsec.burrow",
   "module": "",
   "homepage": "https://github.com/bluesentinelsec/tenacious-badger",
-  "icon": "/Game/Icons/burrow.png",
+  "icon": "/Game/Icons/badger.png",
   "features": [],
   "dependencies": [],
   "startup": {

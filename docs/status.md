@@ -26,7 +26,7 @@ gaps) or **not started**. Gaps link their issues.
 | Area | Status | Notes |
 | --- | --- | --- |
 | RHI backends | Partial | D3D12, D3D11, Vulkan and OpenGL on Windows; Vulkan and OpenGL on Linux; Metal and OpenGL on macOS. The software backend is not started. See [rhi](rhi.md). |
-| Switching backends while running | Done | Handles stay valid across a switch. |
+| Switching backends while running | Done | Handles stay valid across a switch. `tb_renderer_check_device()` proves a switch, a recreate, a stage or a recovery keeps the frame. |
 | Recovering a lost device | Partial | Metal and Vulkan. Vulkan gaps: #437, #438, #439. |
 | Shaders written once in HLSL | Done | Our compiler writes HLSL, SPIR-V, GLSL and MSL. See [shaders](shaders.md). |
 | Render graph | Partial | See its "Not yet" section in [render-graph](render-graph.md). |
@@ -58,9 +58,9 @@ gaps) or **not started**. Gaps link their issues.
 | Area | Status | Notes |
 | --- | --- | --- |
 | Host application | Partial | `badger` ([decision 0008](decisions/0008-badger-is-the-studio.md)), on the runtime's `host` module (`badger/host.h`, `badger/host_kit.h`): a home screen and a category list, fades, the pause and options menus, and card art captured at build time. Its internals are not public yet (#479), consumers cannot get its screens (#480), and some names stay the demo host's (#481). See [demo](demo.md). |
-| The `badger` command line | Partial | `badger <command> <arguments>...` on a registry of commands (`badger/command.h`): `studio` (the default), `demos`, `new` and `init`, `run`, `help` and `version`, with the program's own `-C`, `--quiet`, `--verbose`, `--color` and `--log-file`. `badger new` makes a tool project in decision 0011's layout (a root `main.rb`, `lib/`, `internal/`, tests beside the code; `--no-scaffold` leaves out the examples) as `docs/badger-new.md` specifies, on `badger/project_new.h`, `badger/naming.h`, `badger/semver.h`, `badger/license.h` and `badger/vcs.h`. `badger run` runs a tool project (`badger/tool.h`) with its program's arguments, given after `--args`, and its exit code; a project of another type is refused. `badger test` runs its tests, every `*_test.rb`, with `Badger::Test`, the test library defined in C, `--run` and `--json`. `badger doc` shows a project's documentation as `go doc` does (`docs/badger-doc.md`). `build` and `get` are not there yet (#498, #499). See [the badger command line](badger.md). |
+| The `badger` command line | Partial | `badger <command> <arguments>...` on a registry of commands (`badger/command.h`): `studio` (the default), `demos`, `doctor`, `new` and `init`, `run`, `help` and `version`, with the program's own `-C`, `--quiet`, `--verbose`, `--color` and `--log-file`. `badger new` makes a tool project in decision 0011's layout (a root `main.rb`, `lib/`, `internal/`, tests beside the code; `--no-scaffold` leaves out the examples) as `docs/badger-new.md` specifies, on `badger/project_new.h`, `badger/naming.h`, `badger/semver.h`, `badger/license.h` and `badger/vcs.h`. `badger run` runs a tool project (`badger/tool.h`) with its program's arguments, given after `--args`, and its exit code; a project of another type is refused. `badger test` runs its tests, every `*_test.rb`, with `Badger::Test`, the test library defined in C, `--run` and `--json`. `badger doc` shows a project's documentation as `go doc` does (`docs/badger-doc.md`). `build` and `get` are not there yet (#498, #499). See [the badger command line](badger.md). |
 | Demos | Partial | Twenty-six demos, all in C except Scripted Fireflies. Card gaps: #471. |
-| Burrow | Partial | It plays standalone and as a demo, through the `burrow_game` library. Its options layout still lives in its own content: #472. |
+| Burrow | Partial | Retired (#548): no longer exported; its general code is the runtime's (the world grid, the first-person controller, the device check), and its options layout is the host's. It is deleted next. |
 | Studio plugins | Not started | |
 
 ## Releases
@@ -68,6 +68,6 @@ gaps) or **not started**. Gaps link their issues.
 | Area | Status | Notes |
 | --- | --- | --- |
 | SDKs, FetchContent, ctypes and static consumers | Done | See [releasing](releasing.md), [consuming](consuming.md). |
-| Desktop exports (Windows ZIP, macOS `.app`, Linux archive) | Done | Checked in CI. |
+| Desktop exports (Windows ZIP, macOS `.app`, Linux archive) | Done | Of `badger`, the studio and toolchain: `Badger.app` assembled around the build's executable on macOS, a desktop entry and AppStream metadata on Linux, version resources on Windows. Checked in CI by `badger doctor` and by play tests that switch the device while a demo is paused. See [releasing](releasing.md). |
 | Windows code signing | Done | The contract test is slow under sanitizers: #465. |
 | Browser, Android and iOS exports | Not started | |

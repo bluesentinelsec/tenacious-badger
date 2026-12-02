@@ -64,7 +64,7 @@ typedef struct burrow_room
     const burrow_piece *pieces;
     size_t piece_count;
     tb_vec3 spawn;   /* Where the player's eye starts. */
-    float spawn_yaw; /* Which way the player starts looking, as burrow_player's yaw. */
+    float spawn_yaw; /* Which way the player starts looking, as tb_first_person's yaw. */
 } burrow_room;
 
 /* A piece's triangles, in the world's space, with texture coordinates in

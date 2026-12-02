@@ -42,7 +42,7 @@ enum tb_host_color
 #define TB_HOST_UI_SCALE_DEFAULT 100
 
 /* The host's defaults, over the engine's: screens designed at 1920 by 1080,
- * expanded to fill any window, as Burrow's are. */
+ * expanded to fill any window. */
 static const char tb_host_defaults[] = "engine.tick_rate = 60\n"
                                        "display.design_width = 1920\n"
                                        "display.design_height = 1080\n"
@@ -93,6 +93,11 @@ typedef struct tb_host_cli
     bool no_audio;
     bool trace;
     bool card;
+    /* The device check at the first pause: at most one of these. */
+    const char *switch_on_pause;
+    bool recreate_on_pause;
+    bool lose_device_on_pause;
+    bool stage_scene_on_pause;
 } tb_host_cli;
 
 /* Where a layer of settings came from, for its problems. */
@@ -220,6 +225,45 @@ static int tb_host_cli_settings(const tb_host_cli *cli, tb_settings *settings,
     return status;
 }
 
+/* The device check the command line asks for at the first pause: at most
+ * one. Returns false, saying why, for more. */
+static bool tb_host_cli_pause_check(const tb_host_cli *cli, tb_host_pause_check *check)
+{
+    size_t asked = 0;
+
+    *check = (tb_host_pause_check){0};
+    if (cli->recreate_on_pause)
+    {
+        *check = (tb_host_pause_check){.enabled = true, .change = TB_RENDERER_DEVICE_RECREATE};
+        asked++;
+    }
+    if (cli->switch_on_pause != NULL)
+    {
+        *check = (tb_host_pause_check){
+            .enabled = true, .change = TB_RENDERER_DEVICE_SWITCH, .renderer = cli->switch_on_pause};
+        asked++;
+    }
+    if (cli->stage_scene_on_pause)
+    {
+        *check = (tb_host_pause_check){.enabled = true, .change = TB_RENDERER_DEVICE_STAGE};
+        asked++;
+    }
+    if (cli->lose_device_on_pause)
+    {
+        *check = (tb_host_pause_check){.enabled = true, .change = TB_RENDERER_DEVICE_LOSE};
+        asked++;
+    }
+    if (asked > 1)
+    {
+        (void)tb_fmt_print_error("%s: error: give at most one of --recreate-renderer-on-pause, "
+                                 "--switch-renderer-on-pause, --stage-scene-on-pause and "
+                                 "--lose-device-on-pause\n",
+                                 cli->program->name);
+        return false;
+    }
+    return true;
+}
+
 static int tb_host_cli_run(const tb_host_cli *cli)
 {
     const tb_host_program *const program = cli->program;
@@ -228,7 +272,13 @@ static int tb_host_cli_run(const tb_host_cli *cli)
     tb_host_settings host = {0};
     char *player_path = NULL;
 
+    tb_host_pause_check pause_check = {0};
+
     int status = tb_host_cli_settings(cli, settings, &engine, &host, &player_path);
+    if (status == EXIT_SUCCESS && !tb_host_cli_pause_check(cli, &pause_check))
+    {
+        status = TB_CLI_EXIT_USAGE;
+    }
     if (status == EXIT_SUCCESS)
     {
         const tb_host_options options = {.name = program->name,
@@ -256,10 +306,59 @@ static int tb_host_cli_run(const tb_host_cli *cli)
                                          .launch = {.ui_scale = (float)cli->ui_scale / 100.0f,
                                                     .inspector = cli->inspector,
                                                     .cpu_skinning = cli->cpu_skinning,
-                                                    .card = cli->card}};
+                                                    .card = cli->card},
+                                         .pause_check = pause_check};
         status = tb_host_run(&options);
     }
     tb_str_free(NULL, player_path);
+    tb_settings_destroy(settings);
+    if (!tb_fmt_flush())
+    {
+        return EXIT_FAILURE;
+    }
+    return status;
+}
+
+/* `NAME doctor`: whether this program is whole, as an export's check
+ * asks: its runtime library loaded, and its screens built from its
+ * content, without a window. */
+static int tb_host_cli_doctor(const tb_command_call *call)
+{
+    const tb_host_cli *const cli = call->context;
+    const tb_host_program *const program = cli->program;
+    const tb_cli_command command = {
+        .name = call->name,
+        .description = "Check that this program is whole: that its runtime library loads, and "
+                       "that its home, pause and options screens build from its content, "
+                       "without opening a window. An export runs it to prove that it starts "
+                       "and carries its files.\n\n"};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+    tb_settings *settings = NULL;
+    tb_engine_settings engine = {0};
+    tb_host_settings host = {0};
+
+    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    {
+        return tb_command_finish(call, &outcome);
+    }
+    (void)tb_fmt_print("%s %s\nruntime: loaded\n", program->name, TB_VERSION_STRING);
+    settings = tb_settings_create();
+    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = program->developer},
+                           &engine);
+    tb_host_settings_add(settings, &host);
+    const tb_host_options options = {.name = program->name,
+                                     .settings = settings,
+                                     .engine = &engine,
+                                     .host = &host,
+                                     .entries = program->entries,
+                                     .entry_count = program->entry_count,
+                                     .categories = program->categories,
+                                     .category_count = program->category_count,
+                                     .content_directory = program->content_directory,
+                                     .source_content = program->source_content,
+                                     .source_content_count = program->source_content_count,
+                                     .developer = program->developer};
+    const int status = tb_host_check_content(&options);
     tb_settings_destroy(settings);
     if (!tb_fmt_flush())
     {
@@ -370,6 +469,23 @@ static int tb_host_cli_studio(const tb_command_call *call)
          .help = "Write the log and all other output to this file, made or emptied, in place of "
                  "standard output and standard error, which nothing reads under Proton; as the "
                  "program's own --log-file, given here for the studio alone."},
+        {.long_name = "recreate-renderer-on-pause",
+         .flag = &cli->recreate_on_pause,
+         .help = "At the first pause, make the graphics device again, and fail unless the "
+                 "paused frame is the same after, as tests do."},
+        {.long_name = "switch-renderer-on-pause",
+         .name = "NAME",
+         .text = &cli->switch_on_pause,
+         .help = "At the first pause, draw the paused scene with this backend, switch back, and "
+                 "fail unless the frame is the same, as tests do."},
+        {.long_name = "stage-scene-on-pause",
+         .flag = &cli->stage_scene_on_pause,
+         .help = "At the first pause, refuse a destination too small for the scene, stage the "
+                 "scene on a second device, and fail unless the frame is the same, as tests do."},
+        {.long_name = "lose-device-on-pause",
+         .flag = &cli->lose_device_on_pause,
+         .help = "At the first pause, report the graphics device lost, recover it, and fail "
+                 "unless the frame is the same, as tests do."},
     };
     const tb_cli_command command = {
         .name = call->name,
@@ -452,6 +568,12 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                               .run = tb_host_cli_demos,
                               .context = cli,
                               .version = 1};
+    const tb_command doctor = {.name = "doctor",
+                               .summary = "Check that this program is whole: its runtime and its "
+                                          "content.",
+                               .run = tb_host_cli_doctor,
+                               .context = cli,
+                               .version = 1};
 
     const tb_command create = {.name = "new",
                                .summary = "Create a project, asking for what is not given.",
@@ -465,6 +587,7 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
 
     (void)tb_command_register(registry, &studio);
     (void)tb_command_register(registry, &demos);
+    (void)tb_command_register(registry, &doctor);
     const tb_command run = {.name = "run",
                             .summary = "Run the tool project here, with its program's arguments.",
                             .run = tb_host_command_run,

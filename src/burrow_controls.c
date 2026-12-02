@@ -68,7 +68,7 @@ void burrow_controls_set_playing(burrow_controls *controls, bool playing)
     }
 }
 
-void burrow_controls_read(const burrow_controls *controls, burrow_intent *intent)
+void burrow_controls_read(const burrow_controls *controls, tb_first_person_intent *intent)
 {
     const tb_input_player *const player = controls->player;
     const tb_input_value move = tb_input_action_value(player, controls->move);
@@ -81,7 +81,7 @@ void burrow_controls_read(const burrow_controls *controls, burrow_intent *intent
     {
         planar = tb_vec2_scale(planar, 1.0f / length);
     }
-    *intent = (burrow_intent){0};
+    *intent = (tb_first_person_intent){0};
     intent->move = planar;
     intent->rise = (tb_input_action_active(player, controls->jump) ? 1.0f : 0.0f) -
                    (tb_input_action_active(player, controls->crouch) ? 1.0f : 0.0f);

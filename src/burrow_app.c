@@ -6,10 +6,10 @@
  * burrow_game library's. */
 #include "burrow_app.h"
 
+#include "badger/first_person.h"
 #include "burrow_controls.h"
 #include "burrow_hud.h"
 #include "burrow_menus.h"
-#include "burrow_player.h"
 #include "burrow_room.h"
 #include "burrow_scene.h"
 
@@ -18,7 +18,6 @@
 #include "badger/file.h"
 #include "badger/fmt.h"
 #include "badger/game_loop.h"
-#include "badger/hash.h"
 #include "badger/material.h"
 #include "badger/memory.h"
 #include "badger/path.h"
@@ -83,7 +82,7 @@ typedef struct burrow_game
     burrow_controls controls;
     bool has_controls;
     char bindings_path[BURROW_PATH_CAPACITY];
-    burrow_player player;
+    tb_first_person player;
     tb_camera camera;
     uint64_t vsync_version; /* Of display.vsync, when the renderer last took it. */
     int status;
@@ -123,10 +122,10 @@ static void burrow_tick(void *context, const tb_game_time *time)
         burrow_menus_state(game->menus)->screen == BURROW_SCREEN_PLAYING)
     {
         (void)burrow_menus_choose(game->menus, BURROW_CHOICE_PAUSE);
-        burrow_player_let_go(&game->player);
+        tb_first_person_let_go(&game->player);
         return;
     }
-    burrow_player_tick(&game->player, time->tick_seconds);
+    tb_first_person_tick(&game->player, time->tick_seconds);
 }
 
 /* Capture the mouse for looking, or let it go. Where the system cannot
@@ -148,7 +147,7 @@ static bool burrow_menus_take(burrow_game *game, const tb_window_event *event, b
 
     if (type == TB_WINDOW_EVENT_FOCUS_LOST)
     {
-        burrow_player_let_go(&game->player);
+        tb_first_person_let_go(&game->player);
     }
     if (burrow_menus_state(game->menus)->screen != BURROW_SCREEN_PLAYING)
     {
@@ -180,18 +179,18 @@ static bool burrow_menus_take(burrow_game *game, const tb_window_event *event, b
 static bool burrow_event(void *context, const tb_window_event *event)
 {
     burrow_game *const game = context;
-    const burrow_look_options look = burrow_look_from_settings(game->engine);
-    burrow_mouse_request request = BURROW_MOUSE_KEEP;
+    const tb_first_person_look_options look = tb_first_person_look_from_settings(game->engine);
+    tb_first_person_mouse request = TB_FIRST_PERSON_MOUSE_KEEP;
     bool taken = false;
 
     if (game->menus != NULL && burrow_menus_take(game, event, &taken))
     {
         return taken;
     }
-    taken = burrow_player_event(&game->player, event, &look, &request);
-    if (request != BURROW_MOUSE_KEEP)
+    taken = tb_first_person_event(&game->player, event, &look, &request);
+    if (request != TB_FIRST_PERSON_MOUSE_KEEP)
     {
-        burrow_capture_mouse(game, request == BURROW_MOUSE_CAPTURE);
+        burrow_capture_mouse(game, request == TB_FIRST_PERSON_MOUSE_CAPTURE);
     }
     return taken;
 }
@@ -209,7 +208,7 @@ static void burrow_apply_settings(burrow_game *game)
         game->vsync_version = vsync;
     }
     tb_renderer_set_anisotropy(game->renderer, tb_engine_settings_anisotropy(game->engine));
-    game->camera.vertical_fov = burrow_vertical_fov(fov);
+    game->camera.vertical_fov = tb_first_person_vertical_fov(fov);
     /* The display policy, from Burrow's default file, and the player's
      * aspect ratio. */
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
@@ -240,7 +239,7 @@ static void burrow_follow_menus(burrow_game *game)
     }
     game->screen = menu->screen;
     tb_game_loop_set_paused(game->loop, !burrow_menu_simulates(menu));
-    burrow_player_let_go(&game->player);
+    tb_first_person_let_go(&game->player);
     if (game->has_controls)
     {
         burrow_controls_set_playing(&game->controls, menu->screen == BURROW_SCREEN_PLAYING);
@@ -248,7 +247,7 @@ static void burrow_follow_menus(burrow_game *game)
     burrow_capture_mouse(game, menu->screen == BURROW_SCREEN_PLAYING);
     if (menu->screen == BURROW_SCREEN_MAIN && !menu->in_game)
     {
-        game->player = burrow_player_spawn(game->room->spawn, game->room->spawn_yaw);
+        game->player = tb_first_person_spawn(game->room->spawn, game->room->spawn_yaw);
         game->orbit_seconds = 0.0;
     }
 }
@@ -291,13 +290,13 @@ static void burrow_place_camera(burrow_game *game, const tb_game_time *time)
     float yaw = game->player.yaw;
     float pitch = game->player.pitch;
 
-    game->camera.position = burrow_player_eye(&game->player, time->alpha);
+    game->camera.position = tb_first_person_eye(&game->player, time->alpha);
     if (game->menus != NULL && game->screen == BURROW_SCREEN_MAIN)
     {
         game->orbit_seconds += time->frame_seconds;
         burrow_orbit_view(game->orbit_seconds, &game->camera.position, &yaw, &pitch);
     }
-    game->camera.orientation = burrow_view_orientation(yaw, pitch);
+    game->camera.orientation = tb_first_person_orientation(yaw, pitch);
 }
 
 /* A shade over the room, under the menu shown, so that its text reads. */
@@ -363,154 +362,80 @@ static bool burrow_draw_frame(burrow_game *game)
     return game->status == EXIT_SUCCESS;
 }
 
-/* Own the reference pixels across drawable and device changes. Only the
- * paused-frame diagnostic takes these copies. */
-typedef struct burrow_capture
+static bool burrow_draw_for_check(void *user)
 {
-    uint32_t width, height;
-    uint8_t *pixels;
-    uint64_t hash;
-} burrow_capture;
-
-static bool burrow_capture_scene(burrow_game *game, burrow_capture *capture)
-{
-    tb_renderer_capture_next_frame(game->renderer);
-    if (!burrow_draw_frame(game))
-    {
-        return false;
-    }
-    const uint8_t *const pixels =
-        tb_renderer_captured(game->renderer, &capture->width, &capture->height);
-    if (pixels == NULL)
-    {
-        return false;
-    }
-    /* The renderer has allocated and packed these exact rows. */
-    const size_t bytes = (size_t)capture->width * capture->height * 4;
-    capture->hash = tb_hash_bytes(pixels, bytes);
-    capture->pixels = tb_malloc(bytes);
-    memcpy(capture->pixels, pixels, bytes);
-    return true;
+    return burrow_draw_frame(user);
 }
 
-typedef struct burrow_pixel_difference
+/* The paused-frame diagnostic: the device changed as the command line asks,
+ * through the runtime's check, and the frames before and after compared. */
+static void burrow_check_paused(burrow_game *game)
 {
-    size_t count, over_four;
-    uint64_t total;
-} burrow_pixel_difference;
+    tb_renderer_device_check check = {
+        .shaders = game->content, .draw = burrow_draw_for_check, .user = game};
+    tb_renderer_device_report report = {0};
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const char *what = "recreated graphics device";
 
-static burrow_pixel_difference burrow_compare(const burrow_capture *a, const burrow_capture *b)
-{
-    burrow_pixel_difference diff = {0};
-    if (a->width != b->width || a->height != b->height)
-    {
-        return diff;
-    }
-    diff.count = (size_t)a->width * a->height;
-    for (size_t i = 0; i < diff.count; i++)
-    {
-        unsigned worst = 0;
-        for (unsigned c = 0; c < 4; c++)
-        {
-            const unsigned change =
-                (unsigned)abs((int)a->pixels[i * 4 + c] - (int)b->pixels[i * 4 + c]);
-            diff.total += change;
-            if (change > worst)
-            {
-                worst = change;
-            }
-        }
-        diff.over_four += worst > 4;
-    }
-    return diff;
-}
-
-static bool burrow_switch_paused(burrow_game *game, const burrow_capture *reference,
-                                 tb_rhi_error *error)
-{
-    tb_rhi_device_info original = {0};
-    tb_rhi_device_info_of(tb_renderer_device(game->renderer), &original);
-    const tb_setting *const choice = game->engine->graphics.renderer;
-    const size_t index = tb_setting_find_choice(choice, game->switch_on_pause);
-    if (index == tb_setting_choice_count(choice))
-    {
-        (void)tb_fmt_buffer(error->message, sizeof(error->message), "Unknown renderer %s",
-                            game->switch_on_pause);
-        return false;
-    }
-    tb_rhi_device_options options = {.adapter = game->adapter};
-    tb_engine_settings_device_options(game->engine, &options);
-    options.backend = (tb_rhi_backend)index;
-    if (tb_renderer_switch_device(game->renderer, &options, game->content, error) != TB_RHI_OK)
-    {
-        return false;
-    }
-    burrow_capture middle = {0};
-    bool matches = false;
-    if (burrow_capture_scene(game, &middle))
-    {
-        const burrow_pixel_difference diff = burrow_compare(reference, &middle);
-        matches = diff.count > 0 && diff.over_four <= diff.count / 200 &&
-                  diff.total <= (uint64_t)diff.count * 4;
-        (void)tb_fmt_print("burrow: drew paused scene with %s, frame %016" PRIx64
-                           ", %zu of %zu pixels differ by over 4\n",
-                           tb_rhi_backend_name(options.backend), middle.hash, diff.over_four,
-                           diff.count);
-    }
-    tb_free(middle.pixels);
-    options.backend = original.backend;
-    if (tb_renderer_switch_device(game->renderer, &options, game->content, error) != TB_RHI_OK)
-    {
-        matches = false;
-    }
-    else if (!matches)
-    {
-        (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                            "Destination frame differs from the paused scene");
-    }
-    return matches;
-}
-
-static bool burrow_reset_paused_device(burrow_game *game, const burrow_capture *reference,
-                                       tb_rhi_error *error)
-{
-    tb_rhi_device *const device = tb_renderer_device(game->renderer);
+    check.device.adapter = game->adapter;
+    tb_engine_settings_device_options(game->engine, &check.device);
+    check.change = TB_RENDERER_DEVICE_RECREATE;
     if (game->switch_on_pause != NULL)
     {
-        return burrow_switch_paused(game, reference, error);
-    }
-    if (game->stage_scene_on_pause)
-    {
-        tb_rhi_device_info info = {0};
-        tb_rhi_device_info_of(device, &info);
-        tb_rhi_device_options options = {.adapter = game->adapter};
-        tb_engine_settings_device_options(game->engine, &options);
-        options.backend = info.backend;
-        options.bindless_resources = info.bindless_resources;
-        options.bindless_samplers = 1;
-        tb_rhi_device *staged = NULL;
-        const tb_rhi_result probe =
-            tb_renderer_stage_resources(game->renderer, &options, NULL, &staged, error);
-        tb_rhi_device_destroy(staged);
-        if (probe != TB_RHI_UNAVAILABLE)
+        const tb_setting *const choice = game->engine->graphics.renderer;
+        const size_t index = tb_setting_find_choice(choice, game->switch_on_pause);
+        if (index == tb_setting_choice_count(choice))
         {
-            return false;
+            (void)tb_fmt_print_error("burrow: paused renderer check failed: Unknown renderer %s\n",
+                                     game->switch_on_pause);
+            game->status = EXIT_FAILURE;
+            tb_game_loop_quit(game->loop);
+            return;
         }
-        options.bindless_samplers = info.bindless_samplers;
-        if (tb_renderer_stage_resources(game->renderer, &options, NULL, &staged, error) !=
-            TB_RHI_OK)
-        {
-            return false;
-        }
-        tb_rhi_device_destroy(staged);
-        return true;
+        check.change = TB_RENDERER_DEVICE_SWITCH;
+        check.device.backend = (tb_rhi_backend)index;
+        what = "switched graphics device and back";
     }
-    if (game->lose_device_on_pause)
+    else if (game->stage_scene_on_pause)
     {
-        tb_rhi_device_report_loss(device);
-        return burrow_recover_device(game);
+        check.change = TB_RENDERER_DEVICE_STAGE;
+        what = "staged scene resources on a second device";
     }
-    return tb_rhi_device_recreate(device, error) == TB_RHI_OK;
+    else if (game->lose_device_on_pause)
+    {
+        check.change = TB_RENDERER_DEVICE_LOSE;
+    }
+    if (tb_renderer_check_device(game->renderer, &check, &report, &error) != TB_RHI_OK)
+    {
+        (void)tb_fmt_print_error("burrow: paused renderer check failed: %s\n", error.message);
+        game->status = EXIT_FAILURE;
+        tb_game_loop_quit(game->loop);
+        return;
+    }
+    if (check.change == TB_RENDERER_DEVICE_SWITCH)
+    {
+        (void)tb_fmt_print("burrow: drew paused scene with %s, frame %016" PRIx64
+                           ", %zu of %zu pixels differ by over 4\n",
+                           game->switch_on_pause, report.switched, report.switched_changed,
+                           report.pixels);
+    }
+    if (check.change == TB_RENDERER_DEVICE_LOSE)
+    {
+        (void)tb_fmt_print("burrow: recovered graphics device from CPU scene data\n");
+    }
+    (void)tb_fmt_print("burrow: %s; paused frame %016" PRIx64 " -> %016" PRIx64 "\n", what,
+                       report.before, report.after);
+    if (report.tolerant)
+    {
+        (void)tb_fmt_print("burrow: restored software OpenGL, %zu of %zu pixels differ by over 4,"
+                           " total channel error %" PRIu64 "\n",
+                           report.changed, report.pixels, report.error);
+    }
+    if (!report.matches)
+    {
+        game->status = EXIT_FAILURE;
+        tb_game_loop_quit(game->loop);
+    }
 }
 
 static void burrow_frame(void *context, const tb_game_time *time)
@@ -527,54 +452,8 @@ static void burrow_frame(void *context, const tb_game_time *time)
     burrow_place_camera(game, time);
     if (game->recreate_on_pause && game->screen == BURROW_SCREEN_PAUSE)
     {
-        burrow_capture before = {0}, after = {0};
-        tb_rhi_error error = TB_RHI_ERROR_INIT;
-        /* Consecutive captures need identical projections and no temporal blending. */
-        tb_renderer_quality saved = TB_RENDERER_QUALITY_INIT;
-        tb_renderer_quality_of(game->renderer, &saved);
-        tb_renderer_quality capture = saved;
-        capture.temporal_aa = false;
-        tb_renderer_set_quality(game->renderer, &capture);
         game->recreate_on_pause = false;
-        if (burrow_capture_scene(game, &before) &&
-            burrow_reset_paused_device(game, &before, &error) && burrow_capture_scene(game, &after))
-        {
-            (void)tb_fmt_print("burrow: %s; paused frame %016" PRIx64 " -> %016" PRIx64 "\n",
-                               game->switch_on_pause != NULL ? "switched graphics device and back"
-                               : game->stage_scene_on_pause
-                                   ? "staged scene resources on a second device"
-                                   : "recreated graphics device",
-                               before.hash, after.hash);
-            const burrow_pixel_difference diff = burrow_compare(&before, &after);
-            bool matches = diff.count > 0 && diff.total == 0;
-            tb_rhi_device_info info = {0};
-            tb_rhi_device_info_of(tb_renderer_device(game->renderer), &info);
-            if (game->switch_on_pause && info.backend == TB_RHI_BACKEND_OPENGL && info.software)
-            {
-                /* Apple's software GL varies even across draws on one context.
-                 * Bound both raster-edge changes and aggregate channel error. */
-                matches = diff.count > 0 && diff.over_four <= diff.count / 10000 &&
-                          diff.total <= (uint64_t)diff.count / 5;
-                (void)tb_fmt_print(
-                    "burrow: restored software OpenGL, %zu of %zu pixels differ by over 4,"
-                    " total channel error %" PRIu64 "\n",
-                    diff.over_four, diff.count, diff.total);
-            }
-            if (!matches)
-            {
-                game->status = EXIT_FAILURE;
-                tb_game_loop_quit(game->loop);
-            }
-        }
-        else
-        {
-            (void)tb_fmt_print_error("burrow: paused renderer check failed: %s\n", error.message);
-            game->status = EXIT_FAILURE;
-            tb_game_loop_quit(game->loop);
-        }
-        tb_free(after.pixels);
-        tb_free(before.pixels);
-        tb_renderer_set_quality(game->renderer, &saved);
+        burrow_check_paused(game);
         return;
     }
     (void)burrow_draw_frame(game);
@@ -641,10 +520,12 @@ static tb_vfs *burrow_files(bool developer)
         burrow_mount_beside(vfs, executable, ".", 0);
         burrow_mount_beside(vfs, executable, BURROW_BUNDLE_RESOURCES, 1);
     }
-#ifdef BURROW_SOURCE_CONTENT
+#if defined(BURROW_SOURCE_CONTENT) && defined(BURROW_SOURCE_HOST_CONTENT)
     if (developer)
     {
-        (void)tb_vfs_mount_directory(vfs, "", 0, BURROW_SOURCE_CONTENT, 2);
+        /* The options menu's file is the host's. */
+        (void)tb_vfs_mount_directory(vfs, "", 0, BURROW_SOURCE_HOST_CONTENT, 2);
+        (void)tb_vfs_mount_directory(vfs, "", 0, BURROW_SOURCE_CONTENT, 3);
     }
 #else
     (void)developer;
@@ -851,8 +732,8 @@ static int burrow_open_renderer(burrow_game *game)
     (void)tb_fmt_print("burrow: drawing with %s on %s\n", tb_rhi_backend_name(info.backend),
                        info.adapter);
     game->vsync_version = tb_setting_version(game->engine->display.vsync);
-    game->camera = tb_camera_perspective(
-        burrow_vertical_fov((float)tb_setting_number(game->engine->graphics.field_of_view)));
+    game->camera = tb_camera_perspective(tb_first_person_vertical_fov(
+        (float)tb_setting_number(game->engine->graphics.field_of_view)));
     game->scene = burrow_scene_create(game->renderer, game->room);
     game->hud = burrow_hud_create();
     burrow_open_menus(game);
@@ -917,7 +798,7 @@ int burrow_play(const burrow_settings *loaded, const burrow_play_options *option
     game->loaded = loaded;
     game->engine = &loaded->engine;
     game->room = burrow_room_graybox();
-    game->player = burrow_player_spawn(game->room->spawn, game->room->spawn_yaw);
+    game->player = tb_first_person_spawn(game->room->spawn, game->room->spawn_yaw);
     game->status = EXIT_SUCCESS;
     game->developer = options->developer;
     game->adapter = options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE;

@@ -126,13 +126,23 @@ Callers release extra swap chains and raw resources before switching and reacqui
 the borrowed device and graph afterward.
 
 Players can switch the running game in **Options → Graphics**.
-Burrow's `--switch-renderer-on-pause=NAME` exercises both directions on the
-same window. It draws the paused scene on the destination, prints its frame
-hash, switches back, checks the restored image, and can resume play. Hardware
-requires an exact return image. Apple's software OpenGL renderer varies even
-on repeat draws of a frozen scene. Its return comparison permits at most one
-pixel in 10,000 to differ by over four levels and a mean absolute channel
-difference of 0.05 on the 0–255 scale.
+
+**Checking a change of the device.** `tb_renderer_check_device()` proves that
+a change keeps what the renderer draws: it draws a frame through the caller's
+function, makes the change (recreate, switch to a backend and back, stage the
+scene on a second device, or lose the device and recover it), draws the frame
+again, and compares the two with temporal anti-aliasing off. A switch also
+draws the frame on the destination, which may differ from the first in at most
+one pixel in 200. Hardware requires an exact return image. Apple's software
+OpenGL renderer varies even on repeat draws of a frozen scene; after a switch
+back to it, the comparison permits at most one pixel in 10,000 to differ by
+over four levels and a mean absolute channel difference of 0.05 on the 0–255
+scale. badger makes the check at a demo's first pause with
+`--switch-renderer-on-pause=NAME`, `--recreate-renderer-on-pause`,
+`--stage-scene-on-pause` or `--lose-device-on-pause`, prints the frames'
+hashes, and fails unless they match; the play tests (`metal_play_test.py`,
+`windows_gl_play_test.py`, `linux_gl_play_test.py`) run it on every backend,
+and CI runs them on the extracted exports.
 
 ## Choosing a backend
 
@@ -492,7 +502,7 @@ Vulkan advertises `TB_RHI_FEATURE_DEVICE_RECOVERY`. Recovery makes a new
 logical device on the same physical device, sharing the loader and the
 instance, whose timeline goes on from the last submission; the RHI makes
 every object again on it under the same handles and heap indices, and the
-renderer restores their contents from its CPU copies, as on Metal. Burrow's
+renderer restores their contents from its CPU copies, as on Metal. badger's
 `--lose-device-on-pause` checks it in CI on lavapipe on Windows and Linux.
 Recreating a healthy Vulkan device with its contents copied is not offered.
 

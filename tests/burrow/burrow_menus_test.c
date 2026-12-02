@@ -23,6 +23,10 @@
 #ifndef BURROW_TEST_CONTENT
 #define BURROW_TEST_CONTENT "resources/burrow"
 #endif
+/* The options menu's file, the host's, which Burrow's menus read too. */
+#ifndef BURROW_TEST_HOST_CONTENT
+#define BURROW_TEST_HOST_CONTENT "resources/host"
+#endif
 #ifndef BURROW_TEST_SHADER_DIRECTORY
 #define BURROW_TEST_SHADER_DIRECTORY "."
 #endif
@@ -84,10 +88,13 @@ static void open_case(menus_case *made)
     made->content = tb_vfs_create(NULL);
 }
 
-/* Burrow's content as it ships, from the source tree. */
+/* Burrow's content as it ships, from the source tree, over the host's,
+ * which has the options menu's file. */
 static void mount_shipped(menus_case *made)
 {
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(made->content, "", 0, BURROW_TEST_CONTENT, 0), ==,
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(made->content, "", 0, BURROW_TEST_HOST_CONTENT, 0),
+                         ==, TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(made->content, "", 0, BURROW_TEST_CONTENT, 1), ==,
                          TB_VFS_OK);
 }
 
@@ -107,8 +114,10 @@ static void mount_copy(menus_case *made, const char *replaced, const char *text)
         char source[PATH_CAPACITY] = {0};
         char destination[PATH_CAPACITY] = {0};
         tb_fs_buffer bytes = {0};
-        (void)tb_fmt_buffer(source, sizeof(source), "%s/Content/UI/%s", BURROW_TEST_CONTENT,
-                            content_files[index]);
+        const char *const from = tb_str_equal(content_files[index], "options_menu.json")
+                                     ? BURROW_TEST_HOST_CONTENT
+                                     : BURROW_TEST_CONTENT;
+        (void)tb_fmt_buffer(source, sizeof(source), "%s/Content/UI/%s", from, content_files[index]);
         join(ui, content_files[index], destination);
         if (replaced != NULL && tb_str_equal(replaced, content_files[index]))
         {

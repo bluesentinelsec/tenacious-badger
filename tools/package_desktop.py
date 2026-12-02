@@ -1,4 +1,12 @@
-"""Stage, archive, extract, and smoke-test native Release exports (stdlib only)."""
+"""Stage, archive, extract, and smoke-test native Release exports of badger (stdlib only).
+
+The export is badger, the studio and toolchain, with the engine library and the
+files it reads at run time: its content (Demo/: the host's screens, each demo's
+files, and the cards) and the shader libraries (Shaders/). On Windows and Linux
+they sit beside the executable; on macOS the export assembles Badger.app around
+the build's plain executable, with the library in Contents/Frameworks and the
+files in Contents/Resources, where badger looks for them (docs/releasing.md).
+"""
 import argparse
 import hashlib
 import json
@@ -83,12 +91,20 @@ def copy_mruby_license(folder):
     shutil.copy2(ROOT / 'src/mruby/LICENSE', folder / 'licenses/mruby/LICENSE')
 
 
-def shader_directory(folder, system):
-    """Where an export keeps the renderer's shader libraries: beside the
-    executable, or in a macOS bundle's Resources, where Burrow looks."""
+BUNDLE = 'Badger.app'
+
+
+def resources(folder, system):
+    """Where an export keeps badger's files: beside the executable, or in a
+    macOS bundle's Resources, where badger looks for them."""
     if system == 'Darwin':
-        return folder / 'Burrow.app/Contents/Resources/Shaders'
-    return folder / 'Shaders'
+        return folder / BUNDLE / 'Contents/Resources'
+    return folder
+
+
+def shader_directory(folder, system):
+    """Where an export keeps the renderer's shader libraries."""
+    return resources(folder, system) / 'Shaders'
 
 
 def copy_shader_libraries(build, folder, system):
@@ -126,56 +142,35 @@ def verify_shader_libraries(folder, metadata, system):
 
 
 def content_directory(folder, system):
-    """Where an export keeps Burrow's content, its menus' layout files and
-    their theme: beside the executable, or in a macOS bundle's Resources,
-    where Burrow looks, as for the shader libraries."""
-    if system == 'Darwin':
-        return folder / 'Burrow.app/Contents/Resources/Content'
-    return folder / 'Content'
-
-
-def built_content(build, system):
-    """The content the build copied beside its executable."""
-    if system == 'Darwin':
-        return build / 'bin/burrow.app/Contents/Resources/Content'
-    return build / 'bin/Content'
+    """Where an export keeps badger's content: Demo/, its screens, each
+    demo's files and the cards."""
+    return resources(folder, system) / 'Demo'
 
 
 def copy_content(build, folder, system):
-    """Burrow's content as the build laid it out; the macOS bundle carries
-    it already. Returns each file's digest by its path in the content, for
-    the check of the export."""
-    built = built_content(build, system)
-    require(built.is_dir(), 'The build wrote no content for Burrow')
-    if system != 'Darwin':
-        shutil.copytree(built, content_directory(folder, system))
+    """badger's content as the build laid it out beside the executable.
+    Returns each file's digest by its path in the content, for the check of
+    the export."""
+    built = build / 'bin/Demo'
+    require(built.is_dir(), 'The build wrote no content for badger')
+    destination = content_directory(folder, system)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(built, destination)
     return {path.relative_to(built).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
             for path in sorted(built.rglob('*')) if path.is_file()}
 
 
 def verify_content(folder, metadata, system):
-    """Every file of Burrow's content travels with the export, whole: the
-    menus' files among them, which `burrow check` then builds."""
+    """Every file of badger's content travels with the export, whole: the
+    screens' files among them, which `badger doctor` then builds."""
     files = metadata['content_sha256']
-    require('UI/main_menu.json' in files, 'The export carries no main menu')
+    for screen in ['home', 'pause', 'options_menu']:
+        require(f'Content/UI/{screen}.json' in files, f'The export carries no {screen} screen')
     for name, expected in files.items():
         path = content_directory(folder, system) / name
         require(path.is_file(), f'Missing content: {name}')
         require(hashlib.sha256(path.read_bytes()).hexdigest() == expected,
                 f'Content differs from the build: {name}')
-
-
-def check_project(build, metadata, system):
-    """Burrow's project file, and every scene it reaches, must hold what an
-    export needs (docs/data-model.md), and name the game as the build does."""
-    tool = build / 'bin' / ('badger-data.exe' if system == 'Windows' else 'badger-data')
-    require(tool.is_file(), 'The build has no badger-data to check the project with')
-    run([tool, 'project', '--stage', 'export', ROOT / 'resources/burrow'])
-    project = json.loads((ROOT / 'resources/burrow/project.json').read_text(encoding='utf-8'))
-    require(project['id'] == metadata['identifier'],
-            f"The project's id {project['id']} is not the build's {metadata['identifier']}")
-    require(project['publisher'] == metadata['publisher'],
-            f"The project's publisher {project['publisher']} is not the build's")
 
 
 def metadata_check(folder, metadata, system):
@@ -190,12 +185,12 @@ def metadata_check(folder, metadata, system):
     verify_content(folder, metadata, system)
     if system == 'Windows':
         verify_windows_signatures(folder, publisher)
-        executable = folder / 'burrow.exe'
+        executable = folder / 'badger.exe'
         environment = os.environ.copy()
         environment['TB_EXPORTED_EXE'] = str(executable)
         environment['TB_EXPECTED_VERSION'] = version
         environment['TB_EXPECTED_PUBLISHER'] = publisher
-        command = "$info = (Get-Item $env:TB_EXPORTED_EXE).VersionInfo; if ($info.CompanyName -ne $env:TB_EXPECTED_PUBLISHER -or $info.ProductName -ne 'Tenacious Badger' -or $info.ProductVersion -ne $env:TB_EXPECTED_VERSION -or $info.FileDescription -ne 'Burrow') { throw 'Incorrect native executable metadata' }"
+        command = "$info = (Get-Item $env:TB_EXPORTED_EXE).VersionInfo; if ($info.CompanyName -ne $env:TB_EXPECTED_PUBLISHER -or $info.ProductName -ne 'Tenacious Badger' -or $info.ProductVersion -ne $env:TB_EXPECTED_VERSION -or $info.FileDescription -ne 'Tenacious Badger Studio') { throw 'Incorrect native executable metadata' }"
         run(['powershell', '-NoProfile', '-Command', command], env=environment)
         vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
         installation = Path(run([vswhere, '-latest', '-products', '*', '-requires',
@@ -208,15 +203,18 @@ def metadata_check(folder, metadata, system):
             require(not any(name in imports for name in ['vcruntime', 'msvcp', 'asan', 'ubsan']),
                     f'Unexpected redistributable or sanitizer dependency in {binary.name}')
     elif system == 'Darwin':
-        bundle = folder / 'Burrow.app'
-        executable = bundle / 'Contents/MacOS/burrow'
+        bundle = folder / BUNDLE
+        executable = bundle / 'Contents/MacOS/badger'
         with (bundle / 'Contents/Info.plist').open('rb') as stream:
             info = plistlib.load(stream)
         require(info['CFBundleIdentifier'] == identifier, 'Incorrect bundle identifier')
         require(info['CFBundleShortVersionString'] == version, 'Incorrect bundle version')
         require(info['CFBundleVersion'] == version, 'Incorrect bundle build version')
         require(publisher in info['NSHumanReadableCopyright'], 'Incorrect bundle publisher')
-        require((bundle / 'Contents/Resources/burrow.icns').is_file(), 'Missing macOS icon')
+        require(info['CFBundleExecutable'] == 'badger', 'Incorrect bundle executable')
+        require(info['LSMinimumSystemVersion'] == metadata['macos_deployment_target'],
+                'Incorrect bundle minimum system')
+        require((bundle / 'Contents/Resources/badger.icns').is_file(), 'Missing macOS icon')
         require((bundle / 'Contents/Frameworks/libbadger.dylib').is_file(), 'Missing bundled engine')
         run(['codesign', '--verify', '--deep', '--strict', bundle])
         load_commands = run(['otool', '-l', executable])
@@ -224,9 +222,10 @@ def metadata_check(folder, metadata, system):
         imports = run(['otool', '-L', executable]).lower()
         require('asan' not in imports and 'ubsan' not in imports, 'Sanitizer in release bundle')
     else:
-        executable = folder / 'burrow'
+        executable = folder / 'badger'
         desktop = folder / 'share/applications' / f'{identifier}.desktop'
-        require('Terminal=true' in desktop.read_text(), 'Incorrect bootstrap desktop entry')
+        entry = desktop.read_text()
+        require('Exec=badger' in entry and 'Terminal=false' in entry, 'Incorrect desktop entry')
         tree = ET.parse(folder / 'share/metainfo' / f'{identifier}.metainfo.xml')
         require(tree.findtext('id') == identifier, 'Incorrect AppStream identifier')
         require(tree.findtext('developer/name') == publisher, 'Incorrect AppStream publisher')
@@ -240,8 +239,10 @@ def metadata_check(folder, metadata, system):
     environment = os.environ.copy()
     for key in ['LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH']:
         environment.pop(key, None)
-    output = run([executable, 'check'], cwd=folder, env=environment)
-    require(output.strip() == f'Tenacious Badger {version}: 2 + 3 = 5', 'Export smoke test failed')
+    output = run([executable, 'doctor'], cwd=folder, env=environment).splitlines()
+    expected = [f'badger {version}', 'runtime: loaded',
+                'content: the home, pause and options screens build']
+    require(output == expected, f'Export smoke test failed: {output}')
 
 
 def main():
@@ -263,30 +264,39 @@ def main():
     architecture = {'amd64': 'x86_64', 'x86_64': 'x86_64', 'arm64': 'arm64', 'aarch64': 'arm64'}[platform.machine().lower()]
     operating_system = {'Windows': 'windows', 'Darwin': 'macos', 'Linux': 'linux'}[system]
     name = f"tenacious-badger-{metadata['version']}-{operating_system}-{architecture}"
-    check_project(build, metadata, system)
     with tempfile.TemporaryDirectory(prefix='tb-export-') as staging:
         folder = Path(staging) / name
         folder.mkdir()
         if system == 'Windows':
-            for binary in ['burrow.exe', 'badger.dll']:
+            for binary in ['badger.exe', 'badger.dll']:
                 shutil.copy2(build / 'bin' / binary, folder / binary)
             for document in ['self-signing.cer', 'signing.json']:
                 shutil.copy2(build / 'signing' / document, folder / document)
             metadata['signing'] = json.loads((folder / 'signing.json').read_text(encoding='utf-8-sig'))
             metadata['minimum_runtime'] = 'Windows 10 or newer, x86_64; standard C runtime statically linked'
-            launch = 'Run burrow.exe from a terminal. Windows binaries are signed with a local self-created certificate; self-signing.cer is the public certificate.'
+            launch = 'Run badger.exe for the studio, or from a terminal with a command: badger.exe help lists them. Windows binaries are signed with a local self-created certificate; self-signing.cer is the public certificate.'
         elif system == 'Darwin':
-            bundle = folder / 'Burrow.app'
-            shutil.copytree(build / 'bin/burrow.app', bundle, symlinks=True)
+            bundle = folder / BUNDLE
+            for part in ['MacOS', 'Frameworks', 'Resources']:
+                (bundle / 'Contents' / part).mkdir(parents=True)
+            shutil.copy2(build / 'generated/Info.plist', bundle / 'Contents/Info.plist')
+            shutil.copy2(build / 'bin/badger', bundle / 'Contents/MacOS/badger')
+            shutil.copy2(ROOT / 'resources/icons/badger.icns', bundle / 'Contents/Resources/badger.icns')
+            for library in sorted((build / 'bin/lib').glob('libbadger*.dylib')):
+                destination = bundle / 'Contents/Frameworks' / library.name
+                if library.is_symlink():
+                    destination.symlink_to(os.readlink(library))
+                else:
+                    shutil.copy2(library, destination)
             for library in (bundle / 'Contents/Frameworks').glob('*.dylib'):
                 if not library.is_symlink():
                     run(['codesign', '--force', '--sign', '-', '--timestamp=none', library])
             run(['codesign', '--force', '--sign', '-', '--timestamp=none', bundle])
             metadata['minimum_runtime'] = 'macOS 13 or newer, Apple silicon'
             metadata['signing'] = 'Ad-hoc signed; not Developer ID signed or notarized'
-            launch = 'Run Burrow.app/Contents/MacOS/burrow from Terminal. The app is ad-hoc signed, not notarized.'
+            launch = 'Open Badger.app for the studio, or run Badger.app/Contents/MacOS/badger from Terminal with a command: badger help lists them. The app is ad-hoc signed, not notarized.'
         else:
-            shutil.copy2(build / 'bin/burrow', folder / 'burrow')
+            shutil.copy2(build / 'bin/badger', folder / 'badger')
             shutil.copytree(build / 'bin/lib', folder / 'lib', symlinks=True)
             identifier = metadata['identifier']
             for category, extension in [('applications', 'desktop'), ('metainfo', 'metainfo.xml')]:
@@ -296,22 +306,22 @@ def main():
             for size, extension in [('256x256', 'png'), ('scalable', 'svg')]:
                 destination = folder / f'share/icons/hicolor/{size}/apps'
                 destination.mkdir(parents=True)
-                shutil.copy2(ROOT / 'resources/icons' / f'burrow.{extension}', destination / f'{identifier}.{extension}')
+                shutil.copy2(ROOT / 'resources/icons' / f'badger.{extension}', destination / f'{identifier}.{extension}')
             metadata['minimum_runtime'] = f"Linux with {platform.libc_ver()[0]} {platform.libc_ver()[1]} or newer ({architecture})"
-            launch = 'Run ./burrow from a terminal. Desktop metadata is in share/ for optional desktop integration.'
+            launch = 'Run ./badger for the studio, or with a command from a terminal: ./badger help lists them. Desktop metadata is in share/ for optional desktop integration.'
         metadata['shader_libraries'] = copy_shader_libraries(build, folder, system)
         metadata['shader_library_sha256'] = {
             name: hashlib.sha256((build / 'bin/Shaders' / name).read_bytes()).hexdigest()
             for name in metadata['shader_libraries']}
         metadata['content_sha256'] = copy_content(build, folder, system)
-        if system == 'Darwin' and metadata['shader_libraries']:
+        if system == 'Darwin':
             # The bundle's seal covers its resources: sign it again with them.
-            run(['codesign', '--force', '--sign', '-', '--timestamp=none', folder / 'Burrow.app'])
+            run(['codesign', '--force', '--sign', '-', '--timestamp=none', folder / BUNDLE])
         for document in ['LICENSE', 'NOTICE']:
             shutil.copy2(ROOT / document, folder / document)
         copy_font_licenses(folder)
         copy_mruby_license(folder)
-        (folder / 'README.txt').write_text(f"Tenacious Badger — under construction\n\n{launch}\n\nBurrow draws a graybox room to fly through: the mouse looks, WASD moves, Space and Ctrl rise and sink, and Shift sprints. It starts at its main menu; Escape pauses, and the pause menu has the options. The renderer's compiled shaders, where the platform has them, are in Shaders/, and the menus' files in Content/ (Contents/Resources in the macOS bundle). Run it with check to print a line that proves it starts, and with --help for its options.\nPublisher: {metadata['publisher']}\nLicense: Apache-2.0\n", encoding='utf-8')
+        (folder / 'README.txt').write_text(f"Tenacious Badger — under construction\n\n{launch}\n\nbadger is the Tenacious Badger studio and toolchain. With no command it opens the studio, a home screen of the engine's demos: choose one to play it, and Escape or Start pauses it. From a terminal it makes, runs, tests, documents and formats projects: badger new, run, test, doc and format. The renderer's compiled shaders are in Shaders/, and the studio's screens, demos' files and cards in Demo/ (Contents/Resources in the macOS bundle). Run badger doctor to check that it is whole.\nPublisher: {metadata['publisher']}\nLicense: Apache-2.0\n", encoding='utf-8')
         (folder / 'BUILD-INFO.json').write_text(json.dumps(metadata, indent=2) + '\n')
         metadata_check(folder, metadata, system)
         if system == 'Linux':

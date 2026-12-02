@@ -45,13 +45,13 @@ function(tb_add_windows_signing_tests)
             -ExecutionPolicy Bypass -File "${TB_SIGNING_SCRIPT}"
             -Action VerifyManifest -FilePath "${manifest_path}"
             -CertificateFile "${TB_SIGNING_DIRECTORY}/self-signing.cer")
-    if(TARGET burrow)
+    if(TARGET badger_studio)
         add_test(NAME windows.signing_contract
             COMMAND "${CMAKE_COMMAND}" -E env --unset=PSModulePath
                 "${TB_SIGNING_POWERSHELL}" -NoProfile -NonInteractive
                 -ExecutionPolicy Bypass
                 -File "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../scripts/windows/Test-Signing.ps1"
-                -BinaryPath "$<TARGET_FILE:burrow>"
+                -BinaryPath "$<TARGET_FILE:badger_studio>"
                 -BuildDirectory "${CMAKE_BINARY_DIR}"
                 -SigningDirectory "${TB_SIGNING_DIRECTORY}"
                 -Publisher "${TB_SIGNING_PUBLISHER}")

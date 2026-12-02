@@ -374,6 +374,86 @@ TB_API tb_rhi_result tb_renderer_switch_device(tb_renderer *renderer,
                                                const tb_rhi_device_options *options,
                                                struct tb_vfs *shaders, tb_rhi_error *error);
 
+/** @brief A change of the graphics device that tb_renderer_check_device()
+ * makes, as a game may make it while it runs. */
+typedef enum tb_renderer_device_change
+{
+    /** The device made again on its adapter (tb_rhi_device_recreate()). */
+    TB_RENDERER_DEVICE_RECREATE,
+    /** A switch to another backend, a frame drawn there, and a switch back
+     * (tb_renderer_switch_device()). */
+    TB_RENDERER_DEVICE_SWITCH,
+    /** The scene's resources staged on a second device, after a destination
+     * too small for them is refused (tb_renderer_stage_resources()). */
+    TB_RENDERER_DEVICE_STAGE,
+    /** The device reported lost, then recovered from the scene's CPU data
+     * (tb_renderer_recover_device()). */
+    TB_RENDERER_DEVICE_LOSE
+} tb_renderer_device_change;
+
+/** @brief Draw one whole frame, from tb_renderer_begin_frame() to
+ * tb_renderer_end_frame(), as the game draws it. Returns false when no frame
+ * was drawn. */
+typedef bool tb_renderer_draw_frame(void *user);
+
+/** @brief What tb_renderer_check_device() does. Each pointer is borrowed
+ * for the call. */
+typedef struct tb_renderer_device_check
+{
+    tb_renderer_device_change change; /**< The change made. */
+    /** The device a switch or a stage makes: its adapter, and for a switch
+     * its backend, the destination. */
+    tb_rhi_device_options device;
+    struct tb_vfs *shaders;       /**< A switch's shader libraries (tb_renderer_switch_device()). */
+    tb_renderer_draw_frame *draw; /**< Required: draws the frame compared. */
+    void *user;                   /**< Given to `draw`. */
+} tb_renderer_device_check;
+
+/** @brief What tb_renderer_check_device() found. Pixels are compared a
+ * channel at a time; a pixel "changed" when a channel differs by over 4. */
+typedef struct tb_renderer_device_report
+{
+    uint64_t before; /**< The hash of the frame before the change (tb_hash_bytes()). */
+    uint64_t after;  /**< The hash of the frame after it. */
+    size_t pixels;   /**< Pixels compared; 0 when the frames' sizes differ. */
+    size_t changed;  /**< Pixels that changed between before and after. */
+    uint64_t error;  /**< The sum of every channel's difference. */
+    /** A switch's frame drawn by the destination backend: its hash, and its
+     * pixels that changed from the frame before. */
+    uint64_t switched;
+    size_t switched_changed;
+    /** The frames were compared with a tolerance: a switch back to OpenGL on
+     * a software rasterizer, whose draws vary even on one context, may
+     * change at most a pixel in ten thousand and an error of a fifth of the
+     * pixels. Otherwise they match only when equal. */
+    bool tolerant;
+    bool matches; /**< The frame after is the frame before. */
+} tb_renderer_device_report;
+
+/**
+ * @brief Prove that a change of the graphics device keeps what the renderer
+ * draws: draw a frame, make the change, draw it again, and compare the
+ * two, as the engine's tests do on every backend. A switch also draws a
+ * frame with the destination backend, which must differ from the first in
+ * at most one pixel in two hundred.
+ *
+ * Temporal anti-aliasing is off for the frames compared, which must be the
+ * same scene at the same time; the renderer's quality is as it was after.
+ * @param renderer Required, between frames.
+ * @param check Required.
+ * @param report Required; filled as far as the check went.
+ * @param error Optional; says why on failure.
+ * @return #TB_RHI_OK when every change was made and every frame drawn, the
+ * report then saying whether they match; otherwise the failure of the
+ * change, or #TB_RHI_UNAVAILABLE when a frame was not drawn or captured,
+ * or a stage's too-small destination was not refused.
+ * @par Threading Stage-owned. Call on the presentation thread with exclusive device access.
+ */
+TB_API tb_rhi_result tb_renderer_check_device(tb_renderer *renderer,
+                                              const tb_renderer_device_check *check,
+                                              tb_renderer_device_report *report,
+                                              tb_rhi_error *error);
+
 /** @brief The renderer's device, for what draws through the RHI itself. */
 TB_API tb_rhi_device *tb_renderer_device(tb_renderer *renderer);
 

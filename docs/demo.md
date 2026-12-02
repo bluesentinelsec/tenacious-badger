@@ -54,6 +54,10 @@ badger studio --help                      # every option of the studio
 | `--cpu-skinning` | Skins meshes on the CPU, as a device that cannot skin on the GPU does |
 | `--ui-scale PERCENT` | Draws the developer demos' own interfaces at this share of the display's scale, 50 to 400 |
 | `--log-file FILE` | Writes the log and all other output to this file, in place of standard output and standard error |
+| `--switch-renderer-on-pause NAME` | At the first pause, draws the paused scene with this backend, switches back, and fails unless the frame is the same ([checking a change of the device](rhi.md)) |
+| `--recreate-renderer-on-pause` | At the first pause, makes the graphics device again, and fails unless the frame is the same |
+| `--stage-scene-on-pause` | At the first pause, stages the scene on a second device, and fails unless the frame is the same |
+| `--lose-device-on-pause` | At the first pause, reports the device lost and recovers it, and fails unless the frame is the same |
 
 ## A host application
 
@@ -99,7 +103,7 @@ The host's content is its screens' layout files and their theme
 VFS from the content directory beside the executable: `Demo/Content/` for
 `badger`. A developer build reads the source tree's over it
 (`tb_host_program::source_content`), so that a screen's file an author saves
-is read again. The options menu's file is Burrow's own, copied beside it.
+is read again. The options menu's file, `options_menu.json`, is among them.
 
 ## Adding a demo
 
@@ -324,7 +328,7 @@ viewport, then by `interface.scale` and `accessibility.text_size`:
   `gameplay.pause_when_unfocused` is on. The pause menu has Resume, Options,
   Return to home, and Exit to desktop. Back resumes.
 - **Options**: the engine's options menu (`badger/options_menu.h`) over the
-  engine's settings, from Burrow's options file: Display, Graphics (with the
+  engine's settings, from the host's options file: Display, Graphics (with the
   renderer switched to the next backend this build has, while the scene
   runs), Controls, Audio, and Accessibility; Apply saves the player's file,
   Revert and Defaults, and Back asks whether to keep changes not applied.
@@ -614,7 +618,9 @@ frame.
 | `studio.burrow_plays_through_the_host` | Burrow, from its library, played, paused, its options opened, resumed, returned home and played again; the mouse let go at each pause; skipped without a display |
 | `studio.captures_a_card_the_same_each_time` | A card captured twice as the build captures it, the same bytes both times, and a later frame different; skipped without a display |
 | `studio.draws_*`, `studio.shows_*`, `studio.opens_audio_on_the_null_backend` | Each developer demo played by itself on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved; the inspector and audio from the home screen with fades that cut |
-| `burrow.opengl_*`, `studio.samples_a_checkerboard_on_metal` | The `textured` demo's checkerboard read back on OpenGL, Vulkan and Metal |
+| `studio.opengl_*`, `studio.samples_a_checkerboard_on_metal` | The `textured` demo's checkerboard read back on OpenGL, Vulkan and Metal; and the `shapes` demo paused while the device switches to another backend and back, or is lost and recovered |
+| `studio.cooked_shaders_*` | On macOS, the `shapes` demo paused while the device is recreated, lost, staged on a second device, or switched to OpenGL and back, drawn by the cooked shaders alone |
+| `studio.doctor_finds_the_runtime_and_the_content` | `badger doctor` |
 
 ## Known gaps
 
@@ -623,7 +629,6 @@ frame.
   every card.
 - The options' Controls tab has no rebinding yet; the host takes it once the
   game loop's input is integrated.
-- Desktop exports carry Burrow alone; `badger` is not packaged yet.
 - Burrow in the studio has no rebinding of its controls (#446), and reads
   neither Burrow's settings nor its bindings file
   ([Burrow in the studio](burrow.md#burrow-in-the-studio)).
