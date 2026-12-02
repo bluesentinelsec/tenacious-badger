@@ -162,7 +162,7 @@ def copy_content(build, folder, system):
 
 def verify_content(folder, metadata, system):
     """Every file of badger's content travels with the export, whole: the
-    screens' files among them, which `badger doctor` then builds."""
+    screens' files among them, which `badger selftest` then builds."""
     files = metadata['content_sha256']
     for screen in ['home', 'pause', 'options_menu']:
         require(f'Content/UI/{screen}.json' in files, f'The export carries no {screen} screen')
@@ -239,7 +239,7 @@ def metadata_check(folder, metadata, system):
     environment = os.environ.copy()
     for key in ['LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH']:
         environment.pop(key, None)
-    output = run([executable, 'doctor'], cwd=folder, env=environment).splitlines()
+    output = run([executable, 'selftest'], cwd=folder, env=environment).splitlines()
     expected = [f'badger {version}', 'runtime: loaded',
                 'content: the home, pause and options screens build']
     require(output == expected, f'Export smoke test failed: {output}')
@@ -321,7 +321,7 @@ def main():
             shutil.copy2(ROOT / document, folder / document)
         copy_font_licenses(folder)
         copy_mruby_license(folder)
-        (folder / 'README.txt').write_text(f"Tenacious Badger — under construction\n\n{launch}\n\nbadger is the Tenacious Badger studio and toolchain. With no command it opens the studio, a home screen of the engine's demos: choose one to play it, and Escape or Start pauses it. From a terminal it makes, runs, tests, documents and formats projects: badger new, run, test, doc and format. The renderer's compiled shaders are in Shaders/, and the studio's screens, demos' files and cards in Demo/ (Contents/Resources in the macOS bundle). Run badger doctor to check that it is whole.\nPublisher: {metadata['publisher']}\nLicense: Apache-2.0\n", encoding='utf-8')
+        (folder / 'README.txt').write_text(f"Tenacious Badger — under construction\n\n{launch}\n\nbadger is the Tenacious Badger studio and toolchain. With no command it opens the studio, a home screen of the engine's demos: choose one to play it, and Escape or Start pauses it. From a terminal it makes, runs, tests, documents and formats projects: badger new, run, test, doc and format. The renderer's compiled shaders are in Shaders/, and the studio's screens, demos' files and cards in Demo/ (Contents/Resources in the macOS bundle). Run badger selftest to check that it is whole.\nPublisher: {metadata['publisher']}\nLicense: Apache-2.0\n", encoding='utf-8')
         (folder / 'BUILD-INFO.json').write_text(json.dumps(metadata, indent=2) + '\n')
         metadata_check(folder, metadata, system)
         if system == 'Linux':

@@ -842,10 +842,10 @@ if(TARGET badger_studio)
             set_tests_properties(studio.opengl_${transport} PROPERTIES SKIP_RETURN_CODE 77)
         endforeach()
     endif()
-    # badger doctor: the runtime loads, and the screens build from the
+    # badger selftest: the runtime loads, and the screens build from the
     # content beside the executable, without a window.
-    add_test(NAME studio.doctor_finds_the_runtime_and_the_content COMMAND badger_studio doctor)
-    set_tests_properties(studio.doctor_finds_the_runtime_and_the_content PROPERTIES
+    add_test(NAME studio.selftest_finds_the_runtime_and_the_content COMMAND badger_studio selftest)
+    set_tests_properties(studio.selftest_finds_the_runtime_and_the_content PROPERTIES
         PASS_REGULAR_EXPRESSION "runtime: loaded\ncontent: ")
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")

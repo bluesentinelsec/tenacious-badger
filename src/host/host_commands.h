@@ -34,7 +34,7 @@ int tb_host_command_doc(const tb_command_call *call);
 int tb_host_command_format(const tb_command_call *call);
 
 /* Build the host's screens from its content, without a window, as
- * `NAME doctor` does: its content directory found beside the executable or
+ * `NAME selftest` does: its content directory found beside the executable or
  * in a macOS bundle's Resources, and in a developer build the source
  * content over it. Says so on standard output; returns EXIT_SUCCESS, or
  * EXIT_FAILURE with why on standard error. Only `options`'s name, settings,
