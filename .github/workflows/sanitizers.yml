@@ -21,21 +21,18 @@ jobs:
   sanitizer:
     name: ${{ matrix.os }} / ${{ matrix.compiler }}
     runs-on: ${{ matrix.os }}
-    # A job's limit is about three times its usual time (the longest, macOS
-    # TSan, takes 10 minutes): enough for a runner several times slower than
-    # usual, while a hang still ends the job.
+    # A job's limit is about three times its usual time: enough for a runner
+    # several times slower than usual, while a hang still ends the job.
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # macOS's sanitizer jobs run only when asked, in macos-extended.yml
+      # (decision 0021), since macOS runners are scarce.
       matrix:
         include:
           - os: windows-2025-vs2026
             compiler: MSVC ASan
             cc: cl
-            option: TB_ENABLE_SANITIZERS
-          - os: macos-26
-            compiler: AppleClang ASan + UBSan
-            cc: clang
             option: TB_ENABLE_SANITIZERS
           - os: ubuntu-26.04
             compiler: GCC ASan + UBSan
@@ -47,10 +44,6 @@ jobs:
             option: TB_ENABLE_SANITIZERS
           # ThreadSanitizer cannot share an executable with AddressSanitizer,
           # so it has jobs of its own. MSVC has none.
-          - os: macos-26
-            compiler: AppleClang TSan
-            cc: clang
-            option: TB_ENABLE_THREAD_SANITIZER
           - os: ubuntu-26.04
             compiler: GCC TSan
             cc: gcc
