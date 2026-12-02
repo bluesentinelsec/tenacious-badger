@@ -23,9 +23,7 @@ import tempfile
 from pathlib import Path
 
 # The demo the paused check plays: lit meshes under a procedural sky, drawn
-# by the engine's own shaders. The sky covers the whole frame, as a game's
-# does, so that the clear color, which software OpenGL on macOS writes
-# differently (#566), is never compared.
+# by the engine's own shaders, the sky covering the frame as a game's does.
 PAUSED_DEMO = 'sky'
 
 
