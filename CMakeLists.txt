@@ -31,7 +31,6 @@ foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
     set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${config} "${PROJECT_BINARY_DIR}/lib")
 endforeach()
 
-option(TB_BUILD_BURROW "Build the Burrow showcase executable" ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_STUDIO "Build badger, the studio: the host application, with every demo on its home screen"
     ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_SHADERS

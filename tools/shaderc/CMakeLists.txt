@@ -50,11 +50,9 @@ endif()
 add_custom_target(badger_shaders ALL DEPENDS ${TB_SHADER_LIBRARIES})
 # The executables that draw find the libraries beside them, in bin/Shaders;
 # the macOS export copies them into Badger.app's Resources.
-foreach(target badger_studio burrow)
-    if(TARGET ${target})
-        add_dependencies(${target} badger_shaders)
-    endif()
-endforeach()
+if(TARGET badger_studio)
+    add_dependencies(badger_studio badger_shaders)
+endif()
 set(TB_SHADER_LIBRARIES "${TB_SHADER_LIBRARIES}" CACHE INTERNAL "The engine's shader libraries")
 
 if(TB_BUILD_TESTS)

@@ -34,11 +34,11 @@ The default logger, `tb_fmt_print_error()` and the crash reporter all write
 to standard error, and the programs' results go to standard output. Where
 nothing reads those streams they are lost: a game started from a launcher
 or a desktop shortcut, and every Windows program run under Proton, whose
-streams go nowhere a player or a developer can see. Burrow and the studio
-take `--log-file FILE` for that:
+streams go nowhere a player or a developer can see. The studio takes
+`--log-file FILE` for that, before any command or after `studio`:
 
 ```
-burrow --log-file burrow.log
+badger --log-file badger.log
 proton run badger.exe --demo shapes --card --log-file badger.log --frames 120
 ```
 

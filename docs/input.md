@@ -10,9 +10,9 @@ moves from a level to a menu. The code is in `src/input/`.
 ```c
 tb_input *input = tb_input_create(NULL);
 tb_input_file_error error = {0};
-if (tb_input_load_file(input, vfs, "Input/burrow.json", &error) != TB_INPUT_FILE_OK)
+if (tb_input_load_file(input, vfs, "Input/game.json", &error) != TB_INPUT_FILE_OK)
 {
-    tb_fmt_print_error("%s\n", error.message); /* Input/burrow.json:12:16: $.contexts[0]... */
+    tb_fmt_print_error("%s\n", error.message); /* Input/game.json:12:16: $.contexts[0]... */
 }
 tb_input_player *player = tb_input_player_at(input, 0);
 tb_input_add_context(player, tb_input_find_context(input, "gameplay"), 0);
@@ -658,5 +658,5 @@ thread-safe, and so is `tb_input_ui_definitions()`.
 ## Still to come
 
 - **Touch**, through `tb_input_feed_key()`.
-- Burrow's controls as actions, with rebinding in its Controls tab.
+- Rebinding any game's controls in the options menu's Controls tab (#551).
 - A file format for recordings.

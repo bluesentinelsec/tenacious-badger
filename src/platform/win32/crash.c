@@ -142,7 +142,7 @@ static bool tb_win32_dump_name_add(WCHAR *name, size_t capacity, size_t *length,
 }
 
 /* The dump's file name: the program's, without its extension, and the
- * process's number, as in `burrow-1234.dmp`. */
+ * process's number, as in `game-1234.dmp`. */
 static bool tb_win32_dump_file_name(WCHAR *name, size_t capacity)
 {
     WCHAR program[MAX_PATH] = {0};

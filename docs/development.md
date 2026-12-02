@@ -1,8 +1,8 @@
 # Tenacious Badger
 
 A dependency-free C17 foundation for the `badger` game-engine shared library
-and its separate `burrow` showcase executable. The same modules also build into
-the `badger_static` static library. [Library consumption](consuming.md) covers
+and the separate `badger` executable, the studio and toolchain. The same
+modules also build into the `badger_static` static library. [Library consumption](consuming.md) covers
 FetchContent and the published Debug/Release SDKs. The binding design and engineering
 standards are in [AGENTS.md](../AGENTS.md). The earlier
 [vision draft](vision.md) is preserved.
@@ -99,16 +99,11 @@ NAME --card` plays one by itself, for the tests that capture its frames.
 [`badger-shaderc`](shader-cache.md#badger-shaderc) compiles shaders ahead of
 time into shader libraries; the build runs it on the engine's own shaders.
 
-[`burrow`](burrow.md) loads its [settings](settings.md#burrow), opens its
-[window](windows.md), and runs [the game loop](game-loop.md#burrow), drawing a
-graybox room the player flies through with the mouse and the keyboard, under
-[menus](burrow.md#the-menus) built with [the GUI](gui.md) from layout files;
-`burrow --frames=N` stops after N frames, `burrow --headless` runs without a
-window, `burrow check` prints `2 + 3 = 5` to show it starts against the engine,
-`burrow settings` lists every setting, and `burrow --help` and
-`burrow --version` answer as a command-line program does. Collision,
-gameplay, vendor integrations, and the other planned modules remain future
-work.
+`badger --frames=N` stops after N frames, `badger selftest` checks that the
+runtime loads and the studio's screens build from its content, and
+`badger --help` and `badger --version` answer as a command-line program does
+([the badger command line](badger.md)). Collision, gameplay, vendor
+integrations, and the other planned modules remain future work.
 
 The [release and distribution requirements](../AGENTS.md#releases-and-distribution)
 define desktop exports and the later browser and mobile targets. See
@@ -191,7 +186,7 @@ independent of `TB_ASSERT`, so they still run in Release, where assertions are
 compiled out; cases that need an active assertion skip themselves there. The
 framework has its own tests under `tests/framework/selftest/`.
 
-Integration tests exercise `burrow` through the shared library. The selected
+Integration tests exercise `badger` through the shared library. The selected
 platform adapter has tests of its own, built without the rest of the engine:
 on every platform the clock must never go backward and must agree with the C
 library's clock about the length of an interval. A subprocess checks that a
@@ -202,7 +197,7 @@ script checks that an unsupported platform stops the build.
 `TB_ENABLE_SANITIZERS=ON` adds standalone Debug test executables that compile the
 engine sources directly and link an instrumented copy of the test framework.
 MSVC uses AddressSanitizer; GCC and Clang use AddressSanitizer plus
-UndefinedBehaviorSanitizer. The shipping library and `burrow` remain free of
+UndefinedBehaviorSanitizer. The shipping library and `badger` remain free of
 sanitizer instrumentation. Use Debug when running these tests.
 
 `TB_ENABLE_THREAD_SANITIZER=ON` builds the same executables with
@@ -219,7 +214,7 @@ Each compiler ships an analyzer that follows the paths through a function,
 including the ones no test takes, and reports a null pointer that may be
 dereferenced, memory that may be read past its end, or a resource that may
 leak. `TB_ENABLE_STATIC_ANALYSIS=ON` runs it over the engine's own targets:
-the two libraries and `burrow`. A finding fails the build, as a warning does.
+the two libraries and `badger`. A finding fails the build, as a warning does.
 
 ```sh
 cmake --preset analyze
@@ -328,11 +323,8 @@ publishes verified native exports after all tagged-build checks pass.
   whose every function reports "not implemented".
 - `src/media/`: [media](media.md): bitmaps and sounds, and the files they load from.
 - `src/settings/`: [settings](settings.md) and the engine's catalog of them.
-- `src/game/`: [the game loop](game-loop.md).
-- `src/main.c`, `src/burrow_*.c`: the `burrow` entrypoint, its game, its
-  room, player, HUD and settings ([Burrow](burrow.md#how-it-is-made));
-  `src/burrow_defaults.cfg` is Burrow's default settings file, which the build
-  embeds in the executable.
+- `src/game/`: [the game loop](game-loop.md) and the first-person controller.
+- `demo/`: the `badger` executable's `main` and its demos ([the studio](demo.md)).
 - `tests/`: unit tests and platform integration checks.
 - `benchmarks/`: `tb_bench`, which times the operations of the foundation
   modules. [Benchmarks](benchmarks.md) explains how to run it and how to read it.

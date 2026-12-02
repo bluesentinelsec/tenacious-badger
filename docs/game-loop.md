@@ -196,13 +196,13 @@ not quit. Its look follows `controls.mouse.sensitivity` and
 `tb_first_person_vertical_fov()` turns `graphics.field_of_view`, horizontal
 degrees at 16:9, into the camera's vertical field of view.
 
-## Burrow
+## The studio
 
-`burrow` opens a window as the display settings say and runs the loop: the
-player flies at its ticks, and each frame draws the room between them
-([Burrow](burrow.md#how-it-is-made)). `burrow --headless` runs without a window,
-and `burrow --headless --frames=30` runs thirty frames and exits. `burrow check` prints a line that proves the game starts against its
-engine, which the packaged exports run.
+`badger` opens a window as the display settings say and runs the loop: the
+scene a demo plays ticks at its fixed rate, and each frame draws it between
+them ([the studio](demo.md)). `badger --frames=30` runs thirty frames and
+exits, and `badger selftest` checks, without a window, that badger starts
+against its runtime, which the packaged exports run.
 
 ## Known gaps
 

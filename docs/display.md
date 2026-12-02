@@ -34,7 +34,7 @@ tb_canvas_set_view(renderer, &design); /* draw in the design's units */
 ## The policy
 
 One policy per app, set by the engine's settings, which an app gives in its
-default file (`src/burrow_defaults.cfg` for Burrow). Games and tools behave
+default file (`tb_host_main()`'s defaults for the studio). Games and tools behave
 the same by default; an app overrides the policy case by case.
 
 | Setting | Choices | Default | What it is |

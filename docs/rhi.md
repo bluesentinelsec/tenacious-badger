@@ -23,14 +23,14 @@ if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_AUTO
 | `null` | Accepts every call and draws nothing, as Unreal's null RHI does: for servers, tools, and tests of what sits above the RHI. Buffers keep their bytes, and the GPU finishes each submission at once. |
 | `d3d12` | Windows. Direct3D 12 through its COM C bindings, with `d3d12.dll` and `dxgi.dll` loaded at run time. Bindless where the device has Shader Model 6.6 and resource binding tier 3; the debug layer, its messages written to the log, with validation; flip-model swap chains that tear without vsync where the system allows, and show their images unscaled, so that a window dragged larger never stretches the last frame. Tested on WARP. |
 | `d3d11` | Windows, for GPUs and drivers without D3D12. Direct3D 11 through its COM C bindings, with `d3d11.dll` and `dxgi.dll` loaded at run time, at feature level 11_0 or 11_1. It imitates the explicit model (see [D3D11](#d3d11-what-it-imitates)): its own command lists, replayed when they are submitted; bindless resources for heap indices the same for a whole draw; constants copied into constant buffers of its own. Flip-model swap chains as D3D12's; the debug layer, its messages written to the log, where it is installed. Tested on WARP. |
-| `metal` | macOS. Draws and presents Burrow using the bundled Metal shaders. See [Metal on macOS](#metal-on-macos). |
+| `metal` | macOS. Draws and presents the studio using the cooked Metal shaders. See [Metal on macOS](#metal-on-macos). |
 | `opengl` | Native raster device on Windows (WGL), Linux (Wayland and X11) and macOS (Cocoa), using cooked GLSL shaders. |
 | `vulkan` | Windows and Linux, and the Steam Deck's native path. Vulkan 1.3 through `vulkan-1.dll` or `libvulkan.so.1`, loaded at run time, with the compiler's own SPIR-V. Bindless through descriptor indexing; validation where its layer is installed. Presents to Win32, Wayland and X11 windows. See [Vulkan](#vulkan-on-windows-and-linux). |
 | `software` | Planned. |
 
 ### OpenGL on Windows
 
-Select WGL with `burrow --renderer=opengl`. Automatic selection prefers D3D12
+Select WGL with `badger --renderer=opengl`. Automatic selection prefers D3D12
 and D3D11. WGL requests a 4.6 core context and falls back to 4.1. Both use the
 20 cooked GLSL raster entries in `Shaders/opengl.tbsl` and CPU skinning and
 mip generation. The engine loads opengl32.dll and gdi32.dll from System32.
@@ -67,7 +67,7 @@ buffer's memory as they learn how it is used, which is not misuse.
 
 ### OpenGL on Linux
 
-Burrow selects OpenGL with `--renderer=opengl` or `auto`. It uses desktop EGL on
+`badger` selects OpenGL with `--renderer=opengl` or `auto`. It uses desktop EGL on
 Wayland and X11, with GLX as the X11 fallback. For driver diagnosis set
 `TB_OPENGL_X11=egl` or `TB_OPENGL_X11=glx` to force one X11 transport.
 The adapter requests OpenGL 4.6 first, then the 4.1 raster baseline. Both run the same GLSL
@@ -105,7 +105,7 @@ the pixels OpenGL drew into that window, then presents through Metal again.
 
 Run the driver checks with `ctest --preset debug -R rhi_opengl --output-on-failure`.
 The test skips when the machine cannot supply a core context. Metal remains
-the default for Burrow. The OpenGL RHI records independent command lists and
+the default on macOS. The OpenGL RHI records independent command lists and
 submits raster passes on its native context. The shader compiler cooks the
 20 raster entries from the engine manifest as GLSL 410. It binds resources
 whose indices are uniform across a draw. Skinning and mip generation run on
@@ -149,7 +149,7 @@ and CI runs them on the extracted exports.
 ## Choosing a backend
 
 The `graphics.renderer` setting names the backend, or `auto`
-([settings](settings.md#graphics)); Burrow's `--renderer=NAME` is a shorthand
+([settings](settings.md#graphics)); badger's `--renderer=NAME` is a shorthand
 for it. `tb_engine_settings_device_options()` turns the setting into a
 device's options:
 
@@ -460,12 +460,12 @@ FIFO; without it, immediately where the surface can, else by mailbox, else
 FIFO. Resizing makes the RHI's images at the new size, the window's when
 it is given none.
 
-**Burrow on Vulkan.** `burrow --renderer=vulkan` draws with the cooked
+**badger on Vulkan.** `badger --renderer=vulkan` draws with the cooked
 SPIR-V of `Shaders/vulkan.tbsl`, which Windows and Linux exports carry; on
 Linux `auto` chooses it first. Options → Graphics switches to and from it
-while the game runs, and `--switch-renderer-on-pause=NAME` checks it, as for
+while a demo runs, and `--switch-renderer-on-pause=NAME` checks it, as for
 the other backends: the paused scene drawn on the destination, then the
-source again with the restored frame exact. CI plays the extracted game on
+source again with the restored frame exact. CI plays the extracted badger on
 lavapipe: on Windows switching between Vulkan and Direct3D 11 (WARP), on
 Linux between Vulkan and OpenGL (llvmpipe) on Wayland and on X11.
 

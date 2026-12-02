@@ -20,15 +20,8 @@ if(TB_BUILD_TESTS)
         COMMAND badger-data check "${data_tool_examples}/errors.scene.json")
     set_tests_properties(data_tool.says_where_each_error_is PROPERTIES
         PASS_REGULAR_EXPRESSION "errors[.]scene[.]json:10:27: error: [^ ]*light[.]type: not one of the choices")
-    add_test(NAME data_tool.burrow_is_ready_to_export
-        COMMAND badger-data project --stage export "${PROJECT_SOURCE_DIR}/resources/burrow")
-    set_tests_properties(data_tool.burrow_is_ready_to_export PROPERTIES
-        PASS_REGULAR_EXPRESSION "is ready to export")
-    add_test(NAME data_tool.burrows_files_are_in_their_full_form
-        COMMAND badger-data format --check "${PROJECT_SOURCE_DIR}/resources/burrow/project.json"
-            "${PROJECT_SOURCE_DIR}/resources/burrow/Content/Scenes/room.scene.json")
     add_test(NAME data_tool.a_relative_project_directory_is_refused
-        COMMAND badger-data project resources/burrow)
+        COMMAND badger-data project resources/host)
     set_tests_properties(data_tool.a_relative_project_directory_is_refused PROPERTIES
         WILL_FAIL TRUE)
     add_test(NAME data_tool.writes_the_schemas

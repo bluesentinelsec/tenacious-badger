@@ -14,7 +14,7 @@
  *     tb_stack_location location = {0};
  *
  *     tb_stack_describe(frames[index], &location);
- *     // location.function "load_level", location.module "burrow.exe",
+ *     // location.function "load_level", location.module "game.exe",
  *     // location.file ".../level.c", location.line 212
  * }
  * @endcode

@@ -45,8 +45,8 @@ add_executable(tb_bench
 target_include_directories(tb_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/harness"
     # The streams that the decompression tests decode are what it times.
     "${PROJECT_SOURCE_DIR}/tests/codec")
-# The shared library, as burrow uses it: the calls that are timed cross the
-# same boundary as the game's.
+# The shared library, as badger and games use it: the calls that are timed
+# cross the same boundary as theirs.
 target_link_libraries(tb_bench PRIVATE TenaciousBadger::badger)
 tb_configure_target(tb_bench)
 

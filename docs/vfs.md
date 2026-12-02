@@ -10,8 +10,8 @@ tb_vfs *vfs = tb_vfs_create(NULL);
 uint8_t key[32];
 game_package_key(key); /* See packages.md. */
 tb_vfs_mount_archive_memory(vfs, "", 0, embedded_core, embedded_core_size, key, 0);
-tb_vfs_mount_archive_file(vfs, "", 0, "C:/Games/Burrow/data/base.pkg", key, 10);
-tb_vfs_mount_directory(vfs, "", 0, "C:/Users/me/Burrow/mods/sharper-rocks", 20);
+tb_vfs_mount_archive_file(vfs, "", 0, "C:/Games/Cavern/data/base.pkg", key, 10);
+tb_vfs_mount_directory(vfs, "", 0, "C:/Users/me/Cavern/mods/sharper-rocks", 20);
 
 tb_stream rock = {0};
 if (tb_vfs_open(vfs, "textures/rock.tex", 17, NULL, &rock) == TB_VFS_OK)

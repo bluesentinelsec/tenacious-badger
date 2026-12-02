@@ -148,7 +148,7 @@ jobs:
       - name: Build badger-mrbc for the build machine
         run: >
           cmake -S . -B build/host-tools -DCMAKE_BUILD_TYPE=Debug -DTB_EMBED_FONTS=none
-          -DTB_BUILD_BURROW=OFF -DTB_BUILD_STUDIO=OFF -DTB_BUILD_TESTS=OFF
+          -DTB_BUILD_STUDIO=OFF -DTB_BUILD_TESTS=OFF
           -DTB_BUILD_BENCHMARKS=OFF -DTB_BUILD_SHADERS=OFF
           && cmake --build build/host-tools --parallel --target badger-mrbc
       # It also embeds no font, so that the build of TB_EMBED_FONTS=none is
@@ -158,7 +158,7 @@ jobs:
           cmake -S . -B build/default-adapter -DCMAKE_BUILD_TYPE=Debug
           -DTB_USE_DEFAULT_PLATFORM_ADAPTER=ON -DTB_EMBED_FONTS=none
           -DTB_MRBC=${{ github.workspace }}/build/host-tools/bin/badger-mrbc
-          -DTB_BUILD_BURROW=OFF -DTB_BUILD_STUDIO=OFF -DTB_BUILD_TESTS=OFF -DTB_BUILD_BENCHMARKS=OFF
+          -DTB_BUILD_STUDIO=OFF -DTB_BUILD_TESTS=OFF -DTB_BUILD_BENCHMARKS=OFF
       - name: Build the shared and static libraries
         run: cmake --build build/default-adapter --parallel
 
@@ -254,7 +254,7 @@ jobs:
         run: |
           for tree in before after; do
             cmake -S $tree -B build/$tree -DCMAKE_BUILD_TYPE=Release -DTB_BUILD_TESTS=OFF \
-              -DTB_BUILD_BURROW=OFF -DTB_WINDOWS_SELF_SIGN=OFF
+              -DTB_WINDOWS_SELF_SIGN=OFF
             cmake --build build/$tree --config Release --parallel --target tb_bench
           done
       # Run in turn, round after round, and the fastest of each case kept.
