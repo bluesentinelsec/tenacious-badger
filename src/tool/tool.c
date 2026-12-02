@@ -23,6 +23,66 @@
 /* The type a project has to be, to run as a tool. */
 #define TB_TOOL_TYPE "tool"
 
+bool tb_tool_colors(const tb_script_console *console, tb_color_when when, tb_process_stream stream)
+{
+    if (console != tb_script_standard_console())
+    {
+        return when == TB_COLOR_ALWAYS;
+    }
+    if (when == tb_color_get_when())
+    {
+        return tb_color_enabled(stream);
+    }
+    return tb_color_for(when, stream);
+}
+
+/* The error stream of a session's script console, as a sink; its context
+ * is the session. */
+static void tb_tool_error_sink(void *context, const char *bytes, size_t length)
+{
+    const tb_tool_session *const session = context;
+    const tb_script_console *const console = session->script_console;
+    (void)console->write_stream(console->context, TB_SCRIPT_ERROR, bytes, length);
+}
+
+/* The colored console's streams: its error stream's diagnostics colored. */
+static bool tb_tool_colored_write(void *context, tb_script_stream stream, const char *bytes,
+                                  size_t length)
+{
+    const tb_tool_session *const session = context;
+    const tb_script_console *const console = session->script_console;
+    if (stream != TB_SCRIPT_ERROR || !session->color_error)
+    {
+        return console->write_stream(console->context, stream, bytes, length);
+    }
+    tb_color_write_diagnostic(tb_tool_error_sink, context, true, bytes, length);
+    return true;
+}
+
+static bool tb_tool_colored_read(void *context, char *bytes, size_t capacity, size_t *length)
+{
+    const tb_tool_session *const session = context;
+    const tb_script_console *const console = session->script_console;
+    return console->read_input(console->context, bytes, capacity, length);
+}
+
+static bool tb_tool_colored_flush(void *context)
+{
+    const tb_tool_session *const session = context;
+    const tb_script_console *const console = session->script_console;
+    return console->flush(console->context);
+}
+
+void tb_tool_begin(tb_tool_session *session, const tb_script_console *given, tb_color_when when)
+{
+    TB_ASSERT(session != NULL);
+    session->script_console = given == NULL ? tb_script_standard_console() : given;
+    session->color_error = tb_tool_colors(session->script_console, when, TB_PROCESS_ERROR);
+    session->colored = (tb_script_console){tb_tool_colored_write, tb_tool_colored_read,
+                                           tb_tool_colored_flush, session};
+    session->console = &session->colored;
+}
+
 void tb_tool_say(const tb_script_console *console, const char *format, ...)
 {
     va_list arguments = {0};
@@ -155,7 +215,7 @@ tb_script_config tb_tool_script_config(const tb_tool_session *session)
     config.root_count = 0;
     config.features = session->features;
     config.feature_count = session->feature_count;
-    config.console = session->console;
+    config.console = session->script_console;
     return config;
 }
 
@@ -263,7 +323,8 @@ int tb_tool_run(const tb_tool_options *options)
     TB_ASSERT(options != NULL && options->directory != NULL);
     TB_ASSERT(options->arguments != NULL || options->argument_count == 0);
     tb_tool_session session = {0};
-    session.console = options->console == NULL ? tb_script_standard_console() : options->console;
+    tb_tool_begin(&session, options->console, options->color);
+    TB_ASSERT(session.console != NULL);
     const tb_script_console *console = session.console;
     tb_script *script = NULL;
     int code = TB_TOOL_EXIT_FAILURE;

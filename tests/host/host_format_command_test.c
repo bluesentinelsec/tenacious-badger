@@ -82,15 +82,17 @@ static void format_remove(const char *root, const char *name)
     (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
 }
 
-/* Runs `badger format` with its arguments in a directory. */
-static void format_in(const char *directory, const char *const *arguments, size_t count,
-                      format_run *run)
+/* Runs `badger format` with its arguments in a directory, colored as
+ * badger's --color says. */
+static void format_in_colored(const char *directory, const char *const *arguments, size_t count,
+                              format_run *run, tb_color_when color)
 {
     char previous[FORMAT_PATH_CAPACITY] = {0};
     const char *line[8] = {"badger", "format"};
     tb_command_registry *const commands = tb_command_registry_create();
     const tb_command format = {.name = "format", .run = tb_host_command_format, .version = 1};
-    const tb_command_program program = {.name = "badger"};
+    const tb_command_style style = {.color = color};
+    const tb_command_program program = {.name = "badger", .style = &style};
     tb_command_io io = TB_COMMAND_IO_INIT;
 
     memset(run, 0, sizeof(*run));
@@ -109,6 +111,13 @@ static void format_in(const char *directory, const char *const *arguments, size_
     run->status = tb_command_main(commands, &program, count + 2u, line, &io);
     TB_TEST_EXPECT(tb_process_set_current_directory(previous));
     tb_command_registry_destroy(commands);
+}
+
+/* Runs `badger format` with its arguments in a directory. */
+static void format_in(const char *directory, const char *const *arguments, size_t count,
+                      format_run *run)
+{
+    format_in_colored(directory, arguments, count, run, TB_COLOR_AUTO);
 }
 
 /* A project with one file that is not formatted. */
@@ -230,4 +239,44 @@ TB_TEST(host_command_format, a_directory_with_no_project_and_an_unknown_option_f
     TB_TEST_EXPECT_INT(run.status, ==, TB_CLI_EXIT_USAGE);
     TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){workspace, tb_str_length(workspace)}), ==,
                         TB_FS_OK);
+}
+
+/* With --color always, the diff's header bold, its hunk dim, and its lines
+ * red and green; the names it lists plain; and what it cannot fix in a
+ * diagnostic's colors. */
+TB_TEST(host_command_format, color_always_colors_the_diff_and_the_diagnostics)
+{
+    char workspace[FORMAT_PATH_CAPACITY] = {0};
+    static const char *const diff[] = {"--diff"};
+    static const char *const check[] = {"--check"};
+    format_run run = {0};
+    format_project(workspace);
+
+    format_in_colored(workspace, diff, TB_TEST_COUNT_OF(diff), &run, TB_COLOR_ALWAYS);
+    TB_TEST_EXPECT_INT(run.status, ==, 1);
+    TB_TEST_EXPECT(tb_str_starts_with(run.output.text, "\x1b[1m--- a/area.rb\x1b[0m\n"
+                                                       "\x1b[1m+++ b/area.rb\x1b[0m\n"
+                                                       "\x1b[2m@@ "));
+    TB_TEST_EXPECT(tb_str_find(run.output.text, 0, TB_STR_END,
+                               "\x1b[31m-def area width, height\x1b[0m\n") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(run.output.text, 0, TB_STR_END,
+                               "\x1b[32m+def area(width, height)\x1b[0m\n") != TB_STR_NOT_FOUND);
+
+    format_in_colored(workspace, check, TB_TEST_COUNT_OF(check), &run, TB_COLOR_ALWAYS);
+    TB_TEST_EXPECT_STRING(run.output.text, ==, "area.rb\n");
+
+    format_write(workspace, "risky.rb", "value = risky rescue nil\n");
+    format_in_colored(workspace, check, TB_TEST_COUNT_OF(check), &run, TB_COLOR_ALWAYS);
+    TB_TEST_EXPECT(tb_str_find(run.error.text, 0, TB_STR_END,
+                               "\x1b[1mrisky.rb:1:15:\x1b[0m \x1b[1;31merror:\x1b[0m no rescue "
+                               "modifier: write begin, rescue SpecificError => error and end "
+                               "\x1b[2m[modifier]\x1b[0m\n") != TB_STR_NOT_FOUND);
+
+    /* never, and auto into a buffer, which is no terminal: no escapes. */
+    format_in_colored(workspace, diff, TB_TEST_COUNT_OF(diff), &run, TB_COLOR_NEVER);
+    TB_TEST_EXPECT(tb_str_find_char(run.output.text, 0, TB_STR_END, '\x1b') == TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find_char(run.error.text, 0, TB_STR_END, '\x1b') == TB_STR_NOT_FOUND);
+    format_in(workspace, diff, TB_TEST_COUNT_OF(diff), &run);
+    TB_TEST_EXPECT(tb_str_find_char(run.output.text, 0, TB_STR_END, '\x1b') == TB_STR_NOT_FOUND);
+    format_project_remove(workspace);
 }

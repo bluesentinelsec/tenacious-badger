@@ -64,6 +64,17 @@ bool tb_process_output_is_terminal(void)
     tb_default_not_implemented("platform.process", "tb_process_output_is_terminal");
 }
 
+bool tb_process_error_is_terminal(void)
+{
+    tb_default_not_implemented("platform.process", "tb_process_error_is_terminal");
+}
+
+bool tb_process_enable_escapes(tb_process_stream stream)
+{
+    (void)stream;
+    tb_default_not_implemented("platform.process", "tb_process_enable_escapes");
+}
+
 tb_process_status tb_process_run(const tb_process_command *command, tb_process_outcome *outcome)
 {
     (void)command;

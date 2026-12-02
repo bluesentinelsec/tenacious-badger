@@ -265,6 +265,39 @@ bool tb_process_output_is_terminal(void)
     return tb_win32_is_console(STD_OUTPUT_HANDLE);
 }
 
+bool tb_process_error_is_terminal(void)
+{
+    return tb_win32_is_console(STD_ERROR_HANDLE);
+}
+
+bool tb_win32_enable_escapes_with(HANDLE handle, tb_win32_get_console_mode *get,
+                                  tb_win32_set_console_mode *set)
+{
+    DWORD mode = 0;
+
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE || !get(handle, &mode))
+    {
+        return false;
+    }
+    if ((mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0)
+    {
+        return true;
+    }
+    /* Virtual-terminal processing works only with processed output. */
+    return set(handle, mode | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
+}
+
+bool tb_process_enable_escapes(tb_process_stream stream)
+{
+    const DWORD which = stream == TB_PROCESS_ERROR ? STD_ERROR_HANDLE : STD_OUTPUT_HANDLE;
+
+    if (!tb_win32_is_console(which))
+    {
+        return false;
+    }
+    return tb_win32_enable_escapes_with(GetStdHandle(which), GetConsoleMode, SetConsoleMode);
+}
+
 /* -------------------------------------------------------------------------
  * Finding the program.
  * ------------------------------------------------------------------------- */

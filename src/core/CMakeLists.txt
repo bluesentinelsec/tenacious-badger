@@ -30,6 +30,7 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/bytes.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/cli.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/cli_completion.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/color.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/command.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/license.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/naming.c"

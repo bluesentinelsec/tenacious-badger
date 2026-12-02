@@ -1,11 +1,15 @@
 /* The Windows side of badger/process.h: a command line in UTF-16, split as
  * the system splits it, and converted to UTF-8, including what the ANSI
  * code page cannot hold; and the standard streams, a pipe, none and a
- * console, each set as the process's standard handle for the test. */
+ * console, each set as the process's standard handle for the test; and the
+ * console mode that makes a console show escape sequences. */
 #include "badger/process.h"
 
 #include "process_arguments.h"
+#include "process_run.h"
 #include "tb_test.h"
+
+#include <stdint.h>
 
 TB_TEST(platform_process_win32, a_command_line_is_split_and_converted_to_utf8)
 {
@@ -280,4 +284,145 @@ TB_TEST(platform_process_win32, a_console_line_is_read_as_utf8)
     TB_TEST_REQUIRE_UINT(first, ==, 4);
     TB_TEST_EXPECT_BYTES(bytes, "h\xC3\xA9\n", 4);
     TB_TEST_EXPECT_UINT(length, ==, 0);
+}
+
+/* ---------------------------------------------------------------------------
+ * Escape sequences on a console: virtual-terminal processing turned on
+ * through stand-ins for GetConsoleMode and SetConsoleMode, so each answer a
+ * console may give is tested, whatever console the tests run in.
+ * ------------------------------------------------------------------------- */
+
+/* What the stand-ins answer, and what they were asked. */
+static struct
+{
+    BOOL get_succeeds;
+    DWORD mode;
+    BOOL set_succeeds;
+    size_t sets;
+    DWORD mode_set;
+} fake_console;
+
+static void fake_console_start(BOOL get_succeeds, DWORD mode, BOOL set_succeeds)
+{
+    fake_console.get_succeeds = get_succeeds;
+    fake_console.mode = mode;
+    fake_console.set_succeeds = set_succeeds;
+    fake_console.sets = 0;
+    fake_console.mode_set = 0;
+}
+
+static BOOL WINAPI fake_get_console_mode(HANDLE handle, LPDWORD mode)
+{
+    (void)handle;
+    *mode = fake_console.mode;
+    return fake_console.get_succeeds;
+}
+
+static BOOL WINAPI fake_set_console_mode(HANDLE handle, DWORD mode)
+{
+    (void)handle;
+    fake_console.sets++;
+    fake_console.mode_set = mode;
+    return fake_console.set_succeeds;
+}
+
+/* Any handle that is not NULL or INVALID_HANDLE_VALUE: the stand-ins do not
+ * read it. */
+#define FAKE_CONSOLE_HANDLE ((HANDLE)(intptr_t)0x40)
+
+/* A console without the mode gets it, with the processed output it needs,
+ * and keeps the modes it had. */
+TB_TEST(platform_process_win32, escapes_are_turned_on_for_a_console_without_them)
+{
+    fake_console_start(TRUE, ENABLE_WRAP_AT_EOL_OUTPUT, TRUE);
+    TB_TEST_EXPECT(tb_win32_enable_escapes_with(FAKE_CONSOLE_HANDLE, fake_get_console_mode,
+                                                fake_set_console_mode));
+    TB_TEST_EXPECT_UINT(fake_console.sets, ==, 1);
+    TB_TEST_EXPECT_UINT(fake_console.mode_set, ==,
+                        ENABLE_WRAP_AT_EOL_OUTPUT | ENABLE_PROCESSED_OUTPUT |
+                            ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+}
+
+/* A console that has it, as Windows Terminal's does, is left as it is. */
+TB_TEST(platform_process_win32, a_console_with_escapes_is_left_alone)
+{
+    fake_console_start(TRUE, ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING, TRUE);
+    TB_TEST_EXPECT(tb_win32_enable_escapes_with(FAKE_CONSOLE_HANDLE, fake_get_console_mode,
+                                                fake_set_console_mode));
+    TB_TEST_EXPECT_UINT(fake_console.sets, ==, 0);
+}
+
+/* A console older than Windows 10 refuses the mode: no escapes, and the
+ * policy falls back to plain text. */
+TB_TEST(platform_process_win32, a_console_that_refuses_escapes_has_none)
+{
+    fake_console_start(TRUE, ENABLE_PROCESSED_OUTPUT, FALSE);
+    TB_TEST_EXPECT(!tb_win32_enable_escapes_with(FAKE_CONSOLE_HANDLE, fake_get_console_mode,
+                                                 fake_set_console_mode));
+    TB_TEST_EXPECT_UINT(fake_console.sets, ==, 1);
+}
+
+/* A handle that is no console, or none, is never set. */
+TB_TEST(platform_process_win32, no_console_has_no_escapes)
+{
+    fake_console_start(FALSE, 0, TRUE);
+    TB_TEST_EXPECT(!tb_win32_enable_escapes_with(FAKE_CONSOLE_HANDLE, fake_get_console_mode,
+                                                 fake_set_console_mode));
+    TB_TEST_EXPECT(
+        !tb_win32_enable_escapes_with(NULL, fake_get_console_mode, fake_set_console_mode));
+    TB_TEST_EXPECT(!tb_win32_enable_escapes_with(INVALID_HANDLE_VALUE, fake_get_console_mode,
+                                                 fake_set_console_mode));
+    TB_TEST_EXPECT_UINT(fake_console.sets, ==, 0);
+}
+
+/* Standard output and standard error are asked each on its own: a pipe is
+ * no terminal, and shows no escapes. */
+TB_TEST(platform_process_win32, a_pipe_is_no_terminal_and_shows_no_escapes)
+{
+    HANDLE reader = NULL;
+    HANDLE writer = NULL;
+
+    TB_TEST_REQUIRE(CreatePipe(&reader, &writer, NULL, 0));
+    saved_handles saved = save_handles();
+    (void)SetStdHandle(STD_OUTPUT_HANDLE, writer);
+    (void)SetStdHandle(STD_ERROR_HANDLE, writer);
+    const bool output_terminal = tb_process_output_is_terminal();
+    const bool error_terminal = tb_process_error_is_terminal();
+    const bool output_escapes = tb_process_enable_escapes(TB_PROCESS_OUTPUT);
+    const bool error_escapes = tb_process_enable_escapes(TB_PROCESS_ERROR);
+    restore_handles(saved);
+    (void)CloseHandle(writer);
+    (void)CloseHandle(reader);
+    TB_TEST_EXPECT(!output_terminal && !error_terminal);
+    TB_TEST_EXPECT(!output_escapes && !error_escapes);
+}
+
+/* A console screen buffer, made for the test, is a terminal, and shows
+ * escapes once they are turned on: on every Windows the project supports. */
+TB_TEST(platform_process_win32, a_console_is_a_terminal_that_shows_escapes)
+{
+    bool allocated = false;
+    HANDLE screen = NULL;
+
+    saved_handles saved = save_handles();
+    if (!open_console(&allocated, &screen))
+    {
+        restore_handles(saved);
+        TB_TEST_SKIP("no console can be made here");
+        return;
+    }
+    (void)SetStdHandle(STD_ERROR_HANDLE, screen);
+    const bool terminal = tb_process_error_is_terminal();
+    const bool escapes = tb_process_enable_escapes(TB_PROCESS_ERROR);
+    DWORD mode = 0;
+    (void)GetConsoleMode(screen, &mode);
+    restore_handles(saved);
+    (void)CloseHandle(screen);
+    if (allocated)
+    {
+        (void)FreeConsole();
+    }
+    TB_TEST_EXPECT(terminal);
+    TB_TEST_EXPECT(escapes);
+    TB_TEST_EXPECT((mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0);
 }
