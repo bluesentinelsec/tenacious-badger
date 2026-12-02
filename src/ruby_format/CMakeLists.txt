@@ -3,9 +3,11 @@
 # engine's own mruby parser.
 set(TB_RUBY_FORMAT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/ruby_format.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ruby_format_diff.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/ruby_format_layout.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/ruby_format_rewrite.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/ruby_format_rules.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ruby_format_tree.c"
     CACHE INTERNAL "Ruby formatter sources")
 # The formatter reads mruby's parser, whose headers are the engine's own and private.
 set_source_files_properties(${TB_RUBY_FORMAT_SOURCES} DIRECTORY "${PROJECT_SOURCE_DIR}/src"

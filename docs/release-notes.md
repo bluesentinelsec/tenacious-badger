@@ -518,3 +518,10 @@ Names are looked up in go doc's forms (`Greeting`, `Cli::App`,
 candidates of an ambiguous name; private methods and `internal/` show only
 when asked for. The index renders as go doc's text, wrapped to a width, or
 as JSON for a GUI. See [doc](doc.md); the `badger doc` command is to come.
+
+`tb_ruby_format_tree()` formats a project's tree, as `go/format` and
+`gofmt -l`, `-d` and `-w` do: each `.rb` file under the root that is not
+hidden or under `out/`, tests included, with whether it is formatted, its
+diagnostics and a unified diff (`tb_ruby_format_diff()`), and each changed
+file written back whole, atomically. See [the Ruby
+formatter](ruby-format.md#a-projects-tree).
