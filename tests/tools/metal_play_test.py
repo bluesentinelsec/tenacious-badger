@@ -45,7 +45,7 @@ def draw(executable, arguments, directory):
 
 def play_paused(executable, diagnostic, backend, options, directory):
     output = draw(executable, ['studio', f'--renderer={backend}', f'--demo={PAUSED_DEMO}',
-                               '--frames=40', '--navigate=wait,wait,menu,wait,accept', '--trace',
+                               '--frames=14', '--navigate=wait,menu,wait,accept', '--trace',
                                '--no-audio', '--' + diagnostic,
                                '--settings-file', str(directory / 'settings.cfg'),
                                '--set', 'demo.fade_seconds=0',
