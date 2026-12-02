@@ -36,10 +36,12 @@
   that add the file and line: `tb_log_info(log, "loaded %s", name)`. In
   Ruby, a message is one String, made with Ruby's own interpolation:
   `log.info("connected to #{host}")`.
-- **Color is a seam, not part of the module.** A handler has a styler, a
-  function that chooses the text around `{level}`. The console color policy
-  (#556) supplies the one that colors standard error and standard output
-  when they are terminals.
+- **Color comes from the console color policy** (decision 0019). The
+  standard error and standard output handlers color `{level}` when the
+  policy colors their stream: ERROR and above red, WARNING yellow, INFO
+  plain, DEBUG and TRACE dim, and a custom level as the nearest standard
+  level at or below it. A handler's styler, a function that chooses the
+  text around `{level}`, replaces that color.
 - **Ruby, defined in C (decision 0007):** `Badger::Log.get("app.net")` gives
   a logger, with `debug`, `info`, `warning`, `error` and `log(level,
   message)`, and its level, propagation and handlers configured from Ruby.
@@ -70,4 +72,4 @@ looking for:
 - TRACE and FATAL as functions of their own beside the four defaults, and
   any second way to log from Ruby.
 - A background thread or queue: a record is written before the call returns.
-- Color decided inside the logging module.
+- A color policy of the logging module's own.

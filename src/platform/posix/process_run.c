@@ -94,6 +94,18 @@ bool tb_process_output_is_terminal(void)
     return isatty(STDOUT_FILENO) == 1;
 }
 
+bool tb_process_error_is_terminal(void)
+{
+    return isatty(STDERR_FILENO) == 1;
+}
+
+/* A terminal of Linux or macOS shows escape sequences as it is. */
+bool tb_process_enable_escapes(tb_process_stream stream)
+{
+    const int file = stream == TB_PROCESS_ERROR ? STDERR_FILENO : STDOUT_FILENO;
+    return isatty(file) == 1;
+}
+
 /* -------------------------------------------------------------------------
  * Finding the program.
  * ------------------------------------------------------------------------- */

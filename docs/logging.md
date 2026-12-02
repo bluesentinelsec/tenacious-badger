@@ -117,11 +117,23 @@ format, as a handler does, for a handler function or a test.
 
 ## Color
 
+The standard error and standard output handlers color `{level}` as the
+console color policy ([decision 0019](decisions/0019-console-color.md),
+`badger/color.h`) decides for their stream: at a terminal unless `NO_COLOR`
+or `--color never` says otherwise, and never into a pipe or a file. A level
+takes the color of the nearest standard level at or below it:
+
+| Levels | Color |
+| --- | --- |
+| ERROR and above, FATAL included | bold red |
+| WARNING to ERROR | bold yellow |
+| INFO to WARNING | plain |
+| below INFO: DEBUG and TRACE | dim |
+
 A handler's styler, set with `tb_log_handler_set_styler()`, chooses the text
-written before and after `{level}`. It is the seam for color: the console
-color policy ([#556](https://github.com/bluesentinelsec/tenacious-badger/issues/556))
-gives standard error and standard output a styler that colors a level when
-the stream is a terminal. With no styler, output is plain.
+written before and after `{level}` in place of that color; a styler that
+leaves both empty makes the handler plain. File and function handlers are
+never colored.
 
 ## Messages
 

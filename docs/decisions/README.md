@@ -31,4 +31,5 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0013](0013-one-form-formatter.md) | The Ruby formatter writes one form: it rewrites what it can and reports what it cannot |
 | [0014](0014-named-flags.md) | Every argument is a named flag, and any flag may have a one-letter abbreviation (0010's short-form rule superseded) |
 | [0015](0015-windows-coverage-on-demand.md) | Windows coverage runs when asked, not on every change |
+| [0019](0019-console-color.md) | Console messages are colored by default, with an opt-out |
 | [0020](0020-python-style-logging.md) | Logging follows Python's `logging`: named loggers, numeric levels, handlers and formats |

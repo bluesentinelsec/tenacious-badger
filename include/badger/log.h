@@ -151,7 +151,8 @@ typedef bool tb_log_handler_write(void *context, const tb_log_record *record, co
 typedef bool tb_log_handler_flush_function(void *context);
 
 /**
- * @brief Choose the text around a record's `{level}`: the seam for color.
+ * @brief Choose the text around a record's `{level}`, in place of the color
+ * that a standard stream handler gives it.
  *
  * Called for each record, under the logging lock, by the handler that has
  * it. Set both to `""` for no style. The strings must outlive the call.
@@ -324,13 +325,18 @@ TB_API bool tb_log_level_named(const char *name, tb_log_level *level);
  * @brief Make a handler that writes to standard error, a line at a time.
  *
  * Each record is written in one piece and flushed. Writers to standard error
- * outside this module may come between records, never within one.
+ * outside this module may come between records, never within one. Its
+ * `{level}` is colored as the console color policy decides for standard
+ * error (badger/color.h, tb_color_enabled()): ERROR and above red, WARNING
+ * and above yellow, INFO and above plain, and below it dim; a styler set on
+ * the handler replaces that.
  * @return A handler at level #TB_LOG_NOTSET with #TB_LOG_DEFAULT_FORMAT and
  * no styler; the caller holds one reference. Never NULL.
  */
 TB_API tb_log_handler *tb_log_handler_create_stderr(void);
 
-/** @brief Make a handler that writes to standard output, as the stderr one does. */
+/** @brief Make a handler that writes to standard output, as the stderr one does,
+ * colored as the policy decides for standard output. */
 TB_API tb_log_handler *tb_log_handler_create_stdout(void);
 
 /**
@@ -393,8 +399,12 @@ TB_API tb_log_result tb_log_handler_set_format(tb_log_handler *handler, const ch
 TB_API size_t tb_log_handler_format(tb_log_handler *handler, char *buffer, size_t capacity);
 
 /**
- * @brief Set the function that styles a handler's `{level}`: the seam for color.
- * @param styler NULL for none.
+ * @brief Set the function that styles a handler's `{level}`.
+ *
+ * It replaces the color a standard stream handler gives the level: a styler
+ * that leaves both strings `""` makes one plain whatever the policy says.
+ * @param styler NULL for none, which gives a standard stream handler its
+ * color back.
  * @param context Given to it; borrowed until it is replaced or the handler freed.
  * @return OK or REENTRANT.
  */

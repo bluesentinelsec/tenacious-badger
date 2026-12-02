@@ -310,4 +310,19 @@ TB_TEST(platform_process_run, whether_input_is_a_terminal_can_be_asked)
      * question has an answer either way. */
     (void)tb_process_input_is_terminal();
     (void)tb_process_output_is_terminal();
+    (void)tb_process_error_is_terminal();
+}
+
+/* A stream shows escape sequences only where it is a terminal: whatever the
+ * test runner gives, the two answers agree. */
+TB_TEST(platform_process_run, only_a_terminal_shows_escapes)
+{
+    if (!tb_process_output_is_terminal())
+    {
+        TB_TEST_EXPECT(!tb_process_enable_escapes(TB_PROCESS_OUTPUT));
+    }
+    if (!tb_process_error_is_terminal())
+    {
+        TB_TEST_EXPECT(!tb_process_enable_escapes(TB_PROCESS_ERROR));
+    }
 }

@@ -24,4 +24,17 @@ result = subprocess.run([probe, 'log_probe.stdout_record'], capture_output=True,
 assert result.returncode == 0, result
 assert result.stdout.replace(b'\r\n', b'\n').count(b'WARNING:probe:value 7\n') == 1, result
 assert b'value 7' not in result.stderr, result
-print('Standard stream handlers: output and isolated failure reporting verified.')
+# With color forced on, each level takes the color of the nearest standard
+# level at or below it; a styler replaces the color.
+result = subprocess.run([probe, 'log_probe.colored_record'], capture_output=True, timeout=20)
+assert result.returncode == 0, result
+expected = (b'\x1b[2mTRACE\x1b[0m|t\n'
+            b'\x1b[2mDEBUG\x1b[0m|d\n'
+            b'INFO|i\n'
+            b'\x1b[1;33mWARNING\x1b[0m|w\n'
+            b'\x1b[1;33mNOTICE\x1b[0m|n\n'
+            b'\x1b[1;31mERROR\x1b[0m|e\n'
+            b'\x1b[1;31mFATAL\x1b[0m|f\n'
+            b'ERROR|styled away\n')
+assert result.stderr.replace(b'\r\n', b'\n') == expected, result
+print('Standard stream handlers: output, color and isolated failure reporting verified.')

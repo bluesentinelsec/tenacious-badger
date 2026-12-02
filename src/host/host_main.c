@@ -3,13 +3,13 @@
  * scenes. The command line's choices are kept in one structure for the
  * call, which its option tables point into, so that nothing is left between
  * calls. */
-#define _CRT_SECURE_NO_WARNINGS /* getenv returns borrowed storage by design. */
 #include "badger/host.h"
 
 #include "host_commands.h"
 
 #include "badger/assert.h"
 #include "badger/cli.h"
+#include "badger/color.h"
 #include "badger/command.h"
 #include "badger/crash.h"
 #include "badger/fmt.h"
@@ -21,14 +21,6 @@
 
 #include <inttypes.h>
 #include <stdlib.h>
-
-/* --color's choices. */
-enum tb_host_color
-{
-    TB_HOST_COLOR_AUTO,
-    TB_HOST_COLOR_ALWAYS,
-    TB_HOST_COLOR_NEVER
-};
 
 /* The most --set options one command line may give. */
 #define TB_HOST_MOST_VALUES 64
@@ -427,14 +419,14 @@ static int tb_host_cli_start(const tb_command_program *commands, void *context)
     {
         cli->style.verbosity = 1;
     }
-    /* auto colors a terminal unless NO_COLOR says not to (no-color.org). */
-    cli->style.color = cli->color == TB_HOST_COLOR_ALWAYS ||
-                       (cli->color == TB_HOST_COLOR_AUTO && tb_process_output_is_terminal() &&
-                        getenv("NO_COLOR") == NULL);
+    /* --color, for every command and everything else the process writes,
+     * once the streams are where --log-file sends them (decision 0019). */
+    cli->style.color = (tb_color_when)cli->color;
+    tb_color_set_when(cli->style.color);
     return EXIT_SUCCESS;
 }
 
-/* --color's choices, in the order of tb_host_color. */
+/* --color's choices, in the order of tb_color_when. */
 static const char *const tb_host_color_choices[] = {"auto", "always", "never"};
 
 /* The commands every host has, then the program's own. */
@@ -522,8 +514,8 @@ int tb_host_main(const tb_host_program *program, int count, char **values)
          .choice = &cli->color,
          .choices = tb_host_color_choices,
          .choice_count = TB_CLI_COUNT_OF(tb_host_color_choices),
-         .help = "Color the output: auto (on a terminal, unless NO_COLOR is set), always, or "
-                 "never."},
+         .help = "Color the output: auto (each stream at a terminal, unless NO_COLOR is set or "
+                 "TERM is dumb; FORCE_COLOR forces it), always, or never."},
         {.long_name = "log-file",
          .name = "FILE",
          .text = &cli->program_log_file,
