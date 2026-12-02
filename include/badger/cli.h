@@ -25,7 +25,7 @@
  *     {.short_name = 'v', .long_name = "verbose", .flag = &verbose, .help = "Say more."},
  * };
  * static const tb_cli_command program = {
- *     .name = "burrow", .version = "0.1.0", .options = options,
+ *     .name = "tool", .version = "0.1.0", .options = options,
  *     .option_count = TB_CLI_COUNT_OF(options), .commands = commands,
  *     .command_count = TB_CLI_COUNT_OF(commands)};
  *
@@ -311,7 +311,7 @@ TB_API void tb_cli_write_help(const tb_cli_outcome *outcome, tb_fmt_sink *sink, 
 
 /**
  * @brief Write the usage line of the command an outcome is about:
- * "usage: burrow build [options] TARGET\n".
+ * "usage: tool build [options] TARGET\n".
  * @param outcome As for tb_cli_write_help().
  * @param sink Receives the text; required.
  * @param context Passed to `sink`.
@@ -335,8 +335,8 @@ TB_API bool tb_cli_is_help(const char *argument);
 /**
  * @brief Write what a parse that did not succeed calls for, to the standard
  * streams: the help or the version to standard output, or to standard error
- * the usage, the error and where to learn more: "usage: burrow build
- * [options] TARGET", "burrow build: error: ...", and "Run 'burrow build
+ * the usage, the error and where to learn more: "usage: tool build
+ * [options] TARGET", "tool build: error: ...", and "Run 'tool build
  * --help' for more.".
  * @param outcome A parse's outcome; required.
  * @return The status to exit with: `EXIT_SUCCESS` after help or the

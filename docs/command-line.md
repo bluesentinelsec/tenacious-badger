@@ -249,9 +249,9 @@ int main(int count, char **values)
 
 ## The engine's programs
 
-Burrow and the studio (`tb_host_main()`) declare their command lines with this module,
-and share some options by name, so a habit learned on one works on the
-other: `--renderer NAME`, `--frames COUNT`, `--set NAME=VALUE`, and
+The studio (`tb_host_main()`), `badger-data` and `badger-shaderc` declare
+their command lines with this module. The studio's options include
+`--renderer NAME`, `--frames COUNT`, `--set NAME=VALUE`, and
 `--log-file FILE`. The last sends standard output and standard error to the
 file for the chosen command ([logging](logging.md#writing-the-log-to-a-file)).
 Help, version information and parsing errors use the original streams. The
