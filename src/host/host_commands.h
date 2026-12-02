@@ -21,6 +21,11 @@ int tb_host_command_run(const tb_command_call *call);
  * otherwise. */
 int tb_host_command_test(const tb_command_call *call);
 
+/* `NAME doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]`: the documentation of
+ * the project in the current directory (badger/doc.h), as go doc shows Go's;
+ * docs/badger-doc.md specifies it. */
+int tb_host_command_doc(const tb_command_call *call);
+
 /* `NAME format [--check] [--diff]` and `NAME fmt`: the Ruby of the project
  * in the current directory formatted (badger/ruby_format.h), as
  * docs/badger-format.md specifies; 0 when every file is formatted, or was,

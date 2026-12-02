@@ -407,6 +407,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     host/host_run_test.c
     host/host_format_command_test.c
     host/host_test_command_test.c
+    host/host_doc_test.c
     host/host_rows_test.c
     host/host_shell_test.c
     jobs/deque_test.c

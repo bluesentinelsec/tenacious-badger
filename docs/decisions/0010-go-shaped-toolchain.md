@@ -6,6 +6,10 @@
 a project below (`src/`, `test/`, and a tool's `src/main.rb`) is 0011's: one
 `main.rb` at the root, `lib/`, `internal/`, and tests beside the code.
 
+**Superseded in part by [0014](0014-named-flags.md):** any flag may have a
+one-letter abbreviation, and a positional argument is allowed where it is
+unmistakable.
+
 **Decision:**
 - **`badger` is a toolchain in the shape of Go's**, drawing next on Rust's Cargo, then on the best of other languages' toolchains. Every command has the form `badger <command> <arguments>...`. Each command is a C API in the runtime first, so the command line and the studio's GUI are two front ends that cannot disagree.
 - **It is opinionated, as Go is.** For each kind of project, the layout, the entrypoint, where tests live, the formatting and the build are fixed. A project that breaks a convention gets an error with the fix, not an option.
@@ -34,7 +38,7 @@ a project below (`src/`, `test/`, and a tool's `src/main.rb`) is 0011's: one
   - the binary and directory name, in ASCII letters, digits and single hyphens, starting with a letter: `Weather-Report`, and `Weather-Report.exe` on Windows;
   - a lowercase reverse-DNS identifier for platform metadata, `io.github.<handle>.weather-report`;
   - a lowercase module path, `github.com/<handle>/weather-report`.
-- **Every argument is a named flag** (`badger new --name "Weather Report" --type tool --version 0.1.0`). There are no positional arguments, and no short forms except the global `-C`. Arguments for a program that `badger` runs follow `--args`, as in gdb: everything after it goes to the program word for word (`badger run --args input.txt "two words"`). `--` is not accepted, so there is one spelling.
+- **Every argument is a named flag** (`badger new --name "Weather Report" --type tool --version 0.1.0`). There are no positional arguments, and no short forms except the global `-C` (decision 0014 now allows a one-letter abbreviation for any flag). Arguments for a program that `badger` runs follow `--args`, as in gdb: everything after it goes to the program word for word (`badger run --args input.txt "two words"`). `--` is not accepted, so there is one spelling.
 - **`badger new` asks for every mandatory field**, each with a sane default chosen for software that ships, so Enter accepts it:
   - name, type, version, description, publisher and license;
   - the copyright, identifier, module path, directory and version control are derived, then shown for editing before anything is written.
