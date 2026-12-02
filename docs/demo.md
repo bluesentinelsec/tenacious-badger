@@ -617,8 +617,8 @@ frame.
 | `studio.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone from the rows, and one from the list, in a window on the null renderer; skipped without a display |
 | `studio.captures_a_card_the_same_each_time` | A card captured twice as the build captures it, the same bytes both times, and a later frame different; skipped without a display |
 | `studio.draws_*`, `studio.shows_*`, `studio.opens_audio_on_the_null_backend` | Each developer demo played by itself on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved; the inspector and audio from the home screen with fades that cut |
-| `studio.opengl_*`, `studio.samples_a_checkerboard_on_metal` | The `textured` demo's checkerboard read back on OpenGL, Vulkan and Metal; and the `shapes` demo paused while the device switches to another backend and back, or is lost and recovered |
-| `studio.cooked_shaders_*` | On macOS, the `shapes` demo paused while the device is recreated, lost, staged on a second device, or switched to OpenGL and back, drawn by the cooked shaders alone |
+| `studio.opengl_*`, `studio.samples_a_checkerboard_on_metal` | The `textured` demo's checkerboard read back on OpenGL, Vulkan and Metal; and the `sky` demo paused while the device switches to another backend and back, or is lost and recovered |
+| `studio.cooked_shaders_*` | On macOS, the `sky` demo paused while the device is recreated, lost, staged on a second device, or switched to OpenGL and back, drawn by the cooked shaders alone |
 | `studio.selftest_finds_the_runtime_and_the_content` | `badger selftest` |
 
 ## Known gaps
