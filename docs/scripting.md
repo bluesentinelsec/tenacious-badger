@@ -41,7 +41,7 @@ if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
 | `require("lib/ship")` | Runs the first `<root>/lib/ship.rb` of the roots, in their order, the first time, and returns true; after that, returns false. ".rb" may be written or left out. |
 | `require_relative("engine")` | The same, from the directory of the file that calls it, in its root. |
 | `print`, `puts`, `p` | Write one record each to the state's log, at INFO; with no log, nowhere. They return what Ruby's return. |
-| `Badger.log`, `Badger.warn`, `Badger.error` | Write their arguments, joined by spaces, at INFO, WARNING or ERROR. |
+| `Badger::Log` | The engine's loggers, by name: `Badger::Log.get("app.net").info("connected to #{host}")`. See [logging](logging.md#ruby). |
 
 Names are VFS names, under the rules below. A file that requires itself, through any chain of others, raises a LoadError
 that names every file of the cycle, and none of them counts as required. A
@@ -125,7 +125,8 @@ class Ship < Badger::Actor
   def update(dt)
     if self.speed > 100.0
       id = self.id
-      Badger.log("#{id} flies too fast")
+      log = Badger::Log.get("game.ships")
+      log.warning("#{id} flies too fast")
     end
   end
 

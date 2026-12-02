@@ -619,3 +619,11 @@ earlier `tb_log_create`, `tb_log_configure` and its category filter, and
 `tb_log_printf`; see [logging](logging.md). At a terminal, a level is
 colored through the console color policy. `tb_platform_utc_nanoseconds`
 reads the time of day.
+
+Ruby logs through the same loggers: `log = Badger::Log.get("app.net")`, then
+`log.info("connected to #{host}")`, `log.debug`, `log.warning`, `log.error`,
+and `log.log(:audit, "...")` for any level, with
+`Badger::Log.add_level(25, :audit)`; a logger's level and propagation, and
+standard error and standard output handlers with their levels and formats,
+are set from Ruby. A failure raises `Badger::Log::Error`. `Badger.log`,
+`Badger.warn` and `Badger.error` are gone: a script logs one way.

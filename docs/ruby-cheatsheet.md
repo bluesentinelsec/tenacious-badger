@@ -24,11 +24,49 @@ adds.
 
 ## `Badger`
 
-- `Badger.log(*objects)` → `nil`: writes their strings, joined by spaces, to the log at INFO
-- `Badger.warn(*objects)` → `nil`: the same, at WARNING
-- `Badger.error(*objects)` → `nil`: the same, at ERROR
-
 `Badger::Error` is what the engine raises for a failure of its own.
+
+## `Badger::Log`
+
+The engine's loggers, on Python's model ([logging](logging.md), decision
+0020): named with dots in a hierarchy, the root `""`. A level is a Symbol of
+a registered name, `:debug`, `:info`, `:warning`, `:error`, `:trace`,
+`:fatal` or one a program adds, or an Integer; `:notset` and `:off` are
+thresholds only. A message is one String, made with interpolation. Each
+failure raises `Badger::Log::Error`, a `Badger::Error`.
+
+- `Badger::Log.get(name)` → `Badger::Log`: the logger of a name, made with its ancestors if it is new; `""` is the root
+- `Badger::Log.add_level(level, name)` → the name: registers a level, an Integer from 1 to 999, with a Symbol: `Badger::Log.add_level(25, :audit)`
+- `log.debug(message)` → `nil`: writes the message at DEBUG, if the logger's level passes it
+- `log.info(message)` → `nil`: the same, at INFO
+- `log.warning(message)` → `nil`: the same, at WARNING
+- `log.error(message)` → `nil`: the same, at ERROR
+- `log.log(level, message)` → `nil`: the same, at any level: `log.log(:audit, "#{user} signed in")`
+- `log.name` → String: the whole name, `"root"` for the root
+- `log.level` → Symbol or Integer: the logger's own threshold; `:notset` when it takes its parent's
+- `log.level=(level)` → the level: sets the threshold
+- `log.effective_level` → Symbol or Integer: the threshold that applies, its own or its nearest ancestor's
+- `log.enabled?(level)` → `true` or `false`: whether a record of the level would pass
+- `log.propagates?` → `true` or `false`: whether its records go on to its parent's handlers
+- `log.propagate=(flag)` → the flag: turns that on or off
+- `log.add_handler(handler)` → the logger: attaches a `Badger::Log::Handler`; at most eight
+- `log.remove_handler(handler)` → the logger: detaches it
+- `log.clear_handlers` → the logger: detaches every handler
+- `log.handler_count` → Integer: the logger's own handlers
+
+## `Badger::Log::Handler`
+
+Where records go, with a level and a format of its own: fields in braces,
+`{time}`, `{level}`, `{name}`, `{message}`, `{file}`, `{line}` and
+`{thread}`.
+
+- `Badger::Log::Handler.stderr` → `Badger::Log::Handler`: writes to standard error, a line a record
+- `Badger::Log::Handler.stdout` → `Badger::Log::Handler`: writes to standard output
+- `handler.level` → Symbol or Integer: its threshold, `:notset` to pass all its logger passes
+- `handler.level=(level)` → the level: sets it
+- `handler.format` → String: its format, at first `"[{level}] [{name}] {message}"`
+- `handler.format=(format)` → the format: sets it
+- `handler.flush` → the handler: delivers what it holds
 
 ## `Badger::Actor`
 

@@ -95,6 +95,10 @@ tb_script_result tb_script_run(tb_script *script, const char *name, const char *
 /* Defines Badger::Actor in a new state. OK, or why not, recorded. */
 tb_script_result tb_script_actor_define(tb_script *script);
 
+/* Defines Badger::Log, the engine's loggers (script_log.c). OK, or why not,
+ * recorded. */
+tb_script_result tb_script_log_define(tb_script *script);
+
 /* Defines what the granted features define, and the hooks that make the
  * rest raise Badger::FeatureMissing (script_feature.c). OK, or why not,
  * recorded. */

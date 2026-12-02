@@ -259,10 +259,13 @@ TB_TEST(script, scripts_log_through_the_engine)
     script_stop(&fixture);
     (void)tb_log_shutdown();
 
-    /* With no log, what scripts print goes nowhere. */
+    /* With no log, what scripts print goes nowhere; Badger::Log's loggers
+     * are the engine's still, here with the root's handler taken away. */
+    TB_TEST_REQUIRE_UINT(tb_log_clear_handlers(tb_log_get("")), ==, TB_LOG_OK);
     script_fixture quiet = script_start(NULL, NULL);
     TB_TEST_EXPECT_UINT(tb_script_require(quiet.script, "logs"), ==, TB_SCRIPT_OK);
     script_stop(&quiet);
+    (void)tb_log_shutdown();
 }
 
 /* An allocator that counts what the state takes and can refuse. */

@@ -43,8 +43,8 @@
  * gems docs/scripting.md lists, and the module `Badger`. A script opens no
  * file, reaches no network, starts no process, and reads no clock except
  * through the engine: the runtime carries no gem that could. `Kernel#print`,
- * `puts` and `p` write to the state's log, as
- * `Badger.log` does.
+ * `puts` and `p` write to the state's log; `Badger::Log` reaches the
+ * engine's loggers by name (badger/log.h).
  *
  * **Actors.** A script class of `Badger::Actor` is what an actor's `script`
  * component names. It declares properties, which register in the data
@@ -59,7 +59,8 @@
  *   def ready
  *     id = self.id
  *     speed = self.speed
- *     Badger.log("#{id} is ready, at #{speed}")
+ *     log = Badger::Log.get("game")
+ *     log.info("#{id} is ready, at #{speed}")
  *   end
  *
  *   def update(dt)
@@ -249,7 +250,8 @@ typedef struct tb_script_config
     const char *const *roots;
     /** Roots in `roots`, at most #TB_SCRIPT_MOST_ROOTS. */
     size_t root_count;
-    /** Where `Badger.log` and `print` write, borrowed; NULL writes nowhere. */
+    /** Where `print`, `puts` and `p` write, and what the state reports, borrowed;
+     * NULL writes nowhere. */
     struct tb_log *log;
     /** Where the Ruby heap comes from; NULL for the engine's heap. */
     const tb_allocator *allocator;
