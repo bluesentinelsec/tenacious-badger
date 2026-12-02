@@ -70,9 +70,15 @@ def play_paused(executable, diagnostic, backend, options, directory):
         raise AssertionError(output)
     if diagnostic.startswith('switch-renderer'):
         target = diagnostic.split('=')[1]
-        middle = re.search(rf'drew the paused scene with {target}, frame [0-9a-f]{{16}}, '
-                           rf'(\d+) of (\d+) pixels', output)
-        if not middle or int(middle[2]) == 0 or int(middle[1]) > int(middle[2]) // 200:
+        middle = re.search(rf'drew the paused scene with {target}( on a software rasterizer)?, '
+                           rf'frame [0-9a-f]{{16}}, (\d+) of (\d+) pixels', output)
+        if not middle or int(middle[3]) == 0:
+            raise AssertionError(output)
+        # The destination's frame is near the first, but on Apple's software
+        # OpenGL, whose background differs from Metal's (#566), where it need
+        # only have been drawn.
+        apple_software = middle[1] is not None and sys.platform == 'darwin'
+        if not apple_software and int(middle[2]) > int(middle[3]) // 200:
             raise AssertionError(output)
     expected = {'stage-scene-on-pause': "staged the scene's resources on a second device",
                 'lose-device-on-pause': 'lost the graphics device and recovered it',

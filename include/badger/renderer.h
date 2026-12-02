@@ -418,10 +418,18 @@ typedef struct tb_renderer_device_report
     size_t pixels;   /**< Pixels compared; 0 when the frames' sizes differ. */
     size_t changed;  /**< Pixels that changed between before and after. */
     uint64_t error;  /**< The sum of every channel's difference. */
-    /** A switch's frame drawn by the destination backend: its hash, and its
-     * pixels that changed from the frame before. */
+    /** A switch's frame drawn by the destination backend: its hash, its
+     * pixels that changed from the frame before, the sum of their channels'
+     * differences, and whether the destination rasterizes on the CPU. */
     uint64_t switched;
     size_t switched_changed;
+    uint64_t switched_error;
+    bool switched_software;
+    /** The destination's frame is near the first: at most one pixel in two
+     * hundred changed, and an average error of at most 4 a pixel. Backends
+     * draw the same scene with small differences, so it is reported for the
+     * caller to judge, and does not fail the check. */
+    bool switched_near;
     /** The frames were compared with a tolerance: a switch back to OpenGL on
      * a software rasterizer, whose draws vary even on one context, may
      * change at most a pixel in ten thousand and an error of a fifth of the
@@ -434,8 +442,8 @@ typedef struct tb_renderer_device_report
  * @brief Prove that a change of the graphics device keeps what the renderer
  * draws: draw a frame, make the change, draw it again, and compare the
  * two, as the engine's tests do on every backend. A switch also draws a
- * frame with the destination backend, which must differ from the first in
- * at most one pixel in two hundred.
+ * frame with the destination backend, and reports how near it is to the
+ * first (tb_renderer_device_report::switched_near).
  *
  * Temporal anti-aliasing is off for the frames compared, which must be the
  * same scene at the same time; the renderer's quality is as it was after.

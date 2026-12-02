@@ -615,10 +615,11 @@ static void tb_host_check_paused(tb_host *host, const tb_host_frame *frame)
     }
     if (asked->change == TB_RENDERER_DEVICE_SWITCH)
     {
-        (void)tb_fmt_print("%s: drew the paused scene with %s, frame %016" PRIx64
-                           ", %zu of %zu pixels differ by over 4\n",
-                           name, asked->renderer, report.switched, report.switched_changed,
-                           report.pixels);
+        (void)tb_fmt_print(
+            "%s: drew the paused scene with %s%s, frame %016" PRIx64
+            ", %zu of %zu pixels differ by over 4, total channel error %" PRIu64 "\n",
+            name, asked->renderer, report.switched_software ? " on a software rasterizer" : "",
+            report.switched, report.switched_changed, report.pixels, report.switched_error);
     }
     (void)tb_fmt_print("%s: %s; paused frame %016" PRIx64 " -> %016" PRIx64 "\n", name,
                        tb_host_check_name(asked->change), report.before, report.after);

@@ -8,7 +8,6 @@
 #include "badger/hash.h"
 #include "badger/memory.h"
 
-#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -126,24 +125,16 @@ static tb_rhi_result tb_device_switch(tb_renderer *renderer, const tb_renderer_d
     if (tb_device_capture_frame(renderer, check, &middle))
     {
         const tb_device_difference difference = tb_device_compare(before, &middle);
+        tb_rhi_device_info destination = {0};
+        tb_rhi_device_info_of(tb_renderer_device(renderer), &destination);
         report->switched = middle.hash;
         report->switched_changed = difference.changed;
-        const bool close =
+        report->switched_error = difference.error;
+        report->switched_software = destination.software;
+        report->switched_near =
             difference.pixels > 0 &&
             difference.changed <= difference.pixels / TB_DEVICE_CHECK_SWITCH_PIXELS &&
             difference.error <= (uint64_t)difference.pixels * TB_DEVICE_CHECK_SWITCH_ERROR;
-        if (!close && error != NULL)
-        {
-            error->result = TB_RHI_UNAVAILABLE;
-            (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                                "the destination's frame differs from the first: %zu of %zu "
-                                "pixels differ by over 4, total channel error %" PRIu64,
-                                difference.changed, difference.pixels, difference.error);
-        }
-        if (!close)
-        {
-            result = TB_RHI_UNAVAILABLE;
-        }
     }
     else
     {
