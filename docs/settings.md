@@ -62,7 +62,7 @@ others of its kind, which set the runtime layer and refuse a value that does
 not fit, then calls `tb_settings_save_file()` when the player confirms.
 A menu built with [the GUI](gui.md#changes-held-until-applied) binds its
 widgets' variables to the settings deferred, so that they change only when
-the player applies them; [Burrow's](burrow.md#the-menus) does. A menu
+the player applies them; [the studio's](demo.md) does. A menu
 that shows a display change for a few seconds before keeping it saves only
 once the player keeps it, so a mode the display cannot show is never saved.
 
@@ -131,9 +131,11 @@ the user's configuration directory:
 
 | Platform | Path |
 | --- | --- |
-| Windows | `%APPDATA%\Burrow\settings.cfg` |
-| Linux and Steam Deck | `$XDG_CONFIG_HOME/Burrow/settings.cfg`, or `~/.config/Burrow/settings.cfg` |
-| macOS | `~/Library/Preferences/Burrow/settings.cfg` |
+| Windows | `%APPDATA%\badger\settings.cfg` |
+| Linux and Steam Deck | `$XDG_CONFIG_HOME/badger/settings.cfg`, or `~/.config/badger/settings.cfg` |
+| macOS | `~/Library/Preferences/badger/settings.cfg` |
+
+The paths are `badger`'s, the studio's; a game's directory is named after it.
 
 ## Restoring defaults
 
@@ -201,7 +203,7 @@ window falls back to borderless and says so.
 
 The `design_*` and `stretch_*` settings and the bar color are the app's
 [display policy](display.md), after Godot's `display/window/stretch/*`: an
-app gives them in its default file, as Burrow does, rather than a player in
+app gives them in its default file, as the studio does, rather than a player in
 an options menu. `display.aspect_ratio` is the player's own, which narrows
 the frame before the policy places the design in it.
 
@@ -308,7 +310,7 @@ which keeps them in a file of their own.
 
 | Setting | Type | Default | Honored by |
 | --- | --- | --- | --- |
-| `interface.scale` | number, 0.5 to 2 | `1.0` | Burrow menus |
+| `interface.scale` | number, 0.5 to 2 | `1.0` | the studio's screens |
 | `interface.font` | text | `""`, the game's own | the UI, to come |
 | `interface.hud_opacity` | number, 0 to 1 | `1.0` | the UI, to come |
 | `interface.crosshair` | boolean | `true` | the UI, to come |
@@ -325,7 +327,7 @@ the Steam Deck's, and a player can still make it larger or smaller.
 | `accessibility.subtitles` | `off`, `dialogue`, `captions` | `dialogue` | the UI, to come |
 | `accessibility.subtitle_size` | `small`, `medium`, `large`, `largest` | `medium` | the UI, to come |
 | `accessibility.subtitle_background` | number, 0 to 1 | `0.5` | the UI, to come |
-| `accessibility.text_size` | `standard`, `large`, `largest` | `standard` | Burrow menu text at 1?, 1.25?, or 1.5? |
+| `accessibility.text_size` | `standard`, `large`, `largest` | `standard` | the studio's screens' text at 1?, 1.25?, or 1.5? |
 | `accessibility.color_blind_mode` | `off`, `protanopia`, `deuteranopia`, `tritanopia` | `off` | the renderer, to come |
 | `accessibility.color_blind_strength` | number, 0 to 1 | `1.0` | the renderer, to come |
 | `accessibility.camera_shake` | number, 0 to 1 | `1.0` | the game, to come |
@@ -367,23 +369,20 @@ Not shown to players, and not saved in their file.
 | `developer.frame_count` | integer, 0 and up | `0`, run until asked to quit | [the game loop](game-loop.md) |
 | `developer.time_scale` | number, 0 to 16 | `1.0` | [the game loop](game-loop.md) |
 
-## Burrow
+## The studio
 
-Burrow loads its settings in layers at start: the engine's, then
-`src/burrow_defaults.cfg`, Burrow's default file, which the build embeds in
-the executable, then the player's file, then the command line.
+The studio (`tb_host_main()`) loads its settings in layers at start: the
+engine's and its own `demo` family, then its defaults, which its code
+carries, then the player's file, then the command line.
 
 | Command line | Does |
 | --- | --- |
-| `burrow settings` | Lists every setting, its value, and the layer it comes from |
-| `burrow` | Plays |
+| `badger` | Opens the studio |
 | `--set NAME=VALUE` | Gives a setting a value for this session; may be repeated |
 | `--renderer=NAME` | The same as `--set graphics.renderer=NAME`, given after every `--set` |
 | `--frames=COUNT` | The same as `--set developer.frame_count=COUNT`, given after every `--set`: stops after that many frames |
-| `--navigate=ACTIONS` | Gives the menus navigation actions, one a frame, as tests do, and writes each screen they show ([Burrow](burrow.md#testing)) |
-| `--reset-settings` | Sets the player's file aside and starts from the defaults |
+| `--navigate=ACTIONS` | Gives the host actions, one a frame, as tests do, and writes each screen and scene ([the studio](demo.md#testing)) |
 | `--settings-file FILE` | Uses another settings file in place of the player's |
-| `--mode developer` or `--mode release` | Takes a developer or a release build's defaults; each build defaults to its own |
 
 ## Threading
 

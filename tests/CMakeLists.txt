@@ -663,54 +663,6 @@ add_test(NAME source_checks.mruby_configuration_self_test
 add_test(NAME source_checks.mruby_parser_matches_its_grammar
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/generate_mruby_parser.py" --check)
 
-if(TARGET burrow)
-    add_test(NAME burrow.smoke COMMAND burrow check)
-    add_test(NAME burrow.fails_when_its_output_cannot_be_written
-        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/burrow_output_test.py"
-            "$<TARGET_FILE:burrow>")
-    set_tests_properties(burrow.smoke PROPERTIES PASS_REGULAR_EXPRESSION "2 \\+ 3 = 5")
-    add_test(NAME burrow.settings_load_in_layers_from_the_command_line
-        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/burrow_settings_test.py"
-            "$<TARGET_FILE:burrow>")
-    # Its command line: help, the version, and a wrong option, each with the
-    # status it must exit with, which a pass expression would not check.
-    function(tb_add_burrow_test name argument status expected)
-        add_test(NAME burrow.${name}
-            COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:burrow>"
-                "-DTB_ARGUMENT=${argument}" "-DTB_STATUS=${status}" "-DTB_EXPECTED=${expected}"
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
-    endfunction()
-    add_test(NAME burrow.writes_its_output_to_a_log_file
-        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/log_file_test.py"
-            "$<TARGET_FILE:burrow>" "2 + 3 = 5" check)
-    tb_add_burrow_test(help_is_written --help 0 "^usage: burrow \\[options\\]")
-    tb_add_burrow_test(the_version_is_written --version 0 "^burrow ${PROJECT_VERSION}")
-    tb_add_burrow_test(a_wrong_option_is_refused --nope 2
-        "burrow: error: unknown option '--nope'")
-    # The game's room, controls, HUD and menus, from the game's
-    # library; the menus from the layout files Burrow ships.
-    tb_add_tests(tb_burrow_tests
-        SOURCES burrow/burrow_controls_test.c burrow/burrow_hud_test.c
-            burrow/burrow_menu_test.c
-            burrow/burrow_menus_test.c burrow/burrow_room_test.c
-        LIBRARIES burrow_game)
-    target_compile_definitions(tb_burrow_tests PRIVATE
-        BURROW_TEST_CONTENT="${TB_BURROW_CONTENT}" BURROW_TEST_HOST_CONTENT="${TB_HOST_CONTENT}"
-        BURROW_TEST_SHADER_DIRECTORY="${PROJECT_BINARY_DIR}/bin")
-    # The game runs for a few frames, drawing the room in a window where
-    # there is a display, and skips where there is none.
-    add_test(NAME burrow.plays_a_number_of_frames
-        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/burrow_play_test.py"
-            "$<TARGET_FILE:burrow>")
-    set_tests_properties(burrow.plays_a_number_of_frames PROPERTIES SKIP_RETURN_CODE 77)
-    # Its menus, driven by navigation alone, in a window with the null
-    # renderer; skipped where there is no display.
-    add_test(NAME burrow.menus_are_driven_by_navigation
-        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/burrow_menus_test.py"
-            "$<TARGET_FILE:burrow>")
-    set_tests_properties(burrow.menus_are_driven_by_navigation PROPERTIES SKIP_RETURN_CODE 77)
-endif()
-
 if(TARGET badger_studio)
     # badger, the studio: the runtime's host with every demo. Its command
     # line (badger/command.h): the commands, the list, a demo not
@@ -784,14 +736,6 @@ if(TARGET badger_studio)
             "$<TARGET_FILE:badger_studio>")
     set_tests_properties(studio.the_host_plays_every_demo_and_returns PROPERTIES
         SKIP_RETURN_CODE 77)
-    # Burrow's game through the host: played, paused, resumed, returned
-    # from and played again; skipped where there is no display.
-    if(TARGET burrow_game)
-        add_test(NAME studio.burrow_plays_through_the_host
-            COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_burrow_test.py"
-                "$<TARGET_FILE:badger_studio>")
-        set_tests_properties(studio.burrow_plays_through_the_host PROPERTIES SKIP_RETURN_CODE 77)
-    endif()
     # A card captured as the build captures it, twice the same; skipped
     # where there is no display.
     add_test(NAME studio.captures_a_card_the_same_each_time
@@ -1074,7 +1018,7 @@ add_test(NAME platform_selection.an_unsupported_platform_stops_the_build
 
 if(TB_SANITIZER)
     # Compile engine sources into standalone test executables. The shipping
-    # shared library and burrow never acquire sanitizer dependencies. The
+    # shared library and badger never acquire sanitizer dependencies. The
     # build has one kind of sanitizer, address or thread (cmake/Sanitizers.cmake),
     # and the same executables are built for either.
     # Each of these is built from the engine's sources, mruby's instrumented

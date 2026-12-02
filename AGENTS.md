@@ -13,7 +13,6 @@ these sources disagree, this file wins, then `docs/`, then the code.
 | Runtime shared library | `badger` (`badger.dll`, `libbadger.so`, `libbadger.dylib`), which holds all shared logic |
 | Runtime static library | `badger_static`, with the same public C headers |
 | Host application | `badger` (`badger.exe`): the studio, which runs demos and tool plugins |
-| Showcase game | **Burrow** (`burrow`), the graybox first-person shooter |
 | Public symbol prefix | `tb_` for functions and types, `TB_` for macros and constants |
 | Ruby namespace | `Badger` |
 
@@ -29,7 +28,7 @@ The developer experience is **code-first**. Everything the studio does, code can
 
 Windows is the reference platform, where the D3D12 path and the vendor features (hardware ray tracing, path tracing, DLSS, FSR, XeSS, low-latency modes) are developed first. The deeper practice is software that scales cleanly to other platforms. Windows, macOS and Linux each implement every platform interface (see [Platform implementations](#platform-implementations)). Any other platform fails by default: its build stops, and its code reports "not implemented" (see [Unsupported platforms](#unsupported-platforms)). Adding a platform means implementing those interfaces, not rewriting the core.
 
-The runtime is general-purpose: it must support first-person and third-person 3D, isometric RTS and 2D games, and tools. **Burrow** is the first showcase game, and the studio's **demos** prove each subsystem. They keep the runtime honest: every feature must serve something playable or usable.
+The runtime is general-purpose: it must support first-person and third-person 3D, isometric RTS and 2D games, and tools. The studio and its **demos**, each of which proves a subsystem, keep the runtime honest: every feature must serve something playable or usable.
 
 ## Guiding Principles
 
@@ -230,7 +229,7 @@ Upscalers, frame generation and latency reducers are **plugins** behind engine i
 
 ### Modules
 
-The engine is a set of focused modules with explicit startup and shutdown order and declared dependencies, similar to Unreal's modules. Each module exposes a small C API and owns its resources. The modules build into the `badger` dynamic library and `badger_static` static library, exposing the same public C headers. The `badger` host application, its plugins, Burrow, the demos and the command-line tools are separate consumers of that API. All shared logic belongs behind public module APIs in the runtime, following the library-consumption model of SDL: an executable holds only what is particular to it.
+The engine is a set of focused modules with explicit startup and shutdown order and declared dependencies, similar to Unreal's modules. Each module exposes a small C API and owns its resources. The modules build into the `badger` dynamic library and `badger_static` static library, exposing the same public C headers. The `badger` host application, its plugins, the demos and the command-line tools are separate consumers of that API. All shared logic belongs behind public module APIs in the runtime, following the library-consumption model of SDL: an executable holds only what is particular to it.
 
 | Module | Responsibility |
 | --- | --- |
@@ -472,8 +471,9 @@ including startup, asset lookup, and engine library discovery.
 
 ### Professional metadata and release identity
 
-- Maintain three primary outputs: the game executable, the dynamic engine
-  library, and the static engine library with public headers. Establish this
+- Maintain three primary outputs: the `badger` executable (the studio, a GUI
+  and a command line), the dynamic engine library, and the static engine
+  library with public headers. Establish this
   consumption and distribution infrastructure before real engine development.
 - CMake FetchContent is the primary source-consumption path for the dynamic
   library. Embedded builds default to libraries only, with no application,
@@ -490,9 +490,9 @@ including startup, asset lookup, and engine library discovery.
   This is a personal project; do not include Amazon or other work-organization
   branding, attribution, templates, or boilerplate.
 - Use the actual project and application names for product metadata:
-  **Tenacious Badger**, engine **badger**, and showcase game **Burrow**. Use stable
+  **Tenacious Badger**, and engine and studio **badger**. Use stable
   application identifiers rooted in the personal identity, such as
-  `io.github.bluesentinelsec.burrow`, where the platform accepts that format.
+  `io.github.bluesentinelsec.badger`, where the platform accepts that format.
 - Populate applicable native metadata completely. Do not ship template values,
   placeholder publishers, missing icons, or generic executable descriptions.
 - Derive versions from the root `VERSION` file and matching semantic-version

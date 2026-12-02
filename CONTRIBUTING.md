@@ -9,7 +9,8 @@ work and shared history. Prefer squash merges into `main`. Commit messages
 should explain the problem and resulting behavior. Link each pull request to its
 issue with a closing keyword (`Closes #12`) so the two stay in sync.
 
-Keep reusable behavior in the `badger` library, and keep `burrow` thin. List
+Keep reusable behavior in the `badger` library, and keep the `badger`
+executable thin: it holds only its `main` and its list of demos. List
 translation units explicitly in component CMake files; build inputs are never
 found by globbing. Formatting and the source checks find C sources and headers
 by themselves in `benchmarks`, `cmake`, `include`, `src`, and `tests`.

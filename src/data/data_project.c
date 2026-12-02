@@ -382,11 +382,11 @@ static const tb_data_field_info tb_data_project_fields[] = {
     {.name = "id",
      .kind = TB_DATA_KIND_STRING,
      .requirement = TB_DATA_REQUIRED,
-     .doc = "A reverse-DNS name, unique to it: io.github.bluesentinelsec.burrow."},
+     .doc = "A reverse-DNS name, unique to it: io.github.bluesentinelsec.weather-report."},
     {.name = "module",
      .kind = TB_DATA_KIND_STRING,
      .doc = "Its module path, for sharing and fetching, all lowercase: "
-            "github.com/bluesentinelsec/burrow."},
+            "github.com/bluesentinelsec/weather-report."},
     {.name = "homepage", .kind = TB_DATA_KIND_STRING, .doc = "Its web page, beginning https://."},
     {.name = "icon",
      .kind = TB_DATA_KIND_RESOURCE,

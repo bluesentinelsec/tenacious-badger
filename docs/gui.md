@@ -1512,15 +1512,15 @@ thread that renders. GUIs are independent of one another.
 
 Two programs show the GUI at work, one of each of its uses:
 
-- **A game's menus, from layout files.** [Burrow's](burrow.md#the-menus)
-  main, pause, and options menus are JSON files, read through a VFS and
+- **A program's screens, from layout files.** [The studio's](demo.md)
+  home, pause, and options screens are JSON files, read through a VFS and
   loaded again as they are saved, their buttons connected to commands by
   name, and their options bound to the engine's settings by variables
   that hold their changes until applied, with Apply, Revert, Defaults, and
   a message dialog when Back would lose changes. They are laid out at
-  1920 by 1080 units in the viewport of Burrow's display policy, drawn in
-  the game theme with a theme file over it, and walked by the keyboard and
-  a gamepad's actions alone.
+  1920 by 1080 units in the viewport of the studio's display policy, drawn
+  in the game theme with a theme file over it, and walked by the keyboard
+  and a gamepad's actions alone.
 - **A tool, from code.** The studio's [`gui_fonts`](demo.md#the-gui-demo)
   demo is a font browser written in C as a Tkinter tool is written: a
   paned window of a tree view and a pane of an entry, a canvas widget, and

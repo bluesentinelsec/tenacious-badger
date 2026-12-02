@@ -531,7 +531,7 @@ end
 ```
 
 - **One vocabulary.** The manifest's keys match the flags' names, so what a user types, what the summary shows and what the file holds use the same words.
-- **Version 1 files migrate.** Today's manifest calls the type `kind`; version 2 renames it `type`, and Burrow's `game` becomes `app`.
+- **Version 1 files migrate.** Today's manifest calls the type `kind`; version 2 renames it `type`, and a `game` becomes an `app`.
 - **`dependencies` is written empty now**, so that `badger get` and `badger install` have their place in every manifest from the start.
 
 ---

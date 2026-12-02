@@ -31,3 +31,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0013](0013-one-form-formatter.md) | The Ruby formatter writes one form: it rewrites what it can and reports what it cannot |
 | [0014](0014-named-flags.md) | Every argument is a named flag, and any flag may have a one-letter abbreviation (0010's short-form rule superseded) |
 | [0015](0015-windows-coverage-on-demand.md) | Windows coverage runs when asked, not on every change |
+| [0016](0016-retire-burrow.md) | Burrow is retired: `badger` and the runtime are the project's outputs |

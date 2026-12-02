@@ -182,8 +182,8 @@ process ends with `tb_platform_abort`:
 ```
 render: the built-in shaders could not be loaded (file not found)
     #0 tb_fatal (badger.dll+0x112d0) src\core\fatal.c:116
-    #1 start_renderer (burrow.exe+0x2f1c) renderer.c:212
-    #2 main (burrow.exe+0x1108) main.c:40
+    #1 start_renderer (game.exe+0x2f1c) renderer.c:212
+    #2 main (game.exe+0x1108) main.c:40
 ```
 
 `tb_fatal_set_handler` replaces that, for an application that wants the
@@ -220,7 +220,8 @@ which takes no lock of the C library's.
 Public declaration: `include/badger/crash.h`. After `tb_crash_catch`, a crash
 that the system raises is reported as a fatal error is: to the fatal handler,
 or to stderr as a line that says what happened and where, then the stack of
-the code that crashed. Then the process ends. Burrow calls it first thing.
+the code that crashed. Then the process ends. `badger` calls it first thing,
+in `tb_host_main()`.
 
 ```
 crash: access violation writing 0x0000000000000000, at 0x00007ff7070b7d39
@@ -249,11 +250,12 @@ thread that crashed holding it skips, reporting its stack without names.
 - **`abort()` and the C library.** A handler of `SIGABRT` belongs to one copy
   of the C library. The engine's DLL is built with MSVC's static runtime, so
   a program's `abort()` reaches the program's own copy, and the program also
-  calls `signal(SIGABRT, tb_crash_report_abort)`, as Burrow does.
+  calls `signal(SIGABRT, tb_crash_report_abort)` when it calls `abort()`
+  itself.
 - **Crash dumps.** After `tb_crash_write_dumps`, a crash on Windows also
   writes a minidump (`MiniDumpWriteDump`, from DbgHelp, loaded at run time)
   to the directory given, or to the system's temporary one, named after the
-  program and the process (`burrow-1234.dmp`). The report's first line ends
+  program and the process (`badger-1234.dmp`). The report's first line ends
   with `; dump: ` and the path. A thread cannot reliably dump itself, so a
   thread that `tb_crash_write_dumps` starts waits to write it, and the
   crashed thread hands it the exception and waits up to a minute. Only the
@@ -262,7 +264,7 @@ thread that crashed holding it skips, reporting its stack without names.
   kilobytes, which Visual Studio and WinDbg open beside the program's
   symbols. On Linux and macOS the function returns false: the system writes
   a core file where its settings allow (`ulimit -c`, and on Linux
-  `/proc/sys/kernel/core_pattern`). Burrow asks for dumps.
+  `/proc/sys/kernel/core_pattern`). `badger` asks for dumps.
 - **Not done:** a stack for each block of the checking memory functions,
   left optional by the issue that asked for crash reports.
 
@@ -694,7 +696,7 @@ On Windows the C runtime gives `main` its arguments in the ANSI code page,
 so a name outside it arrives as question marks; this is the way around that.
 `CommandLineToArgvW` splits quotes and backslashes as the C runtime does in
 all but rare cases. A program passes the result to `tb_cli_parse()`
-([command lines](command-line.md)), as Burrow does.
+([command lines](command-line.md)), as `tb_host_main()` does.
 
 ### Output to a file
 

@@ -615,7 +615,6 @@ frame.
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
 | `studio.lists_its_demos`, `studio.help_is_written`, `studio.a_demo_not_registered_is_refused`, `studio.a_card_needs_a_demo`, `studio.writes_its_output_to_a_log_file` | The command line |
 | `studio.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone from the rows, and one from the list, in a window on the null renderer; skipped without a display |
-| `studio.burrow_plays_through_the_host` | Burrow, from its library, played, paused, its options opened, resumed, returned home and played again; the mouse let go at each pause; skipped without a display |
 | `studio.captures_a_card_the_same_each_time` | A card captured twice as the build captures it, the same bytes both times, and a later frame different; skipped without a display |
 | `studio.draws_*`, `studio.shows_*`, `studio.opens_audio_on_the_null_backend` | Each developer demo played by itself on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved; the inspector and audio from the home screen with fades that cut |
 | `studio.opengl_*`, `studio.samples_a_checkerboard_on_metal` | The `textured` demo's checkerboard read back on OpenGL, Vulkan and Metal; and the `shapes` demo paused while the device switches to another backend and back, or is lost and recovered |
@@ -629,8 +628,5 @@ frame.
   every card.
 - The options' Controls tab has no rebinding yet; the host takes it once the
   game loop's input is integrated.
-- Burrow in the studio has no rebinding of its controls (#446), and reads
-  neither Burrow's settings nor its bindings file
-  ([Burrow in the studio](burrow.md#burrow-in-the-studio)).
 - `badger`'s subcommands (`badger new`, `badger run`, `badger test`) wait
   for the author's design of the project manager.
