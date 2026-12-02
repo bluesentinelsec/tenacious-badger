@@ -396,6 +396,7 @@ int tb_tool_run_package(const tb_tool_package_options *options)
     TB_ASSERT(options->arguments != NULL || options->argument_count == 0);
     tb_tool_session session = {0};
     tb_tool_begin(&session, options->console, options->color);
+    TB_ASSERT(session.console != NULL);
     const tb_script_console *console = session.console;
     struct tb_vfs *vfs = tb_vfs_create(NULL);
     tb_script *script = NULL;
