@@ -132,8 +132,10 @@ a change keeps what the renderer draws: it draws a frame through the caller's
 function, makes the change (recreate, switch to a backend and back, stage the
 scene on a second device, or lose the device and recover it), draws the frame
 again, and compares the two with temporal anti-aliasing off. A switch also
-draws the frame on the destination, which may differ from the first in at most
-one pixel in 200. Hardware requires an exact return image. Apple's software
+draws the frame on the destination and reports how near it is to the first;
+the play tests hold it to one pixel in 200, except on Apple's software OpenGL,
+whose background differs from Metal's (#566). Hardware requires an exact
+return image. Apple's software
 OpenGL renderer varies even on repeat draws of a frozen scene; after a switch
 back to it, the comparison permits at most one pixel in 10,000 to differ by
 over four levels and a mean absolute channel difference of 0.05 on the 0–255
