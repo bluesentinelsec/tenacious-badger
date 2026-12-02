@@ -20,6 +20,8 @@ badger -C tools init --directory weather   # init is new; -C runs it in tools/
 badger run --args Seattle       # run the tool project here, main(args) given ["Seattle"]
 badger -C tools/weather run     # run one elsewhere
 badger test                     # run the tool project's tests
+badger build                    # ship it as one native program, in out/dist
+badger build --data archive --obfuscate   # its data beside it, obfuscated
 badger test --run Greeting      # only those whose names hold "Greeting"
 badger test --json              # the report as JSON, for a program
 badger doc                      # the project's documentation, as go doc shows Go's
@@ -37,6 +39,7 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | `selftest` | Checks that this badger is whole, without a window: its runtime library loads, and its home, pause and options screens build from its content. An export runs it to prove that it starts and carries its files ([releasing](releasing.md)). |
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
 | `run [--args ARGUMENTS...]` | Runs the tool project in the current directory: [badger run](#badger-run). |
+| `build`, `package`, `dist` | Ships the tool project in the current directory as one native program: [badger build](#badger-build). `package` and `dist` are the same command. |
 | `test [--run TEXT] [--json]` | Runs the tests of the tool project in the current directory: [badger test](#badger-test). |
 | `doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
 | `format [--check \| -c] [--diff \| -d]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |
@@ -206,6 +209,29 @@ as `go test` and `cargo test` run theirs. It is the front end of
 - **It exits 0** when every test passes, and when there are none; and 1
   otherwise.
 
+## badger build
+
+`badger build`, or `badger package` or `badger dist`, ships the tool project
+in the current directory as one native program for the machine it runs on,
+as [docs/badger-build.md](badger-build.md) specifies ([decision
+0022](decisions/0022-badger-build.md)). It is the front end of
+`tb_build_run()` (`badger/build.h`):
+
+- **It checks first:** the target, the manifest, the key flags, `main.rb`,
+  every file's syntax, and the C compiler and CMake it needs, each a
+  diagnostic that says what to fix or install.
+- **The program carries** the bytecode of `main.rb`, `lib/` and `internal/`,
+  never a test, and the files of `data/`, compiled in (`--data embed`, the
+  default) or in `<binary>.bpk` beside it (`--data archive`); and the
+  runtime with only the declared features, built once and cached.
+- **`--obfuscate`** obfuscates the data with a key compiled in hidden, from
+  `--key-file`, `--password`, `--password-file`, `BADGER_PACKAGE_PASSWORD`
+  or `--random-key`. The manifest's `"build"` holds the defaults the flags
+  override.
+- **It writes** `out/dist/<binary>-<version>-<os>-<arch>/` with the
+  program, LICENSE, NOTICES and README.md, its `.zip` or `.tar.gz`, the
+  archive's `.sha256`, and the dist manifest for `badger get`.
+
 ## badger format
 
 `badger format`, or `badger fmt`, formats the Ruby of the project in the
@@ -358,6 +384,7 @@ application adds its own through `tb_host_program::commands`.
 | `--help` wins wherever it is given; errors end with where to learn more | GNU, [clig.dev](https://clig.dev) |
 | `badger -C DIR` | Go, git and Cargo |
 | `run`, its exit code badger's | `go run .`, `cargo run` |
+| `build`, one self-contained program | `go build`, `cargo build --release`, PyInstaller |
 | `test`, tests beside the code, `--run` and `--json` | `go test`, `go test -run`, `go test -json` |
 | `doc`, a symbol in go doc's forms, unexported, all, source | `go doc`, with `ri`'s `#` |
 | `new` makes `0.1.0`, `--vcs git` by default but none inside a repository, `init` | Cargo |
