@@ -1173,7 +1173,12 @@ static bool tb_cli_is_terminator(const tb_cli_parser *parser, const char *argume
     {
         length = tb_str_length(name);
     }
-    return tb_cli_find(parser, name, length, '\0', &found) && found.option->rest != NULL;
+    if (!tb_cli_find(parser, name, length, '\0', &found))
+    {
+        return false;
+    }
+    TB_ASSERT(found.option != NULL);
+    return found.option->rest != NULL;
 }
 
 /* Whether a whole argument asks for help of the commands chosen so far:
