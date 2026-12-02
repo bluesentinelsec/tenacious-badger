@@ -43,8 +43,9 @@ The engine's loggers, on Python's model ([logging](logging.md), decision
 0020): named with dots in a hierarchy, the root `""`. A level is a Symbol of
 a registered name, `:debug`, `:info`, `:warning`, `:error`, `:trace`,
 `:fatal` or one a program adds, or an Integer; `:notset` and `:off` are
-thresholds only. A message is one String, made with interpolation. Each
-failure raises `Badger::Log::Error`, a `Badger::Error`.
+thresholds only. A message is one String, made with interpolation. An
+invalid argument raises `Badger::Log::Error`, a `Badger::Error`; a handler
+that fails to write raises nothing, and is reported and counted instead.
 
 - `Badger::Log.get(name)` → `Badger::Log`: the logger of a name, made with its ancestors if it is new; `""` is the root
 - `Badger::Log.add_level(level, name)` → the name: registers a level, an Integer from 1 to 999, with a Symbol: `Badger::Log.add_level(25, :audit)`
@@ -77,7 +78,8 @@ Where records go, with a level and a format of its own: fields in braces,
 - `handler.level=(level)` → the level: sets it
 - `handler.format` → String: its format, at first `"[{level}] [{name}] {message}"`
 - `handler.format=(format)` → the format: sets it
-- `handler.flush` → the handler: delivers what it holds
+- `handler.flush` → the handler: delivers what it holds; a failure is counted, not raised
+- `handler.failures` → Integer: how many times it has failed to write a record or to flush
 
 ## `Badger::Actor`
 

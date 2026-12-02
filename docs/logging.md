@@ -152,11 +152,33 @@ What a call returns:
 | `TB_LOG_OK` | every handler that took the record accepted it |
 | `TB_LOG_FILTERED` | the level is below the logger's; nothing was formatted |
 | `TB_LOG_INVALID` | a level out of range, or a message that is not UTF-8 or holds a NUL |
-| `TB_LOG_IO` | a handler failed to write; every other handler still ran |
+| `TB_LOG_IO` | a handler failed to write; every other handler still ran, and the failure was counted and reported |
 | `TB_LOG_REENTRANT` | it was called from a handler, a styler or a conversion |
 
 Most callers ignore the result: a failed log record is not a reason for the
 program to fail.
+
+### When a handler fails
+
+A handler that cannot write, such as a file on a full or vanished disk,
+never stops logging, as in Python, where `logging.raiseExceptions` is off
+and `Handler.handleError` reports the failure and carries on
+([decision 0020](decisions/0020-python-style-logging.md#addendum-2026-12-02-a-failing-handler-is-reported-and-logging-carries-on)):
+
+- the record still goes to every other handler, and the call returns
+  `TB_LOG_IO`, which the caller may ignore;
+- the handler is tried again with the next record, and works again as soon
+  as its destination does;
+- each failure to write or to flush is counted, and
+  `tb_log_handler_failures()` says how many there have been;
+- the first is said on standard error, written straight to the stream and
+  never through a logger, so it cannot recurse; after it, one line at most
+  every 10 seconds for each handler, so a dead disk does not flood the
+  console:
+
+```
+log: a handler failed to write a record of "app.net" (failures so far: 1); logging carries on, and says this at most once every 10 seconds for each handler
+```
 
 ## Threads
 
@@ -203,10 +225,13 @@ log.add_handler(errors)
 
 A level is a Symbol of a registered name in lower case (`:info`, `:audit`)
 or an Integer. Each record carries the Ruby file and line that logged it. A
-failure raises `Badger::Log::Error`, a `Badger::Error`: a malformed name, a
-level that is not registered, a format with an unknown field, a message that
-is not UTF-8, and a handler that fails to write. A record below its
-logger's level is no failure, and returns `nil` as any other does.
+invalid argument raises `Badger::Log::Error`, a `Badger::Error`: a malformed
+name, a level that is not registered, a format with an unknown field, a
+message that is not UTF-8. A handler that fails to write or flush raises
+nothing: the engine reports and counts it, as [When a handler
+fails](#when-a-handler-fails) says, and `handler.failures` tells how many
+there have been. A record below its logger's level is no failure either;
+each returns `nil`.
 
 Ruby makes standard error and standard output handlers. It makes no handler
 that calls Ruby, because a record may be written from any thread, and a

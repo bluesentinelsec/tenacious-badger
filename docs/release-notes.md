@@ -620,12 +620,18 @@ earlier `tb_log_create`, `tb_log_configure` and its category filter, and
 colored through the console color policy. `tb_platform_utc_nanoseconds`
 reads the time of day.
 
+When a handler fails to write or flush, logging continues to deliver records
+to the other handlers. The first failure is reported on standard error, with
+further reports limited to one per handler every 10 seconds.
+`tb_log_handler_failures()` in C and `handler.failures` in Ruby return the
+number of failed writes and flushes.
+
 Ruby logs through the same loggers: `log = Badger::Log.get("app.net")`, then
 `log.info("connected to #{host}")`, `log.debug`, `log.warning`, `log.error`,
 and `log.log(:audit, "...")` for any level, with
 `Badger::Log.add_level(25, :audit)`; a logger's level and propagation, and
 standard error and standard output handlers with their levels and formats,
-are set from Ruby. A failure raises `Badger::Log::Error`. `Badger.log`,
+are set from Ruby. An invalid argument raises `Badger::Log::Error`. `Badger.log`,
 `Badger.warn` and `Badger.error` are gone: a script logs one way.
 
 `badger build`, also `badger package` and `badger dist`, ships a tool

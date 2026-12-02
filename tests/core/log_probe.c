@@ -38,6 +38,37 @@ static void plain_level(void *context, tb_log_level level, const char **before, 
     *before = "";
     *after = "";
 }
+/* A handler that keeps failing is said on standard error once, however
+ * often it fails within the interval, and every failure is counted. */
+static bool fail_to_write(void *context, const tb_log_record *record, const char *text,
+                          size_t length)
+{
+    (void)context;
+    (void)record;
+    (void)text;
+    (void)length;
+    return false;
+}
+static bool fail_to_flush(void *context)
+{
+    (void)context;
+    return false;
+}
+TB_TEST(log_probe, failures_are_reported_once)
+{
+    tb_log *const log = tb_log_get("disk");
+    tb_log_handler *const handler = tb_log_handler_create(fail_to_write, fail_to_flush, NULL);
+    TB_TEST_REQUIRE_UINT(tb_log_set_propagate(log, false), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
+    for (int index = 0; index < 1000; index++)
+    {
+        TB_TEST_REQUIRE_UINT(tb_log_info(log, "record %d", index), ==, TB_LOG_IO);
+    }
+    TB_TEST_REQUIRE_UINT(tb_log_handler_flush(handler), ==, TB_LOG_IO);
+    TB_TEST_REQUIRE_UINT(tb_log_handler_failures(handler), ==, 1001);
+    tb_log_handler_release(handler);
+    TB_TEST_REQUIRE_UINT(tb_log_shutdown(), ==, TB_LOG_IO);
+}
 TB_TEST(log_probe, colored_record)
 {
     tb_log *const root = tb_log_get("");

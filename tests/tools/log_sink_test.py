@@ -37,4 +37,13 @@ expected = (b'\x1b[2mTRACE\x1b[0m|t\n'
             b'\x1b[1;31mFATAL\x1b[0m|f\n'
             b'ERROR|styled away\n')
 assert result.stderr.replace(b'\r\n', b'\n') == expected, result
-print('Standard stream handlers: output, color and isolated failure reporting verified.')
+# A handler that keeps failing is reported once on standard error, with no
+# record of its own logged about it, however many records it fails.
+result = subprocess.run([probe, 'log_probe.failures_are_reported_once'], capture_output=True,
+                        timeout=20)
+assert result.returncode == 0, result
+expected = (b'log: a handler failed to write a record of "disk" (failures so far: 1); logging '
+            b'carries on, and says this at most once every 10 seconds for each handler\n')
+assert result.stderr.replace(b'\r\n', b'\n') == expected, result
+print('Standard stream handlers: output, color, failure reports and isolated failure reporting '
+      'verified.')

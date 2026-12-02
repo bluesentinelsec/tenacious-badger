@@ -556,13 +556,18 @@ TB_TEST(core_log, a_failing_handler_is_reported_and_the_rest_still_run)
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, handler), ==, TB_LOG_OK);
     capture_on(root, &working, "{message}");
     broken.fail_write = true;
+    TB_TEST_EXPECT_UINT(tb_log_handler_failures(handler), ==, 0);
     TB_TEST_EXPECT_UINT(tb_log_error(root, "first"), ==, TB_LOG_IO);
+    TB_TEST_EXPECT_UINT(tb_log_info(root, "again"), ==, TB_LOG_IO);
+    TB_TEST_EXPECT_UINT(tb_log_handler_failures(handler), ==, 2);
     broken.fail_write = false;
     TB_TEST_EXPECT_UINT(tb_log_error(root, "second"), ==, TB_LOG_OK);
-    TB_TEST_EXPECT_STRING(working.bytes, ==, "first\nsecond\n");
+    TB_TEST_EXPECT_STRING(working.bytes, ==, "first\nagain\nsecond\n");
     TB_TEST_EXPECT_STRING(broken.bytes, ==, "[ERROR] [root] second\n");
+    TB_TEST_EXPECT_UINT(tb_log_handler_failures(handler), ==, 2);
     broken.fail_flush = true;
     TB_TEST_EXPECT_UINT(tb_log_handler_flush(handler), ==, TB_LOG_IO);
+    TB_TEST_EXPECT_UINT(tb_log_handler_failures(handler), ==, 3);
     tb_log_handler_release(handler);
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_IO);
 }
