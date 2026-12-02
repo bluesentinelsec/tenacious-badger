@@ -447,28 +447,41 @@ static bool tb_project_existing_ancestor(const char *path, char *buffer, size_t 
     }
 }
 
-static const char *tb_project_default_vcs(tb_project_plan *plan)
+/* What the default version control does about a repository, and why. */
+static tb_project_repository tb_project_default_repository(tb_project_plan *plan)
 {
     const tb_vcs_backend *const git = tb_vcs_find(plan->vcs, "git");
     char destination[TB_PROJECT_PATH_CAPACITY] = {0};
     char existing[TB_PROJECT_PATH_CAPACITY] = {0};
 
-    if (git == NULL || !git->available(git->context) ||
-        !tb_project_destination(plan, destination, sizeof(destination)))
+    if (git == NULL || !git->available(git->context))
     {
-        return tb_project_keep(plan, TB_PROJECT_FIELD_VCS, "none");
+        return TB_PROJECT_REPOSITORY_UNAVAILABLE;
+    }
+    if (!tb_project_destination(plan, destination, sizeof(destination)))
+    {
+        /* Not a path: writing refuses it, and makes nothing. */
+        return TB_PROJECT_REPOSITORY_NONE;
     }
     if (tb_project_look(plan, destination).repository == git)
     {
-        return tb_project_keep(plan, TB_PROJECT_FIELD_VCS, "git");
+        return TB_PROJECT_REPOSITORY_REUSED;
     }
     /* Inside a repository already, as Cargo does, the project makes none. */
     if (tb_project_existing_ancestor(destination, existing, sizeof(existing)) &&
         git->inside_repository(git->context, existing))
     {
-        return tb_project_keep(plan, TB_PROJECT_FIELD_VCS, "none");
+        return TB_PROJECT_REPOSITORY_INSIDE;
     }
-    return tb_project_keep(plan, TB_PROJECT_FIELD_VCS, "git");
+    return TB_PROJECT_REPOSITORY_MADE;
+}
+
+static const char *tb_project_default_vcs(tb_project_plan *plan)
+{
+    const tb_project_repository repository = tb_project_default_repository(plan);
+    const bool git =
+        repository == TB_PROJECT_REPOSITORY_MADE || repository == TB_PROJECT_REPOSITORY_REUSED;
+    return tb_project_keep(plan, TB_PROJECT_FIELD_VCS, git ? "git" : "none");
 }
 
 bool tb_project_plan_makes_repository(tb_project_plan *plan)
@@ -476,6 +489,41 @@ bool tb_project_plan_makes_repository(tb_project_plan *plan)
     TB_ASSERT(plan != NULL);
     return !tb_str_equal(tb_project_plan_get(plan, TB_PROJECT_FIELD_VCS), "none") &&
            !tb_project_plan_reuses_repository(plan);
+}
+
+tb_project_repository tb_project_plan_repository(tb_project_plan *plan, char *message,
+                                                 size_t capacity)
+{
+    TB_ASSERT(plan != NULL && message != NULL && capacity > 0);
+    message[0] = '\0';
+    if (tb_project_plan_given(plan, TB_PROJECT_FIELD_VCS))
+    {
+        if (tb_project_plan_makes_repository(plan))
+        {
+            return TB_PROJECT_REPOSITORY_MADE;
+        }
+        if (tb_project_plan_reuses_repository(plan))
+        {
+            return TB_PROJECT_REPOSITORY_REUSED;
+        }
+        return TB_PROJECT_REPOSITORY_NONE;
+    }
+    const tb_project_repository repository = tb_project_default_repository(plan);
+    if (repository == TB_PROJECT_REPOSITORY_UNAVAILABLE)
+    {
+        const tb_vcs_backend *const git = tb_vcs_find(plan->vcs, "git");
+        const char *const hint = git != NULL && git->install_hint != NULL ? git->install_hint : "";
+        (void)tb_fmt_buffer(message, capacity,
+                            "git was not found, so the project has no repository. Once git is "
+                            "installed, run `git init` in the project. %s",
+                            hint);
+    }
+    else if (repository == TB_PROJECT_REPOSITORY_INSIDE)
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "No git repository is made: the project is inside one already.");
+    }
+    return repository;
 }
 
 /* -------------------------------------------------------------------------
@@ -997,7 +1045,19 @@ static char *tb_project_punctuation_test_rb(tb_project_plan *plan)
 static char *tb_project_ignore(tb_project_plan *plan)
 {
     (void)plan;
-    return tb_str_dup(NULL, ".badger/\nout/\n");
+    return tb_str_dup(NULL, "# badger's own, at the project's root: its working files, and the\n"
+                            "# builds and packages it writes.\n"
+                            "/.badger/\n"
+                            "/out/\n"
+                            "\n"
+                            "# What operating systems leave in a folder.\n"
+                            ".DS_Store\n"
+                            "Thumbs.db\n"
+                            "\n"
+                            "# Editors' swap and backup files.\n"
+                            "*.swp\n"
+                            "*.swo\n"
+                            "*~\n");
 }
 
 static char *tb_project_readme(tb_project_plan *plan)
@@ -1254,6 +1314,26 @@ static void tb_project_remove_tree(const char *path)
     (void)tb_fs_remove(view);
 }
 
+/* Removes the backend's own directory from `root`, as a failed repository
+ * may leave it half made. */
+static void tb_project_remove_repository(const tb_vcs_backend *backend, const char *root)
+{
+    char metadata[TB_PROJECT_PATH_CAPACITY] = {0};
+    size_t needed = 0;
+
+    if (backend->metadata_directory == NULL)
+    {
+        return;
+    }
+    if (tb_path_join(
+            tb_fs_native_style(), (tb_path_view){root, tb_str_length(root)},
+            (tb_path_view){backend->metadata_directory, tb_str_length(backend->metadata_directory)},
+            metadata, sizeof(metadata), &needed) == TB_PATH_OK)
+    {
+        tb_project_remove_tree(metadata);
+    }
+}
+
 /* Writes every file of the plan under `root`. */
 static bool tb_project_write_files(tb_project_plan *plan, const char *root)
 {
@@ -1331,6 +1411,7 @@ tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *messa
     char parent[TB_PROJECT_PATH_CAPACITY] = {0};
     char temporary[TB_PROJECT_PATH_CAPACITY] = {0};
     size_t needed = 0;
+    bool unversioned = false;
     tb_project_write_result result = TB_PROJECT_WRITE_FAILED;
 
     TB_ASSERT(plan != NULL && message != NULL && capacity > 0);
@@ -1372,7 +1453,10 @@ tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *messa
     if (make_repository && backend != NULL &&
         !backend->create_repository(backend->context, temporary, message, capacity))
     {
-        goto cleanup;
+        /* The project stands without its repository, and keeps nothing a
+         * failed one left behind. */
+        tb_project_remove_repository(backend, temporary);
+        unversioned = true;
     }
     const bool moved =
         exists ? tb_project_move_entries(temporary, destination)
@@ -1384,7 +1468,7 @@ tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *messa
                             tb_project_plan_get(plan, TB_PROJECT_FIELD_DIRECTORY));
         goto cleanup;
     }
-    result = TB_PROJECT_WRITE_OK;
+    result = unversioned ? TB_PROJECT_WRITE_UNVERSIONED : TB_PROJECT_WRITE_OK;
 cleanup:
     tb_project_remove_tree(temporary);
     return result;

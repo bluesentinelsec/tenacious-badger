@@ -250,6 +250,7 @@ set(TB_TEST_CASE_SOURCES
     ${TB_SHADER_REFLECTION_SOURCE}
     render/canvas_slice_test.c
     render/canvas_test.c
+    render/device_check_test.c
     render/light_test.c
     render/material_test.c
     render/quality_test.c
