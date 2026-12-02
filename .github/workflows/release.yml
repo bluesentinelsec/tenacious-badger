@@ -28,9 +28,15 @@ jobs:
     needs: version
     uses: ./.github/workflows/sanitizers.yml
 
+  # The macOS jobs that pull requests leave out (decision 0021) still gate a
+  # release, and its Debug job builds the macOS Debug SDK the release ships.
+  macos-extended:
+    needs: version
+    uses: ./.github/workflows/macos-extended.yml
+
   publish:
     name: Publish verified desktop exports
-    needs: [ci, sanitizers]
+    needs: [ci, sanitizers, macos-extended]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:

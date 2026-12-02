@@ -289,19 +289,26 @@ presets are local convenience settings and do not select the CI generator.
 The CI workflows run on pushes to `main`, pull requests, manual dispatch, and
 release validation:
 
-- [CI](../.github/workflows/ci.yml): Debug and Release on Windows/MSVC,
-  macOS/AppleClang, and Linux with both GCC and Clang; C formatting is checked
-  separately with the runner's preinstalled clang-format 22, and so is
-  [use of the foundation layer](#the-foundation-check). Release jobs also
+- [CI](../.github/workflows/ci.yml): Debug and Release on Windows/MSVC and
+  Linux with both GCC and Clang, and Release on macOS/AppleClang; C formatting
+  is checked separately with the runner's preinstalled clang-format 22, and so
+  is [use of the foundation layer](#the-foundation-check). Release jobs also
   package, extract, and launch each native desktop export. One job builds the
   engine with the [default platform adapter](platforms.md#unsupported-platforms),
-  and four run [static analysis](#static-analysis) with the analyzer of each
-  compiler. Three measure [coverage](testing.md#coverage), one on each
-  platform, and fail when the tests run less than 80% of the lines of any
-  source of the engine.
-- [Sanitizers](../.github/workflows/sanitizers.yml): standalone Debug sanitizer tests
-  on the same four toolchains, including the platform adapter's tests, and the
-  same tests under ThreadSanitizer on Linux with GCC and Clang and on macOS.
+  and three run [static analysis](#static-analysis) with the analyzers of MSVC,
+  GCC and Clang. One measures [coverage](testing.md#coverage) on Linux, and
+  fails when the tests run less than 80% of the lines of any source of the
+  engine.
+- [Sanitizers](../.github/workflows/sanitizers.yml): standalone Debug sanitizer
+  tests on Windows/MSVC and Linux with GCC and Clang, including the platform
+  adapter's tests, and the same tests under ThreadSanitizer on Linux with GCC
+  and Clang.
+- [macOS extended](../.github/workflows/macos-extended.yml), only when asked
+  and in every release ([decision 0021](decisions/0021-macos-extended-on-demand.md)):
+  macOS Debug, static analysis, coverage, and the sanitizers, with AppleClang.
+  [Windows coverage](../.github/workflows/windows-coverage.yml) also runs only
+  when asked ([decision 0015](decisions/0015-windows-coverage-on-demand.md)).
+  [What CI runs](testing.md#what-ci-runs) shows how to start them.
 
 OS labels are explicitly pinned to `windows-2025-vs2026`, `macos-26`, and
 `ubuntu-26.04`, the current stable hosted images checked on November 12, 2026.

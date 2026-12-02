@@ -1,0 +1,160 @@
+name: macOS extended
+
+# Most macOS jobs run only when asked, not on every change (decision 0021):
+# GitHub's macOS runners are scarce, and jobs queued on them on every pull
+# request were cancelled unrun after an hour or two (#489). CI keeps
+# `macOS / AppleClang / Release`, which runs the full suite, the SDK, the
+# consumers and the export, and macOS is tested locally over SSH. These are
+# the rest: Debug, static analysis, coverage and the sanitizers. Start them
+# from the Actions tab, or with
+# `gh workflow run macos-extended.yml --ref <branch>`, before a release or
+# after macOS platform work. A release runs them through workflow_call.
+#
+# Each job is ci.yml's or sanitizers.yml's macOS job, with its name, its
+# steps and its limit. A matrix there cannot be narrowed to these entries
+# without its include entries coming back as jobs of their own, so the steps
+# are repeated here: a change to those jobs' steps belongs in both files.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS / AppleClang / Debug
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      CC: clang
+      CMAKE_GENERATOR: Unix Makefiles
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Debug
+      # Make, given --parallel with no count, starts every job it can at
+      # once, which runs a macOS runner out of processes (posix_spawn fails).
+      - name: Build
+        run: cmake --build build/ci --config Debug --parallel "$(getconf _NPROCESSORS_ONLN)"
+      - name: Test shared library, consumer, and native adapter
+        run: ctest --test-dir build/ci -C Debug --output-on-failure --no-tests=error --timeout 300
+      - name: Install the dynamic/static SDK and public headers
+        run: cmake --install build/ci --config Debug --prefix stage/sdk
+      - name: Invoke the installed shared library from Python ctypes
+        run: python3 tests/ffi/ctypes_smoke.py --prefix stage/sdk
+      - name: Exercise foundation APIs through independent installed-SDK utilities
+        run: python3 tools/verify_foundation.py --prefix stage/sdk --configuration Debug
+      - name: Configure an independent static-library consumer
+        run: cmake -S tests/consumers/static -B build/static-consumer -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/stage/sdk"
+      - name: Build the independent static-library consumer
+        run: cmake --build build/static-consumer --config Debug --parallel "$(getconf _NPROCESSORS_ONLN)"
+      - name: Run the independent static-library consumer
+        run: ctest --test-dir build/static-consumer -C Debug --output-on-failure --no-tests=error
+      - name: Configure a FetchContent shared-library consumer without downloads
+        run: cmake -S tests/consumers/fetch -B build/fetch-consumer -DCMAKE_BUILD_TYPE=Debug "-DTB_SOURCE_ROOT=${{ github.workspace }}"
+      - name: Build the FetchContent consumer
+        run: cmake --build build/fetch-consumer --config Debug --parallel "$(getconf _NPROCESSORS_ONLN)"
+      - name: Run the FetchContent consumer
+        run: ctest --test-dir build/fetch-consumer -C Debug --output-on-failure --no-tests=error
+      - name: Package and externally invoke the dynamic/static SDK
+        run: python3 tools/package_sdk.py --build build/ci --prefix stage/sdk --configuration Debug --output dist
+      # A release publishes the macOS Debug SDK from this artifact, under the
+      # name ci.yml's build jobs give theirs.
+      - name: Save verified desktop export
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos-clang-Debug
+          path: dist/*
+          if-no-files-found: error
+
+  analysis:
+    name: Static analysis / macOS / AppleClang
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      CC: clang
+      CMAKE_GENERATOR: Unix Makefiles
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the analyzer driver against arguments with known answers
+        run: python3 tools/analyze_with_clang.py --self-test
+      # Clang's analysis is the tb_analyze target, which compiles nothing.
+      - name: Configure the engine alone, with the compiler's static analyzer
+        run: >
+          cmake -S . -B build/analyze -DCMAKE_BUILD_TYPE=Debug
+          -DTB_ENABLE_STATIC_ANALYSIS=ON -DTB_BUILD_TESTS=OFF -DTB_BUILD_BENCHMARKS=OFF
+          -DTB_WINDOWS_SELF_SIGN=OFF
+      - name: Analyze every source of the engine
+        run: cmake --build build/analyze --config Debug --parallel --target tb_analyze
+
+  coverage:
+    name: Coverage / macOS / AppleClang
+    runs-on: macos-26
+    # A job's limit is about three times its usual time: enough for a runner
+    # several times slower than usual, while a hang still ends the job.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the coverage check against reports with known answers
+        run: python3 tools/check_coverage.py --self-test
+      # It embeds every font of the pack, an opt-in, so that the tests check
+      # every embedded font.
+      - name: Build with the compiler's coverage instrumentation
+        run: >
+          cmake -S . -B build/coverage -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=clang -DTB_ENABLE_COVERAGE=ON
+          -DTB_BUILD_BENCHMARKS=OFF -DTB_EMBED_FONTS=all
+      - run: cmake --build build/coverage --parallel
+      - name: Run every test
+        run: ctest --test-dir build/coverage --output-on-failure --timeout 120 --no-tests=error
+      - name: Require 80 percent of the lines of every engine source to be run
+        run: python3 tools/check_coverage.py build/coverage --gcov "xcrun llvm-cov gcov"
+
+  sanitizer:
+    name: ${{ matrix.os }} / ${{ matrix.compiler }}
+    runs-on: ${{ matrix.os }}
+    # A job's limit is about three times its usual time (the longer, TSan,
+    # takes 10 minutes): enough for a runner several times slower than usual,
+    # while a hang still ends the job.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            compiler: AppleClang ASan + UBSan
+            option: TB_ENABLE_SANITIZERS
+          # ThreadSanitizer cannot share an executable with AddressSanitizer,
+          # so it has a job of its own.
+          - os: macos-26
+            compiler: AppleClang TSan
+            option: TB_ENABLE_THREAD_SANITIZER
+    env:
+      CC: clang
+      CMAKE_GENERATOR: Unix Makefiles
+      ASAN_OPTIONS: halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+      TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure standalone Debug sanitizer tests
+        run: cmake -S . -B build/sanitizer -DCMAKE_BUILD_TYPE=Debug -D${{ matrix.option }}=ON
+      # Make, given --parallel with no count, starts every job it can at
+      # once, which runs a macOS runner out of processes. One job a core.
+      - name: Build
+        run: cmake --build build/sanitizer --config Debug --parallel "$(getconf _NPROCESSORS_ONLN)"
+      # Under a sanitizer, and above all under ThreadSanitizer on macOS, every
+      # test process is slow to start, so the tests run side by side on every
+      # core of the runner. A test that outlives the limit fails by name, rather
+      # than the job running out of time with no test to blame.
+      - name: Test
+        run: ctest --test-dir build/sanitizer -C Debug --output-on-failure --no-tests=error --parallel --timeout 300

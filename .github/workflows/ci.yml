@@ -50,6 +50,12 @@ jobs:
             os: ubuntu-26.04
             compiler: Clang
             cc: clang
+        # macOS Debug runs only when asked, in macos-extended.yml (decision
+        # 0021): macOS runners are scarce, and Release runs the full suite and
+        # everything else this job checks. Its steps are repeated there.
+        exclude:
+          - toolchain: macos-clang
+            build_type: Debug
     env:
       CC: ${{ matrix.cc }}
       CMAKE_GENERATOR: ${{ matrix.os == 'windows-2025-vs2026' && 'Visual Studio 18 2026' || 'Unix Makefiles' }}
@@ -168,17 +174,14 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # macOS is analyzed only when asked, in macos-extended.yml (decision
+      # 0021), since macOS runners are scarce.
       matrix:
         include:
           - platform: Windows
             os: windows-2025-vs2026
             compiler: MSVC
             cc: cl
-          - platform: macOS
-            os: macos-26
-            compiler: AppleClang
-            cc: clang
-            target: tb_analyze
           - platform: Linux
             os: ubuntu-26.04
             compiler: GCC
@@ -328,6 +331,8 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # macOS coverage runs only when asked, in macos-extended.yml, and
+      # Windows coverage in windows-coverage.yml (decisions 0021 and 0015).
       matrix:
         include:
           - platform: Linux
@@ -335,11 +340,6 @@ jobs:
             compiler: GCC
             cc: gcc
             gcov: gcov
-          - platform: macOS
-            os: macos-26
-            compiler: AppleClang
-            cc: clang
-            gcov: xcrun llvm-cov gcov
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
