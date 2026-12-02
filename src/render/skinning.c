@@ -263,8 +263,8 @@ static void tb_renderer_skinning_log(const tb_renderer *renderer)
         return;
     }
     tb_renderer_skinning_info(renderer, &info);
-    (void)tb_log_printf(renderer->log, TB_LOG_INFO, "renderer", "skinning on the %s: %s",
-                        tb_skinning_path_name(info.path), info.reason);
+    (void)tb_log_info(renderer->log, "skinning on the %s: %s", tb_skinning_path_name(info.path),
+                      info.reason);
 }
 
 /* The skinning pipeline, or why the GPU cannot skin. */

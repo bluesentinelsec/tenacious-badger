@@ -36,6 +36,22 @@ uint64_t tb_platform_clock_nanoseconds(void)
     return now;
 }
 
+int64_t tb_platform_utc_nanoseconds(void)
+{
+    /* CLOCK_REALTIME is the time of day, already in nanoseconds since 1970.
+     * The function returns zero when it fails. */
+    const uint64_t now = clock_gettime_nsec_np(CLOCK_REALTIME);
+
+    /* coverage-off: the clock exists on every macOS the engine supports */
+    if (now == 0)
+    {
+        tb_fatal_message("platform.time: tb_platform_utc_nanoseconds on macos: "
+                         "clock_gettime_nsec_np failed\n");
+    }
+    /* coverage-on */
+    return (int64_t)now;
+}
+
 void tb_platform_sleep(uint64_t nanoseconds)
 {
     uint64_t start = 0;

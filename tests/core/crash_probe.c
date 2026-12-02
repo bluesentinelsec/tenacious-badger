@@ -92,24 +92,29 @@ TB_TEST(crash_probe, a_crash_on_another_thread_is_reported)
     (void)tb_fmt_print("after-crash\n");
 }
 
-static bool crash_in_the_sink(void *context, const tb_log_record *record)
+static bool crash_in_the_sink(void *context, const tb_log_record *record, const char *text,
+                              size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     (void)context;
     (void)record;
     write_through_null();
     return true;
 }
 
-/* A log writes to its sink holding the log's lock: the report must not
- * need it, nor anything else the crashed thread holds. */
+/* A log writes to its handlers holding the logging lock: the report must
+ * not need it, nor anything else the crashed thread holds. */
 TB_TEST(crash_probe, a_crash_holding_the_engines_lock_is_reported)
 {
-    tb_log *const log = tb_log_create();
-    const tb_log_config config = {TB_LOG_INFO, NULL, crash_in_the_sink, NULL, NULL};
+    tb_log *const log = tb_log_get("probe");
+    tb_log_handler *const handler = tb_log_handler_create(crash_in_the_sink, NULL, NULL);
 
-    TB_TEST_REQUIRE_UINT(tb_log_configure(log, &config), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_clear_handlers(tb_log_get("")), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
+    tb_log_handler_release(handler);
     begin();
-    (void)tb_log_printf(log, TB_LOG_INFO, "probe", "crash now");
+    (void)tb_log_info(log, "crash now");
     (void)tb_fmt_print("after-crash\n");
 }
 

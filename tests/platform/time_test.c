@@ -76,6 +76,19 @@ static bool interval_agrees(const interval *measured)
     return measured->engine >= shortest && measured->engine <= longest;
 }
 
+/* The time of day is the C library's, to within the time between readings. */
+TB_TEST(platform_time, the_time_of_day_is_the_c_librarys)
+{
+    const int64_t before = (int64_t)c_library_nanoseconds();
+    const int64_t now = tb_platform_utc_nanoseconds();
+    const int64_t after = (int64_t)c_library_nanoseconds();
+    /* Clocks of different resolutions round differently: a millisecond of slack. */
+    const int64_t slack = INT64_C(1000000);
+
+    TB_TEST_EXPECT_INT(now, >=, before - slack);
+    TB_TEST_EXPECT_INT(now, <=, after + slack);
+}
+
 TB_TEST(platform_time, readings_never_go_backward)
 {
     uint64_t previous = tb_platform_clock_nanoseconds();

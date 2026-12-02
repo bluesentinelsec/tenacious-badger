@@ -590,9 +590,8 @@ tb_rhi_result tb_gl_submit(void *state, void *const *lists, size_t count, uint64
             {
                 if (d->log)
                 {
-                    (void)tb_log_printf(d->log, TB_LOG_ERROR, "rhi",
-                                        "OpenGL command %u returned 0x%x", (unsigned)cmd->operation,
-                                        status);
+                    (void)tb_log_error(d->log, "OpenGL command %u returned 0x%x",
+                                       (unsigned)cmd->operation, status);
                 }
                 d->lost = true;
             }

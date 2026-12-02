@@ -295,6 +295,7 @@ function(tb_add_tests target)
         MAIN "${CMAKE_CURRENT_SOURCE_DIR}/support/engine_main.c"
         ${ARGN})
     target_sources(${target} PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/support/engine_log.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/support/engine_memory.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/support/spirv_check.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/support/test_allocator.c")

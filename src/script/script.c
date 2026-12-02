@@ -36,8 +36,6 @@
 #define TB_SCRIPT_BLOCK_HEADER 16
 /* The suffix of a script's file. */
 #define TB_SCRIPT_SUFFIX ".rb"
-/* The category of everything a script logs. */
-#define TB_SCRIPT_LOG_CATEGORY "script"
 
 /* ---------------------------------------------------------------------------
  * Memory.
@@ -921,8 +919,7 @@ static void tb_script_log(tb_script *script, tb_log_level level, mrb_value text)
     {
         return;
     }
-    (void)tb_log_write(script->log, level, TB_SCRIPT_LOG_CATEGORY, RSTRING_PTR(text),
-                       (size_t)RSTRING_LEN(text));
+    (void)tb_log_write(script->log, level, NULL, 0, RSTRING_PTR(text), (size_t)RSTRING_LEN(text));
 }
 
 /* Joins the arguments' strings, as print does. */

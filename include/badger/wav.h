@@ -7,7 +7,7 @@
  * tb_wav_error error = {0};
  * if (tb_wav_load_file(vfs, "sounds/jump.wav", NULL, &jump, &error) != TB_WAV_OK)
  * {
- *     tb_log_error("audio", "%s", error.message);  // "sounds/jump.wav: fmt  chunk at byte 12: ..."
+ *     tb_log_error(log, "%s", error.message);  // "sounds/jump.wav: fmt  chunk at byte 12: ..."
  * }
  * @endcode
  *

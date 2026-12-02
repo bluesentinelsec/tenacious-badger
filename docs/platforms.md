@@ -41,6 +41,23 @@ library's clock says, within a tenth. On Windows the conversion is also
 checked against 128-bit arithmetic, at the frequencies counters have had and
 at random ones.
 
+### The time of day
+
+`tb_platform_utc_nanoseconds(void)` reads the time of day, in nanoseconds
+since 1970 began in UTC, without leap seconds, as POSIX time counts. It is
+the clock to say when something happened, as a log record's `{time}` does
+([logging](logging.md)). It follows the system's date and time, so it jumps,
+even backward, when they are set; to measure a length of time, use the
+monotonic clock.
+
+| Platform | Native clock |
+| --- | --- |
+| Windows | `GetSystemTimePreciseAsFileTime`, in 100-nanosecond ticks from 1601 |
+| Linux / Steam Deck | `clock_gettime(CLOCK_REALTIME)` |
+| macOS | `clock_gettime_nsec_np(CLOCK_REALTIME)` |
+
+Its test checks it against the C library's `timespec_get` on every platform.
+
 ### Sleeping and pacing
 
 Two functions make a thread wait for time to pass, and they differ in what

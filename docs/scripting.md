@@ -29,7 +29,7 @@ if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
     if (tb_script_require(script, "main") != TB_SCRIPT_OK)
     {
         const tb_script_error *error = tb_script_last_error(script);
-        tb_log_printf(log, TB_LOG_ERROR, "script", "%s:%d: %s (%s)", error->file,
+        tb_log_error(log, "%s:%d: %s (%s)", error->file,
                       (int)error->line, error->message, error->class_name);
     }
     tb_script_destroy(script);
@@ -40,7 +40,7 @@ if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
 | --- | --- |
 | `require("lib/ship")` | Runs the first `<root>/lib/ship.rb` of the roots, in their order, the first time, and returns true; after that, returns false. ".rb" may be written or left out. |
 | `require_relative("engine")` | The same, from the directory of the file that calls it, in its root. |
-| `print`, `puts`, `p` | Write one record each to the state's log, at INFO, under the category "script"; with no log, nowhere. They return what Ruby's return. |
+| `print`, `puts`, `p` | Write one record each to the state's log, at INFO; with no log, nowhere. They return what Ruby's return. |
 | `Badger.log`, `Badger.warn`, `Badger.error` | Write their arguments, joined by spaces, at INFO, WARNING or ERROR. |
 
 Names are VFS names, under the rules below. A file that requires itself, through any chain of others, raises a LoadError

@@ -9,6 +9,7 @@
 #include "badger/memory.h"
 #include "badger/skinning.h"
 #include "badger/window.h"
+#include "engine_test.h"
 
 #include "tb_test.h"
 
@@ -23,11 +24,10 @@ typedef struct screen
     tb_log *log; /* where the renderer's messages go; NULL for nowhere */
 } screen;
 
-/* A window and a renderer on the null backend, its messages logged as
- * `config` says (NULL for none), or a skipped case where there is no
- * windowing. The log is made once there is, so that a skipped case leaks
- * nothing. */
-static void open_screen_logged(screen *opened, const tb_log_config *config)
+/* A window and a renderer on the null backend, its messages given to
+ * `write` (NULL for none), or a skipped case where there is no windowing.
+ * The log is made once there is, so that a skipped case leaks nothing. */
+static void open_screen_logged(screen *opened, tb_log_handler_write *write, void *context)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
@@ -43,10 +43,9 @@ static void open_screen_logged(screen *opened, const tb_log_config *config)
                              .title = "skinning", .width = 160, .height = 120, .fixed_size = true},
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
-    if (config != NULL)
+    if (write != NULL)
     {
-        opened->log = tb_log_create();
-        TB_TEST_REQUIRE_UINT(tb_log_configure(opened->log, config), ==, TB_LOG_OK);
+        opened->log = tb_engine_test_log("test.skinning", write, context);
     }
     options.window = opened->window;
     options.log = opened->log;
@@ -56,7 +55,7 @@ static void open_screen_logged(screen *opened, const tb_log_config *config)
 
 static void open_screen(screen *opened)
 {
-    open_screen_logged(opened, NULL);
+    open_screen_logged(opened, NULL, NULL);
 }
 
 static void close_screen(screen *opened)
@@ -64,7 +63,7 @@ static void close_screen(screen *opened)
     tb_renderer_destroy(opened->renderer);
     tb_window_destroy(opened->window);
     tb_window_system_close(opened->system);
-    (void)tb_log_destroy(opened->log);
+    (void)tb_log_shutdown();
 }
 
 /* A strip of `rows` quads up +Y, each row bound to joint 0 below y = 1 and
@@ -216,8 +215,11 @@ typedef struct skinning_messages
     char last[128];
 } skinning_messages;
 
-static bool keep_skinning_message(void *context, const tb_log_record *record)
+static bool keep_skinning_message(void *context, const tb_log_record *record, const char *text,
+                                  size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     static const char prefix[] = "skinning on the ";
     skinning_messages *const messages = context;
     const size_t prefix_length = sizeof(prefix) - 1u;
@@ -253,7 +255,6 @@ TB_TEST(skinning_frame, the_cpu_path_is_reported_logged_and_forced)
 {
     screen opened = {0};
     skinning_messages messages = {0};
-    const tb_log_config config = {TB_LOG_INFO, "renderer", keep_skinning_message, NULL, &messages};
     tb_skinned_mesh *strip = NULL;
     tb_material *material = NULL;
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
@@ -261,7 +262,7 @@ TB_TEST(skinning_frame, the_cpu_path_is_reported_logged_and_forced)
     const tb_mat4 joints[2] = {tb_mat4_identity(),
                                tb_mat4_rotation(tb_quat_from_axis_angle((tb_vec3){0, 0, 1}, 0.5f))};
 
-    open_screen_logged(&opened, &config);
+    open_screen_logged(&opened, keep_skinning_message, &messages);
     TB_TEST_EXPECT_UINT(messages.count, ==, 1);
     TB_TEST_EXPECT_STRING(messages.last, ==, "skinning on the GPU: a compute pass");
     tb_renderer_skinning_info(opened.renderer, &info);

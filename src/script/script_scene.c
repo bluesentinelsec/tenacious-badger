@@ -12,9 +12,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* The category of what the behavior logs. */
-#define TB_SCRIPT_SCENE_LOG_CATEGORY "script"
-
 /* Logs the state's last error, and what it was doing for which actor. */
 static void tb_script_scene_report(tb_script *script, const char *doing, const char *actor)
 {
@@ -23,9 +20,9 @@ static void tb_script_scene_report(tb_script *script, const char *doing, const c
         return;
     }
     const tb_script_error *error = &script->error;
-    (void)tb_log_printf(script->log, TB_LOG_ERROR, TB_SCRIPT_SCENE_LOG_CATEGORY,
-                        "%s:%d: %s (%s), in %s of actor %s\n%s", error->file, (int)error->line,
-                        error->message, error->class_name, doing, actor, error->backtrace);
+    (void)tb_log_error(script->log, "%s:%d: %s (%s), in %s of actor %s\n%s", error->file,
+                       (int)error->line, error->message, error->class_name, doing, actor,
+                       error->backtrace);
 }
 
 static bool tb_script_scene_attach(void *context, tb_scene *scene, tb_actor actor,

@@ -223,8 +223,7 @@ static VkBool32 TB_VK_CALL tb_vk_message(VkFlags severity, VkFlags types,
     const vk_device *const device = user;
     if (device->log != NULL && data != NULL && data->pMessage != NULL)
     {
-        (void)tb_log_printf(device->log, tb_vk_level(severity), "rhi", "vulkan: %s",
-                            data->pMessage);
+        (void)tb_log_log(device->log, tb_vk_level(severity), "vulkan: %s", data->pMessage);
     }
     return VK_FALSE;
 }
@@ -277,9 +276,8 @@ static tb_rhi_result tb_vk_create_instance(vk_device *device, bool validation, t
     tb_free(extensions);
     if (validation && !layer && device->log != NULL)
     {
-        (void)tb_log_printf(device->log, TB_LOG_INFO, "rhi",
-                            "vulkan: validation was asked for, but %s is not installed",
-                            tb_vk_validation_layer);
+        (void)tb_log_info(device->log, "vulkan: validation was asked for, but %s is not installed",
+                          tb_vk_validation_layer);
     }
     const char *const layers[] = {tb_vk_validation_layer};
     VkApplicationInfo application = {0};
@@ -500,8 +498,7 @@ static tb_rhi_result tb_vk_choose(vk_device *device, tb_rhi_adapter_preference p
                                 candidate->properties.deviceName, lacks);
             if (device->log != NULL)
             {
-                (void)tb_log_printf(device->log, TB_LOG_INFO, "rhi", "vulkan: passed over %s",
-                                    lacking);
+                (void)tb_log_info(device->log, "vulkan: passed over %s", lacking);
             }
             continue;
         }

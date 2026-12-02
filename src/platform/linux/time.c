@@ -37,6 +37,21 @@ uint64_t tb_platform_clock_nanoseconds(void)
     return (uint64_t)now.tv_sec * TB_LINUX_NANOSECONDS_PER_SECOND + (uint64_t)now.tv_nsec;
 }
 
+int64_t tb_platform_utc_nanoseconds(void)
+{
+    struct timespec now = {0};
+
+    /* CLOCK_REALTIME is the time of day, which an administrator may set. */
+    /* coverage-off: the real-time clock exists on every Linux the engine supports */
+    if (clock_gettime(CLOCK_REALTIME, &now) != 0)
+    {
+        tb_fatal_message(
+            "platform.time: tb_platform_utc_nanoseconds on linux: clock_gettime failed\n");
+    }
+    /* coverage-on */
+    return (int64_t)now.tv_sec * (int64_t)TB_LINUX_NANOSECONDS_PER_SECOND + (int64_t)now.tv_nsec;
+}
+
 void tb_platform_sleep(uint64_t nanoseconds)
 {
     struct timespec deadline = {0};

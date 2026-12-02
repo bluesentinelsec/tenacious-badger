@@ -105,8 +105,8 @@ void tb_d3d12_drain_messages(tb_d3d12_device *device)
                 ID3D12InfoQueue_GetMessage(device->info_queue, at, &storage.message, &size)) &&
             device->log != NULL)
         {
-            (void)tb_log_printf(device->log, tb_d3d12_level(storage.message.Severity), "rhi",
-                                "d3d12: %s", storage.message.pDescription);
+            (void)tb_log_log(device->log, tb_d3d12_level(storage.message.Severity), "d3d12: %s",
+                             storage.message.pDescription);
         }
     }
     ID3D12InfoQueue_ClearStoredMessages(device->info_queue);

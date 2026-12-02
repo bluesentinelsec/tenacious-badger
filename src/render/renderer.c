@@ -290,12 +290,12 @@ static void tb_renderer_report_profile(const tb_renderer *renderer)
     {
         return;
     }
-    (void)tb_log_printf(renderer->log, TB_LOG_INFO, "renderer",
-                        "low profile, as %s: render scale at most %.2f, %s temporal "
-                        "anti-aliasing, %u lights at most, %s reflections",
-                        capabilities->reason, (double)capabilities->max_render_scale,
-                        capabilities->temporal_aa ? "with" : "no", capabilities->max_lights,
-                        capabilities->reflections ? "with" : "no");
+    (void)tb_log_info(renderer->log,
+                      "low profile, as %s: render scale at most %.2f, %s temporal "
+                      "anti-aliasing, %u lights at most, %s reflections",
+                      capabilities->reason, (double)capabilities->max_render_scale,
+                      capabilities->temporal_aa ? "with" : "no", capabilities->max_lights,
+                      capabilities->reflections ? "with" : "no");
 }
 
 /* Open the compiler of the device's backend: DXC for D3D12, D3DCompiler
@@ -349,9 +349,9 @@ static tb_rhi_result tb_renderer_shader_sources(tb_renderer *renderer,
         if (loaded != TB_SHADER_LIBRARY_OK && loaded != TB_SHADER_LIBRARY_NOT_FOUND &&
             renderer->log != NULL)
         {
-            (void)tb_log_printf(renderer->log, TB_LOG_WARNING, "renderer",
-                                "the shader library %s is %s; compiling its shaders instead", name,
-                                tb_shader_library_result_name(loaded));
+            (void)tb_log_warning(renderer->log,
+                                 "the shader library %s is %s; compiling its shaders instead", name,
+                                 tb_shader_library_result_name(loaded));
         }
     }
     if (renderer->shader_library_only)
@@ -959,10 +959,10 @@ void tb_renderer_set_viewport_policy(tb_renderer *renderer, const tb_viewport_po
     {
         /* coverage-off: only a device without bindless resources draws this way,
          * and no backend that tests run on lacks them */
-        (void)tb_log_printf(renderer->log, TB_LOG_INFO, "renderer",
-                            "the viewport render mode needs bindless resources, which %s has "
-                            "not; drawing the canvas mode",
-                            renderer->info.adapter);
+        (void)tb_log_info(renderer->log,
+                          "the viewport render mode needs bindless resources, which %s has "
+                          "not; drawing the canvas mode",
+                          renderer->info.adapter);
         renderer->viewport_mode_said = true;
         /* coverage-on */
     }
@@ -1021,7 +1021,7 @@ static bool tb_renderer_follow_window(tb_renderer *renderer)
     {
         if (renderer->log != NULL)
         {
-            (void)tb_log_printf(renderer->log, TB_LOG_ERROR, "renderer", "%s", error.message);
+            (void)tb_log_error(renderer->log, "%s", error.message);
         }
         return false;
     }

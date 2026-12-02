@@ -26,8 +26,11 @@ typedef struct log_state
 
 /* A sink that looks at a record and keeps nothing: what is measured is the
  * logger, not a file or a terminal. */
-static bool count_the_record(void *context, const tb_log_record *record)
+static bool count_the_record(void *context, const tb_log_record *record, const char *text,
+                             size_t text_length)
 {
+    (void)text;
+    (void)text_length;
     log_state *const state = context;
 
     state->bytes += record->length;
@@ -41,7 +44,7 @@ static void run_log_write(void *context)
 
     for (size_t index = 0; index < state->records; index++)
     {
-        (void)tb_log_write(state->log, TB_LOG_INFO, "assets", message, sizeof(message) - 1);
+        (void)tb_log_write(state->log, TB_LOG_INFO, NULL, 0, message, sizeof(message) - 1);
     }
     tb_bench_keep(state->bytes);
 }
@@ -52,9 +55,8 @@ static void run_log_printf(void *context)
 
     for (size_t index = 0; index < state->records; index++)
     {
-        (void)tb_log_printf(state->log, TB_LOG_INFO, "assets",
-                            "level %s loaded: %zu entities, %d MiB of assets", "level_01", index,
-                            88);
+        (void)tb_log_info(state->log, "level %s loaded: %zu entities, %d MiB of assets", "level_01",
+                          index, 88);
     }
     tb_bench_keep(state->bytes);
 }
@@ -67,9 +69,8 @@ static void run_log_filtered(void *context)
      * trace line in a build that is not tracing. */
     for (size_t index = 0; index < state->records; index++)
     {
-        (void)tb_log_printf(state->log, TB_LOG_TRACE, "assets",
-                            "level %s loaded: %zu entities, %d MiB of assets", "level_01", index,
-                            88);
+        (void)tb_log_log(state->log, TB_LOG_TRACE,
+                         "level %s loaded: %zu entities, %d MiB of assets", "level_01", index, 88);
     }
     tb_bench_keep(state->bytes);
 }
@@ -77,22 +78,23 @@ static void run_log_filtered(void *context)
 void tb_bench_log(tb_bench *bench)
 {
     log_state state = {0};
-    tb_log_config config = {.minimum = TB_LOG_INFO, .write_record = count_the_record};
+    tb_log_handler *handler = NULL;
     tb_bench_case cases[] = {
         {.name = "send a record of 46 bytes", .variant = "tb_log_write", .run = run_log_write},
-        {.name = "format and send a record", .variant = "tb_log_printf", .run = run_log_printf},
-        {.name = "a record that is filtered out",
-         .variant = "tb_log_printf",
-         .run = run_log_filtered},
+        {.name = "format and send a record", .variant = "tb_log_info", .run = run_log_printf},
+        {.name = "a record that is filtered out", .variant = "tb_log_log", .run = run_log_filtered},
     };
 
     if (!tb_bench_wants(bench, "log"))
     {
         return;
     }
-    state.log = tb_log_create();
-    config.context = &state;
-    (void)tb_log_configure(state.log, &config);
+    state.log = tb_log_get("bench.assets");
+    handler = tb_log_handler_create(count_the_record, NULL, &state);
+    (void)tb_log_set_level(state.log, TB_LOG_INFO);
+    (void)tb_log_set_propagate(state.log, false);
+    (void)tb_log_add_handler(state.log, handler);
+    tb_log_handler_release(handler);
     state.records = tb_bench_size(bench, LOG_RECORDS);
     for (size_t index = 0; index < 3; index++)
     {
@@ -100,7 +102,7 @@ void tb_bench_log(tb_bench *bench)
         cases[index].operations = (double)state.records;
         tb_bench_measure(bench, "log", &cases[index], 1);
     }
-    (void)tb_log_destroy(state.log);
+    (void)tb_log_shutdown();
 }
 
 /* --- virtual memory and arenas --------------------------------------------------- */

@@ -603,3 +603,19 @@ is retired ([decision 0016](decisions/0016-retire-burrow.md)): its executable,
 its game library, its content and its demo in the studio are gone, and with
 them `TB_BUILD_BURROW`. The project's outputs are `badger` and the runtime. A
 first-person demo written in Ruby is to take its place (#552).
+
+Logging follows Python's `logging` (decision 0020). `tb_log_get("app.net")`
+gives a named logger in a hierarchy, and `tb_log_info(log, "loaded %s",
+name)` writes to it, with the caller's file and line; `tb_log_debug`,
+`tb_log_warning`, `tb_log_error`, and `tb_log_log` for TRACE, FATAL and a
+program's own levels, registered with `tb_log_add_level`. A record goes to
+its logger's handlers and up to its ancestors', each handler with a level
+and a format of fields in braces (`{time}`, `{level}`, `{name}`,
+`{message}`, `{file}`, `{line}`, `{thread}`), writing to standard error,
+standard output, a file or a function. With nothing configured, the root
+logger writes everything from DEBUG up to standard error. Threads may log
+and configure at once; each handler gets whole records. This replaces the
+earlier `tb_log_create`, `tb_log_configure` and its category filter, and
+`tb_log_printf`; see [logging](logging.md). At a terminal, a level is
+colored through the console color policy. `tb_platform_utc_nanoseconds`
+reads the time of day.
