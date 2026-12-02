@@ -139,7 +139,8 @@ static bool tb_build_find_cmake(tb_build_session *session)
     if (!recent)
     {
         size_t end = tb_str_find_char(version, 0, TB_STR_END, '\n');
-        char *line = tb_str_sub(NULL, version, 0, end == TB_STR_NOT_FOUND ? 0 : end);
+        char *line =
+            tb_str_sub(NULL, version, 0, end == TB_STR_NOT_FOUND ? tb_str_length(version) : end);
         tb_build_error(session,
                        "badger build: error: %s is too old: install CMake %d.%d or later from "
                        "https://cmake.org/download [toolchain]\n",
