@@ -547,3 +547,20 @@ of every build check that each `.rb` file the project owns is formatted and
 breaks no rule, and so is each ```` ```ruby ```` block of the docs and
 `@code{.rb}` block of a public header. `badger new`'s test checks what it
 writes with `badger format --check`.
+
+Console messages are colored, on Windows, macOS and Linux alike (decision
+0019): diagnostics with a red `error:`, a yellow `warning:` and a dim
+`note:`; help with bold headings and picked-out names; `badger test` with a
+green `PASS`, a red `FAIL` and a yellow `ERROR`; `badger format --diff` with
+red and green lines; and `badger new`. One policy in `badger/color.h`
+decides for standard output and standard error each on its own: `--color
+auto`, the default, colors only a real terminal, and honors `NO_COLOR`,
+`FORCE_COLOR`, `CLICOLOR_FORCE` and a `dumb` `TERM`; `--color never` and
+`--color always` win over all of it, wherever on the command line they are
+given. On Windows it turns on the console's virtual-terminal processing,
+through the new `tb_process_enable_escapes()`, and falls back to plain text
+where the console refuses. `tb_process_error_is_terminal()` asks of standard
+error what `tb_process_output_is_terminal()` asks of standard output.
+`tb_command_style`'s `color` is now `--color`'s choice, a `tb_color_when`,
+in place of a `bool`, and `tb_command_colors()` answers for a call's stream;
+`tb_tool_options` and `tb_tool_test_options` take a `color` too.

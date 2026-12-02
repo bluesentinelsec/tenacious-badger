@@ -6,6 +6,7 @@
  * of the test's, so that none depends on the machine's git. */
 #include "host/host_commands.h"
 
+#include "badger/color.h"
 #include "badger/command.h"
 #include "badger/file.h"
 #include "badger/fmt.h"
@@ -506,4 +507,69 @@ TB_TEST(host_new, quiet_says_nothing_and_none_makes_no_repository)
     TB_TEST_EXPECT(!exists_in(&result, "My-Tool/.git"));
     TB_TEST_EXPECT_UINT(created_repositories, ==, 0);
     remove_tree(result.workspace);
+}
+
+/* -------------------------------------------------------------------------
+ * Color. `badger new --color` is badger's own --color, so it sets the
+ * process's choice too; each test puts it back.
+ * ------------------------------------------------------------------------- */
+
+TB_TEST(host_new, color_always_colors_the_success_and_the_error)
+{
+    static const char *const made[] = {"--color", "always"};
+    static const char *const wrong[] = {"--color=always", "--name", "Weather Report", "--version",
+                                        "1.0"};
+    run result;
+
+    run_new(&result, made, TB_TEST_COUNT_OF(made), NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(result.output.text, ==,
+                          "\x1b[32mCreated\x1b[0m tool `My-Tool` in ./My-Tool\n");
+    TB_TEST_EXPECT_UINT(tb_color_get_when(), ==, TB_COLOR_ALWAYS);
+    remove_tree(result.workspace);
+
+    run_new(&result, wrong, TB_TEST_COUNT_OF(wrong), NULL, 0, false);
+    TB_TEST_EXPECT_INT(result.status, ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_STRING(result.error.text, ==,
+                          "\x1b[1;31merror:\x1b[0m --version \"1.0\" is not a semantic version. "
+                          "Use MAJOR.MINOR.PATCH, such as 1.0.0.\n");
+    remove_tree(result.workspace);
+    tb_color_set_when(TB_COLOR_AUTO);
+}
+
+/* At a terminal: a refused answer's mark red, the summary's name bold, and
+ * its asides dim. */
+TB_TEST(host_new, color_always_colors_the_questions_and_the_summary)
+{
+    static const char *const arguments[] = {"--color", "always", "--name", "Weather Report"};
+    static const char *const answers[] = {"", "1.0", "", "", "", "", "n"};
+    run result;
+
+    run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), answers, TB_TEST_COUNT_OF(answers),
+            true);
+    TB_TEST_EXPECT_INT(result.status, ==, EXIT_FAILURE);
+    TB_TEST_EXPECT(said(&result.output, "  \x1b[1;31m\xe2\x9c\x97\x1b[0m \"1.0\" is not a "
+                                        "semantic version."));
+    TB_TEST_EXPECT(said(&result.output, "\xe2\x94\x8c \x1b[1mWeather-Report\x1b[0m \xe2\x94\x80"));
+    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --binary        Weather-Report        "
+                                        "\x1b[2m(the program: Weather-Report.exe on "
+                                        "Windows)\x1b[0m\n"));
+    remove_tree(result.workspace);
+    tb_color_set_when(TB_COLOR_AUTO);
+}
+
+TB_TEST(host_new, color_never_writes_no_escapes)
+{
+    static const char *const arguments[] = {"--color", "never", "--name", "A", "--name=B"};
+    static const char *const made[] = {"--color", "never"};
+    run result;
+
+    run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), NULL, 0, false);
+    TB_TEST_EXPECT(!said(&result.error, "\x1b"));
+    remove_tree(result.workspace);
+    run_new(&result, made, TB_TEST_COUNT_OF(made), NULL, 0, false);
+    TB_TEST_EXPECT_STRING(result.output.text, ==, "Created tool `My-Tool` in ./My-Tool\n");
+    TB_TEST_EXPECT_UINT(tb_color_get_when(), ==, TB_COLOR_NEVER);
+    remove_tree(result.workspace);
+    tb_color_set_when(TB_COLOR_AUTO);
 }

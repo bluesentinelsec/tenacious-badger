@@ -8,6 +8,7 @@
 
 #include "badger/assert.h"
 #include "badger/cli.h"
+#include "badger/color.h"
 #include "badger/command.h"
 #include "badger/fmt.h"
 #include "badger/process.h"
@@ -56,20 +57,17 @@ typedef struct tb_new_flags
 /* --color's choices, as badger's own --color has them. */
 static const char *const tb_new_color_choices[] = {"auto", "always", "never"};
 
-/* The color of a mark of failure, and the end of any color. */
-#define TB_NEW_RED "\x1b[31m"
-#define TB_NEW_BOLD "\x1b[1m"
-#define TB_NEW_PLAIN "\x1b[0m"
-
 /* A run of `badger new`. */
 typedef struct tb_new_run
 {
     const tb_command_call *call;
     tb_project_plan *plan;
     bool interactive;
-    /* Less than 0 quiet, more than 0 verbose; and whether to color. */
+    /* Less than 0 quiet, more than 0 verbose; and whether to color each
+     * stream (badger/color.h). */
     int verbosity;
-    bool color;
+    bool color_output;
+    bool color_error;
     /* What the user answered, for the line that makes the same project. */
     bool answered[TB_PROJECT_FIELD_COUNT];
 } tb_new_run;
@@ -83,18 +81,28 @@ static void tb_new_say(const tb_new_run *run, const char *format, const char *te
     (void)tb_command_print(run->call, format, text);
 }
 
+/* Text in a style on standard output. */
+static void tb_new_styled(const tb_new_run *run, tb_color_style style, const char *text)
+{
+    (void)tb_color_write(run->call->io->output, run->call->io->output_context, run->color_output,
+                         style, "%s", text);
+}
+
 /* `error: MESSAGE` on standard error, as docs/badger-new.md shows. */
 static void tb_new_error(const tb_new_run *run, const char *message)
 {
-    (void)tb_command_print_error(run->call, "%serror:%s %s\n", run->color ? TB_NEW_RED : "",
-                                 run->color ? TB_NEW_PLAIN : "", message);
+    char *const line = tb_fmt_string(NULL, "error: %s\n", message);
+    tb_color_write_diagnostic(run->call->io->error, run->call->io->error_context, run->color_error,
+                              line, tb_str_length(line));
+    tb_str_free(NULL, line);
 }
 
 /* A mark of failure before a reason, under a question. */
 static void tb_new_refused(const tb_new_run *run, const char *message)
 {
-    (void)tb_command_print(run->call, "  %s\xe2\x9c\x97%s %s\n", run->color ? TB_NEW_RED : "",
-                           run->color ? TB_NEW_PLAIN : "", message);
+    (void)tb_command_print(run->call, "  ");
+    tb_new_styled(run, TB_COLOR_STYLE_ERROR, "\xe2\x9c\x97");
+    (void)tb_command_print(run->call, " %s\n", message);
 }
 
 /* A value for the command line that would give it: quoted when it holds a
@@ -214,8 +222,13 @@ static void tb_new_row(const tb_new_run *run, tb_project_field field, const char
                                tb_project_field_flag(field), value);
         return;
     }
-    (void)tb_command_print(run->call, "  \xe2\x94\x82 %-*s%-*s%s\n", TB_NEW_FLAG_WIDTH,
-                           tb_project_field_flag(field), TB_NEW_BINARY_WIDTH, value, note);
+    (void)tb_command_print(run->call, "  \xe2\x94\x82 %-*s%-*s", TB_NEW_FLAG_WIDTH,
+                           tb_project_field_flag(field), TB_NEW_BINARY_WIDTH, value);
+    /* A note that warns stands out; any other is an aside. */
+    tb_new_styled(
+        run, tb_str_starts_with(note, "(warning:") ? TB_COLOR_STYLE_WARNING : TB_COLOR_STYLE_DIM,
+        note);
+    (void)tb_command_print(run->call, "\n");
 }
 
 static void tb_new_summary(tb_new_run *run)
@@ -224,8 +237,9 @@ static void tb_new_summary(tb_new_run *run)
     char *const binary = tb_str_dup(NULL, tb_project_plan_get(run->plan, TB_PROJECT_FIELD_BINARY));
     const size_t title = tb_str_length(binary) + 3u;
 
-    (void)tb_command_print(run->call, "\n  \xe2\x94\x8c %s%s%s ", run->color ? TB_NEW_BOLD : "",
-                           binary, run->color ? TB_NEW_PLAIN : "");
+    (void)tb_command_print(run->call, "\n  \xe2\x94\x8c ");
+    tb_new_styled(run, TB_COLOR_STYLE_HEADING, binary);
+    (void)tb_command_print(run->call, " ");
     tb_new_rule(run, title < TB_NEW_BOX_WIDTH ? TB_NEW_BOX_WIDTH - title : 1u);
     (void)tb_command_print(run->call, "\n");
     (void)tb_fmt_buffer(
@@ -491,7 +505,8 @@ static int tb_new_create(tb_new_run *run)
         return EXIT_SUCCESS;
     }
     const bool here = tb_str_equal(tb_new_where(run), "here");
-    (void)tb_command_print(run->call, "Created %s `%s` %s%s",
+    tb_new_styled(run, TB_COLOR_STYLE_SUCCESS, "Created");
+    (void)tb_command_print(run->call, " %s `%s` %s%s",
                            tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE),
                            tb_project_plan_get(run->plan, TB_PROJECT_FIELD_BINARY),
                            here ? "" : "in ", tb_new_where(run));
@@ -614,8 +629,10 @@ static int tb_new_with_questions(tb_new_run *run, bool dry_run)
  * badger's. */
 static void tb_new_style(tb_new_run *run, const tb_new_flags *flags)
 {
-    run->verbosity = run->call->style->verbosity;
-    run->color = run->call->style->color;
+    tb_command_style style = *run->call->style;
+    tb_command_call call = *run->call;
+
+    run->verbosity = style.verbosity;
     if (flags->quiet)
     {
         run->verbosity = -1;
@@ -626,9 +643,14 @@ static void tb_new_style(tb_new_run *run, const tb_new_flags *flags)
     }
     if (flags->color_given)
     {
-        /* auto leaves it to badger's own, which looks at the terminal. */
-        run->color = flags->color == 1u || (flags->color == 0u && run->call->style->color);
+        /* It is badger's own --color given after the command, as Cargo
+         * takes it: it holds for the whole process (decision 0019). */
+        style.color = (tb_color_when)flags->color;
+        tb_color_set_when(style.color);
     }
+    call.style = &style;
+    run->color_output = tb_command_colors(&call, TB_PROCESS_OUTPUT);
+    run->color_error = tb_command_colors(&call, TB_PROCESS_ERROR);
 }
 
 /* The current year, for the copyright line. */
@@ -735,6 +757,9 @@ int tb_host_command_new(const tb_command_call *call)
     char working_directory[TB_NEW_LINE_CAPACITY] = {0};
     tb_new_run run = {.call = call};
     int status = EXIT_SUCCESS;
+
+    run.color_output = tb_command_colors(call, TB_PROCESS_OUTPUT);
+    run.color_error = tb_command_colors(call, TB_PROCESS_ERROR);
 
     const char *const repeated = tb_new_repeated(call);
     if (repeated != NULL)

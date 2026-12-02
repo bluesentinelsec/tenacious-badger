@@ -299,6 +299,18 @@ TB_API tb_cli_result tb_cli_parse(const tb_cli_command *program, size_t count,
 TB_API void tb_cli_write_help(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *context);
 
 /**
+ * @brief Write the help as tb_cli_write_help() does, colored when `colored`
+ * is true: its headings bold and the names of its options and commands
+ * picked out, as badger/color.h styles them. Uncolored, the bytes are
+ * tb_cli_write_help()'s.
+ * @param outcome As for tb_cli_write_help(). @param sink Receives the text;
+ * required. @param context Passed to `sink`.
+ * @param colored Whether the sink is colored, as badger/color.h decides.
+ */
+TB_API void tb_cli_write_help_colored(const tb_cli_outcome *outcome, tb_fmt_sink *sink,
+                                      void *context, bool colored);
+
+/**
  * @brief Write the usage line of the command an outcome is about:
  * "usage: burrow build [options] TARGET\n".
  * @param outcome As for tb_cli_write_help().
@@ -311,6 +323,7 @@ TB_API void tb_cli_write_usage(const tb_cli_outcome *outcome, tb_fmt_sink *sink,
  * @brief Write what a parse that did not succeed calls for, to the standard
  * streams: the help or the version to standard output, or the usage and the
  * error to standard error, "burrow build: error: ...".
+ * Each stream is colored as tb_color_enabled() says (badger/color.h).
  * @param outcome A parse's outcome; required.
  * @return The status to exit with: `EXIT_SUCCESS` after help or the
  * version, #TB_CLI_EXIT_USAGE after an error, `EXIT_FAILURE` when the output
@@ -333,6 +346,28 @@ TB_API int tb_cli_finish(const tb_cli_outcome *outcome);
  */
 TB_API int tb_cli_finish_to(const tb_cli_outcome *outcome, tb_fmt_sink *output,
                             void *output_context, tb_fmt_sink *error, void *error_context);
+
+/** @brief Where a finish writes, and whether each stream is colored. */
+typedef struct tb_cli_streams
+{
+    tb_fmt_sink *output;  /**< Receives the help or the version; required. */
+    void *output_context; /**< Passed to `output`. */
+    bool output_color;    /**< Whether `output` is colored (badger/color.h). */
+    tb_fmt_sink *error;   /**< Receives the usage and the error; required. */
+    void *error_context;  /**< Passed to `error`. */
+    bool error_color;     /**< Whether `error` is colored. */
+} tb_cli_streams;
+
+/**
+ * @brief Write what a parse that did not succeed calls for, as
+ * tb_cli_finish_to() does, each stream colored as `streams` says: the help's
+ * headings and names, the usage's heading, and the error in a diagnostic's
+ * shape, its `error:` red. tb_cli_finish() colors the standard streams as
+ * tb_color_enabled() says.
+ * @param outcome A parse's outcome; required. @param streams Required.
+ * @return As tb_cli_finish_to().
+ */
+TB_API int tb_cli_finish_with(const tb_cli_outcome *outcome, const tb_cli_streams *streams);
 
 /**
  * @brief Parse a command line and run the command it chooses.

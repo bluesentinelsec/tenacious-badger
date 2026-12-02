@@ -7,6 +7,7 @@
 #include "host_commands.h"
 
 #include "badger/cli.h"
+#include "badger/color.h"
 #include "badger/command.h"
 #include "badger/file.h"
 #include "badger/fmt.h"
@@ -33,20 +34,19 @@ static void tb_format_print_diagnostic(const tb_command_call *call,
 {
     if (diagnostic->line == 0)
     {
-        (void)tb_command_print_error(call, "%s: error: %s [%s]\n", diagnostic->file,
-                                     diagnostic->message, diagnostic->rule);
+        tb_command_diagnostic(call, "%s: error: %s [%s]\n", diagnostic->file, diagnostic->message,
+                              diagnostic->rule);
     }
     else if (diagnostic->column == 0)
     {
-        (void)tb_command_print_error(call, "%s:%u: error: %s [%s]\n", diagnostic->file,
-                                     (unsigned)diagnostic->line, diagnostic->message,
-                                     diagnostic->rule);
+        tb_command_diagnostic(call, "%s:%u: error: %s [%s]\n", diagnostic->file,
+                              (unsigned)diagnostic->line, diagnostic->message, diagnostic->rule);
     }
     else
     {
-        (void)tb_command_print_error(call, "%s:%u:%u: error: %s [%s]\n", diagnostic->file,
-                                     (unsigned)diagnostic->line, (unsigned)diagnostic->column,
-                                     diagnostic->message, diagnostic->rule);
+        tb_command_diagnostic(call, "%s:%u:%u: error: %s [%s]\n", diagnostic->file,
+                              (unsigned)diagnostic->line, (unsigned)diagnostic->column,
+                              diagnostic->message, diagnostic->rule);
     }
 }
 
@@ -144,7 +144,9 @@ int tb_host_command_format(const tb_command_call *call)
         }
         if (diff)
         {
-            (void)tb_command_print(call, "%.*s", (int)file->diff_length, file->diff);
+            tb_color_write_diff(call->io->output, call->io->output_context,
+                                tb_command_colors(call, TB_PROCESS_OUTPUT), file->diff,
+                                file->diff_length);
         }
         failed = failed || check || diff;
     }
