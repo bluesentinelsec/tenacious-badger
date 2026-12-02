@@ -254,10 +254,6 @@ TB_TEST(script_log, failures_raise_badger_log_error)
                           "  Badger::Log.add_level(25, :other)");
     ruby_raises(&started, "Badger::Log::Handler.stdout.format = \"{nope}\"");
     ruby_raises(&started, "Badger::Log::Handler.stdout.level = :nope");
-    /* A handler that fails to write is a failure too. */
-    state.fail = true;
-    ruby_raises(&started, "Badger::Log.get(\"app\").info(\"x\")");
-    state.fail = false;
     /* What is no logger or handler is Ruby's own TypeError and NoMethodError. */
     ruby_run(&started, "raised = nil\n"
                        "begin\n"
@@ -274,5 +270,37 @@ TB_TEST(script_log, failures_raise_badger_log_error)
                        "end\n"
                        "Check.that(raised != nil, \"no new\")\n");
     TB_TEST_EXPECT_STRING(state.text, ==, "");
+    ruby_stop(&started);
+}
+
+/* A handler that fails to write is reported and counted by the engine, and
+ * the script carries on: no level method raises for it, and the record
+ * still reaches every other handler (decision 0020's addendum). */
+TB_TEST(script_log, a_failing_handler_never_raises_into_ruby)
+{
+    heard broken = {0};
+    heard working = {0};
+    ruby started = ruby_start();
+    tb_log *const log = tb_engine_test_log("app", hear, &working);
+    tb_log_handler *const failing = tb_log_handler_create(hear, NULL, &broken);
+    TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(failing, "{message}"), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, failing), ==, TB_LOG_OK);
+    broken.fail = true;
+    ruby_run(&started, "log = Badger::Log.get(\"app\")\n"
+                       "log.debug(\"one\")\n"
+                       "log.info(\"two\")\n"
+                       "log.warning(\"three\")\n"
+                       "log.error(\"four\")\n"
+                       "log.log(:fatal, \"five\")\n"
+                       "out = Badger::Log::Handler.stdout\n"
+                       "Check.that(out.failures == 0, \"a new handler has none\")\n");
+    TB_TEST_EXPECT_UINT(tb_log_handler_failures(failing), ==, 5);
+    TB_TEST_EXPECT_STRING(working.text, ==,
+                          "[DEBUG] [app] one\n[INFO] [app] two\n[WARNING] [app] three\n"
+                          "[ERROR] [app] four\n[FATAL] [app] five\n");
+    broken.fail = false;
+    ruby_run(&started, "Badger::Log.get(\"app\").info(\"six\")\n");
+    TB_TEST_EXPECT_STRING(broken.text, ==, "six\n");
+    tb_log_handler_release(failing);
     ruby_stop(&started);
 }

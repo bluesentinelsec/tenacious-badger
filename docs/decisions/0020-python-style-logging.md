@@ -46,8 +46,9 @@
   a logger, with `debug`, `info`, `warning`, `error` and `log(level,
   message)`, and its level, propagation and handlers configured from Ruby.
   `Badger.log`, `Badger.warn` and `Badger.error` are removed: under the
-  one-name rule, a script logs one way. A failure raises
-  `Badger::Log::Error`, a `Badger::Error`.
+  one-name rule, a script logs one way. An invalid argument raises
+  `Badger::Log::Error`, a `Badger::Error`; a failing handler does not (see
+  the addendum).
 - **Subsystems are given their logger.** The renderer, the RHI and the
   script state log to the `tb_log` in their options, as before; the category
   of the earlier design is the logger's name.
@@ -73,3 +74,27 @@ looking for:
   any second way to log from Ruby.
 - A background thread or queue: a record is written before the call returns.
 - A color policy of the logging module's own.
+
+## Addendum 2026-12-02: a failing handler is reported, and logging carries on
+
+**Date:** 2026-12-02
+
+**Decision:** A handler that fails to write or flush never raises into Ruby,
+and never fails a C caller beyond the documented `TB_LOG_IO` result. As in
+Python, with `logging.raiseExceptions` off and `Handler.handleError`, the
+failure is reported on standard error, written straight to the stream so
+that it cannot recurse into logging. It is said at most once every 10
+seconds for each handler, so that a dead disk does not flood the console.
+Every failure is counted, and `tb_log_handler_failures()` and
+`handler.failures` expose the count. `log.info` and the other level methods
+no longer raise `Badger::Log::Error` for a failed write. An invalid
+argument, such as a level with no name, still raises.
+
+**Why:** The author chose "report failure and carry on", as Python's logging
+does.
+
+**Rules out:**
+- An exception from logging into a game or a tool because a destination
+  failed.
+- A report for every failed record.
+- Reporting a logging failure through a logger.

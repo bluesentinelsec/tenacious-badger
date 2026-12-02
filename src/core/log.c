@@ -39,6 +39,9 @@ struct tb_log_handler
     tb_log_handler_write *deliver;
     tb_log_handler_flush_function *deliver_flush;
     void *context;
+    size_t failures;      /* writes and flushes that failed */
+    bool reported;        /* whether a failure has been said on standard error */
+    uint64_t reported_at; /* when, by tb_platform_clock_nanoseconds() */
 };
 
 struct tb_log
@@ -593,6 +596,52 @@ static bool tb_log_file_write(tb_file *file, const char *bytes, size_t length)
     return tb_file_flush(file) == TB_FS_OK;
 }
 
+/* How often a handler's failure is said on standard error, at most. */
+#define TB_LOG_REPORT_INTERVAL_NANOSECONDS UINT64_C(10000000000)
+/* Room for the line that says it. */
+#define TB_LOG_REPORT_CAPACITY 512
+
+/* Called under the lock when a handler fails: the failure is counted, and
+ * said on standard error, at most once every interval for each handler, as
+ * Python's Handler.handleError does. It is written straight to the stream,
+ * never through a logger, so it cannot recurse; and a failure is no failure
+ * of the caller's, which carries on. `logger` is NULL for a flush. */
+static void tb_log_handler_failed(tb_log_handler *handler, const char *logger)
+{
+    char line[TB_LOG_REPORT_CAPACITY] = {0};
+    size_t length = {0};
+    const uint64_t now = tb_platform_clock_nanoseconds();
+    handler->failures++;
+    if (handler->reported && now - handler->reported_at < TB_LOG_REPORT_INTERVAL_NANOSECONDS)
+    {
+        return;
+    }
+    handler->reported = true;
+    handler->reported_at = now;
+    if (logger != NULL)
+    {
+        length =
+            tb_fmt_buffer(line, sizeof(line),
+                          "log: a handler failed to write a record of \"%s\" (failures so far: "
+                          "%zu); logging carries on, and says this at most once every "
+                          "10 seconds for each handler\n",
+                          logger, handler->failures);
+    }
+    else
+    {
+        length = tb_fmt_buffer(line, sizeof(line),
+                               "log: a handler failed to flush (failures so far: %zu); logging "
+                               "carries on, and says this at most once every 10 seconds for "
+                               "each handler\n",
+                               handler->failures);
+    }
+    if (length >= sizeof(line))
+    {
+        length = sizeof(line) - 1;
+    }
+    tb_platform_write_error(line, length);
+}
+
 /* Called under the lock. */
 static bool tb_log_handler_emit(tb_log_handler *handler, const tb_log_record *record)
 {
@@ -633,11 +682,14 @@ static bool tb_log_handler_emit(tb_log_handler *handler, const tb_log_record *re
         break;
     }
     tb_log_text_end(&text);
+    if (!written)
+    {
+        tb_log_handler_failed(handler, record->name);
+    }
     return written;
 }
 
-/* Called under the lock. */
-static bool tb_log_handler_flush_locked(tb_log_handler *handler)
+static bool tb_log_handler_deliver_flush(tb_log_handler *handler)
 {
     switch (handler->destination)
     {
@@ -653,6 +705,17 @@ static bool tb_log_handler_flush_locked(tb_log_handler *handler)
     return true;
 }
 
+/* Called under the lock. */
+static bool tb_log_handler_flush_locked(tb_log_handler *handler)
+{
+    const bool flushed = tb_log_handler_deliver_flush(handler);
+    if (!flushed)
+    {
+        tb_log_handler_failed(handler, NULL);
+    }
+    return flushed;
+}
+
 static void tb_log_handler_reset_static(tb_log_handler *handler)
 {
     tb_str_free(NULL, handler->format);
@@ -660,6 +723,9 @@ static void tb_log_handler_reset_static(tb_log_handler *handler)
     handler->level = TB_LOG_NOTSET;
     handler->styler = NULL;
     handler->styler_context = NULL;
+    handler->failures = 0;
+    handler->reported = false;
+    handler->reported_at = 0;
 }
 
 /* Called under the lock: drops one reference, and frees the handler at none.
@@ -761,6 +827,17 @@ size_t tb_log_handler_format(tb_log_handler *handler, char *buffer, size_t capac
     }
     tb_log_read_end(taken);
     return length;
+}
+
+size_t tb_log_handler_failures(tb_log_handler *handler)
+{
+    size_t failures = {0};
+    bool taken = false;
+    TB_ASSERT(handler != NULL);
+    taken = tb_log_read_begin();
+    failures = handler->failures;
+    tb_log_read_end(taken);
+    return failures;
 }
 
 tb_log_result tb_log_handler_set_styler(tb_log_handler *handler, tb_log_styler *styler,

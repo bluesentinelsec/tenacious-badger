@@ -253,7 +253,8 @@ TB_API size_t tb_log_handler_count(tb_log *log);
  * @param ... One argument for each conversion.
  * @return OK; FILTERED below the threshold, with nothing formatted; INVALID
  * for a level out of range or a message that is not UTF-8 or holds a NUL;
- * IO when a handler failed, after every other handler ran; REENTRANT.
+ * IO when a handler failed, after every other handler ran, the failure
+ * counted and reported (tb_log_handler_failures()); REENTRANT.
  * A record that passes the threshold but no handler's level is OK.
  */
 TB_API tb_log_result tb_log_format(tb_log *log, tb_log_level level, const char *file, int line,
@@ -411,8 +412,23 @@ TB_API size_t tb_log_handler_format(tb_log_handler *handler, char *buffer, size_
 TB_API tb_log_result tb_log_handler_set_styler(tb_log_handler *handler, tb_log_styler *styler,
                                                void *context);
 
-/** @brief Flush a handler now. OK, IO, or REENTRANT. */
+/** @brief Flush a handler now. OK, IO, or REENTRANT; a failure is counted
+ * and reported as a failed write is (tb_log_handler_failures()). */
 TB_API tb_log_result tb_log_handler_flush(tb_log_handler *handler);
+
+/**
+ * @brief How many times a handler has failed to write a record or to flush.
+ *
+ * A failure never stops logging: the record still goes to every other
+ * handler, the call returns #TB_LOG_IO, and the handler is tried again with
+ * the next record, as Python's logging does. Each failure is counted here,
+ * and the first is said on standard error, written straight to the stream
+ * and not through a logger; after it, one line at most every 10 seconds for
+ * each handler, so that a dead disk does not flood the console.
+ * @param handler Required.
+ * @return The failures since the handler was made.
+ */
+TB_API size_t tb_log_handler_failures(tb_log_handler *handler);
 
 /* -------------------------------------------------------------------------
  * Formats and the whole module.

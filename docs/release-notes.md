@@ -627,3 +627,11 @@ and `log.log(:audit, "...")` for any level, with
 standard error and standard output handlers with their levels and formats,
 are set from Ruby. A failure raises `Badger::Log::Error`. `Badger.log`,
 `Badger.warn` and `Badger.error` are gone: a script logs one way.
+
+A log handler that fails to write or flush no longer stops anything: as in
+Python's logging, the record still reaches every other handler, the failure
+is said once on standard error (then at most once every 10 seconds for each
+handler) and counted, and `tb_log_handler_failures()` and
+`handler.failures` tell how many there have been. Ruby's `log.info` and
+the other level methods no longer raise for it; an invalid argument still
+raises `Badger::Log::Error`.

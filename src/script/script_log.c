@@ -1,7 +1,9 @@
 /* Badger::Log (badger/log.h, docs/logging.md, decision 0020): the engine's
  * loggers, levels and handlers, written in C as decision 0007 has the Ruby
  * API. Each method converts its arguments, calls the C function it is named
- * for, and converts the result; a failure raises Badger::Log::Error. */
+ * for, and converts the result. An invalid argument raises
+ * Badger::Log::Error; a handler that fails to write or flush does not, since
+ * logging reports that failure and carries on (decision 0020). */
 #include "badger/log.h"
 
 #include "script_internal.h"
@@ -235,8 +237,9 @@ static void tb_script_log_caller(mrb_state *mrb, const char **file, int *line)
     }
 }
 
-/* Writes a message at a level, with the caller's file and line; a filtered
- * record is no failure. */
+/* Writes a message at a level, with the caller's file and line. A filtered
+ * record is no failure, and neither is a handler that failed to write it:
+ * the C API counted and reported that, and the script carries on. */
 static mrb_value tb_script_log_write(mrb_state *mrb, mrb_value self, tb_log_level level,
                                      mrb_value message)
 {
@@ -251,7 +254,7 @@ static mrb_value tb_script_log_write(mrb_state *mrb, mrb_value self, tb_log_leve
     tb_script_log_caller(mrb, &file, &line);
     result =
         tb_log_write(log, level, file, line, RSTRING_PTR(message), (size_t)RSTRING_LEN(message));
-    if (result != TB_LOG_FILTERED)
+    if (result != TB_LOG_FILTERED && result != TB_LOG_IO)
     {
         tb_script_log_check(mrb, result, "log");
     }
@@ -449,11 +452,21 @@ static mrb_value tb_script_handler_set_format(mrb_state *mrb, mrb_value self)
     return given;
 }
 
-/* handler.flush: tb_log_handler_flush. */
+/* handler.flush: tb_log_handler_flush; a failed flush is counted, not raised. */
 static mrb_value tb_script_handler_flush(mrb_state *mrb, mrb_value self)
 {
-    tb_script_log_check(mrb, tb_log_handler_flush(tb_script_handler_of(mrb, self)), "flush");
+    const tb_log_result result = tb_log_handler_flush(tb_script_handler_of(mrb, self));
+    if (result != TB_LOG_IO)
+    {
+        tb_script_log_check(mrb, result, "flush");
+    }
     return self;
+}
+
+/* handler.failures: tb_log_handler_failures. */
+static mrb_value tb_script_handler_failures(mrb_state *mrb, mrb_value self)
+{
+    return mrb_int_value(mrb, (mrb_int)tb_log_handler_failures(tb_script_handler_of(mrb, self)));
 }
 
 /* ---------------------------------------------------------------------------
@@ -497,6 +510,7 @@ static mrb_value tb_script_log_define_body(mrb_state *mrb, void *userdata)
     mrb_define_method(mrb, handler, "format", tb_script_handler_format, MRB_ARGS_NONE());
     mrb_define_method(mrb, handler, "format=", tb_script_handler_set_format, MRB_ARGS_REQ(1));
     mrb_define_method(mrb, handler, "flush", tb_script_handler_flush, MRB_ARGS_NONE());
+    mrb_define_method(mrb, handler, "failures", tb_script_handler_failures, MRB_ARGS_NONE());
     return mrb_nil_value();
 }
 
