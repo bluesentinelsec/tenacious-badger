@@ -59,16 +59,23 @@
  * output named "--verbose". `--output=--verbose` gives that name.
  *
  * **Help.** Every command accepts `-h` and `--help`, and a program with a
- * version `--version`; a declaration may not use those names. A program
- * without a version may have an option of its own named `--version`, as
- * `badger new --version 0.1.0` does. The help says
- * how to use the command, then its description, arguments, options and
- * commands, and its epilog, at 80 columns.
+ * version `--version`; a declaration may not use those names. As a safety
+ * net, `--help` is matched in any case (`--HELP`, `--Help`), and `-H` is help
+ * too unless a command declares `-H` for itself, as curl does; no other
+ * option ignores case. Help wins wherever it is given, before `--` or a
+ * terminator: after other options, and after a mistake, so that adding
+ * `--help` to a wrong command line explains it. `--version` wins the same
+ * way. A program without a version may have an option of its own named
+ * `--version`, as `badger new --version 0.1.0` does. The help says how to
+ * use the command, then its description, arguments, options and commands,
+ * and its epilog, at 80 columns.
  *
  * **Errors** are the caller's: tb_cli_parse() reports them in the outcome
  * and never ends the process. tb_cli_finish() writes help, a version, or an
  * error as a command-line program does, and returns the status to exit
- * with.
+ * with: help and the version to standard output with 0; an error to
+ * standard error as the usage, the error, and where to learn more, with
+ * #TB_CLI_EXIT_USAGE.
  *
  * **A wrong declaration is a contract violation**, caught by an assertion
  * when the command is parsed: an option with no destination or two, a name
@@ -202,7 +209,10 @@ typedef struct tb_cli_command
     /** One line, for the list of its parent's commands; NULL for none. */
     const char *summary;
     /** Paragraphs for its help, after the usage, each ended by a blank line
-     * ("\n\n"); NULL for none. Lines within a paragraph are rewrapped. */
+     * ("\n\n"); NULL for none. Lines within a paragraph are rewrapped,
+     * except in a paragraph that begins with a space, which is preformatted
+     * and keeps its lines, as a list of examples does:
+     * "Examples:\n\n  tool build game\n  tool clean\n\n". */
     const char *description;
     /** Paragraphs at the end of its help, as the description; NULL for none. */
     const char *epilog;
@@ -237,8 +247,9 @@ typedef struct tb_cli_command
 /** @brief What tb_cli_parse() came to. */
 typedef enum tb_cli_result
 {
-    TB_CLI_OK,      /**< The command line is right, and every destination is set. */
-    TB_CLI_HELP,    /**< `-h` or `--help` was given; write the help and exit. */
+    TB_CLI_OK, /**< The command line is right, and every destination is set. */
+    /** Help was asked for (tb_cli_is_help()); write the help and exit. */
+    TB_CLI_HELP,
     TB_CLI_VERSION, /**< `--version` was given; write the version and exit. */
     TB_CLI_ERROR    /**< The command line is wrong; the outcome says how. */
 } tb_cli_result;
@@ -308,9 +319,25 @@ TB_API void tb_cli_write_help(const tb_cli_outcome *outcome, tb_fmt_sink *sink, 
 TB_API void tb_cli_write_usage(const tb_cli_outcome *outcome, tb_fmt_sink *sink, void *context);
 
 /**
+ * @brief Whether an argument is one of the spellings of help: `-h`, `-H`, or
+ * `--help` in any case.
+ *
+ * tb_cli_parse() reads these itself; this is for a program that looks at its
+ * arguments before it parses them, as badger/command.h does, so that it
+ * steps aside for help. A command that declares `-H` for itself takes `-H`
+ * as its own, which this cannot know.
+ *
+ * @param argument One argument; required.
+ * @return Whether it asks for help.
+ */
+TB_API bool tb_cli_is_help(const char *argument);
+
+/**
  * @brief Write what a parse that did not succeed calls for, to the standard
- * streams: the help or the version to standard output, or the usage and the
- * error to standard error, "burrow build: error: ...".
+ * streams: the help or the version to standard output, or to standard error
+ * the usage, the error and where to learn more: "usage: burrow build
+ * [options] TARGET", "burrow build: error: ...", and "Run 'burrow build
+ * --help' for more.".
  * @param outcome A parse's outcome; required.
  * @return The status to exit with: `EXIT_SUCCESS` after help or the
  * version, #TB_CLI_EXIT_USAGE after an error, `EXIT_FAILURE` when the output

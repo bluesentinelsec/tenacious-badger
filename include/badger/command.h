@@ -52,7 +52,11 @@
  *   `git -C DIR status` has them, and apply to every command.
  * - `NAME --help` and `NAME -h` write the program's help: its usage, its
  *   description, its options, and every command with its summary.
- *   `NAME --version` writes its name and version.
+ *   `NAME --version` writes its name and version. Help is spelled as
+ *   badger/cli.h reads it, `--HELP` and `-H` included.
+ * - `NAME COMMAND --help` writes the command's help, which its own parse
+ *   gives: before it acts, whatever else its command line holds. It is what
+ *   `NAME help COMMAND` writes.
  * - `NAME --OPTION...`, where the first option after the program's own is
  *   not one of them, runs the default command with the arguments from that
  *   option on, so that a program whose default command takes options keeps
@@ -74,9 +78,16 @@
  * declares it, and tb_command_check_args() refuses a word or a `--` before
  * it, pointing to `--args`, so that every such command reads the same way.
  *
- * **Exit codes.** 0 for success, 1 for a failure, and #TB_CLI_EXIT_USAGE (2)
- * for a wrong command line, as Go's commands give them. A command that runs
- * a program exits with that program's code.
+ * **Exit codes.** 0 for success, help and the version, 1 for a failure, and
+ * #TB_CLI_EXIT_USAGE (2) for a wrong command line, as Go's commands give
+ * them. A command that runs a program exits with that program's code.
+ *
+ * **A command's own parse comes first.** A command parses its command line
+ * before it checks anything else of it or acts, so that `--help` anywhere in
+ * it shows the help and does nothing more: never asks a question, never
+ * writes a file. A wrong command line it finds beyond what badger/cli.h
+ * checks is reported with tb_command_usage_error(), in the shape of the
+ * parser's errors.
  *
  * **Input and output.** A call reads and writes through its streams
  * (tb_command_io): the process's standard input, output and error unless
@@ -356,6 +367,16 @@ TB_API void tb_command_flush(const tb_command_call *call);
 TB_API void tb_command_error(const tb_command_call *call, const char *format, ...);
 
 /**
+ * @brief Report a wrong command line that the command found itself, such as
+ * two options that cannot go together, as the parser reports its own: "badger
+ * doc: error: MESSAGE", then "Run 'badger doc --help' for more.", to the
+ * call's error stream.
+ * @param call Required. @param format Required. @param ... Its arguments.
+ * @return #TB_CLI_EXIT_USAGE, the status to exit with.
+ */
+TB_API int tb_command_usage_error(const tb_command_call *call, const char *format, ...);
+
+/**
  * @brief Finish a parse of a command's own command line that did not
  * succeed, as tb_cli_finish() does, to the call's streams.
  * @param call Required. @param outcome A parse's outcome; required.
@@ -380,7 +401,9 @@ TB_API tb_cli_option tb_command_args_option(const char *const **arguments, size_
  * @brief Refuse what may only come after `--args`: a word that is not an
  * option, or `--`, before it. The command's own options must give their
  * values as `--name=value`. Writes "NAME: error: use --args to pass
- * arguments to the program" to the call's error stream.
+ * arguments to the program" with tb_command_usage_error(). A command line
+ * that asks for help before `--args` passes, for the command's parse to
+ * give the help.
  * @param call Required.
  * @return Whether the command line is right; false after the error is written,
  * and the command exits with #TB_CLI_EXIT_USAGE.

@@ -547,3 +547,12 @@ of every build check that each `.rb` file the project owns is formatted and
 breaks no rule, and so is each ```` ```ruby ```` block of the docs and
 `@code{.rb}` block of a public header. `badger new`'s test checks what it
 writes with `badger format --check`.
+
+Every command of `badger`, and every program built on `badger/cli.h`, shows
+its help on `--help` or `-h` in any case (`--HELP`, `-H`), wherever it is
+given: after other flags and after a mistake, writing the help alone, to
+standard output, with status 0, and never asking a question or writing a
+file (decision 0017). `badger help COMMAND` writes the same text. A wrong
+command line ends with where to learn more, `Run 'badger new --help' for
+more.`, and the examples in a command's help keep their lines. See [the
+badger command line](badger.md#help) and [command lines](command-line.md).

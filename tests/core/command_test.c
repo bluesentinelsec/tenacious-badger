@@ -500,7 +500,9 @@ TB_TEST(core_command, a_command_s_bad_arguments_are_its_usage_error)
     TB_TEST_EXPECT_INT(run_line(registry, &tool, 3, line, &out), ==, TB_CLI_EXIT_USAGE);
     TB_TEST_EXPECT_STRING(out.error.text, ==,
                           "usage: tool greet [options] [WHO]\n"
-                          "tool greet: error: unknown option '--loud'\n");
+                          "tool greet: error: unknown option '--loud'\n"
+                          "Run 'tool greet --help' for more.\n");
+    TB_TEST_EXPECT_STRING(out.output.text, ==, "");
     TB_TEST_EXPECT_INT(
         run_line(registry, &tool, 3, (const char *const[]){"tool", "greet", "badger"}, &out), ==,
         EXIT_SUCCESS);
@@ -610,7 +612,129 @@ TB_TEST(core_command, a_word_or_a_double_dash_before_args_points_to_args)
         TB_TEST_EXPECT_INT(run_runner(&given, counts[index], lines[index], &out), ==,
                            TB_CLI_EXIT_USAGE);
         TB_TEST_EXPECT_STRING(out.error.text, ==,
-                              "tool run: error: use --args to pass arguments to the program\n");
+                              "tool run: error: use --args to pass arguments to the program\n"
+                              "Run 'tool run --help' for more.\n");
         TB_TEST_EXPECT_UINT(given.count, ==, 0);
     }
+}
+
+/* -------------------------------------------------------------------------
+ * Help, in every spelling, wherever it is given (issue #549).
+ * ------------------------------------------------------------------------- */
+
+/* The spellings of help every command takes: the usual two, and the
+ * capitals a caps-lock or a habit gives. */
+static const char *const help_spellings[] = {"--help", "-h", "--HELP", "-H"};
+
+TB_TEST(core_command, the_program_s_help_is_spelled_in_any_case)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    capture expected = {0};
+
+    tb_command_write_help(registry, &tool, capture_write, &expected);
+    for (size_t index = 0; index < TB_CLI_COUNT_OF(help_spellings); index++)
+    {
+        const char *const line[] = {"tool", help_spellings[index]};
+        TB_TEST_CONTEXT("%s", help_spellings[index]);
+        TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, line, &out), ==, EXIT_SUCCESS);
+        TB_TEST_EXPECT_STRING(out.output.text, ==, expected.text);
+        TB_TEST_EXPECT_STRING(out.error.text, ==, "");
+    }
+    TB_TEST_EXPECT_UINT(seen.calls, ==, 0);
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, help_and_help_command_write_the_same_text)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    char expected[CAPTURE_CAPACITY] = {0};
+
+    const char *const by_command[] = {"tool", "help", "greet"};
+    TB_TEST_REQUIRE_INT(run_line(registry, &tool, 3, by_command, &out), ==, EXIT_SUCCESS);
+    TB_TEST_REQUIRE(tb_str_starts_with(out.output.text, "usage: tool greet [options] [WHO]\n"));
+    (void)tb_fmt_buffer(expected, sizeof(expected), "%s", out.output.text);
+    for (size_t index = 0; index < TB_CLI_COUNT_OF(help_spellings); index++)
+    {
+        const char *const line[] = {"tool", "greet", help_spellings[index]};
+        TB_TEST_CONTEXT("%s", help_spellings[index]);
+        TB_TEST_EXPECT_INT(run_line(registry, &tool, 3, line, &out), ==, EXIT_SUCCESS);
+        TB_TEST_EXPECT_STRING(out.output.text, ==, expected);
+        TB_TEST_EXPECT_STRING(out.error.text, ==, "");
+    }
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, a_command_s_help_wins_wherever_it_is_given)
+{
+    /* After a word that only --args may give, after an unknown option, and
+     * after a good one: the help, and nothing run. */
+    static const char *const after_word[] = {"tool", "run", "input.txt", "--HELP"};
+    static const char *const after_unknown[] = {"tool", "run", "--frobnicate", "-H"};
+    static const char *const after_good[] = {"tool", "run", "--verbose", "-h"};
+    const char *const *const lines[] = {after_word, after_unknown, after_good};
+
+    for (size_t index = 0; index < TB_CLI_COUNT_OF(lines); index++)
+    {
+        program_arguments given = {0};
+        streams out;
+        TB_TEST_CONTEXT("line %zu", index);
+        TB_TEST_EXPECT_INT(run_runner(&given, 4, lines[index], &out), ==, EXIT_SUCCESS);
+        TB_TEST_EXPECT(tb_str_starts_with(out.output.text, "usage: tool run [options]\n"));
+        TB_TEST_EXPECT_STRING(out.error.text, ==, "");
+        TB_TEST_EXPECT_UINT(given.count, ==, 0);
+    }
+}
+
+TB_TEST(core_command, help_after_args_is_the_program_s_word)
+{
+    program_arguments given = {0};
+    streams out;
+    const char *const line[] = {"tool", "run", "--args", "--help", "-H"};
+
+    TB_TEST_EXPECT_INT(run_runner(&given, 5, line, &out), ==, EXIT_SUCCESS);
+    TB_TEST_REQUIRE_UINT(given.count, ==, 2);
+    TB_TEST_EXPECT_STRING(given.words[0], ==, "--help");
+    TB_TEST_EXPECT_STRING(given.words[1], ==, "-H");
+    TB_TEST_EXPECT_STRING(out.output.text, ==, "");
+}
+
+/* A command that finds a wrong command line of its own. */
+static int refuses(const tb_command_call *call)
+{
+    return tb_command_usage_error(call, "--%s and --%s cannot both be given", "json", "src");
+}
+
+TB_TEST(core_command, a_command_s_own_usage_error_has_the_parser_s_shape)
+{
+    tb_command_registry *const registry = tb_command_registry_create();
+    const tb_command entry = {.name = "doc", .run = refuses};
+    const char *const line[] = {"tool", "doc"};
+    streams out;
+
+    TB_TEST_REQUIRE_UINT(tb_command_register(registry, &entry), ==, TB_COMMAND_OK);
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, line, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_STRING(out.error.text, ==,
+                          "tool doc: error: --json and --src cannot both be given\n"
+                          "Run 'tool doc --help' for more.\n");
+    TB_TEST_EXPECT_STRING(out.output.text, ==, "");
+    tb_command_registry_destroy(registry);
+}
+
+TB_TEST(core_command, an_unknown_command_points_to_the_program_s_help)
+{
+    recorded seen = {0};
+    streams out;
+    tb_command_registry *const registry = make_registry(&seen);
+    const char *const line[] = {"tool", "gret"};
+
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 2, line, &out), ==, TB_CLI_EXIT_USAGE);
+    TB_TEST_EXPECT_STRING(out.error.text, ==,
+                          "usage: tool [options] [<command> ...]\n"
+                          "tool: error: unknown command 'gret'; did you mean 'greet'?\n"
+                          "Run 'tool --help' for more.\n");
+    tb_command_registry_destroy(registry);
 }

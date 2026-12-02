@@ -736,6 +736,12 @@ int tb_host_command_new(const tb_command_call *call)
     tb_new_run run = {.call = call};
     int status = EXIT_SUCCESS;
 
+    /* The parse first: help, wherever it is given, is all that is done. */
+    const tb_cli_result parsed = tb_cli_parse(&command, call->count, call->arguments, &outcome);
+    if (parsed == TB_CLI_HELP || parsed == TB_CLI_VERSION)
+    {
+        return tb_command_finish(call, &outcome);
+    }
     const char *const repeated = tb_new_repeated(call);
     if (repeated != NULL)
     {
@@ -746,7 +752,7 @@ int tb_host_command_new(const tb_command_call *call)
         tb_new_error(&run, line);
         return TB_CLI_EXIT_USAGE;
     }
-    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    if (parsed != TB_CLI_OK)
     {
         return tb_command_finish(call, &outcome);
     }

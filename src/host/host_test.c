@@ -39,8 +39,10 @@ int tb_host_command_test(const tb_command_call *call)
             "Badger::Test and each of its test_ methods. They run headless, granted only the "
             "features the project declares. It exits 0 when every test passes, and 1 "
             "otherwise.\n\n",
-        .epilog = "For example: badger test; badger test --run Greeting; and badger -C "
-                  "tools/weather test --json.\n\n",
+        .epilog = "Examples:\n\n"
+                  "  badger test\n"
+                  "  badger test --run Greeting\n"
+                  "  badger -C tools/weather test --json\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
     };

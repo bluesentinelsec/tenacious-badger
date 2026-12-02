@@ -345,9 +345,46 @@ tb_cli_option tb_command_args_option(const char *const **arguments, size_t *coun
     return option;
 }
 
+int tb_command_usage_error(const tb_command_call *call, const char *format, ...)
+{
+    va_list arguments;
+
+    TB_ASSERT(call != NULL && call->io != NULL && format != NULL);
+    (void)tb_fmt_write(call->io->error, call->io->error_context, "%s: error: ", call->name);
+    va_start(arguments, format);
+    (void)tb_fmt_vwrite(call->io->error, call->io->error_context, format, arguments);
+    va_end(arguments);
+    (void)tb_fmt_write(call->io->error, call->io->error_context, "\nRun '%s --help' for more.\n",
+                       call->name);
+    return TB_CLI_EXIT_USAGE;
+}
+
+/* Whether help is asked for before the program's arguments begin: the
+ * command's parse then gives it, whatever else is wrong. */
+static bool tb_command_asks_for_help(const tb_command_call *call)
+{
+    for (size_t index = 1; index < call->count; index++)
+    {
+        const char *const argument = call->arguments[index];
+        if (tb_str_equal(argument, "--" TB_COMMAND_ARGS) || tb_str_equal(argument, "--"))
+        {
+            return false;
+        }
+        if (tb_cli_is_help(argument))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool tb_command_check_args(const tb_command_call *call)
 {
     TB_ASSERT(call != NULL);
+    if (tb_command_asks_for_help(call))
+    {
+        return true;
+    }
     for (size_t index = 1; index < call->count; index++)
     {
         const char *const argument = call->arguments[index];
@@ -357,7 +394,8 @@ bool tb_command_check_args(const tb_command_call *call)
         }
         if (tb_str_equal(argument, "--") || argument[0] != '-' || argument[1] == '\0')
         {
-            tb_command_error(call, "use --%s to pass arguments to the program", TB_COMMAND_ARGS);
+            (void)tb_command_usage_error(call, "use --%s to pass arguments to the program",
+                                         TB_COMMAND_ARGS);
             return false;
         }
     }
@@ -534,11 +572,6 @@ static size_t tb_command_program_option(const tb_command_program *program, const
     const size_t equals = tb_str_find_char(argument, 0, TB_STR_END, '=');
     const size_t name_end = equals == TB_STR_NOT_FOUND ? tb_str_length(argument) : equals;
 
-    if (tb_str_equal(argument, "-h") || tb_str_equal(argument, "--help") ||
-        (program->version != NULL && tb_str_equal(argument, "--version")))
-    {
-        return 1;
-    }
     for (size_t index = 0; index < program->option_count; index++)
     {
         const tb_cli_option *const option = &program->options[index];
@@ -562,6 +595,12 @@ static size_t tb_command_program_option(const tb_command_program *program, const
             return 1;
         }
         return 2;
+    }
+    /* After the program's own, so that one it declares as -H is its own. */
+    if (tb_cli_is_help(argument) ||
+        (program->version != NULL && tb_str_equal(argument, "--version")))
+    {
+        return 1;
     }
     return 0;
 }
