@@ -482,7 +482,11 @@ bool tb_build_link_program(tb_build_session *session)
                                 tb_fmt_string(NULL, "-DTB_RUNNER_KEY_FILE=%s",
                                               session->obfuscate ? session->key_file : ""));
     tb_build_host_runner_arguments(session, &configure);
-    const char *const compile[] = {"--build", build, "--config", session->configuration};
+    /* Built clean, two sources and a link: a make that tells time by the
+     * second, as macOS's does, would keep an object from a build of the
+     * same second, such as one in the other data mode. */
+    const char *const compile[] = {"--build", build, "--config", session->configuration,
+                                   "--clean-first"};
     tb_build_strings install = {0};
     tb_build_strings_push(&install, "--install");
     tb_build_strings_push(&install, build);
