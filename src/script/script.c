@@ -977,28 +977,6 @@ static mrb_value tb_script_m_p(mrb_state *mrb, mrb_value self)
     return mrb_ary_new_from_values(mrb, count, values);
 }
 
-/* Badger.log(*objects), Badger.warn(*objects), Badger.error(*objects). */
-static mrb_value tb_script_badger_log(mrb_state *mrb, mrb_value self)
-{
-    (void)self;
-    tb_script_log(mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, false, " "));
-    return mrb_nil_value();
-}
-
-static mrb_value tb_script_badger_warn(mrb_state *mrb, mrb_value self)
-{
-    (void)self;
-    tb_script_log(mrb->ud, TB_LOG_WARNING, tb_script_join_arguments(mrb, false, " "));
-    return mrb_nil_value();
-}
-
-static mrb_value tb_script_badger_error(mrb_state *mrb, mrb_value self)
-{
-    (void)self;
-    tb_script_log(mrb->ud, TB_LOG_ERROR, tb_script_join_arguments(mrb, false, " "));
-    return mrb_nil_value();
-}
-
 /* Defines what the engine adds to Ruby; it raises when memory runs out. */
 static mrb_value tb_script_define(mrb_state *mrb, void *userdata)
 {
@@ -1016,9 +994,6 @@ static mrb_value tb_script_define(mrb_state *mrb, void *userdata)
     struct RClass *badger = mrb_define_module(mrb, "Badger");
     /* What the engine raises for a failure of its own, as AGENTS.md has it. */
     mrb_define_class_under(mrb, badger, "Error", E_STANDARD_ERROR);
-    mrb_define_module_function(mrb, badger, "log", tb_script_badger_log, MRB_ARGS_ANY());
-    mrb_define_module_function(mrb, badger, "warn", tb_script_badger_warn, MRB_ARGS_ANY());
-    mrb_define_module_function(mrb, badger, "error", tb_script_badger_error, MRB_ARGS_ANY());
     return mrb_nil_value();
 }
 
@@ -1110,6 +1085,10 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
         return failed;
     }
     tb_script_result defined = tb_script_actor_define(made);
+    if (defined == TB_SCRIPT_OK)
+    {
+        defined = tb_script_log_define(made);
+    }
     if (defined == TB_SCRIPT_OK)
     {
         defined = tb_script_features_define(made);

@@ -168,6 +168,42 @@ module back as it started. It is for the end of a program, and for tests,
 which call it at the end of each case. No other thread may use the module
 while it runs, and every `tb_log` is invalid after it.
 
+## Ruby
+
+`Badger::Log` is the same loggers, defined in C over this API (decision
+0007); the [cheat sheet](ruby-cheatsheet.md#badgerlog) lists every method.
+A message is one String, made with Ruby's own interpolation:
+
+```ruby
+log = Badger::Log.get("app.net")
+log.info("connected to #{host} on #{port}")
+log.log(:trace, "sent #{count} bytes")
+
+Badger::Log.add_level(25, :audit)
+log.log(:audit, "#{user} signed in")
+
+log.level = :warning
+errors = Badger::Log::Handler.stderr
+errors.format = "{time} {level} {name}: {message}"
+errors.level = :error
+log.add_handler(errors)
+```
+
+A level is a Symbol of a registered name in lower case (`:info`, `:audit`)
+or an Integer. Each record carries the Ruby file and line that logged it. A
+failure raises `Badger::Log::Error`, a `Badger::Error`: a malformed name, a
+level that is not registered, a format with an unknown field, a message that
+is not UTF-8, and a handler that fails to write. A record below its
+logger's level is no failure, and returns `nil` as any other does.
+
+Ruby makes standard error and standard output handlers. It makes no handler
+that calls Ruby, because a record may be written from any thread, and a
+script state belongs to one; nor one that writes a file, which would reach
+past the project's files (#564).
+
+`print`, `puts` and `p` write to the script state's own logger, as before
+([scripting](scripting.md#running-scripts)).
+
 ## Subsystems
 
 The renderer, the RHI and the script state log to the `tb_log` given in
