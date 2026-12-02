@@ -1,11 +1,11 @@
 # Documentation of a project's Ruby
 
-`badger doc` is to show a project's documentation in the terminal, as
-`go doc` shows Go's. The runtime does the work ([decision
+`badger doc` shows a project's documentation in the terminal, as `go doc`
+shows Go's ([badger-doc](badger-doc.md)). The runtime does the work ([decision
 0008](decisions/0008-badger-is-the-studio.md)), so the command line and the
 studio's GUI show the same: `badger/doc.h` reads a project's Ruby into an
 index, looks names up in go doc's forms, and renders an entry as text for a
-terminal or the whole index as JSON. The command itself is #530.
+terminal or the whole index as JSON.
 
 ```c
 tb_doc_index *index = tb_doc_index_create();
@@ -214,7 +214,6 @@ and access as names.
 
 ## Not yet
 
-- **`badger doc`**, the command over this API: #530.
 - **The engine's own Ruby API** (`Badger::*`) has no documentation the
   runtime can read: its methods are defined in C, and documented only in
   the [cheat sheet](ruby-cheatsheet.md). #531 proposes a table in C beside

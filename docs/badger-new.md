@@ -290,7 +290,7 @@ and run `git init`.
 - Each flag is written once, as `--flag value` or `--flag=value`. Repeating a flag is an error.
 - The flags may come in any order.
 - An unknown flag is an error that suggests the nearest one.
-- There are no short forms, except the global `-C`, so every argument stays explicit.
+- Its flags have no short forms yet, apart from the global `-C`; decision 0014 now allows a one-letter abbreviation for any flag.
 
 **Deliberately absent:**
 - positional arguments;
