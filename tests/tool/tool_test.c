@@ -135,9 +135,9 @@ static bool tool_flush(void *context)
     return true;
 }
 
-/* Runs the project with arguments; its exit code. */
-static int tool_run(const tool_tree *tree, tool_console *console, const char *const *arguments,
-                    size_t count)
+/* Runs the project with arguments, colored as `color` says; its exit code. */
+static int tool_run_colored(const tool_tree *tree, tool_console *console,
+                            const char *const *arguments, size_t count, tb_color_when color)
 {
     console->output = tb_str_dup(NULL, "");
     console->error = tb_str_dup(NULL, "");
@@ -147,12 +147,21 @@ static int tool_run(const tool_tree *tree, tool_console *console, const char *co
     options.arguments = arguments;
     options.argument_count = count;
     options.console = &functions;
+    options.color = color;
     return tb_tool_run(&options);
 }
 
+/* Runs the project with arguments; its exit code. */
+static int tool_run(const tool_tree *tree, tool_console *console, const char *const *arguments,
+                    size_t count)
+{
+    return tool_run_colored(tree, console, arguments, count, TB_COLOR_AUTO);
+}
+
 /* Runs the project's tests, selecting those `run` names, as JSON when
- * `json` is; the exit code. */
-static int tool_test(const tool_tree *tree, tool_console *console, const char *run, bool json)
+ * `json` is, colored as `color` says; the exit code. */
+static int tool_test_colored(const tool_tree *tree, tool_console *console, const char *run,
+                             bool json, tb_color_when color)
 {
     console->output = tb_str_dup(NULL, "");
     console->error = tb_str_dup(NULL, "");
@@ -162,7 +171,15 @@ static int tool_test(const tool_tree *tree, tool_console *console, const char *r
     options.run = run;
     options.json = json;
     options.console = &functions;
+    options.color = color;
     return tb_tool_test(&options);
+}
+
+/* Runs the project's tests, selecting those `run` names, as JSON when
+ * `json` is; the exit code. */
+static int tool_test(const tool_tree *tree, tool_console *console, const char *run, bool json)
+{
+    return tool_test_colored(tree, console, run, json, TB_COLOR_AUTO);
 }
 
 static void tool_expect_output(const tool_console *console, const char *text)
@@ -525,6 +542,101 @@ TB_TEST(tool, a_project_without_tests_passes)
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_test(&tree, &console, NULL, false), ==, TB_TOOL_EXIT_SUCCESS);
     TB_TEST_EXPECT_STRING(console.output, ==, "ok    no tests to run\n");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+/* ---------------------------------------------------------------------------
+ * Color: a caller's console is colored only under always; what the program
+ * writes, and JSON, never.
+ * ------------------------------------------------------------------------- */
+
+/* A diagnostic is colored in its parts: the place bold, error: red, the
+ * rule dim. */
+TB_TEST(tool, always_colors_a_diagnostic)
+{
+    tool_tree tree = {0};
+    tool_open(&tree, "", "def helper(args)\nend\n");
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_run_colored(&tree, &console, NULL, 0, TB_COLOR_ALWAYS), ==,
+                       TB_TOOL_EXIT_FAILURE);
+    TB_TEST_EXPECT_STRING(console.error, ==,
+                          "\x1b[1mmain.rb:1:1:\x1b[0m \x1b[1;31merror:\x1b[0m a tool defines "
+                          "main(args): add \"def main(args)\" to main.rb "
+                          "\x1b[2m[tool-main]\x1b[0m\n");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+/* What main writes is the program's: a line shaped like a diagnostic is
+ * not colored. */
+TB_TEST(tool, always_leaves_what_the_program_writes_alone)
+{
+    TOOL_REQUIRE_CONSOLE();
+    tool_tree tree = {0};
+    tool_open(&tree, "\"console\"",
+              "def main(args)\n  $stderr.puts(\"x.rb:1:1: error: mine [own]\")\nend\n");
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_run_colored(&tree, &console, NULL, 0, TB_COLOR_ALWAYS), ==,
+                       TB_TOOL_EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(console.error, ==, "x.rb:1:1: error: mine [own]\n");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+/* PASS green, FAIL red and ERROR yellow, the names in their columns; the
+ * summary's FAIL red; and none of it under auto, nor in JSON. */
+TB_TEST(tool, always_colors_the_report_of_the_tests)
+{
+    tool_tree tree = {0};
+    tool_open(&tree, "", "def main(args)\nend\n");
+    tool_file(&tree, "checks_test.rb",
+              "class ChecksTest < Badger::Test\n"
+              "  def test_fails\n"
+              "    assert_equal(1, 2)\n"
+              "  end\n"
+              "\n"
+              "  def test_raises\n"
+              "    raise(\"jammed\")\n"
+              "  end\n"
+              "\n"
+              "  def test_passes\n"
+              "    assert_true(true)\n"
+              "  end\n"
+              "end\n");
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_test_colored(&tree, &console, NULL, false, TB_COLOR_ALWAYS), ==,
+                       TB_TOOL_EXIT_FAILURE);
+    tool_expect_output(&console, "\x1b[1;31mFAIL\x1b[0m  checks_test.rb ChecksTest#test_fails\n");
+    tool_expect_output(&console, "\x1b[32mPASS\x1b[0m  checks_test.rb ChecksTest#test_passes\n");
+    tool_expect_output(&console, "\x1b[1;33mERROR\x1b[0m checks_test.rb ChecksTest#test_raises\n");
+    tool_expect_output(&console, "\x1b[1;31mFAIL\x1b[0m  1 passed, 1 failed, 1 errored\n");
+    tool_console_release(&console);
+
+    const tb_color_when plain[] = {TB_COLOR_AUTO, TB_COLOR_NEVER};
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(plain); index++)
+    {
+        TB_TEST_CONTEXT("%s", tb_color_when_name(plain[index]));
+        (void)tool_test_colored(&tree, &console, NULL, false, plain[index]);
+        tool_expect_output(&console, "PASS  checks_test.rb ChecksTest#test_passes\n");
+        tool_expect_no_output(&console, "\x1b");
+        tool_console_release(&console);
+    }
+    (void)tool_test_colored(&tree, &console, NULL, true, TB_COLOR_ALWAYS);
+    tool_expect_output(&console, "\"passed\": 1");
+    tool_expect_no_output(&console, "\x1b");
+    tool_console_release(&console);
+    tool_close(&tree);
+}
+
+TB_TEST(tool, always_colors_the_ok_of_a_project_that_passes)
+{
+    tool_tree tree = {0};
+    tool_open(&tree, "", "def main(args)\nend\n");
+    tool_console console = {0};
+    TB_TEST_EXPECT_INT(tool_test_colored(&tree, &console, NULL, false, TB_COLOR_ALWAYS), ==,
+                       TB_TOOL_EXIT_SUCCESS);
+    TB_TEST_EXPECT_STRING(console.output, ==, "\x1b[32mok\x1b[0m    no tests to run\n");
     tool_console_release(&console);
     tool_close(&tree);
 }

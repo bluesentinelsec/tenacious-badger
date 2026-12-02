@@ -5,6 +5,8 @@
 #ifndef TB_TOOL_INTERNAL_H
 #define TB_TOOL_INTERNAL_H
 
+#include "badger/color.h"
+#include "badger/process.h"
 #include "badger/script.h"
 
 #include <stdbool.h>
@@ -21,10 +23,17 @@ struct tb_vfs;
 #define TB_TOOL_ENTRY "main"
 #define TB_TOOL_ENTRY_FILE "main.rb"
 
-/* A tool project, opened: what a run holds, released by tb_tool_close(). */
+/* A tool project, opened: what a run holds, released by tb_tool_close().
+ * Begun by tb_tool_begin(). */
 typedef struct tb_tool_session
 {
+    /* Where diagnostics are said: `script_console`, its error stream's
+     * diagnostics colored where that stream is (badger/color.h). */
     const tb_script_console *console;
+    /* The console as the caller gave it, which the script reads and writes. */
+    const tb_script_console *script_console;
+    tb_script_console colored; /* What `console` points to. */
+    bool color_error;
     struct tb_data_registry *registry;
     struct tb_data_diagnostics *diagnostics;
     struct tb_project *project;
@@ -33,6 +42,14 @@ typedef struct tb_tool_session
     char *source;
     struct tb_vfs *vfs;
 } tb_tool_session;
+
+/* Whether a console's stream is colored under `when`: the standard console
+ * as the process's policy says, and a caller's only under always. */
+bool tb_tool_colors(const tb_script_console *console, tb_color_when when, tb_process_stream stream);
+
+/* Begins a session: its console the one given, or the standard console for
+ * NULL, with its diagnostics colored as `when` says. */
+void tb_tool_begin(tb_tool_session *session, const tb_script_console *given, tb_color_when when);
 
 /* Writes a line, formatted, to the console's error stream. */
 void tb_tool_say(const tb_script_console *console, const char *format, ...);
