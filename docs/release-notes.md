@@ -548,6 +548,15 @@ breaks no rule, and so is each ```` ```ruby ```` block of the docs and
 `@code{.rb}` block of a public header. `badger new`'s test checks what it
 writes with `badger format --check`.
 
+`badger new` says what became of the project's repository. When git is not
+found it still makes the project, then warns on standard error and says how
+to add a repository later; asking for `--vcs git` without git is an error that
+makes nothing. When `git init` fails, git's reason is a warning and the
+project is kept without the half-made repository. Inside an existing
+repository, one line says none was made. The `.gitignore` it writes is short
+and commented: badger's own `/.badger/` and `/out/`, `.DS_Store` and
+`Thumbs.db`, and editors' swap files. See [badger new](badger-new.md#9-version-control).
+
 Logging follows Python's `logging` (decision 0020). `tb_log_get("app.net")`
 gives a named logger in a hierarchy, and `tb_log_info(log, "loaded %s",
 name)` writes to it, with the caller's file and line; `tb_log_debug`,
