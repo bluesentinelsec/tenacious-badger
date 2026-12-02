@@ -553,7 +553,7 @@ of Burrow: `badger.exe` with its version resources and icon on Windows;
 `Badger.app` on macOS, assembled around the build's executable, so that
 `Badger.app/Contents/MacOS/badger` takes every command from a terminal; and
 a desktop entry and AppStream metadata on Linux. The application identifier
-is `io.github.bluesentinelsec.badger`. `badger doctor` checks that badger is
+is `io.github.bluesentinelsec.badger`. `badger selftest` checks that badger is
 whole: its runtime loads, and its screens build from its content. What
 Burrow had that any game needs is the runtime's: the world grid texture
 (`tb_image_fill_world_grid()`), a first-person controller

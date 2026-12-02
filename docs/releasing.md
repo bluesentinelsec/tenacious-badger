@@ -46,7 +46,7 @@ demo's files, and the cards) in `Demo/`, beside the executable or in
 `Badger.app/Contents/Resources`. A Release build compiles no shaders at run
 time (`shaders.runtime_compile` is off), so it draws only with what the
 libraries hold. The export's check requires each shader library and each file
-of the content to match the build's, and `badger doctor` builds the home,
+of the content to match the build's, and `badger selftest` builds the home,
 pause and options screens from the export's own content. CI then plays the
 extracted Windows export on OpenGL, Vulkan and Direct3D, and the Linux export
 on EGL, GLX and Vulkan, switching the graphics device while a demo is paused
@@ -64,7 +64,7 @@ ctest --preset release
 python3 tools/package_desktop.py --build build/release --output dist
 ```
 
-The script stages the native files, validates metadata, runs `badger doctor`, creates
+The script stages the native files, validates metadata, runs `badger selftest`, creates
 an archive, extracts it to a separate directory, and repeats validation and launch
 without development library-path overrides. Windows also checks PE imports for
 unwanted runtime dependencies; macOS verifies the bundle's ad-hoc signature.

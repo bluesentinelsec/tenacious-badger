@@ -319,10 +319,10 @@ static int tb_host_cli_run(const tb_host_cli *cli)
     return status;
 }
 
-/* `NAME doctor`: whether this program is whole, as an export's check
+/* `NAME selftest`: whether this program is whole, as an export's check
  * asks: its runtime library loaded, and its screens built from its
  * content, without a window. */
-static int tb_host_cli_doctor(const tb_command_call *call)
+static int tb_host_cli_selftest(const tb_command_call *call)
 {
     const tb_host_cli *const cli = call->context;
     const tb_host_program *const program = cli->program;
@@ -568,12 +568,12 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                               .run = tb_host_cli_demos,
                               .context = cli,
                               .version = 1};
-    const tb_command doctor = {.name = "doctor",
-                               .summary = "Check that this program is whole: its runtime and its "
-                                          "content.",
-                               .run = tb_host_cli_doctor,
-                               .context = cli,
-                               .version = 1};
+    const tb_command selftest = {.name = "selftest",
+                                 .summary = "Check that this program is whole: its runtime and its "
+                                            "content.",
+                                 .run = tb_host_cli_selftest,
+                                 .context = cli,
+                                 .version = 1};
 
     const tb_command create = {.name = "new",
                                .summary = "Create a project, asking for what is not given.",
@@ -587,7 +587,7 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
 
     (void)tb_command_register(registry, &studio);
     (void)tb_command_register(registry, &demos);
-    (void)tb_command_register(registry, &doctor);
+    (void)tb_command_register(registry, &selftest);
     const tb_command run = {.name = "run",
                             .summary = "Run the tool project here, with its program's arguments.",
                             .run = tb_host_command_run,
