@@ -8,7 +8,10 @@
  * `main`: it loads the project, grants its scripts only the features its
  * manifest declares, calls `main` with the program's arguments, and returns
  * the exit code. tb_tool_test() is what `badger test` calls: it runs every
- * `*_test.rb` of the project.
+ * `*_test.rb` of the project. tb_tool_run_package() is what a program that
+ * `badger build` made calls: it runs the same tool from its package, the
+ * bytecode of its Ruby and its `data/`, compiled into the program or in a
+ * file beside it.
  *
  * @code
  * int main(int count, char **values)
@@ -41,6 +44,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /** @brief The exit code of `main` returning, or of `exit` or `exit(true)`. */
 #define TB_TOOL_EXIT_SUCCESS 0
@@ -95,6 +99,69 @@ typedef struct tb_tool_options
  * @par Threading Stage-owned by the calling thread for the run.
  */
 TB_API int tb_tool_run(const tb_tool_options *options);
+
+/** @brief How to run a tool shipped as a package (badger/package.h), as
+ * `badger build` makes one. Zero-initialize with #TB_TOOL_PACKAGE_OPTIONS_INIT. */
+typedef struct tb_tool_package_options
+{
+    /** Required, borrowed for the call: the program's name, its binary such
+     * as "Weather-Report", which its diagnostics begin with. */
+    const char *name;
+    /** The package compiled into the program, borrowed for the call; NULL
+     * when it is in a file, `path`. */
+    const void *bytes;
+    /** Bytes of `bytes`. */
+    size_t length;
+    /** The package's file, an absolute UTF-8 path, borrowed for the call;
+     * NULL when it is compiled in. Exactly one of `bytes` and `path` is
+     * given. */
+    const char *path;
+    /** The key of an obfuscated package, #TB_TOOL_PACKAGE_KEY_SIZE bytes,
+     * copied; NULL for one that is not obfuscated. */
+    const uint8_t *key;
+    /** The features its manifest declared, which the program was built
+     * with: granted, and no others. Borrowed for the call; NULL with a
+     * count of 0 for none. */
+    const char *const *features;
+    /** Names in `features`. */
+    size_t feature_count;
+    /** `main`'s `args`, and `ARGV`, as tb_tool_options has them. */
+    const char *const *arguments;
+    /** Strings in `arguments`. */
+    size_t argument_count;
+    /** As tb_tool_options::console. */
+    const tb_script_console *console;
+    /** As tb_tool_options::color. */
+    tb_color_when color;
+} tb_tool_package_options;
+
+/** @brief Bytes of a package's key: TB_PACKAGE_KEY_SIZE (badger/package.h). */
+#define TB_TOOL_PACKAGE_KEY_SIZE 32u
+
+/** @brief Package options with every field at its default. */
+#define TB_TOOL_PACKAGE_OPTIONS_INIT                                                               \
+    {NULL, NULL, 0, NULL, NULL, NULL, 0, NULL, 0, NULL, TB_COLOR_AUTO}
+
+/**
+ * @brief Run a tool from its package: mount it at the root of a VFS, grant
+ * the features given and no others, require `main`, and call `main(args)`,
+ * as tb_tool_run() does for a project's directory.
+ *
+ * The package holds the bytecode of the tool's Ruby, `main.mrb` and the
+ * rest beside the names of their sources (tb_script_compile()), and its
+ * `data/`, which `Badger::Data` reads. A script requires by the source's
+ * name, and a backtrace gives it, as in `badger run`.
+ *
+ * Diagnostics are written as tb_tool_run() writes them, beginning with the
+ * program's name for a package that cannot be read: `Weather-Report: error:
+ * its data, /opt/weather/Weather-Report.bpk, is missing: ship it beside the
+ * program [package]`. A wrong key and a damaged package are diagnostics of
+ * their own.
+ * @param options Required; `name`, and `bytes` or `path`, are required.
+ * @return As tb_tool_run().
+ * @par Threading Stage-owned by the calling thread for the run.
+ */
+TB_API int tb_tool_run_package(const tb_tool_package_options *options);
 
 /** @brief How to run a tool's tests. Zero-initialize with #TB_TOOL_TEST_OPTIONS_INIT. */
 typedef struct tb_tool_test_options

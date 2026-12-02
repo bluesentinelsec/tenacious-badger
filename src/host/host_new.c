@@ -525,7 +525,8 @@ static void tb_new_next_steps(tb_new_run *run)
                            "  badger run --args Seattle    run it, passing \"Seattle\" to "
                            "main(args)\n"
                            "  badger test                  run its tests\n"
-                           "  badger package               build it to ship\n");
+                           "  badger build                 ship it as one program, in "
+                           "out/dist\n");
 }
 
 /* "Created tool `Weather-Report` in ./Weather-Report", and the repository

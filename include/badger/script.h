@@ -44,7 +44,8 @@
  * file, reaches no network, starts no process, and reads no clock except
  * through the engine: the runtime carries no gem that could. `Kernel#print`,
  * `puts` and `p` write to the state's log; `Badger::Log` reaches the
- * engine's loggers by name (badger/log.h).
+ * engine's loggers by name (badger/log.h); `Badger::Data` reads the files
+ * under `data/` of the VFS, a project's own data.
  *
  * **Actors.** A script class of `Badger::Actor` is what an actor's `script`
  * component names. It declares properties, which register in the data
@@ -123,6 +124,12 @@ typedef enum tb_script_result
 #define TB_SCRIPT_MOST_NAME 1024
 /** @brief Script roots of a state, at most. */
 #define TB_SCRIPT_MOST_ROOTS 16
+/** @brief Bytes of a file of a project's data a state reads, at most. */
+#define TB_SCRIPT_MOST_DATA ((size_t)256 << 20)
+/** @brief The suffix of a script's bytecode, which takes the place of its
+ * ".rb" in a state that reads bytecode: "lib/cli/app.mrb" is the bytecode of
+ * "lib/cli/app.rb" (tb_script_config::bytecode). */
+#define TB_SCRIPT_BYTECODE_SUFFIX ".mrb"
 
 /* ---------------------------------------------------------------------------
  * Features.
@@ -276,10 +283,17 @@ typedef struct tb_script_config
      * `badger test` makes; false for every other state, which has no such
      * name. */
     bool test;
+    /** Read a script's bytecode, made by tb_script_compile(), where its
+     * source is not: `require("lib/cli/app")` runs "lib/cli/app.mrb" when
+     * the VFS has no "lib/cli/app.rb". Only for a VFS of files the engine's
+     * own compiler made, such as a package that `badger build` wrote: the VM
+     * runs bytecode without verifying it. false reads source alone. */
+    bool bytecode;
 } tb_script_config;
 
 /** @brief A configuration with every field at its default. */
-#define TB_SCRIPT_CONFIG_INIT {NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0, false}
+#define TB_SCRIPT_CONFIG_INIT                                                                      \
+    {NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0, false, false}
 
 /** @brief What went wrong in the last call that failed. Owned by the state. */
 typedef struct tb_script_error
@@ -378,6 +392,43 @@ TB_API tb_script_result tb_script_call_with_strings(tb_script *script, const cha
  */
 TB_API tb_script_result tb_script_eval(tb_script *script, const char *name, const char *source,
                                        size_t length);
+
+/** @brief Bytes of the message of a syntax error that tb_script_compile() reports, at most. */
+#define TB_SCRIPT_SYNTAX_MESSAGE_CAPACITY 256
+
+/** @brief Where and why a source did not compile. */
+typedef struct tb_script_syntax
+{
+    int32_t line;   /**< Its line, from 1; 0 when unknown. */
+    int32_t column; /**< Its column, from 1; 0 when unknown. */
+    /** What is wrong, as mruby's parser says it, terminated and cut short at
+     * the capacity. */
+    char message[TB_SCRIPT_SYNTAX_MESSAGE_CAPACITY];
+} tb_script_syntax;
+
+/**
+ * @brief Compile a Ruby source file to bytecode, which a state configured
+ * with tb_script_config::bytecode runs in its place.
+ *
+ * The bytecode keeps the file's name and lines, so that a backtrace of the
+ * code it runs reads as one of its source does. It runs only on the mruby of
+ * the same version of the engine. Nothing is run: compiling a file has no
+ * effect but its bytecode.
+ * @param name Required: the VFS name the file is required by, such as
+ * "lib/cli/app.rb", which errors and backtraces give.
+ * @param source Borrowed UTF-8 for the call; need not be terminated; NULL
+ * only at length 0.
+ * @param length Bytes of `source`, at most #TB_SCRIPT_MOST_SOURCE.
+ * @param[out] bytecode Required; on OK the bytecode, from tb_malloc(),
+ * which the caller releases with tb_free(); NULL otherwise.
+ * @param[out] size Required; bytes of the bytecode on OK, 0 otherwise.
+ * @param[out] syntax Optional; on SYNTAX_ERROR, where and why.
+ * @return OK; SYNTAX_ERROR; LIMIT for a source too large; or NO_MEMORY.
+ * @par Threading Thread-safe: each call compiles in a state of its own.
+ */
+TB_API tb_script_result tb_script_compile(const char *name, const char *source, size_t length,
+                                          uint8_t **bytecode, size_t *size,
+                                          tb_script_syntax *syntax);
 
 /* ---------------------------------------------------------------------------
  * Actors.

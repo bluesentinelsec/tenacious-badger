@@ -315,6 +315,40 @@ matched, `77` every selected case was skipped.
 
 Output is quiet by default: failures, skips, and a one-line summary.
 
+## What CI runs
+
+Every pull request and every push to `main` runs two workflows:
+
+- **CI** (`ci.yml`): Debug and Release builds on Windows with MSVC and on
+  Linux with GCC and Clang, and the macOS Release build with AppleClang. Each
+  runs every test, then installs the SDK and drives it from Python and from
+  independent consumers; the Release builds also package the desktop export
+  and launch it. Beside them: static analysis on Windows and Linux, coverage
+  on Linux, the build with the default platform adapter, formatting, the
+  foundation checks, shader reflection, and, on pull requests, benchmarks
+  against the base.
+- **Sanitizers** (`sanitizers.yml`): AddressSanitizer on Windows, and
+  AddressSanitizer with UndefinedBehaviorSanitizer and ThreadSanitizer on
+  Linux with GCC and Clang.
+
+Two workflows run only when asked, because their runners are slow or scarce:
+
+| Workflow | Jobs | Decision | Run it |
+| --- | --- | --- | --- |
+| `macOS extended` | macOS Debug, static analysis, coverage, ASan + UBSan and TSan, all with AppleClang | [0021](decisions/0021-macos-extended-on-demand.md) | Before a release, and after macOS platform work |
+| `Windows coverage` | Coverage with MSVC | [0015](decisions/0015-windows-coverage-on-demand.md) | After a change to a Windows adapter |
+
+Start one from the Actions tab, or on a branch from the command line; its
+run is listed with `gh run list --workflow <file>`:
+
+```sh
+gh workflow run macos-extended.yml --ref <branch>
+gh workflow run windows-coverage.yml --ref <branch>
+```
+
+A release tag runs CI, Sanitizers and `macOS extended`, and publishes only
+when all three pass; Windows coverage is not part of a release.
+
 ## IDE integration
 
 The integration rests on three things the framework produces, all standard:
@@ -436,7 +470,7 @@ it, with the same `.sanitized` names.
 | Compiler | ThreadSanitizer |
 | --- | --- |
 | GCC and Clang on Linux | Yes; CI runs both on every pull request |
-| AppleClang on macOS | Yes; CI runs it on every pull request |
+| AppleClang on macOS | Yes; the `macOS extended` workflow runs it when asked, and before every release |
 | MSVC | None. The option stops the configuration with a message. |
 
 **Windows is not covered.** The Windows adapter's locks and atomic operations
@@ -463,9 +497,17 @@ under the lock that the thread wrote it under.
 ## Coverage
 
 Every source under `src/` must have at least 80% of its lines of code run by
-the tests. CI measures it on Linux and macOS on every change, and fails on
-any file under the bar. No list of files is kept: a new source is held to the
-bar from the change that adds it.
+the tests. CI measures it on Linux on every change, and fails on any file
+under the bar. No list of files is kept: a new source is held to the bar from
+the change that adds it.
+
+macOS coverage runs only when asked, in the `macOS extended` workflow, and
+before every release ([decision 0021](decisions/0021-macos-extended-on-demand.md)):
+macOS runners are scarce. Run it after a change to macOS platform code:
+
+```sh
+gh workflow run macos-extended.yml --ref <branch>
+```
 
 Windows coverage runs only when asked ([decision
 0015](decisions/0015-windows-coverage-on-demand.md)): the collector takes over

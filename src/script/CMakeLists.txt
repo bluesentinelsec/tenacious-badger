@@ -35,6 +35,7 @@ file(CONFIGURE OUTPUT "${PROJECT_BINARY_DIR}/generated/script/script_features.h"
 set(TB_SCRIPT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/script.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/script_actor.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/script_data.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/script_debug.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/script_feature.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/script_log.c"

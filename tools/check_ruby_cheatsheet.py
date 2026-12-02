@@ -36,7 +36,7 @@ DEFINITION = re.compile(
     r'mrb_define_(method|class_method|module_function)\(\s*mrb\s*,\s*(\w+)\s*,\s*"([^"]+)"')
 MODULE = re.compile(r'(\w+)\s*=\s*mrb_define_module\(\s*mrb\s*,\s*"(\w+)"\s*\)')
 CLASS_UNDER = re.compile(
-    r'(\w+)\s*=\s*mrb_define_class_under\(\s*mrb\s*,\s*(\w+)\s*,\s*"(\w+)"')
+    r'(\w+)\s*=\s*mrb_define_(?:class|module)_under\(\s*mrb\s*,\s*(\w+)\s*,\s*"(\w+)"')
 MODULE_GET = re.compile(r'(\w+)\s*=\s*mrb_module_get\(\s*mrb\s*,\s*"(\w+)"\s*\)')
 CLASS = re.compile(r'(\w+)\s*=\s*mrb_define_class\(\s*mrb\s*,\s*"(\w+)"')
 KERNEL = re.compile(r'(\w+)\s*=\s*mrb->kernel_module\b')

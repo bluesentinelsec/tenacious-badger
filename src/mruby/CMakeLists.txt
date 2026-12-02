@@ -89,7 +89,8 @@ else()
     tb_configure_compiler(tb_mrbc_foundation)
     tb_add_mruby_objects(tb_mrbc_runtime ${tb_mruby_runtime_sources})
     target_compile_definitions(tb_mrbc_runtime PRIVATE TB_STATIC)
-    # Writing bytecode is the compiler's alone: the engine only reads it.
+    # Writing bytecode: the engine's own is in its library, which this tool
+    # cannot link (step 3).
     add_executable(badger-mrbc "${PROJECT_SOURCE_DIR}/tools/mrbc/mrbc.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/core/dump.c" $<TARGET_OBJECTS:tb_mrbc_runtime>)
     target_include_directories(badger-mrbc PRIVATE ${TB_MRUBY_INCLUDE_DIRECTORIES})
@@ -127,8 +128,10 @@ foreach(gem IN LISTS TB_MRUBY_GEMS)
 endforeach()
 
 # 3. The engine's mruby, once as the libraries take it and once instrumented.
+# It writes bytecode too, for tb_script_compile(): `badger build` ships a
+# tool's Ruby compiled.
 set(tb_mruby_sources ${tb_mruby_runtime_sources} ${tb_mruby_bytecode_sources}
-    "${CMAKE_CURRENT_SOURCE_DIR}/gems.c")
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/dump.c" "${CMAKE_CURRENT_SOURCE_DIR}/gems.c")
 tb_add_mruby_objects(tb_mruby ${tb_mruby_sources})
 target_compile_definitions(tb_mruby PRIVATE TB_BUILDING_BADGER)
 tb_cover_target(tb_mruby)

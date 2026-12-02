@@ -35,3 +35,5 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0017](0017-help-everywhere.md) | Every command shows its help on `--help` or `-h`, in any case, wherever it is given |
 | [0019](0019-console-color.md) | Console messages are colored by default, with an opt-out |
 | [0020](0020-python-style-logging.md) | Logging follows Python's `logging`: named loggers, numeric levels, handlers and formats |
+| [0021](0021-macos-extended-on-demand.md) | Most macOS jobs run when asked; macOS Release stays on every change |
+| [0022](0022-badger-build.md) | `badger build` ships a tool as one native program, its data in `data/` and a `.bpk`, obfuscation off by default |

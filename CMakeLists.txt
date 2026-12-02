@@ -37,6 +37,9 @@ option(TB_BUILD_SHADERS
     "Build badger-shaderc, and compile the engine's shaders ahead of time into shader libraries"
     ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_TESTS "Build the in-house test harness" ${PROJECT_IS_TOP_LEVEL})
+option(TB_BUILD_SHARED_LIBRARY
+    "Build and install the shared library; OFF builds the static one alone, as badger build's runtime is"
+    ON)
 option(TB_BUILD_DATA_TOOL "Build badger-data, which checks and formats project and scene files"
     ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_BENCHMARKS "Build the benchmarks of the foundation modules" ${PROJECT_IS_TOP_LEVEL})
@@ -76,6 +79,10 @@ endif()
 add_subdirectory(src)
 if(TB_BUILD_STUDIO)
     add_subdirectory(demo)
+    # Where badger, run from the build tree, finds the runtime's source that
+    # badger build compiles (src/builder/build_runtime.c). An export carries no
+    # such file.
+    file(WRITE "${PROJECT_BINARY_DIR}/bin/badger-root.txt" "${PROJECT_SOURCE_DIR}\n")
 endif()
 # The exported application's metadata, once its target exists.
 include(cmake/DesktopExports.cmake)

@@ -25,6 +25,13 @@ target_link_libraries(badger PUBLIC ${TB_MATH_LIBRARIES})
 target_link_libraries(badger_static PUBLIC ${TB_MATH_LIBRARIES})
 target_compile_definitions(badger PRIVATE TB_BUILDING_BADGER)
 target_compile_definitions(badger_static PUBLIC TB_STATIC)
+if(NOT TB_BUILD_SHARED_LIBRARY)
+    if(TB_BUILD_STUDIO OR TB_BUILD_TESTS)
+        message(FATAL_ERROR "TB_BUILD_SHARED_LIBRARY=OFF builds the static library alone: "
+            "turn off TB_BUILD_STUDIO and TB_BUILD_TESTS too")
+    endif()
+    set_target_properties(badger PROPERTIES EXCLUDE_FROM_ALL ON)
+endif()
 set_target_properties(badger PROPERTIES
     C_VISIBILITY_PRESET hidden
     VERSION "${PROJECT_VERSION}"
@@ -55,6 +62,7 @@ add_subdirectory(menus)
 add_subdirectory(settings)
 add_subdirectory(project)
 add_subdirectory(tool)
+add_subdirectory(builder)
 add_subdirectory(scene)
 add_subdirectory(input)
 add_subdirectory(game)

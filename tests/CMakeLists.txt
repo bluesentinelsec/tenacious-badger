@@ -190,6 +190,7 @@ set(TB_TEST_CASE_SOURCES
     project/project_test.c
     project/project_new_test.c
     project/vcs_test.c
+    tool/tool_package_test.c
     tool/tool_test.c
     scene/scene_test.c
     scene/scene_run_test.c
@@ -395,6 +396,7 @@ target_compile_definitions(tb_memory_checked_tests PRIVATE TB_TEST_CHECK_MEMORY)
 # engine is named here as it is named within the engine, such as
 # "jobs/deque.h".
 set(TB_INTERNAL_TEST_CASE_SOURCES
+    builder/build_icon_test.c
     core/decimal_fast_test.c
     terminal/terminal_decode_test.c
     core/decimal_rounding_test.c
@@ -562,7 +564,7 @@ if(TB_TERMINAL_DRIVER_SOURCES)
     endif()
 endif()
 set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCES}
-    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_PROJECT_SOURCES} ${TB_TOOL_SOURCES} ${TB_SCENE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
+    ${TB_CODEC_SOURCES} ${TB_MEDIA_SOURCES} ${TB_SERIALIZE_SOURCES} ${TB_DATA_SOURCES} ${TB_PROJECT_SOURCES} ${TB_TOOL_SOURCES} ${TB_BUILD_SOURCES} ${TB_SCENE_SOURCES} ${TB_FONT_SOURCES} ${TB_FONT_DATA_OBJECTS}
     ${TB_VFS_SOURCES} ${TB_SCRIPT_SOURCES} ${TB_RUBY_FORMAT_SOURCES} ${TB_DOC_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
@@ -725,6 +727,16 @@ if(TARGET badger_studio)
     add_test(NAME studio.test_runs_a_tool_project_s_tests
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_test_test.py"
             "$<TARGET_FILE:badger_studio>")
+    # badger build: badger new, then badger build, then the archive extracted
+    # into a directory of its own and the program run, in both data modes and
+    # with obfuscation by each source of a key; and the checks before a build.
+    # It builds the runtime once, into a cache in the build tree that later
+    # runs reuse, which takes minutes on a slow runner.
+    add_test(NAME studio.build_ships_a_tool_that_runs_from_its_archive
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_build_test.py"
+            "$<TARGET_FILE:badger_studio>" "${CMAKE_CURRENT_BINARY_DIR}/badger_build")
+    set_tests_properties(studio.build_ships_a_tool_that_runs_from_its_archive
+        PROPERTIES TIMEOUT 1800)
     # badger format: what badger new writes is formatted; --check, --diff,
     # in place, fmt, diagnostics, and what it leaves alone.
     add_test(NAME studio.format_formats_a_tool_project

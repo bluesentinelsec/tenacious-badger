@@ -635,3 +635,21 @@ handler) and counted, and `tb_log_handler_failures()` and
 `handler.failures` tell how many there have been. Ruby's `log.info` and
 the other level methods no longer raise for it; an invalid argument still
 raises `Badger::Log::Error`.
+
+`badger build`, also `badger package` and `badger dist`, ships a tool
+project as one native program that needs nothing installed
+([badger build](badger-build.md), decision 0022). Its Ruby goes as bytecode
+and its `data/` as a package, compiled into the program or in
+`<binary>.bpk` beside it (`--data archive`), optionally obfuscated
+(`--obfuscate`) with a key from `.badger/package.key`, a password, or a
+fresh random key, compiled in hidden. The runtime is linked statically with
+only the features the project declares, built once and cached. It writes
+`out/dist/<binary>-<version>-<os>-<arch>/` with LICENSE, NOTICES and
+README.md, its `.zip` or `.tar.gz`, a `.sha256` and a dist manifest:
+Windows programs carry version resources, an icon and a signature, macOS
+programs are signed ad hoc, and Linux programs need only the C library.
+It needs a C compiler and CMake 3.25 or later, and says what to install
+when either is missing. Scripts read their data with `Badger::Data.read`
+and `Badger::Data.exist?`, the same in `badger run` as shipped; the
+manifest's `"build"` holds the defaults; and `tb_script_compile()` and
+`tb_tool_run_package()` are the runtime's side of it.

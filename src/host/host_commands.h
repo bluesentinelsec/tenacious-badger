@@ -22,6 +22,12 @@ int tb_host_command_run(const tb_command_call *call);
  * otherwise. */
 int tb_host_command_test(const tb_command_call *call);
 
+/* `NAME build`, and `NAME package` and `NAME dist`: the tool project in the
+ * current directory shipped as one native program (badger/build.h), as
+ * docs/badger-build.md specifies; 0 when it shipped, 1 when it could not,
+ * and 2 for options that contradict. */
+int tb_host_command_build(const tb_command_call *call);
+
 /* `NAME doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]`: the documentation of
  * the project in the current directory (badger/doc.h), as go doc shows Go's;
  * docs/badger-doc.md specifies it. */

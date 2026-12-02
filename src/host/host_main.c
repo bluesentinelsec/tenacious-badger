@@ -605,9 +605,26 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                                      .run = tb_host_command_format,
                                      .version = 1};
 
+    const tb_command build = {.name = "build",
+                              .summary = "Ship the tool project here as one native program.",
+                              .run = tb_host_command_build,
+                              .version = 1};
+    /* The same command under the names the author approved for it (#498). */
+    const tb_command package = {.name = "package",
+                                .summary = "Ship the tool project here: the same as build.",
+                                .run = tb_host_command_build,
+                                .version = 1};
+    const tb_command dist = {.name = "dist",
+                             .summary = "Ship the tool project here: the same as build.",
+                             .run = tb_host_command_build,
+                             .version = 1};
+
     (void)tb_command_register(registry, &create);
     (void)tb_command_register(registry, &initialize);
     (void)tb_command_register(registry, &run);
+    (void)tb_command_register(registry, &build);
+    (void)tb_command_register(registry, &package);
+    (void)tb_command_register(registry, &dist);
     (void)tb_command_register(registry, &test);
     (void)tb_command_register(registry, &doc);
     (void)tb_command_register(registry, &format);
