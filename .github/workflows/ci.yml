@@ -21,7 +21,9 @@ jobs:
   build:
     name: ${{ matrix.platform }} / ${{ matrix.compiler }} / ${{ matrix.build_type }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Release jobs also package the export and play it on every backend,
+    # which brings Windows and Linux close to 15 minutes; they get 20.
+    timeout-minutes: ${{ matrix.build_type == 'Release' && 20 || 15 }}
     strategy:
       fail-fast: false
       matrix:
