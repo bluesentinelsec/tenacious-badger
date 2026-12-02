@@ -42,7 +42,7 @@ struct tb_log_handler
 
 struct tb_log
 {
-    const char *name;
+    char *name; /* owned, but the root's */
     size_t name_length;
     tb_log *parent;
     tb_log_level level;
@@ -60,7 +60,7 @@ typedef struct tb_log_level_entry
 
 /* The engine's own levels, which tb_log_shutdown() keeps. */
 #define TB_LOG_ENGINE_LEVEL_COUNT 6
-#define TB_LOG_ROOT_NAME "root"
+static char tb_log_root_name[] = "root";
 /* Bytes a record's text is built in before it needs the heap. */
 #define TB_LOG_TEXT_LOCAL 512
 #define TB_LOG_NANOSECONDS_PER_SECOND INT64_C(1000000000)
@@ -76,8 +76,8 @@ static _Thread_local bool tb_log_holding = {0};
 
 static tb_log_handler tb_log_default_handler = {
     .references = 1, .is_static = true, .destination = TB_LOG_TO_STDERR};
-static tb_log tb_log_root = {.name = TB_LOG_ROOT_NAME,
-                             .name_length = sizeof(TB_LOG_ROOT_NAME) - 1,
+static tb_log tb_log_root = {.name = tb_log_root_name,
+                             .name_length = sizeof(tb_log_root_name) - 1,
                              .level = TB_LOG_DEBUG,
                              .effective = {TB_LOG_DEBUG},
                              .handlers = {&tb_log_default_handler},
@@ -1277,7 +1277,7 @@ tb_log_result tb_log_shutdown(void)
     {
         tb_log *const logger = tb_log_loggers[index];
         flushed = tb_log_clear_handlers_locked(logger, true) && flushed;
-        tb_free((char *)logger->name);
+        tb_free(logger->name);
         tb_free(logger);
     }
     tb_free(tb_log_loggers);
