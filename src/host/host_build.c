@@ -1,0 +1,131 @@
+/* `badger build`, and its other names `badger package` and `badger dist`:
+ * the tool project in the current directory shipped as one native
+ * program (decision 0022); the front end of badger/build.h. Every argument
+ * is a named flag, with a one-letter abbreviation where one is obvious
+ * (decision 0014); the manifest's "build" holds the defaults they override.
+ * -C, badger's own option, builds a project elsewhere, and its --verbose
+ * shows what CMake and the compiler write. */
+#include "host_commands.h"
+
+#include "badger/build.h"
+#include "badger/cli.h"
+#include "badger/command.h"
+#include "badger/process.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+
+/* Bytes enough for the current directory's path. */
+#define TB_BUILD_PATH_CAPACITY 4096
+
+/* --data's choices, in the order of tb_build_data after its default. */
+static const char *const tb_host_build_data_choices[] = {"embed", "archive"};
+
+int tb_host_command_build(const tb_command_call *call)
+{
+    size_t data = 0;
+    bool data_given = false;
+    bool obfuscate = false;
+    const char *key_file = NULL;
+    const char *password = NULL;
+    const char *password_file = NULL;
+    bool random_key = false;
+    bool debug = false;
+    const char *output = NULL;
+    const char *target = NULL;
+    const tb_cli_option options[] = {
+        {.short_name = 'd',
+         .long_name = "data",
+         .choice = &data,
+         .choices = tb_host_build_data_choices,
+         .choice_count = TB_CLI_COUNT_OF(tb_host_build_data_choices),
+         .given = &data_given,
+         .help = "Where the program's data goes: embed compiles it into the program; archive "
+                 "writes <binary>.bpk beside it. The manifest's build.data, or embed."},
+        {.long_name = "obfuscate",
+         .flag = &obfuscate,
+         .help = "Obfuscate the data with a key compiled into the program, hidden. This deters "
+                 "casual extraction; it is not security."},
+        {.long_name = "key-file",
+         .name = "PATH",
+         .text = &key_file,
+         .help = "The key, as 64 hexadecimal digits; made when it is missing. By default "
+                 ".badger/package.key, made once."},
+        {.long_name = "password",
+         .name = "TEXT",
+         .text = &password,
+         .help = "Make the key from a password, which is never compiled in. It may be kept in "
+                 "your shell's history: prefer --password-file or BADGER_PACKAGE_PASSWORD."},
+        {.long_name = "password-file",
+         .name = "PATH",
+         .text = &password_file,
+         .help = "Make the key from the first line of a file."},
+        {.long_name = "random-key",
+         .flag = &random_key,
+         .help = "A fresh random key for this build alone: the program and its data ship "
+                 "together."},
+        {.long_name = "debug", .flag = &debug, .help = "An unoptimized build with symbols."},
+        {.short_name = 'o',
+         .long_name = "out",
+         .name = "DIR",
+         .text = &output,
+         .help = "Where results go, out/ by default: the folder and archive in DIR/dist."},
+        {.long_name = "target",
+         .name = "OS-ARCH",
+         .text = &target,
+         .help = "Reserved: the machine badger runs on, such as windows-x64, is the only one."},
+    };
+    const tb_cli_command command = {
+        .name = call->name,
+        .description =
+            "Ship the tool project in the current directory as one native program: its Ruby "
+            "compiled, its data/ packed, and the runtime with only the features it declares "
+            "linked in. It needs a C compiler and CMake. The folder, its archive and checksum, "
+            "and a manifest for badger get go in out/dist. package and dist are other names "
+            "of build.\n\n",
+        .epilog = "Examples:\n\n"
+                  "  badger build\n"
+                  "  badger build --data archive --obfuscate\n"
+                  "  badger build --obfuscate --password-file secrets/password.txt\n"
+                  "  badger -C tools/weather --verbose build --debug -o build-out\n\n",
+        .options = options,
+        .option_count = TB_CLI_COUNT_OF(options),
+    };
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+    char directory[TB_BUILD_PATH_CAPACITY] = {0};
+
+    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    {
+        return tb_command_finish(call, &outcome);
+    }
+    const size_t length = tb_process_current_directory(directory, sizeof(directory));
+    if (length == 0 || length >= sizeof(directory))
+    {
+        tb_command_error(call, "the current directory could not be read");
+        return TB_BUILD_EXIT_FAILURE;
+    }
+    if (password != NULL)
+    {
+        tb_command_diagnostic(call, "badger build: warning: --password may be kept in your "
+                                    "shell's history; --password-file or "
+                                    "BADGER_PACKAGE_PASSWORD keeps it out [password]\n");
+    }
+    tb_command_flush(call);
+    tb_build_options build = TB_BUILD_OPTIONS_INIT;
+    build.directory = directory;
+    build.output = output;
+    if (data_given)
+    {
+        build.data = data == 0 ? TB_BUILD_DATA_EMBED : TB_BUILD_DATA_ARCHIVE;
+    }
+    build.obfuscate = obfuscate;
+    build.key_file = key_file;
+    build.password = password;
+    build.password_file = password_file;
+    build.random_key = random_key;
+    build.debug = debug;
+    build.target = target;
+    build.verbose = call->style->verbosity > 0;
+    build.color = call->style->color;
+    return tb_build_run(&build);
+}

@@ -1,6 +1,11 @@
 include(CMakePackageConfigHelpers)
 
-install(TARGETS badger badger_static EXPORT TenaciousBadgerTargets
+if(TB_BUILD_SHARED_LIBRARY)
+    set(tb_installed_libraries badger badger_static)
+else()
+    set(tb_installed_libraries badger_static)
+endif()
+install(TARGETS ${tb_installed_libraries} EXPORT TenaciousBadgerTargets
     RUNTIME DESTINATION bin LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/include/badger" DESTINATION include)
 install(FILES "${PROJECT_BINARY_DIR}/generated/badger/api.h"
@@ -34,7 +39,9 @@ if(MSVC)
         COMPILE_PDB_NAME badger_static
         COMPILE_PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib"
         COMPILE_PDB_OUTPUT_DIRECTORY_DEBUG "${PROJECT_BINARY_DIR}/lib")
-    install(FILES "$<TARGET_PDB_FILE:badger>"
-        "${PROJECT_BINARY_DIR}/lib/badger_static.pdb"
+    if(TB_BUILD_SHARED_LIBRARY)
+        install(FILES "$<TARGET_PDB_FILE:badger>" DESTINATION lib CONFIGURATIONS Debug OPTIONAL)
+    endif()
+    install(FILES "${PROJECT_BINARY_DIR}/lib/badger_static.pdb"
         DESTINATION lib CONFIGURATIONS Debug OPTIONAL)
 endif()

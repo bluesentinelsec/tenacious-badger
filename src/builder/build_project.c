@@ -1,0 +1,165 @@
+/* The manifest, as `badger build` reads it (build_internal.h): loaded as it
+ * is checked to run, then held to what shipping needs: a tool, a binary
+ * that is a program's name, a semantic version, and features this badger
+ * knows. Each fault is a diagnostic of decision 0010's shape. */
+#include "build_internal.h"
+
+#include "badger/data.h"
+#include "badger/memory.h"
+#include "badger/naming.h"
+#include "badger/project.h"
+#include "badger/semver.h"
+#include "badger/str.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+
+/* Bytes of a binary's name derived from the project's name, at most. */
+#define TB_BUILD_BINARY_CAPACITY 128
+
+/* A string of the manifest, copied; NULL for one that is absent or empty. */
+static char *tb_build_manifest_string(tb_data_node *root, const char *path)
+{
+    const tb_data_node *node = tb_data_find(root, path);
+    if (node == NULL)
+    {
+        return NULL;
+    }
+    const char *text = tb_data_string(node, NULL);
+    return text[0] == '\0' ? NULL : tb_str_dup(NULL, text);
+}
+
+/* Says each error of the manifest's load. */
+static void tb_build_say_manifest(const tb_build_session *session,
+                                  const tb_data_diagnostics *diagnostics)
+{
+    for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
+    {
+        tb_data_diagnostic diagnostic = {0};
+        tb_data_diagnostics_at(diagnostics, index, &diagnostic);
+        if (diagnostic.severity == TB_DATA_ERROR)
+        {
+            tb_build_error(session, "%s [manifest]\n", diagnostic.message);
+        }
+    }
+}
+
+/* Reads what the build needs from a loaded manifest; false, said. */
+static bool tb_build_read_manifest(tb_build_session *session, tb_project *loaded)
+{
+    tb_build_project *project = &session->project;
+    tb_data_node *root = tb_data_root(tb_project_document(loaded));
+    const char *type = tb_project_type(loaded);
+    if (!tb_str_equal(type, "tool"))
+    {
+        tb_build_error(session,
+                       "project.json:1:1: error: a project of type \"%s\" is not a tool, which is "
+                       "all badger build ships yet: set \"type\": \"tool\" [tool-type]\n",
+                       type);
+        return false;
+    }
+    project->name = tb_build_manifest_string(root, "name");
+    project->binary = tb_build_manifest_string(root, "binary");
+    project->version = tb_build_manifest_string(root, "project_version");
+    project->description = tb_build_manifest_string(root, "description");
+    project->publisher = tb_build_manifest_string(root, "publisher");
+    project->copyright = tb_build_manifest_string(root, "copyright");
+    project->license = tb_build_manifest_string(root, "license");
+    project->id = tb_build_manifest_string(root, "id");
+    project->module = tb_build_manifest_string(root, "module");
+    project->icon = tb_build_manifest_string(root, "icon");
+    for (size_t index = 0; index < tb_project_feature_count(loaded); index++)
+    {
+        tb_build_strings_push(&project->features, tb_project_feature(loaded, index));
+    }
+    tb_build_strings_sort(&project->features);
+    const char *data = tb_data_string(tb_data_find(root, "build.data"), NULL);
+    project->data = tb_str_equal(data, "archive") ? TB_BUILD_DATA_ARCHIVE : TB_BUILD_DATA_EMBED;
+    const tb_data_node *obfuscate = tb_data_find(root, "build.obfuscate");
+    project->obfuscate = obfuscate != NULL && tb_data_bool(obfuscate);
+    return true;
+}
+
+/* Checks what shipping needs of the manifest; false, said. */
+static bool tb_build_check_manifest(tb_build_session *session)
+{
+    tb_build_project *project = &session->project;
+    bool good = true;
+    if (project->binary == NULL && project->name != NULL)
+    {
+        char derived[TB_BUILD_BINARY_CAPACITY] = {0};
+        if (tb_name_binary_from(project->name, derived, sizeof(derived)) == TB_NAME_OK)
+        {
+            project->binary = tb_str_dup(NULL, derived);
+        }
+    }
+    if (project->binary == NULL || tb_name_check_binary(project->binary) != TB_NAME_OK)
+    {
+        tb_build_error(session,
+                       "project.json:1:1: error: \"binary\" is not a program's name: use ASCII "
+                       "letters, digits and single hyphens, beginning with a letter, such as "
+                       "Weather-Report [manifest]\n");
+        good = false;
+    }
+    if (project->version == NULL || !tb_semver_is_valid(project->version))
+    {
+        tb_build_error(session,
+                       "project.json:1:1: error: \"project_version\" is not a semantic version: "
+                       "use MAJOR.MINOR.PATCH, such as 0.1.0 [manifest]\n");
+        good = false;
+    }
+    const char *culprit = NULL;
+    if (tb_script_features_check((const char *const *)project->features.items,
+                                 project->features.count, &culprit) == TB_SCRIPT_INVALID)
+    {
+        tb_build_error(session,
+                       "project.json:1:1: error: \"features\" names \"%s\", which is no feature "
+                       "this badger knows, or one whose requirement it does not declare "
+                       "[feature]\n",
+                       culprit == NULL ? "" : culprit);
+        good = false;
+    }
+    return good;
+}
+
+bool tb_build_load_project(tb_build_session *session)
+{
+    tb_data_registry *registry = tb_data_registry_create();
+    tb_data_diagnostics *diagnostics = tb_data_diagnostics_create();
+    tb_project *loaded = NULL;
+    bool good = false;
+    if (tb_data_register_engine(registry) != TB_DATA_OK)
+    {
+        /* coverage-off: the engine's own types always register */
+        tb_build_error(session, "badger build: error: the engine's types did not register\n");
+        goto done;
+        /* coverage-on */
+    }
+    tb_project_options project_options = {.stage = TB_DATA_STAGE_RUN, .development = true};
+    if (tb_project_load(registry, session->directory, &project_options, &loaded, diagnostics) !=
+        TB_PROJECT_OK)
+    {
+        tb_build_say_manifest(session, diagnostics);
+        goto done;
+    }
+    good = tb_build_read_manifest(session, loaded) && tb_build_check_manifest(session);
+done:
+    tb_project_destroy(loaded);
+    tb_data_diagnostics_destroy(diagnostics);
+    tb_data_registry_destroy(registry);
+    return good;
+}
+
+void tb_build_project_release(tb_build_project *project)
+{
+    char **owned[] = {&project->name,        &project->binary,    &project->version,
+                      &project->description, &project->publisher, &project->copyright,
+                      &project->license,     &project->id,        &project->module,
+                      &project->icon};
+    for (size_t index = 0; index < sizeof(owned) / sizeof(owned[0]); index++)
+    {
+        tb_str_free(NULL, *owned[index]);
+    }
+    tb_build_strings_release(&project->features);
+    *project = (tb_build_project){0};
+}
