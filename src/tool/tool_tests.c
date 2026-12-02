@@ -565,6 +565,7 @@ int tb_tool_test(const tb_tool_test_options *options)
     TB_ASSERT(options != NULL && options->directory != NULL);
     tb_tool_session session = {0};
     tb_tool_begin(&session, options->console, options->color);
+    TB_ASSERT(session.console != NULL && session.script_console != NULL);
     tb_tool_report report = {0};
     report.options = options;
     report.console = session.script_console;

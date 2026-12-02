@@ -324,6 +324,7 @@ int tb_tool_run(const tb_tool_options *options)
     TB_ASSERT(options->arguments != NULL || options->argument_count == 0);
     tb_tool_session session = {0};
     tb_tool_begin(&session, options->console, options->color);
+    TB_ASSERT(session.console != NULL);
     const tb_script_console *console = session.console;
     tb_script *script = NULL;
     int code = TB_TOOL_EXIT_FAILURE;
