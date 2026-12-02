@@ -72,12 +72,7 @@ def play_paused(executable, diagnostic, backend, options, directory):
         target = diagnostic.split('=')[1]
         middle = re.search(rf'drew the paused scene with {target}, frame [0-9a-f]{{16}}, '
                            rf'(\d+) of (\d+) pixels', output)
-        # A destination at another tier, as software OpenGL without the
-        # raster lighting mode is, draws without being compared.
-        other_tier = re.search(rf'drew the paused scene with {target}, frame [0-9a-f]{{16}}, '
-                               r'not compared', output)
-        if other_tier is None and (not middle or int(middle[2]) == 0 or
-                                   int(middle[1]) > int(middle[2]) // 200):
+        if not middle or int(middle[2]) == 0 or int(middle[1]) > int(middle[2]) // 200:
             raise AssertionError(output)
     expected = {'stage-scene-on-pause': "staged the scene's resources on a second device",
                 'lose-device-on-pause': 'lost the graphics device and recovered it',

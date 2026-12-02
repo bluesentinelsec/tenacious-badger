@@ -613,18 +613,12 @@ static void tb_host_check_paused(tb_host *host, const tb_host_frame *frame)
         tb_host_check_failed(host, error.message);
         return;
     }
-    if (asked->change == TB_RENDERER_DEVICE_SWITCH && report.switched_compared)
+    if (asked->change == TB_RENDERER_DEVICE_SWITCH)
     {
         (void)tb_fmt_print("%s: drew the paused scene with %s, frame %016" PRIx64
                            ", %zu of %zu pixels differ by over 4\n",
                            name, asked->renderer, report.switched, report.switched_changed,
                            report.pixels);
-    }
-    if (asked->change == TB_RENDERER_DEVICE_SWITCH && !report.switched_compared)
-    {
-        (void)tb_fmt_print("%s: drew the paused scene with %s, frame %016" PRIx64
-                           ", not compared: it draws at another tier\n",
-                           name, asked->renderer, report.switched);
     }
     (void)tb_fmt_print("%s: %s; paused frame %016" PRIx64 " -> %016" PRIx64 "\n", name,
                        tb_host_check_name(asked->change), report.before, report.after);

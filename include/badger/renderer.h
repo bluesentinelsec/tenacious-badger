@@ -422,11 +422,6 @@ typedef struct tb_renderer_device_report
      * pixels that changed from the frame before. */
     uint64_t switched;
     size_t switched_changed;
-    /** The destination's frame was compared with the first. It is not when
-     * the two devices draw at different tiers: one with the raster lighting
-     * mode and one without, which draws the scene differently by design
-     * (tb_renderer_capabilities). */
-    bool switched_compared;
     /** The frames were compared with a tolerance: a switch back to OpenGL on
      * a software rasterizer, whose draws vary even on one context, may
      * change at most a pixel in ten thousand and an error of a fifth of the
@@ -440,8 +435,7 @@ typedef struct tb_renderer_device_report
  * draws: draw a frame, make the change, draw it again, and compare the
  * two, as the engine's tests do on every backend. A switch also draws a
  * frame with the destination backend, which must differ from the first in
- * at most one pixel in two hundred, unless the destination draws at another
- * tier (tb_renderer_device_report::switched_compared).
+ * at most one pixel in two hundred.
  *
  * Temporal anti-aliasing is off for the frames compared, which must be the
  * same scene at the same time; the renderer's quality is as it was after.

@@ -114,33 +114,24 @@ static tb_rhi_result tb_device_switch(tb_renderer *renderer, const tb_renderer_d
 {
     tb_rhi_device_info original = {0};
     tb_rhi_device_options options = check->device;
-    tb_renderer_capabilities source = {0};
-    tb_renderer_capabilities destination = {0};
     tb_device_capture middle = {0};
     tb_rhi_result result = TB_RHI_OK;
 
     tb_rhi_device_info_of(tb_renderer_device(renderer), &original);
-    tb_renderer_capabilities_of(renderer, &source);
     result = tb_renderer_switch_device(renderer, &options, check->shaders, error);
     if (result != TB_RHI_OK)
     {
         return result;
     }
-    tb_renderer_capabilities_of(renderer, &destination);
-    /* A device without the raster lighting mode draws the scene another way
-     * (a forward pass, one light, no sky): its frame proves it draws, and
-     * is not held to the first. */
-    report->switched_compared = source.raster_lighting == destination.raster_lighting;
     if (tb_device_capture_frame(renderer, check, &middle))
     {
         const tb_device_difference difference = tb_device_compare(before, &middle);
         report->switched = middle.hash;
         report->switched_changed = difference.changed;
-        const bool near =
+        const bool close =
             difference.pixels > 0 &&
             difference.changed <= difference.pixels / TB_DEVICE_CHECK_SWITCH_PIXELS &&
             difference.error <= (uint64_t)difference.pixels * TB_DEVICE_CHECK_SWITCH_ERROR;
-        const bool close = near || !report->switched_compared;
         if (!close && error != NULL)
         {
             error->result = TB_RHI_UNAVAILABLE;
