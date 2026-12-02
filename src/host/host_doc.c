@@ -45,12 +45,12 @@ static void tb_doc_report_problems(const tb_command_call *call, const tb_doc_ind
         const tb_doc_problem *problem = tb_doc_index_problem_at(index, position);
         if (problem->line > 0)
         {
-            tb_command_print_error(call, "%s:%u:1: error: %s\n", problem->file,
-                                   (unsigned)problem->line, problem->message);
+            tb_command_diagnostic(call, "%s:%u:1: error: %s\n", problem->file,
+                                  (unsigned)problem->line, problem->message);
         }
         else
         {
-            tb_command_print_error(call, "%s: error: %s\n", problem->file, problem->message);
+            tb_command_diagnostic(call, "%s: error: %s\n", problem->file, problem->message);
         }
     }
 }

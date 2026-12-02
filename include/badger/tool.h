@@ -36,6 +36,7 @@
 #define TB_TOOL_H
 
 #include "badger/api.h"
+#include "badger/color.h"
 #include "badger/script.h"
 
 #include <stdbool.h>
@@ -69,10 +70,14 @@ typedef struct tb_tool_options
     /** Where the console feature, and the diagnostics of the run, read and
      * write, borrowed for the call; NULL for the process's standard streams. */
     const tb_script_console *console;
+    /** When the diagnostics are colored (badger/color.h): on the standard
+     * streams as the policy says under it, and on a caller's console only
+     * under #TB_COLOR_ALWAYS. What the program writes is never touched. */
+    tb_color_when color;
 } tb_tool_options;
 
 /** @brief Options with every field at its default. */
-#define TB_TOOL_OPTIONS_INIT {NULL, NULL, 0, NULL}
+#define TB_TOOL_OPTIONS_INIT {NULL, NULL, 0, NULL, TB_COLOR_AUTO}
 
 /**
  * @brief Run a tool project: load its manifest, as it is checked to run,
@@ -107,10 +112,14 @@ typedef struct tb_tool_test_options
      * a project that cannot run, on the error stream; borrowed for the
      * call; NULL for the process's standard streams. */
     const tb_script_console *console;
+    /** When the report and the diagnostics are colored, as
+     * tb_tool_options::color says: a person's report has PASS green, FAIL
+     * red and ERROR yellow. JSON is never colored. */
+    tb_color_when color;
 } tb_tool_test_options;
 
 /** @brief Test options with every field at its default. */
-#define TB_TOOL_TEST_OPTIONS_INIT {NULL, NULL, false, NULL}
+#define TB_TOOL_TEST_OPTIONS_INIT {NULL, NULL, false, NULL, TB_COLOR_AUTO}
 
 /**
  * @brief Run a tool project's tests, as `go test` runs a package's: every

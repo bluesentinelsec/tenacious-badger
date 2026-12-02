@@ -194,6 +194,30 @@ TB_API bool tb_process_input_is_terminal(void);
  */
 TB_API bool tb_process_output_is_terminal(void);
 
+/**
+ * @brief Whether standard error is an interactive terminal, as
+ * tb_process_output_is_terminal() asks of standard output: each stream is
+ * asked on its own, since one may be a terminal while the other is a pipe or
+ * a file.
+ * @return Whether a person can be reading it as it is written.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_process_error_is_terminal(void);
+
+/**
+ * @brief Make a standard stream that is a terminal show escape sequences,
+ * such as the colors of badger/color.h, rather than print them. On Windows
+ * it turns on the console's virtual-terminal processing; a terminal on Linux
+ * and macOS always shows them.
+ * @param stream Which.
+ * @return Whether the stream shows escape sequences now: false where it is
+ * not a terminal, or where the console refused, as one older than Windows 10
+ * does; the caller then writes without them.
+ * @par Threading Thread-safe; the mode it sets is the console's, shared by
+ * the process and every process attached to it, and it is left set.
+ */
+TB_API bool tb_process_enable_escapes(tb_process_stream stream);
+
 /* -------------------------------------------------------------------------
  * Running another program.
  * ------------------------------------------------------------------------- */
