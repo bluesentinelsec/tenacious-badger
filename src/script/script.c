@@ -1343,6 +1343,10 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     }
     if (defined == TB_SCRIPT_OK)
     {
+        defined = tb_script_cli_define(made);
+    }
+    if (defined == TB_SCRIPT_OK)
+    {
         defined = tb_script_features_define(made);
     }
     if (defined == TB_SCRIPT_OK && config->test)

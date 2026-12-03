@@ -882,47 +882,38 @@ static char *tb_project_app_rb(tb_project_plan *plan)
 
     if (examples)
     {
-        (void)tb_fmt_buffer(greet, sizeof(greet), "puts(%s::Greeting.greet(first))",
+        (void)tb_fmt_buffer(greet, sizeof(greet), "%s::Greeting.greet(name)",
                             words.namespace_constant);
     }
     else
     {
-        (void)tb_fmt_buffer(greet, sizeof(greet), "puts(\"Hello, #{first}!\")");
+        (void)tb_fmt_buffer(greet, sizeof(greet), "\"Hello, #{name}!\"");
     }
     char *const text = tb_fmt_string(
         NULL,
         "%s"
         "module %s\n"
         "  module Cli\n"
-        "    # The command-line application that main(args) runs: its usage, its version\n"
-        "    # and its one action.\n"
+        "    # The command-line application that main(args) runs.\n"
+        "    # Add an argument with program.argument, or an option with program.option.\n"
         "    class App\n"
-        "      USAGE = \"usage: %s [--help | --version | NAME]\"\n"
-        "\n"
         "      def run(args)\n"
-        "        if args.length == 0\n"
-        "          STDERR.puts(USAGE)\n"
-        "          exit(2)\n"
+        "        program = Badger::Cli.program(\"%s\", version: \"%s\", description: \"%s\")\n"
+        "        program.argument(:name, doc: \"Who to greet.\")\n"
+        "        program.option(:loud, :flag, short: \"l\", doc: \"Shout the greeting.\")\n"
+        "        values = program.parse(args)\n"
+        "        name = values[:name]\n"
+        "        text = %s\n"
+        "        if values[:loud]\n"
+        "          text = text.upcase\n"
         "        end\n"
-        "\n"
-        "        first = args[0]\n"
-        "        if first == \"--help\"\n"
-        "          puts(USAGE)\n"
-        "          puts(\"%s\")\n"
-        "          return\n"
-        "        end\n"
-        "        if first == \"--version\"\n"
-        "          puts(\"%s %s\")\n"
-        "          return\n"
-        "        end\n"
-        "\n"
-        "        %s\n"
+        "        puts(text)\n"
         "      end\n"
         "    end\n"
         "  end\n"
         "end\n",
         examples ? "require(\"lib/greeting\")\n\n" : "", words.namespace_constant, words.binary,
-        words.description, words.binary, words.version, greet);
+        words.version, words.description, greet);
     tb_project_words_release(&words);
     return text;
 }
@@ -950,6 +941,12 @@ static char *tb_project_app_test_rb(tb_project_plan *plan)
                                      "        result = run_main([\"Seattle\"])\n"
                                      "        assert_equal(0, result.exit_code)\n"
                                      "        assert_includes(result.stdout, \"Hello, Seattle!\")\n"
+                                     "      end\n"
+                                     "\n"
+                                     "      def test_it_shouts_when_asked\n"
+                                     "        result = run_main([\"--loud\", \"Seattle\"])\n"
+                                     "        assert_equal(0, result.exit_code)\n"
+                                     "        assert_includes(result.stdout, \"HELLO, SEATTLE!\")\n"
                                      "      end\n"
                                      "    end\n"
                                      "  end\n"

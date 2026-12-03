@@ -74,6 +74,7 @@ HEADING = re.compile(r'^## `([\w:]+)`\s*$')
 CALL = re.compile(r'^(?:([\w:]+)\.)?([a-z_]\w*[?!=]?)')
 # An operator method of an instance: `io << object`.
 OPERATOR = re.compile(r'^[a-z_]\w* (<<|<=>|===|==|<=|>=|<|>|\+|-|\*|/|%) ')
+INDEX = re.compile(r'^[a-z_]\w*\[')
 
 
 def methods_of_cheatsheet(text):
@@ -92,6 +93,9 @@ def methods_of_cheatsheet(text):
         operator = OPERATOR.match(entry.group(1))
         if operator is not None:
             methods.add((module, 'instance', operator.group(1)))
+            continue
+        if INDEX.match(entry.group(1)) is not None:
+            methods.add((module, 'instance', '[]'))
             continue
         call = CALL.match(entry.group(1))
         if call is None:
