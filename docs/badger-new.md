@@ -112,14 +112,14 @@ Version
   Weather-Report
   A command-line program, in ./Weather-Report
 
-  Name             Weather Report  --name
-  Program          Weather-Report  --binary
+  Name             Weather Report
+  Program          Weather-Report
     (the program: Weather-Report.exe on Windows)
-  Version          0.1.0  --version
+  Version          0.1.0
   …
 
   Create this project?
-    Create    Cancel    Change one
+    Accept    Revise    Cancel
   ›
 
 Created tool `Weather-Report` in ./Weather-Report
@@ -137,8 +137,8 @@ Next:
 **Why it is shaped this way:**
 - **Six questions, each a press of Enter if the value shown will do.** These are the fields that decision 0010 makes mandatory for software that ships.
 - **A closed set lists every value.** `--type` lists `tool`, `app`, `library`, and `plugin`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
-- **The question is the name, not the flag.** The flag is dim on the confirmation, and the finished run prints the command that would make the same project without questions.
-- **Nothing is written until the user says Create.** `Change one` asks again by the field's name. `y`, `yes`, `n`, `no`, and `edit` still work.
+- **The question is the name, not the flag.** The confirmation is the values. The finished run prints the command that would make the same project without questions.
+- **Nothing is written until the user says Accept.** `Revise` asks again by the field's name. `y`, `yes`, `n`, `no`, and `edit` still work.
 - **Defaults come from what the user already has:**
   - the publisher from git's `user.name`, or `Unknown Publisher` without one, which the confirmation flags as a warning;
   - the handle in `--id` and `--module` from git's `github.user` if it is set, otherwise from the publisher's name, normalized;
@@ -158,10 +158,10 @@ Type
 
 ```text
   Create this project?
-    Create    Cancel    Change one
-  › edit
+    Accept    Revise    Cancel
+  › revise
 
-Change one
+Revise
 
   Name
   Type

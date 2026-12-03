@@ -325,14 +325,12 @@ static bool tb_new_ask(tb_new_run *run, tb_project_field field)
  * The summary.
  * ------------------------------------------------------------------------- */
 
-/* One fact of the confirmation: its label, its value, its flag, and a note. */
+/* One fact of the confirmation: its label, its value, and a note. */
 static void tb_new_fact(const tb_new_run *run, const char *label, tb_project_field field,
                         const char *note)
 {
-    (void)tb_command_print(run->call, "  %-*s %s  ", TB_NEW_LABEL_WIDTH, label,
+    (void)tb_command_print(run->call, "  %-*s %s\n", TB_NEW_LABEL_WIDTH, label,
                            tb_project_plan_get(run->plan, field));
-    tb_new_styled(run, TB_COLOR_STYLE_DIM, tb_project_field_flag(field));
-    (void)tb_command_print(run->call, "\n");
     if (note == NULL)
     {
         return;
@@ -462,7 +460,7 @@ static bool tb_new_edit(tb_new_run *run)
     for (;;)
     {
         (void)tb_command_print(run->call, "\n");
-        tb_new_styled(run, TB_COLOR_STYLE_HEADING, "Change one");
+        tb_new_styled(run, TB_COLOR_STYLE_HEADING, "Revise");
         (void)tb_command_print(run->call, "\n\n");
         for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
         {
@@ -799,14 +797,14 @@ static int tb_new_with_questions(tb_new_run *run, bool dry_run)
             return EXIT_SUCCESS;
         }
         (void)tb_command_print(run->call, "  Create this project?\n"
-                                          "    Create    Cancel    Change one\n"
+                                          "    Accept    Revise    Cancel\n"
                                           "  \xe2\x80\xba ");
         if (!tb_new_read(run, answer, sizeof(answer)))
         {
             return tb_new_cancelled(run);
         }
         if (answer[0] == '\0' || tb_new_same(answer, "y") || tb_new_same(answer, "yes") ||
-            tb_new_same(answer, "create"))
+            tb_new_same(answer, "accept") || tb_new_same(answer, "create"))
         {
             (void)tb_command_print(run->call, "\n");
             return tb_new_create(run);
@@ -815,16 +813,16 @@ static int tb_new_with_questions(tb_new_run *run, bool dry_run)
         {
             return tb_new_cancelled(run);
         }
-        if ((tb_new_same(answer, "edit") || tb_new_same(answer, "change") ||
-             tb_new_same(answer, "change one")) &&
+        if ((tb_new_same(answer, "revise") || tb_new_same(answer, "edit") ||
+             tb_new_same(answer, "change") || tb_new_same(answer, "change one")) &&
             !tb_new_edit(run))
         {
             return tb_new_cancelled(run);
         }
-        else if (!tb_new_same(answer, "edit") && !tb_new_same(answer, "change") &&
-                 !tb_new_same(answer, "change one"))
+        else if (!tb_new_same(answer, "revise") && !tb_new_same(answer, "edit") &&
+                 !tb_new_same(answer, "change") && !tb_new_same(answer, "change one"))
         {
-            tb_new_refused(run, "Say Create, Cancel, or Change one.");
+            tb_new_refused(run, "Say Accept, Revise, or Cancel.");
         }
     }
 }
