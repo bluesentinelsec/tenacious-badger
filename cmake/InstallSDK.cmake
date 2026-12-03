@@ -7,6 +7,13 @@ else()
 endif()
 install(TARGETS ${tb_installed_libraries} EXPORT TenaciousBadgerTargets
     RUNTIME DESTINATION bin LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)
+# badger, the command and the studio. Its shared library is the one above:
+# beside the executable on Windows, and in lib/ on macOS and Linux, where the
+# executable's rpath looks (cmake/DesktopExports.cmake).
+if(TARGET badger_studio)
+    install(TARGETS badger_studio RUNTIME DESTINATION bin)
+    install(FILES "${PROJECT_BINARY_DIR}/bin/badger-runtime-source.txt" DESTINATION bin)
+endif()
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/include/badger" DESTINATION include)
 install(FILES "${PROJECT_BINARY_DIR}/generated/badger/api.h"
     "${PROJECT_BINARY_DIR}/generated/badger/thread_storage.h"

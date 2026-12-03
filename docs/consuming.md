@@ -29,7 +29,9 @@ consumption fetches only this project. For static linking, use
 ## From a published SDK
 
 Download the SDK for your OS, architecture, and Debug/Release configuration,
-extract it, and set `CMAKE_PREFIX_PATH` to its root. Replace the FetchContent
+extract it, and set `CMAKE_PREFIX_PATH` to its root. `make install` (and
+`build install` on Windows) writes that same layout into the user prefix, and
+puts `badger` on PATH ([development](development.md#install)). Replace the FetchContent
 section above with:
 
 ```cmake

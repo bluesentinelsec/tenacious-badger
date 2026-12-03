@@ -57,6 +57,14 @@ option(TB_ENABLE_COVERAGE
 option(TB_SCRIPT_DEBUGGER
     "Build the Ruby debugger's hook into the VM of every configuration but Release, which carries none"
     ON)
+# make install and build install pass this. ON installs Debug; the default
+# installs Release. A single-config build that asks for Debug must be Debug.
+option(TB_INSTALL_DEBUG "Install the Debug build instead of Release" OFF)
+if(TB_INSTALL_DEBUG AND NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+    message(FATAL_ERROR
+        "TB_INSTALL_DEBUG=ON installs a Debug build. "
+        "Configure with -DCMAKE_BUILD_TYPE=Debug.")
+endif()
 set(TB_EMBED_FONTS "defaults" CACHE STRING
     "Which fonts of resources/fonts the engine library carries: defaults (the families of the default font roles), all, or none")
 set_property(CACHE TB_EMBED_FONTS PROPERTY STRINGS all defaults none)
@@ -79,10 +87,10 @@ endif()
 add_subdirectory(src)
 if(TB_BUILD_STUDIO)
     add_subdirectory(demo)
-    # Where badger, run from the build tree, finds the runtime's source that
-    # badger build compiles (src/builder/build_runtime.c). An export carries no
-    # such file.
-    file(WRITE "${PROJECT_BINARY_DIR}/bin/badger-root.txt" "${PROJECT_SOURCE_DIR}\n")
+    # Where badger finds the runtime's source that badger build compiles
+    # (src/builder/build_runtime.c): one line, this source tree. An export
+    # carries no such file. make install copies it beside the installed badger.
+    file(WRITE "${PROJECT_BINARY_DIR}/bin/badger-runtime-source.txt" "${PROJECT_SOURCE_DIR}\n")
 endif()
 # The exported application's metadata, once its target exists.
 include(cmake/DesktopExports.cmake)
