@@ -118,13 +118,24 @@ def load_shared(prefix):
     return library
 
 
+def release_shared(library):
+    """Drop a Windows load of badger.dll so the temp prefix can be removed."""
+    if platform.system() != 'Windows':
+        return
+    import ctypes
+    ctypes.windll.kernel32.FreeLibrary(ctypes.c_void_p(library._handle))
+
+
 def check_assertions(prefix, expect):
     library = load_shared(prefix)
-    library.tb_assert_library_enabled.argtypes = []
-    library.tb_assert_library_enabled.restype = ctypes_bool()
-    enabled = bool(library.tb_assert_library_enabled())
-    require(enabled == expect,
-            f'tb_assert_library_enabled() is {enabled}, expected {expect}')
+    try:
+        library.tb_assert_library_enabled.argtypes = []
+        library.tb_assert_library_enabled.restype = ctypes_bool()
+        enabled = bool(library.tb_assert_library_enabled())
+        require(enabled == expect,
+                f'tb_assert_library_enabled() is {enabled}, expected {expect}')
+    finally:
+        release_shared(library)
 
 
 def ctypes_bool():
@@ -325,9 +336,12 @@ def self_test():
         bash_home.mkdir()
         environment = {**os.environ, 'HOME': str(bash_home), 'SHELL': '/bin/bash', 'PATH': '/usr/bin:/bin'}
         run([shell, str(script), bin_dir], env=environment)
-        completed = run(['bash', '-lc', 'printf %s "$PATH"'], env=environment, capture_output=True)
-        require(bin_dir in completed.stdout.split(':'),
-                f'login shell PATH is {completed.stdout!r}')
+        # `bash` on Windows is the WSL launcher, and it fails when no
+        # distribution is installed. The file checks above cover that host.
+        if platform.system() != 'Windows':
+            completed = run([shell, '-lc', 'printf %s "$PATH"'], env=environment, capture_output=True)
+            require(bin_dir in completed.stdout.split(':'),
+                    f'login shell PATH is {completed.stdout!r}')
         run([shell, str(script), bin_dir], env=environment)
         require((bash_home / '.profile').read_text().count(MARKER) == 1,
                 'bash profile recorded the PATH snippet more than once')
@@ -349,7 +363,7 @@ def main():
             '--build, --source and --config are required')
     expect = None if arguments.expect_asserts is None else arguments.expect_asserts == 'true'
     if arguments.prefix is None:
-        with tempfile.TemporaryDirectory(prefix='tb-install-') as temporary:
+        with tempfile.TemporaryDirectory(prefix='tb-install-', ignore_cleanup_errors=True) as temporary:
             verify(Path(temporary), arguments.build, arguments.source, arguments.config, expect)
         return
     verify(arguments.prefix, arguments.build, arguments.source, arguments.config, expect)
