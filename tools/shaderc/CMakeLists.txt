@@ -3,6 +3,7 @@
 # never shipped with a game. Linked as the tests are, coverage included,
 # since the engine library it links may be built for coverage.
 add_executable(badger-shaderc shaderc.c)
+add_dependencies(badger-shaderc tb_version)
 target_link_libraries(badger-shaderc PRIVATE TenaciousBadger::badger_static)
 tb_configure_target(badger-shaderc)
 tb_analyze_target(badger-shaderc)

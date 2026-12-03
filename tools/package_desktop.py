@@ -240,9 +240,19 @@ def metadata_check(folder, metadata, system):
     for key in ['LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH']:
         environment.pop(key, None)
     output = run([executable, 'selftest'], cwd=folder, env=environment).splitlines()
-    expected = [f'badger {version}', 'runtime: loaded',
-                'content: the home, pause and options screens build']
-    require(output == expected, f'Export smoke test failed: {output}')
+    # The release, or the release plus semver build metadata: + and the commit.
+    require(len(output) == 3, f'Export smoke test failed: {output}')
+    identity = output[0]
+    release = f'badger {version}'
+    if identity.startswith(release + '+'):
+        commit = identity[len(release) + 1:]
+        require(commit != '' and all(character in '0123456789abcdef' for character in commit),
+                f'Export version is not a commit: {identity}')
+    else:
+        require(identity == release, f'Export smoke test failed: {output}')
+    require(output[1:] == ['runtime: loaded',
+                           'content: the home, pause and options screens build'],
+            f'Export smoke test failed: {output}')
 
 
 def main():

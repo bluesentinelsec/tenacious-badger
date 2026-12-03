@@ -150,7 +150,7 @@ project of the user shares, with one entry for each combination of:
 - target,
 - generator,
 - compiler,
-- badger version and source.
+- badger version and source. The version is the release, and `+` the abbreviated commit when that badger was built from a git checkout (`0.13.0+0cdd6bbbb405`). The commit is semver build metadata: it does not change version precedence, and a checkout is matched on the release alone.
 
 The first build of an entry takes minutes. Every later build that uses the
 entry takes it from the cache, and only links the program, which takes
