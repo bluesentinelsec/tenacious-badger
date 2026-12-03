@@ -250,29 +250,32 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
 
     run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT(said(&result.output, "Let's create a badger project. Press Enter to accept "
-                                        "the value in brackets.\n\n"));
-    TB_TEST_EXPECT(said(&result.output, "  Name (--name)                 [My Tool] \xe2\x80\xba "));
-    TB_TEST_EXPECT(said(&result.output, "  Type (--type)                 [tool] \xe2\x80\xba "));
-    TB_TEST_EXPECT(said(&result.output, "  Version (--version)           [0.1.0] \xe2\x80\xba "));
-    TB_TEST_EXPECT(said(&result.output, "  Description (--description)   [A command-line tool "
-                                        "made with badger.] \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "Let's create a badger project.\n"));
+    TB_TEST_EXPECT(said(&result.output, "Name\n  The name people see. The program's file name is "
+                                        "made from it.\n\n  My Tool \xe2\x80\xba "));
     TB_TEST_EXPECT(
-        said(&result.output, "  Publisher (--publisher)       [Michael Long] \xe2\x80\xba "));
-    TB_TEST_EXPECT(said(&result.output, "  License (--license)           [MIT] \xe2\x80\xba "));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x8c Weather-Report \xe2\x94\x80"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --type          tool (a command-line "
-                                        "program)\n"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --binary        Weather-Report        "
-                                        "(the program: Weather-Report.exe on Windows)\n"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --copyright     Copyright "));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --id            "
+        said(&result.output, "    \xe2\x97\x8f tool           a command-line program\n"));
+    TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8b app            a game or a multi-media "
+                                        "application    later\n"));
+    TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8b library        Ruby code other projects "
+                                        "require    later\n"));
+    TB_TEST_EXPECT(said(&result.output, "\n  0.1.0 \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "\n  Michael Long \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8f MIT           \n"));
+    TB_TEST_EXPECT(said(&result.output, "  Weather-Report\n  A command-line program, in "
+                                        "./Weather-Report\n"));
+    TB_TEST_EXPECT(said(&result.output, "  Name             Weather Report\n"));
+    TB_TEST_EXPECT(said(&result.output, "  Program          Weather-Report\n"));
+    TB_TEST_EXPECT(said(&result.output, "(the program: Weather-Report.exe on Windows)"));
+    TB_TEST_EXPECT(said(&result.output, "  Copyright        Copyright "));
+    TB_TEST_EXPECT(said(&result.output, "  Identifier       "
                                         "io.github.michaellong.weather-report\n"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --module        "
+    TB_TEST_EXPECT(said(&result.output, "  Module           "
                                         "github.com/michaellong/weather-report\n"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --directory     ./Weather-Report\n"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --vcs           git\n"));
-    TB_TEST_EXPECT(said(&result.output, "  Create it? [Y/n/edit] \xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "  Directory        ./Weather-Report\n"));
+    TB_TEST_EXPECT(said(&result.output, "  Version control  git\n"));
+    TB_TEST_EXPECT(said(&result.output, "  Create this project?\n"
+                                        "    Accept    Revise    Cancel\n"));
     TB_TEST_EXPECT(said(&result.output, "Created tool `Weather-Report` in ./Weather-Report\n"));
     TB_TEST_EXPECT(said(&result.output,
                         "  To make the same project without questions:\n"
@@ -328,10 +331,10 @@ TB_TEST(host_new, edit_changes_a_derived_value_before_anything_is_written)
 
     run_new(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT(said(&result.output, "  Which one?  --binary --copyright --id --module "
-                                        "--directory --vcs\n"));
-    TB_TEST_EXPECT(said(&result.output, "  --module   [github.com/michaellong/weather-report] "
-                                        "\xe2\x80\xba "));
+    TB_TEST_EXPECT(said(&result.output, "Revise\n\n  Name\n  Type\n"));
+    TB_TEST_EXPECT(said(&result.output, "  Module path\n"));
+    TB_TEST_EXPECT(said(&result.output, "Module path\n  Where the package is fetched from.\n\n  "
+                                        "github.com/michaellong/weather-report \xe2\x80\xba "));
     (void)tb_fmt_buffer(path, sizeof(path), "%s/Weather-Report/project.json", result.workspace);
     TB_TEST_REQUIRE_UINT(
         tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, 65536, &manifest), ==,
@@ -377,9 +380,9 @@ TB_TEST(host_new, flags_given_are_not_asked_for)
     run_new(&result, arguments, TB_TEST_COUNT_OF(arguments), answers, TB_TEST_COUNT_OF(answers),
             true);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT(!said(&result.output, "Name (--name)"));
-    TB_TEST_EXPECT(!said(&result.output, "License (--license)"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --license       Apache-2.0\n"));
+    TB_TEST_EXPECT(!said(&result.output, "The name people see."));
+    TB_TEST_EXPECT(!said(&result.output, "The SPDX license."));
+    TB_TEST_EXPECT(said(&result.output, "  License          Apache-2.0\n"));
     remove_tree(result.workspace);
 }
 
@@ -595,8 +598,8 @@ TB_TEST(host_new, without_git_the_summary_flags_it)
 
     run_new_with_git(&result, NULL, 0, answers, TB_TEST_COUNT_OF(answers), true, missing);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --vcs           none                  "
-                                        "(warning: git was not found)\n"));
+    TB_TEST_EXPECT(said(&result.output, "  Version control  none\n"));
+    TB_TEST_EXPECT(said(&result.output, "(warning: git was not found)"));
     TB_TEST_EXPECT_STRING(result.error.text, ==, TEST_GIT_MISSING);
     TB_TEST_EXPECT(exists_in(&result, "My-Tool/project.json"));
     remove_tree(result.workspace);
@@ -695,9 +698,8 @@ TB_TEST(host_new, color_always_colors_the_questions_and_the_summary)
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_FAILURE);
     TB_TEST_EXPECT(said(&result.output, "  \x1b[1;31m\xe2\x9c\x97\x1b[0m \"1.0\" is not a "
                                         "semantic version."));
-    TB_TEST_EXPECT(said(&result.output, "\xe2\x94\x8c \x1b[1mWeather-Report\x1b[0m \xe2\x94\x80"));
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --binary        Weather-Report        "
-                                        "\x1b[2m(the program: Weather-Report.exe on "
+    TB_TEST_EXPECT(said(&result.output, "  \x1b[1mWeather-Report\x1b[0m\n"));
+    TB_TEST_EXPECT(said(&result.output, "\x1b[2m(the program: Weather-Report.exe on "
                                         "Windows)\x1b[0m\n"));
     remove_tree(result.workspace);
     tb_color_set_when(TB_COLOR_AUTO);
@@ -719,8 +721,7 @@ TB_TEST(host_new, color_always_colors_the_warnings)
                           "\x1b[1;33mwarning:\x1b[0m git was not found, so the project has no "
                           "repository. Once git is installed, run `git init` in the project. "
                           "Install git.\n");
-    TB_TEST_EXPECT(said(&result.output, "  \xe2\x94\x82 --vcs           none                  "
-                                        "\x1b[1;33m(warning: git was not found)\x1b[0m\n"));
+    TB_TEST_EXPECT(said(&result.output, "\x1b[1;33m(warning: git was not found)\x1b[0m\n"));
     remove_tree(result.workspace);
     tb_color_set_when(TB_COLOR_AUTO);
 }

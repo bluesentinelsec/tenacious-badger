@@ -1,9 +1,9 @@
 /* `badger new` and its alias `badger init`: the front end of
  * badger/project_new.h on the command line, as docs/badger-new.md
  * specifies it. Every value is a named flag; what is not given is asked for
- * when a person is at the terminal, with a default that Enter accepts; then
- * a summary that can be edited, and nothing is written until it is
- * accepted. */
+ * when a person is at the terminal. Each question is its name, one
+ * sentence, and either every choice or the value Enter keeps. Nothing is
+ * written until the confirmation is accepted. */
 #include "host_commands.h"
 
 #include "badger/assert.h"
@@ -22,17 +22,11 @@
 /* Bytes enough for a path, an answer or a line. */
 #define TB_NEW_LINE_CAPACITY 4096
 
-/* The label and flag of a question are padded to this, then a space and its default. */
-#define TB_NEW_QUESTION_WIDTH 29
+/* A confirmation row's label, padded to this. */
+#define TB_NEW_LABEL_WIDTH 16
 
-/* Where a summary row's value begins: the flag padded to this. */
-#define TB_NEW_FLAG_WIDTH 16
-
-/* Where the binary's note begins in the summary. */
-#define TB_NEW_BINARY_WIDTH 22
-
-/* The width of the summary's box, in characters. */
-#define TB_NEW_BOX_WIDTH 64
+/* A choice's value, padded so its detail lines up. */
+#define TB_NEW_CHOICE_WIDTH 14
 
 /* The year a run without a clock writes in a copyright line. */
 #define TB_NEW_BASE_YEAR 1900
@@ -56,6 +50,36 @@ typedef struct tb_new_flags
 
 /* --color's choices, as badger's own --color has them. */
 static const char *const tb_new_color_choices[] = {"auto", "always", "never"};
+
+/* One value of a closed set. `later` is shown and is not what this command
+ * creates yet: choosing it is refused by the field's own rule. */
+typedef struct tb_new_choice
+{
+    const char *value;
+    const char *detail;
+    bool later;
+} tb_new_choice;
+
+/* The four kinds of decision 0010. Only tool is made by `badger new`. */
+static const tb_new_choice tb_new_types[] = {
+    {"tool", "a command-line program", false},
+    {"app", "a game or a multi-media application", true},
+    {"library", "Ruby code other projects require", true},
+    {"plugin", "one tool of the studio", true},
+};
+
+/* The licenses a new project usually takes. Any other SPDX expression is
+ * still accepted. */
+static const tb_new_choice tb_new_licenses[] = {
+    {"MIT", NULL, false},
+    {"Apache-2.0", NULL, false},
+    {"BSD-2-Clause", NULL, false},
+};
+
+static const tb_new_choice tb_new_version_control[] = {
+    {"git", "make a repository", false},
+    {"none", "no repository", false},
+};
 
 /* A run of `badger new`. */
 typedef struct tb_new_run
@@ -169,29 +193,117 @@ static bool tb_new_read(const tb_new_run *run, char *answer, size_t capacity)
     return true;
 }
 
+/* What a question is deciding, in one sentence. */
+static const char *tb_new_hint(tb_project_field field)
+{
+    switch (field)
+    {
+    case TB_PROJECT_FIELD_NAME:
+        return "The name people see. The program's file name is made from it.";
+    case TB_PROJECT_FIELD_TYPE:
+        return "What this project is.";
+    case TB_PROJECT_FIELD_VERSION:
+        return "The release, MAJOR.MINOR.PATCH.";
+    case TB_PROJECT_FIELD_DESCRIPTION:
+        return "One sentence about the project.";
+    case TB_PROJECT_FIELD_PUBLISHER:
+        return "Who publishes it.";
+    case TB_PROJECT_FIELD_LICENSE:
+        return "The SPDX license. Another expression is accepted.";
+    case TB_PROJECT_FIELD_BINARY:
+        return "The program's file name.";
+    case TB_PROJECT_FIELD_COPYRIGHT:
+        return "The copyright line.";
+    case TB_PROJECT_FIELD_ID:
+        return "The application identifier.";
+    case TB_PROJECT_FIELD_MODULE:
+        return "Where the package is fetched from.";
+    case TB_PROJECT_FIELD_DIRECTORY:
+        return "Where the project is written.";
+    case TB_PROJECT_FIELD_VCS:
+        return "The version-control system.";
+    case TB_PROJECT_FIELD_COUNT:
+        break;
+    }
+    return "";
+}
+
+/* The closed set a field offers, or NULL when the answer is free text. */
+static const tb_new_choice *tb_new_choices(tb_project_field field, size_t *count)
+{
+    switch (field)
+    {
+    case TB_PROJECT_FIELD_TYPE:
+        *count = sizeof(tb_new_types) / sizeof(tb_new_types[0]);
+        return tb_new_types;
+    case TB_PROJECT_FIELD_LICENSE:
+        *count = sizeof(tb_new_licenses) / sizeof(tb_new_licenses[0]);
+        return tb_new_licenses;
+    case TB_PROJECT_FIELD_VCS:
+        *count = sizeof(tb_new_version_control) / sizeof(tb_new_version_control[0]);
+        return tb_new_version_control;
+    case TB_PROJECT_FIELD_NAME:
+    case TB_PROJECT_FIELD_VERSION:
+    case TB_PROJECT_FIELD_DESCRIPTION:
+    case TB_PROJECT_FIELD_PUBLISHER:
+    case TB_PROJECT_FIELD_BINARY:
+    case TB_PROJECT_FIELD_COPYRIGHT:
+    case TB_PROJECT_FIELD_ID:
+    case TB_PROJECT_FIELD_MODULE:
+    case TB_PROJECT_FIELD_DIRECTORY:
+    case TB_PROJECT_FIELD_COUNT:
+        *count = 0;
+        return NULL;
+    }
+    *count = 0;
+    return NULL;
+}
+
+/* The question, its sentence, its choices, and the value Enter keeps. */
+static void tb_new_question(const tb_new_run *run, tb_project_field field)
+{
+    size_t count = 0;
+    const tb_new_choice *const choices = tb_new_choices(field, &count);
+    const char *const current = tb_project_plan_get(run->plan, field);
+
+    (void)tb_command_print(run->call, "\n");
+    tb_new_styled(run, TB_COLOR_STYLE_HEADING, tb_project_field_label(field));
+    (void)tb_command_print(run->call, "\n  %s\n", tb_new_hint(field));
+    if (count > 0)
+    {
+        (void)tb_command_print(run->call, "\n");
+    }
+    for (size_t index = 0; index < count; index++)
+    {
+        const tb_new_choice *const choice = &choices[index];
+        const bool selected = tb_str_equal(current, choice->value);
+        (void)tb_command_print(run->call, "    %s %-*s", selected ? "\xe2\x97\x8f" : "\xe2\x97\x8b",
+                               TB_NEW_CHOICE_WIDTH, choice->value);
+        if (choice->detail != NULL)
+        {
+            (void)tb_command_print(run->call, " %s", choice->detail);
+        }
+        if (choice->later)
+        {
+            (void)tb_command_print(run->call, "    ");
+            tb_new_styled(run, TB_COLOR_STYLE_DIM, "later");
+        }
+        (void)tb_command_print(run->call, "\n");
+    }
+    (void)tb_command_print(run->call, "\n  %s \xe2\x80\xba ", current);
+}
+
 /* Asks for a field until it is given a value its rule keeps; an empty
- * answer takes the default. False at the end of the input. */
-static bool tb_new_ask(tb_new_run *run, tb_project_field field, bool by_flag)
+ * answer takes the value shown. False at the end of the input. */
+static bool tb_new_ask(tb_new_run *run, tb_project_field field)
 {
     char answer[TB_NEW_LINE_CAPACITY] = {0};
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
-    char question[TB_NEW_LINE_CAPACITY] = {0};
 
-    if (by_flag)
-    {
-        (void)tb_fmt_buffer(question, sizeof(question), "%s", tb_project_field_flag(field));
-    }
-    else
-    {
-        (void)tb_fmt_buffer(question, sizeof(question), "%s (%s)", tb_project_field_label(field),
-                            tb_project_field_flag(field));
-    }
     for (;;)
     {
         char *const fallback = tb_str_dup(NULL, tb_project_plan_get(run->plan, field));
-        (void)tb_command_print(run->call, "  %-*s [%s] \xe2\x80\xba ",
-                               by_flag ? TB_NEW_FLAG_WIDTH - 6 : TB_NEW_QUESTION_WIDTH, question,
-                               fallback);
+        tb_new_question(run, field);
         if (!tb_new_read(run, answer, sizeof(answer)))
         {
             tb_str_free(NULL, fallback);
@@ -213,28 +325,17 @@ static bool tb_new_ask(tb_new_run *run, tb_project_field field, bool by_flag)
  * The summary.
  * ------------------------------------------------------------------------- */
 
-static void tb_new_rule(const tb_new_run *run, size_t count)
+/* One fact of the confirmation: its label, its value, and a note. */
+static void tb_new_fact(const tb_new_run *run, const char *label, tb_project_field field,
+                        const char *note)
 {
-    for (size_t index = 0; index < count; index++)
-    {
-        (void)tb_command_print(run->call, "\xe2\x94\x80");
-    }
-}
-
-/* One row of the summary: the flag, its value, and a note. */
-static void tb_new_row(const tb_new_run *run, tb_project_field field, const char *note)
-{
-    const char *const value = tb_project_plan_get(run->plan, field);
-
+    (void)tb_command_print(run->call, "  %-*s %s\n", TB_NEW_LABEL_WIDTH, label,
+                           tb_project_plan_get(run->plan, field));
     if (note == NULL)
     {
-        (void)tb_command_print(run->call, "  \xe2\x94\x82 %-*s%s\n", TB_NEW_FLAG_WIDTH,
-                               tb_project_field_flag(field), value);
         return;
     }
-    (void)tb_command_print(run->call, "  \xe2\x94\x82 %-*s%-*s", TB_NEW_FLAG_WIDTH,
-                           tb_project_field_flag(field), TB_NEW_BINARY_WIDTH, value);
-    /* A note that warns stands out; any other is an aside. */
+    (void)tb_command_print(run->call, "  %-*s", TB_NEW_LABEL_WIDTH, "");
     tb_new_styled(
         run, tb_str_starts_with(note, "(warning:") ? TB_COLOR_STYLE_WARNING : TB_COLOR_STYLE_DIM,
         note);
@@ -282,47 +383,75 @@ static void tb_new_say_repository(const tb_new_run *run, tb_project_repository r
 static void tb_new_summary(tb_new_run *run)
 {
     char note[TB_NEW_LINE_CAPACITY] = {0};
-    char *const binary = tb_str_dup(NULL, tb_project_plan_get(run->plan, TB_PROJECT_FIELD_BINARY));
-    const size_t title = tb_str_length(binary) + 3u;
+    const char *const binary = tb_project_plan_get(run->plan, TB_PROJECT_FIELD_BINARY);
+    const char *const kind =
+        tb_project_type_summary(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE));
+    const char first = kind[0] >= 'a' && kind[0] <= 'z' ? (char)(kind[0] - 'a' + 'A') : kind[0];
 
-    (void)tb_command_print(run->call, "\n  \xe2\x94\x8c ");
+    (void)tb_command_print(run->call, "\n  ");
     tb_new_styled(run, TB_COLOR_STYLE_HEADING, binary);
-    (void)tb_command_print(run->call, " ");
-    tb_new_rule(run, title < TB_NEW_BOX_WIDTH ? TB_NEW_BOX_WIDTH - title : 1u);
-    (void)tb_command_print(run->call, "\n");
-    (void)tb_fmt_buffer(
-        note, sizeof(note), "%s (%s)", tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE),
-        tb_project_type_summary(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE)));
-    (void)tb_command_print(run->call, "  \xe2\x94\x82 %-*s%s\n", TB_NEW_FLAG_WIDTH, "--type", note);
-    tb_new_row(run, TB_PROJECT_FIELD_NAME, NULL);
+    (void)tb_command_print(run->call, "\n  %c%s, in %s\n\n", first, kind + 1,
+                           tb_project_plan_get(run->plan, TB_PROJECT_FIELD_DIRECTORY));
+    tb_new_fact(run, "Name", TB_PROJECT_FIELD_NAME, NULL);
     (void)tb_fmt_buffer(note, sizeof(note), "(the program: %s.exe on Windows)", binary);
-    tb_new_row(run, TB_PROJECT_FIELD_BINARY, note);
-    tb_new_row(run, TB_PROJECT_FIELD_VERSION, NULL);
-    tb_new_row(run, TB_PROJECT_FIELD_DESCRIPTION, NULL);
+    tb_new_fact(run, "Program", TB_PROJECT_FIELD_BINARY, note);
+    tb_new_fact(run, "Version", TB_PROJECT_FIELD_VERSION, NULL);
+    tb_new_fact(run, "Description", TB_PROJECT_FIELD_DESCRIPTION, NULL);
     if (tb_project_plan_given(run->plan, TB_PROJECT_FIELD_PUBLISHER) ||
         !tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_PUBLISHER),
                       "Unknown Publisher"))
     {
-        tb_new_row(run, TB_PROJECT_FIELD_PUBLISHER, NULL);
+        tb_new_fact(run, "Publisher", TB_PROJECT_FIELD_PUBLISHER, NULL);
     }
     else
     {
-        tb_new_row(run, TB_PROJECT_FIELD_PUBLISHER,
-                   "(warning: set --publisher, or git's user.name)");
+        tb_new_fact(run, "Publisher", TB_PROJECT_FIELD_PUBLISHER,
+                    "(warning: set --publisher, or git's user.name)");
     }
-    tb_new_row(run, TB_PROJECT_FIELD_COPYRIGHT, NULL);
-    tb_new_row(run, TB_PROJECT_FIELD_LICENSE, NULL);
-    tb_new_row(run, TB_PROJECT_FIELD_ID, NULL);
-    tb_new_row(run, TB_PROJECT_FIELD_MODULE, NULL);
-    tb_new_row(run, TB_PROJECT_FIELD_DIRECTORY, NULL);
-    tb_new_row(run, TB_PROJECT_FIELD_VCS, tb_new_repository_note(run));
-    (void)tb_command_print(run->call, "  \xe2\x94\x94");
-    tb_new_rule(run, TB_NEW_BOX_WIDTH - 2u);
-    (void)tb_command_print(run->call, "\n\n");
-    tb_str_free(NULL, binary);
+    tb_new_fact(run, "Copyright", TB_PROJECT_FIELD_COPYRIGHT, NULL);
+    tb_new_fact(run, "License", TB_PROJECT_FIELD_LICENSE, NULL);
+    tb_new_fact(run, "Identifier", TB_PROJECT_FIELD_ID, NULL);
+    tb_new_fact(run, "Module", TB_PROJECT_FIELD_MODULE, NULL);
+    tb_new_fact(run, "Directory", TB_PROJECT_FIELD_DIRECTORY, NULL);
+    tb_new_fact(run, "Version control", TB_PROJECT_FIELD_VCS, tb_new_repository_note(run));
+    (void)tb_command_print(run->call, "\n");
 }
 
-/* The derived fields the summary can change, by flag; false at the end of
+/* Whether `answer` is `word`, without regard to case. */
+static bool tb_new_same(const char *answer, const char *word)
+{
+    size_t index = 0;
+
+    for (; answer[index] != '\0' && word[index] != '\0'; index++)
+    {
+        char left = answer[index];
+        char right = word[index];
+        if (left >= 'A' && left <= 'Z')
+        {
+            left = (char)(left - 'A' + 'a');
+        }
+        if (right >= 'A' && right <= 'Z')
+        {
+            right = (char)(right - 'A' + 'a');
+        }
+        if (left != right)
+        {
+            return false;
+        }
+    }
+    return answer[index] == '\0' && word[index] == '\0';
+}
+
+/* A field named by its label, its flag, or its flag without the dashes. */
+static bool tb_new_names(const char *answer, tb_project_field field)
+{
+    const char *const flag = tb_project_field_flag(field);
+
+    return tb_new_same(answer, tb_project_field_label(field)) || tb_str_equal(answer, flag) ||
+           tb_str_equal(answer, flag + 2);
+}
+
+/* Every field, one name a line, until one is named. False at the end of
  * the input. */
 static bool tb_new_edit(tb_new_run *run)
 {
@@ -330,11 +459,13 @@ static bool tb_new_edit(tb_new_run *run)
 
     for (;;)
     {
-        (void)tb_command_print(run->call, "\n  Which one? ");
-        for (size_t index = TB_PROJECT_FIELD_BINARY; index < TB_PROJECT_FIELD_COUNT; index++)
+        (void)tb_command_print(run->call, "\n");
+        tb_new_styled(run, TB_COLOR_STYLE_HEADING, "Revise");
+        (void)tb_command_print(run->call, "\n\n");
+        for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
         {
-            (void)tb_command_print(run->call, " %s",
-                                   tb_project_field_flag((tb_project_field)index));
+            (void)tb_command_print(run->call, "  %s\n",
+                                   tb_project_field_label((tb_project_field)index));
         }
         (void)tb_command_print(run->call, "\n  \xe2\x80\xba ");
         if (!tb_new_read(run, answer, sizeof(answer)))
@@ -343,10 +474,9 @@ static bool tb_new_edit(tb_new_run *run)
         }
         for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
         {
-            const char *const flag = tb_project_field_flag((tb_project_field)index);
-            if (tb_str_equal(answer, flag) || tb_str_equal(answer, flag + 2))
+            if (tb_new_names(answer, (tb_project_field)index))
             {
-                return tb_new_ask(run, (tb_project_field)index, true);
+                return tb_new_ask(run, (tb_project_field)index);
             }
         }
         char reason[TB_NEW_LINE_CAPACITY] = {0};
@@ -633,13 +763,12 @@ static int tb_new_with_questions(tb_new_run *run, bool dry_run)
     char answer[TB_NEW_LINE_CAPACITY] = {0};
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
 
-    (void)tb_command_print(run->call, "\nLet's create a badger project. Press Enter to accept "
-                                      "the value in brackets.\n\n");
+    (void)tb_command_print(run->call, "\nLet's create a badger project.\n");
     for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
     {
         const tb_project_field field = (tb_project_field)index;
         if (tb_project_field_asked(field) && !tb_project_plan_given(run->plan, field) &&
-            !tb_new_ask(run, field, false))
+            !tb_new_ask(run, field))
         {
             return tb_new_cancelled(run);
         }
@@ -667,24 +796,33 @@ static int tb_new_with_questions(tb_new_run *run, bool dry_run)
             tb_new_dry_run(run);
             return EXIT_SUCCESS;
         }
-        (void)tb_command_print(run->call, "  Create it? [Y/n/edit] \xe2\x80\xba ");
+        (void)tb_command_print(run->call, "  Create this project?\n"
+                                          "    Accept    Revise    Cancel\n"
+                                          "  \xe2\x80\xba ");
         if (!tb_new_read(run, answer, sizeof(answer)))
         {
             return tb_new_cancelled(run);
         }
-        if (answer[0] == '\0' || tb_str_equal(answer, "y") || tb_str_equal(answer, "Y") ||
-            tb_str_equal(answer, "yes"))
+        if (answer[0] == '\0' || tb_new_same(answer, "y") || tb_new_same(answer, "yes") ||
+            tb_new_same(answer, "accept") || tb_new_same(answer, "create"))
         {
             (void)tb_command_print(run->call, "\n");
             return tb_new_create(run);
         }
-        if (tb_str_equal(answer, "n") || tb_str_equal(answer, "N") || tb_str_equal(answer, "no"))
+        if (tb_new_same(answer, "n") || tb_new_same(answer, "no") || tb_new_same(answer, "cancel"))
         {
             return tb_new_cancelled(run);
         }
-        if (tb_str_equal(answer, "edit") && !tb_new_edit(run))
+        if ((tb_new_same(answer, "revise") || tb_new_same(answer, "edit") ||
+             tb_new_same(answer, "change") || tb_new_same(answer, "change one")) &&
+            !tb_new_edit(run))
         {
             return tb_new_cancelled(run);
+        }
+        else if (!tb_new_same(answer, "revise") && !tb_new_same(answer, "edit") &&
+                 !tb_new_same(answer, "change") && !tb_new_same(answer, "change one"))
+        {
+            tb_new_refused(run, "Say Accept, Revise, or Cancel.");
         }
     }
 }
