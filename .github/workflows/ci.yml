@@ -368,3 +368,94 @@ jobs:
         run: ctest --test-dir build/coverage --output-on-failure --timeout 120 --no-tests=error
       - name: Require 80 percent of the lines of every engine source to be run
         run: python3 tools/check_coverage.py build/coverage --gcov "${{ matrix.gcov }}"
+
+  install:
+    name: Install / ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    # A release build of the libraries and badger, then the same for Debug
+    # on Windows and Linux. macOS Debug stays on demand (decision 0021).
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            os: windows-2025-vs2026
+          - platform: macOS
+            os: macos-26
+          - platform: Linux
+            os: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Release build onto the user PATH
+        if: matrix.platform != 'Windows'
+        run: make install
+      - name: Install the Release build onto the user PATH
+        if: matrix.platform == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          if exist "%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" set "PATH=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
+          build.bat install
+      - name: A new login shell runs the installed badger
+        if: matrix.platform != 'Windows'
+        run: bash -lc 'command -v badger && badger version'
+      - name: The user PATH contains the installed badger
+        if: matrix.platform == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:LOCALAPPDATA 'badger\bin'
+          $path = (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+          if ([Environment]::ExpandEnvironmentVariables([string] $path) -notlike "*$bin*") {
+            throw "user PATH is missing $bin"
+          }
+          $env:PATH = "$bin;" + $env:PATH
+          badger version
+      - name: The prefix links statically and dynamically, and a second install replaces it
+        if: matrix.platform != 'Windows'
+        shell: bash
+        run: >
+          python3 tools/verify_install.py --build build/release
+          --prefix "${HOME}/.local" --source "${{ github.workspace }}"
+          --config Release --expect-asserts false
+      - name: The prefix links statically and dynamically, and a second install replaces it
+        if: matrix.platform == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          python tools/verify_install.py --build build/release --prefix "%LOCALAPPDATA%\badger" --source "%GITHUB_WORKSPACE%" --config Release --expect-asserts false
+      - name: TB_INSTALL_DEBUG installs a Debug build into another prefix
+        if: matrix.platform == 'Linux'
+        env:
+          TB_INSTALL_DEBUG: ON
+          TB_INSTALL_PREFIX: ${{ runner.temp }}/badger-debug
+        run: make install
+      - name: TB_INSTALL_DEBUG installs a Debug build into another prefix
+        if: matrix.platform == 'Windows'
+        shell: cmd
+        env:
+          TB_INSTALL_DEBUG: ON
+          TB_INSTALL_PREFIX: ${{ runner.temp }}/badger-debug
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          if exist "%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" set "PATH=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
+          build.bat install
+      - name: The Debug prefix links, and assertions are on
+        if: matrix.platform == 'Linux'
+        shell: bash
+        run: >
+          python3 tools/verify_install.py --build build/debug
+          --prefix "${RUNNER_TEMP}/badger-debug"
+          --source "${{ github.workspace }}" --config Debug --expect-asserts true
+      - name: The Debug prefix links, and assertions are on
+        if: matrix.platform == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          python tools/verify_install.py --build build/debug --prefix "%RUNNER_TEMP%\badger-debug" --source "%GITHUB_WORKSPACE%" --config Debug --expect-asserts true

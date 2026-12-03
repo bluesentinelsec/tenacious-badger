@@ -168,7 +168,8 @@ in this order:
 1. `BADGER_ROOT`;
 2. `runtime/` beside badger, where an export will carry it (#573);
 3. the source tree that a badger built from source names in
-   `badger-root.txt` beside itself.
+   `badger-runtime-source.txt` beside itself. Its one line is that tree,
+   the runtime source `badger build` compiles.
 
 **The program** is the generic tool runner, `src/tool/runner`. Its `main`
 calls `tb_tool_run_package()` ([tools](tools.md#a-shipped-tool)). badger

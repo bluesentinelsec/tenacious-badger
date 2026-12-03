@@ -55,9 +55,13 @@ function(tb_add_windows_signing_tests)
                 -BuildDirectory "${CMAKE_BINARY_DIR}"
                 -SigningDirectory "${TB_SIGNING_DIRECTORY}"
                 -Publisher "${TB_SIGNING_PUBLISHER}")
-        # The contract builds the engine three times over; run alongside the
-        # rest of a parallel ctest, those builds outlast the test timeout.
-        set_tests_properties(windows.signing_contract PROPERTIES RUN_SERIAL TRUE)
+        # The contract builds the engine three times over. Alongside the rest
+        # of a parallel ctest, those builds outlast the test. Alone, a slow
+        # runner still needs more than ctest's 300 second default: a Release
+        # run was killed at that cap, and the Debug run of the same test took
+        # 264 seconds.
+        set_tests_properties(windows.signing_contract PROPERTIES
+            RUN_SERIAL TRUE TIMEOUT 900)
     endif()
 endfunction()
 

@@ -30,11 +30,12 @@ elseif(APPLE)
     # badger is a plain executable in the build tree, run from a terminal as
     # any command line tool is; the export assembles Badger.app around it,
     # with the library in Contents/Frameworks. It looks there first, then in
-    # lib/ beside itself, where the build puts the library.
+    # lib/ beside itself, where the build puts the library, then in ../lib,
+    # where an install prefix puts the shared library.
     if(TARGET badger_studio)
         set_target_properties(badger_studio PROPERTIES
             BUILD_WITH_INSTALL_RPATH TRUE
-            INSTALL_RPATH "@executable_path/../Frameworks;@executable_path/lib")
+            INSTALL_RPATH "@executable_path/../Frameworks;@executable_path/lib;@executable_path/../lib")
     endif()
     configure_file("${PROJECT_SOURCE_DIR}/resources/macos/Info.plist.in"
         "${PROJECT_BINARY_DIR}/generated/Info.plist" @ONLY)
@@ -42,7 +43,8 @@ elseif(APPLE)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     if(TARGET badger_studio)
         set_target_properties(badger_studio PROPERTIES
-            BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
+            BUILD_WITH_INSTALL_RPATH TRUE
+            INSTALL_RPATH "$ORIGIN/lib;$ORIGIN/../lib")
     endif()
     set(library_directory "${PROJECT_BINARY_DIR}/bin/lib")
     configure_file("${PROJECT_SOURCE_DIR}/resources/linux/badger.desktop.in"

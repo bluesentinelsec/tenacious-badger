@@ -151,6 +151,36 @@ command line program on every platform. macOS and Linux keep the engine under
 so the exported layout works outside the build tree, and the macOS export
 assembles `Badger.app` around the executable ([releasing](releasing.md)).
 
+## Install
+
+`make install` builds the **Release** preset and installs it over the previous
+install, then adds it to the user PATH when that directory is not already
+there. A new terminal finds `badger`. On Windows the same command is
+`build install`, from an x64 Native Tools prompt.
+
+| Platform | Prefix |
+| --- | --- |
+| macOS and Linux | `~/.local` |
+| Windows | `%LOCALAPPDATA%\badger` |
+
+```
+bin/badger                      the command and the studio
+bin/badger.dll                  Windows, beside the executable
+bin/badger-runtime-source.txt   this checkout, the source badger build compiles
+lib/                            the shared library, the static library, the CMake package
+include/badger/                 the public headers
+```
+
+The shared library keeps the platform's link name: `libbadger.so.0` on Linux,
+`@rpath/libbadger.0.dylib` on macOS, and `badger.dll` beside `badger.exe` on
+Windows. The executable's rpath also searches `lib/` above its own directory,
+which is where the prefix puts the shared library.
+
+`TB_INSTALL_DEBUG=ON` installs a Debug build instead (`-DTB_INSTALL_DEBUG=ON`
+at configure time). `TB_INSTALL_PREFIX` installs somewhere else and does not
+change PATH. `cmake --install` into a prefix only copies files.
+
+
 With Ninja available, use the committed presets:
 
 ```sh
@@ -165,7 +195,7 @@ make check-format
 The equivalent portable commands are `cmake --preset debug`,
 `cmake --build --preset debug`, and `ctest --preset debug`; substitute `release`,
 `sanitizer`, or `thread-sanitizer` for the other configurations. On Windows, run `build.bat test`,
-`build.bat release`, or `build.bat sanitizer` from an **x64 Native Tools Command
+`build.bat release`, `build.bat install`, or `build.bat sanitizer` from an **x64 Native Tools Command
 Prompt** so Ninja can find MSVC and the sanitizer runtime.
 
 Windows builds also self-sign project executables and DLLs automatically, using

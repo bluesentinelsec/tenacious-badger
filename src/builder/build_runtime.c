@@ -35,7 +35,8 @@
 /* Where an export carries the runtime's source, beside badger. */
 #define TB_BUILD_ROOT_BESIDE "runtime"
 /* The file the build tree writes beside badger, naming its source. */
-#define TB_BUILD_ROOT_FILE "badger-root.txt"
+/* Beside the executable: one line, the source tree badger build compiles. */
+#define TB_BUILD_ROOT_FILE "badger-runtime-source.txt"
 /* The runner's CMake project, in the runtime's source. */
 #define TB_BUILD_RUNNER_PROJECT "src/tool/runner"
 /* Hexadecimal digits of a cache entry's name. */
