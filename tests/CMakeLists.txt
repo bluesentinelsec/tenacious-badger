@@ -718,8 +718,8 @@ if(TARGET badger_studio)
             -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
     add_test(NAME studio.version_is_written
         COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
-            "-DTB_ARGUMENT=version" "-DTB_STATUS=0" "-DTB_EXPECTED=^badger ${PROJECT_VERSION}"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
+            "-DTB_SOURCE=${PROJECT_SOURCE_DIR}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/VersionCommit.cmake")
     add_test(NAME studio.a_studio_option_after_a_command_is_refused
         COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
             "-DTB_ARGUMENT=demos|--renderer|null" "-DTB_STATUS=2"

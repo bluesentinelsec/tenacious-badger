@@ -2,6 +2,7 @@
 # writes their schemas. A developer tool: built with the engine, never
 # shipped with a game. Linked as the tests are, coverage included.
 add_executable(badger-data data_tool.c)
+add_dependencies(badger-data tb_version)
 target_link_libraries(badger-data PRIVATE TenaciousBadger::badger_static)
 tb_configure_target(badger-data)
 tb_analyze_target(badger-data)

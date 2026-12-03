@@ -36,6 +36,8 @@ set_target_properties(badger PROPERTIES
     C_VISIBILITY_PRESET hidden
     VERSION "${PROJECT_VERSION}"
     SOVERSION "${PROJECT_VERSION_MAJOR}")
+add_dependencies(badger tb_version)
+add_dependencies(badger_static tb_version)
 add_subdirectory(core)
 add_subdirectory(platform)
 # After core and platform, whose sources its compiler is built from.

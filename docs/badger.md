@@ -12,7 +12,7 @@ badger --demo shapes            # the same: options first are the studio's
 badger demos                    # every demo, with its category
 badger help                     # every command
 badger help studio              # one command's options, as `badger studio --help`
-badger version                  # the version, as `badger --version`
+badger version                  # the release and its commit: `badger 0.13.0+0cdd6bbbb405`
 badger --log-file out.log demos # any command's output in a file
 badger new                      # a new tool project, asking for what it needs
 badger new --name "Weather Report" --yes   # the same, asking nothing

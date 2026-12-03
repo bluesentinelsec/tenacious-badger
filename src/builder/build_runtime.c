@@ -85,8 +85,8 @@ static bool tb_build_is_source(const char *directory)
         length++;
     }
     bool matches = version != NULL && tb_build_is_directory(runner) &&
-                   length == tb_str_length(TB_VERSION_STRING) &&
-                   tb_str_starts_with((const char *)version, TB_VERSION_STRING);
+                   length == tb_str_length(TB_VERSION_RELEASE) &&
+                   tb_str_starts_with((const char *)version, TB_VERSION_RELEASE);
     tb_free(version);
     tb_str_free(NULL, runner);
     tb_str_free(NULL, version_path);
@@ -125,7 +125,7 @@ static bool tb_build_find_source(tb_build_session *session)
         tb_build_error(session,
                        "badger build: error: %s=%s is not the source of Tenacious Badger %s: name "
                        "a checkout of that version [runtime]\n",
-                       TB_BUILD_ROOT_VARIABLE, named, TB_VERSION_STRING);
+                       TB_BUILD_ROOT_VARIABLE, named, TB_VERSION_RELEASE);
         return false;
     }
     char *directory = tb_build_executable_directory();
@@ -155,7 +155,7 @@ static bool tb_build_find_source(tb_build_session *session)
                    "badger build: error: the runtime's source was not found, which badger build "
                    "compiles for the project: set %s to a checkout of Tenacious Badger %s, from "
                    "https://github.com/bluesentinelsec/tenacious-badger [runtime]\n",
-                   TB_BUILD_ROOT_VARIABLE, TB_VERSION_STRING);
+                   TB_BUILD_ROOT_VARIABLE, TB_VERSION_RELEASE);
     return false;
 }
 
@@ -204,7 +204,7 @@ static char *tb_build_entry_identity(const tb_build_session *session)
         NULL,
         "badger %s\nsource %s\nfeatures %s\nconfiguration %s\ntarget %s\ngenerator %s %s\n"
         "compiler %s\n",
-        TB_VERSION_STRING, session->source, features, session->configuration, session->target,
+        TB_VERSION_RELEASE, session->source, features, session->configuration, session->target,
         toolchain->generator == NULL ? "" : toolchain->generator,
         toolchain->platform == NULL ? "" : toolchain->platform,
         toolchain->identity == NULL ? "" : toolchain->identity);

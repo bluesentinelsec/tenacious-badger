@@ -78,7 +78,17 @@ include(cmake/GpuPreference.cmake)
 include(cmake/CompilerWarnings.cmake)
 include(cmake/Sanitizers.cmake)
 include(cmake/EmbedFonts.cmake)
-configure_file(cmake/version.h.in generated/badger/version.h @ONLY)
+# The release is VERSION. A git checkout also records its abbreviated commit
+# as semver build metadata, rewritten at build time when HEAD changes.
+set(TB_VERSION_HEADER "${CMAKE_BINARY_DIR}/generated/badger/version.h")
+execute_process(COMMAND "${CMAKE_COMMAND}"
+    -DSOURCE_DIR=${CMAKE_SOURCE_DIR} -DOUTPUT=${TB_VERSION_HEADER}
+    -P "${CMAKE_SOURCE_DIR}/cmake/WriteVersion.cmake" COMMAND_ERROR_IS_FATAL ANY)
+add_custom_target(tb_version
+    COMMAND "${CMAKE_COMMAND}" -DSOURCE_DIR=${CMAKE_SOURCE_DIR} -DOUTPUT=${TB_VERSION_HEADER}
+        -P "${CMAKE_SOURCE_DIR}/cmake/WriteVersion.cmake"
+    BYPRODUCTS "${TB_VERSION_HEADER}"
+    VERBATIM)
 # The debugger's hook (badger/script.h): every target is built with it or
 # without, as the VM's state has it or not.
 if(TB_SCRIPT_DEBUGGER)
