@@ -2,6 +2,10 @@
 
 **Date:** 2026-11-30
 
+**The opening scope is refined by [0023](0023-rad-suite.md).** The suite
+makes games, game tools, multi-media applications, and command-line programs
+and daemons. The bullets below still hold, read with that wider scope.
+
 **Decision:**
 - **The project is a rapid application development suite for video games:** our own SDL, plus what it takes to ship a game, plus opinionated tools, with a code-first developer experience.
 - **The runtime library holds all shared logic.** That is `badger.dll`, `libbadger.so` or `libbadger.dylib`. Executables hold only what is particular to them.

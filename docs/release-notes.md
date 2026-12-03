@@ -1,5 +1,7 @@
-Development release of Tenacious Badger, a dependency-free C17 game runtime,
-as shared and static libraries, and `badger`, its studio and toolchain. This
+Development release of Tenacious Badger, a dependency-free C17 rapid
+application development suite: a runtime as shared and static libraries, and
+`badger`, its toolchain and studio. It makes video games, game tools,
+multi-media applications, and command-line programs and daemons. This
 project is under construction.
 
 Windows builds now automatically create/reuse a local signing identity and sign

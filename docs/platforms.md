@@ -1,8 +1,8 @@
 # Platform interfaces and bootstrap scope
 
-The binding architecture is in [AGENTS.md](../AGENTS.md). The existing
-[vision.md](vision.md) is an earlier draft. The sections below describe the implemented
-platform interfaces and the native services behind them.
+The binding architecture is in [AGENTS.md](../AGENTS.md). The sections below
+describe the implemented platform interfaces and the native services behind
+them.
 
 Every interface is implemented on Windows, Linux, and macOS.
 [Any other platform](#unsupported-platforms) stops the build, and reports

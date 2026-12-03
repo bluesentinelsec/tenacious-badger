@@ -1,7 +1,8 @@
 # The studio, `badger`, and the host
 
-`badger` is the studio: it shows every demo of the engine on a home screen.
-The player chooses one, plays it, pauses it, changes the options, and
+`badger` is the host. With no command it opens the studio, and today that
+studio shows every demo of the runtime on a home screen. The player chooses
+one, plays it, pauses it, changes the options, and
 returns home or exits to the desktop. Each demo is a **scene** that the
 build registers: a directory and one line of CMake. Nothing else changes
 when a demo is added.

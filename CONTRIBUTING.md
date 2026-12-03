@@ -1,8 +1,10 @@
 # Contributing to Tenacious Badger
 
 Read the binding vision and engineering standards in [AGENTS.md](AGENTS.md)
-before changing code. Use C17, standard C, and native platform APIs. Do not add third-party
-packages or download external dependencies.
+before changing code. The project is a rapid application development suite.
+The command line and the host GUI are two front ends of one runtime. Use
+C17, standard C, and native platform APIs. Do not add third-party packages
+or download external dependencies.
 
 Work on a feature branch and submit a focused pull request. Preserve existing
 work and shared history. Prefer squash merges into `main`. Commit messages
