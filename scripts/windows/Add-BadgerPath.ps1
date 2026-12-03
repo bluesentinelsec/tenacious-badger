@@ -7,7 +7,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$key = Get-Item 'HKCU:\Environment'
+# Get-Item opens the key read-only, and SetValue then fails. Open it for writing.
+$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+if ($null -eq $key) {
+    throw 'Cannot open HKCU\Environment for writing.'
+}
 $current = $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
 if ($null -eq $current) {
     $current = ''
@@ -29,6 +33,7 @@ if (-not $present) {
     }
     $key.SetValue('Path', $updated, $kind)
 }
+$key.Close()
 
 try {
     if (-not ('TB.PathNotify' -as [type])) {
