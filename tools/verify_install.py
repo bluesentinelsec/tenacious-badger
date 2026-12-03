@@ -223,6 +223,11 @@ def check_windows(executable, consumers):
 
 
 def generator_arguments(build):
+    """The consumer uses the engine build's generator and C compiler.
+
+    On Windows a Ninja build is MSVC. Git Bash also has MinGW on PATH, and
+    linking an MSVC static library with that linker fails for a Debug build.
+    """
     arguments = []
     generator = cache_value(build, 'CMAKE_GENERATOR')
     if generator:
@@ -233,6 +238,9 @@ def generator_arguments(build):
     toolset = cache_value(build, 'CMAKE_GENERATOR_TOOLSET')
     if toolset:
         arguments += ['-T', toolset]
+    compiler = cache_value(build, 'CMAKE_C_COMPILER')
+    if compiler and not generator.startswith('Visual Studio'):
+        arguments.append(f'-DCMAKE_C_COMPILER={compiler}')
     return arguments
 
 

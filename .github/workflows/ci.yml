@@ -415,15 +415,19 @@ jobs:
           $env:PATH = "$bin;" + $env:PATH
           badger version
       - name: The prefix links statically and dynamically, and a second install replaces it
+        if: matrix.platform != 'Windows'
         shell: bash
+        run: >
+          python3 tools/verify_install.py --build build/release
+          --prefix "${HOME}/.local" --source "${{ github.workspace }}"
+          --config Release --expect-asserts false
+      - name: The prefix links statically and dynamically, and a second install replaces it
+        if: matrix.platform == 'Windows'
+        shell: cmd
         run: |
-          if [ "${{ matrix.platform }}" = "Windows" ]; then
-            prefix="${LOCALAPPDATA}/badger"
-          else
-            prefix="${HOME}/.local"
-          fi
-          python3 tools/verify_install.py --build build/release --prefix "$prefix" \
-            --source "${{ github.workspace }}" --config Release --expect-asserts false
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          python tools/verify_install.py --build build/release --prefix "%LOCALAPPDATA%\badger" --source "%GITHUB_WORKSPACE%" --config Release --expect-asserts false
       - name: TB_INSTALL_DEBUG installs a Debug build into another prefix
         if: matrix.platform == 'Linux'
         env:
@@ -442,9 +446,16 @@ jobs:
           if exist "%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" set "PATH=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
           build.bat install
       - name: The Debug prefix links, and assertions are on
-        if: matrix.platform != 'macOS'
+        if: matrix.platform == 'Linux'
         shell: bash
         run: >
           python3 tools/verify_install.py --build build/debug
           --prefix "${RUNNER_TEMP}/badger-debug"
           --source "${{ github.workspace }}" --config Debug --expect-asserts true
+      - name: The Debug prefix links, and assertions are on
+        if: matrix.platform == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          python tools/verify_install.py --build build/debug --prefix "%RUNNER_TEMP%\badger-debug" --source "%GITHUB_WORKSPACE%" --config Debug --expect-asserts true
