@@ -253,7 +253,8 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
     TB_TEST_EXPECT(said(&result.output, "Let's create a badger project.\n"));
     TB_TEST_EXPECT(said(&result.output, "Name\n  The name people see. The program's file name is "
                                         "made from it.\n\n  My Tool \xe2\x80\xba "));
-    TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8f tool           a command-line program\n"));
+    TB_TEST_EXPECT(
+        said(&result.output, "    \xe2\x97\x8f tool           a command-line program\n"));
     TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8b app            a game or a multi-media "
                                         "application    later\n"));
     TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8b library        Ruby code other projects "
