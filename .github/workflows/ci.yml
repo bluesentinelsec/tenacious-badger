@@ -21,9 +21,10 @@ jobs:
   build:
     name: ${{ matrix.platform }} / ${{ matrix.compiler }} / ${{ matrix.build_type }}
     runs-on: ${{ matrix.os }}
-    # Release jobs also package the export and play it on every backend,
-    # which brings Windows and Linux close to 15 minutes; they get 20.
-    timeout-minutes: ${{ matrix.build_type == 'Release' && 20 || 15 }}
+    # Windows Debug spends several minutes on the signing contract, which
+    # builds the engine three times, and the rest of the suite still has to
+    # run. Release also packages the export and plays it on every backend.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
