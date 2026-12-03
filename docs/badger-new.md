@@ -82,36 +82,45 @@ badger init --directory .              # make the current, empty directory a pro
 
 ## 3. The interactive experience
 
-### Nothing given: badger asks, and Enter accepts every default
+### Nothing given: one question at a time, and Enter keeps the value shown
 
 ```text
 $ badger new
 
-Let's create a badger project. Press Enter to accept the value in brackets.
+Let's create a badger project.
 
-  Name (--name)                 [My Tool] › Weather Report
-  Type (--type)                 [tool] ›
-  Version (--version)           [0.1.0] ›
-  Description (--description)   [A command-line tool made with badger.] › Prints today's forecast for a city
-  Publisher (--publisher)       [Michael Long] ›
-  License (--license)           [MIT] ›
+Name
+  The name people see. The program's file name is made from it.
 
-  ┌ Weather-Report ──────────────────────────────────────────────
-  │ --type          tool (a command-line program)
-  │ --name          Weather Report
-  │ --binary        Weather-Report        (the program: Weather-Report.exe on Windows)
-  │ --version       0.1.0
-  │ --description   Prints today's forecast for a city
-  │ --publisher     Michael Long
-  │ --copyright     Copyright 2026 Michael Long
-  │ --license       MIT
-  │ --id            io.github.michaellong.weather-report
-  │ --module        github.com/michaellong/weather-report
-  │ --directory     ./Weather-Report
-  │ --vcs           git
-  └──────────────────────────────────────────────────────────────
+  My Tool › Weather Report
 
-  Create it? [Y/n/edit] ›
+Type
+  What this project is.
+
+    ● tool       a command-line program
+    ○ app        a game or a multi-media application    later
+    ○ library    Ruby code other projects require       later
+    ○ plugin     one tool of the studio                 later
+
+  tool ›
+
+Version
+  The release, MAJOR.MINOR.PATCH.
+
+  0.1.0 ›
+
+  Weather-Report
+  A command-line program, in ./Weather-Report
+
+  Name             Weather Report  --name
+  Program          Weather-Report  --binary
+    (the program: Weather-Report.exe on Windows)
+  Version          0.1.0  --version
+  …
+
+  Create this project?
+    Create    Cancel    Change one
+  ›
 
 Created tool `Weather-Report` in ./Weather-Report
 
@@ -126,12 +135,12 @@ Next:
 ```
 
 **Why it is shaped this way:**
-- **Six questions, each a press of Enter if the default will do.** These are the fields that decision 0010 makes mandatory for software that ships.
-- **Each question names its flag** (`Name (--name)`), so the prompts teach the flags. The finished run prints the one-line command that would make the same project without questions.
-- **The summary lists every value by its flag**, the derived ones included, so what is shown is exactly what could be typed. Derived values can be changed with `edit`.
-- **Nothing is written until the user says yes.**
+- **Six questions, each a press of Enter if the value shown will do.** These are the fields that decision 0010 makes mandatory for software that ships.
+- **A closed set lists every value.** `--type` lists `tool`, `app`, `library`, and `plugin`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
+- **The question is the name, not the flag.** The flag is dim on the confirmation, and the finished run prints the command that would make the same project without questions.
+- **Nothing is written until the user says Create.** `Change one` asks again by the field's name. `y`, `yes`, `n`, `no`, and `edit` still work.
 - **Defaults come from what the user already has:**
-  - the publisher from git's `user.name`, or `Unknown Publisher` without one, which the summary flags as a warning;
+  - the publisher from git's `user.name`, or `Unknown Publisher` without one, which the confirmation flags as a warning;
   - the handle in `--id` and `--module` from git's `github.user` if it is set, otherwise from the publisher's name, normalized;
   - with `--directory` given, the name defaults to that directory's name. So `badger init --directory .` in `weather/` suggests `Weather`.
 
@@ -139,43 +148,67 @@ Next:
 
 ```text
 $ badger new --name "Weather Report" --license Apache-2.0
-  Type (--type)                 [tool] ›
-  Version (--version)           [0.1.0] ›
-  Description (--description)   [A command-line tool made with badger.] ›
-  Publisher (--publisher)       [Michael Long] ›
-  …summary…
-  Create it? [Y/n/edit] ›
+
+Type
+  What this project is.
+  …
 ```
 
-### Changing a derived value
+### Changing a value
 
 ```text
-  Create it? [Y/n/edit] › edit
+  Create this project?
+    Create    Cancel    Change one
+  › edit
 
-  Which one?  --binary  --copyright  --id  --module  --directory  --vcs
+Change one
+
+  Name
+  Type
+  …
+  Module
+  …
+
   › --module
-  --module   [github.com/michaellong/weather-report] › github.com/bluesentinelsec/weather
 
-  Create it? [Y/n/edit] ›
+Module
+  Where the package is fetched from.
+
+  github.com/michaellong/weather-report › github.com/bluesentinelsec/weather
 ```
 
 ### When an answer is wrong, it says why and asks again
 
 ```text
-  Name (--name)                 [My Tool] › 3D!!
+Name
+  The name people see. The program's file name is made from it.
+
+  My Tool › 3D!!
   ✗ A name must start with a letter. Try "Viewer 3D".
-  Name (--name)                 [My Tool] › con
-  ✗ "con" is reserved by Windows and can't be a program's name. Try "Con Tool".
-  Name (--name)                 [My Tool] › Weather Report
+
+Name
+  The name people see. The program's file name is made from it.
+
+  My Tool › Weather Report
 ```
 
 ```text
-  Version (--version)           [0.1.0] › 1.0
+Version
+  The release, MAJOR.MINOR.PATCH.
+
+  0.1.0 › 1.0
   ✗ "1.0" is not a semantic version. Use MAJOR.MINOR.PATCH, such as 1.0.0.
 ```
 
 ```text
-  License (--license)           [MIT] › GPL
+License
+  The SPDX license. Another expression is accepted.
+
+    ● MIT
+    ○ Apache-2.0
+    ○ BSD-2-Clause
+
+  MIT › GPL
   ✗ "GPL" is not an SPDX license identifier. Did you mean GPL-3.0-only or GPL-3.0-or-later?
     Use "proprietary" if the code is not open source.
 ```
@@ -187,7 +220,7 @@ to a temporary directory beside its destination and moved into place only
 at the end.
 
 ```text
-  Description (--description)   [A command-line tool made with badger.] › ^C
+  A command-line tool made with badger. › ^C
 Cancelled. Nothing was created.
 ```
 
