@@ -10,6 +10,10 @@ a project below (`src/`, `test/`, and a tool's `src/main.rb`) is 0011's: one
 one-letter abbreviation, and a positional argument is allowed where it is
 unmistakable.
 
+**Recorded as product identity by [0023](0023-rad-suite.md).** The four
+kinds, the two front ends and the decentralized packages below are what the
+suite is, as well as how its toolchain is shaped.
+
 **Decision:**
 - **`badger` is a toolchain in the shape of Go's**, drawing next on Rust's Cargo, then on the best of other languages' toolchains. Every command has the form `badger <command> <arguments>...`. Each command is a C API in the runtime first, so the command line and the studio's GUI are two front ends that cannot disagree.
 - **It is opinionated, as Go is.** For each kind of project, the layout, the entrypoint, where tests live, the formatting and the build are fixed. A project that breaks a convention gets an error with the fix, not an option.

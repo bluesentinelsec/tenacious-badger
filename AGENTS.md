@@ -12,23 +12,80 @@ these sources disagree, this file wins, then `docs/`, then the code.
 | Project | **Tenacious Badger** |
 | Runtime shared library | `badger` (`badger.dll`, `libbadger.so`, `libbadger.dylib`), which holds all shared logic |
 | Runtime static library | `badger_static`, with the same public C headers |
-| Host application | `badger` (`badger.exe`): the studio, which runs demos and tool plugins |
+| Host application | `badger` (`badger.exe`): a command line and a GUI. The command line is the toolchain. The GUI is the studio, a shell that runs demos today and tool plugins later |
 | Public symbol prefix | `tb_` for functions and types, `TB_` for macros and constants |
 | Ruby namespace | `Badger` |
 
 ## Purpose
 
-Tenacious Badger is a rapid application development suite for video games, written in **C17**. It has three layers, each built on the one below:
+Tenacious Badger is a rapid application development suite, written in **C17**.
+It makes video games, the tools those games are built with, multi-media
+applications, and command-line programs and daemons. A program it ships is
+self-contained: the runtime is linked in, statically where the platform
+allows, and the program carries its own data. Decision
+[0023](docs/decisions/0023-rad-suite.md) records this scope.
 
-1. **A platform layer of our own: our SDL.** Windows, macOS and Linux (including the Steam Deck) behind narrow C interfaces: windows, input, audio, files, threads, time, dynamic libraries and GPU backends. We use only native platform APIs and roll our own code for everything else.
-2. **A runtime that ships games and applications.** Projects, scenes and actors, the data model, rendering, audio, GUI, scripting in mruby, packaging and exports: everything a game needs beyond the platform layer, and everything an application built like a game needs.
-3. **An opinionated studio.** The `badger` host application, whose tool plugins (an image editor, an actor studio, a level designer, a GUI designer and more) are built on the same runtime as the games they make. It also bootstraps, builds, runs, tests and debugs plugins.
+It has three layers, each built on the one below:
 
-The developer experience is **code-first**. Everything the studio does, code can do through the C API or the Ruby API, and every file a tool writes can be written by hand. The tools add speed, not capability.
+1. **A platform layer of our own: our SDL.** Windows, macOS and Linux
+   (including the Steam Deck) behind narrow C interfaces: windows, input,
+   audio, files, threads, time, dynamic libraries and GPU backends. We use
+   only native platform APIs and roll our own code for everything else.
+2. **A runtime that ships what a project is.** Projects, scenes and actors,
+   the data model, rendering, audio, GUI, scripting in mruby, packaging and
+   exports: everything a game, a multi-media application, a tool or a daemon
+   needs beyond the platform layer.
+3. **An opinionated host.** The `badger` application is a command line and a
+   GUI. The command line creates, runs, tests, builds and installs projects.
+   The GUI is the studio, whose tool plugins (an image editor, an actor
+   studio, a level designer, a GUI designer and more) are built on the same
+   runtime as the games and applications they make.
 
-Windows is the reference platform, where the D3D12 path and the vendor features (hardware ray tracing, path tracing, DLSS, FSR, XeSS, low-latency modes) are developed first. The deeper practice is software that scales cleanly to other platforms. Windows, macOS and Linux each implement every platform interface (see [Platform implementations](#platform-implementations)). Any other platform fails by default: its build stops, and its code reports "not implemented" (see [Unsupported platforms](#unsupported-platforms)). Adding a platform means implementing those interfaces, not rewriting the core.
+The developer experience is **code-first**. Everything the studio does, code
+can do through the C API or the Ruby API, and every file a tool writes can be
+written by hand. The tools add speed, not capability.
 
-The runtime is general-purpose: it must support first-person and third-person 3D, isometric RTS and 2D games, and tools. The studio and its **demos**, each of which proves a subsystem, keep the runtime honest: every feature must serve something playable or usable.
+**The command line comes first.** `badger <command> <arguments>...` creates,
+runs, tests, formats, documents and ships a project with no window. Every
+command is a C API in the runtime first, so the command line and the GUI are
+two front ends of the same operations (decision 0010). With no terminal, or
+with every flag given, a command asks nothing.
+
+**The GUI is a host.** With no command, `badger` opens the studio. Today that
+is a home of demos. An image editor, an actor studio, a level designer and a
+GUI designer register later as plugins and reload while the host runs. The
+host is the shell. A plugin is a project.
+
+**Distribution is decentralized.** A library, a tool, an application or a
+plugin is a git repository named by its module path (`github.com/user/name`).
+`badger` fetches it by version tag, pins the commit in `badger.lock`, and
+runs no code while fetching. Fetching goes to the git host the module path
+names. A library becomes a dependency of the project that uses it. A tool or
+an application is installed for the user, under `~/.badger/bin`, which
+`BADGER_HOME` moves. This is decision 0010.
+
+A project is one of four kinds (decision 0010):
+
+| Kind | What it is |
+| --- | --- |
+| `app` | A game or a multi-media application, started from a scene |
+| `tool` | A command-line program or a daemon: `main(args)` |
+| `library` | Ruby code other projects require |
+| `plugin` | One tool of the studio, exchanging files with the others |
+
+Windows is the reference platform, where the D3D12 path and the vendor
+features (hardware ray tracing, path tracing, DLSS, FSR, XeSS, low-latency
+modes) are developed first. The deeper practice is software that scales
+cleanly to other platforms. Windows, macOS and Linux each implement every
+platform interface (see [Platform implementations](#platform-implementations)).
+Any other platform fails by default: its build stops, and its code reports
+"not implemented" (see [Unsupported platforms](#unsupported-platforms)).
+Adding a platform means implementing those interfaces, not rewriting the core.
+
+The runtime is general-purpose: it must support first-person and third-person
+3D, isometric RTS and 2D games, and tools, applications and daemons. The
+studio and its **demos**, each of which proves a subsystem, keep the runtime
+honest: every feature must serve something playable or usable.
 
 ## Guiding Principles
 
@@ -41,7 +98,7 @@ The runtime is general-purpose: it must support first-person and third-person 3D
 7. **C first, then Ruby, then tools.** Every feature lands in that order, and dependencies point only downward:
 
    ```
-   platform  →  runtime (C API)  →  Ruby API (defined in C)  →  studio plugins, demos and games
+   platform  →  runtime (C API)  →  Ruby API (defined in C)  →  command-line programs, studio plugins, demos and games
    ```
 
    - A feature is first a documented, tested C API, usable without Ruby.
@@ -63,14 +120,14 @@ Where a convention is open, follow the model named for its domain, so that work 
 
 | Domain | Model |
 | --- | --- |
+| Graphics: the RHI, the render graph, materials, lighting, shaders, cooking | Unreal |
+| Ergonomics: scenes, actors, their lifecycle, signals, groups, and the feel of making something quickly | Godot |
+| The integrated toolchain: projects, a repeatable build, exports, and an editor shell | Unity, on a command line shaped like Go's, then Cargo |
 | Platform layer: windows, input devices, audio devices, files, threads | SDL |
-| Architecture: modules, the RHI, the render graph, shaders, cooking, subsystems, a game instance that outlives levels | Unreal |
+| Architecture: modules, subsystems, a game instance that outlives levels | Unreal |
 | Input: actions, contexts, triggers, rebinding | Unreal's Enhanced Input |
-| Rendering, materials and lighting | Unreal |
-| Scenes, actors, their lifecycle, signals, groups and the editor's shape | Godot |
 | Application-level callbacks and a small, flat scripting API | Love2D and Raylib |
 | Console, cvars and config files | Quake |
-| Packaging and export polish | Unity and Godot |
 
 ## Target Hardware
 
@@ -253,7 +310,7 @@ The engine is a set of focused modules with explicit startup and shutdown order 
 | `script` | mruby, owned as engine code, and the engine's Ruby API defined over the C API |
 | `game` | The game loop: fixed ticks, frames, input contexts and the running scenes |
 | `gui`, `menus` | The retained GUI built on `ui`, and the shared menus (pause, options) |
-| `host` | The host the studio is built on: scenes registered with an application, a home screen of them, fades, the shell of pause, options, return home and exit, its command line, and the kit the developer demos draw with |
+| `host` | The host the command line and the studio are built on: scenes registered with an application, a home screen of them, fades, the shell of pause, options, return home and exit, its command line, and the kit the developer demos draw with |
 
 `core` and the other platform-independent modules never include OS or graphics-API headers.
 
@@ -295,7 +352,7 @@ Shared mutable state uses atomics or synchronization primitives, never `volatile
 - **Console first.** A Quake-style drop-down console with cvars, commands, autocompletion, history and `exec`-able config files. Cvars can also be set on the command line.
 - **Built-in profiling.** CPU task timelines, GPU timestamp queries per render-graph pass, memory counters per module, and `stat fps`/`stat gpu`-style overlays. A trace capture format can be viewed in-engine later.
 - **Debug layers.** The D3D12 debug layer and GPU-based validation in debug builds. PIX markers (PIX loaded at runtime, optional) and named GPU resources.
-- **Editor later.** The platform-agnostic `ui` library comes first. A level editor (viewport, outliner, details panel, asset browser) follows, built on the `ui` library and the same console and cvars.
+- **The host is the shell.** The platform-agnostic `ui` library and the retained `gui` are what the studio draws with. Editors (a viewport, an outliner, a details panel, an asset browser) arrive as plugins on that shell, on the same console and cvars.
 
 ### Assets
 
@@ -305,7 +362,7 @@ Shared mutable state uses atomics or synchronization primitives, never `volatile
 
 ## Scripting (mruby)
 
-Games, applications, demos and studio plugins are written in Ruby, run by **mruby**. The engine owns its copy of mruby (based on 3.4.0) as engine code, held to every rule in this file with no exemptions. See `docs/scripting.md`.
+Games, applications, tools, daemons, demos and studio plugins are written in Ruby, run by **mruby**. The engine owns its copy of mruby (based on 3.4.0) as engine code, held to every rule in this file with no exemptions. See `docs/scripting.md`.
 
 ### The Ruby API is defined in C
 
@@ -397,16 +454,36 @@ end
 - A change that adds, changes or removes a Ruby method updates the cheat sheet in the same pull request.
 - A check compares it with the methods defined in C.
 
-## The studio (`badger`) and its plugins
+## The host (`badger`): a command line and a studio
 
-The `badger` host application is the studio. It runs demos and tool plugins, and it will bootstrap, build, run, test and debug plugins (`badger new`, `badger run`, `badger test` and the like). Its logic is the runtime's `host` module (`badger/host.h`); the executable holds only its `main` and its list of demos.
+`badger` is the host. It is a command line and a GUI, and both are front ends
+of the runtime. Its logic is the runtime's `host` module (`badger/host.h`) and
+its command registry (`badger/command.h`). The executable holds only its
+`main` and its list of demos.
 
-- **One plugin, one job, done very well.** Planned plugins include an image editor, an actor studio, a level designer and a GUI designer. Each is self-contained.
-- **Plugins talk only through files in agnostic formats**: images in PNG or BMP, sound in WAV, data in the engine's JSON formats (projects, scenes, actors, GUI layouts, input). The image editor writes bitmaps that any other plugin, or any game, reads.
-- **A plugin is a project written in Ruby** on the Ruby API, registered with the studio through its registry and reloaded while the studio runs. It never calls another plugin's code.
-- **The studio is built like a game**, on the same runtime. Plugins and demos are scenes that the host gives pause, options, transitions and hot reload.
-- **Every output has a code-first path**: a C or Ruby API, or a command-line tool.
-- **Demos prove the runtime.** Each demo exercises one subsystem and carries an automated test: a fixed number of ticks with recorded input, then checks of its state and, where it draws, a golden image. Every demo is eventually an mruby project; the demos written in C are ported over time.
+- **The command line comes first.** `badger new`, `badger run`, `badger test`,
+  `badger build` and the rest do their whole job with no window, including
+  when there is no terminal. See `docs/badger.md`.
+- **The GUI is the studio, and it is a shell.** With no command, `badger`
+  opens it. It runs demos today. Plugins extend it later.
+- **One plugin, one job, done very well.** Planned plugins include an image
+  editor, an actor studio, a level designer and a GUI designer. Each is
+  self-contained.
+- **Plugins talk only through files in agnostic formats**: images in PNG or
+  BMP, sound in WAV, data in the engine's JSON formats (projects, scenes,
+  actors, GUI layouts, input). The image editor writes bitmaps that any other
+  plugin, or any game, reads.
+- **A plugin is a project written in Ruby** on the Ruby API, registered with
+  the studio through its registry and reloaded while the studio runs. It
+  never calls another plugin's code.
+- **The studio is built like a game**, on the same runtime. Plugins and demos
+  are scenes that the host gives pause, options, transitions and hot reload.
+- **Every output has a code-first path**: a C or Ruby API, or a command-line
+  tool.
+- **Demos prove the runtime.** Each demo exercises one subsystem and carries
+  an automated test: a fixed number of ticks with recorded input, then checks
+  of its state and, where it draws, a golden image. Every demo is eventually
+  an mruby project; the demos written in C are ported over time.
 
 ## Build, Tests and CI
 
@@ -432,15 +509,19 @@ The `badger` host application is the studio. It runs demos and tool plugins, and
 
 Release exports are a product feature. Support idiomatic, polished distributions
 as users expect from Unreal, Unity, and Godot, with initial export parity with
-Unity on **Windows, macOS, and Linux**. Browser and mobile exports follow later;
-they must fit the same release model rather than becoming separate projects.
+Unity on **Windows, macOS, and Linux**. An export may be a game, a multi-media
+application, or a tool. A tool prefers one native executable, with its data
+inside it or in a `.bpk` beside it (decision 0022). The static library is how
+another C program takes the same runtime without the host. Browser and mobile
+exports follow later; they must fit the same release model rather than becoming
+separate projects.
 
 ### Desktop exports first
 
-- **Windows:** a runnable game executable with the engine DLL and required game
-  data in an ordinary Windows distribution layout, delivered as a ZIP archive
-  initially. Include an application icon and native executable version resources
-  with product name, file description, company/publisher, copyright, file version,
+- **Windows:** a runnable program with the engine DLL and its data in an
+  ordinary Windows distribution layout, delivered as a ZIP archive initially.
+  Include an application icon and native executable version resources with
+  product name, file description, company/publisher, copyright, file version,
   and product version. An installer may follow when needed.
 - **Windows signing:** CMake creates a self-signed code-signing certificate
   programmatically on the first Windows configure and reuses that user's local
@@ -456,7 +537,7 @@ they must fit the same release model rather than becoming separate projects.
   semantic version, build version, copyright, minimum OS, and supported
   architectures. Distribute the bundle in an archive or native disk image while
   preserving bundle structure and executable permissions.
-- **Linux:** a runnable executable with its engine shared library and game data,
+- **Linux:** a runnable executable with its engine shared library and its data,
   using relative runtime library paths. Include a desktop entry, application
   icons, and AppStream metadata suitable for desktop integration. Deliver a
   portable archive initially, preserving executable permissions and documenting
@@ -678,7 +759,11 @@ Tests and agents may run on the author's real devices.
 
 | Term | Meaning |
 | --- | --- |
-| Project | A game or application: its `project.json`, content directories, scenes and scripts |
+| Project | One of four kinds (`app`, `tool`, `library`, `plugin`): its `project.json`, and the code and content that kind holds (decision 0010) |
+| App | A project that is a game or a multi-media application, started from a scene |
+| Tool | A project that is a command-line program: `main(args)` at the root (decision 0011). A daemon is a tool that runs until it is stopped |
+| Library | A project of shared Ruby code that other projects require |
+| Daemon | A tool that runs until it is stopped. The same project type as a command-line tool |
 | Scene | A tree of actors, loaded from a scene file; scenes stack, and a project's flow moves between them |
 | Actor | A node of a scene, with an ID, children and components |
 | Component | Data on an actor, of a type in the registry (`transform`, `sprite`, `script`) |

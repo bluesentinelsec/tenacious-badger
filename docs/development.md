@@ -1,11 +1,12 @@
 # Tenacious Badger
 
-A dependency-free C17 foundation for the `badger` game-engine shared library
-and the separate `badger` executable, the studio and toolchain. The same
-modules also build into the `badger_static` static library. [Library consumption](consuming.md) covers
-FetchContent and the published Debug/Release SDKs. The binding design and engineering
-standards are in [AGENTS.md](../AGENTS.md). The earlier
-[vision draft](vision.md) is preserved.
+A dependency-free C17 foundation for the `badger` runtime, as a shared
+library and a static library, and the separate `badger` executable, the
+toolchain and the studio. The suite makes video games, game tools,
+multi-media applications, and command-line programs and daemons. The same
+modules build into `badger` and `badger_static`. [Library consumption](consuming.md)
+covers FetchContent and the published Debug/Release SDKs. The binding design
+and engineering standards are in [AGENTS.md](../AGENTS.md).
 
 The foundation layer so far, one public header per module under
 `include/badger/`:

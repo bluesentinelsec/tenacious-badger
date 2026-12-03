@@ -37,3 +37,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0020](0020-python-style-logging.md) | Logging follows Python's `logging`: named loggers, numeric levels, handlers and formats |
 | [0021](0021-macos-extended-on-demand.md) | Most macOS jobs run when asked; macOS Release stays on every change |
 | [0022](0022-badger-build.md) | `badger build` ships a tool as one native program, its data in `data/` and a `.bpk`, obfuscation off by default |
+| [0023](0023-rad-suite.md) | The suite makes games, tools, applications and daemons; the command line and the host GUI are the two front ends (refines the opening scope of 0008) |
