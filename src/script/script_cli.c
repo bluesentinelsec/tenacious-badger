@@ -325,7 +325,6 @@ static tb_script_cli_kind tb_script_cli_kind_of(mrb_state *mrb, mrb_sym name)
     }
     mrb_raisef(mrb, tb_script_cli_error(mrb),
                "not a kind of option: %n (:flag, :string, :integer or :float)", name);
-    return TB_SCRIPT_CLI_FLAG;
 }
 
 /* program.option(name, kind, short:, default:, doc:, required:). */
@@ -434,6 +433,25 @@ static void tb_script_cli_stop(mrb_state *mrb, int status)
                status);
 }
 
+/* The value a declaration took: a flag, a number, or the text of anything else. */
+static mrb_value tb_script_cli_entry_value(mrb_state *mrb, const tb_script_cli_entry *entry)
+{
+    if (entry->kind == TB_SCRIPT_CLI_FLAG && !entry->argument)
+    {
+        return mrb_bool_value(entry->flag);
+    }
+    if (entry->kind == TB_SCRIPT_CLI_INTEGER)
+    {
+        return mrb_int_value(mrb, (mrb_int)entry->integer);
+    }
+    if (entry->kind == TB_SCRIPT_CLI_FLOAT)
+    {
+        return mrb_float_value(mrb, entry->number);
+    }
+    const char *text = entry->text != NULL ? entry->text : "";
+    return mrb_str_new_cstr(mrb, text);
+}
+
 /* program.parse(args): the values, or SystemExit after help, version or an error. */
 static mrb_value tb_script_cli_parse(mrb_state *mrb, mrb_value self)
 {
@@ -524,25 +542,7 @@ static mrb_value tb_script_cli_parse(mrb_state *mrb, mrb_value self)
     {
         tb_script_cli_entry *entry = &program->entries[index];
         mrb_value key = mrb_symbol_value(mrb_intern_cstr(mrb, entry->name));
-        mrb_value value = mrb_nil_value();
-        if (entry->kind == TB_SCRIPT_CLI_FLAG && !entry->argument)
-        {
-            value = mrb_bool_value(entry->flag);
-        }
-        else if (entry->kind == TB_SCRIPT_CLI_INTEGER)
-        {
-            value = mrb_int_value(mrb, (mrb_int)entry->integer);
-        }
-        else if (entry->kind == TB_SCRIPT_CLI_FLOAT)
-        {
-            value = mrb_float_value(mrb, entry->number);
-        }
-        else
-        {
-            const char *text = entry->text != NULL ? entry->text : "";
-            value = mrb_str_new_cstr(mrb, text);
-        }
-        mrb_hash_set(mrb, hash, key, value);
+        mrb_hash_set(mrb, hash, key, tb_script_cli_entry_value(mrb, entry));
     }
     for (size_t index = 1; index < count; index++)
     {
