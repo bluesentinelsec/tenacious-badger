@@ -35,7 +35,7 @@ written to the console and raise `SystemExit` (the `console` feature): 0 for
 help and the version, 2 for a wrong command line. A bad declaration raises
 `Badger::Cli::Error`, a `Badger::Error`.
 
-- `Badger::Cli.program(name, version: nil, description: nil)` → `Badger::Cli::Program`: the program, named as it is typed
+- `Badger::Cli.program(name, version: nil, description: nil)` → `Badger::Cli::Program`: the program, named as it is typed, capitals included
 
 ## `Badger::Cli::Program`
 
