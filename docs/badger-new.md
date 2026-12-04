@@ -453,10 +453,11 @@ end
 ```
 
 `lib/console.rb` is the console log, on `Badger::Log`. `logger` takes an
-optional `configuration:`. With none, the default is standard error, info,
-or debug when `verbose` is true. A caller, such as a later shared library's
-host, passes a `Console::Configuration` and any field it sets replaces the
-default.
+optional `configuration:`. With none, the handler is the console handler:
+debug, info and warning go to standard output, and error and above go to
+standard error. The level is info, or debug when `verbose` is true. A
+caller, such as a later shared library's host, passes a
+`Console::Configuration` and any field it sets replaces the default.
 
 ```ruby
 configuration = WeatherReport::Console::Configuration.new(level: :warning)

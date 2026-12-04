@@ -159,6 +159,7 @@ Where records go, with a level and a format of its own: fields in braces,
 `{time}`, `{level}`, `{name}`, `{message}`, `{file}`, `{line}` and
 `{thread}`.
 
+- `Badger::Log::Handler.console` → `Badger::Log::Handler`: debug, info and warning to standard output; error and above to standard error
 - `Badger::Log::Handler.stderr` → `Badger::Log::Handler`: writes to standard error, a line a record
 - `Badger::Log::Handler.stdout` → `Badger::Log::Handler`: writes to standard output
 - `handler.level` → Symbol or Integer: its threshold, `:notset` to pass all its logger passes

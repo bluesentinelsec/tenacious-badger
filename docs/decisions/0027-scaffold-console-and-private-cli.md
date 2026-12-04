@@ -20,7 +20,8 @@
 - **`lib/` is shared logic.** Another project may require it. The command
   line is an endpoint, so it lives in `internal/`, not in `lib/`.
 - **`lib/console.rb` configures `Badger::Log`.** `logger(verbose)` uses the
-  default: one standard-error handler, the format `[{level}] {message}`,
+  default: one console handler (standard output below error, standard
+  error from error up), the format `[{level}] {message}`,
   and info, or debug when `verbose` is true. `logger(verbose,
   configuration:)` takes a `Console::Configuration`. A field the caller
   sets replaces that part of the default. A nil field keeps it. This is

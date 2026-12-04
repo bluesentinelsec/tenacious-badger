@@ -61,10 +61,9 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-test-') as temporary:
                  'PASS  lib/greeting_test.rb WeatherReport::GreetingTest#test_greets_a_name',
                  'ok    7 passed']:
         expect(line + '\n' in out, f'the new project reports: {line}', out + err)
-    expect(err == '[INFO] Hello, Seattle!\n'
-           '[INFO] Hello, Seattle!\n'
-           '[DEBUG] greeted Seattle\n',
-           'the console log is on standard error', err)
+    expect('[INFO] Hello, Seattle!\n' in out and '[DEBUG] greeted Seattle\n' in out
+           and err == '',
+           'the console log is on standard output', out + err)
 
     # Without the examples, the application's tests pass alone.
     plain = make_tool(root, 'Plain', '--no-scaffold')
@@ -92,7 +91,8 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-test-') as temporary:
     # --json, from elsewhere with -C.
     status, out, err = run(root, '-C', str(fresh), 'test', '--json')
     expect(status == 1, f'--json: status {status}', out + err)
-    report = json.loads(out)
+    # The greeter's info lines share standard output with the report.
+    report = json.loads(out[out.find('{'):out.rfind('}') + 1])
     expect(report['passed'] == 6 and report['failed'] == 1 and report['errored'] == 0,
            'the JSON counts', out)
     failed = [test for test in report['tests'] if test['status'] == 'fail']

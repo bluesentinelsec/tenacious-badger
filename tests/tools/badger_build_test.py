@@ -147,7 +147,7 @@ def build_and_run(project, label, build_arguments, expect_bpk, extra=None, comma
         out = result.stdout.decode('utf-8').replace('\r\n', '\n')
         err = result.stderr.decode('utf-8').replace('\r\n', '\n')
         expect(result.returncode == 0, f'{label}: the program exited {result.returncode}', out + err)
-        expect(out == 'Howdy\n' and '[INFO] Hello, Seattle!' in err,
+        expect(out == 'Howdy\n[INFO] Hello, Seattle!\n',
                f'{label}: what the program wrote', out + err)
         result = subprocess.run([str(program), 'fail'], cwd=elsewhere, capture_output=True,
                                 stdin=subprocess.DEVNULL, timeout=60)
