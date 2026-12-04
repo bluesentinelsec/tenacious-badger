@@ -114,6 +114,10 @@ tb_script_result tb_script_data_define(tb_script *script);
  * not, recorded. */
 tb_script_result tb_script_cli_define(tb_script *script);
 
+/* Defines Badger::Math, the engine's vectors and matrices (script_math.c).
+ * OK, or why not, recorded. */
+tb_script_result tb_script_math_define(tb_script *script);
+
 /* Defines what the granted features define, and the hooks that make the
  * rest raise Badger::FeatureMissing (script_feature.c). OK, or why not,
  * recorded. */

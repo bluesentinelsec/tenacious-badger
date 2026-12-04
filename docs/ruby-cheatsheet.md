@@ -47,6 +47,72 @@ help and the version, 2 for a wrong command line. A bad declaration raises
 
 - `values[name]` → the value: a String, an Integer, a Float, or `true` or `false` for a flag; `name` is a Symbol or a String
 
+## `Badger::Math`
+
+Vectors, quaternions and matrices from `badger/math.h`. A failure that has
+no answer raises `Badger::Math::Error`, a `Badger::Error`.
+
+- `Badger::Math.radians(degrees)` → Float
+- `Badger::Math.degrees(radians)` → Float
+- `Badger::Math.clamp(value, minimum, maximum)` → Float
+- `Badger::Math.lerp(from, to, t)` → Float
+- `Badger::Math.smoothstep(edge0, edge1, value)` → Float
+- `Badger::Math.wrap_angle(radians)` → Float
+- `Badger::Math.nearly_equal(a, b, tolerance)` → `true` or `false`
+- `Badger::Math.vec2(x, y)` → `Badger::Math::Vec2`
+- `Badger::Math.vec3(x, y, z)` → `Badger::Math::Vec3`
+- `Badger::Math.vec4(x, y, z, w)` → `Badger::Math::Vec4`
+- `Badger::Math.quat(x, y, z, w)` → `Badger::Math::Quat`
+- `Badger::Math.vec2_add(a, b)` → `Badger::Math::Vec2`
+- `Badger::Math.vec2_sub(a, b)` → `Badger::Math::Vec2`
+- `Badger::Math.vec2_scale(vector, scale)` → `Badger::Math::Vec2`
+- `Badger::Math.vec2_dot(a, b)` → Float
+- `Badger::Math.vec2_length(vector)` → Float
+- `Badger::Math.vec2_distance(a, b)` → Float
+- `Badger::Math.vec2_normalize(vector)` → `Badger::Math::Vec2`
+- `Badger::Math.vec3_add(a, b)` → `Badger::Math::Vec3`
+- `Badger::Math.vec3_cross(a, b)` → `Badger::Math::Vec3`
+- `Badger::Math.vec3_length(vector)` → Float
+- `Badger::Math.quat_identity` → `Badger::Math::Quat`
+- `Badger::Math.quat_mul(a, b)` → `Badger::Math::Quat`
+- `Badger::Math.quat_rotate(rotation, vector)` → `Badger::Math::Vec3`
+- `Badger::Math.quat_from_axis_angle(axis, angle)` → `Badger::Math::Quat`
+- `Badger::Math.mat4_identity` → `Badger::Math::Mat4`
+- `Badger::Math.mat4_mul(a, b)` → `Badger::Math::Mat4`
+- `Badger::Math.mat4_translation(offset)` → `Badger::Math::Mat4`
+- `Badger::Math.mat4_transform_point(matrix, point)` → `Badger::Math::Vec3`
+- `Badger::Math.mat4_inverse(matrix)` → `Badger::Math::Mat4`: raises when `matrix` is singular
+- `Badger::Math.mat4_look_at(eye, target, up)` → `Badger::Math::Mat4`: raises when the view cannot be built
+
+## `Badger::Math::Vec2`
+
+- `vector.x` → Float
+- `vector.y` → Float
+
+## `Badger::Math::Vec3`
+
+- `vector.x` → Float
+- `vector.y` → Float
+- `vector.z` → Float
+
+## `Badger::Math::Vec4`
+
+- `vector.x` → Float
+- `vector.y` → Float
+- `vector.z` → Float
+- `vector.w` → Float
+
+## `Badger::Math::Quat`
+
+- `rotation.x` → Float
+- `rotation.y` → Float
+- `rotation.z` → Float
+- `rotation.w` → Float
+
+## `Badger::Math::Mat4`
+
+- `matrix.column(index)` → `Badger::Math::Vec4`: `index` is 0, 1, 2 or 3
+
 ## `Badger::Data`
 
 The files of the project's `data/` directory, by their names under it, read
