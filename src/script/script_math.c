@@ -47,7 +47,6 @@ static float tb_script_math_number(mrb_state *mrb, mrb_value value)
         return (float)mrb_integer(value);
     }
     mrb_raisef(mrb, tb_script_math_error(mrb), "a component is a Float, not %!v", value);
-    return 0.0f;
 }
 
 static struct RClass *tb_script_math_class(mrb_state *mrb, const char *name)
