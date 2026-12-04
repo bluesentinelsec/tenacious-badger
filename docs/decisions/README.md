@@ -41,3 +41,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0024](0024-install-release-on-path.md) | `make install` installs a Release build onto the user PATH; Debug is `TB_INSTALL_DEBUG` |
 | [0025](0025-ruby-binds-a-c-api.md) | A Ruby binding is a thin module over one C API; `Badger::Cli` is the first |
 | [0026](0026-cli-name-is-not-a-binary.md) | A program's command-line name is the string it is given; a binary stays normalized by the naming module |
+| [0027](0027-scaffold-console-and-private-cli.md) | A new tool keeps its command line in `internal/` and ships a console log in `lib/` |

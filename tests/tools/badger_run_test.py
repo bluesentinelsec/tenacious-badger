@@ -127,14 +127,13 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-run-') as temporary:
     status, out, err = run(root, 'run')
     expect(status == 1 and err != '', 'a directory with no project', out + err)
 
-    # A project as badger new makes it runs as it is: with the examples, the
-    # greeting goes through lib/ and internal/; without, the application
-    # greets by itself.
+    # A project as badger new makes it runs as it is. The greeting is a log
+    # line on standard error, with the greeter and without it.
     for name, extra in [('Fresh', []), ('Plain', ['--no-scaffold'])]:
         status, out, err = run(root, 'new', '--name', name, '--vcs', 'none', '--yes', *extra)
         expect(status == 0, f'making {name}: status {status}', out + err)
         status, out, err = run(root / name, 'run', '--args', 'Seattle')
-        expect(status == 0 and out == 'Hello, Seattle!\n', f'{name} greets', out + err)
+        expect(status == 0 and '[INFO] Hello, Seattle!' in err, f'{name} greets', out + err)
         status, out, err = run(root / name, 'run', '--args', '--version')
         expect(status == 0 and out == f'{name} 0.1.0\n', f'{name}\'s version', out + err)
         status, out, err = run(root / name, 'run')

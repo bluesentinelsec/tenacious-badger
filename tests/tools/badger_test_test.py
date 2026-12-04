@@ -3,8 +3,8 @@
     python badger_test_test.py <badger>
 
 A project `badger new` makes passes `badger test` as it is, with the examples
-and without them (--no-scaffold): its tests sit beside the code they test,
-in lib/ and internal/, and lib/cli/app_test.rb runs main(args) through
+and without the greeter (--no-scaffold): its tests sit beside the code they test,
+in lib/ and internal/, and internal/cli/app_test.rb runs main(args) through
 run_main. A test made to fail exits 1, and says the file and line of the
 assertion; --run selects tests by name; --json reports for a program; -C
 tests a project elsewhere; and a directory with no project is a
@@ -42,28 +42,33 @@ def make_tool(root, name, *extra):
 with tempfile.TemporaryDirectory(prefix='tb-badger-test-') as temporary:
     root = Path(temporary)
 
-    # What badger new writes passes, every test of it: the application's
-    # four, run through run_main, and the examples' two.
+    # What badger new writes passes: the command line's four, the console
+    # log's one, and the greeter's one.
     fresh = make_tool(root, 'Weather Report')
     status, out, err = run(fresh, 'test')
     expect(status == 0, f'the new project: status {status}', out + err)
-    for line in ['PASS  internal/punctuation_test.rb '
-                 'WeatherReport::Internal::PunctuationTest#test_exclaims',
-                 'PASS  lib/cli/app_test.rb WeatherReport::Cli::AppTest#test_it_greets_a_name',
-                 'PASS  lib/cli/app_test.rb WeatherReport::Cli::AppTest#test_it_says_its_version',
-                 'PASS  lib/cli/app_test.rb WeatherReport::Cli::AppTest#test_it_shouts_when_asked',
-                 'PASS  lib/cli/app_test.rb '
-                 'WeatherReport::Cli::AppTest#test_without_a_name_it_says_how_to_use_it',
+    for line in ['PASS  internal/cli/app_test.rb '
+                 'WeatherReport::Internal::Cli::AppTest#test_it_greets_a_name',
+                 'PASS  internal/cli/app_test.rb '
+                 'WeatherReport::Internal::Cli::AppTest#test_it_says_its_version',
+                 'PASS  internal/cli/app_test.rb '
+                 'WeatherReport::Internal::Cli::AppTest#test_it_logs_at_debug_when_asked',
+                 'PASS  internal/cli/app_test.rb '
+                 'WeatherReport::Internal::Cli::AppTest#test_without_a_name_it_says_how_to_use_it',
+                 'PASS  lib/console_test.rb WeatherReport::ConsoleTest#test_verbose_logs_at_debug',
                  'PASS  lib/greeting_test.rb WeatherReport::GreetingTest#test_greets_a_name',
                  'ok    6 passed']:
         expect(line + '\n' in out, f'the new project reports: {line}', out + err)
-    expect(err == '', 'the new project writes no error', err)
+    expect(err == '[INFO] Hello, Seattle!\n'
+           '[INFO] Hello, Seattle!\n'
+           '[DEBUG] greeted Seattle\n',
+           'the console log is on standard error', err)
 
     # Without the examples, the application's tests pass alone.
     plain = make_tool(root, 'Plain', '--no-scaffold')
     status, out, err = run(plain, 'test')
     expect(status == 0, f'the plain project: status {status}', out + err)
-    expect(out.endswith('ok    4 passed\n'), 'the plain project runs four tests', out + err)
+    expect(out.endswith('ok    5 passed\n'), 'the plain project runs five tests', out + err)
 
     # A test that fails exits 1, and says where.
     greeting_test = fresh / 'lib' / 'greeting_test.rb'

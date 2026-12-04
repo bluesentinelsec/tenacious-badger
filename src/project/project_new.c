@@ -853,67 +853,72 @@ static void tb_project_words_release(tb_project_words *words)
     tb_str_free(NULL, words->version);
 }
 
-/* main.rb: the one entry point, which only hands the arguments to the
- * application. */
+/* main.rb: the entry point. It creates the private command line, opens the
+ * console log, and asks the greeter for the words, or greets by itself when
+ * --no-scaffold left the greeter out. */
 static char *tb_project_main_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text = tb_fmt_string(NULL,
-                                     "# %s: the entry point, which runs the command-line "
-                                     "application.\n"
-                                     "require(\"lib/cli/app\")\n"
-                                     "\n"
-                                     "def main(args)\n"
-                                     "  app = %s::Cli::App.new\n"
-                                     "  app.run(args)\n"
-                                     "end\n",
-                                     words.name, words.namespace_constant);
-    tb_project_words_release(&words);
-    return text;
-}
-
-/* lib/cli/app.rb: the command-line application, which greets a name with
- * the example module, or by itself without the examples. */
-static char *tb_project_app_rb(tb_project_plan *plan)
 {
     const bool examples = tb_project_plan_examples(plan);
     tb_project_words words = tb_project_words_make(plan);
-    char greet[TB_PROJECT_VALUE_CAPACITY] = {0};
-
+    char spoken[TB_PROJECT_VALUE_CAPACITY] = {0};
     if (examples)
     {
-        (void)tb_fmt_buffer(greet, sizeof(greet), "%s::Greeting.greet(name)",
+        (void)tb_fmt_buffer(spoken, sizeof(spoken), "%s::Greeting.greet(name)",
                             words.namespace_constant);
     }
     else
     {
-        (void)tb_fmt_buffer(greet, sizeof(greet), "\"Hello, #{name}!\"");
+        (void)tb_fmt_buffer(spoken, sizeof(spoken), "\"Hello, #{name}!\"");
     }
+    char *const text =
+        tb_fmt_string(NULL,
+                      "# %s: the entry point. It wires the command line, the console log and\n"
+                      "# the greeter. It holds no rule of its own.\n"
+                      "require(\"internal/cli/app\")\n"
+                      "require(\"lib/console\")\n"
+                      "%s"
+                      "\n"
+                      "def main(args)\n"
+                      "  app = %s::Internal::Cli::App.new\n"
+                      "  values = app.run(args)\n"
+                      "  logger = %s::Console.logger(values[:verbose])\n"
+                      "  name = values[:name]\n"
+                      "  text = %s\n"
+                      "  logger.info(text)\n"
+                      "  if values[:verbose]\n"
+                      "    logger.debug(\"greeted #{name}\")\n"
+                      "  end\n"
+                      "end\n",
+                      words.name, examples ? "require(\"lib/greeting\")\n" : "",
+                      words.namespace_constant, words.namespace_constant, spoken);
+    tb_project_words_release(&words);
+    return text;
+}
+
+/* internal/cli/app.rb: the command line, private to this project. It reads
+ * arguments and returns them. It does not greet, and it does not log. */
+static char *tb_project_app_rb(tb_project_plan *plan)
+{
+    tb_project_words words = tb_project_words_make(plan);
     char *const text = tb_fmt_string(
         NULL,
-        "%s"
         "module %s\n"
-        "  module Cli\n"
-        "    # The command-line application that main(args) runs.\n"
-        "    # Add an argument with program.argument, or an option with program.option.\n"
-        "    class App\n"
-        "      def run(args)\n"
-        "        program = Badger::Cli.program(\"%s\", version: \"%s\", description: \"%s\")\n"
-        "        program.argument(:name, doc: \"Who to greet.\")\n"
-        "        program.option(:loud, :flag, short: \"l\", doc: \"Shout the greeting.\")\n"
-        "        values = program.parse(args)\n"
-        "        name = values[:name]\n"
-        "        text = %s\n"
-        "        if values[:loud]\n"
-        "          text = text.upcase\n"
+        "  module Internal\n"
+        "    module Cli\n"
+        "      # The command line. Add an argument with program.argument, or an option\n"
+        "      # with program.option. --verbose asks the console log for debug.\n"
+        "      class App\n"
+        "        def run(args)\n"
+        "          program = Badger::Cli.program(\"%s\", version: \"%s\", description: \"%s\")\n"
+        "          program.argument(:name, doc: \"Who to greet.\")\n"
+        "          program.option(:verbose, :flag, short: \"v\", doc: \"Log at debug.\")\n"
+        "          return program.parse(args)\n"
         "        end\n"
-        "        puts(text)\n"
         "      end\n"
         "    end\n"
         "  end\n"
         "end\n",
-        examples ? "require(\"lib/greeting\")\n\n" : "", words.namespace_constant, words.binary,
-        words.version, words.description, greet);
+        words.namespace_constant, words.binary, words.version, words.description);
     tb_project_words_release(&words);
     return text;
 }
@@ -923,30 +928,32 @@ static char *tb_project_app_test_rb(tb_project_plan *plan)
     tb_project_words words = tb_project_words_make(plan);
     char *const text = tb_fmt_string(NULL,
                                      "module %s\n"
-                                     "  module Cli\n"
-                                     "    class AppTest < Badger::Test\n"
-                                     "      def test_without_a_name_it_says_how_to_use_it\n"
-                                     "        result = run_main([])\n"
-                                     "        assert_equal(2, result.exit_code)\n"
-                                     "        assert_includes(result.stderr, \"usage: %s\")\n"
-                                     "      end\n"
+                                     "  module Internal\n"
+                                     "    module Cli\n"
+                                     "      class AppTest < Badger::Test\n"
+                                     "        def test_without_a_name_it_says_how_to_use_it\n"
+                                     "          result = run_main([])\n"
+                                     "          assert_equal(2, result.exit_code)\n"
+                                     "          assert_includes(result.stderr, \"usage: %s\")\n"
+                                     "        end\n"
                                      "\n"
-                                     "      def test_it_says_its_version\n"
-                                     "        result = run_main([\"--version\"])\n"
-                                     "        assert_equal(0, result.exit_code)\n"
-                                     "        assert_includes(result.stdout, \"%s\")\n"
-                                     "      end\n"
+                                     "        def test_it_says_its_version\n"
+                                     "          result = run_main([\"--version\"])\n"
+                                     "          assert_equal(0, result.exit_code)\n"
+                                     "          assert_includes(result.stdout, \"%s\")\n"
+                                     "        end\n"
                                      "\n"
-                                     "      def test_it_greets_a_name\n"
-                                     "        result = run_main([\"Seattle\"])\n"
-                                     "        assert_equal(0, result.exit_code)\n"
-                                     "        assert_includes(result.stdout, \"Hello, Seattle!\")\n"
-                                     "      end\n"
+                                     "        def test_it_greets_a_name\n"
+                                     "          result = run_main([\"Seattle\"])\n"
+                                     "          assert_equal(0, result.exit_code)\n"
+                                     "          assert_equal(\"\", result.stdout)\n"
+                                     "        end\n"
                                      "\n"
-                                     "      def test_it_shouts_when_asked\n"
-                                     "        result = run_main([\"--loud\", \"Seattle\"])\n"
-                                     "        assert_equal(0, result.exit_code)\n"
-                                     "        assert_includes(result.stdout, \"HELLO, SEATTLE!\")\n"
+                                     "        def test_it_logs_at_debug_when_asked\n"
+                                     "          result = run_main([\"--verbose\", \"Seattle\"])\n"
+                                     "          assert_equal(0, result.exit_code)\n"
+                                     "          assert_equal(\"\", result.stdout)\n"
+                                     "        end\n"
                                      "      end\n"
                                      "    end\n"
                                      "  end\n"
@@ -956,24 +963,73 @@ static char *tb_project_app_test_rb(tb_project_plan *plan)
     return text;
 }
 
+/* lib/console.rb: the application's console log, on Badger::Log. */
+static char *tb_project_console_rb(tb_project_plan *plan)
+{
+    tb_project_words words = tb_project_words_make(plan);
+    char *const text =
+        tb_fmt_string(NULL,
+                      "module %s\n"
+                      "  # The console log: one standard-error handler, and a level --verbose can\n"
+                      "  # lower to debug. Other projects may require it.\n"
+                      "  module Console\n"
+                      "    def self.logger(verbose)\n"
+                      "      log = Badger::Log.get(\"%s\")\n"
+                      "      log.propagate = false\n"
+                      "      if log.handler_count == 0\n"
+                      "        handler = Badger::Log::Handler.stderr\n"
+                      "        handler.format = \"[{level}] {message}\"\n"
+                      "        log.add_handler(handler)\n"
+                      "      end\n"
+                      "      if verbose\n"
+                      "        log.level = :debug\n"
+                      "      else\n"
+                      "        log.level = :info\n"
+                      "      end\n"
+                      "      return log\n"
+                      "    end\n"
+                      "  end\n"
+                      "end\n",
+                      words.namespace_constant, words.binary);
+    tb_project_words_release(&words);
+    return text;
+}
+
+static char *tb_project_console_test_rb(tb_project_plan *plan)
+{
+    tb_project_words words = tb_project_words_make(plan);
+    char *const text = tb_fmt_string(NULL,
+                                     "require(\"lib/console\")\n"
+                                     "\n"
+                                     "module %s\n"
+                                     "  class ConsoleTest < Badger::Test\n"
+                                     "    def test_verbose_logs_at_debug\n"
+                                     "      log = %s::Console.logger(true)\n"
+                                     "      assert_equal(:debug, log.level)\n"
+                                     "    end\n"
+                                     "  end\n"
+                                     "end\n",
+                                     words.namespace_constant, words.namespace_constant);
+    tb_project_words_release(&words);
+    return text;
+}
+
 static char *tb_project_greeting_rb(tb_project_plan *plan)
 {
     tb_project_words words = tb_project_words_make(plan);
     char *const text =
         tb_fmt_string(NULL,
-                      "require(\"internal/punctuation\")\n"
-                      "\n"
                       "module %s\n"
-                      "  # Greets a name: an example of a public module, which other projects may\n"
-                      "  # require.\n"
+                      "  # Greets a name. This is the tool's own work, and the part another\n"
+                      "  # project can require. Delete it when the tool does something else.\n"
                       "  module Greeting\n"
+                      "    # The greeting for name.\n"
                       "    def self.greet(name)\n"
-                      "      greeting = \"Hello, #{name}\"\n"
-                      "      return %s::Internal::Punctuation.exclaim(greeting)\n"
+                      "      return \"Hello, #{name}!\"\n"
                       "    end\n"
                       "  end\n"
                       "end\n",
-                      words.namespace_constant, words.namespace_constant);
+                      words.namespace_constant);
     tb_project_words_release(&words);
     return text;
 }
@@ -993,48 +1049,6 @@ static char *tb_project_greeting_test_rb(tb_project_plan *plan)
                       "  end\n"
                       "end\n",
                       words.namespace_constant, words.namespace_constant);
-    tb_project_words_release(&words);
-    return text;
-}
-
-static char *tb_project_punctuation_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text = tb_fmt_string(
-        NULL,
-        "module %s\n"
-        "  module Internal\n"
-        "    # Ends a sentence: an example of a private module, which only this project's\n"
-        "    # code may require.\n"
-        "    module Punctuation\n"
-        "      def self.exclaim(text)\n"
-        "        return \"#{text}!\"\n"
-        "      end\n"
-        "    end\n"
-        "  end\n"
-        "end\n",
-        words.namespace_constant);
-    tb_project_words_release(&words);
-    return text;
-}
-
-static char *tb_project_punctuation_test_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text = tb_fmt_string(
-        NULL,
-        "require(\"internal/punctuation\")\n"
-        "\n"
-        "module %s\n"
-        "  module Internal\n"
-        "    class PunctuationTest < Badger::Test\n"
-        "      def test_exclaims\n"
-        "        assert_equal(\"Hello!\", %s::Internal::Punctuation.exclaim(\"Hello\"))\n"
-        "      end\n"
-        "    end\n"
-        "  end\n"
-        "end\n",
-        words.namespace_constant, words.namespace_constant);
     tb_project_words_release(&words);
     return text;
 }
@@ -1090,11 +1104,13 @@ static char *tb_project_readme(tb_project_plan *plan)
                          "\n"
                          "## Where things are\n"
                          "\n"
-                         "- `main.rb`: the one entry point, `main(args)`, which runs the "
-                         "application.\n"
-                         "- `lib/`: the public code, which other projects may require; "
-                         "`lib/cli/app.rb` is the command-line application.\n"
-                         "- `internal/`: code only this project may require.\n"
+                         "- `main.rb`: the one entry point, `main(args)`. It wires the command\n"
+                         "  line, the console log and the greeter.\n"
+                         "- `lib/`: the public code, which other projects may require.\n"
+                         "  `lib/console.rb` is the console log. `lib/greeting.rb` is this\n"
+                         "  tool's own work; delete it when the tool does something else.\n"
+                         "- `internal/`: code only this project may require. `internal/cli/`\n"
+                         "  is the command line.\n"
                          "- `data/`: files the tool reads with `Badger::Data.read`, by "
                          "their names under it; they ship with it.\n"
                          "- `*_test.rb`: tests, beside the code they test.\n"
@@ -1122,12 +1138,12 @@ static const tb_project_file tb_project_layout[] = {
     {"README.md", false, tb_project_readme},
     {NULL, false, tb_project_ignore}, /* The ignore file, named by the version control. */
     {"main.rb", false, tb_project_main_rb},
-    {"lib/cli/app.rb", false, tb_project_app_rb},
-    {"lib/cli/app_test.rb", false, tb_project_app_test_rb},
+    {"internal/cli/app.rb", false, tb_project_app_rb},
+    {"internal/cli/app_test.rb", false, tb_project_app_test_rb},
+    {"lib/console.rb", false, tb_project_console_rb},
+    {"lib/console_test.rb", false, tb_project_console_test_rb},
     {"lib/greeting.rb", true, tb_project_greeting_rb},
     {"lib/greeting_test.rb", true, tb_project_greeting_test_rb},
-    {"internal/punctuation.rb", true, tb_project_punctuation_rb},
-    {"internal/punctuation_test.rb", true, tb_project_punctuation_test_rb},
 };
 
 /* A layout file's name: its own, or the ignore file's. */
