@@ -20,6 +20,8 @@
 
 typedef enum tb_log_destination
 {
+    /* Below ERROR to standard output, ERROR and above to standard error. */
+    TB_LOG_TO_CONSOLE,
     TB_LOG_TO_STDERR,
     TB_LOG_TO_STDOUT,
     TB_LOG_TO_FILE,
@@ -79,7 +81,7 @@ static _Thread_local bool tb_log_inside = {0};
 static _Thread_local bool tb_log_holding = {0};
 
 static tb_log_handler tb_log_default_handler = {
-    .references = 1, .is_static = true, .destination = TB_LOG_TO_STDERR};
+    .references = 1, .is_static = true, .destination = TB_LOG_TO_CONSOLE};
 static tb_log tb_log_root = {.name = tb_log_root_name,
                              .name_length = sizeof(tb_log_root_name) - 1,
                              .level = TB_LOG_DEBUG,
@@ -509,6 +511,26 @@ static tb_log_handler *tb_log_handler_make(tb_log_destination destination)
     return handler;
 }
 
+/* ERROR and FATAL, and a custom level at or above ERROR, are the error stream.
+ * Debug, info, warning and anything milder are standard output. */
+static bool tb_log_handler_uses_error(const tb_log_handler *handler, tb_log_level level)
+{
+    if (handler->destination == TB_LOG_TO_STDERR)
+    {
+        return true;
+    }
+    if (handler->destination == TB_LOG_TO_CONSOLE)
+    {
+        return level >= TB_LOG_ERROR;
+    }
+    return false;
+}
+
+tb_log_handler *tb_log_handler_create_console(void)
+{
+    return tb_log_handler_make(TB_LOG_TO_CONSOLE);
+}
+
 tb_log_handler *tb_log_handler_create_stderr(void)
 {
     return tb_log_handler_make(TB_LOG_TO_STDERR);
@@ -654,12 +676,14 @@ static bool tb_log_handler_emit(tb_log_handler *handler, const tb_log_record *re
         look.before = look.before != NULL ? look.before : "";
         look.after = look.after != NULL ? look.after : "";
     }
-    else if (handler->destination == TB_LOG_TO_STDERR || handler->destination == TB_LOG_TO_STDOUT)
+    else if (handler->destination == TB_LOG_TO_CONSOLE ||
+             handler->destination == TB_LOG_TO_STDERR || handler->destination == TB_LOG_TO_STDOUT)
     {
         /* A standard stream is colored as the console color policy decides,
-         * for that stream alone. */
-        look.colored = tb_color_enabled(
-            handler->destination == TB_LOG_TO_STDERR ? TB_PROCESS_ERROR : TB_PROCESS_OUTPUT);
+         * for that stream alone. The console handler picks the stream from
+         * the record's level. */
+        const bool to_error = tb_log_handler_uses_error(handler, record->level);
+        look.colored = tb_color_enabled(to_error ? TB_PROCESS_ERROR : TB_PROCESS_OUTPUT);
         look.style = tb_log_level_color(record->level);
     }
     tb_log_text_start(&text);
@@ -668,8 +692,10 @@ static bool tb_log_handler_emit(tb_log_handler *handler, const tb_log_record *re
     tb_log_text_put(&text, "\n", 1);
     switch (handler->destination)
     {
+    case TB_LOG_TO_CONSOLE:
     case TB_LOG_TO_STDERR:
-        written = tb_log_stream_write(true, text.bytes, text.length);
+        written = tb_log_stream_write(tb_log_handler_uses_error(handler, record->level), text.bytes,
+                                      text.length);
         break;
     case TB_LOG_TO_STDOUT:
         written = tb_log_stream_write(false, text.bytes, text.length);
@@ -693,6 +719,11 @@ static bool tb_log_handler_deliver_flush(tb_log_handler *handler)
 {
     switch (handler->destination)
     {
+    case TB_LOG_TO_CONSOLE: {
+        const bool error_flushed = tb_fmt_flush_error();
+        const bool output_flushed = tb_fmt_flush();
+        return error_flushed && output_flushed;
+    }
     case TB_LOG_TO_STDERR:
         return tb_fmt_flush_error();
     case TB_LOG_TO_STDOUT:

@@ -397,6 +397,13 @@ static mrb_value tb_script_handler_wrap(mrb_state *mrb, tb_log_handler *handler)
     return mrb_obj_value(mrb_data_object_alloc(mrb, class_, handler, &tb_script_log_handler_type));
 }
 
+/* Badger::Log::Handler.console: tb_log_handler_create_console. */
+static mrb_value tb_script_handler_console(mrb_state *mrb, mrb_value self)
+{
+    (void)self;
+    return tb_script_handler_wrap(mrb, tb_log_handler_create_console());
+}
+
 /* Badger::Log::Handler.stderr: tb_log_handler_create_stderr. */
 static mrb_value tb_script_handler_stderr(mrb_state *mrb, mrb_value self)
 {
@@ -503,6 +510,7 @@ static mrb_value tb_script_log_define_body(mrb_state *mrb, void *userdata)
     struct RClass *handler = mrb_define_class_under(mrb, log, "Handler", mrb->object_class);
     MRB_SET_INSTANCE_TT(handler, MRB_TT_CDATA);
     mrb_undef_class_method(mrb, handler, "new");
+    mrb_define_class_method(mrb, handler, "console", tb_script_handler_console, MRB_ARGS_NONE());
     mrb_define_class_method(mrb, handler, "stderr", tb_script_handler_stderr, MRB_ARGS_NONE());
     mrb_define_class_method(mrb, handler, "stdout", tb_script_handler_stdout, MRB_ARGS_NONE());
     mrb_define_method(mrb, handler, "level", tb_script_handler_level, MRB_ARGS_NONE());

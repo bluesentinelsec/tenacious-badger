@@ -4,8 +4,8 @@
 
 The project it makes must be a version 2 manifest of a tool granted the
 console, in decision 0011's layout: a thin main.rb, the application in
-lib/cli with its test, the examples in lib/ and internal/ unless
---no-scaffold leaves them out, a README and an ignore file; all of its Ruby
+internal/cli with its test, and the greeter unless --no-scaffold leaves it
+out, a README and an ignore file; all of its Ruby
 in the project's plain style, formatted as `badger format --check` wants; a
 repository when git is found; and nothing at all when a flag is wrong, the
 directory is taken, or the run is dry. With no terminal it never asks.
@@ -74,8 +74,8 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     expect(status == 0, f'making it: status {status}', out + err)
     expect(out == 'Created tool `Weather-Report` in ./Weather-Report\n', 'what it says', out)
     project = root / 'Weather-Report'
-    ruby = ['main.rb', 'lib/cli/app.rb', 'lib/cli/app_test.rb', 'lib/greeting.rb',
-            'lib/greeting_test.rb', 'internal/punctuation.rb', 'internal/punctuation_test.rb']
+    ruby = ['main.rb', 'internal/cli/app.rb', 'internal/cli/app_test.rb', 'lib/greeting.rb',
+            'lib/greeting_test.rb']
     for name in ['project.json', 'README.md', '.gitignore', *ruby]:
         expect((project / name).is_file(), f'{name} is made')
     expect(not (project / 'src').exists() and not (project / 'test').exists(),
@@ -118,9 +118,10 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     # --no-scaffold leaves the examples out, and keeps the application.
     status, out, err = run(root, 'new', '--name', 'Bare', '--no-scaffold', '--vcs', 'none')
     expect(status == 0, f'--no-scaffold: status {status}', out + err)
-    expect((root / 'Bare' / 'lib' / 'cli' / 'app.rb').is_file()
+    expect((root / 'Bare' / 'internal' / 'cli' / 'app.rb').is_file()
+           and not (root / 'Bare' / 'lib' / 'console.rb').exists()
            and not (root / 'Bare' / 'lib' / 'greeting.rb').exists()
-           and not (root / 'Bare' / 'internal').exists(), '--no-scaffold')
+           and not (root / 'Bare' / 'internal' / 'punctuation.rb').exists(), '--no-scaffold')
     expect_plain_ruby(root / 'Bare')
 
     # With no terminal and no --yes, it asks nothing; init is new.

@@ -1,12 +1,19 @@
-"""Check the standard stream handlers: stderr output and failure, apart from stdout, and stdout."""
+"""Check the console handler: info on stdout, error on stderr, and a broken stream."""
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 probe = sys.argv[1]
+result = subprocess.run([probe, 'log_probe.stdout_default'], capture_output=True, timeout=20)
+assert result.returncode == 0, result
+stdout = result.stdout.replace(b'\r\n', b'\n')
+assert stdout.count(b'[INFO] [probe] value 42\n') == 1, result
+assert b'[DEBUG] [probe] detail\n' in stdout and b'[WARNING] [probe] slow\n' in stdout, result
+assert b'value 42' not in result.stderr and b'detail' not in result.stderr, result
 result = subprocess.run([probe, 'log_probe.stderr_record'], capture_output=True, timeout=20)
 assert result.returncode == 0, result
-assert result.stderr.replace(b'\r\n', b'\n').count(b'[INFO] [probe] value 42\n') == 1, result
+assert result.stderr.replace(b'\r\n', b'\n').count(b'[ERROR] [probe] failed 7\n') == 1, result
+assert b'failed 7' not in result.stdout, result
 with tempfile.TemporaryDirectory() as root:
     path = Path(root) / 'read-only.txt'
     path.write_bytes(b'untouched')
@@ -19,7 +26,7 @@ with tempfile.TemporaryDirectory() as root:
         result = subprocess.run([probe, 'log_probe.stderr_record'], stdout=bad,
                                 stderr=subprocess.PIPE, timeout=20)
     assert result.returncode == 0, result
-    assert b'[INFO] [probe] value 42\n' in result.stderr.replace(b'\r\n', b'\n'), result
+    assert b'[ERROR] [probe] failed 7\n' in result.stderr.replace(b'\r\n', b'\n'), result
 result = subprocess.run([probe, 'log_probe.stdout_record'], capture_output=True, timeout=20)
 assert result.returncode == 0, result
 assert result.stdout.replace(b'\r\n', b'\n').count(b'WARNING:probe:value 7\n') == 1, result

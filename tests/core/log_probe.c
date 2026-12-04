@@ -1,19 +1,28 @@
 #include "badger/color.h"
 #include "badger/log.h"
 #include "tb_test.h"
-/* With nothing configured, a record reaches standard error through the root. */
+/* With nothing configured, info reaches standard output through the root. */
+TB_TEST(log_probe, stdout_default)
+{
+    tb_log *const log = tb_log_get("probe");
+    TB_TEST_REQUIRE_UINT(tb_log_debug(log, "detail"), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_info(log, "value %u", 42U), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_warning(log, "slow"), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
+}
+/* An error reaches standard error through the same default handler. */
 TB_TEST(log_probe, stderr_record)
 {
     tb_log *const log = tb_log_get("probe");
-    TB_TEST_REQUIRE_UINT(tb_log_info(log, "value %u", 42U), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_error(log, "failed %u", 7U), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
 }
-/* A standard error that cannot be written fails the record, and the flush of
- * shutdown, with IO. */
+/* A standard error that cannot be written fails an error record, and the
+ * flush of shutdown, with IO. */
 TB_TEST(log_probe, stderr_failure)
 {
     tb_log *const log = tb_log_get("probe");
-    TB_TEST_REQUIRE_UINT(tb_log_info(log, "value"), ==, TB_LOG_IO);
+    TB_TEST_REQUIRE_UINT(tb_log_error(log, "value"), ==, TB_LOG_IO);
     TB_TEST_REQUIRE_UINT(tb_log_shutdown(), ==, TB_LOG_IO);
 }
 /* The same through a handler of its own on standard output, with a format. */

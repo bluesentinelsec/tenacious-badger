@@ -13,7 +13,9 @@ tb_log_info(log, "connected to %s on port %u", host, port);
 ```
 
 With nothing configured, that is all it takes: the root logger is at DEBUG
-and writes every record to standard error.
+and has one console handler. Debug, info, warning and anything below error
+go to standard output. Error and above go to standard error
+([decision 0028](decisions/0028-console-log-streams.md)).
 
 ## Loggers
 
@@ -68,6 +70,7 @@ A handler is where records go:
 
 | Made by | Writes to |
 | --- | --- |
+| `tb_log_handler_create_console()` | standard output below error, standard error from error up |
 | `tb_log_handler_create_stderr()` | standard error |
 | `tb_log_handler_create_stdout()` | standard output |
 | `tb_log_handler_open_file(path, append, &handler)` | a file it opens, empties unless `append`, and closes when freed |
@@ -92,7 +95,7 @@ if (tb_log_handler_open_file("game.log", true, &file) == TB_LOG_OK)
 }
 ```
 
-To replace the root's standard error handler, clear the root's handlers
+To replace the root's console handler, clear the root's handlers
 with `tb_log_clear_handlers(tb_log_get(""))` and add others.
 
 ## Formats
@@ -233,7 +236,8 @@ fails](#when-a-handler-fails) says, and `handler.failures` tells how many
 there have been. A record below its logger's level is no failure either;
 each returns `nil`.
 
-Ruby makes standard error and standard output handlers. It makes no handler
+Ruby makes the console handler, and standard error and standard output
+handlers. It makes no handler
 that calls Ruby, because a record may be written from any thread, and a
 script state belongs to one; nor one that writes a file, which would reach
 past the project's files (#564).

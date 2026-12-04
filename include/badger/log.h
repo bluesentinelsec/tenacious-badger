@@ -21,8 +21,9 @@
  * `{time}`, `{level}`, `{name}`, `{message}`, `{file}`, `{line}` and
  * `{thread}`. The default format is #TB_LOG_DEFAULT_FORMAT.
  *
- * With no configuration, the root logger is at DEBUG and has one handler,
- * standard error, so every record is shown:
+ * With no configuration, the root logger is at DEBUG and has one console
+ * handler. Debug, info, warning and anything below error go to standard
+ * output. Error and above go to standard error:
  *
  * @code
  * tb_log *const log = tb_log_get("app.net");
@@ -321,6 +322,19 @@ TB_API bool tb_log_level_named(const char *name, tb_log_level *level);
 /* -------------------------------------------------------------------------
  * Handlers.
  * ------------------------------------------------------------------------- */
+
+/**
+ * @brief Make a handler that writes a console record to the stream its level
+ * calls for.
+ *
+ * A level below #TB_LOG_ERROR (debug, info, warning, trace, and a custom
+ * level under error) goes to standard output. #TB_LOG_ERROR and above,
+ * including fatal, go to standard error. Each record is one line, flushed.
+ * `{level}` is colored for the stream that receives it.
+ * @return A handler at level #TB_LOG_NOTSET with #TB_LOG_DEFAULT_FORMAT and
+ * no styler; the caller holds one reference. Never NULL.
+ */
+TB_API tb_log_handler *tb_log_handler_create_console(void);
 
 /**
  * @brief Make a handler that writes to standard error, a line at a time.

@@ -272,12 +272,10 @@ Would create tool `Weather-Report` in ./Weather-Report:
   README.md
   .gitignore
   main.rb
-  lib/cli/app.rb
-  lib/cli/app_test.rb
+  internal/cli/app.rb
+  internal/cli/app_test.rb
   lib/greeting.rb
   lib/greeting_test.rb
-  internal/punctuation.rb
-  internal/punctuation_test.rb
 and run `git init`.
 ```
 
@@ -288,8 +286,8 @@ Would create tool `Weather-Report` in ./Weather-Report, without the examples (--
   README.md
   .gitignore
   main.rb
-  lib/cli/app.rb
-  lib/cli/app_test.rb
+  internal/cli/app.rb
+  internal/cli/app_test.rb
 and run `git init`.
 ```
 
@@ -313,7 +311,7 @@ and run `git init`.
 | `--vcs <git\|none>` | Version control | `git` when git is found; `none` when it isn't, or when the directory is already inside a repository | No: shown, editable |
 | `--yes` | Accept every default and don't ask | Off | |
 | `--dry-run` | Show what would be created, and create nothing | Off | |
-| `--no-scaffold` | Leave out the examples (`lib/greeting.rb`, `internal/punctuation.rb` and their tests); `main.rb` and the application in `lib/cli/` are always written | Off: the examples are written | |
+| `--no-scaffold` | Leave out the greeter (`lib/greeting.rb` and its test). `main.rb` and the command line in `internal/cli/` are always written | Off: the greeter is written | |
 | `-C <dir>` | Run as if started in `<dir>` (global, as in go, git and cargo) | Current directory | |
 | `--quiet` / `--verbose` | Less or more output (global) | Normal | |
 | `--color <auto\|always\|never>` | Color (global; `NO_COLOR` is honored; [decision 0019](decisions/0019-console-color.md)) | `auto` | |
@@ -377,166 +375,86 @@ Windows device names. Unlike Go, it never needs a `/vN` suffix (decision
 
 ## 7. What it creates
 
-The layout is decision [0011](decisions/0011-tool-project-layout.md)'s: one
-entry point at the root, the public code in `lib/`, the private code in
-`internal/`, and each test beside the code it tests.
+The layout is decision [0011](decisions/0011-tool-project-layout.md)'s, as
+decision [0027](decisions/0027-scaffold-console-and-private-cli.md) places
+the pieces: one entry point at the root, shared code in `lib/`, the command
+line in `internal/`, and each test beside the code it tests.
 
 ```text
 Weather-Report/
 ├── project.json         every key written, defaults included (decision 0002)
 ├── README.md            name, description, and how to run, test and ship it
 ├── .gitignore           badger's /.badger/ and /out/, OS and editor leftovers (section 9)
-├── main.rb              the one entry point: main(args), which runs the application
+├── main.rb              the entry point: the command line, Badger::Log and the greeter
 ├── lib/                 public: what other projects may require
-│   ├── cli/
-│   │   ├── app.rb       WeatherReport::Cli::App, the command-line application
-│   │   └── app_test.rb
-│   ├── greeting.rb      an example public module (left out by --no-scaffold)
+│   ├── greeting.rb      the tool's own work (left out by --no-scaffold)
 │   └── greeting_test.rb
-└── internal/            private to this project (left out by --no-scaffold)
-    ├── punctuation.rb   an example private module
-    └── punctuation_test.rb
+└── internal/            private to this project
+    └── cli/
+        ├── app.rb       WeatherReport::Internal::Cli::App, the command line
+        └── app_test.rb
 ```
 
 The project's namespace comes from its name: "Weather Report" is
 `WeatherReport`, and each class's constant follows its path. Every file is
 plain Ruby, formatted as `badger format --check` wants it.
 
-`main.rb`, which only hands the arguments to the application, and is not
-tested:
+`main.rb` wires the pieces and is not tested. It logs with `Badger::Log`:
+debug (shown with `--verbose`), info, warning and error. With
+`--no-scaffold` it greets by itself, `"Hello, #{name}!"`, and does not
+require the greeter.
 
 ```ruby
-# Weather Report: the entry point, which runs the command-line application.
-require("lib/cli/app")
+require("internal/cli/app")
+require("lib/greeting")
 
 def main(args)
-  app = WeatherReport::Cli::App.new
-  app.run(args)
+  app = WeatherReport::Internal::Cli::App.new
+  values = app.run(args)
+  log = Badger::Log.get("Weather-Report")
+  if values[:verbose]
+    log.level = :debug
+  else
+    log.level = :info
+  end
+  name = values[:name]
+  text = WeatherReport::Greeting.greet(name)
+  log.debug("debug: greeting #{name}")
+  log.info(text)
+  log.warning("warning: greeting #{name}")
+  log.error("error: greeting #{name}")
 end
 ```
 
-`lib/cli/app.rb`, the application: its usage, its version, and its one
-action, which greets a name with the example module. With `--no-scaffold` it
-greets by itself, `puts("Hello, #{first}!")`, and requires nothing.
+`internal/cli/app.rb` reads the command line and returns the values. It does
+not greet and it does not log. `--verbose` is the flag `main` hands to the
+console log.
 
 ```ruby
-require("lib/greeting")
-
 module WeatherReport
-  module Cli
-    # The command-line application that main(args) runs: its usage, its version
-    # and its one action.
-    class App
-      USAGE = "usage: Weather-Report [--help | --version | NAME]"
-
-      def run(args)
-        if args.length == 0
-          STDERR.puts(USAGE)
-          exit(2)
+  module Internal
+    module Cli
+      class App
+        def run(args)
+          program = Badger::Cli.program("Weather-Report", version: "0.1.0",
+            description: "Prints today's forecast for a city")
+          program.argument(:name, doc: "Who to greet.")
+          program.option(:verbose, :flag, short: "v", doc: "Log at debug.")
+          return program.parse(args)
         end
-
-        first = args[0]
-        if first == "--help"
-          puts(USAGE)
-          puts("Prints today's forecast for a city")
-          return
-        end
-        if first == "--version"
-          puts("Weather-Report 0.1.0")
-          return
-        end
-
-        puts(WeatherReport::Greeting.greet(first))
       end
     end
   end
 end
 ```
 
-`lib/cli/app_test.rb`, in the shape of `Badger::Test`, the test library
-`badger test` runs ([tools](tools.md#testing-a-tool)); every test
-`badger new` writes passes under it:
+`lib/greeting.rb` is the tool's own work, small enough to delete:
 
 ```ruby
 module WeatherReport
-  module Cli
-    class AppTest < Badger::Test
-      def test_without_a_name_it_says_how_to_use_it
-        result = run_main([])
-        assert_equal(2, result.exit_code)
-        assert_includes(result.stderr, "usage: Weather-Report")
-      end
-
-      def test_it_says_its_version
-        result = run_main(["--version"])
-        assert_equal(0, result.exit_code)
-        assert_includes(result.stdout, "0.1.0")
-      end
-
-      def test_it_greets_a_name
-        result = run_main(["Seattle"])
-        assert_equal(0, result.exit_code)
-        assert_includes(result.stdout, "Hello, Seattle!")
-      end
-    end
-  end
-end
-```
-
-`lib/greeting.rb`, an example public module, and its test:
-
-```ruby
-require("internal/punctuation")
-
-module WeatherReport
-  # Greets a name: an example of a public module, which other projects may
-  # require.
   module Greeting
     def self.greet(name)
-      greeting = "Hello, #{name}"
-      return WeatherReport::Internal::Punctuation.exclaim(greeting)
-    end
-  end
-end
-```
-
-```ruby
-require("lib/greeting")
-
-module WeatherReport
-  class GreetingTest < Badger::Test
-    def test_greets_a_name
-      assert_equal("Hello, Seattle!", WeatherReport::Greeting.greet("Seattle"))
-    end
-  end
-end
-```
-
-`internal/punctuation.rb`, an example private module, and its test:
-
-```ruby
-module WeatherReport
-  module Internal
-    # Ends a sentence: an example of a private module, which only this project's
-    # code may require.
-    module Punctuation
-      def self.exclaim(text)
-        return "#{text}!"
-      end
-    end
-  end
-end
-```
-
-```ruby
-require("internal/punctuation")
-
-module WeatherReport
-  module Internal
-    class PunctuationTest < Badger::Test
-      def test_exclaims
-        assert_equal("Hello!", WeatherReport::Internal::Punctuation.exclaim("Hello"))
-      end
+      return "Hello, #{name}!"
     end
   end
 end

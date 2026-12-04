@@ -926,8 +926,8 @@ int tb_host_command_new(const tb_command_call *call)
          .help = "Show what would be created, and create nothing."},
         {.long_name = "no-scaffold",
          .flag = &flags.no_scaffold,
-         .help = "Leave out the examples, lib/greeting.rb and internal/punctuation.rb with "
-                 "their tests; main.rb and the application in lib/cli are always written."},
+         .help = "Leave out the greeter, lib/greeting.rb and its test. main.rb and the "
+                 "command line in internal/cli are always written."},
         {.long_name = "quiet", .flag = &flags.quiet, .help = "Say nothing once it is made."},
         {.long_name = "verbose", .flag = &flags.verbose, .help = "Say more."},
         {.long_name = "color",
@@ -942,8 +942,8 @@ int tb_host_command_new(const tb_command_call *call)
         .name = call->name,
         .description =
             "Create a project: a command-line tool, with its manifest, a thin main.rb, the "
-            "application in lib/cli with its test, examples in lib/ and internal/ (unless "
-            "--no-scaffold), a "
+            "command line in internal/cli, and, unless --no-scaffold, a greeter in lib/. "
+            "main logs with Badger::Log. It also writes a "
             "README and a repository. Every value is a named flag. What is not given is asked "
             "for when a person is at the terminal, each with a default that Enter accepts, then "
             "shown in a summary that can be edited; nothing is written until it is accepted. "

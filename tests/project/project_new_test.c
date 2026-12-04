@@ -418,13 +418,13 @@ TB_TEST(project_new, a_tool_is_written_and_loads_as_a_project)
     tb_project_plan *const plan = make_plan(workspace, registry);
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Prints today's forecast for a city");
-    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 10);
+    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 8);
     TB_TEST_REQUIRE_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
                          TB_PROJECT_WRITE_OK);
     TB_TEST_EXPECT_UINT(fake.creates, ==, 1);
     (void)tb_fmt_buffer(project_directory, sizeof(project_directory), "%s/Weather-Report",
                         workspace);
-    for (size_t index = 0; index < 10; index++)
+    for (size_t index = 0; index < 8; index++)
     {
         TB_TEST_CONTEXT("%s", names[index]);
         TB_TEST_EXPECT(exists(project_directory, names[index]));
@@ -470,27 +470,42 @@ TB_TEST(project_new, the_ruby_holds_the_description_escaped)
 
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Say \"#{hi}\" \\ there");
-    const char *const app = tb_project_plan_file_text(plan, "lib/cli/app.rb");
+    const char *const app = tb_project_plan_file_text(plan, "internal/cli/app.rb");
     TB_TEST_REQUIRE(app != NULL);
     TB_TEST_EXPECT(
         tb_str_find(app, 0, TB_STR_END, "description: \"Say \\\"\\#{hi}\\\" \\\\ there\"") !=
         TB_STR_NOT_FOUND);
-    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "module WeatherReport\n  module Cli\n") !=
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END,
+                               "module WeatherReport\n  module Internal\n    module Cli\n") !=
                    TB_STR_NOT_FOUND);
     TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "Badger::Cli.program(\"Weather-Report\"") !=
                    TB_STR_NOT_FOUND);
-    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "program.option(:loud, :flag") !=
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "program.option(:verbose, :flag") !=
                    TB_STR_NOT_FOUND);
     const char *const main_rb = tb_project_plan_file_text(plan, "main.rb");
     TB_TEST_REQUIRE(main_rb != NULL);
     TB_TEST_EXPECT_STRING(main_rb, ==,
-                          "# Weather Report: the entry point, which runs the command-line "
-                          "application.\n"
-                          "require(\"lib/cli/app\")\n"
+                          "# Weather Report: the entry point. It wires the command line, the "
+                          "console log and\n"
+                          "# the greeter. It holds no rule of its own.\n"
+                          "require(\"internal/cli/app\")\n"
+                          "require(\"lib/greeting\")\n"
                           "\n"
                           "def main(args)\n"
-                          "  app = WeatherReport::Cli::App.new\n"
-                          "  app.run(args)\n"
+                          "  app = WeatherReport::Internal::Cli::App.new\n"
+                          "  values = app.run(args)\n"
+                          "  log = Badger::Log.get(\"Weather-Report\")\n"
+                          "  if values[:verbose]\n"
+                          "    log.level = :debug\n"
+                          "  else\n"
+                          "    log.level = :info\n"
+                          "  end\n"
+                          "  name = values[:name]\n"
+                          "  text = WeatherReport::Greeting.greet(name)\n"
+                          "  log.debug(\"debug: greeting #{name}\")\n"
+                          "  log.info(text)\n"
+                          "  log.warning(\"warning: greeting #{name}\")\n"
+                          "  log.error(\"error: greeting #{name}\")\n"
                           "end\n");
     TB_TEST_EXPECT(tb_project_plan_file_text(plan, "project.json") == NULL);
     TB_TEST_EXPECT(tb_project_plan_file_text(plan, "nothing.rb") == NULL);
@@ -543,16 +558,19 @@ TB_TEST(project_new, the_ruby_is_as_the_formatter_writes_it)
 
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     TB_TEST_EXPECT(tb_project_plan_examples(plan));
-    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 10);
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 8);
     expect_formatted(plan);
     tb_project_plan_set_examples(plan, false);
     TB_TEST_EXPECT(!tb_project_plan_examples(plan));
     TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 6);
     expect_formatted(plan);
-    /* Without the example, the application greets by itself. */
-    const char *const app = tb_project_plan_file_text(plan, "lib/cli/app.rb");
-    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "require") == TB_STR_NOT_FOUND);
-    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "\"Hello, #{name}!\"") != TB_STR_NOT_FOUND);
+    /* Without the greeter, main greets by itself. The command line does not.
+     * Each call replaces the text the previous one returned. */
+    const char *app = tb_project_plan_file_text(plan, "internal/cli/app.rb");
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "Greeting") == TB_STR_NOT_FOUND);
+    app = NULL;
+    const char *const bare = tb_project_plan_file_text(plan, "main.rb");
+    TB_TEST_EXPECT(tb_str_find(bare, 0, TB_STR_END, "\"Hello, #{name}!\"") != TB_STR_NOT_FOUND);
     /* Room for fewer names than there are gives as many as fit. */
     TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, 2), ==, 2);
     tb_project_plan_destroy(plan);
