@@ -137,8 +137,9 @@ TB_TEST(script_cli, help_and_a_wrong_line_end_the_program)
     cli_stop(&state);
 }
 
-/* badger new turns "My Tool" into the binary My-Tool. That name is what the
- * scaffold passes to Badger::Cli.program, so a fresh project can run. */
+/* badger new turns "My Tool" into the binary My-Tool. Help prints that
+ * string, capitals included. A name that is not a binary is still a program
+ * name: the CLI does not apply the naming rules. */
 TB_TEST(script_cli, a_program_name_keeps_the_capitals_of_a_binary)
 {
     cli_state state = {0};
@@ -159,23 +160,21 @@ TB_TEST(script_cli, a_program_name_keeps_the_capitals_of_a_binary)
 
     cli_start(&state);
     script = state.script;
-    const char *spaced = "Badger::Cli.program(\"My Tool\")\n";
+    const char *spaced = "program = Badger::Cli.program(\"My Tool\")\n"
+                         "program.parse([])\n";
     TB_TEST_EXPECT_UINT(tb_script_eval(script, "cli.rb", spaced, tb_str_length(spaced)), ==,
-                        TB_SCRIPT_RAISED);
-    TB_TEST_EXPECT_STRING(tb_script_last_error(script)->class_name, ==, "Badger::Cli::Error");
-    TB_TEST_EXPECT(tb_str_find(tb_script_last_error(script)->message, 0, TB_STR_END,
-                               "A-Z, a-z, 0-9, _ and -") != TB_STR_NOT_FOUND);
+                        TB_SCRIPT_OK);
     cli_stop(&state);
 }
 
-/* A binary may be TB_NAME_BINARY_LIMIT bytes. One more is not a program name. */
-TB_TEST(script_cli, a_program_name_may_be_as_long_as_a_binary)
+/* Longer than a binary, and still the name help prints. */
+TB_TEST(script_cli, a_program_name_is_not_limited_like_a_binary)
 {
     char name[TB_NAME_BINARY_LIMIT + 2] = {0};
     char source[128] = {0};
     cli_state state = {0};
     name[0] = 'M';
-    for (size_t index = 1; index < TB_NAME_BINARY_LIMIT; index++)
+    for (size_t index = 1; index < TB_NAME_BINARY_LIMIT + 1; index++)
     {
         name[index] = 'a';
     }
@@ -183,14 +182,6 @@ TB_TEST(script_cli, a_program_name_may_be_as_long_as_a_binary)
     cli_start(&state);
     TB_TEST_EXPECT_UINT(tb_script_eval(state.script, "cli.rb", source, tb_str_length(source)), ==,
                         TB_SCRIPT_OK);
-    cli_stop(&state);
-
-    name[TB_NAME_BINARY_LIMIT] = 'a';
-    (void)tb_fmt_buffer(source, sizeof(source), "Badger::Cli.program(\"%s\")\n", name);
-    cli_start(&state);
-    TB_TEST_EXPECT_UINT(tb_script_eval(state.script, "cli.rb", source, tb_str_length(source)), ==,
-                        TB_SCRIPT_RAISED);
-    TB_TEST_EXPECT_STRING(tb_script_last_error(state.script)->class_name, ==, "Badger::Cli::Error");
     cli_stop(&state);
 }
 

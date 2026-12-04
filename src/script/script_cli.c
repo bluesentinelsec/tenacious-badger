@@ -8,7 +8,6 @@
 #include "badger/assert.h"
 #include "badger/cli.h"
 #include "badger/memory.h"
-#include "badger/naming.h"
 #include "badger/str.h"
 
 #include <mruby.h>
@@ -100,36 +99,8 @@ static struct RClass *tb_script_cli_error(mrb_state *mrb)
                                "Error");
 }
 
-/* A letter, of either case. A project's binary keeps the case it is given. */
-static bool tb_script_cli_letter(char c)
-{
-    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-}
-
-/* A program's name, as badger new writes a binary and as it is typed: a
- * letter, then letters of either case, digits, _ and -. As long as a
- * project's binary. */
-static bool tb_script_cli_program_name_ok(const char *name)
-{
-    if (name == NULL || !tb_script_cli_letter(name[0]))
-    {
-        return false;
-    }
-    size_t length = 0;
-    for (const char *at = name; *at != '\0'; at++)
-    {
-        const char c = *at;
-        const bool ok = tb_script_cli_letter(c) || (c >= '0' && c <= '9') || c == '_' || c == '-';
-        if (!ok || length >= TB_NAME_BINARY_LIMIT)
-        {
-            return false;
-        }
-        length++;
-    }
-    return true;
-}
-
-/* A name a declaration may use: a letter, then letters, digits and _. */
+/* An argument or option name: a lowercase letter, then letters, digits and _.
+ * The program's name is not one of these. Help prints that string as given. */
 static bool tb_script_cli_name_ok(const char *name)
 {
     if (name == NULL || name[0] < 'a' || name[0] > 'z')
@@ -201,11 +172,6 @@ static mrb_value tb_script_cli_program_new(mrb_state *mrb, mrb_value self)
     mrb_kwargs kwargs = {2, 0, keywords, options, NULL};
     const char *name = NULL;
     mrb_get_args(mrb, "z:", &name, &kwargs);
-    if (!tb_script_cli_program_name_ok(name))
-    {
-        mrb_raisef(mrb, tb_script_cli_error(mrb),
-                   "a program's name is A-Z, a-z, 0-9, _ and -, from a letter, not %s", name);
-    }
     struct RClass *program_class = mrb_class_get_under(mrb, mrb_class_ptr(self), "Program");
     struct RData *data = mrb_data_object_alloc(mrb, program_class, NULL, &tb_script_cli_type);
     tb_script_cli_program *program = TB_NEW(tb_script_cli_program);
