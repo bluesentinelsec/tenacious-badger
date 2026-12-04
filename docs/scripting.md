@@ -42,6 +42,7 @@ if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
 | `require_relative("engine")` | The same, from the directory of the file that calls it, in its root. |
 | `print`, `puts`, `p` | Write one record each to the state's log, at INFO; with no log, nowhere. They return what Ruby's return. |
 | `Badger::Log` | The engine's loggers, by name: `Badger::Log.get("app.net").info("connected to #{host}")`. See [logging](logging.md#ruby). |
+| `Badger::Cli` | A program's command line, over `badger/cli.h` ([decision 0025](decisions/0025-ruby-binds-a-c-api.md)). `program.argument` and `program.option` declare, `program.parse(args)` reads. The program name is printed as given, capitals included ([decision 0026](decisions/0026-cli-name-is-not-a-binary.md)). |
 
 Names are VFS names, under the rules below. A file that requires itself, through any chain of others, raises a LoadError
 that names every file of the cycle, and none of them counts as required. A

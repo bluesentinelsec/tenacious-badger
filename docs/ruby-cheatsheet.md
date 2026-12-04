@@ -26,6 +26,27 @@ adds.
 
 `Badger::Error` is what the engine raises for a failure of its own.
 
+## `Badger::Cli`
+
+A program's command line, over `badger/cli.h`. Declare it, then `parse`.
+Adding an argument is one more `argument` or `option`. Help (`--help`), the
+version (`--version`, when one was given) and a wrong command line are
+written to the console and raise `SystemExit` (the `console` feature): 0 for
+help and the version, 2 for a wrong command line. A bad declaration raises
+`Badger::Cli::Error`, a `Badger::Error`.
+
+- `Badger::Cli.program(name, version: nil, description: nil)` → `Badger::Cli::Program`: the program, named as it is typed, capitals included
+
+## `Badger::Cli::Program`
+
+- `program.argument(name, doc: nil, required: true)` → the program: a positional text, in the order they are declared
+- `program.option(name, kind, short: nil, default: nil, doc: nil, required: false)` → the program: an option, `kind` one of `:flag`, `:string`, `:integer`, `:float`; `name` `:output_file` is `--output-file`; `short` is one letter
+- `program.parse(args)` → `Badger::Cli::Values`: `args` is an Array of Strings, without the program's name
+
+## `Badger::Cli::Values`
+
+- `values[name]` → the value: a String, an Integer, a Float, or `true` or `false` for a flag; `name` is a Symbol or a String
+
 ## `Badger::Data`
 
 The files of the project's `data/` directory, by their names under it, read

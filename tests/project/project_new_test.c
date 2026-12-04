@@ -472,12 +472,14 @@ TB_TEST(project_new, the_ruby_holds_the_description_escaped)
     set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Say \"#{hi}\" \\ there");
     const char *const app = tb_project_plan_file_text(plan, "lib/cli/app.rb");
     TB_TEST_REQUIRE(app != NULL);
-    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "puts(\"Say \\\"\\#{hi}\\\" \\\\ there\")") !=
-                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(
+        tb_str_find(app, 0, TB_STR_END, "description: \"Say \\\"\\#{hi}\\\" \\\\ there\"") !=
+        TB_STR_NOT_FOUND);
     TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "module WeatherReport\n  module Cli\n") !=
                    TB_STR_NOT_FOUND);
-    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END,
-                               "USAGE = \"usage: Weather-Report [--help | --version | NAME]\"") !=
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "Badger::Cli.program(\"Weather-Report\"") !=
+                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "program.option(:loud, :flag") !=
                    TB_STR_NOT_FOUND);
     const char *const main_rb = tb_project_plan_file_text(plan, "main.rb");
     TB_TEST_REQUIRE(main_rb != NULL);
@@ -550,8 +552,7 @@ TB_TEST(project_new, the_ruby_is_as_the_formatter_writes_it)
     /* Without the example, the application greets by itself. */
     const char *const app = tb_project_plan_file_text(plan, "lib/cli/app.rb");
     TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "require") == TB_STR_NOT_FOUND);
-    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "puts(\"Hello, #{first}!\")") !=
-                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "\"Hello, #{name}!\"") != TB_STR_NOT_FOUND);
     /* Room for fewer names than there are gives as many as fit. */
     TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, 2), ==, 2);
     tb_project_plan_destroy(plan);
