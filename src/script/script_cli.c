@@ -8,6 +8,7 @@
 #include "badger/assert.h"
 #include "badger/cli.h"
 #include "badger/memory.h"
+#include "badger/naming.h"
 #include "badger/str.h"
 
 #include <mruby.h>
@@ -99,19 +100,27 @@ static struct RClass *tb_script_cli_error(mrb_state *mrb)
                                "Error");
 }
 
-/* A program's name, as it is typed: a letter, then letters, digits, _ and -. */
+/* A letter, of either case. A project's binary keeps the case it is given. */
+static bool tb_script_cli_letter(char c)
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+/* A program's name, as badger new writes a binary and as it is typed: a
+ * letter, then letters of either case, digits, _ and -. As long as a
+ * project's binary. */
 static bool tb_script_cli_program_name_ok(const char *name)
 {
-    if (name == NULL || name[0] < 'a' || name[0] > 'z')
+    if (name == NULL || !tb_script_cli_letter(name[0]))
     {
         return false;
     }
     size_t length = 0;
     for (const char *at = name; *at != '\0'; at++)
     {
-        const bool ok =
-            (*at >= 'a' && *at <= 'z') || (*at >= '0' && *at <= '9') || *at == '_' || *at == '-';
-        if (!ok || length + 1 >= TB_SCRIPT_CLI_NAME)
+        const char c = *at;
+        const bool ok = tb_script_cli_letter(c) || (c >= '0' && c <= '9') || c == '_' || c == '-';
+        if (!ok || length >= TB_NAME_BINARY_LIMIT)
         {
             return false;
         }
@@ -195,7 +204,7 @@ static mrb_value tb_script_cli_program_new(mrb_state *mrb, mrb_value self)
     if (!tb_script_cli_program_name_ok(name))
     {
         mrb_raisef(mrb, tb_script_cli_error(mrb),
-                   "a program's name is a-z, 0-9, _ and -, from a letter, not %s", name);
+                   "a program's name is A-Z, a-z, 0-9, _ and -, from a letter, not %s", name);
     }
     struct RClass *program_class = mrb_class_get_under(mrb, mrb_class_ptr(self), "Program");
     struct RData *data = mrb_data_object_alloc(mrb, program_class, NULL, &tb_script_cli_type);
