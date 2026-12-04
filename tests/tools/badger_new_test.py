@@ -75,7 +75,8 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     expect(out == 'Created tool `Weather-Report` in ./Weather-Report\n', 'what it says', out)
     project = root / 'Weather-Report'
     ruby = ['main.rb', 'internal/cli/app.rb', 'internal/cli/app_test.rb', 'lib/console.rb',
-            'lib/console_test.rb', 'lib/greeting.rb', 'lib/greeting_test.rb']
+            'lib/console/configuration.rb', 'lib/console_test.rb', 'lib/greeting.rb',
+            'lib/greeting_test.rb']
     for name in ['project.json', 'README.md', '.gitignore', *ruby]:
         expect((project / name).is_file(), f'{name} is made')
     expect(not (project / 'src').exists() and not (project / 'test').exists(),

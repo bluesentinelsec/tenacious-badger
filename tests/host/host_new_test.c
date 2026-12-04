@@ -490,6 +490,7 @@ TB_TEST(host_new, a_dry_run_shows_what_would_be_made)
                           "  internal/cli/app.rb\n"
                           "  internal/cli/app_test.rb\n"
                           "  lib/console.rb\n"
+                          "  lib/console/configuration.rb\n"
                           "  lib/console_test.rb\n"
                           "  lib/greeting.rb\n"
                           "  lib/greeting_test.rb\n"
@@ -516,6 +517,7 @@ TB_TEST(host_new, no_scaffold_leaves_the_examples_out)
                           "  internal/cli/app.rb\n"
                           "  internal/cli/app_test.rb\n"
                           "  lib/console.rb\n"
+                          "  lib/console/configuration.rb\n"
                           "  lib/console_test.rb\n"
                           "and run `git init`.\n");
     remove_tree(result.workspace);

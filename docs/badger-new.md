@@ -275,6 +275,7 @@ Would create tool `Weather-Report` in ./Weather-Report:
   internal/cli/app.rb
   internal/cli/app_test.rb
   lib/console.rb
+  lib/console/configuration.rb
   lib/console_test.rb
   lib/greeting.rb
   lib/greeting_test.rb
@@ -291,6 +292,7 @@ Would create tool `Weather-Report` in ./Weather-Report, without the examples (--
   internal/cli/app.rb
   internal/cli/app_test.rb
   lib/console.rb
+  lib/console/configuration.rb
   lib/console_test.rb
 and run `git init`.
 ```
@@ -392,6 +394,8 @@ Weather-Report/
 ├── main.rb              the entry point: the command line, the log and the greeter
 ├── lib/                 public: what other projects may require
 │   ├── console.rb       WeatherReport::Console, the console log
+│   ├── console/
+│   │   └── configuration.rb  a caller's level, format and handler
 │   ├── console_test.rb
 │   ├── greeting.rb      the tool's own work (left out by --no-scaffold)
 │   └── greeting_test.rb
@@ -448,29 +452,15 @@ module WeatherReport
 end
 ```
 
-`lib/console.rb` is the console log, on `Badger::Log`. It shows the level
-and the format. Another project may require it.
+`lib/console.rb` is the console log, on `Badger::Log`. `logger` takes an
+optional `configuration:`. With none, the default is standard error, info,
+or debug when `verbose` is true. A caller, such as a later shared library's
+host, passes a `Console::Configuration` and any field it sets replaces the
+default.
 
 ```ruby
-module WeatherReport
-  module Console
-    def self.logger(verbose)
-      log = Badger::Log.get("Weather-Report")
-      log.propagate = false
-      if log.handler_count == 0
-        handler = Badger::Log::Handler.stderr
-        handler.format = "[{level}] {message}"
-        log.add_handler(handler)
-      end
-      if verbose
-        log.level = :debug
-      else
-        log.level = :info
-      end
-      return log
-    end
-  end
-end
+configuration = WeatherReport::Console::Configuration.new(level: :warning)
+logger = WeatherReport::Console.logger(false, configuration: configuration)
 ```
 
 `lib/greeting.rb` is the tool's own work, small enough to delete:

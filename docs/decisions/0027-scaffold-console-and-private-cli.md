@@ -11,6 +11,7 @@
     internal/cli/app.rb             the command line, private
     internal/cli/app_test.rb
     lib/console.rb                  the console log, public
+    lib/console/configuration.rb    a caller's level, format and handler
     lib/console_test.rb
     lib/greeting.rb                 the tool's own work, public; left out by --no-scaffold
     lib/greeting_test.rb
@@ -18,10 +19,13 @@
 
 - **`lib/` is shared logic.** Another project may require it. The command
   line is an endpoint, so it lives in `internal/`, not in `lib/`.
-- **`lib/console.rb` configures `Badger::Log`.** It attaches one
-  standard-error handler, sets that handler's format, and sets the level:
-  info, or debug when `main` passes the `--verbose` flag. `Badger::Log` is
-  already the C logger, defined in C.
+- **`lib/console.rb` configures `Badger::Log`.** `logger(verbose)` uses the
+  default: one standard-error handler, the format `[{level}] {message}`,
+  and info, or debug when `verbose` is true. `logger(verbose,
+  configuration:)` takes a `Console::Configuration`. A field the caller
+  sets replaces that part of the default. A nil field keeps it. This is
+  how a shared library will take its host's log. `Badger::Log` is already
+  the C logger, defined in C.
 - **`main` holds no rule of its own.** It creates the command line, opens
   the logger, and asks the greeter for the words. The command line does not
   call the greeter.
