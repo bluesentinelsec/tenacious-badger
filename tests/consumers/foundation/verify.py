@@ -20,7 +20,9 @@ with tempfile.TemporaryDirectory(prefix='tb-foundation-') as temporary:
         result = subprocess.run([program, 'request.txt', *map(str, limits)], cwd=root,
                                 capture_output=True, timeout=30)
         assert (result.returncode == 0) == success, result
-        assert diagnostic in result.stderr, result
+        # Info goes to standard output. Error and usage go to standard error.
+        stream = result.stdout if success else result.stderr
+        assert diagnostic in stream, result
         return result
 
     for size in (0, 1, 4095, 4096, 4097, 65536, 1024 * 1024 + 3):
