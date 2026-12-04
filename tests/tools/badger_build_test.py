@@ -50,8 +50,7 @@ def expect(condition, message, output=''):
         raise AssertionError(f'{message}\n--- output:\n{output}')
 
 
-MAIN = '''require("lib/console")
-require("internal/cli/app")
+MAIN = '''require("internal/cli/app")
 
 def main(args)
   puts(Badger::Data.read("words/hello.txt"))
@@ -60,9 +59,9 @@ def main(args)
   end
   app = WeatherReport::Internal::Cli::App.new
   values = app.run(args)
-  logger = WeatherReport::Console.logger(false)
+  log = Badger::Log.get("Weather-Report")
   name = values[:name]
-  logger.info("Hello, #{name}!")
+  log.info("Hello, #{name}!")
 end
 '''
 
@@ -147,7 +146,7 @@ def build_and_run(project, label, build_arguments, expect_bpk, extra=None, comma
         out = result.stdout.decode('utf-8').replace('\r\n', '\n')
         err = result.stderr.decode('utf-8').replace('\r\n', '\n')
         expect(result.returncode == 0, f'{label}: the program exited {result.returncode}', out + err)
-        expect(out == 'Howdy\n[INFO] Hello, Seattle!\n',
+        expect(out == 'Howdy\n[INFO] [Weather-Report] Hello, Seattle!\n',
                f'{label}: what the program wrote', out + err)
         result = subprocess.run([str(program), 'fail'], cwd=elsewhere, capture_output=True,
                                 stdin=subprocess.DEVNULL, timeout=60)

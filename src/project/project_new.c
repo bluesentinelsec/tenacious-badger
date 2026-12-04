@@ -875,22 +875,26 @@ static char *tb_project_main_rb(tb_project_plan *plan)
                       "# %s: the entry point. It wires the command line, the console log and\n"
                       "# the greeter. It holds no rule of its own.\n"
                       "require(\"internal/cli/app\")\n"
-                      "require(\"lib/console\")\n"
                       "%s"
                       "\n"
                       "def main(args)\n"
                       "  app = %s::Internal::Cli::App.new\n"
                       "  values = app.run(args)\n"
-                      "  logger = %s::Console.logger(values[:verbose])\n"
+                      "  log = Badger::Log.get(\"%s\")\n"
+                      "  if values[:verbose]\n"
+                      "    log.level = :debug\n"
+                      "  else\n"
+                      "    log.level = :info\n"
+                      "  end\n"
                       "  name = values[:name]\n"
                       "  text = %s\n"
-                      "  logger.info(text)\n"
-                      "  if values[:verbose]\n"
-                      "    logger.debug(\"greeted #{name}\")\n"
-                      "  end\n"
+                      "  log.debug(\"debug: greeting #{name}\")\n"
+                      "  log.info(text)\n"
+                      "  log.warning(\"warning: greeting #{name}\")\n"
+                      "  log.error(\"error: greeting #{name}\")\n"
                       "end\n",
                       words.name, examples ? "require(\"lib/greeting\")\n" : "",
-                      words.namespace_constant, words.namespace_constant, spoken);
+                      words.namespace_constant, words.binary, spoken);
     tb_project_words_release(&words);
     return text;
 }
@@ -959,122 +963,6 @@ static char *tb_project_app_test_rb(tb_project_plan *plan)
                                      "  end\n"
                                      "end\n",
                                      words.namespace_constant, words.binary, words.version);
-    tb_project_words_release(&words);
-    return text;
-}
-
-/* lib/console/configuration.rb: a caller's level, format and handler.
- * A nil field keeps the default. A shared library will take one from the
- * project that requires it. */
-static char *tb_project_console_configuration_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text =
-        tb_fmt_string(NULL,
-                      "module %s\n"
-                      "  module Console\n"
-                      "    # A console log's level, format and handler. Leave a field nil and\n"
-                      "    # the default is used. A shared library takes one from its caller.\n"
-                      "    class Configuration\n"
-                      "      def initialize(level: nil, format: nil, handler: nil)\n"
-                      "        @level = level\n"
-                      "        @format = format\n"
-                      "        @handler = handler\n"
-                      "      end\n"
-                      "\n"
-                      "      def level\n"
-                      "        return @level\n"
-                      "      end\n"
-                      "\n"
-                      "      def format\n"
-                      "        return @format\n"
-                      "      end\n"
-                      "\n"
-                      "      def handler\n"
-                      "        return @handler\n"
-                      "      end\n"
-                      "    end\n"
-                      "  end\n"
-                      "end\n",
-                      words.namespace_constant);
-    tb_project_words_release(&words);
-    return text;
-}
-
-/* lib/console.rb: the application's console log, on Badger::Log. */
-static char *tb_project_console_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text =
-        tb_fmt_string(NULL,
-                      "require(\"lib/console/configuration\")\n"
-                      "\n"
-                      "module %s\n"
-                      "  # The console log. Pass a Configuration to choose the level, the format\n"
-                      "  # or the handler. With none, debug, info and warning go to standard\n"
-                      "  # output, and error goes to standard error. Verbose lowers the level\n"
-                      "  # to debug.\n"
-                      "  module Console\n"
-                      "    def self.logger(verbose, configuration: nil)\n"
-                      "      level = :info\n"
-                      "      format = \"[{level}] {message}\"\n"
-                      "      handler = nil\n"
-                      "      if verbose\n"
-                      "        level = :debug\n"
-                      "      end\n"
-                      "      if configuration != nil\n"
-                      "        if configuration.level != nil\n"
-                      "          level = configuration.level\n"
-                      "        end\n"
-                      "        if configuration.format != nil\n"
-                      "          format = configuration.format\n"
-                      "        end\n"
-                      "        if configuration.handler != nil\n"
-                      "          handler = configuration.handler\n"
-                      "        end\n"
-                      "      end\n"
-                      "      log = Badger::Log.get(\"%s\")\n"
-                      "      log.propagate = false\n"
-                      "      log.level = level\n"
-                      "      if log.handler_count == 0\n"
-                      "        if handler == nil\n"
-                      "          handler = Badger::Log::Handler.console\n"
-                      "        end\n"
-                      "        handler.format = format\n"
-                      "        log.add_handler(handler)\n"
-                      "      end\n"
-                      "      return log\n"
-                      "    end\n"
-                      "  end\n"
-                      "end\n",
-                      words.namespace_constant, words.binary);
-    tb_project_words_release(&words);
-    return text;
-}
-
-static char *tb_project_console_test_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text =
-        tb_fmt_string(NULL,
-                      "require(\"lib/console\")\n"
-                      "\n"
-                      "module %s\n"
-                      "  class ConsoleTest < Badger::Test\n"
-                      "    def test_verbose_logs_at_debug\n"
-                      "      log = %s::Console.logger(true)\n"
-                      "      assert_equal(:debug, log.level)\n"
-                      "    end\n"
-                      "\n"
-                      "    def test_a_configuration_chooses_the_level\n"
-                      "      configuration = %s::Console::Configuration.new(level: :warning)\n"
-                      "      log = %s::Console.logger(true, configuration: configuration)\n"
-                      "      assert_equal(:warning, log.level)\n"
-                      "    end\n"
-                      "  end\n"
-                      "end\n",
-                      words.namespace_constant, words.namespace_constant, words.namespace_constant,
-                      words.namespace_constant);
     tb_project_words_release(&words);
     return text;
 }
@@ -1172,8 +1060,8 @@ static char *tb_project_readme(tb_project_plan *plan)
                          "- `main.rb`: the one entry point, `main(args)`. It wires the command\n"
                          "  line, the console log and the greeter.\n"
                          "- `lib/`: the public code, which other projects may require.\n"
-                         "  `lib/console.rb` is the console log. `lib/greeting.rb` is this\n"
-                         "  tool's own work; delete it when the tool does something else.\n"
+                         "  `lib/greeting.rb` is this tool's own work; delete it when the\n"
+                         "  tool does something else. `main.rb` logs with `Badger::Log`.\n"
                          "- `internal/`: code only this project may require. `internal/cli/`\n"
                          "  is the command line.\n"
                          "- `data/`: files the tool reads with `Badger::Data.read`, by "
@@ -1205,9 +1093,6 @@ static const tb_project_file tb_project_layout[] = {
     {"main.rb", false, tb_project_main_rb},
     {"internal/cli/app.rb", false, tb_project_app_rb},
     {"internal/cli/app_test.rb", false, tb_project_app_test_rb},
-    {"lib/console.rb", false, tb_project_console_rb},
-    {"lib/console/configuration.rb", false, tb_project_console_configuration_rb},
-    {"lib/console_test.rb", false, tb_project_console_test_rb},
     {"lib/greeting.rb", true, tb_project_greeting_rb},
     {"lib/greeting_test.rb", true, tb_project_greeting_test_rb},
 };

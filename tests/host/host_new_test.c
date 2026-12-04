@@ -286,8 +286,8 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/project.json"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/main.rb"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/internal/cli/app_test.rb"));
-    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/lib/console.rb"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/lib/greeting.rb"));
+    TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/lib/console.rb"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/.git"));
     TB_TEST_EXPECT_UINT(git_behavior.created_repositories, ==, 1);
     remove_tree(result.workspace);
@@ -489,9 +489,6 @@ TB_TEST(host_new, a_dry_run_shows_what_would_be_made)
                           "  main.rb\n"
                           "  internal/cli/app.rb\n"
                           "  internal/cli/app_test.rb\n"
-                          "  lib/console.rb\n"
-                          "  lib/console/configuration.rb\n"
-                          "  lib/console_test.rb\n"
                           "  lib/greeting.rb\n"
                           "  lib/greeting_test.rb\n"
                           "and run `git init`.\n");
@@ -516,9 +513,6 @@ TB_TEST(host_new, no_scaffold_leaves_the_examples_out)
                           "  main.rb\n"
                           "  internal/cli/app.rb\n"
                           "  internal/cli/app_test.rb\n"
-                          "  lib/console.rb\n"
-                          "  lib/console/configuration.rb\n"
-                          "  lib/console_test.rb\n"
                           "and run `git init`.\n");
     remove_tree(result.workspace);
 
@@ -526,7 +520,7 @@ TB_TEST(host_new, no_scaffold_leaves_the_examples_out)
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/main.rb"));
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/internal/cli/app.rb"));
-    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/lib/console.rb"));
+    TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/lib/console.rb"));
     TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/lib/greeting.rb"));
     TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/internal/punctuation.rb"));
     remove_tree(result.workspace);

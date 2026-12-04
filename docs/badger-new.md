@@ -274,9 +274,6 @@ Would create tool `Weather-Report` in ./Weather-Report:
   main.rb
   internal/cli/app.rb
   internal/cli/app_test.rb
-  lib/console.rb
-  lib/console/configuration.rb
-  lib/console_test.rb
   lib/greeting.rb
   lib/greeting_test.rb
 and run `git init`.
@@ -291,9 +288,6 @@ Would create tool `Weather-Report` in ./Weather-Report, without the examples (--
   main.rb
   internal/cli/app.rb
   internal/cli/app_test.rb
-  lib/console.rb
-  lib/console/configuration.rb
-  lib/console_test.rb
 and run `git init`.
 ```
 
@@ -317,7 +311,7 @@ and run `git init`.
 | `--vcs <git\|none>` | Version control | `git` when git is found; `none` when it isn't, or when the directory is already inside a repository | No: shown, editable |
 | `--yes` | Accept every default and don't ask | Off | |
 | `--dry-run` | Show what would be created, and create nothing | Off | |
-| `--no-scaffold` | Leave out the greeter (`lib/greeting.rb` and its test). `main.rb`, the command line in `internal/cli/` and the console log in `lib/console.rb` are always written | Off: the greeter is written | |
+| `--no-scaffold` | Leave out the greeter (`lib/greeting.rb` and its test). `main.rb` and the command line in `internal/cli/` are always written | Off: the greeter is written | |
 | `-C <dir>` | Run as if started in `<dir>` (global, as in go, git and cargo) | Current directory | |
 | `--quiet` / `--verbose` | Less or more output (global) | Normal | |
 | `--color <auto\|always\|never>` | Color (global; `NO_COLOR` is honored; [decision 0019](decisions/0019-console-color.md)) | `auto` | |
@@ -391,12 +385,8 @@ Weather-Report/
 ├── project.json         every key written, defaults included (decision 0002)
 ├── README.md            name, description, and how to run, test and ship it
 ├── .gitignore           badger's /.badger/ and /out/, OS and editor leftovers (section 9)
-├── main.rb              the entry point: the command line, the log and the greeter
+├── main.rb              the entry point: the command line, Badger::Log and the greeter
 ├── lib/                 public: what other projects may require
-│   ├── console.rb       WeatherReport::Console, the console log
-│   ├── console/
-│   │   └── configuration.rb  a caller's level, format and handler
-│   ├── console_test.rb
 │   ├── greeting.rb      the tool's own work (left out by --no-scaffold)
 │   └── greeting_test.rb
 └── internal/            private to this project
@@ -409,24 +399,30 @@ The project's namespace comes from its name: "Weather Report" is
 `WeatherReport`, and each class's constant follows its path. Every file is
 plain Ruby, formatted as `badger format --check` wants it.
 
-`main.rb` wires the pieces and is not tested. With `--no-scaffold` it greets
-by itself, `logger.info("Hello, #{name}!")`, and does not require the greeter.
+`main.rb` wires the pieces and is not tested. It logs with `Badger::Log`:
+debug (shown with `--verbose`), info, warning and error. With
+`--no-scaffold` it greets by itself, `"Hello, #{name}!"`, and does not
+require the greeter.
 
 ```ruby
 require("internal/cli/app")
-require("lib/console")
 require("lib/greeting")
 
 def main(args)
   app = WeatherReport::Internal::Cli::App.new
   values = app.run(args)
-  logger = WeatherReport::Console.logger(values[:verbose])
+  log = Badger::Log.get("Weather-Report")
+  if values[:verbose]
+    log.level = :debug
+  else
+    log.level = :info
+  end
   name = values[:name]
   text = WeatherReport::Greeting.greet(name)
-  logger.info(text)
-  if values[:verbose]
-    logger.debug("greeted #{name}")
-  end
+  log.debug("debug: greeting #{name}")
+  log.info(text)
+  log.warning("warning: greeting #{name}")
+  log.error("error: greeting #{name}")
 end
 ```
 
@@ -450,18 +446,6 @@ module WeatherReport
     end
   end
 end
-```
-
-`lib/console.rb` is the console log, on `Badger::Log`. `logger` takes an
-optional `configuration:`. With none, the handler is the console handler:
-debug, info and warning go to standard output, and error and above go to
-standard error. The level is info, or debug when `verbose` is true. A
-caller, such as a later shared library's host, passes a
-`Console::Configuration` and any field it sets replaces the default.
-
-```ruby
-configuration = WeatherReport::Console::Configuration.new(level: :warning)
-logger = WeatherReport::Console.logger(false, configuration: configuration)
 ```
 
 `lib/greeting.rb` is the tool's own work, small enough to delete:

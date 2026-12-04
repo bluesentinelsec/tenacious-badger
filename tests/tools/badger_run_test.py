@@ -133,7 +133,10 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-run-') as temporary:
         status, out, err = run(root, 'new', '--name', name, '--vcs', 'none', '--yes', *extra)
         expect(status == 0, f'making {name}: status {status}', out + err)
         status, out, err = run(root / name, 'run', '--args', 'Seattle')
-        expect(status == 0 and '[INFO] Hello, Seattle!' in out, f'{name} greets', out + err)
+        expect(status == 0 and f'[INFO] [{name}] Hello, Seattle!' in out
+               and f'[WARNING] [{name}] warning: greeting Seattle' in out
+               and f'[ERROR] [{name}] error: greeting Seattle' in err
+               and '[DEBUG]' not in out, f'{name} greets', out + err)
         status, out, err = run(root / name, 'run', '--args', '--version')
         expect(status == 0 and out == f'{name} 0.1.0\n', f'{name}\'s version', out + err)
         status, out, err = run(root / name, 'run')

@@ -418,13 +418,13 @@ TB_TEST(project_new, a_tool_is_written_and_loads_as_a_project)
     tb_project_plan *const plan = make_plan(workspace, registry);
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Prints today's forecast for a city");
-    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 11);
+    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 8);
     TB_TEST_REQUIRE_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
                          TB_PROJECT_WRITE_OK);
     TB_TEST_EXPECT_UINT(fake.creates, ==, 1);
     (void)tb_fmt_buffer(project_directory, sizeof(project_directory), "%s/Weather-Report",
                         workspace);
-    for (size_t index = 0; index < 11; index++)
+    for (size_t index = 0; index < 8; index++)
     {
         TB_TEST_CONTEXT("%s", names[index]);
         TB_TEST_EXPECT(exists(project_directory, names[index]));
@@ -489,19 +489,23 @@ TB_TEST(project_new, the_ruby_holds_the_description_escaped)
                           "console log and\n"
                           "# the greeter. It holds no rule of its own.\n"
                           "require(\"internal/cli/app\")\n"
-                          "require(\"lib/console\")\n"
                           "require(\"lib/greeting\")\n"
                           "\n"
                           "def main(args)\n"
                           "  app = WeatherReport::Internal::Cli::App.new\n"
                           "  values = app.run(args)\n"
-                          "  logger = WeatherReport::Console.logger(values[:verbose])\n"
+                          "  log = Badger::Log.get(\"Weather-Report\")\n"
+                          "  if values[:verbose]\n"
+                          "    log.level = :debug\n"
+                          "  else\n"
+                          "    log.level = :info\n"
+                          "  end\n"
                           "  name = values[:name]\n"
                           "  text = WeatherReport::Greeting.greet(name)\n"
-                          "  logger.info(text)\n"
-                          "  if values[:verbose]\n"
-                          "    logger.debug(\"greeted #{name}\")\n"
-                          "  end\n"
+                          "  log.debug(\"debug: greeting #{name}\")\n"
+                          "  log.info(text)\n"
+                          "  log.warning(\"warning: greeting #{name}\")\n"
+                          "  log.error(\"error: greeting #{name}\")\n"
                           "end\n");
     TB_TEST_EXPECT(tb_project_plan_file_text(plan, "project.json") == NULL);
     TB_TEST_EXPECT(tb_project_plan_file_text(plan, "nothing.rb") == NULL);
@@ -554,11 +558,11 @@ TB_TEST(project_new, the_ruby_is_as_the_formatter_writes_it)
 
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     TB_TEST_EXPECT(tb_project_plan_examples(plan));
-    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 11);
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 8);
     expect_formatted(plan);
     tb_project_plan_set_examples(plan, false);
     TB_TEST_EXPECT(!tb_project_plan_examples(plan));
-    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 9);
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 6);
     expect_formatted(plan);
     /* Without the greeter, main greets by itself. The command line does not. */
     const char *const app = tb_project_plan_file_text(plan, "internal/cli/app.rb");
