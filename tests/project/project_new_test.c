@@ -472,9 +472,9 @@ TB_TEST(project_new, the_ruby_holds_the_description_escaped)
     set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Say \"#{hi}\" \\ there");
     const char *const app = tb_project_plan_file_text(plan, "lib/cli/app.rb");
     TB_TEST_REQUIRE(app != NULL);
-    TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END,
-                               "description: \"Say \\\"\\#{hi}\\\" \\\\ there\"") !=
-                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(
+        tb_str_find(app, 0, TB_STR_END, "description: \"Say \\\"\\#{hi}\\\" \\\\ there\"") !=
+        TB_STR_NOT_FOUND);
     TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "module WeatherReport\n  module Cli\n") !=
                    TB_STR_NOT_FOUND);
     TB_TEST_EXPECT(tb_str_find(app, 0, TB_STR_END, "Badger::Cli.program(\"Weather-Report\"") !=

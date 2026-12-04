@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-test-') as temporary:
     root = Path(temporary)
 
     # What badger new writes passes, every test of it: the application's
-    # three, run through run_main, and the examples' two.
+    # four, run through run_main, and the examples' two.
     fresh = make_tool(root, 'Weather Report')
     status, out, err = run(fresh, 'test')
     expect(status == 0, f'the new project: status {status}', out + err)
@@ -51,10 +51,11 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-test-') as temporary:
                  'WeatherReport::Internal::PunctuationTest#test_exclaims',
                  'PASS  lib/cli/app_test.rb WeatherReport::Cli::AppTest#test_it_greets_a_name',
                  'PASS  lib/cli/app_test.rb WeatherReport::Cli::AppTest#test_it_says_its_version',
+                 'PASS  lib/cli/app_test.rb WeatherReport::Cli::AppTest#test_it_shouts_when_asked',
                  'PASS  lib/cli/app_test.rb '
                  'WeatherReport::Cli::AppTest#test_without_a_name_it_says_how_to_use_it',
                  'PASS  lib/greeting_test.rb WeatherReport::GreetingTest#test_greets_a_name',
-                 'ok    5 passed']:
+                 'ok    6 passed']:
         expect(line + '\n' in out, f'the new project reports: {line}', out + err)
     expect(err == '', 'the new project writes no error', err)
 
@@ -62,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-test-') as temporary:
     plain = make_tool(root, 'Plain', '--no-scaffold')
     status, out, err = run(plain, 'test')
     expect(status == 0, f'the plain project: status {status}', out + err)
-    expect(out.endswith('ok    3 passed\n'), 'the plain project runs three tests', out + err)
+    expect(out.endswith('ok    4 passed\n'), 'the plain project runs four tests', out + err)
 
     # A test that fails exits 1, and says where.
     greeting_test = fresh / 'lib' / 'greeting_test.rb'
@@ -74,18 +75,18 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-test-') as temporary:
     expect('FAIL  lib/greeting_test.rb WeatherReport::GreetingTest#test_greets_a_name\n'
            '    lib/greeting_test.rb:6: expected "Hello, Tacoma!", got "Hello, Seattle!"\n' in out,
            'the failure names its file and line', out + err)
-    expect(out.endswith('FAIL  4 passed, 1 failed, 0 errored\n'), 'the summary', out + err)
+    expect(out.endswith('FAIL  5 passed, 1 failed, 0 errored\n'), 'the summary', out + err)
 
     # --run selects by name: without the failing test, it passes.
     status, out, err = run(fresh, 'test', '--run', 'AppTest')
     expect(status == 0, f'--run AppTest: status {status}', out + err)
-    expect(out.endswith('ok    3 passed\n'), '--run runs three tests', out + err)
+    expect(out.endswith('ok    4 passed\n'), '--run runs four tests', out + err)
 
     # --json, from elsewhere with -C.
     status, out, err = run(root, '-C', str(fresh), 'test', '--json')
     expect(status == 1, f'--json: status {status}', out + err)
     report = json.loads(out)
-    expect(report['passed'] == 4 and report['failed'] == 1 and report['errored'] == 0,
+    expect(report['passed'] == 5 and report['failed'] == 1 and report['errored'] == 0,
            'the JSON counts', out)
     failed = [test for test in report['tests'] if test['status'] == 'fail']
     expect(len(failed) == 1 and failed[0]['location'] == 'lib/greeting_test.rb:6',
