@@ -350,7 +350,8 @@ typedef struct tb_host_options
     bool fixed_clock;
     /** A test's actions, one a frame once nothing fades, joined by commas:
      * up, down, left, right, accept, back, next, previous, tab_next,
-     * tab_previous, page_up, page_down, menu, or wait. NULL for none. */
+     * tab_previous, page_up, page_down, menu, or wait. During a scripted run
+     * the host takes its navigation only from the script. NULL for none. */
     const char *navigate;
     /** With developer.frame_count, save the last frame as this file: BMP
      * when its name ends in .bmp, PNG otherwise. NULL for none. */

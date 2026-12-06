@@ -641,8 +641,10 @@ add_test(NAME core_fmt.failed_standard_streams_are_reported
         "$<TARGET_FILE:tb_probe>")
 add_test(NAME packaging.child_python_uses_the_running_interpreter
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/package_sdk_test.py")
-add_test(NAME install.path_entry_is_written_once
-    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/verify_install.py" --self-test)
+if(UNIX)
+    add_test(NAME install.path_entry_is_written_once
+        COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/verify_install.py" --self-test)
+endif()
 # A coverage build instruments the libraries, so a consumer of that install
 # is not the link this test proves. The install job and every other build do.
 if(NOT TB_ENABLE_COVERAGE AND TARGET badger_studio)

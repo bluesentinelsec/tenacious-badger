@@ -265,6 +265,12 @@ static bool tb_host_on_event(void *user, const tb_window_event *event)
     tb_host *const host = user;
     const tb_window_event_type type = event->type;
 
+    /* A mouse move over the home screen can select a different card between
+     * two scripted actions. Keep live input out of navigation runs. */
+    if (host->options->navigate != NULL && tb_host_is_input(type))
+    {
+        return true;
+    }
     if (type == TB_WINDOW_EVENT_CLOSE_REQUESTED)
     {
         tb_host_close_requested(host);
@@ -1018,7 +1024,10 @@ static void tb_host_open_loop(tb_host *host)
                                               .event = tb_host_on_event,
                                               .context = host}});
     host->gamepads = tb_game_loop_gamepads(host->loop);
-    tb_host_input_attach(&host->input, host->loop, tb_host_shell_gui(host->shell));
+    if (host->options->navigate == NULL)
+    {
+        tb_host_input_attach(&host->input, host->loop, tb_host_shell_gui(host->shell));
+    }
 }
 
 static void tb_host_open_scenes(tb_host *host)
