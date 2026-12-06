@@ -194,9 +194,10 @@ make check-format
 
 The equivalent portable commands are `cmake --preset debug`,
 `cmake --build --preset debug`, and `ctest --preset debug`; substitute `release`,
-`sanitizer`, or `thread-sanitizer` for the other configurations. On Windows, run `build.bat test`,
-`build.bat release`, `build.bat install`, or `build.bat sanitizer` from an **x64 Native Tools Command
-Prompt** so Ninja can find MSVC and the sanitizer runtime.
+`sanitizer`, or `thread-sanitizer` for the other configurations. On Windows,
+`build.bat` initializes an x64 MSVC environment before running Ninja, so it can
+be launched from a regular prompt or a Visual Studio prompt targeting another
+architecture. Direct CMake commands still need an x64 Native Tools prompt.
 
 Windows builds also self-sign project executables and DLLs automatically, using
 a locally generated certificate. See [Windows signing controls](releasing.md#windows-self-signing)
