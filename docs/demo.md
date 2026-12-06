@@ -600,9 +600,9 @@ and the frame time stay crisp in both, as overlays.
 
 `--navigate=ACTIONS` gives the host actions, one a frame once nothing fades:
 `up`, `down`, `left`, `right`, `accept`, `back`, `next`, `previous`,
-`tab_next`, `tab_previous`, `menu`, and `wait`. It writes each scene's
-lifecycle, each screen and each phase (`--trace` writes them without a
-script).
+`tab_next`, `tab_previous`, `menu`, and `wait`. The script alone drives
+navigation during the run. The host writes each scene's lifecycle, each
+screen and each phase (`--trace` writes them without a script).
 
 `--frames` with `--capture` makes any demo a check in CI: the tests play the
 developer demos by name, as cards, on the null backend wherever there is a

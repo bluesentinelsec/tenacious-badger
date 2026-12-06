@@ -336,12 +336,9 @@ def self_test():
         bash_home.mkdir()
         environment = {**os.environ, 'HOME': str(bash_home), 'SHELL': '/bin/bash', 'PATH': '/usr/bin:/bin'}
         run([shell, str(script), bin_dir], env=environment)
-        # `bash` on Windows is the WSL launcher, and it fails when no
-        # distribution is installed. The file checks above cover that host.
-        if platform.system() != 'Windows':
-            completed = run([shell, '-lc', 'printf %s "$PATH"'], env=environment, capture_output=True)
-            require(bin_dir in completed.stdout.split(':'),
-                    f'login shell PATH is {completed.stdout!r}')
+        completed = run([shell, '-lc', 'printf %s "$PATH"'], env=environment, capture_output=True)
+        require(bin_dir in completed.stdout.split(':'),
+                f'login shell PATH is {completed.stdout!r}')
         run([shell, str(script), bin_dir], env=environment)
         require((bash_home / '.profile').read_text().count(MARKER) == 1,
                 'bash profile recorded the PATH snippet more than once')
