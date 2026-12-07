@@ -82,7 +82,9 @@ static tb_rhi_result replace_device(tb_rhi_device *device, bool recover, tb_rhi_
 {
     TB_ASSERT(device != NULL);
     const tb_rhi_backend_table *const table = device->table;
-    if (table->device_replacement == NULL)
+    if (table->device_replacement == NULL ||
+        (!recover && ((device->info.features & TB_RHI_FEATURE_DEVICE_RECREATE) == 0 ||
+                      table->device_copy == NULL)))
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
                            "%s does not support same-adapter device recreation",
@@ -147,9 +149,11 @@ static tb_rhi_result replace_device(tb_rhi_device *device, bool recover, tb_rhi_
             }
         }
     }
-    if (tb_array_length(copies) > 0)
+    if (!recover)
     {
-        result = table->device_copy(fresh, tb_array_data(copies), tb_array_length(copies), error);
+        result = table->device_copy(device->state, fresh, tb_array_data(copies),
+                                    tb_array_length(copies), error);
+        device->lost = result == TB_RHI_DEVICE_LOST;
     }
 finish:
     discard = fresh;

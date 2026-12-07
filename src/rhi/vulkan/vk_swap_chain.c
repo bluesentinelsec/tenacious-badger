@@ -6,6 +6,7 @@
  * RHI seeing it, and the window's surface may be of any format. */
 #include "vk_platform.h"
 
+#include "badger/array.h"
 #include "badger/assert.h"
 #include "badger/memory.h"
 #include "badger/window.h"
@@ -19,8 +20,9 @@
 /* What a surface's current extent is when the window decides it: Wayland's. */
 #define TB_VK_EXTENT_UNDEFINED 0xFFFFFFFFu
 
-typedef struct vk_chain
+struct vk_chain
 {
+    vk_chain *next;
     vk_device *device;
     struct tb_window *window;
     VkSurfaceKHR surface;
@@ -39,7 +41,7 @@ typedef struct vk_chain
     uint32_t frame;
     tb_rhi_swap_chain_images targets; /* The RHI's: vk_texture. */
     uint32_t current;
-} vk_chain;
+};
 
 /* The present mode of a vsync setting: FIFO with it; without it, the mode
  * that shows each frame soonest that the surface has, tearing first. */
@@ -266,12 +268,10 @@ static tb_rhi_result tb_vk_make_targets(vk_device *device, tb_rhi_swap_chain_ima
     return TB_RHI_OK;
 }
 
-static void tb_vk_chain_free(vk_chain *chain)
+/* Release a chain whose queue has already finished using its images. */
+static void tb_vk_chain_release(vk_chain *chain)
 {
     vk_device *const device = chain->device;
-    tb_mutex_lock(&device->queue_lock);
-    (void)device->api.vkQueueWaitIdle(device->queue);
-    tb_mutex_unlock(&device->queue_lock);
     tb_vk_release_targets(device, &chain->targets);
     for (uint32_t i = 0; i < TB_VK_FRAMES; i++)
     {
@@ -395,19 +395,142 @@ tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
      */
     if (made != TB_RHI_OK)
     {
-        tb_vk_chain_free(chain);
+        tb_vk_chain_release(chain);
         return made;
     }
     /* coverage-on */
     *images = chain->targets;
     *object = chain;
+    chain->next = device->chains;
+    device->chains = chain;
     return TB_RHI_OK;
 }
 
 void tb_vk_swap_chain_destroy(void *state, void *object)
 {
-    (void)state;
-    tb_vk_chain_free(object);
+    vk_device *const device = state;
+    vk_chain *const chain = object;
+    vk_chain **link = &device->chains;
+    while (*link != chain)
+    {
+        TB_ASSERT(*link != NULL);
+        link = &(*link)->next;
+    }
+    *link = chain->next;
+    tb_mutex_lock(&device->queue_lock);
+    (void)device->api.vkQueueWaitIdle(device->queue);
+    tb_mutex_unlock(&device->queue_lock);
+    tb_vk_chain_release(chain);
+}
+
+typedef struct vk_chain_replacement
+{
+    vk_chain *source;
+    vk_chain *destination;
+} vk_chain_replacement;
+
+/* Keep the chain pointer and the wrappers that the RHI's image handles name.
+ * The surface belongs to the shared instance. The first present opens a
+ * native swap chain after the old device has released its claim on the window. */
+static void tb_vk_adopt_chain(vk_chain *chain, vk_chain *staged)
+{
+    const tb_rhi_swap_chain_images fresh_targets = staged->targets;
+    for (uint32_t i = 0; i < chain->targets.count; i++)
+    {
+        vk_texture *const source = chain->targets.objects[i];
+        vk_texture *const destination = fresh_targets.objects[i];
+        const vk_texture previous = *source;
+        *source = *destination;
+        *destination = previous;
+    }
+    staged->targets = chain->targets;
+    staged->surface = chain->surface;
+    staged->next = chain->next;
+    staged->stale = true;
+    const vk_chain previous = *chain;
+    *chain = *staged;
+    *staged = previous;
+    staged->surface = VK_NULL_HANDLE;
+    staged->targets = fresh_targets;
+}
+
+tb_rhi_result tb_vk_device_copy(void *source, void *destination, const tb_rhi_device_copy *copies,
+                                size_t count, tb_rhi_error *error)
+{
+    vk_device *const old = source;
+    vk_device *const fresh = destination;
+    if (old->chains == NULL)
+    {
+        return tb_vk_copy_resources(old, fresh, copies, count, error);
+    }
+    tb_array *const pending = TB_ARRAY_CREATE(NULL, vk_chain_replacement);
+    tb_array *const all = TB_ARRAY_CREATE(NULL, tb_rhi_device_copy);
+    tb_array_append(all, copies, count);
+    tb_rhi_result result = TB_RHI_OK;
+    for (vk_chain *chain = old->chains; chain != NULL; chain = chain->next)
+    {
+        vk_chain *const staged = TB_NEW(vk_chain);
+        const vk_chain_replacement replacement = {chain, staged};
+        (void)tb_array_push(pending, &replacement);
+        staged->device = fresh;
+        staged->window = chain->window;
+        staged->format = chain->format;
+        staged->vsync = chain->vsync;
+        staged->current = chain->current;
+        staged->targets = (tb_rhi_swap_chain_images){.count = chain->targets.count,
+                                                     .format = chain->targets.format,
+                                                     .width = chain->targets.width,
+                                                     .height = chain->targets.height};
+        result = tb_vk_chain_frames(staged, error);
+        if (result == TB_RHI_OK)
+        {
+            result = tb_vk_make_targets(fresh, &staged->targets, error);
+        }
+        if (result != TB_RHI_OK)
+        {
+            if (result == TB_RHI_DEVICE_LOST)
+            {
+                result = tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR,
+                                     "The replacement Vulkan device was lost");
+            }
+            goto done;
+        }
+        for (uint32_t i = 0; i < staged->targets.count; i++)
+        {
+            const tb_rhi_device_copy copy = {chain->targets.objects[i], staged->targets.objects[i],
+                                             0};
+            (void)tb_array_push(all, &copy);
+        }
+    }
+    result = tb_vk_copy_resources(old, fresh, tb_array_data(all), tb_array_length(all), error);
+    if (result != TB_RHI_OK)
+    {
+        goto done;
+    }
+    /* Present submissions are independent of the RHI timeline and there
+     * may be no initialized targets to copy. */
+    const VkResult idle = old->api.vkQueueWaitIdle(old->queue);
+    if (idle != VK_SUCCESS)
+    {
+        result = tb_vk_fail(error, idle, "wait for the old Vulkan swap chains");
+        goto done;
+    }
+    for (size_t i = 0; i < tb_array_length(pending); i++)
+    {
+        const vk_chain_replacement *const pair = TB_ARRAY_AT(pending, vk_chain_replacement, i);
+        tb_vk_adopt_chain(pair->source, pair->destination);
+    }
+    fresh->chains = old->chains;
+    old->chains = NULL;
+done:
+    for (size_t i = 0; i < tb_array_length(pending); i++)
+    {
+        const vk_chain_replacement *const pair = TB_ARRAY_AT(pending, vk_chain_replacement, i);
+        tb_vk_chain_release(pair->destination);
+    }
+    tb_array_destroy(all);
+    tb_array_destroy(pending);
+    return result;
 }
 
 uint32_t tb_vk_swap_chain_current(void *state, void *object)
@@ -489,7 +612,13 @@ tb_rhi_result tb_vk_swap_chain_present(void *state, void *object)
         tb_mutex_lock(&device->queue_lock);
         (void)device->api.vkQueueWaitIdle(device->queue);
         tb_mutex_unlock(&device->queue_lock);
-        if (tb_vk_chain_make(chain, NULL) != TB_RHI_OK || chain->stale)
+        const bool needs_swapchain = chain->swapchain == VK_NULL_HANDLE;
+        const tb_rhi_result made = tb_vk_chain_make(chain, NULL);
+        if (needs_swapchain && made != TB_RHI_OK)
+        {
+            return made;
+        }
+        if (made != TB_RHI_OK || chain->stale)
         {
             /* Nothing to show to yet: the frame is dropped, as a hidden window's is. */
             chain->current = (chain->current + 1) % chain->targets.count;

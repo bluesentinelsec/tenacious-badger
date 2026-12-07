@@ -61,6 +61,7 @@ typedef struct vk_memory
 
 typedef struct vk_list vk_list;
 typedef struct vk_texture vk_texture;
+typedef struct vk_chain vk_chain;
 
 typedef struct vk_device
 {
@@ -89,6 +90,7 @@ typedef struct vk_device
     VkSemaphore timeline; /* Signalled with each submission's number. */
     uint64_t first_value; /* The timeline's, where the device it replaces left off. */
     bool lost;
+    vk_chain *chains; /* Presentation thread's live swap chains. */
 
     VkDescriptorSetLayout heap_layout;
     VkDescriptorSetLayout constant_layout;
@@ -131,7 +133,7 @@ struct vk_texture
     vk_allocation memory;
     VkFormat format;
     VkFormat storage_format;
-    VkFlags aspect; /* Of its views: depth alone for a depth-stencil format. */
+    VkFlags aspect; /* All aspects of the image. */
     tb_rhi_texture_desc desc;
     VkImageView sampled;
     VkImageView storage[TB_RHI_MAX_MIPS];
@@ -221,6 +223,13 @@ tb_rhi_result tb_vk_compute_pipeline_create(void *state, const tb_rhi_compute_pi
                                             void *shader, const tb_rhi_shader_desc *shader_desc,
                                             void **object, tb_rhi_error *error);
 void tb_vk_pipeline_destroy(void *state, void *object);
+
+/* Transfer initialized buffers and images through mapped host memory. */
+tb_rhi_result tb_vk_copy_resources(vk_device *old, vk_device *fresh,
+                                   const tb_rhi_device_copy *copies, size_t count,
+                                   tb_rhi_error *error);
+tb_rhi_result tb_vk_device_copy(void *old, void *fresh, const tb_rhi_device_copy *copies,
+                                size_t count, tb_rhi_error *error);
 
 tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
                                       const tb_rhi_swap_chain_desc *desc, void **chain,

@@ -30,7 +30,8 @@ def main():
         runs += [('card', badger, 'vulkan'),
                  ('paused', badger, 'switch-renderer-on-pause=opengl', 'vulkan'),
                  ('paused', badger, 'switch-renderer-on-pause=vulkan', 'opengl'),
-                 ('paused', badger, 'lose-device-on-pause', 'vulkan')]
+                 ('paused', badger, 'lose-device-on-pause', 'vulkan'),
+                 ('paused', badger, 'recreate-renderer-on-pause', 'vulkan')]
     for args in runs:
         subprocess.run([sys.executable, test, *args], env=env, check=True)
     return 0

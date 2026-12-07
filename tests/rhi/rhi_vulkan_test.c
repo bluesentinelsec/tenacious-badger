@@ -235,8 +235,7 @@ TB_TEST(rhi_vulkan, a_cleared_target_reads_back)
     close_vulkan(&opened);
 }
 
-/* Bytes go to the GPU's memory and come back through two copies; a list
- * discarded unsubmitted does nothing. */
+/* Copies preserve bytes through GPU memory and across device recreation. */
 TB_TEST(rhi_vulkan, buffers_copy_through_the_gpu)
 {
     gpu opened = {0};
@@ -280,16 +279,64 @@ TB_TEST(rhi_vulkan, buffers_copy_through_the_gpu)
                                                .after = TB_RHI_STATE_COPY_SOURCE});
     tb_rhi_cmd_copy_buffer(list, readback, 0, middle, 0, sizeof(written));
     submit_and_wait(opened.device, list);
+    const size_t half = sizeof(written) / 2;
+    uint32_t second[32] = {0};
+    memset(second, 0xAB, sizeof(second));
+    tb_rhi_buffer_write(opened.device, upload, half, second, sizeof(second));
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const tb_rhi_result recreated = tb_rhi_device_recreate(opened.device, &error);
+    TB_TEST_CONTEXT("%s", error.message);
+    TB_TEST_REQUIRE_UINT(recreated, ==, TB_RHI_OK);
     tb_rhi_buffer_read(opened.device, readback, 0, read, sizeof(read));
-    TB_TEST_EXPECT(memcmp(read, written, sizeof(read)) == 0);
+    TB_TEST_EXPECT_BYTES(read, written, sizeof(read));
+    tb_rhi_command_list *const copied = tb_rhi_command_list_begin(opened.device);
+    tb_rhi_cmd_copy_buffer(copied, readback, 0, upload, half, half);
+    tb_rhi_cmd_copy_buffer(copied, readback, half, middle, 0, half);
+    submit_and_wait(opened.device, copied);
+    tb_rhi_buffer_read(opened.device, readback, 0, read, sizeof(read));
+    TB_TEST_EXPECT_BYTES(read, second, half);
+    TB_TEST_EXPECT_BYTES(read + 32, written, half);
     tb_rhi_buffer_destroy(opened.device, upload);
     tb_rhi_buffer_destroy(opened.device, middle);
     tb_rhi_buffer_destroy(opened.device, readback);
     close_vulkan(&opened);
 }
 
-/* Texels uploaded to a texture's second level of its second layer come back. */
-TB_TEST(rhi_vulkan, a_texture_level_uploads_and_reads_back)
+/* A multisampled image with contents cannot use Vulkan's buffer-image copy.
+ * A refusal leaves the same device usable and recreation can be retried. */
+TB_TEST(rhi_vulkan, recreation_with_a_multisampled_image_can_be_retried)
+{
+    gpu opened = {0};
+    tb_rhi_texture texture = {0};
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    open_vulkan(&opened);
+    const tb_rhi_texture_desc desc = {.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                                      .width = 8,
+                                      .height = 8,
+                                      .samples = 4,
+                                      .usage = TB_RHI_TEXTURE_RENDER_TARGET};
+    TB_TEST_REQUIRE_UINT(tb_rhi_texture_create(opened.device, &desc, &texture, NULL), ==,
+                         TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_recreate(opened.device, &error), ==, TB_RHI_OK);
+    tb_rhi_command_list *const clear = tb_rhi_command_list_begin(opened.device);
+    const tb_rhi_pass pass = {
+        .color_count = 1,
+        .colors = {{.texture = texture, .load = TB_RHI_LOAD_CLEAR, .clear = {1, 0, 0, 1}}}};
+    tb_rhi_cmd_begin_pass(clear, &pass);
+    tb_rhi_cmd_end_pass(clear);
+    submit_and_wait(opened.device, clear);
+    const uint64_t submission = tb_rhi_completed(opened.device);
+    TB_TEST_EXPECT_UINT(tb_rhi_device_recreate(opened.device, &error), ==, TB_RHI_UNAVAILABLE);
+    TB_TEST_EXPECT_STRING(error.message, ==, "Vulkan cannot recreate a live multisampled texture");
+    TB_TEST_EXPECT_UINT(tb_rhi_wait_idle(opened.device), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(tb_rhi_completed(opened.device), ==, submission);
+    tb_rhi_texture_destroy(opened.device, texture);
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_recreate(opened.device, &error), ==, TB_RHI_OK);
+    close_vulkan(&opened);
+}
+
+/* Texels in the second mip and array layer survive replacing the device. */
+TB_TEST(rhi_vulkan, recreation_preserves_texture_levels_and_layers)
 {
     gpu opened = {0};
     tb_rhi_buffer staging = {0};
@@ -328,14 +375,23 @@ TB_TEST(rhi_vulkan, a_texture_level_uploads_and_reads_back)
     tb_rhi_cmd_copy_buffer_to_texture(
         list, &(tb_rhi_texture_copy){
                   .buffer = staging, .row_pitch = PITCH, .texture = texture, .mip = 1, .layer = 1});
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
+    submit_and_wait(opened.device, list);
+    const uint64_t completed = tb_rhi_completed(opened.device);
+    const uint32_t index = tb_rhi_texture_index(opened.device, texture);
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const tb_rhi_result recreated = tb_rhi_device_recreate(opened.device, &error);
+    TB_TEST_CONTEXT("%s", error.message);
+    TB_TEST_REQUIRE_UINT(recreated, ==, TB_RHI_OK);
+    TB_TEST_EXPECT((opened.info.features & TB_RHI_FEATURE_DEVICE_RECREATE) != 0);
+    TB_TEST_EXPECT_UINT(tb_rhi_completed(opened.device), ==, completed);
+    TB_TEST_EXPECT_UINT(tb_rhi_texture_index(opened.device, texture), ==, index);
+    tb_rhi_command_list *const download = tb_rhi_command_list_begin(opened.device);
     tb_rhi_cmd_copy_texture_to_buffer(
-        list,
+        download,
         &(tb_rhi_texture_copy){
             .buffer = readback, .row_pitch = PITCH, .texture = texture, .mip = 1, .layer = 1});
-    submit_and_wait(opened.device, list);
+    submit_and_wait(opened.device, download);
+    TB_TEST_EXPECT_UINT(tb_rhi_completed(opened.device), ==, completed + 1);
     tb_rhi_buffer_read(opened.device, readback, 0, read, sizeof(read));
     for (size_t row = 0; row < 4; row++)
     {
@@ -978,12 +1034,15 @@ TB_TEST(rhi_vulkan, textures_of_every_shape_are_made)
         .texture = depth, .load = TB_RHI_LOAD_CLEAR, .clear = 0.5f, .stencil_clear = 3};
     tb_rhi_cmd_begin_pass(list, &pass);
     tb_rhi_cmd_end_pass(list);
+    submit_and_wait(opened.device, list);
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_recreate(opened.device, NULL), ==, TB_RHI_OK);
     pass.colors[0].load = TB_RHI_LOAD_KEEP;
     pass.depth.load = TB_RHI_LOAD_KEEP;
     pass.depth.read_only = true;
-    tb_rhi_cmd_begin_pass(list, &pass);
-    tb_rhi_cmd_end_pass(list);
-    submit_and_wait(opened.device, list);
+    tb_rhi_command_list *const loaded = tb_rhi_command_list_begin(opened.device);
+    tb_rhi_cmd_begin_pass(loaded, &pass);
+    tb_rhi_cmd_end_pass(loaded);
+    submit_and_wait(opened.device, loaded);
     free_target(opened.device, &drawn);
     tb_rhi_texture_destroy(opened.device, depth);
     tb_rhi_sampler_destroy(opened.device, samplers[0]);
@@ -1336,6 +1395,15 @@ static bool present_on(tb_window_system *system)
             {
             }
             const tb_rhi_texture image = tb_rhi_swap_chain_current(chain);
+            if (frame == 1 && (round == 0 || round == 2))
+            {
+                const tb_rhi_result recreated = tb_rhi_device_recreate(device, &error);
+                TB_TEST_CONTEXT("%s", error.message);
+                TB_TEST_REQUIRE_UINT(recreated, ==, TB_RHI_OK);
+                const tb_rhi_texture current = tb_rhi_swap_chain_current(chain);
+                TB_TEST_EXPECT_UINT(current.index, ==, image.index);
+                TB_TEST_EXPECT_UINT(current.generation, ==, image.generation);
+            }
             tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
             tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
                                                        .before = TB_RHI_STATE_PRESENT,

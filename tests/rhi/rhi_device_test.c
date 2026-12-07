@@ -171,10 +171,11 @@ TB_TEST(rhi_device, pipelines_retain_their_inputs_after_shader_slot_reuse)
     tb_rhi_device_destroy(device);
 }
 
-static tb_rhi_result fail_copy(void *state, const tb_rhi_device_copy *copies, size_t count,
-                               tb_rhi_error *error)
+static tb_rhi_result fail_copy(void *old, void *fresh, const tb_rhi_device_copy *copies,
+                               size_t count, tb_rhi_error *error)
 {
-    (void)state;
+    (void)old;
+    (void)fresh;
     (void)copies;
     (void)count;
     return tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "injected copy failure");
@@ -204,6 +205,8 @@ TB_TEST(rhi_device, an_unsuccessful_recreation_keeps_the_old_objects_and_can_be_
     table.device_replacement = NULL;
     TB_TEST_EXPECT_UINT(tb_rhi_device_recreate(device, &error), ==, TB_RHI_UNAVAILABLE);
     table.device_replacement = tb_rhi_null_backend.device_replacement;
+    table.device_copy = NULL;
+    TB_TEST_EXPECT_UINT(tb_rhi_device_recreate(device, &error), ==, TB_RHI_UNAVAILABLE);
     table.device_copy = fail_copy;
     TB_TEST_EXPECT_UINT(tb_rhi_device_recreate(device, &error), ==, TB_RHI_SYSTEM_ERROR);
     TB_TEST_EXPECT_STRING(error.message, ==, "injected copy failure");

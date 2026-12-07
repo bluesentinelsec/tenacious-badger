@@ -49,6 +49,7 @@ if(tb_rhi_platform MATCHES "^(win32|linux)$")
         "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_commands.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_device.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_memory.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_recreate.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_resources.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_swap_chain.c")
 endif()

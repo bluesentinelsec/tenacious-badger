@@ -763,7 +763,8 @@ TB_API void tb_rhi_device_destroy(tb_rhi_device *device);
  * @param device A healthy device with no open command lists.
  * @param error Optional reason for failure.
  * @return #TB_RHI_OK after replacing its queue and resources, #TB_RHI_UNAVAILABLE
- * if unsupported, or an error. The original objects remain usable if rebuilding fails.
+ * if the backend or a live resource cannot be recreated, or an error.
+ * The original objects remain usable if rebuilding fails and the old device stays healthy.
  * Resource handles, indices, contents, swap chains and submission numbers survive.
  * The old GPU must be available to copy its contents.
  * @par Threading
