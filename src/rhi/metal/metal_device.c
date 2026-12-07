@@ -150,10 +150,16 @@ static tb_rhi_result metal_replacement(void *original, const tb_rhi_device_info 
     return TB_RHI_OK;
 }
 
-static tb_rhi_result metal_device_copy(void *state, const tb_rhi_device_copy *copies, size_t count,
+static tb_rhi_result metal_device_copy(void *source, void *destination,
+                                       const tb_rhi_device_copy *copies, size_t count,
                                        tb_rhi_error *error)
 {
-    tb_metal_device *const d = state;
+    (void)source;
+    if (count == 0)
+    {
+        return TB_RHI_OK;
+    }
+    tb_metal_device *const d = destination;
     void *const pool = d->pool_push();
     void *const commands = tb_metal_get(d, d->queue, "commandBuffer");
     void *const encoder = tb_metal_get(d, commands, "blitCommandEncoder");

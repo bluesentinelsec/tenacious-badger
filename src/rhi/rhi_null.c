@@ -63,10 +63,11 @@ static tb_rhi_result null_replacement(void *original, const tb_rhi_device_info *
     return TB_RHI_OK;
 }
 
-static tb_rhi_result null_device_copy(void *state, const tb_rhi_device_copy *copies, size_t count,
-                                      tb_rhi_error *error)
+static tb_rhi_result null_device_copy(void *old, void *fresh, const tb_rhi_device_copy *copies,
+                                      size_t count, tb_rhi_error *error)
 {
-    (void)state;
+    (void)old;
+    (void)fresh;
     (void)error;
     for (size_t i = 0; i < count; i++)
     {

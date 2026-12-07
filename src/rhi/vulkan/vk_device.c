@@ -220,10 +220,10 @@ static VkBool32 TB_VK_CALL tb_vk_message(VkFlags severity, VkFlags types,
                                          void *user)
 {
     (void)types;
-    const vk_device *const device = user;
-    if (device->log != NULL && data != NULL && data->pMessage != NULL)
+    struct tb_log *const log = user;
+    if (log != NULL && data != NULL && data->pMessage != NULL)
     {
-        (void)tb_log_log(device->log, tb_vk_level(severity), "vulkan: %s", data->pMessage);
+        (void)tb_log_log(log, tb_vk_level(severity), "vulkan: %s", data->pMessage);
     }
     return VK_FALSE;
 }
@@ -315,7 +315,7 @@ static tb_rhi_result tb_vk_create_instance(vk_device *device, bool validation, t
                                 VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
                                 VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
         messenger.pfnUserCallback = tb_vk_message;
-        messenger.pUserData = device;
+        messenger.pUserData = device->log;
         (void)device->api.vkCreateDebugUtilsMessengerEXT(device->instance, &messenger, NULL,
                                                          &device->messenger);
     }
@@ -807,8 +807,8 @@ static void tb_vk_describe(const vk_device *device, tb_rhi_device_info *info)
             info->video_memory += heap->size;
         }
     }
-    info->features =
-        TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES | TB_RHI_FEATURE_DEVICE_RECOVERY;
+    info->features = TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES |
+                     TB_RHI_FEATURE_DEVICE_RECOVERY | TB_RHI_FEATURE_DEVICE_RECREATE;
     /* The shader model whose descriptor heaps the bindless arrays stand for. */
     info->shader_model = 66;
     info->max_texture_size = properties->limits.maxImageDimension2D;
@@ -934,27 +934,29 @@ static tb_rhi_result tb_vk_device_create(struct tb_window *window,
     return TB_RHI_OK;
 }
 
-/* A device made again on the adapter of one that was lost, sharing its
+/* A device made again on the same adapter, sharing its
  * loader and instance, its timeline going on from the submission that was
  * last; its objects are made again by the RHI. */
 static tb_rhi_result tb_vk_device_replacement(void *old, const tb_rhi_device_info *info,
                                               uint64_t submission, void **replacement,
                                               tb_rhi_error *error)
 {
-    const vk_device *const lost = old;
+    const vk_device *const previous = old;
     vk_device *const device = tb_calloc(1, sizeof(*device));
     tb_vk_candidate *const chosen = tb_calloc(1, sizeof(*chosen));
-    device->log = lost->log;
-    device->library = lost->library;
-    device->get_instance_proc = lost->get_instance_proc;
-    device->api = lost->api;
-    device->instance = lost->instance;
-    device->instance_users = lost->instance_users;
+    device->log = previous->log;
+    device->library = previous->library;
+    device->get_instance_proc = previous->get_instance_proc;
+    device->api = previous->api;
+    device->instance = previous->instance;
+    device->instance_users = previous->instance_users;
     (*device->instance_users)++;
-    device->debug_utils = lost->debug_utils;
-    device->surfaces = lost->surfaces;
+    device->messenger = previous->messenger;
+    device->debug_utils = previous->debug_utils;
+    device->surfaces = previous->surfaces;
     device->first_value = submission;
-    tb_vk_query(device, lost->physical, VK_NULL_HANDLE, chosen);
+    tb_vk_query(device, previous->physical, VK_NULL_HANDLE, chosen);
+    chosen->family = previous->family;
     tb_rhi_device_info described = *info;
     const tb_rhi_result made = tb_vk_finish(device, chosen, &described, error);
     tb_free(chosen);
@@ -1243,6 +1245,7 @@ const tb_rhi_backend_table tb_rhi_vulkan_backend = {
     .device_create = tb_vk_device_create,
     .device_destroy = tb_vk_device_destroy,
     .device_replacement = tb_vk_device_replacement,
+    .device_copy = tb_vk_device_copy,
     .buffer_create = tb_vk_buffer_create,
     .buffer_destroy = tb_vk_buffer_destroy,
     .buffer_write = tb_vk_buffer_write,

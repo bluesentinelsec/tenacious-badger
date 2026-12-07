@@ -3,8 +3,8 @@
     python windows_gl_play_test.py <badger>
 
 The textured card on OpenGL and Vulkan, then a demo paused on each backend
-while the device switches to another and back, and a Vulkan device lost and
-recovered (metal_play_test.py).
+while the device switches to another and back. Also checks Vulkan healthy
+device recreation and device-loss recovery (metal_play_test.py).
 """
 import os
 from pathlib import Path
@@ -21,7 +21,8 @@ for arguments in [('card', badger, 'opengl'),
                   ('card', badger, 'vulkan'),
                   ('paused', badger, 'switch-renderer-on-pause=d3d11', 'vulkan'),
                   ('paused', badger, 'switch-renderer-on-pause=vulkan', 'd3d11'),
-                  ('paused', badger, 'lose-device-on-pause', 'vulkan')]:
+                  ('paused', badger, 'lose-device-on-pause', 'vulkan'),
+                  ('paused', badger, 'recreate-renderer-on-pause', 'vulkan')]:
     result = subprocess.run([sys.executable, test, *arguments, *adapter])
     if result.returncode:
         sys.exit(result.returncode)

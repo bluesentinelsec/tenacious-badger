@@ -112,13 +112,14 @@ typedef struct tb_rhi_backend_table
     tb_rhi_result (*device_create)(struct tb_window *window, const tb_rhi_device_options *options,
                                    void **state, tb_rhi_device_info *info, tb_rhi_error *error);
     void (*device_destroy)(void *state);
-    /* Optional pair: open an independent state compatible with the old swap
-     * chains and fence timeline, then finish copying before returning. */
+    /* Open an independent state with the old fence timeline. For healthy
+     * recreation, the optional copy operation transfers contents and adopts
+     * swap chains only after all fallible preparations succeed. */
     tb_rhi_result (*device_replacement)(void *old, const tb_rhi_device_info *info,
                                         uint64_t submission, void **replacement,
                                         tb_rhi_error *error);
-    tb_rhi_result (*device_copy)(void *state, const tb_rhi_device_copy *copies, size_t count,
-                                 tb_rhi_error *error);
+    tb_rhi_result (*device_copy)(void *source, void *destination, const tb_rhi_device_copy *copies,
+                                 size_t count, tb_rhi_error *error);
 
     tb_rhi_result (*buffer_create)(void *state, const tb_rhi_buffer_desc *desc,
                                    tb_rhi_indices indices, void **object, tb_rhi_error *error);

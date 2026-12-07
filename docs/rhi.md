@@ -506,17 +506,23 @@ instance, whose timeline goes on from the last submission; the RHI makes
 every object again on it under the same handles and heap indices, and the
 renderer restores their contents from its CPU copies, as on Metal. badger's
 `--lose-device-on-pause` checks it in CI on lavapipe on Windows and Linux.
-Recreating a healthy Vulkan device with its contents copied is not offered.
 
 ### Recreating a healthy device
 
-Metal and the null backend advertise `TB_RHI_FEATURE_DEVICE_RECREATE`.
+Vulkan, Metal and the null backend advertise `TB_RHI_FEATURE_DEVICE_RECREATE`.
 Call `tb_rhi_device_recreate()` on the presentation thread between frames,
 with exclusive access to the device and all command lists submitted or
 discarded. The call waits for the GPU, creates a queue and resource tables
 on the same adapter, rebuilds pipelines from their retained shaders, and
 copies live buffers and textures. Swap chains keep their windows and images.
 Existing handles, heap indices, and submission numbers stay valid.
+
+Vulkan copies buffers and every level, layer and aspect of single-sample
+textures through host staging. It preserves the window surfaces and the
+swap-chain target handles, and opens the new native swap chain on the next
+present. Recreating a device with an initialized multisampled texture
+returns `TB_RHI_UNAVAILABLE`. The paused recreation play test checks the
+frame before and after on Vulkan on both Windows and Linux.
 
 Rebuilding temporarily needs enough memory for both sets of resources.
 If allocation or copying fails, the caller can resume on the original

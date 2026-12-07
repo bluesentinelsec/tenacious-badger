@@ -27,7 +27,8 @@ gaps) or **not started**. Gaps link their issues.
 | --- | --- | --- |
 | RHI backends | Partial | D3D12, D3D11, Vulkan and OpenGL on Windows; Vulkan and OpenGL on Linux; Metal and OpenGL on macOS. The software backend is not started. See [rhi](rhi.md). |
 | Switching backends while running | Done | Handles stay valid across a switch. `tb_renderer_check_device()` proves a switch, a recreate, a stage or a recovery keeps the frame. |
-| Recovering a lost device | Partial | Metal and Vulkan. Vulkan gaps: #437, #438, #439. |
+| Recovering a lost device | Partial | Metal and Vulkan restore their resources from retained CPU data. |
+| Recreating a healthy device | Partial | Metal, null, and Vulkan. Vulkan preserves buffers, single-sample textures and swap chains. Multisampled contents remain open in #438. |
 | Shaders written once in HLSL | Done | Our compiler writes HLSL, SPIR-V, GLSL and MSL. See [shaders](shaders.md). |
 | Render graph | Partial | See its "Not yet" section in [render-graph](render-graph.md). |
 | Lighting modes | Partial | Raster only; hybrid and path tracing are not started. |
