@@ -401,8 +401,10 @@ tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
     /* coverage-on */
     *images = chain->targets;
     *object = chain;
+    tb_mutex_lock(&device->queue_lock);
     chain->next = device->chains;
     device->chains = chain;
+    tb_mutex_unlock(&device->queue_lock);
     return TB_RHI_OK;
 }
 
@@ -410,6 +412,7 @@ void tb_vk_swap_chain_destroy(void *state, void *object)
 {
     vk_device *const device = state;
     vk_chain *const chain = object;
+    tb_mutex_lock(&device->queue_lock);
     vk_chain **link = &device->chains;
     while (*link != chain)
     {
@@ -417,7 +420,6 @@ void tb_vk_swap_chain_destroy(void *state, void *object)
         link = &(*link)->next;
     }
     *link = chain->next;
-    tb_mutex_lock(&device->queue_lock);
     (void)device->api.vkQueueWaitIdle(device->queue);
     tb_mutex_unlock(&device->queue_lock);
     tb_vk_chain_release(chain);

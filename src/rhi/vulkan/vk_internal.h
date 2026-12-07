@@ -90,7 +90,7 @@ typedef struct vk_device
     VkSemaphore timeline; /* Signalled with each submission's number. */
     uint64_t first_value; /* The timeline's, where the device it replaces left off. */
     bool lost;
-    vk_chain *chains; /* Presentation thread's live swap chains. */
+    vk_chain *chains; /* Live swap chains, guarded by queue_lock. */
 
     VkDescriptorSetLayout heap_layout;
     VkDescriptorSetLayout constant_layout;
