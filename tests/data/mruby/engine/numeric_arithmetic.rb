@@ -64,6 +64,18 @@ assert('Integer#divmod floors the quotient and refuses zero') do
   assert_raise(RangeError) { INT_MIN.divmod(-1) }
 end
 
+assert('Integer#divmod with a Float floors the quotient and returns a Float remainder') do
+  quotient, remainder = 7.divmod(2.0)
+  assert_equal 3, quotient
+  assert_equal Integer, quotient.class
+  assert_equal 1.0, remainder
+  assert_equal Float, remainder.class
+  assert_equal [-4, 1.0], -7.divmod(2.0)
+  assert_equal [-4, -1.0], 7.divmod(-2.0)
+  assert_equal [2, 1.5], 7.divmod(2.75)
+  assert_raise(ZeroDivisionError) { 7.divmod(0.0) }
+end
+
 assert('Integer#fdiv divides as floats, and Numeric#fdiv refuses a Numeric that is no Float') do
   assert_equal 3.5, 7.fdiv(2)
   assert_raise(TypeError) { Numeric.new.fdiv(4) }

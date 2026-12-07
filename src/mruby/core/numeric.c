@@ -1268,7 +1268,15 @@ static mrb_value int_mod(mrb_state *mrb, mrb_value x)
     return mrb_float_value(mrb, mod);
 }
 
-static mrb_value flo_divmod(mrb_state *mrb, mrb_value x);
+static mrb_value float_divmod_result(mrb_state *mrb, mrb_float x, mrb_value y)
+{
+    mrb_float div = 0, mod = 0;
+    flodivmod(mrb, x, mrb_as_float(mrb, y), &div, &mod);
+    const mrb_value quotient =
+        FIXABLE_FLOAT(div) ? mrb_int_value(mrb, (mrb_int)div) : mrb_float_value(mrb, div);
+    const mrb_value remainder = mrb_float_value(mrb, mod);
+    return mrb_assoc_new(mrb, quotient, remainder);
+}
 
 /*
  *  call-seq:
@@ -1278,35 +1286,22 @@ static mrb_value flo_divmod(mrb_state *mrb, mrb_value x);
  */
 static mrb_value int_divmod(mrb_state *mrb, mrb_value x)
 {
-    mrb_value y = mrb_get_arg1(mrb);
+    const mrb_value y = mrb_get_arg1(mrb);
 
     if (mrb_integer_p(y))
     {
-        mrb_int div, mod;
+        mrb_int div = 0, mod = 0;
 
         intdivmod(mrb, mrb_integer(x), mrb_integer(y), &div, &mod);
         return mrb_assoc_new(mrb, mrb_int_value(mrb, div), mrb_int_value(mrb, mod));
     }
-    return flo_divmod(mrb, x);
+    return float_divmod_result(mrb, (mrb_float)mrb_integer(x), y);
 }
 
 static mrb_value flo_divmod(mrb_state *mrb, mrb_value x)
 {
-    mrb_value y = mrb_get_arg1(mrb);
-    mrb_float div, mod;
-    mrb_value a, b;
-
-    flodivmod(mrb, mrb_float(x), mrb_as_float(mrb, y), &div, &mod);
-    if (!FIXABLE_FLOAT(div))
-    {
-        a = mrb_float_value(mrb, div);
-    }
-    else
-    {
-        a = mrb_int_value(mrb, (mrb_int)div);
-    }
-    b = mrb_float_value(mrb, mod);
-    return mrb_assoc_new(mrb, a, b);
+    const mrb_value y = mrb_get_arg1(mrb);
+    return float_divmod_result(mrb, mrb_float(x), y);
 }
 
 /* 15.2.8.3.2 */
