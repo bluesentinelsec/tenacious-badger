@@ -14,7 +14,7 @@ gaps) or **not started**. Gaps link their issues.
 | --- | --- | --- |
 | Windowing and events | Done | Win32; Cocoa; Wayland and X11. See [windows](windows.md), [display](display.md). |
 | Keyboard and mouse | Done | See [input](input.md). |
-| Gamepads | Done | XInput and raw HID (DualSense, Switch 2 Pro) on Windows, evdev on Linux, Game Controller on macOS; virtual buttons for sticks and triggers; rumble. See [gamepad](gamepad.md). |
+| Gamepads | Done | XInput and raw HID (DualSense, Switch 2 Pro) on Windows, SDL_GameControllerDB mappings with native fallback on Linux evdev, Game Controller on macOS; virtual buttons for sticks and triggers; rumble. See [gamepad](gamepad.md). |
 | Audio device | Done | WASAPI; PipeWire, then ALSA; Core Audio. See [audio](audio.md). |
 | Terminals | Partial | The Console API on Windows; termios on Linux and macOS. Raw mode put back on every exit, decoded keys, pastes, mouse, resizes and focus, VT output, and virtual terminals; a line editor, as readline is, with history, search and completion; a screen, as curses is, with windows, styles, colors and diffed redraw. See [terminal](terminal.md). The Ruby surface is #513. |
 | Time, threads, memory, files, dynamic libraries, system information and crashes | Done | See [platforms](platforms.md). |

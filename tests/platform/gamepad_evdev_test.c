@@ -176,6 +176,137 @@ TB_TEST(platform_gamepad_evdev, xpad_axes_scale_to_the_standard_ranges)
     TB_TEST_EXPECT_HEX(state.buttons, ==, 0);
 }
 
+/* SDL's Linux mapping addresses the Linux event API's ordered button and
+ * axis indexes, while the engine reads their evdev codes directly. */
+TB_TEST(platform_gamepad_evdev, sdl_mappings_normalize_buttons_axes_and_hats)
+{
+    static const char database[] =
+        "030000005e0400008e02000000010000,Xbox 360 Controller,a:b0,b:b1,back:b6,dpdown:h0.4,"
+        "dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b8,leftshoulder:b4,leftstick:b9,"
+        "lefttrigger:a2,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b10,righttrigger:a5,"
+        "rightx:a3,righty:a4,start:b7,x:b2,y:b3,platform:Linux,\n";
+    tb_evdev_device device = xpad();
+    tb_evdev_layout layout = {0};
+    tb_gamepad_state state = {.connected = true};
+
+    device.bus = 3;
+    device.vendor = 0x045e;
+    device.product = 0x028e;
+    device.version = 0x0100;
+    tb_evdev_layout_make_with_database(&device, database, &layout);
+    TB_TEST_EXPECT(layout.mapped);
+
+    press(&device, &layout, TB_EVDEV_BTN_NORTH, &state);
+    TB_TEST_EXPECT(tb_gamepad_button_down(&state, TB_GAMEPAD_BUTTON_WEST));
+    move(&device, &layout, TB_EVDEV_ABS_Y, -32768, &state);
+    move(&device, &layout, TB_EVDEV_ABS_Z, 1023, &state);
+    move(&device, &layout, TB_EVDEV_ABS_HAT0Y, -1, &state);
+    TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_LEFT_Y], ==, 1.0f);
+    TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_LEFT_TRIGGER], ==, 1.0f);
+    TB_TEST_EXPECT(tb_gamepad_button_down(&state, TB_GAMEPAD_BUTTON_DPAD_UP));
+
+    move(&device, &layout, TB_EVDEV_ABS_HAT0Y, 0, &state);
+    TB_TEST_EXPECT(!tb_gamepad_button_down(&state, TB_GAMEPAD_BUTTON_DPAD_UP));
+}
+
+/* SDL numbers paddles by position: upper left, upper right, lower left,
+ * lower right. */
+TB_TEST(platform_gamepad_evdev, sdl_mappings_keep_paddles_in_physical_order)
+{
+    static const char database[] =
+        "03000000000000000000000000000000,Controller,paddle1:b0,paddle2:b1,paddle3:b2,"
+        "paddle4:b3,platform:Linux,\n";
+    static const uint32_t key_codes[] = {
+        TB_EVDEV_BTN_SOUTH,
+        TB_EVDEV_BTN_EAST,
+        TB_EVDEV_BTN_NORTH,
+        TB_EVDEV_BTN_WEST,
+    };
+    static const tb_gamepad_button buttons[] = {
+        TB_GAMEPAD_BUTTON_LEFT_PADDLE_1,
+        TB_GAMEPAD_BUTTON_RIGHT_PADDLE_1,
+        TB_GAMEPAD_BUTTON_LEFT_PADDLE_2,
+        TB_GAMEPAD_BUTTON_RIGHT_PADDLE_2,
+    };
+    tb_evdev_device device = {.bus = 3};
+    tb_evdev_layout layout = {0};
+    tb_gamepad_state state = {.connected = true};
+
+    add_keys(&device, key_codes, TB_TEST_COUNT_OF(key_codes));
+    tb_evdev_layout_make_with_database(&device, database, &layout);
+    TB_TEST_EXPECT(layout.mapped);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(key_codes); index++)
+    {
+        press(&device, &layout, key_codes[index], &state);
+        TB_TEST_EXPECT(tb_gamepad_button_down(&state, buttons[index]));
+    }
+}
+
+/* Half-axis trigger mappings cover one side of the source range and always
+ * report a nonnegative trigger value. */
+TB_TEST(platform_gamepad_evdev, sdl_mapped_trigger_half_axes_scale_and_invert)
+{
+    static const char database[] =
+        "03000000000000000000000000000000,Controller,lefttrigger:+a0,righttrigger:-a0,"
+        "platform:Linux,\n";
+    tb_evdev_device device = {.bus = 3};
+    tb_evdev_layout layout = {0};
+    tb_gamepad_state state = {.connected = true};
+
+    add_axis(&device, TB_EVDEV_ABS_Z, -100, 100);
+    tb_evdev_layout_make_with_database(&device, database, &layout);
+    TB_TEST_EXPECT(layout.mapped);
+
+    move(&device, &layout, TB_EVDEV_ABS_Z, 25, &state);
+    TB_TEST_EXPECT_FLOAT_NEAR(state.axes[TB_GAMEPAD_AXIS_LEFT_TRIGGER], 0.25f, 1e-4f);
+    TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_RIGHT_TRIGGER], ==, 0.0f);
+    move(&device, &layout, TB_EVDEV_ABS_Z, -25, &state);
+    TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_LEFT_TRIGGER], ==, 0.0f);
+    TB_TEST_EXPECT_FLOAT_NEAR(state.axes[TB_GAMEPAD_AXIS_RIGHT_TRIGGER], 0.25f, 1e-4f);
+}
+
+/* A known controller can be recognized by its database mapping even when it
+ * does not use the fallback's usual south button and primary-stick codes. */
+TB_TEST(platform_gamepad_evdev, sdl_mapping_recognizes_nonstandard_gamepad_codes)
+{
+    static const char database[] =
+        "03000000000000000000000000000000,Controller,a:b0,leftx:a0,lefty:a1,platform:Linux,\n";
+    tb_evdev_device device = {.bus = 3};
+    tb_evdev_layout layout = {0};
+    tb_gamepad_state state = {.connected = true};
+
+    add_keys(&device, (const uint32_t[]){TB_EVDEV_BTN_EAST}, 1);
+    add_axis(&device, TB_EVDEV_ABS_Z, -32768, 32767);
+    add_axis(&device, TB_EVDEV_ABS_RX, -32768, 32767);
+    tb_evdev_layout_make_with_database(&device, database, &layout);
+    TB_TEST_EXPECT(!tb_evdev_is_gamepad(&device));
+    TB_TEST_EXPECT(layout.mapped);
+    press(&device, &layout, TB_EVDEV_BTN_EAST, &state);
+    TB_TEST_EXPECT(tb_gamepad_button_down(&state, TB_GAMEPAD_BUTTON_SOUTH));
+}
+
+/* A stale or malformed database entry must leave the established Linux
+ * mapping available rather than partially applying its fields. */
+TB_TEST(platform_gamepad_evdev, unusable_sdl_mappings_keep_the_linux_fallback)
+{
+    static const char wrong_platform[] =
+        "030000005e0400008e02000000010000,Controller,a:b0,platform:Windows,\n";
+    static const char broken_mapping[] =
+        "030000005e0400008e02000000010000,Controller,a:b999,platform:Linux,\n";
+    tb_evdev_device device = xpad();
+    tb_evdev_layout layout = {0};
+
+    device.bus = 3;
+    device.vendor = 0x045e;
+    device.product = 0x028e;
+    device.version = 0x0100;
+    tb_evdev_layout_make_with_database(&device, wrong_platform, &layout);
+    TB_TEST_EXPECT(!layout.mapped);
+    tb_evdev_layout_make_with_database(&device, broken_mapping, &layout);
+    TB_TEST_EXPECT(!layout.mapped);
+    TB_TEST_EXPECT(layout.axes[TB_GAMEPAD_AXIS_LEFT_X] == TB_EVDEV_ABS_X);
+}
+
 /* A DualSense on hid-playstation names the face buttons by place: BTN_NORTH
  * the triangle, BTN_WEST the square. Its sticks go from 0 to 255. */
 TB_TEST(platform_gamepad_evdev, playstation_buttons_are_by_place)

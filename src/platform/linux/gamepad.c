@@ -32,6 +32,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+extern const char tb_evdev_sdl_gamepad_database[];
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -143,8 +145,10 @@ static void tb_linux_describe(const tb_linux_gamepads *gamepads, int descriptor,
                                 device->effects);
     if (gamepads->calls.ioctl(descriptor, EVIOCGID, &identity) == 0)
     {
+        device->bus = identity.bustype;
         device->vendor = identity.vendor;
         device->product = identity.product;
+        device->version = identity.version;
     }
     for (uint32_t code = 0; code < TB_EVDEV_ABS_COUNT; code++)
     {
@@ -153,6 +157,9 @@ static void tb_linux_describe(const tb_linux_gamepads *gamepads, int descriptor,
         {
             device->minimum[code] = range.minimum;
             device->maximum[code] = range.maximum;
+            device->fuzz[code] = range.fuzz;
+            device->flat[code] = range.flat;
+            device->resolution[code] = range.resolution;
         }
     }
 }
@@ -234,6 +241,7 @@ static void tb_linux_try_open(tb_linux_gamepads *gamepads, const char *node)
 {
     tb_linux_pad *const pad = tb_linux_free_slot(gamepads);
     tb_evdev_device device = {0};
+    tb_evdev_layout layout = {0};
     bool writable = false;
     int descriptor = -1;
 
@@ -249,8 +257,13 @@ static void tb_linux_try_open(tb_linux_gamepads *gamepads, const char *node)
         return;
     }
     tb_linux_describe(gamepads, descriptor, &device);
-    if (!tb_evdev_is_gamepad(&device) ||
-        tb_gamepad_ignored(gamepads->ignored, device.vendor, device.product))
+    if (tb_gamepad_ignored(gamepads->ignored, device.vendor, device.product))
+    {
+        (void)gamepads->calls.close(descriptor);
+        return;
+    }
+    tb_evdev_layout_make_with_database(&device, tb_evdev_sdl_gamepad_database, &layout);
+    if (!tb_evdev_is_gamepad(&device) && !layout.mapped)
     {
         (void)gamepads->calls.close(descriptor);
         return;
@@ -258,10 +271,10 @@ static void tb_linux_try_open(tb_linux_gamepads *gamepads, const char *node)
     *pad = (tb_linux_pad){.open = true,
                           .descriptor = descriptor,
                           .device = device,
+                          .layout = layout,
                           .writable = writable,
                           .effect = TB_LINUX_NO_EFFECT};
     (void)tb_fmt_buffer(pad->node, sizeof(pad->node), "%s", node);
-    tb_evdev_layout_make(&pad->device, &pad->layout);
     tb_linux_resync(gamepads, pad);
     tb_linux_name(gamepads, pad);
     pad->info.vendor = device.vendor;

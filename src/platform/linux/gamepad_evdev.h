@@ -37,6 +37,7 @@
 #define TB_EVDEV_BTN_MODE 0x13cu /* The guide button: never read. */
 #define TB_EVDEV_BTN_THUMBL 0x13du
 #define TB_EVDEV_BTN_THUMBR 0x13eu
+#define TB_EVDEV_BTN_JOYSTICK 0x120u
 #define TB_EVDEV_BTN_DPAD_UP 0x220u
 #define TB_EVDEV_BTN_DPAD_DOWN 0x221u
 #define TB_EVDEV_BTN_DPAD_LEFT 0x222u
@@ -71,8 +72,12 @@
 #define TB_EVDEV_ABS_BRAKE 0x0au
 #define TB_EVDEV_ABS_HAT0X 0x10u
 #define TB_EVDEV_ABS_HAT0Y 0x11u
+#define TB_EVDEV_ABS_HAT1X 0x12u
+#define TB_EVDEV_ABS_HAT1Y 0x13u
 #define TB_EVDEV_ABS_HAT2X 0x14u /* The Steam Deck's right trigger. */
 #define TB_EVDEV_ABS_HAT2Y 0x15u /* The Steam Deck's left trigger. */
+#define TB_EVDEV_ABS_HAT3X 0x16u
+#define TB_EVDEV_ABS_HAT3Y 0x17u
 #define TB_EVDEV_ABS_COUNT 0x40u /* ABS_CNT */
 
 /* Force feedback. */
@@ -105,9 +110,33 @@ typedef struct tb_evdev_device
     uint8_t effects[TB_EVDEV_FF_COUNT / 8u]; /* EVIOCGBIT(EV_FF). */
     int32_t minimum[TB_EVDEV_ABS_COUNT];     /* EVIOCGABS: each axis's range. */
     int32_t maximum[TB_EVDEV_ABS_COUNT];
-    uint16_t vendor; /* EVIOCGID. */
+    int32_t fuzz[TB_EVDEV_ABS_COUNT];
+    int32_t flat[TB_EVDEV_ABS_COUNT];
+    int32_t resolution[TB_EVDEV_ABS_COUNT];
+    uint16_t bus; /* EVIOCGID. */
+    uint16_t vendor;
     uint16_t product;
+    uint16_t version;
 } tb_evdev_device;
+
+typedef enum tb_evdev_input_type
+{
+    TB_EVDEV_INPUT_BUTTON,
+    TB_EVDEV_INPUT_AXIS,
+    TB_EVDEV_INPUT_HAT,
+    TB_EVDEV_INPUT_AXIS_DIRECTION,
+} tb_evdev_input_type;
+
+typedef struct tb_evdev_binding
+{
+    tb_evdev_input_type input_type;
+    uint16_t input_code;
+    uint8_t hat_mask;
+    int8_t direction;
+    bool inverted;
+    bool target_is_axis;
+    uint8_t target;
+} tb_evdev_binding;
 
 /* Which of a device's codes are which of the standard layout's. */
 typedef struct tb_evdev_layout
@@ -119,6 +148,9 @@ typedef struct tb_evdev_layout
     bool hat_dpad;           /* ABS_HAT0X and ABS_HAT0Y are the d-pad. */
     bool happy_dpad;         /* BTN_TRIGGER_HAPPY1 to 4 are the d-pad, as xpad's. */
     bool edge_paddles;       /* BTN_TRIGGER_HAPPY3 and 4 are the DualSense Edge's back buttons. */
+    bool mapped;             /* The SDL database provided this device's mapping. */
+    size_t binding_count;
+    tb_evdev_binding bindings[TB_GAMEPAD_BUTTON_COUNT + TB_GAMEPAD_AXIS_COUNT];
 } tb_evdev_layout;
 
 /* Whether a device's code is set in one of its bit arrays. */
@@ -131,8 +163,15 @@ bool tb_evdev_is_gamepad(const tb_evdev_device *device);
 /* Whether a device can rumble: FF_RUMBLE. */
 bool tb_evdev_can_rumble(const tb_evdev_device *device);
 
-/* Choose which of a gamepad's codes are which. */
+/* Choose which of a gamepad's codes are which using the engine's Linux
+ * rules, without a controller database. */
 void tb_evdev_layout_make(const tb_evdev_device *device, tb_evdev_layout *layout);
+
+/* Choose which of a gamepad's codes are which, preferring its SDL database
+ * mapping and using the engine's Linux rules when no mapping matches.
+ * `database` is newline-separated SDL GameControllerDB data, or NULL. */
+void tb_evdev_layout_make_with_database(const tb_evdev_device *device, const char *database,
+                                        tb_evdev_layout *layout);
 
 /* Apply one event of the device to a state: a key or an absolute axis.
  * Other types, and codes the layout does not use, change nothing. */
