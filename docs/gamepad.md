@@ -170,8 +170,15 @@ own.
 ### Mapping evdev devices
 
 XInput and the GameController framework give the standard layout already.
-evdev gives each driver's codes, which `src/platform/linux/gamepad_evdev.c`
-maps itself, with no database of controllers:
+On Linux, the evdev backend first looks for a matching `platform:Linux` entry
+in the vendored [SDL_GameControllerDB](../vendor/SDL_GameControllerDB/README.md),
+matching the device's SDL GUID fields (bus, vendor, product and version).
+Its button, axis and hat selectors are resolved against the same ordered
+evdev controls SDL uses. The database is embedded at build time; SDL itself
+is not a dependency.
+
+The database contains no mapping for every device. In that case the existing
+Linux rules below remain the fallback:
 
 - **What a gamepad is.** A device with the south button (`BTN_SOUTH`) and a
   stick's `ABS_X` and `ABS_Y`. Keyboards, mice, joysticks and touchpads are
@@ -204,6 +211,13 @@ maps itself, with no database of controllers:
 - **Dropped events.** After `SYN_DROPPED` the events up to the next report are
   incomplete, so the device's whole state is read again then, with
   `EVIOCGKEY` and `EVIOCGABS`.
+
+The SDL indices used above follow SDL's Linux event backend: button codes from
+`BTN_JOYSTICK` upward, then lower key codes; axes in ascending `ABS_*` order,
+excluding axes that SDL identifies as digital hats; and hats by their
+`ABS_HATnX`/`ABS_HATnY` pair. A database-matched evdev device can be accepted
+even when it does not have the fallback's usual `BTN_SOUTH`, `ABS_X` and
+`ABS_Y` combination.
 
 - **The Switch 2 controllers** (`057e:2066`, `2067`, `2069`, `2073`), which
   `hid-nintendo` drives from Linux 7.4, name A and B by their labels'

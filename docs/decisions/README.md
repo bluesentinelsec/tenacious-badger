@@ -43,3 +43,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0026](0026-cli-name-is-not-a-binary.md) | A program's command-line name is the string it is given; a binary stays normalized by the naming module |
 | [0027](0027-scaffold-console-and-private-cli.md) | A new tool keeps its command line in `internal/` and calls `Badger::Log` from `main` |
 | [0028](0028-console-log-streams.md) | Console logs send error and above to standard error, and the levels below to standard output |
+| [0029](0029-sdl-gamecontrollerdb.md) | Linux evdev uses the SDL game-controller database, with the native mapping as fallback |
