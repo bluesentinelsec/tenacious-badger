@@ -1526,3 +1526,129 @@ TB_TEST(viewport, the_players_aspect_ratio_is_its_shape_or_none)
     }
     tb_settings_destroy(settings);
 }
+
+/* A frame is landscape unless it is taller than wide; a square is
+ * landscape, and so is a frame of no size. */
+TB_TEST(viewport_orientation, a_size_taller_than_wide_is_portrait)
+{
+    TB_TEST_EXPECT_UINT(tb_orientation_of(1920, 1080), ==, TB_ORIENTATION_LANDSCAPE);
+    TB_TEST_EXPECT_UINT(tb_orientation_of(1080, 1920), ==, TB_ORIENTATION_PORTRAIT);
+    TB_TEST_EXPECT_UINT(tb_orientation_of(512, 512), ==, TB_ORIENTATION_LANDSCAPE);
+    TB_TEST_EXPECT_UINT(tb_orientation_of(0, 0), ==, TB_ORIENTATION_LANDSCAPE);
+    TB_TEST_EXPECT_UINT(tb_orientation_of(0, 1), ==, TB_ORIENTATION_PORTRAIT);
+    TB_TEST_EXPECT_STRING(tb_orientation_name(TB_ORIENTATION_LANDSCAPE), ==, "landscape");
+    TB_TEST_EXPECT_STRING(tb_orientation_name(TB_ORIENTATION_PORTRAIT), ==, "portrait");
+    TB_TEST_EXPECT_STRING(tb_orientation_name(TB_ORIENTATION_ANY), ==, "any");
+    TB_TEST_EXPECT_STRING(tb_orientation_name((tb_orientation)0), ==, "unknown");
+}
+
+/* A case of turning a design: the design, what is permitted, a frame, and
+ * the design the policy then has. */
+typedef struct viewport_turn_case
+{
+    const char *name;
+    uint32_t design_width;
+    uint32_t design_height;
+    uint32_t permitted;
+    uint32_t frame_width;
+    uint32_t frame_height;
+    uint32_t turned_width;
+    uint32_t turned_height;
+} viewport_turn_case;
+
+/* A design turns with the frame where the frame's orientation is
+ * permitted, keeps its shape where it is denied, and is turned to a
+ * permitted orientation when its own is not; none permitted is any. */
+TB_TEST(viewport_orientation, a_design_turns_with_the_frame_where_it_is_permitted)
+{
+    static const viewport_turn_case cases[] = {
+        {"portrait design, any, portrait frame", 1080, 1920, TB_ORIENTATION_ANY, 1170, 2532, 1080,
+         1920},
+        {"portrait design, any, landscape frame", 1080, 1920, TB_ORIENTATION_ANY, 2532, 1170, 1920,
+         1080},
+        {"portrait design, nothing said, landscape frame", 1080, 1920, 0, 2532, 1170, 1920, 1080},
+        {"portrait design, portrait alone, landscape frame", 1080, 1920, TB_ORIENTATION_PORTRAIT,
+         2532, 1170, 1080, 1920},
+        {"portrait design, portrait alone, portrait frame", 1080, 1920, TB_ORIENTATION_PORTRAIT,
+         1170, 2532, 1080, 1920},
+        {"landscape design, any, portrait frame", 1920, 1080, TB_ORIENTATION_ANY, 1080, 2400, 1080,
+         1920},
+        {"landscape design, landscape alone, portrait frame", 1920, 1080, TB_ORIENTATION_LANDSCAPE,
+         1080, 2400, 1920, 1080},
+        {"landscape design, portrait alone, landscape frame", 1920, 1080, TB_ORIENTATION_PORTRAIT,
+         2400, 1080, 1080, 1920},
+        {"landscape design, portrait alone, portrait frame", 1920, 1080, TB_ORIENTATION_PORTRAIT,
+         1080, 2400, 1080, 1920},
+        {"portrait design, landscape alone, portrait frame", 1080, 1920, TB_ORIENTATION_LANDSCAPE,
+         1080, 2400, 1920, 1080},
+        {"a square design turns to itself", 1024, 1024, TB_ORIENTATION_PORTRAIT, 800, 600, 1024,
+         1024},
+        {"a frame of no size is landscape", 1080, 1920, TB_ORIENTATION_ANY, 0, 0, 1920, 1080},
+        {"bits that are no orientation are any", 1080, 1920, 8, 2532, 1170, 1920, 1080},
+    };
+
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
+    {
+        const viewport_turn_case *const item = &cases[index];
+        tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+        TB_TEST_CONTEXT("%s", item->name);
+        policy.design_width = item->design_width;
+        policy.design_height = item->design_height;
+        policy.aspect = TB_VIEWPORT_ASPECT_KEEP_WIDTH;
+        policy.scale = 2.0f;
+        const tb_viewport_policy turned = tb_viewport_policy_oriented(
+            &policy, item->permitted, item->frame_width, item->frame_height);
+        TB_TEST_EXPECT_UINT(turned.design_width, ==, item->turned_width);
+        TB_TEST_EXPECT_UINT(turned.design_height, ==, item->turned_height);
+        /* Nothing but the design's shape changes. */
+        TB_TEST_EXPECT_UINT(turned.aspect, ==, TB_VIEWPORT_ASPECT_KEEP_WIDTH);
+        TB_TEST_EXPECT_FLOAT(turned.scale, ==, 2.0f);
+        TB_TEST_EXPECT_UINT(policy.design_width, ==, item->design_width);
+    }
+}
+
+/* A policy without a design size has no shape to turn. */
+TB_TEST(viewport_orientation, a_policy_without_a_design_is_returned_as_it_is)
+{
+    const tb_viewport_policy logical = TB_VIEWPORT_POLICY_LOGICAL;
+    tb_viewport_policy half = TB_VIEWPORT_POLICY_LOGICAL;
+    const tb_viewport_policy same =
+        tb_viewport_policy_oriented(&logical, TB_ORIENTATION_PORTRAIT, 1920, 1080);
+
+    half.design_width = 1080;
+    const tb_viewport_policy kept =
+        tb_viewport_policy_oriented(&half, TB_ORIENTATION_LANDSCAPE, 1920, 1080);
+    TB_TEST_EXPECT_UINT(same.design_width, ==, 0);
+    TB_TEST_EXPECT_UINT(same.design_height, ==, 0);
+    TB_TEST_EXPECT_UINT(kept.design_width, ==, 1080);
+    TB_TEST_EXPECT_UINT(kept.design_height, ==, 0);
+}
+
+/* A phone's portrait design, its width kept, on the same phone held both
+ * ways: turned where landscape is permitted, the design fills the frame
+ * again; held to portrait, it is fitted to the landscape frame as any
+ * design is, between bars. */
+TB_TEST(viewport_orientation, a_turned_design_fills_the_frame_and_a_held_one_is_fitted)
+{
+    tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+    const tb_viewport_frame sideways = {.width = 1920, .height = 1080, .display_scale = 1.0f};
+
+    policy.design_width = 1080;
+    policy.design_height = 1920;
+    policy.aspect = TB_VIEWPORT_ASPECT_KEEP_WIDTH;
+    const tb_viewport_policy turned =
+        tb_viewport_policy_oriented(&policy, TB_ORIENTATION_ANY, sideways.width, sideways.height);
+    const tb_viewport_policy held = tb_viewport_policy_oriented(&policy, TB_ORIENTATION_PORTRAIT,
+                                                                sideways.width, sideways.height);
+    const tb_viewport filled = tb_viewport_compute(&turned, &sideways);
+    const tb_viewport fitted = tb_viewport_compute(&held, &sideways);
+
+    /* Turned: 1920 units across the frame's width, no bars at its sides. */
+    TB_TEST_EXPECT_FLOAT_NEAR(filled.size.x, 1920.0f, 1e-3f);
+    TB_TEST_EXPECT_UINT(filled.width, ==, 1920);
+    TB_TEST_EXPECT_UINT(filled.height, ==, 1080);
+    /* Held: the design's 1080 units across, between bars at the sides. */
+    TB_TEST_EXPECT_FLOAT_NEAR(fitted.size.x, 1080.0f, 1e-3f);
+    TB_TEST_EXPECT_UINT(fitted.height, ==, 1080);
+    TB_TEST_EXPECT(fitted.width < 1920);
+}
