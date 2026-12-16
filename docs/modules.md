@@ -146,7 +146,9 @@ badger_add_module(NAME weather SOURCES weather.c SHARED)
 
 A dynamic module is a shared library that exports one symbol,
 `tb_module_entry`. It is named the same on every platform but for its
-suffix: `weather.dll`, `weather.so`, `weather.dylib`. A program loads it
+suffix, which is the one CMake gives a library that is loaded and never
+linked: `weather.dll` on Windows, `weather.so` on Linux and macOS. A
+program loads it
 with `tb_module_registry_load()`, through the
 [dynamic-library interface](platforms.md):
 
