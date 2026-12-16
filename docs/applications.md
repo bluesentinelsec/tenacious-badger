@@ -58,7 +58,7 @@ kind.
 | `desktop` | window | desktop | windowed, 1280 by 800, resizable | none: a unit is a logical pixel | any | the pointer | light |
 | `game` | window | desktop | borderless fullscreen | 1920 by 1080, `expand` | any | a gamepad or the keys, moving a focus | dark |
 | `web` | window | browser | the page's canvas | 1280 by 720, `expand` | any | the pointer | light |
-| `mobile` | window | mobile | fullscreen | 1080 by 1920, `keep_width` | portrait | touch | light |
+| `mobile` | window | mobile | fullscreen | 390 by 844 points, `keep_width` | portrait | touch | light |
 | `console` | none | desktop | | | | the keys | |
 | `console_gui` | terminal | desktop | | | | the keys | |
 
@@ -82,6 +82,17 @@ Why each default is what it is:
   shows more of a list and a shorter one less, with nothing cut off at
   the sides. It is held to portrait unless the application permits
   landscape too, since a layout made for one is seldom good in the other.
+
+  **Its design is in points, not pixels.** A phone's layouts are made in
+  points on iOS and in density-independent pixels on Android, and a phone
+  is 360 to 430 of them across; the profile's 390 by 844 is one such
+  phone. A control's size in units is then its size under a finger: a
+  button 44 units high is the 44 points a thumb needs, and a label of 16
+  units is read as 16 points are. The screen's density, two or three
+  pixels a point, is the viewport's scale, so text and edges are still
+  drawn at the screen's own pixels. A design of the screen's pixels, 1080
+  by 1920 say, would draw the same 16-unit label a third the size, and
+  every control too small to touch.
 - **`console`.** Arguments, streams and an exit code: no window is opened,
   and none of the window's libraries is loaded.
 - **`console_gui`.** The terminal's screen of cells, its keys, and its
@@ -133,7 +144,7 @@ before a phone runs it.
 - `tb_app_desc::simulate` runs a stub in a desktop window of its design's
   shape, its longer side 800 logical units, with its policy and its
   orientations: a **simulated profile**. A phone's layout is then seen in
-  a window 450 by 800, and turned by resizing the window wider than tall.
+  a window 369 by 800, and turned by resizing the window wider than tall.
   Nothing else is simulated: there is no touch and no browser.
 
 ## The design resolution and orientation
@@ -153,7 +164,7 @@ where that is permitted, with
 
 | The application | A portrait design on a landscape frame |
 | --- | --- |
-| permits both | The design turns: 1080 by 1920 becomes 1920 by 1080, and the layout is made again |
+| permits both | The design turns: 390 by 844 becomes 844 by 390, and the layout is made again |
 | permits portrait alone | The design keeps its shape, and is fitted to the frame as any design is: between bars at the sides |
 
 A platform that can hold its display to an orientation will be asked to by

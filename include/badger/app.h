@@ -52,8 +52,9 @@
  *   expanded; a gamepad or the keys first; dark.
  * - **`web`**, a window in a browser: a design of 1280 by 720, expanded;
  *   the pointer first. A stub.
- * - **`mobile`**, a window on a phone: fullscreen; a design of 1080 by
- *   1920, its width kept; portrait alone; touch first. A stub.
+ * - **`mobile`**, a window on a phone: fullscreen; a design of 390 by 844
+ *   points, not pixels, its width kept; portrait alone; touch first. A
+ *   stub.
  * - **`console`**, no front: arguments, streams and an exit code.
  * - **`console_gui`**, a terminal's screen: cells; the keys first.
  *
@@ -181,7 +182,9 @@ TB_API const tb_app_profile *tb_app_profile_game(void);
  * @par Threading Thread-safe. */
 TB_API const tb_app_profile *tb_app_profile_web(void);
 /** @brief The engine's profile of a GUI on a phone or a tablet: a stub.
- * Static. @par Threading Thread-safe. */
+ * Its design is in points, 390 by 844, not in the screen's pixels, so that
+ * a control's size in units is its size under a finger and the screen's
+ * density is the viewport's scale. Static. @par Threading Thread-safe. */
 TB_API const tb_app_profile *tb_app_profile_mobile(void);
 /** @brief The engine's profile of a command-line program or a daemon.
  * Static. @par Threading Thread-safe. */

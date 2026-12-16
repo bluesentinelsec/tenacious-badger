@@ -229,10 +229,10 @@ policy = tb_viewport_policy_oriented(&policy, TB_ORIENTATION_ANY, frame_width, f
 tb_renderer_set_viewport_policy(renderer, &policy, aspect_ratio);
 ```
 
-| A 1080 by 1920 design, `keep_width`, on a 1920 by 1080 frame | Units shown | The viewport |
+| A 390 by 844 design, `keep_width`, on a 1920 by 1080 frame | Units shown | The viewport |
 | --- | --- | --- |
-| landscape permitted | 1920 by 1080 | the whole frame |
-| portrait alone | 1080 by 1920 | about 608 pixels wide, pillarboxed |
+| landscape permitted | 844 by 474.75 | the whole frame |
+| portrait alone | 390 by 844 | about 499 pixels wide, pillarboxed |
 
 The function is pure: it reads no device, and holds none to an
 orientation. Which orientations an app permits is its

@@ -76,7 +76,15 @@ static const tb_app_profile tb_app_web = {.name = "web",
 
 /* A phone: the whole screen; designed in portrait, as most applications
  * for phones are, its width kept so that a taller phone shows more; and
- * held to portrait unless the application permits landscape too. */
+ * held to portrait unless the application permits landscape too.
+ *
+ * Its design is in points, not in the screen's pixels: 390 by 844, a
+ * phone's size as iOS counts it in points and Android in
+ * density-independent pixels, which are 360 to 430 across. A control's size
+ * in units is then its size under a finger, a label of 16 units is read as
+ * one of 16 points is, and the screen's density, two or three pixels a
+ * point, is the viewport's scale. A design of the screen's pixels would
+ * draw every control a third of the size it is meant to be. */
 static const tb_app_profile tb_app_mobile = {.name = "mobile",
                                              .title = "Mobile application",
                                              .summary = "A GUI on a phone or a tablet.",
@@ -84,8 +92,8 @@ static const tb_app_profile tb_app_mobile = {.name = "mobile",
                                              .front = TB_APP_FRONT_WINDOW,
                                              .host = TB_APP_HOST_MOBILE,
                                              .window_mode = TB_WINDOW_MODE_FULLSCREEN,
-                                             .policy = {.design_width = 1080u,
-                                                        .design_height = 1920u,
+                                             .policy = {.design_width = 390u,
+                                                        .design_height = 844u,
                                                         .aspect = TB_VIEWPORT_ASPECT_KEEP_WIDTH,
                                                         .scale_mode = TB_VIEWPORT_SCALE_FRACTIONAL,
                                                         .render_mode = TB_VIEWPORT_RENDER_CANVAS,

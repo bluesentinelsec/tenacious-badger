@@ -111,8 +111,9 @@ TB_TEST(app_profile, each_profile_has_the_defaults_of_its_kind)
 
     TB_TEST_EXPECT_UINT(mobile->host, ==, TB_APP_HOST_MOBILE);
     TB_TEST_EXPECT_UINT(mobile->window_mode, ==, TB_WINDOW_MODE_FULLSCREEN);
-    TB_TEST_EXPECT_UINT(mobile->policy.design_width, ==, 1080);
-    TB_TEST_EXPECT_UINT(mobile->policy.design_height, ==, 1920);
+    /* In points, as a phone's layouts are made, not in its pixels. */
+    TB_TEST_EXPECT_UINT(mobile->policy.design_width, ==, 390);
+    TB_TEST_EXPECT_UINT(mobile->policy.design_height, ==, 844);
     TB_TEST_EXPECT_UINT(mobile->policy.aspect, ==, TB_VIEWPORT_ASPECT_KEEP_WIDTH);
     TB_TEST_EXPECT_UINT(mobile->orientations, ==, TB_ORIENTATION_PORTRAIT);
     TB_TEST_EXPECT_UINT(mobile->input, ==, TB_APP_INPUT_TOUCH);
@@ -139,12 +140,12 @@ TB_TEST(app_profile, a_phones_design_turns_only_where_it_is_permitted)
     const tb_viewport_policy upright =
         tb_viewport_policy_oriented(&mobile->policy, TB_ORIENTATION_ANY, 1080, 2400);
 
-    TB_TEST_EXPECT_UINT(held.design_width, ==, 1080);
-    TB_TEST_EXPECT_UINT(held.design_height, ==, 1920);
-    TB_TEST_EXPECT_UINT(turned.design_width, ==, 1920);
-    TB_TEST_EXPECT_UINT(turned.design_height, ==, 1080);
-    TB_TEST_EXPECT_UINT(upright.design_width, ==, 1080);
-    TB_TEST_EXPECT_UINT(upright.design_height, ==, 1920);
+    TB_TEST_EXPECT_UINT(held.design_width, ==, 390);
+    TB_TEST_EXPECT_UINT(held.design_height, ==, 844);
+    TB_TEST_EXPECT_UINT(turned.design_width, ==, 844);
+    TB_TEST_EXPECT_UINT(turned.design_height, ==, 390);
+    TB_TEST_EXPECT_UINT(upright.design_width, ==, 390);
+    TB_TEST_EXPECT_UINT(upright.design_height, ==, 844);
 }
 
 /* A profile of a desktop runs here; one of a browser or of a phone is a
@@ -835,8 +836,8 @@ TB_TEST(app_run, a_simulated_phone_is_a_window_of_its_designs_shape)
     TB_TEST_EXPECT_INT(record.frames, ==, 4);
     TB_TEST_EXPECT_UINT(record.window.mode, ==, TB_WINDOW_MODE_WINDOWED);
     TB_TEST_EXPECT_UINT(record.window.height, >, record.window.width);
-    TB_TEST_EXPECT_UINT(record.policy.design_width, ==, 1080);
-    TB_TEST_EXPECT_UINT(record.policy.design_height, ==, 1920);
+    TB_TEST_EXPECT_UINT(record.policy.design_width, ==, 390);
+    TB_TEST_EXPECT_UINT(record.policy.design_height, ==, 844);
     TB_TEST_EXPECT_UINT(record.policy.aspect, ==, TB_VIEWPORT_ASPECT_KEEP_WIDTH);
     close_case(&made);
 }
@@ -863,14 +864,14 @@ TB_TEST(app_run, a_simulated_phone_turns_its_design_only_where_permitted)
     desc.simulate = true;
     TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
     TB_TEST_EXPECT_UINT(held.window.width, >, held.window.height);
-    TB_TEST_EXPECT_UINT(held.policy.design_width, ==, 1080);
-    TB_TEST_EXPECT_UINT(held.policy.design_height, ==, 1920);
+    TB_TEST_EXPECT_UINT(held.policy.design_width, ==, 390);
+    TB_TEST_EXPECT_UINT(held.policy.design_height, ==, 844);
 
     desc.callbacks.user = &turned;
     desc.orientations = TB_ORIENTATION_ANY;
     TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
-    TB_TEST_EXPECT_UINT(turned.policy.design_width, ==, 1920);
-    TB_TEST_EXPECT_UINT(turned.policy.design_height, ==, 1080);
+    TB_TEST_EXPECT_UINT(turned.policy.design_width, ==, 844);
+    TB_TEST_EXPECT_UINT(turned.policy.design_height, ==, 390);
     close_case(&made);
 }
 
