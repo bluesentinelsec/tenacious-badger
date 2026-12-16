@@ -641,7 +641,8 @@ TB_TEST(platform_linux_gamepad, a_mapping_reads_a_pad_the_rules_do_not_know)
     expect_event(system, TB_GAMEPAD_EVENT_CONNECTED, 0);
     tb_gamepad_get_info(system, 0, &info);
     TB_TEST_EXPECT_STRING(info.name, ==, "Generic Pad");
-    TB_TEST_EXPECT_STRING(info.guid + 8, ==, GENERIC_GUID + 8);
+    /* After the bus and the name's CRC, which the line leaves out. */
+    TB_TEST_EXPECT_STRING(&info.guid[8], ==, &GENERIC_GUID[8]);
     TB_TEST_EXPECT_INT(info.mapping, ==, TB_GAMEPAD_MAPPING_ADDED);
     TB_TEST_EXPECT_UINT(info.vendor, ==, 0x0079);
     tb_gamepad_get_state(system, 0, &state);
@@ -686,7 +687,7 @@ TB_TEST(platform_linux_gamepad, an_added_mapping_rereads_a_connected_pad)
     expect_event(system, TB_GAMEPAD_EVENT_CONNECTED, 0);
     tb_gamepad_get_info(system, 0, &info);
     TB_TEST_EXPECT_INT(info.mapping, ==, TB_GAMEPAD_MAPPING_RULES);
-    TB_TEST_EXPECT_STRING(info.guid + 8, ==, "5e040000120b000000000000");
+    TB_TEST_EXPECT_STRING(&info.guid[8], ==, "5e040000120b000000000000");
     tb_gamepad_get_state(system, 0, &state);
     TB_TEST_EXPECT_HEX(state.buttons, ==, 1u << TB_GAMEPAD_BUTTON_SOUTH);
 
