@@ -125,6 +125,22 @@ it shows. `tb_camera_look_at()` points one at a target. The conventions are
 the engine's ([math](math.md)): right-handed, Y up, a camera looking down
 −Z, and reversed depth, with no far plane for perspective by default.
 
+### A picture in a rectangle
+
+`tb_renderer_set_camera_rect()` places the camera's picture in a rectangle
+of the viewport, in the viewport's units: the scene, its sky and its labels
+are projected so that the camera sees through the rectangle, at the
+rectangle's aspect and the camera's own vertical extent. The scene is still
+drawn over the whole viewport, and what lies outside the rectangle is for
+the caller to cover, as a tool's panels cover it around a
+[surface](gui.md#surfaces). It is the projection that moves, so every
+backend draws it alike. `tb_camera_projection_in()` is the same projection
+as a function of a camera, for a caller that draws by itself.
+
+`tb_camera_ray()` gives the ray a camera sees along at a point of its
+picture, from (-1, -1) at the bottom left to (1, 1) at the top right: what
+the mouse points at in a scene.
+
 ## Meshes
 
 Meshes are triangles of positions, normals and texture coordinates, from data
