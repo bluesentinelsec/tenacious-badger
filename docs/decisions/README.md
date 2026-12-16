@@ -45,3 +45,6 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0028](0028-console-log-streams.md) | Console logs send error and above to standard error, and the levels below to standard output |
 | [0029](0029-sdl-gamecontrollerdb.md) | Gamepads are read through SDL's database of mappings, carried as data and read by the engine's own code |
 | [0030](0030-primitives-and-opinions.md) | A subsystem offers low-level primitives, and opinionated high-level APIs over them that follow best practice; gamepads first |
+| [0031](0031-application-profiles.md) | One runtime for every kind of program, each kind an application profile; every API in a primitive and a productivity layer; web and mobile as stubs |
+| [0032](0032-the-gui.md) | The GUI is our own, shaped like Tkinter with a grid, declared as data, light and dark out of the box, and looks after Apple's |
+| [0033](0033-shared-code.md) | Shared code: Ruby libraries by `badger get`, and native modules, static and dynamic, by one contract |

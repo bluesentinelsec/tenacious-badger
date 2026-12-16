@@ -113,11 +113,12 @@ honest: every feature must serve something playable or usable.
    - Live objects keep stable handles across a replace, as GPU resources already do across a backend switch.
    - They carry their state across it through the data model: the old state is written out and read back into the new code.
    - A design that cannot be reloaded needs the author's approval.
-10. **Primitives below, opinions above.** A subsystem offers two levels, and a caller chooses between them call by call (decision [0030](docs/decisions/0030-primitives-and-opinions.md)).
+10. **Primitives below, opinions above.** Every API offers two levels, the primitive layer and the productivity layer, and a caller chooses between them call by call (decision [0030](docs/decisions/0030-primitives-and-opinions.md); [What It Makes](#what-it-makes) applies it to applications, the GUI, shared code and console programs).
     - **The low level is primitives.** Each is small, complete and without opinion: it does what it is told and reports what happened, so that a caller with needs of its own builds whatever it needs. It decides nothing a caller might want to decide: a gamepad that comes is an event, and whose gamepad it is, is the caller's to say.
     - **The high level is opinionated.** It is built from the primitives and nothing else, and does unasked what a finished game or application is expected to do: the best practice of game development and of rapid application development, as shipped games, console requirements and players' habits show it. The work a developer would otherwise write in every project is done once, here.
     - **Every opinion can be turned off or replaced.** A default is a setting, an option or a callback, never a fixed behavior, and the high level tells its caller what it did.
     - **The high level never hides the low one.** A caller drops down for one thing without giving up the rest, and nothing the high level does is out of the low level's reach.
+    - **Both levels are fast.** The high level costs a caller its opinions, never its frame rate.
     - **Both levels are documented as such**, each naming the other, so that a reader knows which one they hold and where the other is.
 
 ## Where we borrow from
@@ -134,6 +135,130 @@ Where a convention is open, follow the model named for its domain, so that work 
 | Input: actions, contexts, triggers, rebinding | Unreal's Enhanced Input |
 | Application-level callbacks and a small, flat scripting API | Love2D and Raylib |
 | Console, cvars and config files | Quake |
+| The GUI toolkit's API: widgets made with options, variables, commands, bindings, and a grid | Tkinter |
+| The GUI's look: spacing, type, color, and how a control answers | Apple's Human Interface Guidelines |
+| Console GUIs: a screen of cells, windows, styles and keys | curses |
+
+## What It Makes
+
+Tenacious Badger makes programs of several kinds, and one runtime serves
+them all. Each kind is an **application profile**, and every API the
+profiles stand on has the two layers of principle 10. Decisions
+[0031](docs/decisions/0031-application-profiles.md),
+[0032](docs/decisions/0032-the-gui.md) and
+[0033](docs/decisions/0033-shared-code.md) record this section.
+
+### Two layers, everywhere
+
+- **The primitive layer** is fast and assumes nothing. A caller structures
+  its program however it wishes: its own loop, its own windows, its own
+  order of work. Every primitive is usable alone.
+- **The productivity layer** is fast too, and opinionated. It is built from
+  the primitives and does what the best game engines and shipped games do,
+  so that a program that follows the defaults is a good one.
+- **A new API is designed as both.** A pull request that adds a subsystem
+  says which functions are which, and documents each layer by naming the
+  other.
+
+### Application profiles
+
+A profile is a named set of defaults for one kind of program. Profiles are
+entries of a registry, so a project adds its own.
+
+| Profile | What it is | Its defaults | Status |
+| --- | --- | --- | --- |
+| `desktop` | A GUI application for a desktop: a tool, an editor | A resizable window; units are logical pixels, with no design resolution; the pointer first, then the keyboard | Windows, macOS, Linux |
+| `game` | A video game, or a multi-media application heavy on the system | Borderless fullscreen; a design resolution of 1920 by 1080, expanded to fill any display; a gamepad or the keyboard first | Windows, macOS, Linux |
+| `web` | A GUI in a browser | The page's canvas; a design resolution that follows the page | Stub: not implemented |
+| `mobile` | A GUI on a phone or a tablet | Fullscreen; a design resolution in portrait; touch first; rotation permitted or denied by the application | Stub: not implemented |
+| `console` | A command-line program or a daemon | No window and no GUI; arguments, streams and an exit code | Windows, macOS, Linux |
+| `console_gui` | A curses-like GUI in a terminal | The terminal's screen of cells; keys first, the mouse where the terminal has one | Windows, macOS, Linux |
+
+- **A profile that is not implemented is a stub, not an absence.** Its
+  defaults and its policy exist, are documented and are tested. Running it
+  on a platform that cannot run it is a "not implemented" failure that
+  names the profile and the platform. A stub may be **simulated** in a
+  desktop window, so that a mobile layout is designed before a phone runs
+  it.
+- **The application states its design resolution.** The primitive layer
+  takes any design resolution, or none, and any policy for fitting it to a
+  frame, with no opinion ([display](docs/display.md)). A profile supplies
+  the opinion: what a program of its kind should do by default on its
+  platform.
+- **Orientation is part of the design.** An application says which
+  orientations it permits. Where it permits the frame's orientation, the
+  design turns with the frame. Where it denies it, the design keeps its
+  shape and is fitted to the frame as any design is.
+- **Every default is a field the application may set**, as principle 10
+  requires. The profile is where a value comes from when the application
+  gave none.
+
+### The GUI
+
+- **We own the whole GUI.** The toolkit draws every control itself, through
+  the renderer. It calls no native GUI API of the operating system for
+  controls, menus or dialogs, so an application looks the same on every
+  platform. It does not look native, and that is accepted: it must look
+  good, and inspire confidence.
+- **The API resembles Tkinter**: widgets made with options, variables that
+  widgets share, commands, and bindings. It is easy and flexible first.
+- **Grid is the layout.** Every container lays its children out in a grid,
+  and containers nest, so widgets can be arranged in nearly any way. There
+  is no `pack` and no `place`.
+- **Containers for applications heavy on windows and menus**: frames,
+  labeled frames, notebooks of tabs, paned windows, scrolling frames, menu
+  bars, tool bars and status bars.
+- **A surface for 3D.** A widget gives the renderer a rectangle to draw a 3D
+  scene in, as multi-media applications and 3D tools need.
+- **Declared as data.** A GUI is specified in a declarative text format,
+  JSON: layout files and theme files. Whatever the format holds can be
+  loaded again while the program runs, and is what a visual designer reads
+  and writes.
+- **Designers come later, and are plugins.** One or more drag-and-drop GUI
+  designers, by kind of platform, are studio plugins built on the same
+  toolkit. Until then, everything a designer will do is done in code or in
+  a layout file.
+- **Light and dark, on a toggle.** Every application has a light and a dark
+  appearance out of the box, switched while it runs, in the engine's
+  embedded fonts. Solarized Light and Solarized Dark ship beside them.
+- **The look follows Apple's.** Where a matter of looks is open (spacing,
+  type, color, the shape of a control, how it answers), follow Apple's
+  Human Interface Guidelines, without copying Apple's artwork or fonts.
+- **What it must be able to make:** a menu of much content, as Netflix's
+  is; a game collection's menus, as the Mega Man X collections have; and a
+  game development tool, as Tiled is, or the front end of Unity.
+
+### Shared code
+
+A library is code another program uses. There are three ways to share it,
+and the contract of each is written down under `docs/`.
+
+- **A Ruby library** is a `library` project, fetched with `badger get` by
+  its module path and pinned in `badger.lock` (decision 0010).
+- **A native module** is C code that extends the runtime: kinds of widgets,
+  commands, profiles, Ruby APIs defined in C. It describes itself with one
+  descriptor, and is taken in either of two ways with the same source:
+  - **statically**, linked into the program at build time and fetched with
+    CMake;
+  - **dynamically**, a shared library the program loads while it runs,
+    through the dynamic-library interface.
+- **The contract is the same both ways.** A module names its ABI version,
+  its name and its version, registers what it adds through registries, and
+  removes it when it is unloaded. A host refuses a module of another ABI,
+  and a dynamic module built against another copy of the runtime, and says
+  why.
+- **The runtime itself** is consumed as `badger` or `badger_static`, as
+  [Releases and Distribution](#releases-and-distribution) says.
+
+### Console programs
+
+- **A console program needs no window, and links none.** The `console`
+  profile is arguments, streams, logging and an exit code.
+- **A console GUI is a GUI.** The `console_gui` profile gives a program the
+  terminal's screen as cells, its keys and its mouse, and puts the terminal
+  back on every exit. Its primitives are the terminal and the screen
+  ([terminal](docs/terminal.md)); a widget toolkit over them follows the
+  graphical one's shape.
 
 ## Target Hardware
 
@@ -316,6 +441,8 @@ The engine is a set of focused modules with explicit startup and shutdown order 
 | `script` | mruby, owned as engine code, and the engine's Ruby API defined over the C API |
 | `game` | The game loop: fixed ticks, frames, input contexts and the running scenes |
 | `gui`, `menus` | The retained GUI built on `ui`, and the shared menus (pause, options) |
+| `app` | The application runner: profiles in a registry, each a kind of program's defaults, and one entry that opens what a profile needs (a window, a renderer, a GUI and a loop; a terminal's screen; or nothing) and runs it |
+| `module` | Native modules: C code that extends the runtime through its registries, linked in or loaded while the program runs, by one contract |
 | `host` | The host the command line and the studio are built on: scenes registered with an application, a home screen of them, fades, the shell of pause, options, return home and exit, its command line, and the kit the developer demos draw with |
 
 `core` and the other platform-independent modules never include OS or graphics-API headers.
@@ -793,6 +920,18 @@ Tests and agents may run on the author's real devices.
 | Joystick | A gamepad's device as its numbered buttons, axes and hats, before anything says which is which |
 | Mapping | A line of text that says which of a joystick's buttons, axes and hats are which of the gamepad layout's, for one device, in the format of SDL's database (decision 0029) |
 | Awaited player | A player whose gamepad went while they played with it, for whom the game loop pauses until they press something |
+| Primitive layer | The primitives of an API: fast, without opinion, each usable alone (principle 10) |
+| Productivity layer | The opinionated level of an API, built from its primitive layer, which does what a finished program is expected to do (principle 10) |
+| Application profile | A named set of defaults for one kind of program, in a registry: `desktop`, `game`, `web`, `mobile`, `console`, `console_gui` (decision 0031) |
+| Stub | A profile or a backend whose contract, defaults and tests exist, and whose running is a "not implemented" failure on every platform today |
+| Simulated profile | A profile run in a desktop window of its shape, with its policy, on a platform that does not implement it |
+| Design resolution | The size, in units, an application is laid out for, which the display policy fits to a frame |
+| Orientation | Whether a frame, or a design, is wider than tall (landscape) or taller than wide (portrait); an application permits a set of them |
+| Appearance | Whether a GUI is drawn light or dark; a look has one theme for each |
+| Look | A named family of themes, with a light and a dark appearance: the engine's own, after Apple's, and Solarized |
+| Surface | A widget that gives the renderer a rectangle to draw a 3D scene in |
+| Native module | C code that extends the runtime, described by one descriptor and taken statically or dynamically by the same contract (decision 0033) |
+| Console GUI | A GUI of cells in a terminal, as curses makes |
 
 ## Open Questions
 
@@ -802,5 +941,6 @@ Raise the following open questions when they can no longer be deferred:
 - **D3D12 Agility SDK.** Do we ship Microsoft's redistributable `D3D12Core.dll` to get newer shader models and features (work graphs, SM 6.8+), or stay on the OS runtime?
 - **Physics scope.** Collision queries only, or a full rigid-body solver?
 - **Actors and the ECS.** Scenes are now trees of actors with components. Is the archetype ECS above still the storage for hot simulation data under that tree (as Unreal's Mass sits under its actors), or does the actor tree replace it?
-- **Native plugins.** Plugins are written in Ruby. Will a plugin ever need C code of its own, loaded as a dynamic library, and on what terms?
+- **Native plugins.** Plugins are written in Ruby. C code reaches the runtime as a native module (decision 0033). May a studio plugin carry a native module of its own, and what may that module touch?
+- **Console GUI widgets.** The `console_gui` profile has the terminal's screen and a loop. Is its widget toolkit the graphical GUI drawn in cells, or a toolkit of its own with the same API?
 - **Fibers.** Are task-system fibers worth adopting after we profile the first scheduler?
