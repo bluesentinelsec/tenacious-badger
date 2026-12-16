@@ -727,6 +727,30 @@ TB_TEST(app_run, a_description_changes_its_profiles_design_and_look)
     close_case(&made);
 }
 
+/* A profile whose window mode is none of a window's gives the setting no
+ * default: the window opens as the settings say. */
+TB_TEST(app_run, a_profile_with_no_such_window_mode_leaves_the_setting_alone)
+{
+    app_case made = {0};
+    app_record record = {0};
+    tb_app_profile odd = *tb_app_profile_desktop();
+
+    require_windowing();
+    open_case(&made);
+    odd.window_mode = (tb_window_mode)99;
+    TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                         "display.window_mode", "windowed"),
+                         ==, TB_SETTING_OK);
+    tb_app_desc desc = window_desc(&made, &record, &odd);
+    desc.frames = 2;
+    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(record.frames, ==, 2);
+    TB_TEST_EXPECT(
+        !tb_setting_has_layer(made.engine.display.window_mode, TB_SETTING_LAYER_DEFAULT_FILE));
+    TB_TEST_EXPECT_UINT(record.window.mode, ==, TB_WINDOW_MODE_WINDOWED);
+    close_case(&made);
+}
+
 /* The runner keeps settings of its own when it is given none. */
 TB_TEST(app_run, an_application_without_settings_of_its_own_is_given_them)
 {

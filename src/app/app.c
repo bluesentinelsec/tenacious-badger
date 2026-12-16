@@ -115,9 +115,14 @@ static void tb_app_apply_profile(tb_app *app)
     const tb_viewport_policy *const policy = &profile->policy;
     char text[TB_APP_VALUE_CAPACITY] = {0};
 
-    tb_app_default(
-        engine->display.window_mode,
-        tb_setting_choice_name(engine->display.window_mode, (size_t)profile->window_mode));
+    /* A mode that is none of the window's is no default: the setting keeps
+     * its own. */
+    if ((size_t)profile->window_mode < tb_setting_choice_count(engine->display.window_mode))
+    {
+        tb_app_default(
+            engine->display.window_mode,
+            tb_setting_choice_name(engine->display.window_mode, (size_t)profile->window_mode));
+    }
     if (profile->window_width > 0 && profile->window_height > 0)
     {
         tb_app_default_unsigned(engine->display.window_width, profile->window_width);
