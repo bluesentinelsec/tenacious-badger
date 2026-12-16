@@ -666,3 +666,19 @@ player's choice. New kinds make an application's windows: `separator`,
 drop (`tb_widget_drag()`, `tb_drag_source()`). The studio's Level Designer
 demo shows all of it: actors dragged into a scene, a terrain sculpted with
 a brush, and the level played.
+
+One entry runs every kind of program (`badger/app.h`). An application
+profile is the defaults of one kind: `desktop`, a resizable window laid
+out in logical pixels; `game`, borderless fullscreen at a design of 1920 by
+1080; `console`, no window; `console_gui`, a terminal's screen; and `web`
+and `mobile`, which are stubs that no platform runs yet and that
+`simulate` shows in a desktop window. `tb_app_run()` opens what the
+profile needs, runs the application's callbacks, and hands it the window,
+the renderer, the GUI, the loop and the settings it opened. A design turns
+with the frame where the application permits the orientation
+(`tb_viewport_policy_oriented()`). C code extends the runtime as a native
+module (`badger/module.h`): one descriptor, linked in or loaded from a
+shared library beside the executable, built either way by
+`badger_add_module()` and fetched at configure time by
+`badger_fetch_module()`. See [applications](applications.md) and
+[modules](modules.md).

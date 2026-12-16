@@ -46,15 +46,16 @@
  * **Profiles.** A profile is a named set of defaults for one kind of
  * program:
  *
- * | Profile | Front | Its defaults |
- * | --- | --- | --- |
- * | `desktop` | a window | resizable; no design size, so a unit is a logical pixel; the pointer
- * first; light | | `game` | a window | borderless fullscreen; a design of 1920 by 1080, expanded; a
- * gamepad or the keys first; dark | | `web` | a window, in a browser | a design of 1280 by 720,
- * expanded; the pointer first. A stub | | `mobile` | a window, on a phone | fullscreen; a design of
- * 1080 by 1920, its width kept; portrait alone; touch first. A stub | | `console` | none |
- * arguments, streams and an exit code | | `console_gui` | a terminal's screen | cells; the keys
- * first |
+ * - **`desktop`**, a window: resizable; no design size, so a unit is a
+ *   logical pixel; the pointer first; light.
+ * - **`game`**, a window: borderless fullscreen; a design of 1920 by 1080,
+ *   expanded; a gamepad or the keys first; dark.
+ * - **`web`**, a window in a browser: a design of 1280 by 720, expanded;
+ *   the pointer first. A stub.
+ * - **`mobile`**, a window on a phone: fullscreen; a design of 1080 by
+ *   1920, its width kept; portrait alone; touch first. A stub.
+ * - **`console`**, no front: arguments, streams and an exit code.
+ * - **`console_gui`**, a terminal's screen: cells; the keys first.
  *
  * **Stubs.** No platform runs `web` or `mobile` yet. Their profiles are
  * real, and so is their policy, which is tested; running one is a "not
