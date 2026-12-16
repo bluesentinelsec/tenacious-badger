@@ -49,7 +49,8 @@ tb_gamepad_system_poll(gamepads);
 tb_gamepad_event event = {0};
 while (tb_gamepad_system_next_event(gamepads, &event))
 {
-    /* TB_GAMEPAD_EVENT_CONNECTED or _DISCONNECTED, of event.slot */
+    /* TB_GAMEPAD_EVENT_CONNECTED or _DISCONNECTED, of event.slot, and
+     * event.info: what the pad is, or was. */
 }
 for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
 {
@@ -60,10 +61,16 @@ for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
 ```
 
 A game reads pads through the [input module](input.md) as actions, which
-`tb_input_feed_gamepad()` feeds, or reads their states directly. The
-[game loop](game-loop.md#input) opens the gamepads, polls them, feeds their
-states and assigns them to players, so a game on the loop does none of the
-above itself. The studio's `gamepad` demo ([developer demos](demo.md#the-developer-demos)) shows every
+`tb_input_feed_gamepad()` feeds, or reads their states directly.
+
+**Two levels.** This interface is the low one: it reads pads, says when one
+comes or goes, and decides nothing, so that a caller builds what it needs on
+it. The [game loop](game-loop.md#players-and-pads) is the high one, built on
+this and nothing else: it opens the gamepads, polls them, feeds their states,
+gives each pad to a player, gives a pad that comes back to the player who
+lost it, pauses when the pad in a player's hands goes, and tells the game of
+each, so a game on the loop does none of the above itself and still decides
+otherwise where it wants to. The studio's `gamepad` demo ([developer demos](demo.md#the-developer-demos)) shows every
 connected pad live, and rumbles them on R.
 
 ## Slots and hot-plugging
@@ -73,6 +80,13 @@ poll that finds it to the poll that finds it gone; a pad plugged in later
 takes the lowest free slot. A pad that comes or goes is an event, in the
 order the polls saw them, and a pad unplugged and another plugged in between
 two polls are both. An empty slot's state and info are all zero.
+
+An event carries the pad's info: what it is when it comes, and, when it
+goes, what it was, which its slot no longer says. Each connection has an
+`id`, from 1, never given twice while the system lasts: what tells a pad
+from the one that was in its slot before. A pad that goes and comes back is
+a new connection, with the name and IDs it had: the game loop knows it
+again by those.
 
 | Platform | Slots | A pad that comes | A pad that goes |
 | --- | --- | --- | --- |

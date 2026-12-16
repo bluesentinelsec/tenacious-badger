@@ -69,23 +69,82 @@ gives the input, or NULL.
   it changes. The input reads the other `controls.*` settings itself, at
   every tick.
 
-**Players and pads.** Player 0 has the keyboard and the mouse, and the first
-pad. A pad plugged in later goes to the first player without one; with a
-single player, every pad is player 0's, so a Steam Deck's own controls and a
-pad plugged into it both play. Once every player has one, another pad is
-nobody's until a player's pad is unplugged. A pad unplugged releases what it
-held and belongs to nobody; the next pad plugged in, in any slot, takes the
-first player without one. A game reassigns a pad with
-`tb_input_assign_device(input, TB_INPUT_DEVICE_GAMEPAD(slot), player)`, and
-the loop keeps it so until the pad is unplugged.
+### Players and pads
 
-**Fake pads.** `tb_game_loop_inject_gamepad(loop, slot, &state, &info)` gives
+The [gamepad system](gamepad.md) says when a pad comes and goes and leaves
+what to do about it to its caller. The loop is that caller for a game that
+has no wish to be: it does with pads what a finished game is expected to do,
+tells the game, and lets the game do otherwise.
+
+- **A pad that comes is a player's.** Player 0 has the keyboard and the
+  mouse, and the first pad. A pad plugged in later goes to the first player
+  without one; with a single player, every pad is player 0's, so a Steam
+  Deck's own controls and a pad plugged into it both play. Once every player
+  has one, another pad is nobody's until a player's pad is unplugged.
+- **A pad that comes back goes back.** A pad unplugged releases what it
+  held and belongs to nobody. Its player, if they have no other pad, is
+  given the next pad that comes, in any slot, before a player who never had
+  one: a pad whose battery died is its player's again when it wakes, and so
+  is the pad a player takes up in its place. Of two players who wait, the
+  one whose pad it is goes first, by its name and IDs, then the one who has
+  waited longest.
+- **The game is told.** The loop's `gamepad` callback is called for every
+  pad that comes and goes, real or [fake](#fake-pads), after the loop has
+  done the above:
+
+  ```c
+  static void on_gamepad(void *context, const tb_game_gamepad_event *event)
+  {
+      /* event->type, ->slot, ->info (what the pad is, or was), ->player,
+       * ->returned (it came back to a player who had lost one), and
+       * ->in_use (the pad that went was the one its player was using). */
+  }
+  ```
+
+- **The game decides otherwise.** It reassigns a pad with
+  `tb_input_assign_device(input, TB_INPUT_DEVICE_GAMEPAD(slot), player)`, from
+  the callback or at any time, and the loop keeps it so until the pad is
+  unplugged. A game that wants none of this gives the loop its own gamepad
+  system and input, or `disable_gamepads`, and reads the system's events
+  itself.
+
+### When a pad goes
+
+A pad that is unplugged, or whose battery dies, while its player plays with
+it, leaves a game running with nobody at the controls. Consoles require a
+game to pause then, and players expect it. The loop does, while
+`gameplay.pause_when_gamepad_disconnects` is on, as it is unless a game or a
+player turns it off:
+
+- The pad was **in use** if it was the device its player last gave a key
+  from. A pad that goes while its player uses the keyboard, or another pad,
+  pauses nothing.
+- The loop then **awaits the player**: `tb_game_loop_paused()` is true and
+  no tick runs, while frames go on, so that the game draws "Reconnect your
+  controller" while `tb_game_loop_awaiting_player(loop, player)` says to.
+- The wait ends when the player **presses** a button of any pad that is
+  theirs, the one that came back among them, or a key of the keyboard if the
+  keyboard is theirs. A pad that comes back does not end it by itself: it
+  may not be in the player's hands yet.
+- `tb_game_loop_set_awaiting_player(loop, player, false)` ends it for a
+  player who has left, so that the others play on; with `true`, a game
+  awaits a player for a reason of its own.
+- A replayed recording awaits nobody.
+
+The [host](demo.md) shows its pause menu instead, which the player resumes
+from, and lets the loop's own wait go.
+
+### Fake pads
+
+`tb_game_loop_inject_gamepad(loop, slot, &state, &info)` gives
 a slot a pad's state as if the gamepads had read it, for tests and
 demonstrations: a connected state plugs a pad in, assigned as any pad is,
 and one not connected unplugs it. `tb_game_loop_gamepad_info()` says what a
 slot's pad is, real or fake.
 
-**Prompts.** `tb_game_loop_action_prompt(loop, player, context, action,
+### Prompts
+
+`tb_game_loop_action_prompt(loop, player, context, action,
 &prompt)` gives how to show the key a player presses for an action, for a
 hint bar: of the keyboard and mouse, or of the pad the player used last,
 labeled as its family labels it, with the keyboard's label in the active
@@ -127,7 +186,9 @@ ticks it missed.
 A paused game runs no ticks and its simulated time stands still, while frames
 go on: the options menu draws over a frozen world. The game pauses with
 `tb_game_loop_set_paused()`; the loop also pauses while the window has no
-focus, when `gameplay.pause_when_unfocused` says to. `developer.time_scale`
+focus, when `gameplay.pause_when_unfocused` says to, and while it awaits a
+player whose pad went, when `gameplay.pause_when_gamepad_disconnects` says
+to ([when a pad goes](#when-a-pad-goes)). `developer.time_scale`
 slows or speeds simulated time.
 
 ## Quitting

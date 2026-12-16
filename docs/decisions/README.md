@@ -44,3 +44,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0027](0027-scaffold-console-and-private-cli.md) | A new tool keeps its command line in `internal/` and calls `Badger::Log` from `main` |
 | [0028](0028-console-log-streams.md) | Console logs send error and above to standard error, and the levels below to standard output |
 | [0029](0029-sdl-gamecontrollerdb.md) | Gamepads are read through SDL's database of mappings, carried as data and read by the engine's own code |
+| [0030](0030-primitives-and-opinions.md) | A subsystem offers low-level primitives, and opinionated high-level APIs over them that follow best practice; gamepads first |

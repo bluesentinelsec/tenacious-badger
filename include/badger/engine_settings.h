@@ -103,6 +103,9 @@ typedef struct tb_engine_settings
     struct
     {
         tb_setting *pause_when_unfocused; /**< Pause while the window does not have the focus. */
+        /** `gameplay.pause_when_gamepad_disconnects`: pause while a player
+         * whose gamepad went has taken up no other. */
+        tb_setting *pause_when_gamepad_disconnects;
     } gameplay;
     /** Family `display`. */
     struct

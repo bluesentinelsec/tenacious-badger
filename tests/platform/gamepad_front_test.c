@@ -455,3 +455,69 @@ TB_TEST(platform_gamepad_front, a_backend_is_given_the_mappings_a_game_adds)
     TB_TEST_EXPECT_UINT(fake_mappings_given, ==, 2);
     tb_gamepad_system_close(system);
 }
+
+/* An event says which pad it is of: what the pad is when it comes, and what
+ * it was when it goes, which its slot no longer says. Each connection has a
+ * number of its own, so that a pad that came back into a slot is told from
+ * the one that left it. */
+TB_TEST(platform_gamepad_front, an_event_says_which_pad_came_or_went)
+{
+    fake_backend backend = {0};
+    tb_gamepad_system *const system = tb_gamepad_system_make(&fake_ops, &backend, fake_clock);
+    tb_gamepad_event event = {0};
+    tb_gamepad_info info = {0};
+    uint64_t first = 0;
+
+    plug(&backend, 1, 5, true);
+    backend.pads[1].info.vendor = 0x054c;
+    backend.pads[1].info.product = 0x0ce6;
+    tb_gamepad_system_poll(system);
+    TB_TEST_REQUIRE(tb_gamepad_system_next_event(system, &event));
+    TB_TEST_EXPECT_INT(event.type, ==, TB_GAMEPAD_EVENT_CONNECTED);
+    TB_TEST_EXPECT_STRING(event.info.name, ==, "Pad");
+    TB_TEST_EXPECT_UINT(event.info.product, ==, 0x0ce6);
+    /* Its family is settled, as tb_gamepad_get_info() settles it. */
+    TB_TEST_EXPECT_INT(event.info.family, ==, TB_GAMEPAD_FAMILY_PLAYSTATION);
+    TB_TEST_EXPECT_HEX(event.info.capabilities, ==, TB_GAMEPAD_CAPABILITY_RUMBLE);
+    first = event.info.id;
+    TB_TEST_EXPECT_UINT(first, ==, 1);
+    tb_gamepad_get_info(system, 1, &info);
+    TB_TEST_EXPECT_UINT(info.id, ==, first);
+    tb_gamepad_get_info(system, 0, &info);
+    TB_TEST_EXPECT_UINT(info.id, ==, 0);
+
+    /* It stays, and its backend says more of it: no event, and its info
+     * follows, with the number it had. */
+    tb_gamepad_copy_name(backend.pads[1].info.name, "Renamed", 7);
+    tb_gamepad_system_poll(system);
+    TB_TEST_EXPECT(!tb_gamepad_system_next_event(system, &event));
+    tb_gamepad_get_info(system, 1, &info);
+    TB_TEST_EXPECT_STRING(info.name, ==, "Renamed");
+    TB_TEST_EXPECT_UINT(info.id, ==, first);
+
+    /* Another takes its slot between two polls: the one that went is said
+     * as it was, and the one that came has a number of its own. */
+    plug(&backend, 1, 6, false);
+    tb_gamepad_system_poll(system);
+    TB_TEST_REQUIRE(tb_gamepad_system_next_event(system, &event));
+    TB_TEST_EXPECT_INT(event.type, ==, TB_GAMEPAD_EVENT_DISCONNECTED);
+    TB_TEST_EXPECT_STRING(event.info.name, ==, "Renamed");
+    TB_TEST_EXPECT_UINT(event.info.id, ==, first);
+    TB_TEST_EXPECT_UINT(event.info.product, ==, 0x0ce6);
+    TB_TEST_REQUIRE(tb_gamepad_system_next_event(system, &event));
+    TB_TEST_EXPECT_INT(event.type, ==, TB_GAMEPAD_EVENT_CONNECTED);
+    TB_TEST_EXPECT_STRING(event.info.name, ==, "Pad");
+    TB_TEST_EXPECT_UINT(event.info.id, ==, 2);
+    TB_TEST_EXPECT_UINT(event.info.product, ==, 0);
+
+    /* It goes: its slot says nothing, and its event what it was. */
+    backend.pads[1] = (tb_gamepad_pad){0};
+    tb_gamepad_system_poll(system);
+    TB_TEST_REQUIRE(tb_gamepad_system_next_event(system, &event));
+    TB_TEST_EXPECT_INT(event.type, ==, TB_GAMEPAD_EVENT_DISCONNECTED);
+    TB_TEST_EXPECT_UINT(event.info.id, ==, 2);
+    tb_gamepad_get_info(system, 1, &info);
+    TB_TEST_EXPECT_UINT(info.id, ==, 0);
+    TB_TEST_EXPECT(info.name[0] == '\0');
+    tb_gamepad_system_close(system);
+}

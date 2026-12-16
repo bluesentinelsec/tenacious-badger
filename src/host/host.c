@@ -208,12 +208,51 @@ static void tb_host_close_requested(tb_host *host)
  * Input.
  * ------------------------------------------------------------------------- */
 
+/* A test's unplugged pad: a fake one comes into the last slot, has a
+ * button pressed that no action of the shell is bound to, so that it is
+ * the pad the player is using, and goes. */
+static void tb_host_unplug_pad(tb_host *host)
+{
+    const size_t slot = TB_GAMEPAD_SLOT_COUNT - 1u;
+    const tb_gamepad_state pressed = {.connected = true,
+                                      .buttons = 1u << TB_GAMEPAD_BUTTON_LEFT_PADDLE_2};
+    const tb_gamepad_state gone = {0};
+
+    tb_game_loop_inject_gamepad(host->loop, slot, &pressed, NULL);
+    tb_game_loop_inject_gamepad(host->loop, slot, &gone, NULL);
+}
+
+/* A pad came or went. When the pad the player was using goes, the scene is
+ * paused under the pause menu, as when the window loses the focus, so that
+ * the player comes back to a game that waited for them. The shell's menu is
+ * what the player resumes from, so the loop's own wait for the player is
+ * let go. */
+static void tb_host_on_gamepad(void *user, const tb_game_gamepad_event *event)
+{
+    tb_host *const host = user;
+
+    if (event->type != TB_GAMEPAD_EVENT_DISCONNECTED || !event->in_use)
+    {
+        return;
+    }
+    tb_game_loop_set_awaiting_player(host->loop, event->player, false);
+    if (tb_setting_boolean(host->engine->gameplay.pause_when_gamepad_disconnects))
+    {
+        tb_host_pause(host);
+    }
+}
+
 static void tb_host_act(tb_host *host, const tb_host_input_action *action)
 {
     const tb_host_screen screen = tb_host_shell_screen(host->shell);
 
     if (!tb_host_director_settled(host->director))
     {
+        return;
+    }
+    if (action->action == TB_HOST_ACTION_UNPLUG)
+    {
+        tb_host_unplug_pad(host);
         return;
     }
     if (action->action == TB_HOST_ACTION_MENU)
@@ -1022,6 +1061,7 @@ static void tb_host_open_loop(tb_host *host)
                                 .callbacks = {.tick = tb_host_on_tick,
                                               .frame = tb_host_on_frame,
                                               .event = tb_host_on_event,
+                                              .gamepad = tb_host_on_gamepad,
                                               .context = host}});
     host->gamepads = tb_game_loop_gamepads(host->loop);
     if (host->options->navigate == NULL)

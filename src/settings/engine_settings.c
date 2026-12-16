@@ -235,6 +235,9 @@ static void tb_engine_add_gameplay(tb_settings *settings, tb_engine_settings *en
     engine->gameplay.pause_when_unfocused =
         tb_engine_boolean(settings, "gameplay.pause_when_unfocused",
                           "Pause the game while its window does not have the focus.", true);
+    engine->gameplay.pause_when_gamepad_disconnects =
+        tb_engine_boolean(settings, "gameplay.pause_when_gamepad_disconnects",
+                          "Pause the game when the gamepad a player is using disconnects.", true);
 }
 
 static void tb_engine_add_display(tb_settings *settings, const tb_engine_settings_options *options,

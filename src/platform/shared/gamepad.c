@@ -48,6 +48,10 @@ struct tb_gamepad_system
     tb_gamepad_clock *clock;
     tb_gamepad_pad pads[TB_GAMEPAD_SLOT_COUNT];
     uint64_t seen[TB_GAMEPAD_SLOT_COUNT]; /* Each slot's serial as the last poll saw it. */
+    /* What each slot's pad is, as the last poll left it: what an event of
+     * a pad that went says it was. All zero for an empty slot. */
+    tb_gamepad_info known[TB_GAMEPAD_SLOT_COUNT];
+    uint64_t last_id; /* The last connection's number. */
     tb_gamepad_motors motors[TB_GAMEPAD_SLOT_COUNT];
     tb_gamepad_mappings *mappings; /* Which the backend reads pads by, if it reads by any. */
     tb_array *events;              /* tb_gamepad_event, a queue from `next_event`. */
@@ -414,9 +418,20 @@ void tb_gamepad_system_close(tb_gamepad_system *system)
 
 static void tb_gamepad_queue(tb_gamepad_system *system, tb_gamepad_event_type type, size_t slot)
 {
-    const tb_gamepad_event event = {type, slot};
+    const tb_gamepad_event event = {.type = type, .slot = slot, .info = system->known[slot]};
 
     (void)tb_array_push(system->events, &event);
+}
+
+/* What a slot's pad is, as its backend says now: its family settled, and
+ * the number of its connection, which the backend does not know. */
+static void tb_gamepad_learn(tb_gamepad_system *system, size_t slot)
+{
+    const uint64_t id = system->known[slot].id;
+
+    system->known[slot] = system->pads[slot].info;
+    system->known[slot].family = tb_gamepad_settle_family(&system->known[slot], system->steam_deck);
+    system->known[slot].id = id;
 }
 
 /* What the backend's poll changed of a slot: a pad that went, whose rumble
@@ -432,16 +447,25 @@ static void tb_gamepad_compare(tb_gamepad_system *system, size_t slot)
     }
     if (was == pad->serial)
     {
+        /* A pad that stays may be read by a mapping added since. */
+        if (was != 0)
+        {
+            tb_gamepad_learn(system, slot);
+        }
         return;
     }
     if (was != 0)
     {
         system->motors[slot] = (tb_gamepad_motors){0};
         tb_gamepad_queue(system, TB_GAMEPAD_EVENT_DISCONNECTED, slot);
+        system->known[slot] = (tb_gamepad_info){0};
     }
     if (pad->serial != 0)
     {
         pad->state.connected = true;
+        system->last_id++;
+        system->known[slot].id = system->last_id;
+        tb_gamepad_learn(system, slot);
         tb_gamepad_queue(system, TB_GAMEPAD_EVENT_CONNECTED, slot);
         if (system->ops->player != NULL)
         {
@@ -499,17 +523,20 @@ void tb_gamepad_get_info(const tb_gamepad_system *system, size_t slot, tb_gamepa
     TB_ASSERT(system != NULL);
     TB_ASSERT(info != NULL);
     TB_ASSERT_MSG(slot < TB_GAMEPAD_SLOT_COUNT, "a slot below TB_GAMEPAD_SLOT_COUNT");
-    *info = system->pads[slot].info;
-    if (system->pads[slot].serial != 0)
-    {
-        info->family = tb_gamepad_settle_family(info, system->steam_deck);
-    }
+    *info = system->known[slot];
 }
 
 void tb_gamepad_system_set_steam_deck(tb_gamepad_system *system, bool steam_deck)
 {
     TB_ASSERT(system != NULL);
     system->steam_deck = steam_deck;
+    for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
+    {
+        if (system->seen[slot] != 0)
+        {
+            tb_gamepad_learn(system, slot);
+        }
+    }
 }
 
 /* ---------------------------------------------------------------------------

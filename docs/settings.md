@@ -166,6 +166,7 @@ settings. The **Honored by** column says which subsystem applies each one.
 | Setting | Type | Default | Honored by |
 | --- | --- | --- | --- |
 | `gameplay.pause_when_unfocused` | boolean | `true` | [the game loop](game-loop.md) |
+| `gameplay.pause_when_gamepad_disconnects` | boolean | `true` | [the game loop](game-loop.md#when-a-pad-goes), which pauses for a player whose pad went, and [the host](demo.md), which shows its pause menu |
 
 Games add their own, such as difficulty.
 
