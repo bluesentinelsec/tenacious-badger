@@ -440,6 +440,11 @@ static bool tb_gui_button_event(tb_widget widget, void *data, const tb_gui_event
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_POPUP_CLOSE:
     case TB_GUI_EVENT_BACK:
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION:
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DROP:
+    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }
@@ -504,4 +509,7 @@ void tb_gui_register_builtins(tb_gui *gui)
     tb_gui_register_message_box(gui);
     tb_gui_register_image(gui);
     tb_gui_register_canvas(gui);
+    tb_gui_register_controls(gui);
+    (void)tb_gui_register_class(gui, tb_switch_class());
+    tb_gui_register_looks(gui);
 }

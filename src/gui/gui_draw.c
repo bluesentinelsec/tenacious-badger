@@ -226,6 +226,8 @@ void tb_gui_build_commands(tb_gui *gui)
             tb_gui_draw_node(gui, popup.index, all, layer);
         }
     }
+    /* What is dragged is in front of everything. */
+    tb_gui_drag_draw(gui, gui->layer + 1 + (int32_t)(gui->modal_count + gui->popup_count));
 }
 
 const tb_ui_command *tb_gui_commands(const tb_gui *gui, size_t *count)

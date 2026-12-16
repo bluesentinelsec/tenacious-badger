@@ -1,6 +1,6 @@
-/* Check buttons and radio buttons: a box ticked and cleared, and one of a
- * group chosen, each showing and setting a variable by its values as text,
- * as Tk's do. */
+/* Check buttons, switches, and radio buttons: a box ticked and cleared, a
+ * track whose knob is slid on and off, and one of a group chosen, each
+ * showing and setting a variable by its values as text, as Tk's do. */
 #include "gui_values.h"
 
 #include "badger/assert.h"
@@ -18,6 +18,11 @@
 /* A tick's thickness, and a radio button's dot, in sides. */
 #define TB_GUI_TICK_THICKNESS 0.14f
 #define TB_GUI_DOT 0.5f
+/* A switch's track: as high as a line of text less a little, and wider by
+ * this much; its knob's gap from the track's edge, in heights. */
+#define TB_GUI_SWITCH_LINES 0.95f
+#define TB_GUI_SWITCH_ASPECT 1.75f
+#define TB_GUI_SWITCH_KNOB_GAP 0.1f
 
 /* A check button and a radio button. */
 typedef struct tb_gui_choice
@@ -86,9 +91,28 @@ static const tb_widget_style_desc tb_gui_radiobutton_style = {
     .elements = tb_gui_choice_elements,
     .element_count = TB_GUI_CHOICE_ELEMENTS};
 
+static const tb_widget_style_desc tb_gui_switch_style = {.name = "Switch",
+                                                         .states = TB_GUI_VALUES_STATES |
+                                                                   TB_WIDGET_SELECTED,
+                                                         .elements = tb_gui_choice_elements,
+                                                         .element_count = TB_GUI_CHOICE_ELEMENTS};
+
+static bool tb_gui_is_switch(tb_widget widget);
+
+/* An indicator's height: a box's side, or a switch's track's. */
 static float tb_gui_indicator_side(tb_widget widget)
 {
-    return tb_gui_values_measures(widget).line_height * TB_GUI_INDICATOR_LINES;
+    const float lines = tb_gui_is_switch(widget) ? TB_GUI_SWITCH_LINES : TB_GUI_INDICATOR_LINES;
+
+    return tb_gui_values_measures(widget).line_height * lines;
+}
+
+/* An indicator's width: its side, or a switch's track, which is longer. */
+static float tb_gui_indicator_width(tb_widget widget)
+{
+    const float side = tb_gui_indicator_side(widget);
+
+    return tb_gui_is_switch(widget) ? side * TB_GUI_SWITCH_ASPECT : side;
 }
 
 /* The gap between an indicator and its text. */
@@ -101,7 +125,7 @@ static tb_vec2 tb_gui_choice_measure(tb_widget widget, const void *data)
 {
     const tb_gui_choice *const choice = data;
     const tb_gui_text_block block = {.text = tb_gui_string_text(&choice->text)};
-    const float side = tb_gui_indicator_side(widget);
+    const float side = tb_gui_indicator_width(widget);
     const float line = tb_gui_values_measures(widget).line_height;
     const tb_vec2 text = tb_widget_measure_text(widget, &block);
     const float gap = text.x > 0.0f ? tb_gui_indicator_gap(widget) : 0.0f;
@@ -114,13 +138,14 @@ static tb_canvas_rect tb_gui_indicator_rect(tb_widget widget, tb_canvas_rect rec
 {
     const float side = tb_gui_indicator_side(widget);
 
-    return (tb_canvas_rect){rect.x, rect.y + (rect.height - side) * 0.5f, side, side};
+    return (tb_canvas_rect){rect.x, rect.y + (rect.height - side) * 0.5f,
+                            tb_gui_indicator_width(widget), side};
 }
 
 static void tb_gui_choice_draw_text(tb_widget widget, const tb_gui_choice *choice,
                                     tb_gui_paint *paint, tb_canvas_rect rect, const tb_style *style)
 {
-    const float offset = tb_gui_indicator_side(widget) + tb_gui_indicator_gap(widget);
+    const float offset = tb_gui_indicator_width(widget) + tb_gui_indicator_gap(widget);
     const tb_gui_text_block block = {.text = tb_gui_string_text(&choice->text),
                                      .anchor = TB_GUI_ANCHOR_W};
     const tb_canvas_rect text = {rect.x + offset, rect.y, rect.width - offset, rect.height};
@@ -154,6 +179,27 @@ static void tb_gui_checkbutton_draw(tb_widget widget, const void *data, tb_gui_p
         tb_gui_paint_line(paint, left, middle, side * TB_GUI_TICK_THICKNESS, mark);
         tb_gui_paint_line(paint, middle, right, side * TB_GUI_TICK_THICKNESS, mark);
     }
+    tb_gui_choice_draw_text(widget, choice, paint, rect, style);
+}
+
+/* A switch: a track round at its ends, its knob at the left while it is
+ * off and at the right while it is on. */
+static void tb_gui_switch_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
+{
+    const tb_gui_choice *const choice = data;
+    const tb_style *const style = tb_gui_choice_style(widget, choice);
+    const tb_canvas_rect rect = tb_gui_paint_rect(paint);
+    const tb_canvas_rect track = tb_gui_indicator_rect(widget, rect);
+    const float gap = track.height * TB_GUI_SWITCH_KNOB_GAP;
+    const float knob = track.height - 2.0f * gap;
+    const float left =
+        tb_gui_choice_selected(choice) ? track.x + track.width - gap - knob : track.x + gap;
+    tb_style round = *style;
+
+    round.radius = track.height * 0.5f;
+    tb_gui_paint_box(paint, track, &round);
+    tb_gui_paint_fill(paint, (tb_canvas_rect){left, track.y + gap, knob, knob}, knob * 0.5f,
+                      tb_style_color(style, TB_GUI_CHOICE_MARK));
     tb_gui_choice_draw_text(widget, choice, paint, rect, style);
 }
 
@@ -291,6 +337,11 @@ static bool tb_gui_choice_event(tb_widget widget, tb_gui_choice *choice, const t
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_POPUP_CLOSE:
     case TB_GUI_EVENT_BACK:
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION:
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DROP:
+    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }
@@ -423,6 +474,31 @@ static const tb_widget_class tb_gui_radiobutton_kind = {
     .event = tb_gui_radiobutton_event,
     .style = &tb_gui_radiobutton_style};
 
+/* A switch is a check button by another look: its data, its properties,
+ * and its events are a check button's. */
+static const tb_widget_class tb_gui_switch_kind = {
+    .name = "switch",
+    .data_size = sizeof(tb_gui_choice),
+    .properties = tb_gui_checkbutton_properties,
+    .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_checkbutton_properties),
+    .flags = TB_WIDGET_CLASS_FOCUSABLE,
+    .mouse_filter = TB_GUI_MOUSE_STOP,
+    .init = tb_gui_checkbutton_init,
+    .measure = tb_gui_choice_measure,
+    .draw = tb_gui_switch_draw,
+    .event = tb_gui_checkbutton_event,
+    .style = &tb_gui_switch_style};
+
+static bool tb_gui_is_switch(tb_widget widget)
+{
+    return tb_widget_class_of(widget) == &tb_gui_switch_kind;
+}
+
+const tb_widget_class *tb_switch_class(void)
+{
+    return &tb_gui_switch_kind;
+}
+
 const tb_widget_class *tb_checkbutton_class(void)
 {
     return &tb_gui_checkbutton_kind;
@@ -443,6 +519,21 @@ tb_widget tb_checkbutton(tb_widget parent, const tb_checkbutton_desc *desc)
 {
     const tb_checkbutton_desc chosen = desc != NULL ? *desc : (tb_checkbutton_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_checkbutton_kind);
+    const tb_gui_value variable = tb_gui_variable(chosen.variable);
+    const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
+
+    tb_gui_choice_set_text(widget, "text", chosen.text != NULL ? chosen.text : "");
+    tb_gui_choice_set_text(widget, "on_value", chosen.on_value != NULL ? chosen.on_value : "1");
+    tb_gui_choice_set_text(widget, "off_value", chosen.off_value != NULL ? chosen.off_value : "0");
+    (void)tb_widget_set(widget, "variable", &variable);
+    (void)tb_widget_set(widget, "command", &command);
+    return widget;
+}
+
+tb_widget tb_switch(tb_widget parent, const tb_switch_desc *desc)
+{
+    const tb_switch_desc chosen = desc != NULL ? *desc : (tb_switch_desc){0};
+    const tb_widget widget = tb_widget_create(parent, &tb_gui_switch_kind);
     const tb_gui_value variable = tb_gui_variable(chosen.variable);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
 

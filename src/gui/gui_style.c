@@ -466,7 +466,7 @@ static void tb_gui_theme_release(tb_gui *gui, const tb_theme *theme)
 void tb_gui_styles_init(tb_gui *gui, tb_theme *theme)
 {
     gui->style_epoch = 1;
-    gui->default_theme = tb_theme_create_tool(&gui->theme);
+    gui->default_theme = tb_gui_make_default_theme(gui);
     tb_gui_theme_acquire(gui, gui->default_theme);
     if (theme != NULL)
     {
@@ -487,7 +487,7 @@ void tb_gui_styles_free(tb_gui *gui)
 
 void tb_gui_styles_palette_changed(tb_gui *gui)
 {
-    tb_theme *const made = tb_theme_create_tool(&gui->theme);
+    tb_theme *const made = tb_gui_make_default_theme(gui);
 
     tb_gui_theme_release(gui, gui->default_theme);
     tb_theme_destroy(gui->default_theme);

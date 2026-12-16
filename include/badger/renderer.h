@@ -75,6 +75,7 @@
 #define TB_RENDERER_H
 
 #include "badger/api.h"
+#include "badger/geometry.h"
 #include "badger/math.h"
 #include "badger/rhi.h"
 #include "badger/text.h"
@@ -310,6 +311,51 @@ TB_API tb_mat4 tb_camera_projection_fit(const tb_camera *camera, float aspect,
  */
 TB_API tb_vec2 tb_camera_half_extent(const tb_camera *camera, float aspect, float reference_aspect);
 
+/**
+ * @brief A rectangle of a view that a camera's picture is placed in: its
+ * left, its top, its width and its height as fractions of the view, from
+ * the view's top left. `{0, 0, 1, 1}` is the whole view.
+ */
+typedef struct tb_camera_rect
+{
+    float x;      /**< Its left edge, from 0 at the view's left to 1 at its right. */
+    float y;      /**< Its top edge, from 0 at the view's top to 1 at its bottom. */
+    float width;  /**< Its width, as a share of the view's; more than 0. */
+    float height; /**< Its height, as a share of the view's; more than 0. */
+} tb_camera_rect;
+
+/**
+ * @brief The camera's projection for a view, with its picture placed in a
+ * rectangle of that view: what tb_camera_projection_fit() gives for the
+ * rectangle's aspect appears inside the rectangle, and the view beyond it
+ * shows what lies beyond the picture's edges. A tool draws its scene in a
+ * panel so, and covers the rest of the view with its interface.
+ * @param camera Required.
+ * @param aspect The rectangle's own aspect, width over height, in pixels;
+ * more than 0.
+ * @param reference_aspect As tb_camera_projection_fit().
+ * @param rect Where in the view the picture lies; its width and height more
+ * than 0.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_mat4 tb_camera_projection_in(const tb_camera *camera, float aspect,
+                                       float reference_aspect, tb_camera_rect rect);
+
+/**
+ * @brief The ray a camera sees along at a point of its picture: for a
+ * perspective camera from its position, for an orthographic one from the
+ * point of its plane, both along what it looks at there.
+ * @param camera Required.
+ * @param aspect As tb_camera_projection_fit().
+ * @param reference_aspect As tb_camera_projection_fit().
+ * @param point The point, from (-1, -1) at the picture's bottom left to
+ * (1, 1) at its top right.
+ * @return The ray, its direction of unit length.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_ray tb_camera_ray(const tb_camera *camera, float aspect, float reference_aspect,
+                            tb_vec2 point);
+
 /** @brief A constraint's name: "design", "vertical" or "horizontal";
  * "unknown" for another value. @par Threading Thread-safe. */
 TB_API const char *tb_camera_axis_constraint_name(tb_camera_axis_constraint constraint);
@@ -518,6 +564,26 @@ TB_API void tb_renderer_viewport_policy(const tb_renderer *renderer, tb_viewport
  * where the device draws the viewport render mode as the canvas mode.
  */
 TB_API tb_viewport tb_renderer_viewport(const tb_renderer *renderer);
+
+/**
+ * @brief Place the camera's picture in a rectangle of the viewport from the
+ * frame being drawn on, in the viewport's units: the 3D scene, its sky and
+ * its labels are projected so that the camera sees through the rectangle,
+ * at the rectangle's aspect and the camera's own vertical extent. The scene
+ * is still drawn over the whole viewport: what is outside the rectangle is
+ * for the caller to cover, as an interface's panels cover it around a
+ * surface widget (badger/gui.h). A renderer begins without one.
+ * @param width Units across; 0 or less, as `height`, for the whole
+ * viewport again.
+ */
+TB_API void tb_renderer_set_camera_rect(tb_renderer *renderer, float x, float y, float width,
+                                        float height);
+
+/**
+ * @brief The rectangle tb_renderer_set_camera_rect() set, as fractions of
+ * the viewport; `{0, 0, 1, 1}` when there is none.
+ */
+TB_API tb_camera_rect tb_renderer_camera_rect(const tb_renderer *renderer);
 
 /**
  * @brief Ask for a quality from the next frame on. The renderer takes what

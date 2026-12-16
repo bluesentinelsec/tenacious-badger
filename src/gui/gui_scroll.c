@@ -354,6 +354,11 @@ static bool tb_gui_scrollframe_event(tb_widget widget, void *data, const tb_gui_
     case TB_GUI_EVENT_CHANGED:
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_BACK:
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION:
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DROP:
+    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }

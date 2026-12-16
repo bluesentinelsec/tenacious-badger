@@ -940,10 +940,51 @@ void tb_renderer_update_viewport(tb_renderer *renderer)
     }
 }
 
+void tb_renderer_set_camera_rect(tb_renderer *renderer, float x, float y, float width, float height)
+{
+    const bool sized = width > 0.0f && height > 0.0f;
+
+    TB_ASSERT(renderer != NULL);
+    renderer->camera_rect[0] = sized ? x : 0.0f;
+    renderer->camera_rect[1] = sized ? y : 0.0f;
+    renderer->camera_rect[2] = sized ? width : 0.0f;
+    renderer->camera_rect[3] = sized ? height : 0.0f;
+}
+
+tb_camera_rect tb_renderer_camera_rect(const tb_renderer *renderer)
+{
+    const tb_vec2 size = renderer->viewport.size;
+    const float *const rect = renderer->camera_rect;
+
+    if (!(rect[2] > 0.0f) || !(rect[3] > 0.0f) || !(size.x > 0.0f) || !(size.y > 0.0f))
+    {
+        return (tb_camera_rect){0.0f, 0.0f, 1.0f, 1.0f};
+    }
+    return (tb_camera_rect){rect[0] / size.x, rect[1] / size.y, rect[2] / size.x, rect[3] / size.y};
+}
+
+float tb_renderer_camera_aspect(const tb_renderer *renderer)
+{
+    const tb_viewport *const viewport = &renderer->viewport;
+    const float *const rect = renderer->camera_rect;
+    const float across = rect[2] * viewport->scale.x;
+    const float down = rect[3] * viewport->scale.y;
+
+    return across > 0.0f && down > 0.0f ? across / down : 0.0f;
+}
+
 tb_mat4 tb_renderer_projection(const tb_renderer *renderer)
 {
     const tb_viewport *const viewport = &renderer->viewport;
+    const float aspect = tb_renderer_camera_aspect(renderer);
 
+    if (aspect > 0.0f)
+    {
+        /* A picture in a rectangle keeps the camera's vertical extent: its
+         * shape is the panel's, not the design's. */
+        return tb_camera_projection_in(&renderer->camera, aspect, 0.0f,
+                                       tb_renderer_camera_rect(renderer));
+    }
     return tb_camera_projection_fit(&renderer->camera, tb_viewport_aspect_of(viewport),
                                     tb_viewport_design_aspect(viewport));
 }

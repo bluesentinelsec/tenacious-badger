@@ -105,7 +105,8 @@ static bool tb_gui_enabled_chain(tb_gui *gui, uint32_t index)
 static bool tb_gui_reaches_disabled(tb_gui_event_kind kind)
 {
     return kind == TB_GUI_EVENT_LEAVE || kind == TB_GUI_EVENT_FOCUS_OUT ||
-           kind == TB_GUI_EVENT_RESIZE || kind == TB_GUI_EVENT_POPUP_CLOSE;
+           kind == TB_GUI_EVENT_RESIZE || kind == TB_GUI_EVENT_POPUP_CLOSE ||
+           kind == TB_GUI_EVENT_DRAG_LEAVE || kind == TB_GUI_EVENT_DRAG_END;
 }
 
 static tb_gui_event tb_gui_event_of(const tb_gui *gui, tb_gui_event_kind kind, tb_widget target)
@@ -252,6 +253,15 @@ static void tb_gui_send_kind(tb_gui *gui, tb_gui_event_kind kind, tb_widget targ
 tb_gui_event tb_gui_event_for(tb_widget widget, tb_gui_event_kind kind)
 {
     return tb_gui_event_of(widget.gui, kind, widget);
+}
+
+bool tb_gui_send_up(tb_widget widget, tb_gui_event *event)
+{
+    if (!tb_widget_alive(widget))
+    {
+        return false;
+    }
+    return tb_gui_bubble(widget.gui, widget, event);
 }
 
 bool tb_gui_send(tb_widget widget, tb_gui_event *event)
@@ -490,6 +500,7 @@ void tb_gui_forget_widget(tb_gui *gui, tb_widget widget)
     {
         gui->tooltip = TB_WIDGET_NONE;
     }
+    tb_gui_drag_forget(gui, widget);
     if (tb_gui_modal_contains(gui, widget.index))
     {
         tb_gui_remove_modal(gui, widget.index);
@@ -670,6 +681,11 @@ static tb_widget tb_gui_find(tb_gui *gui)
     return tb_gui_handle(gui, found);
 }
 
+tb_widget tb_gui_widget_under_mouse(tb_gui *gui)
+{
+    return tb_gui_find(gui);
+}
+
 /* Move the hover to a widget: the old one leaves, the new one enters. */
 static void tb_gui_set_hover(tb_gui *gui, tb_widget target)
 {
@@ -838,6 +854,12 @@ static void tb_gui_release_button(tb_gui *gui, const tb_window_event *event)
     }
     gui->pressed = TB_WIDGET_NONE;
     (void)tb_gui_deliver(gui, held, &release);
+    /* What was dragged is dropped, and its release is no click. */
+    if (tb_gui_drag_released(gui))
+    {
+        tb_gui_refresh_hover(gui);
+        return;
+    }
     if (tb_widget_alive(held) && tb_widget_equal(tb_gui_find(gui), held))
     {
         tb_gui_event click = tb_gui_event_of(gui, TB_GUI_EVENT_CLICK, held);
@@ -1093,6 +1115,7 @@ static void tb_gui_handle_event(tb_gui *gui, const tb_window_event *event)
     case TB_WINDOW_EVENT_MOUSE_MOVED:
         tb_gui_move_mouse(gui, event);
         tb_gui_send_motion(gui);
+        tb_gui_drag_moved(gui);
         break;
     case TB_WINDOW_EVENT_MOUSE_ENTERED:
         tb_gui_move_mouse(gui, event);
@@ -1117,6 +1140,11 @@ static void tb_gui_handle_event(tb_gui *gui, const tb_window_event *event)
         tb_gui_refresh_hover(gui);
         break;
     case TB_WINDOW_EVENT_KEY_DOWN:
+        /* Escape ends a drag, and does nothing else. */
+        if (event->key == TB_KEY_ESCAPE && tb_gui_drag_escape(gui))
+        {
+            break;
+        }
         tb_gui_key(gui, event);
         break;
     case TB_WINDOW_EVENT_KEY_UP:
@@ -1128,6 +1156,7 @@ static void tb_gui_handle_event(tb_gui *gui, const tb_window_event *event)
     case TB_WINDOW_EVENT_FOCUS_LOST:
         /* Buttons and keys that come up in another window are never
          * reported: nothing stays held. */
+        tb_gui_cancel_drag(gui);
         gui->pressed = TB_WIDGET_NONE;
         gui->modifiers = 0;
         break;

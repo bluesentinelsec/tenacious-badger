@@ -519,7 +519,7 @@ void tb_host_kit_update(tb_host_context *context, void *state, const tb_host_tim
         tb_host_kit_inspector_after_frame(run->inspector, box, time->frame_seconds);
     }
     tb_host_kit_report(run, time->frame_seconds);
-    if (!time->paused)
+    if (!time->paused && !run->scene->own_camera)
     {
         tb_host_kit_fly(run, time->frame_seconds);
     }
@@ -548,7 +548,7 @@ void tb_host_kit_draw(tb_host_context *context, void *state, const tb_host_time 
     {
         tb_host_kit_inspector_draw(run->inspector, &run->box, run->name, time->frame_seconds);
     }
-    if (run->overlays)
+    if (run->overlays && !run->scene->no_status)
     {
         tb_host_kit_draw_status(run);
     }
@@ -603,7 +603,7 @@ bool tb_host_kit_event(tb_host_context *context, void *state, const tb_window_ev
     {
         return true;
     }
-    return tb_host_kit_fly_event(run, event);
+    return !run->scene->own_camera && tb_host_kit_fly_event(run, event);
 }
 
 void tb_host_kit_pause(tb_host_context *context, void *state)

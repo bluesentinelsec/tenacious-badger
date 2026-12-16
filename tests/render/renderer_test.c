@@ -43,6 +43,71 @@ TB_TEST(renderer_camera, a_camera_cannot_look_straight_up_or_at_itself)
     TB_TEST_EXPECT_FLOAT(camera.orientation.w, ==, before.orientation.w);
 }
 
+/* A picture placed in a rectangle of a view is drawn there: what the
+ * camera looks straight at is in the rectangle's middle, and the picture's
+ * corner in the rectangle's corner; the whole view is the plain projection. */
+TB_TEST(renderer_camera, a_picture_placed_in_a_rectangle_is_drawn_there)
+{
+    const tb_camera camera = tb_camera_perspective(tb_radians(90.0f));
+    const tb_camera_rect right_half = {0.5f, 0.0f, 0.5f, 1.0f};
+    const tb_camera_rect lower_left = {0.0f, 0.5f, 0.5f, 0.5f};
+    const tb_mat4 whole =
+        tb_camera_projection_in(&camera, 1.0f, 0.0f, (tb_camera_rect){0, 0, 1, 1});
+    const tb_mat4 plain = tb_camera_projection_fit(&camera, 1.0f, 0.0f);
+    tb_vec4 clip = tb_mat4_transform(tb_camera_projection_in(&camera, 1.0f, 0.0f, right_half),
+                                     (tb_vec4){0, 0, -5.0f, 1});
+
+    TB_TEST_EXPECT_FLOAT_NEAR(clip.x / clip.w, 0.5f, 1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(clip.y / clip.w, 0.0f, 1e-5f);
+    /* The picture's top left corner, a quarter turn of view wide: the
+     * rectangle's, which is the view's top middle. */
+    clip = tb_mat4_transform(tb_camera_projection_in(&camera, 1.0f, 0.0f, right_half),
+                             (tb_vec4){-5.0f, 5.0f, -5.0f, 1});
+    TB_TEST_EXPECT_FLOAT_NEAR(clip.x / clip.w, 0.0f, 1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(clip.y / clip.w, 1.0f, 1e-5f);
+    clip = tb_mat4_transform(tb_camera_projection_in(&camera, 1.0f, 0.0f, lower_left),
+                             (tb_vec4){0, 0, -5.0f, 1});
+    TB_TEST_EXPECT_FLOAT_NEAR(clip.x / clip.w, -0.5f, 1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(clip.y / clip.w, -0.5f, 1e-5f);
+    /* Depth is the picture's own. */
+    TB_TEST_EXPECT_FLOAT_NEAR(clip.z / clip.w, 0.1f / 5.0f, 1e-5f);
+    for (size_t column = 0; column < 4; column++)
+    {
+        TB_TEST_EXPECT_FLOAT_NEAR(whole.columns[column].x, plain.columns[column].x, 1e-6f);
+        TB_TEST_EXPECT_FLOAT_NEAR(whole.columns[column].y, plain.columns[column].y, 1e-6f);
+        TB_TEST_EXPECT_FLOAT_NEAR(whole.columns[column].w, plain.columns[column].w, 1e-6f);
+    }
+}
+
+/* The ray through a point of the picture is the one the projection draws
+ * there: a point along it projects back to the point. */
+TB_TEST(renderer_camera, a_ray_through_a_point_of_the_picture_is_seen_there)
+{
+    tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
+    tb_camera flat = tb_camera_orthographic(10.0f);
+    const float aspect = 16.0f / 9.0f;
+    const tb_vec2 point = {0.4f, -0.7f};
+
+    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){3, 2, 5}, (tb_vec3){0, 0, 0}));
+    const tb_ray ray = tb_camera_ray(&camera, aspect, 0.0f, point);
+    const tb_mat4 clip_from_world =
+        tb_mat4_mul(tb_camera_projection_fit(&camera, aspect, 0.0f), tb_camera_view(&camera));
+    const tb_vec3 along = tb_ray_at(ray, 7.0f);
+    const tb_vec4 clip =
+        tb_mat4_transform(clip_from_world, (tb_vec4){along.x, along.y, along.z, 1});
+
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_vec3_length(ray.direction), 1.0f, 1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(ray.origin.x, 3.0f, 1e-6f);
+    TB_TEST_EXPECT_FLOAT_NEAR(clip.x / clip.w, point.x, 1e-4f);
+    TB_TEST_EXPECT_FLOAT_NEAR(clip.y / clip.w, point.y, 1e-4f);
+    /* An orthographic camera looks one way from every point of its plane. */
+    flat.position = (tb_vec3){1, 2, 3};
+    const tb_ray level = tb_camera_ray(&flat, 2.0f, 0.0f, (tb_vec2){1.0f, -1.0f});
+    TB_TEST_EXPECT_FLOAT_NEAR(level.origin.x, 1.0f + 10.0f, 1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(level.origin.y, 2.0f - 5.0f, 1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(level.direction.z, -1.0f, 1e-6f);
+}
+
 /* Depth is reversed: the near plane at 1, far away toward 0; an
  * orthographic view maps its height to the clip space's. */
 TB_TEST(renderer_camera, projections_reverse_depth)

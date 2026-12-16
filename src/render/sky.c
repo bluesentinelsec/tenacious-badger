@@ -55,16 +55,32 @@ uint64_t tb_renderer_sky_upload(tb_renderer *renderer)
     }
     /* An orthographic camera looks one way at every pixel. A perspective
      * one sees as far across and down as the scene's projection does. */
-    if (camera->projection == TB_CAMERA_PERSPECTIVE)
+    const float placed_aspect = tb_renderer_camera_aspect(renderer);
+    const tb_camera_rect placed = tb_renderer_camera_rect(renderer);
+    tb_vec3 forward = tb_quat_rotate(camera->orientation, (tb_vec3){0, 0, -1});
+    const tb_vec3 right = tb_quat_rotate(camera->orientation, (tb_vec3){1, 0, 0});
+    const tb_vec3 up = tb_quat_rotate(camera->orientation, (tb_vec3){0, 1, 0});
+
+    if (camera->projection == TB_CAMERA_PERSPECTIVE && placed_aspect > 0.0f)
+    {
+        /* The picture lies in a rectangle of the viewport: the viewport sees
+         * as much more as it is larger, from a middle that is the
+         * rectangle's, not its own. */
+        const tb_vec2 lens = tb_camera_half_extent(camera, placed_aspect, 0.0f);
+        const tb_vec2 center = {2.0f * (placed.x + placed.width * 0.5f) - 1.0f,
+                                1.0f - 2.0f * (placed.y + placed.height * 0.5f)};
+        half = (tb_vec2){lens.x / placed.width, lens.y / placed.height};
+        forward = tb_vec3_sub(forward, tb_vec3_add(tb_vec3_scale(right, half.x * center.x),
+                                                   tb_vec3_scale(up, half.y * center.y)));
+    }
+    else if (camera->projection == TB_CAMERA_PERSPECTIVE)
     {
         half = tb_camera_half_extent(camera, tb_viewport_aspect_of(&renderer->viewport),
                                      tb_viewport_design_aspect(&renderer->viewport));
     }
-    constants.forward = tb_sky_color(tb_quat_rotate(camera->orientation, (tb_vec3){0, 0, -1}));
-    constants.right = tb_sky_color(
-        tb_vec3_scale(tb_quat_rotate(camera->orientation, (tb_vec3){1, 0, 0}), half.x));
-    constants.up = tb_sky_color(
-        tb_vec3_scale(tb_quat_rotate(camera->orientation, (tb_vec3){0, 1, 0}), half.y));
+    constants.forward = tb_sky_color(forward);
+    constants.right = tb_sky_color(tb_vec3_scale(right, half.x));
+    constants.up = tb_sky_color(tb_vec3_scale(up, half.y));
     constants.zenith = tb_sky_color(sky->zenith);
     constants.horizon = tb_sky_color(sky->horizon);
     constants.ground = tb_sky_color(sky->ground);

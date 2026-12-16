@@ -237,6 +237,16 @@ struct tb_gui
 
     /* Variables, and the clipboard; made when first used. */
     tb_gui_values *values;
+    /* What is dragged, and the widgets that drag (gui_drag.c); made when
+     * first used. */
+    struct tb_gui_drag_state *drag;
+    /* The looks registered, and the one the default theme is of
+     * (gui_look.c); NULL for the tool theme of the palette. */
+    const tb_gui_look **looks;
+    size_t look_count;
+    size_t look_capacity;
+    const tb_gui_look *look;
+    tb_gui_appearance appearance;
 
     /* Styles (gui_style.c). */
     tb_theme *style_theme;   /* the caller's, borrowed; NULL for the default alone */
@@ -320,6 +330,23 @@ bool tb_gui_modal_contains(const tb_gui *gui, uint32_t index);
  * used it. */
 tb_gui_event tb_gui_event_for(tb_widget widget, tb_gui_event_kind kind);
 bool tb_gui_send(tb_widget widget, tb_gui_event *event);
+/* Give an event to a widget, then to each ancestor until one uses it. */
+bool tb_gui_send_up(tb_widget widget, tb_gui_event *event);
+/* The widget under the mouse, whichever widget holds it; none over a bar,
+ * or outside the window. */
+tb_widget tb_gui_widget_under_mouse(tb_gui *gui);
+
+/* gui_drag.c: what the input tells a drag. The mouse moved; the button
+ * that holds a widget came up, which drops what is dragged and returns
+ * whether something was; Escape was pressed, which ends a drag and returns
+ * whether one was under way; a widget is gone. */
+void tb_gui_drag_moved(tb_gui *gui);
+bool tb_gui_drag_released(tb_gui *gui);
+bool tb_gui_drag_escape(tb_gui *gui);
+void tb_gui_drag_forget(tb_gui *gui, tb_widget widget);
+void tb_gui_drag_free(tb_gui *gui);
+/* The label of what is dragged, beside the mouse, on a layer. */
+void tb_gui_drag_draw(tb_gui *gui, int32_t layer);
 /* Give the focus to a widget, or none, engaged or not; forgets the focus
  * waiting to be given back. */
 void tb_gui_give_focus(tb_gui *gui, tb_widget target, bool engaged);
@@ -478,6 +505,12 @@ void tb_gui_register_panedwindow(tb_gui *gui);
 void tb_gui_register_message_box(tb_gui *gui);
 void tb_gui_register_image(tb_gui *gui);
 void tb_gui_register_canvas(tb_gui *gui);
+void tb_gui_register_controls(tb_gui *gui);
+/* gui_look.c: the engine's looks, registered; and the looks released. */
+void tb_gui_register_looks(tb_gui *gui);
+void tb_gui_looks_free(tb_gui *gui);
+/* The GUI's default theme, made of its look, or of its palette alone. */
+tb_theme *tb_gui_make_default_theme(tb_gui *gui);
 /* The size of a text, or of one empty line of its font. */
 tb_vec2 tb_gui_measure_block(tb_widget widget, const tb_gui_text_block *block);
 /* The height of a line of a widget's font, in units. */

@@ -107,6 +107,10 @@ enum
     TB_GUI_TAB_LINE,                /* the line along the chosen tab's top */
     TB_GUI_TAB_LINE_WIDTH,          /* units it is wide */
     TB_GUI_TAB_PADDING,             /* around a tab's text */
+    TB_GUI_TAB_BAR_BACKGROUND,      /* the strip the tabs are in, behind them */
+    TB_GUI_TAB_BORDER_WIDTH,        /* units a tab's outline is wide */
+    TB_GUI_TAB_RADIUS,              /* of a tab's corners */
+    TB_GUI_TAB_INSET,               /* units a tab is drawn inside its place */
     TB_GUI_NOTEBOOK_ELEMENTS
 };
 
@@ -118,7 +122,11 @@ static const tb_style_element tb_gui_notebook_elements[TB_GUI_NOTEBOOK_ELEMENTS]
     [TB_GUI_TAB_SELECTED_TEXT] = {"tab_selected_text_color", TB_STYLE_COLOR},
     [TB_GUI_TAB_LINE] = {"tab_line_color", TB_STYLE_COLOR},
     [TB_GUI_TAB_LINE_WIDTH] = {"tab_line_width", TB_STYLE_NUMBER},
-    [TB_GUI_TAB_PADDING] = {"tab_padding", TB_STYLE_EDGES}};
+    [TB_GUI_TAB_PADDING] = {"tab_padding", TB_STYLE_EDGES},
+    [TB_GUI_TAB_BAR_BACKGROUND] = {"tab_bar_background", TB_STYLE_COLOR},
+    [TB_GUI_TAB_BORDER_WIDTH] = {"tab_border_width", TB_STYLE_NUMBER},
+    [TB_GUI_TAB_RADIUS] = {"tab_radius", TB_STYLE_NUMBER},
+    [TB_GUI_TAB_INSET] = {"tab_inset", TB_STYLE_NUMBER}};
 
 static const tb_widget_style_desc tb_gui_notebook_style = {
     .name = "Notebook",
@@ -222,10 +230,18 @@ static void tb_gui_notebook_draw(tb_widget widget, const void *data, tb_gui_pain
     const tb_canvas_rect page = {rect.x, rect.y + tabs, rect.width,
                                  fmaxf(rect.height - tabs, 0.0f)};
 
+    const float inset = tb_style_number(style, TB_GUI_TAB_INSET);
+    const float radius = tb_style_number(style, TB_GUI_TAB_RADIUS);
+    const float outline = tb_style_number(style, TB_GUI_TAB_BORDER_WIDTH);
+
     tb_gui_paint_box(paint, page, style);
+    tb_gui_paint_fill(paint, (tb_canvas_rect){rect.x, rect.y, rect.width, tabs}, 0.0f,
+                      tb_style_color(style, TB_GUI_TAB_BAR_BACKGROUND));
     for (size_t index = 0; index < notebook->count; index++)
     {
-        const tb_canvas_rect tab = tb_gui_notebook_tab_rect(widget, notebook, index);
+        const tb_canvas_rect place = tb_gui_notebook_tab_rect(widget, notebook, index);
+        const tb_canvas_rect tab = {place.x + inset, place.y + inset, place.width - 2.0f * inset,
+                                    place.height - 2.0f * inset};
         const bool selected = index == notebook->selected;
         size_t fill = index == notebook->hot ? TB_GUI_TAB_HOT_BACKGROUND : TB_GUI_TAB_BACKGROUND;
         const tb_gui_text_block block = {.text = tb_gui_string_text(&notebook->tabs[index].text),
@@ -234,8 +250,11 @@ static void tb_gui_notebook_draw(tb_widget widget, const void *data, tb_gui_pain
         {
             fill = TB_GUI_TAB_SELECTED_BACKGROUND;
         }
-        tb_gui_paint_fill(paint, tab, 0.0f, tb_style_color(style, fill));
-        tb_gui_paint_outline(paint, tab, 0.0f, style->border_width, style->border_color);
+        tb_gui_paint_fill(paint, tab, radius, tb_style_color(style, fill));
+        if (outline > 0.0f)
+        {
+            tb_gui_paint_outline(paint, tab, radius, outline, style->border_color);
+        }
         if (selected)
         {
             /* The chosen tab opens onto its page: its line along the top. */
@@ -331,6 +350,11 @@ static bool tb_gui_notebook_event(tb_widget widget, void *data, const tb_gui_eve
     case TB_GUI_EVENT_CHANGED:
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_BACK:
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION:
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DROP:
+    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }

@@ -394,6 +394,8 @@ void tb_gui_destroy(tb_gui *gui)
     tb_free(gui->queue);
     tb_free(gui->modals);
     tb_free(gui->popups);
+    tb_gui_drag_free(gui);
+    tb_gui_looks_free(gui);
     tb_ui_paint_free(&gui->paint);
     tb_arena_destroy(gui->arena);
     tb_free(gui);
@@ -403,6 +405,8 @@ void tb_gui_set_theme(tb_gui *gui, const tb_ui_theme *theme)
 {
     TB_ASSERT(gui != NULL);
     TB_ASSERT(theme != NULL);
+    /* A palette given is drawn as it is, by the tool theme of it. */
+    gui->look = NULL;
     gui->theme = *theme;
     tb_gui_styles_palette_changed(gui);
 }
