@@ -46,6 +46,8 @@
 #define DESIGNER_TURN 0.008f
 #define DESIGNER_ZOOM 0.12f
 #define DESIGNER_FIELD_OF_VIEW 0.9f
+/* How far the camera follows the player from while the level is played. */
+#define DESIGNER_PLAY_DISTANCE 17.0f
 /* The longest step of play, in seconds, when a frame is slow. */
 #define DESIGNER_LONGEST_STEP 0.05f
 /* Meters between the lines of the grid drawn on the terrain. */
@@ -104,6 +106,9 @@ typedef struct designer
     float yaw;
     float pitch;
     float distance;
+    /* Where it was before the level was played, to go back to. */
+    tb_vec3 edit_target;
+    float edit_distance;
 
     /* What the mouse is doing in the scene. */
     bool orbiting;
@@ -383,6 +388,11 @@ static void designer_add(designer *scene, level_kind kind, float x, float z)
 
 static void designer_stop(designer *scene)
 {
+    if (scene->world.playing)
+    {
+        scene->target = scene->edit_target;
+        scene->distance = scene->edit_distance;
+    }
     level_play_end(&scene->world);
     memset(scene->held, 0, sizeof(scene->held));
     (void)tb_widget_set_text(scene->play, "Play");
@@ -405,6 +415,10 @@ static void designer_toggle_play(designer *scene)
                                  TB_MESSAGE_OK, NULL, NULL);
         return;
     }
+    /* The camera comes nearer, and follows the player. */
+    scene->edit_target = scene->target;
+    scene->edit_distance = scene->distance;
+    scene->distance = DESIGNER_PLAY_DISTANCE;
     tb_gui_clear_focus(scene->gui);
     (void)tb_widget_set_text(scene->play, "Stop");
     designer_say(scene, "Playing: W A S D move. Reach the finish.");
@@ -1730,7 +1744,9 @@ static void level_designer_draw(tb_host_kit *box, void *state, const tb_host_kit
     const tb_viewport viewport = tb_renderer_viewport(box->renderer);
     tb_gui_set_viewport(scene->gui, &viewport);
     tb_gui_update(scene->gui, frame->delta_seconds);
-    /* The camera of the next frame: the kit gives it to the renderer. */
+    /* The camera of the next frame: the kit gives it to the renderer, with
+     * the field of view the settings ask for, which rays are cast by too. */
+    scene->camera.vertical_fov = box->camera.vertical_fov;
     designer_place_camera(scene);
     box->camera = scene->camera;
     (void)tb_surface_show(scene->surface, box->renderer);
