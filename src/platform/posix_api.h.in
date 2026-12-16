@@ -7,4 +7,8 @@
 /** @brief Publish a public engine symbol from the shared library. */
 #define TB_API __attribute__((visibility("default")))
 
+/** @brief Publish a symbol from a shared library of a program's own, as a
+ * native module publishes its entry (badger/module.h). */
+#define TB_EXPORT __attribute__((visibility("default")))
+
 #endif

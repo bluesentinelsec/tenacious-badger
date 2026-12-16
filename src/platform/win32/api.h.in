@@ -16,4 +16,8 @@
 #define TB_API __declspec(dllimport)
 #endif
 
+/** @brief Publish a symbol from a shared library of a program's own, as a
+ * native module publishes its entry (badger/module.h). */
+#define TB_EXPORT __declspec(dllexport)
+
 #endif

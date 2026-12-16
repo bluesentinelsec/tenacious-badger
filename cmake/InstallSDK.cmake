@@ -39,6 +39,7 @@ write_basic_package_version_file("${PROJECT_BINARY_DIR}/TenaciousBadgerConfigVer
 install(FILES "${PROJECT_BINARY_DIR}/TenaciousBadgerConfig.cmake"
     "${PROJECT_BINARY_DIR}/TenaciousBadgerConfigVersion.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerPackageKey.cmake"
+    "${PROJECT_SOURCE_DIR}/cmake/BadgerModule.cmake"
     DESTINATION lib/cmake/TenaciousBadger)
 
 if(MSVC)

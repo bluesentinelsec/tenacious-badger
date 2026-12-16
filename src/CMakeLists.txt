@@ -69,6 +69,8 @@ add_subdirectory(scene)
 add_subdirectory(input)
 add_subdirectory(game)
 add_subdirectory(host)
+add_subdirectory(app)
+add_subdirectory(module)
 tb_strip_release(badger)
 
 # The engine's modules call one another across source files, and a compiler

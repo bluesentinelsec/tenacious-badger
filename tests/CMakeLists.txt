@@ -214,6 +214,10 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_fixture.c
     menus/options_menu_test.c
     host/host_test.c
+    app/app_test.c
+    # A native module linked into the program, and the registry that takes it.
+    module/module_fixture.c
+    module/module_test.c
     gui/gui_grid_test.c
     gui/gui_listbox_test.c
     gui/gui_menu_test.c
@@ -363,7 +367,10 @@ list(APPEND TB_TEST_CASE_SOURCES ${tb_test_audio_display})
 if(NOT WIN32)
     list(APPEND TB_TEST_CASE_SOURCES script/script_links_test.c)
 endif()
-tb_add_tests(tb_tests SOURCES ${TB_TEST_CASE_SOURCES} LIBRARIES TenaciousBadger::badger)
+# The cases of a native module loaded from its shared library need the shared
+# runtime that the module links, which of the test programs only this one has.
+tb_add_tests(tb_tests SOURCES ${TB_TEST_CASE_SOURCES} module/module_shared_test.c
+    LIBRARIES TenaciousBadger::badger)
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
 # compare with what they compile at run time.
@@ -575,7 +582,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_VFS_SOURCES} ${TB_SCRIPT_SOURCES} ${TB_RUBY_FORMAT_SOURCES} ${TB_DOC_SOURCES}
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
-    ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
+    ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_APP_SOURCES} ${TB_MODULE_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
     ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES}
     ${TB_TERMINAL_DRIVER_SOURCES} ${TB_MRUBY_OBJECTS})
 
@@ -593,7 +600,11 @@ endif()
 
 # The arguments go to tb_add_tests.
 function(tb_add_internal_tests target)
-    tb_add_tests(${target} SOURCES ${TB_INTERNAL_TEST_CASE_SOURCES} ${ARGN})
+    tb_add_tests(${target} SOURCES ${TB_INTERNAL_TEST_CASE_SOURCES} module/module_runtime_test.c
+        ${ARGN})
+    # The module it loads, and refuses: built against the shared runtime,
+    # which is not this program's.
+    add_dependencies(${target} tb_module_fixture)
     if(tb_transfer_backends)
         add_dependencies(${target} badger_shaders)
     endif()
@@ -982,6 +993,28 @@ endif()
 add_library(tb_library_fixture MODULE platform/library_fixture.c)
 set_target_properties(tb_library_fixture PROPERTIES PREFIX "" WINDOWS_EXPORT_ALL_SYMBOLS ON)
 tb_configure_target(tb_library_fixture)
+
+# A native module for the tests of badger/module.h, built from one source the
+# ways badger_add_module() builds one (cmake/BadgerModule.cmake):
+# - compiled into the test programs with their other sources, where
+#   module_test.c takes it by its descriptor;
+# - as a shared library beside the test programs, which tb_tests loads, having
+#   the shared runtime the module links, and tb_internal_tests is refused,
+#   having a runtime of its own;
+# - as a static library on the static runtime, linked into a program that
+#   ships as one executable.
+badger_add_module(NAME tb_module_fixture SOURCES module/module_fixture.c SHARED)
+tb_configure_target(tb_module_fixture)
+add_dependencies(tb_tests tb_module_fixture tb_library_fixture)
+set_source_files_properties(module/module_shared_test.c module/module_runtime_test.c PROPERTIES
+    COMPILE_DEFINITIONS
+    "TB_MODULE_FIXTURE_FILE=\"$<TARGET_FILE_NAME:tb_module_fixture>\";TB_MODULE_PLAIN_LIBRARY_FILE=\"$<TARGET_FILE_NAME:tb_library_fixture>\"")
+badger_add_module(NAME tb_module_fixture_linked SOURCES module/module_fixture.c STATIC)
+tb_configure_target(tb_module_fixture_linked)
+add_executable(tb_module_consumer consumers/module/main.c)
+target_link_libraries(tb_module_consumer PRIVATE tb_module_fixture_linked)
+tb_configure_target(tb_module_consumer)
+add_test(NAME consumers.static_module COMMAND tb_module_consumer)
 
 # A program for the platform tests to run as a child process, in standard C,
 # with a file beside it that it reads by a relative path.

@@ -9,4 +9,9 @@
  * supplies its own api.h with its adapter. */
 #define TB_API
 
+/** @brief Marks a symbol a shared library of a program's own publishes, as
+ * a native module's entry (badger/module.h). It adds nothing, as #TB_API
+ * adds nothing here. */
+#define TB_EXPORT
+
 #endif
