@@ -110,3 +110,43 @@ TB_TEST(sky_frame, skies_draw_on_the_null_backend)
     tb_free(pixels);
     close_screen(&opened);
 }
+
+/* A camera's picture placed in a rectangle of the viewport: the renderer
+ * says where as fractions of the viewport, draws the scene and its sky
+ * through it, and goes back to the whole viewport when asked. */
+TB_TEST(sky_frame, a_picture_in_a_rectangle_draws_under_a_sky)
+{
+    screen opened = {0};
+    tb_sky sky = TB_SKY_PROCEDURAL_INIT;
+    tb_camera perspective = tb_camera_perspective(tb_radians(70.0f));
+    const tb_camera orthographic = tb_camera_orthographic(4.0f);
+
+    open_screen(&opened);
+    TB_TEST_REQUIRE(tb_camera_look_at(&perspective, (tb_vec3){0, 1, 4}, (tb_vec3){0, 0, 0}));
+    draw_frame(opened.renderer, &perspective);
+    const tb_viewport viewport = tb_renderer_viewport(opened.renderer);
+    tb_camera_rect rect = tb_renderer_camera_rect(opened.renderer);
+
+    TB_TEST_EXPECT_FLOAT(rect.x, ==, 0.0f);
+    TB_TEST_EXPECT_FLOAT(rect.width, ==, 1.0f);
+    TB_TEST_EXPECT_FLOAT(rect.height, ==, 1.0f);
+    /* The right half of the viewport, and its lower three quarters. */
+    tb_renderer_set_camera_rect(opened.renderer, viewport.size.x * 0.5f, viewport.size.y * 0.25f,
+                                viewport.size.x * 0.5f, viewport.size.y * 0.75f);
+    rect = tb_renderer_camera_rect(opened.renderer);
+    TB_TEST_EXPECT_FLOAT_NEAR(rect.x, 0.5f, 1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(rect.y, 0.25f, 1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(rect.width, 0.5f, 1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(rect.height, 0.75f, 1e-5f);
+    tb_renderer_set_sky(opened.renderer, &sky);
+    draw_frame(opened.renderer, &perspective);
+    draw_frame(opened.renderer, &orthographic);
+    /* A rectangle of no size is the whole viewport again. */
+    tb_renderer_set_camera_rect(opened.renderer, 10.0f, 10.0f, 0.0f, 20.0f);
+    rect = tb_renderer_camera_rect(opened.renderer);
+    TB_TEST_EXPECT_FLOAT(rect.x, ==, 0.0f);
+    TB_TEST_EXPECT_FLOAT(rect.width, ==, 1.0f);
+    draw_frame(opened.renderer, &perspective);
+    tb_renderer_set_sky(opened.renderer, NULL);
+    close_screen(&opened);
+}
