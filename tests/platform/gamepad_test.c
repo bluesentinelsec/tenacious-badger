@@ -41,6 +41,9 @@ TB_TEST(platform_gamepad, families_by_name_and_by_usb_ids)
     TB_TEST_EXPECT_STRING(tb_gamepad_family_name(TB_GAMEPAD_FAMILY_GENERIC), ==, "generic");
     TB_TEST_EXPECT_STRING(tb_gamepad_family_name(TB_GAMEPAD_FAMILY_STEAM_DECK), ==, "steam_deck");
     TB_TEST_EXPECT_STRING(tb_gamepad_family_name(TB_GAMEPAD_FAMILY_COUNT), ==, "");
+    TB_TEST_EXPECT_STRING(tb_gamepad_mapping_source_name(TB_GAMEPAD_MAPPING_NATIVE), ==, "native");
+    TB_TEST_EXPECT_STRING(tb_gamepad_mapping_source_name(TB_GAMEPAD_MAPPING_ADDED), ==, "added");
+    TB_TEST_EXPECT_STRING(tb_gamepad_mapping_source_name(TB_GAMEPAD_MAPPING_SOURCE_COUNT), ==, "");
     TB_TEST_EXPECT_INT(tb_gamepad_family_from_usb(0x045e, 0x0b12), ==, TB_GAMEPAD_FAMILY_XBOX);
     TB_TEST_EXPECT_INT(tb_gamepad_family_from_usb(0x054c, 0x0df2), ==,
                        TB_GAMEPAD_FAMILY_PLAYSTATION);

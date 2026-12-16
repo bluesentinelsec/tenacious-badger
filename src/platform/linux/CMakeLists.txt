@@ -62,12 +62,17 @@ target_sources(badger_static PRIVATE ${TB_WINDOW_SOURCES})
 
 # Gamepads: the shared front, then evdev behind it: the devices of
 # /dev/input, watched with inotify. What a device's codes mean is standard
-# C, in gamepad_evdev.c. They are built on the foundation modules, as
-# windowing is.
+# C, in gamepad_evdev.c, and so are the mappings that say it for the
+# devices SDL's database names, of which Linux's are built in. They are
+# built on the foundation modules, as windowing is.
+include("${PROJECT_SOURCE_DIR}/cmake/EmbedGamepadDatabase.cmake")
+tb_embed_gamepad_database(TB_GAMEPAD_DATABASE_SOURCE "Linux")
 set(TB_GAMEPAD_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/gamepad.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/gamepad_mapping.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gamepad.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gamepad_evdev.c"
+    "${TB_GAMEPAD_DATABASE_SOURCE}"
     CACHE INTERNAL "Selected gamepad sources")
 target_sources(badger PRIVATE ${TB_GAMEPAD_SOURCES})
 target_sources(badger_static PRIVATE ${TB_GAMEPAD_SOURCES})

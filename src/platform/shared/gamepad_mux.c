@@ -140,6 +140,20 @@ static void tb_gamepad_mux_player(void *native, size_t slot, size_t player)
     }
 }
 
+static void tb_gamepad_mux_mappings(void *native, const struct tb_gamepad_mappings *mappings)
+{
+    tb_gamepad_mux *const mux = native;
+
+    for (size_t source = 0; source < mux->count; source++)
+    {
+        const tb_gamepad_mux_child *const child = &mux->sources[source].child;
+        if (child->ops->mappings != NULL)
+        {
+            child->ops->mappings(child->native, mappings);
+        }
+    }
+}
+
 static void tb_gamepad_mux_close(void *native)
 {
     tb_gamepad_mux *const mux = native;
@@ -156,6 +170,7 @@ const tb_gamepad_ops tb_gamepad_mux_ops = {
     .poll = tb_gamepad_mux_poll,
     .rumble = tb_gamepad_mux_rumble,
     .player = tb_gamepad_mux_player,
+    .mappings = tb_gamepad_mux_mappings,
 };
 
 void *tb_gamepad_mux_make(const tb_gamepad_mux_child *children, size_t count)

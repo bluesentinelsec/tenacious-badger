@@ -31,6 +31,14 @@ bool tb_gamepad_system_next_event(tb_gamepad_system *system, tb_gamepad_event *e
     tb_default_not_implemented("platform.gamepad", "tb_gamepad_system_next_event");
 }
 
+size_t tb_gamepad_system_add_mappings(tb_gamepad_system *system, const char *text, size_t length)
+{
+    (void)system;
+    (void)text;
+    (void)length;
+    tb_default_not_implemented("platform.gamepad", "tb_gamepad_system_add_mappings");
+}
+
 void tb_gamepad_system_set_vibration(tb_gamepad_system *system, float scale)
 {
     (void)system;

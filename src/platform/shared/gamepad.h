@@ -11,6 +11,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+struct tb_gamepad_mappings;
+
 /* A slot as a backend reports it. */
 typedef struct tb_gamepad_pad
 {
@@ -44,6 +46,12 @@ typedef struct tb_gamepad_ops
      * from 0, as its lights, where it has lights the backend sets. Called
      * when a pad comes into a slot. NULL for a backend that sets none. */
     void (*player)(void *native, size_t slot, size_t player);
+    /* Take the mappings the system reads pads by (gamepad_mapping.h), which
+     * it owns and which outlive the backend: called once before the first
+     * poll, and again whenever mappings were added, when the pads that are
+     * connected are looked up again. NULL for a backend whose pads come in
+     * the standard layout already. */
+    void (*mappings)(void *native, const struct tb_gamepad_mappings *mappings);
 } tb_gamepad_ops;
 
 /* The clock the front times rumble by: tb_platform_clock_nanoseconds(), or
@@ -57,6 +65,8 @@ tb_gamepad_result tb_native_gamepad_open(const tb_gamepad_ops **ops, void **nati
 
 /* Make a gamepad system over a backend, as tb_gamepad_system_open() does
  * over the platform's: for tests, with a backend and a clock of their own.
+ * Its mappings are none but those added to it: the database the engine
+ * carries, and the environment's, are tb_gamepad_system_open()'s to add.
  * Never NULL; exhaustion calls the memory failure handler. */
 tb_gamepad_system *tb_gamepad_system_make(const tb_gamepad_ops *ops, void *native,
                                           tb_gamepad_clock *clock);

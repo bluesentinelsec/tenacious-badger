@@ -12,6 +12,15 @@ The engine's scripting runtime, in src/mruby, is based on mruby 3.4.0
 under the MIT License, whose full text is in licenses/mruby/LICENSE beside
 this notice (in the source tree, src/mruby/LICENSE).
 
+SDL_GameControllerDB
+--------------------
+
+The engine library carries gamepad mappings from SDL_GameControllerDB
+(https://github.com/mdqinc/SDL_GameControllerDB), Copyright (C) 1997-2025
+Sam Lantinga and its contributors, under the zlib License (in the source
+tree, vendor/SDL_GameControllerDB/LICENSE), unmodified. The engine reads
+them with code of its own, and does not include SDL.
+
 Third-party fonts
 -----------------
 

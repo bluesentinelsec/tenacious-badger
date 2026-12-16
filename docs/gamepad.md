@@ -83,9 +83,11 @@ two polls are both. An empty slot's state and info are all zero.
 `tb_gamepad_get_info()` gives a pad's name as the system gives it ("Xbox
 controller" from XInput, which names only a kind; the protocol driver's, as
 "Switch 2 Pro Controller" or "DualSense Wireless Controller", for a raw HID
-pad; the driver's name on Linux, as
+pad; on Linux its mapping's, or the driver's, as
 "Microsoft X-Box One S pad"; the vendor's on macOS), its USB vendor and
-product where the system says (raw HID pads and Linux), and its capabilities.
+product where the system says (raw HID pads and Linux), its capabilities,
+and where its layout comes from: its `guid` and its `mapping`
+([mappings](#mappings)).
 
 ## The standard layout
 
@@ -167,11 +169,118 @@ modifier, from `controls.gamepad.left_dead_zone` and `right_dead_zone`
 ([input](input.md#settings)). A game that reads states directly applies its
 own.
 
+## Mappings
+
+XInput, the GameController framework and the raw HID drivers give the
+standard layout already. Any other pad is a **joystick**: buttons, axes and
+hats with numbers and no meaning. What says which is south is a **mapping**,
+a line of text in the format of SDL's community database of them:
+
+```
+030000005e0400008e02000014010000,Xbox 360 Controller,a:b0,b:b1,back:b6,
+dpup:h0.1,leftx:a0,lefty:a1,lefttrigger:a2,...,platform:Linux,
+```
+
+| Part | What it is |
+| --- | --- |
+| The GUID | 32 hexadecimal digits that name the device: its bus, vendor, product and version, low byte first. `tb_gamepad_info`'s `guid` gives a connected pad's |
+| The name | What the engine shows for the pad |
+| `target:source` | A button or an axis of the standard layout, by SDL's name, and the joystick's button (`b3`), axis (`a2`), half of an axis (`+a2`, `-a2`), axis turned round (`a2~`) or hat direction (`h0.4`) that gives it. `+leftx` and `-leftx` are the halves of a target |
+| `platform:` | `Windows`, `Linux` or `Mac OS X`: whose numbering the sources follow. A line of another platform is passed over, so one file serves all three |
+| `crc:` | The CRC-16 of the device's name, for devices that share their IDs |
+
+SDL's names are an Xbox pad's labels and mean their places: `a` is `south`,
+`b` `east`, `x` `west`, `y` `north`. `paddle1` to `paddle4` are an Xbox Elite
+pad's P1 to P4: `right_paddle_1`, `left_paddle_1`, `right_paddle_2`,
+`left_paddle_2`. `guide`, `misc1` to `misc6` and `touchpad` are never read:
+[the system's buttons](#the-systems-buttons), and what the layout has no
+place for. A line written for SDL 2 that names a Nintendo pad's buttons by
+their labels says so in a hint, and is read by place.
+
+**The database.** The engine carries
+[SDL_GameControllerDB](../vendor/SDL_GameControllerDB/README.md), built into
+the library when it is built: the lines of the platform it is built for, some
+870 for Windows, 750 for Linux and 330 for macOS. SDL itself is no
+dependency: the engine reads the format with code of its own
+(`src/platform/shared/gamepad_mapping.c`), tested with every line of the
+database on every platform.
+
+**Finding a pad's line** follows SDL: the line of its GUID and its name's
+CRC; then of its GUID for any name; then, for a pad with a vendor and a
+product, the same two whatever the version. A line that asks for a name is
+never another name's.
+
+**Adding mappings.** `tb_gamepad_system_add_mappings()` takes lines of the
+same format, as a game ships for the pads its players report, or a player
+writes for a pad of their own. An added line is read in place of the
+database's for the same pad, and pads already connected are read by it from
+the next poll, in their slots and without an event. A system opened by
+`tb_gamepad_system_open()` has added the lines of the
+`SDL_GAMECONTROLLERCONFIG` environment variable already, in which Steam
+gives a game the mappings its player made.
+
+```c
+tb_gamepad_info info = {0};
+tb_gamepad_get_info(gamepads, slot, &info);
+/* info.guid: "0300d1ae790000000600000010010000"; info.mapping: where the
+ * layout comes from, TB_GAMEPAD_MAPPING_RULES for a pad nothing names. */
+static const char mine[] =
+    "03000000790000000600000010010000,My Pad,a:b2,b:b1,x:b3,y:b0,"
+    "leftx:a0,lefty:a1,start:b9,back:b8,platform:Linux,\n";
+tb_gamepad_system_add_mappings(gamepads, mine, sizeof(mine) - 1);
+```
+
+`tb_gamepad_info`'s `mapping` says where a pad's layout comes from:
+
+| `tb_gamepad_mapping_source` | The layout is |
+| --- | --- |
+| `TB_GAMEPAD_MAPPING_NATIVE` | The system's or a protocol driver's own: XInput, the GameController framework, the raw HID drivers. No mapping applies, and `guid` is empty |
+| `TB_GAMEPAD_MAPPING_RULES` | The engine's rules for the platform's devices, for a pad no mapping names |
+| `TB_GAMEPAD_MAPPING_DATABASE` | The database's line |
+| `TB_GAMEPAD_MAPPING_ADDED` | A line the game or the player added |
+
+| Platform | Pads read through mappings |
+| --- | --- |
+| Linux and Steam Deck | Every evdev joystick: see below |
+| Windows | None yet: the pads XInput and the raw HID drivers do not read need a backend that numbers them as the database's lines do (#596). Its lines are carried, and read by the tests |
+| macOS | None yet: the pads the GameController framework does not know need an IOKit HID backend (#597). Its lines are carried, and read by the tests |
+
 ### Mapping evdev devices
 
-XInput and the GameController framework give the standard layout already.
-evdev gives each driver's codes, which `src/platform/linux/gamepad_evdev.c`
-maps itself, with no database of controllers:
+On Linux every pad is an evdev device, and what reads one is, in this order:
+
+1. **A mapping the game or the player added** for it.
+2. **The engine's rules**, below, for a device of a kernel driver they were
+   written for and are tested with: hid-playstation and hid-nintendo, which
+   mark the devices they make with a bit of the version (`0x8000`). The
+   rules know what the database's lines for those drivers do not: the
+   DualSense Edge's back buttons, and the Switch 2 controllers' face
+   buttons.
+3. **The database's line** for it. A pad of Sony's or Nintendo's is read
+   only by a line of its own version, since the version says which driver
+   made the device, the kernel's or the generic one, and they number its
+   buttons differently.
+4. **The rules, as a guess**, for a device they call a gamepad.
+
+A device none of them reads is no gamepad. A device is a mapping's to read
+only if it is a joystick at all, as SDL tells one: it has keys, a stick's
+`ABS_X` and `ABS_Y`, and a joystick's or a gamepad's first button or one
+more axis. A DualSense's touchpad and motion sensors share the pad's IDs,
+and so its line, and are no joysticks.
+
+**A joystick's numbers** are SDL's, which the database's lines name: its
+keys from `BTN_JOYSTICK` up in the order of their codes, then the keys below;
+each pair of hat axes that is a d-pad, by a range of -1 to 1 or by having no
+fuzz, flat and resolution, as a hat; and every other axis in the order of
+its code, among them the hat axes that are no d-pad, as the Steam Deck's
+triggers are. A pad's GUID is made of `EVIOCGID`'s bus, vendor, product and
+version and the CRC of `EVIOCGNAME`'s name.
+
+A pad read through a line of its own version has the line's name; one read
+through another version's keeps its driver's, since that line may be another
+maker's pad with the same chip.
+
+The rules:
 
 - **What a gamepad is.** A device with the south button (`BTN_SOUTH`) and a
   stick's `ABS_X` and `ABS_Y`. Keyboards, mice, joysticks and touchpads are
@@ -214,8 +323,8 @@ maps itself, with no database of controllers:
   are not read. Older kernels have no driver for them, and the pad stays
   silent ([known gaps](#known-gaps)).
 
-Each axis's range comes from `EVIOCGABS`. The tests feed these mappings the
-kernel's events for each driver, on every platform
+Each axis's range comes from `EVIOCGABS`. The tests feed the rules and the
+database's lines the kernel's events for each driver, on every platform
 (`tests/platform/gamepad_evdev_test.c`).
 
 **Steam.** Under Steam each physical pad also appears as a virtual xpad pad
@@ -487,6 +596,11 @@ framework requires. The functions that take no system
 
 ## Known gaps
 
+- Windows reads no pad through a mapping: a pad that is neither XInput's nor
+  a raw HID driver's, as a generic USB pad is, is not read (#596). Nor does
+  macOS, for the pads the GameController framework does not know (#597).
+- `SDL_GAMECONTROLLERCONFIG_FILE`, which names a file of mappings, is not
+  read: a game reads the file and adds its lines.
 - Trigger motors on Windows need Windows.Gaming.Input (#364).
 - Rumble on macOS needs Core Haptics through `GCController.haptics` (#363).
 - XInput reports at most four pads, gives no names beyond a kind, and no

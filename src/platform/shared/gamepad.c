@@ -4,6 +4,8 @@
 #define _CRT_SECURE_NO_WARNINGS /* getenv returns borrowed storage by design. */
 #include "gamepad.h"
 
+#include "gamepad_mapping.h"
+
 #include "badger/array.h"
 #include "badger/assert.h"
 #include "badger/fmt.h"
@@ -26,6 +28,10 @@
 /* What Steam sets to 1 for the games it starts on a Steam Deck. */
 #define TB_GAMEPAD_STEAM_DECK_VARIABLE "SteamDeck"
 
+/* Where Steam gives a game the mappings its player made, and a player
+ * gives a game one of their own: lines of the database's format. */
+#define TB_GAMEPAD_MAPPINGS_VARIABLE "SDL_GAMECONTROLLERCONFIG"
+
 /* A slot's rumble, as the game asked for it before the vibration scaled it. */
 typedef struct tb_gamepad_motors
 {
@@ -43,7 +49,8 @@ struct tb_gamepad_system
     tb_gamepad_pad pads[TB_GAMEPAD_SLOT_COUNT];
     uint64_t seen[TB_GAMEPAD_SLOT_COUNT]; /* Each slot's serial as the last poll saw it. */
     tb_gamepad_motors motors[TB_GAMEPAD_SLOT_COUNT];
-    tb_array *events; /* tb_gamepad_event, a queue from `next_event`. */
+    tb_gamepad_mappings *mappings; /* Which the backend reads pads by, if it reads by any. */
+    tb_array *events;              /* tb_gamepad_event, a queue from `next_event`. */
     size_t next_event;
     float vibration;
     bool focused;
@@ -307,13 +314,39 @@ tb_gamepad_system *tb_gamepad_system_make(const tb_gamepad_ops *ops, void *nativ
     system->events = TB_ARRAY_CREATE(NULL, tb_gamepad_event);
     system->vibration = 1.0f;
     system->focused = true;
+    system->mappings = tb_gamepad_mappings_create(tb_gamepad_database_platform);
+    if (ops->mappings != NULL)
+    {
+        ops->mappings(native, system->mappings);
+    }
     return system;
+}
+
+/* Add mappings and have the backend look its pads up again. */
+static size_t tb_gamepad_add_mappings(tb_gamepad_system *system, const char *text, size_t length,
+                                      tb_gamepad_mapping_source source, bool borrowed)
+{
+    const size_t kept = tb_gamepad_mappings_add(system->mappings, text, length, source, borrowed);
+
+    if (kept != 0 && system->ops->mappings != NULL)
+    {
+        system->ops->mappings(system->native, system->mappings);
+    }
+    return kept;
+}
+
+size_t tb_gamepad_system_add_mappings(tb_gamepad_system *system, const char *text, size_t length)
+{
+    TB_ASSERT(system != NULL);
+    TB_ASSERT(text != NULL || length == 0);
+    return tb_gamepad_add_mappings(system, text, length, TB_GAMEPAD_MAPPING_ADDED, false);
 }
 
 tb_gamepad_result tb_gamepad_system_open(tb_gamepad_system **system, tb_gamepad_error *error)
 {
     const tb_gamepad_ops *ops = NULL;
     void *native = NULL;
+    const char *environment = NULL;
     tb_gamepad_result result = TB_GAMEPAD_OK;
 
     TB_ASSERT(system != NULL);
@@ -329,6 +362,17 @@ tb_gamepad_result tb_gamepad_system_open(tb_gamepad_system **system, tb_gamepad_
     }
     *system = tb_gamepad_system_make(ops, native, tb_platform_clock_nanoseconds);
     (*system)->steam_deck = tb_gamepad_steam_deck_variable(getenv(TB_GAMEPAD_STEAM_DECK_VARIABLE));
+    /* The database the engine carries, then the environment's mappings,
+     * which are the player's and are asked first. No pad is read before
+     * the first poll, so none is read by half of them. */
+    (void)tb_gamepad_add_mappings(*system, tb_gamepad_database, tb_gamepad_database_length,
+                                  TB_GAMEPAD_MAPPING_DATABASE, true);
+    environment = getenv(TB_GAMEPAD_MAPPINGS_VARIABLE);
+    if (environment != NULL)
+    {
+        (void)tb_gamepad_add_mappings(*system, environment, tb_str_length(environment),
+                                      TB_GAMEPAD_MAPPING_ADDED, false);
+    }
     return TB_GAMEPAD_OK;
 }
 
@@ -363,6 +407,7 @@ void tb_gamepad_system_close(tb_gamepad_system *system)
     }
     tb_gamepad_stop_all(system);
     system->ops->close(system->native);
+    tb_gamepad_mappings_destroy(system->mappings);
     tb_array_destroy(system->events);
     tb_free(system);
 }

@@ -161,11 +161,39 @@ typedef enum tb_gamepad_family
 /** @brief Bytes of a pad's name, its NUL included. */
 #define TB_GAMEPAD_NAME_CAPACITY 128
 
+/** @brief Bytes of a pad's GUID as text, its NUL included. */
+#define TB_GAMEPAD_GUID_CAPACITY 33
+
+/**
+ * @brief Where a pad's standard layout comes from: what says which of its
+ * buttons is south. A pad that plays wrongly is put right by a mapping of
+ * its own (tb_gamepad_system_add_mappings()); this says whether one is in
+ * use. See `docs/gamepad.md`.
+ */
+typedef enum tb_gamepad_mapping_source
+{
+    /** The system, or a protocol driver of the engine's, reads the pad in
+     * the standard layout already: XInput, the GameController framework,
+     * the raw HID drivers. No mapping applies. */
+    TB_GAMEPAD_MAPPING_NATIVE,
+    /** No mapping names the pad: the engine's own rules for the platform's
+     * devices read it, as on Linux by what the kernel's codes mean. */
+    TB_GAMEPAD_MAPPING_RULES,
+    /** The database the engine carries: SDL's community database of
+     * mappings. */
+    TB_GAMEPAD_MAPPING_DATABASE,
+    /** A mapping the game or the player added, with
+     * tb_gamepad_system_add_mappings() or in `SDL_GAMECONTROLLERCONFIG`. */
+    TB_GAMEPAD_MAPPING_ADDED,
+    TB_GAMEPAD_MAPPING_SOURCE_COUNT /**< The number of sources; not a source. */
+} tb_gamepad_mapping_source;
+
 /** @brief What a connected pad is. */
 typedef struct tb_gamepad_info
 {
-    /** Its name as the system gives it, in UTF-8: "Xbox Wireless Controller",
-     * "Steam Deck". Cut at a character when too long; "" for an empty slot. */
+    /** Its name, in UTF-8: its mapping's, for a pad read through one, else
+     * as the system gives it: "Xbox Wireless Controller", "Steam Deck".
+     * Cut at a character when too long; "" for an empty slot. */
     char name[TB_GAMEPAD_NAME_CAPACITY];
     uint16_t vendor;       /**< Its USB vendor ID, where the system says; else 0. */
     uint16_t product;      /**< Its USB product ID, where the system says; else 0. */
@@ -175,6 +203,13 @@ typedef struct tb_gamepad_info
      * a Steam Deck, Steam's virtual pad is the Deck's controls;
      * #TB_GAMEPAD_FAMILY_GENERIC when nothing says. See `docs/gamepad.md`. */
     tb_gamepad_family family;
+    /** What names the pad in a mapping: its GUID as SDL's database writes
+     * it, 32 hexadecimal digits, where the backend reads the pad as a
+     * device a mapping can name; "" where the system gives the standard
+     * layout itself. The first field of a mapping added for the pad. */
+    char guid[TB_GAMEPAD_GUID_CAPACITY];
+    /** Where its standard layout comes from. */
+    tb_gamepad_mapping_source mapping;
 } tb_gamepad_info;
 
 /** @brief What happened to a slot. */
@@ -266,6 +301,39 @@ TB_API void tb_gamepad_system_poll(tb_gamepad_system *system);
 TB_API bool tb_gamepad_system_next_event(tb_gamepad_system *system, tb_gamepad_event *event);
 
 /**
+ * @brief Add mappings to those the system reads pads by: lines in the
+ * format of SDL's community database, as a game ships for the pads its
+ * players report, or a player writes for a pad of their own.
+ *
+ * @code
+ * static const char mine[] =
+ *     "03000000790000004318000010010000,My Pad,a:b1,b:b2,x:b0,y:b3,"
+ *     "leftx:a0,lefty:a1,start:b9,back:b8,platform:Linux,\n";
+ * tb_gamepad_system_add_mappings(gamepads, mine, sizeof(mine) - 1);
+ * @endcode
+ *
+ * A line is kept when it is a mapping of the platform the program runs on,
+ * or of none; the others are passed over, so one file serves every
+ * platform. An added mapping is used before the database's of the same
+ * pad, and the last added before the first. Pads already connected are
+ * read by the new mappings from the next poll: a pad's state and info may
+ * change then, and it stays in its slot, without an event.
+ *
+ * A system opened by tb_gamepad_system_open() has added the lines of the
+ * `SDL_GAMECONTROLLERCONFIG` environment variable already, in which Steam
+ * gives a game the mappings its player made.
+ *
+ * @param system Required non-null.
+ * @param text The lines, in UTF-8, each ended by a newline or the text's
+ * end; copied. May be NULL when `length` is 0.
+ * @param length The text's length in bytes.
+ * @return How many lines were kept.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
+ */
+TB_API size_t tb_gamepad_system_add_mappings(tb_gamepad_system *system, const char *text,
+                                             size_t length);
+
+/**
  * @brief Set how strongly pads rumble: what tb_gamepad_rumble() multiplies
  * its motors by. A game sets it from its `controls.gamepad.vibration`
  * setting; rumble running now takes the new scale.
@@ -343,6 +411,12 @@ TB_API const char *tb_gamepad_axis_name(tb_gamepad_axis axis);
  * storage duration; "" for no family.
  * @par Threading Thread-safe. */
 TB_API const char *tb_gamepad_family_name(tb_gamepad_family family);
+
+/** @brief Name where a layout comes from: "native", "rules", "database",
+ * "added". @param source Any value. @return A string with static storage
+ * duration; "" for no source.
+ * @par Threading Thread-safe. */
+TB_API const char *tb_gamepad_mapping_source_name(tb_gamepad_mapping_source source);
 
 /**
  * @brief The family of a pad by its USB vendor and product: Microsoft's

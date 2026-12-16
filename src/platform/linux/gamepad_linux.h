@@ -25,8 +25,10 @@ extern const tb_gamepad_ops tb_linux_gamepad_ops;
 
 /* A backend that reads the devices of `directory` through `calls`, and
  * watches the directory for devices that come and go. `ignored` is a list
- * as SDL_GAMECONTROLLER_IGNORE_DEVICES holds, or NULL; it is copied. For
- * tb_gamepad_system_make() with tb_linux_gamepad_ops. */
+ * as SDL_GAMECONTROLLER_IGNORE_DEVICES holds, or NULL; it is copied. It
+ * reads devices by the mappings its system gives it, and by the rules
+ * alone until it has them. For tb_gamepad_system_make() with
+ * tb_linux_gamepad_ops. */
 void *tb_linux_gamepads_make(const tb_linux_device_calls *calls, const char *directory,
                              const char *ignored);
 

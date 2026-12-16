@@ -210,6 +210,11 @@ TB_TEST(platform_default, tb_gamepad_system_next_event)
     (void)tb_gamepad_system_next_event(NULL, &event);
 }
 
+TB_TEST(platform_default, tb_gamepad_system_add_mappings)
+{
+    (void)tb_gamepad_system_add_mappings(NULL, NULL, 0);
+}
+
 TB_TEST(platform_default, tb_gamepad_system_set_vibration)
 {
     tb_gamepad_system_set_vibration(NULL, 1.0f);
