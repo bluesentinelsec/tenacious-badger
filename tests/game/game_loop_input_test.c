@@ -3,7 +3,9 @@
  * the gamepads' states; ticks it once before each of the game's ticks, so
  * that a tap is seen once at any frame rate, and on while the game is
  * paused; replays a recording of it to the same actions; assigns pads to
- * players as they come; releases keys when the focus goes; swaps Accept and
+ * players as they come, tells the game of each, gives a pad that comes back
+ * to the player who lost it, and waits for a player whose pad went;
+ * releases keys when the focus goes; swaps Accept and
  * Back as `controls.gamepad.confirm_button` says, live; and shows prompts
  * for the device a player used last.
  *
@@ -20,6 +22,9 @@
 /* The most ticks a case remembers. */
 #define MOST_TICKS 512u
 
+/* The most pads a case is told of. */
+#define MOST_PAD_EVENTS 32u
+
 typedef struct game
 {
     uint64_t now;
@@ -31,6 +36,11 @@ typedef struct game
     bool jumped[MOST_TICKS];       /* By tick: jump triggered. */
     uint64_t input_ticks_seen;     /* The input's ticks when the game last ticked. */
     bool input_ticked_before_game; /* Every game tick came right after an input tick. */
+    /* The pads the loop told the game of, and whose the last was when it
+     * was told. */
+    tb_game_gamepad_event pad_events[MOST_PAD_EVENTS];
+    size_t pad_event_count;
+    size_t pad_owner_when_told;
 } game;
 
 static uint64_t fake_now(void *context)
@@ -77,6 +87,17 @@ static void on_frame(void *context, const tb_game_time *time)
     state->now += state->frame_cost;
 }
 
+static void on_gamepad(void *context, const tb_game_gamepad_event *event)
+{
+    game *const state = context;
+
+    TB_TEST_REQUIRE_UINT(state->pad_event_count, <, MOST_PAD_EVENTS);
+    state->pad_events[state->pad_event_count] = *event;
+    state->pad_event_count++;
+    state->pad_owner_when_told = tb_input_device_player(tb_game_loop_input(state->loop),
+                                                        TB_INPUT_DEVICE_GAMEPAD(event->slot));
+}
+
 typedef struct fixture
 {
     tb_settings *settings;
@@ -103,8 +124,8 @@ static fixture make_loop_with(game *state, const char *values, const tb_game_loo
     made.clock = (tb_game_clock){.now = fake_now, .wait_until = fake_wait_until, .context = state};
     options.settings = made.engine;
     options.clock = &made.clock;
-    options.callbacks =
-        (tb_game_loop_callbacks){.tick = on_tick, .frame = on_frame, .context = state};
+    options.callbacks = (tb_game_loop_callbacks){
+        .tick = on_tick, .frame = on_frame, .gamepad = on_gamepad, .context = state};
     state->input_ticked_before_game = true;
     made.loop = tb_game_loop_create(&options);
     state->loop = made.loop;
@@ -431,6 +452,235 @@ TB_TEST(game_loop_input, a_pad_unplugged_releases_what_it_held)
     tb_gamepad_info info = {0};
     tb_game_loop_gamepad_info(made.loop, 1, &info);
     TB_TEST_EXPECT(info.name[0] == '\0');
+    release_loop(&made);
+}
+
+/* ---------------------------------------------------------------------------
+ * Pads that come and go: what the game is told, and what the loop does
+ * unasked.
+ * ------------------------------------------------------------------------- */
+
+static tb_gamepad_info pad_info(const char *name, uint16_t product, uint64_t id)
+{
+    tb_gamepad_info info = {.vendor = 0x045e, .product = product, .id = id};
+
+    TB_TEST_REQUIRE_UINT(tb_str_length(name), <, sizeof(info.name));
+    for (size_t index = 0; name[index] != '\0'; index++)
+    {
+        info.name[index] = name[index];
+    }
+    return info;
+}
+
+static const tb_game_gamepad_event *last_pad_event(const game *state)
+{
+    TB_TEST_REQUIRE_UINT(state->pad_event_count, >, 0);
+    return &state->pad_events[state->pad_event_count - 1u];
+}
+
+/* The game hears of every pad that comes and goes, fake or real, once the
+ * loop has given it to a player or taken it away: which pad, in which slot,
+ * and whose. A pad that went is said as what it was, which its slot no
+ * longer says. */
+TB_TEST(game_loop_input, the_game_is_told_of_pads_that_come_and_go)
+{
+    game state = {.frame_cost = 10 * MILLISECOND};
+    fixture made = make_loop(&state, NULL);
+    tb_input *const input = tb_game_loop_input(made.loop);
+    const tb_gamepad_info info = pad_info("Pad A", 0x0b12, 7);
+    const tb_gamepad_state plugged = pad_state(0);
+    const tb_gamepad_state unplugged = {0};
+    const tb_game_gamepad_event *event = NULL;
+
+    tb_game_loop_inject_gamepad(made.loop, 2, &plugged, &info);
+    TB_TEST_REQUIRE_UINT(state.pad_event_count, ==, 1);
+    event = last_pad_event(&state);
+    TB_TEST_EXPECT_INT(event->type, ==, TB_GAMEPAD_EVENT_CONNECTED);
+    TB_TEST_EXPECT_UINT(event->slot, ==, 2);
+    TB_TEST_EXPECT_UINT(event->player, ==, 0);
+    TB_TEST_EXPECT_STRING(event->info.name, ==, "Pad A");
+    TB_TEST_EXPECT_UINT(event->info.id, ==, 7);
+    TB_TEST_EXPECT(!event->returned);
+    TB_TEST_EXPECT(!event->in_use);
+    /* The game was told after the pad was the player's. */
+    TB_TEST_EXPECT_UINT(state.pad_owner_when_told, ==, 0);
+
+    /* A state of a pad that stays is no event. */
+    tb_game_loop_inject_gamepad(made.loop, 2, &plugged, &info);
+    step(&made, 2);
+    TB_TEST_EXPECT_UINT(state.pad_event_count, ==, 1);
+
+    tb_game_loop_inject_gamepad(made.loop, 2, &unplugged, NULL);
+    TB_TEST_REQUIRE_UINT(state.pad_event_count, ==, 2);
+    event = last_pad_event(&state);
+    TB_TEST_EXPECT_INT(event->type, ==, TB_GAMEPAD_EVENT_DISCONNECTED);
+    TB_TEST_EXPECT_UINT(event->slot, ==, 2);
+    TB_TEST_EXPECT_UINT(event->player, ==, 0);
+    TB_TEST_EXPECT_STRING(event->info.name, ==, "Pad A");
+    /* Nothing was pressed on it: the player was not playing with it. */
+    TB_TEST_EXPECT(!event->in_use);
+    TB_TEST_EXPECT(!tb_game_loop_paused(made.loop));
+    TB_TEST_EXPECT_UINT(state.pad_owner_when_told, ==, TB_INPUT_NO_PLAYER);
+    TB_TEST_EXPECT_UINT(tb_input_device_player(input, TB_INPUT_DEVICE_GAMEPAD(2)), ==,
+                        TB_INPUT_NO_PLAYER);
+    release_loop(&made);
+}
+
+/* A player whose pad went, and who has had none since, is given the next
+ * pad that comes before a player who never had one, whatever their
+ * numbers; and of two who wait, the one whose pad it is, else the one who
+ * has waited longest. */
+TB_TEST(game_loop_input, a_pad_that_comes_back_goes_back_to_its_player)
+{
+    tb_input *const own = tb_input_create(&(tb_input_options){.player_count = 4});
+    game state = {.frame_cost = 10 * MILLISECOND};
+    fixture made = make_loop_with(&state, NULL, &(tb_game_loop_options){.input = own});
+    const tb_gamepad_info first = pad_info("First", 0x0001, 1);
+    const tb_gamepad_info second = pad_info("Second", 0x0002, 2);
+    const tb_gamepad_info third = pad_info("Third", 0x0003, 3);
+    tb_gamepad_info back = second;
+    const tb_gamepad_info stranger = pad_info("Stranger", 0x0009, 9);
+    const tb_gamepad_state plugged = pad_state(0);
+    const tb_gamepad_state unplugged = {0};
+
+    tb_game_loop_inject_gamepad(made.loop, 0, &plugged, &first);
+    tb_game_loop_inject_gamepad(made.loop, 1, &plugged, &second);
+    tb_game_loop_inject_gamepad(made.loop, 2, &plugged, &third);
+    TB_TEST_EXPECT_UINT(tb_input_device_player(own, TB_INPUT_DEVICE_GAMEPAD(2)), ==, 2);
+
+    /* Players 2, then 1, lose their pads. The second pad comes back, into
+     * another slot and as another connection: it is player 1's, though
+     * player 2 has waited longer and player 3 never had one. */
+    tb_game_loop_inject_gamepad(made.loop, 2, &unplugged, NULL);
+    tb_game_loop_inject_gamepad(made.loop, 1, &unplugged, NULL);
+    back.id = 12;
+    tb_game_loop_inject_gamepad(made.loop, 6, &plugged, &back);
+    TB_TEST_EXPECT_UINT(tb_input_device_player(own, TB_INPUT_DEVICE_GAMEPAD(6)), ==, 1);
+    TB_TEST_EXPECT(last_pad_event(&state)->returned);
+    TB_TEST_EXPECT_UINT(last_pad_event(&state)->player, ==, 1);
+
+    /* A pad nobody had is player 2's, who waits, before player 3's. */
+    tb_game_loop_inject_gamepad(made.loop, 7, &plugged, &stranger);
+    TB_TEST_EXPECT_UINT(tb_input_device_player(own, TB_INPUT_DEVICE_GAMEPAD(7)), ==, 2);
+    TB_TEST_EXPECT(last_pad_event(&state)->returned);
+
+    /* Nobody waits now: the next is the first player's without one. */
+    tb_game_loop_inject_gamepad(made.loop, 3, &plugged, &stranger);
+    TB_TEST_EXPECT_UINT(tb_input_device_player(own, TB_INPUT_DEVICE_GAMEPAD(3)), ==, 3);
+    TB_TEST_EXPECT(!last_pad_event(&state)->returned);
+
+    /* Of two who wait for pads that are not this one, the longest. */
+    tb_game_loop_inject_gamepad(made.loop, 0, &unplugged, NULL);
+    tb_game_loop_inject_gamepad(made.loop, 3, &unplugged, NULL);
+    tb_game_loop_inject_gamepad(made.loop, 4, &plugged, &third);
+    TB_TEST_EXPECT_UINT(tb_input_device_player(own, TB_INPUT_DEVICE_GAMEPAD(4)), ==, 0);
+
+    /* A player with two pads who loses one waits for none: the game gives
+     * player 2 a second, which goes, and the next pad is player 3's, who
+     * waits still, and not player 2's. */
+    tb_input_assign_device(own, TB_INPUT_DEVICE_GAMEPAD(6), 2);
+    tb_game_loop_inject_gamepad(made.loop, 6, &unplugged, NULL);
+    TB_TEST_EXPECT_UINT(last_pad_event(&state)->player, ==, 2);
+    tb_game_loop_inject_gamepad(made.loop, 5, &plugged, &third);
+    TB_TEST_EXPECT_UINT(tb_input_device_player(own, TB_INPUT_DEVICE_GAMEPAD(5)), ==, 3);
+    TB_TEST_EXPECT(last_pad_event(&state)->returned);
+    release_loop(&made);
+    tb_input_destroy(own);
+}
+
+/* The pad in a player's hands going pauses the game, as consoles require:
+ * no tick runs until the player presses a button of a pad of theirs. The
+ * pad coming back is not enough, since it may not be in their hands yet. */
+TB_TEST(game_loop_input, the_game_waits_for_a_player_whose_pad_went)
+{
+    game state = {.frame_cost = 10 * MILLISECOND};
+    fixture made = make_loop(&state, "engine.tick_rate = 100\n");
+    const tb_gamepad_state south = pad_state(1u << TB_GAMEPAD_BUTTON_SOUTH);
+    const tb_gamepad_state idle = pad_state(0);
+    const tb_gamepad_state unplugged = {0};
+    uint64_t ticks = 0;
+
+    tb_game_loop_inject_gamepad(made.loop, 0, &south, NULL);
+    tb_game_loop_inject_gamepad(made.loop, 0, &idle, NULL);
+    step(&made, 3);
+    TB_TEST_EXPECT_UINT(state.ticks, >, 0);
+    TB_TEST_EXPECT(!tb_game_loop_awaiting_player(made.loop, 0));
+
+    tb_game_loop_inject_gamepad(made.loop, 0, &unplugged, NULL);
+    TB_TEST_EXPECT(last_pad_event(&state)->in_use);
+    TB_TEST_EXPECT(tb_game_loop_awaiting_player(made.loop, 0));
+    TB_TEST_EXPECT(tb_game_loop_paused(made.loop));
+    ticks = state.ticks;
+    step(&made, 3);
+    TB_TEST_EXPECT_UINT(state.ticks, ==, ticks);
+
+    /* It comes back, in another slot: the game still waits. */
+    tb_game_loop_inject_gamepad(made.loop, 4, &idle, NULL);
+    step(&made, 2);
+    TB_TEST_EXPECT(tb_game_loop_awaiting_player(made.loop, 0));
+    TB_TEST_EXPECT_UINT(state.ticks, ==, ticks);
+
+    tb_game_loop_inject_gamepad(made.loop, 4, &south, NULL);
+    TB_TEST_EXPECT(!tb_game_loop_awaiting_player(made.loop, 0));
+    TB_TEST_EXPECT(!tb_game_loop_paused(made.loop));
+    step(&made, 2);
+    TB_TEST_EXPECT_UINT(state.ticks, >, ticks);
+    /* No other player is ever awaited, nor one the input does not have. */
+    TB_TEST_EXPECT(!tb_game_loop_awaiting_player(made.loop, 1));
+    TB_TEST_EXPECT(!tb_game_loop_awaiting_player(made.loop, TB_INPUT_NO_PLAYER));
+    release_loop(&made);
+}
+
+/* A player who takes up the keyboard is back too, when it is theirs; and a
+ * pad that goes while the player plays with the keyboard pauses nothing. */
+TB_TEST(game_loop_input, a_key_brings_back_the_player_the_keyboard_is)
+{
+    game state = {.frame_cost = 10 * MILLISECOND};
+    fixture made = make_loop(&state, "engine.tick_rate = 100\n");
+    const tb_gamepad_state south = pad_state(1u << TB_GAMEPAD_BUTTON_SOUTH);
+    const tb_gamepad_state unplugged = {0};
+
+    tb_game_loop_inject_gamepad(made.loop, 0, &south, NULL);
+    tb_game_loop_inject_gamepad(made.loop, 0, &unplugged, NULL);
+    TB_TEST_EXPECT(tb_game_loop_paused(made.loop));
+    key(&made, TB_KEY_SPACE, true);
+    TB_TEST_EXPECT(!tb_game_loop_paused(made.loop));
+    key(&made, TB_KEY_SPACE, false);
+
+    /* The keyboard was used last: the pad going is not the player's loss. */
+    tb_game_loop_inject_gamepad(made.loop, 0, &south, NULL);
+    key(&made, TB_KEY_SPACE, true);
+    tb_game_loop_inject_gamepad(made.loop, 0, &unplugged, NULL);
+    TB_TEST_EXPECT(!last_pad_event(&state)->in_use);
+    TB_TEST_EXPECT(!tb_game_loop_paused(made.loop));
+    release_loop(&made);
+}
+
+/* The wait is the loop's default, and the game's to change: off by its
+ * setting, at any time; let go for a player who left, so that the others
+ * play on; and asked for, for a reason of the game's own. */
+TB_TEST(game_loop_input, a_game_decides_whether_to_wait_for_a_player)
+{
+    game state = {.frame_cost = 10 * MILLISECOND};
+    fixture made = make_loop(&state, "gameplay.pause_when_gamepad_disconnects = false\n");
+    const tb_gamepad_state south = pad_state(1u << TB_GAMEPAD_BUTTON_SOUTH);
+    const tb_gamepad_state unplugged = {0};
+
+    tb_game_loop_inject_gamepad(made.loop, 0, &south, NULL);
+    tb_game_loop_inject_gamepad(made.loop, 0, &unplugged, NULL);
+    /* The game is told the pad was in use, and decides for itself. */
+    TB_TEST_EXPECT(last_pad_event(&state)->in_use);
+    TB_TEST_EXPECT(!tb_game_loop_awaiting_player(made.loop, 0));
+    TB_TEST_EXPECT(!tb_game_loop_paused(made.loop));
+
+    /* Turned on while the player is away, the wait begins. */
+    (void)tb_setting_set_boolean(made.engine->gameplay.pause_when_gamepad_disconnects, true);
+    TB_TEST_EXPECT(tb_game_loop_awaiting_player(made.loop, 0));
+    tb_game_loop_set_awaiting_player(made.loop, 0, false);
+    TB_TEST_EXPECT(!tb_game_loop_paused(made.loop));
+    tb_game_loop_set_awaiting_player(made.loop, 0, true);
+    TB_TEST_EXPECT(tb_game_loop_paused(made.loop));
+    tb_game_loop_set_awaiting_player(made.loop, 0, false);
     release_loop(&made);
 }
 

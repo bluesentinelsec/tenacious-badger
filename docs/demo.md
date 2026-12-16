@@ -325,9 +325,12 @@ Every scene has the same shell around it, built with [the GUI](gui.md) from
 the host's layout files, laid out at 1920 by 1080 units and scaled to the
 viewport, then by `interface.scale` and `accessibility.text_size`:
 
-- **Pause**: Escape, a gamepad's Start, or the window losing the focus when
-  `gameplay.pause_when_unfocused` is on. The pause menu has Resume, Options,
-  Return to home, and Exit to desktop. Back resumes.
+- **Pause**: Escape, a gamepad's Start, the window losing the focus when
+  `gameplay.pause_when_unfocused` is on, or the gamepad the player was using
+  being unplugged or running out of power when
+  `gameplay.pause_when_gamepad_disconnects` is on
+  ([when a pad goes](game-loop.md#when-a-pad-goes)). The pause menu has
+  Resume, Options, Return to home, and Exit to desktop. Back resumes.
 - **Options**: the engine's options menu (`badger/options_menu.h`) over the
   engine's settings, from the host's options file: Display, Graphics (with the
   renderer switched to the next backend this build has, while the scene
@@ -600,8 +603,10 @@ and the frame time stay crisp in both, as overlays.
 
 `--navigate=ACTIONS` gives the host actions, one a frame once nothing fades:
 `up`, `down`, `left`, `right`, `accept`, `back`, `next`, `previous`,
-`tab_next`, `tab_previous`, `menu`, and `wait`. The script alone drives
-navigation during the run. The host writes each scene's lifecycle, each
+`tab_next`, `tab_previous`, `menu`, `wait`, and `unplug`, which plugs a
+fake gamepad in, presses a button of it and unplugs it, as the pad in the
+player's hands going does. The script alone drives navigation during the
+run. The host writes each scene's lifecycle, each
 screen and each phase (`--trace` writes them without a script).
 
 `--frames` with `--capture` makes any demo a check in CI: the tests play the

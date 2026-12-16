@@ -6,6 +6,8 @@
  * raw HID pads, as the Switch 2 Pro Controller and the DualSense, on Windows; evdev on Linux
  * and the Steam Deck; and the GameController framework on macOS. Each connected pad has a **slot**,
  * from 0, which it keeps until it is unplugged; a pad plugged in later takes the lowest free slot.
+ * A pad that comes or goes is an event, at any time: what to do about it is the caller's to
+ * decide, and the game loop (`badger/game_loop.h`) decides it for a game that has no wish to.
  * A pad's buttons and axes are named by their place on an Xbox-style pad, whatever their labels:
  * the bottom face button is south on an Xbox pad (A), a PlayStation pad (Cross) and a Nintendo pad
  * (B) alike.
@@ -21,7 +23,10 @@
  * // Once a frame, on the main thread:
  * tb_gamepad_system_poll(gamepads);
  * tb_gamepad_event event = {0};
- * while (tb_gamepad_system_next_event(gamepads, &event)) { ... }
+ * while (tb_gamepad_system_next_event(gamepads, &event))
+ * {
+ *     // event.type, event.slot, and event.info: which pad came or went
+ * }
  * tb_gamepad_state state = {0};
  * tb_gamepad_get_state(gamepads, 0, &state);
  * if (tb_gamepad_button_down(&state, TB_GAMEPAD_BUTTON_SOUTH)) { ... }
@@ -210,6 +215,11 @@ typedef struct tb_gamepad_info
     char guid[TB_GAMEPAD_GUID_CAPACITY];
     /** Where its standard layout comes from. */
     tb_gamepad_mapping_source mapping;
+    /** Which connection it is: a number the system gives each pad that
+     * comes, from 1, never the same twice while the system lasts; 0 for an
+     * empty slot. What tells a pad from the one that was in its slot
+     * before, and a pad that came back from one that stayed. */
+    uint64_t id;
 } tb_gamepad_info;
 
 /** @brief What happened to a slot. */
@@ -224,6 +234,9 @@ typedef struct tb_gamepad_event
 {
     tb_gamepad_event_type type; /**< What happened. */
     size_t slot;                /**< Below #TB_GAMEPAD_SLOT_COUNT. */
+    /** What the pad is, as tb_gamepad_get_info() gives it when it comes;
+     * for a pad that went, what it was, which its slot no longer says. */
+    tb_gamepad_info info;
 } tb_gamepad_event;
 
 /** @brief What opening a gamepad system came to. */

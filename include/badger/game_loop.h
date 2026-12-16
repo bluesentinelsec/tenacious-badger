@@ -80,13 +80,29 @@
  * over a frozen world still have their actions.
  *
  * **Gamepads.** The loop opens the platform's gamepads when it has a window,
- * or takes the game's gamepad system, and assigns each pad to a player as
- * it comes: player 0 has the keyboard and the mouse and the first pad; a
- * pad plugged in later goes to the first player without one, and with a
- * single player every pad is player 0's. A game reassigns a pad with
- * tb_input_assign_device() and #TB_INPUT_DEVICE_GAMEPAD(), and the loop
- * keeps it so. The window losing the focus releases every key held and
- * stops every pad's rumble. `controls.gamepad.vibration` scales rumble, and
+ * or takes the game's gamepad system, and does with pads what a finished
+ * game is expected to, so that a game need not, while the gamepad system
+ * (`badger/gamepad.h`) stays there for a game that wants to do it all
+ * itself (`gamepads`, `disable_gamepads`):
+ *
+ * - **A pad that comes is a player's.** Player 0 has the keyboard and the
+ *   mouse and the first pad; a pad plugged in later goes to the first
+ *   player without one, and with a single player every pad is player 0's.
+ * - **A pad that comes back goes back.** A player whose pad went, and who
+ *   has had none since, is given the next pad that comes before any player
+ *   who never had one: the same pad first, when two players wait.
+ * - **The game pauses when the pad in a player's hands goes**, as consoles
+ *   require and players expect, while `gameplay.pause_when_gamepad_disconnects`
+ *   is on: tb_game_loop_paused() until that player presses a button of a
+ *   pad of theirs, or a key of the keyboard if it is theirs
+ *   (tb_game_loop_awaiting_player()).
+ * - **The game is told** of every pad that comes and goes, after the
+ *   above, by its `gamepad` callback, and does otherwise there: a game
+ *   reassigns a pad with tb_input_assign_device() and
+ *   #TB_INPUT_DEVICE_GAMEPAD(), and the loop keeps it so.
+ *
+ * The window losing the focus releases every key held and stops every
+ * pad's rumble. `controls.gamepad.vibration` scales rumble, and
  * `controls.gamepad.confirm_button` swaps south and east in the `ui`
  * context, both as they change.
  *
@@ -135,6 +151,30 @@ typedef enum tb_game_quit_reason
     TB_GAME_QUIT_ESCAPE           /**< The Escape key. */
 } tb_game_quit_reason;
 
+/**
+ * @brief A pad that came or went, as the loop tells the game once it has
+ * done with the pad what it does unasked: given it to a player, or taken it
+ * from one and paused. The game does otherwise from its `gamepad` callback.
+ */
+typedef struct tb_game_gamepad_event
+{
+    tb_gamepad_event_type type; /**< Whether the pad came or went. */
+    size_t slot;                /**< Its slot, below #TB_GAMEPAD_SLOT_COUNT. */
+    tb_gamepad_info info;       /**< What the pad is; for one that went, what it was. */
+    /** The player the loop gave the pad to, or the player whose pad went;
+     * #TB_INPUT_NO_PLAYER for a pad that is nobody's, and without an
+     * input. */
+    size_t player;
+    /** For a pad that came: its player had lost a pad and had none since,
+     * so it came back to them before any player who never had one. */
+    bool returned;
+    /** For a pad that went: its player was playing with it, having given
+     * their last key from it. The loop is paused for that player if
+     * `gameplay.pause_when_gamepad_disconnects` says so
+     * (tb_game_loop_awaiting_player()). */
+    bool in_use;
+} tb_game_gamepad_event;
+
 /** @brief What the loop calls. Each is optional. */
 typedef struct tb_game_loop_callbacks
 {
@@ -149,6 +189,11 @@ typedef struct tb_game_loop_callbacks
     /** Ask the player whether to quit; return true to quit. NULL for the
      * system's dialog. */
     bool (*confirm_quit)(void *context, tb_game_quit_reason reason);
+    /** A pad came or went, real or given to tb_game_loop_inject_gamepad(),
+     * and the loop has done its part: say so on screen, give the pad to
+     * another player with tb_input_assign_device(), or let a player who
+     * will not return go with tb_game_loop_set_awaiting_player(). */
+    void (*gamepad)(void *context, const tb_game_gamepad_event *event);
     void *context; /**< Passed to each. */
 } tb_game_loop_callbacks;
 
@@ -308,6 +353,34 @@ TB_API void tb_game_loop_inject_gamepad(tb_game_loop *loop, size_t slot,
  * @param[out] info Receives it, all zero for an empty slot; required.
  */
 TB_API void tb_game_loop_gamepad_info(const tb_game_loop *loop, size_t slot, tb_gamepad_info *info);
+
+/**
+ * @brief Whether the loop is paused for a player whose pad went: the pad
+ * they were playing with was unplugged, or its battery died, and they have
+ * pressed nothing since. What a game shows "Reconnect your controller"
+ * for. It ends when the player presses a button of any pad that is theirs,
+ * the one that came back among them, or a key of the keyboard if the
+ * keyboard is theirs; a pad that comes back is not enough, so that the game
+ * does not go on before the player has it in hand.
+ * @param loop Required non-null.
+ * @param player A player of the loop's input; any other is awaited never.
+ * @return Whether the player is awaited. Always false while
+ * `gameplay.pause_when_gamepad_disconnects` is off, while a recording
+ * replays, and without an input.
+ */
+TB_API bool tb_game_loop_awaiting_player(const tb_game_loop *loop, size_t player);
+
+/**
+ * @brief Await a player, or stop awaiting one: what a game does for a
+ * player who left, so that the others play on, or to pause for a player
+ * for a reason of its own. The loop sets it itself when the pad a player
+ * was using goes.
+ * @param loop Required non-null.
+ * @param player Below tb_input_player_count() of the loop's input, which
+ * the loop must have.
+ * @param awaiting Whether the loop waits for the player.
+ */
+TB_API void tb_game_loop_set_awaiting_player(tb_game_loop *loop, size_t player, bool awaiting);
 
 /**
  * @brief How to show the key a player presses for an action, for a hint bar

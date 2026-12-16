@@ -31,6 +31,7 @@ typedef struct probe_record
     int draws;
     int left;
     int destroyed;
+    int pauses;
     bool context_complete;
     int return_at; /* The update that asks to return home; 0 for none. */
     bool refuse;   /* Create fails. */
@@ -112,6 +113,13 @@ static void probe_draw(tb_host_context *context, void *state, const tb_host_time
     (void)tb_host_context_gamepads(context);
 }
 
+static void probe_pause(tb_host_context *context, void *state)
+{
+    (void)context;
+    (void)state;
+    probe.pauses++;
+}
+
 static void probe_leave(tb_host_context *context, void *state)
 {
     (void)context;
@@ -132,6 +140,7 @@ static const tb_host_scene probe_scene = {.create = probe_create,
                                           .tick = probe_tick,
                                           .update = probe_update,
                                           .draw = probe_draw,
+                                          .pause = probe_pause,
                                           .leave = probe_leave,
                                           .destroy = probe_destroy};
 
@@ -300,6 +309,42 @@ TB_TEST(host_run, a_scene_run_by_itself_that_cannot_be_made_fails)
     TB_TEST_EXPECT_INT(probe.entered, ==, 0);
     TB_TEST_EXPECT_INT(probe.destroyed, ==, 1);
     close_case(&made);
+}
+
+/* The gamepad the player was using going pauses the scene under the pause
+ * menu, as the menu's own button does, so that the player comes back to a
+ * game that waited: from there the script returns home. With
+ * `gameplay.pause_when_gamepad_disconnects` off, the scene plays on. */
+TB_TEST(host_run, the_pad_in_use_going_pauses_the_scene)
+{
+    static const char *const values[] = {"true", "false"};
+
+    require_windowing();
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(values); index++)
+    {
+        host_case made = {0};
+        TB_TEST_CONTEXT("gameplay.pause_when_gamepad_disconnects = %s", values[index]);
+        probe = (probe_record){0};
+        open_case(&made, "400");
+        TB_TEST_REQUIRE_UINT(
+            tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "demo.fade_seconds", "0"),
+            ==, TB_SETTING_OK);
+        TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                             "developer.quit_without_asking", "true"),
+                             ==, TB_SETTING_OK);
+        TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                             "gameplay.pause_when_gamepad_disconnects",
+                                             values[index]),
+                             ==, TB_SETTING_OK);
+        made.options.start = NULL;
+        made.options.direct = false;
+        made.options.navigate = "accept,wait,wait,unplug,wait,down,down,accept";
+        TB_TEST_EXPECT_INT(tb_host_run(&made.options), ==, EXIT_SUCCESS);
+        TB_TEST_EXPECT_INT(probe.entered, ==, 1);
+        TB_TEST_EXPECT_INT(probe.pauses, ==, index == 0 ? 1 : 0);
+        TB_TEST_EXPECT_INT(probe.left, ==, 1);
+        close_case(&made);
+    }
 }
 
 /* From the home screen, a script of actions opens the scene, pauses it and

@@ -113,6 +113,12 @@ honest: every feature must serve something playable or usable.
    - Live objects keep stable handles across a replace, as GPU resources already do across a backend switch.
    - They carry their state across it through the data model: the old state is written out and read back into the new code.
    - A design that cannot be reloaded needs the author's approval.
+10. **Primitives below, opinions above.** A subsystem offers two levels, and a caller chooses between them call by call (decision [0030](docs/decisions/0030-primitives-and-opinions.md)).
+    - **The low level is primitives.** Each is small, complete and without opinion: it does what it is told and reports what happened, so that a caller with needs of its own builds whatever it needs. It decides nothing a caller might want to decide: a gamepad that comes is an event, and whose gamepad it is, is the caller's to say.
+    - **The high level is opinionated.** It is built from the primitives and nothing else, and does unasked what a finished game or application is expected to do: the best practice of game development and of rapid application development, as shipped games, console requirements and players' habits show it. The work a developer would otherwise write in every project is done once, here.
+    - **Every opinion can be turned off or replaced.** A default is a setting, an option or a callback, never a fixed behavior, and the high level tells its caller what it did.
+    - **The high level never hides the low one.** A caller drops down for one thing without giving up the rest, and nothing the high level does is out of the low level's reach.
+    - **Both levels are documented as such**, each naming the other, so that a reader knows which one they hold and where the other is.
 
 ## Where we borrow from
 
@@ -783,6 +789,10 @@ Tests and agents may run on the author's real devices.
 | Test file | A `*_test.rb` beside the code it tests, anywhere in a project, whose classes under `Badger::Test` `badger test` runs (decision 0011) |
 | Doc comment | The `#` lines directly above a Ruby declaration, with no blank line between, whose first sentence is its summary; plain prose, without tags (decision 0012) |
 | Exported | Of a declaration: one another project may use, being public, outside `internal/`, and in `main.rb` or `lib/`; what `badger doc` shows unless asked for more |
+| Primitive | A low-level API that does what it is told, reports what happened and decides nothing for its caller; what an opinionated high-level API is built from (decision 0030) |
+| Joystick | A gamepad's device as its numbered buttons, axes and hats, before anything says which is which |
+| Mapping | A line of text that says which of a joystick's buttons, axes and hats are which of the gamepad layout's, for one device, in the format of SDL's database (decision 0029) |
+| Awaited player | A player whose gamepad went while they played with it, for whom the game loop pauses until they press something |
 
 ## Open Questions
 

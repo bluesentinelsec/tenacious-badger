@@ -24,6 +24,7 @@
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/platform.h"
+#include "badger/str.h"
 
 #define TB_NANOSECONDS_PER_SECOND 1000000000.0
 
@@ -46,6 +47,19 @@ typedef struct tb_game_pad
     tb_gamepad_state state;
     tb_gamepad_info info;
 } tb_game_pad;
+
+/* What the loop keeps of a player and their pads. */
+typedef struct tb_game_seat
+{
+    /* The player's pad went, and no pad has come to them since: the next
+     * that comes is theirs before a player's who never had one. */
+    bool lost;
+    uint64_t lost_order; /* When, among the players who lost one. */
+    tb_gamepad_info pad; /* The pad that went, to know it again. */
+    /* The game is paused for the player, whose pad went while they played
+     * with it, until they press something. */
+    bool awaited;
+} tb_game_seat;
 
 struct tb_game_loop
 {
@@ -83,6 +97,8 @@ struct tb_game_loop
     tb_gamepad_system *gamepads; /* NULL without them. */
     bool owns_gamepads;
     tb_game_pad pads[TB_GAMEPAD_SLOT_COUNT];
+    tb_game_seat seats[TB_INPUT_MAX_PLAYERS]; /* By player. */
+    uint64_t losses;                          /* Pads lost so far, to order the seats' by. */
     /* Input time owed while paused, in the accumulator's units. */
     uint64_t input_accumulator;
     const tb_input_recording *replay; /* NULL when not replaying. */
@@ -249,26 +265,97 @@ tb_gamepad_system *tb_game_loop_gamepads(tb_game_loop *loop)
  * Gamepads.
  * ------------------------------------------------------------------------- */
 
-/* The player a pad plugged in goes to: with one player, that player; else
- * the first player that has no pad. */
-static size_t tb_game_loop_player_for_pad(const tb_game_loop *loop, size_t slot)
+/* Which players have a pad, other than the pad of a slot. */
+static void tb_game_loop_players_with_pads(const tb_game_loop *loop, size_t but_slot, bool *has_pad)
 {
     const size_t count = tb_input_player_count(loop->input);
-    bool has_pad[TB_INPUT_MAX_PLAYERS] = {0};
 
-    if (count == 1)
+    for (size_t player = 0; player < TB_INPUT_MAX_PLAYERS; player++)
     {
-        return 0;
+        has_pad[player] = false;
     }
-    for (size_t other = 0; other < TB_GAMEPAD_SLOT_COUNT; other++)
+    for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
-        const size_t owner = tb_input_device_player(loop->input, TB_INPUT_DEVICE_GAMEPAD(other));
-        if (other != slot && loop->pads[other].connected && owner < count)
+        const size_t owner = tb_input_device_player(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot));
+        if (slot != but_slot && loop->pads[slot].connected && owner < count)
         {
             has_pad[owner] = true;
         }
     }
-    for (size_t player = 0; player < count; player++)
+}
+
+/* Whether a pad is the one a player lost: the same device, by what the
+ * system says of it. Two pads of one make cannot be told apart where the
+ * system gives no more than a kind, as XInput does. */
+static bool tb_game_loop_same_pad(const tb_gamepad_info *lost, const tb_gamepad_info *come)
+{
+    return lost->vendor == come->vendor && lost->product == come->product &&
+           tb_str_equal(lost->guid, come->guid) && tb_str_equal(lost->name, come->name);
+}
+
+/* The player who lost a pad and is to have this one: of those who have had
+ * none since, the one whose pad it is, else the one who has waited longest.
+ * TB_INPUT_NO_PLAYER when nobody waits. */
+static size_t tb_game_loop_player_who_lost(const tb_game_loop *loop, const bool *has_pad,
+                                           const tb_gamepad_info *info)
+{
+    const size_t count = tb_input_player_count(loop->input);
+    size_t chosen = TB_INPUT_NO_PLAYER;
+    bool chosen_same = false;
+
+    for (size_t player = 0; player < count && player < TB_INPUT_MAX_PLAYERS; player++)
+    {
+        const tb_game_seat *const seat = &loop->seats[player];
+        const bool same = tb_game_loop_same_pad(&seat->pad, info);
+        bool better = false;
+        if (!seat->lost || has_pad[player])
+        {
+            continue;
+        }
+        if (chosen == TB_INPUT_NO_PLAYER)
+        {
+            better = true;
+        }
+        else if (same != chosen_same)
+        {
+            better = same;
+        }
+        else
+        {
+            better = seat->lost_order < loop->seats[chosen].lost_order;
+        }
+        if (better)
+        {
+            chosen = player;
+            chosen_same = same;
+        }
+    }
+    return chosen;
+}
+
+/* The player a pad plugged in goes to: a player who lost one, before any
+ * other; with one player, that player; else the first player that has no
+ * pad. `*returned` says whether it went back to a player who had lost
+ * one. */
+static size_t tb_game_loop_player_for_pad(const tb_game_loop *loop, size_t slot,
+                                          const tb_gamepad_info *info, bool *returned)
+{
+    const size_t count = tb_input_player_count(loop->input);
+    bool has_pad[TB_INPUT_MAX_PLAYERS] = {0};
+    size_t player = TB_INPUT_NO_PLAYER;
+
+    tb_game_loop_players_with_pads(loop, slot, has_pad);
+    player = tb_game_loop_player_who_lost(loop, has_pad, info);
+    *returned = player != TB_INPUT_NO_PLAYER;
+    if (*returned)
+    {
+        return player;
+    }
+    if (count == 1)
+    {
+        return 0;
+    }
+    for (player = 0; player < count; player++)
     {
         if (!has_pad[player])
         {
@@ -276,6 +363,15 @@ static size_t tb_game_loop_player_for_pad(const tb_game_loop *loop, size_t slot)
         }
     }
     return TB_INPUT_NO_PLAYER;
+}
+
+/* Tell the game of a pad that came or went. */
+static void tb_game_loop_tell(tb_game_loop *loop, const tb_game_gamepad_event *event)
+{
+    if (loop->callbacks.gamepad != NULL)
+    {
+        loop->callbacks.gamepad(loop->callbacks.context, event);
+    }
 }
 
 /* Give the input a slot's state, unless a recording is replaying. */
@@ -287,31 +383,155 @@ static void tb_game_loop_feed_pad(tb_game_loop *loop, size_t slot)
     }
 }
 
+/* A pad that comes is given to a player, and the game is told. */
 static void tb_game_loop_plug(tb_game_loop *loop, size_t slot, const tb_gamepad_info *info)
 {
     tb_game_pad *const pad = &loop->pads[slot];
+    tb_game_gamepad_event event = {
+        .type = TB_GAMEPAD_EVENT_CONNECTED, .slot = slot, .player = TB_INPUT_NO_PLAYER};
 
     pad->connected = true;
     pad->info = info != NULL ? *info : (tb_gamepad_info){0};
+    event.info = pad->info;
     if (loop->input != NULL)
     {
-        tb_input_assign_device(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot),
-                               tb_game_loop_player_for_pad(loop, slot));
+        event.player = tb_game_loop_player_for_pad(loop, slot, &pad->info, &event.returned);
+        tb_input_assign_device(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot), event.player);
+    }
+    if (event.player < TB_INPUT_MAX_PLAYERS)
+    {
+        loop->seats[event.player].lost = false;
+    }
+    tb_game_loop_tell(loop, &event);
+}
+
+/* What a pad that goes leaves its player: a seat to come back to if they
+ * have no other pad, and, if they were playing with this one, a game that
+ * waits for them. */
+static void tb_game_loop_lose(tb_game_loop *loop, size_t slot, tb_game_gamepad_event *event)
+{
+    const tb_input_device device = TB_INPUT_DEVICE_GAMEPAD(slot);
+    bool has_pad[TB_INPUT_MAX_PLAYERS] = {0};
+    tb_game_seat *seat = NULL;
+
+    event->player = tb_input_device_player(loop->input, device);
+    if (event->player >= tb_input_player_count(loop->input) ||
+        event->player >= TB_INPUT_MAX_PLAYERS)
+    {
+        event->player = TB_INPUT_NO_PLAYER;
+        return;
+    }
+    seat = &loop->seats[event->player];
+    event->in_use =
+        tb_input_player_last_device(tb_input_player_at(loop->input, event->player)) == device;
+    tb_game_loop_players_with_pads(loop, slot, has_pad);
+    if (!has_pad[event->player])
+    {
+        loop->losses++;
+        seat->lost = true;
+        seat->lost_order = loop->losses;
+        seat->pad = event->info;
+    }
+    if (event->in_use)
+    {
+        seat->awaited = true;
     }
 }
 
 /* A pad unplugged releases everything it held, for its player, and then
- * belongs to nobody until a pad comes into its slot again. */
+ * belongs to nobody until a pad comes into its slot again; and the game is
+ * told. */
 static void tb_game_loop_unplug(tb_game_loop *loop, size_t slot)
 {
     tb_game_pad *const pad = &loop->pads[slot];
+    tb_game_gamepad_event event = {.type = TB_GAMEPAD_EVENT_DISCONNECTED,
+                                   .slot = slot,
+                                   .info = pad->info,
+                                   .player = TB_INPUT_NO_PLAYER};
 
+    if (loop->input != NULL)
+    {
+        tb_game_loop_lose(loop, slot, &event);
+    }
     pad->state = (tb_gamepad_state){0};
     tb_game_loop_feed_pad(loop, slot);
     *pad = (tb_game_pad){0};
     if (loop->input != NULL)
     {
         tb_input_assign_device(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot), TB_INPUT_NO_PLAYER);
+    }
+    tb_game_loop_tell(loop, &event);
+}
+
+/* Whether the loop pauses for players whose pads went. A recording replays
+ * what was played, whatever the pads on the desk do now. */
+static bool tb_game_loop_awaits(const tb_game_loop *loop)
+{
+    return loop->input != NULL && loop->replay == NULL &&
+           tb_setting_boolean(loop->settings->gameplay.pause_when_gamepad_disconnects);
+}
+
+bool tb_game_loop_awaiting_player(const tb_game_loop *loop, size_t player)
+{
+    TB_ASSERT(loop != NULL);
+    return player < TB_INPUT_MAX_PLAYERS && loop->seats[player].awaited &&
+           tb_game_loop_awaits(loop);
+}
+
+void tb_game_loop_set_awaiting_player(tb_game_loop *loop, size_t player, bool awaiting)
+{
+    TB_ASSERT(loop != NULL);
+    TB_ASSERT_MSG(loop->input != NULL, "a loop with an input");
+    TB_ASSERT_MSG(player < tb_input_player_count(loop->input), "a player of the loop's input");
+    loop->seats[player].awaited = awaiting;
+}
+
+static bool tb_game_loop_awaiting_any(const tb_game_loop *loop)
+{
+    for (size_t player = 0; player < TB_INPUT_MAX_PLAYERS; player++)
+    {
+        if (tb_game_loop_awaiting_player(loop, player))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* A player the loop waits for is back when a pad of theirs has a button
+ * down: the pad that came back, or another. A pad that only comes is not
+ * enough, since it may not be in their hands yet. */
+static void tb_game_loop_welcome_back(tb_game_loop *loop)
+{
+    if (loop->input == NULL)
+    {
+        return;
+    }
+    for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
+    {
+        const size_t owner = tb_input_device_player(loop->input, TB_INPUT_DEVICE_GAMEPAD(slot));
+        if (owner < TB_INPUT_MAX_PLAYERS && loop->pads[slot].connected &&
+            loop->pads[slot].state.buttons != 0)
+        {
+            loop->seats[owner].awaited = false;
+        }
+    }
+}
+
+/* A key of the keyboard brings back the player the keyboard is, if the
+ * loop waits for them. */
+static void tb_game_loop_welcome_keyboard(tb_game_loop *loop)
+{
+    size_t owner = TB_INPUT_NO_PLAYER;
+
+    if (loop->input == NULL)
+    {
+        return;
+    }
+    owner = tb_input_device_player(loop->input, TB_INPUT_DEVICE_KEYBOARD);
+    if (owner < TB_INPUT_MAX_PLAYERS)
+    {
+        loop->seats[owner].awaited = false;
     }
 }
 
@@ -337,6 +557,7 @@ void tb_game_loop_inject_gamepad(tb_game_loop *loop, size_t slot, const tb_gamep
     pad->injected = true;
     pad->state = *state;
     tb_game_loop_feed_pad(loop, slot);
+    tb_game_loop_welcome_back(loop);
 }
 
 void tb_game_loop_gamepad_info(const tb_game_loop *loop, size_t slot, tb_gamepad_info *info)
@@ -366,9 +587,7 @@ static void tb_game_loop_read_gamepads(tb_game_loop *loop)
         }
         if (event.type == TB_GAMEPAD_EVENT_CONNECTED)
         {
-            tb_gamepad_info info = {0};
-            tb_gamepad_get_info(loop->gamepads, event.slot, &info);
-            tb_game_loop_plug(loop, event.slot, &info);
+            tb_game_loop_plug(loop, event.slot, &event.info);
         }
         else if (loop->pads[event.slot].connected)
         {
@@ -384,6 +603,7 @@ static void tb_game_loop_read_gamepads(tb_game_loop *loop)
             tb_game_loop_feed_pad(loop, slot);
         }
     }
+    tb_game_loop_welcome_back(loop);
 }
 
 /* ---------------------------------------------------------------------------
@@ -658,10 +878,15 @@ void tb_game_loop_inject(tb_game_loop *loop, const tb_window_event *event)
     case TB_WINDOW_EVENT_RESTORED:
         loop->time.visible = true;
         break;
+    case TB_WINDOW_EVENT_KEY_DOWN:
+        if (!event->repeat)
+        {
+            tb_game_loop_welcome_keyboard(loop);
+        }
+        break;
     case TB_WINDOW_EVENT_CLOSE_REQUESTED:
     case TB_WINDOW_EVENT_RESIZED:
     case TB_WINDOW_EVENT_SCALE_CHANGED:
-    case TB_WINDOW_EVENT_KEY_DOWN:
     case TB_WINDOW_EVENT_KEY_UP:
     case TB_WINDOW_EVENT_DISPLAYS_CHANGED:
     case TB_WINDOW_EVENT_WAKE:
@@ -782,7 +1007,8 @@ bool tb_game_loop_paused(const tb_game_loop *loop)
     TB_ASSERT(loop != NULL);
     return loop->paused_by_game ||
            (!loop->time.focused &&
-            tb_setting_boolean(loop->settings->gameplay.pause_when_unfocused));
+            tb_setting_boolean(loop->settings->gameplay.pause_when_unfocused)) ||
+           tb_game_loop_awaiting_any(loop);
 }
 
 void tb_game_loop_set_paused(tb_game_loop *loop, bool paused)
