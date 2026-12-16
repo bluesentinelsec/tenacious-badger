@@ -1,8 +1,9 @@
 /* What the Linux backend does with event devices, which CI has none of: the
  * system calls on a device node are replaced with devices of the test's
  * own, in a directory of the test's own that inotify watches as it watches
- * /dev/input. Gamepads are told from other devices, read, resynchronized
- * after a drop, rumbled, and seen to come and go. */
+ * /dev/input. Gamepads are told from other devices, read by the rules or
+ * by a mapping, resynchronized after a drop, rumbled, and seen to come and
+ * go. */
 #define _GNU_SOURCE
 #include "platform/linux/gamepad_evdev.h"
 #include "platform/linux/gamepad_linux.h"
@@ -56,6 +57,7 @@ typedef struct fake_system
     fake_device devices[FAKE_DEVICES];
     size_t device_count;
     size_t closes;
+    void *native; /* The backend, for a test that gives it mappings itself. */
 } fake_system;
 
 /* One test at a time uses it. */
@@ -182,8 +184,11 @@ static int fake_ioctl(int descriptor, unsigned long request, void *argument)
     }
     if (number == _IOC_NR(EVIOCGID))
     {
-        *(struct input_id *)argument = (struct input_id){
-            .bustype = BUS_USB, .vendor = description->vendor, .product = description->product};
+        *(struct input_id *)argument =
+            (struct input_id){.bustype = description->bus != 0 ? description->bus : BUS_USB,
+                              .vendor = description->vendor,
+                              .product = description->product,
+                              .version = description->version};
         return 0;
     }
     if (number == _IOC_NR(EVIOCGNAME(0)))
@@ -202,7 +207,10 @@ static int fake_ioctl(int descriptor, unsigned long request, void *argument)
         *(struct input_absinfo *)argument =
             (struct input_absinfo){.value = device->values[code],
                                    .minimum = description->minimum[code],
-                                   .maximum = description->maximum[code]};
+                                   .maximum = description->maximum[code],
+                                   .fuzz = description->fuzz[code],
+                                   .flat = description->flat[code],
+                                   .resolution = description->resolution[code]};
         return 0;
     }
     if (request == EVIOCSFF)
@@ -309,9 +317,8 @@ static tb_gamepad_system *fake_open_system(const char *ignored)
     fake_now = 0;
     TB_TEST_REQUIRE(mkdtemp(template) != NULL);
     (void)tb_fmt_buffer(fake.directory, sizeof(fake.directory), "%s", template);
-    return tb_gamepad_system_make(&tb_linux_gamepad_ops,
-                                  tb_linux_gamepads_make(&fake_calls, fake.directory, ignored),
-                                  fake_clock);
+    fake.native = tb_linux_gamepads_make(&fake_calls, fake.directory, ignored);
+    return tb_gamepad_system_make(&tb_linux_gamepad_ops, fake.native, fake_clock);
 }
 
 /* The directory is left empty by the test, and removed. */
@@ -543,4 +550,259 @@ TB_TEST(platform_linux_gamepad, ignored_unnamed_and_too_many_pads)
     }
     TB_TEST_EXPECT_UINT(connected, ==, TB_GAMEPAD_SLOT_COUNT);
     fake_close_system(system);
+}
+
+/* ---------------------------------------------------------------------------
+ * Mappings.
+ * ------------------------------------------------------------------------- */
+
+/* A generic HID pad: a joystick's twelve buttons, two sticks on X, Y, Z and
+ * RZ, and a hat. The rules do not know it; a mapping reads it. */
+static fake_device *add_generic(const char *node)
+{
+    fake_device *const device = &fake.devices[fake.device_count];
+    static const uint32_t sticks[] = {ABS_X, ABS_Y, ABS_Z, ABS_RZ};
+    static const uint32_t hat[] = {ABS_HAT0X, ABS_HAT0Y};
+
+    TB_TEST_REQUIRE_UINT(fake.device_count, <, FAKE_DEVICES);
+    fake.device_count++;
+    *device = (fake_device){
+        .name = "DragonRise Inc. Generic USB Joystick", .readable = true, .removed = -1};
+    (void)tb_fmt_buffer(device->node, sizeof(device->node), "%s", node);
+    device->description.vendor = 0x0079;
+    device->description.product = 0x0006;
+    device->description.version = 0x0110;
+    for (uint32_t code = BTN_TRIGGER; code < BTN_TRIGGER + 12u; code++)
+    {
+        set_bit(device->description.keys, code);
+    }
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(sticks); index++)
+    {
+        set_bit(device->description.axes, sticks[index]);
+        device->description.maximum[sticks[index]] = 255;
+        device->values[sticks[index]] = 128;
+    }
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(hat); index++)
+    {
+        set_bit(device->description.axes, hat[index]);
+        device->description.minimum[hat[index]] = -1;
+        device->description.maximum[hat[index]] = 1;
+    }
+    touch(node);
+    return device;
+}
+
+#define GENERIC_GUID "03000000790000000600000010010000"
+#define GENERIC_LINE                                                                               \
+    GENERIC_GUID ",Generic Pad,a:b2,b:b1,x:b3,y:b0,back:b8,start:b9,dpup:h0.1,dpdown:h0.4,"        \
+                 "dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,rightx:a2,righty:a3,"                 \
+                 "lefttrigger:b6,righttrigger:b7,platform:Linux,\n"
+
+/* Give the backend a set of mappings of the test's own, as the system gives
+ * it the database's: for lines that are the database's, which the system's
+ * own function never adds. The set must outlive the system. */
+static tb_gamepad_mappings *give_database(const char *text)
+{
+    tb_gamepad_mappings *const mappings = tb_gamepad_mappings_create("Linux");
+
+    (void)tb_gamepad_mappings_add(mappings, text, tb_str_length(text), TB_GAMEPAD_MAPPING_DATABASE,
+                                  false);
+    tb_linux_gamepad_ops.mappings(fake.native, mappings);
+    return mappings;
+}
+
+/* A pad the rules do not know is no gamepad until a mapping names it: one a
+ * game adds while the pad is plugged in is enough, and the pad comes at the
+ * next poll, read by the mapping, with the mapping's name. */
+TB_TEST(platform_linux_gamepad, a_mapping_reads_a_pad_the_rules_do_not_know)
+{
+    static const char on_windows[] = GENERIC_GUID ",On Windows,a:b0,platform:Windows,";
+    tb_gamepad_system *const system = fake_open_system(NULL);
+    fake_device *const pad = add_generic("event3");
+    tb_gamepad_event event = {0};
+    tb_gamepad_state state = {0};
+    tb_gamepad_info info = {0};
+
+    tb_gamepad_system_poll(system);
+    TB_TEST_EXPECT(!tb_gamepad_system_next_event(system, &event));
+    TB_TEST_EXPECT(!pad->open);
+
+    /* A line of another platform is passed over, and changes nothing. */
+    TB_TEST_EXPECT_UINT(tb_gamepad_system_add_mappings(system, on_windows, sizeof(on_windows) - 1u),
+                        ==, 0);
+    tb_gamepad_system_poll(system);
+    TB_TEST_EXPECT(!pad->open);
+
+    TB_TEST_EXPECT_UINT(
+        tb_gamepad_system_add_mappings(system, GENERIC_LINE, sizeof(GENERIC_LINE) - 1u), ==, 1);
+    pad->keys_down[(BTN_TRIGGER + 2) / 8] = (uint8_t)(1u << ((BTN_TRIGGER + 2) % 8));
+    pad->values[ABS_Y] = 0;
+    tb_gamepad_system_poll(system);
+    expect_event(system, TB_GAMEPAD_EVENT_CONNECTED, 0);
+    tb_gamepad_get_info(system, 0, &info);
+    TB_TEST_EXPECT_STRING(info.name, ==, "Generic Pad");
+    TB_TEST_EXPECT_STRING(info.guid + 8, ==, GENERIC_GUID + 8);
+    TB_TEST_EXPECT_INT(info.mapping, ==, TB_GAMEPAD_MAPPING_ADDED);
+    TB_TEST_EXPECT_UINT(info.vendor, ==, 0x0079);
+    tb_gamepad_get_state(system, 0, &state);
+    TB_TEST_EXPECT_HEX(state.buttons, ==, 1u << TB_GAMEPAD_BUTTON_SOUTH);
+    TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_LEFT_X], ==, 0.0f);
+    TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_LEFT_Y], ==, 1.0f);
+
+    /* Its events, through the mapping; a drop reads the joystick again. */
+    push(pad, EV_KEY, BTN_TRIGGER + 2, 0);
+    push(pad, EV_KEY, BTN_TRIGGER + 6, 1);
+    push(pad, EV_ABS, ABS_HAT0X, 1);
+    push(pad, EV_SYN, SYN_REPORT, 0);
+    tb_gamepad_system_poll(system);
+    tb_gamepad_get_state(system, 0, &state);
+    TB_TEST_EXPECT_HEX(state.buttons, ==, 1u << TB_GAMEPAD_BUTTON_DPAD_RIGHT);
+    TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_LEFT_TRIGGER], ==, 1.0f);
+    push(pad, EV_SYN, SYN_DROPPED, 0);
+    push(pad, EV_KEY, BTN_TRIGGER + 1, 1);
+    push(pad, EV_SYN, SYN_REPORT, 0);
+    pad->keys_down[(BTN_TRIGGER + 2) / 8] = (uint8_t)(1u << ((BTN_TRIGGER + 3) % 8));
+    tb_gamepad_system_poll(system);
+    tb_gamepad_get_state(system, 0, &state);
+    TB_TEST_EXPECT_HEX(state.buttons, ==, 1u << TB_GAMEPAD_BUTTON_WEST);
+    fake_close_system(system);
+}
+
+/* A pad the rules read is read by a mapping added for it from the next
+ * poll, in its slot and without an event: what it holds is read again, as
+ * the mapping reads it. */
+TB_TEST(platform_linux_gamepad, an_added_mapping_rereads_a_connected_pad)
+{
+    static const char swapped[] =
+        "030000005e040000120b000000000000,Swapped,a:b1,b:b0,leftx:a0,lefty:a1,platform:Linux,\n";
+    tb_gamepad_system *const system = fake_open_system(NULL);
+    fake_device *const pad = add_xpad("event0", true);
+    tb_gamepad_event event = {0};
+    tb_gamepad_state state = {0};
+    tb_gamepad_info info = {0};
+
+    pad->keys_down[BTN_SOUTH / 8] = (uint8_t)(1u << (BTN_SOUTH % 8));
+    tb_gamepad_system_poll(system);
+    expect_event(system, TB_GAMEPAD_EVENT_CONNECTED, 0);
+    tb_gamepad_get_info(system, 0, &info);
+    TB_TEST_EXPECT_INT(info.mapping, ==, TB_GAMEPAD_MAPPING_RULES);
+    TB_TEST_EXPECT_STRING(info.guid + 8, ==, "5e040000120b000000000000");
+    tb_gamepad_get_state(system, 0, &state);
+    TB_TEST_EXPECT_HEX(state.buttons, ==, 1u << TB_GAMEPAD_BUTTON_SOUTH);
+
+    TB_TEST_EXPECT_UINT(tb_gamepad_system_add_mappings(system, swapped, sizeof(swapped) - 1u), ==,
+                        1);
+    tb_gamepad_system_poll(system);
+    TB_TEST_EXPECT(!tb_gamepad_system_next_event(system, &event));
+    tb_gamepad_get_info(system, 0, &info);
+    TB_TEST_EXPECT_INT(info.mapping, ==, TB_GAMEPAD_MAPPING_ADDED);
+    TB_TEST_EXPECT_STRING(info.name, ==, "Swapped");
+    TB_TEST_EXPECT_HEX(info.capabilities, ==, TB_GAMEPAD_CAPABILITY_RUMBLE);
+    tb_gamepad_get_state(system, 0, &state);
+    TB_TEST_EXPECT_HEX(state.buttons, ==, 1u << TB_GAMEPAD_BUTTON_EAST);
+    fake_close_system(system);
+}
+
+/* The database's line reads a pad before the rules guess at it, with the
+ * line's name; a line of another version of the pad reads it too, and
+ * leaves it the driver's name, which may be another maker's. */
+TB_TEST(platform_linux_gamepad, the_database_reads_a_pad_before_the_rules_guess)
+{
+    static const char lines[] =
+        "030000005e040000120b000000000000,Its Line,a:b1,b:b0,platform:Linux,\n"
+        "030000005e040000ea02000001030000,A Version's Line,a:b1,b:b0,platform:Linux,\n";
+    tb_gamepad_system *const system = fake_open_system(NULL);
+    tb_gamepad_mappings *const mappings = give_database(lines);
+    fake_device *const pad = add_xpad("event0", true);
+    fake_device *const other = add_xpad("event1", true);
+    tb_gamepad_state state = {0};
+    tb_gamepad_info info = {0};
+
+    other->description.product = 0x02ea;
+    other->description.version = 0x0408;
+    other->keys_down[BTN_SOUTH / 8] = (uint8_t)(1u << (BTN_SOUTH % 8));
+    pad->keys_down[BTN_SOUTH / 8] = (uint8_t)(1u << (BTN_SOUTH % 8));
+    tb_gamepad_system_poll(system);
+    for (size_t slot = 0; slot < 2; slot++)
+    {
+        tb_gamepad_get_info(system, slot, &info);
+        tb_gamepad_get_state(system, slot, &state);
+        TB_TEST_CONTEXT("slot %zu, %s", slot, info.name);
+        TB_TEST_EXPECT_INT(info.mapping, ==, TB_GAMEPAD_MAPPING_DATABASE);
+        TB_TEST_EXPECT_HEX(state.buttons, ==, 1u << TB_GAMEPAD_BUTTON_EAST);
+        if (info.product == 0x0b12)
+        {
+            TB_TEST_EXPECT_STRING(info.name, ==, "Its Line");
+        }
+        else
+        {
+            TB_TEST_EXPECT_STRING(info.name, ==, "Microsoft X-Box One S pad");
+        }
+    }
+    fake_close_system(system);
+    tb_gamepad_mappings_destroy(mappings);
+}
+
+/* A DualSense on the kernel's own driver, which marks its devices in the
+ * version, is read by the rules, written for that driver, though the
+ * database has a line for it; a mapping the player adds is read before
+ * both. Its touchpad, which has the pad's IDs and so the pad's line, is no
+ * joystick and no gamepad. */
+TB_TEST(platform_linux_gamepad, the_rules_read_the_drivers_they_know_first)
+{
+    static const char database[] =
+        "030000004c050000e60c000011810000,PS5 Controller,a:b1,b:b0,platform:Linux,\n";
+    static const char added[] =
+        "030000004c050000e60c000011810000,My DualSense,a:b3,platform:Linux,\n";
+    tb_gamepad_system *const system = fake_open_system(NULL);
+    tb_gamepad_mappings *const mappings = give_database(database);
+    fake_device *const pad = add_xpad("event0", true);
+    fake_device *const touchpad = &fake.devices[fake.device_count];
+    tb_gamepad_event event = {0};
+    tb_gamepad_state state = {0};
+    tb_gamepad_info info = {0};
+
+    pad->name = "Sony Interactive Entertainment DualSense Wireless Controller";
+    pad->description.vendor = 0x054c;
+    pad->description.product = 0x0ce6;
+    pad->description.version = 0x8111;
+    pad->keys_down[BTN_SOUTH / 8] = (uint8_t)(1u << (BTN_SOUTH % 8));
+    fake.device_count++;
+    *touchpad = (fake_device){
+        .name = "Sony Interactive Entertainment DualSense Wireless Controller Touchpad",
+        .readable = true,
+        .removed = -1};
+    (void)tb_fmt_buffer(touchpad->node, sizeof(touchpad->node), "event1");
+    touchpad->description.vendor = 0x054c;
+    touchpad->description.product = 0x0ce6;
+    touchpad->description.version = 0x8111;
+    set_bit(touchpad->description.keys, BTN_LEFT);
+    set_bit(touchpad->description.keys, BTN_TOUCH);
+    set_bit(touchpad->description.axes, ABS_X);
+    set_bit(touchpad->description.axes, ABS_Y);
+    touch("event1");
+
+    tb_gamepad_system_poll(system);
+    expect_event(system, TB_GAMEPAD_EVENT_CONNECTED, 0);
+    TB_TEST_EXPECT(!tb_gamepad_system_next_event(system, &event));
+    TB_TEST_EXPECT(!touchpad->open);
+    tb_gamepad_get_info(system, 0, &info);
+    TB_TEST_EXPECT_INT(info.mapping, ==, TB_GAMEPAD_MAPPING_RULES);
+    TB_TEST_EXPECT_STRING(info.name, ==,
+                          "Sony Interactive Entertainment DualSense Wireless Controller");
+    tb_gamepad_get_state(system, 0, &state);
+    TB_TEST_EXPECT_HEX(state.buttons, ==, 1u << TB_GAMEPAD_BUTTON_SOUTH);
+
+    /* The player's own line is the system's to add, to the set it owns; the
+     * backend is given that set again, and the test's is no longer read. */
+    TB_TEST_EXPECT_UINT(tb_gamepad_system_add_mappings(system, added, sizeof(added) - 1u), ==, 1);
+    tb_gamepad_system_poll(system);
+    TB_TEST_EXPECT(!touchpad->open);
+    tb_gamepad_get_info(system, 0, &info);
+    TB_TEST_EXPECT_INT(info.mapping, ==, TB_GAMEPAD_MAPPING_ADDED);
+    TB_TEST_EXPECT_STRING(info.name, ==, "My DualSense");
+    tb_gamepad_get_state(system, 0, &state);
+    TB_TEST_EXPECT_HEX(state.buttons, ==, 0);
+    fake_close_system(system);
+    tb_gamepad_mappings_destroy(mappings);
 }

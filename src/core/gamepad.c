@@ -77,6 +77,22 @@ static const char *const tb_gamepad_family_names[TB_GAMEPAD_FAMILY_COUNT] = {
     [TB_GAMEPAD_FAMILY_STEAM_DECK] = "steam_deck",
 };
 
+static const char *const tb_gamepad_mapping_source_names[TB_GAMEPAD_MAPPING_SOURCE_COUNT] = {
+    [TB_GAMEPAD_MAPPING_NATIVE] = "native",
+    [TB_GAMEPAD_MAPPING_RULES] = "rules",
+    [TB_GAMEPAD_MAPPING_DATABASE] = "database",
+    [TB_GAMEPAD_MAPPING_ADDED] = "added",
+};
+
+const char *tb_gamepad_mapping_source_name(tb_gamepad_mapping_source source)
+{
+    if ((unsigned)source >= (unsigned)TB_GAMEPAD_MAPPING_SOURCE_COUNT)
+    {
+        return "";
+    }
+    return tb_gamepad_mapping_source_names[source];
+}
+
 /* USB vendor and product IDs of the families' makers. */
 #define TB_GAMEPAD_VENDOR_MICROSOFT 0x045eu
 #define TB_GAMEPAD_VENDOR_SONY 0x054cu

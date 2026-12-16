@@ -58,10 +58,15 @@ target_sources(badger PRIVATE ${TB_WINDOW_SOURCES})
 target_sources(badger_static PRIVATE ${TB_WINDOW_SOURCES})
 
 # Gamepads: the shared front, then the GameController framework behind it,
-# reached through the Objective-C runtime and loaded at run time. They are
+# reached through the Objective-C runtime and loaded at run time, and the
+# mappings of SDL's database, of which macOS's are built in. They are
 # built on the foundation modules, as windowing is.
+include("${PROJECT_SOURCE_DIR}/cmake/EmbedGamepadDatabase.cmake")
+tb_embed_gamepad_database(TB_GAMEPAD_DATABASE_SOURCE "Mac OS X")
 set(TB_GAMEPAD_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/gamepad.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/gamepad_mapping.c"
+    "${TB_GAMEPAD_DATABASE_SOURCE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/gamepad.c"
     CACHE INTERNAL "Selected gamepad sources")
 target_sources(badger PRIVATE ${TB_GAMEPAD_SOURCES})

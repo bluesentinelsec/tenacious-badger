@@ -3,10 +3,21 @@
  * Every device node is opened without blocking and read without grabbing:
  * the engine never asks for EVIOCGRAB, so the desktop, Steam and other
  * programs see the pad too, and its guide and share buttons stay theirs.
- * A device is a gamepad when it has the south button and a stick's axes
- * (gamepad_evdev.c). inotify on /dev/input reports nodes that come, go, or
- * have their permissions set: udev sets them a moment after a node is made,
- * so a node that cannot be opened yet is tried again then.
+ * inotify on /dev/input reports nodes that come, go, or have their
+ * permissions set: udev sets them a moment after a node is made, so a node
+ * that cannot be opened yet is tried again then.
+ *
+ * What says which of a device's codes is which of the standard layout's,
+ * in this order (tb_linux_settle()):
+ *
+ * 1. a mapping a game or a player added for the device;
+ * 2. the engine's rules (gamepad_evdev.c), for a device of a kernel driver
+ *    they were written for;
+ * 3. the device's mapping in SDL's database, which the engine carries;
+ * 4. the rules again, as a guess, for a device with the south button and a
+ *    stick's axes.
+ *
+ * A device none of them reads is no gamepad, and is closed.
  *
  * Under Steam, each physical pad also appears as a virtual pad that Steam
  * Input makes, and Steam names the physical ones in
@@ -32,8 +43,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-
-extern const char tb_evdev_sdl_gamepad_database[];
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -58,6 +67,14 @@ TB_STATIC_ASSERT(BTN_DPAD_UP == TB_EVDEV_BTN_DPAD_UP && BTN_DPAD_RIGHT == TB_EVD
 TB_STATIC_ASSERT(KEY_CNT == TB_EVDEV_KEY_COUNT && ABS_CNT == TB_EVDEV_ABS_COUNT &&
                      FF_CNT == TB_EVDEV_FF_COUNT && FF_RUMBLE == TB_EVDEV_FF_RUMBLE,
                  "the kernel's counts");
+TB_STATIC_ASSERT(BTN_JOYSTICK == TB_EVDEV_BTN_JOYSTICK && BTN_TRIGGER == TB_EVDEV_BTN_TRIGGER &&
+                     BTN_1 == TB_EVDEV_BTN_1 && KEY_MAX == TB_EVDEV_KEY_COUNT - 1u &&
+                     ABS_MAX == TB_EVDEV_ABS_COUNT - 1u,
+                 "the kernel's joystick buttons, and the last key and axis");
+TB_STATIC_ASSERT(ABS_THROTTLE == TB_EVDEV_ABS_THROTTLE && ABS_RUDDER == TB_EVDEV_ABS_RUDDER &&
+                     ABS_WHEEL == TB_EVDEV_ABS_WHEEL && ABS_HAT3X == TB_EVDEV_ABS_HAT3X &&
+                     ABS_HAT3Y == TB_EVDEV_ABS_HAT3Y,
+                 "the kernel's other axes");
 TB_STATIC_ASSERT(ABS_RX == TB_EVDEV_ABS_RX && ABS_RZ == TB_EVDEV_ABS_RZ &&
                      ABS_GAS == TB_EVDEV_ABS_GAS && ABS_BRAKE == TB_EVDEV_ABS_BRAKE &&
                      ABS_HAT0Y == TB_EVDEV_ABS_HAT0Y && ABS_HAT2X == TB_EVDEV_ABS_HAT2X &&
@@ -94,9 +111,15 @@ typedef struct tb_linux_pad
 {
     bool open;
     int descriptor;
-    char node[TB_LINUX_NODE_CAPACITY]; /* As "event12". */
+    char node[TB_LINUX_NODE_CAPACITY];   /* As "event12". */
+    char name[TB_GAMEPAD_NAME_CAPACITY]; /* As the driver gives it; "" for none. */
     tb_evdev_device device;
-    tb_evdev_layout layout;
+    tb_evdev_layout layout; /* The rules' reading of the device. */
+    /* A mapping reads the device, as a joystick, in place of the rules. */
+    bool mapped;
+    tb_gamepad_mapping mapping;
+    tb_evdev_joystick joystick;
+    tb_joystick_state raw;
     tb_gamepad_state state;
     tb_gamepad_info info;
     uint64_t serial;
@@ -110,8 +133,10 @@ typedef struct tb_linux_gamepads
     tb_linux_device_calls calls;
     char directory[TB_LINUX_PATH_CAPACITY];
     char *ignored; /* NULL for none. */
-    int watch;     /* inotify's descriptor, or -1 without it. */
-    bool scanned;  /* The directory was listed, at the first poll. */
+    /* The system's mappings, borrowed; NULL until it gives them. */
+    const tb_gamepad_mappings *mappings;
+    int watch;    /* inotify's descriptor, or -1 without it. */
+    bool scanned; /* The directory was listed since the mappings last changed. */
     uint64_t serial;
     tb_linux_pad pads[TB_GAMEPAD_SLOT_COUNT]; /* By slot. */
 } tb_linux_gamepads;
@@ -181,18 +206,80 @@ static void tb_linux_resync(const tb_linux_gamepads *gamepads, tb_linux_pad *pad
             values[code] = range.value;
         }
     }
+    if (pad->mapped)
+    {
+        tb_evdev_joystick_resync(&pad->device, &pad->joystick, keys_down, values, &pad->raw);
+        pad->state = (tb_gamepad_state){.connected = true};
+        tb_gamepad_mapping_apply(&pad->mapping, &pad->raw, &pad->state);
+        return;
+    }
     tb_evdev_resync(&pad->device, &pad->layout, keys_down, values, &pad->state);
 }
 
-static void tb_linux_name(const tb_linux_gamepads *gamepads, tb_linux_pad *pad)
+/* Choose what reads a pad's device, a mapping or the rules, and fill in
+ * what its info says of that: its name, its GUID and where its layout
+ * comes from. False for a device that nothing reads: no gamepad. */
+static bool tb_linux_settle(const tb_linux_gamepads *gamepads, tb_linux_pad *pad)
 {
-    char name[TB_GAMEPAD_NAME_CAPACITY] = {0};
+    const tb_gamepad_guid guid = tb_evdev_guid(&pad->device, pad->name);
+    const char *name = pad->name[0] != '\0' ? pad->name : pad->node;
+    tb_gamepad_mapping mapping = {0};
+    tb_gamepad_mapping_match match = {0};
+    bool found = false;
 
-    if (gamepads->calls.ioctl(pad->descriptor, EVIOCGNAME(sizeof(name) - 1u), name) < 0)
+    if (!tb_evdev_is_joystick(&pad->device))
     {
-        (void)tb_fmt_buffer(name, sizeof(name), "%s", pad->node);
+        return false;
+    }
+    if (gamepads->mappings != NULL)
+    {
+        found = tb_gamepad_mappings_find(gamepads->mappings, &guid,
+                                         tb_evdev_any_version(&pad->device), &mapping, &match);
+    }
+    /* The database's reading gives way to the rules for the drivers they
+     * know; a player's own mapping gives way to nothing. */
+    if (found && match.source != TB_GAMEPAD_MAPPING_ADDED && tb_evdev_rules_first(&pad->device))
+    {
+        found = false;
+    }
+    if (!found && !tb_evdev_is_gamepad(&pad->device))
+    {
+        return false;
+    }
+    pad->mapped = found;
+    pad->info.mapping = TB_GAMEPAD_MAPPING_RULES;
+    if (found)
+    {
+        pad->mapping = mapping;
+        pad->info.mapping = match.source;
+        tb_evdev_joystick_make(&pad->device, &pad->joystick);
+        /* A line of another version of the device may be of another
+         * maker's pad with the same chip: its layout is trusted, as SDL
+         * trusts it, and its name is not. */
+        if (!match.any_version && mapping.name[0] != '\0')
+        {
+            name = mapping.name;
+        }
+    }
+    else
+    {
+        tb_evdev_layout_make(&pad->device, &pad->layout);
     }
     tb_gamepad_copy_name(pad->info.name, name, tb_str_length(name));
+    tb_gamepad_guid_text(&guid, pad->info.guid);
+    return true;
+}
+
+/* The name the driver gives a device; "" when it gives none. */
+static void tb_linux_name(const tb_linux_gamepads *gamepads, int descriptor, char *name)
+{
+    char given[TB_GAMEPAD_NAME_CAPACITY] = {0};
+
+    if (gamepads->calls.ioctl(descriptor, EVIOCGNAME(sizeof(given) - 1u), given) < 0)
+    {
+        given[0] = '\0';
+    }
+    tb_gamepad_copy_name(name, given, tb_str_length(given));
 }
 
 static int tb_linux_open_node(const tb_linux_gamepads *gamepads, const char *node, bool *writable)
@@ -241,7 +328,6 @@ static void tb_linux_try_open(tb_linux_gamepads *gamepads, const char *node)
 {
     tb_linux_pad *const pad = tb_linux_free_slot(gamepads);
     tb_evdev_device device = {0};
-    tb_evdev_layout layout = {0};
     bool writable = false;
     int descriptor = -1;
 
@@ -257,26 +343,21 @@ static void tb_linux_try_open(tb_linux_gamepads *gamepads, const char *node)
         return;
     }
     tb_linux_describe(gamepads, descriptor, &device);
-    if (tb_gamepad_ignored(gamepads->ignored, device.vendor, device.product))
-    {
-        (void)gamepads->calls.close(descriptor);
-        return;
-    }
-    tb_evdev_layout_make_with_database(&device, tb_evdev_sdl_gamepad_database, &layout);
-    if (!tb_evdev_is_gamepad(&device) && !layout.mapped)
-    {
-        (void)gamepads->calls.close(descriptor);
-        return;
-    }
     *pad = (tb_linux_pad){.open = true,
                           .descriptor = descriptor,
                           .device = device,
-                          .layout = layout,
                           .writable = writable,
                           .effect = TB_LINUX_NO_EFFECT};
     (void)tb_fmt_buffer(pad->node, sizeof(pad->node), "%s", node);
+    tb_linux_name(gamepads, descriptor, pad->name);
+    if (tb_gamepad_ignored(gamepads->ignored, device.vendor, device.product) ||
+        !tb_linux_settle(gamepads, pad))
+    {
+        (void)gamepads->calls.close(descriptor);
+        *pad = (tb_linux_pad){.descriptor = -1, .effect = TB_LINUX_NO_EFFECT};
+        return;
+    }
     tb_linux_resync(gamepads, pad);
-    tb_linux_name(gamepads, pad);
     pad->info.vendor = device.vendor;
     pad->info.product = device.product;
     if (writable && tb_evdev_can_rumble(&device))
@@ -318,6 +399,12 @@ static void tb_linux_take_event(const tb_linux_gamepads *gamepads, tb_linux_pad 
     if (event->type == EV_SYN && event->code == SYN_DROPPED)
     {
         pad->dropped = true;
+        return;
+    }
+    if (pad->mapped)
+    {
+        tb_evdev_joystick_apply(&pad->device, &pad->joystick, event->type, event->code,
+                                event->value, &pad->raw);
         return;
     }
     tb_evdev_apply(&pad->device, &pad->layout, event->type, event->code, event->value, &pad->state);
@@ -430,6 +517,11 @@ static void tb_linux_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
         {
             tb_linux_read_pad(gamepads, pad);
         }
+        /* A mapping reads the joystick as the poll's events left it. */
+        if (pad->open && pad->mapped && !pad->dropped)
+        {
+            tb_gamepad_mapping_apply(&pad->mapping, &pad->raw, &pad->state);
+        }
         pads[slot] = (tb_gamepad_pad){0};
         if (pad->open)
         {
@@ -506,10 +598,33 @@ static void tb_linux_close(void *native)
     tb_free(gamepads);
 }
 
+/* The system's mappings, at first or with more added: every pad that is
+ * connected is settled again, and read as what reads it now reads it; and
+ * the directory is listed again at the next poll, for a device that was no
+ * gamepad until a mapping named it. */
+static void tb_linux_mappings(void *native, const tb_gamepad_mappings *mappings)
+{
+    tb_linux_gamepads *const gamepads = native;
+
+    gamepads->mappings = mappings;
+    gamepads->scanned = false;
+    for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
+    {
+        tb_linux_pad *const pad = &gamepads->pads[slot];
+        /* A pad a mapping or the rules read is read by one of them still:
+         * mappings are only ever added. */
+        if (pad->open && tb_linux_settle(gamepads, pad))
+        {
+            tb_linux_resync(gamepads, pad);
+        }
+    }
+}
+
 const tb_gamepad_ops tb_linux_gamepad_ops = {
     .close = tb_linux_close,
     .poll = tb_linux_poll,
     .rumble = tb_linux_rumble,
+    .mappings = tb_linux_mappings,
 };
 
 void *tb_linux_gamepads_make(const tb_linux_device_calls *calls, const char *directory,

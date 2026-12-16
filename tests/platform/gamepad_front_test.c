@@ -3,6 +3,7 @@
  * stopped when its time is up, when its pad goes, when the focus goes, and
  * when the system closes; and the helpers that scale a pad's own values. */
 #include "platform/shared/gamepad.h"
+#include "platform/shared/gamepad_mapping.h"
 
 #include "badger/str.h"
 
@@ -63,6 +64,21 @@ static void fake_rumble(void *native, size_t slot, float low_frequency, float hi
 
 static const tb_gamepad_ops fake_ops = {
     .close = fake_close, .poll = fake_poll, .rumble = fake_rumble};
+
+/* A backend that reads its pads by the system's mappings: how often it was
+ * given them, and how many they were then. */
+static size_t fake_mappings_given = 0;
+static size_t fake_mappings_count = 0;
+
+static void fake_mappings(void *native, const struct tb_gamepad_mappings *mappings)
+{
+    (void)native;
+    fake_mappings_given++;
+    fake_mappings_count = tb_gamepad_mappings_count(mappings);
+}
+
+static const tb_gamepad_ops fake_mapped_ops = {
+    .close = fake_close, .poll = fake_poll, .rumble = fake_rumble, .mappings = fake_mappings};
 
 static void plug(fake_backend *backend, size_t slot, uint64_t serial, bool rumble)
 {
@@ -398,4 +414,44 @@ TB_TEST(platform_gamepad_front, families_from_names_and_the_steam_deck_variable)
     TB_TEST_EXPECT(tb_gamepad_steam_deck_variable("1"));
     TB_TEST_EXPECT(!tb_gamepad_steam_deck_variable("0"));
     TB_TEST_EXPECT(!tb_gamepad_steam_deck_variable(NULL));
+}
+
+/* A backend that reads pads by mappings is given the system's when the
+ * system is made, before any poll, and again each time a game adds some
+ * that are kept, so that it reads the pads it has by them. A system made
+ * over a backend has none of its own: the database is added by the system
+ * that opens the platform's pads. */
+TB_TEST(platform_gamepad_front, a_backend_is_given_the_mappings_a_game_adds)
+{
+    static const char lines[] = "# Mine\n"
+                                "03000000790000000600000010010000,One,a:b2,leftx:a0,\n"
+                                "03000000790000000600000010010000,One again,a:b1,leftx:a0,\n"
+                                "03000000790000001100000010010000,Two,a:b0,\n"
+                                "not a mapping\n";
+    fake_backend backend = {0};
+    tb_gamepad_system *system = NULL;
+
+    fake_mappings_given = 0;
+    fake_mappings_count = SIZE_MAX;
+    system = tb_gamepad_system_make(&fake_mapped_ops, &backend, fake_clock);
+    TB_TEST_EXPECT_UINT(fake_mappings_given, ==, 1);
+    TB_TEST_EXPECT_UINT(fake_mappings_count, ==, 0);
+    TB_TEST_EXPECT_UINT(backend.polls, ==, 0);
+
+    /* Three lines are mappings, of which two are one pad's. */
+    TB_TEST_EXPECT_UINT(tb_gamepad_system_add_mappings(system, lines, sizeof(lines) - 1u), ==, 3);
+    TB_TEST_EXPECT_UINT(fake_mappings_given, ==, 2);
+    TB_TEST_EXPECT_UINT(fake_mappings_count, ==, 2);
+
+    /* Nothing kept, nothing to read again. */
+    TB_TEST_EXPECT_UINT(tb_gamepad_system_add_mappings(system, "junk", 4), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_gamepad_system_add_mappings(system, NULL, 0), ==, 0);
+    TB_TEST_EXPECT_UINT(fake_mappings_given, ==, 2);
+    tb_gamepad_system_close(system);
+
+    /* A backend that reads none takes the lines all the same. */
+    system = tb_gamepad_system_make(&fake_ops, &backend, fake_clock);
+    TB_TEST_EXPECT_UINT(tb_gamepad_system_add_mappings(system, lines, sizeof(lines) - 1u), ==, 3);
+    TB_TEST_EXPECT_UINT(fake_mappings_given, ==, 2);
+    tb_gamepad_system_close(system);
 }

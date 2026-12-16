@@ -33,8 +33,6 @@
 
 #include "badger/assert.h"
 
-#include <string.h>
-
 bool tb_evdev_has(const uint8_t *bits, size_t count, uint32_t code)
 {
     if (code >= count)
@@ -123,404 +121,7 @@ static bool tb_evdev_is_switch2(const tb_evdev_device *device)
     }
 }
 
-static bool tb_evdev_digital_hat(const tb_evdev_device *device, size_t hat)
-{
-    const uint32_t x = TB_EVDEV_ABS_HAT0X + (uint32_t)(hat * 2u);
-    const uint32_t y = x + 1u;
-    const bool has_x = tb_evdev_has_axis(device, x);
-    const bool has_y = tb_evdev_has_axis(device, y);
-    const bool x_range_is_hat = !has_x || (device->minimum[x] == -1 && device->maximum[x] == 1);
-    const bool y_range_is_hat = !has_y || (device->minimum[y] == -1 && device->maximum[y] == 1);
-    const bool x_has_no_resolution =
-        !has_x || (device->fuzz[x] == 0 && device->flat[x] == 0 && device->resolution[x] == 0);
-    const bool y_has_no_resolution =
-        !has_y || (device->fuzz[y] == 0 && device->flat[y] == 0 && device->resolution[y] == 0);
-
-    return (has_x || has_y) &&
-           ((x_range_is_hat && y_range_is_hat) || (x_has_no_resolution && y_has_no_resolution));
-}
-
-static bool tb_evdev_code_for_index(const tb_evdev_device *device, tb_evdev_input_type type,
-                                    uint32_t index, uint16_t *code)
-{
-    uint32_t current = 0;
-
-    if (type == TB_EVDEV_INPUT_BUTTON)
-    {
-        for (uint32_t key = TB_EVDEV_BTN_JOYSTICK; key < TB_EVDEV_KEY_COUNT; key++)
-        {
-            if (tb_evdev_has_key(device, key))
-            {
-                if (current == index)
-                {
-                    *code = (uint16_t)key;
-                    return true;
-                }
-                current++;
-            }
-        }
-        for (uint32_t key = 0; key < TB_EVDEV_BTN_JOYSTICK; key++)
-        {
-            if (tb_evdev_has_key(device, key))
-            {
-                if (current == index)
-                {
-                    *code = (uint16_t)key;
-                    return true;
-                }
-                current++;
-            }
-        }
-        return false;
-    }
-
-    for (uint32_t axis = 0; axis < TB_EVDEV_ABS_COUNT; axis++)
-    {
-        bool is_digital_hat_axis = false;
-        if (!tb_evdev_has_axis(device, axis))
-        {
-            continue;
-        }
-        if (axis >= TB_EVDEV_ABS_HAT0X && axis <= TB_EVDEV_ABS_HAT3Y)
-        {
-            const size_t hat = (size_t)(axis - TB_EVDEV_ABS_HAT0X) / 2u;
-            is_digital_hat_axis = tb_evdev_digital_hat(device, hat);
-        }
-        if (is_digital_hat_axis)
-        {
-            continue;
-        }
-        if (current == index)
-        {
-            *code = (uint16_t)axis;
-            return true;
-        }
-        current++;
-    }
-    return false;
-}
-
-static bool tb_evdev_parse_hex_byte(const char *text, uint8_t *value)
-{
-    uint8_t result = 0;
-    for (size_t digit = 0; digit < 2; digit++)
-    {
-        const char character = text[digit];
-        uint8_t nibble = 0;
-        if (character >= '0' && character <= '9')
-        {
-            nibble = (uint8_t)(character - '0');
-        }
-        else if (character >= 'a' && character <= 'f')
-        {
-            nibble = (uint8_t)(character - 'a' + 10);
-        }
-        else if (character >= 'A' && character <= 'F')
-        {
-            nibble = (uint8_t)(character - 'A' + 10);
-        }
-        else
-        {
-            return false;
-        }
-        result = (uint8_t)((result << 4u) | nibble);
-    }
-    *value = result;
-    return true;
-}
-
-static bool tb_evdev_guid_field_matches(const char *text, uint16_t expected)
-{
-    uint8_t low = 0;
-    uint8_t high = 0;
-
-    if (!tb_evdev_parse_hex_byte(text, &low) || !tb_evdev_parse_hex_byte(text + 2, &high))
-    {
-        return false;
-    }
-    for (size_t digit = 4; digit < 8; digit++)
-    {
-        if (text[digit] != '0')
-        {
-            return false;
-        }
-    }
-    return (uint16_t)((uint16_t)low | ((uint16_t)high << 8u)) == expected;
-}
-
-static bool tb_evdev_guid_matches(const char *guid, const char *end, const tb_evdev_device *device)
-{
-    const uint16_t expected[] = {device->bus, device->vendor, device->product, device->version};
-
-    if ((size_t)(end - guid) != 32u)
-    {
-        return false;
-    }
-    for (size_t field = 0; field < sizeof(expected) / sizeof(expected[0]); field++)
-    {
-        if (!tb_evdev_guid_field_matches(guid + field * 8u, expected[field]))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-static bool tb_evdev_slice_is(const char *text, size_t length, const char *word)
-{
-    return length == strlen(word) && memcmp(text, word, length) == 0;
-}
-
-static bool tb_evdev_target(const char *text, size_t length, bool *is_axis, uint8_t *target)
-{
-    static const struct
-    {
-        const char *name;
-        tb_gamepad_button button;
-    } buttons[] = {
-        {"a", TB_GAMEPAD_BUTTON_SOUTH},
-        {"b", TB_GAMEPAD_BUTTON_EAST},
-        {"x", TB_GAMEPAD_BUTTON_WEST},
-        {"y", TB_GAMEPAD_BUTTON_NORTH},
-        {"back", TB_GAMEPAD_BUTTON_BACK},
-        {"start", TB_GAMEPAD_BUTTON_START},
-        {"leftshoulder", TB_GAMEPAD_BUTTON_LEFT_SHOULDER},
-        {"rightshoulder", TB_GAMEPAD_BUTTON_RIGHT_SHOULDER},
-        {"leftstick", TB_GAMEPAD_BUTTON_LEFT_STICK},
-        {"rightstick", TB_GAMEPAD_BUTTON_RIGHT_STICK},
-        {"dpup", TB_GAMEPAD_BUTTON_DPAD_UP},
-        {"dpdown", TB_GAMEPAD_BUTTON_DPAD_DOWN},
-        {"dpleft", TB_GAMEPAD_BUTTON_DPAD_LEFT},
-        {"dpright", TB_GAMEPAD_BUTTON_DPAD_RIGHT},
-        {"paddle1", TB_GAMEPAD_BUTTON_LEFT_PADDLE_1},
-        {"paddle2", TB_GAMEPAD_BUTTON_RIGHT_PADDLE_1},
-        {"paddle3", TB_GAMEPAD_BUTTON_LEFT_PADDLE_2},
-        {"paddle4", TB_GAMEPAD_BUTTON_RIGHT_PADDLE_2},
-    };
-    static const struct
-    {
-        const char *name;
-        tb_gamepad_axis axis;
-    } axes[] = {
-        {"leftx", TB_GAMEPAD_AXIS_LEFT_X},
-        {"lefty", TB_GAMEPAD_AXIS_LEFT_Y},
-        {"rightx", TB_GAMEPAD_AXIS_RIGHT_X},
-        {"righty", TB_GAMEPAD_AXIS_RIGHT_Y},
-        {"lefttrigger", TB_GAMEPAD_AXIS_LEFT_TRIGGER},
-        {"righttrigger", TB_GAMEPAD_AXIS_RIGHT_TRIGGER},
-    };
-
-    for (size_t index = 0; index < sizeof(buttons) / sizeof(buttons[0]); index++)
-    {
-        if (tb_evdev_slice_is(text, length, buttons[index].name))
-        {
-            *is_axis = false;
-            *target = (uint8_t)buttons[index].button;
-            return true;
-        }
-    }
-    for (size_t index = 0; index < sizeof(axes) / sizeof(axes[0]); index++)
-    {
-        if (tb_evdev_slice_is(text, length, axes[index].name))
-        {
-            *is_axis = true;
-            *target = (uint8_t)axes[index].axis;
-            return true;
-        }
-    }
-    return false;
-}
-
-static bool tb_evdev_decimal(const char **text, const char *end, uint32_t *value)
-{
-    uint32_t result = 0;
-    size_t digits = 0;
-
-    while (*text < end && **text >= '0' && **text <= '9')
-    {
-        const uint32_t digit = (uint32_t)(**text - '0');
-        if (result > (UINT32_MAX - digit) / 10u)
-        {
-            return false;
-        }
-        result = result * 10u + digit;
-        (*text)++;
-        digits++;
-    }
-    if (digits == 0)
-    {
-        return false;
-    }
-    *value = result;
-    return true;
-}
-
-static bool tb_evdev_parse_source(const char *text, const char *end, const tb_evdev_device *device,
-                                  tb_evdev_binding *binding)
-{
-    uint32_t index = 0;
-    uint32_t mask = 0;
-    char source_type = '\0';
-
-    if (text < end && (*text == '+' || *text == '-'))
-    {
-        binding->direction = *text == '+' ? 1 : -1;
-        text++;
-    }
-    if (text == end)
-    {
-        return false;
-    }
-    source_type = *text;
-    text++;
-    if (!tb_evdev_decimal(&text, end, &index))
-    {
-        return false;
-    }
-    if (source_type == 'h')
-    {
-        if (text == end || *text != '.')
-        {
-            return false;
-        }
-        text++;
-        if (!tb_evdev_decimal(&text, end, &mask) || mask > UINT8_MAX ||
-            (mask != 1u && mask != 2u && mask != 4u && mask != 8u) || index >= 4u ||
-            binding->direction != 0)
-        {
-            return false;
-        }
-        binding->input_type = TB_EVDEV_INPUT_HAT;
-        binding->input_code = (uint16_t)index;
-        binding->hat_mask = (uint8_t)mask;
-    }
-    else if (source_type == 'a' || source_type == 'b')
-    {
-        if (source_type == 'a' && text < end && *text == '~')
-        {
-            binding->inverted = true;
-            text++;
-        }
-        if (text != end || (binding->direction != 0 && source_type != 'a'))
-        {
-            return false;
-        }
-        if (source_type == 'a')
-        {
-            binding->input_type =
-                binding->direction == 0 ? TB_EVDEV_INPUT_AXIS : TB_EVDEV_INPUT_AXIS_DIRECTION;
-            if (!tb_evdev_code_for_index(device, TB_EVDEV_INPUT_AXIS, index, &binding->input_code))
-            {
-                return false;
-            }
-        }
-        else
-        {
-            binding->input_type = TB_EVDEV_INPUT_BUTTON;
-            if (!tb_evdev_code_for_index(device, TB_EVDEV_INPUT_BUTTON, index,
-                                         &binding->input_code))
-            {
-                return false;
-            }
-        }
-    }
-    else
-    {
-        return false;
-    }
-    return true;
-}
-
-static bool tb_evdev_parse_binding(const char *field, const char *end,
-                                   const tb_evdev_device *device, tb_evdev_layout *layout)
-{
-    const char *colon = memchr(field, ':', (size_t)(end - field));
-    tb_evdev_binding binding = {0};
-
-    if (colon == NULL ||
-        !tb_evdev_target(field, (size_t)(colon - field), &binding.target_is_axis, &binding.target))
-    {
-        return true;
-    }
-    if (!tb_evdev_parse_source(colon + 1, end, device, &binding) ||
-        layout->binding_count >= sizeof(layout->bindings) / sizeof(layout->bindings[0]))
-    {
-        return false;
-    }
-    for (size_t index = 0; index < layout->binding_count; index++)
-    {
-        if (layout->bindings[index].target_is_axis == binding.target_is_axis &&
-            layout->bindings[index].target == binding.target)
-        {
-            layout->bindings[index] = binding;
-            return true;
-        }
-    }
-    layout->bindings[layout->binding_count] = binding;
-    layout->binding_count++;
-    return true;
-}
-
-static bool tb_evdev_mapping_for_device(const tb_evdev_device *device, const char *database,
-                                        tb_evdev_layout *layout)
-{
-    const char *line = database;
-
-    if (database == NULL)
-    {
-        return false;
-    }
-    while (*line != '\0')
-    {
-        const char *line_end = strchr(line, '\n');
-        const char *comma = NULL;
-        if (line_end == NULL)
-        {
-            line_end = line + strlen(line);
-        }
-        comma = memchr(line, ',', (size_t)(line_end - line));
-        if (comma != NULL && tb_evdev_guid_matches(line, comma, device))
-        {
-            const char *field = comma + 1;
-            bool linux_mapping = false;
-            bool valid = true;
-            tb_evdev_layout candidate = {0};
-
-            while (field < line_end)
-            {
-                const char *field_end = memchr(field, ',', (size_t)(line_end - field));
-                if (field_end == NULL)
-                {
-                    field_end = line_end;
-                }
-                if (tb_evdev_slice_is(field, (size_t)(field_end - field), "platform:Linux"))
-                {
-                    linux_mapping = true;
-                }
-                else if (!tb_evdev_parse_binding(field, field_end, device, &candidate))
-                {
-                    valid = false;
-                    break;
-                }
-                if (field_end == line_end)
-                {
-                    break;
-                }
-                field = field_end + 1;
-            }
-            if (valid && linux_mapping && candidate.binding_count > 0)
-            {
-                candidate.mapped = true;
-                *layout = candidate;
-                return true;
-            }
-        }
-        line = *line_end == '\0' ? line_end : line_end + 1;
-    }
-    return false;
-}
-
-static void tb_evdev_layout_fallback(const tb_evdev_device *device, tb_evdev_layout *layout)
+void tb_evdev_layout_make(const tb_evdev_device *device, tb_evdev_layout *layout)
 {
     bool right_stick_on_z = false;
 
@@ -549,18 +150,6 @@ static void tb_evdev_layout_fallback(const tb_evdev_device *device, tb_evdev_lay
     layout->happy_dpad = !layout->hat_dpad && !tb_evdev_has_key(device, TB_EVDEV_BTN_DPAD_UP) &&
                          tb_evdev_has_key(device, TB_EVDEV_BTN_TRIGGER_HAPPY1) &&
                          tb_evdev_has_key(device, TB_EVDEV_BTN_TRIGGER_HAPPY4);
-}
-
-void tb_evdev_layout_make_with_database(const tb_evdev_device *device, const char *database,
-                                        tb_evdev_layout *layout)
-{
-    tb_evdev_layout_fallback(device, layout);
-    (void)tb_evdev_mapping_for_device(device, database, layout);
-}
-
-void tb_evdev_layout_make(const tb_evdev_device *device, tb_evdev_layout *layout)
-{
-    tb_evdev_layout_make_with_database(device, NULL, layout);
 }
 
 /* The button of a d-pad given as xpad's buttons. */
@@ -656,31 +245,6 @@ static void tb_evdev_set_button(tb_gamepad_state *state, tb_gamepad_button butto
     }
 }
 
-static void tb_evdev_apply_mapped_button(const tb_evdev_binding *binding, bool down,
-                                         tb_gamepad_state *state)
-{
-    if (binding->target_is_axis)
-    {
-        const tb_gamepad_axis axis = (tb_gamepad_axis)binding->target;
-        state->axes[axis] = down ? 1.0f : 0.0f;
-        return;
-    }
-    tb_evdev_set_button(state, (tb_gamepad_button)binding->target, down);
-}
-
-static void tb_evdev_apply_mapped_key(const tb_evdev_layout *layout, uint32_t code, bool down,
-                                      tb_gamepad_state *state)
-{
-    for (size_t index = 0; index < layout->binding_count; index++)
-    {
-        const tb_evdev_binding *const binding = &layout->bindings[index];
-        if (binding->input_type == TB_EVDEV_INPUT_BUTTON && binding->input_code == code)
-        {
-            tb_evdev_apply_mapped_button(binding, down, state);
-        }
-    }
-}
-
 static void tb_evdev_apply_key(const tb_evdev_layout *layout, uint32_t code, bool down,
                                tb_gamepad_state *state)
 {
@@ -691,11 +255,6 @@ static void tb_evdev_apply_key(const tb_evdev_layout *layout, uint32_t code, boo
         const tb_gamepad_axis axis =
             code == TB_EVDEV_BTN_TL2 ? TB_GAMEPAD_AXIS_LEFT_TRIGGER : TB_GAMEPAD_AXIS_RIGHT_TRIGGER;
         state->axes[axis] = down ? 1.0f : 0.0f;
-        return;
-    }
-    if (layout->mapped)
-    {
-        tb_evdev_apply_mapped_key(layout, code, down, state);
         return;
     }
     button = tb_evdev_button(layout, code);
@@ -719,143 +278,9 @@ static void tb_evdev_apply_hat(uint32_t code, int32_t value, tb_gamepad_state *s
     tb_evdev_set_button(state, TB_GAMEPAD_BUTTON_DPAD_DOWN, value > 0);
 }
 
-static float tb_evdev_mapped_axis_value(const tb_evdev_device *device,
-                                        const tb_evdev_binding *binding, int32_t value)
-{
-    const uint32_t code = binding->input_code;
-    const float scaled =
-        tb_gamepad_stick_value(value, device->minimum[code], device->maximum[code], false);
-    float mapped = binding->inverted ? -scaled : scaled;
-
-    if (binding->target == TB_GAMEPAD_AXIS_LEFT_Y || binding->target == TB_GAMEPAD_AXIS_RIGHT_Y)
-    {
-        mapped = -mapped;
-    }
-    if (binding->target >= TB_GAMEPAD_AXIS_LEFT_TRIGGER)
-    {
-        mapped = tb_gamepad_trigger_value(value, device->minimum[code], device->maximum[code]);
-        if (binding->inverted)
-        {
-            mapped = 1.0f - mapped;
-        }
-    }
-    return mapped;
-}
-
-static bool tb_evdev_mapped_hat_pressed(const tb_evdev_device *device,
-                                        const tb_evdev_binding *binding, uint32_t code,
-                                        int32_t value, bool *relevant)
-{
-    const uint32_t x = TB_EVDEV_ABS_HAT0X + (uint32_t)(binding->input_code * 2u);
-    const uint32_t y = x + 1u;
-    float scaled = 0.0f;
-
-    *relevant = false;
-    if ((code != x && code != y) ||
-        (code == x && binding->hat_mask != 2u && binding->hat_mask != 8u) ||
-        (code == y && binding->hat_mask != 1u && binding->hat_mask != 4u))
-    {
-        return false;
-    }
-    *relevant = true;
-    scaled = tb_gamepad_stick_value(value, device->minimum[code], device->maximum[code], false);
-    if (binding->hat_mask == 1u || binding->hat_mask == 8u)
-    {
-        return scaled < -0.5f;
-    }
-    return scaled > 0.5f;
-}
-
-static void tb_evdev_apply_mapped_axis(const tb_evdev_device *device,
-                                       const tb_evdev_binding *binding, uint32_t code,
-                                       int32_t value, tb_gamepad_state *state)
-{
-    const float scaled =
-        binding->input_type == TB_EVDEV_INPUT_HAT
-            ? tb_gamepad_stick_value(value, device->minimum[code], device->maximum[code], false)
-            : tb_gamepad_stick_value(value, device->minimum[code], device->maximum[code],
-                                     binding->inverted);
-    bool down = false;
-    bool relevant = true;
-
-    if (binding->input_type == TB_EVDEV_INPUT_HAT)
-    {
-        down = tb_evdev_mapped_hat_pressed(device, binding, code, value, &relevant);
-    }
-    else if (binding->input_type == TB_EVDEV_INPUT_AXIS_DIRECTION)
-    {
-        down = binding->direction > 0 ? scaled >= 0.5f : scaled <= -0.5f;
-    }
-    else if (binding->input_type == TB_EVDEV_INPUT_AXIS && !binding->target_is_axis)
-    {
-        down = scaled >= 0.5f;
-    }
-    if (!relevant)
-    {
-        return;
-    }
-    if (binding->target_is_axis)
-    {
-        const tb_gamepad_axis axis = (tb_gamepad_axis)binding->target;
-        if (binding->input_type == TB_EVDEV_INPUT_AXIS)
-        {
-            state->axes[axis] = tb_evdev_mapped_axis_value(device, binding, value);
-        }
-        else if (binding->input_type == TB_EVDEV_INPUT_AXIS_DIRECTION)
-        {
-            float directed = scaled;
-            if (axis >= TB_GAMEPAD_AXIS_LEFT_TRIGGER)
-            {
-                directed = binding->direction > 0 ? scaled : -scaled;
-                if (directed < 0.0f)
-                {
-                    directed = 0.0f;
-                }
-            }
-            else
-            {
-                if ((binding->direction > 0 && directed < 0.0f) ||
-                    (binding->direction < 0 && directed > 0.0f))
-                {
-                    directed = 0.0f;
-                }
-                if (axis == TB_GAMEPAD_AXIS_LEFT_Y || axis == TB_GAMEPAD_AXIS_RIGHT_Y)
-                {
-                    directed = -directed;
-                }
-            }
-            state->axes[axis] = directed;
-        }
-        else
-        {
-            state->axes[axis] = down ? 1.0f : 0.0f;
-        }
-        return;
-    }
-    tb_evdev_set_button(state, (tb_gamepad_button)binding->target, down);
-}
-
 static void tb_evdev_apply_axis(const tb_evdev_device *device, const tb_evdev_layout *layout,
                                 uint32_t code, int32_t value, tb_gamepad_state *state)
 {
-    if (layout->mapped)
-    {
-        for (size_t index = 0; index < layout->binding_count; index++)
-        {
-            const tb_evdev_binding *const binding = &layout->bindings[index];
-            if ((binding->input_type == TB_EVDEV_INPUT_AXIS ||
-                 binding->input_type == TB_EVDEV_INPUT_AXIS_DIRECTION) &&
-                binding->input_code == code)
-            {
-                tb_evdev_apply_mapped_axis(device, binding, code, value, state);
-            }
-            else if (binding->input_type == TB_EVDEV_INPUT_HAT)
-            {
-                tb_evdev_apply_mapped_axis(device, binding, code, value, state);
-            }
-        }
-        return;
-    }
     if (layout->hat_dpad && (code == TB_EVDEV_ABS_HAT0X || code == TB_EVDEV_ABS_HAT0Y))
     {
         tb_evdev_apply_hat(code, value, state);
@@ -919,4 +344,288 @@ void tb_evdev_resync(const tb_evdev_device *device, const tb_evdev_layout *layou
             tb_evdev_apply_axis(device, layout, code, values[code], state);
         }
     }
+}
+
+/* ---------------------------------------------------------------------------
+ * A device as a joystick: SDL's numbering of its keys and axes, which the
+ * database's lines name. The facts of the numbering are from SDL's Linux
+ * backend; the code is the engine's own.
+ * ------------------------------------------------------------------------- */
+
+/* The Xbox One S pad over Bluetooth, whose newer firmware has another
+ * version and one more key, and the Atari VCS pads, whose version changes
+ * with their firmware: SDL reads each by one line. */
+#define TB_EVDEV_XBOX_ONE_S_BLUETOOTH 0x0b05u
+#define TB_EVDEV_XBOX_ONE_S_NEW_VERSION 0x0903u
+#define TB_EVDEV_XBOX_ONE_S_OLD_VERSION 0x0902u
+#define TB_EVDEV_ATARI_CLASSIC 0x1001u
+#define TB_EVDEV_ATARI_MODERN 0x1002u
+
+static bool tb_evdev_has_any_key(const tb_evdev_device *device)
+{
+    for (size_t index = 0; index < sizeof(device->keys); index++)
+    {
+        if (device->keys[index] != 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool tb_evdev_is_joystick(const tb_evdev_device *device)
+{
+    static const uint32_t more_axes[] = {
+        TB_EVDEV_ABS_RX,     TB_EVDEV_ABS_RY,    TB_EVDEV_ABS_RZ,  TB_EVDEV_ABS_THROTTLE,
+        TB_EVDEV_ABS_RUDDER, TB_EVDEV_ABS_WHEEL, TB_EVDEV_ABS_GAS, TB_EVDEV_ABS_BRAKE,
+    };
+
+    TB_ASSERT(device != NULL);
+    /* A motion sensor has a stick's axes and no key. */
+    if (!tb_evdev_has_any_key(device) || !tb_evdev_has_pair(device, TB_EVDEV_ABS_X, TB_EVDEV_ABS_Y))
+    {
+        return false;
+    }
+    if (tb_evdev_has_key(device, TB_EVDEV_BTN_TRIGGER) ||
+        tb_evdev_has_key(device, TB_EVDEV_BTN_SOUTH) || tb_evdev_has_key(device, TB_EVDEV_BTN_1))
+    {
+        return true;
+    }
+    for (size_t index = 0; index < sizeof(more_axes) / sizeof(more_axes[0]); index++)
+    {
+        if (tb_evdev_has_axis(device, more_axes[index]))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Whether a hat axis, if the device has it, is a digital hat's by its
+ * range, and by having none of what an analog axis has. */
+static bool tb_evdev_hat_range(const tb_evdev_device *device, uint32_t code)
+{
+    return !tb_evdev_has_axis(device, code) ||
+           (device->minimum[code] == -1 && device->maximum[code] == 1);
+}
+
+static bool tb_evdev_hat_plain(const tb_evdev_device *device, uint32_t code)
+{
+    return !tb_evdev_has_axis(device, code) ||
+           (device->fuzz[code] == 0 && device->flat[code] == 0 && device->resolution[code] == 0);
+}
+
+/* Whether a pair of hat axes is a digital hat: a d-pad, and not two analog
+ * axes that a driver put there, as hid-steam puts the Steam Deck's
+ * triggers. */
+static bool tb_evdev_digital_hat(const tb_evdev_device *device, size_t pair)
+{
+    const uint32_t x = TB_EVDEV_ABS_HAT0X + (uint32_t)pair * 2u;
+    const uint32_t y = x + 1u;
+
+    if (!tb_evdev_has_axis(device, x) && !tb_evdev_has_axis(device, y))
+    {
+        return false;
+    }
+    if (tb_evdev_hat_range(device, x) && tb_evdev_hat_range(device, y))
+    {
+        return true;
+    }
+    return tb_evdev_hat_plain(device, x) && tb_evdev_hat_plain(device, y);
+}
+
+/* The pair of hat axes a code is of, or TB_EVDEV_HAT_PAIRS for another. */
+static size_t tb_evdev_hat_pair(uint32_t code)
+{
+    if (code < TB_EVDEV_ABS_HAT0X || code > TB_EVDEV_ABS_HAT3Y)
+    {
+        return TB_EVDEV_HAT_PAIRS;
+    }
+    return (size_t)(code - TB_EVDEV_ABS_HAT0X) / 2u;
+}
+
+/* Number the keys of a range that the device has, from `next` on. */
+static uint16_t tb_evdev_number_keys(const tb_evdev_device *device, uint32_t first, uint32_t end,
+                                     uint16_t next, tb_evdev_joystick *joystick)
+{
+    for (uint32_t code = first; code < end; code++)
+    {
+        if (tb_evdev_has_key(device, code))
+        {
+            joystick->buttons[code] = next;
+            next++;
+        }
+    }
+    return next;
+}
+
+void tb_evdev_joystick_make(const tb_evdev_device *device, tb_evdev_joystick *joystick)
+{
+    uint16_t next = 0;
+
+    TB_ASSERT(device != NULL && joystick != NULL);
+    for (size_t code = 0; code < TB_EVDEV_KEY_COUNT; code++)
+    {
+        joystick->buttons[code] = TB_EVDEV_NO_INDEX;
+    }
+    for (size_t code = 0; code < TB_EVDEV_ABS_COUNT; code++)
+    {
+        joystick->axes[code] = TB_EVDEV_NO_INDEX;
+    }
+    /* The last key code, KEY_MAX, is no button of SDL's, nor the last axis
+     * code, ABS_MAX, an axis. */
+    next =
+        tb_evdev_number_keys(device, TB_EVDEV_BTN_JOYSTICK, TB_EVDEV_KEY_COUNT - 1u, 0, joystick);
+    (void)tb_evdev_number_keys(device, 0, TB_EVDEV_BTN_JOYSTICK, next, joystick);
+    next = 0;
+    for (size_t pair = 0; pair < TB_EVDEV_HAT_PAIRS; pair++)
+    {
+        joystick->hats[pair] = TB_EVDEV_NO_INDEX;
+        if (tb_evdev_digital_hat(device, pair))
+        {
+            joystick->hats[pair] = next;
+            next++;
+        }
+    }
+    next = 0;
+    for (uint32_t code = 0; code < TB_EVDEV_ABS_COUNT - 1u; code++)
+    {
+        const size_t pair = tb_evdev_hat_pair(code);
+        const bool hat = pair < TB_EVDEV_HAT_PAIRS && joystick->hats[pair] != TB_EVDEV_NO_INDEX;
+        if (!hat && tb_evdev_has_axis(device, code))
+        {
+            joystick->axes[code] = next;
+            next++;
+        }
+    }
+}
+
+/* Where a hat's axis is: -1, 0 or 1. A third of the way to an end is
+ * there, as SDL reads it, so that a hat a driver gives a wider range is
+ * read as one. */
+static int tb_evdev_hat_position(const tb_evdev_device *device, uint32_t code, int32_t value)
+{
+    const int32_t minimum = device->minimum[code];
+    const int32_t maximum = device->maximum[code];
+
+    if (value < 0 && (value <= minimum || value < minimum / 3))
+    {
+        return -1;
+    }
+    if (value > 0 && (value >= maximum || value > maximum / 3))
+    {
+        return 1;
+    }
+    return 0;
+}
+
+static void tb_evdev_joystick_axis(const tb_evdev_device *device, const tb_evdev_joystick *joystick,
+                                   uint32_t code, int32_t value, tb_joystick_state *state)
+{
+    const size_t pair = tb_evdev_hat_pair(code);
+    uint16_t index = TB_EVDEV_NO_INDEX;
+
+    if (code >= TB_EVDEV_ABS_COUNT)
+    {
+        return;
+    }
+    if (pair < TB_EVDEV_HAT_PAIRS && joystick->hats[pair] != TB_EVDEV_NO_INDEX)
+    {
+        const bool vertical = (code - TB_EVDEV_ABS_HAT0X) % 2u == 1u;
+        const uint8_t before = vertical ? TB_JOYSTICK_HAT_UP : TB_JOYSTICK_HAT_LEFT;
+        const uint8_t after = vertical ? TB_JOYSTICK_HAT_DOWN : TB_JOYSTICK_HAT_RIGHT;
+        const int position = tb_evdev_hat_position(device, code, value);
+        uint8_t *const hat = &state->hats[joystick->hats[pair]];
+        *hat &= (uint8_t)~(before | after);
+        if (position < 0)
+        {
+            *hat |= before;
+        }
+        else if (position > 0)
+        {
+            *hat |= after;
+        }
+        return;
+    }
+    index = joystick->axes[code];
+    if (index < TB_JOYSTICK_AXIS_CAPACITY)
+    {
+        state->axes[index] =
+            tb_gamepad_stick_value(value, device->minimum[code], device->maximum[code], false);
+    }
+}
+
+void tb_evdev_joystick_apply(const tb_evdev_device *device, const tb_evdev_joystick *joystick,
+                             uint32_t type, uint32_t code, int32_t value, tb_joystick_state *state)
+{
+    TB_ASSERT(device != NULL && joystick != NULL && state != NULL);
+    if (type == TB_EVDEV_EV_KEY && code < TB_EVDEV_KEY_COUNT)
+    {
+        tb_joystick_set_button(state, joystick->buttons[code], value != 0);
+        return;
+    }
+    if (type == TB_EVDEV_EV_ABS)
+    {
+        tb_evdev_joystick_axis(device, joystick, code, value, state);
+    }
+}
+
+void tb_evdev_joystick_resync(const tb_evdev_device *device, const tb_evdev_joystick *joystick,
+                              const uint8_t *keys_down, const int32_t *values,
+                              tb_joystick_state *state)
+{
+    TB_ASSERT(device != NULL && joystick != NULL && state != NULL);
+    TB_ASSERT(keys_down != NULL && values != NULL);
+    *state = (tb_joystick_state){0};
+    for (uint32_t code = 0; code < TB_EVDEV_KEY_COUNT; code++)
+    {
+        tb_joystick_set_button(state, joystick->buttons[code],
+                               tb_evdev_has(keys_down, TB_EVDEV_KEY_COUNT, code));
+    }
+    for (uint32_t code = 0; code < TB_EVDEV_ABS_COUNT; code++)
+    {
+        if (tb_evdev_has_axis(device, code))
+        {
+            tb_evdev_joystick_axis(device, joystick, code, values[code], state);
+        }
+    }
+}
+
+tb_gamepad_guid tb_evdev_guid(const tb_evdev_device *device, const char *name)
+{
+    uint16_t version = 0;
+
+    TB_ASSERT(device != NULL);
+    version = device->version;
+    if (device->vendor == TB_EVDEV_VENDOR_MICROSOFT &&
+        device->product == TB_EVDEV_XBOX_ONE_S_BLUETOOTH &&
+        version == TB_EVDEV_XBOX_ONE_S_NEW_VERSION &&
+        tb_evdev_has_key(device, TB_EVDEV_BTN_TRIGGER_HAPPY1))
+    {
+        version = TB_EVDEV_XBOX_ONE_S_OLD_VERSION;
+    }
+    if (device->vendor == TB_EVDEV_VENDOR_ATARI &&
+        (device->product == TB_EVDEV_ATARI_CLASSIC || device->product == TB_EVDEV_ATARI_MODERN))
+    {
+        version = 0;
+    }
+    return tb_gamepad_guid_make(device->bus, device->vendor, device->product, version, name);
+}
+
+static bool tb_evdev_sony_or_nintendo(const tb_evdev_device *device)
+{
+    return device->vendor == TB_EVDEV_VENDOR_SONY || device->vendor == TB_EVDEV_VENDOR_NINTENDO;
+}
+
+bool tb_evdev_rules_first(const tb_evdev_device *device)
+{
+    TB_ASSERT(device != NULL);
+    return tb_evdev_sony_or_nintendo(device) &&
+           (device->version & TB_EVDEV_VERSION_KERNEL_DRIVER) != 0;
+}
+
+bool tb_evdev_any_version(const tb_evdev_device *device)
+{
+    TB_ASSERT(device != NULL);
+    return !tb_evdev_sony_or_nintendo(device);
 }

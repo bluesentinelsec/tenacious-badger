@@ -475,13 +475,18 @@ set_source_files_properties(host/host_shell_test.c host/host_test.c PROPERTIES C
     "TB_HOST_TEST_CONTENT=\"${TB_HOST_CONTENT}\"")
 # Gamepads are above the platform adapters, as windowing is: the shared
 # front with a backend of the test's own, and what each backend makes of
-# its system's pads. What an evdev device's codes mean, the protocols of
-# HID pads and the mux of backends are standard C, so they are tested on
-# every platform with an adapter.
+# its system's pads. What an evdev device's codes mean, the mappings of
+# SDL's database, the protocols of HID pads and the mux of backends are
+# standard C, so they are tested on every platform with an adapter. The
+# mappings' tests read the whole database, every platform's lines, from the
+# source tree.
 if(TB_GAMEPAD_SOURCES)
     list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/gamepad_front_test.c
+        platform/gamepad_mapping_test.c
         platform/gamepad_evdev_test.c platform/gamepad_mux_test.c
         platform/gamepad_switch2_test.c platform/gamepad_dualsense_test.c)
+    set_source_files_properties(platform/gamepad_mapping_test.c PROPERTIES COMPILE_DEFINITIONS
+        "TB_GAMEPAD_TEST_DATABASE=\"${PROJECT_SOURCE_DIR}/vendor/SDL_GameControllerDB/gamecontrollerdb.txt\"")
     if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
         list(APPEND TB_INTERNAL_TEST_CASE_SOURCES
             "${PROJECT_SOURCE_DIR}/src/platform/linux/gamepad_evdev.c")

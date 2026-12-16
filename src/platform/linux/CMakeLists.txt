@@ -62,25 +62,18 @@ target_sources(badger_static PRIVATE ${TB_WINDOW_SOURCES})
 
 # Gamepads: the shared front, then evdev behind it: the devices of
 # /dev/input, watched with inotify. What a device's codes mean is standard
-# C, in gamepad_evdev.c. They are built on the foundation modules, as
-# windowing is.
-set(TB_GAMEPAD_DATABASE_SOURCE "${PROJECT_BINARY_DIR}/generated/gamepad_database.c")
-add_custom_command(OUTPUT "${TB_GAMEPAD_DATABASE_SOURCE}"
-    COMMAND "${CMAKE_COMMAND}"
-        "-DINPUT=${PROJECT_SOURCE_DIR}/vendor/SDL_GameControllerDB/gamecontrollerdb.txt"
-        "-DOUTPUT=${TB_GAMEPAD_DATABASE_SOURCE}"
-        -P "${PROJECT_SOURCE_DIR}/cmake/EmbedGamepadDatabase.cmake"
-    DEPENDS
-        "${PROJECT_SOURCE_DIR}/vendor/SDL_GameControllerDB/gamecontrollerdb.txt"
-        "${PROJECT_SOURCE_DIR}/cmake/EmbedGamepadDatabase.cmake"
-    COMMENT "Embedding SDL gamepad mappings"
-    VERBATIM)
+# C, in gamepad_evdev.c, and so are the mappings that say it for the
+# devices SDL's database names, of which Linux's are built in. They are
+# built on the foundation modules, as windowing is.
+include("${PROJECT_SOURCE_DIR}/cmake/EmbedGamepadDatabase.cmake")
+tb_embed_gamepad_database(TB_GAMEPAD_DATABASE_SOURCE "Linux")
 set(TB_GAMEPAD_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/gamepad.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/gamepad_mapping.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gamepad.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gamepad_evdev.c"
     "${TB_GAMEPAD_DATABASE_SOURCE}"
-    CACHE INTERNAL "Selected gamepad sources" FORCE)
+    CACHE INTERNAL "Selected gamepad sources")
 target_sources(badger PRIVATE ${TB_GAMEPAD_SOURCES})
 target_sources(badger_static PRIVATE ${TB_GAMEPAD_SOURCES})
 
