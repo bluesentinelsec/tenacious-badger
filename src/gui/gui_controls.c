@@ -501,11 +501,11 @@ static bool tb_gui_segmented_key(tb_widget widget, tb_gui_segmented *control, tb
     }
     if (key == TB_KEY_LEFT)
     {
-        next = chosen > 0 ? chosen - 1 : 0;
+        next = next > 0 ? next - 1 : 0;
     }
     else if (key == TB_KEY_RIGHT)
     {
-        next = chosen + 1 < count ? chosen + 1 : count - 1;
+        next = next + 1 < count ? next + 1 : count - 1;
     }
     else if (key == TB_KEY_HOME)
     {
