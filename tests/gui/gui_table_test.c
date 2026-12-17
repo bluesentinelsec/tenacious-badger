@@ -719,6 +719,26 @@ TB_TEST(gui_table, a_cell_is_edited_in_place_and_its_source_may_refuse)
     gui_update(&made.fixture);
     TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
     TB_TEST_EXPECT_STRING(made.files.names[3], ==, "Bea");
+    /* Refused as the focus leaves, the editor stays for the user to come
+     * back to, and a press in its cell goes on editing. */
+    TB_TEST_REQUIRE(tb_table_edit(made.table, 3, 0));
+    gui_key(&made.fixture, TB_KEY_BACKSPACE, 0);
+    tb_gui_clear_focus(made.fixture.gui);
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT(tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_REQUIRE(tb_table_last_edit(made.table, &result));
+    TB_TEST_EXPECT(result.refused);
+    gui_click(&made.fixture, cell_at(&made, tb_table_position_of(made.table, 3), 0));
+    TB_TEST_EXPECT(tb_table_editing(made.table, NULL, NULL));
+    gui_type(&made.fixture, "Bo");
+    gui_key(&made.fixture, TB_KEY_ENTER, 0);
+    TB_TEST_EXPECT_STRING(made.files.names[3], ==, "Bo");
+    /* A filter over a column the table does not have looks nowhere. */
+    const size_t nowhere[] = {9};
+    TB_TEST_REQUIRE(tb_table_set_filter_text(made.table, "o", nowhere, 1));
+    TB_TEST_EXPECT_UINT(tb_table_row_count(made.table), ==, 0);
+    TB_TEST_REQUIRE(tb_table_set_filter_text(made.table, "", NULL, 0));
+    TB_TEST_EXPECT_UINT(tb_table_row_count(made.table), ==, 6);
 
     /* A column that is not edited, and a cell past the end, are not. */
     TB_TEST_EXPECT(!tb_table_edit(made.table, 0, 1));

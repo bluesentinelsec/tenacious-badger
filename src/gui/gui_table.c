@@ -226,7 +226,10 @@ static bool tb_gui_table_accepts(const tb_gui_table *table, size_t row)
     for (size_t index = 0; index < looked; index++)
     {
         const size_t column = table->filter_column_count > 0 ? table->filter_columns[index] : index;
-        if (tb_gui_table_holds(tb_gui_table_cell(table, row, column, buffer), wanted))
+        /* A column the table does not have is one its source was never
+         * told of. */
+        if (column < table->column_count &&
+            tb_gui_table_holds(tb_gui_table_cell(table, row, column, buffer), wanted))
         {
             return true;
         }
@@ -1536,20 +1539,19 @@ static bool tb_gui_table_key(tb_widget widget, tb_gui_table *table, const tb_gui
     {
         return false;
     }
+    /* The row, before the command is called: it may show other rows. */
+    const size_t row = table->order[place];
     /* A table of many moves only its active row, unless Shift extends it. */
     if (table->selectmode == TB_LISTBOX_MULTIPLE ||
         (table->selectmode == TB_LISTBOX_EXTENDED && control))
     {
-        table->selection.active = table->order[place];
+        table->selection.active = row;
     }
     else
     {
         tb_gui_table_choose(widget, table, place, event->modifiers, false);
     }
-    if (tb_gui_table_of(widget) != NULL)
-    {
-        (void)tb_table_see(widget, table->order[place]);
-    }
+    (void)tb_table_see(widget, row);
     return true;
 }
 
