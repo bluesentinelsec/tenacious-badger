@@ -453,6 +453,13 @@ static void draw_nothing(tb_widget widget, tb_gui_paint *paint, void *user)
     (void)user;
 }
 
+/* A data source of no rows. */
+static size_t no_rows(void *user)
+{
+    (void)user;
+    return 0;
+}
+
 /* Saving fails with the reason and what it would lose. */
 static void expect_unsaved(tb_widget widget, const char *path, const char *what)
 {
@@ -516,5 +523,20 @@ TB_TEST(gui_file_kinds, content_files_cannot_hold_yet_fails_rather_than_vanish)
     tb_free(empty_canvas);
     TB_TEST_REQUIRE(tb_canvas_widget_set_draw(canvas, draw_nothing, NULL));
     expect_unsaved(canvas, "$.root", "a draw callback");
+
+    /* A table's columns and its source, and an icon grid's source, are the
+     * application's: an empty table saves, and one with either does not. */
+    const tb_widget table = tb_table(root, NULL);
+    char *const empty_table = saved_text(table);
+    tb_free(empty_table);
+    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Name"});
+    expect_unsaved(table, "$.root", "table columns");
+    TB_TEST_REQUIRE(tb_table_set_source(table, &(tb_table_source){.row_count = no_rows}));
+    expect_unsaved(table, "$.root", "table source");
+    const tb_widget icons = tb_iconview(root, NULL);
+    char *const empty_icons = saved_text(icons);
+    tb_free(empty_icons);
+    TB_TEST_REQUIRE(tb_iconview_set_source(icons, &(tb_iconview_source){.count = no_rows}));
+    expect_unsaved(icons, "$.root", "icon grid source");
     gui_fixture_close(&fixture);
 }

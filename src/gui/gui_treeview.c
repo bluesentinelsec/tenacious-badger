@@ -3,11 +3,14 @@
  * the mouse and the keyboard, under headings whose widths are dragged.
  * Items are data with ids, not widgets; the rows of the items open are
  * kept in a list, rebuilt when the tree changes, and only those seen are
- * drawn. */
-#include "gui_internal.h"
+ * drawn. An item is renamed in place by a field the tree holds, and
+ * dragged to another parent or place where the tree is reorderable. */
+#include "gui_values.h"
 
 #include "badger/assert.h"
+#include "badger/canvas.h"
 #include "badger/memory.h"
+#include "badger/str.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -28,6 +31,9 @@
 #define TB_GUI_TREE_FIRST 16u
 /* The part of a row an open or closed item's triangle takes. */
 #define TB_GUI_TREE_MARK 0.25f
+/* The part of a row's height, at its top and at its bottom, where an item
+ * dragged lands before or after the row's item rather than in it. */
+#define TB_GUI_TREE_DROP_EDGE 0.25f
 
 static const char *const tb_gui_tree_selectmode_names[] = {"browse", "single", "multiple",
                                                            "extended"};
@@ -45,7 +51,20 @@ typedef struct tb_gui_tree_node
     size_t value_count;
     bool open;
     bool selected;
+    const tb_image *image; /* drawn before its text; borrowed; NULL for none */
+    bool colored;          /* its text is drawn in `color` */
+    tb_vec4 color;
 } tb_gui_tree_node;
+
+/* Where an item dragged over the tree would land. */
+typedef enum tb_gui_tree_drop
+{
+    TB_GUI_TREE_DROP_NONE,
+    TB_GUI_TREE_DROP_BEFORE, /* before the row's item, among its siblings */
+    TB_GUI_TREE_DROP_INTO,   /* in the row's item, after its children */
+    TB_GUI_TREE_DROP_AFTER,  /* after the row's item, among its siblings */
+    TB_GUI_TREE_DROP_END     /* after the last item at the top */
+} tb_gui_tree_drop;
 
 typedef struct tb_gui_tree_column
 {
@@ -54,8 +73,10 @@ typedef struct tb_gui_tree_column
     float minwidth;
 } tb_gui_tree_column;
 
+/* A tree: its field first, as tb_gui_field_of() finds it. */
 typedef struct tb_gui_treeview
 {
+    tb_gui_field edit;       /* the text of the item being renamed */
     tb_gui_tree_node *items; /* by id; the first is the root */
     size_t count;
     size_t capacity;
@@ -87,7 +108,22 @@ typedef struct tb_gui_treeview
     float grab;
     tb_tree_item hot;
     bool selecting;
+    /* Renaming, and dragging items about. */
+    bool editable;
+    bool reorderable;
+    tb_gui_command edit_command;
+    tb_gui_command move_command;
+    tb_tree_item editing; /* the item being renamed, or the root for none */
+    tb_tree_item pressed; /* the item a press is held on, or the root */
+    tb_vec2 pressed_at;
+    tb_gui_tree_drop drop; /* where the item dragged would land */
+    size_t drop_row;
+    bool moving; /* the move command is being called */
+    bool move_refused;
+    tb_tree_move move;
 } tb_gui_treeview;
+
+TB_STATIC_ASSERT(offsetof(tb_gui_treeview, edit) == 0, "a field is first in its kind's data");
 
 static tb_gui_treeview *tb_gui_treeview_of(tb_widget widget);
 
@@ -315,7 +351,13 @@ bool tb_treeview_delete(tb_widget treeview, tb_tree_item item)
     {
         tree->anchor = TB_TREE_ROOT;
     }
+    if (!tb_gui_tree_has(tree, tree->editing))
+    {
+        tree->editing = TB_TREE_ROOT;
+    }
     tree->hot = TB_TREE_ROOT;
+    tree->pressed = TB_TREE_ROOT;
+    tree->drop = TB_GUI_TREE_DROP_NONE;
     tb_gui_tree_changed(treeview, tree);
     return true;
 }
@@ -414,6 +456,77 @@ bool tb_treeview_is_open(tb_widget treeview, tb_tree_item item)
 {
     const tb_gui_tree_node *const node = tb_gui_tree_node_of(treeview, item);
     return node != NULL && node->open;
+}
+
+/* Whether an item is another, or inside it. */
+static bool tb_gui_tree_inside(const tb_gui_treeview *tree, tb_tree_item item,
+                               tb_tree_item ancestor)
+{
+    for (tb_tree_item at = item; at != TB_TREE_ROOT; at = tree->items[at].parent)
+    {
+        if (at == ancestor)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool tb_treeview_move(tb_widget treeview, tb_tree_item item, tb_tree_item parent, size_t index)
+{
+    tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
+
+    if (tree == NULL || item == TB_TREE_ROOT || !tb_gui_tree_has(tree, item) ||
+        !tb_gui_tree_has(tree, parent) || tb_gui_tree_inside(tree, parent, item))
+    {
+        return false;
+    }
+    tb_gui_tree_unlink(tree, item);
+    tb_gui_tree_link(tree, parent, index, item);
+    tb_gui_tree_changed(treeview, tree);
+    return true;
+}
+
+size_t tb_treeview_index(tb_widget treeview, tb_tree_item item)
+{
+    const tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
+    size_t index = 0;
+
+    if (tree == NULL || item == TB_TREE_ROOT || !tb_gui_tree_has(tree, item))
+    {
+        return SIZE_MAX;
+    }
+    for (tb_tree_item at = tree->items[item].previous; at != TB_TREE_ROOT;
+         at = tree->items[at].previous)
+    {
+        index++;
+    }
+    return index;
+}
+
+bool tb_treeview_set_item_image(tb_widget treeview, tb_tree_item item, const tb_image *image)
+{
+    tb_gui_tree_node *const node = tb_gui_tree_node_of(treeview, item);
+
+    if (node == NULL || item == TB_TREE_ROOT)
+    {
+        return false;
+    }
+    node->image = image;
+    return true;
+}
+
+bool tb_treeview_set_item_color(tb_widget treeview, tb_tree_item item, const tb_vec4 *color)
+{
+    tb_gui_tree_node *const node = tb_gui_tree_node_of(treeview, item);
+
+    if (node == NULL || item == TB_TREE_ROOT)
+    {
+        return false;
+    }
+    node->colored = color != NULL;
+    node->color = color != NULL ? *color : (tb_vec4){0};
+    return true;
 }
 
 /* ---------------------------------------------------------------------------
@@ -620,23 +733,24 @@ bool tb_treeview_set_column_width(tb_widget treeview, size_t column, float width
  * Rows on the screen.
  * ------------------------------------------------------------------------- */
 
-/* A tree's style: a list's box, rows, and bar, and its headings' and
- * marks'. Its padding is each row's and each heading's. */
+/* A tree's style: a field's elements first, for the item being renamed,
+ * whose selection is a chosen row's too; then a list's rows and bar, and
+ * its headings' and marks'. Its padding is each row's and each heading's. */
 enum
 {
-    TB_GUI_TREE_SELECTION,    /* a chosen row */
-    TB_GUI_TREE_HOT,          /* the row under the mouse */
-    TB_GUI_TREE_ACTIVE,       /* the ring of the focus item, with the focus */
-    TB_GUI_TREE_HEADING,      /* the headings' background */
-    TB_GUI_TREE_HEADING_TEXT, /* their text */
-    TB_GUI_TREE_SEPARATOR,    /* the lines between headings */
-    TB_GUI_TREE_INDENT,       /* units each level is indented */
-    TB_GUI_TREE_MARK_WIDTH,   /* units the open and closed marks' lines are wide */
+    TB_GUI_TREE_SELECTION = TB_GUI_FIELD_SELECTION, /* a chosen row */
+    TB_GUI_TREE_HOT = TB_GUI_FIELD_ELEMENTS,        /* the row under the mouse */
+    TB_GUI_TREE_ACTIVE,                             /* the ring of the focus item, with the focus */
+    TB_GUI_TREE_HEADING,                            /* the headings' background */
+    TB_GUI_TREE_HEADING_TEXT,                       /* their text */
+    TB_GUI_TREE_SEPARATOR,                          /* the lines between headings */
+    TB_GUI_TREE_INDENT,                             /* units each level is indented */
+    TB_GUI_TREE_MARK_WIDTH, /* units the open and closed marks' lines are wide */
     TB_GUI_TREE_ELEMENTS = TB_GUI_TREE_MARK_WIDTH + 1 + TB_GUI_BAR_ELEMENTS
 };
 
 static const tb_style_element tb_gui_tree_elements[TB_GUI_TREE_ELEMENTS] = {
-    [TB_GUI_TREE_SELECTION] = {"selection", TB_STYLE_COLOR},
+    TB_GUI_FIELD_STYLE_ELEMENTS,
     [TB_GUI_TREE_HOT] = {"hot_color", TB_STYLE_COLOR},
     [TB_GUI_TREE_ACTIVE] = {"active_color", TB_STYLE_COLOR},
     [TB_GUI_TREE_HEADING] = {"heading_background", TB_STYLE_COLOR},
@@ -757,6 +871,249 @@ tb_tree_item tb_treeview_identify_row(tb_widget treeview, float y)
     return row != SIZE_MAX ? tree->rows[row] : TB_TREE_ROOT;
 }
 
+/* Where a row's text begins: after its mark, and its picture when it has
+ * one. */
+static float tb_gui_tree_text_left(tb_widget widget, const tb_gui_treeview *tree, size_t row)
+{
+    const float height = tb_gui_tree_row_height(widget);
+    const bool pictured = tree->items[tree->rows[row]].image != NULL;
+
+    return tb_gui_tree_mark_left(widget, tree, row) + height + (pictured ? height : 0.0f);
+}
+
+/* Where the text being edited is; empty when its item has no row. */
+static tb_canvas_rect tb_gui_tree_edit_rect(tb_widget widget, tb_gui_treeview *tree)
+{
+    const size_t row =
+        tree->editing != TB_TREE_ROOT ? tb_gui_tree_row_of(tree, tree->editing) : SIZE_MAX;
+
+    if (row == SIZE_MAX)
+    {
+        return (tb_canvas_rect){0};
+    }
+    const tb_canvas_rect rect = tb_gui_tree_row_rect(widget, tree, row);
+    const float left = tb_gui_tree_text_left(widget, tree, row);
+    const float right = tree->view.x + tree->columns[0].width;
+    return (tb_canvas_rect){left, rect.y, fmaxf(right - left, 0.0f), rect.height};
+}
+
+/* ---------------------------------------------------------------------------
+ * An item renamed in place.
+ * ------------------------------------------------------------------------- */
+
+bool tb_treeview_edit(tb_widget treeview, tb_tree_item item)
+{
+    tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
+
+    if (tree == NULL || item == TB_TREE_ROOT || !tb_gui_tree_has(tree, item))
+    {
+        return false;
+    }
+    if (tree->editing != TB_TREE_ROOT && !tb_treeview_end_edit(treeview, true))
+    {
+        return false;
+    }
+    (void)tb_treeview_see(treeview, item);
+    tb_gui_field_set_text(&tree->edit, tb_gui_string_text(&tree->items[item].text));
+    tb_ui_editor_select_all(&tree->edit.editor);
+    tree->edit.scroll = (tb_vec2){0};
+    tree->edit.blink = treeview.gui->time;
+    tree->editing = item;
+    tree->focus = item;
+    (void)tb_widget_focus(treeview);
+    return true;
+}
+
+tb_tree_item tb_treeview_editing(tb_widget treeview)
+{
+    const tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
+    return tree != NULL ? tree->editing : TB_TREE_ROOT;
+}
+
+bool tb_treeview_end_edit(tb_widget treeview, bool commit)
+{
+    tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
+
+    if (tree == NULL || tree->editing == TB_TREE_ROOT)
+    {
+        return true;
+    }
+    if (!commit)
+    {
+        tree->editing = TB_TREE_ROOT;
+        return true;
+    }
+    /* The edit command is shown the text, and may refuse it. */
+    tree->edit.refused = false;
+    if (tree->edit_command.callback != NULL)
+    {
+        tb_gui_event event = tb_gui_event_for(treeview, TB_GUI_EVENT_CHANGED);
+        event.text = tree->edit.editor.buffer;
+        tree->edit_command.callback(&event, tree->edit_command.user);
+    }
+    /* The command may have done anything: destroyed the tree, or the item. */
+    tb_gui_treeview *const after = tb_gui_treeview_of(treeview);
+    if (after == NULL || after->editing == TB_TREE_ROOT)
+    {
+        return true;
+    }
+    if (after->edit.refused)
+    {
+        after->edit.refused = false;
+        return false;
+    }
+    tb_gui_string_set(&after->items[after->editing].text, tb_gui_field_text(&after->edit));
+    after->editing = TB_TREE_ROOT;
+    return true;
+}
+
+/* ---------------------------------------------------------------------------
+ * Items dragged to another parent or place.
+ * ------------------------------------------------------------------------- */
+
+/* The item of the tree's own that is being dragged over it, or the root. */
+static tb_tree_item tb_gui_tree_dragged(tb_widget widget, const tb_gui_treeview *tree,
+                                        const tb_gui_drag *drag)
+{
+    tb_tree_item item = TB_TREE_ROOT;
+
+    if (drag == NULL || !tree->reorderable || !tb_widget_equal(drag->source, widget) ||
+        !tb_str_equal(drag->type, TB_TREEVIEW_DRAG_TYPE) || drag->size != sizeof(item))
+    {
+        return TB_TREE_ROOT;
+    }
+    memcpy(&item, drag->data, sizeof(item));
+    return tb_gui_tree_has(tree, item) ? item : TB_TREE_ROOT;
+}
+
+/* An item's place among its parent's children, another item not counted. */
+static size_t tb_gui_tree_index_without(const tb_gui_treeview *tree, tb_tree_item item,
+                                        tb_tree_item without)
+{
+    size_t index = 0;
+
+    for (tb_tree_item at = tree->items[item].previous; at != TB_TREE_ROOT;
+         at = tree->items[at].previous)
+    {
+        index += at != without ? 1u : 0u;
+    }
+    return index;
+}
+
+/* Where an item dragged to a point would land: in `move`, when it is
+ * somewhere it may go. The tree's `drop` and `drop_row` say how to mark it. */
+static bool tb_gui_tree_drop_at(tb_widget widget, tb_gui_treeview *tree, tb_tree_item item,
+                                tb_vec2 point, tb_tree_move *move)
+{
+    const float height = tb_gui_tree_row_height(widget);
+    const size_t row = tb_gui_tree_row_at(widget, tree, point);
+
+    tree->drop = TB_GUI_TREE_DROP_NONE;
+    if (!tb_ui_rect_contains(tree->view, point))
+    {
+        return false;
+    }
+    if (row == SIZE_MAX)
+    {
+        /* Under the last row: at the end of the top. */
+        *move = (tb_tree_move){.item = item, .parent = TB_TREE_ROOT, .index = SIZE_MAX};
+        tree->drop = TB_GUI_TREE_DROP_END;
+        tree->drop_row = tree->row_count;
+        return true;
+    }
+    const tb_tree_item over = tree->rows[row];
+    const float within = (point.y - tb_gui_tree_row_rect(widget, tree, row).y) / height;
+    tb_gui_tree_drop drop = TB_GUI_TREE_DROP_INTO;
+    if (within < TB_GUI_TREE_DROP_EDGE)
+    {
+        drop = TB_GUI_TREE_DROP_BEFORE;
+    }
+    else if (within > 1.0f - TB_GUI_TREE_DROP_EDGE)
+    {
+        drop = TB_GUI_TREE_DROP_AFTER;
+    }
+    const tb_tree_item parent = drop == TB_GUI_TREE_DROP_INTO ? over : tree->items[over].parent;
+    /* Not into itself, nor onto itself: that moves nothing. */
+    if (tb_gui_tree_inside(tree, parent, item) || over == item)
+    {
+        return false;
+    }
+    *move = (tb_tree_move){.item = item, .parent = parent, .index = SIZE_MAX};
+    if (drop != TB_GUI_TREE_DROP_INTO)
+    {
+        move->index = tb_gui_tree_index_without(tree, over, item) +
+                      (drop == TB_GUI_TREE_DROP_AFTER ? 1u : 0u);
+    }
+    tree->drop = drop;
+    tree->drop_row = row;
+    return true;
+}
+
+/* An item let go over the tree: the move command is told, and unless it
+ * refuses, the item is moved, its new parent opened, and it is chosen. */
+static bool tb_gui_tree_drop_item(tb_widget widget, tb_gui_treeview *tree,
+                                  const tb_gui_event *event)
+{
+    const tb_tree_item item = tb_gui_tree_dragged(widget, tree, event->drag);
+    tb_tree_move move = {0};
+
+    if (item == TB_TREE_ROOT || !tb_gui_tree_drop_at(widget, tree, item, event->position, &move))
+    {
+        tree->drop = TB_GUI_TREE_DROP_NONE;
+        return false;
+    }
+    tree->drop = TB_GUI_TREE_DROP_NONE;
+    tree->moving = true;
+    tree->move_refused = false;
+    tree->move = move;
+    if (tree->move_command.callback != NULL)
+    {
+        const tb_gui_event told = tb_gui_event_for(widget, TB_GUI_EVENT_COMMAND);
+        tree->move_command.callback(&told, tree->move_command.user);
+    }
+    tb_gui_treeview *const after = tb_gui_treeview_of(widget);
+    if (after == NULL)
+    {
+        return true;
+    }
+    after->moving = false;
+    if (after->move_refused || !tb_treeview_move(widget, move.item, move.parent, move.index))
+    {
+        return true;
+    }
+    if (move.parent != TB_TREE_ROOT)
+    {
+        after->items[move.parent].open = true;
+    }
+    after->focus = move.item;
+    tb_gui_tree_changed(widget, after);
+    return true;
+}
+
+bool tb_treeview_pending_move(tb_widget treeview, tb_tree_move *move)
+{
+    const tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
+
+    TB_ASSERT(move != NULL);
+    if (tree == NULL || !tree->moving)
+    {
+        *move = (tb_tree_move){0};
+        return false;
+    }
+    *move = tree->move;
+    return true;
+}
+
+void tb_treeview_refuse_move(tb_widget treeview)
+{
+    tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
+
+    if (tree != NULL && tree->moving)
+    {
+        tree->move_refused = true;
+    }
+}
+
 /* ---------------------------------------------------------------------------
  * The kind's functions.
  * ------------------------------------------------------------------------- */
@@ -766,6 +1123,9 @@ static void tb_gui_treeview_init(tb_widget widget, void *data)
     tb_gui_treeview *const tree = data;
 
     (void)widget;
+    tb_gui_field_init(&tree->edit, false);
+    /* Its text is the tree's until the rename ends. */
+    tree->edit.deferred = true;
     (void)tb_gui_tree_new_node(tree);
     tree->items[TB_TREE_ROOT].open = true;
     (void)tb_gui_tree_add_column(tree, "", TB_GUI_TREE_COLUMN_WIDTH, 0.0f);
@@ -790,6 +1150,7 @@ static void tb_gui_treeview_destroy(tb_widget widget, void *data)
     tb_free(tree->columns);
     tb_free(tree->rows);
     tb_free(tree->depths);
+    tb_gui_field_free(&tree->edit);
 }
 
 static tb_vec2 tb_gui_treeview_measure(tb_widget widget, const void *data)
@@ -888,7 +1249,7 @@ static void tb_gui_treeview_draw_row(tb_widget widget, const tb_gui_treeview *tr
     const tb_tree_item item = tree->rows[row];
     const tb_gui_tree_node *const node = &tree->items[item];
     const tb_canvas_rect rect = tb_gui_tree_row_rect(widget, tree, row);
-    const tb_vec4 color = style->text_color;
+    const tb_vec4 color = node->colored ? node->color : style->text_color;
     const bool focused = (tb_widget_state(widget) & TB_WIDGET_FOCUSED) != 0;
     const float mark = tb_gui_tree_mark_left(widget, tree, row);
     float left = tree->view.x;
@@ -907,11 +1268,28 @@ static void tb_gui_treeview_draw_row(tb_widget widget, const tb_gui_treeview *tr
                              tb_style_color(style, TB_GUI_TREE_ACTIVE));
     }
     tb_gui_treeview_draw_mark(rows, node, (tb_canvas_rect){mark, rect.y, rect.height, rect.height},
-                              color, tb_style_number(style, TB_GUI_TREE_MARK_WIDTH));
+                              style->text_color, tb_style_number(style, TB_GUI_TREE_MARK_WIDTH));
+    if (node->image != NULL)
+    {
+        uint32_t width = 0;
+        uint32_t height = 0;
+        tb_gui_paint cell = *rows;
+
+        tb_image_size(node->image, &width, &height);
+        cell.clip = tb_ui_rect_intersect(
+            rows->clip, (tb_canvas_rect){left, rect.y, tree->columns[0].width, rect.height});
+        tb_gui_paint_image(
+            &cell, node->image,
+            tb_gui_fit_rect((tb_vec2){(float)width, (float)height},
+                            (tb_canvas_rect){mark + rect.height, rect.y, rect.height, rect.height},
+                            TB_IMAGE_FIT_CONTAIN, TB_GUI_ANCHOR_CENTER),
+            (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f});
+    }
     for (size_t column = 0; column < tree->column_count; column++)
     {
         const float width = tree->columns[column].width;
-        const float start = column == 0 ? mark + rect.height : left + style->padding.left;
+        const float start =
+            column == 0 ? tb_gui_tree_text_left(widget, tree, row) : left + style->padding.left;
         const tb_text text = column == 0 ? tb_gui_string_text(&node->text)
                                          : (column - 1 < node->value_count
                                                 ? tb_gui_string_text(&node->values[column - 1])
@@ -919,13 +1297,49 @@ static void tb_gui_treeview_draw_row(tb_widget widget, const tb_gui_treeview *tr
         const tb_gui_text_block block = {.text = text, .anchor = TB_GUI_ANCHOR_W};
         /* Each cell's text is cut off at its column's edge. */
         tb_gui_paint cell = *rows;
+        const tb_canvas_rect place = {start, rect.y, fmaxf(left + width - start, 0.0f),
+                                      rect.height};
         cell.clip =
             tb_ui_rect_intersect(rows->clip, (tb_canvas_rect){left, rect.y, width, rect.height});
-        tb_gui_paint_text(
-            &cell, &block,
-            (tb_canvas_rect){start, rect.y, fmaxf(left + width - start, 0.0f), rect.height}, color);
+        if (column == 0 && item == tree->editing)
+        {
+            /* The item being renamed: its ground, the field, and a ring. */
+            tb_gui_paint_fill(&cell, place, 0.0f, style->background);
+            tb_gui_field_draw(widget, &tree->edit, &cell, place, tb_gui_field_text(&tree->edit));
+            tb_gui_paint_outline(&cell, place, 0.0f, fmaxf(style->border_width, 1.0f),
+                                 tb_style_color(style, TB_GUI_TREE_ACTIVE));
+        }
+        else
+        {
+            tb_gui_paint_text(&cell, &block, place, color);
+        }
         left += width;
     }
+}
+
+/* The mark of where an item dragged would land: a ring around the item it
+ * would go into, or a line between the rows it would go between. */
+static void tb_gui_treeview_draw_drop(tb_widget widget, const tb_gui_treeview *tree,
+                                      tb_gui_paint *rows, const tb_style *style)
+{
+    const tb_vec4 color = tb_style_color(style, TB_GUI_TREE_ACTIVE);
+    const float thickness = fmaxf(style->border_width, 1.0f) * 2.0f;
+    const size_t row = tree->drop_row < tree->row_count ? tree->drop_row : tree->row_count;
+    const tb_canvas_rect rect = tb_gui_tree_row_rect(widget, tree, row);
+
+    if (tree->drop == TB_GUI_TREE_DROP_NONE)
+    {
+        return;
+    }
+    if (tree->drop == TB_GUI_TREE_DROP_INTO)
+    {
+        tb_gui_paint_outline(rows, rect, 0.0f, thickness, color);
+        return;
+    }
+    const float left = row < tree->row_count ? tb_gui_tree_mark_left(widget, tree, row) : rect.x;
+    const float y = tree->drop == TB_GUI_TREE_DROP_AFTER ? rect.y + rect.height : rect.y;
+    tb_gui_paint_line(rows, (tb_vec2){left, y}, (tb_vec2){rect.x + rect.width, y}, thickness,
+                      color);
 }
 
 static void tb_gui_treeview_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -950,6 +1364,7 @@ static void tb_gui_treeview_draw(tb_widget widget, const void *data, tb_gui_pain
         {
             tb_gui_treeview_draw_row(widget, tree, &rows, row, style);
         }
+        tb_gui_treeview_draw_drop(widget, tree, &rows, style);
     }
     if (tree->bar)
     {
@@ -1011,6 +1426,21 @@ static bool tb_gui_treeview_press(tb_widget widget, tb_gui_treeview *tree,
     {
         return false;
     }
+    if (tree->editing != TB_TREE_ROOT)
+    {
+        /* On the item being renamed, the press places the caret; anywhere
+         * else, it ends the rename first, and is lost when it is refused. */
+        const tb_canvas_rect editor = tb_gui_tree_edit_rect(widget, tree);
+        if (tb_ui_rect_contains(editor, event->position))
+        {
+            return tb_gui_field_event(widget, &tree->edit, event, editor);
+        }
+        if (!tb_treeview_end_edit(widget, true) || tb_gui_treeview_of(widget) == NULL)
+        {
+            return true;
+        }
+        tb_gui_tree_rows(tree);
+    }
     tree->resizing = tb_gui_tree_edge_at(tree, event->position);
     if (tree->resizing != SIZE_MAX)
     {
@@ -1041,7 +1471,37 @@ static bool tb_gui_treeview_press(tb_widget widget, tb_gui_treeview *tree,
         return true;
     }
     tree->selecting = true;
+    tree->pressed = item;
+    tree->pressed_at = event->position;
     tb_gui_tree_choose(widget, tree, row, event->modifiers, true);
+    return true;
+}
+
+/* A press held on an item and moved, in a tree that is reorderable: the
+ * item is dragged. Returns whether a drag began. */
+static bool tb_gui_treeview_drag(tb_widget widget, tb_gui_treeview *tree, const tb_gui_event *event)
+{
+    const float across = event->position.x - tree->pressed_at.x;
+    const float down = event->position.y - tree->pressed_at.y;
+    const tb_tree_item item = tree->pressed;
+
+    if (!tree->reorderable || !tree->selecting || !tb_gui_tree_has(tree, item) ||
+        item == TB_TREE_ROOT ||
+        across * across + down * down < TB_GUI_DRAG_DISTANCE * TB_GUI_DRAG_DISTANCE)
+    {
+        return false;
+    }
+    const tb_gui_drag_desc desc = {
+        .type = TB_TREEVIEW_DRAG_TYPE,
+        .data = &item,
+        .size = sizeof(item),
+        .text = tree->items[item].text.bytes != NULL ? tree->items[item].text.bytes : ""};
+    if (!tb_widget_drag(widget, &desc))
+    {
+        return false;
+    }
+    tree->selecting = false;
+    tree->pressed = TB_TREE_ROOT;
     return true;
 }
 
@@ -1061,6 +1521,15 @@ static void tb_gui_treeview_motion(tb_widget widget, tb_gui_treeview *tree,
     if (tree->dragging_bar)
     {
         tb_gui_tree_scroll(widget, tree, tb_gui_bar_drag(&bar, event->position, tree->grab));
+        return;
+    }
+    if (tree->editing != TB_TREE_ROOT && tree->edit.dragging)
+    {
+        (void)tb_gui_field_event(widget, &tree->edit, event, tb_gui_tree_edit_rect(widget, tree));
+        return;
+    }
+    if (tb_gui_treeview_drag(widget, tree, event))
+    {
         return;
     }
     const size_t row = tb_gui_tree_row_at(widget, tree, event->position);
@@ -1143,9 +1612,25 @@ static bool tb_gui_treeview_key(tb_widget widget, tb_gui_treeview *tree, const t
     const size_t row = tb_gui_tree_row_of(tree, tree->focus);
     size_t to = SIZE_MAX;
 
+    if (tree->editing != TB_TREE_ROOT)
+    {
+        /* Enter takes the new text, Escape gives it up, and every other
+         * key is the field's, so that none moves the focus away. */
+        if (event->key == TB_KEY_ENTER || event->key == TB_KEY_ESCAPE)
+        {
+            (void)tb_treeview_end_edit(widget, event->key == TB_KEY_ENTER);
+            return true;
+        }
+        (void)tb_gui_field_event(widget, &tree->edit, event, tb_gui_tree_edit_rect(widget, tree));
+        return true;
+    }
     if (tree->row_count == 0)
     {
         return false;
+    }
+    if (event->key == TB_KEY_F2 && tree->editable && row != SIZE_MAX)
+    {
+        return tb_treeview_edit(widget, tree->focus);
     }
     if ((event->key == TB_KEY_SPACE || event->key == TB_KEY_ENTER) && row != SIZE_MAX)
     {
@@ -1195,6 +1680,11 @@ static bool tb_gui_treeview_event(tb_widget widget, void *data, const tb_gui_eve
     case TB_GUI_EVENT_DOUBLE_CLICK: {
         /* A double click on an item opens or closes it, as Tk's does. */
         const size_t row = tb_gui_tree_row_at(widget, tree, event->position);
+        if (tree->editing != TB_TREE_ROOT)
+        {
+            return tb_gui_field_event(widget, &tree->edit, event,
+                                      tb_gui_tree_edit_rect(widget, tree));
+        }
         if (event->button == TB_MOUSE_BUTTON_LEFT && row != SIZE_MAX)
         {
             const tb_tree_item item = tree->rows[row];
@@ -1209,6 +1699,12 @@ static bool tb_gui_treeview_event(tb_widget widget, void *data, const tb_gui_eve
         tree->resizing = SIZE_MAX;
         tree->dragging_bar = false;
         tree->selecting = false;
+        tree->pressed = TB_TREE_ROOT;
+        if (tree->editing != TB_TREE_ROOT)
+        {
+            (void)tb_gui_field_event(widget, &tree->edit, event,
+                                     tb_gui_tree_edit_rect(widget, tree));
+        }
         return true;
     case TB_GUI_EVENT_LEAVE:
         tree->hot = TB_TREE_ROOT;
@@ -1227,21 +1723,43 @@ static bool tb_gui_treeview_event(tb_widget widget, void *data, const tb_gui_eve
             tree->command.callback(event, tree->command.user);
         }
         return true;
+    case TB_GUI_EVENT_TEXT:
+        return tree->editing != TB_TREE_ROOT &&
+               tb_gui_field_event(widget, &tree->edit, event, tb_gui_tree_edit_rect(widget, tree));
+    case TB_GUI_EVENT_FOCUS_OUT:
+        /* The focus leaving takes the new text, as Enter does; refused, the
+         * editor stays for the user to come back to. */
+        tree->edit.dragging = false;
+        (void)tb_treeview_end_edit(widget, true);
+        return false;
+    case TB_GUI_EVENT_VALIDATE:
+        /* Each keystroke of a rename, for the bindings that watch it. */
+        return true;
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION: {
+        /* An item of the tree's own, dragged over it: where it would land. */
+        const tb_tree_item item = tb_gui_tree_dragged(widget, tree, event->drag);
+        tb_tree_move move = {0};
+        if (item == TB_TREE_ROOT)
+        {
+            return false;
+        }
+        (void)tb_gui_tree_drop_at(widget, tree, item, event->position, &move);
+        return true;
+    }
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DRAG_END:
+        tree->drop = TB_GUI_TREE_DROP_NONE;
+        return false;
+    case TB_GUI_EVENT_DROP:
+        return tb_gui_tree_drop_item(widget, tree, event);
     case TB_GUI_EVENT_ENTER:
     case TB_GUI_EVENT_CLICK:
-    case TB_GUI_EVENT_TEXT:
     case TB_GUI_EVENT_FOCUS_IN:
-    case TB_GUI_EVENT_FOCUS_OUT:
     case TB_GUI_EVENT_RESIZE:
     case TB_GUI_EVENT_POPUP_CLOSE:
     case TB_GUI_EVENT_CHANGED:
-    case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_BACK:
-    case TB_GUI_EVENT_DRAG_ENTER:
-    case TB_GUI_EVENT_DRAG_MOTION:
-    case TB_GUI_EVENT_DRAG_LEAVE:
-    case TB_GUI_EVENT_DROP:
-    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }
@@ -1340,6 +1858,16 @@ static const tb_gui_property tb_gui_treeview_properties[] = {
     {.name = "open_command",
      .type = TB_GUI_TYPE_COMMAND,
      .offset = offsetof(tb_gui_treeview, open_command)},
+    {.name = "editable", .type = TB_GUI_TYPE_BOOL, .offset = offsetof(tb_gui_treeview, editable)},
+    {.name = "reorderable",
+     .type = TB_GUI_TYPE_BOOL,
+     .offset = offsetof(tb_gui_treeview, reorderable)},
+    {.name = "edit_command",
+     .type = TB_GUI_TYPE_COMMAND,
+     .offset = offsetof(tb_gui_treeview, edit_command)},
+    {.name = "move_command",
+     .type = TB_GUI_TYPE_COMMAND,
+     .offset = offsetof(tb_gui_treeview, move_command)},
 };
 
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
@@ -1394,9 +1922,14 @@ tb_widget tb_treeview(tb_widget parent, const tb_treeview_desc *desc)
         tb_gui_bool(chosen.no_headings),
         tb_gui_text(tb_text_from_cstr(chosen.heading != NULL ? chosen.heading : "")),
         tb_gui_command_of(chosen.command, chosen.user),
-        tb_gui_command_of(chosen.open_command, chosen.user)};
-    static const char *const names[] = {"selectmode", "height",  "no_headings",
-                                        "heading",    "command", "open_command"};
+        tb_gui_command_of(chosen.open_command, chosen.user),
+        tb_gui_bool(chosen.editable),
+        tb_gui_bool(chosen.reorderable),
+        tb_gui_command_of(chosen.edit_command, chosen.user),
+        tb_gui_command_of(chosen.move_command, chosen.user)};
+    static const char *const names[] = {
+        "selectmode",   "height",   "no_headings", "heading",      "command",
+        "open_command", "editable", "reorderable", "edit_command", "move_command"};
 
     for (size_t index = 0; index < TB_GUI_COUNT_OF(names); index++)
     {

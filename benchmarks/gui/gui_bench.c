@@ -1,6 +1,7 @@
 /* The retained GUI's updates, timed over the scenes of the GUI competency
  * benchmark: many visible buttons and labels, many logical widgets behind a
- * scroll frame, a list of a hundred thousand items, widgets that change
+ * scroll frame, a list of a hundred thousand items, a table of as many
+ * rows over a data source and a tree of ten thousand, widgets that change
  * every frame, layout on every frame, widgets made and destroyed, two
  * heads-up displays and an editor's window.
  *
@@ -63,6 +64,8 @@ struct gui_bench
     tb_widget list;
     tb_widget scroller;
     tb_widget tree;
+    tb_widget table;
+    bool table_descending; /* which way the table's next sort goes */
     tb_var values[8];
 };
 
@@ -179,6 +182,105 @@ static void build_list(gui_bench *bench, tb_widget root)
 static void act_list(gui_bench *bench, size_t frame)
 {
     (void)tb_listbox_see(bench->list, (frame * 37) % bench->size);
+}
+
+/* ---------------------------------------------------------------------------
+ * Scenes: a table over a data source, and a tree of many items.
+ * ------------------------------------------------------------------------- */
+
+/* A record's number, scattered, so that sorting by it moves every row. */
+static uint32_t record_value(size_t row)
+{
+    return (uint32_t)(((uint64_t)row * 2654435761u) % 1000000u);
+}
+
+static size_t records_count(void *user)
+{
+    const gui_bench *const bench = user;
+    return bench->size;
+}
+
+static tb_text records_cell(void *user, size_t row, size_t column, char *buffer, size_t capacity)
+{
+    (void)user;
+    if (column == 0)
+    {
+        return tb_text_make(buffer, tb_fmt_buffer(buffer, capacity, "Record %zu", row));
+    }
+    if (column == 1)
+    {
+        return tb_text_make(buffer, tb_fmt_buffer(buffer, capacity, "%u", record_value(row)));
+    }
+    return TB_TEXT("ready");
+}
+
+static int records_compare(void *user, size_t left, size_t right, size_t column)
+{
+    (void)user;
+    if (column == 1)
+    {
+        const uint32_t first = record_value(left);
+        const uint32_t second = record_value(right);
+        return (first > second) - (first < second);
+    }
+    return (left > right) - (left < right);
+}
+
+/* A hundred thousand records in three columns, none of them a widget nor
+ * copied: the table asks for the cells in view. */
+static void build_table(gui_bench *bench, tb_widget root)
+{
+    bench->table = tb_table(root, &(tb_table_desc){.source = {.user = bench,
+                                                              .row_count = records_count,
+                                                              .cell_text = records_cell,
+                                                              .compare = records_compare},
+                                                   .selectmode = TB_LISTBOX_EXTENDED,
+                                                   .striped = true});
+    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)grid_at(bench->table, 0, 0, TB_STICKY_NSEW);
+    (void)tb_table_add_column(bench->table,
+                              &(tb_table_column_desc){.heading = "Record", .width = 400.0f});
+    (void)tb_table_add_column(
+        bench->table,
+        &(tb_table_column_desc){.heading = "Value", .width = 200.0f, .align = TB_FONT_ALIGN_RIGHT});
+    (void)tb_table_add_column(bench->table,
+                              &(tb_table_column_desc){.heading = "State", .width = 200.0f});
+}
+
+static void act_table(gui_bench *bench, size_t frame)
+{
+    (void)tb_table_see(bench->table, (frame * 37) % bench->size);
+}
+
+/* Ten thousand items in a hundred groups, all open. */
+static void build_tree(gui_bench *bench, tb_widget root)
+{
+    char text[40] = {0};
+
+    bench->tree = tb_treeview(root, &(tb_treeview_desc){.heading = "Scene", .height = 30});
+    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)grid_at(bench->tree, 0, 0, TB_STICKY_NSEW);
+    for (size_t group = 0; group < bench->size / 100; group++)
+    {
+        (void)tb_fmt_buffer(text, sizeof(text), "Group %zu", group);
+        const tb_tree_item parent = tb_treeview_insert(
+            bench->tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = text, .open = true});
+        for (size_t item = 0; item < 99; item++)
+        {
+            (void)tb_fmt_buffer(text, sizeof(text), "Actor %zu", group * 99 + item);
+            (void)tb_treeview_insert(bench->tree, parent, SIZE_MAX,
+                                     &(tb_tree_item_desc){.text = text});
+        }
+    }
+}
+
+static void act_tree(gui_bench *bench, size_t frame)
+{
+    const tb_gui_value offset = tb_gui_float((float)((frame * 53) % (bench->size * 20)));
+
+    (void)tb_widget_set(bench->tree, "offset", &offset);
 }
 
 /* ---------------------------------------------------------------------------
@@ -553,6 +655,8 @@ static const gui_bench_scene gui_bench_scenes[] = {
     {"10,000 widgets in a scroll frame, at rest", build_logical, NULL, 10000},
     {"10,000 widgets in a scroll frame, scrolling", build_logical, act_scroll, 10000},
     {"a list of 100,000 items, scrolling", build_list, act_list, 100000},
+    {"a table of 100,000 rows, scrolling", build_table, act_table, 100000},
+    {"a tree of 10,000 items, scrolling", build_tree, act_tree, 10000},
     {"100 bars, each moving", build_bars, act_bars, 100},
     {"100 labels, each retitled", build_retitled, act_retitle, 100},
     {"a basic HUD", build_hud_basic, act_hud_basic, 1},
@@ -672,6 +776,18 @@ static void run_churn(void *context)
     tb_bench_keep(tb_memory_allocation_count());
 }
 
+/* The table's rows sorted by their scattered values, the other way round
+ * each run, and drawn: what a click on a heading costs. */
+static void run_sort(void *context)
+{
+    gui_bench *const bench = context;
+
+    bench->table_descending = !bench->table_descending;
+    (void)tb_table_sort(bench->table, 1, bench->table_descending);
+    tb_gui_update(bench->gui, 1.0 / 60.0);
+    tb_bench_keep(tb_table_row_at(bench->table, 0));
+}
+
 static void build_nothing(gui_bench *bench, tb_widget root)
 {
     (void)bench;
@@ -681,6 +797,7 @@ static void build_nothing(gui_bench *bench, tb_widget root)
 void tb_bench_gui(tb_bench *harness)
 {
     static const gui_bench_scene churn = {"a panel of widgets", build_nothing, NULL, 1000};
+    static const gui_bench_scene sorting = {"a table to sort", build_table, NULL, 100000};
     gui_bench bench = {.harness = harness};
 
     if (!tb_bench_wants(harness, "gui"))
@@ -713,6 +830,14 @@ void tb_bench_gui(tb_bench *harness)
                                 .run = run_churn,
                                 .context = &bench};
     tb_bench_measure(harness, "gui", &made, 1);
+    scene_close(&bench);
+    scene_open(&bench, &sorting);
+    const tb_bench_case sorted = {.name = "a table of 100,000 rows, sorted by a column",
+                                  .variant = "a sort",
+                                  .operations = 1.0,
+                                  .run = run_sort,
+                                  .context = &bench};
+    tb_bench_measure(harness, "gui", &sorted, 1);
     scene_close(&bench);
     for (size_t index = 0; index < GUI_BENCH_SCENE_COUNT; index++)
     {

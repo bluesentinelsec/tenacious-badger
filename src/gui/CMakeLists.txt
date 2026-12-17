@@ -38,6 +38,10 @@ set(TB_GUI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_scrollbar.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_tooltip.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_treeview.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_table.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_table_model.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_iconview.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_select.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_watch.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_widgets.c"
     CACHE INTERNAL "Retained GUI sources")

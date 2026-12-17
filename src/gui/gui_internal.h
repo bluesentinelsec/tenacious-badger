@@ -539,6 +539,13 @@ void tb_gui_register_listbox(tb_gui *gui);
 void tb_gui_register_menu_kinds(tb_gui *gui);
 void tb_gui_register_tooltip(tb_gui *gui);
 void tb_gui_register_treeview(tb_gui *gui);
+void tb_gui_register_table(tb_gui *gui);
+void tb_gui_register_iconview(tb_gui *gui);
+/* gui_table_model.c and gui_table.c: a table follows a model, and lets go
+ * of it; and a model destroyed tells each table that followed it. */
+void tb_gui_table_model_follow(tb_table_model *model, tb_widget table);
+void tb_gui_table_model_forget(tb_table_model *model, tb_widget table);
+void tb_gui_table_model_gone(tb_widget table);
 void tb_gui_register_notebook(tb_gui *gui);
 void tb_gui_register_panedwindow(tb_gui *gui);
 void tb_gui_register_message_box(tb_gui *gui);

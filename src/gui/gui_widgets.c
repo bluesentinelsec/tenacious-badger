@@ -504,6 +504,8 @@ void tb_gui_register_builtins(tb_gui *gui)
     tb_gui_register_menu_kinds(gui);
     tb_gui_register_tooltip(gui);
     tb_gui_register_treeview(gui);
+    tb_gui_register_table(gui);
+    tb_gui_register_iconview(gui);
     tb_gui_register_notebook(gui);
     tb_gui_register_panedwindow(gui);
     tb_gui_register_message_box(gui);

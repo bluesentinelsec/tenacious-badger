@@ -696,3 +696,19 @@ pixels with halves going up, so a widget keeps its size as it scrolls past
 its frame's top at a scale of 1.5. `tb_memory_allocations_made()` counts
 the allocations ever made, and `tb_font_serial()` names an open font. See
 [performance](gui.md#performance).
+
+The retained GUI shows data it does not hold. A `table` (`tb_table()`) draws
+the rows of a data source, a `tb_table_source` of the application's
+functions, asking only for the cells in view: its headings sort and resize
+its columns, `tb_table_set_filter_text()` and `tb_table_set_filter()` leave
+rows out, rows are chosen as a list box's are, and a cell is edited in
+place with the source free to refuse the text. `tb_table_model` is rows of
+text the engine holds, for a table with no callbacks. An `iconview`
+(`tb_iconview()`) shows a source's items as pictures over labels in cells
+that wrap, and drags an item out. A tree view moves its items
+(`tb_treeview_move()`), lets the user drag them to another parent where it
+is `reorderable`, and renames one in place (`tb_treeview_edit()`, F2), each
+with a command that may refuse. A tree's and a list box's items take
+colors of their own (`tb_treeview_set_item_color()`,
+`tb_listbox_set_item_color()`), and a tree's a picture. See
+[tables](gui.md#tables) and [icon grids](gui.md#icon-grids).

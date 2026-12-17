@@ -55,8 +55,10 @@ look, a layout or a behavior for it.
 application is expected to do: [looks](#looks-and-appearances) with a light
 and a dark appearance, the ready-made kinds of an application's window
 (tool bars, status bars, labeled frames, switches, segmented controls),
-drag sources (`tb_drag_source()`), message dialogs, navigation by a
-player's `ui` actions, and variables bound to settings. Each of its
+drag sources (`tb_drag_source()`), message dialogs, a table's model
+(`tb_table_model`, over the data source a [table](#tables) is given),
+navigation by a player's `ui` actions, and variables bound to settings.
+Each of its
 opinions is an option, a style or a setting, and each can be done by hand
 with the primitives instead.
 
@@ -668,6 +670,10 @@ row, for a list inside a scroll frame. `tb_listbox_see` scrolls the list,
 and the frames around it, to an item, and `tb_listbox_nearest` finds the
 item at a height.
 
+`tb_listbox_set_item_color` draws an item's text in a color of its own, as
+a log's lines are colored by their severity; NULL gives it the style's
+again.
+
 ### Menus
 
 A `menu` is a column of items shown as a popup; a `menubar` is a row of
@@ -744,6 +750,150 @@ Down, Home, and End move the focus item; Right opens an item or goes into
 it, Left closes it or goes to its parent; Space chooses. A heading's right
 edge is dragged to resize its column, down to its `minwidth`.
 `tb_treeview_see` opens an item's ancestors and scrolls to it.
+
+**Items that move.** `tb_treeview_move(tree, item, parent, index)` moves an
+item, with every item in it, to another parent or another place among its
+siblings, and refuses a move into the item itself; `tb_treeview_index` is
+an item's place. In a tree made `reorderable`, the user does the same by
+dragging: a press on an item that moves begins a drag
+(`TB_TREEVIEW_DRAG_TYPE`, carrying the item's id), and while it is over
+the tree a mark shows where it would land. Over the middle of a row it
+goes into that row's item, after its children; over a row's top or bottom
+quarter, before or after the item; under the last row, to the end of the
+top. Let go, the tree calls its `move_command`, which reads the move with
+`tb_treeview_pending_move` and may leave the item where it is with
+`tb_treeview_refuse_move`: a hierarchy editor moves its own object there,
+and refuses what its data does not allow. The item then moves, its new
+parent opens, and it is the focus item. One item is dragged at a time.
+
+**Items renamed.** `tb_treeview_edit(tree, item)` puts a field over an
+item's text, selected, and F2 does it for the focus item of a tree made
+`editable`. The field edits as an entry does. Enter, a press elsewhere, or
+the focus leaving gives the new text to the `edit_command` as its event's
+`text`, with `tb_treeview_editing` saying which item; the command may
+refuse it with `tb_gui_refuse_edit`, which keeps the editor open. Escape
+leaves the item as it was.
+
+`tb_treeview_set_item_image` draws a picture a row high before an item's
+text, and `tb_treeview_set_item_color` its row of text in a color of its
+own.
+
+### Tables
+
+A `table` shows the rows of a **data source** in columns under headings.
+The rows are the application's: a `tb_table_source` is a few functions
+with a pointer of the caller's, and the table asks them for what it draws.
+
+| Function | What it gives | |
+| --- | --- | --- |
+| `row_count` | how many rows there are | required |
+| `cell_text` | a cell's text, written into the buffer it is handed or borrowed from the source | required |
+| `cell_color` | a cell's own color | optional |
+| `compare` | the order of two rows by a column | optional: without it, rows sort by their cells' text |
+| `set_text` | takes the text typed into a cell, or refuses it with a reason | optional: without it, no cell is edited |
+
+```c
+static size_t count(void *user) { return ((const inventory *)user)->count; }
+
+static tb_text cell(void *user, size_t row, size_t column, char *buffer, size_t capacity)
+{
+    const item *const at = &((const inventory *)user)->items[row];
+    if (column == 0)
+    {
+        return tb_text_from_cstr(at->name);
+    }
+    return tb_text_make(buffer, tb_fmt_buffer(buffer, capacity, "%d", at->stock));
+}
+
+tb_widget table = tb_table(pane, &(tb_table_desc){
+    .source = {.user = &stock, .row_count = count, .cell_text = cell},
+    .selectmode = TB_LISTBOX_EXTENDED, .height = 20, .striped = true});
+tb_table_add_column(table, &(tb_table_column_desc){.heading = "Item", .width = 240});
+tb_table_add_column(table, &(tb_table_column_desc){.heading = "In stock",
+                                                   .align = TB_FONT_ALIGN_RIGHT});
+```
+
+**It holds no row.** The table keeps an order of row numbers, a bit a row
+for the selection, and nothing of a row's content. Each frame it asks for
+the cells of the rows in view, and of the columns in view, so a hundred
+thousand records cost what the window does, and there is no widget for a
+row. When the source's rows change, `tb_table_refresh` has the table ask
+again.
+
+**Sorting.** A click on a heading sorts by its column, and a second click
+the other way round; the heading shows which. The table sorts its order
+with the source's `compare`, or by the cells' text byte by byte, and rows
+that compare equal keep the order they had. `tb_table_sort` does it from a
+program, and `SIZE_MAX` for a column puts the rows back in the source's
+order; a column made `no_sort` is not sorted by a click.
+
+**Filtering.** `tb_table_set_filter_text(table, "ore", columns, count)`
+shows only the rows that hold a text in some columns, the case of ASCII
+letters ignored, as a search box wants; `tb_table_set_filter` shows those a
+function accepts; and both hold at once. `tb_table_row_count` is the rows
+shown, `tb_table_row_at` the source's row at a place on the screen, and
+`tb_table_position_of` the place of a row.
+
+**Choosing.** Rows are chosen in a list box's four modes, by the mouse and
+the keyboard as a [list's](#lists) are, and a range follows the order on
+the screen. Every function names a row by its number in the source, so
+`tb_table_selection` is the same rows whichever way the table is sorted,
+and a row a filter leaves out stays chosen. A double click or Enter
+activates a row (`activate_command`, with `tb_table_active` saying which).
+
+**Editing in place.** In a column made `editable`, of a source with a
+`set_text`, F2 or a double click puts a field over the cell, its text
+selected (`tb_table_edit` from a program). The field edits as an entry
+does. Enter, a press elsewhere in the table, or the focus leaving gives
+the text to the source. A source that refuses keeps the editor open,
+ringed in the style's `invalid_color`, and the `edit_command` reads why
+with `tb_table_last_edit`. Escape puts the cell back.
+
+**The model.** `tb_table_model` is the productivity layer: rows of text the
+engine holds, for a table that needs no callback. `tb_table_set_model`
+shows it, and the table then follows the model's rows by itself as they
+are inserted, set, deleted and sorted. A column marked numeric
+(`tb_table_model_set_numeric`) sorts "9" before "10", and a validator
+(`tb_table_model_set_validator`) may refuse text typed into a cell.
+`tb_table_model_source` gives the same model as a plain data source, for a
+caller that refreshes its tables itself.
+
+```c
+tb_table_model *model = tb_table_model_create(2);
+tb_table_model_insert(model, SIZE_MAX, (const char *[]){"Rope", "10"}, 2);
+tb_table_model_set_numeric(model, 1, true);
+tb_table_set_model(table, model);
+```
+
+A table scrolls itself both ways, with the wheel (sideways with Shift, or
+a wheel that turns sideways) and its bars, and is `height` rows tall, ten
+unless chosen; stuck into a cell with weight, it fills it.
+
+### Icon grids
+
+An `iconview` shows the items of a data source as pictures over labels, in
+cells of one size that wrap to its width, as a file manager's icon view and
+an asset browser do. Its `tb_iconview_source` gives how many items there
+are and, for the cells in view, each one's label, its picture (a canvas
+image) and a tint, all but the count optional. Only the lines of cells in
+view are drawn.
+
+```c
+tb_widget assets = tb_iconview(pane, &(tb_iconview_desc){
+    .source = {.user = &browser, .count = asset_count, .label = asset_name,
+               .image = asset_thumbnail, .drag = asset_drag},
+    .selectmode = TB_LISTBOX_EXTENDED, .cell_width = 112, .cell_height = 128});
+```
+
+Items are chosen in a list box's modes; the arrows move in both
+directions, Home, End and the pages as in a list; a double click or Enter
+activates an item. Where the source has a `drag`, a press that moves drags
+the item out with what the source says it carries
+([drag and drop](#dragging-and-dropping)); a press on one of several items
+chosen keeps them all chosen, so that the application drags them together.
+`tb_iconview_refresh` asks the source again, and a thumbnail that arrives
+later is simply what the source returns from then on: the grid asks every
+frame, and nothing is built again.
 
 ### Notebooks and paned windows
 
@@ -1696,12 +1846,15 @@ machine (an Intel Core i9-14900HX, the release build with MSVC, 1920 by
 | 10,000 widgets in a scroll frame, at rest | 10,002 | 0.27 ms | 0.45 ms |
 | The same, scrolled every frame | 10,002 | 0.8 ms | 1.1 ms |
 | A list of 100,000 items, scrolled every frame | 2 | 0.05 ms | 0.06 ms |
+| A table of 100,000 rows over a data source, scrolled every frame | 2 | 0.05 ms | 0.07 ms |
+| A tree of 10,000 items, scrolled every frame | 2 | 0.007 ms | 0.009 ms |
 | 100 labels given other text every frame | 101 | 0.03 ms | 0.05 ms |
 
 No frame of any scene took 1.5 ms. A widget made, drawn and destroyed
-costs under two microseconds. The numbers are what one machine measured,
-and no test depends on them: the tests check what makes them so
-(`gui_performance_test.c`).
+costs under two microseconds, and a table of 100,000 rows is sorted by a
+column, through its source's compare, in 9 ms. The numbers are what one
+machine measured, and no test depends on them: the tests check what makes
+them so (`gui_performance_test.c`).
 
 ## Drawing and ownership
 
@@ -1726,6 +1879,11 @@ thread that renders. GUIs are independent of one another.
 
 ## Not done yet
 
+- A table's columns moved by dragging their headings, columns that stay
+  in place as the rest scroll, and a tree, an icon grid or a table that
+  scrolls by itself while something is dragged near its edge (#629).
+- Several items of a tree dragged at once, and a tree's items dragged into
+  another tree (#629).
 - A combo box typed in (Tk's editable `ttk.Combobox`), and a spin box of
   a list of values; undo in text.
 - Menus', lists', and trees' items in layout files, which have no type
@@ -1813,6 +1971,20 @@ keys on them, their variables, a surface's points), a drag carried,
 dropped up the tree, begun by a source, and ended every way, and the looks:
 the registry, each look light and dark with text that reads on its ground,
 widgets restyled as it changes, and a look registered by a game.
+`gui_table_test.c`, `gui_iconview_test.c`, and `gui_treeview_edit_test.c`
+cover the kinds over data sources and the tree's editing: a table of a
+hundred thousand rows that asks its source for the cells in view and
+allocates nothing; headings that sort one way and the other, by the
+source's order or by text, with equal rows left in place; filters by text
+and by a function; rows chosen by where they are shown, and kept chosen
+through a sort and a filter; a cell edited by F2 and a double click, taken,
+refused with a reason, and given up; the mouse in the field; columns
+resized; scrolling both ways; a model whose tables follow it; an icon
+grid's cells wrapping, its arrows in both directions, an item dragged out,
+and pictures fitted and tinted; and a tree's items moved by a program and
+by dragging, into, before and after other items, refused by the command or
+by the tree itself, renamed with a command that may refuse, and drawn in
+colors of their own.
 `gui_performance_test.c` covers what keeps an update fast, by what the GUI
 does and never by a clock: a change measures the widget it touches and no
 other; scrolling moves widgets without measuring them; widgets changed a

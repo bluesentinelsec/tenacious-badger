@@ -932,6 +932,7 @@ Tests and agents may run on the author's real devices.
 | Surface | A widget that gives the renderer a rectangle to draw a 3D scene in |
 | Native module | C code that extends the runtime, described by one descriptor and taken statically or dynamically by the same contract (decision 0033) |
 | Console GUI | A GUI of cells in a terminal, as curses makes |
+| Data source | The rows or items an application holds, given to a widget as a few functions it calls for what it draws: the widget copies none of them, and makes no widget for one |
 
 ## Open Questions
 

@@ -28,6 +28,8 @@ typedef struct tb_gui_listbox_item
 {
     tb_gui_string text;
     bool selected;
+    bool colored; /* its text is drawn in `color` */
+    tb_vec4 color;
 } tb_gui_listbox_item;
 
 typedef struct tb_gui_listbox
@@ -203,6 +205,32 @@ tb_text tb_listbox_get(tb_widget listbox, size_t index)
         return tb_text_make("", 0);
     }
     return tb_gui_string_text(&data->items[index].text);
+}
+
+bool tb_listbox_set_item_color(tb_widget listbox, size_t index, const tb_vec4 *color)
+{
+    tb_gui_listbox *const data = tb_gui_listbox_of(listbox);
+
+    if (data == NULL || index >= data->count)
+    {
+        return false;
+    }
+    data->items[index].colored = color != NULL;
+    data->items[index].color = color != NULL ? *color : (tb_vec4){0};
+    return true;
+}
+
+bool tb_listbox_item_color(tb_widget listbox, size_t index, tb_vec4 *color)
+{
+    const tb_gui_listbox *const data = tb_gui_listbox_of(listbox);
+
+    TB_ASSERT(color != NULL);
+    if (data == NULL || index >= data->count || !data->items[index].colored)
+    {
+        return false;
+    }
+    *color = data->items[index].color;
+    return true;
 }
 
 /* ---------------------------------------------------------------------------
@@ -487,7 +515,8 @@ static void tb_gui_listbox_draw_row(tb_widget widget, const tb_gui_listbox *list
         tb_gui_paint_outline(rows, rect, 0.0f, style->border_width,
                              tb_style_color(style, TB_GUI_LISTBOX_ACTIVE));
     }
-    tb_gui_paint_text(rows, &block, text, style->text_color);
+    tb_gui_paint_text(rows, &block, text,
+                      listbox->items[row].colored ? listbox->items[row].color : style->text_color);
 }
 
 static void tb_gui_listbox_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
