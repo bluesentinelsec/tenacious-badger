@@ -231,9 +231,10 @@ void tb_gui_values_paint_line(tb_gui_paint *paint, tb_text text, float x, tb_can
     {
         return;
     }
-    tb_ui_paint_text(&gui->paint, paint->layer, tb_ui_rect_intersect(paint->clip, clip), &run, text,
-                     (tb_vec2){x, tb_gui_values_line_top(paint->widget, rect)}, color,
-                     (tb_ui_id)paint->widget.index + 1u);
+    tb_ui_paint_text_sized(&gui->paint, paint->layer, tb_ui_rect_intersect(paint->clip, clip), &run,
+                           text, (tb_vec2){x, tb_gui_values_line_top(paint->widget, rect)},
+                           tb_gui_measure_run(gui, &run, text), color,
+                           (tb_ui_id)paint->widget.index + 1u);
 }
 
 bool tb_gui_values_plain(const tb_gui_event *event)

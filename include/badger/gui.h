@@ -384,9 +384,17 @@ TB_API tb_widget tb_gui_root(tb_gui *gui);
 /** @brief How a GUI is doing: for tests, and statistics. */
 typedef struct tb_gui_stats
 {
-    size_t widgets;    /**< Alive, the root included. */
-    size_t layouts;    /**< Times the widgets were laid out since the GUI was made. */
-    size_t commands;   /**< Built by the last update. */
+    size_t widgets;  /**< Alive, the root included. */
+    size_t layouts;  /**< Times the widgets were laid out since the GUI was made. */
+    size_t commands; /**< Built by the last update. */
+    /** Nanoseconds the last update took on the calling thread, all of it:
+     * input, layout, and the commands built. */
+    uint64_t update_nanoseconds;
+    /** Of those, the nanoseconds spent building the commands to draw. */
+    uint64_t paint_nanoseconds;
+    /** Allocations made during the last update (tb_memory_allocations_made()),
+     * by every thread: a GUI at rest makes none. */
+    size_t allocations;
     tb_widget hovered; /**< The widget under the mouse, or none. */
     tb_widget pressed; /**< The widget a button is held on, or none. */
     tb_widget focus;   /**< The widget with the keyboard's focus, or none. */
@@ -860,11 +868,15 @@ struct tb_widget_class
     /** Release what a widget's data holds, besides its text properties,
      * which the GUI releases. */
     void (*destroy)(tb_widget widget, void *data);
-    /** The size its content wants, in units, without its insets. */
+    /** The size its content wants, in units, without its insets. Asked
+     * when the widget, or a widget in it, changed, and kept until then
+     * (tb_widget_request_layout()). */
     tb_vec2 (*measure)(tb_widget widget, const void *data);
     /** The space between its edges and its children's grid. */
     tb_gui_edges (*insets)(tb_widget widget, const void *data);
-    /** It was given a place and size, before its children were. */
+    /** It was given a place and size, before its children were: when it
+     * was laid out again, and when it was moved with a widget around it,
+     * as scrolling moves widgets. */
     void (*arrange)(tb_widget widget, void *data, tb_canvas_rect rect);
     /** Draw it, under its children (tb_gui_paint_fill()). */
     void (*draw)(tb_widget widget, const void *data, tb_gui_paint *paint);
@@ -971,6 +983,20 @@ TB_API tb_canvas_rect tb_widget_rect(tb_widget widget);
 /** @brief The size a widget wants, its insets included, as the last layout
  * measured it. */
 TB_API tb_vec2 tb_widget_natural_size(tb_widget widget);
+
+/**
+ * @brief Lay a widget out again at the next update: measure it, and place
+ * it and what is in it, with the widgets it then moves.
+ *
+ * Layout is kept: a widget is measured when it changed, not every update.
+ * The GUI knows of a property with #TB_GUI_PROPERTY_LAYOUT set, of a cell,
+ * of a track, and of a widget made, shown or destroyed. A kind whose size
+ * or whose children's places depend on anything else, its own data changed
+ * by a function of its own, calls this when that changes.
+ *
+ * @return false for a stale handle.
+ */
+TB_API bool tb_widget_request_layout(tb_widget widget);
 
 /** @brief What a widget is doing now, for drawing it. */
 typedef enum tb_widget_state_flags

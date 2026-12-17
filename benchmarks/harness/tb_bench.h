@@ -229,5 +229,8 @@ void tb_bench_png(tb_bench *bench);
 void tb_bench_json(tb_bench *bench);
 /** @brief Benchmarks of badger/xp.h. */
 void tb_bench_xp(tb_bench *bench);
+/** @brief Benchmarks of badger/gui.h: its updates over the scenes of the GUI
+ * competency benchmark, and their frames in percentiles. */
+void tb_bench_gui(tb_bench *bench);
 
 #endif

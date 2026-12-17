@@ -6,6 +6,7 @@
 #include "badger/assert.h"
 #include "badger/font.h"
 #include "badger/memory.h"
+#include "badger/platform.h"
 #include "badger/str.h"
 
 #include <string.h>
@@ -134,6 +135,18 @@ bool tb_gui_node_shown_enabled(tb_gui *gui, uint32_t index)
 void tb_gui_mark_layout(tb_gui *gui)
 {
     gui->layout_dirty = true;
+    gui->layout_epoch++;
+}
+
+void tb_gui_mark_widget_layout(tb_gui *gui, uint32_t index)
+{
+    gui->layout_dirty = true;
+    /* Every ancestor, with no early end at one already marked: a widget out
+     * of its parent's grid keeps its mark while its ancestors lose theirs. */
+    for (uint32_t at = index; at != TB_GUI_NO_NODE; at = tb_gui_node_at(gui, at)->parent)
+    {
+        tb_gui_node_at(gui, at)->layout_dirty = true;
+    }
 }
 
 static uint32_t tb_gui_take_slot(tb_gui *gui)
@@ -345,6 +358,8 @@ tb_gui *tb_gui_create(const tb_gui_options *options)
     gui->zoom = chosen->scale > 0.0f ? chosen->scale : 1.0f;
     gui->cursor = TB_CURSOR_ARROW;
     gui->arena = tb_arena_create(TB_GUI_ARENA_CHUNK);
+    gui->measured = tb_calloc(TB_GUI_MEASURE_PLACES, sizeof(*gui->measured));
+    gui->layout_epoch = 1;
     gui->paint.arena = gui->arena;
     gui->paint.scale = 1.0f;
     gui->view = tb_gui_compute_view(gui);
@@ -386,6 +401,7 @@ void tb_gui_destroy(tb_gui *gui)
         tb_font_close(gui->fonts[index].font);
     }
     tb_free(gui->fonts);
+    tb_free(gui->measured);
     tb_free(gui->nodes);
     tb_free(gui->free_slots);
     tb_free(gui->deferred);
@@ -494,6 +510,8 @@ void tb_gui_update(tb_gui *gui, double delta_seconds)
 {
     TB_ASSERT(gui != NULL);
     TB_ASSERT_MSG(gui->dispatch_depth == 0, "a GUI updated from one of its callbacks");
+    const uint64_t started = tb_platform_clock_nanoseconds();
+    const size_t made = tb_memory_allocations_made();
     gui->time += delta_seconds;
     tb_gui_watches_poll(gui);
     tb_gui_vars_update(gui);
@@ -515,7 +533,12 @@ void tb_gui_update(tb_gui *gui, double delta_seconds)
     tb_gui_refresh_hover(gui);
     tb_gui_finish_input(gui);
     tb_gui_update_tooltips(gui);
+    const uint64_t painting = tb_platform_clock_nanoseconds();
     tb_gui_build_commands(gui);
+    const uint64_t ended = tb_platform_clock_nanoseconds();
+    gui->paint_nanoseconds = ended - painting;
+    gui->update_nanoseconds = ended - started;
+    gui->update_allocations = tb_memory_allocations_made() - made;
 }
 
 tb_widget tb_gui_root(tb_gui *gui)
@@ -532,6 +555,9 @@ void tb_gui_stats_of(const tb_gui *gui, tb_gui_stats *stats)
         .widgets = gui->alive_count,
         .layouts = gui->layouts,
         .commands = gui->paint.count,
+        .update_nanoseconds = gui->update_nanoseconds,
+        .paint_nanoseconds = gui->paint_nanoseconds,
+        .allocations = gui->update_allocations,
         .hovered = gui->hovered,
         .pressed = gui->pressed,
         .focus = gui->focus,
@@ -612,7 +638,7 @@ tb_widget tb_widget_create(tb_widget parent, const tb_widget_class *kind)
     {
         kind->init(widget, tb_gui_node_at(gui, index)->data);
     }
-    tb_gui_mark_layout(gui);
+    tb_gui_mark_widget_layout(gui, index);
     return widget;
 }
 
@@ -636,9 +662,9 @@ void tb_widget_destroy(tb_widget widget)
         tb_gui_mark_layout(gui);
         return;
     }
+    tb_gui_mark_widget_layout(gui, node->parent);
     tb_gui_unlink(gui, widget.index);
     tb_gui_kill(gui, widget.index);
-    tb_gui_mark_layout(gui);
 }
 
 tb_widget tb_widget_parent(tb_widget widget)
@@ -698,6 +724,16 @@ tb_vec2 tb_widget_natural_size(tb_widget widget)
 {
     const tb_gui_node *const node = tb_gui_node_of(widget);
     return node != NULL ? node->natural : (tb_vec2){0};
+}
+
+bool tb_widget_request_layout(tb_widget widget)
+{
+    if (tb_gui_node_of(widget) == NULL)
+    {
+        return false;
+    }
+    tb_gui_mark_widget_layout(widget.gui, widget.index);
+    return true;
 }
 
 uint32_t tb_widget_state(tb_widget widget)

@@ -4,8 +4,10 @@
 #include "gui_internal.h"
 
 #include "badger/assert.h"
+#include "badger/hash.h"
 
 #include <math.h>
+#include <string.h>
 
 /* Text whose height is less than this many lines is one line. */
 #define TB_GUI_ONE_LINE 1.5f
@@ -36,6 +38,38 @@ static bool tb_gui_run_of(tb_widget widget, const tb_gui_text_block *block, tb_u
     return true;
 }
 
+/* The bits of a number, as a key holds it. */
+static uint64_t tb_gui_bits_of(float value)
+{
+    uint32_t bits = 0;
+
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+/* The size of a run of text, measured once for all that decides it: the
+ * font (by its serial number, since an address is given to the next font),
+ * its size, the scale, the wrap width, how lines are aligned, and the
+ * text. */
+tb_vec2 tb_gui_measure_run(tb_gui *gui, const tb_ui_text_run *run, tb_text text)
+{
+    const float scale = gui->view.scale;
+    uint64_t key = tb_hash_bytes(text.bytes, text.length);
+
+    key = tb_hash_u64(key ^ tb_font_serial(run->font));
+    key = tb_hash_u64(key ^ (tb_gui_bits_of(run->size) << 32) ^ tb_gui_bits_of(scale));
+    key = tb_hash_u64(key ^ (tb_gui_bits_of(run->wrap_width) << 8) ^ (uint64_t)run->align);
+    key = key == 0 ? 1 : key;
+    tb_gui_measured *const place = &gui->measured[key % TB_GUI_MEASURE_PLACES];
+    if (place->key == key && place->length == (uint32_t)text.length)
+    {
+        return place->size;
+    }
+    *place = (tb_gui_measured){
+        .key = key, .length = (uint32_t)text.length, .size = tb_ui_measure_text(run, scale, text)};
+    return place->size;
+}
+
 tb_vec2 tb_widget_measure_text(tb_widget widget, const tb_gui_text_block *block)
 {
     tb_ui_text_run run = {0};
@@ -45,7 +79,7 @@ tb_vec2 tb_widget_measure_text(tb_widget widget, const tb_gui_text_block *block)
     {
         return (tb_vec2){0};
     }
-    return tb_ui_measure_text(&run, widget.gui->view.scale, block->text);
+    return tb_gui_measure_run(widget.gui, &run, block->text);
 }
 
 tb_vec2 tb_gui_measure_text(tb_gui *gui, const tb_gui_text_block *block)
@@ -81,7 +115,7 @@ void tb_gui_paint_text(tb_gui_paint *paint, const tb_gui_text_block *block, tb_c
         return;
     }
     const float scale = gui->view.scale;
-    const tb_vec2 size = tb_ui_measure_text(&run, scale, block->text);
+    const tb_vec2 size = tb_gui_measure_run(gui, &run, block->text);
     /* Text wider than its rectangle starts at its left edge, where it is
      * read from, and is cut off at the right. */
     const float across =
@@ -102,8 +136,9 @@ void tb_gui_paint_text(tb_gui_paint *paint, const tb_gui_text_block *block, tb_c
         /* Capitals are centered: they are what the eye lines up. */
         top = rect.y + rect.height * 0.5f + measures.cap_height * 0.5f - measures.ascent;
     }
-    tb_ui_paint_text(&gui->paint, paint->layer, tb_ui_rect_intersect(paint->clip, rect), &run,
-                     block->text, (tb_vec2){left, top}, color, tb_gui_id_of(paint->widget));
+    tb_ui_paint_text_sized(&gui->paint, paint->layer, tb_ui_rect_intersect(paint->clip, rect), &run,
+                           block->text, (tb_vec2){left, top}, size, color,
+                           tb_gui_id_of(paint->widget));
 }
 
 /* ---------------------------------------------------------------------------

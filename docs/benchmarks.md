@@ -110,6 +110,25 @@ Two things follow:
 - **The machine needs as many free cores as the case has threads.** With
   fewer, the number measures the system's scheduler.
 
+## The GUI's frames
+
+`tb_bench gui` times one update of the retained GUI, `tb_gui_update()`,
+over the scenes of [its budgets](gui.md#performance): two heads-up
+displays, an editor's window in use and resized, a thousand buttons and
+labels in view, ten thousand widgets behind a scroll frame, a list of a
+hundred thousand items, and widgets changed, made and destroyed every
+frame. After the harness's lines it runs each scene for 600 frames more
+and prints their times in percentiles, with what a frame builds and
+allocates, since a mean hides the frame that stalls:
+
+```
+gui	a complex HUD	update	14021.67
+gui	a complex HUD	frames	p50 14.4 us	p99 22.4 us	max 25.9 us	71 widgets	146 commands	0.00 allocations a frame
+```
+
+The times of a frame are the GUI's own (`tb_gui_stats::update_nanoseconds`),
+so a game reads the same numbers from its own GUI while it runs.
+
 ## What is not tested
 
 No test depends on a timing: neither a developer's machine in the middle of a
@@ -118,8 +137,9 @@ which fails when a benchmark crashes or stops working, on every platform.
 
 ## Adding a benchmark
 
-The benchmarks of a module are in `benchmarks/core/<module>_bench.c`, or in
-`benchmarks/platform/` for a platform interface, behind
+The benchmarks of a module are in `benchmarks/core/<module>_bench.c`, in
+`benchmarks/platform/` for a platform interface, or in a directory of the
+module's own (`benchmarks/gui/`), behind
 one function that `benchmarks/harness/tb_bench.c` calls. A case is a function
 that performs a known number of operations:
 

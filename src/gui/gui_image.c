@@ -242,7 +242,7 @@ bool tb_image_widget_set_image(tb_widget widget, const tb_image *image)
         return false;
     }
     data->image = image;
-    tb_gui_mark_layout(widget.gui);
+    tb_gui_mark_widget_layout(widget.gui, widget.index);
     return true;
 }
 

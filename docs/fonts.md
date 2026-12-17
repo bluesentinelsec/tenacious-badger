@@ -19,6 +19,11 @@ memory, and borrows them: they must outlive the font, which
 rely on, so a font that opens answers every query; only a glyph's outline
 is checked when it is read, so that one damaged glyph spoils only itself.
 
+`tb_font_serial` is a number that names an open font and no other the
+process ever opens. A font's address is given to the next font once it is
+closed, so a cache of what was measured or drawn in a font is keyed by its
+serial number, as the [GUI's](gui.md#performance) measures of text are.
+
 ```c
 tb_font *font = NULL;
 tb_font_error error = {0};

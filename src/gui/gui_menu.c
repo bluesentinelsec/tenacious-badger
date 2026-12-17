@@ -654,7 +654,7 @@ size_t tb_menu_add(tb_widget menu, const tb_menu_item_desc *item)
     tb_gui_string_set(&added->accelerator,
                       tb_text_from_cstr(item->accelerator != NULL ? item->accelerator : ""));
     data->count++;
-    tb_gui_mark_layout(menu.gui);
+    tb_gui_mark_widget_layout(menu.gui, menu.index);
     return data->count - 1;
 }
 
@@ -996,7 +996,7 @@ size_t tb_menubar_add(tb_widget menubar, const char *label, tb_widget menu)
     *entry = (tb_gui_menubar_entry){.menu = menu};
     tb_gui_menu_label_set(&entry->label, label);
     bar->count++;
-    tb_gui_mark_layout(menubar.gui);
+    tb_gui_mark_widget_layout(menubar.gui, menubar.index);
     return bar->count - 1;
 }
 

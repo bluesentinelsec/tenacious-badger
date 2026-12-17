@@ -121,6 +121,13 @@ static tb_gui_event tb_gui_event_of(const tb_gui *gui, tb_gui_event_kind kind, t
 /* Drop the bindings removed while events were given. */
 static void tb_gui_compact_bindings(tb_gui *gui)
 {
+    /* Asked after every event given: it looks at the widgets only when a
+     * binding was removed, not once for each event. */
+    if (!gui->bindings_cleared)
+    {
+        return;
+    }
+    gui->bindings_cleared = false;
     for (size_t index = 0; index < gui->node_count; index++)
     {
         tb_gui_node *const node = &gui->nodes[index];
@@ -318,6 +325,7 @@ size_t tb_unbind(tb_widget widget, tb_gui_event_kind kind, tb_gui_callback *call
     if (removed > 0)
     {
         node->bindings_cleared = true;
+        widget.gui->bindings_cleared = true;
         if (widget.gui->dispatch_depth == 0)
         {
             tb_gui_compact_bindings(widget.gui);

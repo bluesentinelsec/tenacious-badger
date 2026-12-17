@@ -14,6 +14,8 @@
 
 /* Less than this of space is none: what float sums leave over. */
 #define TB_GUI_EPSILON 1e-4f
+/* Less than this many pixels apart, two places are one. */
+#define TB_GUI_PIXEL_SLACK 0.01f
 
 /* ---------------------------------------------------------------------------
  * The view.
@@ -295,7 +297,13 @@ tb_vec2 tb_gui_measure(tb_gui *gui, uint32_t index)
     const tb_widget widget = tb_gui_handle(gui, index);
     tb_vec2 content = {0};
     tb_gui_edges insets = {0};
+    const tb_gui_node *const kept = tb_gui_node_at(gui, index);
 
+    /* Nothing in it changed since it was measured: it wants what it did. */
+    if (!kept->layout_dirty && kept->measured_epoch == gui->layout_epoch)
+    {
+        return kept->natural;
+    }
     for (uint32_t child = tb_gui_node_at(gui, index)->first_child; child != TB_GUI_NO_NODE;
          child = tb_gui_node_at(gui, child)->next)
     {
@@ -321,6 +329,8 @@ tb_vec2 tb_gui_measure(tb_gui *gui, uint32_t index)
     const tb_vec2 wanted = kind->viewport != NULL ? content : tb_vec2_max(content, grid);
     node->natural =
         (tb_vec2){wanted.x + insets.left + insets.right, wanted.y + insets.top + insets.bottom};
+    node->measured_epoch = gui->layout_epoch;
+    node->axes_natural = true;
     return node->natural;
 }
 
@@ -460,6 +470,95 @@ static tb_vec2 tb_gui_keep_scroll(tb_vec2 scroll, tb_gui_viewport viewport)
     return (tb_vec2){fminf(fmaxf(scroll.x, 0.0f), most_x), fminf(fmaxf(scroll.y, 0.0f), most_y)};
 }
 
+void tb_gui_hide(tb_gui *gui, uint32_t index)
+{
+    tb_gui_node_at(gui, index)->shown = false;
+    for (uint32_t child = tb_gui_node_at(gui, index)->first_child; child != TB_GUI_NO_NODE;
+         child = tb_gui_node_at(gui, child)->next)
+    {
+        if (tb_gui_node_at(gui, child)->shown)
+        {
+            tb_gui_hide(gui, child);
+        }
+    }
+}
+
+/* Whether two lengths are as many of the display's pixels. Lengths are the
+ * differences of edges put on pixels, which the units they are kept in
+ * hold to a hair, so the same length comes out a hair apart at two places. */
+static bool tb_gui_same_length(const tb_gui *gui, float a, float b)
+{
+    return fabsf(a - b) * gui->view.scale < TB_GUI_PIXEL_SLACK;
+}
+
+/* Whether a distance is a whole number of the display's pixels, so that
+ * what is moved by it lands on the pixels it would be arranged on. */
+static bool tb_gui_whole_pixels(const tb_gui *gui, float distance)
+{
+    const float pixels = distance * gui->view.scale;
+
+    return fabsf(pixels - floorf(pixels + 0.5f)) < TB_GUI_PIXEL_SLACK;
+}
+
+/* Move a widget that is laid out, and every widget in it, without
+ * arranging them again: scrolling moves thousands of widgets and changes
+ * none. A kind that places its own parts is told its new rectangle, and
+ * one that scrolls is arranged in full, since its view is its own to say. */
+static void tb_gui_move(tb_gui *gui, uint32_t index, tb_vec2 by)
+{
+    tb_gui_node *node = tb_gui_node_at(gui, index);
+    /* Put back on whole pixels, where they were and where they land, so
+     * that what the sums lose never adds up over many moves. */
+    const float scale = gui->view.scale;
+    const tb_canvas_rect moved = {tb_ui_snap(scale, node->rect.x + by.x),
+                                  tb_ui_snap(scale, node->rect.y + by.y), node->rect.width,
+                                  node->rect.height};
+
+    if (node->kind->viewport != NULL)
+    {
+        node->layout_dirty = true;
+        tb_gui_arrange(gui, index, moved);
+        return;
+    }
+    node->rect = moved;
+    node->clip = moved;
+    for (int axis = 0; axis < 2; axis++)
+    {
+        tb_gui_axis *const tracks = &node->axes[axis];
+        const float along = axis == TB_GUI_COLUMNS ? by.x : by.y;
+
+        for (size_t edge = 0; tracks->edges != NULL && edge <= tracks->count; edge++)
+        {
+            tracks->edges[edge] = tb_ui_snap(scale, tracks->edges[edge] + along);
+        }
+    }
+    if (node->kind->arrange != NULL)
+    {
+        node->kind->arrange(tb_gui_handle(gui, index), node->data, moved);
+    }
+    for (uint32_t child = tb_gui_node_at(gui, index)->first_child; child != TB_GUI_NO_NODE;
+         child = tb_gui_node_at(gui, child)->next)
+    {
+        const tb_gui_node *const inside = tb_gui_node_at(gui, child);
+        if (inside->shown && !inside->popup)
+        {
+            tb_gui_move(gui, child, by);
+        }
+    }
+}
+
+/* Whether a child that is given a rectangle can be moved to it instead of
+ * arranged: it is laid out, nothing in it changed, and the rectangle is
+ * the one it has, a whole number of pixels away. */
+static bool tb_gui_moves_to(const tb_gui *gui, const tb_gui_node *node, tb_canvas_rect rect)
+{
+    return node->shown && !node->layout_dirty && node->arranged_epoch == gui->layout_epoch &&
+           tb_gui_same_length(gui, rect.width, node->rect.width) &&
+           tb_gui_same_length(gui, rect.height, node->rect.height) &&
+           tb_gui_whole_pixels(gui, rect.x - node->rect.x) &&
+           tb_gui_whole_pixels(gui, rect.y - node->rect.y);
+}
+
 void tb_gui_arrange(tb_gui *gui, uint32_t index, tb_canvas_rect rect)
 {
     const tb_widget widget = tb_gui_handle(gui, index);
@@ -467,7 +566,20 @@ void tb_gui_arrange(tb_gui *gui, uint32_t index, tb_canvas_rect rect)
     const tb_widget_class *const kind = node->kind;
     tb_gui_edges insets = {0};
 
-    if (rect.width != node->rect.width || rect.height != node->rect.height)
+    /* Placed where it was, with nothing in it changed: every widget in it
+     * is where it was too. */
+    if (node->shown && !node->layout_dirty && node->arranged_epoch == gui->layout_epoch &&
+        rect.x == node->rect.x && rect.y == node->rect.y && rect.width == node->rect.width &&
+        rect.height == node->rect.height)
+    {
+        return;
+    }
+    /* Cleared before its kind is asked anything, so that a kind that marks
+     * its widget while it is arranged is laid out once more. */
+    node->layout_dirty = false;
+    node->arranged_epoch = gui->layout_epoch;
+    if (!tb_gui_same_length(gui, rect.width, node->rect.width) ||
+        !tb_gui_same_length(gui, rect.height, node->rect.height))
     {
         tb_gui_note_resize(gui, index);
     }
@@ -493,10 +605,20 @@ void tb_gui_arrange(tb_gui *gui, uint32_t index, tb_canvas_rect rect)
     node->clip = kind->viewport != NULL ? viewport.clip : rect;
     node->content = viewport.content;
     node->scroll = tb_gui_keep_scroll(node->scroll, viewport);
+    if (!node->axes_natural)
+    {
+        /* Its tracks still hold the sizes the last arrangement gave them:
+         * it was not measured again, having not changed. They are sized
+         * from its children once more, which keep what they want. */
+        (void)tb_gui_measure_axis(gui, index, TB_GUI_COLUMNS);
+        (void)tb_gui_measure_axis(gui, index, TB_GUI_ROWS);
+        node = tb_gui_node_at(gui, index);
+    }
     tb_gui_arrange_axis(gui, &node->axes[TB_GUI_COLUMNS], node->grid_anchor, TB_GUI_COLUMNS,
                         viewport.clip.x - node->scroll.x, viewport.content.x);
     tb_gui_arrange_axis(gui, &node->axes[TB_GUI_ROWS], node->grid_anchor, TB_GUI_ROWS,
                         viewport.clip.y - node->scroll.y, viewport.content.y);
+    node->axes_natural = false;
     for (uint32_t child = node->first_child; child != TB_GUI_NO_NODE;
          child = tb_gui_node_at(gui, child)->next)
     {
@@ -508,12 +630,28 @@ void tb_gui_arrange(tb_gui *gui, uint32_t index, tb_canvas_rect rect)
         float height = 0.0f;
         if (!tb_gui_in_grid(placed))
         {
+            /* Out of the grid, it is not placed, nor is anything in it. A
+             * popup is placed after the tree (tb_gui_layout_popups()). */
+            if (placed->shown && !placed->popup)
+            {
+                tb_gui_hide(gui, child);
+            }
             continue;
         }
         tb_gui_place_span(placed, &owner->axes[TB_GUI_COLUMNS], TB_GUI_COLUMNS, &x, &width);
         tb_gui_place_span(placed, &owner->axes[TB_GUI_ROWS], TB_GUI_ROWS, &y, &height);
-        tb_gui_arrange(gui, child,
-                       tb_ui_snap_rect(gui->view.scale, (tb_canvas_rect){x, y, width, height}));
+        const tb_canvas_rect place =
+            tb_ui_snap_rect(gui->view.scale, (tb_canvas_rect){x, y, width, height});
+        if (tb_gui_moves_to(gui, placed, place))
+        {
+            if (place.x != placed->rect.x || place.y != placed->rect.y)
+            {
+                tb_gui_move(gui, child,
+                            (tb_vec2){place.x - placed->rect.x, place.y - placed->rect.y});
+            }
+            continue;
+        }
+        tb_gui_arrange(gui, child, place);
     }
 }
 
@@ -526,10 +664,17 @@ void tb_gui_layout(tb_gui *gui)
     }
     gui->layout_dirty = false;
     gui->layouts++;
-    for (size_t index = 0; index < gui->node_count; index++)
+    if (gui->laid_out_epoch != gui->layout_epoch)
     {
-        gui->nodes[index].shown = false;
+        /* Every widget is laid out again, and those the tree no longer
+         * reaches are left unplaced. Otherwise only what changed is, and a
+         * widget is unplaced as its parent finds it out of its grid. */
+        for (size_t index = 0; index < gui->node_count; index++)
+        {
+            gui->nodes[index].shown = false;
+        }
     }
+    gui->laid_out_epoch = gui->layout_epoch;
     (void)tb_gui_measure(gui, 0);
     tb_gui_arrange(gui, 0, (tb_canvas_rect){0.0f, 0.0f, gui->view.size.x, gui->view.size.y});
     tb_gui_layout_popups(gui);
@@ -564,7 +709,7 @@ bool tb_grid(tb_widget widget, const tb_grid_options *options)
     }
     node->grid = chosen;
     node->gridded = true;
-    tb_gui_mark_layout(widget.gui);
+    tb_gui_mark_widget_layout(widget.gui, widget.index);
     return true;
 }
 
@@ -578,7 +723,7 @@ void tb_grid_forget(tb_widget widget)
     }
     node->gridded = false;
     node->grid = (tb_grid_options){0};
-    tb_gui_mark_layout(widget.gui);
+    tb_gui_mark_widget_layout(widget.gui, widget.index);
 }
 
 bool tb_grid_info(tb_widget widget, tb_grid_options *options)
@@ -626,7 +771,7 @@ static bool tb_gui_configure(tb_widget container, int axis_index, size_t index,
         config->uniform = tb_malloc(length + 1);
         memcpy(config->uniform, track->uniform, length + 1);
     }
-    tb_gui_mark_layout(container.gui);
+    tb_gui_mark_widget_layout(container.gui, container.index);
     return true;
 }
 

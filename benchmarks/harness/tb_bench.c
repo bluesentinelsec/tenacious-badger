@@ -74,6 +74,7 @@ static const tb_bench_module tb_bench_modules[] = {
     {"package", tb_bench_package},
     {"vfs", tb_bench_vfs},
     {"png", tb_bench_png},
+    {"gui", tb_bench_gui},
 };
 
 #define TB_BENCH_MODULE_COUNT (sizeof(tb_bench_modules) / sizeof(tb_bench_modules[0]))

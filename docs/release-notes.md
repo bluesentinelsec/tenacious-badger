@@ -683,3 +683,16 @@ shared library beside the executable, built either way by
 `badger_add_module()` and fetched at configure time by
 `badger_fetch_module()`. See [applications](applications.md) and
 [modules](modules.md).
+
+The retained GUI keeps its layout: a widget is measured and placed when it
+changed, scrolling moves widgets instead of arranging them, and text is
+measured once. An update of an editor's window fell from 0.19 ms to
+0.04 ms, a complex HUD's from 0.07 ms to 0.014 ms, and a scroll frame of
+ten thousand widgets scrolled every frame from 6.9 ms to 0.9 ms.
+`tb_gui_stats` reports an update's time and allocations, `tb_bench gui`
+times the scenes of the GUI's budgets, and `tb_widget_request_layout()` is
+how a kind of a game's own asks to be laid out again. Edges are put on
+pixels with halves going up, so a widget keeps its size as it scrolls past
+its frame's top at a scale of 1.5. `tb_memory_allocations_made()` counts
+the allocations ever made, and `tb_font_serial()` names an open font. See
+[performance](gui.md#performance).

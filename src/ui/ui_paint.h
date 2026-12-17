@@ -90,6 +90,11 @@ void tb_ui_font_measures_of(const tb_font *font, float size, float scale,
 void tb_ui_paint_text(tb_ui_paint *paint, int32_t layer, tb_canvas_rect clip,
                       const tb_ui_text_run *run, tb_text text, tb_vec2 position, tb_vec4 color,
                       tb_ui_id id);
+/* The same, for a caller that has measured the text already
+ * (tb_ui_measure_text() at the paint's scale): `size` is what it measured. */
+void tb_ui_paint_text_sized(tb_ui_paint *paint, int32_t layer, tb_canvas_rect clip,
+                            const tb_ui_text_run *run, tb_text text, tb_vec2 position, tb_vec2 size,
+                            tb_vec4 color, tb_ui_id id);
 
 /* Draw commands on a renderer's canvas in a view: at its scale, the units'
  * (0, 0) at its origin, into its target, each command clipped within its

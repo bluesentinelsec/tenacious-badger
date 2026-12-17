@@ -126,7 +126,7 @@ static void tb_gui_listbox_changed(tb_widget widget, tb_gui_listbox *listbox)
         listbox->active = listbox->count > 0 ? listbox->count - 1 : 0;
     }
     listbox->hot_row = SIZE_MAX;
-    tb_gui_mark_layout(widget.gui);
+    tb_gui_mark_widget_layout(widget.gui, widget.index);
 }
 
 static void tb_gui_listbox_insert_text(tb_gui_listbox *listbox, size_t index, tb_text text)

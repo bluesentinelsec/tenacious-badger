@@ -74,6 +74,9 @@ typedef struct tb_memory_piece
 
 static tb_memory_piece tb_memory_live_blocks[TB_MEMORY_PIECE_COUNT] = {0};
 
+/* The allocations ever made, counted in pieces as the live blocks are. */
+static tb_memory_piece tb_memory_made_blocks[TB_MEMORY_PIECE_COUNT] = {0};
+
 /* Threads that have allocated or freed so far. */
 static tb_platform_atomic_size tb_memory_thread_count = {0};
 
@@ -91,6 +94,15 @@ static tb_platform_atomic_size *tb_memory_piece_of_thread(void)
         tb_memory_thread_number = tb_platform_atomic_size_add(&tb_memory_thread_count, 1);
     }
     return &tb_memory_live_blocks[(tb_memory_thread_number - 1) % TB_MEMORY_PIECE_COUNT].count;
+}
+
+/* Count an allocation made by the calling thread, which has a number by
+ * now: every caller has just counted, or is about to count, a live block. */
+static void tb_memory_count_made(void)
+{
+    (void)tb_memory_piece_of_thread();
+    (void)tb_platform_atomic_size_add(
+        &tb_memory_made_blocks[(tb_memory_thread_number - 1) % TB_MEMORY_PIECE_COUNT].count, 1);
 }
 
 /* Installed failure handler; a NULL handler selects the default report. */
@@ -176,6 +188,17 @@ size_t tb_memory_allocation_count(void)
     return count;
 }
 
+size_t tb_memory_allocations_made(void)
+{
+    size_t count = {0};
+
+    for (size_t piece = 0; piece < TB_MEMORY_PIECE_COUNT; piece++)
+    {
+        count += tb_platform_atomic_size_load(&tb_memory_made_blocks[piece].count);
+    }
+    return count;
+}
+
 /* ---------------------------------------------------------------------------
  * Allocation for callers that can recover.
  * ------------------------------------------------------------------------- */
@@ -198,6 +221,7 @@ void *tb_try_malloc(size_t size)
     if (memory != NULL)
     {
         (void)tb_platform_atomic_size_add(tb_memory_piece_of_thread(), 1);
+        tb_memory_count_made();
     }
     return memory;
 }
@@ -217,6 +241,7 @@ void *tb_try_calloc(size_t count, size_t size)
     if (memory != NULL)
     {
         (void)tb_platform_atomic_size_add(tb_memory_piece_of_thread(), 1);
+        tb_memory_count_made();
     }
     return memory;
 }
@@ -227,8 +252,15 @@ void *tb_try_realloc(void *memory, size_t size)
     {
         return tb_try_malloc(size);
     }
-    /* A resize neither adds nor removes a block, whether or not it succeeds. */
-    return tb_memory_installed.realloc_function(memory, tb_memory_at_least_one(size));
+    /* A resize neither adds nor removes a block, whether or not it succeeds.
+     * It is an allocation made all the same: the block may have moved. */
+    void *const resized =
+        tb_memory_installed.realloc_function(memory, tb_memory_at_least_one(size));
+    if (resized != NULL)
+    {
+        tb_memory_count_made();
+    }
+    return resized;
 }
 
 void *tb_try_realloc_array(void *memory, size_t count, size_t size)

@@ -104,6 +104,18 @@ TB_API tb_font_result tb_font_open(const void *bytes, size_t length, const tb_al
 /** @brief Close a font and release its memory. @param font Optional; NULL does nothing. */
 TB_API void tb_font_close(tb_font *font);
 
+/**
+ * @brief A number that names an open font, and no other font the process
+ * ever opens: more than 0.
+ *
+ * A font's address is given to the next font once it is closed, so a cache
+ * of what was measured or drawn in a font keys it by this number instead.
+ *
+ * @param font Required.
+ * @par Threading Thread-safe.
+ */
+TB_API uint64_t tb_font_serial(const tb_font *font);
+
 /** @brief The measures of a whole font, in font units. */
 typedef struct tb_font_metrics
 {
