@@ -39,9 +39,10 @@
 #define DESIGNER_RIGHT_WIDTH 330.0f
 /* Bytes of text written for a label. */
 #define DESIGNER_TEXT_CAPACITY 160
-/* The panels beside the scene: what each side takes of the dock at first. */
-#define DESIGNER_LEFT_SHARE 0.18f
-#define DESIGNER_RIGHT_SHARE 0.25f
+/* The panels beside the scene at first: what the right side takes of the
+ * dock, and the left side of what that leaves the scene. */
+#define DESIGNER_RIGHT_SHARE 0.24f
+#define DESIGNER_LEFT_SHARE 0.23f
 /* The program and the workspace the dock's arrangement is kept under. */
 #define DESIGNER_PROGRAM "badger"
 #define DESIGNER_WORKSPACE "level_designer"
@@ -1338,6 +1339,7 @@ static void designer_build_dock(designer *scene, tb_widget root)
     const tb_dock_panel_desc places[DESIGNER_PANEL_COUNT] = {
         [DESIGNER_PANEL_SCENE] = {.see_through = true},
         [DESIGNER_PANEL_ACTORS] = {.closable = true,
+                                   .beside = "scene",
                                    .side = TB_DOCK_LEFT,
                                    .share = DESIGNER_LEFT_SHARE},
         [DESIGNER_PANEL_OUTLINER] = {.closable = true, .beside = "actors"},
@@ -1346,6 +1348,10 @@ static void designer_build_dock(designer *scene, tb_widget root)
                                       .share = DESIGNER_RIGHT_SHARE},
         [DESIGNER_PANEL_TERRAIN] = {.closable = true, .beside = "inspector"},
         [DESIGNER_PANEL_WIDGETS] = {.closable = true, .beside = "inspector"}};
+    /* The right side before the left, which takes its share of the scene. */
+    static const designer_panel order[DESIGNER_PANEL_COUNT] = {
+        DESIGNER_PANEL_SCENE,   DESIGNER_PANEL_INSPECTOR, DESIGNER_PANEL_TERRAIN,
+        DESIGNER_PANEL_WIDGETS, DESIGNER_PANEL_ACTORS,    DESIGNER_PANEL_OUTLINER};
 
     scene->dock = dock;
     (void)tb_grid(dock, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_NSEW});
@@ -1357,8 +1363,9 @@ static void designer_build_dock(designer *scene, tb_widget root)
     panels[DESIGNER_PANEL_INSPECTOR] = designer_build_inspector(scene, dock);
     panels[DESIGNER_PANEL_TERRAIN] = designer_build_terrain(scene, dock);
     panels[DESIGNER_PANEL_WIDGETS] = designer_build_gallery(scene, dock);
-    for (size_t panel = 0; panel < DESIGNER_PANEL_COUNT; panel++)
+    for (size_t index = 0; index < DESIGNER_PANEL_COUNT; index++)
     {
+        const designer_panel panel = order[index];
         tb_dock_panel_desc desc = places[panel];
         desc.id = designer_panel_ids[panel];
         desc.title = designer_panel_titles[panel];
