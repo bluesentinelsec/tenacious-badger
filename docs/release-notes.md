@@ -659,7 +659,7 @@ a light and a dark appearance, switched while a program runs with
 `tb_gui_set_look()` and `tb_gui_set_appearance()`. `badger` is the engine's
 own, `solarized` is Solarized Light and Dark, and `classic` is the earlier
 flat look; the settings `interface.look` and `interface.appearance` hold a
-player's choice. New kinds make an application's windows: `separator`,
+player's choice, and an interface is dark where none was made. New kinds make an application's windows: `separator`,
 `labelframe`, `switch`, `segmented`, tool bars and status bars, and
 `surface`, a rectangle of the GUI the renderer draws the 3D scene in
 (`tb_renderer_set_camera_rect()`, `tb_camera_ray()`). Widgets drag and

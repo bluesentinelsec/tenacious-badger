@@ -210,7 +210,7 @@ typedef struct tb_engine_settings
         /** `interface.look`: the look the interface is drawn by, by name
          * (badger/gui.h). */
         tb_setting *look;
-        tb_setting *appearance; /**< `interface.appearance`: light or dark. */
+        tb_setting *appearance; /**< `interface.appearance`: light, or dark (the default). */
     } user_interface;
     /** Family `accessibility`. */
     struct

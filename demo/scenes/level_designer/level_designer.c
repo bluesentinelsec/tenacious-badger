@@ -1564,7 +1564,7 @@ static void designer_make_variables(designer *scene)
     scene->strength = tb_var_float(gui, 3.0);
     scene->show_grid = tb_var_bool(gui, true);
     scene->look = tb_var_string(gui, TB_GUI_DEFAULT_LOOK);
-    scene->appearance = tb_var_string(gui, "light");
+    scene->appearance = tb_var_string(gui, "dark");
     scene->name = tb_var_string(gui, "");
     scene->position_x = tb_var_float(gui, 0.0);
     scene->position_z = tb_var_float(gui, 0.0);

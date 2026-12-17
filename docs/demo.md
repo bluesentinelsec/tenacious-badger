@@ -563,7 +563,7 @@ as a tool does.
 - **The look** is chosen in the tool bar: a combo box of the registered
   looks and a switch for the dark appearance, both bound to the engine's
   settings `interface.look` and `interface.appearance`, so that
-  `--set interface.appearance=dark` starts it dark.
+  `--set interface.appearance=light` starts it light. It is dark by default.
 - **The Widgets tab** is a gallery of every kind the tool itself has no
   use for, so that all of them are seen in each look.
 

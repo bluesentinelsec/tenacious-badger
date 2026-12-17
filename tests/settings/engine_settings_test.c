@@ -87,6 +87,23 @@ TB_TEST(settings_engine, developer_builds_start_in_a_window_and_quit_without_ask
     tb_settings_destroy(developer);
 }
 
+/* With no preference given, an interface is drawn dark, in the engine's own
+ * look (decision 0034). */
+TB_TEST(settings_engine, an_interface_is_dark_in_the_engines_look_by_default)
+{
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+
+    tb_engine_settings_add(settings, &(tb_engine_settings_options){0}, &engine);
+    const size_t appearance = tb_setting_choice(engine.user_interface.appearance);
+    TB_TEST_EXPECT_STRING(tb_setting_choice_name(engine.user_interface.appearance, appearance), ==,
+                          "dark");
+    char look[32] = {0};
+    (void)tb_setting_text(engine.user_interface.look, look, sizeof(look));
+    TB_TEST_EXPECT_STRING(look, ==, "badger");
+    tb_settings_destroy(settings);
+}
+
 /* Each setting's default, written as a file writes it, reads back as the
  * same value. */
 TB_TEST(settings_engine, every_default_writes_and_reads_back)

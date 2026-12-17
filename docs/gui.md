@@ -911,12 +911,14 @@ by `tb_theme_fill_tool()` and then what differs.
 `tb_gui_register_look()` adds it.
 
 **The settings.** `interface.look` and `interface.appearance` hold a
-player's choice ([settings](settings.md#interface)). A switch and a combo
+player's choice ([settings](settings.md#interface)); with no choice made,
+an interface is dark (decision
+[0034](decisions/0034-dark-by-default.md)). A switch and a combo
 box bound to them by variables change them with no code between, and the
 program draws by them each frame, as the `level_designer` demo does:
 
 ```c
-tb_var appearance = tb_var_string(gui, "light");
+tb_var appearance = tb_var_string(gui, "dark");
 tb_var_bind_setting(appearance, engine->user_interface.appearance);
 tb_switch(bar, &(tb_switch_desc){.text = "Dark", .variable = appearance,
                                  .on_value = "dark", .off_value = "light"});
