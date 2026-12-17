@@ -244,6 +244,9 @@ struct tb_renderer
     uint32_t slot;
     bool in_frame;
     tb_camera camera;
+    /* Where in the viewport the camera's picture is placed, in units; of no
+     * size for the whole viewport (tb_renderer_set_camera_rect()). */
+    float camera_rect[4];
     tb_vec4 clear;
     tb_renderer_draw *draws;
     size_t draw_count;
@@ -504,6 +507,10 @@ void tb_renderer_update_viewport(tb_renderer *renderer);
  * projects the scene (the scene itself, the sky, labels, temporal
  * anti-aliasing) projects through this one, so that none disagrees. */
 tb_mat4 tb_renderer_projection(const tb_renderer *renderer);
+
+/* The aspect of the rectangle the camera's picture is placed in, in pixels;
+ * 0 when it is the whole viewport. */
+float tb_renderer_camera_aspect(const tb_renderer *renderer);
 
 /* Draw only into the scene's rectangle of its output, in a pass that draws
  * the 3D scene into it. */

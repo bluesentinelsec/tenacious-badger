@@ -631,6 +631,11 @@ bool tb_gui_field_event(tb_widget widget, tb_gui_field *field, const tb_gui_even
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_POPUP_CLOSE:
     case TB_GUI_EVENT_BACK:
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION:
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DROP:
+    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }

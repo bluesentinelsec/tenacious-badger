@@ -14,6 +14,13 @@
 #define TB_THEME_MENU_MARK_EDGES 2.0f
 /* A tooltip's padding across, in parts of a field's. */
 #define TB_THEME_TOOLTIP_ACROSS 0.75f
+/* A heading's and a caption's sizes, in ems of the palette's size. */
+#define TB_THEME_HEADING_EMS 1.6f
+#define TB_THEME_CAPTION_EMS 0.82f
+/* How much darker the accent is held down than at rest. */
+#define TB_THEME_ACCENT_PRESSED 0.85f
+/* A window is light when its ground is brighter than this. */
+#define TB_THEME_LIGHT_GROUND 0.5f
 
 /* Each value is set by the engine's own names, which never fail. */
 static void tb_theme_color(tb_theme *theme, const char *style_class, const char *name,
@@ -239,6 +246,7 @@ static void tb_theme_fill_containers(tb_theme *theme, const tb_ui_theme *palette
                    colors[TB_UI_COLOR_ACCENT]);
     tb_theme_number(theme, "Notebook", "tab_line_width", 0, 2.0f * border);
     tb_theme_edges(theme, "Notebook", "tab_padding", tb_theme_padding(palette->frame_padding));
+    tb_theme_number(theme, "Notebook", "tab_border_width", 0, border);
 
     tb_theme_number(theme, "Panedwindow", "sash_width", 0, palette->item_spacing.x);
     tb_theme_color(theme, "Panedwindow", "sash_color", 0, colors[TB_UI_COLOR_SEPARATOR]);
@@ -275,6 +283,129 @@ static void tb_theme_fill_overlays(tb_theme *theme, const tb_ui_theme *palette)
                                   padding.x * TB_THEME_TOOLTIP_ACROSS, padding.y});
 }
 
+static void tb_theme_font_sized(tb_theme *theme, const char *style_class, tb_font_role role,
+                                float size)
+{
+    const bool set = tb_theme_set_font(
+        theme, style_class, "font", 0,
+        (tb_font_spec){.role = role, .weight = TB_FONT_WEIGHT_REGULAR, .size = size});
+    TB_ASSERT(set);
+    (void)set;
+}
+
+/* Whether a palette is of dark text on light grounds. */
+static bool tb_theme_palette_light(const tb_ui_theme *palette)
+{
+    const tb_vec4 ground = palette->colors[TB_UI_COLOR_WINDOW];
+
+    return (ground.x + ground.y + ground.z) / 3.0f > TB_THEME_LIGHT_GROUND;
+}
+
+/* The kinds an application's windows are made of, and the variations of
+ * frames, buttons and labels that applications ask for by class. */
+static void tb_theme_fill_application(tb_theme *theme, const tb_ui_theme *palette)
+{
+    const tb_vec4 *const colors = palette->colors;
+    const tb_vec4 white = {1.0f, 1.0f, 1.0f, 1.0f};
+    const tb_vec4 clear = {0.0f, 0.0f, 0.0f, 0.0f};
+    const tb_vec4 accent = colors[TB_UI_COLOR_ACCENT];
+    const tb_vec4 accent_held = {accent.x * TB_THEME_ACCENT_PRESSED,
+                                 accent.y * TB_THEME_ACCENT_PRESSED,
+                                 accent.z * TB_THEME_ACCENT_PRESSED, accent.w};
+    const tb_vec2 padding = palette->frame_padding;
+    const float border = palette->border;
+    const uint32_t held = TB_WIDGET_HOVERED | TB_WIDGET_PRESSED;
+    const uint32_t chosen_off = TB_WIDGET_SELECTED | TB_WIDGET_DISABLED;
+
+    tb_theme_color(theme, "Separator", "background", 0, colors[TB_UI_COLOR_SEPARATOR]);
+    tb_theme_number(theme, "Separator", "thickness", 0, border);
+
+    tb_theme_box(theme, palette, "Labelframe", clear, palette->frame_rounding);
+    tb_theme_color(theme, "Labelframe", "border_color", 0, colors[TB_UI_COLOR_SEPARATOR]);
+    tb_theme_edges(theme, "Labelframe", "padding", tb_theme_padding(palette->window_padding));
+    tb_theme_color(theme, "Labelframe", "label_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
+    tb_theme_number(theme, "Labelframe", "label_gap", 0, palette->item_spacing.y * 0.5f);
+    tb_theme_number(theme, "Labelframe", "label_inset", 0, 2.0f * border);
+
+    /* A switch's track is a button's color off and the accent on; its knob
+     * is the mark. */
+    tb_theme_box(theme, palette, "Switch", colors[TB_UI_COLOR_BUTTON], 0.0f);
+    tb_theme_color(theme, "Switch", "background", TB_WIDGET_SELECTED, accent);
+    tb_theme_color(theme, "Switch", "border_color", TB_WIDGET_SELECTED, accent);
+    tb_theme_color(theme, "Switch", "background", chosen_off, colors[TB_UI_COLOR_FRAME_ACTIVE]);
+    tb_theme_color(theme, "Switch", "border_color", chosen_off, colors[TB_UI_COLOR_BORDER]);
+    tb_theme_focus_ring(theme, palette, "Switch", TB_WIDGET_FOCUS_VISIBLE);
+    tb_theme_color(theme, "Switch", "mark_color", 0,
+                   tb_theme_palette_light(palette) ? white : colors[TB_UI_COLOR_TEXT]);
+    tb_theme_color(theme, "Switch", "mark_color", TB_WIDGET_DISABLED, colors[TB_UI_COLOR_TEXT_DIM]);
+    tb_theme_number(theme, "Switch", "spacing", 0, padding.x);
+
+    tb_theme_box(theme, palette, "Segmented", colors[TB_UI_COLOR_FRAME],
+                 palette->frame_rounding + 2.0f * border);
+    tb_theme_number(theme, "Segmented", "border_width", 0, 0.0f);
+    tb_theme_edges(theme, "Segmented", "padding",
+                   (tb_gui_edges){padding.x * 1.25f, padding.y, padding.x * 1.25f, padding.y});
+    tb_theme_focus_ring(theme, palette, "Segmented", TB_WIDGET_FOCUS_VISIBLE);
+    tb_theme_color(theme, "Segmented", "selected_background", 0, colors[TB_UI_COLOR_BUTTON]);
+    tb_theme_color(theme, "Segmented", "selected_background", TB_WIDGET_DISABLED,
+                   colors[TB_UI_COLOR_FRAME_ACTIVE]);
+    tb_theme_color(theme, "Segmented", "selected_text_color", 0, colors[TB_UI_COLOR_TEXT]);
+    tb_theme_color(theme, "Segmented", "hot_color", 0, colors[TB_UI_COLOR_TABLE_ROW_ALTERNATE]);
+    tb_theme_color(theme, "Segmented", "separator_color", 0, colors[TB_UI_COLOR_BORDER]);
+    tb_theme_number(theme, "Segmented", "inset", 0, 2.0f * border);
+
+    tb_theme_color(theme, "Surface", "border_color", 0, colors[TB_UI_COLOR_SEPARATOR]);
+    tb_theme_color(theme, "Surface", "border_color", TB_WIDGET_FOCUSED, accent);
+    tb_theme_number(theme, "Surface", "border_width", 0, border);
+
+    tb_theme_color(theme, "Toolbar.Frame", "background", 0, colors[TB_UI_COLOR_HEADER]);
+    tb_theme_edges(theme, "Toolbar.Frame", "padding",
+                   (tb_gui_edges){padding.x, padding.y, padding.x, padding.y});
+    tb_theme_color(theme, "Statusbar.Frame", "background", 0, colors[TB_UI_COLOR_HEADER]);
+    tb_theme_edges(theme, "Statusbar.Frame", "padding",
+                   (tb_gui_edges){padding.x, padding.y * 0.5f, padding.x, padding.y * 0.5f});
+    tb_theme_color(theme, "Sidebar.Frame", "background", 0, colors[TB_UI_COLOR_TITLE]);
+    tb_theme_box(theme, palette, "Card.Frame", colors[TB_UI_COLOR_FRAME], palette->window_rounding);
+    tb_theme_color(theme, "Card.Frame", "border_color", 0, colors[TB_UI_COLOR_SEPARATOR]);
+    tb_theme_edges(theme, "Card.Frame", "padding", tb_theme_padding(palette->window_padding));
+
+    /* The button a window wants pressed: filled with the accent. */
+    tb_theme_color(theme, "Accent.Button", "background", 0, accent);
+    tb_theme_color(theme, "Accent.Button", "background", TB_WIDGET_HOVERED,
+                   colors[TB_UI_COLOR_ACCENT_HOT]);
+    tb_theme_color(theme, "Accent.Button", "background", TB_WIDGET_PRESSED,
+                   colors[TB_UI_COLOR_ACCENT_HOT]);
+    tb_theme_color(theme, "Accent.Button", "background", held, accent_held);
+    tb_theme_color(theme, "Accent.Button", "background", TB_WIDGET_DISABLED,
+                   colors[TB_UI_COLOR_BUTTON]);
+    tb_theme_color(theme, "Accent.Button", "border_color", 0, accent);
+    tb_theme_color(theme, "Accent.Button", "border_color", TB_WIDGET_DISABLED,
+                   colors[TB_UI_COLOR_BORDER]);
+    tb_theme_color(theme, "Accent.Button", "text_color", 0, white);
+    tb_theme_color(theme, "Accent.Button", "text_color", TB_WIDGET_DISABLED,
+                   colors[TB_UI_COLOR_TEXT_DIM]);
+
+    /* A tool bar's button: flat until the mouse is over it. */
+    tb_theme_color(theme, "Tool.Button", "background", 0, clear);
+    tb_theme_color(theme, "Tool.Button", "background", TB_WIDGET_HOVERED,
+                   colors[TB_UI_COLOR_HEADER_HOT]);
+    tb_theme_color(theme, "Tool.Button", "background", TB_WIDGET_PRESSED,
+                   colors[TB_UI_COLOR_HEADER_HOT]);
+    tb_theme_color(theme, "Tool.Button", "background", held, colors[TB_UI_COLOR_BUTTON_ACTIVE]);
+    tb_theme_number(theme, "Tool.Button", "border_width", 0, 0.0f);
+    /* The tool in use, among a tool bar's. */
+    tb_theme_color(theme, "Active.Tool.Button", "background", 0, colors[TB_UI_COLOR_SELECTION]);
+    tb_theme_color(theme, "Active.Tool.Button", "background", TB_WIDGET_HOVERED,
+                   colors[TB_UI_COLOR_SELECTION]);
+
+    tb_theme_color(theme, "Secondary.Label", "text_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
+    tb_theme_font_sized(theme, "Heading.Label", TB_FONT_ROLE_HEADING,
+                        palette->font_size * TB_THEME_HEADING_EMS);
+    tb_theme_color(theme, "Caption.Label", "text_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
+    tb_theme_font_sized(theme, "Caption.Label", TB_FONT_ROLE_UI,
+                        palette->font_size * TB_THEME_CAPTION_EMS);
+}
+
 void tb_theme_fill_tool(tb_theme *theme, const tb_ui_theme *palette)
 {
     tb_theme_fill_root(theme, palette);
@@ -285,6 +416,7 @@ void tb_theme_fill_tool(tb_theme *theme, const tb_ui_theme *palette)
     tb_theme_fill_lists(theme, palette);
     tb_theme_fill_containers(theme, palette);
     tb_theme_fill_overlays(theme, palette);
+    tb_theme_fill_application(theme, palette);
 }
 
 tb_theme *tb_theme_create_tool(const tb_ui_theme *palette)

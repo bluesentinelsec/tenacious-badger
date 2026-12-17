@@ -289,13 +289,18 @@ static void tb_gui_combo_draw_list(tb_widget widget, const void *data, tb_gui_pa
                                      line.height};
         const tb_gui_text_block block = {.text = tb_gui_combo_value(box, index),
                                          .anchor = TB_GUI_ANCHOR_W};
+        /* In a list of round corners, a row's ground is round too, and
+         * drawn inside the list's edge. */
+        const float inset = style->radius * 0.5f;
+        const tb_canvas_rect ground = {line.x + inset, line.y,
+                                       fmaxf(line.width - 2.0f * inset, 0.0f), line.height};
         if (index == lit)
         {
-            tb_gui_paint_fill(paint, line, 0.0f, tb_style_color(style, TB_GUI_COMBO_LIST_HOT));
+            tb_gui_paint_fill(paint, ground, inset, tb_style_color(style, TB_GUI_COMBO_LIST_HOT));
         }
         else if (index == tb_gui_combo_current(box))
         {
-            tb_gui_paint_fill(paint, line, 0.0f,
+            tb_gui_paint_fill(paint, ground, inset,
                               tb_style_color(style, TB_GUI_COMBO_LIST_SELECTION));
         }
         tb_gui_paint_text(paint, &block, text, style->text_color);
@@ -568,6 +573,11 @@ static bool tb_gui_combo_event(tb_widget widget, void *data, const tb_gui_event 
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_POPUP_CLOSE:
     case TB_GUI_EVENT_BACK:
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION:
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DROP:
+    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }
@@ -646,6 +656,11 @@ static bool tb_gui_combo_list_event(tb_widget widget, void *data, const tb_gui_e
     case TB_GUI_EVENT_MOTION:
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_BACK:
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION:
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DROP:
+    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }

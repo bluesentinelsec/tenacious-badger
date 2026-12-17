@@ -207,6 +207,10 @@ typedef struct tb_engine_settings
         tb_setting *hud_opacity; /**< 0 hides the HUD. */
         tb_setting *crosshair;   /**< Show a crosshair. */
         tb_setting *performance_overlay; /**< off, frame_rate or detailed. */
+        /** `interface.look`: the look the interface is drawn by, by name
+         * (badger/gui.h). */
+        tb_setting *look;
+        tb_setting *appearance; /**< `interface.appearance`: light, or dark (the default). */
     } user_interface;
     /** Family `accessibility`. */
     struct

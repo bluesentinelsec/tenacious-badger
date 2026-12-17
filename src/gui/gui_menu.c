@@ -333,7 +333,13 @@ static void tb_gui_menu_draw_item(tb_widget widget, const tb_gui_menu *menu, tb_
     }
     if (index == menu->active && !item->disabled)
     {
-        tb_gui_paint_fill(paint, rect, 0.0f, tb_style_color(style, TB_GUI_MENU_SELECTION));
+        /* In a menu of round corners, the active item is round too, and
+         * drawn inside the menu's edge, so that it stays within them. */
+        const float inset = style->radius * 0.5f;
+        tb_gui_paint_fill(paint,
+                          (tb_canvas_rect){rect.x + inset, rect.y,
+                                           fmaxf(rect.width - 2.0f * inset, 0.0f), rect.height},
+                          inset, tb_style_color(style, TB_GUI_MENU_SELECTION));
     }
     tb_gui_menu_draw_mark(paint, item, rect, color, tb_style_number(style, TB_GUI_MENU_MARK_WIDTH));
     const tb_canvas_rect text = {rect.x + row, rect.y,
@@ -576,6 +582,11 @@ static bool tb_gui_menu_event(tb_widget widget, void *data, const tb_gui_event *
     case TB_GUI_EVENT_CHANGED:
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_BACK:
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION:
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DROP:
+    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }
@@ -921,6 +932,11 @@ static bool tb_gui_menubar_event(tb_widget widget, void *data, const tb_gui_even
     case TB_GUI_EVENT_CHANGED:
     case TB_GUI_EVENT_VALIDATE:
     case TB_GUI_EVENT_BACK:
+    case TB_GUI_EVENT_DRAG_ENTER:
+    case TB_GUI_EVENT_DRAG_MOTION:
+    case TB_GUI_EVENT_DRAG_LEAVE:
+    case TB_GUI_EVENT_DROP:
+    case TB_GUI_EVENT_DRAG_END:
     case TB_GUI_EVENT_COUNT:
         break;
     }

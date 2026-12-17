@@ -38,6 +38,28 @@ tb_gui_update(gui, delta_seconds);
 tb_gui_draw(gui, renderer); /* between tb_renderer_begin_frame() and tb_renderer_end_frame() */
 ```
 
+## Two layers
+
+The GUI is in two layers, as every API of the engine is
+([AGENTS.md](../AGENTS.md), principle 10; decision
+[0032](decisions/0032-the-gui.md)).
+
+**The primitive layer** assumes nothing of the program that uses it:
+widgets and their handles, kinds and their properties, the grid, events and
+bindings, variables, styles and themes, paint, layout files, and
+[drag and drop](#dragging-and-dropping) as `tb_widget_drag()`. A caller
+builds any interface from them, in its own loop, and nothing here chooses a
+look, a layout or a behavior for it.
+
+**The productivity layer** is built from those and does what a finished
+application is expected to do: [looks](#looks-and-appearances) with a light
+and a dark appearance, the ready-made kinds of an application's window
+(tool bars, status bars, labeled frames, switches, segmented controls),
+drag sources (`tb_drag_source()`), message dialogs, navigation by a
+player's `ui` actions, and variables bound to settings. Each of its
+opinions is an option, a style or a setting, and each can be done by hand
+with the primitives instead.
+
 ## Widgets and handles
 
 Widgets form a tree under the root, `tb_gui_root()`, a frame as large as the
@@ -744,6 +766,46 @@ fixed row or column between them. A paned window is as large as it
 measures (its `width` and `height`, or its panes' natural sizes summed), so
 the panes' requests never widen it.
 
+### Separators, labeled frames, switches, and segmented controls
+
+| Kind | Properties | What |
+| --- | --- | --- |
+| `separator` | `orient` | a line between groups of widgets, after `ttk.Separator`; it wants only its thickness, and is stuck to its cell's edges along its length |
+| `labelframe` | `text`, `padding` | Tk's `labelframe`: a box around a group of widgets in its grid, under a title |
+| `switch` | a check button's | a check button drawn as a track with a knob, on while its variable holds its on value |
+| `segmented` (*focus*) | `values`, `variable`, `current`, `command` | a few values side by side in one track, one of them chosen, as a row of radio buttons is: a press chooses a segment; with the focus, Left and Right the one before or after, Home and End the first and the last. A text variable holds the chosen segment's text, any other its index |
+
+`tb_toolbar()` and `tb_statusbar()` make frames with a ground, of the
+classes `Toolbar.Frame` and `Statusbar.Frame`, for the rows of buttons and
+labels along a window's top and bottom.
+
+### Surfaces
+
+A `surface` gives the renderer a rectangle of the GUI to draw the 3D scene
+in: a tool's viewport, or an application's 3D view.
+
+```c
+tb_widget view = tb_surface(panes, NULL);
+tb_bind(view, TB_GUI_EVENT_PRESS, on_press, tool);
+
+/* each frame, after tb_gui_update() */
+tb_surface_show(view, renderer);
+
+/* in on_press: what the mouse points at */
+const tb_ray ray = tb_camera_ray(&camera, tb_surface_aspect(view), 0.0f,
+                                 tb_surface_point(view, event->position));
+```
+
+A surface draws nothing but its style's border and focus ring, so the
+scene behind the GUI shows through it, and what is around it covers the
+rest: a window with a surface gives its panels grounds and its root none.
+`tb_surface_show()` places the renderer's camera in the surface's
+rectangle for the frame being drawn
+([the renderer](renderer.md#a-picture-in-a-rectangle)). A surface takes
+the mouse, and the focus on a click, so its bindings have the keys.
+`tb_surface_point()` turns a point of the GUI into a point of the picture,
+and `tb_surface_aspect()` is its shape, for `tb_camera_ray()`.
+
 ### Message dialogs
 
 `tb_gui_message_box(gui, title, text, buttons, callback, user)` shows a
@@ -772,6 +834,111 @@ A `canvas` widget's content is drawn by the caller: its callback is given
 the paint functions each update, clipped to the widget and its ancestors,
 and its input comes by bindings. It takes the focus on a click, so that a
 viewport has the keys. `tb_gui_paint_image` draws an image from any kind.
+
+## Dragging and dropping
+
+Something is carried from the widget a button is pressed on to the widget
+it is let go over. The GUI carries it and says where it is; which widget
+takes what is each widget's own to say.
+
+```c
+/* the primitive: from a binding of a widget that holds the mouse */
+tb_widget_drag(event->widget, &(tb_gui_drag_desc){.type = "actor", .data = &kind,
+                                                  .size = sizeof(kind), .text = "Enemy"});
+
+/* or ready-made: a press moved TB_GUI_DRAG_DISTANCE units begins it */
+tb_drag_source(button, &(tb_gui_drag_desc){.type = "actor", .data = &kind,
+                                           .size = sizeof(kind), .text = "Enemy"});
+
+/* a target */
+tb_bind(view, TB_GUI_EVENT_DROP, on_drop, tool); /* tb_gui_accept_event() takes it */
+```
+
+What is dragged is a type, which is text the source and its targets agree
+on, some bytes, and text drawn beside the mouse; the GUI copies each.
+While it is dragged:
+
+| Event | Given to | When |
+| --- | --- | --- |
+| `TB_GUI_EVENT_DRAG_ENTER`, `_DRAG_LEAVE` | the widget under the mouse | it comes over a widget, and leaves it or ends |
+| `TB_GUI_EVENT_DRAG_MOTION` | the widget under the mouse, then its ancestors | the mouse moves |
+| `TB_GUI_EVENT_DROP` | the widget under the mouse, then its ancestors until one uses it | the button comes up |
+| `TB_GUI_EVENT_DRAG_END` | the source | it is over; `dropped` says whether a widget took it |
+
+Each carries the drag (`tb_gui_event::drag`). The source holds the mouse
+throughout, as any pressed widget does, so the widgets under the mouse are
+not entered or pressed; the release that drops is not a click. Escape, the
+window losing the focus, and `tb_gui_cancel_drag()` end a drag with
+nothing dropped; a source destroyed ends it without a word.
+`tb_gui_dragging()` says what is being dragged, for a target that shows
+where it would land.
+
+## Looks and appearances
+
+A **look** is a named family of themes with a light and a dark
+**appearance**, in a registry of the GUI's. A GUI is drawn by a look, in an
+appearance, and both change while it runs:
+
+```c
+tb_gui_set_look(gui, "badger", TB_GUI_APPEARANCE_LIGHT);
+tb_gui_set_appearance(gui, TB_GUI_APPEARANCE_DARK); /* the toggle */
+```
+
+| Look | What |
+| --- | --- |
+| `badger` | The engine's own (`TB_GUI_DEFAULT_LOOK`), after Apple's interfaces: light grays and white fields, or near-black with lighter controls; a blue accent; round corners; hairline edges; room around text. Drawn in the engine's embedded fonts, with shapes of its own |
+| `solarized` | Ethan Schoonover's Solarized, Light and Dark: its eight grounds and its blue |
+| `classic` | The flat tool themes the GUI began with, `tb_ui_theme_light()` and `tb_ui_theme_dark()` |
+
+A look gives the GUI's palette (`tb_gui_theme()`) its colors, sizes and
+spacing, and keeps the palette's fonts and font size; then makes the GUI's
+default theme from it, in place of the tool theme of the palette. A theme
+given the GUI (`tb_gui_set_style_theme()`) still comes before it, and
+`tb_gui_set_theme()`, which gives a palette, ends the look: the GUI is then
+drawn by the tool theme of that palette, as before looks. A GUI made
+without a look is drawn so, which is the primitive layer's default; an
+application made with the application runner (decision
+[0031](decisions/0031-application-profiles.md)) is given `badger`.
+
+`tb_gui_look_of()` and `tb_gui_appearance_of()` say what a GUI is drawn by,
+and `tb_gui_look_count()`, `tb_gui_look_at()` and `tb_gui_find_look()` list
+the registry, for a menu of looks.
+
+**A look of a game's own** is a `tb_gui_look`: its name, a title, a
+version, a function that gives a palette its colors for an appearance, and
+one that fills an empty theme with every kind's styles from that palette,
+by `tb_theme_fill_tool()` and then what differs.
+`tb_gui_register_look()` adds it.
+
+**The settings.** `interface.look` and `interface.appearance` hold a
+player's choice ([settings](settings.md#interface)); with no choice made,
+an interface is dark (decision
+[0034](decisions/0034-dark-by-default.md)). A switch and a combo
+box bound to them by variables change them with no code between, and the
+program draws by them each frame, as the `level_designer` demo does:
+
+```c
+tb_var appearance = tb_var_string(gui, "dark");
+tb_var_bind_setting(appearance, engine->user_interface.appearance);
+tb_switch(bar, &(tb_switch_desc){.text = "Dark", .variable = appearance,
+                                 .on_value = "dark", .off_value = "light"});
+```
+
+### Style classes for applications
+
+Every theme, of any look, gives these classes, which an application asks
+for with `tb_widget_set_style()`:
+
+| Class | For | What |
+| --- | --- | --- |
+| `Accent.Button` | a button | the button a window wants pressed: filled with the accent |
+| `Tool.Button` | a button | a tool bar's: flat until the mouse is over it |
+| `Active.Tool.Button` | a button | the tool in use among a tool bar's |
+| `Toolbar.Frame`, `Statusbar.Frame` | a frame | the bars along a window's top and bottom (`tb_toolbar()`, `tb_statusbar()`) |
+| `Sidebar.Frame` | a frame | a panel beside a window's content |
+| `Card.Frame` | a frame | a field's ground, round, with an edge and padding |
+| `Title.Label`, `Heading.Label` | a label | a dialog's title, and a page's heading, in the heading role's family |
+| `Secondary.Label`, `Caption.Label` | a label | quieter text, and smaller, quieter text |
 
 ## Layout files
 
@@ -1129,7 +1296,12 @@ other than its declared one is ignored.
 | `scrollframe`, `scrollbar` | `Scrollframe`, `Scrollbar` | itself | `scrollbar_width`, `scrollbar_inset`, `scrollbar_trough`, `scrollbar_thumb`, `scrollbar_thumb_hot` |
 | `menu`, `menubar` | `Menu`, `Menubar` | itself, its padding each item's | `selection`, `underline_width`; a menu's `accelerator_color`, `separator_color`, `mark_width`; a bar's `hot_color` |
 | `tooltip` | `Tooltip` | itself | |
-| `notebook` | `Notebook` | the page | `tab_background`, `tab_hot_background`, `tab_selected_background`, `tab_text_color`, `tab_selected_text_color`, `tab_line_color`, `tab_line_width`, `tab_padding` |
+| `notebook` | `Notebook` | the page | `tab_background`, `tab_hot_background`, `tab_selected_background`, `tab_text_color`, `tab_selected_text_color`, `tab_line_color`, `tab_line_width`, `tab_padding`; `tab_bar_background` (the strip behind the tabs), `tab_border_width`, `tab_radius`, `tab_inset` (a tab drawn inside its place, as a pill) |
+| `separator` | `Separator` | its line, by its background | `thickness` |
+| `labelframe` | `Labelframe` | its box, under its title | `label_color`, `label_gap`, `label_inset` |
+| `switch` | `Switch` | its track, selected while on | `mark_color` (its knob), `spacing` |
+| `segmented` | `Segmented` | its track, its padding each segment's | `selected_background`, `selected_text_color`, `hot_color`, `separator_color`, `inset` |
+| `surface` | `Surface` | its border and focus ring alone | |
 | `panedwindow` | `Panedwindow` | behind its panes | `sash_width`, `sash_color`, `sash_active_color` |
 | `messagebox` | `Messagebox` | | `frame_padding`, `spacing`, `button_spacing`; its frame is a `Dialog.Frame`, its title a `Title.Label` |
 | `image`, `canvas` | `Image`, `Canvas` | behind the image; behind the drawing, when it has a background | |
@@ -1164,7 +1336,7 @@ theme. `tb_widget_measure_text` measures text in a widget's style;
 
 | Theme | Made by | What |
 | --- | --- | --- |
-| dark tool | `tb_theme_create_tool(&tb_ui_theme_dark())` | flat fields, buttons, and lists in the palette's colors, sizes, and spacing: the GUI's default, as it looked before themes |
+| dark tool | `tb_theme_create_tool(&tb_ui_theme_dark())` | flat fields, buttons, and lists in the palette's colors, sizes, and spacing: what a GUI given a palette and no [look](#looks-and-appearances) is drawn by |
 | light tool | `tb_theme_create_light()` | the same of `tb_ui_theme_light()`, its ticks white on the accent |
 | game | `tb_theme_create_game(renderer, TB_THEME_GAME_FANTASY)` | beveled bronze buttons, slate panels, and sunk fields as nine-slice images it draws in code and owns; headings and buttons in the heading role's family (Source Sans 3), text in the body role's (Source Serif 4) |
 | retro | `tb_theme_create_game(renderer, TB_THEME_GAME_RETRO)` | the same in pixel art, drawn by whole pixels, every text in the pixel role's font |
@@ -1521,6 +1693,12 @@ Two programs show the GUI at work, one of each of its uses:
   1920 by 1080 units in the viewport of the studio's display policy, drawn
   in the game theme with a theme file over it, and walked by the keyboard
   and a gamepad's actions alone.
+- **A tool around a 3D scene.** The studio's
+  [`level_designer`](demo.md#the-level-designer) demo is a small level
+  designer: a menu bar, a tool bar and a status bar around a paned window
+  of a palette, a surface the scene is drawn in, and an inspector; actors
+  dragged from the palette into the scene; and every kind of widget in a
+  gallery, in each look and appearance.
 - **A tool, from code.** The studio's [`gui_fonts`](demo.md#the-gui-demo)
   demo is a font browser written in C as a Tkinter tool is written: a
   paned window of a tree view and a pane of an entry, a canvas widget, and
@@ -1569,6 +1747,12 @@ checked as their settings check them and their settings' changes followed
 while they hold nothing; the same declared by a layout file; a notebook's
 tabs saved and loaded; text drawn in a font of the caller's; and the shade
 of a modal dialog over a letterboxed frame.
+`gui_controls_test.c`, `gui_drag_test.c`, and `gui_looks_test.c` cover the
+kinds of an application's windows (what they measure, the mouse and the
+keys on them, their variables, a surface's points), a drag carried,
+dropped up the tree, begun by a source, and ended every way, and the looks:
+the registry, each look light and dark with text that reads on its ground,
+widgets restyled as it changes, and a look registered by a game.
 `gui_style_test.c`, `gui_theme_file_test.c`, and `canvas_slice_test.c`
 cover styles: resolved along their classes' chains, by the ranks of their
 states, from overrides and the themes of subtrees, and resolved again only

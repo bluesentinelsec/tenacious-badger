@@ -125,6 +125,12 @@ typedef struct tb_host_kit_scene
     /** The scene takes F1 to F12 before the inspector, which the backquote
      * then shows and hides alone. */
     bool function_keys;
+    /** The scene moves the camera itself, by setting tb_host_kit::camera:
+     * the kit's fly camera is off, and takes no events. */
+    bool own_camera;
+    /** The scene covers the window with an interface of its own, as a tool
+     * does: the kit draws no frame time over it. */
+    bool no_status;
 } tb_host_kit_scene;
 
 /** @brief The number of meshes of tb_host_kit_shapes: every shape the

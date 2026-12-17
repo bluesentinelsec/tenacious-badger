@@ -198,14 +198,18 @@ set(TB_TEST_CASE_SOURCES
     serialize/json_suite_test.c
     ${TB_JSON_SUITE_SOURCE}
     serialize/json_writer_test.c
+    demo/level_world_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_world.c"
     game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c
     gui/gui_actions_test.c
     gui/gui_choice_test.c
     gui/gui_combobox_test.c
+    gui/gui_controls_test.c
     gui/gui_deferred_test.c
     gui/gui_dialog_test.c
+    gui/gui_drag_test.c
     gui/gui_draw_test.c
     gui/gui_entry_test.c
     gui/gui_event_test.c
@@ -216,6 +220,7 @@ set(TB_TEST_CASE_SOURCES
     host/host_test.c
     gui/gui_grid_test.c
     gui/gui_listbox_test.c
+    gui/gui_looks_test.c
     gui/gui_menu_test.c
     gui/gui_names_test.c
     gui/gui_navigation_test.c
@@ -305,6 +310,8 @@ function(tb_add_tests target)
         "${CMAKE_CURRENT_SOURCE_DIR}/support/test_allocator.c")
     target_include_directories(${target} PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/support"
+        # The level designer demo's world, which is tested without its GUI.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer"
         # The framework's own cases test its internal interfaces.
         "${CMAKE_CURRENT_SOURCE_DIR}/framework/src")
     tb_configure_target(${target})
@@ -851,7 +858,8 @@ if(TARGET badger_studio)
         PASS_REGULAR_EXPRESSION "runtime: loaded\ncontent: ")
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")
-    foreach(demo triangle text ui gui gui_tool gui_fonts lighting display input gamepad)
+    foreach(demo triangle text ui gui gui_tool gui_fonts level_designer lighting display input
+            gamepad)
         add_test(NAME studio.draws_${demo}_on_the_null_backend
             COMMAND badger_studio --renderer null --demo ${demo} --card --frames 3)
         list(APPEND tb_studio_null_tests studio.draws_${demo}_on_the_null_backend)
@@ -874,7 +882,7 @@ if(TARGET badger_studio)
         # Shader Model 5, its resources bound from their heap indices.
         foreach(backend d3d12 d3d11)
             foreach(demo shapes materials lighting sky_cube text skinning ui gui gui_tool gui_fonts
-                    display)
+                    level_designer display)
                 if(backend STREQUAL "d3d11" AND demo STREQUAL "gui_fonts")
                     continue()
                 endif()

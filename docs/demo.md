@@ -392,6 +392,7 @@ left corner of every developer demo.
 | `gui` | GUI | [The GUI](gui.md) over the shapes: a form laid out by grid that follows the window as it is resized (a title in the heading font, a wrapped paragraph, fields with their labels, rows of buttons of one width in nested grids, a row of radio buttons that switches the theme, a status line at the bottom) and a modal dialog that asks to confirm; and a panel of options of every widget that edits a value, bound to the engine's settings; and, below it, a panel built from a [layout file](gui.md#layout-files), `demo/scenes/gui/resources/panel.json`, built again whenever it is saved |
 | `gui_tool` | GUI | [The GUI](gui.md) in the shape of an editor: a menu bar (cascades, check and radio items, accelerators' text, mnemonics) over a paned window of an outliner, a tree view with a column of types, and a notebook of an asset list in a scroll frame with a context menu, a page of details with tooltips, and a viewport drawn by a canvas callback beside an image; message dialogs confirm quitting and deleting |
 | `gui_fonts` | GUI | [The GUI](gui.md) as a small tool built from code alone, in the dark tool theme: a font browser over the [font catalog](fonts.md), with a tree view of its families and their styles and weights, an entry of sample text, a preview of the chosen font at the size of each of the catalog's roles drawn by a canvas widget in the font itself, and the font's facts (family, style, weight, italic, category, license, pixel size, file) in a grid, beside the tree in a paned window |
+| `level_designer` | GUI | [The GUI](gui.md) as a game development tool around a 3D scene: [the level designer](#the-level-designer) |
 | `display` | Misc | [The display policy](display.md): the shapes, lit under a sky, in the viewport; the design's border, its corners and middle, the edge of what the viewport shows, a grid, pixel art still and turning, and a line of text, in the design's units; a GUI panel of a button for each hotkey; and what the window, the frame, the viewport, its design rectangle, its target, the mouse, the camera and the policy are. F1 to F7 change the aspect, the scale mode, the render mode, the design size, the window's mode, whether resizing keeps the design's aspect, and the camera's axis constraint; Alt+Enter switches windowed and borderless |
 | `clear` | Misc | The swap chain cleared to a plain color |
 
@@ -427,7 +428,10 @@ is paused and is the same at any frame rate; flies the camera; draws the
 inspector and the frame time over it, but not while the host captures a
 demo's card; and gives the scene each window event before the inspector and
 the camera, or after the inspector for a scene that takes the function keys
-(`function_keys`). The shapes, which several demos draw under what they
+(`function_keys`). A scene that moves the camera itself says so
+(`own_camera`), and the kit then flies none; one that covers the window
+with its own interface has no frame time drawn over it (`no_status`). The
+shapes, which several demos draw under what they
 show, are the kit's (`tb_host_kit_shapes_create()` and its peers).
 
 The kit draws through [the renderer](renderer.md); the `triangle` and
@@ -530,6 +534,43 @@ window, a tree view filled from the catalog, an entry on a text variable,
 a canvas widget whose callback draws the sample at each role's size in the
 chosen font (`tb_gui_text_block::face`), and a grid of labels set when the
 tree's selection changes. It starts on the UI role's font.
+
+## The level designer
+
+The `level_designer` demo is a small 3D level designer, made from code with
+the retained GUI, to show every kind of widget at work in a tool and to
+try the GUI's [looks](gui.md#looks-and-appearances). It covers the window,
+as a tool does.
+
+- **The scene** is drawn in a [surface](gui.md#surfaces) between two
+  panels: a terrain of heights, and actors standing for a game's: a
+  capsule for the player, cones for enemies, spheres for pickups, a pad
+  under a ring for the finish area, and cubes for crates. The right mouse
+  button turns the camera about what it looks at, the middle one moves it,
+  and the wheel moves it nearer.
+- **Actors** are dragged from the palette into the scene, or added by a
+  click. One is chosen by a click in the scene or in the outliner, a tree
+  of the actors by kind, and moved by dragging it over the ground. The
+  inspector edits the chosen actor's name, place, size and turn, and
+  Delete removes it.
+- **The terrain** is sculpted with a brush: Sculpt in the tool bar, then
+  the left button over the ground. The Terrain tab chooses the brush
+  (raise, lower, smooth, flatten), its radius and its strength.
+- **Play** (the tool bar's button, or F5) runs the level: W A S D or the
+  arrows move the player as the camera sees it, enemies near give chase
+  and send the player back to the start, pickups are collected by touching
+  them, and the finish ends the level.
+- **The look** is chosen in the tool bar: a combo box of the registered
+  looks and a switch for the dark appearance, both bound to the engine's
+  settings `interface.look` and `interface.appearance`, so that
+  `--set interface.appearance=light` starts it light. It is dark by default.
+- **The Widgets tab** is a gallery of every kind the tool itself has no
+  use for, so that all of them are seen in each look.
+
+Its world (`level_world.c`) knows nothing of the GUI or the renderer, and
+is tested alone (`level_world.*` in `tb_tests`). Its kit scene moves the
+camera itself (`own_camera`), and draws no frame time over its interface
+(`no_status`).
 
 ## The display demo
 

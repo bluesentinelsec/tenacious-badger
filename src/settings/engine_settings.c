@@ -8,6 +8,8 @@
 
 #include <stddef.h>
 
+/* Bytes of a look's name, at most. */
+#define TB_ENGINE_LOOK_LIMIT 64
 #define TB_COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
 
 /* The longest language tag accepted: BCP 47 allows 35 characters in
@@ -113,6 +115,7 @@ static const char *const tb_engine_speaker_modes[] = {"automatic", "stereo", "he
 static const char *const tb_engine_dynamic_ranges[] = {"wide", "standard", "night"};
 static const char *const tb_engine_confirm_buttons[] = {"south", "east"};
 static const char *const tb_engine_overlays[] = {"off", "frame_rate", "detailed"};
+static const char *const tb_engine_appearances[] = {"light", "dark"};
 static const char *const tb_engine_subtitles[] = {"off", "dialogue", "captions"};
 static const char *const tb_engine_subtitle_sizes[] = {"small", "medium", "large", "largest"};
 static const char *const tb_engine_text_sizes[] = {"standard", "large", "largest"};
@@ -156,6 +159,7 @@ enum
     TB_ENGINE_DYNAMIC_RANGE_STANDARD = 1,
     TB_ENGINE_CONFIRM_SOUTH = 0,
     TB_ENGINE_OVERLAY_OFF = 0,
+    TB_ENGINE_APPEARANCE_DARK = 1,
     TB_ENGINE_SUBTITLES_DIALOGUE = 1,
     TB_ENGINE_SUBTITLE_SIZE_MEDIUM = 1,
     TB_ENGINE_TEXT_SIZE_STANDARD = 0,
@@ -516,6 +520,13 @@ static void tb_engine_add_interface(tb_settings *settings, tb_engine_settings *e
         TB_ENGINE_CHOICE(settings, "interface.performance_overlay",
                          "Show the frame rate, or the frame rate and frame times.",
                          tb_engine_overlays, TB_ENGINE_OVERLAY_OFF);
+    engine->user_interface.look = tb_engine_text_of(
+        settings, "interface.look",
+        "The interface's look, by name: badger, solarized, classic, or an application's own.",
+        "badger", TB_ENGINE_LOOK_LIMIT);
+    engine->user_interface.appearance =
+        TB_ENGINE_CHOICE(settings, "interface.appearance", "Draw the interface light, or dark.",
+                         tb_engine_appearances, TB_ENGINE_APPEARANCE_DARK);
 }
 
 static void tb_engine_add_accessibility(tb_settings *settings, tb_engine_settings *engine)

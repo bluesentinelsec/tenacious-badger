@@ -106,7 +106,4 @@ tb_json_result tb_style_value_write(tb_json_writer *writer, const tb_style_value
 const tb_image *tb_gui_style_image_named(tb_widget widget, const char *path);
 const char *tb_gui_style_image_path(tb_widget widget, const tb_image *image);
 
-/* The tool theme's values, of a palette, into a theme (gui_theme_tool.c). */
-void tb_theme_fill_tool(tb_theme *theme, const tb_ui_theme *palette);
-
 #endif

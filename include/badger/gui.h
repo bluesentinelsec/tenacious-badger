@@ -648,8 +648,30 @@ typedef enum tb_gui_event_kind
      * in front or the root, then to its ancestors: bind it to go to the
      * previous menu. See #TB_GUI_NAV_BACK. */
     TB_GUI_EVENT_BACK,
+    /** Something dragged came over it: see tb_widget_drag(). `drag` says
+     * what. */
+    TB_GUI_EVENT_DRAG_ENTER,
+    /** Something dragged moved over it; given to its ancestors too. */
+    TB_GUI_EVENT_DRAG_MOTION,
+    TB_GUI_EVENT_DRAG_LEAVE, /**< What was dragged over it left it, or the drag ended. */
+    /** Something dragged was let go over it; given to its ancestors too,
+     * until a kind uses it or a binding accepts it (tb_gui_accept_event()). */
+    TB_GUI_EVENT_DROP,
+    /** For the widget a drag began on: the drag is over. `dropped` says
+     * whether a widget took it. */
+    TB_GUI_EVENT_DRAG_END,
     TB_GUI_EVENT_COUNT /**< How many there are; not a kind. */
 } tb_gui_event_kind;
+
+/** @brief What is dragged from one widget to another: see tb_widget_drag(). */
+typedef struct tb_gui_drag
+{
+    tb_widget source; /**< The widget it was dragged from. */
+    const char *type; /**< What it is, as the source names it: "actor", "file". Never NULL. */
+    const void *data; /**< Its bytes, the GUI's copy; NULL when it has none. */
+    size_t size;      /**< How many bytes. */
+    const char *text; /**< What is drawn beside the mouse; never NULL. */
+} tb_gui_drag;
 
 /** @brief An event, as callbacks and kinds are given it. */
 struct tb_gui_event
@@ -668,6 +690,10 @@ struct tb_gui_event
     uint32_t modifiers;     /**< The #tb_modifier bits held. */
     const char *text;       /**< For text: UTF-8, terminated; borrowed for the call. */
     tb_canvas_rect rect;    /**< For a resize: the widget's new place and size. */
+    /** For the events of a drag: what is dragged, borrowed for the call;
+     * NULL otherwise. */
+    const tb_gui_drag *drag;
+    bool dropped; /**< For #TB_GUI_EVENT_DRAG_END: a widget took what was dragged. */
 };
 
 /**
@@ -705,6 +731,60 @@ TB_API void tb_gui_accept_event(const tb_gui_event *event);
  * bindings, then its kind, which calls its `command`.
  * @return false for a stale handle, or a widget disabled. */
 TB_API bool tb_widget_invoke(tb_widget widget);
+
+/* ---------------------------------------------------------------------------
+ * Dragging and dropping.
+ * ------------------------------------------------------------------------- */
+
+/** @brief What a drag carries: see tb_widget_drag(). */
+typedef struct tb_gui_drag_desc
+{
+    const char *type; /**< What it is, for the widgets it is dragged over; NULL is "". */
+    const void *data; /**< Its bytes, copied; NULL for none. */
+    size_t size;      /**< How many bytes. */
+    const char *text; /**< Drawn beside the mouse while it is dragged; NULL for nothing. */
+} tb_gui_drag_desc;
+
+/**
+ * @brief Begin dragging something from a widget, the primitive of drag and
+ * drop: called for a widget that holds the mouse, from a binding to its
+ * #TB_GUI_EVENT_PRESS or #TB_GUI_EVENT_MOTION, or from its kind.
+ *
+ * Until the button comes up, the widget under the mouse is sent
+ * #TB_GUI_EVENT_DRAG_ENTER, #TB_GUI_EVENT_DRAG_MOTION as the mouse moves,
+ * and #TB_GUI_EVENT_DRAG_LEAVE; the GUI decides nothing about which widgets
+ * take what. When the button comes up, the widget under the mouse is sent
+ * #TB_GUI_EVENT_DROP, then its ancestors, until one uses it; the source is
+ * then sent #TB_GUI_EVENT_DRAG_END, and its release is not a click. Escape
+ * ends the drag with nothing dropped, as tb_gui_cancel_drag() does.
+ *
+ * @param source A widget that holds the mouse.
+ * @param desc Required; its type, bytes and text are copied.
+ * @return false when the widget does not hold the mouse, or a drag is
+ * already under way.
+ */
+TB_API bool tb_widget_drag(tb_widget source, const tb_gui_drag_desc *desc);
+
+/** @brief What is being dragged; NULL when nothing is. Borrowed until the
+ * drag ends. */
+TB_API const tb_gui_drag *tb_gui_dragging(const tb_gui *gui);
+
+/** @brief End the drag under way with nothing dropped. */
+TB_API void tb_gui_cancel_drag(tb_gui *gui);
+
+/** @brief How far the mouse moves from a press, in units, before a drag
+ * source's drag begins. */
+#define TB_GUI_DRAG_DISTANCE 4.0f
+
+/**
+ * @brief Make a widget a drag source, the productivity layer of drag and
+ * drop: a press of the left button on it, moved #TB_GUI_DRAG_DISTANCE
+ * units, begins a drag of what `desc` describes (tb_widget_drag()). A
+ * widget is the source of one thing; setting it again replaces it.
+ * @param desc What it drags, copied; NULL makes it no source.
+ * @return false for a stale handle.
+ */
+TB_API bool tb_drag_source(tb_widget widget, const tb_gui_drag_desc *desc);
 
 /* ---------------------------------------------------------------------------
  * Kinds of widgets.
@@ -2727,6 +2807,157 @@ TB_API tb_widget tb_canvas_widget(tb_widget parent, const tb_canvas_widget_desc 
  * @param draw Optional. @return false for a stale handle or another kind. */
 TB_API bool tb_canvas_widget_set_draw(tb_widget widget, tb_canvas_widget_draw *draw, void *user);
 
+/* ---------------------------------------------------------------------------
+ * Separators, labeled frames, switches, segmented controls, and bars.
+ * ------------------------------------------------------------------------- */
+
+/** @brief A separator's options. */
+typedef struct tb_separator_desc
+{
+    /** #TB_GUI_ORIENT_HORIZONTAL, a line across, or vertical, a line down. */
+    tb_gui_orient orient;
+} tb_separator_desc;
+
+/**
+ * @brief Make a separator, a line between groups of widgets, after
+ * `ttk.Separator`. It wants only its thickness; stick it to its cell's
+ * edges along its length (#TB_STICKY_EW for a horizontal one).
+ * @param desc NULL for a horizontal one.
+ */
+TB_API tb_widget tb_separator(tb_widget parent, const tb_separator_desc *desc);
+
+/** @brief A labeled frame's options. */
+typedef struct tb_labelframe_desc
+{
+    const char *text; /**< Its title, above its box; NULL or "" for none. */
+    float padding;    /**< Units between its box's edges and its children, beside its style's. */
+} tb_labelframe_desc;
+
+/**
+ * @brief Make a labeled frame, Tk's `labelframe`: a box around a group of
+ * widgets, laid out in its grid, under a title.
+ * @param desc NULL for none of the above.
+ */
+TB_API tb_widget tb_labelframe(tb_widget parent, const tb_labelframe_desc *desc);
+
+/** @brief A switch's options: a check button's. */
+typedef struct tb_switch_desc
+{
+    const char *text;         /**< Beside it; NULL for none. */
+    tb_var variable;          /**< The variable it shows and sets; none for its own state. */
+    const char *on_value;     /**< Its variable's value when on; NULL is "1". */
+    const char *off_value;    /**< When off; NULL is "0". */
+    tb_gui_callback *command; /**< Called when the user turns it. */
+    void *user;               /**< Given to it. */
+} tb_switch_desc;
+
+/**
+ * @brief Make a switch: a check button drawn as a track with a knob, on
+ * while its variable holds its on value. It has a check button's
+ * properties, and is turned as one is.
+ * @param desc NULL for none of the above.
+ */
+TB_API tb_widget tb_switch(tb_widget parent, const tb_switch_desc *desc);
+
+/** @brief A segmented control's options. */
+typedef struct tb_segmented_desc
+{
+    const char *values; /**< Its segments' texts, a line each; NULL for none. */
+    size_t current;     /**< The segment chosen at first, without a variable. */
+    /** A text variable holds the chosen segment's text, any other its
+     * index; none for its own state. */
+    tb_var variable;
+    tb_gui_callback *command; /**< Called when the user chooses another. */
+    void *user;               /**< Given to it. */
+} tb_segmented_desc;
+
+/**
+ * @brief Make a segmented control: a few values side by side in one
+ * track, one of them chosen, as a row of radio buttons is. A press chooses
+ * a segment; with the focus, Left and Right choose the one before or
+ * after, Home and End the first and the last.
+ * @param desc NULL for none of the above.
+ */
+TB_API tb_widget tb_segmented(tb_widget parent, const tb_segmented_desc *desc);
+
+/** @brief The index of the segment chosen; SIZE_MAX for none, or a widget
+ * of another kind. */
+TB_API size_t tb_segmented_current(tb_widget widget);
+
+/** @brief Choose a segment, as a program does: no event is sent.
+ * @return false for an index past its segments, or a widget of another kind. */
+TB_API bool tb_segmented_select(tb_widget widget, size_t index);
+
+/**
+ * @brief Make a tool bar: a frame with a background, of the style class
+ * "Toolbar.Frame", for a row of buttons of the class "Tool.Button" along a
+ * window's top.
+ */
+TB_API tb_widget tb_toolbar(tb_widget parent);
+
+/** @brief Make a status bar: a frame with a background, of the style class
+ * "Statusbar.Frame", for labels along a window's bottom. */
+TB_API tb_widget tb_statusbar(tb_widget parent);
+
+/* ---------------------------------------------------------------------------
+ * Surfaces.
+ * ------------------------------------------------------------------------- */
+
+/** @brief A surface's options. */
+typedef struct tb_surface_desc
+{
+    float width;  /**< Units across it wants; 0 for what its cell gives it. */
+    float height; /**< Units down it wants. */
+} tb_surface_desc;
+
+/**
+ * @brief Make a surface: a rectangle of the GUI that the renderer draws the
+ * 3D scene in, for a tool's viewport or an application's 3D view. It draws
+ * nothing itself but its style's border and focus ring, so that the scene
+ * behind the GUI shows through it; what is around it must cover the rest.
+ * It takes the mouse, and the focus on a click, so that its bindings have
+ * the keys.
+ *
+ * The scene is placed in it by tb_surface_show(), each frame.
+ *
+ * @param desc NULL for a surface of no size of its own.
+ */
+TB_API tb_widget tb_surface(tb_widget parent, const tb_surface_desc *desc);
+
+/**
+ * @brief Place the renderer's camera in a surface for the frame being
+ * drawn (tb_renderer_set_camera_rect()), by the rectangle the last layout
+ * gave it: call it each frame, after tb_gui_update().
+ * @param surface A surface; one hidden, stale, or of another kind gives the
+ * camera the whole viewport again.
+ * @param renderer Required.
+ * @return Whether the scene is shown in the surface.
+ */
+TB_API bool tb_surface_show(tb_widget surface, tb_renderer *renderer);
+
+/**
+ * @brief A point of the GUI as a point of a surface's picture, for
+ * tb_camera_ray(): (-1, -1) at the surface's bottom left, (1, 1) at its
+ * top right.
+ * @param position In units of the GUI, as tb_gui_event::position.
+ */
+TB_API tb_vec2 tb_surface_point(tb_widget surface, tb_vec2 position);
+
+/** @brief A surface's aspect, width over height, for tb_camera_ray(); 1
+ * for one of no size. */
+TB_API float tb_surface_aspect(tb_widget surface);
+
+/** @brief The engine's kinds. @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_separator_class(void);
+/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_labelframe_class(void);
+/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_switch_class(void);
+/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_segmented_class(void);
+/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_surface_class(void);
+
 /** @brief The kinds of trees, notebooks, paned windows, message dialogs,
  * images, and canvases. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_treeview_class(void);
@@ -2951,6 +3182,98 @@ TB_API const tb_image *tb_theme_image(const tb_theme *theme, const char *path);
 /** @brief A count that grows each time a theme changes: GUIs compare it
  * to see that their styles must be resolved again. */
 TB_API uint64_t tb_theme_generation(const tb_theme *theme);
+
+/**
+ * @brief Set every engine kind's styles in a theme from a palette's colors,
+ * sizes and spacing, flat: what tb_theme_create_tool() makes, into a theme
+ * that exists. A look starts from it, and changes what differs.
+ * @param theme Required.
+ * @param palette Required.
+ */
+TB_API void tb_theme_fill_tool(tb_theme *theme, const tb_ui_theme *palette);
+
+/* ---------------------------------------------------------------------------
+ * Looks and appearances.
+ * ------------------------------------------------------------------------- */
+
+/** @brief Whether a GUI is drawn light or dark. */
+typedef enum tb_gui_appearance
+{
+    TB_GUI_APPEARANCE_LIGHT, /**< Dark text on light grounds. */
+    TB_GUI_APPEARANCE_DARK,  /**< Light text on dark grounds. */
+    TB_GUI_APPEARANCE_COUNT  /**< How many there are. */
+} tb_gui_appearance;
+
+/**
+ * @brief A look: a named family of themes, one for each appearance. The
+ * engine's are "badger", its own, after Apple's interfaces; "solarized",
+ * Ethan Schoonover's palette; and "classic", the flat tool themes. A game
+ * or a module registers its own (tb_gui_register_look()).
+ */
+typedef struct tb_gui_look
+{
+    const char *name;  /**< Unique among those a GUI registers: "badger". */
+    const char *title; /**< For a menu of looks: "Badger". */
+    uint32_t version;  /**< Its own, for a file that names it. */
+    /** Give a palette the look's colors, sizes and spacing for an
+     * appearance. Its fonts are the GUI's, and are left as they are.
+     * Required. */
+    void (*palette)(tb_gui_appearance appearance, tb_ui_theme *palette);
+    /** Set every kind's styles in an empty theme, from the palette made
+     * above: tb_theme_fill_tool(), then what differs. Required. */
+    void (*styles)(tb_theme *theme, const tb_ui_theme *palette, tb_gui_appearance appearance);
+} tb_gui_look;
+
+/** @brief The name of the look an application has unless it chooses. */
+#define TB_GUI_DEFAULT_LOOK "badger"
+
+/**
+ * @brief Register a look, so that it is found by its name. The engine's
+ * are registered when a GUI is made.
+ * @param look Required; borrowed for the GUI's life.
+ * @return false when another of its name is registered.
+ */
+TB_API bool tb_gui_register_look(tb_gui *gui, const tb_gui_look *look);
+
+/** @brief A registered look, by name. @return NULL when none has it. */
+TB_API const tb_gui_look *tb_gui_find_look(const tb_gui *gui, const char *name);
+
+/** @brief How many looks are registered. */
+TB_API size_t tb_gui_look_count(const tb_gui *gui);
+
+/** @brief A registered look, by index, in the order registered.
+ * @return NULL past the end. */
+TB_API const tb_gui_look *tb_gui_look_at(const tb_gui *gui, size_t index);
+
+/**
+ * @brief Draw by a look, in an appearance, from now on: the GUI's palette
+ * takes the look's colors, sizes and spacing and keeps its fonts, and the
+ * GUI's default theme is the look's, in place of the tool theme of its
+ * palette. A theme given the GUI (tb_gui_set_style_theme()) still comes
+ * before it. tb_gui_set_theme() ends the look: the GUI is then drawn by
+ * the tool theme of the palette given.
+ * @param name A registered look's.
+ * @return false, with nothing changed, when no look has the name.
+ */
+TB_API bool tb_gui_set_look(tb_gui *gui, const char *name, tb_gui_appearance appearance);
+
+/** @brief The look the GUI is drawn by; NULL when it is drawn by a palette
+ * alone (tb_gui_set_theme(), or no look set). */
+TB_API const tb_gui_look *tb_gui_look_of(const tb_gui *gui);
+
+/** @brief The appearance the GUI is drawn in; light before a look is set. */
+TB_API tb_gui_appearance tb_gui_appearance_of(const tb_gui *gui);
+
+/**
+ * @brief Change the appearance alone, keeping the look: the toggle of
+ * light and dark.
+ * @return false when the GUI has no look.
+ */
+TB_API bool tb_gui_set_appearance(tb_gui *gui, tb_gui_appearance appearance);
+
+/** @brief An appearance's name: "light" or "dark"; "unknown" for another
+ * value. @par Threading Thread-safe. */
+TB_API const char *tb_gui_appearance_name(tb_gui_appearance appearance);
 
 /** @brief Draw a GUI's widgets by a theme, before its default, the tool
  * theme of its palette (tb_gui_set_theme()).

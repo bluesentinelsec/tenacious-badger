@@ -130,6 +130,42 @@ tb_vec2 tb_camera_half_extent(const tb_camera *camera, float aspect, float refer
     return (tb_vec2){half * aspect, half};
 }
 
+tb_mat4 tb_camera_projection_in(const tb_camera *camera, float aspect, float reference_aspect,
+                                tb_camera_rect rect)
+{
+    TB_ASSERT_MSG(rect.width > 0.0f && rect.height > 0.0f, "a rectangle of no size");
+    const tb_mat4 projection = tb_camera_projection_fit(camera, aspect, reference_aspect);
+    /* The picture's middle in the view's clip space, Y up, and its share of
+     * the view: a point of the picture at (x, y) is drawn at
+     * center + scale * (x, y), which a matrix does to clip coordinates by
+     * moving them by the center times w. */
+    const tb_vec2 center = {2.0f * (rect.x + rect.width * 0.5f) - 1.0f,
+                            1.0f - 2.0f * (rect.y + rect.height * 0.5f)};
+    tb_mat4 placed = tb_mat4_identity();
+
+    placed.columns[0].x = rect.width;
+    placed.columns[1].y = rect.height;
+    placed.columns[3].x = center.x;
+    placed.columns[3].y = center.y;
+    return tb_mat4_mul(placed, projection);
+}
+
+tb_ray tb_camera_ray(const tb_camera *camera, float aspect, float reference_aspect, tb_vec2 point)
+{
+    const tb_vec2 half = tb_camera_half_extent(camera, aspect, reference_aspect);
+    const tb_vec3 forward = tb_quat_rotate(camera->orientation, (tb_vec3){0.0f, 0.0f, -1.0f});
+    const tb_vec3 right = tb_quat_rotate(camera->orientation, (tb_vec3){1.0f, 0.0f, 0.0f});
+    const tb_vec3 up = tb_quat_rotate(camera->orientation, (tb_vec3){0.0f, 1.0f, 0.0f});
+    const tb_vec3 across =
+        tb_vec3_add(tb_vec3_scale(right, half.x * point.x), tb_vec3_scale(up, half.y * point.y));
+
+    if (camera->projection == TB_CAMERA_ORTHOGRAPHIC)
+    {
+        return (tb_ray){tb_vec3_add(camera->position, across), forward};
+    }
+    return (tb_ray){camera->position, tb_vec3_normalize(tb_vec3_add(forward, across))};
+}
+
 const char *tb_camera_axis_constraint_name(tb_camera_axis_constraint constraint)
 {
     return (size_t)constraint < TB_CAMERA_AXIS_COUNT ? tb_camera_axis_constraint_names[constraint]

@@ -653,3 +653,16 @@ when either is missing. Scripts read their data with `Badger::Data.read`
 and `Badger::Data.exist?`, the same in `badger run` as shipped; the
 manifest's `"build"` holds the defaults; and `tb_script_compile()` and
 `tb_tool_run_package()` are the runtime's side of it.
+
+The retained GUI (`badger/gui.h`) has looks: named families of themes with
+a light and a dark appearance, switched while a program runs with
+`tb_gui_set_look()` and `tb_gui_set_appearance()`. `badger` is the engine's
+own, `solarized` is Solarized Light and Dark, and `classic` is the earlier
+flat look; the settings `interface.look` and `interface.appearance` hold a
+player's choice, and an interface is dark where none was made. New kinds make an application's windows: `separator`,
+`labelframe`, `switch`, `segmented`, tool bars and status bars, and
+`surface`, a rectangle of the GUI the renderer draws the 3D scene in
+(`tb_renderer_set_camera_rect()`, `tb_camera_ray()`). Widgets drag and
+drop (`tb_widget_drag()`, `tb_drag_source()`). The studio's Level Designer
+demo shows all of it: actors dragged into a scene, a terrain sculpted with
+a brush, and the level played.
