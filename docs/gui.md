@@ -1446,7 +1446,9 @@ other than its declared one is ignored.
 | `scale` | `Scale` | the handle, round | `trough_color`, `fill_color`, `spacing` |
 | `progressbar` | `Progressbar` | the trough | `fill_color`, `fill_image` |
 | `combobox`, its list | `Combobox`, `ComboboxList` | itself, drawn pressed while open; the list, its padding each row's | `mark_width`; `hot_color`, `selection`, `thumb_color` |
-| `listbox`, `treeview` | `Listbox`, `Treeview` | itself, its padding each row's | `selection`, `hot_color`, `active_color`, the scroll bar's; a tree's `heading_background`, `heading_text_color`, `separator_color`, `indent`, `mark_width` |
+| `listbox`, `treeview` | `Listbox`, `Treeview` | itself, its padding each row's | `selection`, `hot_color`, `active_color`, the scroll bar's; a tree's `heading_background`, `heading_text_color`, `separator_color`, `indent`, `mark_width`, and a field's `placeholder_color` and `caret_color` for the item being renamed |
+| `table` | `Table` | itself, its padding each cell's | a tree's rows and headings, and a field's elements for the cell being edited; `alternate_color` for every other row where it is striped; `invalid_color`, the ring of a cell whose text was refused |
+| `iconview` | `Iconview` | itself, its padding each cell's, its radius a chosen cell's | `selection`, `hot_color`, `active_color`, the scroll bar's |
 | `scrollframe`, `scrollbar` | `Scrollframe`, `Scrollbar` | itself | `scrollbar_width`, `scrollbar_inset`, `scrollbar_trough`, `scrollbar_thumb`, `scrollbar_thumb_hot` |
 | `menu`, `menubar` | `Menu`, `Menubar` | itself, its padding each item's | `selection`, `underline_width`; a menu's `accelerator_color`, `separator_color`, `mark_width`; a bar's `hot_color` |
 | `tooltip` | `Tooltip` | itself | |
@@ -1780,7 +1782,7 @@ or lets it go, by hand.
 | `entry` | the arrows move the focus; Accept or typing engages | Left and Right move the caret; Up and Down move the focus; Back lets go |
 | `text` | the arrows move the focus; Accept or typing engages | every arrow moves the caret, and Enter is a line break; Back lets go |
 | `spinbox` | the arrows move the focus; Accept or typing engages | Up and Down step, Left and Right move the caret; Back lets go |
-| `listbox`, `treeview` | the arrows move the focus; Accept engages | the arrows move among the items; Enter and Space choose; Back lets go |
+| `listbox`, `treeview`, `table`, `iconview` | the arrows move the focus; Accept engages | the arrows move among the items; Enter and Space choose, and Enter activates a table's row and a grid's item; Back lets go |
 | `combobox` | the arrows move the focus; Accept opens its list | Up and Down choose the value before or after; open, its list has every key: Accept chooses, Back closes |
 | `scale` | the arrows along it step its value; those across it move the focus | the same |
 | `radiobutton` | the arrows choose the one before or after in its group, and move the focus there; past its ends they move the focus on | the same |
