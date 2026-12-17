@@ -260,7 +260,9 @@ static void tb_gui_dock_panel_drop(tb_gui_dock *dock, uint32_t index)
     }
     if (dock->drag_panel == index)
     {
+        /* The panel dragged is gone: the drag carries nothing. */
         dock->drag_panel = TB_DOCK_NONE;
+        dock->dragging = false;
     }
     else if (dock->drag_panel != TB_DOCK_NONE && dock->drag_panel > index)
     {
@@ -465,11 +467,40 @@ static void tb_gui_dock_detach(tb_gui_dock *dock, uint32_t group)
     held->node = TB_DOCK_NONE;
 }
 
+/* A group is going: what the mouse was doing with it is over. A drag that
+ * began on it, which the program ended by closing its panels, carries
+ * nothing any more. */
+static void tb_gui_dock_group_forget(tb_gui_dock *dock, uint32_t group)
+{
+    if (dock->drag_group == group)
+    {
+        dock->dragging = false;
+        dock->drag_group = TB_DOCK_NONE;
+    }
+    if (dock->drag_over == group)
+    {
+        dock->drag_over = TB_DOCK_NONE;
+    }
+    if (dock->target.group == group)
+    {
+        dock->target = (tb_dock_target){0};
+    }
+    if (dock->press_group == group)
+    {
+        dock->press_group = TB_DOCK_NONE;
+    }
+    if (dock->resize_group == group)
+    {
+        dock->resize_group = TB_DOCK_NONE;
+    }
+}
+
 /* Release a group with no tabs: out of the tree, its frame destroyed. */
 static void tb_gui_dock_group_free(tb_gui_dock *dock, uint32_t group)
 {
     const tb_widget frame = dock->groups[group].frame;
 
+    tb_gui_dock_group_forget(dock, group);
     tb_gui_dock_detach(dock, group);
     tb_free(dock->groups[group].tabs);
     dock->groups[group] = (tb_dock_group){0};
@@ -560,6 +591,7 @@ void tb_gui_dock_clear(tb_widget widget, tb_gui_dock *dock)
         if (dock->groups[index].used)
         {
             const tb_widget frame = dock->groups[index].frame;
+            tb_gui_dock_group_forget(dock, (uint32_t)index);
             tb_free(dock->groups[index].tabs);
             dock->groups[index] = (tb_dock_group){0};
             tb_widget_destroy(frame);
@@ -1521,15 +1553,19 @@ static void tb_gui_dock_drag_end(tb_widget widget, tb_gui_dock *dock, bool dropp
     if (dropped)
     {
         tb_gui_dock_drop(widget);
+        dock->drag_group = TB_DOCK_NONE;
+        dock->drag_panel = TB_DOCK_NONE;
         /* The GUI's drag ends with it, and its source is told nothing more. */
         tb_gui_cancel_drag(widget.gui);
         tb_gui_dock_user_changed(widget);
         return;
     }
-    if (dock->drag_moves && dock->groups[dock->drag_group].used)
+    if (dock->drag_moves && dock->drag_group != TB_DOCK_NONE && dock->groups[dock->drag_group].used)
     {
         dock->groups[dock->drag_group].float_rect = dock->drag_start;
     }
+    dock->drag_group = TB_DOCK_NONE;
+    dock->drag_panel = TB_DOCK_NONE;
     tb_gui_mark_widget_layout(widget.gui, widget.index);
 }
 

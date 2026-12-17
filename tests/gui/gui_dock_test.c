@@ -853,6 +853,62 @@ TB_TEST(gui_dock, escape_gives_a_drag_up)
     close_dock(&made);
 }
 
+/* The program changes the dock while its user drags: the panel dragged is
+ * closed, or removed, or a workspace is loaded. The drag carries nothing
+ * any more, and letting go changes nothing else. */
+TB_TEST(gui_dock, a_drag_whose_panel_goes_carries_nothing)
+{
+    dock_case made = {0};
+
+    open_dock(&made);
+    four_panels(&made);
+    const tb_vec2 tab = gui_middle(info_of(&made, "console").tab_rect);
+    const tb_vec2 mark = mark_of(info_of(&made, "inspector").rect, TB_DOCK_TAB);
+
+    /* Closed while it is dragged: its group goes with it. */
+    gui_move(&made.fixture, tab.x, tab.y);
+    gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
+    gui_move(&made.fixture, mark.x, mark.y);
+    TB_TEST_EXPECT(tb_gui_dragging(made.fixture.gui) != NULL);
+    TB_TEST_REQUIRE(tb_dock_close(made.dock, "console"));
+    gui_update(&made.fixture);
+    gui_move(&made.fixture, mark.x + 2.0f, mark.y);
+    gui_release(&made.fixture, TB_MOUSE_BUTTON_LEFT);
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT_UINT(info_of(&made, "console").state, ==, TB_DOCK_PANEL_CLOSED);
+    TB_TEST_EXPECT_UINT(tb_dock_panel_count(made.dock), ==, 4);
+    TB_TEST_EXPECT_INT(made.commands, ==, 0);
+
+    /* Removed while one of two tabs is dragged: the other stays put. */
+    (void)add_panel(&made, "notes", "scene", TB_DOCK_TAB, 0.0f);
+    const tb_vec2 notes = gui_middle(info_of(&made, "notes").tab_rect);
+    gui_move(&made.fixture, notes.x, notes.y);
+    gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
+    gui_move(&made.fixture, mark.x, mark.y);
+    TB_TEST_REQUIRE(tb_dock_remove(made.dock, "notes"));
+    gui_update(&made.fixture);
+    gui_release(&made.fixture, TB_MOUSE_BUTTON_LEFT);
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT_UINT(info_of(&made, "scene").group, !=, info_of(&made, "inspector").group);
+    TB_TEST_EXPECT_UINT(tb_dock_panel_count(made.dock), ==, 4);
+
+    /* A floating group resized as the dock is arranged anew. */
+    TB_TEST_REQUIRE(
+        tb_dock_float(made.dock, "inspector", (tb_canvas_rect){100.0f, 100.0f, 300.0f, 200.0f}));
+    TB_TEST_REQUIRE(tb_dock_set_default(made.dock));
+    const tb_canvas_rect floating = info_of(&made, "inspector").rect;
+    gui_move(&made.fixture, floating.x + floating.width - 2.0f, floating.y + 100.0f);
+    gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
+    gui_move(&made.fixture, floating.x + floating.width + 40.0f, floating.y + 100.0f);
+    TB_TEST_REQUIRE(tb_dock_reset(made.dock));
+    gui_update(&made.fixture);
+    gui_move(&made.fixture, floating.x + floating.width + 80.0f, floating.y + 100.0f);
+    gui_release(&made.fixture, TB_MOUSE_BUTTON_LEFT);
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT_FLOAT_NEAR(info_of(&made, "inspector").rect.width, 300.0f, 1.5);
+    close_dock(&made);
+}
+
 /* A floating group is resized by its edges and corners, the other edges
  * staying, and never smaller than it can be used at. */
 TB_TEST(gui_dock, a_floating_group_is_resized_by_its_edges)
