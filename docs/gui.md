@@ -46,8 +46,9 @@ The GUI is in two layers, as every API of the engine is
 
 **The primitive layer** assumes nothing of the program that uses it:
 widgets and their handles, kinds and their properties, the grid, events and
-bindings, variables, styles and themes, paint, layout files, and
-[drag and drop](#dragging-and-dropping) as `tb_widget_drag()`. A caller
+bindings, variables, styles and themes, paint, layout files,
+[drag and drop](#dragging-and-dropping) as `tb_widget_drag()`, and
+[docks](#docks-and-workspaces) with their workspaces as text. A caller
 builds any interface from them, in its own loop, and nothing here chooses a
 look, a layout or a behavior for it.
 
@@ -55,8 +56,9 @@ look, a layout or a behavior for it.
 application is expected to do: [looks](#looks-and-appearances) with a light
 and a dark appearance, the ready-made kinds of an application's window
 (tool bars, status bars, labeled frames, switches, segmented controls),
-drag sources (`tb_drag_source()`), message dialogs, navigation by a
-player's `ui` actions, and variables bound to settings. Each of its
+drag sources (`tb_drag_source()`), a dock's workspace kept in a file
+between runs (`tb_dock_keep()`), message dialogs, navigation by a player's
+`ui` actions, and variables bound to settings. Each of its
 opinions is an option, a style or a setting, and each can be done by hand
 with the primitives instead.
 
@@ -1279,8 +1281,8 @@ write a file that loads to less than the widgets were:
 - a widget whose kind says it holds what no property says
   (`tb_widget_class::unsaved`): menu items and a menu bar's entries, tree
   items and columns, a notebook's children that are not its tabs in their
-  order, a paned window's panes, an image widget's image, a canvas
-  widget's draw callback, and a message box's answers. Layout files have no types for them yet (issue #337); the same
+  order, a paned window's panes, a dock's panels, an image widget's image,
+  a canvas widget's draw callback, and a message box's answers. Layout files have no types for them yet (issue #337); the same
   kinds empty save and load as any other;
 - a property of a type layout files have no form for;
 - a command set in code with no registered name, and a variable with no
@@ -1466,6 +1468,8 @@ other than its declared one is ignored.
 | `segmented` | `Segmented` | its track, its padding each segment's | `selected_background`, `selected_text_color`, `hot_color`, `separator_color`, `inset` |
 | `surface` | `Surface` | its border and focus ring alone | |
 | `panedwindow` | `Panedwindow` | behind its panes | `sash_width`, `sash_color`, `sash_active_color` |
+| `dock` | `Dock` | where no group is docked | `sash_width`, `sash_color`, `sash_active_color`; `preview_color` (where a drag would land), `mark_background`, `mark_color`, `mark_hot_color` (the marks a drag is dropped on) |
+| a dock's group | `DockGroup` | behind its panel | a notebook's tab elements; `close_color`, `close_hot_background` (a tab's close mark), `float_border_color` (the band around a floating group) |
 | `messagebox` | `Messagebox` | | `frame_padding`, `spacing`, `button_spacing`; its frame is a `Dialog.Frame`, its title a `Title.Label` |
 | `image`, `canvas` | `Image`, `Canvas` | behind the image; behind the drawing, when it has a background | |
 

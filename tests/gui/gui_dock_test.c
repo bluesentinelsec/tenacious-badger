@@ -8,6 +8,7 @@
 #include "tb_test.h"
 
 #include "badger/memory.h"
+#include "badger/stream.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -1001,6 +1002,47 @@ TB_TEST(gui_dock, a_small_dock_shares_out_what_room_there_is)
 /* ---------------------------------------------------------------------------
  * Drawn, and at rest.
  * ------------------------------------------------------------------------- */
+
+/* The dock is a kind as any other: registered by its name, made without
+ * its constructor, and written to a layout file while it has no panels,
+ * which a layout file cannot hold: a workspace file holds where they are. */
+TB_TEST(gui_dock, a_dock_is_a_registered_kind_and_its_panels_are_no_layout_files)
+{
+    dock_case made = {0};
+    tb_gui_file_error error = {0};
+    tb_stream sink = {0};
+
+    open_dock(&made);
+    TB_TEST_EXPECT(tb_gui_find_class(made.fixture.gui, "dock") == tb_dock_class());
+    const tb_widget plain = tb_widget_create(tb_gui_root(made.fixture.gui), tb_dock_class());
+    TB_TEST_REQUIRE(tb_grid(plain, &(tb_grid_options){.row = 1}));
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT_UINT(tb_dock_panel_count(plain), ==, 0);
+    tb_stream_open_buffer(NULL, &sink);
+    TB_TEST_EXPECT_UINT(tb_gui_save(plain, &sink, &error), ==, TB_GUI_FILE_OK);
+    (void)tb_stream_close(&sink);
+    /* Made so, it takes panels as one made by tb_dock() does. */
+    const tb_widget panel = gui_box(plain, 10.0f, 10.0f);
+    TB_TEST_EXPECT(tb_dock_add(plain, panel, &(tb_dock_panel_desc){.id = "only"}));
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT(tb_widget_visible(panel));
+    tb_stream_open_buffer(NULL, &sink);
+    TB_TEST_EXPECT_UINT(tb_gui_save(plain, &sink, &error), ==, TB_GUI_FILE_INVALID);
+    (void)tb_stream_close(&sink);
+    /* A press on a dock where no group is does nothing, and a key from a
+     * child that is no panel is not the dock's. */
+    TB_TEST_REQUIRE(tb_dock_close(plain, "only"));
+    const tb_widget loose = gui_box_of(plain, gui_focus_box_class(), 10.0f, 10.0f);
+    TB_TEST_REQUIRE(tb_grid(loose, NULL));
+    gui_update(&made.fixture);
+    gui_click(&made.fixture, (tb_vec2){tb_widget_rect(plain).x + 1.0f,
+                                       tb_widget_rect(plain).y + tb_widget_rect(plain).height});
+    TB_TEST_REQUIRE(tb_widget_focus(loose));
+    gui_key(&made.fixture, TB_KEY_TAB, TB_MODIFIER_CONTROL);
+    TB_TEST_EXPECT_UINT(tb_dock_panel_count(plain), ==, 1);
+    TB_TEST_EXPECT_INT(made.commands, ==, 0);
+    close_dock(&made);
+}
 
 /* A dock draws its groups' tabs and its sashes in every look, and a dock
  * at rest allocates nothing, the mouse over it included. */

@@ -802,9 +802,12 @@ TB_TEST(gui_dock_file, a_kept_file_at_fault_is_reported_and_written_over)
     save_text(made.dock, text, sizeof(text));
     TB_TEST_EXPECT_STRING(written, ==, text);
     /* A directory where the file should be cannot be read as one: said,
-     * and the dock keeps its arrangement. */
+     * and the dock keeps its arrangement. Nor can it be written over: the
+     * user's next change is kept in the dock all the same. */
     TB_TEST_EXPECT(tb_dock_keep(made.dock, folder, &error));
     TB_TEST_EXPECT_UINT(error.result, ==, TB_GUI_FILE_INPUT_FAILED);
+    gui_click(&made.fixture, gui_middle(info_of(&made, "console").close_rect));
+    TB_TEST_EXPECT_UINT(info_of(&made, "console").state, ==, TB_DOCK_PANEL_CLOSED);
     TB_TEST_EXPECT(tb_dock_keep(made.dock, NULL, NULL));
     close_editor(&made);
 
