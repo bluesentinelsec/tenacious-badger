@@ -640,11 +640,11 @@ static void tb_dock_build(tb_widget widget, const tb_json_value *root)
         const tb_dock_panel *const panel = &dock->panels[index];
         if (panel->used && panel->group == TB_DOCK_NONE && !stays_closed[index])
         {
-            tb_gui_dock_tab_anywhere(widget, (uint32_t)index);
+            tb_gui_dock_tab_anywhere(widget, dock, (uint32_t)index);
         }
     }
     tb_free(stays_closed);
-    tb_gui_dock_changed(widget, tb_gui_dock_of(widget));
+    tb_gui_dock_changed(widget, dock);
 }
 
 tb_gui_file_result tb_dock_load(tb_widget dock, const char *text, size_t length, const char *name,

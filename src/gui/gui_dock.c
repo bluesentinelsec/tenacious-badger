@@ -296,12 +296,16 @@ uint32_t tb_gui_dock_group_new(tb_widget widget, tb_gui_dock *dock)
     dock->groups[found] = (tb_dock_group){
         .used = true, .serial = dock->next_serial, .node = TB_DOCK_NONE, .hot = SIZE_MAX};
     dock->next_serial++;
-    /* Its frame, which draws its tabs: placed with it, as it is arranged. */
+    /* Its frame, which draws its tabs: placed with it, as it is arranged.
+     * The dock's data is its own block, which making a widget does not
+     * move. */
     const tb_widget frame = tb_widget_create(widget, tb_gui_dock_frame_class());
-    tb_gui_dock *const now = tb_widget_data(widget);
     tb_gui_dock_frame *const held = tb_widget_data(frame);
-    held->group = found;
-    now->groups[found].frame = frame;
+    if (held != NULL)
+    {
+        held->group = found;
+    }
+    dock->groups[found].frame = frame;
     (void)tb_grid(frame, NULL);
     return found;
 }
@@ -817,7 +821,6 @@ void tb_gui_dock_changed(tb_widget widget, tb_gui_dock *dock)
     if (!tb_widget_alive(dock->overlay))
     {
         const tb_widget overlay = tb_widget_create(widget, tb_gui_dock_overlay_class());
-        dock = tb_widget_data(widget);
         dock->overlay = overlay;
         (void)tb_grid(overlay, NULL);
     }
@@ -996,10 +999,9 @@ static void tb_gui_dock_put(tb_widget child, tb_canvas_rect rect)
 
 static void tb_gui_dock_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
 {
-    tb_gui_dock *dock = data;
+    tb_gui_dock *const dock = data;
 
     tb_gui_dock_prune(widget, dock);
-    dock = tb_widget_data(widget);
     dock->inner = rect;
     if (dock->root != TB_DOCK_NONE)
     {
@@ -1297,21 +1299,20 @@ static tb_canvas_rect tb_gui_dock_float_chosen(const tb_gui_dock *dock, tb_canva
 }
 
 /* Put a panel in a floating group of its own, in front. */
-static void tb_gui_dock_float_panel(tb_widget widget, uint32_t panel, tb_canvas_rect rect)
+static void tb_gui_dock_float_panel(tb_widget widget, tb_gui_dock *dock, uint32_t panel,
+                                    tb_canvas_rect rect)
 {
-    const uint32_t group = tb_gui_dock_group_new(widget, tb_gui_dock_of(widget));
-    tb_gui_dock *const dock = tb_gui_dock_of(widget);
+    const uint32_t group = tb_gui_dock_group_new(widget, dock);
 
     tb_gui_dock_group_float(dock, group, rect);
     tb_gui_dock_move(dock, panel, group, 0);
 }
 
 /* Put a panel in a group of its own on a side of a node, or of the dock. */
-static void tb_gui_dock_split_panel(tb_widget widget, uint32_t panel, uint32_t beside,
-                                    tb_dock_side side, float share)
+static void tb_gui_dock_split_panel(tb_widget widget, tb_gui_dock *dock, uint32_t panel,
+                                    uint32_t beside, tb_dock_side side, float share)
 {
-    const uint32_t group = tb_gui_dock_group_new(widget, tb_gui_dock_of(widget));
-    tb_gui_dock *const dock = tb_gui_dock_of(widget);
+    const uint32_t group = tb_gui_dock_group_new(widget, dock);
 
     tb_gui_dock_insert(dock, group, beside, side, share);
     tb_gui_dock_move(dock, panel, group, 0);
@@ -1319,14 +1320,13 @@ static void tb_gui_dock_split_panel(tb_widget widget, uint32_t panel, uint32_t b
 
 /* Put a panel among the tabs of the docked group with the most room, or in
  * the dock's first group. */
-void tb_gui_dock_tab_anywhere(tb_widget widget, uint32_t panel)
+void tb_gui_dock_tab_anywhere(tb_widget widget, tb_gui_dock *dock, uint32_t panel)
 {
-    tb_gui_dock *const dock = tb_gui_dock_of(widget);
     const uint32_t largest = tb_gui_dock_largest(dock);
 
     if (largest == TB_DOCK_NONE)
     {
-        tb_gui_dock_split_panel(widget, panel, TB_DOCK_NONE, TB_DOCK_LEFT, TB_DOCK_HALF);
+        tb_gui_dock_split_panel(widget, dock, panel, TB_DOCK_NONE, TB_DOCK_LEFT, TB_DOCK_HALF);
         return;
     }
     if (dock->panels[panel].group != largest)
@@ -1371,9 +1371,8 @@ static void tb_gui_dock_close_panel(tb_widget widget, tb_gui_dock *dock, uint32_
 
 /* Show a closed panel where it was: in its group, if that group is still
  * there; floating as it was; or among the tabs of the largest group. */
-static void tb_gui_dock_show_panel(tb_widget widget, uint32_t index)
+static void tb_gui_dock_show_panel(tb_widget widget, tb_gui_dock *dock, uint32_t index)
 {
-    tb_gui_dock *dock = tb_gui_dock_of(widget);
     const tb_dock_panel panel = dock->panels[index];
     const bool there = panel.last_group != TB_DOCK_NONE && panel.last_group < dock->group_count &&
                        dock->groups[panel.last_group].used &&
@@ -1389,13 +1388,12 @@ static void tb_gui_dock_show_panel(tb_widget widget, uint32_t index)
     }
     else if (panel.last_floating)
     {
-        tb_gui_dock_float_panel(widget, index, panel.last_rect);
+        tb_gui_dock_float_panel(widget, dock, index, panel.last_rect);
     }
     else
     {
-        tb_gui_dock_tab_anywhere(widget, index);
+        tb_gui_dock_tab_anywhere(widget, dock, index);
     }
-    dock = tb_gui_dock_of(widget);
     tb_gui_dock_changed(widget, dock);
 }
 
@@ -1486,9 +1484,8 @@ static uint32_t *tb_gui_dock_carried(const tb_gui_dock *dock, size_t *count)
 }
 
 /* Drop what is dragged where the drag's target says. */
-static void tb_gui_dock_drop(tb_widget widget)
+static void tb_gui_dock_drop(tb_widget widget, tb_gui_dock *dock)
 {
-    tb_gui_dock *dock = tb_gui_dock_of(widget);
     const tb_dock_target target = dock->target;
     size_t count = 0;
     uint32_t *const panels = tb_gui_dock_carried(dock, &count);
@@ -1512,7 +1509,6 @@ static void tb_gui_dock_drop(tb_widget widget)
     case TB_DOCK_TARGET_EDGE:
     case TB_DOCK_TARGET_FLOAT:
         group = tb_gui_dock_group_new(widget, dock);
-        dock = tb_gui_dock_of(widget);
         if (target.kind == TB_DOCK_TARGET_FLOAT)
         {
             tb_gui_dock_group_float(dock, group,
@@ -1552,7 +1548,7 @@ static void tb_gui_dock_drag_end(tb_widget widget, tb_gui_dock *dock, bool dropp
     dock->press_group = TB_DOCK_NONE;
     if (dropped)
     {
-        tb_gui_dock_drop(widget);
+        tb_gui_dock_drop(widget, dock);
         dock->drag_group = TB_DOCK_NONE;
         dock->drag_panel = TB_DOCK_NONE;
         /* The GUI's drag ends with it, and its source is told nothing more. */
@@ -2373,7 +2369,7 @@ static tb_gui_dock *tb_gui_dock_pruned(tb_widget widget)
         return NULL;
     }
     tb_gui_dock_prune(widget, dock);
-    return tb_gui_dock_of(widget);
+    return dock;
 }
 
 /* An id is one line of text, and not empty. */
@@ -2394,10 +2390,10 @@ static bool tb_gui_dock_id_fits(const char *id)
 }
 
 /* Put a panel by another, or by the dock: what tb_dock_place() says. */
-static bool tb_gui_dock_put_panel(tb_widget widget, uint32_t panel, const char *beside,
-                                  tb_dock_side side, float share, tb_canvas_rect floating)
+static bool tb_gui_dock_put_panel(tb_widget widget, tb_gui_dock *dock, uint32_t panel,
+                                  const char *beside, tb_dock_side side, float share,
+                                  tb_canvas_rect floating)
 {
-    tb_gui_dock *dock = tb_gui_dock_of(widget);
     const uint32_t other = tb_gui_dock_find_id(dock, beside);
     const bool sideways = side == TB_DOCK_LEFT || side == TB_DOCK_RIGHT || side == TB_DOCK_TOP ||
                           side == TB_DOCK_BOTTOM;
@@ -2428,11 +2424,11 @@ static bool tb_gui_dock_put_panel(tb_widget widget, uint32_t panel, const char *
     }
     if (side == TB_DOCK_FLOAT)
     {
-        tb_gui_dock_float_panel(widget, panel, tb_gui_dock_float_chosen(dock, floating));
+        tb_gui_dock_float_panel(widget, dock, panel, tb_gui_dock_float_chosen(dock, floating));
     }
     else if (side == TB_DOCK_TAB && by == TB_DOCK_NONE)
     {
-        tb_gui_dock_tab_anywhere(widget, panel);
+        tb_gui_dock_tab_anywhere(widget, dock, panel);
     }
     else if (side == TB_DOCK_TAB)
     {
@@ -2444,10 +2440,10 @@ static bool tb_gui_dock_put_panel(tb_widget widget, uint32_t panel, const char *
     }
     else
     {
-        tb_gui_dock_split_panel(
-            widget, panel, by != TB_DOCK_NONE ? dock->groups[by].node : dock->root, side, taken);
+        tb_gui_dock_split_panel(widget, dock, panel,
+                                by != TB_DOCK_NONE ? dock->groups[by].node : dock->root, side,
+                                taken);
     }
-    dock = tb_gui_dock_of(widget);
     tb_gui_dock_changed(widget, dock);
     return true;
 }
@@ -2477,9 +2473,9 @@ bool tb_dock_add(tb_widget dock, tb_widget panel, const tb_dock_panel_desc *desc
                                           .group = TB_DOCK_NONE,
                                           .last_group = TB_DOCK_NONE};
     (void)tb_grid(panel, NULL);
-    if (!tb_gui_dock_put_panel(dock, index, desc->beside, desc->side, desc->share, desc->floating))
+    if (!tb_gui_dock_put_panel(dock, data, index, desc->beside, desc->side, desc->share,
+                               desc->floating))
     {
-        data = tb_gui_dock_of(dock);
         tb_gui_dock_panel_drop(data, index);
         return false;
     }
@@ -2500,7 +2496,10 @@ bool tb_dock_remove(tb_widget dock, const char *id)
     tb_gui_dock_take(data, index, TB_DOCK_NONE);
     tb_gui_dock_panel_drop(data, index);
     /* The dock's no more: it is placed by its cell again, and hidden. */
-    node->placed = false;
+    if (node != NULL)
+    {
+        node->placed = false;
+    }
     tb_widget_set_visible(panel, false);
     tb_gui_dock_changed(dock, data);
     return true;
@@ -2516,7 +2515,7 @@ bool tb_dock_place(tb_widget dock, const char *id, const char *beside, tb_dock_s
     {
         return false;
     }
-    return tb_gui_dock_put_panel(dock, index, beside, side, share, (tb_canvas_rect){0});
+    return tb_gui_dock_put_panel(dock, data, index, beside, side, share, (tb_canvas_rect){0});
 }
 
 bool tb_dock_float(tb_widget dock, const char *id, tb_canvas_rect rect)
@@ -2528,7 +2527,7 @@ bool tb_dock_float(tb_widget dock, const char *id, tb_canvas_rect rect)
     {
         return false;
     }
-    return tb_gui_dock_put_panel(dock, index, NULL, TB_DOCK_FLOAT, 0.0f, rect);
+    return tb_gui_dock_put_panel(dock, data, index, NULL, TB_DOCK_FLOAT, 0.0f, rect);
 }
 
 bool tb_dock_close(tb_widget dock, const char *id)
@@ -2546,14 +2545,14 @@ bool tb_dock_close(tb_widget dock, const char *id)
 
 bool tb_dock_show(tb_widget dock, const char *id)
 {
-    const tb_gui_dock *const data = tb_gui_dock_pruned(dock);
+    tb_gui_dock *const data = tb_gui_dock_pruned(dock);
     const uint32_t index = data != NULL ? tb_gui_dock_find_id(data, id) : TB_DOCK_NONE;
 
     if (index == TB_DOCK_NONE)
     {
         return false;
     }
-    tb_gui_dock_show_panel(dock, index);
+    tb_gui_dock_show_panel(dock, data, index);
     return true;
 }
 

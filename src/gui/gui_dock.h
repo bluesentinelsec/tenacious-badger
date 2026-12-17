@@ -142,7 +142,10 @@ typedef struct tb_gui_dock
     size_t default_length;
 } tb_gui_dock;
 
-/* gui_dock.c. A dock's data; NULL for a stale handle or another kind. */
+/* gui_dock.c. A dock's data; NULL for a stale handle or another kind. The
+ * data is a block of the dock's own for as long as it lives: making and
+ * destroying widgets does not move it, so the functions below are given it
+ * with its widget and never fetch it again. */
 tb_gui_dock *tb_gui_dock_of(tb_widget widget);
 /* Forget the panels whose widgets were destroyed. */
 void tb_gui_dock_prune(tb_widget widget, tb_gui_dock *dock);
@@ -167,7 +170,7 @@ void tb_gui_dock_group_float(tb_gui_dock *dock, uint32_t group, tb_canvas_rect r
 uint32_t tb_gui_dock_largest(const tb_gui_dock *dock);
 /* Put a panel among the tabs of the docked group with the most room, or in
  * a first group when none is docked, and choose it. */
-void tb_gui_dock_tab_anywhere(tb_widget widget, uint32_t panel);
+void tb_gui_dock_tab_anywhere(tb_widget widget, tb_gui_dock *dock, uint32_t panel);
 /* The arrangement changed: show what is to be shown, order the widgets, and
  * lay the dock out again. */
 void tb_gui_dock_changed(tb_widget widget, tb_gui_dock *dock);
