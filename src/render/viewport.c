@@ -354,6 +354,60 @@ bool tb_viewport_parse_color(const char *text, tb_vec4 *color)
     return true;
 }
 
+tb_orientation tb_orientation_of(uint32_t width, uint32_t height)
+{
+    return height > width ? TB_ORIENTATION_PORTRAIT : TB_ORIENTATION_LANDSCAPE;
+}
+
+const char *tb_orientation_name(tb_orientation orientation)
+{
+    switch (orientation)
+    {
+    case TB_ORIENTATION_LANDSCAPE:
+        return "landscape";
+    case TB_ORIENTATION_PORTRAIT:
+        return "portrait";
+    case TB_ORIENTATION_ANY:
+        return "any";
+    }
+    return "unknown";
+}
+
+tb_viewport_policy tb_viewport_policy_oriented(const tb_viewport_policy *policy, uint32_t permitted,
+                                               uint32_t frame_width, uint32_t frame_height)
+{
+    TB_ASSERT(policy != NULL);
+    tb_viewport_policy turned = *policy;
+    const uint32_t allowed =
+        (permitted & (uint32_t)TB_ORIENTATION_ANY) != 0u ? permitted : (uint32_t)TB_ORIENTATION_ANY;
+
+    if (policy->design_width == 0 || policy->design_height == 0)
+    {
+        return turned;
+    }
+    const tb_orientation designed = tb_orientation_of(policy->design_width, policy->design_height);
+    const tb_orientation framed = tb_orientation_of(frame_width, frame_height);
+    /* The frame's orientation where it is permitted; or else the design's
+     * own; or else the one that is permitted. */
+    tb_orientation wanted = designed;
+
+    if ((allowed & (uint32_t)framed) != 0u)
+    {
+        wanted = framed;
+    }
+    else if ((allowed & (uint32_t)designed) == 0u)
+    {
+        wanted = designed == TB_ORIENTATION_PORTRAIT ? TB_ORIENTATION_LANDSCAPE
+                                                     : TB_ORIENTATION_PORTRAIT;
+    }
+    if (wanted != designed)
+    {
+        turned.design_width = policy->design_height;
+        turned.design_height = policy->design_width;
+    }
+    return turned;
+}
+
 const char *tb_viewport_aspect_name(tb_viewport_aspect aspect)
 {
     return (size_t)aspect < TB_VIEWPORT_ASPECT_COUNT ? tb_viewport_aspect_names[aspect] : "unknown";

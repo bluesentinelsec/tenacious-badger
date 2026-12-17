@@ -55,8 +55,8 @@ change without a new record):
 - Orientation is a set of permitted orientations beside the design
   resolution. A permitted orientation turns the design with the frame; a
   denied one keeps the design's shape.
-- The defaults chosen for each profile are documented with the runner,
-  under `docs/`.
+- The defaults chosen for each profile, and why, are in
+  [applications](../applications.md).
 
 **Rules out:**
 - An API with only a high level, or only a low one.

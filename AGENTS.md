@@ -231,7 +231,7 @@ entries of a registry, so a project adds its own.
 ### Shared code
 
 A library is code another program uses. There are three ways to share it,
-and the contract of each is written down under `docs/`.
+and the contract of each is written down ([modules](docs/modules.md)).
 
 - **A Ruby library** is a `library` project, fetched with `badger get` by
   its module path and pinned in `badger.lock` (decision 0010).

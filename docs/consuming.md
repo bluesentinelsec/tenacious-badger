@@ -58,6 +58,21 @@ bundle the engine with your distribution. The exported CMake target carries
 include paths and linkage; it does not package the application's runtime files.
 See [desktop releases](releasing.md) for badger's reference layouts.
 
+## Extending the runtime with native modules
+
+A project that takes the engine either way has `badger_add_module()` and
+`badger_fetch_module()`: C code of its own, or fetched from a git
+repository at configure time, that extends the runtime through its
+registries, linked into the program or loaded while it runs. See
+[modules](modules.md).
+
+```cmake
+badger_fetch_module(NAME weather
+    GIT_REPOSITORY https://github.com/someone/weather.git
+    GIT_TAG v1.2.0)
+target_link_libraries(game PRIVATE weather)
+```
+
 ## API example and interoperability checks
 
 ```c

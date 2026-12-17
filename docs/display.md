@@ -199,6 +199,46 @@ pillarboxes, whatever the app's aspect. `21_9` is 64:27, the 2560 by 1080
 of those displays. `tb_viewport_aspect_ratio_from_settings()` gives the
 ratio, 0 for `auto`.
 
+### Orientation
+
+A frame is **landscape** when it is at least as wide as it is tall, and
+**portrait** when it is taller (`tb_orientation_of()`); so is a design. A
+phone turned on its side, or a window dragged taller than wide, gives the
+policy a frame of the other orientation.
+
+What happens then is the app's to say, and the policy has a primitive for
+it. `tb_viewport_policy_oriented()` takes a policy, the orientations the
+app permits, and the frame's size, and returns the policy with its design
+turned or not:
+
+| The frame's orientation | The design |
+| --- | --- |
+| is the design's | as it is |
+| is not the design's, and is permitted | turned: its width and its height exchanged, so that the layout is made again for the frame's shape |
+| is not the design's, and is denied | as it is: the policy's aspect fits it to the frame as it fits any design, between bars or by showing more |
+
+A design whose own orientation is not permitted is turned to one that is,
+on any frame. No orientations given is any (`TB_ORIENTATION_ANY`), and a
+policy without a design size has no shape to turn.
+
+```c
+tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+tb_viewport_policy_from_settings(engine, &policy);
+/* a design made in portrait, on a phone that may be held either way */
+policy = tb_viewport_policy_oriented(&policy, TB_ORIENTATION_ANY, frame_width, frame_height);
+tb_renderer_set_viewport_policy(renderer, &policy, aspect_ratio);
+```
+
+| A 390 by 844 design, `keep_width`, on a 1920 by 1080 frame | Units shown | The viewport |
+| --- | --- | --- |
+| landscape permitted | 844 by 474.75 | the whole frame |
+| portrait alone | 390 by 844 | about 499 pixels wide, pillarboxed |
+
+The function is pure: it reads no device, and holds none to an
+orientation. Which orientations an app permits is its
+[application profile](applications.md#the-design-resolution-and-orientation)'s
+default, or its own choice; the application runner applies it each frame.
+
 ### Examples
 
 A design of 1920 by 1080, expanded, on any frame is the whole frame, at the

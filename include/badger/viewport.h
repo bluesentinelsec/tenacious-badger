@@ -46,6 +46,13 @@
  * narrows the frame first: when it is not `auto`, the policy works within
  * the largest centered rectangle of that shape.
  *
+ * **Orientation** (#tb_orientation) is whether a frame, or a design, is
+ * wider than tall or taller than wide. An app permits a set of them, and
+ * tb_viewport_policy_oriented() turns a policy's design with the frame
+ * where the frame's orientation is permitted, and keeps its shape where it
+ * is denied. It decides nothing else: which orientations an app permits is
+ * the app's to say, or its application profile's (badger/app.h).
+ *
  * See docs/display.md.
  *
  * @par Threading
@@ -308,6 +315,57 @@ TB_API tb_vec2 tb_viewport_design_anchor(const tb_viewport *viewport, tb_vec2 an
  * @par Threading Thread-safe.
  */
 TB_API float tb_viewport_uniform_scale(const tb_viewport *viewport);
+
+/**
+ * @brief Whether a frame, or a design, is wider than tall or taller than
+ * wide. Each is a bit, so that a set of them is permitted
+ * (tb_viewport_policy_oriented()).
+ */
+typedef enum tb_orientation
+{
+    TB_ORIENTATION_LANDSCAPE = 1, /**< At least as wide as tall. */
+    TB_ORIENTATION_PORTRAIT = 2,  /**< Taller than wide. */
+    TB_ORIENTATION_ANY = 3        /**< Both: every orientation is permitted. */
+} tb_orientation;
+
+/**
+ * @brief The orientation of a size: of a frame, in pixels, or of a design,
+ * in units. A square is landscape, and so is a size of nothing.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_orientation tb_orientation_of(uint32_t width, uint32_t height);
+
+/** @brief An orientation's name: "landscape", "portrait" or "any";
+ * "unknown" for another value. @par Threading Thread-safe. */
+TB_API const char *tb_orientation_name(tb_orientation orientation);
+
+/**
+ * @brief A policy with its design turned to suit a frame, among the
+ * orientations an app permits: the primitive of rotation.
+ *
+ * The design is turned, its width and its height exchanged, when the
+ * frame's orientation is not the design's and is permitted: a portrait
+ * design on a frame turned to landscape becomes a landscape design, laid
+ * out again. Where the frame's orientation is denied, the design keeps its
+ * shape, and the policy's aspect fits it to the frame as it fits any
+ * design, between bars or by showing more. A design whose own orientation
+ * is not permitted is turned to one that is, on any frame.
+ *
+ * Pure: it reads no device, and asks none to stay as it is. A platform
+ * that can hold its display to an orientation is asked by its window.
+ *
+ * @param policy Required.
+ * @param permitted The #tb_orientation bits permitted; 0 is
+ * #TB_ORIENTATION_ANY.
+ * @param frame_width The frame's pixels across.
+ * @param frame_height The frame's pixels down.
+ * @return The policy, with its design turned or not. A policy without a
+ * design size is returned as it is: it has no shape to turn.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_viewport_policy tb_viewport_policy_oriented(const tb_viewport_policy *policy,
+                                                      uint32_t permitted, uint32_t frame_width,
+                                                      uint32_t frame_height);
 
 /**
  * @brief The policy the engine's settings describe: `display.design_width`,
