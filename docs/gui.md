@@ -160,6 +160,9 @@ Every widget has the common properties, before its kind's:
 | `padx`, `pady` | pair | space outside it, on each side |
 | `ipadx`, `ipady` | number | space added inside it, on both sides |
 | `grid_anchor` | enum | where its own grid is placed when it has room to spare |
+| `opacity` | number | how see-through it and its children are drawn, from 0 to 1 (see [animation](#animation)) |
+| `shift` | pair | units it and its children are drawn from where the grid places them |
+| `scale` | number | how large it and its children are drawn, about its middle |
 
 A kind's property is a value at an offset in the widget's data, which the
 GUI reads and writes itself, or a pair of functions. Text at an offset is a
@@ -877,6 +880,91 @@ nothing dropped; a source destroyed ends it without a word.
 `tb_gui_dragging()` says what is being dragged, for a target that shows
 where it would land.
 
+## Animation
+
+A game's menus slide and fade, its HUD's meters ease, and a button answers
+the mouse with more than a jump of color. Animation has the two layers
+every API has.
+
+**The primitive layer** is three numbers of a widget, and a function that
+moves any number over a time.
+
+| Function | Property | What |
+| --- | --- | --- |
+| `tb_widget_set_opacity` | `opacity` | the widget and every widget in it drawn more or less see-through, from 0 to 1 |
+| `tb_widget_set_shift` | `shift` | drawn that many units from where the grid places it |
+| `tb_widget_set_scale` | `scale` | drawn larger or smaller about its middle |
+
+Drawing and the mouse follow them; layout does not. A widget slid in from
+a side takes no room where it is drawn and leaves none where it is laid
+out, so nothing around it moves; it is still seen only through the widgets
+it is in, so a panel slid past its frame's edge is cut off there; and the
+mouse finds it where it is drawn. The events it is given hold the mouse as
+its layout has it, so a kind compares them with its rectangle as it always
+did, and `tb_widget_point()` does the same for any point. A widget drawn
+as laid out costs nothing for any of this.
+
+```c
+tb_widget_animate(panel, &(tb_animation_desc){
+    .property = "shift",
+    .from = tb_gui_vec2((tb_vec2){-320.0f, 0.0f}), .has_from = true,
+    .to = tb_gui_vec2((tb_vec2){0}),
+    .duration = 0.25, .ease = TB_GUI_EASE_OUT});
+```
+
+`tb_widget_animate()` moves a property from one value to another: the
+three above, or any property of a kind that is a number, a pair or a
+color, as a progress bar's `value` or an image's `tint`. A property that
+changes a size lays its widget out as it goes.
+
+- **It starts** from the value the property has when its `delay` has
+  passed, or from `from`.
+- **It eases** by a curve: out (the default: fast, then settling), linear,
+  in, in and out, out past its end and back (a pop), out with bounces, and
+  out as a spring. `tb_gui_ease_at()` is the curve alone.
+- **It repeats** `repeat` more times, or for ever at -1, and goes back
+  each other run when it is a `yoyo`.
+- **It follows another** when `after` names one: a sequence. Animations
+  with nothing between them run together: a group.
+- **It ends** at `to` exactly, and tells its `done` callback whether it
+  finished. One animation moves a property of a widget: a second takes
+  over from where the property is, and the first hears that it did not
+  finish. `tb_animation_stop()` ends one where it is, or at its end.
+- A widget destroyed takes its animations with it.
+
+**Animations take their time, whatever the frame rate.** They advance by
+the seconds `tb_gui_update()` is given, not by frames and not by a game's
+fixed tick, so one of 0.6 seconds is half way after 0.3 at 30, 60 or 144
+frames a second, and one long frame ends it at its end. Running
+animations allocate nothing.
+
+**The productivity layer** is what menus are made of:
+
+- `tb_widget_fade(widget, opacity, seconds)` and
+  `tb_widget_slide_in(widget, from, seconds)`.
+- `tb_gui_transition_between(from, to, how, seconds)` goes from one screen
+  to another: a fade, a slide to a side, or a zoom. The screen that comes
+  is shown at once and comes in; the one that goes is hidden when it has
+  gone, drawn as laid out again for the next time; and the focus goes to
+  the new screen's default when it was in the old. Neither is made or
+  destroyed, so a game builds its menus once.
+
+### Styles that ease
+
+A style with a `transition` eases its colors to those of the widget's next
+state over that many seconds: a button's ground to its hover color and
+back, a field's border to the accent as it takes the focus. A change
+undone on its way goes back from where it got to. Only colors ease, so
+layout never moves, and only what is drawn: `tb_style_of()` asked from a
+kind's `draw` gives the colors on their way (`tb_style_shown()`), and
+asked anywhere else gives the state's own. The engine's looks, `badger`
+and `solarized`, ease every control in 0.12 seconds; the classic look
+changes at once, as it always did.
+
+**Not animated yet:** a widget turned (the canvas draws no rotated
+rectangles), the parts of a kind (a switch's knob crossing its track),
+and animations declared in layout files.
+
 ## Looks and appearances
 
 A **look** is a named family of themes with a light and a dark
@@ -1214,6 +1302,7 @@ kind may draw by, and its kind's elements:
 | `font` | font | its text's font (see [fonts](#fonts-of-styles)) |
 | `text_color` | color | its text |
 | `focus_color`, `focus_width` | color, number | the ring drawn with the focus: set in a focused state |
+| `transition` | number | seconds its colors take to follow a change of state (see [styles that ease](#styles-that-ease)); 0 for at once |
 
 A value no theme gives is zero: transparent, of no width, no padding, and
 the GUI's own font. `tb_gui_paint_box` draws a style's box over a
@@ -1813,6 +1902,14 @@ keys on them, their variables, a surface's points), a drag carried,
 dropped up the tree, begun by a source, and ended every way, and the looks:
 the registry, each look light and dark with text that reads on its ground,
 widgets restyled as it changes, and a look registered by a game.
+`gui_animate_test.c` covers animation: a widget and what is in it drawn
+moved, sized and faded with its place and its neighbor untouched, still
+clipped by what it is in, and found by the mouse where it is drawn; a
+property animated to its end over its time, as far along at 30, 60 and
+144 frames a second; delays, sequences, repeats there and back,
+replacement, stopping, and widgets destroyed on the way; every curve from
+0 to 1; screens that give way to one another in each way, with the focus;
+and styles whose colors ease to the next state and back from half way.
 `gui_performance_test.c` covers what keeps an update fast, by what the GUI
 does and never by a clock: a change measures the widget it touches and no
 other; scrolling moves widgets without measuring them; widgets changed a

@@ -168,6 +168,12 @@ static bool tb_gui_deliver_to(tb_gui *gui, tb_widget widget, tb_gui_event *event
         return false;
     }
     event->widget = widget;
+    if (gui->transformed_count > 0)
+    {
+        /* The mouse's place as this widget's layout has it, so that a kind
+         * compares it with its rectangle whatever it is drawn moved by. */
+        event->position = tb_gui_point_in(gui, widget.index, gui->mouse);
+    }
     event->local = (tb_vec2){event->position.x - node->rect.x, event->position.y - node->rect.y};
     gui->dispatch_depth++;
     gui->event_accepted = false;
@@ -638,13 +644,23 @@ void tb_gui_focus_next(tb_gui *gui, bool backward)
 static uint32_t tb_gui_hit(tb_gui *gui, uint32_t index, tb_vec2 point, tb_canvas_rect clip)
 {
     const tb_gui_node *const node = tb_gui_node_at(gui, index);
-    const tb_canvas_rect inner = tb_ui_rect_intersect(clip, node->rect);
 
-    if (!node->shown || !tb_ui_rect_contains(inner, point))
+    /* Within what it is seen through, where the point is; then within the
+     * widget, where its layout has the point: a widget drawn moved or
+     * scaled is found where it is drawn. */
+    if (!node->shown || !tb_ui_rect_contains(clip, point))
     {
         return TB_GUI_NO_NODE;
     }
-    const tb_canvas_rect seen = tb_ui_rect_intersect(inner, node->clip);
+    if (gui->transformed_count > 0)
+    {
+        point = tb_gui_untransform(node, point);
+    }
+    if (!tb_ui_rect_contains(node->rect, point))
+    {
+        return TB_GUI_NO_NODE;
+    }
+    const tb_canvas_rect seen = tb_ui_rect_intersect(node->rect, node->clip);
     for (uint32_t child = node->last_child; child != TB_GUI_NO_NODE;
          child = tb_gui_node_at(gui, child)->previous)
     {

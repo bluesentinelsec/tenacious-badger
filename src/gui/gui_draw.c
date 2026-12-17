@@ -202,6 +202,7 @@ static void tb_gui_draw_node(tb_gui *gui, uint32_t index, tb_canvas_rect clip, i
     {
         return;
     }
+    const size_t first = gui->paint.count;
     if (node->kind->draw != NULL)
     {
         tb_gui_paint paint = {.gui = gui,
@@ -222,6 +223,12 @@ static void tb_gui_draw_node(tb_gui *gui, uint32_t index, tb_canvas_rect clip, i
             tb_gui_draw_node(gui, child, seen, layer);
         }
     }
+    if (gui->transformed_count > 0)
+    {
+        /* What it and the widgets in it drew is moved, sized and faded as
+         * one, after the fact: a widget drawn as laid out costs nothing. */
+        tb_gui_transform_commands(gui, index, first, clip);
+    }
 }
 
 void tb_gui_build_commands(tb_gui *gui)
@@ -240,6 +247,7 @@ void tb_gui_build_commands(tb_gui *gui)
     }
     tb_arena_reset(gui->arena);
     tb_ui_paint_reset(&gui->paint, gui->view.scale);
+    gui->painting = true;
     tb_gui_draw_node(gui, 0, all, gui->layer);
     for (size_t index = 0; index < gui->modal_count; index++)
     {
@@ -263,6 +271,7 @@ void tb_gui_build_commands(tb_gui *gui)
     }
     /* What is dragged is in front of everything. */
     tb_gui_drag_draw(gui, gui->layer + 1 + (int32_t)(gui->modal_count + gui->popup_count));
+    gui->painting = false;
 }
 
 const tb_ui_command *tb_gui_commands(const tb_gui *gui, size_t *count)

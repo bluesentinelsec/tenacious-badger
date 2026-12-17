@@ -332,6 +332,46 @@ static bool tb_gui_set_ipady(tb_widget widget, void *data, const tb_gui_value *v
     return tb_gui_regrid(widget, &options);
 }
 
+static bool tb_gui_get_opacity(tb_widget widget, const void *data, tb_gui_value *value)
+{
+    (void)data;
+    *value = tb_gui_float(tb_widget_opacity(widget));
+    return true;
+}
+
+static bool tb_gui_set_opacity(tb_widget widget, void *data, const tb_gui_value *value)
+{
+    (void)data;
+    return !isnan(value->number) && tb_widget_set_opacity(widget, value->number);
+}
+
+static bool tb_gui_get_shift(tb_widget widget, const void *data, tb_gui_value *value)
+{
+    (void)data;
+    *value = tb_gui_vec2(tb_widget_shift(widget));
+    return true;
+}
+
+static bool tb_gui_set_shift(tb_widget widget, void *data, const tb_gui_value *value)
+{
+    (void)data;
+    return isfinite(value->vec2.x) && isfinite(value->vec2.y) &&
+           tb_widget_set_shift(widget, value->vec2);
+}
+
+static bool tb_gui_get_scale(tb_widget widget, const void *data, tb_gui_value *value)
+{
+    (void)data;
+    *value = tb_gui_float(tb_widget_scale(widget));
+    return true;
+}
+
+static bool tb_gui_set_scale_of(tb_widget widget, void *data, const tb_gui_value *value)
+{
+    (void)data;
+    return tb_widget_set_scale(widget, value->number);
+}
+
 #define TB_GUI_COMMON(property_name, property_type, property_flags, getter, setter)                \
     {.name = (property_name),                                                                      \
      .type = (property_type),                                                                      \
@@ -384,6 +424,9 @@ static const tb_gui_property tb_gui_common[] = {
                   tb_gui_set_ipady),
     TB_GUI_COMMON_NAMED("grid_anchor", TB_GUI_PROPERTY_LAYOUT, tb_gui_get_anchor, tb_gui_set_anchor,
                         tb_gui_anchor_names),
+    TB_GUI_COMMON("opacity", TB_GUI_TYPE_FLOAT, 0, tb_gui_get_opacity, tb_gui_set_opacity),
+    TB_GUI_COMMON("shift", TB_GUI_TYPE_VEC2, 0, tb_gui_get_shift, tb_gui_set_shift),
+    TB_GUI_COMMON("scale", TB_GUI_TYPE_FLOAT, 0, tb_gui_get_scale, tb_gui_set_scale_of),
     TB_GUI_COMMON("default_focus", TB_GUI_TYPE_BOOL, 0, tb_gui_get_default_focus,
                   tb_gui_set_default_focus),
     {.name = "focus_wrap",

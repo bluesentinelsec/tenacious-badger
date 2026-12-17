@@ -157,7 +157,7 @@ static void tb_gui_choice_draw_text(tb_widget widget, const tb_gui_choice *choic
 static const tb_style *tb_gui_choice_style(tb_widget widget, const tb_gui_choice *choice)
 {
     const uint32_t selected = tb_gui_choice_selected(choice) ? TB_WIDGET_SELECTED : 0u;
-    return tb_style_in(widget, tb_widget_state(widget) | selected);
+    return tb_style_shown(widget, tb_widget_state(widget) | selected);
 }
 
 static void tb_gui_checkbutton_draw(tb_widget widget, const void *data, tb_gui_paint *paint)

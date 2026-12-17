@@ -5,6 +5,7 @@
  * the widget's own class or overrides changed. */
 #include "gui_style.h"
 
+#include "badger/arena.h"
 #include "badger/assert.h"
 #include "badger/memory.h"
 #include "badger/str.h"
@@ -39,7 +40,8 @@ static const char *const tb_style_standard_names[TB_STYLE_STANDARD_COUNT] = {
     [TB_STYLE_STANDARD_FONT] = "font",
     [TB_STYLE_STANDARD_TEXT_COLOR] = "text_color",
     [TB_STYLE_STANDARD_FOCUS_COLOR] = "focus_color",
-    [TB_STYLE_STANDARD_FOCUS_WIDTH] = "focus_width"};
+    [TB_STYLE_STANDARD_FOCUS_WIDTH] = "focus_width",
+    [TB_STYLE_STANDARD_TRANSITION] = "transition"};
 
 static const tb_style_type tb_style_standard_types[TB_STYLE_STANDARD_COUNT] = {
     [TB_STYLE_STANDARD_BACKGROUND] = TB_STYLE_COLOR,
@@ -51,7 +53,8 @@ static const tb_style_type tb_style_standard_types[TB_STYLE_STANDARD_COUNT] = {
     [TB_STYLE_STANDARD_FONT] = TB_STYLE_FONT,
     [TB_STYLE_STANDARD_TEXT_COLOR] = TB_STYLE_COLOR,
     [TB_STYLE_STANDARD_FOCUS_COLOR] = TB_STYLE_COLOR,
-    [TB_STYLE_STANDARD_FOCUS_WIDTH] = TB_STYLE_NUMBER};
+    [TB_STYLE_STANDARD_FOCUS_WIDTH] = TB_STYLE_NUMBER,
+    [TB_STYLE_STANDARD_TRANSITION] = TB_STYLE_NUMBER};
 
 const char *tb_style_standard_name(tb_style_standard standard)
 {
@@ -889,6 +892,9 @@ static void tb_style_take(tb_style *style, tb_style_standard standard, const tb_
     case TB_STYLE_STANDARD_FOCUS_WIDTH:
         style->focus_width = value->number;
         break;
+    case TB_STYLE_STANDARD_TRANSITION:
+        style->transition = value->number;
+        break;
     case TB_STYLE_STANDARD_COUNT:
         break;
     }
@@ -977,9 +983,93 @@ const tb_style *tb_style_in(tb_widget widget, uint32_t states)
     return cache->styles[drawn];
 }
 
+static tb_vec4 tb_style_color_between(tb_vec4 from, tb_vec4 to, float t)
+{
+    return (tb_vec4){from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t,
+                     from.z + (to.z - from.z) * t, from.w + (to.w - from.w) * t};
+}
+
+/* A style whose colors are part of the way from one style's to another's,
+ * and whose every other value is the other's: sizes do not ease, so that
+ * layout never follows. It lives in the frame's arena, until the next
+ * update's commands are built. */
+static const tb_style *tb_style_between(tb_gui *gui, const tb_style *from, const tb_style *to,
+                                        float t)
+{
+    const size_t offset = tb_style_elements_offset();
+    char *const block = tb_arena_alloc(
+        gui->arena, offset + to->element_count * sizeof(tb_style_value), _Alignof(tb_style_value));
+    tb_style *const style = (tb_style *)(void *)block;
+    tb_style_value *const elements = (tb_style_value *)(void *)(block + offset);
+
+    *style = *to;
+    style->background = tb_style_color_between(from->background, to->background, t);
+    style->border_color = tb_style_color_between(from->border_color, to->border_color, t);
+    style->text_color = tb_style_color_between(from->text_color, to->text_color, t);
+    style->focus_color = tb_style_color_between(from->focus_color, to->focus_color, t);
+    for (size_t index = 0; index < to->element_count; index++)
+    {
+        elements[index] = to->elements[index];
+        if (index < from->element_count && to->elements[index].type == TB_STYLE_COLOR &&
+            from->elements[index].type == TB_STYLE_COLOR)
+        {
+            elements[index].color =
+                tb_style_color_between(from->elements[index].color, to->elements[index].color, t);
+        }
+    }
+    style->elements = elements;
+    return style;
+}
+
+const tb_style *tb_style_shown(tb_widget widget, uint32_t states)
+{
+    const tb_style *const target = tb_style_in(widget, states);
+    tb_gui_node *const node = tb_gui_node_of(widget);
+    tb_gui *const gui = widget.gui;
+
+    /* Only what is drawn eases: a style asked for while a widget is
+     * measured, or by an event, is the one of its states, and leaves what
+     * it was last drawn in alone. */
+    if (target == NULL || !gui->painting)
+    {
+        return target;
+    }
+    const tb_widget_style_desc *const desc = node->kind->style;
+    const uint32_t drawn = (states & TB_STYLE_STATE_MASK) & (desc != NULL ? desc->states : ~0u);
+    const double length = (double)target->transition;
+    if (!node->style_seen)
+    {
+        node->style_seen = true;
+        node->style_drawn = drawn;
+        node->style_from = drawn;
+        return target;
+    }
+    if (drawn != node->style_drawn)
+    {
+        const double since = gui->time - node->style_changed;
+        /* A change undone on its way goes back from where it got to. */
+        const bool undone = drawn == node->style_from && length > 0.0 && since < length;
+        node->style_from = node->style_drawn;
+        node->style_drawn = drawn;
+        node->style_changed = undone ? gui->time - (length - since) : gui->time;
+    }
+    if (!(length > 0.0) || node->style_from == drawn)
+    {
+        return target;
+    }
+    const double since = gui->time - node->style_changed;
+    if (since >= length)
+    {
+        node->style_from = drawn;
+        return target;
+    }
+    return tb_style_between(gui, tb_style_in(widget, node->style_from), target,
+                            (float)(since / length));
+}
+
 const tb_style *tb_style_of(tb_widget widget)
 {
-    return tb_style_in(widget, tb_widget_state(widget));
+    return tb_style_shown(widget, tb_widget_state(widget));
 }
 
 const tb_image *tb_gui_style_image_named(tb_widget widget, const char *path)

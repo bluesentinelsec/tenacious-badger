@@ -693,7 +693,7 @@ void tb_gui_field_draw(tb_widget widget, const tb_gui_field *field, tb_gui_paint
     tb_gui *const gui = widget.gui;
     const uint32_t state = tb_widget_state(widget);
     const bool focused = (state & TB_WIDGET_FOCUSED) != 0;
-    const tb_style *const style = tb_style_in(widget, state);
+    const tb_style *const style = tb_style_shown(widget, state);
     const tb_canvas_rect clip = tb_ui_rect_intersect(paint->clip, rect);
     const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec){0});
     tb_gui_field_view view = {0};

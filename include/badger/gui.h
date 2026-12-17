@@ -503,7 +503,8 @@ typedef struct tb_gui_property
  * @brief The properties every widget has, before its kind's: `name`,
  * `style`, `visible`, `enabled`, `cursor`, `mouse_filter`, the grid's
  * `gridded`, `row`, `column`, `row_span`, `column_span`, `sticky`, `padx`,
- * `pady`, `ipadx`, `ipady`, and, of a widget's own grid, `grid_anchor`.
+ * `pady`, `ipadx`, `ipady`, of a widget's own grid, `grid_anchor`, and
+ * what it is drawn with besides its place: `opacity`, `shift`, `scale`.
  * @param[out] count Required; how many.
  * @return Static.
  * @par Threading Thread-safe.
@@ -2999,6 +3000,221 @@ TB_API const tb_widget_class *tb_image_widget_class(void);
 TB_API const tb_widget_class *tb_canvas_widget_class(void);
 
 /* ---------------------------------------------------------------------------
+ * Animation.
+ *
+ * The primitive layer is three numbers of a widget that drawing and the
+ * mouse follow and layout does not (its opacity, its shift, its scale),
+ * and tb_widget_animate(), which moves any property that is a number, two
+ * numbers or a color from one value to another over a time. The
+ * productivity layer is the fades, slides and screen transitions made of
+ * them, and the styles of a look that ease between states.
+ *
+ * Animations advance by the seconds tb_gui_update() is given, so they take
+ * the same time at any frame rate, whatever a game's fixed tick is.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @brief Draw a widget, and every widget in it, more or less see-through:
+ * 1 as it is, 0 not at all. Its place in its grid is not changed, and it
+ * takes the mouse as before. Also the `opacity` property.
+ * @param opacity From 0 to 1; kept within them.
+ * @return false for a stale handle.
+ */
+TB_API bool tb_widget_set_opacity(tb_widget widget, float opacity);
+
+/** @brief A widget's own opacity; 1 for a stale handle. */
+TB_API float tb_widget_opacity(tb_widget widget);
+
+/**
+ * @brief Draw a widget, and every widget in it, moved from where its grid
+ * places it, in units: a panel that slides in. The mouse finds it where it
+ * is drawn. Layout is not changed, so nothing around it moves, and it is
+ * still clipped by the widgets it is in. Also the `shift` property.
+ * @return false for a stale handle.
+ */
+TB_API bool tb_widget_set_shift(tb_widget widget, tb_vec2 shift);
+
+/** @brief A widget's own shift; zero for a stale handle. */
+TB_API tb_vec2 tb_widget_shift(tb_widget widget);
+
+/**
+ * @brief Draw a widget, and every widget in it, larger or smaller about its
+ * middle: a button that grows under the mouse. The mouse finds it where it
+ * is drawn. Layout is not changed. Text is drawn at the size it comes to,
+ * so a scale that changes every frame draws its glyphs anew each frame.
+ * Also the `scale` property.
+ * @param scale More than 0.
+ * @return false for a stale handle, or a scale that is not more than 0.
+ */
+TB_API bool tb_widget_set_scale(tb_widget widget, float scale);
+
+/** @brief A widget's own scale; 1 for a stale handle. */
+TB_API float tb_widget_scale(tb_widget widget);
+
+/**
+ * @brief A point of the GUI as a widget sees it: undone are the shifts
+ * and scales of the widget and of those it is in, so that the point is
+ * compared with tb_widget_rect(). The events a widget is given hold the
+ * mouse's place this way already.
+ * @return The point as it is, for a stale handle.
+ */
+TB_API tb_vec2 tb_widget_point(tb_widget widget, tb_vec2 point);
+
+/** @brief How an animation's time becomes its progress. */
+typedef enum tb_gui_ease
+{
+    TB_GUI_EASE_OUT,         /**< Fast, then slowing: what an interface answers with. Zero. */
+    TB_GUI_EASE_LINEAR,      /**< At one speed. */
+    TB_GUI_EASE_IN,          /**< Slow, then faster: what leaves. */
+    TB_GUI_EASE_IN_OUT,      /**< Slow at both ends: what moves across. */
+    TB_GUI_EASE_OUT_BACK,    /**< Past its end, and back: a pop. */
+    TB_GUI_EASE_OUT_BOUNCE,  /**< Dropped, with bounces. */
+    TB_GUI_EASE_OUT_ELASTIC, /**< Past its end and back several times: a spring. */
+    TB_GUI_EASE_COUNT
+} tb_gui_ease;
+
+/**
+ * @brief The progress of an animation at a part of its time.
+ * @param ease The curve; one that is not known is linear.
+ * @param t From 0 to 1; kept within them.
+ * @return 0 at 0 and 1 at 1; some curves pass 1 on the way.
+ * @par Threading Thread-safe.
+ */
+TB_API float tb_gui_ease_at(tb_gui_ease ease, float t);
+
+/** @brief An animation of a GUI: a handle, stale once it ended. */
+typedef struct tb_animation
+{
+    tb_gui *gui;
+    uint32_t index;
+    uint32_t generation;
+} tb_animation;
+
+/** @brief No animation. */
+#define TB_ANIMATION_NONE ((tb_animation){NULL, 0, 0})
+
+/**
+ * @brief Called when an animation ends.
+ * @param widget Its widget.
+ * @param finished true when it reached its end; false when it was stopped,
+ * or replaced by another of the same property.
+ * @param user As given.
+ */
+typedef void tb_animation_done(tb_widget widget, bool finished, void *user);
+
+/** @brief An animation. Zero but for `property` and `to` is 0.2 seconds
+ * from the value the property has, eased out, once. */
+typedef struct tb_animation_desc
+{
+    /** The property: `opacity`, `shift`, `scale`, or any of the widget's
+     * of type #TB_GUI_TYPE_FLOAT, #TB_GUI_TYPE_VEC2 or #TB_GUI_TYPE_COLOR,
+     * as a progress bar's `value`. Required; of the widget's kind. */
+    const char *property;
+    tb_gui_value to;   /**< Where it ends; of the property's type. */
+    tb_gui_value from; /**< Where it starts, when `has_from`. */
+    /** Start from `from`; otherwise from the value the property has when
+     * the animation starts, after its delay. */
+    bool has_from;
+    double duration; /**< Seconds; 0 is #TB_GUI_ANIMATION_SECONDS. */
+    double delay;    /**< Seconds before it starts. */
+    tb_gui_ease ease;
+    /** Times it runs again after the first; -1 for until it is stopped. */
+    int32_t repeat;
+    bool yoyo; /**< Each other run goes back, from `to` to `from`. */
+    /** Start when this animation ends, then wait `delay`: a sequence. One
+     * that has ended already, or none, starts it now. */
+    tb_animation after;
+    tb_animation_done *done; /**< Optional. */
+    void *user;              /**< Given to it. */
+} tb_animation_desc;
+
+/** @brief The seconds an animation takes by default. */
+#define TB_GUI_ANIMATION_SECONDS 0.2
+
+/**
+ * @brief Animate a property of a widget: each tb_gui_update() sets it
+ * nearer its end, by the seconds the update is given, and at its end sets
+ * it to `to` exactly.
+ *
+ * An animation of a property replaces the one running on the same property
+ * of the same widget, which is told it did not finish; the new one starts
+ * from where the property is. A widget destroyed takes its animations with
+ * it, without their callbacks.
+ *
+ * @param desc Required.
+ * @return The animation; #TB_ANIMATION_NONE for a stale handle, a property
+ * the widget has not, one of another type than a number, two numbers or a
+ * color, or a `to` of another type than the property's.
+ */
+TB_API tb_animation tb_widget_animate(tb_widget widget, const tb_animation_desc *desc);
+
+/** @brief Whether an animation has not ended: it waits, or runs. */
+TB_API bool tb_animation_running(tb_animation animation);
+
+/**
+ * @brief End an animation now.
+ * @param finish true sets its property to its end first, and tells its
+ * callback it finished; false leaves the property where it is.
+ * @return false when it had ended already.
+ */
+TB_API bool tb_animation_stop(tb_animation animation, bool finish);
+
+/** @brief End every animation of a widget, as tb_animation_stop() does.
+ * @return How many were ended. */
+TB_API size_t tb_widget_stop_animations(tb_widget widget, bool finish);
+
+/** @brief How many animations a GUI has that have not ended. */
+TB_API size_t tb_gui_animation_count(const tb_gui *gui);
+
+/**
+ * @brief Fade a widget to an opacity, from the one it has: the productivity
+ * layer's tb_widget_animate() of `opacity`.
+ * @param seconds 0 is #TB_GUI_ANIMATION_SECONDS.
+ */
+TB_API tb_animation tb_widget_fade(tb_widget widget, float opacity, double seconds);
+
+/**
+ * @brief Slide a widget into its place from a shift, eased out: a panel
+ * that comes in from a side. tb_widget_animate() of `shift`, to zero.
+ * @param from Where it starts, in units from its place.
+ * @param seconds 0 is #TB_GUI_ANIMATION_SECONDS.
+ */
+TB_API tb_animation tb_widget_slide_in(tb_widget widget, tb_vec2 from, double seconds);
+
+/** @brief How one screen gives way to another. */
+typedef enum tb_gui_transition
+{
+    TB_GUI_TRANSITION_FADE,  /**< The old fades out as the new fades in. Zero. */
+    TB_GUI_TRANSITION_LEFT,  /**< The new comes from the right; the old leaves to the left. */
+    TB_GUI_TRANSITION_RIGHT, /**< The new comes from the left; the old leaves to the right. */
+    TB_GUI_TRANSITION_UP,    /**< The new comes from below. */
+    TB_GUI_TRANSITION_DOWN,  /**< The new comes from above. */
+    TB_GUI_TRANSITION_ZOOM,  /**< The new grows into place as the old fades. */
+    TB_GUI_TRANSITION_COUNT
+} tb_gui_transition;
+
+/**
+ * @brief Go from one screen to another, as menus do: `to` is shown and
+ * comes in while `from` goes out, and `from` is hidden when it has gone,
+ * with its opacity, shift and scale put back. Neither is made or
+ * destroyed, so a game's menus are built once.
+ *
+ * Both are widgets in one cell, or cells that overlap, of one parent, as
+ * the pages of a menu are. The focus moves to `to`'s default
+ * (tb_widget_focus_default()) when the focus was in `from`.
+ *
+ * @param from The screen shown now; may be #TB_WIDGET_NONE, to bring `to`
+ * in alone.
+ * @param to The screen to show; may be #TB_WIDGET_NONE, to send `from` out
+ * alone.
+ * @param seconds 0 is #TB_GUI_ANIMATION_SECONDS.
+ * @return The animation that ends last; #TB_ANIMATION_NONE when both are
+ * stale or none.
+ */
+TB_API tb_animation tb_gui_transition_between(tb_widget from, tb_widget to, tb_gui_transition how,
+                                              double seconds);
+
+/* ---------------------------------------------------------------------------
  * Styles.
  * ------------------------------------------------------------------------- */
 
@@ -3083,6 +3299,9 @@ typedef struct tb_style
     tb_vec4 text_color;   /**< Its text. */
     tb_vec4 focus_color;  /**< The ring drawn with the focus. */
     float focus_width;    /**< Units the ring is wide; 0 for none. */
+    /** Seconds its colors take to follow a change of state, as a button's
+     * ground eases to its hover color; 0 for at once. */
+    float transition;
     const tb_widget_style_desc *desc; /**< Its kind's, or NULL. */
     /** Its kind's elements, in the order of its desc's; unset ones are of
      * type #TB_STYLE_NONE. */
@@ -3340,10 +3559,27 @@ TB_API void tb_widget_clear_style_overrides(tb_widget widget);
 
 /**
  * @brief A widget's style in the state it is in (tb_widget_state()),
- * resolved once and kept until its styles change.
+ * resolved once and kept until its styles change. While the widget is
+ * drawn, it is tb_style_shown() of that state.
  * @return Valid as #tb_style says; NULL for a stale handle.
  */
 TB_API const tb_style *tb_style_of(tb_widget widget);
+
+/**
+ * @brief The style a widget is drawn with in the states given: tb_style_in()
+ * of them, with its colors on their way from those of the states it was
+ * last drawn in, where the style has a #tb_style::transition. A button's
+ * ground eases to its hover color and back; a change undone on its way
+ * goes back from where it got to. Sizes never ease, so layout never moves.
+ *
+ * It eases only while the widget is drawn, from a kind's `draw`: asked for
+ * anywhere else, it is tb_style_in().
+ *
+ * @param states As tb_style_in()'s.
+ * @return Valid until the next update builds its commands; NULL for a
+ * stale handle.
+ */
+TB_API const tb_style *tb_style_shown(tb_widget widget, uint32_t states);
 
 /**
  * @brief A widget's style in a state given: a row's of a list, chosen
