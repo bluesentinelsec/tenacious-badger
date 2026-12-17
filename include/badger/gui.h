@@ -1933,6 +1933,29 @@ TB_API bool tb_widget_selection(tb_widget widget, size_t *caret, size_t *anchor)
  * it and on characters' boundaries. @return false when it edits no text. */
 TB_API bool tb_widget_select(tb_widget widget, size_t caret, size_t anchor);
 
+/**
+ * @brief Take back the last edit the user made to a widget's text, as
+ * Control+Z does in it: an entry, a text box, or a spin box. A run of
+ * typing is one edit, begun anew at each word; a paste, a cut and a word
+ * erased are each one. The text it puts back is validated, set in the
+ * widget's variable and sent as a change, as any edit is. Text the program
+ * sets, or a variable brings, starts the edits over.
+ * @return false when there is nothing to take back, the widget is read
+ * only, or it edits no text.
+ */
+TB_API bool tb_widget_undo(tb_widget widget);
+
+/** @brief Make again the last edit taken back, as Control+Y, or
+ * Control+Shift+Z, does. @return false when there is none. */
+TB_API bool tb_widget_redo(tb_widget widget);
+
+/** @brief How many edits of a widget's text there are to take back, for an
+ * Edit menu to offer Undo. 0 when it edits no text. */
+TB_API size_t tb_widget_undo_count(tb_widget widget);
+
+/** @brief How many edits taken back there are to make again. */
+TB_API size_t tb_widget_redo_count(tb_widget widget);
+
 /** @brief The text that Ctrl+C and Ctrl+X last copied from a widget.
  * @return Borrowed until it next changes; empty for none. */
 TB_API tb_text tb_gui_clipboard(const tb_gui *gui);
@@ -2369,8 +2392,9 @@ typedef struct tb_menu_item_desc
      * it from the keyboard and is underlined ("&Open"); `&&` is an
      * ampersand. NULL for none. */
     const char *label;
-    /** Text shown at its right, as "Ctrl+O"; copied; NULL for none. The
-     * game binds the keys themselves. */
+    /** Text shown at its right, as "Ctrl+O"; copied; NULL for none. In a
+     * menu of a menu bar, the key it names chooses the item
+     * (tb_gui_parse_accelerator(), tb_menubar()). */
     const char *accelerator;
     tb_gui_callback *command; /**< Called when it is chosen; NULL for none. */
     void *user;               /**< Given to the command. */
@@ -2427,8 +2451,45 @@ TB_API bool tb_menu_popup(tb_widget menu, tb_vec2 position);
 /** @brief Make a menu bar: a row of titles, each of which opens its menu
  * below it when pressed. With a menu open, the mouse over another title
  * opens its menu, and Left and Right go from menu to menu.
+ *
+ * A menu bar that is shown answers the keyboard for its window, the
+ * productivity layer's part, which its `accelerators` property turns off:
+ * a key that nothing with the focus used chooses the item whose
+ * accelerator it is (tb_gui_invoke_accelerator()); Alt alone opens its
+ * first menu; and Alt with a title's mnemonic opens that title's.
+ * Property: `accelerators`.
  * @return None when `parent` is stale. */
 TB_API tb_widget tb_menubar(tb_widget parent);
+
+/**
+ * @brief Read an accelerator's text, as menus write them, into a key and
+ * its modifiers: "Ctrl+S", "Ctrl+Shift+Z", "Alt+Enter", "F5", "Del".
+ *
+ * Words are joined by `+` or `-`, in any case: the modifiers Ctrl
+ * (Control), Shift, Alt (Option, Opt) and Cmd (Command, Super, Win, Meta),
+ * then one key: a letter, a digit, F1 to F12, or Del, Delete, Ins, Insert,
+ * Esc, Escape, Enter, Return, Space, Tab, Backspace, Home, End, PgUp,
+ * PageUp, PgDn, PageDown, Up, Down, Left, Right, or a grave accent.
+ *
+ * @param text Required.
+ * @param[out] key Required; #TB_KEY_UNKNOWN when it is not read.
+ * @param[out] modifiers Required; #tb_modifier bits.
+ * @return false for text that names no key, two keys, or a word that is
+ * neither.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_gui_parse_accelerator(const char *text, tb_key *key, uint32_t *modifiers);
+
+/**
+ * @brief Choose the menu item whose accelerator a key is, among the menus
+ * of the menu bars shown, and those they cascade to: the primitive a menu
+ * bar's keys are made of, for an application that routes keys itself.
+ * Control and Command are one, so "Ctrl+S" is Command+S on a Mac. With a
+ * modal widget shown, only menu bars inside it are asked.
+ * @param modifiers #tb_modifier bits held with the key.
+ * @return Whether an item was chosen: its command has been called.
+ */
+TB_API bool tb_gui_invoke_accelerator(tb_gui *gui, tb_key key, uint32_t modifiers);
 
 /** @brief Add a title to a menu bar, at its end. @param label Required;
  * copied; `&` marks its mnemonic. @param menu Its menu, a child of the

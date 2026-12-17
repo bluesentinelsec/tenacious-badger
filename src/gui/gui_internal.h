@@ -240,6 +240,7 @@ struct tb_gui
      * none, drawing and the mouse take no notice of any. */
     size_t transformed_count;
     bool painting;                /* the commands are being built: styles ease (tb_style_shown()) */
+    bool alt_alone;               /* Alt went down, and nothing else has since */
     tb_gui_animation *animations; /* slots; those not `active` are free */
     size_t animation_capacity;
     size_t animation_count;      /* active */
@@ -274,9 +275,11 @@ struct tb_gui
     tb_gui_popup_entry *popups; /* the last in front */
     size_t popup_count;
     size_t popup_capacity;
-    double hover_time;  /* when the widget under the mouse was entered */
-    tb_widget tooltip;  /* the tooltip shown, or none */
-    bool tooltip_spent; /* a press or a key hid it: none until another widget is entered */
+    double hover_time;    /* when the widget under the mouse was entered */
+    tb_widget tooltip;    /* the tooltip shown, or none */
+    bool tooltip_spent;   /* a press or a key hid it: none until another widget is entered */
+    double focus_time;    /* when the focus last moved */
+    bool focus_tip_spent; /* a key hid the focus's tooltip: none until the focus moves */
     uint32_t dispatch_depth;
     bool event_accepted; /* a binding accepted the event being given */
     bool focus_engaged;  /* the widget with the focus has the keys of navigation */
@@ -430,6 +433,10 @@ void tb_gui_give_focus(tb_gui *gui, tb_widget target, bool engaged);
 bool tb_gui_takes_focus(tb_gui *gui, tb_widget widget, uint32_t flags);
 /* The modal widget in front, or none. */
 tb_widget tb_gui_top_modal(const tb_gui *gui);
+/* Open the menu of the first menu bar shown: its first title's for no key
+ * (Alt alone), or the one whose mnemonic a key is. False when there is no
+ * bar, or no such title. */
+bool tb_gui_menubar_activate(tb_gui *gui, tb_key key);
 /* The slot after one in the order of the tree, within a scope's subtree,
  * into its children when `into`. */
 uint32_t tb_gui_walk_next(tb_gui *gui, uint32_t index, uint32_t scope, bool into);

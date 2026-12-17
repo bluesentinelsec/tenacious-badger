@@ -280,6 +280,43 @@ void tb_gui_refuse_edit(tb_widget widget)
     }
 }
 
+/* A widget's field, with the text its variable has now: text a variable
+ * brought has no edits to take back. */
+static tb_gui_field *tb_gui_field_now(tb_widget widget)
+{
+    tb_gui_field *const field = tb_gui_field_of(widget);
+
+    if (field != NULL)
+    {
+        tb_gui_field_sync(field);
+    }
+    return field;
+}
+
+bool tb_widget_undo(tb_widget widget)
+{
+    tb_gui_field *const field = tb_gui_field_now(widget);
+    return field != NULL && tb_gui_field_undo(widget, field);
+}
+
+bool tb_widget_redo(tb_widget widget)
+{
+    tb_gui_field *const field = tb_gui_field_now(widget);
+    return field != NULL && tb_gui_field_redo(widget, field);
+}
+
+size_t tb_widget_undo_count(tb_widget widget)
+{
+    const tb_gui_field *const field = tb_gui_field_now(widget);
+    return field != NULL ? tb_gui_field_undo_count(field) : 0;
+}
+
+size_t tb_widget_redo_count(tb_widget widget)
+{
+    const tb_gui_field *const field = tb_gui_field_now(widget);
+    return field != NULL ? tb_gui_field_redo_count(field) : 0;
+}
+
 bool tb_widget_selection(tb_widget widget, size_t *caret, size_t *anchor)
 {
     tb_gui_field *const field = tb_gui_field_of(widget);

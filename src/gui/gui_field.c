@@ -28,8 +28,11 @@ void tb_gui_field_init(tb_gui_field *field, bool multiline)
     field->wraps = multiline;
 }
 
+static void tb_gui_field_forget_edits(tb_gui_field *field);
+
 void tb_gui_field_free(tb_gui_field *field)
 {
+    tb_gui_field_forget_edits(field);
     tb_free(field->editor.buffer);
     field->editor = (tb_ui_editor){0};
 }
@@ -58,6 +61,9 @@ static void tb_gui_field_replace(tb_gui_field *field, tb_text text)
 {
     tb_ui_editor *const editor = &field->editor;
 
+    /* Text the program sets, or the variable brings, is no edit of the
+     * user's: what they could take back was of the text before. */
+    tb_gui_field_forget_edits(field);
     tb_gui_field_reserve(field, text.length > editor->length ? text.length - editor->length : 0);
     if (text.length > 0)
     {
@@ -304,9 +310,168 @@ static tb_gui_field_before tb_gui_field_keep(const tb_gui_field *field)
     return before;
 }
 
+/* ---------------------------------------------------------------------------
+ * Edits taken back and made again.
+ * ------------------------------------------------------------------------- */
+
+/* Steps a field keeps at most, and the bytes of text they hold. */
+#define TB_GUI_UNDO_STEPS ((size_t)128)
+#define TB_GUI_UNDO_BYTES ((size_t)1 << 20)
+
+/* What an edit was, for typing to be taken back a run at a time. */
+typedef enum tb_gui_edit_kind
+{
+    TB_GUI_EDIT_OTHER, /* a paste, a cut, a word erased: a step alone */
+    TB_GUI_EDIT_TYPE,  /* a character typed */
+    TB_GUI_EDIT_ERASE  /* a character erased */
+} tb_gui_edit_kind;
+
+/* Whether an edit is the user's, or one of theirs taken back or made
+ * again. */
+typedef enum tb_gui_edit_from
+{
+    TB_GUI_EDIT_NEW,
+    TB_GUI_EDIT_UNDO,
+    TB_GUI_EDIT_REDO
+} tb_gui_edit_from;
+
+typedef struct tb_gui_field_steps
+{
+    tb_gui_field_before steps[TB_GUI_UNDO_STEPS]; /* the oldest first */
+    size_t count;
+    size_t bytes;
+} tb_gui_field_steps;
+
+struct tb_gui_field_history
+{
+    tb_gui_field_steps undo;
+    tb_gui_field_steps redo;
+    tb_gui_edit_kind last_kind;
+    size_t last_caret; /* where the last edit left the caret */
+};
+
+static void tb_gui_steps_clear(tb_gui_field_steps *steps)
+{
+    for (size_t index = 0; index < steps->count; index++)
+    {
+        tb_free(steps->steps[index].bytes);
+    }
+    steps->count = 0;
+    steps->bytes = 0;
+}
+
+static void tb_gui_steps_drop_oldest(tb_gui_field_steps *steps)
+{
+    steps->bytes -= steps->steps[0].length;
+    tb_free(steps->steps[0].bytes);
+    memmove(&steps->steps[0], &steps->steps[1], (steps->count - 1) * sizeof(steps->steps[0]));
+    steps->count--;
+}
+
+/* Keep a text as a step, which the steps then own; the oldest are dropped
+ * to stay within the steps and the bytes a field keeps. */
+static void tb_gui_steps_push(tb_gui_field_steps *steps, tb_gui_field_before *text)
+{
+    while (steps->count > 0 &&
+           (steps->count == TB_GUI_UNDO_STEPS || steps->bytes + text->length > TB_GUI_UNDO_BYTES))
+    {
+        tb_gui_steps_drop_oldest(steps);
+    }
+    TB_ASSERT(steps->count < TB_GUI_UNDO_STEPS);
+    steps->steps[steps->count] = *text;
+    steps->count++;
+    steps->bytes += text->length;
+    *text = (tb_gui_field_before){0};
+}
+
+static tb_gui_field_before tb_gui_steps_pop(tb_gui_field_steps *steps)
+{
+    steps->count--;
+    steps->bytes -= steps->steps[steps->count].length;
+    return steps->steps[steps->count];
+}
+
+static void tb_gui_field_forget_edits(tb_gui_field *field)
+{
+    if (field->history == NULL)
+    {
+        return;
+    }
+    tb_gui_steps_clear(&field->history->undo);
+    tb_gui_steps_clear(&field->history->redo);
+    tb_free(field->history);
+    field->history = NULL;
+}
+
+/* Whether typing or erasing goes on from the last edit: the same kind, from
+ * where that left the caret, with nothing selected. A run of typing is one
+ * step, begun anew at each word. */
+static bool tb_gui_edit_goes_on(const tb_gui_field *field, const tb_gui_field_before *before,
+                                tb_gui_edit_kind kind)
+{
+    const struct tb_gui_field_history *const history = field->history;
+    const tb_ui_editor *const editor = &field->editor;
+
+    if (kind == TB_GUI_EDIT_OTHER || history->undo.count == 0 || kind != history->last_kind ||
+        before->caret != history->last_caret || before->anchor != before->caret)
+    {
+        return false;
+    }
+    if (kind == TB_GUI_EDIT_TYPE && editor->caret > 0)
+    {
+        const char typed = editor->buffer[editor->caret - 1];
+        const char earlier = before->caret > 0 ? before->bytes[before->caret - 1] : ' ';
+        const bool begins_word = (typed == ' ' || typed == '\n' || typed == '\t') !=
+                                 (earlier == ' ' || earlier == '\n' || earlier == '\t');
+        return !begins_word;
+    }
+    return true;
+}
+
+/* An edit was taken: keep the text before it, which this then owns. */
+static void tb_gui_field_remember(tb_gui_field *field, tb_gui_field_before *before,
+                                  tb_gui_edit_kind kind, tb_gui_edit_from from)
+{
+    if (field->history == NULL)
+    {
+        field->history = tb_calloc(1, sizeof(*field->history));
+    }
+    struct tb_gui_field_history *const history = field->history;
+    if (from == TB_GUI_EDIT_UNDO)
+    {
+        tb_gui_steps_push(&history->redo, before);
+        history->last_kind = TB_GUI_EDIT_OTHER;
+        return;
+    }
+    if (from == TB_GUI_EDIT_NEW)
+    {
+        /* A new edit: what was taken back can no longer be made again. */
+        tb_gui_steps_clear(&history->redo);
+    }
+    if (from == TB_GUI_EDIT_REDO || !tb_gui_edit_goes_on(field, before, kind))
+    {
+        tb_gui_steps_push(&history->undo, before);
+    }
+    history->last_kind = from == TB_GUI_EDIT_NEW ? kind : TB_GUI_EDIT_OTHER;
+    history->last_caret = field->editor.caret;
+}
+
+size_t tb_gui_field_undo_count(const tb_gui_field *field)
+{
+    return field->history != NULL ? field->history->undo.count : 0;
+}
+
+size_t tb_gui_field_redo_count(const tb_gui_field *field)
+{
+    return field->history != NULL ? field->history->redo.count : 0;
+}
+
 /* After an edit: validate it, then set it in the variable and say it
- * changed; or put the text back when it is refused. */
-static void tb_gui_field_commit(tb_widget widget, tb_gui_field *field, tb_gui_field_before *before)
+ * changed; or put the text back when it is refused. An edit taken is kept
+ * as a step to take back. */
+static void tb_gui_field_commit_as(tb_widget widget, tb_gui_field *field,
+                                   tb_gui_field_before *before, tb_gui_edit_kind kind,
+                                   tb_gui_edit_from from)
 {
     tb_ui_editor *const editor = &field->editor;
     tb_gui_event validate = {0};
@@ -335,6 +500,7 @@ static void tb_gui_field_commit(tb_widget widget, tb_gui_field *field, tb_gui_fi
         editor->anchor = before->anchor;
         goto done;
     }
+    tb_gui_field_remember(field, before, kind, from);
     if (field->deferred)
     {
         field->dirty = true;
@@ -351,8 +517,52 @@ done:
     *before = (tb_gui_field_before){0};
 }
 
+static void tb_gui_field_commit(tb_widget widget, tb_gui_field *field, tb_gui_field_before *before,
+                                tb_gui_edit_kind kind)
+{
+    tb_gui_field_commit_as(widget, field, before, kind, TB_GUI_EDIT_NEW);
+}
+
+/* Put a step's text in the field, as an edit: validated, set in the
+ * variable, and sent as a change; the text it replaces becomes a step of
+ * the other kind. */
+static bool tb_gui_field_step(tb_widget widget, tb_gui_field *field, tb_gui_edit_from from)
+{
+    struct tb_gui_field_history *const history = field->history;
+    tb_gui_field_steps *const steps =
+        history == NULL ? NULL : (from == TB_GUI_EDIT_UNDO ? &history->undo : &history->redo);
+
+    if (field->read_only || steps == NULL || steps->count == 0)
+    {
+        return false;
+    }
+    tb_gui_field_before now = tb_gui_field_keep(field);
+    tb_gui_field_before step = tb_gui_steps_pop(steps);
+    tb_ui_editor *const editor = &field->editor;
+    tb_gui_field_reserve(field, step.length > editor->length ? step.length - editor->length : 0);
+    memcpy(editor->buffer, step.bytes, step.length + 1);
+    editor->length = step.length;
+    editor->caret = step.caret;
+    editor->anchor = step.anchor;
+    editor->changed = true;
+    tb_free(step.bytes);
+    tb_gui_field_commit_as(widget, field, &now, TB_GUI_EDIT_OTHER, from);
+    return true;
+}
+
+bool tb_gui_field_undo(tb_widget widget, tb_gui_field *field)
+{
+    return tb_gui_field_step(widget, field, TB_GUI_EDIT_UNDO);
+}
+
+bool tb_gui_field_redo(tb_widget widget, tb_gui_field *field)
+{
+    return tb_gui_field_step(widget, field, TB_GUI_EDIT_REDO);
+}
+
 /* Insert text at the caret, as typing or pasting does. */
-static void tb_gui_field_insert(tb_widget widget, tb_gui_field *field, tb_text text)
+static void tb_gui_field_insert_as(tb_widget widget, tb_gui_field *field, tb_text text,
+                                   tb_gui_edit_kind kind)
 {
     tb_gui_field_before before = {0};
 
@@ -363,7 +573,13 @@ static void tb_gui_field_insert(tb_widget widget, tb_gui_field *field, tb_text t
     before = tb_gui_field_keep(field);
     tb_gui_field_reserve(field, text.length);
     (void)tb_ui_editor_insert(&field->editor, text);
-    tb_gui_field_commit(widget, field, &before);
+    tb_gui_field_commit(widget, field, &before, kind);
+}
+
+/* Text pasted, or a line broken: a step of its own. */
+static void tb_gui_field_insert(tb_widget widget, tb_gui_field *field, tb_text text)
+{
+    tb_gui_field_insert_as(widget, field, text, TB_GUI_EDIT_OTHER);
 }
 
 static void tb_gui_field_erase(tb_widget widget, tb_gui_field *field, bool forward,
@@ -377,7 +593,11 @@ static void tb_gui_field_erase(tb_widget widget, tb_gui_field *field, bool forwa
     }
     before = tb_gui_field_keep(field);
     tb_ui_editor_erase(&field->editor, forward, modifiers);
-    tb_gui_field_commit(widget, field, &before);
+    /* A character at a time is a run; a word, or a selection, a step. */
+    tb_gui_field_commit(widget, field, &before,
+                        tb_ui_editor_shortcut(modifiers) || before.caret != before.anchor
+                            ? TB_GUI_EDIT_OTHER
+                            : TB_GUI_EDIT_ERASE);
 }
 
 /* Copy the selection; cut it too. Nothing is copied from a field that
@@ -398,7 +618,7 @@ static void tb_gui_field_copy(tb_widget widget, tb_gui_field *field, bool cut)
     }
     before = tb_gui_field_keep(field);
     (void)tb_ui_editor_delete_selection(&field->editor);
-    tb_gui_field_commit(widget, field, &before);
+    tb_gui_field_commit(widget, field, &before, TB_GUI_EDIT_OTHER);
 }
 
 /* ---------------------------------------------------------------------------
@@ -469,9 +689,19 @@ static bool tb_gui_field_move_key(tb_gui_field *field, const tb_gui_field_view *
     return false;
 }
 
-/* Control or Command with A, C, X, or V. */
-static bool tb_gui_field_shortcut(tb_widget widget, tb_gui_field *field, tb_key key)
+/* Control or Command with A, C, X, or V; with Z to take an edit back, and
+ * with Y, or Shift and Z, to make it again. */
+static bool tb_gui_field_shortcut(tb_widget widget, tb_gui_field *field, tb_key key,
+                                  uint32_t modifiers)
 {
+    if (key == TB_KEY_Z || key == TB_KEY_Y)
+    {
+        const bool again = key == TB_KEY_Y || (modifiers & TB_MODIFIER_SHIFT) != 0;
+        /* Used even with nothing to take back, so that it never reaches a
+         * menu's Undo while the user is in a field. */
+        (void)(again ? tb_gui_field_redo(widget, field) : tb_gui_field_undo(widget, field));
+        return true;
+    }
     if (key == TB_KEY_A)
     {
         tb_ui_editor_select_all(&field->editor);
@@ -513,7 +743,7 @@ static bool tb_gui_field_key(tb_widget widget, tb_gui_field *field, const tb_gui
     }
     if (tb_ui_editor_shortcut(modifiers))
     {
-        if (tb_gui_field_shortcut(widget, field, key))
+        if (tb_gui_field_shortcut(widget, field, key, modifiers))
         {
             return true;
         }
@@ -614,7 +844,7 @@ bool tb_gui_field_event(tb_widget widget, tb_gui_field *field, const tb_gui_even
         }
         break;
     case TB_GUI_EVENT_TEXT:
-        tb_gui_field_insert(widget, field, tb_text_from_cstr(event->text));
+        tb_gui_field_insert_as(widget, field, tb_text_from_cstr(event->text), TB_GUI_EDIT_TYPE);
         used = true;
         break;
     case TB_GUI_EVENT_KEY:

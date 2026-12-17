@@ -707,3 +707,12 @@ Animations advance by the seconds an update is given, so they take the
 same time at any frame rate. A style's `transition` eases a control's
 colors to those of its next state, which the `badger` and `solarized`
 looks do in 0.12 seconds. See [animation](gui.md#animation).
+
+The retained GUI is worked by the keyboard alone. Edits to text are taken
+back with Control+Z and made again with Control+Y (`tb_widget_undo()`,
+`tb_widget_redo()`), a run of typing at a time. A menu bar fires its
+items' accelerators, so an item that shows "Ctrl+S" is chosen by that
+key anywhere in its window (`tb_gui_parse_accelerator()`,
+`tb_gui_invoke_accelerator()`, and the `accelerators` property to turn it
+off); Alt opens the bar, alone or with a title's mnemonic; and the widget
+the focus rests on shows its tooltip without a mouse.

@@ -8,6 +8,7 @@
 
 #include "badger/assert.h"
 #include "badger/memory.h"
+#include "badger/str.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -744,6 +745,8 @@ typedef struct tb_gui_menubar
     size_t count;
     size_t capacity;
     size_t hot; /* SIZE_MAX for none */
+    /* Its items' accelerators are chosen by their keys, and Alt opens it. */
+    bool accelerators;
 } tb_gui_menubar;
 
 static tb_gui_menubar *tb_gui_menubar_of(tb_widget widget);
@@ -754,6 +757,7 @@ static void tb_gui_menubar_init(tb_widget widget, void *data)
 
     (void)widget;
     bar->hot = SIZE_MAX;
+    bar->accelerators = true;
 }
 
 static void tb_gui_menubar_destroy(tb_widget widget, void *data)
@@ -952,8 +956,16 @@ static const char *tb_gui_menubar_unsaved(tb_widget widget, const void *data)
     return bar->count > 0 ? "menu bar entries" : NULL;
 }
 
+static const tb_gui_property tb_gui_menubar_properties[] = {
+    {.name = "accelerators",
+     .type = TB_GUI_TYPE_BOOL,
+     .offset = offsetof(tb_gui_menubar, accelerators)},
+};
+
 static const tb_widget_class tb_gui_menubar_kind = {.name = "menubar",
                                                     .data_size = sizeof(tb_gui_menubar),
+                                                    .properties = tb_gui_menubar_properties,
+                                                    .property_count = 1,
                                                     .mouse_filter = TB_GUI_MOUSE_STOP,
                                                     .init = tb_gui_menubar_init,
                                                     .destroy = tb_gui_menubar_destroy,
@@ -966,6 +978,315 @@ static const tb_widget_class tb_gui_menubar_kind = {.name = "menubar",
 static tb_gui_menubar *tb_gui_menubar_of(tb_widget widget)
 {
     return tb_widget_class_of(widget) == &tb_gui_menubar_kind ? tb_widget_data(widget) : NULL;
+}
+
+/* ---------------------------------------------------------------------------
+ * Accelerators, and Alt.
+ * ------------------------------------------------------------------------- */
+
+typedef struct tb_gui_key_alias
+{
+    const char *name; /* lowercase */
+    tb_key key;
+} tb_gui_key_alias;
+
+/* The names an accelerator's text gives its key, beside a letter, a digit
+ * and F1 to F12: what menus write. */
+static const tb_gui_key_alias tb_gui_key_aliases[] = {
+    {"del", TB_KEY_DELETE},     {"delete", TB_KEY_DELETE},       {"ins", TB_KEY_INSERT},
+    {"insert", TB_KEY_INSERT},  {"esc", TB_KEY_ESCAPE},          {"escape", TB_KEY_ESCAPE},
+    {"enter", TB_KEY_ENTER},    {"return", TB_KEY_ENTER},        {"space", TB_KEY_SPACE},
+    {"tab", TB_KEY_TAB},        {"backspace", TB_KEY_BACKSPACE}, {"home", TB_KEY_HOME},
+    {"end", TB_KEY_END},        {"pgup", TB_KEY_PAGE_UP},        {"pageup", TB_KEY_PAGE_UP},
+    {"pgdn", TB_KEY_PAGE_DOWN}, {"pagedown", TB_KEY_PAGE_DOWN},  {"up", TB_KEY_UP},
+    {"down", TB_KEY_DOWN},      {"left", TB_KEY_LEFT},           {"right", TB_KEY_RIGHT},
+    {"`", TB_KEY_GRAVE},
+};
+
+/* The bits an accelerator's words set: Control and Command are one, since
+ * a menu that says "Ctrl+S" is Command+S on a Mac. */
+#define TB_GUI_ACCELERATOR_COMMAND ((uint32_t)TB_MODIFIER_CONTROL)
+
+static uint32_t tb_gui_accelerator_modifiers(uint32_t modifiers)
+{
+    uint32_t folded = modifiers & ((uint32_t)TB_MODIFIER_SHIFT | (uint32_t)TB_MODIFIER_ALT);
+
+    if ((modifiers & ((uint32_t)TB_MODIFIER_CONTROL | (uint32_t)TB_MODIFIER_SUPER)) != 0)
+    {
+        folded |= TB_GUI_ACCELERATOR_COMMAND;
+    }
+    return folded;
+}
+
+/* Whether a word of an accelerator, lowercase and `length` bytes, is `name`. */
+static bool tb_gui_word_is(const char *word, size_t length, const char *name)
+{
+    return tb_str_length(name) == length && memcmp(word, name, length) == 0;
+}
+
+static bool tb_gui_word_modifier(const char *word, size_t length, uint32_t *modifiers)
+{
+    static const struct
+    {
+        const char *name;
+        uint32_t bit;
+    } words[] = {{"ctrl", TB_MODIFIER_CONTROL}, {"control", TB_MODIFIER_CONTROL},
+                 {"cmd", TB_MODIFIER_SUPER},    {"command", TB_MODIFIER_SUPER},
+                 {"super", TB_MODIFIER_SUPER},  {"win", TB_MODIFIER_SUPER},
+                 {"meta", TB_MODIFIER_SUPER},   {"shift", TB_MODIFIER_SHIFT},
+                 {"alt", TB_MODIFIER_ALT},      {"option", TB_MODIFIER_ALT},
+                 {"opt", TB_MODIFIER_ALT}};
+
+    for (size_t index = 0; index < sizeof(words) / sizeof(words[0]); index++)
+    {
+        if (tb_gui_word_is(word, length, words[index].name))
+        {
+            *modifiers |= words[index].bit;
+            return true;
+        }
+    }
+    return false;
+}
+
+static tb_key tb_gui_word_key(const char *word, size_t length)
+{
+    if (length == 1 && word[0] >= 'a' && word[0] <= 'z')
+    {
+        return (tb_key)((int32_t)TB_KEY_A + (word[0] - 'a'));
+    }
+    if (length == 1 && word[0] >= '0' && word[0] <= '9')
+    {
+        return (tb_key)((int32_t)TB_KEY_0 + (word[0] - '0'));
+    }
+    if (length >= 2 && length <= 3 && word[0] == 'f')
+    {
+        int32_t number = 0;
+        for (size_t at = 1; at < length; at++)
+        {
+            if (word[at] < '0' || word[at] > '9')
+            {
+                number = 0;
+                break;
+            }
+            number = number * 10 + (word[at] - '0');
+        }
+        if (number >= 1 && number <= 12)
+        {
+            return (tb_key)((int32_t)TB_KEY_F1 + number - 1);
+        }
+    }
+    for (size_t index = 0; index < sizeof(tb_gui_key_aliases) / sizeof(tb_gui_key_aliases[0]);
+         index++)
+    {
+        if (tb_gui_word_is(word, length, tb_gui_key_aliases[index].name))
+        {
+            return tb_gui_key_aliases[index].key;
+        }
+    }
+    return TB_KEY_UNKNOWN;
+}
+
+/* Words longer than this are no key's and no modifier's name. */
+#define TB_GUI_ACCELERATOR_WORD 16
+
+static bool tb_gui_accelerator_of(tb_text text, tb_key *key, uint32_t *modifiers)
+{
+    char word[TB_GUI_ACCELERATOR_WORD] = {0};
+    size_t length = 0;
+    tb_key found = TB_KEY_UNKNOWN;
+    uint32_t held = 0;
+
+    *key = TB_KEY_UNKNOWN;
+    *modifiers = 0;
+    for (size_t at = 0;; at++)
+    {
+        const char letter = at < text.length ? text.bytes[at] : '\0';
+        const bool ends = letter == '\0' || letter == '+' || letter == '-';
+        if (!ends)
+        {
+            if (letter == ' ')
+            {
+                continue;
+            }
+            if (length + 1 >= TB_GUI_ACCELERATOR_WORD)
+            {
+                return false;
+            }
+            word[length] = tb_gui_lower(letter);
+            length++;
+            continue;
+        }
+        if (length == 0)
+        {
+            /* Nothing between two marks, or at an end. */
+            return false;
+        }
+        if (!tb_gui_word_modifier(word, length, &held))
+        {
+            /* A key, and the only one. */
+            const tb_key named = tb_gui_word_key(word, length);
+            if (named == TB_KEY_UNKNOWN || found != TB_KEY_UNKNOWN)
+            {
+                return false;
+            }
+            found = named;
+        }
+        length = 0;
+        if (letter == '\0')
+        {
+            break;
+        }
+    }
+    if (found == TB_KEY_UNKNOWN)
+    {
+        return false;
+    }
+    *key = found;
+    *modifiers = held;
+    return true;
+}
+
+bool tb_gui_parse_accelerator(const char *text, tb_key *key, uint32_t *modifiers)
+{
+    TB_ASSERT(text != NULL);
+    TB_ASSERT(key != NULL);
+    TB_ASSERT(modifiers != NULL);
+    return tb_gui_accelerator_of(tb_text_from_cstr(text), key, modifiers);
+}
+
+/* How deep cascades are followed for an accelerator: menus are not this
+ * deep, and one that holds itself must not be walked for ever. */
+#define TB_GUI_MENU_DEPTH 8
+
+/* Choose the item of a menu, or of the menus it cascades to, whose
+ * accelerator is a key with its modifiers. */
+static bool tb_gui_menu_accelerate(tb_widget menu, tb_key key, uint32_t modifiers, int32_t depth)
+{
+    const tb_gui_menu *const data = tb_gui_menu_of(menu);
+
+    if (data == NULL || depth > TB_GUI_MENU_DEPTH)
+    {
+        return false;
+    }
+    for (size_t index = 0; index < data->count; index++)
+    {
+        const tb_gui_menu_item *const item = &data->items[index];
+        tb_key wanted = TB_KEY_UNKNOWN;
+        uint32_t held = 0;
+
+        if (item->kind == TB_MENU_ITEM_CASCADE)
+        {
+            if (!item->disabled && tb_gui_menu_accelerate(item->submenu, key, modifiers, depth + 1))
+            {
+                return true;
+            }
+            continue;
+        }
+        if (item->accelerator.length == 0 || !tb_gui_menu_selectable(item) ||
+            !tb_gui_accelerator_of(tb_gui_string_text(&item->accelerator), &wanted, &held))
+        {
+            continue;
+        }
+        if (wanted == key && tb_gui_accelerator_modifiers(held) == modifiers)
+        {
+            return tb_menu_invoke(menu, index);
+        }
+    }
+    return false;
+}
+
+/* The menu bars shown in a widget's subtree, each asked in turn. */
+static bool tb_gui_bars_accelerate(tb_gui *gui, uint32_t index, tb_key key, uint32_t modifiers)
+{
+    const tb_widget widget = tb_gui_handle(gui, index);
+    const tb_gui_menubar *const bar = tb_gui_menubar_of(widget);
+
+    if (!tb_gui_node_at(gui, index)->shown)
+    {
+        return false;
+    }
+    if (bar != NULL && bar->accelerators && tb_gui_node_shown_enabled(gui, index))
+    {
+        for (size_t entry = 0; entry < bar->count; entry++)
+        {
+            if (tb_gui_menu_accelerate(bar->entries[entry].menu, key, modifiers, 0))
+            {
+                return true;
+            }
+        }
+    }
+    for (uint32_t child = tb_gui_node_at(gui, index)->first_child; child != TB_GUI_NO_NODE;
+         child = tb_gui_node_at(gui, child)->next)
+    {
+        if (tb_gui_bars_accelerate(gui, child, key, modifiers))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool tb_gui_invoke_accelerator(tb_gui *gui, tb_key key, uint32_t modifiers)
+{
+    TB_ASSERT(gui != NULL);
+    const tb_widget scope = tb_gui_top_modal(gui);
+
+    return tb_gui_bars_accelerate(gui, scope.gui != NULL ? scope.index : 0, key,
+                                  tb_gui_accelerator_modifiers(modifiers));
+}
+
+/* The first menu bar shown in a widget's subtree that has a title. */
+static tb_widget tb_gui_first_bar(tb_gui *gui, uint32_t index)
+{
+    const tb_widget widget = tb_gui_handle(gui, index);
+    const tb_gui_menubar *const bar = tb_gui_menubar_of(widget);
+
+    if (!tb_gui_node_at(gui, index)->shown)
+    {
+        return TB_WIDGET_NONE;
+    }
+    if (bar != NULL && bar->count > 0 && bar->accelerators && tb_gui_node_shown_enabled(gui, index))
+    {
+        return widget;
+    }
+    for (uint32_t child = tb_gui_node_at(gui, index)->first_child; child != TB_GUI_NO_NODE;
+         child = tb_gui_node_at(gui, child)->next)
+    {
+        const tb_widget found = tb_gui_first_bar(gui, child);
+        if (tb_widget_alive(found))
+        {
+            return found;
+        }
+    }
+    return TB_WIDGET_NONE;
+}
+
+bool tb_gui_menubar_activate(tb_gui *gui, tb_key key)
+{
+    const tb_widget scope = tb_gui_top_modal(gui);
+    const tb_widget widget = tb_gui_first_bar(gui, scope.gui != NULL ? scope.index : 0);
+    const tb_gui_menubar *const bar = tb_gui_menubar_of(widget);
+    const char letter = tb_gui_key_letter(key);
+
+    if (bar == NULL)
+    {
+        return false;
+    }
+    if (key == TB_KEY_UNKNOWN)
+    {
+        /* Alt alone: the first title's menu, walked by the arrows. */
+        tb_gui_menubar_open(widget, bar, 0, true);
+        return true;
+    }
+    for (size_t index = 0; letter != 0 && index < bar->count; index++)
+    {
+        if (bar->entries[index].label.mnemonic == letter)
+        {
+            tb_gui_menubar_open(widget, bar, index, true);
+            return true;
+        }
+    }
+    return false;
 }
 
 const tb_widget_class *tb_menubar_class(void)
