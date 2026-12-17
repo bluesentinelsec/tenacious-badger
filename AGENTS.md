@@ -137,6 +137,7 @@ Where a convention is open, follow the model named for its domain, so that work 
 | Console, cvars and config files | Quake |
 | The GUI toolkit's API: widgets made with options, variables, commands, bindings, and a grid | Tkinter |
 | The GUI's look: spacing, type, color, and how a control answers | Apple's Human Interface Guidelines |
+| Docking: panels dragged onto marks, tabbed, split, floated, and kept as a workspace | Dear ImGui's docking, and Unity's editor |
 | Console GUIs: a screen of cells, windows, styles and keys | curses |
 
 ## What It Makes
@@ -207,7 +208,8 @@ entries of a registry, so a project adds its own.
   is no `pack` and no `place`.
 - **Containers for applications heavy on windows and menus**: frames,
   labeled frames, notebooks of tabs, paned windows, scrolling frames, menu
-  bars, tool bars and status bars.
+  bars, tool bars and status bars, and docks of panels their user
+  arranges.
 - **A surface for 3D.** A widget gives the renderer a rectangle to draw a 3D
   scene in, as multi-media applications and 3D tools need.
 - **Declared as data.** A GUI is specified in a declarative text format,
@@ -932,6 +934,9 @@ Tests and agents may run on the author's real devices.
 | Surface | A widget that gives the renderer a rectangle to draw a 3D scene in |
 | Native module | C code that extends the runtime, described by one descriptor and taken statically or dynamically by the same contract (decision 0033) |
 | Console GUI | A GUI of cells in a terminal, as curses makes |
+| Dock | A container whose user arranges its panels: in groups of tabs, split across and down, or floating |
+| Panel | A widget a dock holds, with an id a workspace names it by, a title, and a tab |
+| Workspace | A dock's arrangement as data: which panel is where, in a versioned JSON file, kept between runs |
 
 ## Open Questions
 
