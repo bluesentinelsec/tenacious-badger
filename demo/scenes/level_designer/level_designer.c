@@ -9,7 +9,11 @@
  * pickups are collected, and the finish ends it.
  *
  * The right mouse button turns the camera about what it looks at, the
- * middle one moves it, and the wheel moves it nearer. */
+ * middle one moves it, and the wheel moves it nearer.
+ *
+ * Its panels are a dock's: dragged by their tabs to other places, floated,
+ * closed and shown again from the Window menu, and kept between runs in a
+ * workspace file. */
 #include "badger/host_kit.h"
 
 #include "badger/canvas.h"
@@ -30,13 +34,17 @@
 /* Units between widgets, and around a panel's content. */
 #define DESIGNER_GAP 8.0f
 #define DESIGNER_PAD 12.0f
-/* The panels' widths, in units, and the least each may be dragged to. */
+/* The widths the panels beside the scene wrap their text for, in units. */
 #define DESIGNER_LEFT_WIDTH 250.0f
 #define DESIGNER_RIGHT_WIDTH 330.0f
-#define DESIGNER_PANEL_MIN 200.0f
-#define DESIGNER_SURFACE_MIN 240.0f
 /* Bytes of text written for a label. */
 #define DESIGNER_TEXT_CAPACITY 160
+/* The panels beside the scene: what each side takes of the dock at first. */
+#define DESIGNER_LEFT_SHARE 0.18f
+#define DESIGNER_RIGHT_SHARE 0.25f
+/* The program and the workspace the dock's arrangement is kept under. */
+#define DESIGNER_PROGRAM "badger"
+#define DESIGNER_WORKSPACE "level_designer"
 /* The camera: how near and far it goes, how steeply it looks, and how fast
  * the mouse turns, moves and zooms it. */
 #define DESIGNER_NEAREST 4.0f
@@ -84,6 +92,32 @@ static const tb_vec4 designer_colors[LEVEL_KIND_COUNT] = {{0.10f, 0.32f, 0.90f, 
                                                           {0.10f, 0.70f, 0.25f, 1.0f},
                                                           {0.42f, 0.26f, 0.12f, 1.0f}};
 
+/* The dock's panels, in the order of the Window menu. */
+typedef enum designer_panel
+{
+    DESIGNER_PANEL_SCENE,
+    DESIGNER_PANEL_ACTORS,
+    DESIGNER_PANEL_OUTLINER,
+    DESIGNER_PANEL_INSPECTOR,
+    DESIGNER_PANEL_TERRAIN,
+    DESIGNER_PANEL_WIDGETS,
+    DESIGNER_PANEL_COUNT
+} designer_panel;
+
+static const char *const designer_panel_ids[DESIGNER_PANEL_COUNT] = {
+    "scene", "actors", "outliner", "inspector", "terrain", "widgets"};
+static const char *const designer_panel_titles[DESIGNER_PANEL_COUNT] = {
+    "Scene", "Actors", "Outliner", "Inspector", "Terrain", "Widgets"};
+
+struct designer;
+
+/* What a Window menu's item is given: the designer, and which panel. */
+typedef struct designer_panel_item
+{
+    struct designer *scene;
+    designer_panel panel;
+} designer_panel_item;
+
 typedef struct designer
 {
     tb_host_kit *box;
@@ -129,6 +163,8 @@ typedef struct designer
     double seconds;
 
     /* Widgets that are changed as the tool is used. */
+    tb_widget dock;
+    designer_panel_item panel_items[DESIGNER_PANEL_COUNT];
     tb_widget surface;
     tb_widget outliner;
     tb_widget play;
@@ -759,6 +795,27 @@ static void designer_field(tb_widget widget, int32_t row)
                     .row = row, .column = 1, .sticky = TB_STICKY_EW, .pady = {0.0f, DESIGNER_GAP}});
 }
 
+/* Show a panel that was closed, or bring its tab to the front. */
+static void designer_on_show_panel(const tb_gui_event *event, void *user)
+{
+    const designer_panel_item *const item = user;
+
+    (void)event;
+    (void)tb_dock_show(item->scene->dock, designer_panel_ids[item->panel]);
+}
+
+/* Put every panel back where the tool first had it. */
+static void designer_on_reset_layout(const tb_gui_event *event, void *user)
+{
+    designer *const scene = user;
+
+    (void)event;
+    if (tb_dock_reset(scene->dock))
+    {
+        designer_say(scene, "The panels are back where they began.");
+    }
+}
+
 static void designer_build_menus(designer *scene, tb_widget root)
 {
     const tb_widget bar = tb_menubar(root);
@@ -766,6 +823,7 @@ static void designer_build_menus(designer *scene, tb_widget root)
     const tb_widget edit = tb_menu(bar);
     const tb_widget view = tb_menu(bar);
     const tb_widget terrain = tb_menu(bar);
+    const tb_widget window = tb_menu(bar);
     const tb_widget help = tb_menu(bar);
 
     (void)tb_grid(bar, &(tb_grid_options){.row = 0, .sticky = TB_STICKY_EW});
@@ -792,12 +850,25 @@ static void designer_build_menus(designer *scene, tb_widget root)
     (void)tb_menu_add(
         terrain,
         &(tb_menu_item_desc){.label = "New &hills", .command = designer_on_hills, .user = scene});
+    for (size_t panel = 0; panel < DESIGNER_PANEL_COUNT; panel++)
+    {
+        scene->panel_items[panel] =
+            (designer_panel_item){.scene = scene, .panel = (designer_panel)panel};
+        (void)tb_menu_add(window, &(tb_menu_item_desc){.label = designer_panel_titles[panel],
+                                                       .command = designer_on_show_panel,
+                                                       .user = &scene->panel_items[panel]});
+    }
+    (void)tb_menu_add(window, &(tb_menu_item_desc){.kind = TB_MENU_ITEM_SEPARATOR});
+    (void)tb_menu_add(window, &(tb_menu_item_desc){.label = "&Reset layout",
+                                                   .command = designer_on_reset_layout,
+                                                   .user = scene});
     (void)tb_menu_add(
         help, &(tb_menu_item_desc){.label = "&About", .command = designer_on_about, .user = scene});
     (void)tb_menubar_add(bar, "&File", file);
     (void)tb_menubar_add(bar, "&Edit", edit);
     (void)tb_menubar_add(bar, "&View", view);
     (void)tb_menubar_add(bar, "&Terrain", terrain);
+    (void)tb_menubar_add(bar, "&Window", window);
     (void)tb_menubar_add(bar, "&Help", help);
 }
 
@@ -899,20 +970,6 @@ static tb_widget designer_build_outliner(designer *scene, tb_widget parent)
     (void)tb_treeview_add_column(tree, &(tb_treeview_column_desc){.heading = "", .width = 70});
     scene->outliner = tree;
     return tree;
-}
-
-static tb_widget designer_build_left(designer *scene, tb_widget parent)
-{
-    const tb_widget panel = tb_frame(parent, &(tb_frame_desc){.background = true});
-    const tb_widget book = tb_notebook(panel, NULL);
-
-    tb_widget_set_style(panel, "Sidebar.Frame");
-    (void)tb_grid(book, &(tb_grid_options){.sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(panel, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(panel, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_notebook_add(book, designer_build_palette(scene, book), "Actors");
-    (void)tb_notebook_add(book, designer_build_outliner(scene, book), "Outliner");
-    return panel;
 }
 
 /* The inspector: the selected actor's values, each in the widget its type
@@ -1253,21 +1310,6 @@ static tb_widget designer_build_gallery(designer *scene, tb_widget parent)
     return scroll;
 }
 
-static tb_widget designer_build_right(designer *scene, tb_widget parent)
-{
-    const tb_widget panel = tb_frame(parent, &(tb_frame_desc){.background = true});
-    const tb_widget book = tb_notebook(panel, NULL);
-
-    tb_widget_set_style(panel, "Sidebar.Frame");
-    (void)tb_grid(book, &(tb_grid_options){.sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(panel, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(panel, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_notebook_add(book, designer_build_inspector(scene, book), "Inspector");
-    (void)tb_notebook_add(book, designer_build_terrain(scene, book), "Terrain");
-    (void)tb_notebook_add(book, designer_build_gallery(scene, book), "Widgets");
-    return panel;
-}
-
 static tb_widget designer_build_surface(designer *scene, tb_widget parent)
 {
     const tb_widget surface = tb_surface(parent, NULL);
@@ -1283,6 +1325,73 @@ static tb_widget designer_build_surface(designer *scene, tb_widget parent)
     (void)tb_bind(surface, TB_GUI_EVENT_DROP, designer_on_drop, scene);
     (void)tb_bind(surface, TB_GUI_EVENT_KEY, designer_on_key, scene);
     return surface;
+}
+
+/* The dock: the scene in the middle, the palette and the outliner as tabs
+ * at its left, and the inspector, the terrain and the gallery at its
+ * right. The scene's panel is seen through, to the 3D scene the renderer
+ * draws under the GUI; every other panel has its group's ground. */
+static void designer_build_dock(designer *scene, tb_widget root)
+{
+    const tb_widget dock = tb_dock(root, NULL);
+    tb_widget panels[DESIGNER_PANEL_COUNT] = {0};
+    const tb_dock_panel_desc places[DESIGNER_PANEL_COUNT] = {
+        [DESIGNER_PANEL_SCENE] = {.see_through = true},
+        [DESIGNER_PANEL_ACTORS] = {.closable = true,
+                                   .side = TB_DOCK_LEFT,
+                                   .share = DESIGNER_LEFT_SHARE},
+        [DESIGNER_PANEL_OUTLINER] = {.closable = true, .beside = "actors"},
+        [DESIGNER_PANEL_INSPECTOR] = {.closable = true,
+                                      .side = TB_DOCK_RIGHT,
+                                      .share = DESIGNER_RIGHT_SHARE},
+        [DESIGNER_PANEL_TERRAIN] = {.closable = true, .beside = "inspector"},
+        [DESIGNER_PANEL_WIDGETS] = {.closable = true, .beside = "inspector"}};
+
+    scene->dock = dock;
+    (void)tb_grid(dock, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_NSEW});
+    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(root, 2, &(tb_grid_track){.weight = 1.0f});
+    panels[DESIGNER_PANEL_SCENE] = designer_build_surface(scene, dock);
+    panels[DESIGNER_PANEL_ACTORS] = designer_build_palette(scene, dock);
+    panels[DESIGNER_PANEL_OUTLINER] = designer_build_outliner(scene, dock);
+    panels[DESIGNER_PANEL_INSPECTOR] = designer_build_inspector(scene, dock);
+    panels[DESIGNER_PANEL_TERRAIN] = designer_build_terrain(scene, dock);
+    panels[DESIGNER_PANEL_WIDGETS] = designer_build_gallery(scene, dock);
+    for (size_t panel = 0; panel < DESIGNER_PANEL_COUNT; panel++)
+    {
+        tb_dock_panel_desc desc = places[panel];
+        desc.id = designer_panel_ids[panel];
+        desc.title = designer_panel_titles[panel];
+        (void)tb_dock_add(dock, panels[panel], &desc);
+    }
+    /* Each side opens on its first tab. */
+    (void)tb_dock_select(dock, "actors");
+    (void)tb_dock_select(dock, "inspector");
+}
+
+/* Keep the dock's arrangement between runs, in the user's configuration.
+ * A run that is a test or a capture, which ends after a count of frames
+ * or draws a card, is arranged the same every time, and keeps nothing. */
+static void designer_keep_workspace(designer *scene)
+{
+    const tb_host_kit *const box = scene->box;
+    const bool counted = tb_setting_integer(box->engine->developer.frame_count) > 0;
+    tb_gui_file_error error = {0};
+    char *path = NULL;
+
+    (void)tb_dock_set_default(scene->dock);
+    if (counted || tb_host_context_launch(box->context)->card ||
+        tb_dock_workspace_path(DESIGNER_PROGRAM, DESIGNER_WORKSPACE, NULL, &path) != TB_FS_OK)
+    {
+        return;
+    }
+    (void)tb_dock_keep(scene->dock, path, &error);
+    if (error.result != TB_GUI_FILE_OK)
+    {
+        (void)tb_fmt_print("badger: level_designer: %s\n", error.message);
+        designer_say(scene, "The saved layout could not be read.");
+    }
+    tb_str_free(NULL, path);
 }
 
 static void designer_build_status(designer *scene, tb_widget root)
@@ -1310,22 +1419,7 @@ static void designer_build(designer *scene)
 
     designer_build_menus(scene, root);
     designer_build_toolbar(scene, root);
-    /* The panes cover the window around the surface, which shows the scene
-     * behind the GUI: nothing here but the panels has a ground. */
-    const tb_widget panes =
-        tb_panedwindow(root, &(tb_panedwindow_desc){.orient = TB_GUI_ORIENT_HORIZONTAL});
-    (void)tb_grid(panes, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 2, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_panedwindow_add(
-        panes, designer_build_left(scene, panes),
-        &(tb_pane_options){.weight = DESIGNER_LEFT_WIDTH, .minsize = DESIGNER_PANEL_MIN});
-    (void)tb_panedwindow_add(
-        panes, designer_build_surface(scene, panes),
-        &(tb_pane_options){.weight = 3.0f * DESIGNER_LEFT_WIDTH, .minsize = DESIGNER_SURFACE_MIN});
-    (void)tb_panedwindow_add(
-        panes, designer_build_right(scene, panes),
-        &(tb_pane_options){.weight = DESIGNER_RIGHT_WIDTH, .minsize = DESIGNER_PANEL_MIN});
+    designer_build_dock(scene, root);
     designer_build_status(scene, root);
     for (size_t index = 0; index < DESIGNER_COUNT_OF(inspected); index++)
     {
@@ -1601,6 +1695,7 @@ static bool level_designer_create(tb_host_kit *box, void **state)
     designer_make_variables(scene);
     designer_follow_look(scene);
     designer_build(scene);
+    designer_keep_workspace(scene);
     designer_on_frame_all(NULL, scene);
     designer_place_camera(scene);
     box->camera = scene->camera;

@@ -307,6 +307,16 @@ static void tb_game_fill_panels(tb_theme *theme, const tb_style_image *panel,
     tb_game_number(theme, "Notebook", "tab_line_width", 0, 2.0f);
     tb_game_color(theme, "Panedwindow", "sash_color", 0, tb_game_rgb(0.40f, 0.28f, 0.14f));
     tb_game_color(theme, "Panedwindow", "sash_active_color", 0, tb_game_rgb(1.0f, 0.80f, 0.30f));
+    /* A dock is tabbed and split as they are. */
+    tb_game_color(theme, "DockGroup", "tab_background", 0, tb_game_rgb(0.16f, 0.15f, 0.16f));
+    tb_game_color(theme, "DockGroup", "tab_hot_background", 0, tb_game_rgb(0.24f, 0.21f, 0.18f));
+    tb_game_color(theme, "DockGroup", "tab_selected_background", 0,
+                  tb_game_rgb(0.20f, 0.21f, 0.24f));
+    tb_game_color(theme, "DockGroup", "tab_line_color", 0, tb_game_rgb(1.0f, 0.80f, 0.30f));
+    tb_game_number(theme, "DockGroup", "tab_line_width", 0, 2.0f);
+    tb_game_color(theme, "Dock", "sash_color", 0, tb_game_rgb(0.40f, 0.28f, 0.14f));
+    tb_game_color(theme, "Dock", "sash_active_color", 0, tb_game_rgb(1.0f, 0.80f, 0.30f));
+    tb_game_color(theme, "Dock", "mark_hot_color", 0, tb_game_rgb(1.0f, 0.80f, 0.30f));
 }
 
 /* Buttons, and what is pressed as one is: combo boxes. */

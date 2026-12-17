@@ -8,6 +8,8 @@ set(TB_GUI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_combobox.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_controls.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_dialog.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_dock.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_dock_file.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_drag.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_draw.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_entry.c"

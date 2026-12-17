@@ -510,6 +510,7 @@ void tb_gui_register_builtins(tb_gui *gui)
     tb_gui_register_image(gui);
     tb_gui_register_canvas(gui);
     tb_gui_register_controls(gui);
+    tb_gui_register_dock(gui);
     (void)tb_gui_register_class(gui, tb_switch_class());
     tb_gui_register_looks(gui);
 }

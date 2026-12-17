@@ -117,6 +117,18 @@ static void tb_look_refine(tb_theme *theme, const tb_ui_theme *palette, tb_vec4 
     tb_look_number(theme, "Notebook", "tab_inset", 0, 3.0f);
     tb_look_number(theme, "Notebook", "border_width", 0, 0.0f);
     tb_look_number(theme, "Panedwindow", "sash_width", 0, 5.0f);
+    /* A dock's groups are tabbed as notebooks are, and its sashes are a
+     * paned window's. */
+    tb_look_color(theme, "DockGroup", "tab_bar_background", 0, colors[TB_UI_COLOR_HEADER]);
+    tb_look_color(theme, "DockGroup", "tab_background", 0, tb_look_rgba(0x000000, 0.0f));
+    tb_look_color(theme, "DockGroup", "tab_hot_background", 0, colors[TB_UI_COLOR_HEADER_HOT]);
+    tb_look_color(theme, "DockGroup", "tab_selected_background", 0, colors[TB_UI_COLOR_BUTTON]);
+    tb_look_number(theme, "DockGroup", "tab_border_width", 0, 0.0f);
+    tb_look_number(theme, "DockGroup", "tab_line_width", 0, 0.0f);
+    tb_look_number(theme, "DockGroup", "tab_radius", 0, palette->frame_rounding);
+    tb_look_number(theme, "DockGroup", "tab_inset", 0, 3.0f);
+    tb_look_number(theme, "DockGroup", "radius", 0, palette->frame_rounding);
+    tb_look_number(theme, "Dock", "sash_width", 0, 5.0f);
 }
 
 /* ---------------------------------------------------------------------------
@@ -321,6 +333,8 @@ static void tb_look_solarized_styles(tb_theme *theme, const tb_ui_theme *palette
                   dark ? tb_look_rgb(0x11566a) : base3);
     tb_look_color(theme, "Accent.Button", "text_color", 0, base3);
     tb_look_color(theme, "Notebook", "tab_selected_background", 0,
+                  dark ? tb_look_rgb(0x11566a) : base3);
+    tb_look_color(theme, "DockGroup", "tab_selected_background", 0,
                   dark ? tb_look_rgb(0x11566a) : base3);
 }
 

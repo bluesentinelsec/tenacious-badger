@@ -271,7 +271,7 @@ void tb_gui_move_before(tb_gui *gui, uint32_t child, uint32_t sibling)
         tb_gui_node_at(gui, parent)->first_child = child;
     }
     anchor->previous = child;
-    tb_gui_mark_layout(gui);
+    tb_gui_mark_widget_layout(gui, parent);
 }
 
 /* Release the memory of a slot whose widget was destroyed, and free it. */
