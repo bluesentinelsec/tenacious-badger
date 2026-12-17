@@ -53,6 +53,7 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/math.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/math_portable.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/${tb_math_kernels}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/history.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/memory.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/memory_debug.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/path.c"

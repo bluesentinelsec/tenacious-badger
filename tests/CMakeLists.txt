@@ -137,6 +137,7 @@ set(TB_TEST_CASE_SOURCES
     core/math_test.c
     core/memory_test.c
     core/memory_debug_test.c
+    core/history_test.c
     core/path_test.c
     core/pool_test.c
     core/result_test.c
@@ -225,6 +226,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_grid_test.c
     gui/gui_listbox_test.c
     gui/gui_animate_test.c
+    gui/gui_inspect_test.c
     gui/gui_keyboard_test.c
     gui/gui_looks_test.c
     gui/gui_performance_test.c

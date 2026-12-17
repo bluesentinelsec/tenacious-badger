@@ -3276,6 +3276,323 @@ TB_API tb_animation tb_gui_transition_between(tb_widget from, tb_widget to, tb_g
                                               double seconds);
 
 /* ---------------------------------------------------------------------------
+ * Groups that fold, vector fields, colors, and the inspector.
+ *
+ * What a tool's panel of properties is made of. The primitive layer is the
+ * kinds themselves: an expander, a vector field, a color picker and its
+ * button. The productivity layer is the inspector, which builds a row of
+ * the right kind for each field of a table, reads an object through it and
+ * writes the user's edits back, into a history when it is given one.
+ * ------------------------------------------------------------------------- */
+
+/** @brief An expander's options. Zero is an open group without a title. */
+typedef struct tb_expander_desc
+{
+    const char *text;         /**< Its heading; copied; NULL for none. */
+    bool closed;              /**< It starts folded. */
+    tb_gui_callback *command; /**< Called when the user folds or unfolds it. */
+    void *user;               /**< Given to the command. */
+} tb_expander_desc;
+
+/**
+ * @brief Make an expander: a heading with a mark that shows and hides what
+ * is under it, a group of an inspector or a section of a form. A click on
+ * the heading, or Space or Enter with the focus, folds and unfolds it; Left
+ * folds and Right unfolds.
+ *
+ * What it shows is gridded in its content, tb_expander_content(), not in
+ * the expander itself. Properties: `text`, `open`, `command`.
+ *
+ * @param desc Optional.
+ * @return None when `parent` is stale.
+ */
+TB_API tb_widget tb_expander(tb_widget parent, const tb_expander_desc *desc);
+
+/** @brief The frame an expander shows and hides: the parent of what is in
+ * it. @return None for a stale handle or another kind. */
+TB_API tb_widget tb_expander_content(tb_widget expander);
+
+/** @brief Whether an expander is unfolded. false for another kind. */
+TB_API bool tb_expander_open(tb_widget expander);
+
+/** @brief Fold or unfold an expander, as a program does: its command is not
+ * called. @return false for a stale handle or another kind. */
+TB_API bool tb_expander_set_open(tb_widget expander, bool open);
+
+/** @brief The kind of expanders. @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_expander_class(void);
+
+/** @brief The most numbers a vector field holds. */
+#define TB_VECTOR_MOST 4
+
+/** @brief A vector field's options. Zero is three numbers named X, Y and Z,
+ * of any size, stepped by 0.1. */
+typedef struct tb_vector_desc
+{
+    int32_t count; /**< Numbers, from 1 to #TB_VECTOR_MOST; 0 is 3. */
+    /** A name before each: copied; NULL names them X, Y, Z and W. An empty
+     * name shows none. */
+    const char *const *labels;
+    const float *values;      /**< Their first values, `count` of them; NULL for zeros. */
+    float from;               /**< The least each is; with `to` both 0, any. */
+    float to;                 /**< The most each is. */
+    float increment;          /**< What an arrow steps by; 0 is 0.1. */
+    const char *format;       /**< As a spin box's; NULL for the increment's digits. */
+    int32_t width;            /**< Characters each field is wide; 0 is 6. */
+    tb_gui_callback *command; /**< Called when the user changes a number. */
+    void *user;               /**< Given to the command. */
+} tb_vector_desc;
+
+/**
+ * @brief Make a vector field: a row of named numbers edited as spin boxes
+ * are, as a position, a size or a rotation is. It sends
+ * #TB_GUI_EVENT_CHANGED when the user changes one.
+ * @param desc Optional.
+ * @return None when `parent` is stale.
+ */
+TB_API tb_widget tb_vector(tb_widget parent, const tb_vector_desc *desc);
+
+/** @brief A vector field's numbers. @param[out] values Required; room for
+ * #TB_VECTOR_MOST. @return How many it has; 0 for another kind. */
+TB_API int32_t tb_vector_get(tb_widget vector, float *values);
+
+/** @brief Set a vector field's numbers, as a program does: no event is
+ * sent. @param values Required; as many as the field has are read, up to
+ * `count`. @return false for a stale handle or another kind. */
+TB_API bool tb_vector_set(tb_widget vector, const float *values, int32_t count);
+
+/** @brief The kind of vector fields. @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_vector_class(void);
+
+/**
+ * @brief A color from its hue, saturation and value, each from 0 to 1, and
+ * its alpha: the model a color picker shows.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_vec4 tb_color_from_hsv(float hue, float saturation, float value, float alpha);
+
+/** @brief A color's hue, saturation and value, each from 0 to 1. A gray has
+ * a hue of 0. @param[out] hue Required. @param[out] saturation Required.
+ * @param[out] value Required. @par Threading Thread-safe. */
+TB_API void tb_color_to_hsv(tb_vec4 color, float *hue, float *saturation, float *value);
+
+/** @brief The bytes a color's text takes at most, its terminator included. */
+#define TB_COLOR_TEXT_SIZE 10
+
+/**
+ * @brief Write a color as text: `#rrggbb`, or `#rrggbbaa` when `alpha`.
+ * @param[out] text Required; #TB_COLOR_TEXT_SIZE bytes.
+ * @par Threading Thread-safe.
+ */
+TB_API void tb_color_format(tb_vec4 color, bool alpha, char *text);
+
+/**
+ * @brief Read a color from text: `#rgb`, `#rrggbb` or `#rrggbbaa`, with or
+ * without the `#`, in either case. Without alpha, it is opaque.
+ * @param text Required.
+ * @param[out] color Required; unchanged when the text is not a color.
+ * @return Whether it was one.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_color_parse(const char *text, tb_vec4 *color);
+
+/** @brief A color picker's, and a color button's, options. Zero is opaque
+ * white without alpha. */
+typedef struct tb_color_desc
+{
+    tb_vec4 color; /**< Its first color; all zero is opaque white. */
+    bool alpha;    /**< It edits alpha too. */
+    /** Optional: a text variable holding the color as tb_color_format()
+     * writes it, as a setting does. */
+    tb_var variable;
+    tb_gui_callback *command; /**< Called when the user changes the color. */
+    void *user;               /**< Given to the command. */
+} tb_color_desc;
+
+/**
+ * @brief Make a color picker: a square of saturation and value, a bar of
+ * hues, a bar of alpha when it has one, and a field of the color's text.
+ * Each is dragged, and the field typed in. It sends #TB_GUI_EVENT_CHANGED
+ * as the user changes the color. Properties: `color`, `alpha`, `variable`,
+ * `command`.
+ * @param desc Optional.
+ * @return None when `parent` is stale.
+ */
+TB_API tb_widget tb_colorpicker(tb_widget parent, const tb_color_desc *desc);
+
+/**
+ * @brief Make a color button: a swatch of its color that opens a color
+ * picker below it when it is pressed, the productivity layer's use of the
+ * picker. It sends #TB_GUI_EVENT_CHANGED as the user changes the color.
+ * Properties: `color`, `alpha`, `variable`, `command`.
+ * @param desc Optional.
+ * @return None when `parent` is stale.
+ */
+TB_API tb_widget tb_colorbutton(tb_widget parent, const tb_color_desc *desc);
+
+/** @brief The color of a color picker or a color button; opaque white for
+ * another kind. */
+TB_API tb_vec4 tb_color_widget_get(tb_widget widget);
+
+/** @brief Set the color of a color picker or a color button, as a program
+ * does: no event is sent. @return false for another kind. */
+TB_API bool tb_color_widget_set(tb_widget widget, tb_vec4 color);
+
+/** @brief The kind of color pickers. @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_colorpicker_class(void);
+
+/** @brief The kind of color buttons. @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_colorbutton_class(void);
+
+/** @brief What a field of an inspector holds. */
+typedef enum tb_inspector_type
+{
+    TB_INSPECTOR_BOOL,  /**< On or off: a check button. */
+    TB_INSPECTOR_INT,   /**< A whole number: a spin box. */
+    TB_INSPECTOR_FLOAT, /**< A number: a spin box. */
+    TB_INSPECTOR_TEXT,  /**< Text of one line: an entry. */
+    TB_INSPECTOR_ENUM,  /**< One of its choices: a combo box. */
+    TB_INSPECTOR_VEC2,  /**< Two numbers: a vector field. */
+    TB_INSPECTOR_VEC3,  /**< Three numbers. */
+    TB_INSPECTOR_VEC4,  /**< Four numbers. */
+    TB_INSPECTOR_COLOR, /**< A color: a color button. */
+    TB_INSPECTOR_TYPE_COUNT
+} tb_inspector_type;
+
+/** @brief The bytes of text an inspector's value holds, its terminator
+ * included. */
+#define TB_INSPECTOR_TEXT_SIZE 256
+
+/** @brief A field's value, of its type: plain data, copied freely. */
+typedef struct tb_inspector_value
+{
+    tb_inspector_type type;
+    bool boolean;                      /**< #TB_INSPECTOR_BOOL. */
+    int64_t integer;                   /**< #TB_INSPECTOR_INT. */
+    double number;                     /**< #TB_INSPECTOR_FLOAT. */
+    int32_t choice;                    /**< #TB_INSPECTOR_ENUM: an index of its choices. */
+    float vector[TB_VECTOR_MOST];      /**< The vectors', as many as the type has. */
+    tb_vec4 color;                     /**< #TB_INSPECTOR_COLOR. */
+    char text[TB_INSPECTOR_TEXT_SIZE]; /**< #TB_INSPECTOR_TEXT; terminated. */
+} tb_inspector_value;
+
+/** @brief A field: what an inspector shows a row for. */
+typedef struct tb_inspector_field
+{
+    const char *name;  /**< What a history calls its edits, and its label when it has none. */
+    const char *label; /**< Shown before its editor; NULL is its name. */
+    tb_inspector_type type;
+    /** The heading it is under: fields of one group, one after another,
+     * share an expander. NULL for none. */
+    const char *group;
+    double minimum;             /**< The least a number is; with `maximum` both 0, any. */
+    double maximum;             /**< The most a number is. */
+    double step;                /**< What an arrow steps a number by; 0 is 1, or 0.1 of a float. */
+    const char *const *choices; /**< An enumeration's names. */
+    size_t choice_count;        /**< How many. */
+    bool read_only;             /**< Shown, and not edited. */
+    const char *doc;            /**< A sentence shown as its tooltip; NULL for none. */
+    /** For tb_inspector_struct_source(): where the value is in the object,
+     * and for text, the bytes of its buffer. */
+    size_t offset;
+    size_t size;
+    void *user; /**< The source's own. */
+} tb_inspector_field;
+
+/** @brief Read a field of an object. @param[out] value Required; its type
+ * is the field's. @return false when it cannot be read: the row is
+ * disabled. */
+typedef bool tb_inspector_get(void *object, const tb_inspector_field *field,
+                              tb_inspector_value *value);
+
+/** @brief Write a field of an object. @return false to refuse the value:
+ * the row shows what the object has. */
+typedef bool tb_inspector_set(void *object, const tb_inspector_field *field,
+                              const tb_inspector_value *value);
+
+/** @brief What an inspector shows: an object, through a table of its
+ * fields and two functions. The table, its strings and the object outlive
+ * their showing, and any history that holds their edits. */
+typedef struct tb_inspector_source
+{
+    const tb_inspector_field *fields;
+    size_t count;
+    tb_inspector_get *get; /**< Required. */
+    tb_inspector_set *set; /**< Required unless every field is read only. */
+    void *object;          /**< Given to both. */
+} tb_inspector_source;
+
+/** @brief An inspector's options. Zero is no history and labels 120 units
+ * wide. */
+typedef struct tb_inspector_desc
+{
+    /** Optional: the history the user's edits are pushed in, each a step
+     * that sets the field back; the edits of one gesture, a drag or a word
+     * typed, are one step. Borrowed. */
+    struct tb_history *history;
+    float label_width;        /**< Units the labels' column is wide at least; 0 is 120. */
+    tb_gui_callback *command; /**< Called when the user changed a field. */
+    void *user;               /**< Given to the command. */
+} tb_inspector_desc;
+
+/**
+ * @brief Make an inspector: rows of a label and an editor, one for each
+ * field of the object it is shown, under headings that fold. One inspector
+ * shows objects of any shape, with no GUI written for each.
+ *
+ * It reads the object when it is shown and at each tb_inspector_refresh(),
+ * so a tool that calls that every frame sees what the game changes. An
+ * edit is written through the source; a value the source refuses is put
+ * back. It sends #TB_GUI_EVENT_CHANGED when the user changed a field.
+ *
+ * @param desc Optional.
+ * @return None when `parent` is stale.
+ */
+TB_API tb_widget tb_inspector(tb_widget parent, const tb_inspector_desc *desc);
+
+/**
+ * @brief Show an object: its rows replace those shown.
+ * @param source What to show; copied, but for what it points to. NULL shows
+ * nothing.
+ * @return false for a stale handle or another kind, or a source without a
+ * `get`.
+ */
+TB_API bool tb_inspector_show(tb_widget inspector, const tb_inspector_source *source);
+
+/**
+ * @brief Show a widget's own properties, the common ones and its kind's:
+ * what a GUI designer's panel is. Bools, numbers, pairs, colors, text and
+ * enumerations are edited; other properties are left out.
+ * @return As tb_inspector_show(); false for a stale `widget`.
+ */
+TB_API bool tb_inspector_show_widget(tb_widget inspector, tb_widget widget);
+
+/** @brief Read the object again, and show what changed in it. Fields the
+ * user is typing in keep what was typed until it is taken. Also ends the
+ * history's gesture once the mouse is let go and the focus has left the
+ * field edited last. */
+TB_API void tb_inspector_refresh(tb_widget inspector);
+
+/** @brief How many rows an inspector shows. */
+TB_API size_t tb_inspector_row_count(tb_widget inspector);
+
+/** @brief The editor of a row, to bind to or to style; none past the last. */
+TB_API tb_widget tb_inspector_editor(tb_widget inspector, size_t row);
+
+/**
+ * @brief A source that reads and writes a C structure by its fields'
+ * offsets: a `bool`, an `int32_t`, a `float`, a buffer of `size` chars, an
+ * `int32_t` choice, 2 to 4 `float`s, and a #tb_vec4, for the types in
+ * order. Numbers are kept within a field's `minimum` and `maximum`.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_inspector_source tb_inspector_struct_source(const tb_inspector_field *fields,
+                                                      size_t count, void *object);
+
+/** @brief The kind of inspectors. @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_inspector_class(void);
+
+/* ---------------------------------------------------------------------------
  * Styles.
  * ------------------------------------------------------------------------- */
 
