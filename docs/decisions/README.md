@@ -48,3 +48,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0031](0031-application-profiles.md) | One runtime for every kind of program, each kind an application profile; every API in a primitive and a productivity layer; web and mobile as stubs |
 | [0032](0032-the-gui.md) | The GUI is our own, shaped like Tkinter with a grid, declared as data, light and dark out of the box, and looks after Apple's |
 | [0033](0033-shared-code.md) | Shared code: Ruby libraries by `badger get`, and native modules, static and dynamic, by one contract |
+| [0034](0034-dark-by-default.md) | An interface is dark when no preference is given |

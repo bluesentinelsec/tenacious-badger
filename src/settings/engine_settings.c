@@ -159,7 +159,7 @@ enum
     TB_ENGINE_DYNAMIC_RANGE_STANDARD = 1,
     TB_ENGINE_CONFIRM_SOUTH = 0,
     TB_ENGINE_OVERLAY_OFF = 0,
-    TB_ENGINE_APPEARANCE_LIGHT = 0,
+    TB_ENGINE_APPEARANCE_DARK = 1,
     TB_ENGINE_SUBTITLES_DIALOGUE = 1,
     TB_ENGINE_SUBTITLE_SIZE_MEDIUM = 1,
     TB_ENGINE_TEXT_SIZE_STANDARD = 0,
@@ -526,7 +526,7 @@ static void tb_engine_add_interface(tb_settings *settings, tb_engine_settings *e
         "badger", TB_ENGINE_LOOK_LIMIT);
     engine->user_interface.appearance =
         TB_ENGINE_CHOICE(settings, "interface.appearance", "Draw the interface light, or dark.",
-                         tb_engine_appearances, TB_ENGINE_APPEARANCE_LIGHT);
+                         tb_engine_appearances, TB_ENGINE_APPEARANCE_DARK);
 }
 
 static void tb_engine_add_accessibility(tb_settings *settings, tb_engine_settings *engine)

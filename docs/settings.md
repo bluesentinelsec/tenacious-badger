@@ -317,7 +317,7 @@ which keeps them in a file of their own.
 | `interface.crosshair` | boolean | `true` | the UI, to come |
 | `interface.performance_overlay` | `off`, `frame_rate`, `detailed` | `off` | the UI, to come |
 | `interface.look` | text | `badger` | the application runner's GUI ([applications](applications.md)), the `level_designer` demo |
-| `interface.appearance` | `light`, `dark` | `light` | the same |
+| `interface.appearance` | `light`, `dark` | `dark` | the same |
 
 `interface.scale` multiplies the scale the engine picks from the display's
 size and density, so the interface stays readable on a small screen such as
