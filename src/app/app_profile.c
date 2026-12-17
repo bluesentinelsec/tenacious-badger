@@ -30,7 +30,7 @@ static const tb_app_profile tb_app_desktop = {
     .orientations = TB_ORIENTATION_ANY,
     .input = TB_APP_INPUT_POINTER,
     .look = TB_GUI_DEFAULT_LOOK,
-    .appearance = TB_GUI_APPEARANCE_LIGHT};
+    .appearance = TB_GUI_APPEARANCE_DARK};
 
 /* A game: the whole display without changing its mode, as shipped games
  * open; menus designed at 1080p that fill a display of any shape; walked
@@ -72,7 +72,7 @@ static const tb_app_profile tb_app_web = {.name = "web",
                                           .orientations = TB_ORIENTATION_ANY,
                                           .input = TB_APP_INPUT_POINTER,
                                           .look = TB_GUI_DEFAULT_LOOK,
-                                          .appearance = TB_GUI_APPEARANCE_LIGHT};
+                                          .appearance = TB_GUI_APPEARANCE_DARK};
 
 /* A phone: the whole screen; designed in portrait, as most applications
  * for phones are, its width kept so that a taller phone shows more; and
@@ -102,7 +102,7 @@ static const tb_app_profile tb_app_mobile = {.name = "mobile",
                                              .orientations = TB_ORIENTATION_PORTRAIT,
                                              .input = TB_APP_INPUT_TOUCH,
                                              .look = TB_GUI_DEFAULT_LOOK,
-                                             .appearance = TB_GUI_APPEARANCE_LIGHT};
+                                             .appearance = TB_GUI_APPEARANCE_DARK};
 
 static const tb_app_profile tb_app_console = {
     .name = "console",

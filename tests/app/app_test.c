@@ -93,7 +93,7 @@ TB_TEST(app_profile, each_profile_has_the_defaults_of_its_kind)
     TB_TEST_EXPECT_UINT(desktop->policy.design_width, ==, 0);
     TB_TEST_EXPECT_UINT(desktop->policy.design_height, ==, 0);
     TB_TEST_EXPECT_UINT(desktop->input, ==, TB_APP_INPUT_POINTER);
-    TB_TEST_EXPECT_UINT(desktop->appearance, ==, TB_GUI_APPEARANCE_LIGHT);
+    TB_TEST_EXPECT_UINT(desktop->appearance, ==, TB_GUI_APPEARANCE_DARK);
     TB_TEST_EXPECT_STRING(desktop->look, ==, TB_GUI_DEFAULT_LOOK);
 
     TB_TEST_EXPECT_UINT(game->front, ==, TB_APP_FRONT_WINDOW);
@@ -678,14 +678,16 @@ TB_TEST(app_run, a_desktop_application_runs_its_frames_with_a_gui)
         tb_setting_has_layer(made.engine.display.design_width, TB_SETTING_LAYER_DEFAULT_FILE));
     TB_TEST_EXPECT_UINT(tb_setting_choice(made.engine.display.window_mode), ==,
                         TB_WINDOW_MODE_WINDOWED);
+    /* Dark, with no preference given (decision 0034). */
     TB_TEST_EXPECT_UINT(tb_setting_choice(made.engine.user_interface.appearance), ==,
-                        TB_GUI_APPEARANCE_LIGHT);
+                        TB_GUI_APPEARANCE_DARK);
     close_case(&made);
 }
 
-/* A game's defaults, in a window for the test's sake: its design of 1080p,
- * dark. An application's own file of defaults comes before the profile's. */
-TB_TEST(app_run, a_games_defaults_are_its_design_and_the_dark_appearance)
+/* A game's defaults, in a window for the test's sake: its design of 1080p.
+ * An application's own file of defaults comes before the profile's, and a
+ * copy of the profile that asks for the light appearance is drawn light. */
+TB_TEST(app_run, a_games_defaults_are_its_design_and_a_light_copy_is_light)
 {
     app_case made = {0};
     app_record record = {0};
@@ -694,6 +696,7 @@ TB_TEST(app_run, a_games_defaults_are_its_design_and_the_dark_appearance)
     require_windowing();
     open_case(&made);
     windowed.window_mode = TB_WINDOW_MODE_WINDOWED;
+    windowed.appearance = TB_GUI_APPEARANCE_LIGHT;
     TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_DEFAULT_FILE,
                                          "display.stretch_aspect", "keep"),
                          ==, TB_SETTING_OK);
@@ -705,7 +708,7 @@ TB_TEST(app_run, a_games_defaults_are_its_design_and_the_dark_appearance)
     TB_TEST_EXPECT_UINT(record.policy.design_height, ==, 1080);
     TB_TEST_EXPECT_UINT(record.policy.aspect, ==, TB_VIEWPORT_ASPECT_KEEP);
     TB_TEST_EXPECT_UINT(tb_setting_choice(made.engine.user_interface.appearance), ==,
-                        TB_GUI_APPEARANCE_DARK);
+                        TB_GUI_APPEARANCE_LIGHT);
     close_case(&made);
 }
 

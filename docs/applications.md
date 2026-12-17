@@ -55,26 +55,27 @@ kind.
 
 | Profile | Front | Host | Window | Design resolution | Orientations | Input first | Appearance |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `desktop` | window | desktop | windowed, 1280 by 800, resizable | none: a unit is a logical pixel | any | the pointer | light |
+| `desktop` | window | desktop | windowed, 1280 by 800, resizable | none: a unit is a logical pixel | any | the pointer | dark |
 | `game` | window | desktop | borderless fullscreen | 1920 by 1080, `expand` | any | a gamepad or the keys, moving a focus | dark |
-| `web` | window | browser | the page's canvas | 1280 by 720, `expand` | any | the pointer | light |
-| `mobile` | window | mobile | fullscreen | 390 by 844 points, `keep_width` | portrait | touch | light |
+| `web` | window | browser | the page's canvas | 1280 by 720, `expand` | any | the pointer | dark |
+| `mobile` | window | mobile | fullscreen | 390 by 844 points, `keep_width` | portrait | touch | dark |
 | `console` | none | desktop | | | | the keys | |
 | `console_gui` | terminal | desktop | | | | the keys | |
 
-Why each default is what it is:
+Why each default is what it is. Every profile with a window is dark until
+an application or its user says otherwise (decision
+[0034](decisions/0034-dark-by-default.md)):
 
 - **`desktop`.** A tool is laid out for the window it is given, not for a
   design: its panels take the room there is, at the display's own scale,
   as an editor's do. It opens in a window the player sizes, and is used
-  with the mouse first. It is light, as desktop applications are unless
-  their user says otherwise.
+  with the mouse first.
 - **`game`.** Shipped games open borderless on the whole display, which
   changes no display mode and lets the player switch away at once. Their
   menus are designed at one resolution, 1920 by 1080, and `expand` fills a
   display of any shape with them, showing more where there is more
   ([display](display.md)). They are walked by a gamepad or the keys alone,
-  so every screen has a focus. They are dark, as games' menus are.
+  so every screen has a focus.
 - **`web`.** A page is every size. The design is fitted to the page and
   shows more where the page is another shape, as a responsive page does.
 - **`mobile`.** Most applications for phones are designed in portrait, and

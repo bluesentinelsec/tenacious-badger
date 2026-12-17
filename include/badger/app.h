@@ -47,9 +47,9 @@
  * program:
  *
  * - **`desktop`**, a window: resizable; no design size, so a unit is a
- *   logical pixel; the pointer first; light.
+ *   logical pixel; the pointer first.
  * - **`game`**, a window: borderless fullscreen; a design of 1920 by 1080,
- *   expanded; a gamepad or the keys first; dark.
+ *   expanded; a gamepad or the keys first.
  * - **`web`**, a window in a browser: a design of 1280 by 720, expanded;
  *   the pointer first. A stub.
  * - **`mobile`**, a window on a phone: fullscreen; a design of 390 by 844
@@ -57,6 +57,9 @@
  *   stub.
  * - **`console`**, no front: arguments, streams and an exit code.
  * - **`console_gui`**, a terminal's screen: cells; the keys first.
+ *
+ * Every profile with a window is dark until an application or its user
+ * says otherwise.
  *
  * **Stubs.** No platform runs `web` or `mobile` yet. Their profiles are
  * real, and so is their policy, which is tested; running one is a "not
