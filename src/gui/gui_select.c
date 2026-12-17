@@ -46,7 +46,8 @@ bool tb_gui_selection_has(const tb_gui_selection *selection, size_t row)
     {
         return false;
     }
-    return (selection->bits[row / TB_GUI_BITS_PER_BYTE] >> (row % TB_GUI_BITS_PER_BYTE) & 1u) != 0;
+    const uint8_t mask = (uint8_t)(1u << (row % TB_GUI_BITS_PER_BYTE));
+    return (selection->bits[row / TB_GUI_BITS_PER_BYTE] & mask) != 0;
 }
 
 bool tb_gui_selection_set(tb_gui_selection *selection, size_t row, bool selected)
