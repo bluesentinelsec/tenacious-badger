@@ -26,6 +26,9 @@ typedef struct tb_gui_drag_payload
     char *text;
     void *data;
     size_t size;
+    tb_gui_drag_picture *picture; /* drawn in place of its text; NULL for none */
+    tb_vec2 picture_size;
+    void *user;
 } tb_gui_drag_payload;
 
 /* A widget that begins a drag by itself (tb_drag_source()). */
@@ -38,6 +41,7 @@ typedef struct tb_gui_drag_source
 struct tb_gui_drag_state
 {
     bool active;
+    bool carried;                /* by the keys: it is over the widget with the focus */
     tb_gui_drag drag;            /* what bindings are given: the payload below */
     tb_gui_drag_payload payload; /* of the drag under way */
     tb_widget over;              /* the widget it is over, or none */
@@ -64,19 +68,33 @@ static void tb_gui_drag_payload_free(tb_gui_drag_payload *payload)
     *payload = (tb_gui_drag_payload){0};
 }
 
-static tb_gui_drag_payload tb_gui_drag_payload_copy(const char *type, const char *text,
-                                                    const void *data, size_t size)
+static tb_gui_drag_payload tb_gui_drag_payload_copy(const tb_gui_drag_desc *desc)
 {
-    tb_gui_drag_payload payload = {.type = tb_gui_drag_copy_text(type),
-                                   .text = tb_gui_drag_copy_text(text)};
+    tb_gui_drag_payload payload = {.type = tb_gui_drag_copy_text(desc->type),
+                                   .text = tb_gui_drag_copy_text(desc->text),
+                                   .picture = desc->picture,
+                                   .picture_size = desc->picture_size,
+                                   .user = desc->user};
 
-    if (data != NULL && size > 0)
+    if (desc->data != NULL && desc->size > 0)
     {
-        payload.data = tb_malloc(size);
-        memcpy(payload.data, data, size);
-        payload.size = size;
+        payload.data = tb_malloc(desc->size);
+        memcpy(payload.data, desc->data, desc->size);
+        payload.size = desc->size;
     }
     return payload;
+}
+
+/* A payload as a description, to begin a drag of it. */
+static tb_gui_drag_desc tb_gui_drag_payload_desc(const tb_gui_drag_payload *payload)
+{
+    return (tb_gui_drag_desc){.type = payload->type,
+                              .data = payload->data,
+                              .size = payload->size,
+                              .text = payload->text,
+                              .picture = payload->picture,
+                              .picture_size = payload->picture_size,
+                              .user = payload->user};
 }
 
 static struct tb_gui_drag_state *tb_gui_drag_state_of(tb_gui *gui)
@@ -154,8 +172,34 @@ static void tb_gui_drag_end(tb_gui *gui, bool dropped)
     (void)tb_gui_drag_send(gui, over, TB_GUI_EVENT_DRAG_LEAVE, false, false);
     (void)tb_gui_drag_send(gui, source, TB_GUI_EVENT_DRAG_END, false, dropped);
     state->active = false;
+    state->carried = false;
     state->drag = (tb_gui_drag){0};
     tb_gui_drag_payload_free(&state->payload);
+}
+
+/* Begin a drag of what a description says, from a widget, over a widget. */
+static bool tb_gui_drag_begin(tb_widget source, const tb_gui_drag_desc *desc, bool carried,
+                              tb_widget over)
+{
+    tb_gui *const gui = source.gui;
+    struct tb_gui_drag_state *const state = tb_gui_drag_state_of(gui);
+
+    if (state->active)
+    {
+        return false;
+    }
+    state->payload = tb_gui_drag_payload_copy(desc);
+    state->drag = (tb_gui_drag){.source = source,
+                                .type = state->payload.type,
+                                .data = state->payload.data,
+                                .size = state->payload.size,
+                                .text = state->payload.text,
+                                .carried = carried};
+    state->active = true;
+    state->carried = carried;
+    state->over = TB_WIDGET_NONE;
+    tb_gui_drag_set_over(gui, over);
+    return true;
 }
 
 bool tb_widget_drag(tb_widget source, const tb_gui_drag_desc *desc)
@@ -167,21 +211,17 @@ bool tb_widget_drag(tb_widget source, const tb_gui_drag_desc *desc)
     {
         return false;
     }
-    struct tb_gui_drag_state *const state = tb_gui_drag_state_of(gui);
-    if (state->active)
+    return tb_gui_drag_begin(source, desc, false, tb_gui_widget_under_mouse(gui));
+}
+
+bool tb_widget_carry(tb_widget source, const tb_gui_drag_desc *desc)
+{
+    TB_ASSERT(desc != NULL);
+    if (!tb_widget_alive(source))
     {
         return false;
     }
-    state->payload = tb_gui_drag_payload_copy(desc->type, desc->text, desc->data, desc->size);
-    state->drag = (tb_gui_drag){.source = source,
-                                .type = state->payload.type,
-                                .data = state->payload.data,
-                                .size = state->payload.size,
-                                .text = state->payload.text};
-    state->active = true;
-    state->over = TB_WIDGET_NONE;
-    tb_gui_drag_set_over(gui, tb_gui_widget_under_mouse(gui));
-    return true;
+    return tb_gui_drag_begin(source, desc, true, source.gui->focus);
 }
 
 const tb_gui_drag *tb_gui_dragging(const tb_gui *gui)
@@ -257,7 +297,7 @@ bool tb_drag_source(tb_widget widget, const tb_gui_drag_desc *desc)
     source = &state->sources[state->source_count];
     state->source_count++;
     source->widget = widget;
-    source->payload = tb_gui_drag_payload_copy(desc->type, desc->text, desc->data, desc->size);
+    source->payload = tb_gui_drag_payload_copy(desc);
     return true;
 }
 
@@ -269,8 +309,9 @@ void tb_gui_drag_moved(tb_gui *gui)
 {
     struct tb_gui_drag_state *const state = gui->drag;
 
-    if (state == NULL)
+    if (state == NULL || state->carried)
     {
+        /* What the keys carry stays with the focus, wherever the mouse is. */
         return;
     }
     if (!state->active)
@@ -284,10 +325,7 @@ void tb_gui_drag_moved(tb_gui *gui)
         {
             return;
         }
-        const tb_gui_drag_desc desc = {.type = source->payload.type,
-                                       .data = source->payload.data,
-                                       .size = source->payload.size,
-                                       .text = source->payload.text};
+        const tb_gui_drag_desc desc = tb_gui_drag_payload_desc(&source->payload);
         if (!tb_widget_drag(gui->pressed, &desc))
         {
             return;
@@ -305,7 +343,7 @@ bool tb_gui_drag_released(tb_gui *gui)
     struct tb_gui_drag_state *const state = gui->drag;
     bool dropped = false;
 
-    if (state == NULL || !state->active)
+    if (state == NULL || !state->active || state->carried)
     {
         return false;
     }
@@ -313,6 +351,46 @@ bool tb_gui_drag_released(tb_gui *gui)
     if (state->active)
     {
         dropped = tb_gui_drag_send(gui, state->over, TB_GUI_EVENT_DROP, true, false);
+    }
+    if (state->active)
+    {
+        tb_gui_drag_end(gui, dropped);
+    }
+    return true;
+}
+
+void tb_gui_drag_focus_moved(tb_gui *gui)
+{
+    struct tb_gui_drag_state *const state = gui->drag;
+
+    if (state == NULL || !state->active || !state->carried)
+    {
+        return;
+    }
+    tb_gui_drag_set_over(gui, gui->focus);
+    if (state->active)
+    {
+        (void)tb_gui_drag_send(gui, state->over, TB_GUI_EVENT_DRAG_MOTION, true, false);
+    }
+}
+
+bool tb_gui_drag_navigate(tb_gui *gui, tb_gui_nav action)
+{
+    struct tb_gui_drag_state *const state = gui->drag;
+    bool dropped = false;
+
+    if (state == NULL || !state->active || !state->carried ||
+        (action != TB_GUI_NAV_ACCEPT && action != TB_GUI_NAV_BACK))
+    {
+        return false;
+    }
+    if (action == TB_GUI_NAV_ACCEPT)
+    {
+        tb_gui_drag_set_over(gui, gui->focus);
+        if (state->active)
+        {
+            dropped = tb_gui_drag_send(gui, state->over, TB_GUI_EVENT_DROP, true, false);
+        }
     }
     if (state->active)
     {
@@ -360,33 +438,58 @@ void tb_gui_drag_forget(tb_gui *gui, tb_widget widget)
  * The label beside the mouse.
  * ------------------------------------------------------------------------- */
 
+/* Where what is dragged is drawn from: the mouse, or the far corner of the
+ * widget a carried drag is over. */
+static tb_vec2 tb_gui_drag_anchor(tb_gui *gui, const struct tb_gui_drag_state *state)
+{
+    const tb_gui_node *const over = state->carried ? tb_gui_node_of(state->over) : NULL;
+
+    if (over != NULL && over->shown)
+    {
+        return (tb_vec2){over->rect.x + over->rect.width * 0.5f,
+                         over->rect.y + over->rect.height * 0.5f};
+    }
+    return gui->mouse;
+}
+
 void tb_gui_drag_draw(tb_gui *gui, int32_t layer)
 {
     const struct tb_gui_drag_state *const state = gui->drag;
 
-    if (state == NULL || !state->active || state->payload.text[0] == '\0')
+    if (state == NULL || !state->active ||
+        (state->payload.picture == NULL && state->payload.text[0] == '\0'))
     {
         return;
     }
     const tb_widget root = tb_gui_root(gui);
     const tb_canvas_rect all = {0.0f, 0.0f, gui->view.size.x, gui->view.size.y};
     const tb_ui_theme *const palette = &gui->theme;
+    const tb_vec2 anchor = tb_gui_drag_anchor(gui, state);
     const tb_gui_text_block block = {.text = tb_text_from_cstr(state->payload.text),
                                      .anchor = TB_GUI_ANCHOR_CENTER};
     const tb_vec2 text = tb_gui_measure_text(gui, &block);
-    tb_canvas_rect label = {
-        gui->mouse.x + TB_GUI_DRAG_LABEL_OFFSET, gui->mouse.y + TB_GUI_DRAG_LABEL_OFFSET,
-        text.x + 2.0f * TB_GUI_DRAG_LABEL_PADDING_X, text.y + 2.0f * TB_GUI_DRAG_LABEL_PADDING_Y};
+    const bool pictured = state->payload.picture != NULL;
+    tb_canvas_rect label = {anchor.x + TB_GUI_DRAG_LABEL_OFFSET,
+                            anchor.y + TB_GUI_DRAG_LABEL_OFFSET,
+                            pictured ? state->payload.picture_size.x
+                                     : text.x + 2.0f * TB_GUI_DRAG_LABEL_PADDING_X,
+                            pictured ? state->payload.picture_size.y
+                                     : text.y + 2.0f * TB_GUI_DRAG_LABEL_PADDING_Y};
     tb_gui_paint paint = {.gui = gui, .widget = root, .rect = all, .clip = all, .layer = layer};
 
     /* Kept inside the GUI, as a tooltip is. */
     if (label.x + label.width > all.width)
     {
-        label.x = gui->mouse.x - TB_GUI_DRAG_LABEL_OFFSET - label.width;
+        label.x = anchor.x - TB_GUI_DRAG_LABEL_OFFSET - label.width;
     }
     if (label.y + label.height > all.height)
     {
-        label.y = gui->mouse.y - TB_GUI_DRAG_LABEL_OFFSET - label.height;
+        label.y = anchor.y - TB_GUI_DRAG_LABEL_OFFSET - label.height;
+    }
+    if (pictured)
+    {
+        state->payload.picture(&paint, label, &state->drag, state->payload.user);
+        return;
     }
     tb_gui_paint_fill(&paint, label, TB_GUI_DRAG_LABEL_RADIUS, palette->colors[TB_UI_COLOR_POPUP]);
     tb_gui_paint_outline(&paint, label, TB_GUI_DRAG_LABEL_RADIUS, palette->border,

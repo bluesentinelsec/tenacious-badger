@@ -17,6 +17,7 @@ set(TB_GUI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_entry.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_field.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_file.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_hud.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_image.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_input.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_inspect.c"

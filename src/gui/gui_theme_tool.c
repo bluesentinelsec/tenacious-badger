@@ -392,6 +392,16 @@ static void tb_theme_fill_application(tb_theme *theme, const tb_ui_theme *palett
     tb_theme_box(theme, palette, "Colorpicker", colors[TB_UI_COLOR_POPUP], palette->frame_rounding);
     tb_theme_edges(theme, "Colorpicker", "padding", tb_theme_padding(palette->window_padding));
 
+    /* A radial indicator is a ring: its trough all the way round, and its
+     * fill as far as its value. */
+    tb_theme_color(theme, "Radial", "trough_color", 0, colors[TB_UI_COLOR_FRAME]);
+    tb_theme_color(theme, "Radial", "fill_color", 0, accent);
+    tb_theme_color(theme, "Radial", "fill_color", TB_WIDGET_DISABLED, colors[TB_UI_COLOR_TEXT_DIM]);
+
+    /* A toast is a small card over whatever is behind it. */
+    tb_theme_box(theme, palette, "Toast", colors[TB_UI_COLOR_POPUP], palette->frame_rounding);
+    tb_theme_edges(theme, "Toast", "padding", tb_theme_padding(palette->window_padding));
+
     /* A switch's track is a button's color off and the accent on; its knob
      * is the mark. */
     tb_theme_box(theme, palette, "Switch", colors[TB_UI_COLOR_BUTTON], 0.0f);

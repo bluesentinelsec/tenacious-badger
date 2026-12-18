@@ -201,6 +201,9 @@ set(TB_TEST_CASE_SOURCES
     serialize/json_writer_test.c
     demo/level_world_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_world.c"
+    # What a game's interface needs of the GUI, and the RPG interface demo:
+    # its game, and its screens built without a window.
+    gui/gui_hud_test.c
     game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c

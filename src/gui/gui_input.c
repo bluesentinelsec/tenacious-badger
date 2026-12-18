@@ -436,6 +436,7 @@ static void tb_gui_set_focus(tb_gui *gui, tb_widget target)
         tb_gui_send_kind(gui, TB_GUI_EVENT_FOCUS_IN, target);
         (void)tb_widget_see(target);
     }
+    tb_gui_drag_focus_moved(gui);
 }
 
 void tb_gui_give_focus(tb_gui *gui, tb_widget target, bool engaged)
@@ -515,6 +516,7 @@ void tb_gui_forget_widget(tb_gui *gui, tb_widget widget)
     if (tb_widget_equal(gui->tooltip, widget))
     {
         gui->tooltip = TB_WIDGET_NONE;
+        gui->tooltip_owner = TB_WIDGET_NONE;
     }
     tb_gui_drag_forget(gui, widget);
     if (tb_gui_modal_contains(gui, widget.index))
@@ -1073,6 +1075,11 @@ static void tb_gui_press_key(tb_gui *gui, const tb_gui_key_press *press)
     tb_widget target = gui->focus;
     bool by_target = false;
 
+    /* What the keys carry is put down, or let go, before any widget hears. */
+    if (tb_gui_drag_navigate(gui, action))
+    {
+        return;
+    }
     if (tb_widget_alive(popup))
     {
         tb_gui_popup_key(gui, popup, press);
