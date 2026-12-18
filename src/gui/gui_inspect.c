@@ -287,7 +287,7 @@ const tb_widget_class *tb_expander_class(void)
 
 tb_widget tb_expander_content(tb_widget widget)
 {
-    tb_gui_expander *expander = tb_gui_expander_of(widget);
+    tb_gui_expander *const expander = tb_gui_expander_of(widget);
 
     if (expander == NULL)
     {
@@ -296,7 +296,6 @@ tb_widget tb_expander_content(tb_widget widget)
     if (!tb_widget_alive(expander->content))
     {
         const tb_widget content = tb_frame(widget, &(tb_frame_desc){0});
-        expander = tb_gui_expander_of(widget);
         expander->content = content;
         (void)tb_grid(content, &(tb_grid_options){.sticky = TB_STICKY_NSEW});
         (void)tb_grid_column_configure(widget, 0, &(tb_grid_track){.weight = 1.0f});
@@ -400,8 +399,9 @@ tb_widget tb_vector(tb_widget parent, const tb_vector_desc *desc)
     const bool bounded = chosen.from != 0.0f || chosen.to != 0.0f;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_vector_kind);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
+    tb_gui_vector *const vector = tb_gui_vector_of(widget);
 
-    if (!tb_widget_alive(widget))
+    if (vector == NULL)
     {
         return TB_WIDGET_NONE;
     }
@@ -429,7 +429,6 @@ tb_widget tb_vector(tb_widget parent, const tb_vector_desc *desc)
         (void)tb_grid(field, &(tb_grid_options){.column = index * 2 + 1, .sticky = TB_STICKY_EW});
         (void)tb_grid_column_configure(widget, (size_t)(index * 2 + 1),
                                        &(tb_grid_track){.weight = 1.0f});
-        tb_gui_vector *const vector = tb_gui_vector_of(widget);
         vector->fields[index] = field;
         vector->count = index + 1;
     }
@@ -468,7 +467,7 @@ bool tb_vector_set(tb_widget widget, const float *values, int32_t count)
         const tb_gui_value value = tb_gui_float(values[index]);
         (void)tb_widget_set(vector->fields[index], "value", &value);
     }
-    tb_gui_vector_of(widget)->setting = false;
+    vector->setting = false;
     return true;
 }
 
@@ -895,7 +894,6 @@ static void tb_gui_row_edited(tb_widget widget, tb_gui_inspector *inspector, siz
     }
     inspector->filling = true;
     tb_gui_row_show(row, &after);
-    inspector = tb_gui_inspector_of(widget);
     inspector->filling = false;
     tb_gui_values_changed(widget, inspector->command);
 }
@@ -1012,9 +1010,8 @@ static bool tb_gui_same_group(const char *a, const char *b)
 
 /* Build a row for each field, under a heading for each run of fields of
  * one group. */
-static void tb_gui_inspector_build(tb_widget widget)
+static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector)
 {
-    tb_gui_inspector *inspector = tb_gui_inspector_of(widget);
     const tb_inspector_source source = inspector->source;
     const float label_width =
         inspector->label_width > 0.0f ? inspector->label_width : TB_GUI_INSPECTOR_LABELS;
@@ -1065,7 +1062,6 @@ static void tb_gui_inspector_build(tb_widget widget)
         {
             top_row = row_in;
         }
-        inspector = tb_gui_inspector_of(widget);
         inspector->rows[index] =
             (tb_gui_inspector_row){.field = field,
                                    .editor = editor,
@@ -1098,7 +1094,7 @@ static bool tb_gui_inspector_show_source(tb_widget widget, const tb_inspector_so
     inspector->source = source != NULL ? *source : (tb_inspector_source){0};
     if (source != NULL)
     {
-        tb_gui_inspector_build(widget);
+        tb_gui_inspector_build(widget, inspector);
         tb_inspector_refresh(widget);
     }
     return true;
@@ -1116,7 +1112,7 @@ bool tb_inspector_show(tb_widget widget, const tb_inspector_source *source)
     if (shown)
     {
         /* The fields of a widget shown before are no longer pointed to. */
-        tb_gui_inspector_forget_widget(tb_gui_inspector_of(widget));
+        tb_gui_inspector_forget_widget(inspector);
     }
     return shown;
 }
@@ -1381,7 +1377,6 @@ bool tb_inspector_show_widget(tb_widget widget, tb_widget shown)
     }
     /* The rows shown point to the fields shown before: they go first. */
     (void)tb_gui_inspector_show_source(widget, NULL);
-    inspector = tb_gui_inspector_of(widget);
     tb_gui_inspector_forget_widget(inspector);
     inspector->own_fields = fields;
     inspector->inspected = shown;
