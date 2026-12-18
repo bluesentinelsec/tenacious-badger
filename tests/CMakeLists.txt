@@ -208,6 +208,7 @@ set(TB_TEST_CASE_SOURCES
     "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor/graph_editor_ui.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor/graph_model.c"
     demo/file_browser_test.c
+    demo/tools_layout_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser/file_browser_ui.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser/file_list.c"
     game/first_person_test.c
