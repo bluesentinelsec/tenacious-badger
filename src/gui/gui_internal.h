@@ -112,6 +112,12 @@ typedef struct tb_gui_node
     float opacity; /* 1 as it is */
     tb_vec2 shift; /* units it is drawn from where its grid places it */
     float scale;   /* about its middle; 1 as it is */
+    /* A place its parent's kind gives it, in place of its cell's: a dock's
+     * panels, which its splits and floating panels place (gui_dock.c). The
+     * parent sets it as it is arranged, before its children are placed.
+     * Applications lay widgets out by the grid alone. */
+    bool placed;
+    tb_canvas_rect place;
     /* Bindings. */
     tb_gui_binding *bindings;
     size_t binding_count;
@@ -602,6 +608,7 @@ void tb_gui_register_canvas(tb_gui *gui);
 void tb_gui_register_controls(tb_gui *gui);
 void tb_gui_register_color(tb_gui *gui);
 void tb_gui_register_inspect(tb_gui *gui);
+void tb_gui_register_dock(tb_gui *gui);
 /* gui_look.c: the engine's looks, registered; and the looks released. */
 void tb_gui_register_looks(tb_gui *gui);
 void tb_gui_looks_free(tb_gui *gui);

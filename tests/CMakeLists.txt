@@ -210,6 +210,8 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_controls_test.c
     gui/gui_deferred_test.c
     gui/gui_dialog_test.c
+    gui/gui_dock_file_test.c
+    gui/gui_dock_test.c
     gui/gui_drag_test.c
     gui/gui_draw_test.c
     gui/gui_entry_test.c
