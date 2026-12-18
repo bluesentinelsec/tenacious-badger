@@ -581,6 +581,7 @@ static const tb_gui_property tb_gui_spinbox_properties[] = {
 
 static const tb_widget_class tb_gui_spinbox_kind = {
     .name = "spinbox",
+    .role = TB_GUI_ROLE_SPIN_BOX,
     .data_size = sizeof(tb_gui_spinbox),
     .properties = tb_gui_spinbox_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_spinbox_properties),

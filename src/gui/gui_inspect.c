@@ -263,6 +263,7 @@ static const tb_gui_property tb_gui_expander_properties[] = {
 
 static const tb_widget_class tb_gui_expander_kind = {
     .name = "expander",
+    .role = TB_GUI_ROLE_DISCLOSURE,
     .data_size = sizeof(tb_gui_expander),
     .properties = tb_gui_expander_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_expander_properties),
@@ -374,6 +375,7 @@ static const tb_gui_property tb_gui_vector_properties[] = {
 };
 
 static const tb_widget_class tb_gui_vector_kind = {.name = "vector",
+                                                   .role = TB_GUI_ROLE_GROUP,
                                                    .data_size = sizeof(tb_gui_vector),
                                                    .properties = tb_gui_vector_properties,
                                                    .property_count = 1,
@@ -1191,6 +1193,7 @@ static const tb_gui_property tb_gui_inspector_properties[] = {
 
 static const tb_widget_class tb_gui_inspector_kind = {
     .name = "inspector",
+    .role = TB_GUI_ROLE_GROUP,
     .data_size = sizeof(tb_gui_inspector),
     .properties = tb_gui_inspector_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_inspector_properties),

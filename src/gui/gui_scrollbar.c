@@ -366,6 +366,7 @@ static const tb_gui_property tb_gui_scrollbar_properties[] = {
 
 static const tb_widget_class tb_gui_scrollbar_kind = {
     .name = "scrollbar",
+    .role = TB_GUI_ROLE_SCROLL_BAR,
     .data_size = sizeof(tb_gui_scrollbar),
     .properties = tb_gui_scrollbar_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_scrollbar_properties),

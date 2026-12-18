@@ -576,6 +576,7 @@ static void tb_gui_notebook_loaded(tb_widget widget, void *data)
 
 static const tb_widget_class tb_gui_notebook_kind = {
     .name = "notebook",
+    .role = TB_GUI_ROLE_TAB_LIST,
     .data_size = sizeof(tb_gui_notebook),
     .properties = tb_gui_notebook_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_notebook_properties),
