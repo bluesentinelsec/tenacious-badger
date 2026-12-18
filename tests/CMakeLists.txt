@@ -229,6 +229,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_inspect_test.c
     gui/gui_keyboard_test.c
     gui/gui_looks_test.c
+    gui/gui_paint_test.c
     gui/gui_performance_test.c
     gui/gui_menu_test.c
     gui/gui_names_test.c

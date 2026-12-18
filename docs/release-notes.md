@@ -730,3 +730,10 @@ again, grouped, merged over a gesture, with a mark for what was saved; the
 inspector pushes its edits into one. See
 [the inspector](gui.md#the-inspector) and
 [history](collections.md#history).
+
+A canvas widget, and a kind of a game's own, paints what a node graph and
+a timeline are made of: `tb_gui_paint_circle()`, `tb_gui_paint_polyline()`
+and `tb_gui_paint_curve()`, and through a view (`tb_gui_paint_set_view()`)
+that zooms and pans content drawn at its own coordinates, with
+`tb_gui_paint_view_bounds()` to cull by and `tb_paint_view_zoom_about()`
+for the wheel.

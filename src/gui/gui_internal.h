@@ -338,6 +338,11 @@ struct tb_gui_paint
     tb_canvas_rect rect;
     tb_canvas_rect clip;
     int32_t layer;
+    /* A view on its content (tb_gui_paint_set_view()): what is painted is
+     * in the content's coordinates while it is. */
+    bool viewing;
+    tb_vec2 view_origin;
+    float view_zoom;
 };
 
 /* gui.c: slots, handles, and fonts. */
