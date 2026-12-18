@@ -18,8 +18,8 @@ struct tb_gui_timer_slot
      * next one. */
     bool fresh;
     uint32_t generation;
-    double period;  /* seconds between two calls, or before the one call */
-    double waited;  /* seconds since it was made or last called */
+    double period; /* seconds between two calls, or before the one call */
+    double waited; /* seconds since it was made or last called */
     tb_gui_timer_function *function;
     void *user;
 };

@@ -16,7 +16,7 @@
 #define LEVEL_FILE_BYTES ((size_t)64 * 1024 * 1024)
 
 static const char *const level_kind_keys[LEVEL_KIND_COUNT] = {"player", "enemy", "pickup",
-                                                              "finish", "crate",  "group"};
+                                                              "finish", "crate", "group"};
 static const char *const level_mood_keys[LEVEL_MOOD_COUNT] = {"chases", "guards", "sleeps"};
 
 static void level_fail(level_file_error *error, const char *reason, const char *detail)

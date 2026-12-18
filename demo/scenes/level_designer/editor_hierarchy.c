@@ -210,7 +210,8 @@ static void hierarchy_sync(level_editor *editor)
         const uint32_t id = editor->listed[index];
         const size_t at = level_index_of(world, id);
         const tb_tree_item item = hierarchy_item(editor, id);
-        if (item != TB_TREE_ROOT && (at == SIZE_MAX || (walk.visible != NULL && walk.visible[at] == 0)))
+        if (item != TB_TREE_ROOT &&
+            (at == SIZE_MAX || (walk.visible != NULL && walk.visible[at] == 0)))
         {
             (void)tb_treeview_delete(tree, item);
         }
@@ -515,17 +516,19 @@ tb_widget editor_build_hierarchy(level_editor *editor, tb_widget parent)
 {
     const tb_widget page = tb_frame(parent, &(tb_frame_desc){0});
     const tb_widget search = tb_entry(
-        page, &(tb_entry_desc){.variable = editor->search, .placeholder = "Search actors", .width = 8});
-    const tb_widget tree = tb_treeview(page, &(tb_treeview_desc){.selectmode = TB_LISTBOX_EXTENDED,
-                                                                 .heading = "Actor",
-                                                                 .tree_width = HIERARCHY_NAME_WIDTH,
-                                                                 .height = 6,
-                                                                 .command = hierarchy_on_select,
-                                                                 .user = editor,
-                                                                 .editable = true,
-                                                                 .reorderable = true,
-                                                                 .edit_command = hierarchy_on_rename,
-                                                                 .move_command = hierarchy_on_move});
+        page,
+        &(tb_entry_desc){.variable = editor->search, .placeholder = "Search actors", .width = 8});
+    const tb_widget tree =
+        tb_treeview(page, &(tb_treeview_desc){.selectmode = TB_LISTBOX_EXTENDED,
+                                              .heading = "Actor",
+                                              .tree_width = HIERARCHY_NAME_WIDTH,
+                                              .height = 6,
+                                              .command = hierarchy_on_select,
+                                              .user = editor,
+                                              .editable = true,
+                                              .reorderable = true,
+                                              .edit_command = hierarchy_on_rename,
+                                              .move_command = hierarchy_on_move});
     const tb_widget menu = tb_menu(tree);
     const struct
     {

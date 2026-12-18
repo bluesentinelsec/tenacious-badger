@@ -33,8 +33,7 @@ size_t level_edit_delete(level_edit *edit, const uint32_t *ids, size_t count);
 /* Copy actors, each with every actor in it: "Duplicate Crate 1". The ids
  * of the copies are written to `copies`, when it is given, one for each of
  * `ids`, 0 for one that could not be copied. Returns how many were. */
-size_t level_edit_duplicate(level_edit *edit, const uint32_t *ids, size_t count,
-                            uint32_t *copies);
+size_t level_edit_duplicate(level_edit *edit, const uint32_t *ids, size_t count, uint32_t *copies);
 /* Record that an actor's values went from `before` to those it has now:
  * `name` and the actor's name make the step's, "Move Crate 1". Nothing is
  * recorded when they are the same. Values are what an inspector shows: not

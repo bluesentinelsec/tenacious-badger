@@ -392,7 +392,7 @@ left corner of every developer demo.
 | `gui` | GUI | [The GUI](gui.md) over the shapes: a form laid out by grid that follows the window as it is resized (a title in the heading font, a wrapped paragraph, fields with their labels, rows of buttons of one width in nested grids, a row of radio buttons that switches the theme, a status line at the bottom) and a modal dialog that asks to confirm; and a panel of options of every widget that edits a value, bound to the engine's settings; and, below it, a panel built from a [layout file](gui.md#layout-files), `demo/scenes/gui/resources/panel.json`, built again whenever it is saved |
 | `gui_tool` | GUI | [The GUI](gui.md) in the shape of an editor: a menu bar (cascades, check and radio items, accelerators' text, mnemonics) over a paned window of an outliner, a tree view with a column of types, and a notebook of an asset list in a scroll frame with a context menu, a page of details with tooltips, and a viewport drawn by a canvas callback beside an image; message dialogs confirm quitting and deleting |
 | `gui_fonts` | GUI | [The GUI](gui.md) as a small tool built from code alone, in the dark tool theme: a font browser over the [font catalog](fonts.md), with a tree view of its families and their styles and weights, an entry of sample text, a preview of the chosen font at the size of each of the catalog's roles drawn by a canvas widget in the font itself, and the font's facts (family, style, weight, italic, category, license, pixel size, file) in a grid, beside the tree in a paned window |
-| `level_designer` | GUI | [The GUI](gui.md) as a game development tool around a 3D scene: [the level designer](#the-level-designer) |
+| `level_designer` | GUI | [The GUI](gui.md) as a game engine's editor in miniature, around a 3D scene: [the level designer](#the-level-designer) |
 | `display` | Misc | [The display policy](display.md): the shapes, lit under a sky, in the viewport; the design's border, its corners and middle, the edge of what the viewport shows, a grid, pixel art still and turning, and a line of text, in the design's units; a GUI panel of a button for each hotkey; and what the window, the frame, the viewport, its design rectangle, its target, the mouse, the camera and the policy are. F1 to F7 change the aspect, the scale mode, the render mode, the design size, the window's mode, whether resizing keeps the design's aspect, and the camera's axis constraint; Alt+Enter switches windowed and borderless |
 | `clear` | Misc | The swap chain cleared to a plain color |
 
@@ -537,40 +537,92 @@ tree's selection changes. It starts on the UI role's font.
 
 ## The level designer
 
-The `level_designer` demo is a small 3D level designer, made from code with
-the retained GUI, to show every kind of widget at work in a tool and to
-try the GUI's [looks](gui.md#looks-and-appearances). It covers the window,
-as a tool does.
+The `level_designer` demo is a game engine's editor in miniature, made from
+code with the retained GUI: the strongest test of the GUI as a tool's. It
+covers the window, as a tool does, and opens with an actor chosen.
 
-- **The panels** are a [dock](gui.md#docks-and-workspaces)'s: the scene
-  in the middle, the Actors palette and the Outliner as tabs at its left,
-  and the Inspector, the Terrain and the Widgets gallery at its right. A
+- **The panels** are a [dock](gui.md#docks-and-workspaces)'s, arranged as
+  an editor's: the Scene in the middle, the Hierarchy (and Place) at its
+  left, the Inspector (and Terrain, and Widgets) at its right, and the
+  Assets, the Console, the Timeline and the Profiler as tabs under it. A
   tab is dragged onto the marks that appear to move its panel beside
   another, among another's tabs, or along the window's edge, and dropped
   anywhere else it floats. The Window menu shows a panel that was closed,
-  and "Reset layout" puts every panel back. The arrangement is kept
+  and "Reset Layout" puts every panel back. The arrangement is kept
   between runs in the user's configuration
-  (`badger/workspaces/level_designer.json`), except in a run that counts
-  its frames (`--frames`) or captures a card, which is arranged the same
-  every time.
+  (`badger/workspaces/level_editor.json`), except in a run that counts its
+  frames (`--frames`) or captures a card, which is arranged the same every
+  time.
 - **The scene** is drawn in a [surface](gui.md#surfaces), a panel that is
-  seen through: a terrain of heights, and actors standing for a game's: a
-  capsule for the player, cones for enemies, spheres for pickups, a pad
-  under a ring for the finish area, and cubes for crates. The right mouse
-  button turns the camera about what it looks at, the middle one moves it,
-  and the wheel moves it nearer.
-- **Actors** are dragged from the palette into the scene, or added by a
-  click. One is chosen by a click in the scene or in the outliner, a tree
-  of the actors by kind, and moved by dragging it over the ground. The
-  inspector edits the chosen actor's name, place, size and turn, and
-  Delete removes it.
+  seen through: a terrain of heights, and actors standing for a game's.
+  The right mouse button turns the camera about what it looks at, the
+  middle one moves it, and the wheel moves it nearer. [Over the
+  scene](gui.md#over-a-surface) are painted the outline of each chosen
+  actor, three handles on the primary one (X, Y and Z: a handle dragged
+  moves the actor along its axis, and Y lifts it off the ground), and a
+  line of figures; and a gizmo in the corner shows which way the camera
+  looks, and looks along the axis clicked. A click chooses an actor,
+  Control adds to what is chosen, and an actor dragged by its middle
+  follows the mouse over the ground.
+- **The hierarchy** is a [tree](gui.md#trees) of the level's actors, which
+  may be in one another: a Group is a folder of actors, and hiding it
+  hides what is in it. Rows are chosen as a list's are, many at once; an
+  item is dragged onto another to put its actor in it, or between two to
+  move it among its siblings; F2 renames in place; a right click opens a
+  menu (Rename, Duplicate, Delete, Group, Hide or Show, Frame); and the
+  field over it searches, showing each actor found where it is. The tree
+  shows the level and never the other way about: a drag changes the level,
+  and the tree is then brought into step with it an item at a time, so ten
+  thousand actors (`generate 10000` in the console) cost what changed.
+- **The inspector** is the GUI's [inspector](gui.md#the-inspector) over
+  the chosen actor's fields, a table of fields for each kind: every actor
+  has a name, a position of three numbers, a rotation, a scale and a
+  color; a player has a speed; an enemy a speed, a sight and a mood; a
+  pickup a value; a finish a reach; a crate a stack. Its groups fold.
+- **Undo and redo** (Edit, Control+Z and Control+Y) take back and make
+  again every edit of the level, through a [history](collections.md#history): an actor
+  added, deleted, duplicated, moved, lifted, renamed, moved in the
+  hierarchy, grouped, hidden or painted; a field of the inspector; a
+  stroke of the brush, however long, as one step; and a key set, moved or
+  deleted. The Edit menu names the step ("Undo Move Crate 3"), and the
+  tool bar marks the level Modified until it is as it was saved. While the
+  focus is in a field, Control+Z is the field's own.
+- **File** saves the level as JSON (Control+S), opens the one saved
+  (Control+O), and begins a new one (Control+N), in the user's data
+  (`badger/levels/level.json`); a run that counts its frames keeps none.
+- **The assets** are what is dragged into the level: an actor of each
+  kind, sixteen named materials, and a thousand generated ones. A tree of
+  folders chooses which are shown in an [icon grid](gui.md#icon-grids),
+  with a search field and a filter by type; a thumbnail is drawn the first
+  time its item is seen, two an update, so a folder of a thousand opens at
+  once and fills in. An actor dragged into the scene is added where it
+  lands, and a material dropped on an actor is its color. The asset chosen
+  is previewed, a double click or Use uses it, and a right click opens a
+  menu.
+- **The console** shows the log in a [table](gui.md#tables), a line a row
+  and no widget for any: `log 100000` writes a hundred thousand. A check
+  for each severity and a search field filter it, rows chosen are copied
+  with Control+C, and the command line under it runs commands (`help`
+  lists them), completes a name with Tab, and recalls what was typed with
+  Up and Down.
+- **The timeline** is drawn on a [canvas](gui.md#images-and-canvases): a
+  ruler, a track for each actor with keys that folds open into its X and Z,
+  a mark for each key, and a playhead. Key sets a key for the chosen actor
+  where it is at the time shown; a click or a drag in the ruler moves the
+  time, and the actors to where their keys put them; a key is chosen by a
+  click and dragged to another time; the wheel zooms about the mouse, and
+  the middle button pans; Play plays the animation. An actor with keys
+  moved by hand is given a key, so that the move is kept.
+- **The profiler** graphs the last frames' times, and the GUI's own
+  update and paint (`tb_gui_stats_of()`), against its budget of 2 ms.
 - **The terrain** is sculpted with a brush: Sculpt in the tool bar, then
   the left button over the ground. The Terrain panel chooses the brush
   (raise, lower, smooth, flatten), its radius and its strength.
 - **Play** (the tool bar's button, or F5) runs the level: W A S D or the
-  arrows move the player as the camera sees it, enemies near give chase
-  and send the player back to the start, pickups are collected by touching
-  them, and the finish ends the level.
+  arrows move the player as the camera sees it, enemies that see them give
+  chase and send the player back to the start, pickups are collected by
+  touching them, and the finish ends the level. Nothing is edited
+  meanwhile.
 - **The look** is chosen in the tool bar: a combo box of the registered
   looks and a switch for the dark appearance, both bound to the engine's
   settings `interface.look` and `interface.appearance`, so that
@@ -578,10 +630,17 @@ as a tool does.
 - **The Widgets panel** is a gallery of every kind the tool itself has no
   use for, so that all of them are seen in each look.
 
-Its world (`level_world.c`) knows nothing of the GUI or the renderer, and
-is tested alone (`level_world.*` in `tb_tests`). Its kit scene moves the
-camera itself (`own_camera`), and draws no frame time over its interface
-(`no_status`).
+It is in three parts, each ignorant of the next:
+
+| Part | Files | What it is |
+| --- | --- | --- |
+| The level | `level_world`, `level_edit`, `level_file`, `level_console`, `level_assets`, `level_timeline` | The data and every operation on it, with its history; no GUI, no renderer. Tested alone (`level_world_test.c`, `level_edit_test.c`, `level_tools_test.c`) |
+| The interface | `level_editor`, `editor_viewport`, `editor_hierarchy`, `editor_inspector`, `editor_assets`, `editor_console`, `editor_timeline`, `level_gallery` | Built by functions that take a `tb_gui`; no window, no renderer. It updates itself by a [timer](gui.md#timers). Tested in a GUI driven by events (`level_editor_test.c`) |
+| The scene | `level_designer.c` | Gives the interface a GUI and a renderer, and draws the level in 3D behind it |
+
+Its kit scene moves the camera itself (`own_camera`), and draws no frame
+time over its interface (`no_status`). `tb_bench gui` times the editor's
+window at rest and in use ([performance](gui.md#performance)).
 
 ## The display demo
 

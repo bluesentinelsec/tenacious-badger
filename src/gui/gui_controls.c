@@ -816,16 +816,16 @@ static const tb_gui_property tb_gui_surface_properties[] = {
      .set = tb_gui_surface_set_height},
 };
 
-static const tb_widget_class tb_gui_surface_kind = {.name = "surface",
-                                                    .data_size = sizeof(tb_gui_surface),
-                                                    .properties = tb_gui_surface_properties,
-                                                    .property_count =
-                                                        TB_GUI_COUNT_OF(tb_gui_surface_properties),
-                                                    .flags = TB_WIDGET_CLASS_FOCUS_ON_CLICK,
-                                                    .mouse_filter = TB_GUI_MOUSE_STOP,
-                                                    .measure = tb_gui_surface_measure,
-                                                    .draw = tb_gui_surface_draw,
-                                                    .style = &tb_gui_surface_style};
+static const tb_widget_class tb_gui_surface_kind = {
+    .name = "surface",
+    .data_size = sizeof(tb_gui_surface),
+    .properties = tb_gui_surface_properties,
+    .property_count = TB_GUI_COUNT_OF(tb_gui_surface_properties),
+    .flags = TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_NOT_TYPED,
+    .mouse_filter = TB_GUI_MOUSE_STOP,
+    .measure = tb_gui_surface_measure,
+    .draw = tb_gui_surface_draw,
+    .style = &tb_gui_surface_style};
 
 const tb_widget_class *tb_surface_class(void)
 {
@@ -839,8 +839,7 @@ tb_widget tb_surface(tb_widget parent, const tb_surface_desc *desc)
     const tb_gui_value width = tb_gui_float(chosen.width);
     const tb_gui_value height = tb_gui_float(chosen.height);
 
-    tb_gui_surface *const surface =
-        tb_widget_alive(widget) ? tb_widget_data(widget) : NULL;
+    tb_gui_surface *const surface = tb_widget_alive(widget) ? tb_widget_data(widget) : NULL;
 
     (void)tb_widget_set(widget, "width", &width);
     (void)tb_widget_set(widget, "height", &height);
@@ -870,8 +869,7 @@ bool tb_surface_set_draw(tb_widget surface, tb_surface_draw *draw, void *user)
     return true;
 }
 
-bool tb_surface_place(tb_widget surface, const tb_camera *camera, tb_vec3 point,
-                      tb_vec2 *position)
+bool tb_surface_place(tb_widget surface, const tb_camera *camera, tb_vec3 point, tb_vec2 *position)
 {
     const tb_canvas_rect rect = tb_widget_rect(surface);
 

@@ -29,10 +29,16 @@
 /* The gizmo: units across, and the radius of the ball at an axis' end. */
 #define VIEW_GIZMO_SIZE 84.0f
 #define VIEW_GIZMO_BALL 9.0f
+/* The plate the scene's figures are written on, in units: with the place
+ * of the ground under the mouse, and without. */
+#define VIEW_FIGURES_HEIGHT 30.0f
+#define VIEW_FIGURES_WIDE 330.0f
+#define VIEW_FIGURES_NARROW 190.0f
 
-static const tb_vec4 view_axis_colors[EDITOR_HANDLE_COUNT] = {
-    {1.0f, 1.0f, 1.0f, 1.0f}, {0.93f, 0.32f, 0.30f, 1.0f}, {0.45f, 0.80f, 0.30f, 1.0f},
-    {0.30f, 0.55f, 0.98f, 1.0f}};
+static const tb_vec4 view_axis_colors[EDITOR_HANDLE_COUNT] = {{1.0f, 1.0f, 1.0f, 1.0f},
+                                                              {0.93f, 0.32f, 0.30f, 1.0f},
+                                                              {0.45f, 0.80f, 0.30f, 1.0f},
+                                                              {0.30f, 0.55f, 0.98f, 1.0f}};
 static const char *const view_axis_names[EDITOR_HANDLE_COUNT] = {"", "X", "Y", "Z"};
 
 static float view_clamp(float value, float low, float high)
@@ -106,8 +112,8 @@ static bool view_handle_ends(const level_editor *editor, const level_actor *acto
                              editor_handle handle, tb_vec2 *from, tb_vec2 *to)
 {
     const tb_vec3 center = level_actor_center(&editor->world, actor);
-    const tb_vec3 tip =
-        tb_vec3_add(center, tb_vec3_scale(view_axis(handle), editor->distance * VIEW_HANDLE_LENGTH));
+    const tb_vec3 tip = tb_vec3_add(
+        center, tb_vec3_scale(view_axis(handle), editor->distance * VIEW_HANDLE_LENGTH));
     const tb_widget surface = editor->widgets.surface;
 
     return tb_surface_place(surface, &editor->camera, center, from) &&
@@ -264,9 +270,9 @@ static void view_drag_handle(level_editor *editor, tb_vec2 position)
     level_actor *const actor = level_find_actor(world, editor->before.id);
     float along = 0.0f;
 
-    if (actor == NULL || !level_axis_along(view_ray(editor, position),
-                                           level_actor_center(world, &editor->before),
-                                           view_axis(editor->dragged), &along))
+    if (actor == NULL ||
+        !level_axis_along(view_ray(editor, position), level_actor_center(world, &editor->before),
+                          view_axis(editor->dragged), &along))
     {
         return;
     }
@@ -386,8 +392,7 @@ static void view_on_drop(const tb_gui_event *event, void *user)
     }
     else if (tb_str_equal(drag->type, "material") && drag->size == sizeof(asset))
     {
-        const level_actor *const actor =
-            level_pick_actor(world, view_ray(editor, event->position));
+        const level_actor *const actor = level_pick_actor(world, view_ray(editor, event->position));
         memcpy(&asset, drag->data, sizeof(asset));
         if (actor != NULL)
         {
@@ -410,8 +415,7 @@ void editor_viewport_tick(level_editor *editor, float seconds)
         return;
     }
     level_sculpt(&editor->world, editor->cursor.x, editor->cursor.z,
-                 (float)tb_var_get_float(editor->radius),
-                 (float)tb_var_get_float(editor->strength),
+                 (float)tb_var_get_float(editor->radius), (float)tb_var_get_float(editor->strength),
                  (level_brush)tb_var_get_int(editor->brush), seconds);
 }
 
@@ -455,8 +459,8 @@ static void view_paint_handles(const level_editor *editor, tb_gui_paint *paint,
     for (int handle = EDITOR_HANDLE_X; handle < EDITOR_HANDLE_COUNT; handle++)
     {
         const bool held = editor->dragged == (editor_handle)handle;
-        const bool hot = held || (editor->dragged == EDITOR_HANDLE_NONE &&
-                                  editor->hot == (editor_handle)handle);
+        const bool hot =
+            held || (editor->dragged == EDITOR_HANDLE_NONE && editor->hot == (editor_handle)handle);
         const tb_vec4 color = view_axis_colors[handle];
         tb_vec2 from = {0};
         tb_vec2 to = {0};
@@ -493,10 +497,13 @@ static void view_paint_figures(level_editor *editor, tb_widget surface, tb_gui_p
         (void)tb_fmt_buffer(text, sizeof(text), "%.1f ms   camera %.1f m", (double)frame,
                             (double)editor->distance);
     }
+    /* A plate of one size, whatever the figures: wide enough for them all. */
     const tb_gui_text_block block = {.text = tb_text_from_cstr(text), .anchor = TB_GUI_ANCHOR_W};
-    const tb_vec2 size = tb_widget_measure_text(surface, &block);
-    const tb_canvas_rect plate = {rect.x + EDITOR_GAP, rect.y + rect.height - size.y - 20.0f,
-                                  size.x + 20.0f, size.y + 12.0f};
+    const tb_canvas_rect plate = {rect.x + EDITOR_GAP,
+                                  rect.y + rect.height - VIEW_FIGURES_HEIGHT - EDITOR_GAP,
+                                  editor->cursor_on ? VIEW_FIGURES_WIDE : VIEW_FIGURES_NARROW,
+                                  VIEW_FIGURES_HEIGHT};
+    (void)surface;
     if (plate.width > rect.width || plate.height > rect.height)
     {
         return;
@@ -595,13 +602,13 @@ static void view_gizmo_paint(tb_widget widget, tb_gui_paint *paint, void *user)
         const tb_vec4 color = view_axis_colors[order[index]];
         tb_gui_paint_line(paint, middle, ends[index], 2.5f, color);
         tb_gui_paint_circle(paint, ends[index], VIEW_GIZMO_BALL, color);
-        tb_gui_paint_text(paint,
-                          &(tb_gui_text_block){.text = tb_text_from_cstr(view_axis_names[order[index]]),
-                                               .anchor = TB_GUI_ANCHOR_CENTER},
-                          (tb_canvas_rect){ends[index].x - VIEW_GIZMO_BALL,
-                                           ends[index].y - VIEW_GIZMO_BALL, 2.0f * VIEW_GIZMO_BALL,
-                                           2.0f * VIEW_GIZMO_BALL},
-                          (tb_vec4){0.05f, 0.05f, 0.07f, 1.0f});
+        tb_gui_paint_text(
+            paint,
+            &(tb_gui_text_block){.text = tb_text_from_cstr(view_axis_names[order[index]]),
+                                 .anchor = TB_GUI_ANCHOR_CENTER},
+            (tb_canvas_rect){ends[index].x - VIEW_GIZMO_BALL, ends[index].y - VIEW_GIZMO_BALL,
+                             2.0f * VIEW_GIZMO_BALL, 2.0f * VIEW_GIZMO_BALL},
+            (tb_vec4){0.05f, 0.05f, 0.07f, 1.0f});
     }
 }
 
@@ -642,11 +649,11 @@ tb_widget editor_build_viewport(level_editor *editor, tb_widget parent)
     /* Over the scene: the gizmo in its top right corner, and nothing in
      * the rest of the overlay, where the mouse is the scene's. */
     const tb_widget overlay = tb_surface_overlay(surface);
-    const tb_widget gizmo = tb_canvas_widget(
-        overlay, &(tb_canvas_widget_desc){.width = VIEW_GIZMO_SIZE,
-                                          .height = VIEW_GIZMO_SIZE,
-                                          .draw = view_gizmo_paint,
-                                          .user = editor});
+    const tb_widget gizmo =
+        tb_canvas_widget(overlay, &(tb_canvas_widget_desc){.width = VIEW_GIZMO_SIZE,
+                                                           .height = VIEW_GIZMO_SIZE,
+                                                           .draw = view_gizmo_paint,
+                                                           .user = editor});
 
     editor->widgets.surface = surface;
     editor->widgets.gizmo = gizmo;

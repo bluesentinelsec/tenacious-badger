@@ -35,7 +35,7 @@ typedef struct level_editor_desc
      * `level_path`. */
     bool (*choose_path)(void *user, bool saving, char *path, size_t capacity);
     /* File > Close: NULL leaves the item out. */
-    void (*close)(void *user);
+    void (*on_close)(void *user);
     void *user; /* given to both */
     /* Materials generated beside the named ones; 0 is a thousand. */
     size_t generated_assets;

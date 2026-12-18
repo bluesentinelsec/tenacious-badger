@@ -3,6 +3,7 @@
 #include "badger/assert.h"
 #include "badger/fmt.h"
 #include "badger/memory.h"
+#include "badger/str.h"
 
 #include <string.h>
 
@@ -205,7 +206,6 @@ size_t level_edit_delete(level_edit *edit, const uint32_t *ids, size_t count)
     const level_actor *only = NULL;
     size_t found = 0;
 
-    TB_ASSERT(edit != NULL);
     TB_ASSERT(ids != NULL || count == 0);
     for (size_t index = 0; index < count; index++)
     {
@@ -240,7 +240,6 @@ size_t level_edit_duplicate(level_edit *edit, const uint32_t *ids, size_t count,
     uint32_t *const made = tb_calloc(count + 1u, sizeof(*made));
     size_t copied = 0;
 
-    TB_ASSERT(edit != NULL);
     TB_ASSERT(ids != NULL || count == 0);
     for (size_t index = 0; index < count; index++)
     {
@@ -289,8 +288,7 @@ static void level_assign(level_world *world, const level_actor *values)
     {
         return;
     }
-    const bool listed =
-        actor->hidden != values->hidden || strcmp(actor->name, values->name) != 0;
+    const bool listed = actor->hidden != values->hidden || !tb_str_equal(actor->name, values->name);
     level_actor made = *values;
     made.parent = actor->parent;
     made.home_x = actor->home_x;
@@ -320,7 +318,7 @@ static void level_change_again(const void *data, void *user)
 /* Whether two actors have the same values. */
 static bool level_same_values(const level_actor *a, const level_actor *b)
 {
-    return strcmp(a->name, b->name) == 0 && a->x == b->x && a->z == b->z && a->lift == b->lift &&
+    return tb_str_equal(a->name, b->name) && a->x == b->x && a->z == b->z && a->lift == b->lift &&
            a->yaw == b->yaw && a->size == b->size && a->hidden == b->hidden &&
            memcmp(&a->color, &b->color, sizeof(a->color)) == 0 && a->speed == b->speed &&
            a->sight == b->sight && a->mood == b->mood && a->value == b->value &&
@@ -332,7 +330,6 @@ bool level_edit_changed(level_edit *edit, const char *name, const level_actor *b
     char step[LEVEL_STEP_NAME] = {0};
     const level_actor *const actor = level_find_actor(edit->world, before->id);
 
-    TB_ASSERT(edit != NULL && name != NULL && before != NULL);
     if (actor == NULL || level_same_values(before, actor))
     {
         return false;
@@ -351,7 +348,6 @@ bool level_edit_rename(level_edit *edit, uint32_t id, const char *name, size_t l
 {
     level_actor *const actor = level_find_actor(edit->world, id);
 
-    TB_ASSERT(edit != NULL);
     if (actor == NULL)
     {
         return false;
@@ -367,7 +363,6 @@ bool level_edit_moved(level_edit *edit, const level_actor *before)
     const level_actor *const actor = level_find_actor(world, before->id);
     size_t first = 0;
 
-    TB_ASSERT(edit != NULL && before != NULL);
     if (actor == NULL || (actor->x == before->x && actor->z == before->z))
     {
         return actor != NULL && level_edit_changed(edit, "Move", before);
@@ -432,7 +427,6 @@ size_t level_edit_reparent(level_edit *edit, const uint32_t *ids, size_t count, 
     level_kept_move *const moves = tb_calloc(count + 1u, sizeof(*moves));
     size_t moved = 0;
 
-    TB_ASSERT(edit != NULL);
     TB_ASSERT(ids != NULL || count == 0);
     for (size_t index = 0; index < count; index++)
     {
@@ -477,12 +471,11 @@ size_t level_edit_reparent(level_edit *edit, const uint32_t *ids, size_t count, 
         {
             (void)tb_fmt_buffer(name, sizeof(name), "Move %u Actors", (unsigned)moved);
         }
-        tb_history_push(edit->history,
-                        &(tb_history_action){.name = name,
-                                             .data = moves,
-                                             .size = (moved + 1u) * sizeof(*moves),
-                                             .undo = level_moves_back,
-                                             .redo = level_moves_again});
+        tb_history_push(edit->history, &(tb_history_action){.name = name,
+                                                            .data = moves,
+                                                            .size = (moved + 1u) * sizeof(*moves),
+                                                            .undo = level_moves_back,
+                                                            .redo = level_moves_again});
     }
     tb_free(moves);
     return moved;
@@ -610,7 +603,6 @@ uint32_t level_edit_set_key(level_edit *edit, uint32_t actor, float time, float 
     const level_key before = had != NULL ? *had : (level_key){0};
     level_key made = {.id = before.id, .actor = actor, .time = time, .x = x, .z = z};
 
-    TB_ASSERT(edit != NULL);
     if (owner == NULL)
     {
         return 0;
@@ -631,7 +623,6 @@ bool level_edit_key_changed(level_edit *edit, const level_key *before)
 {
     const level_key *const key = level_find_key(edit->world, before->id);
 
-    TB_ASSERT(edit != NULL && before != NULL);
     if (key == NULL || (key->time == before->time && key->x == before->x && key->z == before->z))
     {
         return false;
@@ -646,7 +637,6 @@ size_t level_edit_delete_keys(level_edit *edit, const uint32_t *ids, size_t coun
     level_world *const world = edit->world;
     size_t found = 0;
 
-    TB_ASSERT(edit != NULL);
     TB_ASSERT(ids != NULL || count == 0);
     for (size_t index = 0; index < count; index++)
     {

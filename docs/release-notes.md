@@ -762,3 +762,21 @@ The arrangement is a workspace, written as versioned JSON by
 `tb_dock_keep()` keeps it in a file of the user's configuration between
 runs. The Level Designer's panels are a dock's, with a Window menu. See
 [docks and workspaces](gui.md#docks-and-workspaces).
+
+The studio's Level Designer is now a game engine's editor in miniature: a
+scene with an outline, handles and a gizmo over it, a hierarchy of actors
+that may be in one another, the GUI's inspector over each kind's fields,
+an asset browser, a console, a timeline and a profiler, each a panel of
+its dock; every edit undone and redone; and a level saved and opened as
+JSON. See [the level designer](demo.md#the-level-designer). The GUI gained
+what it found missing: timers called from the update (`tb_gui_after()`,
+`tb_gui_every()`); a surface that paints over its scene
+(`tb_surface_set_draw()`), places a point of the scene in the GUI
+(`tb_surface_place()`), and lays widgets out over it
+(`tb_surface_overlay()`); a menu item renamed
+(`tb_menu_set_item_label()`); a table's rows copied
+(`tb_table_copy_rows()`, Control+C); a menu's plain accelerators with the
+focus in a list, a tree, a canvas or a surface
+(`TB_WIDGET_CLASS_NOT_TYPED`); and Tab offered to the focus's own bindings
+before it moves the focus. See
+[what a tool is built with](gui.md#what-a-tool-is-built-with).

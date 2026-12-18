@@ -822,7 +822,13 @@ typedef enum tb_widget_class_flags
      * to type in, or a list. Focus moved to it by navigation leaves it
      * unengaged, and its arrows move the focus on; Accept engages it, and
      * Back lets it go. See tb_widget_engaged(). */
-    TB_WIDGET_CLASS_ENGAGES = 1u << 2
+    TB_WIDGET_CLASS_ENGAGES = 1u << 2,
+    /** It takes the focus on a click and is not typed in: a list, a tree,
+     * a canvas, a 3D surface. A key without Control, Alt or Command that
+     * it does not use is then a menu's accelerator, as "Del" or "F" is in
+     * a tool; a kind without this keeps such keys from the menus, as a
+     * field being typed in must. */
+    TB_WIDGET_CLASS_NOT_TYPED = 1u << 3
 } tb_widget_class_flags;
 
 /** @brief Space between a widget's edges and the grid of its children, in units. */

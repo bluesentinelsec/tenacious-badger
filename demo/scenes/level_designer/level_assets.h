@@ -45,9 +45,9 @@ typedef struct level_asset
 {
     char name[LEVEL_NAME_CAPACITY];
     level_asset_type type;
-    size_t folder;   /* a level_folder_id */
-    level_kind kind; /* an actor's */
-    tb_vec4 color;   /* a material's, and what an actor's thumbnail is drawn in */
+    size_t folder;     /* a level_folder_id */
+    level_kind kind;   /* an actor's */
+    tb_vec4 color;     /* a material's, and what an actor's thumbnail is drawn in */
     uint8_t thumbnail; /* a level_thumbnail */
 } level_asset;
 

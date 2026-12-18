@@ -236,8 +236,9 @@ static void designer_draw_scene(designer *scene, const level_world *world,
 static void designer_make_meshes(designer *scene)
 {
     /* A group has nothing to see. */
-    static const tb_mesh_shape shapes[LEVEL_KIND_COUNT] = {
-        TB_MESH_CAPSULE, TB_MESH_CONE, TB_MESH_SPHERE, TB_MESH_CYLINDER, TB_MESH_CUBE, TB_MESH_CUBE};
+    static const tb_mesh_shape shapes[LEVEL_KIND_COUNT] = {TB_MESH_CAPSULE, TB_MESH_CONE,
+                                                           TB_MESH_SPHERE,  TB_MESH_CYLINDER,
+                                                           TB_MESH_CUBE,    TB_MESH_CUBE};
     tb_renderer *const renderer = scene->box->renderer;
     const size_t bytes = (size_t)DESIGNER_IMAGE_SIDE * DESIGNER_IMAGE_SIDE * 4u;
     uint8_t *const pixels = tb_malloc(bytes);
@@ -320,16 +321,16 @@ static bool level_designer_create(tb_host_kit *box, void **state)
         &(tb_gui_options){.theme = &palette, .catalog = box->catalog, .scale = box->ui_scale});
     designer_follow_look(scene);
     /* A level is kept in the user's data, but by a run that keeps things. */
-    const bool kept = !designer_counted(scene) &&
-                      level_file_path(DESIGNER_PROGRAM, DESIGNER_LEVEL, scene->level_path,
-                                      sizeof(scene->level_path));
-    scene->editor = level_editor_create(&(level_editor_desc){
-        .gui = scene->gui,
-        .renderer = box->renderer,
-        .picture = scene->image,
-        .level_path = kept ? scene->level_path : NULL,
-        .close = designer_close,
-        .user = scene});
+    const bool kept =
+        !designer_counted(scene) && level_file_path(DESIGNER_PROGRAM, DESIGNER_LEVEL,
+                                                    scene->level_path, sizeof(scene->level_path));
+    scene->editor =
+        level_editor_create(&(level_editor_desc){.gui = scene->gui,
+                                                 .renderer = box->renderer,
+                                                 .picture = scene->image,
+                                                 .level_path = kept ? scene->level_path : NULL,
+                                                 .on_close = designer_close,
+                                                 .user = scene});
     /* The look and the appearance are the engine's settings: the widgets
      * that show them set them, with no code between. */
     (void)tb_var_bind_setting(level_editor_look(scene->editor), engine->user_interface.look);
@@ -425,8 +426,7 @@ static void level_designer_draw(tb_host_kit *box, void *state, const tb_host_kit
     /* The camera of the next frame: the kit gives it to the renderer, with
      * the field of view the settings ask for, which rays are cast by too. */
     const level_world *const world = level_editor_world(scene->editor);
-    const level_editor_scene view =
-        level_editor_scene_of(scene->editor, box->camera.vertical_fov);
+    const level_editor_scene view = level_editor_scene_of(scene->editor, box->camera.vertical_fov);
     box->camera = view.camera;
     (void)tb_surface_show(level_editor_widgets_of(scene->editor)->surface, box->renderer);
     designer_build_terrain_mesh(scene, world);

@@ -17,11 +17,11 @@
 typedef struct ticker
 {
     size_t calls;
-    double waited;       /* what the last call was told */
-    tb_gui_timer own;    /* cancelled by its own call, when it is one */
-    tb_widget doomed;    /* destroyed by the call, when alive */
-    bool makes_another;  /* the call makes a timer of 0 seconds */
-    size_t later_calls;  /* calls of the timer it made */
+    double waited;      /* what the last call was told */
+    tb_gui_timer own;   /* cancelled by its own call, when it is one */
+    tb_widget doomed;   /* destroyed by the call, when alive */
+    bool makes_another; /* the call makes a timer of 0 seconds */
+    size_t later_calls; /* calls of the timer it made */
 } ticker;
 
 static void tick_later(tb_gui *gui, double seconds, void *user)
@@ -282,7 +282,8 @@ TB_TEST(gui_tool, widgets_over_a_surface_leave_the_rest_of_it_the_mouse)
     /* The button in the top left, the label in the bottom left, and an
      * empty row and column between them and the other edges. */
     TB_TEST_REQUIRE(tb_grid(button, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
-    TB_TEST_REQUIRE(tb_grid(label, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_S | TB_STICKY_W}));
+    TB_TEST_REQUIRE(
+        tb_grid(label, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_S | TB_STICKY_W}));
     TB_TEST_REQUIRE(tb_grid_row_configure(overlay, 1, &(tb_grid_track){.weight = 1.0f}));
     TB_TEST_REQUIRE(tb_grid_column_configure(overlay, 1, &(tb_grid_track){.weight = 1.0f}));
     gui_record_all(surface, &log);
@@ -393,14 +394,12 @@ TB_TEST(gui_tool, a_tables_chosen_rows_are_copied)
     TB_TEST_REQUIRE(tb_table_select(table, 7, true));
     TB_TEST_REQUIRE(tb_table_select(table, 2, true));
     TB_TEST_EXPECT_UINT(tb_table_copy_rows(table), ==, 2);
-    TB_TEST_EXPECT(
-        tb_text_equal(tb_gui_clipboard(fixture.gui), TB_TEXT("line 2\t2\nline 7\t7\n")));
+    TB_TEST_EXPECT(tb_text_equal(tb_gui_clipboard(fixture.gui), TB_TEXT("line 2\t2\nline 7\t7\n")));
     /* Sorted the other way, they are copied the other way; by the key. */
     TB_TEST_REQUIRE(tb_table_sort(table, 1, true));
     TB_TEST_REQUIRE(tb_widget_focus(table));
     gui_key(&fixture, TB_KEY_C, TB_MODIFIER_CONTROL);
-    TB_TEST_EXPECT(
-        tb_text_equal(tb_gui_clipboard(fixture.gui), TB_TEXT("line 7\t7\nline 2\t2\n")));
+    TB_TEST_EXPECT(tb_text_equal(tb_gui_clipboard(fixture.gui), TB_TEXT("line 7\t7\nline 2\t2\n")));
     TB_TEST_EXPECT_UINT(tb_table_copy_rows(tb_gui_root(fixture.gui)), ==, 0);
     gui_fixture_close(&fixture);
 }
@@ -451,5 +450,151 @@ TB_TEST(gui_tool, a_tree_takes_ten_thousand_items_at_its_end)
     gui_update(&fixture);
     tb_gui_stats_of(fixture.gui, &stats);
     TB_TEST_EXPECT_UINT(stats.allocations, ==, 0);
+    gui_fixture_close(&fixture);
+}
+
+/* ---------------------------------------------------------------------------
+ * The keyboard in a tool.
+ * ------------------------------------------------------------------------- */
+
+typedef struct tool_keys
+{
+    int deleted;
+    int framed;
+    bool takes_tab;
+    int tabs;
+} tool_keys;
+
+static void on_delete(const tb_gui_event *event, void *user)
+{
+    tool_keys *const keys = user;
+
+    (void)event;
+    keys->deleted++;
+}
+
+static void on_frame(const tb_gui_event *event, void *user)
+{
+    tool_keys *const keys = user;
+
+    (void)event;
+    keys->framed++;
+}
+
+static void on_entry_key(const tb_gui_event *event, void *user)
+{
+    tool_keys *const keys = user;
+
+    if (event->key == TB_KEY_TAB && keys->takes_tab)
+    {
+        keys->tabs++;
+        tb_gui_accept_event(event);
+    }
+}
+
+/* A menu bar whose Edit menu deletes with Del and frames with F, over a
+ * widget the case makes. */
+static tb_widget open_tool_menus(gui_fixture *fixture, tool_keys *keys)
+{
+    const tb_widget root = tb_gui_root(fixture->gui);
+    const tb_widget bar = tb_menubar(root);
+    const tb_widget edit = tb_menu(bar);
+
+    (void)tb_menu_add(
+        edit, &(tb_menu_item_desc){
+                  .label = "&Delete", .accelerator = "Del", .command = on_delete, .user = keys});
+    (void)tb_menu_add(
+        edit, &(tb_menu_item_desc){
+                  .label = "&Frame", .accelerator = "F", .command = on_frame, .user = keys});
+    (void)tb_menubar_add(bar, "&Edit", edit);
+    (void)tb_grid(bar, &(tb_grid_options){.sticky = TB_STICKY_EW});
+    return root;
+}
+
+/* A surface, a canvas or a list with the focus is not typed in: a key
+ * without a chord that it does not use is a menu's accelerator. A field
+ * keeps such keys, and so does a tree while an item is renamed in it. */
+TB_TEST(gui_tool, a_widget_that_is_not_typed_in_leaves_plain_keys_to_the_menus)
+{
+    gui_fixture fixture = {0};
+    gui_fixture_open(&fixture, 1.0f);
+    tool_keys keys = {0};
+    const tb_widget root = open_tool_menus(&fixture, &keys);
+    const tb_widget surface = tb_surface(root, &(tb_surface_desc){.width = 80.0f, .height = 40.0f});
+    const tb_widget canvas =
+        tb_canvas_widget(root, &(tb_canvas_widget_desc){.width = 80.0f, .height = 40.0f});
+    const tb_widget entry = tb_entry(root, &(tb_entry_desc){.text = "name", .width = 10});
+    const tb_widget tree = tb_treeview(root, &(tb_treeview_desc){.height = 3, .editable = true});
+    const tb_tree_item item =
+        tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = "Crate"});
+    const tb_widget widgets[] = {surface, canvas, entry, tree};
+
+    for (size_t index = 0; index < sizeof(widgets) / sizeof(widgets[0]); index++)
+    {
+        TB_TEST_REQUIRE(tb_grid(widgets[index], &(tb_grid_options){.row = (int32_t)index + 1}));
+    }
+    gui_update(&fixture);
+    /* In the scene and in a canvas, Del and F are the menu's. */
+    gui_click(&fixture, gui_middle(tb_widget_rect(surface)));
+    gui_key(&fixture, TB_KEY_DELETE, 0);
+    gui_key(&fixture, TB_KEY_F, 0);
+    TB_TEST_EXPECT_INT(keys.deleted, ==, 1);
+    TB_TEST_EXPECT_INT(keys.framed, ==, 1);
+    gui_click(&fixture, gui_middle(tb_widget_rect(canvas)));
+    gui_key(&fixture, TB_KEY_DELETE, 0);
+    TB_TEST_EXPECT_INT(keys.deleted, ==, 2);
+    /* In a field, they are the field's. */
+    gui_click(&fixture, gui_middle(tb_widget_rect(entry)));
+    gui_key(&fixture, TB_KEY_HOME, 0);
+    gui_key(&fixture, TB_KEY_DELETE, 0);
+    gui_key(&fixture, TB_KEY_F, 0);
+    TB_TEST_EXPECT_INT(keys.deleted, ==, 2);
+    TB_TEST_EXPECT_INT(keys.framed, ==, 1);
+    /* In a tree, they are the menu's, until an item is renamed. */
+    TB_TEST_REQUIRE(tb_widget_focus(tree));
+    TB_TEST_REQUIRE(tb_treeview_set_focus_item(tree, item));
+    gui_update(&fixture);
+    gui_key(&fixture, TB_KEY_DELETE, 0);
+    gui_key(&fixture, TB_KEY_F, 0);
+    TB_TEST_EXPECT_INT(keys.deleted, ==, 3);
+    TB_TEST_EXPECT_INT(keys.framed, ==, 2);
+    TB_TEST_REQUIRE(tb_treeview_edit(tree, item));
+    gui_update(&fixture);
+    gui_key(&fixture, TB_KEY_F, 0);
+    gui_key(&fixture, TB_KEY_DELETE, 0);
+    TB_TEST_EXPECT_INT(keys.deleted, ==, 3);
+    TB_TEST_EXPECT_INT(keys.framed, ==, 2);
+    gui_fixture_close(&fixture);
+}
+
+/* Tab is offered to the bindings of the widget with the focus before it
+ * moves the focus: a command line that completes a word with it keeps the
+ * focus, and one that does not use it lets it go. */
+TB_TEST(gui_tool, a_binding_may_use_tab_before_it_moves_the_focus)
+{
+    gui_fixture fixture = {0};
+    gui_fixture_open(&fixture, 1.0f);
+    tool_keys keys = {.takes_tab = true};
+    tb_gui_stats stats = {0};
+    const tb_widget root = tb_gui_root(fixture.gui);
+    const tb_widget line = tb_entry(root, &(tb_entry_desc){.width = 10});
+    const tb_widget other = tb_entry(root, &(tb_entry_desc){.width = 10});
+
+    TB_TEST_REQUIRE(tb_grid(line, NULL));
+    TB_TEST_REQUIRE(tb_grid(other, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_bind(line, TB_GUI_EVENT_KEY, on_entry_key, &keys));
+    gui_update(&fixture);
+    TB_TEST_REQUIRE(tb_widget_focus(line));
+    gui_update(&fixture);
+    gui_key(&fixture, TB_KEY_TAB, 0);
+    tb_gui_stats_of(fixture.gui, &stats);
+    TB_TEST_EXPECT_INT(keys.tabs, ==, 1);
+    TB_TEST_EXPECT(tb_widget_equal(stats.focus, line));
+    /* Not used, it moves the focus as it always did. */
+    keys.takes_tab = false;
+    gui_key(&fixture, TB_KEY_TAB, 0);
+    tb_gui_stats_of(fixture.gui, &stats);
+    TB_TEST_EXPECT_INT(keys.tabs, ==, 1);
+    TB_TEST_EXPECT(tb_widget_equal(stats.focus, other));
     gui_fixture_close(&fixture);
 }

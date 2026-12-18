@@ -27,44 +27,47 @@ typedef enum inspect_field
 } inspect_field;
 
 #define INSPECT_ID(field) ((void *)(uintptr_t)(field))
-#define INSPECT_HALF (LEVEL_SIZE * 0.5)
+#define INSPECT_HALF ((double)LEVEL_SIZE * 0.5)
 
 /* The fields every actor has. */
-#define INSPECT_COMMON                                                                          \
-    {.name = "Name", .type = TB_INSPECTOR_TEXT, .group = "Actor", .user = INSPECT_ID(INSPECT_NAME)}, \
-        {.name = "Hidden",                                                                      \
-         .type = TB_INSPECTOR_BOOL,                                                             \
-         .group = "Actor",                                                                      \
-         .doc = "Neither it nor what is in it is seen, or played.",                             \
-         .user = INSPECT_ID(INSPECT_HIDDEN)},                                                   \
-        {.name = "Position",                                                                    \
-         .type = TB_INSPECTOR_VEC3,                                                             \
-         .group = "Transform",                                                                  \
-         .minimum = -INSPECT_HALF,                                                              \
-         .maximum = INSPECT_HALF,                                                               \
-         .step = 0.5,                                                                           \
-         .doc = "Meters across the terrain, above the ground, and along the terrain.",          \
-         .user = INSPECT_ID(INSPECT_POSITION)},                                                 \
-        {.name = "Rotation",                                                                    \
-         .type = TB_INSPECTOR_FLOAT,                                                            \
-         .group = "Transform",                                                                  \
-         .minimum = -360.0,                                                                     \
-         .maximum = 360.0,                                                                      \
-         .step = 5.0,                                                                           \
-         .doc = "Degrees about the upright.",                                                   \
-         .user = INSPECT_ID(INSPECT_ROTATION)},                                                 \
-        {.name = "Scale",                                                                       \
-         .type = TB_INSPECTOR_FLOAT,                                                            \
-         .group = "Transform",                                                                  \
-         .minimum = 0.25,                                                                       \
-         .maximum = 4.0,                                                                        \
-         .step = 0.25,                                                                          \
-         .user = INSPECT_ID(INSPECT_SCALE)},                                                    \
-        {.name = "Color",                                                                       \
-         .type = TB_INSPECTOR_COLOR,                                                            \
-         .group = "Appearance",                                                                 \
-         .doc = "Its material's color. Drag a material from the assets onto it.",               \
-         .user = INSPECT_ID(INSPECT_COLOR)}
+#define INSPECT_COMMON                                                                             \
+    {.name = "Name",                                                                               \
+     .type = TB_INSPECTOR_TEXT,                                                                    \
+     .group = "Actor",                                                                             \
+     .user = INSPECT_ID(INSPECT_NAME)},                                                            \
+        {.name = "Hidden",                                                                         \
+         .type = TB_INSPECTOR_BOOL,                                                                \
+         .group = "Actor",                                                                         \
+         .doc = "Neither it nor what is in it is seen, or played.",                                \
+         .user = INSPECT_ID(INSPECT_HIDDEN)},                                                      \
+        {.name = "Position",                                                                       \
+         .type = TB_INSPECTOR_VEC3,                                                                \
+         .group = "Transform",                                                                     \
+         .minimum = -INSPECT_HALF,                                                                 \
+         .maximum = INSPECT_HALF,                                                                  \
+         .step = 0.5,                                                                              \
+         .doc = "Meters across the terrain, above the ground, and along the terrain.",             \
+         .user = INSPECT_ID(INSPECT_POSITION)},                                                    \
+        {.name = "Rotation",                                                                       \
+         .type = TB_INSPECTOR_FLOAT,                                                               \
+         .group = "Transform",                                                                     \
+         .minimum = -360.0,                                                                        \
+         .maximum = 360.0,                                                                         \
+         .step = 5.0,                                                                              \
+         .doc = "Degrees about the upright.",                                                      \
+         .user = INSPECT_ID(INSPECT_ROTATION)},                                                    \
+        {.name = "Scale",                                                                          \
+         .type = TB_INSPECTOR_FLOAT,                                                               \
+         .group = "Transform",                                                                     \
+         .minimum = 0.25,                                                                          \
+         .maximum = 4.0,                                                                           \
+         .step = 0.25,                                                                             \
+         .user = INSPECT_ID(INSPECT_SCALE)},                                                       \
+    {                                                                                              \
+        .name = "Color", .type = TB_INSPECTOR_COLOR, .group = "Appearance",                        \
+        .doc = "Its material's color. Drag a material from the assets onto it.",                   \
+        .user = INSPECT_ID(INSPECT_COLOR)                                                          \
+    }
 
 static const char *const inspect_moods[LEVEL_MOOD_COUNT] = {"Chases", "Guards", "Sleeps"};
 
@@ -103,16 +106,15 @@ static const tb_inspector_field inspect_enemy[] = {
      .choice_count = LEVEL_MOOD_COUNT,
      .doc = "What it does about the player.",
      .user = INSPECT_ID(INSPECT_MOOD)}};
-static const tb_inspector_field inspect_pickup[] = {
-    INSPECT_COMMON,
-    {.name = "Value",
-     .type = TB_INSPECTOR_INT,
-     .group = "Pickup",
-     .minimum = 0.0,
-     .maximum = 1000.0,
-     .step = 5.0,
-     .doc = "What collecting it is worth.",
-     .user = INSPECT_ID(INSPECT_VALUE)}};
+static const tb_inspector_field inspect_pickup[] = {INSPECT_COMMON,
+                                                    {.name = "Value",
+                                                     .type = TB_INSPECTOR_INT,
+                                                     .group = "Pickup",
+                                                     .minimum = 0.0,
+                                                     .maximum = 1000.0,
+                                                     .step = 5.0,
+                                                     .doc = "What collecting it is worth.",
+                                                     .user = INSPECT_ID(INSPECT_VALUE)}};
 static const tb_inspector_field inspect_finish[] = {
     INSPECT_COMMON,
     {.name = "Reach",
@@ -123,15 +125,14 @@ static const tb_inspector_field inspect_finish[] = {
      .step = 0.1,
      .doc = "How near the player ends the level, in meters.",
      .user = INSPECT_ID(INSPECT_REACH)}};
-static const tb_inspector_field inspect_crate[] = {
-    INSPECT_COMMON,
-    {.name = "Stack",
-     .type = TB_INSPECTOR_INT,
-     .group = "Crate",
-     .minimum = 1.0,
-     .maximum = 5.0,
-     .doc = "How many stand on one another.",
-     .user = INSPECT_ID(INSPECT_STACK)}};
+static const tb_inspector_field inspect_crate[] = {INSPECT_COMMON,
+                                                   {.name = "Stack",
+                                                    .type = TB_INSPECTOR_INT,
+                                                    .group = "Crate",
+                                                    .minimum = 1.0,
+                                                    .maximum = 5.0,
+                                                    .doc = "How many stand on one another.",
+                                                    .user = INSPECT_ID(INSPECT_STACK)}};
 static const tb_inspector_field inspect_group[] = {INSPECT_COMMON};
 
 /* The actor a subject is of; NULL when it is no longer in the level. */
@@ -304,7 +305,8 @@ static editor_subject *inspect_subject(level_editor *editor, uint32_t id)
     }
     if (editor->subject_count == editor->subject_capacity)
     {
-        editor->subject_capacity = editor->subject_capacity == 0 ? 16u : editor->subject_capacity * 2;
+        editor->subject_capacity =
+            editor->subject_capacity == 0 ? 16u : editor->subject_capacity * 2;
         editor->subjects =
             tb_realloc_array(editor->subjects, editor->subject_capacity, sizeof(*editor->subjects));
     }
@@ -407,8 +409,9 @@ tb_widget editor_build_inspector(level_editor *editor, tb_widget parent)
     const tb_widget page = tb_frame(parent, &(tb_frame_desc){0});
     const tb_widget title = tb_label(page, &(tb_label_desc){.text = "Nothing selected"});
     const tb_widget scroll = tb_scrollframe(page, &(tb_scrollframe_desc){.no_xscroll = true});
-    const tb_widget inspector = tb_inspector(
-        scroll, &(tb_inspector_desc){.history = editor->edit.history, .label_width = INSPECT_LABELS});
+    const tb_widget inspector =
+        tb_inspector(scroll, &(tb_inspector_desc){.history = editor->edit.history,
+                                                  .label_width = INSPECT_LABELS});
 
     editor->widgets.inspector = inspector;
     editor->widgets.inspector_title = title;

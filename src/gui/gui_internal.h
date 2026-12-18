@@ -250,11 +250,11 @@ struct tb_gui
     bool alt_alone;               /* Alt went down, and nothing else has since */
     tb_gui_animation *animations; /* slots; those not `active` are free */
     size_t animation_capacity;
-    size_t animation_count;      /* active */
-    tb_gui_timer_slot *timers;   /* slots; those not `active` are free */
+    size_t animation_count;    /* active */
+    tb_gui_timer_slot *timers; /* slots; those not `active` are free */
     size_t timer_capacity;
-    size_t timer_count;  /* active */
-    bool timers_running; /* the update is calling its timers */
+    size_t timer_count;          /* active */
+    bool timers_running;         /* the update is calling its timers */
     uint64_t laid_out_epoch;     /* the epoch of the last layout */
     uint64_t update_nanoseconds; /* the last update's, for the statistics */
     uint64_t paint_nanoseconds;

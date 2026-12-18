@@ -39,7 +39,7 @@
 #define LEVEL_FIRST_LENGTH 4.0f
 
 static const char *const level_kind_names[LEVEL_KIND_COUNT] = {"Player", "Enemy", "Pickup",
-                                                               "Finish", "Crate",  "Group"};
+                                                               "Finish", "Crate", "Group"};
 static const char *const level_mood_names[LEVEL_MOOD_COUNT] = {"Chases", "Guards", "Sleeps"};
 /* Each kind's radius at a size of 1. */
 static const float level_kind_radius[LEVEL_KIND_COUNT] = {0.9f, 0.8f, 0.5f, 1.7f, 0.7f, 0.5f};
@@ -60,7 +60,7 @@ const char *level_mood_name(level_mood mood)
 tb_vec4 level_kind_color(level_kind kind)
 {
     return (size_t)kind < LEVEL_KIND_COUNT ? level_kind_colors[kind]
-                                            : (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
+                                           : (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
 }
 
 /* ---------------------------------------------------------------------------
@@ -736,7 +736,8 @@ bool level_place_actor(level_world *world, uint32_t id, uint32_t parent, size_t 
     const size_t at = level_index_of(world, id);
 
     TB_ASSERT(world != NULL);
-    if (at == SIZE_MAX || parent == id || (parent != 0 && level_index_of(world, parent) == SIZE_MAX))
+    if (at == SIZE_MAX || parent == id ||
+        (parent != 0 && level_index_of(world, parent) == SIZE_MAX))
     {
         return false;
     }
@@ -915,7 +916,7 @@ uint32_t level_put_key(level_world *world, const level_key *key)
 {
     level_key made = *key;
 
-    TB_ASSERT(world != NULL && key != NULL);
+    TB_ASSERT(world != NULL);
     if (level_index_of(world, key->actor) == SIZE_MAX)
     {
         return 0;
@@ -940,8 +941,7 @@ uint32_t level_put_key(level_world *world, const level_key *key)
         world->keys = tb_realloc_array(world->keys, world->key_capacity, sizeof(*world->keys));
     }
     const size_t at = level_key_lower(world, made.actor, made.time);
-    memmove(world->keys + at + 1, world->keys + at,
-            (world->key_count - at) * sizeof(*world->keys));
+    memmove(world->keys + at + 1, world->keys + at, (world->key_count - at) * sizeof(*world->keys));
     world->keys[at] = made;
     world->key_count++;
     world->keys_version++;

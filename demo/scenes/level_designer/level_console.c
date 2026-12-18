@@ -182,8 +182,8 @@ size_t level_console_split(tb_text text, tb_text *words)
 void level_console_remember(level_console *console, const char *text)
 {
     TB_ASSERT(console != NULL && text != NULL);
-    const bool repeated =
-        console->history_count > 0 && tb_str_equal(console->history[console->history_count - 1u], text);
+    const bool repeated = console->history_count > 0 &&
+                          tb_str_equal(console->history[console->history_count - 1u], text);
 
     if (text[0] != '\0' && !repeated)
     {

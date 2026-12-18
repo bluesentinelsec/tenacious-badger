@@ -314,8 +314,10 @@ TB_TEST(level_file, a_level_saved_is_the_level_read)
     level_first_of(&world, LEVEL_CRATE)->stack = 3;
     level_first_of(&world, LEVEL_FINISH)->reach = 2.5f;
     TB_TEST_REQUIRE(level_reparent(&world, enemy_id, group, 0));
-    (void)level_put_key(&world, &(level_key){.actor = enemy_id, .time = 0.5f, .x = 1.0f, .z = 2.0f});
-    (void)level_put_key(&world, &(level_key){.actor = enemy_id, .time = 6.0f, .x = 3.0f, .z = 4.0f});
+    (void)level_put_key(&world,
+                        &(level_key){.actor = enemy_id, .time = 0.5f, .x = 1.0f, .z = 2.0f});
+    (void)level_put_key(&world,
+                        &(level_key){.actor = enemy_id, .time = 6.0f, .x = 3.0f, .z = 4.0f});
 
     tb_stream_open_buffer(NULL, &sink);
     TB_TEST_REQUIRE(level_save(&world, &sink));

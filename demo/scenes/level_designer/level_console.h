@@ -35,10 +35,10 @@ typedef enum level_severity
 
 typedef struct level_console_line
 {
-    double time;       /* seconds since the editor began */
-    uint32_t offset;   /* where its text is among the log's bytes */
+    double time;     /* seconds since the editor began */
+    uint32_t offset; /* where its text is among the log's bytes */
     uint32_t length;
-    uint8_t severity;  /* a level_severity */
+    uint8_t severity; /* a level_severity */
 } level_console_line;
 
 typedef struct level_console

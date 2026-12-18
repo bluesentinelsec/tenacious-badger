@@ -39,8 +39,7 @@ static void gallery_on_scroll(const tb_gui_event *event, void *user)
 
 /* The gallery: every kind of widget that the tool itself has no use for,
  * so that all of them are seen in each look. */
-tb_widget level_gallery_build(tb_gui *gui, tb_widget parent, const tb_image *picture,
-                              tb_var sample)
+tb_widget level_gallery_build(tb_gui *gui, tb_widget parent, const tb_image *picture, tb_var sample)
 {
     static const char *const fruits[] = {"Apple", "Banana", "Cherry", "Damson", "Elderberry"};
     static const char *const items[] = {"Granite", "Basalt",   "Sandstone", "Limestone",
@@ -72,11 +71,10 @@ tb_widget level_gallery_build(tb_gui *gui, tb_widget parent, const tb_image *pic
     tb_widget_set_style(heading, "Heading.Label");
     tb_widget_set_style(caption, "Caption.Label");
     (void)tb_grid(heading, &(tb_grid_options){.sticky = TB_STICKY_W});
-    (void)tb_grid(
-        caption, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W, .pady = {0.0f, EDITOR_GAP}});
-    (void)tb_grid(
-        tb_separator(page, NULL),
-        &(tb_grid_options){.row = 2, .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_PAD}});
+    (void)tb_grid(caption,
+                  &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W, .pady = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(tb_separator(page, NULL),
+                  &(tb_grid_options){.row = 2, .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_PAD}});
     for (size_t index = 0; index < EDITOR_COUNT_OF(groups); index++)
     {
         (void)tb_grid(groups[index], &(tb_grid_options){.row = (int32_t)index + 3,
@@ -135,17 +133,17 @@ tb_widget level_gallery_build(tb_gui *gui, tb_widget parent, const tb_image *pic
         1);
     (void)editor_label(fields, "Spin box", NULL, 2, 0);
     editor_field(tb_spinbox(fields, &(tb_spinbox_desc){.variable = count,
-                                                         .from = 0.0f,
-                                                         .to = 10.0f,
-                                                         .increment = 1.0f,
-                                                         .width = 8}),
-                   2);
+                                                       .from = 0.0f,
+                                                       .to = 10.0f,
+                                                       .increment = 1.0f,
+                                                       .width = 8}),
+                 2);
     (void)editor_label(fields, "Combo box", NULL, 3, 0);
     editor_field(tb_combobox(fields, &(tb_combobox_desc){.values = fruits,
-                                                           .value_count = EDITOR_COUNT_OF(fruits),
-                                                           .variable = fruit,
-                                                           .width = 12}),
-                   3);
+                                                         .value_count = EDITOR_COUNT_OF(fruits),
+                                                         .variable = fruit,
+                                                         .width = 12}),
+                 3);
     (void)editor_label(fields, "Text", NULL, 4, 0);
     editor_field(
         tb_text_box(fields, &(tb_text_box_desc){.text = "Several lines of text,\nwrapped at "
@@ -160,19 +158,18 @@ tb_widget level_gallery_build(tb_gui *gui, tb_widget parent, const tb_image *pic
      * on, and a scroll bar alone. */
     (void)editor_label(ranges, "Scale", NULL, 0, 0);
     editor_field(tb_scale(ranges, &(tb_scale_desc){.variable = sample,
-                                                     .from = 0.0f,
-                                                     .to = 100.0f,
-                                                     .resolution = 1.0f,
-                                                     .show_value = true,
-                                                     .format = "%.0f%%"}),
-                   0);
+                                                   .from = 0.0f,
+                                                   .to = 100.0f,
+                                                   .resolution = 1.0f,
+                                                   .show_value = true,
+                                                   .format = "%.0f%%"}),
+                 0);
     (void)editor_label(ranges, "Progress", NULL, 1, 0);
-    editor_field(tb_progressbar(ranges, &(tb_progressbar_desc){.variable = sample,
-                                                                 .maximum = 100.0f}),
-                   1);
-    (void)editor_label(ranges, "Working", NULL, 2, 0);
     editor_field(
-        tb_progressbar(ranges, &(tb_progressbar_desc){.mode = TB_PROGRESS_INDETERMINATE}), 2);
+        tb_progressbar(ranges, &(tb_progressbar_desc){.variable = sample, .maximum = 100.0f}), 1);
+    (void)editor_label(ranges, "Working", NULL, 2, 0);
+    editor_field(tb_progressbar(ranges, &(tb_progressbar_desc){.mode = TB_PROGRESS_INDETERMINATE}),
+                 2);
     (void)editor_label(ranges, "Scroll bar", NULL, 3, 0);
     const tb_widget bar =
         tb_scrollbar(ranges, &(tb_scrollbar_desc){.orient = TB_GUI_ORIENT_HORIZONTAL,
@@ -188,9 +185,8 @@ tb_widget level_gallery_build(tb_gui *gui, tb_widget parent, const tb_image *pic
                                              .items = items,
                                              .item_count = EDITOR_COUNT_OF(items)});
     const tb_widget shown = tb_image_widget(
-        lists,
-        &(tb_image_widget_desc){
-            .image = picture, .fit = TB_IMAGE_FIT_CONTAIN, .width = 72.0f, .height = 72.0f});
+        lists, &(tb_image_widget_desc){
+                   .image = picture, .fit = TB_IMAGE_FIT_CONTAIN, .width = 72.0f, .height = 72.0f});
     const tb_widget chart =
         tb_canvas_widget(lists, &(tb_canvas_widget_desc){.width = 110.0f,
                                                          .height = 72.0f,
@@ -198,11 +194,10 @@ tb_widget level_gallery_build(tb_gui *gui, tb_widget parent, const tb_image *pic
                                                          .draw = gallery_draw_chart,
                                                          .user = NULL});
     (void)tb_listbox_select(list, 1, true);
-    (void)tb_grid(
-        list,
-        &(tb_grid_options){.column_span = 2, .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_GAP}});
-    (void)tb_grid(
-        shown, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W, .padx = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(list, &(tb_grid_options){
+                            .column_span = 2, .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(shown,
+                  &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W, .padx = {0.0f, EDITOR_GAP}});
     (void)tb_grid(chart, &(tb_grid_options){.row = 1, .column = 1, .sticky = TB_STICKY_EW});
     (void)tb_grid_column_configure(lists, 1, &(tb_grid_track){.weight = 1.0f});
     return scroll;

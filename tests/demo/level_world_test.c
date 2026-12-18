@@ -235,10 +235,9 @@ TB_TEST(level_world, actors_are_placed_on_the_terrain)
                               1e-5f);
     /* And as far above that as it is lifted. */
     sized->lift = 1.5f;
-    TB_TEST_EXPECT_FLOAT_NEAR(level_actor_center(&world, sized).y,
-                              level_height_at(&world, 3.0f, 4.0f) + level_actor_radius(sized) +
-                                  1.5f,
-                              1e-5f);
+    TB_TEST_EXPECT_FLOAT_NEAR(
+        level_actor_center(&world, sized).y,
+        level_height_at(&world, 3.0f, 4.0f) + level_actor_radius(sized) + 1.5f, 1e-5f);
     sized->size = 2.0f;
     TB_TEST_EXPECT_FLOAT_NEAR(level_actor_radius(sized), 2.0f * level_actor_radius(moved), 1e-5f);
 
@@ -519,8 +518,8 @@ TB_TEST(level_world, keys_move_an_actor_over_time)
      * than the other, so it comes after it. */
     const uint64_t version = world.keys_version;
     TB_TEST_EXPECT_UINT(
-        level_put_key(&world,
-                      &(level_key){.id = early, .actor = crate, .time = 3.0f, .x = 8.0f, .z = 0.0f}),
+        level_put_key(
+            &world, &(level_key){.id = early, .actor = crate, .time = 3.0f, .x = 8.0f, .z = 0.0f}),
         ==, early);
     TB_TEST_EXPECT(world.keys_version > version);
     TB_TEST_EXPECT_UINT(level_keys_of(&world, crate, &first), ==, 2);

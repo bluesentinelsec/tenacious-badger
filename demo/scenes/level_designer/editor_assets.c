@@ -276,12 +276,12 @@ static void assets_load(level_editor *editor)
         }
         if (editor->desc.renderer != NULL)
         {
-            editor->thumbnails[asset] = tb_image_create(
-                editor->desc.renderer,
-                &(tb_image_desc){.width = LEVEL_THUMBNAIL_SIDE,
-                                 .height = LEVEL_THUMBNAIL_SIDE,
-                                 .name = editor->assets.assets[asset].name},
-                editor->pixels, LEVEL_THUMBNAIL_BYTES);
+            editor->thumbnails[asset] =
+                tb_image_create(editor->desc.renderer,
+                                &(tb_image_desc){.width = LEVEL_THUMBNAIL_SIDE,
+                                                 .height = LEVEL_THUMBNAIL_SIDE,
+                                                 .name = editor->assets.assets[asset].name},
+                                editor->pixels, LEVEL_THUMBNAIL_BYTES);
         }
     }
 }
@@ -357,11 +357,12 @@ void editor_assets_free(level_editor *editor)
 
 static tb_widget assets_build_folders(level_editor *editor, tb_widget parent)
 {
-    const tb_widget tree = tb_treeview(parent, &(tb_treeview_desc){.no_headings = true,
-                                                                   .tree_width = ASSETS_FOLDERS_WIDTH,
-                                                                   .height = 4,
-                                                                   .command = assets_on_folder,
-                                                                   .user = editor});
+    const tb_widget tree =
+        tb_treeview(parent, &(tb_treeview_desc){.no_headings = true,
+                                                .tree_width = ASSETS_FOLDERS_WIDTH,
+                                                .height = 4,
+                                                .command = assets_on_folder,
+                                                .user = editor});
 
     editor->widgets.asset_folders = tree;
     editor->folder_items[0] = tb_treeview_insert(
@@ -369,8 +370,8 @@ static tb_widget assets_build_folders(level_editor *editor, tb_widget parent)
     for (size_t folder = 0; folder < LEVEL_FOLDER_COUNT; folder++)
     {
         const size_t parent_folder = level_folder_parent(folder);
-        const tb_tree_item inside = editor->folder_items[
-            parent_folder == LEVEL_FOLDER_ANY ? 0 : parent_folder + 1u];
+        const tb_tree_item inside =
+            editor->folder_items[parent_folder == LEVEL_FOLDER_ANY ? 0 : parent_folder + 1u];
         editor->folder_items[folder + 1u] = tb_treeview_insert(
             tree, inside, SIZE_MAX,
             &(tb_tree_item_desc){.text = level_folder_name(folder), .open = true});
@@ -386,8 +387,9 @@ static tb_widget assets_build_preview(level_editor *editor, tb_widget parent)
         page, &(tb_image_widget_desc){
                   .fit = TB_IMAGE_FIT_CONTAIN, .width = ASSETS_PREVIEW, .height = ASSETS_PREVIEW});
     const tb_widget name = tb_label(page, &(tb_label_desc){.text = ""});
-    const tb_widget detail = tb_label(
-        page, &(tb_label_desc){.text = "", .wrap_length = ASSETS_PREVIEW_WIDTH - 2.0f * EDITOR_PAD});
+    const tb_widget detail =
+        tb_label(page, &(tb_label_desc){.text = "",
+                                        .wrap_length = ASSETS_PREVIEW_WIDTH - 2.0f * EDITOR_PAD});
     const tb_widget use =
         tb_button(page, &(tb_button_desc){.text = "Use", .command = assets_on_use, .user = editor});
 
@@ -400,9 +402,12 @@ static tb_widget assets_build_preview(level_editor *editor, tb_widget parent)
                                                      "give the material to what is chosen"});
     (void)tb_grid(image, &(tb_grid_options){.pady = {0.0f, EDITOR_GAP}});
     (void)tb_grid(name, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W});
-    (void)tb_grid(detail, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_W, .pady = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(detail,
+                  &(tb_grid_options){.row = 2, .sticky = TB_STICKY_W, .pady = {0.0f, EDITOR_GAP}});
     (void)tb_grid(use, &(tb_grid_options){.row = 3, .sticky = TB_STICKY_EW});
-    (void)tb_grid_column_configure(page, 0, &(tb_grid_track){.weight = 1.0f, .minsize = ASSETS_PREVIEW_WIDTH - 2.0f * EDITOR_PAD});
+    (void)tb_grid_column_configure(
+        page, 0,
+        &(tb_grid_track){.weight = 1.0f, .minsize = ASSETS_PREVIEW_WIDTH - 2.0f * EDITOR_PAD});
     return page;
 }
 
@@ -411,26 +416,26 @@ tb_widget editor_build_assets(level_editor *editor, tb_widget parent)
     const tb_widget page = tb_frame(parent, &(tb_frame_desc){0});
     const tb_widget folders = assets_build_folders(editor, page);
     const tb_widget middle = tb_frame(page, &(tb_frame_desc){0});
-    const tb_widget search = tb_entry(
-        middle,
-        &(tb_entry_desc){.variable = editor->asset_search, .placeholder = "Search assets", .width = 12});
-    const tb_widget type = tb_combobox(middle, &(tb_combobox_desc){.values = assets_types,
-                                                                   .value_count =
-                                                                       EDITOR_COUNT_OF(assets_types),
-                                                                   .variable = editor->asset_type,
-                                                                   .width = 9});
-    const tb_widget grid = tb_iconview(
-        middle, &(tb_iconview_desc){.source = {.user = editor,
-                                               .count = assets_count,
-                                               .label = assets_label,
-                                               .image = assets_image,
-                                               .drag = assets_drag},
-                                    .cell_width = ASSETS_CELL_WIDTH,
-                                    .cell_height = ASSETS_CELL_HEIGHT,
-                                    .width = 2.0f * ASSETS_CELL_WIDTH,
-                                    .height = ASSETS_CELL_HEIGHT,
-                                    .activate_command = assets_on_activate,
-                                    .user = editor});
+    const tb_widget search = tb_entry(middle, &(tb_entry_desc){.variable = editor->asset_search,
+                                                               .placeholder = "Search assets",
+                                                               .width = 12});
+    const tb_widget type =
+        tb_combobox(middle, &(tb_combobox_desc){.values = assets_types,
+                                                .value_count = EDITOR_COUNT_OF(assets_types),
+                                                .variable = editor->asset_type,
+                                                .width = 9});
+    const tb_widget grid =
+        tb_iconview(middle, &(tb_iconview_desc){.source = {.user = editor,
+                                                           .count = assets_count,
+                                                           .label = assets_label,
+                                                           .image = assets_image,
+                                                           .drag = assets_drag},
+                                                .cell_width = ASSETS_CELL_WIDTH,
+                                                .cell_height = ASSETS_CELL_HEIGHT,
+                                                .width = 2.0f * ASSETS_CELL_WIDTH,
+                                                .height = ASSETS_CELL_HEIGHT,
+                                                .activate_command = assets_on_activate,
+                                                .user = editor});
     const tb_widget preview = assets_build_preview(editor, page);
     const tb_widget menu = tb_menu(grid);
 
@@ -439,9 +444,8 @@ tb_widget editor_build_assets(level_editor *editor, tb_widget parent)
     editor->widgets.asset_menu = menu;
     editor->thumbnails = tb_calloc(editor->assets.count, sizeof(*editor->thumbnails));
     editor->pixels = tb_calloc(1, LEVEL_THUMBNAIL_BYTES);
-    (void)tb_menu_add(menu, &(tb_menu_item_desc){.label = "&Use",
-                                                 .command = assets_on_use,
-                                                 .user = editor});
+    (void)tb_menu_add(
+        menu, &(tb_menu_item_desc){.label = "&Use", .command = assets_on_use, .user = editor});
     (void)tb_menu_add(menu, &(tb_menu_item_desc){.label = "&Copy Name",
                                                  .command = assets_on_copy_name,
                                                  .user = editor});

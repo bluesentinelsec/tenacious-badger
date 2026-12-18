@@ -73,8 +73,9 @@ tb_widget editor_label(tb_widget parent, const char *text, const char *style, in
 
 void editor_field(tb_widget widget, int32_t row)
 {
-    (void)tb_grid(widget, &(tb_grid_options){
-                              .row = row, .column = 1, .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(widget,
+                  &(tb_grid_options){
+                      .row = row, .column = 1, .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_GAP}});
 }
 
 tb_vec4 editor_color(const level_editor *editor, tb_ui_color color)
@@ -111,8 +112,8 @@ static void editor_selection_push(level_editor *editor, uint32_t id)
     {
         editor->selected_capacity =
             editor->selected_capacity == 0 ? 16u : editor->selected_capacity * 2;
-        editor->selected =
-            tb_realloc_array(editor->selected, editor->selected_capacity, sizeof(*editor->selected));
+        editor->selected = tb_realloc_array(editor->selected, editor->selected_capacity,
+                                            sizeof(*editor->selected));
     }
     editor->selected[editor->selected_count] = id;
     editor->selected_count++;
@@ -133,8 +134,7 @@ void editor_select_many(level_editor *editor, const uint32_t *ids, size_t count)
 
 void editor_select_only(level_editor *editor, uint32_t id)
 {
-    if (editor->selected_count == (id != 0 ? 1u : 0u) &&
-        (id == 0 || editor->selected[0] == id))
+    if (editor->selected_count == (id != 0 ? 1u : 0u) && (id == 0 || editor->selected[0] == id))
     {
         return;
     }
@@ -254,8 +254,7 @@ void editor_frame_level(level_editor *editor)
 
 void editor_frame_selection(level_editor *editor)
 {
-    const level_actor *const actor =
-        level_find_actor(&editor->world, level_editor_primary(editor));
+    const level_actor *const actor = level_find_actor(&editor->world, level_editor_primary(editor));
 
     if (actor == NULL)
     {
@@ -483,8 +482,7 @@ static void editor_play(level_editor *editor, float seconds)
     case LEVEL_PLAY_CAUGHT:
         level_editor_say(editor, LEVEL_LOG_WARNING, "Caught! Back to the start.");
         break;
-    case LEVEL_PLAY_FINISHED:
-    {
+    case LEVEL_PLAY_FINISHED: {
         char text[EDITOR_TEXT] = {0};
         (void)tb_fmt_buffer(text, sizeof(text),
                             "You reached the finish with %u of %u pickups, worth %d.",
@@ -676,7 +674,7 @@ static void editor_on_close(const tb_gui_event *event, void *user)
     const level_editor *const editor = user;
 
     (void)event;
-    editor->desc.close(editor->desc.user);
+    editor->desc.on_close(editor->desc.user);
 }
 
 static void editor_on_undo(const tb_gui_event *event, void *user)
@@ -803,10 +801,9 @@ static void editor_on_place(const tb_gui_event *event, void *user)
 static void editor_menu_item(tb_widget menu, level_editor *editor, const char *label,
                              const char *accelerator, tb_gui_callback *command)
 {
-    (void)tb_menu_add(menu, &(tb_menu_item_desc){.label = label,
-                                                 .accelerator = accelerator,
-                                                 .command = command,
-                                                 .user = editor});
+    (void)tb_menu_add(
+        menu, &(tb_menu_item_desc){
+                  .label = label, .accelerator = accelerator, .command = command, .user = editor});
 }
 
 static void editor_build_menus(level_editor *editor, tb_widget root)
@@ -829,7 +826,7 @@ static void editor_build_menus(level_editor *editor, tb_widget root)
     editor_menu_item(file, editor, "&Save", "Ctrl+S", editor_on_save);
     (void)tb_menu_add(file, &line);
     editor_menu_item(file, editor, "Sa&mple Level", NULL, editor_on_sample);
-    if (editor->desc.close != NULL)
+    if (editor->desc.on_close != NULL)
     {
         (void)tb_menu_add(file, &line);
         editor_menu_item(file, editor, "&Close", NULL, editor_on_close);
@@ -872,8 +869,8 @@ static void editor_build_toolbar(level_editor *editor, tb_widget root)
         bar, &(tb_segmented_desc){.values = "Select\nSculpt", .variable = editor->tool});
     const tb_widget divider =
         tb_separator(bar, &(tb_separator_desc){.orient = TB_GUI_ORIENT_VERTICAL});
-    const tb_widget play =
-        tb_button(bar, &(tb_button_desc){.text = "Play", .command = editor_on_play, .user = editor});
+    const tb_widget play = tb_button(
+        bar, &(tb_button_desc){.text = "Play", .command = editor_on_play, .user = editor});
     const tb_widget frame = tb_button(
         bar, &(tb_button_desc){.text = "Frame", .command = editor_on_frame_level, .user = editor});
     const tb_widget grid =
@@ -889,9 +886,10 @@ static void editor_build_toolbar(level_editor *editor, tb_widget root)
         looks[look_count] = tb_gui_look_at(editor->gui, index)->name;
         look_count++;
     }
-    const tb_widget look = tb_combobox(
-        bar, &(tb_combobox_desc){
-                 .values = looks, .value_count = look_count, .variable = editor->look, .width = 10});
+    const tb_widget look = tb_combobox(bar, &(tb_combobox_desc){.values = looks,
+                                                                .value_count = look_count,
+                                                                .variable = editor->look,
+                                                                .width = 10});
     const tb_widget dark = tb_switch(bar, &(tb_switch_desc){.text = "Dark",
                                                             .variable = editor->appearance,
                                                             .on_value = "dark",
@@ -928,10 +926,12 @@ static void editor_build_toolbar(level_editor *editor, tb_widget root)
  * scene. */
 static tb_widget editor_build_place(level_editor *editor, tb_widget parent)
 {
-    static const char *const hints[LEVEL_KIND_COUNT] = {
-        "The one you move. A level has one.", "Chases the player when near.",
-        "Collected by touching it.",          "Reaching it ends the level.",
-        "Scenery.",                           "A folder of other actors."};
+    static const char *const hints[LEVEL_KIND_COUNT] = {"The one you move. A level has one.",
+                                                        "Chases the player when near.",
+                                                        "Collected by touching it.",
+                                                        "Reaching it ends the level.",
+                                                        "Scenery.",
+                                                        "A folder of other actors."};
     const tb_widget page = tb_frame(parent, &(tb_frame_desc){.padding = EDITOR_PAD});
     const tb_widget caption =
         tb_label(page, &(tb_label_desc){.text = "Drag an actor into the scene, or click to "
@@ -1019,8 +1019,8 @@ static tb_widget editor_build_terrain(level_editor *editor, tb_widget parent)
     (void)tb_grid_column_configure(whole, 0, &(tb_grid_track){.weight = 1.0f, .uniform = "all"});
     (void)tb_grid_column_configure(whole, 1, &(tb_grid_track){.weight = 1.0f, .uniform = "all"});
     (void)editor_label(level, "Pickups", NULL, 0, 0);
-    editor_field(tb_progressbar(level, &(tb_progressbar_desc){.variable = editor->collected,
-                                                              .maximum = 1.0f}),
+    editor_field(tb_progressbar(
+                     level, &(tb_progressbar_desc){.variable = editor->collected, .maximum = 1.0f}),
                  0);
     (void)tb_grid_column_configure(level, 1, &(tb_grid_track){.weight = 1.0f});
     return page;
@@ -1056,8 +1056,8 @@ static void editor_build_dock(level_editor *editor, tb_widget root)
     /* The right side before the left, and the left before what is under
      * the scene: each takes its share of what the scene has then. */
     static const level_panel order[LEVEL_PANEL_COUNT] = {
-        LEVEL_PANEL_SCENE,  LEVEL_PANEL_INSPECTOR, LEVEL_PANEL_TERRAIN,  LEVEL_PANEL_WIDGETS,
-        LEVEL_PANEL_HIERARCHY, LEVEL_PANEL_PLACE,  LEVEL_PANEL_ASSETS,   LEVEL_PANEL_CONSOLE,
+        LEVEL_PANEL_SCENE,     LEVEL_PANEL_INSPECTOR, LEVEL_PANEL_TERRAIN, LEVEL_PANEL_WIDGETS,
+        LEVEL_PANEL_HIERARCHY, LEVEL_PANEL_PLACE,     LEVEL_PANEL_ASSETS,  LEVEL_PANEL_CONSOLE,
         LEVEL_PANEL_TIMELINE,  LEVEL_PANEL_PROFILER};
 
     editor->widgets.dock = dock;
@@ -1100,9 +1100,9 @@ static void editor_build_status(level_editor *editor, tb_widget root)
     tb_widget_set_style(editor->hint.widget, "Secondary.Label");
     (void)tb_grid(bar, &(tb_grid_options){.row = 3, .sticky = TB_STICKY_EW});
     (void)tb_grid(editor->status.widget, &(tb_grid_options){.sticky = TB_STICKY_W});
-    (void)tb_grid(editor->hint.widget, &(tb_grid_options){.column = 1,
-                                                          .sticky = TB_STICKY_E,
-                                                          .padx = {EDITOR_PAD, EDITOR_PAD}});
+    (void)tb_grid(
+        editor->hint.widget,
+        &(tb_grid_options){.column = 1, .sticky = TB_STICKY_E, .padx = {EDITOR_PAD, EDITOR_PAD}});
     (void)tb_grid(editor->counts.widget, &(tb_grid_options){.column = 2, .sticky = TB_STICKY_E});
     (void)tb_grid_column_configure(bar, 0, &(tb_grid_track){.weight = 1.0f});
 }

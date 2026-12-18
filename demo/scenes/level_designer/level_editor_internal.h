@@ -104,7 +104,7 @@ struct level_editor
     /* The mouse in the scene. */
     bool orbiting;
     bool panning;
-    bool moving;           /* the primary actor follows the mouse on the ground */
+    bool moving; /* the primary actor follows the mouse on the ground */
     bool sculpting;
     editor_handle dragged; /* the handle the mouse holds */
     editor_handle hot;     /* the handle under the mouse */
@@ -174,7 +174,7 @@ struct level_editor
     tb_var console_show[LEVEL_LOG_COMMAND];
     tb_var console_search;
     tb_var console_command;
-    uint64_t console_shown; /* the log's revision the table shows */
+    uint64_t console_shown;              /* the log's revision the table shows */
     char completing[LEVEL_CONSOLE_LINE]; /* what was typed before Tab */
     bool completed;
 

@@ -146,8 +146,8 @@ TB_TEST(level_console, a_command_is_run_remembered_and_completed)
     /* One unknown is an error in the log; an empty one is nothing. */
     TB_TEST_EXPECT(!level_console_run(&console, commands, 3, "fly away", 2.0, &seen));
     TB_TEST_EXPECT_UINT(console.lines[console.line_count - 1u].severity, ==, LEVEL_LOG_ERROR);
-    TB_TEST_EXPECT(level_console_shows(&console, console.line_count - 1u, LEVEL_LOG_ALL,
-                                       TB_TEXT("\"fly\"")));
+    TB_TEST_EXPECT(
+        level_console_shows(&console, console.line_count - 1u, LEVEL_LOG_ALL, TB_TEXT("\"fly\"")));
     const size_t lines = console.line_count;
     TB_TEST_EXPECT(!level_console_run(&console, commands, 3, "   ", 2.0, &seen));
     TB_TEST_EXPECT_UINT(console.line_count, ==, lines);
@@ -449,9 +449,9 @@ TB_TEST(level_timeline, a_key_is_found_under_the_mouse_among_thousands)
     TB_TEST_EXPECT(level_timeline_row_at(&timeline, rect, rect.y + 2.0f) == SIZE_MAX);
     /* Scrolled down a row, the same place is the next row. */
     timeline.scroll = timeline.row;
-    TB_TEST_EXPECT_UINT(level_timeline_row_at(
-                            &timeline, rect, rect.y + timeline.ruler + timeline.row * 0.5f),
-                        ==, 1);
+    TB_TEST_EXPECT_UINT(
+        level_timeline_row_at(&timeline, rect, rect.y + timeline.ruler + timeline.row * 0.5f), ==,
+        1);
     /* Folded shut again; and more open than it keeps shuts the first. */
     level_timeline_set_open(&timeline, actors[2], false);
     TB_TEST_EXPECT(!level_timeline_is_open(&timeline, actors[2]));

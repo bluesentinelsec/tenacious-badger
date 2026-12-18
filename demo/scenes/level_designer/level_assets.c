@@ -22,14 +22,14 @@ static const struct
     const char *name;
     tb_vec4 color;
 } level_basic[LEVEL_BASIC_MATERIALS] = {
-    {"Chalk", {0.93f, 0.93f, 0.90f, 1.0f}},   {"Slate", {0.36f, 0.40f, 0.46f, 1.0f}},
-    {"Coal", {0.13f, 0.13f, 0.15f, 1.0f}},    {"Brick", {0.70f, 0.28f, 0.20f, 1.0f}},
-    {"Rust", {0.72f, 0.38f, 0.16f, 1.0f}},    {"Sand", {0.86f, 0.76f, 0.54f, 1.0f}},
-    {"Gold", {0.98f, 0.76f, 0.16f, 1.0f}},    {"Moss", {0.40f, 0.56f, 0.24f, 1.0f}},
-    {"Leaf", {0.22f, 0.70f, 0.36f, 1.0f}},    {"Teal", {0.12f, 0.62f, 0.62f, 1.0f}},
-    {"Sky", {0.36f, 0.68f, 0.96f, 1.0f}},     {"Cobalt", {0.16f, 0.36f, 0.86f, 1.0f}},
-    {"Violet", {0.52f, 0.36f, 0.86f, 1.0f}},  {"Orchid", {0.80f, 0.40f, 0.76f, 1.0f}},
-    {"Cherry", {0.86f, 0.16f, 0.30f, 1.0f}},  {"Timber", {0.62f, 0.44f, 0.27f, 1.0f}},
+    {"Chalk", {0.93f, 0.93f, 0.90f, 1.0f}},  {"Slate", {0.36f, 0.40f, 0.46f, 1.0f}},
+    {"Coal", {0.13f, 0.13f, 0.15f, 1.0f}},   {"Brick", {0.70f, 0.28f, 0.20f, 1.0f}},
+    {"Rust", {0.72f, 0.38f, 0.16f, 1.0f}},   {"Sand", {0.86f, 0.76f, 0.54f, 1.0f}},
+    {"Gold", {0.98f, 0.76f, 0.16f, 1.0f}},   {"Moss", {0.40f, 0.56f, 0.24f, 1.0f}},
+    {"Leaf", {0.22f, 0.70f, 0.36f, 1.0f}},   {"Teal", {0.12f, 0.62f, 0.62f, 1.0f}},
+    {"Sky", {0.36f, 0.68f, 0.96f, 1.0f}},    {"Cobalt", {0.16f, 0.36f, 0.86f, 1.0f}},
+    {"Violet", {0.52f, 0.36f, 0.86f, 1.0f}}, {"Orchid", {0.80f, 0.40f, 0.76f, 1.0f}},
+    {"Cherry", {0.86f, 0.16f, 0.30f, 1.0f}}, {"Timber", {0.62f, 0.44f, 0.27f, 1.0f}},
 };
 
 const char *level_folder_name(size_t folder)
@@ -108,8 +108,9 @@ void level_assets_init(level_assets *assets, size_t generated)
         level_asset *const asset = &assets->assets[at];
         asset->type = LEVEL_ASSET_MATERIAL;
         asset->folder = LEVEL_FOLDER_GENERATED;
-        asset->color = level_hue((float)index * LEVEL_HUE_STEP, 0.45f + 0.5f * (float)(index % 3u) / 2.0f,
-                                 0.55f + 0.4f * (float)(index % 5u) / 4.0f);
+        asset->color =
+            level_hue((float)index * LEVEL_HUE_STEP, 0.45f + 0.5f * (float)(index % 3u) / 2.0f,
+                      0.55f + 0.4f * (float)(index % 5u) / 4.0f);
         (void)tb_fmt_buffer(asset->name, sizeof(asset->name), "Tint %04u", (unsigned)index + 1u);
         at++;
     }
@@ -207,7 +208,8 @@ size_t level_assets_load_next(level_assets *assets, uint8_t *pixels)
         return SIZE_MAX;
     }
     const size_t index = assets->wanted[0];
-    memmove(assets->wanted, assets->wanted + 1, (assets->wanted_count - 1u) * sizeof(*assets->wanted));
+    memmove(assets->wanted, assets->wanted + 1,
+            (assets->wanted_count - 1u) * sizeof(*assets->wanted));
     assets->wanted_count--;
     level_asset_draw(&assets->assets[index], pixels);
     assets->assets[index].thumbnail = LEVEL_THUMBNAIL_READY;
@@ -239,14 +241,12 @@ static float level_shape_distance(const level_asset *asset, float x, float y)
     }
     switch (asset->kind)
     {
-    case LEVEL_PLAYER:
-    {
+    case LEVEL_PLAYER: {
         /* A capsule: every point within a radius of an upright line. */
         const float along = y < -0.42f ? -0.42f : (y > 0.42f ? 0.42f : y);
         return hypotf(x, y - along) - 0.36f;
     }
-    case LEVEL_ENEMY:
-    {
+    case LEVEL_ENEMY: {
         /* A cone, seen from its side: narrow at the top. */
         const float width = 0.62f * (y + 0.8f) / 1.5f;
         const float side = (fabsf(x) - width) * 0.92f;
@@ -255,8 +255,7 @@ static float level_shape_distance(const level_asset *asset, float x, float y)
     }
     case LEVEL_PICKUP:
         return hypotf(x, y) - 0.56f;
-    case LEVEL_FINISH:
-    {
+    case LEVEL_FINISH: {
         /* A ring, seen from a little above. */
         const float round = hypotf(x, y * 1.9f);
         const float outer = round - 0.82f;

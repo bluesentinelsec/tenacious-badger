@@ -114,17 +114,17 @@ static const char *tb_gui_canvas_unsaved(tb_widget widget, const void *data)
     return canvas->draw != NULL ? "a draw callback" : NULL;
 }
 
-static const tb_widget_class tb_gui_canvas_kind = {.name = "canvas",
-                                                   .data_size = sizeof(tb_gui_canvas),
-                                                   .properties = tb_gui_canvas_properties,
-                                                   .property_count =
-                                                       TB_GUI_COUNT_OF(tb_gui_canvas_properties),
-                                                   .flags = TB_WIDGET_CLASS_FOCUS_ON_CLICK,
-                                                   .mouse_filter = TB_GUI_MOUSE_STOP,
-                                                   .measure = tb_gui_canvas_measure,
-                                                   .draw = tb_gui_canvas_draw,
-                                                   .style = &tb_gui_canvas_style,
-                                                   .unsaved = tb_gui_canvas_unsaved};
+static const tb_widget_class tb_gui_canvas_kind = {
+    .name = "canvas",
+    .data_size = sizeof(tb_gui_canvas),
+    .properties = tb_gui_canvas_properties,
+    .property_count = TB_GUI_COUNT_OF(tb_gui_canvas_properties),
+    .flags = TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_NOT_TYPED,
+    .mouse_filter = TB_GUI_MOUSE_STOP,
+    .measure = tb_gui_canvas_measure,
+    .draw = tb_gui_canvas_draw,
+    .style = &tb_gui_canvas_style,
+    .unsaved = tb_gui_canvas_unsaved};
 
 static tb_gui_canvas *tb_gui_canvas_of(tb_widget widget)
 {

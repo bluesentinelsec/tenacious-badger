@@ -47,8 +47,7 @@ static tb_text console_cell(void *user, size_t row, size_t column, char *buffer,
     }
     if (column == CONSOLE_COLUMN_SEVERITY)
     {
-        return tb_text_from_cstr(
-            level_severity_name((level_severity)console->lines[row].severity));
+        return tb_text_from_cstr(level_severity_name((level_severity)console->lines[row].severity));
     }
     return level_console_text(console, row);
 }
@@ -207,8 +206,8 @@ static void console_run_select(void *user, const tb_text *words, size_t count)
     for (size_t index = 0; count > 1 && index < world->actor_count; index++)
     {
         const tb_text name = tb_text_from_cstr(world->actors[index].name);
-        const size_t length = (size_t)(words[count - 1u].bytes + words[count - 1u].length -
-                                       words[1].bytes);
+        const size_t length =
+            (size_t)(words[count - 1u].bytes + words[count - 1u].length - words[1].bytes);
         if (tb_text_equal(name, tb_text_make(words[1].bytes, length)))
         {
             editor_select_only(editor, world->actors[index].id);
@@ -455,25 +454,25 @@ tb_widget editor_build_console(level_editor *editor, tb_widget parent)
 {
     const tb_widget page = tb_frame(parent, &(tb_frame_desc){0});
     const tb_widget bar = tb_frame(page, &(tb_frame_desc){0});
-    const tb_widget search = tb_entry(
-        bar,
-        &(tb_entry_desc){.variable = editor->console_search, .placeholder = "Search the log", .width = 14});
-    const tb_widget copy =
-        tb_button(bar, &(tb_button_desc){.text = "Copy", .command = console_on_copy, .user = editor});
+    const tb_widget search = tb_entry(bar, &(tb_entry_desc){.variable = editor->console_search,
+                                                            .placeholder = "Search the log",
+                                                            .width = 14});
+    const tb_widget copy = tb_button(
+        bar, &(tb_button_desc){.text = "Copy", .command = console_on_copy, .user = editor});
     const tb_widget clear = tb_button(
         bar, &(tb_button_desc){.text = "Clear", .command = console_on_clear, .user = editor});
-    const tb_widget table =
-        tb_table(page, &(tb_table_desc){.source = {.user = editor,
-                                                   .row_count = console_count,
-                                                   .cell_text = console_cell,
-                                                   .cell_color = console_color},
-                                        .selectmode = TB_LISTBOX_EXTENDED,
-                                        .height = 3,
-                                        .width = 320.0f,
-                                        .no_headings = true});
+    const tb_widget table = tb_table(page, &(tb_table_desc){.source = {.user = editor,
+                                                                       .row_count = console_count,
+                                                                       .cell_text = console_cell,
+                                                                       .cell_color = console_color},
+                                                            .selectmode = TB_LISTBOX_EXTENDED,
+                                                            .height = 3,
+                                                            .width = 320.0f,
+                                                            .no_headings = true});
     const tb_widget entry = tb_entry(
         page, &(tb_entry_desc){.variable = editor->console_command,
-                               .placeholder = "Type a command: help lists them. Tab completes, Up recalls.",
+                               .placeholder =
+                                   "Type a command: help lists them. Tab completes, Up recalls.",
                                .max_length = LEVEL_CONSOLE_LINE - 1,
                                .width = 20});
 
@@ -481,7 +480,8 @@ tb_widget editor_build_console(level_editor *editor, tb_widget parent)
     editor->widgets.console_entry = entry;
     editor->widgets.console_search = search;
     (void)tb_table_add_column(
-        table, &(tb_table_column_desc){.heading = "Time", .width = CONSOLE_TIME_WIDTH, .no_sort = true});
+        table,
+        &(tb_table_column_desc){.heading = "Time", .width = CONSOLE_TIME_WIDTH, .no_sort = true});
     (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Severity",
                                                              .width = CONSOLE_SEVERITY_WIDTH,
                                                              .no_sort = true});
@@ -495,8 +495,8 @@ tb_widget editor_build_console(level_editor *editor, tb_widget parent)
             bar, &(tb_checkbutton_desc){.text = level_severity_name((level_severity)severity),
                                         .variable = editor->console_show[severity]});
         editor->widgets.console_filters[severity] = check;
-        (void)tb_grid(check, &(tb_grid_options){.column = (int32_t)severity,
-                                                .padx = {0.0f, EDITOR_PAD}});
+        (void)tb_grid(check,
+                      &(tb_grid_options){.column = (int32_t)severity, .padx = {0.0f, EDITOR_PAD}});
         (void)tb_var_trace(editor->console_show[severity], console_on_filter, editor);
     }
     tb_widget_set_style(copy, "Tool.Button");

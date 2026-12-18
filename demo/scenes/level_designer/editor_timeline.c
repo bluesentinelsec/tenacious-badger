@@ -123,12 +123,11 @@ bool editor_delete_key(level_editor *editor)
  * Painting the timeline.
  * ------------------------------------------------------------------------- */
 
-static void timeline_text(tb_gui_paint *paint, const char *text, tb_canvas_rect rect,
-                          tb_vec4 color)
+static void timeline_text(tb_gui_paint *paint, const char *text, tb_canvas_rect rect, tb_vec4 color)
 {
-    tb_gui_paint_text(paint,
-                      &(tb_gui_text_block){.text = tb_text_from_cstr(text), .anchor = TB_GUI_ANCHOR_W},
-                      rect, color);
+    tb_gui_paint_text(
+        paint, &(tb_gui_text_block){.text = tb_text_from_cstr(text), .anchor = TB_GUI_ANCHOR_W},
+        rect, color);
 }
 
 /* The ruler: a label every step, and four marks between two labels. */
@@ -508,8 +507,7 @@ static void timeline_on_play(const tb_gui_event *event, void *user)
 static void timeline_on_key(const tb_gui_event *event, void *user)
 {
     level_editor *const editor = user;
-    const level_actor *const actor =
-        level_find_actor(&editor->world, level_editor_primary(editor));
+    const level_actor *const actor = level_find_actor(&editor->world, level_editor_primary(editor));
 
     (void)event;
     if (actor == NULL || editor->world.playing)
@@ -577,8 +575,8 @@ tb_widget editor_build_timeline(level_editor *editor, tb_widget parent)
                                                                   .user = editor});
         tb_widget_set_style(button, index == 1 ? "Accent.Button" : "Tool.Button");
         (void)tb_tooltip(button, &(tb_tooltip_desc){.text = buttons[index].tip});
-        (void)tb_grid(button, &(tb_grid_options){.column = (int32_t)index,
-                                                 .padx = {0.0f, EDITOR_GAP}});
+        (void)tb_grid(button,
+                      &(tb_grid_options){.column = (int32_t)index, .padx = {0.0f, EDITOR_GAP}});
         if (index == 1)
         {
             editor->widgets.timeline_play = button;
@@ -682,7 +680,8 @@ static void profiler_paint(tb_widget widget, tb_gui_paint *paint, void *user)
     profiler_line(editor, paint, editor->update_ms, gui, PROFILER_GUI_SCALE, green);
     profiler_line(editor, paint, editor->paint_ms, gui, PROFILER_GUI_SCALE, dim);
     timeline_text(paint, "Frame, to 33 ms",
-                  (tb_canvas_rect){frame.x + 8.0f, frame.y + 2.0f, frame.width - 16.0f, 18.0f}, dim);
+                  (tb_canvas_rect){frame.x + 8.0f, frame.y + 2.0f, frame.width - 16.0f, 18.0f},
+                  dim);
     timeline_text(paint, "GUI update and paint, to 4 ms; the line is the 2 ms budget",
                   (tb_canvas_rect){gui.x + 8.0f, gui.y + 2.0f, gui.width - 16.0f, 18.0f}, dim);
 }
