@@ -547,6 +547,7 @@ static const tb_gui_property tb_gui_scale_properties[] = {
 
 static const tb_widget_class tb_gui_scale_kind = {
     .name = "scale",
+    .role = TB_GUI_ROLE_SLIDER,
     .data_size = sizeof(tb_gui_scale),
     .properties = tb_gui_scale_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_scale_properties),
@@ -827,6 +828,7 @@ static const tb_gui_property tb_gui_progress_properties[] = {
 
 static const tb_widget_class tb_gui_progress_kind = {
     .name = "progressbar",
+    .role = TB_GUI_ROLE_PROGRESS,
     .data_size = sizeof(tb_gui_progress),
     .properties = tb_gui_progress_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_progress_properties),

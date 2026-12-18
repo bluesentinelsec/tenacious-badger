@@ -604,6 +604,7 @@ static const char *tb_gui_menu_unsaved(tb_widget widget, const void *data)
 }
 
 static const tb_widget_class tb_gui_menu_kind = {.name = "menu",
+                                                 .role = TB_GUI_ROLE_MENU,
                                                  .data_size = sizeof(tb_gui_menu),
                                                  .mouse_filter = TB_GUI_MOUSE_STOP,
                                                  .init = tb_gui_menu_init,
@@ -988,6 +989,7 @@ static const tb_gui_property tb_gui_menubar_properties[] = {
 };
 
 static const tb_widget_class tb_gui_menubar_kind = {.name = "menubar",
+                                                    .role = TB_GUI_ROLE_MENU_BAR,
                                                     .data_size = sizeof(tb_gui_menubar),
                                                     .properties = tb_gui_menubar_properties,
                                                     .property_count = 1,

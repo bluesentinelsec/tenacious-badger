@@ -655,6 +655,9 @@ tb_widget editor_build_viewport(level_editor *editor, tb_widget parent)
 
     editor->widgets.surface = surface;
     editor->widgets.gizmo = gizmo;
+    /* What draws itself says what it is. */
+    (void)tb_widget_set_accessible_name(surface, "Scene");
+    (void)tb_widget_set_accessible_name(gizmo, "View gizmo");
     (void)tb_tooltip(gizmo, &(tb_tooltip_desc){.text = "Click an axis to look along it"});
     (void)tb_grid(gizmo, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_N | TB_STICKY_E});
     (void)tb_grid_column_configure(overlay, 0, &(tb_grid_track){.weight = 1.0f});

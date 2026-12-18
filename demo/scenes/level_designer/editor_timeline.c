@@ -569,6 +569,7 @@ tb_widget editor_build_timeline(level_editor *editor, tb_widget parent)
                   .width = 240.0f, .height = 72.0f, .draw = timeline_paint, .user = editor});
 
     editor->widgets.timeline = canvas;
+    (void)tb_widget_set_accessible_name(canvas, "Timeline");
     editor->widgets.timeline_time = time;
     editor->time_label.widget = time;
     for (size_t index = 0; index < EDITOR_COUNT_OF(buttons); index++)
@@ -698,6 +699,7 @@ tb_widget editor_build_profiler(level_editor *editor, tb_widget parent)
                   .width = 240.0f, .height = 72.0f, .draw = profiler_paint, .user = editor});
 
     editor->widgets.profiler = canvas;
+    (void)tb_widget_set_accessible_name(canvas, "Frame times");
     editor->profiler_label.widget = label;
     tb_widget_set_style(label, "Secondary.Label");
     (void)tb_grid(label, &(tb_grid_options){.sticky = TB_STICKY_W,
