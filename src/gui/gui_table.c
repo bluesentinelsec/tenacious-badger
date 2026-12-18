@@ -793,6 +793,11 @@ size_t tb_table_selection(tb_widget table, size_t *rows, size_t capacity)
 static void tb_gui_table_append(char **text, size_t *length, size_t *capacity, const char *bytes,
                                 size_t count)
 {
+    /* An empty cell adds nothing, and there may be no text yet to add to. */
+    if (count == 0)
+    {
+        return;
+    }
     if (*length + count > *capacity)
     {
         *capacity = (*length + count) * 2;
