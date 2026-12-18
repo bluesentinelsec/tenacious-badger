@@ -2315,7 +2315,8 @@ static const char *tb_gui_dock_unsaved(tb_widget widget, const void *data)
     return NULL;
 }
 
-static const tb_widget_class tb_gui_dock_kind = {.name = "dock", .role = TB_GUI_ROLE_DOCK,
+static const tb_widget_class tb_gui_dock_kind = {.name = "dock",
+                                                 .role = TB_GUI_ROLE_DOCK,
                                                  .data_size = sizeof(tb_gui_dock),
                                                  .properties = tb_gui_dock_properties,
                                                  .property_count =

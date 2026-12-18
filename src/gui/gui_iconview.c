@@ -828,7 +828,8 @@ static const char *tb_gui_iconview_unsaved(tb_widget widget, const void *data)
 }
 
 static const tb_widget_class tb_gui_iconview_kind = {
-    .name = "iconview", .role = TB_GUI_ROLE_GRID,
+    .name = "iconview",
+    .role = TB_GUI_ROLE_GRID,
     .data_size = sizeof(tb_gui_iconview),
     .properties = tb_gui_iconview_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_iconview_properties),
