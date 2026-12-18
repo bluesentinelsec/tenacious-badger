@@ -63,9 +63,8 @@ const rpg_item_type *rpg_item(int32_t type)
 
 const char *rpg_kind_name(rpg_item_kind kind)
 {
-    static const char *const names[RPG_KIND_COUNT] = {"Weapon", "Shield", "Helm",
-                                                      "Armor",  "Boots",  "Ring",
-                                                      "Potion", "Food",   "Material"};
+    static const char *const names[RPG_KIND_COUNT] = {
+        "Weapon", "Shield", "Helm", "Armor", "Boots", "Ring", "Potion", "Food", "Material"};
 
     return kind < RPG_KIND_COUNT ? names[kind] : "";
 }
@@ -471,8 +470,7 @@ bool rpg_skill_available(const rpg_state *state, size_t skill)
         return false;
     }
     const rpg_skill *const wanted = &state->skills[skill];
-    const bool reached =
-        wanted->requires < 0 || state->skills[(size_t)wanted->requires].learned;
+    const bool reached = wanted->requires < 0 || state->skills[(size_t)wanted->requires].learned;
 
     return !wanted->learned && reached && state->skill_points >= wanted->cost;
 }
@@ -586,9 +584,9 @@ rpg_settings rpg_settings_default(void)
 
 void rpg_state_init(rpg_state *state)
 {
-    static const rpg_stack starting[] = {{0, 1},  {2, 1},  {4, 1},  {6, 1}, {8, 1},
+    static const rpg_stack starting[] = {{0, 1},  {2, 1},  {4, 1},   {6, 1},  {8, 1},
                                          {10, 5}, {12, 8}, {14, 12}, {15, 3}, {1, 1},
-                                         {9, 1},  {13, 2}, {16, 4}, {5, 1}};
+                                         {9, 1},  {13, 2}, {16, 4},  {5, 1}};
 
     *state = (rpg_state){.health = 64.0f,
                          .health_most = 100.0f,
@@ -621,38 +619,59 @@ void rpg_state_init(rpg_state *state)
                                    "The bell at Lowmarsh Crossing has gone quiet, and no boat "
                                    "will cross without it. The ferryman thinks herons took the "
                                    "clapper.",
-                                   "Search heron nests", 1, 3, true};
+                                   "Search heron nests",
+                                   1,
+                                   3,
+                                   true};
     state->quests[1] = (rpg_quest){"Red Lumps",
                                    "The smith at Sedgewick pays well for marsh iron, and better "
                                    "for word of where it lies.",
-                                   "Bring marsh iron to the smith", 3, 6, true};
+                                   "Bring marsh iron to the smith",
+                                   3,
+                                   6,
+                                   true};
     state->quests[2] = (rpg_quest){"A Light for the Warden",
                                    "The lantern on the long causeway is out. Whoever kept it has "
                                    "not been seen since the flood.",
-                                   "Find the lanternwarden", 0, 1, true};
+                                   "Find the lanternwarden",
+                                   0,
+                                   1,
+                                   true};
     state->quests[3] = (rpg_quest){"Eels for Winter",
                                    "Old Maren wants her smokehouse full before the frost.",
-                                   "Catch eels", 12, 12, false};
+                                   "Catch eels",
+                                   12,
+                                   12,
+                                   false};
     state->quests[4] = (rpg_quest){"The Reed Road",
                                    "A path through the high reeds that only the cutters know.",
-                                   "Walk the reed road", 0, 4, false};
-    state->skills[0] = (rpg_skill){"Marsh Legs", "Move through shallow water unslowed.", 1, -1,
-                                   0.0f, 0.0f, true};
-    state->skills[1] = (rpg_skill){"Reed Cutter", "Light blades strike a third faster.", 1, 0,
-                                   -1.0f, 1.0f, true};
-    state->skills[2] = (rpg_skill){"Heron's Patience", "Stand still to recover stamina twice as "
-                                                       "fast.", 1, 0, 1.0f, 1.0f, false};
-    state->skills[3] = (rpg_skill){"Twin Cut", "Lunge strikes twice.", 2, 1, -1.5f, 2.0f, false};
-    state->skills[4] = (rpg_skill){"Peat Smoke", "Leave a cloud that hides you for a moment.", 2,
-                                   1, -0.5f, 2.0f, false};
-    state->skills[5] = (rpg_skill){"Long Reach", "Spears strike from a pace further.", 2, 2, 0.5f,
-                                   2.0f, false};
-    state->skills[6] = (rpg_skill){"Still Water", "Ward reflects the first blow it stops.", 2, 2,
-                                   1.5f, 2.0f, false};
-    state->skills[7] = (rpg_skill){"Stormwader", "Rain no longer dampens you.", 3, 4, -1.0f, 3.0f,
+                                   "Walk the reed road",
+                                   0,
+                                   4,
                                    false};
-    state->skills[8] = (rpg_skill){"Lanternwarden", "Lantern Flare also mends those it lights.", 3,
-                                   6, 1.0f, 3.0f, false};
+    state->skills[0] =
+        (rpg_skill){"Marsh Legs", "Move through shallow water unslowed.", 1, -1, 0.0f, 0.0f, true};
+    state->skills[1] =
+        (rpg_skill){"Reed Cutter", "Light blades strike a third faster.", 1, 0, -1.0f, 1.0f, true};
+    state->skills[2] = (rpg_skill){"Heron's Patience",
+                                   "Stand still to recover stamina twice as "
+                                   "fast.",
+                                   1,
+                                   0,
+                                   1.0f,
+                                   1.0f,
+                                   false};
+    state->skills[3] = (rpg_skill){"Twin Cut", "Lunge strikes twice.", 2, 1, -1.5f, 2.0f, false};
+    state->skills[4] = (rpg_skill){
+        "Peat Smoke", "Leave a cloud that hides you for a moment.", 2, 1, -0.5f, 2.0f, false};
+    state->skills[5] =
+        (rpg_skill){"Long Reach", "Spears strike from a pace further.", 2, 2, 0.5f, 2.0f, false};
+    state->skills[6] = (rpg_skill){
+        "Still Water", "Ward reflects the first blow it stops.", 2, 2, 1.5f, 2.0f, false};
+    state->skills[7] =
+        (rpg_skill){"Stormwader", "Rain no longer dampens you.", 3, 4, -1.0f, 3.0f, false};
+    state->skills[8] = (rpg_skill){
+        "Lanternwarden", "Lantern Flare also mends those it lights.", 3, 6, 1.0f, 3.0f, false};
     rpg_save_write(state, 0);
     state->saves[0].minutes = 61.0f;
     state->saves[0].level = 3;

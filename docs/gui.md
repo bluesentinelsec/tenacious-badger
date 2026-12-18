@@ -761,6 +761,17 @@ No tooltip needs a mouse: the widget the keyboard or a gamepad moved the
 focus to shows its own once the focus has rested on it as long, below the
 widget. A key hides it, and the focus moving on starts the next widget's.
 
+**A tooltip is also a card.** Widgets gridded in the tooltip itself are
+shown in it, under its text when it has one, so an item's tooltip is a
+title, lines of numbers and a line about it. One tooltip serves many
+widgets, a grid of slots: its `command` is called just before it is shown,
+and again when the mouse or the focus moves to another widget it is the
+tooltip of, with that widget as the event's `target`, and fills the card
+for it. The tooltip then moves there at once, without waiting again. A
+command that leaves it with nothing to show, no text and no widget
+visible, keeps it hidden for that widget: an empty slot has no card.
+Neither a tooltip nor anything in it ever takes the mouse or the keys.
+
 ### Trees
 
 A `treeview` is Tk's `ttk.Treeview`: items in a hierarchy, each with its
@@ -1090,6 +1101,37 @@ picker shows, and it keeps a color's hue while the color is dragged
 through gray and black, where a hue cannot be told from its red, green
 and blue.
 
+### Radial indicators and toasts
+
+What a game's heads-up display is made of beyond bars and labels.
+
+`tb_gui_paint_arc(paint, center, radius, from, to, thickness, color)` is
+the primitive: an arc between two angles in turns, clockwise from the top
+as a clock's hand goes, drawn through the paint's view like every other
+shape.
+
+`tb_radial(parent, &(tb_radial_desc){.variable = left, .maximum = 8.0f,
+.drains = true})` is a ring filled as far as its value is to its maximum:
+a cooldown, a charge, a loading circle. It fills clockwise as its value
+rises; with `drains` it shows what is left, the part of the ring not yet
+swept, which shrinks toward the top. It shows a number variable, as a
+progress bar does, or its own `value`. It never takes the mouse, and what
+is gridded in it is placed inside the ring: an icon, the seconds left.
+Its style class is "Radial", with a `trough_color` and a `fill_color`.
+
+`tb_toasts(parent, &(tb_toasts_desc){.seconds = 3.5, .most = 4})` is a
+place for what a program says in passing, and `tb_toast(toasts, "Quest
+updated")` says it: the toast fades and slides in, stays its seconds,
+fades out and is destroyed, one under another in the order they came.
+With as many shown as the place holds, the oldest goes early to make room,
+and `tb_toast_dismiss()` sends one away now. A toast is a widget of the
+style class "Toast" holding a label, in which a program may grid more.
+Neither the place nor its toasts take the mouse, so the place is gridded
+over a game's view. This is the productivity layer's use of
+[animation](#animation): a toast is two animations of `opacity`, one after
+the other, and a callback that destroys it; a program that wants another
+kind of notice makes it from the same primitives.
+
 ### The inspector
 
 An `inspector` is the productivity layer over those kinds: rows of a label
@@ -1345,6 +1387,20 @@ nothing dropped; a source destroyed ends it without a word.
 `tb_gui_dragging()` says what is being dragged, for a target that shows
 where it would land.
 
+**A picture of what is dragged.** A drag's `picture` draws it in place of
+its text, `picture_size` units large: an item's icon, a card.
+
+**Without a mouse.** `tb_widget_carry(source, &desc)` picks the same thing
+up for the keyboard and a gamepad. What is carried is over the widget with
+the focus, and follows it as the directions move it, each widget told as
+under a mouse. Accept puts it down: the widget with the focus is sent
+`TB_GUI_EVENT_DROP`, then its ancestors, until one uses it. Back lets go
+of it. Either way the source is told how it ended. While something is
+carried, Accept and Back are the drag's and reach no widget, the mouse
+moves nothing, and the picture is drawn by the widget it is over.
+`tb_gui_drag::carried` tells a target which kind of drag it is. When to
+pick up is a widget's own to say: an inventory's slot does on Accept.
+
 ## Animation
 
 A game's menus slide and fade, its HUD's meters ease, and a button answers
@@ -1402,6 +1458,10 @@ the seconds `tb_gui_update()` is given, not by frames and not by a game's
 fixed tick, so one of 0.6 seconds is half way after 0.3 at 30, 60 or 144
 frames a second, and one long frame ends it at its end. Running
 animations allocate nothing.
+
+**A sequence** is animations that wait for one another (`after`). One that
+waits replaces nothing until its turn comes, so a fade in and a fade out
+of one widget are made together and run in order.
 
 **The productivity layer** is what menus are made of:
 
@@ -2160,6 +2220,9 @@ that Down from its last item comes to its first.
 `tb_widget_focus_default(container)` gives the focus to a screen's first
 widget: the first, in the order of the tree, marked `default_focus`, or
 else the first that takes the focus. A game calls it when it shows a menu.
+`tb_widget_focus()` gives it to one widget, and to one made visible a
+moment ago as well: the widgets are placed first when they need to be, so
+a conversation's choices are shown and focused in one command.
 A modal widget shown gives the focus to its widget marked so, when it has
 one; it traps the focus, as every input, inside it, so the arrows and Tab
 go around its own widgets only.
@@ -2304,13 +2367,21 @@ thread that renders. GUIs are independent of one another.
   which has no image decoder at run time yet.
 - Files watched by the system's own notices of change, rather than read
   every interval.
+- The tab actions given to a screen's notebook wherever the focus is on
+  the screen, not only inside the notebook (#651); a scene of the studio's
+  kit given the loop's input player, so that its GUI follows the `ui`
+  actions as a player rebinds them (#652).
+- A game's screens declared in layout files where they use kinds and
+  callbacks of the game's own, a stack split by a number asked for, and a
+  message dialog's buttons styled apart from an application's others
+  (#653).
 - A dock's floating group detached into a window of the operating system
   (#632); a dock's panels declared in a layout file, tabs that do not fit
   their strip scrolled, and panels rearranged by the keys alone (#633).
 
 ## Examples
 
-Two programs show the GUI at work, one of each of its uses:
+These programs show the GUI at work, one of each of its uses:
 
 - **A program's screens, from layout files.** [The studio's](demo.md)
   home, pause, and options screens are JSON files, read through a VFS and
@@ -2328,6 +2399,13 @@ Two programs show the GUI at work, one of each of its uses:
   scene is drawn in, and an inspector, arranged by dragging their tabs and
   kept between runs; actors dragged from the palette into the scene; and
   every kind of widget in a gallery, in each look and appearance.
+- **A game's interface.** The studio's
+  [`rpg_ui`](demo.md#the-rpg-interface) demo is a small RPG's: menus,
+  settings and saves, a heads-up display over the game, an inventory with
+  drag and drop, a skill tree, a journal and a conversation, on a design
+  of 1920 by 1080 fitted to any frame, by mouse, keyboard or gamepad. Its
+  game is kept apart from its screens, which are built in any GUI, so its
+  tests drive them without a window.
 - **A tool, from code.** The studio's [`gui_fonts`](demo.md#the-gui-demo)
   demo is a font browser written in C as a Tkinter tool is written: a
   paned window of a tree view and a pane of an entry, a canvas widget, and

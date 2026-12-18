@@ -81,10 +81,10 @@ typedef struct rpg_item_type
     rpg_rarity rarity;
     int32_t attack;
     int32_t defense;
-    int32_t heals;  /* health a potion or food gives back */
-    int32_t value;  /* in coins */
-    float weight;   /* in stones */
-    bool stacks;    /* several in one slot */
+    int32_t heals;    /* health a potion or food gives back */
+    int32_t value;    /* in coins */
+    float weight;     /* in stones */
+    bool stacks;      /* several in one slot */
     const char *text; /* a line about it */
 } rpg_item_type;
 
@@ -118,12 +118,12 @@ typedef enum rpg_sort
 /* What moving a stack did. */
 typedef enum rpg_move
 {
-    RPG_MOVE_NOTHING,  /* the same slot, an empty one, or out of range */
-    RPG_MOVE_MOVED,    /* into an empty slot */
-    RPG_MOVE_SWAPPED,  /* with what the slot held */
-    RPG_MOVE_STACKED,  /* onto items of its type, all of it */
-    RPG_MOVE_PARTLY,   /* onto items of its type, as many as fit; the rest stayed */
-    RPG_MOVE_REFUSED   /* gear that does not fit where it was put */
+    RPG_MOVE_NOTHING, /* the same slot, an empty one, or out of range */
+    RPG_MOVE_MOVED,   /* into an empty slot */
+    RPG_MOVE_SWAPPED, /* with what the slot held */
+    RPG_MOVE_STACKED, /* onto items of its type, all of it */
+    RPG_MOVE_PARTLY,  /* onto items of its type, as many as fit; the rest stayed */
+    RPG_MOVE_REFUSED  /* gear that does not fit where it was put */
 } rpg_move;
 
 typedef struct rpg_ability
@@ -156,9 +156,10 @@ typedef struct rpg_skill
 {
     const char *name;
     const char *text;
-    int32_t cost;     /* skill points */
-    int32_t requires; /* a skill that must be learned first; -1 for none */
-    float x;          /* where it is in the tree, in its own units */
+    int32_t cost; /* skill points */
+    int32_t
+        requires; /* a skill that must be learned first; -1 for none */
+    float x;      /* where it is in the tree, in its own units */
     float y;
     bool learned;
 } rpg_skill;
@@ -172,9 +173,9 @@ typedef struct rpg_settings
     bool subtitles;
     bool fullscreen;
     bool vsync;
-    int32_t quality;    /* 0 low, 1 medium, 2 high */
-    float brightness;   /* 0 to 1 */
-    float sensitivity;  /* 0.1 to 2 */
+    int32_t quality;   /* 0 low, 1 medium, 2 high */
+    float brightness;  /* 0 to 1 */
+    float sensitivity; /* 0.1 to 2 */
     bool invert_look;
     bool vibration;
 } rpg_settings;
@@ -215,7 +216,7 @@ typedef struct rpg_state
     /* Where the hero is on the map, walking a loop, for the minimap. */
     float map_x;
     float map_y;
-    float heading; /* in turns */
+    float heading;  /* in turns */
     double seconds; /* since the game began */
     /* Counted up by every change to the bag or to what is worn, so that
      * whoever shows them knows when to look again. */

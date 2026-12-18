@@ -96,8 +96,9 @@ static void rpg_draw_kind(tb_gui_paint *paint, tb_canvas_rect rect, rpg_item_kin
     case RPG_KIND_POTION:
         tb_gui_paint_circle(paint, rpg_at(rect, 0.5f, 0.64f), reach * 0.52f, color);
         tb_gui_paint_fill(paint,
-                          (tb_canvas_rect){rect.x + rect.width * 0.40f, rect.y + rect.height * 0.14f,
-                                           rect.width * 0.20f, rect.height * 0.30f},
+                          (tb_canvas_rect){rect.x + rect.width * 0.40f,
+                                           rect.y + rect.height * 0.14f, rect.width * 0.20f,
+                                           rect.height * 0.30f},
                           2.0f, color);
         break;
     case RPG_KIND_FOOD:
@@ -267,10 +268,9 @@ typedef struct rpg_tile_data
     bool fits; /* and would be taken */
 } rpg_tile_data;
 
-static const tb_widget_style_desc rpg_tile_style = {.name = "Tile",
-                                                    .states = TB_WIDGET_HOVERED | TB_WIDGET_PRESSED |
-                                                              TB_WIDGET_FOCUS_VISIBLE |
-                                                              TB_WIDGET_DISABLED};
+static const tb_widget_style_desc rpg_tile_style = {
+    .name = "Tile",
+    .states = TB_WIDGET_HOVERED | TB_WIDGET_PRESSED | TB_WIDGET_FOCUS_VISIBLE | TB_WIDGET_DISABLED};
 
 static const tb_widget_class *rpg_tile_class(void);
 
@@ -372,13 +372,13 @@ static void rpg_tile_number(tb_gui_paint *paint, tb_canvas_rect rect, int32_t nu
                                   rect.height - 6.0f};
 
     (void)tb_fmt_buffer(text, sizeof(text), "%d", (int)number);
-    tb_gui_paint_text(paint,
-                      &(tb_gui_text_block){.text = tb_text_from_cstr(text),
-                                           .font = {.role = TB_FONT_ROLE_UI,
-                                                    .weight = TB_FONT_WEIGHT_MEDIUM,
-                                                    .size = 11.0f},
-                                           .anchor = anchor},
-                      inner, color);
+    tb_gui_paint_text(
+        paint,
+        &(tb_gui_text_block){
+            .text = tb_text_from_cstr(text),
+            .font = {.role = TB_FONT_ROLE_UI, .weight = TB_FONT_WEIGHT_MEDIUM, .size = 11.0f},
+            .anchor = anchor},
+        inner, color);
 }
 
 static void rpg_tile_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -430,8 +430,7 @@ static void rpg_tile_draw(tb_widget widget, const void *data, tb_gui_paint *pain
         break;
     case RPG_TILE_ABILITY: {
         const rpg_ability *const ability = &ui->state->abilities[tile->index];
-        const bool ready =
-            ability->remaining <= 0.0f && ui->state->stamina >= ability->stamina;
+        const bool ready = ability->remaining <= 0.0f && ui->state->stamina >= ability->stamina;
         rpg_draw_ability(paint, icon, (size_t)tile->index, ready ? 1.0f : 0.3f);
         rpg_tile_number(paint, rect, tile->index + 1, TB_GUI_ANCHOR_NW, dim);
         break;
@@ -480,11 +479,12 @@ static void rpg_drag_picture(tb_gui_paint *paint, tb_canvas_rect rect, const tb_
     memcpy(&from, drag->data, sizeof(from));
     const rpg_stack held = from.worn ? ui->state->worn[from.index] : ui->state->bag[from.index];
     tb_gui_paint_fill(paint, rect, 10.0f, (tb_vec4){0.10f, 0.12f, 0.15f, 0.92f});
-    tb_gui_paint_outline(paint, rect, 10.0f, 2.0f, tb_gui_theme(ui->gui)->colors[TB_UI_COLOR_ACCENT]);
-    rpg_draw_item(paint,
-                  (tb_canvas_rect){rect.x + 9.0f, rect.y + 9.0f, rect.width - 18.0f,
-                                   rect.height - 18.0f},
-                  held.type, 1.0f);
+    tb_gui_paint_outline(paint, rect, 10.0f, 2.0f,
+                         tb_gui_theme(ui->gui)->colors[TB_UI_COLOR_ACCENT]);
+    rpg_draw_item(
+        paint,
+        (tb_canvas_rect){rect.x + 9.0f, rect.y + 9.0f, rect.width - 18.0f, rect.height - 18.0f},
+        held.type, 1.0f);
 }
 
 /* What a drag of a tile's item carries. */
@@ -607,7 +607,7 @@ static bool rpg_tile_drop(tb_widget widget, rpg_tile_data *tile, const tb_gui_ev
     }
     if (item != NULL && tile->role == RPG_TILE_WORN)
     {
-        (void)tb_fmt_buffer(text, sizeof(text), "%s is no %s.", item->name,
+        (void)tb_fmt_buffer(text, sizeof(text), "The %s does not go in the %s slot.", item->name,
                             rpg_equip_name((rpg_equip_slot)tile->index));
     }
     else
@@ -785,8 +785,8 @@ static void rpg_on_tip(const tb_gui_event *event, void *user)
     text[0] = '\0';
     if (item->attack > 0)
     {
-        length += tb_fmt_buffer(text + length, sizeof(text) - length, "Attack +%d\n",
-                                (int)item->attack);
+        length +=
+            tb_fmt_buffer(text + length, sizeof(text) - length, "Attack +%d\n", (int)item->attack);
     }
     if (item->defense > 0)
     {
@@ -909,7 +909,8 @@ static bool rpg_tile_menu(rpg_ui *ui, tb_widget widget, tb_vec2 position)
     }
     const bool gear = rpg_equip_slot_of(item->kind) != RPG_EQUIP_COUNT;
     ui->asked = rpg_tile_place(tile);
-    (void)tb_menu_set_item_enabled(menu, RPG_MENU_USE, tile->role == RPG_TILE_BAG && item->heals > 0);
+    (void)tb_menu_set_item_enabled(menu, RPG_MENU_USE,
+                                   tile->role == RPG_TILE_BAG && item->heals > 0);
     (void)tb_menu_set_item_enabled(menu, RPG_MENU_WEAR, gear);
     (void)tb_menu_set_item_enabled(menu, RPG_MENU_DROP, tile->role == RPG_TILE_BAG);
     return tb_menu_popup(menu, position);
@@ -994,14 +995,14 @@ void rpg_ui_build_inventory(rpg_ui *ui)
                                                 .user = ui});
     const tb_widget bag = tb_frame(side, NULL);
     const tb_widget sort_label = rpg_text(side, "Sort by", "Secondary.Label");
-    const tb_widget sort = tb_segmented(side, &(tb_segmented_desc){.values =
-                                                                       "Kind\nName\nValue\nRarity",
-                                                                   .command = rpg_on_sort,
-                                                                   .user = ui});
+    const tb_widget sort = tb_segmented(
+        side, &(tb_segmented_desc){
+                  .values = "Kind\nName\nValue\nRarity", .command = rpg_on_sort, .user = ui});
     const tb_widget tidy = rpg_button(ui, side, "Tidy", rpg_on_tidy);
     const tb_widget hint =
-        rpg_text(panel, "Drag an item, or pick it up with Enter and put it down with Enter.  "
-                        "Right-click, or X on a gamepad, for its menu.",
+        rpg_text(panel,
+                 "Drag an item, or pick it up with Enter and put it down with Enter.  "
+                 "Right-click, or X on a gamepad, for its menu.",
                  "Caption.Label");
     const tb_widget close = rpg_button(ui, panel, "Close", rpg_on_bag_close);
     const tb_widget menu = tb_menu(panel);
@@ -1011,9 +1012,9 @@ void rpg_ui_build_inventory(rpg_ui *ui)
     (void)tb_grid_row_configure(screen, 0, &(tb_grid_track){.weight = 1.0f});
     (void)tb_grid_column_configure(screen, 0, &(tb_grid_track){.weight = 1.0f});
     (void)tb_grid(panel, NULL);
-    (void)tb_grid(title, &(tb_grid_options){.column_span = 2,
-                                            .sticky = TB_STICKY_W,
-                                            .pady = {0.0f, RPG_GROUP_GAP}});
+    (void)tb_grid(
+        title,
+        &(tb_grid_options){.column_span = 2, .sticky = TB_STICKY_W, .pady = {0.0f, RPG_GROUP_GAP}});
     (void)tb_grid(worn, &(tb_grid_options){.row = 1,
                                            .sticky = TB_STICKY_N | TB_STICKY_W,
                                            .padx = {0.0f, RPG_GROUP_GAP * 1.5f}});
@@ -1022,15 +1023,14 @@ void rpg_ui_build_inventory(rpg_ui *ui)
                                            .sticky = TB_STICKY_W,
                                            .column_span = 2,
                                            .pady = {RPG_GROUP_GAP, 0.0f}});
-    (void)tb_grid(close, &(tb_grid_options){.row = 3,
-                                            .column = 1,
-                                            .sticky = TB_STICKY_E,
-                                            .pady = {RPG_GAP, 0.0f}});
+    (void)tb_grid(
+        close,
+        &(tb_grid_options){.row = 3, .column = 1, .sticky = TB_STICKY_E, .pady = {RPG_GAP, 0.0f}});
 
     /* What is worn: two columns of three, each slot under its name. */
-    (void)tb_grid(worn_title, &(tb_grid_options){.column_span = 2,
-                                                 .sticky = TB_STICKY_W,
-                                                 .pady = {0.0f, RPG_GAP}});
+    (void)tb_grid(
+        worn_title,
+        &(tb_grid_options){.column_span = 2, .sticky = TB_STICKY_W, .pady = {0.0f, RPG_GAP}});
     for (int32_t slot = 0; slot < RPG_EQUIP_COUNT; slot++)
     {
         const tb_widget cell = tb_frame(worn, NULL);
@@ -1045,10 +1045,9 @@ void rpg_ui_build_inventory(rpg_ui *ui)
         (void)tb_grid(name, &(tb_grid_options){.row = 1, .pady = {3.0f, 0.0f}});
         ui->worn[slot] = tile;
     }
-    (void)tb_grid(stats, &(tb_grid_options){.row = 4,
-                                            .column_span = 2,
-                                            .sticky = TB_STICKY_W,
-                                            .pady = {RPG_GAP, 0.0f}});
+    (void)tb_grid(stats,
+                  &(tb_grid_options){
+                      .row = 4, .column_span = 2, .sticky = TB_STICKY_W, .pady = {RPG_GAP, 0.0f}});
 
     /* The bag: its filter above it, and its sorting below. */
     (void)tb_grid(filter, &(tb_grid_options){.column_span = 3,
@@ -1059,10 +1058,9 @@ void rpg_ui_build_inventory(rpg_ui *ui)
                                                  .sticky = TB_STICKY_W,
                                                  .padx = {0.0f, RPG_GAP},
                                                  .pady = {RPG_GAP * 1.5f, 0.0f}});
-    (void)tb_grid(sort, &(tb_grid_options){.row = 2,
-                                           .column = 1,
-                                           .sticky = TB_STICKY_W,
-                                           .pady = {RPG_GAP * 1.5f, 0.0f}});
+    (void)tb_grid(
+        sort, &(tb_grid_options){
+                  .row = 2, .column = 1, .sticky = TB_STICKY_W, .pady = {RPG_GAP * 1.5f, 0.0f}});
     (void)tb_grid(tidy, &(tb_grid_options){.row = 2,
                                            .column = 2,
                                            .sticky = TB_STICKY_E,
@@ -1072,26 +1070,23 @@ void rpg_ui_build_inventory(rpg_ui *ui)
     for (int32_t slot = 0; slot < RPG_BAG_SLOTS; slot++)
     {
         const tb_widget tile = rpg_tile(ui, bag, RPG_TILE_BAG, slot);
-        (void)tb_grid(tile, &(tb_grid_options){.row = slot / RPG_BAG_COLUMNS,
-                                               .column = slot % RPG_BAG_COLUMNS,
-                                               .padx = {0.0f, slot % RPG_BAG_COLUMNS ==
-                                                                      RPG_BAG_COLUMNS - 1
-                                                                  ? 0.0f
-                                                                  : 6.0f},
-                                               .pady = {0.0f, 6.0f}});
+        (void)tb_grid(
+            tile, &(tb_grid_options){
+                      .row = slot / RPG_BAG_COLUMNS,
+                      .column = slot % RPG_BAG_COLUMNS,
+                      .padx = {0.0f, slot % RPG_BAG_COLUMNS == RPG_BAG_COLUMNS - 1 ? 0.0f : 6.0f},
+                      .pady = {0.0f, 6.0f}});
         ui->bag[slot] = tile;
     }
     (void)tb_widget_set(ui->bag[0], "default_focus", &first);
 
-    (void)tb_menu_add(menu, &(tb_menu_item_desc){.label = "Use",
-                                                 .command = rpg_on_menu_act,
-                                                 .user = ui});
-    (void)tb_menu_add(menu, &(tb_menu_item_desc){.label = "Wear or take off",
-                                                 .command = rpg_on_menu_act,
-                                                 .user = ui});
-    (void)tb_menu_add(menu, &(tb_menu_item_desc){.label = "Throw away",
-                                                 .command = rpg_on_menu_drop,
-                                                 .user = ui});
+    (void)tb_menu_add(menu,
+                      &(tb_menu_item_desc){.label = "Use", .command = rpg_on_menu_act, .user = ui});
+    (void)tb_menu_add(
+        menu,
+        &(tb_menu_item_desc){.label = "Wear or take off", .command = rpg_on_menu_act, .user = ui});
+    (void)tb_menu_add(
+        menu, &(tb_menu_item_desc){.label = "Throw away", .command = rpg_on_menu_drop, .user = ui});
     rpg_build_tip(ui, panel);
     ui->parts[RPG_BAG_FILTER] = filter;
     ui->parts[RPG_BAG_SORT] = sort;

@@ -245,7 +245,8 @@ TB_TEST(rpg_state, an_ability_cools_down_and_stamina_returns)
 
     const float effect = state.effects[1].remaining;
     rpg_state_tick(&state, 1.0);
-    TB_TEST_EXPECT_FLOAT_NEAR(state.abilities[0].remaining, state.abilities[0].cooldown - 1.0f, 1e-4);
+    TB_TEST_EXPECT_FLOAT_NEAR(state.abilities[0].remaining, state.abilities[0].cooldown - 1.0f,
+                              1e-4);
     TB_TEST_EXPECT(state.stamina > 15.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(state.effects[1].remaining, effect - 1.0f, 1e-4);
     rpg_state_tick(&state, 600.0);

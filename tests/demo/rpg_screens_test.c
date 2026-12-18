@@ -452,10 +452,10 @@ TB_TEST(rpg_screens, settings_and_the_game_follow_one_another)
  * moves. No widget is made or destroyed for it. */
 TB_TEST(rpg_screens, screens_give_way_to_one_another_and_nothing_is_made)
 {
-    static const rpg_screen route[] = {
-        RPG_SCREEN_SETTINGS,  RPG_SCREEN_MAIN,   RPG_SCREEN_SAVES,   RPG_SCREEN_MAIN,
-        RPG_SCREEN_HUD,       RPG_SCREEN_INVENTORY, RPG_SCREEN_HUD,  RPG_SCREEN_SKILLS,
-        RPG_SCREEN_JOURNAL,   RPG_SCREEN_HUD,    RPG_SCREEN_MAIN};
+    static const rpg_screen route[] = {RPG_SCREEN_SETTINGS, RPG_SCREEN_MAIN,   RPG_SCREEN_SAVES,
+                                       RPG_SCREEN_MAIN,     RPG_SCREEN_HUD,    RPG_SCREEN_INVENTORY,
+                                       RPG_SCREEN_HUD,      RPG_SCREEN_SKILLS, RPG_SCREEN_JOURNAL,
+                                       RPG_SCREEN_HUD,      RPG_SCREEN_MAIN};
     static const double rates[] = {30.0, 144.0};
 
     for (size_t rate = 0; rate < COUNT_OF(rates); rate++)
@@ -605,12 +605,12 @@ TB_TEST(rpg_screens, stacks_join_and_the_bag_follows_the_game)
      * does, without the GUI being told. */
     const size_t before = text_length(part(&made, RPG_BAG_STATS));
     TB_TEST_EXPECT(before > 0);
-    TB_TEST_EXPECT(says(part(&made, RPG_BAG_STATS),
-                        "Attack 1     Defense 0\nWeight 21.5     137 coins"));
+    TB_TEST_EXPECT(
+        says(part(&made, RPG_BAG_STATS), "Attack 1     Defense 0\nWeight 21.5     137 coins"));
     TB_TEST_EXPECT(rpg_equip(&made.state, 0, RPG_EQUIP_WEAPON) == RPG_MOVE_MOVED);
     step(&made, 1.0 / 60.0, 60.0);
-    TB_TEST_EXPECT(says(part(&made, RPG_BAG_STATS),
-                        "Attack 7     Defense 0\nWeight 21.5     137 coins"));
+    TB_TEST_EXPECT(
+        says(part(&made, RPG_BAG_STATS), "Attack 7     Defense 0\nWeight 21.5     137 coins"));
     close_game(&made);
 }
 

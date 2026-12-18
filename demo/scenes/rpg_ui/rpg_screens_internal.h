@@ -51,7 +51,7 @@ struct rpg_ui
     bool settings_following; /* the variables are being set from the game */
 
     /* Saves. */
-    bool saving;     /* the save screen saves; otherwise it loads */
+    bool saving;      /* the save screen saves; otherwise it loads */
     size_t save_slot; /* the slot a question was asked about */
 
     /* The HUD: what it last showed, so that it changes only what changed. */
@@ -101,7 +101,7 @@ struct rpg_ui
 
     /* The dialogue. */
     size_t line;
-    double typed;     /* characters of the line shown so far */
+    double typed;       /* characters of the line shown so far */
     size_t typed_shown; /* how many the label holds */
 };
 
@@ -113,8 +113,9 @@ tb_widget rpg_screen_frame(rpg_ui *ui, rpg_screen screen, const char *style);
 tb_widget rpg_text(tb_widget parent, const char *text, const char *style);
 /* A button of the screens' own. */
 tb_widget rpg_button(rpg_ui *ui, tb_widget parent, const char *text, tb_gui_callback *command);
-/* Set a label's text when it differs from what a caller last wrote. */
+/* The main menu, the settings and the saved games. */
 void rpg_ui_build_menus(rpg_ui *ui);
+/* Set the settings' controls from the game, and the saves' from its slots. */
 void rpg_ui_follow_settings(rpg_ui *ui);
 void rpg_ui_list_saves(rpg_ui *ui);
 /* Go back from the screen shown to the one it was opened from. */

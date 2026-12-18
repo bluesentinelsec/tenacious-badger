@@ -469,12 +469,10 @@ void tb_gui_drag_draw(tb_gui *gui, int32_t layer)
                                      .anchor = TB_GUI_ANCHOR_CENTER};
     const tb_vec2 text = tb_gui_measure_text(gui, &block);
     const bool pictured = state->payload.picture != NULL;
-    tb_canvas_rect label = {anchor.x + TB_GUI_DRAG_LABEL_OFFSET,
-                            anchor.y + TB_GUI_DRAG_LABEL_OFFSET,
-                            pictured ? state->payload.picture_size.x
-                                     : text.x + 2.0f * TB_GUI_DRAG_LABEL_PADDING_X,
-                            pictured ? state->payload.picture_size.y
-                                     : text.y + 2.0f * TB_GUI_DRAG_LABEL_PADDING_Y};
+    tb_canvas_rect label = {
+        anchor.x + TB_GUI_DRAG_LABEL_OFFSET, anchor.y + TB_GUI_DRAG_LABEL_OFFSET,
+        pictured ? state->payload.picture_size.x : text.x + 2.0f * TB_GUI_DRAG_LABEL_PADDING_X,
+        pictured ? state->payload.picture_size.y : text.y + 2.0f * TB_GUI_DRAG_LABEL_PADDING_Y};
     tb_gui_paint paint = {.gui = gui, .widget = root, .rect = all, .clip = all, .layer = layer};
 
     /* Kept inside the GUI, as a tooltip is. */

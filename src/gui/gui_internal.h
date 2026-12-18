@@ -281,12 +281,12 @@ struct tb_gui
     tb_gui_popup_entry *popups; /* the last in front */
     size_t popup_count;
     size_t popup_capacity;
-    double hover_time;    /* when the widget under the mouse was entered */
-    tb_widget tooltip;    /* the tooltip shown, or none */
+    double hover_time;       /* when the widget under the mouse was entered */
+    tb_widget tooltip;       /* the tooltip shown, or none */
     tb_widget tooltip_owner; /* the widget it is shown for: under the mouse, or with the focus */
-    bool tooltip_spent;   /* a press or a key hid it: none until another widget is entered */
-    double focus_time;    /* when the focus last moved */
-    bool focus_tip_spent; /* a key hid the focus's tooltip: none until the focus moves */
+    bool tooltip_spent;      /* a press or a key hid it: none until another widget is entered */
+    double focus_time;       /* when the focus last moved */
+    bool focus_tip_spent;    /* a key hid the focus's tooltip: none until the focus moves */
     uint32_t dispatch_depth;
     bool event_accepted; /* a binding accepted the event being given */
     bool focus_engaged;  /* the widget with the focus has the keys of navigation */

@@ -6,12 +6,12 @@
  * fitted to whatever frame the window has, as the game profile does it. */
 #include "badger/host_kit.h"
 
-#include "badger/renderer.h"
 #include "badger/canvas.h"
 #include "badger/fmt.h"
 #include "badger/gamepad.h"
 #include "badger/gui.h"
 #include "badger/memory.h"
+#include "badger/renderer.h"
 
 #include "rpg_screens.h"
 
@@ -36,8 +36,8 @@ typedef struct rpg_scene
     tb_gui *gui;
     rpg_ui *ui;
     rpg_state state;
-    uint32_t pad_buttons;  /* the buttons down at the last frame */
-    double pad_repeat;     /* seconds until a direction held is taken again */
+    uint32_t pad_buttons; /* the buttons down at the last frame */
+    double pad_repeat;    /* seconds until a direction held is taken again */
     double seconds;
     double next_event;
     size_t event;

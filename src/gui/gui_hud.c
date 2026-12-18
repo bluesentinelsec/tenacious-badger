@@ -243,16 +243,16 @@ static const tb_gui_property tb_gui_radial_properties[] = {
     {.name = "drains", .type = TB_GUI_TYPE_BOOL, .offset = offsetof(tb_gui_radial, drains)},
 };
 
-static const tb_widget_class tb_gui_radial_kind = {
-    .name = "radial",
-    .data_size = sizeof(tb_gui_radial),
-    .properties = tb_gui_radial_properties,
-    .property_count = TB_GUI_COUNT_OF(tb_gui_radial_properties),
-    .mouse_filter = TB_GUI_MOUSE_IGNORE,
-    .measure = tb_gui_radial_measure,
-    .insets = tb_gui_radial_insets,
-    .draw = tb_gui_radial_draw,
-    .style = &tb_gui_radial_style};
+static const tb_widget_class tb_gui_radial_kind = {.name = "radial",
+                                                   .data_size = sizeof(tb_gui_radial),
+                                                   .properties = tb_gui_radial_properties,
+                                                   .property_count =
+                                                       TB_GUI_COUNT_OF(tb_gui_radial_properties),
+                                                   .mouse_filter = TB_GUI_MOUSE_IGNORE,
+                                                   .measure = tb_gui_radial_measure,
+                                                   .insets = tb_gui_radial_insets,
+                                                   .draw = tb_gui_radial_draw,
+                                                   .style = &tb_gui_radial_style};
 
 const tb_widget_class *tb_radial_class(void)
 {
@@ -311,12 +311,12 @@ static const tb_gui_property tb_gui_toasts_properties[] = {
     {.name = "most", .type = TB_GUI_TYPE_INT, .offset = offsetof(tb_gui_toasts, most)},
 };
 
-static const tb_widget_class tb_gui_toasts_kind = {
-    .name = "toasts",
-    .data_size = sizeof(tb_gui_toasts),
-    .properties = tb_gui_toasts_properties,
-    .property_count = TB_GUI_COUNT_OF(tb_gui_toasts_properties),
-    .mouse_filter = TB_GUI_MOUSE_IGNORE};
+static const tb_widget_class tb_gui_toasts_kind = {.name = "toasts",
+                                                   .data_size = sizeof(tb_gui_toasts),
+                                                   .properties = tb_gui_toasts_properties,
+                                                   .property_count =
+                                                       TB_GUI_COUNT_OF(tb_gui_toasts_properties),
+                                                   .mouse_filter = TB_GUI_MOUSE_IGNORE};
 
 static tb_gui_toasts *tb_gui_toasts_of(tb_widget widget)
 {
@@ -406,12 +406,12 @@ bool tb_toast_dismiss(tb_widget toast)
     data->leaving = true;
     /* In place of the fade it was waiting for, or the one bringing it in. */
     (void)tb_widget_stop_animations(toast, false);
-    return tb_animation_running(tb_widget_animate(
-        toast, &(tb_animation_desc){.property = "opacity",
-                                    .to = tb_gui_float(0.0f),
-                                    .duration = TB_GUI_TOAST_OUT,
-                                    .ease = TB_GUI_EASE_IN,
-                                    .done = tb_gui_toast_gone}));
+    return tb_animation_running(
+        tb_widget_animate(toast, &(tb_animation_desc){.property = "opacity",
+                                                      .to = tb_gui_float(0.0f),
+                                                      .duration = TB_GUI_TOAST_OUT,
+                                                      .ease = TB_GUI_EASE_IN,
+                                                      .done = tb_gui_toast_gone}));
 }
 
 /* A toast on its way out, sent away before its time. */
@@ -460,9 +460,9 @@ tb_widget tb_toast(tb_widget widget, const char *text)
     toasts->next_row++;
     /* In from the side as it fades in; out again once it has stayed. */
     (void)tb_widget_set_opacity(toast, 0.0f);
-    const tb_animation in = tb_widget_animate(toast, &(tb_animation_desc){.property = "opacity",
-                                                                         .to = tb_gui_float(1.0f),
-                                                                         .duration = TB_GUI_TOAST_IN});
+    const tb_animation in = tb_widget_animate(
+        toast, &(tb_animation_desc){
+                   .property = "opacity", .to = tb_gui_float(1.0f), .duration = TB_GUI_TOAST_IN});
     (void)tb_widget_slide_in(toast, (tb_vec2){TB_GUI_TOAST_SLIDE, 0.0f}, TB_GUI_TOAST_IN);
     (void)tb_widget_animate(toast, &(tb_animation_desc){.property = "opacity",
                                                         .to = tb_gui_float(0.0f),

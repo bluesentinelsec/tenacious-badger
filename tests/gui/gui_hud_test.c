@@ -85,9 +85,9 @@ TB_TEST(gui_hud, an_arc_turns_clockwise_from_the_top)
     gui_fixture fixture = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget canvas =
-        tb_canvas_widget(tb_gui_root(fixture.gui),
-                         &(tb_canvas_widget_desc){.width = 200.0f, .height = 200.0f, .draw = draw_arcs});
+    const tb_widget canvas = tb_canvas_widget(
+        tb_gui_root(fixture.gui),
+        &(tb_canvas_widget_desc){.width = 200.0f, .height = 200.0f, .draw = draw_arcs});
     TB_TEST_REQUIRE(tb_grid(canvas, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
     gui_update(&fixture);
 
@@ -189,7 +189,8 @@ TB_TEST(gui_hud, a_radial_indicator_shows_a_variable_and_lets_the_mouse_through)
     const tb_var left = tb_var_float(fixture.gui, 2.0);
     const tb_widget under = gui_box(root, 60.0f, 60.0f);
     const tb_widget radial = tb_radial(
-        root, &(tb_radial_desc){.variable = left, .maximum = 4.0f, .size = 60.0f, .thickness = 6.0f});
+        root,
+        &(tb_radial_desc){.variable = left, .maximum = 4.0f, .size = 60.0f, .thickness = 6.0f});
     const tb_widget inside = gui_box(radial, 10.0f, 10.0f);
     tb_gui_value value = {0};
 
@@ -375,12 +376,13 @@ TB_TEST(gui_hud, an_animation_that_waits_does_not_replace_the_one_it_waits_for)
     TB_TEST_REQUIRE(tb_grid(box, NULL));
     TB_TEST_REQUIRE(tb_widget_set_opacity(box, 0.0f));
     const tb_animation in = tb_widget_animate(
-        box, &(tb_animation_desc){.property = "opacity", .to = tb_gui_float(1.0f), .duration = 0.2});
+        box,
+        &(tb_animation_desc){.property = "opacity", .to = tb_gui_float(1.0f), .duration = 0.2});
     const tb_animation out = tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                                        .to = tb_gui_float(0.0f),
-                                                                        .duration = 0.2,
-                                                                        .delay = 0.3,
-                                                                        .after = in});
+                                                                         .to = tb_gui_float(0.0f),
+                                                                         .duration = 0.2,
+                                                                         .delay = 0.3,
+                                                                         .after = in});
     TB_TEST_EXPECT(tb_animation_running(in));
     TB_TEST_EXPECT(tb_animation_running(out));
     run(&fixture, 0.3, 1.0 / 60.0);
@@ -467,7 +469,8 @@ static void row_end(const tb_gui_event *event, void *user)
     made->took = event->dropped;
 }
 
-static void row_picture(tb_gui_paint *paint, tb_canvas_rect rect, const tb_gui_drag *drag, void *user)
+static void row_picture(tb_gui_paint *paint, tb_canvas_rect rect, const tb_gui_drag *drag,
+                        void *user)
 {
     row *const made = user;
 
@@ -497,12 +500,12 @@ static bool row_carry(row *made, int from)
     const int number = 41;
 
     return tb_widget_carry(made->slots[from], &(tb_gui_drag_desc){.type = "item",
-                                                                 .data = &number,
-                                                                 .size = sizeof(number),
-                                                                 .text = "Tonic",
-                                                                 .picture = row_picture,
-                                                                 .picture_size = {32.0f, 32.0f},
-                                                                 .user = made});
+                                                                  .data = &number,
+                                                                  .size = sizeof(number),
+                                                                  .text = "Tonic",
+                                                                  .picture = row_picture,
+                                                                  .picture_size = {32.0f, 32.0f},
+                                                                  .user = made});
 }
 
 /* What is picked up is over the widget with the focus: it follows the focus
@@ -603,12 +606,13 @@ TB_TEST(gui_carry, what_is_dragged_is_drawn_as_its_picture)
     tb_gui_cancel_drag(made.fixture.gui);
 
     /* By the mouse, from a drag source. */
-    TB_TEST_REQUIRE(tb_drag_source(made.slots[0], &(tb_gui_drag_desc){.type = "item",
-                                                                     .data = &number,
-                                                                     .size = sizeof(number),
-                                                                     .picture = row_picture,
-                                                                     .picture_size = {24.0f, 20.0f},
-                                                                     .user = &made}));
+    TB_TEST_REQUIRE(
+        tb_drag_source(made.slots[0], &(tb_gui_drag_desc){.type = "item",
+                                                          .data = &number,
+                                                          .size = sizeof(number),
+                                                          .picture = row_picture,
+                                                          .picture_size = {24.0f, 20.0f},
+                                                          .user = &made}));
     const tb_vec2 from = gui_middle(tb_widget_rect(made.slots[0]));
     gui_move(&made.fixture, from.x, from.y);
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
@@ -643,9 +647,9 @@ static void fill_card(const tb_gui_event *event, void *user)
     card *const shown = user;
 
     shown->filled++;
-    (void)tb_widget_set_text(shown->label,
-                             tb_widget_equal(event->target, shown->slots[0]) ? "Reedcutter\nWeapon"
-                                                                             : "Felt Cap\nHelm");
+    (void)tb_widget_set_text(shown->label, tb_widget_equal(event->target, shown->slots[0])
+                                               ? "Reedcutter\nWeapon"
+                                               : "Felt Cap\nHelm");
 }
 
 /* Whether a widget's text is this. */
@@ -732,7 +736,8 @@ TB_TEST(gui_card, a_card_is_placed_under_its_tooltip_s_text)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = gui_box(tb_gui_root(fixture.gui), 60.0f, 60.0f);
     TB_TEST_REQUIRE(tb_grid(box, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
-    const tb_widget tip = tb_tooltip(box, &(tb_tooltip_desc){.text = "Heron Spear", .delay = 0.05f});
+    const tb_widget tip =
+        tb_tooltip(box, &(tb_tooltip_desc){.text = "Heron Spear", .delay = 0.05f});
     const tb_widget body = gui_box(tip, 180.0f, 40.0f);
     TB_TEST_REQUIRE(tb_grid(body, NULL));
     const tb_vec2 middle = gui_middle(tb_widget_rect(box));

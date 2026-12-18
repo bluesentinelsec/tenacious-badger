@@ -54,7 +54,7 @@ typedef enum rpg_part
     RPG_SETTINGS_DEFAULTS,
     RPG_SETTINGS_BACK,
     RPG_SAVES_TITLE,
-    RPG_SAVES_SLOT, /* and the three after it */
+    RPG_SAVES_SLOT,                               /* and the three after it */
     RPG_SAVES_ERASE = RPG_SAVES_SLOT + RPG_SAVES, /* and the three after it */
     RPG_SAVES_BACK = RPG_SAVES_ERASE + RPG_SAVES,
     RPG_HUD_VITALS,
@@ -64,8 +64,8 @@ typedef enum rpg_part
     RPG_HUD_TOASTS,
     RPG_HUD_MINIMAP,
     RPG_HUD_QUESTS,
-    RPG_HUD_EFFECT,                                  /* and the three after it */
-    RPG_HUD_ABILITY = RPG_HUD_EFFECT + RPG_EFFECTS,  /* and the three after it */
+    RPG_HUD_EFFECT,                                     /* and the three after it */
+    RPG_HUD_ABILITY = RPG_HUD_EFFECT + RPG_EFFECTS,     /* and the three after it */
     RPG_HUD_COOLDOWN = RPG_HUD_ABILITY + RPG_ABILITIES, /* and the three after it */
     RPG_HUD_QUICK = RPG_HUD_COOLDOWN + RPG_ABILITIES,   /* and the one after it */
     RPG_HUD_BAG = RPG_HUD_QUICK + 2,

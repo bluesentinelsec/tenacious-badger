@@ -300,8 +300,8 @@ void tb_gui_paint_arc(tb_gui_paint *paint, tb_vec2 center, float radius, float f
     const tb_vec2 at = tb_gui_viewed_point(paint, center);
     const float reach = tb_gui_viewed_length(paint, radius);
     const float wide = tb_gui_viewed_length(paint, thickness);
-    const tb_canvas_rect around = {at.x - reach - wide, at.y - reach - wide,
-                                   2.0f * (reach + wide), 2.0f * (reach + wide)};
+    const tb_canvas_rect around = {at.x - reach - wide, at.y - reach - wide, 2.0f * (reach + wide),
+                                   2.0f * (reach + wide)};
     const float sweep = to - from;
 
     if (!(reach > 0.0f) || sweep == 0.0f ||

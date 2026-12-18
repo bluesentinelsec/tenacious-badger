@@ -23,7 +23,12 @@
 #include "badger/memory.h"
 #include "badger/sort.h"
 #include "badger/ui.h"
+#include "badger/viewport.h"
 #include "badger/window.h"
+
+/* The RPG interface demo's game and screens: a whole game's interface, as
+ * a game ships it. */
+#include "rpg_screens.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -67,6 +72,8 @@ struct gui_bench
     tb_widget table;
     bool table_descending; /* which way the table's next sort goes */
     tb_var values[8];
+    rpg_state game; /* the RPG interface demo's, and its screens */
+    rpg_ui *screens;
 };
 
 /* ---------------------------------------------------------------------------
@@ -738,6 +745,102 @@ static void act_graph(gui_bench *bench, size_t frame)
  * A scene opened, run and closed.
  * ------------------------------------------------------------------------- */
 
+/* ---------------------------------------------------------------------------
+ * Scenes: a game's interface, the RPG interface demo's own screens.
+ * ------------------------------------------------------------------------- */
+
+static void build_game(gui_bench *bench, rpg_screen screen)
+{
+    const tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+    const tb_viewport_frame frame = {.width = GUI_BENCH_WIDTH, .height = GUI_BENCH_HEIGHT};
+    const tb_viewport viewport = tb_viewport_compute(&policy, &frame);
+
+    rpg_state_init(&bench->game);
+    bench->screens = rpg_ui_create(bench->gui, &bench->game);
+    tb_gui_set_viewport(bench->gui, &viewport);
+    rpg_ui_show(bench->screens, RPG_SCREEN_HUD);
+    if (screen != RPG_SCREEN_HUD)
+    {
+        rpg_ui_show(bench->screens, screen);
+    }
+}
+
+static void build_game_hud(gui_bench *bench, tb_widget root)
+{
+    (void)root;
+    build_game(bench, RPG_SCREEN_HUD);
+}
+
+/* The game in play: its time passes, an ability is used every third of a
+ * second, a blow lands every second and a half, the game says something
+ * every two, and the display follows it all. */
+static void act_game_hud(gui_bench *bench, size_t frame)
+{
+    rpg_state *const game = &bench->game;
+
+    rpg_state_tick(game, 1.0 / 60.0);
+    if (frame % 20 == 0)
+    {
+        (void)rpg_ability_use(game, (frame / 20) % RPG_ABILITIES);
+    }
+    if (frame % 90 == 0)
+    {
+        game->health = game->health > 40.0f ? game->health - 18.0f : game->health_most;
+        game->effects[1].remaining = game->effects[1].duration;
+    }
+    if (frame % 120 == 0)
+    {
+        rpg_ui_notify(bench->screens, "Found: Heron Feather");
+    }
+    rpg_ui_update(bench->screens, 1.0 / 60.0);
+}
+
+static void build_game_bag(gui_bench *bench, tb_widget root)
+{
+    (void)root;
+    build_game(bench, RPG_SCREEN_INVENTORY);
+}
+
+static void game_mouse(gui_bench *bench, tb_window_event_type type, tb_vec2 at)
+{
+    const tb_gui_view view = tb_gui_view_of(bench->gui);
+    tb_window_event event = {.type = type, .button = TB_MOUSE_BUTTON_LEFT};
+
+    event.pixel_x = (double)(view.origin.x + at.x * view.scale);
+    event.pixel_y = (double)(view.origin.y + at.y * view.scale);
+    event.x = event.pixel_x;
+    event.y = event.pixel_y;
+    tb_gui_feed_event(bench->gui, &event);
+}
+
+/* The inventory in use: every second an item is picked up with the mouse,
+ * carried across the bag over a third of a second, and let go on another
+ * slot, and the mouse goes back across the slots, their cards following. */
+static void act_game_bag(gui_bench *bench, size_t frame)
+{
+    const size_t phase = frame % 60;
+    const size_t from = (frame / 60) % 2 == 0 ? 0 : 29;
+    const tb_canvas_rect start = tb_widget_rect(rpg_ui_bag_slot(bench->screens, from));
+    const tb_canvas_rect end = tb_widget_rect(rpg_ui_bag_slot(bench->screens, 29 - from));
+    const tb_vec2 first = {start.x + start.width * 0.5f, start.y + start.height * 0.5f};
+    const tb_vec2 last = {end.x + end.width * 0.5f, end.y + end.height * 0.5f};
+    const float along = phase < 20 ? (float)phase / 20.0f : 1.0f - (float)(phase - 20) / 40.0f;
+    const tb_vec2 at = {first.x + (last.x - first.x) * along, first.y + (last.y - first.y) * along};
+
+    if (phase == 0)
+    {
+        game_mouse(bench, TB_WINDOW_EVENT_MOUSE_MOVED, first);
+        game_mouse(bench, TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN, first);
+    }
+    game_mouse(bench, TB_WINDOW_EVENT_MOUSE_MOVED, at);
+    if (phase == 20)
+    {
+        game_mouse(bench, TB_WINDOW_EVENT_MOUSE_BUTTON_UP, last);
+    }
+    rpg_state_tick(&bench->game, 1.0 / 60.0);
+    rpg_ui_update(bench->screens, 1.0 / 60.0);
+}
+
 static const gui_bench_scene gui_bench_scenes[] = {
     {"1,000 buttons, at rest", build_buttons, NULL, 1000},
     {"1,000 buttons, the mouse moving", build_buttons, move_mouse, 1000},
@@ -755,6 +858,8 @@ static const gui_bench_scene gui_bench_scenes[] = {
     {"a graph of 1,000 nodes, panned", build_graph, act_graph, 1000},
     {"an editor, in use", build_editor, act_editor, 2000},
     {"an editor, resized", build_editor, act_resize, 2000},
+    {"a game's HUD, in play", build_game_hud, act_game_hud, 1},
+    {"a game's inventory, an item dragged", build_game_bag, act_game_bag, 1},
 };
 
 #define GUI_BENCH_SCENE_COUNT (sizeof(gui_bench_scenes) / sizeof(gui_bench_scenes[0]))
@@ -784,6 +889,8 @@ static void scene_open(gui_bench *bench, const gui_bench_scene *scene)
 
 static void scene_close(gui_bench *bench)
 {
+    rpg_ui_destroy(bench->screens);
+    bench->screens = NULL;
     tb_gui_destroy(bench->gui);
     bench->gui = NULL;
 }
