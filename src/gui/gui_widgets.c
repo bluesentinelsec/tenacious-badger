@@ -515,6 +515,8 @@ void tb_gui_register_builtins(tb_gui *gui)
     tb_gui_register_color(gui);
     tb_gui_register_inspect(gui);
     tb_gui_register_dock(gui);
+    tb_gui_register_file_browser(gui);
+    tb_gui_register_file_dialog(gui);
     (void)tb_gui_register_class(gui, tb_switch_class());
     tb_gui_register_looks(gui);
 }

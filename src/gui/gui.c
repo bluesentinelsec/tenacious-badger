@@ -387,6 +387,7 @@ void tb_gui_destroy(tb_gui *gui)
     }
     tb_gui_flush_deferred(gui);
     tb_gui_watches_free(gui);
+    tb_gui_afters_free(gui);
     tb_gui_names_free(gui);
     tb_gui_vars_free(gui);
     tb_gui_input_free(gui);
@@ -519,6 +520,7 @@ void tb_gui_update(tb_gui *gui, double delta_seconds)
     gui->time += delta_seconds;
     tb_gui_watches_poll(gui);
     tb_gui_animations_update(gui, delta_seconds);
+    tb_gui_afters_run(gui);
     tb_gui_vars_update(gui);
     if (gui->reveal_focus_after_scale)
     {

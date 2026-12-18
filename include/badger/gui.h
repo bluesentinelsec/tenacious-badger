@@ -3539,6 +3539,278 @@ TB_API tb_widget tb_gui_message_box(tb_gui *gui, const char *title, const char *
                                     void *user);
 
 /* ---------------------------------------------------------------------------
+ * Calls made later.
+ * ------------------------------------------------------------------------- */
+
+/** @brief A function a GUI calls later: see tb_gui_after(). @param user As
+ * given. */
+typedef void tb_gui_after_callback(tb_gui *gui, void *user);
+
+/**
+ * @brief Call a function once, some seconds from now, Tk's `after`: from
+ * the tb_gui_update() that reaches its time, before widgets are laid out.
+ * The primitive of work done a part at a time: a function that asks for
+ * itself again is called once an update, and never twice in one, so what
+ * would hold a frame up is spread over many. The file browser reads its
+ * directory this way.
+ * @param seconds How long from now, by the seconds given to
+ * tb_gui_update(); 0 or less is the next update.
+ * @param callback Required. It may make and destroy widgets, and ask for
+ * other calls.
+ * @param user Given to it; it must stay valid until the call is made or
+ * cancelled.
+ * @return What cancels it; never 0.
+ */
+TB_API uint64_t tb_gui_after(tb_gui *gui, double seconds, tb_gui_after_callback *callback,
+                             void *user);
+
+/** @brief Cancel a call not yet made. @return false when it was made,
+ * cancelled, or never asked for. */
+TB_API bool tb_gui_after_cancel(tb_gui *gui, uint64_t id);
+
+/* ---------------------------------------------------------------------------
+ * Files: a browser, and dialogs to open and to save.
+ *
+ * The primitive layer is the engine's file system (badger/file.h) and the
+ * kinds a browser is made of: the table, the icon grid, the entry. The
+ * file browser is the productivity layer over them, and the dialogs the
+ * productivity layer over the browser. tb_file_browser_list() and
+ * tb_file_browser_icons() give its views back, for what it does not do.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @brief Whether a name matches any of some patterns, as a file dialog's
+ * filters are written: "*.c;*.h". `*` is any run of bytes and `?` any one;
+ * ASCII letters match in either case; patterns are parted by `;`.
+ * @param patterns NULL or "" matches every name.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_gui_match_patterns(const char *patterns, tb_text name);
+
+/** @brief An entry of the directory a file browser shows. */
+typedef struct tb_file_entry
+{
+    tb_text name;             /**< Borrowed until the browser reads a directory, or renames. */
+    bool directory;           /**< A directory, not a file. */
+    uint64_t size;            /**< A file's bytes; 0 for a directory. */
+    int64_t modified_seconds; /**< When it last changed: UTC seconds since 1970. */
+} tb_file_entry;
+
+/** @brief How a file browser shows its entries. */
+typedef enum tb_file_view
+{
+    TB_FILE_VIEW_LIST, /**< A table: name, size, and date, sorted by a click on a heading. */
+    TB_FILE_VIEW_ICONS /**< An icon grid, in the table's order. */
+} tb_file_view;
+
+/** @brief A file browser. Zero shows the process's directory as a list,
+ * every file in it, one chosen at a time. */
+typedef struct tb_file_browser_desc
+{
+    const char *directory; /**< Shown first; relative to the process's; NULL is the process's. */
+    const char *patterns;  /**< The files shown, as "*.c;*.h"; NULL for all. Copied. */
+    tb_file_view view;     /**< Shown first. */
+    tb_listbox_selectmode selectmode; /**< How entries are chosen; browse unless chosen. */
+    int32_t height;                   /**< Rows its list is tall; 0 is 10. */
+    bool directories_only;            /**< No file is shown: a folder is being chosen. */
+    bool no_bar; /**< Without its bar: the views alone, for an application with its own. */
+    /** Pictures for the icon grid, borrowed for the browser's life; NULL
+     * shows names alone. */
+    const tb_image *folder_image;
+    const tb_image *file_image;
+    /** Called when the user changes what is chosen. */
+    tb_gui_callback *command;
+    /** Called when the user activates a file, by a double click or Enter:
+     * tb_file_browser_active() says which. A directory activated is gone
+     * into instead. */
+    tb_gui_callback *activate_command;
+    /** Called when it begins to show a directory, and again when it has
+     * read all of it: tb_file_browser_loading() says which. */
+    tb_gui_callback *directory_command;
+    void *user; /**< Given to each. */
+} tb_file_browser_desc;
+
+/**
+ * @brief Make a file browser: a directory's entries in a table or an icon
+ * grid, under a bar with a button that goes up, the directory's path
+ * (Enter goes to the one typed), a field that filters by name, and a
+ * switch between the views.
+ *
+ * A directory is read a few milliseconds an update (tb_gui_after()), so
+ * one of many thousands of entries never holds a frame up: entries appear
+ * as they are read, filtered and sorted. Directories come first; a click
+ * on a heading sorts; F2 renames in place, on the disk; Backspace goes up;
+ * F5 reads again; the right button opens a menu of these. An entry dragged
+ * out of the icon grid carries its path as text, under the type "file".
+ * @param desc Optional. @return None when `parent` is stale.
+ */
+TB_API tb_widget tb_file_browser(tb_widget parent, const tb_file_browser_desc *desc);
+
+/** @brief Show another directory. @param path Relative to the process's
+ * directory when it is not absolute. @return false, and nothing changes,
+ * when it cannot be opened, or for another kind. */
+TB_API bool tb_file_browser_set_directory(tb_widget browser, const char *path);
+
+/** @brief The directory shown: absolute and normalized, terminated, the
+ * browser's until it shows another. Empty for another kind. */
+TB_API tb_text tb_file_browser_directory(tb_widget browser);
+
+/** @brief Show the directory that holds the one shown, with the one left
+ * chosen in it. @return false at a root. */
+TB_API bool tb_file_browser_up(tb_widget browser);
+
+/** @brief Read the directory shown again. */
+TB_API bool tb_file_browser_refresh(tb_widget browser);
+
+/** @brief Whether the directory shown is still being read. */
+TB_API bool tb_file_browser_loading(tb_widget browser);
+
+/** @brief How many entries have been read, those the filters hide
+ * included. */
+TB_API size_t tb_file_browser_entry_count(tb_widget browser);
+
+/** @brief An entry, by its index: the order they were read in.
+ * @param[out] entry Required. @return false past the end. */
+TB_API bool tb_file_browser_entry(tb_widget browser, size_t index, tb_file_entry *entry);
+
+/** @brief How many entries are shown: those the patterns and the filter
+ * field accept. */
+TB_API size_t tb_file_browser_shown_count(tb_widget browser);
+
+/** @brief The index of the entry shown at a place, from 0 at the top, as
+ * sorted; SIZE_MAX past the end. */
+TB_API size_t tb_file_browser_shown_at(tb_widget browser, size_t position);
+
+/** @brief An entry's path: the directory with its name. @param[out] buffer
+ * Receives it, terminated, when it fits. @return Its length without the
+ * terminator: it fit when this is less than `capacity`. 0 for no entry. */
+TB_API size_t tb_file_browser_path(tb_widget browser, size_t index, char *buffer, size_t capacity);
+
+/** @brief The entries chosen, by their indices, in whichever view is
+ * shown. @param[out] indices Optional when `capacity` is 0. @return How
+ * many are chosen. */
+TB_API size_t tb_file_browser_selection(tb_widget browser, size_t *indices, size_t capacity);
+
+/** @brief The active entry, which the keyboard moves and a double click
+ * activates; SIZE_MAX for none. */
+TB_API size_t tb_file_browser_active(tb_widget browser);
+
+/** @brief Choose the entry of a name, alone, and show it; one not read
+ * yet is chosen when it is. @return false when the directory is read and
+ * has none of that name. */
+TB_API bool tb_file_browser_select_name(tb_widget browser, const char *name);
+
+/** @brief Show the entries as a list or as icons; what is chosen stays
+ * chosen. */
+TB_API bool tb_file_browser_set_view(tb_widget browser, tb_file_view view);
+
+/** @brief Which view is shown. */
+TB_API tb_file_view tb_file_browser_view(tb_widget browser);
+
+/** @brief Show the files that match other patterns; directories are
+ * always shown. @param patterns As "*.c;*.h"; NULL or "" for every file;
+ * copied. */
+TB_API bool tb_file_browser_set_patterns(tb_widget browser, const char *patterns);
+
+/** @brief Show only the entries whose names hold a text, as typing in the
+ * filter field does. @param text NULL or "" shows them all. */
+TB_API bool tb_file_browser_set_filter_text(tb_widget browser, const char *text);
+
+/** @brief Edit an entry's name in place, in the list, as F2 does: Enter
+ * renames it on the disk, and a name that is taken, or is none, keeps the
+ * field open and says why. @return false when it is not shown. */
+TB_API bool tb_file_browser_rename(tb_widget browser, size_t index);
+
+/** @brief Make a directory in the one shown, and choose it. @param name
+ * NULL for "New folder", or "New folder 2" and so on when that is taken.
+ * @return false when it could not be made. */
+TB_API bool tb_file_browser_make_directory(tb_widget browser, const char *name);
+
+/** @brief A file browser's table, the primitive its list is: a table of
+ * the columns name, size and date, whose rows are the entries' indices. */
+TB_API tb_widget tb_file_browser_list(tb_widget browser);
+
+/** @brief A file browser's icon grid, whose items are the entries shown,
+ * in order. */
+TB_API tb_widget tb_file_browser_icons(tb_widget browser);
+
+/** @brief What a file dialog asks for. */
+typedef enum tb_file_dialog_mode
+{
+    TB_FILE_DIALOG_OPEN,  /**< A file that is there. */
+    TB_FILE_DIALOG_SAVE,  /**< A name to save as, there or not. */
+    TB_FILE_DIALOG_FOLDER /**< A directory. */
+} tb_file_dialog_mode;
+
+/** @brief A choice of files a dialog offers: "C sources", "*.c;*.h". */
+typedef struct tb_file_filter
+{
+    const char *label;    /**< Read by the user; NULL is "Files". */
+    const char *patterns; /**< As tb_gui_match_patterns() takes; NULL is every file. */
+} tb_file_filter;
+
+/** @brief A file dialog's answer. @param path The path chosen, absolute,
+ * borrowed for the call; NULL when the dialog was cancelled. @param user
+ * The dialog's. */
+typedef void tb_file_dialog_callback(const char *path, void *user);
+
+/** @brief A file dialog. Zero opens a file of any kind from the process's
+ * directory. */
+typedef struct tb_file_dialog_desc
+{
+    tb_file_dialog_mode mode;
+    const char *title;             /**< NULL is "Open", "Save As" or "Choose a Folder". */
+    const char *directory;         /**< Shown first; NULL is the process's. */
+    const char *name;              /**< The name first proposed, to save as; NULL for none. */
+    const tb_file_filter *filters; /**< Offered in a list; the first is used first. Copied. */
+    size_t filter_count;           /**< At most 16 are kept. */
+    /** Added to a name saved without an extension: ".txt". NULL for none. */
+    const char *default_extension;
+    /** Saving over a file is not asked about: the application asks, or
+     * does not mind. */
+    bool no_overwrite_confirm;
+    const tb_image *folder_image; /**< For its browser's icon grid; see #tb_file_browser_desc. */
+    const tb_image *file_image;
+    tb_file_dialog_callback *callback; /**< Optional. */
+    void *user;                        /**< Given to it. */
+} tb_file_dialog_desc;
+
+/**
+ * @brief Show a file dialog, modally, in the middle of the root's grid: a
+ * list of places, a file browser, a field for the name, the filters, and
+ * the buttons. The engine draws it; the operating system's is never asked
+ * for.
+ *
+ * The button, Enter in the name field, or a file activated answers it:
+ * with the file named or chosen; with the name to save as, after asking
+ * when a file of that name is there; or with the folder named, chosen, or
+ * shown. A folder named where a file is wanted is gone into. Escape, or
+ * Cancel, answers with no path. Answering destroys the dialog and then
+ * calls the callback; destroying it otherwise calls nothing.
+ * @param desc Optional.
+ * @return The dialog, a widget of the kind "filedialog".
+ */
+TB_API tb_widget tb_gui_file_dialog(tb_gui *gui, const tb_file_dialog_desc *desc);
+
+/** @brief A file dialog's browser; none for another kind. */
+TB_API tb_widget tb_file_dialog_browser(tb_widget dialog);
+
+/** @brief A file dialog's name field, an entry; none for another kind. */
+TB_API tb_widget tb_file_dialog_name_field(tb_widget dialog);
+
+/** @brief Do what a file dialog's button does. @return false for another
+ * kind; true whether or not the dialog was answered. */
+TB_API bool tb_file_dialog_accept(tb_widget dialog);
+
+/** @brief Answer a file dialog with no path, as Cancel does. */
+TB_API bool tb_file_dialog_cancel(tb_widget dialog);
+
+/** @brief The kinds "filebrowser" and "filedialog". @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_file_browser_class(void);
+/** @copydoc tb_file_browser_class */
+TB_API const tb_widget_class *tb_file_dialog_class(void);
+
+/* ---------------------------------------------------------------------------
  * Images and canvases.
  * ------------------------------------------------------------------------- */
 
