@@ -1104,7 +1104,8 @@ TB_API void tb_widget_set_cursor(tb_widget widget, tb_cursor cursor);
 TB_API void tb_widget_set_mouse_filter(tb_widget widget, tb_gui_mouse_filter filter);
 
 /**
- * @brief Give a widget the keyboard's focus.
+ * @brief Give a widget the keyboard's focus. One made visible a moment ago
+ * takes it at once: the widgets are placed first when they need to be.
  * @return false, changing nothing, when it is stale, its kind takes no
  * focus, or it is hidden, disabled, or behind a modal widget.
  */

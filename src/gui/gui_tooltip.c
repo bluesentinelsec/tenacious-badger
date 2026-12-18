@@ -173,6 +173,29 @@ static tb_widget tb_gui_tooltip_for(tb_gui *gui, tb_widget hovered)
     return TB_WIDGET_NONE;
 }
 
+/* Whether a tooltip has nothing to show: no text, and no widget in it that
+ * is visible. Its command hides its card for a widget that has nothing to
+ * say, an empty slot. */
+static bool tb_gui_tooltip_blank(tb_gui *gui, tb_widget widget)
+{
+    const tb_gui_node *const node = tb_gui_node_at(gui, widget.index);
+    const tb_gui_tooltip *const tooltip = node->data;
+
+    if (tooltip->text.length > 0)
+    {
+        return false;
+    }
+    for (uint32_t child = node->first_child; child != TB_GUI_NO_NODE;
+         child = tb_gui_node_at(gui, child)->next)
+    {
+        if (tb_gui_node_at(gui, child)->visible)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 void tb_gui_update_tooltips(tb_gui *gui)
 {
     const bool resting = gui->mouse_inside && !gui->tooltip_spent &&
@@ -199,12 +222,14 @@ void tb_gui_update_tooltips(tb_gui *gui)
     }
     if (!tb_widget_alive(found))
     {
+        gui->tooltip_owner = TB_WIDGET_NONE;
         return;
     }
-    /* Shown already for this very widget: nothing to do. Shown for another
-     * widget it is also the tooltip of, a slot beside the last, it moves
-     * there at once and says what that one has. */
-    if (tb_widget_alive(gui->tooltip) && tb_widget_equal(owner, gui->tooltip_owner))
+    /* Asked already for this very widget, and shown, or with nothing to
+     * show: nothing to do. Shown for another widget it is also the tooltip
+     * of, a slot beside the last, it moves there at once and says what that
+     * one has. */
+    if (tb_widget_equal(owner, gui->tooltip_owner))
     {
         return;
     }
@@ -216,6 +241,7 @@ void tb_gui_update_tooltips(tb_gui *gui)
     {
         return;
     }
+    const bool shown = tb_widget_alive(gui->tooltip);
     gui->tooltip = found;
     gui->tooltip_owner = owner;
     if (tooltip->command.callback != NULL)
@@ -229,6 +255,17 @@ void tb_gui_update_tooltips(tb_gui *gui)
             gui->tooltip_owner = TB_WIDGET_NONE;
             return;
         }
+    }
+    if (tb_gui_tooltip_blank(gui, found))
+    {
+        /* Nothing to say of this widget: it is not asked again until the
+         * mouse or the focus is on another. */
+        gui->tooltip = TB_WIDGET_NONE;
+        if (shown)
+        {
+            tb_widget_close_popup(found);
+        }
+        return;
     }
     if (focused)
     {

@@ -541,10 +541,23 @@ bool tb_gui_takes_focus(tb_gui *gui, tb_widget widget, uint32_t flags)
 
 bool tb_widget_focus(tb_widget widget)
 {
-    if (!tb_gui_takes_focus(widget.gui, widget,
-                            TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK))
+    const uint32_t flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK;
+
+    if (!tb_widget_alive(widget))
     {
         return false;
+    }
+    if (!tb_gui_takes_focus(widget.gui, widget, flags))
+    {
+        /* The focus is given only to what is shown, and a widget made
+         * visible since the widgets were last placed is not shown yet: a
+         * dialogue's choices, shown and focused in one command. They are
+         * placed first. */
+        tb_gui_layout(widget.gui);
+        if (!tb_gui_takes_focus(widget.gui, widget, flags))
+        {
+            return false;
+        }
     }
     tb_gui_give_focus(widget.gui, widget, true);
     return true;

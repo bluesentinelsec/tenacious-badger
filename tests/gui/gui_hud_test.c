@@ -393,6 +393,33 @@ TB_TEST(gui_hud, an_animation_that_waits_does_not_replace_the_one_it_waits_for)
     gui_fixture_close(&fixture);
 }
 
+/* A widget hidden, then shown and given the focus in one breath, takes it:
+ * a conversation's choices are shown when its line is read, and the first
+ * has the focus at once. */
+TB_TEST(gui_hud, a_widget_made_visible_takes_the_focus_at_once)
+{
+    gui_fixture fixture = {0};
+
+    gui_fixture_open(&fixture, 1.0f);
+    const tb_widget root = tb_gui_root(fixture.gui);
+    const tb_widget shown = gui_box_of(root, gui_focus_box_class(), 40.0f, 40.0f);
+    const tb_widget hidden = gui_box_of(root, gui_focus_box_class(), 40.0f, 40.0f);
+    tb_gui_stats stats = {0};
+
+    TB_TEST_REQUIRE(tb_grid(shown, NULL));
+    TB_TEST_REQUIRE(tb_grid(hidden, &(tb_grid_options){.column = 1}));
+    tb_widget_set_visible(hidden, false);
+    gui_update(&fixture);
+    TB_TEST_REQUIRE(tb_widget_focus(shown));
+    TB_TEST_EXPECT(!tb_widget_focus(hidden));
+    tb_widget_set_visible(hidden, true);
+    TB_TEST_EXPECT(tb_widget_focus(hidden));
+    tb_gui_stats_of(fixture.gui, &stats);
+    TB_TEST_EXPECT(tb_widget_equal(stats.focus, hidden));
+    TB_TEST_EXPECT(!tb_widget_focus(TB_WIDGET_NONE));
+    gui_fixture_close(&fixture);
+}
+
 /* ---------------------------------------------------------------------------
  * Carrying: drag and drop without a mouse.
  * ------------------------------------------------------------------------- */

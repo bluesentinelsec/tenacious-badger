@@ -204,6 +204,13 @@ set(TB_TEST_CASE_SOURCES
     # What a game's interface needs of the GUI, and the RPG interface demo:
     # its game, and its screens built without a window.
     gui/gui_hud_test.c
+    demo/rpg_state_test.c
+    demo/rpg_screens_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_state.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_screens.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_hud.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_inventory.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_pages.c"
     game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c
@@ -330,6 +337,8 @@ function(tb_add_tests target)
         "${CMAKE_CURRENT_SOURCE_DIR}/support"
         # The level designer demo's world, which is tested without its GUI.
         "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer"
+        # The RPG interface demo's game and screens, tested without a window.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
         # The framework's own cases test its internal interfaces.
         "${CMAKE_CURRENT_SOURCE_DIR}/framework/src")
     tb_configure_target(${target})
@@ -884,7 +893,7 @@ if(TARGET badger_studio)
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")
     foreach(demo triangle text ui gui gui_tool gui_fonts level_designer lighting display input
-            gamepad)
+            gamepad rpg_ui)
         add_test(NAME studio.draws_${demo}_on_the_null_backend
             COMMAND badger_studio --renderer null --demo ${demo} --card --frames 3)
         list(APPEND tb_studio_null_tests studio.draws_${demo}_on_the_null_backend)
@@ -907,7 +916,7 @@ if(TARGET badger_studio)
         # Shader Model 5, its resources bound from their heap indices.
         foreach(backend d3d12 d3d11)
             foreach(demo shapes materials lighting sky_cube text skinning ui gui gui_tool gui_fonts
-                    level_designer display)
+                    level_designer display rpg_ui)
                 if(backend STREQUAL "d3d11" AND demo STREQUAL "gui_fonts")
                     continue()
                 endif()
