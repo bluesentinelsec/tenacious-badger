@@ -130,7 +130,18 @@ typedef struct tb_gui_field
      * the text when it is done, as a spin box does on Enter. */
     bool deferred;
     bool dirty; /* edited since its kind last took the text */
+    /* Its edits, to take back and to make again; NULL until the first. */
+    struct tb_gui_field_history *history;
 } tb_gui_field;
+
+/* Take back the last edit, or make again the last taken back: false when
+ * there is none, or the field is read only. Its variable is set and its
+ * change sent as for any edit, and its validation may refuse. */
+bool tb_gui_field_undo(tb_widget widget, tb_gui_field *field);
+bool tb_gui_field_redo(tb_widget widget, tb_gui_field *field);
+/* How many edits there are to take back, and to make again. */
+size_t tb_gui_field_undo_count(const tb_gui_field *field);
+size_t tb_gui_field_redo_count(const tb_gui_field *field);
 
 /* Make and release a field's buffer. */
 void tb_gui_field_init(tb_gui_field *field, bool multiline);

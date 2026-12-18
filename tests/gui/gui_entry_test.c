@@ -130,7 +130,7 @@ TB_TEST(gui_entry, the_clipboard_copies_cuts_and_pastes)
     gui_key(&fixture, TB_KEY_C, TB_MODIFIER_CONTROL);
     TB_TEST_EXPECT(tb_text_equal(tb_gui_clipboard(fixture.gui), TB_TEXT("kept")));
     /* Another shortcut is not the entry's. */
-    gui_key(&fixture, TB_KEY_Z, TB_MODIFIER_CONTROL);
+    gui_key(&fixture, TB_KEY_G, TB_MODIFIER_CONTROL);
     TB_TEST_EXPECT(tb_text_equal(text_of(entry), TB_TEXT(" twoone")));
     gui_fixture_close(&fixture);
 }

@@ -424,6 +424,8 @@ static void tb_gui_set_focus(tb_gui *gui, tb_widget target)
         return;
     }
     gui->focus = target;
+    gui->focus_time = gui->time;
+    gui->focus_tip_spent = false;
     gui->focus_engaged = false;
     if (tb_widget_alive(old))
     {
@@ -1029,6 +1031,41 @@ static void tb_gui_back(tb_gui *gui)
 /* A key, or an action fed: to the popup in front; or as Tab; or to the
  * widget with the focus and its ancestors, then done as its action when no
  * kind used it. */
+/* Whether the focus is in a field that is typed in, where a key without
+ * Control, Alt or Command is text and no accelerator: a menu's "Del" or
+ * "A" does not fire while a name is being typed. */
+static bool tb_gui_typing_takes(tb_gui *gui, const tb_gui_key_press *press)
+{
+    const uint32_t chord =
+        (uint32_t)TB_MODIFIER_CONTROL | (uint32_t)TB_MODIFIER_ALT | (uint32_t)TB_MODIFIER_SUPER;
+    const bool function = press->key >= TB_KEY_F1 && press->key <= TB_KEY_F12;
+
+    if (!tb_widget_alive(gui->focus) || (press->modifiers & chord) != 0 || function)
+    {
+        return false;
+    }
+    const uint32_t flags = tb_gui_node_at(gui, gui->focus.index)->kind->flags;
+    return (flags & TB_WIDGET_CLASS_FOCUS_ON_CLICK) != 0;
+}
+
+/* A key that nothing used, offered to the menu bars shown: Alt with a
+ * title's mnemonic opens its menu, and an accelerator chooses its item. */
+static bool tb_gui_menu_key_press(tb_gui *gui, const tb_gui_key_press *press)
+{
+    const uint32_t chord = (uint32_t)TB_MODIFIER_CONTROL | (uint32_t)TB_MODIFIER_SUPER;
+
+    if (tb_gui_typing_takes(gui, press))
+    {
+        return false;
+    }
+    if ((press->modifiers & TB_MODIFIER_ALT) != 0 && (press->modifiers & chord) == 0 &&
+        !press->repeat && tb_gui_menubar_activate(gui, press->key))
+    {
+        return true;
+    }
+    return tb_gui_invoke_accelerator(gui, press->key, press->modifiers);
+}
+
 static void tb_gui_press_key(tb_gui *gui, const tb_gui_key_press *press)
 {
     const tb_widget popup = tb_gui_active_popup(gui);
@@ -1078,6 +1115,12 @@ static void tb_gui_press_key(tb_gui *gui, const tb_gui_key_press *press)
         }
         return;
     }
+    /* A key nothing with the focus used is a menu's, where a menu bar says
+     * so by an item's accelerator, or by a title's mnemonic with Alt. */
+    if (tb_gui_menu_key_press(gui, press))
+    {
+        return;
+    }
     if (action >= TB_GUI_NAV_UP && action <= TB_GUI_NAV_RIGHT)
     {
         (void)tb_gui_focus_direction(gui, action);
@@ -1097,6 +1140,9 @@ static void tb_gui_key(tb_gui *gui, const tb_window_event *event)
 
     gui->modifiers = event->modifiers;
     gui->tooltip_spent = true;
+    /* A key hides the tooltip of the focus; one that moves the focus
+     * starts the next widget's. */
+    gui->focus_tip_spent = true;
     if (press.action != TB_GUI_NAV_NONE)
     {
         gui->focus_visible = true;
@@ -1145,6 +1191,7 @@ static void tb_gui_handle_event(tb_gui *gui, const tb_window_event *event)
         tb_gui_move_mouse(gui, event);
         break;
     case TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN:
+        gui->alt_alone = false;
         tb_gui_move_mouse(gui, event);
         tb_gui_press(gui, event);
         break;
@@ -1169,10 +1216,19 @@ static void tb_gui_handle_event(tb_gui *gui, const tb_window_event *event)
         {
             break;
         }
+        /* Alt alone is the menu bar's; with any other key, it is a chord. */
+        gui->alt_alone = (event->key == TB_KEY_LEFT_ALT || event->key == TB_KEY_RIGHT_ALT) &&
+                         (gui->alt_alone || !event->repeat) &&
+                         !tb_widget_alive(tb_gui_active_popup(gui));
         tb_gui_key(gui, event);
         break;
     case TB_WINDOW_EVENT_KEY_UP:
         gui->modifiers = event->modifiers;
+        if (gui->alt_alone && (event->key == TB_KEY_LEFT_ALT || event->key == TB_KEY_RIGHT_ALT))
+        {
+            (void)tb_gui_menubar_activate(gui, TB_KEY_UNKNOWN);
+        }
+        gui->alt_alone = false;
         break;
     case TB_WINDOW_EVENT_TEXT_INPUT:
         tb_gui_type_text(gui, event);

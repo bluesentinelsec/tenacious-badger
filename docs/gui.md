@@ -553,6 +553,16 @@ alone; `max_length` counts characters; `read_only` text is selected and
 copied, never changed. `tb_widget_selection` and `tb_widget_select` read
 and place the caret and the selection by byte offsets.
 
+**Edits are taken back.** Control with Z takes back the last edit, and
+with Y, or Shift and Z, makes it again (`tb_widget_undo`,
+`tb_widget_redo`, and their counts, for an Edit menu). A run of typing is
+one edit, begun anew at each word; so are characters erased one after
+another; a paste, a cut, a word erased, and a selection typed over are
+each one. The text put back is an edit like any other: validated, set in
+the widget's variable, and sent as a change. A field keeps its newest 128
+edits, or a megabyte of them. Text the program sets, or a variable
+brings, starts them over, and a field that is read only takes none back.
+
 **A list over every widget.** A combo box's list drops below it, or above
 when it fits only there, as a [popup](#popups): a child of the combo box,
 as wide as it, drawn above every widget and modal one. A press outside it
@@ -708,6 +718,27 @@ turns a check item, sets a radio item and clears the others of its group,
 and then calls its command. A context menu is shown at a point with
 `tb_menu_popup`, from a binding to a press of the right button.
 
+**A menu bar answers the keyboard for its window**, the productivity
+layer's part, which its `accelerators` property turns off:
+
+- **Accelerators fire.** A key that nothing with the focus used chooses
+  the item whose accelerator it is, in the bar's menus and the menus they
+  cascade to: "Ctrl+S" saves from anywhere in the window. Control and
+  Command are one, so the same text is Command+S on a Mac.
+  `tb_gui_parse_accelerator()` reads the text ("Ctrl+Shift+Z",
+  "Alt+Enter", "F5", "Del"), and `tb_gui_invoke_accelerator()` is the
+  primitive, for an application that routes keys itself.
+- **A field being typed in keeps the keys of typing.** With the focus in
+  an entry or a text box, a key without Control, Alt or Command is text or
+  an edit, and no menu's: "Del" erases a character and deletes nothing
+  else. A chord the field does not use, and a function key, reach the
+  menu all the same.
+- **Alt opens the bar.** Pressed and let go, it opens the first title's
+  menu, walked by the arrows from there; with a title's mnemonic, it opens
+  that title's. Alt held for a chord, or for a click, opens nothing.
+- With a modal widget shown, the keys are its own: a menu bar behind it is
+  not asked.
+
 ### Tooltips
 
 `tb_tooltip(widget, &(tb_tooltip_desc){.text = "Save the level"})` gives a
@@ -717,6 +748,10 @@ for the theme's `tooltip_delay` or the tooltip's own `delay`, it is shown
 below the mouse as a passive popup. It hides when the mouse moves to
 another widget, a button is pressed, or a key goes down, and shows again
 only once the mouse has moved to another widget and back.
+
+No tooltip needs a mouse: the widget the keyboard or a gamepad moved the
+focus to shows its own once the focus has rested on it as long, below the
+widget. A key hides it, and the focus moving on starts the next widget's.
 
 ### Trees
 
@@ -1816,11 +1851,10 @@ thread that renders. GUIs are independent of one another.
 ## Not done yet
 
 - A combo box typed in (Tk's editable `ttk.Combobox`), and a spin box of
-  a list of values; undo in text.
+  a list of values.
 - Menus', lists', and trees' items in layout files, which have no type
-  for a list yet, nor for an image or a draw callback; a menu bar opened
-  by Alt and its titles' mnemonics; a notebook as large as its largest
-  page, rather than its chosen one (#337).
+  for a list yet, nor for an image or a draw callback; a notebook as
+  large as its largest page, rather than its chosen one (#337).
 - A slider's value written scaled, as a volume of 0 to 1 shown as a
   percentage.
 - A theme saved to a file, and a widget's own theme (`tb_widget_set_style_theme`)
@@ -1902,6 +1936,14 @@ keys on them, their variables, a surface's points), a drag carried,
 dropped up the tree, begun by a source, and ended every way, and the looks:
 the registry, each look light and dark with text that reads on its ground,
 widgets restyled as it changes, and a look registered by a game.
+`gui_keyboard_test.c` covers the keyboard alone: typing taken back a
+word at a time and made again, pastes, cuts and erasures as steps, text
+put back validated and set in its variable, the steps a field keeps;
+accelerators read from every form of their text and refused when they
+name no key; a menu bar's items chosen by their keys, in cascades, never
+when disabled, hidden, turned off, or behind a modal widget; a field
+being typed in keeping the keys of typing; Alt alone and with a mnemonic,
+and not as part of a chord; and the focus showing a widget's tooltip.
 `gui_animate_test.c` covers animation: a widget and what is in it drawn
 moved, sized and faded with its place and its neighbor untouched, still
 clipped by what it is in, and found by the mouse where it is drawn; a

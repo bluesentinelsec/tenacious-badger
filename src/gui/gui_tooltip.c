@@ -148,7 +148,16 @@ void tb_gui_update_tooltips(tb_gui *gui)
 {
     const bool resting = gui->mouse_inside && !gui->tooltip_spent &&
                          tb_widget_alive(gui->hovered) && !tb_widget_alive(gui->pressed);
-    const tb_widget found = resting ? tb_gui_tooltip_for(gui, gui->hovered) : TB_WIDGET_NONE;
+    tb_widget found = resting ? tb_gui_tooltip_for(gui, gui->hovered) : TB_WIDGET_NONE;
+    /* Without a mouse resting on one, the widget the keyboard or a gamepad
+     * moved the focus to shows its own, so that no tooltip needs a mouse. */
+    const bool focused = !tb_widget_alive(found) && gui->focus_visible && !gui->focus_tip_spent &&
+                         tb_widget_alive(gui->focus) && !tb_widget_alive(gui->pressed) &&
+                         tb_gui_node_at(gui, gui->focus.index)->shown;
+    if (focused)
+    {
+        found = tb_gui_tooltip_for(gui, gui->focus);
+    }
 
     if (tb_widget_alive(gui->tooltip) && !tb_widget_equal(found, gui->tooltip))
     {
@@ -163,11 +172,20 @@ void tb_gui_update_tooltips(tb_gui *gui)
     const tb_gui_tooltip *const tooltip = tb_widget_data(found);
     const double delay =
         (double)(tooltip->delay > 0.0f ? tooltip->delay : gui->theme.tooltip_delay);
-    if (gui->time - gui->hover_time < delay)
+    if (gui->time - (focused ? gui->focus_time : gui->hover_time) < delay)
     {
         return;
     }
     gui->tooltip = found;
+    if (focused)
+    {
+        /* Below the widget itself: there is no mouse to hang it from. */
+        (void)tb_widget_popup(
+            found, &(tb_gui_popup_options){.anchor = tb_gui_node_at(gui, gui->focus.index)->rect,
+                                           .placement = TB_GUI_POPUP_BELOW,
+                                           .passive = true});
+        return;
+    }
     (void)tb_widget_popup(
         found, &(tb_gui_popup_options){
                    .anchor = {.x = gui->mouse.x, .y = gui->mouse.y + TB_GUI_TOOLTIP_DROP},
