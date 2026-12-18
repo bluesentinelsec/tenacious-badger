@@ -393,6 +393,8 @@ left corner of every developer demo.
 | `gui_tool` | GUI | [The GUI](gui.md) in the shape of an editor: a menu bar (cascades, check and radio items, accelerators' text, mnemonics) over a paned window of an outliner, a tree view with a column of types, and a notebook of an asset list in a scroll frame with a context menu, a page of details with tooltips, and a viewport drawn by a canvas callback beside an image; message dialogs confirm quitting and deleting |
 | `gui_fonts` | GUI | [The GUI](gui.md) as a small tool built from code alone, in the dark tool theme: a font browser over the [font catalog](fonts.md), with a tree view of its families and their styles and weights, an entry of sample text, a preview of the chosen font at the size of each of the catalog's roles drawn by a canvas widget in the font itself, and the font's facts (family, style, weight, italic, category, license, pixel size, file) in a grid, beside the tree in a paned window |
 | `level_designer` | GUI | [The GUI](gui.md) as a game development tool around a 3D scene: [the level designer](#the-level-designer) |
+| `data_browser` | GUI | [The GUI](gui.md) as a data management application: [the data browser](#the-data-browser), a [table](gui.md#tables) over 100,000 records it holds none of |
+| `graph_editor` | GUI | [The GUI](gui.md) as a node graph editor an application builds itself: [the graph editor](#the-graph-editor), a canvas widget painted through a [view](gui.md#images-and-canvases) |
 | `display` | Misc | [The display policy](display.md): the shapes, lit under a sky, in the viewport; the design's border, its corners and middle, the edge of what the viewport shows, a grid, pixel art still and turning, and a line of text, in the design's units; a GUI panel of a button for each hotkey; and what the window, the frame, the viewport, its design rectangle, its target, the mouse, the camera and the policy are. F1 to F7 change the aspect, the scale mode, the render mode, the design size, the window's mode, whether resizing keeps the design's aspect, and the camera's axis constraint; Alt+Enter switches windowed and borderless |
 | `clear` | Misc | The swap chain cleared to a plain color |
 
@@ -534,6 +536,72 @@ window, a tree view filled from the catalog, an entry on a text variable,
 a canvas widget whose callback draws the sample at each role's size in the
 chosen font (`tb_gui_text_block::face`), and a grid of labels set when the
 tree's selection changes. It starts on the UI role's font.
+
+## The data browser
+
+The `data_browser` demo is a data management application: an inventory of
+100,000 generated parts in a [table](gui.md#tables). It covers the window,
+as a tool does.
+
+- **The table holds no record.** The demo's store is the table's data
+  source: the table asks it for the cells of the rows in view, so a frame
+  costs what the window shows. A part that has run out has its quantity in
+  red, by the source's cell color.
+- **Sorting.** A click on a heading sorts every record by it, numbers as
+  numbers and text as text, and another click the other way.
+- **Searching.** The search field shows only the rows that hold what is
+  typed, in any column.
+- **Editing.** A double click on a cell, or F2, edits it in place. The
+  store checks what was typed by its field's rule (a name of 1 to 23
+  characters, one of the categories, a whole quantity, a price), and a
+  text it refuses keeps the editor open while the status bar says why. An
+  id is not edited.
+- **Rows.** Add appends a part and scrolls to it; Delete removes the rows
+  chosen, with Shift and Control choosing several.
+- **Files.** Export writes the records as comma-separated values to
+  `badger-data-browser.csv` in the user's data directory, and Import reads
+  them back, all or nothing: a line that breaks a rule is named, and
+  nothing is replaced.
+
+Its three files show the split a tool keeps: `data_store.c` is the records
+and their rules, with no GUI; `data_browser_ui.c` builds the window on any
+GUI, which is how its tests drive it without a window; and
+`data_browser.c` is the studio's scene.
+
+## The graph editor
+
+The `graph_editor` demo is a node graph editor. The GUI has no kind for
+one: the demo makes it from a canvas widget, a paint
+[view](gui.md#images-and-canvases), bindings, a menu and an
+[inspector](gui.md#the-inspector), which is what an application with a
+drawing of its own does. It opens on 1,000 nodes of arithmetic in chains.
+
+- **Nodes** hold a number, add, multiply or negate their inputs, or show a
+  result. Each shows what it comes to, worked out again as the graph is
+  edited; a node with an input that is not joined shows `?`.
+- **Links.** Drag from an output to an input, or onto a node for its first
+  free input. Drag a link off an input to let it go, or to join it
+  elsewhere. A link that would make a loop is refused, and the status bar
+  says so.
+- **The view.** The wheel zooms about the mouse, the middle button (or Alt
+  and the left) pans, and F frames the whole graph. Only what the view
+  shows is painted, and below a third of its size a node is its shape
+  alone.
+- **The selection.** A click selects a node, Control toggles one and Shift
+  adds one; a drag over nothing selects by a band. The selected nodes are
+  dragged together.
+- **Editing.** Control+C, Control+V and Control+D copy, paste and
+  duplicate nodes with the links among them; Delete removes them with
+  their links; Control+G puts them in a group, which frames them wherever
+  they go and is dragged by its heading, and Control+Shift+G takes them
+  out. A right click opens a menu of all of it, and adds a node where it
+  was clicked.
+- **The inspector** shows the one node selected: its title and, for a
+  number, its value, which change the graph as they are typed.
+
+As the data browser's, its files are a model with no GUI
+(`graph_model.c`), a window built on any GUI (`graph_editor_ui.c`), and
+the studio's scene.
 
 ## The level designer
 

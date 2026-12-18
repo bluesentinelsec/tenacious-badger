@@ -771,3 +771,14 @@ text, the label before it, or one given with
 `tb_gui_accessible_walk()` reads a window out as it is drawn. It is what a
 bridge to an operating system's accessibility API will be written over.
 See [accessibility](gui.md#accessibility).
+
+The studio gains two tools built with the retained GUI, each a benchmark
+of what the GUI makes. The Data Browser is a data management application:
+100,000 records in a table that holds none of them, sorted by a heading,
+searched, edited in place by each field's rule, and exported to and
+imported from a file. The Graph Editor is a node graph editor the GUI has
+no kind for, made from a canvas widget and a paint view: 1,000 nodes
+dragged, joined by curves, zoomed, panned, selected by a band, copied and
+grouped, and worked out as they are edited. See
+[the data browser](demo.md#the-data-browser) and
+[the graph editor](demo.md#the-graph-editor).
