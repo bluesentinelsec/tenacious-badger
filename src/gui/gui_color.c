@@ -702,7 +702,7 @@ tb_widget tb_colorpicker(tb_widget parent, const tb_color_desc *desc)
     (void)tb_grid(picker->field, &(tb_grid_options){.sticky = TB_STICKY_W});
     (void)tb_bind(picker->field, TB_GUI_EVENT_CHANGED, tb_gui_colorpicker_typed, NULL);
     tb_gui_color_apply(widget, desc);
-    tb_gui_colorpicker_show_text(tb_gui_colorpicker_of(widget));
+    tb_gui_colorpicker_show_text(picker);
     return widget;
 }
 
@@ -771,8 +771,6 @@ static void tb_gui_colorbutton_open(tb_widget widget, tb_gui_colorbutton *button
         const tb_widget picker =
             tb_colorpicker(widget, &(tb_color_desc){.alpha = button->held.alpha,
                                                     .command = tb_gui_colorbutton_picked});
-        /* Making it may have moved the widgets' data. */
-        button = tb_gui_colorbutton_of(widget);
         button->picker = picker;
     }
     (void)tb_color_widget_set(button->picker, button->held.color);
