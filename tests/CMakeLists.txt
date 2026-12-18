@@ -233,6 +233,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_looks_test.c
     gui/gui_paint_test.c
     gui/gui_table_test.c
+    gui/gui_text_box_test.c
     gui/gui_iconview_test.c
     gui/gui_treeview_edit_test.c
     gui/gui_performance_test.c

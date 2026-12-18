@@ -2026,6 +2026,57 @@ TB_API size_t tb_widget_undo_count(tb_widget widget);
 /** @brief How many edits taken back there are to make again. */
 TB_API size_t tb_widget_redo_count(tb_widget widget);
 
+/**
+ * @brief Put text in place of a range of a widget's text, as an edit of the
+ * user's: an entry, a text box, or a spin box. It is validated, kept as one
+ * step to take back, set in the widget's variable and sent as a change;
+ * the caret goes after it. What a Replace command, a snippet or a
+ * completion does, where tb_widget_set_text() would start the edits over.
+ * @param begin The first byte replaced. @param end The byte after the last;
+ * equal to `begin` to insert. Both on characters' boundaries.
+ * @param text What to put there; copied.
+ * @return false when the widget edits no text, is read only, or the range
+ * is not within its text. A validation may still refuse the edit.
+ */
+TB_API bool tb_widget_edit_text(tb_widget widget, size_t begin, size_t end, tb_text text);
+
+/** @brief Scroll a widget's text so that its caret is seen, as typing
+ * does. @return false when it edits no text. */
+TB_API bool tb_widget_see_caret(tb_widget widget);
+
+/** @brief How tb_gui_find_text() looks. Zero is forward, by the case. */
+typedef enum tb_gui_find_flags
+{
+    TB_GUI_FIND_IGNORE_CASE = 1u << 0, /**< ASCII letters match in either case. */
+    TB_GUI_FIND_BACKWARD = 1u << 1,    /**< The last match that ends at or before `from`. */
+    TB_GUI_FIND_WHOLE_WORD = 1u << 2   /**< With no letter, digit or underscore beside it. */
+} tb_gui_find_flags;
+
+/**
+ * @brief Find text in text: the primitive a Find command is made of.
+ * @param text Where to look. @param needle What for; empty is never found.
+ * @param from Forward, the first byte a match may begin at; backward, the
+ * byte a match must end at or before.
+ * @param flags #tb_gui_find_flags.
+ * @return The byte the match begins at; SIZE_MAX when there is none.
+ * @par Threading Thread-safe.
+ */
+TB_API size_t tb_gui_find_text(tb_text text, tb_text needle, size_t from, uint32_t flags);
+
+/**
+ * @brief The line and the column of a byte of a text, both from 1: lines
+ * are what `\n` ends, and a column counts characters, not bytes.
+ * @param offset A byte of the text, or its length. @param[out] line
+ * Required. @param[out] column Required.
+ * @par Threading Thread-safe.
+ */
+TB_API void tb_gui_text_position(tb_text text, size_t offset, size_t *line, size_t *column);
+
+/** @brief The byte of a text at a line and a column, both from 1: a line
+ * past the last is the text's end, and a column past a line's end is that
+ * line's end. @par Threading Thread-safe. */
+TB_API size_t tb_gui_text_offset(tb_text text, size_t line, size_t column);
+
 /** @brief The text that Ctrl+C and Ctrl+X last copied from a widget.
  * @return Borrowed until it next changes; empty for none. */
 TB_API tb_text tb_gui_clipboard(const tb_gui *gui);
@@ -2127,7 +2178,7 @@ typedef enum tb_text_wrap
 
 /** @brief A text box: several lines of text, read or typed, Tk's `text`.
  * Properties: `text`, `variable`, `width`, `height`, `wrap`, `max_length`,
- * `read_only`. */
+ * `read_only`, `tab_spaces`, `auto_indent`. */
 typedef struct tb_text_box_desc
 {
     const char *text;   /**< Its first text, when it has no variable; copied. */
@@ -2148,6 +2199,81 @@ typedef struct tb_text_box_desc
  * @param desc Optional. @return None when `parent` is stale.
  */
 TB_API tb_widget tb_text_box(tb_widget parent, const tb_text_box_desc *desc);
+
+/* What an editor makes of a text box. A text box is the primitive: text,
+ * a caret, edits and their history. A code editor's colors, its gutter of
+ * line numbers and its scroll bar are the application's, drawn from what
+ * these functions say; nothing here knows a language.
+ *
+ * A text box keeps its text laid out from one update to the next, and
+ * draws the rows in view alone, so a file of thousands of lines costs what
+ * its window shows while it is read, and one layout when it is edited. */
+
+/** @brief A range of a text box's text drawn in a color of its own. */
+typedef struct tb_text_box_span
+{
+    size_t begin;  /**< The first byte. */
+    size_t end;    /**< The byte after the last. */
+    tb_vec4 color; /**< In place of the style's text color. */
+} tb_text_box_span;
+
+/**
+ * @brief Color ranges of a text box's text: asked each time the box is
+ * drawn, for the rows in view alone, so a syntax highlighter reads what is
+ * seen and no more.
+ * @param widget The text box.
+ * @param text All of its text; borrowed for the call.
+ * @param begin The first byte in view. @param end The byte after the last.
+ * @param[out] spans Where to write ranges: in order, apart from one
+ * another, on characters' boundaries. Ranges outside what was asked are
+ * cut to it.
+ * @param capacity How many may be written.
+ * @param user As given.
+ * @return How many were written.
+ */
+typedef size_t tb_text_highlighter(tb_widget widget, tb_text text, size_t begin, size_t end,
+                                   tb_text_box_span *spans, size_t capacity, void *user);
+
+/** @brief Give a text box a highlighter, or none (NULL): its text is then
+ * drawn in the style's color. @return false for another kind. */
+TB_API bool tb_text_box_set_highlighter(tb_widget text_box, tb_text_highlighter *highlighter,
+                                        void *user);
+
+/** @brief A row of a text box's text as it is drawn: a line, or the part
+ * of a wrapped line that fits across. */
+typedef struct tb_text_box_line
+{
+    size_t number; /**< The line it is of, from 1. */
+    bool begins;   /**< It begins its line; false for a wrapped line's later rows. */
+    size_t begin;  /**< The byte it begins at. */
+    size_t end;    /**< The byte after its last. */
+    float top;     /**< Its top, in units of the GUI. */
+    float height;  /**< A row's height, in units. */
+} tb_text_box_line;
+
+/**
+ * @brief The rows of a text box that are in view, from the top: what a
+ * gutter of line numbers draws beside, and what a marker in the margin is
+ * placed by.
+ * @param[out] lines Required when `capacity` is more than 0.
+ * @return How many were written; 0 for another kind.
+ */
+TB_API size_t tb_text_box_lines(tb_widget text_box, tb_text_box_line *lines, size_t capacity);
+
+/**
+ * @brief How far a text box's text is scrolled, and how large it is: what
+ * a scroll bar beside it shows.
+ * @param[out] offset Optional: units scrolled, across and down.
+ * @param[out] content Optional: the size of all its text, in units.
+ * @param[out] view Optional: the size of the part that is seen.
+ * @return false for another kind.
+ */
+TB_API bool tb_text_box_scroll(tb_widget text_box, tb_vec2 *offset, tb_vec2 *content,
+                               tb_vec2 *view);
+
+/** @brief Scroll a text box's text, kept within it: what a scroll bar's
+ * command does. @return false for another kind. */
+TB_API bool tb_text_box_scroll_to(tb_widget text_box, tb_vec2 offset);
 
 /* ---------------------------------------------------------------------------
  * Spin boxes, sliders, and progress bars.

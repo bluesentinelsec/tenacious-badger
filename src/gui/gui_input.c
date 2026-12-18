@@ -2,6 +2,7 @@
  * mouse and the one pressed, the keyboard's focus, modal widgets, and the
  * bindings each event calls. */
 #include "gui_internal.h"
+#include "gui_values.h"
 
 #include "badger/assert.h"
 #include "badger/memory.h"
@@ -1078,7 +1079,12 @@ static void tb_gui_press_key(tb_gui *gui, const tb_gui_key_press *press)
         tb_gui_popup_key(gui, popup, press);
         return;
     }
-    if (action == TB_GUI_NAV_NEXT || action == TB_GUI_NAV_PREVIOUS)
+    /* Tab goes to the next widget, unless the one with the focus types
+     * it: a text box that keeps tabs. Shift with Tab still goes back, so
+     * the keyboard is never held there. */
+    const bool typed =
+        action == TB_GUI_NAV_NEXT && press->key == TB_KEY_TAB && tb_gui_field_takes_tab(target);
+    if ((action == TB_GUI_NAV_NEXT || action == TB_GUI_NAV_PREVIOUS) && !typed)
     {
         tb_gui_focus_next(gui, action == TB_GUI_NAV_PREVIOUS);
         return;
@@ -1106,7 +1112,7 @@ static void tb_gui_press_key(tb_gui *gui, const tb_gui_key_press *press)
         gui->focus_engaged = true;
         return;
     }
-    const bool skip_kind = idle && action != TB_GUI_NAV_NONE;
+    const bool skip_kind = idle && action != TB_GUI_NAV_NONE && !typed;
     if (tb_gui_offer_key(gui, target, target, press, true, skip_kind, &by_target))
     {
         if (by_target && engages && tb_widget_equal(target, gui->focus))

@@ -4,6 +4,7 @@
 
 #include "badger/assert.h"
 
+#include <math.h>
 #include <stddef.h>
 
 /* Characters wide, and lines high, unless chosen. */
@@ -344,6 +345,31 @@ static bool tb_gui_text_box_set_wrap(tb_widget widget, void *data, const tb_gui_
     return true;
 }
 
+static bool tb_gui_text_box_get_tab(tb_widget widget, const void *data, tb_gui_value *value)
+{
+    const tb_gui_entry *const box = data;
+
+    (void)widget;
+    *value = tb_gui_int(box->field.tab_spaces);
+    return true;
+}
+
+/* The most spaces a Tab types (gui_field.c's own bound). */
+#define TB_GUI_TEXT_BOX_MOST_TAB 16
+
+static bool tb_gui_text_box_set_tab(tb_widget widget, void *data, const tb_gui_value *value)
+{
+    tb_gui_entry *const box = data;
+
+    (void)widget;
+    if (value->integer < 0 || value->integer > TB_GUI_TEXT_BOX_MOST_TAB)
+    {
+        return false;
+    }
+    box->field.tab_spaces = value->integer;
+    return true;
+}
+
 static const tb_gui_property tb_gui_text_box_properties[] = {
     TB_GUI_ENTRY_TEXT,
     TB_GUI_ENTRY_VARIABLE,
@@ -361,6 +387,13 @@ static const tb_gui_property tb_gui_text_box_properties[] = {
      .set = tb_gui_text_box_set_wrap},
     TB_GUI_ENTRY_MAX,
     TB_GUI_ENTRY_READ_ONLY,
+    {.name = "tab_spaces",
+     .type = TB_GUI_TYPE_INT,
+     .get = tb_gui_text_box_get_tab,
+     .set = tb_gui_text_box_set_tab},
+    {.name = "auto_indent",
+     .type = TB_GUI_TYPE_BOOL,
+     .offset = offsetof(tb_gui_entry, field.auto_indent)},
 };
 
 static const tb_widget_class tb_gui_text_box_kind = {
@@ -408,4 +441,105 @@ tb_widget tb_text_box(tb_widget parent, const tb_text_box_desc *desc)
     (void)tb_widget_set(widget, "max_length", &max_length);
     (void)tb_widget_set(widget, "read_only", &read_only);
     return widget;
+}
+
+/* ---------------------------------------------------------------------------
+ * What an editor makes of a text box.
+ * ------------------------------------------------------------------------- */
+
+/* A text box's data, or an entry's: NULL for any other kind. */
+static tb_gui_entry *tb_gui_entry_of(tb_widget widget)
+{
+    const tb_widget_class *const kind = tb_widget_class_of(widget);
+
+    if (kind == &tb_gui_text_box_kind || kind == &tb_gui_entry_kind)
+    {
+        return tb_widget_data(widget);
+    }
+    return NULL;
+}
+
+bool tb_text_box_set_highlighter(tb_widget widget, tb_text_highlighter *highlighter, void *user)
+{
+    tb_gui_entry *const box = tb_gui_entry_of(widget);
+
+    if (box == NULL || tb_widget_class_of(widget) != &tb_gui_text_box_kind)
+    {
+        return false;
+    }
+    box->field.highlighter = highlighter;
+    box->field.highlighter_user = user;
+    return true;
+}
+
+size_t tb_text_box_lines(tb_widget widget, tb_text_box_line *lines, size_t capacity)
+{
+    tb_gui_entry *const box = tb_gui_entry_of(widget);
+
+    TB_ASSERT(lines != NULL || capacity == 0);
+    if (box == NULL || capacity == 0)
+    {
+        return 0;
+    }
+    tb_gui_field_sync(&box->field);
+    return tb_gui_field_lines(widget, &box->field,
+                              tb_gui_entry_text_rect(widget, tb_widget_rect(widget)), lines,
+                              capacity);
+}
+
+bool tb_text_box_scroll(tb_widget widget, tb_vec2 *offset, tb_vec2 *content, tb_vec2 *view)
+{
+    tb_gui_entry *const box = tb_gui_entry_of(widget);
+    tb_vec2 scrolled = {0};
+    tb_vec2 size = {0};
+
+    if (box == NULL)
+    {
+        return false;
+    }
+    const tb_canvas_rect rect = tb_gui_entry_text_rect(widget, tb_widget_rect(widget));
+    tb_gui_field_sync(&box->field);
+    tb_gui_field_scrolled(widget, &box->field, rect, &scrolled, &size);
+    if (offset != NULL)
+    {
+        *offset = scrolled;
+    }
+    if (content != NULL)
+    {
+        *content = size;
+    }
+    if (view != NULL)
+    {
+        *view = (tb_vec2){rect.width, rect.height};
+    }
+    return true;
+}
+
+bool tb_text_box_scroll_to(tb_widget widget, tb_vec2 offset)
+{
+    tb_gui_entry *const box = tb_gui_entry_of(widget);
+
+    TB_ASSERT(isfinite(offset.x) && isfinite(offset.y));
+    if (box == NULL)
+    {
+        return false;
+    }
+    tb_gui_field_sync(&box->field);
+    tb_gui_field_scroll_to(widget, &box->field,
+                           tb_gui_entry_text_rect(widget, tb_widget_rect(widget)), offset);
+    return true;
+}
+
+bool tb_widget_see_caret(tb_widget widget)
+{
+    tb_gui_entry *const box = tb_gui_entry_of(widget);
+
+    if (box == NULL)
+    {
+        return false;
+    }
+    tb_gui_field_sync(&box->field);
+    tb_gui_field_follow(widget, &box->field,
+                        tb_gui_entry_text_rect(widget, tb_widget_rect(widget)));
+    return true;
 }
