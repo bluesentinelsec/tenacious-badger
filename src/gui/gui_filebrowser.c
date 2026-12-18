@@ -31,10 +31,15 @@
 #define TB_GUI_BROWSER_SHOW_SECONDS 0.1
 /* Bytes a name is first read into; a longer one is read into its own. */
 #define TB_GUI_BROWSER_NAME 512u
-/* The table's columns. */
+/* The table's columns, and their widths in units; and room beside them
+ * for the bar that scrolls the rows, so that the columns fit across. */
 #define TB_GUI_BROWSER_NAME_COLUMN ((size_t)0)
 #define TB_GUI_BROWSER_SIZE_COLUMN ((size_t)1)
 #define TB_GUI_BROWSER_DATE_COLUMN ((size_t)2)
+#define TB_GUI_BROWSER_NAME_WIDTH 280.0f
+#define TB_GUI_BROWSER_SIZE_WIDTH 90.0f
+#define TB_GUI_BROWSER_DATE_WIDTH 150.0f
+#define TB_GUI_BROWSER_BAR_ROOM 24.0f
 /* Units between the bar's parts, and under the bar. */
 #define TB_GUI_BROWSER_GAP 6.0f
 /* Names tried for a new folder before giving up. */
@@ -726,6 +731,10 @@ static void tb_gui_browser_read(tb_gui *gui, void *user)
     (void)tb_directory_close(&browser->reading);
     tb_gui_browser_show_rows(browser);
     tb_gui_browser_choose_wanted(browser);
+    if (!tb_widget_equal(gui->focus, browser->path))
+    {
+        (void)tb_widget_see_caret(browser->path);
+    }
     tb_gui_browser_call(browser, browser->directory_command);
 }
 
@@ -746,7 +755,11 @@ static bool tb_gui_browser_open(tb_gui_browser *browser, const char *path)
     browser->directory = absolute;
     browser->reading = opened;
     browser->loading = true;
+    /* The path's end is the part that says where: the caret goes there,
+     * and the field is scrolled to it once it has a place. */
     (void)tb_widget_set_text(browser->path, absolute);
+    (void)tb_widget_select(browser->path, tb_str_length(absolute), tb_str_length(absolute));
+    (void)tb_widget_see_caret(browser->path);
     tb_gui_browser_show_rows(browser);
     if (browser->after == 0)
     {
@@ -1155,27 +1168,32 @@ tb_widget tb_file_browser(tb_widget parent, const tb_file_browser_desc *desc)
     tb_gui_browser_make_bar(browser, bar);
     tb_widget_set_visible(bar, !chosen.no_bar);
 
-    browser->table =
-        tb_table(widget, &(tb_table_desc){.source = {.user = browser,
-                                                     .row_count = tb_gui_browser_row_count,
-                                                     .cell_text = tb_gui_browser_cell,
-                                                     .compare = tb_gui_browser_compare,
-                                                     .set_text = tb_gui_browser_set_text},
-                                          .selectmode = chosen.selectmode,
-                                          .height = chosen.height,
-                                          .command = tb_gui_browser_on_select,
-                                          .activate_command = tb_gui_browser_on_activate,
-                                          .sort_command = tb_gui_browser_on_sort,
-                                          .user = browser});
+    browser->table = tb_table(
+        widget, &(tb_table_desc){.source = {.user = browser,
+                                            .row_count = tb_gui_browser_row_count,
+                                            .cell_text = tb_gui_browser_cell,
+                                            .compare = tb_gui_browser_compare,
+                                            .set_text = tb_gui_browser_set_text},
+                                 .selectmode = chosen.selectmode,
+                                 .height = chosen.height,
+                                 .width = TB_GUI_BROWSER_NAME_WIDTH + TB_GUI_BROWSER_SIZE_WIDTH +
+                                          TB_GUI_BROWSER_DATE_WIDTH + TB_GUI_BROWSER_BAR_ROOM,
+                                 .command = tb_gui_browser_on_select,
+                                 .activate_command = tb_gui_browser_on_activate,
+                                 .sort_command = tb_gui_browser_on_sort,
+                                 .user = browser});
     tb_widget_set_name(browser->table, "list");
+    (void)tb_table_add_column(browser->table,
+                              &(tb_table_column_desc){.heading = "Name",
+                                                      .width = TB_GUI_BROWSER_NAME_WIDTH,
+                                                      .editable = true});
+    (void)tb_table_add_column(browser->table,
+                              &(tb_table_column_desc){.heading = "Size",
+                                                      .width = TB_GUI_BROWSER_SIZE_WIDTH,
+                                                      .align = TB_FONT_ALIGN_RIGHT});
     (void)tb_table_add_column(
         browser->table,
-        &(tb_table_column_desc){.heading = "Name", .width = 280.0f, .editable = true});
-    (void)tb_table_add_column(
-        browser->table,
-        &(tb_table_column_desc){.heading = "Size", .width = 90.0f, .align = TB_FONT_ALIGN_RIGHT});
-    (void)tb_table_add_column(
-        browser->table, &(tb_table_column_desc){.heading = "Modified (UTC)", .width = 150.0f});
+        &(tb_table_column_desc){.heading = "Modified (UTC)", .width = TB_GUI_BROWSER_DATE_WIDTH});
     (void)tb_table_set_filter(browser->table, tb_gui_browser_accepts, browser);
     (void)tb_table_sort(browser->table, TB_GUI_BROWSER_NAME_COLUMN, false);
     (void)tb_grid(browser->table, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});

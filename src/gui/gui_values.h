@@ -145,6 +145,9 @@ typedef struct tb_gui_field
     void *highlighter_user;
     int32_t tab_spaces; /* spaces Tab types in it; 0 leaves Tab to the focus */
     bool auto_indent;   /* Enter begins a line as far in as the one before */
+    /* Its selection is drawn while another widget has the focus: what a
+     * Find bar found stays in sight while its field is typed in. */
+    bool keep_selection;
 } tb_gui_field;
 
 /* Put text in place of a range of a field's text, as an edit of the

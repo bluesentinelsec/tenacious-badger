@@ -2178,7 +2178,11 @@ typedef enum tb_text_wrap
 
 /** @brief A text box: several lines of text, read or typed, Tk's `text`.
  * Properties: `text`, `variable`, `width`, `height`, `wrap`, `max_length`,
- * `read_only`, `tab_spaces`, `auto_indent`. */
+ * `read_only`; and for an editor, `tab_spaces` (the spaces Tab types to the
+ * next stop, from 1 to 16; 0 leaves Tab to the focus, and Shift with Tab
+ * always moves it), `auto_indent` (Enter begins a line as far in as the
+ * one before), and `keep_selection` (its selection is drawn while another
+ * widget has the focus, as what a Find bar found is). */
 typedef struct tb_text_box_desc
 {
     const char *text;   /**< Its first text, when it has no variable; copied. */

@@ -659,3 +659,64 @@ TB_TEST(gui_text_box, rows_mended_by_edits_are_the_rows_of_the_text)
         tb_free(text);
     }
 }
+
+/* A text box that keeps its selection draws it while another widget has
+ * the focus; one that does not, draws it only with the focus. */
+TB_TEST(gui_text_box, a_selection_kept_is_drawn_without_the_focus)
+{
+    gui_fixture fixture = {0};
+    const tb_gui_value keep = tb_gui_bool(true);
+
+    gui_fixture_open(&fixture, 1.0f);
+    const tb_widget box = box_of(&fixture, "find me here", TB_TEXT_WRAP_NONE);
+    const tb_widget other = tb_entry(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_grid(other, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_widget_select(box, 7, 5));
+    gui_update(&fixture);
+    size_t count = 0;
+    (void)tb_gui_commands(fixture.gui, &count);
+    const size_t focused = count;
+    TB_TEST_REQUIRE(tb_widget_focus(other));
+    gui_update(&fixture);
+    (void)tb_gui_commands(fixture.gui, &count);
+    /* Without the focus: no selection, and no caret, in the box. */
+    const size_t unfocused = count;
+    TB_TEST_REQUIRE(tb_widget_set(box, "keep_selection", &keep));
+    gui_update(&fixture);
+    (void)tb_gui_commands(fixture.gui, &count);
+    TB_TEST_EXPECT_UINT(count, ==, unfocused + 1);
+    TB_TEST_EXPECT_UINT(focused, >, 0);
+    gui_fixture_close(&fixture);
+}
+
+/* The space bar types a space and nothing else: its key, which stands for
+ * Accept where no widget types, does not break the line in a text box, nor
+ * reach a dialog's button from an entry. */
+TB_TEST(gui_text_box, the_space_bar_types_a_space_and_no_more)
+{
+    gui_fixture fixture = {0};
+    gui_log log = {0};
+
+    gui_fixture_open(&fixture, 1.0f);
+    const tb_widget box = box_of(&fixture, "", TB_TEXT_WRAP_NONE);
+    const tb_widget entry = tb_entry(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_grid(entry, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_bind(tb_gui_root(fixture.gui), TB_GUI_EVENT_KEY, gui_record, &log));
+    gui_update(&fixture);
+    /* As a keyboard sends it: the key, then its text. */
+    gui_type(&fixture, "a");
+    gui_key(&fixture, TB_KEY_SPACE, 0);
+    gui_type(&fixture, " ");
+    gui_type(&fixture, "b");
+    TB_TEST_EXPECT(tb_text_equal(tb_widget_text(box), TB_TEXT("a b")));
+    /* In an entry, the key goes no further than the entry. */
+    TB_TEST_REQUIRE(tb_widget_focus(entry));
+    gui_key(&fixture, TB_KEY_SPACE, TB_MODIFIER_SHIFT);
+    gui_type(&fixture, " ");
+    TB_TEST_EXPECT(tb_text_equal(tb_widget_text(entry), TB_TEXT(" ")));
+    TB_TEST_EXPECT_UINT(log.count, ==, 0);
+    /* Enter does: an entry leaves it to its ancestors. */
+    gui_key(&fixture, TB_KEY_ENTER, 0);
+    TB_TEST_EXPECT_UINT(log.count, ==, 1);
+    gui_fixture_close(&fixture);
+}

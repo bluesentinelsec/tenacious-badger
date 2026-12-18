@@ -394,6 +394,9 @@ static const tb_gui_property tb_gui_text_box_properties[] = {
     {.name = "auto_indent",
      .type = TB_GUI_TYPE_BOOL,
      .offset = offsetof(tb_gui_entry, field.auto_indent)},
+    {.name = "keep_selection",
+     .type = TB_GUI_TYPE_BOOL,
+     .offset = offsetof(tb_gui_entry, field.keep_selection)},
 };
 
 static const tb_widget_class tb_gui_text_box_kind = {

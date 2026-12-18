@@ -201,6 +201,13 @@ set(TB_TEST_CASE_SOURCES
     serialize/json_writer_test.c
     demo/level_world_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_world.c"
+    # The text editor demo: its documents and highlighters alone, and the
+    # whole editor built in a GUI with no window.
+    demo/text_document_test.c
+    demo/text_editor_app_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor/text_document.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor/text_highlight.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor/text_editor_app.c"
     game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c
@@ -329,6 +336,8 @@ function(tb_add_tests target)
         "${CMAKE_CURRENT_SOURCE_DIR}/support"
         # The level designer demo's world, which is tested without its GUI.
         "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer"
+        # The text editor demo, which is tested without a window.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor"
         # The framework's own cases test its internal interfaces.
         "${CMAKE_CURRENT_SOURCE_DIR}/framework/src")
     tb_configure_target(${target})
@@ -882,8 +891,8 @@ if(TARGET badger_studio)
         PASS_REGULAR_EXPRESSION "runtime: loaded\ncontent: ")
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")
-    foreach(demo triangle text ui gui gui_tool gui_fonts level_designer lighting display input
-            gamepad)
+    foreach(demo triangle text ui gui gui_tool gui_fonts level_designer text_editor lighting
+            display input gamepad)
         add_test(NAME studio.draws_${demo}_on_the_null_backend
             COMMAND badger_studio --renderer null --demo ${demo} --card --frames 3)
         list(APPEND tb_studio_null_tests studio.draws_${demo}_on_the_null_backend)
@@ -906,7 +915,7 @@ if(TARGET badger_studio)
         # Shader Model 5, its resources bound from their heap indices.
         foreach(backend d3d12 d3d11)
             foreach(demo shapes materials lighting sky_cube text skinning ui gui gui_tool gui_fonts
-                    level_designer display)
+                    level_designer text_editor display)
                 if(backend STREQUAL "d3d11" AND demo STREQUAL "gui_fonts")
                     continue()
                 endif()

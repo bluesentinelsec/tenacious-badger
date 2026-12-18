@@ -1508,6 +1508,14 @@ static bool tb_gui_field_key(tb_widget widget, tb_gui_field *field, const tb_gui
         tb_gui_field_erase(widget, field, key == TB_KEY_DELETE, modifiers);
         return true;
     }
+    if (key == TB_KEY_SPACE && tb_gui_values_plain(event))
+    {
+        /* The space bar types a space, which comes as text. The key is used
+         * here all the same: one that no kind uses is taken for Accept,
+         * which is Enter, and would break the line or press a dialog's
+         * button at every space typed. */
+        return true;
+    }
     if (key == TB_KEY_ENTER)
     {
         if (!field->editor.multiline)
@@ -1824,7 +1832,7 @@ void tb_gui_field_draw(tb_widget widget, const tb_gui_field *field, tb_gui_paint
     }
     const size_t caret = field->editor.caret < text.length ? field->editor.caret : text.length;
     const size_t anchor = field->editor.anchor < text.length ? field->editor.anchor : text.length;
-    if (focused && caret != anchor)
+    if ((focused || field->keep_selection) && caret != anchor)
     {
         const size_t start = caret < anchor ? caret : anchor;
         const size_t end = caret < anchor ? anchor : caret;
