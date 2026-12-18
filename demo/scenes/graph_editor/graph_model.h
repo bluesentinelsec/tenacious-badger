@@ -64,7 +64,7 @@ typedef struct graph_group
     char title[GRAPH_TITLE_SIZE];
 } graph_group;
 
-typedef struct graph
+typedef struct graph_model
 {
     graph_node *nodes; /* in the order they are painted: the last is on top */
     size_t count;
@@ -81,22 +81,22 @@ typedef struct graph
     graph_node *copied;
     size_t copied_count;
     uint32_t pastes; /* since the copy: each paste lands further along */
-    bool stale;      /* the values are older than the graph */
-} graph;
+    bool stale;      /* the values are older than the graph_model */
+} graph_model;
 
-void graph_init(graph *graph);
-void graph_free(graph *graph);
+void graph_init(graph_model *graph);
+void graph_free(graph_model *graph);
 
 const char *graph_kind_name(graph_kind kind);
 size_t graph_kind_inputs(graph_kind kind);
 bool graph_kind_has_output(graph_kind kind);
 
 /* Add a node, its top left at a place; returns its id. */
-uint32_t graph_add(graph *graph, graph_kind kind, tb_vec2 position);
+uint32_t graph_add(graph_model *graph, graph_kind kind, tb_vec2 position);
 
 /* A node by its id; NULL when it is gone. Borrowed until nodes are added
  * or removed. */
-graph_node *graph_find(const graph *graph, uint32_t id);
+graph_node *graph_find(const graph_model *graph, uint32_t id);
 
 /* Where a node and its ports are. */
 tb_canvas_rect graph_node_rect(const graph_node *node);
@@ -105,61 +105,62 @@ tb_vec2 graph_output_place(const graph_node *node);
 
 /* What is at a point: the topmost node (0 for none), an input (false for
  * none), the node whose output it is (0), the group whose heading it is. */
-uint32_t graph_node_at(const graph *graph, tb_vec2 point);
-bool graph_input_at(const graph *graph, tb_vec2 point, uint32_t *node, size_t *input);
-uint32_t graph_output_at(const graph *graph, tb_vec2 point);
-uint32_t graph_group_at(const graph *graph, tb_vec2 point);
+uint32_t graph_node_at(const graph_model *graph, tb_vec2 point);
+bool graph_input_at(const graph_model *graph, tb_vec2 point, uint32_t *node, size_t *input);
+uint32_t graph_output_at(const graph_model *graph, tb_vec2 point);
+uint32_t graph_group_at(const graph_model *graph, tb_vec2 point);
 
 /* Join a node's output to an input of another, in place of what the input
  * was joined to. false changes nothing and says why: a node is gone, the
  * first has no output, the second no such input, or the link would make a
  * loop. */
-bool graph_connect(graph *graph, uint32_t from, uint32_t to, size_t input, const char **reason);
+bool graph_connect(graph_model *graph, uint32_t from, uint32_t to, size_t input,
+                   const char **reason);
 /* Unjoin an input; returns the node it was joined to, 0 for none. */
-uint32_t graph_disconnect(graph *graph, uint32_t to, size_t input);
-size_t graph_link_count(const graph *graph);
+uint32_t graph_disconnect(graph_model *graph, uint32_t to, size_t input);
+size_t graph_link_count(const graph_model *graph);
 
 /* The selection. graph_select_in() selects the nodes a rectangle touches,
  * beside those selected when `add`, in place of them otherwise. */
-void graph_select(graph *graph, uint32_t id, bool selected);
-void graph_select_only(graph *graph, uint32_t id);
-void graph_select_all(graph *graph, bool selected);
-size_t graph_select_in(graph *graph, tb_canvas_rect rect, bool add);
-size_t graph_select_group(graph *graph, uint32_t group, bool add);
-size_t graph_selected_count(const graph *graph);
+void graph_select(graph_model *graph, uint32_t id, bool selected);
+void graph_select_only(graph_model *graph, uint32_t id);
+void graph_select_all(graph_model *graph, bool selected);
+size_t graph_select_in(graph_model *graph, tb_canvas_rect rect, bool add);
+size_t graph_select_group(graph_model *graph, uint32_t group, bool add);
+size_t graph_selected_count(const graph_model *graph);
 /* The one node selected; 0 when none or several are. */
-uint32_t graph_selected_one(const graph *graph);
+uint32_t graph_selected_one(const graph_model *graph);
 
 /* Move the selected nodes; remove them and their links, returning how many. */
-void graph_move_selected(graph *graph, tb_vec2 by);
-size_t graph_remove_selected(graph *graph);
+void graph_move_selected(graph_model *graph, tb_vec2 by);
+size_t graph_remove_selected(graph_model *graph);
 
 /* Copy the selected nodes, and the links among them; paste what was
  * copied as new nodes, selected alone, the copy's top left at a place.
  * Both return how many nodes. */
-size_t graph_copy(graph *graph);
-size_t graph_paste(graph *graph, tb_vec2 at);
+size_t graph_copy(graph_model *graph);
+size_t graph_paste(graph_model *graph, tb_vec2 at);
 /* Where a paste lands when nothing says: beside what was copied, further
  * with each paste. */
-tb_vec2 graph_paste_place(const graph *graph);
+tb_vec2 graph_paste_place(const graph_model *graph);
 
 /* Put the selected nodes in a new group, taken out of any they were in;
  * returns its id, 0 when nothing is selected. graph_ungroup_selected()
  * takes them out. A group with no node left is gone. */
-uint32_t graph_group_selected(graph *graph, const char *title);
-size_t graph_ungroup_selected(graph *graph);
+uint32_t graph_group_selected(graph_model *graph, const char *title);
+size_t graph_ungroup_selected(graph_model *graph);
 /* The frame of a group about its nodes, heading included; false for a
  * group that is gone. */
-bool graph_group_rect(const graph *graph, uint32_t group, tb_canvas_rect *rect);
+bool graph_group_rect(const graph_model *graph, uint32_t group, tb_canvas_rect *rect);
 
 /* What holds every node; a rectangle of nothing for an empty graph. */
-tb_canvas_rect graph_bounds(const graph *graph);
+tb_canvas_rect graph_bounds(const graph_model *graph);
 
 /* Work out every node's value, when the graph changed since the last time. */
-void graph_evaluate(graph *graph);
+void graph_evaluate(graph_model *graph);
 
 /* Fill an empty graph with `count` nodes in chains that each end in a
  * result, the same for the same seed: enough of them to try an editor. */
-void graph_generate(graph *graph, size_t count, uint64_t seed);
+void graph_generate(graph_model *graph, size_t count, uint64_t seed);
 
 #endif

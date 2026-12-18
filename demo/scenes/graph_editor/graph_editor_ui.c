@@ -5,6 +5,7 @@
 
 #include "badger/fmt.h"
 #include "badger/memory.h"
+#include "badger/str.h"
 #include "badger/window.h"
 
 #include <math.h>
@@ -165,7 +166,7 @@ static bool editor_field_set(void *object, const tb_inspector_field *field,
     }
     if (field->offset == EDITOR_FIELD_TITLE)
     {
-        const size_t length = strlen(value->text);
+        const size_t length = tb_str_length(value->text);
 
         if (length == 0 || length >= sizeof(node->title))
         {

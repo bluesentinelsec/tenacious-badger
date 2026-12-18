@@ -24,7 +24,7 @@ static tb_gui_stats stats_of(const gui_fixture *fixture)
 }
 
 /* A Number node holding a number. */
-static uint32_t number_at(graph *graph, float number, float x, float y)
+static uint32_t number_at(graph_model *graph, float number, float x, float y)
 {
     const uint32_t id = graph_add(graph, GRAPH_NUMBER, (tb_vec2){x, y});
 
@@ -40,7 +40,7 @@ static uint32_t number_at(graph *graph, float number, float x, float y)
  * input that is not joined has no value, and neither has what it feeds. */
 TB_TEST(demo_graph_model, nodes_are_joined_and_worked_out)
 {
-    graph graph = {0};
+    graph_model graph = {0};
 
     graph_init(&graph);
     const uint32_t two = number_at(&graph, 2.0f, 0.0f, 0.0f);
@@ -89,7 +89,7 @@ TB_TEST(demo_graph_model, nodes_are_joined_and_worked_out)
  * node with no output, or enter an input a node does not have. */
 TB_TEST(demo_graph_model, a_link_that_cannot_be_is_refused)
 {
-    graph graph = {0};
+    graph_model graph = {0};
     const char *reason = NULL;
 
     graph_init(&graph);
@@ -122,7 +122,7 @@ TB_TEST(demo_graph_model, a_long_chain_is_walked_without_recursion)
     {
         LENGTH = 20000
     };
-    graph graph = {0};
+    graph_model graph = {0};
 
     graph_init(&graph);
     uint32_t before = number_at(&graph, 1.0f, 0.0f, 0.0f);
@@ -144,7 +144,7 @@ TB_TEST(demo_graph_model, a_long_chain_is_walked_without_recursion)
 /* What is at a point: the node on top, its ports, and nothing. */
 TB_TEST(demo_graph_model, a_point_finds_the_node_and_the_port_under_it)
 {
-    graph graph = {0};
+    graph_model graph = {0};
     uint32_t node = 0;
     size_t input = 9;
 
@@ -182,7 +182,7 @@ TB_TEST(demo_graph_model, a_point_finds_the_node_and_the_port_under_it)
  * selected move together; and removed, they take their links with them. */
 TB_TEST(demo_graph_model, the_selected_nodes_are_moved_and_removed)
 {
-    graph graph = {0};
+    graph_model graph = {0};
 
     graph_init(&graph);
     const uint32_t a = number_at(&graph, 4.0f, 0.0f, 0.0f);
@@ -230,7 +230,7 @@ TB_TEST(demo_graph_model, the_selected_nodes_are_moved_and_removed)
  * without the links to what was left out; each paste lands further on. */
 TB_TEST(demo_graph_model, nodes_are_copied_and_pasted_with_their_links)
 {
-    graph graph = {0};
+    graph_model graph = {0};
 
     graph_init(&graph);
     TB_TEST_EXPECT_UINT(graph_copy(&graph), ==, 0);
@@ -272,7 +272,7 @@ TB_TEST(demo_graph_model, nodes_are_copied_and_pasted_with_their_links)
  * is gone when no node is left in it. */
 TB_TEST(demo_graph_model, a_group_frames_its_nodes)
 {
-    graph graph = {0};
+    graph_model graph = {0};
     tb_canvas_rect rect = {0};
 
     graph_init(&graph);
@@ -323,8 +323,8 @@ TB_TEST(demo_graph_model, a_group_frames_its_nodes)
  * chains whose results all have values. */
 TB_TEST(demo_graph_model, a_generated_graph_is_whole_and_the_same_for_a_seed)
 {
-    graph first = {0};
-    graph second = {0};
+    graph_model first = {0};
+    graph_model second = {0};
     size_t results = 0;
 
     graph_init(&first);

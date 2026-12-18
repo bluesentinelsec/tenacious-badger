@@ -29,25 +29,25 @@ bool graph_kind_has_output(graph_kind kind)
     return (int32_t)kind >= 0 && kind < GRAPH_RESULT;
 }
 
-void graph_init(graph *graph)
+void graph_init(graph_model *graph)
 {
-    *graph = (struct graph){.next_id = 1};
+    *graph = (graph_model){.next_id = 1};
 }
 
-void graph_free(graph *graph)
+void graph_free(graph_model *graph)
 {
     tb_free(graph->nodes);
     tb_free(graph->groups);
     tb_free(graph->slots);
     tb_free(graph->copied);
-    *graph = (struct graph){0};
+    *graph = (graph_model){0};
 }
 
 /* ---------------------------------------------------------------------------
  * Nodes by their ids.
  * ------------------------------------------------------------------------- */
 
-graph_node *graph_find(const graph *graph, uint32_t id)
+graph_node *graph_find(const graph_model *graph, uint32_t id)
 {
     if (id == 0 || id >= graph->slot_capacity || graph->slots[id] == 0)
     {
@@ -57,7 +57,7 @@ graph_node *graph_find(const graph *graph, uint32_t id)
 }
 
 /* Say again where each node is, after nodes moved in their array. */
-static void graph_index(graph *graph)
+static void graph_index(graph_model *graph)
 {
     if (graph->slot_capacity > 0)
     {
@@ -69,7 +69,8 @@ static void graph_index(graph *graph)
     }
 }
 
-uint32_t graph_add(graph *graph, graph_kind kind, tb_vec2 position)
+/* Add a node and give it back: borrowed until the next is added. */
+static graph_node *graph_add_node(graph_model *graph, graph_kind kind, tb_vec2 position)
 {
     const uint32_t id = graph->next_id;
 
@@ -94,7 +95,12 @@ uint32_t graph_add(graph *graph, graph_kind kind, tb_vec2 position)
     graph->slots[id] = (uint32_t)graph->count;
     graph->next_id++;
     graph->stale = true;
-    return id;
+    return node;
+}
+
+uint32_t graph_add(graph_model *graph, graph_kind kind, tb_vec2 position)
+{
+    return graph_add_node(graph, kind, position)->id;
 }
 
 /* ---------------------------------------------------------------------------
@@ -142,7 +148,7 @@ static bool graph_near(tb_vec2 a, tb_vec2 b)
     return x * x + y * y <= GRAPH_PORT_REACH * GRAPH_PORT_REACH;
 }
 
-uint32_t graph_node_at(const graph *graph, tb_vec2 point)
+uint32_t graph_node_at(const graph_model *graph, tb_vec2 point)
 {
     /* The last painted is on top. */
     for (size_t index = graph->count; index > 0; index--)
@@ -155,7 +161,7 @@ uint32_t graph_node_at(const graph *graph, tb_vec2 point)
     return 0;
 }
 
-bool graph_input_at(const graph *graph, tb_vec2 point, uint32_t *node, size_t *input)
+bool graph_input_at(const graph_model *graph, tb_vec2 point, uint32_t *node, size_t *input)
 {
     for (size_t index = graph->count; index > 0; index--)
     {
@@ -175,7 +181,7 @@ bool graph_input_at(const graph *graph, tb_vec2 point, uint32_t *node, size_t *i
     return false;
 }
 
-uint32_t graph_output_at(const graph *graph, tb_vec2 point)
+uint32_t graph_output_at(const graph_model *graph, tb_vec2 point)
 {
     for (size_t index = graph->count; index > 0; index--)
     {
@@ -189,7 +195,7 @@ uint32_t graph_output_at(const graph *graph, tb_vec2 point)
     return 0;
 }
 
-bool graph_group_rect(const graph *graph, uint32_t group, tb_canvas_rect *rect)
+bool graph_group_rect(const graph_model *graph, uint32_t group, tb_canvas_rect *rect)
 {
     float left = 0.0f;
     float top = 0.0f;
@@ -227,7 +233,7 @@ bool graph_group_rect(const graph *graph, uint32_t group, tb_canvas_rect *rect)
     return true;
 }
 
-uint32_t graph_group_at(const graph *graph, tb_vec2 point)
+uint32_t graph_group_at(const graph_model *graph, tb_vec2 point)
 {
     for (size_t index = graph->group_count; index > 0; index--)
     {
@@ -246,7 +252,7 @@ uint32_t graph_group_at(const graph *graph, tb_vec2 point)
     return 0;
 }
 
-tb_canvas_rect graph_bounds(const graph *graph)
+tb_canvas_rect graph_bounds(const graph_model *graph)
 {
     tb_canvas_rect bounds = {0};
 
@@ -285,7 +291,7 @@ static bool graph_refuse(const char **reason, const char *why)
 /* Whether a node's value comes, by any number of links, from another's:
  * a walk up its inputs, with a list in place of recursion, so that a chain
  * of any length is walked. */
-static bool graph_depends(const graph *graph, uint32_t node, uint32_t on)
+static bool graph_depends(const graph_model *graph, uint32_t node, uint32_t on)
 {
     bool found = false;
     size_t waiting = 0;
@@ -322,7 +328,8 @@ static bool graph_depends(const graph *graph, uint32_t node, uint32_t on)
     return found;
 }
 
-bool graph_connect(graph *graph, uint32_t from, uint32_t to, size_t input, const char **reason)
+bool graph_connect(graph_model *graph, uint32_t from, uint32_t to, size_t input,
+                   const char **reason)
 {
     const graph_node *const source = graph_find(graph, from);
     graph_node *const target = graph_find(graph, to);
@@ -348,7 +355,7 @@ bool graph_connect(graph *graph, uint32_t from, uint32_t to, size_t input, const
     return true;
 }
 
-uint32_t graph_disconnect(graph *graph, uint32_t to, size_t input)
+uint32_t graph_disconnect(graph_model *graph, uint32_t to, size_t input)
 {
     graph_node *const target = graph_find(graph, to);
 
@@ -362,7 +369,7 @@ uint32_t graph_disconnect(graph *graph, uint32_t to, size_t input)
     return was;
 }
 
-size_t graph_link_count(const graph *graph)
+size_t graph_link_count(const graph_model *graph)
 {
     size_t links = 0;
 
@@ -380,7 +387,7 @@ size_t graph_link_count(const graph *graph)
  * The selection.
  * ------------------------------------------------------------------------- */
 
-void graph_select(graph *graph, uint32_t id, bool selected)
+void graph_select(graph_model *graph, uint32_t id, bool selected)
 {
     graph_node *const node = graph_find(graph, id);
 
@@ -390,7 +397,7 @@ void graph_select(graph *graph, uint32_t id, bool selected)
     }
 }
 
-void graph_select_all(graph *graph, bool selected)
+void graph_select_all(graph_model *graph, bool selected)
 {
     for (size_t index = 0; index < graph->count; index++)
     {
@@ -398,13 +405,13 @@ void graph_select_all(graph *graph, bool selected)
     }
 }
 
-void graph_select_only(graph *graph, uint32_t id)
+void graph_select_only(graph_model *graph, uint32_t id)
 {
     graph_select_all(graph, false);
     graph_select(graph, id, true);
 }
 
-size_t graph_select_in(graph *graph, tb_canvas_rect rect, bool add)
+size_t graph_select_in(graph_model *graph, tb_canvas_rect rect, bool add)
 {
     size_t selected = 0;
 
@@ -419,7 +426,7 @@ size_t graph_select_in(graph *graph, tb_canvas_rect rect, bool add)
     return selected;
 }
 
-size_t graph_select_group(graph *graph, uint32_t group, bool add)
+size_t graph_select_group(graph_model *graph, uint32_t group, bool add)
 {
     size_t selected = 0;
 
@@ -434,7 +441,7 @@ size_t graph_select_group(graph *graph, uint32_t group, bool add)
     return selected;
 }
 
-size_t graph_selected_count(const graph *graph)
+size_t graph_selected_count(const graph_model *graph)
 {
     size_t selected = 0;
 
@@ -445,7 +452,7 @@ size_t graph_selected_count(const graph *graph)
     return selected;
 }
 
-uint32_t graph_selected_one(const graph *graph)
+uint32_t graph_selected_one(const graph_model *graph)
 {
     uint32_t one = 0;
 
@@ -464,7 +471,7 @@ uint32_t graph_selected_one(const graph *graph)
     return one;
 }
 
-void graph_move_selected(graph *graph, tb_vec2 by)
+void graph_move_selected(graph_model *graph, tb_vec2 by)
 {
     for (size_t index = 0; index < graph->count; index++)
     {
@@ -477,7 +484,7 @@ void graph_move_selected(graph *graph, tb_vec2 by)
 }
 
 /* Forget the groups no node is in. */
-static void graph_drop_empty_groups(graph *graph)
+static void graph_drop_empty_groups(graph_model *graph)
 {
     size_t kept = 0;
 
@@ -494,7 +501,7 @@ static void graph_drop_empty_groups(graph *graph)
     graph->group_count = kept;
 }
 
-size_t graph_remove_selected(graph *graph)
+size_t graph_remove_selected(graph_model *graph)
 {
     size_t kept = 0;
     size_t removed = 0;
@@ -535,7 +542,7 @@ size_t graph_remove_selected(graph *graph)
  * Copy and paste.
  * ------------------------------------------------------------------------- */
 
-size_t graph_copy(graph *graph)
+size_t graph_copy(graph_model *graph)
 {
     const size_t selected = graph_selected_count(graph);
     size_t copied = 0;
@@ -574,7 +581,7 @@ size_t graph_copy(graph *graph)
 }
 
 /* The top left of what was copied. */
-static tb_vec2 graph_copied_corner(const graph *graph)
+static tb_vec2 graph_copied_corner(const graph_model *graph)
 {
     tb_vec2 corner = {0};
 
@@ -588,7 +595,7 @@ static tb_vec2 graph_copied_corner(const graph *graph)
     return corner;
 }
 
-tb_vec2 graph_paste_place(const graph *graph)
+tb_vec2 graph_paste_place(const graph_model *graph)
 {
     const tb_vec2 corner = graph_copied_corner(graph);
     const float along = GRAPH_PASTE_STEP * (float)(graph->pastes + 1u);
@@ -596,7 +603,7 @@ tb_vec2 graph_paste_place(const graph *graph)
     return (tb_vec2){corner.x + along, corner.y + along};
 }
 
-size_t graph_paste(graph *graph, tb_vec2 at)
+size_t graph_paste(graph_model *graph, tb_vec2 at)
 {
     const tb_vec2 corner = graph_copied_corner(graph);
     const uint32_t first = graph->next_id;
@@ -611,7 +618,7 @@ size_t graph_paste(graph *graph, tb_vec2 at)
         const graph_node *const copy = &graph->copied[index];
         const tb_vec2 place = {at.x + copy->position.x - corner.x,
                                at.y + copy->position.y - corner.y};
-        graph_node *const node = graph_find(graph, graph_add(graph, copy->kind, place));
+        graph_node *const node = graph_add_node(graph, copy->kind, place);
 
         memcpy(node->title, copy->title, sizeof(node->title));
         node->number = copy->number;
@@ -631,7 +638,7 @@ size_t graph_paste(graph *graph, tb_vec2 at)
  * Groups.
  * ------------------------------------------------------------------------- */
 
-uint32_t graph_group_selected(graph *graph, const char *title)
+uint32_t graph_group_selected(graph_model *graph, const char *title)
 {
     const uint32_t id = graph->next_id;
 
@@ -661,7 +668,7 @@ uint32_t graph_group_selected(graph *graph, const char *title)
     return id;
 }
 
-size_t graph_ungroup_selected(graph *graph)
+size_t graph_ungroup_selected(graph_model *graph)
 {
     size_t taken = 0;
 
@@ -684,7 +691,7 @@ size_t graph_ungroup_selected(graph *graph)
  * ------------------------------------------------------------------------- */
 
 /* A node's value from its inputs', which are worked out already. */
-static void graph_value(const graph *graph, graph_node *node)
+static void graph_value(const graph_model *graph, graph_node *node)
 {
     float inputs[GRAPH_MOST_INPUTS] = {0};
     const size_t count = graph_kind_inputs(node->kind);
@@ -725,7 +732,7 @@ static void graph_value(const graph *graph, graph_node *node)
     }
 }
 
-void graph_evaluate(graph *graph)
+void graph_evaluate(graph_model *graph)
 {
     enum
     {
@@ -807,7 +814,7 @@ void graph_evaluate(graph *graph)
  * A graph to try an editor with.
  * ------------------------------------------------------------------------- */
 
-void graph_generate(graph *graph, size_t count, uint64_t seed)
+void graph_generate(graph_model *graph, size_t count, uint64_t seed)
 {
     enum
     {
@@ -835,17 +842,21 @@ void graph_generate(graph *graph, size_t count, uint64_t seed)
         {
             kind = last ? GRAPH_RESULT : (graph_kind)(GRAPH_ADD + tb_rng_below(&rng, 3));
         }
-        const uint32_t id = graph_add(graph, kind, place);
-        graph_find(graph, id)->number = (float)tb_rng_below(&rng, 19) - 9.0f;
-        graph_find(graph, id)->inputs[0] = column > 0 ? before : 0;
+        graph_node *const node = graph_add_node(graph, kind, place);
+        const uint32_t id = node->id;
+
+        node->number = (float)tb_rng_below(&rng, 19) - 9.0f;
+        node->inputs[0] = column > 0 ? before : 0;
         if (graph_kind_inputs(kind) > 1)
         {
-            /* Its second input is a number of its own, below the node before
-             * it, so that the link to it runs forward. */
-            const uint32_t number =
-                graph_add(graph, GRAPH_NUMBER, (tb_vec2){place.x - across, place.y + 100.0f});
-            graph_find(graph, number)->number = (float)tb_rng_below(&rng, 9) + 1.0f;
-            graph_find(graph, id)->inputs[1] = number;
+            /* Its second input is a number of its own, below the node
+             * before it, so that the link to it runs forward. Adding it may
+             * move the nodes, so the node is the one before the last. */
+            graph_node *const number =
+                graph_add_node(graph, GRAPH_NUMBER, (tb_vec2){place.x - across, place.y + 100.0f});
+
+            number->number = (float)tb_rng_below(&rng, 9) + 1.0f;
+            graph->nodes[graph->count - 2].inputs[1] = number->id;
         }
         before = id;
         column = last ? 0 : column + 1;

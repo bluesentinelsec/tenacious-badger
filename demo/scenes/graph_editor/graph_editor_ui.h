@@ -32,7 +32,7 @@ typedef struct graph_adder
 /* An editor is built where it stays: its widgets' commands point at it. */
 struct graph_editor
 {
-    graph graph;
+    graph_model graph;
     tb_gui *gui;
     tb_widget canvas;
     tb_widget menu;      /* the context menu */
@@ -42,10 +42,10 @@ struct graph_editor
     tb_paint_view view;  /* the graph's place and zoom in the canvas */
     graph_drag drag;
     tb_vec2 drag_at;    /* the mouse, in the graph; in the GUI for a pan */
-    tb_vec2 band_from;  /* where a band began, in the graph */
+    tb_vec2 band_from;  /* where a band began, in the graph_model */
     bool band_adds;     /* a band selects beside what is selected */
     uint32_t link_from; /* the node whose output a dragged link leaves */
-    tb_vec2 menu_at;    /* where the context menu was asked for, in the graph */
+    tb_vec2 menu_at;    /* where the context menu was asked for, in the graph_model */
     uint32_t shown;     /* the node the inspector shows; 0 for none */
     /* What the last frame painted, of everything there is: a graph is
      * drawn only where it is seen. */
