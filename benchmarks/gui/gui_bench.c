@@ -209,6 +209,37 @@ static void act_bars(gui_bench *bench, size_t frame)
     }
 }
 
+/* A hundred buttons that the GUI animates itself: each fades, slides and
+ * pulses for ever, so three hundred animations run and every widget is
+ * drawn other than as it is laid out. */
+static void build_animated(gui_bench *bench, tb_widget root)
+{
+    for (size_t index = 0; index < bench->size; index++)
+    {
+        const tb_widget button = tb_button(root, &(tb_button_desc){.text = "Unit"});
+        const double seconds = 0.4 + 0.01 * (double)(index % 37);
+
+        (void)grid_at(button, (int32_t)(index / 10), (int32_t)(index % 10), 0);
+        (void)tb_widget_animate(button, &(tb_animation_desc){.property = "opacity",
+                                                             .to = tb_gui_float(0.3f),
+                                                             .duration = seconds,
+                                                             .repeat = -1,
+                                                             .yoyo = true});
+        (void)tb_widget_animate(button,
+                                &(tb_animation_desc){.property = "shift",
+                                                     .to = tb_gui_vec2((tb_vec2){12.0f, 4.0f}),
+                                                     .duration = seconds * 1.3,
+                                                     .ease = TB_GUI_EASE_IN_OUT,
+                                                     .repeat = -1,
+                                                     .yoyo = true});
+        (void)tb_widget_animate(button, &(tb_animation_desc){.property = "scale",
+                                                             .to = tb_gui_float(1.15f),
+                                                             .duration = seconds * 0.7,
+                                                             .repeat = -1,
+                                                             .yoyo = true});
+    }
+}
+
 /* A hundred labels given other text every frame: rapid changes of state,
  * each of which may change a size and so a layout. */
 static void build_retitled(gui_bench *bench, tb_widget root)
@@ -554,6 +585,7 @@ static const gui_bench_scene gui_bench_scenes[] = {
     {"10,000 widgets in a scroll frame, scrolling", build_logical, act_scroll, 10000},
     {"a list of 100,000 items, scrolling", build_list, act_list, 100000},
     {"100 bars, each moving", build_bars, act_bars, 100},
+    {"100 buttons, each animated three ways", build_animated, NULL, 100},
     {"100 labels, each retitled", build_retitled, act_retitle, 100},
     {"a basic HUD", build_hud_basic, act_hud_basic, 1},
     {"a complex HUD", build_hud_complex, act_hud_complex, 1},

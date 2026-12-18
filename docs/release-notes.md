@@ -696,3 +696,14 @@ pixels with halves going up, so a widget keeps its size as it scrolls past
 its frame's top at a scale of 1.5. `tb_memory_allocations_made()` counts
 the allocations ever made, and `tb_font_serial()` names an open font. See
 [performance](gui.md#performance).
+
+The retained GUI animates. A widget has an `opacity`, a `shift` and a
+`scale` that drawing and the mouse follow and layout does not;
+`tb_widget_animate()` moves them, or any property of a kind that is a
+number, a pair or a color, over a time with an easing curve, with delays,
+repeats and sequences; and `tb_gui_transition_between()` takes a game from
+one screen of its menus to the next by a fade, a slide or a zoom.
+Animations advance by the seconds an update is given, so they take the
+same time at any frame rate. A style's `transition` eases a control's
+colors to those of its next state, which the `badger` and `solarized`
+looks do in 0.12 seconds. See [animation](gui.md#animation).

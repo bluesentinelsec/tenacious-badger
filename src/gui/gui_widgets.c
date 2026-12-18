@@ -384,7 +384,7 @@ static void tb_gui_button_draw(tb_widget widget, const void *data, tb_gui_paint 
 {
     const tb_gui_button *const button = data;
     const uint32_t state = tb_widget_state(widget);
-    const tb_style *const style = tb_style_in(widget, state);
+    const tb_style *const style = tb_style_shown(widget, state);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_gui_text_block block = tb_gui_button_block(button);
     const bool plain = (state & (TB_WIDGET_FOCUS_VISIBLE | TB_WIDGET_DISABLED)) == 0;

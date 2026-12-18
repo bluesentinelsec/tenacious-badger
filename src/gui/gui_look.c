@@ -53,6 +53,9 @@ static void tb_look_number(tb_theme *theme, const char *style_class, const char 
  * with rounder corners, as Apple's controls are.
  * ------------------------------------------------------------------------- */
 
+/* The seconds a control's colors take to follow its state. */
+#define TB_LOOK_TRANSITION_SECONDS 0.12f
+
 static void tb_look_metrics(tb_ui_theme *palette)
 {
     palette->window_padding = (tb_vec2){12.0f, 12.0f};
@@ -103,6 +106,9 @@ static void tb_look_refine(tb_theme *theme, const tb_ui_theme *palette, tb_vec4 
     tb_look_color(theme, "Progressbar", "background", 0, colors[TB_UI_COLOR_HEADER_HOT]);
     tb_look_number(theme, "Progressbar", "border_width", 0, 0.0f);
     tb_look_color(theme, "Switch", "mark_color", 0, knob);
+    /* A control's colors ease to those of its next state, as Apple's do:
+     * long enough to be seen, too short to be waited for. */
+    tb_look_number(theme, TB_STYLE_ROOT_CLASS, "transition", 0, TB_LOOK_TRANSITION_SECONDS);
     tb_look_number(theme, "Tooltip", "radius", 0, palette->frame_rounding);
     tb_look_number(theme, "Menu", "radius", 0, palette->frame_rounding);
     tb_look_number(theme, "ComboboxList", "radius", 0, palette->frame_rounding);

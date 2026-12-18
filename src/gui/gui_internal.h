@@ -108,6 +108,10 @@ typedef struct tb_gui_node
     tb_vec2 content;         /* the size its children's grid is laid out in */
     tb_vec2 scroll;          /* how far its children are scrolled, kept within its content */
     bool popup;              /* shown as a popup, out of its parent's grid */
+    /* What it is drawn with besides its place, which layout does not see. */
+    float opacity; /* 1 as it is */
+    tb_vec2 shift; /* units it is drawn from where its grid places it */
+    float scale;   /* about its middle; 1 as it is */
     /* Bindings. */
     tb_gui_binding *bindings;
     size_t binding_count;
@@ -119,6 +123,12 @@ typedef struct tb_gui_node
     size_t override_count;
     size_t override_capacity;
     tb_gui_style_cache *style_cache; /* NULL until a style is asked for */
+    /* The states it was last drawn in, and those before, for a style that
+     * eases from one to the other (tb_style::transition). */
+    bool style_seen;
+    uint32_t style_drawn;
+    uint32_t style_from;
+    double style_changed; /* the GUI's time when its states changed */
 } tb_gui_node;
 
 /* A theme a GUI draws by, and its generation when last looked at: a theme
@@ -176,6 +186,10 @@ typedef struct tb_gui_measured
     tb_vec2 size;
 } tb_gui_measured;
 
+/* A property of a widget on its way from one value to another
+ * (gui_animate.c). */
+typedef struct tb_gui_animation tb_gui_animation;
+
 typedef struct tb_gui_resolved_font
 {
     const tb_font *font; /* NULL when there is none: nothing is measured or drawn */
@@ -221,7 +235,14 @@ struct tb_gui
     /* Moved on when every widget must be laid out again: a view, a scale,
      * a theme. Starts at 1, so that a widget just made was never laid out. */
     uint64_t layout_epoch;
-    bool bindings_cleared;       /* a widget's bindings were removed during events */
+    bool bindings_cleared; /* a widget's bindings were removed during events */
+    /* Widgets whose opacity, shift or scale is not as laid out: with
+     * none, drawing and the mouse take no notice of any. */
+    size_t transformed_count;
+    bool painting;                /* the commands are being built: styles ease (tb_style_shown()) */
+    tb_gui_animation *animations; /* slots; those not `active` are free */
+    size_t animation_capacity;
+    size_t animation_count;      /* active */
     uint64_t laid_out_epoch;     /* the epoch of the last layout */
     uint64_t update_nanoseconds; /* the last update's, for the statistics */
     uint64_t paint_nanoseconds;
@@ -332,6 +353,21 @@ void tb_gui_mark_layout(tb_gui *gui);
 void tb_gui_mark_widget_layout(tb_gui *gui, uint32_t index);
 /* Leave a widget unplaced, with every widget in it. */
 void tb_gui_hide(tb_gui *gui, uint32_t index);
+
+/* Animation (gui_animate.c). */
+/* Move every animation on by an update's seconds. */
+void tb_gui_animations_update(tb_gui *gui, double seconds);
+void tb_gui_animations_free(tb_gui *gui);
+/* A widget that goes is no longer counted among those drawn otherwise. */
+void tb_gui_transform_forget(tb_gui *gui, uint32_t index);
+/* Draw the commands from `first` on, a widget's and those of the widgets
+ * in it, by its opacity, shift and scale, seen through `clip`: the clip
+ * of the widgets it is in, which did not move. */
+void tb_gui_transform_commands(tb_gui *gui, uint32_t index, size_t first, tb_canvas_rect clip);
+/* A point as a widget's layout has it: its own shift and scale undone. */
+tb_vec2 tb_gui_untransform(const tb_gui_node *node, tb_vec2 point);
+/* The same, with those of every widget it is in. */
+tb_vec2 tb_gui_point_in(tb_gui *gui, uint32_t index, tb_vec2 point);
 void tb_gui_flush_deferred(tb_gui *gui);
 void tb_gui_string_set(tb_gui_string *string, tb_text text);
 void tb_gui_string_free(tb_gui_string *string);

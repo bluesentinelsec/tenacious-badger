@@ -396,7 +396,7 @@ static void tb_gui_combo_draw(tb_widget widget, const void *data, tb_gui_paint *
     const bool open = tb_gui_combo_is_open(box);
     /* Open, it is drawn pressed. */
     const tb_style *const style =
-        tb_style_in(widget, tb_widget_state(widget) | (open ? TB_WIDGET_PRESSED : 0u));
+        tb_style_shown(widget, tb_widget_state(widget) | (open ? TB_WIDGET_PRESSED : 0u));
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_gui_edges insets = tb_gui_combo_insets(widget, data);
     const float line = tb_gui_values_measures(widget).line_height;

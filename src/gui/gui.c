@@ -197,7 +197,9 @@ static void tb_gui_fill_slot(tb_gui *gui, uint32_t index, const tb_widget_class 
                           .enabled = true,
                           .cursor = TB_GUI_CURSOR_INHERIT,
                           .mouse_filter = kind->mouse_filter,
-                          .grid_anchor = TB_GUI_ANCHOR_NW};
+                          .grid_anchor = TB_GUI_ANCHOR_NW,
+                          .opacity = 1.0f,
+                          .scale = 1.0f};
     if (kind->data_size > 0)
     {
         node->data = tb_calloc(1, kind->data_size);
@@ -321,6 +323,7 @@ static void tb_gui_kill(tb_gui *gui, uint32_t index)
     node->alive = false;
     node->generation = node->generation == UINT32_MAX ? 1u : node->generation + 1u;
     gui->alive_count--;
+    tb_gui_transform_forget(gui, index);
     tb_gui_forget_widget(gui, widget);
     if (gui->dispatch_depth > 0)
     {
@@ -402,6 +405,7 @@ void tb_gui_destroy(tb_gui *gui)
     }
     tb_free(gui->fonts);
     tb_free(gui->measured);
+    tb_gui_animations_free(gui);
     tb_free(gui->nodes);
     tb_free(gui->free_slots);
     tb_free(gui->deferred);
@@ -514,6 +518,7 @@ void tb_gui_update(tb_gui *gui, double delta_seconds)
     const size_t made = tb_memory_allocations_made();
     gui->time += delta_seconds;
     tb_gui_watches_poll(gui);
+    tb_gui_animations_update(gui, delta_seconds);
     tb_gui_vars_update(gui);
     if (gui->reveal_focus_after_scale)
     {
