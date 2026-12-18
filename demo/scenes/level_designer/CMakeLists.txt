@@ -1,4 +1,6 @@
 badger_demo_add(NAME level_designer TITLE "Level Designer" CATEGORY "GUI/Tools"
-    DESCRIPTION "A small 3D level designer built with the GUI: drag actors into the scene, sculpt the terrain, and play the level. Every widget, in a light and a dark look."
-    SOURCES level_designer.c level_world.c
+    DESCRIPTION "A miniature game engine editor built with the GUI: a scene with handles, a hierarchy, an inspector, assets, a console, a timeline and a profiler in a dock, with undo for every edit. Drag actors in, sculpt the terrain, and play the level."
+    SOURCES level_designer.c level_editor.c editor_viewport.c editor_hierarchy.c
+        editor_inspector.c editor_assets.c editor_console.c editor_timeline.c level_gallery.c
+        level_world.c level_edit.c level_file.c level_console.c level_assets.c level_timeline.c
     CARD_TIME 1)
