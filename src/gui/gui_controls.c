@@ -710,10 +710,19 @@ bool tb_segmented_select(tb_widget widget, size_t index)
  * Surfaces: a rectangle the renderer draws the 3D scene in.
  * ------------------------------------------------------------------------- */
 
+/* How near the camera's plane a point of the scene still has a place in
+ * the picture, and the units between a surface's edges and what is laid
+ * out over it. */
+#define TB_GUI_SURFACE_NEAREST 1.0e-5f
+#define TB_GUI_SURFACE_INSET 8.0f
+
 typedef struct tb_gui_surface
 {
     float width;
     float height;
+    tb_surface_draw *draw; /* paints over the scene; NULL for none */
+    void *user;
+    tb_widget overlay; /* the frame widgets are laid out in over the scene */
 } tb_gui_surface;
 
 /* A surface's style: its border and its focus ring, around the scene. It
@@ -731,10 +740,15 @@ static tb_vec2 tb_gui_surface_measure(tb_widget widget, const void *data)
 
 static void tb_gui_surface_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
+    const tb_gui_surface *const surface = data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
 
-    (void)data;
+    /* Over the scene, and under the border and the widgets in it. */
+    if (surface->draw != NULL)
+    {
+        surface->draw(widget, paint, surface->user);
+    }
     if (style->border_width > 0.0f)
     {
         tb_gui_paint_outline(paint, rect, style->radius, style->border_width, style->border_color);
@@ -825,9 +839,83 @@ tb_widget tb_surface(tb_widget parent, const tb_surface_desc *desc)
     const tb_gui_value width = tb_gui_float(chosen.width);
     const tb_gui_value height = tb_gui_float(chosen.height);
 
+    tb_gui_surface *const surface =
+        tb_widget_alive(widget) ? tb_widget_data(widget) : NULL;
+
     (void)tb_widget_set(widget, "width", &width);
     (void)tb_widget_set(widget, "height", &height);
+    if (surface != NULL)
+    {
+        surface->draw = chosen.draw;
+        surface->user = chosen.user;
+    }
     return widget;
+}
+
+static tb_gui_surface *tb_gui_surface_of(tb_widget widget)
+{
+    return tb_widget_class_of(widget) == &tb_gui_surface_kind ? tb_widget_data(widget) : NULL;
+}
+
+bool tb_surface_set_draw(tb_widget surface, tb_surface_draw *draw, void *user)
+{
+    tb_gui_surface *const data = tb_gui_surface_of(surface);
+
+    if (data == NULL)
+    {
+        return false;
+    }
+    data->draw = draw;
+    data->user = user;
+    return true;
+}
+
+bool tb_surface_place(tb_widget surface, const tb_camera *camera, tb_vec3 point,
+                      tb_vec2 *position)
+{
+    const tb_canvas_rect rect = tb_widget_rect(surface);
+
+    TB_ASSERT(camera != NULL);
+    TB_ASSERT(position != NULL);
+    *position = (tb_vec2){0};
+    if (tb_gui_surface_of(surface) == NULL || !(rect.width > 0.0f) || !(rect.height > 0.0f))
+    {
+        return false;
+    }
+    const tb_mat4 projection = tb_camera_projection_of(camera, rect.width / rect.height);
+    const tb_vec4 seen = tb_mat4_transform(tb_mat4_mul(projection, tb_camera_view(camera)),
+                                           tb_vec4_from_vec3(point, 1.0f));
+    /* Behind the camera, or in its plane: it has no place in the picture. */
+    if (!(seen.w > TB_GUI_SURFACE_NEAREST))
+    {
+        return false;
+    }
+    position->x = rect.x + (seen.x / seen.w * 0.5f + 0.5f) * rect.width;
+    position->y = rect.y + (0.5f - seen.y / seen.w * 0.5f) * rect.height;
+    return true;
+}
+
+tb_widget tb_surface_overlay(tb_widget surface)
+{
+    tb_gui_surface *const data = tb_gui_surface_of(surface);
+
+    if (data == NULL)
+    {
+        return TB_WIDGET_NONE;
+    }
+    if (tb_widget_alive(data->overlay))
+    {
+        return data->overlay;
+    }
+    const tb_widget overlay = tb_frame(surface, &(tb_frame_desc){.padding = TB_GUI_SURFACE_INSET});
+    /* Seen through by the eye, a frame without a background, and by the
+     * mouse: only the widgets in it are found. */
+    tb_widget_set_mouse_filter(overlay, TB_GUI_MOUSE_IGNORE);
+    (void)tb_grid(overlay, &(tb_grid_options){.sticky = TB_STICKY_NSEW});
+    (void)tb_grid_column_configure(surface, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(surface, 0, &(tb_grid_track){.weight = 1.0f});
+    data->overlay = overlay;
+    return overlay;
 }
 
 bool tb_surface_show(tb_widget surface, tb_renderer *renderer)

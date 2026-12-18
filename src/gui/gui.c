@@ -406,6 +406,7 @@ void tb_gui_destroy(tb_gui *gui)
     tb_free(gui->fonts);
     tb_free(gui->measured);
     tb_gui_animations_free(gui);
+    tb_gui_timers_free(gui);
     tb_free(gui->nodes);
     tb_free(gui->free_slots);
     tb_free(gui->deferred);
@@ -518,6 +519,7 @@ void tb_gui_update(tb_gui *gui, double delta_seconds)
     const size_t made = tb_memory_allocations_made();
     gui->time += delta_seconds;
     tb_gui_watches_poll(gui);
+    tb_gui_timers_update(gui, delta_seconds);
     tb_gui_animations_update(gui, delta_seconds);
     tb_gui_vars_update(gui);
     if (gui->reveal_focus_after_scale)

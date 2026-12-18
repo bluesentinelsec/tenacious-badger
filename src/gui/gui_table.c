@@ -789,6 +789,60 @@ size_t tb_table_selection(tb_widget table, size_t *rows, size_t capacity)
     return data != NULL ? tb_gui_selection_list(&data->selection, rows, capacity) : 0;
 }
 
+/* Add bytes to text that grows. */
+static void tb_gui_table_append(char **text, size_t *length, size_t *capacity, const char *bytes,
+                                size_t count)
+{
+    if (*length + count > *capacity)
+    {
+        *capacity = (*length + count) * 2;
+        *text = tb_realloc(*text, *capacity);
+    }
+    memcpy(*text + *length, bytes, count);
+    *length += count;
+}
+
+size_t tb_table_copy_rows(tb_widget table)
+{
+    const tb_gui_table *const data = tb_gui_table_of(table);
+    char cell[TB_GUI_CELL_CAPACITY] = {0};
+    char *text = NULL;
+    size_t length = 0;
+    size_t capacity = 0;
+    size_t copied = 0;
+
+    if (data == NULL)
+    {
+        return 0;
+    }
+    /* In the order shown, which is not the order they were chosen in. */
+    for (size_t place = 0; place < data->row_count; place++)
+    {
+        const size_t row = tb_gui_selection_row(data->order, place);
+        if (!tb_gui_selection_has(&data->selection, row))
+        {
+            continue;
+        }
+        for (size_t column = 0; column < data->column_count; column++)
+        {
+            const tb_text found = tb_gui_table_cell_copy(data, row, column, cell);
+            if (column > 0)
+            {
+                tb_gui_table_append(&text, &length, &capacity, "\t", 1);
+            }
+            tb_gui_table_append(&text, &length, &capacity, found.bytes, found.length);
+        }
+        tb_gui_table_append(&text, &length, &capacity, "\n", 1);
+        copied++;
+    }
+    if (copied > 0)
+    {
+        tb_gui_set_clipboard(table.gui, tb_text_make(text, length));
+    }
+    tb_free(text);
+    return copied;
+}
+
 size_t tb_table_active(tb_widget table)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
@@ -1517,6 +1571,11 @@ static bool tb_gui_table_key(tb_widget widget, tb_gui_table *table, const tb_gui
         {
             (void)tb_widget_invoke(widget);
         }
+        return true;
+    }
+    if (event->key == TB_KEY_C && control)
+    {
+        (void)tb_table_copy_rows(widget);
         return true;
     }
     if (event->key == TB_KEY_F2 && active != SIZE_MAX)
