@@ -893,7 +893,8 @@ if(TARGET badger_studio)
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")
     foreach(demo triangle text ui gui gui_tool gui_fonts level_designer lighting display input
-            gamepad rpg_ui)
+            gamepad
+            rpg_ui)
         add_test(NAME studio.draws_${demo}_on_the_null_backend
             COMMAND badger_studio --renderer null --demo ${demo} --card --frames 3)
         list(APPEND tb_studio_null_tests studio.draws_${demo}_on_the_null_backend)
@@ -916,7 +917,8 @@ if(TARGET badger_studio)
         # Shader Model 5, its resources bound from their heap indices.
         foreach(backend d3d12 d3d11)
             foreach(demo shapes materials lighting sky_cube text skinning ui gui gui_tool gui_fonts
-                    level_designer display rpg_ui)
+                    level_designer display
+                    rpg_ui)
                 if(backend STREQUAL "d3d11" AND demo STREQUAL "gui_fonts")
                     continue()
                 endif()

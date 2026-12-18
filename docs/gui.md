@@ -2320,6 +2320,8 @@ machine (an Intel Core i9-14900HX, the release build with MSVC, 1920 by
 | A table of 100,000 rows over a data source, scrolled every frame | 2 | 0.05 ms | 0.07 ms |
 | A tree of 10,000 items, scrolled every frame | 2 | 0.007 ms | 0.009 ms |
 | 100 labels given other text every frame | 101 | 0.03 ms | 0.05 ms |
+| A game's HUD in play: the [RPG interface demo](demo.md#the-rpg-interface)'s own, every screen of it built | 235 | 0.04 ms | 0.06 ms |
+| The same game's inventory, an item dragged across it | 231 | 0.06 ms | 0.07 ms |
 
 No frame of any scene took 1.5 ms. A widget made, drawn and destroyed
 costs under two microseconds, and a table of 100,000 rows is sorted by a

@@ -294,7 +294,6 @@ typedef struct tb_gui_toasts
     double seconds;
     int32_t most;
     float width;
-    int32_t next_row; /* each toast in the row after the last, so they stack */
 } tb_gui_toasts;
 
 #define TB_GUI_TOAST_SECONDS 3.0
@@ -448,16 +447,29 @@ tb_widget tb_toast(tb_widget widget, const char *text)
             staying--;
         }
     }
+    /* Those shown keep their order in the first rows, so that a place that
+     * is never empty does not grow a row for every toast it ever showed. */
+    int32_t row = 0;
+    for (tb_widget child = tb_widget_first_child(widget); tb_widget_alive(child);
+         child = tb_widget_next_sibling(child))
+    {
+        tb_grid_options placed = {0};
+        if (tb_grid_info(child, &placed) && placed.row != row)
+        {
+            placed.row = row;
+            (void)tb_grid(child, &placed);
+        }
+        row++;
+    }
     const tb_widget toast = tb_widget_create(widget, &tb_gui_toast_kind);
     const tb_widget label =
         tb_label(toast, &(tb_label_desc){.text = text, .wrap_length = toasts->width});
 
     tb_widget_set_mouse_filter(label, TB_GUI_MOUSE_IGNORE);
     (void)tb_grid(label, &(tb_grid_options){.sticky = TB_STICKY_W});
-    (void)tb_grid(toast, &(tb_grid_options){.row = toasts->next_row,
+    (void)tb_grid(toast, &(tb_grid_options){.row = row,
                                             .sticky = TB_STICKY_EW,
                                             .pady = {0.0f, TB_GUI_TOAST_GAP}});
-    toasts->next_row++;
     /* In from the side as it fades in; out again once it has stayed. */
     (void)tb_widget_set_opacity(toast, 0.0f);
     const tb_animation in = tb_widget_animate(

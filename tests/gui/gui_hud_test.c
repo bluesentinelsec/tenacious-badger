@@ -296,6 +296,21 @@ TB_TEST(gui_hud, toasts_stack_and_the_oldest_makes_room)
         TB_TEST_EXPECT(tb_widget_alive(second));
         TB_TEST_EXPECT(tb_widget_alive(third));
         TB_TEST_EXPECT_FLOAT_NEAR(opacity_of(second), 1.0f, 1e-5);
+        /* A place that is never empty stays as small as what it shows: a
+         * toast takes the row the one before it left. */
+        for (int more = 0; more < 12; more++)
+        {
+            (void)tb_toast(toasts, "Another");
+            run(&fixture, 1.0, 1.0 / rates[rate]);
+            TB_TEST_EXPECT_UINT(tb_toasts_count(toasts), <=, 3);
+        }
+        for (tb_widget toast = tb_widget_first_child(toasts); tb_widget_alive(toast);
+             toast = tb_widget_next_sibling(toast))
+        {
+            tb_grid_options placed = {0};
+            TB_TEST_REQUIRE(tb_grid_info(toast, &placed));
+            TB_TEST_EXPECT_INT(placed.row, <, 4);
+        }
         run(&fixture, 4.0, 1.0 / rates[rate]);
         TB_TEST_EXPECT_UINT(tb_toasts_count(toasts), ==, 0);
         gui_fixture_close(&fixture);
