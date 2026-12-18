@@ -10,6 +10,7 @@
 #include "data_browser_ui.h"
 #include "file_browser_ui.h"
 #include "graph_editor_ui.h"
+#include "settings_ui.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -155,5 +156,41 @@ TB_TEST(demo_tools_layout, the_file_browser_fills_every_size_of_window)
     TB_TEST_EXPECT_UINT(narrow, >, 5);
     TB_TEST_EXPECT_UINT(wide, >, narrow * 2);
     file_browser_close(&browser);
+    gui_fixture_close(&fixture);
+}
+
+/* The settings window keeps every page's fields in the window and named,
+ * its buttons at the bottom right, in every size. */
+TB_TEST(demo_tools_layout, the_settings_window_holds_every_size_of_window)
+{
+    gui_fixture fixture = {0};
+    settings_app app = {0};
+
+    gui_fixture_open(&fixture, 1.0f);
+    settings_app_open(&app, fixture.gui, NULL);
+    for (size_t index = 0; index < SIZE_COUNT; index++)
+    {
+        const float width = (float)sizes[index].width / sizes[index].scale;
+        const float height = (float)sizes[index].height / sizes[index].scale;
+
+        gui_resize(&fixture, sizes[index].width, sizes[index].height, sizes[index].scale);
+        for (int32_t page = 0; page < PREFS_CATEGORY_COUNT; page++)
+        {
+            layout_check check = {.width = width, .height = height};
+
+            settings_app_show_page(&app, (prefs_category)page);
+            gui_update(&fixture);
+            gui_update(&fixture);
+            (void)tb_gui_accessible_walk(fixture.gui, check_widget, &check);
+            TB_TEST_EXPECT_UINT(check.seen, >, 12);
+            TB_TEST_EXPECT_UINT(check.outside, ==, 0);
+            TB_TEST_EXPECT_UINT(check.unnamed, ==, 0);
+        }
+        const tb_canvas_rect apply = tb_widget_rect(app.apply);
+        TB_TEST_EXPECT_FLOAT(width - (apply.x + apply.width), <, 24.0f);
+        TB_TEST_EXPECT_FLOAT(height - (apply.y + apply.height), <, 24.0f);
+        TB_TEST_EXPECT_FLOAT(tb_widget_rect(app.cancel).x, <, apply.x);
+    }
+    settings_app_close(&app);
     gui_fixture_close(&fixture);
 }

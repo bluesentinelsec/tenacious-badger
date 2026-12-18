@@ -396,6 +396,7 @@ left corner of every developer demo.
 | `data_browser` | GUI | [The GUI](gui.md) as a data management application: [the data browser](#the-data-browser), a [table](gui.md#tables) over 100,000 records it holds none of |
 | `graph_editor` | GUI | [The GUI](gui.md) as a node graph editor an application builds itself: [the graph editor](#the-graph-editor), a canvas widget painted through a [view](gui.md#images-and-canvases) |
 | `file_browser` | GUI | [The GUI](gui.md) as a file browser: [the file browser](#the-file-browser), 10,000 entries as a [table](gui.md#tables) or an icon grid over one list |
+| `settings_app` | GUI | [The GUI](gui.md) as a settings application: [the settings window](#the-settings-window), pages the [inspector](gui.md#the-inspector) makes from one table of fields |
 | `display` | Misc | [The display policy](display.md): the shapes, lit under a sky, in the viewport; the design's border, its corners and middle, the edge of what the viewport shows, a grid, pixel art still and turning, and a line of text, in the design's units; a GUI panel of a button for each hotkey; and what the window, the frame, the viewport, its design rectangle, its target, the mouse, the camera and the policy are. F1 to F7 change the aspect, the scale mode, the render mode, the design size, the window's mode, whether resizing keeps the design's aspect, and the camera's axis constraint; Alt+Enter switches windowed and borderless |
 | `clear` | Misc | The swap chain cleared to a plain color |
 
@@ -631,6 +632,33 @@ shows any folder of the disk the same way.
 
 Its files are a list with no GUI (`file_list.c`), a window built on any
 GUI (`file_browser_ui.c`), and the studio's scene.
+
+## The settings window
+
+The `settings_app` demo is a preferences window: General, Appearance,
+Editor and Audio pages of eighteen preferences of every kind (text, a
+choice, a check, whole numbers and fractions within ranges, and a color
+through the color picker).
+
+- **No row is written by hand.** The preferences are a C structure and one
+  table that says what each field is (`prefs.c`). The
+  [inspector](gui.md#the-inspector) makes each page from the table, and
+  the file is written and read by the same table, so a preference added to
+  it is in the window and in the file.
+- **An edit is checked.** A value outside its field's range is kept within
+  it; a name that is empty or too long is refused, put back, and the
+  reason said beside the buttons.
+- **Apply, Cancel, Defaults.** The window edits a copy. Apply puts it in
+  force, Cancel shows what is in force again, and Defaults shows the
+  defaults, which Apply then puts in force. Apply and Cancel answer only
+  while something differs, and Defaults only while the window does not
+  show them.
+- **What is applied changes the window**: its look, and whether it is
+  light or dark. The accent color is kept, and not yet used.
+- **The file.** Apply writes the preferences as lines of `key = value` to
+  `badger-settings-demo.conf` in the user's configuration directory, and
+  the window reads them when it opens. A file at fault is refused whole,
+  its line and the reason said, and the defaults stand.
 
 ## The level designer
 

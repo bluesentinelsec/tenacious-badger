@@ -772,7 +772,7 @@ text, the label before it, or one given with
 bridge to an operating system's accessibility API will be written over.
 See [accessibility](gui.md#accessibility).
 
-The studio gains three tools built with the retained GUI, each a benchmark
+The studio gains four tools built with the retained GUI, each a benchmark
 of what the GUI makes. The Data Browser is a data management application:
 100,000 records in a table that holds none of them, sorted by a heading,
 searched, edited in place by each field's rule, and exported to and
@@ -782,6 +782,10 @@ dragged, joined by curves, zoomed, panned, selected by a band, copied and
 grouped, and worked out as they are edited. The File Browser shows 10,000
 entries, or any folder of the disk, as a list in columns or a grid of
 icons over one list: searched, renamed in place, and dragged onto folders.
-See [the data browser](demo.md#the-data-browser),
-[the graph editor](demo.md#the-graph-editor) and
-[the file browser](demo.md#the-file-browser).
+Settings is a preferences window whose pages the inspector makes from one
+table of fields, each edit checked, with Defaults, Cancel and Apply, a
+file they are kept in, and a look that changes when it is applied. See
+[the data browser](demo.md#the-data-browser),
+[the graph editor](demo.md#the-graph-editor),
+[the file browser](demo.md#the-file-browser) and
+[the settings window](demo.md#the-settings-window).
