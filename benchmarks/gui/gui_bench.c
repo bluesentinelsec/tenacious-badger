@@ -574,6 +574,65 @@ static void act_resize(gui_bench *bench, size_t frame)
 }
 
 /* ---------------------------------------------------------------------------
+ * Scenes: a node graph.
+ * ------------------------------------------------------------------------- */
+
+#define GRAPH_COLUMNS 40
+#define GRAPH_SPACING_X 220.0f
+#define GRAPH_SPACING_Y 120.0f
+
+/* A graph of nodes in rows, each joined to the next by a curve, drawn by
+ * the application through a view that pans: only the nodes the view shows
+ * are painted, so a thousand cost what the window holds. */
+static void draw_graph(tb_widget widget, tb_gui_paint *paint, void *user)
+{
+    const gui_bench *const bench = user;
+    const tb_paint_view view = {{(float)(bench->frame % 4000) * 2.0f, 40.0f}, 1.0f};
+    const tb_gui_text_block title = {.text = TB_TEXT("Node"), .anchor = TB_GUI_ANCHOR_NW};
+
+    (void)widget;
+    tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), 0.0f, (tb_vec4){0.1f, 0.1f, 0.12f, 1.0f});
+    tb_gui_paint_set_view(paint, &view);
+    const tb_canvas_rect seen = tb_gui_paint_view_bounds(paint);
+    for (size_t index = 0; index < bench->size; index++)
+    {
+        const float x = (float)(index % GRAPH_COLUMNS) * GRAPH_SPACING_X;
+        const float y = (float)(index / GRAPH_COLUMNS) * GRAPH_SPACING_Y;
+
+        if (x + GRAPH_SPACING_X < seen.x || x > seen.x + seen.width || y + 80.0f < seen.y ||
+            y > seen.y + seen.height)
+        {
+            continue;
+        }
+        tb_gui_paint_fill(paint, (tb_canvas_rect){x, y, 140.0f, 70.0f}, 6.0f,
+                          (tb_vec4){0.2f, 0.22f, 0.26f, 1.0f});
+        tb_gui_paint_text(paint, &title, (tb_canvas_rect){x + 8.0f, y + 6.0f, 124.0f, 20.0f},
+                          (tb_vec4){0.9f, 0.9f, 0.9f, 1.0f});
+        tb_gui_paint_circle(paint, (tb_vec2){x + 140.0f, y + 35.0f}, 5.0f,
+                            (tb_vec4){0.4f, 0.7f, 1.0f, 1.0f});
+        tb_gui_paint_curve(paint, (tb_vec2){x + 140.0f, y + 35.0f},
+                           (tb_vec2){x + 180.0f, y + 35.0f}, (tb_vec2){x + 180.0f, y + 55.0f},
+                           (tb_vec2){x + GRAPH_SPACING_X, y + 55.0f}, 2.0f,
+                           (tb_vec4){0.4f, 0.7f, 1.0f, 1.0f});
+    }
+}
+
+static void build_graph(gui_bench *bench, tb_widget root)
+{
+    const tb_widget canvas =
+        tb_canvas_widget(root, &(tb_canvas_widget_desc){.draw = draw_graph, .user = bench});
+
+    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)grid_at(canvas, 0, 0, TB_STICKY_NSEW);
+}
+
+static void act_graph(gui_bench *bench, size_t frame)
+{
+    bench->frame = frame;
+}
+
+/* ---------------------------------------------------------------------------
  * A scene opened, run and closed.
  * ------------------------------------------------------------------------- */
 
@@ -589,6 +648,7 @@ static const gui_bench_scene gui_bench_scenes[] = {
     {"100 labels, each retitled", build_retitled, act_retitle, 100},
     {"a basic HUD", build_hud_basic, act_hud_basic, 1},
     {"a complex HUD", build_hud_complex, act_hud_complex, 1},
+    {"a graph of 1,000 nodes, panned", build_graph, act_graph, 1000},
     {"an editor, in use", build_editor, act_editor, 2000},
     {"an editor, resized", build_editor, act_resize, 2000},
 };

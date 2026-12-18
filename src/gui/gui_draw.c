@@ -102,6 +102,90 @@ static float tb_gui_justify_fraction(tb_font_align align)
     return 0.0f;
 }
 
+/* ---------------------------------------------------------------------------
+ * A view on a widget's content.
+ * ------------------------------------------------------------------------- */
+
+static tb_vec2 tb_gui_viewed_point(const tb_gui_paint *paint, tb_vec2 point)
+{
+    if (!paint->viewing)
+    {
+        return point;
+    }
+    return (tb_vec2){paint->rect.x + (point.x - paint->view_origin.x) * paint->view_zoom,
+                     paint->rect.y + (point.y - paint->view_origin.y) * paint->view_zoom};
+}
+
+static float tb_gui_viewed_length(const tb_gui_paint *paint, float length)
+{
+    return paint->viewing ? length * paint->view_zoom : length;
+}
+
+static tb_canvas_rect tb_gui_viewed_rect(const tb_gui_paint *paint, tb_canvas_rect rect)
+{
+    const tb_vec2 corner = tb_gui_viewed_point(paint, (tb_vec2){rect.x, rect.y});
+
+    return (tb_canvas_rect){corner.x, corner.y, tb_gui_viewed_length(paint, rect.width),
+                            tb_gui_viewed_length(paint, rect.height)};
+}
+
+void tb_gui_paint_set_view(tb_gui_paint *paint, const tb_paint_view *view)
+{
+    TB_ASSERT(paint != NULL);
+    paint->viewing = view != NULL;
+    if (view != NULL)
+    {
+        paint->view_origin = view->origin;
+        paint->view_zoom = view->zoom > 0.0f ? view->zoom : 1.0f;
+    }
+}
+
+tb_canvas_rect tb_gui_paint_view_bounds(const tb_gui_paint *paint)
+{
+    TB_ASSERT(paint != NULL);
+    if (!paint->viewing)
+    {
+        return paint->clip;
+    }
+    return (tb_canvas_rect){
+        paint->view_origin.x + (paint->clip.x - paint->rect.x) / paint->view_zoom,
+        paint->view_origin.y + (paint->clip.y - paint->rect.y) / paint->view_zoom,
+        paint->clip.width / paint->view_zoom, paint->clip.height / paint->view_zoom};
+}
+
+tb_vec2 tb_paint_view_point(const tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point)
+{
+    TB_ASSERT(view != NULL);
+    const float zoom = view->zoom > 0.0f ? view->zoom : 1.0f;
+
+    return (tb_vec2){view->origin.x + (point.x - rect.x) / zoom,
+                     view->origin.y + (point.y - rect.y) / zoom};
+}
+
+tb_vec2 tb_paint_view_place(const tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point)
+{
+    TB_ASSERT(view != NULL);
+    const float zoom = view->zoom > 0.0f ? view->zoom : 1.0f;
+
+    return (tb_vec2){rect.x + (point.x - view->origin.x) * zoom,
+                     rect.y + (point.y - view->origin.y) * zoom};
+}
+
+void tb_paint_view_zoom_about(tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point, float factor,
+                              float least, float most)
+{
+    TB_ASSERT(view != NULL);
+    TB_ASSERT(least > 0.0f && most >= least);
+    const tb_vec2 held = tb_paint_view_point(view, rect, point);
+    const float before = view->zoom > 0.0f ? view->zoom : 1.0f;
+    const float zoom = fminf(fmaxf(before * factor, least), most);
+
+    /* What was under the point is under it still. */
+    view->zoom = zoom;
+    view->origin =
+        (tb_vec2){held.x - (point.x - rect.x) / zoom, held.y - (point.y - rect.y) / zoom};
+}
+
 void tb_gui_paint_text(tb_gui_paint *paint, const tb_gui_text_block *block, tb_canvas_rect rect,
                        tb_vec4 color)
 {
@@ -114,6 +198,11 @@ void tb_gui_paint_text(tb_gui_paint *paint, const tb_gui_text_block *block, tb_c
     {
         return;
     }
+    /* In a view, the text is as large as the view makes it, in a rectangle
+     * the view places. */
+    rect = tb_gui_viewed_rect(paint, rect);
+    run.size = tb_gui_viewed_length(paint, run.size);
+    run.wrap_width = tb_gui_viewed_length(paint, run.wrap_width);
     const float scale = gui->view.scale;
     const tb_vec2 size = tb_gui_measure_run(gui, &run, block->text);
     /* Text wider than its rectangle starts at its left edge, where it is
@@ -160,24 +249,128 @@ tb_canvas_rect tb_gui_paint_clip(const tb_gui_paint *paint)
 void tb_gui_paint_fill(tb_gui_paint *paint, tb_canvas_rect rect, float radius, tb_vec4 color)
 {
     TB_ASSERT(paint != NULL);
-    tb_ui_paint_fill(&paint->gui->paint, paint->layer, paint->clip, rect, radius, color,
-                     tb_gui_id_of(paint->widget));
+    tb_ui_paint_fill(&paint->gui->paint, paint->layer, paint->clip, tb_gui_viewed_rect(paint, rect),
+                     tb_gui_viewed_length(paint, radius), color, tb_gui_id_of(paint->widget));
 }
 
 void tb_gui_paint_outline(tb_gui_paint *paint, tb_canvas_rect rect, float radius, float thickness,
                           tb_vec4 color)
 {
     TB_ASSERT(paint != NULL);
-    tb_ui_paint_outline(&paint->gui->paint, paint->layer, paint->clip, rect, radius, thickness,
-                        color, tb_gui_id_of(paint->widget));
+    tb_ui_paint_outline(&paint->gui->paint, paint->layer, paint->clip,
+                        tb_gui_viewed_rect(paint, rect), tb_gui_viewed_length(paint, radius),
+                        tb_gui_viewed_length(paint, thickness), color, tb_gui_id_of(paint->widget));
 }
 
 void tb_gui_paint_line(tb_gui_paint *paint, tb_vec2 from, tb_vec2 to, float thickness,
                        tb_vec4 color)
 {
     TB_ASSERT(paint != NULL);
-    tb_ui_paint_line(&paint->gui->paint, paint->layer, paint->clip, from, to, thickness, color,
-                     tb_gui_id_of(paint->widget));
+    tb_ui_paint_line(&paint->gui->paint, paint->layer, paint->clip,
+                     tb_gui_viewed_point(paint, from), tb_gui_viewed_point(paint, to),
+                     tb_gui_viewed_length(paint, thickness), color, tb_gui_id_of(paint->widget));
+}
+
+void tb_gui_paint_circle(tb_gui_paint *paint, tb_vec2 center, float radius, tb_vec4 color)
+{
+    TB_ASSERT(paint != NULL);
+    const tb_vec2 at = tb_gui_viewed_point(paint, center);
+    const float reach = tb_gui_viewed_length(paint, radius);
+    const tb_canvas_rect around = {at.x - reach, at.y - reach, 2.0f * reach, 2.0f * reach};
+
+    if (tb_ui_rect_empty(tb_ui_rect_intersect(around, paint->clip)))
+    {
+        return;
+    }
+    tb_ui_paint_circle(&paint->gui->paint, paint->layer, paint->clip, at, reach, color,
+                       tb_gui_id_of(paint->widget));
+}
+
+/* Whether a line between two points of the GUI, `thickness` wide, can be
+ * seen through a clip: whether the box around it meets the clip. */
+static bool tb_gui_line_seen(tb_canvas_rect clip, tb_vec2 from, tb_vec2 to, float thickness)
+{
+    const float left = fminf(from.x, to.x) - thickness;
+    const float top = fminf(from.y, to.y) - thickness;
+    const float right = fmaxf(from.x, to.x) + thickness;
+    const float bottom = fmaxf(from.y, to.y) + thickness;
+
+    return right >= clip.x && left <= clip.x + clip.width && bottom >= clip.y &&
+           top <= clip.y + clip.height && clip.width > 0.0f && clip.height > 0.0f;
+}
+
+void tb_gui_paint_polyline(tb_gui_paint *paint, const tb_vec2 *points, size_t count,
+                           float thickness, tb_vec4 color)
+{
+    TB_ASSERT(paint != NULL);
+    TB_ASSERT(points != NULL || count == 0);
+    const float wide = tb_gui_viewed_length(paint, thickness);
+
+    for (size_t index = 0; index + 1 < count; index++)
+    {
+        const tb_vec2 from = tb_gui_viewed_point(paint, points[index]);
+        const tb_vec2 to = tb_gui_viewed_point(paint, points[index + 1]);
+        if (tb_gui_line_seen(paint->clip, from, to, wide))
+        {
+            tb_ui_paint_line(&paint->gui->paint, paint->layer, paint->clip, from, to, wide, color,
+                             tb_gui_id_of(paint->widget));
+        }
+    }
+}
+
+/* The lines a curve is drawn as: one for about this many pixels of its
+ * length, within these bounds. */
+#define TB_GUI_CURVE_PIXELS 6.0f
+#define TB_GUI_CURVE_LEAST 4
+#define TB_GUI_CURVE_MOST 64
+
+static float tb_gui_distance(tb_vec2 a, tb_vec2 b)
+{
+    return hypotf(b.x - a.x, b.y - a.y);
+}
+
+void tb_gui_paint_curve(tb_gui_paint *paint, tb_vec2 from, tb_vec2 control_from, tb_vec2 control_to,
+                        tb_vec2 to, float thickness, tb_vec4 color)
+{
+    TB_ASSERT(paint != NULL);
+    const tb_vec2 a = tb_gui_viewed_point(paint, from);
+    const tb_vec2 b = tb_gui_viewed_point(paint, control_from);
+    const tb_vec2 c = tb_gui_viewed_point(paint, control_to);
+    const tb_vec2 d = tb_gui_viewed_point(paint, to);
+    const float wide = tb_gui_viewed_length(paint, thickness);
+    /* A curve lies within the box of its four points. */
+    const tb_vec2 low = {fminf(fminf(a.x, b.x), fminf(c.x, d.x)),
+                         fminf(fminf(a.y, b.y), fminf(c.y, d.y))};
+    const tb_vec2 high = {fmaxf(fmaxf(a.x, b.x), fmaxf(c.x, d.x)),
+                          fmaxf(fmaxf(a.y, b.y), fmaxf(c.y, d.y))};
+
+    if (!tb_gui_line_seen(paint->clip, low, high, wide))
+    {
+        return;
+    }
+    const float pixels = (tb_gui_distance(a, b) + tb_gui_distance(b, c) + tb_gui_distance(c, d)) *
+                         paint->gui->view.scale;
+    int32_t steps = (int32_t)ceilf(pixels / TB_GUI_CURVE_PIXELS);
+    steps = steps < TB_GUI_CURVE_LEAST ? TB_GUI_CURVE_LEAST : steps;
+    steps = steps > TB_GUI_CURVE_MOST ? TB_GUI_CURVE_MOST : steps;
+    tb_vec2 before = a;
+    for (int32_t step = 1; step <= steps; step++)
+    {
+        const float t = (float)step / (float)steps;
+        const float left = 1.0f - t;
+        const float wa = left * left * left;
+        const float wb = 3.0f * left * left * t;
+        const float wc = 3.0f * left * t * t;
+        const float wd = t * t * t;
+        const tb_vec2 at = {wa * a.x + wb * b.x + wc * c.x + wd * d.x,
+                            wa * a.y + wb * b.y + wc * c.y + wd * d.y};
+        if (tb_gui_line_seen(paint->clip, before, at, wide))
+        {
+            tb_ui_paint_line(&paint->gui->paint, paint->layer, paint->clip, before, at, wide, color,
+                             tb_gui_id_of(paint->widget));
+        }
+        before = at;
+    }
 }
 
 void tb_gui_paint_image(tb_gui_paint *paint, const tb_image *image, tb_canvas_rect rect,
@@ -185,8 +378,8 @@ void tb_gui_paint_image(tb_gui_paint *paint, const tb_image *image, tb_canvas_re
 {
     TB_ASSERT(paint != NULL);
     TB_ASSERT(image != NULL);
-    tb_ui_paint_image(&paint->gui->paint, paint->layer, paint->clip, image, rect, tint,
-                      tb_gui_id_of(paint->widget));
+    tb_ui_paint_image(&paint->gui->paint, paint->layer, paint->clip, image,
+                      tb_gui_viewed_rect(paint, rect), tint, tb_gui_id_of(paint->widget));
 }
 
 /* ---------------------------------------------------------------------------

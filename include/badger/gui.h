@@ -1593,6 +1593,76 @@ TB_API void tb_gui_paint_outline(tb_gui_paint *paint, tb_canvas_rect rect, float
 TB_API void tb_gui_paint_line(tb_gui_paint *paint, tb_vec2 from, tb_vec2 to, float thickness,
                               tb_vec4 color);
 
+/** @brief A filled circle: a port of a node, a key of a timeline.
+ * @param paint Required. */
+TB_API void tb_gui_paint_circle(tb_gui_paint *paint, tb_vec2 center, float radius, tb_vec4 color);
+
+/** @brief Lines from each point to the next. Segments wholly outside the
+ * widget's clip are not drawn. @param paint Required. @param points
+ * Required when `count` is more than 0. */
+TB_API void tb_gui_paint_polyline(tb_gui_paint *paint, const tb_vec2 *points, size_t count,
+                                  float thickness, tb_vec4 color);
+
+/**
+ * @brief A cubic curve from one point to another, pulled toward two control
+ * points: a connection between two nodes. It is drawn as lines, as many as
+ * its length on the display asks for, and not at all when it is wholly
+ * outside the widget's clip.
+ * @param paint Required.
+ */
+TB_API void tb_gui_paint_curve(tb_gui_paint *paint, tb_vec2 from, tb_vec2 control_from,
+                               tb_vec2 control_to, tb_vec2 to, float thickness, tb_vec4 color);
+
+/**
+ * @brief A view on what a widget draws: its content has coordinates of its
+ * own, of which `origin` is drawn at the widget's top left, `zoom` units
+ * of the GUI to each. A node graph, a timeline, a map and an image editor
+ * are zoomed and panned this way.
+ */
+typedef struct tb_paint_view
+{
+    tb_vec2 origin; /**< The point of the content at the widget's top left. */
+    float zoom;     /**< Units of the GUI to one of the content's; more than 0. */
+} tb_paint_view;
+
+/**
+ * @brief Paint in the content's coordinates from now on: every rectangle,
+ * line, circle, curve, image and text given to this paint is placed and
+ * sized by the view, line widths, corners and text sizes included, and
+ * still clipped to the widget. It lasts until it is set again, or the
+ * widget's drawing ends.
+ * @param paint Required.
+ * @param view The view; NULL paints in units of the GUI again. A zoom that
+ * is not more than 0 is 1.
+ */
+TB_API void tb_gui_paint_set_view(tb_gui_paint *paint, const tb_paint_view *view);
+
+/** @brief The part of the content a paint's view shows, in the content's
+ * coordinates: what need be painted, and what may be left out. Without a
+ * view, the widget's clip. @param paint Required. */
+TB_API tb_canvas_rect tb_gui_paint_view_bounds(const tb_gui_paint *paint);
+
+/** @brief A point of the GUI, the mouse's, in a view's content, for a
+ * widget whose rectangle is `rect`. @par Threading Thread-safe. */
+TB_API tb_vec2 tb_paint_view_point(const tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point);
+
+/** @brief A point of a view's content in units of the GUI, for a widget
+ * whose rectangle is `rect`. @par Threading Thread-safe. */
+TB_API tb_vec2 tb_paint_view_place(const tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point);
+
+/**
+ * @brief Zoom a view by a factor about a point of the GUI, the mouse's, so
+ * that what is under the point stays under it: what a wheel does.
+ * @param view Required.
+ * @param rect The widget's rectangle.
+ * @param factor More than 1 zooms in.
+ * @param least The least zoom it comes to; more than 0.
+ * @param most The most.
+ * @par Threading Thread-safe.
+ */
+TB_API void tb_paint_view_zoom_about(tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point,
+                                     float factor, float least, float most);
+
 /** @brief Text set in a rectangle and clipped to it: a line by its capitals'
  * middle when it is anchored at the middle, as labels and buttons beside
  * one another line up; text wider than the rectangle from its left edge,

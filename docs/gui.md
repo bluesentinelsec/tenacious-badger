@@ -877,6 +877,49 @@ the paint functions each update, clipped to the widget and its ancestors,
 and its input comes by bindings. It takes the focus on a click, so that a
 viewport has the keys. `tb_gui_paint_image` draws an image from any kind.
 
+**What an editor of an application's own draws.** A node graph, a
+timeline, a map and a curve editor are canvases, or kinds of a game's own,
+and paint with more than boxes and text:
+
+| Function | What |
+| --- | --- |
+| `tb_gui_paint_circle` | a filled circle: a node's port, a timeline's key |
+| `tb_gui_paint_polyline` | lines from each point to the next |
+| `tb_gui_paint_curve` | a cubic curve, as a connection between two nodes: drawn as lines, as many as its length on the display asks for |
+| `tb_gui_paint_set_view` | paint in the content's own coordinates from now on, zoomed and panned |
+
+Each is left out when it cannot be seen through the widget's clip.
+
+**A view** (`tb_paint_view`) is an origin and a zoom: the point of the
+content drawn at the widget's top left, and the units of the GUI to each
+of the content's. With one set on a paint, every rectangle, line, circle,
+curve, image and text is placed and sized by it, line widths, corners and
+text sizes included, and still clipped to the widget, so an application
+draws its graph at the graph's coordinates and never does the arithmetic.
+
+```c
+static void draw_graph(tb_widget widget, tb_gui_paint *paint, void *user)
+{
+    graph *const g = user;
+    tb_gui_paint_set_view(paint, &g->view);
+    const tb_canvas_rect seen = tb_gui_paint_view_bounds(paint);
+    for (size_t i = 0; i < g->count; i++)
+    {
+        if (overlaps(g->nodes[i].rect, seen)) /* a thousand nodes cost what is in view */
+        {
+            tb_gui_paint_fill(paint, g->nodes[i].rect, 6.0f, g->nodes[i].color);
+        }
+    }
+}
+```
+
+`tb_gui_paint_view_bounds()` is the part of the content the view shows, to
+cull by. `tb_paint_view_point()` finds the mouse in the content,
+`tb_paint_view_place()` goes the other way, and
+`tb_paint_view_zoom_about()` zooms about the mouse so that what is under
+it stays there, as a wheel should. A nine-slice panel is not placed by a
+view.
+
 ### Expanders, vector fields, and colors
 
 What a tool's panel of properties is made of, each a kind of its own:
@@ -2013,6 +2056,11 @@ keys on them, their variables, a surface's points), a drag carried,
 dropped up the tree, begun by a source, and ended every way, and the looks:
 the registry, each look light and dark with text that reads on its ground,
 widgets restyled as it changes, and a look registered by a game.
+`gui_paint_test.c` covers what an editor of an application's own paints:
+circles, polylines and curves left out when they cannot be seen, a curve
+of more lines at more pixels a unit, a view that places and sizes
+rectangles, corners, lines, circles and text and stays clipped to its
+widget, and a view's points and its zoom about one.
 `gui_inspect_test.c` covers a tool's panel of properties: expanders folded
 by the mouse, the keys and the program; vector fields read, set and
 stepped; colors to hue, saturation and value and back, and to text and
