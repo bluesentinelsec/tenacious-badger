@@ -217,7 +217,7 @@ size_t level_edit_delete(level_edit *edit, const uint32_t *ids, size_t count)
     {
         return 0;
     }
-    if (found == 1)
+    if (found == 1 && only != NULL)
     {
         (void)tb_fmt_buffer(name, sizeof(name), "Delete %s", only->name);
     }
@@ -245,9 +245,9 @@ size_t level_edit_duplicate(level_edit *edit, const uint32_t *ids, size_t count,
     {
         const level_actor *const copy = level_duplicate(world, ids[index]);
         made[index] = copy != NULL ? copy->id : 0;
-        if (copy != NULL && copied == 0)
+        const level_actor *const source = level_find_actor(world, ids[index]);
+        if (copy != NULL && source != NULL && copied == 0)
         {
-            const level_actor *const source = level_find_actor(world, ids[index]);
             (void)tb_fmt_buffer(name, sizeof(name), "Duplicate %s", source->name);
         }
         copied += copy != NULL ? 1u : 0u;
@@ -459,11 +459,11 @@ size_t level_edit_reparent(level_edit *edit, const uint32_t *ids, size_t count, 
     {
         const level_actor *const first = level_find_actor(world, moves[0].id);
         const level_actor *const into = level_find_actor(world, parent);
-        if (moved == 1 && into != NULL)
+        if (moved == 1 && first != NULL && into != NULL)
         {
             (void)tb_fmt_buffer(name, sizeof(name), "Move %s into %s", first->name, into->name);
         }
-        else if (moved == 1)
+        else if (moved == 1 && first != NULL)
         {
             (void)tb_fmt_buffer(name, sizeof(name), "Move %s", first->name);
         }
@@ -612,7 +612,11 @@ uint32_t level_edit_set_key(level_edit *edit, uint32_t actor, float time, float 
     {
         return 0;
     }
-    made = *level_find_key(world, made.id);
+    const level_key *const put = level_find_key(world, made.id);
+    if (put != NULL)
+    {
+        made = *put;
+    }
     (void)tb_fmt_buffer(name, sizeof(name), "Key %s", owner->name);
     level_push_key(edit, name, &before, &made);
     level_set_time(world, world->time);

@@ -15,6 +15,9 @@
 /* Units between widgets, and between a panel's edge and its widgets. */
 #define EDITOR_GAP 8.0f
 #define EDITOR_PAD 12.0f
+/* A handle's length, as a share of the camera's distance from what it
+ * looks at: as long on the display wherever the camera is. */
+#define EDITOR_HANDLE_LENGTH 0.2f
 /* Samples the profiler graphs. */
 #define EDITOR_SAMPLES 240u
 /* Bytes of a text the editor shows. */

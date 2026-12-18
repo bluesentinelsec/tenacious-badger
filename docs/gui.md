@@ -2353,6 +2353,10 @@ machine (an Intel Core i9-14900HX, the release build with MSVC, 1920 by
 | A complex HUD: the same with ten cooldowns, a minimap, objectives, notices and counters | 71 | 0.014 ms | 0.02 ms |
 | An editor in use: menus, tools, a tree of 2,000 items, an inspector, a log of 5,000 lines | 150 | 0.04 ms | 0.06 ms |
 | The same editor, another size every frame | 150 | 0.05 ms | 0.12 ms |
+| The level designer's window, every panel docked, at rest | 159 | 0.04 ms | 0.06 ms |
+| The same in use: the mouse crossing it, another actor chosen three times a second, the timeline's time moving | 192 | 0.06 ms | 0.18 ms |
+| The same with 10,000 actors in its hierarchy, at rest | 159 | 0.05 ms | 0.06 ms |
+| The same with 10,000 actors, in use | 192 | 0.07 ms | 0.21 ms |
 | 1,000 buttons in view | 1,001 | 0.18 ms | 0.34 ms |
 | 1,000 labels in view | 1,001 | 0.24 ms | 0.4 ms |
 | 10,000 widgets in a scroll frame, at rest | 10,002 | 0.27 ms | 0.45 ms |
@@ -2411,6 +2415,9 @@ thread that renders. GUIs are independent of one another.
 - A dock's floating group detached into a window of the operating system
   (#632); a dock's panels declared in a layout file, tabs that do not fit
   their strip scrolled, and panels rearranged by the keys alone (#633).
+- An application's Undo reached by Control+Z while a field has the focus,
+  a vector field without spin arrows for a narrow inspector, and an
+  outline of a thing in a surface's scene drawn by the renderer (#661).
 
 ## Examples
 

@@ -18,7 +18,7 @@
 /* A handle: its length as a share of the camera's distance, so that it is
  * as long on the display wherever the camera is; and how near the mouse
  * takes it, in units. */
-#define VIEW_HANDLE_LENGTH 0.13f
+#define VIEW_HANDLE_LENGTH EDITOR_HANDLE_LENGTH
 #define VIEW_HANDLE_REACH 9.0f
 #define VIEW_HANDLE_TIP 5.5f
 /* The most an actor is lifted off the ground, in meters. */
@@ -499,20 +499,18 @@ static void view_paint_figures(level_editor *editor, tb_widget surface, tb_gui_p
     }
     /* A plate of one size, whatever the figures: wide enough for them all. */
     const tb_gui_text_block block = {.text = tb_text_from_cstr(text), .anchor = TB_GUI_ANCHOR_W};
-    const tb_canvas_rect plate = {rect.x + EDITOR_GAP,
-                                  rect.y + rect.height - VIEW_FIGURES_HEIGHT - EDITOR_GAP,
-                                  editor->cursor_on ? VIEW_FIGURES_WIDE : VIEW_FIGURES_NARROW,
-                                  VIEW_FIGURES_HEIGHT};
+    const tb_canvas_rect plate = {
+        rect.x + EDITOR_GAP, rect.y + rect.height - VIEW_FIGURES_HEIGHT - EDITOR_GAP,
+        editor->cursor_on ? VIEW_FIGURES_WIDE : VIEW_FIGURES_NARROW, VIEW_FIGURES_HEIGHT};
     (void)surface;
     if (plate.width > rect.width || plate.height > rect.height)
     {
         return;
     }
     tb_gui_paint_fill(paint, plate, 6.0f, (tb_vec4){0.0f, 0.0f, 0.0f, 0.45f});
-    tb_gui_paint_text(
-        paint, &block,
-        (tb_canvas_rect){plate.x + 10.0f, plate.y, plate.width - 20.0f, plate.height},
-        (tb_vec4){1.0f, 1.0f, 1.0f, 0.92f});
+    tb_gui_paint_text(paint, &block,
+                      (tb_canvas_rect){plate.x + 10.0f, plate.y, plate.width - 20.0f, plate.height},
+                      (tb_vec4){1.0f, 1.0f, 1.0f, 0.92f});
 }
 
 static void view_paint(tb_widget surface, tb_gui_paint *paint, void *user)

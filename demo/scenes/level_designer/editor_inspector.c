@@ -7,7 +7,7 @@
 #include <string.h>
 
 /* Units the labels' column is wide. */
-#define INSPECT_LABELS 88.0f
+#define INSPECT_LABELS 72.0f
 
 /* Which value of an actor a field is. */
 typedef enum inspect_field

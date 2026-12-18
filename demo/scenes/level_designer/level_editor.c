@@ -11,8 +11,8 @@
 #include <string.h>
 
 /* Shares of the dock the panels beside the scene take. */
-#define EDITOR_LEFT_SHARE 0.21f
-#define EDITOR_RIGHT_SHARE 0.24f
+#define EDITOR_LEFT_SHARE 0.22f
+#define EDITOR_RIGHT_SHARE 0.27f
 #define EDITOR_BOTTOM_SHARE 0.34f
 /* Units across the text of a side panel wraps at. */
 #define EDITOR_SIDE_WIDTH 250.0f
@@ -282,9 +282,10 @@ void editor_add(level_editor *editor, level_kind kind, float x, float z)
         level_editor_say(editor, LEVEL_LOG_WARNING, "The level is full.");
         return;
     }
+    const level_actor *const added = level_find_actor(&editor->world, id);
     editor_select_only(editor, id);
     (void)tb_fmt_buffer(editor->text, sizeof(editor->text), "Placed %s.",
-                        level_find_actor(&editor->world, id)->name);
+                        added != NULL ? added->name : "an actor");
     level_editor_say(editor, LEVEL_LOG_INFO, editor->text);
 }
 

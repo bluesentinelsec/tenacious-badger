@@ -189,7 +189,7 @@ void level_console_remember(level_console *console, const char *text)
     {
         if (console->history_count == LEVEL_CONSOLE_HISTORY)
         {
-            memmove(console->history[0], console->history[1],
+            memmove(console->history, console->history + 1,
                     (LEVEL_CONSOLE_HISTORY - 1u) * sizeof(console->history[0]));
             console->history_count--;
         }

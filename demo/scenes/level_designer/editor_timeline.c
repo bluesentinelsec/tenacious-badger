@@ -290,14 +290,16 @@ static void timeline_paint(tb_widget widget, tb_gui_paint *paint, void *user)
         /* Cut at the ruler, which the rows scroll under. */
         const float top = y < keys.y ? keys.y : y;
         const tb_canvas_rect whole = {rect.x, top, rect.width, y + timeline->row - top};
-        if (track->actor == primary && track->channel == LEVEL_CHANNEL_ACTOR)
-        {
-            tb_gui_paint_fill(paint, whole, 0.0f, editor_color(editor, TB_UI_COLOR_SELECTION));
-        }
-        else if (row % 2u == 1u)
+        if (row % 2u == 1u)
         {
             tb_gui_paint_fill(paint, whole, 0.0f,
                               editor_color(editor, TB_UI_COLOR_TABLE_ROW_ALTERNATE));
+        }
+        /* The chosen actor's name is marked, and its keys left to be seen. */
+        if (track->actor == primary && track->channel == LEVEL_CHANNEL_ACTOR)
+        {
+            tb_gui_paint_fill(paint, (tb_canvas_rect){rect.x, top, keys.x - rect.x, whole.height},
+                              0.0f, editor_color(editor, TB_UI_COLOR_SELECTION));
         }
         if (y >= keys.y)
         {
@@ -385,11 +387,12 @@ static void timeline_on_press(const tb_gui_event *event, void *user)
     }
     const uint32_t key = level_timeline_key_at(timeline, rect, &editor->world, editor->tracks,
                                                editor->track_count, at);
+    const level_key *const found = level_find_key(&editor->world, key);
     editor->key = key;
-    if (key != 0 && !editor->world.playing)
+    if (found != NULL && !editor->world.playing)
     {
         editor->key_dragging = true;
-        editor->key_before = *level_find_key(&editor->world, key);
+        editor->key_before = *found;
         return;
     }
     /* Anywhere else in the ruler or the tracks moves the time there. */

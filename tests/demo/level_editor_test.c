@@ -489,7 +489,7 @@ TB_TEST(level_editor, a_handle_over_the_scene_moves_the_actor_along_its_axis)
     const uint32_t crate = actor_named(&made, "Crate 3")->id;
     const level_actor placed = *level_find_actor(made.world, crate);
     const tb_vec3 center = level_actor_center(made.world, &placed);
-    const float length = made.editor->distance * 0.13f;
+    const float length = made.editor->distance * EDITOR_HANDLE_LENGTH;
 
     /* A click on it chooses it, and its handles are over it. */
     TB_TEST_REQUIRE(tb_surface_place(surface, &camera, center, &middle));
