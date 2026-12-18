@@ -668,6 +668,7 @@ static bool tb_gui_combo_list_event(tb_widget widget, void *data, const tb_gui_e
 }
 
 static const tb_widget_class tb_gui_combo_list_kind = {.name = "combobox_list",
+                                                       .role = TB_GUI_ROLE_LIST,
                                                        .mouse_filter = TB_GUI_MOUSE_STOP,
                                                        .measure = tb_gui_combo_list_measure,
                                                        .draw = tb_gui_combo_list_draw,
@@ -811,6 +812,7 @@ static const tb_gui_property tb_gui_combo_properties[] = {
 
 static const tb_widget_class tb_gui_combo_kind = {
     .name = "combobox",
+    .role = TB_GUI_ROLE_COMBO_BOX,
     .data_size = sizeof(tb_gui_combobox),
     .properties = tb_gui_combo_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_combo_properties),

@@ -1752,6 +1752,7 @@ static const char *tb_gui_table_unsaved(tb_widget widget, const void *data)
 
 static const tb_widget_class tb_gui_table_kind = {
     .name = "table",
+    .role = TB_GUI_ROLE_TABLE,
     .data_size = sizeof(tb_gui_table),
     .properties = tb_gui_table_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_table_properties),
