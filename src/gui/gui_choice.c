@@ -451,6 +451,7 @@ static void tb_gui_checkbutton_init(tb_widget widget, void *data)
 
 static const tb_widget_class tb_gui_checkbutton_kind = {
     .name = "checkbutton",
+    .role = TB_GUI_ROLE_CHECK_BOX,
     .data_size = sizeof(tb_gui_choice),
     .properties = tb_gui_checkbutton_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_checkbutton_properties),
@@ -464,6 +465,7 @@ static const tb_widget_class tb_gui_checkbutton_kind = {
 
 static const tb_widget_class tb_gui_radiobutton_kind = {
     .name = "radiobutton",
+    .role = TB_GUI_ROLE_RADIO_BUTTON,
     .data_size = sizeof(tb_gui_choice),
     .properties = tb_gui_radiobutton_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_radiobutton_properties),
@@ -478,6 +480,7 @@ static const tb_widget_class tb_gui_radiobutton_kind = {
  * and its events are a check button's. */
 static const tb_widget_class tb_gui_switch_kind = {
     .name = "switch",
+    .role = TB_GUI_ROLE_SWITCH,
     .data_size = sizeof(tb_gui_choice),
     .properties = tb_gui_checkbutton_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_checkbutton_properties),

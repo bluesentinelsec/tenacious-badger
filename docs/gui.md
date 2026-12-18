@@ -167,6 +167,8 @@ Every widget has the common properties, before its kind's:
 | `opacity` | number | how see-through it and its children are drawn, from 0 to 1 (see [animation](#animation)) |
 | `shift` | pair | units it and its children are drawn from where the grid places them |
 | `scale` | number | how large it and its children are drawn, about its middle |
+| `role` | enum | what it is, when that is not its kind's (see [accessibility](#accessibility)) |
+| `accessible_name` | text | what it is called by those who cannot see it |
 
 A kind's property is a value at an offset in the widget's data, which the
 GUI reads and writes itself, or a pair of functions. Text at an offset is a
@@ -2329,6 +2331,52 @@ column, through its source's compare, in 9 ms. The numbers are what one
 machine measured, and no test depends on them: the tests check what makes
 them so (`gui_performance_test.c`).
 
+## Accessibility
+
+An interface is used by people who do not see it, by tests, and by tools
+that read a window out. For them the GUI says what each widget is, in
+words. This is the primitive layer of accessibility: the GUI itself calls
+no accessibility API of an operating system (decision 0032), and a bridge
+to one (UI Automation, AT-SPI, NSAccessibility) is a platform interface to
+be written over what is here.
+
+**It is worked by the keyboard alone.** Tab and the arrows reach every
+widget, a gamepad's actions do the same, menus open by Alt and fire by
+their accelerators, text is undone, and the widget the focus rests on
+shows its tooltip ([navigation](#navigation), [menus](#menus)).
+
+**Every widget has a role**, `tb_gui_role`: a button, a check box, a text
+field, a slider, a list, a tree, a tab list, a menu, a dialog and the rest.
+A kind declares its own in its table (`tb_widget_class::role`), and a
+widget is given another with `tb_widget_set_role()`, as the frame that is
+a tool bar is.
+
+**Every widget is described**: `tb_widget_accessible()` fills a
+`tb_accessible` with its role, its rectangle, and three texts.
+
+| Text | Where it comes from |
+| --- | --- |
+| `name` | the name it was given (`tb_widget_set_accessible_name()`: a button that shows only a picture); or its own text; or, for a field, a spin box and a combo box, whose text is what they hold, the label made just before it in the same row of its grid, as forms are written |
+| `value` | what it holds: a field's text, a slider's number, a combo box's choice. A field that shows marks in place of its text, a password's, says nothing |
+| `description` | its tooltip's text |
+
+Its `states` say whether it is disabled, focused, focusable, checked,
+expanded or collapsed, and read only. They are read from its properties
+by their names (`selected`, `open`, `value`, `read_only`), so a kind of a
+game's own that names its properties as the engine's do is described with
+no code of its own.
+
+**A window is read out** by `tb_gui_accessible_walk()`: every widget
+shown, each before the widgets in it, in the order they are drawn. Hidden
+widgets are left out; a tooltip is its widget's description, not a widget
+of the window; and with a modal widget shown, only it and what is in it
+are described, as only they take input. `tb_gui_stats::focus` is where the
+focus is.
+
+**Not done:** the bridges to the operating systems; the items of lists,
+trees, menus and tables, which are data and not widgets; and notices of
+what changed, for a screen reader to speak.
+
 ## Drawing and ownership
 
 `tb_gui_update` builds the frame's draw commands, `tb_ui_command`s in
@@ -2476,6 +2524,13 @@ keys on them, their variables, a surface's points), a drag carried,
 dropped up the tree, begun by a source, and ended every way, and the looks:
 the registry, each look light and dark with text that reads on its ground,
 widgets restyled as it changes, and a look registered by a game.
+`gui_accessible_test.c` covers what a widget is to those who cannot see
+it: a name of its own for every role, a role for every kind of the
+engine's, a form whose fields are named by their labels and hold their
+values and states, a password that says nothing of what it holds, names
+and roles given by function and by property and cut at a character's
+edge, and a window walked as it is drawn, a dialog alone when one is
+shown.
 `gui_paint_test.c` covers what an editor of an application's own paints:
 circles, polylines and curves left out when they cannot be seen, a curve
 of more lines at more pixels a unit, a view that places and sizes

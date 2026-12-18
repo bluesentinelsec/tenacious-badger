@@ -372,6 +372,33 @@ static bool tb_gui_set_scale_of(tb_widget widget, void *data, const tb_gui_value
     return tb_widget_set_scale(widget, value->number);
 }
 
+static bool tb_gui_get_role(tb_widget widget, const void *data, tb_gui_value *value)
+{
+    (void)data;
+    *value = tb_gui_enum((int32_t)tb_gui_node_of(widget)->role);
+    return true;
+}
+
+static bool tb_gui_set_role(tb_widget widget, void *data, const tb_gui_value *value)
+{
+    (void)data;
+    return tb_widget_set_role(widget, (tb_gui_role)value->integer);
+}
+
+static bool tb_gui_get_accessible_name(tb_widget widget, const void *data, tb_gui_value *value)
+{
+    (void)data;
+    *value = tb_gui_text(tb_gui_string_text(&tb_gui_node_of(widget)->accessible_name));
+    return true;
+}
+
+static bool tb_gui_set_accessible_name(tb_widget widget, void *data, const tb_gui_value *value)
+{
+    (void)data;
+    tb_gui_string_set(&tb_gui_node_of(widget)->accessible_name, value->text);
+    return true;
+}
+
 #define TB_GUI_COMMON(property_name, property_type, property_flags, getter, setter)                \
     {.name = (property_name),                                                                      \
      .type = (property_type),                                                                      \
@@ -427,6 +454,14 @@ static const tb_gui_property tb_gui_common[] = {
     TB_GUI_COMMON("opacity", TB_GUI_TYPE_FLOAT, 0, tb_gui_get_opacity, tb_gui_set_opacity),
     TB_GUI_COMMON("shift", TB_GUI_TYPE_VEC2, 0, tb_gui_get_shift, tb_gui_set_shift),
     TB_GUI_COMMON("scale", TB_GUI_TYPE_FLOAT, 0, tb_gui_get_scale, tb_gui_set_scale_of),
+    {.name = "role",
+     .type = TB_GUI_TYPE_ENUM,
+     .names = tb_gui_role_names,
+     .name_count = TB_GUI_ROLE_COUNT,
+     .get = tb_gui_get_role,
+     .set = tb_gui_set_role},
+    TB_GUI_COMMON("accessible_name", TB_GUI_TYPE_TEXT, 0, tb_gui_get_accessible_name,
+                  tb_gui_set_accessible_name),
     TB_GUI_COMMON("default_focus", TB_GUI_TYPE_BOOL, 0, tb_gui_get_default_focus,
                   tb_gui_set_default_focus),
     {.name = "focus_wrap",

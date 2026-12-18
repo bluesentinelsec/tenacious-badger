@@ -83,6 +83,8 @@ typedef struct tb_gui_node
     /* The common properties. */
     tb_gui_string name;
     tb_gui_string style;
+    tb_gui_string accessible_name; /* what it is called, for those who cannot see it */
+    tb_gui_role role;              /* its own; TB_GUI_ROLE_NONE for its kind's */
     bool visible;
     bool enabled;
     int32_t cursor; /* a tb_cursor, or TB_GUI_CURSOR_INHERIT */
@@ -366,6 +368,9 @@ void tb_gui_mark_layout(tb_gui *gui);
  * place it has. For a change that can move any widget, a scale or a theme,
  * tb_gui_mark_layout() lays out them all. */
 void tb_gui_mark_widget_layout(tb_gui *gui, uint32_t index);
+/* The names of the roles, in their order (gui_accessible.c). */
+extern const char *const tb_gui_role_names[TB_GUI_ROLE_COUNT];
+
 /* Leave a widget unplaced, with every widget in it. */
 void tb_gui_hide(tb_gui *gui, uint32_t index);
 

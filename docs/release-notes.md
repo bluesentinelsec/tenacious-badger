@@ -775,3 +775,12 @@ The studio's RPG Interface demo is a small game's menus, heads-up display,
 inventory, skill tree, journal and conversation, by mouse, keyboard or
 gamepad. See [the GUI](gui.md#radial-indicators-and-toasts) and
 [the demo](demo.md#the-rpg-interface).
+
+Every widget of the retained GUI says what it is. A kind declares a role
+(`tb_gui_role`: a button, a text field, a list, a dialog), and
+`tb_widget_accessible()` describes a widget by its role, its name (its own
+text, the label before it, or one given with
+`tb_widget_set_accessible_name()`), its value, its tooltip and its states.
+`tb_gui_accessible_walk()` reads a window out as it is drawn. It is what a
+bridge to an operating system's accessibility API will be written over.
+See [accessibility](gui.md#accessibility).

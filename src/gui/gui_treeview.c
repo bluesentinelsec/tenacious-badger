@@ -1888,6 +1888,7 @@ static const char *tb_gui_treeview_unsaved(tb_widget widget, const void *data)
 
 static const tb_widget_class tb_gui_treeview_kind = {
     .name = "treeview",
+    .role = TB_GUI_ROLE_TREE,
     .data_size = sizeof(tb_gui_treeview),
     .properties = tb_gui_treeview_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_treeview_properties),
