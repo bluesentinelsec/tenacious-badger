@@ -19,6 +19,8 @@
 #define TB_THEME_CAPTION_EMS 0.82f
 /* How much darker the accent is held down than at rest. */
 #define TB_THEME_ACCENT_PRESSED 0.85f
+/* How much of what is under it the preview of a dock's drag hides. */
+#define TB_THEME_DOCK_PREVIEW 0.28f
 /* A window is light when its ground is brighter than this. */
 #define TB_THEME_LIGHT_GROUND 0.5f
 
@@ -312,6 +314,43 @@ static bool tb_theme_palette_light(const tb_ui_theme *palette)
 
 /* The kinds an application's windows are made of, and the variations of
  * frames, buttons and labels that applications ask for by class. */
+/* A dock: its sashes a paned window's, its groups' tabs a notebook's, and
+ * the marks and the preview of a drag in the accent. */
+static void tb_theme_fill_dock(tb_theme *theme, const tb_ui_theme *palette)
+{
+    const tb_vec4 *const colors = palette->colors;
+    const tb_vec4 accent = colors[TB_UI_COLOR_ACCENT];
+    const tb_vec4 text = colors[TB_UI_COLOR_TEXT];
+    const float border = palette->border;
+
+    tb_theme_color(theme, "Dock", "background", 0, colors[TB_UI_COLOR_WINDOW]);
+    tb_theme_number(theme, "Dock", "sash_width", 0, palette->item_spacing.x);
+    tb_theme_color(theme, "Dock", "sash_color", 0, colors[TB_UI_COLOR_SEPARATOR]);
+    tb_theme_color(theme, "Dock", "sash_active_color", 0, accent);
+    tb_theme_color(theme, "Dock", "preview_color", 0,
+                   (tb_vec4){accent.x, accent.y, accent.z, TB_THEME_DOCK_PREVIEW});
+    tb_theme_color(theme, "Dock", "mark_background", 0, colors[TB_UI_COLOR_POPUP]);
+    tb_theme_color(theme, "Dock", "mark_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
+    tb_theme_color(theme, "Dock", "mark_hot_color", 0, accent);
+
+    tb_theme_box(theme, palette, "DockGroup", colors[TB_UI_COLOR_WINDOW], 0.0f);
+    tb_theme_number(theme, "DockGroup", "border_width", 0, 0.0f);
+    tb_theme_color(theme, "DockGroup", "tab_bar_background", 0, colors[TB_UI_COLOR_HEADER]);
+    tb_theme_color(theme, "DockGroup", "tab_background", 0, colors[TB_UI_COLOR_HEADER]);
+    tb_theme_color(theme, "DockGroup", "tab_hot_background", 0, colors[TB_UI_COLOR_HEADER_HOT]);
+    tb_theme_color(theme, "DockGroup", "tab_selected_background", 0, colors[TB_UI_COLOR_WINDOW]);
+    tb_theme_color(theme, "DockGroup", "tab_text_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
+    tb_theme_color(theme, "DockGroup", "tab_selected_text_color", 0, text);
+    tb_theme_color(theme, "DockGroup", "tab_line_color", 0, colors[TB_UI_COLOR_BORDER]);
+    tb_theme_color(theme, "DockGroup", "tab_line_color", TB_WIDGET_FOCUSED, accent);
+    tb_theme_number(theme, "DockGroup", "tab_line_width", 0, 2.0f * border);
+    tb_theme_edges(theme, "DockGroup", "tab_padding", tb_theme_padding(palette->frame_padding));
+    tb_theme_number(theme, "DockGroup", "tab_border_width", 0, border);
+    tb_theme_color(theme, "DockGroup", "close_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
+    tb_theme_color(theme, "DockGroup", "close_hot_background", 0, colors[TB_UI_COLOR_BUTTON_HOT]);
+    tb_theme_color(theme, "DockGroup", "float_border_color", 0, colors[TB_UI_COLOR_BORDER]);
+}
+
 static void tb_theme_fill_application(tb_theme *theme, const tb_ui_theme *palette)
 {
     const tb_vec4 *const colors = palette->colors;
@@ -423,6 +462,8 @@ static void tb_theme_fill_application(tb_theme *theme, const tb_ui_theme *palett
     tb_theme_color(theme, "Active.Tool.Button", "background", 0, colors[TB_UI_COLOR_SELECTION]);
     tb_theme_color(theme, "Active.Tool.Button", "background", TB_WIDGET_HOVERED,
                    colors[TB_UI_COLOR_SELECTION]);
+
+    tb_theme_fill_dock(theme, palette);
 
     tb_theme_color(theme, "Secondary.Label", "text_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
     tb_theme_font_sized(theme, "Heading.Label", TB_FONT_ROLE_HEADING,

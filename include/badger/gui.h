@@ -4778,6 +4778,297 @@ TB_API tb_gui_file_result tb_gui_load_file(tb_widget parent, struct tb_vfs *vfs,
 TB_API tb_gui_file_result tb_gui_save(tb_widget widget, tb_stream *sink, tb_gui_file_error *error);
 
 /* ---------------------------------------------------------------------------
+ * Docks and workspaces.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @brief A dock: panels its user arranges, as an editor's window is made of.
+ *
+ * A **panel** is a child widget of the dock's, added with an id and a
+ * title. The dock holds its panels in **groups** of tabs, one panel of a
+ * group shown; the groups are docked, in a tree of splits that share the
+ * dock's room out across or down, or they float inside the dock, in front
+ * of the docked ones.
+ *
+ * Its user rearranges it with the mouse. A tab, or the strip beside a
+ * group's tabs, which stands for the whole group, is dragged: marks show
+ * where it may land, and a preview where it would. Dropped on a group's
+ * middle mark or among its tabs, it joins those tabs; on a mark beside the
+ * middle, it splits that group on that side; on a mark at the dock's edge,
+ * it takes that whole side; anywhere else, it floats where it is dropped.
+ * Escape ends the drag and changes nothing. A floating group is moved by
+ * its tabs' strip, resized by its edges and corners, raised by a press, and
+ * kept inside the dock. A sash between two docked groups is dragged to
+ * share their room out. A tab that may be closed has a mark that closes
+ * it. Control+Tab, and Control+Page Up and Down, go around the tabs of the
+ * group the focus is in. The conventions are Dear ImGui's docking and
+ * Unity's editor.
+ *
+ * This is the primitive layer: the dock arranges what it is told, tells its
+ * `command` when its user changed the arrangement, and writes and reads
+ * that arrangement as text (tb_dock_save(), tb_dock_load()). The
+ * productivity layer keeps it in a file between runs (tb_dock_keep()).
+ *
+ * Properties: `width`, `height`, `command`. Its style classes are "Dock"
+ * and, for a group's tabs, "DockGroup".
+ */
+
+/** @brief Where a panel is put: among tabs, on a side, or floating. */
+typedef enum tb_dock_side
+{
+    /** Among the tabs of the group of the panel named; with no panel named,
+     * of the docked group with the most room, or the dock's first group. */
+    TB_DOCK_TAB,
+    TB_DOCK_LEFT,   /**< Left of the panel's group, or along the dock's left. */
+    TB_DOCK_RIGHT,  /**< Right of it. */
+    TB_DOCK_TOP,    /**< Above it. */
+    TB_DOCK_BOTTOM, /**< Below it. */
+    TB_DOCK_FLOAT   /**< Floating inside the dock, in front. */
+} tb_dock_side;
+
+/** @brief A dock's options. Zero is every default. */
+typedef struct tb_dock_desc
+{
+    float width;  /**< Units it wants; 0 is the least its panels fit in. */
+    float height; /**< As `width`. */
+    /** Called when its user changed the arrangement: a panel dropped, a
+     * sash or a floating group let go, a tab chosen or closed. */
+    tb_gui_callback *command;
+    void *user; /**< Given to it. */
+} tb_dock_desc;
+
+/** @brief Make a dock. @param desc Optional. */
+TB_API tb_widget tb_dock(tb_widget parent, const tb_dock_desc *desc);
+
+/** @brief A panel as it is added. */
+typedef struct tb_dock_panel_desc
+{
+    /** What a workspace names it by: required, not empty, one line, and no
+     * other panel's of the dock; copied. */
+    const char *id;
+    const char *title; /**< Its tab's text; copied; NULL is its id. */
+    bool closable;     /**< Its tab has a mark that closes it. */
+    /** Its group draws no ground behind it while it is shown: a surface,
+     * which shows the 3D scene the renderer draws under the GUI. */
+    bool see_through;
+    /** The panel it is put by, by id; NULL for the dock itself. */
+    const char *beside;
+    tb_dock_side side; /**< Where: see tb_dock_place(). */
+    float share;       /**< Of the room it splits: see tb_dock_place(). */
+    /** For #TB_DOCK_FLOAT: its rectangle, from the dock's top left, in
+     * units; a size of zero is the dock's own choice. */
+    tb_canvas_rect floating;
+} tb_dock_panel_desc;
+
+/**
+ * @brief Make a child of a dock one of its panels, and place it.
+ * @param panel A child of the dock's, of any kind; not yet a panel.
+ * @param desc Required.
+ * @return false for a stale handle, a widget that is not the dock's child
+ * or is a panel already, an id that is empty or taken, or a place
+ * tb_dock_place() refuses, which leaves it no panel.
+ */
+TB_API bool tb_dock_add(tb_widget dock, tb_widget panel, const tb_dock_panel_desc *desc);
+
+/** @brief Stop a widget being a panel: it is hidden, and the dock's no
+ * more; the widget is not destroyed. A panel destroyed is forgotten by
+ * itself. @return false for no such panel. */
+TB_API bool tb_dock_remove(tb_widget dock, const char *id);
+
+/**
+ * @brief Put a panel somewhere else: shown, if it was closed.
+ * @param id The panel. @param beside The panel it is put by, which must be
+ * shown; NULL for the dock itself.
+ * @param side #TB_DOCK_TAB joins the tabs of `beside`'s group, at their
+ * end, and is chosen. A side splits `beside`'s group, which must be docked,
+ * or the whole dock, and gives the panel that side. #TB_DOCK_FLOAT floats
+ * it at the dock's choice of place (tb_dock_float() says where).
+ * @param share Of the room that is split, what the panel takes, from 0.05
+ * to 0.95; 0 is half of a group, and a quarter of the dock. Unused for tabs
+ * and floating.
+ * @return false for a stale handle, no such panel, a panel put beside
+ * itself or beside a panel that is closed or unknown, a floating group
+ * split, or a share that is no number.
+ */
+TB_API bool tb_dock_place(tb_widget dock, const char *id, const char *beside, tb_dock_side side,
+                          float share);
+
+/** @brief Float a panel in a group of its own, in front. @param rect From
+ * the dock's top left, in units; a size of zero is the dock's own choice.
+ * It is kept inside the dock, and at least large enough to use.
+ * @return false for no such panel, or a rectangle that is no number. */
+TB_API bool tb_dock_float(tb_widget dock, const char *id, tb_canvas_rect rect);
+
+/** @brief Close a panel: it is hidden, and remembered where it was.
+ * @return false for no such panel; true for one closed already. */
+TB_API bool tb_dock_close(tb_widget dock, const char *id);
+
+/** @brief Show a panel, and choose its tab: a closed one where it was, in
+ * its group if the group is still there, or floating as it was, or else in
+ * the docked group with the most room. @return false for no such panel. */
+TB_API bool tb_dock_show(tb_widget dock, const char *id);
+
+/** @brief Choose a panel's tab in its group. @return false for no such
+ * panel, or one that is closed. */
+TB_API bool tb_dock_select(tb_widget dock, const char *id);
+
+/** @brief Change a panel's title. @param title Required; copied.
+ * @return false for no such panel. */
+TB_API bool tb_dock_set_title(tb_widget dock, const char *id, const char *title);
+
+/** @brief How a panel is held. */
+typedef enum tb_dock_panel_state
+{
+    TB_DOCK_PANEL_DOCKED,   /**< In a group of the tree of splits. */
+    TB_DOCK_PANEL_FLOATING, /**< In a floating group. */
+    TB_DOCK_PANEL_CLOSED    /**< Hidden until it is shown again. */
+} tb_dock_panel_state;
+
+/** @brief Where a panel is. */
+typedef struct tb_dock_panel_info
+{
+    const char *id;    /**< Borrowed until the panel is removed. */
+    const char *title; /**< Borrowed until it is set again. */
+    tb_widget widget;
+    tb_dock_panel_state state;
+    bool closable;
+    bool see_through; /**< Its group draws no ground behind it. */
+    bool selected;    /**< Its tab is the one its group shows. */
+    /** A number its group has, and no other group at the same time: panels
+     * with one number are tabs of one group. SIZE_MAX for a closed panel. */
+    size_t group;
+    size_t tab; /**< Its place among its group's tabs, from 0. */
+    /** Its group's place and size as last laid out, tabs included, in
+     * units of the GUI; zero before a layout, and for a closed panel. */
+    tb_canvas_rect rect;
+    /** Its tab among its group's, as last laid out: what is pressed to
+     * choose it and dragged to move it. Zero for a closed panel. */
+    tb_canvas_rect tab_rect;
+    /** The mark on its tab that closes it; zero for a panel that may not
+     * be closed, or whose tab is too narrow to hold it. */
+    tb_canvas_rect close_rect;
+} tb_dock_panel_info;
+
+/** @brief How many panels a dock has, the closed ones counted. */
+TB_API size_t tb_dock_panel_count(tb_widget dock);
+
+/** @brief A panel by its place among the dock's, in the order they were
+ * added. @param[out] info Required. @return false past the last. */
+TB_API bool tb_dock_panel_at(tb_widget dock, size_t index, tb_dock_panel_info *info);
+
+/** @brief A panel by its id. @param[out] info Required.
+ * @return false for no such panel. */
+TB_API bool tb_dock_panel_find(tb_widget dock, const char *id, tb_dock_panel_info *info);
+
+/** @brief A number that grows each time the arrangement changes, by the
+ * user or by the program: compared with the last seen, it says whether to
+ * save a workspace. 0 for a stale handle. */
+TB_API uint64_t tb_dock_revision(tb_widget dock);
+
+/** @brief The dock kind, registered as "dock". @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_dock_class(void);
+
+/** @brief The type of what a dock drags: a panel, or a group of them
+ * (#tb_gui_drag::type). Its bytes are the dock's own. */
+#define TB_DOCK_DRAG_TYPE "badger.dock.panel"
+
+/** @brief The format a workspace file names: `"format": "badger-workspace"`. */
+#define TB_DOCK_FILE_FORMAT "badger-workspace"
+
+/** @brief The version of the format this engine writes, and the newest it reads. */
+#define TB_DOCK_FILE_VERSION 1
+
+/**
+ * @brief Write a dock's arrangement, a workspace, as text tb_dock_load()
+ * arranges it by again.
+ *
+ * The file is JSON (see `docs/gui.md`): the format, a version, the tree of
+ * splits with each split's direction and share, each group's panels by id
+ * and the one chosen, the floating groups with their rectangles, and the
+ * panels closed. It holds no widget: the panels are the program's, made in
+ * code or by a layout file, and the workspace says where each goes. The
+ * text is the same for the same arrangement, byte for byte.
+ *
+ * @param sink Required open stream that can write; borrowed.
+ * @param[out] error Optional.
+ * @return OK; INVALID for a stale handle; OUTPUT_FAILED when the stream
+ * refused.
+ */
+TB_API tb_gui_file_result tb_dock_save(tb_widget dock, tb_stream *sink, tb_gui_file_error *error);
+
+/**
+ * @brief Arrange a dock's panels by a workspace's text.
+ *
+ * Loading is all or nothing: a text that is not JSON, of another format or
+ * a newer version, or with a value out of place, changes nothing, and the
+ * error says where and why. The panels the dock has are arranged by their
+ * ids. An id the file names that the dock has no panel for is passed over,
+ * and a group or a split left empty by it is left out. A panel the file
+ * does not name is added to the tabs of the docked group with the most
+ * room.
+ *
+ * @param text The file; NULL only at length zero. Not kept.
+ * @param name Optional: the file's name, for the error's message.
+ * @param[out] error Optional.
+ * @return OK, MALFORMED, or INVALID; INVALID too for a stale handle.
+ */
+TB_API tb_gui_file_result tb_dock_load(tb_widget dock, const char *text, size_t length,
+                                       const char *name, tb_gui_file_error *error);
+
+/** @brief tb_dock_load() of a file read through a VFS. @param vfs Required.
+ * @param path The file's name in the VFS; required. @param[out] error
+ * Optional. @return As tb_dock_load(), or NOT_FOUND or INPUT_FAILED. */
+TB_API tb_gui_file_result tb_dock_load_file(tb_widget dock, struct tb_vfs *vfs, const char *path,
+                                            tb_gui_file_error *error);
+
+/**
+ * @brief Remember the arrangement a dock has now as the one tb_dock_reset()
+ * goes back to: an application's own, before its user's is read.
+ * @return false for a stale handle.
+ */
+TB_API bool tb_dock_set_default(tb_widget dock);
+
+/** @brief Arrange a dock as tb_dock_set_default() remembered it, showing
+ * the panels that were shown then. @return false for a stale handle, or a
+ * dock with nothing remembered. */
+TB_API bool tb_dock_reset(tb_widget dock);
+
+/**
+ * @brief The file a program's workspace is kept in, in its user's
+ * configuration directory: `<configuration>/<application>/workspaces/<name>.json`,
+ * beside its settings file (tb_settings_player_file_path()).
+ * @param application The program's name, one path component. Required.
+ * @param name The workspace's name, one path component: an editor's, a
+ * tool's. Required.
+ * @param allocator Where the path comes from; NULL is the heap.
+ * @param[out] path Required: the path, the caller's to free; NULL on failure.
+ * @return OK, or INVALID for a name that is no one path component, or the
+ * platform's error.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_fs_result tb_dock_workspace_path(const char *application, const char *name,
+                                           const tb_allocator *allocator, char **path);
+
+/**
+ * @brief Keep a dock's workspace in a file between runs: the productivity
+ * layer of tb_dock_save() and tb_dock_load(), built of them alone.
+ *
+ * The arrangement the dock has now becomes its default, unless one is
+ * remembered (tb_dock_set_default()). The file is read at once, if there is
+ * one, and written each time its user changes the arrangement, and a last
+ * time when the dock is destroyed or stops keeping it, if the arrangement
+ * changed since. Its directory is made when it is first written. A file
+ * that cannot be read as a workspace leaves the default, is reported in
+ * `error`, and is written over at the next change.
+ *
+ * @param path The file's native path (tb_dock_workspace_path()); copied.
+ * NULL stops keeping it.
+ * @param[out] error Optional: why the file was not read; OK with no file.
+ * @return false for a stale handle.
+ */
+TB_API bool tb_dock_keep(tb_widget dock, const char *path, tb_gui_file_error *error);
+
+/* ---------------------------------------------------------------------------
  * Hot reload.
  * ------------------------------------------------------------------------- */
 

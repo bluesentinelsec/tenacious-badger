@@ -640,8 +640,10 @@ void tb_gui_arrange(tb_gui *gui, uint32_t index, tb_canvas_rect rect)
         }
         tb_gui_place_span(placed, &owner->axes[TB_GUI_COLUMNS], TB_GUI_COLUMNS, &x, &width);
         tb_gui_place_span(placed, &owner->axes[TB_GUI_ROWS], TB_GUI_ROWS, &y, &height);
+        /* Its cell's place, or the one its parent's kind gave it. */
         const tb_canvas_rect place =
-            tb_ui_snap_rect(gui->view.scale, (tb_canvas_rect){x, y, width, height});
+            tb_ui_snap_rect(gui->view.scale,
+                            placed->placed ? placed->place : (tb_canvas_rect){x, y, width, height});
         if (tb_gui_moves_to(gui, placed, place))
         {
             if (place.x != placed->rect.x || place.y != placed->rect.y)

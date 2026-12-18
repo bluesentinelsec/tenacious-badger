@@ -542,8 +542,19 @@ the retained GUI, to show every kind of widget at work in a tool and to
 try the GUI's [looks](gui.md#looks-and-appearances). It covers the window,
 as a tool does.
 
-- **The scene** is drawn in a [surface](gui.md#surfaces) between two
-  panels: a terrain of heights, and actors standing for a game's: a
+- **The panels** are a [dock](gui.md#docks-and-workspaces)'s: the scene
+  in the middle, the Actors palette and the Outliner as tabs at its left,
+  and the Inspector, the Terrain and the Widgets gallery at its right. A
+  tab is dragged onto the marks that appear to move its panel beside
+  another, among another's tabs, or along the window's edge, and dropped
+  anywhere else it floats. The Window menu shows a panel that was closed,
+  and "Reset layout" puts every panel back. The arrangement is kept
+  between runs in the user's configuration
+  (`badger/workspaces/level_designer.json`), except in a run that counts
+  its frames (`--frames`) or captures a card, which is arranged the same
+  every time.
+- **The scene** is drawn in a [surface](gui.md#surfaces), a panel that is
+  seen through: a terrain of heights, and actors standing for a game's: a
   capsule for the player, cones for enemies, spheres for pickups, a pad
   under a ring for the finish area, and cubes for crates. The right mouse
   button turns the camera about what it looks at, the middle one moves it,
@@ -554,7 +565,7 @@ as a tool does.
   inspector edits the chosen actor's name, place, size and turn, and
   Delete removes it.
 - **The terrain** is sculpted with a brush: Sculpt in the tool bar, then
-  the left button over the ground. The Terrain tab chooses the brush
+  the left button over the ground. The Terrain panel chooses the brush
   (raise, lower, smooth, flatten), its radius and its strength.
 - **Play** (the tool bar's button, or F5) runs the level: W A S D or the
   arrows move the player as the camera sees it, enemies near give chase
@@ -564,7 +575,7 @@ as a tool does.
   looks and a switch for the dark appearance, both bound to the engine's
   settings `interface.look` and `interface.appearance`, so that
   `--set interface.appearance=light` starts it light. It is dark by default.
-- **The Widgets tab** is a gallery of every kind the tool itself has no
+- **The Widgets panel** is a gallery of every kind the tool itself has no
   use for, so that all of them are seen in each look.
 
 Its world (`level_world.c`) knows nothing of the GUI or the renderer, and

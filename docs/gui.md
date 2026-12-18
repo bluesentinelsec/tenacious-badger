@@ -46,8 +46,9 @@ The GUI is in two layers, as every API of the engine is
 
 **The primitive layer** assumes nothing of the program that uses it:
 widgets and their handles, kinds and their properties, the grid, events and
-bindings, variables, styles and themes, paint, layout files, and
-[drag and drop](#dragging-and-dropping) as `tb_widget_drag()`. A caller
+bindings, variables, styles and themes, paint, layout files,
+[drag and drop](#dragging-and-dropping) as `tb_widget_drag()`, and
+[docks](#docks-and-workspaces) with their workspaces as text. A caller
 builds any interface from them, in its own loop, and nothing here chooses a
 look, a layout or a behavior for it.
 
@@ -55,10 +56,11 @@ look, a layout or a behavior for it.
 application is expected to do: [looks](#looks-and-appearances) with a light
 and a dark appearance, the ready-made kinds of an application's window
 (tool bars, status bars, labeled frames, switches, segmented controls),
-drag sources (`tb_drag_source()`), message dialogs, a table's model
-(`tb_table_model`, over the data source a [table](#tables) is given),
-navigation by a player's `ui` actions, and variables bound to settings.
-Each of its
+drag sources (`tb_drag_source()`), a dock's workspace kept in a file
+between runs (`tb_dock_keep()`), message dialogs, a table's model
+(`tb_table_model`, over the data source a [table](#tables) is given), the
+[inspector](#the-inspector), navigation by a player's `ui` actions, and
+variables bound to settings. Each of its
 opinions is an option, a style or a setting, and each can be done by hand
 with the primitives instead.
 
@@ -1146,6 +1148,164 @@ tb_inspector_refresh(panel); /* each frame: what the game changed is shown */
   history.
 - A read-only field is shown and not edited; a field's `doc` is its
   label's tooltip.
+## Docks and workspaces
+
+A `dock` is an editor's window: **panels** its user arranges. It follows
+Dear ImGui's docking and Unity's editor where a convention is open.
+
+A panel is a child widget of the dock's, of any kind, added with an **id**
+(what a workspace names it by), a title, and whether it may be closed. The
+dock holds its panels in **groups** of tabs, one panel of a group shown.
+Groups are docked, as the leaves of a tree of **splits** that share the
+dock's room out across or down, or they **float** inside the dock, in
+front of the docked ones.
+
+```c
+tb_widget dock = tb_dock(root, &(tb_dock_desc){.command = on_arranged, .user = editor});
+tb_dock_add(dock, viewport, &(tb_dock_panel_desc){.id = "scene", .title = "Scene"});
+tb_dock_add(dock, inspector, &(tb_dock_panel_desc){.id = "inspector", .title = "Inspector",
+                                                   .closable = true,
+                                                   .side = TB_DOCK_RIGHT, .share = 0.25f});
+tb_dock_add(dock, console, &(tb_dock_panel_desc){.id = "console", .title = "Console",
+                                                 .closable = true, .beside = "scene",
+                                                 .side = TB_DOCK_BOTTOM, .share = 0.3f});
+tb_dock_add(dock, log, &(tb_dock_panel_desc){.id = "log", .title = "Log", .closable = true,
+                                             .beside = "console"}); /* a tab beside it */
+```
+
+**The primitive layer** arranges what it is told, and tells what it did.
+
+| Function | What |
+| --- | --- |
+| `tb_dock_add`, `tb_dock_remove` | make a child a panel and place it; stop it being one |
+| `tb_dock_place` | put a panel among another's tabs (`TB_DOCK_TAB`), on a side of its group or of the dock (`TB_DOCK_LEFT`, `_RIGHT`, `_TOP`, `_BOTTOM`) with a share of the room split, or floating (`TB_DOCK_FLOAT`) |
+| `tb_dock_float` | float a panel in a rectangle, from the dock's top left |
+| `tb_dock_close`, `tb_dock_show` | hide a panel, and show it again where it was: in its group if that is still there, floating as it was, or else among the tabs of the docked group with the most room |
+| `tb_dock_select`, `tb_dock_set_title` | choose a panel's tab; change its title |
+| `tb_dock_panel_count`, `tb_dock_panel_at`, `tb_dock_panel_find` | walk the panels, and ask where one is: docked, floating or closed, its group and its tab, and the rectangles of its group, its tab and its close mark as last laid out |
+| `tb_dock_revision` | a number that grows with every change of the arrangement |
+
+A share is what a panel takes of the room it splits: half of a group and
+a quarter of the dock when none is given. A sash keeps its two sides in
+that proportion as the dock is resized, and never lets a group be narrower
+than 80 units or shorter than its tabs and 40 units of its panel.
+
+A panel's group draws a ground behind it, except one added `see_through`:
+a [surface](#surfaces), which shows the 3D scene the renderer draws under
+the GUI.
+
+A dock is the one container that places its children itself: its splits
+and its floating groups give each panel its rectangle, not a grid's cells.
+What is in a panel is laid out by the grid, as everywhere.
+
+**Rearranged by the mouse.** A tab is dragged, or the strip beside a
+group's tabs, which stands for the whole group. While it is dragged, marks
+show where it may land and a preview where it would:
+
+- on the mark at a group's middle, or among its tabs, it joins those tabs,
+  where it is dropped among them;
+- on a mark beside the middle, it splits that group on that side, half
+  and half;
+- on a mark at the middle of one of the dock's edges, it takes that whole
+  side, a quarter of the dock;
+- anywhere else, it floats where it is dropped.
+
+Escape gives the drag up, and nothing moves. A floating group follows the
+mouse by its strip, or by its tab when it has one panel; its edges and
+corners resize it; a press brings it in front; it is kept inside the dock;
+and dropped on a mark it docks again. A sash between two docked groups is
+dragged to share their room out. A tab that may be closed has a mark that
+closes it. Control+Tab, and Control+Page Up and Down, go around the tabs of
+the group the focus is in, and the arrows go on from the tabs.
+
+The dock's `command` is called when its user changed the arrangement: a
+panel dropped, a sash or a floating group let go, a tab chosen or closed.
+What the program changes calls nothing.
+
+**Styles.** A dock is drawn by the class `Dock` (its ground, `sash_width`,
+`sash_color`, `sash_active_color`, the `preview_color` of a drag, and the
+marks' `mark_background`, `mark_color` and `mark_hot_color`), and each
+group's tabs by `DockGroup`: a notebook's tab elements, with `close_color`,
+`close_hot_background` and `float_border_color`. Every look fills both.
+
+### Workspaces
+
+A **workspace** is a dock's arrangement as text. `tb_dock_save()` writes it
+and `tb_dock_load()` arranges a dock by it; `tb_dock_load_file()` reads one
+through a VFS. It holds no widget: the panels are the program's, made in
+code or by a layout file, and the workspace says where each goes.
+
+```json
+{
+  "format": "badger-workspace",
+  "version": 1,
+  "root": {
+    "split": "across",
+    "ratio": 0.75,
+    "first": { "tabs": ["scene", "game"], "selected": "game" },
+    "second": { "tabs": ["inspector"], "selected": "inspector" }
+  },
+  "floating": [
+    { "rect": [40, 60.5, 300, 200], "tabs": ["palette"], "selected": "palette" }
+  ],
+  "closed": ["console"]
+}
+```
+
+| Member | What |
+| --- | --- |
+| `format`, `version` | `"badger-workspace"`, and 1: required |
+| `root` | the tree, or `null` when nothing is docked: a split, or a group |
+| a split | `split`, `"across"` (side by side) or `"down"`; `ratio`, the first node's share, between 0 and 1; `first` and `second`, each a split or a group |
+| a group | `tabs`, panels' ids in the order of their tabs; `selected`, the one shown |
+| `floating` | the floating groups, the one in front last: a group, with `rect`, its place from the dock's top left and its size, in units |
+| `closed` | the ids of the panels closed |
+
+The text is the same for the same arrangement, byte for byte, with numbers
+in the fewest digits that read back as the same value.
+
+**Loading is all or nothing.** Text that is not JSON, of another format or
+a newer version, with a key it does not know, a value of the wrong type, a
+ratio out of range, or a panel named twice changes nothing, and the error
+says where and why, as a layout file's does: `workspace.json:6:14:
+$.root.ratio: a split's ratio is a number between 0 and 1`. A file is
+checked whole before the dock is touched.
+
+**The file and the program may differ.** A workspace outlives the program
+that wrote it, which gains and loses panels:
+
+- an id the file names that the dock has no panel for is passed over, and
+  a group or a split it leaves empty is left out, its room given to what
+  is beside it;
+- a panel the file does not name is added to the tabs of the docked group
+  with the most room, and shown.
+
+**The default.** `tb_dock_set_default()` remembers the arrangement a dock
+has, and `tb_dock_reset()` goes back to it: a Window menu's "Reset layout".
+
+**The productivity layer** keeps a workspace between runs, and is built of
+the functions above alone. `tb_dock_workspace_path()` gives the file a
+program's workspace is kept in, in its user's configuration directory
+beside its settings (`<configuration>/<application>/workspaces/<name>.json`),
+and `tb_dock_keep()` keeps a dock's there:
+
+```c
+char *path = NULL;
+if (tb_dock_workspace_path("my-editor", "main", NULL, &path) == TB_FS_OK)
+{
+    tb_dock_keep(dock, path, &error); /* reads it now, if there is one */
+    tb_str_free(NULL, path);
+}
+```
+
+The arrangement the dock has when it is first kept is its default. The
+file is read at once, written each time its user changes the arrangement,
+replaced whole so that a file cut short is never read, and written a last
+time when the dock is destroyed, if it changed since. A file that is no
+workspace leaves the default, is reported, and is written over at the next
+change. A program that wants another policy (one file for several docks, a
+workspace a project carries) calls `tb_dock_save()` and `tb_dock_load()`
+itself, when `tb_dock_revision()` has moved or its `command` is called.
 
 ## Dragging and dropping
 
@@ -1513,8 +1673,8 @@ write a file that loads to less than the widgets were:
 - a widget whose kind says it holds what no property says
   (`tb_widget_class::unsaved`): menu items and a menu bar's entries, tree
   items and columns, a notebook's children that are not its tabs in their
-  order, a paned window's panes, an image widget's image, a canvas
-  widget's draw callback, and a message box's answers. Layout files have no types for them yet (issue #337); the same
+  order, a paned window's panes, a dock's panels, an image widget's image,
+  a canvas widget's draw callback, and a message box's answers. Layout files have no types for them yet (issue #337); the same
   kinds empty save and load as any other;
 - a property of a type layout files have no form for;
 - a command set in code with no registered name, and a variable with no
@@ -1703,6 +1863,8 @@ other than its declared one is ignored.
 | `segmented` | `Segmented` | its track, its padding each segment's | `selected_background`, `selected_text_color`, `hot_color`, `separator_color`, `inset` |
 | `surface` | `Surface` | its border and focus ring alone | |
 | `panedwindow` | `Panedwindow` | behind its panes | `sash_width`, `sash_color`, `sash_active_color` |
+| `dock` | `Dock` | where no group is docked | `sash_width`, `sash_color`, `sash_active_color`; `preview_color` (where a drag would land), `mark_background`, `mark_color`, `mark_hot_color` (the marks a drag is dropped on) |
+| a dock's group | `DockGroup` | behind its panel | a notebook's tab elements; `close_color`, `close_hot_background` (a tab's close mark), `float_border_color` (the band around a floating group) |
 | `messagebox` | `Messagebox` | | `frame_padding`, `spacing`, `button_spacing`; its frame is a `Dialog.Frame`, its title a `Title.Label` |
 | `image`, `canvas` | `Image`, `Canvas` | behind the image; behind the drawing, when it has a background | |
 
@@ -2142,6 +2304,9 @@ thread that renders. GUIs are independent of one another.
   which has no image decoder at run time yet.
 - Files watched by the system's own notices of change, rather than read
   every interval.
+- A dock's floating group detached into a window of the operating system
+  (#632); a dock's panels declared in a layout file, tabs that do not fit
+  their strip scrolled, and panels rearranged by the keys alone (#633).
 
 ## Examples
 
@@ -2158,10 +2323,11 @@ Two programs show the GUI at work, one of each of its uses:
   and a gamepad's actions alone.
 - **A tool around a 3D scene.** The studio's
   [`level_designer`](demo.md#the-level-designer) demo is a small level
-  designer: a menu bar, a tool bar and a status bar around a paned window
-  of a palette, a surface the scene is drawn in, and an inspector; actors
-  dragged from the palette into the scene; and every kind of widget in a
-  gallery, in each look and appearance.
+  designer: a menu bar, a tool bar and a status bar around a
+  [dock](#docks-and-workspaces) of a palette, an outliner, a surface the
+  scene is drawn in, and an inspector, arranged by dragging their tabs and
+  kept between runs; actors dragged from the palette into the scene; and
+  every kind of widget in a gallery, in each look and appearance.
 - **A tool, from code.** The studio's [`gui_fonts`](demo.md#the-gui-demo)
   demo is a font browser written in C as a Tkinter tool is written: a
   paned window of a tree view and a pane of an entry, a canvas widget, and
@@ -2210,6 +2376,20 @@ checked as their settings check them and their settings' changes followed
 while they hold nothing; the same declared by a layout file; a notebook's
 tabs saved and loaded; text drawn in a font of the caller's; and the shade
 of a modal dialog over a letterboxed frame.
+`gui_dock_test.c` and `gui_dock_file_test.c` cover docks: panels placed by
+the program on each side, among tabs and floating, and what cannot be
+placed refused; a tab dropped by the mouse on each mark, among tabs, and on
+none; a whole group dragged by its strip; a drag given up by Escape;
+floating groups moved, resized by each edge and corner, raised and docked
+again; sashes dragged, with each side's least kept; panels closed and
+shown where they were, removed, and destroyed; the keys around a group's
+tabs; a dock drawn in every look, at rest allocating nothing; and
+workspaces: the format's text pinned, an arrangement saved and loaded back
+the same, a file that names panels the dock lacks and lacks panels it has,
+every fault of the format refused with its path and its reason, thousands
+of damaged files that neither crash nor change the dock, a file through a
+VFS, the default gone back to, and a workspace kept in a file from one run
+to the next.
 `gui_controls_test.c`, `gui_drag_test.c`, and `gui_looks_test.c` cover the
 kinds of an application's windows (what they measure, the mouse and the
 keys on them, their variables, a surface's points), a drag carried,

@@ -752,3 +752,13 @@ with a command that may refuse. A tree's and a list box's items take
 colors of their own (`tb_treeview_set_item_color()`,
 `tb_listbox_set_item_color()`), and a tree's a picture. See
 [tables](gui.md#tables) and [icon grids](gui.md#icon-grids).
+The retained GUI has a dock (`tb_dock()`): panels, each a child widget with
+an id, held as tabs of groups in a tree of splits, or floating in front.
+Its user drags a tab onto marks to put a panel among another's tabs, on a
+side of a group, along the dock's edge, or floating; resizes splits and
+floating groups; and closes panels, which are shown again where they were.
+The arrangement is a workspace, written as versioned JSON by
+`tb_dock_save()` and read all or nothing by `tb_dock_load()`, and
+`tb_dock_keep()` keeps it in a file of the user's configuration between
+runs. The Level Designer's panels are a dock's, with a Window menu. See
+[docks and workspaces](gui.md#docks-and-workspaces).
