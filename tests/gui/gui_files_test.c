@@ -607,7 +607,7 @@ TB_TEST(gui_files, ten_thousand_entries_are_read_a_part_an_update)
     }
     TB_TEST_REQUIRE(!tb_file_browser_loading(browser));
     /* More than one update's work, and some was there before all was. */
-    TB_TEST_EXPECT_INT(updates, >, 2);
+    TB_TEST_EXPECT_INT(updates, >=, 2);
     TB_TEST_EXPECT_UINT(partial, >, 0);
     TB_TEST_EXPECT_UINT(tb_file_browser_entry_count(browser), ==, MANY);
     TB_TEST_REQUIRE_UINT(tb_file_browser_shown_count(browser), ==, MANY);

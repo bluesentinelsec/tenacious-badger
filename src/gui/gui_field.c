@@ -622,6 +622,7 @@ static size_t tb_gui_row_of(const tb_gui_field_view *view, size_t offset)
     size_t row = 0;
     size_t after = view->row_count;
 
+    TB_ASSERT(view->rows != NULL && view->row_count > 0);
     while (row + 1 < after)
     {
         const size_t middle = row + (after - row) / 2;
@@ -641,6 +642,7 @@ static size_t tb_gui_row_of(const tb_gui_field_view *view, size_t offset)
  * since what asks about a row asks about it again. */
 static const tb_font_layout *tb_gui_row_layout(tb_gui_field_view *view, size_t row)
 {
+    TB_ASSERT(view->rows != NULL && row < view->row_count);
     if (!view->laid || view->laid_row != row)
     {
         const tb_gui_field_row *const bytes = &view->rows[row];
@@ -657,6 +659,7 @@ static const tb_font_layout *tb_gui_row_layout(tb_gui_field_view *view, size_t r
 static float tb_gui_row_x(tb_gui_field_view *view, size_t row, size_t offset)
 {
     const tb_font_layout *const layout = tb_gui_row_layout(view, row);
+    TB_ASSERT(view->rows != NULL);
     const size_t begin = view->rows[row].begin;
     tb_font_caret caret = {0};
 
@@ -683,6 +686,7 @@ static size_t tb_gui_hit_at(tb_gui_field_view *view, tb_vec2 point)
     tb_font_caret caret = {0};
     size_t row = 0;
 
+    TB_ASSERT(view->rows != NULL && view->row_count > 0);
     if (view->line_height > 0.0f && down > 0.0f)
     {
         const float nth = floorf(down / view->line_height);
@@ -738,6 +742,8 @@ size_t tb_gui_field_lines(tb_widget widget, const tb_gui_field *field, tb_canvas
     {
         return 0;
     }
+    /* A view has a row at least, and the rows seen are among them. */
+    TB_ASSERT(view.rows != NULL && last < view.row_count);
     size_t number =
         tb_gui_field_line_of(field, text, tb_gui_from_shown(&view, view.rows[first].begin));
     for (size_t row = first; row <= last && written < capacity; row++)
@@ -1379,6 +1385,7 @@ static size_t tb_gui_field_line_end(const tb_gui_field *field, const tb_gui_fiel
     {
         return end ? field->editor.length : 0;
     }
+    TB_ASSERT(view->rows != NULL);
     const tb_gui_field_row *const row =
         &view->rows[tb_gui_row_of(view, tb_gui_to_shown(view, field->editor.caret))];
     return tb_gui_from_shown(view, end ? row->end : row->begin);
@@ -1684,6 +1691,7 @@ bool tb_gui_field_event(tb_widget widget, tb_gui_field *field, const tb_gui_even
 static void tb_gui_field_draw_selection(tb_gui_paint *paint, tb_gui_field_view *view, size_t row,
                                         size_t start, size_t end, tb_canvas_rect clip)
 {
+    TB_ASSERT(view->rows != NULL && row < view->row_count);
     const tb_gui_field_row *const bytes = &view->rows[row];
     const size_t begin = tb_gui_from_shown(view, bytes->begin);
     const size_t finish = tb_gui_from_shown(view, bytes->end);

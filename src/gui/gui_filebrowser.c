@@ -1099,6 +1099,7 @@ static const char *tb_gui_browser_unsaved(tb_widget widget, const void *data)
 static const tb_widget_class tb_gui_browser_kind = {.name = "filebrowser",
                                                     .data_size = sizeof(tb_gui_browser),
                                                     .mouse_filter = TB_GUI_MOUSE_PASS,
+                                                    .role = TB_GUI_ROLE_GROUP,
                                                     .destroy = tb_gui_browser_destroy,
                                                     .event = tb_gui_browser_event,
                                                     .unsaved = tb_gui_browser_unsaved};

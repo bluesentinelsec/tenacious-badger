@@ -179,7 +179,7 @@ TB_TEST(gui_text_box, the_rows_in_view_say_their_lines_and_follow_the_scroll)
     TB_TEST_REQUIRE(tb_text_box_scroll(box, &offset, NULL, NULL));
     TB_TEST_EXPECT_FLOAT(offset.y, ==, 0.0f);
     /* The caret at the text's end, shown again. */
-    TB_TEST_REQUIRE(tb_widget_select(box, strlen(text), strlen(text)));
+    TB_TEST_REQUIRE(tb_widget_select(box, tb_str_length(text), tb_str_length(text)));
     TB_TEST_REQUIRE(tb_widget_see_caret(box));
     TB_TEST_REQUIRE(tb_text_box_scroll(box, &offset, NULL, NULL));
     TB_TEST_EXPECT_FLOAT(offset.y, >, 30.0f * lines[0].height);
@@ -343,8 +343,8 @@ TB_TEST(gui_text_box, a_highlighters_ranges_are_drawn_in_their_colors)
     TB_TEST_REQUIRE(tb_widget_set_text(box, text));
     TB_TEST_REQUIRE(tb_text_box_scroll_to(box, (tb_vec2){0.0f, 100000.0f}));
     gui_update(&fixture);
-    TB_TEST_EXPECT_UINT(how.asked_end, ==, strlen(text));
-    TB_TEST_EXPECT_UINT(how.asked_begin, >, strlen(text) - 200);
+    TB_TEST_EXPECT_UINT(how.asked_end, ==, tb_str_length(text));
+    TB_TEST_EXPECT_UINT(how.asked_begin, >, tb_str_length(text) - 200);
     TB_TEST_EXPECT_UINT(text_commands(&fixture), <, 40);
 
     /* Without one, one color again; and only a text box takes one. */
@@ -467,7 +467,7 @@ TB_TEST(gui_text_box, a_long_text_costs_what_is_seen)
 {
     gui_fixture fixture = {0};
     char *const text = numbered(5000);
-    const size_t length = strlen(text);
+    const size_t length = tb_str_length(text);
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_of(&fixture, text, TB_TEXT_WRAP_NONE);

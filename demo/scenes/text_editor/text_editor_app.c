@@ -150,6 +150,10 @@ struct text_editor
     size_t shown_slot;
     bool shown_undo;
     bool shown_redo;
+    /* Room for what a frame asks of a document: the tokens in view, and
+     * the rows a gutter numbers. Too large for the stack. */
+    text_token tokens[EDITOR_MOST_TOKENS];
+    tb_text_box_line rows[EDITOR_MOST_ROWS];
 };
 
 static void editor_apply_preferences(text_editor *editor);
@@ -393,6 +397,7 @@ static uint64_t editor_preferences_stamp(const text_editor *editor)
 
     for (size_t index = 0; index < count; index++)
     {
+        TB_ASSERT(list[index] != NULL);
         stamp += tb_setting_version(list[index]->setting);
     }
     return stamp;
@@ -447,8 +452,8 @@ static size_t editor_highlight(tb_widget widget, tb_text text, size_t begin, siz
                                tb_text_box_span *spans, size_t capacity, void *user)
 {
     editor_document *const document = user;
-    const text_editor *const editor = document->editor;
-    text_token tokens[EDITOR_MOST_TOKENS] = {0};
+    text_editor *const editor = document->editor;
+    text_token *const tokens = editor->tokens;
 
     (void)widget;
     if (!tb_setting_boolean(editor->preferences.syntax_colors.setting))
@@ -472,7 +477,7 @@ static void editor_draw_gutter(tb_widget widget, tb_gui_paint *paint, void *user
 {
     const editor_document *const document = user;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
-    tb_text_box_line rows[EDITOR_MOST_ROWS] = {0};
+    tb_text_box_line *const rows = document->editor->rows;
     const size_t count = tb_text_box_lines(document->box, rows, EDITOR_MOST_ROWS);
     tb_vec4 color = tb_style_of(document->box)->text_color;
     char number[24] = {0};
@@ -2162,6 +2167,7 @@ void text_editor_destroy(text_editor *editor)
     const size_t count = editor_preference_list(editor, list, EDITOR_COUNT_OF(list));
     for (size_t index = 0; index < count; index++)
     {
+        TB_ASSERT(list[index] != NULL);
         tb_var_destroy(list[index]->variable);
     }
     tb_settings_destroy(editor->settings);

@@ -393,6 +393,7 @@ left corner of every developer demo.
 | `gui_tool` | GUI | [The GUI](gui.md) in the shape of an editor: a menu bar (cascades, check and radio items, accelerators' text, mnemonics) over a paned window of an outliner, a tree view with a column of types, and a notebook of an asset list in a scroll frame with a context menu, a page of details with tooltips, and a viewport drawn by a canvas callback beside an image; message dialogs confirm quitting and deleting |
 | `gui_fonts` | GUI | [The GUI](gui.md) as a small tool built from code alone, in the dark tool theme: a font browser over the [font catalog](fonts.md), with a tree view of its families and their styles and weights, an entry of sample text, a preview of the chosen font at the size of each of the catalog's roles drawn by a canvas widget in the font itself, and the font's facts (family, style, weight, italic, category, license, pixel size, file) in a grid, beside the tree in a paned window |
 | `level_designer` | GUI | [The GUI](gui.md) as a game development tool around a 3D scene: [the level designer](#the-level-designer) |
+| `text_editor` | GUI | [The GUI](gui.md) as a desktop application, a text editor in the shape of Notepad++: [the text editor](#the-text-editor) |
 | `display` | Misc | [The display policy](display.md): the shapes, lit under a sky, in the viewport; the design's border, its corners and middle, the edge of what the viewport shows, a grid, pixel art still and turning, and a line of text, in the design's units; a GUI panel of a button for each hotkey; and what the window, the frame, the viewport, its design rectangle, its target, the mouse, the camera and the policy are. F1 to F7 change the aspect, the scale mode, the render mode, the design size, the window's mode, whether resizing keeps the design's aspect, and the camera's axis constraint; Alt+Enter switches windowed and borderless |
 | `clear` | Misc | The swap chain cleared to a plain color |
 
@@ -534,6 +535,51 @@ window, a tree view filled from the catalog, an entry on a text variable,
 a canvas widget whose callback draws the sample at each role's size in the
 chosen font (`tb_gui_text_block::face`), and a grid of labels set when the
 tree's selection changes. It starts on the UI role's font.
+
+## The text editor
+
+The `text_editor` demo is a text editor in the shape of Notepad++, made
+from code with the retained GUI: the first capstone of the GUI's benchmark,
+a desktop productivity application. It covers the window.
+
+- **Documents** open in tabs, which are a
+  [dock](gui.md#docks-and-workspaces)'s panels: dragged beside one another,
+  floated, and closed by their marks. Each is a
+  [text box](gui.md#a-text-box-in-an-editor) with a gutter of line numbers
+  and a scroll bar beside it. A tab is marked while its document holds
+  changes, and closing one asks whether to save them.
+- **File** has New, Open, Save, Save As and Close. Open and Save As show
+  the engine's own [file dialog](gui.md#file-browsers-and-file-dialogs)
+  over the real file system. A file is read as UTF-8, and written back with
+  the line endings it came with.
+- **Edit** has Undo and Redo, Cut, Copy, Paste and Select All, and Find and
+  Replace: a bar that finds as it is typed in, goes to the next match and
+  the one before (Enter, Shift+Enter, F3), by the case and by the word, and
+  replaces one match or all of them as a single edit to take back. The menu
+  bar answers every accelerator.
+- **C and JSON are in colors**, by the file's extension: comments, strings,
+  numbers, keywords and types, directives, a JSON object's keys.
+- **Preferences** (File > Preferences, Control+Shift+P) are a modal dialog
+  of three pages: the font size and the tab width (numbers), wrapping, line
+  numbers and indent (checks), the extension new files are given (text,
+  checked when it is applied), the look (a list), light or dark, the text's
+  scale (a slider), and four colors (color pickers). Apply, OK, Cancel and
+  Restore Defaults do as they say; what is applied is drawn at once and kept
+  in the user's configuration (`badger-text-editor/settings.cfg`), except in
+  a run that counts its frames or captures a card.
+- **The status bar** says the caret's line and column, the document's
+  language and line endings, and whether it holds changes.
+
+Its sources are apart by what they are: `text_document.c` (a file's text,
+its language, every match replaced) and `text_highlight.c` (the tokens of C
+and JSON) know nothing of widgets, and `text_editor_app.c` is the interface
+alone, built in a GUI it is given. `tests/demo/text_document_test.c` tests
+the first two, and `tests/demo/text_editor_app_test.c` builds the whole
+editor with no window and drives it by the keys and the mouse it is fed: a
+file opened through the dialog, typed in, taken back, searched and replaced
+in, saved, closed with and without its changes, and a preference changed,
+seen applied, and found again by the next run. What it leaves out is in
+#660.
 
 ## The level designer
 

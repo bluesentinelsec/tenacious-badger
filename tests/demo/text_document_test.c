@@ -191,10 +191,9 @@ TB_TEST(text_document, every_match_is_replaced)
 static text_token_kind kind_of(const char *text, const text_token *tokens, size_t count,
                                const char *word)
 {
-    const char *const found = strstr(text, word);
-    const size_t begin = (size_t)(found - text);
+    const size_t begin = tb_str_find(text, 0, TB_STR_END, word);
 
-    TB_TEST_REQUIRE(found != NULL);
+    TB_TEST_REQUIRE_UINT(begin, !=, TB_STR_NOT_FOUND);
     for (size_t index = 0; index < count; index++)
     {
         if (tokens[index].begin == begin && tokens[index].end == begin + tb_str_length(word))
@@ -268,9 +267,9 @@ TB_TEST(text_highlight, a_block_comment_is_followed_across_lines)
                                "   three */ int b;\n"
                                "int c;\n";
     const size_t length = sizeof(text) - 1;
-    const size_t two = (size_t)(strstr(text, "   two") - text);
-    const size_t three = (size_t)(strstr(text, "   three") - text);
-    const size_t last = (size_t)(strstr(text, "int c") - text);
+    const size_t two = tb_str_find(text, 0, TB_STR_END, "   two");
+    const size_t three = tb_str_find(text, 0, TB_STR_END, "   three");
+    const size_t last = tb_str_find(text, 0, TB_STR_END, "int c");
     text_highlight_cache cache = {0};
     text_token tokens[16] = {0};
 
@@ -335,7 +334,7 @@ TB_TEST(text_highlight, json_is_read_into_tokens)
     TB_TEST_EXPECT(kind_of(text, tokens, count, "null") == TEXT_TOKEN_LITERAL);
     TB_TEST_EXPECT_UINT(count, ==, 9);
     /* A key whose colon is past the range asked for is a key all the same. */
-    const size_t name_end = (size_t)(strstr(text, "\"name\"") - text) + 6;
+    const size_t name_end = tb_str_find(text, 0, TB_STR_END, "\"name\"") + 6;
     cache = (text_highlight_cache){0};
     TB_TEST_REQUIRE_UINT(
         text_highlight_range(TEXT_LANGUAGE_JSON, text, length, 0, name_end, &cache, tokens, 32), ==,

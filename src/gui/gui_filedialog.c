@@ -91,6 +91,7 @@ static const char *tb_gui_file_dialog_unsaved(tb_widget widget, const void *data
 static const tb_widget_class tb_gui_file_dialog_kind = {.name = "filedialog",
                                                         .data_size = sizeof(tb_gui_chooser),
                                                         .mouse_filter = TB_GUI_MOUSE_PASS,
+                                                        .role = TB_GUI_ROLE_DIALOG,
                                                         .destroy = tb_gui_file_dialog_destroy,
                                                         .unsaved = tb_gui_file_dialog_unsaved};
 
