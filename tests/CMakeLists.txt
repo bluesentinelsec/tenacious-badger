@@ -207,6 +207,9 @@ set(TB_TEST_CASE_SOURCES
     demo/graph_editor_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor/graph_editor_ui.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor/graph_model.c"
+    demo/file_browser_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser/file_browser_ui.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser/file_list.c"
     game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c
@@ -338,6 +341,7 @@ function(tb_add_tests target)
         "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser"
         # The graph editor demo's graph and window, tested the same way.
         "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor"
+        "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser"
         # The framework's own cases test its internal interfaces.
         "${CMAKE_CURRENT_SOURCE_DIR}/framework/src")
     tb_configure_target(${target})
@@ -891,8 +895,8 @@ if(TARGET badger_studio)
         PASS_REGULAR_EXPRESSION "runtime: loaded\ncontent: ")
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")
-    foreach(demo triangle text ui gui gui_tool gui_fonts level_designer data_browser graph_editor lighting
-            display input
+    foreach(demo triangle text ui gui gui_tool gui_fonts level_designer data_browser graph_editor file_browser
+            lighting display input
             gamepad)
         add_test(NAME studio.draws_${demo}_on_the_null_backend
             COMMAND badger_studio --renderer null --demo ${demo} --card --frames 3)

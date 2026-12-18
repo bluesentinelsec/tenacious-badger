@@ -395,6 +395,7 @@ left corner of every developer demo.
 | `level_designer` | GUI | [The GUI](gui.md) as a game development tool around a 3D scene: [the level designer](#the-level-designer) |
 | `data_browser` | GUI | [The GUI](gui.md) as a data management application: [the data browser](#the-data-browser), a [table](gui.md#tables) over 100,000 records it holds none of |
 | `graph_editor` | GUI | [The GUI](gui.md) as a node graph editor an application builds itself: [the graph editor](#the-graph-editor), a canvas widget painted through a [view](gui.md#images-and-canvases) |
+| `file_browser` | GUI | [The GUI](gui.md) as a file browser: [the file browser](#the-file-browser), 10,000 entries as a [table](gui.md#tables) or an icon grid over one list |
 | `display` | Misc | [The display policy](display.md): the shapes, lit under a sky, in the viewport; the design's border, its corners and middle, the edge of what the viewport shows, a grid, pixel art still and turning, and a line of text, in the design's units; a GUI panel of a button for each hotkey; and what the window, the frame, the viewport, its design rectangle, its target, the mouse, the camera and the policy are. F1 to F7 change the aspect, the scale mode, the render mode, the design size, the window's mode, whether resizing keeps the design's aspect, and the camera's axis constraint; Alt+Enter switches windowed and borderless |
 | `clear` | Misc | The swap chain cleared to a plain color |
 
@@ -602,6 +603,34 @@ drawing of its own does. It opens on 1,000 nodes of arithmetic in chains.
 As the data browser's, its files are a model with no GUI
 (`graph_model.c`), a window built on any GUI (`graph_editor_ui.c`), and
 the studio's scene.
+
+## The file browser
+
+The `file_browser` demo is a file browser. It opens on 10,000 generated
+entries that are on no disk, so that it opens the same everywhere, and
+shows any folder of the disk the same way.
+
+- **Two views of one list.** The segmented control shows the entries as a
+  list in columns (a [table](gui.md#tables)) or as a grid of icons (an
+  icon view). Both ask the demo's list for what they draw, so neither
+  holds an entry, and a frame costs what the window shows.
+- **Folders.** A double click or Enter opens a folder; Up, or Backspace,
+  shows the folder above. The address holds the path, and Enter in it goes
+  where it says. Disk shows the folder the program is in. A path that is
+  no folder changes nothing, and the status bar says so.
+- **Searching.** The search field shows the entries whose names hold what
+  is typed, in both views.
+- **Renaming.** F2, or a double click on a name in the list, edits it in
+  place. A name that is empty, has a slash or a colon, or is another
+  entry's is refused: the editor stays, and the status bar says why. In a
+  folder of the disk the file is renamed on the disk.
+- **Moving.** In the grid, an entry dragged onto a folder moves into it,
+  on the disk when the folder is of the disk; dropped on a file it stays.
+- **The pictures** of the grid are two images the demo draws into pixels
+  itself, a folder and a sheet.
+
+Its files are a list with no GUI (`file_list.c`), a window built on any
+GUI (`file_browser_ui.c`), and the studio's scene.
 
 ## The level designer
 
