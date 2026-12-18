@@ -244,6 +244,7 @@ static const tb_gui_property tb_gui_radial_properties[] = {
 };
 
 static const tb_widget_class tb_gui_radial_kind = {.name = "radial",
+                                                   .role = TB_GUI_ROLE_PROGRESS,
                                                    .data_size = sizeof(tb_gui_radial),
                                                    .properties = tb_gui_radial_properties,
                                                    .property_count =
@@ -311,6 +312,7 @@ static const tb_gui_property tb_gui_toasts_properties[] = {
 };
 
 static const tb_widget_class tb_gui_toasts_kind = {.name = "toasts",
+                                                   .role = TB_GUI_ROLE_GROUP,
                                                    .data_size = sizeof(tb_gui_toasts),
                                                    .properties = tb_gui_toasts_properties,
                                                    .property_count =
@@ -368,6 +370,7 @@ static void tb_gui_toast_draw(tb_widget widget, const void *data, tb_gui_paint *
 }
 
 static const tb_widget_class tb_gui_toast_kind = {.name = "toast",
+                                                  .role = TB_GUI_ROLE_LABEL,
                                                   .data_size = sizeof(tb_gui_toast),
                                                   .mouse_filter = TB_GUI_MOUSE_IGNORE,
                                                   .insets = tb_gui_toast_insets,
@@ -467,9 +470,8 @@ tb_widget tb_toast(tb_widget widget, const char *text)
 
     tb_widget_set_mouse_filter(label, TB_GUI_MOUSE_IGNORE);
     (void)tb_grid(label, &(tb_grid_options){.sticky = TB_STICKY_W});
-    (void)tb_grid(toast, &(tb_grid_options){.row = row,
-                                            .sticky = TB_STICKY_EW,
-                                            .pady = {0.0f, TB_GUI_TOAST_GAP}});
+    (void)tb_grid(toast, &(tb_grid_options){
+                             .row = row, .sticky = TB_STICKY_EW, .pady = {0.0f, TB_GUI_TOAST_GAP}});
     /* In from the side as it fades in; out again once it has stayed. */
     (void)tb_widget_set_opacity(toast, 0.0f);
     const tb_animation in = tb_widget_animate(

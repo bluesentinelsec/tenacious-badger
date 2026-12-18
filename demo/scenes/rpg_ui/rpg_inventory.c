@@ -716,6 +716,7 @@ static bool rpg_tile_event(tb_widget widget, void *data, const tb_gui_event *eve
 }
 
 static const tb_widget_class rpg_tile_kind = {.name = "rpg_tile",
+                                              .role = TB_GUI_ROLE_BUTTON,
                                               .data_size = sizeof(rpg_tile_data),
                                               .flags = TB_WIDGET_CLASS_FOCUSABLE |
                                                        TB_WIDGET_CLASS_FOCUS_ON_CLICK,

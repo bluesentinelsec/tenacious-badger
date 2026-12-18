@@ -312,6 +312,7 @@ static bool rpg_tree_event(tb_widget widget, void *data, const tb_gui_event *eve
 }
 
 static const tb_widget_class rpg_tree_kind = {.name = "rpg_tree",
+                                              .role = TB_GUI_ROLE_CANVAS,
                                               .data_size = sizeof(rpg_tree_data),
                                               .flags = TB_WIDGET_CLASS_FOCUSABLE |
                                                        TB_WIDGET_CLASS_FOCUS_ON_CLICK,
