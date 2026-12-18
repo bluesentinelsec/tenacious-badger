@@ -877,6 +877,83 @@ the paint functions each update, clipped to the widget and its ancestors,
 and its input comes by bindings. It takes the focus on a click, so that a
 viewport has the keys. `tb_gui_paint_image` draws an image from any kind.
 
+### Expanders, vector fields, and colors
+
+What a tool's panel of properties is made of, each a kind of its own:
+
+| Kind | Properties | What |
+| --- | --- | --- |
+| `expander` | `text`, `open`, `command` | a heading with a mark that shows and hides what is under it; what it shows is gridded in `tb_expander_content()`. A click on the heading, or Space or Enter with the focus, folds and unfolds it; Left folds and Right unfolds |
+| `vector` | `command` | two to four named numbers in a row, each edited as a spin box is: a position, a size (`tb_vector_get`, `tb_vector_set`) |
+| `colorpicker` | `alpha`, `color`, `variable`, `command` | a square of saturation and value, a bar of hues, a bar of alpha when it has one, and a field of the color's text; each is dragged, and the field typed in |
+| `colorbutton` | the same | a swatch of its color that opens a picker below it when pressed: the productivity layer's use of the picker |
+
+A color's variable is text, as a setting holds it: `#rrggbb`, or
+`#rrggbbaa` with alpha (`tb_color_format`, `tb_color_parse`, which also
+reads `#rgb`). `tb_color_from_hsv` and `tb_color_to_hsv` are the model the
+picker shows, and it keeps a color's hue while the color is dragged
+through gray and black, where a hue cannot be told from its red, green
+and blue.
+
+### The inspector
+
+An `inspector` is the productivity layer over those kinds: rows of a label
+and an editor, built from a table of **fields**, for an object of any
+shape. One inspector serves every kind of object a tool edits, with no GUI
+written for each.
+
+```c
+static const tb_inspector_field actor_fields[] = {
+    {.name = "name", .label = "Name", .type = TB_INSPECTOR_TEXT,
+     .offset = offsetof(actor, name), .size = sizeof(((actor *)0)->name)},
+    {.name = "health", .label = "Health", .type = TB_INSPECTOR_INT, .group = "Gameplay",
+     .minimum = 0, .maximum = 100, .offset = offsetof(actor, health)},
+    {.name = "position", .label = "Position", .type = TB_INSPECTOR_VEC3, .group = "Transform",
+     .offset = offsetof(actor, position)},
+    {.name = "tint", .label = "Tint", .type = TB_INSPECTOR_COLOR, .group = "Look",
+     .offset = offsetof(actor, tint)},
+};
+
+tb_widget panel = tb_inspector(parent, &(tb_inspector_desc){.history = history});
+const tb_inspector_source source = tb_inspector_struct_source(actor_fields, 4, &crate);
+tb_inspector_show(panel, &source);
+...
+tb_inspector_refresh(panel); /* each frame: what the game changed is shown */
+```
+
+| Field type | Its editor |
+| --- | --- |
+| `TB_INSPECTOR_BOOL` | a check button |
+| `TB_INSPECTOR_INT`, `TB_INSPECTOR_FLOAT` | a spin box, within the field's `minimum` and `maximum`, stepped by its `step` |
+| `TB_INSPECTOR_TEXT` | an entry |
+| `TB_INSPECTOR_ENUM` | a combo box of the field's `choices` |
+| `TB_INSPECTOR_VEC2`, `_VEC3`, `_VEC4` | a vector field |
+| `TB_INSPECTOR_COLOR` | a color button |
+
+- **Groups fold.** Fields of one `group`, one after another, share an
+  expander of that name.
+- **A source is two functions.** The inspector reads a field with the
+  source's `get` and writes it with its `set`, which may refuse a value:
+  the row then shows what the object has. `tb_inspector_struct_source()`
+  is the source of a C structure by its fields' offsets;
+  a source of an application's own reads whatever it edits.
+- **It follows the object.** `tb_inspector_refresh()` reads the object
+  again and shows what changed in it, so a tool that calls it every frame
+  sees what the game does. A field being typed in keeps what was typed
+  until it is taken. An inspector whose object stays as it is allocates
+  nothing.
+- **Edits are taken back.** Given a history ([`badger/history.h`](collections.md#history)),
+  each edit is a step that sets the field back, and the edits of one
+  gesture, a number stepped while the focus stays in it or a name typed,
+  are one step. The steps hold the source's `set`, its object and the
+  field, not the inspector, so they outlive it.
+- **A widget is an object too.** `tb_inspector_show_widget()` shows a
+  widget's own properties, the common ones and its kind's, and edits the
+  widget: what a GUI designer's panel is. Those edits are not put in the
+  history.
+- A read-only field is shown and not edited; a field's `doc` is its
+  label's tooltip.
+
 ## Dragging and dropping
 
 Something is carried from the widget a button is pressed on to the widget
@@ -1936,6 +2013,15 @@ keys on them, their variables, a surface's points), a drag carried,
 dropped up the tree, begun by a source, and ended every way, and the looks:
 the registry, each look light and dark with text that reads on its ground,
 widgets restyled as it changes, and a look registered by a game.
+`gui_inspect_test.c` covers a tool's panel of properties: expanders folded
+by the mouse, the keys and the program; vector fields read, set and
+stepped; colors to hue, saturation and value and back, and to text and
+back; a picker dragged in its square and its bars and typed in, with its
+variable; a color button that opens one; an inspector's rows of each kind
+under headings, an object read as it changes and written as the user
+edits, numbers kept within their ranges and refused values put back,
+edits taken back through a history that outlives the inspector, a
+widget's own properties shown and edited, and nothing allocated at rest.
 `gui_keyboard_test.c` covers the keyboard alone: typing taken back a
 word at a time and made again, pastes, cuts and erasures as steps, text
 put back validated and set in its variable, the steps a field keeps;

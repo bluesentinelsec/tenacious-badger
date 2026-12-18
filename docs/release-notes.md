@@ -716,3 +716,17 @@ key anywhere in its window (`tb_gui_parse_accelerator()`,
 `tb_gui_invoke_accelerator()`, and the `accelerators` property to turn it
 off); Alt opens the bar, alone or with a title's mnemonic; and the widget
 the focus rests on shows its tooltip without a mouse.
+
+A tool's panel of properties is made from a table. `tb_inspector()` builds
+a row for each field of an object, a check button, a spin box, an entry, a
+combo box, a vector field or a color button by the field's type, under
+headings that fold; it follows the object as it changes
+(`tb_inspector_refresh()`), writes the user's edits back, and shows a
+widget's own properties the same way (`tb_inspector_show_widget()`). Its
+kinds stand alone: `expander`, `vector`, `colorpicker` and `colorbutton`,
+with `tb_color_parse()` and `tb_color_format()` for a color's text.
+`badger/history.h` is the undo of a tool: actions taken back and made
+again, grouped, merged over a gesture, with a mark for what was saved; the
+inspector pushes its edits into one. See
+[the inspector](gui.md#the-inspector) and
+[history](collections.md#history).

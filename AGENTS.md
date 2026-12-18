@@ -932,6 +932,8 @@ Tests and agents may run on the author's real devices.
 | Surface | A widget that gives the renderer a rectangle to draw a 3D scene in |
 | Native module | C code that extends the runtime, described by one descriptor and taken statically or dynamically by the same contract (decision 0033) |
 | Console GUI | A GUI of cells in a terminal, as curses makes |
+| Inspector | A panel of rows, a label and an editor each, built from a table of an object's fields |
+| History | The actions a user did in a tool, to take back and to make again: its undo (`badger/history.h`) |
 | Shift | The units a widget is drawn from where its grid places it, which the mouse follows and layout does not |
 | Ease | The curve by which an animation's time becomes its progress |
 | Transition | The seconds a style's colors take to follow a change of state; also one screen giving way to another |

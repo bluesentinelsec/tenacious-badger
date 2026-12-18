@@ -327,6 +327,23 @@ static void tb_theme_fill_application(tb_theme *theme, const tb_ui_theme *palett
     tb_theme_number(theme, "Labelframe", "label_gap", 0, palette->item_spacing.y * 0.5f);
     tb_theme_number(theme, "Labelframe", "label_inset", 0, 2.0f * border);
 
+    /* An expander's heading is text with a mark, lit under the mouse. */
+    tb_theme_edges(theme, "Expander", "padding",
+                   (tb_gui_edges){padding.x * 0.5f, padding.y, padding.x, padding.y});
+    tb_theme_number(theme, "Expander", "radius", 0, palette->frame_rounding);
+    tb_theme_color(theme, "Expander", "mark_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
+    tb_theme_color(theme, "Expander", "hot_color", 0, colors[TB_UI_COLOR_TABLE_ROW_ALTERNATE]);
+    tb_theme_number(theme, "Expander", "indent", 0, palette->indent * 0.5f);
+    tb_theme_focus_ring(theme, palette, "Expander", TB_WIDGET_FOCUS_VISIBLE);
+
+    /* A color button is a field's box around its swatch; a picker a
+     * popup's panel. */
+    tb_theme_box(theme, palette, "Colorbutton", colors[TB_UI_COLOR_FRAME], palette->frame_rounding);
+    tb_theme_edges(theme, "Colorbutton", "padding", tb_theme_padding(padding));
+    tb_theme_focus_ring(theme, palette, "Colorbutton", TB_WIDGET_FOCUS_VISIBLE);
+    tb_theme_box(theme, palette, "Colorpicker", colors[TB_UI_COLOR_POPUP], palette->frame_rounding);
+    tb_theme_edges(theme, "Colorpicker", "padding", tb_theme_padding(palette->window_padding));
+
     /* A switch's track is a button's color off and the accent on; its knob
      * is the mark. */
     tb_theme_box(theme, palette, "Switch", colors[TB_UI_COLOR_BUTTON], 0.0f);

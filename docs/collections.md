@@ -8,6 +8,7 @@ The engine's general-purpose containers. Each has one public header under
 | [Dynamic array](#dynamic-array) | `array.h` | Elements of one type, in order, stored contiguously. The default choice. |
 | [Bit vector](#bit-vector) | `bit.h` | One bit for each of a fixed number of things, with set operations. |
 | [Ring](#ring) | `ring.h` | A queue: elements added and removed at both ends in constant time. |
+| [History](#history) | `history.h` | The undo of a tool: actions taken back and made again, grouped and merged. |
 | [List](#list) | `list.h` | Membership: objects that join and leave sets in constant time, without allocation. |
 | [Table](#table) | `table.h` | Lookup: a value found by its key in constant time, with keys of any kind. |
 | [Set](#set) | `set.h` | Membership by value: whether something is in, with union, intersection, and difference. |
@@ -410,6 +411,40 @@ and has no members.
 **Members that are small numbers from a fixed range** belong in a
 [bit vector](#bit-vector), which is far smaller and combines whole words at a
 time.
+
+## History
+
+`badger/history.h` is the undo of a tool: a history of **actions**, each a
+few bytes that say what changed and two functions, one that takes the
+change back and one that makes it again. It holds no opinion of what is
+edited.
+
+```c
+tb_history *history = tb_history_create(NULL);
+actor->at = to; /* the edit itself is the caller's */
+tb_history_push(history, &(tb_history_action){
+    .name = "Move", .data = &(moved){actor, from, to}, .size = sizeof(moved),
+    .undo = move_back, .redo = move_again});
+tb_history_undo(history); /* actor->at is `from` again */
+```
+
+| Function | What |
+| --- | --- |
+| `tb_history_push` | record an action whose edit is done; what could be made again is released |
+| `tb_history_undo`, `tb_history_redo` | take the last step back, or make it again |
+| `tb_history_begin`, `tb_history_end` | a group: the actions between them are one step |
+| `tb_history_seal` | end a gesture: the next action is a step of its own |
+| `tb_history_mark_saved`, `tb_history_saved` | whether what is edited is as it was last saved |
+| `tb_history_undo_name`, `tb_history_redo_name` | what a menu calls the next step: "Undo Move" |
+| `tb_history_clear` | release every action, as when what they point to is gone |
+
+Actions pushed one after another with the same `merge` key are one step
+that goes from where the first started to where the last ended, as a
+slider dragged pushes an action a frame. A history keeps its newest 256
+steps unless told otherwise. An action pushed from inside another's `undo`
+or `redo` records nothing, so code that edits through the functions that
+record edits can be called to take an edit back. The GUI's
+[inspector](gui.md#the-inspector) pushes its edits into one.
 
 ## Sorting
 

@@ -588,6 +588,8 @@ void tb_gui_register_message_box(tb_gui *gui);
 void tb_gui_register_image(tb_gui *gui);
 void tb_gui_register_canvas(tb_gui *gui);
 void tb_gui_register_controls(tb_gui *gui);
+void tb_gui_register_color(tb_gui *gui);
+void tb_gui_register_inspect(tb_gui *gui);
 /* gui_look.c: the engine's looks, registered; and the looks released. */
 void tb_gui_register_looks(tb_gui *gui);
 void tb_gui_looks_free(tb_gui *gui);
