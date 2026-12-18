@@ -2440,6 +2440,16 @@ TB_API bool tb_listbox_see(tb_widget listbox, size_t index);
  * @return SIZE_MAX for an empty list. */
 TB_API size_t tb_listbox_nearest(tb_widget listbox, float y);
 
+/** @brief Draw an item's text in a color of its own, as a log's lines are
+ * colored by their severity, Tk's `itemconfigure -foreground`.
+ * @param color Copied; NULL gives the item the style's color again.
+ * @return false past the end. */
+TB_API bool tb_listbox_set_item_color(tb_widget listbox, size_t index, const tb_vec4 *color);
+
+/** @brief An item's own color. @param[out] color Required; written when it
+ * has one. @return false for an item drawn in the style's color. */
+TB_API bool tb_listbox_item_color(tb_widget listbox, size_t index, tb_vec4 *color);
+
 /* ---------------------------------------------------------------------------
  * Menus.
  * ------------------------------------------------------------------------- */
@@ -2619,8 +2629,12 @@ typedef uint32_t tb_tree_item;
  * click does. It takes the focus on a click and by Tab; the arrows, Page Up
  * and Down, Home, and End move, Right opens an item or goes into it, Left
  * closes it or goes to its parent, and Space chooses. Its items are data,
- * not widgets: only the rows seen are drawn. Properties: `selectmode`,
- * `height`, `no_headings`, `heading`, `offset`, `command`, `open_command`. */
+ * not widgets: only the rows seen are drawn. Where it is `editable`, F2
+ * renames the focus item in place; where it is `reorderable`, an item is
+ * dragged to another parent or another place among its siblings.
+ * Properties: `selectmode`, `height`, `no_headings`, `heading`, `offset`,
+ * `editable`, `reorderable`, `command`, `open_command`, `edit_command`,
+ * `move_command`. */
 typedef struct tb_treeview_desc
 {
     /** How items are chosen, as a list's are (#tb_listbox_selectmode). */
@@ -2635,7 +2649,19 @@ typedef struct tb_treeview_desc
     /** Called when the user opens or closes an item, which is then the
      * focus item, Tk's `<<TreeviewOpen>>` and `<<TreeviewClose>>`. */
     tb_gui_callback *open_command;
-    void *user; /**< Given to both. */
+    void *user; /**< Given to every command. */
+    /** F2 renames the focus item in place, as tb_treeview_edit() does. */
+    bool editable;
+    /** Items are dragged to another parent or place: see tb_treeview_move(). */
+    bool reorderable;
+    /** Called when a rename is about to be taken, with the new text as the
+     * event's `text`: tb_treeview_editing() says which item, and
+     * tb_gui_refuse_edit() refuses the text, which keeps the editor open. */
+    tb_gui_callback *edit_command;
+    /** Called when an item dragged is about to be moved:
+     * tb_treeview_pending_move() says where to, and
+     * tb_treeview_refuse_move() leaves it where it is. */
+    tb_gui_callback *move_command;
 } tb_treeview_desc;
 
 /** @brief Make a tree view, with its tree's column only.
@@ -2751,6 +2777,501 @@ TB_API bool tb_treeview_see(tb_widget treeview, tb_tree_item item);
 /** @brief The item whose row is at a height, in units of the GUI, Tk's
  * `identify row`; #TB_TREE_ROOT for none. */
 TB_API tb_tree_item tb_treeview_identify_row(tb_widget treeview, float y);
+
+/**
+ * @brief Move an item, with every item in it, to another parent or another
+ * place among its siblings, Tk's `move`. Its id, its text and whether it is
+ * chosen stay as they are.
+ * @param parent #TB_TREE_ROOT, or an item that is neither the item moved
+ * nor inside it.
+ * @param index Before which child of the parent, the item itself not
+ * counted; past the last, or SIZE_MAX, is at the end.
+ * @return false for the root, an item or a parent not there, or a parent
+ * inside the item.
+ */
+TB_API bool tb_treeview_move(tb_widget treeview, tb_tree_item item, tb_tree_item parent,
+                             size_t index);
+
+/** @brief An item's place among its parent's children, from 0, Tk's
+ * `index`; SIZE_MAX for the root or an item not there. */
+TB_API size_t tb_treeview_index(tb_widget treeview, tb_tree_item item);
+
+/**
+ * @brief Rename an item in place, as F2 does in a tree that is `editable`:
+ * a field over its text holds it, selected. Enter, or the focus leaving,
+ * gives the new text to the edit command, which may refuse it
+ * (tb_gui_refuse_edit()), and then to the item; Escape leaves the item as
+ * it was. The item's ancestors are opened, and it is scrolled to.
+ * @return false for the root or an item not there.
+ */
+TB_API bool tb_treeview_edit(tb_widget treeview, tb_tree_item item);
+
+/** @brief The item being renamed; #TB_TREE_ROOT for none. */
+TB_API tb_tree_item tb_treeview_editing(tb_widget treeview);
+
+/** @brief End the rename under way. @param commit Take the text, as Enter
+ * does; false leaves the item as it was, as Escape does. @return false
+ * when the edit command refused the text, and the editor stays; true
+ * otherwise, and when no item was being renamed. */
+TB_API bool tb_treeview_end_edit(tb_widget treeview, bool commit);
+
+/** @brief What a tree's items are dragged as (#tb_gui_drag::type): the
+ * bytes are the item's #tb_tree_item. */
+#define TB_TREEVIEW_DRAG_TYPE "badger.treeview.item"
+
+/** @brief Where an item dragged is about to be moved to: see
+ * tb_treeview_pending_move(). */
+typedef struct tb_tree_move
+{
+    tb_tree_item item;   /**< The item dragged. */
+    tb_tree_item parent; /**< Its parent to be; #TB_TREE_ROOT for the top. */
+    size_t index;        /**< Its place among that parent's children, itself not counted. */
+} tb_tree_move;
+
+/** @brief From a tree's move command: the move about to be made.
+ * @param[out] move Required. @return false outside a move command. */
+TB_API bool tb_treeview_pending_move(tb_widget treeview, tb_tree_move *move);
+
+/** @brief From a tree's move command: leave the item where it is. */
+TB_API void tb_treeview_refuse_move(tb_widget treeview);
+
+/** @brief Draw a picture before an item's text, a row high. @param image
+ * Borrowed until it is replaced or the item is deleted; NULL for none.
+ * @return false for the root or an item not there. */
+TB_API bool tb_treeview_set_item_image(tb_widget treeview, tb_tree_item item,
+                                       const tb_image *image);
+
+/** @brief Draw an item's row of text in a color of its own. @param color
+ * Copied; NULL gives it the style's color again. @return false for the root
+ * or an item not there. */
+TB_API bool tb_treeview_set_item_color(tb_widget treeview, tb_tree_item item, const tb_vec4 *color);
+
+/* ---------------------------------------------------------------------------
+ * Tables.
+ * ------------------------------------------------------------------------- */
+
+/** @brief Bytes of the buffer a data source is given to write a cell's or
+ * an item's text into, its terminator not needed. */
+#define TB_GUI_CELL_CAPACITY ((size_t)256)
+
+/** @brief How many rows a table's data source has. @param user The source's. */
+typedef size_t tb_table_row_count_function(void *user);
+
+/**
+ * @brief A cell's text, as a data source gives it.
+ * @param user The source's.
+ * @param row The row, from 0, among the source's own rows.
+ * @param column The column, from 0, in the order the columns were added.
+ * @param buffer #TB_GUI_CELL_CAPACITY bytes the text may be written into.
+ * @param capacity Its size.
+ * @return The text: in `buffer`, or the source's own, borrowed until the
+ * source is asked for another cell. It need not be terminated.
+ */
+typedef tb_text tb_table_cell_text_function(void *user, size_t row, size_t column, char *buffer,
+                                            size_t capacity);
+
+/** @brief A cell's color, optional. @param[out] color Written when it has
+ * one. @return false for the style's text color. */
+typedef bool tb_table_cell_color_function(void *user, size_t row, size_t column, tb_vec4 *color);
+
+/** @brief The order of two rows by a column, optional: negative when `left`
+ * comes first, positive when `right` does, zero when neither. Without it a
+ * table sorts by the cells' text, byte by byte. */
+typedef int tb_table_compare_function(void *user, size_t left, size_t right, size_t column);
+
+/**
+ * @brief Take a cell's new text, typed by the user, optional: a table whose
+ * source has none edits no cell.
+ * @param text The text typed; not terminated; borrowed for the call.
+ * @param[out] reason When refusing: why, as text the source owns, alive
+ * until the next call; may be left alone.
+ * @return true when the source took it; false to refuse it, which keeps the
+ * editor open.
+ */
+typedef bool tb_table_set_text_function(void *user, size_t row, size_t column, tb_text text,
+                                        const char **reason);
+
+/**
+ * @brief A table's data source: the rows an application holds, asked for as
+ * they are drawn. The table copies no row, and makes no widget for one.
+ *
+ * This is the primitive layer of tables. #tb_table_model is the
+ * productivity layer over it: rows of text the engine holds, for a table
+ * that needs no callbacks.
+ */
+typedef struct tb_table_source
+{
+    void *user;                               /**< Given to each function. */
+    tb_table_row_count_function *row_count;   /**< Required for a table that shows rows. */
+    tb_table_cell_text_function *cell_text;   /**< Required with `row_count`. */
+    tb_table_cell_color_function *cell_color; /**< Optional. */
+    tb_table_compare_function *compare;       /**< Optional. */
+    tb_table_set_text_function *set_text;     /**< Optional. */
+} tb_table_source;
+
+/** @brief Whether a row is shown, for tb_table_set_filter(). @param row A
+ * row of the source. */
+typedef bool tb_table_filter_function(void *user, size_t row);
+
+/** @brief A table: rows of a data source in columns under headings, after a
+ * spreadsheet's and a file list's. Only the rows in view are drawn, so a
+ * hundred thousand rows cost what the window does. A heading's right edge
+ * is dragged to resize its column, and a click on a heading sorts by it.
+ * Rows are chosen in a list box's modes, by the mouse and the keyboard (the
+ * arrows, Page Up and Down, Home and End, Space, Control+A). A double click
+ * or Enter activates a row; F2, or a double click on a cell of a column
+ * that is editable, edits the cell in place. It scrolls itself both ways.
+ * Properties: `selectmode`, `height`, `width`, `no_headings`, `striped`,
+ * `offset`, `command`, `activate_command`, `sort_command`, `edit_command`. */
+typedef struct tb_table_desc
+{
+    tb_table_source source;           /**< The rows; copied. Zero shows none. */
+    tb_listbox_selectmode selectmode; /**< Browse unless chosen. */
+    int32_t height;                   /**< Rows it is tall; 0 is 10. It scrolls the rest. */
+    float width;                      /**< Units across; 0 is its columns' widths summed. */
+    bool no_headings;                 /**< Its headings are not shown. */
+    bool striped;                     /**< Every other row has the style's `alternate_color`. */
+    /** Called when the user changes the selection. */
+    tb_gui_callback *command;
+    /** Called when the user activates a row, by a double click or Enter:
+     * tb_table_active() says which. */
+    tb_gui_callback *activate_command;
+    /** Called when the user sorts by a heading: tb_table_sort_column() says how. */
+    tb_gui_callback *sort_command;
+    /** Called when an edit of a cell ends, taken or refused:
+     * tb_table_last_edit() says which and why. */
+    tb_gui_callback *edit_command;
+    void *user; /**< Given to each command. */
+} tb_table_desc;
+
+/** @brief Make a table, with no column. @param desc Optional.
+ * @return None when `parent` is stale. */
+TB_API tb_widget tb_table(tb_widget parent, const tb_table_desc *desc);
+
+/** @brief A column of a table. Zero is a column of 100 units, its text at
+ * the left, sorted by a click, not edited. */
+typedef struct tb_table_column_desc
+{
+    const char *heading; /**< Copied; NULL for none. */
+    float width;         /**< Units; 0 is 100. */
+    float minwidth;      /**< The least it is dragged to; 0 is 20. */
+    tb_font_align align; /**< Where its cells' text sits; its heading follows. */
+    bool editable;       /**< Its cells are edited in place, where the source takes text. */
+    bool no_sort;        /**< A click on its heading does not sort. */
+} tb_table_column_desc;
+
+/** @brief Add a column at the right. @param desc Optional. @return Its
+ * index, from 0, which the source is asked for; SIZE_MAX for a stale handle,
+ * another kind, or a negative width. */
+TB_API size_t tb_table_add_column(tb_widget table, const tb_table_column_desc *desc);
+
+/** @brief How many columns a table has. */
+TB_API size_t tb_table_column_count(tb_widget table);
+
+/** @brief A column's width, in units; 0 for none. */
+TB_API float tb_table_column_width(tb_widget table, size_t column);
+
+/** @brief Set a column's width, at least its least. @return false for none. */
+TB_API bool tb_table_set_column_width(tb_widget table, size_t column, float width);
+
+/** @brief Show the rows of another source, unsorted, unfiltered apart from
+ * the filter set, with none chosen. @param source Copied; NULL shows none.
+ * @return false for a stale handle or another kind. */
+TB_API bool tb_table_set_source(tb_widget table, const tb_table_source *source);
+
+/**
+ * @brief Ask the source again: its rows were added, removed or changed.
+ * The rows are filtered and sorted again as they were. A row keeps being
+ * chosen by its number in the source, so a source that inserts or removes
+ * rows clears the selection first, or chooses again.
+ * @return false for a stale handle or another kind.
+ */
+TB_API bool tb_table_refresh(tb_widget table);
+
+/**
+ * @brief Sort the rows by a column, as a click on its heading does but
+ * without the sort command. Rows that compare equal keep the order they had.
+ * @param column A column; SIZE_MAX puts the rows back in the source's order.
+ * @return false for a column that is not there.
+ */
+TB_API bool tb_table_sort(tb_widget table, size_t column, bool descending);
+
+/** @brief The column the rows are sorted by; SIZE_MAX for none.
+ * @param[out] descending Optional: whether the largest is first. */
+TB_API size_t tb_table_sort_column(tb_widget table, bool *descending);
+
+/** @brief Show only the rows a function accepts. @param filter NULL shows
+ * every row. @param user Given to it. @return false for a stale handle or
+ * another kind. */
+TB_API bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filter, void *user);
+
+/**
+ * @brief Show only the rows that hold a text, in any of some columns, the
+ * case of ASCII letters ignored: a search box's filter. It holds beside
+ * tb_table_set_filter()'s.
+ * @param text Copied; NULL or "" shows every row.
+ * @param columns The columns looked in; NULL for every column.
+ * @param column_count How many; at most 32 are kept.
+ * @return false for a stale handle or another kind.
+ */
+TB_API bool tb_table_set_filter_text(tb_widget table, const char *text, const size_t *columns,
+                                     size_t column_count);
+
+/** @brief How many rows are shown: those the filters accept. */
+TB_API size_t tb_table_row_count(tb_widget table);
+
+/** @brief The source's row shown at a place, from 0 at the top, as sorted
+ * and filtered; SIZE_MAX past the end. */
+TB_API size_t tb_table_row_at(tb_widget table, size_t position);
+
+/** @brief The place a row of the source is shown at; SIZE_MAX when a filter
+ * leaves it out, or it is not there. */
+TB_API size_t tb_table_position_of(tb_widget table, size_t row);
+
+/** @brief Choose a row of the source or not, without the command; choosing
+ * one in a mode of one leaves it alone chosen. @return false past the end. */
+TB_API bool tb_table_select(tb_widget table, size_t row, bool selected);
+
+/** @brief Choose no row. */
+TB_API void tb_table_clear_selection(tb_widget table);
+
+/** @brief Whether a row of the source is chosen. */
+TB_API bool tb_table_selected(tb_widget table, size_t row);
+
+/** @brief The rows chosen, by their numbers in the source, least first,
+ * those a filter leaves out included. @param[out] rows Optional when
+ * `capacity` is 0. @return How many are chosen. */
+TB_API size_t tb_table_selection(tb_widget table, size_t *rows, size_t capacity);
+
+/** @brief The active row, which the keyboard moves and a double click
+ * activates: a row of the source; SIZE_MAX for none. */
+TB_API size_t tb_table_active(tb_widget table);
+
+/** @brief Make a row of the source the active one. @return false for a row
+ * not shown. */
+TB_API bool tb_table_activate(tb_widget table, size_t row);
+
+/** @brief Scroll the table, and each ancestor that scrolls, to show a row
+ * of the source. @return false for a row not shown. */
+TB_API bool tb_table_see(tb_widget table, size_t row);
+
+/**
+ * @brief Edit a cell in place, as F2 does: a field over the cell holds its
+ * text, selected. Enter, or the focus leaving, gives the text to the
+ * source, which may refuse it; Escape puts the cell back.
+ * @param row A row of the source that is shown.
+ * @return false when the column is not editable, the source takes no text,
+ * or the row is not shown.
+ */
+TB_API bool tb_table_edit(tb_widget table, size_t row, size_t column);
+
+/** @brief Whether a cell is being edited, and which. @param[out] row
+ * Optional. @param[out] column Optional. */
+TB_API bool tb_table_editing(tb_widget table, size_t *row, size_t *column);
+
+/** @brief End the edit under way. @param commit Give the text to the
+ * source, as Enter does; false puts the cell back, as Escape does.
+ * @return false when the source refused the text, and the editor stays; true
+ * otherwise, and when no cell was being edited. */
+TB_API bool tb_table_end_edit(tb_widget table, bool commit);
+
+/** @brief How the last edit of a cell ended, for a table's edit command. */
+typedef struct tb_table_edit_result
+{
+    size_t row;         /**< The source's row. */
+    size_t column;      /**< The column. */
+    bool refused;       /**< The source refused the text, and the editor stays. */
+    const char *reason; /**< Why, as the source said; "" for none. Borrowed until the next edit. */
+} tb_table_edit_result;
+
+/** @brief How the last edit ended. @param[out] result Required.
+ * @return false when no cell was edited yet. */
+TB_API bool tb_table_last_edit(tb_widget table, tb_table_edit_result *result);
+
+/** @brief Rows of text the engine holds, as a ready data source for a
+ * table: the productivity layer of tables, over #tb_table_source. A table
+ * that shows it (tb_table_set_model()) follows its changes by itself. */
+typedef struct tb_table_model tb_table_model;
+
+/** @brief Make a model of some columns, with no row.
+ * @param column_count At least 1.
+ * @return The model; the caller destroys it with tb_table_model_destroy().
+ * @par Threading Externally synchronized, with the GUIs whose tables show it. */
+TB_API tb_table_model *tb_table_model_create(size_t column_count);
+
+/** @brief Destroy a model. The tables that show it show nothing from then
+ * on. @param model Optional; NULL does nothing. */
+TB_API void tb_table_model_destroy(tb_table_model *model);
+
+/** @brief The model as a data source: for tb_table_desc::source. A table
+ * given it this way is refreshed by its application (tb_table_refresh());
+ * tb_table_set_model() makes it follow the model. */
+TB_API tb_table_source tb_table_model_source(tb_table_model *model);
+
+/** @brief Show a model's rows in a table, which is refreshed whenever the
+ * model changes. @param model NULL shows none. @return false for a stale
+ * handle or another kind. */
+TB_API bool tb_table_set_model(tb_widget table, tb_table_model *model);
+
+/** @brief How many rows a model holds. */
+TB_API size_t tb_table_model_row_count(const tb_table_model *model);
+
+/** @brief How many columns it was made with. */
+TB_API size_t tb_table_model_column_count(const tb_table_model *model);
+
+/**
+ * @brief Insert a row before another.
+ * @param index Where; past the end, or SIZE_MAX, is at the end.
+ * @param cells Its cells' text, copied; a NULL cell is empty. NULL when
+ * `cell_count` is 0.
+ * @param cell_count How many are given; the rest are empty, and those past
+ * the model's columns are left out.
+ * @return Where it was put.
+ */
+TB_API size_t tb_table_model_insert(tb_table_model *model, size_t index, const char *const *cells,
+                                    size_t cell_count);
+
+/** @brief Delete `count` rows from `first`, as many as there are.
+ * @return How many were deleted. */
+TB_API size_t tb_table_model_delete(tb_table_model *model, size_t first, size_t count);
+
+/** @brief A cell's text. @return Borrowed until the cell changes or its row
+ * is deleted; empty past the end. */
+TB_API tb_text tb_table_model_get(const tb_table_model *model, size_t row, size_t column);
+
+/** @brief Set a cell's text. @param text Required; copied. @return false
+ * past the end. */
+TB_API bool tb_table_model_set(tb_table_model *model, size_t row, size_t column, const char *text);
+
+/** @brief Compare a column's cells as numbers when a table sorts by it:
+ * "9" before "10". Cells that are no number come first, by their text. */
+TB_API bool tb_table_model_set_numeric(tb_table_model *model, size_t column, bool numeric);
+
+/** @brief Put the model's own rows in the order of a column, for good:
+ * what a table shows unsorted, and what is saved. Rows that compare equal
+ * keep their order. @return false for a column that is not there. */
+TB_API bool tb_table_model_sort(tb_table_model *model, size_t column, bool descending);
+
+/**
+ * @brief Check text typed into a cell before the model takes it, optional.
+ * Without one a model takes any text.
+ * @param validate As a source's set (#tb_table_set_text_function), but it
+ * only answers: true to take the text, false to refuse it with a reason.
+ * NULL for none.
+ */
+TB_API void tb_table_model_set_validator(tb_table_model *model,
+                                         tb_table_set_text_function *validate, void *user);
+
+/* ---------------------------------------------------------------------------
+ * Icon grids.
+ * ------------------------------------------------------------------------- */
+
+/** @brief How many items an icon grid's data source has. */
+typedef size_t tb_iconview_count_function(void *user);
+
+/** @brief An item's label, as tb_table_cell_text_function() gives a cell's
+ * text: in `buffer`, or the source's own. */
+typedef tb_text tb_iconview_label_function(void *user, size_t index, char *buffer, size_t capacity);
+
+/** @brief An item's picture, optional. @return Borrowed until the frame
+ * that draws it ends; NULL for none. */
+typedef const tb_image *tb_iconview_image_function(void *user, size_t index);
+
+/** @brief A tint for an item's picture, optional. @param[out] tint Written
+ * when it has one. @return false for white: the picture as it is. */
+typedef bool tb_iconview_tint_function(void *user, size_t index, tb_vec4 *tint);
+
+/** @brief What an item dragged out of the grid carries, optional.
+ * @param[out] desc Filled in; its type, bytes and text are copied when the
+ * drag begins. @return false when the item is not dragged. */
+typedef bool tb_iconview_drag_function(void *user, size_t index, tb_gui_drag_desc *desc);
+
+/** @brief An icon grid's data source: the items an application holds,
+ * asked for as they are drawn. */
+typedef struct tb_iconview_source
+{
+    void *user;                        /**< Given to each function. */
+    tb_iconview_count_function *count; /**< Required for a grid that shows items. */
+    tb_iconview_label_function *label; /**< Optional: items without labels. */
+    tb_iconview_image_function *image; /**< Optional. */
+    tb_iconview_tint_function *tint;   /**< Optional. */
+    tb_iconview_drag_function *drag;   /**< Optional: items are not dragged without it. */
+} tb_iconview_source;
+
+/** @brief An icon grid: the items of a data source as pictures over labels,
+ * in cells of one size that wrap to its width, after a file manager's icon
+ * view. Only the cells in view are drawn. Items are chosen in a list box's
+ * modes, by the mouse and the keyboard (the arrows in both directions, Page
+ * Up and Down, Home and End, Space, Control+A); a double click or Enter
+ * activates one; a press that moves drags an item out where the source says
+ * what it carries. Properties: `selectmode`, `cell_width`, `cell_height`,
+ * `width`, `height`, `offset`, `command`, `activate_command`. */
+typedef struct tb_iconview_desc
+{
+    tb_iconview_source source;        /**< The items; copied. Zero shows none. */
+    tb_listbox_selectmode selectmode; /**< Browse unless chosen. */
+    float cell_width;                 /**< Units a cell is wide; 0 is 96. */
+    float cell_height;                /**< Units a cell is tall; 0 is 96. */
+    float width;                      /**< Units across; 0 is four cells. */
+    float height;                     /**< Units down; 0 is three cells. */
+    /** Called when the user changes the selection. */
+    tb_gui_callback *command;
+    /** Called when the user activates an item, by a double click or Enter:
+     * tb_iconview_active() says which. */
+    tb_gui_callback *activate_command;
+    void *user; /**< Given to both. */
+} tb_iconview_desc;
+
+/** @brief Make an icon grid. @param desc Optional. @return None when
+ * `parent` is stale. */
+TB_API tb_widget tb_iconview(tb_widget parent, const tb_iconview_desc *desc);
+
+/** @brief Show the items of another source, with none chosen.
+ * @param source Copied; NULL shows none. @return false for a stale handle
+ * or another kind. */
+TB_API bool tb_iconview_set_source(tb_widget iconview, const tb_iconview_source *source);
+
+/** @brief Ask the source again: its items were added, removed or changed.
+ * @return false for a stale handle or another kind. */
+TB_API bool tb_iconview_refresh(tb_widget iconview);
+
+/** @brief How many items it shows. */
+TB_API size_t tb_iconview_size(tb_widget iconview);
+
+/** @brief How many cells fit across it, as it was last laid out; at least 1. */
+TB_API size_t tb_iconview_columns(tb_widget iconview);
+
+/** @brief Choose an item or not, without the command; choosing one in a
+ * mode of one leaves it alone chosen. @return false past the end. */
+TB_API bool tb_iconview_select(tb_widget iconview, size_t index, bool selected);
+
+/** @brief Choose no item. */
+TB_API void tb_iconview_clear_selection(tb_widget iconview);
+
+/** @brief Whether an item is chosen. */
+TB_API bool tb_iconview_selected(tb_widget iconview, size_t index);
+
+/** @brief The items chosen, least first. @param[out] indices Optional when
+ * `capacity` is 0. @return How many are chosen. */
+TB_API size_t tb_iconview_selection(tb_widget iconview, size_t *indices, size_t capacity);
+
+/** @brief The active item, which the keyboard moves; SIZE_MAX for none. */
+TB_API size_t tb_iconview_active(tb_widget iconview);
+
+/** @brief Make an item the active one. @return false past the end. */
+TB_API bool tb_iconview_activate(tb_widget iconview, size_t index);
+
+/** @brief Scroll the grid, and each ancestor that scrolls, to show an item.
+ * @return false past the end. */
+TB_API bool tb_iconview_see(tb_widget iconview, size_t index);
+
+/** @brief The item whose cell a point is in, in units of the GUI; SIZE_MAX
+ * for none. */
+TB_API size_t tb_iconview_item_at(tb_widget iconview, tb_vec2 point);
+
+/** @brief Where an item's cell is, in units of the GUI, as last laid out
+ * and scrolled; zero past the end. */
+TB_API tb_canvas_rect tb_iconview_item_rect(tb_widget iconview, size_t index);
 
 /* ---------------------------------------------------------------------------
  * Notebooks.
@@ -3119,6 +3640,10 @@ TB_API const tb_widget_class *tb_surface_class(void);
 /** @brief The kinds of trees, notebooks, paned windows, message dialogs,
  * images, and canvases. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_treeview_class(void);
+/** @brief See tb_treeview_class(). @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_table_class(void);
+/** @brief See tb_treeview_class(). @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_iconview_class(void);
 /** @brief See tb_treeview_class(). @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_notebook_class(void);
 /** @brief See tb_treeview_class(). @par Threading Thread-safe. */

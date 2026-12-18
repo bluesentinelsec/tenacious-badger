@@ -287,7 +287,7 @@ static void tb_game_fill_panels(tb_theme *theme, const tb_style_image *panel,
     tb_game_padding(theme, "Menu", edge, edge * 0.5f);
     tb_game_padding(theme, "ComboboxList", edge, edge * 0.25f);
     /* Lists and trees sink into their panels. */
-    const char *const lists[] = {"Listbox", "Treeview"};
+    const char *const lists[] = {"Listbox", "Treeview", "Table", "Iconview"};
     for (size_t index = 0; index < sizeof(lists) / sizeof(lists[0]); index++)
     {
         tb_game_set_image(theme, lists[index], "background_image", 0, field);
@@ -295,6 +295,9 @@ static void tb_game_fill_panels(tb_theme *theme, const tb_style_image *panel,
         tb_game_padding(theme, lists[index], edge, 3.0f);
     }
     tb_game_color(theme, "Treeview", "heading_background", 0, (tb_vec4){0.0f, 0.0f, 0.0f, 0.35f});
+    tb_game_color(theme, "Table", "heading_background", 0, (tb_vec4){0.0f, 0.0f, 0.0f, 0.35f});
+    tb_game_color(theme, "Table", "alternate_color", 0, (tb_vec4){1.0f, 1.0f, 1.0f, 0.04f});
+    tb_game_color(theme, "Table", "invalid_color", 0, (tb_vec4){0.90f, 0.30f, 0.25f, 1.0f});
     tb_game_color(theme, "Menubar", "background", 0, tb_game_rgb(0.12f, 0.11f, 0.12f));
     tb_game_padding(theme, "Menubar", edge, 4.0f);
     tb_game_color(theme, "Notebook", "tab_background", 0, tb_game_rgb(0.16f, 0.15f, 0.16f));

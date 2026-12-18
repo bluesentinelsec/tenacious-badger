@@ -937,6 +937,7 @@ Tests and agents may run on the author's real devices.
 | Shift | The units a widget is drawn from where its grid places it, which the mouse follows and layout does not |
 | Ease | The curve by which an animation's time becomes its progress |
 | Transition | The seconds a style's colors take to follow a change of state; also one screen giving way to another |
+| Data source | The rows or items an application holds, given to a widget as a few functions it calls for what it draws: the widget copies none of them, and makes no widget for one |
 
 ## Open Questions
 

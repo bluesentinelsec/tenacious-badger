@@ -209,7 +209,8 @@ static void tb_theme_fill_ranges(tb_theme *theme, const tb_ui_theme *palette)
 static void tb_theme_fill_lists(tb_theme *theme, const tb_ui_theme *palette)
 {
     const tb_vec4 *const colors = palette->colors;
-    const char *const kinds[] = {"Listbox", "Treeview"};
+    const char *const kinds[] = {"Listbox", "Treeview", "Table", "Iconview"};
+    const char *const headed[] = {"Treeview", "Table"};
 
     for (size_t index = 0; index < sizeof(kinds) / sizeof(kinds[0]); index++)
     {
@@ -219,10 +220,18 @@ static void tb_theme_fill_lists(tb_theme *theme, const tb_ui_theme *palette)
                        colors[TB_UI_COLOR_ACCENT]);
         tb_theme_edges(theme, kinds[index], "padding", tb_theme_row_padding(palette));
     }
-    tb_theme_color(theme, "Treeview", "heading_background", 0, colors[TB_UI_COLOR_HEADER]);
-    tb_theme_color(theme, "Treeview", "heading_text_color", 0, colors[TB_UI_COLOR_TEXT]);
-    tb_theme_color(theme, "Treeview", "separator_color", 0, colors[TB_UI_COLOR_SEPARATOR]);
+    for (size_t index = 0; index < sizeof(headed) / sizeof(headed[0]); index++)
+    {
+        tb_theme_color(theme, headed[index], "heading_background", 0, colors[TB_UI_COLOR_HEADER]);
+        tb_theme_color(theme, headed[index], "heading_text_color", 0, colors[TB_UI_COLOR_TEXT]);
+        tb_theme_color(theme, headed[index], "separator_color", 0, colors[TB_UI_COLOR_SEPARATOR]);
+    }
     tb_theme_number(theme, "Treeview", "indent", 0, palette->indent);
+    tb_theme_color(theme, "Table", "alternate_color", 0, colors[TB_UI_COLOR_TABLE_ROW_ALTERNATE]);
+    /* The ring of a cell whose text its source refused. */
+    tb_theme_color(theme, "Table", "invalid_color", 0, (tb_vec4){0.86f, 0.24f, 0.22f, 1.0f});
+    /* A cell of an icon grid has room around its picture and its label. */
+    tb_theme_edges(theme, "Iconview", "padding", tb_theme_padding(palette->frame_padding));
 }
 
 static void tb_theme_fill_containers(tb_theme *theme, const tb_ui_theme *palette)
