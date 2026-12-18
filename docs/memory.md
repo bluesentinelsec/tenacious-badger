@@ -472,6 +472,12 @@ channels. A handler must not return.
 `tb_memory_allocation_count()` is the number of blocks allocated and not yet
 freed. A count that is higher at shutdown than at startup is a leak.
 
+`tb_memory_allocations_made()` is the number of blocks ever allocated, a
+resize counted as one more, and never a free. The difference of two
+readings is what the code between them asked of the allocator: code that
+must allocate nothing once it is warm, a frame of a game or an update of
+the [GUI](gui.md#performance), is checked by a difference of 0.
+
 ## In tests
 
 The test executable builds on the pieces above (see `tests/support/`):

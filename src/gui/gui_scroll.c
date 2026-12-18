@@ -40,7 +40,7 @@ bool tb_widget_scroll_to(tb_widget widget, tb_vec2 offset)
         return false;
     }
     node->scroll = (tb_vec2){fmaxf(offset.x, 0.0f), fmaxf(offset.y, 0.0f)};
-    tb_gui_mark_layout(widget.gui);
+    tb_gui_mark_widget_layout(widget.gui, widget.index);
     return true;
 }
 
@@ -86,7 +86,7 @@ void tb_gui_see_rect(tb_gui *gui, uint32_t index, tb_canvas_rect rect)
         if (kept.x != owner->scroll.x || kept.y != owner->scroll.y)
         {
             owner->scroll = kept;
-            tb_gui_mark_layout(gui);
+            tb_gui_mark_widget_layout(gui, at);
         }
     }
 }

@@ -211,7 +211,7 @@ static void tb_gui_tree_kill(tb_gui_treeview *tree, tb_tree_item item)
 static void tb_gui_tree_changed(tb_widget widget, tb_gui_treeview *tree)
 {
     tree->rows_stale = true;
-    tb_gui_mark_layout(widget.gui);
+    tb_gui_mark_widget_layout(widget.gui, widget.index);
 }
 
 static void tb_gui_tree_push_row(tb_gui_treeview *tree, tb_tree_item item, size_t depth)
@@ -584,7 +584,7 @@ size_t tb_treeview_add_column(tb_widget treeview, const tb_treeview_column_desc 
     }
     const float width = chosen.width > 0.0f ? chosen.width : TB_GUI_VALUE_COLUMN_WIDTH;
     const size_t added = tb_gui_tree_add_column(tree, chosen.heading, width, chosen.minwidth);
-    tb_gui_mark_layout(treeview.gui);
+    tb_gui_mark_widget_layout(treeview.gui, treeview.index);
     /* The tree's own column is not counted. */
     return added - 1;
 }
@@ -612,7 +612,7 @@ bool tb_treeview_set_column_width(tb_widget treeview, size_t column, float width
         return false;
     }
     found->width = fmaxf(width, found->minwidth);
-    tb_gui_mark_layout(treeview.gui);
+    tb_gui_mark_widget_layout(treeview.gui, treeview.index);
     return true;
 }
 
@@ -727,7 +727,7 @@ bool tb_treeview_see(tb_widget treeview, tb_tree_item item)
         tree->rows_stale = tree->rows_stale || !tree->items[at].open;
         tree->items[at].open = true;
     }
-    tb_gui_mark_layout(treeview.gui);
+    tb_gui_mark_widget_layout(treeview.gui, treeview.index);
     tb_gui_layout(treeview.gui);
     const size_t row = tb_gui_tree_row_of(tree, item);
     const float height = tb_gui_tree_row_height(treeview);
@@ -1055,7 +1055,7 @@ static void tb_gui_treeview_motion(tb_widget widget, tb_gui_treeview *tree,
         tb_gui_tree_column *const column = &tree->columns[tree->resizing];
         column->width = fmaxf(event->position.x - tb_gui_tree_column_left(tree, tree->resizing),
                               column->minwidth);
-        tb_gui_mark_layout(widget.gui);
+        tb_gui_mark_widget_layout(widget.gui, widget.index);
         return;
     }
     if (tree->dragging_bar)

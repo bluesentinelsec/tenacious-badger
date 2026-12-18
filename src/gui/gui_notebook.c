@@ -450,7 +450,7 @@ static bool tb_gui_notebook_set_tabs(tb_widget widget, void *data, const tb_gui_
             tb_gui_string_set(&notebook->tabs[index].text, line);
         }
     }
-    tb_gui_mark_layout(widget.gui);
+    tb_gui_mark_widget_layout(widget.gui, widget.index);
     return true;
 }
 
@@ -712,7 +712,7 @@ bool tb_notebook_set_tab_text(tb_widget notebook, size_t index, const char *text
         return false;
     }
     tb_gui_string_set(&data->tabs[index].text, tb_text_from_cstr(text));
-    tb_gui_mark_layout(notebook.gui);
+    tb_gui_mark_widget_layout(notebook.gui, notebook.index);
     return true;
 }
 

@@ -187,6 +187,20 @@ TB_API void tb_aligned_free(void *memory);
  */
 TB_API size_t tb_memory_allocation_count(void);
 
+/**
+ * @brief Number of blocks allocated since the process started, whether or
+ * not they were freed since. A block resized counts once more, since a
+ * resize may move it.
+ *
+ * The difference between two readings is the allocations made between
+ * them: what a frame, an update or a call costs the allocator. Code that
+ * should allocate nothing once it is warm is checked by a difference of 0.
+ *
+ * @par Threading Thread-safe, as tb_memory_allocation_count() is: exact
+ * whenever no other thread is in the middle of allocating.
+ */
+TB_API size_t tb_memory_allocations_made(void);
+
 /* -------------------------------------------------------------------------
  * Replacing the underlying memory functions.
  * ------------------------------------------------------------------------- */

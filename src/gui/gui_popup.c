@@ -232,6 +232,11 @@ void tb_gui_layout_popups(tb_gui *gui)
         const tb_gui_node *const node = tb_gui_node_of(entry.widget);
         if (node == NULL || !node->visible)
         {
+            /* A popup hidden is not placed, nor is anything in it. */
+            if (node != NULL && node->shown)
+            {
+                tb_gui_hide(gui, entry.widget.index);
+            }
             continue;
         }
         const tb_vec2 natural = tb_gui_measure(gui, entry.widget.index);

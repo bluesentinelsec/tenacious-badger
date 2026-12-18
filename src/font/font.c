@@ -4,6 +4,7 @@
 
 #include "badger/allocator.h"
 #include "badger/assert.h"
+#include "badger/platform.h"
 #include "font_internal.h"
 
 #include <stdbool.h>
@@ -439,6 +440,15 @@ static tb_font_result tb_font_open_tables(tb_font *font, tb_font_span file, tb_f
     return tb_font_open_names(font, tables.name, error);
 }
 
+/* Fonts opened so far, by any thread. */
+static tb_platform_atomic_size tb_font_opened = {0};
+
+uint64_t tb_font_serial(const tb_font *font)
+{
+    TB_ASSERT(font != NULL);
+    return font->serial;
+}
+
 tb_font_result tb_font_open(const void *bytes, size_t length, const tb_allocator *allocator,
                             tb_font **font, tb_font_error *error)
 {
@@ -449,6 +459,7 @@ tb_font_result tb_font_open(const void *bytes, size_t length, const tb_allocator
     const tb_allocator resolved = tb_allocator_resolve(allocator);
     tb_font *opened = TB_ALLOCATOR_NEW(&resolved, tb_font);
     opened->allocator = resolved;
+    opened->serial = (uint64_t)tb_platform_atomic_size_add(&tb_font_opened, 1);
     const tb_font_span file = {(const uint8_t *)bytes, length};
     const tb_font_result result = tb_font_open_tables(opened, file, &local_error);
     if (result != TB_FONT_OK)

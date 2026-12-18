@@ -93,9 +93,9 @@ game makes its own the same way, and nothing in the GUI tells them apart.
 | --- | --- |
 | `init` | when a widget is made, its data zeroed: its first values |
 | `destroy` | when its memory is released: what its data holds besides its text |
-| `measure` | at layout: the size its content wants, in units |
+| `measure` | at layout, when it or a widget in it changed: the size its content wants, in units |
 | `insets` | at layout: the space between its edges and its children's grid |
-| `arrange` | at layout, once it has a place: before its children are placed |
+| `arrange` | at layout, once it has a place, and when it is moved with what is around it: before its children are placed |
 | `draw` | each update: drawn under its children, with `tb_gui_paint_*` |
 | `event` | after its bindings: returns whether it used the event |
 | `unsaved` | when it is saved: what it holds that no property says, which a [layout file](#layout-files) cannot hold yet |
@@ -270,6 +270,10 @@ and `tb_gui_wants_mouse` says no.
 Text is measured and drawn at the frame's own pixels, at the view's scale,
 never drawn small and scaled up, and its measures turned back into units,
 so a label is as wide in units as the glyphs the display draws for it.
+
+Edges are put on whole pixels, a half going up whatever its sign, so a
+widget is as many pixels wide and high wherever it is: scrolled above its
+frame's top, it is the size it was below it, at a scale of 1.5 as at 1.
 
 ## Events
 
@@ -1643,6 +1647,62 @@ until the next input. A kind draws its focus ring by the state
 `TB_WIDGET_FOCUS_VISIBLE`, not `TB_WIDGET_FOCUSED`, so a button clicked is
 not ringed; fields show their caret by `TB_WIDGET_FOCUSED` either way.
 
+## Performance
+
+A GUI in a game shares a frame of 16.7 ms with the game, and a tool's
+window holds thousands of rows. Three things keep an update's cost that of
+what changed and what is seen, not of what exists:
+
+- **Layout is kept.** A widget is measured and placed when it changed, or a
+  widget in it did, or the widget around it gave it another rectangle.
+  A label given other text costs the label and its ancestors' grids, and
+  every other widget stays where it is. A change that can move any widget
+  (a scale, a view, a theme, a style) lays them all out. The GUI knows of
+  properties, cells, tracks, and widgets made, shown and destroyed; a kind
+  of a game's own whose size depends on anything else says so with
+  `tb_widget_request_layout()`.
+- **Scrolling moves.** The widgets of a scroll frame are moved by whole
+  pixels, not measured or arranged again.
+- **Text is measured once** for its font, its size, the scale and the width
+  it wraps at, and found again at each paint.
+- **Only what is seen is drawn.** A widget outside its ancestors' clips
+  builds no command. A list's, a tree's and a menu's items are data, not
+  widgets, and only the rows in view are drawn, so a list of a hundred
+  thousand items costs what its window does.
+
+`tb_gui_stats_of()` says what the last update cost: its time on the
+calling thread (`update_nanoseconds`), the part of it that built the
+commands (`paint_nanoseconds`), the commands built, and the allocations
+made (`allocations`). **A GUI at rest allocates nothing**, and neither does
+the mouse over widgets it has been over; a widget's style in a state it
+was never in is worked out, and kept, the first time.
+
+**The budgets**, for a GUI in a game at 60 frames a second, are the CPU
+time of one `tb_gui_update()`: a basic HUD in 0.25 ms, a complex one in
+1 ms, an editor's window in 2 ms, and no frame of ordinary use over 5 ms.
+`tb_bench gui` ([benchmarks](benchmarks.md)) times an update over the
+scenes below and prints its frames in percentiles. On the reference
+machine (an Intel Core i9-14900HX, the release build with MSVC, 1920 by
+1080 at a scale of 1):
+
+| Scene | Widgets | Middle frame | 99 frames of 100 within |
+| --- | --- | --- | --- |
+| A basic HUD: two meters, their numbers, an objective, a hot bar | 15 | 0.003 ms | 0.004 ms |
+| A complex HUD: the same with ten cooldowns, a minimap, objectives, notices and counters | 71 | 0.014 ms | 0.02 ms |
+| An editor in use: menus, tools, a tree of 2,000 items, an inspector, a log of 5,000 lines | 150 | 0.04 ms | 0.06 ms |
+| The same editor, another size every frame | 150 | 0.05 ms | 0.12 ms |
+| 1,000 buttons in view | 1,001 | 0.18 ms | 0.34 ms |
+| 1,000 labels in view | 1,001 | 0.24 ms | 0.4 ms |
+| 10,000 widgets in a scroll frame, at rest | 10,002 | 0.27 ms | 0.45 ms |
+| The same, scrolled every frame | 10,002 | 0.8 ms | 1.1 ms |
+| A list of 100,000 items, scrolled every frame | 2 | 0.05 ms | 0.06 ms |
+| 100 labels given other text every frame | 101 | 0.03 ms | 0.05 ms |
+
+No frame of any scene took 1.5 ms. A widget made, drawn and destroyed
+costs under two microseconds. The numbers are what one machine measured,
+and no test depends on them: the tests check what makes them so
+(`gui_performance_test.c`).
+
 ## Drawing and ownership
 
 `tb_gui_update` builds the frame's draw commands, `tb_ui_command`s in
@@ -1753,6 +1813,14 @@ keys on them, their variables, a surface's points), a drag carried,
 dropped up the tree, begun by a source, and ended every way, and the looks:
 the registry, each look light and dark with text that reads on its ground,
 widgets restyled as it changes, and a look registered by a game.
+`gui_performance_test.c` covers what keeps an update fast, by what the GUI
+does and never by a clock: a change measures the widget it touches and no
+other; scrolling moves widgets without measuring them; widgets changed a
+piece at a time, three hundred ways, are where a layout of the whole tree
+puts them; a list of a hundred thousand items and a scroll frame of ten
+thousand widgets draw what is seen; a GUI at rest, and the mouse over it,
+allocate nothing; and widgets made and destroyed, or changed for
+thousands of frames, leave memory as it was.
 `gui_style_test.c`, `gui_theme_file_test.c`, and `canvas_slice_test.c`
 cover styles: resolved along their classes' chains, by the ranks of their
 states, from overrides and the themes of subtrees, and resolved again only

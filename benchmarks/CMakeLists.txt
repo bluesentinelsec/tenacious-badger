@@ -35,6 +35,7 @@ add_executable(tb_bench
     core/text_bench.c
     core/text_units_bench.c
     core/xp_bench.c
+    gui/gui_bench.c
     jobs/jobs_bench.c
     media/png_bench.c
     serialize/json_bench.c

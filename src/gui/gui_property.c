@@ -640,7 +640,7 @@ bool tb_widget_set(tb_widget widget, const char *name, const tb_gui_value *value
     }
     if (done && (property->flags & TB_GUI_PROPERTY_LAYOUT) != 0)
     {
-        tb_gui_mark_layout(widget.gui);
+        tb_gui_mark_widget_layout(widget.gui, widget.index);
     }
     return done;
 }

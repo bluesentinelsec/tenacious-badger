@@ -837,6 +837,34 @@ TB_TEST(font_truetype, weight_and_italic_come_from_os2_or_head)
     test_font_destroy(made);
 }
 
+/* A font's serial number is its own: more than 0, another for every font
+ * opened, the same bytes included, and never a closed font's again, so
+ * that a cache keyed by it cannot mistake a new font for an old one at the
+ * same address. */
+TB_TEST(font_truetype, every_font_opened_has_a_serial_number_of_its_own)
+{
+    test_font *made = test_font_create();
+    uint8_t *bytes = tb_malloc(FONT_BUFFER);
+    const size_t length = test_font_write(made, bytes, FONT_BUFFER);
+    tb_font *first = NULL;
+    tb_font *second = NULL;
+
+    TB_TEST_REQUIRE_UINT(tb_font_open(bytes, length, NULL, &first, NULL), ==, TB_FONT_OK);
+    TB_TEST_REQUIRE_UINT(tb_font_open(bytes, length, NULL, &second, NULL), ==, TB_FONT_OK);
+    const uint64_t first_serial = tb_font_serial(first);
+    const uint64_t second_serial = tb_font_serial(second);
+    TB_TEST_EXPECT_UINT(first_serial, >, 0);
+    TB_TEST_EXPECT_UINT(second_serial, !=, first_serial);
+    tb_font_close(first);
+    tb_font_close(second);
+    TB_TEST_REQUIRE_UINT(tb_font_open(bytes, length, NULL, &first, NULL), ==, TB_FONT_OK);
+    TB_TEST_EXPECT_UINT(tb_font_serial(first), !=, first_serial);
+    TB_TEST_EXPECT_UINT(tb_font_serial(first), !=, second_serial);
+    tb_font_close(first);
+    tb_free(bytes);
+    test_font_destroy(made);
+}
+
 TB_TEST(font_truetype, the_error_is_optional_and_cleared_on_success)
 {
     test_font *made = test_font_create();

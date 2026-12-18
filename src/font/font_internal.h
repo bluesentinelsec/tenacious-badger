@@ -29,6 +29,7 @@ typedef struct tb_font_pair_lookup
 struct tb_font
 {
     tb_allocator allocator;
+    uint64_t serial; /* Counted from 1 as fonts are opened; never given twice. */
     tb_font_metrics metrics;
     tb_font_style style;
     char *names; /* family, NUL, style, NUL; style.family and style.style point here. */

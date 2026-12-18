@@ -727,8 +727,9 @@ void tb_gui_field_draw(tb_widget widget, const tb_gui_field *field, tb_gui_paint
             .font = resolved.font,
             .size = resolved.size,
             .wrap_width = field->wraps && field->editor.multiline ? rect.width : 0.0f};
-        tb_ui_paint_text(&gui->paint, paint->layer, clip, &run, view.shown, view.origin,
-                         style->text_color, (tb_ui_id)widget.index + 1u);
+        tb_ui_paint_text_sized(&gui->paint, paint->layer, clip, &run, view.shown, view.origin,
+                               tb_gui_measure_run(gui, &run, view.shown), style->text_color,
+                               (tb_ui_id)widget.index + 1u);
     }
     if (focused && fmod(gui->time - field->blink, 2.0 * TB_GUI_CARET_BLINK) < TB_GUI_CARET_BLINK)
     {

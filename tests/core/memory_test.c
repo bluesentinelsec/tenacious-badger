@@ -516,6 +516,28 @@ TB_TEST(core_memory, alignment_that_is_not_a_power_of_two_violates_the_contract)
 
 /* --- accounting --------------------------------------------------------------- */
 
+/* The allocations made are counted beside the blocks alive: each new block,
+ * each resize, and none of the frees, so that a difference of two readings
+ * is what the code between them asked of the allocator. */
+TB_TEST(core_memory, allocations_made_count_every_block_and_resize_and_no_free)
+{
+    const size_t start = tb_memory_allocations_made();
+    void *first = tb_malloc(10);
+    void *second = tb_calloc(4, 4);
+    void *third = tb_aligned_alloc(128, 10);
+
+    TB_TEST_EXPECT_UINT(tb_memory_allocations_made(), ==, start + 3);
+    first = tb_realloc(first, 5000);
+    TB_TEST_EXPECT_UINT(tb_memory_allocations_made(), ==, start + 4);
+    /* Refused requests and frees do not count. */
+    TB_TEST_EXPECT_POINTER(tb_try_calloc(SIZE_MAX, 2), ==, NULL);
+    tb_free(first);
+    tb_free(second);
+    tb_aligned_free(third);
+    tb_free(NULL);
+    TB_TEST_EXPECT_UINT(tb_memory_allocations_made(), ==, start + 4);
+}
+
 TB_TEST(core_memory, allocation_count_follows_every_block)
 {
     const size_t start = tb_memory_allocation_count();

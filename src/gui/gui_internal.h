@@ -94,12 +94,20 @@ typedef struct tb_gui_node
     /* As last laid out. */
     tb_vec2 natural;
     tb_canvas_rect rect;
-    bool shown;           /* placed by the last layout: visible, gridded, and in a shown parent */
-    tb_vec2 grid_request; /* the size its grid wants */
-    tb_canvas_rect clip;  /* where its children are seen: its rect, or its viewport's clip */
-    tb_vec2 content;      /* the size its children's grid is laid out in */
-    tb_vec2 scroll;       /* how far its children are scrolled, kept within its content */
-    bool popup;           /* shown as a popup, out of its parent's grid */
+    bool shown; /* placed by the last layout: visible, gridded, and in a shown parent */
+    /* Layout that is kept (tb_gui_mark_widget_layout()). A widget is laid
+     * out again when it, or a widget in it, changed since it was; when
+     * every widget must be (the GUI's `layout_epoch` moved on); or when its
+     * parent gives it another rectangle. */
+    bool layout_dirty;       /* it, or a widget in it, changed since it was arranged */
+    uint64_t measured_epoch; /* the GUI's epoch when `natural` was worked out */
+    uint64_t arranged_epoch; /* and when it was last arranged */
+    bool axes_natural;       /* its tracks hold their natural sizes, not their arranged ones */
+    tb_vec2 grid_request;    /* the size its grid wants */
+    tb_canvas_rect clip;     /* where its children are seen: its rect, or its viewport's clip */
+    tb_vec2 content;         /* the size its children's grid is laid out in */
+    tb_vec2 scroll;          /* how far its children are scrolled, kept within its content */
+    bool popup;              /* shown as a popup, out of its parent's grid */
     /* Bindings. */
     tb_gui_binding *bindings;
     size_t binding_count;
@@ -155,6 +163,19 @@ typedef struct tb_gui_named
 typedef struct tb_gui_watch_entry tb_gui_watch_entry;
 
 /* A font resolved for text: the font, its size in units, and its measures. */
+/* Text measured before: the size of a run of text in a font, kept by a
+ * hash of all that decides it. A place holds one measure; another text
+ * that lands there replaces it. Text is measured at layout and again at
+ * every paint, so a GUI at rest measures nothing twice. */
+#define TB_GUI_MEASURE_PLACES ((size_t)4096)
+
+typedef struct tb_gui_measured
+{
+    uint64_t key;    /* 0 for an empty place */
+    uint32_t length; /* the text's bytes, checked beside the key */
+    tb_vec2 size;
+} tb_gui_measured;
+
 typedef struct tb_gui_resolved_font
 {
     const tb_font *font; /* NULL when there is none: nothing is measured or drawn */
@@ -197,6 +218,14 @@ struct tb_gui
     /* Layout. */
     bool layout_dirty;
     size_t layouts;
+    /* Moved on when every widget must be laid out again: a view, a scale,
+     * a theme. Starts at 1, so that a widget just made was never laid out. */
+    uint64_t layout_epoch;
+    bool bindings_cleared;       /* a widget's bindings were removed during events */
+    uint64_t laid_out_epoch;     /* the epoch of the last layout */
+    uint64_t update_nanoseconds; /* the last update's, for the statistics */
+    uint64_t paint_nanoseconds;
+    size_t update_allocations;
     uint32_t *resized; /* slots whose size the last layout changed */
     size_t resized_count;
     size_t resized_capacity;
@@ -265,6 +294,7 @@ struct tb_gui
     /* What tb_gui_draw() draws. */
     tb_arena *arena;
     tb_ui_paint paint;
+    tb_gui_measured *measured; /* TB_GUI_MEASURE_PLACES of them */
 
     /* Objects named for layout files, and the files watched. */
     tb_gui_named *names;
@@ -292,7 +322,16 @@ tb_gui_node *tb_gui_node_at(tb_gui *gui, uint32_t index);
 tb_widget tb_gui_handle(tb_gui *gui, uint32_t index);
 bool tb_gui_node_shown_enabled(tb_gui *gui, uint32_t index);
 bool tb_gui_node_inside(tb_gui *gui, uint32_t index, uint32_t ancestor);
+/* The size of a run of text at the GUI's scale, measured once and kept. */
+tb_vec2 tb_gui_measure_run(tb_gui *gui, const tb_ui_text_run *run, tb_text text);
 void tb_gui_mark_layout(tb_gui *gui);
+/* Lay out again what a change to one widget can move: the widget, and its
+ * ancestors, whose grids its size is part of. Every other widget keeps the
+ * place it has. For a change that can move any widget, a scale or a theme,
+ * tb_gui_mark_layout() lays out them all. */
+void tb_gui_mark_widget_layout(tb_gui *gui, uint32_t index);
+/* Leave a widget unplaced, with every widget in it. */
+void tb_gui_hide(tb_gui *gui, uint32_t index);
 void tb_gui_flush_deferred(tb_gui *gui);
 void tb_gui_string_set(tb_gui_string *string, tb_text text);
 void tb_gui_string_free(tb_gui_string *string);

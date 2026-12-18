@@ -41,9 +41,20 @@ bool tb_ui_rect_empty(tb_canvas_rect rect)
     return !(rect.width > 0.0f) || !(rect.height > 0.0f);
 }
 
+/* What is added to a place before it is put on a pixel, in pixels. A place
+ * meant to be half a pixel from a line comes out of sums of units a hair
+ * above or below the half, as the sums happen to round, and would go up at
+ * one place and down at the next: more than those sums lose, this takes
+ * every such place up. */
+#define TB_UI_SNAP_BIAS (1.0f / 64.0f)
+
 float tb_ui_snap(float scale, float value)
 {
-    return roundf(value * scale) / scale;
+    /* Halves go up, whatever the sign, so that a rectangle moved by whole
+     * pixels keeps its size: rounding away from zero would give an edge
+     * half a pixel from a line another pixel above the origin than below
+     * it, and a widget would change size as it scrolled past the top. */
+    return floorf(value * scale + 0.5f + TB_UI_SNAP_BIAS) / scale;
 }
 
 tb_canvas_rect tb_ui_snap_rect(float scale, tb_canvas_rect rect)
@@ -242,6 +253,18 @@ void tb_ui_paint_text(tb_ui_paint *paint, int32_t layer, tb_canvas_rect clip,
                       const tb_ui_text_run *run, tb_text text, tb_vec2 position, tb_vec4 color,
                       tb_ui_id id)
 {
+    if (text.length == 0 || !(color.w > 0.0f))
+    {
+        return;
+    }
+    tb_ui_paint_text_sized(paint, layer, clip, run, text, position,
+                           tb_ui_measure_text(run, paint->scale, text), color, id);
+}
+
+void tb_ui_paint_text_sized(tb_ui_paint *paint, int32_t layer, tb_canvas_rect clip,
+                            const tb_ui_text_run *run, tb_text text, tb_vec2 position, tb_vec2 size,
+                            tb_vec4 color, tb_ui_id id)
+{
     tb_ui_command command = {.type = TB_UI_COMMAND_TEXT,
                              .layer = layer,
                              .clip = clip,
@@ -257,7 +280,6 @@ void tb_ui_paint_text(tb_ui_paint *paint, int32_t layer, tb_canvas_rect clip,
     {
         return;
     }
-    const tb_vec2 size = tb_ui_measure_text(run, paint->scale, text);
     command.rect = (tb_canvas_rect){position.x, position.y, size.x, size.y};
     if (tb_ui_rect_empty(tb_ui_rect_intersect(command.rect, clip)))
     {
