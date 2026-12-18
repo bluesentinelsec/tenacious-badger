@@ -504,7 +504,8 @@ typedef struct tb_gui_property
  * `style`, `visible`, `enabled`, `cursor`, `mouse_filter`, the grid's
  * `gridded`, `row`, `column`, `row_span`, `column_span`, `sticky`, `padx`,
  * `pady`, `ipadx`, `ipady`, of a widget's own grid, `grid_anchor`, and
- * what it is drawn with besides its place: `opacity`, `shift`, `scale`.
+ * what it is drawn with besides its place: `opacity`, `shift`, `scale`;
+ * and what it is to those who cannot see it: `role`, `accessible_name`.
  * @param[out] count Required; how many.
  * @return Static.
  * @par Threading Thread-safe.
@@ -796,6 +797,57 @@ TB_API void tb_gui_cancel_drag(tb_gui *gui);
 TB_API bool tb_drag_source(tb_widget widget, const tb_gui_drag_desc *desc);
 
 /* ---------------------------------------------------------------------------
+ * Roles: what a widget is, to something that cannot see it.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @brief What a widget is, whatever it looks like: what a screen reader
+ * says of it, and what a test finds it by. Each kind has one
+ * (tb_widget_class::role), and a widget may be given another
+ * (tb_widget_set_role()).
+ */
+typedef enum tb_gui_role
+{
+    TB_GUI_ROLE_NONE,         /**< Nothing of its own: a frame that only arranges. Zero. */
+    TB_GUI_ROLE_GROUP,        /**< Widgets that belong together, under a name. */
+    TB_GUI_ROLE_LABEL,        /**< Text that is read. */
+    TB_GUI_ROLE_BUTTON,       /**< Pressed, to do something. */
+    TB_GUI_ROLE_CHECK_BOX,    /**< On or off. */
+    TB_GUI_ROLE_RADIO_BUTTON, /**< One of several. */
+    TB_GUI_ROLE_SWITCH,       /**< On or off, at once. */
+    TB_GUI_ROLE_TEXT_FIELD,   /**< Text that is typed. */
+    TB_GUI_ROLE_SPIN_BOX,     /**< A number stepped or typed. */
+    TB_GUI_ROLE_SLIDER,       /**< A number dragged. */
+    TB_GUI_ROLE_PROGRESS,     /**< How far along something is. */
+    TB_GUI_ROLE_COMBO_BOX,    /**< One of a list that drops down. */
+    TB_GUI_ROLE_LIST,         /**< Rows chosen from. */
+    TB_GUI_ROLE_TREE,         /**< Rows in a hierarchy. */
+    TB_GUI_ROLE_TABLE,        /**< Rows of cells under headings. */
+    TB_GUI_ROLE_GRID,         /**< Items in cells that wrap: an icon grid. */
+    TB_GUI_ROLE_TAB_LIST,     /**< Tabs over pages. */
+    TB_GUI_ROLE_MENU,         /**< Items chosen from, shown over the window. */
+    TB_GUI_ROLE_MENU_BAR,     /**< The titles of a window's menus. */
+    TB_GUI_ROLE_TOOL_BAR,     /**< A window's tools. */
+    TB_GUI_ROLE_STATUS_BAR,   /**< What a window says of itself, along its bottom. */
+    TB_GUI_ROLE_SCROLL_BAR,   /**< The part of something that is seen. */
+    TB_GUI_ROLE_SCROLL_AREA,  /**< What is seen through, and scrolled. */
+    TB_GUI_ROLE_SPLITTER,     /**< Panes whose room is shared out by dragging. */
+    TB_GUI_ROLE_SEPARATOR,    /**< A line between groups. */
+    TB_GUI_ROLE_IMAGE,        /**< A picture. */
+    TB_GUI_ROLE_CANVAS,       /**< What an application draws itself: a viewport, a graph. */
+    TB_GUI_ROLE_DIALOG,       /**< A window over the window, to be answered. */
+    TB_GUI_ROLE_TOOLTIP,      /**< A widget's description, shown beside it. */
+    TB_GUI_ROLE_DISCLOSURE,   /**< A heading that shows and hides what is under it. */
+    TB_GUI_ROLE_COLOR_WELL,   /**< A color, chosen. */
+    TB_GUI_ROLE_DOCK,         /**< Panels their user arranges. */
+    TB_GUI_ROLE_COUNT
+} tb_gui_role;
+
+/** @brief Name a role: "button", "text_field". @return Static; "unknown"
+ * for no role. @par Threading Thread-safe. */
+TB_API const char *tb_gui_role_name(tb_gui_role role);
+
+/* ---------------------------------------------------------------------------
  * Kinds of widgets.
  * ------------------------------------------------------------------------- */
 
@@ -864,6 +916,9 @@ struct tb_widget_class
     size_t property_count;
     uint32_t flags;                   /**< #tb_widget_class_flags. */
     tb_gui_mouse_filter mouse_filter; /**< Its widgets' filter when they are made. */
+    /** What its widgets are (tb_widget_role()); #TB_GUI_ROLE_NONE for a
+     * kind that only arranges, or says nothing. */
+    tb_gui_role role;
     /** Give a widget made its first values. */
     void (*init)(tb_widget widget, void *data);
     /** Release what a widget's data holds, besides its text properties,
@@ -3661,6 +3716,89 @@ TB_API tb_inspector_source tb_inspector_struct_source(const tb_inspector_field *
 
 /** @brief The kind of inspectors. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_inspector_class(void);
+
+/* ---------------------------------------------------------------------------
+ * Accessibility: a widget as a role, a name, a value and a state.
+ *
+ * The primitive layer of what assistive technology needs: the GUI says
+ * what each widget shown is, in words, and a bridge to an operating
+ * system's accessibility API, a test, or a tool that reads a window out
+ * is written over it. The GUI itself calls no such API (decision 0032).
+ * ------------------------------------------------------------------------- */
+
+/** @brief A widget's role: the one it was given, or its kind's.
+ * #TB_GUI_ROLE_NONE for a stale handle. */
+TB_API tb_gui_role tb_widget_role(tb_widget widget);
+
+/** @brief Give a widget a role of its own, as a frame that is a tool bar
+ * has; #TB_GUI_ROLE_NONE gives it its kind's again.
+ * @return false for a stale handle, or no role. */
+TB_API bool tb_widget_set_role(tb_widget widget, tb_gui_role role);
+
+/**
+ * @brief Name a widget for those who cannot see it: a button that shows
+ * only a picture, a field without a label. Without one, a widget's name is
+ * its own text, or, for a field, a spin box and a combo box, the text of
+ * the label made just before it in the same row of its grid.
+ * @param name Required; copied. Empty takes the name away.
+ * @return false for a stale handle.
+ */
+TB_API bool tb_widget_set_accessible_name(tb_widget widget, const char *name);
+
+/** @brief The bytes of each text of a #tb_accessible, its terminator
+ * included. Longer text is cut at a character's edge. */
+#define TB_ACCESSIBLE_TEXT_SIZE 128
+
+/** @brief What a widget is in, beside its role. */
+typedef enum tb_accessible_state
+{
+    TB_ACCESSIBLE_DISABLED = 1u << 0,  /**< It takes no input. */
+    TB_ACCESSIBLE_FOCUSED = 1u << 1,   /**< The keyboard's focus is on it. */
+    TB_ACCESSIBLE_FOCUSABLE = 1u << 2, /**< Tab gives it the focus. */
+    TB_ACCESSIBLE_CHECKED = 1u << 3,   /**< A check box, a radio button or a switch that is on. */
+    TB_ACCESSIBLE_EXPANDED = 1u << 4,  /**< What it shows and hides is shown. */
+    TB_ACCESSIBLE_COLLAPSED = 1u << 5, /**< What it shows and hides is hidden. */
+    TB_ACCESSIBLE_READ_ONLY = 1u << 6  /**< Its text is read, not changed. */
+} tb_accessible_state;
+
+/** @brief A widget described: plain data, copied freely. */
+typedef struct tb_accessible
+{
+    tb_widget widget;
+    tb_gui_role role;
+    uint32_t states;                    /**< #tb_accessible_state. */
+    tb_canvas_rect rect;                /**< Where it is laid out, in units of the GUI. */
+    size_t depth;                       /**< How deep it is in the walk: 0 for the first. */
+    char name[TB_ACCESSIBLE_TEXT_SIZE]; /**< What it is called; empty for none. */
+    /** What it holds: a field's text, a slider's number, a combo box's
+     * choice. Empty for none, and for a field that shows marks in place of
+     * its text. */
+    char value[TB_ACCESSIBLE_TEXT_SIZE];
+    char description[TB_ACCESSIBLE_TEXT_SIZE]; /**< Its tooltip's text; empty for none. */
+} tb_accessible;
+
+/**
+ * @brief Describe a widget.
+ * @param[out] accessible Required; of no role and no text for a stale
+ * handle.
+ * @return false for a stale handle.
+ */
+TB_API bool tb_widget_accessible(tb_widget widget, tb_accessible *accessible);
+
+/** @brief Given each widget of a walk. @param accessible Valid during the
+ * call. @param user As given. */
+typedef void tb_accessible_visitor(const tb_accessible *accessible, void *user);
+
+/**
+ * @brief Describe every widget a GUI shows, each before the widgets in it,
+ * in the order they are drawn: what a window is, read out. With a modal
+ * widget shown, only it and what is in it are described, as only they take
+ * input. Tooltips are their widgets' descriptions, and are not visited.
+ * The focus is tb_gui_stats::focus.
+ * @param visitor Required. It must not make or destroy widgets.
+ * @return How many were described.
+ */
+TB_API size_t tb_gui_accessible_walk(tb_gui *gui, tb_accessible_visitor *visitor, void *user);
 
 /* ---------------------------------------------------------------------------
  * Styles.

@@ -375,6 +375,7 @@ static const char *tb_gui_paned_unsaved(tb_widget widget, const void *data)
 }
 
 static const tb_widget_class tb_gui_paned_kind = {.name = "panedwindow",
+                                                  .role = TB_GUI_ROLE_SPLITTER,
                                                   .data_size = sizeof(tb_gui_paned),
                                                   .properties = tb_gui_paned_properties,
                                                   .property_count =

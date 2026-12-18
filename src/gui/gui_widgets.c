@@ -298,6 +298,7 @@ static const tb_gui_property tb_gui_label_properties[] = {
 };
 
 static const tb_widget_class tb_gui_label_kind = {.name = "label",
+                                                  .role = TB_GUI_ROLE_LABEL,
                                                   .data_size = sizeof(tb_gui_label),
                                                   .properties = tb_gui_label_properties,
                                                   .property_count =
@@ -461,6 +462,7 @@ static const tb_gui_property tb_gui_button_properties[] = {
 };
 
 static const tb_widget_class tb_gui_button_kind = {.name = "button",
+                                                   .role = TB_GUI_ROLE_BUTTON,
                                                    .data_size = sizeof(tb_gui_button),
                                                    .properties = tb_gui_button_properties,
                                                    .property_count =

@@ -737,3 +737,12 @@ and `tb_gui_paint_curve()`, and through a view (`tb_gui_paint_set_view()`)
 that zooms and pans content drawn at its own coordinates, with
 `tb_gui_paint_view_bounds()` to cull by and `tb_paint_view_zoom_about()`
 for the wheel.
+
+Every widget of the retained GUI says what it is. A kind declares a role
+(`tb_gui_role`: a button, a text field, a list, a dialog), and
+`tb_widget_accessible()` describes a widget by its role, its name (its own
+text, the label before it, or one given with
+`tb_widget_set_accessible_name()`), its value, its tooltip and its states.
+`tb_gui_accessible_walk()` reads a window out as it is drawn. It is what a
+bridge to an operating system's accessibility API will be written over.
+See [accessibility](gui.md#accessibility).

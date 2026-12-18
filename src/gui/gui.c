@@ -299,6 +299,7 @@ static void tb_gui_release(tb_gui *gui, uint32_t index)
     tb_gui_style_release(gui, index);
     tb_gui_string_free(&node->name);
     tb_gui_string_free(&node->style);
+    tb_gui_string_free(&node->accessible_name);
     tb_free(node->bindings);
     tb_gui_axis_free(&node->axes[TB_GUI_COLUMNS]);
     tb_gui_axis_free(&node->axes[TB_GUI_ROWS]);

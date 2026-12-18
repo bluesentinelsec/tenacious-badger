@@ -934,6 +934,7 @@ Tests and agents may run on the author's real devices.
 | Console GUI | A GUI of cells in a terminal, as curses makes |
 | Inspector | A panel of rows, a label and an editor each, built from a table of an object's fields |
 | History | The actions a user did in a tool, to take back and to make again: its undo (`badger/history.h`) |
+| Role | What a widget is, whatever it looks like: a button, a text field, a list; what assistive technology and tests know it by |
 | Shift | The units a widget is drawn from where its grid places it, which the mouse follows and layout does not |
 | Ease | The curve by which an animation's time becomes its progress |
 | Transition | The seconds a style's colors take to follow a change of state; also one screen giving way to another |

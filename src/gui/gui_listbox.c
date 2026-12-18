@@ -862,6 +862,7 @@ static const tb_gui_property tb_gui_listbox_properties[] = {
 
 static const tb_widget_class tb_gui_listbox_kind = {
     .name = "listbox",
+    .role = TB_GUI_ROLE_LIST,
     .data_size = sizeof(tb_gui_listbox),
     .properties = tb_gui_listbox_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_listbox_properties),
