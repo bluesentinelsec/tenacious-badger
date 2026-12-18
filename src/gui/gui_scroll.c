@@ -453,6 +453,7 @@ static const tb_gui_property tb_gui_scrollframe_properties[] = {
 
 static const tb_widget_class tb_gui_scrollframe_kind = {
     .name = "scrollframe",
+    .role = TB_GUI_ROLE_SCROLL_AREA,
     .data_size = sizeof(tb_gui_scrollframe),
     .properties = tb_gui_scrollframe_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_scrollframe_properties),

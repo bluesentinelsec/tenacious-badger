@@ -195,6 +195,7 @@ static const char *tb_gui_image_unsaved(tb_widget widget, const void *data)
 }
 
 static const tb_widget_class tb_gui_image_kind = {.name = "image",
+                                                  .role = TB_GUI_ROLE_IMAGE,
                                                   .data_size = sizeof(tb_gui_image),
                                                   .properties = tb_gui_image_properties,
                                                   .property_count =

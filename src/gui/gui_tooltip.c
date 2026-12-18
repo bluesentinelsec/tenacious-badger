@@ -96,6 +96,7 @@ static const tb_gui_property tb_gui_tooltip_properties[] = {
 };
 
 static const tb_widget_class tb_gui_tooltip_kind = {.name = "tooltip",
+                                                    .role = TB_GUI_ROLE_TOOLTIP,
                                                     .data_size = sizeof(tb_gui_tooltip),
                                                     .properties = tb_gui_tooltip_properties,
                                                     .property_count =

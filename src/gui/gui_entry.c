@@ -229,6 +229,7 @@ static const tb_gui_property tb_gui_entry_properties[] = {
 
 static const tb_widget_class tb_gui_entry_kind = {
     .name = "entry",
+    .role = TB_GUI_ROLE_TEXT_FIELD,
     .data_size = sizeof(tb_gui_entry),
     .properties = tb_gui_entry_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_entry_properties),
@@ -401,6 +402,7 @@ static const tb_gui_property tb_gui_text_box_properties[] = {
 
 static const tb_widget_class tb_gui_text_box_kind = {
     .name = "text",
+    .role = TB_GUI_ROLE_TEXT_FIELD,
     .data_size = sizeof(tb_gui_entry),
     .properties = tb_gui_text_box_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_text_box_properties),

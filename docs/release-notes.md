@@ -762,3 +762,12 @@ The arrangement is a workspace, written as versioned JSON by
 `tb_dock_keep()` keeps it in a file of the user's configuration between
 runs. The Level Designer's panels are a dock's, with a Window menu. See
 [docks and workspaces](gui.md#docks-and-workspaces).
+
+Every widget of the retained GUI says what it is. A kind declares a role
+(`tb_gui_role`: a button, a text field, a list, a dialog), and
+`tb_widget_accessible()` describes a widget by its role, its name (its own
+text, the label before it, or one given with
+`tb_widget_set_accessible_name()`), its value, its tooltip and its states.
+`tb_gui_accessible_walk()` reads a window out as it is drawn. It is what a
+bridge to an operating system's accessibility API will be written over.
+See [accessibility](gui.md#accessibility).

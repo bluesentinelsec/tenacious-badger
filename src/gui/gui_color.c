@@ -649,6 +649,7 @@ static void tb_gui_colorpicker_typed(const tb_gui_event *event, void *user)
 
 static const tb_widget_class tb_gui_colorpicker_kind = {
     .name = "colorpicker",
+    .role = TB_GUI_ROLE_COLOR_WELL,
     .data_size = sizeof(tb_gui_colorpicker),
     .properties = tb_gui_color_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_color_properties),
@@ -835,6 +836,7 @@ static bool tb_gui_colorbutton_event(tb_widget widget, void *data, const tb_gui_
 
 static const tb_widget_class tb_gui_colorbutton_kind = {
     .name = "colorbutton",
+    .role = TB_GUI_ROLE_COLOR_WELL,
     .data_size = sizeof(tb_gui_colorbutton),
     .properties = tb_gui_color_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_color_properties),

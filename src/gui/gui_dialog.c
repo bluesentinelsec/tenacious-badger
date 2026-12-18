@@ -91,6 +91,7 @@ static const char *tb_gui_message_unsaved(tb_widget widget, const void *data)
 }
 
 static const tb_widget_class tb_gui_message_kind = {.name = "messagebox",
+                                                    .role = TB_GUI_ROLE_DIALOG,
                                                     .data_size = sizeof(tb_gui_message),
                                                     .mouse_filter = TB_GUI_MOUSE_PASS,
                                                     .style = &tb_gui_message_style,

@@ -115,6 +115,7 @@ static const char *tb_gui_canvas_unsaved(tb_widget widget, const void *data)
 }
 
 static const tb_widget_class tb_gui_canvas_kind = {.name = "canvas",
+                                                   .role = TB_GUI_ROLE_CANVAS,
                                                    .data_size = sizeof(tb_gui_canvas),
                                                    .properties = tb_gui_canvas_properties,
                                                    .property_count =

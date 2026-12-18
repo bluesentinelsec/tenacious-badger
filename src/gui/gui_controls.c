@@ -86,6 +86,7 @@ static const tb_gui_property tb_gui_separator_properties[] = {
 
 static const tb_widget_class tb_gui_separator_kind = {
     .name = "separator",
+    .role = TB_GUI_ROLE_SEPARATOR,
     .data_size = sizeof(tb_gui_separator),
     .properties = tb_gui_separator_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_separator_properties),
@@ -230,6 +231,7 @@ static const tb_gui_property tb_gui_labelframe_properties[] = {
 
 static const tb_widget_class tb_gui_labelframe_kind = {
     .name = "labelframe",
+    .role = TB_GUI_ROLE_GROUP,
     .data_size = sizeof(tb_gui_labelframe),
     .properties = tb_gui_labelframe_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_labelframe_properties),
@@ -645,6 +647,7 @@ static const tb_gui_property tb_gui_segmented_properties[] = {
 
 static const tb_widget_class tb_gui_segmented_kind = {
     .name = "segmented",
+    .role = TB_GUI_ROLE_TAB_LIST,
     .data_size = sizeof(tb_gui_segmented),
     .properties = tb_gui_segmented_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_segmented_properties),
@@ -803,6 +806,7 @@ static const tb_gui_property tb_gui_surface_properties[] = {
 };
 
 static const tb_widget_class tb_gui_surface_kind = {.name = "surface",
+                                                    .role = TB_GUI_ROLE_CANVAS,
                                                     .data_size = sizeof(tb_gui_surface),
                                                     .properties = tb_gui_surface_properties,
                                                     .property_count =
@@ -888,12 +892,18 @@ static tb_widget tb_gui_make_bar(tb_widget parent, const char *style)
 
 tb_widget tb_toolbar(tb_widget parent)
 {
-    return tb_gui_make_bar(parent, "Toolbar.Frame");
+    const tb_widget bar = tb_gui_make_bar(parent, "Toolbar.Frame");
+
+    (void)tb_widget_set_role(bar, TB_GUI_ROLE_TOOL_BAR);
+    return bar;
 }
 
 tb_widget tb_statusbar(tb_widget parent)
 {
-    return tb_gui_make_bar(parent, "Statusbar.Frame");
+    const tb_widget bar = tb_gui_make_bar(parent, "Statusbar.Frame");
+
+    (void)tb_widget_set_role(bar, TB_GUI_ROLE_STATUS_BAR);
+    return bar;
 }
 
 void tb_gui_register_controls(tb_gui *gui)
