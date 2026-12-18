@@ -11,7 +11,7 @@
 #include <string.h>
 
 /* The zoom the wheel comes to at each end, and what a notch multiplies by. */
-#define EDITOR_LEAST_ZOOM 0.08f
+#define EDITOR_LEAST_ZOOM 0.05f
 #define EDITOR_MOST_ZOOM 3.0f
 #define EDITOR_ZOOM_STEP 1.15f
 /* Below this zoom a node is its shape alone: its text could not be read. */

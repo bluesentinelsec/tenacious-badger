@@ -811,20 +811,23 @@ void graph_generate(graph *graph, size_t count, uint64_t seed)
 {
     enum
     {
-        CHAIN = 8 /* nodes in a row, the last of them a result */
+        CHAIN = 8, /* nodes in a row, the last of them a result */
+        ACROSS = 3 /* chains side by side, so that the graph is not a ribbon */
     };
     const float across = GRAPH_NODE_WIDTH + 72.0f;
     const float down = 190.0f;
     tb_rng rng = {0};
     uint32_t before = 0;
+    const float chain_wide = (float)CHAIN * across + 160.0f;
     size_t column = 0;
-    size_t row = 0;
+    size_t chain = 0;
 
     tb_rng_seed(&rng, seed);
     while (graph->count < count)
     {
         const size_t left = count - graph->count;
-        const tb_vec2 place = {(float)column * across, (float)row * down};
+        const tb_vec2 place = {(float)(chain % ACROSS) * chain_wide + (float)column * across,
+                               (float)(chain / ACROSS) * down};
         const bool last = column == CHAIN - 1 || left == 1;
         graph_kind kind = GRAPH_NUMBER;
 
@@ -837,15 +840,16 @@ void graph_generate(graph *graph, size_t count, uint64_t seed)
         graph_find(graph, id)->inputs[0] = column > 0 ? before : 0;
         if (graph_kind_inputs(kind) > 1)
         {
-            /* Its second input is a number of its own, below it. */
+            /* Its second input is a number of its own, below the node before
+             * it, so that the link to it runs forward. */
             const uint32_t number =
-                graph_add(graph, GRAPH_NUMBER, (tb_vec2){place.x - across * 0.5f, place.y + 84.0f});
+                graph_add(graph, GRAPH_NUMBER, (tb_vec2){place.x - across, place.y + 100.0f});
             graph_find(graph, number)->number = (float)tb_rng_below(&rng, 9) + 1.0f;
             graph_find(graph, id)->inputs[1] = number;
         }
         before = id;
         column = last ? 0 : column + 1;
-        row += last ? 1u : 0u;
+        chain += last ? 1u : 0u;
     }
     graph->stale = true;
 }

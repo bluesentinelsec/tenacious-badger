@@ -355,10 +355,15 @@ TB_TEST(demo_graph_model, a_generated_graph_is_whole_and_the_same_for_a_seed)
  * The window.
  * ------------------------------------------------------------------------- */
 
+/* The window the cases open: wide enough for the canvas beside the panel. */
+#define WINDOW_WIDTH 1400
+#define WINDOW_HEIGHT 800
+
 /* A graph of nodes the cases place themselves. */
 static void open_empty(gui_fixture *fixture, graph_editor *editor)
 {
     gui_fixture_open(fixture, 1.0f);
+    gui_resize(fixture, WINDOW_WIDTH, WINDOW_HEIGHT, 1.0f);
     graph_editor_open(editor, fixture->gui, 0);
     gui_update(fixture);
 }
@@ -388,13 +393,14 @@ TB_TEST(demo_graph_editor, a_thousand_nodes_are_painted_only_where_seen)
     graph_editor editor = {0};
 
     gui_fixture_open(&fixture, 1.0f);
+    gui_resize(&fixture, WINDOW_WIDTH, WINDOW_HEIGHT, 1.0f);
     graph_editor_open(&editor, fixture.gui, 1000);
     gui_update(&fixture);
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(editor.graph.count, ==, 1000);
     TB_TEST_EXPECT_UINT(editor.painted_nodes, >, 0);
-    TB_TEST_EXPECT_UINT(editor.painted_nodes, <, 40);
-    TB_TEST_EXPECT_UINT(editor.painted_links, <, 60);
+    TB_TEST_EXPECT_UINT(editor.painted_nodes, <, 80);
+    TB_TEST_EXPECT_UINT(editor.painted_links, <, 120);
     const size_t near_commands = stats_of(&fixture).commands;
     TB_TEST_EXPECT_UINT(near_commands, <, 1500);
     TB_TEST_EXPECT_UINT(stats_of(&fixture).widgets, <, 60);
@@ -550,7 +556,7 @@ TB_TEST(demo_graph_editor, a_band_selects_and_the_keys_edit_the_selection)
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&editor.graph, apart)->position.x, 380.0, 0.01);
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&editor.graph, apart)->position.y, 250.0, 0.01);
     /* A press on nothing selects nothing. */
-    drag(&fixture, &editor, (tb_vec2){-200.0f, 500.0f}, (tb_vec2){-190.0f, 510.0f});
+    drag(&fixture, &editor, (tb_vec2){20.0f, 520.0f}, (tb_vec2){30.0f, 530.0f});
     TB_TEST_EXPECT_UINT(graph_selected_count(&editor.graph), ==, 0);
     graph_editor_close(&editor);
     gui_fixture_close(&fixture);
@@ -579,7 +585,7 @@ TB_TEST(demo_graph_editor, the_view_is_zoomed_about_the_mouse_and_panned)
     gui_wheel(&fixture, 60.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(editor.view.zoom, 3.0, 1e-4);
     gui_wheel(&fixture, -200.0f);
-    TB_TEST_EXPECT_FLOAT_NEAR(editor.view.zoom, 0.08, 1e-4);
+    TB_TEST_EXPECT_FLOAT_NEAR(editor.view.zoom, 0.05, 1e-4);
 
     const tb_vec2 origin = editor.view.origin;
     const float zoom = editor.view.zoom;
