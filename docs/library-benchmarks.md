@@ -77,7 +77,7 @@ Whatever it scores, the library fails outright while any of these is true:
 | Error transparency | Partial: 48 result types with names, by one convention. `gui.h` has 195 functions that return `bool` for more than one reason, and `tb_app_run()` gives an exit code with its reason on standard error alone |
 | Consistent conventions | Partial: descriptions are `_desc`, `_options`, `_config` and `_spec`; lifecycles are `create`/`destroy` and `open`/`close`; a failure's detail comes four ways |
 | Thread safety | Met for the statement: every public function has one, checked in the suite. Not judged for truth |
-| Runtime extensibility | Met for profiles, widget kinds, looks, data types and formats, behaviors and commands: each is lent to a module, and removable (M). There is no registry of importers or decoders (#671) |
+| Runtime extensibility | Met for profiles, widget kinds, looks, data types and formats, behaviors, commands and audio decoders: each is added at run time (M). There is no registry of image decoders or importers (#671) |
 | Hot reload | Partial (N) |
 | ABI honesty | Met before 1.0.0: a consumer and a module compare one ABI version and are refused with a reason; a running program asks the library its version; every exported function is listed (L) |
 | Documentation | Partial (P, Q) |
@@ -148,7 +148,8 @@ no change to the core, linked statically and loaded dynamically.
 | An application profile | `module_registry.*`, `consumers.static_module`, `module_shared.*` | Met |
 | A GUI widget kind, a look | `module_kit.*`, `module_kit_shared.*`, `gui_registry.*`: added, used, and taken back, refused while a widget of the kind exists or the GUI is drawn by the look | Met |
 | A component type | `module_kit.*`: the type found, a scene that carries it loaded, its behavior run on the stack; `module_removal.*` | Met |
-| A serializer | A format of the data model and its migration: `module_kit.*`, `module_removal.a_format_is_removed_with_its_migrations`. A media format cannot be added: nothing registers a decoder (#671) | Partial |
+| A serializer | A format of the data model and its migration: `module_kit.*`, `module_removal.a_format_is_removed_with_its_migrations`. An image format cannot be added: nothing registers its decoder (#671) | Partial |
+| An audio decoder | `tb_audio_add_decoder()`: `audio.a_decoder_of_the_callers_own_is_registered_and_used`; not yet lent to a module through its host | Met |
 | A command | `module_kit.*`, run through `tb_command_main()` with its streams given; `examples.module.runs_the_modules_command` | Met |
 | A module built against an installed SDK | `examples/module`, static and dynamic, built alone by `tools/build_examples.py` on every platform | Met |
 
@@ -172,7 +173,7 @@ no change to the core, linked statically and loaded dynamically.
 | Every public function has a comment with its purpose | All 2,453 do; no check keeps it so | Partial |
 | Every parameter and result is documented | 542 functions with parameters name none, and 628 that return a value do not say what; more than half are `gui.h`'s | Not met |
 | Every public function states ownership, lifetime, errors and preconditions where it has them | About four in ten of those that return a pointer or a handle say who releases it | Not met |
-| A function of one layer names its counterpart | | Partial: `app.h`, `gui.h`, `canvas.h`, `sprite.h`, `input.h`, `camera2d.h`, `collision2d.h` and `fade.h` do |
+| A function of one layer names its counterpart | | Partial: `app.h`, `gui.h`, `canvas.h`, `sprite.h`, `input.h`, `camera2d.h`, `collision2d.h`, `fade.h`, `audio.h`, `mixer.h`, `save.h` and `data.h` do |
 
 ## Productivity
 
@@ -186,11 +187,11 @@ code is preferred to a clever one-liner.
 | --- | --- | --- | --- |
 | Open a window | 1 to 3 | 1: `tb_app_run()` | Met |
 | Load and display an image | 3 to 5 | 3: `tb_image_load()`, `tb_canvas_draw_image()`, `tb_image_destroy()` (`image_load.an_image_from_a_file_is_load_draw_destroy`) | Met |
-| Play an audio file | 1 to 3 | 8, all primitives: the runner has no sound (#614) | Not met |
+| Play an audio file | 1 to 3 | 3: `tb_audio_open()`, `tb_audio_play()`, `tb_audio_close()` (`audio.plays_a_file_in_one_call_and_decodes_it_once`); the runner does not open it yet (#614) | Met |
 | A mapped action from a key and a pad | 1 to 3 | 2: `tb_input_map_action()`, `tb_input_pressed()`; 3 with the call that gives the input (`input_quick.an_action_is_mapped_in_one_call_and_read_in_another`) | Met |
 | A ticking application | One description | One, for a window; a program with a terminal or with no front has no tick | Partial |
 | A GUI button | One declaration | One | Met |
-| Save and load application state | 1 to 3 | Preferences through settings: 2. A structure: node by node | Partial |
+| Save and load application state | 1 to 3 | Preferences through settings: 2. A structure: 3: `tb_data_struct_defaults()`, `tb_data_struct_load_file()`, `tb_data_struct_save_file()` (`data_struct.a_structure_is_saved_to_a_file_and_loaded_in_one_call_each`) | Met |
 | Switch the rendering backend | One setting | One at start; while running, only the options menu switches | Partial |
 | Start background work | One call | `tb_jobs_run()`; the runner hands out no scheduler | Met |
 | Run a headless service | One description | One; a request to stop is a primitive (`shutdown.h`) that the runner does not yet follow | Partial |
@@ -261,11 +262,11 @@ Each profile has a reference application, an example under `examples/`.
 | Sprites | Met: `tb_image_load()`, `tb_image_load_sheet()` (`image_load.*`) |
 | Sprite animation | Met: `tb_sprite_player`, `tb_canvas_draw_sprite_frame()` (`sprite_player.*`, `canvas_frame.*`) |
 | Cameras | Met: `tb_camera2d`, which follows, clamps, snaps and shakes (`camera2d*`); a turned camera's view does not turn (#699) |
-| Audio | Partial: buses and clips; no music stream, WAV alone |
+| Audio | Partial: buses, clips, and a music stream with crossfades and counted underruns (`audio.music_*`, `audio_mixer_stream.*`); WAV alone (#703) |
 | Scene transitions | Partial: a frame's fade and transition are the library's (`fade*`); a consumer without the host has no scene stack that uses them |
 | Collision queries | Met in 2D: overlap, contact, rays and sweeps of boxes, circles, capsules and polygons, a grid of tiles, a broad phase, and move and slide (`collision2d*`); slopes are left out (#700) |
 | Deterministic replay | Met: a recording in a file, checked against the input it was made for (`input_recording.*`, `kit_2d.a_platformer_plays_and_replays_from_a_saved_recording_to_the_same_place`); the game loop does not check it itself (#701) |
-| Saved games | Not met |
+| Saved games | Partial: slots with backups, documents that migrate, autosaves and continue are the library's (`save_store.*`, `save_games.*`); the reference application does not use them yet |
 | The reference application | Not met |
 
 ### J. 3D game: a third-person prototype
@@ -300,8 +301,8 @@ rules and no infrastructure.
 | A pad that goes: the game pauses and waits | Partial: no prompt is drawn |
 | An options menu | Partial: its logic is the library's, its screen the host's |
 | Pause and resume | Partial: the loop pauses; the menu is the host's |
-| Audio settings applied | Partial: one call, which only the host makes |
-| A main menu, saved games, a frame's transitions | Not met |
+| Audio settings applied | Partial: a field of `tb_audio_options`, applied each `tb_audio_update()` (`audio.follows_the_settings_volumes_each_update_until_told_not_to`); the runner does not open the facade (#614) |
+| A main menu, saved games, a frame's transitions | Not met: saved games exist (`badger/save.h`) and a frame's fade is the library's (`badger/fade.h`); there is no main menu, and nothing joins them for a game |
 
 ## Composability
 

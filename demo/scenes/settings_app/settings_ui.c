@@ -53,20 +53,18 @@ static void settings_use(settings_app *app)
  * The page, as the inspector's source: an edit is checked, then written.
  * ------------------------------------------------------------------------- */
 
-static bool settings_field_get(void *object, const tb_inspector_field *field,
-                               tb_inspector_value *value)
+static bool settings_field_get(void *object, const tb_data_member *field, tb_data_value *value)
 {
     settings_app *const app = object;
-    const tb_inspector_source source = tb_inspector_struct_source(field, 1, &app->edited);
 
-    return source.get(source.object, field, value);
+    return tb_data_member_get(field, &app->edited, 0, value);
 }
 
-static bool settings_field_set(void *object, const tb_inspector_field *field,
-                               const tb_inspector_value *value)
+static bool settings_field_set(void *object, const tb_data_member *field,
+                               const tb_data_value *value)
 {
     settings_app *const app = object;
-    const tb_inspector_source source = tb_inspector_struct_source(field, 1, &app->edited);
+    tb_data_value kept = *value;
     const char *reason = "";
 
     if (!prefs_check(field, value, &reason))
@@ -74,7 +72,9 @@ static bool settings_field_set(void *object, const tb_inspector_field *field,
         settings_say(app, reason);
         return false;
     }
-    if (!source.set(source.object, field, value))
+    /* A number is kept within its range, as its editor shows it. */
+    tb_data_member_keep(field, &kept);
+    if (!tb_data_member_set(field, &app->edited, 0, &kept))
     {
         return false;
     }
@@ -85,7 +85,7 @@ static bool settings_field_set(void *object, const tb_inspector_field *field,
 void settings_app_show_page(settings_app *app, prefs_category page)
 {
     size_t count = 0;
-    const tb_inspector_field *const fields = prefs_fields(page, &count);
+    const tb_data_member *const fields = prefs_fields(page, &count);
 
     app->page = page;
     app->page_source = (tb_inspector_source){.fields = fields,
@@ -108,52 +108,37 @@ void settings_app_show_page(settings_app *app, prefs_category page)
 
 static bool settings_save(const settings_app *app)
 {
-    tb_stream file = {0};
-
-    if (app->path[0] == '\0')
-    {
-        return true;
-    }
-    if (tb_stream_open_file((tb_path_view){app->path, tb_str_length(app->path)},
-                            TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE, NULL,
-                            &file) != TB_FS_OK)
-    {
-        return false;
-    }
-    const bool written = prefs_write(&app->applied, &file);
-    return tb_stream_close(&file) == TB_STREAM_OK && written;
+    return app->path[0] == '\0' || prefs_save(&app->applied, app->path, NULL) == TB_DATA_OK;
 }
 
 /* Read the file at first: one that is not there is no fault; one at fault
- * is said, and the defaults stand. */
+ * is said, with the member and the line, and the defaults stand. */
 static void settings_load(settings_app *app)
 {
-    tb_stream file = {0};
-    uint64_t size = 0;
-    size_t line = 0;
-    const char *reason = "";
-    char text[160] = {0};
+    tb_data_struct_error error = {0};
+    char text[TB_DATA_STRUCT_MESSAGE_CAPACITY + 64] = {0};
 
-    if (app->path[0] == '\0' ||
-        tb_stream_open_file((tb_path_view){app->path, tb_str_length(app->path)}, TB_FILE_READ, NULL,
-                            &file) != TB_FS_OK)
+    if (app->path[0] == '\0')
     {
         return;
     }
-    if (tb_stream_size(&file, &size) == TB_STREAM_OK && size < 65536)
+    const tb_data_result result = prefs_load(&app->applied, app->path, &error);
+    if (result == TB_DATA_OK || result == TB_DATA_NOT_FOUND)
     {
-        char *const bytes = tb_malloc((size_t)size + 1);
-
-        if (tb_stream_read_exact(&file, bytes, (size_t)size) == TB_STREAM_OK &&
-            !prefs_read(&app->applied, tb_text_make(bytes, (size_t)size), &line, &reason))
-        {
-            (void)tb_fmt_buffer(text, sizeof(text), "The preferences file, line %zu: %s", line,
-                                reason);
-            settings_say(app, text);
-        }
-        tb_free(bytes);
+        return;
     }
-    (void)tb_stream_close(&file);
+    if (error.line != 0)
+    {
+        (void)tb_fmt_buffer(text, sizeof(text), "The preferences file, line %zu: %s%s%s.",
+                            error.line, error.member, error.member[0] != '\0' ? ": " : "",
+                            error.reason);
+    }
+    else
+    {
+        (void)tb_fmt_buffer(text, sizeof(text), "The preferences file: %s%s%s.", error.member,
+                            error.member[0] != '\0' ? ": " : "", error.reason);
+    }
+    settings_say(app, text);
 }
 
 /* ---------------------------------------------------------------------------

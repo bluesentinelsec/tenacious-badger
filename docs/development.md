@@ -70,6 +70,8 @@ The foundation layer so far, one public header per module under
 | `font_catalog.h` | [Embedded fonts](fonts.md#embedded-fonts): the fonts the engine carries, a catalog that finds fonts by family, weight, and slant, and the default roles |
 | `font_raster.h` | [Drawing glyphs](fonts.md#drawing-glyphs): glyphs rasterized into coverage, smooth or aliased, measures in pixels, and an atlas that packs them into one image |
 | `sound.h` | [Sounds](media.md#sounds): PCM samples in memory, made, read, converted, resampled, faded, cut and joined, with their loops |
+| `audio.h` | [Audio](audio.md#sound-in-three-calls): sound's productivity layer: a device and a mixer opened in one call, files played by path, music streamed, volumes from the settings, and a registry of decoders |
+| `save.h` | [Saved games](saves.md): a save store of slots with backups and checksums, and a game's saves as documents that migrate, with autosaves and continue |
 | `wav.h` | [WAV files](media.md#wav-files): PCM, float, G.711 and IMA ADPCM read whole or a block at a time, and written |
 | `stream.h` | [Streams](streams.md): one interface for reading and writing bytes, over memory, files, and ranges of other streams |
 | `window.h` | [Windows and displays](windows.md): windowed, borderless and fullscreen windows, displays and their scale, and window events |

@@ -1112,6 +1112,15 @@ Tests and agents may run on the author's real devices.
 | Move and slide | The kinematic step that moves a box as far as it goes and slides the rest of its motion along what it met |
 | Fingerprint | Of an input: a number that stands for what its keys mean, by which a recording is matched to an input |
 | Cover | Of a fade: how far its color covers what is under it, from 0 to 1 |
+| Audio facade | The productivity layer of sound (`badger/audio.h`): a device, a mixer, a cache of sounds and the music, opened in one call |
+| Stream (of the mixer) | A ring of frames one thread feeds while one voice plays it, at a sample rate of its own |
+| Underrun | A voice finding its stream empty before its feeder said it ended: a gap that is heard, and counted |
+| Silent | Of an audio facade: with no device, its sounds playing and ending as time passes, and nothing heard |
+| Decoder | A table of functions by which the audio facade reads one sound format, whole or a part at a time |
+| Save store | A place of named slots, each a file of the caller's bytes behind a header, written in one step with a backup |
+| Slot | A named place for one save in a save store, with its backup |
+| Autosave rotation | The few slots an autosave goes round, always writing over the oldest |
+| Member | A member of a C structure as a row of a table: its name, kind, offset, size, count, range, default and documentation |
 
 ## Open Questions
 

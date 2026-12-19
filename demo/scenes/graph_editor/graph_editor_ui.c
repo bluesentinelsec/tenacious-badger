@@ -93,16 +93,16 @@ enum
     EDITOR_FIELD_VALUE
 };
 
-static const tb_inspector_field editor_fields[] = {
-    {.name = "title", .label = "Title", .type = TB_INSPECTOR_TEXT, .offset = EDITOR_FIELD_TITLE},
+static const tb_data_member editor_fields[] = {
+    {.name = "title", .label = "Title", .kind = TB_DATA_KIND_STRING, .offset = EDITOR_FIELD_TITLE},
     {.name = "kind",
      .label = "Kind",
-     .type = TB_INSPECTOR_TEXT,
+     .kind = TB_DATA_KIND_STRING,
      .read_only = true,
      .offset = EDITOR_FIELD_KIND},
     {.name = "number",
      .label = "Number",
-     .type = TB_INSPECTOR_FLOAT,
+     .kind = TB_DATA_KIND_FLOAT,
      .minimum = -1000000.0,
      .maximum = 1000000.0,
      .step = 1.0,
@@ -110,14 +110,13 @@ static const tb_inspector_field editor_fields[] = {
      .offset = EDITOR_FIELD_NUMBER},
     {.name = "value",
      .label = "Value",
-     .type = TB_INSPECTOR_TEXT,
+     .kind = TB_DATA_KIND_STRING,
      .read_only = true,
      .doc = "What the node comes to, from its inputs.",
      .offset = EDITOR_FIELD_VALUE},
 };
 
-static bool editor_field_get(void *object, const tb_inspector_field *field,
-                             tb_inspector_value *value)
+static bool editor_field_get(void *object, const tb_data_member *field, tb_data_value *value)
 {
     graph_editor *const editor = object;
     const graph_node *const node = graph_find(&editor->graph, editor->shown);
@@ -154,8 +153,7 @@ static bool editor_field_get(void *object, const tb_inspector_field *field,
     }
 }
 
-static bool editor_field_set(void *object, const tb_inspector_field *field,
-                             const tb_inspector_value *value)
+static bool editor_field_set(void *object, const tb_data_member *field, const tb_data_value *value)
 {
     graph_editor *const editor = object;
     graph_node *const node = graph_find(&editor->graph, editor->shown);

@@ -28,7 +28,7 @@ static void settings_find_path(char *path, size_t capacity)
 {
     char base[400] = {0};
     size_t required = 0;
-    static const char name[] = "badger-settings-demo.conf";
+    static const char name[] = "badger-settings-demo.json";
 
     path[0] = '\0';
     if (tb_fs_get_location(TB_FS_USER_CONFIG, base, sizeof(base), &required) != TB_FS_OK)

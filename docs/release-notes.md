@@ -929,3 +929,25 @@ adds a frame's fade and a transition. `tb_input_map_action()`,
 calls, and `tb_input_recording_save()`, `_load()` and `_check()` keep a
 recording in a file. An image widget takes a `path`. See
 [the 2D kit](game-2d.md).
+
+Sound, saved games and structures. `badger/audio.h` is new:
+`tb_audio_open()` opens the audio system, the default device and a mixer
+wired to it, and runs silent where there is no device; `tb_audio_play()`
+plays a sound file by its path, decoded once into a bounded cache;
+`tb_audio_play_music()` streams a track from its file, looping and
+crossfading; volumes follow the settings, and a pause holds a game's
+sounds. The mixer gains streams (`tb_mixer_stream_create()` and its kin),
+`tb_mixer_pause()`, `tb_mixer_set_pan()`, `tb_mixer_set_pitch()` and
+`tb_mixer_set_bus_paused()`. `badger/save.h` is new: a save store of named
+slots written in one step with a backup and a checksum, and `tb_save_games`
+over it, where a save is a document that migrates on load, with autosaves,
+"continue" and writes on a worker. `badger/data.h` gains `tb_data_member`,
+one table of a C structure's members, with `tb_data_struct_save_file()`,
+`tb_data_struct_load_file()`, `tb_data_struct_defaults()`,
+`tb_data_struct_equal()` and `tb_data_add_members()`. **Breaking:** the
+inspector's `tb_inspector_field`, `tb_inspector_type` and
+`tb_inspector_value` are removed; write `tb_data_member`, `tb_data_kind`
+(`TB_INSPECTOR_TEXT` is `TB_DATA_KIND_STRING`, and `.type` is `.kind`) and
+`tb_data_value` (a color is its `vector`), and `TB_DATA_MEMBER(type,
+member)` for a row's offset and size. See [audio](audio.md),
+[saves](saves.md) and [the data model](data-model.md#c-structures).

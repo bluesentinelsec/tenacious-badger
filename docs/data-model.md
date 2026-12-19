@@ -306,6 +306,161 @@ deep with their components' values; deeper is `TB_DATA_TOO_LARGE`. The
 check recurses as deep as the nesting, which the limit bounds; copies,
 conversions and paths do not recurse.
 
+## C structures
+
+A program's own state is usually a C structure. One table says what each of
+its members is, and everything that needs the structure's shape reads that
+table: files, the type registry, and the GUI's inspector. A structure is
+described once.
+
+```c
+typedef struct player
+{
+    char name[32];
+    int32_t level;
+    float health;
+    float at[3];
+    int32_t keys[4];
+} player;
+
+static const tb_data_member player_members[] = {
+    {.name = "name", .kind = TB_DATA_KIND_STRING, .default_json = "\"Nameless\"",
+     TB_DATA_MEMBER(player, name)},
+    {.name = "level", .kind = TB_DATA_KIND_INT, .minimum = 1, .maximum = 99,
+     .default_json = "1", TB_DATA_MEMBER(player, level)},
+    {.name = "health", .kind = TB_DATA_KIND_FLOAT, .minimum = 0, .maximum = 1,
+     .default_json = "1", TB_DATA_MEMBER(player, health)},
+    {.name = "at", .kind = TB_DATA_KIND_VEC3, TB_DATA_MEMBER(player, at)},
+    {.name = "keys", .kind = TB_DATA_KIND_INT, TB_DATA_MEMBER_ARRAY(player, keys)},
+};
+```
+
+A row of the table, `tb_data_member`, holds:
+
+| Field | What it says |
+| --- | --- |
+| `name` | What files call the member, and its label when it has none |
+| `kind` | What it holds: a `tb_data_kind` |
+| `offset`, `size` | Where it is and how large an element is: `TB_DATA_MEMBER(type, member)` |
+| `count` | Elements, for an array: `TB_DATA_MEMBER_ARRAY(type, member)` |
+| `minimum`, `maximum` | Its range; with both 0, any number. One bound alone is written with `HUGE_VAL` for the other |
+| `default_json` | Its default, as JSON text; NULL for its kind's own |
+| `choices`, `choice_count` | An enumeration's names |
+| `doc` | A sentence for people: a tooltip, a schema's description |
+| `members`, `member_count`, `type` | For a structure inside it: its own table, and its registered type's name |
+| `label`, `group`, `step`, `read_only`, `user` | What an inspector shows of it |
+
+| Kind | In the structure | In JSON |
+| --- | --- | --- |
+| `BOOL` | `bool` | `true` or `false` |
+| `INT` | a signed integer of 1, 2, 4 or 8 bytes | a whole number |
+| `FLOAT` | `float`, or `double` when its size is 8 | a number, a `float` in its fewest digits |
+| `STRING`, `RESOURCE`, `SCENE`, `ACTOR` | `char[size]`, ended by a NUL | a string |
+| `ENUM` | an `int32_t` index of its choices | the choice's name |
+| `VEC2`, `VEC3`, `VEC4`, `COLOR` | 2, 3, 4 and 4 `float`s | an array of numbers |
+| `STRUCT` | a structure, by its own table | an object |
+| any, with a `count` | an array of that many | an array of at most that many |
+
+Lists, maps and components have no place in a C structure and are refused.
+
+### From primitives to the productivity layer
+
+The task: keep a program's state in a file. Set its defaults, load the file
+if there is one, and save it.
+
+On the productivity layer, 3 calls:
+
+```c
+player hero = {0};
+tb_data_struct_error error = {0};
+tb_data_struct_defaults(player_members, 5, &hero, NULL);                    /* 1 */
+if (tb_data_struct_load_file(path, player_members, 5, &hero, &error) != TB_DATA_OK &&
+    error.result != TB_DATA_NOT_FOUND)                                      /* 2 */
+{
+    report(error.message); /* "player.json:3:12: level: above its maximum" */
+}
+...
+tb_data_struct_save_file(path, player_members, 5, &hero, &error);           /* 3 */
+```
+
+On the primitives, the same file takes a call for each member and each step
+of the file: 6 to save a structure of one member, and 2 more for each
+member after it; loading is as many again.
+
+```c
+/* Saving: 6 calls and 2 for each member. */
+tb_stream text = {0};
+tb_stream_open_buffer(NULL, &text);                                         /* 1 */
+tb_json_writer *writer = tb_json_writer_create(&text, TB_JSON_INDENTED, NULL); /* 2 */
+tb_json_write_begin_object(writer);                                         /* 3 */
+tb_json_write_key(writer, "level", 5);                                      /* +1 a member */
+tb_json_write_int64(writer, hero.level);                                    /* +1 a member */
+/* ... the same for every member, an array and a nested object by hand ... */
+tb_json_write_end_object(writer);                                           /* 4 */
+tb_json_writer_finish(writer);                                              /* 5 */
+tb_fs_replace_file(path_view, bytes, length);                               /* 6 */
+/* Loading: tb_fs_read_file(), tb_json_parse(), then for each member
+ * tb_json_find(), tb_json_as_int64(), a check of its range, and the
+ * assignment; and the line and column of a fault from tb_json_offset_of(). */
+```
+
+| | Primitives | Productivity |
+| --- | --- | --- |
+| Save a structure of 5 members | 16 | 1 |
+| Load it, checked | about 25 | 1 |
+| Its defaults | an assignment a member | 1 |
+| Compare two | a comparison a member | 1 |
+| A fault names the member and the line | by hand | always |
+
+**The primitives stay in reach.** `tb_data_member_get()` and
+`tb_data_member_set()` read and write one element as a `tb_data_value`, as
+it is given; `tb_data_member_check()` says whether a value is within a
+member's range, with a reason; `tb_data_member_keep()` brings a number
+within it. `tb_data_struct_write_json()` and `tb_data_struct_read_json()`
+write and read the structure as one value of a larger JSON document, so a
+program that keeps its own file format puts a structure inside it.
+
+**What a load does.** Each key is a member's name; a key no member has is
+an error. A member the file does not name keeps what the structure holds,
+which is why a program sets its defaults first. Every value is checked
+against its member's kind, its range and its choices, and the structure is
+changed only when the whole file is accepted. A fault is a
+`tb_data_struct_error`: the member as a path (`pack[1].count`), a reason
+(`above its maximum`), the line and the column, and a message of all of it.
+The text may hold comments and trailing commas.
+
+**What a save does.** The file is written in memory, then put in place in
+one step by `tb_fs_replace_file()`: a reader finds the old file or the new
+one, whole. A structure that cannot be written (a number that is not
+finite, a choice its member has not, text that is not UTF-8) writes nothing
+and names the member.
+
+### A structure as a registered type
+
+Such a file has no version. When a file must outlive the code that wrote
+it, the table registers as a type, and the file becomes a document of a
+format with migrations:
+
+```c
+tb_data_type *type = NULL;
+tb_data_define_type(registry, &(tb_data_type_info){.name = "player"}, &type);
+tb_data_add_members(type, player_members, 5);          /* a field for each member */
+tb_data_define_format(registry, &(tb_data_format_info){
+    .name = "meadow-save", .version = 2, .root_type = "player"});
+tb_data_add_migration(registry, "meadow-save", 1, rename_rank_to_level, NULL);
+
+tb_data_struct_to_node(player_members, 5, &hero, tb_data_root(document), NULL);   /* to save */
+tb_data_struct_from_node(player_members, 5, &hero, tb_data_root(document), NULL); /* once loaded */
+```
+
+`tb_data_add_members()` adds the same names, kinds, ranges, choices,
+defaults and documentation; an array becomes a list, and a structure a
+field of its member's `type`. A document filled by
+`tb_data_struct_to_node()` is saved by `tb_data_save()`, and one that
+`tb_data_load()` read, migrated and checked fills the structure with
+`tb_data_struct_from_node()`, which passes by fields the table does not
+name. That is how a [saved game](saves.md) is a C structure.
+
 ## Schemas and `badger-data`
 
 `tb_data_write_schema()` writes a format as [JSON Schema

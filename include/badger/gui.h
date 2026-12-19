@@ -102,6 +102,7 @@
 
 #include "badger/api.h"
 #include "badger/canvas.h"
+#include "badger/data.h"
 #include "badger/font_catalog.h"
 #include "badger/math.h"
 #include "badger/renderer.h"
@@ -4687,82 +4688,44 @@ TB_API const tb_widget_class *tb_colorpicker_class(void);
 /** @brief The kind of color buttons. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_colorbutton_class(void);
 
-/** @brief What a field of an inspector holds. */
-typedef enum tb_inspector_type
-{
-    TB_INSPECTOR_BOOL,  /**< On or off: a check button. */
-    TB_INSPECTOR_INT,   /**< A whole number: a spin box. */
-    TB_INSPECTOR_FLOAT, /**< A number: a spin box. */
-    TB_INSPECTOR_TEXT,  /**< Text of one line: an entry. */
-    TB_INSPECTOR_ENUM,  /**< One of its choices: a combo box. */
-    TB_INSPECTOR_VEC2,  /**< Two numbers: a vector field. */
-    TB_INSPECTOR_VEC3,  /**< Three numbers. */
-    TB_INSPECTOR_VEC4,  /**< Four numbers. */
-    TB_INSPECTOR_COLOR, /**< A color: a color button. */
-    TB_INSPECTOR_TYPE_COUNT
-} tb_inspector_type;
+/* An inspector's table is the data model's: a #tb_data_member for each
+ * row, with its name, label, kind, group, range, step, choices and
+ * documentation, and where it is in a C structure (badger/data.h). The
+ * same table saves the structure to a file and registers it as a type, so
+ * a structure is described once. An inspector shows:
+ *
+ * | Kind | Editor |
+ * | --- | --- |
+ * | #TB_DATA_KIND_BOOL | a check button |
+ * | #TB_DATA_KIND_INT, #TB_DATA_KIND_FLOAT | a spin box |
+ * | #TB_DATA_KIND_STRING and the references | an entry |
+ * | #TB_DATA_KIND_ENUM | a combo box |
+ * | #TB_DATA_KIND_VEC2, `_VEC3`, `_VEC4` | a vector field |
+ * | #TB_DATA_KIND_COLOR | a color button |
+ *
+ * A member of another kind, and one that is an array, is shown as a label
+ * and not edited. A value is a #tb_data_value, a color in its `vector`. */
 
-/** @brief The bytes of text an inspector's value holds, its terminator
- * included. */
-#define TB_INSPECTOR_TEXT_SIZE 256
-
-/** @brief A field's value, of its type: plain data, copied freely. */
-typedef struct tb_inspector_value
-{
-    tb_inspector_type type;
-    bool boolean;                      /**< #TB_INSPECTOR_BOOL. */
-    int64_t integer;                   /**< #TB_INSPECTOR_INT. */
-    double number;                     /**< #TB_INSPECTOR_FLOAT. */
-    int32_t choice;                    /**< #TB_INSPECTOR_ENUM: an index of its choices. */
-    float vector[TB_VECTOR_MOST];      /**< The vectors', as many as the type has. */
-    tb_vec4 color;                     /**< #TB_INSPECTOR_COLOR. */
-    char text[TB_INSPECTOR_TEXT_SIZE]; /**< #TB_INSPECTOR_TEXT; terminated. */
-} tb_inspector_value;
-
-/** @brief A field: what an inspector shows a row for. */
-typedef struct tb_inspector_field
-{
-    const char *name;  /**< What a history calls its edits, and its label when it has none. */
-    const char *label; /**< Shown before its editor; NULL is its name. */
-    tb_inspector_type type;
-    /** The heading it is under: fields of one group, one after another,
-     * share an expander. NULL for none. */
-    const char *group;
-    double minimum;             /**< The least a number is; with `maximum` both 0, any. */
-    double maximum;             /**< The most a number is. */
-    double step;                /**< What an arrow steps a number by; 0 is 1, or 0.1 of a float. */
-    const char *const *choices; /**< An enumeration's names. */
-    size_t choice_count;        /**< How many. */
-    bool read_only;             /**< Shown, and not edited. */
-    const char *doc;            /**< A sentence shown as its tooltip; NULL for none. */
-    /** For tb_inspector_struct_source(): where the value is in the object,
-     * and for text, the bytes of its buffer. */
-    size_t offset;
-    size_t size;
-    void *user; /**< The source's own. */
-} tb_inspector_field;
-
-/** @brief Read a field of an object. @param[out] value Required; its type
+/** @brief Read a field of an object. @param[out] value Required; its kind
  * is the field's. @return false when it cannot be read: the row is
  * disabled. */
-typedef bool tb_inspector_get(void *object, const tb_inspector_field *field,
-                              tb_inspector_value *value);
+typedef bool tb_inspector_get(void *object, const tb_data_member *field, tb_data_value *value);
 
 /** @brief Write a field of an object. @return false to refuse the value:
  * the row shows what the object has. */
-typedef bool tb_inspector_set(void *object, const tb_inspector_field *field,
-                              const tb_inspector_value *value);
+typedef bool tb_inspector_set(void *object, const tb_data_member *field,
+                              const tb_data_value *value);
 
 /** @brief What an inspector shows: an object, through a table of its
  * fields and two functions. The table, its strings and the object outlive
  * their showing, and any history that holds their edits. */
 typedef struct tb_inspector_source
 {
-    const tb_inspector_field *fields;
-    size_t count;
-    tb_inspector_get *get; /**< Required. */
-    tb_inspector_set *set; /**< Required unless every field is read only. */
-    void *object;          /**< Given to both. */
+    const tb_data_member *fields; /**< A row for each: the data model's table. */
+    size_t count;                 /**< Rows of `fields`. */
+    tb_inspector_get *get;        /**< Required. */
+    tb_inspector_set *set;        /**< Required unless every field is read only. */
+    void *object;                 /**< Given to both. */
 } tb_inspector_source;
 
 /** @brief An inspector's options. Zero is no history and labels 120 units
@@ -4823,14 +4786,18 @@ TB_API size_t tb_inspector_row_count(tb_widget inspector);
 TB_API tb_widget tb_inspector_editor(tb_widget inspector, size_t row);
 
 /**
- * @brief A source that reads and writes a C structure by its fields'
- * offsets: a `bool`, an `int32_t`, a `float`, a buffer of `size` chars, an
- * `int32_t` choice, 2 to 4 `float`s, and a #tb_vec4, for the types in
- * order. Numbers are kept within a field's `minimum` and `maximum`.
+ * @brief A source that reads and writes a C structure by its table of
+ * members: tb_data_member_get() and tb_data_member_set() behind an
+ * inspector's two functions, with numbers kept within a member's
+ * `minimum` and `maximum` (tb_data_member_keep()). The table that shows
+ * the structure is the one that saves it (tb_data_struct_save_file()).
+ * @param fields The structure's table; borrowed while it is shown.
+ * @param count Its rows. @param object The structure; borrowed likewise.
+ * @return The source, for tb_inspector_show().
  * @par Threading Thread-safe.
  */
-TB_API tb_inspector_source tb_inspector_struct_source(const tb_inspector_field *fields,
-                                                      size_t count, void *object);
+TB_API tb_inspector_source tb_inspector_struct_source(const tb_data_member *fields, size_t count,
+                                                      void *object);
 
 /** @brief The kind of inspectors. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_inspector_class(void);
