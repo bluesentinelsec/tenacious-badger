@@ -35,6 +35,13 @@ badger_example_test(hello says_the_version
   <property> <value>...])` runs both programs as tests:
   `examples.<name>.<test>` and `examples.<name>.<test>.shared`. A program
   passes by exiting with 0, or by what CTest's properties say of it.
+- `badger_example_module(<name> MODULE <module> SOURCES <file>...
+  [FILE_DEFINITION <macro>])` gives an example a
+  [native module](modules.md), built from the same sources both ways:
+  `<module>_linked`, linked into `<name>`, and `<module>`, a shared library
+  beside `<name>_shared`, which loads it. `FILE_DEFINITION` names a macro
+  that `<name>_shared` alone is compiled with, the module's file name, by
+  which the program tells that it loads its module.
 
 An example's sources include `badger/*.h` and the C library, and nothing
 else of this tree. Its tests need no window and no GPU: a program with a
@@ -88,3 +95,4 @@ cmake --build build/hello
 | Example | What it shows |
 | --- | --- |
 | `hello` | The smallest consumer: a program that says the version of the library it was built with |
+| `module` | A [native module](modules.md) from outside the tree, and the program that takes it: the module adds a profile, a component and its behavior, a file format, a command, a kind of widget and a look, and the program uses each, reloads the module and unloads it. `module` links the module in; `module_shared` loads it from the shared library beside it |

@@ -114,6 +114,15 @@ type in). `mouse_filter` is its widgets' filter when they are made.
 and the editor find it (`tb_gui_find_class`); the engine's are registered
 when a GUI is made. A widget is made of any kind, registered or not.
 
+`tb_gui_unregister_class` takes a kind out again, by its name, so that the
+GUI holds its address no more: what a [native module](modules.md) does
+before its code goes. It is refused, with `TB_GUI_REGISTRY_IN_USE` and
+nothing changed, while a widget of the kind exists, since the GUI calls a
+kind's functions for each widget of it; it destroys none, and whoever made
+them destroys them first. `tb_gui_class_widget_count` says how many there
+are. A widget destroyed by an event it was given is released, by its
+kind's `destroy`, when the events end, and is counted until then.
+
 A kind draws through a `tb_gui_paint`: rectangles filled and outlined,
 lines, and text set in a rectangle by its anchor (`tb_gui_paint_text`), each
 clipped to the widget and its ancestors. Text is in a font of the
@@ -1623,7 +1632,10 @@ the registry, for a menu of looks.
 version, a function that gives a palette its colors for an appearance, and
 one that fills an empty theme with every kind's styles from that palette,
 by `tb_theme_fill_tool()` and then what differs.
-`tb_gui_register_look()` adds it.
+`tb_gui_register_look()` adds it, and `tb_gui_unregister_look()` takes it
+out again, by its name. The look the GUI is drawn by is refused, with
+`TB_GUI_REGISTRY_IN_USE`: set another first, or a palette. A theme a look
+filled holds copies of its values, and outlives it.
 
 **The settings.** `interface.look` and `interface.appearance` hold a
 player's choice ([settings](settings.md#interface)); with no choice made,
