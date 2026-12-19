@@ -61,7 +61,11 @@ TB_API tb_fs_result tb_fs_write_file_cached(tb_path_view path, const void *bytes
  * @param bytes Input, NULL only at length zero. @param length Payload bytes.
  * @return Status. Until rename succeeds the old name remains unchanged.
  * New files use native creation permissions, not old permissions/metadata.
- * Readers see the old or new file. No power-loss durability for the directory
+ * Readers see the old or new file, whole, and never part of either or a mix.
+ * On Windows the system's rename is not atomic to a thread that looks the
+ * name up at that instant: a read begun then may find no file
+ * (#TB_FS_NOT_FOUND) or be refused (#TB_FS_ACCESS), and succeeds when tried
+ * again. No power-loss durability for the directory
  * entry is promised. On failure cleanup is attempted; permission changes may
  * prevent removal of a temporary file named tb-*. No directory is created.
  */
