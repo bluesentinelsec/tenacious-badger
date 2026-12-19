@@ -396,7 +396,8 @@ typedef struct tb_save_ticket
  * @param options Required.
  * @param[out] games Required; the saves on #TB_SAVE_OK, for tb_save_games_close(); NULL otherwise.
  * @return As tb_save_store_open(); #TB_SAVE_INVALID also without a registry,
- * or for a format that is not registered in it.
+ * for a format that is not registered in it or whose version is not from 1
+ * to UINT32_MAX, or for an `autosave_count` above 99.
  * @par Errors Running out of memory ends the process.
  */
 TB_API tb_save_result tb_save_games_open(const tb_save_games_options *options,
