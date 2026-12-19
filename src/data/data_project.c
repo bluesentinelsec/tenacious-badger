@@ -2,7 +2,10 @@
  * what it mounts, and what an export needs to know. See docs/data-model.md
  * for each key and why it is so. Version 2 names a project's type (`type`,
  * once `kind`), and adds its binary, version, license, module path and
- * dependencies (decision 0010). */
+ * dependencies (decision 0010). Version 3 adds what packages need
+ * (decision 0036): dependencies for tests and for one platform, libraries,
+ * the engine's version, retractions, replacements and a repository's
+ * packages. */
 #include "data_internal.h"
 
 #include "badger/license.h"
@@ -11,7 +14,7 @@
 #include "badger/str.h"
 
 /* The version of project files this engine writes. */
-#define TB_DATA_PROJECT_VERSION 2
+#define TB_DATA_PROJECT_VERSION 3
 
 /* The four types of project of decision 0010. */
 static const char *const tb_data_project_types[] = {"app", "tool", "library", "plugin"};
@@ -334,15 +337,101 @@ static const tb_data_field_info tb_data_application_fields[] = {
      .doc = "Ask before closing with work not saved; an application's default."},
 };
 
+/* How an importer links a native package (decision 0036). */
+static const char *const tb_data_links[] = {"static", "shared"};
+/* What a library of a package is. */
+static const char *const tb_data_library_kinds[] = {"ruby", "native"};
+/* Whether a package of a repository is tagged with it, or alone. */
+static const char *const tb_data_releases[] = {"together", "alone"};
+
 static const tb_data_field_info tb_data_dependency_fields[] = {
     {.name = "module",
      .kind = TB_DATA_KIND_STRING,
      .requirement = TB_DATA_REQUIRED,
-     .doc = "The package's module path: github.com/user/name."},
+     .doc = "The package's module path: github.com/user/name, or github.com/user/kit/audio for a "
+            "package in a directory of its repository."},
     {.name = "version",
      .kind = TB_DATA_KIND_STRING,
      .requirement = TB_DATA_REQUIRED,
-     .doc = "The semantic version of it the project needs."},
+     .doc = "The lowest semantic version of it the project needs; the build takes the highest "
+            "that anything asks for."},
+    {.name = "link",
+     .kind = TB_DATA_KIND_ENUM,
+     .choices = tb_data_links,
+     .choice_count = TB_DATA_COUNT_OF(tb_data_links),
+     .doc = "For a native package: static links it into the program, shared beside it."},
+    {.name = "libraries",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRING,
+     .doc = "The libraries of it the project takes, by name; none for all."},
+};
+
+static const tb_data_field_info tb_data_platform_dependencies_fields[] = {
+    {.name = "windows",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRUCT,
+     .type = "dependency",
+     .doc = "Packages it uses on Windows only."},
+    {.name = "macos",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRUCT,
+     .type = "dependency",
+     .doc = "Packages it uses on macOS only."},
+    {.name = "linux",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRUCT,
+     .type = "dependency",
+     .doc = "Packages it uses on Linux only."},
+};
+
+static const tb_data_field_info tb_data_library_fields[] = {
+    {.name = "name",
+     .kind = TB_DATA_KIND_STRING,
+     .requirement = TB_DATA_REQUIRED,
+     .doc = "Its name, which an importer takes it by."},
+    {.name = "kind",
+     .kind = TB_DATA_KIND_ENUM,
+     .choices = tb_data_library_kinds,
+     .choice_count = TB_DATA_COUNT_OF(tb_data_library_kinds),
+     .doc = "Ruby code, or a native module of C built by CMake."},
+    {.name = "entry",
+     .kind = TB_DATA_KIND_STRING,
+     .doc = "For Ruby: the file an importer requires, from the package's root: lib/audio.rb."},
+    {.name = "target",
+     .kind = TB_DATA_KIND_STRING,
+     .doc = "For a native module: its CMake target."},
+};
+
+static const tb_data_field_info tb_data_retraction_fields[] = {
+    {.name = "version",
+     .kind = TB_DATA_KIND_STRING,
+     .requirement = TB_DATA_REQUIRED,
+     .doc = "A version of this package not to use."},
+    {.name = "reason", .kind = TB_DATA_KIND_STRING, .doc = "Why, for the message that skips it."},
+};
+
+static const tb_data_field_info tb_data_replacement_fields[] = {
+    {.name = "module",
+     .kind = TB_DATA_KIND_STRING,
+     .requirement = TB_DATA_REQUIRED,
+     .doc = "The module path of the package replaced."},
+    {.name = "directory",
+     .kind = TB_DATA_KIND_STRING,
+     .requirement = TB_DATA_REQUIRED,
+     .doc = "The directory it is taken from, relative to this file's: ../kit/audio."},
+};
+
+static const tb_data_field_info tb_data_repository_package_fields[] = {
+    {.name = "directory",
+     .kind = TB_DATA_KIND_STRING,
+     .requirement = TB_DATA_REQUIRED,
+     .doc = "Its directory, relative to the repository's root: audio."},
+    {.name = "release",
+     .kind = TB_DATA_KIND_ENUM,
+     .choices = tb_data_releases,
+     .choice_count = TB_DATA_COUNT_OF(tb_data_releases),
+     .doc = "together: tagged with the repository, v1.2.0; alone: tagged with its directory, "
+            "audio/v1.2.0."},
 };
 
 /* Where `badger build` puts a program's data. */
@@ -420,6 +509,42 @@ static const tb_data_field_info tb_data_project_fields[] = {
      .element_kind = TB_DATA_KIND_STRUCT,
      .type = "dependency",
      .doc = "The packages it uses, each by module path and version."},
+    {.name = "test_dependencies",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRUCT,
+     .type = "dependency",
+     .doc = "The packages its tests use, never shipped, and not followed in a package used by "
+            "another."},
+    {.name = "platform_dependencies",
+     .kind = TB_DATA_KIND_STRUCT,
+     .type = "platform_dependencies",
+     .doc = "The packages it uses on one platform only, fetched only there."},
+    {.name = "libraries",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRUCT,
+     .type = "library",
+     .doc = "What a library package offers an importer: each a Ruby entry file or a native "
+            "module."},
+    {.name = "engine",
+     .kind = TB_DATA_KIND_STRING,
+     .doc = "The lowest version of the engine it works with; none for any."},
+    {.name = "retract",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRUCT,
+     .type = "retraction",
+     .doc = "Versions of this package not to use, each with why."},
+    {.name = "replace",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRUCT,
+     .type = "replacement",
+     .doc = "Packages taken from a local directory instead of fetched, while they are developed; "
+            "only the project being built's count."},
+    {.name = "packages",
+     .kind = TB_DATA_KIND_LIST,
+     .element_kind = TB_DATA_KIND_STRUCT,
+     .type = "repository_package",
+     .doc = "At a repository's root: the packages it holds in directories, and how each "
+            "releases."},
     {.name = "build",
      .kind = TB_DATA_KIND_STRUCT,
      .type = "project_build",
@@ -560,6 +685,98 @@ static void tb_data_check_identity(tb_data_check *check, tb_data_node *project)
                         "expected a lowercase module path such as github.com/user/name");
 }
 
+/* The dependencies of one list: each a module path and a semantic version. */
+static void tb_data_check_dependency_list(tb_data_check *check, const tb_data_node *list)
+{
+    for (size_t index = 0; list != NULL && index < tb_data_count(list); index++)
+    {
+        const tb_data_node *const dependency = tb_data_at(list, index);
+        const tb_data_node *const module = tb_data_get(dependency, "module");
+        const tb_data_node *const version = tb_data_get(dependency, "version");
+
+        tb_data_check_named(check, module,
+                            module == NULL ||
+                                tb_name_check_module(tb_data_string(module, NULL)) == TB_NAME_OK,
+                            "expected a lowercase module path such as github.com/user/name");
+        tb_data_check_named(check, version,
+                            version == NULL || tb_semver_is_valid(tb_data_string(version, NULL)),
+                            "expected a semantic version, MAJOR.MINOR.PATCH");
+    }
+}
+
+/* Whether a directory of a repository is relative, inside it, and written
+ * with `/`: `audio`, `libs/audio`. */
+static bool tb_data_relative_directory(const char *text)
+{
+    size_t begin = 0;
+    const size_t length = tb_str_length(text);
+
+    if (length == 0 || text[0] == '/' ||
+        tb_str_find_any(text, 0, length, "\\:") != TB_STR_NOT_FOUND)
+    {
+        return false;
+    }
+    while (begin <= length)
+    {
+        size_t end = tb_str_find_char(text, begin, length, '/');
+        if (end == TB_STR_NOT_FOUND)
+        {
+            end = length;
+        }
+        if (end == begin || (end - begin == 1 && text[begin] == '.') ||
+            (end - begin == 2 && text[begin] == '.' && text[begin + 1] == '.'))
+        {
+            return false;
+        }
+        begin = end + 1;
+    }
+    return true;
+}
+
+/* What decision 0036 adds: dependencies of every scope, the engine's
+ * version, retractions, replacements and a repository's packages. */
+static void tb_data_check_packages(tb_data_check *check, tb_data_node *project)
+{
+    static const char *const scoped[] = {
+        "dependencies", "test_dependencies", "platform_dependencies.windows",
+        "platform_dependencies.macos", "platform_dependencies.linux"};
+    const tb_data_node *const engine = tb_data_get(project, "engine");
+    const tb_data_node *const retract = tb_data_get(project, "retract");
+    const tb_data_node *const replace = tb_data_get(project, "replace");
+    const tb_data_node *const packages = tb_data_get(project, "packages");
+
+    for (size_t index = 0; index < TB_DATA_COUNT_OF(scoped); index++)
+    {
+        tb_data_check_dependency_list(check, tb_data_find(project, scoped[index]));
+    }
+    tb_data_check_named(check, engine,
+                        engine == NULL || tb_semver_is_valid(tb_data_string(engine, NULL)),
+                        "expected a semantic version, MAJOR.MINOR.PATCH");
+    for (size_t index = 0; retract != NULL && index < tb_data_count(retract); index++)
+    {
+        const tb_data_node *const version = tb_data_get(tb_data_at(retract, index), "version");
+        tb_data_check_named(check, version,
+                            version == NULL || tb_semver_is_valid(tb_data_string(version, NULL)),
+                            "expected a semantic version, MAJOR.MINOR.PATCH");
+    }
+    for (size_t index = 0; replace != NULL && index < tb_data_count(replace); index++)
+    {
+        const tb_data_node *const module = tb_data_get(tb_data_at(replace, index), "module");
+        tb_data_check_named(check, module,
+                            module == NULL ||
+                                tb_name_check_module(tb_data_string(module, NULL)) == TB_NAME_OK,
+                            "expected a lowercase module path such as github.com/user/name");
+    }
+    for (size_t index = 0; packages != NULL && index < tb_data_count(packages); index++)
+    {
+        const tb_data_node *const directory = tb_data_get(tb_data_at(packages, index), "directory");
+        tb_data_check_named(
+            check, directory,
+            directory == NULL || tb_data_relative_directory(tb_data_string(directory, NULL)),
+            "expected a directory inside the repository, with / between names: audio");
+    }
+}
+
 /* Whether a project of this type starts in a scene: an app or a plugin. */
 static bool tb_data_project_has_scenes(const tb_data_node *project)
 {
@@ -588,6 +805,7 @@ static void tb_data_check_project(tb_data_check *check, tb_data_node *project, v
                             tb_data_string(homepage, NULL));
     }
     tb_data_check_identity(check, project);
+    tb_data_check_packages(check, project);
     if (tb_data_project_has_scenes(project))
     {
         tb_data_check_start(check, project);
@@ -671,6 +889,18 @@ static void tb_data_migrate_project_1(tb_data_check *check, tb_data_node *root, 
     }
 }
 
+/* Version 2 to 3: what decision 0036 adds to a manifest, its dependencies
+ * of every scope, its libraries, the engine's version, retractions,
+ * replacements and a repository's packages, are all new keys whose defaults
+ * are what a version 2 file meant, and a version 2 dependency is a version 3
+ * one linked statically, taking every library. Nothing is moved. */
+static void tb_data_migrate_project_2(tb_data_check *check, tb_data_node *root, void *context)
+{
+    (void)check;
+    (void)root;
+    (void)context;
+}
+
 /* A flow's initial state, and every transition's, name one of its states. */
 static void tb_data_check_flow(tb_data_check *check, tb_data_node *flow, void *context)
 {
@@ -747,6 +977,14 @@ static const tb_data_project_table tb_data_project_tables[] = {
     TB_DATA_STRUCT("project_application", "What an application does that a game does not.",
                    tb_data_application_fields),
     TB_DATA_STRUCT("dependency", "A package a project uses.", tb_data_dependency_fields),
+    TB_DATA_STRUCT("platform_dependencies", "The packages a project uses on one platform only.",
+                   tb_data_platform_dependencies_fields),
+    TB_DATA_STRUCT("library", "A library a package offers.", tb_data_library_fields),
+    TB_DATA_STRUCT("retraction", "A version of a package not to use.", tb_data_retraction_fields),
+    TB_DATA_STRUCT("replacement", "A package taken from a local directory.",
+                   tb_data_replacement_fields),
+    TB_DATA_STRUCT("repository_package", "A package a repository holds in a directory.",
+                   tb_data_repository_package_fields),
     TB_DATA_STRUCT("project_build", "How badger build ships a project.", tb_data_build_fields),
 };
 
@@ -791,6 +1029,11 @@ tb_data_result tb_data_register_project(tb_data_registry *registry)
     {
         result =
             tb_data_add_migration(registry, "badger-project", 1, tb_data_migrate_project_1, NULL);
+    }
+    if (result == TB_DATA_OK)
+    {
+        result =
+            tb_data_add_migration(registry, "badger-project", 2, tb_data_migrate_project_2, NULL);
     }
     return result;
 }

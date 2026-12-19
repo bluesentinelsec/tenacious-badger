@@ -30,6 +30,12 @@
 /** @brief Bytes enough for a message a backend writes. */
 #define TB_VCS_MESSAGE_CAPACITY 512
 
+/** @brief A tag of a repository and the commit it names, for tb_vcs_backend::list_tags. */
+typedef void tb_vcs_tag_visitor(void *context, const char *tag, const char *commit);
+
+/** @brief A path of a tree, `/` between names, for tb_vcs_backend::export_tree. */
+typedef void tb_vcs_path_visitor(void *context, const char *path);
+
 /** @brief A version-control system, as a table of what a project needs of it. */
 typedef struct tb_vcs_backend
 {
@@ -42,7 +48,8 @@ typedef struct tb_vcs_backend
     const char *metadata_directory;
     /** The file it reads the names to ignore from, ".gitignore"; NULL for none. */
     const char *ignore_file;
-    /** The version of the table's contract this entry was written for; 1. */
+    /** The version of the table's contract this entry was written for: 2,
+     * which added what fetching needs; 1 has none of it. */
     uint32_t version;
     /** Given to every function. */
     void *context;
@@ -63,6 +70,34 @@ typedef struct tb_vcs_backend
     /** Fill `buffer` with the user's handle on a hosting service, for an
      * identifier and a module path; false when it knows none. Optional. */
     bool (*user_handle)(void *context, char *buffer, size_t capacity);
+
+    /* What fetching a package needs (decision 0036). Each is optional: a
+     * backend without them fetches nothing. Each writes why it failed to
+     * `message`, terminated, when it returns false. */
+
+    /** Visit every tag of the repository at `url` with the commit it names,
+     * an annotated tag peeled to its commit, as `git ls-remote --tags` lists
+     * them. */
+    bool (*list_tags)(void *context, const char *url, tb_vcs_tag_visitor *visit,
+                      void *visit_context, char *message, size_t capacity);
+    /** Make `store` hold `commit` of the repository at `url`: a bare
+     * repository, made when it is missing, into which only that commit is
+     * fetched. No hook runs. */
+    bool (*fetch_commit)(void *context, const char *url, const char *store, const char *commit,
+                         char *message, size_t capacity);
+    /** Read the file at `path` of `commit` in `store`: on true, `*text` is
+     * the caller's, for tb_free(), terminated, `*length` bytes before the
+     * terminator. On false, `*missing` says whether the commit simply has no
+     * such file. */
+    bool (*read_file)(void *context, const char *store, const char *commit, const char *path,
+                      char **text, size_t *length, bool *missing, char *message, size_t capacity);
+    /** Write the whole tree of `commit` in `store` into `directory`, which
+     * exists, as the repository holds it: no line ending converted, a link
+     * written as a file of its target, nothing checked out into a work tree
+     * and no hook run. Each file made executable is visited. */
+    bool (*export_tree)(void *context, const char *store, const char *commit, const char *directory,
+                        tb_vcs_path_visitor *executable, void *visit_context, char *message,
+                        size_t capacity);
 } tb_vcs_backend;
 
 /** @brief Backends, by name. Opaque. */
