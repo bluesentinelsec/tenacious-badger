@@ -539,6 +539,9 @@ typedef struct tb_gui_property
  * `pady`, `ipadx`, `ipady`, of a widget's own grid, `grid_anchor`, and
  * what it is drawn with besides its place: `opacity`, `shift`, `scale`;
  * and what it is to those who cannot see it: `role`, `accessible_name`.
+ * After them come where the focus goes: `default_focus`, `focus_wrap`,
+ * `focus_up`, `focus_down`, `focus_left`, `focus_right`, `focus_next` and
+ * `focus_previous`. They are in this order.
  * @param[out] count Required; how many.
  * @return Static; never NULL.
  * @par Threading Thread-safe.
