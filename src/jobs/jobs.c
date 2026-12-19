@@ -10,6 +10,8 @@
 #include "badger/thread.h"
 #include "deque.h"
 
+#include "../core/blocks.h"
+
 /* How the scheduler is put together.
  *
  * A job lives in a slot from the time it is submitted until it has finished.
@@ -240,6 +242,7 @@ typedef struct tb_jobs_worker
 struct tb_jobs
 {
     /* Set when the scheduler is made, and only read afterwards. */
+    tb_blocks blocks; /* where the scheduler and every block of its jobs come from */
     tb_jobs_worker *workers;
     size_t worker_count;
     /* The storage of every worker's queues, in one block. */
@@ -392,7 +395,7 @@ static tb_job_extras *tb_jobs_extras(tb_jobs *jobs, uint32_t id)
         block = tb_platform_atomic_pointer_load(place);
         if (block == NULL)
         {
-            block = tb_calloc(TB_JOBS_SLOTS_PER_BLOCK, sizeof(tb_job_extras));
+            block = tb_blocks_calloc(&jobs->blocks, TB_JOBS_SLOTS_PER_BLOCK, sizeof(tb_job_extras));
             tb_platform_atomic_pointer_store(place, block);
         }
         tb_mutex_unlock(&jobs->pool_lock);
@@ -434,8 +437,9 @@ static tb_job_slot *tb_jobs_take_shared_slot(tb_jobs *jobs)
     if (made % TB_JOBS_SLOTS_PER_BLOCK == 0)
     {
         /* Zeroed: an unlocked lock, no edges, and the first generation. */
-        tb_platform_atomic_pointer_store(&jobs->slot_blocks[made / TB_JOBS_SLOTS_PER_BLOCK],
-                                         tb_calloc(TB_JOBS_SLOTS_PER_BLOCK, sizeof(tb_job_slot)));
+        tb_platform_atomic_pointer_store(
+            &jobs->slot_blocks[made / TB_JOBS_SLOTS_PER_BLOCK],
+            tb_blocks_calloc(&jobs->blocks, TB_JOBS_SLOTS_PER_BLOCK, sizeof(tb_job_slot)));
     }
     /* Counted once its block is in place: a slot that has an identifier can
      * be found. */
@@ -534,7 +538,7 @@ static uint32_t tb_jobs_take_edge(tb_jobs *jobs)
     {
         tb_platform_atomic_pointer_store(
             &jobs->edge_blocks[jobs->edge_count / TB_JOBS_EDGES_PER_BLOCK],
-            tb_calloc(TB_JOBS_EDGES_PER_BLOCK, sizeof(tb_job_edge)));
+            tb_blocks_calloc(&jobs->blocks, TB_JOBS_EDGES_PER_BLOCK, sizeof(tb_job_edge)));
     }
     jobs->edge_count++;
     id = jobs->edge_count;
@@ -1302,7 +1306,8 @@ static bool tb_jobs_timer_add(tb_jobs *jobs, tb_job_slot *slot, bool *is_first)
              * than half the largest size. */
             capacity = jobs->timer_capacity * 2;
         }
-        jobs->timers = tb_realloc_array(jobs->timers, capacity, sizeof(uint32_t));
+        jobs->timers =
+            tb_blocks_realloc_array(&jobs->blocks, jobs->timers, capacity, sizeof(uint32_t));
         jobs->timer_capacity = capacity;
     }
     jobs->timers[jobs->timer_length] = slot->id;
@@ -1710,14 +1715,17 @@ tb_jobs *tb_jobs_create(const tb_jobs_options *options)
         tb_jobs_fail("jobs: the queues of the workers are larger than any address space\n");
     }
 
-    jobs = tb_calloc(1, sizeof(*jobs));
+    const tb_blocks blocks = tb_blocks_make(options != NULL ? options->allocator : NULL);
+    jobs = tb_blocks_calloc(&blocks, 1, sizeof(*jobs));
+    jobs->blocks = blocks;
     jobs->worker_count = worker_count;
     if (options != NULL)
     {
         jobs->pending_limit = options->pending_limit;
     }
-    jobs->workers = tb_calloc(worker_count, sizeof(tb_jobs_worker));
-    jobs->queue_storage = tb_calloc(storage_count, sizeof(tb_platform_atomic_pointer));
+    jobs->workers = tb_blocks_calloc(&jobs->blocks, worker_count, sizeof(tb_jobs_worker));
+    jobs->queue_storage =
+        tb_blocks_calloc(&jobs->blocks, storage_count, sizeof(tb_platform_atomic_pointer));
     for (size_t index = 0; index < worker_count; index++)
     {
         tb_jobs_worker *const worker = &jobs->workers[index];
@@ -1767,20 +1775,22 @@ void tb_jobs_destroy(tb_jobs *jobs)
     }
     for (uint32_t block = 0; block < TB_JOBS_SLOT_BLOCKS_MAX; block++)
     {
-        tb_free(tb_platform_atomic_pointer_load(&jobs->slot_blocks[block]));
+        tb_blocks_free(&jobs->blocks, tb_platform_atomic_pointer_load(&jobs->slot_blocks[block]));
     }
     for (uint32_t block = 0; block < TB_JOBS_EDGE_BLOCKS_MAX; block++)
     {
-        tb_free(tb_platform_atomic_pointer_load(&jobs->edge_blocks[block]));
+        tb_blocks_free(&jobs->blocks, tb_platform_atomic_pointer_load(&jobs->edge_blocks[block]));
     }
     for (uint32_t block = 0; block < TB_JOBS_SLOT_BLOCKS_MAX; block++)
     {
-        tb_free(tb_platform_atomic_pointer_load(&jobs->extras_blocks[block]));
+        tb_blocks_free(&jobs->blocks, tb_platform_atomic_pointer_load(&jobs->extras_blocks[block]));
     }
-    tb_free(jobs->timers);
-    tb_free(jobs->queue_storage);
-    tb_free(jobs->workers);
-    tb_free(jobs);
+    tb_blocks_free(&jobs->blocks, jobs->timers);
+    tb_blocks_free(&jobs->blocks, jobs->queue_storage);
+    tb_blocks_free(&jobs->blocks, jobs->workers);
+    /* The scheduler is itself a block of its memory: a copy outlives it. */
+    const tb_blocks blocks = jobs->blocks;
+    tb_blocks_free(&blocks, jobs);
 }
 
 size_t tb_jobs_worker_count(const tb_jobs *jobs)

@@ -56,6 +56,9 @@ typedef struct tb_theme_image_name
 
 struct tb_theme
 {
+    /* Where it and what it holds come from: the heap for a theme an
+     * application made, its GUI's memory for a GUI's default theme. */
+    tb_blocks blocks;
     tb_theme_class *classes;
     size_t class_count;
     size_t class_capacity;
@@ -70,10 +73,13 @@ struct tb_theme
     uint64_t generation;
 };
 
+/* An empty theme whose memory is `blocks`, copied; tb_theme_create() is one
+ * of the heap. Destroyed by tb_theme_destroy(). */
+tb_theme *tb_theme_make(const tb_blocks *blocks);
 /* A class of a theme by its name, or NULL. */
 const tb_theme_class *tb_theme_find_class(const tb_theme *theme, const char *name);
 /* Move a theme's classes into another, in place of its own, which are
- * freed; the first is left empty. */
+ * freed; the first is left empty. The two are of one allocator. */
 void tb_theme_take_classes(tb_theme *into, tb_theme *from);
 /* Make an image the theme owns, on its renderer. */
 const tb_image *tb_theme_make_image(tb_theme *theme, tb_renderer *renderer,

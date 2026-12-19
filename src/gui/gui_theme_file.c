@@ -839,7 +839,7 @@ tb_gui_file_result tb_theme_load(tb_theme *theme, const char *text, size_t lengt
     TB_ASSERT(text != NULL || length == 0);
     *reader.error = (tb_gui_file_error){.reason = ""};
     tb_gui_append(reader.path, sizeof(reader.path), &reader.path_length, "$");
-    reader.loaded = tb_theme_create();
+    reader.loaded = tb_theme_make(&theme->blocks);
     if (tb_json_parse(text, length, &options, arena, &root, &json_error) != TB_JSON_OK)
     {
         *reader.error = (tb_gui_file_error){.result = TB_GUI_FILE_MALFORMED,
@@ -872,12 +872,13 @@ tb_gui_file_result tb_theme_load_file(tb_theme *theme, struct tb_vfs *vfs, const
     TB_ASSERT(theme != NULL);
     TB_ASSERT(vfs != NULL);
     TB_ASSERT(path != NULL);
-    const tb_gui_file_result read = tb_gui_read_file(vfs, path, &bytes, &length, found);
+    const tb_gui_file_result read =
+        tb_gui_read_file(&theme->blocks, vfs, path, &bytes, &length, found);
     if (read != TB_GUI_FILE_OK)
     {
         return read;
     }
     const tb_gui_file_result result = tb_theme_load(theme, bytes, length, path, found);
-    tb_free(bytes);
+    tb_blocks_free(&theme->blocks, bytes);
     return result;
 }

@@ -84,6 +84,7 @@
 #ifndef TB_JOBS_H
 #define TB_JOBS_H
 
+#include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/platform.h"
 
@@ -187,6 +188,23 @@ typedef struct tb_jobs_options
      * service that is given work faster than it does it from growing
      * without end. */
     size_t pending_limit;
+    /** Where the scheduler's memory comes from; copied; NULL is the engine's
+     * heap. Everything the scheduler allocates for itself comes from it and
+     * goes back to it by tb_jobs_destroy(): the scheduler, its workers and
+     * their queues, and the blocks that hold its jobs, their dependencies
+     * and its timers, which are made as jobs are submitted and kept until
+     * the scheduler is destroyed. It is called by tb_jobs_create() and
+     * tb_jobs_destroy() on their thread, and by any thread that submits a
+     * job, makes one wait for another or for its time, or reports from one:
+     * the callers' threads and the workers, at the same time. **It must be
+     * thread-safe.** What its context points to outlives the scheduler.
+     * Each block is asked for at an alignment of 16 bytes, with 16 bytes
+     * before it for its size.
+     *
+     * Not from it: the worker threads themselves and their stacks, which
+     * are the operating system's; and whatever a job's function allocates,
+     * which is the job's. */
+    const tb_allocator *allocator;
 } tb_jobs_options;
 
 /**

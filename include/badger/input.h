@@ -99,6 +99,7 @@
 #ifndef TB_INPUT_H
 #define TB_INPUT_H
 
+#include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/gamepad.h"
 #include "badger/window.h"
@@ -539,6 +540,28 @@ typedef struct tb_input_options
 {
     /** Players, from 1 to #TB_INPUT_MAX_PLAYERS; 0 for 1. */
     size_t player_count;
+    /** Where the input's memory comes from; copied; NULL is the engine's
+     * heap. Everything the input allocates for itself comes from it and
+     * goes back to it by tb_input_destroy(): the input, its actions and
+     * contexts with their names, mappings and rules, each player's
+     * contexts, bindings and rebindings, the devices assigned, and what a
+     * file of actions or of bindings allocates while it is read or written.
+     * It is called while the input is made, by every call that defines,
+     * maps, binds or rebinds, when a context is added to a player, when a
+     * file is loaded or saved, and when the input is destroyed, on the
+     * thread that makes the call: an input is externally synchronized, so
+     * its allocator need not be thread-safe. Feeding events and updating
+     * allocate nothing once a player's contexts are added. What its context
+     * points to outlives the input. A block of the input's own is asked for
+     * at an alignment of 16 bytes, with 16 bytes before it for its size;
+     * what another module allocates for the input (a stream, a JSON writer)
+     * is asked for as that module asks.
+     *
+     * Not from it: a recording (tb_input_recording_create()), which is an
+     * application's own, made with no input, and of the heap, as it grows
+     * while an input records into it; and the arena a file is parsed in,
+     * whose chunks are the heap's and are released when the file is read. */
+    const tb_allocator *allocator;
 } tb_input_options;
 
 /**

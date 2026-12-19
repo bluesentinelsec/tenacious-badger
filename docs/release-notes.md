@@ -1025,3 +1025,16 @@ them (`rebound` tells the game to save them). Changed in
 `badger/options_menu.h`: `tb_options_menu_desc` has new fields, and without
 an `input` the Controls tab's `bindings` and `bindings_heading` are hidden.
 See [menus](menus.md).
+
+A subsystem takes an allocator when it is made: `tb_gui_options`,
+`tb_ui_options`, `tb_audio_options`, `tb_jobs_options` and
+`tb_input_options` gain an `allocator` field, NULL for the heap, and what a
+subsystem makes inherits it. **Breaking:** three calls change.
+`tb_mixer_create(format, voices)` is now
+`tb_mixer_create(format, voices, allocator)`: pass NULL for what it did.
+`tb_data_registry_create()` is now `tb_data_registry_create(allocator)`:
+pass NULL. A decoder's `begin` function (`tb_audio_decoder_begin_function`)
+takes the facade's allocator after its source, for the decoder's state. A
+scheduler's allocator must be thread-safe, and so must an audio facade's
+when it is given a scheduler. An arena's chunks are still the heap's, so a
+GUI's frame arena and the contents of a data document do not move yet.

@@ -6,6 +6,8 @@
 
 #include "badger/input.h"
 
+#include "../core/blocks.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -79,10 +81,13 @@ const char *tb_input_check_rules(const tb_input *input, tb_input_action self,
                                  const tb_input_modifier *modifiers, size_t modifier_count,
                                  const tb_input_trigger *triggers, size_t trigger_count);
 
-void tb_input_rules_copy(tb_input_rules *rules, const tb_input_modifier *modifiers,
-                         size_t modifier_count, const tb_input_trigger *triggers,
-                         size_t trigger_count);
-void tb_input_rules_free(tb_input_rules *rules);
+void tb_input_rules_copy(const tb_blocks *blocks, tb_input_rules *rules,
+                         const tb_input_modifier *modifiers, size_t modifier_count,
+                         const tb_input_trigger *triggers, size_t trigger_count);
+void tb_input_rules_free(const tb_blocks *blocks, tb_input_rules *rules);
+/* input.c: the memory of an input, for what the readers of its files
+ * allocate. */
+const tb_blocks *tb_input_blocks(const tb_input *input);
 
 /* States the rules need: one a modifier, one a trigger. */
 size_t tb_input_rules_state_count(const tb_input_rules *rules);
@@ -236,10 +241,11 @@ void tb_input_error_message(tb_input_file_error *error, const char *file_name, c
 tb_input_file_result tb_input_fail_plain(tb_input_file_error *error, tb_input_file_result result,
                                          const char *name, const char *reason);
 
-/* Read a file through a VFS into `*text`, which the caller frees: OK,
- * NOT_FOUND or INPUT_FAILED, with the error filled in. */
-tb_input_file_result tb_input_read_vfs_file(struct tb_vfs *vfs, const char *path,
-                                            tb_input_file_error *error, char **text,
-                                            size_t *length);
+/* Read a file through a VFS into `*text`, which the caller releases with
+ * tb_blocks_free() and the same `blocks`: OK, NOT_FOUND or INPUT_FAILED,
+ * with the error filled in. */
+tb_input_file_result tb_input_read_vfs_file(const tb_blocks *blocks, struct tb_vfs *vfs,
+                                            const char *path, tb_input_file_error *error,
+                                            char **text, size_t *length);
 
 #endif

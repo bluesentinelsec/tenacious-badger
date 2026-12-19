@@ -320,8 +320,7 @@ static void tb_gui_iconview_init(tb_widget widget, void *data)
 {
     tb_gui_iconview *const grid = data;
 
-    (void)widget;
-    tb_gui_selection_init(&grid->selection);
+    tb_gui_selection_init(&grid->selection, &widget.gui->blocks);
     grid->hot = SIZE_MAX;
     grid->pressed_item = SIZE_MAX;
     grid->columns = 1;

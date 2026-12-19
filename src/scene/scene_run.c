@@ -160,8 +160,9 @@ static void tb_scene_attach_actor(tb_scene *scene, uint32_t index)
             {
                 scene->attachment_capacity =
                     scene->attachment_capacity == 0 ? 16 : scene->attachment_capacity * 2;
-                scene->attachments = tb_realloc_array(
-                    scene->attachments, scene->attachment_capacity, sizeof(tb_scene_attachment));
+                scene->attachments = tb_blocks_realloc_array(&scene->blocks, scene->attachments,
+                                                             scene->attachment_capacity,
+                                                             sizeof(tb_scene_attachment));
             }
             scene->attachments[scene->attachment_count] =
                 (tb_scene_attachment){actor, key, which, state, false, true};
@@ -258,12 +259,13 @@ static void tb_scene_settle(tb_scene *scene)
     }
 }
 
-static void tb_scene_queue(tb_actor **queue, size_t *count, size_t *capacity, tb_actor actor)
+static void tb_scene_queue(tb_scene *scene, tb_actor **queue, size_t *count, size_t *capacity,
+                           tb_actor actor)
 {
     if (*count == *capacity)
     {
         *capacity = *capacity == 0 ? 8 : *capacity * 2;
-        *queue = tb_realloc_array(*queue, *capacity, sizeof(tb_actor));
+        *queue = tb_blocks_realloc_array(&scene->blocks, *queue, *capacity, sizeof(tb_actor));
     }
     (*queue)[*count] = actor;
     *count += 1;
@@ -282,7 +284,8 @@ void tb_scene_run_enter(tb_scene *scene, tb_actor root)
     if (walking)
     {
         /* Ready once the walk under way ends. */
-        tb_scene_queue(&scene->spawned, &scene->spawned_count, &scene->spawned_capacity, root);
+        tb_scene_queue(scene, &scene->spawned, &scene->spawned_count, &scene->spawned_capacity,
+                       root);
         return;
     }
     tb_scene_ready_subtree(scene, root.index);
@@ -331,7 +334,8 @@ void tb_scene_remove(tb_scene *scene, tb_actor actor)
     }
     if (scene->walking)
     {
-        tb_scene_queue(&scene->removals, &scene->removal_count, &scene->removal_capacity, actor);
+        tb_scene_queue(scene, &scene->removals, &scene->removal_count, &scene->removal_capacity,
+                       actor);
         return;
     }
     tb_scene_run_leave(scene, actor);
@@ -513,7 +517,7 @@ void tb_actor_set_enabled(tb_scene *scene, tb_actor actor, bool enabled)
     }
     /* Which attachments' actors change, under the one set. */
     const size_t count = scene->attachment_count;
-    bool *const changed = tb_calloc(count, sizeof(bool));
+    bool *const changed = tb_blocks_calloc(&scene->blocks, count, sizeof(bool));
     for (size_t index = 0; index < count; index++)
     {
         const tb_scene_attachment *const attachment = &scene->attachments[index];
@@ -538,7 +542,7 @@ void tb_actor_set_enabled(tb_scene *scene, tb_actor actor, bool enabled)
         tb_scene_tell(scene, enabled ? TB_SCENE_NOTICE_ENABLED : TB_SCENE_NOTICE_DISABLED, changed,
                       !enabled);
     }
-    tb_free(changed);
+    tb_blocks_free(&scene->blocks, changed);
 }
 
 void tb_scene_set_paused(tb_scene *scene, bool paused)
@@ -579,9 +583,9 @@ void tb_scene_stop(tb_scene *scene)
 
 void tb_scene_run_release(tb_scene *scene)
 {
-    tb_free(scene->attachments);
-    tb_free(scene->removals);
-    tb_free(scene->spawned);
+    tb_blocks_free(&scene->blocks, scene->attachments);
+    tb_blocks_free(&scene->blocks, scene->removals);
+    tb_blocks_free(&scene->blocks, scene->spawned);
     scene->attachments = NULL;
     scene->removals = NULL;
     scene->spawned = NULL;

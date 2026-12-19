@@ -14,16 +14,18 @@
 
 typedef struct tb_gui_selection
 {
-    uint8_t *bits;   /* a bit a row; NULL while no row was ever chosen */
-    size_t capacity; /* bytes of `bits` */
-    size_t count;    /* rows there are */
-    size_t chosen;   /* rows chosen */
-    size_t active;   /* a row, or SIZE_MAX */
-    size_t anchor;   /* a row, or SIZE_MAX */
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI its widget is of */
+    uint8_t *bits;           /* a bit a row; NULL while no row was ever chosen */
+    size_t capacity;         /* bytes of `bits` */
+    size_t count;            /* rows there are */
+    size_t chosen;           /* rows chosen */
+    size_t active;           /* a row, or SIZE_MAX */
+    size_t anchor;           /* a row, or SIZE_MAX */
 } tb_gui_selection;
 
-/* A selection of no row, with no active row. */
-void tb_gui_selection_init(tb_gui_selection *selection);
+/* A selection of no row, with no active row, whose bits come from
+ * `blocks`: borrowed until it is freed. */
+void tb_gui_selection_init(tb_gui_selection *selection, const tb_blocks *blocks);
 void tb_gui_selection_free(tb_gui_selection *selection);
 
 /* The rows there are: those past the end are chosen no more, and an active

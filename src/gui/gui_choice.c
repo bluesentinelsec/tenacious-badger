@@ -445,8 +445,8 @@ static void tb_gui_checkbutton_init(tb_widget widget, void *data)
     tb_gui_choice *const choice = data;
 
     (void)widget;
-    tb_gui_string_set(&choice->on_value, tb_text_from_cstr("1"));
-    tb_gui_string_set(&choice->off_value, tb_text_from_cstr("0"));
+    tb_gui_string_set(&widget.gui->blocks, &choice->on_value, tb_text_from_cstr("1"));
+    tb_gui_string_set(&widget.gui->blocks, &choice->off_value, tb_text_from_cstr("0"));
 }
 
 static const tb_widget_class tb_gui_checkbutton_kind = {

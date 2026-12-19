@@ -47,7 +47,7 @@ static void move_size(tb_data_check *check, tb_data_node *root, void *context)
 
 static tb_data_registry *versioned_registry(size_t *calls, bool with_second)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_type *size = NULL;
     tb_data_type *root = NULL;
 

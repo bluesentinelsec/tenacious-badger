@@ -124,7 +124,7 @@ static bool tb_build_check_manifest(tb_build_session *session)
 
 bool tb_build_load_project(tb_build_session *session)
 {
-    tb_data_registry *registry = tb_data_registry_create();
+    tb_data_registry *registry = tb_data_registry_create(NULL);
     tb_data_diagnostics *diagnostics = tb_data_diagnostics_create();
     tb_project *loaded = NULL;
     bool good = false;

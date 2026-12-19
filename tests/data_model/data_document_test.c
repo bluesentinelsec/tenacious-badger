@@ -17,7 +17,7 @@ static const char *const mode_choices[] = {"a", "b"};
  * every kind of field that orders, defaults and preserves differently. */
 static tb_data_registry *test_registry(void)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_type *pose = NULL;
     tb_data_type *item = NULL;
     tb_data_type *wheel = NULL;

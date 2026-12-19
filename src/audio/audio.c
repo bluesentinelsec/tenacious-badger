@@ -238,7 +238,9 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
         }
         return TB_AUDIO_INVALID;
     }
-    tb_audio *const opened = tb_calloc(1, sizeof(*opened));
+    const tb_blocks blocks = tb_blocks_make(chosen.allocator);
+    tb_audio *const opened = tb_blocks_calloc(&blocks, 1, sizeof(*opened));
+    opened->blocks = blocks;
     opened->voice_limit = chosen.voice_limit != 0 ? chosen.voice_limit : TB_AUDIO_DEFAULT_VOICES;
     opened->vfs = chosen.vfs;
     opened->open_file = chosen.open_file;
@@ -275,7 +277,7 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
                                     : tb_audio_device_result_name(device_result));
         }
         tb_audio_release_system(opened);
-        tb_free(opened);
+        tb_blocks_free(&blocks, opened);
         return TB_AUDIO_UNAVAILABLE;
     }
     if (opened->device != NULL)
@@ -295,12 +297,12 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
     {
         opened->format.channels = TB_AUDIO_DEFAULT_CHANNELS;
     }
-    opened->mixer = tb_mixer_create(&opened->format, opened->voice_limit);
+    opened->mixer = tb_mixer_create(&opened->format, opened->voice_limit, &blocks.allocator);
     if (opened->mixer == NULL)
     {
         /* A voice limit no mixer can be made for. */
         tb_audio_release_system(opened);
-        tb_free(opened);
+        tb_blocks_free(&blocks, opened);
         if (report != NULL)
         {
             (void)tb_fmt_buffer(report->message, sizeof(report->message), "%s",
@@ -310,7 +312,8 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
     }
     if (opened->output == TB_AUDIO_OUTPUT_SILENT)
     {
-        opened->scratch = tb_calloc(TB_AUDIO_SILENT_BLOCK * opened->format.channels, sizeof(float));
+        opened->scratch = tb_blocks_calloc(&blocks, TB_AUDIO_SILENT_BLOCK * opened->format.channels,
+                                           sizeof(float));
     }
     if (!chosen.no_default_decoders)
     {
@@ -344,12 +347,14 @@ void tb_audio_close(tb_audio *audio)
     for (size_t index = 0; index < audio->sound_count; index++)
     {
         (void)tb_mixer_clip_destroy(audio->sounds[index].clip);
-        tb_str_free(NULL, audio->sounds[index].path);
+        tb_blocks_free(&audio->blocks, audio->sounds[index].path);
     }
-    tb_free(audio->sounds);
-    tb_free((void *)audio->decoders);
-    tb_free(audio->scratch);
-    tb_free(audio);
+    tb_blocks_free(&audio->blocks, audio->sounds);
+    tb_blocks_free(&audio->blocks, (void *)audio->decoders);
+    tb_blocks_free(&audio->blocks, audio->scratch);
+    /* The facade is itself a block of its memory: a copy outlives it. */
+    const tb_blocks blocks = audio->blocks;
+    tb_blocks_free(&blocks, audio);
 }
 
 tb_mixer *tb_audio_get_mixer(const tb_audio *audio)
@@ -422,7 +427,7 @@ static bool tb_audio_drop_sound(tb_audio *audio, size_t index)
         audio->cached_bytes -= sound->bytes;
         audio->cached_count--;
     }
-    tb_str_free(NULL, sound->path);
+    tb_blocks_free(&audio->blocks, sound->path);
     audio->sounds[index] = audio->sounds[audio->sound_count - 1];
     audio->sound_count--;
     return true;
@@ -498,15 +503,16 @@ tb_audio_result tb_audio_load_sound(tb_audio *audio, const char *path, tb_audio_
     if (audio->sound_count == audio->sound_capacity)
     {
         audio->sound_capacity = audio->sound_capacity != 0 ? audio->sound_capacity * 2 : 16;
-        audio->sounds =
-            tb_realloc_array(audio->sounds, audio->sound_capacity, sizeof(*audio->sounds));
+        audio->sounds = tb_blocks_realloc_array(&audio->blocks, audio->sounds,
+                                                audio->sound_capacity, sizeof(*audio->sounds));
     }
     audio->use_counter++;
-    audio->sounds[audio->sound_count] = (tb_audio_sound){.path = tb_str_dup(NULL, path),
-                                                         .hash = tb_audio_hash(path),
-                                                         .clip = clip,
-                                                         .bytes = bytes,
-                                                         .used = audio->use_counter};
+    audio->sounds[audio->sound_count] =
+        (tb_audio_sound){.path = tb_blocks_copy_string(&audio->blocks, path),
+                         .hash = tb_audio_hash(path),
+                         .clip = clip,
+                         .bytes = bytes,
+                         .used = audio->use_counter};
     *loaded = &audio->sounds[audio->sound_count];
     audio->sound_count++;
     audio->cached_bytes += bytes;

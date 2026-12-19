@@ -16,9 +16,10 @@
 /* Bytes of each chunk of a document's arena. */
 #define TB_DATA_ARENA_CHUNK ((size_t)64 << 10)
 
-tb_data_document *tb_data_document_new(const tb_data_registry *registry)
+tb_data_document *tb_data_document_new(const tb_blocks *blocks, const tb_data_registry *registry)
 {
-    tb_data_document *const document = tb_calloc(1, sizeof(tb_data_document));
+    tb_data_document *const document = tb_blocks_calloc(blocks, 1, sizeof(tb_data_document));
+    document->blocks = *blocks;
     document->registry = registry;
     document->arena = tb_arena_create(TB_DATA_ARENA_CHUNK);
     document->root = tb_data_node_new(document, NULL);
@@ -32,7 +33,8 @@ void tb_data_document_destroy(tb_data_document *document)
         return;
     }
     tb_arena_destroy(document->arena);
-    tb_free(document);
+    const tb_blocks blocks = document->blocks;
+    tb_blocks_free(&blocks, document);
 }
 
 tb_data_node *tb_data_node_new(tb_data_document *document, tb_data_node *parent)
@@ -589,8 +591,8 @@ tb_data_node *tb_data_node_copy(tb_data_document *document, tb_data_node *parent
 
     tb_data_copy_scalar(top, source);
     capacity = 16;
-    sources = tb_malloc(capacity * sizeof(*sources));
-    copies = tb_malloc(capacity * sizeof(*copies));
+    sources = tb_blocks_alloc(&document->blocks, capacity * sizeof(*sources));
+    copies = tb_blocks_alloc(&document->blocks, capacity * sizeof(*copies));
     sources[0] = source;
     copies[0] = top;
     count = 1;
@@ -614,16 +616,18 @@ tb_data_node *tb_data_node_copy(tb_data_document *document, tb_data_node *parent
             if (count == capacity)
             {
                 capacity *= 2;
-                sources = tb_realloc_array(sources, capacity, sizeof(*sources));
-                copies = tb_realloc_array(copies, capacity, sizeof(*copies));
+                sources =
+                    tb_blocks_realloc_array(&document->blocks, sources, capacity, sizeof(*sources));
+                copies =
+                    tb_blocks_realloc_array(&document->blocks, copies, capacity, sizeof(*copies));
             }
             sources[count] = from->items[index];
             copies[count] = item;
             count++;
         }
     }
-    tb_free(sources);
-    tb_free(copies);
+    tb_blocks_free(&document->blocks, sources);
+    tb_blocks_free(&document->blocks, copies);
     return top;
 }
 
@@ -689,8 +693,8 @@ tb_data_node *tb_data_node_from_json(tb_data_document *document, const tb_json_v
     size_t capacity = 16;
 
     tb_data_scalar_from_json(document, top, json);
-    sources = tb_malloc(capacity * sizeof(*sources));
-    nodes = tb_malloc(capacity * sizeof(*nodes));
+    sources = tb_blocks_alloc(&document->blocks, capacity * sizeof(*sources));
+    nodes = tb_blocks_alloc(&document->blocks, capacity * sizeof(*nodes));
     sources[0] = json;
     nodes[0] = top;
     count = 1;
@@ -720,16 +724,17 @@ tb_data_node *tb_data_node_from_json(tb_data_document *document, const tb_json_v
             if (count == capacity)
             {
                 capacity *= 2;
-                sources = tb_realloc_array(sources, capacity, sizeof(*sources));
-                nodes = tb_realloc_array(nodes, capacity, sizeof(*nodes));
+                sources =
+                    tb_blocks_realloc_array(&document->blocks, sources, capacity, sizeof(*sources));
+                nodes = tb_blocks_realloc_array(&document->blocks, nodes, capacity, sizeof(*nodes));
             }
             sources[count] = value;
             nodes[count] = item;
             count++;
         }
     }
-    tb_free(sources);
-    tb_free(nodes);
+    tb_blocks_free(&document->blocks, sources);
+    tb_blocks_free(&document->blocks, nodes);
     return top;
 }
 
@@ -854,7 +859,7 @@ size_t tb_data_node_path(const tb_data_node *node, char *buffer, size_t capacity
     {
         depth++;
     }
-    chain = tb_malloc((depth + 1) * sizeof(*chain));
+    chain = tb_blocks_alloc(&node->document->blocks, (depth + 1) * sizeof(*chain));
     {
         size_t index = depth;
         for (const tb_data_node *at = node; at != NULL; at = at->parent)
@@ -872,7 +877,7 @@ size_t tb_data_node_path(const tb_data_node *node, char *buffer, size_t capacity
     {
         tb_data_path_step(buffer, capacity, &used, chain[index - 1], chain[index]);
     }
-    tb_free(chain);
+    tb_blocks_free(&node->document->blocks, chain);
     return used;
 }
 

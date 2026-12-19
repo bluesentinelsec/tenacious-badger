@@ -156,6 +156,7 @@ set(TB_TEST_CASE_SOURCES
     core/sort_test.c
     core/str_test.c
     core/stream_test.c
+    core/subsystem_allocators_test.c
     core/sum_test.c
     core/table_test.c
     core/text_test.c
@@ -171,8 +172,10 @@ set(TB_TEST_CASE_SOURCES
     font/font_atlas_test.c
     font/font_layout_test.c
     ${TB_FONT_DATA_SOURCE}
+    jobs/jobs_allocator_test.c
     jobs/jobs_test.c
     jobs/jobs_service_test.c
+    audio/audio_allocator_test.c
     audio/audio_test.c
     audio/mixer_stream_test.c
     audio/mixer_test.c
@@ -192,6 +195,7 @@ set(TB_TEST_CASE_SOURCES
     media/wav_malformed_test.c
     media/wav_test.c
     media/wav_write_test.c
+    data_model/data_allocator_test.c
     data_model/data_document_test.c
     data_model/data_engine_formats_test.c
     data_model/data_fixture.c
@@ -270,6 +274,8 @@ set(TB_TEST_CASE_SOURCES
     game/kit_2d_test.c
     gui/gui_accessible_test.c
     gui/gui_actions_test.c
+    gui/gui_allocator_test.c
+    support/counting_allocator.c
     gui/gui_choice_test.c
     gui/gui_clipboard_test.c
     gui/gui_combobox_test.c
@@ -325,6 +331,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_treeview_test.c
     gui/gui_var_test.c
     gui/gui_watch_test.c
+    input/input_allocator_test.c
     input/input_bindings_test.c
     input/input_file_test.c
     input/input_gamepad_test.c
@@ -367,6 +374,7 @@ set(TB_TEST_CASE_SOURCES
     render/skinning_test.c
     render/sky_test.c
     rhi/rhi_test.c
+    ui/ui_allocator_test.c
     ui/ui_draw_test.c
     ui/ui_fixture.c
     ui/ui_test.c

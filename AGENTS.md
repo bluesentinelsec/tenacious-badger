@@ -1149,6 +1149,8 @@ Tests and agents may run on the author's real devices.
 | Custom item | An item of a game's own in the main or the pause menu: a name, a title, an order and a function |
 | Strings table | The menus' text by number, which a game replaces entry by entry; a missing entry is the engine's own |
 | Save slot (of the menus) | One of `slot-1` to `slot-N`, which the save screen lists in order whether or not it holds a save |
+| Subsystem's allocator | The allocator a subsystem is given when it is made, used for everything it allocates for itself and inherited by what it makes |
+| Counting allocator | The test allocator that checks the owner, size and alignment of every block it is handed back, and counts what a subsystem took |
 
 ## Open Questions
 

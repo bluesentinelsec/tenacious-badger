@@ -589,9 +589,11 @@ static tb_input_file_result tb_input_read_rules(tb_input_reader *reader,
     reader->modifier_count = modifiers != NULL ? tb_json_count(modifiers) : 0;
     reader->trigger_count = triggers != NULL ? tb_json_count(triggers) : 0;
     reader->modifiers =
-        tb_realloc_array(reader->modifiers, reader->modifier_count + 1, sizeof(*reader->modifiers));
+        tb_blocks_realloc_array(tb_input_blocks(reader->input), reader->modifiers,
+                                reader->modifier_count + 1, sizeof(*reader->modifiers));
     reader->triggers =
-        tb_realloc_array(reader->triggers, reader->trigger_count + 1, sizeof(*reader->triggers));
+        tb_blocks_realloc_array(tb_input_blocks(reader->input), reader->triggers,
+                                reader->trigger_count + 1, sizeof(*reader->triggers));
     for (size_t index = 0; result == TB_INPUT_FILE_OK && index < reader->modifier_count; index++)
     {
         const tb_json_value *const item = tb_json_at(modifiers, index);
@@ -973,13 +975,13 @@ tb_input_file_result tb_input_load(tb_input *input, const char *text, size_t len
         tb_input_rollback(input, action_count, context_count);
     }
 cleanup:
-    tb_free(reader.modifiers);
-    tb_free(reader.triggers);
+    tb_blocks_free(tb_input_blocks(input), reader.modifiers);
+    tb_blocks_free(tb_input_blocks(input), reader.triggers);
     tb_arena_destroy(arena);
     return result;
 }
 
-tb_input_file_result tb_input_read_vfs_file(tb_vfs *vfs, const char *path,
+tb_input_file_result tb_input_read_vfs_file(const tb_blocks *blocks, tb_vfs *vfs, const char *path,
                                             tb_input_file_error *error, char **text, size_t *length)
 {
     tb_stream stream = {0};
@@ -989,7 +991,8 @@ tb_input_file_result tb_input_read_vfs_file(tb_vfs *vfs, const char *path,
 
     *text = NULL;
     *length = 0;
-    const tb_vfs_result opened = tb_vfs_open(vfs, path, tb_str_length(path), NULL, &stream);
+    const tb_vfs_result opened =
+        tb_vfs_open(vfs, path, tb_str_length(path), &blocks->allocator, &stream);
     if (opened == TB_VFS_NOT_FOUND || opened == TB_VFS_NOT_A_FILE || opened == TB_VFS_INVALID)
     {
         return tb_input_fail_plain(error, TB_INPUT_FILE_NOT_FOUND, path, "no such file");
@@ -1005,7 +1008,7 @@ tb_input_file_result tb_input_read_vfs_file(tb_vfs *vfs, const char *path,
                                      "a file too large to read");
         goto cleanup;
     }
-    bytes = tb_malloc((size_t)size + 1);
+    bytes = tb_blocks_alloc(blocks, (size_t)size + 1);
     /* coverage-off: only a failing disk stops a read of a file of known size */
     if (tb_stream_read_exact(&stream, bytes, (size_t)size) != TB_STREAM_OK)
     {
@@ -1018,7 +1021,7 @@ tb_input_file_result tb_input_read_vfs_file(tb_vfs *vfs, const char *path,
     *length = (size_t)size;
     bytes = NULL;
 cleanup:
-    tb_free(bytes);
+    tb_blocks_free(blocks, bytes);
     (void)tb_stream_close(&stream);
     return result;
 }
@@ -1034,12 +1037,13 @@ tb_input_file_result tb_input_load_file(tb_input *input, tb_vfs *vfs, const char
     TB_ASSERT(input != NULL);
     TB_ASSERT(vfs != NULL);
     TB_ASSERT(path != NULL);
-    tb_input_file_result result = tb_input_read_vfs_file(vfs, path, found, &text, &length);
+    tb_input_file_result result =
+        tb_input_read_vfs_file(tb_input_blocks(input), vfs, path, found, &text, &length);
     if (result == TB_INPUT_FILE_OK)
     {
         result = tb_input_load(input, text, length, path, found);
     }
-    tb_free(text);
+    tb_blocks_free(tb_input_blocks(input), text);
     return result;
 }
 
@@ -1304,7 +1308,7 @@ tb_input_file_result tb_input_save(const tb_input *input, tb_stream *sink,
     TB_ASSERT(input != NULL);
     TB_ASSERT(sink != NULL);
     *found = (tb_input_file_error){.reason = ""};
-    writer.json = tb_json_writer_create(sink, TB_JSON_INDENTED, NULL);
+    writer.json = tb_json_writer_create(sink, TB_JSON_INDENTED, &tb_input_blocks(input)->allocator);
     tb_input_check(&writer, tb_json_write_begin_object(writer.json));
     tb_input_write_string(&writer, "format", TB_INPUT_FILE_FORMAT);
     tb_input_write_key(&writer, "version");

@@ -94,7 +94,12 @@ typedef struct tb_scene_options
  * merged into them by ID: an actor of the same ID takes its name, order,
  * `enabled` and tags, the base's components it does not name, and its
  * children merged the same way.
- * @param registry Required; it must outlive the scene.
+ * @param registry Required; it must outlive the scene. The scene takes its
+ * allocator (tb_data_registry_create()) and keeps it: the scene, its path,
+ * its actors' slots and what running it keeps come from it, and go back to
+ * it by tb_scene_destroy(). Its nodes are its document's, in an arena of the
+ * heap's. A scene stack and a flow are made with no registry, and are the
+ * heap's.
  * @param vfs Required; where the scene and those it names are read from, and
  * where the resources they name must be.
  * @param path The scene's VFS path, `/Game/Scenes/title.scene.json`.

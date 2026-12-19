@@ -112,6 +112,7 @@ typedef struct tb_gui_table
     size_t last_column;
     bool last_refused;
     tb_gui_string reason;
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
 } tb_gui_table;
 
 TB_STATIC_ASSERT(offsetof(tb_gui_table, edit) == 0, "a field is first in its kind's data");
@@ -288,7 +289,8 @@ static void tb_gui_table_rows(tb_gui_table *table)
     tb_gui_selection_resize(&table->selection, rows);
     if (rows > table->order_capacity)
     {
-        table->order = tb_realloc_array(table->order, rows, sizeof(*table->order));
+        table->order =
+            tb_blocks_realloc_array(table->blocks, table->order, rows, sizeof(*table->order));
         table->order_capacity = rows;
     }
     for (size_t row = 0; row < rows; row++)
@@ -305,7 +307,7 @@ static void tb_gui_table_rows(tb_gui_table *table)
         tb_gui_table_sorting sorting = {
             .table = table, .column = table->sort_column, .descending = table->descending};
         tb_sort_stable(table->order, count, sizeof(*table->order), tb_gui_table_compare, &sorting,
-                       NULL);
+                       &table->blocks->allocator);
     }
     table->hot = SIZE_MAX;
     if (table->editing && tb_gui_selection_place(table->order, count, table->edit_row) == SIZE_MAX)
@@ -506,8 +508,8 @@ size_t tb_table_add_column(tb_widget table, const tb_table_column_desc *desc)
     if (data->column_count == data->column_capacity)
     {
         data->column_capacity = data->column_capacity == 0 ? 8u : data->column_capacity * 2;
-        data->columns =
-            tb_realloc_array(data->columns, data->column_capacity, sizeof(*data->columns));
+        data->columns = tb_blocks_realloc_array(data->blocks, data->columns, data->column_capacity,
+                                                sizeof(*data->columns));
     }
     tb_gui_table_column *const column = &data->columns[data->column_count];
     *column = (tb_gui_table_column){
@@ -517,7 +519,7 @@ size_t tb_table_add_column(tb_widget table, const tb_table_column_desc *desc)
         .no_sort = chosen.no_sort};
     column->width =
         fmaxf(chosen.width > 0.0f ? chosen.width : TB_GUI_TABLE_COLUMN_WIDTH, column->minwidth);
-    tb_gui_string_set(&column->heading,
+    tb_gui_string_set(data->blocks, &column->heading,
                       tb_text_from_cstr(chosen.heading != NULL ? chosen.heading : ""));
     data->column_count++;
     /* A text filter over every column looks in this one too. */
@@ -682,7 +684,8 @@ bool tb_table_set_filter_text(tb_widget table, const char *text, const size_t *c
     {
         return false;
     }
-    tb_gui_string_set(&data->filter_text, tb_text_from_cstr(text != NULL ? text : ""));
+    tb_gui_string_set(data->blocks, &data->filter_text,
+                      tb_text_from_cstr(text != NULL ? text : ""));
     data->filter_column_count =
         column_count < TB_GUI_TABLE_FILTER_COLUMNS ? column_count : TB_GUI_TABLE_FILTER_COLUMNS;
     for (size_t index = 0; index < data->filter_column_count; index++)
@@ -790,8 +793,8 @@ size_t tb_table_selection(tb_widget table, size_t *rows, size_t capacity)
 }
 
 /* Add bytes to text that grows. */
-static void tb_gui_table_append(char **text, size_t *length, size_t *capacity, const char *bytes,
-                                size_t count)
+static void tb_gui_table_append(const tb_blocks *blocks, char **text, size_t *length,
+                                size_t *capacity, const char *bytes, size_t count)
 {
     /* An empty cell adds nothing, and there may be no text yet to add to. */
     if (count == 0)
@@ -801,7 +804,7 @@ static void tb_gui_table_append(char **text, size_t *length, size_t *capacity, c
     if (*length + count > *capacity)
     {
         *capacity = (*length + count) * 2;
-        *text = tb_realloc(*text, *capacity);
+        *text = tb_blocks_realloc(blocks, *text, *capacity);
     }
     memcpy(*text + *length, bytes, count);
     *length += count;
@@ -833,18 +836,18 @@ size_t tb_table_copy_rows(tb_widget table)
             const tb_text found = tb_gui_table_cell_copy(data, row, column, cell);
             if (column > 0)
             {
-                tb_gui_table_append(&text, &length, &capacity, "\t", 1);
+                tb_gui_table_append(data->blocks, &text, &length, &capacity, "\t", 1);
             }
-            tb_gui_table_append(&text, &length, &capacity, found.bytes, found.length);
+            tb_gui_table_append(data->blocks, &text, &length, &capacity, found.bytes, found.length);
         }
-        tb_gui_table_append(&text, &length, &capacity, "\n", 1);
+        tb_gui_table_append(data->blocks, &text, &length, &capacity, "\n", 1);
         copied++;
     }
     if (copied > 0)
     {
         tb_gui_set_clipboard(table.gui, tb_text_make(text, length));
     }
-    tb_free(text);
+    tb_blocks_free(data->blocks, text);
     return copied;
 }
 
@@ -1004,7 +1007,8 @@ bool tb_table_end_edit(tb_widget table, bool commit)
     after->last_row = after->edit_row;
     after->last_column = after->edit_column;
     after->last_refused = !taken;
-    tb_gui_string_set(&after->reason, tb_text_from_cstr(!taken && reason != NULL ? reason : ""));
+    tb_gui_string_set(after->blocks, &after->reason,
+                      tb_text_from_cstr(!taken && reason != NULL ? reason : ""));
     after->edit_refused = !taken;
     after->editing = !taken;
     tb_gui_table_call(table, after->edit_command);
@@ -1037,11 +1041,11 @@ static void tb_gui_table_init(tb_widget widget, void *data)
 {
     tb_gui_table *const table = data;
 
-    (void)widget;
-    tb_gui_field_init(&table->edit, false);
+    table->blocks = &widget.gui->blocks;
+    tb_gui_field_init(&table->edit, &widget.gui->blocks, false);
     /* Its text is the table's until the edit ends. */
     table->edit.deferred = true;
-    tb_gui_selection_init(&table->selection);
+    tb_gui_selection_init(&table->selection, table->blocks);
     table->sort_column = SIZE_MAX;
     table->resizing = SIZE_MAX;
     table->pressed_heading = SIZE_MAX;
@@ -1059,12 +1063,12 @@ static void tb_gui_table_destroy(tb_widget widget, void *data)
     }
     for (size_t column = 0; column < table->column_count; column++)
     {
-        tb_gui_string_free(&table->columns[column].heading);
+        tb_gui_string_free(table->blocks, &table->columns[column].heading);
     }
-    tb_free(table->columns);
-    tb_free(table->order);
-    tb_gui_string_free(&table->filter_text);
-    tb_gui_string_free(&table->reason);
+    tb_blocks_free(table->blocks, table->columns);
+    tb_blocks_free(table->blocks, table->order);
+    tb_gui_string_free(table->blocks, &table->filter_text);
+    tb_gui_string_free(table->blocks, &table->reason);
     tb_gui_selection_free(&table->selection);
     tb_gui_field_free(&table->edit);
 }

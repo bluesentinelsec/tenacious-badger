@@ -121,6 +121,7 @@ typedef struct tb_gui_treeview
     bool moving; /* the move command is being called */
     bool move_refused;
     tb_tree_move move;
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
 } tb_gui_treeview;
 
 TB_STATIC_ASSERT(offsetof(tb_gui_treeview, edit) == 0, "a field is first in its kind's data");
@@ -136,14 +137,14 @@ static bool tb_gui_tree_has(const tb_gui_treeview *tree, tb_tree_item item)
     return (size_t)item < tree->count && tree->items[item].alive;
 }
 
-static void tb_gui_tree_free_node(tb_gui_tree_node *node)
+static void tb_gui_tree_free_node(const tb_blocks *blocks, tb_gui_tree_node *node)
 {
-    tb_gui_string_free(&node->text);
+    tb_gui_string_free(blocks, &node->text);
     for (size_t index = 0; index < node->value_count; index++)
     {
-        tb_gui_string_free(&node->values[index]);
+        tb_gui_string_free(blocks, &node->values[index]);
     }
-    tb_free(node->values);
+    tb_blocks_free(blocks, node->values);
     *node = (tb_gui_tree_node){0};
 }
 
@@ -152,7 +153,8 @@ static tb_tree_item tb_gui_tree_new_node(tb_gui_treeview *tree)
     if (tree->count == tree->capacity)
     {
         tree->capacity = tree->capacity == 0 ? TB_GUI_TREE_FIRST : tree->capacity * 2;
-        tree->items = tb_realloc_array(tree->items, tree->capacity, sizeof(*tree->items));
+        tree->items = tb_blocks_realloc_array(tree->blocks, tree->items, tree->capacity,
+                                              sizeof(*tree->items));
     }
     TB_ASSERT_MSG(tree->count < UINT32_MAX, "too many items in a tree");
     tree->items[tree->count] = (tb_gui_tree_node){.alive = true};
@@ -160,18 +162,20 @@ static tb_tree_item tb_gui_tree_new_node(tb_gui_treeview *tree)
     return (tb_tree_item)(tree->count - 1);
 }
 
-static void tb_gui_tree_set_value(tb_gui_tree_node *node, size_t column, tb_text text)
+static void tb_gui_tree_set_value(const tb_blocks *blocks, tb_gui_tree_node *node, size_t column,
+                                  tb_text text)
 {
     if (column >= node->value_count)
     {
-        node->values = tb_realloc_array(node->values, column + 1, sizeof(*node->values));
+        node->values =
+            tb_blocks_realloc_array(blocks, node->values, column + 1, sizeof(*node->values));
         for (size_t added = node->value_count; added <= column; added++)
         {
             node->values[added] = (tb_gui_string){0};
         }
         node->value_count = column + 1;
     }
-    tb_gui_string_set(&node->values[column], text);
+    tb_gui_string_set(blocks, &node->values[column], text);
 }
 
 /* Link an item as its parent's child before the child at `index`. */
@@ -243,7 +247,7 @@ static void tb_gui_tree_kill(tb_gui_treeview *tree, tb_tree_item item)
         tb_gui_tree_kill(tree, child);
         child = next;
     }
-    tb_gui_tree_free_node(&tree->items[item]);
+    tb_gui_tree_free_node(tree->blocks, &tree->items[item]);
 }
 
 static void tb_gui_tree_changed(tb_widget widget, tb_gui_treeview *tree)
@@ -257,8 +261,10 @@ static void tb_gui_tree_push_row(tb_gui_treeview *tree, tb_tree_item item, size_
     if (tree->row_count == tree->row_capacity)
     {
         tree->row_capacity = tree->row_capacity == 0 ? TB_GUI_TREE_FIRST : tree->row_capacity * 2;
-        tree->rows = tb_realloc_array(tree->rows, tree->row_capacity, sizeof(*tree->rows));
-        tree->depths = tb_realloc_array(tree->depths, tree->row_capacity, sizeof(*tree->depths));
+        tree->rows = tb_blocks_realloc_array(tree->blocks, tree->rows, tree->row_capacity,
+                                             sizeof(*tree->rows));
+        tree->depths = tb_blocks_realloc_array(tree->blocks, tree->depths, tree->row_capacity,
+                                               sizeof(*tree->depths));
     }
     tree->rows[tree->row_count] = item;
     tree->depths[tree->row_count] = depth;
@@ -323,12 +329,14 @@ tb_tree_item tb_treeview_insert(tb_widget treeview, tb_tree_item parent, size_t 
     }
     const tb_tree_item item = tb_gui_tree_new_node(tree);
     tb_gui_tree_node *const node = &tree->items[item];
-    tb_gui_string_set(&node->text, tb_text_from_cstr(chosen.text != NULL ? chosen.text : ""));
+    tb_gui_string_set(tree->blocks, &node->text,
+                      tb_text_from_cstr(chosen.text != NULL ? chosen.text : ""));
     node->open = chosen.open;
     for (size_t column = 0; column < chosen.value_count; column++)
     {
         const char *const value = chosen.values[column];
-        tb_gui_tree_set_value(node, column, tb_text_from_cstr(value != NULL ? value : ""));
+        tb_gui_tree_set_value(tree->blocks, node, column,
+                              tb_text_from_cstr(value != NULL ? value : ""));
     }
     tb_gui_tree_link(tree, parent, index, item);
     tb_gui_tree_changed(treeview, tree);
@@ -410,7 +418,7 @@ bool tb_treeview_set_text(tb_widget treeview, tb_tree_item item, const char *tex
     {
         return false;
     }
-    tb_gui_string_set(&node->text, tb_text_from_cstr(text));
+    tb_gui_string_set(&treeview.gui->blocks, &node->text, tb_text_from_cstr(text));
     return true;
 }
 
@@ -434,7 +442,7 @@ bool tb_treeview_set_value(tb_widget treeview, tb_tree_item item, size_t column,
     {
         return false;
     }
-    tb_gui_tree_set_value(node, column, tb_text_from_cstr(text));
+    tb_gui_tree_set_value(&treeview.gui->blocks, node, column, tb_text_from_cstr(text));
     return true;
 }
 
@@ -677,13 +685,14 @@ static size_t tb_gui_tree_add_column(tb_gui_treeview *tree, const char *heading,
     if (tree->column_count == tree->column_capacity)
     {
         tree->column_capacity = tree->column_capacity == 0 ? 4u : tree->column_capacity * 2;
-        tree->columns =
-            tb_realloc_array(tree->columns, tree->column_capacity, sizeof(*tree->columns));
+        tree->columns = tb_blocks_realloc_array(tree->blocks, tree->columns, tree->column_capacity,
+                                                sizeof(*tree->columns));
     }
     tb_gui_tree_column *const column = &tree->columns[tree->column_count];
     *column = (tb_gui_tree_column){.minwidth = minwidth > 0.0f ? minwidth : TB_GUI_COLUMN_MINIMUM};
     column->width = fmaxf(width, column->minwidth);
-    tb_gui_string_set(&column->heading, tb_text_from_cstr(heading != NULL ? heading : ""));
+    tb_gui_string_set(tree->blocks, &column->heading,
+                      tb_text_from_cstr(heading != NULL ? heading : ""));
     tree->column_count++;
     return tree->column_count - 1;
 }
@@ -964,7 +973,8 @@ bool tb_treeview_end_edit(tb_widget treeview, bool commit)
         after->edit.refused = false;
         return false;
     }
-    tb_gui_string_set(&after->items[after->editing].text, tb_gui_field_text(&after->edit));
+    tb_gui_string_set(after->blocks, &after->items[after->editing].text,
+                      tb_gui_field_text(&after->edit));
     after->editing = TB_TREE_ROOT;
     return true;
 }
@@ -1124,8 +1134,8 @@ static void tb_gui_treeview_init(tb_widget widget, void *data)
 {
     tb_gui_treeview *const tree = data;
 
-    (void)widget;
-    tb_gui_field_init(&tree->edit, false);
+    tree->blocks = &widget.gui->blocks;
+    tb_gui_field_init(&tree->edit, &widget.gui->blocks, false);
     /* Its text is the tree's until the rename ends. */
     tree->edit.deferred = true;
     (void)tb_gui_tree_new_node(tree);
@@ -1142,16 +1152,16 @@ static void tb_gui_treeview_destroy(tb_widget widget, void *data)
     (void)widget;
     for (size_t item = 0; item < tree->count; item++)
     {
-        tb_gui_tree_free_node(&tree->items[item]);
+        tb_gui_tree_free_node(tree->blocks, &tree->items[item]);
     }
     for (size_t column = 0; column < tree->column_count; column++)
     {
-        tb_gui_string_free(&tree->columns[column].heading);
+        tb_gui_string_free(tree->blocks, &tree->columns[column].heading);
     }
-    tb_free(tree->items);
-    tb_free(tree->columns);
-    tb_free(tree->rows);
-    tb_free(tree->depths);
+    tb_blocks_free(tree->blocks, tree->items);
+    tb_blocks_free(tree->blocks, tree->columns);
+    tb_blocks_free(tree->blocks, tree->rows);
+    tb_blocks_free(tree->blocks, tree->depths);
     tb_gui_field_free(&tree->edit);
 }
 
@@ -1799,7 +1809,7 @@ static bool tb_gui_treeview_set_heading(tb_widget widget, void *data, const tb_g
     tb_gui_treeview *const tree = data;
 
     (void)widget;
-    tb_gui_string_set(&tree->columns[0].heading, value->text);
+    tb_gui_string_set(tree->blocks, &tree->columns[0].heading, value->text);
     return true;
 }
 

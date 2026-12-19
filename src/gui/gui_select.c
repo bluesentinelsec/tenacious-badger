@@ -9,15 +9,15 @@
 
 #define TB_GUI_BITS_PER_BYTE ((size_t)8)
 
-void tb_gui_selection_init(tb_gui_selection *selection)
+void tb_gui_selection_init(tb_gui_selection *selection, const tb_blocks *blocks)
 {
-    *selection = (tb_gui_selection){.active = SIZE_MAX, .anchor = SIZE_MAX};
+    *selection = (tb_gui_selection){.blocks = blocks, .active = SIZE_MAX, .anchor = SIZE_MAX};
 }
 
 void tb_gui_selection_free(tb_gui_selection *selection)
 {
-    tb_free(selection->bits);
-    tb_gui_selection_init(selection);
+    tb_blocks_free(selection->blocks, selection->bits);
+    tb_gui_selection_init(selection, selection->blocks);
 }
 
 static size_t tb_gui_selection_bytes(size_t count)
@@ -35,7 +35,7 @@ static void tb_gui_selection_reserve(tb_gui_selection *selection)
     {
         return;
     }
-    selection->bits = tb_realloc(selection->bits, bytes);
+    selection->bits = tb_blocks_realloc(selection->blocks, selection->bits, bytes);
     memset(selection->bits + selection->capacity, 0, bytes - selection->capacity);
     selection->capacity = bytes;
 }

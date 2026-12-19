@@ -29,24 +29,29 @@ static size_t tb_gui_grown(size_t capacity)
  * Text a widget owns.
  * ------------------------------------------------------------------------- */
 
-void tb_gui_string_set(tb_gui_string *string, tb_text text)
+void tb_gui_string_set(const tb_blocks *blocks, tb_gui_string *string, tb_text text)
 {
-    char *const bytes = tb_malloc(text.length + 1);
+    /* The text may be the string's own: it is copied before that goes. */
+    char *const bytes = tb_blocks_copy_text(blocks, text.bytes, text.length);
 
-    if (text.length > 0)
-    {
-        memcpy(bytes, text.bytes, text.length);
-    }
-    bytes[text.length] = '\0';
-    tb_free(string->bytes);
+    tb_blocks_free(blocks, string->bytes);
     string->bytes = bytes;
     string->length = text.length;
 }
 
-void tb_gui_string_free(tb_gui_string *string)
+void tb_gui_string_free(const tb_blocks *blocks, tb_gui_string *string)
 {
-    tb_free(string->bytes);
+    tb_blocks_free(blocks, string->bytes);
     *string = (tb_gui_string){0};
+}
+
+tb_blocks tb_gui_blocks_of(tb_widget widget)
+{
+    if (widget.gui == NULL)
+    {
+        return tb_blocks_make(NULL);
+    }
+    return widget.gui->blocks;
 }
 
 tb_text tb_gui_string_text(const tb_gui_string *string)
@@ -159,7 +164,8 @@ static uint32_t tb_gui_take_slot(tb_gui *gui)
     if (gui->node_count == gui->node_capacity)
     {
         gui->node_capacity = tb_gui_grown(gui->node_capacity);
-        gui->nodes = tb_realloc_array(gui->nodes, gui->node_capacity, sizeof(*gui->nodes));
+        gui->nodes = tb_blocks_realloc_array(&gui->blocks, gui->nodes, gui->node_capacity,
+                                             sizeof(*gui->nodes));
     }
     TB_ASSERT_MSG(gui->node_count < TB_GUI_NO_NODE, "too many widgets");
     gui->nodes[gui->node_count] = (tb_gui_node){.generation = 1};
@@ -167,12 +173,13 @@ static uint32_t tb_gui_take_slot(tb_gui *gui)
     return (uint32_t)(gui->node_count - 1);
 }
 
-static void tb_gui_push_slot(uint32_t **slots, size_t *count, size_t *capacity, uint32_t slot)
+static void tb_gui_push_slot(tb_gui *gui, uint32_t **slots, size_t *count, size_t *capacity,
+                             uint32_t slot)
 {
     if (*count == *capacity)
     {
         *capacity = tb_gui_grown(*capacity);
-        *slots = tb_realloc_array(*slots, *capacity, sizeof(**slots));
+        *slots = tb_blocks_realloc_array(&gui->blocks, *slots, *capacity, sizeof(**slots));
     }
     (*slots)[*count] = slot;
     (*count)++;
@@ -202,7 +209,7 @@ static void tb_gui_fill_slot(tb_gui *gui, uint32_t index, const tb_widget_class 
                           .scale = 1.0f};
     if (kind->data_size > 0)
     {
-        node->data = tb_calloc(1, kind->data_size);
+        node->data = tb_blocks_calloc(&gui->blocks, 1, kind->data_size);
     }
     gui->alive_count++;
 }
@@ -292,19 +299,20 @@ static void tb_gui_release(tb_gui *gui, uint32_t index)
         const tb_gui_property *const described = &kind->properties[property];
         if (described->type == TB_GUI_TYPE_TEXT && described->get == NULL && described->set == NULL)
         {
-            tb_gui_string_free((tb_gui_string *)((char *)node->data + described->offset));
+            tb_gui_string_free(&gui->blocks,
+                               (tb_gui_string *)((char *)node->data + described->offset));
         }
     }
-    tb_free(node->data);
+    tb_blocks_free(&gui->blocks, node->data);
     tb_gui_style_release(gui, index);
-    tb_gui_string_free(&node->name);
-    tb_gui_string_free(&node->style);
-    tb_gui_string_free(&node->accessible_name);
-    tb_free(node->bindings);
-    tb_gui_axis_free(&node->axes[TB_GUI_COLUMNS]);
-    tb_gui_axis_free(&node->axes[TB_GUI_ROWS]);
+    tb_gui_string_free(&gui->blocks, &node->name);
+    tb_gui_string_free(&gui->blocks, &node->style);
+    tb_gui_string_free(&gui->blocks, &node->accessible_name);
+    tb_blocks_free(&gui->blocks, node->bindings);
+    tb_gui_axis_free(&gui->blocks, &node->axes[TB_GUI_COLUMNS]);
+    tb_gui_axis_free(&gui->blocks, &node->axes[TB_GUI_ROWS]);
     *node = (tb_gui_node){.generation = node->generation};
-    tb_gui_push_slot(&gui->free_slots, &gui->free_count, &gui->free_capacity, index);
+    tb_gui_push_slot(gui, &gui->free_slots, &gui->free_count, &gui->free_capacity, index);
 }
 
 /* Mark a widget and its children destroyed, children first: their handles
@@ -328,7 +336,7 @@ static void tb_gui_kill(tb_gui *gui, uint32_t index)
     tb_gui_forget_widget(gui, widget);
     if (gui->dispatch_depth > 0)
     {
-        tb_gui_push_slot(&gui->deferred, &gui->deferred_count, &gui->deferred_capacity, index);
+        tb_gui_push_slot(gui, &gui->deferred, &gui->deferred_count, &gui->deferred_capacity, index);
         return;
     }
     tb_gui_release(gui, index);
@@ -351,9 +359,11 @@ tb_gui *tb_gui_create(const tb_gui_options *options)
 {
     static const tb_gui_options defaults = {0};
     const tb_gui_options *const chosen = options != NULL ? options : &defaults;
-    tb_gui *const gui = TB_NEW(tb_gui);
+    const tb_blocks blocks = tb_blocks_make(chosen->allocator);
+    tb_gui *const gui = TB_BLOCKS_NEW(&blocks, tb_gui);
     uint32_t root = 0;
 
+    gui->blocks = blocks;
     gui->theme = chosen->theme != NULL ? *chosen->theme : tb_ui_theme_dark();
     gui->catalog = chosen->catalog;
     gui->layer = chosen->layer != 0 ? chosen->layer : TB_GUI_DEFAULT_LAYER;
@@ -362,9 +372,10 @@ tb_gui *tb_gui_create(const tb_gui_options *options)
     gui->zoom = chosen->scale > 0.0f ? chosen->scale : 1.0f;
     gui->cursor = TB_CURSOR_ARROW;
     gui->arena = tb_arena_create(TB_GUI_ARENA_CHUNK);
-    gui->measured = tb_calloc(TB_GUI_MEASURE_PLACES, sizeof(*gui->measured));
+    gui->measured = tb_blocks_calloc(&gui->blocks, TB_GUI_MEASURE_PLACES, sizeof(*gui->measured));
     gui->layout_epoch = 1;
     gui->paint.arena = gui->arena;
+    gui->paint.blocks = &gui->blocks;
     gui->paint.scale = 1.0f;
     gui->view = tb_gui_compute_view(gui);
     tb_gui_navigation_create(gui);
@@ -390,7 +401,7 @@ void tb_gui_destroy(tb_gui *gui)
     tb_gui_watches_free(gui);
     tb_gui_names_free(gui);
     tb_gui_vars_free(gui);
-    tb_ui_clipboard_state_free(&gui->clipboard);
+    tb_ui_clipboard_state_free(&gui->clipboard, &gui->blocks);
     tb_gui_input_free(gui);
     tb_gui_navigation_free(gui);
     for (size_t index = 0; index < gui->node_count; index++)
@@ -405,23 +416,25 @@ void tb_gui_destroy(tb_gui *gui)
     {
         tb_font_close(gui->fonts[index].font);
     }
-    tb_free(gui->fonts);
-    tb_free(gui->measured);
+    tb_blocks_free(&gui->blocks, gui->fonts);
+    tb_blocks_free(&gui->blocks, gui->measured);
     tb_gui_animations_free(gui);
     tb_gui_timers_free(gui);
-    tb_free(gui->nodes);
-    tb_free(gui->free_slots);
-    tb_free(gui->deferred);
-    tb_free(gui->classes);
-    tb_free(gui->resized);
-    tb_free(gui->queue);
-    tb_free(gui->modals);
-    tb_free(gui->popups);
+    tb_blocks_free(&gui->blocks, gui->nodes);
+    tb_blocks_free(&gui->blocks, gui->free_slots);
+    tb_blocks_free(&gui->blocks, gui->deferred);
+    tb_blocks_free(&gui->blocks, gui->classes);
+    tb_blocks_free(&gui->blocks, gui->resized);
+    tb_blocks_free(&gui->blocks, gui->queue);
+    tb_blocks_free(&gui->blocks, gui->modals);
+    tb_blocks_free(&gui->blocks, gui->popups);
     tb_gui_drag_free(gui);
     tb_gui_looks_free(gui);
     tb_ui_paint_free(&gui->paint);
     tb_arena_destroy(gui->arena);
-    tb_free(gui);
+    /* The GUI is itself a block of its memory: a copy outlives it. */
+    const tb_blocks blocks = gui->blocks;
+    tb_blocks_free(&blocks, gui);
 }
 
 void tb_gui_set_theme(tb_gui *gui, const tb_ui_theme *theme)
@@ -590,8 +603,8 @@ bool tb_gui_register_class(tb_gui *gui, const tb_widget_class *kind)
     if (gui->class_count == gui->class_capacity)
     {
         gui->class_capacity = tb_gui_grown(gui->class_capacity);
-        gui->classes =
-            tb_realloc_array((void *)gui->classes, gui->class_capacity, sizeof(*gui->classes));
+        gui->classes = tb_blocks_realloc_array(&gui->blocks, (void *)gui->classes,
+                                               gui->class_capacity, sizeof(*gui->classes));
     }
     gui->classes[gui->class_count] = kind;
     gui->class_count++;
@@ -858,14 +871,15 @@ static const tb_font *tb_gui_catalog_font(tb_gui *gui, tb_font_spec spec)
         }
     }
     if (spec.role < TB_FONT_ROLE_COUNT && tb_font_catalog_find_spec(gui->catalog, spec, &found) &&
-        !tb_font_catalog_open(gui->catalog, found, NULL, &font))
+        !tb_font_catalog_open(gui->catalog, found, &gui->blocks.allocator, &font))
     {
         font = NULL;
     }
     if (gui->font_count == gui->font_capacity)
     {
         gui->font_capacity = tb_gui_grown(gui->font_capacity);
-        gui->fonts = tb_realloc_array(gui->fonts, gui->font_capacity, sizeof(*gui->fonts));
+        gui->fonts = tb_blocks_realloc_array(&gui->blocks, gui->fonts, gui->font_capacity,
+                                             sizeof(*gui->fonts));
     }
     gui->fonts[gui->font_count] = (tb_gui_font_entry){.spec = spec, .font = font};
     gui->font_count++;

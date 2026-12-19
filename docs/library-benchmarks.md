@@ -125,7 +125,7 @@ rest.
 | The frame's timing | Not met: the loop takes a clock (`tb_game_loop_options`), and the runner passes none |
 | The input mapping | Partial: the loop's contexts are cleared and loaded; the runner cannot be given an input, or told to make none |
 | A render pass | Partial: the `draw` callback and `tb_renderer_draw_custom()` record inside the scene's pass; no pass of a caller's own, with its targets and its place in the frame |
-| A subsystem's allocator | Partial: the VFS, JSON, scripts, fonts, terminals, packages, containers and decoders take one; the GUI, the renderer, the RHI, the mixer, jobs, the data model, scenes, input, settings and windows do not |
+| A subsystem's allocator | Partial: the VFS, JSON, scripts, fonts, terminals, packages, containers and decoders take one, and so do the GUI and the immediate interface, the mixer and the audio facade, jobs, the input, and the data registry with its documents and scenes (`*_allocator.*`, `subsystem_allocators.subsystems_with_an_allocator_each_keep_their_memory_apart`). The mixer, the facade, jobs and the input take nothing from the heap; the GUI and the interface take one block, the frame's arena; the data model's arenas, which hold most of a document, stay on the heap (#737). Settings (#738), the renderer, the RHI and windows (#736) take none |
 | Where resources are loaded from | Partial: a VFS mounts a source of the application's (`tb_vfs_source_functions`); the runner keeps its VFS to itself |
 
 ### L. ABI and maturity

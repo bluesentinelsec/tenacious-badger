@@ -1899,7 +1899,7 @@ Sound in one to three calls: a device and a mixer opened together, a file played
 
 Mix prepared sounds into the float frames of an output device.
 
-- `tb_mixer *tb_mixer_create(const tb_audio_format *format, size_t voice_limit)`: Create a mixer for an exact device format
+- `tb_mixer *tb_mixer_create(format, voice_limit, allocator)`: Create a mixer for an exact device format
 - `void tb_mixer_destroy(tb_mixer *mixer)`: Release queued and playing voices
 - `tb_sound_result tb_mixer_prepare_clip(mixer, sound, clip)`: Copy and convert a sound once into the mixer's sample rate and channel layout
 - `bool tb_mixer_clip_destroy(tb_mixer_clip *clip)`: Release a clip when all queued and playing voices have finished with it
@@ -2170,7 +2170,7 @@ JSON (RFC 8259): a reader that reports values as it parses, a document tree buil
 
 The data model's files: a registry of typed records, and documents read, checked, migrated and written by it.
 
-- `tb_data_registry *tb_data_registry_create(void)`: Create an empty registry
+- `tb_data_registry *tb_data_registry_create(const tb_allocator *allocator)`: Create an empty registry
 - `void tb_data_registry_destroy(tb_data_registry *registry)`: Release a registry, its types and formats
 - `tb_data_result tb_data_register_engine(tb_data_registry *registry)`: Register the engine's formats, `badger-project` and `badger-scene`, their struct types
 - `tb_data_result tb_data_define_type(registry, info, type)`: Register a type, without fields

@@ -2238,7 +2238,7 @@ TB_TEST(game_menus, continue_follows_a_games_saves_as_documents)
 {
     menus_case made = {0};
     open_world(&made, CASE_NO_SAVES);
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_type *state = NULL;
     TB_TEST_REQUIRE_UINT(
         tb_data_define_type(registry, &(tb_data_type_info){.name = "state"}, &state), ==,

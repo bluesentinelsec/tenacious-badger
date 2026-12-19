@@ -10,9 +10,9 @@
 
 #include <string.h>
 
-void tb_ui_clipboard_state_free(tb_ui_clipboard_state *state)
+void tb_ui_clipboard_state_free(tb_ui_clipboard_state *state, const tb_blocks *blocks)
 {
-    tb_free(state->text);
+    tb_blocks_free(blocks, state->text);
     state->text = NULL;
     state->length = 0;
 }
@@ -27,7 +27,7 @@ void tb_ui_clipboard_state_set_functions(tb_ui_clipboard_state *state,
     state->fell_back = false;
 }
 
-tb_text tb_ui_clipboard_state_text(tb_ui_clipboard_state *state)
+tb_text tb_ui_clipboard_state_text(tb_ui_clipboard_state *state, const tb_blocks *blocks)
 {
     tb_ui_clipboard_read_function *const reader = state->functions.read;
     char *text = NULL;
@@ -39,10 +39,13 @@ tb_text tb_ui_clipboard_state_text(tb_ui_clipboard_state *state)
     }
     if (!state->own_is_newer && reader(state->functions.user, &text, &length))
     {
-        tb_free(state->text);
-        state->text = text;
+        /* What was read is the heap's (tb_ui_clipboard_read_function): it
+         * is kept as a copy in the interface's own memory, and released. */
+        tb_blocks_free(blocks, state->text);
+        state->text = text != NULL ? tb_blocks_copy_text(blocks, text, length) : NULL;
         state->length = text != NULL ? length : 0;
         state->fell_back = false;
+        tb_free(text);
     }
     else
     {
@@ -51,18 +54,14 @@ tb_text tb_ui_clipboard_state_text(tb_ui_clipboard_state *state)
     return tb_text_make(state->text != NULL ? state->text : "", state->length);
 }
 
-void tb_ui_clipboard_state_set_text(tb_ui_clipboard_state *state, tb_text text)
+void tb_ui_clipboard_state_set_text(tb_ui_clipboard_state *state, const tb_blocks *blocks,
+                                    tb_text text)
 {
     /* The text may be the clipboard's own, borrowed from it: copy first. */
     tb_ui_clipboard_write_function *const writer = state->functions.write;
-    char *const copy = tb_malloc(text.length + 1u);
+    char *const copy = tb_blocks_copy_text(blocks, text.bytes, text.length);
 
-    if (text.length > 0)
-    {
-        memcpy(copy, text.bytes, text.length);
-    }
-    copy[text.length] = '\0';
-    tb_free(state->text);
+    tb_blocks_free(blocks, state->text);
     state->text = copy;
     state->length = text.length;
     if (writer == NULL)

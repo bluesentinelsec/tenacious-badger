@@ -73,7 +73,7 @@ static void create_types(void *context)
 {
     registry_state *const state = context;
 
-    state->types = tb_data_registry_create();
+    state->types = tb_data_registry_create(NULL);
 }
 
 static void create_and_define_types(void *context)

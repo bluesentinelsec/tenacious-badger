@@ -34,6 +34,7 @@ typedef struct tb_gui_listbox_item
 
 typedef struct tb_gui_listbox
 {
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
     tb_gui_listbox_item *items;
     size_t count;
     size_t capacity;
@@ -62,7 +63,7 @@ static void tb_gui_listbox_init(tb_widget widget, void *data)
 {
     tb_gui_listbox *const listbox = data;
 
-    (void)widget;
+    listbox->blocks = &widget.gui->blocks;
     listbox->hot_row = SIZE_MAX;
 }
 
@@ -73,10 +74,10 @@ static void tb_gui_listbox_destroy(tb_widget widget, void *data)
     (void)widget;
     for (size_t index = 0; index < listbox->count; index++)
     {
-        tb_gui_string_free(&listbox->items[index].text);
+        tb_gui_string_free(listbox->blocks, &listbox->items[index].text);
     }
-    tb_free(listbox->items);
-    tb_gui_string_free(&listbox->joined);
+    tb_blocks_free(listbox->blocks, listbox->items);
+    tb_gui_string_free(listbox->blocks, &listbox->joined);
 }
 
 /* A list's style: its box, its rows', and its bar's. Its padding is each
@@ -122,7 +123,7 @@ static size_t tb_gui_listbox_rows_shown(const tb_gui_listbox *listbox)
 
 static void tb_gui_listbox_changed(tb_widget widget, tb_gui_listbox *listbox)
 {
-    tb_gui_string_free(&listbox->joined);
+    tb_gui_string_free(listbox->blocks, &listbox->joined);
     if (listbox->active >= listbox->count)
     {
         listbox->active = listbox->count > 0 ? listbox->count - 1 : 0;
@@ -136,13 +137,13 @@ static void tb_gui_listbox_insert_text(tb_gui_listbox *listbox, size_t index, tb
     if (listbox->count == listbox->capacity)
     {
         listbox->capacity = listbox->capacity == 0 ? TB_GUI_LISTBOX_FIRST : listbox->capacity * 2;
-        listbox->items =
-            tb_realloc_array(listbox->items, listbox->capacity, sizeof(*listbox->items));
+        listbox->items = tb_blocks_realloc_array(listbox->blocks, listbox->items, listbox->capacity,
+                                                 sizeof(*listbox->items));
     }
     memmove(&listbox->items[index + 1], &listbox->items[index],
             (listbox->count - index) * sizeof(*listbox->items));
     listbox->items[index] = (tb_gui_listbox_item){0};
-    tb_gui_string_set(&listbox->items[index].text, text);
+    tb_gui_string_set(listbox->blocks, &listbox->items[index].text, text);
     listbox->count++;
 }
 
@@ -150,7 +151,7 @@ static void tb_gui_listbox_clear(tb_gui_listbox *listbox)
 {
     for (size_t index = 0; index < listbox->count; index++)
     {
-        tb_gui_string_free(&listbox->items[index].text);
+        tb_gui_string_free(listbox->blocks, &listbox->items[index].text);
     }
     listbox->count = 0;
 }
@@ -181,7 +182,7 @@ size_t tb_listbox_delete(tb_widget listbox, size_t first, size_t count)
     const size_t removed = count < data->count - first ? count : data->count - first;
     for (size_t index = first; index < first + removed; index++)
     {
-        tb_gui_string_free(&data->items[index].text);
+        tb_gui_string_free(data->blocks, &data->items[index].text);
     }
     memmove(&data->items[first], &data->items[first + removed],
             (data->count - first - removed) * sizeof(*data->items));
@@ -754,7 +755,7 @@ static bool tb_gui_listbox_get_items(tb_widget widget, const void *data, tb_gui_
                    tb_size_add(length, 1, &length);
         }
         TB_ASSERT_MSG(fits, "a list's items are larger than memory");
-        char *const bytes = tb_malloc(length);
+        char *const bytes = tb_blocks_alloc(listbox->blocks, length);
         size_t at = 0;
         for (size_t index = 0; index < listbox->count; index++)
         {

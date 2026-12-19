@@ -114,6 +114,7 @@ void tb_gui_values_changed(tb_widget widget, tb_gui_command command);
  * buffer is the field's; a variable, when it has one, holds its text too. */
 typedef struct tb_gui_field
 {
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI its widget is of */
     tb_ui_editor editor;
     tb_var variable;    /* a text variable it edits, or none */
     uint64_t synced;    /* the variable's version its text was taken at */
@@ -180,7 +181,7 @@ size_t tb_gui_field_undo_count(const tb_gui_field *field);
 size_t tb_gui_field_redo_count(const tb_gui_field *field);
 
 /* Make and release a field's buffer. */
-void tb_gui_field_init(tb_gui_field *field, bool multiline);
+void tb_gui_field_init(tb_gui_field *field, const tb_blocks *blocks, bool multiline);
 void tb_gui_field_free(tb_gui_field *field);
 
 /* Its text, taken again from its variable when that changed elsewhere. */

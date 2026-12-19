@@ -297,7 +297,7 @@ static tb_data_registry *make_registry(void)
         {.name = "enabled", .kind = TB_DATA_KIND_BOOL},
         {.name = "tags", .kind = TB_DATA_KIND_LIST, .element_kind = TB_DATA_KIND_STRING},
     };
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_type *record = NULL;
     tb_data_type *root = NULL;
 

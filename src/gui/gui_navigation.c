@@ -84,12 +84,12 @@ static size_t tb_gui_grow(size_t capacity, size_t first)
     return capacity == 0 ? first : capacity * 2;
 }
 
-static void tb_gui_record_free(tb_gui_nav_record *record)
+static void tb_gui_record_free(const tb_blocks *blocks, tb_gui_nav_record *record)
 {
     for (size_t side = 0; side < TB_GUI_SIDES; side++)
     {
-        tb_gui_string_free(&record->paths[side]);
-        tb_gui_string_free(&record->written[side]);
+        tb_gui_string_free(blocks, &record->paths[side]);
+        tb_gui_string_free(blocks, &record->written[side]);
     }
 }
 
@@ -99,7 +99,7 @@ static void tb_gui_record_free(tb_gui_nav_record *record)
 
 void tb_gui_navigation_create(tb_gui *gui)
 {
-    gui->navigation = TB_NEW(tb_gui_navigation);
+    gui->navigation = TB_BLOCKS_NEW(&gui->blocks, tb_gui_navigation);
     tb_gui_reset_key_map(gui);
 }
 
@@ -109,13 +109,13 @@ void tb_gui_navigation_free(tb_gui *gui)
 
     for (size_t index = 0; index < navigation->record_count; index++)
     {
-        tb_gui_record_free(&navigation->records[index]);
+        tb_gui_record_free(&gui->blocks, &navigation->records[index]);
     }
-    tb_free(navigation->records);
-    tb_free(navigation->keys);
-    tb_free(navigation->actions);
-    tb_free(navigation->memories);
-    tb_free(navigation);
+    tb_blocks_free(&gui->blocks, navigation->records);
+    tb_blocks_free(&gui->blocks, navigation->keys);
+    tb_blocks_free(&gui->blocks, navigation->actions);
+    tb_blocks_free(&gui->blocks, navigation->memories);
+    tb_blocks_free(&gui->blocks, navigation);
     gui->navigation = NULL;
 }
 
@@ -169,8 +169,8 @@ bool tb_gui_map_key(tb_gui *gui, tb_key key, uint32_t modifiers, tb_gui_nav acti
     if (navigation->key_count == navigation->key_capacity)
     {
         navigation->key_capacity = tb_gui_grow(navigation->key_capacity, TB_GUI_FIRST_KEYS);
-        navigation->keys =
-            tb_realloc_array(navigation->keys, navigation->key_capacity, sizeof(*navigation->keys));
+        navigation->keys = tb_blocks_realloc_array(
+            &gui->blocks, navigation->keys, navigation->key_capacity, sizeof(*navigation->keys));
     }
     navigation->keys[navigation->key_count] =
         (tb_gui_key_binding){.key = key, .modifiers = modifiers, .action = action};
@@ -275,8 +275,9 @@ void tb_gui_feed_navigation(tb_gui *gui, tb_gui_nav action)
     if (navigation->action_count == navigation->action_capacity)
     {
         navigation->action_capacity = tb_gui_grow(navigation->action_capacity, TB_GUI_FIRST_KEYS);
-        navigation->actions = tb_realloc_array(navigation->actions, navigation->action_capacity,
-                                               sizeof(*navigation->actions));
+        navigation->actions =
+            tb_blocks_realloc_array(&gui->blocks, navigation->actions, navigation->action_capacity,
+                                    sizeof(*navigation->actions));
     }
     navigation->actions[navigation->action_count] =
         (tb_gui_fed_action){.action = action, .position = gui->queue_count};
@@ -354,7 +355,7 @@ static tb_gui_nav_record *tb_gui_record_made(tb_widget widget)
     {
         if (!tb_widget_alive(navigation->records[index].widget))
         {
-            tb_gui_record_free(&navigation->records[index]);
+            tb_gui_record_free(&widget.gui->blocks, &navigation->records[index]);
             continue;
         }
         navigation->records[kept] = navigation->records[index];
@@ -365,8 +366,9 @@ static tb_gui_nav_record *tb_gui_record_made(tb_widget widget)
     {
         navigation->record_capacity =
             tb_gui_grow(navigation->record_capacity, TB_GUI_FIRST_RECORDS);
-        navigation->records = tb_realloc_array(navigation->records, navigation->record_capacity,
-                                               sizeof(*navigation->records));
+        navigation->records =
+            tb_blocks_realloc_array(&widget.gui->blocks, navigation->records,
+                                    navigation->record_capacity, sizeof(*navigation->records));
     }
     tb_gui_nav_record *const made = &navigation->records[navigation->record_count];
     *made = (tb_gui_nav_record){.widget = widget};
@@ -399,7 +401,7 @@ bool tb_widget_set_focus_neighbor(tb_widget widget, tb_gui_nav side, tb_widget n
     tb_gui_nav_record *const record = tb_gui_record_made(widget);
     const size_t slot = tb_gui_side_slot(side);
     record->neighbors[slot] = neighbor;
-    tb_gui_string_free(&record->paths[slot]);
+    tb_gui_string_free(&widget.gui->blocks, &record->paths[slot]);
     return true;
 }
 
@@ -460,7 +462,8 @@ static bool tb_gui_get_neighbor(tb_widget widget, tb_gui_nav side, tb_gui_value 
     if (tb_widget_alive(record->neighbors[slot]) &&
         tb_widget_path(record->neighbors[slot], buffer, sizeof(buffer), &length))
     {
-        tb_gui_string_set(&record->written[slot], tb_text_make(buffer, length));
+        tb_gui_string_set(&widget.gui->blocks, &record->written[slot],
+                          tb_text_make(buffer, length));
         *value = tb_gui_text(tb_gui_string_text(&record->written[slot]));
     }
     return true;
@@ -474,7 +477,7 @@ static bool tb_gui_set_neighbor(tb_widget widget, tb_gui_nav side, const tb_gui_
 
     if (record != NULL)
     {
-        tb_gui_string_set(&record->paths[slot], value->text);
+        tb_gui_string_set(&widget.gui->blocks, &record->paths[slot], value->text);
         record->neighbors[slot] = TB_WIDGET_NONE;
     }
     return true;
@@ -736,8 +739,9 @@ void tb_gui_remember_focus(tb_gui *gui, tb_widget holder)
     {
         navigation->memory_capacity =
             tb_gui_grow(navigation->memory_capacity, TB_GUI_FIRST_RECORDS);
-        navigation->memories = tb_realloc_array(navigation->memories, navigation->memory_capacity,
-                                                sizeof(*navigation->memories));
+        navigation->memories =
+            tb_blocks_realloc_array(&gui->blocks, navigation->memories, navigation->memory_capacity,
+                                    sizeof(*navigation->memories));
     }
     navigation->memories[navigation->memory_count] =
         (tb_gui_focus_memory){.holder = holder.index, .focus = gui->focus};

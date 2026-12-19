@@ -6,6 +6,8 @@
 #include "badger/font.h"
 #include "badger/ui.h"
 
+#include "counting_allocator.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -40,6 +42,10 @@ struct ui_fixture
     char text[64];
     tb_vec4 color;
     tb_canvas_rect rect;
+    /* The interface's allocator: every case that closes its fixture is
+     * checked for a block released with a wrong size or never released.
+     * The fixture does not move while its interface lives. */
+    tb_counting_allocator memory;
 };
 
 /* An interface at a scale, 800 by 600 pixels; Roboto as its every font. */

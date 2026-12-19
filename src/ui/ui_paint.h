@@ -10,6 +10,8 @@
 #include "badger/arena.h"
 #include "badger/ui.h"
 
+#include "../core/blocks.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -21,7 +23,10 @@ typedef struct tb_ui_paint
     size_t count;
     size_t capacity;
     tb_arena *arena; /* borrowed: the commands' text, kept until it is reset */
-    float scale;     /* pixels a unit, to put edges on whole pixels */
+    /* Borrowed, and set before the first command: where `commands` come
+     * from, the memory of the interface the list is of (core/blocks.h). */
+    const tb_blocks *blocks;
+    float scale; /* pixels a unit, to put edges on whole pixels */
 } tb_ui_paint;
 
 /* A font's measures at a size, in units. */

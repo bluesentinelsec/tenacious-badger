@@ -117,6 +117,7 @@ typedef struct tb_ui_interaction
 
 struct tb_ui
 {
+    tb_blocks blocks; /* where everything it allocates comes from, its arena aside */
     tb_ui_theme theme;
     int32_t layer;
     uint32_t forget_frames;

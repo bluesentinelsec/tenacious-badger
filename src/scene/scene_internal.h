@@ -5,6 +5,8 @@
 
 #include "badger/scene.h"
 
+#include "../core/blocks.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -36,6 +38,10 @@ typedef struct tb_scene_attachment
 
 struct tb_scene
 {
+    /* Its registry's, copied: where the scene, its actors' slots and what
+     * running it keeps come from. Its document's nodes are in the
+     * document's arena. */
+    tb_blocks blocks;
     tb_data_document *document;
     char *path;
     tb_scene_actor *actors; /* [0] is unused: index 0 is no actor */
