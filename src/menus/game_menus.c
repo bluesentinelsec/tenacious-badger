@@ -907,6 +907,11 @@ static tb_game_menus_result tb_menus_show_from(tb_game_menus *menus, tb_game_men
     {
         return TB_GAME_MENUS_BUSY;
     }
+    /* Shown already: it keeps the way back it has. */
+    if (menus->screen == screen)
+    {
+        return TB_GAME_MENUS_OK;
+    }
     tb_gui_stats_of(menus->gui, &stats);
     menus->return_to[screen] = menus->screen;
     menus->return_focus[screen] = stats.focus;
@@ -1817,6 +1822,14 @@ void tb_game_menus_destroy(tb_game_menus *menus)
     if (menus->paused_loop)
     {
         tb_game_loop_set_paused(menus->desc.loop, false);
+    }
+    /* A fade on its way out would call menus that are gone: it goes on,
+     * and swaps nothing. */
+    if (menus->pending != TB_MENUS_ACTION_NONE && menus->desc.fade != NULL &&
+        menus->desc.fade->user == menus)
+    {
+        menus->desc.fade->swap = NULL;
+        menus->desc.fade->user = NULL;
     }
     menus->lowering_ui = menus->raised_ui;
     tb_menus_lower_ui(menus, true);

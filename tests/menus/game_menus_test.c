@@ -1263,6 +1263,15 @@ TB_TEST(game_menus, replace_the_strings_for_another_language_one_at_a_time)
             (tb_game_menus_string)(TB_GAME_MENUS_TEXT_SAVE_RESULT + TB_SAVE_DAMAGED)),
         ==, "damaged");
     TB_TEST_EXPECT_STRING(tb_game_menus_default_string(TB_GAME_MENUS_STRING_COUNT), ==, "");
+    /* Every string has the engine's own text. */
+    for (size_t string = 0; string < TB_GAME_MENUS_STRING_COUNT; string++)
+    {
+        const char *const own = tb_game_menus_default_string((tb_game_menus_string)string);
+        TB_TEST_CONTEXT("string %zu", string);
+        TB_TEST_REQUIRE(own != NULL);
+        TB_TEST_EXPECT(own[0] != '\0');
+    }
+    tb_test_context_clear();
 
     /* The question, and the options' own text, are the table's too. */
     TB_TEST_EXPECT_UINT(tb_game_menus_choose(made.menus, TB_GAME_MENUS_ITEM_QUIT), ==,
@@ -1661,6 +1670,16 @@ TB_TEST(game_menus, the_options_screen_is_used_alone_with_a_gui_and_the_settings
 
     /* Five tabs, each setting bound; a change is applied by the bar. */
     TB_TEST_EXPECT_UINT(tb_notebook_tab_count(tb_widget_find(screen, "panel/tabs")), ==, 5);
+    /* The layout travels as ASCII, and its text is still UTF-8 when built:
+     * the field of view is shown in degrees, with their sign. */
+    tb_gui_value format = {0};
+    TB_TEST_REQUIRE(tb_widget_get(tb_widget_find(screen, "panel/tabs/graphics/field_of_view"),
+                                  "format", &format));
+    TB_TEST_EXPECT(tb_text_equal(format.text, TB_TEXT("%.0f\xc2\xb0")));
+    for (size_t index = 0; index < length; index++)
+    {
+        TB_TEST_REQUIRE((unsigned char)layout[index] < 0x80u);
+    }
     TB_TEST_REQUIRE(tb_var_set_float(tb_gui_find_var(fixture.gui, "music_volume"), 0.25));
     TB_TEST_REQUIRE(tb_widget_invoke(tb_widget_find(screen, "panel/bar/apply")));
     TB_TEST_EXPECT_FLOAT(tb_setting_number(engine.audio.music_volume), ==, 0.25);
@@ -1995,6 +2014,25 @@ TB_TEST(game_menus, screens_change_through_the_fade_and_at_once_without_one)
     step(&made, FADE_FRAMES);
     TB_TEST_EXPECT(!tb_fade_transition_active(&made.fade));
     TB_TEST_EXPECT_FLOAT(tb_fade_cover(&made.fade.fade), ==, 0.0);
+    /* The options asked for while they show keep their way back. */
+    show(&made, TB_GAME_MENUS_OPTIONS);
+    TB_TEST_EXPECT_UINT(tb_game_menus_choose(made.menus, TB_GAME_MENUS_ITEM_OPTIONS), ==,
+                        TB_GAME_MENUS_OK);
+    TB_TEST_EXPECT(!tb_game_menus_busy(made.menus));
+    press(&made, TB_GAMEPAD_BUTTON_EAST);
+    step(&made, FADE_FRAMES);
+    TB_TEST_EXPECT_UINT(shown(&made), ==, TB_GAME_MENUS_MAIN);
+    /* Menus destroyed while a fade is on its way out: the fade goes on,
+     * and calls nothing of them. */
+    TB_TEST_EXPECT_UINT(tb_game_menus_show(made.menus, TB_GAME_MENUS_NONE), ==, TB_GAME_MENUS_OK);
+    TB_TEST_EXPECT(tb_game_menus_busy(made.menus));
+    tb_game_menus_destroy(made.menus);
+    made.menus = NULL;
+    for (size_t frame = 0; frame < FADE_FRAMES; frame++)
+    {
+        (void)tb_fade_transition_advance(&made.fade, 0.01);
+    }
+    TB_TEST_EXPECT(!tb_fade_transition_active(&made.fade));
     close_case(&made);
 
     /* The same fade, and no seconds. */

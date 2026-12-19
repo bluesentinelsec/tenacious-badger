@@ -578,7 +578,7 @@
                       "resolution": 1,
                       "length": 240,
                       "show_value": true,
-                      "format": "%.0f°",
+                      "format": "%.0f\u00b0",
                       "variable": "field_of_view"
                     },
                     "grid": {
@@ -705,7 +705,7 @@
                       "resolution": 0.05,
                       "length": 240,
                       "show_value": true,
-                      "format": "%.2f×",
+                      "format": "%.2f\u00d7",
                       "variable": "render_scale"
                     },
                     "grid": {
@@ -831,7 +831,7 @@
                     "kind": "combobox",
                     "name": "anisotropic_filtering",
                     "properties": {
-                      "values": "Off\n2×\n4×\n8×\n16×",
+                      "values": "Off\n2\u00d7\n4\u00d7\n8\u00d7\n16\u00d7",
                       "width": 18,
                       "variable": "anisotropic_filtering"
                     },

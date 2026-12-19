@@ -456,7 +456,9 @@ typedef struct tb_game_menus_desc
     float sound_gain;
     /** The transition screens come and go by: the menus start it and move
      * it on (tb_game_menus_update()), and the game draws its fade over the
-     * GUI (tb_fade_draw()). NULL for none. */
+     * GUI (tb_fade_draw()). It is the menus' alone while they are busy
+     * (tb_game_menus_busy()): a game that starts it then takes the change
+     * of screen away. NULL for none. */
     tb_fade_transition *fade;
     /** The seconds a screen takes to fade out, and the next to fade in; 0
      * changes screens at once. #TB_FADE_DEFAULT_SECONDS is a good length. */
@@ -569,8 +571,9 @@ TB_API tb_game_menus_result tb_game_menus_create_for_app(struct tb_app *app,
 
 /** @brief Release the menus: their screens, their commands and their
  * bindings of the loop's input. A loop the menus paused is resumed, and the
- * `ui` context is put back. The GUI goes on being walked by the loop's
- * input; stop that with tb_gui_use_input().
+ * `ui` context is put back. A fade on its way out goes on and changes
+ * nothing. The GUI goes on being walked by the loop's input; stop that
+ * with tb_gui_use_input().
  * @param menus The menus, or NULL to do nothing. */
 TB_API void tb_game_menus_destroy(tb_game_menus *menus);
 
