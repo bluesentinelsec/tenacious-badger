@@ -4,6 +4,9 @@
 `TB_PATH_WINDOWS` or `TB_PATH_POSIX` explicitly. Both are tested on every host.
 All inputs are bounded UTF-8 views without embedded NUL. Parts returned by
 `tb_path_parse` borrow the original input; builders return NUL-terminated text.
+`tb_path_from_string` gives the view of a terminated string, such as a
+command-line argument, for any function that takes a path:
+`tb_file_open(tb_path_from_string(arguments[1]), TB_FILE_READ, &file)`.
 
 Builders have bounded and `_new` forms. A NULL destination with capacity zero
 measures the bytes required, including NUL. Insufficient capacity returns
