@@ -39,9 +39,10 @@
  * Threads that do have work look at the heap whenever they run out of jobs
  * of their own, which is when they could take a job that has come due.
  *
- * A job that is only to be run once, now, has a state of zero, and that is
- * the only thing about any of this that it pays for: one reading before it
- * runs.
+ * A job that is only to be run once, now, pays for none of this. Whether
+ * its description asked for more is one field of its slot, and whether it
+ * has been cancelled is a bit of the generation that the thread which runs
+ * it reads in any case.
  *
  * The aim throughout is that a worker which has work touches nothing that
  * another thread writes. It takes jobs from its own queue, takes slots for
@@ -93,15 +94,13 @@
  * usual size of a cache line, which is the size of one on Apple processors. */
 #define TB_JOBS_CACHE_LINE_SIZE 128
 
-/* What is asked of a job beyond running it once, now: the bits of a slot's
- * state. A state of zero is a job that is simply run. */
-
-/* tb_jobs_cancel() named the job. */
-#define TB_JOBS_STATE_CANCEL UINT32_C(1)
-/* The job's description asked for something: a delay, an interval, an
- * outcome or a flag to stop it. Only then do those fields of its slot mean
- * anything. */
-#define TB_JOBS_STATE_EXTRAS UINT32_C(2)
+/* The highest bit of a slot's generation is not part of the generation: it
+ * says that tb_jobs_cancel() has named the job that has the slot. A thread
+ * that runs a job reads the slot's generation anyway, to move it on when the
+ * job has finished, so a job pays nothing to learn that it was not
+ * cancelled. A handle's generation never has the bit. */
+#define TB_JOBS_GENERATION_CANCEL UINT32_C(0x80000000)
+#define TB_JOBS_GENERATION_MASK UINT32_C(0x7FFFFFFF)
 
 /* Jobs that have come due which a thread takes out of the heap at a time,
  * before it lets go of the heap's lock to make them ready. */
@@ -122,7 +121,9 @@ struct tb_job_slot
     tb_job_slot *next_queued;
     /* Guards `first_edge`, and the moment at which `generation` changes. */
     tb_mutex lock;
-    /* Which use of the slot this is. It changes when the job finishes. */
+    /* Which use of the slot this is, in its lower bits: it changes when the
+     * job finishes. Its highest bit is TB_JOBS_GENERATION_CANCEL, set under
+     * `lock` by a thread that cancels the job. */
     tb_platform_atomic_u32 generation;
     /* Dependencies that have not finished, and one more while the job is
      * being submitted. The job is ready when it reaches zero. */
@@ -133,21 +134,22 @@ struct tb_job_slot
     uint32_t next_free;
     /* This slot. */
     uint32_t id;
-    tb_job_priority priority;
-    /* Zero for a job that is only to be run; else TB_JOBS_STATE_* bits.
-     * Written when the job is submitted, before any other thread knows of
-     * it, and under `lock` by a thread that cancels it. */
-    tb_platform_atomic_u32 state;
+    /* One of tb_job_priority, in a byte. */
+    uint8_t priority;
+    /* Whether the job's description asked for something: a delay, an
+     * interval, an outcome or a flag to stop it. Then the job has a record
+     * of extras; see tb_job_extras. Written when the job is submitted,
+     * before any other thread knows of it. */
+    bool has_extras;
+};
 
-    /* The scheduler the slot is of. Set when the slot is made. */
-    tb_jobs *jobs;
-    /* What the job's function reported, or TB_JOB_UNFINISHED for nothing.
-     * Written by the thread that runs the job. */
-    tb_job_status reported;
-    int64_t reported_value;
-
-    /* The rest means something only with TB_JOBS_STATE_EXTRAS. */
-
+/* What a job's description asked for beyond running it once, now. It is kept
+ * apart from the slot, in a block that is made when a job of the slot's
+ * block first asks, and found by the slot's identifier. So a slot is as
+ * small as it was before any of this, and a job that asks for nothing
+ * touches nothing more. */
+typedef struct tb_job_extras
+{
     /* The caller's flag that asks the job to stop, or NULL. */
     const tb_platform_atomic_u32 *cancel_request;
     /* Where to write how the job ended, or NULL. */
@@ -158,6 +160,10 @@ struct tb_job_slot
      * job or runs it, while the job is not in the heap; read under the
      * heap's lock while it is. */
     uint64_t deadline;
+    /* What the job's function reported, or TB_JOB_UNFINISHED for nothing.
+     * Written by the thread that runs the job. */
+    int64_t reported_value;
+    tb_job_status reported;
     /* The job's place in the heap of timers, plus one; zero while it is not
      * there. Guarded by the heap's lock. */
     uint32_t timer_index;
@@ -165,7 +171,7 @@ struct tb_job_slot
      * Written under the heap's lock before the job is made ready, and read
      * by the thread that then runs it. */
     bool is_timer_cancelled;
-};
+} tb_job_extras;
 
 /* One job waiting for another. */
 typedef struct tb_job_edge
@@ -304,6 +310,9 @@ struct tb_jobs
     tb_mutex pool_lock;
     tb_platform_atomic_pointer slot_blocks[TB_JOBS_SLOT_BLOCKS_MAX];
     tb_platform_atomic_u32 slot_count; /* Slots ever made. */
+    /* The extras of the slots of each block, made when one is first asked
+     * for. */
+    tb_platform_atomic_pointer extras_blocks[TB_JOBS_SLOT_BLOCKS_MAX];
     uint32_t free_slot;
     tb_platform_atomic_pointer edge_blocks[TB_JOBS_EDGE_BLOCKS_MAX];
     uint32_t edge_count; /* Edges ever made. */
@@ -320,8 +329,10 @@ static _Thread_local tb_jobs_worker *tb_jobs_this_worker = NULL;
  * of its own, so that looking writes nothing that is shared. */
 static _Thread_local size_t tb_jobs_next_victim_here = 0;
 
-/* The job that the calling thread is running, innermost, or NULL. */
+/* The job that the calling thread is running, innermost, or NULL, and the
+ * scheduler it is a job of. */
 static _Thread_local tb_job_slot *tb_jobs_running_slot = NULL;
+static _Thread_local tb_jobs *tb_jobs_running_scheduler = NULL;
 
 static _Noreturn void tb_jobs_fail(const char *diagnostic)
 {
@@ -367,6 +378,35 @@ static tb_job_edge *tb_jobs_edge(tb_jobs *jobs, uint32_t id)
     return &block[index % TB_JOBS_EDGES_PER_BLOCK];
 }
 
+/* The extras of the job that has a slot. The block is made at the first
+ * call for any slot of it, zeroed. */
+static tb_job_extras *tb_jobs_extras(tb_jobs *jobs, uint32_t id)
+{
+    const uint32_t index = id - 1;
+    tb_platform_atomic_pointer *const place = &jobs->extras_blocks[index / TB_JOBS_SLOTS_PER_BLOCK];
+    tb_job_extras *block = tb_platform_atomic_pointer_load(place);
+
+    if (block == NULL)
+    {
+        tb_mutex_lock(&jobs->pool_lock);
+        block = tb_platform_atomic_pointer_load(place);
+        if (block == NULL)
+        {
+            block = tb_calloc(TB_JOBS_SLOTS_PER_BLOCK, sizeof(tb_job_extras));
+            tb_platform_atomic_pointer_store(place, block);
+        }
+        tb_mutex_unlock(&jobs->pool_lock);
+    }
+    return &block[index % TB_JOBS_SLOTS_PER_BLOCK];
+}
+
+/* Which use of a slot this is: what a handle to the job that has the slot
+ * now holds. */
+static uint32_t tb_jobs_slot_generation(const tb_job_slot *slot)
+{
+    return tb_platform_atomic_u32_load(&slot->generation) & TB_JOBS_GENERATION_MASK;
+}
+
 /* Whether `id` names a slot that this scheduler has made. */
 static bool tb_jobs_has_slot(tb_jobs *jobs, uint32_t id)
 {
@@ -402,7 +442,6 @@ static tb_job_slot *tb_jobs_take_shared_slot(tb_jobs *jobs)
     tb_platform_atomic_u32_store(&jobs->slot_count, made + 1);
     slot = tb_jobs_slot(jobs, made + 1);
     slot->id = made + 1;
-    slot->jobs = jobs;
     return slot;
 }
 
@@ -613,7 +652,7 @@ static bool tb_jobs_reason_is_met(tb_jobs *jobs, const tb_jobs_reason *reason)
     {
         return tb_platform_atomic_size_load(&jobs->bounded_count) < jobs->pending_limit;
     }
-    return tb_platform_atomic_u32_load(&reason->slot->generation) != reason->generation;
+    return tb_jobs_slot_generation(reason->slot) != reason->generation;
 }
 
 /* Whether the thread is to stop looking for work: what it waits for has
@@ -662,7 +701,7 @@ static uint64_t tb_jobs_next_deadline(tb_jobs *jobs)
     tb_mutex_lock(&jobs->timer_lock);
     if (jobs->timer_length != 0)
     {
-        deadline = tb_jobs_slot(jobs, jobs->timers[0])->deadline;
+        deadline = tb_jobs_extras(jobs, jobs->timers[0])->deadline;
     }
     tb_mutex_unlock(&jobs->timer_lock);
     return deadline;
@@ -1143,14 +1182,14 @@ static void tb_jobs_count_down(tb_jobs *jobs, tb_jobs_worker *worker, tb_job_slo
 
 static uint64_t tb_jobs_timer_deadline(tb_jobs *jobs, size_t index)
 {
-    return tb_jobs_slot(jobs, jobs->timers[index])->deadline;
+    return tb_jobs_extras(jobs, jobs->timers[index])->deadline;
 }
 
 /* Puts a slot at a place in the heap, and tells the slot. Locked. */
 static void tb_jobs_timer_place(tb_jobs *jobs, size_t index, uint32_t id)
 {
     jobs->timers[index] = id;
-    tb_jobs_slot(jobs, id)->timer_index = (uint32_t)index + 1;
+    tb_jobs_extras(jobs, id)->timer_index = (uint32_t)index + 1;
 }
 
 /* Moves the slot at `index` towards the front until the one before it in
@@ -1158,7 +1197,7 @@ static void tb_jobs_timer_place(tb_jobs *jobs, size_t index, uint32_t id)
 static void tb_jobs_timer_sift_up(tb_jobs *jobs, size_t index)
 {
     const uint32_t id = jobs->timers[index];
-    const uint64_t deadline = tb_jobs_slot(jobs, id)->deadline;
+    const uint64_t deadline = tb_jobs_extras(jobs, id)->deadline;
 
     while (index > 0)
     {
@@ -1179,7 +1218,7 @@ static void tb_jobs_timer_sift_up(tb_jobs *jobs, size_t index)
 static void tb_jobs_timer_sift_down(tb_jobs *jobs, size_t index)
 {
     const uint32_t id = jobs->timers[index];
-    const uint64_t deadline = tb_jobs_slot(jobs, id)->deadline;
+    const uint64_t deadline = tb_jobs_extras(jobs, id)->deadline;
 
     for (;;)
     {
@@ -1210,7 +1249,7 @@ static tb_job_slot *tb_jobs_timer_remove_at(tb_jobs *jobs, size_t index)
     tb_job_slot *const slot = tb_jobs_slot(jobs, jobs->timers[index]);
     const size_t last = jobs->timer_length - 1;
 
-    slot->timer_index = 0;
+    tb_jobs_extras(jobs, slot->id)->timer_index = 0;
     jobs->timer_length = last;
     tb_platform_atomic_u32_store(&jobs->timer_count, (uint32_t)last);
     if (index != last)
@@ -1218,26 +1257,24 @@ static tb_job_slot *tb_jobs_timer_remove_at(tb_jobs *jobs, size_t index)
         /* The last takes the place, and goes where its deadline puts it. */
         tb_jobs_timer_place(jobs, index, jobs->timers[last]);
         tb_jobs_timer_sift_up(jobs, index);
-        tb_jobs_timer_sift_down(jobs, tb_jobs_slot(jobs, jobs->timers[last])->timer_index - 1);
+        tb_jobs_timer_sift_down(jobs, tb_jobs_extras(jobs, jobs->timers[last])->timer_index - 1);
     }
     return slot;
 }
 
 /* Whether a job has been asked to stop: by tb_jobs_cancel(), or by the flag
  * its description named. */
-static bool tb_jobs_slot_is_cancel_requested(const tb_job_slot *slot)
+static bool tb_jobs_slot_is_cancel_requested(tb_jobs *jobs, const tb_job_slot *slot)
 {
-    const uint32_t state = tb_platform_atomic_u32_load(&slot->state);
-
-    if ((state & TB_JOBS_STATE_CANCEL) != 0)
+    if ((tb_platform_atomic_u32_load(&slot->generation) & TB_JOBS_GENERATION_CANCEL) != 0)
     {
         return true;
     }
-    return (state & TB_JOBS_STATE_EXTRAS) != 0 && slot->cancel_request != NULL &&
-           tb_platform_atomic_u32_load(slot->cancel_request) != 0;
+    return slot->has_extras && tb_jobs_extras(jobs, slot->id)->cancel_request != NULL &&
+           tb_platform_atomic_u32_load(tb_jobs_extras(jobs, slot->id)->cancel_request) != 0;
 }
 
-/* Puts a job in the heap, to wait until `slot->deadline`. Returns false,
+/* Puts a job in the heap, to wait until `tb_jobs_extras(jobs, slot->id)->deadline`. Returns false,
  * and does nothing, when the job is not to wait: it has been asked to stop,
  * or the scheduler is being destroyed. `*is_first` says whether the job is
  * now the one due first, which a sleeping thread must hear of.
@@ -1250,7 +1287,7 @@ static bool tb_jobs_timer_add(tb_jobs *jobs, tb_job_slot *slot, bool *is_first)
     *is_first = false;
     tb_mutex_lock(&jobs->timer_lock);
     if (tb_platform_atomic_u32_load(&jobs->is_draining) != 0 ||
-        tb_jobs_slot_is_cancel_requested(slot))
+        tb_jobs_slot_is_cancel_requested(jobs, slot))
     {
         tb_mutex_unlock(&jobs->timer_lock);
         return false;
@@ -1323,7 +1360,7 @@ static void tb_jobs_release_all_timers(tb_jobs *jobs)
         while (count < TB_JOBS_DUE_BATCH && jobs->timer_length != 0)
         {
             taken[count] = tb_jobs_timer_remove_at(jobs, jobs->timer_length - 1);
-            taken[count]->is_timer_cancelled = true;
+            tb_jobs_extras(jobs, taken[count]->id)->is_timer_cancelled = true;
             count++;
         }
         tb_mutex_unlock(&jobs->timer_lock);
@@ -1346,10 +1383,11 @@ static bool tb_jobs_timer_cancel(tb_jobs *jobs, tb_job_slot *slot, uint32_t gene
     bool was_waiting = false;
 
     tb_mutex_lock(&jobs->timer_lock);
-    if (slot->timer_index != 0 && tb_platform_atomic_u32_load(&slot->generation) == generation)
+    if (tb_jobs_extras(jobs, slot->id)->timer_index != 0 &&
+        tb_jobs_slot_generation(slot) == generation)
     {
-        (void)tb_jobs_timer_remove_at(jobs, slot->timer_index - 1);
-        slot->is_timer_cancelled = true;
+        (void)tb_jobs_timer_remove_at(jobs, tb_jobs_extras(jobs, slot->id)->timer_index - 1);
+        tb_jobs_extras(jobs, slot->id)->is_timer_cancelled = true;
         was_waiting = true;
     }
     tb_mutex_unlock(&jobs->timer_lock);
@@ -1372,7 +1410,8 @@ static uint64_t tb_jobs_time_after(uint64_t time, uint64_t more)
 static bool tb_jobs_repeat(tb_jobs *jobs, tb_job_slot *slot)
 {
     const uint64_t now = tb_platform_clock_nanoseconds();
-    uint64_t next = tb_jobs_time_after(slot->deadline, slot->interval);
+    uint64_t next = tb_jobs_time_after(tb_jobs_extras(jobs, slot->id)->deadline,
+                                       tb_jobs_extras(jobs, slot->id)->interval);
     bool is_first = false;
 
     /* A time that was missed is not made up. */
@@ -1380,7 +1419,7 @@ static bool tb_jobs_repeat(tb_jobs *jobs, tb_job_slot *slot)
     {
         next = now;
     }
-    slot->deadline = next;
+    tb_jobs_extras(jobs, slot->id)->deadline = next;
     /* Its time is all it waits for now. */
     tb_platform_atomic_size_store(&slot->pending, 1);
     if (!tb_jobs_timer_add(jobs, slot, &is_first))
@@ -1397,42 +1436,47 @@ static bool tb_jobs_repeat(tb_jobs *jobs, tb_job_slot *slot)
 /* Calls a job's function, as the job that the calling thread is running. A
  * job that waits runs other jobs on top of itself, so the one beneath is
  * put back. */
-static void tb_jobs_call(tb_job_slot *slot)
+static void tb_jobs_call(tb_jobs *jobs, tb_job_slot *slot)
 {
     tb_job_slot *const outer = tb_jobs_running_slot;
+    tb_jobs *const outer_scheduler = tb_jobs_running_scheduler;
 
     tb_jobs_running_slot = slot;
+    tb_jobs_running_scheduler = jobs;
     slot->function(slot->argument);
     tb_jobs_running_slot = outer;
+    tb_jobs_running_scheduler = outer_scheduler;
 }
 
-/* Runs a job of which more is asked than running it: one with a state that
- * is not zero. Returns false when the job repeats and is to run again,
- * which leaves it unfinished and another thread's. */
-static bool tb_jobs_run_with_state(tb_jobs *jobs, tb_job_slot *slot, uint32_t state)
+/* Runs a job of which more is asked than running it: one whose description
+ * asked for something, or that was cancelled before it started. Returns
+ * false when the job repeats and is to run again, which leaves it unfinished
+ * and another thread's. */
+static bool tb_jobs_run_with_extras(tb_jobs *jobs, tb_job_slot *slot)
 {
-    const bool has_extras = (state & TB_JOBS_STATE_EXTRAS) != 0;
+    const bool has_extras = slot->has_extras;
     tb_job_status status = TB_JOB_SUCCEEDED;
     int64_t value = 0;
 
-    if ((has_extras && slot->is_timer_cancelled) || tb_jobs_slot_is_cancel_requested(slot))
+    if ((has_extras && tb_jobs_extras(jobs, slot->id)->is_timer_cancelled) ||
+        tb_jobs_slot_is_cancel_requested(jobs, slot))
     {
         /* Asked to stop before it started: it does not start. */
         status = TB_JOB_CANCELLED;
     }
     else
     {
-        slot->reported = TB_JOB_UNFINISHED;
+        tb_jobs_extras(jobs, slot->id)->reported = TB_JOB_UNFINISHED;
         if (slot->function != NULL)
         {
-            tb_jobs_call(slot);
+            tb_jobs_call(jobs, slot);
         }
-        if (slot->reported != TB_JOB_UNFINISHED)
+        if (tb_jobs_extras(jobs, slot->id)->reported != TB_JOB_UNFINISHED)
         {
-            status = slot->reported;
-            value = slot->reported_value;
+            status = tb_jobs_extras(jobs, slot->id)->reported;
+            value = tb_jobs_extras(jobs, slot->id)->reported_value;
         }
-        else if (has_extras && slot->interval != 0)
+        else if (has_extras && tb_jobs_extras(jobs, slot->id)->interval != 0)
         {
             if (tb_jobs_repeat(jobs, slot))
             {
@@ -1450,29 +1494,33 @@ static bool tb_jobs_run_with_state(tb_jobs *jobs, tb_job_slot *slot, uint32_t st
         (void)tb_platform_atomic_size_add(&jobs->cancelled_count, 1);
     }
     /* Written before the job is finished: whoever waits for it reads it. */
-    if (has_extras && slot->outcome != NULL)
+    if (has_extras && tb_jobs_extras(jobs, slot->id)->outcome != NULL)
     {
-        slot->outcome->value = value;
-        slot->outcome->status = status;
+        tb_jobs_extras(jobs, slot->id)->outcome->value = value;
+        tb_jobs_extras(jobs, slot->id)->outcome->status = status;
     }
     return true;
 }
 
 static void tb_jobs_run_slot(tb_jobs *jobs, tb_jobs_worker *worker, tb_job_slot *slot)
 {
-    const uint32_t state = tb_platform_atomic_u32_load(&slot->state);
+    /* Read before the job runs, for the request to stop that it may hold,
+     * and used when the job has finished, to move it on. Only this thread
+     * moves it on, and a request that comes meanwhile is for a job that is
+     * running, which asks for itself. */
+    const uint32_t generation = tb_platform_atomic_u32_load(&slot->generation);
     uint32_t first_edge = 0;
     uint32_t last_edge = 0;
     uint32_t edge_id = 0;
 
-    if (state == 0)
+    if ((generation & TB_JOBS_GENERATION_CANCEL) == 0 && !slot->has_extras)
     {
         if (slot->function != NULL)
         {
-            tb_jobs_call(slot);
+            tb_jobs_call(jobs, slot);
         }
     }
-    else if (!tb_jobs_run_with_state(jobs, slot, state))
+    else if (!tb_jobs_run_with_extras(jobs, slot))
     {
         return;
     }
@@ -1481,8 +1529,7 @@ static void tb_jobs_run_slot(tb_jobs *jobs, tb_jobs_worker *worker, tb_job_slot 
      * same lock the list of jobs that wait for it is closed: a job that
      * comes to depend on it now sees the new generation and does not wait. */
     tb_mutex_lock(&slot->lock);
-    tb_platform_atomic_u32_store(&slot->generation,
-                                 tb_platform_atomic_u32_load(&slot->generation) + 1);
+    tb_platform_atomic_u32_store(&slot->generation, (generation + 1) & TB_JOBS_GENERATION_MASK);
     first_edge = slot->first_edge;
     slot->first_edge = 0;
     tb_mutex_unlock(&slot->lock);
@@ -1726,6 +1773,10 @@ void tb_jobs_destroy(tb_jobs *jobs)
     {
         tb_free(tb_platform_atomic_pointer_load(&jobs->edge_blocks[block]));
     }
+    for (uint32_t block = 0; block < TB_JOBS_SLOT_BLOCKS_MAX; block++)
+    {
+        tb_free(tb_platform_atomic_pointer_load(&jobs->extras_blocks[block]));
+    }
     tb_free(jobs->timers);
     tb_free(jobs->queue_storage);
     tb_free(jobs->workers);
@@ -1753,7 +1804,7 @@ static void tb_jobs_depend(tb_jobs *jobs, tb_job_slot *slot, tb_job on)
     }
     other = tb_jobs_slot(jobs, on.slot);
     /* Most often it has finished already, and nothing is needed. */
-    if (tb_platform_atomic_u32_load(&other->generation) != on.generation)
+    if (tb_jobs_slot_generation(other) != on.generation)
     {
         return;
     }
@@ -1763,7 +1814,7 @@ static void tb_jobs_depend(tb_jobs *jobs, tb_job_slot *slot, tb_job on)
     /* Looked at again under the lock that the job finishes under: either
      * it sees this edge when it finishes, or it has finished. */
     tb_mutex_lock(&other->lock);
-    if (tb_platform_atomic_u32_load(&other->generation) == on.generation)
+    if (tb_jobs_slot_generation(other) == on.generation)
     {
         edge->next = other->first_edge;
         other->first_edge = edge_id;
@@ -1844,21 +1895,21 @@ static bool tb_jobs_set_extras(tb_jobs *jobs, tb_job_slot *slot,
 {
     bool is_first = false;
 
-    slot->cancel_request = description->cancel_request;
-    slot->outcome = description->outcome;
-    slot->interval = description->interval_nanoseconds;
-    slot->timer_index = 0;
-    slot->is_timer_cancelled = false;
-    slot->deadline = 0;
-    if (slot->outcome != NULL)
+    tb_jobs_extras(jobs, slot->id)->cancel_request = description->cancel_request;
+    tb_jobs_extras(jobs, slot->id)->outcome = description->outcome;
+    tb_jobs_extras(jobs, slot->id)->interval = description->interval_nanoseconds;
+    tb_jobs_extras(jobs, slot->id)->timer_index = 0;
+    tb_jobs_extras(jobs, slot->id)->is_timer_cancelled = false;
+    tb_jobs_extras(jobs, slot->id)->deadline = 0;
+    if (tb_jobs_extras(jobs, slot->id)->outcome != NULL)
     {
-        *slot->outcome = (tb_job_outcome){0};
+        *tb_jobs_extras(jobs, slot->id)->outcome = (tb_job_outcome){0};
     }
     if (description->delay_nanoseconds == 0 && description->interval_nanoseconds == 0)
     {
         return false;
     }
-    slot->deadline =
+    tb_jobs_extras(jobs, slot->id)->deadline =
         tb_jobs_time_after(tb_platform_clock_nanoseconds(), description->delay_nanoseconds);
     if (description->delay_nanoseconds == 0)
     {
@@ -1870,7 +1921,7 @@ static bool tb_jobs_set_extras(tb_jobs *jobs, tb_job_slot *slot,
     if (!tb_jobs_timer_add(jobs, slot, &is_first))
     {
         /* It is not to wait: it runs at its turn, and ends as cancelled. */
-        slot->is_timer_cancelled = true;
+        tb_jobs_extras(jobs, slot->id)->is_timer_cancelled = true;
         (void)tb_platform_atomic_size_subtract(&slot->pending, 1);
         return false;
     }
@@ -1887,20 +1938,16 @@ static tb_job tb_jobs_submit_counted(tb_jobs *jobs, const tb_job_description *de
 
     slot->function = description->function;
     slot->argument = description->argument;
-    slot->priority = description->priority;
+    slot->priority = (uint8_t)description->priority;
     job.slot = slot->id;
-    job.generation = tb_platform_atomic_u32_load(&slot->generation);
+    job.generation = tb_jobs_slot_generation(slot);
     /* One more than its dependencies, so that it cannot become ready while
      * they are still being counted. */
     tb_platform_atomic_size_store(&slot->pending, 1);
-    if (tb_jobs_description_has_extras(description))
+    slot->has_extras = tb_jobs_description_has_extras(description);
+    if (slot->has_extras)
     {
-        tb_platform_atomic_u32_store(&slot->state, TB_JOBS_STATE_EXTRAS);
         is_first_timer = tb_jobs_set_extras(jobs, slot, description);
-    }
-    else
-    {
-        tb_platform_atomic_u32_store(&slot->state, 0);
     }
     tb_jobs_count_submitted(jobs, worker);
     for (size_t index = 0; index < description->dependency_count; index++)
@@ -1958,7 +2005,7 @@ bool tb_jobs_is_finished(tb_jobs *jobs, tb_job job)
         return true;
     }
     TB_ASSERT_MSG(tb_jobs_has_slot(jobs, job.slot), "the job comes from this scheduler");
-    return tb_platform_atomic_u32_load(&tb_jobs_slot(jobs, job.slot)->generation) != job.generation;
+    return tb_jobs_slot_generation(tb_jobs_slot(jobs, job.slot)) != job.generation;
 }
 
 void tb_jobs_wait(tb_jobs *jobs, tb_job job)
@@ -2018,6 +2065,7 @@ bool tb_jobs_wait_all_for(tb_jobs *jobs, uint64_t nanoseconds)
 bool tb_jobs_cancel(tb_jobs *jobs, tb_job job)
 {
     tb_job_slot *slot = NULL;
+    uint32_t generation = 0;
     bool is_unfinished = false;
 
     TB_ASSERT(jobs != NULL);
@@ -2030,11 +2078,11 @@ bool tb_jobs_cancel(tb_jobs *jobs, tb_job job)
     /* Under the lock that the job finishes under: the request is given to
      * the job the handle names, or to none. */
     tb_mutex_lock(&slot->lock);
-    is_unfinished = tb_platform_atomic_u32_load(&slot->generation) == job.generation;
+    generation = tb_platform_atomic_u32_load(&slot->generation);
+    is_unfinished = (generation & TB_JOBS_GENERATION_MASK) == job.generation;
     if (is_unfinished)
     {
-        tb_platform_atomic_u32_store(&slot->state, tb_platform_atomic_u32_load(&slot->state) |
-                                                       TB_JOBS_STATE_CANCEL);
+        tb_platform_atomic_u32_store(&slot->generation, generation | TB_JOBS_GENERATION_CANCEL);
     }
     tb_mutex_unlock(&slot->lock);
     if (!is_unfinished)
@@ -2052,39 +2100,41 @@ bool tb_jobs_cancel(tb_jobs *jobs, tb_job job)
 bool tb_job_is_cancel_requested(void)
 {
     const tb_job_slot *const slot = tb_jobs_running_slot;
+    tb_jobs *const jobs = tb_jobs_running_scheduler;
 
     if (slot == NULL)
     {
         return false;
     }
-    return tb_jobs_slot_is_cancel_requested(slot) ||
-           tb_platform_atomic_u32_load(&slot->jobs->is_draining) != 0;
+    return tb_jobs_slot_is_cancel_requested(jobs, slot) ||
+           tb_platform_atomic_u32_load(&jobs->is_draining) != 0;
 }
 
 void tb_job_report(tb_job_status status, int64_t value)
 {
     tb_job_slot *const slot = tb_jobs_running_slot;
+    tb_jobs *const jobs = tb_jobs_running_scheduler;
 
     TB_ASSERT_MSG(slot != NULL, "a job reports from inside its function");
     TB_ASSERT_MSG(status == TB_JOB_SUCCEEDED || status == TB_JOB_FAILED ||
                       status == TB_JOB_CANCELLED,
                   "a job reports that it succeeded, failed or was cancelled");
-    if ((tb_platform_atomic_u32_load(&slot->state) & TB_JOBS_STATE_EXTRAS) != 0)
+    if (slot->has_extras)
     {
         /* Looked at when the function has returned. */
-        slot->reported = status;
-        slot->reported_value = value;
+        tb_jobs_extras(jobs, slot->id)->reported = status;
+        tb_jobs_extras(jobs, slot->id)->reported_value = value;
         return;
     }
     /* A job of which nothing was asked has nobody to tell. Its failure is
      * still counted. */
     if (status == TB_JOB_FAILED)
     {
-        (void)tb_platform_atomic_size_add(&slot->jobs->failed_count, 1);
+        (void)tb_platform_atomic_size_add(&jobs->failed_count, 1);
     }
     else if (status == TB_JOB_CANCELLED)
     {
-        (void)tb_platform_atomic_size_add(&slot->jobs->cancelled_count, 1);
+        (void)tb_platform_atomic_size_add(&jobs->cancelled_count, 1);
     }
 }
 

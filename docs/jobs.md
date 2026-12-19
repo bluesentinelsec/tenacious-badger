@@ -114,8 +114,7 @@ memory runs out. A scheduler with a `pending_limit` never gets there.
 A program that runs for days asks more of its jobs than a frame does: work
 that runs later or every few seconds, work that is no longer wanted, work
 that fails, and work that arrives faster than it is done. A job that asks
-for none of it is run exactly as before: it is told apart by one value read
-before it runs.
+for none of it is run exactly as before, and pays for none of it.
 
 ### Jobs that run later, and again
 
@@ -307,10 +306,12 @@ front of the heap wakes one sleeper, which takes the new deadline. Threads
 that are busy look at the heap when they run out of jobs of their own, which
 costs them one reading while the heap is empty.
 
-**What a plain job pays for all this** is one value stored when it is
-submitted and read before it runs, which says that nothing more was asked
-of it, and the name of the running job kept for each thread, so that a job
-can ask whether it has been cancelled.
+**A plain job pays for none of this.** Whether its description asked for
+more is one field of its slot, written with the rest of it. Whether it has
+been cancelled is the highest bit of its slot's generation, which the
+thread that runs a job reads in any case, to move it on when the job has
+finished. What is added is the name of the running job, kept for each
+thread, so that a job can ask whether it has been cancelled.
 
 ### Sleeping and waking
 
