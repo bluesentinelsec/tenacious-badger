@@ -512,6 +512,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     render/canvas_scale_test.c
     ${TB_FONT_DATA_SOURCE}
     render/light_pack_test.c
+    render/missing_shaders_test.c
     render/temporal_test.c
     rhi/rhi_choice_test.c
     rhi/rhi_device_test.c

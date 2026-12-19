@@ -26,11 +26,15 @@ badger_example_test(hello says_the_version
 ```
 
 - `badger_example(<name> SOURCES <file>... [INCLUDES <directory>...] [DATA
-  <directory>])` makes two programs from the same sources: `<name>`, linked
-  with the static library, and `<name>_shared`, linked with the shared one.
-  An example passes only when both do. `DATA` names a directory that is
-  copied beside each program as `<name>.data`, which the program finds from
-  where it is itself (`TB_FS_EXECUTABLE`), as a shipped program does.
+  <directory>] [SHADERS])` makes two programs from the same sources:
+  `<name>`, linked with the static library, and `<name>_shared`, linked
+  with the shared one. An example passes only when both do. `DATA` names a
+  directory that is copied beside each program as `<name>.data`, which the
+  program finds from where it is itself (`TB_FS_EXECUTABLE`), as a shipped
+  program does. `SHADERS` says the example draws: each program is given the
+  engine's shader libraries, in `Shaders/` beside it
+  ([consuming](consuming.md#a-program-that-draws-the-shader-libraries)). An
+  example of several programs calls it once for each.
 - `badger_example_test(<name> <test> [ARGS <argument>...] [PROPERTIES
   <property> <value>...])` runs both programs as tests:
   `examples.<name>.<test>` and `examples.<name>.<test>.shared`. A program
@@ -39,7 +43,10 @@ badger_example_test(hello says_the_version
 An example's sources include `badger/*.h` and the C library, and nothing
 else of this tree. Its tests need no window and no GPU: a program with a
 window takes a number of frames to run and the null renderer, as
-[an application](applications.md#testing-an-application) does.
+[an application](applications.md#testing-an-application) does. Where there
+is no window system at all, as on a machine with no display, such a program
+leaves with 77, which its test takes for skipped (`SKIP_RETURN_CODE 77`);
+what it does is tested apart from its window, by a program that needs none.
 
 ## Two builds
 
@@ -87,4 +94,5 @@ cmake --build build/hello
 
 | Example | What it shows |
 | --- | --- |
+| `window` | A graphical program from primitives alone: its own window, renderer, GUI and loop, with no application runner; a button, a label, and the engine's shader libraries beside it. `window_counter_test` tests what it does with no window |
 | `hello` | The smallest consumer: a program that says the version of the library it loaded and the one it was built with, and stops if the two do not go together |

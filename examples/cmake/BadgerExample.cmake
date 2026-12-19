@@ -66,14 +66,17 @@ function(_badger_example_find_shared target)
     endforeach()
 endfunction()
 
-# badger_example(<name> SOURCES <file>... [INCLUDES <directory>...] [DATA <directory>])
+# badger_example(<name> SOURCES <file>... [INCLUDES <directory>...] [DATA <directory>]
+#     [SHADERS])
 #
 # Makes the example's programs: <name>, linked with the static library, and
 # <name>_shared, linked with the shared one, from the same sources. DATA
 # names a directory copied beside each program as <name>.data, where the
-# program finds it from its own location.
+# program finds it from its own location. SHADERS says the example draws:
+# each program is given the engine's shader libraries, in Shaders/ beside
+# it, where the library was built with them (badger_target_shaders()).
 function(badger_example name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "DATA" "SOURCES;INCLUDES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "SHADERS" "DATA" "SOURCES;INCLUDES")
     if(NOT arg_SOURCES)
         message(FATAL_ERROR "badger_example(${name}) names no SOURCES")
     endif()
@@ -109,6 +112,14 @@ function(badger_example name)
             tb_sign_windows_target(${target})
             tb_prefer_discrete_gpu(${target})
             tb_configure_compiler(${target})
+        endif()
+        if(arg_SHADERS)
+            # A library built without shader libraries has none to give: the
+            # example still runs wherever its backend compiles its own.
+            badger_shader_backends(shader_backends)
+            if(shader_backends)
+                badger_target_shaders(${target})
+            endif()
         endif()
         if(arg_DATA)
             add_custom_command(TARGET ${target} POST_BUILD

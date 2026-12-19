@@ -58,6 +58,57 @@ bundle the engine with your distribution. The exported CMake target carries
 include paths and linkage; it does not package the application's runtime files.
 See [desktop releases](releasing.md) for badger's reference layouts.
 
+## A program that draws: the shader libraries
+
+The renderer draws with the engine's own shaders. It finds those of its
+device's backend already compiled in a **shader library**,
+`Shaders/<backend>.tbsl`, in the shader files it is given
+([shaders](shaders.md), [the shader cache](shader-cache.md)). A program
+that ships carries one library for each backend its platform builds, beside
+its executable, as `badger` itself does.
+
+The engine's build compiles them, and the SDK holds them, in
+`bin/Shaders/`. A program takes them with one line of CMake:
+
+```cmake
+add_executable(my_game main.c)
+target_link_libraries(my_game PRIVATE TenaciousBadger::badger)
+badger_target_shaders(my_game)
+```
+
+After `my_game` is built, the libraries are copied to `Shaders/` beside it,
+or to `Contents/Resources/Shaders` of a macOS bundle. That is where
+`tb_app_run()` looks. A program with a renderer of its own mounts the
+directory it is in and gives it to the renderer
+(`tb_renderer_options::shader_vfs`), as `examples/window` does.
+
+| | What `badger_target_shaders()` copies |
+| --- | --- |
+| An installed SDK (`find_package`) | The SDK's `bin/Shaders/*.tbsl` |
+| The engine in the program's tree (FetchContent) | What the engine's build writes. `TB_BUILD_SHADERS` is off there by default: turn it on before the engine is added, `set(TB_BUILD_SHADERS ON CACHE BOOL "" FORCE)`, or the call stops the configuration and says so |
+
+`badger_shader_backends(<variable>)` gives the backends whose libraries a
+program gets: `d3d12;d3d11;opengl;vulkan` on Windows, `metal;opengl` on
+macOS, `opengl;vulkan` on Linux, and nothing for an engine built without
+them.
+
+**A program without its libraries** still draws wherever its backend's
+shaders can be compiled when it starts: OpenGL, Vulkan and Metal by the
+engine's own compiler, Direct3D 11 by the compiler that is part of Windows.
+That is slower to start, and it is not what a program ships with. Direct3D
+12 needs DXC, which a player's machine does not have: there the renderer
+is not made, and `tb_renderer_create()` fails with what was looked for and
+what to do:
+
+```
+renderer: Shaders/d3d12.tbsl is not in the shader files given (in CMake,
+badger_target_shaders() puts the engine's beside a program;
+docs/consuming.md), and there is no shader compiler: ...
+```
+
+The null backend (`--renderer null`, for tests) draws nothing and needs no
+shaders.
+
 ## Which library a program runs with
 
 A program is compiled with one set of headers and runs with a library. With

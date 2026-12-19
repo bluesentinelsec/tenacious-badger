@@ -4,4 +4,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/TenaciousBadgerTargets.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/BadgerPackageKey.cmake")
 # badger_add_module and badger_fetch_module: native modules, linked in or loaded.
 include("${CMAKE_CURRENT_LIST_DIR}/BadgerModule.cmake")
+# badger_target_shaders and badger_shader_backends: the engine's shader
+# libraries, which this SDK holds, copied beside a program that draws.
+set_property(GLOBAL PROPERTY BADGER_SHADERS_INSTALLED "${PACKAGE_PREFIX_DIR}/bin/Shaders")
+include("${CMAKE_CURRENT_LIST_DIR}/BadgerShaders.cmake")
 check_required_components(TenaciousBadger)
