@@ -28,6 +28,10 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/processors.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/random.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/system.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system_info.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system_proc.c"
+    # The names and units of badger/system.h that need nothing from a system.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/system_text.c"
     # Naming a thread and giving it a priority are not part of POSIX.
     "${CMAKE_CURRENT_SOURCE_DIR}/thread_native.c"
     # Shared by every adapter that names threads.

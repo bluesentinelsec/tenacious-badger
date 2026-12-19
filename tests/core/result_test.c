@@ -14,6 +14,7 @@
 #include "badger/path.h"
 #include "badger/str.h"
 #include "badger/stream.h"
+#include "badger/system.h"
 #include "badger/tar.h"
 #include "badger/vfs.h"
 #include "badger/virtual_memory.h"
@@ -79,6 +80,11 @@ static const char *name_of_stream(int result)
     return tb_stream_result_name((tb_stream_result)result);
 }
 
+static const char *name_of_system(int result)
+{
+    return tb_system_result_name((tb_system_result)result);
+}
+
 static const char *name_of_tar(int result)
 {
     return tb_tar_result_name((tb_tar_result)result);
@@ -118,6 +124,7 @@ TB_TEST(core_result, every_result_has_a_name_of_its_own)
         {"package", name_of_package, TB_PACKAGE_OUTPUT_FAILED},
         {"path", name_of_path, TB_PATH_TOO_LARGE},
         {"stream", name_of_stream, TB_STREAM_OS_ERROR},
+        {"system", name_of_system, TB_SYSTEM_OS_ERROR},
         {"tar", name_of_tar, TB_TAR_OUTPUT_FAILED},
         {"vfs", name_of_vfs, TB_VFS_INPUT_FAILED},
         {"vm", name_of_vm, TB_VM_OS_ERROR},
@@ -153,15 +160,23 @@ TB_TEST(core_result, shared_conditions_have_the_same_name_in_every_module)
     TB_TEST_EXPECT_STRING(tb_fs_result_name(TB_FS_NO_SPACE), ==, "no space left");
     TB_TEST_EXPECT_STRING(tb_fs_result_name(TB_FS_BUFFER_TOO_SMALL), ==, "buffer too small");
     TB_TEST_EXPECT_STRING(tb_path_result_name(TB_PATH_BUFFER_TOO_SMALL), ==, "buffer too small");
+    TB_TEST_EXPECT_STRING(tb_system_result_name(TB_SYSTEM_BUFFER_TOO_SMALL), ==,
+                          "buffer too small");
+    TB_TEST_EXPECT_STRING(tb_vm_result_name(TB_VM_UNAVAILABLE), ==, "unavailable");
+    TB_TEST_EXPECT_STRING(tb_system_result_name(TB_SYSTEM_UNAVAILABLE), ==, "unavailable");
+    TB_TEST_EXPECT_STRING(tb_fs_result_name(TB_FS_ACCESS), ==, "access denied");
+    TB_TEST_EXPECT_STRING(tb_system_result_name(TB_SYSTEM_ACCESS), ==, "access denied");
     TB_TEST_EXPECT_STRING(tb_fs_result_name(TB_FS_NO_MEMORY), ==, "out of memory");
     TB_TEST_EXPECT_STRING(tb_vm_result_name(TB_VM_NO_MEMORY), ==, "out of memory");
     TB_TEST_EXPECT_STRING(tb_library_result_name(TB_LIBRARY_NO_MEMORY), ==, "out of memory");
+    TB_TEST_EXPECT_STRING(tb_system_result_name(TB_SYSTEM_NO_MEMORY), ==, "out of memory");
     TB_TEST_EXPECT_STRING(tb_fs_result_name(TB_FS_TOO_LARGE), ==, "too large");
     TB_TEST_EXPECT_STRING(tb_path_result_name(TB_PATH_TOO_LARGE), ==, "too large");
     TB_TEST_EXPECT_STRING(tb_log_result_name(TB_LOG_TOO_LARGE), ==, "too large");
     TB_TEST_EXPECT_STRING(tb_fs_result_name(TB_FS_OS_ERROR), ==, "operating system error");
     TB_TEST_EXPECT_STRING(tb_vm_result_name(TB_VM_OS_ERROR), ==, "operating system error");
     TB_TEST_EXPECT_STRING(tb_log_result_name(TB_LOG_OS_ERROR), ==, "operating system error");
+    TB_TEST_EXPECT_STRING(tb_system_result_name(TB_SYSTEM_OS_ERROR), ==, "operating system error");
     TB_TEST_EXPECT_STRING(tb_fs_result_name(TB_FS_INVALID), ==, "invalid argument");
     TB_TEST_EXPECT_STRING(tb_vm_result_name(TB_VM_INVALID), ==, "invalid argument");
     TB_TEST_EXPECT_STRING(tb_log_result_name(TB_LOG_INVALID), ==, "invalid argument");
