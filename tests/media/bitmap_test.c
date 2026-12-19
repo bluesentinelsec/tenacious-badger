@@ -149,6 +149,27 @@ TB_TEST(media_bitmap, a_wrapped_bitmap_borrows_the_callers_pixels)
     tb_bitmap_destroy(empty);
 }
 
+/* A bitmap of no width has rows and no pixels. A row of one was its pixels,
+ * which are NULL, plus the row's offset: a pointer that is neither NULL nor
+ * anywhere, for a wrapped bitmap with a stride. */
+TB_TEST(media_bitmap, a_row_of_a_bitmap_of_no_pixels_is_null)
+{
+    uint8_t pixels[16] = {0};
+    tb_bitmap *const wrapped =
+        tb_bitmap_wrap(pixels, sizeof(pixels), 0, 2, 8, TB_BITMAP_RGBA8, NULL);
+    tb_bitmap *const owned = tb_bitmap_create(0, 3, TB_BITMAP_RGBA8, NULL);
+
+    TB_TEST_EXPECT_UINT(info_of(wrapped).height, ==, 2);
+    TB_TEST_EXPECT_POINTER(tb_bitmap_const_pixels(wrapped), ==, NULL);
+    TB_TEST_EXPECT_POINTER(tb_bitmap_row(wrapped, 0), ==, NULL);
+    TB_TEST_EXPECT_POINTER(tb_bitmap_row(wrapped, 1), ==, NULL);
+    TB_TEST_EXPECT_POINTER(tb_bitmap_const_row(wrapped, 1), ==, NULL);
+    TB_TEST_EXPECT_POINTER(tb_bitmap_row(owned, 2), ==, NULL);
+    TB_TEST_EXPECT_POINTER(tb_bitmap_const_row(owned, 2), ==, NULL);
+    tb_bitmap_destroy(wrapped);
+    tb_bitmap_destroy(owned);
+}
+
 /* A region is a window on its parent: filling it fills the parent's cell. */
 TB_TEST(media_bitmap, a_region_borrows_its_parents_pixels)
 {

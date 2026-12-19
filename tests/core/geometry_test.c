@@ -2,6 +2,7 @@
  * drops a visible object, or a ray that passes through a wall, is a visible
  * bug. Each case checks a shape against points and shapes whose answer is
  * known, including the edges: touching, starting inside, and parallel. */
+#include "badger/assert.h"
 #include "badger/geometry.h"
 
 #include "tb_test.h"
@@ -251,4 +252,27 @@ TB_TEST(core_geometry, a_frustum_follows_the_camera_through_its_view_matrix)
 
     TB_TEST_EXPECT(tb_frustum_contains_point(&view, (tb_vec3){0.0f, 0.0f, 70.0f}));
     TB_TEST_EXPECT(!tb_frustum_contains_point(&view, (tb_vec3){0.0f, 0.0f, 40.0f}));
+}
+
+static void box_of_no_points(void *context)
+{
+    (void)tb_aabb_from_points(context, 0);
+}
+
+/* A box holds at least one point. A count of 0 is caught where assertions
+ * are compiled in; where they are not, the first point used to be read all
+ * the same, from an array that has none. */
+TB_TEST(core_geometry, a_box_of_no_points_violates_the_contract_and_reads_nothing)
+{
+    tb_vec3 point = {1.0f, 2.0f, 3.0f};
+
+    if (!tb_assert_library_enabled())
+    {
+        const tb_aabb box = tb_aabb_from_points(NULL, 0);
+        TB_TEST_EXPECT(tb_vec3_nearly_equal(box.minimum, (tb_vec3){0}, 0.0f));
+        TB_TEST_EXPECT(tb_vec3_nearly_equal(box.maximum, (tb_vec3){0}, 0.0f));
+        return;
+    }
+    TB_TEST_EXPECT_TRAP(box_of_no_points, &point, "a box holds at least one point");
+    TB_TEST_EXPECT_TRAP(box_of_no_points, NULL, "a box holds at least one point");
 }

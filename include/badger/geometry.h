@@ -114,7 +114,8 @@ TB_API float tb_plane_signed_distance(tb_plane plane, tb_vec3 point);
 
 /** @brief The smallest box that holds `count` points, at least one.
  * @param points Required; `count` points, read during the call only.
- * @param count How many points; at least 1.
+ * @param count How many points; at least 1. None is a contract violation, which fails its
+ * assertion; in a build without assertions it reads no point and gives the box of the origin.
  * @return The box, by value. */
 TB_API tb_aabb tb_aabb_from_points(const tb_vec3 *points, size_t count);
 
