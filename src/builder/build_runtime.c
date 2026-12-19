@@ -346,7 +346,7 @@ static bool tb_build_runtime_into(tb_build_session *session, const char *entry)
     static const char *const libraries_only[] = {
         "-DTB_BUILD_STUDIO=OFF",      "-DTB_BUILD_SHADERS=OFF",    "-DTB_BUILD_TESTS=OFF",
         "-DTB_BUILD_DATA_TOOL=OFF",   "-DTB_BUILD_BENCHMARKS=OFF", "-DTB_BUILD_SHARED_LIBRARY=OFF",
-        "-DTB_WINDOWS_SELF_SIGN=OFF", "-DTB_EMBED_FONTS=none",
+        "-DTB_WINDOWS_SELF_SIGN=OFF", "-DTB_EMBED_FONTS=none",     "-DTB_BUILD_EXAMPLES=OFF",
     };
     for (size_t index = 0; index < sizeof(libraries_only) / sizeof(char *); index++)
     {
