@@ -48,9 +48,21 @@ static bool see_the_record(void *context, const tb_log_record *record, const cha
     {
         return false;
     }
-    state->field_count = record->field_count;
     state->fields_were_null = record->fields == NULL;
-    for (size_t index = 0; index < record->field_count; index++)
+    if (record->fields == NULL)
+    {
+        /* No fields, and then a count of none: anything else fails the record. */
+        state->field_count = 0;
+        if (record->field_count != 0)
+        {
+            return false;
+        }
+    }
+    else
+    {
+        state->field_count = record->field_count;
+    }
+    for (size_t index = 0; index < state->field_count; index++)
     {
         const tb_log_field *const field = &record->fields[index];
         seen_field *const copy = &state->fields[index];
@@ -61,8 +73,11 @@ static bool see_the_record(void *context, const tb_log_record *record, const cha
         {
         case TB_LOG_FIELD_TEXT:
             copy->length = field->length;
-            memcpy(copy->text, field->text,
-                   field->length < SEEN_TEXT - 1 ? field->length : SEEN_TEXT - 1);
+            if (field->length > 0)
+            {
+                memcpy(copy->text, field->text,
+                       field->length < SEEN_TEXT - 1 ? field->length : SEEN_TEXT - 1);
+            }
             break;
         case TB_LOG_FIELD_INTEGER:
             copy->integer = field->integer;
@@ -375,6 +390,17 @@ TB_TEST(core_log_fields, a_logger_carries_fields_to_its_records_and_its_descenda
     TB_TEST_EXPECT_UINT(tb_log_info(net, "bare"), ==, TB_LOG_OK);
     TB_TEST_EXPECT_UINT(state.field_count, ==, 0);
     TB_TEST_EXPECT(state.fields_were_null);
+
+    /* Text of no bytes, with no pointer at all, is carried as text of no bytes. */
+    {
+        const tb_log_field blank = {.key = "blank", .type = TB_LOG_FIELD_TEXT};
+        TB_TEST_REQUIRE_UINT(tb_log_set_fields(root, &blank, 1), ==, TB_LOG_OK);
+        TB_TEST_EXPECT_UINT(tb_log_info(net, "blank"), ==, TB_LOG_OK);
+        TB_TEST_REQUIRE_UINT(state.field_count, ==, 1);
+        TB_TEST_EXPECT_STRING(state.fields[0].key, ==, "blank");
+        TB_TEST_EXPECT_UINT(state.fields[0].type, ==, TB_LOG_FIELD_TEXT);
+        TB_TEST_EXPECT_UINT(state.fields[0].length, ==, 0);
+    }
 
     /* Shutdown forgets them. */
     TB_TEST_REQUIRE_UINT(tb_log_set_fields(root, TB_LOG_FIELDS(tb_log_field_boolean("kept", true))),
