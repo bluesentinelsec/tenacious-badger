@@ -1001,6 +1001,14 @@ each common task takes. A change to a public header runs
 `python tools/check_api_docs.py --lower-baseline` when it documents a
 function.
 
+The comments of nineteen public functions in `renderer.h`, `rhi.h`,
+`script.h`, `terminal.h`, `gui.h`, `module.h`, `save.h`, `sprite.h` and
+`host.h` now name results, ranges and preconditions they left out: the
+frame a draw must be inside, the results of `tb_script_create()`,
+`tb_terminal_open()`, `tb_save_games_open()` and of staging resources for a
+window, the focus properties every widget has, and every command a host
+registers. No declaration and no behavior changed.
+
 A game's menus. `badger/game_menus.h` makes a main menu, a pause menu, the
 options, lists of saves to load and to save in, the prompt for a gamepad
 that went, fades between screens and the sounds of moving and choosing,

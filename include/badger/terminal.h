@@ -268,8 +268,9 @@ typedef struct tb_terminal_event
  * tb_terminal_close(); NULL otherwise.
  * @param[out] error Optional; says why on failure.
  * @return TB_TERMINAL_OK; TB_TERMINAL_UNAVAILABLE when standard input or
- * standard output is not a terminal; TB_TERMINAL_SYSTEM_ERROR when the
- * process has a terminal of the system open already, or the system refused.
+ * standard output is not a terminal, or, on Windows, when the console
+ * refuses VT processing; TB_TERMINAL_SYSTEM_ERROR when the process has a
+ * terminal of the system open already, or the system refused.
  * @par Threading Externally synchronized: one thread opens and closes the
  * process's terminal.
  */
