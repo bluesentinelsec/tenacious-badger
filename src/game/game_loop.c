@@ -103,7 +103,10 @@ struct tb_game_loop
     uint64_t input_accumulator;
     const tb_input_recording *replay; /* NULL when not replaying. */
     size_t replay_next;
-    bool controls_applied; /* The settings below have been applied once. */
+    uint32_t tick_rate;       /* The game's own; 0 for the setting's. */
+    double max_frame_seconds; /* The game's own; 0 for the setting's. */
+    bool pacing;              /* The loop waits out the frame limit. */
+    bool controls_applied;    /* The settings below have been applied once. */
     uint64_t vibration_version;
     uint64_t confirm_version;
 };
@@ -214,6 +217,10 @@ tb_game_loop *tb_game_loop_create(const tb_game_loop_options *options)
     loop->backend =
         loop->system != NULL ? tb_window_system_backend(loop->system) : TB_WINDOW_BACKEND_AUTOMATIC;
     loop->fullscreen_shortcut = !options->disable_fullscreen_shortcut;
+    TB_ASSERT_MSG(options->max_frame_seconds >= 0.0, "a frame's longest time is not negative");
+    loop->tick_rate = options->tick_rate;
+    loop->max_frame_seconds = options->max_frame_seconds;
+    loop->pacing = !options->disable_pacing;
     loop->time.focused = true;
     loop->time.visible = true;
     if (loop->window != NULL)
@@ -1027,7 +1034,9 @@ static uint64_t tb_game_loop_seconds(double seconds)
 static void tb_game_loop_tick(tb_game_loop *loop, uint64_t elapsed)
 {
     const tb_engine_settings *const settings = loop->settings;
-    const uint64_t rate = (uint64_t)tb_setting_integer(settings->engine.tick_rate);
+    const uint64_t rate = loop->tick_rate > 0
+                              ? (uint64_t)loop->tick_rate
+                              : (uint64_t)tb_setting_integer(settings->engine.tick_rate);
 
     loop->time.tick_seconds = 1.0 / (double)rate;
     loop->time.paused = tb_game_loop_paused(loop);
@@ -1076,7 +1085,7 @@ static void tb_game_loop_pace(tb_game_loop *loop)
     const uint64_t now = tb_game_now(loop);
     uint64_t period = 0;
 
-    if (limit <= 0)
+    if (limit <= 0 || !loop->pacing)
     {
         loop->deadline = now;
         return;
@@ -1111,8 +1120,9 @@ static void tb_game_loop_start(tb_game_loop *loop)
 /* A frame's work after its events: settings, the ticks due, and the frame. */
 static void tb_game_loop_run_frame(tb_game_loop *loop)
 {
-    const uint64_t longest =
-        tb_game_loop_seconds(tb_setting_number(loop->settings->engine.max_frame_time));
+    const uint64_t longest = tb_game_loop_seconds(
+        loop->max_frame_seconds > 0.0 ? loop->max_frame_seconds
+                                      : tb_setting_number(loop->settings->engine.max_frame_time));
     uint64_t now = 0;
     uint64_t elapsed = 0;
     int64_t frame_count = 0;

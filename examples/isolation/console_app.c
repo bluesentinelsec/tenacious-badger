@@ -29,7 +29,8 @@ int main(int count, char **values)
                                                  .profile = tb_app_profile_console(),
                                                  .callbacks = {.main = console_main},
                                                  .argument_count = count,
-                                                 .arguments = values});
+                                                 .arguments = values},
+                                  NULL);
 
     /* Two arguments were given by the test: the runner returned `main`'s. */
     return status == 2 ? EXIT_SUCCESS : EXIT_FAILURE;
