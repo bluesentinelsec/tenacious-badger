@@ -98,9 +98,13 @@
  * edited) is kept in the context by id, and forgotten when its widget has
  * not been seen for `tb_ui_options::forget_frames` frames.
  *
- * **Not done yet.** The system's clipboard: Ctrl+C, Ctrl+X, and Ctrl+V copy
- * and paste within the interface only, through tb_ui_clipboard() and
- * tb_ui_set_clipboard(), which a game may connect to the system's. Typing a
+ * **The clipboard.** Ctrl+C, Ctrl+X, and Ctrl+V copy and paste through the
+ * interface's clipboard, which is its own, within the interface only, until
+ * it is given another: the system's, with tb_ui_use_system_clipboard(), or
+ * any an application has, with tb_ui_set_clipboard_functions(). The
+ * interface's own stays as what it falls back on.
+ *
+ * **Not done yet.** Typing a
  * value into a slider with Ctrl+click; multi-line text fields; horizontal
  * scrolling; disabled widgets; input methods for composed scripts; docking.
  *
@@ -472,15 +476,106 @@ typedef struct tb_ui_stats
 /** @brief How the frame that ended went. @param[out] stats Required. */
 TB_API void tb_ui_stats_of(const tb_ui *ui, tb_ui_stats *stats);
 
-/**
- * @brief The text that Ctrl+C and Ctrl+X last copied in a text field.
- * @return Borrowed until it next changes; empty for none.
- */
-TB_API tb_text tb_ui_clipboard(const tb_ui *ui);
+/* ---------------------------------------------------------------------------
+ * The clipboard.
+ *
+ * An interface has a clipboard of its own, which holds what Ctrl+C and
+ * Ctrl+X took, for Ctrl+V to put back: enough for an interface with no
+ * window, as every test has. An application gives it another clipboard in
+ * its place, and the interface's own becomes what it falls back on.
+ *
+ * - The primitive layer is tb_ui_set_clipboard_functions(): two functions
+ *   of the application's, which the interface calls to copy and to paste.
+ *   They decide what the clipboard is.
+ * - The productivity layer is tb_ui_use_system_clipboard(), built from it
+ *   and from the window system's clipboard (tb_clipboard_read(),
+ *   tb_clipboard_write()): the system's clipboard, with line endings made
+ *   "\n" on the way in, and the interface's own whenever the system's
+ *   cannot be used. tb_ui_clipboard_fell_back() tells when it could not.
+ * ------------------------------------------------------------------------- */
 
-/** @brief Set the text that Ctrl+V pastes in a text field: from the system's
- * clipboard, for one. @param text Copied. */
+/**
+ * @brief What an interface calls to read the text that Paste inserts, from
+ * a clipboard that is not its own.
+ * @param user As #tb_ui_clipboard_functions::user.
+ * @param[out] text Receives the clipboard's text, allocated with
+ * tb_malloc(): the interface takes it over and frees it. NULL for no text.
+ * Not read when the function returns false.
+ * @param[out] length Receives the text's bytes.
+ * @return true when that is what the clipboard holds, be it nothing; false
+ * when the clipboard could not be read, and the interface pastes from its
+ * own.
+ */
+typedef bool tb_ui_clipboard_read_function(void *user, char **text, size_t *length);
+
+/**
+ * @brief What an interface calls with the text that Copy or Cut took, for a
+ * clipboard that is not its own.
+ * @param user As #tb_ui_clipboard_functions::user.
+ * @param text The text; borrowed for the call.
+ * @return false when the clipboard did not take it: the interface has it in
+ * its own, and pastes from there until a copy is taken.
+ */
+typedef bool tb_ui_clipboard_write_function(void *user, tb_text text);
+
+/** @brief A clipboard an interface is given in place of its own: the
+ * primitive that tb_ui_use_system_clipboard() is made of. */
+typedef struct tb_ui_clipboard_functions
+{
+    tb_ui_clipboard_read_function *read;   /**< Required. */
+    tb_ui_clipboard_write_function *write; /**< Required. */
+    void *user;                            /**< Given to both; borrowed while they are set. */
+} tb_ui_clipboard_functions;
+
+/**
+ * @brief The text that Ctrl+V pastes: the clipboard's, read through the
+ * functions the interface was given, else the text that Ctrl+C and Ctrl+X
+ * last copied in it.
+ * @param ui Required non-null.
+ * @return Borrowed until the clipboard is next read or set; empty for none.
+ */
+TB_API tb_text tb_ui_clipboard(tb_ui *ui);
+
+/** @brief Copy text to the clipboard, as Ctrl+C does: to the interface's
+ * own, and through the functions it was given. @param ui Required non-null.
+ * @param text Copied. */
 TB_API void tb_ui_set_clipboard(tb_ui *ui, tb_text text);
+
+/**
+ * @brief Give an interface a clipboard in place of its own. Primitive
+ * layer; tb_ui_use_system_clipboard() gives it the system's.
+ * @param ui Required non-null.
+ * @param functions The clipboard, copied; NULL for the interface's own
+ * alone, as a new interface has. What `user` points to must outlive the
+ * interface, or be taken back with NULL first.
+ */
+TB_API void tb_ui_set_clipboard_functions(tb_ui *ui, const tb_ui_clipboard_functions *functions);
+
+/**
+ * @brief Have an interface copy to and paste from the system's clipboard,
+ * through a window system. Productivity layer, built from
+ * tb_ui_set_clipboard_functions(), tb_clipboard_read() and
+ * tb_clipboard_write().
+ *
+ * What it decides, each of which an application's own functions decide
+ * otherwise: the clipboard is #TB_CLIPBOARD_SYSTEM and the format
+ * #TB_CLIPBOARD_TEXT; pasted text has its line endings made "\n"; a
+ * clipboard that holds no text pastes nothing; and a clipboard that cannot
+ * be used, being unavailable, busy or slow, leaves the interface on its
+ * own, which tb_ui_clipboard_fell_back() tells.
+ *
+ * @param ui Required non-null.
+ * @param system The window system, borrowed: it must stay open while the
+ * interface uses it. NULL for the interface's own clipboard alone.
+ * @par Threading Stage-owned: the interface is then used on the window
+ * system's thread.
+ */
+TB_API void tb_ui_use_system_clipboard(tb_ui *ui, tb_window_system *system);
+
+/** @brief Whether the last copy or paste could not use the clipboard the
+ * interface was given, and used the interface's own. @param ui Required
+ * non-null. @return false for an interface with only its own. */
+TB_API bool tb_ui_clipboard_fell_back(const tb_ui *ui);
 
 /* ---------------------------------------------------------------------------
  * Identifiers.

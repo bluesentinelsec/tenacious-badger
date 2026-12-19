@@ -2192,13 +2192,83 @@ TB_API void tb_gui_text_position(tb_text text, size_t offset, size_t *line, size
  * line's end. @par Threading Thread-safe. */
 TB_API size_t tb_gui_text_offset(tb_text text, size_t line, size_t column);
 
-/** @brief The text that Ctrl+C and Ctrl+X last copied from a widget.
- * @return Borrowed until it next changes; empty for none. */
-TB_API tb_text tb_gui_clipboard(const tb_gui *gui);
+/* ---------------------------------------------------------------------------
+ * The clipboard.
+ *
+ * A GUI has a clipboard of its own, which holds what Cut and Copy took for
+ * Paste to put back: all that a GUI with no window has, as every test's.
+ * A desktop application gives it the system's, and Cut, Copy and Paste in
+ * every text widget, and whatever else copies (a table's rows), then reach
+ * every other program. The GUI's own stays as what it falls back on.
+ *
+ * - The primitive layer is tb_gui_set_clipboard_functions(): two functions
+ *   of the application's, which the GUI calls to copy and to paste, for any
+ *   clipboard the application has.
+ * - The productivity layer is tb_gui_use_system_clipboard(): the clipboard
+ *   of a window system, with its opinions, each of which the primitive
+ *   replaces.
+ *
+ * The GUI never opens a window system and never needs one: it is handed
+ * its clipboard, or has its own.
+ * ------------------------------------------------------------------------- */
 
-/** @brief Set the text Ctrl+V pastes: from the system's clipboard, for one.
- * @param text Copied. */
+/**
+ * @brief The text that Paste inserts: the clipboard's, read through the
+ * functions the GUI was given, else the text that Cut and Copy last took
+ * in it. What an Edit menu's Paste command reads.
+ * @param gui Required non-null.
+ * @return Borrowed until the clipboard is next read or set; empty for none.
+ */
+TB_API tb_text tb_gui_clipboard(tb_gui *gui);
+
+/** @brief Copy text to the clipboard, as Copy does: to the GUI's own, and
+ * through the functions the GUI was given. What an Edit menu's Copy command
+ * calls. @param gui Required non-null. @param text Copied. */
 TB_API void tb_gui_set_clipboard(tb_gui *gui, tb_text text);
+
+/**
+ * @brief Give a GUI a clipboard in place of its own. Primitive layer;
+ * tb_gui_use_system_clipboard() gives it the system's.
+ * @param gui Required non-null.
+ * @param functions The clipboard, copied; NULL for the GUI's own alone, as
+ * a new GUI has. What `user` points to must outlive the GUI, or be taken
+ * back with NULL first.
+ */
+TB_API void tb_gui_set_clipboard_functions(tb_gui *gui, const tb_ui_clipboard_functions *functions);
+
+/**
+ * @brief Have a GUI cut, copy and paste through the system's clipboard, by
+ * way of a window system: one call, and a desktop application's text
+ * leaves the program and comes into it. Productivity layer, built from
+ * tb_gui_set_clipboard_functions(), tb_clipboard_read() and
+ * tb_clipboard_write().
+ *
+ * What it decides, each of which an application's own functions decide
+ * otherwise: the clipboard is #TB_CLIPBOARD_SYSTEM and the format
+ * #TB_CLIPBOARD_TEXT; pasted text has its line endings made "\n", as a
+ * Windows program's "\r\n" would otherwise show; a clipboard that holds no
+ * text, an image for one, pastes nothing; and a clipboard that cannot be
+ * used (a Wayland compositor without one, a program that holds Windows'
+ * open) leaves the GUI on its own, which tb_gui_clipboard_fell_back()
+ * tells.
+ *
+ * @code
+ * tb_gui_use_system_clipboard(gui, system);
+ * @endcode
+ *
+ * @param gui Required non-null.
+ * @param system The window system, borrowed: it must stay open while the
+ * GUI uses it, so destroy the GUI first, or take it back with NULL. NULL
+ * for the GUI's own clipboard alone.
+ * @par Threading Stage-owned: the GUI is then used on the window system's
+ * thread.
+ */
+TB_API void tb_gui_use_system_clipboard(tb_gui *gui, tb_window_system *system);
+
+/** @brief Whether the last copy or paste could not use the clipboard the
+ * GUI was given, and used the GUI's own: for a status bar to say so.
+ * @param gui Required non-null. @return false for a GUI with only its own. */
+TB_API bool tb_gui_clipboard_fell_back(const tb_gui *gui);
 
 /* ---------------------------------------------------------------------------
  * Check buttons and radio buttons.
@@ -2277,7 +2347,9 @@ typedef struct tb_entry_desc
  * typed text (#TB_GUI_EVENT_TEXT), Left and Right by characters or with
  * Control by words, Home and End, Backspace and Delete, Shift with each to
  * select, and Control with A, C, X, and V to select all, copy, cut, and
- * paste through the GUI's clipboard (tb_gui_clipboard()). Each change sends
+ * paste through the GUI's clipboard (tb_gui_clipboard()), which is the
+ * system's once the GUI is given it (tb_gui_use_system_clipboard()). Each
+ * change sends
  * #TB_GUI_EVENT_CHANGED. Enter and Escape are left to its ancestors: a
  * dialog's default button and its cancel.
  * @param desc Optional. @return None when `parent` is stale.

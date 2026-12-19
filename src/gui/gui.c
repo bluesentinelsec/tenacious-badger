@@ -390,6 +390,7 @@ void tb_gui_destroy(tb_gui *gui)
     tb_gui_watches_free(gui);
     tb_gui_names_free(gui);
     tb_gui_vars_free(gui);
+    tb_ui_clipboard_state_free(&gui->clipboard);
     tb_gui_input_free(gui);
     tb_gui_navigation_free(gui);
     for (size_t index = 0; index < gui->node_count; index++)

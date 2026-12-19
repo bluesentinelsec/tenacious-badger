@@ -7,6 +7,7 @@
 #include "badger/arena.h"
 #include "badger/ui.h"
 
+#include "ui_clipboard.h"
 #include "ui_paint.h"
 
 #include <stdbool.h>
@@ -17,9 +18,6 @@
  * open at once. */
 #define TB_UI_MOST_IDS 64
 #define TB_UI_MOST_CONTAINERS 32
-
-/* Bytes of text a text field's clipboard holds at most. */
-#define TB_UI_CLIPBOARD_CAPACITY 4096
 
 /* The layers of the open list and the tooltip, above every window's. */
 #define TB_UI_POPUP_LAYERS 1024
@@ -176,8 +174,7 @@ struct tb_ui
     size_t focusable_count;
     size_t focusable_capacity;
     tb_ui_edit edit;
-    char *clipboard;
-    size_t clipboard_length;
+    tb_ui_clipboard_state clipboard;
 
     /* The list of a combo. */
     tb_ui_id popup_owner;

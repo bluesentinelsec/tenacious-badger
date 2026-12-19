@@ -13,6 +13,7 @@
  * not return until it ends. A timer that runs for as long as the loop does,
  * and each new size, call the window system's refresh from inside it. */
 #include "../shared/window.h"
+#include "window_clipboard.h"
 #include "window_input.h"
 
 #include "badger/assert.h"
@@ -87,6 +88,11 @@ static tb_win32_system *tb_win32_of(const tb_window_system *system)
 static tb_win32_window *tb_win32_window_of(const tb_window *window)
 {
     return window->native;
+}
+
+HWND tb_win32_clipboard_owner(const tb_window_system *system)
+{
+    return tb_win32_of(system)->wake;
 }
 
 /* The last error, in the system's words, for a message. */
@@ -1456,6 +1462,7 @@ tb_window_result tb_native_window_open(tb_window_system *system, tb_window_backe
     system->pointer_in_pixels = true;
     system->keeps_aspect = true;
     system->ops = &tb_win32_ops;
+    system->clipboard = &tb_win32_clipboard_ops;
     system->native = native;
     tb_win32_read_displays(system);
     return TB_WINDOW_OK;
