@@ -277,11 +277,18 @@ typedef enum tb_game_menus_string
     /** #tb_options_menu_strings::reset_bindings. */
     TB_GAME_MENUS_TEXT_OPTIONS_RESET_BINDINGS,
     /** Why a save or a load failed, one for each #tb_save_result, at this
-     * entry plus the result: by default tb_save_result_name()'s. */
+     * entry plus the result (#TB_GAME_MENUS_TEXT_OF_SAVE_RESULT): by default
+     * tb_save_result_name()'s. */
     TB_GAME_MENUS_TEXT_SAVE_RESULT,
     /** The number of strings; not a string. */
-    TB_GAME_MENUS_STRING_COUNT = TB_GAME_MENUS_TEXT_SAVE_RESULT + TB_SAVE_REFUSED + 1
+    TB_GAME_MENUS_STRING_COUNT = TB_GAME_MENUS_TEXT_SAVE_RESULT + (int)TB_SAVE_REFUSED + 1
 } tb_game_menus_string;
+
+/** @brief The string that says why a save or a load failed with a result:
+ * the entry of a table of strings a game gives its own words for
+ * "damaged" in. @param result A #tb_save_result. */
+#define TB_GAME_MENUS_TEXT_OF_SAVE_RESULT(result)                                                  \
+    ((tb_game_menus_string)((int)TB_GAME_MENUS_TEXT_SAVE_RESULT + (int)(result)))
 
 /** @brief The engine's own text of a string, in English.
  * @param string Any value. @return Static; "" for a value that is no

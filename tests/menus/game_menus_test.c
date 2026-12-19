@@ -1240,6 +1240,7 @@ TB_TEST(game_menus, replace_the_strings_for_another_language_one_at_a_time)
         [TB_GAME_MENUS_TEXT_QUIT_QUESTION] = "Beenden?",
         [TB_GAME_MENUS_TEXT_APPLY] = "Anwenden",
         [TB_GAME_MENUS_TEXT_OPTIONS_PENDING] = "Nicht angewendet",
+        [TB_GAME_MENUS_TEXT_SAVE_RESULT + (int)TB_SAVE_NOT_FOUND] = "nicht gefunden",
     };
     static const tb_game_menus_text texts[] = {
         {TB_GAME_MENUS_OPTIONS, "panel/tabs/audio/master_volume_label", "Gesamt"},
@@ -1259,9 +1260,8 @@ TB_TEST(game_menus, replace_the_strings_for_another_language_one_at_a_time)
     TB_TEST_EXPECT_STRING(tb_game_menus_default_string(TB_GAME_MENUS_TEXT_NEW_GAME), ==,
                           "New game");
     TB_TEST_EXPECT_STRING(
-        tb_game_menus_default_string(
-            (tb_game_menus_string)(TB_GAME_MENUS_TEXT_SAVE_RESULT + TB_SAVE_DAMAGED)),
-        ==, "damaged");
+        tb_game_menus_default_string(TB_GAME_MENUS_TEXT_OF_SAVE_RESULT(TB_SAVE_DAMAGED)), ==,
+        "damaged");
     TB_TEST_EXPECT_STRING(tb_game_menus_default_string(TB_GAME_MENUS_STRING_COUNT), ==, "");
     /* Every string has the engine's own text. */
     for (size_t string = 0; string < TB_GAME_MENUS_STRING_COUNT; string++)
@@ -1288,6 +1288,12 @@ TB_TEST(game_menus, replace_the_strings_for_another_language_one_at_a_time)
     step(&made, 1);
     TB_TEST_EXPECT_STRING(text_at(&made, TB_GAME_MENUS_OPTIONS, "panel/bar/status"), ==,
                           "Nicht angewendet");
+
+    /* Why a load failed is the table's too. */
+    TB_TEST_EXPECT_UINT(tb_game_menus_load_slot(made.menus, "slot-7", false), ==, TB_GAME_MENUS_OK);
+    step(&made, 1);
+    TB_TEST_EXPECT(says(dialog_of(&made), "nicht gefunden"));
+    press(&made, TB_GAMEPAD_BUTTON_SOUTH);
 
     /* The player changes the language. */
     tb_game_menus_set_strings(made.menus, NULL, 0);

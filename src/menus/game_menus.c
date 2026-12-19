@@ -230,7 +230,8 @@ const char *tb_game_menus_default_string(tb_game_menus_string string)
     }
     if (string >= TB_GAME_MENUS_TEXT_SAVE_RESULT)
     {
-        return tb_save_result_name((tb_save_result)(string - TB_GAME_MENUS_TEXT_SAVE_RESULT));
+        return tb_save_result_name(
+            (tb_save_result)((int)string - (int)TB_GAME_MENUS_TEXT_SAVE_RESULT));
     }
     return tb_menus_default_strings[string];
 }

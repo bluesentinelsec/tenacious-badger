@@ -276,10 +276,10 @@ static bool tb_menus_has_backup(tb_game_menus *menus, const char *slot)
 static void tb_menus_say_failure(tb_game_menus *menus, tb_game_menus_string title,
                                  tb_save_result result, const char *reason, bool offer_backup)
 {
-    const size_t string = (size_t)TB_GAME_MENUS_TEXT_SAVE_RESULT + (size_t)result;
+    const tb_game_menus_string why = TB_GAME_MENUS_TEXT_OF_SAVE_RESULT(result);
     char text[TB_MENUS_DIALOG_CAPACITY] = {0};
 
-    tb_menus_add_part(text, sizeof(text), "", tb_menus_text(menus, (tb_game_menus_string)string));
+    tb_menus_add_part(text, sizeof(text), "", tb_menus_text(menus, why));
     tb_menus_add_part(text, sizeof(text), ": ", reason);
     if (!offer_backup)
     {
