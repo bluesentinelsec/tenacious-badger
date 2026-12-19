@@ -221,9 +221,80 @@ static void tb_app_apply_profile(tb_app *app)
  * A window: its settings.
  * ------------------------------------------------------------------------- */
 
+/* The setting an argument names: `--renderer` and `--frames` are the short
+ * names of two that every program is started with now and then. */
+static const char *tb_app_argument_setting(const char *name)
+{
+    if (tb_str_equal(name, "renderer"))
+    {
+        return "graphics.renderer";
+    }
+    if (tb_str_equal(name, "frames"))
+    {
+        return "developer.frame_count";
+    }
+    return name;
+}
+
+/* Set one setting from an argument, `--NAME=VALUE`, at the command line's
+ * layer. An argument of another shape, or that names no setting, is the
+ * application's own and is left to it. False, with the failure reported,
+ * for a value the setting refuses. */
+static bool tb_app_apply_argument(tb_app *app, const char *argument)
+{
+    char name[TB_APP_VALUE_CAPACITY * 2] = {0};
+    const size_t equals = tb_str_find_char(argument, 0, TB_STR_END, '=');
+    const char *setting = NULL;
+    tb_setting_result result = TB_SETTING_OK;
+
+    if (!tb_str_starts_with(argument, "--") || equals == TB_STR_NOT_FOUND || equals < 3 ||
+        equals - 2 >= sizeof(name))
+    {
+        return true;
+    }
+    for (size_t index = 2; index < equals; index++)
+    {
+        name[index - 2] = argument[index];
+    }
+    setting = tb_app_argument_setting(name);
+    if (tb_settings_find(app->settings, setting) == NULL)
+    {
+        return true;
+    }
+    result = tb_settings_set(app->settings, TB_SETTING_LAYER_COMMAND_LINE, setting,
+                             argument + equals + 1);
+    if (result != TB_SETTING_OK)
+    {
+        tb_app_fail(app, TB_APP_INVALID, argument, tb_setting_result_name(result));
+        return false;
+    }
+    return true;
+}
+
+/* The command line's settings, as a player gives them: `--renderer=vulkan`,
+ * `--display.window_mode=windowed`. The first argument is the program. */
+static bool tb_app_apply_arguments(tb_app *app)
+{
+    const tb_app_desc *const desc = app->desc;
+
+    if (desc->no_arguments || desc->arguments == NULL)
+    {
+        return true;
+    }
+    for (int index = 1; index < desc->argument_count; index++)
+    {
+        if (desc->arguments[index] != NULL && !tb_app_apply_argument(app, desc->arguments[index]))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 /* The settings: the caller's, or the runner's own with the player's file,
- * kept in the user's configuration directory under the application's name. */
-static void tb_app_open_settings(tb_app *app)
+ * kept in the user's configuration directory under the application's name;
+ * then the command line's. False when an argument was refused. */
+static bool tb_app_open_settings(tb_app *app)
 {
     const tb_app_desc *const desc = app->desc;
 
@@ -248,6 +319,10 @@ static void tb_app_open_settings(tb_app *app)
             app->settings, TB_SETTING_LAYER_PLAYER_FILE,
             (tb_path_view){app->player_path, tb_str_length(app->player_path)}, NULL, NULL);
     }
+    if (!tb_app_apply_arguments(app))
+    {
+        return false;
+    }
     if (desc->renderer != NULL)
     {
         (void)tb_setting_parse(app->engine->graphics.renderer, TB_SETTING_LAYER_COMMAND_LINE,
@@ -261,6 +336,7 @@ static void tb_app_open_settings(tb_app *app)
                                frames, tb_str_length(frames));
     }
     app->settings_version = tb_settings_version(app->settings);
+    return true;
 }
 
 /* Keep the player's choices, when the run changed any, and release what
@@ -816,8 +892,7 @@ static void tb_app_open_loop(tb_app *app)
 static bool tb_app_open_front(tb_app *app)
 {
     app->camera = tb_camera_perspective(TB_APP_FIELD_OF_VIEW);
-    tb_app_open_settings(app);
-    if (!tb_app_open_window(app) || !tb_app_open_renderer(app))
+    if (!tb_app_open_settings(app) || !tb_app_open_window(app) || !tb_app_open_renderer(app))
     {
         return false;
     }
@@ -897,9 +972,9 @@ static void tb_app_close_front(tb_app *app)
 }
 
 const tb_app_front_functions tb_app_window_front = {.front = TB_APP_FRONT_WINDOW,
-                                                    .open = tb_app_open_front,
+                                                    .open_front = tb_app_open_front,
                                                     .step = tb_app_step_window,
-                                                    .close = tb_app_close_front,
+                                                    .close_front = tb_app_close_front,
                                                     .quit = tb_app_quit_window,
                                                     .wake = tb_app_wake_window};
 

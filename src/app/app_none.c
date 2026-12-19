@@ -73,6 +73,6 @@ static void tb_app_close_none(tb_app *app)
 }
 
 const tb_app_front_functions tb_app_none_front = {.front = TB_APP_FRONT_NONE,
-                                                  .open = tb_app_open_none,
+                                                  .open_front = tb_app_open_none,
                                                   .step = tb_app_step_none,
-                                                  .close = tb_app_close_none};
+                                                  .close_front = tb_app_close_none};

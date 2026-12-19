@@ -69,7 +69,7 @@ typedef struct hatch
     int press_at;        /* the frame in which a key is pressed */
     int renderer_at;     /* the frame in which `graphics.renderer` is set */
     size_t renderer;     /* to this choice */
-    bool jumped;         /* the mapped action was pressed in a tick */
+    bool jumped;         /* the mapped action was down in a tick */
     bool begin_only;     /* `render` begins a frame and leaves it open */
     bool skip_gui;       /* `render` drops the GUI's step */
     bool paused_seen;    /* the sound was held in a frame after the loop paused */
@@ -136,7 +136,7 @@ static void on_tick(tb_app *app, const tb_game_time *time, void *user)
 
     (void)time;
     record->ticks++;
-    if (input != NULL && record->press_at != 0 && tb_input_pressed(input, 0, "jump"))
+    if (input != NULL && record->press_at != 0 && tb_input_down(input, 0, "jump"))
     {
         record->jumped = true;
     }
@@ -159,7 +159,7 @@ static void on_frame(tb_app *app, const tb_game_time *time, void *user)
     {
         tb_shutdown_request(TB_SHUTDOWN_TERMINATE);
     }
-    if (record->press_at != 0 && record->frames == record->press_at)
+    if (record->press_at != 0 && record->frames >= record->press_at)
     {
         tb_game_loop_inject(tb_app_loop(app),
                             &(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_J});
@@ -1502,4 +1502,69 @@ TB_TEST(app_report, every_profile_names_what_runs_its_front)
     TB_TEST_EXPECT_POINTER(tb_app_profile_console_gui()->driver, ==, tb_app_front_terminal());
     TB_TEST_EXPECT(tb_app_front_window() != tb_app_front_terminal());
     TB_TEST_EXPECT(tb_app_front_window() != tb_app_front_none());
+}
+
+/* ---------------------------------------------------------------------------
+ * The command line.
+ * ------------------------------------------------------------------------- */
+
+/* A window's application takes its settings from the command line, as a
+ * player gives them: `--NAME=VALUE` for any setting, and `--renderer` and
+ * `--frames` for two of them. What names no setting is the application's
+ * own. A value its setting refuses fails the open, naming the argument. A
+ * description turns it off. */
+TB_TEST(app_service, the_command_line_sets_settings_as_a_player_gives_them)
+{
+    window_case made = {0};
+    hatch record = {0};
+    hatch refused = {0};
+    hatch ignored = {0};
+    char program[] = "tb_app_hatch_test";
+    char renderer[] = "--renderer=null";
+    char frames[] = "--frames=3";
+    char scale[] = "--interface.scale=1.5";
+    char own[] = "--level=3";
+    char flag[] = "--verbose";
+    char file[] = "notes.txt";
+    char *values[] = {program, renderer, frames, scale, own, flag, file};
+    char wrong[] = "--renderer=vector";
+    char *wrong_values[] = {program, wrong};
+    tb_app_report report = {0};
+
+    require_windowing();
+    open_window_case(&made);
+    tb_app_desc desc = window_desc(&made, &record);
+    desc.renderer = NULL;
+    desc.frames = 0;
+    desc.argument_count = (int)TB_TEST_COUNT_OF(values);
+    desc.arguments = values;
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
+    TB_TEST_EXPECT_INT(record.frames, ==, 3);
+    TB_TEST_EXPECT_UINT(record.last, ==, TB_RHI_BACKEND_NULL);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_setting_number(made.engine.user_interface.scale), 1.5, 1e-9);
+    TB_TEST_EXPECT(
+        tb_setting_has_layer(made.engine.graphics.renderer, TB_SETTING_LAYER_COMMAND_LINE));
+    TB_TEST_EXPECT_INT(record.reports, ==, 0);
+
+    /* A renderer that is no choice of the setting's. */
+    desc.callbacks.user = &refused;
+    desc.argument_count = (int)TB_TEST_COUNT_OF(wrong_values);
+    desc.arguments = wrong_values;
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, &report), ==, 1);
+    TB_TEST_EXPECT_UINT(report.result, ==, TB_APP_INVALID);
+    TB_TEST_EXPECT(tb_str_find(report.message, 0, TB_STR_END, "--renderer=vector") !=
+                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT_INT(refused.starts, ==, 0);
+    TB_TEST_EXPECT_INT(refused.reports, ==, 1);
+
+    /* Told to leave the arguments alone, it does: the same arguments are
+     * not read, and the description's own renderer and frames stand. */
+    desc.callbacks.user = &ignored;
+    desc.no_arguments = true;
+    desc.renderer = "null";
+    desc.frames = 2;
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
+    TB_TEST_EXPECT_INT(ignored.frames, ==, 2);
+    TB_TEST_EXPECT_INT(ignored.reports, ==, 0);
+    close_window_case(&made);
 }

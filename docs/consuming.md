@@ -78,7 +78,8 @@ badger_target_shaders(my_game)
 
 After `my_game` is built, the libraries are copied to `Shaders/` beside it,
 or to `Contents/Resources/Shaders` of a macOS bundle. That is where
-`tb_app_run()` looks. A program with a renderer of its own mounts the
+`tb_app_run()` looks, unless it is given a VFS of the application's
+(`tb_app_desc::vfs`). A program with a renderer of its own mounts the
 directory it is in and gives it to the renderer
 (`tb_renderer_options::shader_vfs`), as `examples/window` does.
 
@@ -143,17 +144,20 @@ are of a Debug build on Windows, where the C library is linked in too:
 | `isolation_data` | The data model | Ruby, windowing, RHI, renderer, GUI | 1.9 MiB |
 | `isolation_gpu_buffer` | The RHI, on the null backend | Ruby, renderer, GUI | 2.4 MiB |
 | `isolation_simulation` | The game loop, with no window | Ruby, RHI, renderer, GUI | 2.5 MiB |
-| `isolation_console_app` | The application runner, `console` profile | Ruby | 8.7 MiB |
+| `isolation_console_app` | The application runner, `console` profile | Ruby, windowing, RHI, renderer, GUI, audio, input, the game loop | 1.4 MiB |
+| `minimal_service` | The application runner, `console` profile: a daemon | The same | 1.6 MiB |
 
-Three of them hold more than they call, and each has an issue:
+**A console program on `tb_app_run()` holds no front but its own.** A
+profile names what runs its front (`tb_app_profile::driver`), each front's
+driver is a source of its own, and a description names its profile, so the
+linker takes the window, with its renderer, its GUI, its sound and its
+loop, only into a program whose profile has one
+([applications](applications.md#a-program-carries-what-it-calls)). A
+program that makes a registry of profiles names all six, and holds them
+all.
 
-- **A console program on `tb_app_run()` holds every front**, a window's
-  among them, with its renderer and its GUI. The runner's one entry runs
-  whichever front a profile names while the program runs, and a description
-  with no profile means a window, so no arrangement of the library's
-  sources can leave the window out: the API has to change (#676). Until
-  then, a console program that must be small is written without the runner,
-  as `hello` and `tests/consumers/foundation` are.
+Two of them hold more than they call, and each has an issue:
+
 - **A simulation with no window holds the window system**: the game loop is
   one source for its timing and for the window it may be given (#675).
 - **A device on the null backend holds the platform's other backends** and

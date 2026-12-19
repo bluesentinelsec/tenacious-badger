@@ -68,6 +68,7 @@
  * - **Stopping when the system asks**: `no_shutdown`.
  * - **The job scheduler**: `jobs` or `no_jobs`.
  * - **The renderer following `graphics.renderer`**: `no_renderer_switch`.
+ * - **The command line's settings**: `no_arguments`.
  * - **Failures written to standard error**: the `report` callback.
  *
  * **Profiles.** A profile is a named set of defaults for one kind of
@@ -342,7 +343,8 @@ typedef enum tb_app_result
 {
     TB_APP_OK, /**< Done. */
     /** The description cannot be run: its profile names no driver, or one
-     * of another front. */
+     * of another front; or an argument gives a setting a value it
+     * refuses. */
     TB_APP_INVALID,
     TB_APP_NOT_IMPLEMENTED, /**< No platform runs the profile yet: a stub. */
     TB_APP_NO_WINDOW,       /**< The window system or the window could not be opened. */
@@ -436,9 +438,12 @@ typedef struct tb_app_callbacks
     void (*stop)(tb_app *app, void *user);
     /** Every front: a failure, as it happens: one that ends the run, or
      * one the run goes on from (#TB_APP_SWITCH_REFUSED). The report is
-     * borrowed for the call. NULL writes "<name>: error: <message>" to
-     * standard error. tb_app_open() and tb_app_close() give the same
-     * report to their callers. */
+     * borrowed for the call, and the application is given as far as it is
+     * open: for a failure to open, only tb_app_name() and
+     * tb_app_profile_of() are asked of it. NULL writes "<name>: error:
+     * <message>" to standard error, and "<name>: warning: <message>" for a
+     * failure the run goes on from. tb_app_open() and tb_app_close() give
+     * the same report to their callers. */
     void (*report)(tb_app *app, const tb_app_report *report, void *user);
     void *user; /**< Given to each. */
 } tb_app_callbacks;
@@ -489,8 +494,18 @@ typedef struct tb_app_desc
     /** A terminal: one of the caller's, a virtual one in tests; NULL for
      * the process's own. Left open. */
     tb_terminal *terminal;
-    int argument_count; /**< For `main`: how many arguments. */
-    char **arguments;   /**< For `main`: the arguments. */
+    /** The command line: how many arguments, the program's name first. */
+    int argument_count;
+    /** The command line's arguments. No front: given to `main`. A window:
+     * each `--NAME=VALUE` that names a setting sets it at the command
+     * line's layer, as a player starts a game with `--renderer=vulkan` or
+     * `--display.window_mode=windowed`; `--renderer` and `--frames` stand
+     * for `graphics.renderer` and `developer.frame_count`. A value its
+     * setting refuses fails the open with #TB_APP_INVALID. Every other
+     * argument is the application's own. */
+    char **arguments;
+    /** A window: set no setting from the arguments. */
+    bool no_arguments;
 
     /** Every front: the clock the run is timed by: a test's, or a replay's,
      * that runs faster than real time; NULL for the platform's. With one,
@@ -607,7 +622,8 @@ typedef struct tb_app_desc
  * @param[out] report Optional; what failed and why, and the exit status a
  * program should end with; #TB_APP_OK and "" on success.
  * @return #TB_APP_OK; #TB_APP_INVALID for a profile without the driver of
- * its front; #TB_APP_NOT_IMPLEMENTED for a stub; #TB_APP_NO_WINDOW,
+ * its front, and for an argument that gives a setting a value it refuses;
+ * #TB_APP_NOT_IMPLEMENTED for a stub; #TB_APP_NO_WINDOW,
  * #TB_APP_NO_RENDERER, #TB_APP_NO_TERMINAL or #TB_APP_NO_SOUND for what
  * could not be opened; #TB_APP_START_REFUSED when `start` returned false.
  * Every failure is also given to the `report` callback, or written to

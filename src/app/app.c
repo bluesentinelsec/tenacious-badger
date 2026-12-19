@@ -547,7 +547,7 @@ static void tb_app_release(tb_app *app)
 
     if (app->opened)
     {
-        app->profile.driver->close(app);
+        app->profile.driver->close_front(app);
     }
     tb_app_finish_work(app);
     tb_app_release_shutdown(app);
@@ -578,7 +578,7 @@ tb_app_result tb_app_open(const tb_app_desc *desc, tb_app **app, tb_app_report *
     }
     tb_app_hold_shutdown(made);
     made->opened = true;
-    if (!made->profile.driver->open(made) || !tb_app_start(made))
+    if (!made->profile.driver->open_front(made) || !tb_app_start(made))
     {
         goto failed;
     }

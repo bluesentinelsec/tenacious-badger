@@ -214,6 +214,6 @@ static bool tb_app_step_terminal(tb_app *app)
 }
 
 const tb_app_front_functions tb_app_terminal_front = {.front = TB_APP_FRONT_TERMINAL,
-                                                      .open = tb_app_open_terminal,
+                                                      .open_front = tb_app_open_terminal,
                                                       .step = tb_app_step_terminal,
-                                                      .close = tb_app_close_terminal};
+                                                      .close_front = tb_app_close_terminal};

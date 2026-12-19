@@ -27,16 +27,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* How a front is run. `open` opens what the front needs and returns false
- * once it has called tb_app_fail(); `close` closes what `open` opened, as
+/* How a front is run. `open_front` opens what the front needs and returns false
+ * once it has called tb_app_fail(); `close_front` closes what it opened, as
  * far as it got, and calls tb_app_finish_work() while the front still
  * stands. `wake` is called from any thread. */
 struct tb_app_front_functions
 {
     tb_app_front front;
-    bool (*open)(tb_app *app);
+    bool (*open_front)(tb_app *app);
     bool (*step)(tb_app *app);
-    void (*close)(tb_app *app);
+    void (*close_front)(tb_app *app);
     void (*quit)(tb_app *app); /* NULL when quitting needs nothing of the front */
     void (*wake)(tb_app *app); /* NULL when the front waits on the runner's condition */
 };
