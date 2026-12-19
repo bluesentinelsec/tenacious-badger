@@ -2,7 +2,7 @@
 
 A native module is C code that extends the runtime: a kind of widget, a
 look, an application profile, a component and its behavior, a file format,
-a command, a binding to a device. It describes itself with one descriptor,
+a command, Ruby classes defined in C, a binding to a device. It describes itself with one descriptor,
 and a program takes it in either of two ways from the same source: linked
 in at build time, or loaded while the program runs. The interface is
 `badger/module.h`, its code is `src/module/`, and its CMake functions are
@@ -100,9 +100,10 @@ do:
 | `TB_MODULE_NOT_FOUND` | No module of the name is in the registry |
 | `TB_MODULE_BUSY` | Its `unload` returned false: the host still uses what it added |
 
-`TB_ABI_VERSION` is 2. It grew when the host began to lend the data model,
-the scenes and the commands, and when `unload` began to answer: a module
-built for 1 would read a host of another shape, so it is refused before
+`TB_ABI_VERSION` is 3. It grew to 3 when the host began to lend Ruby's
+native libraries, and to 2 when it began to lend the data model, the scenes
+and the commands, and `unload` began to answer: a module built for an
+earlier one would read a host of another shape, so it is refused before
 either of its functions is called, and told to be built again.
 
 ## The registries a module may extend
@@ -117,6 +118,7 @@ the program has none.
 | A file format and its migrations: a serializer | `data` | `tb_data_define_format()`, `tb_data_add_migration()` | `tb_data_remove_format()`, which takes its migrations with it | |
 | A behavior, which serves a component type on the scenes that run | `scenes`, a `tb_scene_stack` | `tb_scene_stack_add_behavior()` | `tb_scene_stack_remove_behavior()` | A scene on the stack runs it (`TB_SCENE_IN_USE`) |
 | A command of the program's command line | `commands`, a `tb_command_registry` | `tb_command_register()` | `tb_command_unregister()` | |
+| A native library of Ruby: classes defined in C, which a script requires by name | `ruby`, a `tb_script_libraries` | `tb_script_libraries_add()` | `tb_script_libraries_remove()` | A script state that required it is not destroyed (`TB_SCRIPT_IN_USE`); `tb_script_libraries_users()` asks |
 | A kind of widget | `gui`, a `tb_gui` | `tb_gui_register_class()` | `tb_gui_unregister_class()` | A widget of the kind exists (`TB_GUI_REGISTRY_IN_USE`); `tb_gui_class_widget_count()` asks |
 | A look | `gui` | `tb_gui_register_look()` | `tb_gui_unregister_look()` | The GUI is drawn by it (`TB_GUI_REGISTRY_IN_USE`); `tb_gui_look_of()` asks |
 | A command a layout file names | `gui` | `tb_gui_register_command()` | `tb_gui_unregister_command()` | |
@@ -142,11 +144,67 @@ the program has none.
   formats, a sound by one and a font by one, chosen in the decoder's own
   code (#671).
 
+## Ruby classes defined in C
+
+A module gives Ruby its classes by defining them in C, so that a Ruby
+author calls them and never writes a C signature (decision
+[0036](decisions/0036-packages.md)). It adds a native library to the
+registry its host lends it, `ruby`: a name, and the function that defines
+its classes in a state. A script requires the library by that name, which
+runs the function once in that state:
+
+```c
+static tb_script_result weather_define(tb_script *script, void *context)
+{
+    tb_script_result result = tb_script_define_error(script, "Weather::Error");
+    if (result != TB_SCRIPT_OK)
+    {
+        return result;
+    }
+    return tb_script_define_class(script, &station_class); /* Weather::Station */
+}
+
+static const tb_script_library weather_ruby = {.name = "github.com/someone/weather",
+                                               .define = weather_define};
+
+/* in load */
+tb_script_libraries_add(host->ruby, &weather_ruby);
+
+/* in unload, before anything is removed */
+if (tb_script_libraries_users(host->ruby, weather_ruby.name) > 0)
+{
+    tb_fmt_buffer(error, capacity, "a script state required its library: destroy it first");
+    return false;
+}
+tb_script_libraries_remove(host->ruby, weather_ruby.name);
+```
+
+```ruby
+require("github.com/someone/weather")
+station = Weather::Station.new("Seattle")
+```
+
+- **The name is the library's import name**: the module's path, or the
+  path and the library's name in a package of several
+  (`github.com/someone/kit/audio`).
+- **The program gives its states the registry** it lends its modules
+  (`tb_script_config::libraries`), so that `require` finds what the modules
+  added. A state that does not require a library does not have it.
+- **What a state defined stays defined**, and its methods are the module's
+  code. A module refuses to unload while a state that required its library
+  is alive; the program destroys the state first, and the states made after
+  a reload define the new code.
+
+How a class, its methods and the C object an instance wraps are defined is
+in [scripting](scripting.md#native-libraries-ruby-defined-in-c).
+`examples/module` defines `Kit::Dial`.
+
 ## The registry
 
 ```c
 tb_module_registry *modules = tb_module_registry_create(&(tb_module_host){
-    .gui = gui, .profiles = profiles, .data = data, .scenes = scenes, .commands = commands});
+    .gui = gui, .profiles = profiles, .data = data, .scenes = scenes, .commands = commands,
+    .ruby = ruby});
 tb_module_error error = TB_MODULE_ERROR_INIT;
 
 /* linked in */
@@ -279,7 +337,8 @@ Everything loaded can be reloaded, and a module is. The contract:
 
 1. **The host lets go.** It destroys the widgets of the module's kinds,
    sets a look that is not the module's, takes off the scenes that run its
-   behaviors, and destroys the documents of its types and formats.
+   behaviors, destroys the documents of its types and formats, and destroys
+   the script states that required its native library.
 2. **The module removes what it added**, in `unload`. Where the host has
    not let go, it refuses and stays, and the registry returns
    `TB_MODULE_BUSY` with what the host must do.
@@ -318,7 +377,7 @@ the SDK's package, on Windows, macOS and Linux
 | A fixture that adds a profile, `tests/module/module_fixture.c`, compiled into the test programs | `module_registry.*`: taken, listed, unloaded, reloaded and taken again; every refusal and its message, the ABI before this one among them; a module still in use that refuses to unload |
 | The same fixture as a shared library, by `badger_add_module(... SHARED)` | `module_shared.*` in `tb_tests`, which has the shared runtime: loaded by name and by path, unloaded, reloaded; a duplicate; a library that is no module. `module_runtime.*` in `tb_internal_tests`, which has a runtime of its own: refused |
 | The same fixture as a static library on the static runtime, by `badger_add_module(... STATIC)` | `consumers.static_module`: a program that links it and `badger_static`, and nothing else |
-| The kit, `examples/module/kit.c`, which adds an entry to each registry, compiled into the test programs | `module_kit.*`: each entry found and used (the profile run, the component's behavior run on a scene, a file migrated and written, the command run, a widget built from a layout file, the GUI drawn by the look); the unload refused while each is in use; every entry gone after it; reloaded twice with nothing left allocated; a host that lends too little; a load that fails midway |
+| The kit, `examples/module/kit.c`, which adds an entry to each registry, compiled into the test programs | `module_kit.*`: each entry found and used (the profile run, the component's behavior run on a scene, a file migrated and written, the command run, a widget built from a layout file, the GUI drawn by the look, the native library required and called from Ruby); the unload refused while each is in use; every entry gone after it; reloaded twice with nothing left allocated; a host that lends too little; a load that fails midway |
 | The kit as a shared library | `module_kit_shared.*` in `tb_tests`: the same checks, loaded |
 | The kit and its program, in the tree and against the installed SDK | `examples.module.*`, and `tools/build_examples.py` |
 | The removals themselves | `gui_registry.*`, `module_removal.*` |
@@ -333,7 +392,9 @@ module's `load` and `unload` run on the thread that called it.
 
 - Ruby libraries by `badger get`: #499.
 - `badger_fetch_module()` is not yet checked by a test: #616.
-- A Ruby surface, and Ruby classes a module defines in C: #615.
+- What Ruby defined in C cannot do yet (a superclass, optional arguments,
+  blocks, values other than nil, booleans, numbers and Strings), and the
+  rest of a Ruby surface: #615.
 - A version-control backend and a setting cannot be removed: #670.
 - A registry of importers and decoders: #671.
 - State carried across a reload: #672.

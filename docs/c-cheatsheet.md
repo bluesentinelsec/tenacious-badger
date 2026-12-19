@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 2817 functions the public
+`tools/c_cheatsheet.py` writes this page from the 2838 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -374,6 +374,27 @@ Ruby scripts: a state that loads Ruby source files through a VFS and runs them, 
 - `tb_script_result tb_script_call_with_strings(script, method, strings, count)`: Call a method defined at the top level with one argument
 - `tb_script_result tb_script_eval(script, name, source, length)`: Compile and run Ruby source that is not a file, such as a console line
 - `tb_script_result tb_script_compile(name, source, length, bytecode, size, syntax)`: Compile a Ruby source file to bytecode
+- `tb_script_result tb_script_define_class(tb_script *script, const tb_script_class *definition)`: Define a class whose methods are C functions, in a state
+- `tb_script_result tb_script_define_error(tb_script *script, const char *name)`: Define an error class, a subclass of `Badger::Error`, that methods defined in C raise with...
+- `bool tb_script_call_integer(tb_script_call *call, size_t index, int64_t *value)`: An argument that is an Integer
+- `bool tb_script_call_float(tb_script_call *call, size_t index, double *value)`: An argument that is a Float
+- `bool tb_script_call_string(call, index, text, length)`: An argument that is a String
+- `bool tb_script_call_bool(tb_script_call *call, size_t index, bool *value)`: An argument that is `true` or `false`
+- `void *tb_script_call_object(const tb_script_call *call)`: The C object the receiver wraps
+- `bool tb_script_call_set_object(tb_script_call *call, void *object)`: Give the receiver, an instance of a class defined in C, the C object it wraps
+- `void tb_script_return_integer(tb_script_call *call, int64_t value)`: Return an Integer
+- `void tb_script_return_float(tb_script_call *call, double value)`: Return a Float
+- `void tb_script_return_string(tb_script_call *call, const char *text, size_t length)`: Return a String, a copy of the bytes
+- `void tb_script_return_bool(tb_script_call *call, bool value)`: Return `true` or `false`
+- `void tb_script_call_raise(tb_script_call *call, const char *error_class, const char *message)`: Raise an error when the method's function returns, in place of its value
+- `tb_script_libraries *tb_script_libraries_create(void)`: Make an empty registry of native libraries
+- `void tb_script_libraries_destroy(tb_script_libraries *libraries)`: Release a registry
+- `tb_script_result tb_script_libraries_add(libraries, library)`: Add a native library
+- `tb_script_result tb_script_libraries_remove(tb_script_libraries *libraries, const char *name)`: Remove a native library by its name
+- `size_t tb_script_libraries_users(const tb_script_libraries *libraries, const char *name)`: How many states hold what a native library defined
+- `size_t tb_script_libraries_count(const tb_script_libraries *libraries)`: How many native libraries the registry holds
+- `const tb_script_library *tb_script_libraries_at(libraries, index)`: A native library, by index, in the order they were added
+- `const tb_script_library *tb_script_libraries_find(libraries, name)`: A native library, by its name
 - `tb_script_result tb_script_instance_create(script, config, instance)`: Make an instance of a script class
 - `void tb_script_instance_destroy(tb_script_instance *instance)`: Release an instance
 - `tb_script_result tb_script_instance_enter(tb_script_instance *instance)`: Call `enter`
