@@ -382,8 +382,10 @@ tb_animation tb_widget_animate(tb_widget widget, const tb_animation_desc *desc)
         return TB_ANIMATION_NONE;
     }
     /* One animation moves a property of a widget: the one before it ends
-     * where it is, and this one goes on from there. */
-    for (size_t at = 0; at < gui->animation_capacity; at++)
+     * where it is, and this one goes on from there. One that waits for
+     * another to end replaces nothing yet: a fade in, then a fade out, are
+     * two animations of one property, one after the other. */
+    for (size_t at = 0; at < gui->animation_capacity && !tb_animation_running(desc->after); at++)
     {
         tb_gui_animation *const running = &gui->animations[at];
         if (running->active && running->property == property &&
@@ -535,6 +537,25 @@ static void tb_gui_animation_advance(tb_gui *gui, size_t at, double seconds)
     }
     if (!animation->started)
     {
+        /* Its turn has come: whatever else moves its property ends where
+         * it is, as when an animation is started in the ordinary way. */
+        const tb_widget widget = animation->widget;
+        const tb_gui_property *const property = animation->property;
+        for (size_t other = 0; other < gui->animation_capacity; other++)
+        {
+            tb_gui_animation *const running = &gui->animations[other];
+            if (other != at && running->active && running->started &&
+                running->property == property && tb_widget_equal(running->widget, widget))
+            {
+                tb_gui_animation_end(gui, running, false);
+            }
+        }
+        animation = &gui->animations[at];
+        if (!animation->active || animation->generation != generation ||
+            !tb_widget_alive(animation->widget))
+        {
+            return;
+        }
         tb_gui_animation_begin(animation);
     }
     double run = (animation->elapsed - animation->delay) / animation->duration;

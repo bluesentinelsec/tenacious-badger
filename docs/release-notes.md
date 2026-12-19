@@ -762,6 +762,19 @@ The arrangement is a workspace, written as versioned JSON by
 `tb_dock_keep()` keeps it in a file of the user's configuration between
 runs. The Level Designer's panels are a dock's, with a Window menu. See
 [docks and workspaces](gui.md#docks-and-workspaces).
+The retained GUI makes a game's whole interface. A radial indicator
+(`tb_radial()`) is a ring filled as far as its value, for a cooldown, over
+a new arc primitive (`tb_gui_paint_arc()`). Toasts (`tb_toasts()`,
+`tb_toast()`) come, stay and go by themselves. A tooltip is a card of
+widgets, filled by its command for the widget it is shown for. What is
+dragged is drawn as a picture, and is carried without a mouse
+(`tb_widget_carry()`): it follows the focus, Accept puts it down, and Back
+lets it go. An animation that waits for another of the same property no
+longer replaces it, and a widget made visible takes the focus at once.
+The studio's RPG Interface demo is a small game's menus, heads-up display,
+inventory, skill tree, journal and conversation, by mouse, keyboard or
+gamepad. See [the GUI](gui.md#radial-indicators-and-toasts) and
+[the demo](demo.md#the-rpg-interface).
 
 The studio's Level Designer is now a game engine's editor in miniature: a
 scene with an outline, handles and a gizmo over it, a hierarchy of actors
@@ -789,3 +802,21 @@ text, the label before it, or one given with
 `tb_gui_accessible_walk()` reads a window out as it is drawn. It is what a
 bridge to an operating system's accessibility API will be written over.
 See [accessibility](gui.md#accessibility).
+
+The studio gains four tools built with the retained GUI, each a benchmark
+of what the GUI makes. The Data Browser is a data management application:
+100,000 records in a table that holds none of them, sorted by a heading,
+searched, edited in place by each field's rule, and exported to and
+imported from a file. The Graph Editor is a node graph editor the GUI has
+no kind for, made from a canvas widget and a paint view: 1,000 nodes
+dragged, joined by curves, zoomed, panned, selected by a band, copied and
+grouped, and worked out as they are edited. The File Browser shows 10,000
+entries, or any folder of the disk, as a list in columns or a grid of
+icons over one list: searched, renamed in place, and dragged onto folders.
+Settings is a preferences window whose pages the inspector makes from one
+table of fields, each edit checked, with Defaults, Cancel and Apply, a
+file they are kept in, and a look that changes when it is applied. See
+[the data browser](demo.md#the-data-browser),
+[the graph editor](demo.md#the-graph-editor),
+[the file browser](demo.md#the-file-browser) and
+[the settings window](demo.md#the-settings-window).

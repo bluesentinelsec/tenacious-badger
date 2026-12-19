@@ -681,6 +681,10 @@ typedef struct tb_gui_drag
     const void *data; /**< Its bytes, the GUI's copy; NULL when it has none. */
     size_t size;      /**< How many bytes. */
     const char *text; /**< What is drawn beside the mouse; never NULL. */
+    /** It is carried by the keyboard or a gamepad (tb_widget_carry()), not
+     * by the mouse: the widget it is over is the one with the focus, and an
+     * event's `position` says nothing of where it is. */
+    bool carried;
 } tb_gui_drag;
 
 /** @brief An event, as callbacks and kinds are given it. */
@@ -746,6 +750,18 @@ TB_API bool tb_widget_invoke(tb_widget widget);
  * Dragging and dropping.
  * ------------------------------------------------------------------------- */
 
+/**
+ * @brief Draw the picture of what is dragged, in front of every widget: an
+ * item's icon, a card, a file.
+ * @param paint Paints over the whole GUI.
+ * @param rect Where: the size the drag asked for, beside the mouse, or
+ * beside the widget a carried drag is over.
+ * @param drag What is dragged.
+ * @param user As the drag's description gave it.
+ */
+typedef void tb_gui_drag_picture(tb_gui_paint *paint, tb_canvas_rect rect, const tb_gui_drag *drag,
+                                 void *user);
+
 /** @brief What a drag carries: see tb_widget_drag(). */
 typedef struct tb_gui_drag_desc
 {
@@ -753,6 +769,11 @@ typedef struct tb_gui_drag_desc
     const void *data; /**< Its bytes, copied; NULL for none. */
     size_t size;      /**< How many bytes. */
     const char *text; /**< Drawn beside the mouse while it is dragged; NULL for nothing. */
+    /** Optional: draws a picture of it in place of its text, `picture_size`
+     * units large. */
+    tb_gui_drag_picture *picture;
+    tb_vec2 picture_size; /**< The picture's size, in units. */
+    void *user;           /**< Given to `picture`. */
 } tb_gui_drag_desc;
 
 /**
@@ -774,6 +795,25 @@ typedef struct tb_gui_drag_desc
  * already under way.
  */
 TB_API bool tb_widget_drag(tb_widget source, const tb_gui_drag_desc *desc);
+
+/**
+ * @brief Pick something up without the mouse, the primitive of drag and
+ * drop by the keyboard and a gamepad: an inventory's item taken with Accept.
+ *
+ * What is carried is over the widget with the focus. As the focus moves,
+ * the widget it leaves is sent #TB_GUI_EVENT_DRAG_LEAVE and the one it comes
+ * to #TB_GUI_EVENT_DRAG_ENTER, then #TB_GUI_EVENT_DRAG_MOTION, as under the
+ * mouse. Accept (#TB_GUI_NAV_ACCEPT) puts it down: the widget with the focus
+ * is sent #TB_GUI_EVENT_DROP, then its ancestors, until one uses it. Back
+ * (#TB_GUI_NAV_BACK) ends it with nothing dropped. Either way the source is
+ * sent #TB_GUI_EVENT_DRAG_END. While it is carried, Accept and Back are the
+ * drag's, and reach no widget.
+ *
+ * @param source The widget it is taken from; any widget alive.
+ * @param desc Required; copied, as tb_widget_drag() copies it.
+ * @return false for a stale handle, or when a drag is already under way.
+ */
+TB_API bool tb_widget_carry(tb_widget source, const tb_gui_drag_desc *desc);
 
 /** @brief What is being dragged; NULL when nothing is. Borrowed until the
  * drag ends. */
@@ -1125,7 +1165,8 @@ TB_API void tb_widget_set_cursor(tb_widget widget, tb_cursor cursor);
 TB_API void tb_widget_set_mouse_filter(tb_widget widget, tb_gui_mouse_filter filter);
 
 /**
- * @brief Give a widget the keyboard's focus.
+ * @brief Give a widget the keyboard's focus. One made visible a moment ago
+ * takes it at once: the widgets are placed first when they need to be.
  * @return false, changing nothing, when it is stale, its kind takes no
  * focus, or it is hidden, disabled, or behind a modal widget.
  */
@@ -1657,6 +1698,19 @@ TB_API void tb_gui_paint_line(tb_gui_paint *paint, tb_vec2 from, tb_vec2 to, flo
 /** @brief A filled circle: a port of a node, a key of a timeline.
  * @param paint Required. */
 TB_API void tb_gui_paint_circle(tb_gui_paint *paint, tb_vec2 center, float radius, tb_vec4 color);
+
+/**
+ * @brief Part of a circle's edge: a dial, a cooldown's ring, a gauge. It is
+ * drawn as lines, as many as its length on the display asks for.
+ * @param paint Required.
+ * @param radius To the middle of the line.
+ * @param from Where it starts, in turns clockwise from the top: 0.25 is
+ * the right, 0.5 the bottom.
+ * @param to Where it ends, in turns; less than `from` draws it the other
+ * way round. A whole turn apart is the whole circle.
+ */
+TB_API void tb_gui_paint_arc(tb_gui_paint *paint, tb_vec2 center, float radius, float from,
+                             float to, float thickness, tb_vec4 color);
 
 /** @brief Lines from each point to the next. Segments wholly outside the
  * widget's clip are not drawn. @param paint Required. @param points
@@ -2648,12 +2702,27 @@ TB_API size_t tb_menubar_add(tb_widget menubar, const char *label, tb_widget men
  * `delay`. */
 typedef struct tb_tooltip_desc
 {
-    const char *text; /**< Copied; NULL or empty shows none. */
+    const char *text; /**< Copied; NULL or empty shows none, unless it has children. */
     float delay;      /**< Seconds the mouse rests first; 0 is the theme's. */
+    /** Optional: called just before the tooltip is shown, and again when
+     * the mouse or the focus moves to another widget it is the tooltip of,
+     * with that widget as the event's `target`: where a tooltip of many
+     * widgets, a grid of items, fills in what it says. */
+    tb_gui_callback *command;
+    void *user; /**< Given to the command. */
 } tb_tooltip_desc;
 
-/** @brief Give a widget a tooltip: a child of it, never in its grid.
- * @param desc Optional. @return The tooltip; none when `widget` is stale. */
+/**
+ * @brief Give a widget a tooltip: a child of it, never in its grid.
+ *
+ * A tooltip is text, or a card of the application's own: widgets gridded
+ * in the tooltip itself are shown in it, under its text when it has one, so
+ * an item's tooltip is a title, lines of numbers and a picture. Neither it
+ * nor what is in it ever takes the mouse or the keys. Properties: `text`,
+ * `delay`, `command`.
+ *
+ * @param desc Optional. @return The tooltip; none when `widget` is stale.
+ */
 TB_API tb_widget tb_tooltip(tb_widget widget, const tb_tooltip_desc *desc);
 
 /** @brief The kinds of the containers and overlays. @par Threading Thread-safe. */
@@ -3858,7 +3927,9 @@ typedef struct tb_animation_desc
  *
  * An animation of a property replaces the one running on the same property
  * of the same widget, which is told it did not finish; the new one starts
- * from where the property is. A widget destroyed takes its animations with
+ * from where the property is. One that waits for another (`after`) replaces
+ * nothing until its turn comes, so a fade in followed by a fade out is two
+ * animations of `opacity`. A widget destroyed takes its animations with
  * it, without their callbacks.
  *
  * @param desc Required.
@@ -4250,6 +4321,80 @@ TB_API tb_inspector_source tb_inspector_struct_source(const tb_inspector_field *
 
 /** @brief The kind of inspectors. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_inspector_class(void);
+
+/* ---------------------------------------------------------------------------
+ * What a game's heads-up display is made of: radial indicators and toasts.
+ * ------------------------------------------------------------------------- */
+
+/** @brief A radial indicator's options. Zero is an empty ring of 48 units
+ * with a maximum of 1. */
+typedef struct tb_radial_desc
+{
+    tb_var variable; /**< Optional: a number variable it shows. */
+    float maximum;   /**< The value it is full at; 0 is 1. */
+    float value;     /**< Its first value, without a variable. */
+    float size;      /**< Units it is wide and high; 0 is 48. */
+    float thickness; /**< Units its ring is thick; 0 is a tenth of its size. */
+    /** It empties clockwise from the top as its value falls, as a cooldown's
+     * time left does; otherwise it fills clockwise as its value rises. */
+    bool drains;
+} tb_radial_desc;
+
+/**
+ * @brief Make a radial indicator: a ring filled round as far as its value
+ * is to its maximum, the primitive of a cooldown, a charge and a loading
+ * circle. It takes no input, and lets the mouse through. Widgets gridded in
+ * it are placed inside the ring: an ability's icon, a number.
+ * Properties: `value`, `maximum`, `variable`, `size`, `thickness`, `drains`.
+ * @param desc Optional.
+ * @return None when `parent` is stale.
+ */
+TB_API tb_widget tb_radial(tb_widget parent, const tb_radial_desc *desc);
+
+/** @brief The kind of radial indicators. @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_radial_class(void);
+
+/** @brief How toasts are shown. Zero is 3 seconds each, 5 at most, 320
+ * units wide. */
+typedef struct tb_toasts_desc
+{
+    double seconds; /**< How long a toast stays; 0 is 3. */
+    int32_t most;   /**< Toasts shown at once; the oldest goes for a new one; 0 is 5. */
+    float width;    /**< Units a toast's text wraps at; 0 is 320. */
+} tb_toasts_desc;
+
+/**
+ * @brief Make a place for toasts: notices that come, stay a while and go by
+ * themselves, one under another. The productivity layer's use of animation
+ * for what a game tells its player in passing. It draws nothing itself,
+ * takes no input, and lets the mouse through, as do its toasts, so it is
+ * gridded over a game's view, stuck to a corner.
+ * @param desc Optional.
+ * @return None when `parent` is stale.
+ */
+TB_API tb_widget tb_toasts(tb_widget parent, const tb_toasts_desc *desc);
+
+/**
+ * @brief Show a toast: it fades and slides in, stays as long as its place
+ * says, fades out, and is destroyed. With as many shown as the place holds
+ * at most, the oldest goes first.
+ * @param toasts A place for toasts.
+ * @param text Required; copied.
+ * @return The toast, a widget of the kind `toast` and the style class
+ * "Toast" holding a label, in which the application may grid more; none
+ * for a stale handle or another kind.
+ */
+TB_API tb_widget tb_toast(tb_widget toasts, const char *text);
+
+/** @brief Send a toast away now: it fades out and is destroyed.
+ * @return false for a stale handle, or a widget that is no toast. */
+TB_API bool tb_toast_dismiss(tb_widget toast);
+
+/** @brief How many toasts a place shows, those on their way out included. */
+TB_API size_t tb_toasts_count(tb_widget toasts);
+
+/** @brief The kind of places for toasts. @par Threading Thread-safe. */
+TB_API const tb_widget_class *tb_toasts_class(void);
 
 /* ---------------------------------------------------------------------------
  * Accessibility: a widget as a role, a name, a value and a state.
