@@ -77,7 +77,6 @@ thread.h 2
 ui.h 96
 utf8.h 2
 vcs.h 6
-vfs.h 4
 virtual_memory.h 3
 watch.h 2
 watcher.h 2
