@@ -4,7 +4,6 @@
 app.h 91
 atom.h 5
 audio.h 5
-bit.h 12
 bitmap.h 2
 color.h 9
 data.h 36
