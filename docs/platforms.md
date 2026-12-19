@@ -841,8 +841,8 @@ if (after.idle_nanoseconds > before.idle_nanoseconds)
     fast as it can be, on the development laptop while it built, the idle
     time of all 32 processors was behind the reading before it 361 times in
     59,285, by up to a quarter of a second; the user's and the system's
-    time never were. Linux and macOS did not step back once in a million
-    readings.
+    time never were. No counter stepped back on Linux in 229,384 readings
+    of a Raspberry Pi, nor on macOS in 1,152,602 of the MacBook Pro.
   - macOS keeps each counter as a 32-bit count of ticks, which starts again
     from zero after 497 days of one kind of work on one processor.
 - **Time that a hypervisor gave to another guest** (`steal` on Linux) is in
@@ -911,10 +911,9 @@ parent.
 
 | System | `name` | `version` | `major`.`minor`.`patch` | `distribution` |
 | --- | --- | --- | --- | --- |
-| Windows 11 | `Windows` | `10.0.26100` | 10.0.26100 | empty |
-| macOS | `macOS` | `14.5` | 14.5.0 | empty |
-| Ubuntu | `Linux` | `6.8.0-45-generic` | 6.8.0 | `Ubuntu 24.04.1 LTS` |
-| A Steam Deck | `Linux` | `6.11.11-valve27-1-neptune-611` | 6.11.11 | `SteamOS` |
+| The development laptop, Windows 11 | `Windows` | `10.0.26300` | 10.0.26300 | empty |
+| The MacBook Pro | `macOS` | `27.3` | 27.3.0 | empty |
+| A Raspberry Pi, Debian 13 | `Linux` | `6.18.65+rpt-rpi-v8` | 6.18.65 | `Debian GNU/Linux 13 (trixie)` |
 
 - **`name`** is the family, the same for every version: `Windows`, `macOS`
   or `Linux`.
