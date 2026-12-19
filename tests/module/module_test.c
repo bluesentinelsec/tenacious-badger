@@ -330,7 +330,7 @@ TB_TEST(module_registry, an_unload_that_refuses_without_saying_why_is_reported)
     module_case made = {0};
     tb_module_error error = TB_MODULE_ERROR_INIT;
     const tb_module stubborn = {TB_ABI_VERSION, "stubborn",    "0.1.0",
-                                test_runtime,  load_accepted, unload_silently_refused};
+                                test_runtime,   load_accepted, unload_silently_refused};
 
     open_case(&made);
     TB_TEST_REQUIRE_UINT(tb_module_registry_add(made.modules, &stubborn, NULL), ==, TB_MODULE_OK);
