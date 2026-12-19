@@ -42,7 +42,6 @@ process.h 1
 project.h 10
 project_new.h 12
 rhi.h 1
-rhi_shader_library.h 2
 rng.h 7
 ruby_format.h 4
 runtime.h 1
