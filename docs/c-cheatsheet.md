@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 2865 functions the public
+`tools/c_cheatsheet.py` writes this page from the 2891 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -36,11 +36,11 @@ each as the calls it takes. [Examples](examples.md) says how the examples are bu
 
 The runner opens one from a description; without the runner, a window system and a window are two calls.
 
-- `int tb_app_run(const tb_app_desc *desc)`: Run an application (`badger/app.h`)
+- `int tb_app_run(const tb_app_desc *desc, tb_app_report *report)`: Run an application (`badger/app.h`)
 - `tb_window_result tb_window_system_open(options, system, error)`: Connect to the system's windowing (`badger/window.h`)
 - `tb_window_result tb_window_create(system, options, window, error)`: Create a window and show it (`badger/window.h`)
 
-Examples that call `tb_app_run()`: [`isolation`](../examples/isolation), [`module`](../examples/module).
+Examples that call `tb_app_run()`: [`isolation`](../examples/isolation), [`minimal_desktop`](../examples/minimal_desktop), [`minimal_game`](../examples/minimal_game), [`minimal_service`](../examples/minimal_service), [`module`](../examples/module).
 
 ### 2. Load and display an image
 
@@ -50,7 +50,7 @@ Load, draw in each frame, destroy.
 - `void tb_canvas_draw_image(renderer, image, position, tint)`: An image at its size, one unit a texel, its top left at `position` (`badger/canvas.h`)
 - `void tb_image_destroy(tb_renderer *renderer, tb_image *image)`: Destroy an image, outside a frame or in one that has not drawn it (`badger/canvas.h`)
 
-No example calls `tb_image_load()` yet.
+Examples that call `tb_image_load()`: [`minimal_game`](../examples/minimal_game).
 
 ### 3. Play an audio file
 
@@ -69,15 +69,15 @@ Map once, then ask in each tick.
 - `tb_input_action tb_input_map_action(input, name, keys, key_count)`: Make an action that keys, mouse buttons and gamepad buttons drive (`badger/input.h`)
 - `bool tb_input_pressed(tb_input *input, size_t player, const char *name)`: Whether an action, by its name, went down in the last tick (`badger/input.h`)
 
-No example calls `tb_input_map_action()` yet.
+Examples that call `tb_input_map_action()`: [`minimal_game`](../examples/minimal_game).
 
 ### 5. Run a ticking application
 
 One description: its profile and its functions.
 
-- `int tb_app_run(const tb_app_desc *desc)`: Run an application (`badger/app.h`)
+- `int tb_app_run(const tb_app_desc *desc, tb_app_report *report)`: Run an application (`badger/app.h`)
 
-Examples that call `tb_app_run()`: [`isolation`](../examples/isolation), [`module`](../examples/module).
+Examples that call `tb_app_run()`: [`isolation`](../examples/isolation), [`minimal_desktop`](../examples/minimal_desktop), [`minimal_game`](../examples/minimal_game), [`minimal_service`](../examples/minimal_service), [`module`](../examples/module).
 
 ### 6. Make a GUI button
 
@@ -86,7 +86,7 @@ One declaration, in its parent's grid.
 - `tb_widget tb_button(tb_widget parent, const tb_button_desc *desc)`: Make a button (`badger/gui.h`)
 - `bool tb_grid(tb_widget widget, const tb_grid_options *options)`: Place a widget in its parent's grid (`badger/gui.h`)
 
-Examples that call `tb_button()`: [`window`](../examples/window).
+Examples that call `tb_button()`: [`minimal_desktop`](../examples/minimal_desktop), [`window`](../examples/window).
 
 ### 7. Save and load application state
 
@@ -123,11 +123,11 @@ No example calls `tb_jobs_run()` yet.
 
 The runner with the `console` profile; a request to stop is a primitive beside it.
 
-- `int tb_app_run(const tb_app_desc *desc)`: Run an application (`badger/app.h`)
+- `int tb_app_run(const tb_app_desc *desc, tb_app_report *report)`: Run an application (`badger/app.h`)
 - `tb_shutdown_result tb_shutdown_acquire(void)`: Begin to be told of requests to stop, in place of being ended by them (`badger/shutdown.h`)
 - `tb_shutdown_reason tb_shutdown_requested(void)`: Whether the program was asked to stop (`badger/shutdown.h`)
 
-Examples that call `tb_app_run()`: [`isolation`](../examples/isolation), [`module`](../examples/module).
+Examples that call `tb_app_run()`: [`isolation`](../examples/isolation), [`minimal_desktop`](../examples/minimal_desktop), [`minimal_game`](../examples/minimal_game), [`minimal_service`](../examples/minimal_service), [`module`](../examples/module).
 
 ## An application
 
@@ -137,6 +137,9 @@ A program on the application runner, its settings, its project and its scenes.
 
 Applications: a profile for each kind of program, and one runner that opens what a profile needs and runs it.
 
+- `const tb_app_front_functions *tb_app_front_window(void)`: What runs a window
+- `const tb_app_front_functions *tb_app_front_terminal(void)`: What runs a terminal's screen of cells
+- `const tb_app_front_functions *tb_app_front_none(void)`: What runs a program with no front
 - `const tb_app_profile *tb_app_profile_desktop(void)`: The engine's profile of a desktop GUI application
 - `const tb_app_profile *tb_app_profile_game(void)`: The engine's profile of a video game
 - `const tb_app_profile *tb_app_profile_web(void)`: The engine's profile of a GUI in a browser
@@ -152,22 +155,43 @@ Applications: a profile for each kind of program, and one runner that opens what
 - `const tb_app_profile *tb_app_profiles_find(const tb_app_profiles *profiles, const char *name)`: A registered profile, by name
 - `size_t tb_app_profiles_count(const tb_app_profiles *profiles)`: How many profiles are registered
 - `const tb_app_profile *tb_app_profiles_at(const tb_app_profiles *profiles, size_t index)`: A registered profile, by index, in the order registered
-- `int tb_app_run(const tb_app_desc *desc)`: Run an application
+- `const char *tb_app_result_name(tb_app_result result)`: Name a result
+- `tb_app_result tb_app_open(const tb_app_desc *desc, tb_app **app, tb_app_report *report)`: Open an application
+- `bool tb_app_step(tb_app *app)`: Run one step of an application
+- `int tb_app_close(tb_app *app, tb_app_report *report)`: Close an application
+- `int tb_app_run(const tb_app_desc *desc, tb_app_report *report)`: Run an application
 - `const tb_app_profile *tb_app_profile_of(const tb_app *app)`: The application's profile
 - `const char *tb_app_name(const tb_app *app)`: The application's name
 - `tb_window *tb_app_window(tb_app *app)`: Its window
 - `tb_window_system *tb_app_window_system(tb_app *app)`: Its window system
 - `tb_renderer *tb_app_renderer(tb_app *app)`: Its renderer
-- `tb_gui *tb_app_gui(tb_app *app)`: Its GUI; NULL without a window
+- `tb_gui *tb_app_gui(tb_app *app)`: Its GUI
 - `tb_game_loop *tb_app_loop(tb_app *app)`: Its game loop
+- `tb_input *tb_app_input(tb_app *app)`: Its input
+- `tb_gamepad_system *tb_app_gamepads(tb_app *app)`: Its gamepads
 - `tb_settings *tb_app_settings(tb_app *app)`: Its settings
 - `const tb_engine_settings *tb_app_engine_settings(const tb_app *app)`: The engine's settings, by field
 - `tb_font_catalog *tb_app_fonts(tb_app *app)`: Its font catalog
 - `tb_terminal *tb_app_terminal(tb_app *app)`: Its terminal
 - `tb_screen *tb_app_screen(tb_app *app)`: Its screen
+- `struct tb_vfs *tb_app_vfs(tb_app *app)`: Where the application's resources are read from
+- `struct tb_audio *tb_app_audio(tb_app *app)`: The application's sound (badger/audio.h)
+- `struct tb_jobs *tb_app_jobs(tb_app *app)`: The application's job scheduler (badger/jobs.h)
+- `struct tb_save_games *tb_app_saves(tb_app *app)`: The application's saved games (badger/save.h), opened when the description asked for them...
+- `const tb_allocator *tb_app_allocator(const tb_app *app)`: The allocator the runner allocates with
+- `void tb_app_last_report(const tb_app *app, tb_app_report *report)`: The last failure the runner met
+- `void tb_app_post(tb_app *app, tb_app_post_function *function, void *user)`: Have a function called on the application's thread, at its next step
+- `void tb_app_wake(tb_app *app)`: End the wait an application's step is in
+- `tb_app_attached tb_app_attach(tb_app *app, const tb_app_attachment *attachment)`: Attach a module to an application
+- `bool tb_app_detach(tb_app *app, tb_app_attached attached)`: Detach a module
+- `void tb_app_draw_frame(tb_app *app, const tb_game_time *time)`: Draw a frame as the runner does without a `render` callback
+- `bool tb_app_begin_frame(tb_app *app)`: Begin the renderer's frame (tb_renderer_begin_frame()) from the application's camera, over its clear color
+- `void tb_app_draw_scene(tb_app *app, const tb_game_time *time)`: Draw the application's scene
+- `void tb_app_draw_gui(tb_app *app)`: Draw the GUI over what the frame holds (tb_gui_draw()), give the window the cursor the GUI asks for
+- `void tb_app_end_frame(tb_app *app)`: End the renderer's frame and present it (tb_renderer_end_frame())
 - `void tb_app_set_camera(tb_app *app, const tb_camera *camera)`: The camera the 3D scene is drawn from, from the next frame on
 - `void tb_app_set_clear(tb_app *app, tb_vec4 color)`: The color behind everything in the viewport, from the next frame on
-- `void tb_app_quit(tb_app *app, int status)`: Stop the run after the frame
+- `void tb_app_quit(tb_app *app, int status)`: Stop the run after the step being run
 - `bool tb_app_set_look(tb_app *app, const char *name, tb_gui_appearance appearance)`: Draw the GUI by a look, in an appearance, from now on
 - `tb_gui_appearance tb_app_toggle_appearance(tb_app *app)`: Switch between the light and the dark appearance, keeping the look
 
@@ -267,7 +291,9 @@ The game loop: a simulation that ticks at a fixed rate, frames that render betwe
 - `void tb_game_loop_quit(tb_game_loop *loop)`: Quit after the current frame, without asking
 - `bool tb_game_loop_quitting(const tb_game_loop *loop)`: Whether the game quits
 - `void tb_game_loop_set_paused(tb_game_loop *loop, bool paused)`: Pause or resume the game
-- `bool tb_game_loop_paused(const tb_game_loop *loop)`: Whether the game is paused, by itself or by losing the focus
+- `bool tb_game_loop_paused(const tb_game_loop *loop)`: Whether the game is paused
+- `bool tb_game_loop_pause_requested(const tb_game_loop *loop)`: Whether the game itself asked for the pause
+- `bool tb_game_loop_focused(const tb_game_loop *loop)`: Whether the loop's window has the focus
 - `void tb_game_loop_inject(tb_game_loop *loop, const tb_window_event *event)`: Handle an event as if the window system had sent it
 - `tb_input *tb_game_loop_input(tb_game_loop *loop)`: The input the loop feeds and ticks
 - `tb_gamepad_system *tb_game_loop_gamepads(tb_game_loop *loop)`: The gamepads the loop polls

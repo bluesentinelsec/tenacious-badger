@@ -230,7 +230,7 @@ static void check_profile(const kit_host *host)
                               .callbacks = {.terminal_draw = count_draw, .user = &draws},
                               .frames = 2,
                               .terminal = terminal};
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(draws, ==, 2);
     tb_terminal_close(terminal);
 }

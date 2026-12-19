@@ -274,6 +274,33 @@ TB_TEST(game_loop, losing_the_focus_pauses_when_the_settings_say_so)
     release_loop(&made);
 }
 
+/* Why a loop is paused is told apart: a pause the game asked for is its
+ * own, whatever the window's focus, and a loop paused only by losing the
+ * focus was not asked. A pause menu shows itself for the first alone. */
+TB_TEST(game_loop, a_pause_the_game_asked_for_is_told_from_one_for_the_focus)
+{
+    game state = {.confirm_answer = -1, .frame_cost = 10 * MILLISECOND};
+    fixture made = make_loop(&state, true, NULL);
+
+    TB_TEST_EXPECT(tb_game_loop_focused(made.loop));
+    TB_TEST_EXPECT(!tb_game_loop_pause_requested(made.loop));
+    send(&made, TB_WINDOW_EVENT_FOCUS_LOST);
+    TB_TEST_EXPECT(tb_game_loop_paused(made.loop));
+    TB_TEST_EXPECT(!tb_game_loop_focused(made.loop));
+    TB_TEST_EXPECT(!tb_game_loop_pause_requested(made.loop));
+    /* Asked while unfocused, it stays asked when the focus is back. */
+    tb_game_loop_set_paused(made.loop, true);
+    TB_TEST_EXPECT(tb_game_loop_pause_requested(made.loop));
+    send(&made, TB_WINDOW_EVENT_FOCUS_GAINED);
+    TB_TEST_EXPECT(tb_game_loop_focused(made.loop));
+    TB_TEST_EXPECT(tb_game_loop_paused(made.loop));
+    TB_TEST_EXPECT(tb_game_loop_pause_requested(made.loop));
+    tb_game_loop_set_paused(made.loop, false);
+    TB_TEST_EXPECT(!tb_game_loop_pause_requested(made.loop));
+    TB_TEST_EXPECT(!tb_game_loop_paused(made.loop));
+    release_loop(&made);
+}
+
 /* ---------------------------------------------------------------------------
  * Pacing.
  * ------------------------------------------------------------------------- */
@@ -313,6 +340,78 @@ TB_TEST(game_loop, without_a_limit_frames_never_wait)
 
     step(&made, 50);
     TB_TEST_EXPECT_UINT(state.clock.waits, ==, 0);
+    release_loop(&made);
+}
+
+/* A loop whose timing is the game's own: each of the tick rate, the
+ * longest frame and the pacing is an option that replaces the setting,
+ * and the others still follow the settings. */
+static fixture make_timed_loop(game *state, const char *values, uint32_t tick_rate,
+                               double max_frame_seconds, bool disable_pacing)
+{
+    fixture made = {0};
+
+    made.settings = tb_settings_create();
+    made.engine = tb_calloc(1, sizeof(tb_engine_settings));
+    tb_engine_settings_add(made.settings, &(tb_engine_settings_options){.developer = true},
+                           made.engine);
+    TB_TEST_REQUIRE_UINT(tb_settings_load_text(made.settings, TB_SETTING_LAYER_COMMAND_LINE, values,
+                                               tb_str_length(values), NULL, NULL),
+                         ==, 0);
+    made.clock =
+        (tb_game_clock){.now = fake_now, .wait_until = fake_wait_until, .context = &state->clock};
+    made.loop = tb_game_loop_create(
+        &(tb_game_loop_options){.settings = made.engine,
+                                .clock = &made.clock,
+                                .callbacks = {.tick = on_tick, .frame = on_frame, .context = state},
+                                .tick_rate = tick_rate,
+                                .max_frame_seconds = max_frame_seconds,
+                                .disable_pacing = disable_pacing});
+    return made;
+}
+
+/* The tick rate is the game's when it gives one, whatever the setting
+ * says, and the frame limit goes on pacing the frames. */
+TB_TEST(game_loop, a_tick_rate_of_the_games_own_replaces_the_settings)
+{
+    game state = {.confirm_answer = -1};
+    fixture made = make_timed_loop(&state, "engine.tick_rate = 60\ndisplay.frame_limit = 100\n", 20,
+                                   0.0, false);
+
+    /* The first frame begins the clock; a hundred more are a second. */
+    step(&made, 101);
+    TB_TEST_EXPECT_UINT(state.ticks, ==, 20);
+    TB_TEST_EXPECT_UINT(state.clock.now, ==, 1010 * MILLISECOND);
+    release_loop(&made);
+}
+
+/* The longest a frame counts for is the game's when it gives one. */
+TB_TEST(game_loop, a_longest_frame_of_the_games_own_replaces_the_settings)
+{
+    game state = {.confirm_answer = -1};
+    fixture made = make_timed_loop(
+        &state, "engine.tick_rate = 100\nengine.max_frame_time = 0.25\ndisplay.frame_limit = 0\n",
+        0, 0.05, false);
+
+    step(&made, 1);
+    state.clock.now += 5 * SECOND;
+    step(&made, 1);
+    /* Five seconds passed, and the frame counts for a twentieth of one. */
+    TB_TEST_EXPECT_UINT(state.ticks, ==, 5);
+    release_loop(&made);
+}
+
+/* A game that paces itself is never made to wait, whatever the frame
+ * limit says, and its ticks go on following the clock. */
+TB_TEST(game_loop, a_game_that_paces_itself_is_never_made_to_wait)
+{
+    game state = {.confirm_answer = -1, .frame_cost = 10 * MILLISECOND};
+    fixture made =
+        make_timed_loop(&state, "engine.tick_rate = 100\ndisplay.frame_limit = 30\n", 0, 0.0, true);
+
+    step(&made, 51);
+    TB_TEST_EXPECT_UINT(state.clock.waits, ==, 0);
+    TB_TEST_EXPECT_UINT(state.ticks, ==, 50);
     release_loop(&made);
 }
 
