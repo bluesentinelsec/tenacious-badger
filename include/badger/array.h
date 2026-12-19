@@ -68,7 +68,8 @@ typedef struct tb_array tb_array;
  * @param element_size Bytes per element; at least 1 and a multiple of
  * `element_alignment`, as `sizeof` is for every type.
  * @param element_alignment Alignment of an element in bytes; a power of two.
- * @return The array; never NULL. It holds no elements and no storage yet.
+ * @return The array, the caller's to release with tb_array_destroy(); never NULL. It holds no
+ * elements and no storage yet.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_array *tb_array_create(const tb_allocator *allocator, size_t element_size,
@@ -103,16 +104,19 @@ TB_API void tb_array_destroy(tb_array *array);
  * Size.
  * ------------------------------------------------------------------------- */
 
-/** @brief Number of elements in the array. @param array Required non-null. */
+/** @brief Number of elements in the array. @param array Required non-null.
+ * @return How many elements the array holds. */
 TB_API size_t tb_array_length(const tb_array *array);
 
 /**
  * @brief Number of elements the array can hold before it must grow.
  * @param array Required non-null.
+ * @return The capacity in elements; 0 while the array has no storage.
  */
 TB_API size_t tb_array_capacity(const tb_array *array);
 
-/** @brief Bytes per element, as given at creation. @param array Required non-null. */
+/** @brief Bytes per element, as given at creation. @param array Required non-null.
+ * @return The element size in bytes; at least 1. */
 TB_API size_t tb_array_element_size(const tb_array *array);
 
 /**
@@ -173,17 +177,17 @@ TB_API void tb_array_shrink_to_fit(tb_array *array);
  * @brief Get a pointer to an element.
  * @param array Required non-null.
  * @param index Index of the element; less than the length.
- * @return Pointer to the element inside the array, valid until the array
- * next grows, shrinks its storage, or is destroyed.
+ * @return Pointer to the element inside the array, never NULL, valid until the array next grows,
+ * shrinks its storage, or is destroyed.
  */
 TB_API void *tb_array_at(const tb_array *array, size_t index);
 
 /**
  * @brief Get a pointer to the first element of the contiguous storage.
  * @param array Required non-null.
- * @return Pointer to tb_array_length() elements, one after another, valid
- * until the array next grows, shrinks its storage, or is destroyed. NULL when
- * the array has never held an element.
+ * @return Pointer to tb_array_length() elements, one after another, valid until the array next
+ * grows, shrinks its storage, or is destroyed. NULL while the capacity is 0: before the array
+ * first has storage, and after tb_array_shrink_to_fit() of an empty array.
  */
 TB_API void *tb_array_data(const tb_array *array);
 
@@ -209,7 +213,8 @@ TB_API void tb_array_put(tb_array *array, size_t index, const void *element);
  * @param array Required non-null.
  * @param element Element to copy in, or NULL for a zero-filled element. It
  * must not point into the array, which may move to make room.
- * @return Pointer to the new element inside the array.
+ * @return Pointer to the new element inside the array, never NULL, valid until the array next
+ * grows, shrinks its storage, or is destroyed.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_array_push(tb_array *array, const void *element);
@@ -237,7 +242,8 @@ TB_API void tb_array_pop(tb_array *array, void *element);
  * @param index Where the new element goes; at most the length, which appends.
  * @param element Element to copy in, or NULL for a zero-filled element. It
  * must not point into the array.
- * @return Pointer to the new element inside the array.
+ * @return Pointer to the new element inside the array, never NULL, valid until the array next
+ * grows, shrinks its storage, or is destroyed.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_array_insert(tb_array *array, size_t index, const void *element);
@@ -268,15 +274,30 @@ TB_API void tb_array_remove_unordered(tb_array *array, size_t index, void *eleme
  * assertions, checks that it has the size the array was created with.
  * ------------------------------------------------------------------------- */
 
-/** @brief tb_array_at() with a check of the element size. Use TB_ARRAY_AT(). */
+/** @brief tb_array_at() with a check of the element size. Use TB_ARRAY_AT().
+ * @param array Required non-null.
+ * @param index Index of the element; less than the length.
+ * @param element_size `sizeof` the caller's element type; it must be tb_array_element_size(),
+ * which builds with assertions check.
+ * @return As tb_array_at(). */
 TB_API void *tb_array_at_sized(const tb_array *array, size_t index, size_t element_size);
 
-/** @brief tb_array_data() with a check of the element size. Use TB_ARRAY_DATA(). */
+/** @brief tb_array_data() with a check of the element size. Use TB_ARRAY_DATA().
+ * @param array Required non-null.
+ * @param element_size `sizeof` the caller's element type; it must be tb_array_element_size(),
+ * which builds with assertions check.
+ * @return As tb_array_data(). */
 TB_API void *tb_array_data_sized(const tb_array *array, size_t element_size);
 
 /**
  * @brief Add an element at the end without initializing it, with a check of
  * the element size. Use TB_ARRAY_PUSH().
+ * @param array Required non-null.
+ * @param element_size `sizeof` the caller's element type; it must be tb_array_element_size(),
+ * which builds with assertions check.
+ * @return Pointer to the new element inside the array, its bytes not yet set; never NULL. Valid
+ * until the array next grows, shrinks its storage, or is destroyed.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_array_push_sized(tb_array *array, size_t element_size);
 
