@@ -164,6 +164,7 @@ set(TB_TEST_CASE_SOURCES
     font/font_layout_test.c
     ${TB_FONT_DATA_SOURCE}
     jobs/jobs_test.c
+    jobs/jobs_service_test.c
     audio/mixer_test.c
     media/bitmap_bmp_test.c
     media/bitmap_png_malformed_test.c

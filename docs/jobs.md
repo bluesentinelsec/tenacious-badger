@@ -37,7 +37,7 @@ tb_jobs_destroy(jobs);
 | `tb_jobs_submit` | Submit a job: a function, an argument, a priority, and the jobs it waits for. |
 | `tb_jobs_run` | Submit a foreground job with no dependencies. |
 | `tb_jobs_wait` | Return when a job has finished, running other jobs meanwhile. |
-| `tb_jobs_wait_for_all` | Return when nothing is unfinished. |
+| `tb_jobs_wait_all` | Return when nothing is unfinished. |
 | `tb_jobs_is_finished` | Whether a job has finished. |
 | `tb_jobs_worker_count` | How many worker threads there are. |
 

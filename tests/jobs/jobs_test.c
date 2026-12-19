@@ -206,8 +206,8 @@ TB_TEST(jobs, two_schedulers_run_their_own_jobs)
         (void)tb_jobs_run(second, count_one, &second_count);
         (void)tb_jobs_run(second, count_one, &second_count);
     }
-    tb_jobs_wait_for_all(first);
-    tb_jobs_wait_for_all(second);
+    tb_jobs_wait_all(first);
+    tb_jobs_wait_all(second);
     TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&first_count), ==, 500);
     TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&second_count), ==, 1000);
     tb_jobs_destroy(first);
@@ -229,7 +229,7 @@ TB_TEST(jobs, a_job_runs_once_and_is_then_finished)
     TB_TEST_EXPECT(tb_jobs_is_finished(jobs, job));
     /* Waiting again, for a job that is long gone, returns at once. */
     tb_jobs_wait(jobs, job);
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&count), ==, 1);
     tb_jobs_destroy(jobs);
 }
@@ -250,7 +250,7 @@ TB_TEST(jobs, every_job_runs_once_whatever_the_number_of_workers)
         {
             (void)tb_jobs_run(jobs, count_one, &cells[job]);
         }
-        tb_jobs_wait_for_all(jobs);
+        tb_jobs_wait_all(jobs);
         TB_TEST_EXPECT_UINT(count_cells_that_are_not(cells, MANY_JOBS, 1), ==, 0);
         tb_jobs_destroy(jobs);
         tb_free(cells);
@@ -294,7 +294,7 @@ TB_TEST(jobs, every_job_runs_once_when_many_threads_submit)
     {
         tb_thread_join(&threads[index]);
     }
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     TB_TEST_EXPECT_UINT(count_cells_that_are_not(cells, SUBMITTER_COUNT * JOBS_PER_SUBMITTER, 1),
                         ==, 0);
     tb_jobs_destroy(jobs);
@@ -350,7 +350,7 @@ static size_t grow_a_tree(const tb_jobs_options *options, bool waits_before_dest
     (void)tb_jobs_run(whole.jobs, visit_and_branch, &whole.nodes[0]);
     if (waits_before_destroying)
     {
-        tb_jobs_wait_for_all(whole.jobs);
+        tb_jobs_wait_all(whole.jobs);
         wrong_count = count_cells_that_are_not(whole.visits, TREE_NODE_COUNT, 1);
     }
     tb_jobs_destroy(whole.jobs);
@@ -434,7 +434,7 @@ TB_TEST(jobs, jobs_run_at_the_same_time_on_every_worker)
             last = tb_jobs_run(jobs, come_to_the_meeting, &all);
         }
         TB_TEST_EXPECT(finishes_without_help(jobs, last));
-        tb_jobs_wait_for_all(jobs);
+        tb_jobs_wait_all(jobs);
         TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&all.gave_up), ==, 0);
         TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&all.arrived), ==, counts[index]);
         tb_jobs_destroy(jobs);
@@ -549,7 +549,7 @@ static size_t run_a_random_graph(size_t worker_count, bool holds_them_back)
     {
         open_the_gate(&barrier);
     }
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     wrong_count = tb_platform_atomic_size_load(&whole.too_early) +
                   count_cells_that_are_not(whole.is_finished, GRAPH_JOB_COUNT, 1);
     tb_jobs_destroy(jobs);
@@ -735,7 +735,7 @@ TB_TEST(jobs, a_foreground_job_runs_before_background_jobs_that_were_ready_first
 
     open_the_gate(&barrier);
     has_finished = finishes_without_help(jobs, urgent);
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     TB_TEST_REQUIRE(has_arrived);
     TB_TEST_REQUIRE(has_finished);
     TB_TEST_EXPECT_UINT(foreground.turn, ==, 1);
@@ -765,7 +765,7 @@ TB_TEST(jobs, background_jobs_run_when_no_foreground_job_is_ready)
         last = tb_jobs_submit(jobs, &description);
     }
     TB_TEST_EXPECT(finishes_without_help(jobs, last));
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&count), ==, 1000);
     tb_jobs_destroy(jobs);
 }
@@ -842,7 +842,7 @@ TB_TEST(jobs, a_job_can_wait_for_jobs_it_submitted_with_every_worker_waiting)
             parents[parent].unfinished = &unfinished;
             (void)tb_jobs_run(jobs, wait_for_a_job_of_its_own, &parents[parent]);
         }
-        tb_jobs_wait_for_all(jobs);
+        tb_jobs_wait_all(jobs);
         TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&unfinished), ==, 0);
         /* Each parent, its child, and the child's own child. */
         TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&levels_run), ==, WAITING_PARENTS * 3);
@@ -911,7 +911,7 @@ TB_TEST(jobs, a_worker_wakes_for_every_job)
             }
         }
         TB_TEST_EXPECT_UINT(lost_count, ==, 0);
-        tb_jobs_wait_for_all(jobs);
+        tb_jobs_wait_all(jobs);
         TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&count), ==, WAKE_ROUNDS);
         tb_jobs_destroy(jobs);
     }
@@ -939,7 +939,7 @@ TB_TEST(jobs, a_worker_wakes_for_a_job_whose_dependency_finishes)
         }
     }
     TB_TEST_EXPECT_UINT(lost_count, ==, 0);
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&count), ==, WAKE_ROUNDS * 2);
     tb_jobs_destroy(jobs);
 }
@@ -1071,7 +1071,7 @@ TB_TEST(jobs, a_job_left_behind_by_a_worker_that_returns_to_a_wait_is_run)
         {
             tb_thread_relax();
         }
-        tb_jobs_wait_for_all(jobs);
+        tb_jobs_wait_all(jobs);
         gave_up += tb_platform_atomic_size_load(&shared.gave_up);
     }
     TB_TEST_EXPECT_UINT(gave_up, ==, 0);
@@ -1115,7 +1115,7 @@ TB_TEST(jobs, a_job_submitted_by_a_running_job_runs_beside_it)
         {
             tb_thread_relax();
         }
-        tb_jobs_wait_for_all(jobs);
+        tb_jobs_wait_all(jobs);
         gave_up += tb_platform_atomic_size_load(&shared.gave_up);
     }
     TB_TEST_EXPECT_UINT(gave_up, ==, 0);
@@ -1138,7 +1138,7 @@ TB_TEST(jobs, a_thread_that_takes_one_of_several_new_jobs_wakes_a_worker_for_the
         while (tb_platform_atomic_size_load(&shared.has_started) == 0)
         {
         }
-        tb_jobs_wait_for_all(jobs);
+        tb_jobs_wait_all(jobs);
         gave_up_count += tb_platform_atomic_size_load(&shared.all.gave_up);
     }
     TB_TEST_EXPECT_UINT(gave_up_count, ==, 0);
@@ -1235,7 +1235,7 @@ TB_TEST(jobs, a_thread_that_sleeps_while_it_waits_for_all_jobs_is_woken_by_the_l
         (void)tb_jobs_run(jobs, take_a_long_time, &count);
         /* Both workers have taken a job before the case can. */
         pass_the_time(LONG_ENOUGH_TO_FALL_ASLEEP / 10);
-        tb_jobs_wait_for_all(jobs);
+        tb_jobs_wait_all(jobs);
         if (tb_platform_atomic_size_load(&count) != (round + 1) * 2)
         {
             TB_TEST_FAIL("the wait returned with jobs unfinished, in round %zu", round);
@@ -1329,7 +1329,7 @@ static void ask_about_a_job_from_nowhere(void *context)
 static void wait_for_all_of_null(void *context)
 {
     (void)context;
-    tb_jobs_wait_for_all(NULL);
+    tb_jobs_wait_all(NULL);
 }
 
 TB_TEST(jobs, bad_arguments_violate_the_contract)
@@ -1357,6 +1357,6 @@ TB_TEST(jobs, bad_arguments_violate_the_contract)
     TB_TEST_EXPECT_TRAP(ask_about_a_job_from_nowhere, jobs, "the job comes from this scheduler");
     TB_TEST_EXPECT_TRAP(wait_for_all_of_null, NULL, "jobs != NULL");
     /* The refused calls left the scheduler as it was. */
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     tb_jobs_destroy(jobs);
 }
