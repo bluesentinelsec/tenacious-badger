@@ -465,7 +465,8 @@ typedef struct tb_x11_system
     tb_x11_im *im; /* The input method, which composes text; NULL without one. */
     tb_x11_id cursors[TB_CURSOR_COUNT];
     tb_x11_id blank_cursor;
-    tb_window *grabbed; /* The window in relative mouse mode that holds the mouse. */
+    tb_window *grabbed;          /* The window in relative mouse mode that holds the mouse. */
+    tb_x11_clipboard *clipboard; /* The selections; NULL when Xlib lacks what they call. */
 } tb_x11_system;
 
 typedef struct tb_x11_window
@@ -477,6 +478,11 @@ typedef struct tb_x11_window
 static tb_x11_system *tb_x11_of(const tb_window_system *system)
 {
     return system->native;
+}
+
+tb_x11_clipboard *tb_x11_clipboard_of(const tb_window_system *system)
+{
+    return tb_x11_of(system)->clipboard;
 }
 
 static tb_x11_id tb_x11_handle(const tb_window *window)
@@ -1470,6 +1476,11 @@ static void tb_x11_handle_event(tb_window_system *system, tb_x11_event *event)
         tb_x11_on_generic(system, event);
         return;
     }
+    /* The selections' events are about no window of the game's. */
+    if (tb_x11_clipboard_event(native->clipboard, event))
+    {
+        return;
+    }
     window = tb_x11_find(system, event->any.window);
     if (window == NULL)
     {
@@ -1604,7 +1615,13 @@ static void tb_x11_release(tb_x11_system *native)
 
 static void tb_x11_close(tb_window_system *system)
 {
-    tb_x11_release(tb_x11_of(system));
+    tb_x11_system *const native = tb_x11_of(system);
+
+    /* While the display is open and the pump still runs: a clipboard
+     * manager is answered from it. */
+    tb_x11_clipboard_close(native->clipboard);
+    native->clipboard = NULL;
+    tb_x11_release(native);
 }
 
 static bool tb_x11_key_label(tb_window_system *system, tb_key key, char *label, size_t capacity)
@@ -1696,6 +1713,11 @@ tb_window_result tb_x11_open(tb_window_system *system, tb_window_error *error)
     system->keeps_aspect = true;
     system->ops = &tb_x11_ops;
     system->native = native;
+    native->clipboard = tb_x11_clipboard_open(system, native->display, native->root);
+    if (native->clipboard != NULL)
+    {
+        system->clipboard = &tb_x11_clipboard_ops;
+    }
     tb_x11_read_displays(system);
     return TB_WINDOW_OK;
 }

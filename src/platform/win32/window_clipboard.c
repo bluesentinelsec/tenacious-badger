@@ -20,9 +20,9 @@
 #include <string.h>
 
 /* How often opening the clipboard is tried, and how long between: a
- * twentieth of a second in all, which outlasts a program that holds the
+ * tenth of a second in all, which outlasts a program that holds the
  * clipboard only to read or write it. */
-#define TB_WIN32_CLIPBOARD_TRIES 10
+#define TB_WIN32_CLIPBOARD_TRIES 20
 #define TB_WIN32_CLIPBOARD_RETRY_NANOSECONDS (UINT64_C(5) * 1000000u)
 
 /* What stands in for a surrogate without its partner. */
