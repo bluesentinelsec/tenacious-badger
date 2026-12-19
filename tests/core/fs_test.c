@@ -184,9 +184,24 @@ typedef struct replacement_reader
     tb_mutex start_lock;
     tb_condition ready;
     bool started;
-    size_t failures;
+    /* Reads that gave something other than one whole payload: part of one,
+     * or two mixed. This is what a replacement must never show. */
+    size_t torn;
+    /* Reads that found no file or were refused. Windows' rename is not
+     * atomic to a thread that looks the name up at that instant, so a
+     * reader tries again, as tb_fs_replace_file() says. */
+    size_t refused;
+    /* Times the file stayed out of reach for longer than a reader waits. */
+    size_t lost;
+    uint64_t refused_since; /* When the refusals now running began; 0 for none. */
     size_t reads;
 } replacement_reader;
+
+/* How long a reader keeps trying a file that is being replaced. A
+ * replacement takes microseconds; this is far beyond a busy machine's
+ * longest pause, and short enough to end a test that would hang. */
+#define REPLACEMENT_READER_PATIENCE_NANOSECONDS UINT64_C(5000000000)
+
 static void read_during_replacement(void *context)
 {
     replacement_reader *reader = NULL;
@@ -196,23 +211,40 @@ static void read_during_replacement(void *context)
         tb_fs_buffer content = {0};
         tb_fs_result result = {0};
         result = tb_fs_read_file(view(reader->path), NULL, 4096, &content);
-        if (result != TB_FS_OK || content.length != 4096)
+        if (result != TB_FS_OK)
         {
-            reader->failures++;
+            const uint64_t now = tb_platform_clock_nanoseconds();
+
+            reader->refused++;
+            if (reader->refused_since == 0)
+            {
+                reader->refused_since = now;
+            }
+            else if (now - reader->refused_since > REPLACEMENT_READER_PATIENCE_NANOSECONDS)
+            {
+                reader->lost++;
+                reader->refused_since = 0;
+            }
+        }
+        else if (content.length != 4096)
+        {
+            reader->refused_since = 0;
+            reader->torn++;
         }
         else
         {
             unsigned char first = {0};
+            reader->refused_since = 0;
             first = content.data[0];
             if (first != 'a' && first != 'b')
             {
-                reader->failures++;
+                reader->torn++;
             }
             for (size_t index = {0}; index < content.length; index++)
             {
                 if (content.data[index] != first)
                 {
-                    reader->failures++;
+                    reader->torn++;
                     break;
                 }
             }
@@ -266,7 +298,10 @@ TB_TEST(core_files, concurrent_readers_never_observe_partial_atomic_replacements
     tb_platform_atomic_u32_store(&reader.stop, 1);
     tb_thread_join(&thread);
     TB_TEST_EXPECT_UINT(failures, ==, 0);
-    TB_TEST_EXPECT_UINT(reader.failures, ==, 0);
+    /* No read ever gave part of a payload, and no reader that kept trying
+     * was left without the file. */
+    TB_TEST_EXPECT_UINT(reader.torn, ==, 0);
+    TB_TEST_EXPECT_UINT(reader.lost, ==, 0);
     TB_TEST_EXPECT(reader.reads > 0);
     TB_TEST_EXPECT_UINT(tb_fs_remove(view(path)), ==, TB_FS_OK);
     TB_TEST_EXPECT_UINT(tb_fs_remove(view(root)), ==, TB_FS_OK);
