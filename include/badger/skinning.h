@@ -82,11 +82,14 @@ typedef struct tb_skinned_mesh tb_skinned_mesh;
 
 /**
  * @brief Make a skinned mesh from triangles.
+ * @param renderer Required; it outlives the mesh.
  * @param vertices Required; `vertex_count` of them, from 1 to
  * #TB_SKINNED_MESH_MAX_VERTICES; copied.
+ * @param vertex_count From 1 to #TB_SKINNED_MESH_MAX_VERTICES.
  * @param indices Required; `index_count` of them, three to a triangle,
  * counter-clockwise seen from its front; copied.
- * @return The mesh; never NULL.
+ * @param index_count More than 0, a multiple of 3, and no more than UINT32_MAX.
+ * @return The mesh, for tb_skinned_mesh_destroy(); never NULL.
  */
 TB_API tb_skinned_mesh *tb_skinned_mesh_create(tb_renderer *renderer,
                                                const tb_skinned_vertex *vertices,
@@ -94,7 +97,9 @@ TB_API tb_skinned_mesh *tb_skinned_mesh_create(tb_renderer *renderer,
                                                size_t index_count);
 
 /** @brief Destroy a skinned mesh, outside a frame that draws it. NULL is
- * ignored. */
+ * ignored.
+ * @param renderer Required; the renderer the mesh was made with.
+ * @param mesh The mesh, or NULL to do nothing. */
 TB_API void tb_skinned_mesh_destroy(tb_renderer *renderer, tb_skinned_mesh *mesh);
 
 /** @brief A draw of a skinned mesh. Zero-initialize, then fill in. */
@@ -117,6 +122,7 @@ typedef struct tb_skinned_draw
  * Nothing is drawn when the frame's uploads have no room left for its
  * matrices, or, skinning on the CPU, for its skinned vertices (32 bytes
  * each).
+ * @param renderer Required; inside a frame.
  * @param draw Required; copied, its matrices with it.
  */
 TB_API void tb_renderer_draw_skinned(tb_renderer *renderer, const tb_skinned_draw *draw);
@@ -143,6 +149,7 @@ typedef struct tb_skinning_info
  * @brief Where the renderer skins this frame, or the next when called
  * outside a frame, and why: a capability query. The GPU path wants bindless
  * resources and the skinning pipeline; without them, the CPU skins.
+ * @param renderer Required.
  * @param info Required; receives the path and the reason.
  */
 TB_API void tb_renderer_skinning_info(const tb_renderer *renderer, tb_skinning_info *info);
@@ -152,11 +159,15 @@ TB_API void tb_renderer_skinning_info(const tb_renderer *renderer, tb_skinning_i
  * or, given false, on the GPU again where it can. The renderer logs each
  * change of path. For tests, and to compare the two; off when a renderer is
  * made.
+ * @param renderer Required.
+ * @param force true to skin on the CPU; false to skin on the GPU where it can.
  */
 TB_API void tb_renderer_force_cpu_skinning(tb_renderer *renderer, bool force);
 
 /** @brief Name a skinning path, for a log or an options screen: "GPU" or
  * "CPU"; "unknown" for any other value.
+ * @param path Any value.
+ * @return A string with static storage duration; "unknown" for no path. Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_skinning_path_name(tb_skinning_path path);
 
@@ -173,7 +184,9 @@ TB_API const char *tb_skinning_path_name(tb_skinning_path path);
  * It touches only its arguments, so a caller may split a mesh's vertices
  * into ranges and skin each on its own thread.
  * @param vertices Required; `vertex_count` of them, as they were bound.
+ * @param vertex_count How many vertices are read and written; 0 skins none.
  * @param joints Required; `joint_count` skinning matrices, at least 1.
+ * @param joint_count How many matrices `joints` holds; at least 1.
  * @param skinned Required; receives `vertex_count` vertices; does not
  * overlap `vertices`.
  * @par Threading Thread-safe.
