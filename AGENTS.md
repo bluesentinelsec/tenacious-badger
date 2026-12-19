@@ -1025,7 +1025,7 @@ Tests and agents may run on the author's real devices.
 | Project | One of four kinds (`app`, `tool`, `library`, `plugin`): its `project.json`, and the code and content that kind holds (decision 0010) |
 | App | A project that is a game or a multi-media application, started from a scene |
 | Tool | A project that is a command-line program: `main(args)` at the root (decision 0011). A daemon is a tool that runs until it is stopped |
-| Library | A project of shared Ruby code that other projects require |
+| Library | One importable part of a package: a Ruby entry file, or a native module and its CMake target. Also the kind of project a package is (`library`) |
 | Daemon | A tool that runs until it is stopped. The same project type as a command-line tool |
 | Scene | A tree of actors, loaded from a scene file; scenes stack, and a project's flow moves between them |
 | Actor | A node of a scene, with an ID, children and components |
@@ -1151,6 +1151,11 @@ Tests and agents may run on the author's real devices.
 | Save slot (of the menus) | One of `slot-1` to `slot-N`, which the save screen lists in order whether or not it holds a save |
 | Subsystem's allocator | The allocator a subsystem is given when it is made, used for everything it allocates for itself and inherited by what it makes |
 | Counting allocator | The test allocator that checks the owner, size and alignment of every block it is handed back, and counts what a subsystem took |
+| Package | A directory with a `library` manifest, versioned as a whole by git tags and named by its module path; one repository holds one or several (decision 0036) |
+| Lock file | `badger.lock`: every package of a build pinned to a commit and a checksum of its source |
+| Minimal version selection | Go's resolution: each package gets the highest version anything in the build asks for, with no solver |
+| Retraction | A later version's manifest naming versions not to use, since a decentralized release cannot be deleted |
+| Vendoring | Copying every dependency into the project, so that its builds never touch the network |
 
 ## Open Questions
 
