@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 2791 functions the public
+`tools/c_cheatsheet.py` writes this page from the 2817 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -1717,18 +1717,49 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `tb_text tb_menu_item_label(tb_widget menu, size_t index)`: A menu item's label, without the mark of its mnemonic
 - `size_t tb_table_copy_rows(tb_widget table)`: Copy a table's chosen rows to the GUI's clipboard
 
+### `badger/game_menus.h`
+
+A game's menus: a main menu, a pause menu, the options, saving and loading, the prompt for a gamepad that went, and the fades between them, worked by a controller, the keys and the mouse alike.
+
+- `const char *tb_game_menus_result_name(tb_game_menus_result result)`: Name a result
+- `const char *tb_game_menus_screen_name(tb_game_menus_screen screen)`: A screen's name
+- `const char *tb_game_menus_layout(tb_game_menus_screen screen, size_t *length)`: The engine's own layout of a screen
+- `const char *tb_game_menus_default_string(tb_game_menus_string string)`: The engine's own text of a string, in English
+- `tb_game_menus_result tb_game_menus_create(desc, menus, report)`: Make a game's menus
+- `tb_game_menus_result tb_game_menus_create_for_app(app, desc, menus, report)`: Make the menus of an application on the runner (`badger/app.h`), from what the runner opened
+- `void tb_game_menus_destroy(tb_game_menus *menus)`: Release the menus
+- `void tb_game_menus_update(tb_game_menus *menus, double seconds)`: Do a frame's work
+- `bool tb_game_menus_takes_event(const tb_game_menus *menus, const tb_window_event *event)`: Whether a window's event is one the menus act on through the loop's input
+- `tb_game_menus_result tb_game_menus_show(tb_game_menus *menus, tb_game_menus_screen screen)`: Show a screen, in place of the one shown
+- `tb_game_menus_screen tb_game_menus_current(const tb_game_menus *menus)`: The screen shown
+- `bool tb_game_menus_busy(const tb_game_menus *menus)`: Whether a change of screen is under way, fading out
+- `tb_game_menus_result tb_game_menus_choose(tb_game_menus *menus, tb_game_menus_item item)`: Do what choosing an item does
+- `tb_game_menus_result tb_game_menus_load_slot(menus, slot, backup)`: Load a slot
+- `tb_game_menus_result tb_game_menus_save_slot(tb_game_menus *menus, const char *slot)`: Save in a slot
+- `void tb_game_menus_refresh(tb_game_menus *menus)`: Look at the saves again
+- `void tb_game_menus_set_pause_allowed(tb_game_menus *menus, bool allowed)`: Whether the pause menu may open on the loop's `ui_menu`
+- `tb_widget tb_game_menus_screen_widget(const tb_game_menus *menus, tb_game_menus_screen screen)`: A screen's widget
+- `tb_game_menus_result tb_game_menus_set_screen_widget(menus, screen, widget)`: Hand over a screen the game built itself, in code or from a file of its own, in place of the menus'
+- `tb_game_menus_result tb_game_menus_reload(menus, screen, error)`: Build a screen again from its layout, the game's file or the engine's own, keeping what is shown and where...
+- `void tb_game_menus_set_strings(tb_game_menus *menus, const char *const *strings, size_t count)`: Show the menus' text from another table
+- `tb_options_menu *tb_game_menus_options(tb_game_menus *menus)`: The options menu beneath the options screen
+- `size_t tb_game_menus_awaited_player(const tb_game_menus *menus)`: The player the reconnect prompt is shown for
+
 ### `badger/options_menu.h`
 
 An options menu over the engine's settings: a screen of the retained GUI, laid out by a layout file, whose widgets are bound to the settings, with Apply, Revert, Defaults, Back, and the graphics device switched while the game runs.
 
+- `const char *tb_options_menu_layout(size_t *length)`: The engine's own options screen
 - `tb_options_menu *tb_options_menu_create(tb_gui *gui, const tb_options_menu_desc *desc)`: Make an options menu over a screen
 - `void tb_options_menu_destroy(tb_options_menu *menu)`: Release a menu, unregistering its commands
 - `void tb_options_menu_set_screen(tb_options_menu *menu, tb_widget screen)`: Take the screen once its file is loaded
+- `void tb_options_menu_set_strings(tb_options_menu *menu, const tb_options_menu_strings *strings)`: Show the menu's text from another table
 - `bool tb_options_menu_apply(tb_options_menu *menu)`: Give the settings the screen's changes
 - `void tb_options_menu_revert(tb_options_menu *menu)`: Put the widgets back as the settings are
 - `void tb_options_menu_restore_defaults(tb_options_menu *menu)`: Set the widgets to the settings' defaults
 - `void tb_options_menu_back(tb_options_menu *menu)`: Go back: with changes not applied, ask first
 - `bool tb_options_menu_switch_renderer(tb_options_menu *menu)`: Move the renderer to the next backend this build has, after the one it draws with
+- `void tb_options_menu_show_bindings(tb_options_menu *menu, tb_gamepad_family family)`: Write the bindings' rows again, a pad's keys labelled for a family of gamepads
 - `void tb_options_menu_update(tb_options_menu *menu)`: Show whether changes wait in the status line
 
 ### `badger/history.h`

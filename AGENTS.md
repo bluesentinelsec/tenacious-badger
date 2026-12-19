@@ -1143,6 +1143,12 @@ Tests and agents may run on the author's real devices.
 | Ratchet | A baseline of findings per header that a check lets go down and never up, and fails on when it is out of date |
 | Handle | A value that names a thing its module keeps, safe to copy, stale once the thing is gone; its type's comment calls it one |
 | C cheat sheet | `docs/c-cheatsheet.md`: every public C function on one page, written from the headers |
+| Game menus | The productivity layer of a game's menus (`badger/game_menus.h`): a main menu, a pause menu, the options, the lists of saves and the reconnect prompt, made in one call |
+| Screen (of the menus) | One of the menus' widgets shown alone and modally: main, pause, options, load, save |
+| Reconnect prompt | What is shown over everything while the loop awaits a player whose gamepad went, naming the player and what to press |
+| Custom item | An item of a game's own in the main or the pause menu: a name, a title, an order and a function |
+| Strings table | The menus' text by number, which a game replaces entry by entry; a missing entry is the engine's own |
+| Save slot (of the menus) | One of `slot-1` to `slot-N`, which the save screen lists in order whether or not it holds a save |
 
 ## Open Questions
 

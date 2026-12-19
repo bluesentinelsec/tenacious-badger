@@ -73,7 +73,7 @@ Whatever it scores, the library fails outright while any of these is true:
 | Composability | Partial: the layers mix in the tree's own tests; no test compares them (E) |
 | No hidden dependencies | Partial: no subsystem starts audio, jobs, file logging or Ruby behind a caller, and a console program on primitives holds no window, GPU backend, GUI or Ruby, checked (`holds_only_what_it_calls`). A game loop links the window system (#675); a console program on the runner links every front, because a description with no profile means a window (#676); a device on the null backend links the platform's other backends (#677) |
 | Explicit ownership | Partial: about four in ten of the functions that return a pointer or a handle say in their own comment who releases it (Q) |
-| Controllable defaults | Partial: settings and callbacks; the runner's loop, input and frame are not replaced (C) |
+| Controllable defaults | Partial: settings and callbacks; a game's menus are replaced a layout, an item, a question, a string or a choice at a time (`game_menus.replace_*`); the runner's loop, input and frame are not replaced (C) |
 | Error transparency | Partial: 48 result types with names, by one convention. `gui.h` has 195 functions that return `bool` for more than one reason, and `tb_app_run()` gives an exit code with its reason on standard error alone |
 | Consistent conventions | Partial: descriptions are `_desc`, `_options`, `_config` and `_spec`; lifecycles are `create`/`destroy` and `open`/`close`; a failure's detail comes four ways |
 | Thread safety | Met for the statement: every public function has one, checked in the suite. Not judged for truth |
@@ -297,12 +297,12 @@ rules and no infrastructure.
 
 | The library gives, unasked | Stands |
 | --- | --- |
-| Keyboard and gamepad menu navigation; display settings applied; a clean shutdown | Met |
-| A pad that goes: the game pauses and waits | Partial: no prompt is drawn |
-| An options menu | Partial: its logic is the library's, its screen the host's |
-| Pause and resume | Partial: the loop pauses; the menu is the host's |
+| Keyboard and gamepad menu navigation; display settings applied; a clean shutdown | Met (`game_menus.the_keys_and_the_mouse_work_the_menus_too`, `game_menus.a_whole_game_is_played_through_its_menus_by_a_gamepad`) |
+| A pad that goes: the game pauses and waits | Met: the reconnect prompt names the player and what to press (`game_menus.the_reconnect_prompt_names_the_player_and_goes_when_they_are_back`) |
+| An options menu | Met in the library: its layout is embedded, it is used alone with a GUI and the settings, and its Controls tab rebinds (`game_menus.the_options_screen_is_used_alone_with_a_gui_and_the_settings`, `game_menus.the_controls_tab_lists_the_games_bindings_and_rebinds_them`); the host keeps its own copy (#729) |
+| Pause and resume | Met: the pause menu follows the loop (`game_menus.the_pause_menu_follows_the_loop_and_closes_three_ways`, `game_menus.a_loop_the_game_paused_itself_stays_paused`); the loop does not say who paused it (#730) |
 | Audio settings applied | Partial: a field of `tb_audio_options`, applied each `tb_audio_update()` (`audio.follows_the_settings_volumes_each_update_until_told_not_to`); the runner does not open the facade (#614) |
-| A main menu, saved games, a frame's transitions | Not met: saved games exist (`badger/save.h`) and a frame's fade is the library's (`badger/fade.h`); there is no main menu, and nothing joins them for a game |
+| A main menu, saved games, a frame's transitions | Partial: `badger/game_menus.h` joins them (`game_menus.a_whole_game_is_played_through_its_menus_by_a_gamepad`, `game_menus.screens_change_through_the_fade_and_at_once_without_one`); no example game uses them and nothing has looked at them in a window (#733) |
 
 ## Composability
 

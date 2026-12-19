@@ -1008,3 +1008,20 @@ frame a draw must be inside, the results of `tb_script_create()`,
 `tb_terminal_open()`, `tb_save_games_open()` and of staging resources for a
 window, the focus properties every widget has, and every command a host
 registers. No declaration and no behavior changed.
+
+A game's menus. `badger/game_menus.h` makes a main menu, a pause menu, the
+options, lists of saves to load and to save in, the prompt for a gamepad
+that went, fades between screens and the sounds of moving and choosing,
+from one description: `tb_game_menus_create()`, or
+`tb_game_menus_create_for_app()` on the application runner. Only the GUI is
+required; what a missing dependency would need is left out and reported.
+Every layout (`layouts`, `tb_game_menus_set_screen_widget()`), item
+(`hidden`, `tb_game_menus_custom_item`), question (`unasked`), string
+(`strings`, `texts`) and choice (`callbacks`) is replaced alone. The
+options menu is usable alone: `tb_options_menu_layout()` gives its screen,
+`tb_options_menu_strings` its text, `back_options` is a command of its own,
+and given an input its Controls tab lists a game's bindings and rebinds
+them (`rebound` tells the game to save them). Changed in
+`badger/options_menu.h`: `tb_options_menu_desc` has new fields, and without
+an `input` the Controls tab's `bindings` and `bindings_heading` are hidden.
+See [menus](menus.md).

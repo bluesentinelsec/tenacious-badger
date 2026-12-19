@@ -46,7 +46,7 @@ GROUPS = [
       'font_raster.h', 'render_graph.h', 'rhi.h', 'rhi_shader_library.h', 'shader.h',
       'shader_library.h', 'shader_cache.h', 'dxc.h', 'd3dcompiler.h']),
     ('GUI', 'Widgets in a grid, retained or immediate.',
-     ['gui.h', 'options_menu.h', 'history.h', 'ui.h']),
+     ['gui.h', 'game_menus.h', 'options_menu.h', 'history.h', 'ui.h']),
     ('Sound', 'A file played in a call, and the mixer, sounds and devices beneath.',
      ['audio.h', 'mixer.h', 'sound.h', 'wav.h', 'audio_device.h']),
     ('Files and data', 'Files, paths, streams, archives, JSON and the data model.',
