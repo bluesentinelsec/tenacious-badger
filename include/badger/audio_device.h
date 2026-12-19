@@ -257,7 +257,8 @@ typedef struct tb_audio_device_event
 
 /**
  * @brief Connect to the platform's audio.
- * @param[out] system Receives the system, or NULL on failure; required.
+ * @param[out] system Receives the system, the caller's to close with tb_audio_system_close() once
+ * its devices are closed, or NULL on failure; required.
  * @param[out] error Receives why it failed; NULL when nobody asks.
  * @return #TB_AUDIO_DEVICE_OK, #TB_AUDIO_DEVICE_UNAVAILABLE or
  * #TB_AUDIO_DEVICE_SYSTEM_ERROR.
@@ -296,7 +297,8 @@ TB_API size_t tb_audio_system_list_devices(tb_audio_system *system, tb_audio_dev
  * @param system Required non-null; outlives the device.
  * @param desc Required non-null; a rate or channels out of range, or no
  * render function, breaks the contract.
- * @param[out] device Receives the device, or NULL on failure; required.
+ * @param[out] device Receives the device, the caller's to close with tb_audio_device_close()
+ * before its system is closed, or NULL on failure; required.
  * @param[out] error Receives why it failed; NULL when nobody asks.
  * @return #TB_AUDIO_DEVICE_OK; #TB_AUDIO_DEVICE_UNAVAILABLE when there is no
  * output device; #TB_AUDIO_DEVICE_NOT_FOUND when none has the identifier;
@@ -345,8 +347,7 @@ TB_API void tb_audio_device_get_latency(tb_audio_device *device, tb_audio_device
 TB_API bool tb_audio_device_next_event(tb_audio_device *device, tb_audio_device_event *event);
 
 /** @brief Name a result: "unavailable". @param result Any value.
- * @return A string with static storage duration; "unknown result" for no
- * result.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_audio_device_result_name(tb_audio_device_result result);
 

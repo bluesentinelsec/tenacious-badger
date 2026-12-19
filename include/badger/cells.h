@@ -30,6 +30,8 @@
  * @brief The cells a character takes: 0, 1 or 2.
  * @param scalar A Unicode scalar. A control character, which a terminal
  * does not draw, takes 0; so does a value that is no scalar.
+ * @return 0, 1 or 2: 2 for a wide character, 0 for one that takes no cell of its own, 1 for any
+ * other.
  */
 TB_API unsigned tb_cells_of_scalar(uint32_t scalar);
 
@@ -61,6 +63,7 @@ TB_API size_t tb_cells_previous_grapheme(const char *bytes, size_t length, size_
  * @brief The cells a text takes, the sum of its graphemes'.
  * @param bytes UTF-8; NULL only when `length` is 0.
  * @param length Bytes of `bytes`.
+ * @return The cells, as tb_cells_next_grapheme() counts each grapheme; 0 for an empty text.
  */
 TB_API size_t tb_cells_of_text(const char *bytes, size_t length);
 

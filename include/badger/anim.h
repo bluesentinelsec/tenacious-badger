@@ -78,6 +78,8 @@ typedef struct tb_anim_transform
 #define TB_ANIM_TRANSFORM_INIT {.rotation = {0.0f, 0.0f, 0.0f, 1.0f}, .scale = {1.0f, 1.0f, 1.0f}}
 
 /** @brief A transform's matrix: `translation * rotation * scale`.
+ * @param transform Its rotation of length 1.
+ * @return The matrix, by value.
  * @par Threading Thread-safe. */
 TB_API tb_mat4 tb_anim_transform_matrix(tb_anim_transform transform);
 
@@ -121,43 +123,59 @@ typedef struct tb_skeleton_desc
 /**
  * @brief Make a skeleton.
  * @param desc Required.
- * @return The skeleton; NULL when the description breaks a rule: no joints
- * or too many, a parent that is not before its child, or a rest pose with no
- * inverse (a scale of 0) when it gives no inverse bind matrices.
+ * @return The skeleton, the caller's to destroy with tb_skeleton_destroy(); NULL when the
+ * description breaks a rule: no joints or too many, a parent that is not before its child, or a
+ * rest pose with no inverse (a scale of 0) when it gives no inverse bind matrices.
  * @par Threading Thread-safe.
  */
 TB_API tb_skeleton *tb_skeleton_create(const tb_skeleton_desc *desc);
 
 /** @brief Destroy a skeleton, when nothing uses it. NULL is ignored.
+ * @param skeleton The skeleton, or NULL to do nothing.
  * @par Threading Externally synchronized with every use of the skeleton. */
 TB_API void tb_skeleton_destroy(tb_skeleton *skeleton);
 
 /** @brief How many joints a skeleton has.
+ * @param skeleton Required.
+ * @return The count; at least 1.
  * @par Threading Thread-safe. */
 TB_API size_t tb_skeleton_joint_count(const tb_skeleton *skeleton);
 
 /** @brief A joint's parent, or #TB_SKELETON_NO_PARENT for a root.
+ * @param skeleton Required.
  * @param joint Below the joint count.
+ * @return The parent's index, which is below `joint`, or #TB_SKELETON_NO_PARENT.
  * @par Threading Thread-safe. */
 TB_API uint32_t tb_skeleton_parent(const tb_skeleton *skeleton, size_t joint);
 
 /** @brief A joint's name, or NULL when it has none; owned by the skeleton.
+ * @param skeleton Required.
  * @param joint Below the joint count.
+ * @return The name, the skeleton's: valid until the skeleton is destroyed. NULL for a joint that
+ * was given none.
  * @par Threading Thread-safe. */
 TB_API const char *tb_skeleton_joint_name(const tb_skeleton *skeleton, size_t joint);
 
 /** @brief The first joint of a name, or #TB_SKELETON_NO_JOINT.
+ * @param skeleton Required.
  * @param name Required.
+ * @return The joint's index, or #TB_SKELETON_NO_JOINT when no joint has the name.
  * @par Threading Thread-safe. */
 TB_API uint32_t tb_skeleton_find(const tb_skeleton *skeleton, const char *name);
 
 /** @brief The rest pose: a local transform for each joint, owned by the
  * skeleton.
+ * @param skeleton Required.
+ * @return The joint count of transforms, the skeleton's: valid until the skeleton is destroyed.
+ * Never NULL.
  * @par Threading Thread-safe. */
 TB_API const tb_anim_transform *tb_skeleton_rest_pose(const tb_skeleton *skeleton);
 
 /** @brief The inverse bind matrices, one for each joint, owned by the
  * skeleton.
+ * @param skeleton Required.
+ * @return The joint count of matrices, the skeleton's: valid until the skeleton is destroyed.
+ * Never NULL.
  * @par Threading Thread-safe. */
 TB_API const tb_mat4 *tb_skeleton_inverse_bind(const tb_skeleton *skeleton);
 
@@ -214,30 +232,40 @@ typedef struct tb_anim_clip tb_anim_clip;
 /**
  * @brief Make a clip.
  * @param desc Required.
- * @return The clip; NULL when the description breaks a rule: a channel with
- * no keys or no values, times that do not increase or are not finite, a
- * joint of #TB_SKELETON_MAX_JOINTS or more, two channels of one path of a
- * joint, or a negative duration.
+ * @return The clip, the caller's to destroy with tb_anim_clip_destroy(); NULL when the description
+ * breaks a rule: a channel with no keys, no times or no values, a path or an interpolation that is
+ * none of the enumeration's, times that do not increase or are not finite, a joint of
+ * #TB_SKELETON_MAX_JOINTS or more, two channels of one path of a joint, a count of channels with
+ * no channels given, or a duration that is negative or not finite.
  * @par Threading Thread-safe.
  */
 TB_API tb_anim_clip *tb_anim_clip_create(const tb_anim_clip_desc *desc);
 
 /** @brief Destroy a clip, when nothing uses it. NULL is ignored.
+ * @param clip The clip, or NULL to do nothing.
  * @par Threading Externally synchronized with every use of the clip. */
 TB_API void tb_anim_clip_destroy(tb_anim_clip *clip);
 
 /** @brief A clip's duration in seconds; 0 for a clip whose keys are all at 0.
+ * @param clip Required.
+ * @return Seconds; never negative.
  * @par Threading Thread-safe. */
 TB_API float tb_anim_clip_duration(const tb_anim_clip *clip);
 
 /** @brief A clip's name, or NULL; owned by the clip.
+ * @param clip Required.
+ * @return The name, the clip's: valid until the clip is destroyed. NULL for a clip that was given
+ * none.
  * @par Threading Thread-safe. */
 TB_API const char *tb_anim_clip_name(const tb_anim_clip *clip);
 
 /**
  * @brief The time within a clip that a time comes to: from 0 to its
  * duration, looped or clamped. Looping, the duration itself comes to 0.
+ * @param clip Required.
  * @param time Seconds; any finite value, negative too.
+ * @param wrap #TB_ANIM_CLAMP clamps; any other value loops.
+ * @return Seconds, from 0 to the duration; always 0 for a clip of duration 0.
  * @par Threading Thread-safe.
  */
 TB_API float tb_anim_clip_time(const tb_anim_clip *clip, float time, tb_anim_wrap wrap);
@@ -245,8 +273,10 @@ TB_API float tb_anim_clip_time(const tb_anim_clip *clip, float time, tb_anim_wra
 /**
  * @brief Sample a clip into a local pose: each joint's transform at a time,
  * or its rest transform where no channel moves it.
+ * @param clip Required.
  * @param skeleton Required.
  * @param time Seconds, wrapped as tb_anim_clip_time() says.
+ * @param wrap What a time outside the clip becomes, as tb_anim_clip_time() says.
  * @param pose Receives `pose_count` transforms.
  * @param pose_count The skeleton's joint count.
  * @par Threading Thread-safe.
@@ -261,6 +291,7 @@ TB_API void tb_anim_clip_sample(const tb_anim_clip *clip, const tb_skeleton *ske
  * divided by their sum; when it is 0, the first pose is the result.
  * @param pose_count At least 1.
  * @param result Receives `joint_count` transforms; may be one of `poses`.
+ * @param joint_count Transforms in each pose and in `result`; 0 writes nothing.
  * @par Threading Thread-safe.
  */
 TB_API void tb_anim_blend(const tb_anim_transform *const *poses, const float *weights,
@@ -276,6 +307,7 @@ TB_API void tb_anim_blend(const tb_anim_transform *const *poses, const float *we
  * @param reference Required; likewise; no scale of 0.
  * @param weight From 0 to 1.
  * @param result Receives `joint_count` transforms; may be `base`.
+ * @param joint_count Transforms in each pose and in `result`; 0 writes nothing.
  * @par Threading Thread-safe.
  */
 TB_API void tb_anim_add(const tb_anim_transform *base, const tb_anim_transform *additive,
@@ -285,6 +317,7 @@ TB_API void tb_anim_add(const tb_anim_transform *base, const tb_anim_transform *
 /**
  * @brief The model matrix of each joint: its local transform after its
  * ancestors'.
+ * @param skeleton Required.
  * @param local Required; the skeleton's joint count of local transforms.
  * @param model Receives `joint_count` matrices.
  * @param joint_count The skeleton's.
@@ -296,6 +329,7 @@ TB_API void tb_anim_model_pose(const tb_skeleton *skeleton, const tb_anim_transf
 /**
  * @brief The skinning matrix of each joint: its model matrix times its
  * inverse bind matrix. What a skinned mesh is drawn with.
+ * @param skeleton Required.
  * @param model Required; `joint_count` model matrices.
  * @param skinning Receives `joint_count` matrices.
  * @param joint_count The skeleton's.
@@ -309,8 +343,10 @@ TB_API void tb_anim_skinning_matrices(const tb_skeleton *skeleton, const tb_mat4
  * weighed by its weights, as the GPU's skinning blends them. A joint index
  * past the matrices is the last matrix.
  * @param skinning Required; `matrix_count` matrices, at least 1.
+ * @param matrix_count How many matrices `skinning` has; at least 1.
  * @param joints The vertex's four joints.
  * @param weights Their weights, which ought to sum to 1; used as they are.
+ * @return The sum of the four joints' matrices, each times its weight, by value.
  * @par Threading Thread-safe.
  */
 TB_API tb_mat4 tb_anim_skin_matrix(const tb_mat4 *skinning, size_t matrix_count,
@@ -350,6 +386,7 @@ TB_API void tb_anim_evaluate(const tb_anim_instance *instance);
  * @param jobs The job system; NULL evaluates them on the calling thread.
  * @param instances Required when `count` is more than 0; no two write the
  * same pose.
+ * @param count How many instances; 0 does nothing.
  * @par Threading Thread-safe; may be called from inside a job.
  */
 TB_API void tb_anim_evaluate_many(struct tb_jobs *jobs, const tb_anim_instance *instances,

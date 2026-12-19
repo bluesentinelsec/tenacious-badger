@@ -144,11 +144,14 @@ typedef struct tb_bitmap tb_bitmap;
  * ------------------------------------------------------------------------- */
 
 /** @brief Bytes of one pixel of a format: 4, or 1 for gray.
- * @param format One of #tb_bitmap_format, below the count. */
+ * @param format One of #tb_bitmap_format, below the count.
+ * @return The bytes of a pixel: 1 for #TB_BITMAP_GRAY8, 4 for the others. */
 TB_API size_t tb_bitmap_format_bytes(tb_bitmap_format format);
 
 /** @brief A short name of a format, such as "RGBA8"; "unknown format" for a
- * value that is none. */
+ * value that is none.
+ * @param format Any value.
+ * @return A string with static storage duration; "unknown format" for no format. Never NULL. */
 TB_API const char *tb_bitmap_format_name(tb_bitmap_format format);
 
 /* -------------------------------------------------------------------------
@@ -206,8 +209,8 @@ TB_API tb_bitmap *tb_bitmap_wrap(void *pixels, size_t size, uint32_t width, uint
  * @param rect Clipped to the parent; a rectangle outside it makes a bitmap
  * of no pixels.
  * @param allocator Where the bitmap itself lives, or NULL for the heap.
- * @return The bitmap, with the parent's format, stride and premultiplication;
- * never NULL.
+ * @return The bitmap, the caller's to release with tb_bitmap_destroy(), with the parent's format,
+ * stride and premultiplication; never NULL.
  */
 TB_API tb_bitmap *tb_bitmap_wrap_region(tb_bitmap *parent, tb_bitmap_rect rect,
                                         const tb_allocator *allocator);
@@ -265,19 +268,26 @@ TB_API void tb_bitmap_destroy(tb_bitmap *bitmap);
 TB_API void tb_bitmap_info_of(const tb_bitmap *bitmap, tb_bitmap_info *info);
 
 /** @brief The first byte of the top row, to change; NULL for a bitmap of no
- * pixels. @param bitmap Required. */
+ * pixels. @param bitmap Required.
+ * @return The first byte of the top row: the bitmap's own pixels, valid until it is destroyed, or
+ * the pixels it borrows, valid as long as they are. NULL for a bitmap of no pixels. */
 TB_API uint8_t *tb_bitmap_pixels(tb_bitmap *bitmap);
 
 /** @brief The first byte of the top row, to read; NULL for a bitmap of no
- * pixels. @param bitmap Required. */
+ * pixels. @param bitmap Required.
+ * @return As tb_bitmap_pixels(). */
 TB_API const uint8_t *tb_bitmap_const_pixels(const tb_bitmap *bitmap);
 
 /** @brief The first byte of a row, to change.
- * @param bitmap Required. @param y Below the height. */
+ * @param bitmap Required. @param y Below the height.
+ * @return The first byte of row `y`, in the pixels tb_bitmap_pixels() gives, valid until those are
+ * released. */
 TB_API uint8_t *tb_bitmap_row(tb_bitmap *bitmap, uint32_t y);
 
 /** @brief The first byte of a row, to read.
- * @param bitmap Required. @param y Below the height. */
+ * @param bitmap Required. @param y Below the height.
+ * @return The first byte of row `y`, in the pixels tb_bitmap_const_pixels() gives, valid until
+ * those are released. */
 TB_API const uint8_t *tb_bitmap_const_row(const tb_bitmap *bitmap, uint32_t y);
 
 /**
@@ -300,6 +310,7 @@ TB_API bool tb_bitmap_clip(const tb_bitmap *bitmap, tb_bitmap_rect rect, tb_bitm
  * @brief Whether two bitmaps have the same dimensions, format,
  * premultiplication and pixels. Their strides may differ.
  * @param left Required. @param right Required.
+ * @return true when all four are the same; false when any differs.
  */
 TB_API bool tb_bitmap_equal(const tb_bitmap *left, const tb_bitmap *right);
 
@@ -564,7 +575,9 @@ TB_API tb_bitmap_result tb_bitmap_write_tga(const tb_bitmap *bitmap, bool compre
                                             tb_bitmap_error *error);
 
 /** @brief A short name of a result, such as "malformed"; "unknown result"
- * for a value that is none. */
+ * for a value that is none.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL. */
 TB_API const char *tb_bitmap_result_name(tb_bitmap_result result);
 
 #endif

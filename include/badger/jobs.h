@@ -525,8 +525,8 @@ TB_API void tb_jobs_get_counts(const tb_jobs *jobs, tb_jobs_counts *counts);
 /**
  * @brief Name a result, for a log or a message.
  * @param result A result of this module.
- * @return "ok" or "full", with static storage duration; "unknown result"
- * for a value that is no result.
+ * @return "ok" or "full", with static storage duration; "unknown result" for a value that is no
+ * result. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_jobs_result_name(tb_jobs_result result);
@@ -534,8 +534,8 @@ TB_API const char *tb_jobs_result_name(tb_jobs_result result);
 /**
  * @brief Name a status, for a log or a message.
  * @param status A status of a job.
- * @return "unfinished", "succeeded", "failed" or "cancelled", with static
- * storage duration; "unknown status" for a value that is no status.
+ * @return "unfinished", "succeeded", "failed" or "cancelled", with static storage duration;
+ * "unknown status" for a value that is no status. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_job_status_name(tb_job_status status);

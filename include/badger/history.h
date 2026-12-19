@@ -112,7 +112,8 @@ typedef struct tb_history_options
 /**
  * @brief Make a history with nothing in it, saved as it is.
  * @param options Optional.
- * @return Never NULL. Running out of memory ends the process.
+ * @return The history, the caller's to release with tb_history_destroy(); never NULL. Running out
+ * of memory ends the process.
  * @par Threading Thread-safe.
  */
 TB_API tb_history *tb_history_create(const tb_history_options *options);
@@ -130,6 +131,7 @@ TB_API void tb_history_destroy(tb_history *history);
  * nothing: taking a change back through the functions that make it must
  * not make history of its own.
  *
+ * @param history Required.
  * @param action Required; `undo` and `redo` are required.
  */
 TB_API void tb_history_push(tb_history *history, const tb_history_action *action);
@@ -138,54 +140,71 @@ TB_API void tb_history_push(tb_history *history, const tb_history_action *action
  * @brief Open a group: the actions pushed until tb_history_end() are one
  * step, taken back in the order they were made, last first. Groups nest,
  * and the outermost is the step.
+ * @param history Required.
  * @param name What a menu calls the step; copied; NULL takes the first
  * action's.
  */
 TB_API void tb_history_begin(tb_history *history, const char *name);
 
 /** @brief Close the group opened last. A group nothing was pushed in
- * leaves no step. Without one open, it does nothing. */
+ * leaves no step. Without one open, it does nothing.
+ * @param history Required. */
 TB_API void tb_history_end(tb_history *history);
 
 /** @brief End a gesture: the next action starts a step, whatever its merge
- * key. */
+ * key.
+ * @param history Required. */
 TB_API void tb_history_seal(tb_history *history);
 
 /**
  * @brief Take back the last step.
+ * @param history Required.
  * @return false when there is none, a group is open, or it is called from
  * inside an action's function.
  */
 TB_API bool tb_history_undo(tb_history *history);
 
-/** @brief Make again the step taken back last. @return As tb_history_undo(). */
+/** @brief Make again the step taken back last.
+ * @param history Required.
+ * @return As tb_history_undo(). */
 TB_API bool tb_history_redo(tb_history *history);
 
-/** @brief How many steps there are to take back. */
+/** @brief How many steps there are to take back.
+ * @param history Required.
+ * @return The number of steps; an open group with an action in it counts as one. */
 TB_API size_t tb_history_undo_count(const tb_history *history);
 
-/** @brief How many steps there are to make again. */
+/** @brief How many steps there are to make again.
+ * @param history Required.
+ * @return The number of steps taken back that can be made again. */
 TB_API size_t tb_history_redo_count(const tb_history *history);
 
 /** @brief The name of the step tb_history_undo() would take back.
- * @return Borrowed until the history changes; empty when there is none, or
- * it has no name. */
+ * @param history Required.
+ * @return Borrowed until the history changes; empty when there is none, or it has no name. Never
+ * NULL. */
 TB_API const char *tb_history_undo_name(const tb_history *history);
 
-/** @brief The name of the step tb_history_redo() would make again. */
+/** @brief The name of the step tb_history_redo() would make again.
+ * @param history Required.
+ * @return As tb_history_undo_name(). */
 TB_API const char *tb_history_redo_name(const tb_history *history);
 
-/** @brief Say that what is edited was saved as it is now. */
+/** @brief Say that what is edited was saved as it is now.
+ * @param history Required. */
 TB_API void tb_history_mark_saved(tb_history *history);
 
 /** @brief Whether what is edited is as it was last saved: nothing was done
  * since, or as much was taken back as was done. A history whose saved
  * state was released, by its limit or by a new action after steps were
- * taken back past it, never is until it is marked again. */
+ * taken back past it, never is until it is marked again.
+ * @param history Required.
+ * @return true when it is; false when it is not, or can no longer be. */
 TB_API bool tb_history_saved(const tb_history *history);
 
 /** @brief Release every action, as when what they point to is gone. The
- * saved mark is kept only if the history was saved. */
+ * saved mark is kept only if the history was saved.
+ * @param history Required. */
 TB_API void tb_history_clear(tb_history *history);
 
 #endif

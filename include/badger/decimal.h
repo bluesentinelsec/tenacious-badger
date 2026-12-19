@@ -52,8 +52,8 @@ typedef enum tb_decimal_result
 /**
  * @brief Name a result for a log or a message.
  * @param result Any value.
- * @return A short phrase in lower case with static storage duration;
- * `"unknown result"` for a value that is no result.
+ * @return A short phrase in lower case with static storage duration; `"unknown result"` for a
+ * value that is no result. Never NULL.
  */
 TB_API const char *tb_decimal_result_name(tb_decimal_result result);
 

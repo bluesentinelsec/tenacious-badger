@@ -225,6 +225,7 @@ TB_API size_t tb_thread_current_name(char *buffer, size_t capacity);
  * runs by itself; there tb_thread_options::processors is ignored. That is an
  * unavailable capability, not an error.
  *
+ * @return true on Windows and Linux; false on macOS.
  * @par Threading Thread-safe.
  */
 TB_API bool tb_thread_can_be_confined(void);
@@ -474,7 +475,8 @@ TB_API void tb_thread_local_destroy(tb_thread_local *local);
 /**
  * @brief Get the calling thread's value.
  * @param local Required non-null; created and not yet destroyed.
- * @return What this thread last stored, or NULL when it has stored nothing.
+ * @return What this thread last stored, or NULL when it has stored nothing. The call moves no
+ * ownership: the value stays the caller's, as tb_thread_local_set() says.
  * @par Threading Thread-safe.
  */
 TB_API void *tb_thread_local_get(const tb_thread_local *local);

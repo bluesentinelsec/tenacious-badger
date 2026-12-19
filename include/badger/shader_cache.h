@@ -180,7 +180,8 @@ TB_API void tb_shader_cache_close(tb_shader_cache *cache);
  * @param key Required; a cache key.
  * @param arena Where the code is copied to, aligned to 8 bytes, which a DXIL
  * container needs. It lasts until the arena is reset or destroyed.
- * @param[out] code Required. The code on OK; NULL otherwise.
+ * @param[out] code Required. The code on OK, a copy in `arena`, valid until the arena is reset or
+ * destroyed; NULL otherwise.
  * @param[out] size Required. Bytes of the code on OK; 0 otherwise.
  * @return OK; MISS when there is no entry, or it cannot be read; DAMAGED.
  * @par Errors Running out of memory ends the process, as allocation does.

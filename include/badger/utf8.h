@@ -33,7 +33,9 @@
  */
 TB_API bool tb_utf8_decode(const char *bytes, size_t length, size_t offset, uint32_t *scalar,
                            size_t *next);
-/** @brief Return the encoded byte count, or zero for a non-scalar value. */
+/** @brief Return the encoded byte count, or zero for a non-scalar value.
+ * @param scalar Any value.
+ * @return 1 to 4 bytes; 0 for a surrogate or a value above U+10FFFF. */
 TB_API size_t tb_utf8_encoded_size(uint32_t scalar);
 /**
  * @brief Encode one scalar without a terminator.

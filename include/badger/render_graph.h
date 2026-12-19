@@ -132,7 +132,8 @@ typedef struct tb_render_graph_pass
 /**
  * @brief Make a render graph that records for a device.
  * @param device Required non-null; outlives the graph.
- * @return The graph; never NULL.
+ * @return The graph, the caller's to destroy with tb_render_graph_destroy() before its device;
+ * never NULL.
  * @par Threading Thread-safe.
  */
 TB_API tb_render_graph *tb_render_graph_create(tb_rhi_device *device);
@@ -143,11 +144,13 @@ TB_API tb_render_graph *tb_render_graph_create(tb_rhi_device *device);
  */
 TB_API void tb_render_graph_destroy(tb_render_graph *graph);
 
-/** @brief Begin a frame's graph: forget the last frame's passes and handles. */
+/** @brief Begin a frame's graph: forget the last frame's passes and handles.
+ * @param graph Required; not while it executes. */
 TB_API void tb_render_graph_begin(tb_render_graph *graph);
 
 /**
  * @brief A texture that lives for this frame alone.
+ * @param graph Required.
  * @param desc Required; its name is ignored.
  * @param name For debuggers and the dump; required; copied.
  * @return Its handle, good until the next tb_render_graph_begin().
@@ -158,8 +161,10 @@ TB_API tb_render_graph_texture tb_render_graph_create_texture(tb_render_graph *g
 
 /**
  * @brief A buffer of #TB_RHI_MEMORY_GPU that lives for this frame alone.
+ * @param graph Required.
  * @param desc Required; its memory must be GPU memory.
  * @param name Required; copied.
+ * @return Its handle, good until the next tb_render_graph_begin().
  */
 TB_API tb_render_graph_buffer tb_render_graph_create_buffer(tb_render_graph *graph,
                                                             const tb_rhi_buffer_desc *desc,
@@ -167,10 +172,12 @@ TB_API tb_render_graph_buffer tb_render_graph_create_buffer(tb_render_graph *gra
 
 /**
  * @brief A texture that outlives the frame, such as a swap chain's image.
+ * @param graph Required.
  * @param texture Required; alive while the graph executes.
  * @param state The state it is in now.
  * @param final_state The state to leave it in.
  * @param name Required; copied.
+ * @return Its handle, good until the next tb_render_graph_begin().
  */
 TB_API tb_render_graph_texture tb_render_graph_import_texture(tb_render_graph *graph,
                                                               tb_rhi_texture texture,
@@ -178,7 +185,13 @@ TB_API tb_render_graph_texture tb_render_graph_import_texture(tb_render_graph *g
                                                               tb_rhi_state final_state,
                                                               const char *name);
 
-/** @brief A buffer that outlives the frame; as tb_render_graph_import_texture(). */
+/** @brief A buffer that outlives the frame; as tb_render_graph_import_texture().
+ * @param graph Required.
+ * @param buffer Required; alive while the graph executes.
+ * @param state The state it is in now.
+ * @param final_state The state to leave it in.
+ * @param name Required; copied.
+ * @return Its handle, good until the next tb_render_graph_begin(). */
 TB_API tb_render_graph_buffer tb_render_graph_import_buffer(tb_render_graph *graph,
                                                             tb_rhi_buffer buffer,
                                                             tb_rhi_state state,
@@ -187,21 +200,33 @@ TB_API tb_render_graph_buffer tb_render_graph_import_buffer(tb_render_graph *gra
 
 /**
  * @brief Add a pass, after those added before it.
+ * @param graph Required.
  * @param pass Required; copied.
  */
 TB_API void tb_render_graph_add_pass(tb_render_graph *graph, const tb_render_graph_pass *pass);
 
 /**
  * @brief Cull, allocate, record and submit the frame's passes.
+ * @param graph Required.
  * @return The submission's number, as tb_rhi_submit() gives it.
  */
 TB_API uint64_t tb_render_graph_execute(tb_render_graph *graph);
 
-/** @brief The RHI's texture behind a handle, while the graph executes. */
+/** @brief The RHI's texture behind a handle, while the graph executes.
+ * @param graph Required; executing, so called from a pass's callback.
+ * @param texture A handle of this frame's graph; not none.
+ * @return The texture given at import, or a transient texture's memory. A transient one is this
+ * resource's only from the first kept pass that declared it to the last; before that it names
+ * none. */
 TB_API tb_rhi_texture tb_render_graph_rhi_texture(const tb_render_graph *graph,
                                                   tb_render_graph_texture texture);
 
-/** @brief The RHI's buffer behind a handle, while the graph executes. */
+/** @brief The RHI's buffer behind a handle, while the graph executes.
+ * @param graph Required; executing, so called from a pass's callback.
+ * @param buffer A handle of this frame's graph; not none.
+ * @return The buffer given at import, or a transient buffer's memory. A transient one is this
+ * resource's only from the first kept pass that declared it to the last; before that it names
+ * none. */
 TB_API tb_rhi_buffer tb_render_graph_rhi_buffer(const tb_render_graph *graph,
                                                 tb_render_graph_buffer buffer);
 
@@ -209,14 +234,19 @@ TB_API tb_rhi_buffer tb_render_graph_rhi_buffer(const tb_render_graph *graph,
  * @brief Describe the last executed frame: each pass, kept or culled, and
  * the barriers before it; and each transient resource, with the memory it
  * was given. One line each, for the console and tests.
+ * @param graph Required.
  * @param buffer Receives the text, NUL-terminated and cut to fit; may be
  * NULL when `capacity` is 0.
+ * @param capacity Bytes of `buffer`, its NUL included; 0 writes nothing and only measures.
  * @return The bytes the whole text takes, its NUL excluded.
  */
 TB_API size_t tb_render_graph_dump(const tb_render_graph *graph, char *buffer, size_t capacity);
 
 /** @brief Transient resources the graph keeps between frames, for tests and
- * stat overlays. */
+ * stat overlays.
+ * @param graph Required.
+ * @return How many textures and buffers the graph holds memory for, in use this frame or kept for
+ * a later one. */
 TB_API size_t tb_render_graph_pooled(const tb_render_graph *graph);
 
 #endif

@@ -114,6 +114,7 @@ TB_API tb_deflate_result tb_inflater_run(tb_inflater *inflater, const void *inpu
  * @brief Whether the whole stream, its checksum included, has been decoded
  * and every byte of it written out.
  * @param inflater Required.
+ * @return true once the stream has ended; false while it has not, and after a failure.
  */
 TB_API bool tb_inflater_finished(const tb_inflater *inflater);
 
@@ -229,6 +230,8 @@ TB_API tb_deflate_result tb_deflater_run(tb_deflater *deflater, const void *inpu
 /**
  * @brief Whether the stream has been finished and every byte of it written out.
  * @param deflater Required.
+ * @return true once a finish has ended the stream and nothing of it waits to be written; false
+ * before.
  */
 TB_API bool tb_deflater_finished(const tb_deflater *deflater);
 

@@ -283,8 +283,8 @@ typedef struct tb_gamepad_rumble_desc
 /**
  * @brief Connect to the platform's gamepads. Pads already plugged in are
  * reported by the first poll, as connected.
- * @param[out] system Receives the gamepad system, or NULL on failure;
- * required.
+ * @param[out] system Receives the gamepad system, the caller's to close with
+ * tb_gamepad_system_close(), or NULL on failure; required.
  * @param[out] error Receives why it failed; NULL when nobody asks.
  * @return #TB_GAMEPAD_OK, #TB_GAMEPAD_UNAVAILABLE or
  * #TB_GAMEPAD_SYSTEM_ERROR.
@@ -404,30 +404,29 @@ TB_API bool tb_gamepad_rumble(tb_gamepad_system *system, size_t slot,
  * ------------------------------------------------------------------------- */
 
 /** @brief Name a result: "unavailable". @param result Any value.
- * @return A string with static storage duration; "unknown result" for no
- * result.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_gamepad_result_name(tb_gamepad_result result);
 
 /** @brief Name a button: "south", "left_paddle_1". @param button Any value.
- * @return A string with static storage duration; "" for no button.
+ * @return A string with static storage duration; "" for no button. Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_gamepad_button_name(tb_gamepad_button button);
 
 /** @brief Name an axis: "left_x", "right_trigger". @param axis Any value.
- * @return A string with static storage duration; "" for no axis.
+ * @return A string with static storage duration; "" for no axis. Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_gamepad_axis_name(tb_gamepad_axis axis);
 
 /** @brief Name a family: "generic", "xbox", "playstation", "nintendo",
- * "steam_deck". @param family Any value. @return A string with static
- * storage duration; "" for no family.
+ * "steam_deck". @param family Any value.
+ * @return A string with static storage duration; "" for no family. Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_gamepad_family_name(tb_gamepad_family family);
 
 /** @brief Name where a layout comes from: "native", "rules", "database",
- * "added". @param source Any value. @return A string with static storage
- * duration; "" for no source.
+ * "added". @param source Any value.
+ * @return A string with static storage duration; "" for no source. Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_gamepad_mapping_source_name(tb_gamepad_mapping_source source);
 
@@ -445,6 +444,7 @@ TB_API tb_gamepad_family tb_gamepad_family_from_usb(uint16_t vendor, uint16_t pr
 
 /** @brief Whether a button of a state is down. @param state Required
  * non-null. @param button Below #TB_GAMEPAD_BUTTON_COUNT.
+ * @return true where the state has the button down.
  * @par Threading Thread-safe. */
 TB_API bool tb_gamepad_button_down(const tb_gamepad_state *state, tb_gamepad_button button);
 

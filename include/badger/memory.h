@@ -59,8 +59,9 @@ TB_API void *tb_calloc(size_t count, size_t size);
  * @param memory Block from this header's allocation functions, or NULL to
  * allocate a new one. Not a block from tb_aligned_alloc().
  * @param size New size in bytes; 0 is served as 1 and never frees the block.
- * @return The resized block, whose contents are preserved up to the smaller of
- * the old and new sizes; never NULL. The pointer passed in is no longer valid.
+ * @return The resized block, whose contents are preserved up to the smaller of the old and new
+ * sizes; never NULL. The caller owns it and releases it with tb_free(). The pointer passed in is
+ * no longer valid.
  * @par Errors Exhaustion calls the failure handler and ends the process.
  */
 TB_API void *tb_realloc(void *memory, size_t size);
@@ -70,7 +71,8 @@ TB_API void *tb_realloc(void *memory, size_t size);
  * @param memory Block as for tb_realloc(), or NULL.
  * @param count New number of elements; 0 is served as 1.
  * @param size Bytes per element; 0 is served as 1.
- * @return The resized block; never NULL. New elements are not initialized.
+ * @return The resized block; never NULL. The caller owns it and releases it with tb_free(); the
+ * pointer passed in is no longer valid. New elements are not initialized.
  * @par Errors Exhaustion, or a `count * size` that overflows `size_t`, calls
  * the failure handler and ends the process.
  */
@@ -136,8 +138,9 @@ TB_API void *tb_try_realloc(void *memory, size_t size);
  * @param memory Block as for tb_realloc(), or NULL.
  * @param count New number of elements; 0 is served as 1.
  * @param size Bytes per element; 0 is served as 1.
- * @return The resized block, or NULL when memory is exhausted or
- * `count * size` overflows `size_t`. On NULL the original block is untouched.
+ * @return The resized block, which the caller owns and releases with tb_free(), or NULL when
+ * memory is exhausted or `count * size` overflows `size_t`. On NULL the original block is
+ * untouched and still owned by the caller.
  */
 TB_API void *tb_try_realloc_array(void *memory, size_t count, size_t size);
 
@@ -181,6 +184,7 @@ TB_API void tb_aligned_free(void *memory);
  * A count that is higher at shutdown than at startup is a leak. Tests compare
  * it before and after each case.
  *
+ * @return The count.
  * @par Threading Thread-safe. The count is exact whenever no other thread is
  * in the middle of allocating or freeing. While others are, it is added up
  * from parts read one after another, and may be the count of no single moment.
@@ -196,6 +200,7 @@ TB_API size_t tb_memory_allocation_count(void);
  * them: what a frame, an update or a call costs the allocator. Code that
  * should allocate nothing once it is warm is checked by a difference of 0.
  *
+ * @return The count, which only grows.
  * @par Threading Thread-safe, as tb_memory_allocation_count() is: exact
  * whenever no other thread is in the middle of allocating.
  */

@@ -180,8 +180,8 @@ TB_API void tb_d3dcompiler_release(tb_d3dcompiler_output *output);
  * no version is named `d3dcompiler_47 unknown`.
  *
  * @param compiler Required, open.
- * @return UTF-8, NUL-terminated, shorter than TB_D3DCOMPILER_VERSION_CAPACITY;
- * owned by `compiler`, and valid until tb_d3dcompiler_close().
+ * @return UTF-8, NUL-terminated, shorter than TB_D3DCOMPILER_VERSION_CAPACITY; never NULL. Owned
+ * by `compiler`, and valid until tb_d3dcompiler_close().
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_d3dcompiler_version(const tb_d3dcompiler *compiler);

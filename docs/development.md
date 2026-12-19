@@ -74,6 +74,7 @@ The foundation layer so far, one public header per module under
 | `sound.h` | [Sounds](media.md#sounds): PCM samples in memory, made, read, converted, resampled, faded, cut and joined, with their loops |
 | `audio.h` | [Audio](audio.md#sound-in-three-calls): sound's productivity layer: a device and a mixer opened in one call, files played by path, music streamed, volumes from the settings, and a registry of decoders |
 | `save.h` | [Saved games](saves.md): a save store of slots with backups and checksums, and a game's saves as documents that migrate, with autosaves and continue |
+| `game_menus.h` | [A game's menus](menus.md): main, pause, options, load and save, the reconnect prompt, fades and sounds, each part replaceable |
 | `wav.h` | [WAV files](media.md#wav-files): PCM, float, G.711 and IMA ADPCM read whole or a block at a time, and written |
 | `stream.h` | [Streams](streams.md): one interface for reading and writing bytes, over memory, files, and ranges of other streams |
 | `window.h` | [Windows and displays](windows.md): windowed, borderless and fullscreen windows, displays and their scale, and window events |
@@ -312,8 +313,10 @@ whether a change moves either.
 
 ## Benchmarks
 
-`tb_bench` times the public operations of the foundation modules and prints
-the nanoseconds each takes; [Benchmarks](benchmarks.md) explains how to run it,
+`tb_bench` times the public operations of the foundation modules, the
+platform's primitives beside the system's own calls, and workloads at scale,
+and prints for each its fastest run, its median and percentiles, and what it
+allocated; [Benchmarks](benchmarks.md) explains how to run it,
 how to compare two builds, and how to add a case. A change made for speed
 reports the numbers before and after. The tests run every benchmark once at a
 small size, so that none can rot, and never depend on a timing.
@@ -373,7 +376,7 @@ publishes verified native exports after all tagged-build checks pass.
 - `demo/`: the `badger` executable's `main` and its demos ([the studio](demo.md)).
 - `tests/`: unit tests and platform integration checks.
 - `benchmarks/`: `tb_bench`, which times the operations of the foundation
-  modules. [Benchmarks](benchmarks.md) explains how to run it and how to read it.
+  modules, the platform's primitives and workloads at scale. [Benchmarks](benchmarks.md) explains how to run it and how to read it.
 - `tests/framework/`: the in-house `tb_test` unit test framework and its tests.
 - `tests/support/`: the test entry point, which turns the engine's fatal
   conditions into test results and checks every case for leaks.

@@ -126,7 +126,8 @@ TB_API tb_package_result tb_package_open(tb_stream *source, const uint8_t *key,
  * Optional. */
 TB_API void tb_package_close(tb_package *package);
 
-/** @brief The number of entries. @param package Required. */
+/** @brief The number of entries. @param package Required.
+ * @return The count; 0 for a package that holds none. */
 TB_API size_t tb_package_count(const tb_package *package);
 
 /**
@@ -213,7 +214,10 @@ TB_API tb_package_result tb_package_add(tb_package_writer *writer, const char *n
  */
 TB_API tb_package_result tb_package_writer_finish(tb_package_writer *writer);
 
-/** @brief A short name of a result, such as "wrong key". Thread-safe. */
+/** @brief A short name of a result, such as "wrong key". Thread-safe.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for a value that is no result.
+ * Never NULL. */
 TB_API const char *tb_package_result_name(tb_package_result result);
 
 #endif

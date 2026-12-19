@@ -293,6 +293,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_files_test.c
     gui/gui_fixture.c
     menus/options_menu_test.c
+    menus/game_menus_test.c
     host/host_test.c
     app/app_test.c
     # A native module linked into the program, and the registry that takes it.
@@ -829,6 +830,14 @@ add_test(NAME source_checks.contracts
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py")
 add_test(NAME source_checks.contracts_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py" --self-test)
+add_test(NAME source_checks.api_docs
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_api_docs.py")
+add_test(NAME source_checks.api_docs_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_api_docs.py" --self-test)
+add_test(NAME source_checks.c_cheatsheet
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/c_cheatsheet.py" --check)
+add_test(NAME source_checks.c_cheatsheet_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/c_cheatsheet.py" --self-test)
 add_test(NAME source_checks.ruby_cheatsheet
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_cheatsheet.py")
 add_test(NAME source_checks.ruby_cheatsheet_self_test

@@ -292,7 +292,8 @@ typedef struct tb_platform_atomic_pointer
 /**
  * @brief Read an atomic pointer.
  * @param atomic Required non-null.
- * @return The pointer at some instant during the call; may be NULL.
+ * @return The pointer at some instant during the call; may be NULL. The call moves no ownership:
+ * what it points to is the caller's to arrange.
  * @par Threading Thread-safe; sequentially consistent.
  */
 TB_API void *tb_platform_atomic_pointer_load(const tb_platform_atomic_pointer *atomic);
@@ -309,7 +310,8 @@ TB_API void tb_platform_atomic_pointer_store(tb_platform_atomic_pointer *atomic,
  * @brief Write an atomic pointer and learn what it replaced, as one indivisible step.
  * @param atomic Required non-null.
  * @param value The new pointer; may be NULL.
- * @return The pointer from just before the write; may be NULL.
+ * @return The pointer from just before the write; may be NULL. The call moves no ownership: what
+ * it and `value` point to is the caller's to arrange.
  * @par Threading Thread-safe; sequentially consistent.
  */
 TB_API void *tb_platform_atomic_pointer_exchange(tb_platform_atomic_pointer *atomic, void *value);
@@ -322,9 +324,9 @@ TB_API void *tb_platform_atomic_pointer_exchange(tb_platform_atomic_pointer *ato
  * allocated at the same address.
  *
  * @param atomic Required non-null.
- * @param[in,out] expected Required non-null. On entry, the pointer the caller
- * expects to find. On failure it receives the pointer found; on success it is
- * unchanged.
+ * @param[in,out] expected Required non-null. On entry, the pointer the caller expects to find. On
+ * failure it receives the pointer found; on success it is unchanged. The call moves no ownership:
+ * what the pointer found points to is the caller's to arrange.
  * @param desired The pointer to write when `*expected` is found; may be NULL.
  * @return true when `desired` was written; false when the pointer was not
  * `*expected`, in which case nothing was written.

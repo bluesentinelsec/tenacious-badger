@@ -93,8 +93,8 @@ typedef enum tb_xp_result
 /**
  * @brief Name a result for a log or a message.
  * @param result Any value.
- * @return A short phrase in lower case with static storage duration, such as
- * `"too large"`; `"unknown result"` for a value that is no result.
+ * @return A short phrase in lower case with static storage duration, such as `"too large"`;
+ * `"unknown result"` for a value that is no result. Never NULL.
  */
 TB_API const char *tb_xp_result_name(tb_xp_result result);
 

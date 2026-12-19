@@ -240,9 +240,8 @@ TB_API tb_watch_result tb_watch_next(tb_watch *watch, uint64_t nanoseconds, tb_w
 /**
  * @brief Name a result, for a log or a message.
  * @param result A result of this interface.
- * @return A short phrase in lower case, with static storage duration:
- * "ok", "timeout", "not found". A value that is no result of the interface
- * is "unknown result".
+ * @return A short phrase in lower case, with static storage duration: "ok", "timeout", "not
+ * found". A value that is no result of the interface is "unknown result". Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_watch_result_name(tb_watch_result result);
@@ -250,9 +249,8 @@ TB_API const char *tb_watch_result_name(tb_watch_result result);
 /**
  * @brief Name a kind of event, for a log or a message.
  * @param kind A kind of event.
- * @return A word in lower case, with static storage duration: "created",
- * "modified", "removed", "renamed", "overflow". A value that is no kind is
- * "unknown event".
+ * @return A word in lower case, with static storage duration: "created", "modified", "removed",
+ * "renamed", "overflow". A value that is no kind is "unknown event". Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_watch_event_kind_name(tb_watch_event_kind kind);

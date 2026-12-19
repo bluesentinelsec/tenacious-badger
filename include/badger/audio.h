@@ -581,17 +581,20 @@ typedef struct tb_audio_decoder
  */
 TB_API tb_audio_result tb_audio_add_decoder(tb_audio *audio, const tb_audio_decoder *decoder);
 
-/** @brief How many decoders a facade has. @param audio Required. */
+/** @brief How many decoders a facade has. @param audio Required.
+ * @return How many, the default decoders included. */
 TB_API size_t tb_audio_decoder_count(const tb_audio *audio);
 
 /** @brief A decoder by position, in the order they were added.
  * @param audio Required. @param index Below tb_audio_decoder_count().
- * @return The table as it was added; never NULL. */
+ * @return The table as it was added, its adder's, borrowed by the facade until it is closed; never
+ * NULL. */
 TB_API const tb_audio_decoder *tb_audio_decoder_at(const tb_audio *audio, size_t index);
 
 /** @brief The decoder of WAV files that every facade has unless
  * `no_default_decoders` is set: tb_wav_reader_open() and its kin behind the
- * decoder's table. @return The table, with static storage duration. */
+ * decoder's table.
+ * @return The table, with static storage duration; never NULL. */
 TB_API const tb_audio_decoder *tb_audio_wav_decoder(void);
 
 /* ---------------------------------------------------------------------------
@@ -616,11 +619,11 @@ TB_API tb_audio_device *tb_audio_get_device(const tb_audio *audio);
 TB_API tb_audio_system *tb_audio_get_system(const tb_audio *audio);
 
 /** @brief Name a result: "not found". @param result Any value.
- * @return A string with static storage duration; "unknown result" for no result. */
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL. */
 TB_API const char *tb_audio_result_name(tb_audio_result result);
 
 /** @brief Name an output: "device", "silent", "offline". @param output Any value.
- * @return A string with static storage duration; "unknown" for no output. */
+ * @return A string with static storage duration; "unknown" for no output. Never NULL. */
 TB_API const char *tb_audio_output_name(tb_audio_output output);
 
 #endif
