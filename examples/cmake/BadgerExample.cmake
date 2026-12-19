@@ -103,12 +103,10 @@ function(badger_example name)
                 tb_sign_windows_target(${target})
             endif()
         else()
-            # In the library's tree: its own warnings, signing and GPU
-            # preference. An example's lines are not counted as covered:
-            # they are a consumer's, not the library's.
-            tb_sign_windows_target(${target})
-            tb_prefer_discrete_gpu(${target})
-            tb_configure_compiler(${target})
+            # In the library's tree: its own warnings, signing, GPU
+            # preference, and the instrumentation of a coverage build, which
+            # a program that links the instrumented library must link too.
+            tb_configure_target(${target})
         endif()
         if(arg_DATA)
             add_custom_command(TARGET ${target} POST_BUILD
