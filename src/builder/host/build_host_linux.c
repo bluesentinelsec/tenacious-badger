@@ -5,7 +5,8 @@
 
 #include <stdbool.h>
 
-static const tb_build_host_info tb_build_linux = {"linux", "", false, true};
+static const tb_build_host_info tb_build_linux = {"linux", "linux-" TB_BUILD_HOST_ARCH, "", false,
+                                                  true};
 
 const tb_build_host_info *tb_build_host(void)
 {

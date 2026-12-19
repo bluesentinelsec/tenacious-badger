@@ -526,6 +526,7 @@ target_compile_definitions(tb_memory_checked_tests PRIVATE TB_TEST_CHECK_MEMORY)
 # "jobs/deque.h".
 set(TB_INTERNAL_TEST_CASE_SOURCES
     builder/build_icon_test.c
+    builder/build_target_test.c
     core/decimal_fast_test.c
     terminal/terminal_decode_test.c
     core/decimal_rounding_test.c
