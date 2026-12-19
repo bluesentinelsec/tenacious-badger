@@ -188,6 +188,9 @@ set(TB_TEST_CASE_SOURCES
     data_model/data_migration_test.c
     data_model/data_node_test.c
     data_model/data_registry_test.c
+    save/save_fixture.c
+    save/save_games_test.c
+    save/save_store_test.c
     # A project's Ruby read into a documentation index, looked up and rendered.
     doc/doc_test.c
     project/project_test.c
@@ -665,6 +668,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_APP_SOURCES} ${TB_MODULE_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
     ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES}
+    ${TB_SAVE_SOURCES}
     ${TB_TERMINAL_DRIVER_SOURCES} ${TB_MRUBY_OBJECTS})
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_AUDIO_DEVICE_SOURCES)
