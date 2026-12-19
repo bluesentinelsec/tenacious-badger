@@ -318,6 +318,23 @@ typedef struct tb_stream_copy_options
 /** @brief Options before they are set: no limit, no token, no progress. */
 #define TB_STREAM_COPY_OPTIONS_INIT {NULL, 0, 0, NULL, NULL, NULL}
 
+/** @brief Which stream of a copy failed: what a program says when a copy
+ * does not finish, "cannot read" or "cannot write". */
+typedef enum tb_stream_copy_side
+{
+    /** Neither: the copy finished, passed its limit, or was cancelled. */
+    TB_STREAM_COPY_NEITHER,
+    TB_STREAM_COPY_SOURCE,     /**< A read of the source failed. */
+    TB_STREAM_COPY_DESTINATION /**< A write to the destination failed. */
+} tb_stream_copy_side;
+
+/** @brief What a copy came to, beyond its result. */
+typedef struct tb_stream_copy_outcome
+{
+    uint64_t copied;            /**< Bytes written to the destination. */
+    tb_stream_copy_side failed; /**< The stream whose failure the result is. */
+} tb_stream_copy_outcome;
+
 /**
  * @brief Copy from one stream to another until the source ends, as
  * tb_stream_copy() does, and stop early when a token is cancelled: how a
@@ -330,14 +347,15 @@ typedef struct tb_stream_copy_options
  * @param source Required open stream that can read.
  * @param destination Required open stream that can write; not the source.
  * @param options Required, with a buffer.
- * @param[out] copied Optional; bytes written to the destination, even on failure.
+ * @param[out] outcome Optional; how far the copy came and which stream
+ * failed, filled whatever the result.
  * @return Status of the first read or write that failed; TOO_LARGE past the
  * limit; CANCELLED when the token was cancelled before the source ended,
  * with what was copied so far written.
  */
 TB_API tb_stream_result tb_stream_copy_with(tb_stream *source, tb_stream *destination,
                                             const tb_stream_copy_options *options,
-                                            uint64_t *copied);
+                                            tb_stream_copy_outcome *outcome);
 
 /**
  * @brief Name a result, for a log or a message: "unexpected end", "not supported".

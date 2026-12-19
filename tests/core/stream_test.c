@@ -376,7 +376,7 @@ TB_TEST(core_stream, a_copy_stops_when_its_token_is_cancelled)
     tb_stream source = {&endless_functions, &source_state};
     tb_stream sink = {0};
     unsigned char buffer[16] = {0};
-    uint64_t copied = {0};
+    tb_stream_copy_outcome outcome = {0};
     size_t length = {0};
     tb_stream_copy_options options = TB_STREAM_COPY_OPTIONS_INIT;
 
@@ -384,20 +384,22 @@ TB_TEST(core_stream, a_copy_stops_when_its_token_is_cancelled)
     options.capacity = sizeof(buffer);
     options.cancel = token;
     tb_stream_open_buffer(NULL, &sink);
-    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &copied), ==,
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &outcome), ==,
                         TB_STREAM_CANCELLED);
     /* The block whose read cancelled the token was written; no other was read. */
     TB_TEST_EXPECT_UINT(source_state.reads, ==, 3);
-    TB_TEST_EXPECT_UINT(copied, ==, 3 * sizeof(buffer));
+    TB_TEST_EXPECT_UINT(outcome.copied, ==, 3 * sizeof(buffer));
+    /* Neither stream failed: the copy was asked to stop. */
+    TB_TEST_EXPECT_UINT(outcome.failed, ==, TB_STREAM_COPY_NEITHER);
     (void)tb_stream_buffer_bytes(&sink, &length);
     TB_TEST_EXPECT_UINT(length, ==, 3 * sizeof(buffer));
 
     /* A token cancelled before the copy began copies nothing. */
     source_state.reads = 0;
-    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &copied), ==,
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &outcome), ==,
                         TB_STREAM_CANCELLED);
     TB_TEST_EXPECT_UINT(source_state.reads, ==, 0);
-    TB_TEST_EXPECT_UINT(copied, ==, 0);
+    TB_TEST_EXPECT_UINT(outcome.copied, ==, 0);
     TB_TEST_EXPECT_UINT(tb_stream_close(&sink), ==, TB_STREAM_OK);
     tb_cancel_destroy(token);
 }
@@ -413,7 +415,7 @@ TB_TEST(core_stream, a_copy_with_options_reports_its_progress_and_keeps_its_limi
     tb_stream source = {0};
     tb_stream sink = {0};
     unsigned char buffer[8] = {0};
-    uint64_t copied = {0};
+    tb_stream_copy_outcome outcome = {0};
     size_t written = {0};
     progress_log log = {0};
     tb_stream_copy_options options = TB_STREAM_COPY_OPTIONS_INIT;
@@ -425,8 +427,8 @@ TB_TEST(core_stream, a_copy_with_options_reports_its_progress_and_keeps_its_limi
     options.progress_context = &log;
     tb_stream_open_memory(text, length, NULL, &source);
     tb_stream_open_buffer(NULL, &sink);
-    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &copied), ==, TB_STREAM_OK);
-    TB_TEST_EXPECT_UINT(copied, ==, length);
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &outcome), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(outcome.copied, ==, length);
     TB_TEST_EXPECT_BYTES(tb_stream_buffer_bytes(&sink, &written), text, length);
     TB_TEST_EXPECT_UINT(written, ==, length);
     /* Seventeen bytes through a buffer of eight: three blocks. */
@@ -440,12 +442,57 @@ TB_TEST(core_stream, a_copy_with_options_reports_its_progress_and_keeps_its_limi
     options.limit = length - 1;
     options.cancel = NULL;
     options.progress = NULL;
-    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &copied), ==,
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &outcome), ==,
                         TB_STREAM_TOO_LARGE);
-    TB_TEST_EXPECT_UINT(copied, ==, length - 1);
+    TB_TEST_EXPECT_UINT(outcome.copied, ==, length - 1);
+    TB_TEST_EXPECT_UINT(outcome.failed, ==, TB_STREAM_COPY_NEITHER);
     TB_TEST_EXPECT_UINT(tb_stream_close(&source), ==, TB_STREAM_OK);
     TB_TEST_EXPECT_UINT(tb_stream_close(&sink), ==, TB_STREAM_OK);
     tb_cancel_destroy(token);
+}
+
+/* A program that copies one file to another says "cannot read" or "cannot
+ * write": a copy that fails says which of its streams failed. */
+TB_TEST(core_stream, a_copy_with_options_says_which_stream_failed)
+{
+    static const char text[] = "a source of bytes";
+    trickle source_state = {0};
+    trickle sink_state = {0};
+    tb_stream source = {0};
+    tb_stream sink = {0};
+    unsigned char buffer[8] = {0};
+    tb_stream_copy_outcome outcome = {0};
+    tb_stream_copy_options options = TB_STREAM_COPY_OPTIONS_INIT;
+
+    options.buffer = buffer;
+    options.capacity = sizeof(buffer);
+
+    source = trickle_open(&source_state, text);
+    sink = trickle_open(&sink_state, "");
+    source_state.fail_after = 5;
+    source_state.failure = TB_STREAM_ACCESS;
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &outcome), ==,
+                        TB_STREAM_ACCESS);
+    TB_TEST_EXPECT_UINT(outcome.failed, ==, TB_STREAM_COPY_SOURCE);
+    TB_TEST_EXPECT_UINT(outcome.copied, ==, 5);
+
+    source = trickle_open(&source_state, text);
+    sink = trickle_open(&sink_state, "");
+    sink_state.fail_after = 4;
+    sink_state.failure = TB_STREAM_NO_SPACE;
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &outcome), ==,
+                        TB_STREAM_NO_SPACE);
+    TB_TEST_EXPECT_UINT(outcome.failed, ==, TB_STREAM_COPY_DESTINATION);
+    TB_TEST_EXPECT_UINT(outcome.copied, ==, 4);
+
+    /* A copy that finishes names neither, and nobody asking is accepted. */
+    source = trickle_open(&source_state, text);
+    sink = trickle_open(&sink_state, "");
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &outcome), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(outcome.failed, ==, TB_STREAM_COPY_NEITHER);
+    source = trickle_open(&source_state, text);
+    sink = trickle_open(&sink_state, "");
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, NULL), ==, TB_STREAM_OK);
 }
 
 /* -------------------------------------------------------------------------

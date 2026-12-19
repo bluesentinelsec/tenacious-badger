@@ -279,10 +279,12 @@ static tb_stream_result tb_stream_copy_blocks(tb_stream *source, tb_stream *dest
                                               void *buffer, size_t capacity, uint64_t limit,
                                               const tb_cancel *cancel,
                                               tb_stream_progress_function *progress,
-                                              void *progress_context, uint64_t *copied)
+                                              void *progress_context,
+                                              tb_stream_copy_outcome *outcome)
 {
     uint64_t total = {0};
     tb_stream_result result = {0};
+    tb_stream_copy_side failed = TB_STREAM_COPY_NEITHER;
     tb_stream_check_open(source);
     tb_stream_check_open(destination);
     TB_ASSERT(buffer != NULL);
@@ -310,7 +312,12 @@ static tb_stream_result tb_stream_copy_blocks(tb_stream *source, tb_stream *dest
             wanted = (size_t)room;
         }
         result = tb_stream_read(source, buffer, wanted, &count);
-        if (result != TB_STREAM_OK || count == 0)
+        if (result != TB_STREAM_OK)
+        {
+            failed = TB_STREAM_COPY_SOURCE;
+            break;
+        }
+        if (count == 0)
         {
             break;
         }
@@ -322,6 +329,7 @@ static tb_stream_result tb_stream_copy_blocks(tb_stream *source, tb_stream *dest
         result = tb_stream_write_all(destination, buffer, count);
         if (result != TB_STREAM_OK)
         {
+            failed = TB_STREAM_COPY_DESTINATION;
             break;
         }
         total += count;
@@ -330,9 +338,10 @@ static tb_stream_result tb_stream_copy_blocks(tb_stream *source, tb_stream *dest
             progress(total, progress_context);
         }
     }
-    if (copied != NULL)
+    if (outcome != NULL)
     {
-        *copied = total;
+        outcome->copied = total;
+        outcome->failed = failed;
     }
     return result;
 }
@@ -340,18 +349,25 @@ static tb_stream_result tb_stream_copy_blocks(tb_stream *source, tb_stream *dest
 tb_stream_result tb_stream_copy(tb_stream *source, tb_stream *destination, void *buffer,
                                 size_t capacity, uint64_t limit, uint64_t *copied)
 {
-    return tb_stream_copy_blocks(source, destination, buffer, capacity, limit, NULL, NULL, NULL,
-                                 copied);
+    tb_stream_copy_outcome outcome = {0};
+    const tb_stream_result result = tb_stream_copy_blocks(source, destination, buffer, capacity,
+                                                          limit, NULL, NULL, NULL, &outcome);
+    if (copied != NULL)
+    {
+        *copied = outcome.copied;
+    }
+    return result;
 }
 
 tb_stream_result tb_stream_copy_with(tb_stream *source, tb_stream *destination,
-                                     const tb_stream_copy_options *options, uint64_t *copied)
+                                     const tb_stream_copy_options *options,
+                                     tb_stream_copy_outcome *outcome)
 {
     TB_ASSERT(options != NULL);
     const uint64_t limit = options->limit != 0 ? options->limit : UINT64_MAX;
     return tb_stream_copy_blocks(source, destination, options->buffer, options->capacity, limit,
                                  options->cancel, options->progress, options->progress_context,
-                                 copied);
+                                 outcome);
 }
 
 const char *tb_stream_result_name(tb_stream_result result)
