@@ -4,10 +4,11 @@ This is a module, not a program. `tools/check_api_docs.py` and
 `tools/c_cheatsheet.py` import it, so that the check and the cheat sheet read
 a header the same way.
 
-A function is a declaration that begins a line with `TB_API`. Its comment is
-the `/** ... */` that ends just before it. A comment is split into its first
-sentence (its purpose) and the sections its block tags open: `@param`,
-`@return` and `@par <title>`. Tags may share a line, as in
+A function is a declaration that begins a line with `TB_API`, and, for a
+caller that asks for them, a definition that begins one with `static inline`.
+Its comment is the `/** ... */` that ends just before it. A comment is split
+into its first sentence (its purpose) and the sections its block tags open:
+`@param`, `@return` and `@par <title>`. Tags may share a line, as in
 `@param store Required. @param slot The slot's name.`
 """
 import re
@@ -18,6 +19,9 @@ COMMENT = re.compile(r'/\*\*.*?\*/', re.DOTALL)
 # the line, with the name on the next.
 DECLARATION = re.compile(r'^TB_API\b(?P<type>[^;{}()=]*?)\b(?P<name>tb_[a-z0-9_]+)\s*\(',
                          re.MULTILINE)
+# A function a header defines itself, such as the small mathematics of math.h.
+INLINE = re.compile(r'^static\s+inline\b(?P<type>[^;{}()=]*?)\b(?P<name>tb_[a-z0-9_]+)\s*\(',
+                    re.MULTILINE)
 # The tags that open a section of a comment, and so end the one before.
 BLOCK_TAG = re.compile(
     r'@(brief|param|returns?|retval|par|note|warning|see|sa|code|endcode|pre|post|file|name|'
@@ -141,12 +145,19 @@ def return_type(text):
     return re.sub(r'\*\s+(?=\*)', '*', ' '.join(words))
 
 
-def functions(text):
-    """Every exported function of a header's text, in the order it declares them."""
+def functions(text, inline=False):
+    """Every exported function of a header's text, in the order it declares them.
+
+    With `inline`, the functions the header defines as `static inline` too.
+    """
     comments = list(COMMENT.finditer(text))
     ends = {found.end(): found for found in comments}
     found_functions = []
-    for declaration in DECLARATION.finditer(text):
+    declarations = list(DECLARATION.finditer(text))
+    if inline:
+        declarations = sorted(declarations + list(INLINE.finditer(text)),
+                              key=lambda found: found.start())
+    for declaration in declarations:
         opening = declaration.end() - 1
         closing = matching_parenthesis(text, opening)
         if closing < 0:

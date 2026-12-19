@@ -199,6 +199,15 @@ python tools/check_api_docs.py --report            every header, the most findin
 python tools/check_api_docs.py --lower-baseline    after documenting, in the same change
 ```
 
+**The first sentence is also the cheat sheet's line.**
+[The C cheat sheet](c-cheatsheet.md) lists every public function on one
+page, each with its signature and the first clause of its first sentence, so
+that sentence says what the function is for and stands alone.
+`tools/c_cheatsheet.py` writes the page from the headers, and the suite
+fails, as `source_checks.c_cheatsheet`, when the page is not what it would
+write: a change to a header that changes the page runs
+`python tools/c_cheatsheet.py` and commits the result.
+
 ## Text files
 
 Source and documentation are UTF-8 without a byte-order mark.
