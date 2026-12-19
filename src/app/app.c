@@ -607,6 +607,11 @@ bool tb_app_step(tb_app *app)
         return false;
     }
     tb_app_run_posted(app);
+    /* A posted function may have quit the application. */
+    if (app->quitting)
+    {
+        return false;
+    }
     if (!app->profile.driver->step(app))
     {
         app->quitting = true;

@@ -753,6 +753,7 @@ static bool tb_app_open_audio(tb_app *app)
     if (tb_app_backend(app) == TB_RHI_BACKEND_NULL)
     {
         options.offline = true;
+        options.require_device = false;
     }
     if (tb_audio_open(&options, &app->audio, &report) != TB_AUDIO_OK)
     {

@@ -289,6 +289,7 @@ set(TB_TEST_CASE_SOURCES
     menus/options_menu_test.c
     host/host_test.c
     app/app_test.c
+    app/app_hatch_test.c
     # A native module linked into the program, and the registry that takes it.
     module/module_fixture.c
     module/module_test.c
