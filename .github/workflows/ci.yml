@@ -89,6 +89,8 @@ jobs:
         run: python3 tests/ffi/ctypes_smoke.py --prefix stage/sdk
       - name: Exercise foundation APIs through independent installed-SDK utilities
         run: python3 tools/verify_foundation.py --prefix stage/sdk --configuration ${{ matrix.build_type }}
+      - name: Build and test every example alone against the installed SDK
+        run: python3 tools/build_examples.py --prefix stage/sdk --configuration ${{ matrix.build_type }}
       - name: Configure an independent static-library consumer
         run: cmake -S tests/consumers/static -B build/static-consumer -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/stage/sdk"
       - name: Build the independent static-library consumer
@@ -209,9 +211,15 @@ jobs:
           cmake -S . -B build/analyze -DCMAKE_BUILD_TYPE=Debug
           -DTB_ENABLE_STATIC_ANALYSIS=ON -DTB_BUILD_TESTS=OFF -DTB_BUILD_BENCHMARKS=OFF
           -DTB_WINDOWS_SELF_SIGN=OFF
+      # One job a core, as every build here has: GCC's analyzer takes far more
+      # memory for a large source than a compilation does, and Make, given
+      # --parallel with no count, ran them all at once until the runner was
+      # shut down for want of memory.
       - name: Analyze every source of the engine
+        shell: bash
         run: >
-          cmake --build build/analyze --config Debug --parallel
+          cmake --build build/analyze --config Debug
+          --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
           ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
 
   benchmarks:

@@ -92,7 +92,7 @@ The C programs pass with the shared library and with the static one.
 
 | What | Proof | Stands |
 | --- | --- | --- |
-| A console program, static and shared, against an installed SDK | `consumers.static`, `tests/consumers/shared` and `tests/consumers/foundation`, in CI on every platform | Met |
+| A console program, static and shared, against an installed SDK | `consumers.static`, `tests/consumers/shared`, `tests/consumers/foundation`, and the `hello` [example](examples.md) built alone (`tools/build_examples.py`), in CI on every platform | Met |
 | A graphical program, static and shared, against an installed SDK | None: no outside program opens a window, and nothing says how a consumer gets the shader libraries the renderer loads | Not met |
 | A Python program reaching the public interfaces | `tests/ffi/ctypes_smoke.py`, in CI against the installed SDK, calls 13 of 2,453 functions. 70 functions are `static inline` and out of its reach (59 of `math.h`, 11 of `gui.h`) | Partial |
 

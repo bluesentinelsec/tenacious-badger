@@ -73,6 +73,12 @@ badger_fetch_module(NAME weather
 target_link_libraries(game PRIVATE weather)
 ```
 
+## Examples
+
+Whole programs that consume the library this way are under `examples/`:
+each builds in this tree and alone against an installed SDK, linked with
+the static library and with the shared one. See [examples](examples.md).
+
 ## API example and interoperability checks
 
 ```c
