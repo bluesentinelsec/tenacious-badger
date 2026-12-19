@@ -483,6 +483,11 @@ tb_aabb2d tb_shape2d_bounds(const tb_shape2d *shape)
     tb_collision2d_core core = {0};
 
     tb_collision2d_core_of(shape, &core);
+    if (core.points == NULL || core.count == 0)
+    {
+        /* A shape that broke its contract, in a build without assertions. */
+        return (tb_aabb2d){0};
+    }
     tb_aabb2d bounds = {.minimum = core.points[0], .maximum = core.points[0]};
     for (size_t index = 1; index < core.count; index++)
     {

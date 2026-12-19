@@ -5,6 +5,7 @@
  * all drive. */
 #include "badger/input.h"
 
+#include "badger/assert.h"
 #include "badger/str.h"
 #include "badger/stream.h"
 
@@ -200,6 +201,10 @@ static void map_a_stick_to_a_bool(void *context)
  * action asked for as another type than it has. */
 TB_TEST(input_quick, a_name_the_input_does_not_have_is_a_contract_violation)
 {
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("assertions disabled");
+    }
     tb_input *const input = tb_input_create(NULL);
 
     (void)tb_input_map_axis(input, "move", NULL, 0, NULL, 0);

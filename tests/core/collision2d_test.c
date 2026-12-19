@@ -6,6 +6,7 @@
  * every pair. */
 #include "badger/collision2d.h"
 
+#include "badger/assert.h"
 #include "badger/memory.h"
 #include "badger/sort.h"
 
@@ -433,6 +434,10 @@ static void contact_with_a_polygon_of_two_corners(void *context)
 
 TB_TEST(collision2d, a_polygon_of_two_corners_is_a_contract_violation)
 {
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("assertions disabled");
+    }
     TB_TEST_EXPECT_TRAP(contact_with_a_polygon_of_two_corners, NULL, "three corners");
 }
 

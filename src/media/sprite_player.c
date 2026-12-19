@@ -177,12 +177,15 @@ uint32_t tb_sprite_player_advance(tb_sprite_player *player, double seconds,
 
     if (animation == NULL || player->has_ended || !(remaining > 0.0))
     {
-        remaining = 0.0;
+        if (report != NULL)
+        {
+            *report = happened;
+        }
+        return 0;
     }
     /* Whole rounds leave the player where it is: only what they did is
      * counted, so that a time of any length takes a round's steps at most. */
-    const double round =
-        animation != NULL ? tb_sprite_player_round(player, animation, &marks_a_round) : 0.0;
+    const double round = tb_sprite_player_round(player, animation, &marks_a_round);
     if (round > 0.0 && remaining >= round)
     {
         const double rounds = floor(remaining / round);
