@@ -50,3 +50,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0033](0033-shared-code.md) | Shared code: Ruby libraries by `badger get`, and native modules, static and dynamic, by one contract |
 | [0034](0034-dark-by-default.md) | An interface is dark when no preference is given |
 | [0035](0035-library-benchmarks.md) | The library is judged by benchmarks of its own, and breaking changes are free until 1.0.0 |
+| [0036](0036-packages.md) | Packages after Go and Cargo: several to a repository, versions from tags, minimal version selection, one lock for Ruby and C, native modules built from source through FetchContent |
