@@ -63,7 +63,6 @@ process.h 1
 project.h 10
 project_new.h 12
 render_graph.h 25
-renderer.h 103
 rhi.h 145
 rhi_shader_library.h 2
 ring.h 24
