@@ -71,6 +71,7 @@ gaps) or **not started**. Gaps link their issues.
 | Area | Status | Notes |
 | --- | --- | --- |
 | SDKs, FetchContent, ctypes and static consumers | Done | See [releasing](releasing.md), [consuming](consuming.md). |
+| Examples | Partial | Programs under `examples/` that consume the library as an outside project does, each built in the tree and alone against an installed SDK, with the static library and with the shared one, on every platform in CI. One so far, `hello`; the reference applications of [the library benchmarks](library-benchmarks.md) are #666. See [examples](examples.md). |
 | Developer install | Done | `make install` and `build install` install a Release `badger` onto the user PATH (`~/.local`, or `%LOCALAPPDATA%\badger` on Windows), with the shared library, the static library, the headers, and `badger-runtime-source.txt`. `TB_INSTALL_DEBUG=ON` installs Debug. See [development](development.md#install). |
 | Desktop exports (Windows ZIP, macOS `.app`, Linux archive) | Done | Of `badger`, the studio and toolchain: `Badger.app` assembled around the build's executable on macOS, a desktop entry and AppStream metadata on Linux, version resources on Windows. Checked in CI by `badger selftest` and by play tests that switch the device while a demo is paused. See [releasing](releasing.md). |
 | Windows code signing | Done | The contract test is slow under sanitizers: #465. |

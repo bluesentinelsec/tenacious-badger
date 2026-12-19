@@ -56,7 +56,7 @@ function(tb_strip_release target)
                 "-DTB_STRIP=${CMAKE_STRIP}"
                 "-DTB_STRIP_FLAGS=${strip_flags}"
                 "-DTB_BINARY=$<TARGET_FILE:${target}>"
-                -P "${PROJECT_SOURCE_DIR}/cmake/StripRelease.cmake"
+                -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/StripRelease.cmake"
             VERBATIM)
     endif()
 endfunction()
