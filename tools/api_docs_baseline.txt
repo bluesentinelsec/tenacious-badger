@@ -5,7 +5,7 @@ app.h 91
 atom.h 5
 bitmap.h 2
 color.h 9
-doc.h 11
+doc.h 1
 font.h 5
 game_loop.h 6
 gui.h 1053

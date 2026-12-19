@@ -204,7 +204,8 @@ TB_API void tb_doc_index_set_project(tb_doc_index *index, const tb_doc_project *
 /**
  * @brief Who the project is.
  * @param index Required.
- * @return The project, owned by the index; its strings are "" until set.
+ * @return The project, owned by the index and valid until it is destroyed; its strings are ""
+ * until set. Never NULL.
  * @par Threading Thread-safe once the index is filled.
  */
 TB_API const tb_doc_project *tb_doc_index_project(const tb_doc_index *index);
@@ -262,8 +263,8 @@ TB_API size_t tb_doc_index_count(const tb_doc_index *index);
  * order of the source.
  * @param index Required.
  * @param position Less than tb_doc_index_count().
- * @return The entry, owned by the index, which keeps it where it is while
- * the index lives, as more is added too.
+ * @return The entry, owned by the index, which keeps it where it is while the index lives, as more
+ * is added too. Never NULL.
  * @par Threading Thread-safe once the index is filled.
  */
 TB_API const tb_doc_entry *tb_doc_index_at(const tb_doc_index *index, size_t position);
@@ -280,7 +281,8 @@ TB_API size_t tb_doc_index_problem_count(const tb_doc_index *index);
  * @brief One file the index could not read.
  * @param index Required.
  * @param position Less than tb_doc_index_problem_count().
- * @return The problem, owned by the index.
+ * @return The problem, owned by the index: valid until the index records another problem or is
+ * destroyed. Never NULL.
  * @par Threading Thread-safe once the index is filled.
  */
 TB_API const tb_doc_problem *tb_doc_index_problem_at(const tb_doc_index *index, size_t position);
@@ -317,13 +319,16 @@ typedef enum tb_doc_lookup_result
  * @param query The query, UTF-8; required.
  * @param include_unexported Whether entries that are not exported match,
  * as `go doc -u` shows them.
- * @param[out] candidates Receives what was found: the entry when FOUND, the
- * candidates in the order of the index when AMBIGUOUS or UNEXPORTED, at
- * most `capacity` of them. NULL when `capacity` is 0.
+ * @param[out] candidates Receives what was found: the entry when FOUND, the candidates in the
+ * order of the index when AMBIGUOUS or UNEXPORTED, at most `capacity` of them. The entries are the
+ * index's, valid while it lives. Nothing is written for PROJECT, NOT_FOUND and INVALID. NULL when
+ * `capacity` is 0.
  * @param capacity Entries `candidates` holds.
  * @param[out] count Required; how many were found, which may be more than
  * `capacity`; 0 for PROJECT, NOT_FOUND and INVALID.
- * @return What was found.
+ * @return What was found: FOUND for one entry; PROJECT for the empty query; AMBIGUOUS for several;
+ * UNEXPORTED when `include_unexported` is false and only entries that are not exported match;
+ * NOT_FOUND; INVALID for a query that is not a name, a path or a method of either.
  * @par Threading Thread-safe once the index is filled.
  */
 TB_API tb_doc_lookup_result tb_doc_lookup(const tb_doc_index *index, const char *query,
@@ -350,8 +355,9 @@ typedef struct tb_doc_render_options
  * @param index Required.
  * @param options NULL for the defaults.
  * @param[out] length Required; the text's bytes, without its terminator.
- * @return The text, terminated UTF-8 ending in "\n", which the caller
- * releases with tb_free().
+ * @return The text, terminated UTF-8 ending in "\n", which the caller releases with tb_free().
+ * Never NULL.
+ * @par Errors Running out of memory ends the process.
  * @par Threading Thread-safe once the index is filled.
  */
 TB_API char *tb_doc_render_project(const tb_doc_index *index, const tb_doc_render_options *options,
@@ -366,8 +372,9 @@ TB_API char *tb_doc_render_project(const tb_doc_index *index, const tb_doc_rende
  * @param entry Required.
  * @param options NULL for the defaults.
  * @param[out] length Required; the text's bytes, without its terminator.
- * @return The text, terminated UTF-8 ending in "\n", which the caller
- * releases with tb_free().
+ * @return The text, terminated UTF-8 ending in "\n", which the caller releases with tb_free().
+ * Never NULL.
+ * @par Errors Running out of memory ends the process.
  * @par Threading Thread-safe once the index is filled.
  */
 TB_API char *tb_doc_render_entry(const tb_doc_index *index, const tb_doc_entry *entry,
@@ -381,8 +388,9 @@ TB_API char *tb_doc_render_entry(const tb_doc_index *index, const tb_doc_entry *
  * it read.
  * @param entry Required.
  * @param[out] length Required; the text's bytes, without its terminator.
- * @return The text, terminated UTF-8 ending in "\n", which the caller
- * releases with tb_free().
+ * @return The text, terminated UTF-8 ending in "\n", which the caller releases with tb_free(); the
+ * entry's declaration alone when the index holds no source of the entry's file. Never NULL.
+ * @par Errors Running out of memory ends the process.
  * @par Threading Thread-safe once the index is filled.
  */
 TB_API char *tb_doc_render_source(const tb_doc_index *index, const tb_doc_entry *entry,
@@ -405,7 +413,8 @@ TB_API char *tb_doc_render_json(const tb_doc_index *index, bool include_unexport
  * @brief Name a kind for a message or JSON: "module", "class", "instance
  * method", "class method", "constant", "attribute", "property" or "signal".
  * @param kind Any value.
- * @return A static string; "unknown kind" for a value that is not a kind.
+ * @return A string with static storage duration; "unknown kind" for a value that is not a kind.
+ * Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_doc_kind_name(tb_doc_kind kind);
@@ -413,7 +422,8 @@ TB_API const char *tb_doc_kind_name(tb_doc_kind kind);
 /**
  * @brief Name a result for a log or a message, such as "syntax error".
  * @param result Any value.
- * @return A static string; "unknown result" for a value that is not a result.
+ * @return A string with static storage duration; "unknown result" for a value that is not a
+ * result. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_doc_result_name(tb_doc_result result);
