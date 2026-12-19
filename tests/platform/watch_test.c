@@ -269,6 +269,116 @@ TB_TEST(platform_watch, a_recursive_watch_reports_what_is_beneath)
     fixture_end(&fixture);
 }
 
+/* A recursive watch keeps up with a tree that changes shape: a directory
+ * that is renamed is still watched under its new name; one that is moved
+ * out of the tree is reported gone, and what happens in it afterwards is
+ * no longer the watch's business; and one that is removed is forgotten.
+ * More directories than a table of them first has room for are watched. */
+TB_TEST(platform_watch, a_recursive_watch_follows_a_tree_that_changes_shape)
+{
+    enum
+    {
+        SIBLING_COUNT = 20
+    };
+    const tb_watch_options options = {.recursive = true};
+    watch_fixture fixture = {0};
+    watch_fixture outside = {0};
+    tb_watch *watch = NULL;
+    uint64_t start = 0;
+    bool marker_is_told = false;
+    bool moved_is_told = false;
+    char name[32] = {0};
+
+    fixture_start(&fixture);
+    fixture_start(&outside);
+    fixture_make_directory(&fixture, "old");
+    fixture_make_directory(&fixture, "old/deep");
+    for (size_t index = 0; index < SIBLING_COUNT; index++)
+    {
+        (void)tb_fmt_buffer(name, sizeof(name), "sibling-%02zu", index);
+        fixture_make_directory(&fixture, name);
+    }
+    TB_TEST_REQUIRE_UINT(tb_watch_open(view(fixture.root), &options, &watch), ==, TB_WATCH_OK);
+
+    /* Watched beneath every one of them. */
+    fixture_write(&fixture, "sibling-19/inner.txt", "text");
+    TB_TEST_EXPECT(wait_for_event(watch, TB_WATCH_CREATED, "sibling-19/inner.txt"));
+
+    /* Renamed: what happens beneath is told under the new name. */
+    TB_TEST_REQUIRE_UINT(tb_fs_rename(fixture_path_in(&fixture, "old", fixture.path),
+                                      fixture_path_in(&fixture, "new", fixture.other)),
+                         ==, TB_FS_OK);
+    fixture_write(&fixture, "new/deep/leaf.txt", "text");
+    TB_TEST_EXPECT(wait_for_event(watch, TB_WATCH_CREATED, "new/deep/leaf.txt"));
+
+    /* Moved out of the tree: it is gone, and so is the watch's interest. */
+    TB_TEST_REQUIRE_UINT(tb_fs_rename(fixture_path_in(&fixture, "new", fixture.path),
+                                      fixture_path_in(&outside, "moved", outside.other)),
+                         ==, TB_FS_OK);
+    TB_TEST_EXPECT(wait_for_event(watch, TB_WATCH_REMOVED, "new"));
+    fixture_write(&outside, "moved/deep/after.txt", "text");
+    fixture_write(&fixture, "marker.txt", "text");
+    start = tb_platform_clock_nanoseconds();
+    while (!marker_is_told && tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
+    {
+        tb_watch_event event = {0};
+
+        if (tb_watch_next(watch, EVENT_WAIT_NANOSECONDS, &event) != TB_WATCH_OK)
+        {
+            continue;
+        }
+        marker_is_told = event_is(&event, TB_WATCH_CREATED, "marker.txt");
+        if (tb_str_ends_with(event.path.data, "after.txt"))
+        {
+            moved_is_told = true;
+        }
+    }
+    TB_TEST_EXPECT(marker_is_told);
+    TB_TEST_EXPECT(!moved_is_told);
+
+    /* Made and removed: both are told, and the watch goes on. */
+    fixture_make_directory(&fixture, "brief");
+    TB_TEST_EXPECT(wait_for_event(watch, TB_WATCH_CREATED, "brief"));
+    fixture_remove(&fixture, "brief");
+    TB_TEST_EXPECT(wait_for_event(watch, TB_WATCH_REMOVED, "brief"));
+    fixture_write(&fixture, "sibling-00/last.txt", "text");
+    TB_TEST_EXPECT(wait_for_event(watch, TB_WATCH_CREATED, "sibling-00/last.txt"));
+
+    tb_watch_close(watch);
+    fixture_remove(&outside, "moved/deep/after.txt");
+    fixture_remove(&outside, "moved/deep/leaf.txt");
+    fixture_remove(&outside, "moved/deep");
+    fixture_remove(&outside, "moved");
+    fixture_end(&outside);
+    fixture_remove(&fixture, "marker.txt");
+    fixture_remove(&fixture, "sibling-19/inner.txt");
+    fixture_remove(&fixture, "sibling-00/last.txt");
+    for (size_t index = 0; index < SIBLING_COUNT; index++)
+    {
+        (void)tb_fmt_buffer(name, sizeof(name), "sibling-%02zu", index);
+        fixture_remove(&fixture, name);
+    }
+    fixture_end(&fixture);
+}
+
+/* A wait with no limit returns when the event comes. */
+TB_TEST(platform_watch, a_wait_with_no_limit_ends_with_the_event)
+{
+    watch_fixture fixture = {0};
+    tb_watch *watch = NULL;
+    tb_watch_event event = {0};
+
+    fixture_start(&fixture);
+    TB_TEST_REQUIRE_UINT(tb_watch_open(view(fixture.root), NULL, &watch), ==, TB_WATCH_OK);
+    fixture_write(&fixture, "awaited.txt", "text");
+    TB_TEST_REQUIRE_UINT(tb_watch_next(watch, TB_WATCH_WAIT_FOREVER, &event), ==, TB_WATCH_OK);
+    TB_TEST_EXPECT_STRING(event.path.data, ==, "awaited.txt");
+
+    tb_watch_close(watch);
+    fixture_remove(&fixture, "awaited.txt");
+    fixture_end(&fixture);
+}
+
 /* A name is UTF-8 on every system, whatever the system keeps it as. */
 TB_TEST(platform_watch, a_name_is_reported_in_utf8)
 {

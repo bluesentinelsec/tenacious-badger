@@ -86,6 +86,7 @@ static tb_watch_result tb_linux_watch_failure(int error)
         return TB_WATCH_NOT_FOUND;
     case ENOTDIR:
         return TB_WATCH_NOT_DIRECTORY;
+    /* coverage-off: needs a directory the process may not read, or a system out of watches */
     case EACCES:
     case EPERM:
         return TB_WATCH_ACCESS;
@@ -99,6 +100,7 @@ static tb_watch_result tb_linux_watch_failure(int error)
         return TB_WATCH_NO_MEMORY;
     default:
         return TB_WATCH_OS_ERROR;
+        /* coverage-on */
     }
 }
 
@@ -328,6 +330,7 @@ static int tb_linux_watch_add_tree(tb_linux_watch *watch, const char *path, size
     int failure = 0;
     int error = tb_linux_watch_add(watch, path, length, NULL);
 
+    /* coverage-off: needs a system out of watches, or a directory that goes as it is added */
     if (error == ENOSPC || error == ENOMEM)
     {
         return error;
@@ -341,6 +344,7 @@ static int tb_linux_watch_add_tree(tb_linux_watch *watch, const char *path, size
     {
         return 0;
     }
+    /* coverage-on */
     for (struct dirent *entry = readdir(directory); entry != NULL; entry = readdir(directory))
     {
         struct stat status = {0};
@@ -362,10 +366,12 @@ static int tb_linux_watch_add_tree(tb_linux_watch *watch, const char *path, size
             S_ISDIR(status.st_mode))
         {
             error = tb_linux_watch_add_tree(watch, child, child_length, queue);
+            /* coverage-off: needs a system out of watches */
             if (error != 0)
             {
                 failure = error;
             }
+            /* coverage-on */
         }
         tb_free(child);
     }
@@ -425,11 +431,13 @@ tb_watch_result tb_watch_native_open(tb_path_view directory, const tb_watch_opti
     watch->buffer = tb_malloc(watch->buffer_size);
 
     watch->inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    /* coverage-off: needs a user out of inotify instances, or a process out of descriptors */
     if (watch->inotify < 0)
     {
         result = tb_linux_watch_failure(errno);
         goto failure;
     }
+    /* coverage-on */
     error = tb_linux_watch_add(watch, "", 0, &watch->root_descriptor);
     if (error != 0)
     {
@@ -439,11 +447,13 @@ tb_watch_result tb_watch_native_open(tb_path_view directory, const tb_watch_opti
     if (watch->is_recursive)
     {
         error = tb_linux_watch_add_tree(watch, "", 0, NULL);
+        /* coverage-off: needs a system out of watches */
         if (error != 0)
         {
             result = tb_linux_watch_failure(error);
             goto failure;
         }
+        /* coverage-on */
     }
     *native = watch;
     return TB_WATCH_OK;
@@ -503,10 +513,12 @@ static void tb_linux_watch_take_directory(tb_linux_watch *watch, const char *pat
     {
         return;
     }
+    /* coverage-off: needs a system out of watches */
     if (tb_linux_watch_add_tree(watch, path, length, queue) != 0)
     {
         tb_watch_queue_push_overflow(queue);
     }
+    /* coverage-on */
 }
 
 /* One event about a name inside a watched directory. `path` is the name's
@@ -560,6 +572,7 @@ static void tb_linux_watch_take_event(tb_linux_watch *watch, const struct inotif
     char *path = NULL;
     size_t length = 0;
 
+    /* coverage-off: needs more events than the system's queue holds, 16384 by default */
     if ((event->mask & IN_Q_OVERFLOW) != 0)
     {
         /* A rename that was half read is among what was lost. */
@@ -567,6 +580,7 @@ static void tb_linux_watch_take_event(tb_linux_watch *watch, const struct inotif
         tb_watch_queue_push_overflow(queue);
         return;
     }
+    /* coverage-on */
     if (event->wd == watch->root_descriptor &&
         (event->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED | IN_UNMOUNT)) != 0)
     {
@@ -612,10 +626,12 @@ static int tb_linux_watch_milliseconds(uint64_t nanoseconds)
     {
         milliseconds++;
     }
+    /* coverage-off: a wait of more than three weeks */
     if (milliseconds > (uint64_t)INT_MAX)
     {
         return INT_MAX;
     }
+    /* coverage-on */
     return (int)milliseconds;
 }
 
@@ -636,6 +652,7 @@ tb_watch_result tb_watch_native_receive(void *native, uint64_t nanoseconds, tb_w
     {
         return TB_WATCH_TIMEOUT;
     }
+    /* coverage-off: needs a signal in the middle of a wait, or a read that the system fails */
     if (ready < 0)
     {
         /* A signal ended the wait: the caller's time goes on. */
@@ -646,6 +663,7 @@ tb_watch_result tb_watch_native_receive(void *native, uint64_t nanoseconds, tb_w
     {
         return (errno == EAGAIN || errno == EINTR) ? TB_WATCH_OK : TB_WATCH_OS_ERROR;
     }
+    /* coverage-on */
     while (offset + sizeof(struct inotify_event) <= (size_t)got)
     {
         /* Copied out: the buffer holds events one after another, each as
@@ -654,10 +672,12 @@ tb_watch_result tb_watch_native_receive(void *native, uint64_t nanoseconds, tb_w
         const char *const name = watch->buffer + offset + sizeof(struct inotify_event);
 
         memcpy(&event, watch->buffer + offset, sizeof(event));
+        /* coverage-off: the system hands over whole events */
         if (event.len > (size_t)got - offset - sizeof(struct inotify_event))
         {
             break;
         }
+        /* coverage-on */
         tb_linux_watch_take_event(watch, &event, name, queue);
         offset += sizeof(struct inotify_event) + event.len;
     }
