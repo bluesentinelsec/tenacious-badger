@@ -171,6 +171,7 @@ set(TB_TEST_CASE_SOURCES
     font/font_atlas_test.c
     font/font_layout_test.c
     ${TB_FONT_DATA_SOURCE}
+    jobs/jobs_allocator_test.c
     jobs/jobs_test.c
     jobs/jobs_service_test.c
     audio/audio_allocator_test.c
