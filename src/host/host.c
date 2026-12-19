@@ -14,6 +14,7 @@
 #include "badger/bitmap.h"
 #include "badger/canvas.h"
 #include "badger/cli.h"
+#include "badger/fade.h"
 #include "badger/file.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
@@ -71,8 +72,14 @@ static const tb_vec4 tb_host_home_clear = {0.05f, 0.05f, 0.07f, 1.0f};
 static const tb_vec4 tb_host_progress_track = {1.0f, 1.0f, 1.0f, 0.12f};
 static const tb_vec4 tb_host_progress_fill = {0.95f, 0.75f, 0.30f, 0.9f};
 
+/* The fade's eases, as the `demo.fade_easing` setting lists them, and the
+ * library's ease each is. */
+#define TB_HOST_EASING_COUNT 3u
+#define TB_HOST_EASING_SMOOTH 1u
 static const char *const tb_host_easing_choices[TB_HOST_EASING_COUNT] = {"linear", "smooth",
                                                                          "cubic"};
+static const tb_fade_ease tb_host_easing_eases[TB_HOST_EASING_COUNT] = {
+    TB_FADE_EASE_LINEAR, TB_FADE_EASE_SMOOTH, TB_FADE_EASE_CUBIC};
 
 /* Nanoseconds a second, for the fixed clock. */
 #define TB_HOST_NANOSECONDS 1000000000.0
@@ -348,6 +355,14 @@ static void tb_host_on_tick(void *user, const tb_game_time *time)
     tb_host_director_tick(host->director, time->tick_seconds);
 }
 
+/* Each fade's ease: the setting's. */
+static tb_fade_ease tb_host_fade_ease(const tb_host *host)
+{
+    const size_t choice = (size_t)tb_setting_choice(host->options->host->fade_easing);
+
+    return choice < TB_HOST_EASING_COUNT ? tb_host_easing_eases[choice] : TB_FADE_EASE_SMOOTH;
+}
+
 /* Each fade's length: the setting's, or none for a scene run by itself. */
 static double tb_host_fade_seconds(const tb_host *host)
 {
@@ -379,9 +394,8 @@ static void tb_host_apply_settings(tb_host *host)
     }
     if (fade != host->fade_version)
     {
-        tb_host_director_set_fade(
-            host->director, tb_host_fade_seconds(host),
-            (tb_host_easing)tb_setting_choice(host->options->host->fade_easing));
+        tb_host_director_set_fade(host->director, tb_host_fade_seconds(host),
+                                  tb_host_fade_ease(host));
         host->fade_version = fade;
     }
     tb_renderer_set_anisotropy(host->renderer, tb_engine_settings_anisotropy(engine));
@@ -483,20 +497,10 @@ static void tb_host_follow_director(tb_host *host)
  * the load's progress over the black. */
 static void tb_host_draw_fade(tb_host *host)
 {
-    const double darkness = tb_host_director_darkness(host->director);
-    const tb_canvas_view pixels = tb_canvas_view_pixels();
-    uint32_t width = 0;
-    uint32_t height = 0;
+    const tb_fade fade = tb_host_director_fade(host->director);
 
-    tb_renderer_size(host->renderer, &width, &height);
-    tb_canvas_set_view(host->renderer, &pixels);
     tb_canvas_set_layer(host->renderer, TB_HOST_FADE_LAYER);
-    if (darkness > 0.0)
-    {
-        tb_canvas_fill_rect(host->renderer,
-                            (tb_canvas_rect){0.0f, 0.0f, (float)width, (float)height},
-                            (tb_vec4){0.0f, 0.0f, 0.0f, (float)darkness});
-    }
+    tb_fade_draw(&fade, host->renderer, NULL);
     if (tb_host_director_phase(host->director) != TB_HOST_PHASE_LOADING)
     {
         return;
@@ -1088,12 +1092,12 @@ static void tb_host_open_scenes(tb_host *host)
                                           .launch = host->options->launch,
                                           .audio = host->options->audio};
     host->context = tb_host_context_create(&context);
-    host->director = tb_host_director_create(&(tb_host_director_options){
-        .context = host->context,
-        .fade_seconds = tb_host_fade_seconds(host),
-        .easing = (tb_host_easing)tb_setting_choice(host->options->host->fade_easing),
-        .trace = tb_host_trace,
-        .user = host});
+    host->director = tb_host_director_create(
+        &(tb_host_director_options){.context = host->context,
+                                    .fade_seconds = tb_host_fade_seconds(host),
+                                    .ease = tb_host_fade_ease(host),
+                                    .trace = tb_host_trace,
+                                    .user = host});
     host->fade_version = tb_setting_version(host->options->host->fade_seconds) +
                          tb_setting_version(host->options->host->fade_easing);
 }
