@@ -2517,15 +2517,17 @@ TB_API bool tb_widget_select(tb_widget widget, size_t caret, size_t anchor);
  * widget's variable and sent as a change, as any edit is. Text the program
  * sets, or a variable brings, starts the edits over.
  * @param widget An entry, a text box, or a spin box; a stale handle gives false.
- * @return false when there is nothing to take back, the widget is read
- * only, or it edits no text.
+ * @return false, with the text as it was, when there is nothing to take
+ * back, the widget is read only, it edits no text, or its text is no longer
+ * the text the edit left.
  */
 TB_API bool tb_widget_undo(tb_widget widget);
 
 /** @brief Make again the last edit taken back, as Control+Y, or
  * Control+Shift+Z, does.
  * @param widget An entry, a text box, or a spin box; a stale handle gives false.
- * @return false when there is none, the widget is read only, or it edits no text. */
+ * @return false, with the text as it was, when there is none, the widget is read only, it edits
+ * no text, or its text is no longer the text the edit was taken back to. */
 TB_API bool tb_widget_redo(tb_widget widget);
 
 /** @brief How many edits of a widget's text there are to take back, for an
@@ -3544,7 +3546,8 @@ typedef struct tb_treeview_column_desc
  * @param treeview A tree view.
  * @param desc Optional.
  * @return Its index among the columns of values, from 0; SIZE_MAX for a
- * stale handle, another kind, or a negative width. */
+ * stale handle, another kind, or a width or a least width that is negative
+ * or not a number. */
 TB_API size_t tb_treeview_add_column(tb_widget treeview, const tb_treeview_column_desc *desc);
 
 /** @brief A column's width, in units.
@@ -3932,7 +3935,8 @@ typedef struct tb_table_column_desc
  * @param table A table.
  * @param desc Optional. @return Its
  * index, from 0, which the source is asked for; SIZE_MAX for a stale handle,
- * another kind, or a negative width. */
+ * another kind, or a width or a least width that is negative or not a
+ * number. */
 TB_API size_t tb_table_add_column(tb_widget table, const tb_table_column_desc *desc);
 
 /** @brief How many columns a table has.
