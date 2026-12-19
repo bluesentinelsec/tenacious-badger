@@ -12,7 +12,6 @@ color.h 9
 d3dcompiler.h 1
 data.h 36
 decimal.h 1
-deflate.h 2
 doc.h 11
 dxc.h 1
 fade.h 1
