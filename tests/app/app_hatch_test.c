@@ -434,10 +434,11 @@ TB_TEST(app_hatch, an_input_of_the_callers_is_fed_and_ticked_in_place_of_the_run
     window_case made = {0};
     hatch record = {.press_at = 2};
     hatch none = {0};
-    tb_input *const input = tb_input_create(NULL);
+    tb_input *input = NULL;
     const tb_input_key keys[] = {TB_INPUT_KEY_J};
 
     require_windowing();
+    input = tb_input_create(NULL);
     open_window_case(&made);
     (void)tb_input_map_action(input, "jump", keys, TB_TEST_COUNT_OF(keys));
     tb_app_desc desc = window_desc(&made, &record);
@@ -569,9 +570,10 @@ TB_TEST(app_hatch, a_vfs_of_the_callers_is_where_the_runner_reads_from)
     vfs_case mine = {.played = TB_AUDIO_INVALID};
     vfs_case runners = {.played = TB_AUDIO_INVALID};
     sound_files files = {0};
-    tb_vfs *const vfs = tb_vfs_create(NULL);
+    tb_vfs *vfs = NULL;
 
     require_windowing();
+    vfs = tb_vfs_create(NULL);
     open_window_case(&made);
     make_sound_files(&files);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(vfs, "sounds", 6, files.directory, 0), ==,
