@@ -60,5 +60,13 @@ result = subprocess.run([probe, 'process_probe.standard_input_is_echoed_to_stand
                         stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
 assert result.returncode == 0, result
 assert b'before the input\n' in result.stdout.replace(b'\r\n', b'\n'), result
+# The same through the standard streams opened as streams, read three bytes
+# at a time: every byte comes back, a character of UTF-8 split across reads
+# included.
+result = subprocess.run([probe, 'process_probe.the_standard_streams_carry_input_to_output'],
+                        input=typed, capture_output=True, timeout=20)
+assert result.returncode == 0, result
+assert typed in result.stdout, result
+assert b'by the error stream' in result.stderr, result
 print('Inherited and detached streams went to the log, a refused file moved neither, '
-      'and standard input came back on standard output.')
+      'and standard input came back on standard output, by the process and by its streams.')
