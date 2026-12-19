@@ -58,7 +58,6 @@ rng.h 7
 ruby_format.h 4
 runtime.h 1
 scene.h 39
-screen.h 4
 script.h 1
 semver.h 2
 set.h 20
