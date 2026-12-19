@@ -274,6 +274,33 @@ TB_TEST(game_loop, losing_the_focus_pauses_when_the_settings_say_so)
     release_loop(&made);
 }
 
+/* Why a loop is paused is told apart: a pause the game asked for is its
+ * own, whatever the window's focus, and a loop paused only by losing the
+ * focus was not asked. A pause menu shows itself for the first alone. */
+TB_TEST(game_loop, a_pause_the_game_asked_for_is_told_from_one_for_the_focus)
+{
+    game state = {.confirm_answer = -1, .frame_cost = 10 * MILLISECOND};
+    fixture made = make_loop(&state, true, NULL);
+
+    TB_TEST_EXPECT(tb_game_loop_focused(made.loop));
+    TB_TEST_EXPECT(!tb_game_loop_pause_requested(made.loop));
+    send(&made, TB_WINDOW_EVENT_FOCUS_LOST);
+    TB_TEST_EXPECT(tb_game_loop_paused(made.loop));
+    TB_TEST_EXPECT(!tb_game_loop_focused(made.loop));
+    TB_TEST_EXPECT(!tb_game_loop_pause_requested(made.loop));
+    /* Asked while unfocused, it stays asked when the focus is back. */
+    tb_game_loop_set_paused(made.loop, true);
+    TB_TEST_EXPECT(tb_game_loop_pause_requested(made.loop));
+    send(&made, TB_WINDOW_EVENT_FOCUS_GAINED);
+    TB_TEST_EXPECT(tb_game_loop_focused(made.loop));
+    TB_TEST_EXPECT(tb_game_loop_paused(made.loop));
+    TB_TEST_EXPECT(tb_game_loop_pause_requested(made.loop));
+    tb_game_loop_set_paused(made.loop, false);
+    TB_TEST_EXPECT(!tb_game_loop_pause_requested(made.loop));
+    TB_TEST_EXPECT(!tb_game_loop_paused(made.loop));
+    release_loop(&made);
+}
+
 /* ---------------------------------------------------------------------------
  * Pacing.
  * ------------------------------------------------------------------------- */

@@ -45,6 +45,7 @@ static const char *const tb_app_result_names[] = {
     "terminal failed",
     "renderer switch refused",
     "no shutdown requests",
+    "no saved games",
 };
 
 const char *tb_app_result_name(tb_app_result result)
@@ -483,6 +484,154 @@ bool tb_app_run_tick(tb_app *app)
 }
 
 /* ---------------------------------------------------------------------------
+ * Attachments.
+ * ------------------------------------------------------------------------- */
+
+tb_app_attached tb_app_attach(tb_app *app, const tb_app_attachment *attachment)
+{
+    TB_ASSERT(app != NULL);
+    TB_ASSERT(attachment != NULL);
+    if (app->rider_count == app->rider_capacity)
+    {
+        const size_t capacity = app->rider_capacity > 0 ? app->rider_capacity * 2 : 4;
+        app->riders = tb_allocator_realloc(&app->allocator, app->riders,
+                                           app->rider_capacity * sizeof(*app->riders),
+                                           capacity * sizeof(*app->riders), _Alignof(tb_app_rider));
+        app->rider_capacity = capacity;
+    }
+    app->rider_serial++;
+    app->riders[app->rider_count] =
+        (tb_app_rider){.attachment = *attachment, .id = app->rider_serial};
+    app->rider_count++;
+    return (tb_app_attached){.id = app->rider_serial};
+}
+
+/* Close the places of what was detached, keeping the others' order. */
+static void tb_app_compact_riders(tb_app *app)
+{
+    size_t kept = 0;
+
+    for (size_t index = 0; index < app->rider_count; index++)
+    {
+        if (app->riders[index].id != 0)
+        {
+            app->riders[kept] = app->riders[index];
+            kept++;
+        }
+    }
+    app->rider_count = kept;
+    app->riders_detached = false;
+}
+
+bool tb_app_detach(tb_app *app, tb_app_attached attached)
+{
+    TB_ASSERT(app != NULL);
+    if (attached.id == 0)
+    {
+        return false;
+    }
+    for (size_t index = 0; index < app->rider_count; index++)
+    {
+        if (app->riders[index].id == attached.id)
+        {
+            /* Its place is kept while the runner is calling the others. */
+            app->riders[index] = (tb_app_rider){0};
+            app->riders_detached = true;
+            if (app->riding == 0)
+            {
+                tb_app_compact_riders(app);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Begin a call of what is attached: how many there are now. One attached
+ * during the call is not called in it. */
+static size_t tb_app_begin_ride(tb_app *app)
+{
+    app->riding++;
+    return app->rider_count;
+}
+
+static void tb_app_end_ride(tb_app *app)
+{
+    app->riding--;
+    if (app->riding == 0 && app->riders_detached)
+    {
+        tb_app_compact_riders(app);
+    }
+}
+
+void tb_app_ride_frame(tb_app *app, const tb_game_time *time)
+{
+    const size_t count = tb_app_begin_ride(app);
+
+    for (size_t index = 0; index < count; index++)
+    {
+        /* A copy: one that attaches another may move them all. */
+        const tb_app_attachment attachment = app->riders[index].attachment;
+        if (attachment.frame != NULL)
+        {
+            attachment.frame(app, time, attachment.user);
+        }
+    }
+    tb_app_end_ride(app);
+}
+
+bool tb_app_ride_event(tb_app *app, const tb_window_event *event)
+{
+    const size_t count = tb_app_begin_ride(app);
+    bool taken = false;
+
+    for (size_t index = 0; index < count && !taken; index++)
+    {
+        const tb_app_attachment attachment = app->riders[index].attachment;
+        if (attachment.event != NULL)
+        {
+            taken = attachment.event(app, event, attachment.user);
+        }
+    }
+    tb_app_end_ride(app);
+    return taken;
+}
+
+void tb_app_ride_draw(tb_app *app)
+{
+    const size_t count = tb_app_begin_ride(app);
+
+    for (size_t index = 0; index < count; index++)
+    {
+        const tb_app_attachment attachment = app->riders[index].attachment;
+        if (attachment.draw_over_gui != NULL)
+        {
+            attachment.draw_over_gui(app, attachment.user);
+        }
+    }
+    tb_app_end_ride(app);
+}
+
+/* Tell what is attached that the application stops, the last attached
+ * first, and let go of them all: each is told once. */
+static void tb_app_ride_stop(tb_app *app)
+{
+    const size_t count = tb_app_begin_ride(app);
+
+    for (size_t index = count; index > 0; index--)
+    {
+        const tb_app_attachment attachment = app->riders[index - 1].attachment;
+        app->riders[index - 1] = (tb_app_rider){0};
+        if (attachment.stop != NULL)
+        {
+            attachment.stop(app, attachment.user);
+        }
+    }
+    app->riders_detached = true;
+    tb_app_end_ride(app);
+}
+
+/* ---------------------------------------------------------------------------
  * The runner: open, step, close.
  * ------------------------------------------------------------------------- */
 
@@ -553,6 +702,8 @@ static void tb_app_release(tb_app *app)
     }
     tb_app_finish_work(app);
     tb_app_release_shutdown(app);
+    tb_allocator_free(&allocator, app->riders, app->rider_capacity * sizeof(*app->riders),
+                      _Alignof(tb_app_rider));
     TB_ALLOCATOR_DELETE(&allocator, tb_app, app);
 }
 
@@ -597,6 +748,8 @@ failed:
     {
         *report = made->report;
     }
+    /* What a start that refused had attached is told all the same. */
+    tb_app_ride_stop(made);
     tb_app_release(made);
     return result;
 }
@@ -633,6 +786,7 @@ int tb_app_close(tb_app *app, tb_app_report *report)
     {
         return EXIT_SUCCESS;
     }
+    tb_app_ride_stop(app);
     tb_app_stop(app);
     status = app->status;
     if (report != NULL && app->failed)
@@ -760,6 +914,12 @@ struct tb_audio *tb_app_audio(tb_app *app)
 {
     TB_ASSERT(app != NULL);
     return app->audio;
+}
+
+struct tb_save_games *tb_app_saves(tb_app *app)
+{
+    TB_ASSERT(app != NULL);
+    return app->saves;
 }
 
 const tb_allocator *tb_app_allocator(const tb_app *app)

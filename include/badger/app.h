@@ -71,6 +71,11 @@
  * - **The command line's settings**: `no_arguments`.
  * - **Failures written to standard error**: the `report` callback.
  *
+ * **A module rides an application** without the application calling it:
+ * tb_app_attach() gives the runner a module's own `frame`, `event`,
+ * `draw_over_gui` and `stop`, which it calls in a documented order beside
+ * the application's, as a game's menus, a console or an overlay needs.
+ *
  * **Profiles.** A profile is a named set of defaults for one kind of
  * program:
  *
@@ -136,6 +141,8 @@
 struct tb_audio;
 struct tb_audio_options;
 struct tb_jobs;
+struct tb_save_games;
+struct tb_save_games_options;
 struct tb_vfs;
 
 /* ---------------------------------------------------------------------------
@@ -364,7 +371,10 @@ typedef enum tb_app_result
     TB_APP_SWITCH_REFUSED,
     /** The requests to stop could not be heard (badger/shutdown.h). The
      * run goes on, and the system ends it as it would any program. */
-    TB_APP_NO_SHUTDOWN
+    TB_APP_NO_SHUTDOWN,
+    /** The saved games the description asks for could not be opened: their
+     * format is not registered, or their directory cannot be made. */
+    TB_APP_NO_SAVES
 } tb_app_result;
 
 /** @brief Name a result, for a log or a message: "no window".
@@ -557,6 +567,16 @@ typedef struct tb_app_desc
      * offline whatever these say. Borrowed for tb_app_open(). */
     const struct tb_audio_options *audio;
     bool no_audio; /**< A window: open no sound; tb_app_audio() is NULL. */
+    /** A window: open the game's saved games (tb_save_games_open(),
+     * badger/save.h) with these options, and hand them out by
+     * tb_app_saves(); NULL, the default, for none: a game's format must be
+     * registered before its saves can be opened, which only the game can
+     * do. Where the options name no directory and no application, the saves
+     * are the application's own, under its name; where they name no
+     * scheduler, saves begun in the background run on the runner's.
+     * Borrowed for tb_app_open(), but for what tb_save_games_open() says it
+     * keeps: the registry, and a storage's context. */
+    const struct tb_save_games_options *saves;
     /** A window: leave the GUI its own clipboard, in place of the
      * system's (tb_gui_use_system_clipboard()). */
     bool no_clipboard;
@@ -603,7 +623,8 @@ typedef struct tb_app_desc
  *   system and a window in the profile's mode; the VFS; a renderer; the
  *   font catalog; a GUI in the profile's look and appearance, with the
  *   system's clipboard; a job scheduler; the sound, which follows the
- *   settings' volumes; and a game loop, with its input and its gamepads.
+ *   settings' volumes; the saved games, when the description asks for
+ *   them; and a game loop, with its input and its gamepads.
  * - **A terminal.** The terminal, raw, and a screen of its size.
  * - **None.** Nothing.
  *
@@ -628,8 +649,9 @@ typedef struct tb_app_desc
  * @return #TB_APP_OK; #TB_APP_INVALID for a profile without the driver of
  * its front, and for an argument that gives a setting a value it refuses;
  * #TB_APP_NOT_IMPLEMENTED for a stub; #TB_APP_NO_WINDOW,
- * #TB_APP_NO_RENDERER, #TB_APP_NO_TERMINAL or #TB_APP_NO_SOUND for what
- * could not be opened; #TB_APP_START_REFUSED when `start` returned false.
+ * #TB_APP_NO_RENDERER, #TB_APP_NO_TERMINAL, #TB_APP_NO_SOUND or
+ * #TB_APP_NO_SAVES for what could not be opened; #TB_APP_START_REFUSED when
+ * `start` returned false.
  * Every failure is also given to the `report` callback, or written to
  * standard error without one.
  * @par Threading Stage-owned: for a window, the thread that calls it is
@@ -668,10 +690,11 @@ TB_API tb_app_result tb_app_open(const tb_app_desc *desc, tb_app **app, tb_app_r
 TB_API bool tb_app_step(tb_app *app);
 
 /**
- * @brief Close an application: call its `stop`, close the sound, finish
- * the jobs of the runner's own scheduler and run what was posted and not
- * yet run, then close everything else tb_app_open() opened, put a terminal
- * back as it was, and release the application.
+ * @brief Close an application: call the `stop` of what is attached to it,
+ * the last attached first, then its own `stop`; close the sound and the
+ * saved games; finish the jobs of the runner's own scheduler and run what
+ * was posted and not yet run; then close everything else tb_app_open()
+ * opened, put a terminal back as it was, and release the application.
  * @param app The application, or NULL to do nothing and return 0. Not
  * valid afterwards, nor is anything it handed out.
  * @param[out] report Optional; the failure that ended the run
@@ -787,6 +810,16 @@ TB_API struct tb_audio *tb_app_audio(tb_app *app);
  */
 TB_API struct tb_jobs *tb_app_jobs(tb_app *app);
 
+/**
+ * @brief The application's saved games (badger/save.h), opened when the
+ * description asked for them (#tb_app_desc::saves).
+ * @return The saves; NULL without a window, and when the description
+ * asked for none. The runner's, valid until tb_app_close(), which finishes
+ * the writes under way and closes them; not closed by the caller.
+ * @par Threading Stage-owned.
+ */
+TB_API struct tb_save_games *tb_app_saves(tb_app *app);
+
 /** @brief The allocator the runner allocates with: the description's, or
  * the heap. Valid until tb_app_close(). @par Threading Stage-owned. */
 TB_API const tb_allocator *tb_app_allocator(const tb_app *app);
@@ -835,6 +868,89 @@ TB_API void tb_app_post(tb_app *app, tb_app_post_function *function, void *user)
 TB_API void tb_app_wake(tb_app *app);
 
 /* ---------------------------------------------------------------------------
+ * Attachments: a module that rides an application.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @brief What a module that rides an application is called with: a game's
+ * menus, a console, an overlay. Each function is optional, and each is
+ * given `user`. Zero-initialize, then set what the module has.
+ *
+ * **The order.** Attachments are called in the order they were attached,
+ * and before the application's own callback of the same kind:
+ *
+ * - `frame`: once a frame, after the settings that changed were applied
+ *   and before the application's `frame`, so before the GUI's update and
+ *   the drawing.
+ * - `event`: for each window event, before the GUI is fed it and before
+ *   the application's `event`. The first that returns true takes the
+ *   event: no later attachment, nor the GUI, nor the application, nor the
+ *   loop acts on it. The loop's input has seen it already.
+ * - `draw_over_gui`: in tb_app_draw_gui(), after the GUI is drawn, and
+ *   where there is no GUI: what a later attachment draws is over what an
+ *   earlier one drew. A `render` callback that leaves the GUI's step out
+ *   leaves these out with it.
+ * - `stop`: when the application is closed, or its `start` refused, before
+ *   the application's own `stop`, the last attached first, while
+ *   everything the runner opened is still open. Called once; an
+ *   attachment detached before then is not told.
+ *
+ * `frame`, `event` and `draw_over_gui` are a window's; `stop` is called on
+ * every front.
+ */
+typedef struct tb_app_attachment
+{
+    /** A window: once a frame, before the application's `frame`. */
+    void (*frame)(tb_app *app, const tb_game_time *time, void *user);
+    /** A window: an event, before the GUI and the application. True takes
+     * it from them, and from the loop. */
+    bool (*event)(tb_app *app, const tb_window_event *event, void *user);
+    /** A window: draw over the GUI, in a frame begun. */
+    void (*draw_over_gui)(tb_app *app, void *user);
+    /** Every front: the application is stopping. */
+    void (*stop)(tb_app *app, void *user);
+    void *user; /**< Given to each. */
+} tb_app_attachment;
+
+/** @brief An attachment of an application, for tb_app_detach(). Its `id`
+ * is never 0 for one that was made: a zeroed one names none. */
+typedef struct tb_app_attached
+{
+    uint64_t id; /**< Which attachment; private. */
+} tb_app_attached;
+
+/**
+ * @brief Attach a module to an application: from now on its functions are
+ * called beside the application's own, in the order #tb_app_attachment
+ * says, without the application calling the module itself. The
+ * productivity layer of composing a program from modules; its counterpart
+ * is the application's own callbacks (#tb_app_callbacks), from which a
+ * program calls a module by hand.
+ *
+ * An attachment made while the runner is calling its attachments is not
+ * called in that call: it is first called in the next.
+ * @param app Required; open.
+ * @param attachment Required; copied. What `user` points to is borrowed
+ * until the attachment's `stop` returns, or it is detached.
+ * @return Its handle, for tb_app_detach(); never a zeroed one.
+ * @par Errors Running out of memory ends the process.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_app_attached tb_app_attach(tb_app *app, const tb_app_attachment *attachment);
+
+/**
+ * @brief Detach a module: none of its functions is called again, its
+ * `stop` included. It may be called from one of the attachment's own
+ * functions, and from another's.
+ * @param app Required; open. @param attached A handle of tb_app_attach().
+ * @return false, with nothing changed, for a handle that names no
+ * attachment of the application: a zeroed one, or one detached or stopped
+ * already.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_app_detach(tb_app *app, tb_app_attached attached);
+
+/* ---------------------------------------------------------------------------
  * The frame, a step at a time: what the `render` callback is made of.
  * ------------------------------------------------------------------------- */
 
@@ -870,8 +986,10 @@ TB_API bool tb_app_begin_frame(tb_app *app);
 TB_API void tb_app_draw_scene(tb_app *app, const tb_game_time *time);
 
 /**
- * @brief Draw the GUI over what the frame holds (tb_gui_draw()), and give
- * the window the cursor the GUI asks for. Without a GUI, nothing.
+ * @brief Draw the GUI over what the frame holds (tb_gui_draw()), give
+ * the window the cursor the GUI asks for, and then call the
+ * `draw_over_gui` of what is attached to the application
+ * (tb_app_attach()). Without a GUI, only the last.
  * @param app Required; with a window, in a frame begun.
  * @par Threading Stage-owned: from the `render` callback.
  */

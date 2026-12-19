@@ -1024,6 +1024,18 @@ void tb_game_loop_set_paused(tb_game_loop *loop, bool paused)
     loop->paused_by_game = paused;
 }
 
+bool tb_game_loop_pause_requested(const tb_game_loop *loop)
+{
+    TB_ASSERT(loop != NULL);
+    return loop->paused_by_game;
+}
+
+bool tb_game_loop_focused(const tb_game_loop *loop)
+{
+    TB_ASSERT(loop != NULL);
+    return loop->time.focused;
+}
+
 static uint64_t tb_game_loop_seconds(double seconds)
 {
     return (uint64_t)(seconds * TB_NANOSECONDS_PER_SECOND + 0.5);

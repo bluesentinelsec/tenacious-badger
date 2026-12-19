@@ -17,6 +17,7 @@
 #include "badger/material.h"
 #include "badger/path.h"
 #include "badger/rhi.h"
+#include "badger/save.h"
 #include "badger/shader_cache.h"
 #include "badger/str.h"
 #include "badger/ui.h"
@@ -593,12 +594,12 @@ void tb_app_draw_gui(tb_app *app)
 {
     TB_ASSERT(app != NULL);
     TB_ASSERT_MSG(app->in_frame, "a GUI is drawn in a frame begun");
-    if (app->gui == NULL)
+    if (app->gui != NULL)
     {
-        return;
+        tb_gui_draw(app->gui, app->renderer);
+        tb_window_set_cursor(app->window, tb_gui_cursor(app->gui));
     }
-    tb_gui_draw(app->gui, app->renderer);
-    tb_window_set_cursor(app->window, tb_gui_cursor(app->gui));
+    tb_app_ride_draw(app);
 }
 
 void tb_app_end_frame(tb_app *app)
@@ -665,6 +666,7 @@ static void tb_app_on_frame(void *context, const tb_game_time *time)
      * from no step: what was posted is run here too. */
     tb_app_run_posted(app);
     tb_app_apply_settings(app);
+    tb_app_ride_frame(app, time);
     if (callbacks->frame != NULL)
     {
         callbacks->frame(app, time, callbacks->user);
@@ -695,14 +697,20 @@ static bool tb_app_on_event(void *context, const tb_window_event *event)
     tb_app *const app = context;
     const tb_app_callbacks *const callbacks = &app->desc->callbacks;
 
-    if (app->gui != NULL)
-    {
-        tb_gui_feed_event(app->gui, event);
-    }
     if (app->audio != NULL &&
         (event->type == TB_WINDOW_EVENT_FOCUS_GAINED || event->type == TB_WINDOW_EVENT_FOCUS_LOST))
     {
         tb_audio_set_focused(app->audio, event->type == TB_WINDOW_EVENT_FOCUS_GAINED);
+    }
+    /* What is attached comes before the GUI and the application, and what
+     * it takes neither sees. */
+    if (tb_app_ride_event(app, event))
+    {
+        return true;
+    }
+    if (app->gui != NULL)
+    {
+        tb_gui_feed_event(app->gui, event);
     }
     if (callbacks->event != NULL && callbacks->event(app, event, callbacks->user))
     {
@@ -839,6 +847,36 @@ static bool tb_app_open_audio(tb_app *app)
     return true;
 }
 
+/* The game's saved games, when the description asks for them: its own,
+ * under its name, where the options name no place, and written in the
+ * background on the runner's scheduler where they name none. */
+static bool tb_app_open_saves(tb_app *app)
+{
+    tb_save_games_options options = {0};
+    tb_save_result result = TB_SAVE_OK;
+
+    if (app->desc->saves == NULL)
+    {
+        return true;
+    }
+    options = *app->desc->saves;
+    if (options.store.directory == NULL && options.store.application == NULL)
+    {
+        options.store.application = app->desc->name;
+    }
+    if (options.jobs == NULL)
+    {
+        options.jobs = tb_app_make_jobs(app);
+    }
+    result = tb_save_games_open(&options, &app->saves);
+    if (result != TB_SAVE_OK)
+    {
+        tb_app_fail(app, TB_APP_NO_SAVES, "no saved games", tb_save_result_name(result));
+        return false;
+    }
+    return true;
+}
+
 /* Stop the loop, when the application quits or the run fails. */
 static void tb_app_quit_window(tb_app *app)
 {
@@ -900,7 +938,7 @@ static bool tb_app_open_front(tb_app *app)
     /* A window's scheduler is started with it: its sound's music is fed
      * from a worker. */
     (void)tb_app_make_jobs(app);
-    if (!tb_app_open_audio(app))
+    if (!tb_app_open_audio(app) || !tb_app_open_saves(app))
     {
         return false;
     }
@@ -929,6 +967,9 @@ static void tb_app_close_front(tb_app *app)
      * what its jobs posted is run while the window and the GUI still are. */
     tb_audio_close(app->audio);
     app->audio = NULL;
+    /* The saves finish the writes under way, on the scheduler too. */
+    tb_save_games_close(app->saves);
+    app->saves = NULL;
     tb_app_finish_work(app);
     /* The GUI lets go of the loop's input before the loop goes. */
     if (app->gui != NULL)

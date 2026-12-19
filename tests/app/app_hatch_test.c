@@ -1617,7 +1617,8 @@ TB_TEST(app_report, every_result_has_a_name)
                  {TB_APP_DEVICE_LOST, "graphics device lost"},
                  {TB_APP_TERMINAL_FAILED, "terminal failed"},
                  {TB_APP_SWITCH_REFUSED, "renderer switch refused"},
-                 {TB_APP_NO_SHUTDOWN, "no shutdown requests"}};
+                 {TB_APP_NO_SHUTDOWN, "no shutdown requests"},
+                 {TB_APP_NO_SAVES, "no saved games"}};
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
     {

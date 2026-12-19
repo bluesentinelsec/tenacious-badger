@@ -202,7 +202,7 @@ return tb_app_close(app, NULL);
 | --- | --- |
 | `tb_app_open()` | Opens what the profile's front needs and what a finished program of its kind has, then calls `start` |
 | `tb_app_step()` | One frame of a window; one event or tick of a terminal; one tick of a program with no front. False when the application is done |
-| `tb_app_close()` | Calls `stop`, closes everything, and returns the exit status |
+| `tb_app_close()` | Calls the `stop` of what is attached, then the application's, closes everything, and returns the exit status |
 
 A program that owns its loop calls the three itself, and keeps everything
 else the runner does (`app_hatch.the_loop_is_the_callers_and_the_rest_is_kept`).
@@ -225,7 +225,7 @@ result, and `tb_app_last_report()` gives the last one.
 | --- | --- | --- |
 | `TB_APP_INVALID` | The profile names no driver, or one of another front; an argument gives a setting a value it refuses | is not opened |
 | `TB_APP_NOT_IMPLEMENTED` | The profile is a stub | is not opened; status 3 |
-| `TB_APP_NO_WINDOW`, `TB_APP_NO_RENDERER`, `TB_APP_NO_TERMINAL`, `TB_APP_NO_SOUND` | What the front needs could not be opened | is not opened |
+| `TB_APP_NO_WINDOW`, `TB_APP_NO_RENDERER`, `TB_APP_NO_TERMINAL`, `TB_APP_NO_SOUND`, `TB_APP_NO_SAVES` | What the front needs, or the description asks for, could not be opened | is not opened |
 | `TB_APP_START_REFUSED` | `start` returned false | is not opened |
 | `TB_APP_DEVICE_LOST`, `TB_APP_TERMINAL_FAILED` | While running | ends |
 | `TB_APP_SWITCH_REFUSED` | The renderer could not be switched to the backend `graphics.renderer` names | goes on, on the backend it had |
@@ -263,7 +263,9 @@ In order, `tb_app_open()` makes:
 8. **The sound** ([audio](audio.md)): the default device, at the
    settings' volumes, its music fed by the scheduler, its files read
    through the VFS.
-9. **A game loop**, with its input and its gamepads. The GUI is walked by
+9. **The saved games** ([saved games](saves.md)), when the description
+   asks for them (`tb_app_desc::saves`).
+10. **A game loop**, with its input and its gamepads. The GUI is walked by
    a gamepad through the first player's `ui` actions
    ([navigation](gui.md#navigation-by-actions)).
 
@@ -273,13 +275,14 @@ Then `start` is called, where an application builds its GUI. Each frame:
 | --- | --- |
 | Posted | The functions other threads posted (`tb_app_post()`) |
 | Settings | The renderer's backend, when `graphics.renderer` came to name another; the display policy, read from the settings and turned to the frame's orientation where permitted; vertical sync; the quality; the GUI's scale (`interface.scale`), look and appearance |
+| Attachments | The `frame` of each module attached, in the order attached |
 | `frame` | The application's own work of the frame |
 | The GUI | Its viewport is the renderer's, and it is updated: its callbacks run here |
 | The sound | Held while the loop is paused; updated |
 | The frame's drawing | `tb_app_draw_frame()`, or the application's `render`, which is made of the four steps below |
 | Begin | `tb_app_begin_frame()`: from the application's camera, over its clear color or the look's window color |
 | `draw` | `tb_app_draw_scene()`: meshes and the canvas |
-| The GUI | `tb_app_draw_gui()`: drawn over them; the window's cursor is the GUI's |
+| The GUI | `tb_app_draw_gui()`: drawn over them; the window's cursor is the GUI's; then the `draw_over_gui` of each module attached |
 | End | `tb_app_end_frame()` |
 
 `tick` is called at the simulation's fixed rate. A window event is fed to
@@ -355,6 +358,7 @@ application's. Each is turned off, or replaced, by a field of
 | A tick: the simulation's fixed step for a window, a timer for the others | all | no `tick` callback | `tb_game_time` |
 | The renderer follows `graphics.renderer` while the application runs | window | `no_renderer_switch` | `tb_app_renderer()` |
 | The command line's settings | window | `no_arguments` | `tb_app_settings()` |
+| Saved games, for a game that asks: off by default, since only the game can register its format | window | `saves`, the options they are opened with | `tb_app_saves()` |
 
 **Sound on the null renderer is offline.** With `renderer = "null"`, as a
 test runs an application, the sound is opened offline whatever the
@@ -487,6 +491,8 @@ every front.
 | `tb_app_fonts()` | The font catalog | window |
 | `tb_app_vfs()` | Where resources are read from: the application's, or the runner's | window; all, with one of the application's |
 | `tb_app_audio()` | The sound | window |
+| `tb_app_saves()` | The saved games, when the description asked for them | window |
+| `tb_app_attach()`, `tb_app_detach()` | A module riding the application, and its handle | all |
 | `tb_app_jobs()` | The job scheduler | all |
 | `tb_app_allocator()` | The allocator the runner allocates with | all |
 | `tb_app_terminal()`, `tb_app_screen()` | The terminal and its screen | terminal |
@@ -496,17 +502,53 @@ every front.
 | `tb_app_set_look()`, `tb_app_toggle_appearance()` | The look and the appearance, kept in the settings as a player's choice | window |
 | `tb_app_quit()` | Stop after the step, with a status | all |
 
+## A module that rides the application
+
+A module that sits on the runner, as a game's menus, a console or an
+overlay does, attaches itself, and is then called beside the application
+without the application calling it:
+
+```c
+static void menus_frame(tb_app *app, const tb_game_time *time, void *user) { ... }
+static bool menus_event(tb_app *app, const tb_window_event *event, void *user) { ... }
+static void menus_draw(tb_app *app, void *user) { ... }
+static void menus_stop(tb_app *app, void *user) { ... }
+
+tb_app_attached menus = tb_app_attach(app, &(tb_app_attachment){.frame = menus_frame,
+                                                                 .event = menus_event,
+                                                                 .draw_over_gui = menus_draw,
+                                                                 .stop = menus_stop,
+                                                                 .user = state});
+```
+
+| Function | Called | Order |
+| --- | --- | --- |
+| `frame` | Once a frame, after the settings that changed were applied, before the GUI's update and the drawing | The order attached, then the application's `frame` |
+| `event` | For each window event, before the GUI is fed it. True takes it: no later attachment, nor the GUI, nor the application, nor the loop acts on it. The loop's input has seen it already | The order attached, then the GUI, then the application's `event` |
+| `draw_over_gui` | In `tb_app_draw_gui()`, after the GUI is drawn: a fade, an overlay. A `render` callback that leaves the GUI's step out leaves these out too | The order attached: a later one draws over an earlier |
+| `stop` | When the application is closed, or its `start` refused, while everything the runner opened is still open. Once | The last attached first, then the application's `stop` |
+
+`frame`, `event` and `draw_over_gui` are a window's; `stop` is called on
+every front. `tb_app_detach()` ends an attachment, from any of its own
+functions too, and it is then not told of the stop. An attachment made
+while the runner is calling its attachments is first called in the next
+call (`app_attach.a_module_attached_rides_the_application_in_the_documented_order`,
+`app_attach.an_attachment_is_told_of_the_stop_on_every_front_and_when_start_refuses`).
+
+Attaching is the productivity layer; a program that wants to call a module
+by hand does it from its own callbacks, which is all an attachment is.
+
 ## How a module is told a frame, an event and a pause
 
-A module that sits on the runner, as a menu or a game's own system does,
-is told by the application's callbacks, which the application passes on:
+What a module learns from the callbacks, the application's or an
+attachment's:
 
 | What | Where | With |
 | --- | --- | --- |
 | A frame | `frame`, before the GUI's update and the drawing | `tb_game_time`: `frame_seconds`, `alpha`, `paused` |
 | A tick | `tick` | `tb_game_time`: `tick_seconds`, `tick` |
 | An event | `event`, after the GUI was fed it; true takes it from the loop | `tb_window_event` |
-| A pause | `time->paused` in `frame` and `tick`; `tb_game_loop_paused(tb_app_loop(app))` at any time | The loop pauses for the game (`tb_game_loop_set_paused()`), for a window without the focus, and for a player whose pad went |
+| A pause | `time->paused` in `frame` and `tick`; `tb_game_loop_paused(tb_app_loop(app))` at any time | The loop pauses for the game (`tb_game_loop_set_paused()`), for a window without the focus, and for a player whose pad went. `tb_game_loop_pause_requested()` says whether the game asked, and `tb_game_loop_focused()` whether the window has the focus |
 | A gamepad that came or went | `gamepad` | `tb_game_gamepad_event` |
 | The end | `stop`, before anything is closed | |
 
@@ -528,6 +570,9 @@ phone's profile simulated upright and on its side, and the look set and
 toggled. `tests/app/app_hatch_test.c` replaces each default of the runner
 by itself (`app_hatch`), turns on and off what it does unasked
 (`app_service`), and reads its failures (`app_report`).
+`tests/app/app_attach_test.c` holds the runner to the order in which it
+calls what is attached (`app_attach`), and opens a game's saves in memory
+(`app_saves`).
 
 A window's tests open a real window, which may lose the focus to another
 program while they run: a test that holds a key presses it again each

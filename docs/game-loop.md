@@ -191,6 +191,15 @@ player whose pad went, when `gameplay.pause_when_gamepad_disconnects` says
 to ([when a pad goes](#when-a-pad-goes)). `developer.time_scale`
 slows or speeds simulated time.
 
+`tb_game_loop_paused()` says whether the loop is paused, for any of the
+three reasons. `tb_game_loop_pause_requested()` says whether the game
+itself asked, which is what a pause menu shows itself for: a loop paused
+only because its window lost the focus was not asked, and a menu that
+opened for it would still be open when the focus came back.
+`tb_game_loop_focused()` says whether the window has the focus, at any
+time, as `tb_game_time::focused` says it in a tick or a frame
+(`game_loop.a_pause_the_game_asked_for_is_told_from_one_for_the_focus`).
+
 ## Quitting
 
 The close button, Alt+F4, Command+Q, and Escape ask to quit.

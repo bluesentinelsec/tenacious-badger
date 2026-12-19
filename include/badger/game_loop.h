@@ -31,7 +31,9 @@
  * still, while frames go on: an options menu draws over a frozen world. The
  * game pauses itself with tb_game_loop_set_paused(), and the loop pauses it
  * while the window does not have the focus, when
- * `gameplay.pause_when_unfocused` says to. `developer.time_scale` slows or
+ * `gameplay.pause_when_unfocused` says to. tb_game_loop_paused() says
+ * whether it is paused, and tb_game_loop_pause_requested() and
+ * tb_game_loop_focused() say why. `developer.time_scale` slows or
  * speeds simulated time.
  *
  * **Settings at any time.** Before each frame the loop looks for changed
@@ -317,9 +319,34 @@ TB_API bool tb_game_loop_quitting(const tb_game_loop *loop);
  */
 TB_API void tb_game_loop_set_paused(tb_game_loop *loop, bool paused);
 
-/** @brief Whether the game is paused, by itself or by losing the focus.
+/** @brief Whether the game is paused, for any of the loop's three reasons:
+ * the game asked (tb_game_loop_pause_requested()), the window lost the
+ * focus while `gameplay.pause_when_unfocused` is on
+ * (tb_game_loop_focused()), or a player is awaited
+ * (tb_game_loop_awaiting_player()).
  * @param loop Required non-null. */
 TB_API bool tb_game_loop_paused(const tb_game_loop *loop);
+
+/**
+ * @brief Whether the game itself asked for the pause, with
+ * tb_game_loop_set_paused(): what a pause menu shows itself for. A loop
+ * paused only because its window lost the focus, or because a player is
+ * awaited, has not been asked, and a menu that opened for it would stay
+ * open when the focus came back.
+ * @param loop Required non-null.
+ * @return What tb_game_loop_set_paused() was last given; false before it
+ * was called.
+ */
+TB_API bool tb_game_loop_pause_requested(const tb_game_loop *loop);
+
+/**
+ * @brief Whether the loop's window has the focus, as its events last said:
+ * what #tb_game_time::focused is in a tick or a frame, at any time.
+ * @param loop Required non-null.
+ * @return Whether it has; always true for a loop without a window that was
+ * given no event to say otherwise.
+ */
+TB_API bool tb_game_loop_focused(const tb_game_loop *loop);
 
 /**
  * @brief Handle an event as if the window system had sent it: for replays,

@@ -46,6 +46,13 @@ extern const tb_app_front_functions tb_app_window_front;
 extern const tb_app_front_functions tb_app_terminal_front;
 extern const tb_app_front_functions tb_app_none_front;
 
+/* A module attached, and the handle it is known by; 0 once detached. */
+typedef struct tb_app_rider
+{
+    tb_app_attachment attachment;
+    uint64_t id;
+} tb_app_rider;
+
 /* A function posted, and what it is given. */
 typedef struct tb_app_posted
 {
@@ -90,6 +97,16 @@ struct tb_app
     uint64_t next_tick;   /* when the next is due */
     uint64_t last_tick;   /* when the last ran, or the run began */
 
+    /* What is attached: in the order attached. One detached while the
+     * runner is calling them keeps its place, with an id of 0, until the
+     * call is over. */
+    tb_app_rider *riders;
+    size_t rider_count;
+    size_t rider_capacity;
+    uint64_t rider_serial; /* the last id given */
+    size_t riding;         /* calls of the attachments under way */
+    bool riders_detached;  /* some have an id of 0 */
+
     /* Resources. */
     struct tb_vfs *vfs;
     bool owns_vfs;
@@ -112,7 +129,8 @@ struct tb_app
     tb_input *input;             /* the loop's, or the description's; NULL without one */
     tb_gamepad_system *gamepads; /* likewise */
     struct tb_audio *audio;
-    bool audio_paused; /* as the sound was last told */
+    struct tb_save_games *saves; /* NULL unless the description asked for them */
+    bool audio_paused;           /* as the sound was last told */
     tb_camera camera;
     tb_vec4 clear;
     bool clear_chosen; /* the application set it: it no longer follows the look */
@@ -172,6 +190,16 @@ bool tb_app_run_tick(tb_app *app);
  * clock is the platform's. A wake that came before the wait ends it at
  * once, and is used up. */
 void tb_app_wait_until(tb_app *app, uint64_t deadline);
+
+/* Call the `frame` of what is attached, in the order attached. */
+void tb_app_ride_frame(tb_app *app, const tb_game_time *time);
+
+/* Give an event to what is attached, in the order attached, until one
+ * takes it; whether one did. */
+bool tb_app_ride_event(tb_app *app, const tb_window_event *event);
+
+/* Call the `draw_over_gui` of what is attached, in the order attached. */
+void tb_app_ride_draw(tb_app *app);
 
 /* Whether tb_app_wake() was called since the last wait or the last call of
  * this; it is then used up. For a front that waits on something of its own. */
