@@ -33,8 +33,12 @@ badger_example_test(hello says_the_version
   program finds from where it is itself (`TB_FS_EXECUTABLE`), as a shipped
   program does. `SHADERS` says the example draws: each program is given the
   engine's shader libraries, in `Shaders/` beside it
-  ([consuming](consuming.md#a-program-that-draws-the-shader-libraries)). An
-  example of several programs calls it once for each.
+  ([consuming](consuming.md#a-program-that-draws-the-shader-libraries)).
+  `WITHOUT` names subsystems of the library that the program linked
+  statically must hold none of, since it calls none: `ruby`, `windowing`,
+  `rhi`, `renderer`, `gui`
+  ([what a static program holds](consuming.md#what-a-static-program-holds)).
+  An example of several programs calls `badger_example()` once for each.
 - `badger_example_test(<name> <test> [ARGS <argument>...] [PROPERTIES
   <property> <value>...])` runs both programs as tests:
   `examples.<name>.<test>` and `examples.<name>.<test>.shared`. A program
@@ -47,6 +51,11 @@ window takes a number of frames to run and the null renderer, as
 is no window system at all, as on a machine with no display, such a program
 leaves with 77, which its test takes for skipped (`SKIP_RETURN_CODE 77`);
 what it does is tested apart from its window, by a program that needs none.
+
+In this tree, a program that says `WITHOUT` has one more test,
+`examples.<name>.holds_only_what_it_calls`: its static program is read for
+what it holds of the library, and fails when it holds a subsystem it named.
+The test's output says the program's size.
 
 ## Two builds
 
@@ -94,5 +103,6 @@ cmake --build build/hello
 
 | Example | What it shows |
 | --- | --- |
-| `window` | A graphical program from primitives alone: its own window, renderer, GUI and loop, with no application runner; a button, a label, and the engine's shader libraries beside it. `window_counter_test` tests what it does with no window |
 | `hello` | The smallest consumer: a program that says the version of the library it loaded and the one it was built with, and stops if the two do not go together |
+| `window` | A graphical program from primitives alone: its own window, renderer, GUI and loop, with no application runner; a button, a label, and the engine's shader libraries beside it. `window_counter_test` tests what it does with no window |
+| `isolation` | Seven programs, one for each primitive that stands alone: a window with no Ruby VM (`isolation_window`), a file read with no runner (`isolation_file`), a thread with no renderer (`isolation_thread`), an image decoded with no GPU device (`isolation_image`), a GPU buffer on the null backend with no scene (`isolation_gpu_buffer`), the data model with no project (`isolation_data`), and a simulation with no window (`isolation_simulation`); and a console program on the application runner (`isolation_console_app`). Each includes only the headers of what it uses, and says what its static program must not hold |

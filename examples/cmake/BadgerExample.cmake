@@ -66,8 +66,43 @@ function(_badger_example_find_shared target)
     endforeach()
 endfunction()
 
+# Check what a program linked with the static library holds: a test,
+# examples.<target>.holds_only_what_it_calls, fails when the program holds
+# code of a subsystem named, and says the size of the program. Only the
+# library's own tree has the library's objects to tell whose a symbol is, so
+# only there is the test made (tools/check_static_contents.py).
+function(_badger_example_check_contents target)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(arguments --program "$<TARGET_FILE:${target}>")
+    if(MSVC)
+        # The linker's map says which symbols a program holds; the library
+        # says which of its objects defines each.
+        set(map "${CMAKE_CURRENT_BINARY_DIR}/${target}.map")
+        target_link_options(${target} PRIVATE "/MAP:${map}")
+        cmake_path(GET CMAKE_LINKER PARENT_PATH tools)
+        list(APPEND arguments --map "${map}"
+            --library "$<TARGET_FILE:TenaciousBadger::badger_static>"
+            --dumpbin "${tools}/dumpbin.exe")
+    else()
+        # An archive forgets its objects' directories, which say what each
+        # is of: the objects are read where the build left them.
+        list(APPEND arguments
+            --objects "${TenaciousBadger_BINARY_DIR}/src/CMakeFiles/badger_static.dir"
+            --objects "${TenaciousBadger_BINARY_DIR}/src/mruby/CMakeFiles/tb_mruby.dir"
+            --objects "${TenaciousBadger_BINARY_DIR}/src/font/CMakeFiles/badger_font_data.dir"
+            --archive "$<TARGET_FILE:TenaciousBadger::badger_static>"
+            --nm "${CMAKE_NM}" --ar "${CMAKE_AR}")
+    endif()
+    foreach(subsystem IN LISTS ARGN)
+        list(APPEND arguments --without ${subsystem})
+    endforeach()
+    add_test(NAME examples.${target}.holds_only_what_it_calls
+        COMMAND Python3::Interpreter
+            "${TenaciousBadger_SOURCE_DIR}/tools/check_static_contents.py" ${arguments})
+endfunction()
+
 # badger_example(<name> SOURCES <file>... [INCLUDES <directory>...] [DATA <directory>]
-#     [SHADERS])
+#     [SHADERS] [WITHOUT <subsystem>...])
 #
 # Makes the example's programs: <name>, linked with the static library, and
 # <name>_shared, linked with the shared one, from the same sources. DATA
@@ -75,8 +110,12 @@ endfunction()
 # program finds it from its own location. SHADERS says the example draws:
 # each program is given the engine's shader libraries, in Shaders/ beside
 # it, where the library was built with them (badger_target_shaders()).
+# WITHOUT names subsystems of the library that the program linked statically
+# must hold none of, since it calls none: ruby, windowing, rhi, renderer,
+# gui and the others tools/check_static_contents.py lists. It is checked in
+# the library's tree, by the test examples.<name>.holds_only_what_it_calls.
 function(badger_example name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "SHADERS" "DATA" "SOURCES;INCLUDES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "SHADERS" "DATA" "SOURCES;INCLUDES;WITHOUT")
     if(NOT arg_SOURCES)
         message(FATAL_ERROR "badger_example(${name}) names no SOURCES")
     endif()
@@ -112,6 +151,9 @@ function(badger_example name)
             tb_sign_windows_target(${target})
             tb_prefer_discrete_gpu(${target})
             tb_configure_compiler(${target})
+            if(arg_WITHOUT AND variant STREQUAL "static")
+                _badger_example_check_contents(${target} ${arg_WITHOUT})
+            endif()
         endif()
         if(arg_SHADERS)
             # A library built without shader libraries has none to give: the

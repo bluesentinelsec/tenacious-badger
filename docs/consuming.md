@@ -109,6 +109,56 @@ docs/consuming.md), and there is no shader compiler: ...
 The null backend (`--renderer null`, for tests) draws nothing and needs no
 shaders.
 
+## What a static program holds
+
+`badger_static` is an archive with one object for each source file of the
+library, and a linker takes an object only when something refers to a symbol
+it defines. A program linked with it therefore carries what it calls, and
+not the rest: a program that prints holds no window system, no GPU backend,
+no GUI and no Ruby.
+
+That is checked, not assumed. `tools/check_static_contents.py` reads a
+static program for the symbols it holds, and the library's objects for
+which object defines each and which subsystem the object is of, by its
+source's directory. It fails when the program holds a subsystem it was told
+it must not, and says which object refers to what:
+
+```
+python tools/check_static_contents.py --program build/debug/bin/hello \
+    --objects build/debug/src/CMakeFiles/badger_static.dir --without ruby --without windowing
+```
+
+The examples run it in this tree, as the tests
+`examples.<name>.holds_only_what_it_calls`, whose output says each
+program's size and how many of the library's objects it holds. These sizes
+are of a Debug build on Windows, where the C library is linked in too:
+
+| Program | What it uses | Holds none of | Size |
+| --- | --- | --- | --- |
+| `hello` | Formatted output, the library's version | Ruby, windowing, RHI, renderer, GUI | 1.3 MiB |
+| `isolation_thread` | Threads, a mutex | Ruby, windowing, RHI, renderer, GUI | 1.4 MiB |
+| `isolation_file` | The file system, paths | Ruby, windowing, RHI, renderer, GUI | 1.4 MiB |
+| `isolation_window` | The window system | Ruby, RHI, renderer, GUI | 1.5 MiB |
+| `isolation_image` | The bitmap decoders | Ruby, windowing, RHI, renderer, GUI | 1.8 MiB |
+| `isolation_data` | The data model | Ruby, windowing, RHI, renderer, GUI | 1.9 MiB |
+| `isolation_gpu_buffer` | The RHI, on the null backend | Ruby, renderer, GUI | 2.4 MiB |
+| `isolation_simulation` | The game loop, with no window | Ruby, RHI, renderer, GUI | 2.5 MiB |
+| `isolation_console_app` | The application runner, `console` profile | Ruby | 8.7 MiB |
+
+Three of them hold more than they call, and each has an issue:
+
+- **A console program on `tb_app_run()` holds every front**, a window's
+  among them, with its renderer and its GUI. The runner's one entry runs
+  whichever front a profile names while the program runs, and a description
+  with no profile means a window, so no arrangement of the library's
+  sources can leave the window out: the API has to change (#676). Until
+  then, a console program that must be small is written without the runner,
+  as `hello` and `tests/consumers/foundation` are.
+- **A simulation with no window holds the window system**: the game loop is
+  one source for its timing and for the window it may be given (#675).
+- **A device on the null backend holds the platform's other backends** and
+  the window their swap chains name (#677).
+
 ## Which library a program runs with
 
 A program is compiled with one set of headers and runs with a library. With
