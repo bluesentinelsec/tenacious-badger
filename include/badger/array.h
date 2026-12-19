@@ -306,7 +306,7 @@ TB_API void *tb_array_push_sized(tb_array *array, size_t element_size);
  * @param array Required non-null.
  * @param type The element type the array was created with.
  * @param index Index of the element; less than the length.
- * @return `type *` into the array, valid until the array next grows.
+ * @return `type *` into the array, valid as tb_array_at() says.
  */
 #define TB_ARRAY_AT(array, type, index) ((type *)tb_array_at_sized((array), (index), sizeof(type)))
 

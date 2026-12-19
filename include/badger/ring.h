@@ -28,8 +28,8 @@
  * the elements must be one block.
  *
  * **Pointers into the ring are short-lived.** A pointer to an element is valid
- * until the next call that adds, removes, or rotates elements, or destroys the
- * ring.
+ * until the next call that adds, removes, or rotates elements, changes the
+ * capacity, or destroys the ring.
  *
  * **Elements are plain bytes**, copied with `memcpy`; the ring never runs code
  * for them.
