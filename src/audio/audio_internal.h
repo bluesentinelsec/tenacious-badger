@@ -8,6 +8,8 @@
 #include "badger/jobs.h"
 #include "badger/platform.h"
 
+#include "../core/blocks.h"
+
 #include <stdarg.h>
 
 /* A decoded sound the cache keeps, by the path it was played by. */
@@ -53,6 +55,9 @@ typedef struct tb_audio_track
 
 struct tb_audio
 {
+    /* Where the facade and what it makes come from: its mixer, its sounds,
+     * its tracks, and what its decoders and its files' streams allocate. */
+    tb_blocks blocks;
     tb_audio_output output;
     tb_audio_format format;
     size_t voice_limit;

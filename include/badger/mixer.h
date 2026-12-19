@@ -28,6 +28,7 @@
 #ifndef TB_MIXER_H
 #define TB_MIXER_H
 
+#include "badger/allocator.h"
 #include "badger/audio_device.h"
 #include "badger/sound.h"
 
@@ -73,9 +74,23 @@ typedef struct tb_mixer_play_desc
 /** @brief Create a mixer for an exact device format.
  * @param format Required, with a valid nonzero device rate and channel count.
  * @param voice_limit Maximum simultaneous voices. Must be positive.
+ * @param allocator Where the mixer's memory comes from; copied; NULL is the
+ * engine's heap. The mixer, its voices' slots, and every clip and stream made
+ * for it (tb_mixer_prepare_clip(), tb_mixer_stream_create()) come from it,
+ * with what a sound's conversion takes while a clip is prepared. A clip and a
+ * stream keep the allocator and go back to it when they are destroyed, which
+ * may be after their mixer is. It is called by tb_mixer_create(),
+ * tb_mixer_prepare_clip(), tb_mixer_stream_create() and the functions that
+ * destroy what those made, on the threads that make those calls, and never by
+ * tb_mixer_render(), which allocates nothing: it must be thread-safe only if
+ * those calls are made from more than one thread, as a facade with a job
+ * scheduler makes them (badger/audio.h). What its context points to outlives
+ * the mixer, its clips and its streams. Each block is asked for at an
+ * alignment of 16 bytes, with 16 bytes before it for its size.
  * @return Owned mixer, or NULL for an invalid format or limit.
  */
-TB_API tb_mixer *tb_mixer_create(const tb_audio_format *format, size_t voice_limit);
+TB_API tb_mixer *tb_mixer_create(const tb_audio_format *format, size_t voice_limit,
+                                 const tb_allocator *allocator);
 /** @brief Release queued and playing voices. @param mixer Owned mixer, or NULL. */
 TB_API void tb_mixer_destroy(tb_mixer *mixer);
 /** @brief Copy and convert a sound once into the mixer's sample rate and channel layout.

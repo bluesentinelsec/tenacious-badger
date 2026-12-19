@@ -7,7 +7,8 @@
 #include <math.h>
 #include <string.h>
 
-tb_mixer *tb_mixer_create(const tb_audio_format *format, size_t voice_limit)
+tb_mixer *tb_mixer_create(const tb_audio_format *format, size_t voice_limit,
+                          const tb_allocator *allocator)
 {
     TB_ASSERT(format != NULL);
     if (format->sample_rate < TB_AUDIO_DEVICE_MIN_RATE ||
@@ -17,10 +18,12 @@ tb_mixer *tb_mixer_create(const tb_audio_format *format, size_t voice_limit)
     {
         return NULL;
     }
-    tb_mixer *const mixer = tb_calloc(1, sizeof(*mixer));
+    const tb_blocks blocks = tb_blocks_make(allocator);
+    tb_mixer *const mixer = tb_blocks_calloc(&blocks, 1, sizeof(*mixer));
+    mixer->blocks = blocks;
     mixer->format = *format;
     mixer->limit = voice_limit;
-    mixer->slots = tb_calloc(voice_limit, sizeof(*mixer->slots));
+    mixer->slots = tb_blocks_calloc(&blocks, voice_limit, sizeof(*mixer->slots));
     for (size_t index = 0; index < TB_MIXER_BUS_COUNT; index++)
     {
         tb_mixer_set_volume(mixer, (tb_mixer_bus)index, 1.0f);
@@ -39,8 +42,10 @@ void tb_mixer_destroy(tb_mixer *mixer)
     {
         tb_mixer_finish(&mixer->slots[slot]);
     }
-    tb_free(mixer->slots);
-    tb_free(mixer);
+    /* The mixer is itself a block of its memory: a copy outlives it. */
+    const tb_blocks blocks = mixer->blocks;
+    tb_blocks_free(&blocks, mixer->slots);
+    tb_blocks_free(&blocks, mixer);
 }
 
 tb_sound_result tb_mixer_prepare_clip(const tb_mixer *mixer, const tb_sound *sound,
@@ -54,7 +59,7 @@ tb_sound_result tb_mixer_prepare_clip(const tb_mixer *mixer, const tb_sound *sou
     {
         return TB_SOUND_INVALID;
     }
-    tb_sound *const copy = tb_sound_duplicate(sound, NULL);
+    tb_sound *const copy = tb_sound_duplicate(sound, &mixer->blocks.allocator);
     tb_sound_result result = tb_sound_convert_format(copy, TB_SOUND_FORMAT_F32);
     if (result != TB_SOUND_OK)
     {
@@ -73,10 +78,11 @@ tb_sound_result tb_mixer_prepare_clip(const tb_mixer *mixer, const tb_sound *sou
     }
     size_t byte_count = 0;
     const void *const samples = tb_sound_samples(copy, &byte_count);
-    tb_mixer_clip *const prepared = tb_calloc(1, sizeof(*prepared));
+    tb_mixer_clip *const prepared = tb_blocks_calloc(&mixer->blocks, 1, sizeof(*prepared));
+    prepared->blocks = mixer->blocks;
     prepared->format = mixer->format;
     prepared->frames = tb_sound_frame_count(copy);
-    prepared->samples = tb_calloc(byte_count / sizeof(float), sizeof(float));
+    prepared->samples = tb_blocks_calloc(&mixer->blocks, byte_count / sizeof(float), sizeof(float));
     memcpy(prepared->samples, samples, byte_count);
     for (size_t index = 0; index < byte_count / sizeof(float); index++)
     {
@@ -106,8 +112,9 @@ bool tb_mixer_clip_destroy(tb_mixer_clip *clip)
     {
         return false;
     }
-    tb_free(clip->samples);
-    tb_free(clip);
+    const tb_blocks blocks = clip->blocks;
+    tb_blocks_free(&blocks, clip->samples);
+    tb_blocks_free(&blocks, clip);
     return true;
 }
 
@@ -331,11 +338,13 @@ tb_mixer_stream *tb_mixer_stream_create(const tb_mixer *mixer, uint32_t sample_r
     {
         return NULL;
     }
-    tb_mixer_stream *const stream = tb_calloc(1, sizeof(*stream));
+    tb_mixer_stream *const stream = tb_blocks_calloc(&mixer->blocks, 1, sizeof(*stream));
+    stream->blocks = mixer->blocks;
     stream->format = (tb_audio_format){sample_rate, mixer->format.channels};
     stream->step = (double)sample_rate / (double)mixer->format.sample_rate;
     stream->capacity = capacity_frames;
-    stream->samples = tb_calloc(capacity_frames * mixer->format.channels, sizeof(float));
+    stream->samples =
+        tb_blocks_calloc(&mixer->blocks, capacity_frames * mixer->format.channels, sizeof(float));
     return stream;
 }
 
@@ -349,8 +358,9 @@ bool tb_mixer_stream_destroy(tb_mixer_stream *stream)
     {
         return false;
     }
-    tb_free(stream->samples);
-    tb_free(stream);
+    const tb_blocks blocks = stream->blocks;
+    tb_blocks_free(&blocks, stream->samples);
+    tb_blocks_free(&blocks, stream);
     return true;
 }
 

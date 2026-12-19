@@ -46,7 +46,7 @@ static bool tb_audio_track_write(tb_audio_track *track, size_t frames)
     }
     /* The sound's own rule for channels, so a stream is laid out as a clip is. */
     if (tb_sound_create_borrowed(&spec, track->chunk, frames * track->info.channels * sizeof(float),
-                                 NULL, &sound) != TB_SOUND_OK)
+                                 &track->audio->blocks.allocator, &sound) != TB_SOUND_OK)
     {
         return false;
     }
@@ -229,9 +229,9 @@ static bool tb_audio_track_release(tb_audio *audio, tb_audio_track *track)
         track->decoder->release(track->state);
     }
     (void)tb_stream_close(&track->source);
-    tb_free(track->chunk);
-    tb_str_free(NULL, track->path);
-    tb_free(track);
+    tb_blocks_free(&audio->blocks, track->chunk);
+    tb_blocks_free(&audio->blocks, track->path);
+    tb_blocks_free(&audio->blocks, track);
     return true;
 }
 
@@ -420,7 +420,8 @@ static tb_audio_result tb_audio_track_open_stream(tb_audio *audio, tb_audio_trac
                              "%s: %u frames a second cannot be streamed; play it decoded",
                              track->path, (unsigned)track->info.sample_rate);
     }
-    track->chunk = tb_calloc(TB_AUDIO_CHUNK_FRAMES * track->info.channels, sizeof(float));
+    track->chunk = tb_blocks_calloc(&audio->blocks, TB_AUDIO_CHUNK_FRAMES * track->info.channels,
+                                    sizeof(float));
     tb_audio_track_feed(track);
     const tb_audio_result failed = (tb_audio_result)tb_platform_atomic_u32_load(&track->failed);
     if (failed != TB_AUDIO_OK)
@@ -448,9 +449,9 @@ tb_audio_result tb_audio_play_music(tb_audio *audio, const char *path,
     }
     const size_t fade = tb_audio_frames_of(audio, chosen.crossfade_seconds);
     const tb_mixer_voice old = audio->music != NULL ? audio->music->voice : (tb_mixer_voice){0};
-    tb_audio_track *const track = tb_calloc(1, sizeof(*track));
+    tb_audio_track *const track = tb_blocks_calloc(&audio->blocks, 1, sizeof(*track));
     track->audio = audio;
-    track->path = tb_str_dup(NULL, path);
+    track->path = tb_blocks_copy_string(&audio->blocks, path);
     track->loop = !chosen.once;
     if (chosen.decoded)
     {

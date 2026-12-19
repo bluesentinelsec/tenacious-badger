@@ -173,6 +173,7 @@ set(TB_TEST_CASE_SOURCES
     ${TB_FONT_DATA_SOURCE}
     jobs/jobs_test.c
     jobs/jobs_service_test.c
+    audio/audio_allocator_test.c
     audio/audio_test.c
     audio/mixer_stream_test.c
     audio/mixer_test.c

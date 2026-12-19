@@ -26,7 +26,7 @@ static tb_mixer_clip *make_clip(tb_mixer *mixer, const float *values, size_t fra
  * feeder has said that no more comes and the ring is empty. */
 TB_TEST(audio_mixer_stream, a_fed_stream_plays_in_order_and_ends_when_told)
 {
-    tb_mixer *const mixer = tb_mixer_create(&mono, 2);
+    tb_mixer *const mixer = tb_mixer_create(&mono, 2, NULL);
     tb_mixer_stream *const stream = tb_mixer_stream_create(mixer, 8000, 4);
     const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
     const float first[] = {0.1f, 0.2f, 0.3f, 0.4f, 0.5f};
@@ -69,7 +69,7 @@ TB_TEST(audio_mixer_stream, a_fed_stream_plays_in_order_and_ends_when_told)
  * starved one. A stream that was told it ended is not starved. */
 TB_TEST(audio_mixer_stream, an_empty_ring_is_an_underrun_that_is_counted)
 {
-    tb_mixer *const mixer = tb_mixer_create(&mono, 1);
+    tb_mixer *const mixer = tb_mixer_create(&mono, 1, NULL);
     tb_mixer_stream *const stream = tb_mixer_stream_create(mixer, 8000, 8);
     const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
     const float frames[] = {0.5f, 0.5f};
@@ -106,7 +106,7 @@ TB_TEST(audio_mixer_stream, an_empty_ring_is_an_underrun_that_is_counted)
 TB_TEST(audio_mixer_stream, a_stream_at_another_rate_is_converted_as_it_plays)
 {
     const tb_audio_format fast = {.sample_rate = 16000, .channels = 1};
-    tb_mixer *const mixer = tb_mixer_create(&fast, 1);
+    tb_mixer *const mixer = tb_mixer_create(&fast, 1, NULL);
     tb_mixer_stream *const stream = tb_mixer_stream_create(mixer, 8000, 8);
     const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
     const float frames[] = {0.0f, 0.5f, 1.0f};
@@ -130,8 +130,8 @@ TB_TEST(audio_mixer_stream, a_stream_at_another_rate_is_converted_as_it_plays)
 TB_TEST(audio_mixer_stream, refuses_a_second_voice_a_loop_and_what_is_not_finite)
 {
     const tb_audio_format stereo = {.sample_rate = 8000, .channels = 2};
-    tb_mixer *const mixer = tb_mixer_create(&mono, 2);
-    tb_mixer *const other = tb_mixer_create(&stereo, 1);
+    tb_mixer *const mixer = tb_mixer_create(&mono, 2, NULL);
+    tb_mixer *const other = tb_mixer_create(&stereo, 1, NULL);
     tb_mixer_stream *const stream = tb_mixer_stream_create(mixer, 8000, 4);
     tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
     const float frames[] = {INFINITY, 0.25f};
@@ -163,7 +163,7 @@ TB_TEST(audio_mixer_stream, refuses_a_second_voice_a_loop_and_what_is_not_finite
  * the stream fades in over the same frames. */
 TB_TEST(audio_mixer_stream, crossfades_from_a_clip_to_a_stream)
 {
-    tb_mixer *const mixer = tb_mixer_create(&mono, 2);
+    tb_mixer *const mixer = tb_mixer_create(&mono, 2, NULL);
     const float ones[] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     tb_mixer_clip *const clip = make_clip(mixer, ones, 8);
     tb_mixer_stream *const stream = tb_mixer_stream_create(mixer, 8000, 8);
@@ -191,7 +191,7 @@ TB_TEST(audio_mixer_stream, crossfades_from_a_clip_to_a_stream)
 /* A paused voice keeps its place: a game holds a sound and lets it go on. */
 TB_TEST(audio_mixer_stream, a_paused_voice_is_silent_and_goes_on_from_where_it_was)
 {
-    tb_mixer *const mixer = tb_mixer_create(&mono, 1);
+    tb_mixer *const mixer = tb_mixer_create(&mono, 1, NULL);
     const float ramp[] = {0.1f, 0.2f, 0.3f, 0.4f};
     tb_mixer_clip *const clip = make_clip(mixer, ramp, 4);
     const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
@@ -219,7 +219,7 @@ TB_TEST(audio_mixer_stream, a_paused_voice_is_silent_and_goes_on_from_where_it_w
 /* A held bus holds every voice of it and no other; the master holds all. */
 TB_TEST(audio_mixer_stream, a_paused_bus_holds_its_voices_and_no_others)
 {
-    tb_mixer *const mixer = tb_mixer_create(&mono, 2);
+    tb_mixer *const mixer = tb_mixer_create(&mono, 2, NULL);
     const float quarter[] = {0.25f, 0.25f, 0.25f, 0.25f, 0.25f, 0.25f};
     const float half[] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
     tb_mixer_clip *const effect = make_clip(mixer, quarter, 6);
@@ -253,7 +253,7 @@ TB_TEST(audio_mixer_stream, a_paused_bus_holds_its_voices_and_no_others)
 TB_TEST(audio_mixer_stream, pan_and_pitch_change_while_a_voice_plays)
 {
     const tb_audio_format stereo = {.sample_rate = 8000, .channels = 2};
-    tb_mixer *const mixer = tb_mixer_create(&stereo, 1);
+    tb_mixer *const mixer = tb_mixer_create(&stereo, 1, NULL);
     const float ramp[] = {0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f};
     tb_mixer_clip *const clip = make_clip(mixer, ramp, 8);
     const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
