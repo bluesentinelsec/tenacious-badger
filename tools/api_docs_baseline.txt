@@ -48,7 +48,6 @@ module.h 19
 naming.h 4
 options_menu.h 1
 package.h 5
-path.h 2
 platform.h 3
 pool.h 2
 process.h 1

@@ -85,8 +85,10 @@ TB_API tb_path_result tb_path_parse(tb_path_style style, tb_path_view input, tb_
  * @param capacity Bytes available, including the terminator.
  * @param[out] required Required pointer; receives bytes including the NUL on
  * success/BUFFER_TOO_SMALL, zero on other errors.
- * @return A tb_path_result. Inputs may overlap destination. Empty input becomes
- * '.'. Trailing separators are removed except on roots. Leading parents are
+ * @return TB_PATH_OK; TB_PATH_INVALID for invalid UTF-8, a NUL, a malformed root or an unsupported
+ * namespace; TB_PATH_BUFFER_TOO_SMALL when a destination is given and `capacity` is less than
+ * `*required`; TB_PATH_TOO_LARGE for an input too long to size. Inputs may overlap destination.
+ * Empty input becomes '.'. Trailing separators are removed except on roots. Leading parents are
  * retained for relative paths and clamped at rooted paths.
  */
 TB_API tb_path_result tb_path_normalize(tb_path_style style, tb_path_view input, char *destination,
@@ -96,8 +98,8 @@ TB_API tb_path_result tb_path_normalize(tb_path_style style, tb_path_view input,
  * @param style Path syntax.
  * @param input Borrowed input.
  * @param[out] result Required status; NULL returned only for input/size errors.
- * @return Owned NUL-terminated string. Release with tb_str_free using the same
- * allocator and original string length. Allocation exhaustion is fatal.
+ * @return Owned NUL-terminated string, or NULL when `*result` is not TB_PATH_OK. Release with
+ * tb_str_free using the same allocator and original string length. Allocation exhaustion is fatal.
  */
 TB_API char *tb_path_normalize_new(const tb_allocator *allocator, tb_path_style style,
                                    tb_path_view input, tb_path_result *result);
