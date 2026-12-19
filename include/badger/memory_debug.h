@@ -144,7 +144,8 @@ typedef struct tb_memory_debug_block
  * @param label The label, or NULL for none. Borrowed for as long as any block
  * allocated under it may be reported, including freed-block history until
  * reset, so pass a string literal.
- * @return The label that was in force on this thread; NULL when there was none.
+ * @return The label that was in force on this thread; NULL when there was none. Borrowed: it is
+ * the pointer an earlier call was given, and stays its giver's.
  * @par Threading Thread-safe. Every thread has a label of its own, and starts
  * with none.
  */
