@@ -30,8 +30,10 @@
 #define FT_PROGRAM_VERSION "0.1.0"
 
 /* The status the program exits with: what a script that runs it tells
- * apart. */
-typedef enum ft_status
+ * apart. It is an int, as what `main` returns and what a command returns
+ * are, so that one passes for the other without a conversion. */
+typedef int ft_status;
+enum
 {
     FT_OK = 0,         /* The transformation was done, and the output is whole. */
     FT_FAILED = 1,     /* It failed in a way no other status names. */
@@ -40,7 +42,7 @@ typedef enum ft_status
     FT_OUTPUT = 4,     /* The output could not be made or written. */
     FT_DATA = 5,       /* The input is not what the command reads: not gzip, not Base64. */
     FT_CANCELLED = 130 /* It was asked to stop, as a shell reports an interrupt. */
-} ft_status;
+};
 
 /* What the program is given. Every pointer is borrowed for the call. */
 typedef struct ft_application
