@@ -339,12 +339,15 @@ AUTHORIZED = {
     # interfaces that wrap them: benchmarks/platform/native.h.
     'benchmarks/platform/win32/native_win32.c': (
         {'AcquireSRWLockExclusive', 'ReleaseSRWLockExclusive', 'QueryPerformanceCounter',
-         'CreateThread', 'CreateFileW', 'WriteFile', 'ReadFile', 'VirtualAlloc', 'VirtualFree'},
-        'measures Windows\' own calls beside the platform interfaces'),
+         'CreateThread', 'CreateFileW', 'WriteFile', 'ReadFile', 'VirtualAlloc', 'VirtualFree',
+         'GetProcessMemoryInfo', 'GetProcessTimes'},
+        'measures Windows\' own calls beside the platform interfaces, and reads what the '
+        'process has cost around every run without calling the engine it measures'),
     'benchmarks/platform/posix/native_posix.c': (
         {'<pthread.h>', 'pthread_*', 'open', 'write', 'read', 'close', 'mmap', 'mprotect',
-         'munmap'},
-        'measures the POSIX calls beside the platform interfaces'),
+         'munmap', 'getrusage'},
+        'measures the POSIX calls beside the platform interfaces, and reads what the '
+        'process has cost around every run without calling the engine it measures'),
     'benchmarks/platform/linux/native_linux.c': (
         {'clock_gettime'},
         'measures Linux\'s clock beside tb_platform_clock_nanoseconds'),
