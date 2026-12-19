@@ -72,17 +72,28 @@ endfunction()
 # library's own tree has the library's objects to tell whose a symbol is, so
 # only there is the test made (tools/check_static_contents.py).
 function(_badger_example_check_contents target)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    # The check is a Python program. A build with no Python still builds the
+    # examples, without this test of them.
+    find_package(Python3 COMPONENTS Interpreter)
+    if(NOT Python3_Interpreter_FOUND)
+        return()
+    endif()
     set(arguments --program "$<TARGET_FILE:${target}>")
     if(MSVC)
         # The linker's map says which symbols a program holds; the library
         # says which of its objects defines each.
         set(map "${CMAKE_CURRENT_BINARY_DIR}/${target}.map")
         target_link_options(${target} PRIVATE "/MAP:${map}")
+        # dumpbin is beside the linker; a test is not run in the
+        # compiler's environment, so it is named by its path.
         cmake_path(GET CMAKE_LINKER PARENT_PATH tools)
+        find_program(TB_DUMPBIN dumpbin HINTS "${tools}")
+        if(NOT TB_DUMPBIN)
+            set(TB_DUMPBIN dumpbin)
+        endif()
         list(APPEND arguments --map "${map}"
             --library "$<TARGET_FILE:TenaciousBadger::badger_static>"
-            --dumpbin "${tools}/dumpbin.exe")
+            --dumpbin "${TB_DUMPBIN}")
     else()
         # An archive forgets its objects' directories, which say what each
         # is of: the objects are read where the build left them.
