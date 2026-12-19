@@ -188,6 +188,7 @@ set(TB_TEST_CASE_SOURCES
     data_model/data_migration_test.c
     data_model/data_node_test.c
     data_model/data_registry_test.c
+    data_model/data_struct_test.c
     save/save_fixture.c
     save/save_games_test.c
     save/save_store_test.c

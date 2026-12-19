@@ -477,156 +477,108 @@ bool tb_vector_set(tb_widget widget, const float *values, int32_t count)
  * A structure as a source.
  * ------------------------------------------------------------------------- */
 
-static int32_t tb_gui_vector_size(tb_inspector_type type)
+/* What an inspector edits a member with: its kind, as few cases as the
+ * inspector has editors. */
+typedef enum tb_gui_edit
 {
-    switch (type)
+    TB_GUI_EDIT_BOOL,
+    TB_GUI_EDIT_INT,
+    TB_GUI_EDIT_FLOAT,
+    TB_GUI_EDIT_TEXT,
+    TB_GUI_EDIT_ENUM,
+    TB_GUI_EDIT_VECTOR,
+    TB_GUI_EDIT_COLOR,
+    TB_GUI_EDIT_NONE /* shown, and not edited: an array, a structure */
+} tb_gui_edit;
+
+/* A kind no value is of: a row that has shown nothing yet. */
+#define TB_GUI_NO_KIND ((tb_data_kind) - 1)
+
+static tb_gui_edit tb_gui_edit_of(const tb_data_member *field)
+{
+    if (field->count > 1)
     {
-    case TB_INSPECTOR_VEC2:
-        return 2;
-    case TB_INSPECTOR_VEC3:
-        return 3;
-    case TB_INSPECTOR_VEC4:
-        return 4;
-    case TB_INSPECTOR_BOOL:
-    case TB_INSPECTOR_INT:
-    case TB_INSPECTOR_FLOAT:
-    case TB_INSPECTOR_TEXT:
-    case TB_INSPECTOR_ENUM:
-    case TB_INSPECTOR_COLOR:
-    case TB_INSPECTOR_TYPE_COUNT:
+        return TB_GUI_EDIT_NONE;
+    }
+    switch (field->kind)
+    {
+    case TB_DATA_KIND_BOOL:
+        return TB_GUI_EDIT_BOOL;
+    case TB_DATA_KIND_INT:
+        return TB_GUI_EDIT_INT;
+    case TB_DATA_KIND_FLOAT:
+        return TB_GUI_EDIT_FLOAT;
+    case TB_DATA_KIND_STRING:
+    case TB_DATA_KIND_RESOURCE:
+    case TB_DATA_KIND_SCENE:
+    case TB_DATA_KIND_ACTOR:
+        return TB_GUI_EDIT_TEXT;
+    case TB_DATA_KIND_ENUM:
+        return TB_GUI_EDIT_ENUM;
+    case TB_DATA_KIND_VEC2:
+    case TB_DATA_KIND_VEC3:
+    case TB_DATA_KIND_VEC4:
+        return TB_GUI_EDIT_VECTOR;
+    case TB_DATA_KIND_COLOR:
+        return TB_GUI_EDIT_COLOR;
+    case TB_DATA_KIND_LIST:
+    case TB_DATA_KIND_MAP:
+    case TB_DATA_KIND_STRUCT:
+    case TB_DATA_KIND_COMPONENTS:
+    case TB_DATA_KIND_ANY:
         break;
     }
-    return 0;
+    return TB_GUI_EDIT_NONE;
 }
 
-static bool tb_gui_field_bounded(const tb_inspector_field *field)
+/* The numbers of a vector's kind. */
+static int32_t tb_gui_vector_size(tb_data_kind kind)
+{
+    if (kind == TB_DATA_KIND_VEC2)
+    {
+        return 2;
+    }
+    return kind == TB_DATA_KIND_VEC3 ? 3 : 4;
+}
+
+static bool tb_gui_field_bounded(const tb_data_member *field)
 {
     return field->minimum != 0.0 || field->maximum != 0.0;
 }
 
-static double tb_gui_field_keep(const tb_inspector_field *field, double value)
+static tb_vec4 tb_gui_value_color(const tb_data_value *value)
 {
-    if (!tb_gui_field_bounded(field))
-    {
-        return value;
-    }
-    return fmin(fmax(value, field->minimum), field->maximum);
+    return (tb_vec4){value->vector[0], value->vector[1], value->vector[2], value->vector[3]};
 }
 
-static bool tb_gui_struct_get(void *object, const tb_inspector_field *field,
-                              tb_inspector_value *value)
+static void tb_gui_value_set_color(tb_data_value *value, tb_vec4 color)
 {
-    const char *const at = (const char *)object + field->offset;
-
-    *value = (tb_inspector_value){.type = field->type};
-    switch (field->type)
-    {
-    case TB_INSPECTOR_BOOL:
-        memcpy(&value->boolean, at, sizeof(bool));
-        return true;
-    case TB_INSPECTOR_INT: {
-        int32_t held = 0;
-        memcpy(&held, at, sizeof(held));
-        value->integer = held;
-        return true;
-    }
-    case TB_INSPECTOR_FLOAT: {
-        float held = 0.0f;
-        memcpy(&held, at, sizeof(held));
-        value->number = (double)held;
-        return true;
-    }
-    case TB_INSPECTOR_TEXT: {
-        const size_t room =
-            field->size < TB_INSPECTOR_TEXT_SIZE ? field->size : TB_INSPECTOR_TEXT_SIZE;
-        size_t length = 0;
-        while (length + 1 < room && at[length] != '\0')
-        {
-            length++;
-        }
-        memcpy(value->text, at, length);
-        value->text[length] = '\0';
-        return true;
-    }
-    case TB_INSPECTOR_ENUM:
-        memcpy(&value->choice, at, sizeof(int32_t));
-        return true;
-    case TB_INSPECTOR_VEC2:
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4:
-        memcpy(value->vector, at, (size_t)tb_gui_vector_size(field->type) * sizeof(float));
-        return true;
-    case TB_INSPECTOR_COLOR:
-        memcpy(&value->color, at, sizeof(tb_vec4));
-        return true;
-    case TB_INSPECTOR_TYPE_COUNT:
-        break;
-    }
-    return false;
+    value->vector[0] = color.x;
+    value->vector[1] = color.y;
+    value->vector[2] = color.z;
+    value->vector[3] = color.w;
 }
 
-static bool tb_gui_struct_set(void *object, const tb_inspector_field *field,
-                              const tb_inspector_value *value)
+/* A structure through its table: the data model's reading and writing of
+ * a member, with a number kept within its range as an editor keeps it. */
+static bool tb_gui_struct_get(void *object, const tb_data_member *field, tb_data_value *value)
 {
-    char *const at = (char *)object + field->offset;
+    return tb_data_member_get(field, object, 0, value);
+}
 
-    if (field->read_only || value->type != field->type)
+static bool tb_gui_struct_set(void *object, const tb_data_member *field, const tb_data_value *value)
+{
+    tb_data_value kept = *value;
+
+    if (field->read_only)
     {
         return false;
     }
-    switch (field->type)
-    {
-    case TB_INSPECTOR_BOOL:
-        memcpy(at, &value->boolean, sizeof(bool));
-        return true;
-    case TB_INSPECTOR_INT: {
-        const int32_t held = (int32_t)tb_gui_field_keep(field, (double)value->integer);
-        memcpy(at, &held, sizeof(held));
-        return true;
-    }
-    case TB_INSPECTOR_FLOAT: {
-        const float held = (float)tb_gui_field_keep(field, value->number);
-        memcpy(at, &held, sizeof(held));
-        return true;
-    }
-    case TB_INSPECTOR_TEXT: {
-        const size_t length = tb_str_length(value->text);
-        if (field->size == 0 || length + 1 > field->size)
-        {
-            return false;
-        }
-        memcpy(at, value->text, length + 1);
-        return true;
-    }
-    case TB_INSPECTOR_ENUM:
-        if (value->choice < 0 || (size_t)value->choice >= field->choice_count)
-        {
-            return false;
-        }
-        memcpy(at, &value->choice, sizeof(int32_t));
-        return true;
-    case TB_INSPECTOR_VEC2:
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4: {
-        float kept[TB_VECTOR_MOST] = {0};
-        const int32_t count = tb_gui_vector_size(field->type);
-        for (int32_t index = 0; index < count; index++)
-        {
-            kept[index] = (float)tb_gui_field_keep(field, (double)value->vector[index]);
-        }
-        memcpy(at, kept, (size_t)count * sizeof(float));
-        return true;
-    }
-    case TB_INSPECTOR_COLOR:
-        memcpy(at, &value->color, sizeof(tb_vec4));
-        return true;
-    case TB_INSPECTOR_TYPE_COUNT:
-        break;
-    }
-    return false;
+    tb_data_member_keep(field, &kept);
+    return tb_data_member_set(field, object, 0, &kept);
 }
 
-tb_inspector_source tb_inspector_struct_source(const tb_inspector_field *fields, size_t count,
+tb_inspector_source tb_inspector_struct_source(const tb_data_member *fields, size_t count,
                                                void *object)
 {
     return (tb_inspector_source){.fields = fields,
@@ -642,10 +594,10 @@ tb_inspector_source tb_inspector_struct_source(const tb_inspector_field *fields,
 
 typedef struct tb_gui_inspector_row
 {
-    const tb_inspector_field *field;
+    const tb_data_member *field;
     tb_widget editor;
-    tb_inspector_value shown; /* what its editor shows: the object's, when last read */
-    bool readable;            /* the source read it */
+    tb_data_value shown; /* what its editor shows: the object's, when last read */
+    bool readable;       /* the source read it */
 } tb_gui_inspector_row;
 
 typedef struct tb_gui_inspector
@@ -656,114 +608,91 @@ typedef struct tb_gui_inspector
     tb_history *history;
     float label_width;
     tb_gui_command command;
-    bool filling;                   /* its editors are being set from the object: no edit is made */
-    size_t last_edited;             /* the row edited last; SIZE_MAX for none */
-    tb_widget inspected;            /* the widget shown by tb_inspector_show_widget() */
-    tb_inspector_field *own_fields; /* that widget's, owned */
+    bool filling;               /* its editors are being set from the object: no edit is made */
+    size_t last_edited;         /* the row edited last; SIZE_MAX for none */
+    tb_widget inspected;        /* the widget shown by tb_inspector_show_widget() */
+    tb_data_member *own_fields; /* that widget's, owned */
 } tb_gui_inspector;
 
 #define TB_GUI_INSPECTOR_LABELS 120.0f
 
 static tb_gui_inspector *tb_gui_inspector_of(tb_widget widget);
 
-static bool tb_gui_values_same(const tb_inspector_value *a, const tb_inspector_value *b)
+static bool tb_gui_values_same(const tb_data_value *a, const tb_data_value *b)
 {
-    if (a->type != b->type)
+    if (a->kind != b->kind)
     {
         return false;
     }
-    switch (a->type)
-    {
-    case TB_INSPECTOR_BOOL:
-        return a->boolean == b->boolean;
-    case TB_INSPECTOR_INT:
-        return a->integer == b->integer;
-    case TB_INSPECTOR_FLOAT:
-        return a->number == b->number;
-    case TB_INSPECTOR_TEXT:
-        return tb_str_equal(a->text, b->text);
-    case TB_INSPECTOR_ENUM:
-        return a->choice == b->choice;
-    case TB_INSPECTOR_VEC2:
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4:
-        return memcmp(a->vector, b->vector, (size_t)tb_gui_vector_size(a->type) * sizeof(float)) ==
-               0;
-    case TB_INSPECTOR_COLOR:
-        return a->color.x == b->color.x && a->color.y == b->color.y && a->color.z == b->color.z &&
-               a->color.w == b->color.w;
-    case TB_INSPECTOR_TYPE_COUNT:
-        break;
-    }
-    return false;
+    return a->boolean == b->boolean && a->integer == b->integer && a->number == b->number &&
+           a->choice == b->choice && memcmp(a->vector, b->vector, sizeof(a->vector)) == 0 &&
+           tb_str_equal(a->text, b->text);
 }
 
 /* Show a value in a row's editor. */
-static void tb_gui_row_show(const tb_gui_inspector_row *row, const tb_inspector_value *value)
+static void tb_gui_row_show(const tb_gui_inspector_row *row, const tb_data_value *value)
 {
-    switch (row->field->type)
+    switch (tb_gui_edit_of(row->field))
     {
-    case TB_INSPECTOR_BOOL: {
+    case TB_GUI_EDIT_BOOL: {
         const tb_gui_value selected = tb_gui_bool(value->boolean);
         (void)tb_widget_set(row->editor, "selected", &selected);
         break;
     }
-    case TB_INSPECTOR_INT: {
+    case TB_GUI_EDIT_INT: {
         const tb_gui_value number = tb_gui_float((float)value->integer);
         (void)tb_widget_set(row->editor, "value", &number);
         break;
     }
-    case TB_INSPECTOR_FLOAT: {
+    case TB_GUI_EDIT_FLOAT: {
         const tb_gui_value number = tb_gui_float((float)value->number);
         (void)tb_widget_set(row->editor, "value", &number);
         break;
     }
-    case TB_INSPECTOR_TEXT:
+    case TB_GUI_EDIT_TEXT:
         if (!tb_text_equal(tb_widget_text(row->editor), tb_text_from_cstr(value->text)))
         {
             (void)tb_widget_set_text(row->editor, value->text);
         }
         break;
-    case TB_INSPECTOR_ENUM: {
+    case TB_GUI_EDIT_ENUM: {
         const tb_gui_value current = tb_gui_int(value->choice);
         (void)tb_widget_set(row->editor, "current", &current);
         break;
     }
-    case TB_INSPECTOR_VEC2:
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4:
-        (void)tb_vector_set(row->editor, value->vector, tb_gui_vector_size(row->field->type));
+    case TB_GUI_EDIT_VECTOR:
+        (void)tb_vector_set(row->editor, value->vector, tb_gui_vector_size(row->field->kind));
         break;
-    case TB_INSPECTOR_COLOR:
-        (void)tb_color_widget_set(row->editor, value->color);
+    case TB_GUI_EDIT_COLOR:
+        (void)tb_color_widget_set(row->editor, tb_gui_value_color(value));
         break;
-    case TB_INSPECTOR_TYPE_COUNT:
+    case TB_GUI_EDIT_NONE:
         break;
     }
 }
 
-/* What a row's editor holds, as a value of its field's type. */
-static tb_inspector_value tb_gui_row_read(const tb_gui_inspector_row *row)
+/* What a row's editor holds, as a value of its field's kind. */
+static tb_data_value tb_gui_row_read(const tb_gui_inspector_row *row)
 {
-    tb_inspector_value value = {.type = row->field->type};
+    tb_data_value value = {.kind = row->field->kind};
     tb_gui_value held = {0};
 
-    switch (row->field->type)
+    switch (tb_gui_edit_of(row->field))
     {
-    case TB_INSPECTOR_BOOL:
+    case TB_GUI_EDIT_BOOL:
         value.boolean = tb_widget_get(row->editor, "selected", &held) && held.boolean;
         break;
-    case TB_INSPECTOR_INT:
+    case TB_GUI_EDIT_INT:
         value.integer =
             tb_widget_get(row->editor, "value", &held) ? (int64_t)llround((double)held.number) : 0;
         break;
-    case TB_INSPECTOR_FLOAT:
+    case TB_GUI_EDIT_FLOAT:
         value.number = tb_widget_get(row->editor, "value", &held) ? (double)held.number : 0.0;
         break;
-    case TB_INSPECTOR_TEXT: {
+    case TB_GUI_EDIT_TEXT: {
         const tb_text text = tb_widget_text(row->editor);
         const size_t length =
-            text.length < TB_INSPECTOR_TEXT_SIZE - 1 ? text.length : TB_INSPECTOR_TEXT_SIZE - 1;
+            text.length < TB_DATA_VALUE_TEXT_SIZE - 1 ? text.length : TB_DATA_VALUE_TEXT_SIZE - 1;
         if (length > 0)
         {
             memcpy(value.text, text.bytes, length);
@@ -771,18 +700,16 @@ static tb_inspector_value tb_gui_row_read(const tb_gui_inspector_row *row)
         value.text[length] = '\0';
         break;
     }
-    case TB_INSPECTOR_ENUM:
+    case TB_GUI_EDIT_ENUM:
         value.choice = tb_widget_get(row->editor, "current", &held) ? held.integer : 0;
         break;
-    case TB_INSPECTOR_VEC2:
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4:
+    case TB_GUI_EDIT_VECTOR:
         (void)tb_vector_get(row->editor, value.vector);
         break;
-    case TB_INSPECTOR_COLOR:
-        value.color = tb_color_widget_get(row->editor);
+    case TB_GUI_EDIT_COLOR:
+        tb_gui_value_set_color(&value, tb_color_widget_get(row->editor));
         break;
-    case TB_INSPECTOR_TYPE_COUNT:
+    case TB_GUI_EDIT_NONE:
         break;
     }
     return value;
@@ -794,9 +721,9 @@ typedef struct tb_gui_inspector_edit
 {
     tb_inspector_set *set;
     void *object;
-    const tb_inspector_field *field;
-    tb_inspector_value before;
-    tb_inspector_value after;
+    const tb_data_member *field;
+    tb_data_value before;
+    tb_data_value after;
 } tb_gui_inspector_edit;
 
 static void tb_gui_edit_back(const void *data, void *user)
@@ -829,8 +756,9 @@ static void tb_gui_edit_merge(void *into, const void *from, void *user)
 static void tb_gui_row_refresh(tb_gui_inspector *inspector, size_t index)
 {
     tb_gui_inspector_row *const row = &inspector->rows[index];
-    tb_inspector_value value = {.type = row->field->type};
-    const bool readable = inspector->source.get(inspector->source.object, row->field, &value);
+    tb_data_value value = {.kind = row->field->kind};
+    const bool readable = tb_gui_edit_of(row->field) != TB_GUI_EDIT_NONE &&
+                          inspector->source.get(inspector->source.object, row->field, &value);
 
     if (readable != row->readable)
     {
@@ -853,8 +781,8 @@ static void tb_gui_row_edited(tb_widget widget, tb_gui_inspector *inspector, siz
 {
     tb_gui_inspector_row *const row = &inspector->rows[index];
     const tb_inspector_source source = inspector->source;
-    const tb_inspector_value before = row->shown;
-    tb_inspector_value after = tb_gui_row_read(row);
+    const tb_data_value before = row->shown;
+    tb_data_value after = tb_gui_row_read(row);
 
     if (tb_gui_values_same(&before, &after))
     {
@@ -863,7 +791,7 @@ static void tb_gui_row_edited(tb_widget widget, tb_gui_inspector *inspector, siz
     if (source.set == NULL || !source.set(source.object, row->field, &after))
     {
         /* Refused: its editor shows what the object has. */
-        row->shown.type = TB_INSPECTOR_TYPE_COUNT;
+        row->shown.kind = TB_GUI_NO_KIND;
         tb_gui_row_refresh(inspector, index);
         return;
     }
@@ -927,22 +855,23 @@ static void tb_gui_inspector_editor_changed(const tb_gui_event *event, void *use
     }
 }
 
-/* Make the editor of a field, of the kind its type asks for. */
-static tb_widget tb_gui_inspector_editor_for(tb_widget parent, const tb_inspector_field *field)
+/* Make the editor of a field, of the kind its kind asks for. */
+static tb_widget tb_gui_inspector_editor_for(tb_widget parent, const tb_data_member *field)
 {
-    const bool whole = field->type == TB_INSPECTOR_INT;
+    const tb_gui_edit edit = tb_gui_edit_of(field);
+    const bool whole = edit == TB_GUI_EDIT_INT;
     const double step = field->step > 0.0 ? field->step : (whole ? 1.0 : 0.1);
     const bool bounded = tb_gui_field_bounded(field);
     tb_widget editor = TB_WIDGET_NONE;
 
-    switch (field->type)
+    switch (edit)
     {
-    case TB_INSPECTOR_BOOL:
+    case TB_GUI_EDIT_BOOL:
         editor = tb_checkbutton(
             parent, &(tb_checkbutton_desc){.text = "", .command = tb_gui_inspector_editor_changed});
         break;
-    case TB_INSPECTOR_INT:
-    case TB_INSPECTOR_FLOAT:
+    case TB_GUI_EDIT_INT:
+    case TB_GUI_EDIT_FLOAT:
         editor = tb_spinbox(parent,
                             &(tb_spinbox_desc){.from = bounded ? (float)field->minimum : -FLT_MAX,
                                                .to = bounded ? (float)field->maximum : FLT_MAX,
@@ -950,31 +879,31 @@ static tb_widget tb_gui_inspector_editor_for(tb_widget parent, const tb_inspecto
                                                .width = 10,
                                                .command = tb_gui_inspector_editor_changed});
         break;
-    case TB_INSPECTOR_TEXT:
+    case TB_GUI_EDIT_TEXT:
         editor = tb_entry(parent, &(tb_entry_desc){.width = 16});
         (void)tb_bind(editor, TB_GUI_EVENT_CHANGED, tb_gui_inspector_editor_changed, NULL);
         break;
-    case TB_INSPECTOR_ENUM:
+    case TB_GUI_EDIT_ENUM:
         editor =
             tb_combobox(parent, &(tb_combobox_desc){.values = field->choices,
                                                     .value_count = field->choice_count,
                                                     .width = 14,
                                                     .command = tb_gui_inspector_editor_changed});
         break;
-    case TB_INSPECTOR_VEC2:
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4:
-        editor = tb_vector(parent, &(tb_vector_desc){.count = tb_gui_vector_size(field->type),
+    case TB_GUI_EDIT_VECTOR:
+        editor = tb_vector(parent, &(tb_vector_desc){.count = tb_gui_vector_size(field->kind),
                                                      .from = bounded ? (float)field->minimum : 0.0f,
                                                      .to = bounded ? (float)field->maximum : 0.0f,
                                                      .increment = (float)step,
                                                      .command = tb_gui_inspector_editor_changed});
         break;
-    case TB_INSPECTOR_COLOR:
+    case TB_GUI_EDIT_COLOR:
         editor = tb_colorbutton(
             parent, &(tb_color_desc){.alpha = true, .command = tb_gui_inspector_editor_changed});
         break;
-    case TB_INSPECTOR_TYPE_COUNT:
+    case TB_GUI_EDIT_NONE:
+        /* An array or a structure: named, and edited elsewhere. */
+        editor = tb_label(parent, &(tb_label_desc){.text = tb_data_kind_name(field->kind)});
         break;
     }
     return editor;
@@ -1026,7 +955,7 @@ static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector
     tb_gui_inspector_columns(widget, label_width);
     for (size_t index = 0; index < source.count; index++)
     {
-        const tb_inspector_field *const field = &source.fields[index];
+        const tb_data_member *const field = &source.fields[index];
         const char *const before = index > 0 ? source.fields[index - 1].group : NULL;
 
         if (index == 0 || !tb_gui_same_group(field->group, before))
@@ -1068,8 +997,8 @@ static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector
             (tb_gui_inspector_row){.field = field,
                                    .editor = editor,
                                    .readable = true,
-                                   /* No value is of this type: the first reading shows. */
-                                   .shown = {.type = TB_INSPECTOR_TYPE_COUNT}};
+                                   /* No value is of this kind: the first reading shows. */
+                                   .shown = {.kind = TB_GUI_NO_KIND}};
         if (field->read_only || source.set == NULL)
         {
             tb_widget_set_enabled(editor, false);
@@ -1231,25 +1160,25 @@ tb_widget tb_inspector(tb_widget parent, const tb_inspector_desc *desc)
  * A widget's properties as a source.
  * ------------------------------------------------------------------------- */
 
-/* The type of field a property is shown as; TYPE_COUNT for one that is not. */
-static tb_inspector_type tb_gui_property_field(const tb_gui_property *property)
+/* The kind of field a property is shown as; none for one that is not. */
+static tb_data_kind tb_gui_property_field(const tb_gui_property *property)
 {
     switch (property->type)
     {
     case TB_GUI_TYPE_BOOL:
-        return TB_INSPECTOR_BOOL;
+        return TB_DATA_KIND_BOOL;
     case TB_GUI_TYPE_INT:
-        return TB_INSPECTOR_INT;
+        return TB_DATA_KIND_INT;
     case TB_GUI_TYPE_FLOAT:
-        return TB_INSPECTOR_FLOAT;
+        return TB_DATA_KIND_FLOAT;
     case TB_GUI_TYPE_VEC2:
-        return TB_INSPECTOR_VEC2;
+        return TB_DATA_KIND_VEC2;
     case TB_GUI_TYPE_COLOR:
-        return TB_INSPECTOR_COLOR;
+        return TB_DATA_KIND_COLOR;
     case TB_GUI_TYPE_TEXT:
-        return TB_INSPECTOR_TEXT;
+        return TB_DATA_KIND_STRING;
     case TB_GUI_TYPE_ENUM:
-        return TB_INSPECTOR_ENUM;
+        return TB_DATA_KIND_ENUM;
     case TB_GUI_TYPE_FLAGS:
     case TB_GUI_TYPE_FONT:
     case TB_GUI_TYPE_COMMAND:
@@ -1257,35 +1186,34 @@ static tb_inspector_type tb_gui_property_field(const tb_gui_property *property)
     case TB_GUI_TYPE_COUNT:
         break;
     }
-    return TB_INSPECTOR_TYPE_COUNT;
+    return TB_GUI_NO_KIND;
 }
 
-static bool tb_gui_widget_get(void *object, const tb_inspector_field *field,
-                              tb_inspector_value *value)
+static bool tb_gui_widget_get(void *object, const tb_data_member *field, tb_data_value *value)
 {
     const tb_widget widget = *(const tb_widget *)object;
     tb_gui_value held = {0};
 
-    *value = (tb_inspector_value){.type = field->type};
+    *value = (tb_data_value){.kind = field->kind};
     if (!tb_widget_get(widget, field->name, &held))
     {
         return false;
     }
-    switch (field->type)
+    switch (tb_gui_edit_of(field))
     {
-    case TB_INSPECTOR_BOOL:
+    case TB_GUI_EDIT_BOOL:
         value->boolean = held.boolean;
         return true;
-    case TB_INSPECTOR_INT:
+    case TB_GUI_EDIT_INT:
         value->integer = held.integer;
         return true;
-    case TB_INSPECTOR_FLOAT:
+    case TB_GUI_EDIT_FLOAT:
         value->number = (double)held.number;
         return true;
-    case TB_INSPECTOR_TEXT: {
-        const size_t length = held.text.length < TB_INSPECTOR_TEXT_SIZE - 1
+    case TB_GUI_EDIT_TEXT: {
+        const size_t length = held.text.length < TB_DATA_VALUE_TEXT_SIZE - 1
                                   ? held.text.length
-                                  : TB_INSPECTOR_TEXT_SIZE - 1;
+                                  : TB_DATA_VALUE_TEXT_SIZE - 1;
         if (length > 0)
         {
             memcpy(value->text, held.text.bytes, length);
@@ -1293,56 +1221,51 @@ static bool tb_gui_widget_get(void *object, const tb_inspector_field *field,
         value->text[length] = '\0';
         return true;
     }
-    case TB_INSPECTOR_ENUM:
+    case TB_GUI_EDIT_ENUM:
         value->choice = held.integer;
         return true;
-    case TB_INSPECTOR_VEC2:
+    case TB_GUI_EDIT_VECTOR:
         value->vector[0] = held.vec2.x;
         value->vector[1] = held.vec2.y;
         return true;
-    case TB_INSPECTOR_COLOR:
-        value->color = held.color;
+    case TB_GUI_EDIT_COLOR:
+        tb_gui_value_set_color(value, held.color);
         return true;
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4:
-    case TB_INSPECTOR_TYPE_COUNT:
+    case TB_GUI_EDIT_NONE:
         break;
     }
     return false;
 }
 
-static bool tb_gui_widget_set(void *object, const tb_inspector_field *field,
-                              const tb_inspector_value *value)
+static bool tb_gui_widget_set(void *object, const tb_data_member *field, const tb_data_value *value)
 {
     const tb_widget widget = *(const tb_widget *)object;
     tb_gui_value held = {0};
 
-    switch (field->type)
+    switch (tb_gui_edit_of(field))
     {
-    case TB_INSPECTOR_BOOL:
+    case TB_GUI_EDIT_BOOL:
         held = tb_gui_bool(value->boolean);
         break;
-    case TB_INSPECTOR_INT:
+    case TB_GUI_EDIT_INT:
         held = tb_gui_int((int32_t)value->integer);
         break;
-    case TB_INSPECTOR_FLOAT:
+    case TB_GUI_EDIT_FLOAT:
         held = tb_gui_float((float)value->number);
         break;
-    case TB_INSPECTOR_TEXT:
+    case TB_GUI_EDIT_TEXT:
         held = tb_gui_text(tb_text_from_cstr(value->text));
         break;
-    case TB_INSPECTOR_ENUM:
+    case TB_GUI_EDIT_ENUM:
         held = tb_gui_enum(value->choice);
         break;
-    case TB_INSPECTOR_VEC2:
+    case TB_GUI_EDIT_VECTOR:
         held = tb_gui_vec2((tb_vec2){value->vector[0], value->vector[1]});
         break;
-    case TB_INSPECTOR_COLOR:
-        held = tb_gui_color(value->color);
+    case TB_GUI_EDIT_COLOR:
+        held = tb_gui_color(tb_gui_value_color(value));
         break;
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4:
-    case TB_INSPECTOR_TYPE_COUNT:
+    case TB_GUI_EDIT_NONE:
         return false;
     }
     return tb_widget_set(widget, field->name, &held);
@@ -1360,22 +1283,22 @@ bool tb_inspector_show_widget(tb_widget widget, tb_widget shown)
         return false;
     }
     (void)tb_gui_common_properties(&common);
-    tb_inspector_field *const fields = tb_calloc(count > 0 ? count : 1, sizeof(*fields));
+    tb_data_member *const fields = tb_calloc(count > 0 ? count : 1, sizeof(*fields));
     for (size_t index = 0; index < count; index++)
     {
         const tb_gui_property *const property = tb_widget_property_at(shown, index);
-        const tb_inspector_type type = tb_gui_property_field(property);
-        if (type == TB_INSPECTOR_TYPE_COUNT)
+        const tb_data_kind type = tb_gui_property_field(property);
+        if (type == TB_GUI_NO_KIND)
         {
             continue;
         }
-        fields[kept] = (tb_inspector_field){
-            .name = property->name,
-            .type = type,
-            .group = index < common ? "Widget" : tb_widget_class_of(shown)->name,
-            .choices = property->names,
-            .choice_count = property->name_count,
-            .step = type == TB_INSPECTOR_FLOAT ? 1.0 : 0.0};
+        fields[kept] =
+            (tb_data_member){.name = property->name,
+                             .kind = type,
+                             .group = index < common ? "Widget" : tb_widget_class_of(shown)->name,
+                             .choices = property->names,
+                             .choice_count = property->name_count,
+                             .step = type == TB_DATA_KIND_FLOAT ? 1.0 : 0.0};
         kept++;
     }
     /* The rows shown point to the fields shown before: they go first. */

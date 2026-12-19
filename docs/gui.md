@@ -1237,16 +1237,21 @@ and an editor, built from a table of **fields**, for an object of any
 shape. One inspector serves every kind of object a tool edits, with no GUI
 written for each.
 
+The table is the data model's: a [`tb_data_member`](data-model.md#c-structures)
+for each row. The table that shows a structure in an inspector is the one
+that saves it to a file and registers it as a type, so a structure is
+described once.
+
 ```c
-static const tb_inspector_field actor_fields[] = {
-    {.name = "name", .label = "Name", .type = TB_INSPECTOR_TEXT,
-     .offset = offsetof(actor, name), .size = sizeof(((actor *)0)->name)},
-    {.name = "health", .label = "Health", .type = TB_INSPECTOR_INT, .group = "Gameplay",
-     .minimum = 0, .maximum = 100, .offset = offsetof(actor, health)},
-    {.name = "position", .label = "Position", .type = TB_INSPECTOR_VEC3, .group = "Transform",
-     .offset = offsetof(actor, position)},
-    {.name = "tint", .label = "Tint", .type = TB_INSPECTOR_COLOR, .group = "Look",
-     .offset = offsetof(actor, tint)},
+static const tb_data_member actor_fields[] = {
+    {.name = "name", .label = "Name", .kind = TB_DATA_KIND_STRING,
+     TB_DATA_MEMBER(actor, name)},
+    {.name = "health", .label = "Health", .kind = TB_DATA_KIND_INT, .group = "Gameplay",
+     .minimum = 0, .maximum = 100, TB_DATA_MEMBER(actor, health)},
+    {.name = "position", .label = "Position", .kind = TB_DATA_KIND_VEC3, .group = "Transform",
+     TB_DATA_MEMBER(actor, position)},
+    {.name = "tint", .label = "Tint", .kind = TB_DATA_KIND_COLOR, .group = "Look",
+     TB_DATA_MEMBER(actor, tint)},
 };
 
 tb_widget panel = tb_inspector(parent, &(tb_inspector_desc){.history = history});
@@ -1254,24 +1259,31 @@ const tb_inspector_source source = tb_inspector_struct_source(actor_fields, 4, &
 tb_inspector_show(panel, &source);
 ...
 tb_inspector_refresh(panel); /* each frame: what the game changed is shown */
+tb_data_struct_save_file("crate.json", actor_fields, 4, &crate, NULL); /* the same table */
 ```
 
-| Field type | Its editor |
+| A member's kind | Its editor |
 | --- | --- |
-| `TB_INSPECTOR_BOOL` | a check button |
-| `TB_INSPECTOR_INT`, `TB_INSPECTOR_FLOAT` | a spin box, within the field's `minimum` and `maximum`, stepped by its `step` |
-| `TB_INSPECTOR_TEXT` | an entry |
-| `TB_INSPECTOR_ENUM` | a combo box of the field's `choices` |
-| `TB_INSPECTOR_VEC2`, `_VEC3`, `_VEC4` | a vector field |
-| `TB_INSPECTOR_COLOR` | a color button |
+| `TB_DATA_KIND_BOOL` | a check button |
+| `TB_DATA_KIND_INT`, `TB_DATA_KIND_FLOAT` | a spin box, within the member's `minimum` and `maximum`, stepped by its `step` |
+| `TB_DATA_KIND_STRING`, and the references | an entry |
+| `TB_DATA_KIND_ENUM` | a combo box of the member's `choices` |
+| `TB_DATA_KIND_VEC2`, `_VEC3`, `_VEC4` | a vector field |
+| `TB_DATA_KIND_COLOR` | a color button |
+| an array, or a structure | a label of its kind, not edited |
+
+A value passes between a source and the inspector as a `tb_data_value`; a
+color is the four numbers of its `vector`.
 
 - **Groups fold.** Fields of one `group`, one after another, share an
   expander of that name.
 - **A source is two functions.** The inspector reads a field with the
   source's `get` and writes it with its `set`, which may refuse a value:
   the row then shows what the object has. `tb_inspector_struct_source()`
-  is the source of a C structure by its fields' offsets;
-  a source of an application's own reads whatever it edits.
+  is the source of a C structure by its table: `tb_data_member_get()` and
+  `tb_data_member_set()`, with a number kept within its range by
+  `tb_data_member_keep()`. A source of an application's own reads whatever
+  it edits.
 - **It follows the object.** `tb_inspector_refresh()` reads the object
   again and shows what changed in it, so a tool that calls it every frame
   sees what the game does. A field being typed in keeps what was typed

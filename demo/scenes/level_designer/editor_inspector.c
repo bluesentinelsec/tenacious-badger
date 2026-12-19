@@ -32,16 +32,16 @@ typedef enum inspect_field
 /* The fields every actor has. */
 #define INSPECT_COMMON                                                                             \
     {.name = "Name",                                                                               \
-     .type = TB_INSPECTOR_TEXT,                                                                    \
+     .kind = TB_DATA_KIND_STRING,                                                                  \
      .group = "Actor",                                                                             \
      .user = INSPECT_ID(INSPECT_NAME)},                                                            \
         {.name = "Hidden",                                                                         \
-         .type = TB_INSPECTOR_BOOL,                                                                \
+         .kind = TB_DATA_KIND_BOOL,                                                                \
          .group = "Actor",                                                                         \
          .doc = "Neither it nor what is in it is seen, or played.",                                \
          .user = INSPECT_ID(INSPECT_HIDDEN)},                                                      \
         {.name = "Position",                                                                       \
-         .type = TB_INSPECTOR_VEC3,                                                                \
+         .kind = TB_DATA_KIND_VEC3,                                                                \
          .group = "Transform",                                                                     \
          .minimum = -INSPECT_HALF,                                                                 \
          .maximum = INSPECT_HALF,                                                                  \
@@ -49,7 +49,7 @@ typedef enum inspect_field
          .doc = "Meters across the terrain, above the ground, and along the terrain.",             \
          .user = INSPECT_ID(INSPECT_POSITION)},                                                    \
         {.name = "Rotation",                                                                       \
-         .type = TB_INSPECTOR_FLOAT,                                                               \
+         .kind = TB_DATA_KIND_FLOAT,                                                               \
          .group = "Transform",                                                                     \
          .minimum = -360.0,                                                                        \
          .maximum = 360.0,                                                                         \
@@ -57,34 +57,34 @@ typedef enum inspect_field
          .doc = "Degrees about the upright.",                                                      \
          .user = INSPECT_ID(INSPECT_ROTATION)},                                                    \
         {.name = "Scale",                                                                          \
-         .type = TB_INSPECTOR_FLOAT,                                                               \
+         .kind = TB_DATA_KIND_FLOAT,                                                               \
          .group = "Transform",                                                                     \
          .minimum = 0.25,                                                                          \
          .maximum = 4.0,                                                                           \
          .step = 0.25,                                                                             \
          .user = INSPECT_ID(INSPECT_SCALE)},                                                       \
     {                                                                                              \
-        .name = "Color", .type = TB_INSPECTOR_COLOR, .group = "Appearance",                        \
+        .name = "Color", .kind = TB_DATA_KIND_COLOR, .group = "Appearance",                        \
         .doc = "Its material's color. Drag a material from the assets onto it.",                   \
         .user = INSPECT_ID(INSPECT_COLOR)                                                          \
     }
 
 static const char *const inspect_moods[LEVEL_MOOD_COUNT] = {"Chases", "Guards", "Sleeps"};
 
-static const tb_inspector_field inspect_player[] = {
+static const tb_data_member inspect_player[] = {
     INSPECT_COMMON,
     {.name = "Speed",
-     .type = TB_INSPECTOR_FLOAT,
+     .kind = TB_DATA_KIND_FLOAT,
      .group = "Player",
      .minimum = 1.0,
      .maximum = 20.0,
      .step = 0.5,
      .doc = "Meters a second it moves while the level is played.",
      .user = INSPECT_ID(INSPECT_SPEED)}};
-static const tb_inspector_field inspect_enemy[] = {
+static const tb_data_member inspect_enemy[] = {
     INSPECT_COMMON,
     {.name = "Speed",
-     .type = TB_INSPECTOR_FLOAT,
+     .kind = TB_DATA_KIND_FLOAT,
      .group = "Enemy",
      .minimum = 0.0,
      .maximum = 20.0,
@@ -92,7 +92,7 @@ static const tb_inspector_field inspect_enemy[] = {
      .doc = "Meters a second it gives chase at.",
      .user = INSPECT_ID(INSPECT_SPEED)},
     {.name = "Sight",
-     .type = TB_INSPECTOR_FLOAT,
+     .kind = TB_DATA_KIND_FLOAT,
      .group = "Enemy",
      .minimum = 0.0,
      .maximum = 40.0,
@@ -100,40 +100,40 @@ static const tb_inspector_field inspect_enemy[] = {
      .doc = "How near the player it gives chase, in meters.",
      .user = INSPECT_ID(INSPECT_SIGHT)},
     {.name = "Mood",
-     .type = TB_INSPECTOR_ENUM,
+     .kind = TB_DATA_KIND_ENUM,
      .group = "Enemy",
      .choices = inspect_moods,
      .choice_count = LEVEL_MOOD_COUNT,
      .doc = "What it does about the player.",
      .user = INSPECT_ID(INSPECT_MOOD)}};
-static const tb_inspector_field inspect_pickup[] = {INSPECT_COMMON,
-                                                    {.name = "Value",
-                                                     .type = TB_INSPECTOR_INT,
-                                                     .group = "Pickup",
-                                                     .minimum = 0.0,
-                                                     .maximum = 1000.0,
-                                                     .step = 5.0,
-                                                     .doc = "What collecting it is worth.",
-                                                     .user = INSPECT_ID(INSPECT_VALUE)}};
-static const tb_inspector_field inspect_finish[] = {
+static const tb_data_member inspect_pickup[] = {INSPECT_COMMON,
+                                                {.name = "Value",
+                                                 .kind = TB_DATA_KIND_INT,
+                                                 .group = "Pickup",
+                                                 .minimum = 0.0,
+                                                 .maximum = 1000.0,
+                                                 .step = 5.0,
+                                                 .doc = "What collecting it is worth.",
+                                                 .user = INSPECT_ID(INSPECT_VALUE)}};
+static const tb_data_member inspect_finish[] = {
     INSPECT_COMMON,
     {.name = "Reach",
-     .type = TB_INSPECTOR_FLOAT,
+     .kind = TB_DATA_KIND_FLOAT,
      .group = "Finish",
      .minimum = 0.5,
      .maximum = 8.0,
      .step = 0.1,
      .doc = "How near the player ends the level, in meters.",
      .user = INSPECT_ID(INSPECT_REACH)}};
-static const tb_inspector_field inspect_crate[] = {INSPECT_COMMON,
-                                                   {.name = "Stack",
-                                                    .type = TB_INSPECTOR_INT,
-                                                    .group = "Crate",
-                                                    .minimum = 1.0,
-                                                    .maximum = 5.0,
-                                                    .doc = "How many stand on one another.",
-                                                    .user = INSPECT_ID(INSPECT_STACK)}};
-static const tb_inspector_field inspect_group[] = {INSPECT_COMMON};
+static const tb_data_member inspect_crate[] = {INSPECT_COMMON,
+                                               {.name = "Stack",
+                                                .kind = TB_DATA_KIND_INT,
+                                                .group = "Crate",
+                                                .minimum = 1.0,
+                                                .maximum = 5.0,
+                                                .doc = "How many stand on one another.",
+                                                .user = INSPECT_ID(INSPECT_STACK)}};
+static const tb_data_member inspect_group[] = {INSPECT_COMMON};
 
 /* The actor a subject is of; NULL when it is no longer in the level. */
 static level_actor *inspect_actor(void *object)
@@ -143,7 +143,7 @@ static level_actor *inspect_actor(void *object)
     return level_find_actor(&subject->editor->world, subject->id);
 }
 
-static bool inspect_get(void *object, const tb_inspector_field *field, tb_inspector_value *value)
+static bool inspect_get(void *object, const tb_data_member *field, tb_data_value *value)
 {
     const level_actor *const actor = inspect_actor(object);
 
@@ -171,7 +171,10 @@ static bool inspect_get(void *object, const tb_inspector_field *field, tb_inspec
         value->number = (double)actor->size;
         break;
     case INSPECT_COLOR:
-        value->color = actor->color;
+        value->vector[0] = actor->color.x;
+        value->vector[1] = actor->color.y;
+        value->vector[2] = actor->color.z;
+        value->vector[3] = actor->color.w;
         break;
     case INSPECT_SPEED:
         value->number = (double)actor->speed;
@@ -196,7 +199,7 @@ static bool inspect_get(void *object, const tb_inspector_field *field, tb_inspec
 }
 
 /* A number kept within a field's range. */
-static float inspect_within(const tb_inspector_field *field, double value)
+static float inspect_within(const tb_data_member *field, double value)
 {
     if (field->minimum == 0.0 && field->maximum == 0.0)
     {
@@ -229,8 +232,7 @@ static void inspect_place(level_world *world, level_actor *actor, const float *p
     }
 }
 
-static bool inspect_set(void *object, const tb_inspector_field *field,
-                        const tb_inspector_value *value)
+static bool inspect_set(void *object, const tb_data_member *field, const tb_data_value *value)
 {
     const editor_subject *const subject = object;
     level_world *const world = &subject->editor->world;
@@ -264,7 +266,8 @@ static bool inspect_set(void *object, const tb_inspector_field *field,
         actor->size = inspect_within(field, value->number);
         break;
     case INSPECT_COLOR:
-        actor->color = value->color;
+        actor->color =
+            (tb_vec4){value->vector[0], value->vector[1], value->vector[2], value->vector[3]};
         break;
     case INSPECT_SPEED:
         actor->speed = inspect_within(field, value->number);
@@ -321,7 +324,7 @@ static editor_subject *inspect_subject(level_editor *editor, uint32_t id)
 /* Show an actor by its kind's fields, or nothing. */
 static void inspect_show(level_editor *editor, const level_actor *actor)
 {
-    const tb_inspector_field *fields = inspect_group;
+    const tb_data_member *fields = inspect_group;
     size_t count = EDITOR_COUNT_OF(inspect_group);
 
     if (actor == NULL)
