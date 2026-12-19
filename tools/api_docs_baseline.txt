@@ -5,7 +5,7 @@ app.h 91
 bitmap.h 2
 doc.h 1
 game_loop.h 6
-gui.h 1053
+gui.h 2
 log.h 2
 options_menu.h 1
 rhi.h 1

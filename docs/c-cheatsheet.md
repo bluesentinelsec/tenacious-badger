@@ -1536,7 +1536,7 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `bool tb_file_dialog_accept(tb_widget dialog)`: Do what a file dialog's button does
 - `bool tb_file_dialog_cancel(tb_widget dialog)`: Answer a file dialog with no path
 - `const tb_widget_class *tb_file_browser_class(void)`: The kinds "filebrowser" and "filedialog"
-- `const tb_widget_class *tb_file_dialog_class(void)`: @copydoc tb_file_browser_class
+- `const tb_widget_class *tb_file_dialog_class(void)`: The kind "filedialog"
 - `tb_canvas_rect tb_gui_fit_rect(size, rect, fit, anchor)`: The rectangle an image of a size is drawn in to fit a rectangle, placed by an anchor
 - `tb_widget tb_image_widget(tb_widget parent, const tb_image_widget_desc *desc)`: Make an image widget, tinted white
 - `bool tb_image_widget_set_image(tb_widget widget, const tb_image *image)`: Draw another image

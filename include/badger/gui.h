@@ -256,7 +256,8 @@ typedef struct tb_gui_options
  * @brief Make a GUI, with its root: a frame with no padding, as large as
  * its viewport (tb_gui_set_viewport()).
  * @param options Optional; NULL is every default.
- * @return The GUI; never NULL. Running out of memory ends the process.
+ * @return The GUI, the caller's to destroy with tb_gui_destroy(); never NULL. Running out of
+ * memory ends the process.
  */
 TB_API tb_gui *tb_gui_create(const tb_gui_options *options);
 
@@ -264,16 +265,20 @@ TB_API tb_gui *tb_gui_create(const tb_gui_options *options);
  * @brief Destroy a GUI and every widget of it, without calling their
  * callbacks. NULL is ignored. A GUI that drew fonts it opened from its
  * catalog is given to tb_gui_forget_fonts() first.
+ * @param gui The GUI, or NULL to do nothing.
  */
 TB_API void tb_gui_destroy(tb_gui *gui);
 
 /** @brief Use another palette; the GUI's default style theme is made
  * again from it, and the widgets are laid out again.
+ * @param gui Required.
  * @param theme Required; copied, its fonts borrowed. */
 TB_API void tb_gui_set_theme(tb_gui *gui, const tb_ui_theme *theme);
 
 /** @brief The palette in use: its fonts, and what the default style theme
- * is made of. @return Borrowed until the palette is set again. */
+ * is made of.
+ * @param gui Required.
+ * @return The palette, the GUI's; never NULL. Borrowed until the palette is set again. */
 TB_API const tb_ui_theme *tb_gui_theme(const tb_gui *gui);
 
 /**
@@ -282,18 +287,22 @@ TB_API const tb_ui_theme *tb_gui_theme(const tb_gui *gui);
  * each frame, before tb_gui_update(). Its units are the viewport's, the
  * root is as large as it, and the mouse outside it reaches no widget. The
  * widgets are laid out again when the view changes.
- * @param viewport Required; copied.
+ * @param gui Required.
+ * @param viewport Required; copied. Its scale is more than 0 on both axes.
  */
 TB_API void tb_gui_set_viewport(tb_gui *gui, const tb_viewport *viewport);
 
 /** @brief The viewport the GUI fills (tb_gui_set_viewport()); before one is
- * given, a viewport of no size. */
+ * given, a viewport of no size.
+ * @param gui Required.
+ * @return The viewport, by value. */
 TB_API tb_viewport tb_gui_viewport_of(const tb_gui *gui);
 
 /**
  * @brief Give the GUI a whole frame in logical pixels, without a renderer:
  * tb_gui_set_viewport() with the viewport of #TB_VIEWPORT_POLICY_LOGICAL,
  * for tests and tools that have no design size.
+ * @param gui Required.
  * @param width Pixels across.
  * @param height Pixels down.
  * @param display_scale The display's scale; 0 is 1.
@@ -302,6 +311,7 @@ TB_API void tb_gui_resize(tb_gui *gui, uint32_t width, uint32_t height, float di
 
 /** @brief Set the factor on top of the viewport's scale
  * (tb_gui_options::scale): an options menu's interface scale.
+ * @param gui Required.
  * @param scale More than 0. */
 TB_API void tb_gui_set_scale(tb_gui *gui, float scale);
 
@@ -313,7 +323,9 @@ TB_API void tb_gui_set_scale(tb_gui *gui, float scale);
  */
 TB_API void tb_gui_set_text_scale(tb_gui *gui, float scale);
 
-/** @brief How the GUI's units are placed on the frame now. */
+/** @brief How the GUI's units are placed on the frame now.
+ * @param gui Required.
+ * @return The view, by value. */
 TB_API tb_gui_view tb_gui_view_of(const tb_gui *gui);
 
 /**
@@ -321,12 +333,15 @@ TB_API tb_gui_view tb_gui_view_of(const tb_gui *gui);
  * tb_gui_update(): the mouse's motion, buttons, and wheel, the mouse
  * leaving, keys, typed text, and the window losing the focus. Other events
  * are ignored. The event's `pixel_x` and `pixel_y` place the mouse.
+ * @param gui Required.
  * @param event Required; copied.
  */
 TB_API void tb_gui_feed_event(tb_gui *gui, const tb_window_event *event);
 
 /** @brief tb_gui_feed_event() for each of `count` events, in order.
- * @param events Required when `count` is more than 0. */
+ * @param gui Required.
+ * @param events Required when `count` is more than 0.
+ * @param count How many events; 0 does nothing. */
 TB_API void tb_gui_feed_events(tb_gui *gui, const tb_window_event *events, size_t count);
 
 /**
@@ -340,6 +355,7 @@ TB_API void tb_gui_feed_events(tb_gui *gui, const tb_window_event *events, size_
  * a callback gets no more events; its memory is released when the event's
  * callbacks are done.
  *
+ * @param gui Required; never updated from one of its own callbacks.
  * @param delta_seconds Seconds since the last update: double clicks.
  */
 TB_API void tb_gui_update(tb_gui *gui, double delta_seconds);
@@ -347,14 +363,17 @@ TB_API void tb_gui_update(tb_gui *gui, double delta_seconds);
 /**
  * @brief What the last update built to draw: commands in units, in the
  * order drawn, as #tb_ui_command describes them.
+ * @param gui Required.
  * @param[out] count Required; how many.
- * @return Valid until the next update.
+ * @return The commands, the GUI's, valid until the next update; NULL while no update has built
+ * one, `*count` then being 0.
  */
 TB_API const tb_ui_command *tb_gui_commands(const tb_gui *gui, size_t *count);
 
 /**
  * @brief Draw what the last update built on a renderer's canvas, between
  * tb_renderer_begin_frame() and tb_renderer_end_frame().
+ * @param gui Required.
  * @param renderer Required.
  * @par Threading Stage-owned: on the thread that renders.
  */
@@ -362,24 +381,35 @@ TB_API void tb_gui_draw(const tb_gui *gui, tb_renderer *renderer);
 
 /** @brief Tell a renderer's canvas to forget the fonts the GUI opened from
  * its catalog, before the GUI closes them in tb_gui_destroy().
+ * @param gui Required.
  * @param renderer Required.
  * @par Threading Stage-owned: on the thread that renders. */
 TB_API void tb_gui_forget_fonts(const tb_gui *gui, tb_renderer *renderer);
 
 /** @brief Whether the GUI takes the mouse: it is over a widget that stops
  * it (#TB_GUI_MOUSE_STOP), a widget holds it, or a modal widget is shown.
- * As of the last update. */
+ * As of the last update.
+ * @param gui Required.
+ * @return true when it takes the mouse; false leaves the mouse to the game. */
 TB_API bool tb_gui_wants_mouse(const tb_gui *gui);
 
 /** @brief Whether the GUI takes the keyboard: a widget has the focus, or a
- * popup that takes input is shown. As of the last update. */
+ * popup that takes input is shown. As of the last update.
+ * @param gui Required.
+ * @return true when it takes the keyboard; false leaves the keys to the game. */
 TB_API bool tb_gui_wants_keyboard(const tb_gui *gui);
 
 /** @brief The cursor the mouse should show, for tb_window_set_cursor(): the
- * widget's under it, or its nearest ancestor's that chose one. */
+ * widget's under it, or its nearest ancestor's that chose one.
+ * @param gui Required.
+ * @return The shape, as of the last update: the pressed widget's while one is held, else the one's
+ * under the mouse; #TB_CURSOR_ARROW where none chose one. */
 TB_API tb_cursor tb_gui_cursor(const tb_gui *gui);
 
-/** @brief The root: the frame every widget is in. */
+/** @brief The root: the frame every widget is in.
+ * @param gui Required.
+ * @return The root, the GUI's: its handle is never stale while the GUI lives, since the root is
+ * never destroyed. */
 TB_API tb_widget tb_gui_root(tb_gui *gui);
 
 /** @brief How a GUI is doing: for tests, and statistics. */
@@ -403,7 +433,9 @@ typedef struct tb_gui_stats
     tb_widget popup;   /**< The popup in front (tb_widget_popup()), or none. */
 } tb_gui_stats;
 
-/** @brief How the GUI is doing. @param[out] stats Required. */
+/** @brief How the GUI is doing.
+ * @param gui Required.
+ * @param[out] stats Required. */
 TB_API void tb_gui_stats_of(const tb_gui *gui, tb_gui_stats *stats);
 
 /* ---------------------------------------------------------------------------
@@ -508,25 +540,32 @@ typedef struct tb_gui_property
  * what it is drawn with besides its place: `opacity`, `shift`, `scale`;
  * and what it is to those who cannot see it: `role`, `accessible_name`.
  * @param[out] count Required; how many.
- * @return Static.
+ * @return Static; never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const tb_gui_property *tb_gui_common_properties(size_t *count);
 
 /** @brief How many properties a widget has: the common ones, then its
- * kind's. 0 for a stale handle. */
+ * kind's. 0 for a stale handle.
+ * @param widget Any widget.
+ * @return The count; 0 for a stale handle. */
 TB_API size_t tb_widget_property_count(tb_widget widget);
 
 /** @brief A widget's property, by index, below tb_widget_property_count().
+ * @param widget Any widget.
+ * @param index Which, from 0: the common ones first, then its kind's.
  * @return Static, or the kind's; NULL past the end or for a stale handle. */
 TB_API const tb_gui_property *tb_widget_property_at(tb_widget widget, size_t index);
 
-/** @brief A widget's property, by name. @param name Required.
+/** @brief A widget's property, by name.
+ * @param widget Any widget.
+ * @param name Required.
  * @return NULL when it has none of that name, or the handle is stale. */
 TB_API const tb_gui_property *tb_widget_find_property(tb_widget widget, const char *name);
 
 /**
  * @brief Read a widget's property by name.
+ * @param widget Any widget.
  * @param name Required.
  * @param[out] value Required; its type and value. Text is borrowed until it
  * is set again or the widget is destroyed.
@@ -536,6 +575,7 @@ TB_API bool tb_widget_get(tb_widget widget, const char *name, tb_gui_value *valu
 
 /**
  * @brief Set a widget's property by name.
+ * @param widget Any widget.
  * @param name Required.
  * @param value Required; of the property's type. Text is copied.
  * @return false, changing nothing, when it has none of that name, the
@@ -715,6 +755,7 @@ struct tb_gui_event
  * @brief Call a function when an event happens to a widget, after the
  * functions bound before it and before the widget's kind handles it.
  * Several may be bound to one event.
+ * @param widget Any widget.
  * @param kind Which event.
  * @param callback Required.
  * @param user Given to it.
@@ -725,6 +766,7 @@ TB_API bool tb_bind(tb_widget widget, tb_gui_event_kind kind, tb_gui_callback *c
 
 /**
  * @brief Stop calling functions bound to a widget's event.
+ * @param widget Any widget; a stale handle removes nothing.
  * @param kind Which event.
  * @param callback The function bound; NULL for every function bound to it.
  * @param user The argument it was bound with; ignored when `callback` is NULL.
@@ -744,6 +786,7 @@ TB_API void tb_gui_accept_event(const tb_gui_event *event);
 
 /** @brief Invoke a widget now, as clicking a button does: its #TB_GUI_EVENT_COMMAND
  * bindings, then its kind, which calls its `command`.
+ * @param widget Any widget.
  * @return false for a stale handle, or a widget disabled. */
 TB_API bool tb_widget_invoke(tb_widget widget);
 
@@ -817,10 +860,13 @@ TB_API bool tb_widget_drag(tb_widget source, const tb_gui_drag_desc *desc);
 TB_API bool tb_widget_carry(tb_widget source, const tb_gui_drag_desc *desc);
 
 /** @brief What is being dragged; NULL when nothing is. Borrowed until the
- * drag ends. */
+ * drag ends.
+ * @param gui Required.
+ * @return The drag, the GUI's, borrowed until the drag ends; NULL when nothing is dragged. */
 TB_API const tb_gui_drag *tb_gui_dragging(const tb_gui *gui);
 
-/** @brief End the drag under way with nothing dropped. */
+/** @brief End the drag under way with nothing dropped.
+ * @param gui Required; with no drag under way, nothing is done. */
 TB_API void tb_gui_cancel_drag(tb_gui *gui);
 
 /** @brief How far the mouse moves from a press, in units, before a drag
@@ -832,6 +878,7 @@ TB_API void tb_gui_cancel_drag(tb_gui *gui);
  * drop: a press of the left button on it, moved #TB_GUI_DRAG_DISTANCE
  * units, begins a drag of what `desc` describes (tb_widget_drag()). A
  * widget is the source of one thing; setting it again replaces it.
+ * @param widget Any widget.
  * @param desc What it drags, copied; NULL makes it no source.
  * @return false for a stale handle.
  */
@@ -884,8 +931,11 @@ typedef enum tb_gui_role
     TB_GUI_ROLE_COUNT
 } tb_gui_role;
 
-/** @brief Name a role: "button", "text_field". @return Static; "unknown"
- * for no role. @par Threading Thread-safe. */
+/** @brief Name a role: "button", "text_field".
+ * @param role Any value; #TB_GUI_ROLE_NONE is "none".
+ * @return A string with static storage duration; "unknown" for a value that is no role. Never
+ * NULL.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_gui_role_name(tb_gui_role role);
 
 /* ---------------------------------------------------------------------------
@@ -1011,21 +1061,30 @@ struct tb_widget_class
 /**
  * @brief Register a kind, so that it is found by its name: by layout
  * files, and the editor. The engine's are registered when a GUI is made.
+ * @param gui Required.
  * @param kind Required; borrowed until the GUI is destroyed or the kind is
  * taken out (tb_gui_unregister_class()).
  * @return false when another of its name is registered.
  */
 TB_API bool tb_gui_register_class(tb_gui *gui, const tb_widget_class *kind);
 
-/** @brief A registered kind, by name. @param name Required.
- * @return NULL when none is registered by that name. */
+/** @brief A registered kind, by name.
+ * @param gui Required.
+ * @param name Required.
+ * @return The kind as it was registered: its registrant's, valid while it stays registered. NULL
+ * when none is registered by that name. */
 TB_API const tb_widget_class *tb_gui_find_class(const tb_gui *gui, const char *name);
 
-/** @brief How many kinds are registered. */
+/** @brief How many kinds are registered.
+ * @param gui Required.
+ * @return The count. */
 TB_API size_t tb_gui_class_count(const tb_gui *gui);
 
 /** @brief A registered kind, by index, in the order registered.
- * @return NULL past the end. */
+ * @param gui Required.
+ * @param index Which, from 0.
+ * @return The kind as it was registered: its registrant's, valid while it stays registered. NULL
+ * past the end. */
 TB_API const tb_widget_class *tb_gui_class_at(const tb_gui *gui, size_t index);
 
 /** @brief What taking an entry out of a GUI's registries came to
@@ -1040,7 +1099,11 @@ typedef enum tb_gui_registry_result
 } tb_gui_registry_result;
 
 /** @brief Name a result, for a message: "in use"; "unknown result" for
- * another value. Static. @par Threading Thread-safe. */
+ * another value. Static.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for a value that is no result.
+ * Never NULL.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_gui_registry_result_name(tb_gui_registry_result result);
 
 /**
@@ -1073,11 +1136,17 @@ TB_API size_t tb_gui_class_widget_count(const tb_gui *gui, const tb_widget_class
  */
 TB_API tb_gui_registry_result tb_gui_unregister_class(tb_gui *gui, const char *name);
 
-/** @brief The engine's kinds. @par Threading Thread-safe. */
+/** @brief The engine's kinds.
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_frame_class(void);
-/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+/** @brief See tb_frame_class().
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_label_class(void);
-/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+/** @brief See tb_frame_class().
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_button_class(void);
 
 /* ---------------------------------------------------------------------------
@@ -1096,41 +1165,68 @@ TB_API tb_widget tb_widget_create(tb_widget parent, const tb_widget_class *kind)
 /**
  * @brief Destroy a widget and its children, its children first. Their
  * handles go stale at once. The root is never destroyed: it is emptied.
+ * @param widget Any widget; a stale handle does nothing.
  */
 TB_API void tb_widget_destroy(tb_widget widget);
 
-/** @brief Whether a handle is of a widget alive. */
+/** @brief Whether a handle is of a widget alive.
+ * @param widget Any handle of a GUI that lives, or no widget.
+ * @return false for a stale handle, and for no widget. */
 TB_API bool tb_widget_alive(tb_widget widget);
 
-/** @brief Whether two handles are of one widget. @par Threading Thread-safe. */
+/** @brief Whether two handles are of one widget.
+ * @param a Any handle.
+ * @param b Any handle.
+ * @return true when their GUI, index and generation are the same, whether the widget is alive or
+ * not.
+ * @par Threading Thread-safe. */
 TB_API bool tb_widget_equal(tb_widget a, tb_widget b);
 
-/** @brief A widget's parent; none for the root. */
+/** @brief A widget's parent; none for the root.
+ * @param widget Any widget.
+ * @return The parent, the GUI's: stale once it is destroyed. None for the root, or for a stale
+ * handle. */
 TB_API tb_widget tb_widget_parent(tb_widget widget);
 
-/** @brief A widget's first child, the first made; none when it has none. */
+/** @brief A widget's first child, the first made; none when it has none.
+ * @param widget Any widget.
+ * @return The first child, the GUI's: stale once it is destroyed. None when it has none, or for a
+ * stale handle. */
 TB_API tb_widget tb_widget_first_child(tb_widget widget);
 
-/** @brief The child of its parent after it; none for the last. */
+/** @brief The child of its parent after it; none for the last.
+ * @param widget Any widget.
+ * @return The next child of its parent, the GUI's: stale once it is destroyed. None for the last
+ * child, the root, or a stale handle. */
 TB_API tb_widget tb_widget_next_sibling(tb_widget widget);
 
-/** @brief How many children a widget has. */
+/** @brief How many children a widget has.
+ * @param widget Any widget.
+ * @return The count; 0 for a stale handle. */
 TB_API size_t tb_widget_child_count(tb_widget widget);
 
-/** @brief A widget's kind. */
+/** @brief A widget's kind.
+ * @param widget Any widget.
+ * @return The kind it was made of (tb_widget_create()), borrowed: its maker keeps it for as long
+ * as the widget lives. NULL for a stale handle. */
 TB_API const tb_widget_class *tb_widget_class_of(tb_widget widget);
 
 /** @brief A widget's data, of its kind's size: for a kind's own functions.
+ * @param widget Any widget.
  * @return Valid while the widget is alive; NULL for a stale handle or a kind
  * of no data. */
 TB_API void *tb_widget_data(tb_widget widget);
 
 /** @brief Where a widget is and how large, in units of the GUI, as the last
- * layout placed it; zero when it is not shown. */
+ * layout placed it; zero when it is not shown.
+ * @param widget Any widget.
+ * @return The rectangle, by value; zero for a stale handle, as for a widget not shown. */
 TB_API tb_canvas_rect tb_widget_rect(tb_widget widget);
 
 /** @brief The size a widget wants, its insets included, as the last layout
- * measured it. */
+ * measured it.
+ * @param widget Any widget.
+ * @return The width in `x` and the height in `y`, in units of the GUI; zero for a stale handle. */
 TB_API tb_vec2 tb_widget_natural_size(tb_widget widget);
 
 /**
@@ -1143,6 +1239,7 @@ TB_API tb_vec2 tb_widget_natural_size(tb_widget widget);
  * or whose children's places depend on anything else, its own data changed
  * by a function of its own, calls this when that changes.
  *
+ * @param widget Any widget.
  * @return false for a stale handle.
  */
 TB_API bool tb_widget_request_layout(tb_widget widget);
@@ -1166,65 +1263,95 @@ typedef enum tb_widget_state_flags
     TB_WIDGET_SELECTED = 1u << 6
 } tb_widget_state_flags;
 
-/** @brief What a widget is doing: #tb_widget_state_flags. */
+/** @brief What a widget is doing: #tb_widget_state_flags.
+ * @param widget Any widget.
+ * @return The flags; #TB_WIDGET_DISABLED alone for a widget not shown, or disabled itself or by an
+ * ancestor; 0 for a stale handle. */
 TB_API uint32_t tb_widget_state(tb_widget widget);
 
-/** @brief Set a widget's text: its `text` property. @param text Required;
+/** @brief Set a widget's text: its `text` property.
+ * @param widget Any widget.
+ * @param text Required;
  * copied. @return false when it has none, or the handle is stale. */
 TB_API bool tb_widget_set_text(tb_widget widget, const char *text);
 
-/** @brief A widget's text. @return Borrowed until it is set again; empty
+/** @brief A widget's text.
+ * @param widget Any widget; a stale handle gives empty text.
+ * @return Borrowed until it is set again; empty
  * when it has none. */
 TB_API tb_text tb_widget_text(tb_widget widget);
 
 /** @brief Enable a widget or disable it: a disabled widget, and every
- * widget in it, takes no events, no focus, and is drawn dimmed. */
+ * widget in it, takes no events, no focus, and is drawn dimmed.
+ * @param widget Any widget; a stale handle does nothing.
+ * @param enabled false to disable it. */
 TB_API void tb_widget_set_enabled(tb_widget widget, bool enabled);
 
-/** @brief Whether a widget is enabled itself, its ancestors aside. */
+/** @brief Whether a widget is enabled itself, its ancestors aside.
+ * @param widget Any widget.
+ * @return false for a widget disabled itself, and for a stale handle. */
 TB_API bool tb_widget_enabled(tb_widget widget);
 
 /** @brief Show a widget or hide it: a hidden widget, and every widget in
- * it, is neither drawn, found by the mouse, nor given space by the grid. */
+ * it, is neither drawn, found by the mouse, nor given space by the grid.
+ * @param widget Any widget; a stale handle does nothing.
+ * @param visible false to hide it. */
 TB_API void tb_widget_set_visible(tb_widget widget, bool visible);
 
-/** @brief Whether a widget is visible itself, its ancestors aside. */
+/** @brief Whether a widget is visible itself, its ancestors aside.
+ * @param widget Any widget.
+ * @return false for a widget hidden itself, and for a stale handle. */
 TB_API bool tb_widget_visible(tb_widget widget);
 
 /** @brief Name a widget's style, for themes' style classes.
+ * @param widget Any widget; a stale handle does nothing.
  * @param style Required; copied; "" for none. */
 TB_API void tb_widget_set_style(tb_widget widget, const char *style);
 
-/** @brief A widget's style. @return Borrowed until it is set again. */
+/** @brief A widget's style.
+ * @param widget Any widget; a stale handle gives empty text.
+ * @return Borrowed until it is set again. */
 TB_API tb_text tb_widget_style(tb_widget widget);
 
-/** @brief Name a widget, for finding it by path. @param name Required; copied. */
+/** @brief Name a widget, for finding it by path.
+ * @param widget Any widget; a stale handle does nothing.
+ * @param name Required; copied. */
 TB_API void tb_widget_set_name(tb_widget widget, const char *name);
 
-/** @brief A widget's name. @return Borrowed until it is set again. */
+/** @brief A widget's name.
+ * @param widget Any widget; a stale handle gives empty text.
+ * @return Borrowed until it is set again. */
 TB_API tb_text tb_widget_name(tb_widget widget);
 
 /** @brief Choose the cursor shown over a widget and the widgets in it that
- * choose none. #TB_CURSOR_COUNT chooses none: its parent's. */
+ * choose none. #TB_CURSOR_COUNT chooses none: its parent's.
+ * @param widget Any widget; a stale handle does nothing.
+ * @param cursor A shape, or #TB_CURSOR_COUNT for none; any other value changes nothing. */
 TB_API void tb_widget_set_cursor(tb_widget widget, tb_cursor cursor);
 
-/** @brief Choose how a widget takes the mouse. */
+/** @brief Choose how a widget takes the mouse.
+ * @param widget Any widget; a stale handle does nothing.
+ * @param filter How; a value that is not a #tb_gui_mouse_filter is ignored. */
 TB_API void tb_widget_set_mouse_filter(tb_widget widget, tb_gui_mouse_filter filter);
 
 /**
  * @brief Give a widget the keyboard's focus. One made visible a moment ago
  * takes it at once: the widgets are placed first when they need to be.
+ * @param widget Any widget.
  * @return false, changing nothing, when it is stale, its kind takes no
  * focus, or it is hidden, disabled, or behind a modal widget.
  */
 TB_API bool tb_widget_focus(tb_widget widget);
 
-/** @brief Take the focus from whichever widget has it. */
+/** @brief Take the focus from whichever widget has it.
+ * @param gui Required. */
 TB_API void tb_gui_clear_focus(tb_gui *gui);
 
 /** @brief Move the focus as Tab does: to the next widget that takes it, in
  * the order of the tree, around from the last to the first; or the one
- * before. Within the modal widget in front, when one is shown. */
+ * before. Within the modal widget in front, when one is shown.
+ * @param gui Required.
+ * @param backward true for the one before, as Shift+Tab; false for the next, as Tab. */
 TB_API void tb_gui_focus_next(tb_gui *gui, bool backward);
 
 /**
@@ -1232,11 +1359,13 @@ TB_API void tb_gui_focus_next(tb_gui *gui, bool backward);
  * them, over a shade, and alone in taking input until tb_widget_end_modal(),
  * or until it is hidden or destroyed. Modal widgets stack; the last shown
  * is in front. The focus leaves widgets behind it.
+ * @param widget Any widget but the root.
  * @return false for a stale handle or the root.
  */
 TB_API bool tb_widget_show_modal(tb_widget widget);
 
-/** @brief End a widget's being modal; the widget stays. */
+/** @brief End a widget's being modal; the widget stays.
+ * @param widget The modal widget; a stale handle, or a widget that is not modal, does nothing. */
 TB_API void tb_widget_end_modal(tb_widget widget);
 
 /* ---------------------------------------------------------------------------
@@ -1303,6 +1432,7 @@ typedef enum tb_gui_focus_wrap
  * is not a key, to be handled by the next tb_gui_update() in its order
  * among the window events fed. A game repeats a direction held, as a key
  * repeats.
+ * @param gui Required.
  * @param action Any but #TB_GUI_NAV_NONE and #TB_GUI_NAV_COUNT, which are
  * ignored.
  */
@@ -1314,17 +1444,25 @@ TB_API void tb_gui_feed_navigation(tb_gui *gui, tb_gui_nav action);
  * the arrows for the directions, Enter and Space for Accept, Escape for
  * Back, Tab and Shift+Tab for the next and previous widget, and
  * Control+Tab, Control+Page Down and their Shift and Page Up for the tabs.
+ * @param gui Required.
+ * @param key Any key but #TB_KEY_UNKNOWN.
  * @param modifiers #tb_modifier bits; a key with others held is another key.
  * @param action #TB_GUI_NAV_NONE unmaps the key.
- * @return false, changing nothing, for a key or action out of range.
+ * @return false, changing nothing, for a key or action out of range, for #TB_KEY_UNKNOWN, or for
+ * modifiers with bits that are not #tb_modifier's.
  */
 TB_API bool tb_gui_map_key(tb_gui *gui, tb_key key, uint32_t modifiers, tb_gui_nav action);
 
 /** @brief The action a key with exactly some modifiers is mapped to;
- * #TB_GUI_NAV_NONE for none. */
+ * #TB_GUI_NAV_NONE for none.
+ * @param gui Required.
+ * @param key Any key.
+ * @param modifiers #tb_modifier bits; other bits are ignored.
+ * @return The action; #TB_GUI_NAV_NONE for a key that is not mapped. */
 TB_API tb_gui_nav tb_gui_key_action(const tb_gui *gui, tb_key key, uint32_t modifiers);
 
-/** @brief Map the keys as a GUI starts: see tb_gui_map_key(). */
+/** @brief Map the keys as a GUI starts: see tb_gui_map_key().
+ * @param gui Required. */
 TB_API void tb_gui_reset_key_map(tb_gui *gui);
 
 /** @brief The seconds a direction is held before it repeats, by default. */
@@ -1386,7 +1524,8 @@ typedef struct tb_gui_input_desc
  */
 TB_API void tb_gui_use_input(tb_gui *gui, const tb_gui_input_desc *desc);
 
-/** @brief Unmap every key: the GUI then navigates only by the actions fed. */
+/** @brief Unmap every key: the GUI then navigates only by the actions fed.
+ * @param gui Required. */
 TB_API void tb_gui_clear_key_map(tb_gui *gui);
 
 /**
@@ -1410,6 +1549,7 @@ TB_API void tb_gui_clear_key_map(tb_gui *gui);
  * A widget that holds widgets that take the focus, as a notebook does its
  * pages, is placed by its part outside them, its tabs. With nothing focused
  * the focus goes to the default (tb_widget_focus_default()).
+ * @param gui Required.
  * @param direction #TB_GUI_NAV_UP, _DOWN, _LEFT, or _RIGHT.
  * @return Whether the focus moved.
  */
@@ -1428,6 +1568,7 @@ TB_API bool tb_gui_focus_direction(tb_gui *gui, tb_gui_nav direction);
  * layout file names them. The last given wins, by handle or by path. A
  * neighbour given by handle reads as its path from the root
  * (tb_widget_path()), and so is saved; as none when it has no path.
+ * @param widget Any widget.
  * @param side #TB_GUI_NAV_UP, _DOWN, _LEFT, _RIGHT; or _NEXT and
  * _PREVIOUS, for Tab and Shift+Tab.
  * @param neighbor The widget; none to forget the side's.
@@ -1436,7 +1577,12 @@ TB_API bool tb_gui_focus_direction(tb_gui *gui, tb_gui_nav direction);
 TB_API bool tb_widget_set_focus_neighbor(tb_widget widget, tb_gui_nav side, tb_widget neighbor);
 
 /** @brief A widget's neighbour on a side, as set; none when it has none or
- * it is stale. */
+ * it is stale.
+ * @param widget Any widget.
+ * @param side As tb_widget_set_focus_neighbor(); another side gives none.
+ * @return The neighbour, its own parent's: stale once it or an ancestor of it is destroyed
+ * (tb_widget_destroy()). None when the widget has none on that side, the neighbour given by handle
+ * is stale, a path finds no widget, or `widget` is stale. */
 TB_API tb_widget tb_widget_focus_neighbor(tb_widget widget, tb_gui_nav side);
 
 /**
@@ -1457,19 +1603,26 @@ TB_API bool tb_widget_focus_default(tb_widget container);
  * default, does not. A kind of #TB_WIDGET_CLASS_ENGAGES is given none of
  * the keys mapped to actions while it is not engaged: Accept engages it,
  * and any other key it uses, or text typed. Back lets it go.
+ * @param widget Any widget.
  * @return false for a widget without the focus.
  */
 TB_API bool tb_widget_engaged(tb_widget widget);
 
 /** @brief Engage the widget with the focus, or let it go.
+ * @param widget The widget with the focus.
+ * @param engaged true to engage it, false to let it go.
  * @return false, changing nothing, for a widget without the focus. */
 TB_API bool tb_widget_engage(tb_widget widget, bool engaged);
 
 /** @brief Whether the focus is shown: true once the keyboard or a gamepad
- * navigates, false once a mouse button is pressed (#TB_WIDGET_FOCUS_VISIBLE). */
+ * navigates, false once a mouse button is pressed (#TB_WIDGET_FOCUS_VISIBLE).
+ * @param gui Required.
+ * @return Whether the focus is shown. */
 TB_API bool tb_gui_focus_visible(const tb_gui *gui);
 
-/** @brief Show the focus, or hide it, until the next input changes it. */
+/** @brief Show the focus, or hide it, until the next input changes it.
+ * @param gui Required.
+ * @param visible true to show it, false to hide it. */
 TB_API void tb_gui_set_focus_visible(tb_gui *gui, bool visible);
 
 /* ---------------------------------------------------------------------------
@@ -1540,16 +1693,21 @@ typedef struct tb_grid_options
  * Every edge is placed on a whole pixel, so that cells side by side meet
  * with neither gap nor overlap at any scale.
  *
+ * @param widget Any widget but the root.
  * @param options Optional; NULL is zero.
- * @return false for a stale handle, the root, or a row or column below 0.
+ * @return false, changing nothing, for a stale handle, the root, a row or column below 0 or past
+ * INT32_MAX with its span, padding that is negative or not finite, or `sticky` bits that are not
+ * #tb_sticky's.
  */
 TB_API bool tb_grid(tb_widget widget, const tb_grid_options *options);
 
 /** @brief Take a widget out of its parent's grid: it is hidden, and its
- * options forgotten. */
+ * options forgotten.
+ * @param widget Any widget; a stale handle does nothing. */
 TB_API void tb_grid_forget(tb_widget widget);
 
 /** @brief Where a widget is in its parent's grid.
+ * @param widget Any widget.
  * @param[out] options Required. @return false when it is not in it. */
 TB_API bool tb_grid_info(tb_widget widget, tb_grid_options *options);
 
@@ -1566,28 +1724,46 @@ typedef struct tb_grid_track
 } tb_grid_track;
 
 /** @brief Configure a row of a widget's grid; the rows before it, and it,
- * exist from then on, even empty. @param track Required; copied.
- * @return false for a stale handle. */
+ * exist from then on, even empty.
+ * @param container The widget whose grid it is.
+ * @param row From 0; less than INT32_MAX.
+ * @param track Required; copied.
+ * @return false, changing nothing, for a stale handle, a row of INT32_MAX or more, or a weight,
+ * minimum size or pad that is negative or not finite. */
 TB_API bool tb_grid_row_configure(tb_widget container, size_t row, const tb_grid_track *track);
 
-/** @brief Configure a column of a widget's grid. As tb_grid_row_configure(). */
+/** @brief Configure a column of a widget's grid. As tb_grid_row_configure().
+ * @param container The widget whose grid it is.
+ * @param column From 0; less than INT32_MAX.
+ * @param track Required; copied.
+ * @return As tb_grid_row_configure(). */
 TB_API bool tb_grid_column_configure(tb_widget container, size_t column,
                                      const tb_grid_track *track);
 
 /** @brief Place a grid within its widget when it has extra space and no
- * weights to give it, Tk's `grid anchor`. #TB_GUI_ANCHOR_NW unless chosen. */
+ * weights to give it, Tk's `grid anchor`. #TB_GUI_ANCHOR_NW unless chosen.
+ * @param container The widget whose grid it is; a stale handle does nothing.
+ * @param anchor Where the grid goes; a value that is not a #tb_gui_anchor is ignored. */
 TB_API void tb_grid_anchor(tb_widget container, tb_gui_anchor anchor);
 
 /** @brief How many columns and rows a widget's grid has, as last laid out:
- * those of its widgets and those configured. */
+ * those of its widgets and those configured.
+ * @param container The widget whose grid it is.
+ * @param[out] columns Required; receives how many columns, 0 for a stale handle.
+ * @param[out] rows Required; receives how many rows, 0 for a stale handle. */
 TB_API void tb_grid_size(tb_widget container, size_t *columns, size_t *rows);
 
 /**
  * @brief The rectangle of cells of a widget's grid, as last laid out, Tk's
  * `grid bbox`: from the cell at `column`, `row` to the cell at `column2`,
  * `row2`, both included, in units of the GUI.
+ * @param container The widget whose grid it is.
+ * @param column The column of one corner's cell, from 0.
+ * @param row That cell's row, from 0.
+ * @param column2 The column of the opposite corner's cell; before or after `column`.
+ * @param row2 That cell's row; before or after `row`.
  * @param[out] rect Required.
- * @return false when the cells are not in the grid.
+ * @return false when the cells are not in the grid, or the widget is stale or not shown.
  */
 TB_API bool tb_grid_bbox(tb_widget container, size_t column, size_t row, size_t column2,
                          size_t row2, tb_canvas_rect *rect);
@@ -1595,7 +1771,9 @@ TB_API bool tb_grid_bbox(tb_widget container, size_t column, size_t row, size_t 
 /** @brief The size a widget's grid wants, in units, its insets not
  * counted, as the last layout measured it: its rows and columns summed. A
  * kind's measure() reads its own, already measured: a kind that scrolls
- * sizes itself from it. Zero for a stale handle. */
+ * sizes itself from it. Zero for a stale handle.
+ * @param container The widget whose grid it is.
+ * @return The size, by value; zero for a stale handle. */
 TB_API tb_vec2 tb_grid_request(tb_widget container);
 
 /* ---------------------------------------------------------------------------
@@ -1604,13 +1782,16 @@ TB_API tb_vec2 tb_grid_request(tb_widget container);
 
 /** @brief How far a widget of a kind that scrolls (tb_widget_class::viewport)
  * has its children scrolled, in units from their top left, as the last
- * layout kept it within its content. Zero for other widgets. */
+ * layout kept it within its content. Zero for other widgets.
+ * @param widget Any widget.
+ * @return The offset, by value; zero for a stale handle or a kind that does not scroll. */
 TB_API tb_vec2 tb_widget_scroll_offset(tb_widget widget);
 
 /**
  * @brief Scroll a widget's children: their top left `offset` units above
  * and left of its clip's. Kept, at the next layout, from 0 to as far as
  * the content goes past the clip.
+ * @param widget A widget of a kind that scrolls.
  * @param offset Finite; negative is 0.
  * @return false for a stale handle, or a kind that does not scroll.
  */
@@ -1621,6 +1802,7 @@ TB_API bool tb_widget_scroll_to(tb_widget widget, tb_vec2 offset);
  * nearest first: its top left edges, when it is larger than the clip. Tk's
  * `see`. The widgets are laid out first when something changed. The focus
  * given to a widget scrolls it into view so.
+ * @param widget Any widget.
  * @return false for a stale handle or a widget not shown.
  */
 TB_API bool tb_widget_see(tb_widget widget);
@@ -1678,20 +1860,25 @@ typedef struct tb_gui_popup_options
  * a kind that takes the focus on a click.
  *
  * Showing a widget already a popup moves it by its new options.
+ * @param widget Any widget but the root.
  * @param options Optional; NULL is zero.
  * @return false for a stale handle or the root.
  */
 TB_API bool tb_widget_popup(tb_widget widget, const tb_gui_popup_options *options);
 
 /** @brief Close a popup, and the popups in front of it, those first; each is
- * sent #TB_GUI_EVENT_POPUP_CLOSE. Nothing for a widget that is not one. */
+ * sent #TB_GUI_EVENT_POPUP_CLOSE. Nothing for a widget that is not one.
+ * @param widget The popup; a stale handle does nothing. */
 TB_API void tb_widget_close_popup(tb_widget widget);
 
-/** @brief Whether a widget is shown as a popup. */
+/** @brief Whether a widget is shown as a popup.
+ * @param widget Any widget.
+ * @return false for a stale handle. */
 TB_API bool tb_widget_is_popup(tb_widget widget);
 
 /** @brief Close every popup that is not passive, as a press outside them
- * does. */
+ * does.
+ * @param gui Required. */
 TB_API void tb_gui_close_popups(tb_gui *gui);
 
 /* ---------------------------------------------------------------------------
@@ -1717,51 +1904,80 @@ typedef struct tb_gui_text_block
 
 /** @brief The size text takes, in units, measured at the frame's pixels,
  * in the root's style (tb_widget_measure_text()).
- * @param block Required. */
+ * @param gui Required.
+ * @param block Required.
+ * @return The size, by value; zero for empty text, or when no font is found for it. */
 TB_API tb_vec2 tb_gui_measure_text(tb_gui *gui, const tb_gui_text_block *block);
 
-/** @brief The widget being drawn's place and size, in units. @param paint Required. */
+/** @brief The widget being drawn's place and size, in units. @param paint Required.
+ * @return The rectangle, by value. */
 TB_API tb_canvas_rect tb_gui_paint_rect(const tb_gui_paint *paint);
 
 /** @brief What of the widget being drawn can be seen, in units: its
  * rectangle cut by its ancestors' clips. A kind of many rows draws only
- * those inside it. @param paint Required. */
+ * those inside it. @param paint Required.
+ * @return The rectangle, by value. */
 TB_API tb_canvas_rect tb_gui_paint_clip(const tb_gui_paint *paint);
 
 /** @brief Fill a rectangle, its corners rounded by `radius`, within the
- * widget's clip. @param paint Required. */
+ * widget's clip. @param paint Required.
+ * @param rect The rectangle, in units of the GUI, or of the paint's view
+ * (tb_gui_paint_set_view()).
+ * @param radius The radius of its corners, in the same units.
+ * @param color RGBA from 0 to 1, straight alpha; zero alpha draws nothing. */
 TB_API void tb_gui_paint_fill(tb_gui_paint *paint, tb_canvas_rect rect, float radius,
                               tb_vec4 color);
 
 /** @brief Outline a rectangle inside its edges, `thickness` units wide, at
- * least a pixel. @param paint Required. */
+ * least a pixel. @param paint Required.
+ * @param rect The rectangle, in units of the GUI, or of the paint's view
+ * (tb_gui_paint_set_view()).
+ * @param radius The radius of its corners, in the same units.
+ * @param thickness In the same units; 0 or less draws nothing.
+ * @param color RGBA from 0 to 1, straight alpha; zero alpha draws nothing. */
 TB_API void tb_gui_paint_outline(tb_gui_paint *paint, tb_canvas_rect rect, float radius,
                                  float thickness, tb_vec4 color);
 
-/** @brief A line. @param paint Required. */
+/** @brief A line. @param paint Required.
+ * @param from Where it starts, in units of the GUI, or of the paint's view
+ * (tb_gui_paint_set_view()).
+ * @param to Where it ends.
+ * @param thickness Its width, in the same units.
+ * @param color RGBA from 0 to 1, straight alpha. */
 TB_API void tb_gui_paint_line(tb_gui_paint *paint, tb_vec2 from, tb_vec2 to, float thickness,
                               tb_vec4 color);
 
 /** @brief A filled circle: a port of a node, a key of a timeline.
- * @param paint Required. */
+ * @param paint Required.
+ * @param center Its middle, in units of the GUI, or of the paint's view (tb_gui_paint_set_view()).
+ * @param radius In the same units. A circle wholly outside the widget's clip is not drawn.
+ * @param color RGBA from 0 to 1, straight alpha. */
 TB_API void tb_gui_paint_circle(tb_gui_paint *paint, tb_vec2 center, float radius, tb_vec4 color);
 
 /**
  * @brief Part of a circle's edge: a dial, a cooldown's ring, a gauge. It is
  * drawn as lines, as many as its length on the display asks for.
  * @param paint Required.
+ * @param center The circle's middle, in units of the GUI, or of the paint's view
+ * (tb_gui_paint_set_view()).
  * @param radius To the middle of the line.
  * @param from Where it starts, in turns clockwise from the top: 0.25 is
  * the right, 0.5 the bottom.
  * @param to Where it ends, in turns; less than `from` draws it the other
  * way round. A whole turn apart is the whole circle.
+ * @param thickness The line's width, in the same units.
+ * @param color RGBA from 0 to 1, straight alpha.
  */
 TB_API void tb_gui_paint_arc(tb_gui_paint *paint, tb_vec2 center, float radius, float from,
                              float to, float thickness, tb_vec4 color);
 
 /** @brief Lines from each point to the next. Segments wholly outside the
  * widget's clip are not drawn. @param paint Required. @param points
- * Required when `count` is more than 0. */
+ * Required when `count` is more than 0.
+ * @param count How many points; fewer than 2 draws nothing.
+ * @param thickness The lines' width, in units of the GUI, or of the paint's view
+ * (tb_gui_paint_set_view()), as the points are.
+ * @param color RGBA from 0 to 1, straight alpha. */
 TB_API void tb_gui_paint_polyline(tb_gui_paint *paint, const tb_vec2 *points, size_t count,
                                   float thickness, tb_vec4 color);
 
@@ -1771,6 +1987,13 @@ TB_API void tb_gui_paint_polyline(tb_gui_paint *paint, const tb_vec2 *points, si
  * its length on the display asks for, and not at all when it is wholly
  * outside the widget's clip.
  * @param paint Required.
+ * @param from Where it starts, in units of the GUI, or of the paint's view
+ * (tb_gui_paint_set_view()).
+ * @param control_from The point it leaves `from` toward.
+ * @param control_to The point it comes to `to` from.
+ * @param to Where it ends.
+ * @param thickness Its width, in the same units.
+ * @param color RGBA from 0 to 1, straight alpha.
  */
 TB_API void tb_gui_paint_curve(tb_gui_paint *paint, tb_vec2 from, tb_vec2 control_from,
                                tb_vec2 control_to, tb_vec2 to, float thickness, tb_vec4 color);
@@ -1801,15 +2024,26 @@ TB_API void tb_gui_paint_set_view(tb_gui_paint *paint, const tb_paint_view *view
 
 /** @brief The part of the content a paint's view shows, in the content's
  * coordinates: what need be painted, and what may be left out. Without a
- * view, the widget's clip. @param paint Required. */
+ * view, the widget's clip. @param paint Required.
+ * @return The rectangle, by value. */
 TB_API tb_canvas_rect tb_gui_paint_view_bounds(const tb_gui_paint *paint);
 
 /** @brief A point of the GUI, the mouse's, in a view's content, for a
- * widget whose rectangle is `rect`. @par Threading Thread-safe. */
+ * widget whose rectangle is `rect`.
+ * @param view Required; a zoom that is not more than 0 is 1.
+ * @param rect The widget's rectangle, in units of the GUI.
+ * @param point The point, in units of the GUI.
+ * @return The point, in the content's coordinates.
+ * @par Threading Thread-safe. */
 TB_API tb_vec2 tb_paint_view_point(const tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point);
 
 /** @brief A point of a view's content in units of the GUI, for a widget
- * whose rectangle is `rect`. @par Threading Thread-safe. */
+ * whose rectangle is `rect`.
+ * @param view Required; a zoom that is not more than 0 is 1.
+ * @param rect The widget's rectangle, in units of the GUI.
+ * @param point The point, in the content's coordinates.
+ * @return The point, in units of the GUI.
+ * @par Threading Thread-safe. */
 TB_API tb_vec2 tb_paint_view_place(const tb_paint_view *view, tb_canvas_rect rect, tb_vec2 point);
 
 /**
@@ -1817,6 +2051,7 @@ TB_API tb_vec2 tb_paint_view_place(const tb_paint_view *view, tb_canvas_rect rec
  * that what is under the point stays under it: what a wheel does.
  * @param view Required.
  * @param rect The widget's rectangle.
+ * @param point The point that stays where it is, in units of the GUI.
  * @param factor More than 1 zooms in.
  * @param least The least zoom it comes to; more than 0.
  * @param most The most.
@@ -1828,13 +2063,19 @@ TB_API void tb_paint_view_zoom_about(tb_paint_view *view, tb_canvas_rect rect, t
 /** @brief Text set in a rectangle and clipped to it: a line by its capitals'
  * middle when it is anchored at the middle, as labels and buttons beside
  * one another line up; text wider than the rectangle from its left edge,
- * cut off at the right. @param paint Required. @param block Required. */
+ * cut off at the right. @param paint Required. @param block Required.
+ * @param rect The rectangle, in units of the GUI, or of the paint's view
+ * (tb_gui_paint_set_view()).
+ * @param color RGBA from 0 to 1, straight alpha; zero alpha draws nothing. */
 TB_API void tb_gui_paint_text(tb_gui_paint *paint, const tb_gui_text_block *block,
                               tb_canvas_rect rect, tb_vec4 color);
 
 /** @brief An image stretched over a rectangle and tinted, within the
  * widget's clip. @param paint Required. @param image Required; alive until
- * the frame that draws it ends. */
+ * the frame that draws it ends.
+ * @param rect The rectangle, in units of the GUI, or of the paint's view
+ * (tb_gui_paint_set_view()).
+ * @param tint Multiplies the image's colors; zero alpha draws nothing. */
 TB_API void tb_gui_paint_image(tb_gui_paint *paint, const tb_image *image, tb_canvas_rect rect,
                                tb_vec4 tint);
 
@@ -1851,8 +2092,11 @@ typedef struct tb_frame_desc
     bool border;     /**< Outlined with its style's border. */
 } tb_frame_desc;
 
-/** @brief Make a frame. @param desc Optional; NULL is zero. @return None
- * when `parent` is stale. */
+/** @brief Make a frame.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional; NULL is zero.
+ * @return The frame, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale. */
 TB_API tb_widget tb_frame(tb_widget parent, const tb_frame_desc *desc);
 
 /** @brief A label: text that is read. Properties: `text`, `wrap_length`,
@@ -1866,7 +2110,11 @@ typedef struct tb_label_desc
     tb_font_spec font;     /**< Its font; zero is its style's. */
 } tb_label_desc;
 
-/** @brief Make a label. @param desc Optional. @return None when `parent` is stale. */
+/** @brief Make a label.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
+ * @return The label, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale. */
 TB_API tb_widget tb_label(tb_widget parent, const tb_label_desc *desc);
 
 /** @brief A button: text that is clicked, or pressed with Space or Enter
@@ -1880,7 +2128,11 @@ typedef struct tb_button_desc
     bool is_default;          /**< Drawn as a dialog's default button, ringed by the accent. */
 } tb_button_desc;
 
-/** @brief Make a button. @param desc Optional. @return None when `parent` is stale. */
+/** @brief Make a button.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
+ * @return The button, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale. */
 TB_API tb_widget tb_button(tb_widget parent, const tb_button_desc *desc);
 
 /* ---------------------------------------------------------------------------
@@ -1912,39 +2164,67 @@ typedef void tb_var_callback(tb_var var, void *user);
  * A variable lives until tb_var_destroy() or its GUI is destroyed; widgets
  * that show one destroyed show nothing, as if they had none.
  *
+ * @param gui Required.
  * @param initial Required: of #TB_GUI_TYPE_BOOL, #TB_GUI_TYPE_INT,
  * #TB_GUI_TYPE_FLOAT (finite), or #TB_GUI_TYPE_TEXT (copied); its type is
  * the variable's.
- * @return The variable; none for a value of another type.
+ * @return The variable, the GUI's: stale once it is destroyed (tb_var_destroy()), and not used
+ * after its GUI is destroyed. None for a value of another type, or a number that is not finite.
  */
 TB_API tb_var tb_var_create(tb_gui *gui, const tb_gui_value *initial);
 
-/** @brief Make a bool variable, Tk's `BooleanVar`. */
+/** @brief Make a bool variable, Tk's `BooleanVar`.
+ * @param gui Required.
+ * @param value What it holds at first.
+ * @return The variable, the GUI's, as tb_var_create() gives it: stale once it is destroyed. Never
+ * none. */
 TB_API tb_var tb_var_bool(tb_gui *gui, bool value);
-/** @brief Make an integer variable, Tk's `IntVar`. */
+/** @brief Make an integer variable, Tk's `IntVar`.
+ * @param gui Required.
+ * @param value What it holds at first.
+ * @return The variable, the GUI's, as tb_var_create() gives it: stale once it is destroyed. Never
+ * none. */
 TB_API tb_var tb_var_int(tb_gui *gui, int32_t value);
-/** @brief Make a number variable, Tk's `DoubleVar`. @param value Finite. */
+/** @brief Make a number variable, Tk's `DoubleVar`.
+ * @param gui Required.
+ * @param value Finite.
+ * @return The variable, the GUI's, as tb_var_create() gives it: stale once it is destroyed. Never
+ * none. */
 TB_API tb_var tb_var_float(tb_gui *gui, double value);
-/** @brief Make a text variable, Tk's `StringVar`. @param value Required; copied. */
+/** @brief Make a text variable, Tk's `StringVar`.
+ * @param gui Required.
+ * @param value Required; copied.
+ * @return The variable, the GUI's, as tb_var_create() gives it: stale once it is destroyed. Never
+ * none. */
 TB_API tb_var tb_var_string(tb_gui *gui, const char *value);
 
 /** @brief Destroy a variable: its handles go stale, its traces and its
- * binding to a setting end. A stale handle is ignored. */
+ * binding to a setting end. A stale handle is ignored.
+ * @param var The variable; a stale handle is ignored. */
 TB_API void tb_var_destroy(tb_var var);
 
-/** @brief Whether a handle is of a variable alive. */
+/** @brief Whether a handle is of a variable alive.
+ * @param var Any handle.
+ * @return false for a stale handle, or for no variable. */
 TB_API bool tb_var_alive(tb_var var);
 
-/** @brief Whether two handles are of one variable. @par Threading Thread-safe. */
+/** @brief Whether two handles are of one variable.
+ * @param a Any handle, stale or not.
+ * @param b Any handle, stale or not.
+ * @return true when both are handles of the same variable, alive or not, or both are no variable.
+ * @par Threading Thread-safe. */
 TB_API bool tb_var_equal(tb_var a, tb_var b);
 
 /** @brief A variable's type: #TB_GUI_TYPE_BOOL, #TB_GUI_TYPE_INT,
  * #TB_GUI_TYPE_FLOAT, or #TB_GUI_TYPE_TEXT; #TB_GUI_TYPE_COUNT for a stale
- * handle. */
+ * handle.
+ * @param var Any variable.
+ * @return The type; #TB_GUI_TYPE_COUNT for a stale handle. */
 TB_API tb_gui_type tb_var_type(tb_var var);
 
 /**
  * @brief Read a variable.
+ * @param var Any variable.
  * @param[out] value Required; of the variable's type. Text is borrowed until
  * the variable changes.
  * @return false for a stale handle.
@@ -1955,6 +2235,7 @@ TB_API bool tb_var_get(tb_var var, tb_gui_value *value);
  * @brief Set a variable from a value of any of the four types, converted
  * to the variable's as the typed setters do (tb_var_set_bool(),
  * tb_var_set_int(), tb_var_set_float(), tb_var_set_text()).
+ * @param var Any variable.
  * @param value Required.
  * @return false, changing nothing, when the value does not convert, its
  * setting refuses it, or the handle is stale.
@@ -1964,19 +2245,28 @@ TB_API bool tb_var_set(tb_var var, const tb_gui_value *value);
 /**
  * @brief Set a variable to a bool: a number variable takes 1 or 0, and a
  * text variable "1" or "0", as Tk's do.
+ * @param var Any variable.
+ * @param value The bool; an integer variable takes 1 or 0, as a number variable does.
  * @return false, changing nothing, when its setting refuses it or the
  * handle is stale. Setting a variable to its value changes nothing.
  */
 TB_API bool tb_var_set_bool(tb_var var, bool value);
 
 /** @brief Set a variable to an integer: a bool variable is true for any but
- * 0, and a text variable takes its digits. As tb_var_set_bool(). */
+ * 0, and a text variable takes its digits. As tb_var_set_bool().
+ * @param var The variable to set, of any type.
+ * @param value Any integer; a number variable takes it exactly.
+ * @return As tb_var_set_bool(). */
 TB_API bool tb_var_set_int(tb_var var, int32_t value);
 
 /** @brief Set a variable to a number: an integer variable takes the nearest
  * whole number, and a text variable the shortest digits that read back as
  * it. As tb_var_set_bool(); false for a number not finite, or out of an
- * integer's range. */
+ * integer's range.
+ * @param var The variable to set, of any type.
+ * @param value Finite.
+ * @return As tb_var_set_bool(); false also for a number not finite, or one an integer variable
+ * cannot hold. */
 TB_API bool tb_var_set_float(tb_var var, double value);
 
 /**
@@ -1984,6 +2274,7 @@ TB_API bool tb_var_set_float(tb_var var, double value);
  * variable takes `true`, `false`, `1`, `0`, `on`, `off`, `yes`, or `no`, in
  * any case; an integer variable decimal digits with an optional sign; a
  * number variable a decimal number; a text variable the text itself.
+ * @param var The variable to set, of any type.
  * @param text Required; UTF-8.
  * @return false, changing nothing, when the text is not a value of the
  * variable's type, its setting refuses it, or the handle is stale.
@@ -1991,24 +2282,36 @@ TB_API bool tb_var_set_float(tb_var var, double value);
 TB_API bool tb_var_set_text(tb_var var, const char *text);
 
 /** @brief A variable as a bool: a number's not 0, text that reads as true.
- * false for a stale handle. */
+ * false for a stale handle.
+ * @param var The variable to read, of any type.
+ * @return Its value as a bool; false for text that reads as neither true nor false, or for a stale
+ * handle. */
 TB_API bool tb_var_get_bool(tb_var var);
 
 /** @brief A variable as an integer: a bool's 1 or 0, a number's nearest,
- * text's digits; 0 when it reads as none, or for a stale handle. */
+ * text's digits; 0 when it reads as none, or for a stale handle.
+ * @param var The variable to read, of any type.
+ * @return Its value as an integer; 0 for text that is no number, a number out of an integer's
+ * range, or a stale handle. */
 TB_API int32_t tb_var_get_int(tb_var var);
 
 /** @brief A variable as a number: a bool's 1 or 0, text's digits; 0 when
- * it reads as none, or for a stale handle. */
+ * it reads as none, or for a stale handle.
+ * @param var The variable to read, of any type.
+ * @return Its value as a number; 0 for text that is no number, or for a stale handle. */
 TB_API double tb_var_get_float(tb_var var);
 
 /** @brief A variable as text: a bool as "1" or "0", a number in the
- * shortest digits that read back as it. @return Borrowed until the
+ * shortest digits that read back as it.
+ * @param var The variable to read, of any type.
+ * @return Borrowed until the
  * variable changes; empty for a stale handle. */
 TB_API tb_text tb_var_get_text(tb_var var);
 
 /** @brief A variable's version: one more each time its value changes.
- * 0 for a stale handle. */
+ * 0 for a stale handle.
+ * @param var The variable.
+ * @return The version, 1 when the variable is made; 0 for a stale handle. */
 TB_API uint64_t tb_var_version(tb_var var);
 
 /**
@@ -2020,6 +2323,7 @@ TB_API uint64_t tb_var_version(tb_var var);
  * outside an update runs them in the next. An observer may set variables,
  * which runs their observers in the same update.
  *
+ * @param var The variable to watch.
  * @param callback Required.
  * @param user Given to it.
  * @return false for a stale handle.
@@ -2027,20 +2331,29 @@ TB_API uint64_t tb_var_version(tb_var var);
 TB_API bool tb_var_trace(tb_var var, tb_var_callback *callback, void *user);
 
 /** @brief Stop calling a function a variable's change called.
+ * @param var The variable; a stale handle has none to remove, and gives 0.
  * @param callback The function; NULL for every one.
  * @param user Its argument; ignored when `callback` is NULL.
  * @return How many were removed. */
 TB_API size_t tb_var_untrace(tb_var var, tb_var_callback *callback, void *user);
 
 /** @brief Name a variable, for layout files to find it by
- * (tb_gui_find_var()). @param name Required; copied; "" for none. */
+ * (tb_gui_find_var()).
+ * @param var The variable; a stale handle does nothing.
+ * @param name Required; copied; "" for none. */
 TB_API void tb_var_set_name(tb_var var, const char *name);
 
-/** @brief A variable's name. @return Borrowed until it is named again. */
+/** @brief A variable's name.
+ * @param var The variable; a stale handle, like a variable with no name, gives "".
+ * @return Borrowed until it is named again. */
 TB_API tb_text tb_var_name(tb_var var);
 
-/** @brief A variable by its name. @param name Required.
- * @return None when no variable alive has it; the first made when several do. */
+/** @brief A variable by its name.
+ * @param gui Required.
+ * @param name Required.
+ * @return The variable, the GUI's: stale once it is destroyed (tb_var_destroy()). None when no
+ * variable alive has the name, or the name is ""; one of them when several do (the first made, if
+ * no variable was ever destroyed). */
 TB_API tb_var tb_gui_find_var(tb_gui *gui, const char *name);
 
 /**
@@ -2065,6 +2378,7 @@ TB_API tb_var tb_gui_find_var(tb_gui *gui, const char *name);
  * whether it did. Values are set at the setting's runtime layer
  * (#TB_SETTING_LAYER_RUNTIME's), as an options menu's are.
  *
+ * @param var The variable to bind, or to end the binding of.
  * @param setting Optional; NULL ends the binding. Borrowed: it outlives the
  * binding, or the variable.
  * @return false, binding nothing, when the variable's type does not bind to
@@ -2072,12 +2386,19 @@ TB_API tb_var tb_gui_find_var(tb_gui *gui, const char *name);
  */
 TB_API bool tb_var_bind_setting(tb_var var, tb_setting *setting);
 
-/** @brief The setting a variable is bound to; NULL for none. */
+/** @brief The setting a variable is bound to; NULL for none.
+ * @param var The variable.
+ * @return The setting, borrowed: the one given to tb_var_bind_setting() or
+ * tb_var_bind_setting_deferred(), which the variable does not own. NULL when it is bound to none,
+ * or for a stale handle. */
 TB_API tb_setting *tb_var_setting(tb_var var);
 
 /** @brief Whether a variable's setting holds the variable's value: true
  * when it is bound to none. False while a text variable holds text its
- * setting refused. */
+ * setting refused.
+ * @param var The variable.
+ * @return false only while a text variable holds text its setting refused, or, deferred, would
+ * refuse; true otherwise, also for a stale handle. */
 TB_API bool tb_var_setting_accepts(tb_var var);
 
 /**
@@ -2093,27 +2414,37 @@ TB_API bool tb_var_setting_accepts(tb_var var);
  * follows the setting's changes as a variable bound at once does; while it
  * holds one, it keeps it.
  *
+ * @param var The variable to bind.
  * @param setting Required; borrowed: it outlives the binding, or the variable.
  * @return false, binding nothing, as tb_var_bind_setting() does.
  */
 TB_API bool tb_var_bind_setting_deferred(tb_var var, tb_setting *setting);
 
-/** @brief Whether a variable is bound to its setting deferred. */
+/** @brief Whether a variable is bound to its setting deferred.
+ * @param var The variable.
+ * @return true while it is bound by tb_var_bind_setting_deferred(); false once it is bound at once
+ * or to none, or for a stale handle. */
 TB_API bool tb_var_deferred(tb_var var);
 
 /** @brief Whether a deferred variable holds a value its setting does not:
- * a change not yet applied. False for any other variable. */
+ * a change not yet applied. False for any other variable.
+ * @param var The variable.
+ * @return true for a change not yet applied; false for a variable not deferred, or a stale handle.
+ */
 TB_API bool tb_var_pending(tb_var var);
 
 /** @brief Give a deferred variable's setting the value it holds, at the
  * setting's runtime layer; the variable then takes the setting's value.
+ * @param var A variable bound deferred; any other has nothing to apply.
  * @return true when the setting took it, or there was nothing to apply;
  * false, the variable keeping its value, when the setting refused it, or
  * the handle is stale. */
 TB_API bool tb_var_apply(tb_var var);
 
 /** @brief Give a bound variable its setting's value, letting go of what a
- * deferred one held. @return false when it is bound to none, or stale. */
+ * deferred one held.
+ * @param var A variable bound to a setting, deferred or at once.
+ * @return false when it is bound to none, or stale. */
 TB_API bool tb_var_revert(tb_var var);
 
 /**
@@ -2122,25 +2453,32 @@ TB_API bool tb_var_revert(tb_var var);
  * player's choices or the command line's, as an options menu's Defaults.
  * A deferred variable holds it until it is applied; any other gives it to
  * its setting at once.
+ * @param var A variable bound to a setting, deferred or at once.
  * @return false when it is bound to none, the handle is stale, or the value
  * does not convert to the variable's type.
  */
 TB_API bool tb_var_restore_default(tb_var var);
 
 /** @brief Apply every deferred variable of a GUI (tb_var_apply()), in the
- * order they were made. @return false when a setting refused a value; the
+ * order they were made.
+ * @param gui Required.
+ * @return false when a setting refused a value; the
  * others are applied all the same. */
 TB_API bool tb_gui_apply_settings(tb_gui *gui);
 
-/** @brief Revert every deferred variable of a GUI (tb_var_revert()). */
+/** @brief Revert every deferred variable of a GUI (tb_var_revert()).
+ * @param gui Required. */
 TB_API void tb_gui_revert_settings(tb_gui *gui);
 
 /** @brief Give every deferred variable of a GUI its setting's default
- * (tb_var_restore_default()), to hold until applied. */
+ * (tb_var_restore_default()), to hold until applied.
+ * @param gui Required. */
 TB_API void tb_gui_restore_default_settings(tb_gui *gui);
 
 /** @brief Whether any deferred variable of a GUI holds a change not yet
- * applied (tb_var_pending()). */
+ * applied (tb_var_pending()).
+ * @param gui Required.
+ * @return true when one does; false when none does. */
 TB_API bool tb_gui_settings_pending(tb_gui *gui);
 
 /* ---------------------------------------------------------------------------
@@ -2155,6 +2493,7 @@ TB_API void tb_gui_refuse_edit(tb_widget widget);
 /**
  * @brief Where the caret and the selection are in a widget's text: an
  * entry, a text box, or a spin box.
+ * @param widget An entry, a text box, or a spin box.
  * @param[out] caret Required; a byte offset.
  * @param[out] anchor Required; the selection's other end, the caret when none.
  * @return false when it edits no text, or the handle is stale.
@@ -2162,7 +2501,12 @@ TB_API void tb_gui_refuse_edit(tb_widget widget);
 TB_API bool tb_widget_selection(tb_widget widget, size_t *caret, size_t *anchor);
 
 /** @brief Place the caret and the selection in a widget's text, kept within
- * it and on characters' boundaries. @return false when it edits no text. */
+ * it and on characters' boundaries.
+ * @param widget An entry, a text box, or a spin box; a stale handle gives false.
+ * @param caret A byte offset; past the end is the end, and one within a character is moved back to
+ * the character's first byte.
+ * @param anchor The selection's other end, kept as `caret` is; equal to `caret` for no selection.
+ * @return false when it edits no text. */
 TB_API bool tb_widget_select(tb_widget widget, size_t caret, size_t anchor);
 
 /**
@@ -2172,20 +2516,27 @@ TB_API bool tb_widget_select(tb_widget widget, size_t caret, size_t anchor);
  * erased are each one. The text it puts back is validated, set in the
  * widget's variable and sent as a change, as any edit is. Text the program
  * sets, or a variable brings, starts the edits over.
+ * @param widget An entry, a text box, or a spin box; a stale handle gives false.
  * @return false when there is nothing to take back, the widget is read
  * only, or it edits no text.
  */
 TB_API bool tb_widget_undo(tb_widget widget);
 
 /** @brief Make again the last edit taken back, as Control+Y, or
- * Control+Shift+Z, does. @return false when there is none. */
+ * Control+Shift+Z, does.
+ * @param widget An entry, a text box, or a spin box; a stale handle gives false.
+ * @return false when there is none, the widget is read only, or it edits no text. */
 TB_API bool tb_widget_redo(tb_widget widget);
 
 /** @brief How many edits of a widget's text there are to take back, for an
- * Edit menu to offer Undo. 0 when it edits no text. */
+ * Edit menu to offer Undo. 0 when it edits no text.
+ * @param widget An entry, a text box, or a spin box.
+ * @return The count; 0 when it edits no text, or for a stale handle. */
 TB_API size_t tb_widget_undo_count(tb_widget widget);
 
-/** @brief How many edits taken back there are to make again. */
+/** @brief How many edits taken back there are to make again.
+ * @param widget An entry, a text box, or a spin box.
+ * @return The count; 0 when it edits no text, or for a stale handle. */
 TB_API size_t tb_widget_redo_count(tb_widget widget);
 
 /**
@@ -2194,6 +2545,7 @@ TB_API size_t tb_widget_redo_count(tb_widget widget);
  * step to take back, set in the widget's variable and sent as a change;
  * the caret goes after it. What a Replace command, a snippet or a
  * completion does, where tb_widget_set_text() would start the edits over.
+ * @param widget An entry, a text box, or a spin box; a stale handle gives false.
  * @param begin The first byte replaced. @param end The byte after the last;
  * equal to `begin` to insert. Both on characters' boundaries.
  * @param text What to put there; copied.
@@ -2228,6 +2580,7 @@ TB_API size_t tb_gui_find_text(tb_text text, tb_text needle, size_t from, uint32
 /**
  * @brief The line and the column of a byte of a text, both from 1: lines
  * are what `\n` ends, and a column counts characters, not bytes.
+ * @param text The text, UTF-8; borrowed for the call.
  * @param offset A byte of the text, or its length. @param[out] line
  * Required. @param[out] column Required.
  * @par Threading Thread-safe.
@@ -2236,7 +2589,12 @@ TB_API void tb_gui_text_position(tb_text text, size_t offset, size_t *line, size
 
 /** @brief The byte of a text at a line and a column, both from 1: a line
  * past the last is the text's end, and a column past a line's end is that
- * line's end. @par Threading Thread-safe. */
+ * line's end.
+ * @param text The text, UTF-8; borrowed for the call.
+ * @param line From 1; 0 counts as 1.
+ * @param column From 1, in characters; 0 counts as 1.
+ * @return A byte offset into the text, at most its length.
+ * @par Threading Thread-safe. */
 TB_API size_t tb_gui_text_offset(tb_text text, size_t line, size_t column);
 
 /* ---------------------------------------------------------------------------
@@ -2338,7 +2696,9 @@ typedef struct tb_checkbutton_desc
 
 /** @brief Make a check button. A click, Space or Enter while it has the
  * focus, or tb_widget_invoke() toggles it: it sets its variable, sends
- * #TB_GUI_EVENT_CHANGED, and calls its command. @param desc Optional.
+ * #TB_GUI_EVENT_CHANGED, and calls its command.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
  * @return None when `parent` is stale. */
 TB_API tb_widget tb_checkbutton(tb_widget parent, const tb_checkbutton_desc *desc);
 
@@ -2358,6 +2718,7 @@ typedef struct tb_radiobutton_desc
  * A click, Space, Enter, or tb_widget_invoke() chooses it; the arrow keys
  * choose the one before or after it among its siblings of its variable, and
  * move the focus there; past the first or the last, they move the focus on.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional. @return None when `parent` is stale. */
 TB_API tb_widget tb_radiobutton(tb_widget parent, const tb_radiobutton_desc *desc);
 
@@ -2399,6 +2760,7 @@ typedef struct tb_entry_desc
  * change sends
  * #TB_GUI_EVENT_CHANGED. Enter and Escape are left to its ancestors: a
  * dialog's default button and its cancel.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional. @return None when `parent` is stale.
  */
 TB_API tb_widget tb_entry(tb_widget parent, const tb_entry_desc *desc);
@@ -2434,6 +2796,7 @@ typedef struct tb_text_box_desc
  * Control with Home and End to the start and the end. Text taller than it,
  * or wider when it does not wrap, scrolls to keep the caret in sight, and
  * with the wheel.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional. @return None when `parent` is stale.
  */
 TB_API tb_widget tb_text_box(tb_widget parent, const tb_text_box_desc *desc);
@@ -2473,7 +2836,12 @@ typedef size_t tb_text_highlighter(tb_widget widget, tb_text text, size_t begin,
                                    tb_text_box_span *spans, size_t capacity, void *user);
 
 /** @brief Give a text box a highlighter, or none (NULL): its text is then
- * drawn in the style's color. @return false for another kind. */
+ * drawn in the style's color.
+ * @param text_box A text box; a stale handle gives false.
+ * @param highlighter Asked for colors each time the box is drawn; NULL for none.
+ * @param user Given to the highlighter; borrowed, so the caller keeps it valid while the
+ * highlighter is set.
+ * @return false for another kind. */
 TB_API bool tb_text_box_set_highlighter(tb_widget text_box, tb_text_highlighter *highlighter,
                                         void *user);
 
@@ -2493,7 +2861,9 @@ typedef struct tb_text_box_line
  * @brief The rows of a text box that are in view, from the top: what a
  * gutter of line numbers draws beside, and what a marker in the margin is
  * placed by.
+ * @param text_box A text box; a stale handle gives 0.
  * @param[out] lines Required when `capacity` is more than 0.
+ * @param capacity How many `lines` has room for; no more are written.
  * @return How many were written; 0 for another kind.
  */
 TB_API size_t tb_text_box_lines(tb_widget text_box, tb_text_box_line *lines, size_t capacity);
@@ -2501,6 +2871,7 @@ TB_API size_t tb_text_box_lines(tb_widget text_box, tb_text_box_line *lines, siz
 /**
  * @brief How far a text box's text is scrolled, and how large it is: what
  * a scroll bar beside it shows.
+ * @param text_box A text box; a stale handle gives false.
  * @param[out] offset Optional: units scrolled, across and down.
  * @param[out] content Optional: the size of all its text, in units.
  * @param[out] view Optional: the size of the part that is seen.
@@ -2510,7 +2881,11 @@ TB_API bool tb_text_box_scroll(tb_widget text_box, tb_vec2 *offset, tb_vec2 *con
                                tb_vec2 *view);
 
 /** @brief Scroll a text box's text, kept within it: what a scroll bar's
- * command does. @return false for another kind. */
+ * command does.
+ * @param text_box A text box; a stale handle gives false.
+ * @param offset Units across and down, both finite; less than 0 is 0, and more than the text has
+ * to scroll is its end.
+ * @return false for another kind. */
 TB_API bool tb_text_box_scroll_to(tb_widget text_box, tb_vec2 offset);
 
 /* ---------------------------------------------------------------------------
@@ -2550,6 +2925,7 @@ typedef struct tb_spinbox_desc
  * text is the value when Enter is pressed or it loses the focus: a number
  * kept within its range, or the value it had when the text is no number.
  * Each change sends #TB_GUI_EVENT_CHANGED.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional. @return None when `parent` is stale.
  */
 TB_API tb_widget tb_spinbox(tb_widget parent, const tb_spinbox_desc *desc);
@@ -2582,6 +2958,7 @@ typedef struct tb_scale_desc
  * hundredth of the range), and those across it move the focus on; Page Up
  * and Page Down step by its big increment, Home and End to its ends. Each
  * change sends #TB_GUI_EVENT_CHANGED.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional. @return None when `parent` is stale.
  */
 TB_API tb_widget tb_scale(tb_widget parent, const tb_scale_desc *desc);
@@ -2605,7 +2982,9 @@ typedef struct tb_progressbar_desc
     float length; /**< Units long; 0 is 160. */
 } tb_progressbar_desc;
 
-/** @brief Make a progress bar; it takes no input. @param desc Optional.
+/** @brief Make a progress bar; it takes no input.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
  * @return None when `parent` is stale. */
 TB_API tb_widget tb_progressbar(tb_widget parent, const tb_progressbar_desc *desc);
 
@@ -2640,28 +3019,47 @@ typedef struct tb_combobox_desc
  * it has the focus. Each choice sends #TB_GUI_EVENT_CHANGED.
  *
  * Its `values` property is its values as text, one a line.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional. @return None when `parent` is stale.
  */
 TB_API tb_widget tb_combobox(tb_widget parent, const tb_combobox_desc *desc);
 
-/** @brief Whether a combo box's list is open. */
+/** @brief Whether a combo box's list is open.
+ * @param widget A combo box.
+ * @return true while its list is open; false for a stale handle or another kind. */
 TB_API bool tb_combobox_open(tb_widget widget);
 
-/** @brief The engine's kinds of value widgets. @par Threading Thread-safe. */
+/** @brief The engine's kinds of value widgets.
+ * @return The check button's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_checkbutton_class(void);
-/** @brief See tb_checkbutton_class(). @par Threading Thread-safe. */
+/** @brief See tb_checkbutton_class().
+ * @return The radio button's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_radiobutton_class(void);
-/** @brief See tb_checkbutton_class(). @par Threading Thread-safe. */
+/** @brief See tb_checkbutton_class().
+ * @return The entry's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_entry_class(void);
-/** @brief See tb_checkbutton_class(). @par Threading Thread-safe. */
+/** @brief See tb_checkbutton_class().
+ * @return The text box's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_text_box_class(void);
-/** @brief See tb_checkbutton_class(). @par Threading Thread-safe. */
+/** @brief See tb_checkbutton_class().
+ * @return The spin box's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_spinbox_class(void);
-/** @brief See tb_checkbutton_class(). @par Threading Thread-safe. */
+/** @brief See tb_checkbutton_class().
+ * @return The slider's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_scale_class(void);
-/** @brief See tb_checkbutton_class(). @par Threading Thread-safe. */
+/** @brief See tb_checkbutton_class().
+ * @return The progress bar's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_progressbar_class(void);
-/** @brief See tb_checkbutton_class(). @par Threading Thread-safe. */
+/** @brief See tb_checkbutton_class().
+ * @return The combo box's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_combobox_class(void);
 
 /* ---------------------------------------------------------------------------
@@ -2685,6 +3083,7 @@ typedef struct tb_scrollframe_desc
 } tb_scrollframe_desc;
 
 /** @brief Make a scroll frame; grid its children in it as in a frame.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional; NULL is zero. @return None when `parent` is stale. */
 TB_API tb_widget tb_scrollframe(tb_widget parent, const tb_scrollframe_desc *desc);
 
@@ -2700,16 +3099,24 @@ typedef struct tb_scrollbar_desc
     void *user;               /**< Given to the command. */
 } tb_scrollbar_desc;
 
-/** @brief Make a scroll bar, showing all, 0 to 1. @param desc Optional.
+/** @brief Make a scroll bar, showing all, 0 to 1.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
  * @return None when `parent` is stale. */
 TB_API tb_widget tb_scrollbar(tb_widget parent, const tb_scrollbar_desc *desc);
 
 /** @brief Show the part of something seen, Tk's `set`, without calling the
- * command. @return false for a stale handle or another kind, or fractions
+ * command.
+ * @param scrollbar A scroll bar.
+ * @param first Where the part seen begins, as a fraction of the whole: 0 to `last`.
+ * @param last Where it ends: `first` to 1.
+ * @return false for a stale handle or another kind, or fractions
  * not within 0 and 1 and in order. */
 TB_API bool tb_scrollbar_set(tb_widget scrollbar, float first, float last);
 
-/** @brief The part shown. @param[out] first Required. @param[out] last
+/** @brief The part shown.
+ * @param scrollbar A scroll bar.
+ * @param[out] first Required. @param[out] last
  * Required. @return false for a stale handle or another kind. */
 TB_API bool tb_scrollbar_get(tb_widget scrollbar, float *first, float *last);
 
@@ -2753,64 +3160,101 @@ typedef struct tb_listbox_desc
     size_t item_count;        /**< How many. */
 } tb_listbox_desc;
 
-/** @brief Make a list box. @param desc Optional. @return None when `parent` is stale. */
+/** @brief Make a list box.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional. @return None when `parent` is stale. */
 TB_API tb_widget tb_listbox(tb_widget parent, const tb_listbox_desc *desc);
 
-/** @brief Insert an item before another. @param index Where; past the end,
+/** @brief Insert an item before another.
+ * @param listbox A list box.
+ * @param index Where; past the end,
  * or SIZE_MAX, is at the end. @param text Required; copied; one line.
  * @return Where it was put; SIZE_MAX for a stale handle or another kind. */
 TB_API size_t tb_listbox_insert(tb_widget listbox, size_t index, const char *text);
 
 /** @brief Delete `count` items from `first`, as many as there are.
+ * @param listbox A list box; a stale handle or another kind deletes none.
+ * @param first The first item deleted; past the end deletes none.
+ * @param count How many; more than there are from `first` deletes those there are.
  * @return How many were deleted. */
 TB_API size_t tb_listbox_delete(tb_widget listbox, size_t first, size_t count);
 
-/** @brief How many items a list has; 0 for a stale handle or another kind. */
+/** @brief How many items a list has; 0 for a stale handle or another kind.
+ * @param listbox A list box.
+ * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_listbox_size(tb_widget listbox);
 
-/** @brief An item's text. @return Borrowed until the items change; empty
+/** @brief An item's text.
+ * @param listbox A list box; a stale handle or another kind gives empty text.
+ * @param index The item's index, from 0.
+ * @return Borrowed until the items change; empty
  * past the end. */
 TB_API tb_text tb_listbox_get(tb_widget listbox, size_t index);
 
 /** @brief Choose an item or not, without calling the command; choosing one
- * in a mode of one leaves it alone chosen. @return false past the end. */
+ * in a mode of one leaves it alone chosen.
+ * @param listbox A list box; a stale handle or another kind gives false.
+ * @param index The item's index, from 0.
+ * @param selected Whether it is chosen after the call.
+ * @return false past the end. */
 TB_API bool tb_listbox_select(tb_widget listbox, size_t index, bool selected);
 
-/** @brief Choose no item. */
+/** @brief Choose no item.
+ * @param listbox A list box; a stale handle or another kind does nothing. */
 TB_API void tb_listbox_clear_selection(tb_widget listbox);
 
-/** @brief Whether an item is chosen. */
+/** @brief Whether an item is chosen.
+ * @param listbox A list box.
+ * @param index The item's index, from 0.
+ * @return Whether it is chosen; false past the end, and for a stale handle or another kind. */
 TB_API bool tb_listbox_selected(tb_widget listbox, size_t index);
 
 /**
  * @brief The items chosen, in order, Tk's `curselection`.
+ * @param listbox A list box; a stale handle or another kind gives 0.
  * @param[out] indices Optional when `capacity` is 0; the first `capacity`.
+ * @param capacity How many indices `indices` has room for; no more are written.
  * @return How many are chosen, which may be more than `capacity`.
  */
 TB_API size_t tb_listbox_selection(tb_widget listbox, size_t *indices, size_t capacity);
 
 /** @brief The active item, which the keyboard moves; SIZE_MAX when the list
- * is empty. */
+ * is empty.
+ * @param listbox A list box.
+ * @return Its index; SIZE_MAX when the list is empty, and for a stale handle or another kind. */
 TB_API size_t tb_listbox_active(tb_widget listbox);
 
-/** @brief Make an item the active one. @return false past the end. */
+/** @brief Make an item the active one.
+ * @param listbox A list box; a stale handle or another kind gives false.
+ * @param index The item's index, from 0.
+ * @return false past the end. */
 TB_API bool tb_listbox_activate(tb_widget listbox, size_t index);
 
 /** @brief Scroll the list, and each ancestor that scrolls, to show an item.
+ * @param listbox A list box; a stale handle or another kind gives false.
+ * @param index The item's index, from 0.
  * @return false past the end. */
 TB_API bool tb_listbox_see(tb_widget listbox, size_t index);
 
 /** @brief The item nearest a height, in units of the GUI, Tk's `nearest`.
+ * @param listbox A list box; a stale handle or another kind gives SIZE_MAX.
+ * @param y The height, as an event's `position.y` is, against the list where it was last laid out;
+ * above the first item gives the first, and below the last gives the last.
  * @return SIZE_MAX for an empty list. */
 TB_API size_t tb_listbox_nearest(tb_widget listbox, float y);
 
 /** @brief Draw an item's text in a color of its own, as a log's lines are
  * colored by their severity, Tk's `itemconfigure -foreground`.
+ * @param listbox A list box; a stale handle or another kind gives false.
+ * @param index The item's index, from 0.
  * @param color Copied; NULL gives the item the style's color again.
  * @return false past the end. */
 TB_API bool tb_listbox_set_item_color(tb_widget listbox, size_t index, const tb_vec4 *color);
 
-/** @brief An item's own color. @param[out] color Required; written when it
+/** @brief An item's own color.
+ * @param listbox A list box; a stale handle or another kind gives false.
+ * @param index The item's index, from 0; past the end gives false.
+ * @param[out] color Required; written when it
  * has one. @return false for an item drawn in the style's color. */
 TB_API bool tb_listbox_item_color(tb_widget listbox, size_t index, tb_vec4 *color);
 
@@ -2863,32 +3307,54 @@ typedef struct tb_menu_item_desc
  */
 TB_API tb_widget tb_menu(tb_widget parent);
 
-/** @brief Add an item at the end of a menu. @param item Required.
+/** @brief Add an item at the end of a menu.
+ * @param menu A menu.
+ * @param item Required.
  * @return Its index; SIZE_MAX for a stale handle or another kind. */
 TB_API size_t tb_menu_add(tb_widget menu, const tb_menu_item_desc *item);
 
-/** @brief How many items a menu has, separators counted. */
+/** @brief How many items a menu has, separators counted.
+ * @param menu A menu.
+ * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_menu_item_count(tb_widget menu);
 
-/** @brief Whether a check or radio item is on. */
+/** @brief Whether a check or radio item is on.
+ * @param menu A menu.
+ * @param index The item's index, from 0, as tb_menu_add() gave it.
+ * @return Whether it is on; false past the end, and for a stale handle or another kind. */
 TB_API bool tb_menu_item_checked(tb_widget menu, size_t index);
 
 /** @brief Turn a check or radio item on or off, without calling its
- * command. @return false past the end. */
+ * command.
+ * @param menu A menu; a stale handle or another kind gives false.
+ * @param index The item's index, from 0, as tb_menu_add() gave it.
+ * @param checked On or off; the other radio items of its group are left as they are.
+ * @return false past the end. */
 TB_API bool tb_menu_set_checked(tb_widget menu, size_t index, bool checked);
 
-/** @brief Enable an item or disable it. @return false past the end. */
+/** @brief Enable an item or disable it.
+ * @param menu A menu; a stale handle or another kind gives false.
+ * @param index The item's index, from 0, as tb_menu_add() gave it.
+ * @param enabled false shows it dimmed, and it is never chosen.
+ * @return false past the end. */
 TB_API bool tb_menu_set_item_enabled(tb_widget menu, size_t index, bool enabled);
 
-/** @brief The item lit, by the mouse or the arrows; SIZE_MAX for none. */
+/** @brief The item lit, by the mouse or the arrows; SIZE_MAX for none.
+ * @param menu A menu.
+ * @return Its index; SIZE_MAX for none, and for a stale handle or another kind. */
 TB_API size_t tb_menu_active(tb_widget menu);
 
-/** @brief Choose an item as a click does. @return false past the end, or
+/** @brief Choose an item as a click does.
+ * @param menu A menu; a stale handle or another kind gives false.
+ * @param index The item's index, from 0, as tb_menu_add() gave it.
+ * @return false past the end, or
  * for a separator or a disabled item. */
 TB_API bool tb_menu_invoke(tb_widget menu, size_t index);
 
 /** @brief Show a menu as a context menu, its top left at a point, after
- * closing the popups shown. @param position Units of the GUI: the
+ * closing the popups shown.
+ * @param menu A menu.
+ * @param position Units of the GUI: the
  * event's `position`. @return false for a stale handle or another kind. */
 TB_API bool tb_menu_popup(tb_widget menu, tb_vec2 position);
 
@@ -2902,6 +3368,7 @@ TB_API bool tb_menu_popup(tb_widget menu, tb_vec2 position);
  * accelerator it is (tb_gui_invoke_accelerator()); Alt alone opens its
  * first menu; and Alt with a title's mnemonic opens that title's.
  * Property: `accelerators`.
+ * @param parent The widget it is made in, as its last child.
  * @return None when `parent` is stale. */
 TB_API tb_widget tb_menubar(tb_widget parent);
 
@@ -2930,12 +3397,16 @@ TB_API bool tb_gui_parse_accelerator(const char *text, tb_key *key, uint32_t *mo
  * bar's keys are made of, for an application that routes keys itself.
  * Control and Command are one, so "Ctrl+S" is Command+S on a Mac. With a
  * modal widget shown, only menu bars inside it are asked.
+ * @param gui Required.
+ * @param key The key that went down.
  * @param modifiers #tb_modifier bits held with the key.
  * @return Whether an item was chosen: its command has been called.
  */
 TB_API bool tb_gui_invoke_accelerator(tb_gui *gui, tb_key key, uint32_t modifiers);
 
-/** @brief Add a title to a menu bar, at its end. @param label Required;
+/** @brief Add a title to a menu bar, at its end.
+ * @param menubar A menu bar.
+ * @param label Required;
  * copied; `&` marks its mnemonic. @param menu Its menu, a child of the
  * menu bar. @return Its index; SIZE_MAX for a stale handle or another kind. */
 TB_API size_t tb_menubar_add(tb_widget menubar, const char *label, tb_widget menu);
@@ -2970,21 +3441,34 @@ typedef struct tb_tooltip_desc
  * nor what is in it ever takes the mouse or the keys. Properties: `text`,
  * `delay`, `command`.
  *
+ * @param widget The widget it is the tooltip of, and is made in as its last child.
  * @param desc Optional. @return The tooltip; none when `widget` is stale.
  */
 TB_API tb_widget tb_tooltip(tb_widget widget, const tb_tooltip_desc *desc);
 
-/** @brief The kinds of the containers and overlays. @par Threading Thread-safe. */
+/** @brief The kinds of the containers and overlays.
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_scrollframe_class(void);
-/** @brief See tb_scrollframe_class(). @par Threading Thread-safe. */
+/** @brief See tb_scrollframe_class().
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_scrollbar_class(void);
-/** @brief See tb_scrollframe_class(). @par Threading Thread-safe. */
+/** @brief See tb_scrollframe_class().
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_listbox_class(void);
-/** @brief See tb_scrollframe_class(). @par Threading Thread-safe. */
+/** @brief See tb_scrollframe_class().
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_menu_class(void);
-/** @brief See tb_scrollframe_class(). @par Threading Thread-safe. */
+/** @brief See tb_scrollframe_class().
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_menubar_class(void);
-/** @brief See tb_scrollframe_class(). @par Threading Thread-safe. */
+/** @brief See tb_scrollframe_class().
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_tooltip_class(void);
 
 /* ---------------------------------------------------------------------------
@@ -3044,6 +3528,7 @@ typedef struct tb_treeview_desc
 } tb_treeview_desc;
 
 /** @brief Make a tree view, with its tree's column only.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional. @return None when `parent` is stale. */
 TB_API tb_widget tb_treeview(tb_widget parent, const tb_treeview_desc *desc);
 
@@ -3055,17 +3540,26 @@ typedef struct tb_treeview_column_desc
     float minwidth;      /**< The least it is dragged to; 0 is 20. */
 } tb_treeview_column_desc;
 
-/** @brief Add a column of values at the right. @param desc Optional.
+/** @brief Add a column of values at the right.
+ * @param treeview A tree view.
+ * @param desc Optional.
  * @return Its index among the columns of values, from 0; SIZE_MAX for a
  * stale handle, another kind, or a negative width. */
 TB_API size_t tb_treeview_add_column(tb_widget treeview, const tb_treeview_column_desc *desc);
 
-/** @brief A column's width, in units. @param column An index from
+/** @brief A column's width, in units.
+ * @param treeview A tree view; a stale handle or another kind gives 0.
+ * @param column An index from
  * tb_treeview_add_column(), or #TB_TREEVIEW_TREE_COLUMN. @return 0 for
  * none. */
 TB_API float tb_treeview_column_width(tb_widget treeview, size_t column);
 
-/** @brief Set a column's width, at least its least. @return false for none. */
+/** @brief Set a column's width, at least its least.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param column An index from tb_treeview_add_column(), or #TB_TREEVIEW_TREE_COLUMN.
+ * @param width Units of the GUI; less than the column's least gives its least, and one that is not
+ * finite gives false.
+ * @return false for none. */
 TB_API bool tb_treeview_set_column_width(tb_widget treeview, size_t column, float width);
 
 /** @brief An item to insert. */
@@ -3079,6 +3573,7 @@ typedef struct tb_tree_item_desc
 
 /**
  * @brief Insert an item, Tk's `insert`.
+ * @param treeview A tree view.
  * @param parent #TB_TREE_ROOT, or an item.
  * @param index Before which child of the parent; past the last, or
  * SIZE_MAX, is at the end.
@@ -3089,78 +3584,148 @@ typedef struct tb_tree_item_desc
 TB_API tb_tree_item tb_treeview_insert(tb_widget treeview, tb_tree_item parent, size_t index,
                                        const tb_tree_item_desc *desc);
 
-/** @brief Delete an item and every item in it. @return false for the root
+/** @brief Delete an item and every item in it.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item, by the id tb_treeview_insert() gave it.
+ * @return false for the root
  * or an item not there. */
 TB_API bool tb_treeview_delete(tb_widget treeview, tb_tree_item item);
 
-/** @brief Whether an item is there; false for the root. */
+/** @brief Whether an item is there; false for the root.
+ * @param treeview A tree view.
+ * @param item Any id; one never given, or of an item deleted, is not there.
+ * @return Whether the item is there; false for the root, and for a stale handle or another kind. */
 TB_API bool tb_treeview_exists(tb_widget treeview, tb_tree_item item);
 
 /** @brief An item's parent; #TB_TREE_ROOT for the items at the top, and
- * for none. */
+ * for none.
+ * @param treeview A tree view.
+ * @param item The item, by the id tb_treeview_insert() gave it.
+ * @return Its parent; #TB_TREE_ROOT for the items at the top, for the root or an item not there,
+ * and for a stale handle or another kind. */
 TB_API tb_tree_item tb_treeview_parent(tb_widget treeview, tb_tree_item item);
 
-/** @brief An item's first child, or the root's; #TB_TREE_ROOT for none. */
+/** @brief An item's first child, or the root's; #TB_TREE_ROOT for none.
+ * @param treeview A tree view.
+ * @param item An item, or #TB_TREE_ROOT for the first item at the top.
+ * @return The child; #TB_TREE_ROOT for an item with no child or not there, and for a stale handle
+ * or another kind. */
 TB_API tb_tree_item tb_treeview_first_child(tb_widget treeview, tb_tree_item item);
 
-/** @brief The child of its parent after an item; #TB_TREE_ROOT for none. */
+/** @brief The child of its parent after an item; #TB_TREE_ROOT for none.
+ * @param treeview A tree view.
+ * @param item The item, by the id tb_treeview_insert() gave it.
+ * @return The sibling; #TB_TREE_ROOT for its parent's last child, for the root or an item not
+ * there, and for a stale handle or another kind. */
 TB_API tb_tree_item tb_treeview_next_sibling(tb_widget treeview, tb_tree_item item);
 
-/** @brief An item's text. @return Borrowed until it changes; empty for none. */
+/** @brief An item's text.
+ * @param treeview A tree view; a stale handle or another kind gives empty text.
+ * @param item The item; the root, or one not there, gives empty text.
+ * @return Borrowed until it changes; empty for none. */
 TB_API tb_text tb_treeview_text(tb_widget treeview, tb_tree_item item);
 
-/** @brief Set an item's text. @param text Required; copied. @return false
+/** @brief Set an item's text.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item; the root, or one not there, gives false.
+ * @param text Required; copied. @return false
  * for none. */
 TB_API bool tb_treeview_set_text(tb_widget treeview, tb_tree_item item, const char *text);
 
-/** @brief An item's value in a column of values. @return Borrowed until it
+/** @brief An item's value in a column of values.
+ * @param treeview A tree view; a stale handle or another kind gives empty text.
+ * @param item The item; the root, or one not there, gives empty text.
+ * @param column A column of values, from 0, as tb_treeview_add_column() counts them; empty where
+ * the item has no value.
+ * @return Borrowed until it
  * changes; empty for none. */
 TB_API tb_text tb_treeview_value(tb_widget treeview, tb_tree_item item, size_t column);
 
-/** @brief Set an item's value in a column of values. @param text Required;
+/** @brief Set an item's value in a column of values.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item; the root, or one not there, gives false.
+ * @param column A column of values, from 0, as tb_treeview_add_column() counts them; UINT32_MAX or
+ * more gives false.
+ * @param text Required;
  * copied. @return false for none. */
 TB_API bool tb_treeview_set_value(tb_widget treeview, tb_tree_item item, size_t column,
                                   const char *text);
 
 /** @brief Open an item, showing its children, or close it, without the
- * open command. @return false for none. */
+ * open command.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item; the root, or one not there, gives false.
+ * @param open true shows its children; false hides them.
+ * @return false for none. */
 TB_API bool tb_treeview_set_open(tb_widget treeview, tb_tree_item item, bool open);
 
-/** @brief Whether an item is open. */
+/** @brief Whether an item is open.
+ * @param treeview A tree view.
+ * @param item The item, by the id tb_treeview_insert() gave it.
+ * @return Whether it is open; true for the root; false for an item not there, and for a stale
+ * handle or another kind. */
 TB_API bool tb_treeview_is_open(tb_widget treeview, tb_tree_item item);
 
 /** @brief Choose an item or not, without the command; choosing one in a
- * mode of one leaves it alone chosen. @return false for none. */
+ * mode of one leaves it alone chosen.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item; the root, or one not there, gives false.
+ * @param selected Whether it is chosen after the call.
+ * @return false for none. */
 TB_API bool tb_treeview_select(tb_widget treeview, tb_tree_item item, bool selected);
 
-/** @brief Choose no item. */
+/** @brief Choose no item.
+ * @param treeview A tree view; a stale handle or another kind does nothing. */
 TB_API void tb_treeview_clear_selection(tb_widget treeview);
 
-/** @brief Whether an item is chosen. */
+/** @brief Whether an item is chosen.
+ * @param treeview A tree view.
+ * @param item The item, by the id tb_treeview_insert() gave it.
+ * @return Whether it is chosen; false for the root or an item not there, and for a stale handle or
+ * another kind. */
 TB_API bool tb_treeview_selected(tb_widget treeview, tb_tree_item item);
 
-/** @brief The items chosen, in the order made. @param[out] items Optional
- * when `capacity` is 0. @return How many are chosen. */
+/** @brief The items chosen, in the order made.
+ * @param treeview A tree view; a stale handle or another kind gives 0.
+ * @param[out] items Optional
+ * when `capacity` is 0.
+ * @param capacity How many items `items` has room for; no more are written, though more may be
+ * chosen and counted.
+ * @return How many are chosen. */
 TB_API size_t tb_treeview_selection(tb_widget treeview, tb_tree_item *items, size_t capacity);
 
-/** @brief The item the keyboard is at, Tk's `focus`; #TB_TREE_ROOT for none. */
+/** @brief The item the keyboard is at, Tk's `focus`; #TB_TREE_ROOT for none.
+ * @param treeview A tree view.
+ * @return The item; #TB_TREE_ROOT for none, and for a stale handle or another kind. */
 TB_API tb_tree_item tb_treeview_focus_item(tb_widget treeview);
 
-/** @brief Put the keyboard at an item. @return false for none. */
+/** @brief Put the keyboard at an item.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item; the root, or one not there, gives false.
+ * @return false for none. */
 TB_API bool tb_treeview_set_focus_item(tb_widget treeview, tb_tree_item item);
 
 /** @brief Open an item's ancestors, and scroll the tree, and each ancestor
- * that scrolls, to show it, Tk's `see`. @return false for none. */
+ * that scrolls, to show it, Tk's `see`.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item; the root, or one not there, gives false.
+ * @return false for none. */
 TB_API bool tb_treeview_see(tb_widget treeview, tb_tree_item item);
 
 /** @brief The item whose row is at a height, in units of the GUI, Tk's
- * `identify row`; #TB_TREE_ROOT for none. */
+ * `identify row`; #TB_TREE_ROOT for none.
+ * @param treeview A tree view.
+ * @param y The height, as an event's `position.y` is, against the tree where it was last laid out.
+ * @return The item; #TB_TREE_ROOT for a height at which no row is seen, and for a stale handle or
+ * another kind. */
 TB_API tb_tree_item tb_treeview_identify_row(tb_widget treeview, float y);
 
 /**
  * @brief Move an item, with every item in it, to another parent or another
  * place among its siblings, Tk's `move`. Its id, its text and whether it is
  * chosen stay as they are.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item to move, by the id tb_treeview_insert() gave it.
  * @param parent #TB_TREE_ROOT, or an item that is neither the item moved
  * nor inside it.
  * @param index Before which child of the parent, the item itself not
@@ -3172,7 +3737,11 @@ TB_API bool tb_treeview_move(tb_widget treeview, tb_tree_item item, tb_tree_item
                              size_t index);
 
 /** @brief An item's place among its parent's children, from 0, Tk's
- * `index`; SIZE_MAX for the root or an item not there. */
+ * `index`; SIZE_MAX for the root or an item not there.
+ * @param treeview A tree view.
+ * @param item The item, by the id tb_treeview_insert() gave it.
+ * @return Its place, from 0; SIZE_MAX for the root or an item not there, and for a stale handle or
+ * another kind. */
 TB_API size_t tb_treeview_index(tb_widget treeview, tb_tree_item item);
 
 /**
@@ -3181,14 +3750,23 @@ TB_API size_t tb_treeview_index(tb_widget treeview, tb_tree_item item);
  * gives the new text to the edit command, which may refuse it
  * (tb_gui_refuse_edit()), and then to the item; Escape leaves the item as
  * it was. The item's ancestors are opened, and it is scrolled to.
- * @return false for the root or an item not there.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item to rename, by the id tb_treeview_insert() gave it.
+ * @return false for the root or an item not there, and when a rename already under way, which is
+ * ended first as tb_treeview_end_edit() does with `commit`, stays because the edit command refused
+ * its text.
  */
 TB_API bool tb_treeview_edit(tb_widget treeview, tb_tree_item item);
 
-/** @brief The item being renamed; #TB_TREE_ROOT for none. */
+/** @brief The item being renamed; #TB_TREE_ROOT for none.
+ * @param treeview A tree view.
+ * @return The item; #TB_TREE_ROOT for none, and for a stale handle or another kind. */
 TB_API tb_tree_item tb_treeview_editing(tb_widget treeview);
 
-/** @brief End the rename under way. @param commit Take the text, as Enter
+/** @brief End the rename under way.
+ * @param treeview A tree view; a stale handle or another kind has no rename under way, and gives
+ * true.
+ * @param commit Take the text, as Enter
  * does; false leaves the item as it was, as Escape does. @return false
  * when the edit command refused the text, and the editor stays; true
  * otherwise, and when no item was being renamed. */
@@ -3208,19 +3786,28 @@ typedef struct tb_tree_move
 } tb_tree_move;
 
 /** @brief From a tree's move command: the move about to be made.
+ * @param treeview A tree view; a stale handle or another kind gives false.
  * @param[out] move Required. @return false outside a move command. */
 TB_API bool tb_treeview_pending_move(tb_widget treeview, tb_tree_move *move);
 
-/** @brief From a tree's move command: leave the item where it is. */
+/** @brief From a tree's move command: leave the item where it is.
+ * @param treeview A tree view; a stale handle, another kind, or a call outside a move command does
+ * nothing. */
 TB_API void tb_treeview_refuse_move(tb_widget treeview);
 
-/** @brief Draw a picture before an item's text, a row high. @param image
+/** @brief Draw a picture before an item's text, a row high.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item, by the id tb_treeview_insert() gave it.
+ * @param image
  * Borrowed until it is replaced or the item is deleted; NULL for none.
  * @return false for the root or an item not there. */
 TB_API bool tb_treeview_set_item_image(tb_widget treeview, tb_tree_item item,
                                        const tb_image *image);
 
-/** @brief Draw an item's row of text in a color of its own. @param color
+/** @brief Draw an item's row of text in a color of its own.
+ * @param treeview A tree view; a stale handle or another kind gives false.
+ * @param item The item, by the id tb_treeview_insert() gave it.
+ * @param color
  * Copied; NULL gives it the style's color again. @return false for the root
  * or an item not there. */
 TB_API bool tb_treeview_set_item_color(tb_widget treeview, tb_tree_item item, const tb_vec4 *color);
@@ -3323,7 +3910,9 @@ typedef struct tb_table_desc
     void *user; /**< Given to each command. */
 } tb_table_desc;
 
-/** @brief Make a table, with no column. @param desc Optional.
+/** @brief Make a table, with no column.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
  * @return None when `parent` is stale. */
 TB_API tb_widget tb_table(tb_widget parent, const tb_table_desc *desc);
 
@@ -3339,22 +3928,36 @@ typedef struct tb_table_column_desc
     bool no_sort;        /**< A click on its heading does not sort. */
 } tb_table_column_desc;
 
-/** @brief Add a column at the right. @param desc Optional. @return Its
+/** @brief Add a column at the right.
+ * @param table A table.
+ * @param desc Optional. @return Its
  * index, from 0, which the source is asked for; SIZE_MAX for a stale handle,
  * another kind, or a negative width. */
 TB_API size_t tb_table_add_column(tb_widget table, const tb_table_column_desc *desc);
 
-/** @brief How many columns a table has. */
+/** @brief How many columns a table has.
+ * @param table A table.
+ * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_table_column_count(tb_widget table);
 
-/** @brief A column's width, in units; 0 for none. */
+/** @brief A column's width, in units; 0 for none.
+ * @param table A table.
+ * @param column The column's index, from 0.
+ * @return The width, in units of the GUI; 0 for a column that is not there, and for a stale handle
+ * or another kind. */
 TB_API float tb_table_column_width(tb_widget table, size_t column);
 
-/** @brief Set a column's width, at least its least. @return false for none. */
+/** @brief Set a column's width, at least its least.
+ * @param table A table; a stale handle or another kind gives false.
+ * @param column The column's index, from 0.
+ * @param width Units of the GUI. One that is not finite is refused, with false.
+ * @return false for none. */
 TB_API bool tb_table_set_column_width(tb_widget table, size_t column, float width);
 
 /** @brief Show the rows of another source, unsorted, unfiltered apart from
- * the filter set, with none chosen. @param source Copied; NULL shows none.
+ * the filter set, with none chosen.
+ * @param table A table.
+ * @param source Copied; NULL shows none.
  * @return false for a stale handle or another kind. */
 TB_API bool tb_table_set_source(tb_widget table, const tb_table_source *source);
 
@@ -3363,6 +3966,7 @@ TB_API bool tb_table_set_source(tb_widget table, const tb_table_source *source);
  * The rows are filtered and sorted again as they were. A row keeps being
  * chosen by its number in the source, so a source that inserts or removes
  * rows clears the selection first, or chooses again.
+ * @param table A table.
  * @return false for a stale handle or another kind.
  */
 TB_API bool tb_table_refresh(tb_widget table);
@@ -3370,16 +3974,23 @@ TB_API bool tb_table_refresh(tb_widget table);
 /**
  * @brief Sort the rows by a column, as a click on its heading does but
  * without the sort command. Rows that compare equal keep the order they had.
+ * @param table A table; a stale handle or another kind gives false.
  * @param column A column; SIZE_MAX puts the rows back in the source's order.
+ * @param descending The largest first; ignored when `column` is SIZE_MAX.
  * @return false for a column that is not there.
  */
 TB_API bool tb_table_sort(tb_widget table, size_t column, bool descending);
 
 /** @brief The column the rows are sorted by; SIZE_MAX for none.
- * @param[out] descending Optional: whether the largest is first. */
+ * @param table A table.
+ * @param[out] descending Optional: whether the largest is first.
+ * @return The column's index; SIZE_MAX while the rows are in the source's order, and for a stale
+ * handle or another kind, which give `descending` false. */
 TB_API size_t tb_table_sort_column(tb_widget table, bool *descending);
 
-/** @brief Show only the rows a function accepts. @param filter NULL shows
+/** @brief Show only the rows a function accepts.
+ * @param table A table.
+ * @param filter NULL shows
  * every row. @param user Given to it. @return false for a stale handle or
  * another kind. */
 TB_API bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filter, void *user);
@@ -3388,6 +3999,7 @@ TB_API bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filte
  * @brief Show only the rows that hold a text, in any of some columns, the
  * case of ASCII letters ignored: a search box's filter. It holds beside
  * tb_table_set_filter()'s.
+ * @param table A table.
  * @param text Copied; NULL or "" shows every row.
  * @param columns The columns looked in; NULL for every column.
  * @param column_count How many; at most 32 are kept.
@@ -3396,59 +4008,103 @@ TB_API bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filte
 TB_API bool tb_table_set_filter_text(tb_widget table, const char *text, const size_t *columns,
                                      size_t column_count);
 
-/** @brief How many rows are shown: those the filters accept. */
+/** @brief How many rows are shown: those the filters accept.
+ * @param table A table.
+ * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_table_row_count(tb_widget table);
 
 /** @brief The source's row shown at a place, from 0 at the top, as sorted
- * and filtered; SIZE_MAX past the end. */
+ * and filtered; SIZE_MAX past the end.
+ * @param table A table.
+ * @param position The place, from 0 at the top.
+ * @return The row's number in the source; SIZE_MAX past the end, and for a stale handle or another
+ * kind. */
 TB_API size_t tb_table_row_at(tb_widget table, size_t position);
 
 /** @brief The place a row of the source is shown at; SIZE_MAX when a filter
- * leaves it out, or it is not there. */
+ * leaves it out, or it is not there.
+ * @param table A table.
+ * @param row The row's number in the source, from 0.
+ * @return The place, from 0 at the top; SIZE_MAX for a row a filter leaves out or that is not
+ * there, and for a stale handle or another kind. */
 TB_API size_t tb_table_position_of(tb_widget table, size_t row);
 
 /** @brief Choose a row of the source or not, without the command; choosing
- * one in a mode of one leaves it alone chosen. @return false past the end. */
+ * one in a mode of one leaves it alone chosen.
+ * @param table A table; a stale handle or another kind gives false.
+ * @param row The row's number in the source, from 0; a row a filter leaves out is chosen as any
+ * other.
+ * @param selected Whether it is chosen after the call.
+ * @return false past the end. */
 TB_API bool tb_table_select(tb_widget table, size_t row, bool selected);
 
-/** @brief Choose no row. */
+/** @brief Choose no row.
+ * @param table A table; a stale handle or another kind does nothing. */
 TB_API void tb_table_clear_selection(tb_widget table);
 
-/** @brief Whether a row of the source is chosen. */
+/** @brief Whether a row of the source is chosen.
+ * @param table A table.
+ * @param row The row's number in the source, from 0.
+ * @return Whether it is chosen; false past the end, and for a stale handle or another kind. */
 TB_API bool tb_table_selected(tb_widget table, size_t row);
 
 /** @brief The rows chosen, by their numbers in the source, least first,
- * those a filter leaves out included. @param[out] rows Optional when
- * `capacity` is 0. @return How many are chosen. */
+ * those a filter leaves out included.
+ * @param table A table; a stale handle or another kind gives 0.
+ * @param[out] rows Optional when
+ * `capacity` is 0.
+ * @param capacity How many rows `rows` has room for; no more are written, though more may be
+ * counted.
+ * @return How many are chosen. */
 TB_API size_t tb_table_selection(tb_widget table, size_t *rows, size_t capacity);
 
 /** @brief The active row, which the keyboard moves and a double click
- * activates: a row of the source; SIZE_MAX for none. */
+ * activates: a row of the source; SIZE_MAX for none.
+ * @param table A table.
+ * @return The row's number in the source; SIZE_MAX for none, and for a stale handle or another
+ * kind. */
 TB_API size_t tb_table_active(tb_widget table);
 
-/** @brief Make a row of the source the active one. @return false for a row
+/** @brief Make a row of the source the active one.
+ * @param table A table; a stale handle or another kind gives false.
+ * @param row The row's number in the source, from 0.
+ * @return false for a row
  * not shown. */
 TB_API bool tb_table_activate(tb_widget table, size_t row);
 
 /** @brief Scroll the table, and each ancestor that scrolls, to show a row
- * of the source. @return false for a row not shown. */
+ * of the source.
+ * @param table A table; a stale handle or another kind gives false.
+ * @param row The row's number in the source, from 0.
+ * @return false for a row not shown. */
 TB_API bool tb_table_see(tb_widget table, size_t row);
 
 /**
  * @brief Edit a cell in place, as F2 does: a field over the cell holds its
  * text, selected. Enter, or the focus leaving, gives the text to the
  * source, which may refuse it; Escape puts the cell back.
+ * @param table A table; a stale handle or another kind gives false.
  * @param row A row of the source that is shown.
- * @return false when the column is not editable, the source takes no text,
- * or the row is not shown.
+ * @param column The column's index, from 0; one whose cells are editable
+ * (tb_table_column_desc::editable).
+ * @return false when the column is not there or not editable, the source takes no text, or the row
+ * is not shown; false too when a cell was being edited and the source refused its text: that edit
+ * is ended first, as Enter ends it.
  */
 TB_API bool tb_table_edit(tb_widget table, size_t row, size_t column);
 
-/** @brief Whether a cell is being edited, and which. @param[out] row
- * Optional. @param[out] column Optional. */
+/** @brief Whether a cell is being edited, and which.
+ * @param table A table.
+ * @param[out] row
+ * Optional. @param[out] column Optional.
+ * @return true while a cell is being edited; false otherwise, and for a stale handle or another
+ * kind, and `row` and `column` are then left as they were. */
 TB_API bool tb_table_editing(tb_widget table, size_t *row, size_t *column);
 
-/** @brief End the edit under way. @param commit Give the text to the
+/** @brief End the edit under way.
+ * @param table A table; a stale handle or another kind gives true, as a table with no cell being
+ * edited does.
+ * @param commit Give the text to the
  * source, as Enter does; false puts the cell back, as Escape does.
  * @return false when the source refused the text, and the editor stays; true
  * otherwise, and when no cell was being edited. */
@@ -3463,7 +4119,9 @@ typedef struct tb_table_edit_result
     const char *reason; /**< Why, as the source said; "" for none. Borrowed until the next edit. */
 } tb_table_edit_result;
 
-/** @brief How the last edit ended. @param[out] result Required.
+/** @brief How the last edit ended.
+ * @param table A table; a stale handle or another kind gives false.
+ * @param[out] result Required; when false is returned it is zero, with "" for its reason.
  * @return false when no cell was edited yet. */
 TB_API bool tb_table_last_edit(tb_widget table, tb_table_edit_result *result);
 
@@ -3474,7 +4132,7 @@ typedef struct tb_table_model tb_table_model;
 
 /** @brief Make a model of some columns, with no row.
  * @param column_count At least 1.
- * @return The model; the caller destroys it with tb_table_model_destroy().
+ * @return The model, never NULL; the caller destroys it with tb_table_model_destroy().
  * @par Threading Externally synchronized, with the GUIs whose tables show it. */
 TB_API tb_table_model *tb_table_model_create(size_t column_count);
 
@@ -3484,22 +4142,33 @@ TB_API void tb_table_model_destroy(tb_table_model *model);
 
 /** @brief The model as a data source: for tb_table_desc::source. A table
  * given it this way is refreshed by its application (tb_table_refresh());
- * tb_table_set_model() makes it follow the model. */
+ * tb_table_set_model() makes it follow the model.
+ * @param model Required; borrowed by the source, as its `user`.
+ * @return The source, by value. It holds the model, not a copy of its rows, and
+ * tb_table_model_destroy() tells only the tables that follow the model (tb_table_set_model()): a
+ * table given this source is given another, or destroyed, before the model is. */
 TB_API tb_table_source tb_table_model_source(tb_table_model *model);
 
 /** @brief Show a model's rows in a table, which is refreshed whenever the
- * model changes. @param model NULL shows none. @return false for a stale
+ * model changes.
+ * @param table A table.
+ * @param model NULL shows none. @return false for a stale
  * handle or another kind. */
 TB_API bool tb_table_set_model(tb_widget table, tb_table_model *model);
 
-/** @brief How many rows a model holds. */
+/** @brief How many rows a model holds.
+ * @param model Required.
+ * @return The count. */
 TB_API size_t tb_table_model_row_count(const tb_table_model *model);
 
-/** @brief How many columns it was made with. */
+/** @brief How many columns it was made with.
+ * @param model Required.
+ * @return The count; at least 1. */
 TB_API size_t tb_table_model_column_count(const tb_table_model *model);
 
 /**
  * @brief Insert a row before another.
+ * @param model Required.
  * @param index Where; past the end, or SIZE_MAX, is at the end.
  * @param cells Its cells' text, copied; a NULL cell is empty. NULL when
  * `cell_count` is 0.
@@ -3511,32 +4180,54 @@ TB_API size_t tb_table_model_insert(tb_table_model *model, size_t index, const c
                                     size_t cell_count);
 
 /** @brief Delete `count` rows from `first`, as many as there are.
+ * @param model Required.
+ * @param first The first row deleted, from 0; past the end deletes none.
+ * @param count How many; no more are deleted than there are from `first`.
  * @return How many were deleted. */
 TB_API size_t tb_table_model_delete(tb_table_model *model, size_t first, size_t count);
 
-/** @brief A cell's text. @return Borrowed until the cell changes or its row
+/** @brief A cell's text.
+ * @param model Required.
+ * @param row The row, from 0.
+ * @param column The column, from 0.
+ * @return Borrowed until the cell changes or its row
  * is deleted; empty past the end. */
 TB_API tb_text tb_table_model_get(const tb_table_model *model, size_t row, size_t column);
 
-/** @brief Set a cell's text. @param text Required; copied. @return false
+/** @brief Set a cell's text.
+ * @param model Required.
+ * @param row The row, from 0.
+ * @param column The column, from 0.
+ * @param text Required; copied. @return false
  * past the end. */
 TB_API bool tb_table_model_set(tb_table_model *model, size_t row, size_t column, const char *text);
 
 /** @brief Compare a column's cells as numbers when a table sorts by it:
- * "9" before "10". Cells that are no number come first, by their text. */
+ * "9" before "10". Cells that are no number come first, by their text.
+ * @param model Required.
+ * @param column The column, from 0.
+ * @param numeric true to compare its cells as numbers; false to compare their text, as a model
+ * first does.
+ * @return false for a column that is not there. */
 TB_API bool tb_table_model_set_numeric(tb_table_model *model, size_t column, bool numeric);
 
 /** @brief Put the model's own rows in the order of a column, for good:
  * what a table shows unsorted, and what is saved. Rows that compare equal
- * keep their order. @return false for a column that is not there. */
+ * keep their order.
+ * @param model Required.
+ * @param column The column, from 0.
+ * @param descending The largest first.
+ * @return false for a column that is not there. */
 TB_API bool tb_table_model_sort(tb_table_model *model, size_t column, bool descending);
 
 /**
  * @brief Check text typed into a cell before the model takes it, optional.
  * Without one a model takes any text.
+ * @param model Required.
  * @param validate As a source's set (#tb_table_set_text_function), but it
  * only answers: true to take the text, false to refuse it with a reason.
  * NULL for none.
+ * @param user Given to `validate`.
  */
 TB_API void tb_table_model_set_validator(tb_table_model *model,
                                          tb_table_set_text_function *validate, void *user);
@@ -3601,55 +4292,92 @@ typedef struct tb_iconview_desc
     void *user; /**< Given to both. */
 } tb_iconview_desc;
 
-/** @brief Make an icon grid. @param desc Optional. @return None when
- * `parent` is stale. */
+/** @brief Make an icon grid.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
+ * @return The icon grid, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale. */
 TB_API tb_widget tb_iconview(tb_widget parent, const tb_iconview_desc *desc);
 
 /** @brief Show the items of another source, with none chosen.
+ * @param iconview An icon grid.
  * @param source Copied; NULL shows none. @return false for a stale handle
  * or another kind. */
 TB_API bool tb_iconview_set_source(tb_widget iconview, const tb_iconview_source *source);
 
 /** @brief Ask the source again: its items were added, removed or changed.
+ * @param iconview An icon grid.
  * @return false for a stale handle or another kind. */
 TB_API bool tb_iconview_refresh(tb_widget iconview);
 
-/** @brief How many items it shows. */
+/** @brief How many items it shows.
+ * @param iconview An icon grid.
+ * @return The count, as the source last gave it: when it was set, or at tb_iconview_refresh(). 0
+ * for a stale handle or another kind. */
 TB_API size_t tb_iconview_size(tb_widget iconview);
 
-/** @brief How many cells fit across it, as it was last laid out; at least 1. */
+/** @brief How many cells fit across it, as it was last laid out; at least 1.
+ * @param iconview An icon grid.
+ * @return The count; 1 before it is laid out, and for a stale handle or another kind. */
 TB_API size_t tb_iconview_columns(tb_widget iconview);
 
 /** @brief Choose an item or not, without the command; choosing one in a
- * mode of one leaves it alone chosen. @return false past the end. */
+ * mode of one leaves it alone chosen.
+ * @param iconview An icon grid; a stale handle or another kind gives false.
+ * @param index The item's index, from 0.
+ * @param selected Whether it is chosen after the call.
+ * @return false past the end. */
 TB_API bool tb_iconview_select(tb_widget iconview, size_t index, bool selected);
 
-/** @brief Choose no item. */
+/** @brief Choose no item.
+ * @param iconview An icon grid; a stale handle or another kind does nothing. */
 TB_API void tb_iconview_clear_selection(tb_widget iconview);
 
-/** @brief Whether an item is chosen. */
+/** @brief Whether an item is chosen.
+ * @param iconview An icon grid.
+ * @param index The item's index, from 0.
+ * @return Whether it is chosen; false past the end, and for a stale handle or another kind. */
 TB_API bool tb_iconview_selected(tb_widget iconview, size_t index);
 
-/** @brief The items chosen, least first. @param[out] indices Optional when
- * `capacity` is 0. @return How many are chosen. */
+/** @brief The items chosen, least first.
+ * @param iconview An icon grid; a stale handle or another kind gives 0.
+ * @param[out] indices Optional when
+ * `capacity` is 0.
+ * @param capacity How many indices `indices` has room for; no more are written, though more may be
+ * counted.
+ * @return How many are chosen. */
 TB_API size_t tb_iconview_selection(tb_widget iconview, size_t *indices, size_t capacity);
 
-/** @brief The active item, which the keyboard moves; SIZE_MAX for none. */
+/** @brief The active item, which the keyboard moves; SIZE_MAX for none.
+ * @param iconview An icon grid.
+ * @return The item's index; SIZE_MAX for none, and for a stale handle or another kind. */
 TB_API size_t tb_iconview_active(tb_widget iconview);
 
-/** @brief Make an item the active one. @return false past the end. */
+/** @brief Make an item the active one.
+ * @param iconview An icon grid; a stale handle or another kind gives false.
+ * @param index The item's index, from 0.
+ * @return false past the end. */
 TB_API bool tb_iconview_activate(tb_widget iconview, size_t index);
 
 /** @brief Scroll the grid, and each ancestor that scrolls, to show an item.
+ * @param iconview An icon grid; a stale handle or another kind gives false.
+ * @param index The item's index, from 0.
  * @return false past the end. */
 TB_API bool tb_iconview_see(tb_widget iconview, size_t index);
 
 /** @brief The item whose cell a point is in, in units of the GUI; SIZE_MAX
- * for none. */
+ * for none.
+ * @param iconview An icon grid.
+ * @param point The point, in units of the GUI.
+ * @return The item's index, by the grid as last laid out and scrolled; SIZE_MAX where no item's
+ * cell is, and for a stale handle or another kind. */
 TB_API size_t tb_iconview_item_at(tb_widget iconview, tb_vec2 point);
 
 /** @brief Where an item's cell is, in units of the GUI, as last laid out
- * and scrolled; zero past the end. */
+ * and scrolled; zero past the end.
+ * @param iconview An icon grid.
+ * @param index The item's index, from 0.
+ * @return The rectangle, by value; zero past the end, and for a stale handle or another kind. */
 TB_API tb_canvas_rect tb_iconview_item_rect(tb_widget iconview, size_t index);
 
 /* ---------------------------------------------------------------------------
@@ -3669,33 +4397,53 @@ typedef struct tb_notebook_desc
     void *user;               /**< Given to the command. */
 } tb_notebook_desc;
 
-/** @brief Make a notebook. @param desc Optional. @return None when
- * `parent` is stale. */
+/** @brief Make a notebook.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
+ * @return The notebook, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale. */
 TB_API tb_widget tb_notebook(tb_widget parent, const tb_notebook_desc *desc);
 
 /**
  * @brief Add a page, Tk's `add`: a child of the notebook, placed in its
  * grid, shown when its tab is chosen; the first page added is chosen. A
  * page destroyed takes its tab with it.
+ * @param notebook A notebook.
+ * @param page The page: a widget made with the notebook as its parent.
  * @param text Its tab's text; required; copied.
  * @return Its tab's index; SIZE_MAX for a stale handle, another kind, or a
  * page that is not its child.
  */
 TB_API size_t tb_notebook_add(tb_widget notebook, tb_widget page, const char *text);
 
-/** @brief How many tabs a notebook has. */
+/** @brief How many tabs a notebook has.
+ * @param notebook A notebook.
+ * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_notebook_tab_count(tb_widget notebook);
 
-/** @brief The tab chosen; SIZE_MAX for none. */
+/** @brief The tab chosen; SIZE_MAX for none.
+ * @param notebook A notebook.
+ * @return The tab's index; SIZE_MAX for a notebook with no tab, and for a stale handle or another
+ * kind. */
 TB_API size_t tb_notebook_selected(tb_widget notebook);
 
-/** @brief Choose a tab, without the command. @return false past the end. */
+/** @brief Choose a tab, without the command.
+ * @param notebook A notebook; a stale handle or another kind gives false.
+ * @param index The tab's index, from 0.
+ * @return false past the end. */
 TB_API bool tb_notebook_select(tb_widget notebook, size_t index);
 
-/** @brief A tab's page; none past the end. */
+/** @brief A tab's page; none past the end.
+ * @param notebook A notebook.
+ * @param index The tab's index, from 0.
+ * @return The page, the notebook's child: stale once it or an ancestor is destroyed. None past the
+ * end, and for a stale handle or another kind. */
 TB_API tb_widget tb_notebook_page(tb_widget notebook, size_t index);
 
-/** @brief Set a tab's text. @param text Required; copied. @return false
+/** @brief Set a tab's text.
+ * @param notebook A notebook; a stale handle or another kind gives false.
+ * @param index The tab's index, from 0.
+ * @param text Required; copied. @return false
  * past the end. */
 TB_API bool tb_notebook_set_tab_text(tb_widget notebook, size_t index, const char *text);
 
@@ -3716,8 +4464,11 @@ typedef struct tb_panedwindow_desc
     float height;         /**< Units down it wants; 0 is its panes'. */
 } tb_panedwindow_desc;
 
-/** @brief Make a paned window. @param desc Optional. @return None when
- * `parent` is stale. */
+/** @brief Make a paned window.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
+ * @return The paned window, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale. */
 TB_API tb_widget tb_panedwindow(tb_widget parent, const tb_panedwindow_desc *desc);
 
 /** @brief How a pane takes space. Zero is a share of 1 and no least size. */
@@ -3728,20 +4479,30 @@ typedef struct tb_pane_options
 } tb_pane_options;
 
 /** @brief Add a pane at the end, Tk's `add`: a child of the paned window.
+ * @param panedwindow A paned window.
+ * @param pane The pane: a widget made with the paned window as its parent.
  * @param options Optional. @return Its index; SIZE_MAX for a stale handle,
  * another kind, a pane that is not its child, or a negative option. */
 TB_API size_t tb_panedwindow_add(tb_widget panedwindow, tb_widget pane,
                                  const tb_pane_options *options);
 
-/** @brief How many panes a paned window has. */
+/** @brief How many panes a paned window has.
+ * @param panedwindow A paned window.
+ * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_panedwindow_pane_count(tb_widget panedwindow);
 
 /** @brief Where a sash starts along the panes' axis, in units of the GUI,
- * Tk's `sashpos`; laid out first. 0 for none. */
+ * Tk's `sashpos`; laid out first. 0 for none.
+ * @param panedwindow A paned window.
+ * @param sash The sash's index, from 0: sash `n` is between pane `n` and the next.
+ * @return The position; 0 for a sash that is not there, for a paned window not shown, and for a
+ * stale handle or another kind. */
 TB_API float tb_panedwindow_sash(tb_widget panedwindow, size_t sash);
 
 /** @brief Move a sash as dragging it does, its panes kept at least their
- * least sizes. @param position Units of the GUI along the axis.
+ * least sizes.
+ * @param panedwindow A paned window; a stale handle or another kind gives false.
+ * @param position Units of the GUI along the axis. One that is not finite is refused, with false.
  * @return false for none. */
 TB_API bool tb_panedwindow_set_sash(tb_widget panedwindow, size_t sash, float position);
 
@@ -3780,12 +4541,14 @@ typedef void tb_message_callback(tb_message_result result, void *user);
  * has the focus, so Enter or Space chooses it; Escape chooses Cancel, No,
  * or OK, the last of them the dialog has. Choosing a button destroys the
  * dialog and calls the callback; destroying it otherwise calls nothing.
+ * @param gui Required.
  * @param title Optional; NULL or empty for none; copied.
  * @param text Required; copied.
  * @param buttons Which.
  * @param callback Optional.
  * @param user Given to the callback.
- * @return The dialog, a widget of the kind "messagebox".
+ * @return The dialog, a widget of the kind "messagebox", a child of the root: stale once a button
+ * is chosen or it is destroyed (tb_widget_destroy()). Never none.
  */
 TB_API tb_widget tb_gui_message_box(tb_gui *gui, const char *title, const char *text,
                                     tb_message_buttons buttons, tb_message_callback *callback,
@@ -3806,6 +4569,8 @@ TB_API tb_widget tb_gui_message_box(tb_gui *gui, const char *title, const char *
  * filters are written: "*.c;*.h". `*` is any run of bytes and `?` any one;
  * ASCII letters match in either case; patterns are parted by `;`.
  * @param patterns NULL or "" matches every name.
+ * @param name The name, matched whole; its bytes may be NULL only when its length is 0.
+ * @return true when a pattern matches the whole name, and for NULL or "" patterns.
  * @par Threading Thread-safe.
  */
 TB_API bool tb_gui_match_patterns(const char *patterns, tb_text name);
@@ -3865,96 +4630,164 @@ typedef struct tb_file_browser_desc
  * on a heading sorts; F2 renames in place, on the disk; Backspace goes up;
  * F5 reads again; the right button opens a menu of these. An entry dragged
  * out of the icon grid carries its path as text, under the type "file".
- * @param desc Optional. @return None when `parent` is stale.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
+ * @return The file browser, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale.
  */
 TB_API tb_widget tb_file_browser(tb_widget parent, const tb_file_browser_desc *desc);
 
-/** @brief Show another directory. @param path Relative to the process's
- * directory when it is not absolute. @return false, and nothing changes,
+/** @brief Show another directory.
+ * @param browser A file browser; a stale handle gives false too.
+ * @param path Relative to the process's directory when it is not absolute; NULL or "" is the
+ * process's directory.
+ * @return false, and nothing changes,
  * when it cannot be opened, or for another kind. */
 TB_API bool tb_file_browser_set_directory(tb_widget browser, const char *path);
 
 /** @brief The directory shown: absolute and normalized, terminated, the
- * browser's until it shows another. Empty for another kind. */
+ * browser's until it shows another. Empty for another kind.
+ * @param browser A file browser.
+ * @return The path, the browser's: borrowed until it next opens a directory, the same one read
+ * again included (tb_file_browser_refresh()), or is destroyed. Empty for a stale handle or another
+ * kind, and while it has opened none. */
 TB_API tb_text tb_file_browser_directory(tb_widget browser);
 
 /** @brief Show the directory that holds the one shown, with the one left
- * chosen in it. @return false at a root. */
+ * chosen in it.
+ * @param browser A file browser; a stale handle or another kind returns false.
+ * @return false at a root, when the browser shows no directory, or when the directory above cannot
+ * be opened: nothing changes then. */
 TB_API bool tb_file_browser_up(tb_widget browser);
 
-/** @brief Read the directory shown again. */
+/** @brief Read the directory shown again.
+ * @param browser A file browser.
+ * @return false, and nothing changes, when the directory can no longer be opened, when the browser
+ * shows none, or for a stale handle or another kind. */
 TB_API bool tb_file_browser_refresh(tb_widget browser);
 
-/** @brief Whether the directory shown is still being read. */
+/** @brief Whether the directory shown is still being read.
+ * @param browser A file browser.
+ * @return true while entries are still to be read; false once reading has ended, for a stale
+ * handle, or for another kind. */
 TB_API bool tb_file_browser_loading(tb_widget browser);
 
 /** @brief How many entries have been read, those the filters hide
- * included. */
+ * included.
+ * @param browser A file browser.
+ * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_file_browser_entry_count(tb_widget browser);
 
 /** @brief An entry, by its index: the order they were read in.
+ * @param browser A file browser; a stale handle or another kind returns false.
+ * @param index From 0; tb_file_browser_entry_count() is the end.
  * @param[out] entry Required. @return false past the end. */
 TB_API bool tb_file_browser_entry(tb_widget browser, size_t index, tb_file_entry *entry);
 
 /** @brief How many entries are shown: those the patterns and the filter
- * field accept. */
+ * field accept.
+ * @param browser A file browser.
+ * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_file_browser_shown_count(tb_widget browser);
 
 /** @brief The index of the entry shown at a place, from 0 at the top, as
- * sorted; SIZE_MAX past the end. */
+ * sorted; SIZE_MAX past the end.
+ * @param browser A file browser.
+ * @param position From 0 at the top; tb_file_browser_shown_count() is the end.
+ * @return The entry's index; SIZE_MAX past the end, for a stale handle, or for another kind. */
 TB_API size_t tb_file_browser_shown_at(tb_widget browser, size_t position);
 
-/** @brief An entry's path: the directory with its name. @param[out] buffer
- * Receives it, terminated, when it fits. @return Its length without the
+/** @brief An entry's path: the directory with its name.
+ * @param browser A file browser; a stale handle or another kind returns 0.
+ * @param index The entry's index; one past the end is no entry.
+ * @param[out] buffer
+ * Receives it, terminated, when it fits.
+ * @param capacity The bytes `buffer` holds; with 0, `buffer` may be NULL and the length is still
+ * returned.
+ * @return Its length without the
  * terminator: it fit when this is less than `capacity`. 0 for no entry. */
 TB_API size_t tb_file_browser_path(tb_widget browser, size_t index, char *buffer, size_t capacity);
 
 /** @brief The entries chosen, by their indices, in whichever view is
- * shown. @param[out] indices Optional when `capacity` is 0. @return How
+ * shown.
+ * @param browser A file browser; a stale handle or another kind returns 0.
+ * @param[out] indices Optional when `capacity` is 0.
+ * @param capacity How many indices `indices` holds: the first `capacity` chosen are written, and
+ * the count returned may be more.
+ * @return How
  * many are chosen. */
 TB_API size_t tb_file_browser_selection(tb_widget browser, size_t *indices, size_t capacity);
 
 /** @brief The active entry, which the keyboard moves and a double click
- * activates; SIZE_MAX for none. */
+ * activates; SIZE_MAX for none.
+ * @param browser A file browser.
+ * @return The entry's index; SIZE_MAX for none, a stale handle, or another kind. */
 TB_API size_t tb_file_browser_active(tb_widget browser);
 
 /** @brief Choose the entry of a name, alone, and show it; one not read
- * yet is chosen when it is. @return false when the directory is read and
+ * yet is chosen when it is.
+ * @param browser A file browser; a stale handle or another kind returns false.
+ * @param name Required; the entry's name as tb_file_entry::name gives it, without its directory,
+ * compared byte for byte; borrowed for the call.
+ * @return false when the directory is read and
  * has none of that name. */
 TB_API bool tb_file_browser_select_name(tb_widget browser, const char *name);
 
 /** @brief Show the entries as a list or as icons; what is chosen stays
- * chosen. */
+ * chosen.
+ * @param browser A file browser.
+ * @param view #TB_FILE_VIEW_LIST or #TB_FILE_VIEW_ICONS.
+ * @return false, changing nothing, for another value of `view`, a stale handle, or another kind. */
 TB_API bool tb_file_browser_set_view(tb_widget browser, tb_file_view view);
 
-/** @brief Which view is shown. */
+/** @brief Which view is shown.
+ * @param browser A file browser.
+ * @return The view; #TB_FILE_VIEW_LIST for a stale handle or another kind. */
 TB_API tb_file_view tb_file_browser_view(tb_widget browser);
 
 /** @brief Show the files that match other patterns; directories are
- * always shown. @param patterns As "*.c;*.h"; NULL or "" for every file;
- * copied. */
+ * always shown.
+ * @param browser A file browser.
+ * @param patterns As "*.c;*.h"; NULL or "" for every file;
+ * copied.
+ * @return false for a stale handle or another kind. */
 TB_API bool tb_file_browser_set_patterns(tb_widget browser, const char *patterns);
 
 /** @brief Show only the entries whose names hold a text, as typing in the
- * filter field does. @param text NULL or "" shows them all. */
+ * filter field does.
+ * @param browser A file browser.
+ * @param text NULL or "" shows them all.
+ * @return false for a stale handle or another kind. */
 TB_API bool tb_file_browser_set_filter_text(tb_widget browser, const char *text);
 
 /** @brief Edit an entry's name in place, in the list, as F2 does: Enter
  * renames it on the disk, and a name that is taken, or is none, keeps the
- * field open and says why. @return false when it is not shown. */
+ * field open and says why.
+ * @param browser A file browser; a stale handle or another kind returns false.
+ * @param index The entry's index; one past the end returns false.
+ * @return false when it is not shown. */
 TB_API bool tb_file_browser_rename(tb_widget browser, size_t index);
 
-/** @brief Make a directory in the one shown, and choose it. @param name
+/** @brief Make a directory in the one shown, and choose it.
+ * @param browser A file browser; a stale handle, another kind, or a browser that shows no
+ * directory returns false.
+ * @param name
  * NULL for "New folder", or "New folder 2" and so on when that is taken.
  * @return false when it could not be made. */
 TB_API bool tb_file_browser_make_directory(tb_widget browser, const char *name);
 
 /** @brief A file browser's table, the primitive its list is: a table of
- * the columns name, size and date, whose rows are the entries' indices. */
+ * the columns name, size and date, whose rows are the entries' indices.
+ * @param browser A file browser.
+ * @return The table, the browser's: stale once the browser or an ancestor of it is destroyed
+ * (tb_widget_destroy()). None for a stale handle or another kind. */
 TB_API tb_widget tb_file_browser_list(tb_widget browser);
 
 /** @brief A file browser's icon grid, whose items are the entries shown,
- * in order. */
+ * in order.
+ * @param browser A file browser.
+ * @return The icon grid, the browser's: stale once the browser or an ancestor of it is destroyed
+ * (tb_widget_destroy()). None for a stale handle or another kind. */
 TB_API tb_widget tb_file_browser_icons(tb_widget browser);
 
 /** @brief What a file dialog asks for. */
@@ -4010,27 +4843,43 @@ typedef struct tb_file_dialog_desc
  * shown. A folder named where a file is wanted is gone into. Escape, or
  * Cancel, answers with no path. Answering destroys the dialog and then
  * calls the callback; destroying it otherwise calls nothing.
+ * @param gui Required.
  * @param desc Optional.
- * @return The dialog, a widget of the kind "filedialog".
+ * @return The dialog, a widget of the kind "filedialog", the root's: stale once it is answered or
+ * destroyed (tb_widget_destroy()).
  */
 TB_API tb_widget tb_gui_file_dialog(tb_gui *gui, const tb_file_dialog_desc *desc);
 
-/** @brief A file dialog's browser; none for another kind. */
+/** @brief A file dialog's browser; none for another kind.
+ * @param dialog A file dialog.
+ * @return The browser, the dialog's: stale once the dialog is answered or destroyed. None for a
+ * stale handle or another kind. */
 TB_API tb_widget tb_file_dialog_browser(tb_widget dialog);
 
-/** @brief A file dialog's name field, an entry; none for another kind. */
+/** @brief A file dialog's name field, an entry; none for another kind.
+ * @param dialog A file dialog.
+ * @return The entry, the dialog's: stale once the dialog is answered or destroyed. None for a
+ * stale handle or another kind. */
 TB_API tb_widget tb_file_dialog_name_field(tb_widget dialog);
 
-/** @brief Do what a file dialog's button does. @return false for another
+/** @brief Do what a file dialog's button does.
+ * @param dialog A file dialog; a stale handle returns false.
+ * @return false for another
  * kind; true whether or not the dialog was answered. */
 TB_API bool tb_file_dialog_accept(tb_widget dialog);
 
-/** @brief Answer a file dialog with no path, as Cancel does. */
+/** @brief Answer a file dialog with no path, as Cancel does.
+ * @param dialog A file dialog.
+ * @return false for a stale handle or another kind. */
 TB_API bool tb_file_dialog_cancel(tb_widget dialog);
 
-/** @brief The kinds "filebrowser" and "filedialog". @par Threading Thread-safe. */
+/** @brief The kinds "filebrowser" and "filedialog".
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_file_browser_class(void);
-/** @copydoc tb_file_browser_class */
+/** @brief The kind "filedialog", as tb_file_browser_class() is the kind "filebrowser".
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_file_dialog_class(void);
 
 /* ---------------------------------------------------------------------------
@@ -4051,6 +4900,12 @@ typedef enum tb_image_fit
  * @brief The rectangle an image of a size is drawn in to fit a rectangle,
  * placed by an anchor.
  * @param size The image's size, in units; zero draws nothing.
+ * @param rect The rectangle to fit it in, in units.
+ * @param fit How it fills the rectangle; a value that is not a #tb_image_fit keeps its own size.
+ * @param anchor Where in `rect` it sits when it does not fill it; a value that is not a
+ * #tb_gui_anchor is the center.
+ * @return The rectangle, in units; one of no size, at `rect`'s x and y, for an image whose width
+ * or height is not more than 0.
  * @par Threading Thread-safe.
  */
 TB_API tb_canvas_rect tb_gui_fit_rect(tb_vec2 size, tb_canvas_rect rect, tb_image_fit fit,
@@ -4091,17 +4946,25 @@ typedef struct tb_image_widget_desc
     tb_image_error *error;
 } tb_image_widget_desc;
 
-/** @brief Make an image widget, tinted white. @param desc Optional.
+/** @brief Make an image widget, tinted white.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
  * @return None when `parent` is stale. A file that could not be loaded
  * still gives a widget, with no image: `desc->error` says why. */
 TB_API tb_widget tb_image_widget(tb_widget parent, const tb_image_widget_desc *desc);
 
 /** @brief Draw another image. An image the widget loaded from a file is
- * destroyed. @param image Borrowed; NULL for none.
+ * destroyed.
+ * @param widget An image widget.
+ * @param image Borrowed; NULL for none.
  * @return false for a stale handle or another kind. */
 TB_API bool tb_image_widget_set_image(tb_widget widget, const tb_image *image);
 
-/** @brief The image drawn; NULL for none. */
+/** @brief The image drawn; NULL for none.
+ * @param widget An image widget.
+ * @return The image drawn, borrowed: the caller's own, or the one the widget loaded from a file,
+ * which lasts until the widget is given another or is destroyed. NULL for none, a stale handle, or
+ * another kind. */
 TB_API const tb_image *tb_image_widget_image(tb_widget widget);
 
 /** @brief Draw a canvas widget's content: called each update with the
@@ -4122,12 +4985,17 @@ typedef struct tb_canvas_widget_desc
     void *user;                  /**< Given to it. */
 } tb_canvas_widget_desc;
 
-/** @brief Make a canvas widget. @param desc Optional. @return None when
+/** @brief Make a canvas widget.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional. @return None when
  * `parent` is stale. */
 TB_API tb_widget tb_canvas_widget(tb_widget parent, const tb_canvas_widget_desc *desc);
 
 /** @brief Draw a canvas widget's content with another callback.
- * @param draw Optional. @return false for a stale handle or another kind. */
+ * @param widget A canvas widget.
+ * @param draw Optional.
+ * @param user Given to `draw`.
+ * @return false for a stale handle or another kind. */
 TB_API bool tb_canvas_widget_set_draw(tb_widget widget, tb_canvas_widget_draw *draw, void *user);
 
 /* ---------------------------------------------------------------------------
@@ -4145,7 +5013,10 @@ typedef struct tb_separator_desc
  * @brief Make a separator, a line between groups of widgets, after
  * `ttk.Separator`. It wants only its thickness; stick it to its cell's
  * edges along its length (#TB_STICKY_EW for a horizontal one).
+ * @param parent The widget it is made in, as its last child.
  * @param desc NULL for a horizontal one.
+ * @return The separator, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale.
  */
 TB_API tb_widget tb_separator(tb_widget parent, const tb_separator_desc *desc);
 
@@ -4159,7 +5030,10 @@ typedef struct tb_labelframe_desc
 /**
  * @brief Make a labeled frame, Tk's `labelframe`: a box around a group of
  * widgets, laid out in its grid, under a title.
+ * @param parent The widget it is made in, as its last child.
  * @param desc NULL for none of the above.
+ * @return The labeled frame, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale.
  */
 TB_API tb_widget tb_labelframe(tb_widget parent, const tb_labelframe_desc *desc);
 
@@ -4178,7 +5052,10 @@ typedef struct tb_switch_desc
  * @brief Make a switch: a check button drawn as a track with a knob, on
  * while its variable holds its on value. It has a check button's
  * properties, and is turned as one is.
+ * @param parent The widget it is made in, as its last child.
  * @param desc NULL for none of the above.
+ * @return The switch, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale.
  */
 TB_API tb_widget tb_switch(tb_widget parent, const tb_switch_desc *desc);
 
@@ -4199,15 +5076,22 @@ typedef struct tb_segmented_desc
  * track, one of them chosen, as a row of radio buttons is. A press chooses
  * a segment; with the focus, Left and Right choose the one before or
  * after, Home and End the first and the last.
+ * @param parent The widget it is made in, as its last child.
  * @param desc NULL for none of the above.
+ * @return The segmented control, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale.
  */
 TB_API tb_widget tb_segmented(tb_widget parent, const tb_segmented_desc *desc);
 
 /** @brief The index of the segment chosen; SIZE_MAX for none, or a widget
- * of another kind. */
+ * of another kind.
+ * @param widget A segmented control.
+ * @return The index; SIZE_MAX for none, a stale handle, or another kind. */
 TB_API size_t tb_segmented_current(tb_widget widget);
 
 /** @brief Choose a segment, as a program does: no event is sent.
+ * @param widget A segmented control; a stale handle returns false.
+ * @param index The segment, from 0.
  * @return false for an index past its segments, or a widget of another kind. */
 TB_API bool tb_segmented_select(tb_widget widget, size_t index);
 
@@ -4215,11 +5099,17 @@ TB_API bool tb_segmented_select(tb_widget widget, size_t index);
  * @brief Make a tool bar: a frame with a background, of the style class
  * "Toolbar.Frame", for a row of buttons of the class "Tool.Button" along a
  * window's top.
+ * @param parent The widget it is made in, as its last child.
+ * @return The tool bar, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale.
  */
 TB_API tb_widget tb_toolbar(tb_widget parent);
 
 /** @brief Make a status bar: a frame with a background, of the style class
- * "Statusbar.Frame", for labels along a window's bottom. */
+ * "Statusbar.Frame", for labels along a window's bottom.
+ * @param parent The widget it is made in, as its last child.
+ * @return The status bar, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale. */
 TB_API tb_widget tb_statusbar(tb_widget parent);
 
 /* ---------------------------------------------------------------------------
@@ -4246,7 +5136,10 @@ typedef struct tb_surface_desc
  *
  * The scene is placed in it by tb_surface_show(), each frame.
  *
+ * @param parent The widget it is made in, as its last child.
  * @param desc NULL for a surface of no size of its own.
+ * @return The surface, its parent's: stale once it or an ancestor is destroyed
+ * (tb_widget_destroy()). None when `parent` is stale.
  */
 TB_API tb_widget tb_surface(tb_widget parent, const tb_surface_desc *desc);
 
@@ -4265,41 +5158,73 @@ TB_API bool tb_surface_show(tb_widget surface, tb_renderer *renderer);
  * @brief A point of the GUI as a point of a surface's picture, for
  * tb_camera_ray(): (-1, -1) at the surface's bottom left, (1, 1) at its
  * top right.
+ * @param surface A surface.
  * @param position In units of the GUI, as tb_gui_event::position.
+ * @return The point; (0, 0) for a surface of no size, one the last layout did not show, or a stale
+ * handle.
  */
 TB_API tb_vec2 tb_surface_point(tb_widget surface, tb_vec2 position);
 
 /** @brief A surface's aspect, width over height, for tb_camera_ray(); 1
- * for one of no size. */
+ * for one of no size.
+ * @param surface A surface.
+ * @return The aspect; 1 for a surface of no size, one the last layout did not show, or a stale
+ * handle. */
 TB_API float tb_surface_aspect(tb_widget surface);
 
-/** @brief The engine's kinds. @par Threading Thread-safe. */
+/** @brief The engine's kinds.
+ * @return The separator's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_separator_class(void);
-/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+/** @brief See tb_frame_class().
+ * @return The labeled frame's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_labelframe_class(void);
-/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+/** @brief See tb_frame_class().
+ * @return The switch's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_switch_class(void);
-/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+/** @brief See tb_frame_class().
+ * @return The segmented control's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_segmented_class(void);
-/** @brief See tb_frame_class(). @par Threading Thread-safe. */
+/** @brief See tb_frame_class().
+ * @return The surface's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_surface_class(void);
 
 /** @brief The kinds of trees, notebooks, paned windows, message dialogs,
- * images, and canvases. @par Threading Thread-safe. */
+ * images, and canvases.
+ * @return The tree's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_treeview_class(void);
-/** @brief See tb_treeview_class(). @par Threading Thread-safe. */
+/** @brief See tb_treeview_class().
+ * @return The table's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_table_class(void);
-/** @brief See tb_treeview_class(). @par Threading Thread-safe. */
+/** @brief See tb_treeview_class().
+ * @return The icon grid's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_iconview_class(void);
-/** @brief See tb_treeview_class(). @par Threading Thread-safe. */
+/** @brief See tb_treeview_class().
+ * @return The notebook's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_notebook_class(void);
-/** @brief See tb_treeview_class(). @par Threading Thread-safe. */
+/** @brief See tb_treeview_class().
+ * @return The paned window's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_panedwindow_class(void);
-/** @brief See tb_treeview_class(). @par Threading Thread-safe. */
+/** @brief See tb_treeview_class().
+ * @return The message dialog's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_message_box_class(void);
-/** @brief See tb_treeview_class(). @par Threading Thread-safe. */
+/** @brief See tb_treeview_class().
+ * @return The image widget's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_image_widget_class(void);
-/** @brief See tb_treeview_class(). @par Threading Thread-safe. */
+/** @brief See tb_treeview_class().
+ * @return The canvas widget's kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_canvas_widget_class(void);
 
 /* ---------------------------------------------------------------------------
@@ -4320,12 +5245,15 @@ TB_API const tb_widget_class *tb_canvas_widget_class(void);
  * @brief Draw a widget, and every widget in it, more or less see-through:
  * 1 as it is, 0 not at all. Its place in its grid is not changed, and it
  * takes the mouse as before. Also the `opacity` property.
+ * @param widget Any widget.
  * @param opacity From 0 to 1; kept within them.
  * @return false for a stale handle.
  */
 TB_API bool tb_widget_set_opacity(tb_widget widget, float opacity);
 
-/** @brief A widget's own opacity; 1 for a stale handle. */
+/** @brief A widget's own opacity; 1 for a stale handle.
+ * @param widget Any widget.
+ * @return The opacity, from 0 to 1; 1 for a stale handle. */
 TB_API float tb_widget_opacity(tb_widget widget);
 
 /**
@@ -4333,11 +5261,15 @@ TB_API float tb_widget_opacity(tb_widget widget);
  * places it, in units: a panel that slides in. The mouse finds it where it
  * is drawn. Layout is not changed, so nothing around it moves, and it is
  * still clipped by the widgets it is in. Also the `shift` property.
+ * @param widget Any widget.
+ * @param shift Units across and down; both finite.
  * @return false for a stale handle.
  */
 TB_API bool tb_widget_set_shift(tb_widget widget, tb_vec2 shift);
 
-/** @brief A widget's own shift; zero for a stale handle. */
+/** @brief A widget's own shift; zero for a stale handle.
+ * @param widget Any widget.
+ * @return The shift, in units; zero for a stale handle. */
 TB_API tb_vec2 tb_widget_shift(tb_widget widget);
 
 /**
@@ -4346,12 +5278,16 @@ TB_API tb_vec2 tb_widget_shift(tb_widget widget);
  * is drawn. Layout is not changed. Text is drawn at the size it comes to,
  * so a scale that changes every frame draws its glyphs anew each frame.
  * Also the `scale` property.
- * @param scale More than 0.
- * @return false for a stale handle, or a scale that is not more than 0.
+ * @param widget Any widget.
+ * @param scale More than 0, and finite.
+ * @return false, changing nothing, for a stale handle, or a scale that is not more than 0 or not
+ * finite.
  */
 TB_API bool tb_widget_set_scale(tb_widget widget, float scale);
 
-/** @brief A widget's own scale; 1 for a stale handle. */
+/** @brief A widget's own scale; 1 for a stale handle.
+ * @param widget Any widget.
+ * @return The scale; 1 for a stale handle. */
 TB_API float tb_widget_scale(tb_widget widget);
 
 /**
@@ -4359,6 +5295,8 @@ TB_API float tb_widget_scale(tb_widget widget);
  * and scales of the widget and of those it is in, so that the point is
  * compared with tb_widget_rect(). The events a widget is given hold the
  * mouse's place this way already.
+ * @param widget Any widget.
+ * @param point A point of the GUI, in units.
  * @return The point as it is, for a stale handle.
  */
 TB_API tb_vec2 tb_widget_point(tb_widget widget, tb_vec2 point);
@@ -4446,18 +5384,24 @@ typedef struct tb_animation_desc
  * animations of `opacity`. A widget destroyed takes its animations with
  * it, without their callbacks.
  *
+ * @param widget Any widget.
  * @param desc Required.
- * @return The animation; #TB_ANIMATION_NONE for a stale handle, a property
- * the widget has not, one of another type than a number, two numbers or a
- * color, or a `to` of another type than the property's.
+ * @return The animation, stale once it has ended; #TB_ANIMATION_NONE for a stale handle, a
+ * property the widget has not, one of another type than a number, two numbers or a color, a `to`
+ * of another type than the property's, a `from` of another type when `has_from`, a duration or a
+ * delay that is below 0 or not a number, or a widget destroyed by the callback of the animation
+ * this one replaced.
  */
 TB_API tb_animation tb_widget_animate(tb_widget widget, const tb_animation_desc *desc);
 
-/** @brief Whether an animation has not ended: it waits, or runs. */
+/** @brief Whether an animation has not ended: it waits, or runs.
+ * @param animation Any animation.
+ * @return false once it has ended or was stopped, and for #TB_ANIMATION_NONE. */
 TB_API bool tb_animation_running(tb_animation animation);
 
 /**
  * @brief End an animation now.
+ * @param animation The animation; one that has ended, or none, does nothing.
  * @param finish true sets its property to its end first, and tells its
  * callback it finished; false leaves the property where it is.
  * @return false when it had ended already.
@@ -4465,24 +5409,35 @@ TB_API bool tb_animation_running(tb_animation animation);
 TB_API bool tb_animation_stop(tb_animation animation, bool finish);
 
 /** @brief End every animation of a widget, as tb_animation_stop() does.
+ * @param widget Any widget; a stale handle ends none and returns 0.
+ * @param finish As tb_animation_stop()'s, for each.
  * @return How many were ended. */
 TB_API size_t tb_widget_stop_animations(tb_widget widget, bool finish);
 
-/** @brief How many animations a GUI has that have not ended. */
+/** @brief How many animations a GUI has that have not ended.
+ * @param gui Required.
+ * @return The count, those that wait for a delay or for another included. */
 TB_API size_t tb_gui_animation_count(const tb_gui *gui);
 
 /**
  * @brief Fade a widget to an opacity, from the one it has: the productivity
  * layer's tb_widget_animate() of `opacity`.
+ * @param widget Any widget.
+ * @param opacity Where it ends, from 0 to 1; kept within them.
  * @param seconds 0 is #TB_GUI_ANIMATION_SECONDS.
+ * @return The animation, the GUI's: stale once it has ended (tb_animation_running()).
+ * #TB_ANIMATION_NONE for a stale handle, or seconds below 0 or not a number.
  */
 TB_API tb_animation tb_widget_fade(tb_widget widget, float opacity, double seconds);
 
 /**
  * @brief Slide a widget into its place from a shift, eased out: a panel
  * that comes in from a side. tb_widget_animate() of `shift`, to zero.
+ * @param widget Any widget.
  * @param from Where it starts, in units from its place.
  * @param seconds 0 is #TB_GUI_ANIMATION_SECONDS.
+ * @return The animation, the GUI's: stale once it has ended (tb_animation_running()).
+ * #TB_ANIMATION_NONE for a stale handle, or seconds below 0 or not a number.
  */
 TB_API tb_animation tb_widget_slide_in(tb_widget widget, tb_vec2 from, double seconds);
 
@@ -4512,6 +5467,7 @@ typedef enum tb_gui_transition
  * in alone.
  * @param to The screen to show; may be #TB_WIDGET_NONE, to send `from` out
  * alone.
+ * @param how The way one gives way to the other; a value that is no #tb_gui_transition fades.
  * @param seconds 0 is #TB_GUI_ANIMATION_SECONDS.
  * @return The animation that ends last; #TB_ANIMATION_NONE when both are
  * stale or none.
@@ -4547,23 +5503,33 @@ typedef struct tb_expander_desc
  * What it shows is gridded in its content, tb_expander_content(), not in
  * the expander itself. Properties: `text`, `open`, `command`.
  *
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional.
  * @return None when `parent` is stale.
  */
 TB_API tb_widget tb_expander(tb_widget parent, const tb_expander_desc *desc);
 
 /** @brief The frame an expander shows and hides: the parent of what is in
- * it. @return None for a stale handle or another kind. */
+ * it.
+ * @param expander An expander.
+ * @return None for a stale handle or another kind. */
 TB_API tb_widget tb_expander_content(tb_widget expander);
 
-/** @brief Whether an expander is unfolded. false for another kind. */
+/** @brief Whether an expander is unfolded. false for another kind.
+ * @param expander An expander.
+ * @return false when it is folded, and for a stale handle or another kind. */
 TB_API bool tb_expander_open(tb_widget expander);
 
 /** @brief Fold or unfold an expander, as a program does: its command is not
- * called. @return false for a stale handle or another kind. */
+ * called.
+ * @param expander An expander.
+ * @param open true unfolds it; false folds it.
+ * @return false for a stale handle or another kind. */
 TB_API bool tb_expander_set_open(tb_widget expander, bool open);
 
-/** @brief The kind of expanders. @par Threading Thread-safe. */
+/** @brief The kind of expanders.
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_expander_class(void);
 
 /** @brief The most numbers a vector field holds. */
@@ -4591,32 +5557,48 @@ typedef struct tb_vector_desc
  * @brief Make a vector field: a row of named numbers edited as spin boxes
  * are, as a position, a size or a rotation is. It sends
  * #TB_GUI_EVENT_CHANGED when the user changes one.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional.
  * @return None when `parent` is stale.
  */
 TB_API tb_widget tb_vector(tb_widget parent, const tb_vector_desc *desc);
 
-/** @brief A vector field's numbers. @param[out] values Required; room for
+/** @brief A vector field's numbers.
+ * @param vector A vector field; a stale handle gives 0, as another kind does, and writes nothing.
+ * @param[out] values Required; room for
  * #TB_VECTOR_MOST. @return How many it has; 0 for another kind. */
 TB_API int32_t tb_vector_get(tb_widget vector, float *values);
 
 /** @brief Set a vector field's numbers, as a program does: no event is
- * sent. @param values Required; as many as the field has are read, up to
- * `count`. @return false for a stale handle or another kind. */
+ * sent.
+ * @param vector A vector field.
+ * @param values Required; as many as the field has are read, up to
+ * `count`.
+ * @param count How many `values` holds; 0 or less sets none.
+ * @return false for a stale handle or another kind. */
 TB_API bool tb_vector_set(tb_widget vector, const float *values, int32_t count);
 
-/** @brief The kind of vector fields. @par Threading Thread-safe. */
+/** @brief The kind of vector fields.
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_vector_class(void);
 
 /**
  * @brief A color from its hue, saturation and value, each from 0 to 1, and
  * its alpha: the model a color picker shows.
+ * @param hue Round the wheel from red, from 0 to 1; kept within them, and 1 is red again.
+ * @param saturation From 0, a gray, to 1; kept within them.
+ * @param value From 0, black, to 1; kept within them.
+ * @param alpha Given to the color as it is.
+ * @return The color, RGBA, by value.
  * @par Threading Thread-safe.
  */
 TB_API tb_vec4 tb_color_from_hsv(float hue, float saturation, float value, float alpha);
 
 /** @brief A color's hue, saturation and value, each from 0 to 1. A gray has
- * a hue of 0. @param[out] hue Required. @param[out] saturation Required.
+ * a hue of 0.
+ * @param color Its red, green and blue, each from 0 to 1 and not checked; its alpha is not read.
+ * @param[out] hue Required. @param[out] saturation Required.
  * @param[out] value Required. @par Threading Thread-safe. */
 TB_API void tb_color_to_hsv(tb_vec4 color, float *hue, float *saturation, float *value);
 
@@ -4625,6 +5607,8 @@ TB_API void tb_color_to_hsv(tb_vec4 color, float *hue, float *saturation, float 
 
 /**
  * @brief Write a color as text: `#rrggbb`, or `#rrggbbaa` when `alpha`.
+ * @param color Each channel is kept within 0 to 1, and rounded to a byte.
+ * @param alpha true writes its alpha too.
  * @param[out] text Required; #TB_COLOR_TEXT_SIZE bytes.
  * @par Threading Thread-safe.
  */
@@ -4659,6 +5643,7 @@ typedef struct tb_color_desc
  * Each is dragged, and the field typed in. It sends #TB_GUI_EVENT_CHANGED
  * as the user changes the color. Properties: `color`, `alpha`, `variable`,
  * `command`.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional.
  * @return None when `parent` is stale.
  */
@@ -4669,23 +5654,37 @@ TB_API tb_widget tb_colorpicker(tb_widget parent, const tb_color_desc *desc);
  * picker below it when it is pressed, the productivity layer's use of the
  * picker. It sends #TB_GUI_EVENT_CHANGED as the user changes the color.
  * Properties: `color`, `alpha`, `variable`, `command`.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional.
  * @return None when `parent` is stale.
  */
 TB_API tb_widget tb_colorbutton(tb_widget parent, const tb_color_desc *desc);
 
 /** @brief The color of a color picker or a color button; opaque white for
- * another kind. */
+ * another kind.
+ * @param widget A color picker or a color button.
+ * @return The color, RGBA from 0 to 1, by value: its variable's, when it has one that holds a
+ * color. Opaque white for a stale handle or another kind. */
 TB_API tb_vec4 tb_color_widget_get(tb_widget widget);
 
 /** @brief Set the color of a color picker or a color button, as a program
- * does: no event is sent. @return false for another kind. */
+ * does: no event is sent.
+ * @param widget A color picker or a color button; a stale handle returns false, as another kind
+ * does.
+ * @param color Each channel is kept within 0 to 1, and alpha is 1 for a widget without alpha; its
+ * variable is given the color's text. A channel that is not a number changes nothing and returns
+ * false.
+ * @return false for another kind. */
 TB_API bool tb_color_widget_set(tb_widget widget, tb_vec4 color);
 
-/** @brief The kind of color pickers. @par Threading Thread-safe. */
+/** @brief The kind of color pickers.
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_colorpicker_class(void);
 
-/** @brief The kind of color buttons. @par Threading Thread-safe. */
+/** @brief The kind of color buttons.
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_colorbutton_class(void);
 
 /* An inspector's table is the data model's: a #tb_data_member for each
@@ -4751,6 +5750,7 @@ typedef struct tb_inspector_desc
  * edit is written through the source; a value the source refuses is put
  * back. It sends #TB_GUI_EVENT_CHANGED when the user changed a field.
  *
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional.
  * @return None when `parent` is stale.
  */
@@ -4758,6 +5758,7 @@ TB_API tb_widget tb_inspector(tb_widget parent, const tb_inspector_desc *desc);
 
 /**
  * @brief Show an object: its rows replace those shown.
+ * @param inspector An inspector.
  * @param source What to show; copied, but for what it points to. NULL shows
  * nothing.
  * @return false for a stale handle or another kind, or a source without a
@@ -4769,6 +5770,9 @@ TB_API bool tb_inspector_show(tb_widget inspector, const tb_inspector_source *so
  * @brief Show a widget's own properties, the common ones and its kind's:
  * what a GUI designer's panel is. Bools, numbers, pairs, colors, text and
  * enumerations are edited; other properties are left out.
+ * @param inspector An inspector.
+ * @param widget The widget to show, kept as a handle: once it is destroyed its rows are disabled
+ * at the next tb_inspector_refresh(). Edits of it are not pushed in the history.
  * @return As tb_inspector_show(); false for a stale `widget`.
  */
 TB_API bool tb_inspector_show_widget(tb_widget inspector, tb_widget widget);
@@ -4776,13 +5780,22 @@ TB_API bool tb_inspector_show_widget(tb_widget inspector, tb_widget widget);
 /** @brief Read the object again, and show what changed in it. Fields the
  * user is typing in keep what was typed until it is taken. Also ends the
  * history's gesture once the mouse is let go and the focus has left the
- * field edited last. */
+ * field edited last.
+ * @param inspector An inspector; a stale handle or another kind does nothing. */
 TB_API void tb_inspector_refresh(tb_widget inspector);
 
-/** @brief How many rows an inspector shows. */
+/** @brief How many rows an inspector shows.
+ * @param inspector An inspector.
+ * @return The count, one for each field of what is shown; 0 with nothing shown, and for a stale
+ * handle or another kind. */
 TB_API size_t tb_inspector_row_count(tb_widget inspector);
 
-/** @brief The editor of a row, to bind to or to style; none past the last. */
+/** @brief The editor of a row, to bind to or to style; none past the last.
+ * @param inspector An inspector.
+ * @param row From 0, in the order of the fields shown.
+ * @return The editor, the inspector's: stale once the inspector is shown anything again, which
+ * makes its rows anew, or it or an ancestor is destroyed. None past the last row, and for a stale
+ * handle or another kind. */
 TB_API tb_widget tb_inspector_editor(tb_widget inspector, size_t row);
 
 /**
@@ -4799,7 +5812,9 @@ TB_API tb_widget tb_inspector_editor(tb_widget inspector, size_t row);
 TB_API tb_inspector_source tb_inspector_struct_source(const tb_data_member *fields, size_t count,
                                                       void *object);
 
-/** @brief The kind of inspectors. @par Threading Thread-safe. */
+/** @brief The kind of inspectors.
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_inspector_class(void);
 
 /* ---------------------------------------------------------------------------
@@ -4826,12 +5841,15 @@ typedef struct tb_radial_desc
  * circle. It takes no input, and lets the mouse through. Widgets gridded in
  * it are placed inside the ring: an ability's icon, a number.
  * Properties: `value`, `maximum`, `variable`, `size`, `thickness`, `drains`.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional.
  * @return None when `parent` is stale.
  */
 TB_API tb_widget tb_radial(tb_widget parent, const tb_radial_desc *desc);
 
-/** @brief The kind of radial indicators. @par Threading Thread-safe. */
+/** @brief The kind of radial indicators.
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_radial_class(void);
 
 /** @brief How toasts are shown. Zero is 3 seconds each, 5 at most, 320
@@ -4849,6 +5867,7 @@ typedef struct tb_toasts_desc
  * for what a game tells its player in passing. It draws nothing itself,
  * takes no input, and lets the mouse through, as do its toasts, so it is
  * gridded over a game's view, stuck to a corner.
+ * @param parent The widget it is made in, as its last child.
  * @param desc Optional.
  * @return None when `parent` is stale.
  */
@@ -4867,13 +5886,18 @@ TB_API tb_widget tb_toasts(tb_widget parent, const tb_toasts_desc *desc);
 TB_API tb_widget tb_toast(tb_widget toasts, const char *text);
 
 /** @brief Send a toast away now: it fades out and is destroyed.
+ * @param toast A toast, as tb_toast() gave it.
  * @return false for a stale handle, or a widget that is no toast. */
 TB_API bool tb_toast_dismiss(tb_widget toast);
 
-/** @brief How many toasts a place shows, those on their way out included. */
+/** @brief How many toasts a place shows, those on their way out included.
+ * @param toasts A place for toasts.
+ * @return Its count of children, which its toasts are; 0 for a stale handle or another kind. */
 TB_API size_t tb_toasts_count(tb_widget toasts);
 
-/** @brief The kind of places for toasts. @par Threading Thread-safe. */
+/** @brief The kind of places for toasts.
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_toasts_class(void);
 
 /* ---------------------------------------------------------------------------
@@ -4886,11 +5910,16 @@ TB_API const tb_widget_class *tb_toasts_class(void);
  * ------------------------------------------------------------------------- */
 
 /** @brief A widget's role: the one it was given, or its kind's.
- * #TB_GUI_ROLE_NONE for a stale handle. */
+ * #TB_GUI_ROLE_NONE for a stale handle.
+ * @param widget Any widget.
+ * @return The role; #TB_GUI_ROLE_NONE for a stale handle, and for a widget given none whose kind
+ * has none. */
 TB_API tb_gui_role tb_widget_role(tb_widget widget);
 
 /** @brief Give a widget a role of its own, as a frame that is a tool bar
  * has; #TB_GUI_ROLE_NONE gives it its kind's again.
+ * @param widget Any widget.
+ * @param role The role; a value that is no #tb_gui_role changes nothing.
  * @return false for a stale handle, or no role. */
 TB_API bool tb_widget_set_role(tb_widget widget, tb_gui_role role);
 
@@ -4899,6 +5928,7 @@ TB_API bool tb_widget_set_role(tb_widget widget, tb_gui_role role);
  * only a picture, a field without a label. Without one, a widget's name is
  * its own text, or, for a field, a spin box and a combo box, the text of
  * the label made just before it in the same row of its grid.
+ * @param widget Any widget.
  * @param name Required; copied. Empty takes the name away.
  * @return false for a stale handle.
  */
@@ -4938,6 +5968,7 @@ typedef struct tb_accessible
 
 /**
  * @brief Describe a widget.
+ * @param widget Any widget.
  * @param[out] accessible Required; of no role and no text for a stale
  * handle.
  * @return false for a stale handle.
@@ -4954,7 +5985,9 @@ typedef void tb_accessible_visitor(const tb_accessible *accessible, void *user);
  * widget shown, only it and what is in it are described, as only they take
  * input. Tooltips are their widgets' descriptions, and are not visited.
  * The focus is tb_gui_stats::focus.
+ * @param gui Required.
  * @param visitor Required. It must not make or destroy widgets.
+ * @param user Given to the visitor as it is; may be NULL.
  * @return How many were described.
  */
 TB_API size_t tb_gui_accessible_walk(tb_gui *gui, tb_accessible_visitor *visitor, void *user);
@@ -5058,7 +6091,9 @@ typedef struct tb_style
  * tb_widget_state(), and #TB_WIDGET_SELECTED. */
 #define TB_STYLE_STATE_BITS 7u
 
-/** @brief Make an empty theme. @return Never NULL. @par Threading Thread-safe. */
+/** @brief Make an empty theme.
+ * @return The theme, for tb_theme_destroy(); never NULL.
+ * @par Threading Thread-safe. */
 TB_API tb_theme *tb_theme_create(void);
 
 /**
@@ -5067,13 +6102,15 @@ TB_API tb_theme *tb_theme_create(void);
  * unless a theme says otherwise. Of tb_ui_theme_dark(), it is the GUI's
  * look by default; of tb_ui_theme_light(), see tb_theme_create_light().
  * @param palette Required; its fonts are not used: the GUI's are.
- * @return Never NULL. @par Threading Thread-safe.
+ * @return The theme, for tb_theme_destroy(); never NULL.
+ * @par Threading Thread-safe.
  */
 TB_API tb_theme *tb_theme_create_tool(const tb_ui_theme *palette);
 
 /** @brief Make the light tool theme: tb_theme_create_tool() of
  * tb_ui_theme_light(), its check marks white on the accent.
- * @return Never NULL. @par Threading Thread-safe. */
+ * @return The theme, for tb_theme_destroy(); never NULL.
+ * @par Threading Thread-safe. */
 TB_API tb_theme *tb_theme_create_light(void);
 
 /** @brief How the sample game theme looks. */
@@ -5093,13 +6130,16 @@ typedef enum tb_theme_game_look
  * bold): a menu's look, beside the tool themes' flat one.
  * @param renderer Required; its images are made on it, so the theme is
  * destroyed before it, outside a frame that draws them.
- * @return Never NULL.
+ * @param look Which look; a value that is no #tb_theme_game_look is the fantasy one.
+ * @return The theme, for tb_theme_destroy(); never NULL.
  * @par Threading On the thread that renders, outside a frame.
  */
 TB_API tb_theme *tb_theme_create_game(tb_renderer *renderer, tb_theme_game_look look);
 
 /** @brief Destroy a theme, and the images it made. NULL is ignored. No GUI
- * uses it any longer. @par Threading Externally synchronized; a theme with
+ * uses it any longer.
+ * @param theme The theme, or NULL to do nothing.
+ * @par Threading Externally synchronized; a theme with
  * images, on the thread that renders. */
 TB_API void tb_theme_destroy(tb_theme *theme);
 
@@ -5107,6 +6147,7 @@ TB_API void tb_theme_destroy(tb_theme *theme);
  * @brief Set a value of a style class for a set of states, replacing the
  * one set for the same states. GUIs that use the theme see the change at
  * their next update.
+ * @param theme Required.
  * @param style_class Required; copied: "Button", "Primary.Button", ".".
  * @param name Required; copied: a standard value's name ("background",
  * "border_color", "border_width", "radius", "padding", "font",
@@ -5122,32 +6163,65 @@ TB_API void tb_theme_destroy(tb_theme *theme);
 TB_API bool tb_theme_set(tb_theme *theme, const char *style_class, const char *name,
                          uint32_t states, const tb_style_value *value);
 
-/** @brief Set a color: tb_theme_set() of a #TB_STYLE_COLOR. */
+/** @brief Set a color: tb_theme_set() of a #TB_STYLE_COLOR.
+ * @param theme Required.
+ * @param style_class Required; copied.
+ * @param name Required; copied.
+ * @param states #tb_widget_state_flags; 0 for the widget at rest.
+ * @param color RGBA from 0 to 1, straight alpha.
+ * @return As tb_theme_set(). */
 TB_API bool tb_theme_set_color(tb_theme *theme, const char *style_class, const char *name,
                                uint32_t states, tb_vec4 color);
 
-/** @brief Set a number: tb_theme_set() of a #TB_STYLE_NUMBER. */
+/** @brief Set a number: tb_theme_set() of a #TB_STYLE_NUMBER.
+ * @param theme Required.
+ * @param style_class Required; copied.
+ * @param name Required; copied.
+ * @param states #tb_widget_state_flags; 0 for the widget at rest.
+ * @param number Units, or a count.
+ * @return As tb_theme_set(). */
 TB_API bool tb_theme_set_number(tb_theme *theme, const char *style_class, const char *name,
                                 uint32_t states, float number);
 
-/** @brief Set edges: tb_theme_set() of #TB_STYLE_EDGES. */
+/** @brief Set edges: tb_theme_set() of #TB_STYLE_EDGES.
+ * @param theme Required.
+ * @param style_class Required; copied.
+ * @param name Required; copied.
+ * @param states #tb_widget_state_flags; 0 for the widget at rest.
+ * @param edges Units, one number for each side.
+ * @return As tb_theme_set(). */
 TB_API bool tb_theme_set_edges(tb_theme *theme, const char *style_class, const char *name,
                                uint32_t states, tb_gui_edges edges);
 
 /** @brief Set a font: tb_theme_set() of a #TB_STYLE_FONT. A spec of a
- * weight and no size is the role's size (tb_font_default_role()). */
+ * weight and no size is the role's size (tb_font_default_role()).
+ * @param theme Required.
+ * @param style_class Required; copied.
+ * @param name Required; copied.
+ * @param states #tb_widget_state_flags; 0 for the widget at rest.
+ * @param font The spec, by value.
+ * @return As tb_theme_set(). */
 TB_API bool tb_theme_set_font(tb_theme *theme, const char *style_class, const char *name,
                               uint32_t states, tb_font_spec font);
 
 /** @brief Set a nine-slice image: tb_theme_set() of a #TB_STYLE_IMAGE.
+ * @param theme Required.
+ * @param style_class Required; copied.
+ * @param name Required; copied.
+ * @param states #tb_widget_state_flags; 0 for the widget at rest.
  * @param image Required; its image borrowed until the theme is destroyed
- * or the value replaced. */
+ * or the value replaced.
+ * @return As tb_theme_set(). */
 TB_API bool tb_theme_set_image(tb_theme *theme, const char *style_class, const char *name,
                                uint32_t states, const tb_style_image *image);
 
 /**
  * @brief The value a style class holds for exactly a set of states, its
  * fallbacks aside.
+ * @param theme Required.
+ * @param style_class Required.
+ * @param name Required.
+ * @param states The very #tb_widget_state_flags the value was set for; 0 for the widget at rest.
  * @param[out] value Required; #TB_STYLE_NONE when there is none.
  * @return Whether there is one.
  * @par Threading Externally synchronized with its writers.
@@ -5155,22 +6229,30 @@ TB_API bool tb_theme_set_image(tb_theme *theme, const char *style_class, const c
 TB_API bool tb_theme_get(const tb_theme *theme, const char *style_class, const char *name,
                          uint32_t states, tb_style_value *value);
 
-/** @brief Remove every class and value; its images stay. */
+/** @brief Remove every class and value; its images stay.
+ * @param theme Required. */
 TB_API void tb_theme_clear(tb_theme *theme);
 
 /**
  * @brief Name an image by a path, for theme files, which name images by
  * their VFS paths ("/Game/UI/button.png"); a path named again is replaced.
+ * @param theme Required.
  * @param path Required; copied.
  * @param image Required; borrowed until the theme is destroyed.
  */
 TB_API void tb_theme_add_image(tb_theme *theme, const char *path, const tb_image *image);
 
-/** @brief The image named by a path. @return NULL when none is. */
+/** @brief The image named by a path.
+ * @param theme Required.
+ * @param path Required; the path the image was named by, compared byte for byte.
+ * @return The image as tb_theme_add_image() was given it, borrowed: its giver's, never the theme's
+ * to release. NULL when none is named by the path. */
 TB_API const tb_image *tb_theme_image(const tb_theme *theme, const char *path);
 
 /** @brief A count that grows each time a theme changes: GUIs compare it
- * to see that their styles must be resolved again. */
+ * to see that their styles must be resolved again.
+ * @param theme Required.
+ * @return The count; 1 for a theme just made empty. */
 TB_API uint64_t tb_theme_generation(const tb_theme *theme);
 
 /**
@@ -5220,20 +6302,29 @@ typedef struct tb_gui_look
 /**
  * @brief Register a look, so that it is found by its name. The engine's
  * are registered when a GUI is made.
+ * @param gui Required.
  * @param look Required; borrowed until the GUI is destroyed or the look is
  * taken out (tb_gui_unregister_look()).
  * @return false when another of its name is registered.
  */
 TB_API bool tb_gui_register_look(tb_gui *gui, const tb_gui_look *look);
 
-/** @brief A registered look, by name. @return NULL when none has it. */
+/** @brief A registered look, by name.
+ * @param gui Required.
+ * @param name Required.
+ * @return The look as it was registered, borrowed: its registrant's, and the engine's have static
+ * storage duration. NULL when none has the name. */
 TB_API const tb_gui_look *tb_gui_find_look(const tb_gui *gui, const char *name);
 
-/** @brief How many looks are registered. */
+/** @brief How many looks are registered.
+ * @param gui Required.
+ * @return The count, the engine's included. */
 TB_API size_t tb_gui_look_count(const tb_gui *gui);
 
 /** @brief A registered look, by index, in the order registered.
- * @return NULL past the end. */
+ * @param gui Required.
+ * @param index From 0.
+ * @return The look, as tb_gui_find_look() gives it, borrowed; NULL past the end. */
 TB_API const tb_gui_look *tb_gui_look_at(const tb_gui *gui, size_t index);
 
 /**
@@ -5259,55 +6350,80 @@ TB_API tb_gui_registry_result tb_gui_unregister_look(tb_gui *gui, const char *na
  * palette. A theme given the GUI (tb_gui_set_style_theme()) still comes
  * before it. tb_gui_set_theme() ends the look: the GUI is then drawn by
  * the tool theme of the palette given.
+ * @param gui Required.
  * @param name A registered look's.
+ * @param appearance Light or dark; a value that is neither changes nothing and returns false.
  * @return false, with nothing changed, when no look has the name.
  */
 TB_API bool tb_gui_set_look(tb_gui *gui, const char *name, tb_gui_appearance appearance);
 
 /** @brief The look the GUI is drawn by; NULL when it is drawn by a palette
- * alone (tb_gui_set_theme(), or no look set). */
+ * alone (tb_gui_set_theme(), or no look set).
+ * @param gui Required.
+ * @return The look, as tb_gui_find_look() gives it, borrowed; NULL when the GUI is drawn by a
+ * palette alone (tb_gui_set_theme(), or no look set). */
 TB_API const tb_gui_look *tb_gui_look_of(const tb_gui *gui);
 
-/** @brief The appearance the GUI is drawn in; light before a look is set. */
+/** @brief The appearance the GUI is drawn in; light before a look is set.
+ * @param gui Required.
+ * @return The appearance last set with a look, which tb_gui_set_theme() leaves as it was;
+ * #TB_GUI_APPEARANCE_LIGHT before any was set. */
 TB_API tb_gui_appearance tb_gui_appearance_of(const tb_gui *gui);
 
 /**
  * @brief Change the appearance alone, keeping the look: the toggle of
  * light and dark.
+ * @param gui Required.
+ * @param appearance Light or dark; another value changes nothing and gives false.
  * @return false when the GUI has no look.
  */
 TB_API bool tb_gui_set_appearance(tb_gui *gui, tb_gui_appearance appearance);
 
 /** @brief An appearance's name: "light" or "dark"; "unknown" for another
- * value. @par Threading Thread-safe. */
+ * value.
+ * @param appearance Which appearance.
+ * @return A string with static storage duration; "unknown" for a value that is neither. Never
+ * NULL.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_gui_appearance_name(tb_gui_appearance appearance);
 
 /** @brief Draw a GUI's widgets by a theme, before its default, the tool
  * theme of its palette (tb_gui_set_theme()).
+ * @param gui Required.
  * @param theme Optional; borrowed until another is set or the GUI is
  * destroyed; NULL for the default alone. */
 TB_API void tb_gui_set_style_theme(tb_gui *gui, tb_theme *theme);
 
-/** @brief The theme set with tb_gui_set_style_theme(), or NULL. */
+/** @brief The theme set with tb_gui_set_style_theme(), or NULL.
+ * @param gui Required.
+ * @return The theme, the caller's, as it was given; NULL when none is set. */
 TB_API tb_theme *tb_gui_style_theme(const tb_gui *gui);
 
 /** @brief The GUI's default theme: the tool theme of its palette, made
- * again when the palette is set. @return Borrowed until then. */
+ * again when the palette is set.
+ * @param gui Required.
+ * @return The theme, the GUI's; never NULL. Borrowed until the palette is set again
+ * (tb_gui_set_theme(), tb_gui_set_look(), tb_gui_set_appearance()) or the GUI is destroyed. */
 TB_API const tb_theme *tb_gui_default_style_theme(const tb_gui *gui);
 
 /** @brief Draw a widget and the widgets in it by a theme, before their
  * ancestors' and the GUI's, as Godot's Control.theme.
+ * @param widget Any widget.
  * @param theme Optional; borrowed while the widget is alive or until
  * another is set; NULL for its ancestors'.
  * @return false for a stale handle. */
 TB_API bool tb_widget_set_style_theme(tb_widget widget, tb_theme *theme);
 
-/** @brief The theme set on a widget itself, or NULL. */
+/** @brief The theme set on a widget itself, or NULL.
+ * @param widget Any widget.
+ * @return The theme, the caller's, as it was given; NULL when none is set on the widget itself,
+ * and for a stale handle. */
 TB_API tb_theme *tb_widget_style_theme(tb_widget widget);
 
 /**
  * @brief Override one value of a widget's style, before every theme's, as
  * Godot's theme overrides: its text's color, a button's padding.
+ * @param widget Any widget.
  * @param name Required; copied; as tb_theme_set().
  * @param states As tb_theme_set().
  * @param value Optional: NULL removes the override.
@@ -5316,13 +6432,15 @@ TB_API tb_theme *tb_widget_style_theme(tb_widget widget);
 TB_API bool tb_widget_override_style(tb_widget widget, const char *name, uint32_t states,
                                      const tb_style_value *value);
 
-/** @brief Remove every override of a widget's style. */
+/** @brief Remove every override of a widget's style.
+ * @param widget Any widget; a stale handle does nothing. */
 TB_API void tb_widget_clear_style_overrides(tb_widget widget);
 
 /**
  * @brief A widget's style in the state it is in (tb_widget_state()),
  * resolved once and kept until its styles change. While the widget is
  * drawn, it is tb_style_shown() of that state.
+ * @param widget Any widget.
  * @return Valid as #tb_style says; NULL for a stale handle.
  */
 TB_API const tb_style *tb_style_of(tb_widget widget);
@@ -5337,6 +6455,7 @@ TB_API const tb_style *tb_style_of(tb_widget widget);
  * It eases only while the widget is drawn, from a kind's `draw`: asked for
  * anywhere else, it is tb_style_in().
  *
+ * @param widget Any widget.
  * @param states As tb_style_in()'s.
  * @return Valid until the next update builds its commands; NULL for a
  * stale handle.
@@ -5346,6 +6465,7 @@ TB_API const tb_style *tb_style_shown(tb_widget widget, uint32_t states);
 /**
  * @brief A widget's style in a state given: a row's of a list, chosen
  * (#TB_WIDGET_SELECTED) and hovered, in place of the list's own.
+ * @param widget Any widget.
  * @param states #tb_widget_state_flags; those its kind does not draw are
  * left out.
  * @return As tb_style_of().
@@ -5354,36 +6474,66 @@ TB_API const tb_style *tb_style_in(tb_widget widget, uint32_t states);
 
 /** @brief An element of a style by its index in its kind's desc, if it is
  * set and of a type: a color, a number, edges, a font, or an image.
- * Zero, or NULL for an image, when it is not. */
+ * Zero, or NULL for an image, when it is not.
+ * @param style Required.
+ * @param element Its index in the kind's #tb_widget_style_desc::elements; an index past the last
+ * is not set.
+ * @return The color, by value; zero when the element is not set or is of another type. */
 TB_API tb_vec4 tb_style_color(const tb_style *style, size_t element);
-/** @brief See tb_style_color(). */
+/** @brief See tb_style_color().
+ * @param style Required.
+ * @param element As tb_style_color()'s.
+ * @return The number; 0 when the element is not set or is of another type. */
 TB_API float tb_style_number(const tb_style *style, size_t element);
-/** @brief See tb_style_color(). */
+/** @brief See tb_style_color().
+ * @param style Required.
+ * @param element As tb_style_color()'s.
+ * @return The edges, by value; zero when the element is not set or is of another type. */
 TB_API tb_gui_edges tb_style_edges(const tb_style *style, size_t element);
-/** @brief See tb_style_color(). */
+/** @brief See tb_style_color().
+ * @param style Required.
+ * @param element As tb_style_color()'s.
+ * @return The font spec, by value; zero when the element is not set or is of another type. */
 TB_API tb_font_spec tb_style_font(const tb_style *style, size_t element);
-/** @brief See tb_style_color(). */
+/** @brief See tb_style_color().
+ * @param style Required.
+ * @param element As tb_style_color()'s.
+ * @return The image, the style's, valid as long as the style is; NULL when the element is not set
+ * or is of another type. */
 TB_API const tb_style_image *tb_style_image_of(const tb_style *style, size_t element);
 
-/** @brief An element of a style by its name. @param name Required.
- * @return NULL when its kind declares none of that name. */
+/** @brief An element of a style by its name.
+ * @param style Required.
+ * @param name Required.
+ * @return The value, the style's, valid as long as the style is, and of type #TB_STYLE_NONE when
+ * no theme sets it; NULL when its kind declares none of that name. */
 TB_API const tb_style_value *tb_style_find(const tb_style *style, const char *name);
 
 /**
  * @brief Draw a style's box over a rectangle: its background (its image,
  * or else its fill), its border, and its focus ring, each where the style
  * has one; what most kinds draw first.
+ * @param paint Required.
+ * @param rect The rectangle it is drawn over.
  * @param style Required.
  */
 TB_API void tb_gui_paint_box(tb_gui_paint *paint, tb_canvas_rect rect, const tb_style *style);
 
 /** @brief Draw a nine-slice panel over a rectangle, cut at the GUI's
- * scale. @param slice Required. */
+ * scale.
+ * @param paint Required.
+ * @param slice Required.
+ * @param rect The rectangle it is drawn over.
+ * @param tint Multiplies the image's colors; zero alpha draws nothing. */
 TB_API void tb_gui_paint_nine_slice(tb_gui_paint *paint, const tb_canvas_nine_slice *slice,
                                     tb_canvas_rect rect, tb_vec4 tint);
 
 /** @brief The size of a text block in a widget's style: a font spec of
- * weight 0 is its style's font, and a size of 0 its style's size. */
+ * weight 0 is its style's font, and a size of 0 its style's size.
+ * @param widget Any widget.
+ * @param block Required.
+ * @return The size, in units of the GUI; zero for a stale handle, for empty text, or when no font
+ * is found for it. */
 TB_API tb_vec2 tb_widget_measure_text(tb_widget widget, const tb_gui_text_block *block);
 
 /* ---------------------------------------------------------------------------
@@ -5409,6 +6559,7 @@ TB_API tb_widget tb_widget_find(tb_widget from, const char *path);
  * @brief The path of a widget from its GUI's root, which tb_widget_find()
  * from the root finds it by: the names of its ancestors below the root,
  * and its own, joined by `/`. The root's path is "".
+ * @param widget Any widget.
  * @param[out] buffer Receives the path and a terminator, when it fits;
  * optional when `capacity` is 0.
  * @param capacity Bytes of `buffer`.
@@ -5430,6 +6581,7 @@ TB_API bool tb_widget_path(tb_widget widget, char *buffer, size_t capacity, size
  *
  * Register a callback and argument once: when two names hold the same pair,
  * saving writes the first registered.
+ * @param gui Required.
  * @param name Required; UTF-8; copied.
  * @param callback Required.
  * @param user Given to the callback.
@@ -5439,10 +6591,13 @@ TB_API bool tb_gui_register_command(tb_gui *gui, const char *name, tb_gui_callba
                                     void *user);
 
 /** @brief Forget a command's name; widgets that hold it keep it.
+ * @param gui Required.
  * @param name Required. @return false when none is registered by that name. */
 TB_API bool tb_gui_unregister_command(tb_gui *gui, const char *name);
 
-/** @brief A command registered by name. @param name Required.
+/** @brief A command registered by name.
+ * @param gui Required.
+ * @param name Required.
  * @param[out] command Required; unchanged when there is none.
  * @return false when none is registered by that name. */
 TB_API bool tb_gui_find_command(tb_gui *gui, const char *name, tb_gui_command *command);
@@ -5450,6 +6605,7 @@ TB_API bool tb_gui_find_command(tb_gui *gui, const char *name, tb_gui_command *c
 /**
  * @brief Give the GUI the settings a layout file's variables bind to by
  * name (`"setting": "graphics.fov"`, tb_var_bind_setting()).
+ * @param gui Required.
  * @param settings Optional; NULL for none. Borrowed: it outlives the GUI, or
  * is replaced first.
  */
@@ -5529,6 +6685,7 @@ TB_API tb_gui_file_result tb_gui_load(tb_widget parent, const char *text, size_t
 
 /**
  * @brief tb_gui_load() of a file read through a VFS.
+ * @param parent As tb_gui_load()'s.
  * @param vfs Required. @param path The file's name in the VFS; required.
  * @param[out] widget Required. @param[out] error Optional.
  * @return As tb_gui_load(), or NOT_FOUND or INPUT_FAILED.
@@ -5556,6 +6713,7 @@ TB_API tb_gui_file_result tb_gui_load_file(tb_widget parent, struct tb_vfs *vfs,
  * a command set in code with no registered name, and a variable no name
  * finds, each fail the save, and the error says which and where.
  *
+ * @param widget The widget the file's root is.
  * @param sink Required open stream that can write; borrowed. On failure it
  * holds part of a file, or a file with `null` where the failure was.
  * @param[out] error Optional: where and why it failed; its path is that of
@@ -5626,7 +6784,11 @@ typedef struct tb_dock_desc
     void *user; /**< Given to it. */
 } tb_dock_desc;
 
-/** @brief Make a dock. @param desc Optional. */
+/** @brief Make a dock.
+ * @param parent The widget it is made in, as its last child.
+ * @param desc Optional.
+ * @return The dock, its parent's: stale once it or an ancestor is destroyed (tb_widget_destroy()).
+ * None when `parent` is stale. */
 TB_API tb_widget tb_dock(tb_widget parent, const tb_dock_desc *desc);
 
 /** @brief A panel as it is added. */
@@ -5651,6 +6813,7 @@ typedef struct tb_dock_panel_desc
 
 /**
  * @brief Make a child of a dock one of its panels, and place it.
+ * @param dock A dock; another kind gives false, as a stale handle does.
  * @param panel A child of the dock's, of any kind; not yet a panel.
  * @param desc Required.
  * @return false for a stale handle, a widget that is not the dock's child
@@ -5661,11 +6824,15 @@ TB_API bool tb_dock_add(tb_widget dock, tb_widget panel, const tb_dock_panel_des
 
 /** @brief Stop a widget being a panel: it is hidden, and the dock's no
  * more; the widget is not destroyed. A panel destroyed is forgotten by
- * itself. @return false for no such panel. */
+ * itself.
+ * @param dock A dock; a stale handle or another kind gives false.
+ * @param id The panel's id; NULL is no panel's.
+ * @return false for no such panel. */
 TB_API bool tb_dock_remove(tb_widget dock, const char *id);
 
 /**
  * @brief Put a panel somewhere else: shown, if it was closed.
+ * @param dock A dock; another kind gives false, as a stale handle does.
  * @param id The panel. @param beside The panel it is put by, which must be
  * shown; NULL for the dock itself.
  * @param side #TB_DOCK_TAB joins the tabs of `beside`'s group, at their
@@ -5682,26 +6849,40 @@ TB_API bool tb_dock_remove(tb_widget dock, const char *id);
 TB_API bool tb_dock_place(tb_widget dock, const char *id, const char *beside, tb_dock_side side,
                           float share);
 
-/** @brief Float a panel in a group of its own, in front. @param rect From
+/** @brief Float a panel in a group of its own, in front.
+ * @param dock A dock; a stale handle or another kind gives false.
+ * @param id The panel's id; NULL is no panel's.
+ * @param rect From
  * the dock's top left, in units; a size of zero is the dock's own choice.
  * It is kept inside the dock, and at least large enough to use.
  * @return false for no such panel, or a rectangle that is no number. */
 TB_API bool tb_dock_float(tb_widget dock, const char *id, tb_canvas_rect rect);
 
 /** @brief Close a panel: it is hidden, and remembered where it was.
+ * @param dock A dock; a stale handle or another kind gives false.
+ * @param id The panel's id; NULL is no panel's.
  * @return false for no such panel; true for one closed already. */
 TB_API bool tb_dock_close(tb_widget dock, const char *id);
 
 /** @brief Show a panel, and choose its tab: a closed one where it was, in
  * its group if the group is still there, or floating as it was, or else in
- * the docked group with the most room. @return false for no such panel. */
+ * the docked group with the most room.
+ * @param dock A dock; a stale handle or another kind gives false.
+ * @param id The panel's id; NULL is no panel's.
+ * @return false for no such panel. */
 TB_API bool tb_dock_show(tb_widget dock, const char *id);
 
-/** @brief Choose a panel's tab in its group. @return false for no such
+/** @brief Choose a panel's tab in its group.
+ * @param dock A dock; a stale handle or another kind gives false.
+ * @param id The panel's id; NULL is no panel's.
+ * @return false for no such
  * panel, or one that is closed. */
 TB_API bool tb_dock_select(tb_widget dock, const char *id);
 
-/** @brief Change a panel's title. @param title Required; copied.
+/** @brief Change a panel's title.
+ * @param dock A dock; a stale handle or another kind gives false.
+ * @param id The panel's id; NULL is no panel's.
+ * @param title Required; copied.
  * @return false for no such panel. */
 TB_API bool tb_dock_set_title(tb_widget dock, const char *id, const char *title);
 
@@ -5738,23 +6919,35 @@ typedef struct tb_dock_panel_info
     tb_canvas_rect close_rect;
 } tb_dock_panel_info;
 
-/** @brief How many panels a dock has, the closed ones counted. */
+/** @brief How many panels a dock has, the closed ones counted.
+ * @param dock A dock.
+ * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_dock_panel_count(tb_widget dock);
 
 /** @brief A panel by its place among the dock's, in the order they were
- * added. @param[out] info Required. @return false past the last. */
+ * added.
+ * @param dock A dock; a stale handle or another kind gives false.
+ * @param index Its place, from 0.
+ * @param[out] info Required. @return false past the last. */
 TB_API bool tb_dock_panel_at(tb_widget dock, size_t index, tb_dock_panel_info *info);
 
-/** @brief A panel by its id. @param[out] info Required.
+/** @brief A panel by its id.
+ * @param dock A dock; a stale handle or another kind gives false.
+ * @param id The panel's id; NULL is no panel's.
+ * @param[out] info Required.
  * @return false for no such panel. */
 TB_API bool tb_dock_panel_find(tb_widget dock, const char *id, tb_dock_panel_info *info);
 
 /** @brief A number that grows each time the arrangement changes, by the
  * user or by the program: compared with the last seen, it says whether to
- * save a workspace. 0 for a stale handle. */
+ * save a workspace. 0 for a stale handle.
+ * @param dock A dock.
+ * @return The number; 0 for a stale handle or another kind. */
 TB_API uint64_t tb_dock_revision(tb_widget dock);
 
-/** @brief The dock kind, registered as "dock". @par Threading Thread-safe. */
+/** @brief The dock kind, registered as "dock".
+ * @return The kind, with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_dock_class(void);
 
 /** @brief The type of what a dock drags: a panel, or a group of them
@@ -5778,6 +6971,7 @@ TB_API const tb_widget_class *tb_dock_class(void);
  * code or by a layout file, and the workspace says where each goes. The
  * text is the same for the same arrangement, byte for byte.
  *
+ * @param dock A dock; another kind is INVALID, as a stale handle is.
  * @param sink Required open stream that can write; borrowed.
  * @param[out] error Optional.
  * @return OK; INVALID for a stale handle; OUTPUT_FAILED when the stream
@@ -5796,7 +6990,9 @@ TB_API tb_gui_file_result tb_dock_save(tb_widget dock, tb_stream *sink, tb_gui_f
  * does not name is added to the tabs of the docked group with the most
  * room.
  *
+ * @param dock A dock; another kind is INVALID, as a stale handle is.
  * @param text The file; NULL only at length zero. Not kept.
+ * @param length Bytes of `text`.
  * @param name Optional: the file's name, for the error's message.
  * @param[out] error Optional.
  * @return OK, MALFORMED, or INVALID; INVALID too for a stale handle.
@@ -5804,7 +7000,9 @@ TB_API tb_gui_file_result tb_dock_save(tb_widget dock, tb_stream *sink, tb_gui_f
 TB_API tb_gui_file_result tb_dock_load(tb_widget dock, const char *text, size_t length,
                                        const char *name, tb_gui_file_error *error);
 
-/** @brief tb_dock_load() of a file read through a VFS. @param vfs Required.
+/** @brief tb_dock_load() of a file read through a VFS.
+ * @param dock As tb_dock_load()'s.
+ * @param vfs Required.
  * @param path The file's name in the VFS; required. @param[out] error
  * Optional. @return As tb_dock_load(), or NOT_FOUND or INPUT_FAILED. */
 TB_API tb_gui_file_result tb_dock_load_file(tb_widget dock, struct tb_vfs *vfs, const char *path,
@@ -5813,12 +7011,15 @@ TB_API tb_gui_file_result tb_dock_load_file(tb_widget dock, struct tb_vfs *vfs, 
 /**
  * @brief Remember the arrangement a dock has now as the one tb_dock_reset()
  * goes back to: an application's own, before its user's is read.
+ * @param dock A dock; another kind gives false, as a stale handle does.
  * @return false for a stale handle.
  */
 TB_API bool tb_dock_set_default(tb_widget dock);
 
 /** @brief Arrange a dock as tb_dock_set_default() remembered it, showing
- * the panels that were shown then. @return false for a stale handle, or a
+ * the panels that were shown then.
+ * @param dock A dock; another kind gives false, as a stale handle does.
+ * @return false for a stale handle, or a
  * dock with nothing remembered. */
 TB_API bool tb_dock_reset(tb_widget dock);
 
@@ -5850,6 +7051,7 @@ TB_API tb_fs_result tb_dock_workspace_path(const char *application, const char *
  * that cannot be read as a workspace leaves the default, is reported in
  * `error`, and is written over at the next change.
  *
+ * @param dock A dock; another kind gives false, as a stale handle does.
  * @param path The file's native path (tb_dock_workspace_path()); copied.
  * NULL stops keeping it.
  * @param[out] error Optional: why the file was not read; OK with no file.
@@ -5905,7 +7107,10 @@ typedef struct tb_gui_watch_options
 TB_API bool tb_gui_watch(tb_widget widget, struct tb_vfs *vfs, const char *path,
                          const tb_gui_watch_options *options);
 
-/** @brief Stop watching a widget's file. @return false when it was not watched. */
+/** @brief Stop watching a widget's file.
+ * @param widget The widget watched: the one given to tb_gui_watch(), or the one a reload built in
+ * its place.
+ * @return false when it was not watched. */
 TB_API bool tb_gui_unwatch(tb_widget widget);
 
 /* ---------------------------------------------------------------------------
@@ -5924,7 +7129,9 @@ TB_API bool tb_gui_unwatch(tb_widget widget);
  * text is strict JSON: a format, a version, an optional name, and styles,
  * each class an object of values by "name" or "name:state+state". See
  * docs/gui.md for the format.
+ * @param theme Required.
  * @param text Required: `length` bytes of UTF-8 JSON.
+ * @param length Bytes of `text`.
  * @param name Optional: the file's name, for the error's message.
  * @param[out] error Optional: where and why it failed, as a layout file's
  * errors say: a JSON path such as `$.styles.Button.background:hovered`,
@@ -5938,6 +7145,7 @@ TB_API tb_gui_file_result tb_theme_load(tb_theme *theme, const char *text, size_
                                         const char *name, tb_gui_file_error *error);
 
 /** @brief tb_theme_load() of a file read through a VFS.
+ * @param theme Required.
  * @param vfs Required. @param path Required. @param[out] error Optional.
  * @return As tb_theme_load(), or NOT_FOUND or INPUT_FAILED. */
 TB_API tb_gui_file_result tb_theme_load_file(tb_theme *theme, struct tb_vfs *vfs, const char *path,
@@ -5962,6 +7170,7 @@ typedef struct tb_theme_watch_options
  * the VFS, and loads it when its bytes changed. A file that fails leaves
  * the theme as it was, and says why through the callback. A shipped game,
  * whose files are in packages, need not watch them.
+ * @param gui Required.
  * @param theme Required; watched until tb_gui_unwatch_theme() or the GUI
  * is destroyed, so it outlives either.
  * @param vfs Required; borrowed as long.
@@ -5972,7 +7181,10 @@ typedef struct tb_theme_watch_options
 TB_API bool tb_gui_watch_theme(tb_gui *gui, tb_theme *theme, struct tb_vfs *vfs, const char *path,
                                const tb_theme_watch_options *options);
 
-/** @brief Stop watching a theme's file. @return false when it was not watched. */
+/** @brief Stop watching a theme's file.
+ * @param gui Required.
+ * @param theme The theme given to tb_gui_watch_theme().
+ * @return false when it was not watched. */
 TB_API bool tb_gui_unwatch_theme(tb_gui *gui, tb_theme *theme);
 
 /* ---------------------------------------------------------------------------
@@ -6009,8 +7221,10 @@ typedef void tb_gui_timer_function(tb_gui *gui, double seconds, void *user);
  * needs no call from its application every frame. tb_widget_animate() is
  * the productivity layer for a property that moves.
  *
+ * @param gui Required.
  * @param seconds The least time to wait; 0 or less is the next update.
  * @param function Required.
+ * @param user Given to `function`.
  * @return Its handle, for tb_gui_timer_cancel().
  * @par Threading Stage-owned: the thread that updates the GUI.
  */
@@ -6021,20 +7235,32 @@ TB_API tb_gui_timer tb_gui_after(tb_gui *gui, double seconds, tb_gui_timer_funct
  * @brief Call a function again and again, each time `seconds` have passed,
  * and once an update at most: one a long frame delayed is not called twice
  * to catch up. With 0 it is called every update.
+ * @param gui Required.
+ * @param seconds The time between two calls; 0 or less is every update.
+ * @param function Required.
+ * @param user Given to `function`.
  * @return Its handle; it runs until tb_gui_timer_cancel() or the GUI is
  * destroyed.
  */
 TB_API tb_gui_timer tb_gui_every(tb_gui *gui, double seconds, tb_gui_timer_function *function,
                                  void *user);
 
-/** @brief End a timer: its function is not called again. @return false
+/** @brief End a timer: its function is not called again.
+ * @param timer A handle from tb_gui_after() or tb_gui_every(); #TB_GUI_TIMER_NONE has ended
+ * already.
+ * @return false
  * when it had ended already. */
 TB_API bool tb_gui_timer_cancel(tb_gui_timer timer);
 
-/** @brief Whether a timer has yet to be called, or repeats. */
+/** @brief Whether a timer has yet to be called, or repeats.
+ * @param timer A handle from tb_gui_after() or tb_gui_every().
+ * @return false once a timer of tb_gui_after() was called, once either kind was cancelled, and for
+ * #TB_GUI_TIMER_NONE. */
 TB_API bool tb_gui_timer_running(tb_gui_timer timer);
 
-/** @brief How many timers a GUI has that have not ended. */
+/** @brief How many timers a GUI has that have not ended.
+ * @param gui Required.
+ * @return The count. */
 TB_API size_t tb_gui_timer_count(const tb_gui *gui);
 
 /** @brief Paint over a surface's scene: called each update with the paint
@@ -6051,7 +7277,10 @@ typedef void tb_surface_draw(tb_widget surface, tb_gui_paint *paint, void *user)
  * This is the primitive layer of overlays; tb_surface_overlay() is the
  * productivity layer, for widgets over the scene.
  *
- * @param draw NULL paints nothing. @return false for a stale handle or
+ * @param surface A surface.
+ * @param draw NULL paints nothing.
+ * @param user Given to `draw`.
+ * @return false for a stale handle or
  * another kind.
  */
 TB_API bool tb_surface_set_draw(tb_widget surface, tb_surface_draw *draw, void *user);
@@ -6060,6 +7289,7 @@ TB_API bool tb_surface_set_draw(tb_widget surface, tb_surface_draw *draw, void *
  * @brief Where a point of the scene is in the GUI, through a surface: the
  * inverse of tb_surface_point() and tb_camera_ray(), for what is painted
  * over the scene at a thing in it.
+ * @param surface A surface.
  * @param camera The camera the scene is drawn by; required.
  * @param point A point of the world.
  * @param[out] position In units of the GUI, as tb_gui_event::position;
@@ -6080,24 +7310,33 @@ TB_API bool tb_surface_place(tb_widget surface, const tb_camera *camera, tb_vec3
  * Its children are placed in its grid; a row and a column given a weight
  * and left empty keep them in the corners.
  *
+ * @param surface A surface.
  * @return None for a stale handle or another kind.
  */
 TB_API tb_widget tb_surface_overlay(tb_widget surface);
 
 /** @brief Give a menu's item another label, with its mnemonic: "Undo
- * &Move". @param label Copied. @return false for a stale handle, an item
+ * &Move".
+ * @param menu A menu; another kind gives false, as a stale handle does.
+ * @param index The item's index, from 0, as tb_menu_add() gave it.
+ * @param label Copied. @return false for a stale handle, an item
  * not there, or a separator. */
 TB_API bool tb_menu_set_item_label(tb_widget menu, size_t index, const char *label);
 
 /** @brief A menu item's label, without the mark of its mnemonic; borrowed
  * until the item's label is set. Empty for a stale handle or an item not
- * there. */
+ * there.
+ * @param menu A menu.
+ * @param index The item's index, from 0, as tb_menu_add() gave it.
+ * @return The label, borrowed until the item's label is set or the menu is destroyed; empty for a
+ * stale handle, another kind, or an item not there. */
 TB_API tb_text tb_menu_item_label(tb_widget menu, size_t index);
 
 /**
  * @brief Copy a table's chosen rows to the GUI's clipboard, as Control+C
  * in the table does: a line for each row, in the order shown, its cells
  * between tabs.
+ * @param table A table; a stale handle or another kind copies none.
  * @return How many rows were copied; 0 leaves the clipboard as it was.
  */
 TB_API size_t tb_table_copy_rows(tb_widget table);
