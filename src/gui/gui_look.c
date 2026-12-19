@@ -442,6 +442,33 @@ const tb_gui_look *tb_gui_look_at(const tb_gui *gui, size_t index)
     return index < gui->look_count ? gui->looks[index] : NULL;
 }
 
+tb_gui_registry_result tb_gui_unregister_look(tb_gui *gui, const char *name)
+{
+    TB_ASSERT(gui != NULL);
+    TB_ASSERT(name != NULL);
+    size_t found = 0;
+
+    while (found < gui->look_count && !tb_str_equal(gui->looks[found]->name, name))
+    {
+        found++;
+    }
+    if (found == gui->look_count)
+    {
+        return TB_GUI_REGISTRY_NOT_FOUND;
+    }
+    if (gui->look == gui->looks[found])
+    {
+        return TB_GUI_REGISTRY_IN_USE;
+    }
+    /* The others keep the order they were registered in. */
+    for (size_t index = found; index + 1 < gui->look_count; index++)
+    {
+        gui->looks[index] = gui->looks[index + 1];
+    }
+    gui->look_count--;
+    return TB_GUI_REGISTRY_OK;
+}
+
 bool tb_gui_set_look(tb_gui *gui, const char *name, tb_gui_appearance appearance)
 {
     TB_ASSERT(gui != NULL);

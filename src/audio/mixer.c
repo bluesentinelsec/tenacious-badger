@@ -144,7 +144,7 @@ static size_t choose_slot(const tb_mixer *mixer, tb_mixer_voice keep)
 }
 
 /* Only the producer writes at the write cursor. Publish after copying the
- * entire command and taking its clip reference. */
+ * entire command and taking its reference to what it plays. */
 static bool enqueue(tb_mixer *mixer, const tb_mixer_command *command)
 {
     const size_t write = tb_platform_atomic_size_load(&mixer->write);
@@ -157,6 +157,10 @@ static bool enqueue(tb_mixer *mixer, const tb_mixer_command *command)
     {
         (void)tb_platform_atomic_size_add(&command->clip->uses, 1);
     }
+    if (command->stream != NULL)
+    {
+        (void)tb_platform_atomic_size_add(&command->stream->uses, 1);
+    }
     mixer->commands[write] = *command;
     tb_platform_atomic_size_store(&mixer->write, next);
     return true;
@@ -167,20 +171,24 @@ static bool valid_gain(float gain)
     return gain >= 0.0f && gain <= 1.0f;
 }
 
-tb_mixer_voice tb_mixer_crossfade(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_clip *clip,
-                                  const tb_mixer_play_desc *desc, size_t frames)
+static bool valid_pan(float pan)
+{
+    return pan >= -1.0f && pan <= 1.0f;
+}
+
+static bool valid_pitch(float pitch)
+{
+    return pitch > 0.0f && pitch <= 16.0f;
+}
+
+/* Queue a play of a clip or of a stream, in place of `old` or beside it
+ * while both fade. */
+static tb_mixer_voice start(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_clip *clip,
+                            tb_mixer_stream *stream, const tb_mixer_play_desc *desc, size_t frames)
 {
     tb_mixer_voice handle = {0};
-    TB_ASSERT(mixer != NULL);
-    TB_ASSERT(clip != NULL);
-    TB_ASSERT(desc != NULL);
-    if (clip->format.channels != mixer->format.channels ||
-        clip->format.sample_rate != mixer->format.sample_rate ||
-        (unsigned)desc->bus >= TB_MIXER_MASTER || !valid_gain(desc->gain) ||
-        !(desc->pan >= -1.0f && desc->pan <= 1.0f) ||
-        !(desc->pitch > 0.0f && desc->pitch <= 16.0f) ||
-        (desc->loop && desc->loop_index != 0 && desc->loop_index >= clip->loop_count) ||
-        mixer->serial == SIZE_MAX)
+    if ((unsigned)desc->bus >= TB_MIXER_MASTER || !valid_gain(desc->gain) ||
+        !valid_pan(desc->pan) || !valid_pitch(desc->pitch) || mixer->serial == SIZE_MAX)
     {
         return handle;
     }
@@ -193,9 +201,11 @@ tb_mixer_voice tb_mixer_crossfade(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_
     {
         return handle;
     }
-    const tb_mixer_command play = {.handle = {slot, mixer->serial + 1},
+    const tb_mixer_command play = {.kind = TB_MIXER_COMMAND_PLAY,
+                                   .handle = {slot, mixer->serial + 1},
                                    .old = old,
                                    .clip = clip,
+                                   .stream = stream,
                                    .desc = *desc,
                                    .fade_frames = frames};
     if (enqueue(mixer, &play))
@@ -207,21 +217,193 @@ tb_mixer_voice tb_mixer_crossfade(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_
     return handle;
 }
 
+tb_mixer_voice tb_mixer_crossfade(tb_mixer *mixer, tb_mixer_voice old, tb_mixer_clip *clip,
+                                  const tb_mixer_play_desc *desc, size_t frames)
+{
+    TB_ASSERT(mixer != NULL);
+    TB_ASSERT(clip != NULL);
+    TB_ASSERT(desc != NULL);
+    if (clip->format.channels != mixer->format.channels ||
+        clip->format.sample_rate != mixer->format.sample_rate ||
+        (desc->loop && desc->loop_index != 0 && desc->loop_index >= clip->loop_count))
+    {
+        return (tb_mixer_voice){0};
+    }
+    return start(mixer, old, clip, NULL, desc, frames);
+}
+
 tb_mixer_voice tb_mixer_play(tb_mixer *mixer, tb_mixer_clip *clip, const tb_mixer_play_desc *desc)
 {
     return tb_mixer_crossfade(mixer, (tb_mixer_voice){0}, clip, desc, 0);
 }
 
+tb_mixer_voice tb_mixer_crossfade_stream(tb_mixer *mixer, tb_mixer_voice old,
+                                         tb_mixer_stream *stream, const tb_mixer_play_desc *desc,
+                                         size_t frames)
+{
+    TB_ASSERT(mixer != NULL);
+    TB_ASSERT(stream != NULL);
+    TB_ASSERT(desc != NULL);
+    /* A ring has one reader: a stream that a voice plays, or is queued to
+     * play, is not played again until that voice has finished. */
+    if (stream->format.channels != mixer->format.channels || desc->loop ||
+        tb_platform_atomic_size_load(&stream->uses) != 0)
+    {
+        return (tb_mixer_voice){0};
+    }
+    return start(mixer, old, NULL, stream, desc, frames);
+}
+
+tb_mixer_voice tb_mixer_play_stream(tb_mixer *mixer, tb_mixer_stream *stream,
+                                    const tb_mixer_play_desc *desc)
+{
+    return tb_mixer_crossfade_stream(mixer, (tb_mixer_voice){0}, stream, desc, 0);
+}
+
 bool tb_mixer_fade(tb_mixer *mixer, tb_mixer_voice voice, float gain, size_t frames)
 {
-    const tb_mixer_command fade = {.handle = voice, .desc = {.gain = gain}, .fade_frames = frames};
+    const tb_mixer_command fade = {.kind = TB_MIXER_COMMAND_FADE,
+                                   .handle = voice,
+                                   .desc = {.gain = gain},
+                                   .fade_frames = frames};
     return tb_mixer_voice_active(mixer, voice) && valid_gain(gain) && enqueue(mixer, &fade);
 }
 
 bool tb_mixer_stop(tb_mixer *mixer, tb_mixer_voice voice, size_t frames)
 {
-    const tb_mixer_command stop = {.handle = voice, .fade_frames = frames, .stop = true};
+    const tb_mixer_command stop = {
+        .kind = TB_MIXER_COMMAND_STOP, .handle = voice, .fade_frames = frames};
     return tb_mixer_voice_active(mixer, voice) && enqueue(mixer, &stop);
+}
+
+bool tb_mixer_pause(tb_mixer *mixer, tb_mixer_voice voice, bool paused)
+{
+    const tb_mixer_command pause = {
+        .kind = paused ? TB_MIXER_COMMAND_PAUSE : TB_MIXER_COMMAND_RESUME, .handle = voice};
+    return tb_mixer_voice_active(mixer, voice) && enqueue(mixer, &pause);
+}
+
+bool tb_mixer_set_pan(tb_mixer *mixer, tb_mixer_voice voice, float pan)
+{
+    const tb_mixer_command command = {
+        .kind = TB_MIXER_COMMAND_PAN, .handle = voice, .desc = {.pan = pan}};
+    return tb_mixer_voice_active(mixer, voice) && valid_pan(pan) && enqueue(mixer, &command);
+}
+
+bool tb_mixer_set_pitch(tb_mixer *mixer, tb_mixer_voice voice, float pitch)
+{
+    const tb_mixer_command command = {
+        .kind = TB_MIXER_COMMAND_PITCH, .handle = voice, .desc = {.pitch = pitch}};
+    return tb_mixer_voice_active(mixer, voice) && valid_pitch(pitch) && enqueue(mixer, &command);
+}
+
+void tb_mixer_set_bus_paused(tb_mixer *mixer, tb_mixer_bus bus, bool paused)
+{
+    TB_ASSERT(mixer != NULL);
+    TB_ASSERT((unsigned)bus < TB_MIXER_BUS_COUNT);
+    tb_platform_atomic_u32_store(&mixer->paused[bus], paused ? 1u : 0u);
+}
+
+bool tb_mixer_bus_paused(const tb_mixer *mixer, tb_mixer_bus bus)
+{
+    TB_ASSERT(mixer != NULL);
+    TB_ASSERT((unsigned)bus < TB_MIXER_BUS_COUNT);
+    return tb_platform_atomic_u32_load(&mixer->paused[bus]) != 0;
+}
+
+void tb_mixer_get_format(const tb_mixer *mixer, tb_audio_format *format)
+{
+    TB_ASSERT(mixer != NULL);
+    TB_ASSERT(format != NULL);
+    *format = mixer->format;
+}
+
+/* ---------------------------------------------------------------------------
+ * Streams.
+ * ------------------------------------------------------------------------- */
+
+tb_mixer_stream *tb_mixer_stream_create(const tb_mixer *mixer, uint32_t sample_rate,
+                                        size_t capacity_frames)
+{
+    TB_ASSERT(mixer != NULL);
+    if (sample_rate < TB_AUDIO_DEVICE_MIN_RATE || sample_rate > TB_AUDIO_DEVICE_MAX_RATE ||
+        capacity_frames < 2 || capacity_frames > SIZE_MAX / sizeof(float) / mixer->format.channels)
+    {
+        return NULL;
+    }
+    tb_mixer_stream *const stream = tb_calloc(1, sizeof(*stream));
+    stream->format = (tb_audio_format){sample_rate, mixer->format.channels};
+    stream->step = (double)sample_rate / (double)mixer->format.sample_rate;
+    stream->capacity = capacity_frames;
+    stream->samples = tb_calloc(capacity_frames * mixer->format.channels, sizeof(float));
+    return stream;
+}
+
+bool tb_mixer_stream_destroy(tb_mixer_stream *stream)
+{
+    if (stream == NULL)
+    {
+        return true;
+    }
+    if (tb_platform_atomic_size_load(&stream->uses) != 0)
+    {
+        return false;
+    }
+    tb_free(stream->samples);
+    tb_free(stream);
+    return true;
+}
+
+size_t tb_mixer_stream_space(const tb_mixer_stream *stream)
+{
+    TB_ASSERT(stream != NULL);
+    const size_t held =
+        tb_platform_atomic_size_load(&stream->write) - tb_platform_atomic_size_load(&stream->read);
+    return stream->capacity - held;
+}
+
+size_t tb_mixer_stream_write(tb_mixer_stream *stream, const float *frames, size_t frame_count)
+{
+    TB_ASSERT(stream != NULL);
+    TB_ASSERT(frame_count == 0 || frames != NULL);
+    const size_t channels = stream->format.channels;
+    const size_t write = tb_platform_atomic_size_load(&stream->write);
+    const size_t space = tb_mixer_stream_space(stream);
+    const size_t count = frame_count < space ? frame_count : space;
+    for (size_t frame = 0; frame < count; frame++)
+    {
+        float *const to = &stream->samples[((write + frame) % stream->capacity) * channels];
+        for (size_t channel = 0; channel < channels; channel++)
+        {
+            const float sample = frames[frame * channels + channel];
+            to[channel] = isfinite(sample) ? sample : 0.0f;
+        }
+    }
+    /* Publish only whole frames, after they are in the ring. */
+    tb_platform_atomic_size_store(&stream->write, write + count);
+    return count;
+}
+
+void tb_mixer_stream_end(tb_mixer_stream *stream)
+{
+    TB_ASSERT(stream != NULL);
+    tb_platform_atomic_u32_store(&stream->ended, 1u);
+}
+
+void tb_mixer_stream_get_status(const tb_mixer_stream *stream, tb_mixer_stream_status *status)
+{
+    TB_ASSERT(stream != NULL);
+    TB_ASSERT(status != NULL);
+    const size_t read = tb_platform_atomic_size_load(&stream->read);
+    *status = (tb_mixer_stream_status){
+        .sample_rate = stream->format.sample_rate,
+        .channels = stream->format.channels,
+        .capacity_frames = stream->capacity,
+        .buffered_frames = tb_platform_atomic_size_load(&stream->write) - read,
+        .played_frames = read,
+        .underruns = tb_platform_atomic_size_load(&stream->underruns),
+        .starved_frames = tb_platform_atomic_size_load(&stream->starved),
+        .ended = tb_platform_atomic_u32_load(&stream->ended) != 0};
 }
 
 void tb_mixer_set_volume(tb_mixer *mixer, tb_mixer_bus bus, float gain)

@@ -1,15 +1,15 @@
-/* The preferences a settings application edits: a structure, one table
- * that says what each of its fields is, its defaults, the rules of what a
- * field takes, and its text as a file. The table is the inspector's
- * (tb_inspector_field), so that the window's pages and the file's lines
- * are made from one description and neither is written by hand. */
+/* The preferences a settings application edits: a structure, and one table
+ * that says what each of its members is. The table is the data model's
+ * (tb_data_member), so the window's pages, the defaults, the comparison
+ * and the file are all made from one description: the inspector shows a
+ * row for each member, and tb_data_struct_save_file() and
+ * tb_data_struct_load_file() keep the structure in a JSON file. Nothing
+ * here reads or writes a file by hand. */
 #ifndef DEMO_PREFS_H
 #define DEMO_PREFS_H
 
-#include "badger/gui.h"
+#include "badger/data.h"
 #include "badger/math.h"
-#include "badger/stream.h"
-#include "badger/text.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -59,26 +59,28 @@ extern const char *const prefs_look_names[PREFS_LOOK_COUNT];
 
 const char *prefs_category_name(prefs_category category);
 
-/* The fields of a page, each with its offset in a prefs. */
-const tb_inspector_field *prefs_fields(prefs_category category, size_t *count);
+/* The whole table: every member of a prefs, a page after another. */
+const tb_data_member *prefs_members(size_t *count);
 
+/* The members of a page: a part of the whole table. */
+const tb_data_member *prefs_fields(prefs_category category, size_t *count);
+
+/* Every member's default, as the table gives it. */
 void prefs_defaults(prefs *values);
 bool prefs_equal(const prefs *left, const prefs *right);
 
-/* Whether a field takes a value, beyond its least and most, which the
- * inspector keeps: a name is 1 to 31 characters with no line break. false
+/* Whether a member takes a value, beyond its kind and its range, which
+ * the table says: a name is 1 to 31 characters with no line break. false
  * says why. */
-bool prefs_check(const tb_inspector_field *field, const tb_inspector_value *value,
-                 const char **reason);
+bool prefs_check(const tb_data_member *field, const tb_data_value *value, const char **reason);
 
-/* Write the preferences as lines of `key = value`, a comment above each
- * page's. */
-bool prefs_write(const prefs *values, tb_stream *sink);
+/* Save the preferences as a JSON file, put in place in one step. */
+tb_data_result prefs_save(const prefs *values, const char *path, tb_data_struct_error *error);
 
-/* Read preferences from such text over the defaults: a key that is not
- * named keeps its default. false leaves `values` as it was and says which
- * line was wrong and why: a key no field has, a value that is not of its
- * field's type, or one outside its range. */
-bool prefs_read(prefs *values, tb_text text, size_t *line, const char **reason);
+/* Load preferences from such a file over what `values` holds: a member the
+ * file does not name keeps its value. A failure leaves `values` as it was
+ * and says which member was at fault, where and why: a key no member has,
+ * a value that is not of its member's kind, or one outside its range. */
+tb_data_result prefs_load(prefs *values, const char *path, tb_data_struct_error *error);
 
 #endif

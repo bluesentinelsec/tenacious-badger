@@ -2,6 +2,7 @@
 # the renderer's canvas.
 set(TB_UI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/ui.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui_clipboard.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui_draw.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui_editor.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui_layout.c"

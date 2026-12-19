@@ -114,6 +114,15 @@ type in). `mouse_filter` is its widgets' filter when they are made.
 and the editor find it (`tb_gui_find_class`); the engine's are registered
 when a GUI is made. A widget is made of any kind, registered or not.
 
+`tb_gui_unregister_class` takes a kind out again, by its name, so that the
+GUI holds its address no more: what a [native module](modules.md) does
+before its code goes. It is refused, with `TB_GUI_REGISTRY_IN_USE` and
+nothing changed, while a widget of the kind exists, since the GUI calls a
+kind's functions for each widget of it; it destroys none, and whoever made
+them destroys them first. `tb_gui_class_widget_count` says how many there
+are. A widget destroyed by an event it was given is released, by its
+kind's `destroy`, when the events end, and is counted until then.
+
 A kind draws through a `tb_gui_paint`: rectangles filled and outlined,
 lines, and text set in a rectangle by its anchor (`tb_gui_paint_text`), each
 clipped to the widget and its ancestors. Text is in a font of the
@@ -547,8 +556,8 @@ with the editing the immediate interface's text field shares
 caret, in place of the selection; Left and Right move by characters, or by
 words with Control; Home and End to the line's ends; Backspace and Delete
 erase; Shift with each selects; Control with A, C, X, and V selects all,
-copies, cuts, and pastes through the GUI's clipboard (`tb_gui_clipboard`,
-which a game may connect to the system's). A click places the caret, a drag
+copies, cuts, and pastes through the GUI's clipboard, which is the system's
+once the GUI is given it ([The clipboard](#the-clipboard)). A click places the caret, a drag
 selects, and a double click selects a word; Tab's focus selects a line's
 whole text. A text box takes Enter as a line break; Up and Down move by
 lines, Page Up and Page Down by its height, and Control with Home and End
@@ -588,6 +597,49 @@ lines, check buttons by their text beside an indicator a line high,
 sliders and progress bars by their `length` and a line's thickness, a
 slider's value beside it as wide as its widest. So each is one size in
 units at any scale, and its text is drawn at the display's own pixels.
+
+### The clipboard
+
+A GUI has a clipboard of its own, which holds what Cut and Copy took for
+Paste to put back. It is all that a GUI with no window has, as every
+test's, and enough within one program. A desktop application gives the GUI
+the system's, in one call, and Cut, Copy and Paste in every entry, text box
+and spin box, and whatever else copies, as a table's rows do, then reach
+every other program:
+
+```c
+tb_gui_use_system_clipboard(gui, system);
+```
+
+The GUI is handed its clipboard and never reaches for one: it opens no
+window system, and is made and tested without any.
+
+| Layer | Function | What it does |
+| --- | --- | --- |
+| Productivity | `tb_gui_use_system_clipboard(gui, system)` | Cut, Copy and Paste through the clipboard of a window system ([Windows and displays](windows.md#the-clipboard)); `NULL` takes it back |
+| Primitive | `tb_gui_set_clipboard_functions(gui, &functions)` | Gives the GUI any clipboard an application has, as two functions (`tb_ui_clipboard_functions`): `read` gives the text Paste inserts, `write` takes the text Copy took |
+| Both | `tb_gui_clipboard(gui)`, `tb_gui_set_clipboard(gui, text)` | What Paste would insert, and a copy the program makes: what an Edit menu's commands call |
+| Both | `tb_gui_clipboard_fell_back(gui)` | Whether the last copy or paste had to use the GUI's own, for a status bar to say so |
+
+What the productivity layer decides, each of which an application's own
+functions decide otherwise:
+
+- The clipboard is `TB_CLIPBOARD_SYSTEM` and the format `TB_CLIPBOARD_TEXT`.
+- Pasted text has its line endings made `\n`: a Windows program's are
+  `\r\n`, which a text box would show. Copied text goes out as it is.
+- A clipboard that holds no text, an image another program copied, pastes
+  nothing, and not what the GUI copied before it.
+- A clipboard that cannot be used leaves the GUI on its own: a Wayland
+  compositor without one, a program that holds Windows' open, an owner
+  that does not answer. A copy the system's did not take is still what
+  Paste inserts, until a copy gets through.
+
+The window system must stay open while the GUI uses it: destroy the GUI
+first, or take the clipboard back with `NULL`. The host gives its shell's
+GUI the clipboard of its window system; the demos' GUIs and the application
+runner's are not handed one yet
+([#680](https://github.com/bluesentinelsec/tenacious-badger/issues/680)).
+
 ## Containers and overlays
 
 ### Scrolling
@@ -1237,16 +1289,21 @@ and an editor, built from a table of **fields**, for an object of any
 shape. One inspector serves every kind of object a tool edits, with no GUI
 written for each.
 
+The table is the data model's: a [`tb_data_member`](data-model.md#c-structures)
+for each row. The table that shows a structure in an inspector is the one
+that saves it to a file and registers it as a type, so a structure is
+described once.
+
 ```c
-static const tb_inspector_field actor_fields[] = {
-    {.name = "name", .label = "Name", .type = TB_INSPECTOR_TEXT,
-     .offset = offsetof(actor, name), .size = sizeof(((actor *)0)->name)},
-    {.name = "health", .label = "Health", .type = TB_INSPECTOR_INT, .group = "Gameplay",
-     .minimum = 0, .maximum = 100, .offset = offsetof(actor, health)},
-    {.name = "position", .label = "Position", .type = TB_INSPECTOR_VEC3, .group = "Transform",
-     .offset = offsetof(actor, position)},
-    {.name = "tint", .label = "Tint", .type = TB_INSPECTOR_COLOR, .group = "Look",
-     .offset = offsetof(actor, tint)},
+static const tb_data_member actor_fields[] = {
+    {.name = "name", .label = "Name", .kind = TB_DATA_KIND_STRING,
+     TB_DATA_MEMBER(actor, name)},
+    {.name = "health", .label = "Health", .kind = TB_DATA_KIND_INT, .group = "Gameplay",
+     .minimum = 0, .maximum = 100, TB_DATA_MEMBER(actor, health)},
+    {.name = "position", .label = "Position", .kind = TB_DATA_KIND_VEC3, .group = "Transform",
+     TB_DATA_MEMBER(actor, position)},
+    {.name = "tint", .label = "Tint", .kind = TB_DATA_KIND_COLOR, .group = "Look",
+     TB_DATA_MEMBER(actor, tint)},
 };
 
 tb_widget panel = tb_inspector(parent, &(tb_inspector_desc){.history = history});
@@ -1254,24 +1311,31 @@ const tb_inspector_source source = tb_inspector_struct_source(actor_fields, 4, &
 tb_inspector_show(panel, &source);
 ...
 tb_inspector_refresh(panel); /* each frame: what the game changed is shown */
+tb_data_struct_save_file("crate.json", actor_fields, 4, &crate, NULL); /* the same table */
 ```
 
-| Field type | Its editor |
+| A member's kind | Its editor |
 | --- | --- |
-| `TB_INSPECTOR_BOOL` | a check button |
-| `TB_INSPECTOR_INT`, `TB_INSPECTOR_FLOAT` | a spin box, within the field's `minimum` and `maximum`, stepped by its `step` |
-| `TB_INSPECTOR_TEXT` | an entry |
-| `TB_INSPECTOR_ENUM` | a combo box of the field's `choices` |
-| `TB_INSPECTOR_VEC2`, `_VEC3`, `_VEC4` | a vector field |
-| `TB_INSPECTOR_COLOR` | a color button |
+| `TB_DATA_KIND_BOOL` | a check button |
+| `TB_DATA_KIND_INT`, `TB_DATA_KIND_FLOAT` | a spin box, within the member's `minimum` and `maximum`, stepped by its `step` |
+| `TB_DATA_KIND_STRING`, and the references | an entry |
+| `TB_DATA_KIND_ENUM` | a combo box of the member's `choices` |
+| `TB_DATA_KIND_VEC2`, `_VEC3`, `_VEC4` | a vector field |
+| `TB_DATA_KIND_COLOR` | a color button |
+| an array, or a structure | a label of its kind, not edited |
+
+A value passes between a source and the inspector as a `tb_data_value`; a
+color is the four numbers of its `vector`.
 
 - **Groups fold.** Fields of one `group`, one after another, share an
   expander of that name.
 - **A source is two functions.** The inspector reads a field with the
   source's `get` and writes it with its `set`, which may refuse a value:
   the row then shows what the object has. `tb_inspector_struct_source()`
-  is the source of a C structure by its fields' offsets;
-  a source of an application's own reads whatever it edits.
+  is the source of a C structure by its table: `tb_data_member_get()` and
+  `tb_data_member_set()`, with a number kept within its range by
+  `tb_data_member_keep()`. A source of an application's own reads whatever
+  it edits.
 - **It follows the object.** `tb_inspector_refresh()` reads the object
   again and shows what changed in it, so a tool that calls it every frame
   sees what the game does. A field being typed in keeps what was typed
@@ -1623,7 +1687,10 @@ the registry, for a menu of looks.
 version, a function that gives a palette its colors for an appearance, and
 one that fills an empty theme with every kind's styles from that palette,
 by `tb_theme_fill_tool()` and then what differs.
-`tb_gui_register_look()` adds it.
+`tb_gui_register_look()` adds it, and `tb_gui_unregister_look()` takes it
+out again, by its name. The look the GUI is drawn by is refused, with
+`TB_GUI_REGISTRY_IN_USE`: set another first, or a palette. A theme a look
+filled holds copies of its values, and outlives it.
 
 **The settings.** `interface.look` and `interface.appearance` hold a
 player's choice ([settings](settings.md#interface)); with no choice made,

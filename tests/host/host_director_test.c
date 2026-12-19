@@ -209,7 +209,7 @@ static void open_case(director_case *made, double fade_seconds)
     made->context = tb_host_context_create(&(tb_host_context_desc){
         .name = "test", .settings = made->settings, .engine = &made->engine, .quiet = true});
     made->director = tb_host_director_create(&(tb_host_director_options){
-        .context = made->context, .fade_seconds = fade_seconds, .easing = TB_HOST_EASING_LINEAR});
+        .context = made->context, .fade_seconds = fade_seconds, .ease = TB_FADE_EASE_LINEAR});
     fake.director = made->director;
 }
 
@@ -246,52 +246,6 @@ static size_t frames_until(director_case *made, tb_host_phase phase)
         count++;
     }
     return count;
-}
-
-/* ---------------------------------------------------------------------------
- * Fades.
- * ------------------------------------------------------------------------- */
-
-/* Each easing goes from 0 to 1, and is half way at half its time. */
-TB_TEST(host_fade, easings_run_from_none_to_all)
-{
-    for (int easing = 0; easing < TB_HOST_EASING_COUNT; easing++)
-    {
-        TB_TEST_EXPECT_FLOAT(tb_host_ease((tb_host_easing)easing, -1.0), ==, 0.0);
-        TB_TEST_EXPECT_FLOAT(tb_host_ease((tb_host_easing)easing, 0.0), ==, 0.0);
-        TB_TEST_EXPECT_FLOAT_NEAR(tb_host_ease((tb_host_easing)easing, 0.5), 0.5, 1e-9);
-        TB_TEST_EXPECT_FLOAT(tb_host_ease((tb_host_easing)easing, 1.0), ==, 1.0);
-        TB_TEST_EXPECT_FLOAT(tb_host_ease((tb_host_easing)easing, 2.0), ==, 1.0);
-    }
-    /* Eased fades start slower than an even one. */
-    TB_TEST_EXPECT_FLOAT(tb_host_ease(TB_HOST_EASING_SMOOTH, 0.1), <, 0.1);
-    TB_TEST_EXPECT_FLOAT(tb_host_ease(TB_HOST_EASING_CUBIC, 0.1), <,
-                         tb_host_ease(TB_HOST_EASING_SMOOTH, 0.1));
-    TB_TEST_EXPECT_FLOAT(tb_host_ease(TB_HOST_EASING_CUBIC, 0.9), >, 0.9);
-    TB_TEST_EXPECT_STRING(tb_host_easing_name(TB_HOST_EASING_CUBIC), ==, "cubic");
-    TB_TEST_EXPECT_STRING(tb_host_easing_name(TB_HOST_EASING_COUNT), ==, "");
-}
-
-/* A fade begun midway starts from how dark it is, never jumping; one of no
- * length is there at once. */
-TB_TEST(host_fade, a_fade_starts_where_the_last_one_is)
-{
-    tb_host_fade fade = TB_HOST_FADE_CLEAR;
-
-    tb_host_fade_start(&fade, 1.0, 1.0, TB_HOST_EASING_LINEAR);
-    tb_host_fade_advance(&fade, 0.25);
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_host_fade_darkness(&fade), 0.25, 1e-9);
-    TB_TEST_EXPECT(!tb_host_fade_done(&fade));
-    tb_host_fade_start(&fade, 0.0, 1.0, TB_HOST_EASING_LINEAR);
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_host_fade_darkness(&fade), 0.25, 1e-9);
-    tb_host_fade_advance(&fade, -5.0);
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_host_fade_darkness(&fade), 0.25, 1e-9);
-    tb_host_fade_advance(&fade, 1.0);
-    TB_TEST_EXPECT(tb_host_fade_done(&fade));
-    TB_TEST_EXPECT_FLOAT(tb_host_fade_darkness(&fade), ==, 0.0);
-    tb_host_fade_start(&fade, 1.0, 0.0, TB_HOST_EASING_SMOOTH);
-    TB_TEST_EXPECT(tb_host_fade_done(&fade));
-    TB_TEST_EXPECT_FLOAT(tb_host_fade_darkness(&fade), ==, 1.0);
 }
 
 /* ---------------------------------------------------------------------------
@@ -505,7 +459,7 @@ TB_TEST(host_director, scenes_hear_of_changes_and_may_be_bare)
     tb_host_director_set_paused(made.director, false);
     TB_TEST_EXPECT(!tb_host_director_event(made.director, &key));
     frame(&made);
-    tb_host_director_set_fade(made.director, 0.0, TB_HOST_EASING_CUBIC);
+    tb_host_director_set_fade(made.director, 0.0, TB_FADE_EASE_CUBIC);
     TB_TEST_REQUIRE(tb_host_director_return_home(made.director));
     (void)frames_until(&made, TB_HOST_PHASE_HOME);
     TB_TEST_EXPECT(fake.drawn);

@@ -2,7 +2,8 @@
  * one source by badger_add_module(): linked into the test program, and as a
  * shared library the test program loads. It adds an application profile to
  * the registry its host lends it, and counts its loads where the host
- * gives it a counter. */
+ * gives it a counter. A counter below zero is the host saying that it still
+ * uses the module: it then refuses to unload. */
 #include "badger/app.h"
 #include "badger/fmt.h"
 #include "badger/module.h"
@@ -49,14 +50,21 @@ static bool fixture_load(tb_module_host *host, char *error, size_t capacity)
     return true;
 }
 
-static void fixture_unload(tb_module_host *host)
+static bool fixture_unload(tb_module_host *host, char *error, size_t capacity)
 {
-    (void)tb_app_profiles_remove(host->profiles, fixture_profile.name);
-    if (host->user != NULL)
+    int *const loads = host->user;
+
+    if (loads != NULL && *loads < 0)
     {
-        int *const loads = host->user;
+        (void)tb_fmt_buffer(error, capacity, "its host still uses its profile");
+        return false;
+    }
+    (void)tb_app_profiles_remove(host->profiles, fixture_profile.name);
+    if (loads != NULL)
+    {
         (*loads)--;
     }
+    return true;
 }
 
 TB_MODULE_DEFINE(fixture, "badger.test/fixture", "1.2.0", fixture_load, fixture_unload)

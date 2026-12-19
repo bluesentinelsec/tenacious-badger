@@ -102,6 +102,7 @@
 
 #include "badger/api.h"
 #include "badger/canvas.h"
+#include "badger/data.h"
 #include "badger/font_catalog.h"
 #include "badger/math.h"
 #include "badger/renderer.h"
@@ -1010,7 +1011,8 @@ struct tb_widget_class
 /**
  * @brief Register a kind, so that it is found by its name: by layout
  * files, and the editor. The engine's are registered when a GUI is made.
- * @param kind Required; borrowed for the GUI's life.
+ * @param kind Required; borrowed until the GUI is destroyed or the kind is
+ * taken out (tb_gui_unregister_class()).
  * @return false when another of its name is registered.
  */
 TB_API bool tb_gui_register_class(tb_gui *gui, const tb_widget_class *kind);
@@ -1025,6 +1027,51 @@ TB_API size_t tb_gui_class_count(const tb_gui *gui);
 /** @brief A registered kind, by index, in the order registered.
  * @return NULL past the end. */
 TB_API const tb_widget_class *tb_gui_class_at(const tb_gui *gui, size_t index);
+
+/** @brief What taking an entry out of a GUI's registries came to
+ * (tb_gui_unregister_class(), tb_gui_unregister_look()). */
+typedef enum tb_gui_registry_result
+{
+    TB_GUI_REGISTRY_OK,        /**< Taken out. */
+    TB_GUI_REGISTRY_NOT_FOUND, /**< None is registered by the name. */
+    /** The GUI still uses it: widgets of the kind exist, or the GUI is
+     * drawn by the look. Nothing was changed. */
+    TB_GUI_REGISTRY_IN_USE
+} tb_gui_registry_result;
+
+/** @brief Name a result, for a message: "in use"; "unknown result" for
+ * another value. Static. @par Threading Thread-safe. */
+TB_API const char *tb_gui_registry_result_name(tb_gui_registry_result result);
+
+/**
+ * @brief How many widgets of a kind the GUI holds, registered or not: what
+ * must be 0 before the kind's code and data may go, as a native module's do
+ * when it is unloaded. A primitive: it counts, and decides nothing.
+ *
+ * A widget destroyed while events are being given is counted until they
+ * end, since its kind's `destroy` is called then.
+ * @param gui Required. @param kind Required; compared by its address.
+ * @return The count; 0 when the GUI holds none.
+ */
+TB_API size_t tb_gui_class_widget_count(const tb_gui *gui, const tb_widget_class *kind);
+
+/**
+ * @brief Take a kind out of the registry, so that the GUI no longer holds
+ * its address: what tb_gui_register_class() gave is taken back. A
+ * primitive, which destroys no widget and chooses nothing.
+ *
+ * A kind is refused while a widget of it exists
+ * (tb_gui_class_widget_count()): the GUI calls a kind's functions for each
+ * of its widgets, so they must go first, and whoever made them destroys
+ * them. One of the engine's kinds may be taken out too; layout files then
+ * no longer find it by name, and widgets are still made of it by its
+ * address.
+ * @param gui Required. @param name Required; the kind's name.
+ * @return #TB_GUI_REGISTRY_OK, after which the kind is borrowed no more;
+ * #TB_GUI_REGISTRY_NOT_FOUND when none is registered by the name; or
+ * #TB_GUI_REGISTRY_IN_USE, with the registry unchanged.
+ */
+TB_API tb_gui_registry_result tb_gui_unregister_class(tb_gui *gui, const char *name);
 
 /** @brief The engine's kinds. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_frame_class(void);
@@ -2192,13 +2239,83 @@ TB_API void tb_gui_text_position(tb_text text, size_t offset, size_t *line, size
  * line's end. @par Threading Thread-safe. */
 TB_API size_t tb_gui_text_offset(tb_text text, size_t line, size_t column);
 
-/** @brief The text that Ctrl+C and Ctrl+X last copied from a widget.
- * @return Borrowed until it next changes; empty for none. */
-TB_API tb_text tb_gui_clipboard(const tb_gui *gui);
+/* ---------------------------------------------------------------------------
+ * The clipboard.
+ *
+ * A GUI has a clipboard of its own, which holds what Cut and Copy took for
+ * Paste to put back: all that a GUI with no window has, as every test's.
+ * A desktop application gives it the system's, and Cut, Copy and Paste in
+ * every text widget, and whatever else copies (a table's rows), then reach
+ * every other program. The GUI's own stays as what it falls back on.
+ *
+ * - The primitive layer is tb_gui_set_clipboard_functions(): two functions
+ *   of the application's, which the GUI calls to copy and to paste, for any
+ *   clipboard the application has.
+ * - The productivity layer is tb_gui_use_system_clipboard(): the clipboard
+ *   of a window system, with its opinions, each of which the primitive
+ *   replaces.
+ *
+ * The GUI never opens a window system and never needs one: it is handed
+ * its clipboard, or has its own.
+ * ------------------------------------------------------------------------- */
 
-/** @brief Set the text Ctrl+V pastes: from the system's clipboard, for one.
- * @param text Copied. */
+/**
+ * @brief The text that Paste inserts: the clipboard's, read through the
+ * functions the GUI was given, else the text that Cut and Copy last took
+ * in it. What an Edit menu's Paste command reads.
+ * @param gui Required non-null.
+ * @return Borrowed until the clipboard is next read or set; empty for none.
+ */
+TB_API tb_text tb_gui_clipboard(tb_gui *gui);
+
+/** @brief Copy text to the clipboard, as Copy does: to the GUI's own, and
+ * through the functions the GUI was given. What an Edit menu's Copy command
+ * calls. @param gui Required non-null. @param text Copied. */
 TB_API void tb_gui_set_clipboard(tb_gui *gui, tb_text text);
+
+/**
+ * @brief Give a GUI a clipboard in place of its own. Primitive layer;
+ * tb_gui_use_system_clipboard() gives it the system's.
+ * @param gui Required non-null.
+ * @param functions The clipboard, copied; NULL for the GUI's own alone, as
+ * a new GUI has. What `user` points to must outlive the GUI, or be taken
+ * back with NULL first.
+ */
+TB_API void tb_gui_set_clipboard_functions(tb_gui *gui, const tb_ui_clipboard_functions *functions);
+
+/**
+ * @brief Have a GUI cut, copy and paste through the system's clipboard, by
+ * way of a window system: one call, and a desktop application's text
+ * leaves the program and comes into it. Productivity layer, built from
+ * tb_gui_set_clipboard_functions(), tb_clipboard_read() and
+ * tb_clipboard_write().
+ *
+ * What it decides, each of which an application's own functions decide
+ * otherwise: the clipboard is #TB_CLIPBOARD_SYSTEM and the format
+ * #TB_CLIPBOARD_TEXT; pasted text has its line endings made "\n", as a
+ * Windows program's "\r\n" would otherwise show; a clipboard that holds no
+ * text, an image for one, pastes nothing; and a clipboard that cannot be
+ * used (a Wayland compositor without one, a program that holds Windows'
+ * open) leaves the GUI on its own, which tb_gui_clipboard_fell_back()
+ * tells.
+ *
+ * @code
+ * tb_gui_use_system_clipboard(gui, system);
+ * @endcode
+ *
+ * @param gui Required non-null.
+ * @param system The window system, borrowed: it must stay open while the
+ * GUI uses it, so destroy the GUI first, or take it back with NULL. NULL
+ * for the GUI's own clipboard alone.
+ * @par Threading Stage-owned: the GUI is then used on the window system's
+ * thread.
+ */
+TB_API void tb_gui_use_system_clipboard(tb_gui *gui, tb_window_system *system);
+
+/** @brief Whether the last copy or paste could not use the clipboard the
+ * GUI was given, and used the GUI's own: for a status bar to say so.
+ * @param gui Required non-null. @return false for a GUI with only its own. */
+TB_API bool tb_gui_clipboard_fell_back(const tb_gui *gui);
 
 /* ---------------------------------------------------------------------------
  * Check buttons and radio buttons.
@@ -2277,7 +2394,9 @@ typedef struct tb_entry_desc
  * typed text (#TB_GUI_EVENT_TEXT), Left and Right by characters or with
  * Control by words, Home and End, Backspace and Delete, Shift with each to
  * select, and Control with A, C, X, and V to select all, copy, cut, and
- * paste through the GUI's clipboard (tb_gui_clipboard()). Each change sends
+ * paste through the GUI's clipboard (tb_gui_clipboard()), which is the
+ * system's once the GUI is given it (tb_gui_use_system_clipboard()). Each
+ * change sends
  * #TB_GUI_EVENT_CHANGED. Enter and Escape are left to its ancestors: a
  * dialog's default button and its cancel.
  * @param desc Optional. @return None when `parent` is stale.
@@ -3939,23 +4058,46 @@ TB_API tb_canvas_rect tb_gui_fit_rect(tb_vec2 size, tb_canvas_rect rect, tb_imag
 
 /** @brief An image in a widget: a canvas image (tb_image_create()), drawn
  * by its fit, placed by its anchor, and tinted. Properties: `fit`,
- * `anchor`, `tint`, `width`, `height`. */
+ * `anchor`, `tint`, `width`, `height`.
+ *
+ * The image is the caller's, given as `image`, or a file's, named by
+ * `path`: the widget then loads it (tb_image_load()), owns it, and
+ * destroys it with itself, so a picture from a file is one declaration. */
 typedef struct tb_image_widget_desc
 {
     /** Borrowed; it outlives the widget, or is replaced first. NULL draws
-     * nothing. */
+     * nothing, unless `path` names a file. */
     const tb_image *image;
     tb_image_fit fit;     /**< Its own size unless chosen. */
     tb_gui_anchor anchor; /**< Where it sits when it does not fill the widget. */
     float width;          /**< Units across it wants; 0 is the image's pixels. */
     float height;         /**< Units down it wants; 0 is the image's pixels. */
+    /** A file to load the image from when `image` is NULL: BMP, PNG or
+     * TGA; UTF-8; read during the call. NULL for none. The widget owns the
+     * image it loads, and destroys it when it is destroyed or given
+     * another image, outside a frame that drew it. */
+    const char *path;
+    /** With `path`: the renderer the image is made with; required, and it
+     * outlives the widget. */
+    tb_renderer *renderer;
+    /** With `path`: the VFS it names a file of, borrowed for the call;
+     * NULL for a path of the file system. */
+    struct tb_vfs *vfs;
+    /** With `path`: how the image is read when scaled; linear by default. */
+    tb_image_filter filter;
+    /** With `path`: receives why the file could not be loaded, and is left
+     * alone when it was; NULL when nobody asks. The widget is made either
+     * way, and draws nothing until it is given an image. */
+    tb_image_error *error;
 } tb_image_widget_desc;
 
 /** @brief Make an image widget, tinted white. @param desc Optional.
- * @return None when `parent` is stale. */
+ * @return None when `parent` is stale. A file that could not be loaded
+ * still gives a widget, with no image: `desc->error` says why. */
 TB_API tb_widget tb_image_widget(tb_widget parent, const tb_image_widget_desc *desc);
 
-/** @brief Draw another image. @param image Borrowed; NULL for none.
+/** @brief Draw another image. An image the widget loaded from a file is
+ * destroyed. @param image Borrowed; NULL for none.
  * @return false for a stale handle or another kind. */
 TB_API bool tb_image_widget_set_image(tb_widget widget, const tb_image *image);
 
@@ -4546,82 +4688,44 @@ TB_API const tb_widget_class *tb_colorpicker_class(void);
 /** @brief The kind of color buttons. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_colorbutton_class(void);
 
-/** @brief What a field of an inspector holds. */
-typedef enum tb_inspector_type
-{
-    TB_INSPECTOR_BOOL,  /**< On or off: a check button. */
-    TB_INSPECTOR_INT,   /**< A whole number: a spin box. */
-    TB_INSPECTOR_FLOAT, /**< A number: a spin box. */
-    TB_INSPECTOR_TEXT,  /**< Text of one line: an entry. */
-    TB_INSPECTOR_ENUM,  /**< One of its choices: a combo box. */
-    TB_INSPECTOR_VEC2,  /**< Two numbers: a vector field. */
-    TB_INSPECTOR_VEC3,  /**< Three numbers. */
-    TB_INSPECTOR_VEC4,  /**< Four numbers. */
-    TB_INSPECTOR_COLOR, /**< A color: a color button. */
-    TB_INSPECTOR_TYPE_COUNT
-} tb_inspector_type;
+/* An inspector's table is the data model's: a #tb_data_member for each
+ * row, with its name, label, kind, group, range, step, choices and
+ * documentation, and where it is in a C structure (badger/data.h). The
+ * same table saves the structure to a file and registers it as a type, so
+ * a structure is described once. An inspector shows:
+ *
+ * | Kind | Editor |
+ * | --- | --- |
+ * | #TB_DATA_KIND_BOOL | a check button |
+ * | #TB_DATA_KIND_INT, #TB_DATA_KIND_FLOAT | a spin box |
+ * | #TB_DATA_KIND_STRING and the references | an entry |
+ * | #TB_DATA_KIND_ENUM | a combo box |
+ * | #TB_DATA_KIND_VEC2, `_VEC3`, `_VEC4` | a vector field |
+ * | #TB_DATA_KIND_COLOR | a color button |
+ *
+ * A member of another kind, and one that is an array, is shown as a label
+ * and not edited. A value is a #tb_data_value, a color in its `vector`. */
 
-/** @brief The bytes of text an inspector's value holds, its terminator
- * included. */
-#define TB_INSPECTOR_TEXT_SIZE 256
-
-/** @brief A field's value, of its type: plain data, copied freely. */
-typedef struct tb_inspector_value
-{
-    tb_inspector_type type;
-    bool boolean;                      /**< #TB_INSPECTOR_BOOL. */
-    int64_t integer;                   /**< #TB_INSPECTOR_INT. */
-    double number;                     /**< #TB_INSPECTOR_FLOAT. */
-    int32_t choice;                    /**< #TB_INSPECTOR_ENUM: an index of its choices. */
-    float vector[TB_VECTOR_MOST];      /**< The vectors', as many as the type has. */
-    tb_vec4 color;                     /**< #TB_INSPECTOR_COLOR. */
-    char text[TB_INSPECTOR_TEXT_SIZE]; /**< #TB_INSPECTOR_TEXT; terminated. */
-} tb_inspector_value;
-
-/** @brief A field: what an inspector shows a row for. */
-typedef struct tb_inspector_field
-{
-    const char *name;  /**< What a history calls its edits, and its label when it has none. */
-    const char *label; /**< Shown before its editor; NULL is its name. */
-    tb_inspector_type type;
-    /** The heading it is under: fields of one group, one after another,
-     * share an expander. NULL for none. */
-    const char *group;
-    double minimum;             /**< The least a number is; with `maximum` both 0, any. */
-    double maximum;             /**< The most a number is. */
-    double step;                /**< What an arrow steps a number by; 0 is 1, or 0.1 of a float. */
-    const char *const *choices; /**< An enumeration's names. */
-    size_t choice_count;        /**< How many. */
-    bool read_only;             /**< Shown, and not edited. */
-    const char *doc;            /**< A sentence shown as its tooltip; NULL for none. */
-    /** For tb_inspector_struct_source(): where the value is in the object,
-     * and for text, the bytes of its buffer. */
-    size_t offset;
-    size_t size;
-    void *user; /**< The source's own. */
-} tb_inspector_field;
-
-/** @brief Read a field of an object. @param[out] value Required; its type
+/** @brief Read a field of an object. @param[out] value Required; its kind
  * is the field's. @return false when it cannot be read: the row is
  * disabled. */
-typedef bool tb_inspector_get(void *object, const tb_inspector_field *field,
-                              tb_inspector_value *value);
+typedef bool tb_inspector_get(void *object, const tb_data_member *field, tb_data_value *value);
 
 /** @brief Write a field of an object. @return false to refuse the value:
  * the row shows what the object has. */
-typedef bool tb_inspector_set(void *object, const tb_inspector_field *field,
-                              const tb_inspector_value *value);
+typedef bool tb_inspector_set(void *object, const tb_data_member *field,
+                              const tb_data_value *value);
 
 /** @brief What an inspector shows: an object, through a table of its
  * fields and two functions. The table, its strings and the object outlive
  * their showing, and any history that holds their edits. */
 typedef struct tb_inspector_source
 {
-    const tb_inspector_field *fields;
-    size_t count;
-    tb_inspector_get *get; /**< Required. */
-    tb_inspector_set *set; /**< Required unless every field is read only. */
-    void *object;          /**< Given to both. */
+    const tb_data_member *fields; /**< A row for each: the data model's table. */
+    size_t count;                 /**< Rows of `fields`. */
+    tb_inspector_get *get;        /**< Required. */
+    tb_inspector_set *set;        /**< Required unless every field is read only. */
+    void *object;                 /**< Given to both. */
 } tb_inspector_source;
 
 /** @brief An inspector's options. Zero is no history and labels 120 units
@@ -4682,14 +4786,18 @@ TB_API size_t tb_inspector_row_count(tb_widget inspector);
 TB_API tb_widget tb_inspector_editor(tb_widget inspector, size_t row);
 
 /**
- * @brief A source that reads and writes a C structure by its fields'
- * offsets: a `bool`, an `int32_t`, a `float`, a buffer of `size` chars, an
- * `int32_t` choice, 2 to 4 `float`s, and a #tb_vec4, for the types in
- * order. Numbers are kept within a field's `minimum` and `maximum`.
+ * @brief A source that reads and writes a C structure by its table of
+ * members: tb_data_member_get() and tb_data_member_set() behind an
+ * inspector's two functions, with numbers kept within a member's
+ * `minimum` and `maximum` (tb_data_member_keep()). The table that shows
+ * the structure is the one that saves it (tb_data_struct_save_file()).
+ * @param fields The structure's table; borrowed while it is shown.
+ * @param count Its rows. @param object The structure; borrowed likewise.
+ * @return The source, for tb_inspector_show().
  * @par Threading Thread-safe.
  */
-TB_API tb_inspector_source tb_inspector_struct_source(const tb_inspector_field *fields,
-                                                      size_t count, void *object);
+TB_API tb_inspector_source tb_inspector_struct_source(const tb_data_member *fields, size_t count,
+                                                      void *object);
 
 /** @brief The kind of inspectors. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_inspector_class(void);
@@ -5112,7 +5220,8 @@ typedef struct tb_gui_look
 /**
  * @brief Register a look, so that it is found by its name. The engine's
  * are registered when a GUI is made.
- * @param look Required; borrowed for the GUI's life.
+ * @param look Required; borrowed until the GUI is destroyed or the look is
+ * taken out (tb_gui_unregister_look()).
  * @return false when another of its name is registered.
  */
 TB_API bool tb_gui_register_look(tb_gui *gui, const tb_gui_look *look);
@@ -5126,6 +5235,22 @@ TB_API size_t tb_gui_look_count(const tb_gui *gui);
 /** @brief A registered look, by index, in the order registered.
  * @return NULL past the end. */
 TB_API const tb_gui_look *tb_gui_look_at(const tb_gui *gui, size_t index);
+
+/**
+ * @brief Take a look out of the registry, so that the GUI no longer holds
+ * its address: what tb_gui_register_look() gave is taken back. A
+ * primitive, which chooses no other look.
+ *
+ * The look the GUI is drawn by (tb_gui_look_of()) is refused: set another
+ * first (tb_gui_set_look()), or a palette (tb_gui_set_theme()). A theme
+ * the look filled before holds copies of its values and nothing of the
+ * look's own, so it outlives it.
+ * @param gui Required. @param name Required; the look's name.
+ * @return #TB_GUI_REGISTRY_OK, after which the look is borrowed no more;
+ * #TB_GUI_REGISTRY_NOT_FOUND when none is registered by the name; or
+ * #TB_GUI_REGISTRY_IN_USE, with the registry unchanged.
+ */
+TB_API tb_gui_registry_result tb_gui_unregister_look(tb_gui *gui, const char *name);
 
 /**
  * @brief Draw by a look, in an appearance, from now on: the GUI's palette

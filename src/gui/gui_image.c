@@ -17,6 +17,8 @@ static const char *const tb_gui_image_anchor_names[] = {"center", "n",  "ne", "e
 typedef struct tb_gui_image
 {
     const tb_image *image;
+    tb_image *owned;       /* The image it loaded from a file, which it destroys; `image` too. */
+    tb_renderer *renderer; /* What `owned` was made with. */
     int32_t fit;
     int32_t anchor;
     tb_vec4 tint;
@@ -32,6 +34,28 @@ static void tb_gui_image_init(tb_widget widget, void *data)
 
     (void)widget;
     image->tint = (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
+}
+
+/* Destroy the image it loaded, if it loaded one. */
+static void tb_gui_image_release(tb_gui_image *image)
+{
+    if (image->owned == NULL)
+    {
+        return;
+    }
+    tb_image_destroy(image->renderer, image->owned);
+    if (image->image == image->owned)
+    {
+        image->image = NULL;
+    }
+    image->owned = NULL;
+    image->renderer = NULL;
+}
+
+static void tb_gui_image_destroy(tb_widget widget, void *data)
+{
+    (void)widget;
+    tb_gui_image_release(data);
 }
 
 /* The image's size in units: a pixel a unit. */
@@ -202,6 +226,7 @@ static const tb_widget_class tb_gui_image_kind = {.name = "image",
                                                       TB_GUI_COUNT_OF(tb_gui_image_properties),
                                                   .mouse_filter = TB_GUI_MOUSE_PASS,
                                                   .init = tb_gui_image_init,
+                                                  .destroy = tb_gui_image_destroy,
                                                   .measure = tb_gui_image_measure,
                                                   .draw = tb_gui_image_draw,
                                                   .style = &tb_gui_image_style,
@@ -231,6 +256,21 @@ tb_widget tb_image_widget(tb_widget parent, const tb_image_widget_desc *desc)
         (void)tb_widget_set(widget, names[index], &values[index]);
     }
     (void)tb_image_widget_set_image(widget, chosen.image);
+    tb_gui_image *const data = tb_gui_image_of(widget);
+    if (data == NULL || chosen.image != NULL || chosen.path == NULL)
+    {
+        return widget;
+    }
+    TB_ASSERT_MSG(chosen.renderer != NULL, "a renderer to make the file's image with");
+    const tb_image_load_options options = {.filter = chosen.filter};
+    tb_image *loaded = NULL;
+    if (tb_image_load(chosen.renderer, chosen.vfs, chosen.path, &options, &loaded, chosen.error) ==
+        TB_IMAGE_OK)
+    {
+        (void)tb_image_widget_set_image(widget, loaded);
+        data->owned = loaded;
+        data->renderer = chosen.renderer;
+    }
     return widget;
 }
 
@@ -241,6 +281,10 @@ bool tb_image_widget_set_image(tb_widget widget, const tb_image *image)
     if (data == NULL)
     {
         return false;
+    }
+    if (image != data->owned)
+    {
+        tb_gui_image_release(data);
     }
     data->image = image;
     tb_gui_mark_widget_layout(widget.gui, widget.index);

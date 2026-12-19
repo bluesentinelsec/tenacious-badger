@@ -27,6 +27,10 @@
  *   kept as it was written, with a warning, and written back unchanged.
  * - **Schemas.** The same descriptions are written as JSON Schema, for an
  *   editor and for checking files by hand.
+ * - **C structures.** A table of a structure's members (#tb_data_member)
+ *   describes it once for files, for the registry and for the GUI's
+ *   inspector: tb_data_struct_save_file() and tb_data_struct_load_file()
+ *   keep a structure in a file, each in one call, with no registry at all.
  *
  * @par Threading
  * A registry is externally synchronized while types are added or removed;
@@ -271,6 +275,17 @@ TB_API tb_data_result tb_data_remove_type(tb_data_registry *registry, const char
  */
 TB_API tb_data_result tb_data_define_format(tb_data_registry *registry,
                                             const tb_data_format_info *info);
+
+/**
+ * @brief Remove a format and its migrations, as a native module that is
+ * unloaded removes the formats it registered, so that they are registered
+ * again. Its root type stays: remove it with tb_data_remove_type().
+ * @param registry Required; no document of the format may be alive.
+ * @param name Required; the format's name.
+ * @return OK, after which the registry calls none of the format's
+ * migrations; or NOT_FOUND with the registry unchanged.
+ */
+TB_API tb_data_result tb_data_remove_format(tb_data_registry *registry, const char *name);
 
 /**
  * @brief Register the migration of a format from one version to the next.
@@ -729,6 +744,383 @@ TB_API const tb_data_registry *tb_data_check_registry(const tb_data_check *check
 
 /** @brief The stage a check is for. @param check Required. */
 TB_API tb_data_stage tb_data_check_stage(const tb_data_check *check);
+
+/* -------------------------------------------------------------------------
+ * C structures: one table of members for the data model, files and the
+ * inspector.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @brief A member of a C structure, as a table's row: what it is called,
+ * what it holds, where it is, what it takes, and what a person is told of
+ * it. A table of members is written once, beside the structure, and read
+ * by everything that needs the structure's shape:
+ *
+ * - **files**: tb_data_struct_save_file() and tb_data_struct_load_file()
+ *   write and read the structure as JSON, and tb_data_struct_defaults(),
+ *   tb_data_struct_equal() and tb_data_struct_check() set, compare and
+ *   check it;
+ * - **the data model**: tb_data_add_members() registers the table as a
+ *   type's fields, so that a document of a versioned format is filled from
+ *   the structure and read back into it (tb_data_struct_to_node(),
+ *   tb_data_struct_from_node());
+ * - **the GUI**: an inspector shows a row for each member
+ *   (tb_inspector_struct_source() in badger/gui.h).
+ *
+ * @code
+ * typedef struct player { char name[32]; int32_t level; float health; tb_vec3 at; } player;
+ * static const tb_data_member player_members[] = {
+ *     {.name = "name", .kind = TB_DATA_KIND_STRING, TB_DATA_MEMBER(player, name)},
+ *     {.name = "level", .kind = TB_DATA_KIND_INT, .minimum = 1, .maximum = 99,
+ *      .default_json = "1", TB_DATA_MEMBER(player, level)},
+ *     {.name = "health", .kind = TB_DATA_KIND_FLOAT, .minimum = 0, .maximum = 1,
+ *      .default_json = "1", TB_DATA_MEMBER(player, health)},
+ *     {.name = "at", .kind = TB_DATA_KIND_VEC3, TB_DATA_MEMBER(player, at)},
+ * };
+ * tb_data_struct_save_file(path, player_members, 4, &hero, NULL);
+ * tb_data_struct_load_file(path, player_members, 4, &hero, &error);
+ * @endcode
+ *
+ * **What a member is in C**, by its kind and its `size`:
+ *
+ * | Kind | In the structure | In JSON |
+ * | --- | --- | --- |
+ * | `BOOL` | `bool` | `true` or `false` |
+ * | `INT` | a signed integer of 1, 2, 4 or 8 bytes; 4 when `size` is 0 | a whole number |
+ * | `FLOAT` | a `float`, or a `double` when `size` is 8 | a number |
+ * | `STRING`, `RESOURCE`, `SCENE`, `ACTOR` | `char[size]`, ended by a NUL | a string |
+ * | `ENUM` | an `int32_t` index of `choices` | the choice's name |
+ * | `VEC2`, `VEC3`, `VEC4`, `COLOR` | 2, 3, 4 and 4 `float`s | an array of numbers |
+ * | `STRUCT` | a structure of `size` bytes, described by `members` | an object |
+ *
+ * With a `count` above 1 the member is an array of that many, and in JSON
+ * an array of at most that many: elements a file leaves out keep their
+ * values. Lists, maps and components have no place in a C structure and
+ * are refused. Zero-initialize a row, then give a name, a kind and where
+ * the member is.
+ *
+ * This is the primitive layer of structures, with tb_data_member_get() and
+ * tb_data_member_set(); the functions named `tb_data_struct_` are its
+ * productivity layer.
+ */
+typedef struct tb_data_member
+{
+    /** What files and a history call it, and its label when it has none.
+     * `a-z 0-9 _`, beginning with a letter, to be registered as a field. Required. */
+    const char *name;
+    const char *label; /**< What a person reads before its editor; NULL is its name. */
+    tb_data_kind kind; /**< What it holds. */
+    /** The heading an inspector puts it under: members of one group, one
+     * after another, share an expander. NULL for none. */
+    const char *group;
+    /** The least a number is, and each number of a vector; with `maximum`
+     * both 0, any. One bound alone is written with `HUGE_VAL` for the other. */
+    double minimum;
+    double maximum;             /**< The most a number is. */
+    double step;                /**< What an editor's arrow steps by; 0 is 1, or 0.1 of a float. */
+    const char *const *choices; /**< An enumeration's names; required for one. */
+    size_t choice_count;        /**< How many. */
+    bool read_only;             /**< Shown by an inspector, and not edited. Files still read it. */
+    const char *doc; /**< A sentence for people: an inspector's tooltip. NULL for none. */
+    /** Its default, as JSON text, as #tb_data_field_info's is: `"0.5"`,
+     * `"[0, 1, 0]"`, `"\"Player\""`, an enumeration's as its choice's name.
+     * NULL for the kind's own: false, 0, "", the first choice, zeros, opaque
+     * white, and for a structure its members' defaults. */
+    const char *default_json;
+    size_t offset; /**< Where it is in the structure: `offsetof`. */
+    /** The bytes of one element: `sizeof`. 0 for the kind's usual: a
+     * `bool`, an `int32_t`, a `float`, the vector's floats. Required for
+     * text, which it bounds, and for a structure. */
+    size_t size;
+    size_t count; /**< Elements, for an array; 0 and 1 are one. */
+    /** For #TB_DATA_KIND_STRUCT: the table of the structure it holds. */
+    const struct tb_data_member *members;
+    size_t member_count; /**< Rows of `members`. */
+    /** For #TB_DATA_KIND_STRUCT registered by tb_data_add_members(): the
+     * name of the registered type of the structure it holds. */
+    const char *type;
+    void *user; /**< The caller's own; an inspector's source reads it. */
+} tb_data_member;
+
+/** @brief Where a member is and how large, in a row of a table:
+ * `{.name = "level", .kind = TB_DATA_KIND_INT, TB_DATA_MEMBER(player, level)}`. */
+#define TB_DATA_MEMBER(type, member)                                                               \
+    .offset = offsetof(type, member), .size = sizeof(((type *)0)->member)
+
+/** @brief As #TB_DATA_MEMBER, for a member that is an array: the size is an
+ * element's and the count is the array's. */
+#define TB_DATA_MEMBER_ARRAY(type, member)                                                         \
+    .offset = offsetof(type, member), .size = sizeof(((type *)0)->member[0]),                      \
+    .count = sizeof(((type *)0)->member) / sizeof(((type *)0)->member[0])
+
+/** @brief The bytes of text a #tb_data_value holds, its NUL included. */
+#define TB_DATA_VALUE_TEXT_SIZE 256
+
+/** @brief One element of a member, out of its structure: plain data, copied
+ * freely. Which field holds it is its kind's. */
+typedef struct tb_data_value
+{
+    tb_data_kind kind; /**< The member's. */
+    bool boolean;      /**< #TB_DATA_KIND_BOOL. */
+    int64_t integer;   /**< #TB_DATA_KIND_INT. */
+    double number;     /**< #TB_DATA_KIND_FLOAT. */
+    int32_t choice;    /**< #TB_DATA_KIND_ENUM: an index of the member's choices. */
+    float vector[4];   /**< The vectors' numbers, and a color's red, green, blue and alpha. */
+    /** #TB_DATA_KIND_STRING and the references; NUL-terminated. */
+    char text[TB_DATA_VALUE_TEXT_SIZE];
+} tb_data_value;
+
+/** @brief Bytes of the member's name in a #tb_data_struct_error. */
+#define TB_DATA_STRUCT_MEMBER_CAPACITY 128
+
+/** @brief Bytes of the message in a #tb_data_struct_error. */
+#define TB_DATA_STRUCT_MESSAGE_CAPACITY 256
+
+/** @brief Which member of a structure was at fault, and why. */
+typedef struct tb_data_struct_error
+{
+    tb_data_result result; /**< As the function returned. */
+    /** The member at fault, as a path from the structure: `"level"`,
+     * `"items[3].count"`; "" when the fault is in none, as for a file that
+     * is not JSON. */
+    char member[TB_DATA_STRUCT_MEMBER_CAPACITY];
+    const char *reason; /**< A short phrase: "above its maximum"; static; "" for none. */
+    size_t line;        /**< In the text read, from 1; 0 when there is none. */
+    size_t column;      /**< Byte in the line, from 1; 0 with `line`. */
+    /** All of it, for a log or a person: `"prefs.json:4:23: level: above its maximum"`. */
+    char message[TB_DATA_STRUCT_MESSAGE_CAPACITY];
+} tb_data_struct_error;
+
+/**
+ * @brief Read one element of a member out of a structure.
+ * @param member Required. @param object The structure; required.
+ * @param index The element, below the member's count; 0 for a member that
+ * is not an array.
+ * @param[out] value Required; its kind is the member's. Text longer than a
+ * value holds is cut at #TB_DATA_VALUE_TEXT_SIZE - 1 bytes.
+ * @return false, with the value zero, for an index past the count, a
+ * structure, a kind a C structure cannot hold, or a size the kind has not.
+ * @par Threading Thread-safe; the structure is the caller's to synchronize.
+ */
+TB_API bool tb_data_member_get(const tb_data_member *member, const void *object, size_t index,
+                               tb_data_value *value);
+
+/**
+ * @brief Write one element of a member into a structure, as it is given:
+ * its range is not looked at; see tb_data_member_check() and
+ * tb_data_member_keep().
+ * @param member Required. @param object The structure; required.
+ * @param index As tb_data_member_get(). @param value Required; of the
+ * member's kind.
+ * @return false, with the structure untouched, for what
+ * tb_data_member_get() refuses, a value of another kind, text that does
+ * not fit the member's `size`, a choice the member has not, or a number
+ * its bytes cannot hold.
+ * @par Threading Thread-safe; the structure is the caller's to synchronize.
+ */
+TB_API bool tb_data_member_set(const tb_data_member *member, void *object, size_t index,
+                               const tb_data_value *value);
+
+/**
+ * @brief Whether a member takes a value: its numbers within its range, its
+ * choice one it has, its text short enough.
+ * @param member Required. @param value Required.
+ * @return NULL when it does; otherwise why not, as a short phrase with
+ * static storage duration: "below its minimum".
+ * @par Threading Thread-safe.
+ */
+TB_API const char *tb_data_member_check(const tb_data_member *member, const tb_data_value *value);
+
+/**
+ * @brief Bring a value's numbers within a member's range, as an editor
+ * keeps what a person types: the nearest bound for one outside.
+ * @param member Required. @param[in,out] value Required.
+ * @par Threading Thread-safe.
+ */
+TB_API void tb_data_member_keep(const tb_data_member *member, tb_data_value *value);
+
+/**
+ * @brief Set every member of a structure to its default.
+ * @param members The table; required. @param count Its rows.
+ * @param[out] object The structure; required.
+ * @param[out] error Optional; which member's default was wrong.
+ * @return OK; INVALID for a default that is not JSON of its member's kind,
+ * or a row that describes no member, with the structure partly set.
+ * @par Threading Thread-safe; the structure is the caller's to synchronize.
+ */
+TB_API tb_data_result tb_data_struct_defaults(const tb_data_member *members, size_t count,
+                                              void *object, tb_data_struct_error *error);
+
+/**
+ * @brief Whether two structures hold the same in every member of the
+ * table: text up to its NUL, numbers by value. What the table does not
+ * name, padding included, is not compared.
+ * @param members The table; required. @param count Its rows.
+ * @param left A structure; required. @param right Another; required.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_data_struct_equal(const tb_data_member *members, size_t count, const void *left,
+                                 const void *right);
+
+/**
+ * @brief Check a structure against its table: every number within its
+ * member's range, every choice one its member has, every text ended.
+ * @param members The table; required. @param count Its rows.
+ * @param object The structure; required.
+ * @param[out] error Optional; the first member at fault, and why.
+ * @return OK, or INVALID.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_data_result tb_data_struct_check(const tb_data_member *members, size_t count,
+                                           const void *object, tb_data_struct_error *error);
+
+struct tb_json_writer;
+struct tb_json_value;
+
+/**
+ * @brief Write a structure as one JSON object, a key for each member in
+ * the table's order, into a document being written: the structure's part
+ * of a larger file.
+ * @param members The table; required. @param count Its rows.
+ * @param object The structure; required.
+ * @param writer A writer of badger/json.h, where a value is due; required.
+ * @param[out] error Optional; the member that cannot be written.
+ * @return OK; INVALID for a number that is not finite, a choice its member
+ * has not, or text that is not UTF-8 or not ended, with nothing written.
+ * @par Threading Thread-safe; the writer is externally synchronized.
+ */
+TB_API tb_data_result tb_data_struct_write_json(const tb_data_member *members, size_t count,
+                                                const void *object, struct tb_json_writer *writer,
+                                                tb_data_struct_error *error);
+
+/**
+ * @brief Read a structure from a JSON object of a parsed document: each
+ * member from the key of its name, checked against its kind and its range.
+ * A member the object does not name keeps what the structure holds. The
+ * structure is changed only when the whole object is accepted.
+ * @param members The table; required. @param count Its rows.
+ * @param[in,out] object The structure; required.
+ * @param value A value of badger/json.h; required.
+ * @param[out] error Optional; the member at fault, and why. Its line and
+ * column are 0: the value does not say where it was.
+ * @return OK; INVALID for a value that is not an object, a key no member
+ * has, a value that is not of its member's kind, or one out of its range.
+ * @par Threading Thread-safe; the structure is the caller's to synchronize.
+ */
+TB_API tb_data_result tb_data_struct_read_json(const tb_data_member *members, size_t count,
+                                               void *object, const struct tb_json_value *value,
+                                               tb_data_struct_error *error);
+
+/**
+ * @brief Write a structure as a JSON file's text, indented, to a stream.
+ * @param members The table; required. @param count Its rows.
+ * @param object The structure; required. @param sink An open stream that
+ * can write; required. @param[out] error Optional.
+ * @return OK; INVALID as tb_data_struct_write_json(); OUTPUT_FAILED when
+ * the sink refused.
+ * @par Threading Thread-safe; the stream is externally synchronized.
+ */
+TB_API tb_data_result tb_data_struct_save(const tb_data_member *members, size_t count,
+                                          const void *object, tb_stream *sink,
+                                          tb_data_struct_error *error);
+
+/**
+ * @brief Read a structure from a JSON file's text, as
+ * tb_data_struct_read_json() reads it. The text may hold comments and
+ * trailing commas, as files people edit do.
+ * @param members The table; required. @param count Its rows.
+ * @param[in,out] object The structure; required; unchanged on failure.
+ * @param text The text; NULL only at length zero. @param length Its bytes.
+ * @param name The text's name in the error's message; NULL for none.
+ * @param[out] error Optional; the member at fault, why, and its line and column.
+ * @return OK; MALFORMED for text that is not JSON; TOO_LARGE; INVALID as
+ * tb_data_struct_read_json().
+ * @par Threading Thread-safe; the structure is the caller's to synchronize.
+ */
+TB_API tb_data_result tb_data_struct_load(const tb_data_member *members, size_t count, void *object,
+                                          const char *text, size_t length, const char *name,
+                                          tb_data_struct_error *error);
+
+/**
+ * @brief Save a structure to a file in one call: its JSON text, put in
+ * place of the file in one step (tb_fs_replace_file()), so that a reader
+ * finds the old file or the new one, whole. Its primitives are
+ * tb_data_member_get(), the JSON writer and the file system.
+ * @param path The file, as a native UTF-8 path; its directory must exist.
+ * @param members The table; required. @param count Its rows.
+ * @param object The structure; required. @param[out] error Optional.
+ * @return OK; INVALID as tb_data_struct_write_json(), with no file
+ * written; OUTPUT_FAILED when the file could not be written, with the old
+ * file intact.
+ * @par Threading Thread-safe; two saves of one path each land whole, in an
+ * order the file system chooses.
+ */
+TB_API tb_data_result tb_data_struct_save_file(const char *path, const tb_data_member *members,
+                                               size_t count, const void *object,
+                                               tb_data_struct_error *error);
+
+/**
+ * @brief Load a structure from a file in one call, as
+ * tb_data_struct_load() reads its text. A program sets its defaults first
+ * (tb_data_struct_defaults()), so that a file that is not there, or that
+ * leaves a member out, leaves the default.
+ * @param path The file, as a native UTF-8 path.
+ * @param members The table; required. @param count Its rows.
+ * @param[in,out] object The structure; required; unchanged on failure.
+ * @param[out] error Optional; the member at fault, why and where.
+ * @return OK; NOT_FOUND when there is no such file; INPUT_FAILED when it
+ * cannot be read; TOO_LARGE past 64 MiB; MALFORMED or INVALID as
+ * tb_data_struct_load().
+ * @par Threading Thread-safe; the structure is the caller's to synchronize.
+ */
+TB_API tb_data_result tb_data_struct_load_file(const char *path, const tb_data_member *members,
+                                               size_t count, void *object,
+                                               tb_data_struct_error *error);
+
+/**
+ * @brief Register a table's members as the fields of a type, after the
+ * fields it has: the same names, kinds, ranges, choices, defaults and
+ * documentation, an array as a list, and a structure as a field of its
+ * member's `type`. A format whose root is that type is then a versioned
+ * file of the structure, with migrations.
+ * @param type A type of tb_data_define_type(); required.
+ * @param members The table; required. @param count Its rows.
+ * @return OK; INVALID or DUPLICATE as tb_data_add_field() returns them,
+ * with the fields before the one refused added; INVALID also for a
+ * structure member without a `type`.
+ * @par Threading As tb_data_add_field().
+ */
+TB_API tb_data_result tb_data_add_members(tb_data_type *type, const tb_data_member *members,
+                                          size_t count);
+
+/**
+ * @brief Fill an object of a document from a structure: a member of the
+ * object for each member of the table, as tb_data_struct_write_json()
+ * writes them. The node becomes an object if it is not one; members it has
+ * that the table does not name are kept.
+ * @param members The table; required. @param count Its rows.
+ * @param object The structure; required. @param node A node; required.
+ * @param[out] error Optional.
+ * @return OK; INVALID as tb_data_struct_write_json(), with the node untouched.
+ * @par Threading The document is externally synchronized.
+ */
+TB_API tb_data_result tb_data_struct_to_node(const tb_data_member *members, size_t count,
+                                             const void *object, tb_data_node *node,
+                                             tb_data_struct_error *error);
+
+/**
+ * @brief Read a structure from an object of a document, as
+ * tb_data_struct_read_json() reads one of JSON: once a file was loaded,
+ * migrated and checked, its values become the structure's.
+ * @param members The table; required. @param count Its rows.
+ * @param[in,out] object The structure; required; unchanged on failure.
+ * @param node A node; required. @param[out] error Optional.
+ * @return OK, or INVALID.
+ * @par Threading The document is externally synchronized.
+ */
+TB_API tb_data_result tb_data_struct_from_node(const tb_data_member *members, size_t count,
+                                               void *object, const tb_data_node *node,
+                                               tb_data_struct_error *error);
 
 /* -------------------------------------------------------------------------
  * Names.

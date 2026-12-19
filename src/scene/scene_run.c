@@ -42,6 +42,20 @@ bool tb_scene_add_behavior(tb_scene *scene, const tb_scene_behavior *behavior)
     return true;
 }
 
+bool tb_scene_holds_behavior(const tb_scene *scene, const tb_scene_behavior *behavior)
+{
+    for (size_t index = 0; index < scene->behavior_count; index++)
+    {
+        const tb_scene_behavior *const held = &scene->behaviors[index];
+        if (held->attach == behavior->attach && held->context == behavior->context &&
+            tb_str_equal(held->component, behavior->component))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool tb_scene_started(const tb_scene *scene)
 {
     TB_ASSERT(scene != NULL);

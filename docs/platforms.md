@@ -1123,6 +1123,130 @@ environment, empty input and a time limit. On Windows they also split every
 command line back with `CommandLineToArgvW`; on Linux and macOS they check
 a signal's exit code and that no descriptor leaks.
 
+## The environment
+
+Public declaration: `include/badger/environment.h`. A program reads, sets,
+removes and lists its environment variables, as UTF-8 on every platform.
+
+| Function | What it does |
+| --- | --- |
+| `tb_environment_get` | Reads a variable into the caller's buffer, and says how long it is when the buffer is too small or absent |
+| `tb_environment_get_string` | Reads it into a string from an allocator, for a value of unknown length |
+| `tb_environment_set` | Sets a variable; an empty value sets it to nothing, which is not the same as removing it |
+| `tb_environment_unset` | Removes one; removing what is not set succeeds |
+| `tb_environment_visit` | Calls a function with each name and value, until it returns false |
+
+All of it is the **primitive layer**. Its productivity counterpart is a
+command line's declaration: an option that names a variable takes its value
+from it ([command lines](command-line.md#environment-and-config-files)).
+
+Not set is a result, `TB_ENVIRONMENT_NOT_SET`, and not a failure. A name
+that is empty or holds `=` is `TB_ENVIRONMENT_INVALID`, and changes
+nothing.
+
+| Platform | How |
+| --- | --- |
+| Windows | UTF-16 in the system, converted at the boundary; a name is matched whatever its case, and text that is not UTF-8 is refused. Read with `GetEnvironmentVariableW` and listed with `GetEnvironmentStringsW`, without the entries the system keeps for itself, whose names begin with `=`. Changed with `_wputenv_s`, which changes the C runtime's copy and the system's together, so that `getenv` agrees; a variable set to nothing is the system's alone, since the runtime cannot hold one |
+| Linux, macOS | The C library's `getenv`, `setenv`, `unsetenv` and `environ`: bytes, passed on as they are, with names matched exactly |
+| Other | "not implemented" |
+
+**Threading.** Reading is thread-safe with reading. Changing the
+environment is externally synchronized with every other use of it in the
+process, the C library's `getenv` included: on Linux and macOS the C
+library's environment has no lock, so a program sets its variables at its
+start, before it has other threads. A program that links the shared library
+with a C runtime of its own on Windows, as the static runtime is, has a
+`getenv` of its own, which reads the copy its runtime made at startup; the
+library's own readers see every change.
+
+## Being asked to stop
+
+Public declaration: `include/badger/shutdown.h`. Ctrl+C, a request to
+terminate, a terminal that hangs up, a console that is closed and a session
+that ends each end a process where it stands. A program that holds this
+interface is told instead, and stops in its own time: it finishes a file,
+ends a child, removes a lock.
+
+```c
+if (tb_shutdown_acquire() != TB_SHUTDOWN_OK) { ... }
+while (tb_shutdown_requested() == TB_SHUTDOWN_NONE)
+{
+    ...one piece of work...
+}
+...put things away...
+tb_shutdown_release();
+```
+
+| Function | What it does |
+| --- | --- |
+| `tb_shutdown_acquire`, `tb_shutdown_release` | Hold the interface and give it up. It is counted, so a library and its program each hold it; the first holder installs the handlers and the last puts back those that were there |
+| `tb_shutdown_requested` | The reason of the first request, or `TB_SHUTDOWN_NONE`: one atomic load, for a loop to ask each time round |
+| `tb_shutdown_request_count` | How many requests have come |
+| `tb_shutdown_wait` | Waits for a request, or for a time: what a daemon's main thread does |
+| `tb_shutdown_request` | Asks the program itself to stop, as though the system had: for a quit command, and for tests |
+| `tb_shutdown_clear` | Forgets the requests, for a program that hears one and goes on |
+| `tb_shutdown_set_limit` | How many of the system's requests are taken before one is given back to it: with 1, a second Ctrl+C ends a program that has not stopped |
+| `tb_shutdown_listen`, `tb_shutdown_unlisten` | A function called for each request as it is delivered, never in a signal's handler |
+
+All of it is the **primitive layer**: it records a request and wakes who
+waits, and stops nothing. Its productivity counterpart is
+`tb_cancel_create_for_shutdown()` ([streams](streams.md#cancellation)),
+which makes a token that a request cancels, and sets the limit to 1. An
+application runner that turns a request into its own quit asks
+`tb_shutdown_requested()` once a frame.
+
+| Reason | Linux, macOS | Windows |
+| --- | --- | --- |
+| `TB_SHUTDOWN_INTERRUPT` | `SIGINT` | `CTRL_C_EVENT` |
+| `TB_SHUTDOWN_TERMINATE` | `SIGTERM` | `CTRL_BREAK_EVENT` |
+| `TB_SHUTDOWN_HANGUP` | `SIGHUP` | `CTRL_CLOSE_EVENT` |
+| `TB_SHUTDOWN_SESSION_END` | none: the system sends `SIGTERM` | `CTRL_LOGOFF_EVENT`, `CTRL_SHUTDOWN_EVENT` |
+| `TB_SHUTDOWN_REQUESTED` | `tb_shutdown_request()` | `tb_shutdown_request()` |
+
+| Platform | How |
+| --- | --- |
+| Windows | `SetConsoleCtrlHandler`. The system calls the handler on a thread it makes, which records the request, wakes the waiters and calls the listeners itself. A program with no console hears nothing here: its window's close is the window system's |
+| Linux, macOS | `sigaction` for the three signals, each saved. The handler stores to atomics and writes one byte to a pipe, and nothing else; a thread that runs while the interface is held reads the pipe, wakes the waiters and calls the listeners. A call the signal interrupts is restarted (`SA_RESTART`), since the program goes on |
+| Other | "not implemented" |
+
+**What cannot be heard.** `SIGKILL`, and ending a process from the Task
+Manager, reach no program. `SIGQUIT` is left alone on purpose, so that it
+still ends a program that does not stop.
+
+**Windows ends the process anyway** after a console is closed, a user logs
+off or the system shuts down: when the control handler returns, and about
+five seconds after the event whatever it does. The handler therefore holds
+its thread for `TB_SHUTDOWN_WINDOWS_GRACE_MILLISECONDS` (four seconds), in
+which the program stops and returns from `main` with a status of its own,
+and then returns to the handlers registered before it. A program still
+running after that is ended by the system.
+
+**It keeps the handlers that were there.** A signal that was ignored when
+the interface was acquired stays ignored, as `nohup` expects. A request past
+the limit goes to the handler that was there before, which ends the process
+unless the program set one. When another handler was installed over the
+interface's and the interface is released, that handler is left in place,
+and the interface's own, if it is called on, passes the signal to the one it
+replaced.
+
+**With a raw terminal.** A [terminal](terminal.md) in raw mode has handlers
+of its own, which put its mode back before the process is ended. Both may
+be installed, in either order: a request is recorded and the process goes
+on. Where the terminal went raw after the interface was acquired, its
+handler runs first: the terminal is cooked again by the time the program
+hears of the request. Where the terminal went raw first, it is still raw,
+and the program leaves raw mode as it stops. On Windows the system calls
+the handlers itself, the last registered first, and the console's modes are
+put back by the terminal's handler once this one returns, or as the
+process exits. The [crash handler](#crashes) catches other signals, and
+neither disturbs the other.
+
+The tests raise requests through `tb_shutdown_request()` on every platform;
+raise `SIGINT`, `SIGTERM` and `SIGHUP` at their own process on Linux and
+macOS, with a handler of their own before and after the interface's and
+with a raw pseudo-terminal in both orders; and call the control handler
+with each console event on Windows.
+
 ## Shared libraries
 
 Public declaration: `include/badger/library.h`. `tb_library_open` loads a

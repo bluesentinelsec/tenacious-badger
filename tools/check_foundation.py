@@ -261,6 +261,14 @@ AUTHORIZED = {
        for path, names in {
            'src/platform/win32/process.c': 'malloc free',
        }.items()},
+    # The environment's names and values are converted and copied beneath the
+    # foundation too.
+    **{path: (set(names.split()),
+              'implements the environment beneath the foundation modules')
+       for path, names in {
+           'src/platform/win32/environment.c': 'malloc free',
+           'src/platform/posix/environment.c': 'malloc realloc free',
+       }.items()},
     # Other programs are run beneath the foundation too, so that the platform
     # tests build the adapter alone.
     **{path: (set(names.split()),
@@ -371,12 +379,18 @@ AUTHORIZED = {
     'tests/platform/posix/terminal_pty_test.c': (
         {'open', 'close', 'read', 'write'},
         'plays the terminal emulator on the master of a pseudo-terminal'),
+    'tests/platform/posix/shutdown_terminal_test.c': (
+        {'open', 'close'},
+        'makes the pseudo-terminal that the terminal under test goes raw on'),
     'tests/platform/win32/terminal_console_test.c': (
         {'ReadFile', 'WriteFile'},
         'plays the terminal emulator on the pipes of a pseudoconsole'),
     'tests/platform/linux/window_input_test.c': (
         {'write', 'lseek', 'close'},
         'supplies an anonymous Wayland keymap descriptor and checks its shared file offset'),
+    'tests/platform/linux/window_clipboard_test.c': (
+        {'close'},
+        'closes the reading end of the pipes it plays another program on'),
     'tests/platform/linux/affinity_test.c': (
         {'sched_getaffinity'},
         'reads the processors of the process to confine it and to give them back'),

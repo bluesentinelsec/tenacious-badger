@@ -2,6 +2,7 @@
 #ifndef TB_LINUX_WINDOW_H
 #define TB_LINUX_WINDOW_H
 
+#include "../shared/clipboard_transfer.h"
 #include "../shared/window.h"
 
 #include "badger/library.h"
@@ -20,6 +21,80 @@ tb_library *tb_x11_glx_library(tb_window *window);
 
 /* Connect to an X server; UNAVAILABLE without one. */
 tb_window_result tb_x11_open(tb_window_system *system, tb_window_error *error);
+
+/* ---------------------------------------------------------------------------
+ * The clipboards: X11's selections (window_x11_clipboard.c) and Wayland's
+ * data device (window_wayland_clipboard.c). Each backend makes one when it
+ * opens, gives it what the clipboard needs to hear of, and closes it before
+ * its connection.
+ * ------------------------------------------------------------------------- */
+
+typedef struct tb_x11_clipboard tb_x11_clipboard;
+
+/* The X11 clipboard, for tb_window_system::clipboard. */
+extern const tb_clipboard_ops tb_x11_clipboard_ops;
+
+/* Make the clipboard of an X11 window system, on its Display and the root
+ * window of its screen; NULL when Xlib lacks what it calls. */
+tb_x11_clipboard *tb_x11_clipboard_open(tb_window_system *system, void *display,
+                                        unsigned long root);
+
+/* Hand what the program offers to the clipboard manager, where one runs,
+ * and release the clipboard: before the display closes, while the window
+ * system still pumps. NULL is ignored. */
+void tb_x11_clipboard_close(tb_x11_clipboard *clipboard);
+
+/* Give the clipboard an event of the display's, an XEvent; true when it was
+ * the clipboard's, and is nobody else's. A NULL clipboard takes none. */
+bool tb_x11_clipboard_event(tb_x11_clipboard *clipboard, void *event);
+
+/* The clipboard of an X11 window system; defined with the window system. */
+tb_x11_clipboard *tb_x11_clipboard_of(const tb_window_system *system);
+
+typedef struct tb_wl_clipboard tb_wl_clipboard;
+
+/* The Wayland clipboard, for tb_window_system::clipboard. */
+extern const tb_clipboard_ops tb_wl_clipboard_ops;
+
+/* Make the clipboard of a Wayland window system, on its wl_display; NULL
+ * when libwayland-client lacks what it calls. */
+tb_wl_clipboard *tb_wl_clipboard_open(tb_window_system *system, void *display);
+
+/* The registry announced a global: the clipboard binds the data device
+ * manager when it is that. `registry` is the wl_registry. A NULL clipboard
+ * binds nothing. */
+void tb_wl_clipboard_global(tb_wl_clipboard *clipboard, void *registry, uint32_t name,
+                            const char *interface, uint32_t version);
+
+/* The window system bound its seat, a wl_seat: the clipboard is the
+ * seat's. */
+void tb_wl_clipboard_seat(tb_wl_clipboard *clipboard, void *seat);
+
+/* An event of the keyboard or the mouse came with this serial: a copy needs
+ * the serial of a recent one. */
+void tb_wl_clipboard_serial(tb_wl_clipboard *clipboard, uint32_t serial);
+
+/* Release the clipboard: before the seat is released and the display
+ * disconnected. NULL is ignored. */
+void tb_wl_clipboard_close(tb_wl_clipboard *clipboard);
+
+/* The clipboard of a Wayland window system; defined with the window
+ * system. */
+tb_wl_clipboard *tb_wl_clipboard_of(const tb_window_system *system);
+
+/* Read a descriptor to its end without holding the thread: wait for it to
+ * be readable, calling `pump` whenever `other`, a second descriptor, is, so
+ * that the window system's events are read meanwhile; `other` may be -1,
+ * for none. False when nothing came for `patience` nanoseconds, or the read
+ * failed; the transfer is then unfinished. The descriptor must not block;
+ * the caller closes it. */
+bool tb_linux_read_all(int descriptor, int other, void (*pump)(void *context), void *context,
+                       uint64_t patience, tb_clipboard_incoming *incoming);
+
+/* Write bytes to a descriptor another program reads, and close it: all of
+ * them, unless the reader stops reading for `patience` nanoseconds or goes
+ * away, which is no signal to this program. True when all were written. */
+bool tb_linux_write_all(int descriptor, const void *bytes, size_t length, uint64_t patience);
 
 /* Wayland and X11 have no dialog of their own to ask a question with. */
 tb_window_result tb_linux_confirm(tb_window *window, const char *title, const char *message,

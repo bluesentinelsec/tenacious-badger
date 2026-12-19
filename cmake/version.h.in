@@ -5,6 +5,10 @@
  * checkout, the version also carries that commit as semver build metadata:
  * `+` and the abbreviated hash. Build metadata does not change version
  * precedence.
+ *
+ * These are the version of the headers a program was compiled with. The
+ * library it runs with says its own (badger/runtime.h), and the two are
+ * compared with tb_runtime_check().
  */
 #ifndef TB_VERSION_H
 #define TB_VERSION_H
@@ -15,6 +19,27 @@
  * what a checkout is compared with.
  */
 #define TB_VERSION_RELEASE "@TB_VERSION_RELEASE@"
+
+/* The build writes the three numbers below in place of their names, which
+ * are not C until it has: the formatter leaves them as they are. */
+/* clang-format off */
+
+/** @brief The release's major number: `MAJOR` of `MAJOR.MINOR.PATCH`.
+ *
+ * A number, so that the preprocessor compares it. It is the version of the
+ * headers a program is compiled with; tb_runtime_version_major()
+ * (badger/runtime.h) is that of the library the program loaded.
+ */
+#define TB_VERSION_MAJOR @TB_VERSION_MAJOR@
+
+/** @brief The release's minor number. Before 1.0.0 a minor version may
+ * break its callers; see #TB_VERSION_MAJOR. */
+#define TB_VERSION_MINOR @TB_VERSION_MINOR@
+
+/** @brief The release's patch number; see #TB_VERSION_MAJOR. */
+#define TB_VERSION_PATCH @TB_VERSION_PATCH@
+
+/* clang-format on */
 
 /** @brief Semantic version of this build.
  *

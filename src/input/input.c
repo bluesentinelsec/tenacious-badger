@@ -87,32 +87,6 @@ struct tb_input_player
     tb_input_device last_device;
 };
 
-/* A key fed, by player: what a recording holds. */
-typedef struct tb_input_fed
-{
-    size_t player;
-    tb_input_key key;
-    tb_input_value value;
-} tb_input_fed;
-
-typedef struct tb_input_recorded_tick
-{
-    double seconds;
-    tb_input_settings settings;
-    size_t first; /* Its first event. */
-    size_t count; /* Its events. */
-} tb_input_recorded_tick;
-
-struct tb_input_recording
-{
-    tb_input_recorded_tick *ticks;
-    size_t tick_count;
-    size_t tick_capacity;
-    tb_input_fed *events;
-    size_t event_count;
-    size_t event_capacity;
-};
-
 typedef struct tb_input_device_entry
 {
     tb_input_device device;
@@ -350,6 +324,13 @@ size_t tb_input_player_count(const tb_input *input)
 }
 
 tb_input_player *tb_input_player_at(tb_input *input, size_t index)
+{
+    TB_ASSERT(input != NULL);
+    TB_ASSERT_MSG(index < input->player_count, "a player of the input");
+    return &input->players[index];
+}
+
+const tb_input_player *tb_input_player_of(const tb_input *input, size_t index)
 {
     TB_ASSERT(input != NULL);
     TB_ASSERT_MSG(index < input->player_count, "a player of the input");
@@ -1831,6 +1812,12 @@ void tb_input_record(tb_input *input, tb_input_recording *recording)
     TB_ASSERT(input != NULL);
     input->recording = recording;
     input->recording_first = recording != NULL ? recording->event_count : 0;
+    if (recording != NULL && recording->tick_count == 0)
+    {
+        /* What the recording was made with, for whoever replays it. */
+        recording->player_count = input->player_count;
+        recording->definitions = tb_input_fingerprint(input);
+    }
 }
 
 void tb_input_replay_tick(tb_input *input, const tb_input_recording *recording, size_t tick)

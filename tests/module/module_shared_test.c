@@ -96,7 +96,8 @@ TB_TEST(module_shared, the_same_module_is_loaded_from_its_shared_library)
     TB_TEST_EXPECT_UINT(kiosk->policy.design_height, ==, 1920);
 
     /* Unloaded, what it added is gone before its library is. */
-    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME), ==, TB_MODULE_OK);
+    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME, &error), ==,
+                        TB_MODULE_OK);
     TB_TEST_EXPECT_INT(made.loads, ==, 0);
     TB_TEST_EXPECT_POINTER(tb_app_profiles_find(made.profiles, FIXTURE_PROFILE), ==, NULL);
 
@@ -108,8 +109,29 @@ TB_TEST(module_shared, the_same_module_is_loaded_from_its_shared_library)
     TB_TEST_CONTEXT("%s", error.message);
     TB_TEST_EXPECT_INT(made.loads, ==, 1);
     TB_TEST_EXPECT_POINTER(tb_app_profiles_find(made.profiles, FIXTURE_PROFILE), !=, NULL);
+    /* Read again from its file, it is the same module, and the only one. */
+    for (int round = 0; round < 2; round++)
+    {
+        TB_TEST_EXPECT_UINT(tb_module_registry_reload(made.modules, FIXTURE_NAME, &error), ==,
+                            TB_MODULE_OK);
+        TB_TEST_CONTEXT("%s", error.message);
+        TB_TEST_EXPECT_INT(made.loads, ==, 1);
+        TB_TEST_EXPECT_UINT(tb_module_registry_count(made.modules), ==, 1);
+        TB_TEST_EXPECT(tb_module_registry_is_dynamic(made.modules, FIXTURE_NAME));
+        TB_TEST_EXPECT_POINTER(tb_app_profiles_find(made.profiles, FIXTURE_PROFILE), !=, NULL);
+    }
+    /* A module its host still uses stays, with its library: what it added
+     * is still code that can be called. */
+    made.loads = -1;
+    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME, &error), ==,
+                        TB_MODULE_BUSY);
+    TB_TEST_EXPECT(mentions(error.message, "still uses its profile"));
+    const tb_app_profile *const kept = tb_app_profiles_find(made.profiles, FIXTURE_PROFILE);
+    TB_TEST_REQUIRE_POINTER(kept, !=, NULL);
+    TB_TEST_EXPECT_STRING(kept->title, ==, "Kiosk");
+    made.loads = 1;
     /* Destroying the registry unloads what it holds. */
-    tb_module_registry_destroy(made.modules);
+    TB_TEST_EXPECT_UINT(tb_module_registry_destroy(made.modules), ==, 0);
     made.modules = NULL;
     TB_TEST_EXPECT_INT(made.loads, ==, 0);
     TB_TEST_EXPECT_POINTER(tb_app_profiles_find(made.profiles, FIXTURE_PROFILE), ==, NULL);

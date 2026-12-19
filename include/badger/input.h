@@ -60,6 +60,22 @@
  * **Definitions.** Actions and contexts are made in code, or loaded from a
  * JSON file (`"format": "badger-input"`) that tb_input_save() writes back.
  *
+ * **The two layers.** Actions, contexts, mappings, modifiers and triggers
+ * are the primitive layer: every decision is the caller's. Over them,
+ * tb_input_map_action() and tb_input_map_axis() make an action and map its
+ * keys in one call, in a context every player has, and tb_input_pressed()
+ * and its kin read an action by its name: a mapped action in two or three
+ * calls. They are written with the primitives alone, which a game moves to
+ * as it grows; what they make are ordinary actions and mappings, which
+ * rebind, save and load as any others.
+ *
+ * @code
+ * static const tb_input_key jump_keys[] = {TB_INPUT_KEY_SPACE, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH};
+ * tb_input_map_action(input, "jump", jump_keys, 2);
+ * // once a tick, after tb_input_tick()
+ * if (tb_input_pressed(input, 0, "jump")) { ... }
+ * @endcode
+ *
  * **Rebinding and prompts.** Each player may bind a mapping to another key,
  * found by listening for the next key pressed (tb_input_listen()), with
  * conflicts reported (tb_input_find_conflicts()) and the rebinds saved
@@ -1008,6 +1024,97 @@ TB_API tb_input_binding tb_input_bind(tb_input_player *player, tb_input_action a
 TB_API void tb_input_unbind(tb_input_player *player, tb_input_binding binding);
 
 /* ---------------------------------------------------------------------------
+ * Actions in one call: the productivity layer.
+ * ------------------------------------------------------------------------- */
+
+/** @brief The context tb_input_map_action() and tb_input_map_axis() map
+ * in, made the first time either is called and added to every player. */
+#define TB_INPUT_DEFAULT_CONTEXT "default"
+
+/**
+ * @brief Make an action that keys, mouse buttons and gamepad buttons drive,
+ * and map them, in one call: a bool action of the name, made if the input
+ * has none, mapped to each key in the context #TB_INPUT_DEFAULT_CONTEXT,
+ * which is made if it is not there and added to every player that lacks
+ * it, at priority 0. The productivity layer over tb_input_create_action(),
+ * tb_input_create_context(), tb_input_context_map() and
+ * tb_input_add_context(), which it is written with.
+ *
+ * The action triggers every tick a key of it is down; tb_input_pressed(),
+ * tb_input_down() and tb_input_released() read it. Called again for the
+ * same name, it maps the keys the action does not have yet. Its mappings
+ * are ordinary ones: tb_input_rebind() binds one to another key, and
+ * tb_input_save() writes them.
+ * @param input Required.
+ * @param name The action's name: lowercase letters, digits and `_`;
+ * required. A name the input refuses, or an action of the name that is not
+ * a bool, is a contract violation, which tb_input_check_action() reports
+ * first for a name that is not the program's own.
+ * @param keys The keys: any that give a bool, as `tb_input_key` names
+ * keyboard keys, mouse buttons and gamepad buttons alike; NULL only at
+ * count 0.
+ * @param key_count How many.
+ * @return The action, for the primitive layer's functions; it lasts as
+ * long as the input.
+ */
+TB_API tb_input_action tb_input_map_action(tb_input *input, const char *name,
+                                           const tb_input_key *keys, size_t key_count);
+
+/**
+ * @brief Make an action of one axis, from -1 to 1, and map its keys, as
+ * tb_input_map_action() makes a bool: "move" from the left and right
+ * arrows and the left stick. The keys that push it down are negated, keys
+ * held both ways cancel, and a key that is itself an axis, a stick's or a
+ * trigger's, goes through a dead zone of 0.2, each axis alone.
+ *
+ * tb_input_value_of() reads it, in `x`.
+ * @param input Required.
+ * @param name The action's name; as tb_input_map_action() takes it. An
+ * action of the name that is not of one axis is a contract violation.
+ * @param negative The keys that push it toward -1; NULL only at count 0.
+ * @param negative_count How many.
+ * @param positive The keys that push it toward 1; NULL only at count 0.
+ * @param positive_count How many.
+ * @return The action; it lasts as long as the input.
+ */
+TB_API tb_input_action tb_input_map_axis(tb_input *input, const char *name,
+                                         const tb_input_key *negative, size_t negative_count,
+                                         const tb_input_key *positive, size_t positive_count);
+
+/**
+ * @brief Whether an action, by its name, went down in the last tick: the
+ * tick a jump begins. The productivity layer over tb_input_find_action()
+ * and tb_input_action_events(): it looks the name up on every call, so
+ * code that reads an action many times a tick keeps the handle and asks
+ * with it.
+ * @param input Required.
+ * @param player The player's index, below tb_input_player_count().
+ * @param name The action's name; one the input does not have is a contract
+ * violation, since a misspelt name would otherwise never fire.
+ * @return true in the tick the action started.
+ */
+TB_API bool tb_input_pressed(tb_input *input, size_t player, const char *name);
+
+/** @brief Whether an action, by its name, is held: triggered in the last
+ * tick. @param input Required. @param player The player's index.
+ * @param name As tb_input_pressed() takes it. @return true every tick it
+ * is triggered. */
+TB_API bool tb_input_down(tb_input *input, size_t player, const char *name);
+
+/** @brief Whether an action, by its name, was let go in the last tick.
+ * @param input Required. @param player The player's index.
+ * @param name As tb_input_pressed() takes it. @return true in the tick the
+ * action completed or was canceled. */
+TB_API bool tb_input_released(tb_input *input, size_t player, const char *name);
+
+/** @brief An action's value, by its name: an axis's in `x`, as
+ * tb_input_map_axis() makes one. @param input Required.
+ * @param player The player's index. @param name As tb_input_pressed()
+ * takes it. @return Its value in the last tick; zero when nothing drives
+ * it. */
+TB_API tb_input_value tb_input_value_of(tb_input *input, size_t player, const char *name);
+
+/* ---------------------------------------------------------------------------
  * Recording and replaying.
  * ------------------------------------------------------------------------- */
 
@@ -1048,6 +1155,113 @@ TB_API void tb_input_record(tb_input *input, tb_input_recording *recording);
  * @param tick Below tb_input_recording_tick_count().
  */
 TB_API void tb_input_replay_tick(tb_input *input, const tb_input_recording *recording, size_t tick);
+
+/** @brief What saving, loading or checking a recording came to. */
+typedef enum tb_input_recording_result
+{
+    TB_INPUT_RECORDING_OK,          /**< Done. */
+    TB_INPUT_RECORDING_INVALID,     /**< The bytes are not a recording. */
+    TB_INPUT_RECORDING_NO_MEMORY,   /**< There is no memory for the recording a file holds. */
+    TB_INPUT_RECORDING_TOO_LARGE,   /**< It has more ticks or keys than a file holds. */
+    TB_INPUT_RECORDING_UNSUPPORTED, /**< A recording of a version this engine does not read. */
+    TB_INPUT_RECORDING_TRUNCATED,   /**< The file ends before the recording does. */
+    /** The file was changed or damaged: its checksum is wrong, or it holds
+     * a key, a player or a time no recording has. */
+    TB_INPUT_RECORDING_CORRUPT,
+    TB_INPUT_RECORDING_INPUT_FAILED,  /**< The stream could not be read. */
+    TB_INPUT_RECORDING_OUTPUT_FAILED, /**< The stream refused what was written. */
+    /** It was recorded with another number of players than the input has. */
+    TB_INPUT_RECORDING_PLAYERS_DIFFER,
+    /** It was recorded with other actions, contexts, mappings or bindings
+     * than the input has: its keys would not mean what they meant. */
+    TB_INPUT_RECORDING_DEFINITIONS_DIFFER,
+    /** It was recorded with ticks of another length than the one asked about. */
+    TB_INPUT_RECORDING_TICK_DIFFERS
+} tb_input_recording_result;
+
+/** @brief The version of the recording file this engine writes, and the
+ * newest it reads. */
+#define TB_INPUT_RECORDING_VERSION 1u
+
+/** @brief What a recording was made with. */
+typedef struct tb_input_recording_info
+{
+    size_t tick_count; /**< The ticks it holds. */
+    /** The players of the input it was recorded from; 0 for a recording
+     * nothing was recorded into. */
+    size_t player_count;
+    /** The fingerprint (tb_input_fingerprint()) of the input it was
+     * recorded from, when recording began. */
+    uint64_t definitions;
+    /** The length of its ticks, in seconds, when they are all of one
+     * length, as a fixed tick's are: 1 over the tick rate. 0 when they
+     * differ, and for no ticks. */
+    double tick_seconds;
+} tb_input_recording_info;
+
+/** @brief What a recording was made with. @param recording Required.
+ * @param[out] info Required; filled. */
+TB_API void tb_input_recording_info_of(const tb_input_recording *recording,
+                                       tb_input_recording_info *info);
+
+/**
+ * @brief A number that stands for what an input's keys mean: its actions
+ * and their types, its contexts and their mappings' actions and keys, and
+ * each player's bindings. Two inputs with the same fingerprint replay a
+ * recording alike; modifiers and triggers are not in it. The same
+ * definitions give the same number on every platform and run.
+ * @param input Required.
+ * @return The fingerprint.
+ */
+TB_API uint64_t tb_input_fingerprint(const tb_input *input);
+
+/**
+ * @brief Whether a recording was made for an input like this one, so that
+ * replaying it gives the actions it gave: the same number of players, the
+ * same fingerprint, and, when asked, ticks of the same length. Check
+ * before tb_input_replay_tick() or tb_game_loop_replay(), which replay
+ * whatever they are given.
+ * @param recording Required.
+ * @param input Required.
+ * @param tick_seconds The length of the ticks it will be replayed with, to
+ * refuse a recording of another tick rate; 0 not to ask.
+ * @return OK; PLAYERS_DIFFER; DEFINITIONS_DIFFER; TICK_DIFFERS, also for a
+ * recording whose ticks are not all of one length when a length is asked.
+ */
+TB_API tb_input_recording_result tb_input_recording_check(const tb_input_recording *recording,
+                                                          const tb_input *input,
+                                                          double tick_seconds);
+
+/**
+ * @brief Write a recording to a stream: a versioned binary file of its
+ * ticks and the keys each gathered, with what it was made with (the
+ * players, the fingerprint, the ticks' length) and a checksum. The same
+ * recording writes the same bytes on every platform.
+ * @param recording Required; not one an input is recording into.
+ * @param sink Required open stream that can write; borrowed.
+ * @return OK; TOO_LARGE; NO_MEMORY; OUTPUT_FAILED.
+ */
+TB_API tb_input_recording_result tb_input_recording_save(const tb_input_recording *recording,
+                                                         struct tb_stream *sink);
+
+/**
+ * @brief Read a recording that tb_input_recording_save() wrote, from a
+ * stream's position to the recording's end. The bytes are untrusted: every
+ * count is checked against the bytes there are, and a file that ends
+ * early, was changed, or is of another version is refused with the reason.
+ * @param source Required open stream that can read; borrowed.
+ * @param[out] recording Required; the recording on OK, the caller's to
+ * destroy with tb_input_recording_destroy(); NULL on failure.
+ * @return OK; INVALID for bytes that are not a recording; UNSUPPORTED for
+ * another version; TRUNCATED; CORRUPT; TOO_LARGE; NO_MEMORY; INPUT_FAILED.
+ */
+TB_API tb_input_recording_result tb_input_recording_load(struct tb_stream *source,
+                                                         tb_input_recording **recording);
+
+/** @brief A short name of a result, such as "truncated"; "unknown result"
+ * for a value that is none. @param result Any. @return Static.
+ * @par Threading Thread-safe. */
+TB_API const char *tb_input_recording_result_name(tb_input_recording_result result);
 
 /* ---------------------------------------------------------------------------
  * Keys.
