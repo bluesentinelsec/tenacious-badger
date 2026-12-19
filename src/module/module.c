@@ -154,12 +154,12 @@ static tb_module_result tb_module_check(const tb_module_registry *registry, cons
     {
         return tb_module_fail(error, TB_MODULE_INVALID, NULL, "its descriptor has no name");
     }
-    if (module->abi != TB_MODULE_ABI)
+    if (module->abi != TB_ABI_VERSION)
     {
         (void)tb_fmt_buffer(why, sizeof(why),
                             "built for module ABI %u, and this runtime's is %u: build it again "
                             "against this runtime",
-                            (unsigned)module->abi, (unsigned)TB_MODULE_ABI);
+                            (unsigned)module->abi, (unsigned)TB_ABI_VERSION);
         return tb_module_fail(error, TB_MODULE_ABI_MISMATCH, module->name, why);
     }
     if (module->version == NULL || !tb_semver_is_valid(module->version))

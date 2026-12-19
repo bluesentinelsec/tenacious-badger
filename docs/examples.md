@@ -22,7 +22,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/BadgerExample.cmake")
 
 badger_example(hello SOURCES main.c)
 badger_example_test(hello says_the_version
-    PROPERTIES PASS_REGULAR_EXPRESSION "^Tenacious Badger [0-9]+\.[0-9]+\.[0-9]+")
+    PROPERTIES PASS_REGULAR_EXPRESSION "^Tenacious Badger [0-9]+\\.[0-9]+\\.[0-9]+")
 ```
 
 - `badger_example(<name> SOURCES <file>... [INCLUDES <directory>...] [DATA
@@ -87,4 +87,4 @@ cmake --build build/hello
 
 | Example | What it shows |
 | --- | --- |
-| `hello` | The smallest consumer: a program that says the version of the library it was built with |
+| `hello` | The smallest consumer: a program that says the version of the library it loaded and the one it was built with, and stops if the two do not go together |

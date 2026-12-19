@@ -60,6 +60,7 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/pool.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/ring.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/rng.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/set.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/size.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sort.c"

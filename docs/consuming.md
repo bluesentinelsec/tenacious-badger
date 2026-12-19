@@ -58,6 +58,63 @@ bundle the engine with your distribution. The exported CMake target carries
 include paths and linkage; it does not package the application's runtime files.
 See [desktop releases](releasing.md) for badger's reference layouts.
 
+## Which library a program runs with
+
+A program is compiled with one set of headers and runs with a library. With
+the shared library those are found at two different times, and are not
+always the same release. Each answers for itself:
+
+| Asked of | What | How |
+| --- | --- | --- |
+| The headers, when compiling | The version the program is built with | `TB_VERSION_STRING`, `TB_VERSION_RELEASE`, and the numbers `TB_VERSION_MAJOR`, `TB_VERSION_MINOR`, `TB_VERSION_PATCH` (`badger/version.h`); `TB_ABI_VERSION` (`badger/runtime.h`) |
+| The library, while running | The version the program loaded | `tb_runtime_version_string()`, `tb_runtime_version_release()`, `tb_runtime_version_major()`, `tb_runtime_version_minor()`, `tb_runtime_version_patch()`, `tb_runtime_abi()`, or all four numbers with `tb_runtime_version_get()` |
+
+Those are primitives: they report, and decide nothing. One call compares
+the two by the library's own rule, and says why not and what to do:
+
+```c
+#include "badger/runtime.h"
+
+const tb_runtime_version built = TB_RUNTIME_VERSION_BUILT;
+char why[TB_RUNTIME_MESSAGE_CAPACITY] = {0};
+
+if (tb_runtime_check(&built, why, sizeof(why)) != TB_RUNTIME_OK)
+{
+    tb_fmt_print_error("%s\n", why);
+    return EXIT_FAILURE;
+}
+```
+
+**The rule.** A program built with one version runs with a library of
+another when:
+
+- their ABI versions are the same. `TB_ABI_VERSION` is the library's one
+  ABI version: it grows when something built before could no longer run
+  soundly, and a native module's descriptor carries the same number
+  ([modules](modules.md));
+- their major versions are the same;
+- before 1.0.0, their minor versions are the same, since until then a minor
+  version may break its callers;
+- from 1.0.0, the library's minor version is the program's or a later one.
+
+A patch version never matters. `tb_runtime_check()` returns which of these
+did not hold (`TB_RUNTIME_ABI_MISMATCH`, `TB_RUNTIME_MAJOR_MISMATCH`,
+`TB_RUNTIME_MINOR_MISMATCH`, `TB_RUNTIME_TOO_OLD`). It refuses nothing
+itself: what a program does about a mismatch is the program's to say, and a
+program with a rule of its own reads the numbers and applies it.
+`tb_runtime_check_versions()` is the same rule for any two versions.
+
+A program with no headers asks the same functions. From Python:
+
+```python
+library = ctypes.CDLL("badger.dll")
+library.tb_runtime_version_string.restype = ctypes.c_char_p
+print(library.tb_runtime_version_string().decode())
+```
+
+Every public API is **experimental** until 1.0.0: its signature and its
+meaning may change in any minor version.
+
 ## Extending the runtime with native modules
 
 A project that takes the engine either way has `badger_add_module()` and

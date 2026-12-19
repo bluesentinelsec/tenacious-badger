@@ -143,6 +143,7 @@ set(TB_TEST_CASE_SOURCES
     core/result_test.c
     core/ring_test.c
     core/rng_test.c
+    core/runtime_test.c
     core/set_test.c
     core/size_test.c
     core/sort_test.c
