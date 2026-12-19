@@ -4,32 +4,56 @@
  * settings, with Apply, Revert, Defaults, Back, and the graphics device
  * switched while the game runs.
  *
- * A game loads the screen from its layout file (tb_gui_load_file()), whose
- * variables bind its widgets to settings, deferred, as an options menu's
- * are (tb_var_bind_setting_deferred()). The options menu then gives the
- * screen what every options menu does:
+ * @code
+ * // The options screen alone: a GUI and the settings, and nothing else.
+ * tb_options_menu *const options = tb_options_menu_create(
+ *     gui, &(tb_options_menu_desc){.settings = settings, .engine = &engine, .closed = on_closed});
+ * size_t length = 0;
+ * const char *const layout = tb_options_menu_layout(&length);
+ * tb_widget screen = TB_WIDGET_NONE;
+ * tb_gui_load(tb_gui_root(gui), layout, length, "options.json", &screen, NULL);
+ * tb_options_menu_set_screen(options, screen);
+ * @endcode
+ *
+ * **The two layers.** The screen is plain GUI, the primitive: a layout
+ * file (tb_gui_load()), whose variables bind its widgets to settings,
+ * deferred, as an options menu's are (tb_var_bind_setting_deferred()), and
+ * the GUI's own tb_gui_apply_settings(), tb_gui_revert_settings() and
+ * tb_gui_restore_default_settings(). The options menu is the productivity
+ * layer over it, built from those alone; it needs a GUI and the settings,
+ * and no loop, no saves and no sound. The engine's own layout travels in
+ * the library (tb_options_menu_layout()); a game loads its own file in its
+ * place and keeps the commands. A game's whole set of menus, of which this
+ * is one screen, is `badger/game_menus.h`.
+ *
+ * The options menu gives the screen what every options menu does:
  *
  * - **Commands**, by the names the layout file gives its buttons:
  *   `apply_options` gives the settings the changes and saves the player's
  *   file; `revert_options` puts the widgets back as the settings are;
  *   `default_options` sets them to the defaults; `switch_renderer` moves the
- *   renderer to the next backend this build has, at once.
+ *   renderer to the next backend this build has, at once; `back_options`
+ *   goes back.
  * - **Back** (tb_options_menu_back(), and Escape or a gamepad's B on the
  *   screen): with changes not applied, asks whether to keep them (Yes
  *   applies, No reverts, Cancel stays); then tells the game, which shows the
  *   screen it came from.
  * - **What code fills in**: the displays' names in the monitor's list, the
  *   switch button's text, and a status line while changes wait.
+ * - **Text**, each from a table the game replaces
+ *   (#tb_options_menu_strings).
  *
- * The widgets are found by their paths under the screen, as the host's options
- * file names them: `panel/tabs/display/monitor`, `panel/tabs/graphics/switch_renderer`,
- * and `panel/bar/status`. A screen without one goes without it.
+ * The widgets are found by their paths under the screen, as the engine's
+ * options file names them: `panel/tabs/display/monitor`,
+ * `panel/tabs/graphics/switch_renderer`, and `panel/bar/status`. A screen
+ * without one goes without it.
  *
- * See docs/gui.md for layout files and docs/settings.md for the settings.
+ * See docs/menus.md for the menus, docs/gui.md for layout files and
+ * docs/settings.md for the settings.
  *
  * @par Threading
  * Stage-owned: every function is called on the thread that runs the GUI,
- * which renders.
+ * which renders. tb_options_menu_layout() is thread-safe.
  */
 #ifndef TB_OPTIONS_MENU_H
 #define TB_OPTIONS_MENU_H
@@ -58,6 +82,22 @@ typedef void tb_options_menu_closed(void *user);
  * switched to d3d11". */
 typedef void tb_options_menu_trace(void *user, const char *what);
 
+/** @brief The text an options menu shows, for another language. Each is
+ * UTF-8; NULL for the engine's own, in English, which the comments give. */
+typedef struct tb_options_menu_strings
+{
+    const char *pending;    /**< The status line while changes wait: "Changes not applied". */
+    const char *keep_title; /**< Back's question: "Keep your changes?". */
+    const char *keep_text;  /**< Under it: "Some options were changed and not applied.". */
+    const char *not_applied_title; /**< A value was refused: "Not applied". */
+    /** Under it: "A value was out of its range, and kept as it was.". */
+    const char *not_applied_text;
+    const char *unavailable_title; /**< A backend could not draw: "Renderer unavailable". */
+    /** The switch button, `{backend}` replaced by the backend's name:
+     * "Switch to {backend}". */
+    const char *switch_to;
+} tb_options_menu_strings;
+
 /** @brief How an options menu is made. Each pointer is borrowed and
  * outlives the menu. */
 typedef struct tb_options_menu_desc
@@ -85,15 +125,36 @@ typedef struct tb_options_menu_desc
     tb_options_menu_closed *closed; /**< Optional: Back left the menu. */
     tb_options_menu_trace *trace;   /**< Optional: what the menu did. */
     void *user;                     /**< Given to `closed` and `trace`. */
+    /** The menu's text; NULL for the engine's own. Copied. */
+    const tb_options_menu_strings *strings;
 } tb_options_menu_desc;
 
 /**
+ * @brief The engine's own options screen, as a layout file's text: tabs of
+ * display, graphics, audio, controls and interface settings, each widget
+ * bound to its setting, deferred, and a bar of Defaults, Revert, Apply and
+ * Back by the menu's commands. The primitive a game builds its screen from:
+ * load it with tb_gui_load() once the menu is made, or copy it into a file
+ * of the game's own and change it.
+ * @param[out] length Optional; receives its bytes, the terminator not
+ * counted.
+ * @return The text, UTF-8 and terminated, with static storage duration;
+ * never NULL.
+ * @par Threading Thread-safe.
+ */
+TB_API const char *tb_options_menu_layout(size_t *length);
+
+/**
  * @brief Make an options menu over a screen: register its commands with the
- * GUI, bind Back on the screen, and fill in what code gives it.
- * @param gui Required: the GUI the screen is in. The commands are the GUI's
- * until the menu is destroyed.
- * @param desc Required.
- * @return The menu; never NULL.
+ * GUI, bind Back on the screen, and fill in what code gives it. The
+ * productivity layer over the GUI's deferred variables
+ * (tb_gui_apply_settings() and its peers), which stay in reach.
+ * @param gui Required: the GUI the screen is in, which must outlive the
+ * menu. The commands are the GUI's until the menu is destroyed; a command
+ * of one of their names registered before is left as it was, and the
+ * screen's button then calls that one.
+ * @param desc Required; copied.
+ * @return The menu, owned by the caller; never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_options_menu *tb_options_menu_create(tb_gui *gui, const tb_options_menu_desc *desc);
@@ -105,12 +166,23 @@ TB_API void tb_options_menu_destroy(tb_options_menu *menu);
 /**
  * @brief Take the screen once its file is loaded, or loaded again, as a
  * watch of its file reloads it: bind it as the first was.
- * @param menu Required. @param screen The screen now.
+ * @param menu Required. @param screen The screen now; none for none.
  */
 TB_API void tb_options_menu_set_screen(tb_options_menu *menu, tb_widget screen);
 
+/**
+ * @brief Show the menu's text from another table, as a game does when its
+ * player changes the language: the status line and the switch follow at
+ * the next tb_options_menu_update().
+ * @param menu Required. @param strings The table, copied; NULL for the
+ * engine's own.
+ */
+TB_API void tb_options_menu_set_strings(tb_options_menu *menu,
+                                        const tb_options_menu_strings *strings);
+
 /** @brief Give the settings the screen's changes, and save the player's
  * file; a value out of its range is kept as it was, and a dialog says so.
+ * A file that could not be saved is told to `trace`, and to standard error.
  * @param menu Required. @return Whether every change was taken. */
 TB_API bool tb_options_menu_apply(tb_options_menu *menu);
 
@@ -130,7 +202,8 @@ TB_API void tb_options_menu_back(tb_options_menu *menu);
  * one it draws with, and set `graphics.renderer` to it. A backend the
  * machine cannot draw with is said in a dialog, and the renderer stays.
  * @param menu Required.
- * @return Whether the renderer moved.
+ * @return Whether the renderer moved; false without a renderer that
+ * presents, or with no other backend.
  */
 TB_API bool tb_options_menu_switch_renderer(tb_options_menu *menu);
 

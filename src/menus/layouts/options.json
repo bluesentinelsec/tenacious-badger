@@ -1,0 +1,2123 @@
+{
+  "format": "badger-gui",
+  "version": 1,
+  "variables": [
+    {
+      "name": "window_mode",
+      "type": "int",
+      "setting": "display.window_mode",
+      "deferred": true
+    },
+    {
+      "name": "monitor",
+      "type": "int",
+      "setting": "display.monitor",
+      "deferred": true
+    },
+    {
+      "name": "vsync",
+      "type": "int",
+      "setting": "display.vsync",
+      "deferred": true
+    },
+    {
+      "name": "frame_limit",
+      "type": "int",
+      "setting": "display.frame_limit",
+      "deferred": true
+    },
+    {
+      "name": "brightness",
+      "type": "float",
+      "setting": "display.brightness",
+      "deferred": true
+    },
+    {
+      "name": "field_of_view",
+      "type": "float",
+      "setting": "graphics.field_of_view",
+      "deferred": true
+    },
+    {
+      "name": "upscaler",
+      "type": "int",
+      "setting": "graphics.upscaler",
+      "deferred": true
+    },
+    {
+      "name": "upscaler_mode",
+      "type": "int",
+      "setting": "graphics.upscaler_mode",
+      "deferred": true
+    },
+    {
+      "name": "render_scale",
+      "type": "float",
+      "setting": "graphics.render_scale",
+      "deferred": true
+    },
+    {
+      "name": "sharpening",
+      "type": "float",
+      "setting": "graphics.sharpening",
+      "deferred": true
+    },
+    {
+      "name": "anti_aliasing",
+      "type": "int",
+      "setting": "graphics.anti_aliasing",
+      "deferred": true
+    },
+    {
+      "name": "anisotropic_filtering",
+      "type": "int",
+      "setting": "graphics.anisotropic_filtering",
+      "deferred": true
+    },
+    {
+      "name": "motion_blur",
+      "type": "int",
+      "setting": "graphics.motion_blur",
+      "deferred": true
+    },
+    {
+      "name": "master_volume",
+      "type": "float",
+      "setting": "audio.master_volume",
+      "deferred": true
+    },
+    {
+      "name": "music_volume",
+      "type": "float",
+      "setting": "audio.music_volume",
+      "deferred": true
+    },
+    {
+      "name": "effects_volume",
+      "type": "float",
+      "setting": "audio.effects_volume",
+      "deferred": true
+    },
+    {
+      "name": "voice_volume",
+      "type": "float",
+      "setting": "audio.voice_volume",
+      "deferred": true
+    },
+    {
+      "name": "interface_volume",
+      "type": "float",
+      "setting": "audio.interface_volume",
+      "deferred": true
+    },
+    {
+      "name": "mute_when_unfocused",
+      "type": "bool",
+      "setting": "audio.mute_when_unfocused",
+      "deferred": true
+    },
+    {
+      "name": "subtitles",
+      "type": "int",
+      "setting": "accessibility.subtitles",
+      "deferred": true
+    },
+    {
+      "name": "subtitle_size",
+      "type": "int",
+      "setting": "accessibility.subtitle_size",
+      "deferred": true
+    },
+    {
+      "name": "subtitle_background",
+      "type": "float",
+      "setting": "accessibility.subtitle_background",
+      "deferred": true
+    },
+    {
+      "name": "mouse_sensitivity",
+      "type": "float",
+      "setting": "controls.mouse.sensitivity",
+      "deferred": true
+    },
+    {
+      "name": "mouse_invert_y",
+      "type": "bool",
+      "setting": "controls.mouse.invert_y",
+      "deferred": true
+    },
+    {
+      "name": "gamepad_horizontal",
+      "type": "float",
+      "setting": "controls.gamepad.horizontal_sensitivity",
+      "deferred": true
+    },
+    {
+      "name": "gamepad_vertical",
+      "type": "float",
+      "setting": "controls.gamepad.vertical_sensitivity",
+      "deferred": true
+    },
+    {
+      "name": "gamepad_invert_y",
+      "type": "bool",
+      "setting": "controls.gamepad.invert_y",
+      "deferred": true
+    },
+    {
+      "name": "gamepad_vibration",
+      "type": "float",
+      "setting": "controls.gamepad.vibration",
+      "deferred": true
+    },
+    {
+      "name": "gamepad_confirm",
+      "type": "int",
+      "setting": "controls.gamepad.confirm_button",
+      "deferred": true
+    },
+    {
+      "name": "interface_scale",
+      "type": "float",
+      "setting": "interface.scale",
+      "deferred": true
+    },
+    {
+      "name": "text_size",
+      "type": "int",
+      "setting": "accessibility.text_size",
+      "deferred": true
+    },
+    {
+      "name": "crosshair",
+      "type": "bool",
+      "setting": "interface.crosshair",
+      "deferred": true
+    },
+    {
+      "name": "hud_opacity",
+      "type": "float",
+      "setting": "interface.hud_opacity",
+      "deferred": true
+    },
+    {
+      "name": "performance_overlay",
+      "type": "int",
+      "setting": "interface.performance_overlay",
+      "deferred": true
+    },
+    {
+      "name": "pause_when_unfocused",
+      "type": "bool",
+      "setting": "gameplay.pause_when_unfocused",
+      "deferred": true
+    }
+  ],
+  "root": {
+    "kind": "scrollframe",
+    "name": "options",
+    "properties": {
+      "width": 1,
+      "height": 1,
+      "border": false
+    },
+    "grid": {
+      "sticky": [
+        "n",
+        "s",
+        "e",
+        "w"
+      ]
+    },
+    "columns": [
+      {
+        "weight": 1
+      },
+      {},
+      {
+        "weight": 1
+      }
+    ],
+    "rows": [
+      {
+        "weight": 1
+      },
+      {},
+      {
+        "weight": 1
+      }
+    ],
+    "children": [
+      {
+        "kind": "frame",
+        "name": "panel",
+        "properties": {
+          "style": "Card.Frame",
+          "background": true,
+          "border": true,
+          "padding": 24
+        },
+        "grid": {
+          "row": 1,
+          "column": 1
+        },
+        "columns": [
+          {
+            "weight": 1,
+            "minsize": 560
+          }
+        ],
+        "rows": [
+          {},
+          {
+            "weight": 1
+          },
+          {}
+        ],
+        "children": [
+          {
+            "kind": "label",
+            "name": "title",
+            "properties": {
+              "style": "Title.Label",
+              "text": "Options"
+            },
+            "grid": {
+              "row": 0,
+              "sticky": [
+                "w"
+              ],
+              "pady": [
+                0,
+                12
+              ]
+            }
+          },
+          {
+            "kind": "notebook",
+            "name": "tabs",
+            "properties": {
+              "tabs": "Display\nGraphics\nAudio\nControls\nInterface",
+              "padding": 16,
+              "default_focus": true
+            },
+            "grid": {
+              "row": 1,
+              "sticky": [
+                "n",
+                "s",
+                "e",
+                "w"
+              ]
+            },
+            "children": [
+              {
+                "kind": "frame",
+                "name": "display",
+                "columns": [
+                  {
+                    "minsize": 200
+                  },
+                  {
+                    "weight": 1
+                  }
+                ],
+                "children": [
+                  {
+                    "kind": "label",
+                    "name": "window_mode_label",
+                    "properties": {
+                      "text": "Window mode"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "window_mode",
+                    "properties": {
+                      "values": "Windowed\nBorderless\nFullscreen",
+                      "width": 18,
+                      "variable": "window_mode"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "monitor_label",
+                    "properties": {
+                      "text": "Display"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "monitor",
+                    "properties": {
+                      "values": "Primary display",
+                      "width": 28,
+                      "variable": "monitor"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "vsync_label",
+                    "properties": {
+                      "text": "Vertical sync"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "vsync",
+                    "properties": {
+                      "values": "Off\nOn\nAdaptive",
+                      "width": 18,
+                      "variable": "vsync"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "frame_limit_label",
+                    "properties": {
+                      "text": "Frame limit"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "spinbox",
+                    "name": "frame_limit",
+                    "properties": {
+                      "from": 0,
+                      "to": 360,
+                      "increment": 10,
+                      "width": 6,
+                      "variable": "frame_limit"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "brightness_label",
+                    "properties": {
+                      "text": "Brightness"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "brightness",
+                    "properties": {
+                      "from": 0.5,
+                      "to": 2,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "brightness"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "kind": "frame",
+                "name": "graphics",
+                "columns": [
+                  {
+                    "minsize": 200
+                  },
+                  {
+                    "weight": 1
+                  }
+                ],
+                "children": [
+                  {
+                    "kind": "label",
+                    "name": "field_of_view_label",
+                    "properties": {
+                      "text": "Field of view"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "field_of_view",
+                    "properties": {
+                      "from": 60,
+                      "to": 120,
+                      "resolution": 1,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.0f°",
+                      "variable": "field_of_view"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "upscaler_label",
+                    "properties": {
+                      "text": "Upscaler"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "upscaler",
+                    "properties": {
+                      "values": "Native\nDLSS\nFSR\nXeSS\nMetalFX",
+                      "width": 18,
+                      "variable": "upscaler"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "upscaler_mode_label",
+                    "properties": {
+                      "text": "Upscaler quality"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "upscaler_mode",
+                    "properties": {
+                      "values": "Native\nQuality\nBalanced\nPerformance\nUltra performance\nCustom",
+                      "width": 18,
+                      "variable": "upscaler_mode"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "render_scale_label",
+                    "properties": {
+                      "text": "Render scale"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "render_scale",
+                    "properties": {
+                      "from": 0.25,
+                      "to": 2,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f×",
+                      "variable": "render_scale"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "sharpening_label",
+                    "properties": {
+                      "text": "Sharpening"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "sharpening",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "sharpening"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "anti_aliasing_label",
+                    "properties": {
+                      "text": "Anti-aliasing"
+                    },
+                    "grid": {
+                      "row": 5,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "anti_aliasing",
+                    "properties": {
+                      "values": "Off\nFXAA\nTAA",
+                      "width": 18,
+                      "variable": "anti_aliasing"
+                    },
+                    "grid": {
+                      "row": 5,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "anisotropic_filtering_label",
+                    "properties": {
+                      "text": "Texture filtering"
+                    },
+                    "grid": {
+                      "row": 6,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "anisotropic_filtering",
+                    "properties": {
+                      "values": "Off\n2×\n4×\n8×\n16×",
+                      "width": 18,
+                      "variable": "anisotropic_filtering"
+                    },
+                    "grid": {
+                      "row": 6,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "motion_blur_label",
+                    "properties": {
+                      "text": "Motion blur"
+                    },
+                    "grid": {
+                      "row": 7,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "motion_blur",
+                    "properties": {
+                      "values": "Off\nLow\nMedium\nHigh",
+                      "width": 18,
+                      "variable": "motion_blur"
+                    },
+                    "grid": {
+                      "row": 7,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "button",
+                    "name": "switch_renderer",
+                    "properties": {
+                      "text": "Switch renderer",
+                      "command": "switch_renderer"
+                    },
+                    "grid": {
+                      "row": 8,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "kind": "frame",
+                "name": "audio",
+                "columns": [
+                  {
+                    "minsize": 200
+                  },
+                  {
+                    "weight": 1
+                  }
+                ],
+                "children": [
+                  {
+                    "kind": "label",
+                    "name": "master_volume_label",
+                    "properties": {
+                      "text": "Master"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "master_volume",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "master_volume"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "music_volume_label",
+                    "properties": {
+                      "text": "Music"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "music_volume",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "music_volume"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "effects_volume_label",
+                    "properties": {
+                      "text": "Effects"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "effects_volume",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "effects_volume"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "voice_volume_label",
+                    "properties": {
+                      "text": "Voices"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "voice_volume",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "voice_volume"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "interface_volume_label",
+                    "properties": {
+                      "text": "Interface"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "interface_volume",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "interface_volume"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "mute_when_unfocused_label",
+                    "properties": {
+                      "text": "In the background"
+                    },
+                    "grid": {
+                      "row": 5,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "checkbutton",
+                    "name": "mute_when_unfocused",
+                    "properties": {
+                      "text": "Mute the game",
+                      "variable": "mute_when_unfocused"
+                    },
+                    "grid": {
+                      "row": 5,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "subtitles_heading",
+                    "properties": {
+                      "style": "Heading.Label",
+                      "text": "Subtitles"
+                    },
+                    "grid": {
+                      "row": 6,
+                      "column_span": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        12,
+                        4
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "subtitles_label",
+                    "properties": {
+                      "text": "Subtitles"
+                    },
+                    "grid": {
+                      "row": 7,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "subtitles",
+                    "properties": {
+                      "values": "Off\nDialogue\nCaptions",
+                      "width": 18,
+                      "variable": "subtitles"
+                    },
+                    "grid": {
+                      "row": 7,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "subtitle_size_label",
+                    "properties": {
+                      "text": "Size"
+                    },
+                    "grid": {
+                      "row": 8,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "subtitle_size",
+                    "properties": {
+                      "values": "Small\nMedium\nLarge\nLargest",
+                      "width": 18,
+                      "variable": "subtitle_size"
+                    },
+                    "grid": {
+                      "row": 8,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "subtitle_background_label",
+                    "properties": {
+                      "text": "Background"
+                    },
+                    "grid": {
+                      "row": 9,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "subtitle_background",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "subtitle_background"
+                    },
+                    "grid": {
+                      "row": 9,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "kind": "frame",
+                "name": "controls",
+                "columns": [
+                  {
+                    "minsize": 200
+                  },
+                  {
+                    "weight": 1
+                  }
+                ],
+                "children": [
+                  {
+                    "kind": "label",
+                    "name": "mouse_heading",
+                    "properties": {
+                      "style": "Heading.Label",
+                      "text": "Mouse"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "column_span": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        12,
+                        4
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "mouse_sensitivity_label",
+                    "properties": {
+                      "text": "Sensitivity"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "mouse_sensitivity",
+                    "properties": {
+                      "from": 0.1,
+                      "to": 5,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "mouse_sensitivity"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "mouse_invert_y_label",
+                    "properties": {
+                      "text": "Vertical look"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "checkbutton",
+                    "name": "mouse_invert_y",
+                    "properties": {
+                      "text": "Invert",
+                      "variable": "mouse_invert_y"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "gamepad_heading",
+                    "properties": {
+                      "style": "Heading.Label",
+                      "text": "Gamepad"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "column_span": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        12,
+                        4
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "gamepad_horizontal_label",
+                    "properties": {
+                      "text": "Horizontal look"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "gamepad_horizontal",
+                    "properties": {
+                      "from": 0.1,
+                      "to": 5,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "gamepad_horizontal"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "gamepad_vertical_label",
+                    "properties": {
+                      "text": "Vertical look"
+                    },
+                    "grid": {
+                      "row": 5,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "gamepad_vertical",
+                    "properties": {
+                      "from": 0.1,
+                      "to": 5,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "gamepad_vertical"
+                    },
+                    "grid": {
+                      "row": 5,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "gamepad_invert_y_label",
+                    "properties": {
+                      "text": "Vertical axis"
+                    },
+                    "grid": {
+                      "row": 6,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "checkbutton",
+                    "name": "gamepad_invert_y",
+                    "properties": {
+                      "text": "Invert",
+                      "variable": "gamepad_invert_y"
+                    },
+                    "grid": {
+                      "row": 6,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "gamepad_vibration_label",
+                    "properties": {
+                      "text": "Vibration"
+                    },
+                    "grid": {
+                      "row": 7,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "gamepad_vibration",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "gamepad_vibration"
+                    },
+                    "grid": {
+                      "row": 7,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "gamepad_confirm_label",
+                    "properties": {
+                      "text": "Confirm button"
+                    },
+                    "grid": {
+                      "row": 8,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "gamepad_confirm",
+                    "properties": {
+                      "values": "South: A, Cross\nEast: Nintendo's A",
+                      "width": 22,
+                      "variable": "gamepad_confirm"
+                    },
+                    "grid": {
+                      "row": 8,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "bindings_heading",
+                    "properties": {
+                      "style": "Heading.Label",
+                      "text": "Bindings"
+                    },
+                    "grid": {
+                      "row": 9,
+                      "column_span": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        12,
+                        4
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "frame",
+                    "name": "bindings",
+                    "grid": {
+                      "row": 10,
+                      "column_span": 2,
+                      "sticky": [
+                        "e",
+                        "w"
+                      ]
+                    },
+                    "columns": [
+                      {
+                        "minsize": 200
+                      },
+                      {
+                        "weight": 1
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "frame",
+                "name": "interface",
+                "columns": [
+                  {
+                    "minsize": 200
+                  },
+                  {
+                    "weight": 1
+                  }
+                ],
+                "children": [
+                  {
+                    "kind": "label",
+                    "name": "interface_scale_label",
+                    "properties": {
+                      "text": "Interface scale"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "spinbox",
+                    "name": "interface_scale",
+                    "properties": {
+                      "from": 0.5,
+                      "to": 2,
+                      "increment": 0.1,
+                      "format": "%.1f",
+                      "width": 6,
+                      "variable": "interface_scale"
+                    },
+                    "grid": {
+                      "row": 0,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "text_size_label",
+                    "properties": {
+                      "text": "Text size"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "text_size",
+                    "properties": {
+                      "values": "Standard\nLarge\nLargest",
+                      "width": 12,
+                      "variable": "text_size"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "crosshair_label",
+                    "properties": {
+                      "text": "Crosshair"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "checkbutton",
+                    "name": "crosshair",
+                    "properties": {
+                      "text": "Show the crosshair",
+                      "variable": "crosshair"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "hud_opacity_label",
+                    "properties": {
+                      "text": "HUD opacity"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "hud_opacity",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "hud_opacity"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "performance_overlay_label",
+                    "properties": {
+                      "text": "Performance"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "performance_overlay",
+                    "properties": {
+                      "values": "Off\nFrame rate\nDetailed",
+                      "width": 18,
+                      "variable": "performance_overlay"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "pause_when_unfocused_label",
+                    "properties": {
+                      "text": "In the background"
+                    },
+                    "grid": {
+                      "row": 5,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "checkbutton",
+                    "name": "pause_when_unfocused",
+                    "properties": {
+                      "text": "Pause the game",
+                      "variable": "pause_when_unfocused"
+                    },
+                    "grid": {
+                      "row": 5,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "frame",
+            "name": "bar",
+            "grid": {
+              "row": 2,
+              "sticky": [
+                "e",
+                "w"
+              ],
+              "pady": [
+                12,
+                0
+              ]
+            },
+            "columns": [
+              {
+                "weight": 1
+              },
+              {
+                "uniform": "actions"
+              },
+              {
+                "uniform": "actions"
+              },
+              {
+                "uniform": "actions"
+              },
+              {
+                "uniform": "actions"
+              }
+            ],
+            "children": [
+              {
+                "kind": "label",
+                "name": "status",
+                "properties": {
+                  "style": "Secondary.Label",
+                  "text": ""
+                },
+                "grid": {
+                  "sticky": [
+                    "w"
+                  ]
+                }
+              },
+              {
+                "kind": "button",
+                "name": "defaults",
+                "properties": {
+                  "text": "Defaults",
+                  "command": "default_options"
+                },
+                "grid": {
+                  "column": 1,
+                  "sticky": [
+                    "e",
+                    "w"
+                  ],
+                  "padx": [
+                    8,
+                    0
+                  ]
+                }
+              },
+              {
+                "kind": "button",
+                "name": "revert",
+                "properties": {
+                  "text": "Revert",
+                  "command": "revert_options"
+                },
+                "grid": {
+                  "column": 2,
+                  "sticky": [
+                    "e",
+                    "w"
+                  ],
+                  "padx": [
+                    8,
+                    0
+                  ]
+                }
+              },
+              {
+                "kind": "button",
+                "name": "apply",
+                "properties": {
+                  "text": "Apply",
+                  "command": "apply_options"
+                },
+                "grid": {
+                  "column": 3,
+                  "sticky": [
+                    "e",
+                    "w"
+                  ],
+                  "padx": [
+                    8,
+                    0
+                  ]
+                }
+              },
+              {
+                "kind": "button",
+                "name": "back",
+                "properties": {
+                  "text": "Back",
+                  "command": "back_options"
+                },
+                "grid": {
+                  "column": 4,
+                  "sticky": [
+                    "e",
+                    "w"
+                  ],
+                  "padx": [
+                    8,
+                    0
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

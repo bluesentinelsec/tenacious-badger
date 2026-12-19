@@ -287,6 +287,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_files_test.c
     gui/gui_fixture.c
     menus/options_menu_test.c
+    menus/game_menus_test.c
     host/host_test.c
     app/app_test.c
     # A native module linked into the program, and the registry that takes it.

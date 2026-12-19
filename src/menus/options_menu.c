@@ -3,6 +3,8 @@
  * graphics device switched at once, and what code fills in. */
 #include "badger/options_menu.h"
 
+#include "menus_text.h"
+
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/memory.h"
@@ -17,8 +19,8 @@
 #define TB_OPTIONS_SWITCH_PATH "panel/tabs/graphics/switch_renderer"
 #define TB_OPTIONS_STATUS_PATH "panel/bar/status"
 
-/* What the status line says while changes wait to be applied. */
-#define TB_OPTIONS_PENDING_TEXT "Changes not applied"
+/* The commands a screen's buttons name. */
+#define TB_OPTIONS_COMMAND_COUNT 5
 
 /* Bytes of the displays' list, of a line of it, and of the switch's text. */
 #define TB_OPTIONS_DISPLAYS_CAPACITY 2048
@@ -29,8 +31,37 @@ struct tb_options_menu
 {
     tb_gui *gui;
     tb_options_menu_desc desc;
+    tb_options_menu_strings strings; /* Each the game's, or the engine's own. */
+    /* The commands the menu registered, which it unregisters: one of a name
+     * the GUI had already is another's. */
+    bool registered[TB_OPTIONS_COMMAND_COUNT];
     bool pending_shown; /* The status line says changes wait. */
 };
+
+/* The engine's own text, in English. */
+static const tb_options_menu_strings tb_options_default_strings = {
+    .pending = "Changes not applied",
+    .keep_title = "Keep your changes?",
+    .keep_text = "Some options were changed and not applied.",
+    .not_applied_title = "Not applied",
+    .not_applied_text = "A value was out of its range, and kept as it was.",
+    .unavailable_title = "Renderer unavailable",
+    .switch_to = "Switch to {backend}",
+};
+
+static const char *tb_options_text_or(const char *given, const char *fallback)
+{
+    return given != NULL ? given : fallback;
+}
+
+const char *tb_options_menu_layout(size_t *length)
+{
+    if (length != NULL)
+    {
+        *length = tb_menus_layout_options_length;
+    }
+    return tb_menus_layout_options;
+}
 
 static void tb_options_trace(const tb_options_menu *menu, const char *what)
 {
@@ -99,7 +130,8 @@ static void tb_options_show_switch(const tb_options_menu *menu)
     }
     /* coverage-off: switching needs a renderer that presents, which the engine's headless
      * tests have not; badger's tests switch in a window */
-    (void)tb_fmt_buffer(text, sizeof(text), "Switch to %s", tb_rhi_backend_name(next));
+    (void)tb_menus_fill(text, sizeof(text), menu->strings.switch_to,
+                        &(tb_menus_place){"{backend}", tb_rhi_backend_name(next)}, 1);
     if (!tb_text_equal(tb_widget_text(button), tb_text_from_cstr(text)))
     {
         (void)tb_widget_set_text(button, text);
@@ -124,8 +156,8 @@ bool tb_options_menu_switch_renderer(tb_options_menu *menu)
     if (tb_renderer_switch_device(menu->desc.renderer, &options, menu->desc.shader_files, &error) !=
         TB_RHI_OK)
     {
-        (void)tb_gui_message_box(menu->gui, "Renderer unavailable", error.message, TB_MESSAGE_OK,
-                                 tb_options_on_message, menu);
+        (void)tb_gui_message_box(menu->gui, menu->strings.unavailable_title, error.message,
+                                 TB_MESSAGE_OK, tb_options_on_message, menu);
         return false;
     }
     (void)tb_setting_set_choice(menu->desc.engine->graphics.renderer, (size_t)options.backend);
@@ -157,6 +189,7 @@ bool tb_options_menu_apply(tb_options_menu *menu)
         {
             (void)tb_fmt_print_error("the settings could not be saved to %s: %s\n", path,
                                      tb_fs_result_name(saved));
+            tb_options_trace(menu, "options not saved");
         }
         /* coverage-on */
     }
@@ -164,8 +197,8 @@ bool tb_options_menu_apply(tb_options_menu *menu)
      * would, so only a setting whose range changed after binding refuses */
     if (!applied)
     {
-        (void)tb_gui_message_box(menu->gui, "Not applied",
-                                 "A value was out of its range, and kept as it was.", TB_MESSAGE_OK,
+        (void)tb_gui_message_box(menu->gui, menu->strings.not_applied_title,
+                                 menu->strings.not_applied_text, TB_MESSAGE_OK,
                                  tb_options_on_message, menu);
     }
     /* coverage-on */
@@ -216,8 +249,7 @@ void tb_options_menu_back(tb_options_menu *menu)
 {
     if (tb_gui_settings_pending(menu->gui))
     {
-        (void)tb_gui_message_box(menu->gui, "Keep your changes?",
-                                 "Some options were changed and not applied.",
+        (void)tb_gui_message_box(menu->gui, menu->strings.keep_title, menu->strings.keep_text,
                                  TB_MESSAGE_YES_NO_CANCEL, tb_options_on_keep, menu);
         return;
     }
@@ -252,6 +284,12 @@ static void tb_options_on_switch(const tb_gui_event *event, void *user)
     (void)tb_options_menu_switch_renderer(user);
 }
 
+static void tb_options_on_back(const tb_gui_event *event, void *user)
+{
+    (void)event;
+    tb_options_menu_back(user);
+}
+
 static void tb_options_on_back_event(const tb_gui_event *event, void *user)
 {
     tb_gui_accept_event(event);
@@ -262,11 +300,10 @@ static const struct
 {
     const char *name;
     tb_gui_callback *callback;
-} tb_options_commands[] = {
-    {"apply_options", tb_options_on_apply},
-    {"revert_options", tb_options_on_revert},
-    {"default_options", tb_options_on_defaults},
-    {"switch_renderer", tb_options_on_switch},
+} tb_options_commands[TB_OPTIONS_COMMAND_COUNT] = {
+    {"apply_options", tb_options_on_apply},      {"revert_options", tb_options_on_revert},
+    {"default_options", tb_options_on_defaults}, {"switch_renderer", tb_options_on_switch},
+    {"back_options", tb_options_on_back},
 };
 
 /* ---------------------------------------------------------------------------
@@ -306,11 +343,35 @@ static void tb_options_name_displays(const tb_options_menu *menu)
 
 void tb_options_menu_set_screen(tb_options_menu *menu, tb_widget screen)
 {
+    (void)tb_unbind(menu->desc.screen, TB_GUI_EVENT_BACK, tb_options_on_back_event, menu);
     menu->desc.screen = screen;
     (void)tb_bind(screen, TB_GUI_EVENT_BACK, tb_options_on_back_event, menu);
     tb_options_name_displays(menu);
     tb_options_show_switch(menu);
     menu->pending_shown = false;
+}
+
+void tb_options_menu_set_strings(tb_options_menu *menu, const tb_options_menu_strings *strings)
+{
+    const tb_options_menu_strings *const own = &tb_options_default_strings;
+    const tb_options_menu_strings given = strings != NULL ? *strings : *own;
+    const tb_widget status = tb_widget_find(menu->desc.screen, TB_OPTIONS_STATUS_PATH);
+
+    menu->strings = (tb_options_menu_strings){
+        .pending = tb_options_text_or(given.pending, own->pending),
+        .keep_title = tb_options_text_or(given.keep_title, own->keep_title),
+        .keep_text = tb_options_text_or(given.keep_text, own->keep_text),
+        .not_applied_title = tb_options_text_or(given.not_applied_title, own->not_applied_title),
+        .not_applied_text = tb_options_text_or(given.not_applied_text, own->not_applied_text),
+        .unavailable_title = tb_options_text_or(given.unavailable_title, own->unavailable_title),
+        .switch_to = tb_options_text_or(given.switch_to, own->switch_to),
+    };
+    /* The status line is written again, in the new text, at the next update. */
+    menu->pending_shown = false;
+    if (tb_widget_alive(status))
+    {
+        (void)tb_widget_set_text(status, "");
+    }
 }
 
 tb_options_menu *tb_options_menu_create(tb_gui *gui, const tb_options_menu_desc *desc)
@@ -319,11 +380,12 @@ tb_options_menu *tb_options_menu_create(tb_gui *gui, const tb_options_menu_desc 
 
     menu->gui = gui;
     menu->desc = *desc;
-    for (size_t index = 0; index < sizeof(tb_options_commands) / sizeof(tb_options_commands[0]);
-         index++)
+    menu->desc.screen = TB_WIDGET_NONE;
+    tb_options_menu_set_strings(menu, desc->strings);
+    for (size_t index = 0; index < TB_OPTIONS_COMMAND_COUNT; index++)
     {
-        (void)tb_gui_register_command(gui, tb_options_commands[index].name,
-                                      tb_options_commands[index].callback, menu);
+        menu->registered[index] = tb_gui_register_command(
+            gui, tb_options_commands[index].name, tb_options_commands[index].callback, menu);
     }
     tb_options_menu_set_screen(menu, desc->screen);
     return menu;
@@ -335,10 +397,12 @@ void tb_options_menu_destroy(tb_options_menu *menu)
     {
         return;
     }
-    for (size_t index = 0; index < sizeof(tb_options_commands) / sizeof(tb_options_commands[0]);
-         index++)
+    for (size_t index = 0; index < TB_OPTIONS_COMMAND_COUNT; index++)
     {
-        (void)tb_gui_unregister_command(menu->gui, tb_options_commands[index].name);
+        if (menu->registered[index])
+        {
+            (void)tb_gui_unregister_command(menu->gui, tb_options_commands[index].name);
+        }
     }
     (void)tb_unbind(menu->desc.screen, TB_GUI_EVENT_BACK, tb_options_on_back_event, menu);
     tb_free(menu);
@@ -354,6 +418,6 @@ void tb_options_menu_update(tb_options_menu *menu)
     {
         return;
     }
-    (void)tb_widget_set_text(status, pending ? TB_OPTIONS_PENDING_TEXT : "");
+    (void)tb_widget_set_text(status, pending ? menu->strings.pending : "");
     menu->pending_shown = pending;
 }
