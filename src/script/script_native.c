@@ -41,8 +41,9 @@
 
 typedef struct tb_script_native_entry
 {
-    /* Its name is the entry's own copy. */
+    /* Its name points at `name`, the entry's own copy. */
     tb_script_library library;
+    char *name;
     /* The states that required it and are not destroyed. */
     size_t users;
 } tb_script_native_entry;
@@ -73,8 +74,7 @@ tb_script_libraries *tb_script_libraries_create(void)
 
 static void tb_script_native_entry_release(tb_script_native_entry *entry)
 {
-    char *name = (char *)entry->library.name;
-    tb_str_free(NULL, name);
+    tb_str_free(NULL, entry->name);
     tb_free(entry);
 }
 
@@ -141,7 +141,8 @@ tb_script_result tb_script_libraries_add(tb_script_libraries *libraries,
     }
     tb_script_native_entry *entry = TB_NEW(tb_script_native_entry);
     entry->library = *library;
-    entry->library.name = tb_str_dup(NULL, library->name);
+    entry->name = tb_str_dup(NULL, library->name);
+    entry->library.name = entry->name;
     libraries->entries[libraries->count] = entry;
     libraries->count += 1;
     return TB_SCRIPT_OK;
@@ -667,11 +668,10 @@ tb_script_result tb_script_define_class(tb_script *script, const tb_script_class
 
 static mrb_value tb_script_native_define_error_body(mrb_state *mrb, void *userdata)
 {
-    const char *name = userdata;
-    tb_script_native_path_job path = {name, true, TB_SCRIPT_NATIVE_WALK_FREE, NULL, 0};
-    tb_script_native_walk_path(mrb, &path);
+    tb_script_native_path_job *path = userdata;
+    tb_script_native_walk_path(mrb, path);
     struct RClass *badger_error = mrb_class_get_under(mrb, mrb_module_get(mrb, "Badger"), "Error");
-    (void)mrb_define_class_under_id(mrb, path.outer, path.last, badger_error);
+    (void)mrb_define_class_under_id(mrb, path->outer, path->last, badger_error);
     return mrb_nil_value();
 }
 
@@ -684,9 +684,10 @@ tb_script_result tb_script_define_error(tb_script *script, const char *name)
     {
         return free_;
     }
+    tb_script_native_path_job path = {name, true, TB_SCRIPT_NATIVE_WALK_FREE, NULL, 0};
     mrb_bool raised = FALSE;
     const mrb_value exception =
-        mrb_protect_error(script->mrb, tb_script_native_define_error_body, (void *)name, &raised);
+        mrb_protect_error(script->mrb, tb_script_native_define_error_body, &path, &raised);
     if (raised)
     {
         script->mrb->exc = mrb_obj_ptr(exception);
