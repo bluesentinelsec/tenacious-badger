@@ -628,11 +628,22 @@ void tb_gui_register_tooltip(tb_gui *gui);
 void tb_gui_register_treeview(tb_gui *gui);
 void tb_gui_register_table(tb_gui *gui);
 void tb_gui_register_iconview(tb_gui *gui);
-/* gui_table_model.c and gui_table.c: a table follows a model, and lets go
- * of it; and a model destroyed tells each table that followed it. */
-void tb_gui_table_model_follow(tb_table_model *model, tb_widget table);
+/* gui_table_model.c and gui_table.c: a table holds a model, whether it
+ * follows it (tb_table_set_model()) or was given its rows as a plain source
+ * (tb_table_model_source()), and lets go of it when it is given another
+ * source and when it is destroyed. A model that changed tells each table
+ * that holds it, which is refreshed if it follows; a model destroyed tells
+ * each that it is gone. */
+void tb_gui_table_model_hold(tb_table_model *model, tb_widget table);
 void tb_gui_table_model_forget(tb_table_model *model, tb_widget table);
+/* The model a source is the rows of, or NULL for a source of another's. */
+tb_table_model *tb_gui_table_model_of(const tb_table_source *source);
+void tb_gui_table_model_changed(tb_widget table);
 void tb_gui_table_model_gone(tb_widget table);
+/* A widget was destroyed: if it is a table, it lets go of its model now,
+ * while its handle is still the one the model knows it by, and not when its
+ * memory is released, which may be after the model is destroyed. */
+void tb_gui_table_forget_model(tb_gui *gui, tb_widget widget);
 void tb_gui_register_notebook(tb_gui *gui);
 void tb_gui_register_panedwindow(tb_gui *gui);
 void tb_gui_register_message_box(tb_gui *gui);

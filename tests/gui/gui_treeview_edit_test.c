@@ -27,6 +27,8 @@ typedef struct edit_case
     char renamed_to[32];
     tb_tree_item renamed;
     bool refuse_empty;
+    bool destroy_on_rename;        /* the command destroys the tree */
+    tb_tree_item delete_on_rename; /* the command deletes this item, unless the root */
     int moves;
     tb_tree_move moved;
     bool refuse_moves;
@@ -43,6 +45,14 @@ static void on_rename(const tb_gui_event *event, void *user)
     if (made->refuse_empty && event->text[0] == '\0')
     {
         tb_gui_refuse_edit(event->widget);
+    }
+    if (made->delete_on_rename != TB_TREE_ROOT)
+    {
+        TB_TEST_EXPECT(tb_treeview_delete(event->widget, made->delete_on_rename));
+    }
+    if (made->destroy_on_rename)
+    {
+        tb_widget_destroy(event->widget);
     }
 }
 
@@ -388,6 +398,45 @@ TB_TEST(gui_treeview_edit, an_item_is_renamed_in_place_and_the_command_may_refus
     TB_TEST_EXPECT(!tb_treeview_edit(made.tree, TB_TREE_ROOT));
     TB_TEST_EXPECT(!tb_treeview_edit(tb_gui_root(made.fixture.gui), made.sun));
     TB_TEST_EXPECT_UINT(tb_treeview_editing(tb_gui_root(made.fixture.gui)), ==, TB_TREE_ROOT);
+    gui_fixture_close(&made.fixture);
+}
+
+/* tb_treeview_edit() ends the rename under way first, which runs the edit
+ * command, and the command may do anything. It used to go on with the tree
+ * it had looked up before: a tree the command destroyed was written to
+ * after its memory was released, and an item the command deleted became
+ * the item being renamed, with true returned. */
+TB_TEST(gui_treeview_edit, a_rename_begun_over_one_whose_command_destroys_the_tree_is_refused)
+{
+    edit_case made = {0};
+
+    open_tree(&made, true, false);
+    TB_TEST_REQUIRE(tb_treeview_edit(made.tree, made.sun));
+    made.destroy_on_rename = true;
+    TB_TEST_EXPECT(!tb_treeview_edit(made.tree, made.lamp));
+    TB_TEST_EXPECT_INT(made.renames, ==, 1);
+    TB_TEST_EXPECT(!tb_widget_alive(made.tree));
+    TB_TEST_EXPECT_UINT(tb_treeview_editing(made.tree), ==, TB_TREE_ROOT);
+    gui_update(&made.fixture);
+    gui_fixture_close(&made.fixture);
+}
+
+TB_TEST(gui_treeview_edit, a_rename_begun_over_one_whose_command_deletes_the_item_is_refused)
+{
+    edit_case made = {0};
+
+    open_tree(&made, true, false);
+    TB_TEST_REQUIRE(tb_treeview_edit(made.tree, made.sun));
+    gui_type(&made.fixture, "Star");
+    made.delete_on_rename = made.lamp;
+    TB_TEST_EXPECT(!tb_treeview_edit(made.tree, made.lamp));
+    TB_TEST_EXPECT_INT(made.renames, ==, 1);
+    /* The rename that was under way was taken; no other began. */
+    TB_TEST_EXPECT(tb_text_equal(tb_treeview_text(made.tree, made.sun), TB_TEXT("Star")));
+    TB_TEST_EXPECT_UINT(tb_treeview_editing(made.tree), ==, TB_TREE_ROOT);
+    TB_TEST_EXPECT(!tb_treeview_exists(made.tree, made.lamp));
+    TB_TEST_EXPECT_UINT(tb_treeview_focus_item(made.tree), !=, made.lamp);
+    gui_update(&made.fixture);
     gui_fixture_close(&made.fixture);
 }
 

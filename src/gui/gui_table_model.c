@@ -26,7 +26,7 @@ struct tb_table_model
     bool *numeric; /* a column's cells compare as numbers */
     tb_table_set_text_function *validate;
     void *validate_user;
-    tb_widget *tables; /* those that follow it */
+    tb_widget *tables; /* those that hold it: that follow it, or have it as a plain source */
     size_t table_count;
     size_t table_capacity;
 };
@@ -68,10 +68,10 @@ void tb_table_model_destroy(tb_table_model *model)
 }
 
 /* ---------------------------------------------------------------------------
- * The tables that follow it.
+ * The tables that hold it.
  * ------------------------------------------------------------------------- */
 
-void tb_gui_table_model_follow(tb_table_model *model, tb_widget table)
+void tb_gui_table_model_hold(tb_table_model *model, tb_widget table)
 {
     if (model->table_count == model->table_capacity)
     {
@@ -103,7 +103,7 @@ static void tb_gui_model_changed(tb_table_model *model)
 {
     for (size_t index = 0; index < model->table_count; index++)
     {
-        (void)tb_table_refresh(model->tables[index]);
+        tb_gui_table_model_changed(model->tables[index]);
     }
 }
 
@@ -283,6 +283,15 @@ static bool tb_gui_model_set_text(void *user, size_t row, size_t column, tb_text
     }
     tb_gui_string_set(&model->blocks, &model->cells[row * model->columns + column], text);
     return true;
+}
+
+tb_table_model *tb_gui_table_model_of(const tb_table_source *source)
+{
+    if (source == NULL || source->user == NULL || source->row_count != tb_gui_model_row_count)
+    {
+        return NULL;
+    }
+    return source->user;
 }
 
 tb_table_source tb_table_model_source(tb_table_model *model)

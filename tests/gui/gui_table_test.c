@@ -1103,3 +1103,206 @@ TB_TEST(gui_table, a_model_is_a_ready_source_that_its_tables_follow)
     gui_update(&fixture);
     gui_fixture_close(&fixture);
 }
+
+/* ---------------------------------------------------------------------------
+ * What a source or a command may do while it is called.
+ * ------------------------------------------------------------------------- */
+
+/* A source whose set_text does something to the table it is the source of. */
+typedef struct unruly
+{
+    table_case *made;
+    bool destroys; /* it destroys the table */
+    size_t leaves; /* it leaves this many rows, and says so; SIZE_MAX leaves all */
+} unruly;
+
+static size_t unruly_count(void *user)
+{
+    const unruly *const source = user;
+    return source->made->files.rows;
+}
+
+static tb_text unruly_cell(void *user, size_t row, size_t column, char *buffer, size_t capacity)
+{
+    const unruly *const source = user;
+    return sheet_cell(&source->made->files, row, column, buffer, capacity);
+}
+
+static bool unruly_set(void *user, size_t row, size_t column, tb_text text, const char **reason)
+{
+    unruly *const source = user;
+    table_case *const made = source->made;
+
+    (void)row;
+    (void)column;
+    (void)text;
+    (void)reason;
+    made->files.sets++;
+    if (source->leaves != SIZE_MAX)
+    {
+        made->files.rows = source->leaves;
+        TB_TEST_EXPECT(tb_table_refresh(made->table));
+    }
+    if (source->destroys)
+    {
+        tb_widget_destroy(made->table);
+    }
+    return true;
+}
+
+static void open_unruly(table_case *made, unruly *source)
+{
+    const tb_table_source functions = {.user = source,
+                                       .row_count = unruly_count,
+                                       .cell_text = unruly_cell,
+                                       .set_text = unruly_set};
+
+    open_table(made, TB_LISTBOX_BROWSE, false);
+    *source = (unruly){.made = made, .leaves = SIZE_MAX};
+    TB_TEST_REQUIRE(tb_table_set_source(made->table, &functions));
+    gui_update(&made->fixture);
+}
+
+/* tb_table_edit() ends the edit under way first, which gives its text to
+ * the source, and the source may do anything. It used to go on with the
+ * table it had looked up before: a table the source destroyed was written
+ * to after its memory was released. */
+TB_TEST(gui_table, an_edit_begun_over_one_whose_source_destroys_the_table_is_refused)
+{
+    table_case made = {0};
+    unruly source = {0};
+
+    open_unruly(&made, &source);
+    TB_TEST_REQUIRE(tb_table_edit(made.table, 1, 0));
+    source.destroys = true;
+    TB_TEST_EXPECT(!tb_table_edit(made.table, 2, 0));
+    TB_TEST_EXPECT_UINT(made.files.sets, ==, 1);
+    TB_TEST_EXPECT(!tb_widget_alive(made.table));
+    TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
+    gui_update(&made.fixture);
+    gui_fixture_close(&made.fixture);
+}
+
+/* And a row the source took away while it was given the last edit's text
+ * became the row being edited, with true returned. */
+TB_TEST(gui_table, an_edit_begun_over_one_whose_source_takes_the_row_away_is_refused)
+{
+    table_case made = {0};
+    unruly source = {0};
+
+    open_unruly(&made, &source);
+    TB_TEST_REQUIRE(tb_table_edit(made.table, 1, 0));
+    source.leaves = 2;
+    TB_TEST_EXPECT(!tb_table_edit(made.table, 4, 0));
+    TB_TEST_EXPECT_UINT(made.files.sets, ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_row_count(made.table), ==, 2);
+    TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
+    /* A row that is still there is edited as ever. */
+    source.leaves = SIZE_MAX;
+    TB_TEST_EXPECT(tb_table_edit(made.table, 1, 0));
+    TB_TEST_EXPECT(tb_table_end_edit(made.table, false));
+    gui_fixture_close(&made.fixture);
+}
+
+typedef struct model_case
+{
+    gui_fixture fixture;
+    tb_widget table;
+    tb_table_model *model;
+    int calls;
+} model_case;
+
+/* A button's command that destroys a table, then the model it shows. */
+static void destroy_table_then_model(const tb_gui_event *event, void *user)
+{
+    model_case *const made = user;
+
+    (void)event;
+    made->calls++;
+    tb_widget_destroy(made->table);
+    tb_table_model_destroy(made->model);
+    made->model = NULL;
+}
+
+/* Inside a command a destroyed widget's memory is released after the
+ * events. The model skipped the table, whose handle was stale by then, and
+ * the table's release then told the model, which was gone, to forget it. */
+TB_TEST(gui_table, a_table_and_then_its_model_are_destroyed_inside_one_command)
+{
+    model_case made = {0};
+
+    gui_fixture_open(&made.fixture, 1.0f);
+    made.model = tb_table_model_create(1);
+    (void)tb_table_model_insert(made.model, SIZE_MAX, (const char *[]){"rope"}, 1);
+    made.table = tb_table(tb_gui_root(made.fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_grid(made.table, NULL));
+    TB_TEST_REQUIRE(tb_table_set_model(made.table, made.model));
+    const tb_widget button = tb_button(
+        tb_gui_root(made.fixture.gui),
+        &(tb_button_desc){.text = "Close", .command = destroy_table_then_model, .user = &made});
+    TB_TEST_REQUIRE(tb_grid(button, &(tb_grid_options){.row = 1}));
+    gui_update(&made.fixture);
+    gui_click(&made.fixture, gui_middle(tb_widget_rect(button)));
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT_INT(made.calls, ==, 1);
+    TB_TEST_EXPECT(!tb_widget_alive(made.table));
+    TB_TEST_EXPECT_POINTER(made.model, ==, NULL);
+    gui_fixture_close(&made.fixture);
+}
+
+/* A table that was destroyed left its handle in the model's list for good,
+ * since the handle its release named was already the slot's next one; with
+ * its GUI destroyed too, a change to the model asked a GUI that was gone to
+ * refresh the table. */
+TB_TEST(gui_table, a_model_outlives_the_gui_of_a_table_that_was_destroyed)
+{
+    gui_fixture fixture = {0};
+    tb_table_model *const model = tb_table_model_create(1);
+
+    gui_fixture_open(&fixture, 1.0f);
+    const tb_widget table = tb_table(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_table_set_model(table, model));
+    const tb_widget kept = tb_table(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_table_set_model(kept, model));
+    tb_widget_destroy(table);
+    gui_fixture_close(&fixture);
+    TB_TEST_EXPECT_UINT(tb_table_model_insert(model, SIZE_MAX, (const char *[]){"rope"}, 1), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_model_row_count(model), ==, 1);
+    tb_table_model_destroy(model);
+}
+
+/* A table given a model's rows as a plain source (tb_table_model_source())
+ * was not told when the model was destroyed, and went on asking it. */
+TB_TEST(gui_table, a_table_given_a_model_as_a_source_shows_nothing_once_the_model_is_destroyed)
+{
+    gui_fixture fixture = {0};
+    tb_table_model *const model = tb_table_model_create(1);
+
+    gui_fixture_open(&fixture, 1.0f);
+    (void)tb_table_model_insert(model, SIZE_MAX, (const char *[]){"rope"}, 1);
+    (void)tb_table_model_insert(model, SIZE_MAX, (const char *[]){"axe"}, 1);
+    const tb_table_source source = tb_table_model_source(model);
+    const tb_widget table = tb_table(tb_gui_root(fixture.gui), &(tb_table_desc){.source = source});
+    TB_TEST_REQUIRE(tb_grid(table, NULL));
+    TB_TEST_REQUIRE_UINT(tb_table_add_column(table, &(tb_table_column_desc){.heading = "Name"}), ==,
+                         0);
+    const tb_widget other = tb_table(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_table_set_source(other, &source));
+    gui_update(&fixture);
+    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 2);
+    TB_TEST_EXPECT_UINT(tb_table_row_count(other), ==, 2);
+    /* Such a table is still refreshed by its application, not by the model. */
+    (void)tb_table_model_insert(model, SIZE_MAX, (const char *[]){"torch"}, 1);
+    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 2);
+    TB_TEST_REQUIRE(tb_table_refresh(table));
+    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 3);
+    /* One given another source is the model's no more. */
+    TB_TEST_REQUIRE(tb_table_set_source(other, NULL));
+
+    tb_table_model_destroy(model);
+    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 0);
+    TB_TEST_EXPECT(tb_table_refresh(table));
+    gui_update(&fixture);
+    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 0);
+    gui_fixture_close(&fixture);
+}

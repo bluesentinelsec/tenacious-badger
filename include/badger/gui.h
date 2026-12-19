@@ -3788,7 +3788,8 @@ TB_API size_t tb_treeview_index(tb_widget treeview, tb_tree_item item);
  * @param item The item to rename, by the id tb_treeview_insert() gave it.
  * @return false for the root or an item not there, and when a rename already under way, which is
  * ended first as tb_treeview_end_edit() does with `commit`, stays because the edit command refused
- * its text.
+ * its text. false too when the edit command that ending it ran destroyed the tree or deleted
+ * `item`: no rename begins.
  */
 TB_API bool tb_treeview_edit(tb_widget treeview, tb_tree_item item);
 
@@ -4125,7 +4126,9 @@ TB_API bool tb_table_see(tb_widget table, size_t row);
  * (tb_table_column_desc::editable).
  * @return false when the column is not there or not editable, the source takes no text, or the row
  * is not shown; false too when a cell was being edited and the source refused its text: that edit
- * is ended first, as Enter ends it.
+ * is ended first, as Enter ends it. The source is given that edit's text and may do anything with
+ * it: when it destroyed the table, or left it without the row or the column, no edit begins, and
+ * false is returned.
  */
 TB_API bool tb_table_edit(tb_widget table, size_t row, size_t column);
 
@@ -4173,16 +4176,20 @@ typedef struct tb_table_model tb_table_model;
 TB_API tb_table_model *tb_table_model_create(size_t column_count);
 
 /** @brief Destroy a model. The tables that show it show nothing from then
- * on. @param model Optional; NULL does nothing. */
+ * on, whether they follow it (tb_table_set_model()) or were given its rows
+ * as a source (tb_table_model_source()).
+ * @param model Optional; NULL does nothing. */
 TB_API void tb_table_model_destroy(tb_table_model *model);
 
 /** @brief The model as a data source: for tb_table_desc::source. A table
  * given it this way is refreshed by its application (tb_table_refresh());
  * tb_table_set_model() makes it follow the model.
  * @param model Required; borrowed by the source, as its `user`.
- * @return The source, by value. It holds the model, not a copy of its rows, and
- * tb_table_model_destroy() tells only the tables that follow the model (tb_table_set_model()): a
- * table given this source is given another, or destroyed, before the model is. */
+ * @return The source, by value. It holds the model, not a copy of its rows. A table given it
+ * (tb_table_desc::source, tb_table_set_source()) is told when the model is destroyed, and shows
+ * nothing from then on, as long as the source's `user` and `row_count` are the ones returned
+ * here. A source of the application's own that calls this one's functions is not known to be the
+ * model's: a table given that is given another source, or destroyed, before the model is. */
 TB_API tb_table_source tb_table_model_source(tb_table_model *model);
 
 /** @brief Show a model's rows in a table, which is refreshed whenever the

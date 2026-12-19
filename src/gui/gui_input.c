@@ -522,6 +522,7 @@ void tb_gui_forget_widget(tb_gui *gui, tb_widget widget)
         gui->tooltip_owner = TB_WIDGET_NONE;
     }
     tb_gui_drag_forget(gui, widget);
+    tb_gui_table_forget_model(gui, widget);
     if (tb_gui_modal_contains(gui, widget.index))
     {
         tb_gui_remove_modal(gui, widget.index);

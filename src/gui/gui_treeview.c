@@ -912,17 +912,40 @@ static tb_canvas_rect tb_gui_tree_edit_rect(tb_widget widget, tb_gui_treeview *t
  * An item renamed in place.
  * ------------------------------------------------------------------------- */
 
-bool tb_treeview_edit(tb_widget treeview, tb_tree_item item)
+/* The tree of a handle that has an item of its own; NULL for a stale handle,
+ * another kind, the root, and an item that is not there. */
+static tb_gui_treeview *tb_gui_tree_with_item(tb_widget treeview, tb_tree_item item)
 {
     tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
 
     if (tree == NULL || item == TB_TREE_ROOT || !tb_gui_tree_has(tree, item))
     {
-        return false;
+        return NULL;
     }
-    if (tree->editing != TB_TREE_ROOT && !tb_treeview_end_edit(treeview, true))
+    return tree;
+}
+
+bool tb_treeview_edit(tb_widget treeview, tb_tree_item item)
+{
+    tb_gui_treeview *tree = tb_gui_tree_with_item(treeview, item);
+
+    if (tree == NULL)
     {
         return false;
+    }
+    if (tree->editing != TB_TREE_ROOT)
+    {
+        if (!tb_treeview_end_edit(treeview, true))
+        {
+            return false;
+        }
+        /* Ending the rename under way ran the edit command, which may have
+         * done anything: destroyed the tree, or the item. */
+        tree = tb_gui_tree_with_item(treeview, item);
+        if (tree == NULL)
+        {
+            return false;
+        }
     }
     (void)tb_treeview_see(treeview, item);
     tb_gui_field_set_text(&tree->edit, tb_gui_string_text(&tree->items[item].text));
