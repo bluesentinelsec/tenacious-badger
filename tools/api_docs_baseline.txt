@@ -43,5 +43,4 @@ table.h 12
 tar.h 5
 vcs.h 6
 wav.h 8
-xp.h 1
 zip.h 5
