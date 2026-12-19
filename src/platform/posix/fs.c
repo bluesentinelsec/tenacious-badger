@@ -444,14 +444,15 @@ tb_fs_result tb_fs_set_read_only(tb_path_view path, bool read_only)
         result = tb_native_fs_errno(errno);
         goto cleanup;
     }
-    mode = metadata.st_mode & (mode_t)07777;
+    /* mode_t is 16 bits on macOS, so each result is narrowed explicitly. */
+    mode = (mode_t)(metadata.st_mode & (mode_t)07777);
     if (read_only)
     {
-        mode &= (mode_t) ~(mode_t)(S_IWUSR | S_IWGRP | S_IWOTH);
+        mode = (mode_t)(mode & (mode_t) ~(mode_t)(S_IWUSR | S_IWGRP | S_IWOTH));
     }
     else
     {
-        mode |= (mode_t)S_IWUSR;
+        mode = (mode_t)(mode | (mode_t)S_IWUSR);
     }
     if (chmod(name, mode) != 0)
     {

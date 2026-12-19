@@ -23,18 +23,14 @@ tb_dependencies_result tb_dependencies_home(char *buffer, size_t capacity)
     size_t length = 0;
 
     TB_ASSERT(buffer != NULL);
-    switch (tb_environment_get("BADGER_HOME", buffer, capacity, &length))
+    const tb_environment_result set = tb_environment_get("BADGER_HOME", buffer, capacity, &length);
+    if (set == TB_ENVIRONMENT_OK && length > 0)
     {
-    case TB_ENVIRONMENT_OK:
-        if (length > 0)
-        {
-            return TB_DEPENDENCIES_OK;
-        }
-        break;
-    case TB_ENVIRONMENT_BUFFER_TOO_SMALL:
+        return TB_DEPENDENCIES_OK;
+    }
+    if (set == TB_ENVIRONMENT_BUFFER_TOO_SMALL)
+    {
         return TB_DEPENDENCIES_TOO_LARGE;
-    default:
-        break;
     }
     for (size_t index = 0; index < TB_DEPENDENCIES_COUNT_OF(homes); index++)
     {

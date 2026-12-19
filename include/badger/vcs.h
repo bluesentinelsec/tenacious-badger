@@ -14,6 +14,11 @@
  * Another system is added by registering its table, without changing what
  * calls it (AGENTS.md principle 8).
  *
+ * Version 2 of the table adds what fetching a package needs (decision 0036):
+ * a repository's tags, one commit fetched into a bare repository, a file of
+ * a commit, and a commit's tree exported. badger/dependencies.h's git source
+ * runs them; `git` has them and `none` does not.
+ *
  * @par Threading
  * Externally synchronized: a registry is changed by one thread at a time.
  * The built-in backends' operations are thread-safe.

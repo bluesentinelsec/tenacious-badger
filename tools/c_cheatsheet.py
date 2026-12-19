@@ -63,7 +63,7 @@ GROUPS = [
       'cells.h', 'line_editor.h', 'color.h', 'progress.h']),
     ('The toolchain', 'What the `badger` command line is made of.',
      ['host.h', 'host_kit.h', 'tool.h', 'build.h', 'project_new.h', 'naming.h', 'license.h',
-      'semver.h', 'vcs.h', 'doc.h', 'ruby_format.h']),
+      'semver.h', 'vcs.h', 'dependencies.h', 'doc.h', 'ruby_format.h']),
     ('The foundation', 'Memory, containers, text and the platform, under everything else.',
      ['memory.h', 'allocator.h', 'arena.h', 'pool.h', 'memory_debug.h', 'virtual_memory.h',
       'array.h', 'list.h', 'ring.h', 'table.h', 'set.h', 'bit.h', 'atom.h', 'sort.h', 'hash.h',

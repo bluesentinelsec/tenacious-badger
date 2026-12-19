@@ -128,6 +128,7 @@ typedef struct tb_dependencies_walk
     tb_dependency_executable_function *executable;
     void *context;
     tb_dependency_file *files;
+    char **paths; /* What each file's path points to, owned here. */
     size_t count;
     size_t capacity;
     char *message;
@@ -138,10 +139,12 @@ static void tb_dependencies_walk_release(tb_dependencies_walk *walk)
 {
     for (size_t index = 0; index < walk->count; index++)
     {
-        tb_free((void *)walk->files[index].path);
+        tb_str_free(NULL, walk->paths[index]);
     }
     tb_free(walk->files);
+    tb_free(walk->paths);
     walk->files = NULL;
+    walk->paths = NULL;
     walk->count = 0;
     walk->capacity = 0;
 }
@@ -170,11 +173,13 @@ static tb_dependencies_result tb_dependencies_walk_file(tb_dependencies_walk *wa
             /* coverage-on */
         }
         walk->files = tb_realloc_array(walk->files, capacity, sizeof(*walk->files));
+        walk->paths = tb_realloc_array(walk->paths, capacity, sizeof(*walk->paths));
         walk->capacity = capacity;
     }
     file = &walk->files[walk->count];
     *file = (tb_dependency_file){0};
-    file->path = tb_str_dup(NULL, relative);
+    walk->paths[walk->count] = tb_str_dup(NULL, relative);
+    file->path = walk->paths[walk->count];
     file->executable = walk->executable != NULL ? walk->executable(walk->context, relative) : false;
     tb_dependencies_hash_content(buffer.data, buffer.length, file->digest);
     walk->count++;
