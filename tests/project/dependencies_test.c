@@ -4,6 +4,7 @@
  * round trip and order, and a project resolved, locked, moved and refused.
  * Nothing here touches the network or the real BADGER_HOME. */
 #include "badger/dependencies.h"
+#include "badger/environment.h"
 
 #include "badger/file.h"
 #include "badger/fmt.h"
@@ -310,6 +311,24 @@ TB_TEST(project_dependencies, module_paths_split_into_a_repository_and_a_directo
     TB_TEST_EXPECT_UINT(tb_dependencies_split_module("Not A Path", NULL, repository,
                                                      sizeof(repository), directory,
                                                      sizeof(directory), message, sizeof(message)),
+                        ==, TB_DEPENDENCIES_INVALID);
+
+    /* Another host, with no source to ask, is taken whole as a repository. */
+    TB_TEST_EXPECT_UINT(tb_dependencies_split_module("git.example.org/team/kit/audio", NULL,
+                                                     repository, sizeof(repository), directory,
+                                                     sizeof(directory), message, sizeof(message)),
+                        ==, TB_DEPENDENCIES_OK);
+    TB_TEST_EXPECT_STRING(repository, ==, "git.example.org/team/kit/audio");
+    TB_TEST_EXPECT_STRING(directory, ==, "");
+
+    /* A buffer too small for the repository is said so, and a caller that
+     * wants no message gets the result alone. */
+    TB_TEST_EXPECT_UINT(tb_dependencies_split_module("github.com/someone/kit", NULL, repository, 4,
+                                                     directory, sizeof(directory), NULL, 0),
+                        ==, TB_DEPENDENCIES_TOO_LARGE);
+    TB_TEST_EXPECT_UINT(tb_dependencies_split_module("github.com/someone", NULL, repository,
+                                                     sizeof(repository), directory,
+                                                     sizeof(directory), NULL, 0),
                         ==, TB_DEPENDENCIES_INVALID);
 
     /* Another host: the longest prefix the source has a repository of. */
@@ -1147,4 +1166,150 @@ TB_TEST(project_dependencies, results_have_names)
                           "checksum mismatch");
     TB_TEST_EXPECT_STRING(tb_dependencies_result_name((tb_dependencies_result)999), ==,
                           "unknown result");
+
+    /* Every result a caller can be given has a name of its own, so that a
+     * message never says "unknown result" for one the API returned. */
+    for (int result = TB_DEPENDENCIES_OK; result <= TB_DEPENDENCIES_OS_ERROR; result++)
+    {
+        TB_TEST_EXPECT_STRING(tb_dependencies_result_name((tb_dependencies_result)result), !=,
+                              "unknown result");
+    }
+}
+
+/* -------------------------------------------------------------------------
+ * The cache and its home.
+ * ------------------------------------------------------------------------- */
+
+/* Keeps one variable's value, so that a test that changes it puts it back. */
+typedef struct saved_variable
+{
+    const char *name;
+    bool present;
+    char value[TEST_PATH_CAPACITY];
+} saved_variable;
+
+static void save_variable(saved_variable *saved, const char *name)
+{
+    size_t length = 0;
+    saved->name = name;
+    saved->present =
+        tb_environment_get(name, saved->value, sizeof(saved->value), &length) == TB_ENVIRONMENT_OK;
+}
+
+static void restore_variable(const saved_variable *saved)
+{
+    if (saved->present)
+    {
+        (void)tb_environment_set(saved->name, saved->value);
+    }
+    else
+    {
+        (void)tb_environment_unset(saved->name);
+    }
+}
+
+TB_TEST(project_dependencies, the_home_is_badger_home_or_beneath_the_users_home)
+{
+    saved_variable badger_home = {0};
+    saved_variable home = {0};
+    saved_variable profile = {0};
+    char found[TEST_PATH_CAPACITY] = {0};
+    char small[4] = {0};
+
+    save_variable(&badger_home, "BADGER_HOME");
+    save_variable(&home, "HOME");
+    save_variable(&profile, "USERPROFILE");
+
+    /* BADGER_HOME moves the cache wherever it says. */
+    TB_TEST_REQUIRE_UINT(tb_environment_set("BADGER_HOME", "/elsewhere/badger"), ==,
+                         TB_ENVIRONMENT_OK);
+    TB_TEST_EXPECT_UINT(tb_dependencies_home(found, sizeof(found)), ==, TB_DEPENDENCIES_OK);
+    TB_TEST_EXPECT_STRING(found, ==, "/elsewhere/badger");
+    TB_TEST_EXPECT_UINT(tb_dependencies_home(small, sizeof(small)), ==, TB_DEPENDENCIES_TOO_LARGE);
+
+    /* Without it, the cache is .badger in the user's home. */
+    (void)tb_environment_unset("BADGER_HOME");
+    (void)tb_environment_unset("USERPROFILE");
+    TB_TEST_REQUIRE_UINT(tb_environment_set("HOME", "/users/someone"), ==, TB_ENVIRONMENT_OK);
+    TB_TEST_EXPECT_UINT(tb_dependencies_home(found, sizeof(found)), ==, TB_DEPENDENCIES_OK);
+    TB_TEST_EXPECT_STRING(found, ==, "/users/someone/.badger");
+    TB_TEST_EXPECT_UINT(tb_dependencies_home(small, sizeof(small)), ==, TB_DEPENDENCIES_TOO_LARGE);
+
+    /* With no home at all there is nowhere to put it, and that is said. */
+    (void)tb_environment_unset("HOME");
+    TB_TEST_EXPECT_UINT(tb_dependencies_home(found, sizeof(found)), ==, TB_DEPENDENCIES_NOT_FOUND);
+
+    restore_variable(&badger_home);
+    restore_variable(&home);
+    restore_variable(&profile);
+}
+
+TB_TEST(project_dependencies, the_cache_verifies_a_tree_against_the_lock_and_keeps_no_failed_fetch)
+{
+    static const char repository[] = "github.com/test/tool";
+    tb_dependency_memory *const memory = tb_dependencies_memory_create();
+    char root[TEST_PATH_CAPACITY] = {0};
+    char cache[TEST_PATH_CAPACITY] = {0};
+    char tree[TEST_PATH_CAPACITY] = {0};
+    char whole[TB_DEPENDENCIES_CHECKSUM_CAPACITY] = {0};
+    char part[TB_DEPENDENCIES_CHECKSUM_CAPACITY] = {0};
+    char message[TB_DEPENDENCIES_MESSAGE_CAPACITY] = {0};
+
+    make_temporary(root, sizeof(root));
+    (void)tb_fmt_buffer(cache, sizeof(cache), "%s/cache", root);
+    tb_dependencies_memory_add_file(memory, repository, "c1", "project.json", "{}\n", false);
+    tb_dependencies_memory_add_file(memory, repository, "c1", "lib/tool.rb", "class Tool\nend\n",
+                                    false);
+    tb_dependencies_memory_add_file(memory, repository, "c1", "sound/project.json", "{}\n", false);
+    tb_dependencies_memory_add_file(memory, repository, "c1", "sound/run", "#!/bin/sh\n", true);
+
+    TB_TEST_REQUIRE_UINT(tb_dependencies_cache_fill(cache, tb_dependencies_memory_source(memory),
+                                                    repository, "c1", tree, sizeof(tree), message,
+                                                    sizeof(message)),
+                         ==, TB_DEPENDENCIES_OK);
+    TB_TEST_REQUIRE_UINT(tb_dependencies_cache_checksum(cache, repository, "c1", "", whole, message,
+                                                        sizeof(message)),
+                         ==, TB_DEPENDENCIES_OK);
+    TB_TEST_REQUIRE_UINT(tb_dependencies_cache_checksum(cache, repository, "c1", "sound", part,
+                                                        message, sizeof(message)),
+                         ==, TB_DEPENDENCIES_OK);
+    TB_TEST_EXPECT_STRING(whole, !=, part);
+
+    /* The checksum the lock holds is accepted, for the repository and for a
+     * package in one of its directories. */
+    TB_TEST_EXPECT_UINT(
+        tb_dependencies_cache_verify(cache, repository, "c1", "", whole, message, sizeof(message)),
+        ==, TB_DEPENDENCIES_OK);
+    TB_TEST_EXPECT_UINT(tb_dependencies_cache_verify(cache, repository, "c1", "sound", part,
+                                                     message, sizeof(message)),
+                        ==, TB_DEPENDENCIES_OK);
+
+    /* Any other is refused, naming the package and both checksums. */
+    TB_TEST_EXPECT_UINT(tb_dependencies_cache_verify(cache, repository, "c1", "sound", whole,
+                                                     message, sizeof(message)),
+                        ==, TB_DEPENDENCIES_CHECKSUM_MISMATCH);
+    TB_TEST_EXPECT(tb_str_find(message, 0, TB_STR_END, "github.com/test/tool/sound") !=
+                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(message, 0, TB_STR_END, whole) != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(message, 0, TB_STR_END, part) != TB_STR_NOT_FOUND);
+
+    /* A commit that was never fetched is not in the cache, and is said so. */
+    TB_TEST_EXPECT_UINT(
+        tb_dependencies_cache_verify(cache, repository, "c7", "", whole, message, sizeof(message)),
+        !=, TB_DEPENDENCIES_OK);
+    TB_TEST_EXPECT(tb_str_find(message, 0, TB_STR_END, "not in the cache") != TB_STR_NOT_FOUND);
+
+    /* A fetch the source cannot give leaves nothing behind that a later
+     * reader would take for a tree. */
+    TB_TEST_EXPECT_UINT(tb_dependencies_cache_fill(cache, tb_dependencies_memory_source(memory),
+                                                   repository, "c8", tree, sizeof(tree), message,
+                                                   sizeof(message)),
+                        !=, TB_DEPENDENCIES_OK);
+    TB_TEST_EXPECT_UINT(tb_dependencies_cache_find(cache, repository, "c8", tree, sizeof(tree)), !=,
+                        TB_DEPENDENCIES_OK);
+    TB_TEST_EXPECT_UINT(tb_dependencies_cache_find(cache, repository, "c1", tree, sizeof(tree)), ==,
+                        TB_DEPENDENCIES_OK);
+
+    tb_dependencies_memory_destroy(memory);
+    remove_tree(root);
 }
