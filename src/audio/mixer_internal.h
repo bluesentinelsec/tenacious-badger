@@ -3,11 +3,14 @@
 #include "badger/mixer.h"
 #include "badger/platform.h"
 
+#include "../core/blocks.h"
+
 /* One slot stays empty to distinguish an empty queue from a full one. */
 #define TB_MIXER_COMMAND_SLOTS 257u
 
 struct tb_mixer_clip
 {
+    tb_blocks blocks; /* Its mixer's, copied: a clip may outlive its mixer. */
     tb_audio_format format;
     size_t frames;
     float *samples;
@@ -21,6 +24,7 @@ struct tb_mixer_clip
  * what the ring holds, and each modulo the capacity is where it holds it. */
 struct tb_mixer_stream
 {
+    tb_blocks blocks;       /* Its mixer's, copied: a stream may outlive its mixer. */
     tb_audio_format format; /* The mixer's channels, at the stream's own rate. */
     double step;            /* Stream frames for each output frame at pitch 1. */
     size_t capacity;        /* Frames the ring holds. */
@@ -96,6 +100,7 @@ typedef struct tb_mixer_command
 
 struct tb_mixer
 {
+    tb_blocks blocks; /* Where it, its clips and its streams come from. */
     tb_audio_format format;
     tb_mixer_slot *slots;
     size_t limit;

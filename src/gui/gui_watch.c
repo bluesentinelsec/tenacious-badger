@@ -47,7 +47,7 @@ static size_t tb_gui_watch_index(const tb_gui *gui, tb_widget widget)
 
 static void tb_gui_watch_remove(tb_gui *gui, size_t index)
 {
-    tb_str_free(NULL, gui->watches[index].path);
+    tb_blocks_free(&gui->blocks, gui->watches[index].path);
     memmove(&gui->watches[index], &gui->watches[index + 1],
             (gui->watch_count - index - 1) * sizeof(*gui->watches));
     gui->watch_count--;
@@ -55,12 +55,13 @@ static void tb_gui_watch_remove(tb_gui *gui, size_t index)
 
 /* The hash of a file's bytes now; false when it cannot be read, as while
  * an editor replaces it. */
-static bool tb_gui_watch_hash(const tb_gui_watch_entry *entry, char **bytes, size_t *length,
-                              uint64_t *hash)
+static bool tb_gui_watch_hash(tb_gui *gui, const tb_gui_watch_entry *entry, char **bytes,
+                              size_t *length, uint64_t *hash)
 {
     tb_gui_file_error ignored = {0};
 
-    if (tb_gui_read_file(entry->vfs, entry->path, bytes, length, &ignored) != TB_GUI_FILE_OK)
+    if (tb_gui_read_file(&gui->blocks, entry->vfs, entry->path, bytes, length, &ignored) !=
+        TB_GUI_FILE_OK)
     {
         return false;
     }
@@ -88,19 +89,20 @@ bool tb_gui_watch(tb_widget widget, struct tb_vfs *vfs, const char *path,
     entry = (tb_gui_watch_entry){
         .widget = widget,
         .vfs = vfs,
-        .path = tb_str_dup(NULL, path),
+        .path = tb_blocks_copy_string(&gui->blocks, path),
         .interval = chosen->interval > 0.0 ? chosen->interval : TB_GUI_WATCH_INTERVAL,
         .callback = chosen->callback,
         .user = chosen->user,
     };
     entry.next = gui->time + entry.interval;
-    entry.read = tb_gui_watch_hash(&entry, &bytes, &length, &entry.hash);
-    tb_free(bytes);
+    entry.read = tb_gui_watch_hash(gui, &entry, &bytes, &length, &entry.hash);
+    tb_blocks_free(&gui->blocks, bytes);
     if (gui->watch_count == gui->watch_capacity)
     {
         gui->watch_capacity =
             gui->watch_capacity == 0 ? TB_GUI_FIRST_WATCHES : gui->watch_capacity * 2;
-        gui->watches = tb_realloc_array(gui->watches, gui->watch_capacity, sizeof(*gui->watches));
+        gui->watches = tb_blocks_realloc_array(&gui->blocks, gui->watches, gui->watch_capacity,
+                                               sizeof(*gui->watches));
     }
     gui->watches[gui->watch_count] = entry;
     gui->watch_count++;
@@ -203,20 +205,21 @@ bool tb_gui_watch_theme(tb_gui *gui, tb_theme *theme, struct tb_vfs *vfs, const 
     entry = (tb_gui_watch_entry){
         .theme = theme,
         .vfs = vfs,
-        .path = tb_str_dup(NULL, path),
+        .path = tb_blocks_copy_string(&gui->blocks, path),
         .interval = chosen->interval > 0.0 ? chosen->interval : TB_GUI_WATCH_INTERVAL,
         .theme_callback = chosen->callback,
         .user = chosen->user,
     };
     entry.next = gui->time + entry.interval;
     /* The file as it is now is the one loaded: only a change loads it again. */
-    entry.read = tb_gui_watch_hash(&entry, &bytes, &length, &entry.hash);
-    tb_free(bytes);
+    entry.read = tb_gui_watch_hash(gui, &entry, &bytes, &length, &entry.hash);
+    tb_blocks_free(&gui->blocks, bytes);
     if (gui->watch_count == gui->watch_capacity)
     {
         gui->watch_capacity =
             gui->watch_capacity == 0 ? TB_GUI_FIRST_WATCHES : gui->watch_capacity * 2;
-        gui->watches = tb_realloc_array(gui->watches, gui->watch_capacity, sizeof(*gui->watches));
+        gui->watches = tb_blocks_realloc_array(&gui->blocks, gui->watches, gui->watch_capacity,
+                                               sizeof(*gui->watches));
     }
     gui->watches[gui->watch_count] = entry;
     gui->watch_count++;
@@ -257,7 +260,7 @@ void tb_gui_watches_poll(tb_gui *gui)
             continue;
         }
         entry->next = gui->time + entry->interval;
-        if (!tb_gui_watch_hash(entry, &bytes, &length, &hash))
+        if (!tb_gui_watch_hash(gui, entry, &bytes, &length, &hash))
         {
             continue;
         }
@@ -274,7 +277,7 @@ void tb_gui_watches_poll(tb_gui *gui)
                 tb_gui_watch_reload(gui, index - 1, bytes, length);
             }
         }
-        tb_free(bytes);
+        tb_blocks_free(&gui->blocks, bytes);
     }
 }
 
@@ -282,9 +285,9 @@ void tb_gui_watches_free(tb_gui *gui)
 {
     for (size_t index = 0; index < gui->watch_count; index++)
     {
-        tb_str_free(NULL, gui->watches[index].path);
+        tb_blocks_free(&gui->blocks, gui->watches[index].path);
     }
-    tb_free(gui->watches);
+    tb_blocks_free(&gui->blocks, gui->watches);
     gui->watches = NULL;
     gui->watch_count = 0;
     gui->watch_capacity = 0;

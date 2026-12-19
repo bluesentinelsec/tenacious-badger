@@ -178,29 +178,30 @@ const char *tb_input_check_rules(const tb_input *input, tb_input_action self,
     return NULL;
 }
 
-void tb_input_rules_copy(tb_input_rules *rules, const tb_input_modifier *modifiers,
-                         size_t modifier_count, const tb_input_trigger *triggers,
-                         size_t trigger_count)
+void tb_input_rules_copy(const tb_blocks *blocks, tb_input_rules *rules,
+                         const tb_input_modifier *modifiers, size_t modifier_count,
+                         const tb_input_trigger *triggers, size_t trigger_count)
 {
     *rules = (tb_input_rules){0};
     if (modifier_count > 0)
     {
-        rules->modifiers = tb_realloc_array(NULL, modifier_count, sizeof(*modifiers));
+        rules->modifiers =
+            tb_blocks_realloc_array(blocks, NULL, modifier_count, sizeof(*modifiers));
         memcpy(rules->modifiers, modifiers, modifier_count * sizeof(*modifiers));
         rules->modifier_count = modifier_count;
     }
     if (trigger_count > 0)
     {
-        rules->triggers = tb_realloc_array(NULL, trigger_count, sizeof(*triggers));
+        rules->triggers = tb_blocks_realloc_array(blocks, NULL, trigger_count, sizeof(*triggers));
         memcpy(rules->triggers, triggers, trigger_count * sizeof(*triggers));
         rules->trigger_count = trigger_count;
     }
 }
 
-void tb_input_rules_free(tb_input_rules *rules)
+void tb_input_rules_free(const tb_blocks *blocks, tb_input_rules *rules)
 {
-    tb_free(rules->modifiers);
-    tb_free(rules->triggers);
+    tb_blocks_free(blocks, rules->modifiers);
+    tb_blocks_free(blocks, rules->triggers);
     *rules = (tb_input_rules){0};
 }
 

@@ -138,7 +138,7 @@ string):
 tb_audio_system *system = NULL;
 tb_audio_device *device = NULL;
 const tb_audio_format format = {.sample_rate = 48000, .channels = 2};
-tb_mixer *mixer = tb_mixer_create(&format, 64);                          /*  1 */
+tb_mixer *mixer = tb_mixer_create(&format, 64, NULL);                          /*  1 */
 const tb_audio_device_desc desc = {.format = format, .render = tb_mixer_render,
                                    .context = mixer};
 tb_audio_system_open(&system, NULL);                                     /*  2 */
@@ -310,6 +310,41 @@ reports whether it could release the clip. Once the device is stopped,
 destroying the mixer also releases its queued references. Close the
 device before freeing its mixer context. A stream is released the same way,
 by `tb_mixer_stream_destroy`, once no voice has it.
+
+## Memory
+
+A mixer and a facade each take an allocator when they are made
+([memory](memory.md#choosing-the-allocator-of-one-object)); NULL is the
+engine's heap, and costs what it did before either could take one.
+
+| Made with | What comes from the allocator |
+| --- | --- |
+| `tb_mixer_create(&format, voices, &allocator)` | The mixer, its voices' slots, and every clip and stream made for it, with what a sound's conversion takes while a clip is prepared |
+| `tb_audio_options::allocator` | The facade and its mixer, the sounds it keeps and their paths, its tracks of music, what a file is decoded into on its way to a clip, the state of the files it opens from the disk or the VFS, and the state of its decoders |
+
+- **What a mixer makes takes its mixer's allocator**: a clip and a stream
+  keep it, and go back to it when they are destroyed, which may be after
+  their mixer is.
+- **A decoder is handed the facade's allocator** when it begins
+  (`tb_audio_decoder_begin_function`), for its state. The WAV decoder uses
+  it; a decoder of a caller's that allocates otherwise keeps its memory out
+  of the allocator.
+- **The device's thread never calls it**: `tb_mixer_render` allocates
+  nothing. A mixer's allocator is called on the threads that make, prepare
+  and destroy. A facade's is called on the thread that calls the facade,
+  and, when its options give a scheduler (`jobs`), on the workers that
+  decode music at the same time: **with a scheduler, a facade's allocator
+  must be thread-safe.**
+- **A block of their own is asked for at an alignment of 16 bytes**, 16
+  bytes larger than what it holds, for the block's size. What another
+  module allocates for them (a sound, a stream, a WAV reader) is asked for
+  as that module asks.
+
+Not from it: the audio system and the device, whose memory is the heap's
+and the operating system's; what `open_file` allocates for the stream it
+opens; and what a decoder of a caller's allocates for itself.
+`audio_allocator` tests a mixer and a facade offline on an allocator that
+counts: every block comes back, and the heap gives nothing.
 
 ## Checking physical playback on macOS
 

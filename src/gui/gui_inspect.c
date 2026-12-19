@@ -602,6 +602,7 @@ typedef struct tb_gui_inspector_row
 
 typedef struct tb_gui_inspector
 {
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
     tb_inspector_source source;
     tb_gui_inspector_row *rows;
     size_t row_count;
@@ -920,7 +921,7 @@ static void tb_gui_inspector_empty(tb_widget widget, tb_gui_inspector *inspector
         tb_widget_destroy(child);
         child = next;
     }
-    tb_free(inspector->rows);
+    tb_blocks_free(inspector->blocks, inspector->rows);
     inspector->rows = NULL;
     inspector->row_count = 0;
     inspector->last_edited = SIZE_MAX;
@@ -950,7 +951,9 @@ static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector
     int32_t top_row = 0;
     int32_t row_in = 0;
 
-    inspector->rows = source.count > 0 ? tb_calloc(source.count, sizeof(*inspector->rows)) : NULL;
+    inspector->rows = source.count > 0 ? tb_blocks_calloc(inspector->blocks, source.count,
+                                                          sizeof(*inspector->rows))
+                                       : NULL;
     inspector->row_count = source.count;
     tb_gui_inspector_columns(widget, label_width);
     for (size_t index = 0; index < source.count; index++)
@@ -1008,7 +1011,7 @@ static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector
 
 static void tb_gui_inspector_forget_widget(tb_gui_inspector *inspector)
 {
-    tb_free(inspector->own_fields);
+    tb_blocks_free(inspector->blocks, inspector->own_fields);
     inspector->own_fields = NULL;
     inspector->inspected = TB_WIDGET_NONE;
 }
@@ -1100,7 +1103,7 @@ static void tb_gui_inspector_init(tb_widget widget, void *data)
 {
     tb_gui_inspector *const inspector = data;
 
-    (void)widget;
+    inspector->blocks = &widget.gui->blocks;
     inspector->last_edited = SIZE_MAX;
 }
 
@@ -1109,8 +1112,8 @@ static void tb_gui_inspector_destroy(tb_widget widget, void *data)
     tb_gui_inspector *const inspector = data;
 
     (void)widget;
-    tb_free(inspector->rows);
-    tb_free(inspector->own_fields);
+    tb_blocks_free(inspector->blocks, inspector->rows);
+    tb_blocks_free(inspector->blocks, inspector->own_fields);
 }
 
 static const tb_gui_property tb_gui_inspector_properties[] = {
@@ -1283,7 +1286,8 @@ bool tb_inspector_show_widget(tb_widget widget, tb_widget shown)
         return false;
     }
     (void)tb_gui_common_properties(&common);
-    tb_data_member *const fields = tb_calloc(count > 0 ? count : 1, sizeof(*fields));
+    tb_data_member *const fields =
+        tb_blocks_calloc(inspector->blocks, count > 0 ? count : 1, sizeof(*fields));
     for (size_t index = 0; index < count; index++)
     {
         const tb_gui_property *const property = tb_widget_property_at(shown, index);

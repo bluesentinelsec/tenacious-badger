@@ -121,6 +121,7 @@ TB_API void tb_frame_memory_begin(tb_frame_memory *memory);
  * @brief The number of the current frame: 0 at creation, and one more for
  * every tb_frame_memory_begin().
  * @param memory Required non-null.
+ * @return The frame's number, from 0.
  * @par Threading Stage-owned: read it on the thread that calls
  * tb_frame_memory_begin(), or after synchronizing with it.
  */

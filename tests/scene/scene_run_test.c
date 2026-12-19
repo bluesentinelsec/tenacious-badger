@@ -9,6 +9,8 @@
 #include "badger/scene.h"
 #include "badger/str.h"
 #include "badger/vfs.h"
+
+#include "counting_allocator.h"
 #include "tb_test.h"
 
 #include <string.h>
@@ -297,13 +299,18 @@ typedef struct run_fixture
     tb_vfs *vfs;
     tb_data_registry *registry;
     run_record record;
+    /* The registry's allocator, and so its scenes': closing the fixture
+     * checks that every block came back, each with the size it was given.
+     * The fixture does not move while its registry lives. */
+    tb_counting_allocator memory;
 } run_fixture;
 
 static void run_open_fixture(run_fixture *test)
 {
     *test = (run_fixture){.files = {run_scenes, sizeof(run_scenes) / sizeof(run_scenes[0])},
-                          .vfs = tb_vfs_create(NULL),
-                          .registry = tb_data_registry_create()};
+                          .vfs = tb_vfs_create(NULL)};
+    const tb_allocator allocator = tb_counting_allocator_start(&test->memory);
+    test->registry = tb_data_registry_create(&allocator);
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(test->registry), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
         tb_vfs_mount(test->vfs, "", 0,
@@ -315,6 +322,8 @@ static void run_close_fixture(run_fixture *test)
 {
     tb_data_registry_destroy(test->registry);
     tb_vfs_destroy(test->vfs);
+    TB_TEST_EXPECT_STRING(tb_counting_allocator_violation(&test->memory), ==, "none");
+    TB_TEST_EXPECT_UINT(tb_counting_allocator_live(&test->memory), ==, 0);
 }
 
 static tb_scene *run_load(run_fixture *test, const char *path)

@@ -53,7 +53,7 @@ static bool audio_scene_create(tb_host_kit *box, void **state)
     tb_window_state window = {0};
     tb_window_state_of(box->window, &window);
     scene->focused = window.focused;
-    scene->mixer = tb_mixer_create(&format, 1);
+    scene->mixer = tb_mixer_create(&format, 1, NULL);
     if (!prepare_tone(scene))
     {
         return false;

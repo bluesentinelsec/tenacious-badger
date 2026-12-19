@@ -433,7 +433,7 @@ TB_TEST(project_new, a_tool_is_written_and_loads_as_a_project)
     /* Nothing else is left beside it: the temporary directory is gone. */
     TB_TEST_EXPECT_UINT(entries(workspace), ==, 1);
 
-    tb_data_registry *const data = tb_data_registry_create();
+    tb_data_registry *const data = tb_data_registry_create(NULL);
     tb_project *project = NULL;
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(data), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_project_load(data, project_directory, NULL, &project, NULL), ==,

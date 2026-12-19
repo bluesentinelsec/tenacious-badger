@@ -2670,6 +2670,53 @@ its variables, and the fonts it opened from the catalog;
 before `tb_gui_destroy` closes them. A kind's table, and its properties'
 names, outlive every widget of it.
 
+## Memory
+
+A GUI takes an allocator when it is made, `tb_gui_options::allocator`, as
+every module that owns memory does ([memory](memory.md#choosing-the-allocator-of-one-object)).
+With none it is the engine's heap, and costs what it did before it could
+take one.
+
+```c
+const tb_allocator in_menus = tb_arena_allocator(menus_arena);
+tb_gui *const gui = tb_gui_create(&(tb_gui_options){.allocator = &in_menus});
+```
+
+- **Everything the GUI allocates for itself comes from it**, and goes back
+  to it by `tb_gui_destroy`: the GUI, its widgets and each kind's data,
+  their text, grids, bindings and styles, its variables, timers and
+  animations, its default theme, the fonts it opens from its catalog, its
+  draw commands, the text of its own clipboard, and what a layout, a
+  workspace or a file dialog allocates while it works.
+- **What a GUI makes takes its GUI's allocator**: a widget, a variable, a
+  timer, an animation. None is given one of its own.
+- **It is called on the thread that uses the GUI**, in any call that makes,
+  changes or destroys something, and in `tb_gui_update`. An allocator of a
+  GUI need not be thread-safe.
+- **A block of the GUI's own is asked for at an alignment of 16 bytes**, 16
+  bytes larger than what it holds: the GUI keeps a block's size before it,
+  because an allocator is told the size of every block it releases. What
+  another module allocates for the GUI (a font it opens, a stream it reads
+  or writes) is asked for as that module asks. A GUI on the heap
+  keeps no such size.
+
+What is not from it, and why:
+
+| Memory | Where it is from |
+| --- | --- |
+| The arena of a frame's text, kept from frame to frame | The heap: an arena's chunks are |
+| The arena a layout, a theme or a workspace file is parsed in | The heap, released when the file is read |
+| A theme the application made (`tb_theme_create`), a table model (`tb_table_model_create`) | The heap: they are the application's, and outlive a GUI |
+| The path `tb_dock_workspace_path` gives | The allocator that call is given |
+| Text a clipboard's read function returns | The heap, by that function's contract; the GUI copies it and releases it |
+| What the renderer keeps for the images and text drawn | The renderer's |
+
+`gui_allocator` tests a GUI of every registered kind, filled, worked by the
+mouse and the keys and run for a while, on an allocator that counts: every
+block comes back with the size it was given, and the heap gives one block,
+the frame's arena. Every other test of the GUI runs on such an allocator
+too, which its fixture checks when a case ends.
+
 ## Threading
 
 A GUI and its widgets are externally synchronized: one thread uses them at

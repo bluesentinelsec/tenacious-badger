@@ -102,6 +102,7 @@ typedef struct tb_allocator
  * This is what NULL selects. Blocks of any alignment are supported; those
  * beyond what tb_malloc() guarantees are moved when they are resized.
  *
+ * @return The heap allocator, by value; its context is NULL.
  * @par Threading Thread-safe.
  */
 TB_API tb_allocator tb_allocator_heap(void);
@@ -114,6 +115,7 @@ TB_API tb_allocator tb_allocator_heap(void);
  *
  * @param allocator Allocator to copy, or NULL for tb_allocator_heap(). Its
  * function must not be NULL.
+ * @return `*allocator`, by value, or tb_allocator_heap() for NULL.
  */
 TB_API tb_allocator tb_allocator_resolve(const tb_allocator *allocator);
 
@@ -154,8 +156,9 @@ TB_API void *tb_allocator_calloc(const tb_allocator *allocator, size_t count, si
  * @param old_size Size the block was last given; ignored when `memory` is NULL.
  * @param new_size New size in bytes; 0 is served as 1 and never releases.
  * @param alignment The alignment the block was allocated with.
- * @return The resized block, whose contents are preserved up to the smaller
- * size; never NULL. The pointer passed in is no longer valid.
+ * @return The resized block, whose contents are preserved up to the smaller size; never NULL. The
+ * pointer passed in is no longer valid. The caller owns the block and releases it with
+ * tb_allocator_free(), passing the same allocator, `new_size` and alignment.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_allocator_realloc(const tb_allocator *allocator, void *memory, size_t old_size,

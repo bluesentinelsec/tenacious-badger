@@ -100,7 +100,7 @@ static const tb_vfs_source_functions scene_source = {
 void kit_host_open(kit_host *host)
 {
     *host = (kit_host){.profiles = tb_app_profiles_create(),
-                       .data = tb_data_registry_create(),
+                       .data = tb_data_registry_create(NULL),
                        .scenes = tb_scene_stack_create(),
                        .commands = tb_command_registry_create(),
                        /* A GUI with no window, and no font: nothing here draws text. */
@@ -668,7 +668,7 @@ static void memo_from_1(tb_data_check *check, tb_data_node *root, void *context)
 TB_TEST(module_removal, a_format_is_removed_with_its_migrations)
 {
     static const char memo_1[] = "{\"format\":\"memo\",\"version\":1,\"text\":\"hi\"}";
-    tb_data_registry *const data = tb_data_registry_create();
+    tb_data_registry *const data = tb_data_registry_create(NULL);
     tb_data_type *type = NULL;
     tb_data_document *loaded = NULL;
 

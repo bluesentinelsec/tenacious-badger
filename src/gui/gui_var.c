@@ -48,6 +48,9 @@ typedef struct tb_gui_var_slot
 {
     uint32_t generation;
     bool alive;
+    /* Borrowed: the memory of its GUI, where its text and its traces come
+     * from; NULL while the slot holds no variable, and so no memory. */
+    const tb_blocks *blocks;
     tb_gui_type type;
     bool boolean;
     int32_t integer;
@@ -84,7 +87,7 @@ static tb_gui_values *tb_gui_values_of(tb_gui *gui)
 {
     if (gui->values == NULL)
     {
-        gui->values = TB_NEW(tb_gui_values);
+        gui->values = TB_BLOCKS_NEW(&gui->blocks, tb_gui_values);
     }
     return gui->values;
 }
@@ -109,11 +112,16 @@ static tb_gui_var_slot *tb_gui_var_slot_of(tb_var var)
 static void tb_gui_var_release(tb_gui_var_slot *slot)
 {
     const uint32_t generation = slot->generation;
+    const tb_blocks *const blocks = slot->blocks;
 
-    tb_gui_string_free(&slot->text);
-    tb_gui_string_free(&slot->formatted);
-    tb_gui_string_free(&slot->name);
-    tb_free(slot->traces);
+    if (blocks == NULL)
+    {
+        return;
+    }
+    tb_gui_string_free(blocks, &slot->text);
+    tb_gui_string_free(blocks, &slot->formatted);
+    tb_gui_string_free(blocks, &slot->name);
+    tb_blocks_free(blocks, slot->traces);
     *slot = (tb_gui_var_slot){.generation = generation == UINT32_MAX ? 1u : generation + 1u};
 }
 
@@ -129,9 +137,9 @@ void tb_gui_vars_free(tb_gui *gui)
     {
         tb_gui_var_release(&values->slots[index]);
     }
-    tb_free(values->slots);
-    tb_free(values->free_slots);
-    tb_free(values);
+    tb_blocks_free(&gui->blocks, values->slots);
+    tb_blocks_free(&gui->blocks, values->free_slots);
+    tb_blocks_free(&gui->blocks, values);
     gui->values = NULL;
 }
 
@@ -361,9 +369,9 @@ static int32_t tb_gui_clamp_int(int64_t value)
 }
 
 /* A setting's value in a variable's type, its text in `buffer` (owned by
- * the caller, freed with tb_free()). */
-static tb_gui_var_value tb_gui_setting_value(const tb_setting *setting, tb_gui_type type,
-                                             char **buffer)
+ * the caller, freed with tb_blocks_free() and the same `blocks`). */
+static tb_gui_var_value tb_gui_setting_value(const tb_blocks *blocks, const tb_setting *setting,
+                                             tb_gui_type type, char **buffer)
 {
     const tb_setting_type kind = tb_setting_type_of(setting);
     tb_gui_var_value value = {.type = type};
@@ -375,7 +383,7 @@ static tb_gui_var_value tb_gui_setting_value(const tb_setting *setting, tb_gui_t
         {
             capacity = tb_setting_text_limit(setting) + 1;
         }
-        *buffer = tb_malloc(capacity);
+        *buffer = tb_blocks_alloc(blocks, capacity);
         (*buffer)[0] = '\0';
         if (kind == TB_SETTING_TEXT)
         {
@@ -415,14 +423,15 @@ static tb_gui_var_value tb_gui_setting_value(const tb_setting *setting, tb_gui_t
 }
 
 /* Give a setting a variable's value: whether it took it. */
-static bool tb_gui_write_setting(tb_setting *setting, const tb_gui_var_value *value)
+static bool tb_gui_write_setting(const tb_blocks *blocks, tb_setting *setting,
+                                 const tb_gui_var_value *value)
 {
     const tb_setting_type kind = tb_setting_type_of(setting);
     tb_setting_result result = TB_SETTING_INVALID;
 
     if (value->type == TB_GUI_TYPE_TEXT)
     {
-        char *const text = tb_malloc(value->text.length + 1);
+        char *const text = tb_blocks_alloc(blocks, value->text.length + 1);
         if (value->text.length > 0)
         {
             memcpy(text, value->text.bytes, value->text.length);
@@ -444,7 +453,7 @@ static bool tb_gui_write_setting(tb_setting *setting, const tb_gui_var_value *va
             result = tb_setting_parse(setting, TB_SETTING_LAYER_RUNTIME, value->text.bytes,
                                       value->text.length);
         }
-        tb_free(text);
+        tb_blocks_free(blocks, text);
         return result == TB_SETTING_OK;
     }
     switch (kind)
@@ -488,7 +497,7 @@ static void tb_gui_store(tb_gui_var_slot *slot, const tb_gui_var_value *value)
     slot->number = value->number;
     if (slot->type == TB_GUI_TYPE_TEXT)
     {
-        tb_gui_string_set(&slot->text, value->text);
+        tb_gui_string_set(slot->blocks, &slot->text, value->text);
     }
     slot->formatted_ok = false;
     slot->version++;
@@ -498,10 +507,11 @@ static void tb_gui_store(tb_gui_var_slot *slot, const tb_gui_var_value *value)
 static void tb_gui_take_setting(tb_gui_var_slot *slot)
 {
     char *buffer = NULL;
-    const tb_gui_var_value value = tb_gui_setting_value(slot->setting, slot->type, &buffer);
+    const tb_gui_var_value value =
+        tb_gui_setting_value(slot->blocks, slot->setting, slot->type, &buffer);
 
     tb_gui_store(slot, &value);
-    tb_free(buffer);
+    tb_blocks_free(slot->blocks, buffer);
     slot->setting_version = tb_setting_version(slot->setting);
     slot->accepted = true;
     slot->held = false;
@@ -511,18 +521,20 @@ static void tb_gui_take_setting(tb_gui_var_slot *slot)
 static bool tb_gui_matches_setting(const tb_gui_var_slot *slot)
 {
     char *buffer = NULL;
-    const tb_gui_var_value setting = tb_gui_setting_value(slot->setting, slot->type, &buffer);
+    const tb_gui_var_value setting =
+        tb_gui_setting_value(slot->blocks, slot->setting, slot->type, &buffer);
     const tb_gui_var_value held = tb_gui_slot_value(slot);
     const bool equal = tb_gui_values_equal(&held, &setting);
 
-    tb_free(buffer);
+    tb_blocks_free(slot->blocks, buffer);
     return equal;
 }
 
 /* Whether a setting would take a value, without giving it: the checks it
  * makes of a value set at its runtime layer, its range, its choices, and its
  * length. */
-static bool tb_gui_setting_accepts(const tb_setting *setting, const tb_gui_var_value *value)
+static bool tb_gui_setting_accepts(const tb_blocks *blocks, const tb_setting *setting,
+                                   const tb_gui_var_value *value)
 {
     const bool text = value->type == TB_GUI_TYPE_TEXT;
     int32_t integer = value->integer;
@@ -560,14 +572,14 @@ static bool tb_gui_setting_accepts(const tb_setting *setting, const tb_gui_var_v
         {
             return integer >= 0 && (size_t)integer < tb_setting_choice_count(setting);
         }
-        char *const name = tb_malloc(value->text.length + 1);
+        char *const name = tb_blocks_alloc(blocks, value->text.length + 1);
         if (value->text.length > 0)
         {
             memcpy(name, value->text.bytes, value->text.length);
         }
         name[value->text.length] = '\0';
         const bool found = tb_setting_find_choice(setting, name) < tb_setting_choice_count(setting);
-        tb_free(name);
+        tb_blocks_free(blocks, name);
         return found;
     }
     case TB_SETTING_TEXT:
@@ -581,7 +593,7 @@ static bool tb_gui_setting_accepts(const tb_setting *setting, const tb_gui_var_v
  * kept as typed. */
 static bool tb_gui_hold(tb_gui_var_slot *slot, const tb_gui_var_value *value)
 {
-    const bool acceptable = tb_gui_setting_accepts(slot->setting, value);
+    const bool acceptable = tb_gui_setting_accepts(slot->blocks, slot->setting, value);
 
     if (!acceptable && slot->type != TB_GUI_TYPE_TEXT)
     {
@@ -633,9 +645,9 @@ static tb_text tb_gui_unquote(char *written, size_t length)
 /* A setting's value without the game's own choices: its default file's,
  * or else its definition's; a choice in a variable's type, any other as
  * the text a file writes, for the caller to convert. Its text is in
- * `buffer` (the caller's, freed with tb_free()). */
-static tb_gui_var_value tb_gui_setting_default(const tb_setting *setting, tb_gui_type type,
-                                               char **buffer)
+ * `buffer` (the caller's, freed with tb_blocks_free() and the same `blocks`). */
+static tb_gui_var_value tb_gui_setting_default(const tb_blocks *blocks, const tb_setting *setting,
+                                               tb_gui_type type, char **buffer)
 {
     const tb_setting_type kind = tb_setting_type_of(setting);
     const tb_setting_layer layer = tb_setting_has_layer(setting, TB_SETTING_LAYER_DEFAULT_FILE)
@@ -647,7 +659,7 @@ static tb_gui_var_value tb_gui_setting_default(const tb_setting *setting, tb_gui
     tb_gui_var_value value = {.type = TB_GUI_TYPE_TEXT};
     size_t length = 0;
 
-    *buffer = tb_calloc(capacity, 1);
+    *buffer = tb_blocks_calloc(blocks, capacity, 1);
     length = tb_setting_format(setting, layer, *buffer, capacity);
     if (length >= capacity)
     {
@@ -688,7 +700,7 @@ static bool tb_gui_var_assign(tb_var var, const tb_gui_var_value *given)
     {
         return tb_gui_hold(slot, &value);
     }
-    const bool taken = tb_gui_write_setting(slot->setting, &value);
+    const bool taken = tb_gui_write_setting(slot->blocks, slot->setting, &value);
     if (slot->type == TB_GUI_TYPE_TEXT)
     {
         /* Text is kept as typed; the setting follows when it can. */
@@ -709,7 +721,7 @@ static bool tb_gui_var_assign(tb_var var, const tb_gui_var_value *given)
  * Making and destroying.
  * ------------------------------------------------------------------------- */
 
-static uint32_t tb_gui_take_var_slot(tb_gui_values *values)
+static uint32_t tb_gui_take_var_slot(const tb_blocks *blocks, tb_gui_values *values)
 {
     if (values->free_count > 0)
     {
@@ -719,7 +731,8 @@ static uint32_t tb_gui_take_var_slot(tb_gui_values *values)
     if (values->count == values->capacity)
     {
         values->capacity = values->capacity == 0 ? TB_GUI_FIRST_VARS : values->capacity * 2;
-        values->slots = tb_realloc_array(values->slots, values->capacity, sizeof(*values->slots));
+        values->slots = tb_blocks_realloc_array(blocks, values->slots, values->capacity,
+                                                sizeof(*values->slots));
     }
     TB_ASSERT_MSG(values->count < UINT32_MAX, "too many variables");
     values->slots[values->count] = (tb_gui_var_slot){.generation = 1};
@@ -745,9 +758,10 @@ tb_var tb_var_create(tb_gui *gui, const tb_gui_value *initial)
         return TB_VAR_NONE;
     }
     values = tb_gui_values_of(gui);
-    index = tb_gui_take_var_slot(values);
+    index = tb_gui_take_var_slot(&gui->blocks, values);
     slot = &values->slots[index];
     slot->alive = true;
+    slot->blocks = &gui->blocks;
     slot->type = initial->type;
     slot->accepted = true;
     if (initial->type == TB_GUI_TYPE_BOOL)
@@ -764,7 +778,7 @@ tb_var tb_var_create(tb_gui *gui, const tb_gui_value *initial)
     }
     else if (initial->type == TB_GUI_TYPE_TEXT)
     {
-        tb_gui_string_set(&slot->text, initial->text);
+        tb_gui_string_set(slot->blocks, &slot->text, initial->text);
     }
     /* Made, not changed: its observers have nothing to see yet. */
     slot->version = 1;
@@ -817,8 +831,9 @@ void tb_var_destroy(tb_var var)
     {
         values->free_capacity =
             values->free_capacity == 0 ? TB_GUI_FIRST_VARS : values->free_capacity * 2;
-        values->free_slots = tb_realloc_array(values->free_slots, values->free_capacity,
-                                              sizeof(*values->free_slots));
+        values->free_slots =
+            tb_blocks_realloc_array(&var.gui->blocks, values->free_slots, values->free_capacity,
+                                    sizeof(*values->free_slots));
     }
     values->free_slots[values->free_count] = var.index;
     values->free_count++;
@@ -1002,7 +1017,7 @@ tb_text tb_var_get_text(tb_var var)
         {
             read.text = tb_text_make("", 0);
         }
-        tb_gui_string_set(&slot->formatted, read.text);
+        tb_gui_string_set(slot->blocks, &slot->formatted, read.text);
         slot->formatted_ok = true;
     }
     return tb_gui_string_text(&slot->formatted);
@@ -1038,7 +1053,7 @@ void tb_var_set_name(tb_var var, const char *name)
     TB_ASSERT(name != NULL);
     if (slot != NULL)
     {
-        tb_gui_string_set(&slot->name, tb_text_from_cstr(name));
+        tb_gui_string_set(slot->blocks, &slot->name, tb_text_from_cstr(name));
     }
 }
 
@@ -1138,7 +1153,7 @@ bool tb_var_apply(tb_var var)
         return true;
     }
     const tb_gui_var_value value = tb_gui_slot_value(slot);
-    if (!tb_gui_write_setting(slot->setting, &value))
+    if (!tb_gui_write_setting(slot->blocks, slot->setting, &value))
     {
         return false;
     }
@@ -1170,7 +1185,8 @@ bool tb_var_restore_default(tb_var var)
     {
         return false;
     }
-    const tb_gui_var_value written = tb_gui_setting_default(slot->setting, slot->type, &buffer);
+    const tb_gui_var_value written =
+        tb_gui_setting_default(slot->blocks, slot->setting, slot->type, &buffer);
     if (!tb_gui_convert(&written, slot->type, scratch, sizeof(scratch), &value))
     {
         restored = false;
@@ -1183,7 +1199,7 @@ bool tb_var_restore_default(tb_var var)
     {
         restored = tb_gui_var_assign(var, &value);
     }
-    tb_free(buffer);
+    tb_blocks_free(slot->blocks, buffer);
     return restored;
 }
 
@@ -1288,7 +1304,8 @@ bool tb_var_trace(tb_var var, tb_var_callback *callback, void *user)
     {
         slot->trace_capacity =
             slot->trace_capacity == 0 ? TB_GUI_FIRST_TRACES : slot->trace_capacity * 2;
-        slot->traces = tb_realloc_array(slot->traces, slot->trace_capacity, sizeof(*slot->traces));
+        slot->traces = tb_blocks_realloc_array(slot->blocks, slot->traces, slot->trace_capacity,
+                                               sizeof(*slot->traces));
     }
     slot->traces[slot->trace_count] = (tb_gui_trace){callback, user};
     slot->trace_count++;
@@ -1424,14 +1441,14 @@ void tb_gui_vars_update(tb_gui *gui)
 tb_text tb_gui_clipboard(tb_gui *gui)
 {
     TB_ASSERT(gui != NULL);
-    return tb_ui_clipboard_state_text(&gui->clipboard);
+    return tb_ui_clipboard_state_text(&gui->clipboard, &gui->blocks);
 }
 
 void tb_gui_set_clipboard(tb_gui *gui, tb_text text)
 {
     TB_ASSERT(gui != NULL);
     TB_ASSERT(text.bytes != NULL || text.length == 0);
-    tb_ui_clipboard_state_set_text(&gui->clipboard, text);
+    tb_ui_clipboard_state_set_text(&gui->clipboard, &gui->blocks, text);
 }
 
 void tb_gui_set_clipboard_functions(tb_gui *gui, const tb_ui_clipboard_functions *functions)

@@ -157,7 +157,8 @@ typedef struct tb_screen_window
  *
  * @param terminal Required; it must outlive the screen.
  * @param options NULL for all zero.
- * @param[out] screen Required; the screen on success, NULL otherwise.
+ * @param[out] screen Required; the screen on success, the caller's to close with tb_screen_close()
+ * before its terminal; NULL otherwise.
  * @param[out] error Optional; says why on failure.
  * @return TB_TERMINAL_OK, or why the terminal could not be written.
  */
@@ -181,6 +182,7 @@ TB_API void tb_screen_size_of(const tb_screen *screen, tb_terminal_size *size);
 /**
  * @brief The colors a screen draws with, automatic resolved.
  * @param screen Required.
+ * @return The colors; never #TB_SCREEN_COLORS_AUTOMATIC.
  */
 TB_API tb_screen_colors tb_screen_colors_of(const tb_screen *screen);
 
@@ -202,6 +204,7 @@ TB_API void tb_screen_invalidate(tb_screen *screen);
 /**
  * @brief The window of the whole screen.
  * @param screen Required.
+ * @return The window, by value: the size the screen has when this is called.
  */
 TB_API tb_screen_window tb_screen_window_of(tb_screen *screen);
 
@@ -290,6 +293,7 @@ TB_API tb_screen_colors tb_screen_colors_from(const char *no_color, const char *
 
 /**
  * @brief tb_screen_colors_from() of the process's environment.
+ * @return The colors; never #TB_SCREEN_COLORS_AUTOMATIC.
  * @par Threading Thread-safe, while nothing changes the environment.
  */
 TB_API tb_screen_colors tb_screen_colors_from_environment(void);

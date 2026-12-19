@@ -7,6 +7,8 @@
 #include "badger/scene.h"
 #include "badger/str.h"
 #include "badger/vfs.h"
+
+#include "counting_allocator.h"
 #include "tb_test.h"
 
 #include <string.h>
@@ -87,14 +89,19 @@ typedef struct fixture
     tb_vfs *vfs;
     tb_data_registry *registry;
     tb_data_diagnostics *diagnostics;
+    /* The registry's allocator, and so its scenes': closing the fixture
+     * checks that every block came back, each with the size it was given.
+     * The fixture does not move while its registry lives. */
+    tb_counting_allocator memory;
 } fixture;
 
 static void fixture_open(fixture *test, const memory_file *files, size_t count)
 {
     *test = (fixture){.files = {files, count},
                       .vfs = tb_vfs_create(NULL),
-                      .registry = tb_data_registry_create(),
                       .diagnostics = tb_data_diagnostics_create()};
+    const tb_allocator allocator = tb_counting_allocator_start(&test->memory);
+    test->registry = tb_data_registry_create(&allocator);
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(test->registry), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
         tb_vfs_mount(test->vfs, "", 0,
@@ -107,6 +114,8 @@ static void fixture_close(fixture *test)
     tb_data_diagnostics_destroy(test->diagnostics);
     tb_data_registry_destroy(test->registry);
     tb_vfs_destroy(test->vfs);
+    TB_TEST_EXPECT_STRING(tb_counting_allocator_violation(&test->memory), ==, "none");
+    TB_TEST_EXPECT_UINT(tb_counting_allocator_live(&test->memory), ==, 0);
 }
 
 static void print_diagnostics(const tb_data_diagnostics *diagnostics)
@@ -417,7 +426,7 @@ TB_TEST(scene_graph, a_flow_moves_on_events_and_timeouts)
         "{\"on\":\"play\",\"to\":\"game\",\"fade\":{\"duration\":1,\"easing\":\"cubic\","
         "\"color\":[1,1,1,1]}}]},"
         "\"game\":{\"scene\":\"/Game/game.scene.json\"}}}}";
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_document *project = NULL;
     tb_flow *flow = NULL;
     tb_flow_change change = {0};

@@ -82,7 +82,7 @@ static bool orrery_create(tb_host_context *context, void **state)
     tb_scene_result loaded = TB_SCENE_OK;
 
     *state = orrery;
-    orrery->registry = tb_data_registry_create();
+    orrery->registry = tb_data_registry_create(NULL);
     if (!orrery_register(orrery->registry))
     {
         tb_data_diagnostics_destroy(diagnostics);

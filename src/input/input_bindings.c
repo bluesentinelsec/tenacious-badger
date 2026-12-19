@@ -291,7 +291,8 @@ static tb_input_file_result tb_input_bindings_read(tb_input_bindings_reader *rea
     {
         return tb_input_bindings_fail(reader, list, "bindings", "an array", NULL);
     }
-    reader->rebinds = tb_calloc(tb_json_count(list) + 1, sizeof(*reader->rebinds));
+    reader->rebinds = tb_blocks_calloc(tb_input_blocks(reader->input), tb_json_count(list) + 1,
+                                       sizeof(*reader->rebinds));
     for (size_t index = 0; index < tb_json_count(list); index++)
     {
         (void)tb_fmt_buffer(reader->path, sizeof(reader->path), "$.bindings[%zu]", index);
@@ -347,7 +348,7 @@ tb_input_file_result tb_input_load_bindings(tb_input_player *player, const char 
         tb_input_rebind(player, rebind->context, rebind->mapping, rebind->key);
     }
 cleanup:
-    tb_free(reader.rebinds);
+    tb_blocks_free(tb_input_blocks(reader.input), reader.rebinds);
     tb_arena_destroy(arena);
     return result;
 }
@@ -363,12 +364,13 @@ tb_input_file_result tb_input_load_bindings_file(tb_input_player *player, tb_vfs
     TB_ASSERT(player != NULL);
     TB_ASSERT(vfs != NULL);
     TB_ASSERT(path != NULL);
-    tb_input_file_result result = tb_input_read_vfs_file(vfs, path, found, &text, &length);
+    tb_input_file_result result = tb_input_read_vfs_file(
+        tb_input_blocks(tb_input_player_input(player)), vfs, path, found, &text, &length);
     if (result == TB_INPUT_FILE_OK)
     {
         result = tb_input_load_bindings(player, text, length, path, found);
     }
-    tb_free(text);
+    tb_blocks_free(tb_input_blocks(tb_input_player_input(player)), text);
     return result;
 }
 
@@ -445,7 +447,7 @@ tb_input_file_result tb_input_save_bindings(const tb_input_player *player, tb_st
     TB_ASSERT(sink != NULL);
     const tb_input *const input = tb_input_player_input(player);
     *found = (tb_input_file_error){.reason = ""};
-    writer.json = tb_json_writer_create(sink, TB_JSON_INDENTED, NULL);
+    writer.json = tb_json_writer_create(sink, TB_JSON_INDENTED, &tb_input_blocks(input)->allocator);
     tb_input_bindings_check(&writer, tb_json_write_begin_object(writer.json));
     tb_input_bindings_write(&writer, "format", TB_INPUT_BINDINGS_FORMAT);
     tb_input_bindings_check(&writer, tb_json_write_key(writer.json, "version", 7));

@@ -117,6 +117,7 @@
 #ifndef TB_UI_H
 #define TB_UI_H
 
+#include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/canvas.h"
 #include "badger/font.h"
@@ -210,6 +211,7 @@ typedef struct tb_ui_theme
  * @brief The default theme: dark grays with a blue accent, after Unreal's
  * editor, text at the UI role's default size (tb_font_default_role()), and
  * no fonts (tb_ui_theme_set_fonts()).
+ * @return The theme, by value.
  * @par Threading Thread-safe.
  */
 TB_API tb_ui_theme tb_ui_theme_dark(void);
@@ -217,6 +219,7 @@ TB_API tb_ui_theme tb_ui_theme_dark(void);
 /**
  * @brief A light theme: light grays with a blue accent, the dark theme's
  * sizes and spacing, and no fonts.
+ * @return The theme, by value.
  * @par Threading Thread-safe.
  */
 TB_API tb_ui_theme tb_ui_theme_light(void);
@@ -349,27 +352,50 @@ typedef struct tb_ui_options
     /** Frames a widget's state is kept after it was last seen; 0 is
      * #TB_UI_DEFAULT_FORGET_FRAMES. */
     uint32_t forget_frames;
+    /** Where the interface's memory comes from; copied; NULL is the
+     * engine's heap. Everything the interface allocates for itself comes
+     * from it and goes back to it by tb_ui_destroy(): the interface, the
+     * state it keeps for each widget, its list of draw commands, and the
+     * text of its own clipboard. It is called while the interface is made,
+     * while a frame is built, when text is copied or pasted, and when the
+     * interface is destroyed, always on the thread that makes those calls.
+     * What its context points to outlives the interface. Each block is
+     * asked for at an alignment of 16 bytes, with 16 bytes before it for
+     * its size.
+     *
+     * Not from it: the arena of a frame's text and layouts, whose chunks
+     * are the heap's and are kept from frame to frame; the text a
+     * clipboard's read function returns, which is the heap's by that
+     * function's contract and is copied; and what the renderer keeps for
+     * what is drawn. */
+    const tb_allocator *allocator;
 } tb_ui_options;
 
 /**
  * @brief Make an interface.
  * @param options Optional; NULL is every default.
- * @return The interface; never NULL. Running out of memory ends the process.
+ * @return The interface, for tb_ui_destroy(); never NULL. Running out of memory ends the process.
  */
 TB_API tb_ui *tb_ui_create(const tb_ui_options *options);
 
-/** @brief Destroy an interface. NULL is ignored. */
+/** @brief Destroy an interface. NULL is ignored.
+ * @param ui The interface, or NULL to do nothing. */
 TB_API void tb_ui_destroy(tb_ui *ui);
 
 /** @brief Use another theme, from the next frame.
+ * @param ui Required.
  * @param theme Required; copied, its fonts borrowed. */
 TB_API void tb_ui_set_theme(tb_ui *ui, const tb_ui_theme *theme);
 
-/** @brief The theme in use. @return Borrowed until the theme is set again. */
+/** @brief The theme in use.
+ * @param ui Required.
+ * @return The theme, the interface's: borrowed until the theme is set again or the interface is
+ * destroyed. Never NULL. */
 TB_API const tb_ui_theme *tb_ui_get_theme(const tb_ui *ui);
 
 /**
  * @brief Begin a frame: take its input, and forget the last frame's commands.
+ * @param ui Required.
  * @param input Required; copied. Its scale more than 0, or 0 for 1.
  * @par Errors A theme without a regular font is a programming error.
  */
@@ -381,6 +407,7 @@ TB_API void tb_ui_begin_frame(tb_ui *ui, const tb_ui_input *input);
  * not seen for long.
  *
  * Each window begun is ended first.
+ * @param ui Required.
  */
 TB_API void tb_ui_end_frame(tb_ui *ui);
 
@@ -428,8 +455,10 @@ typedef struct tb_ui_command
 /**
  * @brief The commands of the frame that ended, in the order they were
  * made: layer by layer, the canvas draws them in that order.
+ * @param ui Required.
  * @param[out] count Required; how many.
- * @return The commands, valid until the next frame begins.
+ * @return The commands, the interface's, valid until the next frame begins or the interface is
+ * destroyed; NULL while it has never made a command, and `*count` is then 0.
  */
 TB_API const tb_ui_command *tb_ui_commands(const tb_ui *ui, size_t *count);
 
@@ -439,25 +468,34 @@ TB_API const tb_ui_command *tb_ui_commands(const tb_ui *ui, size_t *count);
  * Called between tb_renderer_begin_frame() and tb_renderer_end_frame(). It
  * leaves the canvas's view and layer as its last command set them.
  *
+ * @param ui Required.
  * @param renderer Required.
  * @par Threading Stage-owned: on the thread that renders.
  */
 TB_API void tb_ui_draw(const tb_ui *ui, tb_renderer *renderer);
 
 /** @brief Whether the interface takes the mouse: it is over one of its
- * windows or lists, or dragging a widget. As of the frame that ended. */
+ * windows or lists, or dragging a widget. As of the frame that ended.
+ * @param ui Required.
+ * @return true while the interface takes the mouse; false before a frame has ended. */
 TB_API bool tb_ui_wants_mouse(const tb_ui *ui);
 
 /** @brief Whether the interface takes the keyboard: a text field has the
- * focus, or Tab gave a widget the focus. As of the frame that ended. */
+ * focus, or Tab gave a widget the focus. As of the frame that ended.
+ * @param ui Required.
+ * @return true while the interface takes the keyboard; false before a frame has ended. */
 TB_API bool tb_ui_wants_keyboard(const tb_ui *ui);
 
 /** @brief Whether a text field is being edited, which takes typed text. As
- * of the frame that ended. */
+ * of the frame that ended.
+ * @param ui Required.
+ * @return true while a text field is being edited; false before a frame has ended. */
 TB_API bool tb_ui_wants_text(const tb_ui *ui);
 
 /** @brief The cursor the mouse should show, for tb_window_set_cursor(): an
- * I-beam over text fields, arrows over edges that resize. */
+ * I-beam over text fields, arrows over edges that resize.
+ * @param ui Required.
+ * @return The cursor; #TB_CURSOR_ARROW where nothing asks for another. */
 TB_API tb_cursor tb_ui_cursor(const tb_ui *ui);
 
 /** @brief How the frame that ended went: for tests, and statistics. */
@@ -473,7 +511,9 @@ typedef struct tb_ui_stats
     tb_ui_id hovered_window; /**< The window, or list, under the mouse, or 0. */
 } tb_ui_stats;
 
-/** @brief How the frame that ended went. @param[out] stats Required. */
+/** @brief How the frame that ended went.
+ * @param ui Required.
+ * @param[out] stats Required. */
 TB_API void tb_ui_stats_of(const tb_ui *ui, tb_ui_stats *stats);
 
 /* ---------------------------------------------------------------------------
@@ -584,18 +624,25 @@ TB_API bool tb_ui_clipboard_fell_back(const tb_ui *ui);
 /**
  * @brief The id a widget of a label has here: the label, up to `##` and
  * after it, hashed with the ids pushed.
+ * @param ui Required.
  * @param label Required.
+ * @return The id; never 0.
  */
 TB_API tb_ui_id tb_ui_get_id(const tb_ui *ui, const char *label);
 
 /** @brief Push an id made of text, for the widgets that come after, until
- * tb_ui_pop_id(). @param name Required. */
+ * tb_ui_pop_id().
+ * @param ui Required.
+ * @param name Required. */
 TB_API void tb_ui_push_id(tb_ui *ui, const char *name);
 
-/** @brief Push an id made of a number: a loop's index, say. */
+/** @brief Push an id made of a number: a loop's index, say.
+ * @param ui Required.
+ * @param value The number, hashed with the ids pushed. */
 TB_API void tb_ui_push_id_int(tb_ui *ui, int64_t value);
 
-/** @brief Pop the id pushed last. */
+/** @brief Pop the id pushed last.
+ * @param ui Required. */
 TB_API void tb_ui_pop_id(tb_ui *ui);
 
 /* ---------------------------------------------------------------------------
@@ -614,6 +661,7 @@ typedef enum tb_ui_window_flags
 
 /**
  * @brief Begin a window, whose widgets come next.
+ * @param ui Required.
  * @param title Required; its title, and its id, as a label is.
  * @param rect Where it is and how large, the first time it is begun;
  * after, it stays where the player moved it.
@@ -623,21 +671,27 @@ typedef enum tb_ui_window_flags
  */
 TB_API bool tb_ui_begin_window(tb_ui *ui, const char *title, tb_canvas_rect rect, uint32_t flags);
 
-/** @brief End the window begun last. */
+/** @brief End the window begun last.
+ * @param ui Required. */
 TB_API void tb_ui_end_window(tb_ui *ui);
 
-/** @brief Where the window being built is, and how large. */
+/** @brief Where the window being built is, and how large.
+ * @param ui Required.
+ * @return The window's rectangle, in units, its title bar included. Inside a panel, still the
+ * window's. */
 TB_API tb_canvas_rect tb_ui_window_rect(const tb_ui *ui);
 
 /**
  * @brief Begin a panel: a region of the window, `height` units tall and as
  * wide as a widget, with its own border and scrolling.
+ * @param ui Required.
  * @param name Required; its id, as a label is.
  * @param height Units; 0 is what is left of the window, at least a line.
  */
 TB_API void tb_ui_begin_panel(tb_ui *ui, const char *name, float height);
 
-/** @brief End the panel begun last. */
+/** @brief End the panel begun last.
+ * @param ui Required. */
 TB_API void tb_ui_end_panel(tb_ui *ui);
 
 /* ---------------------------------------------------------------------------
@@ -651,6 +705,7 @@ TB_API void tb_ui_end_panel(tb_ui *ui);
 /**
  * @brief Lay the widgets that follow in rows of columns, one widget a
  * column, until the next call or the end of the window or panel.
+ * @param ui Required.
  * @param columns How many, at most #TB_UI_MOST_COLUMNS; 0 goes back to one
  * widget a line.
  * @param widths Each column's width in units; 0 shares what the others
@@ -658,19 +713,24 @@ TB_API void tb_ui_end_panel(tb_ui *ui);
  */
 TB_API void tb_ui_row(tb_ui *ui, size_t columns, const float *widths);
 
-/** @brief Place the next widget on the line of the last, after it. */
+/** @brief Place the next widget on the line of the last, after it.
+ * @param ui Required. */
 TB_API void tb_ui_same_line(tb_ui *ui);
 
-/** @brief Leave a line's spacing of space. */
+/** @brief Leave a line's spacing of space.
+ * @param ui Required. */
 TB_API void tb_ui_spacing(tb_ui *ui);
 
-/** @brief A line across the window, between groups of widgets. */
+/** @brief A line across the window, between groups of widgets.
+ * @param ui Required. */
 TB_API void tb_ui_separator(tb_ui *ui);
 
-/** @brief Indent the widgets that follow by the theme's indent. */
+/** @brief Indent the widgets that follow by the theme's indent.
+ * @param ui Required. */
 TB_API void tb_ui_indent(tb_ui *ui);
 
-/** @brief Undo one tb_ui_indent(). */
+/** @brief Undo one tb_ui_indent().
+ * @param ui Required. */
 TB_API void tb_ui_unindent(tb_ui *ui);
 
 /* ---------------------------------------------------------------------------
@@ -678,34 +738,48 @@ TB_API void tb_ui_unindent(tb_ui *ui);
  * ------------------------------------------------------------------------- */
 
 /** @brief Text on a line of its own height as a field, so that it lines up
- * with fields beside it; `\n` breaks it. @param text Required; UTF-8. */
+ * with fields beside it; `\n` breaks it.
+ * @param ui Required.
+ * @param text Required; UTF-8. */
 TB_API void tb_ui_text(tb_ui *ui, const char *text);
 
 /** @brief Text, formatted as tb_fmt_buffer() formats, up to 512 bytes.
+ * @param ui Required.
  * @param format Required. */
 TB_API void tb_ui_textf(tb_ui *ui, const char *format, ...);
 
-/** @brief tb_ui_textf() with its arguments in a `va_list`. */
+/** @brief tb_ui_textf() with its arguments in a `va_list`.
+ * @param ui Required.
+ * @param format Required; as tb_ui_textf() takes it.
+ * @param arguments The arguments `format` names. */
 TB_API void tb_ui_textv(tb_ui *ui, const char *format, va_list arguments);
 
-/** @brief Text in a color of the caller's. @param text Required. */
+/** @brief Text in a color of the caller's.
+ * @param ui Required.
+ * @param color RGBA, straight alpha, from 0 to 1.
+ * @param text Required. */
 TB_API void tb_ui_text_colored(tb_ui *ui, tb_vec4 color, const char *text);
 
 /** @brief Text wrapped at the window's width: a paragraph.
+ * @param ui Required.
  * @param text Required. */
 TB_API void tb_ui_text_wrapped(tb_ui *ui, const char *text);
 
-/** @brief Text in the heading font: a heading. @param text Required. */
+/** @brief Text in the heading font: a heading.
+ * @param ui Required.
+ * @param text Required. */
 TB_API void tb_ui_heading(tb_ui *ui, const char *text);
 
 /** @brief Text in the monospace font, a line of its own height: a log's
  * lines, or a table of text in columns. `\n` breaks it.
+ * @param ui Required.
  * @param text Required; UTF-8. */
 TB_API void tb_ui_text_mono(tb_ui *ui, const char *text);
 
 /**
  * @brief A graph of values joined by lines, as wide as the window: frame
  * times, say. The first value is at the left, the last at the right.
+ * @param ui Required.
  * @param label Optional; drawn in its top left corner. NULL for none.
  * @param values Required when `count` is more than 0.
  * @param count How many; fewer than 2 draws the graph's box alone.
@@ -718,7 +792,10 @@ TB_API void tb_ui_plot(tb_ui *ui, const char *label, const float *values, size_t
                        float max, float height);
 
 /** @brief A label and a value beside it, as a field's label and field are
- * placed: a property that is read but not changed. Both required. */
+ * placed: a property that is read but not changed. Both required.
+ * @param ui Required.
+ * @param label Required; shown up to `##`.
+ * @param value Required; UTF-8. */
 TB_API void tb_ui_value(tb_ui *ui, const char *label, const char *value);
 
 /* ---------------------------------------------------------------------------
@@ -726,24 +803,32 @@ TB_API void tb_ui_value(tb_ui *ui, const char *label, const char *value);
  * button, clicked it.
  * ------------------------------------------------------------------------- */
 
-/** @brief A button, as wide as its label. @param label Required. */
+/** @brief A button, as wide as its label.
+ * @param ui Required.
+ * @param label Required.
+ * @return true in the frame it was clicked, or pressed with Space or Enter. */
 TB_API bool tb_ui_button(tb_ui *ui, const char *label);
 
 /** @brief A box that is checked or not, and its label.
- * @param label Required. @param value Required; toggled on a click. */
+ * @param ui Required.
+ * @param label Required. @param value Required; toggled on a click.
+ * @return true in the frame it was toggled. */
 TB_API bool tb_ui_checkbox(tb_ui *ui, const char *label, bool *value);
 
 /**
  * @brief One of a group of buttons of which one is chosen.
+ * @param ui Required.
  * @param label Required.
  * @param value Required; the group's choice, set to `option` on a click.
  * @param option The value this button stands for.
+ * @return true in the frame it became the group's choice; false when it was the choice already.
  */
 TB_API bool tb_ui_radio(tb_ui *ui, const char *label, int32_t *value, int32_t option);
 
 /**
  * @brief A line of a list that is chosen or not: a combo's item, a row of
  * a list. As wide as the window.
+ * @param ui Required.
  * @param label Required.
  * @param selected Whether it is drawn chosen.
  * @return true in the frame it was clicked.
@@ -753,40 +838,61 @@ TB_API bool tb_ui_selectable(tb_ui *ui, const char *label, bool selected);
 /**
  * @brief A slider: a field filled to a value between two others, which the
  * mouse sets where it presses and drags it.
+ * @param ui Required.
  * @param label Required.
  * @param value Required; kept between `min` and `max`.
  * @param min The value at the left. @param max At the right; more than `min`.
  * @param format As tb_fmt_buffer() takes it, of a `double`: "%.2f". NULL is "%.3f".
+ * @return true in the frame `*value` changed: by the player, or by being brought between `min` and
+ * `max`.
  */
 TB_API bool tb_ui_slider_float(tb_ui *ui, const char *label, float *value, float min, float max,
                                const char *format);
 
-/** @brief A slider of whole numbers. As tb_ui_slider_float(). */
+/** @brief A slider of whole numbers. As tb_ui_slider_float().
+ * @param ui Required.
+ * @param label Required.
+ * @param value Required; kept between `min` and `max`.
+ * @param min The value at the left.
+ * @param max The value at the right; more than `min`.
+ * @return As tb_ui_slider_float(). */
 TB_API bool tb_ui_slider_int(tb_ui *ui, const char *label, int32_t *value, int32_t min,
                              int32_t max);
 
 /**
  * @brief A number dragged left and right: `speed` a unit the mouse moves.
+ * @param ui Required.
  * @param label Required.
  * @param value Required.
  * @param speed The change a unit of the mouse's motion; Shift is ten times as fast.
  * @param min The least it goes to. @param max The most; `min == max` is no limit.
  * @param format As tb_ui_slider_float() takes it.
+ * @return true in the frame `*value` changed: by the player, or by being brought between `min` and
+ * `max` where they limit it.
  */
 TB_API bool tb_ui_drag_float(tb_ui *ui, const char *label, float *value, float speed, float min,
                              float max, const char *format);
 
-/** @brief A whole number dragged. As tb_ui_drag_float(). */
+/** @brief A whole number dragged. As tb_ui_drag_float().
+ * @param ui Required.
+ * @param label Required.
+ * @param value Required.
+ * @param speed The change a unit of the mouse's motion; Shift is ten times as fast.
+ * @param min The least it goes to.
+ * @param max The most; not more than `min` is no limit.
+ * @return As tb_ui_drag_float(). */
 TB_API bool tb_ui_drag_int(tb_ui *ui, const char *label, int32_t *value, float speed, int32_t min,
                            int32_t max);
 
 /**
  * @brief A combo: a field that shows one item of a list, and opens the list
  * above everything to choose another.
+ * @param ui Required.
  * @param label Required.
  * @param selected Required; the index of the item chosen.
  * @param items Required; `count` items.
  * @param count How many.
+ * @return true in the frame another item was chosen.
  */
 TB_API bool tb_ui_combo(tb_ui *ui, const char *label, size_t *selected, const char *const *items,
                         size_t count);
@@ -796,6 +902,7 @@ TB_API bool tb_ui_combo(tb_ui *ui, const char *label, size_t *selected, const ch
  * selection with Shift or the mouse, Home and End, Ctrl with the arrows by
  * words, Backspace and Delete, Ctrl+A, and Ctrl+C, X, and V on the
  * interface's clipboard. Enter or Escape ends the editing.
+ * @param ui Required.
  * @param label Required.
  * @param buffer Required; UTF-8, terminated; edited in place.
  * @param capacity Bytes of `buffer`, its terminator included; more than 0.
@@ -807,6 +914,7 @@ TB_API bool tb_ui_text_field(tb_ui *ui, const char *label, char *buffer, size_t 
 /**
  * @brief A header that opens and closes the widgets under it, as wide as
  * the window.
+ * @param ui Required.
  * @param label Required.
  * @param default_open Whether it is open the first time.
  * @return Whether it is open: the widgets under it are then given.
@@ -815,6 +923,7 @@ TB_API bool tb_ui_header(tb_ui *ui, const char *label, bool default_open);
 
 /**
  * @brief A node of a tree, which opens and closes its children.
+ * @param ui Required.
  * @param label Required.
  * @param default_open Whether it is open the first time.
  * @return Whether it is open: its children are then given, indented, and
@@ -822,23 +931,31 @@ TB_API bool tb_ui_header(tb_ui *ui, const char *label, bool default_open);
  */
 TB_API bool tb_ui_tree_push(tb_ui *ui, const char *label, bool default_open);
 
-/** @brief End the children of the node opened last. */
+/** @brief End the children of the node opened last.
+ * @param ui Required. */
 TB_API void tb_ui_tree_pop(tb_ui *ui);
 
 /**
  * @brief A bar filled to a fraction.
+ * @param ui Required.
  * @param fraction From 0 to 1; kept there.
  * @param overlay Text on it; NULL is the percentage.
  */
 TB_API void tb_ui_progress(tb_ui *ui, float fraction, const char *overlay);
 
 /** @brief A swatch of a color, with a checkerboard under what is
- * transparent, and its label. @param label Required.
+ * transparent, and its label.
+ * @param ui Required.
+ * @param label Required.
+ * @param color RGBA, straight alpha, from 0 to 1.
  * @return true in the frame it was clicked. */
 TB_API bool tb_ui_color_swatch(tb_ui *ui, const char *label, tb_vec4 color);
 
 /** @brief A color's swatch and its four channels, each dragged from 0 to 1.
- * @param label Required. @param color Required. */
+ * @param ui Required.
+ * @param label Required. @param color Required.
+ * @return true in the frame a channel changed: by the player, or by being brought between 0 and 1.
+ */
 TB_API bool tb_ui_color_edit(tb_ui *ui, const char *label, tb_vec4 *color);
 
 /* ---------------------------------------------------------------------------
@@ -848,6 +965,7 @@ TB_API bool tb_ui_color_edit(tb_ui *ui, const char *label, tb_vec4 *color);
 /**
  * @brief Begin a table: a header row, then a widget a cell, row by row,
  * every other row shaded.
+ * @param ui Required.
  * @param name Required; its id.
  * @param columns How many, from 1 to #TB_UI_MOST_COLUMNS.
  * @param headers Optional; `columns` headers, or NULL for none.
@@ -856,25 +974,33 @@ TB_API bool tb_ui_color_edit(tb_ui *ui, const char *label, tb_vec4 *color);
 TB_API void tb_ui_begin_table(tb_ui *ui, const char *name, size_t columns,
                               const char *const *headers, const float *widths);
 
-/** @brief End the table begun last. */
+/** @brief End the table begun last.
+ * @param ui Required. */
 TB_API void tb_ui_end_table(tb_ui *ui);
 
 /* ---------------------------------------------------------------------------
  * The last widget.
  * ------------------------------------------------------------------------- */
 
-/** @brief Whether the mouse is over the last widget, and nothing is held. */
+/** @brief Whether the mouse is over the last widget, and nothing is held.
+ * @param ui Required.
+ * @return true when the mouse is over the last widget and no widget is held. */
 TB_API bool tb_ui_item_hovered(const tb_ui *ui);
 
-/** @brief The last widget's id, or 0 for text, which has none. */
+/** @brief The last widget's id, or 0 for text, which has none.
+ * @param ui Required.
+ * @return The id; 0 when the last widget has none (text, a plot, a value, a progress bar), and
+ * before the frame's first widget. */
 TB_API tb_ui_id tb_ui_last_id(const tb_ui *ui);
 
-/** @brief Give the last widget the focus: a text field to type in at once. */
+/** @brief Give the last widget the focus: a text field to type in at once.
+ * @param ui Required. */
 TB_API void tb_ui_focus_last(tb_ui *ui);
 
 /**
  * @brief Show a tooltip by the mouse when it has rested on the last widget
  * for the theme's delay.
+ * @param ui Required.
  * @param text Required; wrapped.
  */
 TB_API void tb_ui_tooltip(tb_ui *ui, const char *text);

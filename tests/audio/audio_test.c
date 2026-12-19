@@ -812,10 +812,11 @@ static bool broken_probe(const unsigned char *bytes, size_t length)
     return length >= 4 && memcmp(bytes, "BRKN", 4) == 0;
 }
 
-static tb_audio_result broken_open(tb_stream *source, void **state, tb_audio_decoder_info *info,
-                                   char *message, size_t capacity)
+static tb_audio_result broken_open(tb_stream *source, const tb_allocator *allocator, void **state,
+                                   tb_audio_decoder_info *info, char *message, size_t capacity)
 {
     (void)source;
+    (void)allocator;
     (void)message;
     (void)capacity;
     *info = (tb_audio_decoder_info){.sample_rate = RATE, .channels = 1, .frame_count = 3000};
@@ -907,11 +908,12 @@ static bool tone_probe(const unsigned char *bytes, size_t length)
     return length >= 5 && memcmp(bytes, "TONE", 4) == 0;
 }
 
-static tb_audio_result tone_open(tb_stream *source, void **state, tb_audio_decoder_info *info,
-                                 char *message, size_t capacity)
+static tb_audio_result tone_open(tb_stream *source, const tb_allocator *allocator, void **state,
+                                 tb_audio_decoder_info *info, char *message, size_t capacity)
 {
     unsigned char header[5] = {0};
 
+    (void)allocator;
     (void)message;
     (void)capacity;
     if (tb_stream_read_exact(source, header, sizeof(header)) != TB_STREAM_OK)

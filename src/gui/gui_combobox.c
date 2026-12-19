@@ -831,8 +831,8 @@ const tb_widget_class *tb_combobox_class(void)
     return &tb_gui_combo_kind;
 }
 
-/* Values one a line, joined; tb_free() it. */
-static char *tb_gui_combo_join(const char *const *values, size_t count)
+/* Values one a line, joined, from `blocks`: tb_blocks_free() it. */
+static char *tb_gui_combo_join(const tb_blocks *blocks, const char *const *values, size_t count)
 {
     size_t length = 0;
     size_t at = 0;
@@ -844,7 +844,7 @@ static char *tb_gui_combo_join(const char *const *values, size_t count)
         TB_ASSERT_MSG(size < SIZE_MAX - length - 2, "too many values");
         length += size + 1;
     }
-    joined = tb_malloc(length + 1);
+    joined = tb_blocks_alloc(blocks, length + 1);
     for (size_t index = 0; index < count; index++)
     {
         const size_t size = tb_str_length(values[index]);
@@ -864,16 +864,24 @@ tb_widget tb_combobox(tb_widget parent, const tb_combobox_desc *desc)
 {
     const tb_combobox_desc chosen = desc != NULL ? *desc : (tb_combobox_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_combo_kind);
-    char *const joined =
-        tb_gui_combo_join(chosen.values, chosen.values != NULL ? chosen.value_count : 0);
-    const tb_gui_value values = tb_gui_text(tb_text_from_cstr(joined));
+    /* A parent that is no widget makes none, and has no GUI to take the
+     * joined values' memory from. */
+    const tb_blocks *const blocks = tb_widget_alive(widget) ? &widget.gui->blocks : NULL;
+    char *const joined = blocks != NULL
+                             ? tb_gui_combo_join(blocks, chosen.values,
+                                                 chosen.values != NULL ? chosen.value_count : 0)
+                             : NULL;
+    const tb_gui_value values = tb_gui_text(tb_text_from_cstr(joined != NULL ? joined : ""));
     const tb_gui_value width = tb_gui_int(chosen.width);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
     const tb_gui_value current = tb_gui_int(chosen.current);
     const tb_gui_value variable = tb_gui_variable(chosen.variable);
 
     (void)tb_widget_set(widget, "values", &values);
-    tb_free(joined);
+    if (blocks != NULL)
+    {
+        tb_blocks_free(blocks, joined);
+    }
     (void)tb_widget_set(widget, "width", &width);
     if (chosen.height > 0)
     {

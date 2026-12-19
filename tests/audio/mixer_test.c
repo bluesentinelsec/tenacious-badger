@@ -27,7 +27,7 @@ static tb_mixer_clip *make_clip(tb_mixer *mixer, const float *values, size_t fra
 TB_TEST(audio_mixer, converted_clips_outlive_the_source_and_finish_at_the_last_frame)
 {
     const tb_audio_format format = {.sample_rate = 16000, .channels = 2};
-    tb_mixer *const mixer = tb_mixer_create(&format, 2);
+    tb_mixer *const mixer = tb_mixer_create(&format, 2, NULL);
     const float source[] = {-1.0f, 1.0f};
     tb_mixer_clip *const clip = make_clip(mixer, source, 2, NULL);
     tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
@@ -53,7 +53,7 @@ static void expect_loop(tb_sound_loop_kind kind, uint32_t count, size_t start, s
                         const float *expected, size_t frames, float pitch)
 {
     const tb_audio_format mono = {.sample_rate = 8000, .channels = 1};
-    tb_mixer *const mixer = tb_mixer_create(&mono, 1);
+    tb_mixer *const mixer = tb_mixer_create(&mono, 1, NULL);
     const float source[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
     const tb_sound_loop loop = {.start = start, .end = end, .kind = kind, .play_count = count};
     tb_mixer_clip *const clip = make_clip(mixer, source, 5, &loop);
@@ -90,7 +90,7 @@ TB_TEST(audio_mixer, crossfades_and_ramps_are_measured_in_output_frames)
 {
     const float one[] = {1};
     const float minus[] = {-1};
-    tb_mixer *const mixer = tb_mixer_create(&stereo, 2);
+    tb_mixer *const mixer = tb_mixer_create(&stereo, 2, NULL);
     tb_mixer_clip *const a = make_clip(mixer, one, 1, NULL);
     tb_mixer_clip *const b = make_clip(mixer, minus, 1, NULL);
     tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
@@ -122,7 +122,7 @@ TB_TEST(audio_mixer, crossfades_and_ramps_are_measured_in_output_frames)
 TB_TEST(audio_mixer, voice_stealing_and_queue_pressure_preserve_handles_and_ownership)
 {
     const float sample[] = {.75f};
-    tb_mixer *const mixer = tb_mixer_create(&stereo, 1);
+    tb_mixer *const mixer = tb_mixer_create(&stereo, 1, NULL);
     tb_mixer_clip *const clip = make_clip(mixer, sample, 1, NULL);
     tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
     desc.loop = true;
@@ -156,7 +156,7 @@ TB_TEST(audio_mixer, bus_settings_scale_the_sum_and_master_clips_at_full_scale)
     tb_settings *const settings = tb_settings_create();
     tb_engine_settings engine = {0};
     tb_engine_settings_add(settings, NULL, &engine);
-    tb_mixer *const mixer = tb_mixer_create(&stereo, 2);
+    tb_mixer *const mixer = tb_mixer_create(&stereo, 2, NULL);
     const float one[] = {1};
     tb_mixer_clip *const clip = make_clip(mixer, one, 1, NULL);
     tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
@@ -202,7 +202,7 @@ TB_TEST(audio_mixer, queued_and_stolen_clips_are_released_after_concurrent_rende
 {
     const float sample[] = {.5f};
     const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
-    tb_mixer *const mixer = tb_mixer_create(&stereo, 4);
+    tb_mixer *const mixer = tb_mixer_create(&stereo, 4, NULL);
     tb_mixer_clip *const clip = make_clip(mixer, sample, 1, NULL);
     render_worker worker = {.mixer = mixer};
     tb_thread thread = {0};
@@ -224,10 +224,10 @@ TB_TEST(audio_mixer, invalid_requests_preserve_an_existing_voice)
 {
     const tb_audio_format invalid = {0};
     const tb_audio_format mono = {.sample_rate = 8000, .channels = 1};
-    TB_TEST_EXPECT_POINTER(tb_mixer_create(&invalid, 1), ==, NULL);
-    TB_TEST_EXPECT_POINTER(tb_mixer_create(&mono, 0), ==, NULL);
-    tb_mixer *const mixer = tb_mixer_create(&stereo, 1);
-    tb_mixer *const other = tb_mixer_create(&mono, 1);
+    TB_TEST_EXPECT_POINTER(tb_mixer_create(&invalid, 1, NULL), ==, NULL);
+    TB_TEST_EXPECT_POINTER(tb_mixer_create(&mono, 0, NULL), ==, NULL);
+    tb_mixer *const mixer = tb_mixer_create(&stereo, 1, NULL);
+    tb_mixer *const other = tb_mixer_create(&mono, 1, NULL);
     const float one[] = {1};
     tb_mixer_clip *const clip = make_clip(mixer, one, 1, NULL);
     const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_U8, .sample_rate = 8000, .channels = 1};

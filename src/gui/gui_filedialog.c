@@ -68,14 +68,14 @@ static void tb_gui_file_dialog_destroy(tb_widget widget, void *data)
     tb_widget_destroy(dialog->confirm);
     for (size_t index = 0; index < dialog->filter_count; index++)
     {
-        tb_str_free(NULL, dialog->patterns[index]);
+        tb_blocks_free(&widget.gui->blocks, dialog->patterns[index]);
     }
     for (size_t index = 0; index < dialog->place_count; index++)
     {
-        tb_str_free(NULL, dialog->place_paths[index]);
+        tb_blocks_free(&widget.gui->blocks, dialog->place_paths[index]);
     }
-    tb_str_free(NULL, dialog->extension);
-    tb_str_free(NULL, dialog->pending);
+    tb_blocks_free(&widget.gui->blocks, dialog->extension);
+    tb_blocks_free(&widget.gui->blocks, dialog->pending);
     *dialog = (tb_gui_chooser){0};
 }
 
@@ -110,6 +110,13 @@ void tb_gui_register_file_dialog(tb_gui *gui)
     (void)tb_gui_register_class(gui, &tb_gui_file_dialog_kind);
 }
 
+/* The memory of the GUI a dialog is of. A function that answers a dialog,
+ * which destroys it, takes a copy first for what it releases after. */
+static const tb_blocks *tb_gui_chooser_blocks(const tb_gui_chooser *dialog)
+{
+    return &dialog->self.gui->blocks;
+}
+
 /* Answer a dialog: it ends, is destroyed, and its callback is called with
  * the path, or with NULL when it was cancelled. */
 static void tb_gui_file_dialog_answer(tb_gui_chooser *dialog, const char *path)
@@ -117,7 +124,8 @@ static void tb_gui_file_dialog_answer(tb_gui_chooser *dialog, const char *path)
     tb_file_dialog_callback *const callback = dialog->callback;
     void *const user = dialog->user;
     const tb_widget widget = dialog->self;
-    char *const answer = path != NULL ? tb_str_dup(NULL, path) : NULL;
+    const tb_blocks blocks = *tb_gui_chooser_blocks(dialog);
+    char *const answer = path != NULL ? tb_blocks_copy_string(&blocks, path) : NULL;
 
     tb_widget_end_modal(widget);
     tb_widget_destroy(widget);
@@ -125,7 +133,7 @@ static void tb_gui_file_dialog_answer(tb_gui_chooser *dialog, const char *path)
     {
         callback(answer, user);
     }
-    tb_str_free(NULL, answer);
+    tb_blocks_free(&blocks, answer);
 }
 
 static void tb_gui_file_dialog_say(tb_gui_chooser *dialog, const char *text)
@@ -137,6 +145,7 @@ static void tb_gui_file_dialog_say(tb_gui_chooser *dialog, const char *text)
 static void tb_gui_file_dialog_on_replace(tb_message_result result, void *user)
 {
     tb_gui_chooser *const dialog = user;
+    const tb_blocks blocks = *tb_gui_chooser_blocks(dialog);
     char *const path = dialog->pending;
 
     dialog->pending = NULL;
@@ -145,7 +154,7 @@ static void tb_gui_file_dialog_on_replace(tb_message_result result, void *user)
     {
         tb_gui_file_dialog_answer(dialog, path);
     }
-    tb_str_free(NULL, path);
+    tb_blocks_free(&blocks, path);
 }
 
 /* Whether a path's last part has an extension. */
@@ -162,6 +171,7 @@ static bool tb_gui_file_dialog_has_extension(const char *path)
  * none, and asked about when a file of that name is there. */
 static void tb_gui_file_dialog_save(tb_gui_chooser *dialog, const char *path)
 {
+    const tb_blocks blocks = *tb_gui_chooser_blocks(dialog);
     char *whole = NULL;
     const char *target = path;
     tb_fs_info info = {0};
@@ -169,7 +179,7 @@ static void tb_gui_file_dialog_save(tb_gui_chooser *dialog, const char *path)
     if (dialog->extension != NULL && !tb_gui_file_dialog_has_extension(path))
     {
         const size_t length = tb_str_length(path) + tb_str_length(dialog->extension);
-        whole = tb_malloc(length + 1);
+        whole = tb_blocks_alloc(&blocks, length + 1);
         (void)tb_fmt_buffer(whole, length + 1, "%s%s", path, dialog->extension);
         target = whole;
     }
@@ -180,8 +190,8 @@ static void tb_gui_file_dialog_save(tb_gui_chooser *dialog, const char *path)
     }
     else if (found == TB_FS_OK && !dialog->no_confirm)
     {
-        tb_str_free(NULL, dialog->pending);
-        dialog->pending = tb_str_dup(NULL, target);
+        tb_blocks_free(&blocks, dialog->pending);
+        dialog->pending = tb_blocks_copy_string(&blocks, target);
         dialog->confirm = tb_gui_message_box(
             dialog->self.gui, "Replace the file?",
             "A file of that name is there already. Saving replaces what it holds.",
@@ -191,7 +201,7 @@ static void tb_gui_file_dialog_save(tb_gui_chooser *dialog, const char *path)
     {
         tb_gui_file_dialog_answer(dialog, target);
     }
-    tb_free(whole);
+    tb_blocks_free(&blocks, whole);
 }
 
 /* The name typed, without the spaces around it; the caller frees it. NULL
@@ -213,7 +223,7 @@ static char *tb_gui_file_dialog_typed(const tb_gui_chooser *dialog)
     {
         return NULL;
     }
-    char *const copy = tb_malloc(typed.length + 1);
+    char *const copy = tb_blocks_alloc(tb_gui_chooser_blocks(dialog), typed.length + 1);
     memcpy(copy, typed.bytes, typed.length);
     copy[typed.length] = '\0';
     return copy;
@@ -230,13 +240,14 @@ static size_t tb_gui_file_dialog_chosen(const tb_gui_chooser *dialog)
 /* What the button that opens, saves or chooses does. */
 static void tb_gui_file_dialog_accept(tb_gui_chooser *dialog)
 {
+    const tb_blocks blocks = *tb_gui_chooser_blocks(dialog);
     char *typed = tb_gui_file_dialog_typed(dialog);
     char *directory = NULL;
     char *path = NULL;
     tb_fs_info info = {0};
     const tb_text shown = tb_file_browser_directory(dialog->browser);
 
-    directory = tb_malloc(shown.length + 1);
+    directory = tb_blocks_alloc(&blocks, shown.length + 1);
     memcpy(directory, shown.bytes, shown.length);
     directory[shown.length] = '\0';
     if (typed == NULL)
@@ -253,11 +264,11 @@ static void tb_gui_file_dialog_accept(tb_gui_chooser *dialog)
         {
             goto done;
         }
-        typed = tb_malloc(entry.name.length + 1);
+        typed = tb_blocks_alloc(&blocks, entry.name.length + 1);
         memcpy(typed, entry.name.bytes, entry.name.length);
         typed[entry.name.length] = '\0';
     }
-    path = tb_gui_path_under(directory, tb_text_from_cstr(typed));
+    path = tb_gui_path_under(&blocks, directory, tb_text_from_cstr(typed));
     if (path == NULL)
     {
         tb_gui_file_dialog_say(dialog, "That is not a name a file can have.");
@@ -299,9 +310,9 @@ static void tb_gui_file_dialog_accept(tb_gui_chooser *dialog)
         tb_gui_file_dialog_say(dialog, "There is no file of that name.");
     }
 done:
-    tb_free(typed);
-    tb_free(directory);
-    tb_str_free(NULL, path);
+    tb_blocks_free(&blocks, typed);
+    tb_blocks_free(&blocks, directory);
+    tb_blocks_free(&blocks, path);
 }
 
 /* ---------------------------------------------------------------------------
@@ -360,11 +371,11 @@ static void tb_gui_file_dialog_on_select(const tb_gui_event *event, void *user)
     {
         return;
     }
-    char *const name = tb_malloc(entry.name.length + 1);
+    char *const name = tb_blocks_alloc(tb_gui_chooser_blocks(dialog), entry.name.length + 1);
     memcpy(name, entry.name.bytes, entry.name.length);
     name[entry.name.length] = '\0';
     (void)tb_widget_set_text(dialog->name, name);
-    tb_free(name);
+    tb_blocks_free(tb_gui_chooser_blocks(dialog), name);
 }
 
 /* A file was activated, by a double click or Enter: it is the answer. */
@@ -435,7 +446,8 @@ static void tb_gui_file_dialog_add_place(tb_gui_chooser *dialog, const char *lab
     {
         return;
     }
-    dialog->place_paths[dialog->place_count] = tb_str_dup(NULL, path);
+    dialog->place_paths[dialog->place_count] =
+        tb_blocks_copy_string(tb_gui_chooser_blocks(dialog), path);
     dialog->place_count++;
     (void)tb_listbox_insert(dialog->places, SIZE_MAX, label);
 }
@@ -450,12 +462,12 @@ static void tb_gui_file_dialog_add_location(tb_gui_chooser *dialog, const char *
     {
         return;
     }
-    char *const path = tb_malloc(required);
+    char *const path = tb_blocks_alloc(tb_gui_chooser_blocks(dialog), required);
     if (tb_fs_get_location(location, path, required, &required) == TB_FS_OK)
     {
         tb_gui_file_dialog_add_place(dialog, label, path);
     }
-    tb_free(path);
+    tb_blocks_free(tb_gui_chooser_blocks(dialog), path);
 }
 
 /* The places every platform has: where the program runs, where it is, and
@@ -476,12 +488,12 @@ static void tb_gui_file_dialog_make_places(tb_gui_chooser *dialog, tb_widget par
     tb_gui_file_dialog_add_place(dialog, "Starting folder", first);
     if (length > 0)
     {
-        char *const current = tb_malloc(length + 1);
+        char *const current = tb_blocks_alloc(tb_gui_chooser_blocks(dialog), length + 1);
         if (tb_process_current_directory(current, length + 1) == length)
         {
             tb_gui_file_dialog_add_place(dialog, "Working folder", current);
         }
-        tb_free(current);
+        tb_blocks_free(tb_gui_chooser_blocks(dialog), current);
     }
     tb_gui_file_dialog_add_location(dialog, "Program", TB_FS_EXECUTABLE);
     tb_gui_file_dialog_add_location(dialog, "User data", TB_FS_USER_DATA);
@@ -516,7 +528,7 @@ static void tb_gui_file_dialog_make_fields(tb_gui_chooser *dialog, tb_widget row
         (void)tb_fmt_buffer(texts[index], sizeof(texts[index]), "%s (%s)",
                             filter->label != NULL ? filter->label : "Files", patterns);
         labels[index] = texts[index];
-        dialog->patterns[index] = tb_str_dup(NULL, patterns);
+        dialog->patterns[index] = tb_blocks_copy_string(tb_gui_chooser_blocks(dialog), patterns);
         dialog->filter_count++;
     }
     if (dialog->filter_count > 0)
@@ -604,7 +616,7 @@ tb_widget tb_gui_file_dialog(tb_gui *gui, const tb_file_dialog_desc *desc)
     dialog->user = chosen.user;
     dialog->no_confirm = chosen.no_overwrite_confirm;
     dialog->extension = chosen.default_extension != NULL && chosen.default_extension[0] != '\0'
-                            ? tb_str_dup(NULL, chosen.default_extension)
+                            ? tb_blocks_copy_string(&gui->blocks, chosen.default_extension)
                             : NULL;
     (void)tb_grid(widget, &(tb_grid_options){.row_span = rows > 0 ? (int32_t)rows : 1,
                                              .column_span = columns > 0 ? (int32_t)columns : 1,
@@ -646,11 +658,11 @@ tb_widget tb_gui_file_dialog(tb_gui *gui, const tb_file_dialog_desc *desc)
     tb_widget_set_name(dialog->browser, "browser");
     (void)tb_grid(dialog->browser, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_NSEW});
     const tb_text shown = tb_file_browser_directory(dialog->browser);
-    char *const start = tb_malloc(shown.length + 1);
+    char *const start = tb_blocks_alloc(&gui->blocks, shown.length + 1);
     memcpy(start, shown.bytes, shown.length);
     start[shown.length] = '\0';
     tb_gui_file_dialog_make_places(dialog, body, start);
-    tb_free(start);
+    tb_blocks_free(&gui->blocks, start);
 
     const tb_widget buttons = tb_frame(box, NULL);
     (void)tb_grid(buttons, &(tb_grid_options){.row = 3, .sticky = TB_STICKY_EW});

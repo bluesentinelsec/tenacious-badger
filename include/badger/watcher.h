@@ -148,8 +148,9 @@ typedef struct tb_watcher_options
  * @param[out] watcher Receives the watcher on success, and NULL on failure.
  * Required non-null. The caller owns it and releases it with
  * tb_watcher_close().
- * @return TB_WATCH_OK, or the result of tb_watch_open() that says why the
- * directory is not watched.
+ * @return TB_WATCH_OK, or the result of tb_watch_open() that says why the directory is not
+ * watched, unchanged: TB_WATCH_NOT_FOUND, TB_WATCH_NOT_DIRECTORY, TB_WATCH_ACCESS,
+ * TB_WATCH_INVALID, TB_WATCH_NO_MEMORY, TB_WATCH_UNAVAILABLE or TB_WATCH_OS_ERROR.
  * @par Threading Thread-safe.
  */
 TB_API tb_watch_result tb_watcher_open(tb_path_view directory, const tb_watcher_options *options,
@@ -208,8 +209,8 @@ TB_API size_t tb_watcher_pending_count(const tb_watcher *watcher);
 /**
  * @brief Name a kind of change, for a log or a message.
  * @param kind A kind of change.
- * @return A word in lower case, with static storage duration: "changed",
- * "removed", "rescan". A value that is no kind is "unknown change".
+ * @return A word in lower case, with static storage duration: "changed", "removed", "rescan". A
+ * value that is no kind is "unknown change". Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_watcher_change_kind_name(tb_watcher_change_kind kind);

@@ -10,6 +10,10 @@ An example is not a demo. A demo is a scene the studio runs, built into
 `badger` ([demo](demo.md)). An example has its own `main`, would build in a
 repository of its own, and never uses `badger/host.h`.
 
+Every public function an example may call is on one page,
+[the C cheat sheet](c-cheatsheet.md), which opens with the calls each
+common task takes.
+
 ## What an example is made of
 
 A directory of `examples/` with a `CMakeLists.txt` is an example. Nothing

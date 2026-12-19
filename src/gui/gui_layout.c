@@ -54,29 +54,32 @@ tb_gui_view tb_gui_compute_view(const tb_gui *gui)
  * Axes of a grid.
  * ------------------------------------------------------------------------- */
 
-void tb_gui_axis_free(tb_gui_axis *axis)
+void tb_gui_axis_free(const tb_blocks *blocks, tb_gui_axis *axis)
 {
     for (size_t index = 0; index < axis->config_count; index++)
     {
-        tb_free(axis->configs[index].uniform);
+        tb_blocks_free(blocks, axis->configs[index].uniform);
     }
-    tb_free(axis->configs);
-    tb_free(axis->sizes);
-    tb_free(axis->occupied);
-    tb_free(axis->edges);
+    tb_blocks_free(blocks, axis->configs);
+    tb_blocks_free(blocks, axis->sizes);
+    tb_blocks_free(blocks, axis->occupied);
+    tb_blocks_free(blocks, axis->edges);
     *axis = (tb_gui_axis){0};
 }
 
 /* An axis of `count` tracks, each of no size and empty. */
-static void tb_gui_axis_reset(tb_gui_axis *axis, size_t count)
+static void tb_gui_axis_reset(const tb_blocks *blocks, tb_gui_axis *axis, size_t count)
 {
     /* A grid of no tracks still has its first edge. */
     if (count > axis->capacity || axis->edges == NULL)
     {
         axis->capacity = count > 0 ? count : 1u;
-        axis->sizes = tb_realloc_array(axis->sizes, axis->capacity, sizeof(*axis->sizes));
-        axis->occupied = tb_realloc_array(axis->occupied, axis->capacity, sizeof(*axis->occupied));
-        axis->edges = tb_realloc_array(axis->edges, axis->capacity + 1, sizeof(*axis->edges));
+        axis->sizes =
+            tb_blocks_realloc_array(blocks, axis->sizes, axis->capacity, sizeof(*axis->sizes));
+        axis->occupied = tb_blocks_realloc_array(blocks, axis->occupied, axis->capacity,
+                                                 sizeof(*axis->occupied));
+        axis->edges =
+            tb_blocks_realloc_array(blocks, axis->edges, axis->capacity + 1, sizeof(*axis->edges));
     }
     axis->count = count;
     for (size_t index = 0; index < count; index++)
@@ -239,7 +242,7 @@ static float tb_gui_measure_axis(tb_gui *gui, uint32_t index, int axis_index)
             widest_span = span > widest_span ? span : widest_span;
         }
     }
-    tb_gui_axis_reset(axis, count);
+    tb_gui_axis_reset(&gui->blocks, axis, count);
     for (uint32_t child = tb_gui_node_at(gui, index)->first_child; child != TB_GUI_NO_NODE;
          child = tb_gui_node_at(gui, child)->next)
     {
@@ -454,7 +457,8 @@ static void tb_gui_note_resize(tb_gui *gui, uint32_t index)
     if (gui->resized_count == gui->resized_capacity)
     {
         gui->resized_capacity = gui->resized_capacity == 0 ? 16u : gui->resized_capacity * 2;
-        gui->resized = tb_realloc_array(gui->resized, gui->resized_capacity, sizeof(*gui->resized));
+        gui->resized = tb_blocks_realloc_array(&gui->blocks, gui->resized, gui->resized_capacity,
+                                               sizeof(*gui->resized));
     }
     gui->resized[gui->resized_count] = index;
     gui->resized_count++;
@@ -756,7 +760,8 @@ static bool tb_gui_configure(tb_widget container, int axis_index, size_t index,
     tb_gui_axis *const axis = &node->axes[axis_index];
     if (index >= axis->config_count)
     {
-        axis->configs = tb_realloc_array(axis->configs, index + 1, sizeof(*axis->configs));
+        axis->configs = tb_blocks_realloc_array(&container.gui->blocks, axis->configs, index + 1,
+                                                sizeof(*axis->configs));
         for (size_t added = axis->config_count; added <= index; added++)
         {
             axis->configs[added] = (tb_gui_track_config){0};
@@ -764,14 +769,13 @@ static bool tb_gui_configure(tb_widget container, int axis_index, size_t index,
         axis->config_count = index + 1;
     }
     tb_gui_track_config *const config = &axis->configs[index];
-    tb_free(config->uniform);
+    tb_blocks_free(&container.gui->blocks, config->uniform);
     *config = (tb_gui_track_config){
         .weight = track->weight, .minsize = track->minsize, .pad = track->pad};
     if (track->uniform != NULL && track->uniform[0] != '\0')
     {
         const size_t length = tb_str_length(track->uniform);
-        config->uniform = tb_malloc(length + 1);
-        memcpy(config->uniform, track->uniform, length + 1);
+        config->uniform = tb_blocks_copy_text(&container.gui->blocks, track->uniform, length);
     }
     tb_gui_mark_widget_layout(container.gui, container.index);
     return true;

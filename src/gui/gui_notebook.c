@@ -27,6 +27,7 @@ typedef struct tb_gui_notebook_tab
 
 typedef struct tb_gui_notebook
 {
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
     tb_gui_notebook_tab *tabs;
     size_t count;
     size_t capacity;
@@ -45,7 +46,7 @@ static void tb_gui_notebook_init(tb_widget widget, void *data)
 {
     tb_gui_notebook *const notebook = data;
 
-    (void)widget;
+    notebook->blocks = &widget.gui->blocks;
     notebook->selected = SIZE_MAX;
     notebook->hot = SIZE_MAX;
     notebook->wanted = SIZE_MAX;
@@ -58,11 +59,11 @@ static void tb_gui_notebook_destroy(tb_widget widget, void *data)
     (void)widget;
     for (size_t index = 0; index < notebook->count; index++)
     {
-        tb_gui_string_free(&notebook->tabs[index].text);
+        tb_gui_string_free(notebook->blocks, &notebook->tabs[index].text);
     }
-    tb_free(notebook->tabs);
-    tb_gui_string_free(&notebook->titles);
-    tb_gui_string_free(&notebook->joined);
+    tb_blocks_free(notebook->blocks, notebook->tabs);
+    tb_gui_string_free(notebook->blocks, &notebook->titles);
+    tb_gui_string_free(notebook->blocks, &notebook->joined);
 }
 
 /* Forget the tabs whose pages were destroyed. */
@@ -75,7 +76,7 @@ static void tb_gui_notebook_prune(tb_gui_notebook *notebook)
     {
         if (!tb_widget_alive(notebook->tabs[index].page))
         {
-            tb_gui_string_free(&notebook->tabs[index].text);
+            tb_gui_string_free(notebook->blocks, &notebook->tabs[index].text);
             continue;
         }
         selected = index == notebook->selected ? kept : selected;
@@ -442,12 +443,12 @@ static bool tb_gui_notebook_set_tabs(tb_widget widget, void *data, const tb_gui_
     tb_gui_notebook *const notebook = data;
     tb_text line = {0};
 
-    tb_gui_string_set(&notebook->titles, value->text);
+    tb_gui_string_set(notebook->blocks, &notebook->titles, value->text);
     for (size_t index = 0; index < notebook->count; index++)
     {
         if (tb_gui_notebook_line(value->text, index, &line))
         {
-            tb_gui_string_set(&notebook->tabs[index].text, line);
+            tb_gui_string_set(notebook->blocks, &notebook->tabs[index].text, line);
         }
     }
     tb_gui_mark_widget_layout(widget.gui, widget.index);
@@ -474,7 +475,7 @@ static bool tb_gui_notebook_get_tabs(tb_widget widget, const void *data, tb_gui_
                tb_size_add(length, 1, &length);
     }
     TB_ASSERT_MSG(fits, "a notebook's tabs are larger than memory");
-    char *const bytes = tb_malloc(length);
+    char *const bytes = tb_blocks_alloc(notebook->blocks, length);
     for (size_t index = 0; index < notebook->count; index++)
     {
         const tb_gui_string *const tab = &notebook->tabs[index].text;
@@ -490,7 +491,7 @@ static bool tb_gui_notebook_get_tabs(tb_widget widget, const void *data, tb_gui_
         at += tab->length;
     }
     bytes[at] = '\0';
-    tb_gui_string_free(&notebook->joined);
+    tb_gui_string_free(notebook->blocks, &notebook->joined);
     notebook->joined = (tb_gui_string){.bytes = bytes, .length = at};
     *value = tb_gui_text(tb_gui_string_text(&notebook->joined));
     return true;
@@ -556,14 +557,14 @@ static void tb_gui_notebook_loaded(tb_widget widget, void *data)
         {
             tb_text line = tb_widget_name(child);
             (void)tb_gui_notebook_line(titles, place, &line);
-            char *const text = tb_malloc(line.length + 1);
+            char *const text = tb_blocks_alloc(notebook->blocks, line.length + 1);
             if (line.length > 0)
             {
                 memcpy(text, line.bytes, line.length);
             }
             text[line.length] = '\0';
             (void)tb_notebook_add(widget, child, text);
-            tb_free(text);
+            tb_blocks_free(notebook->blocks, text);
         }
         place++;
     }
@@ -628,11 +629,12 @@ size_t tb_notebook_add(tb_widget notebook, tb_widget page, const char *text)
     if (data->count == data->capacity)
     {
         data->capacity = data->capacity == 0 ? TB_GUI_NOTEBOOK_FIRST : data->capacity * 2;
-        data->tabs = tb_realloc_array(data->tabs, data->capacity, sizeof(*data->tabs));
+        data->tabs =
+            tb_blocks_realloc_array(data->blocks, data->tabs, data->capacity, sizeof(*data->tabs));
     }
     tb_gui_notebook_tab *const tab = &data->tabs[data->count];
     *tab = (tb_gui_notebook_tab){.page = page};
-    tb_gui_string_set(&tab->text, tb_text_from_cstr(text));
+    tb_gui_string_set(data->blocks, &tab->text, tb_text_from_cstr(text));
     data->count++;
     (void)tb_grid(page, &(tb_grid_options){.sticky = TB_STICKY_NSEW});
     (void)tb_grid_row_configure(notebook, 0, &(tb_grid_track){.weight = 1.0f});
@@ -712,7 +714,7 @@ bool tb_notebook_set_tab_text(tb_widget notebook, size_t index, const char *text
     {
         return false;
     }
-    tb_gui_string_set(&data->tabs[index].text, tb_text_from_cstr(text));
+    tb_gui_string_set(data->blocks, &data->tabs[index].text, tb_text_from_cstr(text));
     tb_gui_mark_widget_layout(notebook.gui, notebook.index);
     return true;
 }

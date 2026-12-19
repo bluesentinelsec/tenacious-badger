@@ -367,6 +367,29 @@ cache lines whatever the scheduler does.
 than a microsecond of work is mostly overhead. Give a job a batch of small
 items, not one.
 
+### Where its memory comes from
+
+A scheduler takes an allocator when it is made, `tb_jobs_options::allocator`
+([memory](memory.md#choosing-the-allocator-of-one-object)); NULL is the
+engine's heap, and costs what it did before a scheduler could take one.
+Everything the scheduler allocates for itself comes from it and goes back to
+it by `tb_jobs_destroy`: the scheduler, its workers and their queues, and
+the blocks that hold its jobs, their dependencies and its timers. Those
+blocks are made as jobs are submitted, a thousand jobs at a time, and kept
+until the scheduler is destroyed, so a scheduler at work allocates only when
+more jobs are unfinished at once than ever were.
+
+**The allocator must be thread-safe.** It is called by `tb_jobs_create` and
+`tb_jobs_destroy` on their thread, and by whichever thread submits a job or
+makes one wait: the callers' threads and the workers, at the same time. Each
+block is asked for at an alignment of 16 bytes, 16 bytes larger than what it
+holds, for the block's size.
+
+Not from it: the worker threads and their stacks, which are the operating
+system's, and whatever a job's function allocates. `jobs_allocator` tests a
+scheduler at work on an allocator that counts: every block comes back, and
+the heap gives nothing.
+
 ## Loops
 
 Most parallel work in an engine is one function applied to a range: the

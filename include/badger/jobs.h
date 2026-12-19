@@ -84,6 +84,7 @@
 #ifndef TB_JOBS_H
 #define TB_JOBS_H
 
+#include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/platform.h"
 
@@ -187,6 +188,23 @@ typedef struct tb_jobs_options
      * service that is given work faster than it does it from growing
      * without end. */
     size_t pending_limit;
+    /** Where the scheduler's memory comes from; copied; NULL is the engine's
+     * heap. Everything the scheduler allocates for itself comes from it and
+     * goes back to it by tb_jobs_destroy(): the scheduler, its workers and
+     * their queues, and the blocks that hold its jobs, their dependencies
+     * and its timers, which are made as jobs are submitted and kept until
+     * the scheduler is destroyed. It is called by tb_jobs_create() and
+     * tb_jobs_destroy() on their thread, and by any thread that submits a
+     * job, makes one wait for another or for its time, or reports from one:
+     * the callers' threads and the workers, at the same time. **It must be
+     * thread-safe.** What its context points to outlives the scheduler.
+     * Each block is asked for at an alignment of 16 bytes, with 16 bytes
+     * before it for its size.
+     *
+     * Not from it: the worker threads themselves and their stacks, which
+     * are the operating system's; and whatever a job's function allocates,
+     * which is the job's. */
+    const tb_allocator *allocator;
 } tb_jobs_options;
 
 /**
@@ -507,8 +525,8 @@ TB_API void tb_jobs_get_counts(const tb_jobs *jobs, tb_jobs_counts *counts);
 /**
  * @brief Name a result, for a log or a message.
  * @param result A result of this module.
- * @return "ok" or "full", with static storage duration; "unknown result"
- * for a value that is no result.
+ * @return "ok" or "full", with static storage duration; "unknown result" for a value that is no
+ * result. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_jobs_result_name(tb_jobs_result result);
@@ -516,8 +534,8 @@ TB_API const char *tb_jobs_result_name(tb_jobs_result result);
 /**
  * @brief Name a status, for a log or a message.
  * @param status A status of a job.
- * @return "unfinished", "succeeded", "failed" or "cancelled", with static
- * storage duration; "unknown status" for a value that is no status.
+ * @return "unfinished", "succeeded", "failed" or "cancelled", with static storage duration;
+ * "unknown status" for a value that is no status. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_job_status_name(tb_job_status status);

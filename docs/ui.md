@@ -247,6 +247,23 @@ functions decide otherwise:
 The interface never opens a window system: it is handed one, which must
 stay open while the interface uses it.
 
+## Memory
+
+An interface takes an allocator when it is made, `tb_ui_options::allocator`
+([memory](memory.md#choosing-the-allocator-of-one-object)); with none it is
+the engine's heap. Everything it allocates for itself comes from the
+allocator and goes back to it by `tb_ui_destroy`: the interface, the state it
+keeps for each widget, its draw commands, and the text of its own clipboard.
+It is called on the thread that builds the interface's frames, so it need not
+be thread-safe. Each block is asked for at an alignment of 16 bytes, 16 bytes
+larger than what it holds, for the block's size.
+
+Not from it: the arena of a frame's text and layouts, whose chunks are the
+heap's and are kept from frame to frame; text a clipboard's read function
+returns, which is the heap's by that function's contract and is copied; and
+what the renderer keeps for what is drawn. `ui_allocator` tests an interface
+on an allocator that counts.
+
 ## Not done yet
 
 - Typing a value into a slider with Ctrl+click.

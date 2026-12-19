@@ -91,22 +91,25 @@ TB_API void tb_vcs_register(tb_vcs_registry *registry, const tb_vcs_backend *bac
  */
 TB_API const tb_vcs_backend *tb_vcs_find(const tb_vcs_registry *registry, const char *name);
 
-/** @brief The number of backends. @param registry Required. */
+/** @brief The number of backends. @param registry Required.
+ * @return The count; 2, `git` and `none`, for a new registry. */
 TB_API size_t tb_vcs_count(const tb_vcs_registry *registry);
 
 /** @brief A backend, in the order they were registered.
- * @param registry Required. @param index Less than tb_vcs_count(). */
+ * @param registry Required. @param index Less than tb_vcs_count().
+ * @return Its table, the registry's, valid until the registry changes or is destroyed. Never NULL.
+ */
 TB_API const tb_vcs_backend *tb_vcs_at(const tb_vcs_registry *registry, size_t index);
 
 /**
  * @brief The built-in git backend, which runs `git` found on PATH.
- * @return A table with static storage duration.
+ * @return A table with static storage duration. Never NULL.
  */
 TB_API const tb_vcs_backend *tb_vcs_git(void);
 
 /**
  * @brief The built-in backend that makes no repository.
- * @return A table with static storage duration.
+ * @return A table with static storage duration. Never NULL.
  */
 TB_API const tb_vcs_backend *tb_vcs_none(void);
 

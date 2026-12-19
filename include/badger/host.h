@@ -191,19 +191,24 @@ typedef struct tb_host_launch
  * @param context Required. @return Never NULL while a scene runs. */
 TB_API tb_renderer *tb_host_context_renderer(tb_host_context *context);
 
-/** @brief The window. @param context Required. @return NULL where the host
- * has none, as a test has none. */
+/** @brief The window. @param context Required.
+ * @return The window, the host's: borrowed, valid as long as the context. NULL where the host has
+ * none, as a test has none. */
 TB_API tb_window *tb_host_context_window(tb_host_context *context);
 
-/** @brief The window's system. @param context Required. @return NULL where
- * the host has none. */
+/** @brief The window's system. @param context Required.
+ * @return The window's system, the host's: borrowed, valid as long as the context. NULL where the
+ * host has none. */
 TB_API tb_window_system *tb_host_context_window_system(tb_host_context *context);
 
-/** @brief The settings registry. @param context Required. */
+/** @brief The settings registry. @param context Required.
+ * @return The registry the host runs with, the program's (tb_host_options::settings, which is
+ * required): borrowed, valid as long as the context. Never NULL. */
 TB_API tb_settings *tb_host_context_settings(tb_host_context *context);
 
 /** @brief The engine's settings, by field. @param context Required.
- * @return Never NULL. */
+ * @return The settings, the program's (tb_host_options::engine): borrowed, valid as long as the
+ * context. Never NULL. */
 TB_API const tb_engine_settings *tb_host_context_engine_settings(tb_host_context *context);
 
 /**
@@ -211,7 +216,8 @@ TB_API const tb_engine_settings *tb_host_context_engine_settings(tb_host_context
  * call. Its voices are silent where the machine has no output, or the host
  * was told --no-audio. A scene stops its voices by destroy.
  * @param context Required.
- * @return Never NULL.
+ * @return The mixer, the host's and the same for every scene: borrowed, valid as long as the
+ * context. Never NULL.
  */
 TB_API tb_mixer *tb_host_context_mixer(tb_host_context *context);
 
@@ -225,11 +231,14 @@ TB_API tb_mixer *tb_host_context_mixer(tb_host_context *context);
 TB_API void tb_host_context_release_clip(tb_host_context *context, tb_mixer_clip *clip);
 
 /** @brief The gamepads, polled by the host once a frame.
- * @param context Required. @return NULL without them. */
+ * @param context Required.
+ * @return The gamepad system, the host's: borrowed, valid as long as the context. NULL without
+ * them. */
 TB_API tb_gamepad_system *tb_host_context_gamepads(tb_host_context *context);
 
 /** @brief The fonts of the engine's catalog. @param context Required.
- * @return NULL where the host has none. */
+ * @return The catalog, the host's: borrowed, valid as long as the context. NULL where the host has
+ * none. */
 TB_API const tb_font_catalog *tb_host_context_fonts(tb_host_context *context);
 
 /** @brief The scene's files: the directory its entry registered, mounted at
@@ -239,15 +248,19 @@ TB_API const tb_font_catalog *tb_host_context_fonts(tb_host_context *context);
 TB_API tb_vfs *tb_host_context_files(tb_host_context *context);
 
 /** @brief The scene's entry, as registered. @param context Required.
- * @return NULL between scenes. */
+ * @return The entry, the program's, in the table it gave the host: borrowed, valid as long as the
+ * context. NULL between scenes. */
 TB_API const tb_host_entry *tb_host_context_entry(tb_host_context *context);
 
 /** @brief What the host's command line asked of the scenes.
- * @param context Required. @return Never NULL. */
+ * @param context Required.
+ * @return What was asked, the context's own copy: valid as long as the context. Never NULL. */
 TB_API const tb_host_launch *tb_host_context_launch(tb_host_context *context);
 
 /** @brief The host's name, which its messages begin with: "badger".
- * @param context Required. @return Never NULL. */
+ * @param context Required.
+ * @return The name, the program's string (tb_host_options::name): borrowed, valid as long as the
+ * context. Never NULL. */
 TB_API const char *tb_host_context_name(const tb_host_context *context);
 
 /** @brief The camera the frame is drawn from; a perspective one until set.
@@ -429,6 +442,13 @@ typedef struct tb_host_program
  * - `run`: run the tool project in the current directory (badger/tool.h),
  *   everything after `--args` its program's arguments, and exit with its
  *   code.
+ * - `test`: run the tests of the tool project in the current directory.
+ * - `doc`: show the documentation of the project there.
+ * - `format`, and `fmt`, the same command: format the project's Ruby.
+ * - `build`, and `package` and `dist`, the same command: ship the tool
+ *   project there as one native program.
+ * - `selftest`: check that this program is whole, its runtime and its
+ *   content.
  * - `help` and `version`, and the program's own `commands`.
  *
  * Its own options, before any command, are `-C DIR`, `--quiet`,
@@ -437,8 +457,9 @@ typedef struct tb_host_program
  * It catches crashes (tb_crash_catch()) and writes their dumps.
  * @param program Required.
  * @param count The number of `values`, as main() has it.
- * @param values The arguments, as main() has them: in the system's
- * encoding, read again as UTF-8 where the system says so.
+ * @param values The arguments, as main() has them: in the system's encoding, read again as UTF-8
+ * where the system says so. Required, the program's name first; borrowed for the call, and never
+ * written.
  * @return The process's exit status: the command's; as tb_host_run()'s for
  * the studio; TB_CLI_EXIT_USAGE for a wrong command line; and EXIT_SUCCESS
  * for help, the version and the list.

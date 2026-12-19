@@ -50,35 +50,31 @@ struct tb_gui_drag_state
     size_t source_capacity;
 };
 
-static char *tb_gui_drag_copy_text(const char *text)
+static char *tb_gui_drag_copy_text(const tb_blocks *blocks, const char *text)
 {
-    const char *const chosen = text != NULL ? text : "";
-    const size_t length = tb_str_length(chosen);
-    char *const copy = tb_malloc(length + 1);
-
-    memcpy(copy, chosen, length + 1);
-    return copy;
+    return tb_blocks_copy_string(blocks, text != NULL ? text : "");
 }
 
-static void tb_gui_drag_payload_free(tb_gui_drag_payload *payload)
+static void tb_gui_drag_payload_free(const tb_blocks *blocks, tb_gui_drag_payload *payload)
 {
-    tb_free(payload->type);
-    tb_free(payload->text);
-    tb_free(payload->data);
+    tb_blocks_free(blocks, payload->type);
+    tb_blocks_free(blocks, payload->text);
+    tb_blocks_free(blocks, payload->data);
     *payload = (tb_gui_drag_payload){0};
 }
 
-static tb_gui_drag_payload tb_gui_drag_payload_copy(const tb_gui_drag_desc *desc)
+static tb_gui_drag_payload tb_gui_drag_payload_copy(const tb_blocks *blocks,
+                                                    const tb_gui_drag_desc *desc)
 {
-    tb_gui_drag_payload payload = {.type = tb_gui_drag_copy_text(desc->type),
-                                   .text = tb_gui_drag_copy_text(desc->text),
+    tb_gui_drag_payload payload = {.type = tb_gui_drag_copy_text(blocks, desc->type),
+                                   .text = tb_gui_drag_copy_text(blocks, desc->text),
                                    .picture = desc->picture,
                                    .picture_size = desc->picture_size,
                                    .user = desc->user};
 
     if (desc->data != NULL && desc->size > 0)
     {
-        payload.data = tb_malloc(desc->size);
+        payload.data = tb_blocks_alloc(blocks, desc->size);
         memcpy(payload.data, desc->data, desc->size);
         payload.size = desc->size;
     }
@@ -101,7 +97,7 @@ static struct tb_gui_drag_state *tb_gui_drag_state_of(tb_gui *gui)
 {
     if (gui->drag == NULL)
     {
-        gui->drag = tb_calloc(1, sizeof(*gui->drag));
+        gui->drag = tb_blocks_calloc(&gui->blocks, 1, sizeof(*gui->drag));
     }
     return gui->drag;
 }
@@ -114,13 +110,13 @@ void tb_gui_drag_free(tb_gui *gui)
     {
         return;
     }
-    tb_gui_drag_payload_free(&state->payload);
+    tb_gui_drag_payload_free(&gui->blocks, &state->payload);
     for (size_t index = 0; index < state->source_count; index++)
     {
-        tb_gui_drag_payload_free(&state->sources[index].payload);
+        tb_gui_drag_payload_free(&gui->blocks, &state->sources[index].payload);
     }
-    tb_free(state->sources);
-    tb_free(state);
+    tb_blocks_free(&gui->blocks, state->sources);
+    tb_blocks_free(&gui->blocks, state);
     gui->drag = NULL;
 }
 
@@ -174,7 +170,7 @@ static void tb_gui_drag_end(tb_gui *gui, bool dropped)
     state->active = false;
     state->carried = false;
     state->drag = (tb_gui_drag){0};
-    tb_gui_drag_payload_free(&state->payload);
+    tb_gui_drag_payload_free(&gui->blocks, &state->payload);
 }
 
 /* Begin a drag of what a description says, from a widget, over a widget. */
@@ -188,7 +184,7 @@ static bool tb_gui_drag_begin(tb_widget source, const tb_gui_drag_desc *desc, bo
     {
         return false;
     }
-    state->payload = tb_gui_drag_payload_copy(desc);
+    state->payload = tb_gui_drag_payload_copy(&gui->blocks, desc);
     state->drag = (tb_gui_drag){.source = source,
                                 .type = state->payload.type,
                                 .data = state->payload.data,
@@ -265,7 +261,7 @@ static void tb_gui_drag_remove_source(tb_gui *gui, tb_gui_drag_source *source)
 {
     struct tb_gui_drag_state *const state = gui->drag;
 
-    tb_gui_drag_payload_free(&source->payload);
+    tb_gui_drag_payload_free(&gui->blocks, &source->payload);
     *source = state->sources[state->source_count - 1];
     state->source_count--;
 }
@@ -291,13 +287,13 @@ bool tb_drag_source(tb_widget widget, const tb_gui_drag_desc *desc)
     if (state->source_count == state->source_capacity)
     {
         state->source_capacity = state->source_capacity > 0 ? state->source_capacity * 2 : 8;
-        state->sources =
-            tb_realloc(state->sources, state->source_capacity * sizeof(*state->sources));
+        state->sources = tb_blocks_realloc(&gui->blocks, state->sources,
+                                           state->source_capacity * sizeof(*state->sources));
     }
     source = &state->sources[state->source_count];
     state->source_count++;
     source->widget = widget;
-    source->payload = tb_gui_drag_payload_copy(desc);
+    source->payload = tb_gui_drag_payload_copy(&gui->blocks, desc);
     return true;
 }
 

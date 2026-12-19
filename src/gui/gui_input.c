@@ -70,7 +70,8 @@ void tb_gui_feed_event(tb_gui *gui, const tb_window_event *event)
     {
         gui->queue_capacity =
             gui->queue_capacity == 0 ? TB_GUI_FIRST_QUEUE : gui->queue_capacity * 2;
-        gui->queue = tb_realloc_array(gui->queue, gui->queue_capacity, sizeof(*gui->queue));
+        gui->queue = tb_blocks_realloc_array(&gui->blocks, gui->queue, gui->queue_capacity,
+                                             sizeof(*gui->queue));
     }
     gui->queue[gui->queue_count] = *event;
     gui->queue_count++;
@@ -300,8 +301,8 @@ bool tb_bind(tb_widget widget, tb_gui_event_kind kind, tb_gui_callback *callback
     if (node->binding_count == node->binding_capacity)
     {
         node->binding_capacity = node->binding_capacity == 0 ? 4u : node->binding_capacity * 2;
-        node->bindings =
-            tb_realloc_array(node->bindings, node->binding_capacity, sizeof(*node->bindings));
+        node->bindings = tb_blocks_realloc_array(&widget.gui->blocks, node->bindings,
+                                                 node->binding_capacity, sizeof(*node->bindings));
     }
     node->bindings[node->binding_count] =
         (tb_gui_binding){.kind = kind, .callback = callback, .user = user};
@@ -464,7 +465,8 @@ bool tb_widget_show_modal(tb_widget widget)
     if (gui->modal_count == gui->modal_capacity)
     {
         gui->modal_capacity = gui->modal_capacity == 0 ? 4u : gui->modal_capacity * 2;
-        gui->modals = tb_realloc_array(gui->modals, gui->modal_capacity, sizeof(*gui->modals));
+        gui->modals = tb_blocks_realloc_array(&gui->blocks, gui->modals, gui->modal_capacity,
+                                              sizeof(*gui->modals));
     }
     gui->modals[gui->modal_count] = widget;
     gui->modal_count++;

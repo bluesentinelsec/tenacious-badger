@@ -190,13 +190,17 @@ typedef enum tb_app_input_kind
 typedef struct tb_app_front_functions tb_app_front_functions;
 
 /** @brief What runs a window: settings, a window, a renderer, a GUI, a
- * loop and sound. Static. @par Threading Thread-safe. */
+ * loop and sound.
+ * @return A table with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_app_front_functions *tb_app_front_window(void);
-/** @brief What runs a terminal's screen of cells. Static.
+/** @brief What runs a terminal's screen of cells.
+ * @return A table with static storage duration; never NULL.
  * @par Threading Thread-safe. */
 TB_API const tb_app_front_functions *tb_app_front_terminal(void);
 /** @brief What runs a program with no front: its `main`, or its `tick`.
- * Static. @par Threading Thread-safe. */
+ * @return A table with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_app_front_functions *tb_app_front_none(void);
 
 /**
@@ -242,24 +246,31 @@ typedef struct tb_app_profile
     tb_gui_appearance appearance; /**< For a window: light or dark. */
 } tb_app_profile;
 
-/** @brief The engine's profile of a desktop GUI application. Static.
+/** @brief The engine's profile of a desktop GUI application.
+ * @return A profile with static storage duration; never NULL.
  * @par Threading Thread-safe. */
 TB_API const tb_app_profile *tb_app_profile_desktop(void);
-/** @brief The engine's profile of a video game. Static.
+/** @brief The engine's profile of a video game.
+ * @return A profile with static storage duration; never NULL.
  * @par Threading Thread-safe. */
 TB_API const tb_app_profile *tb_app_profile_game(void);
-/** @brief The engine's profile of a GUI in a browser: a stub. Static.
+/** @brief The engine's profile of a GUI in a browser: a stub.
+ * @return A profile with static storage duration; never NULL.
  * @par Threading Thread-safe. */
 TB_API const tb_app_profile *tb_app_profile_web(void);
 /** @brief The engine's profile of a GUI on a phone or a tablet: a stub.
  * Its design is in points, 390 by 844, not in the screen's pixels, so that
  * a control's size in units is its size under a finger and the screen's
- * density is the viewport's scale. Static. @par Threading Thread-safe. */
+ * density is the viewport's scale.
+ * @return A profile with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_app_profile *tb_app_profile_mobile(void);
 /** @brief The engine's profile of a command-line program or a daemon.
- * Static. @par Threading Thread-safe. */
+ * @return A profile with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const tb_app_profile *tb_app_profile_console(void);
-/** @brief The engine's profile of a console GUI. Static.
+/** @brief The engine's profile of a console GUI.
+ * @return A profile with static storage duration; never NULL.
  * @par Threading Thread-safe. */
 TB_API const tb_app_profile *tb_app_profile_console_gui(void);
 
@@ -278,13 +289,18 @@ typedef enum tb_app_profile_state
  * @param[out] why Optional; receives, for a stub, a sentence that names
  * the profile and says what to do instead, terminated; empty otherwise.
  * @param capacity Bytes of `why`.
+ * @return #TB_APP_PROFILE_IMPLEMENTED, or #TB_APP_PROFILE_NOT_IMPLEMENTED for
+ * a stub.
  * @par Threading Thread-safe.
  */
 TB_API tb_app_profile_state tb_app_profile_status(const tb_app_profile *profile, char *why,
                                                   size_t capacity);
 
-/** @brief A front's name: "none", "window" or "terminal"; "unknown" for
- * another value. @par Threading Thread-safe. */
+/** @brief A front's name.
+ * @param front Any value.
+ * @return "none", "window" or "terminal", with static storage duration and
+ * never NULL; "unknown" for another value.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_app_front_name(tb_app_front front);
 
 /** @brief A registry of profiles. Created by tb_app_profiles_create();
@@ -294,18 +310,23 @@ typedef struct tb_app_profiles tb_app_profiles;
 /**
  * @brief Make a registry that holds the engine's six profiles, in the
  * order of the table above.
- * @return The registry; never NULL.
+ * @return The registry, the caller's, released by tb_app_profiles_destroy();
+ * never NULL.
+ * @par Errors Running out of memory ends the process.
  * @par Threading Thread-safe; each call makes its own.
  */
 TB_API tb_app_profiles *tb_app_profiles_create(void);
 
-/** @brief Release a registry. NULL is ignored.
+/** @brief Release a registry. The profiles added to it are borrowed and
+ * are not released.
+ * @param profiles The registry; NULL is ignored.
  * @par Threading Externally synchronized. */
 TB_API void tb_app_profiles_destroy(tb_app_profiles *profiles);
 
 /**
  * @brief Add a profile, so that it is found by its name: a project's own,
  * or a native module's.
+ * @param profiles Required.
  * @param profile Required, with a name; borrowed for the registry's life.
  * @return false when another of its name is registered.
  * @par Threading Externally synchronized.
@@ -315,22 +336,29 @@ TB_API bool tb_app_profiles_add(tb_app_profiles *profiles, const tb_app_profile 
 /**
  * @brief Remove a profile by its name: what a native module does when it is
  * unloaded. The engine's own may be removed too.
+ * @param profiles Required. @param name Required.
  * @return false when none has the name.
  * @par Threading Externally synchronized.
  */
 TB_API bool tb_app_profiles_remove(tb_app_profiles *profiles, const char *name);
 
-/** @brief A registered profile, by name. @param name Required.
- * @return NULL when none has it. @par Threading Externally synchronized. */
+/** @brief A registered profile, by name.
+ * @param profiles Required. @param name Required.
+ * @return The profile as it was added: the engine's static one, or the
+ * caller's, borrowed while it is registered; NULL when none has the name.
+ * @par Threading Externally synchronized. */
 TB_API const tb_app_profile *tb_app_profiles_find(const tb_app_profiles *profiles,
                                                   const char *name);
 
 /** @brief How many profiles are registered.
+ * @param profiles Required. @return The count.
  * @par Threading Externally synchronized. */
 TB_API size_t tb_app_profiles_count(const tb_app_profiles *profiles);
 
 /** @brief A registered profile, by index, in the order registered.
- * @return NULL past the end. @par Threading Externally synchronized. */
+ * @param profiles Required. @param index From 0.
+ * @return The profile, as tb_app_profiles_find() gives it; NULL past the
+ * end. @par Threading Externally synchronized. */
 TB_API const tb_app_profile *tb_app_profiles_at(const tb_app_profiles *profiles, size_t index);
 
 /* ---------------------------------------------------------------------------
@@ -724,56 +752,126 @@ TB_API int tb_app_run(const tb_app_desc *desc, tb_app_report *report);
  * What the runner opened: every primitive beneath it.
  * ------------------------------------------------------------------------- */
 
-/** @brief The application's profile, with the description's changes: the
- * runner's copy. @par Threading Stage-owned. */
+/**
+ * @brief The application's profile, with the description's changes: the
+ * runner's copy.
+ * @param app Required; open.
+ * @return The application's copy, valid until tb_app_close(); never NULL.
+ * @par Threading Stage-owned.
+ */
 TB_API const tb_app_profile *tb_app_profile_of(const tb_app *app);
 
-/** @brief The application's name. @par Threading Stage-owned. */
+/**
+ * @brief The application's name.
+ * @param app Required; open.
+ * @return The description's `name`, borrowed as the description is, until
+ * tb_app_close() returns; never NULL.
+ * @par Threading Stage-owned.
+ */
 TB_API const char *tb_app_name(const tb_app *app);
 
-/** @brief Its window; NULL without one. @par Threading Stage-owned. */
+/**
+ * @brief Its window.
+ * @param app Required; open.
+ * @return The runner's, closed by tb_app_close(); NULL without a window.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_window *tb_app_window(tb_app *app);
 
-/** @brief Its window system; NULL without a window.
- * @par Threading Stage-owned. */
+/**
+ * @brief Its window system.
+ * @param app Required; open.
+ * @return The runner's, closed by tb_app_close(); NULL without a window.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_window_system *tb_app_window_system(tb_app *app);
 
-/** @brief Its renderer; NULL without a window. @par Threading Stage-owned. */
+/**
+ * @brief Its renderer.
+ * @param app Required; open.
+ * @return The runner's, destroyed by tb_app_close(); NULL without a window.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_renderer *tb_app_renderer(tb_app *app);
 
-/** @brief Its GUI; NULL without a window, and in a build of the engine
- * that carries no fonts. @par Threading Stage-owned. */
+/**
+ * @brief Its GUI.
+ * @param app Required; open.
+ * @return The runner's, destroyed by tb_app_close(); NULL without a window,
+ * and in a build of the engine that carries no fonts.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_gui *tb_app_gui(tb_app *app);
 
-/** @brief Its game loop; NULL without a window. @par Threading Stage-owned. */
+/**
+ * @brief Its game loop.
+ * @param app Required; open.
+ * @return The runner's, destroyed by tb_app_close(); NULL without a window.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_game_loop *tb_app_loop(tb_app *app);
 
-/** @brief Its input: the description's, or the loop's own; NULL without a
- * window, and with `no_input`. @par Threading Stage-owned. */
+/**
+ * @brief Its input.
+ * @param app Required; open.
+ * @return The description's, borrowed, or the loop's own, valid until
+ * tb_app_close(); NULL without a window, and with `no_input`.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_input *tb_app_input(tb_app *app);
 
-/** @brief Its gamepads: the description's, or the platform's that the loop
- * opened; NULL without a window, with `no_gamepads`, and where the
- * platform has none. @par Threading Stage-owned. */
+/**
+ * @brief Its gamepads.
+ * @param app Required; open.
+ * @return The description's, borrowed, or the platform's that the loop
+ * opened, valid until tb_app_close(); NULL without a window, with
+ * `no_gamepads`, and where the platform has none.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_gamepad_system *tb_app_gamepads(tb_app *app);
 
-/** @brief Its settings; NULL without a window. @par Threading Stage-owned. */
+/**
+ * @brief Its settings.
+ * @param app Required; open.
+ * @return The description's, borrowed, or the runner's own, valid until
+ * tb_app_close(); NULL without a window.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_settings *tb_app_settings(tb_app *app);
 
-/** @brief The engine's settings, by field; NULL without a window.
- * @par Threading Stage-owned. */
+/**
+ * @brief The engine's settings, by field.
+ * @param app Required; open.
+ * @return The description's, borrowed, or the runner's own, valid until
+ * tb_app_close(); NULL without a window.
+ * @par Threading Stage-owned.
+ */
 TB_API const tb_engine_settings *tb_app_engine_settings(const tb_app *app);
 
-/** @brief Its font catalog; NULL without a window.
- * @par Threading Stage-owned. */
+/**
+ * @brief Its font catalog.
+ * @param app Required; open.
+ * @return The runner's, destroyed by tb_app_close(); NULL without a window.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_font_catalog *tb_app_fonts(tb_app *app);
 
-/** @brief Its terminal; NULL but for a terminal's front.
- * @par Threading Stage-owned. */
+/**
+ * @brief Its terminal.
+ * @param app Required; open.
+ * @return The description's, borrowed, or the process's own that the runner
+ * opened and closes; NULL but for a terminal's front.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_terminal *tb_app_terminal(tb_app *app);
 
-/** @brief Its screen; NULL but for a terminal's front.
- * @par Threading Stage-owned. */
+/**
+ * @brief Its screen.
+ * @param app Required; open.
+ * @return The runner's, destroyed by tb_app_close(); NULL but for a
+ * terminal's front.
+ * @par Threading Stage-owned.
+ */
 TB_API tb_screen *tb_app_screen(tb_app *app);
 
 /**
@@ -784,6 +882,7 @@ TB_API tb_screen *tb_app_screen(tb_app *app);
  * reads its layouts and themes through it (tb_gui_load_file()).
  * @return The VFS; NULL for a terminal's front or none, unless the
  * description gave one. The runner's own lasts until tb_app_close().
+ * @param app Required; open.
  * @par Threading Stage-owned.
  */
 TB_API struct tb_vfs *tb_app_vfs(tb_app *app);
@@ -795,6 +894,7 @@ TB_API struct tb_vfs *tb_app_vfs(tb_app *app);
  * while the loop is paused, and closes it.
  * @return The facade; NULL without a window, and with `no_audio`. The
  * runner's, valid until tb_app_close(), and not closed by the caller.
+ * @param app Required; open.
  * @par Threading Stage-owned.
  */
 TB_API struct tb_audio *tb_app_audio(tb_app *app);
@@ -806,6 +906,7 @@ TB_API struct tb_audio *tb_app_audio(tb_app *app);
  * @return The scheduler: the description's, or the runner's own, which
  * tb_app_close() destroys once its jobs have finished; NULL with
  * `no_jobs`.
+ * @param app Required; open.
  * @par Threading Stage-owned.
  */
 TB_API struct tb_jobs *tb_app_jobs(tb_app *app);
@@ -816,17 +917,24 @@ TB_API struct tb_jobs *tb_app_jobs(tb_app *app);
  * @return The saves; NULL without a window, and when the description
  * asked for none. The runner's, valid until tb_app_close(), which finishes
  * the writes under way and closes them; not closed by the caller.
+ * @param app Required; open.
  * @par Threading Stage-owned.
  */
 TB_API struct tb_save_games *tb_app_saves(tb_app *app);
 
-/** @brief The allocator the runner allocates with: the description's, or
- * the heap. Valid until tb_app_close(). @par Threading Stage-owned. */
+/**
+ * @brief The allocator the runner allocates with: the description's, or
+ * the heap.
+ * @param app Required; open.
+ * @return The runner's copy, valid until tb_app_close(); never NULL.
+ * @par Threading Stage-owned.
+ */
 TB_API const tb_allocator *tb_app_allocator(const tb_app *app);
 
 /**
  * @brief The last failure the runner met, as its `report` callback was
  * told: one the run went on from, or the one that ends it.
+ * @param app Required; open.
  * @param[out] report Required; #TB_APP_OK and "" when nothing has failed.
  * @par Threading Stage-owned.
  */
@@ -1011,6 +1119,7 @@ TB_API void tb_app_end_frame(tb_app *app);
 /**
  * @brief The camera the 3D scene is drawn from, from the next frame on. An
  * application begins with a perspective camera at the origin.
+ * @param app Required; open, with a window.
  * @param camera Required; copied.
  * @par Threading Stage-owned.
  */
@@ -1018,12 +1127,16 @@ TB_API void tb_app_set_camera(tb_app *app, const tb_camera *camera);
 
 /** @brief The color behind everything in the viewport, from the next frame
  * on. An application begins with its look's window color.
+ * @param app Required; open. @param color Red, green, blue and alpha, each
+ * from 0 to 1.
  * @par Threading Stage-owned. */
 TB_API void tb_app_set_clear(tb_app *app, tb_vec4 color);
 
 /**
  * @brief Stop the run after the step being run: tb_app_step() returns
  * false, and tb_app_close() returns `status`.
+ * @param app Required; open. @param status The process's exit status: 0
+ * for success.
  * @par Threading Stage-owned.
  */
 TB_API void tb_app_quit(tb_app *app, int status);
@@ -1032,7 +1145,9 @@ TB_API void tb_app_quit(tb_app *app, int status);
  * @brief Draw the GUI by a look, in an appearance, from now on, and keep
  * the choice in the `interface.look` and `interface.appearance` settings,
  * as a player's.
+ * @param app Required; open.
  * @param name A look registered with the GUI (tb_gui_register_look()).
+ * @param appearance Light or dark.
  * @return false, with nothing changed, without a GUI or for a look it does
  * not have.
  * @par Threading Stage-owned.
@@ -1040,7 +1155,8 @@ TB_API void tb_app_quit(tb_app *app, int status);
 TB_API bool tb_app_set_look(tb_app *app, const char *name, tb_gui_appearance appearance);
 
 /** @brief Switch between the light and the dark appearance, keeping the
- * look: the toggle. @return The appearance it now has.
+ * look: the toggle. @param app Required; open.
+ * @return The appearance it now has.
  * @par Threading Stage-owned. */
 TB_API tb_gui_appearance tb_app_toggle_appearance(tb_app *app);
 

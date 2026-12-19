@@ -124,7 +124,7 @@ TB_API size_t tb_shader_library_count(const tb_shader_library *library);
  * @brief The compiler that wrote a library, as it named itself
  * (tb_dxc_version(), tb_d3dcompiler_version()).
  * @param library Required.
- * @return UTF-8, NUL-terminated; valid until the library is closed.
+ * @return UTF-8, NUL-terminated; never NULL. The library's, valid until the library is closed.
  */
 TB_API const char *tb_shader_library_compiler(const tb_shader_library *library);
 
@@ -292,7 +292,8 @@ TB_API bool tb_shader_library_writer_add(tb_shader_library_writer *writer, const
  * shaders, as it names itself (tb_dxc_version(), tb_d3dcompiler_version()); at most
  * TB_SHADER_LIBRARY_MAX_COMPILER bytes.
  * @param arena Where the bytes are written, aligned to 8 bytes.
- * @param[out] bytes Required. The library, on true.
+ * @param[out] bytes Required. The library, on true: the arena's, valid until the arena is reset,
+ * rewound past it or destroyed. Unchanged on false.
  * @param[out] size Required. Bytes of the library, on true.
  * @return true; false for a compiler's name too long, or a library over
  * TB_SHADER_LIBRARY_MAX_SIZE.

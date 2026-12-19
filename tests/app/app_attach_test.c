@@ -350,7 +350,7 @@ TB_TEST(app_attach, an_attachment_is_told_of_the_stop_on_every_front_and_when_st
 /* A registry with a save format of the test's own. */
 static tb_data_registry *save_registry(void)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_type *state = NULL;
 
     TB_TEST_REQUIRE_UINT(

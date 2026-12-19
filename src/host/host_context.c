@@ -340,7 +340,7 @@ tb_mixer *tb_host_context_mixer(tb_host_context *context)
     {
         return context->mixer;
     }
-    context->mixer = tb_mixer_create(&format, TB_HOST_AUDIO_VOICES);
+    context->mixer = tb_mixer_create(&format, TB_HOST_AUDIO_VOICES, NULL);
     tb_mixer_apply_settings(context->mixer, context->desc.engine, true);
     if (context->desc.audio && !context->audio_tried)
     {

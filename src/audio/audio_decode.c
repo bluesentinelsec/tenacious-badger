@@ -34,15 +34,16 @@ tb_audio_result tb_audio_open_path(const tb_audio *audio, const char *path, tb_s
     }
     if (audio->vfs != NULL)
     {
-        const tb_vfs_result result = tb_vfs_open(audio->vfs, path, length, NULL, stream);
+        const tb_vfs_result result =
+            tb_vfs_open(audio->vfs, path, length, &audio->blocks.allocator, stream);
         if (result == TB_VFS_OK)
         {
             return TB_AUDIO_OK;
         }
         return result == TB_VFS_NOT_FOUND ? TB_AUDIO_NOT_FOUND : TB_AUDIO_INPUT_FAILED;
     }
-    const tb_fs_result result =
-        tb_stream_open_file((tb_path_view){path, length}, TB_FILE_READ, NULL, stream);
+    const tb_fs_result result = tb_stream_open_file((tb_path_view){path, length}, TB_FILE_READ,
+                                                    &audio->blocks.allocator, stream);
     if (result == TB_FS_OK)
     {
         return TB_AUDIO_OK;
@@ -111,7 +112,7 @@ tb_audio_result tb_audio_open_decoder(const tb_audio *audio, const char *path, t
     }
     *info = (tb_audio_decoder_info){0};
     message[0] = '\0';
-    result = chosen->begin(source, state, info, message, capacity);
+    result = chosen->begin(source, &audio->blocks.allocator, state, info, message, capacity);
     if (result == TB_AUDIO_OK && (info->channels == 0 || info->channels > TB_SOUND_MAX_CHANNELS ||
                                   info->sample_rate == 0 || info->sample_rate > TB_SOUND_MAX_RATE))
     {
@@ -147,8 +148,9 @@ tb_audio_result tb_audio_add_decoder(tb_audio *audio, const tb_audio_decoder *de
     if (audio->decoder_count == audio->decoder_capacity)
     {
         audio->decoder_capacity = audio->decoder_capacity != 0 ? audio->decoder_capacity * 2 : 4;
-        audio->decoders = tb_realloc_array((void *)audio->decoders, audio->decoder_capacity,
-                                           sizeof(*audio->decoders));
+        audio->decoders =
+            tb_blocks_realloc_array(&audio->blocks, (void *)audio->decoders,
+                                    audio->decoder_capacity, sizeof(*audio->decoders));
     }
     audio->decoders[audio->decoder_count] = decoder;
     audio->decoder_count++;
@@ -174,6 +176,7 @@ const tb_audio_decoder *tb_audio_decoder_at(const tb_audio *audio, size_t index)
 
 typedef struct tb_audio_wav
 {
+    tb_blocks blocks; /* The facade's allocator, as `begin` was given it. */
     tb_wav_reader *reader;
     tb_wav_info info;
     size_t frame_bytes;  /* Of a frame as the reader decodes it. */
@@ -214,20 +217,22 @@ static bool tb_audio_wav_probe(const unsigned char *bytes, size_t length)
            memcmp(bytes, "BW64", 4) == 0;
 }
 
-static tb_audio_result tb_audio_wav_open(tb_stream *source, void **state,
-                                         tb_audio_decoder_info *info, char *message,
+static tb_audio_result tb_audio_wav_open(tb_stream *source, const tb_allocator *allocator,
+                                         void **state, tb_audio_decoder_info *info, char *message,
                                          size_t capacity)
 {
+    const tb_blocks blocks = tb_blocks_make(allocator);
     tb_wav_error error = {0};
     tb_wav_reader *reader = NULL;
-    const tb_wav_result result = tb_wav_reader_open(source, NULL, &reader, &error);
+    const tb_wav_result result = tb_wav_reader_open(source, allocator, &reader, &error);
 
     if (result != TB_WAV_OK)
     {
         (void)tb_fmt_buffer(message, capacity, "%s", error.message);
         return tb_audio_wav_result(result);
     }
-    tb_audio_wav *const wav = tb_calloc(1, sizeof(*wav));
+    tb_audio_wav *const wav = tb_blocks_calloc(&blocks, 1, sizeof(*wav));
+    wav->blocks = blocks;
     wav->reader = reader;
     tb_wav_reader_info(reader, &wav->info);
     wav->frame_bytes = tb_sound_format_size(wav->info.spec.format) * wav->info.spec.channels;
@@ -260,7 +265,7 @@ static tb_audio_result tb_audio_wav_read(void *state, float *frames, size_t capa
     const size_t bytes = capacity_frames * wav->frame_bytes;
     if (bytes > wav->raw_capacity)
     {
-        wav->raw = tb_realloc(wav->raw, bytes);
+        wav->raw = tb_blocks_realloc(&wav->blocks, wav->raw, bytes);
         wav->raw_capacity = bytes;
     }
     const tb_wav_result result = tb_wav_reader_read(wav->reader, wav->raw, bytes, decoded, &error);
@@ -275,8 +280,8 @@ static tb_audio_result tb_audio_wav_read(void *state, float *frames, size_t capa
         return TB_AUDIO_OK;
     }
     /* The sound's own conversion to floats, over the bytes in place. */
-    if (tb_sound_create_borrowed(&wav->info.spec, wav->raw, *decoded * wav->frame_bytes, NULL,
-                                 &view) != TB_SOUND_OK)
+    if (tb_sound_create_borrowed(&wav->info.spec, wav->raw, *decoded * wav->frame_bytes,
+                                 &wav->blocks.allocator, &view) != TB_SOUND_OK)
     {
         *decoded = 0;
         (void)tb_fmt_buffer(message, capacity, "%s", "wav: frames no sound can hold");
@@ -302,9 +307,11 @@ static void tb_audio_wav_close(void *state)
 {
     tb_audio_wav *const wav = state;
 
+    const tb_blocks blocks = wav->blocks;
+
     tb_wav_reader_close(wav->reader);
-    tb_free(wav->raw);
-    tb_free(wav);
+    tb_blocks_free(&blocks, wav->raw);
+    tb_blocks_free(&blocks, wav);
 }
 
 const tb_audio_decoder *tb_audio_wav_decoder(void)
@@ -323,9 +330,10 @@ const tb_audio_decoder *tb_audio_wav_decoder(void)
  * ------------------------------------------------------------------------- */
 
 /* Decode every frame of an open decoder into memory the caller frees. */
-static tb_audio_result tb_audio_decode_all(const tb_audio_decoder *decoder, void *state,
-                                           const tb_audio_decoder_info *info, float **frames,
-                                           size_t *frame_count, char *message, size_t capacity)
+static tb_audio_result tb_audio_decode_all(const tb_blocks *blocks, const tb_audio_decoder *decoder,
+                                           void *state, const tb_audio_decoder_info *info,
+                                           float **frames, size_t *frame_count, char *message,
+                                           size_t capacity)
 {
     const size_t channels = info->channels;
     const size_t most = SIZE_MAX / sizeof(float) / channels;
@@ -335,7 +343,7 @@ static tb_audio_result tb_audio_decode_all(const tb_audio_decoder *decoder, void
         room = info->frame_count < TB_AUDIO_FIRST_FRAMES ? (size_t)info->frame_count
                                                          : TB_AUDIO_FIRST_FRAMES;
     }
-    float *held = tb_calloc(room * channels, sizeof(float));
+    float *held = tb_blocks_calloc(blocks, room * channels, sizeof(float));
     size_t count = 0;
 
     for (;;)
@@ -345,18 +353,18 @@ static tb_audio_result tb_audio_decode_all(const tb_audio_decoder *decoder, void
         {
             if (room > most / 2)
             {
-                tb_free(held);
+                tb_blocks_free(blocks, held);
                 (void)tb_fmt_buffer(message, capacity, "%s", "more frames than memory can hold");
                 return TB_AUDIO_TOO_LARGE;
             }
             room *= 2;
-            held = tb_realloc_array(held, room * channels, sizeof(float));
+            held = tb_blocks_realloc_array(blocks, held, room * channels, sizeof(float));
         }
         const tb_audio_result result = decoder->decode(state, held + count * channels, room - count,
                                                        &decoded, message, capacity);
         if (result != TB_AUDIO_OK)
         {
-            tb_free(held);
+            tb_blocks_free(blocks, held);
             return result;
         }
         if (decoded == 0)
@@ -389,8 +397,8 @@ tb_audio_result tb_audio_decode_clip(tb_audio *audio, const char *path, tb_mixer
     {
         return tb_audio_fail(audio, result, "%s: %s", path, message);
     }
-    result =
-        tb_audio_decode_all(decoder, state, &info, &frames, &frame_count, message, sizeof(message));
+    result = tb_audio_decode_all(&audio->blocks, decoder, state, &info, &frames, &frame_count,
+                                 message, sizeof(message));
     decoder->release(state);
     (void)tb_stream_close(&source);
     if (result != TB_AUDIO_OK)
@@ -401,10 +409,10 @@ tb_audio_result tb_audio_decode_clip(tb_audio *audio, const char *path, tb_mixer
         .format = TB_SOUND_FORMAT_F32, .sample_rate = info.sample_rate, .channels = info.channels};
     tb_sound_result made =
         frame_count != 0
-            ? tb_sound_create_copy(&spec, frames, frame_count * info.channels * sizeof(float), NULL,
-                                   &sound)
+            ? tb_sound_create_copy(&spec, frames, frame_count * info.channels * sizeof(float),
+                                   &audio->blocks.allocator, &sound)
             : TB_SOUND_INVALID;
-    tb_free(frames);
+    tb_blocks_free(&audio->blocks, frames);
     if (made == TB_SOUND_OK && info.has_loop && info.loop_start < info.loop_end &&
         info.loop_end <= frame_count)
     {

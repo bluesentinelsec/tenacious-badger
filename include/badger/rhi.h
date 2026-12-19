@@ -299,11 +299,15 @@ typedef enum tb_rhi_format
 } tb_rhi_format;
 
 /** @brief Bytes of one element of a format.
+ * @param format Any value.
  * @return 0 for #TB_RHI_FORMAT_UNKNOWN or a value out of range.
  * @par Threading Thread-safe. */
 TB_API uint32_t tb_rhi_format_size(tb_rhi_format format);
 
 /** @brief Whether a format holds depth.
+ * @param format Any value.
+ * @return true for #TB_RHI_FORMAT_D32_FLOAT and #TB_RHI_FORMAT_D24_UNORM_S8_UINT; false for every
+ * other value.
  * @par Threading Thread-safe. */
 TB_API bool tb_rhi_format_is_depth(tb_rhi_format format);
 
@@ -311,11 +315,15 @@ TB_API bool tb_rhi_format_is_depth(tb_rhi_format format);
  * the larger side down to 1, the first included. 1024 by 512 has 11.
  * @param width Texels; more than 0.
  * @param height Texels; more than 0.
+ * @return How many levels; at least 1.
  * @par Threading Thread-safe. */
 TB_API uint32_t tb_rhi_mip_count(uint32_t width, uint32_t height);
 
 /** @brief Texels of a side at a level: the first level's halved `mip`
  * times, rounded down, and never less than 1.
+ * @param size Texels of the first level's side.
+ * @param mip The level; 0 is the first. Any value: 32 and more give 1.
+ * @return Texels; at least 1.
  * @par Threading Thread-safe. */
 TB_API uint32_t tb_rhi_mip_size(uint32_t size, uint32_t mip);
 
@@ -677,7 +685,8 @@ typedef struct tb_rhi_texture_copy
  * each other was passed over.
  *
  * @param options Required non-null.
- * @param device Required non-null; set to the device, or to NULL on failure.
+ * @param device Required non-null; set to the device, the caller's to destroy with
+ * tb_rhi_device_destroy(), or to NULL on failure.
  * @param error May be NULL; on failure, says why.
  * @return #TB_RHI_OK, or why there is no device: #TB_RHI_UNAVAILABLE where
  * the backend named, or every backend `auto` tried, is unavailable on this
@@ -695,9 +704,10 @@ TB_API tb_rhi_result tb_rhi_device_create(const tb_rhi_device_options *options,
  * @param window Window identifying the display. Its window system must outlive
  * the device. NULL selects an offscreen device as in tb_rhi_device_create().
  * @param options Device options, as for tb_rhi_device_create().
- * @param device Receives the device, or NULL on failure.
+ * @param device Required non-null; receives the device, the caller's to destroy with
+ * tb_rhi_device_destroy(), or NULL on failure.
  * @param error Optional diagnostic.
- * @return The result of selecting and opening the requested backend.
+ * @return As tb_rhi_device_create().
  * @par Threading Stage-owned: the window's thread when a window is supplied.
  */
 TB_API tb_rhi_result tb_rhi_device_create_for_window(struct tb_window *window,
@@ -738,12 +748,17 @@ TB_API tb_rhi_result tb_rhi_device_stage_resources(tb_rhi_device *source,
  * @brief Stage resources on the native display of a future presentation window.
  * @param window Window identifying the destination display, as for
  * tb_rhi_device_create_for_window().
- * @param source Source device, externally synchronized between frames.
- * @param options Destination device options.
- * @param resources Live handles to reproduce, as for tb_rhi_device_stage_resources().
- * @param staged Receives the independent destination, or NULL on failure.
+ * @param source Source device, externally synchronized between frames; required.
+ * @param options Destination device options; required.
+ * @param resources Live handles to reproduce, as for tb_rhi_device_stage_resources(); required.
+ * @param staged Required non-null; receives the independent destination, the caller's to destroy
+ * with tb_rhi_device_destroy(), or NULL on failure.
  * @param error Optional diagnostic.
- * @return #TB_RHI_OK or a device or resource allocation error.
+ * @return #TB_RHI_OK; what tb_rhi_device_create_for_window() returns when the destination device
+ * cannot be made; #TB_RHI_UNAVAILABLE when the destination cannot hold a resource selected: a
+ * swap-chain image, a texture larger than its limit, or a descriptor index past its heaps;
+ * otherwise what the destination's backend returns for a resource it cannot allocate. The source
+ * stays usable.
  * @par Threading Stage-owned: the window's thread with exclusive access to the source.
  */
 TB_API tb_rhi_result tb_rhi_device_stage_resources_for_window(
@@ -803,18 +818,23 @@ TB_API void tb_rhi_device_info_of(const tb_rhi_device *device, tb_rhi_device_inf
 
 /**
  * @brief The name of a backend, as `graphics.renderer` spells it: "d3d12".
- * @return A static string; "unknown" for a value out of range.
+ * @param backend Any value.
+ * @return A static string; "unknown" for a value out of range. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_rhi_backend_name(tb_rhi_backend backend);
 
 /** @brief Whether this build contains the named backend. Automatic selection is not a backend.
+ * @param backend Any value.
+ * @return true for the null backend, and for a backend this platform builds that is written; false
+ * for #TB_RHI_BACKEND_AUTOMATIC and for a value out of range.
  * @par Threading Thread-safe. Runtime device capabilities are queried upon creation. */
 TB_API bool tb_rhi_backend_implemented(tb_rhi_backend backend);
 
 /**
  * @brief The name of a result: "TB_RHI_OK".
- * @return A static string; "unknown" for a value out of range.
+ * @param result Any value.
+ * @return A static string; "unknown" for a value out of range. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_rhi_result_name(tb_rhi_result result);
@@ -825,17 +845,26 @@ TB_API const char *tb_rhi_result_name(tb_rhi_result result);
  * @param desc Required non-null; `size` more than 0.
  * @param buffer Required non-null; set to the buffer, or to none on failure.
  * @param error May be NULL; on failure, says why.
+ * @return #TB_RHI_OK, or why there is no buffer: #TB_RHI_OUT_OF_MEMORY where memory ran out, or
+ * where every bindless index is in use and shaders are to reach the buffer by one;
+ * #TB_RHI_UNAVAILABLE where the backend makes no such buffer; #TB_RHI_DEVICE_LOST; or
+ * #TB_RHI_SYSTEM_ERROR where the graphics API refused.
  */
 TB_API tb_rhi_result tb_rhi_buffer_create(tb_rhi_device *device, const tb_rhi_buffer_desc *desc,
                                           tb_rhi_buffer *buffer, tb_rhi_error *error);
 
-/** @brief Destroy a buffer; see Lifetimes. A none buffer is ignored. */
+/** @brief Destroy a buffer; see Lifetimes. A none buffer is ignored.
+ * @param device Required non-null.
+ * @param buffer A live buffer of the device, or none. */
 TB_API void tb_rhi_buffer_destroy(tb_rhi_device *device, tb_rhi_buffer buffer);
 
 /**
  * @brief Write to a buffer of #TB_RHI_MEMORY_UPLOAD.
- * @param data Required non-null; `size` bytes, copied.
+ * @param device Required non-null.
+ * @param buffer A live buffer of the device; not none.
  * @param offset Plus `size`, within the buffer.
+ * @param data Required non-null; `size` bytes, copied.
+ * @param size How many bytes to write.
  * @par Threading Thread-safe; the GPU must not be reading those bytes.
  */
 TB_API void tb_rhi_buffer_write(tb_rhi_device *device, tb_rhi_buffer buffer, uint64_t offset,
@@ -844,23 +873,34 @@ TB_API void tb_rhi_buffer_write(tb_rhi_device *device, tb_rhi_buffer buffer, uin
 /**
  * @brief Read from a buffer of #TB_RHI_MEMORY_READBACK, once the GPU has
  * finished writing it.
- * @param data Required non-null; receives `size` bytes.
+ * @param device Required non-null.
+ * @param buffer A live buffer of the device; not none.
  * @param offset Plus `size`, within the buffer.
+ * @param data Required non-null; receives `size` bytes.
+ * @param size How many bytes to read.
  */
 TB_API void tb_rhi_buffer_read(tb_rhi_device *device, tb_rhi_buffer buffer, uint64_t offset,
                                void *data, size_t size);
 
 /** @brief What a buffer was made with; its name is NULL.
+ * @param device Required non-null.
+ * @param buffer A live buffer of the device; not none.
  * @param desc Required non-null; filled. */
 TB_API void tb_rhi_buffer_desc_of(tb_rhi_device *device, tb_rhi_buffer buffer,
                                   tb_rhi_buffer_desc *desc);
 
 /** @brief The index by which shaders read a buffer of
- * #TB_RHI_BUFFER_SHADER_READ, or #TB_RHI_NO_INDEX. */
+ * #TB_RHI_BUFFER_SHADER_READ, or #TB_RHI_NO_INDEX.
+ * @param device Required non-null.
+ * @param buffer A live buffer of the device; not none.
+ * @return The index, or #TB_RHI_NO_INDEX for a buffer made without #TB_RHI_BUFFER_SHADER_READ. */
 TB_API uint32_t tb_rhi_buffer_index(tb_rhi_device *device, tb_rhi_buffer buffer);
 
 /** @brief The index by which shaders write a buffer of #TB_RHI_BUFFER_STORAGE,
- * or #TB_RHI_NO_INDEX. */
+ * or #TB_RHI_NO_INDEX.
+ * @param device Required non-null.
+ * @param buffer A live buffer of the device; not none.
+ * @return The index, or #TB_RHI_NO_INDEX for a buffer made without #TB_RHI_BUFFER_STORAGE. */
 TB_API uint32_t tb_rhi_buffer_storage_index(tb_rhi_device *device, tb_rhi_buffer buffer);
 
 /**
@@ -869,71 +909,108 @@ TB_API uint32_t tb_rhi_buffer_storage_index(tb_rhi_device *device, tb_rhi_buffer
  * @param desc Required non-null.
  * @param texture Required non-null; set to the texture, or to none on failure.
  * @param error May be NULL; on failure, says why.
+ * @return #TB_RHI_OK, or why there is no texture: #TB_RHI_UNAVAILABLE where a side is more than
+ * the device's tb_rhi_device_info::max_texture_size, or the backend makes no such texture;
+ * #TB_RHI_OUT_OF_MEMORY where memory ran out, or where every bindless index is in use and shaders
+ * are to reach the texture by one; #TB_RHI_DEVICE_LOST; or #TB_RHI_SYSTEM_ERROR where the graphics
+ * API refused.
  */
 TB_API tb_rhi_result tb_rhi_texture_create(tb_rhi_device *device, const tb_rhi_texture_desc *desc,
                                            tb_rhi_texture *texture, tb_rhi_error *error);
 
 /** @brief Destroy a texture; see Lifetimes. A none texture is ignored; a swap
- * chain's images are not the caller's to destroy. */
+ * chain's images are not the caller's to destroy.
+ * @param device Required non-null.
+ * @param texture A live texture of the device that the caller made, or none. */
 TB_API void tb_rhi_texture_destroy(tb_rhi_device *device, tb_rhi_texture texture);
 
 /** @brief What a texture was made with, its defaults filled in; its name is
  * NULL.
+ * @param device Required non-null.
+ * @param texture A live texture of the device; not none.
  * @param desc Required non-null; filled. */
 TB_API void tb_rhi_texture_desc_of(tb_rhi_device *device, tb_rhi_texture texture,
                                    tb_rhi_texture_desc *desc);
 
 /** @brief The index by which shaders sample a texture of
- * #TB_RHI_TEXTURE_SAMPLED, or #TB_RHI_NO_INDEX. */
+ * #TB_RHI_TEXTURE_SAMPLED, or #TB_RHI_NO_INDEX.
+ * @param device Required non-null.
+ * @param texture A live texture of the device; not none.
+ * @return The index, or #TB_RHI_NO_INDEX for a texture made without #TB_RHI_TEXTURE_SAMPLED. */
 TB_API uint32_t tb_rhi_texture_index(tb_rhi_device *device, tb_rhi_texture texture);
 
 /** @brief The index by which shaders write a texture of
- * #TB_RHI_TEXTURE_STORAGE, its first level, or #TB_RHI_NO_INDEX. */
+ * #TB_RHI_TEXTURE_STORAGE, its first level, or #TB_RHI_NO_INDEX.
+ * @param device Required non-null.
+ * @param texture A live texture of the device; not none.
+ * @return The index, or #TB_RHI_NO_INDEX for a texture made without #TB_RHI_TEXTURE_STORAGE. */
 TB_API uint32_t tb_rhi_texture_storage_index(tb_rhi_device *device, tb_rhi_texture texture);
 
 /** @brief The index by which shaders write one level of a texture of
  * #TB_RHI_TEXTURE_STORAGE, or #TB_RHI_NO_INDEX for any other texture. Level
  * 0 is tb_rhi_texture_storage_index()'s. A compute shader that makes a
  * level from the one before reads one index and writes the next.
- * @param mip Below the texture's levels. */
+ * @param device Required non-null.
+ * @param texture A live texture of the device; not none.
+ * @param mip Below the texture's levels.
+ * @return The index, or #TB_RHI_NO_INDEX for a texture made without #TB_RHI_TEXTURE_STORAGE. */
 TB_API uint32_t tb_rhi_texture_storage_mip_index(tb_rhi_device *device, tb_rhi_texture texture,
                                                  uint32_t mip);
 
 /**
  * @brief Make a sampler.
+ * @param device Required non-null.
  * @param desc Required non-null.
  * @param sampler Required non-null; set to the sampler, or to none on failure.
  * @param error May be NULL; on failure, says why.
+ * @return #TB_RHI_OK, or why there is no sampler: #TB_RHI_OUT_OF_MEMORY where every bindless
+ * sampler index is in use, or memory ran out; #TB_RHI_UNAVAILABLE where the backend makes no such
+ * sampler; #TB_RHI_DEVICE_LOST; or #TB_RHI_SYSTEM_ERROR where the graphics API refused.
  */
 TB_API tb_rhi_result tb_rhi_sampler_create(tb_rhi_device *device, const tb_rhi_sampler_desc *desc,
                                            tb_rhi_sampler *sampler, tb_rhi_error *error);
 
-/** @brief Destroy a sampler; see Lifetimes. A none sampler is ignored. */
+/** @brief Destroy a sampler; see Lifetimes. A none sampler is ignored.
+ * @param device Required non-null.
+ * @param sampler A live sampler of the device, or none. */
 TB_API void tb_rhi_sampler_destroy(tb_rhi_device *device, tb_rhi_sampler sampler);
 
-/** @brief The index by which shaders reach a sampler. */
+/** @brief The index by which shaders reach a sampler.
+ * @param device Required non-null.
+ * @param sampler A live sampler of the device; not none.
+ * @return The index; never #TB_RHI_NO_INDEX. */
 TB_API uint32_t tb_rhi_sampler_index(tb_rhi_device *device, tb_rhi_sampler sampler);
 
 /**
  * @brief Make a shader from bytes made for this device's backend.
+ * @param device Required non-null.
  * @param desc Required non-null.
  * @param shader Required non-null; set to the shader, or to none on failure.
- * @param error May be NULL; on failure, says why: bytes the backend rejects
- * are #TB_RHI_SYSTEM_ERROR.
+ * @param error May be NULL; on failure, says why.
+ * @return #TB_RHI_OK, or why there is no shader. Bytes the backend does not take are
+ * #TB_RHI_SYSTEM_ERROR on some backends and #TB_RHI_UNAVAILABLE on others; the null backend takes
+ * any. #TB_RHI_UNAVAILABLE is also a shader this device cannot run; #TB_RHI_OUT_OF_MEMORY and
+ * #TB_RHI_DEVICE_LOST are as the graphics API reports.
  */
 TB_API tb_rhi_result tb_rhi_shader_create(tb_rhi_device *device, const tb_rhi_shader_desc *desc,
                                           tb_rhi_shader *shader, tb_rhi_error *error);
 
 /** @brief Destroy a shader. Pipelines made from it keep working. A none
- * shader is ignored. */
+ * shader is ignored.
+ * @param device Required non-null.
+ * @param shader A live shader of the device, or none. */
 TB_API void tb_rhi_shader_destroy(tb_rhi_device *device, tb_rhi_shader shader);
 
 /**
  * @brief Make a graphics pipeline.
+ * @param device Required non-null.
  * @param desc Required non-null; its shaders alive, a vertex and, if any, a
  * pixel shader.
  * @param pipeline Required non-null; set to the pipeline, or to none on failure.
  * @param error May be NULL; on failure, says why.
+ * @return #TB_RHI_OK, or why there is no pipeline: #TB_RHI_UNAVAILABLE where the backend cannot
+ * make one of these shaders and this state; #TB_RHI_OUT_OF_MEMORY; #TB_RHI_DEVICE_LOST; or
+ * #TB_RHI_SYSTEM_ERROR where the graphics API refused.
  */
 TB_API tb_rhi_result tb_rhi_graphics_pipeline_create(tb_rhi_device *device,
                                                      const tb_rhi_graphics_pipeline_desc *desc,
@@ -942,23 +1019,34 @@ TB_API tb_rhi_result tb_rhi_graphics_pipeline_create(tb_rhi_device *device,
 
 /**
  * @brief Make a compute pipeline.
+ * @param device Required non-null.
  * @param desc Required non-null; its shader alive, a compute shader.
  * @param pipeline Required non-null; set to the pipeline, or to none on failure.
  * @param error May be NULL; on failure, says why.
+ * @return #TB_RHI_OK, or why there is no pipeline: #TB_RHI_UNAVAILABLE where the backend has no
+ * compute stage or cannot run the shader; #TB_RHI_OUT_OF_MEMORY; #TB_RHI_DEVICE_LOST; or
+ * #TB_RHI_SYSTEM_ERROR where the graphics API refused.
  */
 TB_API tb_rhi_result tb_rhi_compute_pipeline_create(tb_rhi_device *device,
                                                     const tb_rhi_compute_pipeline_desc *desc,
                                                     tb_rhi_pipeline *pipeline, tb_rhi_error *error);
 
-/** @brief Destroy a pipeline; see Lifetimes. A none pipeline is ignored. */
+/** @brief Destroy a pipeline; see Lifetimes. A none pipeline is ignored.
+ * @param device Required non-null.
+ * @param pipeline A live pipeline of the device, or none. */
 TB_API void tb_rhi_pipeline_destroy(tb_rhi_device *device, tb_rhi_pipeline pipeline);
 
 /**
  * @brief Make a swap chain for a window, sized to its pixels.
+ * @param device Required non-null; outlives the swap chain.
  * @param window Required non-null; outlives the swap chain.
  * @param desc Required non-null.
- * @param chain Required non-null; set to the swap chain, or to NULL on failure.
+ * @param chain Required non-null; set to the swap chain, the caller's to destroy with
+ * tb_rhi_swap_chain_destroy(), or to NULL on failure.
  * @param error May be NULL; on failure, says why.
+ * @return #TB_RHI_OK, or why there is no swap chain: #TB_RHI_UNAVAILABLE where the backend cannot
+ * present to this window; #TB_RHI_OUT_OF_MEMORY; #TB_RHI_DEVICE_LOST; or #TB_RHI_SYSTEM_ERROR
+ * where the graphics API refused.
  * @par Threading Stage-owned: the swap chain belongs to the calling thread.
  */
 TB_API tb_rhi_result tb_rhi_swap_chain_create(tb_rhi_device *device, struct tb_window *window,
@@ -967,17 +1055,23 @@ TB_API tb_rhi_result tb_rhi_swap_chain_create(tb_rhi_device *device, struct tb_w
 
 /** @brief Destroy a swap chain, waiting for the GPU to finish with it. NULL
  * is ignored.
+ * @param chain The swap chain, or NULL to do nothing.
  * @par Threading Stage-owned. */
 TB_API void tb_rhi_swap_chain_destroy(tb_rhi_swap_chain *chain);
 
 /** @brief The image to draw this frame, in #TB_RHI_STATE_PRESENT until a
  * barrier says otherwise.
+ * @param chain Required non-null.
+ * @return The image's handle, the swap chain's: stale once the swap chain is resized or destroyed.
  * @par Threading Stage-owned. */
 TB_API tb_rhi_texture tb_rhi_swap_chain_current(tb_rhi_swap_chain *chain);
 
 /**
  * @brief Show the current image, and move to the next.
- * @return #TB_RHI_OK, or #TB_RHI_DEVICE_LOST.
+ * @param chain Required non-null.
+ * @return #TB_RHI_OK; #TB_RHI_DEVICE_LOST where the device is lost, in this call or before it;
+ * otherwise why the backend could not show the image: #TB_RHI_UNAVAILABLE, #TB_RHI_OUT_OF_MEMORY
+ * or #TB_RHI_SYSTEM_ERROR.
  * @par Threading Stage-owned.
  */
 TB_API tb_rhi_result tb_rhi_swap_chain_present(tb_rhi_swap_chain *chain);
@@ -985,25 +1079,35 @@ TB_API tb_rhi_result tb_rhi_swap_chain_present(tb_rhi_swap_chain *chain);
 /**
  * @brief Size the images to a window's new size in pixels, or change vsync.
  * Waits for the GPU; the images change, and their handles with them.
+ * @param chain Required non-null.
  * @param width Pixels; 0 keeps the window's.
  * @param height Pixels; 0 keeps the window's.
+ * @param vsync true to wait for the display's refresh.
  * @param error May be NULL; on failure, says why.
+ * @return #TB_RHI_OK, or why the images were not made: #TB_RHI_DEVICE_LOST where the device is
+ * lost; #TB_RHI_UNAVAILABLE where the backend has no images for the window, as some have none for
+ * a window of no pixels; #TB_RHI_OUT_OF_MEMORY; or #TB_RHI_SYSTEM_ERROR where the graphics API
+ * refused.
  * @par Threading Stage-owned.
  */
 TB_API tb_rhi_result tb_rhi_swap_chain_resize(tb_rhi_swap_chain *chain, uint32_t width,
                                               uint32_t height, bool vsync, tb_rhi_error *error);
 
 /** @brief Begin a command list. It records until submitted or discarded.
- * @return Never NULL. */
+ * @param device Required non-null; outlives the list.
+ * @return The list, its device's, valid until the caller gives it back with tb_rhi_submit() or
+ * tb_rhi_command_list_discard(), as it must before the device is destroyed. Never NULL. */
 TB_API tb_rhi_command_list *tb_rhi_command_list_begin(tb_rhi_device *device);
 
 /** @brief Give back a command list without running it.
+ * @param list Required non-null; given back: it may not be used again.
  * @par Threading Externally synchronized with the list's recording. */
 TB_API void tb_rhi_command_list_discard(tb_rhi_command_list *list);
 
 /**
  * @brief Run command lists on the GPU, in order, after every submission
  * before.
+ * @param device Required non-null.
  * @param lists Required non-null; `count` lists of this device, each out of
  * any pass. Each is given back: none may be used again.
  * @return The submission's number: more than any before.
@@ -1012,66 +1116,92 @@ TB_API void tb_rhi_command_list_discard(tb_rhi_command_list *list);
 TB_API uint64_t tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists,
                               size_t count);
 
-/** @brief The number of the last submission the GPU has finished. */
+/** @brief The number of the last submission the GPU has finished.
+ * @param device Required non-null.
+ * @return That number, to compare with those tb_rhi_submit() returned. */
 TB_API uint64_t tb_rhi_completed(tb_rhi_device *device);
 
 /** @brief Wait until the GPU has finished a submission.
+ * @param device Required non-null.
+ * @param submission At most the last number tb_rhi_submit() returned.
  * @return #TB_RHI_OK, or #TB_RHI_DEVICE_LOST. */
 TB_API tb_rhi_result tb_rhi_wait(tb_rhi_device *device, uint64_t submission);
 
 /** @brief Wait until the GPU has finished everything submitted.
+ * @param device Required non-null.
  * @return #TB_RHI_OK, or #TB_RHI_DEVICE_LOST. */
 TB_API tb_rhi_result tb_rhi_wait_idle(tb_rhi_device *device);
 
 /**
  * @brief Change resources' states.
+ * @param list Required non-null; out of any pass.
  * @param barriers Required non-null; `count` of them, each naming one buffer
  * or one texture of the device.
+ * @param count How many barriers; 0 records nothing.
  * @par Threading Externally synchronized, as every tb_rhi_cmd_ function is.
  */
 TB_API void tb_rhi_cmd_barriers(tb_rhi_command_list *list, const tb_rhi_barrier *barriers,
                                 size_t count);
 
 /** @brief Change one resource's state.
+ * @param list Required non-null; out of any pass.
+ * @param barrier Required non-null; names one buffer or one texture of the device.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_barrier(tb_rhi_command_list *list, const tb_rhi_barrier *barrier);
 
 /**
  * @brief Begin a pass: draws write its targets until tb_rhi_cmd_end_pass().
+ * @param list Required non-null; out of any pass.
  * @param pass Required non-null; at least one target, all the same size.
  * @par Threading Externally synchronized.
  */
 TB_API void tb_rhi_cmd_begin_pass(tb_rhi_command_list *list, const tb_rhi_pass *pass);
 
 /** @brief End the pass.
+ * @param list Required non-null; in a pass.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_end_pass(tb_rhi_command_list *list);
 
 /** @brief Draw into a region of the targets, with depth from `near` to `far`.
+ * @param list Required non-null; in a pass.
+ * @param x The region's left edge, in pixels, as tb_rhi_rect::x.
+ * @param y Its top edge, as tb_rhi_rect::y.
+ * @param width Pixels across.
+ * @param height Pixels down.
+ * @param near_depth The depth the near plane is given.
+ * @param far_depth The depth the far plane is given.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_viewport(tb_rhi_command_list *list, float x, float y, float width,
                                 float height, float near_depth, float far_depth);
 
 /** @brief Draw only inside a region of the targets.
+ * @param list Required non-null; in a pass.
+ * @param rect The region, in pixels from the targets' top left.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_scissor(tb_rhi_command_list *list, tb_rhi_rect rect);
 
 /** @brief Use a pipeline for the draws or dispatches after.
+ * @param list Required non-null.
+ * @param pipeline A live pipeline of the list's device; not none.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_pipeline(tb_rhi_command_list *list, tb_rhi_pipeline pipeline);
 
 /**
  * @brief Give the shaders of the draws or dispatches after a block of
  * constants, at register `b0`.
+ * @param list Required non-null.
  * @param data Required non-null; `size` bytes, copied; a multiple of 4, at
  * most #TB_RHI_PUSH_CONSTANT_BYTES.
+ * @param size How many bytes of `data`.
  * @par Threading Externally synchronized.
  */
 TB_API void tb_rhi_cmd_push_constants(tb_rhi_command_list *list, const void *data, size_t size);
 
 /**
  * @brief Bind a range of a constant buffer at register `b1` plus `slot`.
+ * @param list Required non-null.
  * @param slot Below #TB_RHI_CONSTANT_BUFFER_SLOTS.
+ * @param buffer A live buffer of the list's device, made with #TB_RHI_BUFFER_CONSTANT.
  * @param offset A multiple of #TB_RHI_CONSTANT_ALIGNMENT.
  * @par Threading Externally synchronized.
  */
@@ -1079,45 +1209,74 @@ TB_API void tb_rhi_cmd_constant_buffer(tb_rhi_command_list *list, uint32_t slot,
                                        tb_rhi_buffer buffer, uint64_t offset);
 
 /** @brief Bind a vertex buffer of the pipeline from an offset.
+ * @param list Required non-null.
  * @param slot Below #TB_RHI_VERTEX_BUFFERS.
+ * @param buffer A live buffer of the list's device, made with #TB_RHI_BUFFER_VERTEX.
+ * @param offset Bytes into the buffer where the vertices begin; at most its size.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_vertex_buffer(tb_rhi_command_list *list, uint32_t slot, tb_rhi_buffer buffer,
                                      uint64_t offset);
 
 /** @brief Bind an index buffer of 16- or 32-bit indices.
+ * @param list Required non-null.
+ * @param buffer A live buffer of the list's device, made with #TB_RHI_BUFFER_INDEX.
+ * @param offset Bytes into the buffer where the indices begin; at most its size.
  * @param format #TB_RHI_FORMAT_R16_UINT or #TB_RHI_FORMAT_R32_UINT.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_index_buffer(tb_rhi_command_list *list, tb_rhi_buffer buffer,
                                     uint64_t offset, tb_rhi_format format);
 
 /** @brief Draw vertices, in a pass.
+ * @param list Required non-null; in a pass, with a graphics pipeline set.
+ * @param vertices How many vertices to draw.
+ * @param instances How many instances to draw; 1 for a draw without instancing.
+ * @param first_vertex The first vertex to draw.
+ * @param first_instance The first instance to draw.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_draw(tb_rhi_command_list *list, uint32_t vertices, uint32_t instances,
                             uint32_t first_vertex, uint32_t first_instance);
 
 /** @brief Draw indexed vertices, in a pass.
+ * @param list Required non-null; in a pass, with a graphics pipeline set.
+ * @param indices How many indices to draw.
+ * @param instances How many instances to draw; 1 for a draw without instancing.
+ * @param first_index The first index to read.
+ * @param vertex_offset Added to each index to name its vertex.
+ * @param first_instance The first instance to draw.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_draw_indexed(tb_rhi_command_list *list, uint32_t indices, uint32_t instances,
                                     uint32_t first_index, int32_t vertex_offset,
                                     uint32_t first_instance);
 
 /** @brief Run a compute pipeline's groups, out of any pass.
+ * @param list Required non-null; out of any pass, with a compute pipeline set.
+ * @param x Groups along x.
+ * @param y Groups along y.
+ * @param z Groups along z.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_dispatch(tb_rhi_command_list *list, uint32_t x, uint32_t y, uint32_t z);
 
 /** @brief Copy bytes between buffers, out of any pass.
+ * @param list Required non-null; out of any pass.
+ * @param dest A live buffer of the list's device, written.
+ * @param dest_offset Bytes into `dest`; plus `size`, within it.
+ * @param source A live buffer of the list's device, read.
+ * @param source_offset Bytes into `source`; plus `size`, within it.
+ * @param size Bytes to copy.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_copy_buffer(tb_rhi_command_list *list, tb_rhi_buffer dest,
                                    uint64_t dest_offset, tb_rhi_buffer source,
                                    uint64_t source_offset, uint64_t size);
 
 /** @brief Copy from a buffer to a texture's image, out of any pass.
+ * @param list Required non-null; out of any pass.
  * @param copy Required non-null.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_copy_buffer_to_texture(tb_rhi_command_list *list,
                                               const tb_rhi_texture_copy *copy);
 
 /** @brief Copy from a texture's image to a buffer, out of any pass.
+ * @param list Required non-null; out of any pass.
  * @param copy Required non-null.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_copy_texture_to_buffer(tb_rhi_command_list *list,
@@ -1125,11 +1284,13 @@ TB_API void tb_rhi_cmd_copy_texture_to_buffer(tb_rhi_command_list *list,
 
 /** @brief Name the commands after, until tb_rhi_cmd_end_marker(), for
  * debuggers such as PIX and RenderDoc.
+ * @param list Required non-null.
  * @param name Required non-null; copied.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_begin_marker(tb_rhi_command_list *list, const char *name);
 
 /** @brief End the innermost marker.
+ * @param list Required non-null; inside a marker.
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_end_marker(tb_rhi_command_list *list);
 

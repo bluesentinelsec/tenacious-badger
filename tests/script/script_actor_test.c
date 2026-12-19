@@ -36,7 +36,7 @@ static actor_fixture actor_start(bool with_registry)
     script_fixture_mount(fixture.vfs, "actors", "Game/scripts");
     if (with_registry)
     {
-        fixture.registry = tb_data_registry_create();
+        fixture.registry = tb_data_registry_create(NULL);
         TB_TEST_REQUIRE_UINT(tb_data_register_engine(fixture.registry), ==, TB_DATA_OK);
     }
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;

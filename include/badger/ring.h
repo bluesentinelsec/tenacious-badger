@@ -28,8 +28,8 @@
  * the elements must be one block.
  *
  * **Pointers into the ring are short-lived.** A pointer to an element is valid
- * until the next call that adds, removes, or rotates elements, or destroys the
- * ring.
+ * until the next call that adds, removes, or rotates elements, changes the
+ * capacity, or destroys the ring.
  *
  * **Elements are plain bytes**, copied with `memcpy`; the ring never runs code
  * for them.
@@ -68,7 +68,8 @@ typedef struct tb_ring tb_ring;
  * @param element_size Bytes per element; at least 1 and a multiple of
  * `element_alignment`, as `sizeof` is for every type.
  * @param element_alignment Alignment of an element in bytes; a power of two.
- * @return The ring; never NULL. It holds no elements and no storage yet.
+ * @return The ring, the caller's to release with tb_ring_destroy(); never NULL. It holds no
+ * elements and no storage yet.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_ring *tb_ring_create(const tb_allocator *allocator, size_t element_size,
@@ -92,16 +93,19 @@ TB_API void tb_ring_destroy(tb_ring *ring);
  * Size.
  * ------------------------------------------------------------------------- */
 
-/** @brief Number of elements in the ring. @param ring Required non-null. */
+/** @brief Number of elements in the ring. @param ring Required non-null.
+ * @return How many elements the ring holds. */
 TB_API size_t tb_ring_length(const tb_ring *ring);
 
 /**
  * @brief Number of elements the ring can hold before it must grow.
  * @param ring Required non-null.
+ * @return The capacity in elements; 0 while the ring has no storage.
  */
 TB_API size_t tb_ring_capacity(const tb_ring *ring);
 
-/** @brief Bytes per element, as given at creation. @param ring Required non-null. */
+/** @brief Bytes per element, as given at creation. @param ring Required non-null.
+ * @return The element size in bytes; at least 1. */
 TB_API size_t tb_ring_element_size(const tb_ring *ring);
 
 /**
@@ -154,7 +158,8 @@ TB_API void tb_ring_clear(tb_ring *ring);
  * @param ring Required non-null.
  * @param element Element to copy in, or NULL for a zero-filled element. It
  * must not point into the ring.
- * @return Pointer to the new element inside the ring.
+ * @return Pointer to the new element inside the ring, never NULL, valid until the next call that
+ * adds, removes, or rotates elements, changes the capacity, or destroys the ring.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_ring_push_back(tb_ring *ring, const void *element);
@@ -168,7 +173,8 @@ TB_API void *tb_ring_push_back(tb_ring *ring, const void *element);
  * @param ring Required non-null.
  * @param element Element to copy in, or NULL for a zero-filled element. It
  * must not point into the ring.
- * @return Pointer to the new element inside the ring.
+ * @return Pointer to the new element inside the ring, never NULL, valid until the next call that
+ * adds, removes, or rotates elements, changes the capacity, or destroys the ring.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_ring_push_front(tb_ring *ring, const void *element);
@@ -196,8 +202,8 @@ TB_API void tb_ring_pop_front(tb_ring *ring, void *element);
  * @param ring Required non-null.
  * @param index Index of the element, counted from the front; less than the
  * length.
- * @return Pointer to the element inside the ring, valid until the next call
- * that adds, removes, or rotates elements.
+ * @return Pointer to the element inside the ring, never NULL, valid until the next call that adds,
+ * removes, or rotates elements, changes the capacity, or destroys the ring.
  */
 TB_API void *tb_ring_at(const tb_ring *ring, size_t index);
 
@@ -229,7 +235,8 @@ TB_API void tb_ring_put(tb_ring *ring, size_t index, const void *element);
  * as tb_ring_push_front() and the length the same as tb_ring_push_back().
  * @param element Element to copy in, or NULL for a zero-filled element. It
  * must not point into the ring.
- * @return Pointer to the new element inside the ring.
+ * @return Pointer to the new element inside the ring, never NULL, valid until the next call that
+ * adds, removes, or rotates elements, changes the capacity, or destroys the ring.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_ring_insert(tb_ring *ring, size_t index, const void *element);
@@ -279,18 +286,37 @@ TB_API void tb_ring_rotate_right(tb_ring *ring, size_t count);
  * assertions, checks that it has the size the ring was created with.
  * ------------------------------------------------------------------------- */
 
-/** @brief tb_ring_at() with a check of the element size. Use TB_RING_AT(). */
+/** @brief tb_ring_at() with a check of the element size. Use TB_RING_AT().
+ * @param ring Required non-null.
+ * @param index Index of the element, counted from the front; less than the length.
+ * @param element_size `sizeof` the caller's element type; it must be tb_ring_element_size(), which
+ * builds with assertions check.
+ * @return As tb_ring_at(). */
 TB_API void *tb_ring_at_sized(const tb_ring *ring, size_t index, size_t element_size);
 
 /**
  * @brief Add an element at the back without initializing it, with a check of
  * the element size. Use TB_RING_PUSH_BACK().
+ * @param ring Required non-null.
+ * @param element_size `sizeof` the caller's element type; it must be tb_ring_element_size(), which
+ * builds with assertions check.
+ * @return Pointer to the new element inside the ring, its bytes not yet set; never NULL. Valid
+ * until the next call that adds, removes, or rotates elements, changes the capacity, or destroys
+ * the ring.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_ring_push_back_sized(tb_ring *ring, size_t element_size);
 
 /**
  * @brief Add an element at the front without initializing it, with a check of
  * the element size. Use TB_RING_PUSH_FRONT().
+ * @param ring Required non-null.
+ * @param element_size `sizeof` the caller's element type; it must be tb_ring_element_size(), which
+ * builds with assertions check.
+ * @return Pointer to the new element inside the ring, its bytes not yet set; never NULL. Valid
+ * until the next call that adds, removes, or rotates elements, changes the capacity, or destroys
+ * the ring.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_ring_push_front_sized(tb_ring *ring, size_t element_size);
 

@@ -7,13 +7,17 @@
 
 #include "badger/ui.h"
 
+#include "../core/blocks.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 
 /* Zero-initialize it for an empty clipboard of the interface's own. */
 typedef struct tb_ui_clipboard_state
 {
-    char *text; /* The interface's own; the heap's, with a NUL after it; NULL when empty. */
+    /* The interface's own, from the interface's memory (core/blocks.h),
+     * with a NUL after it; NULL when empty. */
+    char *text;
     size_t length;
     tb_ui_clipboard_functions functions; /* Zero without any. */
     /* The last copy did not reach the functions' clipboard, so the
@@ -24,8 +28,9 @@ typedef struct tb_ui_clipboard_state
     bool fell_back;
 } tb_ui_clipboard_state;
 
-/* Release the interface's own text. */
-void tb_ui_clipboard_state_free(tb_ui_clipboard_state *state);
+/* Release the interface's own text. `blocks` is the interface's memory,
+ * here and below: the same for a state's whole life. */
+void tb_ui_clipboard_state_free(tb_ui_clipboard_state *state, const tb_blocks *blocks);
 
 /* Give the clipboard functions; NULL for the interface's own alone. */
 void tb_ui_clipboard_state_set_functions(tb_ui_clipboard_state *state,
@@ -38,10 +43,11 @@ void tb_ui_clipboard_state_use_system(tb_ui_clipboard_state *state, tb_window_sy
 /* What Paste inserts: the functions' text, kept as the interface's own,
  * else the interface's own. Borrowed until the clipboard is next read or
  * set. */
-tb_text tb_ui_clipboard_state_text(tb_ui_clipboard_state *state);
+tb_text tb_ui_clipboard_state_text(tb_ui_clipboard_state *state, const tb_blocks *blocks);
 
 /* What Copy took: kept as the interface's own, and given to the functions. */
-void tb_ui_clipboard_state_set_text(tb_ui_clipboard_state *state, tb_text text);
+void tb_ui_clipboard_state_set_text(tb_ui_clipboard_state *state, const tb_blocks *blocks,
+                                    tb_text text);
 
 /* Make every line ending "\n", in place: "\r\n" and a lone "\r" both.
  * Returns the new length; a NUL follows the text if one followed it. */

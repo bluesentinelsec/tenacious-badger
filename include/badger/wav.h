@@ -106,7 +106,8 @@ typedef struct tb_wav_error
  * @param bytes The file; NULL only at length zero. Not kept.
  * @param length Bytes of the file.
  * @param allocator Where the sound lives, or NULL for the heap.
- * @param[out] sound Required; the sound on OK; NULL otherwise.
+ * @param[out] sound Required; the sound on OK, the caller's to release with tb_sound_destroy();
+ * NULL otherwise.
  * @param[out] error Optional; why it failed.
  * @return OK, MALFORMED, UNSUPPORTED, TOO_LARGE, or NO_MEMORY.
  */
@@ -121,7 +122,8 @@ TB_API tb_wav_result tb_wav_read(const void *bytes, size_t length, const tb_allo
  * follows the `data` chunk is not read.
  * @param stream Required; open for reading. Left after what was read.
  * @param allocator Where the sound lives, or NULL for the heap.
- * @param[out] sound Required; the sound on OK; NULL otherwise.
+ * @param[out] sound Required; the sound on OK, the caller's to release with tb_sound_destroy();
+ * NULL otherwise.
  * @param[out] error Optional; why it failed.
  * @return As tb_wav_read(), or INPUT_FAILED when the stream fails.
  */
@@ -132,7 +134,9 @@ TB_API tb_wav_result tb_wav_read_stream(tb_stream *stream, const tb_allocator *a
  * @brief tb_wav_read_stream() of a file read through a VFS.
  * @param vfs Required. @param path The file's name in the VFS; required.
  * @param allocator Where the sound lives, or NULL for the heap.
- * @param[out] sound Required. @param[out] error Optional; its message starts with `path`.
+ * @param[out] sound Required; the sound on OK, the caller's to release with tb_sound_destroy();
+ * NULL otherwise.
+ * @param[out] error Optional; its message starts with `path`.
  * @return As tb_wav_read_stream(), or NOT_FOUND.
  */
 TB_API tb_wav_result tb_wav_load_file(struct tb_vfs *vfs, const char *path,
@@ -183,7 +187,9 @@ TB_API tb_wav_result tb_wav_reader_open(tb_stream *stream, const tb_allocator *a
 /** @brief What the reader found. @param reader Required. @param[out] info Required. */
 TB_API void tb_wav_reader_info(const tb_wav_reader *reader, tb_wav_info *info);
 
-/** @brief The frame the next read decodes first. @param reader Required. */
+/** @brief The frame the next read decodes first. @param reader Required.
+ * @return The frame's index, from 0 for the sound's first; the frame count once every frame is
+ * read. */
 TB_API size_t tb_wav_reader_position(const tb_wav_reader *reader);
 
 /**
@@ -212,7 +218,10 @@ TB_API tb_wav_result tb_wav_reader_seek(tb_wav_reader *reader, size_t frame, tb_
 /** @brief Close a reader; its stream is the caller's again. @param reader Optional. */
 TB_API void tb_wav_reader_close(tb_wav_reader *reader);
 
-/** @brief A short name of a result, such as "malformed". */
+/** @brief A short name of a result, such as "malformed".
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for a value that is no result.
+ * Never NULL. */
 TB_API const char *tb_wav_result_name(tb_wav_result result);
 
 #endif

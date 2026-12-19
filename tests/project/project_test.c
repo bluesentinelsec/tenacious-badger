@@ -100,7 +100,7 @@ static void game_tree(tree *files)
 
 static tb_data_registry *engine_registry(void)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(registry), ==, TB_DATA_OK);
     return registry;
 }

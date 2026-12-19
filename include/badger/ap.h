@@ -82,8 +82,8 @@ typedef enum tb_ap_result
 /**
  * @brief Name a result for a log or a message.
  * @param result Any value.
- * @return A short phrase in lower case with static storage duration;
- * `"unknown result"` for a value that is no result.
+ * @return A short phrase in lower case with static storage duration; `"unknown result"` for a
+ * value that is no result. Never NULL.
  */
 TB_API const char *tb_ap_result_name(tb_ap_result result);
 
@@ -96,7 +96,7 @@ TB_API const char *tb_ap_result_name(tb_ap_result result);
  * @param allocator Where the value gets its memory, or NULL for the engine's
  * heap.
  * @param value Any value, INT64_MIN included.
- * @return The new value; never NULL.
+ * @return The new value; never NULL. The caller owns it and releases it with tb_ap_free().
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_ap *tb_ap_from_i64(const tb_allocator *allocator, int64_t value);
@@ -105,7 +105,7 @@ TB_API tb_ap *tb_ap_from_i64(const tb_allocator *allocator, int64_t value);
  * @brief Make a value from an unsigned native integer.
  * @param allocator Where the value gets its memory, or NULL for the heap.
  * @param value Any value.
- * @return The new value; never NULL.
+ * @return The new value; never NULL. The caller owns it and releases it with tb_ap_free().
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_ap *tb_ap_from_u64(const tb_allocator *allocator, uint64_t value);
@@ -188,6 +188,7 @@ TB_API tb_ap_result tb_ap_to_string(const tb_ap *x, unsigned base, char *buffer,
  * included. It may be a little more than the text needs, never less.
  * @param x Required non-null.
  * @param base The base of the text, from 2 to 36.
+ * @return The size in bytes, sign and terminator included.
  */
 TB_API size_t tb_ap_string_size(const tb_ap *x, unsigned base);
 
@@ -217,22 +218,37 @@ TB_API void tb_ap_format(tb_fmt_output *output, const tb_fmt_spec *spec, va_list
  * operand; never NULL. Exhaustion calls the memory failure handler.
  * ------------------------------------------------------------------------- */
 
-/** @brief -x. @param x Required non-null. */
+/** @brief -x. @param x Required non-null.
+ * @return The new value, from the allocator of `x`; never NULL. The caller owns it and releases it
+ * with tb_ap_free().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API tb_ap *tb_ap_neg(const tb_ap *x);
 
-/** @brief x + y. @param x Required non-null. @param y Required non-null. */
+/** @brief x + y. @param x Required non-null. @param y Required non-null.
+ * @return The new value, from the allocator of `x`; never NULL. The caller owns it and releases it
+ * with tb_ap_free().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API tb_ap *tb_ap_add(const tb_ap *x, const tb_ap *y);
 
-/** @brief x - y. @param x Required non-null. @param y Required non-null. */
+/** @brief x - y. @param x Required non-null. @param y Required non-null.
+ * @return The new value, from the allocator of `x`; never NULL. The caller owns it and releases it
+ * with tb_ap_free().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API tb_ap *tb_ap_sub(const tb_ap *x, const tb_ap *y);
 
-/** @brief x * y. @param x Required non-null. @param y Required non-null. */
+/** @brief x * y. @param x Required non-null. @param y Required non-null.
+ * @return The new value, from the allocator of `x`; never NULL. The caller owns it and releases it
+ * with tb_ap_free().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API tb_ap *tb_ap_mul(const tb_ap *x, const tb_ap *y);
 
 /**
  * @brief x / y, rounded toward negative infinity.
  * @param x Required non-null.
  * @param y Required non-null and not zero.
+ * @return The quotient, a new value from the allocator of `x`; never NULL. The caller owns it and
+ * releases it with tb_ap_free().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_ap *tb_ap_div_floor(const tb_ap *x, const tb_ap *y);
 
@@ -241,6 +257,9 @@ TB_API tb_ap *tb_ap_div_floor(const tb_ap *x, const tb_ap *y);
  * which is zero or has the sign of `y`.
  * @param x Required non-null.
  * @param y Required non-null and not zero.
+ * @return The remainder, a new value from the allocator of `x`; never NULL. The caller owns it and
+ * releases it with tb_ap_free().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_ap *tb_ap_mod_floor(const tb_ap *x, const tb_ap *y);
 
@@ -255,10 +274,16 @@ TB_API tb_ap *tb_ap_mod_floor(const tb_ap *x, const tb_ap *y);
  * @param y The exponent; required non-null and not negative.
  * @param p The modulus, or NULL for none. When given, it is positive and the
  * result is from 0 to p - 1, as tb_ap_mod_floor() gives.
+ * @return The power, a new value from the allocator of `x`; never NULL. The caller owns it and
+ * releases it with tb_ap_free().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_ap *tb_ap_pow(const tb_ap *x, const tb_ap *y, const tb_ap *p);
 
-/** @brief x * 2^bits. @param x Required non-null. @param bits Any count. */
+/** @brief x * 2^bits. @param x Required non-null. @param bits Any count.
+ * @return The new value, from the allocator of `x`; never NULL. The caller owns it and releases it
+ * with tb_ap_free().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API tb_ap *tb_ap_shift_left(const tb_ap *x, size_t bits);
 
 /**
@@ -266,6 +291,9 @@ TB_API tb_ap *tb_ap_shift_left(const tb_ap *x, size_t bits);
  * of a two's complement integer is: -1 shifted right is still -1.
  * @param x Required non-null.
  * @param bits Any count.
+ * @return The new value, from the allocator of `x`; never NULL. The caller owns it and releases it
+ * with tb_ap_free().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_ap *tb_ap_shift_right(const tb_ap *x, size_t bits);
 
@@ -274,19 +302,27 @@ TB_API tb_ap *tb_ap_shift_right(const tb_ap *x, size_t bits);
  * as its counterpart above with tb_ap_from_i64(y) as `y`, without making it.
  * ------------------------------------------------------------------------- */
 
-/** @brief x + y. @param x Required non-null. @param y Any value. */
+/** @brief x + y. @param x Required non-null. @param y Any value.
+ * @return As tb_ap_add().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API tb_ap *tb_ap_add_i64(const tb_ap *x, int64_t y);
 
-/** @brief x - y. @param x Required non-null. @param y Any value. */
+/** @brief x - y. @param x Required non-null. @param y Any value.
+ * @return As tb_ap_sub().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API tb_ap *tb_ap_sub_i64(const tb_ap *x, int64_t y);
 
-/** @brief x * y. @param x Required non-null. @param y Any value. */
+/** @brief x * y. @param x Required non-null. @param y Any value.
+ * @return As tb_ap_mul().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API tb_ap *tb_ap_mul_i64(const tb_ap *x, int64_t y);
 
 /**
  * @brief x / y, rounded toward negative infinity.
  * @param x Required non-null.
  * @param y Not zero.
+ * @return As tb_ap_div_floor().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_ap *tb_ap_div_floor_i64(const tb_ap *x, int64_t y);
 
@@ -295,6 +331,7 @@ TB_API tb_ap *tb_ap_div_floor_i64(const tb_ap *x, int64_t y);
  * always fits in the type of `y`, so it is returned as a native integer.
  * @param x Required non-null.
  * @param y Not zero.
+ * @return The remainder: zero, or a value of the sign of `y` and nearer zero than `y`.
  * @par Errors Exhaustion of working space calls the memory failure handler.
  */
 TB_API int64_t tb_ap_mod_floor_i64(const tb_ap *x, int64_t y);
@@ -312,7 +349,8 @@ TB_API int64_t tb_ap_mod_floor_i64(const tb_ap *x, int64_t y);
  */
 TB_API int tb_ap_compare(const tb_ap *x, const tb_ap *y);
 
-/** @brief tb_ap_compare() with a native integer. @param x Required non-null. @param y Any value. */
+/** @brief tb_ap_compare() with a native integer. @param x Required non-null. @param y Any value.
+ * @return As tb_ap_compare(). */
 TB_API int tb_ap_compare_i64(const tb_ap *x, int64_t y);
 
 /**

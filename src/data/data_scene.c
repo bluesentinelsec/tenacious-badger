@@ -453,7 +453,7 @@ static void tb_data_check_references(tb_data_check *check, const tb_data_node *s
     size_t count = 0;
     size_t capacity = 64;
 
-    stack = tb_malloc(capacity * sizeof(*stack));
+    stack = tb_blocks_alloc(&check->registry->blocks, capacity * sizeof(*stack));
     stack[count] = scene;
     count++;
     while (count > 0)
@@ -477,13 +477,14 @@ static void tb_data_check_references(tb_data_check *check, const tb_data_node *s
             if (count == capacity)
             {
                 capacity *= 2;
-                stack = tb_realloc_array(stack, capacity, sizeof(*stack));
+                stack = tb_blocks_realloc_array(&check->registry->blocks, stack, capacity,
+                                                sizeof(*stack));
             }
             stack[count] = node->items[index];
             count++;
         }
     }
-    tb_free(stack);
+    tb_blocks_free(&check->registry->blocks, stack);
 }
 
 static void tb_data_check_camera(tb_data_check *check, const tb_data_node *scene)

@@ -68,7 +68,8 @@ typedef enum tb_name_result
  * @brief Check a binary name: the program's file name, without `.exe`, and
  * the project's directory.
  * @param name Terminated; required.
- * @return OK, or the first rule it breaks.
+ * @return OK, or the first rule it breaks: EMPTY, INVALID_CHARACTER, DOUBLE_HYPHEN,
+ * NOT_LETTER_FIRST, HYPHEN_AT_END, TOO_LONG, RESERVED_BY_WINDOWS or RESERVED_BY_BADGER.
  */
 TB_API tb_name_result tb_name_check_binary(const char *name);
 
@@ -154,7 +155,9 @@ TB_API tb_name_result tb_name_namespace(const char *binary, char *buffer, size_t
 /**
  * @brief Check an identifier: reverse DNS, all lowercase, two or more labels
  * of letters, digits and hyphens, none empty.
- * @param identifier Terminated; required. @return OK, or the first rule it breaks.
+ * @param identifier Terminated; required.
+ * @return OK, or the first rule it breaks: EMPTY, NOT_REVERSE_DNS, NOT_LOWERCASE or
+ * INVALID_CHARACTER.
  */
 TB_API tb_name_result tb_name_check_identifier(const char *identifier);
 
@@ -164,13 +167,17 @@ TB_API tb_name_result tb_name_check_identifier(const char *identifier);
  * `~`, none empty or beginning or ending with a dot, the first with a dot,
  * and none a Windows device name. Unlike Go's, it never needs a `/vN`
  * suffix.
- * @param module Terminated; required. @return OK, or the first rule it breaks.
+ * @param module Terminated; required.
+ * @return OK, or the first rule it breaks: EMPTY, BAD_ELEMENT, NOT_LOWERCASE, INVALID_CHARACTER,
+ * NOT_FETCHABLE or RESERVED_BY_WINDOWS.
  */
 TB_API tb_name_result tb_name_check_module(const char *module);
 
 /**
  * @brief Say what a result means, for a message: "must start with a letter".
- * @param result Any value. @return A string with static storage duration.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for a value that is no result.
+ * Never NULL.
  */
 TB_API const char *tb_name_result_name(tb_name_result result);
 

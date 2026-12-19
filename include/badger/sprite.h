@@ -148,7 +148,8 @@ typedef struct tb_sprite_sheet tb_sprite_sheet;
 /**
  * @brief Make an empty sheet.
  * @param allocator Where the sheet and everything in it live, or NULL for the heap.
- * @return The sheet; never NULL. Running out of memory ends the process.
+ * @return The sheet, the caller's to destroy with tb_sprite_sheet_destroy(); never NULL. Running
+ * out of memory ends the process.
  */
 TB_API tb_sprite_sheet *tb_sprite_sheet_create(const tb_allocator *allocator);
 
@@ -162,7 +163,8 @@ TB_API void tb_sprite_sheet_destroy(tb_sprite_sheet *sheet);
 TB_API void tb_sprite_sheet_set_image(tb_sprite_sheet *sheet, const char *image);
 
 /** @brief The image the sheet names; "" for none. @param sheet Required.
- * @return The sheet's, until it changes. */
+ * @return The sheet's, until its image is named again (tb_sprite_sheet_set_image()) or the sheet
+ * is destroyed; never NULL. */
 TB_API const char *tb_sprite_sheet_image(const tb_sprite_sheet *sheet);
 
 /**
@@ -202,27 +204,32 @@ TB_API tb_sprite_result tb_sprite_sheet_add_animation(tb_sprite_sheet *sheet, co
                                                       const tb_sprite_step *steps, size_t count,
                                                       tb_sprite_loop loop, size_t *index);
 
-/** @brief Frames of a sheet. @param sheet Required. */
+/** @brief Frames of a sheet. @param sheet Required.
+ * @return How many frames the sheet has. */
 TB_API size_t tb_sprite_sheet_frame_count(const tb_sprite_sheet *sheet);
 
 /** @brief A frame. @param sheet Required. @param index Below the frame count.
- * @return The sheet's, until a frame is added. */
+ * @return The sheet's, until a frame is added or the sheet is destroyed; never NULL. */
 TB_API const tb_sprite_frame *tb_sprite_sheet_frame(const tb_sprite_sheet *sheet, size_t index);
 
 /** @brief The index of a frame by name, or #TB_SPRITE_NONE.
- * @param sheet Required. @param name Required. */
+ * @param sheet Required. @param name Required.
+ * @return The frame's index, or #TB_SPRITE_NONE for no frame of that name. */
 TB_API size_t tb_sprite_sheet_find_frame(const tb_sprite_sheet *sheet, const char *name);
 
-/** @brief Animations of a sheet. @param sheet Required. */
+/** @brief Animations of a sheet. @param sheet Required.
+ * @return How many animations the sheet has. */
 TB_API size_t tb_sprite_sheet_animation_count(const tb_sprite_sheet *sheet);
 
 /** @brief An animation. @param sheet Required. @param index Below the
- * animation count. @return The sheet's, until an animation is added. */
+ * animation count.
+ * @return The sheet's, until an animation is added or the sheet is destroyed; never NULL. */
 TB_API const tb_sprite_animation *tb_sprite_sheet_animation(const tb_sprite_sheet *sheet,
                                                             size_t index);
 
 /** @brief The index of an animation by name, or #TB_SPRITE_NONE.
- * @param sheet Required. @param name Required. */
+ * @param sheet Required. @param name Required.
+ * @return The animation's index, or #TB_SPRITE_NONE for no animation of that name. */
 TB_API size_t tb_sprite_sheet_find_animation(const tb_sprite_sheet *sheet, const char *name);
 
 /**
@@ -439,9 +446,11 @@ typedef struct tb_sprite_atlas_options
  * @param options How to pack, or NULL for the defaults.
  * @param allocator Where the atlas lives, or NULL for the heap.
  * @param sheet Required; the frames are added to it, named as the inputs.
- * @param[out] atlas Required; an RGBA8 bitmap with straight alpha on OK, NULL otherwise.
- * @return OK; INVALID for an input of no pixels or no name; NAME_TAKEN;
- * TOO_LARGE when the bitmaps do not fit. On failure the sheet is as it was.
+ * @param[out] atlas Required; an RGBA8 bitmap with straight alpha on OK, the caller's to destroy
+ * with tb_bitmap_destroy(); NULL otherwise.
+ * @return OK; INVALID for a count of 0, or an input of no pixels or no name;
+ * NAME_TAKEN; TOO_LARGE when the bitmaps do not fit. On failure the sheet is
+ * as it was.
  */
 TB_API tb_sprite_result tb_sprite_atlas_pack(const tb_sprite_atlas_input *inputs, size_t count,
                                              const tb_sprite_atlas_options *options,
@@ -449,7 +458,9 @@ TB_API tb_sprite_result tb_sprite_atlas_pack(const tb_sprite_atlas_input *inputs
                                              tb_bitmap **atlas);
 
 /** @brief A short name of a result, such as "name taken"; "unknown result"
- * for a value that is none. */
+ * for a value that is none.
+ * @param result Any value.
+ * @return A string with static storage duration; never NULL. */
 TB_API const char *tb_sprite_result_name(tb_sprite_result result);
 
 #endif

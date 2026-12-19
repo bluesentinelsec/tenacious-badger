@@ -40,7 +40,8 @@ void gui_fixture_open(gui_fixture *fixture, float scale)
     /* A size of the cases' own, so they do not follow the UI role's size,
      * which the author tunes. */
     theme.font_size = GUI_FONT_SIZE;
-    fixture->gui = tb_gui_create(&(tb_gui_options){.theme = &theme});
+    const tb_allocator allocator = tb_counting_allocator_start(&fixture->memory);
+    fixture->gui = tb_gui_create(&(tb_gui_options){.theme = &theme, .allocator = &allocator});
     gui_resize(fixture, (uint32_t)(GUI_WIDTH * scale), (uint32_t)(GUI_HEIGHT * scale), scale);
     gui_update(fixture);
 }
@@ -49,6 +50,8 @@ void gui_fixture_close(gui_fixture *fixture)
 {
     tb_gui_destroy(fixture->gui);
     tb_font_close(fixture->font);
+    TB_TEST_EXPECT_STRING(tb_counting_allocator_violation(&fixture->memory), ==, "none");
+    TB_TEST_EXPECT_UINT(tb_counting_allocator_live(&fixture->memory), ==, 0);
     *fixture = (gui_fixture){0};
 }
 

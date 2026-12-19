@@ -92,6 +92,7 @@ typedef struct tb_dock_target
 
 typedef struct tb_gui_dock
 {
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the dock is of */
     tb_dock_panel *panels;
     size_t panel_count; /* slots, used or not */
     size_t panel_capacity;

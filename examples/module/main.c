@@ -114,7 +114,7 @@ static const tb_vfs_source_functions scene_source = {
 static bool host_open(host *program)
 {
     *program = (host){.profiles = tb_app_profiles_create(),
-                      .data = tb_data_registry_create(),
+                      .data = tb_data_registry_create(NULL),
                       .scenes = tb_scene_stack_create(),
                       .commands = tb_command_registry_create(),
                       /* A GUI with no window: nothing here draws text. */

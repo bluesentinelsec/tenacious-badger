@@ -7,6 +7,8 @@
 #include "badger/data.h"
 #include "badger/json.h"
 
+#include "../core/blocks.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -45,6 +47,7 @@ struct tb_data_node
 
 struct tb_data_document
 {
+    tb_blocks blocks;                 /* its registry's, copied */
     const tb_data_registry *registry; /* NULL for a type's defaults */
     tb_arena *arena;
     tb_data_node *root;
@@ -91,6 +94,9 @@ typedef struct tb_data_format
 
 struct tb_data_registry
 {
+    /* Where the registry, its types and formats, and the documents made
+     * with it come from, their arenas aside. */
+    tb_blocks blocks;
     tb_data_type **types; /* in the order of their names */
     size_t type_count;
     size_t type_capacity;
@@ -121,7 +127,10 @@ bool tb_data_valid_field_name(const char *name);
 bool tb_data_valid_actor_path(const char *text);
 
 /* Documents and nodes. */
-tb_data_document *tb_data_document_new(const tb_data_registry *registry);
+tb_data_document *tb_data_document_new(const tb_blocks *blocks, const tb_data_registry *registry);
+/* data_registry.c: the memory of a registry, which what is made with it
+ * takes: a document, a scene. */
+const tb_blocks *tb_data_registry_blocks(const tb_data_registry *registry);
 tb_data_node *tb_data_node_new(tb_data_document *document, tb_data_node *parent);
 char *tb_data_copy_text(tb_data_document *document, const char *text, size_t length);
 /* A deep copy of a node, without recursion, into another document. */

@@ -10,7 +10,10 @@
 #include "badger/shader_library.h"
 
 /** @brief The shader target a backend consumes, or #TB_SHADER_TARGET_NONE if it has no cooked
- * format. */
+ * format.
+ * @param backend Any value.
+ * @return DXIL for D3D12, DXBC for D3D11, SPIR-V for Vulkan, GLSL for OpenGL, MSL for Metal;
+ * #TB_SHADER_TARGET_NONE for every other value. */
 TB_API tb_shader_target tb_rhi_backend_shader_target(tb_rhi_backend backend);
 
 /**

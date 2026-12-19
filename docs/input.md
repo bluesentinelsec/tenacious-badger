@@ -779,6 +779,28 @@ that thread, inside `tb_input_tick()`. The functions on keys alone
 `tb_input_key_from_gamepad_button()`, `tb_input_key_from_gamepad_axis()`) are
 thread-safe, and so is `tb_input_ui_definitions()`.
 
+## Memory
+
+An input takes an allocator when it is made, `tb_input_options::allocator`
+([memory](memory.md#choosing-the-allocator-of-one-object)); NULL is the
+engine's heap, and costs what it did before an input could take one.
+Everything the input allocates for itself comes from it and goes back to it
+by `tb_input_destroy()`: the input, its actions and contexts with their
+names, mappings and rules, each player's contexts, bindings and rebindings,
+and what a file of actions or of bindings allocates while it is read or
+written. It is called on the thread that owns the input, so it need not be
+thread-safe; feeding events and ticking allocate nothing once a player's
+contexts are added. A block of the input's own is asked for at an alignment
+of 16 bytes, 16 bytes larger than what it holds, for the block's size; what
+another module allocates for it (a stream, a JSON writer) is asked for as
+that module asks.
+
+Not from it: a recording (`tb_input_recording_create()`), which is an
+application's own, made with no input, and of the heap; and the arena a file
+is parsed in, whose chunks are the heap's and are released when the file is
+read. `input_allocator` tests an input on an allocator that counts: every
+block comes back, and the heap gives nothing.
+
 ## Still to come
 
 - **Touch**, through `tb_input_feed_key()`.

@@ -94,11 +94,18 @@ typedef struct tb_scene_options
  * merged into them by ID: an actor of the same ID takes its name, order,
  * `enabled` and tags, the base's components it does not name, and its
  * children merged the same way.
- * @param registry Required; it must outlive the scene.
+ * @param registry Required; it must outlive the scene. The scene takes its
+ * allocator (tb_data_registry_create()) and keeps it: the scene, its path,
+ * its actors' slots and what running it keeps come from it, and go back to
+ * it by tb_scene_destroy(). Its nodes are its document's, in an arena of the
+ * heap's. A scene stack and a flow are made with no registry, and are the
+ * heap's.
  * @param vfs Required; where the scene and those it names are read from, and
  * where the resources they name must be.
  * @param path The scene's VFS path, `/Game/Scenes/title.scene.json`.
- * @param options Optional. @param[out] scene Required; the scene, or NULL on failure.
+ * @param options Optional.
+ * @param[out] scene Required; receives the scene, the caller's to release with tb_scene_destroy()
+ * or to give to a stack, or NULL on failure.
  * @param diagnostics Optional.
  * @return OK, INVALID, NOT_FOUND, or TOO_DEEP.
  */
@@ -109,20 +116,25 @@ TB_API tb_scene_result tb_scene_load(const tb_data_registry *registry, struct tb
 /** @brief Release a scene. @param scene A scene, or NULL to do nothing. */
 TB_API void tb_scene_destroy(tb_scene *scene);
 
-/** @brief The scene's path, as it was loaded. @param scene Required. */
+/** @brief The scene's path, as it was loaded. @param scene Required.
+ * @return The path, the scene's copy, valid until the scene is destroyed; never NULL. */
 TB_API const char *tb_scene_path(const tb_scene *scene);
 
 /**
  * @brief The scene's own values, its base's where it extends one: `world`,
  * `environment`, `camera` and the rest of its file, actors included.
- * @param scene Required. @return The root; it lives as long as the scene.
+ * @param scene Required.
+ * @return The root; it lives as long as the scene. Never NULL.
  */
 TB_API tb_data_node *tb_scene_root(tb_scene *scene);
 
-/** @brief The scene's `role`: `"level"`, `"overlay"`. @param scene Required. */
+/** @brief The scene's `role`: `"level"`, `"overlay"`. @param scene Required.
+ * @return The role, the scene's, valid until its `role` is set again or the scene is destroyed;
+ * never NULL. */
 TB_API const char *tb_scene_role(const tb_scene *scene);
 
-/** @brief Actors in the scene, at every depth. @param scene Required. */
+/** @brief Actors in the scene, at every depth. @param scene Required.
+ * @return How many are alive. */
 TB_API size_t tb_scene_actor_count(const tb_scene *scene);
 
 /**
@@ -154,28 +166,38 @@ TB_API tb_actor tb_scene_parent(const tb_scene *scene, tb_actor actor);
 
 /**
  * @brief Whether a handle is #TB_ACTOR_NONE, as a search that found nothing gives.
- * @param actor Any handle. @par Threading Thread-safe.
+ * @param actor Any handle.
+ * @return true for a handle whose index is 0.
+ * @par Threading Thread-safe.
  */
 TB_API bool tb_actor_is_none(tb_actor actor);
 
-/** @brief Whether a handle names an actor of the scene that is alive. @param scene Required. */
+/** @brief Whether a handle names an actor of the scene that is alive. @param scene Required.
+ * @param actor Any handle.
+ * @return false for #TB_ACTOR_NONE, for a handle of an actor that was removed, and for one beyond
+ * the scene's actors. */
 TB_API bool tb_scene_alive(const tb_scene *scene, tb_actor actor);
 
-/** @brief An actor's ID. @param scene Required. @param actor Alive. */
+/** @brief An actor's ID. @param scene Required. @param actor Alive.
+ * @return Its ID, the scene's, valid as long as the scene; never NULL. */
 TB_API const char *tb_actor_id(const tb_scene *scene, tb_actor actor);
 
-/** @brief An actor's name. @param scene Required. @param actor Alive. */
+/** @brief An actor's name. @param scene Required. @param actor Alive.
+ * @return Its name, the scene's, valid until its `name` is set again or the scene is destroyed;
+ * never NULL. */
 TB_API const char *tb_actor_name(const tb_scene *scene, tb_actor actor);
 
 /**
  * @brief Whether an actor is enabled: it and every actor above it.
  * @param scene Required. @param actor Alive.
+ * @return false when the actor, or an actor above it, has `enabled` false.
  */
 TB_API bool tb_actor_enabled(const tb_scene *scene, tb_actor actor);
 
 /**
  * @brief Whether an actor has a tag. @param scene Required. @param actor Alive.
  * @param tag Required.
+ * @return true when its `tags` hold the tag.
  */
 TB_API bool tb_actor_has_tag(const tb_scene *scene, tb_actor actor, const char *tag);
 
@@ -190,15 +212,17 @@ TB_API size_t tb_actor_path(const tb_scene *scene, tb_actor actor, char *buffer,
 /**
  * @brief An actor's components: its `components` object, by key, `"light#rim"`.
  * @param scene Required. @param actor Alive.
- * @return The object; tb_data_get(), tb_data_key_at() and tb_data_node_type()
- * read each component. It lives as long as the actor.
+ * @return The object; tb_data_get(), tb_data_key_at() and tb_data_node_type() read each component.
+ * It lives as long as the actor. NULL only for an actor whose node has no `components`, which the
+ * check gives every actor it describes.
  */
 TB_API tb_data_node *tb_actor_components(const tb_scene *scene, tb_actor actor);
 
 /**
  * @brief An actor's component of a key, `"light"` or `"light#rim"`.
  * @param scene Required. @param actor Alive. @param key Required.
- * @return The component, or NULL.
+ * @return The component, the scene's: it lives as long as the actor. NULL when the actor has none
+ * of the key.
  */
 TB_API tb_data_node *tb_actor_component(const tb_scene *scene, tb_actor actor, const char *key);
 
@@ -330,12 +354,14 @@ TB_API void tb_scene_start(tb_scene *scene);
  * script instance of its `"script"`.
  * @param scene Required. @param actor Alive. @param key The component's key,
  * `"script"` or `"script#name"`.
- * @return The state, or NULL when nothing runs on the component: the scene
- * has not started, no behavior serves it, or its behavior refused it.
+ * @return The state, the behavior's, valid until the behavior's `detach`, which the actor's
+ * removal and the scene's stop call; or NULL when nothing runs on the component: the scene has not
+ * started, no behavior serves it, or its behavior refused it.
  */
 TB_API void *tb_actor_behavior_state(const tb_scene *scene, tb_actor actor, const char *key);
 
-/** @brief Whether a scene has started and not stopped. @param scene Required. */
+/** @brief Whether a scene has started and not stopped. @param scene Required.
+ * @return true from tb_scene_start() until tb_scene_stop(). */
 TB_API bool tb_scene_started(const tb_scene *scene);
 
 /**
@@ -383,7 +409,8 @@ TB_API void tb_actor_set_enabled(tb_scene *scene, tb_actor actor, bool enabled);
  */
 TB_API void tb_scene_set_paused(tb_scene *scene, bool paused);
 
-/** @brief Whether a scene is paused. @param scene Required. */
+/** @brief Whether a scene is paused. @param scene Required.
+ * @return true while it is paused, by tb_scene_set_paused() or by the stack it is on. */
 TB_API bool tb_scene_paused(const tb_scene *scene);
 
 /**
@@ -401,7 +428,8 @@ TB_API void tb_scene_stop(tb_scene *scene);
 /** @brief The scenes that run, bottom to top. Opaque. */
 typedef struct tb_scene_stack tb_scene_stack;
 
-/** @brief Create an empty stack. @return The stack; never NULL. */
+/** @brief Create an empty stack.
+ * @return The stack, the caller's, for tb_scene_stack_destroy(); never NULL. */
 TB_API tb_scene_stack *tb_scene_stack_create(void);
 
 /** @brief Release a stack and every scene on it. @param stack A stack, or NULL. */
@@ -454,12 +482,15 @@ TB_API bool tb_scene_stack_pop(tb_scene_stack *stack);
  */
 TB_API void tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene);
 
-/** @brief Scenes on the stack. @param stack Required. */
+/** @brief Scenes on the stack. @param stack Required.
+ * @return How many. */
 TB_API size_t tb_scene_stack_count(const tb_scene_stack *stack);
 
 /**
  * @brief A scene by position, from the bottom.
  * @param stack Required. @param index Below tb_scene_stack_count().
+ * @return The scene, the stack's, valid until it is taken off or the stack is destroyed; never
+ * NULL.
  */
 TB_API tb_scene *tb_scene_stack_at(const tb_scene_stack *stack, size_t index);
 
@@ -467,6 +498,7 @@ TB_API tb_scene *tb_scene_stack_at(const tb_scene_stack *stack, size_t index);
  * @brief Whether a scene of the stack is paused: a scene of role `overlay`
  * is above it, as a pause menu pauses the level under it.
  * @param stack Required. @param index Below tb_scene_stack_count().
+ * @return true when a scene of role `overlay` is above it.
  */
 TB_API bool tb_scene_stack_paused(const tb_scene_stack *stack, size_t index);
 
@@ -517,8 +549,8 @@ typedef struct tb_flow_change
  * @brief Create a project's flow, in its initial state.
  * @param project Required; a `badger-project` document, checked. It must
  * outlive the flow.
- * @param[out] flow Required; the flow, or NULL when the project has no flow
- * (`flow.initial` is empty).
+ * @param[out] flow Required; receives the flow, the caller's to release with tb_flow_destroy(), or
+ * NULL when the project has no flow: `flow.initial` is empty, or names no state of `flow.states`.
  * @return true with a flow, false without one.
  */
 TB_API bool tb_flow_create(tb_data_document *project, tb_flow **flow);
@@ -526,10 +558,12 @@ TB_API bool tb_flow_create(tb_data_document *project, tb_flow **flow);
 /** @brief Release a flow. @param flow A flow, or NULL. */
 TB_API void tb_flow_destroy(tb_flow *flow);
 
-/** @brief The state a flow is in. @param flow Required. */
+/** @brief The state a flow is in. @param flow Required.
+ * @return The state's name, the project document's, valid as long as the flow; never NULL. */
 TB_API const char *tb_flow_state(const tb_flow *flow);
 
-/** @brief The scene of the state a flow is in. @param flow Required. */
+/** @brief The scene of the state a flow is in. @param flow Required.
+ * @return Its scene's VFS path, the project document's, valid as long as the flow; never NULL. */
 TB_API const char *tb_flow_scene(const tb_flow *flow);
 
 /**
@@ -552,7 +586,8 @@ TB_API bool tb_flow_update(tb_flow *flow, double seconds, tb_flow_change *change
 
 /**
  * @brief Name a result: "ok", "too deep".
- * @param result Any value. @return Static; "unknown result" for none.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_scene_result_name(tb_scene_result result);

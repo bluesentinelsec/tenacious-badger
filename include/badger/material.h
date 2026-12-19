@@ -98,8 +98,8 @@ typedef struct tb_texture_desc
  * @param desc Required; a size the device makes.
  * @param pixels Required; `width * height * 4` bytes; copied.
  * @param size Bytes of `pixels`.
- * @return The texture; never NULL. Running out of GPU memory is fatal, as it
- * is for meshes and images.
+ * @return The texture, the caller's to destroy with tb_texture_destroy(); never NULL. Running out
+ * of GPU memory is fatal, as it is for meshes and images.
  */
 TB_API tb_texture *tb_texture_create(tb_renderer *renderer, const tb_texture_desc *desc,
                                      const uint8_t *pixels, size_t size);
@@ -117,7 +117,8 @@ TB_API tb_texture *tb_texture_create(tb_renderer *renderer, const tb_texture_des
  * @param desc Required; `width` equal to `height`.
  * @param pixels Required; `width * height * 4 * 6` bytes; copied.
  * @param size Bytes of `pixels`.
- * @return The texture; never NULL.
+ * @return The texture, the caller's to destroy with tb_texture_destroy(); never NULL. Running out
+ * of GPU memory is fatal, as it is for a texture.
  */
 TB_API tb_texture *tb_texture_create_cube(tb_renderer *renderer, const tb_texture_desc *desc,
                                           const uint8_t *pixels, size_t size);
@@ -131,13 +132,16 @@ TB_API tb_texture *tb_texture_create_cube(tb_renderer *renderer, const tb_textur
  * @param texture Of the renderer's device; #TB_RHI_TEXTURE_SAMPLED, in
  * #TB_RHI_STATE_SHADER_READ whenever a frame that samples it is drawn. Its
  * format says whether it holds sRGB.
- * @return The texture; never NULL.
+ * @return The texture, the caller's to destroy with tb_texture_destroy(); never NULL.
+ * @par Errors Running out of memory ends the process.
  */
 TB_API tb_texture *tb_texture_from_rhi(tb_renderer *renderer, tb_rhi_texture texture);
 
 /** @brief Destroy a texture, after the materials that use it and outside a
  * frame that draws them. A texture of tb_texture_from_rhi() leaves the
- * RHI's texture to its caller. NULL is ignored. */
+ * RHI's texture to its caller. NULL is ignored.
+ * @param renderer Required; the renderer the texture was made with.
+ * @param texture The texture, or NULL to do nothing. */
 TB_API void tb_texture_destroy(tb_renderer *renderer, tb_texture *texture);
 
 /**
@@ -189,17 +193,21 @@ typedef struct tb_material_desc
  * @param renderer Required.
  * @param desc Required; its textures, if any, of this renderer, outliving
  * the material.
- * @return The material; never NULL.
+ * @return The material, the caller's to destroy with tb_material_destroy(); never NULL.
+ * @par Errors Running out of memory ends the process.
  */
 TB_API tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *desc);
 
 /** @brief Destroy a material, outside a frame that draws it. NULL is
- * ignored. */
+ * ignored.
+ * @param renderer Required.
+ * @param material The material, or NULL to do nothing. */
 TB_API void tb_material_destroy(tb_renderer *renderer, tb_material *material);
 
 /**
  * @brief Draw a mesh with a material this frame. A device without
  * bindless resources draws it in the base color factor alone.
+ * @param renderer Required.
  * @param mesh Required.
  * @param transform From the mesh's space to the world's.
  * @param material Required; alive until the frame ends.
@@ -211,6 +219,7 @@ TB_API void tb_renderer_draw_mesh_material(tb_renderer *renderer, const tb_mesh 
  * @brief Filter materials anisotropically from the next frame on, as the
  * `graphics.anisotropic_filtering` setting says
  * (tb_engine_settings_anisotropy()).
+ * @param renderer Required.
  * @param anisotropy Texels a sample blends along a slope at most: 1 (off),
  * 2, 4, 8 or 16.
  */

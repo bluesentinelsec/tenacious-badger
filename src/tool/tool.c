@@ -115,7 +115,7 @@ static void tb_tool_say_manifest(const tb_tool_session *session)
  * an app or a plugin starts in. false, said, when the project cannot run. */
 static bool tb_tool_load(tb_tool_session *session, const char *directory)
 {
-    session->registry = tb_data_registry_create();
+    session->registry = tb_data_registry_create(NULL);
     if (tb_data_register_engine(session->registry) != TB_DATA_OK)
     {
         tb_tool_say(session->console,

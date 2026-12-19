@@ -215,8 +215,8 @@ TB_API tb_runtime_result tb_runtime_check(const tb_runtime_version *built, char 
 /**
  * @brief Name a result, for a message: "built for another ABI".
  * @param result Any value.
- * @return A string with static storage duration; "unknown result" for a
- * value that is no result of this header.
+ * @return A string with static storage duration; "unknown result" for a value that is no result of
+ * this header. Never NULL.
  */
 TB_API const char *tb_runtime_result_name(tb_runtime_result result);
 

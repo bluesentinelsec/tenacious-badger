@@ -80,7 +80,9 @@ typedef enum tb_semver_result
  * otherwise. Its pre-release and build point into `text`.
  * @param[out] error_at Optional; on failure, the byte offset in `text` where
  * the problem is; 0 on success.
- * @return OK, or why the text is not a semantic version.
+ * @return OK, or why the text is not a semantic version: EMPTY, PREFIX, EXPECTED_NUMBER,
+ * EXPECTED_DOT, LEADING_ZERO, TOO_LARGE, EMPTY_IDENTIFIER, INVALID_CHARACTER or
+ * TRAILING_CHARACTERS.
  */
 TB_API tb_semver_result tb_semver_parse(const char *text, tb_semver *version, size_t *error_at);
 
@@ -105,7 +107,8 @@ TB_API int tb_semver_compare(const tb_semver *left, const tb_semver *right);
 
 /**
  * @brief Say what a result means, for a message: "a number has a leading zero".
- * @param result Any value. @return A string with static storage duration.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL.
  */
 TB_API const char *tb_semver_result_name(tb_semver_result result);
 

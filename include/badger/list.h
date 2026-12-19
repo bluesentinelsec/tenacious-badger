@@ -152,22 +152,23 @@ TB_API void tb_list_remove(tb_list_link *link);
 /**
  * @brief Remove and return the front element.
  * @param list Required non-null and initialized.
- * @return The link of the element, now in no list, or NULL when the list is
- * empty.
+ * @return The link of the element, now in no list, or NULL when the list is empty. The link is
+ * part of the caller's element, which the list only borrowed.
  */
 TB_API tb_list_link *tb_list_pop_front(tb_list *list);
 
 /**
  * @brief Remove and return the back element.
  * @param list Required non-null and initialized.
- * @return The link of the element, now in no list, or NULL when the list is
- * empty.
+ * @return The link of the element, now in no list, or NULL when the list is empty. The link is
+ * part of the caller's element, which the list only borrowed.
  */
 TB_API tb_list_link *tb_list_pop_back(tb_list *list);
 
 /**
  * @brief Whether a link is in a list.
  * @param link Required non-null.
+ * @return true while the link is in a list; false for one zero-initialized, removed or popped.
  */
 TB_API bool tb_list_link_is_linked(const tb_list_link *link);
 
@@ -175,7 +176,8 @@ TB_API bool tb_list_link_is_linked(const tb_list_link *link);
  * Walking a list.
  * ------------------------------------------------------------------------- */
 
-/** @brief Whether a list has no elements. @param list Required non-null and initialized. */
+/** @brief Whether a list has no elements. @param list Required non-null and initialized.
+ * @return true when it has none. */
 TB_API bool tb_list_is_empty(const tb_list *list);
 
 /**
@@ -189,14 +191,16 @@ TB_API size_t tb_list_length(const tb_list *list);
 /**
  * @brief The front element.
  * @param list Required non-null and initialized.
- * @return Its link, or NULL when the list is empty.
+ * @return Its link, or NULL when the list is empty. The link is part of the caller's element,
+ * borrowed by the list and still in it.
  */
 TB_API tb_list_link *tb_list_first(const tb_list *list);
 
 /**
  * @brief The back element.
  * @param list Required non-null and initialized.
- * @return Its link, or NULL when the list is empty.
+ * @return Its link, or NULL when the list is empty. The link is part of the caller's element,
+ * borrowed by the list and still in it.
  */
 TB_API tb_list_link *tb_list_last(const tb_list *list);
 
@@ -208,7 +212,8 @@ TB_API tb_list_link *tb_list_last(const tb_list *list);
  *
  * @param list The list that `link` is in; required non-null.
  * @param link A link in that list; required non-null.
- * @return The next link, or NULL when `link` is the back element.
+ * @return The next link, or NULL when `link` is the back element. The link is part of the caller's
+ * element, borrowed by the list and still in it.
  */
 TB_API tb_list_link *tb_list_next(const tb_list *list, const tb_list_link *link);
 
@@ -216,15 +221,16 @@ TB_API tb_list_link *tb_list_next(const tb_list *list, const tb_list_link *link)
  * @brief The element before another.
  * @param list The list that `link` is in; required non-null.
  * @param link A link in that list; required non-null.
- * @return The previous link, or NULL when `link` is the front element.
+ * @return The previous link, or NULL when `link` is the front element. The link is part of the
+ * caller's element, borrowed by the list and still in it.
  */
 TB_API tb_list_link *tb_list_previous(const tb_list *list, const tb_list_link *link);
 
 /**
  * @brief Copy the links of a list into an array, front to back.
  * @param list Required non-null and initialized.
- * @param[out] links Receives up to `capacity` links; may be NULL only when
- * `capacity` is 0.
+ * @param[out] links Receives up to `capacity` links, each part of the caller's element, borrowed
+ * by the list and still in it; may be NULL only when `capacity` is 0.
  * @param capacity Number of links the array can hold.
  * @return The number of elements in the list, which is more than `capacity`
  * when the array was too small to hold them all.

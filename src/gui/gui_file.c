@@ -1337,8 +1337,9 @@ static void tb_gui_remember_var(tb_gui_loader *loader, tb_var var)
     {
         loader->made_var_capacity =
             loader->made_var_capacity == 0 ? 4u : loader->made_var_capacity * 2;
-        loader->made_vars = tb_realloc_array(loader->made_vars, loader->made_var_capacity,
-                                             sizeof(*loader->made_vars));
+        loader->made_vars =
+            tb_blocks_realloc_array(&loader->gui->blocks, loader->made_vars,
+                                    loader->made_var_capacity, sizeof(*loader->made_vars));
     }
     loader->made_vars[loader->made_var_count] = var;
     loader->made_var_count++;
@@ -1622,13 +1623,13 @@ tb_gui_file_result tb_gui_load(tb_widget parent, const char *text, size_t length
     }
     *widget = made;
 cleanup:
-    tb_free(loader.made_vars);
+    tb_blocks_free(&loader.gui->blocks, loader.made_vars);
     tb_arena_destroy(arena);
     return result;
 }
 
-tb_gui_file_result tb_gui_read_file(struct tb_vfs *vfs, const char *path, char **bytes,
-                                    size_t *length, tb_gui_file_error *error)
+tb_gui_file_result tb_gui_read_file(const tb_blocks *blocks, struct tb_vfs *vfs, const char *path,
+                                    char **bytes, size_t *length, tb_gui_file_error *error)
 {
     tb_stream stream = {0};
     uint64_t size = 0;
@@ -1637,7 +1638,7 @@ tb_gui_file_result tb_gui_read_file(struct tb_vfs *vfs, const char *path, char *
 
     *bytes = NULL;
     *length = 0;
-    opened = tb_vfs_open(vfs, path, tb_str_length(path), NULL, &stream);
+    opened = tb_vfs_open(vfs, path, tb_str_length(path), &blocks->allocator, &stream);
     if (opened == TB_VFS_NOT_FOUND || opened == TB_VFS_NOT_A_FILE || opened == TB_VFS_INVALID)
     {
         return tb_gui_fail_plain(error, TB_GUI_FILE_NOT_FOUND, path, "no such file");
@@ -1653,11 +1654,11 @@ tb_gui_file_result tb_gui_read_file(struct tb_vfs *vfs, const char *path, char *
         goto cleanup;
     }
     *length = (size_t)size;
-    *bytes = tb_malloc(*length + 1);
+    *bytes = tb_blocks_alloc(blocks, *length + 1);
     (*bytes)[*length] = '\0';
     if (tb_stream_read_exact(&stream, *bytes, *length) != TB_STREAM_OK)
     {
-        tb_free(*bytes);
+        tb_blocks_free(blocks, *bytes);
         *bytes = NULL;
         *length = 0;
         result =
@@ -1682,13 +1683,14 @@ tb_gui_file_result tb_gui_load_file(tb_widget parent, struct tb_vfs *vfs, const 
     TB_ASSERT(path != NULL);
     TB_ASSERT(widget != NULL);
     *widget = TB_WIDGET_NONE;
-    result = tb_gui_read_file(vfs, path, &bytes, &length, found);
+    const tb_blocks blocks = tb_gui_blocks_of(parent);
+    result = tb_gui_read_file(&blocks, vfs, path, &bytes, &length, found);
     if (result != TB_GUI_FILE_OK)
     {
         return result;
     }
     result = tb_gui_load(parent, bytes, length, path, widget, found);
-    tb_free(bytes);
+    tb_blocks_free(&blocks, bytes);
     return result;
 }
 
@@ -1804,7 +1806,8 @@ static size_t tb_gui_choose(tb_gui_saver *saver, tb_widget widget, tb_widget scr
 static void tb_gui_save_properties(tb_gui_saver *saver, tb_widget widget, tb_widget scratch)
 {
     const size_t total = tb_widget_property_count(widget);
-    const tb_gui_property **const chosen = tb_calloc(total, sizeof(*chosen));
+    const tb_gui_property **const chosen =
+        tb_blocks_calloc(&saver->gui->blocks, total, sizeof(*chosen));
     const size_t count = tb_gui_choose(saver, widget, scratch, chosen);
 
     if (count > 0)
@@ -1822,7 +1825,7 @@ static void tb_gui_save_properties(tb_gui_saver *saver, tb_widget widget, tb_wid
         }
         tb_gui_saver_check(saver, tb_json_write_end_object(saver->writer));
     }
-    tb_free((void *)chosen);
+    tb_blocks_free(&saver->gui->blocks, (void *)chosen);
 }
 
 /* Its place in its parent's grid, each option left out when it is a new
@@ -2030,7 +2033,7 @@ static void tb_gui_collect_vars(tb_gui_saver *saver, tb_widget widget, size_t de
         if (*count == *capacity)
         {
             *capacity = *capacity == 0 ? 4u : *capacity * 2;
-            *vars = tb_realloc_array(*vars, *capacity, sizeof(**vars));
+            *vars = tb_blocks_realloc_array(&saver->gui->blocks, *vars, *capacity, sizeof(**vars));
         }
         (*vars)[*count] = value.variable;
         (*count)++;
@@ -2116,7 +2119,7 @@ static void tb_gui_save_variables(tb_gui_saver *saver, tb_widget widget)
         tb_gui_saver_check(saver, tb_json_write_end_object(saver->writer));
     }
     tb_gui_saver_check(saver, tb_json_write_end_array(saver->writer));
-    tb_free(vars);
+    tb_blocks_free(&saver->gui->blocks, vars);
 }
 
 tb_gui_file_result tb_gui_save(tb_widget widget, tb_stream *sink, tb_gui_file_error *error)
@@ -2136,7 +2139,7 @@ tb_gui_file_result tb_gui_save(tb_widget widget, tb_stream *sink, tb_gui_file_er
     }
     saver.gui = widget.gui;
     tb_gui_append(saver.path, sizeof(saver.path), &saver.path_length, "$");
-    saver.writer = tb_json_writer_create(sink, TB_JSON_INDENTED, NULL);
+    saver.writer = tb_json_writer_create(sink, TB_JSON_INDENTED, &saver.gui->blocks.allocator);
     tb_gui_saver_check(&saver, tb_json_write_begin_object(saver.writer));
     tb_gui_write_key(&saver, "format");
     tb_gui_write_string(&saver, TB_TEXT(TB_GUI_FILE_FORMAT));

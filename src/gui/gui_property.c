@@ -41,7 +41,7 @@ static bool tb_gui_get_name(tb_widget widget, const void *data, tb_gui_value *va
 static bool tb_gui_set_name(tb_widget widget, void *data, const tb_gui_value *value)
 {
     (void)data;
-    tb_gui_string_set(&tb_gui_node_of(widget)->name, value->text);
+    tb_gui_string_set(&widget.gui->blocks, &tb_gui_node_of(widget)->name, value->text);
     return true;
 }
 
@@ -55,7 +55,7 @@ static bool tb_gui_get_style(tb_widget widget, const void *data, tb_gui_value *v
 static bool tb_gui_set_style(tb_widget widget, void *data, const tb_gui_value *value)
 {
     (void)data;
-    tb_gui_string_set(&tb_gui_node_of(widget)->style, value->text);
+    tb_gui_string_set(&widget.gui->blocks, &tb_gui_node_of(widget)->style, value->text);
     tb_gui_style_forget(widget.gui, widget.index);
     return true;
 }
@@ -395,7 +395,7 @@ static bool tb_gui_get_accessible_name(tb_widget widget, const void *data, tb_gu
 static bool tb_gui_set_accessible_name(tb_widget widget, void *data, const tb_gui_value *value)
 {
     (void)data;
-    tb_gui_string_set(&tb_gui_node_of(widget)->accessible_name, value->text);
+    tb_gui_string_set(&widget.gui->blocks, &tb_gui_node_of(widget)->accessible_name, value->text);
     return true;
 }
 
@@ -587,8 +587,8 @@ static tb_gui_value tb_gui_read_offset(const tb_gui_property *property, const vo
 }
 
 /* A value written into a kind's data at a property's offset. */
-static void tb_gui_write_offset(const tb_gui_property *property, void *data,
-                                const tb_gui_value *value)
+static void tb_gui_write_offset(const tb_blocks *blocks, const tb_gui_property *property,
+                                void *data, const tb_gui_value *value)
 {
     char *const at = (char *)data + property->offset;
 
@@ -614,7 +614,7 @@ static void tb_gui_write_offset(const tb_gui_property *property, void *data,
         memcpy(at, &value->color, sizeof(value->color));
         break;
     case TB_GUI_TYPE_TEXT:
-        tb_gui_string_set((tb_gui_string *)(void *)at, value->text);
+        tb_gui_string_set(blocks, (tb_gui_string *)(void *)at, value->text);
         break;
     case TB_GUI_TYPE_FONT:
         memcpy(at, &value->font, sizeof(value->font));
@@ -714,7 +714,7 @@ bool tb_widget_set(tb_widget widget, const char *name, const tb_gui_value *value
     }
     else
     {
-        tb_gui_write_offset(property, node->data, value);
+        tb_gui_write_offset(&widget.gui->blocks, property, node->data, value);
     }
     if (done && (property->flags & TB_GUI_PROPERTY_LAYOUT) != 0)
     {

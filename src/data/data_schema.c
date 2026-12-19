@@ -314,8 +314,9 @@ tb_data_result tb_data_write_schema(const tb_data_registry *registry, const char
         return TB_DATA_NOT_FOUND;
     }
     root = tb_data_find_type(registry, format->info.root_type);
-    schema = (tb_data_schema_writer){.registry = registry,
-                                     .writer = tb_json_writer_create(sink, TB_JSON_INDENTED, NULL)};
+    schema = (tb_data_schema_writer){
+        .registry = registry,
+        .writer = tb_json_writer_create(sink, TB_JSON_INDENTED, &registry->blocks.allocator)};
     {
         const size_t length = tb_str_length(format->info.name);
         const size_t taken = length < TB_DATA_MOST_NAME ? length : TB_DATA_MOST_NAME;

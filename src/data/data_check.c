@@ -769,7 +769,7 @@ tb_data_result tb_data_load(const tb_data_registry *registry, const char *text, 
                                                                            : TB_DATA_MALFORMED;
         goto cleanup;
     }
-    made = tb_data_document_new(registry);
+    made = tb_data_document_new(&registry->blocks, registry);
     made->text = tb_data_copy_text(made, text, length);
     made->text_length = length;
     if (chosen->file_name != NULL)
@@ -845,7 +845,7 @@ tb_data_result tb_data_document_create(const tb_data_registry *registry, const c
     {
         return TB_DATA_INVALID;
     }
-    made = tb_data_document_new(registry);
+    made = tb_data_document_new(&registry->blocks, registry);
     made->format = tb_data_copy_text(made, format->info.name, tb_str_length(format->info.name));
     made->file_version = format->info.version;
     tb_data_set_object(made->root);
@@ -876,7 +876,7 @@ tb_data_result tb_data_load_file(const tb_data_registry *registry, struct tb_vfs
     {
         chosen.file_name = path;
     }
-    opened = tb_vfs_open(vfs, path, tb_str_length(path), NULL, &stream);
+    opened = tb_vfs_open(vfs, path, tb_str_length(path), &registry->blocks.allocator, &stream);
     if (opened == TB_VFS_NOT_FOUND || opened == TB_VFS_NOT_A_FILE || opened == TB_VFS_INVALID)
     {
         tb_data_report_plain(diagnostics, TB_DATA_ERROR, chosen.file_name, 0, 0, "", "no such file",
@@ -903,7 +903,7 @@ tb_data_result tb_data_load_file(const tb_data_registry *registry, struct tb_vfs
         result = TB_DATA_TOO_LARGE;
         goto cleanup;
     }
-    text = tb_malloc((size_t)size + 1);
+    text = tb_blocks_alloc(&registry->blocks, (size_t)size + 1);
     if (tb_stream_read_exact(&stream, text, (size_t)size) != TB_STREAM_OK)
     {
         tb_data_report_plain(diagnostics, TB_DATA_ERROR, chosen.file_name, 0, 0, "",
@@ -914,7 +914,7 @@ tb_data_result tb_data_load_file(const tb_data_registry *registry, struct tb_vfs
     result = tb_data_load(registry, text, (size_t)size, &chosen, document, diagnostics);
 
 cleanup:
-    tb_free(text);
+    tb_blocks_free(&registry->blocks, text);
     (void)tb_stream_close(&stream);
     return result;
 }

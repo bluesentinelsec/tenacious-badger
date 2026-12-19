@@ -63,6 +63,7 @@
 #ifndef TB_AUDIO_H
 #define TB_AUDIO_H
 
+#include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/audio_device.h"
 #include "badger/mixer.h"
@@ -196,6 +197,31 @@ typedef struct tb_audio_options
     unsigned pause_categories;
     /** Register no decoder: the caller adds its own with tb_audio_add_decoder(). */
     bool no_default_decoders;
+    /** Where the facade's memory comes from; copied; NULL is the engine's
+     * heap. Everything the facade allocates for itself comes from it and
+     * goes back to it by tb_audio_close(): the facade, its mixer with its
+     * clips and streams (tb_mixer_create()), the sounds it keeps and their
+     * paths, its tracks of music, what a file is decoded into on its way to
+     * a clip, the state of the files it opens from the disk or the VFS, and
+     * the state of its decoders, which are handed it when they begin
+     * (#tb_audio_decoder_begin_function). It is called by tb_audio_open(),
+     * by every call that plays, loads or releases a sound or a track, by
+     * tb_audio_update(), and by tb_audio_close(), on the thread that makes
+     * the call; and, when `jobs` is given, on the workers that decode
+     * streamed music, at the same time as that thread: with a scheduler
+     * the allocator must be thread-safe. It is never called by the device's
+     * thread, which allocates nothing. What its context points to outlives
+     * the facade. A block of the facade's own is asked for at an alignment
+     * of 16 bytes, with 16 bytes before it for its size; what another
+     * module allocates for the facade (a sound, a stream, a WAV reader) is
+     * asked for as that module asks.
+     *
+     * Not from it: the audio system and the device, whose memory is the
+     * heap's and the operating system's (badger/audio_device.h); what
+     * `open_file` allocates for the stream it opens, which is that
+     * function's; and what a decoder of the caller's allocates otherwise
+     * than through the allocator it is handed. */
+    const tb_allocator *allocator;
 } tb_audio_options;
 
 /** @brief What tb_audio_open() opened. */
@@ -488,6 +514,13 @@ typedef bool tb_audio_decoder_probe_function(const unsigned char *bytes, size_t 
  * @brief Read a file's header, ready to decode its frames.
  * @param source Open for reading at the file's first byte; borrowed until
  * `release`, and moved by the decoder alone meanwhile.
+ * @param allocator The facade's (tb_audio_options::allocator), for the
+ * decoder's state and whatever it allocates until `release`, which gives it
+ * all back; never NULL, and valid until `release` returns. A decoder that
+ * allocates otherwise keeps its memory out of the facade's allocator. It is
+ * the allocator the facade was opened with, so a decoder of music uses it on
+ * the thread that feeds the track: a worker, where the facade has a
+ * scheduler.
  * @param[out] state The decoder's own, given to its other functions; set on #TB_AUDIO_OK.
  * @param[out] info What it found; set on #TB_AUDIO_OK.
  * @param[out] message Why it failed, NUL-terminated; "" on success.
@@ -495,7 +528,8 @@ typedef bool tb_audio_decoder_probe_function(const unsigned char *bytes, size_t 
  * @return #TB_AUDIO_OK, #TB_AUDIO_MALFORMED, #TB_AUDIO_UNSUPPORTED,
  * #TB_AUDIO_TOO_LARGE or #TB_AUDIO_INPUT_FAILED.
  */
-typedef tb_audio_result tb_audio_decoder_begin_function(tb_stream *source, void **state,
+typedef tb_audio_result tb_audio_decoder_begin_function(tb_stream *source,
+                                                        const tb_allocator *allocator, void **state,
                                                         tb_audio_decoder_info *info, char *message,
                                                         size_t capacity);
 
@@ -547,17 +581,20 @@ typedef struct tb_audio_decoder
  */
 TB_API tb_audio_result tb_audio_add_decoder(tb_audio *audio, const tb_audio_decoder *decoder);
 
-/** @brief How many decoders a facade has. @param audio Required. */
+/** @brief How many decoders a facade has. @param audio Required.
+ * @return How many, the default decoders included. */
 TB_API size_t tb_audio_decoder_count(const tb_audio *audio);
 
 /** @brief A decoder by position, in the order they were added.
  * @param audio Required. @param index Below tb_audio_decoder_count().
- * @return The table as it was added; never NULL. */
+ * @return The table as it was added, its adder's, borrowed by the facade until it is closed; never
+ * NULL. */
 TB_API const tb_audio_decoder *tb_audio_decoder_at(const tb_audio *audio, size_t index);
 
 /** @brief The decoder of WAV files that every facade has unless
  * `no_default_decoders` is set: tb_wav_reader_open() and its kin behind the
- * decoder's table. @return The table, with static storage duration. */
+ * decoder's table.
+ * @return The table, with static storage duration; never NULL. */
 TB_API const tb_audio_decoder *tb_audio_wav_decoder(void);
 
 /* ---------------------------------------------------------------------------
@@ -582,11 +619,11 @@ TB_API tb_audio_device *tb_audio_get_device(const tb_audio *audio);
 TB_API tb_audio_system *tb_audio_get_system(const tb_audio *audio);
 
 /** @brief Name a result: "not found". @param result Any value.
- * @return A string with static storage duration; "unknown result" for no result. */
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL. */
 TB_API const char *tb_audio_result_name(tb_audio_result result);
 
 /** @brief Name an output: "device", "silent", "offline". @param output Any value.
- * @return A string with static storage duration; "unknown" for no output. */
+ * @return A string with static storage duration; "unknown" for no output. Never NULL. */
 TB_API const char *tb_audio_output_name(tb_audio_output output);
 
 #endif

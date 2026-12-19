@@ -379,7 +379,7 @@ int main(int count, char **values)
         (void)tb_fmt_print_error("badger-data: the command line could not be read\n");
         return EXIT_FAILURE;
     }
-    registry = tb_data_registry_create();
+    registry = tb_data_registry_create(NULL);
     if (tb_data_register_engine(registry) == TB_DATA_OK)
     {
         status = tb_cli_run(&data_tool_program, arguments.count, arguments.values, registry);

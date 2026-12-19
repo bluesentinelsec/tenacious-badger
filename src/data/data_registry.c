@@ -18,25 +18,36 @@
 /* Bytes of an ID at most. */
 #define TB_DATA_MOST_ID 64u
 
-tb_data_registry *tb_data_registry_create(void)
+tb_data_registry *tb_data_registry_create(const tb_allocator *allocator)
 {
-    return tb_calloc(1, sizeof(tb_data_registry));
+    const tb_blocks blocks = tb_blocks_make(allocator);
+    tb_data_registry *const registry = tb_blocks_calloc(&blocks, 1, sizeof(tb_data_registry));
+
+    registry->blocks = blocks;
+    return registry;
+}
+
+const tb_blocks *tb_data_registry_blocks(const tb_data_registry *registry)
+{
+    return &registry->blocks;
 }
 
 static void tb_data_type_destroy(tb_data_type *type)
 {
-    tb_free(type->fields);
+    const tb_blocks *const blocks = &type->registry->blocks;
+
+    tb_blocks_free(blocks, type->fields);
     tb_data_document_destroy(type->defaults);
-    tb_free(type);
+    tb_blocks_free(blocks, type);
 }
 
-static void tb_data_format_destroy(tb_data_format *format)
+static void tb_data_format_destroy(const tb_blocks *blocks, tb_data_format *format)
 {
-    tb_str_free(NULL, format->name);
-    tb_str_free(NULL, format->root_type);
-    tb_str_free(NULL, format->doc);
-    tb_free(format->migrations);
-    tb_free(format);
+    tb_blocks_free(blocks, format->name);
+    tb_blocks_free(blocks, format->root_type);
+    tb_blocks_free(blocks, format->doc);
+    tb_blocks_free(blocks, format->migrations);
+    tb_blocks_free(blocks, format);
 }
 
 void tb_data_registry_destroy(tb_data_registry *registry)
@@ -51,11 +62,13 @@ void tb_data_registry_destroy(tb_data_registry *registry)
     }
     for (size_t index = 0; index < registry->format_count; index++)
     {
-        tb_data_format_destroy(registry->formats[index]);
+        tb_data_format_destroy(&registry->blocks, registry->formats[index]);
     }
-    tb_free(registry->types);
-    tb_free(registry->formats);
-    tb_free(registry);
+    tb_blocks_free(&registry->blocks, registry->types);
+    tb_blocks_free(&registry->blocks, registry->formats);
+    /* The registry is itself a block of its memory: a copy outlives it. */
+    const tb_blocks blocks = registry->blocks;
+    tb_blocks_free(&blocks, registry);
 }
 
 tb_data_result tb_data_register_engine(tb_data_registry *registry)
@@ -354,9 +367,9 @@ tb_data_result tb_data_define_type(tb_data_registry *registry, const tb_data_typ
     {
         return TB_DATA_DUPLICATE;
     }
-    made = tb_calloc(1, sizeof(tb_data_type));
+    made = tb_blocks_calloc(&registry->blocks, 1, sizeof(tb_data_type));
     made->registry = registry;
-    made->defaults = tb_data_document_new(NULL);
+    made->defaults = tb_data_document_new(&registry->blocks, NULL);
     made->info = (tb_data_type_info){
         .name = tb_data_type_copy(made, info->name),
         .role = info->role,
@@ -375,7 +388,8 @@ tb_data_result tb_data_define_type(tb_data_registry *registry, const tb_data_typ
             tb_data_type_destroy(made);
             return TB_DATA_TOO_LARGE;
         }
-        registry->types = tb_realloc_array(registry->types, capacity, sizeof(tb_data_type *));
+        registry->types = tb_blocks_realloc_array(&registry->blocks, registry->types, capacity,
+                                                  sizeof(tb_data_type *));
         registry->type_capacity = capacity;
     }
     memmove(registry->types + slot + 1, registry->types + slot,
@@ -760,7 +774,8 @@ tb_data_result tb_data_add_field(tb_data_type *type, const tb_data_field_info *i
         {
             return TB_DATA_TOO_LARGE;
         }
-        type->fields = tb_realloc_array(type->fields, capacity, sizeof(tb_data_field *));
+        type->fields = tb_blocks_realloc_array(&type->registry->blocks, type->fields, capacity,
+                                               sizeof(tb_data_field *));
         type->field_capacity = capacity;
     }
     type->fields[type->field_count] = field;
@@ -813,13 +828,14 @@ tb_data_result tb_data_define_format(tb_data_registry *registry, const tb_data_f
         {
             return TB_DATA_TOO_LARGE;
         }
-        registry->formats = tb_realloc_array(registry->formats, capacity, sizeof(tb_data_format *));
+        registry->formats = tb_blocks_realloc_array(&registry->blocks, registry->formats, capacity,
+                                                    sizeof(tb_data_format *));
         registry->format_capacity = capacity;
     }
-    format = tb_calloc(1, sizeof(tb_data_format));
-    format->name = tb_str_dup(NULL, info->name);
-    format->root_type = tb_str_dup(NULL, info->root_type);
-    format->doc = info->doc != NULL ? tb_str_dup(NULL, info->doc) : NULL;
+    format = tb_blocks_calloc(&registry->blocks, 1, sizeof(tb_data_format));
+    format->name = tb_blocks_copy_string(&registry->blocks, info->name);
+    format->root_type = tb_blocks_copy_string(&registry->blocks, info->root_type);
+    format->doc = info->doc != NULL ? tb_blocks_copy_string(&registry->blocks, info->doc) : NULL;
     format->info = (tb_data_format_info){
         .name = format->name,
         .version = info->version,
@@ -853,8 +869,9 @@ tb_data_result tb_data_add_migration(tb_data_registry *registry, const char *nam
             return TB_DATA_DUPLICATE;
         }
     }
-    format->migrations = tb_realloc_array(format->migrations, format->migration_count + 1,
-                                          sizeof(tb_data_migration));
+    format->migrations =
+        tb_blocks_realloc_array(&registry->blocks, format->migrations, format->migration_count + 1,
+                                sizeof(tb_data_migration));
     format->migrations[format->migration_count] =
         (tb_data_migration){.from = from, .function = function, .context = context};
     format->migration_count++;
@@ -875,7 +892,7 @@ tb_data_result tb_data_remove_format(tb_data_registry *registry, const char *nam
     {
         return TB_DATA_NOT_FOUND;
     }
-    tb_data_format_destroy(registry->formats[found]);
+    tb_data_format_destroy(&registry->blocks, registry->formats[found]);
     /* The others keep the order they were registered in. */
     for (size_t index = found; index + 1 < registry->format_count; index++)
     {

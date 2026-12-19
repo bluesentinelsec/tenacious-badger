@@ -409,7 +409,8 @@ bool tb_gui_register_look(tb_gui *gui, const tb_gui_look *look)
     if (gui->look_count == gui->look_capacity)
     {
         gui->look_capacity = gui->look_capacity > 0 ? gui->look_capacity * 2 : 4;
-        gui->looks = tb_realloc(gui->looks, gui->look_capacity * sizeof(*gui->looks));
+        gui->looks =
+            tb_blocks_realloc(&gui->blocks, gui->looks, gui->look_capacity * sizeof(*gui->looks));
     }
     gui->looks[gui->look_count] = look;
     gui->look_count++;
@@ -516,7 +517,7 @@ const char *tb_gui_appearance_name(tb_gui_appearance appearance)
 
 tb_theme *tb_gui_make_default_theme(tb_gui *gui)
 {
-    tb_theme *const theme = tb_theme_create();
+    tb_theme *const theme = tb_theme_make(&gui->blocks);
 
     if (gui->look != NULL)
     {
@@ -538,7 +539,7 @@ void tb_gui_register_looks(tb_gui *gui)
 
 void tb_gui_looks_free(tb_gui *gui)
 {
-    tb_free(gui->looks);
+    tb_blocks_free(&gui->blocks, gui->looks);
     gui->looks = NULL;
     gui->look_count = 0;
     gui->look_capacity = 0;

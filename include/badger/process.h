@@ -340,7 +340,8 @@ TB_API void tb_process_outcome_release(tb_process_outcome *outcome);
 
 /**
  * @brief Name a status, for a message: "the program was not found".
- * @param status Any value. @return A string with static storage duration.
+ * @param status Any value.
+ * @return A string with static storage duration; "unknown status" for no status. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_process_status_name(tb_process_status status);

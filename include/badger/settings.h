@@ -318,7 +318,8 @@ TB_API void tb_settings_destroy(tb_settings *settings);
  */
 TB_API void tb_settings_add_family(tb_settings *settings, const tb_settings_family *family);
 
-/** @brief The number of families added. @param settings Required non-null. */
+/** @brief The number of families added. @param settings Required non-null.
+ * @return How many. */
 TB_API size_t tb_settings_family_count(const tb_settings *settings);
 
 /**
@@ -350,14 +351,15 @@ TB_API tb_settings_family tb_settings_family_at(const tb_settings *settings, siz
  */
 TB_API tb_setting *tb_settings_add(tb_settings *settings, const tb_setting_definition *definition);
 
-/** @brief The number of settings added. @param settings Required non-null. */
+/** @brief The number of settings added. @param settings Required non-null.
+ * @return How many. */
 TB_API size_t tb_settings_count(const tb_settings *settings);
 
 /**
  * @brief A setting, by the order it was added in.
  * @param settings Required non-null.
  * @param index Less than tb_settings_count().
- * @return The setting; never NULL.
+ * @return The setting, owned by the registry, valid until the registry is destroyed; never NULL.
  */
 TB_API tb_setting *tb_settings_at(const tb_settings *settings, size_t index);
 
@@ -365,7 +367,8 @@ TB_API tb_setting *tb_settings_at(const tb_settings *settings, size_t index);
  * @brief Find a setting by its name.
  * @param settings Required non-null.
  * @param name Required; any text.
- * @return The setting, or NULL when none has the name.
+ * @return The setting, owned by the registry, valid until the registry is destroyed; NULL when
+ * none has the name.
  */
 TB_API tb_setting *tb_settings_find(const tb_settings *settings, const char *name);
 
@@ -373,6 +376,7 @@ TB_API tb_setting *tb_settings_find(const tb_settings *settings, const char *nam
  * @brief The registry's version: one more each time any setting's value
  * changes.
  * @param settings Required non-null.
+ * @return The version, from 0.
  */
 TB_API uint64_t tb_settings_version(const tb_settings *settings);
 
@@ -380,21 +384,27 @@ TB_API uint64_t tb_settings_version(const tb_settings *settings);
  * What a setting is.
  * ------------------------------------------------------------------------- */
 
-/** @brief Its name, valid while the registry lives. @param setting Required non-null. */
+/** @brief Its name, valid while the registry lives. @param setting Required non-null.
+ * @return The name, the registry's, valid until the registry is destroyed; never NULL. */
 TB_API const char *tb_setting_name(const tb_setting *setting);
 
-/** @brief Its description, or NULL for none. @param setting Required non-null. */
+/** @brief Its description, or NULL for none. @param setting Required non-null.
+ * @return The description, the registry's, valid until the registry is destroyed; NULL for a
+ * setting defined with none. */
 TB_API const char *tb_setting_description(const tb_setting *setting);
 
-/** @brief The kind of value it holds. @param setting Required non-null. */
+/** @brief The kind of value it holds. @param setting Required non-null.
+ * @return Its type. */
 TB_API tb_setting_type tb_setting_type_of(const tb_setting *setting);
 
 /** @brief The index of its family, for tb_settings_family_at().
- * @param setting Required non-null. */
+ * @param setting Required non-null.
+ * @return The index, below tb_settings_family_count(). */
 TB_API size_t tb_setting_family(const tb_setting *setting);
 
 /** @brief Whether players see it and its value is kept in the player's file,
- * as its family says. @param setting Required non-null. */
+ * as its family says. @param setting Required non-null.
+ * @return true when its family is for players. */
 TB_API bool tb_setting_for_players(const tb_setting *setting);
 
 /**
@@ -414,14 +424,15 @@ TB_API void tb_setting_integer_range(const tb_setting *setting, int64_t *minimum
 TB_API void tb_setting_number_range(const tb_setting *setting, double *minimum, double *maximum);
 
 /** @brief The number of a choice setting's choices.
- * @param setting Required non-null; a choice setting. */
+ * @param setting Required non-null; a choice setting.
+ * @return How many. */
 TB_API size_t tb_setting_choice_count(const tb_setting *setting);
 
 /**
  * @brief The name of one of a choice setting's choices.
  * @param setting Required non-null; a choice setting.
  * @param index Less than tb_setting_choice_count().
- * @return The name, valid while the registry lives.
+ * @return The name, valid while the registry lives; never NULL.
  */
 TB_API const char *tb_setting_choice_name(const tb_setting *setting, size_t index);
 
@@ -434,24 +445,29 @@ TB_API const char *tb_setting_choice_name(const tb_setting *setting, size_t inde
 TB_API size_t tb_setting_find_choice(const tb_setting *setting, const char *name);
 
 /** @brief The longest text a text setting accepts, in bytes.
- * @param setting Required non-null; a text setting. */
+ * @param setting Required non-null; a text setting.
+ * @return The limit, in bytes. */
 TB_API size_t tb_setting_text_limit(const tb_setting *setting);
 
 /* ---------------------------------------------------------------------------
  * Reading a value.
  * ------------------------------------------------------------------------- */
 
-/** @brief A boolean setting's value. @param setting Required non-null; a boolean setting. */
+/** @brief A boolean setting's value. @param setting Required non-null; a boolean setting.
+ * @return The value of the highest layer that has one. */
 TB_API bool tb_setting_boolean(const tb_setting *setting);
 
-/** @brief An integer setting's value. @param setting Required non-null; an integer setting. */
+/** @brief An integer setting's value. @param setting Required non-null; an integer setting.
+ * @return The value of the highest layer that has one. */
 TB_API int64_t tb_setting_integer(const tb_setting *setting);
 
-/** @brief A number setting's value. @param setting Required non-null; a number setting. */
+/** @brief A number setting's value. @param setting Required non-null; a number setting.
+ * @return The value of the highest layer that has one. */
 TB_API double tb_setting_number(const tb_setting *setting);
 
 /** @brief The index of a choice setting's choice.
- * @param setting Required non-null; a choice setting. */
+ * @param setting Required non-null; a choice setting.
+ * @return The index, below tb_setting_choice_count(), from the highest layer that has one. */
 TB_API size_t tb_setting_choice(const tb_setting *setting);
 
 /**
@@ -484,6 +500,7 @@ TB_API size_t tb_setting_format(const tb_setting *setting, tb_setting_layer laye
 /**
  * @brief The layer the value comes from: the highest that has one.
  * @param setting Required non-null.
+ * @return The layer; #TB_SETTING_LAYER_BUILT_IN when no other has a value.
  */
 TB_API tb_setting_layer tb_setting_source(const tb_setting *setting);
 
@@ -491,6 +508,7 @@ TB_API tb_setting_layer tb_setting_source(const tb_setting *setting);
  * @brief Whether a layer has a value for a setting.
  * @param setting Required non-null.
  * @param layer A layer; #TB_SETTING_LAYER_BUILT_IN always has one.
+ * @return true when the layer has a value for it.
  */
 TB_API bool tb_setting_has_layer(const tb_setting *setting, tb_setting_layer layer);
 
@@ -501,6 +519,7 @@ TB_API bool tb_setting_has_layer(const tb_setting *setting, tb_setting_layer lay
  * version.
  *
  * @param setting Required non-null.
+ * @return The version, from 0.
  */
 TB_API uint64_t tb_setting_version(const tb_setting *setting);
 
@@ -512,7 +531,7 @@ TB_API uint64_t tb_setting_version(const tb_setting *setting);
  * @brief Set a boolean setting at the runtime layer.
  * @param setting Required non-null; a boolean setting.
  * @param value The value.
- * @return #TB_SETTING_OK.
+ * @return #TB_SETTING_OK; it never fails, a boolean having no value out of range.
  */
 TB_API tb_setting_result tb_setting_set_boolean(tb_setting *setting, bool value);
 
@@ -561,8 +580,9 @@ TB_API tb_setting_result tb_setting_set_text(tb_setting *setting, const char *te
  * @param layer The layer to set; not #TB_SETTING_LAYER_BUILT_IN.
  * @param text The value; required unless `length` is 0.
  * @param length Bytes of `text`.
- * @return #TB_SETTING_OK, or what is wrong with the text, with nothing
- * changed.
+ * @return #TB_SETTING_OK; or, with nothing changed, #TB_SETTING_INVALID for quoted text that is
+ * malformed and for text that is not a value of the setting's type, or #TB_SETTING_OUT_OF_RANGE
+ * for a value outside the range or the choices, or text longer than the limit.
  */
 TB_API tb_setting_result tb_setting_parse(tb_setting *setting, tb_setting_layer layer,
                                           const char *text, size_t length);
@@ -747,9 +767,8 @@ TB_API tb_settings_reload_result tb_settings_reload_file(tb_settings *settings,
 /**
  * @brief Name a result of loading a file again, for a log or a message.
  * @param result A result.
- * @return A short phrase in lower case, with static storage duration: "ok",
- * "file at fault", "file not read". A value that is no result is
- * "unknown result".
+ * @return A short phrase in lower case, with static storage duration: "ok", "file at fault", "file
+ * not read". A value that is no result is "unknown result". Never NULL.
  */
 TB_API const char *tb_settings_reload_result_name(tb_settings_reload_result result);
 
@@ -801,8 +820,8 @@ typedef struct tb_settings_watch_options
  * relative to the working directory, which must then stay the same.
  * @param options How to follow it, or NULL for the defaults. Borrowed for
  * the call, except the contexts.
- * @param[out] watch Receives the watch on success, and NULL on failure.
- * Required non-null.
+ * @param[out] watch Receives the watch on success, the caller's to release with
+ * tb_settings_watch_close(), and NULL on failure. Required non-null.
  * @return #TB_WATCH_OK, or why the file's directory is not watched, as
  * tb_watch_open() says it; #TB_WATCH_INVALID for a path that names no file.
  * @par Threading Thread-safe.

@@ -39,7 +39,9 @@ void ui_fixture_open(ui_fixture *fixture, float scale, uint32_t forget_frames)
     /* A size of the cases' own, so they do not follow the UI role's size,
      * which the author tunes. */
     theme.font_size = UI_FONT_SIZE;
-    fixture->ui = tb_ui_create(&(tb_ui_options){.theme = &theme, .forget_frames = forget_frames});
+    const tb_allocator allocator = tb_counting_allocator_start(&fixture->memory);
+    fixture->ui = tb_ui_create(
+        &(tb_ui_options){.theme = &theme, .forget_frames = forget_frames, .allocator = &allocator});
     fixture->input.scale = scale;
     fixture->input.size = (tb_vec2){800.0f * scale, 600.0f * scale};
     fixture->input.delta_seconds = 1.0 / 60.0;
@@ -50,6 +52,8 @@ void ui_fixture_close(ui_fixture *fixture)
 {
     tb_ui_destroy(fixture->ui);
     tb_font_close(fixture->font);
+    TB_TEST_EXPECT_STRING(tb_counting_allocator_violation(&fixture->memory), ==, "none");
+    TB_TEST_EXPECT_UINT(tb_counting_allocator_live(&fixture->memory), ==, 0);
     *fixture = (ui_fixture){0};
 }
 
