@@ -205,3 +205,56 @@ function(badger_example_test name test)
         endif()
     endforeach()
 endfunction()
+
+# badger_example_module(<name> MODULE <module> SOURCES <file>... [FILE_DEFINITION <macro>])
+#
+# Gives the example <name> a native module (docs/modules.md), built from the
+# same sources the two ways a module is, one for each of the example's
+# programs. Call it after badger_example(<name> ...).
+#
+# - <module>_linked is a static module on the static runtime, linked into
+#   <name>, which takes it by its descriptor (tb_module_registry_add()).
+# - <module> is a shared module, built beside <name>_shared, which loads it
+#   while it runs (tb_module_registry_load()). FILE_DEFINITION names a macro
+#   that <name>_shared alone is compiled with: the module's file name, as a
+#   string, by which the program tells that it loads its module.
+function(badger_example_module name)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "MODULE;FILE_DEFINITION" "SOURCES")
+    if(NOT arg_MODULE OR NOT arg_SOURCES)
+        message(FATAL_ERROR "badger_example_module(${name}) needs MODULE and SOURCES")
+    endif()
+    get_property(alone GLOBAL PROPERTY BADGER_EXAMPLE_ALONE)
+    set(modules "")
+    if(TARGET ${name})
+        badger_add_module(NAME ${arg_MODULE}_linked SOURCES ${arg_SOURCES} STATIC RUNTIME static)
+        target_link_libraries(${name} PRIVATE ${arg_MODULE}_linked)
+        list(APPEND modules ${arg_MODULE}_linked)
+    endif()
+    if(TARGET ${name}_shared)
+        badger_add_module(NAME ${arg_MODULE} SOURCES ${arg_SOURCES} SHARED)
+        # A module is loaded from its program's directory, and from nowhere
+        # else (tb_module_registry_load()).
+        set_target_properties(${arg_MODULE} PROPERTIES
+            LIBRARY_OUTPUT_DIRECTORY "$<TARGET_FILE_DIR:${name}_shared>")
+        add_dependencies(${name}_shared ${arg_MODULE})
+        if(arg_FILE_DEFINITION)
+            target_compile_definitions(${name}_shared PRIVATE
+                "${arg_FILE_DEFINITION}=\"$<TARGET_FILE_NAME:${arg_MODULE}>\"")
+        endif()
+        if(alone AND NOT WIN32)
+            _badger_example_find_shared(${arg_MODULE})
+        endif()
+        list(APPEND modules ${arg_MODULE})
+    endif()
+    foreach(module IN LISTS modules)
+        if(alone)
+            _badger_example_compiler(${module})
+            if(COMMAND tb_sign_windows_target)
+                tb_sign_windows_target(${module})
+            endif()
+        else()
+            # In the library's tree: as the example's programs are.
+            tb_configure_target(${module})
+        endif()
+    endforeach()
+endfunction()

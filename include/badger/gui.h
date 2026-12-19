@@ -1010,7 +1010,8 @@ struct tb_widget_class
 /**
  * @brief Register a kind, so that it is found by its name: by layout
  * files, and the editor. The engine's are registered when a GUI is made.
- * @param kind Required; borrowed for the GUI's life.
+ * @param kind Required; borrowed until the GUI is destroyed or the kind is
+ * taken out (tb_gui_unregister_class()).
  * @return false when another of its name is registered.
  */
 TB_API bool tb_gui_register_class(tb_gui *gui, const tb_widget_class *kind);
@@ -1025,6 +1026,51 @@ TB_API size_t tb_gui_class_count(const tb_gui *gui);
 /** @brief A registered kind, by index, in the order registered.
  * @return NULL past the end. */
 TB_API const tb_widget_class *tb_gui_class_at(const tb_gui *gui, size_t index);
+
+/** @brief What taking an entry out of a GUI's registries came to
+ * (tb_gui_unregister_class(), tb_gui_unregister_look()). */
+typedef enum tb_gui_registry_result
+{
+    TB_GUI_REGISTRY_OK,        /**< Taken out. */
+    TB_GUI_REGISTRY_NOT_FOUND, /**< None is registered by the name. */
+    /** The GUI still uses it: widgets of the kind exist, or the GUI is
+     * drawn by the look. Nothing was changed. */
+    TB_GUI_REGISTRY_IN_USE
+} tb_gui_registry_result;
+
+/** @brief Name a result, for a message: "in use"; "unknown result" for
+ * another value. Static. @par Threading Thread-safe. */
+TB_API const char *tb_gui_registry_result_name(tb_gui_registry_result result);
+
+/**
+ * @brief How many widgets of a kind the GUI holds, registered or not: what
+ * must be 0 before the kind's code and data may go, as a native module's do
+ * when it is unloaded. A primitive: it counts, and decides nothing.
+ *
+ * A widget destroyed while events are being given is counted until they
+ * end, since its kind's `destroy` is called then.
+ * @param gui Required. @param kind Required; compared by its address.
+ * @return The count; 0 when the GUI holds none.
+ */
+TB_API size_t tb_gui_class_widget_count(const tb_gui *gui, const tb_widget_class *kind);
+
+/**
+ * @brief Take a kind out of the registry, so that the GUI no longer holds
+ * its address: what tb_gui_register_class() gave is taken back. A
+ * primitive, which destroys no widget and chooses nothing.
+ *
+ * A kind is refused while a widget of it exists
+ * (tb_gui_class_widget_count()): the GUI calls a kind's functions for each
+ * of its widgets, so they must go first, and whoever made them destroys
+ * them. One of the engine's kinds may be taken out too; layout files then
+ * no longer find it by name, and widgets are still made of it by its
+ * address.
+ * @param gui Required. @param name Required; the kind's name.
+ * @return #TB_GUI_REGISTRY_OK, after which the kind is borrowed no more;
+ * #TB_GUI_REGISTRY_NOT_FOUND when none is registered by the name; or
+ * #TB_GUI_REGISTRY_IN_USE, with the registry unchanged.
+ */
+TB_API tb_gui_registry_result tb_gui_unregister_class(tb_gui *gui, const char *name);
 
 /** @brief The engine's kinds. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_frame_class(void);
@@ -5112,7 +5158,8 @@ typedef struct tb_gui_look
 /**
  * @brief Register a look, so that it is found by its name. The engine's
  * are registered when a GUI is made.
- * @param look Required; borrowed for the GUI's life.
+ * @param look Required; borrowed until the GUI is destroyed or the look is
+ * taken out (tb_gui_unregister_look()).
  * @return false when another of its name is registered.
  */
 TB_API bool tb_gui_register_look(tb_gui *gui, const tb_gui_look *look);
@@ -5126,6 +5173,22 @@ TB_API size_t tb_gui_look_count(const tb_gui *gui);
 /** @brief A registered look, by index, in the order registered.
  * @return NULL past the end. */
 TB_API const tb_gui_look *tb_gui_look_at(const tb_gui *gui, size_t index);
+
+/**
+ * @brief Take a look out of the registry, so that the GUI no longer holds
+ * its address: what tb_gui_register_look() gave is taken back. A
+ * primitive, which chooses no other look.
+ *
+ * The look the GUI is drawn by (tb_gui_look_of()) is refused: set another
+ * first (tb_gui_set_look()), or a palette (tb_gui_set_theme()). A theme
+ * the look filled before holds copies of its values and nothing of the
+ * look's own, so it outlives it.
+ * @param gui Required. @param name Required; the look's name.
+ * @return #TB_GUI_REGISTRY_OK, after which the look is borrowed no more;
+ * #TB_GUI_REGISTRY_NOT_FOUND when none is registered by the name; or
+ * #TB_GUI_REGISTRY_IN_USE, with the registry unchanged.
+ */
+TB_API tb_gui_registry_result tb_gui_unregister_look(tb_gui *gui, const char *name);
 
 /**
  * @brief Draw by a look, in an appearance, from now on: the GUI's palette

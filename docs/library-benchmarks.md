@@ -77,7 +77,7 @@ Whatever it scores, the library fails outright while any of these is true:
 | Error transparency | Partial: 48 result types with names, by one convention. `gui.h` has 195 functions that return `bool` for more than one reason, and `tb_app_run()` gives an exit code with its reason on standard error alone |
 | Consistent conventions | Partial: descriptions are `_desc`, `_options`, `_config` and `_spec`; lifecycles are `create`/`destroy` and `open`/`close`; a failure's detail comes four ways |
 | Thread safety | Met for the statement: every public function has one, checked in the suite. Not judged for truth |
-| Runtime extensibility | Partial: registries for profiles, widget kinds, looks, data types and formats, behaviors, commands; a module is lent only the GUI's and the profiles' (M) |
+| Runtime extensibility | Met for profiles, widget kinds, looks, data types and formats, behaviors and commands: each is lent to a module, and removable (M). There is no registry of importers or decoders (#671) |
 | Hot reload | Partial (N) |
 | ABI honesty | Met before 1.0.0: a consumer and a module compare one ABI version and are refused with a reason; a running program asks the library its version; every exported function is listed (L) |
 | Documentation | Partial (P, Q) |
@@ -132,7 +132,7 @@ rest.
 
 | What | Proof | Stands |
 | --- | --- | --- |
-| A module of another ABI is refused with a reason | `tests/module`: one ABI version, `TB_ABI_VERSION`, and the runtime's identity | Met |
+| A module of another ABI is refused with a reason | `tests/module`: one ABI version, `TB_ABI_VERSION`, and the runtime's identity; `module_registry.a_module_of_the_abi_before_is_refused` | Met |
 | A consumer asks the library its version while it runs | `badger/runtime.h`: `core_runtime.*`, `examples.hello.says_the_version`, and from Python | Met |
 | A removed or renamed public symbol is seen in review | `docs/api-symbols.txt`, compared with the headers by `ffi.api_symbols_self_test` and the Python check | Met |
 | Every public API has a maturity, said in one place | [AGENTS.md](../AGENTS.md), principle 16, and `badger/runtime.h`: all are experimental until 1.0.0 | Met |
@@ -146,11 +146,11 @@ no change to the core, linked statically and loaded dynamically.
 | Entry added | Proof | Stands |
 | --- | --- | --- |
 | An application profile | `module_registry.*`, `consumers.static_module`, `module_shared.*` | Met |
-| A GUI widget kind, a look | `tb_gui_register_class()` and `tb_gui_register_look()`, with no module's test and no way to take one back (#617) | Partial |
-| A component type | `tb_data_define_type()`, `tb_scene_add_behavior()`; a module is not lent the registry | Partial |
-| A serializer | `tb_data_define_format()`, `tb_data_add_migration()`; a module is not lent the registry; there is no registry of importers or decoders | Partial |
-| A command | `tb_command_register()`; a module is not lent the registry | Partial |
-| A module built against an installed SDK | | Not met (#616) |
+| A GUI widget kind, a look | `module_kit.*`, `module_kit_shared.*`, `gui_registry.*`: added, used, and taken back, refused while a widget of the kind exists or the GUI is drawn by the look | Met |
+| A component type | `module_kit.*`: the type found, a scene that carries it loaded, its behavior run on the stack; `module_removal.*` | Met |
+| A serializer | A format of the data model and its migration: `module_kit.*`, `module_removal.a_format_is_removed_with_its_migrations`. A media format cannot be added: nothing registers a decoder (#671) | Partial |
+| A command | `module_kit.*`, run through `tb_command_main()` with its streams given; `examples.module.runs_the_modules_command` | Met |
+| A module built against an installed SDK | `examples/module`, static and dynamic, built alone by `tools/build_examples.py` on every platform | Met |
 
 ### N. Hot reload
 
@@ -159,7 +159,7 @@ no change to the core, linked statically and loaded dynamically.
 | A shader | | Not met: nothing in the renderer watches or reloads one |
 | A GUI layout file | `gui_watch.a_watched_file_is_loaded_again_when_it_changes`, by polling | Met |
 | A GUI theme | `gui_theme_file.watched_files_load_again_as_they_change`, by polling | Met |
-| A native module | `module_shared.*`: unloaded and loaded by hand; no state carried over, and a GUI's kinds and looks cannot be taken back (#617) | Partial |
+| A native module | `module_kit.*`, `module_kit_shared.*`: reloaded twice by `tb_module_registry_reload()` while its GUI runs, its kinds and looks taken back, nothing left allocated; no state is carried over (#672) | Partial |
 | An asset | | Not met: there is no asset system |
 | A script | | Not met |
 | A file changed on disk is noticed without polling | | Not met: no directory watching on any platform |
@@ -351,7 +351,7 @@ target.
 
 | Milestone | Proves | Stands |
 | --- | --- | --- |
-| 1. The library architecture | A, B, L, M, Q | A and L met; B but for the loop and the runner; M and Q under way |
+| 1. The library architecture | A, B, L, M, Q | A, L and M met but for a registry of decoders; B but for the loop and the runner; Q waits for the documentation sweep |
 | 2. The productivity architecture | The targets, D, F, G, H, K | Not started |
 | 3. Game development expertise | I, O | Not started |
 | 4. The escape hatches | C, E, the three ways | Not started |

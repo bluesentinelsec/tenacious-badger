@@ -73,6 +73,10 @@ struct tb_scene
  * tb_scene_remove() does when nothing runs on the scene. */
 void tb_scene_remove_now(tb_scene *scene, tb_actor actor);
 
+/* Whether a scene holds a behavior: one of the same functions for the same
+ * component, as a stack gave it. */
+bool tb_scene_holds_behavior(const tb_scene *scene, const tb_scene_behavior *behavior);
+
 /* Attaches the behaviors to the components of an actor and every actor
  * under it, top down, then calls their ready, children first. */
 void tb_scene_run_enter(tb_scene *scene, tb_actor root);

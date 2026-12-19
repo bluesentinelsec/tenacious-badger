@@ -43,6 +43,13 @@ badger_example_test(hello says_the_version
   <property> <value>...])` runs both programs as tests:
   `examples.<name>.<test>` and `examples.<name>.<test>.shared`. A program
   passes by exiting with 0, or by what CTest's properties say of it.
+- `badger_example_module(<name> MODULE <module> SOURCES <file>...
+  [FILE_DEFINITION <macro>])` gives an example a
+  [native module](modules.md), built from the same sources both ways:
+  `<module>_linked`, linked into `<name>`, and `<module>`, a shared library
+  beside `<name>_shared`, which loads it. `FILE_DEFINITION` names a macro
+  that `<name>_shared` alone is compiled with, the module's file name, by
+  which the program tells that it loads its module.
 
 An example's sources include `badger/*.h` and the C library, and nothing
 else of this tree. Its tests need no window and no GPU: a program with a
@@ -109,3 +116,4 @@ cmake --build build/hello
 | `isolation` | Seven programs, one for each primitive that stands alone: a window with no Ruby VM (`isolation_window`), a file read with no runner (`isolation_file`), a thread with no renderer (`isolation_thread`), an image decoded with no GPU device (`isolation_image`), a GPU buffer on the null backend with no scene (`isolation_gpu_buffer`), the data model with no project (`isolation_data`), and a simulation with no window (`isolation_simulation`); and a console program on the application runner (`isolation_console_app`). Each includes only the headers of what it uses, and says what its static program must not hold |
 | `minimal_console` | The smallest meaningful console program (library benchmark D): it takes arguments, counts the lines, words and bytes of a file, reports why it could not, and exits with a status. Its header counts its lines, its API concepts and its manual resource operations |
 | `file_transform` | The console reference application (library benchmark F): commands that convert line endings, encode and decode Base64, compress and decompress gzip, and compute checksums, from a file or standard input to a file or standard output, through streams in bounded memory. Options come from the command line, the environment and a configuration file; errors have one shape and a status each; Ctrl+C cancels and leaves no partial file; progress is drawn when standard error is a terminal. Its logic is apart from its `main`, and `file_transform_tests` runs the whole program in its own process, including more than 4 GiB through it in under a quarter of a megabyte |
+| `module` | A [native module](modules.md) from outside the tree, and the program that takes it: the module adds a profile, a component and its behavior, a file format, a command, a kind of widget and a look, and the program uses each, reloads the module and unloads it. `module` links the module in; `module_shared` loads it from the shared library beside it |

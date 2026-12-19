@@ -15,11 +15,15 @@
 /* What stands for a module's name in a message when it has none. */
 #define TB_MODULE_UNNAMED "a module"
 
-/* A module in a registry: its descriptor, and the library it came from. */
+/* A module in a registry: its descriptor, and where it came from. */
 typedef struct tb_module_entry
 {
     const tb_module *module;
     tb_library *library; /* NULL for one linked in */
+    /* What its library was opened by, to open it again; owned, and NULL
+     * for one linked in. */
+    char *file;
+    tb_library_search search;
 } tb_module_entry;
 
 struct tb_module_registry
@@ -61,6 +65,8 @@ const char *tb_module_result_name(tb_module_result result)
         return "entry missing";
     case TB_MODULE_NOT_FOUND:
         return "not in the registry";
+    case TB_MODULE_BUSY:
+        return "refused to unload";
     }
     return "unknown result";
 }
@@ -111,16 +117,30 @@ static size_t tb_module_index(const tb_module_registry *registry, const char *na
     return registry->count;
 }
 
-/* Unload the module at an index, and close its library. The others keep
- * their order. */
-static void tb_module_remove(tb_module_registry *registry, size_t index)
+/* Ask the module at an index to remove what it added. False, with why,
+ * when it refuses: nothing of it or of the registry has changed. */
+static bool tb_module_ask_to_unload(tb_module_registry *registry, size_t index,
+                                    tb_module_error *error)
+{
+    const tb_module *const module = registry->entries[index].module;
+    char why[TB_MODULE_MESSAGE_CAPACITY / 2] = {0};
+
+    if (module->unload == NULL || module->unload(&registry->host, why, sizeof(why)))
+    {
+        return true;
+    }
+    why[sizeof(why) - 1] = '\0';
+    (void)tb_module_fail(error, TB_MODULE_BUSY, module->name,
+                         why[0] != '\0' ? why : "its unload function refused, and did not say why");
+    return false;
+}
+
+/* Take the module at an index out, once it has unloaded, and close its
+ * library. The others keep their order. */
+static void tb_module_drop(tb_module_registry *registry, size_t index)
 {
     const tb_module_entry entry = registry->entries[index];
 
-    if (entry.module->unload != NULL)
-    {
-        entry.module->unload(&registry->host);
-    }
     for (size_t at = index; at + 1 < registry->count; at++)
     {
         registry->entries[at] = registry->entries[at + 1];
@@ -128,20 +148,35 @@ static void tb_module_remove(tb_module_registry *registry, size_t index)
     registry->count--;
     /* Its descriptor is the library's: nothing reads it from here on. */
     tb_library_close(entry.library);
+    tb_str_free(NULL, entry.file);
 }
 
-void tb_module_registry_destroy(tb_module_registry *registry)
+size_t tb_module_registry_destroy(tb_module_registry *registry)
 {
+    size_t refused = 0;
+
     if (registry == NULL)
     {
-        return;
+        return 0;
     }
     while (registry->count > 0)
     {
-        tb_module_remove(registry, registry->count - 1);
+        const size_t last = registry->count - 1;
+
+        if (tb_module_ask_to_unload(registry, last, NULL))
+        {
+            tb_module_drop(registry, last);
+            continue;
+        }
+        /* What it registered still points into it: its library is left
+         * loaded, and only the registry's own record of it goes. */
+        refused++;
+        tb_str_free(NULL, registry->entries[last].file);
+        registry->count--;
     }
     tb_free(registry->entries);
     tb_free(registry);
+    return refused;
 }
 
 /* Whether a descriptor may be taken; why not, otherwise. */
@@ -187,11 +222,11 @@ static tb_module_result tb_module_check(const tb_module_registry *registry, cons
     return TB_MODULE_OK;
 }
 
-/* Check a module, call its load, and keep it, with the library it came
- * from. On failure nothing is kept, and the library is the caller's to
- * close. */
+/* Check a module, call its load, and keep it, with where it came from. On
+ * failure nothing is kept, and the library is the caller's to close. */
 static tb_module_result tb_module_take(tb_module_registry *registry, const tb_module *module,
-                                       tb_library *library, tb_module_error *error)
+                                       tb_library *library, const char *file,
+                                       tb_library_search search, tb_module_error *error)
 {
     char why[TB_MODULE_MESSAGE_CAPACITY / 2] = {0};
     const tb_module_result checked = tb_module_check(registry, module, error);
@@ -214,7 +249,12 @@ static tb_module_result tb_module_take(tb_module_registry *registry, const tb_mo
         registry->entries =
             tb_realloc(registry->entries, registry->capacity * sizeof(*registry->entries));
     }
-    registry->entries[registry->count] = (tb_module_entry){module, library};
+    registry->entries[registry->count] = (tb_module_entry){
+        .module = module,
+        .library = library,
+        .file = file != NULL ? tb_str_dup(NULL, file) : NULL,
+        .search = search,
+    };
     registry->count++;
     tb_module_succeed(error);
     return TB_MODULE_OK;
@@ -224,7 +264,7 @@ tb_module_result tb_module_registry_add(tb_module_registry *registry, const tb_m
                                         tb_module_error *error)
 {
     TB_ASSERT(registry != NULL);
-    return tb_module_take(registry, module, NULL, error);
+    return tb_module_take(registry, module, NULL, NULL, TB_LIBRARY_SEARCH_APPLICATION, error);
 }
 
 tb_module_result tb_module_registry_load(tb_module_registry *registry, const char *name,
@@ -255,7 +295,7 @@ tb_module_result tb_module_registry_load(tb_module_registry *registry, const cha
     }
     /* The entry is a function of this type, which TB_MODULE_DEFINE wrote. */
     const tb_module *const module = ((tb_module_entry_function *)found)();
-    const tb_module_result taken = tb_module_take(registry, module, library, error);
+    const tb_module_result taken = tb_module_take(registry, module, library, name, search, error);
     if (taken != TB_MODULE_OK)
     {
         tb_library_close(library);
@@ -263,7 +303,8 @@ tb_module_result tb_module_registry_load(tb_module_registry *registry, const cha
     return taken;
 }
 
-tb_module_result tb_module_registry_unload(tb_module_registry *registry, const char *name)
+tb_module_result tb_module_registry_unload(tb_module_registry *registry, const char *name,
+                                           tb_module_error *error)
 {
     TB_ASSERT(registry != NULL);
     TB_ASSERT(name != NULL);
@@ -271,10 +312,50 @@ tb_module_result tb_module_registry_unload(tb_module_registry *registry, const c
 
     if (index == registry->count)
     {
-        return TB_MODULE_NOT_FOUND;
+        return tb_module_fail(error, TB_MODULE_NOT_FOUND, name,
+                              "no module of this name is in the registry");
     }
-    tb_module_remove(registry, index);
+    if (!tb_module_ask_to_unload(registry, index, error))
+    {
+        return TB_MODULE_BUSY;
+    }
+    /* The name may be the descriptor's own: it is not read from here on. */
+    tb_module_drop(registry, index);
+    tb_module_succeed(error);
     return TB_MODULE_OK;
+}
+
+tb_module_result tb_module_registry_reload(tb_module_registry *registry, const char *name,
+                                           tb_module_error *error)
+{
+    TB_ASSERT(registry != NULL);
+    TB_ASSERT(name != NULL);
+    const size_t index = tb_module_index(registry, name);
+    tb_module_result result = TB_MODULE_OK;
+
+    if (index == registry->count)
+    {
+        return tb_module_fail(error, TB_MODULE_NOT_FOUND, name,
+                              "no module of this name is in the registry");
+    }
+    if (!tb_module_ask_to_unload(registry, index, error))
+    {
+        return TB_MODULE_BUSY;
+    }
+    /* Where it came from, kept past the entry that held it. */
+    const tb_module_entry entry = registry->entries[index];
+    registry->entries[index].file = NULL;
+    tb_module_drop(registry, index);
+    if (entry.file == NULL)
+    {
+        result = tb_module_registry_add(registry, entry.module, error);
+    }
+    else
+    {
+        result = tb_module_registry_load(registry, entry.file, entry.search, error);
+    }
+    tb_str_free(NULL, entry.file);
+    return result;
 }
 
 size_t tb_module_registry_count(const tb_module_registry *registry)

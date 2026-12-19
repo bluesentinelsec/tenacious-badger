@@ -881,3 +881,23 @@ function, so that a change to the interface is a line of a diff. See
 
 **Breaking:** `TB_MODULE_ABI` is removed. There is one ABI version,
 `TB_ABI_VERSION`, in `badger/runtime.h`, which `badger/module.h` includes.
+
+Native modules extend every registry, and give back what they add.
+`tb_module_host` lends the data model (`data`), the scenes that run
+(`scenes`) and the program's commands (`commands`) beside the GUI and the
+profiles. New removals: `tb_gui_unregister_class()`,
+`tb_gui_unregister_look()`, `tb_data_remove_format()` and
+`tb_scene_stack_remove_behavior()`, each refused while its entry is in use;
+`tb_gui_class_widget_count()` says how many widgets of a kind exist.
+`tb_module_registry_reload()` unloads a module and takes it again. The
+`module` example is a module from outside the tree, built against the
+installed SDK. See [modules](modules.md).
+
+**Breaking:** `TB_ABI_VERSION` is 2, so build modules again. A module's
+`unload` is now `bool unload(tb_module_host *host, char *error, size_t
+capacity)`: return true once everything is removed, or false with a reason,
+having removed nothing, where the host still uses what the module added.
+`tb_module_registry_unload()` takes a third argument, a `tb_module_error *`
+or NULL, and may return `TB_MODULE_BUSY`. `tb_module_registry_destroy()`
+returns how many modules refused to unload. `tb_scene_result` has a new
+value, `TB_SCENE_IN_USE`.

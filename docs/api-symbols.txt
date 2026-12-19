@@ -431,6 +431,7 @@ tb_data_registry_create
 tb_data_registry_destroy
 tb_data_remove
 tb_data_remove_at
+tb_data_remove_format
 tb_data_remove_type
 tb_data_rename
 tb_data_result_name
@@ -749,6 +750,7 @@ tb_gui_apply_settings
 tb_gui_cancel_drag
 tb_gui_class_at
 tb_gui_class_count
+tb_gui_class_widget_count
 tb_gui_clear_focus
 tb_gui_clear_key_map
 tb_gui_clipboard
@@ -808,6 +810,7 @@ tb_gui_refuse_edit
 tb_gui_register_class
 tb_gui_register_command
 tb_gui_register_look
+tb_gui_registry_result_name
 tb_gui_reset_key_map
 tb_gui_resize
 tb_gui_restore_default_settings
@@ -835,7 +838,9 @@ tb_gui_timer_cancel
 tb_gui_timer_count
 tb_gui_timer_running
 tb_gui_transition_between
+tb_gui_unregister_class
 tb_gui_unregister_command
+tb_gui_unregister_look
 tb_gui_unwatch
 tb_gui_unwatch_theme
 tb_gui_update
@@ -1253,6 +1258,7 @@ tb_module_registry_destroy
 tb_module_registry_find
 tb_module_registry_is_dynamic
 tb_module_registry_load
+tb_module_registry_reload
 tb_module_registry_unload
 tb_module_result_name
 tb_module_runtime
@@ -1642,6 +1648,7 @@ tb_scene_stack_late_update
 tb_scene_stack_paused
 tb_scene_stack_pop
 tb_scene_stack_push
+tb_scene_stack_remove_behavior
 tb_scene_stack_replace
 tb_scene_stack_update
 tb_scene_start
