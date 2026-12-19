@@ -7,6 +7,7 @@
  *
  * @code
  * // weather.c: a module that adds a look to the program's GUI
+ * #include "badger/fmt.h"
  * #include "badger/gui.h"
  * #include "badger/module.h"
  *
