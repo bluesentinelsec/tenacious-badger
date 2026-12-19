@@ -152,6 +152,14 @@ was. A test replaces each alone.
 | The input's part | `leave_input = true` | `game_menus.a_game_that_keeps_its_input_shows_the_pause_menu_itself` |
 | Sizes for a design resolution | A theme in `theme` | |
 
+The strings table is indexed by `tb_game_menus_string`; an entry that is
+`NULL`, and one past the table's count, is the engine's own
+(`tb_game_menus_default_string()`). Why a save or a load failed is a string
+too, one for each result of the save store:
+`TB_GAME_MENUS_TEXT_OF_SAVE_RESULT(TB_SAVE_DAMAGED)` is the entry for a
+damaged save. `tb_game_menus_set_strings()` gives another table while the
+menus run, as a game does when its player changes the language.
+
 To add an item of the game's own, give a `tb_game_menus_custom_item`: its
 menu, its widget's name, its title, and the function called when it is
 chosen. Its `order` places it among the screen's own, which are at 10, 20,

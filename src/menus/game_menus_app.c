@@ -8,10 +8,13 @@
 #include "badger/fmt.h"
 
 /* Quit, where the game gives none: stop the run, cleanly. */
+/* coverage-off: an application with a GUI has a window, which the headless
+ * tests have not; the cases make the menus of one where there is windowing */
 static void tb_menus_quit_app(void *context)
 {
     tb_app_quit(context, 0);
 }
+/* coverage-on */
 
 tb_game_menus_result tb_game_menus_create_for_app(struct tb_app *app,
                                                   const tb_game_menus_desc *desc,
@@ -46,5 +49,9 @@ tb_game_menus_result tb_game_menus_create_for_app(struct tb_app *app,
         }
         return TB_GAME_MENUS_INVALID;
     }
+    /* coverage-off: an application with a GUI has a window, which the
+     * headless tests have not; the cases make the menus of one where there
+     * is windowing */
     return tb_menus_create(&made, tb_menus_quit_app, app, menus, report);
+    /* coverage-on */
 }
