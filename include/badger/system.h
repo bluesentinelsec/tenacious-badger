@@ -14,11 +14,14 @@
  *
  * | To learn | Call |
  * | --- | --- |
- * | How many processors the process may use, and which | tb_system_get_processors(),
- * tb_system_list_processors() | | How busy the machine's processors are |
- * tb_system_get_processor_times(), tb_system_list_processor_times() | | The machine's memory |
- * tb_system_get_memory() | | What this process uses | tb_system_get_process_usage() | | The
- * processes that run | tb_system_list_processes() | | The operating system | tb_system_get_os() |
+ * | The processors the process may use | tb_system_get_processors() |
+ * | Which processors those are | tb_system_list_processors() |
+ * | How busy the machine's processors are | tb_system_get_processor_times() |
+ * | How busy each of them is | tb_system_list_processor_times() |
+ * | The machine's memory | tb_system_get_memory() |
+ * | What this process uses | tb_system_get_process_usage() |
+ * | The processes that run | tb_system_list_processes() |
+ * | The operating system | tb_system_get_os() |
  * | How long the system has run | tb_system_get_uptime() |
  *
  * A function that fills a caller's array takes the array's capacity and says
@@ -205,7 +208,11 @@ TB_API tb_system_result tb_system_list_processors(tb_system_processor *processor
  * tb_system_get_processor_times(&after);
  * const uint64_t busy = (after.user_nanoseconds - before.user_nanoseconds) +
  *                       (after.system_nanoseconds - before.system_nanoseconds);
- * const uint64_t idle = after.idle_nanoseconds - before.idle_nanoseconds;
+ * uint64_t idle = 0;
+ * if (after.idle_nanoseconds > before.idle_nanoseconds)
+ * {
+ *     idle = after.idle_nanoseconds - before.idle_nanoseconds;
+ * }
  * // The load is busy / (busy + idle), when busy + idle is not zero.
  * @endcode
  *
@@ -213,9 +220,14 @@ TB_API tb_system_result tb_system_list_processors(tb_system_processor *processor
  * updated about every 16 milliseconds; Linux and macOS in ticks of 10
  * milliseconds. Two readings taken closer together than a step may be equal.
  *
- * A counter does not go backwards, with one exception: macOS keeps each as a
- * 32-bit count of ticks, which starts again from zero after 497 days of one
- * kind of work on one processor.
+ * A counter does not go backwards, with two exceptions, so a caller takes a
+ * difference only of a later reading that is not less:
+ *
+ * - Windows estimates the idle time and corrects its estimate. A reading
+ *   of `idle_nanoseconds` may be behind one taken a moment earlier, by a
+ *   quarter of a second on a busy machine of 32 processors.
+ * - macOS keeps each counter as a 32-bit count of ticks, which starts again
+ *   from zero after 497 days of one kind of work on one processor.
  */
 typedef struct tb_system_processor_times
 {
@@ -363,7 +375,7 @@ TB_API tb_system_result tb_system_get_process_usage(tb_system_process_usage *usa
  * tb_system_process::known has a bit for each one it gave. */
 typedef enum tb_system_process_facts
 {
-    TB_SYSTEM_PROCESS_NAME = 1,   /**< `name`. */
+    TB_SYSTEM_PROCESS_NAME = 1,   /**< `name`, which is then not empty. */
     TB_SYSTEM_PROCESS_PARENT = 2, /**< `parent_id`. */
     TB_SYSTEM_PROCESS_MEMORY = 4, /**< `resident_bytes`. */
     TB_SYSTEM_PROCESS_TIMES = 8   /**< `user_nanoseconds` and `system_nanoseconds`. */
@@ -399,7 +411,8 @@ typedef struct tb_system_process
     /** The name of its program, without a directory: UTF-8, NUL-terminated.
      * A name that is too long is cut between characters, and a byte that is
      * not text is given as `?`. Linux keeps 15 bytes of a name, and macOS
-     * 32. */
+     * 32, or 16 of a process whose details it refuses. Empty when the
+     * system gave no name, or the process has given itself none. */
     char name[TB_SYSTEM_PROCESS_NAME_CAPACITY];
 } tb_system_process;
 
@@ -438,6 +451,10 @@ typedef struct tb_system_process
  * Processes come and go, so a count is of a moment that has passed. A
  * caller that counts first gives the next call more room than the count,
  * and asks again while the result is #TB_SYSTEM_BUFFER_TOO_SMALL.
+ *
+ * A call asks the system about each process in turn: several system calls
+ * for each, and on Linux the reading of a file. Call it as often as a
+ * person reads a screen, not in a loop that waits for something.
  *
  * @param[out] processes Receives one entry for each process; required
  * non-null unless `capacity` is 0. Unchanged on failure.
@@ -527,8 +544,8 @@ TB_API tb_system_result tb_system_get_os(tb_system_os *os);
  * @param[out] nanoseconds Required non-null; receives the time. Unchanged
  * on failure.
  * @return #TB_SYSTEM_OK; #TB_SYSTEM_UNAVAILABLE where the system does not
- * say, as on Linux without `/proc`; #TB_SYSTEM_ACCESS;
- * #TB_SYSTEM_NO_MEMORY; or #TB_SYSTEM_OS_ERROR.
+ * say, as a Linux kernel without the clock that counts sleep does not; or
+ * #TB_SYSTEM_OS_ERROR.
  * @par Ownership No allocations are left behind and nothing is kept.
  * @par Threading Thread-safe.
  */

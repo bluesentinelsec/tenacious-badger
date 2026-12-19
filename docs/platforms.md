@@ -605,8 +605,16 @@ numbers stay in the adapters, and so do Windows' groups of 64.
 
 ```c
 tb_system_processor list[256] = {{0}};
-const size_t count = tb_system_list_processors(list, 256);
+size_t count = 0;
+
+if (tb_system_list_processors(list, 256, &count) != TB_SYSTEM_OK)
+{
+    /* More than 256 of them: count says how many, and nothing was written. */
+}
 ```
+
+It fills the caller's array as every list of this header does: see
+[lists](#lists-that-fill-an-array).
 
 On the development laptop the list is 16 processors of the fast kind, two to
 a core (cores 0 to 7), then 16 efficient ones, a core each (cores 8 to 23).
@@ -675,6 +683,321 @@ development laptop, an Arm machine with three kinds of core, a virtual
 machine that says nothing, processes confined in several ways, and files that
 are malformed. A second test confines the real process, asks the real system,
 and gives the process back what it had.
+
+## The system and its processes
+
+Public declaration: `include/badger/system.h`, beside the
+[processors](#processors). It reads what the machine is doing: its memory,
+how busy its processors are, what this process uses, the processes that run,
+the operating system, and how long the system has been up.
+
+**Every function is a primitive** (principle 10). It asks the system one
+thing, reports what the system said, and keeps nothing between calls. None
+decides what a number means. A load, a share of memory, a process that uses
+too much and what to do about it are the caller's to make of its readings.
+The header has no productivity layer: a system monitor, and the bound a
+service puts on its own use, are programs built from these functions.
+
+| To learn | Call | Gives |
+| --- | --- | --- |
+| The machine's memory | `tb_system_get_memory` | `total_bytes`, `available_bytes` |
+| What this process uses | `tb_system_get_process_usage` | `id`, `resident_bytes`, `peak_resident_bytes`, `user_nanoseconds`, `system_nanoseconds`, `running_nanoseconds` |
+| How busy the processors are, together | `tb_system_get_processor_times` | `user_nanoseconds`, `system_nanoseconds`, `idle_nanoseconds` |
+| How busy each processor is | `tb_system_list_processor_times` | The same, one entry for each |
+| The processes that run | `tb_system_list_processes` | `id`, `parent_id`, `name`, `resident_bytes`, `user_nanoseconds`, `system_nanoseconds`, and `known` |
+| The operating system | `tb_system_get_os` | `name`, `version`, `major`, `minor`, `patch`, `distribution` |
+| How long the system has been up | `tb_system_get_uptime` | Nanoseconds |
+
+Each returns a `tb_system_result`, which `tb_system_result_name` names:
+
+| Result | Meaning |
+| --- | --- |
+| `TB_SYSTEM_OK` | The reading was taken. |
+| `TB_SYSTEM_BUFFER_TOO_SMALL` | The caller's array cannot hold the list. Nothing was written, and the count says how many entries there are. |
+| `TB_SYSTEM_UNAVAILABLE` | This system does not say: a Linux without `/proc`, an `ntdll.dll` without the function. Asking again gets the same answer. |
+| `TB_SYSTEM_ACCESS` | The system refused this process the whole answer, as a sandbox may. One process whose details are refused is not this; see [the processes](#the-processes). |
+| `TB_SYSTEM_NO_MEMORY` | The system ran out of memory or of handles while answering. |
+| `TB_SYSTEM_OS_ERROR` | A failure that no other result names. |
+
+What a call was to fill is unchanged when it fails. Every function is
+thread-safe, allocates nothing that outlives the call, and needs no setup.
+
+### Lists that fill an array
+
+Three functions fill an array of the caller's: the processors, their times,
+and the processes. Each takes the array's capacity and a place for a count.
+
+- **An array with room** is filled, and the count is how many entries were
+  written.
+- **An array that is too small** is `TB_SYSTEM_BUFFER_TOO_SMALL`. The count
+  is how many entries there are, and nothing is written: half a list of
+  processes looks like a whole one.
+- **No array, with a capacity of 0**, is how a caller counts.
+
+```c
+size_t count = 0;
+
+(void)tb_system_list_processes(NULL, 0, &count);    /* Too small: count is set. */
+tb_system_process *list = tb_calloc(count + 64, sizeof(*list));
+
+while (tb_system_list_processes(list, count + 64, &count) == TB_SYSTEM_BUFFER_TOO_SMALL)
+{
+    list = tb_realloc(list, (count + 64) * sizeof(*list));
+}
+```
+
+Processes start between the count and the list, so the array is given more
+room than the count, and the call is made again while it is too small. A
+program that reads the list every second keeps its array.
+
+### Memory
+
+```c
+tb_system_memory memory = {0};
+
+if (tb_system_get_memory(&memory) == TB_SYSTEM_OK)
+{
+    const uint64_t in_use = memory.total_bytes - memory.available_bytes;
+}
+```
+
+`total_bytes` is the physical memory the system manages, a little less than
+what is installed. `available_bytes` is what programs can still be given
+without the system writing other programs' memory to disk: memory that is
+free, and memory that holds what the system can drop or read again, such as
+its cache of files. It is never more than the total.
+
+**The numbers are of the machine.** A limit that a container puts on its
+processes' memory is not counted, as a limit on processor time is not
+counted among the [processors](#processors).
+
+### This process
+
+```c
+tb_system_process_usage usage = {0};
+
+if (tb_system_get_process_usage(&usage) == TB_SYSTEM_OK && usage.resident_bytes > limit)
+{
+    /* The service is over its bound: what it does about it is its own. */
+}
+```
+
+| Field | Is |
+| --- | --- |
+| `id` | The system's number for the process, as the list of processes names it |
+| `resident_bytes` | The physical memory it holds now: the working set on Windows, the resident set on Linux and macOS. Memory shared with other processes is counted in each. |
+| `peak_resident_bytes` | The most that has been; never less than `resident_bytes` |
+| `user_nanoseconds`, `system_nanoseconds` | Processor time its threads have spent in its own code, and that the system has spent for it. Counters: see [processor time](#processor-time). |
+| `running_nanoseconds` | How long ago it started |
+
+`running_nanoseconds` says how old the process is, and is not a clock. On
+Windows and macOS it is the difference of two times of day, and jumps when
+the clock is set; on Linux it is counted in ticks of 10 milliseconds. Time
+something with [`tb_platform_clock_nanoseconds`](#clock).
+
+### Processor time
+
+The times are counters since the system started, in nanoseconds. One
+reading says little. The difference of two says what happened between them:
+
+```c
+tb_system_processor_times before = {0};
+tb_system_processor_times after = {0};
+
+tb_system_get_processor_times(&before);
+/* ... a second later ... */
+tb_system_get_processor_times(&after);
+
+const uint64_t busy = (after.user_nanoseconds - before.user_nanoseconds) +
+                      (after.system_nanoseconds - before.system_nanoseconds);
+uint64_t idle = 0;
+if (after.idle_nanoseconds > before.idle_nanoseconds)
+{
+    idle = after.idle_nanoseconds - before.idle_nanoseconds;
+}
+/* The load is busy / (busy + idle), when the sum is not zero. */
+```
+
+| Field | Time spent | Windows | Linux, from `/proc/stat` | macOS |
+| --- | --- | --- | --- | --- |
+| `user_nanoseconds` | In programs' own code, at any priority | User time | `user` and `nice` | `CPU_STATE_USER` and `CPU_STATE_NICE` |
+| `system_nanoseconds` | In the system's code, interrupts included | Kernel time less idle time | `system`, `irq` and `softirq` | `CPU_STATE_SYSTEM` |
+| `idle_nanoseconds` | Doing nothing, waiting for a disk included | Idle time | `idle` and `iowait` | `CPU_STATE_IDLE` |
+
+- **The total is the sum over the processors**: a second on a machine of
+  eight processors adds eight seconds across the three counters.
+- **The times are of the whole machine**, not only of the processors this
+  process may use. `tb_system_list_processor_times` has an entry for each
+  logical processor that is online, in the system's order. That is not the
+  [list of processors](#the-list-of-processors), which holds only those the
+  process may use, in the engine's order: there are at least as many entries
+  here, and exactly as many where nothing confines the process.
+- **The systems count in steps**: Windows in 100 nanoseconds, updated about
+  every 16 milliseconds; Linux and macOS in ticks of 10 milliseconds. Two
+  readings closer together than a step may be equal.
+- **A counter does not go backwards**, with two exceptions, so a caller
+  takes a difference only of a later reading that is not less.
+  - Windows estimates the idle time and corrects its estimate. Read as
+    fast as it can be, on the development laptop while it built, the idle
+    time of all 32 processors was behind the reading before it 361 times in
+    59,285, by up to a quarter of a second; the user's and the system's
+    time never were. Linux and macOS did not step back once in a million
+    readings.
+  - macOS keeps each counter as a 32-bit count of ticks, which starts again
+    from zero after 497 days of one kind of work on one processor.
+- **Time that a hypervisor gave to another guest** (`steal` on Linux) is in
+  none of the three, so on a crowded host they add up to less than the time
+  that passed.
+- **Linux's `iowait` alone may go backwards**, as the kernel documents; its
+  sum with `idle` does not, which is why they are one counter here.
+
+The same arithmetic on `tb_system_process_usage`, over the time between two
+readings, is how many processors this process kept busy.
+
+### The processes
+
+```c
+static tb_system_process list[4096];
+size_t count = 0;
+
+if (tb_system_list_processes(list, 4096, &count) == TB_SYSTEM_OK)
+{
+    for (size_t index = 0; index < count; index++)
+    {
+        if ((list[index].known & TB_SYSTEM_PROCESS_MEMORY) != 0)
+        {
+            show(list[index].name, list[index].resident_bytes);
+        }
+    }
+}
+```
+
+The list is every process the system shows this one, at one moment, in the
+system's order, unsorted and unfiltered. A process that ends while its
+details are read is left out.
+
+**A process whose details are refused is still listed.** Systems guard the
+processes of other users and of the system itself. Such an entry has its
+`id` and whatever else the system gave; `known` has a bit for each fact that
+it gave, and a fact it withheld is zero, or an empty name. A zero whose bit
+is set is a zero that the system reported. A refused process is never a
+failure of the call, and is never left out.
+
+| Bit of `known` | Fact | Windows | Linux | macOS |
+| --- | --- | --- | --- | --- |
+| `TB_SYSTEM_PROCESS_NAME` | `name` | Always | Always, unless the process gave itself an empty one | Always: from the kernel's table of processes where `libproc` refuses |
+| `TB_SYSTEM_PROCESS_PARENT` | `parent_id` | Always | Always | As the name |
+| `TB_SYSTEM_PROCESS_MEMORY` | `resident_bytes` | Refused for protected processes, and for the idle process | Always | Refused for other users' processes, unless this one is privileged |
+| `TB_SYSTEM_PROCESS_TIMES` | `user_nanoseconds`, `system_nanoseconds` | As memory | Always | As memory |
+
+On the development laptop 321 of 322 processes give everything. On the
+MacBook, asked by an ordinary user, 342 of 1,079 give only a name and a
+parent.
+
+- **`name`** is the program's file name, without a directory, in UTF-8. The
+  systems keep names of different lengths: Windows the whole file name,
+  Linux 15 bytes, macOS 32, or 16 of a process whose details it refuses. A
+  name too long for the entry is cut between characters. A process may name
+  itself with bytes that are not text; each such byte, and each control
+  character, is given as `?`.
+- **`id`** names a process only while it lives. The system gives the number
+  to another afterwards.
+- **`parent_id`** is 0 for a process that has none. On Windows the parent
+  may have ended, and its number may be another process's by now.
+- **What a system hides altogether is not listed**, and cannot be: a Linux
+  whose `/proc` is mounted with `hidepid` shows a process only its user's.
+
+### The operating system
+
+| System | `name` | `version` | `major`.`minor`.`patch` | `distribution` |
+| --- | --- | --- | --- | --- |
+| Windows 11 | `Windows` | `10.0.26100` | 10.0.26100 | empty |
+| macOS | `macOS` | `14.5` | 14.5.0 | empty |
+| Ubuntu | `Linux` | `6.8.0-45-generic` | 6.8.0 | `Ubuntu 24.04.1 LTS` |
+| A Steam Deck | `Linux` | `6.11.11-valve27-1-neptune-611` | 6.11.11 | `SteamOS` |
+
+- **`name`** is the family, the same for every version: `Windows`, `macOS`
+  or `Linux`.
+- **`version`** is as the system writes it, and the three numbers are those
+  it begins with. On Windows it is the kernel's version and build, in which
+  Windows 11 is 10.0 with a build of 22000 or more. On macOS it is the
+  product's version. On Linux it is the kernel's release.
+- **`distribution`** is, on Linux, what `/etc/os-release` (or
+  `/usr/lib/os-release`) names the distribution for people: its
+  `PRETTY_NAME`, else its `NAME`. It is empty where neither file is there,
+  and on Windows and macOS.
+
+**Windows is asked through `RtlGetVersion`.** The functions of `kernel32.dll`
+that give a version answer by the program's manifest: to a program that does
+not declare the Windows it was written for, `GetVersionExW` says Windows 8
+(6.2). The engine does not call them. Where `ntdll.dll` cannot be had,
+`version` is empty and the numbers are zero, and the call still succeeds
+with the name.
+
+**The system is the one that runs the process.** A Windows program under
+Wine or Proton is told the Windows that they present, not the Linux beneath.
+To choose a code path, ask for the capability and not for the version.
+
+### Uptime
+
+`tb_system_get_uptime` gives how long ago the system started, the time it
+spent asleep included. On Windows a shutdown with fast startup is not a
+start, and the count goes on from the last restart. On macOS it is the
+difference of two times of day, so it jumps when the clock is set. It is not
+a clock either: time something with
+[`tb_platform_clock_nanoseconds`](#clock).
+
+### Where the readings come from
+
+| Reading | Windows | Linux / Steam Deck | macOS |
+| --- | --- | --- | --- |
+| Memory | `GlobalMemoryStatusEx` | `/proc/meminfo`: `MemTotal`, `MemAvailable` | `sysctl` `hw.memsize`; `host_statistics64` (`HOST_VM_INFO64`): free and inactive pages |
+| This process | `K32GetProcessMemoryInfo`, `GetProcessTimes` | `/proc/self/status`: `VmRSS`, `VmHWM`; `getrusage`; `/proc/self/stat` and `CLOCK_BOOTTIME` for its age | `task_info` (`MACH_TASK_BASIC_INFO`); `getrusage`; `proc_pidinfo` (`PROC_PIDTBSDINFO`) for its age |
+| Processor times, together | `GetSystemTimes` | The first line of `/proc/stat` | The sum of each processor's |
+| Processor times, each | `NtQuerySystemInformationEx` (`SystemProcessorPerformanceInformation`), for each processor group | The `cpuN` lines of `/proc/stat` | `host_processor_info` (`PROCESSOR_CPU_LOAD_INFO`) |
+| Processes | A Toolhelp snapshot; then `OpenProcess` with `PROCESS_QUERY_LIMITED_INFORMATION`, `K32GetProcessMemoryInfo` and `GetProcessTimes` for each | The numbered directories of `/proc`; then `/proc/<id>/stat` for each | `proc_listallpids`; then `proc_pidinfo` (`PROC_PIDTBSDINFO`, `PROC_PIDTASKINFO`) for each, and `sysctl` `KERN_PROC_PID` for one the first refuses |
+| Operating system | `RtlGetVersion` | `uname`; `/etc/os-release` | `sysctl` `kern.osproductversion` |
+| Uptime | `GetTickCount64` | `clock_gettime(CLOCK_BOOTTIME)` | `sysctl` `kern.boottime`, and the time of day |
+| Selected implementation | `src/platform/win32/system_info.c` | `src/platform/linux/system_info.c`, `system_proc.c` | `src/platform/macos/system_info.c` |
+
+**No library is linked for any of it.** On Windows the functions of
+`kernel32.dll` are the base system's; `ntdll.dll`'s are found through
+[`badger/library.h`](#shared-libraries) at each call that needs them, and the
+library is closed again. On macOS `libproc` and the Mach calls are part of
+`libSystem`. On Linux everything is a file or a system call.
+
+| What is missing | Then |
+| --- | --- |
+| `ntdll.dll` lacks `NtQuerySystemInformationEx`, as an emulator's may | The older `NtQuerySystemInformation` is asked, which says it for the one processor group there is. On a machine of several groups, each processor's times are `TB_SYSTEM_UNAVAILABLE`; the total is still read. |
+| Linux has no `/proc`, as a `chroot` may not | Memory, processor times, this process's usage and the processes are `TB_SYSTEM_UNAVAILABLE`. The operating system and the uptime are still read. |
+| A Linux kernel before 3.14, which writes no `MemAvailable` | Available memory is `MemFree`, `Buffers` and `Cached` together. |
+| Linux has no `/etc/os-release` | `distribution` is empty. |
+| A macOS before 10.13.4, which keeps no `kern.osproductversion` | `version` is empty and the numbers are zero. |
+
+**Units become nanoseconds and bytes in one place.** Windows counts time in
+units of 100 nanoseconds; Linux and macOS count processors' time in ticks,
+whose length `sysconf(_SC_CLK_TCK)` gives; Linux counts memory in kilobytes
+and pages. macOS keeps the times of other processes in the units of its
+clock, which on Apple silicon are not nanoseconds: they are converted with
+`mach_timebase_info`. A count is multiplied without overflow on the way,
+and an answer too large for 64 bits is the largest there is
+(`src/platform/shared/system_text.c`).
+
+**What Linux writes is read apart from the reading of it.** The text of
+`/proc/stat`, `/proc/meminfo`, `/proc/<id>/stat`, `/proc/<id>/status` and
+`/etc/os-release` goes to functions that touch no system
+(`src/platform/linux/system_proc.c`), so `tests/platform/system_text_test.c`
+gives them, on every platform, text that no machine on a desk writes: a
+process named `a) S 99 (b`, a kernel that writes four kinds of work, a file
+cut where its buffer ended. A process's name is between the first `(` of its
+line and the last `)`, since a process may put anything in its own name.
+
+`tests/platform/system_info_test.c` asks the real system on each platform
+and checks what holds on any machine: memory that is some and no more than
+there is, counters of work that do not go backwards and that move while the
+case works, a list of processes that has the asking process in it under its
+own id, entries that say what is known of them, lists that leave an array
+that is too small alone, and eight threads asking at once.
 
 ## Random bytes
 

@@ -55,6 +55,7 @@
  * ------------------------------------------------------------------------- */
 
 /* Why a file or a directory could not be opened or read. */
+/* coverage-off: needs a file of /proc that cannot be opened or read */
 static tb_system_result tb_linux_system_result_of(int error)
 {
     switch (error)
@@ -74,6 +75,7 @@ static tb_system_result tb_linux_system_result_of(int error)
         return TB_SYSTEM_OS_ERROR;
     }
 }
+/* coverage-on */
 
 /* Reads the start of a file into `buffer`, of `capacity` bytes: as much as
  * fits, which for the files read this way is all that is asked of them.
@@ -86,23 +88,28 @@ static tb_system_result tb_linux_read_start(const char *path, char *buffer, size
 
     *length = 0;
     *error = 0;
+    /* coverage-off: needs a file that is not there, or a process that ends while it is read */
     if (file == NULL)
     {
         *error = errno;
         return tb_linux_system_result_of(*error);
     }
+    /* coverage-on */
     *length = fread(buffer, 1, capacity, file);
+    /* coverage-off: as above */
     if (ferror(file) != 0)
     {
-        /* As when a process ends while its file is read. */
         *error = errno;
         *length = 0;
     }
+    /* coverage-on */
     (void)fclose(file);
+    /* coverage-off: as above */
     if (*error != 0)
     {
         return tb_linux_system_result_of(*error);
     }
+    /* coverage-on */
     return TB_SYSTEM_OK;
 }
 
@@ -584,10 +591,14 @@ static bool tb_linux_describe_process(uint64_t id, uint64_t ticks_per_second, ui
     process->user_nanoseconds = tb_linux_ticks_to_nanoseconds(fields.user_ticks, ticks_per_second);
     process->system_nanoseconds =
         tb_linux_ticks_to_nanoseconds(fields.system_ticks, ticks_per_second);
-    (void)tb_native_system_copy_text(process->name, sizeof(process->name), fields.name,
-                                     fields.name_length);
-    process->known = (uint32_t)TB_SYSTEM_PROCESS_NAME | (uint32_t)TB_SYSTEM_PROCESS_PARENT |
-                     (uint32_t)TB_SYSTEM_PROCESS_MEMORY | (uint32_t)TB_SYSTEM_PROCESS_TIMES;
+    process->known = (uint32_t)TB_SYSTEM_PROCESS_PARENT | (uint32_t)TB_SYSTEM_PROCESS_MEMORY |
+                     (uint32_t)TB_SYSTEM_PROCESS_TIMES;
+    /* A process may have given itself no name at all. */
+    if (tb_native_system_copy_text(process->name, sizeof(process->name), fields.name,
+                                   fields.name_length) > 0)
+    {
+        process->known |= (uint32_t)TB_SYSTEM_PROCESS_NAME;
+    }
     return true;
 }
 

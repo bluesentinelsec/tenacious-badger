@@ -48,6 +48,7 @@ static uint64_t tb_win32_filetime_nanoseconds(const FILETIME *value)
 }
 
 /* Why a call failed, from the system's last error. */
+/* coverage-off: needs a call that the system refuses a process about itself or its machine */
 static tb_system_result tb_win32_system_last_result(void)
 {
     switch (GetLastError())
@@ -63,6 +64,7 @@ static tb_system_result tb_win32_system_last_result(void)
         return TB_SYSTEM_OS_ERROR;
     }
 }
+/* coverage-on */
 
 /* ---------------------------------------------------------------------------
  * ntdll.dll: what kernel32.dll does not offer. It is loaded through the
@@ -227,24 +229,29 @@ tb_system_result tb_system_list_processor_times(tb_system_processor_times *times
 
     TB_ASSERT(times != NULL || capacity == 0);
     TB_ASSERT(count != NULL);
-    /* Counted before anything is written. */
-    for (WORD group = 0; group < group_count; group++)
-    {
-        processor_count += (size_t)GetActiveProcessorCount(group);
-    }
     /* coverage-off: every Windows process has ntdll.dll */
     if (!tb_win32_ntdll_open(&ntdll))
     {
         return TB_SYSTEM_UNAVAILABLE;
     }
     /* coverage-on */
-    /* coverage-off: needs a system without both functions */
-    if (ntdll.query_system == NULL && ntdll.query_system_ex == NULL)
+    /* Every group is read once to count its processors, before anything is
+     * written or said: a system that will not say gives the same answer
+     * whatever room the caller has, and an array that is too small is left
+     * alone. */
+    for (WORD group = 0; group < group_count; group++)
     {
-        result = TB_SYSTEM_UNAVAILABLE;
-        goto cleanup;
+        size_t record_count = 0;
+
+        /* coverage-off: needs a system that will not say */
+        if (!tb_win32_read_group_times(&ntdll, group, group_count, records, &record_count))
+        {
+            result = TB_SYSTEM_UNAVAILABLE;
+            goto cleanup;
+        }
+        /* coverage-on */
+        processor_count += record_count;
     }
-    /* coverage-on */
     if (processor_count > capacity)
     {
         *count = processor_count;
@@ -255,7 +262,7 @@ tb_system_result tb_system_list_processor_times(tb_system_processor_times *times
     {
         size_t record_count = 0;
 
-        /* coverage-off: needs a system that will not say, or a processor added during the call */
+        /* coverage-off: needs a system that stops saying, or a processor added, during the call */
         if (!tb_win32_read_group_times(&ntdll, group, group_count, records, &record_count))
         {
             result = TB_SYSTEM_UNAVAILABLE;

@@ -1,9 +1,9 @@
 /* What a machine is doing differs from one machine to the next and from one
  * moment to the next, so these cases check what holds on any machine at any
- * time: memory that is some and not more than there is, counters that do not
- * go backwards and move when there is work, a list of processes that has
- * the asking process in it, a system with a name. How each system's text and
- * units are read is checked with text of the tests' own, in
+ * time: memory that is some and not more than there is, counters of work
+ * that do not go backwards and move when there is work, a list of processes
+ * that has the asking process in it, a system with a name. How each system's
+ * text and units are read is checked with text of the tests' own, in
  * system_text_test.c. */
 #include "badger/assert.h"
 #include "badger/platform.h"
@@ -125,12 +125,14 @@ TB_TEST(platform_system, the_processor_time_of_this_process_grows_while_it_works
     TB_TEST_EXPECT_UINT(after.id, ==, before.id);
 }
 
-static void expect_times_not_before(const tb_system_processor_times *later,
-                                    const tb_system_processor_times *earlier)
+/* The time spent on work does not go backwards. The idle time is not
+ * compared: Windows estimates it and corrects the estimate, so a reading of
+ * it may be behind the one before, as badger/system.h says. */
+static void expect_busy_times_not_before(const tb_system_processor_times *later,
+                                         const tb_system_processor_times *earlier)
 {
     TB_TEST_EXPECT_UINT(later->user_nanoseconds, >=, earlier->user_nanoseconds);
     TB_TEST_EXPECT_UINT(later->system_nanoseconds, >=, earlier->system_nanoseconds);
-    TB_TEST_EXPECT_UINT(later->idle_nanoseconds, >=, earlier->idle_nanoseconds);
 }
 
 /* The processors' times are counters too. A machine that has started has
@@ -150,7 +152,7 @@ TB_TEST(platform_system, the_processor_times_of_the_machine_count_up)
     {
         seed = work_a_little(seed);
         TB_TEST_REQUIRE_UINT(tb_system_get_processor_times(&after), ==, TB_SYSTEM_OK);
-        expect_times_not_before(&after, &before);
+        expect_busy_times_not_before(&after, &before);
         has_grown = after.user_nanoseconds + after.system_nanoseconds >
                     before.user_nanoseconds + before.system_nanoseconds;
     }
@@ -162,8 +164,8 @@ TB_TEST(platform_system, the_processor_times_of_the_machine_count_up)
 #define TIMES_CAPACITY ((size_t)4096)
 
 /* There is an entry for each processor of the machine: at least as many as
- * the process may use, and the same number at each asking. No entry of a
- * later reading is behind its entry of an earlier one. */
+ * the process may use, and the same number at each asking. No processor's
+ * time spent on work is behind what an earlier reading said of it. */
 TB_TEST(platform_system, each_processor_of_the_machine_has_times_that_count_up)
 {
     static tb_system_processor_times before[TIMES_CAPACITY];
@@ -189,7 +191,7 @@ TB_TEST(platform_system, each_processor_of_the_machine_has_times_that_count_up)
     for (size_t index = 0; index < counted; index++)
     {
         TB_TEST_CONTEXT("processor %zu, seed %llu", index, (unsigned long long)seed);
-        expect_times_not_before(&after[index], &before[index]);
+        expect_busy_times_not_before(&after[index], &before[index]);
         /* A processor that is online has spent time on something. */
         TB_TEST_EXPECT_UINT(after[index].user_nanoseconds + after[index].system_nanoseconds +
                                 after[index].idle_nanoseconds,

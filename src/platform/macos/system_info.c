@@ -90,6 +90,7 @@ static uint64_t tb_macos_nanoseconds_since(uint64_t earlier)
 }
 
 /* Why a call of the BSD side failed. */
+/* coverage-off: needs a call that the system refuses a process about itself or its machine */
 static tb_system_result tb_macos_system_result_of(int error)
 {
     switch (error)
@@ -122,6 +123,7 @@ static tb_system_result tb_macos_mach_result_of(kern_return_t status)
     }
     return TB_SYSTEM_OS_ERROR;
 }
+/* coverage-on */
 
 /* ---------------------------------------------------------------------------
  * Processors.
