@@ -43,9 +43,12 @@ option(TB_BUILD_SHARED_LIBRARY
 option(TB_BUILD_DATA_TOOL "Build badger-data, which checks and formats project and scene files"
     ${PROJECT_IS_TOP_LEVEL})
 option(TB_BUILD_BENCHMARKS "Build the benchmarks of the foundation modules" ${PROJECT_IS_TOP_LEVEL})
+# The examples are tests of the library as a consumer sees it: a build that
+# leaves the tests out (the libraries alone, as `badger build` makes its
+# runtime) leaves them out too.
 option(TB_BUILD_EXAMPLES
     "Build the examples: programs that consume the library as an outside project does"
-    ${PROJECT_IS_TOP_LEVEL})
+    ${TB_BUILD_TESTS})
 option(TB_ENABLE_SANITIZERS
     "Add standalone Debug test binaries with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(TB_ENABLE_THREAD_SANITIZER

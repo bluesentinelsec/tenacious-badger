@@ -61,8 +61,9 @@ The test's output says the program's size.
 
 Every example is built twice, and CI runs both on Windows, macOS and Linux.
 
-**In this tree**, with everything else. `TB_BUILD_EXAMPLES` is on when the
-library is the top-level project, and off when another project embeds it.
+**In this tree**, with everything else. `TB_BUILD_EXAMPLES` follows
+`TB_BUILD_TESTS`: on when the library is the top-level project, and off
+when another project embeds it or a build asks for the libraries alone.
 
 ```
 cmake --preset debug

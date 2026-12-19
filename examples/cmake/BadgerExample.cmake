@@ -143,12 +143,6 @@ function(badger_example name)
         if(NOT TARGET ${library})
             continue()
         endif()
-        # The adapter of a platform with none is standard C, which has no
-        # way to publish a symbol from a shared library: there the shared
-        # library exports nothing, and only the static program can be made.
-        if(variant STREQUAL "shared" AND TB_USE_DEFAULT_PLATFORM_ADAPTER)
-            continue()
-        endif()
         add_executable(${target} ${arg_SOURCES})
         target_link_libraries(${target} PRIVATE ${library})
         if(arg_INCLUDES)
@@ -163,27 +157,12 @@ function(badger_example name)
                 tb_sign_windows_target(${target})
             endif()
         else()
-            # In the library's tree: its own warnings, signing and GPU
-            # preference. An example's lines are not counted as covered:
-            # they are a consumer's, not the library's.
-            tb_sign_windows_target(${target})
-            tb_prefer_discrete_gpu(${target})
-            tb_configure_compiler(${target})
-            # A library built to record coverage needs the compiler's
-            # coverage runtime in whatever links its objects.
-            if(TB_ENABLE_COVERAGE AND NOT MSVC)
-                target_link_options(${target} PRIVATE --coverage)
-            endif()
+            # In the library's tree: its own warnings, signing, GPU
+            # preference, and the instrumentation of a coverage build, which
+            # a program that links the instrumented library must link too.
+            tb_configure_target(${target})
             if(arg_WITHOUT AND variant STREQUAL "static")
                 _badger_example_check_contents(${target} ${arg_WITHOUT})
-            endif()
-        endif()
-        if(arg_SHADERS)
-            # A library built without shader libraries has none to give: the
-            # example still runs wherever its backend compiles its own.
-            badger_shader_backends(shader_backends)
-            if(shader_backends)
-                badger_target_shaders(${target})
             endif()
         endif()
         if(arg_DATA)
