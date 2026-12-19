@@ -4,6 +4,7 @@
 add_executable(tb_bench
     main.c
     harness/tb_bench.c
+    harness/tb_bench_memory.c
     codec/base64_bench.c
     codec/chacha20_bench.c
     codec/checksum_bench.c
@@ -59,13 +60,40 @@ add_executable(tb_bench
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_inventory.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_pages.c"
     jobs/jobs_bench.c
+    layers/layers_bench.c
     media/png_bench.c
+    render/canvas_bench.c
+    scale/json_scale.c
+    scale/registry_scale.c
+    scale/stream_scale.c
+    scale/vfs_scale.c
     serialize/json_bench.c
     vfs/vfs_bench.c
     platform/atomic_bench.c
+    platform/native_bench.c
     platform/thread_bench.c
     platform/time_bench.c)
+
+# What the benchmarks ask of the system itself (platform/native.h): what the
+# process has cost, and the native calls that the platform's primitives are
+# measured beside. Each platform's are in a directory of its own, chosen here
+# as the engine's adapter is, so that no benchmark asks which platform it is
+# on. A platform with no adapter has no rival, and says so.
+include("${PROJECT_SOURCE_DIR}/cmake/PlatformAdapter.cmake")
+tb_select_platform_adapter("${CMAKE_SYSTEM_NAME}" "${TB_USE_DEFAULT_PLATFORM_ADAPTER}"
+    tb_bench_platform)
+if(tb_bench_platform STREQUAL "win32")
+    target_sources(tb_bench PRIVATE platform/win32/native_win32.c)
+elseif(tb_bench_platform STREQUAL "linux")
+    target_sources(tb_bench PRIVATE platform/posix/native_posix.c platform/linux/native_linux.c)
+elseif(tb_bench_platform STREQUAL "macos")
+    target_sources(tb_bench PRIVATE platform/posix/native_posix.c platform/macos/native_macos.c)
+else()
+    target_sources(tb_bench PRIVATE platform/none/native_none.c)
+endif()
 target_include_directories(tb_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/harness"
+    "${CMAKE_CURRENT_SOURCE_DIR}/platform"
+    "${CMAKE_CURRENT_SOURCE_DIR}/layers"
     "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer"
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
     # The streams that the decompression tests decode are what it times.
@@ -80,6 +108,13 @@ tb_configure_target(tb_bench)
 # change to a module cannot leave its benchmark broken.
 if(TB_BUILD_TESTS)
     add_test(NAME benchmarks.every_case_runs COMMAND tb_bench --quick)
+    # The workloads at scale, at a small size: a few hundred entries and a
+    # buffer's worth of bytes, so that they stay alive without their cost.
+    add_test(NAME benchmarks.every_case_at_scale_runs COMMAND tb_bench --quick --scale)
+    add_test(NAME benchmarks.every_case_runs_as_records COMMAND tb_bench --quick --json)
+    add_test(NAME benchmarks.every_case_runs_with_its_bytes_counted
+        COMMAND tb_bench --quick --memory)
+    add_test(NAME benchmarks.the_statistics_give_the_known_answers COMMAND tb_bench --self-test)
     add_test(NAME benchmarks.an_unknown_module_is_a_usage_error COMMAND tb_bench no_such_module)
     set_tests_properties(benchmarks.an_unknown_module_is_a_usage_error PROPERTIES
         WILL_FAIL TRUE)

@@ -1065,12 +1065,18 @@ static void report_scene(gui_bench *bench, const gui_bench_scene *scene)
         times[frame] = stats.update_nanoseconds;
         allocations += stats.allocations;
     }
-    tb_sort(times, samples, sizeof(times[0]), compare_times, NULL);
-    tb_fmt_print("gui\t%s\tframes\tp50 %.1f us\tp99 %.1f us\tmax %.1f us\t%zu widgets\t"
-                 "%zu commands\t%.2f allocations a frame\n",
-                 scene->name, (double)times[samples / 2] / 1000.0,
-                 (double)times[samples * 99 / 100] / 1000.0, (double)times[samples - 1] / 1000.0,
-                 stats.widgets, stats.commands, (double)allocations / (double)samples);
+    /* The frames as a case like any other, which sorts them; and for a
+     * reader, what a frame builds beside them. */
+    tb_bench_report(bench->harness, "gui", scene->name, "frames", times, samples, allocations);
+    if (!tb_bench_prints_json(bench->harness))
+    {
+        tb_fmt_print("gui\t%s\tframes\tp50 %.1f us\tp99 %.1f us\tmax %.1f us\t%zu widgets\t"
+                     "%zu commands\t%.2f allocations a frame\n",
+                     scene->name, (double)times[samples / 2] / 1000.0,
+                     (double)times[samples * 99 / 100] / 1000.0,
+                     (double)times[samples - 1] / 1000.0, stats.widgets, stats.commands,
+                     (double)allocations / (double)samples);
+    }
     scene_close(bench);
 }
 

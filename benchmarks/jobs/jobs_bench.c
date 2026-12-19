@@ -34,6 +34,7 @@ typedef struct jobs_state
     tb_platform_atomic_size count; /* What every job adds to. */
     size_t operations;             /* Jobs that one run submits. */
     size_t tree_depth;
+    size_t workers; /* At scale: the workers of a scheduler made for each run; 0 for the default. */
 } jobs_state;
 
 static void add_one(void *argument)
@@ -149,6 +150,7 @@ typedef struct loop_state
     uint32_t *values;
     size_t count;
     tb_platform_atomic_size total; /* The sum that the ranges build. */
+    size_t workers; /* At scale: the workers of a scheduler made for each run; 0 for the default. */
 } loop_state;
 
 static void reset_total(void *context)
@@ -338,4 +340,129 @@ void tb_bench_jobs(tb_bench *bench)
     tb_bench_measure(bench, "jobs", together, 3);
     measure_loops(bench, one.jobs);
     tb_jobs_destroy(one.jobs);
+}
+
+/* ---------------------------------------------------------------------------
+ * At scale: the same work on 1, 2, 4 and 8 workers, and on a worker for
+ * each processor but one, which is what a scheduler has when it is not told.
+ *
+ * Each run has a scheduler of its own, made before it is timed and
+ * destroyed after, so that no other scheduler's idle workers are awake
+ * beside it. The thread that submits and waits runs jobs too, so one more
+ * thread is at work than there are workers. Every line but the first ends
+ * with what a job cost beside one worker: -50% is twice as many jobs a
+ * second. More workers than the machine has free processors measure the
+ * system's scheduler, not this one.
+ * ------------------------------------------------------------------------- */
+
+#define JOBS_SCALE_JOBS ((size_t)100000)
+#define JOBS_SCALE_WORKER_COUNTS ((size_t)5)
+
+static const size_t jobs_scale_workers[JOBS_SCALE_WORKER_COUNTS] = {1, 2, 4, 8, 0};
+static const char *const jobs_scale_names[JOBS_SCALE_WORKER_COUNTS] = {
+    "1 worker", "2 workers", "4 workers", "8 workers", "a worker for each processor but one",
+};
+
+static void create_scheduler(void *context)
+{
+    jobs_state *const state = context;
+    const tb_jobs_options options = {.worker_count = state->workers};
+
+    state->jobs = tb_jobs_create(&options);
+}
+
+static void destroy_scheduler(void *context)
+{
+    jobs_state *const state = context;
+
+    keep_count(state);
+    tb_jobs_destroy(state->jobs);
+    state->jobs = NULL;
+}
+
+static void create_loop_scheduler(void *context)
+{
+    loop_state *const state = context;
+    const tb_jobs_options options = {.worker_count = state->workers};
+
+    reset_total(state);
+    state->jobs = tb_jobs_create(&options);
+}
+
+static void destroy_loop_scheduler(void *context)
+{
+    loop_state *const state = context;
+
+    keep_total(state);
+    tb_jobs_destroy(state->jobs);
+    state->jobs = NULL;
+}
+
+/* One kind of work at every count of workers, the first the reference. */
+static void measure_job_scaling(tb_bench *bench, const char *name, tb_bench_function *run,
+                                size_t operations, size_t tree_depth)
+{
+    jobs_state states[JOBS_SCALE_WORKER_COUNTS] = {0};
+    tb_bench_case cases[JOBS_SCALE_WORKER_COUNTS] = {0};
+
+    for (size_t index = 0; index < JOBS_SCALE_WORKER_COUNTS; index++)
+    {
+        states[index].workers = jobs_scale_workers[index];
+        states[index].operations = operations;
+        states[index].tree_depth = tree_depth;
+        cases[index] = (tb_bench_case){.name = name,
+                                       .variant = jobs_scale_names[index],
+                                       .operations = (double)operations,
+                                       .setup = create_scheduler,
+                                       .run = run,
+                                       .teardown = destroy_scheduler,
+                                       .context = &states[index]};
+    }
+    tb_bench_compare(bench, "scale_jobs", cases, JOBS_SCALE_WORKER_COUNTS, 0);
+}
+
+void tb_bench_scale_jobs(tb_bench *bench)
+{
+    loop_state loops[JOBS_SCALE_WORKER_COUNTS] = {0};
+    tb_bench_case loop_cases[JOBS_SCALE_WORKER_COUNTS] = {0};
+    size_t tree_depth = JOBS_TREE_DEPTH_FULL;
+    size_t items = 0;
+    uint32_t *values = NULL;
+    uint64_t random = 94;
+
+    if (!tb_bench_wants(bench, "scale_jobs"))
+    {
+        return;
+    }
+    if (tb_bench_size(bench, JOBS_SCALE_JOBS) != JOBS_SCALE_JOBS)
+    {
+        tree_depth = JOBS_TREE_DEPTH_QUICK;
+    }
+    measure_job_scaling(bench, "100,000 small jobs, submitted by one thread", run_a_batch,
+                        tb_bench_size(bench, JOBS_SCALE_JOBS), 0);
+    measure_job_scaling(bench, "131,071 small jobs, a tree in which each submits two more",
+                        run_a_tree, ((size_t)1 << (tree_depth + 1)) - 1, tree_depth);
+
+    items = tb_bench_size(bench, JOBS_LOOP_COSTLY_ITEMS);
+    values = tb_calloc(items, sizeof(*values));
+    for (size_t index = 0; index < items; index++)
+    {
+        values[index] = (uint32_t)(tb_bench_random(&random) & 0xFFFFu);
+    }
+    for (size_t index = 0; index < JOBS_SCALE_WORKER_COUNTS; index++)
+    {
+        loops[index].workers = jobs_scale_workers[index];
+        loops[index].values = values;
+        loops[index].count = items;
+        loop_cases[index] =
+            (tb_bench_case){.name = "a loop of 1,000,000 iterations, 32 steps of arithmetic each",
+                            .variant = jobs_scale_names[index],
+                            .operations = (double)items,
+                            .setup = create_loop_scheduler,
+                            .run = run_scramble_in_parallel,
+                            .teardown = destroy_loop_scheduler,
+                            .context = &loops[index]};
+    }
+    tb_bench_compare(bench, "scale_jobs", loop_cases, JOBS_SCALE_WORKER_COUNTS, 0);
+    tb_free(values);
 }

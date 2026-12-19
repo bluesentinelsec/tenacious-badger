@@ -2,8 +2,9 @@
  * @brief The in-house benchmark harness: times cases and prints one line each.
  *
  * A benchmark is a function that does a known number of operations. The
- * harness runs it several times and reports the fastest run as nanoseconds per
- * operation, which is the run least disturbed by the rest of the machine.
+ * harness runs it several times and reports what an operation took: in the
+ * fastest run, which is the run least disturbed by the rest of the machine,
+ * in the middle one, and in the slow ones, with what it allocated.
  *
  * @code
  * static void push_integers(void *context)
@@ -30,6 +31,8 @@
  * its cases in turn, round after round, so a change in the speed of the
  * machine falls on all of them alike. Put the cases that will be compared
  * with each other, an engine function and the C library's, in one call.
+ * tb_bench_compare() does the same and says how much more each costs than
+ * one of them, from the rounds they shared.
  *
  * **A case can run on several threads at once.** Set `threads`, and the
  * harness starts that many, holds them until all are ready, lets them go
@@ -41,6 +44,10 @@
  * **Quick mode keeps the benchmarks alive.** With `--quick` every case runs
  * once at a small size. CTest runs that, so a benchmark that stops compiling
  * or crashes fails the tests on every platform. No test depends on a timing.
+ *
+ * **Workloads at scale are a group of their own.** A module registered as
+ * one of scale is left out of a run that names no module, since it takes
+ * seconds and gigabytes; `--scale` runs them, and naming one runs it alone.
  */
 #ifndef TB_BENCH_H
 #define TB_BENCH_H
@@ -89,9 +96,11 @@ size_t tb_bench_thread_number(void);
 /**
  * @brief Time a group of cases and print a line for each.
  *
- * Each line is `module`, the case's name, its variant, and the nanoseconds
- * per operation of its fastest run, separated by tabs. Nothing is run or
- * printed when the module was not asked for on the command line.
+ * Each line is what one operation took, in nanoseconds, in the fastest run,
+ * the middle one, and at the 95th and 99th percentiles; the operations a
+ * second that the middle makes; what an operation allocated; and the
+ * case's module, name and variant. Nothing is run or printed when the
+ * module was not asked for on the command line.
  *
  * @param bench The run; required non-null.
  * @param module Name of the module the cases belong to; required non-null.
@@ -102,10 +111,49 @@ void tb_bench_measure(tb_bench *bench, const char *module, const tb_bench_case *
                       size_t count);
 
 /**
+ * @brief tb_bench_measure(), and how much more each case costs than one of
+ * them: a primitive beside the native call it wraps, or the productivity
+ * layer beside its primitive.
+ *
+ * The cases run in turn in each round, so each round gives every case's time
+ * beside the reference's on the same machine at the same moment. The
+ * overhead reported is the middle of those ratios, less one, and the noise
+ * beside it is the middle of their distances from it: half the rounds were
+ * within the noise of the overhead. An overhead smaller than its noise was
+ * not measured.
+ *
+ * @param bench The run; required non-null.
+ * @param module Name of the module the cases belong to; required non-null.
+ * @param cases The cases; required non-null.
+ * @param count Number of cases; at least two.
+ * @param reference Index of the case the others are compared with.
+ */
+void tb_bench_compare(tb_bench *bench, const char *module, const tb_bench_case *cases, size_t count,
+                      size_t reference);
+
+/**
+ * @brief Report a case the caller timed itself, one sample for each
+ * operation: the frames of a scene, whose slowest matter as much as their
+ * middle. It is printed as a measured case is.
+ *
+ * @param bench The run; required non-null.
+ * @param module Name of the module; required non-null.
+ * @param name What was done; required non-null.
+ * @param variant Who did it, or what the samples are; required non-null.
+ * @param nanoseconds The samples; required non-null. They are sorted in place.
+ * @param count Number of samples; at least one.
+ * @param allocations Blocks the engine allocated over all the samples.
+ */
+void tb_bench_report(tb_bench *bench, const char *module, const char *name, const char *variant,
+                     uint64_t *nanoseconds, size_t count, uint64_t allocations);
+
+/**
  * @brief Whether a module was asked for, to skip preparing data nobody times.
  * @param bench The run; required non-null.
  * @param module Name of the module; required non-null.
- * @return true when tb_bench_measure() would run cases of this module.
+ * @return true when tb_bench_measure() would run cases of this module: it
+ * was named, or none was and it is not one of scale, or `--scale` was given
+ * and it is.
  */
 bool tb_bench_wants(const tb_bench *bench, const char *module);
 
@@ -117,6 +165,52 @@ bool tb_bench_wants(const tb_bench *bench, const char *module);
  * @return `full_size`, or at most a few hundred in quick mode.
  */
 size_t tb_bench_size(const tb_bench *bench, size_t full_size);
+
+/**
+ * @brief The bytes a case should move: all of them, or a small buffer's
+ * worth in quick mode.
+ * @param bench The run; required non-null.
+ * @param full_bytes Bytes of the real measurement.
+ * @return `full_bytes`, or at most 64 KiB in quick mode.
+ */
+uint64_t tb_bench_bytes(const tb_bench *bench, uint64_t full_bytes);
+
+/**
+ * @brief Whether the run prints records for a program to read, so that a
+ * benchmark keeps what it prints for people to itself.
+ * @param bench The run; required non-null.
+ */
+bool tb_bench_prints_json(const tb_bench *bench);
+
+/**
+ * @brief Say why a case was left out: no window here, no room on the disk.
+ * The line goes to stderr, so it is in nobody's results.
+ * @param bench The run; required non-null.
+ * @param module Name of the module; required non-null.
+ * @param reason What was left out and why, in a sentence; required non-null.
+ */
+void tb_bench_skip(const tb_bench *bench, const char *module, const char *reason);
+
+/** @brief Bytes that hold any path the benchmarks make, with its NUL. */
+#define TB_BENCH_PATH_CAPACITY ((size_t)32768)
+
+/**
+ * @brief Make an empty directory of the benchmark's own under the system's
+ * temporary directory, for the files a case writes.
+ * @param[out] directory Receives its path; #TB_BENCH_PATH_CAPACITY bytes.
+ * @return true when it was made. The caller removes it, empty, with
+ * tb_fs_remove(), once it has removed what it put there.
+ */
+bool tb_bench_temp_directory(char *directory);
+
+/**
+ * @brief The path of a name in a directory, in the platform's syntax.
+ * @param directory The directory; required non-null.
+ * @param name The name; required non-null.
+ * @param[out] path Receives the path; #TB_BENCH_PATH_CAPACITY bytes.
+ * @return true when it fits.
+ */
+bool tb_bench_temp_path(const char *directory, const char *name, char *path);
 
 /**
  * @brief Use a result, so that the compiler cannot remove the work that
@@ -134,10 +228,21 @@ void tb_bench_keep(uint64_t value);
 uint64_t tb_bench_random(uint64_t *state);
 
 /**
+ * @brief Every index below a count once, in an order that a seed decides:
+ * the same in every run and on every platform, for lookups that should not
+ * follow the order things were made in.
+ * @param[out] order Receives the indexes; `count` of them; required non-null.
+ * @param count How many.
+ * @param seed Which order.
+ */
+void tb_bench_shuffle(size_t *order, size_t count, uint64_t seed);
+
+/**
  * @brief Run every benchmark. Used by the entry point.
  * @param argument_count Number of command-line arguments, as main() gets it.
- * @param arguments The arguments: `--quick`, `--repeats N`, `--help`, and the
- * names of the modules to run; none runs them all.
+ * @param arguments The arguments: `--quick`, `--repeats N`, `--json`,
+ * `--memory`, `--scale`, `--help`, and the names of the modules to run; none
+ * runs all but those of scale.
  * @return The exit status of the process.
  */
 int tb_bench_main(int argument_count, char **arguments);
@@ -232,5 +337,26 @@ void tb_bench_xp(tb_bench *bench);
 /** @brief Benchmarks of badger/gui.h: its updates over the scenes of the GUI
  * competency benchmark, and their frames in percentiles. */
 void tb_bench_gui(tb_bench *bench);
+/** @brief The platform's primitives beside the system's own: a mutex, the
+ * clock, a thread, a file and virtual memory (benchmarks/platform/native.h). */
+void tb_bench_native(tb_bench *bench);
+/** @brief The productivity layer beside the primitives it is built from:
+ * mapped actions, the game loop, the canvas, and a layout file. */
+void tb_bench_layers(tb_bench *bench);
+
+/* The workloads at scale, which a run that names no module leaves out. */
+
+/** @brief 10,000 sprites through the canvas, on the null backend. */
+void tb_bench_scale_sprites(tb_bench *bench);
+/** @brief 10,000 types in the data model's registry, and 10,000 settings. */
+void tb_bench_scale_registry(tb_bench *bench);
+/** @brief 100 MB of JSON written and read, as a stream and as a tree. */
+void tb_bench_scale_json(tb_bench *bench);
+/** @brief 1 GiB through a stream, in memory and in a file. */
+void tb_bench_scale_stream(tb_bench *bench);
+/** @brief 10,000 files mounted and opened through the VFS. */
+void tb_bench_scale_vfs(tb_bench *bench);
+/** @brief 100,000 small jobs on 1, 2, 4 and 8 threads, and on every processor. */
+void tb_bench_scale_jobs(tb_bench *bench);
 
 #endif

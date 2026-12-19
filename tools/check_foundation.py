@@ -312,6 +312,22 @@ AUTHORIZED = {
     'benchmarks/core/text_bench.c': (
         {'strstr', 'strrchr', 'strcspn'},
         'measures the C library beside badger/str.h'),
+    # Benchmarks that measure the system's own calls beside the platform
+    # interfaces that wrap them: benchmarks/platform/native.h.
+    'benchmarks/platform/win32/native_win32.c': (
+        {'AcquireSRWLockExclusive', 'ReleaseSRWLockExclusive', 'QueryPerformanceCounter',
+         'CreateThread', 'CreateFileW', 'WriteFile', 'ReadFile', 'VirtualAlloc', 'VirtualFree'},
+        'measures Windows\' own calls beside the platform interfaces'),
+    'benchmarks/platform/posix/native_posix.c': (
+        {'<pthread.h>', 'pthread_*', 'open', 'write', 'read', 'close', 'mmap', 'mprotect',
+         'munmap'},
+        'measures the POSIX calls beside the platform interfaces'),
+    'benchmarks/platform/linux/native_linux.c': (
+        {'clock_gettime'},
+        'measures Linux\'s clock beside tb_platform_clock_nanoseconds'),
+    'benchmarks/platform/macos/native_macos.c': (
+        {'clock_gettime_nsec_np'},
+        'measures macOS\'s clock beside tb_platform_clock_nanoseconds'),
 
     'src/platform/linux/audio_alsa.c': (
         {'free'},
