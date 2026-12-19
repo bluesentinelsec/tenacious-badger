@@ -440,3 +440,118 @@ TB_TEST(save_games, without_a_scheduler_a_begun_write_is_done_at_once)
     tb_data_registry_destroy(registry);
     memory_storage_free(&storage);
 }
+
+/* A game whose state is a C structure describes it once, in a table of
+ * members: the table is the save format's type, and the structure is saved
+ * in one call and loaded in one, an old save migrated on the way. */
+typedef struct game_state
+{
+    char hero[16];
+    int32_t level;
+    float health;
+    int32_t keys[3];
+} game_state;
+
+static const tb_data_member state_members[] = {
+    {.name = "hero", .kind = TB_DATA_KIND_STRING, TB_DATA_MEMBER(game_state, hero)},
+    {.name = "level",
+     .kind = TB_DATA_KIND_INT,
+     .minimum = 1,
+     .maximum = 99,
+     .default_json = "1",
+     TB_DATA_MEMBER(game_state, level)},
+    {.name = "health",
+     .kind = TB_DATA_KIND_FLOAT,
+     .default_json = "1",
+     TB_DATA_MEMBER(game_state, health)},
+    {.name = "keys", .kind = TB_DATA_KIND_INT, TB_DATA_MEMBER_ARRAY(game_state, keys)},
+};
+
+TB_TEST(save_games, a_c_structure_is_saved_in_one_call_and_loaded_in_one)
+{
+    static const char old[] = "{\"format\": \"state-save\", \"version\": 1, \"stage\": 4}";
+    memory_storage storage = {0};
+    const tb_save_storage table = memory_storage_table(&storage);
+    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
+    tb_data_type *type = NULL;
+    tb_save_games *games = NULL;
+    const game_state state = {.hero = "Brock", .level = 12, .health = 0.25f, .keys = {1, 0, 1}};
+    game_state back = {0};
+    tb_save_info info = {0};
+
+    /* The table is the format's type. */
+    TB_TEST_REQUIRE_UINT(
+        tb_data_define_type(registry, &(tb_data_type_info){.name = "state"}, &type), ==,
+        TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_members(type, state_members, 4), ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_define_format(
+            registry,
+            &(tb_data_format_info){.name = "state-save", .version = 2, .root_type = "state"}),
+        ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_migration(registry, "state-save", 1, rename_stage, NULL), ==,
+                         TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_save_games_open(&(tb_save_games_options){.store = {.storage = &table},
+                                                                     .registry = registry,
+                                                                     .format = "state-save"},
+                                            &games),
+                         ==, TB_SAVE_OK);
+
+    TB_TEST_REQUIRE_UINT(tb_save_games_save_struct(games, "slot-1", state_members, 4, &state,
+                                                   &(tb_save_note){.description = "The mill"}),
+                         ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_save_games_load_struct(games, "slot-1", state_members, 4, &back, &info, NULL), ==,
+        TB_SAVE_OK);
+    TB_TEST_EXPECT(tb_data_struct_equal(state_members, 4, &back, &state));
+    TB_TEST_EXPECT_STRING(info.description, ==, "The mill");
+
+    /* A save of version 1 is migrated, and what it lacks is its default. */
+    TB_TEST_REQUIRE_UINT(
+        tb_save_write(tb_save_games_store(games), "old",
+                      &(tb_save_record){.version = 1, .body = old, .body_bytes = sizeof(old) - 1},
+                      NULL),
+        ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_save_games_load_struct(games, "old", state_members, 4, &back, NULL, NULL), ==,
+        TB_SAVE_OK);
+    TB_TEST_EXPECT_INT(back.level, ==, 4);
+    TB_TEST_EXPECT_FLOAT(back.health, ==, 1.0f);
+    TB_TEST_EXPECT_STRING(back.hero, ==, "");
+
+    /* A save whose values the structure cannot hold is refused, and says
+     * which member; the structure keeps what it held. */
+    static const char long_name[] = "{\"format\": \"state-save\", \"version\": 2, "
+                                    "\"hero\": \"A name longer than sixteen\"}";
+    TB_TEST_REQUIRE_UINT(
+        tb_save_write(
+            tb_save_games_store(games), "long",
+            &(tb_save_record){.version = 2, .body = long_name, .body_bytes = sizeof(long_name) - 1},
+            NULL),
+        ==, TB_SAVE_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_save_games_load_struct(games, "long", state_members, 4, &back, &info, diagnostics), ==,
+        TB_SAVE_REFUSED);
+    TB_TEST_EXPECT_UINT(info.state, ==, TB_SAVE_REFUSED);
+    TB_TEST_EXPECT_INT(back.level, ==, 4);
+    TB_TEST_REQUIRE_UINT(tb_data_diagnostics_errors(diagnostics), ==, 1);
+    tb_data_diagnostic first = {0};
+    tb_data_diagnostics_at(diagnostics, 0, &first);
+    TB_TEST_EXPECT_STRING(first.reason, ==, "too long");
+    TB_TEST_EXPECT_STRING(first.detail, ==, "hero");
+    /* And a structure that cannot be written is refused before any file is. */
+    game_state broken = state;
+    memset(broken.hero, 'x', sizeof(broken.hero));
+    TB_TEST_EXPECT_UINT(tb_save_games_save_struct(games, "slot-2", state_members, 4, &broken, NULL),
+                        ==, TB_SAVE_REFUSED);
+    TB_TEST_EXPECT_POINTER(memory_storage_find(&storage, "slot-2.save"), ==, NULL);
+    TB_TEST_EXPECT_UINT(
+        tb_save_games_load_struct(games, "absent", state_members, 4, &back, NULL, NULL), ==,
+        TB_SAVE_NOT_FOUND);
+
+    tb_data_diagnostics_destroy(diagnostics);
+    tb_save_games_close(games);
+    tb_data_registry_destroy(registry);
+    memory_storage_free(&storage);
+}

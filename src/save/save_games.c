@@ -340,6 +340,53 @@ tb_save_result tb_save_games_load(tb_save_games *games, const char *slot,
     return result;
 }
 
+tb_save_result tb_save_games_save_struct(tb_save_games *games, const char *slot,
+                                         const tb_data_member *members, size_t count,
+                                         const void *object, const tb_save_note *note)
+{
+    tb_data_document *document = NULL;
+
+    TB_ASSERT(games != NULL);
+    if (tb_data_document_create(games->registry, games->format, &document) != TB_DATA_OK)
+    {
+        return TB_SAVE_INVALID;
+    }
+    tb_save_result result = TB_SAVE_REFUSED;
+    if (tb_data_struct_to_node(members, count, object, tb_data_root(document), NULL) == TB_DATA_OK)
+    {
+        result = tb_save_games_save(games, slot, document, note);
+    }
+    tb_data_document_destroy(document);
+    return result;
+}
+
+tb_save_result tb_save_games_load_struct(tb_save_games *games, const char *slot,
+                                         const tb_data_member *members, size_t count, void *object,
+                                         tb_save_info *info, tb_data_diagnostics *diagnostics)
+{
+    tb_data_document *document = NULL;
+    tb_data_struct_error error = {0};
+
+    tb_save_result result = tb_save_games_load(games, slot, &document, info, diagnostics);
+    if (result != TB_SAVE_OK)
+    {
+        return result;
+    }
+    if (tb_data_struct_from_node(members, count, object, tb_data_root(document), &error) !=
+        TB_DATA_OK)
+    {
+        /* The document is whole, and the structure cannot hold it. */
+        tb_data_diagnostics_add(diagnostics, TB_DATA_ERROR, slot, error.reason, error.member);
+        result = TB_SAVE_REFUSED;
+        if (info != NULL)
+        {
+            info->state = TB_SAVE_REFUSED;
+        }
+    }
+    tb_data_document_destroy(document);
+    return result;
+}
+
 /* ---------------------------------------------------------------------------
  * Writes on a worker.
  * ------------------------------------------------------------------------- */

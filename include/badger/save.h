@@ -12,6 +12,9 @@
  * // Save and load, each one call.
  * tb_save_games_save(saves, "slot-1", document, &(tb_save_note){.description = "The mill"});
  * tb_save_games_load(saves, "slot-1", &document, NULL, NULL);
+ * // Or, for a game whose state is a C structure with a table of members:
+ * tb_save_games_save_struct(saves, "slot-1", state_members, state_count, &state, NULL);
+ * tb_save_games_load_struct(saves, "slot-1", state_members, state_count, &state, NULL, NULL);
  * @endcode
  *
  * **Two layers.** The *primitive layer* is the **save store**
@@ -440,6 +443,40 @@ TB_API tb_save_result tb_save_games_save(tb_save_games *games, const char *slot,
 TB_API tb_save_result tb_save_games_load(tb_save_games *games, const char *slot,
                                          tb_data_document **document, tb_save_info *info,
                                          tb_data_diagnostics *diagnostics);
+
+/**
+ * @brief Save a C structure in a slot, in one call: a new document of the
+ * saves' format is filled from the structure by its table of members
+ * (tb_data_struct_to_node()) and saved as tb_save_games_save() saves one.
+ * The format's root type is the table, registered with
+ * tb_data_add_members().
+ * @param games Required. @param slot The slot's name.
+ * @param members The structure's table; required. @param count Its rows.
+ * @param object The structure; required. @param note Optional.
+ * @return As tb_save_games_save(); #TB_SAVE_REFUSED also for a structure
+ * that cannot be written, such as one whose text is not ended.
+ */
+TB_API tb_save_result tb_save_games_save_struct(tb_save_games *games, const char *slot,
+                                                const tb_data_member *members, size_t count,
+                                                const void *object, const tb_save_note *note);
+
+/**
+ * @brief Load a slot's save into a C structure, in one call: the save is
+ * loaded as tb_save_games_load() loads one, migrated and checked, and its
+ * values become the structure's (tb_data_struct_from_node()).
+ * @param games Required. @param slot The slot's name.
+ * @param members The structure's table; required. @param count Its rows.
+ * @param[in,out] object The structure; required; unchanged unless #TB_SAVE_OK.
+ * @param[out] info Optional; as tb_save_games_load().
+ * @param diagnostics Optional; what the data model found, and the member
+ * the structure could not hold, are added to it.
+ * @return As tb_save_games_load(); #TB_SAVE_REFUSED also for a value the
+ * structure cannot hold, such as text longer than its member.
+ */
+TB_API tb_save_result tb_save_games_load_struct(tb_save_games *games, const char *slot,
+                                                const tb_data_member *members, size_t count,
+                                                void *object, tb_save_info *info,
+                                                tb_data_diagnostics *diagnostics);
 
 /**
  * @brief Save a document in the autosave rotation: in the slot of

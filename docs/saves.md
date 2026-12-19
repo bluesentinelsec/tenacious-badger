@@ -34,6 +34,8 @@ tb_save_games_load(saves, "slot-1", &document, NULL, NULL);                     
 | Open a game's saves | 1 | `tb_save_games_open` |
 | Save | 1 | `tb_save_games_save` |
 | Load, migrated and checked | 1 | `tb_save_games_load` |
+| Save a C structure | 1 | `tb_save_games_save_struct` |
+| Load into a C structure | 1 | `tb_save_games_load_struct` |
 | Autosave | 1 | `tb_save_games_autosave` |
 | Find what "Continue" loads | 1 | `tb_save_games_continue` |
 | Save without waiting for the disk | 2 | `tb_save_games_begin_save`, then `tb_save_games_poll` each frame |
@@ -45,9 +47,14 @@ its type and its migrations ([the type registry](data-model.md#the-type-registry
 `tb_save_games_load` reads it back through `tb_data_load`: the text is
 parsed, migrated from the version it was written in to the format's, and
 checked. A save from version 1 of a game loads in version 3, by the
-migrations the format registered. A game whose state is a C structure
-fills the document from it with one call each way
-([a structure as a registered type](data-model.md#a-structure-as-a-registered-type)).
+migrations the format registered.
+
+**A game's state is usually a C structure.** Described once by a table of
+its members, registered as the format's type
+([a structure as a registered type](data-model.md#a-structure-as-a-registered-type)),
+it is saved by `tb_save_games_save_struct` and loaded by
+`tb_save_games_load_struct`, each in one call: the game holds no document
+and writes no code that walks its own state.
 
 **An autosave never writes over a newer save.** `tb_save_games_autosave`
 writes to the slot of `autosave-1` to `autosave-N` that is empty or holds
