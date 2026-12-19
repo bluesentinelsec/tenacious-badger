@@ -32,7 +32,7 @@ static const mrb_data_type tb_script_log_type = {"Badger::Log", NULL};
 static void tb_script_handler_release(mrb_state *mrb, void *handler)
 {
     (void)mrb;
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
 }
 
 static const mrb_data_type tb_script_log_handler_type = {"Badger::Log::Handler",
@@ -363,21 +363,31 @@ static mrb_value tb_script_log_add_handler(mrb_state *mrb, mrb_value self)
     return self;
 }
 
-/* log.remove_handler(handler): tb_log_remove_handler. */
+/* log.remove_handler(handler): tb_log_remove_handler; a last flush that
+ * fails as the handler is freed is counted, not raised, as handler.flush's
+ * is. */
 static mrb_value tb_script_log_remove_handler(mrb_state *mrb, mrb_value self)
 {
     mrb_value handler = mrb_nil_value();
     mrb_get_args(mrb, "o", &handler);
-    tb_script_log_check(
-        mrb, tb_log_remove_handler(tb_script_log_of(mrb, self), tb_script_handler_of(mrb, handler)),
-        "remove_handler");
+    const tb_log_result result =
+        tb_log_remove_handler(tb_script_log_of(mrb, self), tb_script_handler_of(mrb, handler));
+    if (result != TB_LOG_IO)
+    {
+        tb_script_log_check(mrb, result, "remove_handler");
+    }
     return self;
 }
 
-/* log.clear_handlers: tb_log_clear_handlers. */
+/* log.clear_handlers: tb_log_clear_handlers; a failed last flush is counted,
+ * not raised. */
 static mrb_value tb_script_log_clear_handlers(mrb_state *mrb, mrb_value self)
 {
-    tb_script_log_check(mrb, tb_log_clear_handlers(tb_script_log_of(mrb, self)), "clear_handlers");
+    const tb_log_result result = tb_log_clear_handlers(tb_script_log_of(mrb, self));
+    if (result != TB_LOG_IO)
+    {
+        tb_script_log_check(mrb, result, "clear_handlers");
+    }
     return self;
 }
 

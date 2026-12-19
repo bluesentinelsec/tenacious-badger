@@ -118,7 +118,7 @@ static tb_log_handler *log_to(tb_log *log, const place *where, const tb_log_file
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(handler, "{message}"), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_set_propagate(log, false), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     return handler;
 }
 
@@ -267,7 +267,7 @@ TB_TEST(core_log_file, the_files_kept_are_bounded)
             &(tb_log_file_options){.maximum_size = 1, .kept_files = TB_LOG_KEPT_FILES_MOST},
             &handler),
         ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     remove_place(&where);
 }
 
@@ -297,7 +297,7 @@ TB_TEST(core_log_file, a_file_is_rotated_when_told)
     TB_TEST_EXPECT_UINT(tb_log_handler_failures(handler), ==, 0);
     /* Only a file handler has a file to rotate. */
     TB_TEST_EXPECT_UINT(tb_log_handler_rotate(other), ==, TB_LOG_INVALID);
-    tb_log_handler_release(other);
+    (void)tb_log_handler_release(other);
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
     remove_place(&where);
 }

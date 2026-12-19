@@ -91,7 +91,7 @@ static bool fireflies_start(fireflies_scene *fireflies)
     config.log = fireflies->log;
     config.registry = fireflies->registry;
     const bool heard = tb_log_add_handler(fireflies->log, handler) == TB_LOG_OK;
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     if (tb_data_register_engine(fireflies->registry) != TB_DATA_OK || !heard ||
         tb_script_create(&config, &fireflies->script) != TB_SCRIPT_OK)
     {

@@ -34,7 +34,7 @@ TB_TEST(log_probe, stdout_record)
                          TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_set_propagate(log, false), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_REQUIRE_UINT(tb_log_warning(log, "value %u", 7U), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
 }
@@ -75,7 +75,7 @@ TB_TEST(log_probe, failures_are_reported_once)
     }
     TB_TEST_REQUIRE_UINT(tb_log_handler_flush(handler), ==, TB_LOG_IO);
     TB_TEST_REQUIRE_UINT(tb_log_handler_failures(handler), ==, 1001);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_REQUIRE_UINT(tb_log_shutdown(), ==, TB_LOG_IO);
 }
 TB_TEST(log_probe, colored_record)
@@ -87,7 +87,7 @@ TB_TEST(log_probe, colored_record)
     TB_TEST_REQUIRE_UINT(tb_log_clear_handlers(root), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(handler, "{level}|{message}"), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_REQUIRE_UINT(tb_log_add_level(35, "NOTICE"), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_log(root, TB_LOG_TRACE, "t"), ==, TB_LOG_FILTERED);
     TB_TEST_REQUIRE_UINT(tb_log_set_level(root, TB_LOG_TRACE), ==, TB_LOG_OK);
@@ -104,7 +104,7 @@ TB_TEST(log_probe, colored_record)
         TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(styled, "{level}|{message}"), ==, TB_LOG_OK);
         TB_TEST_REQUIRE_UINT(tb_log_set_propagate(plain, false), ==, TB_LOG_OK);
         TB_TEST_REQUIRE_UINT(tb_log_add_handler(plain, styled), ==, TB_LOG_OK);
-        tb_log_handler_release(styled);
+        (void)tb_log_handler_release(styled);
     }
     TB_TEST_REQUIRE_UINT(tb_log_error(plain, "styled away"), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_shutdown(), ==, TB_LOG_OK);

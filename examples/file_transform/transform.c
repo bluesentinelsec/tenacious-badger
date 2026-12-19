@@ -1104,7 +1104,7 @@ int ft_main(const ft_application *application, size_t count, const char *const *
     status = tb_command_main(registry, &command_program, count, arguments, io);
 
     (void)tb_log_remove_handler(program.log, handler);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     tb_command_registry_destroy(registry);
     return status;
 }

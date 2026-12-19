@@ -35,7 +35,7 @@
  * {
  *     (void)tb_log_handler_set_format(file, "{time} {level} {name}: {message}");
  *     (void)tb_log_add_handler(tb_log_get(""), file);
- *     tb_log_handler_release(file); // the root holds it now
+ *     (void)tb_log_handler_release(file); // the root holds it now
  * }
  * @endcode
  *
@@ -369,13 +369,17 @@ TB_API tb_log_result tb_log_add_handler(tb_log *log, tb_log_handler *handler);
  * @brief Detach a handler, dropping the logger's reference to it.
  * @param log Required.
  * @param handler Required.
- * @return OK, also when it was not attached, or REENTRANT. A handler with no
- * reference left is flushed and freed before this returns.
+ * @return OK, also when it was not attached; REENTRANT, with nothing detached. A handler with
+ * no reference left is flushed and freed before this returns: IO when that last flush, or the
+ * closing of its file, failed. The handler is detached and freed all the same, and the failure
+ * is said on standard error as a failed write is (tb_log_handler_failures()).
  */
 TB_API tb_log_result tb_log_remove_handler(tb_log *log, tb_log_handler *handler);
 
 /** @brief Detach every handler of a logger, as tb_log_remove_handler() does each.
- * @param log Required. */
+ * @param log Required.
+ * @return OK; REENTRANT, with nothing detached; IO when a handler that was freed failed its
+ * last flush or the closing of its file. Every handler is detached all the same. */
 TB_API tb_log_result tb_log_clear_handlers(tb_log *log);
 
 /** @brief How many handlers the logger itself has, not counting its ancestors'.
@@ -736,9 +740,13 @@ TB_API tb_log_handler *tb_log_handler_create(tb_log_handler_write *write,
  *
  * The handler is flushed and freed when no logger holds it either. To free
  * one at a known moment, remove it from its loggers, then release it.
- * @param handler NULL does nothing.
+ * @param handler NULL does nothing, and is OK.
+ * @return OK, whether the handler was freed or a logger still holds it; IO when it was freed
+ * and its last flush, or the closing of its file, failed: what it had not yet written may be
+ * lost. It is freed all the same, and the failure is said on standard error as a failed write
+ * is (tb_log_handler_failures()). Never REENTRANT: it may be called inside a handler.
  */
-TB_API void tb_log_handler_release(tb_log_handler *handler);
+TB_API tb_log_result tb_log_handler_release(tb_log_handler *handler);
 
 /** @brief Set a handler's threshold: #TB_LOG_NOTSET passes everything its logger
  * passes. OK, INVALID for a level as tb_log_set_level() names it, or REENTRANT.

@@ -143,7 +143,7 @@ TB_TEST(script_log, a_ruby_record_has_its_file_and_line)
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(handler, "{file}:{line} {message}"), ==,
                          TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     ruby_run(&started, "log = Badger::Log.get(\"app\")\n"
                        "\n"
                        "log.info(\"third\")\n");
@@ -181,7 +181,7 @@ TB_TEST(script_log, loggers_are_configured_from_ruby)
     tb_log_handler *const handler = tb_log_handler_create(hear, NULL, &at_root);
     TB_TEST_REQUIRE_UINT(tb_log_clear_handlers(root), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     ruby_run(&started, "root = Badger::Log.get(\"\")\n"
                        "Check.that(root.name == \"root\", \"the root's name\")\n"
                        "Check.that(root.level == :debug, \"the root starts at debug\")\n"
@@ -301,6 +301,6 @@ TB_TEST(script_log, a_failing_handler_never_raises_into_ruby)
     broken.fail = false;
     ruby_run(&started, "Badger::Log.get(\"app\").info(\"six\")\n");
     TB_TEST_EXPECT_STRING(broken.text, ==, "six\n");
-    tb_log_handler_release(failing);
+    (void)tb_log_handler_release(failing);
     ruby_stop(&started);
 }

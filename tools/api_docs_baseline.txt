@@ -5,5 +5,4 @@ app.h 91
 doc.h 1
 game_loop.h 6
 gui.h 1
-log.h 2
 script.h 1

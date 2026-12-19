@@ -112,7 +112,7 @@ TB_TEST(crash_probe, a_crash_holding_the_engines_lock_is_reported)
 
     TB_TEST_REQUIRE_UINT(tb_log_clear_handlers(tb_log_get("")), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     begin();
     (void)tb_log_info(log, "crash now");
     (void)tb_fmt_print("after-crash\n");

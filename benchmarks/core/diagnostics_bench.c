@@ -126,7 +126,7 @@ static void log_with_formatter(log_state *state, const char *name, tb_log_format
     (void)tb_log_set_level(state->log, TB_LOG_INFO);
     (void)tb_log_set_propagate(state->log, false);
     (void)tb_log_add_handler(state->log, handler);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
 }
 
 static void run_log_filtered(void *context)
@@ -192,7 +192,7 @@ void tb_bench_log(tb_bench *bench)
     (void)tb_log_set_level(state.log, TB_LOG_INFO);
     (void)tb_log_set_propagate(state.log, false);
     (void)tb_log_add_handler(state.log, handler);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     state.records = tb_bench_size(bench, LOG_RECORDS);
     for (size_t index = 0; index < 3; index++)
     {

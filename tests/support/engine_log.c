@@ -11,6 +11,6 @@ tb_log *tb_engine_test_log(const char *name, tb_log_handler_write *write, void *
     TB_TEST_REQUIRE_UINT(tb_log_set_level(log, TB_LOG_TRACE), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_set_propagate(log, false), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     return log;
 }

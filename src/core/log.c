@@ -875,17 +875,18 @@ static bool tb_log_handler_drop(tb_log_handler *handler)
     return flushed;
 }
 
-void tb_log_handler_release(tb_log_handler *handler)
+tb_log_result tb_log_handler_release(tb_log_handler *handler)
 {
     if (handler == NULL)
     {
-        return;
+        return TB_LOG_OK;
     }
     /* Allowed inside a handler: a logger still holds any handler that is
      * running, so this cannot free it. */
     const bool taken = tb_log_read_begin();
-    (void)tb_log_handler_drop(handler);
+    const bool flushed = tb_log_handler_drop(handler);
     tb_log_read_end(taken);
+    return flushed ? TB_LOG_OK : TB_LOG_IO;
 }
 
 tb_log_result tb_log_handler_set_level(tb_log_handler *handler, tb_log_level level)
@@ -1394,6 +1395,7 @@ done:
 
 tb_log_result tb_log_remove_handler(tb_log *log, tb_log_handler *handler)
 {
+    bool flushed = true;
     TB_ASSERT(log != NULL && handler != NULL);
     if (!tb_log_enter())
     {
@@ -1409,11 +1411,11 @@ tb_log_result tb_log_remove_handler(tb_log *log, tb_log_handler *handler)
                 (log->handler_count - index - 1) * sizeof(log->handlers[0]));
         log->handler_count--;
         log->handlers[log->handler_count] = NULL;
-        (void)tb_log_handler_drop(handler);
+        flushed = tb_log_handler_drop(handler);
         break;
     }
     tb_log_leave();
-    return TB_LOG_OK;
+    return flushed ? TB_LOG_OK : TB_LOG_IO;
 }
 
 /* Called under the lock. With `flush_kept`, a handler that outlives its
@@ -1437,14 +1439,15 @@ static bool tb_log_clear_handlers_locked(tb_log *log, bool flush_kept)
 
 tb_log_result tb_log_clear_handlers(tb_log *log)
 {
+    bool flushed = true;
     TB_ASSERT(log != NULL);
     if (!tb_log_enter())
     {
         return TB_LOG_REENTRANT;
     }
-    (void)tb_log_clear_handlers_locked(log, false);
+    flushed = tb_log_clear_handlers_locked(log, false);
     tb_log_leave();
-    return TB_LOG_OK;
+    return flushed ? TB_LOG_OK : TB_LOG_IO;
 }
 
 size_t tb_log_handler_count(tb_log *log)

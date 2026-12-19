@@ -105,7 +105,7 @@ static tb_log_handler *see_on(tb_log *log, seen *state)
 {
     tb_log_handler *const handler = tb_log_handler_create(see_the_record, NULL, state);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     return handler;
 }
 
@@ -996,7 +996,7 @@ TB_TEST(core_log_fields, a_handler_that_changes_fields_or_formatters_is_refused)
     /* Nothing changed. */
     TB_TEST_EXPECT_UINT(tb_log_field_count(state.log), ==, 1);
     TB_TEST_EXPECT_UINT(tb_log_handler_formatter(state.handler), ==, TB_LOG_FORMATTER_TEXT);
-    tb_log_handler_release(state.handler);
+    (void)tb_log_handler_release(state.handler);
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
 }
 
@@ -1109,7 +1109,7 @@ TB_TEST(core_log_fields, records_have_whole_fields_while_threads_log_and_another
     writer writers[WRITERS] = {0};
     tb_log_handler *const handler = tb_log_handler_create(check_the_fields, NULL, &state);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_REQUIRE_UINT(
         tb_log_set_fields(tb_log_get("load"), TB_LOG_FIELDS(tb_log_field_text("phase", "first"))),
         ==, TB_LOG_OK);

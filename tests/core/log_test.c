@@ -52,7 +52,7 @@ static void capture_on(tb_log *log, capture *state, const char *format)
     tb_log_handler *const handler = tb_log_handler_create(capture_write, capture_flush, state);
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(handler, format), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
 }
 
 /* The root's standard error handler is replaced, so a case prints nothing. */
@@ -305,8 +305,8 @@ TB_TEST(core_log, each_handler_has_its_own_level_and_format)
     TB_TEST_EXPECT_UINT(tb_log_remove_handler(root, loud), ==, TB_LOG_OK);
     TB_TEST_EXPECT_UINT(tb_log_error(log, "lost"), ==, TB_LOG_OK);
     TB_TEST_EXPECT_UINT(problems.records, ==, 1);
-    tb_log_handler_release(loud);
-    tb_log_handler_release(NULL);
+    (void)tb_log_handler_release(loud);
+    (void)tb_log_handler_release(NULL);
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
 }
 
@@ -325,7 +325,7 @@ TB_TEST(core_log, a_new_handler_has_the_default_format)
     TB_TEST_EXPECT_STRING(format, ==, "[{l");
     TB_TEST_EXPECT_INT(tb_log_handler_level(handler), ==, TB_LOG_NOTSET);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_EXPECT_UINT(tb_log_info(tb_log_get("app.net"), "connected to %s", "example.org"), ==,
                         TB_LOG_OK);
     TB_TEST_EXPECT_UINT(tb_log_info(root, "plain"), ==, TB_LOG_OK);
@@ -357,7 +357,7 @@ TB_TEST(core_log, formats_are_checked)
         TB_TEST_EXPECT(!tb_log_format_is_valid(invalid[index]));
         TB_TEST_EXPECT_UINT(tb_log_handler_set_format(handler, invalid[index]), ==, TB_LOG_INVALID);
     }
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
 }
 
 /* Every field, written byte for byte from a record of a known time. */
@@ -452,7 +452,7 @@ TB_TEST(core_log, records_are_stamped_with_the_current_time)
     int64_t seconds = {0};
     tb_log_handler *const handler = tb_log_handler_create(check_the_time, NULL, &seconds);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_REQUIRE_UINT(tb_log_info(root, "now"), ==, TB_LOG_OK);
     /* After this was written, and before 2100. */
     TB_TEST_EXPECT_INT(seconds, >, 1764547200);
@@ -487,7 +487,7 @@ TB_TEST(core_log, a_styler_wraps_the_level)
     TB_TEST_REQUIRE_UINT(tb_log_info(root, "fine"), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_styler(handler, NULL, NULL), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_error(root, "plain"), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_EXPECT_STRING(state.bytes, ==,
                           "<ERROR> bad <ERROR>\nINFO fine INFO\nERROR plain ERROR\n");
     TB_TEST_EXPECT_UINT(calls, ==, 2);
@@ -514,7 +514,7 @@ TB_TEST(core_log, a_logger_holds_a_bounded_number_of_handlers)
     TB_TEST_EXPECT_UINT(tb_log_handler_count(log), ==, 0);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(handlers); index++)
     {
-        tb_log_handler_release(handlers[index]);
+        (void)tb_log_handler_release(handlers[index]);
     }
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
 }
@@ -530,7 +530,7 @@ TB_TEST(core_log, handlers_are_freed_with_their_last_reference)
     tb_log_handler *const handler = tb_log_handler_create(capture_write, capture_flush, &state);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(first, handler), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(second, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_REQUIRE_UINT(tb_log_remove_handler(first, handler), ==, TB_LOG_OK);
     TB_TEST_EXPECT_UINT(state.flushes, ==, 0);
     TB_TEST_REQUIRE_UINT(tb_log_info(second, "still here"), ==, TB_LOG_OK);
@@ -546,7 +546,7 @@ TB_TEST(core_log, handlers_are_freed_with_their_last_reference)
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
     TB_TEST_EXPECT_UINT(state.flushes, ==, 1);
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_level(kept, TB_LOG_INFO), ==, TB_LOG_OK);
-    tb_log_handler_release(kept);
+    (void)tb_log_handler_release(kept);
     TB_TEST_EXPECT_UINT(state.flushes, ==, 2);
 }
 
@@ -573,8 +573,51 @@ TB_TEST(core_log, a_failing_handler_is_reported_and_the_rest_still_run)
     broken.fail_flush = true;
     TB_TEST_EXPECT_UINT(tb_log_handler_flush(handler), ==, TB_LOG_IO);
     TB_TEST_EXPECT_UINT(tb_log_handler_failures(handler), ==, 3);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_IO);
+}
+
+/* A handler whose last reference goes is flushed and freed there, and that
+ * flush may fail. Detaching it, detaching every handler and releasing it
+ * each said OK all the same, and only standard error was told. */
+TB_TEST(core_log, a_last_flush_that_fails_is_returned_by_what_freed_the_handler)
+{
+    tb_log *const log = tb_log_get("test.detach");
+    capture broken = {.fail_flush = true};
+    tb_log_handler *handler = NULL;
+
+    (void)quiet_root();
+    TB_TEST_REQUIRE_UINT(tb_log_set_propagate(log, false), ==, TB_LOG_OK);
+    /* Detached by its logger, which held the last reference. */
+    handler = tb_log_handler_create(capture_write, capture_flush, &broken);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_handler_release(handler), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(broken.flushes, ==, 0);
+    TB_TEST_EXPECT_UINT(tb_log_remove_handler(log, handler), ==, TB_LOG_IO);
+    TB_TEST_EXPECT_UINT(broken.flushes, ==, 1);
+    TB_TEST_EXPECT_UINT(tb_log_handler_count(log), ==, 0);
+    /* Detached with every other. */
+    handler = tb_log_handler_create(capture_write, capture_flush, &broken);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_handler_release(handler), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_clear_handlers(log), ==, TB_LOG_IO);
+    TB_TEST_EXPECT_UINT(broken.flushes, ==, 2);
+    TB_TEST_EXPECT_UINT(tb_log_handler_count(log), ==, 0);
+    /* Released by its maker, who held the last reference. */
+    handler = tb_log_handler_create(capture_write, capture_flush, &broken);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_remove_handler(log, handler), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(broken.flushes, ==, 2);
+    TB_TEST_EXPECT_UINT(tb_log_handler_release(handler), ==, TB_LOG_IO);
+    TB_TEST_EXPECT_UINT(broken.flushes, ==, 3);
+    /* One that flushes is OK each way, and so is none. */
+    broken.fail_flush = false;
+    handler = tb_log_handler_create(capture_write, capture_flush, &broken);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_handler_release(handler), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_clear_handlers(log), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_handler_release(NULL), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
 }
 
 /* --- messages ---------------------------------------------------------------------- */
@@ -664,7 +707,7 @@ TB_TEST(core_log, a_file_handler_writes_to_a_file_it_owns)
     text = read_text(path);
     TB_TEST_EXPECT_STRING(text, ==, "old\n[WARNING] [files] Unicode: \xc3\xa9 42\n");
     tb_free(text);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_REQUIRE_UINT(tb_log_clear_handlers(log), ==, TB_LOG_OK);
 
     TB_TEST_REQUIRE_UINT(
@@ -672,7 +715,7 @@ TB_TEST(core_log, a_file_handler_writes_to_a_file_it_owns)
         TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(handler, "{level}|{message}"), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
-    tb_log_handler_release(handler);
+    (void)tb_log_handler_release(handler);
     TB_TEST_EXPECT_UINT(tb_log_info(log, "fresh"), ==, TB_LOG_OK);
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
     text = read_text(path);
@@ -755,7 +798,7 @@ TB_TEST(core_log, a_handler_that_logs_is_refused_not_deadlocked)
     /* Nothing changed, and the module works after. */
     TB_TEST_EXPECT_UINT(tb_log_handler_count(state.log), ==, 1);
     TB_TEST_EXPECT_INT(tb_log_handler_level(state.handler), ==, TB_LOG_NOTSET);
-    tb_log_handler_release(state.handler);
+    (void)tb_log_handler_release(state.handler);
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
 }
 
@@ -851,7 +894,7 @@ TB_TEST(core_log, records_stay_whole_while_threads_log_and_reconfigure)
         tb_thread_join(&threads[index]);
         TB_TEST_EXPECT_UINT(writers[index].failures, ==, 0);
     }
-    tb_log_handler_release(changing);
+    (void)tb_log_handler_release(changing);
     TB_TEST_EXPECT_UINT(state.records, ==, WRITERS * RECORDS_EACH);
     /* Whole lines, each thread's in its own order. */
     {

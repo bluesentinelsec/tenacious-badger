@@ -95,7 +95,7 @@ tb_log_handler *file = NULL;
 if (tb_log_handler_open_file("game.log", NULL, &file) == TB_LOG_OK)
 {
     (void)tb_log_add_handler(tb_log_get(""), file);
-    tb_log_handler_release(file); // the root holds it now
+    (void)tb_log_handler_release(file); // the root holds it now
 }
 ```
 
@@ -359,7 +359,7 @@ if (tb_log_handler_open_file("assetd.log", &options, &file) == TB_LOG_OK)
 {
     (void)tb_log_handler_set_formatter(file, TB_LOG_FORMATTER_JSON);
     (void)tb_log_add_handler(tb_log_get(""), file);
-    tb_log_handler_release(file);
+    (void)tb_log_handler_release(file);
 }
 ```
 
