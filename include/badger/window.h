@@ -457,7 +457,8 @@ typedef struct tb_window_native
  * is running, else X11.
  *
  * @param options How; NULL for the defaults.
- * @param[out] system Receives the window system, or NULL on failure; required.
+ * @param[out] system Receives the window system, the caller's to close with
+ * tb_window_system_close(), or NULL on failure; required.
  * @param[out] error Receives why it failed; NULL when nobody asks.
  * @return #TB_WINDOW_OK; #TB_WINDOW_UNAVAILABLE when there is no windowing to
  * connect to, as on a server or in CI without a display; or
@@ -474,11 +475,13 @@ TB_API tb_window_result tb_window_system_open(const tb_window_system_options *op
 TB_API void tb_window_system_close(tb_window_system *system);
 
 /** @brief The windowing a window system connected to.
- * @param system Required non-null. */
+ * @param system Required non-null.
+ * @return The backend in use. */
 TB_API tb_window_backend tb_window_system_backend(const tb_window_system *system);
 
 /** @brief The number of displays; at least one.
- * @param system Required non-null. */
+ * @param system Required non-null.
+ * @return How many displays the window system knows. */
 TB_API size_t tb_window_system_display_count(const tb_window_system *system);
 
 /**
@@ -564,7 +567,8 @@ TB_API void tb_window_system_set_refresh(tb_window_system *system,
  * @brief Create a window and show it.
  * @param system Required non-null.
  * @param options How; NULL for the defaults.
- * @param[out] window Receives the window, or NULL on failure; required.
+ * @param[out] window Receives the window, the caller's to destroy with tb_window_destroy() before
+ * its window system is closed, or NULL on failure; required.
  * @param[out] error Receives why it failed; NULL when nobody asks.
  * @return #TB_WINDOW_OK or #TB_WINDOW_SYSTEM_ERROR.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
@@ -887,20 +891,20 @@ TB_API tb_clipboard_result tb_clipboard_write(tb_window_system *system, tb_clipb
 TB_API uint64_t tb_clipboard_change_count(tb_window_system *system, tb_clipboard_id id);
 
 /** @brief Name a clipboard result: "empty", "timed out". @param result Any value.
- * @return A string with static storage duration; "unknown result" for no result.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_clipboard_result_name(tb_clipboard_result result);
 
 /** @brief Name a backend: "wayland". @param backend Any value.
- * @return A string with static storage duration; "unknown backend" for no backend. */
+ * @return A string with static storage duration; "unknown backend" for no backend. Never NULL. */
 TB_API const char *tb_window_backend_name(tb_window_backend backend);
 
 /** @brief Name a result: "unavailable". @param result Any value.
- * @return A string with static storage duration; "unknown result" for no result. */
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL. */
 TB_API const char *tb_window_result_name(tb_window_result result);
 
 /** @brief Name a key: "escape", "f1", "left_shift". @param key Any value.
- * @return A string with static storage duration; "unknown" for no key. */
+ * @return A string with static storage duration; "unknown" for no key. Never NULL. */
 TB_API const char *tb_key_name(tb_key key);
 
 /**
@@ -916,7 +920,7 @@ TB_API bool tb_window_system_key_label(tb_window_system *system, tb_key key, cha
                                        size_t capacity);
 
 /** @brief Name a mouse button: "left", "x1". @param button Any value.
- * @return A string with static storage duration; "none" for no button. */
+ * @return A string with static storage duration; "none" for no button. Never NULL. */
 TB_API const char *tb_mouse_button_name(tb_mouse_button button);
 
 #endif
