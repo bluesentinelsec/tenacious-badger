@@ -84,7 +84,7 @@ typedef bool tb_set_equal_function(const void *left, const void *right);
  * address. Give both functions or neither.
  * @param equal Equality function for the members, or NULL to compare members
  * by address.
- * @return The set; never NULL.
+ * @return The set, for tb_set_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_set *tb_set_create(const tb_allocator *allocator, size_t capacity_hint,
@@ -108,23 +108,31 @@ TB_API tb_set *tb_set_copy(const tb_set *set, const tb_allocator *allocator);
  */
 TB_API void tb_set_destroy(tb_set *set);
 
-/** @brief Hash function for members that are NUL-terminated strings. */
+/** @brief Hash function for members that are NUL-terminated strings.
+ * @param member Required; a NUL-terminated string.
+ * @return The hash of the string's bytes: the same for strings tb_set_string_equal() calls equal.
+ */
 TB_API uint64_t tb_set_string_hash(const void *member);
 
-/** @brief Equality function for members that are NUL-terminated strings. */
+/** @brief Equality function for members that are NUL-terminated strings.
+ * @param left Required; a NUL-terminated string.
+ * @param right Required; a NUL-terminated string.
+ * @return true when the two strings have the same bytes. */
 TB_API bool tb_set_string_equal(const void *left, const void *right);
 
 /* -------------------------------------------------------------------------
  * Members.
  * ------------------------------------------------------------------------- */
 
-/** @brief Number of members in the set. @param set Required non-null. */
+/** @brief Number of members in the set. @param set Required non-null.
+ * @return The count; 0 for an empty set. */
 TB_API size_t tb_set_length(const tb_set *set);
 
 /**
  * @brief Whether something is a member of the set.
  * @param set Required non-null.
  * @param member What to look for; any pointer, NULL included.
+ * @return true when the member, or one equal to it, is in the set.
  */
 TB_API bool tb_set_contains(const tb_set *set, const void *member);
 
@@ -137,8 +145,10 @@ TB_API bool tb_set_contains(const tb_set *set, const void *member);
  *
  * @param set Required non-null.
  * @param member What to look for.
- * @param[out] stored Receives the member as the set holds it when it is found,
- * and is left untouched when it is not; NULL when only the answer is wanted.
+ * @param[out] stored Receives the member as the set holds it when it is found, and is left
+ * untouched when it is not; NULL when only the answer is wanted. It is the pointer tb_set_put()
+ * was given, not one into the set's storage: borrowed from whoever owns what it points to, and
+ * valid as long as that is, whatever the set does next.
  * @return true when the member is in the set.
  */
 TB_API bool tb_set_find(const tb_set *set, const void *member, const void **stored);
@@ -158,8 +168,10 @@ TB_API bool tb_set_put(tb_set *set, const void *member);
  * @brief Remove a member.
  * @param set Required non-null.
  * @param member The member.
- * @param[out] stored Receives the member as the set held it when it was in the
- * set, so that what it points to can be released; NULL to discard.
+ * @param[out] stored Receives the member as the set held it when it was in the set, so that what
+ * it points to can be released; NULL to discard. Left untouched when the member was not in the
+ * set. It is the pointer tb_set_put() was given: what it points to was never the set's, and is the
+ * caller's to release or keep.
  * @return true when the member was in the set and is now removed.
  */
 TB_API bool tb_set_remove(tb_set *set, const void *member, const void **stored);
@@ -210,8 +222,9 @@ TB_API void tb_set_visit(tb_set *set, tb_set_visitor *visitor, void *context);
  * @param[in,out] cursor Where the walk has got to; required non-null. Set a
  * variable to 0 before the first call and pass it to every call. Its value
  * means nothing else.
- * @param[out] member Receives the next member; required non-null. Left
- * untouched when there are no more.
+ * @param[out] member Receives the next member; required non-null. Left untouched when there are no
+ * more. It is the pointer tb_set_put() was given, not one into the set's storage: borrowed from
+ * whoever owns what it points to, and valid as long as that is.
  * @return true when `member` was filled in; false when every member has been
  * returned.
  */
@@ -220,8 +233,9 @@ TB_API bool tb_set_next(const tb_set *set, size_t *cursor, const void **member);
 /**
  * @brief Copy the members of a set into an array, in no particular order.
  * @param set Required non-null.
- * @param[out] members Receives up to `capacity` members; may be NULL only
- * when `capacity` is 0.
+ * @param[out] members The caller's array, which receives up to `capacity` members; may be NULL
+ * only when `capacity` is 0. Each is the pointer tb_set_put() was given, borrowed as tb_set_find()
+ * gives it.
  * @param capacity Number of members the array can hold.
  * @return The number of members in the set, which is more than `capacity`
  * when the array was too small to hold them all.
@@ -239,6 +253,7 @@ TB_API size_t tb_set_to_array(const tb_set *set, const void **members, size_t ca
  * @brief Whether two sets have the same members.
  * @param left Required non-null.
  * @param right Required non-null.
+ * @return true when the sets have as many members and each member of `left` is in `right`.
  */
 TB_API bool tb_set_equal(const tb_set *left, const tb_set *right);
 
@@ -246,6 +261,7 @@ TB_API bool tb_set_equal(const tb_set *left, const tb_set *right);
  * @brief Whether every member of `left` is also a member of `right`.
  * @param left Required non-null.
  * @param right Required non-null.
+ * @return true when it is so, as it is for an empty `left` and for a set and itself.
  */
 TB_API bool tb_set_is_subset(const tb_set *left, const tb_set *right);
 
@@ -253,6 +269,7 @@ TB_API bool tb_set_is_subset(const tb_set *left, const tb_set *right);
  * @brief Whether `left` is a subset of `right` and `right` has a member more.
  * @param left Required non-null.
  * @param right Required non-null.
+ * @return true when it is so; false for sets with the same members.
  */
 TB_API bool tb_set_is_proper_subset(const tb_set *left, const tb_set *right);
 
@@ -274,7 +291,7 @@ TB_API bool tb_set_is_proper_subset(const tb_set *left, const tb_set *right);
  * @param left Required non-null.
  * @param right Required non-null.
  * @param allocator Where the result gets its memory, or NULL for the heap.
- * @return The new set; never NULL.
+ * @return The new set, for tb_set_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_set *tb_set_union(const tb_set *left, const tb_set *right, const tb_allocator *allocator);
@@ -284,7 +301,7 @@ TB_API tb_set *tb_set_union(const tb_set *left, const tb_set *right, const tb_al
  * @param left Required non-null.
  * @param right Required non-null.
  * @param allocator Where the result gets its memory, or NULL for the heap.
- * @return The new set; never NULL.
+ * @return The new set, for tb_set_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_set *tb_set_intersection(const tb_set *left, const tb_set *right,
@@ -295,7 +312,7 @@ TB_API tb_set *tb_set_intersection(const tb_set *left, const tb_set *right,
  * @param left Required non-null.
  * @param right Required non-null.
  * @param allocator Where the result gets its memory, or NULL for the heap.
- * @return The new set; never NULL.
+ * @return The new set, for tb_set_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_set *tb_set_difference(const tb_set *left, const tb_set *right,
@@ -306,7 +323,7 @@ TB_API tb_set *tb_set_difference(const tb_set *left, const tb_set *right,
  * @param left Required non-null.
  * @param right Required non-null.
  * @param allocator Where the result gets its memory, or NULL for the heap.
- * @return The new set; never NULL.
+ * @return The new set, for tb_set_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_set *tb_set_symmetric_difference(const tb_set *left, const tb_set *right,
@@ -349,6 +366,8 @@ TB_API void tb_set_shrink_to_fit(tb_set *set);
 /**
  * @brief Number of members the set can hold before it must grow.
  * @param set Required non-null.
+ * @return The capacity, in members; 0 for a set that has no storage, as one created with no hint
+ * is.
  */
 TB_API size_t tb_set_capacity(const tb_set *set);
 

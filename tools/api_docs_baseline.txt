@@ -34,7 +34,6 @@ rng.h 7
 ruby_format.h 4
 scene.h 39
 script.h 1
-set.h 20
 settings.h 28
 skinning.h 16
 sound.h 16
