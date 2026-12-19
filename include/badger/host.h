@@ -442,6 +442,13 @@ typedef struct tb_host_program
  * - `run`: run the tool project in the current directory (badger/tool.h),
  *   everything after `--args` its program's arguments, and exit with its
  *   code.
+ * - `test`: run the tests of the tool project in the current directory.
+ * - `doc`: show the documentation of the project there.
+ * - `format`, and `fmt`, the same command: format the project's Ruby.
+ * - `build`, and `package` and `dist`, the same command: ship the tool
+ *   project there as one native program.
+ * - `selftest`: check that this program is whole, its runtime and its
+ *   content.
  * - `help` and `version`, and the program's own `commands`.
  *
  * Its own options, before any command, are `-C DIR`, `--quiet`,
