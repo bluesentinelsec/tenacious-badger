@@ -229,8 +229,10 @@ typedef struct tb_data_format_info
  * call: a registry that is only read is used from several threads, each
  * with documents of its own, and the allocator is then called from each of
  * them and must be thread-safe. What its context points to outlives the
- * registry and everything made with it. Each block is asked for at an
- * alignment of 16 bytes, with 16 bytes before it for its size.
+ * registry and everything made with it. A block of the data model's own is
+ * asked for at an alignment of 16 bytes, with 16 bytes before it for its size;
+ * what another module allocates for it (a stream, a JSON writer) is asked for
+ * as that module asks.
  *
  * **Not from it, and most of what a document holds:** every arena. A
  * document's nodes and their text, a type's default values and the names

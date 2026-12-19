@@ -85,8 +85,10 @@ typedef struct tb_mixer_play_desc
  * tb_mixer_render(), which allocates nothing: it must be thread-safe only if
  * those calls are made from more than one thread, as a facade with a job
  * scheduler makes them (badger/audio.h). What its context points to outlives
- * the mixer, its clips and its streams. Each block is asked for at an
- * alignment of 16 bytes, with 16 bytes before it for its size.
+ * the mixer, its clips and its streams. A block of the mixer's own is asked
+ * for at an alignment of 16 bytes, with 16 bytes before it for its size; what
+ * a sound allocates while a clip is prepared is asked for as badger/sound.h
+ * asks.
  * @return Owned mixer, or NULL for an invalid format or limit.
  */
 TB_API tb_mixer *tb_mixer_create(const tb_audio_format *format, size_t voice_limit,

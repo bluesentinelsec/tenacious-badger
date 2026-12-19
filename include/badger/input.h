@@ -552,8 +552,10 @@ typedef struct tb_input_options
      * thread that makes the call: an input is externally synchronized, so
      * its allocator need not be thread-safe. Feeding events and updating
      * allocate nothing once a player's contexts are added. What its context
-     * points to outlives the input. Each block is asked for at an alignment
-     * of 16 bytes, with 16 bytes before it for its size.
+     * points to outlives the input. A block of the input's own is asked for
+     * at an alignment of 16 bytes, with 16 bytes before it for its size;
+     * what another module allocates for the input (a stream, a JSON writer)
+     * is asked for as that module asks.
      *
      * Not from it: a recording (tb_input_recording_create()), which is an
      * application's own, made with no input, and of the heap, as it grows

@@ -263,8 +263,10 @@ typedef struct tb_gui_options
      * or destroys something of the GUI, in tb_gui_update() and
      * tb_gui_draw(), and when the GUI is destroyed: always on the thread
      * that makes those calls, so it need not be thread-safe. What its
-     * context points to outlives the GUI. Each block is asked for at an
-     * alignment of 16 bytes, with 16 bytes before it for its size.
+     * context points to outlives the GUI. A block of the GUI's own is asked
+     * for at an alignment of 16 bytes, with 16 bytes before it for its size;
+     * what another module allocates for the GUI (a font it opens, a stream
+     * it reads or writes) is asked for as that module asks.
      *
      * Not from it: the arenas, whose chunks are the heap's (the arena of a
      * frame's text, kept from frame to frame, and the arena a layout, a

@@ -335,8 +335,10 @@ engine's heap, and costs what it did before either could take one.
   and, when its options give a scheduler (`jobs`), on the workers that
   decode music at the same time: **with a scheduler, a facade's allocator
   must be thread-safe.**
-- **Each block is asked for at an alignment of 16 bytes**, 16 bytes larger
-  than what it holds, for the block's size.
+- **A block of their own is asked for at an alignment of 16 bytes**, 16
+  bytes larger than what it holds, for the block's size. What another
+  module allocates for them (a sound, a stream, a WAV reader) is asked for
+  as that module asks.
 
 Not from it: the audio system and the device, whose memory is the heap's
 and the operating system's; what `open_file` allocates for the stream it

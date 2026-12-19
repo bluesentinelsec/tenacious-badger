@@ -790,8 +790,10 @@ names, mappings and rules, each player's contexts, bindings and rebindings,
 and what a file of actions or of bindings allocates while it is read or
 written. It is called on the thread that owns the input, so it need not be
 thread-safe; feeding events and ticking allocate nothing once a player's
-contexts are added. Each block is asked for at an alignment of 16 bytes, 16
-bytes larger than what it holds, for the block's size.
+contexts are added. A block of the input's own is asked for at an alignment
+of 16 bytes, 16 bytes larger than what it holds, for the block's size; what
+another module allocates for it (a stream, a JSON writer) is asked for as
+that module asks.
 
 Not from it: a recording (`tb_input_recording_create()`), which is an
 application's own, made with no input, and of the heap; and the arena a file

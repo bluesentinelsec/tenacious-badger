@@ -2693,9 +2693,11 @@ tb_gui *const gui = tb_gui_create(&(tb_gui_options){.allocator = &in_menus});
 - **It is called on the thread that uses the GUI**, in any call that makes,
   changes or destroys something, and in `tb_gui_update`. An allocator of a
   GUI need not be thread-safe.
-- **Each block is asked for at an alignment of 16 bytes**, 16 bytes larger
-  than what it holds: the GUI keeps a block's size before it, because an
-  allocator is told the size of every block it releases. A GUI on the heap
+- **A block of the GUI's own is asked for at an alignment of 16 bytes**, 16
+  bytes larger than what it holds: the GUI keeps a block's size before it,
+  because an allocator is told the size of every block it releases. What
+  another module allocates for the GUI (a font it opens, a stream it reads
+  or writes) is asked for as that module asks. A GUI on the heap
   keeps no such size.
 
 What is not from it, and why:

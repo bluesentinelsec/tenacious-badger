@@ -1539,9 +1539,10 @@ when a case ends.
 
 It is called on the thread that makes the call. A registry that is only
 read may be used from several threads, each with documents of its own; its
-allocator is then called from each of them and must be thread-safe. Each
-block is asked for at an alignment of 16 bytes, 16 bytes larger than what it
-holds, for the block's size.
+allocator is then called from each of them and must be thread-safe. A block
+of the data model's own is asked for at an alignment of 16 bytes, 16 bytes
+larger than what it holds, for the block's size; what another module
+allocates for it (a stream, a JSON writer) is asked for as that module asks.
 
 ## Tests
 

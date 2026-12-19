@@ -211,8 +211,10 @@ typedef struct tb_audio_options
      * streamed music, at the same time as that thread: with a scheduler
      * the allocator must be thread-safe. It is never called by the device's
      * thread, which allocates nothing. What its context points to outlives
-     * the facade. Each block is asked for at an alignment of 16 bytes, with
-     * 16 bytes before it for its size.
+     * the facade. A block of the facade's own is asked for at an alignment
+     * of 16 bytes, with 16 bytes before it for its size; what another
+     * module allocates for the facade (a sound, a stream, a WAV reader) is
+     * asked for as that module asks.
      *
      * Not from it: the audio system and the device, whose memory is the
      * heap's and the operating system's (badger/audio_device.h); what
