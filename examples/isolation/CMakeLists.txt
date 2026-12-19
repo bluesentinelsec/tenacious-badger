@@ -25,11 +25,11 @@ badger_example(isolation_data SOURCES data.c
 # open, so a simulation with no window still holds windowing (#675).
 badger_example(isolation_simulation SOURCES simulation.c
     WITHOUT ruby rhi renderer gui)
-# A console program on the application runner. The runner's one entry runs
-# every front, a window's among them, so the program holds them all (#676):
-# only Ruby is kept out of it.
+# A console program on the application runner. Its profile names what runs
+# its front, a program with none, so the program holds no window, no
+# renderer, no GUI, no sound and no game loop: only what it calls.
 badger_example(isolation_console_app SOURCES console_app.c
-    WITHOUT ruby)
+    WITHOUT ruby windowing rhi renderer gui audio input shader fonts scene loop)
 
 # 77 is "this cannot run here": no window system, as on a machine without a
 # display.
