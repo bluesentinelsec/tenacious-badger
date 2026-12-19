@@ -64,7 +64,7 @@ runtime.h 1
 save.h 5
 scene.h 39
 screen.h 4
-script.h 22
+script.h 1
 semver.h 2
 set.h 20
 settings.h 28

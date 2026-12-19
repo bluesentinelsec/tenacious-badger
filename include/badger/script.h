@@ -167,6 +167,7 @@ typedef struct tb_script_feature
 
 /**
  * @brief The features the engine knows, compiled in or not.
+ * @return How many there are: the bound of tb_script_feature_at()'s index.
  * @par Threading Thread-safe.
  */
 TB_API size_t tb_script_feature_count(void);
@@ -174,7 +175,7 @@ TB_API size_t tb_script_feature_count(void);
 /**
  * @brief A feature the engine knows, in a fixed order.
  * @param index Below tb_script_feature_count().
- * @return The feature; static.
+ * @return The feature; static. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const tb_script_feature *tb_script_feature_at(size_t index);
@@ -240,7 +241,7 @@ typedef struct tb_script_console
 /**
  * @brief The process's standard input, output and error, through
  * badger/process.h.
- * @return Static.
+ * @return The console; static. Never NULL.
  * @par Threading Thread-safe; one thread reads standard input at a time.
  */
 TB_API const tb_script_console *tb_script_standard_console(void);
@@ -325,7 +326,8 @@ typedef struct tb_script_instance tb_script_instance;
 /**
  * @brief Make a script state, with Ruby's core, the engine's gems and `Badger`.
  * @param config Required; copied. `config->vfs` is required.
- * @param[out] script Required; the new state on OK, NULL otherwise.
+ * @param[out] script Required; the new state on OK, the caller's to release with
+ * tb_script_destroy(); NULL otherwise.
  * @return OK; INVALID for a missing VFS, too many roots, a root that is not
  * a name of the VFS, or features that tb_script_features_check() refuses as
  * INVALID; UNAVAILABLE for a feature granted that this build does not carry;
@@ -454,7 +456,8 @@ typedef struct tb_script_instance_config
  * @brief Make an instance of a script class, with its properties set, and run
  * its `initialize`.
  * @param script Required. @param config Required; copied.
- * @param[out] instance Required; the instance on OK, NULL otherwise.
+ * @param[out] instance Required; the instance on OK, the caller's to release with
+ * tb_script_instance_destroy(), or released with its state; NULL otherwise.
  * @return OK; INVALID for a missing class name; NOT_FOUND for a class that is
  * not defined, or is not a `Badger::Actor`; RAISED when a property's value is
  * not of its kind, or `initialize` raised; NO_MEMORY.
@@ -607,7 +610,8 @@ TB_API tb_script_result tb_script_instance_emit(tb_script_instance *instance, co
 
 /**
  * @brief The state an instance belongs to.
- * @param instance Required. @return The state; never NULL.
+ * @param instance Required.
+ * @return The state the instance was made in, borrowed; never NULL.
  * @par Threading Stage-owned.
  */
 TB_API tb_script *tb_script_instance_state(const tb_script_instance *instance);
@@ -627,7 +631,8 @@ TB_API bool tb_script_instance_floats(tb_script_instance *instance, const char *
 
 /**
  * @brief The actor's ID an instance was made with.
- * @param instance Required. @return The ID, "" for none; it lives as long as the instance.
+ * @param instance Required.
+ * @return The ID, "" for none; never NULL. It lives until the instance is destroyed.
  * @par Threading Stage-owned.
  */
 TB_API const char *tb_script_instance_id(const tb_script_instance *instance);
@@ -754,7 +759,8 @@ TB_API bool tb_script_debugger_available(void);
 /**
  * @brief Attach a debugger to a state. One state has one at a time.
  * @param script Required. @param config Required; copied.
- * @param[out] debugger Required; the debugger on OK, NULL otherwise.
+ * @param[out] debugger Required; the debugger on OK, the caller's to release with
+ * tb_script_debugger_detach(), or released with its state; NULL otherwise.
  * @return OK; INVALID with no `stopped` function or a debugger attached
  * already; UNAVAILABLE where tb_script_debugger_available() is false.
  * @par Threading Stage-owned, as the state is.
@@ -767,6 +773,7 @@ TB_API tb_script_result tb_script_debugger_attach(tb_script *script,
  * @brief Detach and release a debugger; scripts run on without it. NULL is
  * accepted. Not from inside `stopped`. Destroying the state detaches its
  * debugger.
+ * @param debugger The debugger, which the caller does not use again; NULL does nothing.
  * @par Threading Stage-owned.
  */
 TB_API void tb_script_debugger_detach(tb_script_debugger *debugger);
@@ -815,6 +822,9 @@ TB_API tb_script_result tb_script_debugger_watch(tb_script_debugger *debugger,
 
 /**
  * @brief Delete a breakpoint or a watch by its ID.
+ * @param debugger Required.
+ * @param id As tb_script_debugger_break_line(), tb_script_debugger_break_method() or
+ * tb_script_debugger_watch() gave it.
  * @return false for an ID of none.
  * @par Threading Stage-owned.
  */
@@ -823,6 +833,8 @@ TB_API bool tb_script_debugger_delete(tb_script_debugger *debugger, int id);
 /**
  * @brief Frames of the backtrace of the stop, the innermost first. Only
  * during `stopped`, as every call below.
+ * @param debugger Required.
+ * @return How many frames there are: the bound of tb_script_debugger_frame()'s index.
  * @par Threading Stage-owned.
  */
 TB_API size_t tb_script_debugger_frame_count(const tb_script_debugger *debugger);
@@ -839,6 +851,9 @@ TB_API void tb_script_debugger_frame(tb_script_debugger *debugger, size_t index,
 /**
  * @brief Choose the frame the variables and expressions are of; the stop
  * begins with its innermost frame of Ruby.
+ * @param debugger Required.
+ * @param index Of a frame, as tb_script_debugger_frame() counts them. Choosing one ends the
+ * strings tb_script_debugger_variable() gave.
  * @return false for an index of no frame, or a frame of C.
  * @par Threading Stage-owned.
  */
@@ -846,6 +861,9 @@ TB_API bool tb_script_debugger_select(tb_script_debugger *debugger, size_t index
 
 /**
  * @brief Variables of the selected frame.
+ * @param debugger Required.
+ * @param which Locals or instance variables.
+ * @return How many of them tb_script_debugger_variable() gives.
  * @par Threading Stage-owned.
  */
 TB_API size_t tb_script_debugger_variable_count(tb_script_debugger *debugger,
@@ -856,8 +874,10 @@ TB_API size_t tb_script_debugger_variable_count(tb_script_debugger *debugger,
  * inspect gives it.
  * @param debugger Required. @param which Locals or instance variables.
  * @param index Below tb_script_debugger_variable_count().
- * @param[out] name Required. @param[out] value Required. Both live until the
- * debugger resumes.
+ * @param[out] name Required: the variable's name, the debugger's, valid until the debugger resumes
+ * or tb_script_debugger_select() chooses a frame.
+ * @param[out] value Required: its value, the debugger's, valid until the debugger resumes or
+ * tb_script_debugger_select() chooses a frame.
  * @par Threading Stage-owned.
  */
 TB_API void tb_script_debugger_variable(tb_script_debugger *debugger, tb_script_variables which,
@@ -939,7 +959,7 @@ TB_API size_t tb_script_test_count(tb_script *script);
  * "Weather::GreetingTest#test_greets_a_name".
  * @param script Required.
  * @param index Below what tb_script_test_count() last returned.
- * @return Owned by the state; valid until the next tb_script_test_count(),
+ * @return The name; never NULL. Owned by the state; valid until the next tb_script_test_count(),
  * or the state is destroyed.
  * @par Threading Stage-owned.
  */
@@ -973,8 +993,8 @@ TB_API const char *tb_script_test_status_name(tb_script_test_status status);
 /**
  * @brief What went wrong in the last call that did not return OK.
  * @param script Required.
- * @return The error, valid until the next call that takes the state; an error
- * with result OK and empty strings when no call has failed.
+ * @return The error, never NULL, valid until the next call that takes the state; an error with
+ * result OK and empty strings when no call has failed.
  * @par Threading Stage-owned.
  */
 TB_API const tb_script_error *tb_script_last_error(const tb_script *script);
