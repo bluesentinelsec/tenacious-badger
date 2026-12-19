@@ -2,7 +2,6 @@
 # A header that is not here must have none. A count only ever goes down:
 # `python tools/check_api_docs.py --lower-baseline` writes this file.
 app.h 91
-arena.h 2
 atom.h 5
 audio.h 5
 bit.h 12
