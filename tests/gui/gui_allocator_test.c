@@ -82,7 +82,15 @@ static bool changed_value(tb_gui *gui, const tb_gui_property *property, const tb
     case TB_GUI_TYPE_VARIABLE:
         changed->variable = tb_gui_find_var(gui, "var_text");
         return true;
-    default:
+    case TB_GUI_TYPE_ENUM:
+        changed->integer = property->name_count > 0
+                               ? (int32_t)(((size_t)now->integer + 1) % property->name_count)
+                               : now->integer + 1;
+        return true;
+    case TB_GUI_TYPE_FLAGS:
+        changed->flags = now->flags ^ 1u;
+        return true;
+    case TB_GUI_TYPE_COUNT:
         break;
     }
     return false;
