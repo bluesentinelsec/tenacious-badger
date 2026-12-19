@@ -67,19 +67,19 @@ Whatever it scores, the library fails outright while any of these is true:
 
 | Standard | How it stands |
 | --- | --- |
-| Independent consumption | Met for a console program; not for one with a window (A) |
-| Primitive independence | Partial: possible everywhere looked, proven by a consumer for files alone (B) |
+| Independent consumption | Met: a console program and one with a window, static and shared, against the installed SDK; a Python program resolves every export (A) |
+| Primitive independence | Met for a window, a file, a thread, an image, a GPU buffer and the data model, each a program that links only what it names; a simulation with no window runs and still links the window system (B) |
 | Productivity independence | Partial: the runner and the GUI need neither the command line nor the studio; the pause and options screens are the host's (O) |
 | Composability | Partial: the layers mix in the tree's own tests; no test compares them (E) |
-| No hidden dependencies | Partial: no subsystem starts audio, jobs, file logging or Ruby behind a caller. A game loop with a window opens gamepads and makes an input; the runner reads and writes a settings file. One source file of the runner names the window, the renderer and the GUI, so a console program on it links them (B) |
+| No hidden dependencies | Partial: no subsystem starts audio, jobs, file logging or Ruby behind a caller, and a console program on primitives holds no window, GPU backend, GUI or Ruby, checked (`holds_only_what_it_calls`). A game loop links the window system (#675); a console program on the runner links every front, because a description with no profile means a window (#676); a device on the null backend links the platform's other backends (#677) |
 | Explicit ownership | Partial: about four in ten of the functions that return a pointer or a handle say in their own comment who releases it (Q) |
 | Controllable defaults | Partial: settings and callbacks; the runner's loop, input and frame are not replaced (C) |
 | Error transparency | Partial: 48 result types with names, by one convention. `gui.h` has 195 functions that return `bool` for more than one reason, and `tb_app_run()` gives an exit code with its reason on standard error alone |
 | Consistent conventions | Partial: descriptions are `_desc`, `_options`, `_config` and `_spec`; lifecycles are `create`/`destroy` and `open`/`close`; a failure's detail comes four ways |
 | Thread safety | Met for the statement: every public function has one, checked in the suite. Not judged for truth |
-| Runtime extensibility | Partial: registries for profiles, widget kinds, looks, data types and formats, behaviors, commands; a module is lent only the GUI's and the profiles' (M) |
+| Runtime extensibility | Met for profiles, widget kinds, looks, data types and formats, behaviors, commands and audio decoders: each is added at run time (M). There is no registry of image decoders or importers (#671) |
 | Hot reload | Partial (N) |
-| ABI honesty | Partial: a module of another ABI is refused; a consumer cannot ask the library its version (L) |
+| ABI honesty | Met before 1.0.0: a consumer and a module compare one ABI version and are refused with a reason; a running program asks the library its version; every exported function is listed (L) |
 | Documentation | Partial (P, Q) |
 | Testability | Met in the tree: the GUI, the loop, the runner and the demos' windows are tested with no window and no GPU. A consumer's own tests have less: the test framework and the golden-image comparison are not installed |
 
@@ -92,9 +92,9 @@ The C programs pass with the shared library and with the static one.
 
 | What | Proof | Stands |
 | --- | --- | --- |
-| A console program, static and shared, against an installed SDK | `consumers.static`, `tests/consumers/shared`, `tests/consumers/foundation`, and the `hello` [example](examples.md) built alone (`tools/build_examples.py`), in CI on every platform | Met |
-| A graphical program, static and shared, against an installed SDK | None: no outside program opens a window, and nothing says how a consumer gets the shader libraries the renderer loads | Not met |
-| A Python program reaching the public interfaces | `tests/ffi/ctypes_smoke.py`, in CI against the installed SDK, calls 13 of 2,453 functions. 70 functions are `static inline` and out of its reach (59 of `math.h`, 11 of `gui.h`) | Partial |
+| A console program, static and shared, against an installed SDK | `consumers.static`, `tests/consumers/shared`, `tests/consumers/foundation`, and the `hello`, `minimal_console` and `file_transform` [examples](examples.md) built alone (`tools/build_examples.py`), in CI on every platform | Met |
+| A graphical program, static and shared, against an installed SDK | `examples/window`: its own window, renderer, GUI and loop, with the SDK's shader libraries beside it (`badger_target_shaders()`); `examples.window.*`, built alone by `tools/build_examples.py`, and `shared.fetch_content_window*` by FetchContent. It opens a window where CI has a display, and runs its logic where it has none | Met |
+| A Python program reaching the public interfaces | `ffi.python_calls_the_library_and_finds_every_function`, in CI against the installed SDK: every function the headers export resolves by name, and eight modules are called for real. 70 functions are `static inline` and out of its reach (59 of `math.h`, 11 of `gui.h`) | Met |
 
 ### B. Primitive isolation
 
@@ -106,14 +106,14 @@ it names does.
 
 | A developer can | Proof | Stands |
 | --- | --- | --- |
-| Open a window without a Ruby VM | Possible (`tb_window_system_open()`, `tb_window_create()`) | Partial: no program proves it |
+| Open a window without a Ruby VM | `examples.isolation_window.*`, and its static program holds no Ruby | Met |
 | Read a file without the application runner | `tests/consumers/foundation`, against the installed SDK | Met |
-| Start a thread without a renderer | Possible (`thread.h`) | Partial: no program proves it |
-| Decode an image without a GPU device | Possible (`tb_bitmap_decode()`) | Partial: no program proves it |
-| Make a GPU buffer without a scene | Possible (`tb_rhi_device_create()`, `tb_rhi_buffer_create()` on the null backend) | Partial: no program proves it |
-| Use the data model without a project | Possible (`tb_data_registry_create()`) | Partial: no program proves it |
-| Run a simulation with no window | Possible on an injected clock; the loop requires the engine's whole family of settings | Partial |
-| Link a console program that holds no windowing, GPU backend or Ruby | Nothing looks at what a static consumer holds. By the sources, a console program on the runner links the window and the renderer | Not met |
+| Start a thread without a renderer | `examples.isolation_thread.*`, holding no window, RHI, renderer, GUI or Ruby | Met |
+| Decode an image without a GPU device | `examples.isolation_image.*`, holding the same none | Met |
+| Make a GPU buffer without a scene | `examples.isolation_buffer.*`, on the null backend; it links the platform's other backends (#677) | Met |
+| Use the data model without a project | `examples.isolation_data.*`, holding the same none | Met |
+| Run a simulation with no window | `examples.isolation_simulation.runs_with_no_window`; the loop links the window system all the same (#675) | Partial |
+| Link a console program that holds no windowing, GPU backend or Ruby | `examples.<name>.holds_only_what_it_calls` (`tools/check_static_contents.py`) for `hello`, `minimal_console`, `file_transform` and the isolation programs, on primitives. A console program on the runner holds every front (#676) | Partial |
 
 ### C. The escape hatches
 
@@ -132,10 +132,10 @@ rest.
 
 | What | Proof | Stands |
 | --- | --- | --- |
-| A module of another ABI is refused with a reason | `tests/module`: the descriptor's version and the runtime's identity | Met |
-| A consumer asks the library its version while it runs | | Not met: the version is two strings of a header |
-| A removed or renamed public symbol is seen in review | | Not met: no list of what is exported is kept |
-| Every public API has a maturity, said in one place | [AGENTS.md](../AGENTS.md), principle 16: all are experimental until 1.0.0. No header says so | Partial |
+| A module of another ABI is refused with a reason | `tests/module`: one ABI version, `TB_ABI_VERSION`, and the runtime's identity; `module_registry.a_module_of_the_abi_before_is_refused` | Met |
+| A consumer asks the library its version while it runs | `badger/runtime.h`: `core_runtime.*`, `examples.hello.says_the_version`, and from Python | Met |
+| A removed or renamed public symbol is seen in review | `docs/api-symbols.txt`, compared with the headers by `ffi.api_symbols_self_test` and the Python check | Met |
+| Every public API has a maturity, said in one place | [AGENTS.md](../AGENTS.md), principle 16, and `badger/runtime.h`: all are experimental until 1.0.0 | Met |
 | A client built against one SDK runs on a newer compatible library | Not asked before 1.0.0 | Waits for 1.0.0 |
 
 ### M. Registry extensibility
@@ -146,11 +146,12 @@ no change to the core, linked statically and loaded dynamically.
 | Entry added | Proof | Stands |
 | --- | --- | --- |
 | An application profile | `module_registry.*`, `consumers.static_module`, `module_shared.*` | Met |
-| A GUI widget kind, a look | `tb_gui_register_class()` and `tb_gui_register_look()`, with no module's test and no way to take one back (#617) | Partial |
-| A component type | `tb_data_define_type()`, `tb_scene_add_behavior()`; a module is not lent the registry | Partial |
-| A serializer | `tb_data_define_format()`, `tb_data_add_migration()`; a module is not lent the registry; there is no registry of importers or decoders | Partial |
-| A command | `tb_command_register()`; a module is not lent the registry | Partial |
-| A module built against an installed SDK | | Not met (#616) |
+| A GUI widget kind, a look | `module_kit.*`, `module_kit_shared.*`, `gui_registry.*`: added, used, and taken back, refused while a widget of the kind exists or the GUI is drawn by the look | Met |
+| A component type | `module_kit.*`: the type found, a scene that carries it loaded, its behavior run on the stack; `module_removal.*` | Met |
+| A serializer | A format of the data model and its migration: `module_kit.*`, `module_removal.a_format_is_removed_with_its_migrations`. An image format cannot be added: nothing registers its decoder (#671) | Partial |
+| An audio decoder | `tb_audio_add_decoder()`: `audio.a_decoder_of_the_callers_own_is_registered_and_used`; not yet lent to a module through its host | Met |
+| A command | `module_kit.*`, run through `tb_command_main()` with its streams given; `examples.module.runs_the_modules_command` | Met |
+| A module built against an installed SDK | `examples/module`, static and dynamic, built alone by `tools/build_examples.py` on every platform | Met |
 
 ### N. Hot reload
 
@@ -159,10 +160,10 @@ no change to the core, linked statically and loaded dynamically.
 | A shader | | Not met: nothing in the renderer watches or reloads one |
 | A GUI layout file | `gui_watch.a_watched_file_is_loaded_again_when_it_changes`, by polling | Met |
 | A GUI theme | `gui_theme_file.watched_files_load_again_as_they_change`, by polling | Met |
-| A native module | `module_shared.*`: unloaded and loaded by hand; no state carried over, and a GUI's kinds and looks cannot be taken back (#617) | Partial |
+| A native module | `module_kit.*`, `module_kit_shared.*`: reloaded twice by `tb_module_registry_reload()` while its GUI runs, its kinds and looks taken back, nothing left allocated; no state is carried over (#672) | Partial |
 | An asset | | Not met: there is no asset system |
 | A script | | Not met |
-| A file changed on disk is noticed without polling | | Not met: no directory watching on any platform |
+| A file changed on disk is noticed without polling | `platform_watch.*`, `core_watcher.*`, `settings_watch.*` | Met for directories and settings files; the GUI's watches still poll (#712) |
 
 ### Q. Documentation consistency
 
@@ -172,7 +173,7 @@ no change to the core, linked statically and loaded dynamically.
 | Every public function has a comment with its purpose | All 2,453 do; no check keeps it so | Partial |
 | Every parameter and result is documented | 542 functions with parameters name none, and 628 that return a value do not say what; more than half are `gui.h`'s | Not met |
 | Every public function states ownership, lifetime, errors and preconditions where it has them | About four in ten of those that return a pointer or a handle say who releases it | Not met |
-| A function of one layer names its counterpart | | Partial: `app.h` and `gui.h` do |
+| A function of one layer names its counterpart | | Partial: `app.h`, `gui.h`, `canvas.h`, `sprite.h`, `input.h`, `camera2d.h`, `collision2d.h`, `fade.h`, `audio.h`, `mixer.h`, `save.h` and `data.h` do |
 
 ## Productivity
 
@@ -185,15 +186,15 @@ code is preferred to a clever one-liner.
 | Task | Target | Today | Stands |
 | --- | --- | --- | --- |
 | Open a window | 1 to 3 | 1: `tb_app_run()` | Met |
-| Load and display an image | 3 to 5 | 8: a stream, a bitmap, its facts, an image, two releases, a draw | Partial |
-| Play an audio file | 1 to 3 | 8, all primitives: the runner has no sound (#614) | Not met |
-| A mapped action from a key and a pad | 1 to 3 | 7 in code, about 5 from a file | Partial |
+| Load and display an image | 3 to 5 | 3: `tb_image_load()`, `tb_canvas_draw_image()`, `tb_image_destroy()` (`image_load.an_image_from_a_file_is_load_draw_destroy`) | Met |
+| Play an audio file | 1 to 3 | 3: `tb_audio_open()`, `tb_audio_play()`, `tb_audio_close()` (`audio.plays_a_file_in_one_call_and_decodes_it_once`); the runner does not open it yet (#614) | Met |
+| A mapped action from a key and a pad | 1 to 3 | 2: `tb_input_map_action()`, `tb_input_pressed()`; 3 with the call that gives the input (`input_quick.an_action_is_mapped_in_one_call_and_read_in_another`) | Met |
 | A ticking application | One description | One, for a window; a program with a terminal or with no front has no tick | Partial |
 | A GUI button | One declaration | One | Met |
-| Save and load application state | 1 to 3 | Preferences through settings: 2. A structure: node by node | Partial |
+| Save and load application state | 1 to 3 | Preferences through settings: 2. A structure: 3: `tb_data_struct_defaults()`, `tb_data_struct_load_file()`, `tb_data_struct_save_file()` (`data_struct.a_structure_is_saved_to_a_file_and_loaded_in_one_call_each`) | Met |
 | Switch the rendering backend | One setting | One at start; while running, only the options menu switches | Partial |
 | Start background work | One call | `tb_jobs_run()`; the runner hands out no scheduler | Met |
-| Run a headless service | One description | One; nothing stops it cleanly on a signal | Partial |
+| Run a headless service | One description | One; a request to stop is a primitive (`shutdown.h`) that the runner does not yet follow | Partial |
 
 ### D. The minimal useful application
 
@@ -202,7 +203,7 @@ lines and concepts counted.
 
 | Profile | Proof | Stands |
 | --- | --- | --- |
-| Console: arguments, a file processed, errors, an exit code | | Not met: no example |
+| Console: arguments, a file processed, errors, an exit code | `examples/minimal_console`, `examples.minimal_console.*`: 80 lines of code, 6 concepts, 2 releases by hand | Met |
 | Desktop: a window, a GUI, input, a preference kept, a clean exit | | Not met: no example |
 | Game: a display, a scene, mapped input, a simulation, a sprite, sound | | Not met: no example; about 250 lines of infrastructure today |
 
@@ -225,10 +226,10 @@ Each profile has a reference application, an example under `examples/`.
 | --- | --- |
 | Argument parsing, configuration, logging, filesystem, streams of any size in bounded memory | Met in the library (`cli.h`, `command.h`, `log.h`, `fs.h`, `stream.h`) |
 | Tested without spawning a process | Met in the library (`tb_command_main()` with its streams given) |
-| Environment variables, the standard streams as streams | Partial |
-| Errors with one structure across modules | Partial |
-| Cancellation, progress on a terminal | Not met |
-| The reference application, and a file of several gigabytes in bounded memory | Not met: no example |
+| Environment variables, the standard streams as streams | Met (`environment.h`, `tb_stream_open_standard()`; `platform_environment.*`, `examples.file_transform.pipes_carry_bytes_as_they_are`) |
+| Errors with one structure across modules | Partial: each module has its results and their names; a copy says which stream failed |
+| Cancellation, progress on a terminal | Met (`cancel.h`, `progress.h`; `core_cancel.*`, `core_progress.*`, `examples.file_transform.an_interrupt_leaves_no_partial_output`). A read that blocks is not interrupted (#689) |
+| The reference application, and a file of several gigabytes in bounded memory | Met: `examples/file_transform`; `examples.file_transform.gigabytes_are_transformed_in_bounded_memory` puts 4 GiB and a byte through with under 256 KiB allocated |
 
 ### G. Desktop application: a text editor or a file browser
 
@@ -237,7 +238,7 @@ Each profile has a reference application, an example under `examples/`.
 | Menus, tool bars, resizable layouts, dialogs, shortcuts, mouse, scrolling, text editing, themes, kept preferences, high DPI | Met in the library; proven by demos, which are the studio's |
 | Docked panels, an asset browser, a 3D viewport in an editor | Met, by the level designer demo |
 | Keyboard navigation and accessibility | Partial: roles and names for every widget; no bridge to the systems' assistive technology (#647) |
-| The system's clipboard | Not met: the GUI's clipboard is the process's own |
+| The system's clipboard | Met in the library: `tb_clipboard_*` on Windows, macOS, X11 and Wayland, and `tb_gui_use_system_clipboard()`; `platform_clipboard.*`, `gui_system_clipboard.*`. Wayland's is unproven against a seat (#679); the runner and the demos are not handed it yet (#680) |
 | Several windows | Not met: a renderer draws to one window (#632) |
 | Input methods, right-to-left and shaped text | Not met |
 | The reference application as an example | Not met: the text editor and the file browser are demos |
@@ -250,7 +251,7 @@ Each profile has a reference application, an example under `examples/`.
 | Keys, windows of a screen, a line of input | Partial: primitives, with no focus and no layout |
 | Scrolling content, tables, widgets | Waits: the toolkit's shape is an open question (#610) |
 | Updates on a timer | Not met: the runner waits for a key forever |
-| The processor, memory and processes of the system | Not met |
+| The processor, memory and processes of the system | Met: `badger/system.h` (`platform_system.*`); what a monitor still lacks is #717 |
 | The reference application | Not met |
 
 ### I. 2D game: a small platformer
@@ -258,14 +259,14 @@ Each profile has a reference application, an example under `examples/`.
 | Capability | Stands |
 | --- | --- |
 | Input mapping; a pad that goes and comes back | Met |
-| Sprites | Partial: six calls from a file to an image |
-| Sprite animation | Partial: frames and clips; nothing plays or draws one |
-| Cameras | Partial: a view; no camera that follows |
-| Audio | Partial: buses and clips; no music stream, WAV alone |
-| Scene transitions | Partial: of GUI screens; a frame's fade is the host's |
-| Collision queries | Partial: 3D boxes, spheres and rays; nothing in 2D |
-| Deterministic replay | Partial: recorded and replayed in memory; no file |
-| Saved games | Not met |
+| Sprites | Met: `tb_image_load()`, `tb_image_load_sheet()` (`image_load.*`) |
+| Sprite animation | Met: `tb_sprite_player`, `tb_canvas_draw_sprite_frame()` (`sprite_player.*`, `canvas_frame.*`) |
+| Cameras | Met: `tb_camera2d`, which follows, clamps, snaps and shakes (`camera2d*`); a turned camera's view does not turn (#699) |
+| Audio | Partial: buses, clips, and a music stream with crossfades and counted underruns (`audio.music_*`, `audio_mixer_stream.*`); WAV alone (#703) |
+| Scene transitions | Partial: a frame's fade and transition are the library's (`fade*`); a consumer without the host has no scene stack that uses them |
+| Collision queries | Met in 2D: overlap, contact, rays and sweeps of boxes, circles, capsules and polygons, a grid of tiles, a broad phase, and move and slide (`collision2d*`); slopes are left out (#700) |
+| Deterministic replay | Met: a recording in a file, checked against the input it was made for (`input_recording.*`, `kit_2d.a_platformer_plays_and_replays_from_a_saved_recording_to_the_same_place`); the game loop does not check it itself (#701) |
+| Saved games | Partial: slots with backups, documents that migrate, autosaves and continue are the library's (`save_store.*`, `save_games.*`); the reference application does not use them yet |
 | The reference application | Not met |
 
 ### J. 3D game: a third-person prototype
@@ -283,10 +284,11 @@ Each profile has a reference application, an example under `examples/`.
 | Capability | Stands |
 | --- | --- |
 | Worker threads, headless running | Met |
-| Task scheduling | Partial: dependencies and two priorities; no cancel, delay or bound |
-| Structured logging | Partial: fixed fields; no keys and values, no JSON |
-| Filesystem watching, configuration reloaded, cancellation, a clean stop on a signal | Not met |
-| The reference application, and a soak under load | Not met |
+| Task scheduling | Met: dependencies, two priorities, and jobs that are cancelled, delayed, repeated, bounded and report how they ended (`jobs_cancel.*`, `jobs_timers.*`, `jobs_bound.*`, `jobs_wait.*`, `jobs_outcome.*`) |
+| Structured logging | Met: fields of keys and values, lines as text, JSON or `key=value`, and a file that rotates (`core_log_fields.*`, `core_log_file.*`) |
+| Cancellation, a clean stop on a signal | Met as primitives (`cancel.h`, `shutdown.h`; `platform_shutdown.*`) |
+| Filesystem watching, configuration reloaded | Met as primitives and one productivity call each: `badger/watch.h`, `badger/watcher.h`, `tb_settings_watch_file()` (`platform_watch.*`, `core_watcher.*`, `settings_watch.*`) |
+| The reference application, and a soak under load | Partial: the job system is soaked (`jobs_soak.a_service_under_load_ends_clean_and_does_not_grow`); no reference application |
 
 ### O. The polished game
 
@@ -299,8 +301,8 @@ rules and no infrastructure.
 | A pad that goes: the game pauses and waits | Partial: no prompt is drawn |
 | An options menu | Partial: its logic is the library's, its screen the host's |
 | Pause and resume | Partial: the loop pauses; the menu is the host's |
-| Audio settings applied | Partial: one call, which only the host makes |
-| A main menu, saved games, a frame's transitions | Not met |
+| Audio settings applied | Partial: a field of `tb_audio_options`, applied each `tb_audio_update()` (`audio.follows_the_settings_volumes_each_update_until_told_not_to`); the runner does not open the facade (#614) |
+| A main menu, saved games, a frame's transitions | Not met: saved games exist (`badger/save.h`) and a frame's fade is the library's (`badger/fade.h`); there is no main menu, and nothing joins them for a game |
 
 ## Composability
 
@@ -337,12 +339,12 @@ target.
 
 | What | Stands |
 | --- | --- |
-| A change compared with its base in CI | Met: "Benchmarks against the base", which reports and never fails |
-| Median, 95th percentile, operations a second, peak memory, allocations | Partial: the fastest time of each case; percentiles and allocations for the GUI alone |
-| A primitive against the native call it wraps | Partial: against the C library; no platform primitive |
-| The productivity layer against its primitive | Partial: `tb_jobs_for()` against a loop |
-| A GUI of 1,000 widgets; 100,000 small tasks | Met |
-| 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Not met |
+| A change compared with its base in CI | Met: "Benchmarks against the base", which reports and never fails; and against a baseline kept for a machine (`compare_benchmarks.py --baseline`) |
+| Median, 95th percentile, operations a second, peak memory, allocations | Met for every case; bytes, the heap's peak and what it kept with `--memory` (`benchmarks.the_statistics_give_the_known_answers`). GPU utilization is not measured (#688) |
+| A primitive against the native call it wraps | Met for the mutex, clock, thread, file, virtual memory and the heap (`tb_bench native memory`). Overheads found: the heap 52% to 58% (#682), the clock 18% and virtual memory 11% (#683). GPU resources, command submission and events are not measured (#688) |
+| The productivity layer against its primitive | Measured, not met (`tb_bench layers`): none of four pairs is within 5%. A canvas sprite costs four times its quad (#684); the input tick, the loop's step and a layout file are exceptions for the author to rule on (#687) |
+| A GUI of 1,000 widgets; 100,000 small tasks | Met; a batch from one thread slows with every worker (#686) |
+| 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Measured (`tb_bench --scale`, `benchmarks.every_case_at_scale_runs`), with findings (#685): assets are files through the VFS, and the data model's document is 50 MB, since `tb_data_load()` stops at 64 MiB |
 | 100,000 instances drawn | Not met: no instancing |
 | 100,000 and 1,000,000 entities | Waits: the ECS is an open question |
 
@@ -350,7 +352,7 @@ target.
 
 | Milestone | Proves | Stands |
 | --- | --- | --- |
-| 1. The library architecture | A, B, L, M, Q | Under way |
+| 1. The library architecture | A, B, L, M, Q | A, L and M met but for a registry of decoders; B but for the loop and the runner; Q waits for the documentation sweep |
 | 2. The productivity architecture | The targets, D, F, G, H, K | Not started |
 | 3. Game development expertise | I, O | Not started |
 | 4. The escape hatches | C, E, the three ways | Not started |

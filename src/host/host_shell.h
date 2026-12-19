@@ -62,6 +62,10 @@ typedef struct tb_host_shell_options
     tb_settings *settings;          /* Required: what the options edit. */
     const tb_engine_settings *engine;
     tb_renderer *renderer; /* Optional: draws, and is switched by the options. */
+    /* Optional: the window system whose clipboard the shell's text copies
+     * to and pastes from; it outlives the shell. NULL, as a host with no
+     * window has, for the GUI's own clipboard. */
+    tb_window_system *window_system;
     tb_rhi_adapter_preference adapter;
     tb_vfs *shader_files;    /* Where the shader libraries are, for a switch. */
     const char *player_path; /* Saved by Apply; NULL saves nothing. */

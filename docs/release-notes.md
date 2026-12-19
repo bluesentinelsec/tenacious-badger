@@ -842,3 +842,148 @@ file they are kept in, and a look that changes when it is applied. See
 [the graph editor](demo.md#the-graph-editor),
 [the file browser](demo.md#the-file-browser) and
 [the settings window](demo.md#the-settings-window).
+
+A command-line program stops cleanly. `badger/shutdown.h` tells a program
+that Ctrl+C, a request to terminate, a hang-up, a closed console or a
+session's end asked it to stop, and by which, in place of ending it where
+it stands. `badger/cancel.h` adds cancellation tokens: cancelled with a
+reason, asked with one atomic load, waited on, and linked to a parent;
+`tb_cancel_create_for_shutdown()` makes one that a request to stop cancels.
+`tb_stream_copy_with()` copies with a token and a progress function, and
+says which stream failed. `badger/environment.h` reads, sets, removes and
+lists environment variables as UTF-8. `tb_stream_open_standard()` opens
+standard input, output and error as streams that pass bytes as they are.
+`tb_path_from_string()` views a C string as a path. `badger/progress.h`
+draws a progress line on a terminal, plain lines for a log, or nothing.
+
+**Breaking:** `tb_stream_result` gains `TB_STREAM_CANCELLED` before
+`TB_STREAM_OS_ERROR`, whose value moves: a `switch` over every result names
+one more, and a number kept from an older build no longer means the same.
+
+Programs that consume the library as an outside project does now have a
+place, `examples/`, each built in the tree and alone against an installed
+SDK, with the static library and with the shared one. `minimal_console` is
+the smallest meaningful console program, and `file_transform` a file
+transformation utility that puts gigabytes through in bounded memory. See
+[examples](examples.md).
+
+A running program can ask the library which version and ABI it loaded, and
+whether it was built for it: `tb_runtime_check()` and the
+`tb_runtime_version_*` queries in the new `badger/runtime.h`, with
+`TB_VERSION_MAJOR`, `TB_VERSION_MINOR` and `TB_VERSION_PATCH` in
+`badger/version.h`. The SDK now installs the engine's shader libraries in
+`bin/Shaders`, and `badger_target_shaders(<target>)` copies them beside a
+program that draws, from an installed SDK or from FetchContent with
+`TB_BUILD_SHADERS` on; a renderer with neither a library nor a compiler
+names the file it looked for. `docs/api-symbols.txt` lists every exported
+function, so that a change to the interface is a line of a diff. See
+[consuming](consuming.md).
+
+**Breaking:** `TB_MODULE_ABI` is removed. There is one ABI version,
+`TB_ABI_VERSION`, in `badger/runtime.h`, which `badger/module.h` includes.
+
+Native modules extend every registry, and give back what they add.
+`tb_module_host` lends the data model (`data`), the scenes that run
+(`scenes`) and the program's commands (`commands`) beside the GUI and the
+profiles. New removals: `tb_gui_unregister_class()`,
+`tb_gui_unregister_look()`, `tb_data_remove_format()` and
+`tb_scene_stack_remove_behavior()`, each refused while its entry is in use;
+`tb_gui_class_widget_count()` says how many widgets of a kind exist.
+`tb_module_registry_reload()` unloads a module and takes it again. The
+`module` example is a module from outside the tree, built against the
+installed SDK. See [modules](modules.md).
+
+**Breaking:** `TB_ABI_VERSION` is 2, so build modules again. A module's
+`unload` is now `bool unload(tb_module_host *host, char *error, size_t
+capacity)`: return true once everything is removed, or false with a reason,
+having removed nothing, where the host still uses what the module added.
+`tb_module_registry_unload()` takes a third argument, a `tb_module_error *`
+or NULL, and may return `TB_MODULE_BUSY`. `tb_module_registry_destroy()`
+returns how many modules refused to unload. `tb_scene_result` has a new
+value, `TB_SCENE_IN_USE`.
+
+The system's clipboard. `tb_clipboard_write()`, `tb_clipboard_read()`,
+`tb_clipboard_query()` and `tb_clipboard_change_count()` reach the clipboard
+through a window system on Windows, macOS, X11 and Wayland; a format is a
+name, with `TB_CLIPBOARD_TEXT`, `TB_CLIPBOARD_PNG` and any format of a
+program's own. `tb_gui_use_system_clipboard(gui, system)` has a GUI's text
+widgets copy to and paste from it, falling back to the GUI's own clipboard
+when the system's cannot be used; `tb_gui_set_clipboard_functions()` gives a
+GUI any clipboard as two functions. See [windows](windows.md).
+
+**Breaking:** `tb_gui_clipboard()` and `tb_ui_clipboard()` take a non-const
+pointer and return what Paste would insert, which is the given clipboard's
+text once one is given: pass a non-const `tb_gui *` or `tb_ui *`.
+
+The 2D kit. `tb_image_load()` loads an image from the file system or a VFS
+in one call and says what failed and for which file; `tb_image_load_sheet()`
+and `tb_image_load_grid()` load a sprite sheet with its image; a
+`tb_sprite_player` plays an animation by the seconds it is given, and
+`tb_canvas_draw_sprite_frame()` draws its frame by its trimming and pivot.
+`badger/camera2d.h` adds a 2D camera with following, clamping, pixel
+snapping and a seeded shake. `badger/collision2d.h` adds overlap, contact,
+ray and sweep queries for boxes, circles, capsules and convex polygons, a
+grid of tiles, a broad phase, and `tb_move_and_slide2d()`. `badger/fade.h`
+adds a frame's fade and a transition. `tb_input_map_action()`,
+`tb_input_map_axis()` and `tb_input_pressed()` map and read an action in two
+calls, and `tb_input_recording_save()`, `_load()` and `_check()` keep a
+recording in a file. An image widget takes a `path`. See
+[the 2D kit](game-2d.md).
+
+Sound, saved games and structures. `badger/audio.h` is new:
+`tb_audio_open()` opens the audio system, the default device and a mixer
+wired to it, and runs silent where there is no device; `tb_audio_play()`
+plays a sound file by its path, decoded once into a bounded cache;
+`tb_audio_play_music()` streams a track from its file, looping and
+crossfading; volumes follow the settings, and a pause holds a game's
+sounds. The mixer gains streams (`tb_mixer_stream_create()` and its kin),
+`tb_mixer_pause()`, `tb_mixer_set_pan()`, `tb_mixer_set_pitch()` and
+`tb_mixer_set_bus_paused()`. `badger/save.h` is new: a save store of named
+slots written in one step with a backup and a checksum, and `tb_save_games`
+over it, where a save is a document that migrates on load, with autosaves,
+"continue" and writes on a worker. `badger/data.h` gains `tb_data_member`,
+one table of a C structure's members, with `tb_data_struct_save_file()`,
+`tb_data_struct_load_file()`, `tb_data_struct_defaults()`,
+`tb_data_struct_equal()` and `tb_data_add_members()`. **Breaking:** the
+inspector's `tb_inspector_field`, `tb_inspector_type` and
+`tb_inspector_value` are removed; write `tb_data_member`, `tb_data_kind`
+(`TB_INSPECTOR_TEXT` is `TB_DATA_KIND_STRING`, and `.type` is `.kind`) and
+`tb_data_value` (a color is its `vector`), and `TB_DATA_MEMBER(type,
+member)` for a row's offset and size. See [audio](audio.md),
+[saves](saves.md) and [the data model](data-model.md#c-structures).
+
+What a service needs. `badger/watch.h` watches a directory, or a tree, and
+reports what changed as events read by the caller's thread;
+`badger/watcher.h` reports one settled change for a burst.
+`tb_settings_reload_file()` loads a settings file whole or not at all and
+names what changed, and `tb_settings_watch_file()` follows the file. Jobs
+can be cancelled (`tb_jobs_cancel()`, or a shared flag in `cancel_request`),
+delayed and repeated (`delay_nanoseconds`, `interval_nanoseconds`), waited
+for with a limit (`tb_jobs_wait_for()`, `tb_jobs_wait_all_for()`), bounded
+(`pending_limit`, `tb_jobs_try_submit()`), and report how they ended
+(`tb_job_outcome`, `tb_job_report()`). Log records carry fields, handlers
+format as text, JSON lines or `key=value`, and a file handler rotates at a
+size. `badger/system.h` reads memory, processor times, processes, the
+operating system and uptime. **Breaking:** `tb_jobs_wait_for_all()` is
+`tb_jobs_wait_all()`; `tb_log_write()`, `tb_log_format()` and
+`tb_log_vformat()` take the call's fields (`NULL, 0` for none);
+`tb_log_handler_open_file()` takes options in place of `append` (`NULL` to
+add, `&(tb_log_file_options){.truncate = true}` to empty);
+`tb_system_list_processors()` returns a result and gives the count through
+a pointer.
+
+Benchmarks. `tb_bench` now prints, for every case, the median and the 95th
+and 99th percentiles beside the fastest run, operations a second,
+allocations an operation, the processors busy and the process's peak
+memory. Its default output is an aligned table; `--json` prints one record
+a line, which replaces the four tab-separated fields: a script that parsed
+those reads `--json` instead. `--memory` counts the bytes of every
+allocation. New modules measure the platform's mutex, clock, thread, file
+and virtual memory beside the system's own (`native`), the heap beside
+`malloc` across sizes (`memory`), and mapped actions, the game loop, the
+canvas and a layout file beside their primitives (`layers`). `--scale` runs
+workloads at the library benchmarks' sizes. `tools/compare_benchmarks.py`
+compares medians and 95th percentiles, reports a case only when it moved
+beyond its learned noise, and writes and compares baselines
+(`--write-baseline`, `--baseline`), which belong to a machine and are not
+kept in the repository. No public API of the library changed.

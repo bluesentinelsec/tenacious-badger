@@ -339,7 +339,7 @@ TB_TEST(core_log, formats_are_checked)
 {
     static const char *const valid[] = {"",
                                         "plain",
-                                        "{time}{level}{name}{message}{file}{line}{thread}",
+                                        "{time}{level}{name}{message}{file}{line}{thread}{fields}",
                                         "{{literal}}",
                                         "}}{{",
                                         "caf\xc3\xa9 {message}"};
@@ -387,7 +387,8 @@ TB_TEST(core_log, every_field_is_written_as_documented)
     TB_TEST_EXPECT_UINT(tb_log_format_record("{name}", &record, NULL, 0), ==, 7);
 }
 
-/* Dates far from now: the epoch, a leap day, and before 1970. */
+/* Dates far from now: the epoch, a leap day, before 1970, and years that are
+ * not four digits wide. */
 TB_TEST(core_log, times_are_utc_calendar_dates)
 {
     static const struct
@@ -398,7 +399,11 @@ TB_TEST(core_log, times_are_utc_calendar_dates)
     } times[] = {{0, 0, "1970-01-01T00:00:00.000Z"},
                  {951825600, 999999999, "2000-02-29T12:00:00.999Z"},
                  {-1, 0, "1969-12-31T23:59:59.000Z"},
-                 {4102444799, 0, "2099-12-31T23:59:59.000Z"}};
+                 {4102444799, 0, "2099-12-31T23:59:59.000Z"},
+                 {-62135596800, 0, "0001-01-01T00:00:00.000Z"},
+                 {253402300799, 0, "9999-12-31T23:59:59.000Z"},
+                 {253402300800, 0, "10000-01-01T00:00:00.000Z"},
+                 {-62198755200, 0, "-001-01-01T00:00:00.000Z"}};
     for (size_t index = 0; index < TB_TEST_COUNT_OF(times); index++)
     {
         tb_log_record record = {0};
@@ -424,7 +429,7 @@ TB_TEST(core_log, records_carry_their_source_thread_and_time)
                         (unsigned long long)tb_thread_current_id());
     TB_TEST_EXPECT_STRING(state.bytes, ==, expected);
     state = (capture){0};
-    TB_TEST_REQUIRE_UINT(tb_log_write(root, TB_LOG_INFO, NULL, 0, "x", 1), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_write(root, TB_LOG_INFO, NULL, 0, "x", 1, NULL, 0), ==, TB_LOG_OK);
     (void)tb_fmt_buffer(expected, sizeof(expected), ":0 %llu\n",
                         (unsigned long long)tb_thread_current_id());
     TB_TEST_EXPECT_STRING(state.bytes, ==, expected);
@@ -609,12 +614,14 @@ TB_TEST(core_log, messages_are_formatted_only_when_they_pass)
 
     TB_TEST_EXPECT_UINT(tb_log_info(root, "%c", 0), ==, TB_LOG_INVALID);
     TB_TEST_EXPECT_UINT(tb_log_info(root, "%s", "\xff"), ==, TB_LOG_INVALID);
-    TB_TEST_EXPECT_UINT(tb_log_write(root, TB_LOG_INFO, NULL, 0, "x\0y", 3), ==, TB_LOG_INVALID);
-    TB_TEST_EXPECT_UINT(tb_log_write(root, TB_LOG_INFO, NULL, 0, NULL, 0), ==, TB_LOG_OK);
-    TB_TEST_EXPECT_UINT(tb_log_write(root, TB_LOG_INFO, "here.c", 3, "caf\xc3\xa9", 5), ==,
+    TB_TEST_EXPECT_UINT(tb_log_write(root, TB_LOG_INFO, NULL, 0, "x\0y", 3, NULL, 0), ==,
+                        TB_LOG_INVALID);
+    TB_TEST_EXPECT_UINT(tb_log_write(root, TB_LOG_INFO, NULL, 0, NULL, 0, NULL, 0), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_write(root, TB_LOG_INFO, "here.c", 3, "caf\xc3\xa9", 5, NULL, 0), ==,
                         TB_LOG_OK);
-    TB_TEST_EXPECT_UINT(tb_log_write(root, TB_LOG_DEBUG, NULL, 0, "\xff", 1), ==, TB_LOG_FILTERED);
-    TB_TEST_EXPECT_UINT(tb_log_write(root, 0, NULL, 0, "x", 1), ==, TB_LOG_INVALID);
+    TB_TEST_EXPECT_UINT(tb_log_write(root, TB_LOG_DEBUG, NULL, 0, "\xff", 1, NULL, 0), ==,
+                        TB_LOG_FILTERED);
+    TB_TEST_EXPECT_UINT(tb_log_write(root, 0, NULL, 0, "x", 1, NULL, 0), ==, TB_LOG_INVALID);
     TB_TEST_EXPECT_STRING(state.bytes + 2 + 10001, ==, "\ncaf\xc3\xa9\n");
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
 }
@@ -635,8 +642,8 @@ static char *read_text(const char *path)
     return text;
 }
 
-/* A file handler writes each record whole and flushed; it empties the file
- * or adds to it, as asked, and closes it when freed. */
+/* A file handler writes each record whole and flushed; it adds to the file
+ * unless asked to empty it, and closes it when freed. */
 TB_TEST(core_log, a_file_handler_writes_to_a_file_it_owns)
 {
     char path[4096] = {0};
@@ -650,7 +657,7 @@ TB_TEST(core_log, a_file_handler_writes_to_a_file_it_owns)
     TB_TEST_REQUIRE_UINT(tb_file_close(&file), ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_log_set_propagate(log, false), ==, TB_LOG_OK);
 
-    TB_TEST_REQUIRE_UINT(tb_log_handler_open_file(path, true, &handler), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_handler_open_file(path, NULL, &handler), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
     TB_TEST_EXPECT_UINT(tb_log_warning(log, "Unicode: \xc3\xa9 %u", 42U), ==, TB_LOG_OK);
     /* Written already, before the handler is freed. */
@@ -660,7 +667,9 @@ TB_TEST(core_log, a_file_handler_writes_to_a_file_it_owns)
     tb_log_handler_release(handler);
     TB_TEST_REQUIRE_UINT(tb_log_clear_handlers(log), ==, TB_LOG_OK);
 
-    TB_TEST_REQUIRE_UINT(tb_log_handler_open_file(path, false, &handler), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_log_handler_open_file(path, &(tb_log_file_options){.truncate = true}, &handler), ==,
+        TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(handler, "{level}|{message}"), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
     tb_log_handler_release(handler);
@@ -673,7 +682,7 @@ TB_TEST(core_log, a_file_handler_writes_to_a_file_it_owns)
 
     handler = (tb_log_handler *)&path;
     TB_TEST_EXPECT_UINT(
-        tb_log_handler_open_file("no such directory/for logs/at all.log", true, &handler), ==,
+        tb_log_handler_open_file("no such directory/for logs/at all.log", NULL, &handler), ==,
         TB_LOG_OS_ERROR);
     TB_TEST_EXPECT_POINTER(handler, ==, NULL);
 }
@@ -703,7 +712,7 @@ static bool reenter(void *context, const tb_log_record *record, const char *text
     (void)length;
     state->calls++;
     state->results[0] = tb_log_info(state->log, "nested");
-    state->results[1] = tb_log_write(state->log, TB_LOG_INFO, NULL, 0, "x", 1);
+    state->results[1] = tb_log_write(state->log, TB_LOG_INFO, NULL, 0, "x", 1, NULL, 0);
     state->results[2] = tb_log_set_level(state->log, TB_LOG_ERROR);
     state->results[3] = tb_log_set_propagate(state->log, false);
     state->results[4] = tb_log_add_handler(state->log, state->handler);
@@ -924,10 +933,10 @@ static void bad_log_contract(void *context)
         (void)tb_log_info(NULL, "x");
         break;
     case 2:
-        (void)tb_log_format(root, TB_LOG_INFO, NULL, 0, NULL);
+        (void)tb_log_format(root, TB_LOG_INFO, NULL, 0, NULL, 0, NULL);
         break;
     case 3:
-        (void)tb_log_write(root, TB_LOG_INFO, NULL, 0, NULL, 1);
+        (void)tb_log_write(root, TB_LOG_INFO, NULL, 0, NULL, 1, NULL, 0);
         break;
     case 4:
         (void)tb_log_set_level(NULL, TB_LOG_INFO);

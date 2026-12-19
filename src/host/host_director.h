@@ -13,8 +13,8 @@
 #ifndef TB_HOST_DIRECTOR_H
 #define TB_HOST_DIRECTOR_H
 
+#include "badger/fade.h"
 #include "badger/host.h"
-#include "host_fade.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -44,7 +44,7 @@ typedef struct tb_host_director_options
 {
     tb_host_context *context;      /* Required: what scenes are given; borrowed. */
     double fade_seconds;           /* Each fade's length; 0 cuts. */
-    tb_host_easing easing;         /* Each fade's easing. */
+    tb_fade_ease ease;             /* Each fade's ease. */
     tb_host_director_trace *trace; /* Optional. */
     void *user;                    /* Given to `trace`. */
 } tb_host_director_options;
@@ -68,7 +68,7 @@ tb_host_director *tb_host_director_create(const tb_host_director_options *option
 void tb_host_director_destroy(tb_host_director *director);
 
 /* Fade from now on over another length and easing. */
-void tb_host_director_set_fade(tb_host_director *director, double seconds, tb_host_easing easing);
+void tb_host_director_set_fade(tb_host_director *director, double seconds, tb_fade_ease ease);
 
 /* Begin a scene, from home: the home screen fades out, then the scene is
  * made. False, changing nothing, anywhere but home. */
@@ -111,7 +111,11 @@ void tb_host_director_settings_changed(tb_host_director *director, uint32_t chan
 tb_host_phase tb_host_director_phase(const tb_host_director *director);
 const char *tb_host_phase_name(tb_host_phase phase);
 
-/* How dark the frame is, 0 to 1, over everything. */
+/* The fade over everything, to draw (tb_fade_draw()): covering all while a
+ * scene loads and once the host has exited. */
+tb_fade tb_host_director_fade(const tb_host_director *director);
+
+/* How dark the frame is, 0 to 1, over everything: that fade's cover. */
 double tb_host_director_darkness(const tb_host_director *director);
 
 /* Whether the scene is entered, and so updated and drawn. */

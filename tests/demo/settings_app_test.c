@@ -63,15 +63,13 @@ TB_TEST(demo_prefs, the_table_names_every_field_once_and_the_defaults_fit)
     for (int32_t category = 0; category < PREFS_CATEGORY_COUNT; category++)
     {
         size_t count = 0;
-        const tb_inspector_field *const fields = prefs_fields((prefs_category)category, &count);
+        const tb_data_member *const fields = prefs_fields((prefs_category)category, &count);
 
         TB_TEST_EXPECT_UINT(count, ==, page_rows[category]);
         TB_TEST_EXPECT(prefs_category_name((prefs_category)category)[0] != '\0');
         for (size_t index = 0; index < count; index++)
         {
-            const tb_inspector_source source =
-                tb_inspector_struct_source(&fields[index], 1, &values);
-            tb_inspector_value value = {.type = fields[index].type};
+            tb_data_value value = {.kind = fields[index].kind};
 
             for (size_t before = 0; before < total; before++)
             {
@@ -80,14 +78,16 @@ TB_TEST(demo_prefs, the_table_names_every_field_once_and_the_defaults_fit)
             TB_TEST_REQUIRE_UINT(total, <, sizeof(seen) / sizeof(seen[0]));
             seen[total] = fields[index].name;
             total++;
-            TB_TEST_REQUIRE(source.get(source.object, &fields[index], &value));
+            TB_TEST_REQUIRE(tb_data_member_get(&fields[index], &values, 0, &value));
             TB_TEST_EXPECT(prefs_check(&fields[index], &value, NULL));
-            if (fields[index].type == TB_INSPECTOR_INT)
+            /* The table's own word on it: its kind, its range, its choices. */
+            TB_TEST_EXPECT_POINTER(tb_data_member_check(&fields[index], &value), ==, NULL);
+            if (fields[index].kind == TB_DATA_KIND_INT)
             {
                 TB_TEST_EXPECT((double)value.integer >= fields[index].minimum);
                 TB_TEST_EXPECT((double)value.integer <= fields[index].maximum);
             }
-            if (fields[index].type == TB_INSPECTOR_FLOAT)
+            if (fields[index].kind == TB_DATA_KIND_FLOAT)
             {
                 TB_TEST_EXPECT(value.number >= fields[index].minimum);
                 TB_TEST_EXPECT(value.number <= fields[index].maximum);
@@ -95,6 +95,12 @@ TB_TEST(demo_prefs, the_table_names_every_field_once_and_the_defaults_fit)
         }
     }
     TB_TEST_EXPECT_UINT(total, ==, 18);
+    /* The pages are parts of one table, which is the file's. */
+    size_t whole = 0;
+    TB_TEST_EXPECT_POINTER(prefs_members(&whole), ==, prefs_fields(PREFS_GENERAL, &total));
+    TB_TEST_EXPECT_UINT(whole, ==, 18);
+    TB_TEST_EXPECT_UINT(tb_data_struct_check(prefs_members(&whole), whole, &values, NULL), ==,
+                        TB_DATA_OK);
     size_t none = 9;
     TB_TEST_EXPECT_POINTER(prefs_fields(PREFS_CATEGORY_COUNT, &none), ==, NULL);
     TB_TEST_EXPECT_UINT(none, ==, 0);
@@ -106,8 +112,8 @@ TB_TEST(demo_prefs, the_table_names_every_field_once_and_the_defaults_fit)
 TB_TEST(demo_prefs, a_name_is_checked)
 {
     size_t count = 0;
-    const tb_inspector_field *const general = prefs_fields(PREFS_GENERAL, &count);
-    tb_inspector_value value = {.type = TB_INSPECTOR_TEXT, .text = "Ada"};
+    const tb_data_member *const general = prefs_fields(PREFS_GENERAL, &count);
+    tb_data_value value = {.kind = TB_DATA_KIND_STRING, .text = "Ada"};
     const char *reason = NULL;
 
     TB_TEST_REQUIRE_STRING(general[0].name, ==, "name");
@@ -125,21 +131,26 @@ TB_TEST(demo_prefs, a_name_is_checked)
     TB_TEST_EXPECT(prefs_check(&general[2], &value, NULL));
 }
 
-/* Preferences are written as text and read back the same; a file names
- * only what it changes, and one at fault is refused whole, with its line. */
-TB_TEST(demo_prefs, preferences_are_written_and_read)
+/* Preferences are saved to a file and loaded from it the same, by the
+ * library's saving of a structure from its table; a file names only what
+ * it changes, and one at fault is refused whole, with the member at fault,
+ * its line and why. */
+TB_TEST(demo_prefs, preferences_are_saved_and_loaded)
 {
     prefs values = {0};
     prefs back = {0};
     prefs defaults = {0};
-    tb_stream sink = {0};
-    size_t length = 0;
-    size_t line = 0;
-    const char *reason = NULL;
+    tb_data_struct_error error = {0};
+    char path[512] = {0};
 
+    temp_path("badger-prefs-test.json", path, sizeof(path));
     prefs_defaults(&defaults);
     prefs_defaults(&values);
     TB_TEST_EXPECT(prefs_equal(&values, &defaults));
+    TB_TEST_EXPECT_STRING(defaults.name, ==, "Player");
+    TB_TEST_EXPECT_INT(defaults.tab_width, ==, 4);
+    TB_TEST_EXPECT_FLOAT(defaults.master, ==, 0.8f);
+    TB_TEST_EXPECT_FLOAT(defaults.accent.z, ==, 1.0f);
     memcpy(values.name, "Ada Lovelace", 13);
     values.language = 2;
     values.autosave = false;
@@ -151,19 +162,21 @@ TB_TEST(demo_prefs, preferences_are_written_and_read)
     values.master = 0.25f;
     TB_TEST_EXPECT(!prefs_equal(&values, &defaults));
 
-    tb_stream_open_buffer(NULL, &sink);
-    TB_TEST_REQUIRE(prefs_write(&values, &sink));
-    const char *const text = (const char *)tb_stream_buffer_bytes(&sink, &length);
-    TB_TEST_REQUIRE(prefs_read(&back, tb_text_make(text, length), &line, &reason));
+    /* A file that is not there is said to be, and changes nothing. */
+    prefs_defaults(&back);
+    TB_TEST_EXPECT_UINT(prefs_load(&back, path, &error), ==, TB_DATA_NOT_FOUND);
+    TB_TEST_EXPECT(prefs_equal(&back, &defaults));
+    TB_TEST_REQUIRE_UINT(prefs_save(&values, path, &error), ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(prefs_load(&back, path, &error), ==, TB_DATA_OK);
     TB_TEST_EXPECT(prefs_equal(&back, &values));
     TB_TEST_EXPECT_STRING(back.name, ==, "Ada Lovelace");
     TB_TEST_EXPECT_INT(back.wrap, ==, 2);
-    TB_TEST_EXPECT_FLOAT_NEAR(back.accent.y, 0.5, 0.01);
-    (void)tb_stream_close(&sink);
+    TB_TEST_EXPECT_FLOAT(back.accent.y, ==, 0.5f);
 
-    /* Only what it names; comments and blank lines are passed over. */
-    TB_TEST_REQUIRE(prefs_read(&back, TB_TEXT("# mine\r\n\r\ntab_width = 8\r\n  dark=false\n"),
-                               &line, &reason));
+    /* Only what it names; comments are passed over. */
+    prefs_defaults(&back);
+    write_file(path, "{\n  // mine\n  \"tab_width\": 8,\n  \"dark\": false,\n}\n");
+    TB_TEST_REQUIRE_UINT(prefs_load(&back, path, &error), ==, TB_DATA_OK);
     TB_TEST_EXPECT_INT(back.tab_width, ==, 8);
     TB_TEST_EXPECT(!back.dark);
     TB_TEST_EXPECT_STRING(back.name, ==, "Player");
@@ -171,28 +184,42 @@ TB_TEST(demo_prefs, preferences_are_written_and_read)
     static const struct
     {
         const char *text;
+        tb_data_result result;
         size_t line;
+        const char *member;
         const char *reason;
     } faults[] = {
-        {"tab_width = 8\nvolume = 3\n", 2, "No preference has that name."},
-        {"dark = yes\n", 1, "That is neither true nor false."},
-        {"\n\ntab_width = many\n", 3, "That is not a whole number."},
-        {"tab_width = 99\n", 1, "That number is outside its range."},
-        {"master = 1.5\n", 1, "That number is outside its range."},
-        {"master = loud\n", 1, "That is not a number."},
-        {"language = Klingon\n", 1, "That is not one of its choices."},
-        {"accent = orange\n", 1, "That is not a color."},
-        {"name =\n", 1, "A name cannot be empty."},
-        {"just words\n", 1, "A line is `key = value`."},
+        {"{\"tab_width\": 8,\n\"volume\": 3}", TB_DATA_INVALID, 2, "volume",
+         "no member has this name"},
+        {"{\"dark\": \"yes\"}", TB_DATA_INVALID, 1, "dark", "neither true nor false"},
+        {"{\n\n\"tab_width\": \"many\"}", TB_DATA_INVALID, 3, "tab_width", "not a whole number"},
+        {"{\"tab_width\": 99}", TB_DATA_INVALID, 1, "tab_width", "above its maximum"},
+        {"{\"master\": 1.5}", TB_DATA_INVALID, 1, "master", "above its maximum"},
+        {"{\"master\": -0.5}", TB_DATA_INVALID, 1, "master", "below its minimum"},
+        {"{\"master\": \"loud\"}", TB_DATA_INVALID, 1, "master", "not a number"},
+        {"{\"language\": \"Klingon\"}", TB_DATA_INVALID, 1, "language", "not one of its choices"},
+        {"{\"accent\": \"orange\"}", TB_DATA_INVALID, 1, "accent", "not an array of its numbers"},
+        {"{\"name\": \"\"}", TB_DATA_INVALID, 0, "name", "A name cannot be empty."},
+        {"{\"name\": \"A name that is a good deal longer than a name may be\"}", TB_DATA_INVALID, 1,
+         "name", "too long"},
+        {"just words", TB_DATA_MALFORMED, 1, "", NULL},
     };
     for (size_t index = 0; index < sizeof(faults) / sizeof(faults[0]); index++)
     {
-        TB_TEST_EXPECT(!prefs_read(&back, tb_text_from_cstr(faults[index].text), &line, &reason));
-        TB_TEST_EXPECT_UINT(line, ==, faults[index].line);
-        TB_TEST_EXPECT_STRING(reason, ==, faults[index].reason);
+        TB_TEST_CONTEXT("%s", faults[index].text);
+        write_file(path, faults[index].text);
+        TB_TEST_EXPECT_UINT(prefs_load(&back, path, &error), ==, faults[index].result);
+        TB_TEST_EXPECT_UINT(error.line, ==, faults[index].line);
+        TB_TEST_EXPECT_STRING(error.member, ==, faults[index].member);
+        if (faults[index].reason != NULL)
+        {
+            TB_TEST_EXPECT_STRING(error.reason, ==, faults[index].reason);
+        }
+        TB_TEST_EXPECT(error.message[0] != '\0');
         /* Refused whole: what it was is what it is. */
         TB_TEST_EXPECT_INT(back.tab_width, ==, 8);
     }
+    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
 }
 
 /* ---------------------------------------------------------------------------
@@ -332,7 +359,7 @@ TB_TEST(demo_settings_app, preferences_are_kept_between_runs)
     settings_app again = {0};
     char path[512] = {0};
 
-    temp_path("badger-settings-test.conf", path, sizeof(path));
+    temp_path("badger-settings-test.json", path, sizeof(path));
     gui_fixture_open(&fixture, 1.0f);
     settings_app_open(&app, fixture.gui, path);
     gui_update(&fixture);
@@ -352,15 +379,15 @@ TB_TEST(demo_settings_app, preferences_are_kept_between_runs)
     settings_app_close(&again);
     gui_fixture_close(&fixture);
 
-    write_file(path, "tab_width = 2\nvolume = 11\n");
+    write_file(path, "{\"tab_width\": 2,\n \"volume\": 11}\n");
     again = (settings_app){0};
     gui_fixture_open(&fixture, 1.0f);
     settings_app_open(&again, fixture.gui, path);
     gui_update(&fixture);
     TB_TEST_EXPECT_INT(again.applied.tab_width, ==, 4);
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(again.message),
-                                 TB_TEXT("The preferences file, line 2: No preference has that "
-                                         "name.")));
+                                 TB_TEXT("The preferences file, line 2: volume: no member has "
+                                         "this name.")));
     settings_app_close(&again);
     gui_fixture_close(&fixture);
     (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});

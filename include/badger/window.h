@@ -75,6 +75,15 @@
  * comes apart from keys, as UTF-8 that the system has composed, dead keys
  * included, in #TB_WINDOW_EVENT_TEXT_INPUT.
  *
+ * **The clipboard.** A window system reaches the system's clipboard, what
+ * Copy puts and Paste takes in every program: tb_clipboard_write() puts
+ * text, or bytes in any format with a name, tb_clipboard_read() takes them,
+ * tb_clipboard_query() asks whether a format is there without fetching it,
+ * and tb_clipboard_change_count() tells that it changed. They are the
+ * primitive layer: they decide nothing. The productivity layer over them is
+ * the GUI's, which uses a window system's clipboard for Cut, Copy and Paste
+ * in every text widget once it is given one (tb_gui_use_system_clipboard()).
+ *
  * @par Threading
  * Stage-owned: every function but tb_window_system_wake() is called on the
  * thread that opened the window system, which on macOS must be the main
@@ -661,6 +670,226 @@ TB_API void tb_window_set_cursor(tb_window *window, tb_cursor cursor);
  * @param shown Whether it is seen; a new window's is.
  */
 TB_API void tb_window_show_cursor(tb_window *window, bool shown);
+
+/* ---------------------------------------------------------------------------
+ * The clipboard.
+ *
+ * The primitive layer: each function does one thing to the system's
+ * clipboard and reports what happened. Nothing here decides when to copy,
+ * what to paste, or what to do when the clipboard cannot be reached. The
+ * productivity layer is the GUI's: tb_gui_use_system_clipboard() gives a
+ * GUI a window system's clipboard for the Cut, Copy and Paste of its text
+ * widgets, with the GUI's own clipboard as the fallback.
+ *
+ * **Formats.** What a clipboard holds is offered in one format or several,
+ * each named by a string: a MIME type. #TB_CLIPBOARD_TEXT is text and
+ * #TB_CLIPBOARD_PNG an image, which every platform's programs exchange; any
+ * other name is a format of the program's own, which programs that know the
+ * name exchange. A new kind of content is a new name, never a new function.
+ *
+ * - #TB_CLIPBOARD_TEXT is `CF_UNICODETEXT` on Windows,
+ *   `public.utf8-plain-text` on macOS, and on X11 and Wayland whichever the
+ *   other program has of `UTF8_STRING`, `text/plain;charset=utf-8`,
+ *   `text/plain`, `STRING` and `TEXT`.
+ * - #TB_CLIPBOARD_PNG is the format registered as `PNG` on Windows,
+ *   `public.png` on macOS, and `image/png` on X11 and Wayland.
+ * - Any other name is the format registered by that name on Windows, the
+ *   pasteboard type of that name on macOS, and the target or MIME type of
+ *   that name on X11 and Wayland.
+ *
+ * **Text** is UTF-8 without a NUL inside it. Its line endings are left as
+ * they were given, on the way in and on the way out: a Windows program
+ * usually puts `\r\n`. The GUI's Paste makes them `\n`.
+ *
+ * **Who holds the content.** Windows and macOS take a copy of what is
+ * written, which outlives the program. On X11 and Wayland the content stays
+ * with the program that offered it, which hands it to whoever asks while
+ * its window system is open: the window system keeps a copy until another
+ * program replaces it. When the window system closes, X11's clipboard
+ * manager is asked to take the content over, where one runs; without one,
+ * and on Wayland without a clipboard manager, the content goes with the
+ * program.
+ * ------------------------------------------------------------------------- */
+
+/** @brief Which of the system's clipboards a call is about. */
+typedef enum tb_clipboard_id
+{
+    /** The clipboard: what Copy and Cut put, and Paste takes. Every platform. */
+    TB_CLIPBOARD_SYSTEM,
+    /** The primary selection: what is selected, which the middle mouse
+     * button pastes. X11 has it; on Windows, macOS and Wayland every call
+     * about it is #TB_CLIPBOARD_UNAVAILABLE. */
+    TB_CLIPBOARD_PRIMARY
+} tb_clipboard_id;
+
+/** @brief What a call about a clipboard came to. */
+typedef enum tb_clipboard_result
+{
+    TB_CLIPBOARD_OK,        /**< Done. */
+    TB_CLIPBOARD_EMPTY,     /**< The clipboard holds nothing. */
+    TB_CLIPBOARD_NO_FORMAT, /**< It holds something, in no format that was asked for. */
+    /** An argument or the content is malformed: a format's name that is
+     * empty, too long or not printable ASCII; the same format twice; text
+     * that is not UTF-8 or has a NUL inside it. */
+    TB_CLIPBOARD_INVALID,
+    TB_CLIPBOARD_TOO_LARGE, /**< The content is larger than the system exchanges. */
+    /** The window system has no such clipboard: a Wayland compositor without
+     * the data-device protocol or a seat, a Wayland program that has had no
+     * input yet to copy with, the primary selection where there is none. A
+     * capability, not a fault. */
+    TB_CLIPBOARD_UNAVAILABLE,
+    /** Another program holds the clipboard open, as Windows lets one do, and
+     * did not let go in a short while: try again. */
+    TB_CLIPBOARD_BUSY,
+    /** The program that holds the content did not answer in time, on X11 and
+     * Wayland, where it must. */
+    TB_CLIPBOARD_TIMED_OUT,
+    TB_CLIPBOARD_OS_ERROR /**< The system refused. */
+} tb_clipboard_result;
+
+/** @brief The format of text: UTF-8, in whatever each system calls it. */
+#define TB_CLIPBOARD_TEXT "text/plain;charset=utf-8"
+
+/** @brief The format of an image: a PNG file's bytes. */
+#define TB_CLIPBOARD_PNG "image/png"
+
+/** @brief Bytes of a format's name, its NUL included. */
+#define TB_CLIPBOARD_FORMAT_CAPACITY 128
+
+/** @brief Content in one format, for tb_clipboard_write(). */
+typedef struct tb_clipboard_item
+{
+    /** The format's name: #TB_CLIPBOARD_TEXT, #TB_CLIPBOARD_PNG, or a name
+     * of the program's own, as a MIME type: printable ASCII without spaces,
+     * shorter than #TB_CLIPBOARD_FORMAT_CAPACITY. */
+    const char *format;
+    const void *bytes; /**< The content; NULL only when `length` is 0. */
+    size_t length;     /**< Bytes of `bytes`; for text, without a NUL. */
+} tb_clipboard_item;
+
+/**
+ * @brief Ask whether a clipboard holds content in a format, without
+ * fetching it: what an Edit menu asks to offer Paste.
+ *
+ * Primitive layer; a GUI given the clipboard asks for itself
+ * (tb_gui_use_system_clipboard()).
+ *
+ * @param system Required non-null; open.
+ * @param id Which clipboard.
+ * @param format The format's name, as #tb_clipboard_item::format; required.
+ * @return #TB_CLIPBOARD_OK when it does; #TB_CLIPBOARD_NO_FORMAT when it
+ * holds something else; #TB_CLIPBOARD_EMPTY when it holds nothing;
+ * #TB_CLIPBOARD_INVALID for a name that is no format's;
+ * #TB_CLIPBOARD_UNAVAILABLE, #TB_CLIPBOARD_BUSY, #TB_CLIPBOARD_TIMED_OUT or
+ * #TB_CLIPBOARD_OS_ERROR when the clipboard could not be asked. On Wayland
+ * a program that does not have the keyboard is told nothing of the
+ * clipboard, and finds it empty.
+ * @par Threading Stage-owned by the window system's thread. On X11 it may
+ * read the system's messages while it waits for the answer, up to a second;
+ * their events are queued for tb_window_system_poll().
+ */
+TB_API tb_clipboard_result tb_clipboard_query(tb_window_system *system, tb_clipboard_id id,
+                                              const char *format);
+
+/**
+ * @brief Take a copy of a clipboard's content in a format: what Paste does.
+ *
+ * Primitive layer; a GUI given the clipboard pastes for itself
+ * (tb_gui_use_system_clipboard()).
+ *
+ * @code
+ * void *text = NULL;
+ * size_t length = 0;
+ *
+ * if (tb_clipboard_read(system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &text, &length) ==
+ *     TB_CLIPBOARD_OK)
+ * {
+ *     insert(text, length);
+ *     tb_free(text);
+ * }
+ * @endcode
+ *
+ * @param system Required non-null; open.
+ * @param id Which clipboard.
+ * @param format The format's name, as #tb_clipboard_item::format; required.
+ * @param[out] bytes Receives the content, allocated with tb_malloc(): the
+ * caller owns it and frees it with tb_free(). One NUL follows it, which
+ * `length` does not count, so that text is a C string. NULL on failure;
+ * required.
+ * @param[out] length Receives the content's bytes; 0 on failure; required.
+ * Text ends before any NUL the system added.
+ * @return #TB_CLIPBOARD_OK with the content, which for text may be empty;
+ * #TB_CLIPBOARD_EMPTY when the clipboard holds nothing;
+ * #TB_CLIPBOARD_NO_FORMAT when it holds something else, as an image where
+ * text was asked for; #TB_CLIPBOARD_INVALID for a name that is no format's,
+ * or for text on the clipboard that is not UTF-8; #TB_CLIPBOARD_TOO_LARGE;
+ * #TB_CLIPBOARD_UNAVAILABLE; #TB_CLIPBOARD_BUSY; #TB_CLIPBOARD_TIMED_OUT; or
+ * #TB_CLIPBOARD_OS_ERROR.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
+ * @par Threading Stage-owned by the window system's thread. On X11 and
+ * Wayland the content comes from another program: the call reads the
+ * system's messages while it waits, a second at most without progress, and
+ * their events are queued for tb_window_system_poll().
+ */
+TB_API tb_clipboard_result tb_clipboard_read(tb_window_system *system, tb_clipboard_id id,
+                                             const char *format, void **bytes, size_t *length);
+
+/**
+ * @brief Put content on a clipboard, in one format or several, in place of
+ * whatever it held: what Copy does.
+ *
+ * Primitive layer; a GUI given the clipboard copies for itself
+ * (tb_gui_use_system_clipboard()).
+ *
+ * @code
+ * const tb_clipboard_item item = {TB_CLIPBOARD_TEXT, "copied", 6};
+ *
+ * if (tb_clipboard_write(system, TB_CLIPBOARD_SYSTEM, &item, 1) != TB_CLIPBOARD_OK)
+ * {
+ *     ...keep it in the program
+ * }
+ * @endcode
+ *
+ * @param system Required non-null; open.
+ * @param id Which clipboard.
+ * @param items The content, once in each format it is offered in; copied,
+ * so they need not outlive the call. NULL only when `count` is 0.
+ * @param count The number of `items`; 0 empties the clipboard.
+ * @return #TB_CLIPBOARD_OK; #TB_CLIPBOARD_INVALID for a name that is no
+ * format's, a format given twice, or text that is not UTF-8 or holds a NUL;
+ * #TB_CLIPBOARD_TOO_LARGE; #TB_CLIPBOARD_UNAVAILABLE; #TB_CLIPBOARD_BUSY; or
+ * #TB_CLIPBOARD_OS_ERROR. The clipboard is as it was on #TB_CLIPBOARD_INVALID,
+ * #TB_CLIPBOARD_UNAVAILABLE and #TB_CLIPBOARD_BUSY.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
+ * @par Threading Stage-owned by the window system's thread.
+ */
+TB_API tb_clipboard_result tb_clipboard_write(tb_window_system *system, tb_clipboard_id id,
+                                              const tb_clipboard_item *items, size_t count);
+
+/**
+ * @brief A number that is another whenever a clipboard's content has
+ * changed: how a program tells that another program copied something.
+ *
+ * Compare it with the number read before; only whether they differ means
+ * anything. A tb_clipboard_write() of this window system changes it before
+ * it returns. A change made by another program changes it at once on
+ * Windows and macOS, and on X11 and Wayland when tb_window_system_poll()
+ * has read the system's message about it; on Wayland only while the
+ * program has the keyboard.
+ *
+ * Primitive layer; nothing in the productivity layer needs it.
+ *
+ * @param system Required non-null; open.
+ * @param id Which clipboard.
+ * @return The number; 0 for a clipboard the window system does not have.
+ * @par Threading Stage-owned by the window system's thread.
+ */
+TB_API uint64_t tb_clipboard_change_count(tb_window_system *system, tb_clipboard_id id);
+
+/** @brief Name a clipboard result: "empty", "timed out". @param result Any value.
+ * @return A string with static storage duration; "unknown result" for no result.
+ * @par Threading Thread-safe. */
+TB_API const char *tb_clipboard_result_name(tb_clipboard_result result);
 
 /** @brief Name a backend: "wayland". @param backend Any value.
  * @return A string with static storage duration; "unknown backend" for no backend. */

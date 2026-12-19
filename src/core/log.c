@@ -2,7 +2,6 @@
 #include "badger/assert.h"
 #include "badger/color.h"
 #include "badger/fatal.h"
-#include "badger/file.h"
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/platform.h"
@@ -10,6 +9,7 @@
 #include "badger/str.h"
 #include "badger/thread.h"
 #include "badger/utf8.h"
+#include "log_internal.h"
 #include <limits.h>
 #include <string.h>
 
@@ -33,11 +33,14 @@ struct tb_log_handler
     size_t references;
     bool is_static; /* the root's first handler, never freed */
     tb_log_level level;
+    tb_log_formatter formatter;
+    tb_log_formatter_function *format_function; /* for TB_LOG_FORMATTER_FUNCTION */
+    void *format_context;
     char *format; /* NULL is TB_LOG_DEFAULT_FORMAT */
     tb_log_styler *styler;
     void *styler_context;
     tb_log_destination destination;
-    tb_file file;
+    tb_log_file file; /* for TB_LOG_TO_FILE */
     tb_log_handler_write *deliver;
     tb_log_handler_flush_function *deliver_flush;
     void *context;
@@ -56,6 +59,10 @@ struct tb_log
     bool propagate;
     tb_log_handler *handlers[TB_LOG_HANDLER_MOST];
     size_t handler_count;
+    /* The fields it carries: one block, the fields and then the bytes of
+     * their keys and text. NULL when there are none. */
+    tb_log_field *fields;
+    size_t field_count;
 };
 
 typedef struct tb_log_level_entry
@@ -67,8 +74,8 @@ typedef struct tb_log_level_entry
 /* The engine's own levels, which tb_log_shutdown() keeps. */
 #define TB_LOG_ENGINE_LEVEL_COUNT 6
 static char tb_log_root_name[] = "root";
-/* Bytes a record's text is built in before it needs the heap. */
-#define TB_LOG_TEXT_LOCAL 512
+/* Fields a record's are gathered in before they need the heap. */
+#define TB_LOG_FIELDS_LOCAL 16
 #define TB_LOG_NANOSECONDS_PER_SECOND INT64_C(1000000000)
 /* Room for "LEVEL 999" and the like. */
 #define TB_LOG_LEVEL_LABEL_CAPACITY 16
@@ -89,6 +96,9 @@ static tb_log tb_log_root = {.name = tb_log_root_name,
                              .handlers = {&tb_log_default_handler},
                              .handler_count = 1};
 static tb_log **tb_log_loggers = NULL; /* every logger but the root */
+/* How many loggers carry fields: while it is 0, a record without fields of
+ * its own asks no logger for any. */
+static size_t tb_log_carrying_count = {0};
 static size_t tb_log_logger_count = {0};
 static size_t tb_log_logger_capacity = {0};
 
@@ -171,15 +181,7 @@ static bool tb_log_threshold_is_valid(tb_log_level level)
  * Text built for a record: on the stack while it is short.
  * ------------------------------------------------------------------------- */
 
-typedef struct tb_log_text
-{
-    char *bytes;
-    size_t length;
-    size_t capacity;
-    char local[TB_LOG_TEXT_LOCAL];
-} tb_log_text;
-
-static void tb_log_text_start(tb_log_text *text)
+void tb_log_text_start(tb_log_text *text)
 {
     text->bytes = text->local;
     text->length = 0;
@@ -187,7 +189,7 @@ static void tb_log_text_start(tb_log_text *text)
     text->local[0] = '\0';
 }
 
-static void tb_log_text_end(tb_log_text *text)
+void tb_log_text_end(tb_log_text *text)
 {
     if (text->bytes != text->local)
     {
@@ -197,7 +199,7 @@ static void tb_log_text_end(tb_log_text *text)
 }
 
 /* Appends bytes and keeps the text terminated; running out of memory is fatal. */
-static void tb_log_text_put(void *context, const char *bytes, size_t length)
+void tb_log_text_put(void *context, const char *bytes, size_t length)
 {
     tb_log_text *const text = context;
     size_t needed = {0};
@@ -233,46 +235,60 @@ static void tb_log_text_put(void *context, const char *bytes, size_t length)
     text->bytes[text->length] = '\0';
 }
 
-static void tb_log_text_put_string(tb_log_text *text, const char *string)
+void tb_log_text_put_string(tb_log_text *text, const char *string)
 {
     tb_log_text_put(text, string, tb_str_length(string));
+}
+
+size_t tb_log_text_copy(const tb_log_text *text, char *buffer, size_t capacity)
+{
+    if (capacity > 0)
+    {
+        const size_t copied = text->length < capacity ? text->length : capacity - 1;
+        memcpy(buffer, text->bytes, copied);
+        buffer[copied] = '\0';
+    }
+    return text->length;
 }
 
 /* ---------------------------------------------------------------------------
  * Formats.
  * ------------------------------------------------------------------------- */
 
-typedef enum tb_log_field
+/* What a format names in braces. */
+typedef enum tb_log_placeholder
 {
-    TB_LOG_FIELD_NONE,
-    TB_LOG_FIELD_TIME,
-    TB_LOG_FIELD_LEVEL,
-    TB_LOG_FIELD_NAME,
-    TB_LOG_FIELD_MESSAGE,
-    TB_LOG_FIELD_FILE,
-    TB_LOG_FIELD_LINE,
-    TB_LOG_FIELD_THREAD
-} tb_log_field;
+    TB_LOG_PLACEHOLDER_NONE,
+    TB_LOG_PLACEHOLDER_TIME,
+    TB_LOG_PLACEHOLDER_LEVEL,
+    TB_LOG_PLACEHOLDER_NAME,
+    TB_LOG_PLACEHOLDER_MESSAGE,
+    TB_LOG_PLACEHOLDER_FILE,
+    TB_LOG_PLACEHOLDER_LINE,
+    TB_LOG_PLACEHOLDER_THREAD,
+    TB_LOG_PLACEHOLDER_FIELDS
+} tb_log_placeholder;
 
-static tb_log_field tb_log_field_named(const char *name, size_t length)
+static tb_log_placeholder tb_log_placeholder_named(const char *name, size_t length)
 {
     static const struct
     {
         const char *name;
-        tb_log_field field;
-    } fields[] = {{"time", TB_LOG_FIELD_TIME},    {"level", TB_LOG_FIELD_LEVEL},
-                  {"name", TB_LOG_FIELD_NAME},    {"message", TB_LOG_FIELD_MESSAGE},
-                  {"file", TB_LOG_FIELD_FILE},    {"line", TB_LOG_FIELD_LINE},
-                  {"thread", TB_LOG_FIELD_THREAD}};
-    for (size_t index = 0; index < sizeof(fields) / sizeof(fields[0]); index++)
+        tb_log_placeholder placeholder;
+    } placeholders[] = {
+        {"time", TB_LOG_PLACEHOLDER_TIME},     {"level", TB_LOG_PLACEHOLDER_LEVEL},
+        {"name", TB_LOG_PLACEHOLDER_NAME},     {"message", TB_LOG_PLACEHOLDER_MESSAGE},
+        {"file", TB_LOG_PLACEHOLDER_FILE},     {"line", TB_LOG_PLACEHOLDER_LINE},
+        {"thread", TB_LOG_PLACEHOLDER_THREAD}, {"fields", TB_LOG_PLACEHOLDER_FIELDS}};
+    for (size_t index = 0; index < sizeof(placeholders) / sizeof(placeholders[0]); index++)
     {
-        if (tb_str_length(fields[index].name) == length &&
-            memcmp(fields[index].name, name, length) == 0)
+        if (tb_str_length(placeholders[index].name) == length &&
+            memcmp(placeholders[index].name, name, length) == 0)
         {
-            return fields[index].field;
+            return placeholders[index].placeholder;
         }
     }
-    return TB_LOG_FIELD_NONE;
+    return TB_LOG_PLACEHOLDER_NONE;
 }
 
 bool tb_log_format_is_valid(const char *format)
@@ -307,8 +323,9 @@ bool tb_log_format_is_valid(const char *format)
             continue;
         }
         close = memchr(format + at + 1, '}', length - at - 1);
-        if (close == NULL || tb_log_field_named(format + at + 1, (size_t)(close - format) - at -
-                                                                     1) == TB_LOG_FIELD_NONE)
+        if (close == NULL ||
+            tb_log_placeholder_named(format + at + 1, (size_t)(close - format) - at - 1) ==
+                TB_LOG_PLACEHOLDER_NONE)
         {
             return false;
         }
@@ -333,9 +350,52 @@ static void tb_log_civil_date(int64_t days, int64_t *year, unsigned *month, unsi
     *year = year_of_era + era * 400 + (*month <= 2 ? 1 : 0);
 }
 
-static void tb_log_put_time(tb_log_text *text, const tb_log_record *record)
+/* Room for the digits of any 64-bit number. */
+#define TB_LOG_DIGITS_CAPACITY 20
+
+void tb_log_put_unsigned(tb_log_text *text, uint64_t value)
+{
+    char digits[TB_LOG_DIGITS_CAPACITY] = {0};
+    size_t start = sizeof(digits);
+    uint64_t rest = value;
+    do
+    {
+        start--;
+        digits[start] = (char)('0' + rest % 10);
+        rest /= 10;
+    } while (rest > 0);
+    tb_log_text_put(text, digits + start, sizeof(digits) - start);
+}
+
+void tb_log_put_integer(tb_log_text *text, int64_t value)
+{
+    if (value >= 0)
+    {
+        tb_log_put_unsigned(text, (uint64_t)value);
+        return;
+    }
+    tb_log_text_put(text, "-", 1);
+    /* The magnitude of INT64_MIN does not fit an int64_t; it fits a uint64_t. */
+    tb_log_put_unsigned(text, (uint64_t)(-(value + 1)) + 1);
+}
+
+/* Writes a number below 10 to the power of `width` in exactly that many
+ * digits, with leading zeros. */
+static void tb_log_fixed_digits(char *digits, size_t width, unsigned value)
+{
+    unsigned rest = value;
+    for (size_t index = width; index > 0; index--)
+    {
+        digits[index - 1] = (char)('0' + rest % 10);
+        rest /= 10;
+    }
+}
+
+void tb_log_put_time(tb_log_text *text, const tb_log_record *record)
 {
     static const int64_t seconds_per_day = 86400;
+    /* 2026-12-01T09:30:05.123Z, the digits filled in below. */
+    char stamp[] = "0000-00-00T00:00:00.000Z";
     int64_t days = record->seconds / seconds_per_day;
     int64_t second_of_day = record->seconds % seconds_per_day;
     int64_t year = {0};
@@ -347,13 +407,26 @@ static void tb_log_put_time(tb_log_text *text, const tb_log_record *record)
         days--;
     }
     tb_log_civil_date(days, &year, &month, &day);
-    (void)tb_fmt_write(tb_log_text_put, text, "%04lld-%02u-%02uT%02u:%02u:%02u.%03dZ",
-                       (long long)year, month, day, (unsigned)(second_of_day / 3600),
-                       (unsigned)(second_of_day / 60 % 60), (unsigned)(second_of_day % 60),
-                       (int)(record->nanoseconds / 1000000));
+    if (year < 0 || year > 9999)
+    {
+        /* A year of another width: rare enough to be formatted the long way. */
+        (void)tb_fmt_write(tb_log_text_put, text, "%04lld-%02u-%02uT%02u:%02u:%02u.%03dZ",
+                           (long long)year, month, day, (unsigned)(second_of_day / 3600),
+                           (unsigned)(second_of_day / 60 % 60), (unsigned)(second_of_day % 60),
+                           (int)(record->nanoseconds / 1000000));
+        return;
+    }
+    tb_log_fixed_digits(&stamp[0], 4, (unsigned)year);
+    tb_log_fixed_digits(&stamp[5], 2, month);
+    tb_log_fixed_digits(&stamp[8], 2, day);
+    tb_log_fixed_digits(&stamp[11], 2, (unsigned)(second_of_day / 3600));
+    tb_log_fixed_digits(&stamp[14], 2, (unsigned)(second_of_day / 60 % 60));
+    tb_log_fixed_digits(&stamp[17], 2, (unsigned)(second_of_day % 60));
+    tb_log_fixed_digits(&stamp[20], 3, (unsigned)(record->nanoseconds / 1000000));
+    tb_log_text_put(text, stamp, sizeof(stamp) - 1);
 }
 
-static const char *tb_log_base_name(const char *path)
+const char *tb_log_base_name(const char *path)
 {
     const char *name = path;
     for (const char *at = path; *at != '\0'; at++)
@@ -410,33 +483,36 @@ static void tb_log_put_level(tb_log_text *text, const tb_log_record *record,
     tb_log_text_put_string(text, look->after);
 }
 
-static void tb_log_put_field(tb_log_text *text, tb_log_field field, const tb_log_record *record,
-                             const tb_log_level_look *look)
+static void tb_log_put_placeholder(tb_log_text *text, tb_log_placeholder placeholder,
+                                   const tb_log_record *record, const tb_log_level_look *look)
 {
-    switch (field)
+    switch (placeholder)
     {
-    case TB_LOG_FIELD_TIME:
+    case TB_LOG_PLACEHOLDER_TIME:
         tb_log_put_time(text, record);
         break;
-    case TB_LOG_FIELD_LEVEL:
+    case TB_LOG_PLACEHOLDER_LEVEL:
         tb_log_put_level(text, record, look);
         break;
-    case TB_LOG_FIELD_NAME:
+    case TB_LOG_PLACEHOLDER_NAME:
         tb_log_text_put_string(text, record->name);
         break;
-    case TB_LOG_FIELD_MESSAGE:
+    case TB_LOG_PLACEHOLDER_MESSAGE:
         tb_log_text_put(text, record->message, record->length);
         break;
-    case TB_LOG_FIELD_FILE:
+    case TB_LOG_PLACEHOLDER_FILE:
         tb_log_text_put_string(text, tb_log_base_name(record->file));
         break;
-    case TB_LOG_FIELD_LINE:
-        (void)tb_fmt_write(tb_log_text_put, text, "%d", record->line);
+    case TB_LOG_PLACEHOLDER_LINE:
+        tb_log_put_integer(text, record->line);
         break;
-    case TB_LOG_FIELD_THREAD:
-        (void)tb_fmt_write(tb_log_text_put, text, "%llu", (unsigned long long)record->thread);
+    case TB_LOG_PLACEHOLDER_THREAD:
+        tb_log_put_unsigned(text, record->thread);
         break;
-    case TB_LOG_FIELD_NONE:
+    case TB_LOG_PLACEHOLDER_FIELDS:
+        tb_log_put_fields(text, record);
+        break;
+    case TB_LOG_PLACEHOLDER_NONE:
         break;
     }
 }
@@ -462,9 +538,9 @@ static void tb_log_render(tb_log_text *text, const char *format, const tb_log_re
         {
             close = memchr(format + at + 1, '}', length - at - 1);
             TB_ASSERT(close != NULL);
-            tb_log_put_field(text,
-                             tb_log_field_named(format + at + 1, (size_t)(close - format) - at - 1),
-                             record, look);
+            tb_log_put_placeholder(
+                text, tb_log_placeholder_named(format + at + 1, (size_t)(close - format) - at - 1),
+                record, look);
             at = (size_t)(close - format) + 1;
             continue;
         }
@@ -481,21 +557,16 @@ size_t tb_log_format_record(const char *format, const tb_log_record *record, cha
                             size_t capacity)
 {
     tb_log_text text = {0};
-    size_t copied = {0};
+    size_t length = {0};
     const tb_log_level_look plain = TB_LOG_LEVEL_LOOK_PLAIN;
     TB_ASSERT(format != NULL && record != NULL && (buffer != NULL || capacity == 0));
+    TB_ASSERT(record->fields != NULL || record->field_count == 0);
     TB_ASSERT(tb_log_format_is_valid(format));
     tb_log_text_start(&text);
     tb_log_render(&text, format, record, &plain);
-    if (capacity > 0)
-    {
-        copied = text.length < capacity ? text.length : capacity - 1;
-        memcpy(buffer, text.bytes, copied);
-        buffer[copied] = '\0';
-    }
-    copied = text.length;
+    length = tb_log_text_copy(&text, buffer, capacity);
     tb_log_text_end(&text);
-    return copied;
+    return length;
 }
 
 /* ---------------------------------------------------------------------------
@@ -553,25 +624,17 @@ tb_log_handler *tb_log_handler_create(tb_log_handler_write *write,
     return handler;
 }
 
-tb_log_result tb_log_handler_open_file(const char *path, bool append, tb_log_handler **handler)
+tb_log_result tb_log_handler_open_file(const char *path, const tb_log_file_options *options,
+                                       tb_log_handler **handler)
 {
-    tb_file file = {0};
-    uint64_t end = {0};
-    unsigned flags = TB_FILE_WRITE | TB_FILE_CREATE;
+    tb_log_file file = {0};
+    tb_log_result result = TB_LOG_OK;
     TB_ASSERT(path != NULL && handler != NULL);
     *handler = NULL;
-    if (!append)
+    result = tb_log_file_open(&file, path, options);
+    if (result != TB_LOG_OK)
     {
-        flags |= TB_FILE_TRUNCATE;
-    }
-    if (tb_file_open((tb_path_view){path, tb_str_length(path)}, flags, &file) != TB_FS_OK)
-    {
-        return TB_LOG_OS_ERROR;
-    }
-    if (append && tb_file_seek(&file, 0, TB_FILE_END, &end) != TB_FS_OK)
-    {
-        (void)tb_file_close(&file);
-        return TB_LOG_OS_ERROR;
+        return result;
     }
     *handler = tb_log_handler_make(TB_LOG_TO_FILE);
     (*handler)->file = file;
@@ -602,33 +665,26 @@ static bool tb_log_stream_write(bool to_error, const char *bytes, size_t length)
     return to_error ? tb_fmt_flush_error() : tb_fmt_flush();
 }
 
-static bool tb_log_file_write(tb_file *file, const char *bytes, size_t length)
-{
-    size_t offset = {0};
-    while (offset < length)
-    {
-        size_t written = {0};
-        if (tb_file_write(file, bytes + offset, length - offset, &written) != TB_FS_OK ||
-            written == 0)
-        {
-            return false;
-        }
-        offset += written;
-    }
-    return tb_file_flush(file) == TB_FS_OK;
-}
-
 /* How often a handler's failure is said on standard error, at most. */
 #define TB_LOG_REPORT_INTERVAL_NANOSECONDS UINT64_C(10000000000)
 /* Room for the line that says it. */
 #define TB_LOG_REPORT_CAPACITY 512
 
+/* What a handler failed to do. */
+typedef enum tb_log_failure
+{
+    TB_LOG_FAILED_TO_WRITE,
+    TB_LOG_FAILED_TO_FLUSH,
+    TB_LOG_FAILED_TO_ROTATE
+} tb_log_failure;
+
 /* Called under the lock when a handler fails: the failure is counted, and
  * said on standard error, at most once every interval for each handler, as
  * Python's Handler.handleError does. It is written straight to the stream,
  * never through a logger, so it cannot recurse; and a failure is no failure
- * of the caller's, which carries on. `logger` is NULL for a flush. */
-static void tb_log_handler_failed(tb_log_handler *handler, const char *logger)
+ * of the caller's, which carries on. `logger` is the record's, for a write. */
+static void tb_log_handler_failed(tb_log_handler *handler, tb_log_failure failure,
+                                  const char *logger)
 {
     char line[TB_LOG_REPORT_CAPACITY] = {0};
     size_t length = {0};
@@ -640,22 +696,30 @@ static void tb_log_handler_failed(tb_log_handler *handler, const char *logger)
     }
     handler->reported = true;
     handler->reported_at = now;
-    if (logger != NULL)
+    switch (failure)
     {
+    case TB_LOG_FAILED_TO_WRITE:
         length =
             tb_fmt_buffer(line, sizeof(line),
                           "log: a handler failed to write a record of \"%s\" (failures so far: "
                           "%zu); logging carries on, and says this at most once every "
                           "10 seconds for each handler\n",
                           logger, handler->failures);
-    }
-    else
-    {
+        break;
+    case TB_LOG_FAILED_TO_FLUSH:
         length = tb_fmt_buffer(line, sizeof(line),
                                "log: a handler failed to flush (failures so far: %zu); logging "
                                "carries on, and says this at most once every 10 seconds for "
                                "each handler\n",
                                handler->failures);
+        break;
+    case TB_LOG_FAILED_TO_ROTATE:
+        length = tb_fmt_buffer(line, sizeof(line),
+                               "log: a handler failed to rotate its file (failures so far: %zu); "
+                               "logging carries on in the same file, and says this at most once "
+                               "every 10 seconds for each handler\n",
+                               handler->failures);
+        break;
     }
     if (length >= sizeof(line))
     {
@@ -664,12 +728,26 @@ static void tb_log_handler_failed(tb_log_handler *handler, const char *logger)
     tb_platform_write_error(line, length);
 }
 
-/* Called under the lock. */
-static bool tb_log_handler_emit(tb_log_handler *handler, const tb_log_record *record)
+/* Called under the lock: the record as the handler's formatter writes it,
+ * without its final newline. */
+static void tb_log_handler_format_record(tb_log_handler *handler, const tb_log_record *record,
+                                         tb_log_text *text)
 {
-    tb_log_text text = {0};
     tb_log_level_look look = TB_LOG_LEVEL_LOOK_PLAIN;
-    bool written = false;
+    switch (handler->formatter)
+    {
+    case TB_LOG_FORMATTER_JSON:
+        tb_log_put_json(text, record);
+        return;
+    case TB_LOG_FORMATTER_LOGFMT:
+        tb_log_put_logfmt(text, record);
+        return;
+    case TB_LOG_FORMATTER_FUNCTION:
+        handler->format_function(handler->format_context, record, tb_log_text_put, text);
+        return;
+    case TB_LOG_FORMATTER_TEXT:
+        break;
+    }
     if (handler->styler != NULL)
     {
         handler->styler(handler->styler_context, record->level, &look.before, &look.after);
@@ -686,9 +764,19 @@ static bool tb_log_handler_emit(tb_log_handler *handler, const tb_log_record *re
         look.colored = tb_color_enabled(to_error ? TB_PROCESS_ERROR : TB_PROCESS_OUTPUT);
         look.style = tb_log_level_color(record->level);
     }
-    tb_log_text_start(&text);
-    tb_log_render(&text, handler->format != NULL ? handler->format : TB_LOG_DEFAULT_FORMAT, record,
+    tb_log_render(text, handler->format != NULL ? handler->format : TB_LOG_DEFAULT_FORMAT, record,
                   &look);
+}
+
+/* Called under the lock. Returns false when the handler failed: to write
+ * the record, or to rotate its file before writing it there all the same. */
+static bool tb_log_handler_emit(tb_log_handler *handler, const tb_log_record *record)
+{
+    tb_log_text text = {0};
+    bool written = false;
+    bool rotation_failed = false;
+    tb_log_text_start(&text);
+    tb_log_handler_format_record(handler, record, &text);
     tb_log_text_put(&text, "\n", 1);
     switch (handler->destination)
     {
@@ -701,18 +789,22 @@ static bool tb_log_handler_emit(tb_log_handler *handler, const tb_log_record *re
         written = tb_log_stream_write(false, text.bytes, text.length);
         break;
     case TB_LOG_TO_FILE:
-        written = tb_log_file_write(&handler->file, text.bytes, text.length);
+        written = tb_log_file_write(&handler->file, text.bytes, text.length, &rotation_failed);
         break;
     case TB_LOG_TO_FUNCTION:
         written = handler->deliver(handler->context, record, text.bytes, text.length);
         break;
     }
     tb_log_text_end(&text);
+    if (rotation_failed)
+    {
+        tb_log_handler_failed(handler, TB_LOG_FAILED_TO_ROTATE, record->name);
+    }
     if (!written)
     {
-        tb_log_handler_failed(handler, record->name);
+        tb_log_handler_failed(handler, TB_LOG_FAILED_TO_WRITE, record->name);
     }
-    return written;
+    return written && !rotation_failed;
 }
 
 static bool tb_log_handler_deliver_flush(tb_log_handler *handler)
@@ -729,7 +821,7 @@ static bool tb_log_handler_deliver_flush(tb_log_handler *handler)
     case TB_LOG_TO_STDOUT:
         return tb_fmt_flush();
     case TB_LOG_TO_FILE:
-        return tb_file_flush(&handler->file) == TB_FS_OK;
+        return tb_log_file_flush(&handler->file);
     case TB_LOG_TO_FUNCTION:
         return handler->deliver_flush == NULL || handler->deliver_flush(handler->context);
     }
@@ -742,7 +834,7 @@ static bool tb_log_handler_flush_locked(tb_log_handler *handler)
     const bool flushed = tb_log_handler_deliver_flush(handler);
     if (!flushed)
     {
-        tb_log_handler_failed(handler, NULL);
+        tb_log_handler_failed(handler, TB_LOG_FAILED_TO_FLUSH, NULL);
     }
     return flushed;
 }
@@ -752,6 +844,9 @@ static void tb_log_handler_reset_static(tb_log_handler *handler)
     tb_str_free(NULL, handler->format);
     handler->format = NULL;
     handler->level = TB_LOG_NOTSET;
+    handler->formatter = TB_LOG_FORMATTER_TEXT;
+    handler->format_function = NULL;
+    handler->format_context = NULL;
     handler->styler = NULL;
     handler->styler_context = NULL;
     handler->failures = 0;
@@ -773,7 +868,7 @@ static bool tb_log_handler_drop(tb_log_handler *handler)
     flushed = tb_log_handler_flush_locked(handler);
     if (handler->destination == TB_LOG_TO_FILE)
     {
-        flushed = tb_file_close(&handler->file) == TB_FS_OK && flushed;
+        flushed = tb_log_file_close(&handler->file) && flushed;
     }
     tb_str_free(NULL, handler->format);
     tb_free(handler);
@@ -883,6 +978,74 @@ tb_log_result tb_log_handler_set_styler(tb_log_handler *handler, tb_log_styler *
     handler->styler_context = context;
     tb_log_leave();
     return TB_LOG_OK;
+}
+
+tb_log_result tb_log_handler_set_formatter(tb_log_handler *handler, tb_log_formatter formatter)
+{
+    TB_ASSERT(handler != NULL);
+    if (!tb_log_enter())
+    {
+        return TB_LOG_REENTRANT;
+    }
+    if (formatter != TB_LOG_FORMATTER_TEXT && formatter != TB_LOG_FORMATTER_JSON &&
+        formatter != TB_LOG_FORMATTER_LOGFMT)
+    {
+        tb_log_leave();
+        return TB_LOG_INVALID;
+    }
+    handler->formatter = formatter;
+    handler->format_function = NULL;
+    handler->format_context = NULL;
+    tb_log_leave();
+    return TB_LOG_OK;
+}
+
+tb_log_result tb_log_handler_set_formatter_function(tb_log_handler *handler,
+                                                    tb_log_formatter_function *function,
+                                                    void *context)
+{
+    TB_ASSERT(handler != NULL && function != NULL);
+    if (!tb_log_enter())
+    {
+        return TB_LOG_REENTRANT;
+    }
+    handler->formatter = TB_LOG_FORMATTER_FUNCTION;
+    handler->format_function = function;
+    handler->format_context = context;
+    tb_log_leave();
+    return TB_LOG_OK;
+}
+
+tb_log_formatter tb_log_handler_formatter(tb_log_handler *handler)
+{
+    tb_log_formatter formatter = TB_LOG_FORMATTER_TEXT;
+    bool taken = false;
+    TB_ASSERT(handler != NULL);
+    taken = tb_log_read_begin();
+    formatter = handler->formatter;
+    tb_log_read_end(taken);
+    return formatter;
+}
+
+tb_log_result tb_log_handler_rotate(tb_log_handler *handler)
+{
+    tb_log_result result = TB_LOG_OK;
+    TB_ASSERT(handler != NULL);
+    if (!tb_log_enter())
+    {
+        return TB_LOG_REENTRANT;
+    }
+    if (handler->destination != TB_LOG_TO_FILE)
+    {
+        result = TB_LOG_INVALID;
+    }
+    else if (!tb_log_file_rotate(&handler->file))
+    {
+        tb_log_handler_failed(handler, TB_LOG_FAILED_TO_ROTATE, NULL);
+        result = TB_LOG_IO;
+    }
+    tb_log_leave();
+    return result;
 }
 
 tb_log_result tb_log_handler_flush(tb_log_handler *handler)
@@ -1295,20 +1458,206 @@ size_t tb_log_handler_count(tb_log *log)
     return count;
 }
 
+/* A copy of fields in one block: the fields, then the bytes of their keys,
+ * terminated, and of their text. A key given more than once keeps its last
+ * value. `count` is not 0, and the fields are valid. */
+static tb_log_field *tb_log_fields_copy(const tb_log_field *fields, size_t count, size_t *kept)
+{
+    size_t bytes = count * sizeof(tb_log_field);
+    tb_log_field *copy = NULL;
+    char *at = NULL;
+    size_t made = {0};
+    for (size_t index = 0; index < count; index++)
+    {
+        const bool is_text = fields[index].type == TB_LOG_FIELD_TEXT;
+        if (!tb_size_add(bytes, tb_str_length(fields[index].key) + 1, &bytes) ||
+            !tb_size_add(bytes, is_text ? fields[index].length : 0, &bytes))
+        {
+            tb_fatal("a logger's fields are larger than memory");
+        }
+    }
+    copy = tb_malloc(bytes);
+    at = (char *)copy + count * sizeof(tb_log_field);
+    for (size_t index = 0; index < count; index++)
+    {
+        const size_t key_length = tb_str_length(fields[index].key) + 1;
+        bool given_again = false;
+        for (size_t later = index + 1; later < count && !given_again; later++)
+        {
+            given_again = tb_log_keys_equal(fields[index].key, fields[later].key);
+        }
+        if (given_again)
+        {
+            continue;
+        }
+        copy[made] = fields[index];
+        memcpy(at, fields[index].key, key_length);
+        copy[made].key = at;
+        at += key_length;
+        if (fields[index].type == TB_LOG_FIELD_TEXT)
+        {
+            /* Its own bytes, and a pointer into the block even when it has
+             * none: nothing of the caller's is kept. */
+            copy[made].text = at;
+            if (fields[index].length > 0)
+            {
+                memcpy(at, fields[index].text, fields[index].length);
+                at += fields[index].length;
+            }
+        }
+        made++;
+    }
+    *kept = made;
+    return copy;
+}
+
+tb_log_result tb_log_set_fields(tb_log *log, const tb_log_field *fields, size_t count)
+{
+    tb_log_result result = TB_LOG_OK;
+    tb_log_field *copy = NULL;
+    size_t kept = {0};
+    TB_ASSERT(log != NULL && (fields != NULL || count == 0));
+    if (tb_log_inside)
+    {
+        return TB_LOG_REENTRANT;
+    }
+    result = tb_log_fields_check(fields, count);
+    if (result != TB_LOG_OK)
+    {
+        return result;
+    }
+    if (count > 0)
+    {
+        copy = tb_log_fields_copy(fields, count, &kept);
+    }
+    (void)tb_log_enter();
+    if (log->field_count > 0)
+    {
+        tb_log_carrying_count--;
+    }
+    if (kept > 0)
+    {
+        tb_log_carrying_count++;
+    }
+    tb_free(log->fields);
+    log->fields = copy;
+    log->field_count = kept;
+    tb_log_leave();
+    return TB_LOG_OK;
+}
+
+size_t tb_log_field_count(tb_log *log)
+{
+    size_t count = {0};
+    bool taken = false;
+    TB_ASSERT(log != NULL);
+    taken = tb_log_read_begin();
+    count = log->field_count;
+    tb_log_read_end(taken);
+    return count;
+}
+
 /* ---------------------------------------------------------------------------
  * Records.
  * ------------------------------------------------------------------------- */
 
+/* Called under the lock: gives a record to the logger's handlers and its
+ * ancestors', up to a logger that does not propagate. */
+static tb_log_result tb_log_deliver(tb_log *log, const tb_log_record *record)
+{
+    tb_log_result result = TB_LOG_OK;
+    for (tb_log *at = log; at != NULL; at = at->propagate ? at->parent : NULL)
+    {
+        for (size_t index = 0; index < at->handler_count; index++)
+        {
+            tb_log_handler *const handler = at->handlers[index];
+            if (record->level >= handler->level && !tb_log_handler_emit(handler, record))
+            {
+                result = TB_LOG_IO;
+            }
+        }
+    }
+    return result;
+}
+
+/* Called under the lock: how many fields the logger and its ancestors carry. */
+static size_t tb_log_carried_field_count(const tb_log *log)
+{
+    size_t carried = {0};
+    for (const tb_log *at = log; at != NULL; at = at->parent)
+    {
+        carried += at->field_count;
+    }
+    return carried;
+}
+
+/* Called under the lock: gathers a record's fields and delivers it. They are
+ * the fields the logger's ancestors carry, the root's first, then the
+ * logger's, then the call's, each key once: of a key given more than once
+ * the last stays. They are gathered on the stack while they are few. */
+static tb_log_result tb_log_deliver_with_fields(tb_log *log, tb_log_record *record,
+                                                const tb_log_field *fields, size_t count,
+                                                size_t carried)
+{
+    tb_log_field local[TB_LOG_FIELDS_LOCAL] = {0};
+    tb_log_field *heap = NULL;
+    tb_log_field *all = local;
+    const size_t total = carried + count;
+    size_t offset = carried;
+    size_t kept = {0};
+    tb_log_result result = TB_LOG_OK;
+    if (total > TB_LOG_FIELDS_LOCAL)
+    {
+        heap = tb_malloc(total * sizeof(tb_log_field));
+        all = heap;
+    }
+    /* The nearest logger's fields are the last of the carried ones. */
+    for (const tb_log *at = log; at != NULL; at = at->parent)
+    {
+        if (at->field_count > 0)
+        {
+            offset -= at->field_count;
+            memcpy(&all[offset], at->fields, at->field_count * sizeof(tb_log_field));
+        }
+    }
+    if (count > 0)
+    {
+        memcpy(&all[carried], fields, count * sizeof(tb_log_field));
+    }
+    for (size_t index = 0; index < total; index++)
+    {
+        bool given_again = false;
+        for (size_t later = index + 1; later < total && !given_again; later++)
+        {
+            given_again = tb_log_keys_equal(all[index].key, all[later].key);
+        }
+        if (!given_again)
+        {
+            all[kept] = all[index];
+            kept++;
+        }
+    }
+    record->fields = all;
+    record->field_count = kept;
+    result = tb_log_deliver(log, record);
+    record->fields = NULL;
+    record->field_count = 0;
+    tb_free(heap);
+    return result;
+}
+
 /* Gives a whole record to the logger's handlers and its ancestors'; called
  * inside, with the lock not yet taken. */
 static tb_log_result tb_log_dispatch(tb_log *log, tb_log_level level, const char *file, int line,
-                                     const char *message, size_t length)
+                                     const char *message, size_t length, const tb_log_field *fields,
+                                     size_t field_count)
 {
     tb_log_result result = TB_LOG_OK;
     char label[TB_LOG_LEVEL_LABEL_CAPACITY] = {0};
     const int64_t now = tb_platform_utc_nanoseconds();
     int64_t seconds = now / TB_LOG_NANOSECONDS_PER_SECOND;
     int64_t nanoseconds = now % TB_LOG_NANOSECONDS_PER_SECOND;
+    size_t carried = {0};
     tb_log_record record = {0};
     /* Before 1970 the remainder is negative; the record's never is. */
     if (nanoseconds < 0)
@@ -1332,38 +1681,51 @@ static tb_log_result tb_log_dispatch(tb_log *log, tb_log_level level, const char
         (void)tb_fmt_buffer(label, sizeof(label), "LEVEL %d", level);
         record.level_name = label;
     }
-    for (tb_log *at = log; at != NULL; at = at->propagate ? at->parent : NULL)
+    if (tb_log_carrying_count > 0)
     {
-        for (size_t index = 0; index < at->handler_count; index++)
-        {
-            tb_log_handler *const handler = at->handlers[index];
-            if (level >= handler->level && !tb_log_handler_emit(handler, &record))
-            {
-                result = TB_LOG_IO;
-            }
-        }
+        carried = tb_log_carried_field_count(log);
+    }
+    if (carried == 0 && field_count == 0)
+    {
+        /* A record without fields pays nothing for them. */
+        result = tb_log_deliver(log, &record);
+    }
+    else
+    {
+        result = tb_log_deliver_with_fields(log, &record, fields, field_count, carried);
     }
     tb_log_give();
     return result;
 }
 
-/* Called inside: checks the message, then dispatches it. */
+/* Called inside: checks the message and the fields, then dispatches them. */
 static tb_log_result tb_log_send(tb_log *log, tb_log_level level, const char *file, int line,
-                                 const char *message, size_t length)
+                                 const char *message, size_t length, const tb_log_field *fields,
+                                 size_t field_count)
 {
     if (!tb_log_text_is_valid(message, length))
     {
         return TB_LOG_INVALID;
     }
-    return tb_log_dispatch(log, level, file, line, message, length);
+    if (field_count > 0)
+    {
+        const tb_log_result checked = tb_log_fields_check(fields, field_count);
+        if (checked != TB_LOG_OK)
+        {
+            return checked;
+        }
+    }
+    return tb_log_dispatch(log, level, file, line, message, length, fields, field_count);
 }
 
 tb_log_result tb_log_write(tb_log *log, tb_log_level level, const char *file, int line,
-                           const char *message, size_t length)
+                           const char *message, size_t length, const tb_log_field *fields,
+                           size_t field_count)
 {
     tb_log_text text = {0};
     tb_log_result result = TB_LOG_OK;
     TB_ASSERT(log != NULL && (message != NULL || length == 0));
+    TB_ASSERT(fields != NULL || field_count == 0);
     if (tb_log_inside)
     {
         return TB_LOG_REENTRANT;
@@ -1380,18 +1742,20 @@ tb_log_result tb_log_write(tb_log *log, tb_log_level level, const char *file, in
     /* A terminated copy, which every record's message is. */
     tb_log_text_start(&text);
     tb_log_text_put(&text, message, length);
-    result = tb_log_send(log, level, file, line, text.bytes, length);
+    result = tb_log_send(log, level, file, line, text.bytes, length, fields, field_count);
     tb_log_text_end(&text);
     tb_log_inside = false;
     return result;
 }
 
 tb_log_result tb_log_vformat(tb_log *log, tb_log_level level, const char *file, int line,
-                             const char *format, va_list arguments)
+                             const tb_log_field *fields, size_t field_count, const char *format,
+                             va_list arguments)
 {
     tb_log_text text = {0};
     tb_log_result result = TB_LOG_OK;
     TB_ASSERT(log != NULL && format != NULL);
+    TB_ASSERT(fields != NULL || field_count == 0);
     if (tb_log_inside)
     {
         return TB_LOG_REENTRANT;
@@ -1408,19 +1772,19 @@ tb_log_result tb_log_vformat(tb_log *log, tb_log_level level, const char *file, 
     tb_log_inside = true;
     tb_log_text_start(&text);
     (void)tb_fmt_vwrite(tb_log_text_put, &text, format, arguments);
-    result = tb_log_send(log, level, file, line, text.bytes, text.length);
+    result = tb_log_send(log, level, file, line, text.bytes, text.length, fields, field_count);
     tb_log_text_end(&text);
     tb_log_inside = false;
     return result;
 }
 
 tb_log_result tb_log_format(tb_log *log, tb_log_level level, const char *file, int line,
-                            const char *format, ...)
+                            const tb_log_field *fields, size_t field_count, const char *format, ...)
 {
     va_list arguments;
     tb_log_result result = TB_LOG_OK;
     va_start(arguments, format);
-    result = tb_log_vformat(log, level, file, line, format, arguments);
+    result = tb_log_vformat(log, level, file, line, fields, field_count, format, arguments);
     va_end(arguments);
     return result;
 }
@@ -1438,6 +1802,7 @@ tb_log_result tb_log_shutdown(void)
     {
         tb_log *const logger = tb_log_loggers[index];
         flushed = tb_log_clear_handlers_locked(logger, true) && flushed;
+        tb_free(logger->fields);
         tb_free(logger->name);
         tb_free(logger);
     }
@@ -1450,6 +1815,10 @@ tb_log_result tb_log_shutdown(void)
     tb_log_default_handler.references = 1; /* the root's */
     tb_log_root.handlers[0] = &tb_log_default_handler;
     tb_log_root.handler_count = 1;
+    tb_free(tb_log_root.fields);
+    tb_log_root.fields = NULL;
+    tb_log_root.field_count = 0;
+    tb_log_carrying_count = 0;
     tb_log_root.level = TB_LOG_DEBUG;
     tb_platform_atomic_u32_store(&tb_log_root.effective, TB_LOG_DEBUG);
     memset(&tb_log_levels[TB_LOG_ENGINE_LEVEL_COUNT], 0,

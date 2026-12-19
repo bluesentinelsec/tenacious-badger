@@ -2,13 +2,11 @@
 #include "prefs.h"
 
 #include "badger/fmt.h"
-#include "badger/json.h"
 #include "badger/str.h"
 
 #include <string.h>
 
 #define PREFS_COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
-#define PREFS_FIELD(member) .offset = offsetof(prefs, member), .size = sizeof(((prefs *)0)->member)
 
 const char *const prefs_look_names[PREFS_LOOK_COUNT] = {"badger", "solarized", "classic"};
 
@@ -18,119 +16,137 @@ static const char *const prefs_languages[] = {"English", "Spanish", "French", "G
 static const char *const prefs_looks[PREFS_LOOK_COUNT] = {"Badger", "Solarized", "Classic"};
 static const char *const prefs_wraps[] = {"Off", "At the window", "At a column"};
 
-static const tb_inspector_field prefs_general[] = {
+/* Every member, a page after another: prefs_pages says where each page's
+ * begin. */
+static const tb_data_member prefs_table[] = {
+    /* General. */
     {.name = "name",
      .label = "Your name",
-     .type = TB_INSPECTOR_TEXT,
+     .kind = TB_DATA_KIND_STRING,
      .doc = "Written into what you make. 1 to 31 characters.",
-     PREFS_FIELD(name)},
+     .default_json = "\"Player\"",
+     TB_DATA_MEMBER(prefs, name)},
     {.name = "language",
      .label = "Language",
-     .type = TB_INSPECTOR_ENUM,
+     .kind = TB_DATA_KIND_ENUM,
      .choices = prefs_languages,
      .choice_count = PREFS_COUNT_OF(prefs_languages),
-     PREFS_FIELD(language)},
+     TB_DATA_MEMBER(prefs, language)},
     {.name = "autosave",
      .label = "Save as I work",
-     .type = TB_INSPECTOR_BOOL,
+     .kind = TB_DATA_KIND_BOOL,
      .group = "Saving",
-     PREFS_FIELD(autosave)},
+     .default_json = "true",
+     TB_DATA_MEMBER(prefs, autosave)},
     {.name = "autosave_minutes",
      .label = "Every (minutes)",
-     .type = TB_INSPECTOR_INT,
+     .kind = TB_DATA_KIND_INT,
      .group = "Saving",
      .minimum = 1.0,
      .maximum = 60.0,
      .doc = "From 1 to 60.",
-     PREFS_FIELD(autosave_minutes)},
+     .default_json = "5",
+     TB_DATA_MEMBER(prefs, autosave_minutes)},
     {.name = "check_updates",
      .label = "Look for updates",
-     .type = TB_INSPECTOR_BOOL,
-     PREFS_FIELD(check_updates)},
-};
-
-static const tb_inspector_field prefs_appearance[] = {
+     .kind = TB_DATA_KIND_BOOL,
+     .default_json = "true",
+     TB_DATA_MEMBER(prefs, check_updates)},
+    /* Appearance. */
     {.name = "look",
      .label = "Look",
-     .type = TB_INSPECTOR_ENUM,
+     .kind = TB_DATA_KIND_ENUM,
      .choices = prefs_looks,
      .choice_count = PREFS_LOOK_COUNT,
-     PREFS_FIELD(look)},
-    {.name = "dark", .label = "Dark", .type = TB_INSPECTOR_BOOL, PREFS_FIELD(dark)},
+     TB_DATA_MEMBER(prefs, look)},
+    {.name = "dark",
+     .label = "Dark",
+     .kind = TB_DATA_KIND_BOOL,
+     .default_json = "true",
+     TB_DATA_MEMBER(prefs, dark)},
     {.name = "accent",
      .label = "Accent",
-     .type = TB_INSPECTOR_COLOR,
+     .kind = TB_DATA_KIND_COLOR,
      .doc = "The color of what is chosen.",
-     PREFS_FIELD(accent)},
-};
-
-static const tb_inspector_field prefs_editor[] = {
+     .default_json = "[0.04, 0.52, 1, 1]",
+     TB_DATA_MEMBER(prefs, accent)},
+    /* Editor. */
     {.name = "font_size",
      .label = "Font size",
-     .type = TB_INSPECTOR_INT,
+     .kind = TB_DATA_KIND_INT,
      .minimum = 8.0,
      .maximum = 32.0,
-     PREFS_FIELD(font_size)},
+     .default_json = "14",
+     TB_DATA_MEMBER(prefs, font_size)},
     {.name = "tab_width",
      .label = "Tab width",
-     .type = TB_INSPECTOR_INT,
+     .kind = TB_DATA_KIND_INT,
      .group = "Indentation",
      .minimum = 1.0,
      .maximum = 16.0,
-     PREFS_FIELD(tab_width)},
+     .default_json = "4",
+     TB_DATA_MEMBER(prefs, tab_width)},
     {.name = "spaces",
      .label = "Indent with spaces",
-     .type = TB_INSPECTOR_BOOL,
+     .kind = TB_DATA_KIND_BOOL,
      .group = "Indentation",
-     PREFS_FIELD(spaces)},
+     .default_json = "true",
+     TB_DATA_MEMBER(prefs, spaces)},
     {.name = "show_whitespace",
      .label = "Show whitespace",
-     .type = TB_INSPECTOR_BOOL,
+     .kind = TB_DATA_KIND_BOOL,
      .group = "Indentation",
-     PREFS_FIELD(show_whitespace)},
+     TB_DATA_MEMBER(prefs, show_whitespace)},
     {.name = "wrap",
      .label = "Wrap lines",
-     .type = TB_INSPECTOR_ENUM,
+     .kind = TB_DATA_KIND_ENUM,
      .group = "Wrapping",
      .choices = prefs_wraps,
      .choice_count = PREFS_COUNT_OF(prefs_wraps),
-     PREFS_FIELD(wrap)},
+     TB_DATA_MEMBER(prefs, wrap)},
     {.name = "wrap_column",
      .label = "Column",
-     .type = TB_INSPECTOR_INT,
+     .kind = TB_DATA_KIND_INT,
      .group = "Wrapping",
      .minimum = 40.0,
      .maximum = 200.0,
-     PREFS_FIELD(wrap_column)},
-};
-
-static const tb_inspector_field prefs_audio[] = {
+     .default_json = "100",
+     TB_DATA_MEMBER(prefs, wrap_column)},
+    /* Audio. */
     {.name = "master",
      .label = "Master",
-     .type = TB_INSPECTOR_FLOAT,
+     .kind = TB_DATA_KIND_FLOAT,
      .minimum = 0.0,
      .maximum = 1.0,
      .step = 0.05,
-     PREFS_FIELD(master)},
+     .default_json = "0.8",
+     TB_DATA_MEMBER(prefs, master)},
     {.name = "music",
      .label = "Music",
-     .type = TB_INSPECTOR_FLOAT,
+     .kind = TB_DATA_KIND_FLOAT,
      .minimum = 0.0,
      .maximum = 1.0,
      .step = 0.05,
-     PREFS_FIELD(music)},
+     .default_json = "0.6",
+     TB_DATA_MEMBER(prefs, music)},
     {.name = "effects",
      .label = "Effects",
-     .type = TB_INSPECTOR_FLOAT,
+     .kind = TB_DATA_KIND_FLOAT,
      .minimum = 0.0,
      .maximum = 1.0,
      .step = 0.05,
-     PREFS_FIELD(effects)},
+     .default_json = "0.8",
+     TB_DATA_MEMBER(prefs, effects)},
     {.name = "mute_unfocused",
      .label = "Mute in the background",
-     .type = TB_INSPECTOR_BOOL,
-     PREFS_FIELD(mute_unfocused)},
+     .kind = TB_DATA_KIND_BOOL,
+     .default_json = "true",
+     TB_DATA_MEMBER(prefs, mute_unfocused)},
 };
+
+/* Where each page's members begin in the table, and one past the last. */
+static const size_t prefs_pages[PREFS_CATEGORY_COUNT + 1] = {0, 5, 8, 14,
+                                                             PREFS_COUNT_OF(prefs_table)};
 
 const char *prefs_category_name(prefs_category category)
 {
@@ -139,133 +155,33 @@ const char *prefs_category_name(prefs_category category)
                : "";
 }
 
-const tb_inspector_field *prefs_fields(prefs_category category, size_t *count)
+const tb_data_member *prefs_members(size_t *count)
 {
-    switch (category)
+    *count = PREFS_COUNT_OF(prefs_table);
+    return prefs_table;
+}
+
+const tb_data_member *prefs_fields(prefs_category category, size_t *count)
+{
+    if ((int32_t)category < 0 || category >= PREFS_CATEGORY_COUNT)
     {
-    case PREFS_GENERAL:
-        *count = PREFS_COUNT_OF(prefs_general);
-        return prefs_general;
-    case PREFS_APPEARANCE:
-        *count = PREFS_COUNT_OF(prefs_appearance);
-        return prefs_appearance;
-    case PREFS_EDITOR:
-        *count = PREFS_COUNT_OF(prefs_editor);
-        return prefs_editor;
-    case PREFS_AUDIO:
-        *count = PREFS_COUNT_OF(prefs_audio);
-        return prefs_audio;
-    case PREFS_CATEGORY_COUNT:
-        break;
+        *count = 0;
+        return NULL;
     }
-    *count = 0;
-    return NULL;
+    *count = prefs_pages[category + 1] - prefs_pages[category];
+    return &prefs_table[prefs_pages[category]];
 }
 
 void prefs_defaults(prefs *values)
 {
-    *values = (prefs){.name = "Player",
-                      .autosave = true,
-                      .autosave_minutes = 5,
-                      .check_updates = true,
-                      .dark = true,
-                      .accent = {0.04f, 0.52f, 1.0f, 1.0f},
-                      .font_size = 14,
-                      .tab_width = 4,
-                      .spaces = true,
-                      .wrap_column = 100,
-                      .master = 0.8f,
-                      .music = 0.6f,
-                      .effects = 0.8f,
-                      .mute_unfocused = true};
-}
-
-/* A field's value in a prefs, through the inspector's reading of a
- * structure: one reading for the window, the file and this. */
-static bool prefs_get(const prefs *values, const tb_inspector_field *field,
-                      tb_inspector_value *value)
-{
-    /* The source reads, and never writes, through `get`. */
-    const tb_inspector_source source =
-        tb_inspector_struct_source(field, 1, (void *)(uintptr_t)values);
-
-    *value = (tb_inspector_value){.type = field->type};
-    return source.get(source.object, field, value);
-}
-
-static bool prefs_set(prefs *values, const tb_inspector_field *field,
-                      const tb_inspector_value *value)
-{
-    const tb_inspector_source source = tb_inspector_struct_source(field, 1, values);
-
-    return source.set(source.object, field, value);
-}
-
-/* A field's value as a file's text. */
-static void prefs_value_text(const tb_inspector_field *field, const tb_inspector_value *value,
-                             char *text, size_t capacity)
-{
-    switch (field->type)
-    {
-    case TB_INSPECTOR_BOOL:
-        (void)tb_fmt_buffer(text, capacity, "%s", value->boolean ? "true" : "false");
-        break;
-    case TB_INSPECTOR_INT:
-        (void)tb_fmt_buffer(text, capacity, "%d", (int)value->integer);
-        break;
-    case TB_INSPECTOR_FLOAT:
-        (void)tb_fmt_buffer(text, capacity, "%g", value->number);
-        break;
-    case TB_INSPECTOR_TEXT:
-        (void)tb_fmt_buffer(text, capacity, "%s", value->text);
-        break;
-    case TB_INSPECTOR_ENUM:
-        (void)tb_fmt_buffer(text, capacity, "%s",
-                            value->choice >= 0 && (size_t)value->choice < field->choice_count
-                                ? field->choices[value->choice]
-                                : "");
-        break;
-    case TB_INSPECTOR_COLOR:
-        if (capacity >= TB_COLOR_TEXT_SIZE)
-        {
-            tb_color_format(value->color, true, text);
-        }
-        break;
-    case TB_INSPECTOR_VEC2:
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4:
-    case TB_INSPECTOR_TYPE_COUNT:
-        text[0] = '\0';
-        break;
-    }
+    *values = (prefs){0};
+    /* The table's defaults are of its members' kinds: this cannot fail. */
+    (void)tb_data_struct_defaults(prefs_table, PREFS_COUNT_OF(prefs_table), values, NULL);
 }
 
 bool prefs_equal(const prefs *left, const prefs *right)
 {
-    char a[TB_INSPECTOR_TEXT_SIZE] = {0};
-    char b[TB_INSPECTOR_TEXT_SIZE] = {0};
-
-    /* Field by field, as text: a structure's padding is no part of it. */
-    for (int32_t category = 0; category < PREFS_CATEGORY_COUNT; category++)
-    {
-        size_t count = 0;
-        const tb_inspector_field *const fields = prefs_fields((prefs_category)category, &count);
-
-        for (size_t index = 0; index < count; index++)
-        {
-            tb_inspector_value value = {0};
-
-            (void)prefs_get(left, &fields[index], &value);
-            prefs_value_text(&fields[index], &value, a, sizeof(a));
-            (void)prefs_get(right, &fields[index], &value);
-            prefs_value_text(&fields[index], &value, b, sizeof(b));
-            if (!tb_str_equal(a, b))
-            {
-                return false;
-            }
-        }
-    }
-    return true;
+    return tb_data_struct_equal(prefs_table, PREFS_COUNT_OF(prefs_table), left, right);
 }
 
 static bool prefs_refuse(const char **reason, const char *why)
@@ -277,10 +193,9 @@ static bool prefs_refuse(const char **reason, const char *why)
     return false;
 }
 
-bool prefs_check(const tb_inspector_field *field, const tb_inspector_value *value,
-                 const char **reason)
+bool prefs_check(const tb_data_member *field, const tb_data_value *value, const char **reason)
 {
-    if (field->type != TB_INSPECTOR_TEXT)
+    if (field->kind != TB_DATA_KIND_STRING)
     {
         return true;
     }
@@ -303,182 +218,35 @@ bool prefs_check(const tb_inspector_field *field, const tb_inspector_value *valu
     return true;
 }
 
-bool prefs_write(const prefs *values, tb_stream *sink)
+tb_data_result prefs_save(const prefs *values, const char *path, tb_data_struct_error *error)
 {
-    char text[TB_INSPECTOR_TEXT_SIZE] = {0};
-    char line[TB_INSPECTOR_TEXT_SIZE + 64] = {0};
-
-    for (int32_t category = 0; category < PREFS_CATEGORY_COUNT; category++)
-    {
-        size_t count = 0;
-        const tb_inspector_field *const fields = prefs_fields((prefs_category)category, &count);
-        size_t length = tb_fmt_buffer(line, sizeof(line), "%s# %s\n", category > 0 ? "\n" : "",
-                                      prefs_category_name((prefs_category)category));
-
-        if (tb_stream_write_all(sink, line, length) != TB_STREAM_OK)
-        {
-            return false;
-        }
-        for (size_t index = 0; index < count; index++)
-        {
-            tb_inspector_value value = {0};
-
-            (void)prefs_get(values, &fields[index], &value);
-            prefs_value_text(&fields[index], &value, text, sizeof(text));
-            length = tb_fmt_buffer(line, sizeof(line), "%s = %s\n", fields[index].name, text);
-            if (tb_stream_write_all(sink, line, length) != TB_STREAM_OK)
-            {
-                return false;
-            }
-        }
-    }
-    return true;
+    return tb_data_struct_save_file(path, prefs_table, PREFS_COUNT_OF(prefs_table), values, error);
 }
 
-static tb_text prefs_trim(tb_text text)
+tb_data_result prefs_load(prefs *values, const char *path, tb_data_struct_error *error)
 {
-    while (text.length > 0 && (text.bytes[0] == ' ' || text.bytes[0] == '\t'))
+    prefs loaded = *values;
+    tb_data_value name = {0};
+    const char *reason = "";
+
+    const tb_data_result result =
+        tb_data_struct_load_file(path, prefs_table, PREFS_COUNT_OF(prefs_table), &loaded, error);
+    if (result != TB_DATA_OK)
     {
-        text.bytes++;
-        text.length--;
+        return result;
     }
-    while (text.length > 0 &&
-           (text.bytes[text.length - 1] == ' ' || text.bytes[text.length - 1] == '\t' ||
-            text.bytes[text.length - 1] == '\r'))
+    /* The application's own rule, which no table says: a name is not empty. */
+    (void)tb_data_member_get(&prefs_table[0], &loaded, 0, &name);
+    if (!prefs_check(&prefs_table[0], &name, &reason))
     {
-        text.length--;
+        if (error != NULL)
+        {
+            *error = (tb_data_struct_error){.result = TB_DATA_INVALID, .reason = reason};
+            (void)tb_fmt_buffer(error->member, sizeof(error->member), "%s", prefs_table[0].name);
+            (void)tb_fmt_buffer(error->message, sizeof(error->message), "%s: %s", path, reason);
+        }
+        return TB_DATA_INVALID;
     }
-    return text;
-}
-
-static const tb_inspector_field *prefs_field_named(tb_text name)
-{
-    for (int32_t category = 0; category < PREFS_CATEGORY_COUNT; category++)
-    {
-        size_t count = 0;
-        const tb_inspector_field *const fields = prefs_fields((prefs_category)category, &count);
-
-        for (size_t index = 0; index < count; index++)
-        {
-            if (tb_text_equal(name, tb_text_from_cstr(fields[index].name)))
-            {
-                return &fields[index];
-            }
-        }
-    }
-    return NULL;
-}
-
-/* A file's text as a field's value; false says why it is not one. */
-static bool prefs_text_value(const tb_inspector_field *field, tb_text text,
-                             tb_inspector_value *value, const char **reason)
-{
-    const bool bounded = field->minimum != 0.0 || field->maximum != 0.0;
-    char copy[TB_INSPECTOR_TEXT_SIZE] = {0};
-
-    *value = (tb_inspector_value){.type = field->type};
-    if (text.length >= sizeof(copy))
-    {
-        return prefs_refuse(reason, "That value is too long.");
-    }
-    memcpy(copy, text.bytes, text.length);
-    switch (field->type)
-    {
-    case TB_INSPECTOR_BOOL:
-        value->boolean = tb_str_equal(copy, "true");
-        return value->boolean || tb_str_equal(copy, "false")
-                   ? true
-                   : prefs_refuse(reason, "That is neither true nor false.");
-    case TB_INSPECTOR_INT:
-        if (!tb_json_number_int64(copy, text.length, &value->integer))
-        {
-            return prefs_refuse(reason, "That is not a whole number.");
-        }
-        return !bounded || ((double)value->integer >= field->minimum &&
-                            (double)value->integer <= field->maximum)
-                   ? true
-                   : prefs_refuse(reason, "That number is outside its range.");
-    case TB_INSPECTOR_FLOAT:
-        if (!tb_json_number_double(copy, text.length, &value->number))
-        {
-            return prefs_refuse(reason, "That is not a number.");
-        }
-        return !bounded || (value->number >= field->minimum && value->number <= field->maximum)
-                   ? true
-                   : prefs_refuse(reason, "That number is outside its range.");
-    case TB_INSPECTOR_TEXT:
-        memcpy(value->text, copy, sizeof(copy));
-        return prefs_check(field, value, reason);
-    case TB_INSPECTOR_ENUM:
-        for (size_t choice = 0; choice < field->choice_count; choice++)
-        {
-            if (tb_str_equal(copy, field->choices[choice]))
-            {
-                value->choice = (int32_t)choice;
-                return true;
-            }
-        }
-        return prefs_refuse(reason, "That is not one of its choices.");
-    case TB_INSPECTOR_COLOR:
-        return tb_color_parse(copy, &value->color) ? true
-                                                   : prefs_refuse(reason, "That is not a color.");
-    case TB_INSPECTOR_VEC2:
-    case TB_INSPECTOR_VEC3:
-    case TB_INSPECTOR_VEC4:
-    case TB_INSPECTOR_TYPE_COUNT:
-        break;
-    }
-    return prefs_refuse(reason, "That field is not kept in a file.");
-}
-
-bool prefs_read(prefs *values, tb_text text, size_t *line, const char **reason)
-{
-    prefs read = {0};
-    size_t number = 0;
-    size_t begin = 0;
-
-    prefs_defaults(&read);
-    for (size_t at = 0; at <= text.length; at++)
-    {
-        tb_inspector_value value = {0};
-        size_t equals = 0;
-
-        if (at < text.length && text.bytes[at] != '\n')
-        {
-            continue;
-        }
-        const tb_text one = prefs_trim(tb_text_make(text.bytes + begin, at - begin));
-        begin = at + 1;
-        number++;
-        if (line != NULL)
-        {
-            *line = number;
-        }
-        if (one.length == 0 || one.bytes[0] == '#')
-        {
-            continue;
-        }
-        while (equals < one.length && one.bytes[equals] != '=')
-        {
-            equals++;
-        }
-        if (equals == one.length)
-        {
-            return prefs_refuse(reason, "A line is `key = value`.");
-        }
-        const tb_inspector_field *const field =
-            prefs_field_named(prefs_trim(tb_text_make(one.bytes, equals)));
-        if (field == NULL)
-        {
-            return prefs_refuse(reason, "No preference has that name.");
-        }
-        const tb_text written =
-            prefs_trim(tb_text_make(one.bytes + equals + 1, one.length - equals - 1));
-        if (!prefs_text_value(field, written, &value, reason) || !prefs_set(&read, field, &value))
-        {
-            return false;
-        }
-    }
-    *values = read;
-    return true;
+    *values = loaded;
+    return TB_DATA_OK;
 }

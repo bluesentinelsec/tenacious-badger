@@ -40,6 +40,8 @@ const char *tb_scene_result_name(tb_scene_result result)
         return "not found";
     case TB_SCENE_TOO_DEEP:
         return "too deep";
+    case TB_SCENE_IN_USE:
+        return "in use";
     }
     return "unknown result";
 }

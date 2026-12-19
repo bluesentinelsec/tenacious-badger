@@ -468,6 +468,10 @@ tb_host_shell *tb_host_shell_create(const tb_host_shell_options *options,
                                                  .style_theme = options->theme,
                                                  .layer = TB_HOST_SHELL_LAYER});
     tb_gui_set_settings(shell->gui, options->settings);
+    /* Copy and Paste in the shell's text reach other programs where the
+     * host has a window; the GUI's own clipboard stands in where it has
+     * none, or where the system's cannot be used. */
+    tb_gui_use_system_clipboard(shell->gui, options->window_system);
     tb_host_shell_register_commands(shell);
     tb_host_home_register(shell->gui);
     tb_host_shell_make_options(shell);

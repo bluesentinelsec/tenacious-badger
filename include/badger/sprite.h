@@ -23,10 +23,23 @@
  * // draw cell->rect of the image, at cell->offset_x, cell->offset_y
  * @endcode
  *
+ * **The two layers.** A sheet's frames and animations, and
+ * tb_sprite_animation_step_at(), are the primitive layer: rectangles,
+ * steps, and which step shows at a time the caller keeps. A
+ * #tb_sprite_player is the productivity layer over them: it keeps the time
+ * of one animation, moved on by the seconds its caller gives, and says
+ * which frame shows and what happened on the way. It reads the sheet
+ * through the sheet's own functions, and nothing a caller could not.
+ * Drawing a frame is the canvas's (tb_canvas_draw_sprite_frame(),
+ * badger/canvas.h), and loading a sheet with its image is
+ * tb_image_load_sheet().
+ *
  * @par Threading
  * A sheet is externally synchronized: any number of threads may read one
- * while none changes it. Packing an atlas is thread-safe for as long as the
- * bitmaps it reads are not changed, and as the allocator given is.
+ * while none changes it. A player is a value of its caller's, externally
+ * synchronized, and reads its sheet. Packing an atlas is thread-safe for as
+ * long as the bitmaps it reads are not changed, and as the allocator given
+ * is.
  */
 #ifndef TB_SPRITE_H
 #define TB_SPRITE_H
@@ -220,6 +233,113 @@ TB_API size_t tb_sprite_sheet_find_animation(const tb_sprite_sheet *sheet, const
  * @return The step's index in `animation->steps`.
  */
 TB_API size_t tb_sprite_animation_step_at(const tb_sprite_animation *animation, uint64_t time_ms);
+
+/* -------------------------------------------------------------------------
+ * Playing an animation: the productivity layer.
+ * ------------------------------------------------------------------------- */
+
+/** @brief What happened to a player in one advance, as bits. */
+typedef enum tb_sprite_player_event
+{
+    TB_SPRITE_PLAYER_STEPPED = 1 << 0, /**< It shows another step than before. */
+    /** A looping animation began again from its first step, or a ping-pong
+     * one came back to it. */
+    TB_SPRITE_PLAYER_LOOPED = 1 << 1,
+    TB_SPRITE_PLAYER_ENDED =
+        1 << 2, /**< An animation that plays once reached its end, and holds. */
+    TB_SPRITE_PLAYER_MARKED = 1 << 3 /**< It came to a step that shows the marked frame. */
+} tb_sprite_player_event;
+
+/** @brief What happened in one advance, counted: an advance of a long time
+ * may loop, or pass the marked frame, more than once. */
+typedef struct tb_sprite_player_report
+{
+    uint32_t events; /**< The #tb_sprite_player_event bits. */
+    uint32_t loops;  /**< Times it looped. */
+    uint32_t marks;  /**< Times it came to the marked frame. */
+} tb_sprite_player_report;
+
+/**
+ * @brief A player of one animation of a sheet: which animation, how far
+ * into it, how fast, and how it goes on past its end. A plain value: one
+ * for each thing animated, copied and kept as its caller likes. Start from
+ * #TB_SPRITE_PLAYER_INIT, then tb_sprite_player_play().
+ *
+ * Its fields are its caller's to read, and `speed`, `loop` and `mark` to
+ * set at any time.
+ */
+typedef struct tb_sprite_player
+{
+    /** The sheet it plays an animation of; borrowed: it outlives the
+     * player's use, with no animation added meanwhile. NULL before the
+     * first play. */
+    const tb_sprite_sheet *sheet;
+    size_t animation;    /**< The animation's index in the sheet; #TB_SPRITE_NONE for none. */
+    size_t step;         /**< The step shown, in the animation's steps. */
+    double step_seconds; /**< How long the step has shown. */
+    /** Seconds of the animation that pass in a second given: 1 as made,
+     * 0.5 for half speed, 0 to hold. Not negative. */
+    double speed;
+    /** How it goes on past its last step: the animation's own, taken when
+     * it starts, and the caller's to change after. */
+    tb_sprite_loop loop;
+    /** A frame of the sheet whose showing is reported
+     * (#TB_SPRITE_PLAYER_MARKED): the frame a foot lands in, or a sword
+     * hits in. #TB_SPRITE_NONE for none. */
+    size_t mark;
+    bool is_backward; /**< A ping-pong animation is on its way back. */
+    bool has_ended;   /**< An animation that plays once has reached its end. */
+} tb_sprite_player;
+
+/** @brief A player that plays nothing yet, at speed 1, with no mark. */
+#define TB_SPRITE_PLAYER_INIT {.animation = TB_SPRITE_NONE, .speed = 1.0, .mark = TB_SPRITE_NONE}
+
+/**
+ * @brief Play an animation from its first step, whatever the player was
+ * playing. Its speed and its mark stay as they are.
+ * @param player Required.
+ * @param sheet Required; borrowed for as long as the player is used.
+ * @param animation The animation's index, below the sheet's count.
+ */
+TB_API void tb_sprite_player_start(tb_sprite_player *player, const tb_sprite_sheet *sheet,
+                                   size_t animation);
+
+/**
+ * @brief Play an animation by its name, unless the player is already
+ * playing it: a character's code says what it is doing each tick ("run"
+ * while it runs), and the animation starts only when that changes. An
+ * animation that played once and ended starts again.
+ * @param player Required.
+ * @param sheet Required; borrowed for as long as the player is used.
+ * @param name Required.
+ * @return false, changing nothing, when the sheet has no animation of the
+ * name.
+ */
+TB_API bool tb_sprite_player_play(tb_sprite_player *player, const tb_sprite_sheet *sheet,
+                                  const char *name);
+
+/**
+ * @brief Move a player on by a time: a frame's, or a fixed tick's. The step
+ * it comes to depends only on the sum of the time given, not on how it was
+ * divided, so an animation is the same at any frame rate; and it counts
+ * every loop and every marked step on the way, however long the time. It
+ * allocates nothing.
+ * @param player Required. One that plays nothing is left alone.
+ * @param seconds The time that passed; 0 or less is none.
+ * @param[out] report What happened, counted; NULL when the bits are enough.
+ * @return The #tb_sprite_player_event bits of what happened; 0 for nothing.
+ */
+TB_API uint32_t tb_sprite_player_advance(tb_sprite_player *player, double seconds,
+                                         tb_sprite_player_report *report);
+
+/**
+ * @brief The frame a player shows: what to draw
+ * (tb_canvas_draw_sprite_frame()).
+ * @param player Required.
+ * @return The frame, the sheet's, until a frame is added to it; NULL for a
+ * player that plays nothing.
+ */
+TB_API const tb_sprite_frame *tb_sprite_player_frame(const tb_sprite_player *player);
 
 /* -------------------------------------------------------------------------
  * Files.

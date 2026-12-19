@@ -78,7 +78,7 @@ static void run_a_batch(void *context)
     {
         (void)tb_jobs_run(state->jobs, add_one, &state->count);
     }
-    tb_jobs_wait_for_all(state->jobs);
+    tb_jobs_wait_all(state->jobs);
 }
 
 static void run_a_chain(void *context)
@@ -130,7 +130,7 @@ static void run_a_tree(void *context)
         jobs_branches[depth].depth = depth;
     }
     (void)tb_jobs_run(state->jobs, add_one_and_branch, &jobs_branches[state->tree_depth]);
-    tb_jobs_wait_for_all(state->jobs);
+    tb_jobs_wait_all(state->jobs);
 }
 
 /* ---------------------------------------------------------------------------

@@ -285,7 +285,6 @@ tb_ui *tb_ui_create(const tb_ui_options *options)
     ui->scale = 1.0f;
     ui->paint.arena = ui->arena;
     ui->paint.scale = 1.0f;
-    ui->clipboard = tb_calloc(TB_UI_CLIPBOARD_CAPACITY, 1);
     return ui;
 }
 
@@ -300,7 +299,7 @@ void tb_ui_destroy(tb_ui *ui)
     tb_free(ui->slots);
     tb_free(ui->focusables);
     tb_ui_paint_free(&ui->paint);
-    tb_free(ui->clipboard);
+    tb_ui_clipboard_state_free(&ui->clipboard);
     tb_free(ui);
 }
 
@@ -930,22 +929,35 @@ void tb_ui_stats_of(const tb_ui *ui, tb_ui_stats *stats)
                            .hovered_window = ui->hovered_window};
 }
 
-tb_text tb_ui_clipboard(const tb_ui *ui)
+tb_text tb_ui_clipboard(tb_ui *ui)
 {
     TB_ASSERT(ui != NULL);
-    return tb_text_make(ui->clipboard, ui->clipboard_length);
+    return tb_ui_clipboard_state_text(&ui->clipboard);
 }
 
 void tb_ui_set_clipboard(tb_ui *ui, tb_text text)
 {
-    size_t length = text.length < TB_UI_CLIPBOARD_CAPACITY ? text.length : 0;
-
     TB_ASSERT(ui != NULL);
-    if (length > 0)
-    {
-        memcpy(ui->clipboard, text.bytes, length);
-    }
-    ui->clipboard_length = length;
+    TB_ASSERT(text.bytes != NULL || text.length == 0);
+    tb_ui_clipboard_state_set_text(&ui->clipboard, text);
+}
+
+void tb_ui_set_clipboard_functions(tb_ui *ui, const tb_ui_clipboard_functions *functions)
+{
+    TB_ASSERT(ui != NULL);
+    tb_ui_clipboard_state_set_functions(&ui->clipboard, functions);
+}
+
+void tb_ui_use_system_clipboard(tb_ui *ui, tb_window_system *system)
+{
+    TB_ASSERT(ui != NULL);
+    tb_ui_clipboard_state_use_system(&ui->clipboard, system);
+}
+
+bool tb_ui_clipboard_fell_back(const tb_ui *ui)
+{
+    TB_ASSERT(ui != NULL);
+    return ui->clipboard.fell_back;
 }
 
 bool tb_ui_item_hovered(const tb_ui *ui)

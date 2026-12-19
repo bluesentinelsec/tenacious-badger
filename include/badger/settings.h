@@ -83,6 +83,39 @@
  * that does not fit its setting, is reported and skipped, and the line's
  * setting keeps the value of the layers below.
  *
+ * **A file that is followed.** A program that runs for a long time takes a
+ * change to its file without being started again. There are two layers of
+ * it. The primitive is loading the file yourself, when you choose:
+ * tb_settings_load_file(), which applies every line that is right, or
+ * tb_settings_reload_file(), which applies the file whole or not at all and
+ * says which settings changed. The productivity layer is
+ * tb_settings_watch_file(): the file's directory is watched, and the file
+ * is loaded again, whole or not at all, when it has changed and been left
+ * alone for a moment, on the thread that calls tb_settings_watch_poll().
+ *
+ * @code
+ * static void on_reload(void *context, const tb_settings_reload *reload)
+ * {
+ *     if (reload->result == TB_SETTINGS_RELOAD_AT_FAULT)
+ *     {
+ *         // Nothing changed. Each problem says its line.
+ *         report(reload->problems[0].message);
+ *     }
+ * }
+ *
+ * tb_settings_watch *watch = NULL;
+ * const tb_settings_watch_options options = {.on_reload = on_reload};
+ *
+ * (void)tb_settings_watch_file(settings, TB_SETTING_LAYER_DEFAULT_FILE, path, &options, &watch);
+ * (void)tb_settings_load_file(settings, TB_SETTING_LAYER_DEFAULT_FILE, path, NULL, NULL);
+ * while (running)
+ * {
+ *     (void)tb_settings_watch_poll(watch);
+ *     work();
+ * }
+ * tb_settings_watch_close(watch);
+ * @endcode
+ *
  * **Restoring defaults.** tb_setting_restore_default(),
  * tb_settings_restore_family() and tb_settings_restore_all() remove the
  * player's choices, as an options menu's "restore defaults" does.
@@ -106,6 +139,7 @@
 #include "badger/api.h"
 #include "badger/file.h"
 #include "badger/path.h"
+#include "badger/watcher.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -624,6 +658,186 @@ TB_API size_t tb_settings_load_text(tb_settings *settings, tb_setting_layer laye
 TB_API tb_fs_result tb_settings_load_file(tb_settings *settings, tb_setting_layer layer,
                                           tb_path_view path, tb_settings_report_function *report,
                                           void *context);
+
+/* ---------------------------------------------------------------------------
+ * A file loaded again while the program runs.
+ * ------------------------------------------------------------------------- */
+
+/** @brief What loading a settings file again came to. */
+typedef enum tb_settings_reload_result
+{
+    /** The layer holds what the file says. */
+    TB_SETTINGS_RELOAD_OK,
+    /** A line of the file is wrong. Nothing changed: the layer is as it
+     * was. Each problem says its line. */
+    TB_SETTINGS_RELOAD_AT_FAULT,
+    /** The file could not be read. Nothing changed. tb_settings_reload::file
+     * says why: #TB_FS_NOT_FOUND when it has been removed. */
+    TB_SETTINGS_RELOAD_UNREAD
+} tb_settings_reload_result;
+
+/** @brief One attempt to load a settings file again, as a
+ * tb_settings_reload_function receives it. What it points to is valid only
+ * during the call. */
+typedef struct tb_settings_reload
+{
+    tb_settings_reload_result result; /**< What the attempt came to. */
+    /** Why the file was not read, for #TB_SETTINGS_RELOAD_UNREAD; #TB_FS_OK
+     * otherwise. */
+    tb_fs_result file;
+    tb_setting_layer layer; /**< The layer that was to be loaded. */
+    /** Every problem the file has, in the order of their lines, each with
+     * its line and a message; NULL when there are none. A name that no
+     * setting has is among them, as #TB_SETTING_UNKNOWN, whether or not it
+     * counts as a fault. */
+    const tb_settings_problem *problems;
+    size_t problem_count; /**< How many problems `problems` holds. */
+    /** How many of the problems are faults, for which the file was refused:
+     * zero unless the result is #TB_SETTINGS_RELOAD_AT_FAULT. */
+    size_t fault_count;
+    /** The settings whose value changed, in the order they were added; NULL
+     * when none did. A setting whose value at the layer changed beneath a
+     * higher layer that hides it is not among them: its value is the same. */
+    tb_setting *const *changed;
+    size_t changed_count; /**< How many settings `changed` holds. */
+} tb_settings_reload;
+
+/**
+ * @brief Receives what an attempt to load a settings file again came to.
+ * @param context What was given beside the function.
+ * @param reload The attempt; valid only during the call. It is called
+ * without the registry locked, and may use it.
+ */
+typedef void tb_settings_reload_function(void *context, const tb_settings_reload *reload);
+
+/**
+ * @brief Load a layer from a settings file, whole or not at all, and say
+ * which settings changed.
+ *
+ * Unlike tb_settings_load_file(), which applies every line that is right,
+ * a file with a line that is wrong changes nothing: a program that is
+ * running keeps the settings it runs on until its file is right again. A
+ * file that can be read and has no fault replaces what the layer held, as
+ * tb_settings_load_file() does.
+ *
+ * A primitive: the caller decides when. Its counterpart in the productivity
+ * layer is tb_settings_watch_file(), which calls this when the file has
+ * changed.
+ *
+ * @param settings Required non-null.
+ * @param layer The layer to load; not #TB_SETTING_LAYER_BUILT_IN.
+ * @param path The file's UTF-8 path. Borrowed for the call.
+ * @param unknown_is_fault Whether a line that names a setting nobody has
+ * added puts the file at fault. When false, such a line is reported among
+ * the problems and kept, as tb_settings_load_file() keeps it.
+ * @param report Receives the attempt, once, before the function returns;
+ * NULL when the result alone is wanted.
+ * @param context Passed to `report`.
+ * @return #TB_SETTINGS_RELOAD_OK when the layer holds what the file says;
+ * #TB_SETTINGS_RELOAD_AT_FAULT or #TB_SETTINGS_RELOAD_UNREAD when nothing
+ * changed.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
+ */
+TB_API tb_settings_reload_result tb_settings_reload_file(tb_settings *settings,
+                                                         tb_setting_layer layer, tb_path_view path,
+                                                         bool unknown_is_fault,
+                                                         tb_settings_reload_function *report,
+                                                         void *context);
+
+/**
+ * @brief Name a result of loading a file again, for a log or a message.
+ * @param result A result.
+ * @return A short phrase in lower case, with static storage duration: "ok",
+ * "file at fault", "file not read". A value that is no result is
+ * "unknown result".
+ */
+TB_API const char *tb_settings_reload_result_name(tb_settings_reload_result result);
+
+/** @brief A settings file that is followed. Made by tb_settings_watch_file();
+ * owned by the caller; released by tb_settings_watch_close(). Opaque. */
+typedef struct tb_settings_watch tb_settings_watch;
+
+/** @brief How a settings file is followed. Zero-initialized, it asks for the
+ * defaults, and tells nobody. */
+typedef struct tb_settings_watch_options
+{
+    /** As for tb_settings_reload_file(): whether a name that no setting has
+     * puts the file at fault. */
+    bool unknown_is_fault;
+    /** How long the file must have been left alone before it is loaded
+     * again, or 0 for #TB_WATCHER_QUIET_DEFAULT: an editor writes a file
+     * more than once. */
+    uint64_t quiet_nanoseconds;
+    /** The clock that says when the file has been left alone, or NULL for
+     * the engine's; see tb_watcher_options. */
+    tb_watcher_clock *clock;
+    /** Passed to `clock`; it must stay valid until the watch is closed. */
+    void *clock_context;
+    /** Receives each attempt to load the file again, on the thread that
+     * calls tb_settings_watch_poll(); NULL to be told nothing. */
+    tb_settings_reload_function *on_reload;
+    /** Passed to `on_reload`; it must stay valid until the watch is
+     * closed. */
+    void *context;
+} tb_settings_watch_options;
+
+/**
+ * @brief Follow a settings file: load it again whenever it changes.
+ *
+ * The directory that holds the file is watched, with a tb_watcher. The file
+ * need not exist yet: it is loaded when it appears. Nothing is loaded by
+ * this call. Open the watch, then load the file, so that no change falls
+ * between the two.
+ *
+ * Of the productivity layer: it is built from tb_watcher_open(),
+ * tb_watcher_next() and tb_settings_reload_file(), which are its primitives,
+ * and a program that wants another policy calls those.
+ *
+ * @param settings The registry; required non-null. It must outlive the
+ * watch.
+ * @param layer The layer the file is loaded into; not
+ * #TB_SETTING_LAYER_BUILT_IN.
+ * @param path The file's UTF-8 path. It is copied. A relative path is
+ * relative to the working directory, which must then stay the same.
+ * @param options How to follow it, or NULL for the defaults. Borrowed for
+ * the call, except the contexts.
+ * @param[out] watch Receives the watch on success, and NULL on failure.
+ * Required non-null.
+ * @return #TB_WATCH_OK, or why the file's directory is not watched, as
+ * tb_watch_open() says it; #TB_WATCH_INVALID for a path that names no file.
+ * @par Threading Thread-safe.
+ */
+TB_API tb_watch_result tb_settings_watch_file(tb_settings *settings, tb_setting_layer layer,
+                                              tb_path_view path,
+                                              const tb_settings_watch_options *options,
+                                              tb_settings_watch **watch);
+
+/**
+ * @brief Load the followed file again if it has changed and settled.
+ *
+ * It never waits. Call it once in each turn of the program's loop, or from
+ * a job that repeats. The file is loaded as tb_settings_reload_file() loads
+ * it, on the calling thread, and `on_reload` is called before this returns.
+ *
+ * @param watch Required non-null.
+ * @return #TB_WATCH_OK when the file was loaded again, or an attempt was
+ * made and `on_reload` was told; #TB_WATCH_TIMEOUT when it has not changed;
+ * or why the directory is no longer watched, #TB_WATCH_NOT_FOUND when it is
+ * gone, after which the watch does nothing more.
+ * @par Threading Externally synchronized: the caller serializes the calls
+ * that name the same watch. The registry may be used by any thread
+ * meanwhile.
+ */
+TB_API tb_watch_result tb_settings_watch_poll(tb_settings_watch *watch);
+
+/**
+ * @brief Stop following a settings file, and release the watch.
+ * @param watch The watch, or NULL, which does nothing. The registry is left
+ * as it is.
+ * @par Threading Externally synchronized: no other thread may use the watch
+ * during or after the call.
+ */
+TB_API void tb_settings_watch_close(tb_settings_watch *watch);
 
 /**
  * @brief Write the player's choices as settings text.

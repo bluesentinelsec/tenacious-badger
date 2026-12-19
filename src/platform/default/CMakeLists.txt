@@ -10,6 +10,7 @@ set(TB_PLATFORM_DEFAULT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/crash.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/d3dcompiler.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/dxc.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/environment.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/error_stream.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gamepad.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/library.c"
@@ -17,11 +18,13 @@ set(TB_PLATFORM_DEFAULT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/process_outcome.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/not_implemented.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/random.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shutdown.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/stack.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/system.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/terminal.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/thread.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/time.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/watch.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/window.c"
     CACHE INTERNAL "Default platform adapter sources")
 

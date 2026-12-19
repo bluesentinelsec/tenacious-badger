@@ -746,11 +746,13 @@ Editor and Audio pages of eighteen preferences of every kind (text, a
 choice, a check, whole numbers and fractions within ranges, and a color
 through the color picker).
 
-- **No row is written by hand.** The preferences are a C structure and one
-  table that says what each field is (`prefs.c`). The
+- **No row is written by hand, and no file.** The preferences are a C
+  structure and one table that says what each member is (`prefs.c`): the
+  data model's [table of members](data-model.md#c-structures). The
   [inspector](gui.md#the-inspector) makes each page from the table, and
-  the file is written and read by the same table, so a preference added to
-  it is in the window and in the file.
+  the library sets the defaults, compares two structures and saves and
+  loads the file by the same table, so a preference added to it is in the
+  window and in the file.
 - **An edit is checked.** A value outside its field's range is kept within
   it; a name that is empty or too long is refused, put back, and the
   reason said beside the buttons.
@@ -761,10 +763,11 @@ through the color picker).
   show them.
 - **What is applied changes the window**: its look, and whether it is
   light or dark. The accent color is kept, and not yet used.
-- **The file.** Apply writes the preferences as lines of `key = value` to
-  `badger-settings-demo.conf` in the user's configuration directory, and
-  the window reads them when it opens. A file at fault is refused whole,
-  its line and the reason said, and the defaults stand.
+- **The file.** Apply saves the preferences as JSON to
+  `badger-settings-demo.json` in the user's configuration directory
+  (`tb_data_struct_save_file()`), and the window loads them when it opens
+  (`tb_data_struct_load_file()`). A file at fault is refused whole, its
+  line, its member and the reason said, and the defaults stand.
 
 ## The level designer
 

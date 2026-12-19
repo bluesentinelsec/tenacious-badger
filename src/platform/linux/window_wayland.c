@@ -567,6 +567,8 @@ struct tb_wl_system
     tb_xkb_compose_table *compose_table;
     tb_xkb_compose_state *compose_state;
     uint32_t modifiers;
+    /* The clipboard; NULL when libwayland lacks what it calls. */
+    tb_wl_clipboard *clipboard;
 };
 
 typedef enum tb_wl_size_policy
@@ -608,6 +610,11 @@ static tb_wl_system *tb_wl_of(const tb_window_system *system)
 static tb_wl_window *tb_wl_window_of(const tb_window *window)
 {
     return window->native;
+}
+
+tb_wl_clipboard *tb_wl_clipboard_of(const tb_window_system *system)
+{
+    return tb_wl_of(system)->clipboard;
 }
 
 /* ---------------------------------------------------------------------------
@@ -805,7 +812,6 @@ static void tb_wl_global(void *data, tb_wl_proxy *registry, uint32_t name, const
 {
     tb_wl_system *const native = data;
 
-    (void)registry;
     if (tb_str_equal(interface, "wl_compositor"))
     {
         native->compositor = tb_wl_bind(native, name, native->core.compositor,
@@ -834,6 +840,8 @@ static void tb_wl_global(void *data, tb_wl_proxy *registry, uint32_t name, const
         native->seat =
             tb_wl_bind(native, name, native->core.seat, tb_wl_min(version, TB_WL_SEAT_VERSION));
         (void)native->wl.add_listener(native->seat, (tb_wl_handler *)&listener, native);
+        /* The clipboard is the seat's. */
+        tb_wl_clipboard_seat(native->clipboard, native->seat);
     }
     else if (tb_str_equal(interface, "wl_output"))
     {
@@ -842,6 +850,8 @@ static void tb_wl_global(void *data, tb_wl_proxy *registry, uint32_t name, const
     else
     {
         tb_wl_bind_mouse_global(native, name, interface);
+        /* The data device manager is the clipboard's to bind. */
+        tb_wl_clipboard_global(native->clipboard, registry, name, interface, version);
     }
 }
 
@@ -962,8 +972,8 @@ static void tb_wl_keyboard_enter(void *data, tb_wl_proxy *keyboard, uint32_t ser
     tb_wl_system *const native = data;
 
     (void)keyboard;
-    (void)serial;
     (void)keys;
+    tb_wl_clipboard_serial(native->clipboard, serial);
     native->repeat.active = false;
     native->keyboard_focus = tb_wl_window_of_surface(native, surface);
     if (native->keyboard_focus != NULL)
@@ -1041,8 +1051,9 @@ static void tb_wl_key(void *data, tb_wl_proxy *keyboard, uint32_t serial, uint32
     const bool down = state == TB_WL_KEY_PRESSED;
 
     (void)keyboard;
-    (void)serial;
     (void)time;
+    /* A copy names the event it follows: the key that asked for it. */
+    tb_wl_clipboard_serial(native->clipboard, serial);
     if (native->keyboard_focus == NULL)
     {
         return;
@@ -1285,8 +1296,8 @@ static void tb_wl_pointer_button(void *data, tb_wl_proxy *pointer, uint32_t seri
     const tb_mouse_button which = tb_linux_button(button);
 
     (void)pointer;
-    (void)serial;
     (void)time;
+    tb_wl_clipboard_serial(native->clipboard, serial);
     if (native->pointer_focus == NULL || which == TB_MOUSE_BUTTON_NONE)
     {
         return;
@@ -2245,6 +2256,9 @@ static void tb_wl_release(tb_wl_system *native)
 {
     if (native->display != NULL)
     {
+        /* Before the seat it is of, and the connection. */
+        tb_wl_clipboard_close(native->clipboard);
+        native->clipboard = NULL;
         tb_wl_release_keyboard(native);
         tb_wl_release_mouse(native);
         if (native->seat != NULL)
@@ -2534,6 +2548,9 @@ tb_window_result tb_wayland_open(tb_window_system *system, tb_window_error *erro
         return tb_window_fail(error, TB_WINDOW_UNAVAILABLE,
                               "no Wayland compositor: WAYLAND_DISPLAY names none that answers");
     }
+    /* Before the registry lists the globals, of which the clipboard binds
+     * its own. */
+    native->clipboard = tb_wl_clipboard_open(system, native->display);
     native->registry =
         native->wl.marshal_flags((tb_wl_proxy *)native->display, TB_WL_DISPLAY_GET_REGISTRY,
                                  native->core.registry, 1, 0, NULL);
@@ -2561,6 +2578,10 @@ tb_window_result tb_wayland_open(tb_window_system *system, tb_window_error *erro
     system->backend = TB_WINDOW_BACKEND_WAYLAND;
     system->ops = &tb_wl_ops;
     system->native = native;
+    if (native->clipboard != NULL)
+    {
+        system->clipboard = &tb_wl_clipboard_ops;
+    }
     tb_wl_load_xkb(native);
     native->displays_changed = false;
     tb_wl_publish_displays(native);

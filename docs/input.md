@@ -39,6 +39,65 @@ today hold them.
 The studio's `input` demo ([developer demos](demo.md#the-developer-demos)) shows every action of a
 file live.
 
+## An action in two calls
+
+The functions below this section are the **primitive layer**: an action, a
+context, a mapping for each key, the context on a player's stack, and the
+read are each a call, and each a decision that is the caller's. Most games
+start with a handful of buttons and no opinion on any of that, so the
+**productivity layer** makes the decisions a small game would:
+
+```c
+static const tb_input_key jump_keys[] = {TB_INPUT_KEY_SPACE, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH};
+static const tb_input_key left_keys[] = {TB_INPUT_KEY_LEFT, TB_INPUT_KEY_A};
+static const tb_input_key right_keys[] = {TB_INPUT_KEY_RIGHT, TB_INPUT_KEY_D,
+                                          TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X};
+
+tb_input_map_action(input, "jump", jump_keys, 2);                 /* 1: map it */
+tb_input_map_axis(input, "move", left_keys, 2, right_keys, 3);
+
+/* once a tick, after the input's tick */
+if (tb_input_pressed(input, 0, "jump")) { ... }                   /* 2: read it */
+const float move = tb_input_value_of(input, 0, "move").x;         /* -1 to 1 */
+```
+
+**The count.** A mapped action from a key and a pad is two calls: one to
+map it and one to read it; three with the call that gives the input
+(`tb_input_create()`, or `tb_game_loop_input()` on the game loop). The same
+through the primitive layer is seven: the input, `tb_input_create_action()`,
+`tb_input_create_context()`, `tb_input_context_map()` for the key and again
+for the pad, `tb_input_add_context()`, and `tb_input_action_triggered()`.
+
+| Function | What it does |
+| --- | --- |
+| `tb_input_map_action(input, name, keys, count)` | Makes a `bool` action of the name, or finds it, and maps each key to it: keyboard keys, mouse buttons and gamepad buttons are all `tb_input_key`s |
+| `tb_input_map_axis(input, name, negative, n, positive, m)` | Makes an `axis1d` action from keys both ways, which cancel when held together, and analog keys, a stick's axis or a trigger, through a dead zone of 0.2 |
+| `tb_input_pressed(input, player, name)` | The tick the action started: a jump |
+| `tb_input_down(input, player, name)` | Every tick it is held |
+| `tb_input_released(input, player, name)` | The tick it was let go |
+| `tb_input_value_of(input, player, name)` | Its value: an axis's in `x` |
+
+What it decides, and how each decision is taken back:
+
+- **The context** is one named `default` (`TB_INPUT_DEFAULT_CONTEXT`), made
+  the first time and added to every player at priority 0. A game that grows
+  menus makes its own contexts with the primitives; the default one is an
+  ordinary context, removed from a player with `tb_input_remove_context()`.
+- **The trigger** is none: the action triggers while a key is down, and the
+  three reads tell its edges. An action that needs a hold or a tap is made
+  with `tb_input_create_action()` and its triggers.
+- **The name is looked up on every read.** Code that reads an action many
+  times a tick keeps the handle the mapping returned and asks
+  `tb_input_action_triggered()` and its kin.
+- **A name the input does not have is a contract violation**, not `false`:
+  a misspelt name would otherwise never fire, silently.
+
+What they make are ordinary actions and mappings: `tb_input_rebind()` binds
+one to another key for a player, `tb_input_save()` writes them, and a
+[recording](#recording-and-replaying) replays them. Calling
+`tb_input_map_action()` again for the same name adds the keys the action
+does not have yet.
+
 ## Actions
 
 An action has a name, unique in its input, of lowercase letters, digits and
@@ -502,8 +561,73 @@ gathered for it, by player, its length, and the settings it used.
 and ticks for its length. An input with the same actions and contexts, in the
 same state as the recorded one when the recording began, gives the same
 values, states, events and callbacks, tick for tick: a replay or a regression
-test of gameplay. A recording lives in memory; writing one to a file is to
-come.
+test of gameplay.
+
+### A recording in a file
+
+`tb_input_recording_save()` writes a recording to a [stream](streams.md)
+and `tb_input_recording_load()` reads one back: what a bug report attaches,
+and what a test of a game's rules keeps beside it.
+
+```c
+tb_stream file = {0};
+if (tb_stream_open_file(path, TB_FILE_READ, NULL, &file) == TB_FS_OK)
+{
+    tb_input_recording *recording = NULL;
+    tb_input_recording_result result = tb_input_recording_load(&file, &recording);
+    if (result == TB_INPUT_RECORDING_OK)
+    {
+        result = tb_input_recording_check(recording, input, tick_seconds);
+    }
+    if (result != TB_INPUT_RECORDING_OK)
+    {
+        tb_log_error(log, "replay: %s", tb_input_recording_result_name(result));
+    }
+    (void)tb_stream_close(&file);
+}
+```
+
+The file is binary and little-endian, and the same recording writes the
+same bytes on every platform:
+
+| Bytes | Holds |
+| --- | --- |
+| 4 | `TBIR` |
+| 4 | The version, `TB_INPUT_RECORDING_VERSION`: 1 |
+| 4 | The players of the input it was recorded from |
+| 8 | That input's fingerprint when recording began |
+| 8 | The length of its ticks in seconds, a double: 1 over the tick rate; 0 when they differ |
+| 8, 8 | How many ticks, and how many keys in all of them |
+| 39 a tick | Its length, the settings it used, and how many keys it gathered |
+| 15 a key | The player, the key, and its value |
+| 4 | A CRC-32 of every byte before it |
+
+**The file is untrusted.** Every count is checked against the bytes there
+are and against limits before memory is asked for, and each refusal has a
+reason, which `tb_input_recording_result_name()` names:
+
+| Result | The file |
+| --- | --- |
+| `TB_INPUT_RECORDING_INVALID` | Is not a recording |
+| `TB_INPUT_RECORDING_UNSUPPORTED` | Is of a version this engine does not read |
+| `TB_INPUT_RECORDING_TRUNCATED` | Ends before the recording does |
+| `TB_INPUT_RECORDING_CORRUPT` | Was changed or damaged: its checksum is wrong, or it holds a key, a player or a time that no recording has |
+| `TB_INPUT_RECORDING_TOO_LARGE` | Says it holds more than a recording may |
+
+**A recording made for another configuration is refused before it is
+replayed.** `tb_input_recording_check()` compares what the recording was
+made with to an input, and says which differs:
+
+| Result | What differs |
+| --- | --- |
+| `TB_INPUT_RECORDING_PLAYERS_DIFFER` | The number of players |
+| `TB_INPUT_RECORDING_DEFINITIONS_DIFFER` | The input's **fingerprint** (`tb_input_fingerprint()`): its actions and their types, its contexts and their mappings' actions and keys, and each player's bindings. Modifiers and triggers are not in it |
+| `TB_INPUT_RECORDING_TICK_DIFFERS` | The length of the ticks, when one is asked about |
+
+`tb_input_replay_tick()` and `tb_game_loop_replay()` replay whatever they
+are given: checking is the caller's, with this one call (#701). What cannot be
+checked is the state the game was in when recording began, which is the
+game's to restore.
 
 ## Files
 
@@ -659,4 +783,3 @@ thread-safe, and so is `tb_input_ui_definitions()`.
 
 - **Touch**, through `tb_input_feed_key()`.
 - Rebinding any game's controls in the options menu's Controls tab (#551).
-- A file format for recordings.

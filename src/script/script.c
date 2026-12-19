@@ -1166,7 +1166,8 @@ static void tb_script_log(tb_script *script, tb_log_level level, mrb_value text)
     {
         return;
     }
-    (void)tb_log_write(script->log, level, NULL, 0, RSTRING_PTR(text), (size_t)RSTRING_LEN(text));
+    (void)tb_log_write(script->log, level, NULL, 0, RSTRING_PTR(text), (size_t)RSTRING_LEN(text),
+                       NULL, 0);
 }
 
 /* Joins the arguments' strings, as print does. */

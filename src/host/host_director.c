@@ -18,7 +18,7 @@ struct tb_host_director
 {
     tb_host_director_options options;
     tb_host_phase phase;
-    tb_host_fade fade;
+    tb_fade fade;
     const tb_host_entry *entry; /* From open to destroy. */
     void *state;                /* The scene's. */
     bool created;               /* create was called, and destroy is owed. */
@@ -41,14 +41,14 @@ static void tb_host_director_trace_scene(const tb_host_director *director, const
 
 static void tb_host_director_fade_to(tb_host_director *director, double darkness)
 {
-    tb_host_fade_start(&director->fade, darkness, director->options.fade_seconds,
-                       director->options.easing);
+    tb_fade_start(&director->fade, darkness, director->options.fade_seconds,
+                  director->options.ease);
 }
 
 tb_host_director *tb_host_director_create(const tb_host_director_options *options)
 {
     tb_host_director *const director = tb_calloc(1, sizeof(*director));
-    const tb_host_fade clear = TB_HOST_FADE_CLEAR;
+    const tb_fade clear = TB_FADE_CLEAR;
 
     director->options = *options;
     director->phase = TB_HOST_PHASE_HOME;
@@ -95,10 +95,10 @@ void tb_host_director_destroy(tb_host_director *director)
     tb_free(director);
 }
 
-void tb_host_director_set_fade(tb_host_director *director, double seconds, tb_host_easing easing)
+void tb_host_director_set_fade(tb_host_director *director, double seconds, tb_fade_ease ease)
 {
     director->options.fade_seconds = seconds;
-    director->options.easing = easing;
+    director->options.ease = ease;
 }
 
 bool tb_host_director_open(tb_host_director *director, const tb_host_entry *entry)
@@ -315,7 +315,7 @@ void tb_host_director_frame(tb_host_director *director, const tb_host_frame *fra
 {
     const tb_host_scene *scene = NULL;
 
-    tb_host_fade_advance(&director->fade, frame->seconds);
+    tb_fade_advance(&director->fade, frame->seconds);
     if (director->phase == TB_HOST_PHASE_PLAYING &&
         tb_host_context_take_return(director->options.context))
     {
@@ -325,7 +325,7 @@ void tb_host_director_frame(tb_host_director *director, const tb_host_frame *fra
     {
         tb_host_director_load(director);
     }
-    else if (tb_host_fade_done(&director->fade))
+    else if (tb_fade_done(&director->fade))
     {
         tb_host_director_after_fade(director);
     }
@@ -400,13 +400,22 @@ const char *tb_host_phase_name(tb_host_phase phase)
     return tb_host_phase_names[phase];
 }
 
-double tb_host_director_darkness(const tb_host_director *director)
+tb_fade tb_host_director_fade(const tb_host_director *director)
 {
     if (director->phase == TB_HOST_PHASE_LOADING || director->phase == TB_HOST_PHASE_EXITED)
     {
-        return 1.0;
+        const tb_fade covered = TB_FADE_COVERED;
+
+        return covered;
     }
-    return tb_host_fade_darkness(&director->fade);
+    return director->fade;
+}
+
+double tb_host_director_darkness(const tb_host_director *director)
+{
+    const tb_fade fade = tb_host_director_fade(director);
+
+    return tb_fade_cover(&fade);
 }
 
 bool tb_host_director_scene_shown(const tb_host_director *director)

@@ -74,16 +74,23 @@ void tb_system_get_processors(tb_system_processors *processors)
 /* macOS says how many processors and cores there are, and of each kind, but
  * not which processor is which. Each is listed as a core of its own, of the
  * fastest kind; threads cannot be confined here, so nothing is lost. */
-size_t tb_system_list_processors(tb_system_processor *processors, size_t capacity)
+tb_system_result tb_system_list_processors(tb_system_processor *processors, size_t capacity,
+                                           size_t *count)
 {
     tb_system_processors counts = {0};
 
     TB_ASSERT(processors != NULL || capacity == 0);
+    TB_ASSERT(count != NULL);
     tb_system_get_processors(&counts);
-    for (size_t index = 0; index < counts.logical_count && index < capacity; index++)
+    *count = counts.logical_count;
+    if (counts.logical_count > capacity)
+    {
+        return TB_SYSTEM_BUFFER_TOO_SMALL;
+    }
+    for (size_t index = 0; index < counts.logical_count; index++)
     {
         processors[index].core = index;
         processors[index].is_performance = true;
     }
-    return counts.logical_count;
+    return TB_SYSTEM_OK;
 }

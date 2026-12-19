@@ -7,7 +7,6 @@ set(TB_HOST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/host_cards.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_context.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_director.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/host_fade.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_home.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_input.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_kit.c"

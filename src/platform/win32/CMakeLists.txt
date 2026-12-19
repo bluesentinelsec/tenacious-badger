@@ -4,17 +4,25 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/fs.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/abort.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/crash.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/environment.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/error_stream.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/library.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/process.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/process_run.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/process_outcome.c"
+    # Being asked to stop: the shared front, then the console's control
+    # handler behind it.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/shutdown.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shutdown.c"
     # A loaded library's record, the checks of its name, and its messages.
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/library.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/stack.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/atomic.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/random.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/system.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system_info.c"
+    # The names and units of badger/system.h that need nothing from a system.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/system_text.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/thread.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/time.c"
     # Shared by every adapter that names threads.
@@ -35,7 +43,10 @@ target_sources(badger_static PRIVATE ${TB_PLATFORM_SOURCES})
 set(TB_WINDOW_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/window.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/window_size.c"
+    # The clipboard: the shared front, then the Win32 clipboard behind it.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/window_clipboard.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/window.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/window_clipboard.c"
     CACHE INTERNAL "Selected windowing sources")
 target_sources(badger PRIVATE ${TB_WINDOW_SOURCES})
 target_sources(badger_static PRIVATE ${TB_WINDOW_SOURCES})
@@ -89,3 +100,13 @@ set(TB_TERMINAL_DRIVER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/terminal.c"
     CACHE INTERNAL "Selected terminal driver sources")
 target_sources(badger PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
 target_sources(badger_static PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
+
+# Directory watching: the shared front, then ReadDirectoryChangesW with
+# overlapped I/O behind it. It is built on the foundation modules, as
+# windowing is.
+set(TB_WATCH_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/watch.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/watch.c"
+    CACHE INTERNAL "Selected directory watching sources")
+target_sources(badger PRIVATE ${TB_WATCH_SOURCES})
+target_sources(badger_static PRIVATE ${TB_WATCH_SOURCES})

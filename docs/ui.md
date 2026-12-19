@@ -181,9 +181,8 @@ and Ctrl with them by words; Shift selects as it moves; Home and End go to
 the ends; Backspace and Delete erase a character, a word with Ctrl, or the
 selection; the mouse places the caret and drags a selection, and Shift with
 a click extends it; Ctrl+A selects everything. Ctrl+C, Ctrl+X, and Ctrl+V
-copy, cut, and paste on the interface's own clipboard, which
-`tb_ui_clipboard` and `tb_ui_set_clipboard` let a game connect to the
-system's. Text past the buffer's capacity is dropped, whole characters at a
+copy, cut, and paste through the interface's clipboard
+([The clipboard](#the-clipboard)). Text past the buffer's capacity is dropped, whole characters at a
 time, and control characters are never typed. Enter or Escape ends the
 editing. Text scrolls in its field to keep the caret seen. Tab into a field
 selects its text, so that typing replaces it.
@@ -219,9 +218,37 @@ tb_ui_fonts_open(catalog, specs, &fonts);
 A build of the engine that carries no fonts (`TB_EMBED_FONTS=none`) gives
 an interface a font of its own.
 
+## The clipboard
+
+An interface has a clipboard of its own, which holds what Ctrl+C and Ctrl+X
+took for Ctrl+V to put back, at any length. It is all that an interface with
+no window has, and it is what the interface falls back on once it is given
+another.
+
+| Layer | Function | What it does |
+| --- | --- | --- |
+| Productivity | `tb_ui_use_system_clipboard(ui, system)` | Copies to and pastes from the system's clipboard, through a window system ([Windows and displays](windows.md#the-clipboard)) |
+| Primitive | `tb_ui_set_clipboard_functions(ui, &functions)` | Gives the interface any clipboard an application has, as two functions: one reads the text Paste inserts, one takes the text Copy took |
+| Both | `tb_ui_clipboard(ui)`, `tb_ui_set_clipboard(ui, text)` | What Paste would insert, and a copy made by the program |
+| Both | `tb_ui_clipboard_fell_back(ui)` | Whether the last copy or paste had to use the interface's own |
+
+What the productivity layer decides, each of which an application's own
+functions decide otherwise:
+
+- The clipboard is the system's, and the format is text.
+- Pasted text has its line endings made `\n`: a Windows program's are
+  `\r\n`.
+- A clipboard that holds no text, an image another program copied, pastes
+  nothing, and not what the interface copied before it.
+- A clipboard that cannot be used, being unavailable, busy or slow, leaves
+  the interface on its own. A copy the system's did not take is still what
+  Paste inserts, until a copy gets through.
+
+The interface never opens a window system: it is handed one, which must
+stay open while the interface uses it.
+
 ## Not done yet
 
-- The system's clipboard; the interface's own stands in.
 - Typing a value into a slider with Ctrl+click.
 - Text fields of several lines, input methods for composed scripts, and
   disabled widgets.

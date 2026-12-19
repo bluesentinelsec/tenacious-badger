@@ -12,6 +12,7 @@ set(TB_MEDIA_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/sprite.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sprite_atlas.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sprite_file.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/sprite_player.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sprite_write.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/wav_codec.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/wav_reader.c"

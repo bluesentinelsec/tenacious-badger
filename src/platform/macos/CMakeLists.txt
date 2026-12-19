@@ -9,6 +9,8 @@ set(TB_PLATFORM_SOURCES
     # except where a signal's context says which instruction raised it.
     "${CMAKE_CURRENT_SOURCE_DIR}/../posix/crash.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/crash_context.c"
+    # The environment is the C library's on Linux and macOS.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../posix/environment.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../posix/error_stream.c"
     # Loading a library is the same on Linux and macOS, except where the
     # system's own libraries are.
@@ -19,6 +21,10 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../posix/process_run.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/process_spawn.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/process_outcome.c"
+    # Being asked to stop: the shared front, then signals behind it, the
+    # same on Linux and macOS.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/shutdown.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../posix/shutdown.c"
     # A loaded library's record, the checks of its name, and its messages.
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/library.c"
     # Capturing a stack and naming an address are the same on Linux and macOS.
@@ -27,6 +33,9 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/condition.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/random.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/system.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system_info.c"
+    # The names and units of badger/system.h that need nothing from a system.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/system_text.c"
     # Naming a thread and giving it a priority are not part of POSIX.
     "${CMAKE_CURRENT_SOURCE_DIR}/thread_native.c"
     # Shared by every adapter that names threads.
@@ -52,7 +61,10 @@ target_sources(badger_static PRIVATE ${TB_PLATFORM_SOURCES})
 set(TB_WINDOW_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/window.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/window_size.c"
+    # The clipboard: the shared front, then the general pasteboard behind it.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/window_clipboard.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/window.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/window_clipboard.c"
     CACHE INTERNAL "Selected windowing sources")
 target_sources(badger PRIVATE ${TB_WINDOW_SOURCES})
 target_sources(badger_static PRIVATE ${TB_WINDOW_SOURCES})
@@ -98,3 +110,13 @@ set(TB_TERMINAL_DRIVER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../posix/terminal.c"
     CACHE INTERNAL "Selected terminal driver sources")
 target_sources(badger PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
 target_sources(badger_static PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
+
+# Directory watching: the shared front, then FSEvents behind it, through
+# CoreServices and CoreFoundation loaded at run time. It is built on the foundation modules, as
+# windowing is.
+set(TB_WATCH_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/watch.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/watch.c"
+    CACHE INTERNAL "Selected directory watching sources")
+target_sources(badger PRIVATE ${TB_WATCH_SOURCES})
+target_sources(badger_static PRIVATE ${TB_WATCH_SOURCES})

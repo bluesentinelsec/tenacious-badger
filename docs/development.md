@@ -26,7 +26,7 @@ The foundation layer so far, one public header per module under
 | `decimal.h` | [Floating-point text that reads back](strings.md#floating-point-text-that-reads-back): the shortest text of a `double`, and reading text into one |
 | `platform.h` | [Native platform interfaces](platforms.md): the clock, sleeping and pacing, abort, writing to stderr without the C library, and atomic values |
 | `thread.h` | [Threads, mutexes, condition variables, semaphores, and thread-local values](platforms.md#threads-mutexes-and-condition-variables) |
-| `system.h` | [The processors the process may run on](platforms.md#processors): how many, and which |
+| `system.h` | [The processors the process may run on](platforms.md#processors): how many, and which; and [the system and its processes](platforms.md#the-system-and-its-processes): memory, processor times, what this process uses, the processes that run, the operating system, and uptime |
 | `random.h` | [Random bytes from the operating system](platforms.md#random-bytes), for keys and nonces |
 | `math.h`, `geometry.h` | [Math](math.md): vectors, quaternions and matrices with SIMD, and planes, boxes, spheres, rays and frustums |
 | `rng.h` | [Random numbers that repeat from a seed](random.md), the same on every platform |
@@ -34,6 +34,8 @@ The foundation layer so far, one public header per module under
 | `stack.h` | [The call stack of a thread](platforms.md#call-stacks), and what an address is part of |
 | `crash.h` | [Crashes](platforms.md#crashes) that the system raises, reported with the stack of the code that crashed |
 | `fatal.h` | [Fatal errors](platforms.md#fatal-errors): the one way the engine ends the process, with the stack that led there |
+| `watch.h` | [Directory watching](platforms.md#directory-watching): a directory, or a tree, whose changes the system records as events the caller's thread reads |
+| `watcher.h` | [The watcher](platforms.md#the-watcher): a watch that reports one settled change for a burst of events about one path |
 | `jobs.h` | [The job system](jobs.md): worker threads, jobs with dependencies and priorities, and loops that run on every thread |
 | `anim.h` | [Animation](animation.md): skeletons, clips of keyframes, sampling, blending, poses of a hierarchy and skinning matrices, on the job system |
 | `memory_debug.h` | [Memory functions that check how memory is used](memory.md) |
@@ -70,6 +72,8 @@ The foundation layer so far, one public header per module under
 | `font_catalog.h` | [Embedded fonts](fonts.md#embedded-fonts): the fonts the engine carries, a catalog that finds fonts by family, weight, and slant, and the default roles |
 | `font_raster.h` | [Drawing glyphs](fonts.md#drawing-glyphs): glyphs rasterized into coverage, smooth or aliased, measures in pixels, and an atlas that packs them into one image |
 | `sound.h` | [Sounds](media.md#sounds): PCM samples in memory, made, read, converted, resampled, faded, cut and joined, with their loops |
+| `audio.h` | [Audio](audio.md#sound-in-three-calls): sound's productivity layer: a device and a mixer opened in one call, files played by path, music streamed, volumes from the settings, and a registry of decoders |
+| `save.h` | [Saved games](saves.md): a save store of slots with backups and checksums, and a game's saves as documents that migrate, with autosaves and continue |
 | `wav.h` | [WAV files](media.md#wav-files): PCM, float, G.711 and IMA ADPCM read whole or a block at a time, and written |
 | `stream.h` | [Streams](streams.md): one interface for reading and writing bytes, over memory, files, and ranges of other streams |
 | `window.h` | [Windows and displays](windows.md): windowed, borderless and fullscreen windows, displays and their scale, and window events |
@@ -89,6 +93,9 @@ The foundation layer so far, one public header per module under
 | `settings.h`, `engine_settings.h` | [Settings](settings.md): the options players and developers choose, in layers from defaults to run time, and the engine's catalog of them |
 | `options_menu.h` | An options menu over the engine's settings, from a layout file: Apply, Revert, Defaults, Back, and the renderer switched while the game runs ([the studio's shell](demo.md#the-shell)) |
 | `host.h`, `host_kit.h` | [The host](demo.md): scenes registered with an application, played from a home screen with fades and the shell of pause, options, return home and exit, from its command line; and the kit the developer demos draw with |
+| `camera2d.h` | [The 2D kit](game-2d.md#the-camera): a 2D camera as a value, with following, clamping, pixel snapping and a seeded shake |
+| `collision2d.h` | [The 2D kit](game-2d.md#collision-queries): overlap, contact, ray and sweep queries of 2D shapes, a grid of tiles, a broad phase, and move and slide |
+| `fade.h` | [The 2D kit](game-2d.md#a-frames-fade): a frame's fade and a transition between scenes |
 
 What these headers do the same way, such as how a function reports failure,
 is in [the conventions of the public API](conventions.md).
@@ -305,8 +312,10 @@ whether a change moves either.
 
 ## Benchmarks
 
-`tb_bench` times the public operations of the foundation modules and prints
-the nanoseconds each takes; [Benchmarks](benchmarks.md) explains how to run it,
+`tb_bench` times the public operations of the foundation modules, the
+platform's primitives beside the system's own calls, and workloads at scale,
+and prints for each its fastest run, its median and percentiles, and what it
+allocated; [Benchmarks](benchmarks.md) explains how to run it,
 how to compare two builds, and how to add a case. A change made for speed
 reports the numbers before and after. The tests run every benchmark once at a
 small size, so that none can rot, and never depend on a timing.
@@ -366,7 +375,7 @@ publishes verified native exports after all tagged-build checks pass.
 - `demo/`: the `badger` executable's `main` and its demos ([the studio](demo.md)).
 - `tests/`: unit tests and platform integration checks.
 - `benchmarks/`: `tb_bench`, which times the operations of the foundation
-  modules. [Benchmarks](benchmarks.md) explains how to run it and how to read it.
+  modules, the platform's primitives and workloads at scale. [Benchmarks](benchmarks.md) explains how to run it and how to read it.
 - `tests/framework/`: the in-house `tb_test` unit test framework and its tests.
 - `tests/support/`: the test entry point, which turns the engine's fatal
   conditions into test results and checks every case for leaks.
@@ -426,6 +435,7 @@ replaces:
 | `_mm_pause`, `YieldProcessor`, `sched_yield`, `SwitchToThread` | `tb_thread_relax`, `tb_thread_yield` | [`thread.h`](platforms.md#waiting-without-sleeping) |
 | `Sleep`, `nanosleep`, `clock_nanosleep`, `usleep`, waitable timers | `tb_platform_sleep`, `tb_platform_wait_until` | [`platform.h`](platforms.md#sleeping-and-pacing) |
 | `GetSystemInfo`, `GetLogicalProcessorInformationEx`, `sched_getaffinity`, `get_nprocs`, `_SC_NPROCESSORS_ONLN`, and other native counts of processors | `tb_system_get_processors` | [`system.h`](platforms.md#processors) |
+| `GlobalMemoryStatusEx`, `GetProcessMemoryInfo`, `GetProcessTimes`, `GetSystemTimes`, `NtQuerySystemInformation`, `CreateToolhelp32Snapshot`, `GetVersionExW`, `RtlGetVersion`, `getrusage`, `uname`, `host_statistics64`, `host_processor_info`, `task_info`, `proc_listallpids`, `proc_pidinfo`, and their relatives | `tb_system_get_memory`, `tb_system_get_process_usage`, `tb_system_get_processor_times`, `tb_system_list_processor_times`, `tb_system_list_processes`, `tb_system_get_os` | [`system.h`](platforms.md#the-system-and-its-processes) |
 | `BCryptGenRandom`, `RtlGenRandom`, `rand_s`, `getrandom`, `getentropy`, `arc4random` and its relatives, `SecRandomCopyBytes` | `tb_random_bytes` | [`random.h`](platforms.md#random-bytes) |
 | `rand`, `srand`, `rand_r`, `random`, `srandom`, and the `drand48` family | `tb_rng` and its functions | [`rng.h`](random.md) |
 | `qsort`, `qsort_s`, `qsort_r`, `bsearch`, `bsearch_s` | `tb_sort`, `tb_sort_stable`, `tb_sort_lower_bound` | [`sort.h`](collections.md#sorting) |

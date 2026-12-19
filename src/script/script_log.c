@@ -252,8 +252,8 @@ static mrb_value tb_script_log_write(mrb_state *mrb, mrb_value self, tb_log_leve
         return mrb_nil_value();
     }
     tb_script_log_caller(mrb, &file, &line);
-    result =
-        tb_log_write(log, level, file, line, RSTRING_PTR(message), (size_t)RSTRING_LEN(message));
+    result = tb_log_write(log, level, file, line, RSTRING_PTR(message),
+                          (size_t)RSTRING_LEN(message), NULL, 0);
     if (result != TB_LOG_FILTERED && result != TB_LOG_IO)
     {
         tb_script_log_check(mrb, result, "log");
