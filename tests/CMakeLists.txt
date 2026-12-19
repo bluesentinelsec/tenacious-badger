@@ -328,6 +328,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_treeview_test.c
     gui/gui_var_test.c
     gui/gui_watch_test.c
+    input/input_allocator_test.c
     input/input_bindings_test.c
     input/input_file_test.c
     input/input_gamepad_test.c
