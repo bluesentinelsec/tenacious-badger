@@ -11,7 +11,6 @@ line_editor.h 4
 log.h 2
 naming.h 4
 options_menu.h 1
-package.h 5
 rhi.h 1
 ruby_format.h 4
 script.h 1
