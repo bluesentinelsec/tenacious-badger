@@ -110,6 +110,13 @@ tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination)
     tb_default_not_implemented("platform.files", "tb_fs_rename");
 }
 
+tb_fs_result tb_fs_set_read_only(tb_path_view path, bool read_only)
+{
+    (void)path;
+    (void)read_only;
+    tb_default_not_implemented("platform.files", "tb_fs_set_read_only");
+}
+
 tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)
 {
     (void)path;

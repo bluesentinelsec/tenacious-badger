@@ -198,6 +198,18 @@ TB_API tb_fs_result tb_fs_remove(tb_path_view path);
  * @return Status; cross-device moves fail. Directory replacement is not portable.
  * Atomic visibility is distinct from durability after power loss. */
 TB_API tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination);
+/** @brief Make a regular file read-only, or writable again, as a cache of
+ * fetched sources keeps its files.
+ *
+ * On Linux and macOS a read-only file has every write permission cleared,
+ * and a writable one has its owner's given back; on Windows its read-only
+ * attribute is set or cleared, and Windows refuses to remove a file that has
+ * it, so make it writable before tb_fs_remove().
+ * @param path Borrowed UTF-8 name of a regular file; a link is followed.
+ * @param read_only Whether it may no longer be written.
+ * @return OK; INVALID for an empty or malformed path; NOT_FOUND for a name that is not there;
+ * ACCESS where the system refuses; otherwise a native failure, as the result that names it. */
+TB_API tb_fs_result tb_fs_set_read_only(tb_path_view path, bool read_only);
 /** @brief Begin directory enumeration; output must be zero.
  * @param path UTF-8 directory. @param[out] directory Required owned iterator.
  * @return OK; INVALID for an empty or malformed path; NOT_FOUND for a name that is not there;

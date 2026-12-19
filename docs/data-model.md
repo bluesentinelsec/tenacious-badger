@@ -194,11 +194,13 @@ the chain, and a file newer than the engine, are errors.
 so a tool can say it migrated; writing the document writes the current
 version, and `badger-data format` rewrites a project's files so.
 
-Scenes are at version 1. Projects are at version 2: the migration from 1
+Scenes are at version 1. Projects are at version 3: the migration from 1
 renames `kind` to `type`, makes a game or an application an `app` (an
 application's own defaults written out), and takes the license and the
 binary from what the platforms' exports named, or derives the binary from
-the name ([projects](#projects)).
+the name ([projects](#projects)). The migration from 2 moves nothing: version
+3 adds what packages need ([dependencies](dependencies.md)), each key new and
+its default what a version 2 file meant.
 
 ## The type registry
 
@@ -500,7 +502,7 @@ settings; and what each platform's export needs. `badger new` writes one
 ```json
 {
   "format": "badger-project",
-  "version": 2,
+  "version": 3,
   "type": "app",
   "name": "Weather Report",
   "binary": "Weather-Report",
@@ -623,6 +625,13 @@ A game or an application: its identity, start-up, content and exports.
 | `icon` | resource | `""` | to export | Its icon, a square PNG of at least 512 pixels, from which every platform's are made. |
 | `features` | list of string | `[]` |  | The runtime's features it is granted, by name, such as console (decision 0009). |
 | `dependencies` | list of [`dependency`](#dependency) | `[]` |  | The packages it uses, each by module path and version. |
+| `test_dependencies` | list of [`dependency`](#dependency) | `[]` |  | The packages its tests use, never shipped, and not followed in a package used by another. |
+| `platform_dependencies` | [`platform_dependencies`](#platform_dependencies) | its fields' |  | The packages it uses on one platform only, fetched only there. |
+| `libraries` | list of [`library`](#library) | `[]` |  | What a library package offers an importer: each a Ruby entry file or a native module. |
+| `engine` | string | `""` |  | The lowest version of the engine it works with; none for any. |
+| `retract` | list of [`retraction`](#retraction) | `[]` |  | Versions of this package not to use, each with why. |
+| `replace` | list of [`replacement`](#replacement) | `[]` |  | Packages taken from a local directory instead of fetched, while they are developed; only the project being built's count. |
+| `packages` | list of [`repository_package`](#repository_package) | `[]` |  | At a repository's root: the packages it holds in directories, and how each releases. |
 | `build` | [`project_build`](#project_build) | its fields' |  | How badger build ships it, where its flags do not say. |
 | `startup` | [`project_startup`](#project_startup) | its fields' |  | How it starts. |
 | `flow` | [`flow`](#flow) | its fields' |  | Its scenes as states, and what moves between them. |
@@ -639,12 +648,63 @@ A game or an application: its identity, start-up, content and exports.
 
 ### `dependency`
 
-A package a project uses; `badger get` will fill the list (#499).
+A package a project uses ([dependencies](dependencies.md), decision
+[0036](decisions/0036-packages.md)); `badger get` will fill the list (#499).
 
 | Key | Kind | Default | Required | What |
 | --- | --- | --- | --- | --- |
-| `module` | string | `""` | to run | The package's module path: github.com/user/name. |
-| `version` | string | `""` | to run | The semantic version of it the project needs. |
+| `module` | string | `""` | to run | The package's module path: github.com/user/name, or github.com/user/kit/audio for a package in a directory of its repository. |
+| `version` | string | `""` | to run | The lowest semantic version of it the project needs; the build takes the highest that anything asks for. |
+| `link` | enum: `static`, `shared` | `"static"` |  | For a native package: static links it into the program, shared beside it. |
+| `libraries` | list of string | `[]` |  | The libraries of it the project takes, by name; none for all. |
+
+### `platform_dependencies`
+
+The packages a project uses on one platform only.
+
+| Key | Kind | Default | Required | What |
+| --- | --- | --- | --- | --- |
+| `windows` | list of [`dependency`](#dependency) | `[]` |  | Packages it uses on Windows only. |
+| `macos` | list of [`dependency`](#dependency) | `[]` |  | Packages it uses on macOS only. |
+| `linux` | list of [`dependency`](#dependency) | `[]` |  | Packages it uses on Linux only. |
+
+### `library`
+
+A library a package offers.
+
+| Key | Kind | Default | Required | What |
+| --- | --- | --- | --- | --- |
+| `name` | string | `""` | to run | Its name, which an importer takes it by. |
+| `kind` | enum: `ruby`, `native` | `"ruby"` |  | Ruby code, or a native module of C built by CMake. |
+| `entry` | string | `""` |  | For Ruby: the file an importer requires, from the package's root: lib/audio.rb. |
+| `target` | string | `""` |  | For a native module: its CMake target. |
+
+### `retraction`
+
+A version of a package not to use.
+
+| Key | Kind | Default | Required | What |
+| --- | --- | --- | --- | --- |
+| `version` | string | `""` | to run | A version of this package not to use. |
+| `reason` | string | `""` |  | Why, for the message that skips it. |
+
+### `replacement`
+
+A package taken from a local directory.
+
+| Key | Kind | Default | Required | What |
+| --- | --- | --- | --- | --- |
+| `module` | string | `""` | to run | The module path of the package replaced. |
+| `directory` | string | `""` | to run | The directory it is taken from, relative to this file's: ../kit/audio. |
+
+### `repository_package`
+
+A package a repository holds in a directory.
+
+| Key | Kind | Default | Required | What |
+| --- | --- | --- | --- | --- |
+| `directory` | string | `""` | to run | Its directory, relative to the repository's root: audio. |
+| `release` | enum: `together`, `alone` | `"together"` |  | together: tagged with the repository, v1.2.0; alone: tagged with its directory, audio/v1.2.0. |
 
 ### `project_build`
 

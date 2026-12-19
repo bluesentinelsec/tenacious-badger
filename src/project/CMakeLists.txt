@@ -1,5 +1,13 @@
 # Projects: the boot path of a game or an application, from its project.json.
 set(TB_PROJECT_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/dependencies_cache.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/dependencies_checksum.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/dependencies_lock.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/dependencies_manifest.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/dependencies_resolve.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/dependencies_select.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/dependencies_source.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/dependencies_version.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/project.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/project_new.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/vcs.c"

@@ -57,6 +57,13 @@ failures map to `IO`. File flush requests the platform's storage guarantee;
 rename within a filesystem provides replacement visibility, not a guarantee of
 survival after power loss. Cross-filesystem moves fail instead of copying.
 
+`tb_fs_set_read_only` makes a regular file read-only, or writable again, as
+the cache of fetched packages keeps its sources ([dependencies](dependencies.md)).
+Linux and macOS clear every write permission with `chmod`, and give the
+owner's back; Windows sets or clears `FILE_ATTRIBUTE_READONLY` with
+`SetFileAttributesW`, and refuses to remove a file that has it, so a caller
+that removes one makes it writable first.
+
 Known locations return bases without creating them. Windows uses Known Folders
 (roaming application data for data/configuration, local application data for
 cache). Linux honors absolute XDG base-directory variables and otherwise uses

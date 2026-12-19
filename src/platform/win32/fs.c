@@ -678,6 +678,42 @@ cleanup:
     free(to);
     return result;
 }
+tb_fs_result tb_fs_set_read_only(tb_path_view path, bool read_only)
+{
+    WCHAR *name = NULL;
+    DWORD attributes = {0};
+    tb_fs_result result = {0};
+    result = tb_fs_windows_path(path, &name);
+    if (result != TB_FS_OK)
+    {
+        return result;
+    }
+    attributes = GetFileAttributesW(name);
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+    {
+        result = tb_fs_last_error();
+        goto cleanup;
+    }
+    if (read_only)
+    {
+        attributes |= FILE_ATTRIBUTE_READONLY;
+    }
+    else
+    {
+        attributes &= ~(DWORD)FILE_ATTRIBUTE_READONLY;
+    }
+    if (attributes == 0)
+    {
+        attributes = FILE_ATTRIBUTE_NORMAL;
+    }
+    if (!SetFileAttributesW(name, attributes))
+    {
+        result = tb_fs_last_error();
+    }
+cleanup:
+    free(name);
+    return result;
+}
 tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)
 {
     WCHAR *name = NULL;

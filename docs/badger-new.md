@@ -465,7 +465,7 @@ end
 ```json
 {
   "format": "badger-project",
-  "version": 2,
+  "version": 3,
   "type": "tool",
   "name": "Weather Report",
   "binary": "Weather-Report",

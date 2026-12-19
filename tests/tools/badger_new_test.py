@@ -2,7 +2,7 @@
 
     python badger_new_test.py <badger>
 
-The project it makes must be a version 2 manifest of a tool granted the
+The project it makes must be a version 3 manifest of a tool granted the
 console, in decision 0011's layout: a thin main.rb, the application in
 internal/cli with its test, and the greeter unless --no-scaffold leaves it
 out, a README and an ignore file; all of its Ruby
@@ -81,8 +81,8 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     expect(not (project / 'src').exists() and not (project / 'test').exists(),
            'no src/ or test/')
     manifest = json.loads((project / 'project.json').read_text(encoding='utf-8'))
-    expect(manifest['format'] == 'badger-project' and manifest['version'] == 2,
-           'a version 2 manifest', manifest)
+    expect(manifest['format'] == 'badger-project' and manifest['version'] == 3,
+           'a version 3 manifest', manifest)
     expect(manifest['type'] == 'tool' and manifest['binary'] == 'Weather-Report',
            'a tool named Weather-Report', manifest)
     expect(manifest['features'] == ['console'] and manifest['dependencies'] == [],

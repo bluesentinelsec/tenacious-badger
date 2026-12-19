@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 2864 functions the public
+`tools/c_cheatsheet.py` writes this page from the 2912 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2095,6 +2095,7 @@ Native synchronous binary files and directories.
 - `tb_fs_result tb_fs_make_directory(tb_path_view path)`: Create one directory
 - `tb_fs_result tb_fs_remove(tb_path_view path)`: Remove one file/link
 - `tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination)`: Atomically rename within one filesystem, replacing an existing file
+- `tb_fs_result tb_fs_set_read_only(tb_path_view path, bool read_only)`: Make a regular file read-only
 - `tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)`: Begin directory enumeration
 - `tb_fs_result tb_directory_next(directory, name, capacity, required)`: Read the next name, excluding dot and dot-dot
 - `tb_fs_result tb_directory_close(tb_directory *directory)`: Close and zero an iterator
@@ -3079,6 +3080,58 @@ Version control, through backends: a function table for each system, chosen by n
 - `const tb_vcs_backend *tb_vcs_at(const tb_vcs_registry *registry, size_t index)`: A backend, in the order they were registered
 - `const tb_vcs_backend *tb_vcs_git(void)`: The built-in git backend
 - `const tb_vcs_backend *tb_vcs_none(void)`: The built-in backend that makes no repository
+
+### `badger/dependencies.h`
+
+A project's dependencies on packages: read from its manifest, versioned by git tags, fetched into a cache, chosen by minimal version selection, pinned in `badger.lock`, and checked against a checksum of their source (decision 0036).
+
+- `const char *tb_dependencies_result_name(tb_dependencies_result result)`: Name a result
+- `void tb_dependencies_manifest_from_document(document, manifest)`: Read a manifest's packages from a project document of the data model (`badger-project`)
+- `tb_dependencies_result tb_dependencies_manifest_read(registry, text, length, file_name, manifest, diagnostics)`: Read a manifest from the text of a `project.json`
+- `void tb_dependencies_manifest_release(tb_dependency_manifest *manifest)`: Release what a manifest holds
+- `tb_dependencies_result tb_dependencies_manifest_set(document, dependency)`: Add a dependency to a project document
+- `bool tb_dependencies_manifest_remove(tb_data_document *document, const char *module)`: Take a dependency out of a project document, from every scope
+- `bool tb_dependencies_tag_version(const char *tag, const char *directory, tb_semver *version)`: Whether a tag is a version of a package
+- `bool tb_dependencies_tag_name(directory, version, buffer, capacity)`: The tag of a version of a package
+- `tb_dependencies_result tb_dependencies_split_module(module, source, repository, repository_capacity, directory, directory_capacity, message, message_capacity)`: Split a module path into its repository and the package's directory in it
+- `bool tb_dependencies_repository_url(const char *repository, char *buffer, size_t capacity)`: The URL `badger` fetches a repository from
+- `tb_dependency_git *tb_dependencies_git_create(const tb_vcs_backend *backend, const char *store)`: Make a source that runs the developer's own `git` through a version-control backend
+- `void tb_dependencies_git_destroy(tb_dependency_git *git)`: Release a git source
+- `const tb_dependency_source *tb_dependencies_git_source(tb_dependency_git *git)`: A git source's table
+- `tb_dependency_memory *tb_dependencies_memory_create(void)`: Make an empty source in memory
+- `void tb_dependencies_memory_destroy(tb_dependency_memory *memory)`: Release a source in memory
+- `void tb_dependencies_memory_add_file(memory, repository, commit, path, text, executable)`: Put a file into a repository at a commit, making both when they are new
+- `void tb_dependencies_memory_add_tag(memory, repository, tag, commit)`: Tag a commit of a repository
+- `size_t tb_dependencies_memory_calls(const tb_dependency_memory *memory)`: How many times the source has been asked anything
+- `const tb_dependency_source *tb_dependencies_memory_source(tb_dependency_memory *memory)`: A source in memory's table
+- `void tb_dependencies_hash_content(bytes, length, digest)`: Hash a file's bytes for a checksum, the same on every platform
+- `tb_dependencies_result tb_dependencies_checksum_files(files, count, checksum)`: The checksum of a package's files
+- `tb_dependencies_result tb_dependencies_checksum_directory(directory, executable, context, checksum, message, message_capacity)`: The checksum of a directory's files
+- `tb_dependencies_result tb_dependencies_select(root, graph, options, selection, message, capacity)`: Select a version of every package a root needs
+- `void tb_dependencies_selection_destroy(tb_dependency_selection *selection)`: Release a selection
+- `size_t tb_dependencies_selection_count(const tb_dependency_selection *selection)`: Packages selected
+- `const tb_dependency_selected *tb_dependencies_selection_at(selection, index)`: A package selected, in the order of module paths
+- `const tb_dependency_selected *tb_dependencies_selection_find(selection, module)`: A package selected, by module path
+- `tb_dependency_lock *tb_dependencies_lock_create(void)`: Make an empty lock
+- `void tb_dependencies_lock_destroy(tb_dependency_lock *lock)`: Release a lock
+- `void tb_dependencies_lock_put(tb_dependency_lock *lock, const tb_dependency_locked *package)`: Pin a package
+- `bool tb_dependencies_lock_remove(tb_dependency_lock *lock, const char *module)`: Take a package out of a lock
+- `size_t tb_dependencies_lock_count(const tb_dependency_lock *lock)`: Packages pinned
+- `const tb_dependency_locked *tb_dependencies_lock_at(lock, index)`: A package pinned, in the order of module paths
+- `const tb_dependency_locked *tb_dependencies_lock_find(lock, module)`: A package pinned, by module path
+- `bool tb_dependencies_lock_equal(const tb_dependency_lock *left, const tb_dependency_lock *right)`: Whether two locks pin the same packages to the same versions, commits, checksums, kinds and links
+- `tb_dependencies_result tb_dependencies_lock_read(text, length, lock, message, capacity)`: Read a lock from its text
+- `tb_dependencies_result tb_dependencies_lock_write(lock, sink)`: Write a lock as its file
+- `tb_dependencies_result tb_dependencies_home(char *buffer, size_t capacity)`: Where `badger` keeps what it has for its user
+- `tb_dependencies_result tb_dependencies_cache_find(cache, repository, commit, tree, capacity)`: Find a commit's tree of a repository in the cache
+- `tb_dependencies_result tb_dependencies_cache_fill(cache, source, repository, commit, tree, capacity, message, message_capacity)`: Put a commit's tree of a repository into the cache, from a source, unless it is there already
+- `tb_dependencies_result tb_dependencies_cache_checksum(cache, repository, commit, directory, checksum, message, message_capacity)`: The checksum of a package whose commit is in the cache, from the bytes there and the executable files the...
+- `tb_dependencies_result tb_dependencies_cache_verify(cache, repository, commit, directory, expected, message, message_capacity)`: Check a package in the cache against the checksum a lock holds for it
+- `tb_dependencies_result tb_dependencies_resolve(directory, options, resolution, message, capacity)`: Leave a project resolved
+- `void tb_dependencies_resolution_destroy(tb_dependencies_resolution *resolution)`: Release a resolution
+- `size_t tb_dependencies_resolution_count(const tb_dependencies_resolution *resolution)`: Packages of a resolution, those removed from the lock included
+- `const tb_dependency_resolved *tb_dependencies_resolution_at(resolution, index)`: A package of a resolution, in the order of module paths
+- `bool tb_dependencies_resolution_lock_written(const tb_dependencies_resolution *resolution)`: Whether the resolution wrote the lock, because it changed
 
 ### `badger/doc.h`
 
