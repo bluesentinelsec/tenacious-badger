@@ -9,6 +9,10 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/process.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/process_run.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/process_outcome.c"
+    # Being asked to stop: the shared front, then the console's control
+    # handler behind it.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/shutdown.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shutdown.c"
     # A loaded library's record, the checks of its name, and its messages.
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/library.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/stack.c"

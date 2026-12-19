@@ -314,6 +314,140 @@ TB_TEST(core_stream, copy_respects_its_limit_and_reports_failures)
 }
 
 /* -------------------------------------------------------------------------
+ * A copy with options: a token that stops it, and its progress.
+ * ------------------------------------------------------------------------- */
+
+/* A source with no end, whose reads fill the buffer, and which cancels a
+ * token once it has been read a number of times: a user who gives up part
+ * of the way through a long copy. */
+typedef struct endless
+{
+    size_t reads;
+    size_t cancel_at; /* The read that cancels; 0 for never. */
+    tb_cancel *token;
+} endless;
+
+static tb_stream_result endless_read(void *state, void *bytes, size_t capacity, size_t *transferred)
+{
+    endless *source = state;
+    memset(bytes, 'x', capacity);
+    *transferred = capacity;
+    source->reads += 1;
+    if (source->reads == source->cancel_at)
+    {
+        (void)tb_cancel_request(source->token, TB_CANCEL_REQUESTED);
+    }
+    return TB_STREAM_OK;
+}
+
+static tb_stream_result endless_release(void *state)
+{
+    (void)state;
+    return TB_STREAM_OK;
+}
+
+static const tb_stream_functions endless_functions = {.read_bytes = endless_read,
+                                                      .release = endless_release};
+
+typedef struct progress_log
+{
+    uint64_t totals[8];
+    size_t count;
+} progress_log;
+
+static void log_progress(uint64_t copied, void *context)
+{
+    progress_log *log = context;
+    if (log->count < TB_TEST_COUNT_OF(log->totals))
+    {
+        log->totals[log->count] = copied;
+    }
+    log->count += 1;
+}
+
+/* A copy with a token stops between two blocks once the token is cancelled,
+ * says so, and reports what it had written: a copy of gigabytes ends within
+ * one block of its user giving up. */
+TB_TEST(core_stream, a_copy_stops_when_its_token_is_cancelled)
+{
+    tb_cancel *token = tb_cancel_create(NULL);
+    endless source_state = {.cancel_at = 3, .token = token};
+    tb_stream source = {&endless_functions, &source_state};
+    tb_stream sink = {0};
+    unsigned char buffer[16] = {0};
+    uint64_t copied = {0};
+    size_t length = {0};
+    tb_stream_copy_options options = TB_STREAM_COPY_OPTIONS_INIT;
+
+    options.buffer = buffer;
+    options.capacity = sizeof(buffer);
+    options.cancel = token;
+    tb_stream_open_buffer(NULL, &sink);
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &copied), ==,
+                        TB_STREAM_CANCELLED);
+    /* The block whose read cancelled the token was written; no other was read. */
+    TB_TEST_EXPECT_UINT(source_state.reads, ==, 3);
+    TB_TEST_EXPECT_UINT(copied, ==, 3 * sizeof(buffer));
+    (void)tb_stream_buffer_bytes(&sink, &length);
+    TB_TEST_EXPECT_UINT(length, ==, 3 * sizeof(buffer));
+
+    /* A token cancelled before the copy began copies nothing. */
+    source_state.reads = 0;
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &copied), ==,
+                        TB_STREAM_CANCELLED);
+    TB_TEST_EXPECT_UINT(source_state.reads, ==, 0);
+    TB_TEST_EXPECT_UINT(copied, ==, 0);
+    TB_TEST_EXPECT_UINT(tb_stream_close(&sink), ==, TB_STREAM_OK);
+    tb_cancel_destroy(token);
+}
+
+/* A copy with options copies as tb_stream_copy() does when no token is
+ * given or the token stays as it is, tells its progress after each block,
+ * and has no limit unless one is named. */
+TB_TEST(core_stream, a_copy_with_options_reports_its_progress_and_keeps_its_limit)
+{
+    static const char text[] = "a source of bytes";
+    const size_t length = sizeof(text) - 1;
+    tb_cancel *token = tb_cancel_create(NULL);
+    tb_stream source = {0};
+    tb_stream sink = {0};
+    unsigned char buffer[8] = {0};
+    uint64_t copied = {0};
+    size_t written = {0};
+    progress_log log = {0};
+    tb_stream_copy_options options = TB_STREAM_COPY_OPTIONS_INIT;
+
+    options.buffer = buffer;
+    options.capacity = sizeof(buffer);
+    options.cancel = token;
+    options.progress = log_progress;
+    options.progress_context = &log;
+    tb_stream_open_memory(text, length, NULL, &source);
+    tb_stream_open_buffer(NULL, &sink);
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &copied), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(copied, ==, length);
+    TB_TEST_EXPECT_BYTES(tb_stream_buffer_bytes(&sink, &written), text, length);
+    TB_TEST_EXPECT_UINT(written, ==, length);
+    /* Seventeen bytes through a buffer of eight: three blocks. */
+    TB_TEST_EXPECT_UINT(log.count, ==, 3);
+    TB_TEST_EXPECT_UINT(log.totals[0], ==, 8);
+    TB_TEST_EXPECT_UINT(log.totals[1], ==, 16);
+    TB_TEST_EXPECT_UINT(log.totals[2], ==, length);
+
+    /* A limit below the source's length stops it there. */
+    TB_TEST_EXPECT_UINT(tb_stream_seek(&source, 0, TB_STREAM_FROM_START, NULL), ==, TB_STREAM_OK);
+    options.limit = length - 1;
+    options.cancel = NULL;
+    options.progress = NULL;
+    TB_TEST_EXPECT_UINT(tb_stream_copy_with(&source, &sink, &options, &copied), ==,
+                        TB_STREAM_TOO_LARGE);
+    TB_TEST_EXPECT_UINT(copied, ==, length - 1);
+    TB_TEST_EXPECT_UINT(tb_stream_close(&source), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(tb_stream_close(&sink), ==, TB_STREAM_OK);
+    tb_cancel_destroy(token);
+}
+
+/* -------------------------------------------------------------------------
  * Seeking, which every built-in stream shares.
  * ------------------------------------------------------------------------- */
 

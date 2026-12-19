@@ -47,6 +47,7 @@
 
 #include "badger/allocator.h"
 #include "badger/api.h"
+#include "badger/cancel.h"
 #include "badger/file.h"
 
 #include <stddef.h>
@@ -64,6 +65,7 @@ typedef enum tb_stream_result
     TB_STREAM_NO_SPACE,    /**< The sink is full: a disk, a quota, or a fixed limit. */
     TB_STREAM_MALFORMED,   /**< The bytes are not a valid encoding, as a codec reports. */
     TB_STREAM_ACCESS,      /**< The system refused the operation: permission, sharing. */
+    TB_STREAM_CANCELLED,   /**< The operation's token was cancelled before it was done. */
     TB_STREAM_OS_ERROR     /**< The operating system reported a failure no other result names. */
 } tb_stream_result;
 
@@ -285,6 +287,56 @@ TB_API tb_stream_result tb_stream_write_all(tb_stream *stream, const void *bytes
  */
 TB_API tb_stream_result tb_stream_copy(tb_stream *source, tb_stream *destination, void *buffer,
                                        size_t capacity, uint64_t limit, uint64_t *copied);
+
+/**
+ * @brief Hears how far a copy has come, after each block is written.
+ * @param copied Bytes written to the destination so far.
+ * @param context What the options gave.
+ */
+typedef void tb_stream_progress_function(uint64_t copied, void *context);
+
+/**
+ * @brief How tb_stream_copy_with() copies. Zero-initialize with
+ * #TB_STREAM_COPY_OPTIONS_INIT, then give it a buffer.
+ */
+typedef struct tb_stream_copy_options
+{
+    void *buffer;    /**< Required scratch space, the caller's. */
+    size_t capacity; /**< Bytes in `buffer`; not zero. It is the most read at a time. */
+    /** Most bytes to copy, as for tb_stream_copy(); 0 for no limit. */
+    uint64_t limit;
+    /** A token that stops the copy when it is cancelled, asked before each
+     * block is read; NULL for none. Borrowed for the call. */
+    const tb_cancel *cancel;
+    /** Called after each block is written, with the bytes copied so far:
+     * for a progress line (badger/progress.h). NULL for none. */
+    tb_stream_progress_function *progress;
+    void *progress_context; /**< Passed to `progress`. */
+} tb_stream_copy_options;
+
+/** @brief Options before they are set: no limit, no token, no progress. */
+#define TB_STREAM_COPY_OPTIONS_INIT {NULL, 0, 0, NULL, NULL, NULL}
+
+/**
+ * @brief Copy from one stream to another until the source ends, as
+ * tb_stream_copy() does, and stop early when a token is cancelled: how a
+ * copy of gigabytes ends promptly when its user gives up.
+ *
+ * The token is asked between blocks, so a copy stops within one block of
+ * `capacity` bytes, and never in the middle of a write. A read or a write
+ * that the system blocks in is not interrupted.
+ *
+ * @param source Required open stream that can read.
+ * @param destination Required open stream that can write; not the source.
+ * @param options Required, with a buffer.
+ * @param[out] copied Optional; bytes written to the destination, even on failure.
+ * @return Status of the first read or write that failed; TOO_LARGE past the
+ * limit; CANCELLED when the token was cancelled before the source ended,
+ * with what was copied so far written.
+ */
+TB_API tb_stream_result tb_stream_copy_with(tb_stream *source, tb_stream *destination,
+                                            const tb_stream_copy_options *options,
+                                            uint64_t *copied);
 
 /**
  * @brief Name a result, for a log or a message: "unexpected end", "not supported".

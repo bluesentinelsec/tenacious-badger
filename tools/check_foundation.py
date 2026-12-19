@@ -345,6 +345,9 @@ AUTHORIZED = {
     'tests/platform/posix/terminal_pty_test.c': (
         {'open', 'close', 'read', 'write'},
         'plays the terminal emulator on the master of a pseudo-terminal'),
+    'tests/platform/posix/shutdown_terminal_test.c': (
+        {'open', 'close'},
+        'makes the pseudo-terminal that the terminal under test goes raw on'),
     'tests/platform/win32/terminal_console_test.c': (
         {'ReadFile', 'WriteFile'},
         'plays the terminal emulator on the pipes of a pseudoconsole'),

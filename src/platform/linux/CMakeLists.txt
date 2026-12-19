@@ -19,6 +19,10 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../posix/process_run.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/process_spawn.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/process_outcome.c"
+    # Being asked to stop: the shared front, then signals behind it, the
+    # same on Linux and macOS.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/shutdown.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../posix/shutdown.c"
     # A loaded library's record, the checks of its name, and its messages.
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/library.c"
     # Capturing a stack and naming an address are the same on Linux and macOS.

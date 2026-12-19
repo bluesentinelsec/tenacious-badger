@@ -273,8 +273,13 @@ tb_stream_result tb_stream_write_all(tb_stream *stream, const void *bytes, size_
     return TB_STREAM_OK;
 }
 
-tb_stream_result tb_stream_copy(tb_stream *source, tb_stream *destination, void *buffer,
-                                size_t capacity, uint64_t limit, uint64_t *copied)
+/* The one copy: `limit` is the most bytes, UINT64_MAX for none; `cancel` and
+ * `progress` may be NULL. */
+static tb_stream_result tb_stream_copy_blocks(tb_stream *source, tb_stream *destination,
+                                              void *buffer, size_t capacity, uint64_t limit,
+                                              const tb_cancel *cancel,
+                                              tb_stream_progress_function *progress,
+                                              void *progress_context, uint64_t *copied)
 {
     uint64_t total = {0};
     tb_stream_result result = {0};
@@ -290,6 +295,11 @@ tb_stream_result tb_stream_copy(tb_stream *source, tb_stream *destination, void 
         size_t wanted = capacity;
         size_t count = {0};
         const uint64_t room = limit - total;
+        if (tb_cancel_is_cancelled(cancel))
+        {
+            result = TB_STREAM_CANCELLED;
+            break;
+        }
         /* At the limit, one more byte tells a source that ends from one that would exceed it. */
         if (room == 0)
         {
@@ -315,12 +325,33 @@ tb_stream_result tb_stream_copy(tb_stream *source, tb_stream *destination, void 
             break;
         }
         total += count;
+        if (progress != NULL)
+        {
+            progress(total, progress_context);
+        }
     }
     if (copied != NULL)
     {
         *copied = total;
     }
     return result;
+}
+
+tb_stream_result tb_stream_copy(tb_stream *source, tb_stream *destination, void *buffer,
+                                size_t capacity, uint64_t limit, uint64_t *copied)
+{
+    return tb_stream_copy_blocks(source, destination, buffer, capacity, limit, NULL, NULL, NULL,
+                                 copied);
+}
+
+tb_stream_result tb_stream_copy_with(tb_stream *source, tb_stream *destination,
+                                     const tb_stream_copy_options *options, uint64_t *copied)
+{
+    TB_ASSERT(options != NULL);
+    const uint64_t limit = options->limit != 0 ? options->limit : UINT64_MAX;
+    return tb_stream_copy_blocks(source, destination, options->buffer, options->capacity, limit,
+                                 options->cancel, options->progress, options->progress_context,
+                                 copied);
 }
 
 const char *tb_stream_result_name(tb_stream_result result)
@@ -345,6 +376,8 @@ const char *tb_stream_result_name(tb_stream_result result)
         return "malformed data";
     case TB_STREAM_ACCESS:
         return "access denied";
+    case TB_STREAM_CANCELLED:
+        return "cancelled";
     case TB_STREAM_OS_ERROR:
         return "operating system error";
     default:
