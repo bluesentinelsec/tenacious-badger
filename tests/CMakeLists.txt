@@ -163,6 +163,8 @@ set(TB_TEST_CASE_SOURCES
     font/font_layout_test.c
     ${TB_FONT_DATA_SOURCE}
     jobs/jobs_test.c
+    audio/audio_test.c
+    audio/mixer_stream_test.c
     audio/mixer_test.c
     media/bitmap_bmp_test.c
     media/bitmap_png_malformed_test.c
@@ -588,6 +590,7 @@ endif()
 # a backend of the test's own, and what each backend makes of its system's
 # formats and names.
 if(TB_AUDIO_DEVICE_SOURCES)
+    list(APPEND TB_INTERNAL_TEST_CASE_SOURCES audio/audio_device_test.c)
     list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/audio_device_front_test.c
         platform/audio_pipewire_test.c)
     if(WIN32)
