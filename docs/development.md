@@ -26,7 +26,7 @@ The foundation layer so far, one public header per module under
 | `decimal.h` | [Floating-point text that reads back](strings.md#floating-point-text-that-reads-back): the shortest text of a `double`, and reading text into one |
 | `platform.h` | [Native platform interfaces](platforms.md): the clock, sleeping and pacing, abort, writing to stderr without the C library, and atomic values |
 | `thread.h` | [Threads, mutexes, condition variables, semaphores, and thread-local values](platforms.md#threads-mutexes-and-condition-variables) |
-| `system.h` | [The processors the process may run on](platforms.md#processors): how many, and which |
+| `system.h` | [The processors the process may run on](platforms.md#processors): how many, and which; and [the system and its processes](platforms.md#the-system-and-its-processes): memory, processor times, what this process uses, the processes that run, the operating system, and uptime |
 | `random.h` | [Random bytes from the operating system](platforms.md#random-bytes), for keys and nonces |
 | `math.h`, `geometry.h` | [Math](math.md): vectors, quaternions and matrices with SIMD, and planes, boxes, spheres, rays and frustums |
 | `rng.h` | [Random numbers that repeat from a seed](random.md), the same on every platform |
@@ -34,6 +34,8 @@ The foundation layer so far, one public header per module under
 | `stack.h` | [The call stack of a thread](platforms.md#call-stacks), and what an address is part of |
 | `crash.h` | [Crashes](platforms.md#crashes) that the system raises, reported with the stack of the code that crashed |
 | `fatal.h` | [Fatal errors](platforms.md#fatal-errors): the one way the engine ends the process, with the stack that led there |
+| `watch.h` | [Directory watching](platforms.md#directory-watching): a directory, or a tree, whose changes the system records as events the caller's thread reads |
+| `watcher.h` | [The watcher](platforms.md#the-watcher): a watch that reports one settled change for a burst of events about one path |
 | `jobs.h` | [The job system](jobs.md): worker threads, jobs with dependencies and priorities, and loops that run on every thread |
 | `anim.h` | [Animation](animation.md): skeletons, clips of keyframes, sampling, blending, poses of a hierarchy and skinning matrices, on the job system |
 | `memory_debug.h` | [Memory functions that check how memory is used](memory.md) |
@@ -431,6 +433,7 @@ replaces:
 | `_mm_pause`, `YieldProcessor`, `sched_yield`, `SwitchToThread` | `tb_thread_relax`, `tb_thread_yield` | [`thread.h`](platforms.md#waiting-without-sleeping) |
 | `Sleep`, `nanosleep`, `clock_nanosleep`, `usleep`, waitable timers | `tb_platform_sleep`, `tb_platform_wait_until` | [`platform.h`](platforms.md#sleeping-and-pacing) |
 | `GetSystemInfo`, `GetLogicalProcessorInformationEx`, `sched_getaffinity`, `get_nprocs`, `_SC_NPROCESSORS_ONLN`, and other native counts of processors | `tb_system_get_processors` | [`system.h`](platforms.md#processors) |
+| `GlobalMemoryStatusEx`, `GetProcessMemoryInfo`, `GetProcessTimes`, `GetSystemTimes`, `NtQuerySystemInformation`, `CreateToolhelp32Snapshot`, `GetVersionExW`, `RtlGetVersion`, `getrusage`, `uname`, `host_statistics64`, `host_processor_info`, `task_info`, `proc_listallpids`, `proc_pidinfo`, and their relatives | `tb_system_get_memory`, `tb_system_get_process_usage`, `tb_system_get_processor_times`, `tb_system_list_processor_times`, `tb_system_list_processes`, `tb_system_get_os` | [`system.h`](platforms.md#the-system-and-its-processes) |
 | `BCryptGenRandom`, `RtlGenRandom`, `rand_s`, `getrandom`, `getentropy`, `arc4random` and its relatives, `SecRandomCopyBytes` | `tb_random_bytes` | [`random.h`](platforms.md#random-bytes) |
 | `rand`, `srand`, `rand_r`, `random`, `srandom`, and the `drand48` family | `tb_rng` and its functions | [`rng.h`](random.md) |
 | `qsort`, `qsort_s`, `qsort_r`, `bsearch`, `bsearch_s` | `tb_sort`, `tb_sort_stable`, `tb_sort_lower_bound` | [`sort.h`](collections.md#sorting) |

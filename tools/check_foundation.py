@@ -150,6 +150,21 @@ PROCESSORS = rule('badger/system.h', 'docs/platforms.md', {
         '_SC_NPROCESSORS_ONLN _SC_NPROCESSORS_CONF',
 })
 
+SYSTEM = rule('badger/system.h', 'docs/platforms.md', {
+    'tb_system_get_memory':
+        'GlobalMemoryStatus GlobalMemoryStatusEx host_statistics host_statistics64',
+    'tb_system_get_process_usage':
+        'GetProcessMemoryInfo K32GetProcessMemoryInfo GetProcessTimes getrusage task_info '
+        'proc_pid_rusage',
+    'tb_system_get_processor_times or tb_system_list_processor_times':
+        'GetSystemTimes NtQuerySystemInformation NtQuerySystemInformationEx host_processor_info',
+    'tb_system_list_processes':
+        'CreateToolhelp32Snapshot Process32FirstW Process32NextW EnumProcesses K32EnumProcesses '
+        'proc_listallpids proc_listpids proc_pidinfo',
+    'tb_system_get_os':
+        'GetVersionExW GetVersionExA RtlGetVersion uname',
+})
+
 RANDOMNESS = rule('badger/random.h', 'docs/platforms.md', {
     'tb_random_bytes':
         'BCryptGenRandom RtlGenRandom SystemFunction036 rand_s getrandom getentropy '
@@ -203,7 +218,7 @@ SIMD = rule('badger/math.h', 'docs/math.md', {
 })
 
 RULES = [ALLOCATION, FORMATTING, STRINGS, FAILURES, TIMING, ATOMICS, THREADS, PROCESSORS,
-         RANDOMNESS, GENERATORS, LIBRARIES, SORTING, COLLECTIONS, FILES, SIMD]
+         SYSTEM, RANDOMNESS, GENERATORS, LIBRARIES, SORTING, COLLECTIONS, FILES, SIMD]
 FORBIDDEN = {name: entry for group in RULES for name, entry in group.items()}
 PREFIXES = sorted((name[:-1] for name in FORBIDDEN if name.endswith('*')), key=len, reverse=True)
 
@@ -289,8 +304,8 @@ AUTHORIZED = {
         {'_Static_assert'},
         'defines TB_STATIC_ASSERT'),
     'src/platform/': (
-        set(TIMING) | set(ATOMICS) | set(THREADS) | set(PROCESSORS) | set(RANDOMNESS) | set(FILES)
-        | set(LIBRARIES) | {'abort', 'fputs'},
+        set(TIMING) | set(ATOMICS) | set(THREADS) | set(PROCESSORS) | set(SYSTEM) | set(RANDOMNESS)
+        | set(FILES) | set(LIBRARIES) | {'abort', 'fputs'},
         'implements the platform interfaces beneath the foundation modules, and is built '
         'and tested without them'),
 
@@ -329,6 +344,17 @@ AUTHORIZED = {
         {'HeapAlloc', 'HeapFree'},
         'holds the system\'s description of the processors, whose size the system decides, '
         'beneath the engine\'s allocation functions'),
+
+    # What a system says about its processes is as long as the system has
+    # processes, and is read beneath the engine's allocation functions.
+    'src/platform/linux/system_info.c': (
+        {'malloc', 'realloc', 'free'},
+        'holds the ids of the processes and the text of /proc/stat, whose sizes the system '
+        'decides, beneath the engine\'s allocation functions'),
+    'src/platform/macos/system_info.c': (
+        {'malloc', 'free'},
+        'holds the ids of the processes, whose number the system decides, beneath the '
+        'engine\'s allocation functions'),
 
     # The platform adapters' tests are built without the foundation modules.
     'tests/support/platform_assert.c': (
@@ -665,6 +691,14 @@ def self_test():
          ['GetSystemInfo', '_SC_NPROCESSORS_ONLN', 'sched_getaffinity', 'get_nprocs']),
         ('the engine count of processors',
          'tb_system_get_processors(&processors); n = sysconf(_SC_PAGESIZE);', []),
+        ('what a system says of its memory, its processes and itself',
+         'GlobalMemoryStatusEx(&status); getrusage(RUSAGE_SELF, &self); GetSystemTimes(&i, &k, &u); '
+         'n = proc_listallpids(NULL, 0); uname(&names); host_statistics64(host, f, info, &count);',
+         ['GlobalMemoryStatusEx', 'getrusage', 'GetSystemTimes', 'proc_listallpids', 'uname',
+          'host_statistics64']),
+        ('the engine readings of the system',
+         'tb_system_get_memory(&memory); tb_system_get_process_usage(&usage); '
+         'tb_system_list_processes(list, 64, &count); tb_system_get_os(&os); usage.id = 1;', []),
         ('atomic types and compiler functions',
          '_Atomic int n; __atomic_add_fetch(&n, 1, __ATOMIC_SEQ_CST); __sync_synchronize();',
          ['_Atomic', '__atomic_add_fetch', '__sync_synchronize']),

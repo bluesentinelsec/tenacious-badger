@@ -322,8 +322,8 @@ def check_jobs(library):
     library.tb_jobs_run.restype = Job
     library.tb_jobs_wait.argtypes = [ctypes.c_void_p, Job]
     library.tb_jobs_wait.restype = None
-    library.tb_jobs_wait_for_all.argtypes = [ctypes.c_void_p]
-    library.tb_jobs_wait_for_all.restype = None
+    library.tb_jobs_wait_all.argtypes = [ctypes.c_void_p]
+    library.tb_jobs_wait_all.restype = None
     library.tb_jobs_is_finished.argtypes = [ctypes.c_void_p, Job]
     library.tb_jobs_is_finished.restype = ctypes.c_bool
     lock = threading.Lock()
@@ -344,7 +344,7 @@ def check_jobs(library):
         raise RuntimeError('External job did not run before its wait returned')
     for number in range(1, 65):
         library.tb_jobs_run(jobs, callback, number)
-    library.tb_jobs_wait_for_all(jobs)
+    library.tb_jobs_wait_all(jobs)
     library.tb_jobs_destroy(jobs)
     if sorted(seen[1:]) != list(range(1, 65)):
         raise RuntimeError('External jobs did not each run once')

@@ -163,7 +163,7 @@ no change to the core, linked statically and loaded dynamically.
 | A native module | `module_kit.*`, `module_kit_shared.*`: reloaded twice by `tb_module_registry_reload()` while its GUI runs, its kinds and looks taken back, nothing left allocated; no state is carried over (#672) | Partial |
 | An asset | | Not met: there is no asset system |
 | A script | | Not met |
-| A file changed on disk is noticed without polling | | Not met: no directory watching on any platform |
+| A file changed on disk is noticed without polling | `platform_watch.*`, `core_watcher.*`, `settings_watch.*` | Met for directories and settings files; the GUI's watches still poll (#712) |
 
 ### Q. Documentation consistency
 
@@ -251,7 +251,7 @@ Each profile has a reference application, an example under `examples/`.
 | Keys, windows of a screen, a line of input | Partial: primitives, with no focus and no layout |
 | Scrolling content, tables, widgets | Waits: the toolkit's shape is an open question (#610) |
 | Updates on a timer | Not met: the runner waits for a key forever |
-| The processor, memory and processes of the system | Not met |
+| The processor, memory and processes of the system | Met: `badger/system.h` (`platform_system.*`); what a monitor still lacks is #717 |
 | The reference application | Not met |
 
 ### I. 2D game: a small platformer
@@ -284,11 +284,11 @@ Each profile has a reference application, an example under `examples/`.
 | Capability | Stands |
 | --- | --- |
 | Worker threads, headless running | Met |
-| Task scheduling | Partial: dependencies and two priorities; no cancel, delay or bound |
-| Structured logging | Partial: fixed fields; no keys and values, no JSON |
+| Task scheduling | Met: dependencies, two priorities, and jobs that are cancelled, delayed, repeated, bounded and report how they ended (`jobs_cancel.*`, `jobs_timers.*`, `jobs_bound.*`, `jobs_wait.*`, `jobs_outcome.*`) |
+| Structured logging | Met: fields of keys and values, lines as text, JSON or `key=value`, and a file that rotates (`core_log_fields.*`, `core_log_file.*`) |
 | Cancellation, a clean stop on a signal | Met as primitives (`cancel.h`, `shutdown.h`; `platform_shutdown.*`) |
-| Filesystem watching, configuration reloaded | Not met |
-| The reference application, and a soak under load | Not met |
+| Filesystem watching, configuration reloaded | Met as primitives and one productivity call each: `badger/watch.h`, `badger/watcher.h`, `tb_settings_watch_file()` (`platform_watch.*`, `core_watcher.*`, `settings_watch.*`) |
+| The reference application, and a soak under load | Partial: the job system is soaked (`jobs_soak.a_service_under_load_ends_clean_and_does_not_grow`); no reference application |
 
 ### O. The polished game
 

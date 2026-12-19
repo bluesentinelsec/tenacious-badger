@@ -106,15 +106,36 @@ void tb_system_get_processors(tb_system_processors *processors)
     tb_linux_count_processors(&allowed, tb_linux_read_system_file, NULL, processors);
 }
 
-size_t tb_system_list_processors(tb_system_processor *processors, size_t capacity)
+tb_system_result tb_system_list_processors(tb_system_processor *processors, size_t capacity,
+                                           size_t *count)
 {
     tb_linux_cpu_set allowed = {0};
+    size_t found = 0;
 
     TB_ASSERT(processors != NULL || capacity == 0);
+    TB_ASSERT(count != NULL);
     if (!tb_linux_read_process_processors(&allowed))
     {
-        return tb_linux_list_online_processors(processors, capacity);
+        /* coverage-off: as above */
+        found = tb_linux_list_online_processors(NULL, 0);
+        *count = found;
+        if (found > capacity)
+        {
+            return TB_SYSTEM_BUFFER_TOO_SMALL;
+        }
+        (void)tb_linux_list_online_processors(processors, capacity);
+        return TB_SYSTEM_OK;
+        /* coverage-on */
     }
-    return tb_linux_list_processors(&allowed, tb_linux_read_system_file, NULL, processors, capacity,
-                                    NULL);
+    /* Counted before anything is written. Both passes describe the set that
+     * was read above, so they count the same. */
+    found = tb_linux_list_processors(&allowed, tb_linux_read_system_file, NULL, NULL, 0, NULL);
+    *count = found;
+    if (found > capacity)
+    {
+        return TB_SYSTEM_BUFFER_TOO_SMALL;
+    }
+    (void)tb_linux_list_processors(&allowed, tb_linux_read_system_file, NULL, processors, capacity,
+                                   NULL);
+    return TB_SYSTEM_OK;
 }

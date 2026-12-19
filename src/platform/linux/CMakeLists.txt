@@ -34,6 +34,10 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/processors.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/random.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/system.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system_info.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system_proc.c"
+    # The names and units of badger/system.h that need nothing from a system.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/system_text.c"
     # Naming a thread and giving it a priority are not part of POSIX.
     "${CMAKE_CURRENT_SOURCE_DIR}/thread_native.c"
     # Shared by every adapter that names threads.
@@ -119,3 +123,13 @@ set(TB_TERMINAL_DRIVER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../posix/terminal.c"
     CACHE INTERNAL "Selected terminal driver sources")
 target_sources(badger PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
 target_sources(badger_static PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
+
+# Directory watching: the shared front, then inotify behind it, with a
+# watch for each directory of a tree. It is built on the foundation modules, as
+# windowing is.
+set(TB_WATCH_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/watch.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/watch.c"
+    CACHE INTERNAL "Selected directory watching sources")
+target_sources(badger PRIVATE ${TB_WATCH_SOURCES})
+target_sources(badger_static PRIVATE ${TB_WATCH_SOURCES})

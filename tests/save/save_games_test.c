@@ -363,7 +363,7 @@ TB_TEST(save_games, a_write_runs_on_a_worker_and_is_polled)
     }
     /* Changed after the last write was begun: not what was saved. */
     tb_data_set_int(tb_data_get(tb_data_root(document), "level"), 99);
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     for (size_t index = 0; index < 3; index++)
     {
         result = TB_SAVE_REFUSED;
@@ -387,7 +387,7 @@ TB_TEST(save_games, a_write_runs_on_a_worker_and_is_polled)
                          TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(tb_save_games_begin_save(games, NULL, document, NULL, &tickets[1]), ==,
                          TB_SAVE_OK);
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     TB_TEST_EXPECT(tb_save_games_poll(games, tickets[0], &result));
     TB_TEST_EXPECT(tb_save_games_poll(games, tickets[1], &result));
     TB_TEST_EXPECT_INT(level_of(games, "autosave-1"), ==, 99);
@@ -397,7 +397,7 @@ TB_TEST(save_games, a_write_runs_on_a_worker_and_is_polled)
     storage.refuse = TB_FS_NO_SPACE;
     TB_TEST_REQUIRE_UINT(tb_save_games_begin_save(games, "slot-1", document, NULL, &tickets[0]), ==,
                          TB_SAVE_OK);
-    tb_jobs_wait_for_all(jobs);
+    tb_jobs_wait_all(jobs);
     TB_TEST_REQUIRE(tb_save_games_poll(games, tickets[0], &result));
     TB_TEST_EXPECT_UINT(result, ==, TB_SAVE_NO_SPACE);
     storage.refuse = TB_FS_OK;

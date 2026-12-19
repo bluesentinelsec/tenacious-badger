@@ -137,6 +137,83 @@ the user's configuration directory:
 
 The paths are `badger`'s, the studio's; a game's directory is named after it.
 
+## A file that is followed
+
+A program that runs for a long time, a service above all, takes a change to
+its settings file without being started again. There are two layers of it.
+
+**The primitive layer is loading the file yourself**, when you choose: on a
+signal, on a command, on a timer.
+
+| Function | What a file with a line at fault does |
+| --- | --- |
+| `tb_settings_load_file()` | Every line that is right is applied; the others are reported and skipped. |
+| `tb_settings_reload_file()` | Nothing is applied. The report says each problem with its line. |
+
+`tb_settings_reload_file()` is for a program that is running: a file saved
+half-edited leaves it on the settings it had, not on a mixture. Its report, a
+`tb_settings_reload`, is given to a function of the caller's once, before the
+call returns:
+
+| Field | |
+| --- | --- |
+| `result` | `TB_SETTINGS_RELOAD_OK`, the layer holds what the file says; `TB_SETTINGS_RELOAD_AT_FAULT`, a line is wrong and nothing changed; `TB_SETTINGS_RELOAD_UNREAD`, the file could not be read and nothing changed. |
+| `file` | Why the file was not read: `TB_FS_NOT_FOUND` when it has been removed. |
+| `problems`, `problem_count` | Every problem, in the order of their lines, each with its line and a message. |
+| `fault_count` | How many of them are faults. A name that no setting has is a problem and not a fault, and is kept as loading keeps it, unless the caller says `unknown_is_fault`. |
+| `changed`, `changed_count` | The settings whose value changed. One that a higher layer hides is not among them. |
+
+**The productivity layer follows the file.** `tb_settings_watch_file()`
+watches the file's directory with a [watcher](platforms.md#directory-watching)
+and loads the file again, as `tb_settings_reload_file()` does, when it has
+changed and been left alone for a moment:
+
+```c
+static void on_reload(void *context, const tb_settings_reload *reload)
+{
+    if (reload->result == TB_SETTINGS_RELOAD_AT_FAULT)
+    {
+        report_problem(reload->problems[0].message); /* The settings are as they were. */
+        return;
+    }
+    for (size_t index = 0; index < reload->changed_count; index++)
+    {
+        apply(reload->changed[index]);
+    }
+}
+
+tb_settings_watch *watch = NULL;
+const tb_settings_watch_options options = {.on_reload = on_reload};
+
+(void)tb_settings_watch_file(settings, TB_SETTING_LAYER_DEFAULT_FILE, path, &options, &watch);
+(void)tb_settings_load_file(settings, TB_SETTING_LAYER_DEFAULT_FILE, path, NULL, NULL);
+while (running)
+{
+    (void)tb_settings_watch_poll(watch); /* Loads again here, on this thread. */
+    work();
+}
+tb_settings_watch_close(watch);
+```
+
+- **Nothing happens behind the program's back.** The file is read, and
+  `on_reload` called, by the thread that calls `tb_settings_watch_poll()`,
+  which never waits. No thread is started.
+- **Open the watch, then load the file**, so that no change falls between
+  the two. Following a file loads nothing by itself.
+- **The file need not exist yet.** It is loaded when it appears, and its
+  removal is reported as a file that could not be read.
+- **An editor's way of saving does not matter**: written in place several
+  times, or written beside and renamed over. Any settled change in the
+  directory is a reason to look at the file, and it is loaded again when its
+  name was reported or its size or time of writing has changed.
+
+| Opinion of `tb_settings_watch_file()` | Default | Replaced by |
+| --- | --- | --- |
+| The file is loaded whole or not at all | | Call `tb_settings_load_file()` from `on_reload`, or yourself |
+| A name that no setting has is not a fault | | `unknown_is_fault` |
+| The file must be quiet for a time first | 100 ms | `quiet_nanoseconds` |
+| Time is the engine's clock | | `clock` |
+
 ## Restoring defaults
 
 `tb_setting_restore_default()`, `tb_settings_restore_family()` and

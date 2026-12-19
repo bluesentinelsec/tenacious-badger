@@ -22,6 +22,7 @@
 #include "badger/system.h"
 #include "badger/terminal.h"
 #include "badger/thread.h"
+#include "badger/watch.h"
 #include "badger/window.h"
 
 #include "tb_test.h"
@@ -589,7 +590,58 @@ TB_TEST(platform_default, tb_system_get_processors)
 
 TB_TEST(platform_default, tb_system_list_processors)
 {
-    (void)tb_system_list_processors(NULL, 0);
+    size_t count = 0;
+
+    (void)tb_system_list_processors(NULL, 0, &count);
+}
+
+TB_TEST(platform_default, tb_system_get_processor_times)
+{
+    tb_system_processor_times times = {0};
+
+    (void)tb_system_get_processor_times(&times);
+}
+
+TB_TEST(platform_default, tb_system_list_processor_times)
+{
+    size_t count = 0;
+
+    (void)tb_system_list_processor_times(NULL, 0, &count);
+}
+
+TB_TEST(platform_default, tb_system_get_memory)
+{
+    tb_system_memory memory = {0};
+
+    (void)tb_system_get_memory(&memory);
+}
+
+TB_TEST(platform_default, tb_system_get_process_usage)
+{
+    tb_system_process_usage usage = {0};
+
+    (void)tb_system_get_process_usage(&usage);
+}
+
+TB_TEST(platform_default, tb_system_list_processes)
+{
+    size_t count = 0;
+
+    (void)tb_system_list_processes(NULL, 0, &count);
+}
+
+TB_TEST(platform_default, tb_system_get_os)
+{
+    tb_system_os os = {0};
+
+    (void)tb_system_get_os(&os);
+}
+
+TB_TEST(platform_default, tb_system_get_uptime)
+{
+    uint64_t nanoseconds = 0;
+
+    (void)tb_system_get_uptime(&nanoseconds);
 }
 
 TB_TEST(platform_default, tb_thread_create)
@@ -1016,6 +1068,25 @@ TB_TEST(platform_default, tb_window_show_cursor)
 TB_TEST(platform_default, tb_mouse_button_name)
 {
     (void)tb_mouse_button_name(TB_MOUSE_BUTTON_LEFT);
+}
+
+TB_TEST(platform_default, tb_watch_open)
+{
+    tb_watch *watch = NULL;
+
+    (void)tb_watch_open((tb_path_view){".", 1}, NULL, &watch);
+}
+
+TB_TEST(platform_default, tb_watch_close)
+{
+    tb_watch_close(NULL);
+}
+
+TB_TEST(platform_default, tb_watch_next)
+{
+    tb_watch_event event = {0};
+
+    (void)tb_watch_next(NULL, 0, &event);
 }
 
 TB_TEST(platform_default, tb_clipboard_query)

@@ -951,3 +951,23 @@ inspector's `tb_inspector_field`, `tb_inspector_type` and
 `tb_data_value` (a color is its `vector`), and `TB_DATA_MEMBER(type,
 member)` for a row's offset and size. See [audio](audio.md),
 [saves](saves.md) and [the data model](data-model.md#c-structures).
+
+What a service needs. `badger/watch.h` watches a directory, or a tree, and
+reports what changed as events read by the caller's thread;
+`badger/watcher.h` reports one settled change for a burst.
+`tb_settings_reload_file()` loads a settings file whole or not at all and
+names what changed, and `tb_settings_watch_file()` follows the file. Jobs
+can be cancelled (`tb_jobs_cancel()`, or a shared flag in `cancel_request`),
+delayed and repeated (`delay_nanoseconds`, `interval_nanoseconds`), waited
+for with a limit (`tb_jobs_wait_for()`, `tb_jobs_wait_all_for()`), bounded
+(`pending_limit`, `tb_jobs_try_submit()`), and report how they ended
+(`tb_job_outcome`, `tb_job_report()`). Log records carry fields, handlers
+format as text, JSON lines or `key=value`, and a file handler rotates at a
+size. `badger/system.h` reads memory, processor times, processes, the
+operating system and uptime. **Breaking:** `tb_jobs_wait_for_all()` is
+`tb_jobs_wait_all()`; `tb_log_write()`, `tb_log_format()` and
+`tb_log_vformat()` take the call's fields (`NULL, 0` for none);
+`tb_log_handler_open_file()` takes options in place of `append` (`NULL` to
+add, `&(tb_log_file_options){.truncate = true}` to empty);
+`tb_system_list_processors()` returns a result and gives the count through
+a pointer.

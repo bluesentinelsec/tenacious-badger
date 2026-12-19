@@ -137,6 +137,8 @@ set(TB_TEST_CASE_SOURCES
     core/hash_test.c
     core/list_test.c
     core/log_test.c
+    core/log_fields_test.c
+    core/log_file_test.c
     core/math_test.c
     core/memory_test.c
     core/memory_debug_test.c
@@ -159,6 +161,7 @@ set(TB_TEST_CASE_SOURCES
     core/text_test.c
     core/thread_safety_test.c
     core/utf8_test.c
+    core/watcher_test.c
     core/xp_test.c
     font/font_builder.c
     font/font_catalog_test.c
@@ -169,6 +172,7 @@ set(TB_TEST_CASE_SOURCES
     font/font_layout_test.c
     ${TB_FONT_DATA_SOURCE}
     jobs/jobs_test.c
+    jobs/jobs_service_test.c
     audio/audio_test.c
     audio/mixer_stream_test.c
     audio/mixer_test.c
@@ -333,9 +337,11 @@ set(TB_TEST_CASE_SOURCES
     platform/audio_device_test.c
     platform/clipboard_test.c
     platform/gamepad_test.c
+    platform/watch_test.c
     platform/window_test.c
     settings/engine_settings_test.c
     settings/settings_test.c
+    settings/settings_watch_test.c
     terminal/cells_test.c
     terminal/line_editor_test.c
     terminal/screen_test.c
@@ -634,6 +640,18 @@ if(TB_AUDIO_DEVICE_SOURCES)
             "${PROJECT_SOURCE_DIR}/src/platform/linux/audio_pipewire_pod.c")
     endif()
 endif()
+# How a system's names and units become the engine's, and what Linux writes
+# under /proc and in /etc/os-release, are standard C over text, so they are
+# tested on every platform.
+list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/system_text_test.c)
+if(TB_USE_DEFAULT_PLATFORM_ADAPTER)
+    list(APPEND TB_INTERNAL_TEST_CASE_SOURCES
+        "${PROJECT_SOURCE_DIR}/src/platform/shared/system_text.c")
+endif()
+if(TB_USE_DEFAULT_PLATFORM_ADAPTER OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND TB_INTERNAL_TEST_CASE_SOURCES
+        "${PROJECT_SOURCE_DIR}/src/platform/linux/system_proc.c")
+endif()
 # What the clipboards of X11 and Wayland share is standard C, so it is tested
 # on every platform with windowing.
 if(TB_WINDOW_SOURCES AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -705,7 +723,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_APP_SOURCES} ${TB_MODULE_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
     ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES}
     ${TB_SAVE_SOURCES}
-    ${TB_TERMINAL_DRIVER_SOURCES} ${TB_MRUBY_OBJECTS})
+    ${TB_TERMINAL_DRIVER_SOURCES} ${TB_WATCH_SOURCES} ${TB_MRUBY_OBJECTS})
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_AUDIO_DEVICE_SOURCES)
     # Named null PCMs let the ALSA test open a late registry entry on any host.
@@ -1097,6 +1115,7 @@ set(TB_PLATFORM_TEST_SOURCES
     platform/environment_test.c
     platform/process_run_test.c
     platform/random_test.c platform/semaphore_test.c platform/stack_test.c platform/system_test.c
+    platform/system_info_test.c
     platform/shutdown_test.c
     platform/thread_local_test.c
     platform/thread_options_test.c platform/thread_test.c platform/time_test.c)
@@ -1230,13 +1249,14 @@ set(TB_PLATFORM_INTERFACE_HEADERS
     "${PROJECT_SOURCE_DIR}/include/badger/system.h"
     "${PROJECT_SOURCE_DIR}/include/badger/terminal.h"
     "${PROJECT_SOURCE_DIR}/include/badger/thread.h"
+    "${PROJECT_SOURCE_DIR}/include/badger/watch.h"
     "${PROJECT_SOURCE_DIR}/include/badger/window.h")
 list(JOIN TB_PLATFORM_INTERFACE_HEADERS "," tb_platform_interface_headers)
 add_test(NAME platform_default.every_function_reports_not_implemented
     COMMAND "${CMAKE_COMMAND}" "-DTB_PROBE=$<TARGET_FILE:tb_platform_default_probe>"
         "-DTB_HEADERS=${tb_platform_interface_headers}"
         "-DTB_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
-        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/shutdown.c,${PROJECT_SOURCE_DIR}/src/core/environment.c"
+        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/shutdown.c,${PROJECT_SOURCE_DIR}/src/core/environment.c,${PROJECT_SOURCE_DIR}/src/core/watch.c"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformDefault.cmake")
 # The package key: compiled in from a key file and from a password, it comes
 # back whole and is nowhere in the executable; and keys are made and kept.

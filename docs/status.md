@@ -21,7 +21,7 @@ gaps) or **not started**. Gaps link their issues.
 | Time, threads, memory, files, dynamic libraries, system information and crashes | Done | See [platforms](platforms.md). |
 | Running other programs, and the working directory | Done | `tb_process_run()`: a program found on PATH, its arguments passed exactly, its streams inherited, captured or discarded, with a time limit. See [platforms](platforms.md#running-another-program). |
 | Stopping, cancelling, the environment and the standard streams | Done | A program is told when it is asked to stop, and by what (`shutdown.h`: Ctrl+C, a termination, a hang-up, a closed console, a session's end); cancels long work with tokens (`cancel.h`); reads and sets its environment as UTF-8 (`environment.h`); opens its standard streams as streams; and shows progress on a terminal (`progress.h`). A read that blocks is not interrupted (#689); the Windows control handler is not tested through a real console (#690). See [platforms](platforms.md), [streams](streams.md), [command-line](command-line.md). |
-| Async I/O and directory watching | Not started | Directory watching is what hot reload needs. |
+| Async I/O and directory watching | Partial | Directory watching is done: `badger/watch.h` on Windows, Linux and macOS, and a watcher that settles bursts (`badger/watcher.h`); its gaps are #713. Asynchronous files are not started. |
 
 ## The library benchmarks
 
@@ -66,7 +66,8 @@ scorecard: [library benchmarks](library-benchmarks.md). The work is #666.
 | ECS | Not started | See AGENTS.md, Open Questions. |
 | Physics | Not started | |
 | Console and cvars | Partial | Settings, config files and the command line exist; the drop-down console and its commands do not. See [settings](settings.md). |
-| Hot reload | Partial | A GUI's layout files and theme files are loaded again when they change, by polling. A native module is unloaded and loaded by hand. Shaders, assets and scripts are not reloaded, and no platform watches a directory. |
+| What a service needs | Done | Directory watching, a settings file that is followed, jobs that are cancelled, delayed, repeated, bounded and report how they ended, structured logs in JSON lines or `key=value` with a file that rotates, and readings of the machine's memory, processors and processes. No Ruby API (#716). |
+| Hot reload | Partial | A settings file is followed and loaded again whole or not at all (`tb_settings_watch_file()`). A GUI's layout files and theme files are loaded again when they change, by polling (#712). A native module is unloaded and loaded by hand. Shaders, assets and scripts are not reloaded. |
 
 ## Studio and demos
 

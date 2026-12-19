@@ -315,6 +315,30 @@ matched, `77` every selected case was skipped.
 
 Output is quiet by default: failures, skips, and a one-line summary.
 
+### Soaking the job system
+
+`jobs_soak.a_service_under_load_ends_clean_and_does_not_grow` is what a
+service does all day, for 4,000 rounds: work submitted against a bound
+faster than it is done, some of it delayed, some cancelled, some failing, a
+heartbeat repeating throughout, and waits with limits. It ends by stopping
+everything, and checks that every job ended, that nothing is held, and that
+the allocations in use did not grow over the second half of the load. With
+the suite it takes a few hundredths of a second.
+
+To soak for longer, repeat it. Each round is a new scheduler, and every case
+is checked for leaked allocations when it ends:
+
+```sh
+build/debug/bin/tb_tests 'jobs_soak.*' --repeat 40000      # about ten minutes
+build/debug/bin/tb_tests 'jobs_*' --repeat 200 --shuffle   # every case of the job system
+```
+
+A deadlock shows as a run that does not end; run it under a debugger, or
+with a timeout, and look at where the threads are. Under
+[ThreadSanitizer](#data-races) the same commands look for races, and the
+sanitizer's own report of a lock taken in two orders for deadlocks that did
+not happen this time.
+
 ## What CI runs
 
 Every pull request and every push to `main` runs two workflows:

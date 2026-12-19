@@ -756,7 +756,7 @@ TB_TEST(audio, music_is_fed_on_a_worker_when_given_a_scheduler)
         tb_audio_update(audio, 0.0);
         /* The worker is waited for, so that the case does not depend on
          * how fast it is: a game's frame does not wait. */
-        tb_jobs_wait_for_all(jobs);
+        tb_jobs_wait_all(jobs);
         tb_audio_render(audio, output, 512);
         for (size_t frame = 0; frame < 512; frame++)
         {

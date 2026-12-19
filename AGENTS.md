@@ -1121,6 +1121,18 @@ Tests and agents may run on the author's real devices.
 | Slot | A named place for one save in a save store, with its backup |
 | Autosave rotation | The few slots an autosave goes round, always writing over the oldest |
 | Member | A member of a C structure as a row of a table: its name, kind, offset, size, count, range, default and documentation |
+| Watch | One directory, or one directory and all beneath it, whose changes the system records as events |
+| Overflow | An event that says changes were lost and the directory must be scanned again |
+| Watcher | A watch that reports one settled change for a burst of events about one path |
+| Quiet period | How long a path must have had no event before its change is reported |
+| Followed file | A settings file that is loaded again, whole or not at all, when it changes |
+| Outcome | How a job ended (succeeded, failed, cancelled) and a value, written for whoever waits |
+| Repeating job | A job with an interval, unfinished until it is cancelled or reports |
+| Pending limit | The most unfinished jobs a scheduler holds |
+| Field (of a log record) | A key and a text, integer, number or boolean value beside the message |
+| Formatter | How a handler turns a record into a line |
+| Rotation | Closing a log file, renaming the kept files up a number, and opening a new one |
+| Kept file | A rotated log file beside the live one, `name.1` the newest |
 
 ## Open Questions
 
