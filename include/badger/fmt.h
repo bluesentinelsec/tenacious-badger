@@ -114,7 +114,13 @@ typedef void tb_fmt_sink(void *context, const char *bytes, size_t length);
  */
 TB_API size_t tb_fmt_write(tb_fmt_sink *sink, void *context, const char *format, ...);
 
-/** @brief tb_fmt_write() with its arguments in a `va_list`, which is left as it was. */
+/** @brief tb_fmt_write() with its arguments in a `va_list`, which is left as it was.
+ * @param sink Called with each run of output in order; required non-null.
+ * @param context Passed to every call of `sink`; may be NULL.
+ * @param format Format string; required non-null.
+ * @param arguments One argument for each conversion. The list is copied, so the caller's is left
+ * as it was and is still the caller's to end with `va_end`.
+ * @return The number of bytes given to `sink`. */
 TB_API size_t tb_fmt_vwrite(tb_fmt_sink *sink, void *context, const char *format,
                             va_list arguments);
 
@@ -135,7 +141,14 @@ TB_API size_t tb_fmt_vwrite(tb_fmt_sink *sink, void *context, const char *format
  */
 TB_API size_t tb_fmt_buffer(char *buffer, size_t size, const char *format, ...);
 
-/** @brief tb_fmt_buffer() with its arguments in a `va_list`, which is left as it was. */
+/** @brief tb_fmt_buffer() with its arguments in a `va_list`, which is left as it was.
+ * @param buffer Receives the output; required non-null unless `size` is 0.
+ * @param size Size of the buffer in bytes, terminator included. 0 writes nothing and only
+ * measures.
+ * @param format Format string; required non-null.
+ * @param arguments One argument for each conversion; left as it was.
+ * @return The length of the whole output, not counting the terminator. It fit when this is less
+ * than `size`. */
 TB_API size_t tb_fmt_vbuffer(char *buffer, size_t size, const char *format, va_list arguments);
 
 /**
@@ -151,29 +164,43 @@ TB_API size_t tb_fmt_vbuffer(char *buffer, size_t size, const char *format, va_l
  */
 TB_API char *tb_fmt_string(const tb_allocator *allocator, const char *format, ...);
 
-/** @brief tb_fmt_string() with its arguments in a `va_list`, which is left as it was. */
+/** @brief tb_fmt_string() with its arguments in a `va_list`, which is left as it was.
+ * @param allocator Where the string comes from, or NULL for the engine's heap.
+ * @param format Format string; required non-null. Text of 256 bytes or more is processed twice, as
+ * tb_fmt_string() says.
+ * @param arguments One argument for each conversion; left as it was.
+ * @return As tb_fmt_string().
+ * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API char *tb_fmt_vstring(const tb_allocator *allocator, const char *format, va_list arguments);
 
 /**
  * @brief Format to standard output.
  * @param format Format string; required non-null.
  * @param ... One argument for each conversion.
- * @return The number of bytes written.
+ * @return The length of the output in bytes, whether or not standard output accepted it;
+ * tb_fmt_flush() reports that.
  */
 TB_API size_t tb_fmt_print(const char *format, ...);
 
-/** @brief tb_fmt_print() with its arguments in a `va_list`, which is left as it was. */
+/** @brief tb_fmt_print() with its arguments in a `va_list`, which is left as it was.
+ * @param format Format string; required non-null.
+ * @param arguments One argument for each conversion; left as it was.
+ * @return As tb_fmt_print(). */
 TB_API size_t tb_fmt_vprint(const char *format, va_list arguments);
 
 /**
  * @brief Format to standard error.
  * @param format Format string; required non-null.
  * @param ... One argument for each conversion.
- * @return The number of bytes written.
+ * @return The length of the output in bytes, whether or not standard error accepted it;
+ * tb_fmt_flush_error() reports that.
  */
 TB_API size_t tb_fmt_print_error(const char *format, ...);
 
-/** @brief tb_fmt_print_error() with its arguments in a `va_list`, which is left as it was. */
+/** @brief tb_fmt_print_error() with its arguments in a `va_list`, which is left as it was.
+ * @param format Format string; required non-null.
+ * @param arguments One argument for each conversion; left as it was.
+ * @return As tb_fmt_print_error(). */
 TB_API size_t tb_fmt_vprint_error(const char *format, va_list arguments);
 
 /**
@@ -197,7 +224,8 @@ TB_API bool tb_fmt_flush(void);
 
 /** @brief Flush standard error and report its sticky error state independently
  * of stdout. Thread-safe; true only when stderr has accepted all output.
- */
+ * @return `true` when standard error has accepted everything written to it so far; `false` once it
+ * has reported an error. */
 TB_API bool tb_fmt_flush_error(void);
 
 /* -------------------------------------------------------------------------
@@ -270,7 +298,8 @@ typedef void tb_fmt_conversion(tb_fmt_output *output, const tb_fmt_spec *spec, v
  * conversion (`d i u x X o c s p a A e E f F g G`), `n`, which C reserves, or
  * a length letter (`h l j z t L`).
  * @param function The conversion, or NULL to remove the one registered.
- * @return The function registered before, or NULL when there was none.
+ * @return The function registered before, or NULL when there was none. The registry keeps only the
+ * pointer and releases nothing: a function must stay loaded until it is removed or replaced.
  * @par Threading Stage-owned: call during single-threaded startup.
  */
 TB_API tb_fmt_conversion *tb_fmt_register(char conversion, tb_fmt_conversion *function);

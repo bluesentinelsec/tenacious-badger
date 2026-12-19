@@ -24,7 +24,6 @@ dxc.h 1
 fade.h 1
 file.h 10
 first_person.h 17
-fmt.h 24
 font.h 5
 font_catalog.h 20
 font_raster.h 2
