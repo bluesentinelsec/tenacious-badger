@@ -821,6 +821,10 @@ add_test(NAME source_checks.contracts
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py")
 add_test(NAME source_checks.contracts_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py" --self-test)
+add_test(NAME source_checks.api_docs
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_api_docs.py")
+add_test(NAME source_checks.api_docs_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_api_docs.py" --self-test)
 add_test(NAME source_checks.ruby_cheatsheet
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_ruby_cheatsheet.py")
 add_test(NAME source_checks.ruby_cheatsheet_self_test

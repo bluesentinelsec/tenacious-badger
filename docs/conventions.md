@@ -138,6 +138,67 @@ included, where there is no ThreadSanitizer. The guard lives in
   that reads it (two loads on entry, one on leaving). Release, without
   assertions, has none of it.
 
+## Comments
+
+Every public function's comment answers the same questions in the same
+places, so that a reader finds an answer where the last header had it.
+
+| Question | Where the comment answers it |
+| --- | --- |
+| What is it for | Its first sentence, after `@brief` |
+| What is each parameter | An `@param <name>` for every named parameter, and for nothing else; `@param[out]` for one the function writes through |
+| What does it return | `@return`, on every function that returns a value and on no other |
+| How does it fail | `@return` names the results a caller can meet, or says when a pointer is NULL or that it never is; `@par Errors` holds what `@return` does not, such as running out of memory |
+| Whose is what it gives | Where the thing is given: `@return`, or the `@param` of a pointer the function fills; `@par Ownership` when it takes more than a phrase |
+| Which thread may call it | `@par Threading`, as [Threading](#threading) says |
+
+Tags may share a line: `@param store Required. @param slot The slot's name.`
+
+**A comment says what its reader does not know.** A parameter's line says
+whether it is required or may be NULL and what NULL means, whether it is
+borrowed, copied or taken, and its unit and range. It does not repeat the
+name: `@param gui The GUI` says nothing. A getter's `@return` is one phrase.
+
+**Ownership is said in a few fixed words**, which a reader learns once:
+
+| What is given | The words | Example |
+| --- | --- | --- |
+| A thing made for the caller | The function that releases it, after `for`, `with` or `by`; or "the caller's", "the caller owns" | `@return The VFS, for tb_vfs_destroy().` |
+| A thing that stays another's | Whose it is, and `until`, `while` or `as long as` what; or "borrowed" | `@return The store; the saves', valid until they are closed.` |
+| A thing nobody releases | "static" | `@return A string with static storage duration; never NULL.` |
+| A copy | "copied", "a copy" | `@param[out] value Required; the text, copied into the caller's buffer.` |
+| A handle | Whose the thing it names is, and when the handle goes "stale" | `@return The button, its parent's: stale once either is destroyed.` |
+
+A handle is a value that names a thing its module keeps, such as `tb_widget`
+or `tb_input_action`. The comment of a handle's type calls it a handle in its
+first sentence, and that is how a function that returns one is known.
+
+**`As tb_other()` hands a question on** to the comment of another function
+that answers it the same way: `@return As tb_save_read().`
+
+`tools/check_api_docs.py` checks, in the suite as `source_checks.api_docs`,
+every function declared with `TB_API`: that it has a comment with a first
+sentence; an `@param` for each parameter and for nothing else; an `@return`
+exactly when it returns a value; the words of ownership where it returns a
+pointer or a handle, and for each parameter that is a pointer to a pointer
+it may write through; and, where it returns a `tb_<module>_result` or a
+pointer, a failure named or the pointer's NULL spoken of. Like the check of
+the threading contracts, it reads the words and cannot tell whether they are
+true: a comment is written from the function's source, never to quiet the
+check.
+
+**The check is a ratchet.** `tools/api_docs_baseline.txt` holds how many
+findings each header may still have, and a header that is not in it must
+have none. The check fails when a header has more findings than its
+baseline, and also when it has fewer, so that the change that documents a
+function lowers the baseline with it:
+
+```
+python tools/check_api_docs.py --list window.h     what a header still lacks
+python tools/check_api_docs.py --report            every header, the most findings first
+python tools/check_api_docs.py --lower-baseline    after documenting, in the same change
+```
+
 ## Text files
 
 Source and documentation are UTF-8 without a byte-order mark.
