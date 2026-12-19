@@ -1150,23 +1150,22 @@ static void tb_vk_end_for_host(vk_device *device, VkCommandBuffer buffer)
 
 tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64_t submission)
 {
+    /* The command buffers one call gives the queue. A submission of more is
+     * given in as many calls as that takes, in order under the queue's
+     * lock, and the last of them signals the timeline: there is no limit to
+     * the lists of a submission. */
     enum
     {
         BATCH = 64
     };
     vk_device *const device = state;
-    VkCommandBufferSubmitInfo buffers[BATCH + 1] = {0};
+    VkCommandBufferSubmitInfo buffers[BATCH] = {0};
     bool failed = false;
-    TB_ASSERT(count <= BATCH);
+    VkResult result = VK_SUCCESS;
     tb_mutex_lock(&device->queue_lock);
-    uint32_t at = 0;
     const VkCommandBuffer setup = tb_vk_record_setup(device, submission);
-    if (setup != NULL)
-    {
-        buffers[at].sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
-        buffers[at].commandBuffer = setup;
-        at++;
-    }
+    /* Every list is ended before any is given to the queue: one that failed
+     * to record makes the submission run none of them. */
     for (size_t i = 0; i < count; i++)
     {
         vk_list *const list = lists[i];
@@ -1176,22 +1175,41 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
         }
         failed =
             failed || list->failed || device->api.vkEndCommandBuffer(list->buffer) != VK_SUCCESS;
-        buffers[at].sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
-        buffers[at].commandBuffer = list->buffer;
-        at++;
     }
     VkSemaphoreSubmitInfo signal = {0};
     signal.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
     signal.semaphore = device->timeline;
     signal.value = submission;
     signal.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-    VkSubmitInfo2 info = {0};
-    info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
-    info.commandBufferInfoCount = failed ? (setup != NULL ? 1u : 0u) : at;
-    info.pCommandBufferInfos = buffers;
-    info.signalSemaphoreInfoCount = 1;
-    info.pSignalSemaphoreInfos = &signal;
-    const VkResult result = device->api.vkQueueSubmit2(device->queue, 1, &info, VK_NULL_HANDLE);
+    const size_t run = failed ? 0 : count;
+    size_t next = 0;
+    uint32_t at = 0;
+    if (setup != NULL)
+    {
+        buffers[at].sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
+        buffers[at].commandBuffer = setup;
+        at++;
+    }
+    do
+    {
+        while (next < run && at < BATCH)
+        {
+            const vk_list *const list = lists[next];
+            buffers[at].sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
+            buffers[at].commandBuffer = list->buffer;
+            at++;
+            next++;
+        }
+        const bool last = next == run;
+        VkSubmitInfo2 info = {0};
+        info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
+        info.commandBufferInfoCount = at;
+        info.pCommandBufferInfos = buffers;
+        info.signalSemaphoreInfoCount = last ? 1u : 0u;
+        info.pSignalSemaphoreInfos = last ? &signal : NULL;
+        result = device->api.vkQueueSubmit2(device->queue, 1, &info, VK_NULL_HANDLE);
+        at = 0;
+    } while (result == VK_SUCCESS && next < run);
     tb_mutex_unlock(&device->queue_lock);
     for (size_t i = 0; i < count; i++)
     {

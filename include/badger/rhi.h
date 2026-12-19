@@ -1108,8 +1108,11 @@ TB_API void tb_rhi_command_list_discard(tb_rhi_command_list *list);
  * @brief Run command lists on the GPU, in order, after every submission
  * before.
  * @param device Required non-null.
- * @param lists Required non-null; `count` lists of this device, each out of
- * any pass. Each is given back: none may be used again.
+ * @param lists Required non-null unless `count` is 0; `count` lists of this
+ * device, each out of any pass. Each is given back: none may be used again.
+ * @param count How many lists: any number, on every backend. 0 runs nothing
+ * and is still a submission, with a number the GPU reaches once every
+ * submission before it is done.
  * @return The submission's number: more than any before.
  * @par Threading Thread-safe, as one submission at a time.
  */
