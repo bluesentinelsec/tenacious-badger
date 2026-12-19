@@ -971,3 +971,32 @@ operating system and uptime. **Breaking:** `tb_jobs_wait_for_all()` is
 add, `&(tb_log_file_options){.truncate = true}` to empty);
 `tb_system_list_processors()` returns a result and gives the count through
 a pointer.
+
+Benchmarks. `tb_bench` now prints, for every case, the median and the 95th
+and 99th percentiles beside the fastest run, operations a second,
+allocations an operation, the processors busy and the process's peak
+memory. Its default output is an aligned table; `--json` prints one record
+a line, which replaces the four tab-separated fields: a script that parsed
+those reads `--json` instead. `--memory` counts the bytes of every
+allocation. New modules measure the platform's mutex, clock, thread, file
+and virtual memory beside the system's own (`native`), the heap beside
+`malloc` across sizes (`memory`), and mapped actions, the game loop, the
+canvas and a layout file beside their primitives (`layers`). `--scale` runs
+workloads at the library benchmarks' sizes. `tools/compare_benchmarks.py`
+compares medians and 95th percentiles, reports a case only when it moved
+beyond its learned noise, and writes and compares baselines
+(`--write-baseline`, `--baseline`), which belong to a machine and are not
+kept in the repository. No public API of the library changed.
+
+A reference of every public function. The comments of 97 public headers now
+say, for each function, what every parameter may be, what comes back, how
+the call fails, and who releases what it gives and for how long it lasts,
+each written from the function's source; no declaration changed.
+`tools/check_api_docs.py` checks it in the suite, with a baseline of
+findings per header that can only go down, and `docs/conventions.md` says
+where a comment answers each question. `docs/c-cheatsheet.md` is new: every
+public function on one page, by header and by task, opening with the calls
+each common task takes. A change to a public header runs
+`python tools/c_cheatsheet.py`, and
+`python tools/check_api_docs.py --lower-baseline` when it documents a
+function.
