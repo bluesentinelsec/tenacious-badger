@@ -117,6 +117,7 @@ set(TB_TEST_CASE_SOURCES
     core/assert_test.c
     core/atom_test.c
     core/bit_test.c
+    core/cancel_test.c
     core/cli_test.c
     core/cli_benchmark_test.c
     core/color_test.c
@@ -125,6 +126,7 @@ set(TB_TEST_CASE_SOURCES
     core/naming_test.c
     core/semver_test.c
     core/decimal_test.c
+    core/environment_test.c
     core/exclusive_test.c
     core/fatal_test.c
     core/fmt_test.c
@@ -140,10 +142,13 @@ set(TB_TEST_CASE_SOURCES
     core/history_test.c
     core/path_test.c
     core/pool_test.c
+    core/progress_test.c
     core/result_test.c
     core/ring_test.c
     core/rng_test.c
+    core/runtime_test.c
     core/set_test.c
+    core/shutdown_test.c
     core/size_test.c
     core/sort_test.c
     core/str_test.c
@@ -517,6 +522,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     render/canvas_scale_test.c
     ${TB_FONT_DATA_SOURCE}
     render/light_pack_test.c
+    render/missing_shaders_test.c
     render/temporal_test.c
     rhi/rhi_choice_test.c
     rhi/rhi_device_test.c
@@ -659,6 +665,7 @@ if(TB_TERMINAL_DRIVER_SOURCES)
             COMPILE_DEFINITIONS "TB_TERMINAL_PROBE=\"$<TARGET_FILE:tb_terminal_probe>\"")
     else()
         list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/posix/terminal_pty_test.c)
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/posix/shutdown_terminal_test.c)
     endif()
 endif()
 set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCES}
@@ -775,6 +782,19 @@ add_test(NAME source_checks.benchmark_comparison_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_benchmarks.py" --self-test)
 add_test(NAME source_checks.coverage_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_coverage.py" --self-test)
+# A Python program consumes the shared library through ctypes, with no
+# header and no wrapper: one thing done in each of several modules, then
+# every function the public headers declare looked up by name and compared
+# with docs/api-symbols.txt. CI runs the same against the installed SDK.
+add_test(NAME ffi.python_calls_the_library_and_finds_every_function
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/ffi/ctypes_smoke.py"
+        --library "$<TARGET_FILE:badger>"
+        --include "${PROJECT_SOURCE_DIR}/include" --include "${PROJECT_BINARY_DIR}/generated")
+add_test(NAME ffi.api_symbols_self_test
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/ffi/api_symbols.py" --self-test)
+add_test(NAME source_checks.static_contents_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_static_contents.py"
+        --self-test)
 add_test(NAME source_checks.text
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_text.py")
 add_test(NAME source_checks.text_self_test
@@ -1044,8 +1064,10 @@ set(TB_PLATFORM_TEST_SOURCES
     platform/fs_test.c platform/virtual_memory_test.c
     platform/atomic_test.c platform/contract_test.c platform/crash_text_test.c
     platform/library_test.c platform/name_test.c platform/process_test.c
+    platform/environment_test.c
     platform/process_run_test.c
     platform/random_test.c platform/semaphore_test.c platform/stack_test.c platform/system_test.c
+    platform/shutdown_test.c
     platform/thread_local_test.c
     platform/thread_options_test.c platform/thread_test.c platform/time_test.c)
 # An adapter reports a broken contract through tb_assert_fail(), which the
@@ -1059,6 +1081,7 @@ if(WIN32)
         platform/win32/crash_dump_test.c platform/win32/library_test.c
         platform/win32/process_test.c platform/win32/process_run_test.c
         platform/win32/processors_test.c platform/win32/thread_priority_test.c
+        platform/win32/shutdown_test.c
         platform/win32/thread_wait_test.c)
     set(TB_PLATFORM_PRIVATE_DIRECTORY "${PROJECT_SOURCE_DIR}/src/platform/win32")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -1066,11 +1089,13 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         platform/linux/affinity_test.c platform/linux/library_test.c
         platform/linux/processors_test.c
         platform/linux/thread_priority_test.c platform/posix/crash_dump_test.c
+        platform/posix/shutdown_test.c
         platform/posix/process_run_test.c)
     set(TB_PLATFORM_PRIVATE_DIRECTORY "${PROJECT_SOURCE_DIR}/src/platform/linux")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     list(APPEND TB_PLATFORM_TEST_SOURCES platform/macos/library_test.c
         platform/macos/thread_priority_test.c
+        platform/posix/shutdown_test.c
         platform/posix/crash_dump_test.c platform/posix/process_run_test.c)
 endif()
 
@@ -1162,6 +1187,7 @@ set(TB_PLATFORM_INTERFACE_HEADERS
     "${PROJECT_SOURCE_DIR}/include/badger/crash.h"
     "${PROJECT_SOURCE_DIR}/include/badger/d3dcompiler.h"
     "${PROJECT_SOURCE_DIR}/include/badger/dxc.h"
+    "${PROJECT_SOURCE_DIR}/include/badger/environment.h"
     "${PROJECT_SOURCE_DIR}/include/badger/virtual_memory.h"
     "${PROJECT_SOURCE_DIR}/include/badger/file.h"
     "${PROJECT_SOURCE_DIR}/include/badger/gamepad.h"
@@ -1169,6 +1195,7 @@ set(TB_PLATFORM_INTERFACE_HEADERS
     "${PROJECT_SOURCE_DIR}/include/badger/platform.h"
     "${PROJECT_SOURCE_DIR}/include/badger/process.h"
     "${PROJECT_SOURCE_DIR}/include/badger/random.h"
+    "${PROJECT_SOURCE_DIR}/include/badger/shutdown.h"
     "${PROJECT_SOURCE_DIR}/include/badger/stack.h"
     "${PROJECT_SOURCE_DIR}/include/badger/system.h"
     "${PROJECT_SOURCE_DIR}/include/badger/terminal.h"
@@ -1179,7 +1206,7 @@ add_test(NAME platform_default.every_function_reports_not_implemented
     COMMAND "${CMAKE_COMMAND}" "-DTB_PROBE=$<TARGET_FILE:tb_platform_default_probe>"
         "-DTB_HEADERS=${tb_platform_interface_headers}"
         "-DTB_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
-        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c"
+        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/shutdown.c,${PROJECT_SOURCE_DIR}/src/core/environment.c"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformDefault.cmake")
 # The package key: compiled in from a key file and from a password, it comes
 # back whole and is nowhere in the executable; and keys are made and kept.

@@ -61,8 +61,10 @@ entry to each registry below, and `main.c` is the program that takes it.
 It is the same both ways.
 
 - **One descriptor** (`tb_module`): the ABI version it was built for
-  (`TB_MODULE_ABI`), its name, its version, the runtime it was built
-  against, and its `load` and `unload`.
+  (`TB_ABI_VERSION`, the library's one:
+  [consuming](consuming.md#which-library-a-program-runs-with)), its name,
+  its version, the runtime it was built against, and its `load` and
+  `unload`.
 - **A name and a version.** The name is unique in a registry: the module's
   path (`github.com/someone/weather`), or a short name. The version is a
   semantic version.
@@ -89,7 +91,7 @@ do:
 | Result | When |
 | --- | --- |
 | `TB_MODULE_INVALID` | No name, a version that is not a semantic version, no runtime or no `load`; or a load from the system's libraries |
-| `TB_MODULE_ABI_MISMATCH` | Built for another `TB_MODULE_ABI` |
+| `TB_MODULE_ABI_MISMATCH` | Built for another `TB_ABI_VERSION` |
 | `TB_MODULE_RUNTIME_MISMATCH` | Built against another copy of the runtime |
 | `TB_MODULE_DUPLICATE` | A module of its name is in the registry |
 | `TB_MODULE_REFUSED` | Its `load` returned false |
@@ -98,7 +100,7 @@ do:
 | `TB_MODULE_NOT_FOUND` | No module of the name is in the registry |
 | `TB_MODULE_BUSY` | Its `unload` returned false: the host still uses what it added |
 
-`TB_MODULE_ABI` is 2. It grew when the host began to lend the data model,
+`TB_ABI_VERSION` is 2. It grew when the host began to lend the data model,
 the scenes and the commands, and when `unload` began to answer: a module
 built for 1 would read a host of another shape, so it is refused before
 either of its functions is called, and told to be built again.

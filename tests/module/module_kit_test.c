@@ -432,7 +432,7 @@ void kit_check_every_entry(kit_take_function *take, bool dynamic)
     const tb_module *const kit = tb_module_registry_find(host.modules, KIT_MODULE_NAME);
     TB_TEST_REQUIRE_POINTER(kit, !=, NULL);
     TB_TEST_EXPECT_STRING(kit->version, ==, KIT_MODULE_VERSION);
-    TB_TEST_EXPECT_UINT(kit->abi, ==, TB_MODULE_ABI);
+    TB_TEST_EXPECT_UINT(kit->abi, ==, TB_ABI_VERSION);
     TB_TEST_EXPECT(tb_module_registry_is_dynamic(host.modules, KIT_MODULE_NAME) == dynamic);
     /* One profile, two types (the component and the format's root), one
      * command, one kind and one look more than the engine's own. */
