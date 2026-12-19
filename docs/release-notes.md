@@ -1038,3 +1038,18 @@ takes the facade's allocator after its source, for the decoder's state. A
 scheduler's allocator must be thread-safe, and so must an audio facade's
 when it is given a scheduler. An arena's chunks are still the heap's, so a
 GUI's frame arena and the contents of a data document do not move yet.
+
+A native module now gives Ruby its classes, defined in C. A program lends
+its modules a registry of native libraries (`tb_module_host::ruby`,
+`tb_script_libraries`) and gives its script states the same registry
+(`tb_script_config::libraries`); `require("github.com/someone/weather")`
+then runs that library's definitions once in the state.
+`tb_script_define_class()`, `tb_script_define_error()` and the
+`tb_script_call_*` and `tb_script_return_*` helpers define classes whose
+methods are C functions without mruby's headers, and never jump through a
+module's code. A library a living state required cannot be removed, so a
+module refuses to unload until the state is destroyed. **Breaking:**
+`TB_ABI_VERSION` is 3, so rebuild modules; `tb_script_result` gains
+`TB_SCRIPT_DUPLICATE` and `TB_SCRIPT_IN_USE`; `tb_script_config` and
+`TB_SCRIPT_CONFIG_INIT` gain `libraries`; the LoadError of a missing
+`require` now names what was asked.

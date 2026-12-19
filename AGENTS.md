@@ -1156,6 +1156,8 @@ Tests and agents may run on the author's real devices.
 | Minimal version selection | Go's resolution: each package gets the highest version anything in the build asks for, with no solver |
 | Retraction | A later version's manifest naming versions not to use, since a decentralized release cannot be deleted |
 | Vendoring | Copying every dependency into the project, so that its builds never touch the network |
+| Native library | A name a script requires and the C function that defines its Ruby classes, held in a `tb_script_libraries` registry |
+| Import name | The name a library is required by: its package's module path, or that path and the library's name |
 
 ## Open Questions
 
