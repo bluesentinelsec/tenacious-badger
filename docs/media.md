@@ -6,6 +6,65 @@ code lives in `src/media/`, and each kind of media has its own public
 header. Everything is the engine's own C; no image, audio or other media
 library is used.
 
+## An image in three calls
+
+A program that only wants a picture on the screen needs none of what
+follows: `tb_image_load()` (`badger/canvas.h`) reads a file, decodes it and
+makes the image the canvas draws.
+
+```c
+tb_image *hero = NULL;
+tb_image_error error = {0};
+if (tb_image_load(renderer, NULL, "art/hero.png", NULL, &hero, &error) != TB_IMAGE_OK) /* 1 */
+{
+    tb_log_error(log, "%s", error.message); /* art/hero.png: no such file */
+}
+
+/* each frame */
+tb_canvas_draw_image(renderer, hero, (tb_vec2){24, 24}, (tb_vec4){1, 1, 1, 1});          /* 2 */
+
+tb_image_destroy(renderer, hero);                                                        /* 3 */
+```
+
+**The count.** Load, draw, destroy: three calls. The same through the
+primitive layer is eight: `tb_stream_open_file()`, `tb_bitmap_read()`,
+`tb_stream_close()`, `tb_bitmap_info_of()`, `tb_image_create()`,
+`tb_bitmap_destroy()`, the draw and `tb_image_destroy()`, with a
+`tb_bitmap_convert()` more for a bitmap that is not RGBA.
+
+- **Where the file is.** The second argument is a [VFS](vfs.md) the path
+  names a file of; `NULL` is a path of the file system. A shipped game
+  loads through its VFS, so that its files come from its package.
+- **Failure is never only `false`.** The result says what failed
+  (`TB_IMAGE_NOT_FOUND`, `TB_IMAGE_MALFORMED`, `TB_IMAGE_TOO_LARGE` and the
+  rest; `tb_image_result_name()` names one), and the `tb_image_error` says
+  for which file, with the decoder's own message: the byte and the PNG
+  chunk at fault.
+- **Ownership.** The image is the caller's, destroyed with
+  `tb_image_destroy()` before its renderer. Nothing else is left: the
+  bitmap decoded on the way is released before the call returns.
+- **The options** are the filter (`TB_IMAGE_NEAREST` for pixel art), the
+  most pixels a side the file may have, and the allocator for what is
+  decoded on the way. Zero is every default.
+- **An image widget takes a path.** `tb_image_widget()` with
+  `.path` and `.renderer` loads the image, owns it and destroys it with the
+  widget ([GUI](gui.md)); `.error` receives why a file could not be loaded.
+
+**The primitive stays in reach.** `tb_image_load()` is written with
+`tb_bitmap_read()` and `tb_image_create_from_bitmap()`, which a caller
+calls instead to do something with the pixels on the way: a color key, a
+crop, an atlas packed from several files.
+
+```c
+tb_bitmap *bitmap = NULL;
+if (tb_bitmap_load(vfs, "art/hero.bmp", NULL, NULL, &bitmap, NULL) == TB_BITMAP_OK)
+{
+    tb_bitmap_color_key(bitmap, (tb_bitmap_color){255, 0, 255, 255}); /* magenta is clear */
+    tb_image *const hero = tb_image_create_from_bitmap(renderer, bitmap, TB_IMAGE_NEAREST, "hero");
+    tb_bitmap_destroy(bitmap); /* the image has its own copy */
+}
+```
+
 ## Bitmaps
 
 `badger/bitmap.h` is the CPU's image: a rectangle of pixels in memory that
@@ -369,6 +428,72 @@ each color type, and thousands of copies with random bytes changed and
 their CRCs made right again, so that the damage reaches past the CRC
 check, under the sanitizers.
 
+## Sprites that play
+
+A sprite sheet, its image, an animation playing and its frame drawn, on
+the productivity layer:
+
+```c
+tb_sprite_sheet *sheet = NULL;
+tb_image *image = NULL;
+tb_image_error error = {0};
+if (tb_image_load_sheet(renderer, vfs, "art/hero.sprites.json", NULL, &sheet, &image, &error) !=
+    TB_IMAGE_OK)
+{
+    tb_log_error(log, "%s", error.message);
+}
+tb_sprite_player player = TB_SPRITE_PLAYER_INIT;
+
+/* each tick: say what the character is doing, and move its time on */
+tb_sprite_player_play(&player, sheet, running ? "run" : "idle");
+if ((tb_sprite_player_advance(&player, tick_seconds, NULL) & TB_SPRITE_PLAYER_MARKED) != 0)
+{
+    play_footstep();
+}
+
+/* each frame */
+tb_canvas_draw_sprite_frame(renderer, image, tb_sprite_player_frame(&player),
+                            &(tb_canvas_frame_placement){.position = feet, .flip_x = facing_left});
+```
+
+| Function | Layer | What it does |
+| --- | --- | --- |
+| `tb_image_load_sheet()` | Productivity | Loads a sheet's file ([the formats below](#files)) and the image it names, found beside it; on failure says which of the two files, and leaves nothing made |
+| `tb_image_load_grid()` | Productivity | Loads an image and cuts it into frames by a grid, for a sheet of cells of one size with no file |
+| `tb_sprite_player` | Productivity | One animation's time: a plain value, with its speed, its loop and a marked frame |
+| `tb_canvas_draw_sprite_frame()` | Productivity | Draws a frame where its trimming and pivot put it |
+| `tb_canvas_sprite_from_frame()` | Primitive | The canvas sprite of a frame, to change before drawing |
+| `tb_sprite_animation_step_at()` | Primitive | The step an animation shows at a time the caller keeps |
+
+**A player** is a value, not an object: one for each thing animated, with
+no allocation, kept wherever its owner is kept.
+
+- `tb_sprite_player_play()` plays an animation by its name **unless it is
+  already playing**, so a character's code says what it is doing every tick
+  and the animation starts only when that changes. `tb_sprite_player_start()`
+  starts one from its first step whatever was playing.
+- `tb_sprite_player_advance()` moves it on by the seconds given. The step
+  it comes to depends on the sum of the time, not on how it was divided, so
+  an animation is the same at 30 frames a second, at 240, and under a fixed
+  tick. It returns what happened as bits (`TB_SPRITE_PLAYER_STEPPED`,
+  `_LOOPED`, `_ENDED`, `_MARKED`), and a report counts the loops and the
+  marks of an advance long enough to pass several.
+- `speed` (0 holds it), `loop` (the animation's own when it starts) and
+  `mark` (a frame of the sheet whose showing is reported: the frame a foot
+  lands in) are the caller's to set at any time.
+
+**A frame placed.** A trimmed frame holds only the pixels that are not
+transparent, and says where they were. `tb_canvas_draw_sprite_frame()`
+draws them there: the frame's **pivot** goes at `position`, so that every
+frame of an animation keeps its feet in one place whatever each was
+trimmed to; `scale` grows it from the pivot, `rotation` turns it around the
+pivot, and `flip_x` and `flip_y` mirror it about the pivot, not about the
+frame's own middle, so a character that turns around stays where it
+stands. A zeroed placement draws the frame as it is.
+
+[The 2D kit](game-2d.md#from-primitives-to-the-kit) shows the same sprite
+drawn both ways.
+
 ## Sprite sheets and atlases
 
 `badger/sprite.h` describes named rectangles of an image in top-left pixel
@@ -415,7 +540,7 @@ uses `count`; omitting it takes every complete cell. For example:
 Durations are positive milliseconds. Playback can loop, play once and hold
 the final step, or ping-pong without repeating endpoint steps. Pass elapsed
 milliseconds to `tb_sprite_animation_step_at` and look up the frame named by
-that step. The writer emits explicit frames and preserves frame and animation
+that step, or let a [player](#sprites-that-play) keep the time. The writer emits explicit frames and preserves frame and animation
 order. Loading appends to a sheet. A duplicate name, invalid frame or malformed
 animation rolls the whole load back. Diagnostics include the file name,
 JSON location and reason. The reader accepts up to 16 MiB of JSON, 65,536
