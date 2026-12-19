@@ -175,6 +175,7 @@ set(TB_TEST_CASE_SOURCES
     media/sound_edit_test.c
     media/sound_test.c
     media/sprite_atlas_test.c
+    media/sprite_player_test.c
     media/sprite_test.c
     media/wav_builder.c
     media/wav_malformed_test.c
@@ -325,6 +326,7 @@ set(TB_TEST_CASE_SOURCES
     render/canvas_test.c
     render/device_check_test.c
     render/fade_test.c
+    render/image_load_test.c
     render/light_test.c
     render/material_test.c
     render/quality_test.c

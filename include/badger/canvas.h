@@ -3,6 +3,19 @@
  * shapes, sorted by layer, as Unreal's Canvas and Godot's CanvasItem are.
  *
  * @code
+ * // an image from a file: load, draw, destroy
+ * tb_image *hero = NULL;
+ * tb_image_error error = {0};
+ * if (tb_image_load(renderer, NULL, "art/hero.png", NULL, &hero, &error) != TB_IMAGE_OK)
+ * {
+ *     tb_log_error(log, "%s", error.message); // art/hero.png: no such file
+ * }
+ * tb_canvas_draw_image(renderer, hero, (tb_vec2){24, 24}, (tb_vec4){1, 1, 1, 1});
+ * tb_image_destroy(renderer, hero);
+ * @endcode
+ *
+ * @code
+ * // an image from pixels made in memory
  * const tb_image_desc desc = {.width = 64, .height = 64, .filter = TB_IMAGE_NEAREST};
  * uint8_t pixels[64 * 64 * 4] = {0};
  * tb_image_fill_checkerboard(pixels, sizeof(pixels), 64, 64, 8, (tb_vec4){1, 1, 1, 1},
@@ -17,6 +30,14 @@
  * tb_canvas_set_layer(renderer, 1);
  * tb_canvas_draw_image(renderer, checker, (tb_vec2){24, 24}, (tb_vec4){1, 1, 1, 1});
  * @endcode
+ *
+ * **The two layers.** tb_image_create() and tb_canvas_draw_sprite() are the
+ * primitive layer: pixels the caller has, and a quad placed as the caller
+ * says. Over them, tb_image_load() reads, decodes and uploads a file in one
+ * call, tb_image_load_sheet() and tb_image_load_grid() load a sprite sheet
+ * with its image, and tb_canvas_draw_sprite_frame() draws a sheet's frame
+ * by its trimming and its pivot; each is written with the primitives it
+ * names, which a caller with needs of its own calls instead.
  *
  * **Where 2D is drawn.** A frame's 2D is drawn after its 3D scene and its
  * debug lines, over them, into the same image: what a game's interface and a
@@ -79,8 +100,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/** @brief An image the canvas draws. Made by tb_image_create(); owned by the
- * caller; destroyed by tb_image_destroy() before its renderer. */
+struct tb_allocator;
+struct tb_bitmap;
+struct tb_sprite_frame;
+struct tb_sprite_grid;
+struct tb_sprite_sheet;
+struct tb_vfs;
+
+/** @brief An image the canvas draws. Made by tb_image_create() or
+ * tb_image_load(); owned by the caller; destroyed by tb_image_destroy()
+ * before its renderer. */
 typedef struct tb_image tb_image;
 
 /** @brief A rectangle of the canvas: its top left and its size. */
@@ -170,6 +199,26 @@ typedef struct tb_canvas_sprite
     float rotation; /**< Radians, clockwise on the screen, around the pivot. */
     tb_vec4 tint;   /**< Multiplies the image's colors; zero alpha draws nothing. */
 } tb_canvas_sprite;
+
+/**
+ * @brief How a frame of a sprite sheet (badger/sprite.h) is placed: where
+ * its pivot goes, and how the frame is scaled, turned, mirrored and tinted
+ * around it. Zero-initialize, then set what differs: a zeroed placement
+ * draws the frame as it is, its pivot at the canvas's (0, 0).
+ */
+typedef struct tb_canvas_frame_placement
+{
+    tb_vec2 position; /**< Where the frame's pivot is drawn, in the canvas's units. */
+    /** Units a texel, across and down; 0 on an axis is 1. A negative scale
+     * mirrors, as the flips do. */
+    tb_vec2 scale;
+    float rotation; /**< Radians, clockwise on the screen, around the pivot. */
+    bool flip_x;    /**< Mirrored left to right, about the pivot: facing the other way. */
+    bool flip_y;    /**< Mirrored top to bottom, about the pivot. */
+    /** Multiplies the frame's colors. All four zero, as a zeroed placement
+     * has, is no tint: white. Any other tint with no alpha draws nothing. */
+    tb_vec4 tint;
+} tb_canvas_frame_placement;
 
 /**
  * @brief A nine-slice panel: an image cut by four insets into corners
@@ -360,6 +409,42 @@ TB_API void tb_canvas_draw_image(tb_renderer *renderer, const tb_image *image, t
 TB_API void tb_canvas_draw_sprite(tb_renderer *renderer, const tb_canvas_sprite *sprite);
 
 /**
+ * @brief The sprite that draws a frame of a sprite sheet, placed: the
+ * frame's rectangle of the image, where its trimming and its pivot put it.
+ * The primitive under tb_canvas_draw_sprite_frame(), for a caller that
+ * changes the sprite before drawing it, or batches sprites of its own.
+ *
+ * A trimmed frame is drawn where its pixels were in the untrimmed frame,
+ * so that every frame of an animation keeps its pivot, its feet say, in one
+ * place; a mirrored frame is mirrored about that pivot, not about its own
+ * middle.
+ * @param image The image the frame is of; borrowed by the sprite. NULL
+ * draws the frame's rectangle in the tint alone.
+ * @param frame Required: a frame of a sheet (tb_sprite_sheet_frame()), or
+ * one the caller filled; its rectangle of some size.
+ * @param placement Where and how; NULL is a zeroed placement.
+ * @return The sprite, for tb_canvas_draw_sprite().
+ * @par Threading Thread-safe.
+ */
+TB_API tb_canvas_sprite tb_canvas_sprite_from_frame(const tb_image *image,
+                                                    const struct tb_sprite_frame *frame,
+                                                    const tb_canvas_frame_placement *placement);
+
+/**
+ * @brief Draw a frame of a sprite sheet: what tb_canvas_draw_sprite() draws
+ * of tb_canvas_sprite_from_frame(). The productivity layer of drawing a
+ * sprite: the frame a #tb_sprite_player shows, in one call.
+ * @param renderer Required; inside a frame.
+ * @param image The sheet's image, alive until the frame ends; NULL draws
+ * the frame's rectangle in the tint alone.
+ * @param frame Required; read during the call.
+ * @param placement Where and how; NULL is a zeroed placement; copied.
+ */
+TB_API void tb_canvas_draw_sprite_frame(tb_renderer *renderer, const tb_image *image,
+                                        const struct tb_sprite_frame *frame,
+                                        const tb_canvas_frame_placement *placement);
+
+/**
  * @brief Cut a nine-slice panel into the slices that draw it over a
  * rectangle at a view's scale: what tb_canvas_draw_nine_slice() draws, for
  * interfaces that build their own commands, and for tests. Slices of no
@@ -457,6 +542,156 @@ TB_API void tb_canvas_stats_of(const tb_renderer *renderer, tb_canvas_stats *sta
  */
 TB_API tb_image *tb_image_create(tb_renderer *renderer, const tb_image_desc *desc,
                                  const uint8_t *pixels, size_t size);
+
+/**
+ * @brief Make an image from a bitmap (badger/bitmap.h) of any format: its
+ * pixels are converted to RGBA when they are not, and uploaded as they
+ * are, straight or premultiplied as the bitmap says. A primitive: what
+ * tb_image_load() does with the bitmap it decoded, for a caller that
+ * decodes, keys or draws into the bitmap itself first.
+ * @param renderer Required.
+ * @param bitmap Required, with pixels; read during the call, and still the
+ * caller's to destroy: the image has a copy.
+ * @param filter How the image is read when drawn at another size.
+ * @param name For debuggers; may be NULL; copied.
+ * @return The image, the caller's to destroy with tb_image_destroy(); NULL
+ * when the bitmap has no pixels or is larger, on a side, than the device's
+ * largest texture.
+ */
+TB_API tb_image *tb_image_create_from_bitmap(tb_renderer *renderer, const struct tb_bitmap *bitmap,
+                                             tb_image_filter filter, const char *name);
+
+/** @brief What loading an image came to. */
+typedef enum tb_image_result
+{
+    TB_IMAGE_OK,             /**< Done. */
+    TB_IMAGE_INVALID,        /**< An option is malformed: limits no image can have. */
+    TB_IMAGE_NO_MEMORY,      /**< There is no memory for the pixels a file has. */
+    TB_IMAGE_TOO_LARGE,      /**< The file, or its image, is over the limits or the device's largest
+                                texture. */
+    TB_IMAGE_NOT_FOUND,      /**< There is no such file. */
+    TB_IMAGE_INPUT_FAILED,   /**< The file could not be read. */
+    TB_IMAGE_UNKNOWN_FORMAT, /**< The bytes are not of any image format the engine reads. */
+    TB_IMAGE_UNSUPPORTED,    /**< A format the engine reads, in a form it does not. */
+    TB_IMAGE_MALFORMED,      /**< The file is damaged; the error says where and why. */
+    TB_IMAGE_SHEET_INVALID, /**< A sprite sheet's file was refused; the error says where and why. */
+    TB_IMAGE_NO_IMAGE       /**< A sprite sheet's file names no image to load. */
+} tb_image_result;
+
+/** @brief Bytes of the path, and of the message, of #tb_image_error. */
+#define TB_IMAGE_ERROR_CAPACITY 256
+
+/** @brief Why loading failed, and for which file. */
+typedef struct tb_image_error
+{
+    tb_image_result result; /**< As the function returned. */
+    /** The file at fault, as it was asked for: of a sheet and its image, the
+     * one that failed. Cut short when longer than its room. */
+    char path[TB_IMAGE_ERROR_CAPACITY];
+    /** All of it, for a log: "art/hero.png: byte 54: the pixels end early",
+     * or "art/hero.sprites.json:12:16: $.frames[2].rect: a rectangle of no size". */
+    char message[TB_IMAGE_ERROR_CAPACITY];
+} tb_image_error;
+
+/** @brief How to load an image. Zero-initialize for the defaults. */
+typedef struct tb_image_load_options
+{
+    /** How the image is read when drawn at another size: linear by
+     * default; pixel art asks for #TB_IMAGE_NEAREST. */
+    tb_image_filter filter;
+    /** The most pixels a side the file may have; 0, or more than the
+     * device's largest texture, is the device's largest texture. */
+    uint32_t max_side;
+    /** Where what is decoded on the way lives, and a sprite sheet that is
+     * made; NULL for the heap. */
+    const struct tb_allocator *allocator;
+} tb_image_load_options;
+
+/**
+ * @brief Load an image from a file: read it, decode it (BMP, PNG or TGA,
+ * recognized by its bytes), and make the image, in one call. The
+ * productivity layer over tb_bitmap_load() or tb_bitmap_read(), and
+ * tb_image_create_from_bitmap(), which it is written with: a caller that
+ * wants the pixels on the way calls those.
+ *
+ * With tb_canvas_draw_image() and tb_image_destroy(), an image from a file
+ * is three calls.
+ * @param renderer Required.
+ * @param vfs The VFS (badger/vfs.h) `path` names a file of; NULL for a path
+ * of the file system, as tb_stream_open_file() takes one.
+ * @param path Required; UTF-8.
+ * @param options How; NULL for the defaults.
+ * @param[out] image Required; the image on OK, the caller's to destroy with
+ * tb_image_destroy() before the renderer; NULL on failure.
+ * @param[out] error Why it failed and for which file; NULL when nobody
+ * asks. Left alone on OK.
+ * @return OK; NOT_FOUND; INPUT_FAILED; UNKNOWN_FORMAT, UNSUPPORTED or
+ * MALFORMED for the file's bytes; TOO_LARGE; NO_MEMORY; INVALID.
+ */
+TB_API tb_image_result tb_image_load(tb_renderer *renderer, struct tb_vfs *vfs, const char *path,
+                                     const tb_image_load_options *options, tb_image **image,
+                                     tb_image_error *error);
+
+/**
+ * @brief Load a sprite sheet and its image together: the sheet's file (the
+ * engine's `badger-sprites`, or Aseprite's or TexturePacker's JSON; see
+ * `docs/media.md`), then the image it names, beside it. The productivity
+ * layer over tb_sprite_sheet_create(), tb_sprite_sheet_load() and
+ * tb_image_load(), which it is written with.
+ *
+ * The image's path is the file's `image`, from the directory the sheet's
+ * file is in; one that begins with `/` is taken as it is.
+ * @param renderer Required.
+ * @param vfs The VFS the paths name files of; NULL for the file system.
+ * @param path Required: the sheet's file.
+ * @param options How the image is loaded, and where the sheet lives; NULL
+ * for the defaults.
+ * @param[out] sheet Required; the sheet on OK, the caller's to destroy with
+ * tb_sprite_sheet_destroy(); NULL on failure.
+ * @param[out] image Required; its image on OK, the caller's to destroy with
+ * tb_image_destroy(); NULL on failure.
+ * @param[out] error Why it failed, and whether for the sheet's file or the
+ * image's; NULL when nobody asks.
+ * @return As tb_image_load() for either file; SHEET_INVALID for a sheet's
+ * file that is not one; NO_IMAGE for one that names no image. On failure
+ * nothing is left made.
+ */
+TB_API tb_image_result tb_image_load_sheet(tb_renderer *renderer, struct tb_vfs *vfs,
+                                           const char *path, const tb_image_load_options *options,
+                                           struct tb_sprite_sheet **sheet, tb_image **image,
+                                           tb_image_error *error);
+
+/**
+ * @brief Load an image and cut it into a sprite sheet by a grid, for a
+ * sheet of cells of one size that has no file of its own. The productivity
+ * layer over tb_image_load(), tb_sprite_sheet_create() and
+ * tb_sprite_sheet_add_grid(), which it is written with.
+ * @param renderer Required.
+ * @param vfs The VFS `path` names a file of; NULL for the file system.
+ * @param path Required: the image's file.
+ * @param grid Required: the cells. Its `image_width` and `image_height`
+ * are not read: the image's own size is used.
+ * @param options How the image is loaded, and where the sheet lives; NULL
+ * for the defaults.
+ * @param[out] sheet Required; the sheet of the grid's frames on OK, the
+ * caller's to destroy with tb_sprite_sheet_destroy(), to which animations
+ * are then added (tb_sprite_sheet_add_animation()); NULL on failure.
+ * @param[out] image Required; the image on OK, the caller's to destroy
+ * with tb_image_destroy(); NULL on failure.
+ * @param[out] error Why it failed; NULL when nobody asks.
+ * @return As tb_image_load(); SHEET_INVALID for a grid of no cells or no
+ * name. On failure nothing is left made.
+ */
+TB_API tb_image_result tb_image_load_grid(tb_renderer *renderer, struct tb_vfs *vfs,
+                                          const char *path, const struct tb_sprite_grid *grid,
+                                          const tb_image_load_options *options,
+                                          struct tb_sprite_sheet **sheet, tb_image **image,
+                                          tb_image_error *error);
+
+/** @brief A short name of a result, such as "not found"; "unknown result"
+ * for a value that is none. @param result Any. @return Static.
+ * @par Threading Thread-safe. */
+TB_API const char *tb_image_result_name(tb_image_result result);
 
 /**
  * @brief Replace a region of an image's pixels. The frames after, and the

@@ -3939,23 +3939,46 @@ TB_API tb_canvas_rect tb_gui_fit_rect(tb_vec2 size, tb_canvas_rect rect, tb_imag
 
 /** @brief An image in a widget: a canvas image (tb_image_create()), drawn
  * by its fit, placed by its anchor, and tinted. Properties: `fit`,
- * `anchor`, `tint`, `width`, `height`. */
+ * `anchor`, `tint`, `width`, `height`.
+ *
+ * The image is the caller's, given as `image`, or a file's, named by
+ * `path`: the widget then loads it (tb_image_load()), owns it, and
+ * destroys it with itself, so a picture from a file is one declaration. */
 typedef struct tb_image_widget_desc
 {
     /** Borrowed; it outlives the widget, or is replaced first. NULL draws
-     * nothing. */
+     * nothing, unless `path` names a file. */
     const tb_image *image;
     tb_image_fit fit;     /**< Its own size unless chosen. */
     tb_gui_anchor anchor; /**< Where it sits when it does not fill the widget. */
     float width;          /**< Units across it wants; 0 is the image's pixels. */
     float height;         /**< Units down it wants; 0 is the image's pixels. */
+    /** A file to load the image from when `image` is NULL: BMP, PNG or
+     * TGA; UTF-8; read during the call. NULL for none. The widget owns the
+     * image it loads, and destroys it when it is destroyed or given
+     * another image, outside a frame that drew it. */
+    const char *path;
+    /** With `path`: the renderer the image is made with; required, and it
+     * outlives the widget. */
+    tb_renderer *renderer;
+    /** With `path`: the VFS it names a file of, borrowed for the call;
+     * NULL for a path of the file system. */
+    struct tb_vfs *vfs;
+    /** With `path`: how the image is read when scaled; linear by default. */
+    tb_image_filter filter;
+    /** With `path`: receives why the file could not be loaded, and is left
+     * alone when it was; NULL when nobody asks. The widget is made either
+     * way, and draws nothing until it is given an image. */
+    tb_image_error *error;
 } tb_image_widget_desc;
 
 /** @brief Make an image widget, tinted white. @param desc Optional.
- * @return None when `parent` is stale. */
+ * @return None when `parent` is stale. A file that could not be loaded
+ * still gives a widget, with no image: `desc->error` says why. */
 TB_API tb_widget tb_image_widget(tb_widget parent, const tb_image_widget_desc *desc);
 
-/** @brief Draw another image. @param image Borrowed; NULL for none.
+/** @brief Draw another image. An image the widget loaded from a file is
+ * destroyed. @param image Borrowed; NULL for none.
  * @return false for a stale handle or another kind. */
 TB_API bool tb_image_widget_set_image(tb_widget widget, const tb_image *image);
 
