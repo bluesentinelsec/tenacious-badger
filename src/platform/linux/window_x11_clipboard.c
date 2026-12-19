@@ -26,6 +26,7 @@
  * owner has (clipboard_transfer.h), and offered under all of them, as
  * Latin-1 for STRING. The few structures of Xlib used are declared here, as
  * its ABI fixes them. */
+#include "library_linux.h"
 #include "window_linux.h"
 
 #include "../shared/clipboard_transfer.h"
@@ -309,6 +310,10 @@ static void tb_x11_clipboard_load_xfixes(tb_x11_clipboard *clipboard)
         /* coverage-on */
     }
     memcpy(&clipboard->xfixes, functions, sizeof(clipboard->xfixes));
+    /* Asking after the extension has libXfixes leave a function of its own
+     * with the display, which XCloseDisplay() calls: the library stays
+     * mapped for the process, whenever the clipboard lets go of it. */
+    (void)tb_linux_library_keep_loaded("libXfixes.so.3");
     if (clipboard->xfixes.query_extension(clipboard->display, &clipboard->xfixes_event_base,
                                           &error_base) == 0)
     {
@@ -729,7 +734,7 @@ static tb_clipboard_result tb_x11_clipboard_choose(tb_x11_clipboard *clipboard,
         content += tb_x11_clipboard_is_content(names[index]) ? 1u : 0u;
     }
     chosen = tb_clipboard_choose_target(format, offered, count);
-    if (chosen != SIZE_MAX)
+    if (chosen != SIZE_MAX && atoms != NULL)
     {
         *target = atoms[chosen];
         *latin1 = tb_clipboard_target_is_latin1(offered[chosen]);
