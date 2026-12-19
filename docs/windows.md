@@ -8,7 +8,7 @@ implemented.
 | Platform | Windowing | How it is reached |
 | --- | --- | --- |
 | Windows | Win32, per-monitor DPI aware, the process's default too | user32 and gdi32, which the toolchain links by default; shcore loaded at run time |
-| Linux and Steam Deck | Wayland where a compositor runs, else X11 | `libwayland-client.so.0`, `libX11.so.6` and `libXrandr.so.2`, loaded at run time; `libwayland-cursor.so.0`, `libxkbcommon.so.0` and `libXi.so.6` too, where they are, for the mouse and text |
+| Linux and Steam Deck | Wayland where a compositor runs, else X11 | `libwayland-client.so.0`, `libX11.so.6` and `libXrandr.so.2`, loaded at run time; `libwayland-cursor.so.0`, `libxkbcommon.so.0`, `libXi.so.6` and `libXfixes.so.3` too, where they are, for the mouse, text and the clipboard |
 | macOS | Cocoa | `libobjc.A.dylib`, AppKit and CoreGraphics, loaded at run time |
 
 A machine without the libraries, or without a display server, gets
@@ -188,6 +188,91 @@ Known gaps:
 - Wayland's theme cursors, without `wp_cursor_shape_v1`, are drawn at 24
   units in the default theme, not scaled to the display.
 
+## The clipboard
+
+A window system reaches the system's clipboard: what Copy puts and Paste
+takes in every program. Four functions are the whole of it, and they are
+the primitive layer: each does one thing and reports what happened.
+
+| Function | What it does |
+| --- | --- |
+| `tb_clipboard_write()` | Puts content on the clipboard, in one format or several, in place of what it held; nothing empties it |
+| `tb_clipboard_read()` | Takes a copy of the content in a format, allocated for the caller, with a NUL after it |
+| `tb_clipboard_query()` | Says whether a format is there, without fetching it: what an Edit menu asks to offer Paste |
+| `tb_clipboard_change_count()` | A number that is another once the content changed: how a program tells that another program copied |
+
+```c
+const tb_clipboard_item item = {TB_CLIPBOARD_TEXT, "copied", 6};
+void *text = NULL;
+size_t length = 0;
+
+(void)tb_clipboard_write(system, TB_CLIPBOARD_SYSTEM, &item, 1);
+if (tb_clipboard_read(system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &text, &length) ==
+    TB_CLIPBOARD_OK)
+{
+    insert(text, length);
+    tb_free(text);
+}
+```
+
+The productivity layer over them is the GUI's: `tb_gui_use_system_clipboard()`
+gives a GUI a window system's clipboard for the Cut, Copy and Paste of every
+text widget, with the GUI's own clipboard as the fallback
+([The GUI](gui.md#the-clipboard)). The functions need a window system and
+no window.
+
+**A format is a name.** What a clipboard holds is offered in one format or
+several, each named by a string, a MIME type. Two names are translated to
+what each system's programs exchange; any other is a format of the
+program's own, exchanged with programs that know its name. A new kind of
+content, a list of files or styled text, is a new name, not a new function.
+
+| Format | Windows | macOS | X11 and Wayland |
+| --- | --- | --- | --- |
+| `TB_CLIPBOARD_TEXT` | `CF_UNICODETEXT`, converted to and from UTF-8 | `public.utf8-plain-text` | `UTF8_STRING`, `text/plain;charset=utf-8`, `text/plain`, `STRING` (Latin-1, converted), `TEXT`: offered under all of them, asked for by the best the other program has |
+| `TB_CLIPBOARD_PNG` | The format registered as `PNG` | `public.png` | `image/png` |
+| Any other name | The format registered by that name | The pasteboard type of that name | The target, or MIME type, of that name |
+
+Text is UTF-8 with no NUL inside it. Its line endings are left as they were
+given, both ways: a Windows program usually puts `\r\n`, and the GUI's
+Paste makes them `\n`.
+
+**The result says which of several things happened**, and
+`tb_clipboard_result_name()` names it:
+
+| Result | Meaning |
+| --- | --- |
+| `TB_CLIPBOARD_OK` | Done; for a query, the format is there |
+| `TB_CLIPBOARD_EMPTY` | The clipboard holds nothing |
+| `TB_CLIPBOARD_NO_FORMAT` | It holds something, in no format that was asked for: an image, where text was |
+| `TB_CLIPBOARD_INVALID` | A name that is no format's, a format given twice, or text that is not UTF-8 or holds a NUL |
+| `TB_CLIPBOARD_TOO_LARGE` | More than the system exchanges: a gibibyte on X11 and Wayland, what Windows has memory for |
+| `TB_CLIPBOARD_UNAVAILABLE` | The window system has no such clipboard: a capability, not a fault |
+| `TB_CLIPBOARD_BUSY` | Another program holds the clipboard open, on Windows: try again |
+| `TB_CLIPBOARD_TIMED_OUT` | The program that holds the content did not answer, on X11 and Wayland |
+| `TB_CLIPBOARD_OS_ERROR` | The system refused |
+
+**Who holds the content** differs, and with it what each platform cannot
+do:
+
+| | How | What it cannot do |
+| --- | --- | --- |
+| Windows | `OpenClipboard()` for the window system's hidden window, tried for a tenth of a second while another program has the clipboard open, then busy. Windows takes each block of memory over, so the content outlives the program. The count is `GetClipboardSequenceNumber()` | No primary selection. A format's bytes are kept in blocks whose size Windows may round up, and never of no bytes: a format of the program's own should carry its length. Text ends at its first NUL |
+| macOS | `NSPasteboard`'s general pasteboard, through the Objective-C runtime; the pasteboard server takes a copy, which outlives the program. The count is its `changeCount` | No primary selection |
+| X11 | ICCCM selections, `CLIPBOARD` and `PRIMARY`, owned by a hidden window. The content stays with the program: its window system answers `SelectionRequest` from its pump, `TARGETS` and each target. Reading asks the owner and waits for `SelectionNotify`, pumping the other events meanwhile, a second at most without progress. Content larger than a request holds is sent and received in parts (INCR). The count comes from XFixes (`libXfixes.so.3`), else from who the owner is | The content goes when the window system closes, unless a clipboard manager runs: the manager is then asked to take it over (`SAVE_TARGETS` of `CLIPBOARD_MANAGER`), for three seconds at most. A program must keep pumping to be pasted from. `MULTIPLE` is not answered |
+| Wayland | The core protocol's data device: a `wl_data_source` offers the MIME types, with the serial of the last key or mouse button; a `wl_data_offer` is read through a pipe, without holding the thread, a second at most without progress | Unavailable where the compositor has no `wl_data_device_manager` or no seat, and for copying before the program has had any input. A program without the keyboard is told nothing and finds the clipboard empty. The content goes with the program, unless a clipboard manager took a copy. No primary selection yet ([#678](https://github.com/bluesentinelsec/tenacious-badger/issues/678)) |
+
+What other programs exchange under names of their own on each system, a
+list of files and styled text, is not translated yet
+([#681](https://github.com/bluesentinelsec/tenacious-badger/issues/681)).
+
+`tb_clipboard_read()` on X11 and Wayland reads the window system's
+messages while it waits for the other program, so events may be queued by
+it; they come from `tb_window_system_poll()` as ever. A change made by
+another program is counted at once on Windows and macOS, and on X11 and
+Wayland when `tb_window_system_poll()` has read the system's message about
+it.
+
 ## Threading
 
 Every function but `tb_window_system_wake()` belongs to the thread that opened
@@ -209,3 +294,18 @@ events through the X server; and on macOS by giving the content view events
 made as AppKit makes them. Raw Input, which Windows sends only to the window
 in front, and the Wayland seat, which the headless compositor lacks, are
 tested through the functions that translate them.
+
+The clipboard's rules are tested with no window and no clipboard of the
+machine's: the front with a backend of the test's own; the names text goes
+by, the store of what a program offers, and the assembly of content that
+comes in parts, which are standard C, on every platform; Windows' text with
+a surrogate that lost its partner; and the pipes of Wayland's clipboard,
+between two threads, on Linux. The real clipboard is tested on every
+windowing that opens, and on X11 between two connections, one on a thread
+of its own, both ways, with content large enough to go in parts. Those
+cases change the clipboard of whoever is logged in, so they run only where
+`CI` is set, or where a developer sets `TB_TEST_CLIPBOARD`; they put back
+the text that was there, and take turns across test programs. CI's Wayland
+compositor has no seat, so Wayland's data device is tested there only as
+unavailable
+([#679](https://github.com/bluesentinelsec/tenacious-badger/issues/679)).

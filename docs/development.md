@@ -70,6 +70,8 @@ The foundation layer so far, one public header per module under
 | `font_catalog.h` | [Embedded fonts](fonts.md#embedded-fonts): the fonts the engine carries, a catalog that finds fonts by family, weight, and slant, and the default roles |
 | `font_raster.h` | [Drawing glyphs](fonts.md#drawing-glyphs): glyphs rasterized into coverage, smooth or aliased, measures in pixels, and an atlas that packs them into one image |
 | `sound.h` | [Sounds](media.md#sounds): PCM samples in memory, made, read, converted, resampled, faded, cut and joined, with their loops |
+| `audio.h` | [Audio](audio.md#sound-in-three-calls): sound's productivity layer: a device and a mixer opened in one call, files played by path, music streamed, volumes from the settings, and a registry of decoders |
+| `save.h` | [Saved games](saves.md): a save store of slots with backups and checksums, and a game's saves as documents that migrate, with autosaves and continue |
 | `wav.h` | [WAV files](media.md#wav-files): PCM, float, G.711 and IMA ADPCM read whole or a block at a time, and written |
 | `stream.h` | [Streams](streams.md): one interface for reading and writing bytes, over memory, files, and ranges of other streams |
 | `window.h` | [Windows and displays](windows.md): windowed, borderless and fullscreen windows, displays and their scale, and window events |
@@ -89,6 +91,9 @@ The foundation layer so far, one public header per module under
 | `settings.h`, `engine_settings.h` | [Settings](settings.md): the options players and developers choose, in layers from defaults to run time, and the engine's catalog of them |
 | `options_menu.h` | An options menu over the engine's settings, from a layout file: Apply, Revert, Defaults, Back, and the renderer switched while the game runs ([the studio's shell](demo.md#the-shell)) |
 | `host.h`, `host_kit.h` | [The host](demo.md): scenes registered with an application, played from a home screen with fades and the shell of pause, options, return home and exit, from its command line; and the kit the developer demos draw with |
+| `camera2d.h` | [The 2D kit](game-2d.md#the-camera): a 2D camera as a value, with following, clamping, pixel snapping and a seeded shake |
+| `collision2d.h` | [The 2D kit](game-2d.md#collision-queries): overlap, contact, ray and sweep queries of 2D shapes, a grid of tiles, a broad phase, and move and slide |
+| `fade.h` | [The 2D kit](game-2d.md#a-frames-fade): a frame's fade and a transition between scenes |
 
 What these headers do the same way, such as how a function reports failure,
 is in [the conventions of the public API](conventions.md).

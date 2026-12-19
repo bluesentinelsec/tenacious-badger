@@ -125,6 +125,42 @@ tb_input_trigger_state tb_input_tracker_state(const tb_input_tracker *tracker,
 bool tb_input_value_is_zero(tb_input_value value);
 
 /* ---------------------------------------------------------------------------
+ * Recordings (input.c records and replays them; input_recording.c writes
+ * and reads them).
+ * ------------------------------------------------------------------------- */
+
+/* A key fed, by player: what a recording holds. */
+typedef struct tb_input_fed
+{
+    size_t player;
+    tb_input_key key;
+    tb_input_value value;
+} tb_input_fed;
+
+typedef struct tb_input_recorded_tick
+{
+    double seconds;
+    tb_input_settings settings;
+    size_t first; /* Its first event. */
+    size_t count; /* Its events. */
+} tb_input_recorded_tick;
+
+struct tb_input_recording
+{
+    tb_input_recorded_tick *ticks;
+    size_t tick_count;
+    size_t tick_capacity;
+    tb_input_fed *events;
+    size_t event_count;
+    size_t event_capacity;
+    size_t player_count;  /* Of the input it was made with; 0 before it records. */
+    uint64_t definitions; /* That input's fingerprint when it began. */
+};
+
+/* A player of an input that is only read. */
+const tb_input_player *tb_input_player_of(const tb_input *input, size_t index);
+
+/* ---------------------------------------------------------------------------
  * Definitions (input.c).
  * ------------------------------------------------------------------------- */
 

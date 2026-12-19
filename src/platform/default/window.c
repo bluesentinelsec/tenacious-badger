@@ -162,6 +162,43 @@ void tb_window_show_cursor(tb_window *window, bool shown)
     tb_default_not_implemented("platform.window", "tb_window_show_cursor");
 }
 
+tb_clipboard_result tb_clipboard_query(tb_window_system *system, tb_clipboard_id id,
+                                       const char *format)
+{
+    (void)system;
+    (void)id;
+    (void)format;
+    tb_default_not_implemented("platform.window", "tb_clipboard_query");
+}
+
+tb_clipboard_result tb_clipboard_read(tb_window_system *system, tb_clipboard_id id,
+                                      const char *format, void **bytes, size_t *length)
+{
+    (void)system;
+    (void)id;
+    (void)format;
+    (void)bytes;
+    (void)length;
+    tb_default_not_implemented("platform.window", "tb_clipboard_read");
+}
+
+tb_clipboard_result tb_clipboard_write(tb_window_system *system, tb_clipboard_id id,
+                                       const tb_clipboard_item *items, size_t count)
+{
+    (void)system;
+    (void)id;
+    (void)items;
+    (void)count;
+    tb_default_not_implemented("platform.window", "tb_clipboard_write");
+}
+
+uint64_t tb_clipboard_change_count(tb_window_system *system, tb_clipboard_id id)
+{
+    (void)system;
+    (void)id;
+    tb_default_not_implemented("platform.window", "tb_clipboard_change_count");
+}
+
 const char *tb_mouse_button_name(tb_mouse_button button)
 {
     (void)button;

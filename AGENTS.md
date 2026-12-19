@@ -1092,6 +1092,35 @@ Tests and agents may run on the author's real devices.
 | Toast | A notice that comes, stays a while and goes by itself, in a place for toasts, never taking input |
 | Card | A tooltip that holds widgets, filled for the widget it is shown for: an item's |
 | Carry | To drag without a mouse: what is picked up is over the widget with the focus, and Accept puts it down |
+| Shutdown request | The system, or the program itself, asking a program to stop: an interrupt, a termination, a hang-up, a session's end |
+| Cancellation token | What long work asks to learn that it should stop; cancelled with a reason, and with it every token made from it |
+| Standard stream | The process's standard input, output or error, opened as a stream |
+| Progress line | One line on a terminal, redrawn in place, that says how far long work is, how fast, and how long is left |
+| ABI version | The one number, `TB_ABI_VERSION`, that grows when something built before could no longer run soundly with the library; a consumer and a native module compare it |
+| Shader library | A backend's compiled engine shaders, `Shaders/<backend>.tbsl`, which a program that draws carries beside its executable |
+| Symbol list | `docs/api-symbols.txt`: every function the public headers export, kept so that a change to the interface is a line of a diff |
+| Clipboard format | The name, a MIME type, that content on the clipboard is offered and asked for by |
+| Primary selection | X11's and Wayland's second clipboard, which holds what is selected and is pasted by the middle mouse button |
+| Clipboard functions | The two functions, read and write, by which a GUI is handed a clipboard that is not its own |
+| Sprite player | A value that keeps one animation's time, moved on by the seconds its caller gives |
+| Marked frame | A frame of a sheet whose showing a sprite player reports, such as the frame a foot lands in |
+| Dead zone | Of a camera: the rectangle around its position in which its target moves without the camera following |
+| Contact | How two shapes overlap, as the normal, depth and point of the shortest move that parts them |
+| Sweep | Where a box moving in a straight line first meets something, as the share of its motion made |
+| One-way tile | A tile landed on from above and passed every other way |
+| Broad phase | What finds which boxes are near which, before a narrow phase tests them exactly |
+| Move and slide | The kinematic step that moves a box as far as it goes and slides the rest of its motion along what it met |
+| Fingerprint | Of an input: a number that stands for what its keys mean, by which a recording is matched to an input |
+| Cover | Of a fade: how far its color covers what is under it, from 0 to 1 |
+| Audio facade | The productivity layer of sound (`badger/audio.h`): a device, a mixer, a cache of sounds and the music, opened in one call |
+| Stream (of the mixer) | A ring of frames one thread feeds while one voice plays it, at a sample rate of its own |
+| Underrun | A voice finding its stream empty before its feeder said it ended: a gap that is heard, and counted |
+| Silent | Of an audio facade: with no device, its sounds playing and ending as time passes, and nothing heard |
+| Decoder | A table of functions by which the audio facade reads one sound format, whole or a part at a time |
+| Save store | A place of named slots, each a file of the caller's bytes behind a header, written in one step with a backup |
+| Slot | A named place for one save in a save store, with its backup |
+| Autosave rotation | The few slots an autosave goes round, always writing over the oldest |
+| Member | A member of a C structure as a row of a table: its name, kind, offset, size, count, range, default and documentation |
 
 ## Open Questions
 

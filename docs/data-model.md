@@ -245,7 +245,10 @@ tb_data_add_field(ship, &(tb_data_field_info){.name = "easing", .kind = TB_DATA_
   `properties` against the struct type their class registered.
 - **Removed and registered again.** `tb_data_remove_type()` removes a type,
   as a script that reloads removes its types before it registers them again;
-  no document of the registry may be alive.
+  no document of the registry may be alive. `tb_data_remove_format()`
+  removes a format with its migrations, as a [native module](modules.md)
+  that is unloaded removes the formats it registered; its root type is
+  another entry, and stays.
 - **Described back.** `tb_data_type_count()`, `tb_data_type_at()` (in the
   order of names), `tb_data_type_describe()`, `tb_data_field_count()` and
   `tb_data_field_describe()` give what was registered, for an editor's
@@ -1461,7 +1464,7 @@ the calls of each actor's lifecycle, after Godot's:
 ```c
 tb_scene_behavior scripts = {0};
 tb_script_scene_behavior(script, &scripts); /* badger/script.h: script components */
-tb_scene_stack_add_behavior(stack, &scripts);
+tb_scene_stack_add_behavior(stack, &scripts); /* for the scenes put on from now on */
 tb_scene_stack_replace(stack, title);       /* starts it */
 tb_scene_stack_input(stack, &event);        /* each input event, top down */
 tb_scene_stack_fixed_update(stack, tick);   /* each tick */

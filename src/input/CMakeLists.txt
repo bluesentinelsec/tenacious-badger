@@ -18,6 +18,8 @@ set(TB_INPUT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/input_file.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/input_keys.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/input_prompts.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/input_quick.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/input_recording.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/input_rules.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/input_ui.c"
     CACHE INTERNAL "Input sources")

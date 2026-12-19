@@ -7,6 +7,7 @@
 #include "badger/arena.h"
 #include "badger/gui.h"
 
+#include "../ui/ui_clipboard.h"
 #include "../ui/ui_paint.h"
 
 #include <stdbool.h>
@@ -155,7 +156,7 @@ typedef struct tb_gui_popup_entry
     tb_gui_popup_options options;
 } tb_gui_popup_entry;
 
-/* The variables, and the clipboard (gui_var.c). */
+/* The variables (gui_var.c). */
 typedef struct tb_gui_values tb_gui_values;
 
 /* Navigation's data: the key map, the actions fed, widgets' neighbours,
@@ -302,8 +303,11 @@ struct tb_gui
     bool wants_keyboard;
     tb_cursor cursor;
 
-    /* Variables, and the clipboard; made when first used. */
+    /* Variables; made when first used. */
     tb_gui_values *values;
+    /* The clipboard: the GUI's own text, and the one it was given
+     * (gui_var.c, ui/ui_clipboard.h). */
+    tb_ui_clipboard_state clipboard;
     /* What is dragged, and the widgets that drag (gui_drag.c); made when
      * first used. */
     struct tb_gui_drag_state *drag;

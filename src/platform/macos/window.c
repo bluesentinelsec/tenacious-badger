@@ -27,6 +27,7 @@
  * timer in that mode, and each new size, call the window system's refresh
  * from inside it. */
 #include "../shared/window.h"
+#include "window_clipboard.h"
 
 #include "badger/assert.h"
 #include "badger/fmt.h"
@@ -1853,6 +1854,7 @@ tb_window_result tb_native_window_open(tb_window_system *system, tb_window_backe
     system->backend = TB_WINDOW_BACKEND_COCOA;
     system->keeps_aspect = true;
     system->ops = &tb_cocoa_ops;
+    system->clipboard = &tb_cocoa_clipboard_ops;
     system->native = native;
     tb_cocoa_read_displays(system);
     return TB_WINDOW_OK;

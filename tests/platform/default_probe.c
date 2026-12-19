@@ -11,11 +11,13 @@
 #include "badger/crash.h"
 #include "badger/d3dcompiler.h"
 #include "badger/dxc.h"
+#include "badger/environment.h"
 #include "badger/gamepad.h"
 #include "badger/library.h"
 #include "badger/platform.h"
 #include "badger/process.h"
 #include "badger/random.h"
+#include "badger/shutdown.h"
 #include "badger/stack.h"
 #include "badger/system.h"
 #include "badger/terminal.h"
@@ -358,6 +360,92 @@ TB_TEST(platform_default, tb_platform_clock_nanoseconds)
 TB_TEST(platform_default, tb_platform_utc_nanoseconds)
 {
     (void)tb_platform_utc_nanoseconds();
+}
+
+TB_TEST(platform_default, tb_environment_get)
+{
+    size_t length = 0;
+
+    (void)tb_environment_get("PATH", NULL, 0, &length);
+}
+
+TB_TEST(platform_default, tb_environment_set)
+{
+    (void)tb_environment_set("TB_PROBE", "value");
+}
+
+TB_TEST(platform_default, tb_environment_unset)
+{
+    (void)tb_environment_unset("TB_PROBE");
+}
+
+static bool visit_nothing(const char *name, const char *value, void *context)
+{
+    (void)name;
+    (void)value;
+    (void)context;
+    return true;
+}
+
+TB_TEST(platform_default, tb_environment_visit)
+{
+    (void)tb_environment_visit(visit_nothing, NULL);
+}
+
+TB_TEST(platform_default, tb_shutdown_acquire)
+{
+    (void)tb_shutdown_acquire();
+}
+
+TB_TEST(platform_default, tb_shutdown_release)
+{
+    tb_shutdown_release();
+}
+
+TB_TEST(platform_default, tb_shutdown_requested)
+{
+    (void)tb_shutdown_requested();
+}
+
+TB_TEST(platform_default, tb_shutdown_request_count)
+{
+    (void)tb_shutdown_request_count();
+}
+
+TB_TEST(platform_default, tb_shutdown_wait)
+{
+    (void)tb_shutdown_wait(0);
+}
+
+TB_TEST(platform_default, tb_shutdown_request)
+{
+    tb_shutdown_request(TB_SHUTDOWN_REQUESTED);
+}
+
+TB_TEST(platform_default, tb_shutdown_clear)
+{
+    tb_shutdown_clear();
+}
+
+TB_TEST(platform_default, tb_shutdown_set_limit)
+{
+    tb_shutdown_set_limit(1);
+}
+
+static void hear_nothing(tb_shutdown_reason reason, void *context)
+{
+    (void)reason;
+    (void)context;
+}
+
+TB_TEST(platform_default, tb_shutdown_listen)
+{
+    (void)tb_shutdown_listen(hear_nothing, NULL);
+}
+
+TB_TEST(platform_default, tb_shutdown_unlisten)
+{
+    tb_shutdown_unlisten(hear_nothing, NULL);
 }
 
 TB_TEST(platform_default, tb_stack_capture)
@@ -928,6 +1016,29 @@ TB_TEST(platform_default, tb_window_show_cursor)
 TB_TEST(platform_default, tb_mouse_button_name)
 {
     (void)tb_mouse_button_name(TB_MOUSE_BUTTON_LEFT);
+}
+
+TB_TEST(platform_default, tb_clipboard_query)
+{
+    (void)tb_clipboard_query(NULL, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT);
+}
+
+TB_TEST(platform_default, tb_clipboard_read)
+{
+    void *bytes = NULL;
+    size_t length = 0;
+
+    (void)tb_clipboard_read(NULL, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length);
+}
+
+TB_TEST(platform_default, tb_clipboard_write)
+{
+    (void)tb_clipboard_write(NULL, TB_CLIPBOARD_SYSTEM, NULL, 0);
+}
+
+TB_TEST(platform_default, tb_clipboard_change_count)
+{
+    (void)tb_clipboard_change_count(NULL, TB_CLIPBOARD_SYSTEM);
 }
 
 TB_TEST(platform_default, tb_terminal_open)
