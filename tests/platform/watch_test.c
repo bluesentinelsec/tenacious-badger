@@ -143,7 +143,7 @@ TB_TEST(platform_watch, a_rename_tells_both_names)
 {
     watch_fixture fixture = {0};
     tb_watch *watch = NULL;
-    const uint64_t start = tb_platform_clock_nanoseconds();
+    uint64_t start = 0;
     bool old_is_told = false;
     bool new_is_told = false;
 
@@ -154,6 +154,7 @@ TB_TEST(platform_watch, a_rename_tells_both_names)
     TB_TEST_REQUIRE_UINT(tb_fs_rename(fixture_path_in(&fixture, "before.txt", fixture.path),
                                       fixture_path_in(&fixture, "after.txt", fixture.other)),
                          ==, TB_FS_OK);
+    start = tb_platform_clock_nanoseconds();
     while ((!old_is_told || !new_is_told) &&
            tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
     {
@@ -198,7 +199,7 @@ TB_TEST(platform_watch, a_subdirectory_is_not_watched_unless_asked)
 {
     watch_fixture fixture = {0};
     tb_watch *watch = NULL;
-    const uint64_t start = tb_platform_clock_nanoseconds();
+    uint64_t start = 0;
     bool directory_is_told = false;
     bool inner_is_told = false;
     bool marker_is_told = false;
@@ -209,6 +210,7 @@ TB_TEST(platform_watch, a_subdirectory_is_not_watched_unless_asked)
     fixture_make_directory(&fixture, "sub");
     fixture_write(&fixture, "sub/inner.txt", "text");
     fixture_write(&fixture, "marker.txt", "text");
+    start = tb_platform_clock_nanoseconds();
     while (!marker_is_told && tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
     {
         tb_watch_event event = {0};
@@ -451,7 +453,7 @@ TB_TEST(platform_watch, a_removed_directory_ends_the_watch)
 {
     watch_fixture fixture = {0};
     tb_watch *watch = NULL;
-    const uint64_t start = tb_platform_clock_nanoseconds();
+    uint64_t start = 0;
     tb_watch_result result = TB_WATCH_TIMEOUT;
     tb_watch_event event = {0};
 
@@ -459,6 +461,7 @@ TB_TEST(platform_watch, a_removed_directory_ends_the_watch)
     TB_TEST_REQUIRE_UINT(tb_watch_open(view(fixture.root), NULL, &watch), ==, TB_WATCH_OK);
 
     TB_TEST_REQUIRE_UINT(tb_fs_remove(view(fixture.root)), ==, TB_FS_OK);
+    start = tb_platform_clock_nanoseconds();
     while ((result == TB_WATCH_TIMEOUT || result == TB_WATCH_OK) &&
            tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
     {
@@ -482,7 +485,7 @@ TB_TEST(platform_watch, many_changes_are_all_reported_or_an_overflow_says_so)
     const tb_watch_options options = {.buffer_size = 1};
     watch_fixture fixture = {0};
     tb_watch *watch = NULL;
-    const uint64_t start = tb_platform_clock_nanoseconds();
+    uint64_t start = 0;
     bool is_seen[FILE_COUNT] = {false};
     size_t seen_count = 0;
     bool has_overflowed = false;
@@ -496,6 +499,7 @@ TB_TEST(platform_watch, many_changes_are_all_reported_or_an_overflow_says_so)
         (void)tb_fmt_buffer(name, sizeof(name), "file-%03zu.txt", index);
         fixture_write(&fixture, name, "text");
     }
+    start = tb_platform_clock_nanoseconds();
     while (seen_count < FILE_COUNT && !has_overflowed &&
            tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
     {

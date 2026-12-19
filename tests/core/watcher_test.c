@@ -278,6 +278,7 @@ TB_TEST(core_watcher, more_paths_than_the_limit_become_one_rescan)
     fixture_write(&fixture, "two", "text");
     fixture_write(&fixture, "three", "text");
     /* The clock stands still: only a rescan can be due. */
+    start = tb_platform_clock_nanoseconds();
     while (result == TB_WATCH_TIMEOUT &&
            tb_platform_clock_nanoseconds() - start < READ_DEADLINE_NANOSECONDS)
     {
