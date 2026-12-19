@@ -168,13 +168,16 @@ void tb_app_fail(tb_app *app, tb_app_result result, const char *what, const char
 {
     const int status =
         result == TB_APP_NOT_IMPLEMENTED ? TB_APP_EXIT_NOT_IMPLEMENTED : EXIT_FAILURE;
+    /* A failure before the front is opened has no front to stop, and may
+     * be that the profile names none. */
+    const tb_app_front_functions *const driver = app->opened ? app->profile.driver : NULL;
 
     app->status = status;
     app->failed = true;
     app->quitting = true;
-    if (app->opened && app->profile.driver->quit != NULL)
+    if (driver != NULL && driver->quit != NULL)
     {
-        app->profile.driver->quit(app);
+        driver->quit(app);
     }
     tb_app_tell(app, result, status, what, why);
 }
