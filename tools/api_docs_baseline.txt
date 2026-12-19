@@ -69,7 +69,6 @@ skinning.h 16
 sound.h 16
 table.h 12
 tar.h 5
-terminal.h 3
 thread.h 2
 ui.h 96
 utf8.h 2

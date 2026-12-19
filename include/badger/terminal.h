@@ -264,7 +264,8 @@ typedef struct tb_terminal_event
  * processing, which is put back on close.
  *
  * @param options NULL for #TB_TERMINAL_OPTIONS_INIT. Copied.
- * @param[out] terminal Required; the terminal on success, NULL otherwise.
+ * @param[out] terminal Required; the terminal on success, the caller's to close with
+ * tb_terminal_close(); NULL otherwise.
  * @param[out] error Optional; says why on failure.
  * @return TB_TERMINAL_OK; TB_TERMINAL_UNAVAILABLE when standard input or
  * standard output is not a terminal; TB_TERMINAL_SYSTEM_ERROR when the
@@ -279,7 +280,7 @@ TB_API tb_terminal_result tb_terminal_open(const tb_terminal_options *options,
  * @brief Make a virtual terminal: input from tb_terminal_feed(), output kept
  * for tb_terminal_output(), and a size the caller sets.
  * @param options Required; its size at least 1 by 1.
- * @param[out] terminal Required; the terminal.
+ * @param[out] terminal Required; the terminal, the caller's to close with tb_terminal_close().
  * @par Threading Thread-safe; each call makes its own terminal.
  */
 TB_API void tb_terminal_open_virtual(const tb_terminal_virtual_options *options,
@@ -326,6 +327,7 @@ TB_API void tb_terminal_leave_raw(tb_terminal *terminal);
 /**
  * @brief Whether a terminal is in raw mode.
  * @param terminal Required.
+ * @return true after tb_terminal_enter_raw() succeeds, until tb_terminal_leave_raw().
  */
 TB_API bool tb_terminal_is_raw(const tb_terminal *terminal);
 
