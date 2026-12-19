@@ -596,22 +596,29 @@ static tb_dependencies_result tb_resolve_manifest(void *context, const char *mod
  * Updating the manifest.
  * ------------------------------------------------------------------------- */
 
+/* The newest release of one major a list of versions holds, copied: a
+ * version visited is valid only during its visit. */
+typedef struct tb_resolve_newest
+{
+    tb_semver major;
+    char best[TB_DEPENDENCIES_MESSAGE_CAPACITY];
+} tb_resolve_newest;
+
 static void tb_resolve_collect_version(void *context, const char *version)
 {
-    const char **const best = ((const char ***)context)[0];
-    const tb_semver *const floor = ((const tb_semver **)context)[1];
+    tb_resolve_newest *const newest = context;
     tb_semver parsed = TB_SEMVER_INIT;
     tb_semver current = TB_SEMVER_INIT;
 
     if (tb_semver_parse(version, &parsed, NULL) != TB_SEMVER_OK || parsed.prerelease_length > 0 ||
-        parsed.major != floor->major)
+        parsed.major != newest->major.major)
     {
         return;
     }
-    if (*best == NULL || (tb_semver_parse(*best, &current, NULL) == TB_SEMVER_OK &&
-                          tb_semver_compare(&parsed, &current) > 0))
+    if (newest->best[0] == '\0' || (tb_semver_parse(newest->best, &current, NULL) == TB_SEMVER_OK &&
+                                    tb_semver_compare(&parsed, &current) > 0))
     {
-        *best = version;
+        (void)tb_fmt_buffer(newest->best, sizeof(newest->best), "%s", version);
     }
 }
 
@@ -658,30 +665,29 @@ static tb_dependencies_result tb_resolve_update(tb_resolve *resolve, tb_data_doc
     for (size_t index = 0; index < manifest->dependency_count; index++)
     {
         const tb_dependency *const dependency = &manifest->dependencies[index];
-        tb_semver asked = TB_SEMVER_INIT;
-        const char *best = NULL;
-        const void *context[2] = {&best, &asked};
+        tb_resolve_newest found = {0};
         tb_dependencies_result result = TB_DEPENDENCIES_OK;
 
         if (!tb_resolve_updates(resolve->options, dependency->module) ||
-            tb_semver_parse(dependency->version, &asked, NULL) != TB_SEMVER_OK)
+            tb_semver_parse(dependency->version, &found.major, NULL) != TB_SEMVER_OK)
         {
             continue;
         }
+        const tb_semver asked = found.major;
         result = tb_resolve_versions(resolve, dependency->module, tb_resolve_collect_version,
-                                     (void *)context, resolve->message, resolve->capacity);
+                                     &found, resolve->message, resolve->capacity);
         if (result != TB_DEPENDENCIES_OK)
         {
             return result;
         }
         tb_semver newest = TB_SEMVER_INIT;
-        if (best == NULL || tb_semver_parse(best, &newest, NULL) != TB_SEMVER_OK ||
+        if (found.best[0] == '\0' || tb_semver_parse(found.best, &newest, NULL) != TB_SEMVER_OK ||
             tb_semver_compare(&newest, &asked) <= 0)
         {
             continue;
         }
         tb_dependency moved = *dependency;
-        moved.version = tb_dependencies_keep(resolve->arena, best);
+        moved.version = tb_dependencies_keep(resolve->arena, found.best);
         result = tb_dependencies_manifest_set(document, &moved);
         if (result != TB_DEPENDENCIES_OK)
         {

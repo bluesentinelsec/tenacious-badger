@@ -94,6 +94,12 @@ static size_t tb_lock_position(const tb_dependency_lock *lock, const char *modul
 /* The views a caller reads, made again from the entries after a change. */
 static void tb_lock_refresh_views(tb_dependency_lock *lock)
 {
+    if (lock->views == NULL)
+    {
+        /* coverage-off: entries and views always grow together */
+        return;
+        /* coverage-on */
+    }
     for (size_t index = 0; index < lock->count; index++)
     {
         const tb_lock_entry *const entry = &lock->entries[index];
