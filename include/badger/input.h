@@ -583,15 +583,16 @@ TB_API size_t tb_input_player_count(const tb_input *input);
  * @param input Required.
  * @param index Below tb_input_player_count(); anything else is a contract
  * violation.
- * @return The player, owned by the input, for as long as the input lasts.
+ * @return The player, owned by the input, for as long as the input lasts; never NULL.
  */
 TB_API tb_input_player *tb_input_player_at(tb_input *input, size_t index);
 
-/** @brief A player's index in its input. @param player Required. */
+/** @brief A player's index in its input. @param player Required.
+ * @return Its index, below tb_input_player_count(). */
 TB_API size_t tb_input_player_index(const tb_input_player *player);
 
 /** @brief The input a player is of. @param player Required.
- * @return Its input, which owns it. */
+ * @return Its input, which owns it; never NULL. */
 TB_API tb_input *tb_input_player_input(const tb_input_player *player);
 
 /**
@@ -676,26 +677,32 @@ TB_API tb_input_action tb_input_create_action(tb_input *input, const tb_input_ac
 /**
  * @brief Why an action could not be made, or NULL when it can.
  * @param input Required. @param desc Required.
- * @return A short phrase, static: "a name an action already has".
+ * @return A short phrase with static storage duration, as "a name an action already has"; NULL
+ * when the action can be made.
  */
 TB_API const char *tb_input_check_action(const tb_input *input, const tb_input_action_desc *desc);
 
 /** @brief An action by name. @param input Required. @param name Required.
- * @return The action, or #TB_INPUT_ACTION_NONE. */
+ * @return The action, for as long as the input lasts, or #TB_INPUT_ACTION_NONE for no action of
+ * the name. */
 TB_API tb_input_action tb_input_find_action(const tb_input *input, const char *name);
 
-/** @brief An input's actions. @param input Required. */
+/** @brief An input's actions. @param input Required.
+ * @return How many actions the input has. */
 TB_API size_t tb_input_action_count(const tb_input *input);
 
 /** @brief An action by its place, in the order made. @param input Required.
- * @param index Below tb_input_action_count(). */
+ * @param index Below tb_input_action_count().
+ * @return The action, for as long as the input lasts. */
 TB_API tb_input_action tb_input_action_at(const tb_input *input, size_t index);
 
 /** @brief An action's name. @param input Required. @param action One of
- * the input's. @return Its name, for as long as the input lasts. */
+ * the input's.
+ * @return Its name, for as long as the input lasts; never NULL. */
 TB_API const char *tb_input_action_name(const tb_input *input, tb_input_action action);
 
-/** @brief An action's type. @param input Required. @param action One of the input's. */
+/** @brief An action's type. @param input Required. @param action One of the input's.
+ * @return The type of its value. */
 TB_API tb_input_value_type tb_input_action_type(const tb_input *input, tb_input_action action);
 
 /**
@@ -708,18 +715,22 @@ TB_API tb_input_value_type tb_input_action_type(const tb_input *input, tb_input_
 TB_API tb_input_context tb_input_create_context(tb_input *input, const char *name);
 
 /** @brief A context by name. @param input Required. @param name Required.
- * @return The context, or #TB_INPUT_CONTEXT_NONE. */
+ * @return The context, for as long as the input lasts, or #TB_INPUT_CONTEXT_NONE for no context of
+ * the name. */
 TB_API tb_input_context tb_input_find_context(const tb_input *input, const char *name);
 
-/** @brief An input's contexts. @param input Required. */
+/** @brief An input's contexts. @param input Required.
+ * @return How many contexts the input has. */
 TB_API size_t tb_input_context_count(const tb_input *input);
 
 /** @brief A context by its place, in the order made. @param input Required.
- * @param index Below tb_input_context_count(). */
+ * @param index Below tb_input_context_count().
+ * @return The context, for as long as the input lasts. */
 TB_API tb_input_context tb_input_context_at(const tb_input *input, size_t index);
 
 /** @brief A context's name. @param input Required. @param context One of
- * the input's. @return Its name, for as long as the input lasts. */
+ * the input's.
+ * @return Its name, for as long as the input lasts; never NULL. */
 TB_API const char *tb_input_context_name(const tb_input *input, tb_input_context context);
 
 /** @brief A mapping: a key, the action it drives, and how. Zero-initialize
@@ -750,10 +761,12 @@ TB_API void tb_input_context_map(tb_input *input, tb_input_context context,
                                  const tb_input_mapping_desc *desc);
 
 /** @brief Why a mapping could not be added, or NULL when it can.
- * @param input Required. @param desc Required. @return A short phrase, static. */
+ * @param input Required. @param desc Required.
+ * @return A short phrase with static storage duration; NULL when the mapping can be added. */
 TB_API const char *tb_input_check_mapping(const tb_input *input, const tb_input_mapping_desc *desc);
 
-/** @brief A context's mappings. @param input Required. @param context One of the input's. */
+/** @brief A context's mappings. @param input Required. @param context One of the input's.
+ * @return How many mappings the context has. */
 TB_API size_t tb_input_context_mapping_count(const tb_input *input, tb_input_context context);
 
 /** @brief Modifiers and triggers a context adds to every one of its
@@ -803,7 +816,8 @@ TB_API void tb_input_context_swapped_keys(const tb_input *input, tb_input_contex
                                           tb_input_key *first, tb_input_key *second);
 
 /** @brief Why action rules could not be set, or NULL when they can.
- * @param input Required. @param desc Required. @return A short phrase, static. */
+ * @param input Required. @param desc Required.
+ * @return A short phrase with static storage duration; NULL when the rules can be set. */
 TB_API const char *tb_input_check_action_rules(const tb_input *input,
                                                const tb_input_action_rules_desc *desc);
 
@@ -834,7 +848,8 @@ TB_API bool tb_input_remove_context(tb_input_player *player, tb_input_context co
 /** @brief Take every context from a player's stack. @param player Required. */
 TB_API void tb_input_clear_contexts(tb_input_player *player);
 
-/** @brief Whether a player has a context. @param player Required. @param context Any. */
+/** @brief Whether a player has a context. @param player Required. @param context Any.
+ * @return true when the context is in the player's stack. */
 TB_API bool tb_input_has_context(const tb_input_player *player, tb_input_context context);
 
 /* ---------------------------------------------------------------------------
@@ -895,15 +910,18 @@ TB_API void tb_input_feed_gamepad(tb_input *input, tb_input_device device,
  */
 TB_API void tb_input_tick(tb_input *input, double seconds);
 
-/** @brief The ticks an input has evaluated. @param input Required. */
+/** @brief The ticks an input has evaluated. @param input Required.
+ * @return How many times tb_input_tick() has evaluated the input. */
 TB_API uint64_t tb_input_tick_count(const tb_input *input);
 
-/** @brief The sum of the lengths of an input's ticks, in seconds. @param input Required. */
+/** @brief The sum of the lengths of an input's ticks, in seconds. @param input Required.
+ * @return The seconds, the sum of what every tb_input_tick() was given. */
 TB_API double tb_input_seconds(const tb_input *input);
 
 /**
  * @brief A key's value as the last tick saw it, for a player.
  * @param player Required. @param key Any key but #TB_INPUT_KEY_NONE.
+ * @return The value, by value.
  */
 TB_API tb_input_value tb_input_key_value(const tb_input_player *player, tb_input_key key);
 
@@ -963,23 +981,28 @@ TB_API void tb_input_get_action_status(const tb_input_player *player, tb_input_a
                                        tb_input_action_status *status);
 
 /** @brief An action's value. @param player Required.
- * @param action One of the player's input's. */
+ * @param action One of the player's input's.
+ * @return The value as the last tick left it, by value. */
 TB_API tb_input_value tb_input_action_value(const tb_input_player *player, tb_input_action action);
 
 /** @brief Whether an action's value is not zero: a bool action's value.
- * @param player Required. @param action One of the player's input's. */
+ * @param player Required. @param action One of the player's input's.
+ * @return false when the value the last tick left is zero in every axis. */
 TB_API bool tb_input_action_active(const tb_input_player *player, tb_input_action action);
 
 /** @brief Whether an action triggered in the last tick.
- * @param player Required. @param action One of the player's input's. */
+ * @param player Required. @param action One of the player's input's.
+ * @return true when the last tick's events have #TB_INPUT_EVENT_TRIGGERED. */
 TB_API bool tb_input_action_triggered(const tb_input_player *player, tb_input_action action);
 
 /** @brief An action's #tb_input_event bits of the last tick.
- * @param player Required. @param action One of the player's input's. */
+ * @param player Required. @param action One of the player's input's.
+ * @return The bits; 0 when nothing happened to the action in the last tick. */
 TB_API uint32_t tb_input_action_events(const tb_input_player *player, tb_input_action action);
 
 /** @brief An action's state. @param player Required.
- * @param action One of the player's input's. */
+ * @param action One of the player's input's.
+ * @return The state as the last tick left it. */
 TB_API tb_input_trigger_state tb_input_action_state(const tb_input_player *player,
                                                     tb_input_action action);
 
@@ -1054,8 +1077,8 @@ TB_API void tb_input_unbind(tb_input_player *player, tb_input_binding binding);
  * keyboard keys, mouse buttons and gamepad buttons alike; NULL only at
  * count 0.
  * @param key_count How many.
- * @return The action, for the primitive layer's functions; it lasts as
- * long as the input.
+ * @return The action, for the primitive layer's functions; it lasts as long as the input, and its
+ * handle is stale once the input is destroyed.
  */
 TB_API tb_input_action tb_input_map_action(tb_input *input, const char *name,
                                            const tb_input_key *keys, size_t key_count);
@@ -1123,7 +1146,8 @@ TB_API tb_input_value tb_input_value_of(tb_input *input, size_t player, const ch
  * destroyed by tb_input_recording_destroy(). */
 typedef struct tb_input_recording tb_input_recording;
 
-/** @brief Make an empty recording. @return Never NULL.
+/** @brief Make an empty recording.
+ * @return The recording, the caller's, for tb_input_recording_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process. */
 TB_API tb_input_recording *tb_input_recording_create(void);
 
@@ -1131,7 +1155,8 @@ TB_API tb_input_recording *tb_input_recording_create(void);
  * be one an input is recording into. */
 TB_API void tb_input_recording_destroy(tb_input_recording *recording);
 
-/** @brief The ticks a recording holds. @param recording Required. */
+/** @brief The ticks a recording holds. @param recording Required.
+ * @return How many ticks it holds. */
 TB_API size_t tb_input_recording_tick_count(const tb_input_recording *recording);
 
 /**
@@ -1259,7 +1284,9 @@ TB_API tb_input_recording_result tb_input_recording_load(struct tb_stream *sourc
                                                          tb_input_recording **recording);
 
 /** @brief A short name of a result, such as "truncated"; "unknown result"
- * for a value that is none. @param result Any. @return Static.
+ * for a value that is none. @param result Any.
+ * @return A string with static storage duration; "unknown result" for a value that is no result.
+ * Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_input_recording_result_name(tb_input_recording_result result);
 
@@ -1268,8 +1295,9 @@ TB_API const char *tb_input_recording_result_name(tb_input_recording_result resu
  * ------------------------------------------------------------------------- */
 
 /** @brief A key's name, as files write it: `"w"`, `"left_shift"`,
- * `"mouse_x"`, `"gamepad_face_south"`. @param key Any. @return Static; ""
- * for none and for a value that is not a key. */
+ * `"mouse_x"`, `"gamepad_face_south"`. @param key Any.
+ * @return A string with static storage duration; "" for none and for a value that is not a key.
+ * Never NULL. */
 TB_API const char *tb_input_key_name(tb_input_key key);
 
 /** @brief A key by its name. @param name The name; NULL only at length 0.
@@ -1278,7 +1306,8 @@ TB_API tb_input_key tb_input_find_key(const char *name, size_t length);
 
 /** @brief The type of a key's value: bool for buttons, axis1d for one
  * axis, axis2d for a stick, the mouse's motion and a touch's position.
- * @param key Any key but #TB_INPUT_KEY_NONE. */
+ * @param key Any key but #TB_INPUT_KEY_NONE.
+ * @return The type of the key's value. */
 TB_API tb_input_value_type tb_input_key_type(tb_input_key key);
 
 /** @brief The key of a window's key. @param key Any.
@@ -1378,7 +1407,8 @@ TB_API void tb_input_rebind(tb_input_player *player, tb_input_context context, s
 
 /** @brief Whether a player's mapping is bound to other than its default.
  * @param player Required. @param context One of the player's input's.
- * @param mapping Below tb_input_context_mapping_count(). */
+ * @param mapping Below tb_input_context_mapping_count().
+ * @return false when the player has no rebind of the mapping. */
 TB_API bool tb_input_is_rebound(const tb_input_player *player, tb_input_context context,
                                 size_t mapping);
 
@@ -1392,7 +1422,8 @@ TB_API void tb_input_reset_binding(tb_input_player *player, tb_input_context con
  * defaults". @param player Required. */
 TB_API void tb_input_reset_bindings(tb_input_player *player);
 
-/** @brief How many of a player's mappings are rebound. @param player Required. */
+/** @brief How many of a player's mappings are rebound. @param player Required.
+ * @return How many rebinds the player has. */
 TB_API size_t tb_input_rebind_count(const tb_input_player *player);
 
 /**
@@ -1738,7 +1769,7 @@ TB_API tb_input_file_result tb_input_load_ui(tb_input *input, tb_input_file_erro
  * @brief The text of the engine's ui definitions, a `badger-input` file: for
  * a game that starts its own from them, or a tool that shows them.
  * @param[out] length Receives its bytes, without the NUL; required.
- * @return The text, static, NUL-terminated.
+ * @return The text, NUL-terminated, with static storage duration; never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_input_ui_definitions(size_t *length);
