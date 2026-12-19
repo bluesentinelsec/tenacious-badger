@@ -1196,7 +1196,9 @@ static void tb_menus_on_command(const tb_gui_event *event, void *user)
     const tb_menus_command command = (tb_menus_command)target->index;
 
     (void)event;
-    if (menus->pending != TB_MENUS_ACTION_NONE)
+    /* A target is one of the menus' own, made with a command's number. */
+    TB_ASSERT(target->index < TB_MENUS_COMMAND_COUNT);
+    if (target->index >= TB_MENUS_COMMAND_COUNT || menus->pending != TB_MENUS_ACTION_NONE)
     {
         return;
     }
