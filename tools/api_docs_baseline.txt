@@ -6,7 +6,6 @@ atom.h 5
 audio.h 5
 bitmap.h 2
 color.h 9
-data.h 36
 doc.h 11
 font.h 5
 game_loop.h 6

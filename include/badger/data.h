@@ -240,9 +240,12 @@ TB_API tb_data_result tb_data_register_engine(tb_data_registry *registry);
  * Types refer to one another by name, so they may be registered in any
  * order; a field of a type not registered is an error when a file is checked.
  * @param registry Required. @param info Required; its strings are copied.
- * @param[out] type Optional; the type on success.
- * @return OK; INVALID for a malformed name or order field; DUPLICATE for a
- * name taken.
+ * @param[out] type Optional; receives the type on success, the registry's, valid until
+ * tb_data_remove_type() removes it or the registry is destroyed. Not written on failure.
+ * @return OK; INVALID for a malformed name or order field, a role that is neither struct nor
+ * component, or a doc or origin that is not valid text; DUPLICATE for a name taken; TOO_LARGE when
+ * the registry's table of types cannot grow.
+ * @par Errors Running out of memory ends the process.
  */
 TB_API tb_data_result tb_data_define_type(tb_data_registry *registry, const tb_data_type_info *info,
                                           tb_data_type **type);
@@ -303,7 +306,8 @@ TB_API tb_data_result tb_data_add_migration(tb_data_registry *registry, const ch
 
 /**
  * @brief A type by name. @param registry Required. @param name Required.
- * @return The type, or NULL.
+ * @return The type, the registry's, valid until tb_data_remove_type() removes it or the registry
+ * is destroyed; NULL when no type has the name.
  */
 TB_API const tb_data_type *tb_data_find_type(const tb_data_registry *registry, const char *name);
 
@@ -313,7 +317,8 @@ TB_API size_t tb_data_type_count(const tb_data_registry *registry);
 /**
  * @brief A type by position, in the order of names.
  * @param registry Required. @param index Below tb_data_type_count().
- * @return The type; never NULL.
+ * @return The type, the registry's, valid until tb_data_remove_type() removes it or the registry
+ * is destroyed; never NULL.
  */
 TB_API const tb_data_type *tb_data_type_at(const tb_data_registry *registry, size_t index);
 
@@ -368,7 +373,9 @@ typedef struct tb_data_diagnostics tb_data_diagnostics;
 /** @brief Diagnostics a list keeps at most; one more says the rest were left out. */
 #define TB_DATA_MOST_DIAGNOSTICS ((size_t)1000)
 
-/** @brief Create an empty list. @return The list; never NULL. */
+/** @brief Create an empty list.
+ * @return The list, the caller's, for tb_data_diagnostics_destroy(); never NULL.
+ * @par Errors Running out of memory ends the process. */
 TB_API tb_data_diagnostics *tb_data_diagnostics_create(void);
 
 /** @brief Release a list. @param diagnostics A list, or NULL to do nothing. */
@@ -443,8 +450,10 @@ typedef struct tb_data_load_options
  * @param registry Required; it must outlive the document.
  * @param text The text; NULL only at length zero. Copied.
  * @param length Bytes of text; at most 64 MiB.
- * @param options Optional. @param[out] document Required; the document on
- * success, and with `keep_on_error` on INVALID; NULL otherwise.
+ * @param options Optional.
+ * @param[out] document Required; receives the document on success, and with `keep_on_error` on
+ * INVALID once the file's format and version were read, the caller's to release with
+ * tb_data_document_destroy(); NULL otherwise.
  * @param diagnostics Optional; what was found is added to it.
  * @return OK, with warnings perhaps; MALFORMED for text that is not JSON;
  * TOO_LARGE; INVALID for a file with errors, a format not registered or not
@@ -459,7 +468,9 @@ TB_API tb_data_result tb_data_load(const tb_data_registry *registry, const char 
  * @brief tb_data_load() of a file read through a VFS.
  * @param registry Required. @param vfs Required. @param path Required; the
  * file's name in the VFS, and its name in diagnostics unless the options
- * give one. @param options Optional. @param[out] document Required.
+ * give one. @param options Optional.
+ * @param[out] document Required; receives the document as tb_data_load() gives it, the caller's to
+ * release with tb_data_document_destroy(); NULL otherwise.
  * @param diagnostics Optional.
  * @return As tb_data_load(), or NOT_FOUND or INPUT_FAILED.
  */
@@ -472,7 +483,8 @@ TB_API tb_data_result tb_data_load_file(const tb_data_registry *registry, struct
  * @brief A new document of a format, every value its default, as an editor
  * makes a new file.
  * @param registry Required. @param format A registered format's name.
- * @param[out] document Required; NULL on failure.
+ * @param[out] document Required; receives the document, the caller's to release with
+ * tb_data_document_destroy(); NULL on failure.
  * @return OK, NOT_FOUND, or INVALID when the root type is not registered.
  */
 TB_API tb_data_result tb_data_document_create(const tb_data_registry *registry, const char *format,
@@ -503,7 +515,8 @@ TB_API tb_data_result tb_data_check_document(tb_data_document *document,
  */
 TB_API tb_data_result tb_data_save(const tb_data_document *document, tb_stream *sink);
 
-/** @brief The format of a document. @param document Required. @return Its name. */
+/** @brief The format of a document. @param document Required.
+ * @return Its name, the document's, valid until the document is destroyed; never NULL. */
 TB_API const char *tb_data_document_format(const tb_data_document *document);
 
 /**
@@ -514,7 +527,7 @@ TB_API int64_t tb_data_document_file_version(const tb_data_document *document);
 
 /**
  * @brief The root object, without `format` and `version`. @param document Required.
- * @return The root; never NULL.
+ * @return The root, the document's, valid until the document is destroyed; never NULL.
  */
 TB_API tb_data_node *tb_data_root(tb_data_document *document);
 
@@ -544,7 +557,8 @@ typedef enum tb_data_shape
     TB_DATA_OBJECT  /**< An object. */
 } tb_data_shape;
 
-/** @brief What a node holds. @param node Required. */
+/** @brief What a node holds. @param node Required.
+ * @return Its shape. */
 TB_API tb_data_shape tb_data_node_shape(const tb_data_node *node);
 
 /**
@@ -557,13 +571,16 @@ TB_API bool tb_data_node_field(const tb_data_node *node, tb_data_field_info *inf
 
 /**
  * @brief The struct or component type of an object node, once checked.
- * @param node Required. @return The type, or NULL.
+ * @param node Required.
+ * @return The type, the registry's, valid until tb_data_remove_type() removes it or the registry
+ * is destroyed; NULL for a node no check found to be an object of a type.
  */
 TB_API const tb_data_type *tb_data_node_type(const tb_data_node *node);
 
 /**
  * @brief Whether the file left a node out, and the check filled in its default.
  * @param node Required.
+ * @return true for a value the check filled in; false for one the file gave.
  */
 TB_API bool tb_data_node_defaulted(const tb_data_node *node);
 
@@ -575,22 +592,27 @@ TB_API bool tb_data_node_defaulted(const tb_data_node *node);
  */
 TB_API size_t tb_data_node_path(const tb_data_node *node, char *buffer, size_t capacity);
 
-/** @brief A boolean, or false for any other shape. @param node Required. */
+/** @brief A boolean, or false for any other shape. @param node Required.
+ * @return The boolean; false for any other shape. */
 TB_API bool tb_data_bool(const tb_data_node *node);
 
 /**
  * @brief A number as an integer: exactly, or truncated toward zero; 0 for any other shape.
  * @param node Required.
+ * @return The integer; 0 for any other shape and for NaN; INT64_MIN or INT64_MAX, whichever is
+ * nearer, for a number outside their range.
  */
 TB_API int64_t tb_data_int(const tb_data_node *node);
 
-/** @brief A number as a double; 0 for any other shape. @param node Required. */
+/** @brief A number as a double; 0 for any other shape. @param node Required.
+ * @return The number; 0 for any other shape. */
 TB_API double tb_data_float(const tb_data_node *node);
 
 /**
  * @brief A string, with a NUL after it; "" for any other shape.
  * @param node Required. @param[out] length Optional; bytes before the NUL.
- * @return The text, valid until the node changes.
+ * @return The text, the document's, valid until the node changes; a string with static storage
+ * duration for any other shape. Never NULL.
  */
 TB_API const char *tb_data_string(const tb_data_node *node, size_t *length);
 
@@ -602,27 +624,30 @@ TB_API const char *tb_data_string(const tb_data_node *node, size_t *length);
  */
 TB_API bool tb_data_floats(const tb_data_node *node, double *values, size_t count);
 
-/** @brief Values in an array, or members in an object; 0 otherwise. @param node Required. */
+/** @brief Values in an array, or members in an object; 0 otherwise. @param node Required.
+ * @return The count; 0 for a node that is neither. */
 TB_API size_t tb_data_count(const tb_data_node *node);
 
 /**
  * @brief A value of an array, or of an object's member, by position.
  * @param node Required array or object. @param index Below tb_data_count().
- * @return The value; never NULL.
+ * @return The value, the document's, valid until it is removed or the document is destroyed; never
+ * NULL.
  */
 TB_API tb_data_node *tb_data_at(const tb_data_node *node, size_t index);
 
 /**
  * @brief The key of an object's member, by position.
  * @param node Required object. @param index Below tb_data_count().
- * @return The key, valid until the member is renamed or removed.
+ * @return The key, the document's, valid until the member is renamed or removed; never NULL.
  */
 TB_API const char *tb_data_key_at(const tb_data_node *node, size_t index);
 
 /**
  * @brief An object's member by key.
  * @param node Required. @param key Required.
- * @return The value, or NULL when there is none or the node is not an object.
+ * @return The value, the document's, valid until it is removed or the document is destroyed; NULL
+ * when there is none or the node is not an object.
  */
 TB_API tb_data_node *tb_data_get(const tb_data_node *node, const char *key);
 
@@ -631,7 +656,8 @@ TB_API tb_data_node *tb_data_get(const tb_data_node *node, const char *key);
  * `"startup.scene"`, `"flow.states.title.transitions.0.to"`. Keys holding a
  * `.` cannot be named so; use tb_data_get().
  * @param node Required. @param path Required; "" is the node itself.
- * @return The node, or NULL.
+ * @return The node, the document's, valid until it is removed or the document is destroyed; NULL
+ * when a step of the path names nothing.
  */
 TB_API tb_data_node *tb_data_find(tb_data_node *node, const char *path);
 
@@ -668,14 +694,16 @@ TB_API void tb_data_set_object(tb_data_node *node);
 
 /**
  * @brief Add a null value to the end of an array. @param node Required array.
- * @return The new value; never NULL.
+ * @return The new value, the document's, valid until it is removed or the document is destroyed;
+ * never NULL.
  */
 TB_API tb_data_node *tb_data_append(tb_data_node *node);
 
 /**
  * @brief An object's member by key, added as null at the end when it has none.
  * @param node Required object. @param key Required; copied.
- * @return The member's value; never NULL.
+ * @return The member's value, the document's, valid until it is removed or the document is
+ * destroyed; never NULL.
  */
 TB_API tb_data_node *tb_data_put(tb_data_node *node, const char *key);
 
@@ -727,7 +755,11 @@ TB_API void tb_data_set_copy(tb_data_node *node, const tb_data_node *source);
 TB_API void tb_data_check_error(tb_data_check *check, const tb_data_node *node, const char *reason,
                                 const char *detail);
 
-/** @brief Report a warning at a node; as tb_data_check_error(). */
+/** @brief Report a warning at a node; as tb_data_check_error().
+ * @param check Required.
+ * @param node Required, of the document checked.
+ * @param reason A short phrase in lower case with static storage duration; required.
+ * @param detail What was named; NULL for none. */
 TB_API void tb_data_check_warning(tb_data_check *check, const tb_data_node *node,
                                   const char *reason, const char *detail);
 
@@ -739,10 +771,13 @@ TB_API void tb_data_check_warning(tb_data_check *check, const tb_data_node *node
  */
 TB_API void tb_data_check_as(tb_data_check *check, tb_data_node *object, const tb_data_type *type);
 
-/** @brief The registry of a check. @param check Required. */
+/** @brief The registry of a check. @param check Required.
+ * @return The registry of the document checked, borrowed: its owner's, valid while the check runs.
+ * Never NULL. */
 TB_API const tb_data_registry *tb_data_check_registry(const tb_data_check *check);
 
-/** @brief The stage a check is for. @param check Required. */
+/** @brief The stage a check is for. @param check Required.
+ * @return The stage. */
 TB_API tb_data_stage tb_data_check_stage(const tb_data_check *check);
 
 /* -------------------------------------------------------------------------
@@ -957,6 +992,8 @@ TB_API tb_data_result tb_data_struct_defaults(const tb_data_member *members, siz
  * name, padding included, is not compared.
  * @param members The table; required. @param count Its rows.
  * @param left A structure; required. @param right Another; required.
+ * @return true when every member the table names is equal in both, as it is for a table of no
+ * rows.
  * @par Threading Thread-safe.
  */
 TB_API bool tb_data_struct_equal(const tb_data_member *members, size_t count, const void *left,
@@ -1140,20 +1177,24 @@ TB_API bool tb_data_make_id(char buffer[TB_DATA_ID_LENGTH + 1]);
 
 /**
  * @brief Whether a text is an ID: 1 to 64 of `A-Z a-z 0-9 _ -`.
- * @param text Required. @par Threading Thread-safe.
+ * @param text Required.
+ * @return false for an empty text, one of more than 64 bytes, or one with any other character.
+ * @par Threading Thread-safe.
  */
 TB_API bool tb_data_is_id(const char *text);
 
 /**
  * @brief The name of a kind, as files and schemas write it: `"vec3"`.
- * @param kind Any value. @return Static; "unknown" for no kind.
+ * @param kind Any value.
+ * @return A string with static storage duration; "unknown" for no kind. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_data_kind_name(tb_data_kind kind);
 
 /**
  * @brief Name a result: "ok", "invalid argument".
- * @param result Any value. @return Static; "unknown result" for none.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_data_result_name(tb_data_result result);
