@@ -305,7 +305,8 @@ TB_API tb_module_result tb_module_registry_add(tb_module_registry *registry,
  * @param search One of those two. #TB_LIBRARY_SEARCH_SYSTEM is refused: a
  * module is the program's, not the system's.
  * @param[out] error Optional; says why on failure.
- * @return #TB_MODULE_OK; #TB_MODULE_UNAVAILABLE or
+ * @return #TB_MODULE_OK; #TB_MODULE_INVALID for a `search` that is refused,
+ * before any library is opened; #TB_MODULE_UNAVAILABLE or
  * #TB_MODULE_ENTRY_MISSING for the library; or what
  * tb_module_registry_add() returns.
  */

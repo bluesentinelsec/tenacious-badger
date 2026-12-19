@@ -328,10 +328,12 @@ typedef struct tb_script_instance tb_script_instance;
  * @param config Required; copied. `config->vfs` is required.
  * @param[out] script Required; the new state on OK, the caller's to release with
  * tb_script_destroy(); NULL otherwise.
- * @return OK; INVALID for a missing VFS, too many roots, a root that is not
- * a name of the VFS, or features that tb_script_features_check() refuses as
- * INVALID; UNAVAILABLE for a feature granted that this build does not carry;
- * or NO_MEMORY.
+ * @return OK; INVALID for a missing VFS, too many roots, a root that is NULL
+ * or not a name of the VFS, arguments or roots that are NULL at a count above
+ * 0, or features that tb_script_features_check() refuses as INVALID;
+ * UNAVAILABLE for a feature granted that this build does not carry;
+ * NO_MEMORY; or RAISED when the engine's own definitions raise, which leaves
+ * no state to ask for the error.
  * @par Threading Stage-owned: the state belongs to the calling thread.
  */
 TB_API tb_script_result tb_script_create(const tb_script_config *config, tb_script **script);

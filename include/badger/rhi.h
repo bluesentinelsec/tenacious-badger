@@ -748,13 +748,17 @@ TB_API tb_rhi_result tb_rhi_device_stage_resources(tb_rhi_device *source,
  * @brief Stage resources on the native display of a future presentation window.
  * @param window Window identifying the destination display, as for
  * tb_rhi_device_create_for_window().
- * @param source Source device, externally synchronized between frames.
- * @param options Destination device options.
- * @param resources Live handles to reproduce, as for tb_rhi_device_stage_resources().
+ * @param source Source device, externally synchronized between frames; required.
+ * @param options Destination device options; required.
+ * @param resources Live handles to reproduce, as for tb_rhi_device_stage_resources(); required.
  * @param staged Required non-null; receives the independent destination, the caller's to destroy
  * with tb_rhi_device_destroy(), or NULL on failure.
  * @param error Optional diagnostic.
- * @return #TB_RHI_OK or a device or resource allocation error.
+ * @return #TB_RHI_OK; what tb_rhi_device_create_for_window() returns when the destination device
+ * cannot be made; #TB_RHI_UNAVAILABLE when the destination cannot hold a resource selected: a
+ * swap-chain image, a texture larger than its limit, or a descriptor index past its heaps;
+ * otherwise what the destination's backend returns for a resource it cannot allocate. The source
+ * stays usable.
  * @par Threading Stage-owned: the window's thread with exclusive access to the source.
  */
 TB_API tb_rhi_result tb_rhi_device_stage_resources_for_window(
