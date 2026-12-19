@@ -70,7 +70,6 @@ shader_cache.h 1
 shader_library.h 2
 skinning.h 16
 sound.h 16
-sprite.h 13
 stream.h 1
 table.h 12
 tar.h 5
