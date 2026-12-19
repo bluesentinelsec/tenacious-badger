@@ -107,6 +107,7 @@ typedef struct tb_first_person
  * and `controls.mouse.invert_y`, read at each call, so that a change applies
  * at the next event.
  * @param engine Required: the engine's settings.
+ * @return The options, by value: the sensitivity, and whether the mouse's Y is inverted.
  */
 TB_API tb_first_person_look_options
 tb_first_person_look_from_settings(const tb_engine_settings *engine);
@@ -114,20 +115,33 @@ tb_first_person_look_from_settings(const tb_engine_settings *engine);
 /**
  * @brief A controller at `position`, looking level at `yaw`, asking nothing,
  * the mouse not yet captured.
+ * @param position Where the eye starts; any point.
  * @param yaw Radians; any value, kept within a turn.
+ * @return The controller, by value: its previous position is `position` too, so that a frame
+ * before the first tick draws it there.
  */
 TB_API tb_first_person tb_first_person_spawn(tb_vec3 position, float yaw);
 
-/** @brief `pitch` held within #TB_FIRST_PERSON_MOST_PITCH of level. */
+/** @brief `pitch` held within #TB_FIRST_PERSON_MOST_PITCH of level.
+ * @param pitch Radians; any value.
+ * @return The pitch, in radians, no less than -#TB_FIRST_PERSON_MOST_PITCH and no more than
+ * #TB_FIRST_PERSON_MOST_PITCH. */
 TB_API float tb_first_person_clamp_pitch(float pitch);
 
 /** @brief The view's rotation from looking down -Z: the yaw about +Y, then
- * the pitch about the turned +X; a camera's orientation (badger/renderer.h). */
+ * the pitch about the turned +X; a camera's orientation (badger/renderer.h).
+ * @param yaw Radians about +Y; positive turns left. Any value.
+ * @param pitch Radians; positive looks up. Any value: it is not held within
+ * #TB_FIRST_PERSON_MOST_PITCH here.
+ * @return The rotation, a unit quaternion, by value. */
 TB_API tb_quat tb_first_person_orientation(float yaw, float pitch);
 
 /**
  * @brief The view's axes for a yaw and a pitch, each of unit length: where
  * it looks, its right, and its up. Right stays level whatever the pitch.
+ * @param yaw Radians about +Y; positive turns left. Any value.
+ * @param pitch Radians; positive looks up. Any value: it is not held within
+ * #TB_FIRST_PERSON_MOST_PITCH here.
  * @param forward Required; receives where it looks.
  * @param right Required; receives its right.
  * @param up Required; receives its up.
@@ -141,6 +155,8 @@ TB_API void tb_first_person_basis(float yaw, float pitch, tb_vec3 *forward, tb_v
  * camera's axis constraint holds at least that view: a wider display sees
  * more at the sides, and a narrower one more above and below.
  * @param horizontal_degrees More than 0 and less than 180.
+ * @return The vertical field of view, in radians: more than 0 and less than pi for degrees in
+ * range.
  */
 TB_API float tb_first_person_vertical_fov(float horizontal_degrees);
 
@@ -150,7 +166,9 @@ TB_API float tb_first_person_vertical_fov(float horizontal_degrees);
  * when nothing is asked. Forward, back, left and right are level, relative
  * to the yaw alone, so that looking down does not fly into the floor; up
  * and down are along +Y.
+ * @param yaw Radians about +Y; positive turns left. Any value.
  * @param intent Required.
+ * @return The direction, by value: of length 1 at most, and zero when the intent asks nothing.
  */
 TB_API tb_vec3 tb_first_person_move_direction(float yaw, const tb_first_person_intent *intent);
 
@@ -159,6 +177,10 @@ TB_API tb_vec3 tb_first_person_move_direction(float yaw, const tb_first_person_i
  * units: a positive `delta_x` is to the right, a positive `delta_y` toward
  * the player.
  * @param player Required.
+ * @param delta_x The mouse's motion to the right, in the window's relative units; any value.
+ * Negative is to the left.
+ * @param delta_y The mouse's motion toward the player, in the same units; any value. It looks
+ * down, or up where the options invert it.
  * @param options Required.
  */
 TB_API void tb_first_person_look(tb_first_person *player, double delta_x, double delta_y,
@@ -188,6 +210,8 @@ TB_API bool tb_first_person_event(tb_first_person *player, const tb_window_event
  * intent asks, at #TB_FIRST_PERSON_FLY_SPEED, times
  * #TB_FIRST_PERSON_SPRINT_FACTOR with sprint held.
  * @param player Required.
+ * @param seconds The tick's length, in seconds, as the game loop's `tick_seconds` gives it. It is
+ * not checked.
  */
 TB_API void tb_first_person_tick(tb_first_person *player, double seconds);
 
@@ -196,6 +220,7 @@ TB_API void tb_first_person_tick(tb_first_person *player, double seconds);
  * last to the last, as the game loop gives it.
  * @param player Required.
  * @param alpha From 0 to 1; held within them.
+ * @return The eye's position, by value.
  */
 TB_API tb_vec3 tb_first_person_eye(const tb_first_person *player, double alpha);
 

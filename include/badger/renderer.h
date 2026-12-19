@@ -254,6 +254,7 @@ typedef struct tb_camera
  * 0.1, with no far plane.
  * @param vertical_fov Radians, more than 0 and less than π; from
  * `graphics.field_of_view`, which settings give in degrees.
+ * @return The camera, by value.
  * @par Threading Thread-safe.
  */
 TB_API tb_camera tb_camera_perspective(float vertical_fov);
@@ -261,6 +262,8 @@ TB_API tb_camera tb_camera_perspective(float vertical_fov);
 /**
  * @brief An orthographic camera at the origin looking down −Z, showing
  * `height` of the world from top to bottom, from −1000 to 1000 deep.
+ * @param height World units shown from top to bottom; more than 0.
+ * @return The camera, by value.
  * @par Threading Thread-safe.
  */
 TB_API tb_camera tb_camera_orthographic(float height);
@@ -268,6 +271,8 @@ TB_API tb_camera tb_camera_orthographic(float height);
 /**
  * @brief Place a camera at `eye`, looking at `target` with +Y up.
  * @param camera Required.
+ * @param eye Where the camera is, in the world.
+ * @param target The point it looks at.
  * @return false, with the camera unchanged, when the two are the same point
  * or the view is straight up or down.
  * @par Threading Thread-safe.
@@ -275,12 +280,17 @@ TB_API tb_camera tb_camera_orthographic(float height);
 TB_API bool tb_camera_look_at(tb_camera *camera, tb_vec3 eye, tb_vec3 target);
 
 /** @brief The camera's view matrix: the world as the camera sees it.
+ * @param camera Required.
+ * @return The matrix from the world's space to the camera's.
  * @par Threading Thread-safe. */
 TB_API tb_mat4 tb_camera_view(const tb_camera *camera);
 
 /** @brief The camera's projection for a view of an aspect (width over height),
  * without a reference aspect: the vertical extent holds, whatever the
  * camera's axis constraint. tb_camera_projection_fit() with a reference.
+ * @param camera Required.
+ * @param aspect The view's, width over height; more than 0.
+ * @return The matrix from the camera's space to clip space.
  * @par Threading Thread-safe. */
 TB_API tb_mat4 tb_camera_projection_of(const tb_camera *camera, float aspect);
 
@@ -294,6 +304,7 @@ TB_API tb_mat4 tb_camera_projection_of(const tb_camera *camera, float aspect);
  * @param aspect The view's, width over height; more than 0.
  * @param reference_aspect The aspect the field of view is given at; 0 for
  * none, which keeps the vertical extent.
+ * @return The matrix from the camera's space to clip space.
  * @par Threading Thread-safe.
  */
 TB_API tb_mat4 tb_camera_projection_fit(const tb_camera *camera, float aspect,
@@ -307,6 +318,7 @@ TB_API tb_mat4 tb_camera_projection_fit(const tb_camera *camera, float aspect,
  * @param camera Required.
  * @param aspect As tb_camera_projection_fit().
  * @param reference_aspect As tb_camera_projection_fit().
+ * @return Half the width in `x` and half the height in `y`.
  * @par Threading Thread-safe.
  */
 TB_API tb_vec2 tb_camera_half_extent(const tb_camera *camera, float aspect, float reference_aspect);
@@ -336,6 +348,7 @@ typedef struct tb_camera_rect
  * @param reference_aspect As tb_camera_projection_fit().
  * @param rect Where in the view the picture lies; its width and height more
  * than 0.
+ * @return The matrix from the camera's space to clip space.
  * @par Threading Thread-safe.
  */
 TB_API tb_mat4 tb_camera_projection_in(const tb_camera *camera, float aspect,
@@ -357,22 +370,27 @@ TB_API tb_ray tb_camera_ray(const tb_camera *camera, float aspect, float referen
                             tb_vec2 point);
 
 /** @brief A constraint's name: "design", "vertical" or "horizontal";
- * "unknown" for another value. @par Threading Thread-safe. */
+ * "unknown" for another value.
+ * @param constraint Any value.
+ * @return A string with static storage duration; never NULL.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_camera_axis_constraint_name(tb_camera_axis_constraint constraint);
 
 /**
  * @brief Make a renderer: a device, a swap chain on the window, and the
  * shaders it draws with.
  * @param options Required.
- * @param renderer Required; set to the renderer, or to NULL on failure.
+ * @param[out] renderer Required; set to the renderer, the caller's to destroy with
+ * tb_renderer_destroy(), or to NULL on failure.
  * @param error May be NULL; on failure, says why.
- * @return #TB_RHI_OK, or why there is no renderer: no backend, no shader
- * compiler for it, or no swap chain.
+ * @return #TB_RHI_OK; otherwise why there is no renderer: no backend, no shader compiler for it,
+ * or no swap chain.
  */
 TB_API tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer **renderer,
                                         tb_rhi_error *error);
 
-/** @brief Destroy a renderer, waiting for the GPU. NULL is ignored. */
+/** @brief Destroy a renderer, waiting for the GPU. NULL is ignored.
+ * @param renderer The renderer, or NULL to do nothing. */
 TB_API void tb_renderer_destroy(tb_renderer *renderer);
 
 /**
@@ -508,12 +526,16 @@ TB_API tb_rhi_result tb_renderer_check_device(tb_renderer *renderer,
                                               tb_renderer_device_report *report,
                                               tb_rhi_error *error);
 
-/** @brief The renderer's device, for what draws through the RHI itself. */
+/** @brief The renderer's device, for what draws through the RHI itself.
+ * @param renderer Required.
+ * @return The device, the renderer's; never NULL. Valid until the renderer is destroyed or moves
+ * to another device (tb_renderer_switch_device()). */
 TB_API tb_rhi_device *tb_renderer_device(tb_renderer *renderer);
 
 /**
  * @brief The size of the frames in pixels: the window's, as of the last
  * tb_renderer_begin_frame() that drew, or the renderer's creation.
+ * @param renderer Required.
  * @param width Required; receives the pixels across.
  * @param height Required; receives the pixels down.
  */
@@ -522,12 +544,15 @@ TB_API void tb_renderer_size(const tb_renderer *renderer, uint32_t *width, uint3
 /**
  * @brief The render graph the renderer records its frames through: for
  * tb_render_graph_dump(), to see the last frame's passes and barriers.
- * @return The renderer's; valid until it is destroyed. Read it outside a
- * frame, on the thread that renders.
+ * @param renderer Required.
+ * @return The renderer's; never NULL. Valid until the renderer is destroyed or moves to another
+ * device (tb_renderer_switch_device()). Read it outside a frame, on the thread that renders.
  */
 TB_API const struct tb_render_graph *tb_renderer_graph(const tb_renderer *renderer);
 
-/** @brief Wait for the display's refresh from the next frame on, or not. */
+/** @brief Wait for the display's refresh from the next frame on, or not.
+ * @param renderer Required.
+ * @param vsync true to wait. */
 TB_API void tb_renderer_set_vsync(tb_renderer *renderer, bool vsync);
 
 /**
@@ -544,6 +569,7 @@ TB_API void tb_renderer_set_vsync(tb_renderer *renderer, bool vsync);
  * pixels. A device without bindless resources draws the canvas mode
  * instead, which the renderer logs once.
  *
+ * @param renderer Required.
  * @param policy Required; copied.
  * @param aspect_ratio The player's, width over height, from
  * tb_viewport_aspect_ratio_from_settings(); 0 for none.
@@ -552,6 +578,7 @@ TB_API void tb_renderer_set_viewport_policy(tb_renderer *renderer, const tb_view
                                             float aspect_ratio);
 
 /** @brief The display policy in use (tb_renderer_set_viewport_policy()).
+ * @param renderer Required.
  * @param policy Required; receives it. */
 TB_API void tb_renderer_viewport_policy(const tb_renderer *renderer, tb_viewport_policy *policy);
 
@@ -562,6 +589,8 @@ TB_API void tb_renderer_viewport_policy(const tb_renderer *renderer, tb_viewport
  * tb_renderer_begin_frame() that drew, or the renderer's creation, and the
  * policy set since. Its target is of the size the device makes, and none
  * where the device draws the viewport render mode as the canvas mode.
+ * @param renderer Required.
+ * @return The viewport, by value.
  */
 TB_API tb_viewport tb_renderer_viewport(const tb_renderer *renderer);
 
@@ -573,8 +602,12 @@ TB_API tb_viewport tb_renderer_viewport(const tb_renderer *renderer);
  * is still drawn over the whole viewport: what is outside the rectangle is
  * for the caller to cover, as an interface's panels cover it around a
  * surface widget (badger/gui.h). A renderer begins without one.
+ * @param renderer Required.
+ * @param x The rectangle's left edge, in the viewport's units.
+ * @param y Its top edge.
  * @param width Units across; 0 or less, as `height`, for the whole
  * viewport again.
+ * @param height Units down; 0 or less, as `width`, for the whole viewport again.
  */
 TB_API void tb_renderer_set_camera_rect(tb_renderer *renderer, float x, float y, float width,
                                         float height);
@@ -582,6 +615,8 @@ TB_API void tb_renderer_set_camera_rect(tb_renderer *renderer, float x, float y,
 /**
  * @brief The rectangle tb_renderer_set_camera_rect() set, as fractions of
  * the viewport; `{0, 0, 1, 1}` when there is none.
+ * @param renderer Required.
+ * @return The rectangle, by value.
  */
 TB_API tb_camera_rect tb_renderer_camera_rect(const tb_renderer *renderer);
 
@@ -589,6 +624,7 @@ TB_API tb_camera_rect tb_renderer_camera_rect(const tb_renderer *renderer);
  * @brief Ask for a quality from the next frame on. The renderer takes what
  * its profile allows of it (tb_renderer_quality_of()); a change of the
  * render scale or of temporal anti-aliasing starts its history again.
+ * @param renderer Required.
  * @param quality Required; copied. A render scale from 0.25 to 2, and at
  * least one light.
  */
@@ -597,6 +633,7 @@ TB_API void tb_renderer_set_quality(tb_renderer *renderer, const tb_renderer_qua
 /**
  * @brief The quality the renderer draws with: what was asked, within what
  * its profile allows.
+ * @param renderer Required.
  * @param quality Required; receives it.
  */
 TB_API void tb_renderer_quality_of(const tb_renderer *renderer, tb_renderer_quality *quality);
@@ -604,6 +641,7 @@ TB_API void tb_renderer_quality_of(const tb_renderer *renderer, tb_renderer_qual
 /**
  * @brief What the renderer can draw: its profile, what the profile allows,
  * and why it is low, which the renderer also logs when it is made.
+ * @param renderer Required.
  * @param capabilities Required; receives them.
  */
 TB_API void tb_renderer_capabilities_of(const tb_renderer *renderer,
@@ -613,6 +651,7 @@ TB_API void tb_renderer_capabilities_of(const tb_renderer *renderer,
  * @brief The size the scene renders at, in pixels: the viewport's times the
  * render scale in effect, at least 1. As of the last tb_renderer_begin_frame()
  * that drew, or the renderer's creation.
+ * @param renderer Required.
  * @param width Required; receives the pixels across.
  * @param height Required; receives the pixels down.
  */
@@ -623,6 +662,7 @@ TB_API void tb_renderer_render_size(const tb_renderer *renderer, uint32_t *width
  * another camera, or a teleport. Temporal anti-aliasing then forgets its
  * history, which would otherwise ghost. A change of the viewport's size, of
  * the render scale or of the camera's projection forgets it by itself.
+ * @param renderer Required.
  */
 TB_API void tb_renderer_camera_cut(tb_renderer *renderer);
 
@@ -643,6 +683,7 @@ TB_API void tb_renderer_quality_from_settings(const struct tb_engine_settings *e
 
 /**
  * @brief Begin a frame seen through a camera.
+ * @param renderer Required.
  * @param camera Required; copied.
  * @param clear The color behind everything in the viewport; the bars beside
  * it are the policy's color.
@@ -654,6 +695,7 @@ TB_API bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *came
 
 /**
  * @brief End the frame: record what was drawn, and show it.
+ * @param renderer Required.
  * @return #TB_RHI_OK, or #TB_RHI_DEVICE_LOST.
  */
 TB_API tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer);
@@ -661,12 +703,14 @@ TB_API tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer);
 /**
  * @brief Save the next frame's pixels when it ends, for tests and
  * screenshots: tb_renderer_captured() gives them after.
+ * @param renderer Required.
  */
 TB_API void tb_renderer_capture_next_frame(tb_renderer *renderer);
 
 /**
  * @brief The pixels the last captured frame ended with: BGRA, 8 bits each,
  * rows from the top, `width * 4` bytes apart.
+ * @param renderer Required.
  * @param width Required; receives the width in pixels, 0 if none was captured.
  * @param height Required; receives the height in pixels.
  * @return The pixels, owned by the renderer, good until the next capture or
@@ -699,34 +743,48 @@ typedef enum tb_mesh_shape
 
 /**
  * @brief Make a mesh from triangles.
+ * @param renderer Required.
  * @param vertices Required; `vertex_count` of them; copied.
+ * @param vertex_count How many vertices; more than 0.
  * @param indices Required; `index_count` of them, three to a triangle,
  * counter-clockwise seen from its front; copied.
- * @return The mesh; never NULL.
+ * @param index_count How many indices; a multiple of 3, more than 0.
+ * @return The mesh, the caller's to destroy with tb_mesh_destroy(); never NULL.
+ * @par Errors Running out of memory ends the process.
  */
 TB_API tb_mesh *tb_mesh_create(tb_renderer *renderer, const tb_mesh_vertex *vertices,
                                size_t vertex_count, const uint32_t *indices, size_t index_count);
 
 /**
  * @brief Make a mesh of a shape.
+ * @param renderer Required.
+ * @param shape Which shape.
  * @param detail Segments around a round shape; 0 is 32. A cube and a plane
  * ignore it.
- * @return The mesh; never NULL.
+ * @return The mesh, the caller's to destroy with tb_mesh_destroy(); never NULL.
+ * @par Errors Running out of memory ends the process.
  */
 TB_API tb_mesh *tb_mesh_create_shape(tb_renderer *renderer, tb_mesh_shape shape, uint32_t detail);
 
 /**
  * @brief Generate a shape's triangles without making a mesh, for a caller
  * that keeps its own.
- * @param vertices Receives `*vertex_count` vertices from tb_malloc(); the
- * caller frees them with tb_free().
- * @param indices Receives `*index_count` indices from tb_malloc(); likewise.
+ * @param shape Which shape.
+ * @param detail As tb_mesh_create_shape().
+ * @param[out] vertices Required; receives `*vertex_count` vertices from tb_malloc(), which the
+ * caller frees with tb_free().
+ * @param[out] vertex_count Required; receives how many vertices.
+ * @param[out] indices Required; receives `*index_count` indices from tb_malloc(), which the caller
+ * frees with tb_free().
+ * @param[out] index_count Required; receives how many indices, three to a triangle.
  * @par Threading Thread-safe.
  */
 TB_API void tb_mesh_generate(tb_mesh_shape shape, uint32_t detail, tb_mesh_vertex **vertices,
                              size_t *vertex_count, uint32_t **indices, size_t *index_count);
 
-/** @brief Destroy a mesh. NULL is ignored. */
+/** @brief Destroy a mesh. NULL is ignored.
+ * @param renderer Required.
+ * @param mesh The mesh, or NULL to do nothing. */
 TB_API void tb_mesh_destroy(tb_renderer *renderer, tb_mesh *mesh);
 
 /** @brief How a mesh is shaded. */
@@ -738,6 +796,7 @@ typedef enum tb_mesh_shading
 
 /**
  * @brief Draw a mesh this frame.
+ * @param renderer Required.
  * @param mesh Required.
  * @param transform From the mesh's space to the world's.
  * @param color Linear RGB and alpha; alpha below 1 is not blended yet.
@@ -745,7 +804,12 @@ typedef enum tb_mesh_shading
 TB_API void tb_renderer_draw_mesh(tb_renderer *renderer, const tb_mesh *mesh, tb_mat4 transform,
                                   tb_vec4 color);
 
-/** @brief Draw a mesh this frame, shaded as asked. As tb_renderer_draw_mesh(). */
+/** @brief Draw a mesh this frame, shaded as asked. As tb_renderer_draw_mesh().
+ * @param renderer Required.
+ * @param mesh Required.
+ * @param transform From the mesh's space to the world's.
+ * @param color Linear RGB and alpha.
+ * @param shading Lit by the scene, or its color alone. */
 TB_API void tb_renderer_draw_mesh_shaded(tb_renderer *renderer, const tb_mesh *mesh,
                                          tb_mat4 transform, tb_vec4 color, tb_mesh_shading shading);
 
@@ -773,6 +837,7 @@ typedef void tb_renderer_draw_function(const tb_renderer_draw_context *draw);
  * RHI itself with pipelines of tb_renderer_target_formats(). Its colors
  * are light, in linear HDR, which the output transform maps as the
  * scene's; it tests and writes the scene's depth.
+ * @param renderer Required.
  * @param draw Required; called once, while the frame ends.
  * @param context Given to `draw`.
  */
@@ -784,6 +849,7 @@ TB_API void tb_renderer_draw_custom(tb_renderer *renderer, tb_renderer_draw_func
  * pipelines use: the scene's light (#TB_RHI_FORMAT_R16G16B16A16_FLOAT) in
  * the raster lighting mode, else the swap chain's; and depth, which is
  * reversed: clear to 0, keep what is greater.
+ * @param renderer Required.
  * @param color Required; receives the color target's format.
  * @param depth Required; receives the depth target's format.
  */
@@ -794,6 +860,10 @@ TB_API void tb_renderer_target_formats(const tb_renderer *renderer, tb_rhi_forma
 #define TB_DEBUG_ON_TOP 1u
 
 /** @brief A line from `a` to `b` this frame.
+ * @param renderer Required.
+ * @param a Where it starts, in the world.
+ * @param b Where it ends.
+ * @param color Linear RGB and alpha.
  * @param flags 0, or #TB_DEBUG_ON_TOP.
  * @par Threading Thread-safe. */
 TB_API void tb_debug_line(tb_renderer *renderer, tb_vec3 a, tb_vec3 b, tb_vec4 color,
@@ -801,26 +871,51 @@ TB_API void tb_debug_line(tb_renderer *renderer, tb_vec3 a, tb_vec3 b, tb_vec4 c
 
 /** @brief The edges of a box, `half_extents` from its center along each
  * axis, turned by `transform` (the identity for one aligned to the world).
+ * @param renderer Required.
+ * @param transform From the box's space to the world's.
+ * @param half_extents Half its size along each of its axes.
+ * @param color Linear RGB and alpha.
+ * @param flags 0, or #TB_DEBUG_ON_TOP.
  * @par Threading Thread-safe. */
 TB_API void tb_debug_box(tb_renderer *renderer, tb_mat4 transform, tb_vec3 half_extents,
                          tb_vec4 color, unsigned flags);
 
 /** @brief A sphere, as three circles around its axes.
+ * @param renderer Required.
+ * @param center Its center, in the world.
+ * @param radius World units.
+ * @param color Linear RGB and alpha.
+ * @param flags 0, or #TB_DEBUG_ON_TOP.
  * @par Threading Thread-safe. */
 TB_API void tb_debug_sphere(tb_renderer *renderer, tb_vec3 center, float radius, tb_vec4 color,
                             unsigned flags);
 
 /** @brief A square grid in XZ around `center`, `size` across, of
  * `divisions` cells a side.
+ * @param renderer Required.
+ * @param center Its middle, in the world.
+ * @param size World units across.
+ * @param divisions Cells a side; more than 0.
+ * @param color Linear RGB and alpha.
+ * @param flags 0, or #TB_DEBUG_ON_TOP.
  * @par Threading Thread-safe. */
 TB_API void tb_debug_grid(tb_renderer *renderer, tb_vec3 center, float size, uint32_t divisions,
                           tb_vec4 color, unsigned flags);
 
 /** @brief The axes of a transform, `size` long: X red, Y green, Z blue.
+ * @param renderer Required.
+ * @param transform Whose axes; its origin is where they meet.
+ * @param size How long each axis is drawn, in the transform's units.
+ * @param flags 0, or #TB_DEBUG_ON_TOP.
  * @par Threading Thread-safe. */
 TB_API void tb_debug_axes(tb_renderer *renderer, tb_mat4 transform, float size, unsigned flags);
 
 /** @brief An arrow from `from` to `to`, its head a fifth of its length.
+ * @param renderer Required.
+ * @param from Where it starts, in the world.
+ * @param to Where its head points.
+ * @param color Linear RGB and alpha.
+ * @param flags 0, or #TB_DEBUG_ON_TOP.
  * @par Threading Thread-safe. */
 TB_API void tb_debug_arrow(tb_renderer *renderer, tb_vec3 from, tb_vec3 to, tb_vec4 color,
                            unsigned flags);
@@ -830,6 +925,7 @@ TB_API void tb_debug_arrow(tb_renderer *renderer, tb_vec3 from, tb_vec3 to, tb_v
  * is chosen, labels are drawn at 14 units in the font of the UI role of the
  * engine's font catalog, opened the first time a label is drawn; in a
  * build that carries no fonts, they are not drawn.
+ * @param renderer Required.
  * @param font Open while the renderer draws with it; NULL for the default.
  * Call tb_canvas_forget_font() before closing it.
  * @param size Its size in the window's logical units to the em; more than 0.
@@ -840,7 +936,10 @@ TB_API void tb_renderer_set_debug_font(tb_renderer *renderer, const struct tb_fo
 /** @brief A label at a point in the world this frame: text centered on
  * where the point is drawn, over everything, in the debug font. A point
  * behind the camera is not drawn.
+ * @param renderer Required.
+ * @param position Where in the world the label is centered.
  * @param text UTF-8; copied.
+ * @param color Linear RGB and alpha.
  * @par Threading Thread-safe. */
 TB_API void tb_debug_text(tb_renderer *renderer, tb_vec3 position, tb_text text, tb_vec4 color);
 

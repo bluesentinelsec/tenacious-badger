@@ -539,6 +539,10 @@ static inline bool tb_quat_nearly_equal(tb_quat a, tb_quat b, float tolerance)
 /**
  * @brief The rotation by `angle` radians about `axis`, counterclockwise when
  * seen from the axis's end. `axis` need not have length 1, but must not be 0.
+ * @param axis The line to turn about, through the origin; of any length but 0.
+ * @param angle Radians; positive turns counterclockwise as seen from the axis's end. Not wrapped:
+ * any angle is taken.
+ * @return A unit quaternion.
  */
 TB_API tb_quat tb_quat_from_axis_angle(tb_vec3 axis, float angle);
 
@@ -546,6 +550,11 @@ TB_API tb_quat tb_quat_from_axis_angle(tb_vec3 axis, float angle);
  * @brief The rotation a fraction `t` of the way from `from` to `to`, at a
  * steady angular speed and along the shorter way round. Both are unit
  * quaternions; the result is one.
+ * @param from The rotation at `t` = 0; a unit quaternion.
+ * @param to The rotation at `t` = 1; a unit quaternion. `to` and `-to` are the same rotation, and
+ * the one nearer `from` is used.
+ * @param t The fraction of the way. Not clamped: one below 0 or above 1 goes on past that end.
+ * @return A unit quaternion; at `t` = 1 it is `to` or `-to`, whichever is nearer `from`.
  */
 TB_API tb_quat tb_quat_slerp(tb_quat from, tb_quat to, float t);
 
@@ -553,48 +562,75 @@ TB_API tb_quat tb_quat_slerp(tb_quat from, tb_quat to, float t);
  * @brief A cheaper blend than tb_quat_slerp(), the normalized linear blend
  * along the shorter way round: the same path at an uneven speed, which is
  * as good for small steps such as blending animation.
+ * @param from The rotation at `t` = 0; a unit quaternion.
+ * @param to The rotation at `t` = 1; a unit quaternion. `to` and `-to` are the same rotation, and
+ * the one nearer `from` is used.
+ * @param t The fraction of the way. Not clamped.
+ * @return A unit quaternion: the blend, normalized.
  */
 TB_API tb_quat tb_quat_nlerp(tb_quat from, tb_quat to, float t);
 
-/** @brief The rotation of a rotation matrix: one with orthonormal columns and determinant 1. */
+/** @brief The rotation of a rotation matrix: one with orthonormal columns and determinant 1.
+ * @param rotation A rotation matrix. Not checked.
+ * @return A unit quaternion. Its sign is not fixed: `q` and `-q` are the same rotation. */
 TB_API tb_quat tb_quat_from_mat3(tb_mat3 rotation);
 
 /* ---------------------------------------------------------------------------
  * 3×3 matrices.
  * ------------------------------------------------------------------------- */
 
-/** @brief The matrix that changes nothing. */
+/** @brief The matrix that changes nothing.
+ * @return The identity, by value. */
 TB_API tb_mat3 tb_mat3_identity(void);
 
-/** @brief `a * b`: the transform by `b`, then by `a`. */
+/** @brief `a * b`: the transform by `b`, then by `a`.
+ * @param a The transform applied second.
+ * @param b The transform applied first.
+ * @return The product, by value. */
 TB_API tb_mat3 tb_mat3_mul(tb_mat3 a, tb_mat3 b);
 
-/** @brief `m * v`. */
+/** @brief `m * v`.
+ * @param m The matrix, on the left.
+ * @param v A column vector.
+ * @return The product, by value. */
 TB_API tb_vec3 tb_mat3_transform(tb_mat3 m, tb_vec3 v);
 
-/** @brief The transpose, which is the inverse of a rotation. */
+/** @brief The transpose, which is the inverse of a rotation.
+ * @param m Any matrix.
+ * @return `m` with its rows for columns, by value. */
 TB_API tb_mat3 tb_mat3_transpose(tb_mat3 m);
 
-/** @brief The determinant. */
+/** @brief The determinant.
+ * @param m Any matrix.
+ * @return 0 when `m` is singular, and negative when it mirrors; 1 for a rotation. */
 TB_API float tb_mat3_determinant(tb_mat3 m);
 
 /**
  * @brief The inverse of `m`, in `*inverse`.
+ * @param m The matrix to invert.
+ * @param[out] inverse Required; receives the inverse when the result is true.
  * @return false, leaving `*inverse` alone, when `m` is singular: its
  *         determinant is 0 or not finite.
  */
 TB_API bool tb_mat3_inverse(tb_mat3 m, tb_mat3 *inverse);
 
-/** @brief The rotation matrix of a unit quaternion. */
+/** @brief The rotation matrix of a unit quaternion.
+ * @param rotation A unit quaternion. Not checked.
+ * @return The matrix, by value; it turns a vector as tb_quat_rotate() does. */
 TB_API tb_mat3 tb_mat3_from_quat(tb_quat rotation);
 
-/** @brief The upper-left 3×3 part of `m`: its rotation and scale, without translation. */
+/** @brief The upper-left 3×3 part of `m`: its rotation and scale, without translation.
+ * @param m Any matrix; its last column and its last row are dropped.
+ * @return The matrix, by value. */
 TB_API tb_mat3 tb_mat3_from_mat4(tb_mat4 m);
 
 /**
  * @brief The matrix that transforms normals for the transform `model`: the
  * inverse transpose of its upper-left 3×3 part, which keeps normals
  * perpendicular to surfaces under scales that differ by axis.
+ * @param model From the model's space to the world's; only its upper-left 3x3 part is read.
+ * @param[out] normal Required; receives the matrix when the result is true. Where `model` scales,
+ * the normals it gives are not of length 1.
  * @return false, leaving `*normal` alone, when that part is singular.
  */
 TB_API bool tb_mat3_normal(tb_mat4 model, tb_mat3 *normal);
@@ -603,24 +639,42 @@ TB_API bool tb_mat3_normal(tb_mat4 model, tb_mat3 *normal);
  * 4×4 matrices.
  * ------------------------------------------------------------------------- */
 
-/** @brief The matrix that changes nothing. */
+/** @brief The matrix that changes nothing.
+ * @return The identity, by value. */
 TB_API tb_mat4 tb_mat4_identity(void);
 
-/** @brief `a * b`: the transform by `b`, then by `a`. */
+/** @brief `a * b`: the transform by `b`, then by `a`.
+ * @param a The transform applied second.
+ * @param b The transform applied first.
+ * @return The product, by value. */
 TB_API tb_mat4 tb_mat4_mul(tb_mat4 a, tb_mat4 b);
 
-/** @brief `m * v`. */
+/** @brief `m * v`.
+ * @param m The matrix, on the left.
+ * @param v A column vector: a point with w = 1, a direction with w = 0.
+ * @return The product, by value; its w is kept, and nothing is divided by it. */
 TB_API tb_vec4 tb_mat4_transform(tb_mat4 m, tb_vec4 v);
 
-/** @brief The point `p` moved by `m`: `m * (p, 1)` without dividing by w. */
+/** @brief The point `p` moved by `m`: `m * (p, 1)` without dividing by w.
+ * @param m The transform; an affine one, since nothing is divided by w.
+ * @param p The point, taken with w = 1.
+ * @return The moved point: the product's x, y and z. */
 TB_API tb_vec3 tb_mat4_transform_point(tb_mat4 m, tb_vec3 p);
 
-/** @brief The direction `d` turned and scaled by `m`, without its translation: `m * (d, 0)`. */
+/** @brief The direction `d` turned and scaled by `m`, without its translation: `m * (d, 0)`.
+ * @param m The transform; only its upper-left 3x3 part is read.
+ * @param d The direction, of any length.
+ * @return The direction, not normalized. */
 TB_API tb_vec3 tb_mat4_transform_direction(tb_mat4 m, tb_vec3 d);
 
 /**
  * @brief `m * vectors[i]` for each of `count` vectors, into `results`, with
  * SIMD. `results` may be `vectors`, and both may be NULL when `count` is 0.
+ * @param m The matrix, on the left of each vector.
+ * @param vectors `count` vectors; NULL only when `count` is 0.
+ * @param[out] results Room for `count` vectors, the caller's; may be `vectors` itself. NULL only
+ * when `count` is 0.
+ * @param count How many vectors; 0 does nothing.
  */
 TB_API void tb_mat4_transform_many(tb_mat4 m, const tb_vec4 *vectors, tb_vec4 *results,
                                    size_t count);
@@ -629,36 +683,58 @@ TB_API void tb_mat4_transform_many(tb_mat4 m, const tb_vec4 *vectors, tb_vec4 *r
  * @brief tb_mat4_transform_point() for each of `count` points, into
  * `results`, with SIMD. `results` may be `points`, and both may be NULL when
  * `count` is 0.
+ * @param m The transform; an affine one, since nothing is divided by w.
+ * @param points `count` points; NULL only when `count` is 0.
+ * @param[out] results Room for `count` points, the caller's; may be `points` itself. NULL only
+ * when `count` is 0.
+ * @param count How many points; 0 does nothing.
  */
 TB_API void tb_mat4_transform_points(tb_mat4 m, const tb_vec3 *points, tb_vec3 *results,
                                      size_t count);
 
-/** @brief The transpose. */
+/** @brief The transpose.
+ * @param m Any matrix.
+ * @return `m` with its rows for columns, by value. */
 TB_API tb_mat4 tb_mat4_transpose(tb_mat4 m);
 
-/** @brief The determinant. */
+/** @brief The determinant.
+ * @param m Any matrix.
+ * @return 0 when `m` is singular. */
 TB_API float tb_mat4_determinant(tb_mat4 m);
 
 /**
  * @brief The inverse of `m`, in `*inverse`.
+ * @param m The matrix to invert.
+ * @param[out] inverse Required; receives the inverse when the result is true.
  * @return false, leaving `*inverse` alone, when `m` is singular: its
  *         determinant is 0 or not finite.
  */
 TB_API bool tb_mat4_inverse(tb_mat4 m, tb_mat4 *inverse);
 
-/** @brief The transform that moves points by `offset`. */
+/** @brief The transform that moves points by `offset`.
+ * @param offset How far to move along each axis.
+ * @return The matrix, by value: the identity with `offset` in its last column. */
 TB_API tb_mat4 tb_mat4_translation(tb_vec3 offset);
 
-/** @brief The transform that scales each axis by the same of `scale`. */
+/** @brief The transform that scales each axis by the same of `scale`.
+ * @param scale The factor for x, y and z; 1 leaves an axis as it is. Not checked: a factor of 0
+ * gives a singular matrix.
+ * @return The matrix, by value. */
 TB_API tb_mat4 tb_mat4_scaling(tb_vec3 scale);
 
-/** @brief The transform that turns by the unit quaternion `rotation`. */
+/** @brief The transform that turns by the unit quaternion `rotation`.
+ * @param rotation A unit quaternion. Not checked.
+ * @return The matrix, by value. */
 TB_API tb_mat4 tb_mat4_rotation(tb_quat rotation);
 
 /**
  * @brief The transform of an object: scaled by `scale`, turned by `rotation`,
  * then moved to `translation`. The same as translation * rotation * scaling,
  * built directly.
+ * @param translation Where the object's origin goes.
+ * @param rotation A unit quaternion. Not checked.
+ * @param scale The factor along each of the object's own axes, before it is turned.
+ * @return The matrix, by value.
  */
 TB_API tb_mat4 tb_mat4_from_trs(tb_vec3 translation, tb_quat rotation, tb_vec3 scale);
 
@@ -666,6 +742,13 @@ TB_API tb_mat4 tb_mat4_from_trs(tb_vec3 translation, tb_quat rotation, tb_vec3 s
  * @brief A camera's view matrix: the camera at `eye` looking at `target`,
  * with `up` above it. The view puts the camera at the origin looking down −z,
  * with +y up.
+ * @param eye Where the camera is, in the world.
+ * @param target The point it looks at; farther than 1e-6 from `eye`.
+ * @param up Which way is up for the camera; it need not have length 1, nor be perpendicular to the
+ * line of sight. Its cross product with the line of sight, `target - eye`, must be longer than
+ * 1e-6.
+ * @param[out] view Required; receives the matrix from the world's space to the camera's when the
+ * result is true.
  * @return false, leaving `*view` alone, when `eye` and `target` are the same
  *         point or `up` points along the line of sight.
  */
@@ -681,6 +764,7 @@ TB_API bool tb_mat4_look_at(tb_vec3 eye, tb_vec3 target, tb_vec3 up, tb_mat4 *vi
  * @param far_plane The distance to the far plane, more than `near_plane`, or
  *        `INFINITY` for no far plane: nothing is too far to draw, and
  *        reversed depth keeps precision anyway.
+ * @return The matrix from the camera's space to clip space, by value.
  */
 TB_API tb_mat4 tb_mat4_perspective(float vertical_fov, float aspect, float near_plane,
                                    float far_plane);
@@ -691,6 +775,14 @@ TB_API tb_mat4 tb_mat4_perspective(float vertical_fov, float aspect, float near_
  * `right`, `bottom` to `top`, and the distances `near_plane` to `far_plane`
  * in front of the view fills clip space, the near plane at depth 1 and the
  * far plane at depth 0. Each pair must differ; `near_plane` may be negative.
+ * @param left The x, in the view's space, that goes to the left edge of clip space, -1.
+ * @param right The x that goes to the right edge, 1; not `left`.
+ * @param bottom The y that goes to the bottom edge, -1.
+ * @param top The y that goes to the top edge, 1; not `bottom`.
+ * @param near_plane The distance in front of the view, along -z, that goes to depth 1; may be
+ * negative, for a plane behind it.
+ * @param far_plane The distance that goes to depth 0; not `near_plane`.
+ * @return The matrix from the view's space to clip space, by value.
  */
 TB_API tb_mat4 tb_mat4_orthographic(float left, float right, float bottom, float top,
                                     float near_plane, float far_plane);

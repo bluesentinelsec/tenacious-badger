@@ -161,6 +161,7 @@ TB_API void tb_pool_reset(tb_pool *pool);
 /**
  * @brief The number of live objects: allocated and not yet freed.
  * @param pool Required non-null.
+ * @return How many objects are live.
  */
 TB_API size_t tb_pool_count(const tb_pool *pool);
 
@@ -168,6 +169,7 @@ TB_API size_t tb_pool_count(const tb_pool *pool);
  * @brief The number of objects the pool's blocks hold, live or not. It rises
  * as blocks are added and never falls until the pool is destroyed.
  * @param pool Required non-null.
+ * @return How many objects the blocks hold.
  */
 TB_API size_t tb_pool_capacity(const tb_pool *pool);
 

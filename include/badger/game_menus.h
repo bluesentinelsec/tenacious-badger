@@ -155,8 +155,8 @@ typedef enum tb_game_menus_result
 } tb_game_menus_result;
 
 /** @brief Name a result: "layout failed". @param result Any value.
- * @return A string with static storage duration; "unknown result" for no
- * result. @par Threading Thread-safe. */
+ * @return A string with static storage duration, never NULL; "unknown
+ * result" for no result. @par Threading Thread-safe. */
 TB_API const char *tb_game_menus_result_name(tb_game_menus_result result);
 
 /** @brief A screen of the menus. */
@@ -173,8 +173,8 @@ typedef enum tb_game_menus_screen
 } tb_game_menus_screen;
 
 /** @brief A screen's name: "none", "main", "pause", "options", "load",
- * "save", "reconnect". @param screen Any value. @return Static; "" for a
- * value that is none. @par Threading Thread-safe. */
+ * "save", "reconnect". @param screen Any value. @return Static, never NULL;
+ * "" for a value that is none. @par Threading Thread-safe. */
 TB_API const char *tb_game_menus_screen_name(tb_game_menus_screen screen);
 
 /**
@@ -184,7 +184,7 @@ TB_API const char *tb_game_menus_screen_name(tb_game_menus_screen screen);
  * @param screen A screen; the options' is tb_options_menu_layout()'s.
  * @param[out] length Optional; receives its bytes, the terminator not
  * counted; 0 for a value that is no screen.
- * @return The text, UTF-8 and terminated, static; "" for
+ * @return The text, UTF-8 and terminated, static, never NULL; "" for
  * #TB_GAME_MENUS_NONE and for a value that is no screen.
  * @par Threading Thread-safe.
  */
@@ -291,8 +291,8 @@ typedef enum tb_game_menus_string
     ((tb_game_menus_string)((int)TB_GAME_MENUS_TEXT_SAVE_RESULT + (int)(result)))
 
 /** @brief The engine's own text of a string, in English.
- * @param string Any value. @return Static; "" for a value that is no
- * string. @par Threading Thread-safe. */
+ * @param string Any value. @return Static, never NULL; "" for a value
+ * that is no string. @par Threading Thread-safe. */
 TB_API const char *tb_game_menus_default_string(tb_game_menus_string string);
 
 /** @brief Bytes of a reason a game gives for a save or a load that failed,
@@ -622,14 +622,16 @@ TB_API bool tb_game_menus_takes_event(const tb_game_menus *menus, const tb_windo
  */
 TB_API tb_game_menus_result tb_game_menus_show(tb_game_menus *menus, tb_game_menus_screen screen);
 
-/** @brief The screen shown; #TB_GAME_MENUS_NONE while the game plays. While
- * a fade is on its way out, still the screen it leaves.
- * @param menus Required. */
+/** @brief The screen shown. While a fade is on its way out, still the
+ * screen it leaves.
+ * @param menus Required.
+ * @return The screen; #TB_GAME_MENUS_NONE while the game plays. */
 TB_API tb_game_menus_screen tb_game_menus_current(const tb_game_menus *menus);
 
 /** @brief Whether a change of screen is under way, fading out: choices are
- * not taken until it is made. Always false without a fade.
- * @param menus Required. */
+ * not taken until it is made.
+ * @param menus Required.
+ * @return true while one is; always false without a fade. */
 TB_API bool tb_game_menus_busy(const tb_game_menus *menus);
 
 /**
@@ -744,8 +746,8 @@ TB_API void tb_game_menus_set_strings(tb_game_menus *menus, const char *const *s
 
 /** @brief The options menu beneath the options screen, for its own
  * functions: tb_options_menu_apply() and its peers.
- * @param menus Required. @return The menu, the menus'; NULL without an
- * options screen. */
+ * @param menus Required. @return The menu, the menus', valid until they
+ * are destroyed; NULL without an options screen. */
 TB_API tb_options_menu *tb_game_menus_options(tb_game_menus *menus);
 
 /** @brief The player the reconnect prompt is shown for.

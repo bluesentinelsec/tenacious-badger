@@ -21,7 +21,6 @@
 #include "badger/font_catalog.h"
 #include "badger/gui.h"
 #include "badger/memory.h"
-#include "badger/sort.h"
 #include "badger/ui.h"
 #include "badger/viewport.h"
 #include "badger/window.h"
@@ -1034,15 +1033,6 @@ static void run_frames(void *context)
     tb_bench_keep(stats.commands);
 }
 
-static int compare_times(const void *left, const void *right, void *context)
-{
-    const uint64_t first = *(const uint64_t *)left;
-    const uint64_t second = *(const uint64_t *)right;
-
-    (void)context;
-    return first < second ? -1 : (first > second ? 1 : 0);
-}
-
 /* A scene's frames one by one: the middle, the slow and the slowest, in
  * microseconds, with what a frame builds and allocates. */
 static void report_scene(gui_bench *bench, const gui_bench_scene *scene)
@@ -1065,12 +1055,18 @@ static void report_scene(gui_bench *bench, const gui_bench_scene *scene)
         times[frame] = stats.update_nanoseconds;
         allocations += stats.allocations;
     }
-    tb_sort(times, samples, sizeof(times[0]), compare_times, NULL);
-    tb_fmt_print("gui\t%s\tframes\tp50 %.1f us\tp99 %.1f us\tmax %.1f us\t%zu widgets\t"
-                 "%zu commands\t%.2f allocations a frame\n",
-                 scene->name, (double)times[samples / 2] / 1000.0,
-                 (double)times[samples * 99 / 100] / 1000.0, (double)times[samples - 1] / 1000.0,
-                 stats.widgets, stats.commands, (double)allocations / (double)samples);
+    /* The frames as a case like any other, which sorts them; and for a
+     * reader, what a frame builds beside them. */
+    tb_bench_report(bench->harness, "gui", scene->name, "frames", times, samples, allocations);
+    if (!tb_bench_prints_json(bench->harness))
+    {
+        tb_fmt_print("gui\t%s\tframes\tp50 %.1f us\tp99 %.1f us\tmax %.1f us\t%zu widgets\t"
+                     "%zu commands\t%.2f allocations a frame\n",
+                     scene->name, (double)times[samples / 2] / 1000.0,
+                     (double)times[samples * 99 / 100] / 1000.0,
+                     (double)times[samples - 1] / 1000.0, stats.widgets, stats.commands,
+                     (double)allocations / (double)samples);
+    }
     scene_close(bench);
 }
 

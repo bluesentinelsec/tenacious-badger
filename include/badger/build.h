@@ -117,7 +117,7 @@ TB_API int tb_build_run(const tb_build_options *options);
 /**
  * @brief The host's target, as `badger build` names it: `<os>-<arch>`, such
  * as `windows-x64`, `macos-arm64` or `linux-x64`.
- * @return A string with static storage duration.
+ * @return A string with static storage duration; never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_build_host_target(void);

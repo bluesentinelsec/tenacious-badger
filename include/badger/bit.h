@@ -57,7 +57,7 @@ typedef struct tb_bit tb_bit;
  * @param allocator Where the vector gets its memory, or NULL for the engine's
  * heap.
  * @param length Number of bits; may be 0.
- * @return The vector; never NULL.
+ * @return The vector, for tb_bit_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_bit *tb_bit_create(const tb_allocator *allocator, size_t length);
@@ -81,10 +81,12 @@ TB_API void tb_bit_destroy(tb_bit *bits);
  * Single bits.
  * ------------------------------------------------------------------------- */
 
-/** @brief Number of bits in the vector. @param bits Required non-null. */
+/** @brief Number of bits in the vector. @param bits Required non-null.
+ * @return The length, as it was given when the vector was created; it never changes. */
 TB_API size_t tb_bit_length(const tb_bit *bits);
 
-/** @brief Number of bits that are set. @param bits Required non-null. */
+/** @brief Number of bits that are set. @param bits Required non-null.
+ * @return The count, from 0 to the length. */
 TB_API size_t tb_bit_count(const tb_bit *bits);
 
 /**
@@ -117,10 +119,18 @@ TB_API bool tb_bit_put(tb_bit *bits, size_t index, bool value);
  */
 TB_API void tb_bit_set(tb_bit *bits, size_t begin, size_t end);
 
-/** @brief Clear every bit in a range. Parameters as for tb_bit_set(). */
+/** @brief Clear every bit in a range. Parameters as for tb_bit_set().
+ * @param bits Required non-null.
+ * @param begin First bit of the range; at most `end`.
+ * @param end One past the last bit of the range; at most the length. An empty range changes
+ * nothing. */
 TB_API void tb_bit_clear(tb_bit *bits, size_t begin, size_t end);
 
-/** @brief Invert every bit in a range. Parameters as for tb_bit_set(). */
+/** @brief Invert every bit in a range. Parameters as for tb_bit_set().
+ * @param bits Required non-null.
+ * @param begin First bit of the range; at most `end`.
+ * @param end One past the last bit of the range; at most the length. An empty range changes
+ * nothing. */
 TB_API void tb_bit_flip(tb_bit *bits, size_t begin, size_t end);
 
 /* -------------------------------------------------------------------------
@@ -217,6 +227,7 @@ TB_API void tb_bit_visit(const tb_bit *bits, tb_bit_visitor *visitor, void *cont
  * @brief Whether two vectors have the same bits set.
  * @param left Required non-null.
  * @param right Required non-null, with the length of `left`.
+ * @return true when every bit has the same value in both, as in two vectors of length 0.
  */
 TB_API bool tb_bit_equal(const tb_bit *left, const tb_bit *right);
 
@@ -224,6 +235,7 @@ TB_API bool tb_bit_equal(const tb_bit *left, const tb_bit *right);
  * @brief Whether every bit set in `left` is also set in `right`.
  * @param left Required non-null.
  * @param right Required non-null, with the length of `left`.
+ * @return true when it is so, as it is where `left` has no bit set and where the two are equal.
  */
 TB_API bool tb_bit_is_subset(const tb_bit *left, const tb_bit *right);
 
@@ -231,6 +243,7 @@ TB_API bool tb_bit_is_subset(const tb_bit *left, const tb_bit *right);
  * @brief Whether `left` is a subset of `right` and `right` has a bit more.
  * @param left Required non-null.
  * @param right Required non-null, with the length of `left`.
+ * @return true when it is so; false where the two are equal.
  */
 TB_API bool tb_bit_is_proper_subset(const tb_bit *left, const tb_bit *right);
 

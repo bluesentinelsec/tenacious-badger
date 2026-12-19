@@ -146,7 +146,9 @@ typedef struct tb_host_kit_shapes
 } tb_host_kit_shapes;
 
 /** @brief A kit scene's create for the shapes. @param kit Required.
- * @param state Required: receives a tb_host_kit_shapes. @return True. */
+ * @param[out] state Required: receives a tb_host_kit_shapes, the caller's to release with
+ * tb_host_kit_shapes_destroy().
+ * @return True. */
 TB_API bool tb_host_kit_shapes_create(tb_host_kit *kit, void **state);
 
 /** @brief A kit scene's draw for the shapes, lit, at the frame's time.

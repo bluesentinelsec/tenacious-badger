@@ -233,7 +233,9 @@ TB_API tb_vfs_result tb_vfs_query(tb_vfs *vfs, const char *name, size_t length, 
 TB_API tb_vfs_result tb_vfs_list(tb_vfs *vfs, const char *directory, size_t length,
                                  tb_vfs_list_function *function, void *context);
 
-/** @brief A short name of a result, such as "not found". Thread-safe. */
+/** @brief A short name of a result, such as "not found". Thread-safe.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL. */
 TB_API const char *tb_vfs_result_name(tb_vfs_result result);
 
 #endif

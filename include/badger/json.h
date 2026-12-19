@@ -213,7 +213,8 @@ typedef struct tb_json_value tb_json_value;
  * @param length Bytes of text.
  * @param options How to read, or NULL for strict JSON and the default limits.
  * @param arena Where the document lives; it lasts until the arena is reset or destroyed.
- * @param[out] root Required; the document's top value on success, NULL on failure.
+ * @param[out] root Required; the document's top value on success, the arena's, valid until the
+ * arena is reset or destroyed; NULL on failure.
  * @param[out] error Optional; where and why parsing failed.
  * @return OK, or why not. On failure the arena may hold part of a document,
  * which a rewind to a mark taken before the call releases.
@@ -224,7 +225,8 @@ TB_API tb_json_result tb_json_parse(const char *text, size_t length, const tb_js
                                     tb_arena *arena, const tb_json_value **root,
                                     tb_json_error *error);
 
-/** @brief What a value is. @param value Required. */
+/** @brief What a value is. @param value Required.
+ * @return The value's type. */
 TB_API tb_json_type tb_json_type_of(const tb_json_value *value);
 
 /**
@@ -281,7 +283,7 @@ TB_API size_t tb_json_count(const tb_json_value *value);
  * @brief A value of an array, by position.
  * @param value Required array; any other type is a contract violation.
  * @param index Below tb_json_count(); anything else is a contract violation.
- * @return The value; never NULL.
+ * @return The value, the document's, valid until its arena is reset or destroyed; never NULL.
  */
 TB_API const tb_json_value *tb_json_at(const tb_json_value *value, size_t index);
 
@@ -289,9 +291,11 @@ TB_API const tb_json_value *tb_json_at(const tb_json_value *value, size_t index)
  * @brief A member of an object, by position in the text.
  * @param value Required object; any other type is a contract violation.
  * @param index Below tb_json_count(); anything else is a contract violation.
- * @param[out] key Required; the decoded key, with a NUL after it.
+ * @param[out] key Required; the decoded key, with a NUL after it; the document's, valid until its
+ * arena is reset or destroyed.
  * @param[out] key_length Required; bytes of the key before the NUL.
- * @return The member's value; never NULL.
+ * @return The member's value, the document's, valid until its arena is reset or destroyed; never
+ * NULL.
  */
 TB_API const tb_json_value *tb_json_member_at(const tb_json_value *value, size_t index,
                                               const char **key, size_t *key_length);
@@ -301,8 +305,8 @@ TB_API const tb_json_value *tb_json_member_at(const tb_json_value *value, size_t
  * @param value Required.
  * @param key The decoded key; NULL only at length zero.
  * @param key_length Bytes of the key.
- * @return The value, the last one when duplicates were allowed; NULL when
- * there is none, or `value` is not an object.
+ * @return The value, the last one when duplicates were allowed; the document's, valid until its
+ * arena is reset or destroyed. NULL when there is none, or `value` is not an object.
  */
 TB_API const tb_json_value *tb_json_find(const tb_json_value *value, const char *key,
                                          size_t key_length);

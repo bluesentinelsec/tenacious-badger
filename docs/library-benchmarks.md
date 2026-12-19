@@ -73,14 +73,14 @@ Whatever it scores, the library fails outright while any of these is true:
 | Composability | Partial: the layers mix in the tree's own tests; no test compares them (E) |
 | No hidden dependencies | Partial: no subsystem starts audio, jobs, file logging or Ruby behind a caller, and a console program on primitives holds no window, GPU backend, GUI or Ruby, checked (`holds_only_what_it_calls`). A game loop links the window system (#675); a console program on the runner links every front, because a description with no profile means a window (#676); a device on the null backend links the platform's other backends (#677) |
 | Explicit ownership | Partial: about four in ten of the functions that return a pointer or a handle say in their own comment who releases it (Q) |
-| Controllable defaults | Partial: settings and callbacks; the runner's loop, input and frame are not replaced (C) |
+| Controllable defaults | Partial: settings and callbacks; a game's menus are replaced a layout, an item, a question, a string or a choice at a time (`game_menus.replace_*`); the runner's loop, input and frame are not replaced (C) |
 | Error transparency | Partial: 48 result types with names, by one convention. `gui.h` has 195 functions that return `bool` for more than one reason, and `tb_app_run()` gives an exit code with its reason on standard error alone |
 | Consistent conventions | Partial: descriptions are `_desc`, `_options`, `_config` and `_spec`; lifecycles are `create`/`destroy` and `open`/`close`; a failure's detail comes four ways |
 | Thread safety | Met for the statement: every public function has one, checked in the suite. Not judged for truth |
 | Runtime extensibility | Met for profiles, widget kinds, looks, data types and formats, behaviors, commands and audio decoders: each is added at run time (M). There is no registry of image decoders or importers (#671) |
 | Hot reload | Partial (N) |
 | ABI honesty | Met before 1.0.0: a consumer and a module compare one ABI version and are refused with a reason; a running program asks the library its version; every exported function is listed (L) |
-| Documentation | Partial (P, Q) |
+| Documentation | Partial (P, Q): every function's comment is checked for its parameters, result, failure and ownership, with 107 findings left; the reference is not built by CI |
 | Testability | Met in the tree: the GUI, the loop, the runner and the demos' windows are tested with no window and no GPU. A consumer's own tests have less: the test framework and the golden-image comparison are not installed |
 
 ### A. The independent consumer
@@ -169,10 +169,10 @@ no change to the core, linked statically and loaded dynamically.
 
 | What | Proof | Stands |
 | --- | --- | --- |
-| Every public function states its threading contract | `tools/check_contracts.py`, in the suite: 2,452 functions | Met |
-| Every public function has a comment with its purpose | All 2,453 do; no check keeps it so | Partial |
-| Every parameter and result is documented | 542 functions with parameters name none, and 628 that return a value do not say what; more than half are `gui.h`'s | Not met |
-| Every public function states ownership, lifetime, errors and preconditions where it has them | About four in ten of those that return a pointer or a handle say who releases it | Not met |
+| Every public function states its threading contract | `tools/check_contracts.py`, in the suite: 2,720 functions (one it does not read: #723) | Met |
+| Every public function has a comment with its purpose | `source_checks.api_docs`: all 2,721, kept so by the check | Met |
+| Every parameter and result is documented | `tools/check_api_docs.py`, with a ratchet (`tools/api_docs_baseline.txt`): 58 findings left, 53 of them in `app.h`, `game_loop.h` and `options_menu.h`, which were being reshaped (#723) | Partial |
+| Every public function states ownership, lifetime, errors and preconditions where it has them | The same check: 646 of 672 functions that give a pointer or a handle say whose it is; failure is checked for results and pointers; preconditions are not checked. Eight functions are left unsaid until their behavior is decided (#722) | Partial |
 | A function of one layer names its counterpart | | Partial: `app.h`, `gui.h`, `canvas.h`, `sprite.h`, `input.h`, `camera2d.h`, `collision2d.h`, `fade.h`, `audio.h`, `mixer.h`, `save.h` and `data.h` do |
 
 ## Productivity
@@ -212,7 +212,7 @@ lines and concepts counted.
 | What | Proof | Stands |
 | --- | --- | --- |
 | A reference of the public C API | Doxygen, built by hand (`make doc`) | Partial: not built or published by CI |
-| A cheat sheet of the C API | | Not met: Ruby has one |
+| A cheat sheet of the C API | [`docs/c-cheatsheet.md`](c-cheatsheet.md), written from the headers by `tools/c_cheatsheet.py` and kept by `source_checks.c_cheatsheet` | Met |
 | A minimal example for each major subsystem | `@code` in most headers, compiled by nothing | Partial |
 | Examples of each layer, and a page on choosing one | | Not met |
 
@@ -297,12 +297,12 @@ rules and no infrastructure.
 
 | The library gives, unasked | Stands |
 | --- | --- |
-| Keyboard and gamepad menu navigation; display settings applied; a clean shutdown | Met |
-| A pad that goes: the game pauses and waits | Partial: no prompt is drawn |
-| An options menu | Partial: its logic is the library's, its screen the host's |
-| Pause and resume | Partial: the loop pauses; the menu is the host's |
+| Keyboard and gamepad menu navigation; display settings applied; a clean shutdown | Met (`game_menus.the_keys_and_the_mouse_work_the_menus_too`, `game_menus.a_whole_game_is_played_through_its_menus_by_a_gamepad`) |
+| A pad that goes: the game pauses and waits | Met: the reconnect prompt names the player and what to press (`game_menus.the_reconnect_prompt_names_the_player_and_goes_when_they_are_back`) |
+| An options menu | Met in the library: its layout is embedded, it is used alone with a GUI and the settings, and its Controls tab rebinds (`game_menus.the_options_screen_is_used_alone_with_a_gui_and_the_settings`, `game_menus.the_controls_tab_lists_the_games_bindings_and_rebinds_them`); the host keeps its own copy (#729) |
+| Pause and resume | Met: the pause menu follows the loop (`game_menus.the_pause_menu_follows_the_loop_and_closes_three_ways`, `game_menus.a_loop_the_game_paused_itself_stays_paused`); the loop does not say who paused it (#730) |
 | Audio settings applied | Partial: a field of `tb_audio_options`, applied each `tb_audio_update()` (`audio.follows_the_settings_volumes_each_update_until_told_not_to`); the runner does not open the facade (#614) |
-| A main menu, saved games, a frame's transitions | Not met: saved games exist (`badger/save.h`) and a frame's fade is the library's (`badger/fade.h`); there is no main menu, and nothing joins them for a game |
+| A main menu, saved games, a frame's transitions | Partial: `badger/game_menus.h` joins them (`game_menus.a_whole_game_is_played_through_its_menus_by_a_gamepad`, `game_menus.screens_change_through_the_fade_and_at_once_without_one`); no example game uses them and nothing has looked at them in a window (#733) |
 
 ## Composability
 
@@ -339,12 +339,12 @@ target.
 
 | What | Stands |
 | --- | --- |
-| A change compared with its base in CI | Met: "Benchmarks against the base", which reports and never fails |
-| Median, 95th percentile, operations a second, peak memory, allocations | Partial: the fastest time of each case; percentiles and allocations for the GUI alone |
-| A primitive against the native call it wraps | Partial: against the C library; no platform primitive |
-| The productivity layer against its primitive | Partial: `tb_jobs_for()` against a loop |
-| A GUI of 1,000 widgets; 100,000 small tasks | Met |
-| 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Not met |
+| A change compared with its base in CI | Met: "Benchmarks against the base", which reports and never fails; and against a baseline kept for a machine (`compare_benchmarks.py --baseline`) |
+| Median, 95th percentile, operations a second, peak memory, allocations | Met for every case; bytes, the heap's peak and what it kept with `--memory` (`benchmarks.the_statistics_give_the_known_answers`). GPU utilization is not measured (#688) |
+| A primitive against the native call it wraps | Met for the mutex, clock, thread, file, virtual memory and the heap (`tb_bench native memory`). Overheads found: the heap 52% to 58% (#682), the clock 18% and virtual memory 11% (#683). GPU resources, command submission and events are not measured (#688) |
+| The productivity layer against its primitive | Measured, not met (`tb_bench layers`): none of four pairs is within 5%. A canvas sprite costs four times its quad (#684); the input tick, the loop's step and a layout file are exceptions for the author to rule on (#687) |
+| A GUI of 1,000 widgets; 100,000 small tasks | Met; a batch from one thread slows with every worker (#686) |
+| 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Measured (`tb_bench --scale`, `benchmarks.every_case_at_scale_runs`), with findings (#685): assets are files through the VFS, and the data model's document is 50 MB, since `tb_data_load()` stops at 64 MiB |
 | 100,000 instances drawn | Not met: no instancing |
 | 100,000 and 1,000,000 entities | Waits: the ECS is an open question |
 

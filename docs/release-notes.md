@@ -971,3 +971,49 @@ operating system and uptime. **Breaking:** `tb_jobs_wait_for_all()` is
 add, `&(tb_log_file_options){.truncate = true}` to empty);
 `tb_system_list_processors()` returns a result and gives the count through
 a pointer.
+
+Benchmarks. `tb_bench` now prints, for every case, the median and the 95th
+and 99th percentiles beside the fastest run, operations a second,
+allocations an operation, the processors busy and the process's peak
+memory. Its default output is an aligned table; `--json` prints one record
+a line, which replaces the four tab-separated fields: a script that parsed
+those reads `--json` instead. `--memory` counts the bytes of every
+allocation. New modules measure the platform's mutex, clock, thread, file
+and virtual memory beside the system's own (`native`), the heap beside
+`malloc` across sizes (`memory`), and mapped actions, the game loop, the
+canvas and a layout file beside their primitives (`layers`). `--scale` runs
+workloads at the library benchmarks' sizes. `tools/compare_benchmarks.py`
+compares medians and 95th percentiles, reports a case only when it moved
+beyond its learned noise, and writes and compares baselines
+(`--write-baseline`, `--baseline`), which belong to a machine and are not
+kept in the repository. No public API of the library changed.
+
+A reference of every public function. The comments of 97 public headers now
+say, for each function, what every parameter may be, what comes back, how
+the call fails, and who releases what it gives and for how long it lasts,
+each written from the function's source; no declaration changed.
+`tools/check_api_docs.py` checks it in the suite, with a baseline of
+findings per header that can only go down, and `docs/conventions.md` says
+where a comment answers each question. `docs/c-cheatsheet.md` is new: every
+public function on one page, by header and by task, opening with the calls
+each common task takes. A change to a public header runs
+`python tools/c_cheatsheet.py`, and
+`python tools/check_api_docs.py --lower-baseline` when it documents a
+function.
+
+A game's menus. `badger/game_menus.h` makes a main menu, a pause menu, the
+options, lists of saves to load and to save in, the prompt for a gamepad
+that went, fades between screens and the sounds of moving and choosing,
+from one description: `tb_game_menus_create()`, or
+`tb_game_menus_create_for_app()` on the application runner. Only the GUI is
+required; what a missing dependency would need is left out and reported.
+Every layout (`layouts`, `tb_game_menus_set_screen_widget()`), item
+(`hidden`, `tb_game_menus_custom_item`), question (`unasked`), string
+(`strings`, `texts`) and choice (`callbacks`) is replaced alone. The
+options menu is usable alone: `tb_options_menu_layout()` gives its screen,
+`tb_options_menu_strings` its text, `back_options` is a command of its own,
+and given an input its Controls tab lists a game's bindings and rebinds
+them (`rebound` tells the game to save them). Changed in
+`badger/options_menu.h`: `tb_options_menu_desc` has new fields, and without
+an `input` the Controls tab's `bindings` and `bindings_heading` are hidden.
+See [menus](menus.md).

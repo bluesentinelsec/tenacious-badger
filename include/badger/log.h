@@ -310,7 +310,9 @@ typedef void tb_log_formatter_function(void *context, const tb_log_record *recor
  */
 TB_API tb_log *tb_log_get(const char *name);
 
-/** @brief The logger's whole name, `"root"` for the root; lives as long as it. */
+/** @brief The logger's whole name, `"root"` for the root; lives as long as it.
+ * @param log Required.
+ * @return The name, the logger's: valid until tb_log_shutdown(). Never NULL. */
 TB_API const char *tb_log_name(const tb_log *log);
 
 /**
@@ -322,10 +324,14 @@ TB_API const char *tb_log_name(const tb_log *log);
  */
 TB_API tb_log_result tb_log_set_level(tb_log *log, tb_log_level level);
 
-/** @brief The logger's own threshold, as set; #TB_LOG_NOTSET when it follows its parent. */
+/** @brief The logger's own threshold, as set; #TB_LOG_NOTSET when it follows its parent.
+ * @param log Required.
+ * @return The threshold as set: 1 to #TB_LOG_LEVEL_MOST, #TB_LOG_NOTSET or #TB_LOG_OFF. */
 TB_API tb_log_level tb_log_level_of(tb_log *log);
 
-/** @brief The threshold that applies: the logger's own, or its nearest ancestor's. */
+/** @brief The threshold that applies: the logger's own, or its nearest ancestor's.
+ * @param log Required.
+ * @return The threshold records are held to. It takes no lock. */
 TB_API tb_log_level tb_log_effective_level(const tb_log *log);
 
 /**
@@ -339,10 +345,16 @@ TB_API tb_log_level tb_log_effective_level(const tb_log *log);
  */
 TB_API bool tb_log_is_enabled(const tb_log *log, tb_log_level level);
 
-/** @brief Turn propagation to the parent's handlers on or off; OK or REENTRANT. */
+/** @brief Turn propagation to the parent's handlers on or off; OK or REENTRANT.
+ * @param log Required.
+ * @param propagate true to give the logger's records to its parent's handlers too; false to stop
+ * them at this logger. The root has no parent, so it changes nothing there.
+ * @return OK or REENTRANT. */
 TB_API tb_log_result tb_log_set_propagate(tb_log *log, bool propagate);
 
-/** @brief Whether the logger's records go on to its parent. The root's never do. */
+/** @brief Whether the logger's records go on to its parent. The root's never do.
+ * @param log Required.
+ * @return true when they go on; false for the root, whatever was set. */
 TB_API bool tb_log_propagates(tb_log *log);
 
 /**
@@ -355,15 +367,20 @@ TB_API tb_log_result tb_log_add_handler(tb_log *log, tb_log_handler *handler);
 
 /**
  * @brief Detach a handler, dropping the logger's reference to it.
+ * @param log Required.
+ * @param handler Required.
  * @return OK, also when it was not attached, or REENTRANT. A handler with no
  * reference left is flushed and freed before this returns.
  */
 TB_API tb_log_result tb_log_remove_handler(tb_log *log, tb_log_handler *handler);
 
-/** @brief Detach every handler of a logger, as tb_log_remove_handler() does each. */
+/** @brief Detach every handler of a logger, as tb_log_remove_handler() does each.
+ * @param log Required. */
 TB_API tb_log_result tb_log_clear_handlers(tb_log *log);
 
-/** @brief How many handlers the logger itself has, not counting its ancestors'. */
+/** @brief How many handlers the logger itself has, not counting its ancestors'.
+ * @param log Required.
+ * @return The count, 0 to #TB_LOG_HANDLER_MOST. */
 TB_API size_t tb_log_handler_count(tb_log *log);
 
 /**
@@ -389,7 +406,9 @@ TB_API size_t tb_log_handler_count(tb_log *log);
  */
 TB_API tb_log_result tb_log_set_fields(tb_log *log, const tb_log_field *fields, size_t count);
 
-/** @brief How many fields the logger itself carries, not counting its ancestors'. */
+/** @brief How many fields the logger itself carries, not counting its ancestors'.
+ * @param log Required.
+ * @return The count, 0 to #TB_LOG_FIELD_MOST, each key once. */
 TB_API size_t tb_log_field_count(tb_log *log);
 
 /* -------------------------------------------------------------------------
@@ -407,16 +426,32 @@ TB_API size_t tb_log_field_count(tb_log *log);
  */
 TB_API tb_log_field tb_log_field_text(const char *key, const char *text);
 
-/** @brief A field of a signed whole number; `key` is borrowed, as tb_log_field_text()'s is. */
+/** @brief A field of a signed whole number; `key` is borrowed, as tb_log_field_text()'s is.
+ * @param key The key, terminated; borrowed, not copied. Not checked here: tb_log_fields_check()
+ * refuses a NULL or malformed one.
+ * @param value Any value.
+ * @return The field, by value; it holds `key`, not a copy of it. */
 TB_API tb_log_field tb_log_field_integer(const char *key, int64_t value);
 
-/** @brief A field of an unsigned whole number, such as a size; `key` is borrowed. */
+/** @brief A field of an unsigned whole number, such as a size; `key` is borrowed.
+ * @param key The key, terminated; borrowed, not copied. Not checked here: tb_log_fields_check()
+ * refuses a NULL or malformed one.
+ * @param value Any value.
+ * @return The field, by value; it holds `key`, not a copy of it. */
 TB_API tb_log_field tb_log_field_unsigned(const char *key, uint64_t value);
 
-/** @brief A field of a real number, of any value; `key` is borrowed. */
+/** @brief A field of a real number, of any value; `key` is borrowed.
+ * @param key The key, terminated; borrowed, not copied. Not checked here: tb_log_fields_check()
+ * refuses a NULL or malformed one.
+ * @param value Any value, an infinity or NaN too.
+ * @return The field, by value; it holds `key`, not a copy of it. */
 TB_API tb_log_field tb_log_field_number(const char *key, double value);
 
-/** @brief A field of true or false; `key` is borrowed. */
+/** @brief A field of true or false; `key` is borrowed.
+ * @param key The key, terminated; borrowed, not copied. Not checked here: tb_log_fields_check()
+ * refuses a NULL or malformed one.
+ * @param value true or false.
+ * @return The field, by value; it holds `key`, not a copy of it. */
 TB_API tb_log_field tb_log_field_boolean(const char *key, bool value);
 
 /**
@@ -463,7 +498,17 @@ TB_API tb_log_result tb_log_format(tb_log *log, tb_log_level level, const char *
                                    const tb_log_field *fields, size_t field_count,
                                    const char *format, ...);
 
-/** @brief tb_log_format() with a `va_list`, which is left as it was. Same contracts. */
+/** @brief tb_log_format() with a `va_list`, which is left as it was. Same contracts.
+ * @param log Required.
+ * @param level 1 to #TB_LOG_LEVEL_MOST, registered or not.
+ * @param file Source file, or NULL when unknown; borrowed for the call.
+ * @param line Source line, or 0.
+ * @param fields The call's fields, borrowed for the call; NULL only when `field_count` is 0.
+ * @param field_count How many, at most #TB_LOG_FIELD_MOST.
+ * @param format Required badger/fmt.h format: a trusted program string.
+ * @param arguments One argument for each conversion. The list is copied, not advanced; the caller
+ * still ends it with `va_end`.
+ * @return As tb_log_format(). */
 TB_API tb_log_result tb_log_vformat(tb_log *log, tb_log_level level, const char *file, int line,
                                     const tb_log_field *fields, size_t field_count,
                                     const char *format, va_list arguments);
@@ -555,6 +600,7 @@ TB_API tb_log_result tb_log_add_level(tb_log_level level, const char *name);
 
 /**
  * @brief The registered name of a level.
+ * @param level Any value.
  * @return `"INFO"`, `"AUDIT"`, or NULL for a level with no name. The string
  * lives until tb_log_shutdown().
  */
@@ -600,7 +646,9 @@ TB_API tb_log_handler *tb_log_handler_create_console(void);
 TB_API tb_log_handler *tb_log_handler_create_stderr(void);
 
 /** @brief Make a handler that writes to standard output, as the stderr one does,
- * colored as the policy decides for standard output. */
+ * colored as the policy decides for standard output.
+ * @return A handler at level #TB_LOG_NOTSET with #TB_LOG_DEFAULT_FORMAT and no styler; the caller
+ * holds one reference, to drop with tb_log_handler_release(). Never NULL. */
 TB_API tb_log_handler *tb_log_handler_create_stdout(void);
 
 /**
@@ -693,10 +741,16 @@ TB_API tb_log_handler *tb_log_handler_create(tb_log_handler_write *write,
 TB_API void tb_log_handler_release(tb_log_handler *handler);
 
 /** @brief Set a handler's threshold: #TB_LOG_NOTSET passes everything its logger
- * passes. OK, INVALID for a level as tb_log_set_level() names it, or REENTRANT. */
+ * passes. OK, INVALID for a level as tb_log_set_level() names it, or REENTRANT.
+ * @param handler Required.
+ * @param level 1 to #TB_LOG_LEVEL_MOST, #TB_LOG_NOTSET to pass everything its logger passes, or
+ * #TB_LOG_OFF to pass nothing.
+ * @return OK, INVALID for any other level, or REENTRANT. The threshold is unchanged on failure. */
 TB_API tb_log_result tb_log_handler_set_level(tb_log_handler *handler, tb_log_level level);
 
-/** @brief A handler's threshold. */
+/** @brief A handler's threshold.
+ * @param handler Required.
+ * @return The threshold; #TB_LOG_NOTSET until one is set. */
 TB_API tb_log_level tb_log_handler_level(tb_log_handler *handler);
 
 /**
@@ -717,6 +771,10 @@ TB_API tb_log_result tb_log_handler_set_format(tb_log_handler *handler, const ch
 
 /**
  * @brief Copy a handler's format into a buffer.
+ * @param handler Required.
+ * @param buffer Receives the format, terminated, cut short when it does not fit; NULL only when
+ * `capacity` is 0.
+ * @param capacity Bytes of `buffer`.
  * @return The format's length; it fit when that is less than `capacity`,
  * and the buffer is always terminated when `capacity` is not 0.
  */
@@ -756,7 +814,9 @@ TB_API tb_log_result tb_log_handler_set_formatter_function(tb_log_handler *handl
                                                            tb_log_formatter_function *function,
                                                            void *context);
 
-/** @brief Which formatter a handler has; #TB_LOG_FORMATTER_TEXT at first. */
+/** @brief Which formatter a handler has; #TB_LOG_FORMATTER_TEXT at first.
+ * @param handler Required.
+ * @return The formatter; #TB_LOG_FORMATTER_FUNCTION for a function of the program's. */
 TB_API tb_log_formatter tb_log_handler_formatter(tb_log_handler *handler);
 
 /**
@@ -764,6 +824,7 @@ TB_API tb_log_formatter tb_log_handler_formatter(tb_log_handler *handler);
  *
  * It replaces the color a standard stream handler gives the level: a styler
  * that leaves both strings `""` makes one plain whatever the policy says.
+ * @param handler Required.
  * @param styler NULL for none, which gives a standard stream handler its
  * color back.
  * @param context Given to it; borrowed until it is replaced or the handler freed.
@@ -773,7 +834,10 @@ TB_API tb_log_result tb_log_handler_set_styler(tb_log_handler *handler, tb_log_s
                                                void *context);
 
 /** @brief Flush a handler now. OK, IO, or REENTRANT; a failure is counted
- * and reported as a failed write is (tb_log_handler_failures()). */
+ * and reported as a failed write is (tb_log_handler_failures()).
+ * @param handler Required.
+ * @return OK, also for a function handler with no flush function; IO when the flush failed;
+ * REENTRANT. */
 TB_API tb_log_result tb_log_handler_flush(tb_log_handler *handler);
 
 /**
@@ -795,7 +859,9 @@ TB_API size_t tb_log_handler_failures(tb_log_handler *handler);
  * Formats and the whole module.
  * ------------------------------------------------------------------------- */
 
-/** @brief Whether a format is one tb_log_handler_set_format() accepts. */
+/** @brief Whether a format is one tb_log_handler_set_format() accepts.
+ * @param format Required; terminated.
+ * @return false for an unknown placeholder, an unmatched brace or text that is not UTF-8. */
 TB_API bool tb_log_format_is_valid(const char *format);
 
 /**

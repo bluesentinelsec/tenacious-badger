@@ -1,6 +1,8 @@
 /* Allocation: a small object from an arena, and a block allocated and freed
  * through the engine's heap, through the allocator interface, and by the C
- * library that the heap is built on, on one thread and on eight at once. */
+ * library that the heap is built on, on one thread and on eight at once;
+ * then the heap beside the C library from 16 bytes to a mebibyte, where the
+ * line of the engine's case says how much more a block cost it. */
 #include "tb_bench.h"
 
 #include "badger/allocator.h"
@@ -25,9 +27,17 @@
  * chunk, as an arena for one frame is reset every frame. */
 #define MEMORY_ARENA_RESET_INTERVAL ((size_t)8192)
 
+/* The sizes the heap is measured at beside the C library: a small object,
+ * a string, a page, a buffer, and a block the C library asks the system for. */
+#define MEMORY_SIZE_COUNT ((size_t)5)
+#define MEMORY_SIZED_ALLOCATIONS ((size_t)500000)
+#define MEMORY_LARGE_ALLOCATIONS ((size_t)20000)
+#define MEMORY_LARGE_SIZE ((size_t)65536)
+
 typedef struct memory_state
 {
     size_t allocations;
+    size_t size; /* Bytes of each block, in the cases that vary it. */
 } memory_state;
 
 static void run_arena(void *context)
@@ -94,6 +104,76 @@ static void run_allocator(void *context)
     tb_bench_keep(sum);
 }
 
+/* A block of the state's size, written at both ends so that it is memory
+ * the program has, and freed. */
+static void run_heap_sized(void *context)
+{
+    const memory_state *const state = context;
+    uint64_t sum = 0;
+
+    for (size_t count = 0; count < state->allocations; count++)
+    {
+        unsigned char *const block = tb_malloc(state->size);
+
+        block[0] = (unsigned char)count;
+        block[state->size - 1] = (unsigned char)count;
+        sum += (uintptr_t)block & 0xFFu;
+        tb_free(block);
+    }
+    tb_bench_keep(sum);
+}
+
+static void run_c_library_sized(void *context)
+{
+    const memory_state *const state = context;
+    uint64_t sum = 0;
+
+    for (size_t count = 0; count < state->allocations; count++)
+    {
+        unsigned char *const block = malloc(state->size);
+
+        if (block == NULL)
+        {
+            continue;
+        }
+        block[0] = (unsigned char)count;
+        block[state->size - 1] = (unsigned char)count;
+        sum += (uintptr_t)block & 0xFFu;
+        free(block);
+    }
+    tb_bench_keep(sum);
+}
+
+/* The heap beside the C library at each size, the C library the reference. */
+static void measure_sizes(tb_bench *bench)
+{
+    static const size_t sizes[MEMORY_SIZE_COUNT] = {16, 256, 4096, MEMORY_LARGE_SIZE,
+                                                    (size_t)1 << 20};
+    static const char *const names[MEMORY_SIZE_COUNT] = {
+        "allocate and free 16 bytes", "allocate and free 256 bytes", "allocate and free 4 KiB",
+        "allocate and free 64 KiB",   "allocate and free 1 MiB",
+    };
+
+    for (size_t index = 0; index < MEMORY_SIZE_COUNT; index++)
+    {
+        memory_state state = {.size = sizes[index]};
+        tb_bench_case cases[2] = {
+            {.name = names[index], .variant = "tb_malloc", .run = run_heap_sized},
+            {.name = names[index], .variant = "malloc", .run = run_c_library_sized},
+        };
+
+        state.allocations =
+            tb_bench_size(bench, sizes[index] < MEMORY_LARGE_SIZE ? MEMORY_SIZED_ALLOCATIONS
+                                                                  : MEMORY_LARGE_ALLOCATIONS);
+        for (size_t each = 0; each < 2; each++)
+        {
+            cases[each].operations = (double)state.allocations;
+            cases[each].context = &state;
+        }
+        tb_bench_compare(bench, "memory", cases, 2, 1);
+    }
+}
+
 void tb_bench_memory(tb_bench *bench)
 {
     memory_state state = {0};
@@ -135,6 +215,7 @@ void tb_bench_memory(tb_bench *bench)
         together[index].context = &shared;
     }
     tb_bench_measure(bench, "memory", &arena, 1);
-    tb_bench_measure(bench, "memory", heap, 3);
-    tb_bench_measure(bench, "memory", together, 2);
+    tb_bench_compare(bench, "memory", heap, 3, 2);
+    tb_bench_compare(bench, "memory", together, 2, 1);
+    measure_sizes(bench);
 }

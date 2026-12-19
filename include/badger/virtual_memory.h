@@ -43,12 +43,15 @@ typedef struct tb_vm_region
     size_t size;      /**< Total reservation bytes, including inaccessible pages. */
     bool large_pages; /**< True only for fully committed explicit large pages. */
 } tb_vm_region;
-/** @brief Query page geometry; no resources acquired. Thread-safe. */
+/** @brief Query page geometry; no resources acquired. Thread-safe.
+ * @return The page geometry, by value. */
 TB_API tb_vm_info tb_vm_get_info(void);
 /** @brief Reserve inaccessible address space, rounded up to whole pages.
  * @param size Requested bytes, nonzero and at most PTRDIFF_MAX after rounding.
  * @param[out] region Required zero region; unchanged on failure.
- * @return Status. Release the whole region with tb_vm_release. */
+ * @return OK; INVALID for a zero size, one beyond PTRDIFF_MAX after rounding, or a page size that
+ * could not be queried; NO_MEMORY when the system refuses the reservation. Release the whole
+ * region with tb_vm_release. */
 TB_API tb_vm_result tb_vm_reserve(size_t size, tb_vm_region *region);
 /** @brief Make a regular reservation's pages readable/writable.
  * @param region Required owned regular region. @param offset Page-aligned offset.
@@ -64,7 +67,8 @@ TB_API tb_vm_result tb_vm_commit(tb_vm_region *region, size_t offset, size_t siz
 TB_API tb_vm_result tb_vm_decommit(tb_vm_region *region, size_t offset, size_t size);
 /** @brief Release an entire region and zero it on success. Empty is accepted.
  * @param region Required owner; unchanged on native release failure.
- * @return Status. Every pointer into a released region becomes invalid. */
+ * @return OK, also for an empty region; OS_ERROR when the system refuses the release. Every
+ * pointer into a released region becomes invalid. */
 TB_API tb_vm_result tb_vm_release(tb_vm_region *region);
 /** @brief Reserve and commit explicit large pages in one operation.
  * @param size Nonzero multiple of the reported large-page size.

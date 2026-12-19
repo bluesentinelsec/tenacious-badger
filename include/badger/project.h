@@ -57,10 +57,11 @@ typedef struct tb_project tb_project;
  * for the stage.
  * @param registry Required; with the engine's types (tb_data_register_engine())
  * and the game's; it must outlive the project.
- * @param directory Required; the project's directory, absolute or relative to
- * the working directory. Copied.
- * @param options Optional. @param[out] project Required; the project on
- * success, NULL otherwise.
+ * @param directory Required; the project's directory, as an absolute path: a relative one is
+ * NOT_FOUND. Copied.
+ * @param options Optional.
+ * @param[out] project Required; the project on success, the caller's to release with
+ * tb_project_destroy(); NULL otherwise.
  * @param diagnostics Optional; every error and warning is added to it.
  * @return OK; NOT_FOUND; INPUT_FAILED; or INVALID.
  */
@@ -73,32 +74,37 @@ TB_API void tb_project_destroy(tb_project *project);
 
 /**
  * @brief The project file's document, to read any key of it.
- * @param project Required. @return The document; it lives as long as the project.
+ * @param project Required.
+ * @return The document, the project's; it lives as long as the project. Never NULL.
  */
 TB_API tb_data_document *tb_project_document(tb_project *project);
 
-/** @brief The project's `id`. @param project Required. @return Valid as long as the project. */
+/** @brief The project's `id`. @param project Required.
+ * @return Valid as long as the project. Never NULL. */
 TB_API const char *tb_project_id(const tb_project *project);
 
-/** @brief The project's `name`. @param project Required. @return Valid as long as the project. */
+/** @brief The project's `name`. @param project Required.
+ * @return Valid as long as the project. Never NULL. */
 TB_API const char *tb_project_name(const tb_project *project);
 
 /**
  * @brief The project's `type`: "app", "tool", "library" or "plugin"
  * (decision 0010); a version 1 project's `kind` migrates to it.
  * @param project Required.
- * @return Valid as long as the project.
+ * @return Valid as long as the project. Never NULL.
  * @par Threading As the project.
  */
 TB_API const char *tb_project_type(const tb_project *project);
 
 /** @brief Whether the project's `type` is `app`: a game or a GUI application,
- * as opposed to a tool, a library or a plugin. @param project Required. */
+ * as opposed to a tool, a library or a plugin. @param project Required.
+ * @return false for any other type. */
 TB_API bool tb_project_is_application(const tb_project *project);
 
 /**
  * @brief How many features the project's `features` grants (decision 0009).
  * @param project Required.
+ * @return The count; 0 when it grants none.
  * @par Threading As the project.
  */
 TB_API size_t tb_project_feature_count(const tb_project *project);
@@ -108,7 +114,7 @@ TB_API size_t tb_project_feature_count(const tb_project *project);
  * "console", in the file's order. Whether the engine knows it, and carries
  * it, badger/script.h's tb_script_features_check() says.
  * @param project Required. @param index Below tb_project_feature_count().
- * @return Valid as long as the project.
+ * @return Valid as long as the project. Never NULL.
  * @par Threading As the project.
  */
 TB_API const char *tb_project_feature(const tb_project *project, size_t index);
@@ -118,6 +124,7 @@ TB_API const char *tb_project_feature(const tb_project *project, size_t index);
  * or else `startup.scene`.
  * @param project Required.
  * @return The scene's VFS path, `/Game/Scenes/title.scene.json`; valid as long as the project.
+ * Never NULL.
  */
 TB_API const char *tb_project_start_scene(const tb_project *project);
 
@@ -163,7 +170,8 @@ TB_API tb_project_result tb_project_check(tb_project *project, struct tb_vfs *vf
 
 /**
  * @brief Name a result: "ok", "mount failed".
- * @param result Any value. @return Static; "unknown result" for none.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for none. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_project_result_name(tb_project_result result);

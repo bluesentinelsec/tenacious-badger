@@ -88,7 +88,7 @@ typedef struct tb_table_entry
  * address. Give both functions or neither.
  * @param equal Equality function for the keys, or NULL to compare keys by
  * address.
- * @return The table; never NULL.
+ * @return The table, for tb_table_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_table *tb_table_create(const tb_allocator *allocator, size_t capacity_hint,
@@ -113,17 +113,24 @@ TB_API tb_table *tb_table_copy(const tb_table *table, const tb_allocator *alloca
  */
 TB_API void tb_table_destroy(tb_table *table);
 
-/** @brief Hash function for keys that are NUL-terminated strings. */
+/** @brief Hash function for keys that are NUL-terminated strings.
+ * @param key Required; a NUL-terminated string.
+ * @return The hash of the string's bytes: the same for strings tb_table_string_equal() calls
+ * equal. */
 TB_API uint64_t tb_table_string_hash(const void *key);
 
-/** @brief Equality function for keys that are NUL-terminated strings. */
+/** @brief Equality function for keys that are NUL-terminated strings.
+ * @param left Required; a NUL-terminated string.
+ * @param right Required; a NUL-terminated string.
+ * @return true when the two strings have the same bytes. */
 TB_API bool tb_table_string_equal(const void *left, const void *right);
 
 /* -------------------------------------------------------------------------
  * Entries.
  * ------------------------------------------------------------------------- */
 
-/** @brief Number of entries in the table. @param table Required non-null. */
+/** @brief Number of entries in the table. @param table Required non-null.
+ * @return The count; 0 for an empty table. */
 TB_API size_t tb_table_length(const tb_table *table);
 
 /**
@@ -132,8 +139,10 @@ TB_API size_t tb_table_length(const tb_table *table);
  * @param key The key; any pointer, NULL included. When an equal key is
  * already in the table, that key is kept and this one is not stored.
  * @param value The value; any pointer, NULL included.
- * @return The value this replaced, or NULL when the key was new. Use
- * tb_table_contains() first to tell a new key from one that held NULL.
+ * @return The value this replaced, or NULL when the key was new. Use tb_table_contains() first to
+ * tell a new key from one that held NULL. It is the pointer an earlier put stored, which the table
+ * no longer holds: what it points to was never the table's, and is the caller's to release or
+ * keep.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API void *tb_table_put(tb_table *table, const void *key, void *value);
@@ -142,8 +151,10 @@ TB_API void *tb_table_put(tb_table *table, const void *key, void *value);
  * @brief Get the value stored under a key.
  * @param table Required non-null.
  * @param key The key.
- * @return The value, or NULL when the key is not in the table. When NULL is
- * also stored as a value, use tb_table_find() to tell the two apart.
+ * @return The value, or NULL when the key is not in the table. When NULL is also stored as a
+ * value, use tb_table_find() to tell the two apart. It is the pointer tb_table_put() stored, not
+ * one into the table's storage: borrowed from whoever owns what it points to, and valid as long as
+ * that is, whatever the table does next.
  */
 TB_API void *tb_table_get(const tb_table *table, const void *key);
 
@@ -158,7 +169,10 @@ TB_API void *tb_table_get(const tb_table *table, const void *key);
  */
 TB_API bool tb_table_find(const tb_table *table, const void *key, tb_table_entry *entry);
 
-/** @brief Whether a key is in the table. @param table Required non-null. */
+/** @brief Whether a key is in the table. @param table Required non-null.
+ * @param key The key to look for; any pointer the table's hash function takes, NULL included for
+ * keys compared by address.
+ * @return true when the key, or one equal to it, is in the table. */
 TB_API bool tb_table_contains(const tb_table *table, const void *key);
 
 /**
@@ -193,9 +207,11 @@ typedef void tb_table_visitor(const void *key, void **value, void *context);
 /**
  * @brief Call a function for every entry, in no particular order.
  * @param table Required non-null.
- * @param visitor Required non-null. It may change the value of the entry it
- * is given, through the pointer it receives. It must not call a function that
- * changes this table, tb_table_put() included, which is a contract violation.
+ * @param visitor Required non-null. It may change the value of the entry it is given, through the
+ * pointer it receives. It must not call a function that changes this table, tb_table_put()
+ * included, which is a contract violation. That pointer is into the table's storage, which
+ * growing, shrinking, removing, clearing and destroying move or free: it is valid until that call
+ * of the visitor returns, and must not be kept.
  * @param context Passed to every call of `visitor`; may be NULL.
  */
 TB_API void tb_table_visit(tb_table *table, tb_table_visitor *visitor, void *context);
@@ -276,6 +292,8 @@ TB_API void tb_table_shrink_to_fit(tb_table *table);
 /**
  * @brief Number of entries the table can hold before it must grow.
  * @param table Required non-null.
+ * @return The capacity, in entries; 0 for a table that has no storage, as one created with no hint
+ * is.
  */
 TB_API size_t tb_table_capacity(const tb_table *table);
 

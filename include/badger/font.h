@@ -112,6 +112,7 @@ TB_API void tb_font_close(tb_font *font);
  * of what was measured or drawn in a font keys it by this number instead.
  *
  * @param font Required.
+ * @return The number, given when the font was opened and the same until it is closed.
  * @par Threading Thread-safe.
  */
 TB_API uint64_t tb_font_serial(const tb_font *font);
@@ -285,7 +286,10 @@ typedef struct tb_font_outline
 TB_API tb_font_result tb_font_get_outline(const tb_font *font, uint16_t glyph, tb_arena *arena,
                                           tb_font_outline *outline, tb_font_error *error);
 
-/** @brief A short name of a result, such as "malformed". Thread-safe. */
+/** @brief A short name of a result, such as "malformed". Thread-safe.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for a value that is no result.
+ * Never NULL. */
 TB_API const char *tb_font_result_name(tb_font_result result);
 
 #endif

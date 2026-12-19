@@ -181,6 +181,7 @@ TB_API void tb_tar_reader_open_data(tb_tar_reader *reader, tb_stream *stream);
  * @brief Where the reader is in the archive: after a failure, the offset of
  * the header or data where it failed; otherwise, of the current entry's header.
  * @param reader Required.
+ * @return The offset, in bytes the reader has taken from its source; 0 before the first entry.
  */
 TB_API uint64_t tb_tar_reader_offset(const tb_tar_reader *reader);
 
@@ -250,7 +251,10 @@ TB_API tb_tar_result tb_tar_write_data(tb_tar_writer *writer, const void *bytes,
  */
 TB_API tb_tar_result tb_tar_writer_finish(tb_tar_writer *writer);
 
-/** @brief A short name of a result, such as "malformed". Thread-safe. */
+/** @brief A short name of a result, such as "malformed". Thread-safe.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for a value that is no result.
+ * Never NULL. */
 TB_API const char *tb_tar_result_name(tb_tar_result result);
 
 #endif

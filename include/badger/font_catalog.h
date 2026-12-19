@@ -241,6 +241,7 @@ TB_API void tb_font_catalog_destroy(tb_font_catalog *catalog);
 /**
  * @brief How many fonts a catalog holds: the embedded fonts, then those added.
  * @param catalog Required.
+ * @return The count; an index less than it names a font of the catalog.
  */
 TB_API size_t tb_font_catalog_count(const tb_font_catalog *catalog);
 
@@ -357,25 +358,33 @@ TB_API bool tb_font_catalog_open(const tb_font_catalog *catalog, size_t index,
  * and size, as the catalog has them.
  * @param catalog Required.
  * @param role Any role but #TB_FONT_ROLE_COUNT.
+ * @return The spec, by value: the role, with the weight, slant and size tb_font_catalog_get_role()
+ * gives for it.
  */
 TB_API tb_font_spec tb_font_spec_of_role(const tb_font_catalog *catalog, tb_font_role role);
 
 /**
  * @brief The spec at bold weight (#TB_FONT_WEIGHT_BOLD): the family's
  * nearest heavier weight when it has no bold.
+ * @param spec Any spec.
+ * @return The spec, by value, with its weight #TB_FONT_WEIGHT_BOLD and the rest unchanged.
  * @par Threading Thread-safe.
  */
 TB_API tb_font_spec tb_font_spec_bold(tb_font_spec spec);
 
 /**
  * @brief The spec in italics: a family without them gives its upright font.
+ * @param spec Any spec.
+ * @return The spec, by value, with italic set and the rest unchanged.
  * @par Threading Thread-safe.
  */
 TB_API tb_font_spec tb_font_spec_italic(tb_font_spec spec);
 
 /**
  * @brief The spec at another size.
+ * @param spec Any spec.
  * @param size In logical pixels to the em; more than 0.
+ * @return The spec, by value, with its size replaced and the rest unchanged.
  * @par Threading Thread-safe.
  */
 TB_API tb_font_spec tb_font_spec_sized(tb_font_spec spec, float size);
@@ -391,13 +400,19 @@ TB_API tb_font_spec tb_font_spec_sized(tb_font_spec spec, float size);
 TB_API bool tb_font_catalog_find_spec(const tb_font_catalog *catalog, tb_font_spec spec,
                                       size_t *index);
 
-/** @brief Name a category: "serif", "sans", "mono", "retro", "other"; else "unknown". */
+/** @brief Name a category: "serif", "sans", "mono", "retro", "other"; else "unknown".
+ * @param category Any value; one that is no category gives "unknown".
+ * @return A string with static storage duration. Never NULL. */
 TB_API const char *tb_font_category_name(tb_font_category category);
 
-/** @brief Name a license: "OFL-1.1", "CC-BY-SA-4.0", "game"; else "unknown". SPDX where it can. */
+/** @brief Name a license: "OFL-1.1", "CC-BY-SA-4.0", "game"; else "unknown". SPDX where it can.
+ * @param license Any value; one that is no license gives "unknown".
+ * @return A string with static storage duration. Never NULL. */
 TB_API const char *tb_font_license_name(tb_font_license license);
 
-/** @brief Name a role: "ui", "body", "heading", "monospace", "pixel"; else "unknown". */
+/** @brief Name a role: "ui", "body", "heading", "monospace", "pixel"; else "unknown".
+ * @param role Any value; #TB_FONT_ROLE_COUNT, or one that is no role, gives "unknown".
+ * @return A string with static storage duration. Never NULL. */
 TB_API const char *tb_font_role_name(tb_font_role role);
 
 #endif

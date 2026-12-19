@@ -133,7 +133,7 @@ TB_API void tb_ruby_format_destroy(tb_ruby_format_output *output);
  * @brief The output's text: the formatted source, or the source unchanged.
  * @param output Required.
  * @param[out] length Required; the text's bytes, without the terminating zero.
- * @return Terminated UTF-8, owned by the output.
+ * @return Terminated UTF-8, owned by the output and valid until it is destroyed. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_ruby_format_text(const tb_ruby_format_output *output, size_t *length);
@@ -159,7 +159,7 @@ TB_API size_t tb_ruby_format_diagnostic_count(const tb_ruby_format_output *outpu
  * @brief One diagnostic, in the order of the text: by line, then column.
  * @param output Required.
  * @param index Less than tb_ruby_format_diagnostic_count().
- * @return The diagnostic, owned by the output.
+ * @return The diagnostic, owned by the output and valid until it is destroyed. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const tb_ruby_format_diagnostic *tb_ruby_format_diagnostic_at(
@@ -168,7 +168,8 @@ TB_API const tb_ruby_format_diagnostic *tb_ruby_format_diagnostic_at(
 /**
  * @brief Name a result for a log or a message, such as "syntax error".
  * @param result Any value.
- * @return A static string; "unknown result" for a value that is not a result.
+ * @return A string with static storage duration; "unknown result" for a value that is not a
+ * result. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_ruby_format_result_name(tb_ruby_format_result result);
@@ -278,7 +279,7 @@ TB_API size_t tb_ruby_format_report_count(const tb_ruby_format_report *report);
  * @brief One file of a report, in order of path.
  * @param report Required.
  * @param index Less than tb_ruby_format_report_count().
- * @return The file, owned by the report.
+ * @return The file, owned by the report and valid until it is destroyed. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const tb_ruby_format_file *tb_ruby_format_report_file(const tb_ruby_format_report *report,

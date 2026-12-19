@@ -94,6 +94,8 @@ typedef struct tb_text
 /**
  * @brief The text of a C string, without its terminator.
  * @param string Required non-null. The text borrows it.
+ * @return The text, by value. It points to `string`, and is valid as long as the string's bytes
+ * are.
  */
 TB_API tb_text tb_text_from_cstr(const char *string);
 
@@ -102,6 +104,7 @@ TB_API tb_text tb_text_from_cstr(const char *string);
  * @param bytes The bytes, which the text borrows; may be NULL only when
  * `length` is 0.
  * @param length Number of bytes.
+ * @return The text, by value. It points to `bytes`, and is valid as long as they are.
  */
 TB_API tb_text tb_text_make(const char *bytes, size_t length);
 
@@ -129,19 +132,30 @@ TB_API tb_text tb_text_trim(tb_text text, tb_text set);
 
 /**
  * @brief Compare two texts byte by byte.
+ * @param left Any text, the empty text too.
+ * @param right The text `left` is compared with.
  * @return Negative, zero, or positive as `left` sorts before, equal to, or
  * after `right`. Bytes compare as unsigned values; a text that is a prefix of
  * the other sorts first.
  */
 TB_API int tb_text_compare(tb_text left, tb_text right);
 
-/** @brief Whether two texts have the same length and bytes. */
+/** @brief Whether two texts have the same length and bytes.
+ * @param left Any text, the empty text too.
+ * @param right The text `left` is compared with.
+ * @return true when they do; two empty texts are equal, wherever they point. */
 TB_API bool tb_text_equal(tb_text left, tb_text right);
 
-/** @brief Whether a text begins with another. Every text begins with the empty text. */
+/** @brief Whether a text begins with another. Every text begins with the empty text.
+ * @param text The text looked in.
+ * @param prefix What it must begin with.
+ * @return false when it does not, a prefix longer than the text included. */
 TB_API bool tb_text_starts_with(tb_text text, tb_text prefix);
 
-/** @brief Whether a text ends with another. Every text ends with the empty text. */
+/** @brief Whether a text ends with another. Every text ends with the empty text.
+ * @param text The text looked in.
+ * @param suffix What it must end with.
+ * @return false when it does not, a suffix longer than the text included. */
 TB_API bool tb_text_ends_with(tb_text text, tb_text suffix);
 
 /**
@@ -149,6 +163,8 @@ TB_API bool tb_text_ends_with(tb_text text, tb_text suffix);
  * @param text The text.
  * @param position Where the pattern must begin; at most the length.
  * @param pattern The pattern. The empty pattern occurs at every position.
+ * @return false when the bytes at `position` differ from the pattern, or the pattern runs past the
+ * end of the text.
  */
 TB_API bool tb_text_matches_at(tb_text text, size_t position, tb_text pattern);
 
@@ -158,38 +174,78 @@ TB_API bool tb_text_matches_at(tb_text text, size_t position, tb_text pattern);
  * into the text, or TB_TEXT_NOT_FOUND.
  * ------------------------------------------------------------------------- */
 
-/** @brief Find the first occurrence of a byte in a range. */
+/** @brief Find the first occurrence of a byte in a range.
+ * @param text The text searched.
+ * @param begin Start of the range; at most `end`.
+ * @param end End of the range; at most the length, or #TB_TEXT_END.
+ * @param character The byte to find; a zero byte is found as any other is.
+ * @return The byte's index in the text, or #TB_TEXT_NOT_FOUND. */
 TB_API size_t tb_text_find_char(tb_text text, size_t begin, size_t end, char character);
 
-/** @brief Find the last occurrence of a byte in a range. */
+/** @brief Find the last occurrence of a byte in a range.
+ * @param text The text searched.
+ * @param begin Start of the range; at most `end`.
+ * @param end End of the range; at most the length, or #TB_TEXT_END.
+ * @param character The byte to find; a zero byte is found as any other is.
+ * @return The byte's index in the text, or #TB_TEXT_NOT_FOUND. */
 TB_API size_t tb_text_rfind_char(tb_text text, size_t begin, size_t end, char character);
 
-/** @brief Find the first byte in a range that is one of the bytes of `set`. */
+/** @brief Find the first byte in a range that is one of the bytes of `set`.
+ * @param text The text searched.
+ * @param begin Start of the range; at most `end`.
+ * @param end End of the range; at most the length, or #TB_TEXT_END.
+ * @param set The bytes looked for, in any order; the empty text finds nothing.
+ * @return The byte's index in the text, or #TB_TEXT_NOT_FOUND. */
 TB_API size_t tb_text_find_any(tb_text text, size_t begin, size_t end, tb_text set);
 
-/** @brief Find the last byte in a range that is one of the bytes of `set`. */
+/** @brief Find the last byte in a range that is one of the bytes of `set`.
+ * @param text The text searched.
+ * @param begin Start of the range; at most `end`.
+ * @param end End of the range; at most the length, or #TB_TEXT_END.
+ * @param set The bytes looked for, in any order; the empty text finds nothing.
+ * @return The byte's index in the text, or #TB_TEXT_NOT_FOUND. */
 TB_API size_t tb_text_rfind_any(tb_text text, size_t begin, size_t end, tb_text set);
 
 /**
  * @brief Find the first occurrence of a pattern that lies wholly in a range.
  * The empty pattern is found at `begin`.
+ * @param text The text searched.
+ * @param begin Start of the range; at most `end`.
+ * @param end End of the range; at most the length, or #TB_TEXT_END.
+ * @param pattern The bytes to find, in their order.
+ * @return The index in the text where the occurrence begins, or #TB_TEXT_NOT_FOUND, as for a
+ * pattern longer than the range.
  */
 TB_API size_t tb_text_find(tb_text text, size_t begin, size_t end, tb_text pattern);
 
 /**
  * @brief Find the last occurrence of a pattern that lies wholly in a range.
  * The empty pattern is found at the end of the range.
+ * @param text The text searched.
+ * @param begin Start of the range; at most `end`.
+ * @param end End of the range; at most the length, or #TB_TEXT_END.
+ * @param pattern The bytes to find, in their order.
+ * @return The index in the text where the occurrence begins, or #TB_TEXT_NOT_FOUND, as for a
+ * pattern longer than the range.
  */
 TB_API size_t tb_text_rfind(tb_text text, size_t begin, size_t end, tb_text pattern);
 
 /**
  * @brief Measure the run of bytes from a set at the start of a range.
+ * @param text The text measured.
+ * @param begin Start of the range; at most `end`.
+ * @param end End of the range; at most the length, or #TB_TEXT_END.
+ * @param set The bytes the run is made of, such as #TB_TEXT_WHITESPACE; the empty text gives 0.
  * @return The number of bytes in the run.
  */
 TB_API size_t tb_text_span(tb_text text, size_t begin, size_t end, tb_text set);
 
 /**
  * @brief Measure the run of bytes from a set at the end of a range.
+ * @param text The text measured.
+ * @param begin Start of the range; at most `end`.
+ * @param end End of the range; at most the length, or #TB_TEXT_END.
+ * @param set The bytes the run is made of, such as #TB_TEXT_WHITESPACE; the empty text gives 0.
  * @return The number of bytes in the run, counted back from the end.
  */
 TB_API size_t tb_text_rspan(tb_text text, size_t begin, size_t end, tb_text set);
@@ -205,6 +261,8 @@ TB_API size_t tb_text_rspan(tb_text text, size_t begin, size_t end, tb_text set)
  * @brief Copy the bytes of a text, so that the copy outlives the original.
  * @param allocator Where the bytes come from, or NULL for the heap.
  * @param text The text to copy.
+ * @return A text with bytes of its own, the caller's to release with tb_text_free() and the same
+ * allocator; the empty text, which has none, for an empty one.
  */
 TB_API tb_text tb_text_copy(const tb_allocator *allocator, tb_text text);
 
@@ -218,7 +276,12 @@ TB_API tb_text tb_text_copy(const tb_allocator *allocator, tb_text text);
  */
 TB_API char *tb_text_to_cstr(const tb_allocator *allocator, tb_text text);
 
-/** @brief Join two texts end to end. */
+/** @brief Join two texts end to end.
+ * @param allocator Where the bytes come from, or NULL for the heap.
+ * @param left The bytes that come first.
+ * @param right The bytes that follow them.
+ * @return A text with bytes of its own, the caller's to release with tb_text_free() and the same
+ * allocator; the empty text, which has none, when both are empty. */
 TB_API tb_text tb_text_cat(const tb_allocator *allocator, tb_text left, tb_text right);
 
 /**
@@ -227,14 +290,25 @@ TB_API tb_text tb_text_cat(const tb_allocator *allocator, tb_text left, tb_text 
  * @param texts `count` texts; may be NULL only when `count` is 0.
  * @param count Number of texts.
  * @param separator Placed between neighbors; the empty text for none.
+ * @return A text with bytes of its own, the caller's to release with tb_text_free() and the same
+ * allocator; the empty text, which has none, when there is nothing to join.
  */
 TB_API tb_text tb_text_join(const tb_allocator *allocator, const tb_text *texts, size_t count,
                             tb_text separator);
 
-/** @brief Make a text of `count` copies of another, end to end. */
+/** @brief Make a text of `count` copies of another, end to end.
+ * @param allocator Where the bytes come from, or NULL for the heap.
+ * @param text The text to repeat.
+ * @param count How many copies; 0 gives the empty text.
+ * @return A text with bytes of its own, the caller's to release with tb_text_free() and the same
+ * allocator; the empty text, which has none, when `count` is 0 or `text` is empty. */
 TB_API tb_text tb_text_repeat(const tb_allocator *allocator, tb_text text, size_t count);
 
-/** @brief Make a text with the bytes of another in reverse order. For ASCII. */
+/** @brief Make a text with the bytes of another in reverse order. For ASCII.
+ * @param allocator Where the bytes come from, or NULL for the heap.
+ * @param text The text to reverse.
+ * @return A text of the same length with bytes of its own, the caller's to release with
+ * tb_text_free() and the same allocator; the empty text, which has none, for an empty one. */
 TB_API tb_text tb_text_reverse(const tb_allocator *allocator, tb_text text);
 
 /**
@@ -249,6 +323,8 @@ TB_API tb_text tb_text_reverse(const tb_allocator *allocator, tb_text text);
  * @param from The bytes to replace. When a byte occurs twice, its last
  * counterpart is used.
  * @param to Their counterparts; a text with the length of `from`.
+ * @return A text of the length of `text` with bytes of its own, the caller's to release with
+ * tb_text_free() and the same allocator; the empty text, which has none, for an empty one.
  */
 TB_API tb_text tb_text_map(const tb_allocator *allocator, tb_text text, tb_text from, tb_text to);
 
