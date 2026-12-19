@@ -67,7 +67,6 @@ sound.h 16
 table.h 12
 tar.h 5
 thread.h 2
-ui.h 96
 utf8.h 2
 vcs.h 6
 virtual_memory.h 3
