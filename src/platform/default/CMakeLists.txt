@@ -22,6 +22,7 @@ set(TB_PLATFORM_DEFAULT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/terminal.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/thread.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/time.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/watch.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/window.c"
     CACHE INTERNAL "Default platform adapter sources")
 

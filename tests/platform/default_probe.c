@@ -20,6 +20,7 @@
 #include "badger/system.h"
 #include "badger/terminal.h"
 #include "badger/thread.h"
+#include "badger/watch.h"
 #include "badger/window.h"
 
 #include "tb_test.h"
@@ -928,6 +929,25 @@ TB_TEST(platform_default, tb_window_show_cursor)
 TB_TEST(platform_default, tb_mouse_button_name)
 {
     (void)tb_mouse_button_name(TB_MOUSE_BUTTON_LEFT);
+}
+
+TB_TEST(platform_default, tb_watch_open)
+{
+    tb_watch *watch = NULL;
+
+    (void)tb_watch_open((tb_path_view){".", 1}, NULL, &watch);
+}
+
+TB_TEST(platform_default, tb_watch_close)
+{
+    tb_watch_close(NULL);
+}
+
+TB_TEST(platform_default, tb_watch_next)
+{
+    tb_watch_event event = {0};
+
+    (void)tb_watch_next(NULL, 0, &event);
 }
 
 TB_TEST(platform_default, tb_terminal_open)

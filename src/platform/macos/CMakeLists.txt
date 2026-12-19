@@ -98,3 +98,13 @@ set(TB_TERMINAL_DRIVER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../posix/terminal.c"
     CACHE INTERNAL "Selected terminal driver sources")
 target_sources(badger PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
 target_sources(badger_static PRIVATE ${TB_TERMINAL_DRIVER_SOURCES})
+
+# Directory watching: the shared front, then FSEvents behind it, through
+# CoreServices and CoreFoundation loaded at run time. It is built on the foundation modules, as
+# windowing is.
+set(TB_WATCH_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/watch.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/watch.c"
+    CACHE INTERNAL "Selected directory watching sources")
+target_sources(badger PRIVATE ${TB_WATCH_SOURCES})
+target_sources(badger_static PRIVATE ${TB_WATCH_SOURCES})

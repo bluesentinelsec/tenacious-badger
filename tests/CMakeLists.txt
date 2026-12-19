@@ -153,6 +153,7 @@ set(TB_TEST_CASE_SOURCES
     core/text_test.c
     core/thread_safety_test.c
     core/utf8_test.c
+    core/watcher_test.c
     core/xp_test.c
     font/font_builder.c
     font/font_catalog_test.c
@@ -310,6 +311,7 @@ set(TB_TEST_CASE_SOURCES
     anim/anim_test.c
     platform/audio_device_test.c
     platform/gamepad_test.c
+    platform/watch_test.c
     platform/window_test.c
     settings/engine_settings_test.c
     settings/settings_test.c
@@ -662,7 +664,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_APP_SOURCES} ${TB_MODULE_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
     ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES}
-    ${TB_TERMINAL_DRIVER_SOURCES} ${TB_MRUBY_OBJECTS})
+    ${TB_TERMINAL_DRIVER_SOURCES} ${TB_WATCH_SOURCES} ${TB_MRUBY_OBJECTS})
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_AUDIO_DEVICE_SOURCES)
     # Named null PCMs let the ALSA test open a late registry entry on any host.
@@ -1157,13 +1159,14 @@ set(TB_PLATFORM_INTERFACE_HEADERS
     "${PROJECT_SOURCE_DIR}/include/badger/system.h"
     "${PROJECT_SOURCE_DIR}/include/badger/terminal.h"
     "${PROJECT_SOURCE_DIR}/include/badger/thread.h"
+    "${PROJECT_SOURCE_DIR}/include/badger/watch.h"
     "${PROJECT_SOURCE_DIR}/include/badger/window.h")
 list(JOIN TB_PLATFORM_INTERFACE_HEADERS "," tb_platform_interface_headers)
 add_test(NAME platform_default.every_function_reports_not_implemented
     COMMAND "${CMAKE_COMMAND}" "-DTB_PROBE=$<TARGET_FILE:tb_platform_default_probe>"
         "-DTB_HEADERS=${tb_platform_interface_headers}"
         "-DTB_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
-        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c"
+        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/watch.c"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformDefault.cmake")
 # The package key: compiled in from a key file and from a password, it comes
 # back whole and is nowhere in the executable; and keys are made and kept.
