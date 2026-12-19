@@ -20,6 +20,10 @@
  */
 #define TB_VERSION_RELEASE "@TB_VERSION_RELEASE@"
 
+/* The build writes the three numbers below in place of their names, which
+ * are not C until it has: the formatter leaves them as they are. */
+/* clang-format off */
+
 /** @brief The release's major number: `MAJOR` of `MAJOR.MINOR.PATCH`.
  *
  * A number, so that the preprocessor compares it. It is the version of the
@@ -34,6 +38,8 @@
 
 /** @brief The release's patch number; see #TB_VERSION_MAJOR. */
 #define TB_VERSION_PATCH @TB_VERSION_PATCH@
+
+/* clang-format on */
 
 /** @brief Semantic version of this build.
  *

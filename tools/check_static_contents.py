@@ -21,8 +21,11 @@ How it knows:
    symbols each defines and each refers to: with `dumpbin` from the archive
    on Windows, where the archive records each object's path; with `nm` from
    the objects of the build tree elsewhere, where it does not.
-2. **Which subsystem an object is of**, from its path under `src/`:
-   SUBSYSTEMS below.
+2. **Which subsystem an object is of**, from its source's path under `src/`:
+   SUBSYSTEMS below. A build names an object after its source's path, but
+   for one kind: Visual Studio's projects name an object by its source's
+   name alone unless two sources of a project share it. Such an object's
+   source is looked for by that name under `--sources`, the library's `src`.
 3. **What the program holds.** Its external symbols: from the linker's map
    on Windows (`/MAP`), from `nm` elsewhere. An object is in the program
    when the program holds a symbol that the object, and no other object of
@@ -67,7 +70,19 @@ SUBSYSTEMS = {
 # CMakeFiles/<target>.dir/, then the source's path from that directory.
 # src/CMakeFiles/badger_static.dir/gui/gui.c.obj is gui/gui.c, and
 # src/mruby/CMakeFiles/tb_mruby.dir/core/vm.c.o is mruby/core/vm.c.
-OBJECT_PATH = re.compile(r'(?:^|/)src/((?:[^/]+/)*?)CMakeFiles/[^/]+\.dir/(.+)\.(?:obj|o)$')
+OBJECT_PATH = re.compile(r'^(?:.*/)?src/((?:[^/]+/)*?)CMakeFiles/[^/]+\.dir/(.+)\.(?:obj|o)$')
+# The same, as a Visual Studio project lays it out: the project's directory
+# under src/, which the archive leaves out for the library's own project,
+# then <target>.dir/<configuration>/, then the source's name without its
+# extension, or its path with it where two sources share a name:
+# badger_static.dir/Debug/allocator.obj and
+# badger_static.dir/Debug//core/audio_device.c.obj.
+# Directories under src/ whose sources are another project's than the
+# library's own: the Ruby VM is compiled by a project in its directory, so a
+# source there is never one of an object the library's own project named.
+OTHER_PROJECTS = ('mruby/',)
+VS_OBJECT_PATH = re.compile(r'^(?:(?:.*/)?src/((?:[^/]+/)*?))?[^/]+\.dir/'
+                            r'(?:Debug|Release|RelWithDebInfo|MinSizeRel)/+(.+)\.obj$')
 
 # A line of dumpbin /archivemembers that names an object.
 MEMBER = re.compile(r'^Archive member name at [0-9A-Fa-f]+: \S+\s+(.+)$')
@@ -88,36 +103,73 @@ NM_FILE = re.compile(r'^(.+):$')
 
 
 class LibraryObject:
-    """An object of the library: its source, and the symbols it defines and refers to."""
+    """An object of the library: its source, and the symbols it defines and
+    refers to. Where a build does not say which of several sources of one
+    name an object was made from, `sources` holds them all."""
 
-    def __init__(self, source):
-        self.source = source
+    def __init__(self, sources):
+        self.sources = [sources] if isinstance(sources, str) else list(sources)
+        self.source = self.sources[0]
         self.defined = set()
         self.undefined = set()
 
     def subsystems(self):
         return [name for name, patterns in SUBSYSTEMS.items()
-                if any(re.search(pattern, self.source) for pattern in patterns)]
+                if any(re.search(pattern, source) for pattern in patterns
+                       for source in self.sources)]
 
 
-def source_of(member):
-    """An object's source, under src/: 'gui/gui.c' for
-    'src/CMakeFiles/badger_static.dir/gui/gui.c.obj'. None for an object that
-    is not the library's."""
-    found = OBJECT_PATH.search(member.strip().replace('\\', '/'))
+def index_sources(directory):
+    """The library's sources by name: 'allocator' to ['core/allocator.c']."""
+    index = {}
+    if directory is None:
+        return index
+    for path in sorted(Path(directory).rglob('*.c')):
+        index.setdefault(path.stem, []).append(path.relative_to(directory).as_posix())
+    return index
+
+
+def sources_of(member, index=None):
+    """The sources an object may have been made from, under src/:
+    ['gui/gui.c'] for 'src/CMakeFiles/badger_static.dir/gui/gui.c.obj'. More
+    than one only for an object a Visual Studio project named by its
+    source's name alone, when several sources under its project's directory
+    have that name: other platforms' of the same part. None for an object
+    that is not the library's."""
+    path = member.strip().replace('\\', '/')
+    found = OBJECT_PATH.search(path)
+    if found is not None:
+        return [found.group(1) + found.group(2)]
+    found = VS_OBJECT_PATH.search(path)
     if found is None:
         return None
-    return found.group(1) + found.group(2)
+    directory = found.group(1) or ''
+    rest = found.group(2)
+    if '/' in rest or rest.endswith('.c'):
+        return [directory + rest]
+    candidates = [source for source in (index or {}).get(rest, [])
+                  if source.startswith(directory) and
+                  (directory or not source.startswith(OTHER_PROJECTS))]
+    # A source the build wrote for itself is not under src/: it is named as
+    # if it were in its project's directory.
+    return candidates or [directory + rest + '.c']
 
 
-def read_dumpbin(text):
+def source_of(member, index=None):
+    """An object's source, the first of sources_of(); None for an object that
+    is not the library's."""
+    sources = sources_of(member, index)
+    return sources[0] if sources else None
+
+
+def read_dumpbin(text, index=None):
     """The library's objects, from `dumpbin /archivemembers /symbols`."""
     objects = []
     current = None
     for line in text.splitlines():
         member = MEMBER.match(line)
         if member:
-            source = source_of(member.group(1))
+            source = sources_of(member.group(1), index)
             current = LibraryObject(source) if source is not None else None
             if current is not None:
                 objects.append(current)
@@ -271,7 +323,7 @@ def library_objects(arguments):
     if arguments.library:
         text = run([arguments.dumpbin, '/nologo', '/archivemembers', '/symbols',
                     str(arguments.library)])
-        return read_dumpbin(text)
+        return read_dumpbin(text, index_sources(arguments.sources))
     files = sorted(path for directory in arguments.objects for suffix in ('*.o', '*.obj')
                    for path in Path(directory).rglob(suffix))
     if not files:
@@ -434,6 +486,31 @@ def self_test():
     expect(source_of(r'src\mruby\CMakeFiles\tb_mruby.dir\core\vm.c.obj') == 'mruby/core/vm.c',
            'an object of a target in a directory of its own')
     expect(source_of('main.c.o') is None, 'an object that is not the library\'s')
+    # As a Visual Studio project names them.
+    index = {'allocator': ['core/allocator.c'], 'hash': ['core/hash.c', 'mruby/core/hash.c'],
+             'gl_context': ['rhi/linux/gl_context.c', 'rhi/win32/gl_context.c'],
+             'vm': ['mruby/core/vm.c'], 'window': ['core/window.c', 'platform/win32/window.c']}
+    expect(sources_of(r'badger_static.dir\Debug\allocator.obj', index) == ['core/allocator.c'],
+           'an object named by its source\'s name alone')
+    expect(sources_of(r'badger_static.dir\Release\\core\audio_device.c.obj', index) ==
+           ['core/audio_device.c'], 'an object named by its source\'s path')
+    expect(sources_of(r'C:\b\src\mruby\tb_mruby.dir\Debug\vm.obj', index) ==
+           ['mruby/core/vm.c'], 'an object of a project in a directory of its own')
+    expect(sources_of(r'C:\b\src\mruby\tb_mruby.dir\Debug\gems\fiber\fiber.c.obj', index) ==
+           ['mruby/gems/fiber/fiber.c'], 'such an object named by its source\'s path')
+    expect(sources_of(r'C:\b\src\font\badger_font_data.dir\Debug\font_59.obj', index) ==
+           ['font/font_59.c'], 'an object of a source the build wrote')
+    expect(sources_of(r'badger_static.dir\Debug\gl_context.obj', index) ==
+           ['rhi/linux/gl_context.c', 'rhi/win32/gl_context.c'],
+           'an object whose name several platforms\' sources have')
+    expect(LibraryObject(['rhi/linux/gl_context.c', 'rhi/win32/gl_context.c']).subsystems() ==
+           ['rhi'], 'such an object\'s subsystem')
+    expect(sources_of(r'badger_static.dir\Debug\hash.obj', index) == ['core/hash.c'],
+           'the library\'s own object is not the Ruby VM\'s of the same name')
+    expect(sources_of(r'C:\b\src\mruby\tb_mruby.dir\Debug\hash.obj', index) ==
+           ['mruby/core/hash.c'], 'and the Ruby VM\'s is not the library\'s')
+    expect(sources_of(r'C:\src\game\build\src\mruby\tb_mruby.dir\Debug\vm.obj', index) ==
+           ['mruby/core/vm.c'], 'a build under a directory named src')
 
     objects = read_dumpbin(SELF_TEST_DUMPBIN)
     expect([found.source for found in objects] ==
@@ -513,6 +590,9 @@ def main():
     parser.add_argument('--archive', type=Path, help='with --objects: the static library, to '
                         'check that the directories given hold all of its objects')
     parser.add_argument('--ar', default='ar', help='the ar to run')
+    parser.add_argument('--sources', type=Path, help='with --library: the library\'s src '
+                        'directory, where the source of an object named without its '
+                        'directory is looked for')
     parser.add_argument('--dumpbin', default='dumpbin', help='the dumpbin to run')
     parser.add_argument('--nm', default='nm', help='the nm to run')
     parser.add_argument('--without', action='append', default=[],

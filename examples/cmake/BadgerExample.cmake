@@ -93,6 +93,7 @@ function(_badger_example_check_contents target)
         endif()
         list(APPEND arguments --map "${map}"
             --library "$<TARGET_FILE:TenaciousBadger::badger_static>"
+            --sources "${TenaciousBadger_SOURCE_DIR}/src"
             --dumpbin "${TB_DUMPBIN}")
     else()
         # An archive forgets its objects' directories, which say what each
