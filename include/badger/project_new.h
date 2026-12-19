@@ -172,7 +172,9 @@ TB_API bool tb_project_plan_set(tb_project_plan *plan, tb_project_field field, c
  */
 TB_API const char *tb_project_plan_get(tb_project_plan *plan, tb_project_field field);
 
-/** @brief Whether a field was given a value. @param plan Required. @param field Any field. */
+/** @brief Whether a field was given a value. @param plan Required. @param field Any field.
+ * @return true when tb_project_plan_set() kept a value for the field; false while the field has
+ * its default, and for a value that is no field. */
 TB_API bool tb_project_plan_given(const tb_project_plan *plan, tb_project_field field);
 
 /**
@@ -200,6 +202,9 @@ TB_API bool tb_project_plan_check_destination(tb_project_plan *plan, char *messa
  * @brief Whether the destination holds a repository already, which the
  * project reuses: a directory that holds only `.git`.
  * @param plan Required.
+ * @return true when the directory holds one entry and no other, a version-control backend's own
+ * directory; false otherwise, as where the directory does not exist or the directory field is not
+ * a path.
  */
 TB_API bool tb_project_plan_reuses_repository(tb_project_plan *plan);
 
@@ -207,6 +212,8 @@ TB_API bool tb_project_plan_reuses_repository(tb_project_plan *plan);
  * @brief Whether the plan makes a repository: its version control is not
  * `none`, and the destination has none to reuse.
  * @param plan Required.
+ * @return false where the version control is `none`, given or by default, and where the
+ * destination's repository is reused; true otherwise.
  */
 TB_API bool tb_project_plan_makes_repository(tb_project_plan *plan);
 
@@ -241,7 +248,8 @@ TB_API size_t tb_project_plan_files(tb_project_plan *plan, const char **names, s
  */
 TB_API void tb_project_plan_set_examples(tb_project_plan *plan, bool examples);
 
-/** @brief Whether the plan writes the examples. @param plan Required. */
+/** @brief Whether the plan writes the examples. @param plan Required.
+ * @return true unless tb_project_plan_set_examples() left them out; true for a new plan. */
 TB_API bool tb_project_plan_examples(const tb_project_plan *plan);
 
 /**
@@ -267,19 +275,23 @@ TB_API const char *tb_project_plan_file_text(tb_project_plan *plan, const char *
 TB_API tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *message,
                                                      size_t capacity);
 
-/** @brief A field's flag: "--name". @param field Less than TB_PROJECT_FIELD_COUNT. */
+/** @brief A field's flag: "--name". @param field Less than TB_PROJECT_FIELD_COUNT.
+ * @return A string with static storage duration. Never NULL. */
 TB_API const char *tb_project_field_flag(tb_project_field field);
 
 /** @brief A field's label, for a question: "Name". @param field Less than TB_PROJECT_FIELD_COUNT.
- */
+ * @return A string with static storage duration. Never NULL. */
 TB_API const char *tb_project_field_label(tb_project_field field);
 
 /** @brief Whether a field is asked for when it was not given: the first six.
- * @param field Less than TB_PROJECT_FIELD_COUNT. */
+ * @param field Less than TB_PROJECT_FIELD_COUNT.
+ * @return true for #TB_PROJECT_FIELD_NAME through #TB_PROJECT_FIELD_LICENSE; false for the rest. */
 TB_API bool tb_project_field_asked(tb_project_field field);
 
 /** @brief The type's description, for a summary: "a command-line program".
- * @param type A type, as `--type` gives it. @return Never NULL. */
+ * @param type A type, as `--type` gives it.
+ * @return A string with static storage duration; "a project type to come" for any type but `tool`.
+ * Never NULL. */
 TB_API const char *tb_project_type_summary(const char *type);
 
 #endif

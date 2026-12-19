@@ -24,7 +24,6 @@ naming.h 4
 options_menu.h 1
 package.h 5
 project.h 10
-project_new.h 12
 rhi.h 1
 rng.h 7
 ruby_format.h 4
