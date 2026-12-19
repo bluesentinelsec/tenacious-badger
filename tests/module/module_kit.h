@@ -13,6 +13,7 @@
 #include "badger/gui.h"
 #include "badger/module.h"
 #include "badger/scene.h"
+#include "badger/script.h"
 #include "badger/vfs.h"
 
 #include <stddef.h>
@@ -25,6 +26,7 @@ typedef struct kit_host
     tb_scene_stack *scenes;
     tb_command_registry *commands;
     tb_gui *gui;
+    tb_script_libraries *ruby;
     tb_vfs *vfs; /* holds the scene the cases run */
     tb_module_registry *modules;
 } kit_host;

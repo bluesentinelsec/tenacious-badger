@@ -38,7 +38,7 @@ if (tb_script_create(&config, &script) == TB_SCRIPT_OK)
 
 | Ruby | What it does |
 | --- | --- |
-| `require("lib/ship")` | Runs the first `<root>/lib/ship.rb` of the roots, in their order, the first time, and returns true; after that, returns false. ".rb" may be written or left out. |
+| `require("lib/ship")` | Runs the first `<root>/lib/ship.rb` of the roots, in their order, the first time, and returns true; after that, returns false. ".rb" may be written or left out. A name a native library of the state has, `require("github.com/someone/weather")`, defines that library's classes instead ([below](#native-libraries-ruby-defined-in-c)). |
 | `require_relative("engine")` | The same, from the directory of the file that calls it, in its root. |
 | `print`, `puts`, `p` | Write one record each to the state's log, at INFO; with no log, nowhere. They return what Ruby's return. |
 | `Badger::Log` | The engine's loggers, by name: `Badger::Log.get("app.net").info("connected to #{host}")`. See [logging](logging.md#ruby). |
@@ -97,6 +97,67 @@ thread: a budget of instructions, or a watchdog, is to come (#490).
 **Memory.** The Ruby heap comes from the configuration's allocator, or the
 engine's heap. When it has no memory to give, the script that asked raises
 NoMemoryError, the call returns `TB_SCRIPT_NO_MEMORY`, and the state goes on.
+
+## Native libraries: Ruby defined in C
+
+A native module gives Ruby its classes by defining them in C when a script
+requires it (decision [0036](decisions/0036-packages.md)): a Ruby author
+calls them and never writes a C signature. `badger/script.h` has the API,
+in its group "Ruby defined in C"; `src/script/script_native.c` has the code.
+
+```ruby
+require("github.com/someone/weather")
+station = Weather::Station.new("Seattle")
+reading = station.reading
+```
+
+**The primitive layer** defines in a state now, without mruby's headers:
+
+| C | What it does |
+| --- | --- |
+| `tb_script_define_class(script, &class)` | A class of a full name (`Weather::Station`), its methods each a C function of a fixed number of arguments, of its instances or of the class itself; the modules of its path are made where they are not |
+| `tb_script_define_error(script, name)` | A subclass of `Badger::Error`, for the class's methods to raise and scripts to rescue |
+| `tb_script_call_integer`, `_float`, `_string`, `_bool` | A method's argument; one of another class leaves a TypeError pending that names the argument and the method |
+| `tb_script_call_set_object`, `tb_script_call_object` | The C object an instance wraps: given in `initialize`, released by the class's `release` when the instance is collected or its state destroyed |
+| `tb_script_return_integer`, `_float`, `_string`, `_bool` | What the method returns; `nil` when it gives nothing |
+| `tb_script_call_raise(call, "Weather::Error", message)` | An error raised when the function returns; NULL for `Badger::Error` itself |
+
+**A method never longjmps through C.** What a helper would raise is left
+pending in the call, and raised in Ruby once the function returns, the
+first one only. A method's own cleanup always runs. A count of arguments
+other than its own is an ArgumentError before the function is called.
+
+**The productivity layer** is a registry of native libraries
+(`tb_script_libraries`), each a name and the function that defines it. A
+state is given one in its configuration (`libraries`), and `require` finds
+a library there by its name before it looks for a file:
+
+- **The name** is the library's import name: its native module's path,
+  `github.com/someone/weather`, or that path and the library's name in a
+  package of several, `github.com/someone/kit/audio`. It is a name a script
+  may require, without ".rb" and without a component `.` or `..`.
+- **Once in a state.** The first `require` runs the definitions and
+  returns true; the next returns false. A state that does not require a
+  library does not have it, and its definitions are not run there.
+- **A name of nothing** raises LoadError, `TB_SCRIPT_NOT_FOUND` from C,
+  whose message names what was asked, the file looked for, and whether the
+  state has no library of the name or was given no libraries.
+- **Definitions that fail** raise LoadError with why. The state still
+  counts as holding the library, since it may have defined a part of it.
+
+**Reloading.** A native module adds its library to the registry its host
+lends it (`tb_module_host::ruby`) and removes it in `unload`. What a state
+defined is never torn out of it: its methods point into the module's code.
+So `tb_script_libraries_remove()` refuses with `TB_SCRIPT_IN_USE` while a
+state that required the library is not destroyed, and a module asks
+`tb_script_libraries_users()` first and refuses to unload, with
+`TB_MODULE_BUSY`. Once the states are gone the module unloads, is taken
+again, adds its library again, and the states made afterwards define the
+new code ([modules](modules.md#reloading)).
+
+**Not done:** a superclass other than Object; arguments that are optional,
+keywords or a block; values other than nil, booleans, Integers, Floats and
+Strings; methods of a module that is not a class (#747).
 
 ## Actors
 
@@ -593,6 +654,15 @@ failing at its own line, and `run_main` over a fixture tool
 fixture project (`tests/data/script/debug`), and checks each stop in order
 and what it shows; in a Release build it checks that the debugger says it
 is not there.
+`tests/script/script_native_test.c` tests Ruby defined in C
+(`script_native.*`): a library registered, required and called with each
+kind of argument and value; required twice, defined once; not defined in a
+state that does not require it; a name of nothing raising with the name;
+a library a state holds refused removal, and added again for the states
+made afterwards; each error of a method raised in Ruby; objects released
+when collected; definitions that fail, and those refused, with why. The
+kit's library is required and called in `module_kit.*` and
+`module_kit_shared.*`, linked in and loaded.
 `tests/mruby/mruby_api_test.c` holds the C entry points that no Ruby method
 reaches, among them compiling that runs out of memory at each allocation in
 turn, which must leave nothing behind.

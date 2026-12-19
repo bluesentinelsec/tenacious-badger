@@ -2,8 +2,10 @@
  *
  * The module is the kit (kit.c, kit.h), which adds one entry to each
  * registry it is lent: an application profile, a component type and its
- * behavior, a file format with a migration, a command, a kind of widget and
- * a look. This program makes those registries, lends them, takes the kit,
+ * behavior, a file format with a migration, a command, a kind of widget, a
+ * look, and a native library of Ruby, a class whose methods are C that a
+ * script requires by name. This program makes those registries, lends
+ * them, takes the kit,
  * and uses each entry by its name, as it would use one of the library's
  * own. Then it reloads the kit, unloads it, and sees that nothing of it is
  * left.
@@ -26,6 +28,7 @@
 #include "badger/gui.h"
 #include "badger/module.h"
 #include "badger/scene.h"
+#include "badger/script.h"
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/terminal.h"
@@ -52,6 +55,7 @@ typedef struct host
     tb_scene_stack *scenes;
     tb_command_registry *commands;
     tb_gui *gui;
+    tb_script_libraries *ruby;
     tb_vfs *vfs; /* holds the scene the tour runs */
     tb_module_registry *modules;
 } host;
@@ -119,6 +123,7 @@ static bool host_open(host *program)
                       .commands = tb_command_registry_create(),
                       /* A GUI with no window: nothing here draws text. */
                       .gui = tb_gui_create(&(tb_gui_options){0}),
+                      .ruby = tb_script_libraries_create(),
                       .vfs = tb_vfs_create(NULL)};
     tb_gui_resize(program->gui, 640, 480, 1.0f);
     /* Every registry the program has is lent: the module says which it
@@ -127,7 +132,8 @@ static bool host_open(host *program)
                                                                    .profiles = program->profiles,
                                                                    .data = program->data,
                                                                    .scenes = program->scenes,
-                                                                   .commands = program->commands});
+                                                                   .commands = program->commands,
+                                                                   .ruby = program->ruby});
     return tb_data_register_engine(program->data) == TB_DATA_OK &&
            tb_vfs_mount(program->vfs, "", 0, (tb_vfs_source){.functions = &scene_source}, 0) ==
                TB_VFS_OK;
@@ -145,6 +151,7 @@ static bool host_close(host *program)
     tb_scene_stack_destroy(program->scenes);
     tb_data_registry_destroy(program->data);
     tb_app_profiles_destroy(program->profiles);
+    tb_script_libraries_destroy(program->ruby);
     tb_vfs_destroy(program->vfs);
     return refused == 0;
 }
@@ -300,6 +307,42 @@ static bool tour_gui(const tb_command_call *call, const host *program)
     return built && drawn_by_look;
 }
 
+/* The native library of Ruby: a script requires it by the module's name,
+ * and makes and turns a dial whose methods are the kit's C. The state is
+ * destroyed after, as it must be before the kit can be unloaded. */
+static bool tour_ruby(const tb_command_call *call, const host *program)
+{
+    static const char source[] = "require(\"" KIT_RUBY_LIBRARY "\")\n"
+                                 "dial = Kit::Dial.new(2.0)\n"
+                                 "dial.turn(0.25)\n"
+                                 "turns = dial.turn(0.25)\n"
+                                 "if turns != 1.0\n"
+                                 "  raise(Badger::Error, \"the dial turned #{turns} times\")\n"
+                                 "end\n";
+    tb_script_config config = TB_SCRIPT_CONFIG_INIT;
+    tb_script *script = NULL;
+    bool turned = false;
+
+    config.vfs = program->vfs;
+    config.libraries = program->ruby;
+    if (tb_script_create(&config, &script) != TB_SCRIPT_OK)
+    {
+        return false;
+    }
+    if (tb_script_eval(script, "tour.rb", source, sizeof(source) - 1) == TB_SCRIPT_OK)
+    {
+        turned = true;
+        (void)tb_command_print(call, "ruby       %s: required as \"%s\", turned 1.0 times\n",
+                               KIT_RUBY_CLASS, KIT_RUBY_LIBRARY);
+    }
+    else
+    {
+        tb_command_error(call, "%s", tb_script_last_error(script)->message);
+    }
+    tb_script_destroy(script);
+    return turned;
+}
+
 /* The program's default command. The kit's own command is run by the
  * command line, as this one is: `module kit-greet`. */
 static int tour(const tb_command_call *call)
@@ -311,7 +354,7 @@ static int tour(const tb_command_call *call)
     (void)tb_command_print(call, "module     %s %s, %s\n", kit->name, kit->version,
                            loaded ? "loaded from its shared library" : "linked in");
     if (!tour_profile(call, program) || !tour_component(call, program) ||
-        !tour_format(call, program) || !tour_gui(call, program))
+        !tour_format(call, program) || !tour_gui(call, program) || !tour_ruby(call, program))
     {
         tb_command_error(call, "an entry of the kit did not do its work");
         return EXIT_FAILURE;
@@ -329,7 +372,8 @@ static bool nothing_of_the_kit(const host *program)
            tb_data_find_type(program->data, KIT_NOTES_TYPE) == NULL &&
            tb_command_find(program->commands, KIT_COMMAND) == NULL &&
            tb_gui_find_class(program->gui, KIT_WIDGET) == NULL &&
-           tb_gui_find_look(program->gui, KIT_LOOK) == NULL;
+           tb_gui_find_look(program->gui, KIT_LOOK) == NULL &&
+           tb_script_libraries_find(program->ruby, KIT_RUBY_LIBRARY) == NULL;
 }
 
 int main(int count, char **values)

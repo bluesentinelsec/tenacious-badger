@@ -94,7 +94,7 @@ void tb_script_release_text(char **text)
     }
 }
 
-static void tb_script_names_push(tb_script_names *names, char *name)
+void tb_script_names_push(tb_script_names *names, char *name)
 {
     if (names->count == names->capacity)
     {
@@ -107,7 +107,7 @@ static void tb_script_names_push(tb_script_names *names, char *name)
     names->count += 1;
 }
 
-static size_t tb_script_names_find(const tb_script_names *names, const char *name)
+size_t tb_script_names_find(const tb_script_names *names, const char *name)
 {
     for (size_t index = 0; index < names->count; index++)
     {
@@ -119,7 +119,7 @@ static size_t tb_script_names_find(const tb_script_names *names, const char *nam
     return SIZE_MAX;
 }
 
-static void tb_script_names_release(tb_script_names *names)
+void tb_script_names_release(tb_script_names *names)
 {
     for (size_t index = 0; index < names->count; index++)
     {
@@ -437,7 +437,7 @@ static bool tb_script_is_device(const char *part, size_t length)
 
 /* Why a script may not require a name, or NULL when it may. The VFS refuses
  * some of these too; a script is told each in its own words. */
-static const char *tb_script_name_fault(const char *name)
+const char *tb_script_name_fault(const char *name)
 {
     const size_t length = tb_str_length(name);
     if (length == 0)
@@ -665,7 +665,10 @@ static char *tb_script_locate(tb_script *script, const char *directory, const ch
     if (found == NULL && refusal == NULL && first != NULL)
     {
         /* In no root: the first is the name its error gives. */
-        char *message = tb_fmt_string(NULL, "cannot load such file -- %s (not found)", first);
+        char *message = tb_fmt_string(
+            NULL, "cannot load such file -- %s (not found: no script %s, and %s)", requested, first,
+            script->libraries == NULL ? "the state was given no native libraries"
+                                      : "no native library of the name is registered");
         *result = tb_script_fail(script, TB_SCRIPT_NOT_FOUND, "LoadError", message, first, 0, "");
         tb_str_free(NULL, message);
         tb_script_release_text(&first);
@@ -1111,6 +1114,16 @@ static mrb_value tb_script_require_from(mrb_state *mrb, const char *directory)
     const char *requested = NULL;
     mrb_get_args(mrb, "z", &requested);
     tb_script_result outcome = TB_SCRIPT_OK;
+    bool native_ran = false;
+    /* A native library is named from the roots, never beside a file. */
+    if (directory == NULL && tb_script_native_require(script, requested, &native_ran, &outcome))
+    {
+        if (outcome != TB_SCRIPT_OK)
+        {
+            tb_script_raise_recorded(script);
+        }
+        return mrb_bool_value(native_ran);
+    }
     char *name = tb_script_locate(script, directory, requested, &outcome);
     if (name == NULL)
     {
@@ -1267,6 +1280,7 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
     made->bytecode = config->bytecode;
     made->log = config->log;
     made->registry = config->registry;
+    made->libraries = config->libraries;
     made->console = config->console == NULL ? tb_script_standard_console() : config->console;
     tb_script_clear_error(made);
     tb_script_result granted =
@@ -1379,6 +1393,7 @@ void tb_script_destroy(tb_script *script)
         tb_script_actor_release(script);
         mrb_close(script->mrb);
     }
+    tb_script_native_release(script);
     tb_script_clear_error(script);
     tb_script_test_release(script);
     tb_script_names_release(&script->required);
@@ -1402,6 +1417,11 @@ tb_script_result tb_script_require(tb_script *script, const char *name)
     TB_ASSERT(script != NULL && name != NULL);
     tb_script_clear_error(script);
     tb_script_result outcome = TB_SCRIPT_OK;
+    bool native_ran = false;
+    if (tb_script_native_require(script, name, &native_ran, &outcome))
+    {
+        return outcome;
+    }
     char *resolved = tb_script_locate(script, NULL, name, &outcome);
     if (resolved == NULL)
     {
@@ -1495,6 +1515,10 @@ const char *tb_script_result_name(tb_script_result result)
         return "limit";
     case TB_SCRIPT_UNAVAILABLE:
         return "unavailable";
+    case TB_SCRIPT_DUPLICATE:
+        return "duplicate";
+    case TB_SCRIPT_IN_USE:
+        return "in use";
     }
     return "unknown result";
 }
