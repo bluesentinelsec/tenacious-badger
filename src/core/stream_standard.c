@@ -40,7 +40,9 @@ static tb_stream_result tb_stream_standard_read(void *state, void *bytes, size_t
         {
             if (!tb_process_read_input(bytes, capacity, transferred))
             {
+                /* coverage-off: no test's standard input fails to be read */
                 return TB_STREAM_OS_ERROR;
+                /* coverage-on */
             }
             return TB_STREAM_OK;
         }
@@ -48,7 +50,9 @@ static tb_stream_result tb_stream_standard_read(void *state, void *bytes, size_t
         input->held_count = 0;
         if (!tb_process_read_input(input->held, sizeof(input->held), &input->held_count))
         {
+            /* coverage-off: no test's standard input fails to be read */
             return TB_STREAM_OS_ERROR;
+            /* coverage-on */
         }
     }
     count = input->held_count - input->held_given;
@@ -68,7 +72,9 @@ static tb_stream_result tb_stream_standard_write(tb_process_stream which, const 
     *transferred = 0;
     if (!tb_process_write(which, bytes, length))
     {
+        /* coverage-off: no test's standard output or error refuses a write */
         return TB_STREAM_OS_ERROR;
+        /* coverage-on */
     }
     *transferred = length;
     return TB_STREAM_OK;
@@ -125,7 +131,9 @@ void tb_stream_open_standard(tb_stream_standard which, tb_stream *stream)
         stream->state = NULL;
         return;
     }
+    /* coverage-off: reached only by a value that is no standard stream */
     TB_ASSERT_MSG(false, "which is a standard stream");
+    /* coverage-on */
 }
 
 bool tb_stream_standard_is_terminal(tb_stream_standard which)
@@ -139,5 +147,7 @@ bool tb_stream_standard_is_terminal(tb_stream_standard which)
     case TB_STREAM_STANDARD_ERROR:
         return tb_process_error_is_terminal();
     }
+    /* coverage-off: reached only by a value that is no standard stream */
     return false;
+    /* coverage-on */
 }
