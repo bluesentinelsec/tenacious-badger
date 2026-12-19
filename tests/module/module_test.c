@@ -217,8 +217,8 @@ TB_TEST(module_registry, a_registry_refuses_what_it_cannot_take_soundly)
     TB_TEST_EXPECT_UINT(tb_module_registry_add(made.modules, &wrong, &error), ==,
                         TB_MODULE_ABI_MISMATCH);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_MODULE_ABI_MISMATCH);
-    TB_TEST_EXPECT(mentions(error.message, "sound: built for module ABI 3"));
-    TB_TEST_EXPECT(mentions(error.message, "this runtime's is 2"));
+    TB_TEST_EXPECT(mentions(error.message, "sound: built for module ABI 4"));
+    TB_TEST_EXPECT(mentions(error.message, "this runtime's is 3"));
 
     wrong = sound;
     wrong.version = "v1";
@@ -257,24 +257,22 @@ TB_TEST(module_registry, a_registry_refuses_what_it_cannot_take_soundly)
     close_case(&made);
 }
 
-/* A module built before the host lent the data model, the scenes and the
- * commands, and before an unload could refuse, was built for ABI 1: its
- * `load` would read a host of another shape, and its `unload` returns
- * nothing. It is refused by its ABI before either is called, with what to
- * do. */
+/* A module built before the host lent Ruby's native libraries was built for
+ * ABI 2: its `load` would read a host of another shape. It is refused by
+ * its ABI before either of its functions is called, with what to do. */
 TB_TEST(module_registry, a_module_of_the_abi_before_is_refused)
 {
     module_case made = {0};
     tb_module_error error = TB_MODULE_ERROR_INIT;
-    const tb_module before = {1u, "before", "0.9.0", test_runtime, load_never, NULL};
+    const tb_module before = {2u, "before", "0.9.0", test_runtime, load_never, NULL};
 
-    TB_TEST_REQUIRE_UINT(TB_ABI_VERSION, ==, 2);
+    TB_TEST_REQUIRE_UINT(TB_ABI_VERSION, ==, 3);
     open_case(&made);
     TB_TEST_EXPECT_UINT(tb_module_registry_add(made.modules, &before, &error), ==,
                         TB_MODULE_ABI_MISMATCH);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_MODULE_ABI_MISMATCH);
     TB_TEST_EXPECT_STRING(error.message, ==,
-                          "before: built for module ABI 1, and this runtime's is 2: build it "
+                          "before: built for module ABI 2, and this runtime's is 3: build it "
                           "again against this runtime");
     TB_TEST_EXPECT_INT(loads_never_made, ==, 0);
     TB_TEST_EXPECT_UINT(tb_module_registry_count(made.modules), ==, 0);

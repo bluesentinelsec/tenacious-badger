@@ -10,6 +10,10 @@ badger_example_module(module MODULE module_kit SOURCES kit.c
 
 # The tour uses each entry the module added, and fails if one does not work.
 badger_example_test(module uses_each_entry_the_module_adds)
+# A script requires the module's native library of Ruby by the module's
+# name, and calls the class it defines in C.
+badger_example_test(module requires_the_modules_ruby_library
+    PROPERTIES PASS_REGULAR_EXPRESSION "ruby +Kit::Dial: required as \"badger.example/kit\"")
 # The command line finds the command the module added.
 badger_example_test(module runs_the_modules_command ARGS kit-greet badger
     PROPERTIES PASS_REGULAR_EXPRESSION "^hello, badger, from the kit")

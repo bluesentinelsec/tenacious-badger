@@ -105,6 +105,7 @@ void kit_host_open(kit_host *host)
                        .commands = tb_command_registry_create(),
                        /* A GUI with no window, and no font: nothing here draws text. */
                        .gui = tb_gui_create(&(tb_gui_options){0}),
+                       .ruby = tb_script_libraries_create(),
                        .vfs = tb_vfs_create(NULL)};
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(host->data), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
@@ -115,7 +116,8 @@ void kit_host_open(kit_host *host)
                                                                 .profiles = host->profiles,
                                                                 .data = host->data,
                                                                 .scenes = host->scenes,
-                                                                .commands = host->commands});
+                                                                .commands = host->commands,
+                                                                .ruby = host->ruby});
 }
 
 void kit_host_close(kit_host *host)
@@ -126,6 +128,7 @@ void kit_host_close(kit_host *host)
     tb_scene_stack_destroy(host->scenes);
     tb_data_registry_destroy(host->data);
     tb_app_profiles_destroy(host->profiles);
+    tb_script_libraries_destroy(host->ruby);
     tb_vfs_destroy(host->vfs);
     *host = (kit_host){0};
 }
@@ -143,6 +146,7 @@ typedef struct kit_counts
     size_t commands;
     size_t kinds;
     size_t looks;
+    size_t libraries;
 } kit_counts;
 
 static kit_counts count_entries(const kit_host *host)
@@ -151,7 +155,8 @@ static kit_counts count_entries(const kit_host *host)
                         .types = tb_data_type_count(host->data),
                         .commands = tb_command_count(host->commands),
                         .kinds = tb_gui_class_count(host->gui),
-                        .looks = tb_gui_look_count(host->gui)};
+                        .looks = tb_gui_look_count(host->gui),
+                        .libraries = tb_script_libraries_count(host->ruby)};
 }
 
 static void expect_counts(const kit_host *host, kit_counts expected)
@@ -163,6 +168,7 @@ static void expect_counts(const kit_host *host, kit_counts expected)
     TB_TEST_EXPECT_UINT(now.commands, ==, expected.commands);
     TB_TEST_EXPECT_UINT(now.kinds, ==, expected.kinds);
     TB_TEST_EXPECT_UINT(now.looks, ==, expected.looks);
+    TB_TEST_EXPECT_UINT(now.libraries, ==, expected.libraries);
 }
 
 /* ---------------------------------------------------------------------------
@@ -365,6 +371,44 @@ static void check_look(const kit_host *host)
     tb_gui_update(host->gui, 1.0 / 60.0);
 }
 
+/* The native library is required by its name from a script, which makes
+ * a dial in C, turns it and reads it, and rescues the kit's error. Returns
+ * the state, which holds the library until it is destroyed. */
+static tb_script *check_ruby(const kit_host *host)
+{
+    static const char source[] = "required = require(\"" KIT_RUBY_LIBRARY "\")\n"
+                                 "if required != true\n"
+                                 "  raise(Badger::Error, \"the first require is true\")\n"
+                                 "end\n"
+                                 "dial = Kit::Dial.new(2.0)\n"
+                                 "dial.turn(0.25)\n"
+                                 "turns = dial.turn(0.25)\n"
+                                 "if turns != 1.0 || dial.turns != 1.0\n"
+                                 "  raise(Badger::Error, \"the dial turned #{turns} times\")\n"
+                                 "end\n"
+                                 "begin\n"
+                                 "  Kit::Dial.new(-1.0)\n"
+                                 "  raise(Badger::Error, \"a speed below zero is refused\")\n"
+                                 "rescue Kit::Error => error\n"
+                                 "  if !error.message.include?(\"below zero\")\n"
+                                 "    raise(Badger::Error, error.message)\n"
+                                 "  end\n"
+                                 "end\n";
+    tb_script_config config = TB_SCRIPT_CONFIG_INIT;
+    tb_script *script = NULL;
+
+    TB_TEST_REQUIRE_POINTER(tb_script_libraries_find(host->ruby, KIT_RUBY_LIBRARY), !=, NULL);
+    config.vfs = host->vfs;
+    config.libraries = host->ruby;
+    TB_TEST_REQUIRE_UINT(tb_script_create(&config, &script), ==, TB_SCRIPT_OK);
+    const tb_script_result result = tb_script_eval(script, "kit.rb", source, sizeof(source) - 1);
+    TB_TEST_CONTEXT("%s: %s", tb_script_last_error(script)->class_name,
+                    tb_script_last_error(script)->message);
+    TB_TEST_EXPECT_UINT(result, ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_libraries_users(host->ruby, KIT_RUBY_LIBRARY), ==, 1);
+    return script;
+}
+
 /* The kit refuses to unload, saying what the host must do, and is still
  * in the registry with what it added. */
 static void expect_busy(const kit_host *host, const char *why)
@@ -382,6 +426,7 @@ static void expect_busy(const kit_host *host, const char *why)
     TB_TEST_EXPECT_POINTER(tb_gui_find_class(host->gui, KIT_WIDGET), !=, NULL);
     TB_TEST_EXPECT_POINTER(tb_gui_find_look(host->gui, KIT_LOOK), !=, NULL);
     TB_TEST_EXPECT_POINTER(tb_data_find_type(host->data, KIT_COMPONENT), !=, NULL);
+    TB_TEST_EXPECT_POINTER(tb_script_libraries_find(host->ruby, KIT_RUBY_LIBRARY), !=, NULL);
 }
 
 /* Nothing of the kit is in any registry, and what named an entry of it no
@@ -416,6 +461,7 @@ static void expect_nothing_of_the_kit(const kit_host *host)
     TB_TEST_EXPECT(mentions(error.reason, "unknown kind"));
     TB_TEST_EXPECT_POINTER(tb_gui_find_look(host->gui, KIT_LOOK), ==, NULL);
     TB_TEST_EXPECT(!tb_gui_set_look(host->gui, KIT_LOOK, TB_GUI_APPEARANCE_DARK));
+    TB_TEST_EXPECT_POINTER(tb_script_libraries_find(host->ruby, KIT_RUBY_LIBRARY), ==, NULL);
 }
 
 void kit_check_every_entry(kit_take_function *take, bool dynamic)
@@ -435,12 +481,14 @@ void kit_check_every_entry(kit_take_function *take, bool dynamic)
     TB_TEST_EXPECT_UINT(kit->abi, ==, TB_ABI_VERSION);
     TB_TEST_EXPECT(tb_module_registry_is_dynamic(host.modules, KIT_MODULE_NAME) == dynamic);
     /* One profile, two types (the component and the format's root), one
-     * command, one kind and one look more than the engine's own. */
+     * command, one kind, one look and one native library more than the
+     * engine's own. */
     expect_counts(&host, (kit_counts){.profiles = before.profiles + 1,
                                       .types = before.types + 2,
                                       .commands = before.commands + 1,
                                       .kinds = before.kinds + 1,
-                                      .looks = before.looks + 1});
+                                      .looks = before.looks + 1,
+                                      .libraries = before.libraries + 1});
 
     check_profile(&host);
     check_format_migrates_and_round_trips(&host);
@@ -455,6 +503,13 @@ void kit_check_every_entry(kit_take_function *take, bool dynamic)
     check_look(&host);
     expect_busy(&host, "the GUI is drawn by its look " KIT_LOOK);
     TB_TEST_REQUIRE(tb_gui_set_look(host.gui, "classic", TB_GUI_APPEARANCE_DARK));
+
+    /* So is a script state that required its native library, which holds
+     * classes whose methods are the kit's code. */
+    tb_script *const script = check_ruby(&host);
+    expect_busy(&host, "a script state required its library " KIT_RUBY_LIBRARY);
+    tb_script_destroy(script);
+    TB_TEST_EXPECT_UINT(tb_script_libraries_users(host.ruby, KIT_RUBY_LIBRARY), ==, 0);
 
     /* And a scene that runs its behavior. */
     check_component_runs(&host);
@@ -496,6 +551,7 @@ void kit_check_reloading(kit_take_function *take)
     TB_TEST_REQUIRE_UINT(take(host.modules, &error), ==, TB_MODULE_OK);
     check_command(&host);
     check_format_migrates_and_round_trips(&host);
+    tb_script_destroy(check_ruby(&host));
     tb_gui_update(host.gui, 1.0 / 60.0);
     TB_TEST_REQUIRE_UINT(tb_module_registry_unload(host.modules, KIT_MODULE_NAME, &error), ==,
                          TB_MODULE_OK);
@@ -510,10 +566,12 @@ void kit_check_reloading(kit_take_function *take)
         TB_TEST_CONTEXT("%s", error.message);
         TB_TEST_EXPECT_UINT(tb_module_registry_count(host.modules), ==, 1);
         expect_the_kit(&host);
-        /* What was loaded again works: its command, and its format; and the
-         * GUI it took a kind and a look from, and gave them to again, runs. */
+        /* What was loaded again works: its command, its format, and its
+         * native library in a state made afterwards; and the GUI it took a
+         * kind and a look from, and gave them to again, runs. */
         check_command(&host);
         check_format_migrates_and_round_trips(&host);
+        tb_script_destroy(check_ruby(&host));
         tb_gui_update(host.gui, 1.0 / 60.0);
     }
     for (int round = 0; round < 2; round++)
@@ -557,8 +615,9 @@ TB_TEST(module_kit, a_module_linked_in_is_reloaded_twice_and_leaks_nothing)
  * has added nothing to the registries it was lent. */
 TB_TEST(module_kit, a_host_that_lends_too_little_is_told_which_registry_is_missing)
 {
-    static const char *const missing[] = {"no registry of profiles", "no data registry",
-                                          "no scene stack", "no registry of commands", "no GUI"};
+    static const char *const missing[] = {
+        "no registry of profiles", "no data registry", "no scene stack",
+        "no registry of commands", "no GUI",           "no registry of them"};
     kit_host host = {0};
 
     kit_host_open(&host);
@@ -569,7 +628,8 @@ TB_TEST(module_kit, a_host_that_lends_too_little_is_told_which_registry_is_missi
                                .profiles = host.profiles,
                                .data = host.data,
                                .scenes = host.scenes,
-                               .commands = host.commands};
+                               .commands = host.commands,
+                               .ruby = host.ruby};
         tb_module_error error = TB_MODULE_ERROR_INIT;
 
         if (index == 0)
@@ -588,9 +648,13 @@ TB_TEST(module_kit, a_host_that_lends_too_little_is_told_which_registry_is_missi
         {
             lent.commands = NULL;
         }
-        else
+        else if (index == 4)
         {
             lent.gui = NULL;
+        }
+        else
+        {
+            lent.ruby = NULL;
         }
         tb_module_registry *const modules = tb_module_registry_create(&lent);
         TB_TEST_CONTEXT("%s", missing[index]);

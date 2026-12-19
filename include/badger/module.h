@@ -56,9 +56,10 @@
  *   (#tb_module_host): kinds of widgets and looks of a GUI (badger/gui.h),
  *   application profiles (badger/app.h), types, components, formats and
  *   migrations of the data model (badger/data.h), behaviors of the scenes
- *   that run (badger/scene.h), and commands of the program's command line
- *   (badger/command.h). It edits no list. A module that needs a registry
- *   it was not lent refuses to load, and says which.
+ *   that run (badger/scene.h), commands of the program's command line
+ *   (badger/command.h), and native libraries of Ruby, classes defined in C
+ *   that a script requires by name (badger/script.h). It edits no list. A module that needs a
+ * registry it was not lent refuses to load, and says which.
  * - **A module removes what it added** in `unload`, so that it can be
  *   loaded again, and so that no registry points into a library that is
  *   gone. Where the host still uses what it added (a widget of its kind
@@ -109,6 +110,7 @@ struct tb_app_profiles;
 struct tb_data_registry;
 struct tb_scene_stack;
 struct tb_command_registry;
+struct tb_script_libraries;
 
 /** @brief The symbol a dynamic module exports: a function that returns its
  * descriptor, of the type #tb_module_entry_function. */
@@ -138,6 +140,10 @@ typedef struct tb_module_host
     struct tb_scene_stack *scenes;
     /** The commands of the program's command line (tb_command_register()). */
     struct tb_command_registry *commands;
+    /** Ruby: native libraries, each a name a script requires and the
+     * function that defines its classes in C (tb_script_libraries_add(),
+     * badger/script.h). */
+    struct tb_script_libraries *ruby;
 } tb_module_host;
 
 /** @brief A module's descriptor. Written by #TB_MODULE_DEFINE; static, and

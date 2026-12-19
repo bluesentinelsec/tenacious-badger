@@ -12,7 +12,7 @@ adds.
 
 ## `Kernel`
 
-- `require(name)` → `true`, or `false` when it had run: runs a script of the project's script roots once, ".rb" left out or not; raises LoadError for a name outside them
+- `require(name)` → `true`, or `false` when it had run: defines a native library of the state's by its name (`"github.com/someone/weather"`), or runs a script of the project's script roots, once, ".rb" left out or not; raises LoadError for a name of neither, or outside the roots
 - `require_relative(name)` → `true` or `false`: the same, from the directory of the file that calls it, within its root
 - `print(*objects)` → `nil`: writes their strings, joined, as one record of the log; with `console`, to `$stdout`
 - `puts(*objects)` → `nil`: writes their strings, a line each, as one record of the log; with `console`, to `$stdout`, an Array's elements each on a line
