@@ -9,7 +9,6 @@ font.h 5
 game_loop.h 6
 gui.h 1053
 license.h 4
-light.h 9
 line_editor.h 4
 list.h 9
 log.h 2

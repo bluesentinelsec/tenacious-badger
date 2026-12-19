@@ -120,6 +120,8 @@ TB_API tb_light_id tb_renderer_add_light(tb_renderer *renderer, const tb_light *
 
 /**
  * @brief Change a light, from the next frame on.
+ * @param renderer Required.
+ * @param id A handle of tb_renderer_add_light(); none, or one of a light removed, names no light.
  * @param light Required; copied.
  * @return false, changing nothing, when `id` names no light of the scene.
  */
@@ -127,22 +129,30 @@ TB_API bool tb_renderer_set_light(tb_renderer *renderer, tb_light_id id, const t
 
 /**
  * @brief Read a light of the scene.
+ * @param renderer Required.
+ * @param id A handle of tb_renderer_add_light(); none, or one of a light removed, names no light.
  * @param light Required; receives the light when there is one.
  * @return false when `id` names no light of the scene.
  */
 TB_API bool tb_renderer_get_light(const tb_renderer *renderer, tb_light_id id, tb_light *light);
 
 /** @brief Take a light out of the scene, from the next frame on. A handle
- * that names no light is ignored. */
+ * that names no light is ignored.
+ * @param renderer Required.
+ * @param id A handle of tb_renderer_add_light(); none, or one of a light removed already, does
+ * nothing. */
 TB_API void tb_renderer_remove_light(tb_renderer *renderer, tb_light_id id);
 
-/** @brief How many lights the scene holds. */
+/** @brief How many lights the scene holds.
+ * @param renderer Required.
+ * @return The count, 0 to #TB_RENDERER_MAX_LIGHTS. */
 TB_API size_t tb_renderer_light_count(const tb_renderer *renderer);
 
 /**
  * @brief Set the ambient light of frames without a sky: the light of a sky
  * above every surface and of a ground below it, blended by the way the
  * surface faces. A sky's own colors take its place while there is one.
+ * @param renderer Required.
  * @param sky Linear RGB from above; 0.25 gray by default.
  * @param ground Linear RGB from below; 0.08 gray by default.
  */
