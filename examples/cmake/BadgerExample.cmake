@@ -142,6 +142,12 @@ function(badger_example name)
         if(NOT TARGET ${library})
             continue()
         endif()
+        # The adapter of a platform with none is standard C, which has no
+        # way to publish a symbol from a shared library: there the shared
+        # library exports nothing, and only the static program can be made.
+        if(variant STREQUAL "shared" AND TB_USE_DEFAULT_PLATFORM_ADAPTER)
+            continue()
+        endif()
         add_executable(${target} ${arg_SOURCES})
         target_link_libraries(${target} PRIVATE ${library})
         if(arg_INCLUDES)
@@ -162,6 +168,11 @@ function(badger_example name)
             tb_sign_windows_target(${target})
             tb_prefer_discrete_gpu(${target})
             tb_configure_compiler(${target})
+            # A library built to record coverage needs the compiler's
+            # coverage runtime in whatever links its objects.
+            if(TB_ENABLE_COVERAGE AND NOT MSVC)
+                target_link_options(${target} PRIVATE --coverage)
+            endif()
             if(arg_WITHOUT AND variant STREQUAL "static")
                 _badger_example_check_contents(${target} ${arg_WITHOUT})
             endif()
