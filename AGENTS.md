@@ -1092,6 +1092,13 @@ Tests and agents may run on the author's real devices.
 | Toast | A notice that comes, stays a while and goes by itself, in a place for toasts, never taking input |
 | Card | A tooltip that holds widgets, filled for the widget it is shown for: an item's |
 | Carry | To drag without a mouse: what is picked up is over the widget with the focus, and Accept puts it down |
+| Shutdown request | The system, or the program itself, asking a program to stop: an interrupt, a termination, a hang-up, a session's end |
+| Cancellation token | What long work asks to learn that it should stop; cancelled with a reason, and with it every token made from it |
+| Standard stream | The process's standard input, output or error, opened as a stream |
+| Progress line | One line on a terminal, redrawn in place, that says how far long work is, how fast, and how long is left |
+| ABI version | The one number, `TB_ABI_VERSION`, that grows when something built before could no longer run soundly with the library; a consumer and a native module compare it |
+| Shader library | A backend's compiled engine shaders, `Shaders/<backend>.tbsl`, which a program that draws carries beside its executable |
+| Symbol list | `docs/api-symbols.txt`: every function the public headers export, kept so that a change to the interface is a line of a diff |
 
 ## Open Questions
 
