@@ -8,7 +8,6 @@ bit.h 12
 bitmap.h 2
 color.h 9
 data.h 36
-decimal.h 1
 doc.h 11
 dxc.h 1
 fade.h 1
