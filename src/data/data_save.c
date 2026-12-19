@@ -18,6 +18,7 @@
 typedef struct tb_data_saver
 {
     const tb_data_registry *registry;
+    const tb_blocks *blocks; /* the document's: where what saving allocates comes from */
     tb_json_writer *writer;
     tb_data_result result; /* the first failure; OK while there is none */
     size_t depth;
@@ -181,14 +182,14 @@ static void tb_data_save_map(tb_data_saver *saver, const tb_data_node *object,
     tb_data_write_begin_object(saver);
     if (object->count > 0)
     {
-        order = tb_malloc(object->count * sizeof(size_t));
+        order = tb_blocks_alloc(saver->blocks, object->count * sizeof(size_t));
         tb_data_sorted_members(object, order_field, order);
         for (size_t index = 0; index < object->count; index++)
         {
             tb_data_save_key(saver, object->keys[order[index]]);
             tb_data_save_value(saver, object->items[order[index]], element);
         }
-        tb_free(order);
+        tb_blocks_free(saver->blocks, order);
     }
     tb_data_write_end_object(saver);
 }
@@ -366,7 +367,7 @@ static void tb_data_save_members(tb_data_saver *saver, const tb_data_node *objec
     }
     if (object != NULL && object->count > 0)
     {
-        order = tb_malloc(object->count * sizeof(size_t));
+        order = tb_blocks_alloc(saver->blocks, object->count * sizeof(size_t));
         tb_data_sorted_members(object, NULL, order);
         for (size_t index = 0; index < object->count && saver->result == TB_DATA_OK; index++)
         {
@@ -377,7 +378,7 @@ static void tb_data_save_members(tb_data_saver *saver, const tb_data_node *objec
                 tb_data_save_value(saver, object->items[at], NULL);
             }
         }
-        tb_free(order);
+        tb_blocks_free(saver->blocks, order);
     }
     saver->depth--;
 }
@@ -395,8 +396,10 @@ tb_data_result tb_data_save(const tb_data_document *document, tb_stream *sink)
     root_type = document->root->type != NULL
                     ? document->root->type
                     : tb_data_find_type(document->registry, format->info.root_type);
-    saver = (tb_data_saver){.registry = document->registry,
-                            .writer = tb_json_writer_create(sink, TB_JSON_INDENTED, NULL)};
+    saver = (tb_data_saver){
+        .registry = document->registry,
+        .blocks = &document->blocks,
+        .writer = tb_json_writer_create(sink, TB_JSON_INDENTED, &document->blocks.allocator)};
     tb_data_saver_take(&saver, tb_json_write_begin_object(saver.writer));
     tb_data_save_key(&saver, "format");
     tb_data_saver_take(&saver, tb_json_write_string(saver.writer, format->info.name,

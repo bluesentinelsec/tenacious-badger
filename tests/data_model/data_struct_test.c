@@ -619,7 +619,7 @@ static void rename_rank(tb_data_check *check, tb_data_node *root, void *context)
  * checked and migrated by the data model, by the same description. */
 TB_TEST(data_struct, the_table_is_a_registered_type_and_a_document_is_the_structure)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_type *item_type = NULL;
     tb_data_type *hero_type = NULL;
     tb_data_document *document = NULL;

@@ -1172,7 +1172,7 @@ static void tb_project_set_string(tb_data_node *root, const char *path, const ch
 /* The manifest, written in full by the data model. */
 static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *length)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_document *document = NULL;
     tb_stream stream = {0};
     bool written = false;

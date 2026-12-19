@@ -77,7 +77,7 @@ static bool fireflies_start(fireflies_scene *fireflies)
     tb_scene_result loaded = TB_SCENE_OK;
     bool started = false;
 
-    fireflies->registry = tb_data_registry_create();
+    fireflies->registry = tb_data_registry_create(NULL);
     /* The demo's own logger, which keeps what the scripts say to the demo. */
     fireflies->log = tb_log_get("demo.scripted_fireflies");
     tb_log_handler *const handler = tb_log_handler_create(fireflies_log_write, NULL, context);

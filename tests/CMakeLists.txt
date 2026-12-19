@@ -156,6 +156,7 @@ set(TB_TEST_CASE_SOURCES
     core/sort_test.c
     core/str_test.c
     core/stream_test.c
+    core/subsystem_allocators_test.c
     core/sum_test.c
     core/table_test.c
     core/text_test.c
@@ -194,6 +195,7 @@ set(TB_TEST_CASE_SOURCES
     media/wav_malformed_test.c
     media/wav_test.c
     media/wav_write_test.c
+    data_model/data_allocator_test.c
     data_model/data_document_test.c
     data_model/data_engine_formats_test.c
     data_model/data_fixture.c

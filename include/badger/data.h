@@ -41,6 +41,7 @@
 #ifndef TB_DATA_H
 #define TB_DATA_H
 
+#include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/stream.h"
 
@@ -215,10 +216,33 @@ typedef struct tb_data_format_info
 
 /**
  * @brief Create an empty registry.
+ * @param allocator Where the registry's memory comes from; copied; NULL is
+ * the engine's heap. From it come the registry, its types, fields' lists,
+ * formats and migrations; each document made with the registry
+ * (tb_data_load(), tb_data_document_create()), which takes its registry's
+ * allocator and keeps it; what loading, checking, saving and the schema's
+ * export allocate while they work, the text of a file read through a VFS
+ * among it; and a scene loaded with the registry (badger/scene.h). It is
+ * called while the registry is made and filled, by every call that loads,
+ * makes, changes the shape of, saves or destroys a document or a scene of
+ * it, and when the registry is destroyed, on the thread that makes the
+ * call: a registry that is only read is used from several threads, each
+ * with documents of its own, and the allocator is then called from each of
+ * them and must be thread-safe. What its context points to outlives the
+ * registry and everything made with it. Each block is asked for at an
+ * alignment of 16 bytes, with 16 bytes before it for its size.
+ *
+ * **Not from it, and most of what a document holds:** every arena. A
+ * document's nodes and their text, a type's default values and the names
+ * of its fields, and the JSON a file is parsed into live in arenas, whose
+ * chunks are the engine's heap's (badger/arena.h takes no allocator). Nor
+ * a diagnostics list (tb_data_diagnostics_create()), which is the caller's
+ * and the heap's, nor the functions on a structure's members
+ * (tb_data_struct_load() and its kin), which have no registry.
  * @return The registry; never NULL. Release it with tb_data_registry_destroy().
  * @par Errors Running out of memory ends the process.
  */
-TB_API tb_data_registry *tb_data_registry_create(void);
+TB_API tb_data_registry *tb_data_registry_create(const tb_allocator *allocator);
 
 /**
  * @brief Release a registry, its types and formats. Documents of it must be

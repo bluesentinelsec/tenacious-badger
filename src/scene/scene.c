@@ -4,6 +4,8 @@
 
 #include "scene_internal.h"
 
+#include "../data/data_internal.h"
+
 #include "badger/assert.h"
 #include "badger/memory.h"
 #include "badger/sort.h"
@@ -252,8 +254,9 @@ static tb_scene_result tb_scene_place_all(tb_scene_loader *loader, tb_data_node 
     size_t capacity = 64;
     tb_scene_result result = TB_SCENE_OK;
 
-    stack = tb_malloc(capacity * sizeof(*stack));
-    placing = tb_malloc(capacity * sizeof(*placing));
+    stack = tb_blocks_alloc(tb_data_registry_blocks(loader->registry), capacity * sizeof(*stack));
+    placing =
+        tb_blocks_alloc(tb_data_registry_blocks(loader->registry), capacity * sizeof(*placing));
     stack[count] = actors;
     count++;
     while (count > 0)
@@ -268,8 +271,10 @@ static tb_scene_result tb_scene_place_all(tb_scene_loader *loader, tb_data_node 
             if (count + places + 2 > capacity)
             {
                 capacity *= 2;
-                stack = tb_realloc_array(stack, capacity, sizeof(*stack));
-                placing = tb_realloc_array(placing, capacity, sizeof(*placing));
+                stack = tb_blocks_realloc_array(tb_data_registry_blocks(loader->registry), stack,
+                                                capacity, sizeof(*stack));
+                placing = tb_blocks_realloc_array(tb_data_registry_blocks(loader->registry),
+                                                  placing, capacity, sizeof(*placing));
             }
             if (instance != NULL && tb_data_string(instance, NULL)[0] != '\0')
             {
@@ -291,8 +296,8 @@ static tb_scene_result tb_scene_place_all(tb_scene_loader *loader, tb_data_node 
             result = placed;
         }
     }
-    tb_free(placing);
-    tb_free(stack);
+    tb_blocks_free(tb_data_registry_blocks(loader->registry), placing);
+    tb_blocks_free(tb_data_registry_blocks(loader->registry), stack);
     return result;
 }
 
@@ -409,7 +414,8 @@ static uint32_t tb_scene_new_actor(tb_scene *scene, tb_data_node *node, const ch
     if (scene->count == scene->capacity)
     {
         scene->capacity *= 2;
-        scene->actors = tb_realloc_array(scene->actors, scene->capacity, sizeof(tb_scene_actor));
+        scene->actors = tb_blocks_realloc_array(&scene->blocks, scene->actors, scene->capacity,
+                                                sizeof(tb_scene_actor));
     }
     scene->actors[scene->count] =
         (tb_scene_actor){.node = node, .parent = parent, .generation = 1, .alive = true, .id = id};
@@ -431,7 +437,7 @@ static uint32_t tb_scene_add_children(tb_scene *scene, tb_data_node *map, uint32
     {
         return 0;
     }
-    siblings = tb_malloc(count * sizeof(*siblings));
+    siblings = tb_blocks_alloc(&scene->blocks, count * sizeof(*siblings));
     for (size_t index = 0; index < count; index++)
     {
         tb_data_node *const actor = tb_data_at(map, index);
@@ -455,7 +461,7 @@ static uint32_t tb_scene_add_children(tb_scene *scene, tb_data_node *map, uint32
         }
         previous = made;
     }
-    tb_free(siblings);
+    tb_blocks_free(&scene->blocks, siblings);
     return first;
 }
 
@@ -466,7 +472,7 @@ static void tb_scene_build(tb_scene *scene)
     tb_data_node *const actors = tb_data_get(tb_data_root(scene->document), "actors");
 
     scene->capacity = 64;
-    scene->actors = tb_calloc(scene->capacity, sizeof(tb_scene_actor));
+    scene->actors = tb_blocks_calloc(&scene->blocks, scene->capacity, sizeof(tb_scene_actor));
     scene->count = 1;
     if (actors == NULL)
     {
@@ -505,9 +511,13 @@ tb_scene_result tb_scene_load(const tb_data_registry *registry, struct tb_vfs *v
     }
     /* What was merged in is described again, and filled in, by its types. */
     (void)tb_data_check_document(document, &(tb_data_load_options){.stage = loader.stage}, NULL);
-    *scene = tb_calloc(1, sizeof(tb_scene));
+    /* A scene is made with a registry, and takes its memory where the
+     * registry takes its own. */
+    const tb_blocks *const blocks = tb_data_registry_blocks(registry);
+    *scene = tb_blocks_calloc(blocks, 1, sizeof(tb_scene));
+    (*scene)->blocks = *blocks;
     (*scene)->document = document;
-    (*scene)->path = tb_str_dup(NULL, path);
+    (*scene)->path = tb_blocks_copy_string(blocks, path);
     (*scene)->registry = registry;
     (*scene)->vfs = vfs;
     (*scene)->stage = loader.stage;
@@ -524,9 +534,11 @@ void tb_scene_destroy(tb_scene *scene)
     tb_scene_stop(scene);
     tb_scene_run_release(scene);
     tb_data_document_destroy(scene->document);
-    tb_str_free(NULL, scene->path);
-    tb_free(scene->actors);
-    tb_free(scene);
+    tb_blocks_free(&scene->blocks, scene->path);
+    tb_blocks_free(&scene->blocks, scene->actors);
+    /* The scene is itself a block of its memory: a copy outlives it. */
+    const tb_blocks blocks = scene->blocks;
+    tb_blocks_free(&blocks, scene);
 }
 
 const char *tb_scene_path(const tb_scene *scene)

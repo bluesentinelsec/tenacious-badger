@@ -45,7 +45,7 @@ static bool describe_volume(tb_data_registry *registry)
 
 int main(void)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_data_document *document = NULL;
     tb_data_document *refused = NULL;

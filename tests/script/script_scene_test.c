@@ -65,7 +65,7 @@ TB_TEST(script_scene, script_components_run_in_the_scene_lifecycle)
 {
     tb_vfs *vfs = tb_vfs_create(NULL);
     script_fixture_mount(vfs, "fleet", "Game");
-    tb_data_registry *registry = tb_data_registry_create();
+    tb_data_registry *registry = tb_data_registry_create(NULL);
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(registry), ==, TB_DATA_OK);
     scene_log captured = {0};
     tb_log *log = tb_engine_test_log("test.script_scene", scene_capture, &captured);

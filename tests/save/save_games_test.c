@@ -23,7 +23,7 @@ static void rename_stage(tb_data_check *check, tb_data_node *root, void *context
  * that is not a save. */
 static tb_data_registry *game_registry(void)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_type *state = NULL;
     tb_data_type *other = NULL;
 
@@ -472,7 +472,7 @@ TB_TEST(save_games, a_c_structure_is_saved_in_one_call_and_loaded_in_one)
     static const char old[] = "{\"format\": \"state-save\", \"version\": 1, \"stage\": 4}";
     memory_storage storage = {0};
     const tb_save_storage table = memory_storage_table(&storage);
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_data_type *type = NULL;
     tb_save_games *games = NULL;

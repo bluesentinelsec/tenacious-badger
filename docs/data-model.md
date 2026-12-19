@@ -24,7 +24,7 @@ to come and for checking files by hand. The engine registers its own types;
 a game module and scripts register theirs, at run time, with the same calls.
 
 ```c
-tb_data_registry *registry = tb_data_registry_create();
+tb_data_registry *registry = tb_data_registry_create(NULL);
 tb_data_register_engine(registry);
 
 tb_data_diagnostics *diagnostics = tb_data_diagnostics_create();
@@ -1510,6 +1510,38 @@ seconds in the state and takes a transition on `"timeout"` once its `after`
 has passed. Either gives a `tb_flow_change`: the new state, its scene, and
 the fade between them, for the host to load the scene and replace the
 stack with it, under the fade.
+
+## Memory
+
+A registry takes an allocator when it is made,
+`tb_data_registry_create(&allocator)`
+([memory](memory.md#choosing-the-allocator-of-one-object)); NULL is the
+engine's heap, and costs what it did before a registry could take one. What
+is made with a registry takes its allocator and keeps it: a document
+(`tb_data_load()`, `tb_data_document_create()`) and a scene
+(`tb_scene_load()`).
+
+| From the registry's allocator | From the heap |
+| --- | --- |
+| The registry, its types, their lists of fields, its formats and migrations | **Every arena**: a document's nodes and their text, a type's default values and the names of its fields, the JSON a file is parsed into |
+| Each document and each scene: the object, a scene's path, its actors' slots, and what running it keeps | A diagnostics list (`tb_data_diagnostics_create()`), which is the caller's |
+| What loading, checking, saving and a schema's export allocate while they work, the text of a file read through a VFS among it | A scene stack and a flow, which are made with no registry |
+| | The functions on a structure's members (`tb_data_struct_load()` and its kin), which have no registry |
+
+**Most of what a document holds is in its arena, and so on the heap.** An
+arena takes no allocator ([memory](memory.md#arenas)); until it does, a
+registry's allocator holds the data model's objects and their arrays, and
+not the nodes of its documents. `data_allocator` tests a registry, documents
+and a scene on an allocator that counts, and checks that the heap gives more
+than the allocator's own blocks, so that the case changes when arenas do.
+The scenes' tests run on such an allocator too, which their fixtures check
+when a case ends.
+
+It is called on the thread that makes the call. A registry that is only
+read may be used from several threads, each with documents of its own; its
+allocator is then called from each of them and must be thread-safe. Each
+block is asked for at an alignment of 16 bytes, 16 bytes larger than what it
+holds, for the block's size.
 
 ## Tests
 

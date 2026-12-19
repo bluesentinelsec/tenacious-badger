@@ -16,7 +16,7 @@ static const char *const easing_choices[] = {"linear", "smooth"};
  * binding passes strings it does not keep: the registry holds copies. */
 TB_TEST(data_registry, a_type_registered_at_run_time_is_described_back)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     char name[32] = "ship";
     char doc[64] = "A ship the player flies.";
     char field_name[32] = "speed";
@@ -74,7 +74,7 @@ TB_TEST(data_registry, a_type_registered_at_run_time_is_described_back)
 
 TB_TEST(data_registry, types_are_kept_in_the_order_of_their_names_and_can_be_removed)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     const char *const names[] = {"zebra", "Apple", "mango", "game.ship", "Enemy::Turret"};
     const char *const sorted[] = {"Apple", "Enemy::Turret", "game.ship", "mango", "zebra"};
     tb_data_type_info info = {0};
@@ -105,7 +105,7 @@ TB_TEST(data_registry, types_are_kept_in_the_order_of_their_names_and_can_be_rem
 
 TB_TEST(data_registry, malformed_types_are_refused)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     const char *const bad_names[] = {"", "1ship", "_ship", "ship#rim", "ship ship", "ship/gun"};
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(bad_names); index++)
@@ -198,7 +198,7 @@ TB_TEST(data_registry, malformed_fields_are_refused)
         {"documentation that is not UTF-8",
          {.name = "a", .kind = TB_DATA_KIND_FLOAT, .doc = "\xc3"}},
     };
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_type *type = NULL;
 
     TB_TEST_REQUIRE_UINT(
@@ -228,7 +228,7 @@ static void migrate_nothing(tb_data_check *check, tb_data_node *root, void *cont
 
 TB_TEST(data_registry, formats_and_migrations_are_registered_once_each)
 {
-    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_registry *const registry = tb_data_registry_create(NULL);
 
     TB_TEST_EXPECT_UINT(
         tb_data_define_format(registry,
