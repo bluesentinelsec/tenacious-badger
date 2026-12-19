@@ -34,12 +34,20 @@ tb_jobs_destroy(jobs);
 | Function | What it does |
 | --- | --- |
 | `tb_jobs_create`, `tb_jobs_destroy` | Start a pool of workers; finish every job, stop the workers, and release it. |
-| `tb_jobs_submit` | Submit a job: a function, an argument, a priority, and the jobs it waits for. |
+| `tb_jobs_submit` | Submit a job: a function, an argument, a priority, and the jobs it waits for; and, when asked, a delay, an interval, an outcome and a flag that stops it. Waits for room in a scheduler that is full. |
+| `tb_jobs_try_submit` | The same, except that a scheduler that is full is reported and nothing waits. |
 | `tb_jobs_run` | Submit a foreground job with no dependencies. |
-| `tb_jobs_wait` | Return when a job has finished, running other jobs meanwhile. |
-| `tb_jobs_wait_all` | Return when nothing is unfinished. |
+| `tb_jobs_wait`, `tb_jobs_wait_for` | Return when a job has finished, or when a time has passed, running other jobs meanwhile. |
+| `tb_jobs_wait_all`, `tb_jobs_wait_all_for` | Return when nothing is unfinished, or when a time has passed. |
 | `tb_jobs_is_finished` | Whether a job has finished. |
+| `tb_jobs_cancel` | Ask a job to stop. |
+| `tb_job_is_cancel_requested`, `tb_job_report` | Inside a job: whether it has been asked to stop, and how it ended. |
+| `tb_jobs_get_counts` | How many jobs are unfinished, wait for their time, have failed and were cancelled. |
 | `tb_jobs_worker_count` | How many worker threads there are. |
+
+**Layers.** These are primitives: the scheduler runs what it is given, when
+it is told, and decides nothing else. `tb_jobs_for`, [below](#loops), is of
+the productivity layer, built from `tb_jobs_try_submit` and `tb_jobs_wait`.
 
 Everything is thread-safe and may be called from inside a job, except
 creating and destroying a scheduler.
@@ -84,19 +92,164 @@ once, without the pool running out of threads. Two things follow:
 can finish. This is not checked.
 
 **Destroying a scheduler finishes its work first**: every job that is
-outstanding, and whatever those jobs go on to submit.
+outstanding, and whatever those jobs go on to submit. A job that is waiting
+for its time is not waited for: it is cancelled, and so is a job that
+repeats, after the run it is in.
 
 | Option | Default | |
 | --- | --- | --- |
 | `worker_count` | One for each logical processor the process may use, less one, and at least one | The thread that submits and waits runs jobs too, so the count of threads at work is one more. |
 | `queue_capacity` | 256 | Jobs a worker keeps to itself for each priority, a power of two. More than that go to a queue that all threads share. |
+| `pending_limit` | None | The most jobs that may be unfinished at once; see [a bound](#a-bound-on-what-is-held). |
 
 Workers are named `badger-worker-0`, `badger-worker-1`, and so on, for
 debuggers and crash reports.
 
 **Limits.** About a million jobs may be unfinished at once, and four million
 dependencies. Beyond that the process ends with a diagnostic, as it does when
-memory runs out.
+memory runs out. A scheduler with a `pending_limit` never gets there.
+
+## What a service needs
+
+A program that runs for days asks more of its jobs than a frame does: work
+that runs later or every few seconds, work that is no longer wanted, work
+that fails, and work that arrives faster than it is done. A job that asks
+for none of it is run exactly as before: it is told apart by one value read
+before it runs.
+
+### Jobs that run later, and again
+
+```c
+/* In five seconds, once. */
+const tb_job_description retry = {.function = try_again,
+                                  .argument = &request,
+                                  .delay_nanoseconds = UINT64_C(5000000000)};
+
+/* Every five seconds, from now, until it is cancelled. */
+const tb_job_description heartbeat = {.function = write_heartbeat,
+                                      .priority = TB_JOB_PRIORITY_BACKGROUND,
+                                      .interval_nanoseconds = UINT64_C(5000000000)};
+const tb_job beat = tb_jobs_submit(jobs, &heartbeat);
+```
+
+- **A delay** is how long from its submission a job may not start. It starts
+  when the time has passed, its dependencies have finished, and a thread is
+  free: never early, and as late as the threads are busy.
+- **An interval** makes a job repeat. Each run is due an interval after the
+  one before it was due, so the times do not drift with what a run takes.
+  Runs never overlap. A run that takes longer than the interval is followed
+  at once by the next, and the times that were missed are not made up.
+- **A job that repeats is one job.** Its handle is good, and the job
+  unfinished, until it is cancelled or ends itself by reporting. So
+  `tb_jobs_wait_all` does not return while one runs: cancel it first.
+- **No thread keeps the time.** A thread with no work looks at the jobs that
+  wait for their time before it sleeps, and sleeps only until the first is
+  due. Threads that have work look whenever they run out of jobs of their
+  own. Nothing spins, and nothing wakes when no job waits for its time.
+
+### Cancelling
+
+```c
+static void convert(void *argument)
+{
+    for (size_t index = 0; index < file_count; index++)
+    {
+        if (tb_job_is_cancel_requested())
+        {
+            tb_job_report(TB_JOB_CANCELLED, (int64_t)index);
+            return;
+        }
+        convert_one(index);
+    }
+}
+
+(void)tb_jobs_cancel(jobs, job);
+tb_jobs_wait(jobs, job);
+```
+
+`tb_jobs_cancel` asks. What happens depends on where the job is:
+
+| The job | What the request does |
+| --- | --- |
+| Has not started | It never runs: at its turn it finishes as cancelled, without its function being called. |
+| Waits for its time | It stops waiting, and finishes as cancelled at once. |
+| Is running | Nothing, unless its function asks `tb_job_is_cancel_requested()` and returns. |
+| Repeats | It is not run again. |
+| Has finished | Nothing; `tb_jobs_cancel` returns false. |
+
+Asking is not waiting: `tb_jobs_wait` afterwards says when the job has
+ended. A job that depended on a cancelled one runs when it has ended: a
+dependency says what comes first, not what must have succeeded.
+
+**Stopping everything at once.** A description may name a flag of the
+caller's, `cancel_request`, which asks the same of every job that names it:
+
+```c
+static tb_platform_atomic_u32 stop;
+
+const tb_job_description work = {.function = convert, .cancel_request = &stop};
+/* ... */
+tb_platform_atomic_u32_store(&stop, 1);            /* Every job that names it. */
+(void)tb_jobs_wait_all_for(jobs, UINT64_C(5000000000)); /* Give them five seconds. */
+```
+
+The flag is the caller's, and the scheduler only reads it. That is the
+place a cancellation token of another module plugs in: the token gives the
+address of its flag, and the jobs name it.
+
+### What a job came to
+
+```c
+static void load(void *argument)
+{
+    if (!read_the_file(argument))
+    {
+        tb_job_report(TB_JOB_FAILED, ERROR_NOT_READ);
+        return;
+    }
+    tb_job_report(TB_JOB_SUCCEEDED, bytes_read);
+}
+
+tb_job_outcome outcome = {0};
+const tb_job_description description = {.function = load, .argument = &file, .outcome = &outcome};
+
+tb_jobs_wait(jobs, tb_jobs_submit(jobs, &description));
+if (outcome.status == TB_JOB_FAILED) { /* outcome.value says why. */ }
+```
+
+The outcome is the caller's: it must stay valid until the job has finished,
+and it is read after a wait has returned or `tb_jobs_is_finished` has said
+true. The scheduler writes it before anyone who waits is let go. A job that
+reports nothing succeeded, with a value of zero; a job that was cancelled
+before it started says `TB_JOB_CANCELLED`.
+
+A failure is never lost for want of an outcome: `tb_jobs_get_counts` counts
+the jobs that reported one, and those that ended cancelled.
+
+### A bound on what is held
+
+```c
+const tb_jobs_options options = {.pending_limit = 1024};
+tb_jobs *const jobs = tb_jobs_create(&options);
+
+if (tb_jobs_try_submit(jobs, &description, &job) == TB_JOBS_FULL)
+{
+    /* Shed the work, or tell whoever sent it to slow down. */
+}
+```
+
+A scheduler with a `pending_limit` holds no more unfinished jobs than that,
+whatever they are waiting for. At the bound the caller chooses, call by
+call:
+
+- `tb_jobs_submit` and `tb_jobs_run` **wait for room**, running jobs
+  meanwhile as `tb_jobs_wait` does. A thread that reads work from a socket
+  or a directory is slowed to the pace the work is done at.
+- `tb_jobs_try_submit` **says `TB_JOBS_FULL`** and submits nothing.
+
+A job that submits to a scheduler which the jobs in flight alone keep full
+would wait for itself; such a job uses `tb_jobs_try_submit`. `tb_jobs_for`
+never waits for room: on a full scheduler it takes fewer threads.
 
 ### How it is put together
 
@@ -138,6 +291,26 @@ out it takes all the arrivals at once and turns them round, oldest first.
 
 What different threads write is kept a cache line apart in the scheduler's
 own structures.
+
+**Jobs that wait for their time are in a heap**, ordered by when they are
+due, behind a lock of its own, with a count beside it that says whether
+there are any. A job with a delay counts its time as one more thing it waits
+for, like a dependency; when the time comes it is taken out of the heap and
+counted down. A job that repeats is put back when a run of it ends.
+
+The time is kept by a thread that would sleep anyway. A thread that is
+about to sleep, and finds that no other thread keeps the time for a
+deadline as early as the heap's first, sleeps with that deadline as its
+limit. When it wakes it makes ready what is due. If it then takes a job, it
+wakes another sleeper to keep the time in its place. A job added to the
+front of the heap wakes one sleeper, which takes the new deadline. Threads
+that are busy look at the heap when they run out of jobs of their own, which
+costs them one reading while the heap is empty.
+
+**What a plain job pays for all this** is one value stored when it is
+submitted and read before it runs, which says that nothing more was asked
+of it, and the name of the running job kept for each thread, so that a job
+can ask whether it has been cancelled.
 
 ### Sleeping and waking
 
@@ -337,6 +510,12 @@ overflowing. The tests start them just below the largest count to cross it.
 
 CI runs all of it under [ThreadSanitizer](testing.md#data-races) on Linux and
 macOS.
+
+`tests/jobs/jobs_service_test.c`, in `tb_tests`, has what a service needs:
+cancelling before, during and between runs; outcomes read without waiting;
+jobs that never run before their time, with every worker asleep when they
+are submitted; a bound that 5,000 jobs submitted at once never pass; and a
+[soak](testing.md#soaking-the-job-system) of all of it together.
 
 `tb_internal_tests` is the executable for what the engine library does not
 export. It is built from the engine's sources in place of linking the library,

@@ -990,6 +990,125 @@ The audio device interface pulls interleaved float samples from the game.
 It uses WASAPI on Windows, PipeWire or ALSA on Linux, and Core Audio on macOS.
 See [audio devices](audio.md) for device selection, callback lifetime and latency.
 
+## Directory watching
+
+Public declarations: `include/badger/watch.h` (the platform interface) and
+`include/badger/watcher.h` (the watcher over it).
+
+A watch is one directory, or one directory and everything beneath it. The
+system records what is created, modified, removed and renamed there, and the
+caller reads the records as events when it chooses to:
+
+```c
+tb_watch *watch = NULL;
+tb_watch_event event = {0};
+const tb_watch_options options = {.recursive = true};
+
+if (tb_watch_open(directory, &options, &watch) == TB_WATCH_OK)
+{
+    while (tb_watch_next(watch, TB_WATCH_WAIT_FOREVER, &event) == TB_WATCH_OK)
+    {
+        note_change(event.kind, event.path.data);
+    }
+    tb_watch_close(watch);
+}
+```
+
+| Function | Layer | What it does |
+| --- | --- | --- |
+| `tb_watch_open`, `tb_watch_close` | Primitive | Start and stop watching a directory. |
+| `tb_watch_next` | Primitive | The next event, waiting up to a time for one; with a time of zero, a poll. |
+| `tb_watcher_open`, `tb_watcher_close` | Productivity | The same directory, reported as settled changes. |
+| `tb_watcher_next` | Productivity | The next path that has been quiet for the quiet period. |
+| `tb_watcher_pending_count` | Productivity | How many paths have not settled yet. |
+
+**No thread is started.** The thread that calls `tb_watch_next` reads from
+the system and waits as long as it is told to. A program with a loop of its
+own polls once in each turn; a service gives a thread to it, or polls from a
+[job that repeats](jobs.md#jobs-that-run-later-and-again).
+
+**Events.** A path is relative to the watched directory, UTF-8, with `/`
+between names on every system, and valid until the next call that names the
+watch.
+
+| Kind | Meaning |
+| --- | --- |
+| `TB_WATCH_CREATED` | A file or a directory appeared: made, or moved in from outside. |
+| `TB_WATCH_MODIFIED` | A file's contents or size changed. A directory is never reported modified. |
+| `TB_WATCH_REMOVED` | A file or a directory is gone: removed, or moved out. |
+| `TB_WATCH_RENAMED` | A new name inside the watched directories; `old_path` is the name it had. |
+| `TB_WATCH_OVERFLOW` | Changes were lost: scan the directory again. |
+
+**An overflow says to scan again.** Every system keeps what it has not
+handed over in a buffer of limited size. When more happens than it holds,
+changes are lost and the system says so. `buffer_size` makes the buffer
+larger; reading more often empties it sooner.
+
+**When the watched directory itself is removed**, `tb_watch_next` gives the
+events that were read before, then returns `TB_WATCH_NOT_FOUND`, and goes on
+returning it.
+
+| | Windows | Linux and Steam Deck | macOS |
+| --- | --- | --- | --- |
+| Native API | `ReadDirectoryChangesW`, overlapped, on the directory's handle | inotify | FSEvents, through CoreServices and CoreFoundation loaded at run time |
+| How the caller's thread waits | `WaitForSingleObject` on the read's event | `poll` on the inotify descriptor | A condition variable that the stream's callback wakes |
+| Beneath the directory | Asked of the system | A watch for each directory, added as directories appear | Always; filtered when not asked for |
+| A rename as one event | Always | When one read hands over both halves, which is the rule | When the two names are reported one after the other |
+| An overflow is | A read that completes empty, or `ERROR_NOTIFY_ENUM_DIR` | `IN_Q_OVERFLOW` | `MustScanSubDirs`, or the watch's own buffer filling |
+| `buffer_size` is | The buffer of `ReadDirectoryChangesW` | What one read takes | What the watch keeps while the caller does not read |
+
+What the systems do differently, and the interface does not hide:
+
+- **Linux watches one directory at a time.** A recursive watch adds a watch
+  for each subdirectory, and for each that appears. What is made in a new
+  directory before its watch is in place raises no event, so the adapter
+  lists the directory once it is watched and reports what it finds as
+  created: a file may be reported created twice, and one that came and went
+  in that moment is never reported. A subdirectory that the process may not
+  read is not watched. The system limits the watches of a user
+  (`fs.inotify.max_user_watches`): opening a tree that needs more fails with
+  `TB_WATCH_NO_MEMORY`, and a directory that appears later and cannot be
+  watched is reported as an overflow.
+- **macOS delivers on a dispatch queue of the system's.** The engine starts
+  no thread, and what the system delivers waits in the watch until the
+  caller reads it. FSEvents merges what happened to one path within a
+  moment, so a file that is modified soon after it was made may be reported
+  created again. Events arrive within about 20 ms.
+- **Windows reports a change of a file's times alone** as a modification;
+  the others do not. It may name a file by its short (8.3) name when the
+  change was made through that name.
+- **How many `TB_WATCH_MODIFIED` one write makes** differs: one for each
+  write on Linux, one or more on Windows, one for a burst on macOS.
+
+### The watcher
+
+Most programs do not want every event. An editor that saves a file writes it
+several times, or writes another file and renames it over the first. A
+`tb_watcher` waits until a path has been left alone for the **quiet period**
+and then says once what became of it: `TB_WATCHER_CHANGED`, it is there, new
+or with new contents; `TB_WATCHER_REMOVED`, it is gone; or
+`TB_WATCHER_RESCAN`, changes were lost.
+
+It is built from `tb_watch_open`, `tb_watch_next` and a clock, and from
+nothing else, so a program that wants another policy writes it over the same
+primitives. Its opinions are fields of `tb_watcher_options`:
+
+| Opinion | Default | Replaced by |
+| --- | --- | --- |
+| A path is reported once it has been quiet for a time | 100 ms | `quiet_nanoseconds` |
+| Time is the engine's monotonic clock | | `clock`, which is how the tests move time by hand |
+| No more than so many paths wait at once; one more, and all are dropped for a rescan | 16,384 | `pending_limit` |
+| A rename is the old path gone and the new path changed | | Use `tb_watch_next` |
+
+`tb_settings_watch_file()` is built on it: see
+[a file that is followed](settings.md#a-file-that-is-followed).
+
+**How it is tested.** `tests/platform/watch_test.c` and
+`tests/core/watcher_test.c` use a temporary directory and real files. A case
+waits for the event it expects among whatever else comes, for up to twenty
+seconds, and none asserts that a fixed wait has passed. The watcher's cases
+give it a clock that the case moves, so no case waits for a quiet period.
+
 ## Unsupported platforms
 
 Windows, Linux, and macOS are the supported platforms, and each implements
