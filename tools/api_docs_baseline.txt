@@ -4,7 +4,6 @@
 app.h 91
 bitmap.h 2
 doc.h 1
-font.h 5
 game_loop.h 6
 gui.h 1053
 license.h 4
