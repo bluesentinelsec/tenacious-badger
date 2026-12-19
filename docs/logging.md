@@ -378,9 +378,9 @@ if (tb_log_handler_open_file("assetd.log", &options, &file) == TB_LOG_OK)
   rule of its own, such as at midnight or on a signal. It returns
   `TB_LOG_INVALID` for a handler that writes no file.
 - **A rotation that fails loses nothing.** Where a file cannot be renamed
-  or the new one cannot be opened, as when another program holds a kept
-  file open on Windows, the handler opens the same file again and writes
-  the record after what it holds. The failure is counted and reported as a
+  or the new one cannot be opened, as when the directory may no longer be
+  written to or a kept file's name is taken by a directory, the handler
+  opens the same file again and writes the record after what it holds. The failure is counted and reported as a
   failed write is ([when a handler fails](#when-a-handler-fails)), and the
   call that logged returns `TB_LOG_IO`. The handler writes on to the same
   file, past its size, and tries the rotation again with a later record, at
