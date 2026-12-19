@@ -4005,8 +4005,9 @@ TB_API bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filte
  * tb_table_set_filter()'s.
  * @param table A table.
  * @param text Copied; NULL or "" shows every row.
- * @param columns The columns looked in; NULL for every column.
- * @param column_count How many; at most 32 are kept.
+ * @param columns The columns looked in, copied; NULL only at a count of 0.
+ * @param column_count How many; 0 looks in every column, and at most 32 are
+ * kept.
  * @return false for a stale handle or another kind.
  */
 TB_API bool tb_table_set_filter_text(tb_widget table, const char *text, const size_t *columns,
