@@ -32,7 +32,6 @@ game_loop.h 6
 gamepad.h 7
 gui.h 1053
 hash.h 1
-history.h 21
 host.h 13
 host_kit.h 1
 input.h 35
