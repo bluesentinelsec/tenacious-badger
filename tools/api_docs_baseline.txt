@@ -10,7 +10,6 @@ game_loop.h 6
 gui.h 1053
 license.h 4
 line_editor.h 4
-list.h 9
 log.h 2
 memory.h 5
 naming.h 4
