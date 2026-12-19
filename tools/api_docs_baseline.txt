@@ -9,7 +9,6 @@ bitmap.h 2
 color.h 9
 data.h 36
 doc.h 11
-first_person.h 17
 font.h 5
 game_loop.h 6
 gui.h 1053
