@@ -132,7 +132,43 @@ typedef struct tb_gui_field
     bool dirty; /* edited since its kind last took the text */
     /* Its edits, to take back and to make again; NULL until the first. */
     struct tb_gui_field_history *history;
+    /* Counted up each time its text changes: what was laid out for one
+     * count is the layout of the text until the next. */
+    uint64_t edits;
+    /* The rows of a text of several lines, kept from one update to the
+     * next, mended when its text is edited, and made again when its font
+     * or its width changes;
+     * NULL for a line of text, which is laid out as it is drawn. */
+    struct tb_gui_field_cache *cache;
+    /* Colors for ranges of its text, asked for the lines in view. */
+    tb_text_highlighter *highlighter;
+    void *highlighter_user;
+    int32_t tab_spaces; /* spaces Tab types in it; 0 leaves Tab to the focus */
+    bool auto_indent;   /* Enter begins a line as far in as the one before */
+    /* Its selection is drawn while another widget has the focus: what a
+     * Find bar found stays in sight while its field is typed in. */
+    bool keep_selection;
 } tb_gui_field;
+
+/* Put text in place of a range of a field's text, as an edit of the
+ * user's: validated, kept as one step, set in its variable, and sent as a
+ * change. False for a field that is read only, or a range outside it. */
+bool tb_gui_field_edit(tb_widget widget, tb_gui_field *field, size_t begin, size_t end,
+                       tb_text text);
+/* The rows of a field's text that are seen in a rectangle, from the top:
+ * how many were written, of at most `capacity`. */
+size_t tb_gui_field_lines(tb_widget widget, const tb_gui_field *field, tb_canvas_rect rect,
+                          tb_text_box_line *lines, size_t capacity);
+/* How far a field's text is scrolled in a rectangle, and the size of all
+ * of it. */
+void tb_gui_field_scrolled(tb_widget widget, const tb_gui_field *field, tb_canvas_rect rect,
+                           tb_vec2 *offset, tb_vec2 *content);
+/* Scroll a field's text, kept within it. */
+void tb_gui_field_scroll_to(tb_widget widget, tb_gui_field *field, tb_canvas_rect rect,
+                            tb_vec2 offset);
+/* Whether Tab is typed in the widget with the focus, not given to the
+ * focus's next widget. */
+bool tb_gui_field_takes_tab(tb_widget widget);
 
 /* Take back the last edit, or make again the last taken back: false when
  * there is none, or the field is read only. Its variable is set and its

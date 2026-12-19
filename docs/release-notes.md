@@ -803,6 +803,28 @@ text, the label before it, or one given with
 bridge to an operating system's accessibility API will be written over.
 See [accessibility](gui.md#accessibility).
 
+A text box is now what a code editor is made of. It keeps its rows and
+mends them at each edit, so a file of 5,000 lines is typed in as a line is;
+an application colors ranges of it through a highlighter
+(`tb_text_box_set_highlighter()`), and builds a gutter of line numbers, a
+scroll bar, and Find and Replace from `tb_text_box_lines()`,
+`tb_text_box_scroll()`, `tb_gui_find_text()` and `tb_widget_edit_text()`.
+Tab may type spaces and Enter keep a line's indent. The space bar no longer
+breaks the line in a text box, nor presses a dialog's button from an entry.
+See [a text box in an editor](gui.md#a-text-box-in-an-editor).
+
+The GUI has a file browser and file dialogs of its own. `tb_file_browser()`
+shows a directory as a list or as icons, read a part an update so that
+10,000 entries hold no frame up, filtered, sorted, renamed in place and
+gone into; `tb_gui_file_dialog()` opens a file, saves one, or chooses a
+folder, the same on every platform. See
+[file browsers and file dialogs](gui.md#file-browsers-and-file-dialogs).
+
+The studio has a Text Editor demo, a desktop application in the shape of
+Notepad++: documents in tabs, C and JSON in colors, Find and Replace, the
+file dialogs, and preferences that are kept. See
+[the text editor](demo.md#the-text-editor).
+
 The studio gains four tools built with the retained GUI, each a benchmark
 of what the GUI makes. The Data Browser is a data management application:
 100,000 records in a table that holds none of them, sorted by a heading,

@@ -946,6 +946,9 @@ Tests and agents may run on the author's real devices.
 | Dock | A container whose user arranges its panels: in groups of tabs, split across and down, or floating |
 | Panel | A widget a dock holds, with an id a workspace names it by, a title, and a tab |
 | Workspace | A dock's arrangement as data: which panel is where, in a versioned JSON file, kept between runs |
+| Highlighter | A function of an application's that a text box asks for the ranges of its text in view drawn in colors of their own |
+| File browser | A widget that shows a directory's entries as a list or as icons, read a part an update |
+| File dialog | A file browser shown modally to open a file, save one, or choose a folder; drawn by the engine, never the operating system's |
 | Radial indicator | A ring filled round as far as a value is to its maximum: a cooldown, a charge |
 | Toast | A notice that comes, stays a while and goes by itself, in a place for toasts, never taking input |
 | Card | A tooltip that holds widgets, filled for the widget it is shown for: an item's |

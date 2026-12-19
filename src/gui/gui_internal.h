@@ -629,6 +629,12 @@ void tb_gui_register_hud(tb_gui *gui);
 void tb_gui_register_color(tb_gui *gui);
 void tb_gui_register_inspect(tb_gui *gui);
 void tb_gui_register_dock(tb_gui *gui);
+void tb_gui_register_file_browser(tb_gui *gui);
+void tb_gui_register_file_dialog(tb_gui *gui);
+/* gui_filebrowser.c: a path made whole: itself when it is absolute, or
+ * else taken from a directory; normalized. The caller frees it with
+ * tb_str_free(). NULL when it is no path, or is relative with no directory. */
+char *tb_gui_path_under(const char *directory, tb_text path);
 /* gui_look.c: the engine's looks, registered; and the looks released. */
 void tb_gui_register_looks(tb_gui *gui);
 void tb_gui_looks_free(tb_gui *gui);

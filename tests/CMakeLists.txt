@@ -204,6 +204,13 @@ set(TB_TEST_CASE_SOURCES
     demo/level_tools_test.c
     demo/level_editor_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_world.c"
+    # The text editor demo: its documents and highlighters alone, and the
+    # whole editor built in a GUI with no window.
+    demo/text_document_test.c
+    demo/text_editor_app_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor/text_document.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor/text_highlight.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor/text_editor_app.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_edit.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_file.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_console.c"
@@ -258,6 +265,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_event_test.c
     gui/gui_file_kinds_test.c
     gui/gui_file_test.c
+    gui/gui_files_test.c
     gui/gui_fixture.c
     menus/options_menu_test.c
     host/host_test.c
@@ -274,6 +282,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_looks_test.c
     gui/gui_paint_test.c
     gui/gui_table_test.c
+    gui/gui_text_box_test.c
     gui/gui_iconview_test.c
     gui/gui_treeview_edit_test.c
     gui/gui_performance_test.c
@@ -368,6 +377,8 @@ function(tb_add_tests target)
         "${CMAKE_CURRENT_SOURCE_DIR}/support"
         # The level designer demo's world, which is tested without its GUI.
         "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer"
+        # The text editor demo, which is tested without a window.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor"
         # The RPG interface demo's game and screens, tested without a window.
         "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
         # The data browser demo's records and window, tested without a window.
@@ -930,7 +941,8 @@ if(TARGET badger_studio)
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")
     foreach(demo triangle text ui gui gui_tool gui_fonts level_designer data_browser
-            graph_editor file_browser settings_app lighting display input gamepad rpg_ui)
+            graph_editor file_browser settings_app lighting display input gamepad rpg_ui
+            text_editor)
         add_test(NAME studio.draws_${demo}_on_the_null_backend
             COMMAND badger_studio --renderer null --demo ${demo} --card --frames 3)
         list(APPEND tb_studio_null_tests studio.draws_${demo}_on_the_null_backend)
@@ -953,7 +965,7 @@ if(TARGET badger_studio)
         # Shader Model 5, its resources bound from their heap indices.
         foreach(backend d3d12 d3d11)
             foreach(demo shapes materials lighting sky_cube text skinning ui gui gui_tool gui_fonts
-                    level_designer display
+                    level_designer text_editor display
                     rpg_ui)
                 if(backend STREQUAL "d3d11" AND demo STREQUAL "gui_fonts")
                     continue()

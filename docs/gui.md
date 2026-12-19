@@ -1013,6 +1013,102 @@ the mouse, and the focus on a click, so its bindings have the keys.
 `tb_surface_point()` turns a point of the GUI into a point of the picture,
 and `tb_surface_aspect()` is its shape, for `tb_camera_ray()`.
 
+### A text box in an editor
+
+A text box is the primitive a code editor is made of: text, a caret, edits
+and their history. An editor's colors, its gutter of line numbers and its
+scroll bar are the application's, made from what these functions say;
+nothing in the text box knows a language. The `text_editor` demo
+([the text editor](demo.md#the-text-editor)) is built this way.
+
+- **It costs what its window shows.** A text box keeps its rows (where each
+  begins and ends, and how wide it is), not its glyphs. A row is laid out
+  when it is drawn or asked about, an edit lays out again only the lines it
+  changed, and only the rows in view are drawn. A file of 5,000 lines is
+  typed in as a line is (see [performance](#performance)).
+- **Colors.** `tb_text_box_set_highlighter(box, callback, user)` gives it a
+  `tb_text_highlighter`: each time the box is drawn it is asked for the
+  ranges of the text in view that are drawn in a color of their own
+  (`tb_text_box_span`: a first byte, the byte after the last, a color), in
+  order and apart. Wrapping, the selection and the caret are as they are
+  without one.
+- **A gutter, and a scroll bar.** `tb_text_box_lines(box, lines, capacity)`
+  gives the rows in view, each with the number of its line, whether it
+  begins the line (a wrapped line's later rows do not), its bytes, and its
+  top and height in units: a canvas widget beside the box draws the numbers.
+  `tb_text_box_scroll(box, &offset, &content, &view)` and
+  `tb_text_box_scroll_to(box, offset)` are what a `tb_scrollbar` beside it
+  shows and does.
+- **Find and Replace.** `tb_gui_find_text(text, needle, from, flags)` finds
+  text forward or backward (`TB_GUI_FIND_BACKWARD`), by the case or not
+  (`TB_GUI_FIND_IGNORE_CASE`), as a whole word or not
+  (`TB_GUI_FIND_WHOLE_WORD`). `tb_widget_edit_text(widget, begin, end, text)`
+  puts text in place of a range as one edit of the user's: validated, kept
+  as one step to take back, and sent as a change, where `tb_widget_set_text`
+  would start the history over. `tb_widget_see_caret(widget)` scrolls to the
+  caret. The property `keep_selection` draws the selection while another
+  widget has the focus, so that what a Find bar found stays in sight.
+- **Lines and columns.** `tb_gui_text_position(text, offset, &line, &column)`
+  and `tb_gui_text_offset(text, line, column)` go between a byte and a line
+  and a column, both from 1, a column counted in characters.
+- **Typing code.** The property `tab_spaces` makes Tab type spaces to the
+  next stop, from 1 to 16; 0 leaves Tab to the focus, and Shift with Tab
+  always moves the focus, so the keyboard is never held in the box.
+  `auto_indent` makes Enter begin a line as far in as the one before.
+- **Undo.** An edit is kept as what it changed, not as a copy of the text,
+  so a long text keeps as many steps as a short one: 128, within a megabyte.
+
+### File browsers and file dialogs
+
+`tb_file_browser(parent, desc)` shows a directory: its entries in a table
+(name, size, date) or an icon grid, under a bar with a button that goes up,
+the directory's path (Enter goes to the one typed), a field that filters by
+name, and a switch between the two views. It is the productivity layer over
+the table, the icon grid, the entry and the engine's file system
+(`badger/file.h`), and `tb_file_browser_list()` and `tb_file_browser_icons()`
+give its two views back for what it does not do.
+
+- **A directory is read a part an update.** A few milliseconds of each
+  update go to `tb_directory_next()` and `tb_fs_query()`
+  (a [timer](#timers)), and the entries appear as they are read, filtered and
+  sorted: a directory of 10,000 entries never holds a frame up.
+  `tb_file_browser_loading()` says whether it is still being read, and the
+  `directory_command` is called when it begins and when it ends.
+- **Filtered and sorted.** `patterns` ("*.c;*.h", matched by
+  `tb_gui_match_patterns()`) choose the files shown; directories are always
+  shown, and come first. A click on a heading sorts by it.
+- **Chosen, and activated.** Entries are chosen in a list box's modes, one
+  or many; `tb_file_browser_selection()` and `tb_file_browser_entry()` say
+  which and what. A directory activated (a double click, or Enter) is gone
+  into; a file activated calls the `activate_command`. Backspace goes up,
+  and the directory left is chosen there.
+- **Renamed, and added to.** F2, or `tb_file_browser_rename()`, edits a name
+  in place and renames the entry on the disk; a name that is taken, or is
+  none, keeps the field open and says why. `tb_file_browser_make_directory()`
+  makes a folder. The right button opens a menu of these, and F5 reads the
+  directory again.
+- **Dragged out.** An entry dragged out of the icon grid carries its path,
+  as text, under the type "file".
+
+`tb_gui_file_dialog(gui, desc)` shows a dialog to open a file
+(`TB_FILE_DIALOG_OPEN`), to save one (`_SAVE`), or to choose a folder
+(`_FOLDER`): a list of places, a file browser, a field for the name, a list
+of filters (`tb_file_filter`: "C sources", "*.c;*.h"), and the buttons. The
+engine draws it, as it draws every dialog: the operating system's is never
+asked for, so it is the same on every platform.
+
+- The button, Enter in the name field, or a file activated answers it, and
+  the callback is given the path, absolute; Escape or Cancel answers with
+  none.
+- To save, a name typed without an extension is given `default_extension`,
+  and a file of that name already there is asked about first
+  (`no_overwrite_confirm` leaves the asking to the application).
+- A folder named where a file is wanted is gone into.
+- To choose a folder, no file is shown, and the answer is the folder named,
+  chosen, or else the one shown.
+
+What they do not do yet is in #658.
+
 ### Message dialogs
 
 `tb_gui_message_box(gui, title, text, buttons, callback, user)` shows a
@@ -2430,6 +2526,9 @@ machine (an Intel Core i9-14900HX, the release build with MSVC, 1920 by
 | A table of 100,000 rows over a data source, scrolled every frame | 2 | 0.05 ms | 0.07 ms |
 | A tree of 10,000 items, scrolled every frame | 2 | 0.007 ms | 0.009 ms |
 | 100 labels given other text every frame | 101 | 0.03 ms | 0.05 ms |
+| A text box of 5,000 lines of code in colors, at rest | 2 | 0.18 ms | 0.25 ms |
+| The same, scrolled every frame | 2 | 0.19 ms | 0.28 ms |
+| The same, a character typed in its middle every frame | 2 | 0.38 ms | 0.51 ms |
 | A game's HUD in play: the [RPG interface demo](demo.md#the-rpg-interface)'s own, every screen of it built | 235 | 0.04 ms | 0.06 ms |
 | The same game's inventory, an item dragged across it | 231 | 0.06 ms | 0.07 ms |
 
@@ -2438,6 +2537,10 @@ costs under two microseconds, and a table of 100,000 rows is sorted by a
 column, through its source's compare, in 9 ms. The numbers are what one
 machine measured, and no test depends on them: the tests check what makes
 them so (`gui_performance_test.c`).
+
+A text box of 5,000 lines was about 15 ms a frame before it kept its rows: it
+laid its whole text out each time it was drawn. What its rows in view still
+cost, laid out each frame for their colors, is in #659.
 
 ## Accessibility
 
@@ -2525,6 +2628,10 @@ thread that renders. GUIs are independent of one another.
   which has no image decoder at run time yet.
 - Files watched by the system's own notices of change, rather than read
   every interval.
+- A file dialog's places for a home directory and the drives, dates in
+  local time, and several files opened at once (#658).
+- A text box's tab characters, a ground behind a line or a match, and a
+  focus given to a widget made in the same update (#659).
 - The tab actions given to a screen's notebook wherever the focus is on
   the screen, not only inside the notebook (#651); a scene of the studio's
   kit given the loop's input player, so that its GUI follows the `ui`
@@ -2617,6 +2724,19 @@ checked as their settings check them and their settings' changes followed
 while they hold nothing; the same declared by a layout file; a notebook's
 tabs saved and loaded; text drawn in a font of the caller's; and the shade
 of a modal dialog over a letterboxed frame.
+`gui_text_box_test.c` covers a text box in an editor: text found forward,
+backward and by the word; lines and columns; the rows in view and the lines
+they are of, wrapped and scrolled; a highlighter's ranges drawn in their
+colors and asked for the rows in view alone; a range replaced as one step;
+Tab and Enter typed as an editor types them; the space bar typing a space
+and no more; a selection kept in sight; a text of 5,000 lines drawn by its
+rows in view with nothing allocated at rest; and rows mended by 120 edits
+of every sort that are the rows of the same text laid out fresh.
+`gui_files_test.c` covers calls made later, patterns, and the file browser
+and dialogs over a directory of the test's own: listed, filtered and
+sorted; gone into and out of; the two views in step; entries renamed on the
+disk and refused; 10,000 entries read over many updates; and dialogs that
+open, save with an extension and a question, and choose a folder.
 `gui_dock_test.c` and `gui_dock_file_test.c` cover docks: panels placed by
 the program on each side, among tabs and floating, and what cannot be
 placed refused; a tab dropped by the mouse on each mark, among tabs, and on

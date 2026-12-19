@@ -319,6 +319,137 @@ size_t tb_widget_redo_count(tb_widget widget)
     return field != NULL ? tb_gui_field_redo_count(field) : 0;
 }
 
+bool tb_widget_edit_text(tb_widget widget, size_t begin, size_t end, tb_text text)
+{
+    tb_gui_field *const field = tb_gui_field_now(widget);
+
+    TB_ASSERT(text.bytes != NULL || text.length == 0);
+    return field != NULL && tb_gui_field_edit(widget, field, begin, end, text);
+}
+
+static char tb_gui_folded(char letter, bool fold)
+{
+    return fold && letter >= 'A' && letter <= 'Z' ? (char)(letter - 'A' + 'a') : letter;
+}
+
+static bool tb_gui_word_byte(char byte)
+{
+    return (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') ||
+           (byte >= '0' && byte <= '9') || byte == '_' || (unsigned char)byte >= 0x80u;
+}
+
+/* Whether a needle is in a text at an offset, as the flags ask. */
+static bool tb_gui_found_at(tb_text text, tb_text needle, size_t at, uint32_t flags)
+{
+    const bool fold = (flags & TB_GUI_FIND_IGNORE_CASE) != 0;
+
+    for (size_t index = 0; index < needle.length; index++)
+    {
+        if (tb_gui_folded(text.bytes[at + index], fold) != tb_gui_folded(needle.bytes[index], fold))
+        {
+            return false;
+        }
+    }
+    if ((flags & TB_GUI_FIND_WHOLE_WORD) != 0)
+    {
+        const bool before = at > 0 && tb_gui_word_byte(text.bytes[at - 1]);
+        const bool after =
+            at + needle.length < text.length && tb_gui_word_byte(text.bytes[at + needle.length]);
+        return !before && !after;
+    }
+    return true;
+}
+
+size_t tb_gui_find_text(tb_text text, tb_text needle, size_t from, uint32_t flags)
+{
+    TB_ASSERT(text.bytes != NULL || text.length == 0);
+    TB_ASSERT(needle.bytes != NULL || needle.length == 0);
+    if (needle.length == 0 || needle.length > text.length)
+    {
+        return SIZE_MAX;
+    }
+    const size_t last = text.length - needle.length;
+    if ((flags & TB_GUI_FIND_BACKWARD) != 0)
+    {
+        /* The last match that ends at or before `from`. */
+        if (from < needle.length)
+        {
+            return SIZE_MAX;
+        }
+        size_t at = from - needle.length < last ? from - needle.length : last;
+        for (;;)
+        {
+            if (tb_gui_found_at(text, needle, at, flags))
+            {
+                return at;
+            }
+            if (at == 0)
+            {
+                return SIZE_MAX;
+            }
+            at--;
+        }
+    }
+    for (size_t at = from; at <= last; at++)
+    {
+        if (tb_gui_found_at(text, needle, at, flags))
+        {
+            return at;
+        }
+    }
+    return SIZE_MAX;
+}
+
+void tb_gui_text_position(tb_text text, size_t offset, size_t *line, size_t *column)
+{
+    TB_ASSERT(line != NULL);
+    TB_ASSERT(column != NULL);
+    const size_t until = offset < text.length ? offset : text.length;
+    size_t lines = 1;
+    size_t characters = 1;
+
+    for (size_t at = 0; at < until; at++)
+    {
+        const unsigned char byte = (unsigned char)text.bytes[at];
+        if (byte == '\n')
+        {
+            lines++;
+            characters = 1;
+        }
+        else if ((byte & 0xC0u) != 0x80u)
+        {
+            /* A byte that begins a character, not one that goes on with it. */
+            characters++;
+        }
+    }
+    *line = lines;
+    *column = characters;
+}
+
+size_t tb_gui_text_offset(tb_text text, size_t line, size_t column)
+{
+    size_t at = 0;
+    size_t current = 1;
+
+    /* Past the break that ends each line before the one asked for. */
+    while (current < line && at < text.length)
+    {
+        current += text.bytes[at] == '\n' ? 1u : 0u;
+        at++;
+    }
+    for (size_t passed = 1; passed < column && at < text.length && text.bytes[at] != '\n';)
+    {
+        at++;
+        /* On to the byte that begins the next character. */
+        while (at < text.length && ((unsigned char)text.bytes[at] & 0xC0u) == 0x80u)
+        {
+            at++;
+        }
+        passed++;
+    }
+    return at;
+}
+
 bool tb_widget_selection(tb_widget widget, size_t *caret, size_t *anchor)
 {
     tb_gui_field *const field = tb_gui_field_of(widget);

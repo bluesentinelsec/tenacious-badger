@@ -13,6 +13,8 @@ set(TB_GUI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_animate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_timer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_dock.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_filebrowser.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gui_filedialog.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_dock_file.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_drag.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/gui_draw.c"

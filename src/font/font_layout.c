@@ -345,10 +345,21 @@ void tb_font_layout_caret(const tb_font_layout *layout, size_t offset, tb_font_c
     const tb_font_layout_line *line = NULL;
 
     TB_ASSERT(layout != NULL && caret != NULL && layout->line_count > 0);
-    /* The last line that begins at or before the offset. */
-    while (line_index + 1 < layout->line_count && layout->lines[line_index + 1].begin <= offset)
+    /* The last line that begins at or before the offset: lines begin in
+     * order, so it is found by halves, and a text of thousands of lines
+     * costs a dozen steps to ask. */
+    size_t after = layout->line_count;
+    while (line_index + 1 < after)
     {
-        line_index++;
+        const size_t middle = line_index + (after - line_index) / 2;
+        if (layout->lines[middle].begin <= offset)
+        {
+            line_index = middle;
+        }
+        else
+        {
+            after = middle;
+        }
     }
     line = &layout->lines[line_index];
     for (size_t index = 0; index < line->glyph_count; index++)

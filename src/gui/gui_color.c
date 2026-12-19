@@ -399,8 +399,11 @@ static tb_vec2 tb_gui_colorpicker_measure(tb_widget widget, const void *data)
     const float bars = picker->held.alpha ? 2.0f : 1.0f;
 
     (void)widget;
+    /* As wide as its square and its bars. Their height is its top inset,
+     * above its field, and is not counted again here: a picker measured as
+     * tall as its square too was a square taller than it draws. */
     return (tb_vec2){TB_GUI_PICKER_SQUARE_SIZE + bars * (TB_GUI_PICKER_BAR + TB_GUI_PICKER_GAP),
-                     TB_GUI_PICKER_SQUARE_SIZE};
+                     0.0f};
 }
 
 /* Its field sits under its square: the square and the gap are its top

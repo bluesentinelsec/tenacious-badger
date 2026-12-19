@@ -767,3 +767,19 @@ TB_TEST(gui_inspect, an_inspector_at_rest_allocates_nothing)
     TB_TEST_EXPECT_UINT(tb_memory_allocations_made() - made, ==, 0);
     gui_fixture_close(&fixture);
 }
+
+/* A color picker is as tall as its square, its field and the space about
+ * them: its square is counted once. */
+TB_TEST(gui_inspect, a_color_picker_is_as_tall_as_what_it_draws)
+{
+    gui_fixture fixture = {0};
+
+    gui_fixture_open(&fixture, 1.0f);
+    const tb_widget picker = tb_colorpicker(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_grid(picker, NULL));
+    gui_update(&fixture);
+    const tb_vec2 size = tb_widget_natural_size(picker);
+    TB_TEST_EXPECT_FLOAT(size.y, >, 168.0f);
+    TB_TEST_EXPECT_FLOAT(size.y, <, 260.0f);
+    gui_fixture_close(&fixture);
+}

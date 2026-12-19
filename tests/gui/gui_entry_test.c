@@ -379,10 +379,11 @@ TB_TEST(gui_entry, a_text_box_breaks_lines_and_moves_through_them)
     TB_TEST_EXPECT(
         tb_var_set_text(notes, "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c"));
     gui_update(&fixture);
+    /* A text box draws each row in view by itself, already broken. */
     const tb_ui_command *text = NULL;
-    TB_TEST_REQUIRE_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), ==, 1);
-    TB_TEST_EXPECT_FLOAT(text->wrap_width, >, 0.0f);
-    TB_TEST_EXPECT_FLOAT(text->wrap_width, <, rect.width);
+    TB_TEST_REQUIRE_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), >=, 2);
+    TB_TEST_EXPECT_FLOAT(text->rect.width, <, rect.width);
+    TB_TEST_EXPECT(text->text.length < 57);
     gui_fixture_close(&fixture);
 }
 
@@ -400,14 +401,16 @@ TB_TEST(gui_entry, a_text_box_scrolls_with_the_wheel_and_the_caret)
     TB_TEST_REQUIRE(tb_bind(tb_gui_root(fixture.gui), TB_GUI_EVENT_WHEEL, gui_record, &root_log));
     gui_update(&fixture);
     const tb_canvas_rect rect = tb_widget_rect(box);
-    TB_TEST_REQUIRE_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), ==, 1);
-    const float top = text->rect.y;
+    /* The rows in view are drawn, each by itself: the first two of nine. */
+    TB_TEST_REQUIRE_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), >=, 2);
+    TB_TEST_EXPECT_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), <=, 3);
+    TB_TEST_EXPECT(tb_text_equal(text->text, TB_TEXT("1")));
 
     /* Down a notch scrolls it; at the top, the wheel goes on to its parent. */
     gui_move(&fixture, rect.x + 4.0f, rect.y + 4.0f);
     gui_wheel(&fixture, -1.0f);
-    TB_TEST_REQUIRE_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), ==, 1);
-    TB_TEST_EXPECT_FLOAT(text->rect.y, <, top);
+    TB_TEST_REQUIRE_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), >=, 2);
+    TB_TEST_EXPECT(tb_text_equal(text->text, TB_TEXT("4")));
     TB_TEST_EXPECT_UINT(root_log.count, ==, 0);
     gui_wheel(&fixture, 5.0f);
     gui_wheel(&fixture, 1.0f);
@@ -418,9 +421,12 @@ TB_TEST(gui_entry, a_text_box_scrolls_with_the_wheel_and_the_caret)
     gui_key(&fixture, TB_KEY_END, TB_MODIFIER_CONTROL);
     gui_key(&fixture, TB_KEY_ENTER, 0);
     TB_TEST_EXPECT(tb_text_equal(text_of(box), TB_TEXT("1\n2\n3\n4\n5\n6\n7\n8\n9")));
-    TB_TEST_REQUIRE_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), ==, 1);
     /* The caret at the end is in sight: the last line is at the bottom. */
-    TB_TEST_EXPECT_FLOAT(text->rect.y + text->rect.height, <=, rect.y + rect.height + 1.0f);
+    const size_t rows = drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text);
+    TB_TEST_REQUIRE_UINT(rows, >=, 2);
+    const tb_ui_command *const last = text + (rows - 1);
+    TB_TEST_EXPECT(tb_text_equal(last->text, TB_TEXT("9")));
+    TB_TEST_EXPECT_FLOAT(last->rect.y + last->rect.height, <=, rect.y + rect.height + 1.0f);
 
     /* Without wrapping, it does not break lines; its properties say so. */
     const tb_gui_value none = tb_gui_enum(TB_TEXT_WRAP_NONE);
@@ -433,7 +439,7 @@ TB_TEST(gui_entry, a_text_box_scrolls_with_the_wheel_and_the_caret)
     const tb_gui_value zero = tb_gui_int(0);
     TB_TEST_EXPECT(!tb_widget_set(box, "height", &zero));
     gui_update(&fixture);
-    TB_TEST_REQUIRE_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), ==, 1);
+    TB_TEST_REQUIRE_UINT(drawn(&fixture, box, TB_UI_COMMAND_TEXT, &text), >=, 2);
     TB_TEST_EXPECT_FLOAT(text->wrap_width, ==, 0.0f);
     gui_fixture_close(&fixture);
 }

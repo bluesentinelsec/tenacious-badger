@@ -71,6 +71,7 @@ struct gui_bench
     tb_widget scroller;
     tb_widget tree;
     tb_widget table;
+    tb_widget text;
     bool table_descending; /* which way the table's next sort goes */
     level_editor *editor;  /* the level editor's scenes' */
     tb_var values[8];
@@ -744,6 +745,82 @@ static void act_graph(gui_bench *bench, size_t frame)
 }
 
 /* ---------------------------------------------------------------------------
+ * Scenes: a text box of a long file, as a code editor holds one.
+ * ------------------------------------------------------------------------- */
+
+/* Color the digits of what is in view, as a syntax highlighter would. */
+static size_t color_digits(tb_widget widget, tb_text text, size_t begin, size_t end,
+                           tb_text_box_span *spans, size_t capacity, void *user)
+{
+    const tb_vec4 color = {0.5f, 0.8f, 1.0f, 1.0f};
+    size_t count = 0;
+
+    (void)widget;
+    (void)user;
+    for (size_t at = begin; at < end && count < capacity; at++)
+    {
+        if (text.bytes[at] >= '0' && text.bytes[at] <= '9')
+        {
+            size_t last = at + 1;
+            while (last < end && text.bytes[last] >= '0' && text.bytes[last] <= '9')
+            {
+                last++;
+            }
+            spans[count] = (tb_text_box_span){at, last, color};
+            count++;
+            at = last;
+        }
+    }
+    return count;
+}
+
+/* A text box that fills the frame, holding `size` lines of code. */
+static void build_text(gui_bench *bench, tb_widget root)
+{
+    char line[96] = {0};
+    char *const text = tb_malloc(bench->size * sizeof(line) + 1);
+    size_t length = 0;
+
+    for (size_t index = 0; index < bench->size; index++)
+    {
+        length += tb_fmt_buffer(text + length, sizeof(line),
+                                "    values[%zu] = compute(index * %zu, scale) + offset_%zu;\n",
+                                index, index % 97, index % 13);
+    }
+    text[length] = '\0';
+    bench->text = tb_text_box(root, &(tb_text_box_desc){.wrap = TB_TEXT_WRAP_NONE});
+    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)grid_at(bench->text, 0, 0, TB_STICKY_NSEW);
+    (void)tb_widget_set_text(bench->text, text);
+    (void)tb_text_box_set_highlighter(bench->text, color_digits, NULL);
+    tb_free(text);
+}
+
+static void act_text_scroll(gui_bench *bench, size_t frame)
+{
+    (void)tb_text_box_scroll_to(bench->text, (tb_vec2){0.0f, (float)(frame % 4000) * 24.0f});
+}
+
+/* A character typed in the middle of the text each frame, and every
+ * sixtieth frame the sixty taken back, so that the text keeps its size. */
+static void act_text_type(gui_bench *bench, size_t frame)
+{
+    tb_window_event event = {.type = TB_WINDOW_EVENT_TEXT_INPUT, .text = "x"};
+
+    if (frame % 60 == 0)
+    {
+        const size_t middle = tb_widget_text(bench->text).length / 2;
+        while (tb_widget_undo(bench->text))
+        {
+        }
+        (void)tb_widget_focus(bench->text);
+        (void)tb_widget_select(bench->text, middle, middle);
+    }
+    tb_gui_feed_event(bench->gui, &event);
+}
+
+/* ---------------------------------------------------------------------------
  * A scene opened, run and closed.
  * ------------------------------------------------------------------------- */
 
@@ -892,6 +969,9 @@ static const gui_bench_scene gui_bench_scenes[] = {
     {"a graph of 1,000 nodes, panned", build_graph, act_graph, 1000},
     {"an editor, in use", build_editor, act_editor, 2000},
     {"an editor, resized", build_editor, act_resize, 2000},
+    {"a text box of 5,000 lines, at rest", build_text, NULL, 5000},
+    {"a text box of 5,000 lines, scrolling", build_text, act_text_scroll, 5000},
+    {"a text box of 5,000 lines, typed in", build_text, act_text_type, 5000},
     {"the level editor, at rest", build_level_editor, NULL, 1},
     {"the level editor, in use", build_level_editor, act_level_editor, 1},
     {"the level editor, 10,000 actors, at rest", build_level_editor_large, NULL, 1},
