@@ -49,7 +49,6 @@ line_editor.h 4
 list.h 9
 log.h 2
 material.h 10
-math.h 81
 memory.h 5
 memory_debug.h 1
 module.h 19
