@@ -776,6 +776,24 @@ inventory, skill tree, journal and conversation, by mouse, keyboard or
 gamepad. See [the GUI](gui.md#radial-indicators-and-toasts) and
 [the demo](demo.md#the-rpg-interface).
 
+The studio's Level Designer is now a game engine's editor in miniature: a
+scene with an outline, handles and a gizmo over it, a hierarchy of actors
+that may be in one another, the GUI's inspector over each kind's fields,
+an asset browser, a console, a timeline and a profiler, each a panel of
+its dock; every edit undone and redone; and a level saved and opened as
+JSON. See [the level designer](demo.md#the-level-designer). The GUI gained
+what it found missing: timers called from the update (`tb_gui_after()`,
+`tb_gui_every()`); a surface that paints over its scene
+(`tb_surface_set_draw()`), places a point of the scene in the GUI
+(`tb_surface_place()`), and lays widgets out over it
+(`tb_surface_overlay()`); a menu item renamed
+(`tb_menu_set_item_label()`); a table's rows copied
+(`tb_table_copy_rows()`, Control+C); a menu's plain accelerators with the
+focus in a list, a tree, a canvas or a surface
+(`TB_WIDGET_CLASS_NOT_TYPED`); and Tab offered to the focus's own bindings
+before it moves the focus. See
+[what a tool is built with](gui.md#what-a-tool-is-built-with).
+
 Every widget of the retained GUI says what it is. A kind declares a role
 (`tb_gui_role`: a button, a text field, a list, a dialog), and
 `tb_widget_accessible()` describes a widget by its role, its name (its own

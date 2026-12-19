@@ -36,6 +36,21 @@ add_executable(tb_bench
     core/text_units_bench.c
     core/xp_bench.c
     gui/gui_bench.c
+    # The level editor, the demo's own, which the GUI's benchmark times.
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_world.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_edit.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_file.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_console.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_assets.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_timeline.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_editor.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_gallery.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_viewport.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_hierarchy.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_inspector.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_assets.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_console.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_timeline.c"
     # The RPG interface demo's game and screens, which the GUI's scenes of a
     # game's interface are.
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_state.c"
@@ -51,6 +66,7 @@ add_executable(tb_bench
     platform/thread_bench.c
     platform/time_bench.c)
 target_include_directories(tb_bench PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/harness"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer"
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
     # The streams that the decompression tests decode are what it times.
     "${PROJECT_SOURCE_DIR}/tests/codec")

@@ -200,7 +200,23 @@ set(TB_TEST_CASE_SOURCES
     ${TB_JSON_SUITE_SOURCE}
     serialize/json_writer_test.c
     demo/level_world_test.c
+    demo/level_edit_test.c
+    demo/level_tools_test.c
+    demo/level_editor_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_world.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_edit.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_file.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_console.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_assets.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_timeline.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_editor.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_gallery.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_viewport.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_hierarchy.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_inspector.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_assets.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_console.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_timeline.c"
     # What a game's interface needs of the GUI, and the RPG interface demo:
     # its game, and its screens built without a window.
     gui/gui_hud_test.c
@@ -252,6 +268,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_grid_test.c
     gui/gui_listbox_test.c
     gui/gui_animate_test.c
+    gui/gui_tool_test.c
     gui/gui_inspect_test.c
     gui/gui_keyboard_test.c
     gui/gui_looks_test.c

@@ -833,7 +833,8 @@ static const tb_widget_class tb_gui_iconview_kind = {
     .data_size = sizeof(tb_gui_iconview),
     .properties = tb_gui_iconview_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_iconview_properties),
-    .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_ENGAGES,
+    .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK |
+             TB_WIDGET_CLASS_NOT_TYPED | TB_WIDGET_CLASS_ENGAGES,
     .mouse_filter = TB_GUI_MOUSE_STOP,
     .init = tb_gui_iconview_init,
     .destroy = tb_gui_iconview_destroy,

@@ -197,6 +197,7 @@ typedef struct tb_gui_measured
 /* A property of a widget on its way from one value to another
  * (gui_animate.c). */
 typedef struct tb_gui_animation tb_gui_animation;
+typedef struct tb_gui_timer_slot tb_gui_timer_slot;
 
 typedef struct tb_gui_resolved_font
 {
@@ -251,7 +252,11 @@ struct tb_gui
     bool alt_alone;               /* Alt went down, and nothing else has since */
     tb_gui_animation *animations; /* slots; those not `active` are free */
     size_t animation_capacity;
-    size_t animation_count;      /* active */
+    size_t animation_count;    /* active */
+    tb_gui_timer_slot *timers; /* slots; those not `active` are free */
+    size_t timer_capacity;
+    size_t timer_count;          /* active */
+    bool timers_running;         /* the update is calling its timers */
     uint64_t laid_out_epoch;     /* the epoch of the last layout */
     uint64_t update_nanoseconds; /* the last update's, for the statistics */
     uint64_t paint_nanoseconds;
@@ -378,6 +383,9 @@ void tb_gui_hide(tb_gui *gui, uint32_t index);
 /* Move every animation on by an update's seconds. */
 void tb_gui_animations_update(tb_gui *gui, double seconds);
 void tb_gui_animations_free(tb_gui *gui);
+/* Timers (gui_timer.c): call those whose time has come. */
+void tb_gui_timers_update(tb_gui *gui, double seconds);
+void tb_gui_timers_free(tb_gui *gui);
 /* A widget that goes is no longer counted among those drawn otherwise. */
 void tb_gui_transform_forget(tb_gui *gui, uint32_t index);
 /* Draw the commands from `first` on, a widget's and those of the widgets

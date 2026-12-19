@@ -25,6 +25,7 @@
 #include "badger/ui.h"
 #include "badger/viewport.h"
 #include "badger/window.h"
+#include "level_editor.h"
 
 /* The RPG interface demo's game and screens: a whole game's interface, as
  * a game ships it. */
@@ -71,6 +72,7 @@ struct gui_bench
     tb_widget tree;
     tb_widget table;
     bool table_descending; /* which way the table's next sort goes */
+    level_editor *editor;  /* the level editor's scenes' */
     tb_var values[8];
     rpg_state game; /* the RPG interface demo's, and its screens */
     rpg_ui *screens;
@@ -746,6 +748,38 @@ static void act_graph(gui_bench *bench, size_t frame)
  * ------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------------------
+ * Scenes: the level editor, the demo's own, with every panel docked.
+ * ------------------------------------------------------------------------- */
+
+static void build_level_editor(gui_bench *bench, tb_widget root)
+{
+    (void)root;
+    bench->editor = level_editor_create(&(level_editor_desc){.gui = bench->gui});
+}
+
+/* The same, with ten thousand generated actors in its hierarchy. */
+static void build_level_editor_large(gui_bench *bench, tb_widget root)
+{
+    build_level_editor(bench, root);
+    (void)level_editor_run(bench->editor, "generate 10000");
+}
+
+/* The editor in use: the mouse crosses its panels, another actor is chosen
+ * three times a second, which shows it in the inspector, the hierarchy and
+ * the timeline, and the animation's time moves on. */
+static void act_level_editor(gui_bench *bench, size_t frame)
+{
+    level_world *const world = level_editor_world(bench->editor);
+
+    move_mouse(bench, frame);
+    if (frame % 20 == 0 && world->actor_count > 0)
+    {
+        level_editor_select(bench->editor, world->actors[(frame / 20) % world->actor_count].id);
+    }
+    level_set_time(world, (float)(frame % 240) / 60.0f);
+}
+
+/* ---------------------------------------------------------------------------
  * Scenes: a game's interface, the RPG interface demo's own screens.
  * ------------------------------------------------------------------------- */
 
@@ -858,6 +892,10 @@ static const gui_bench_scene gui_bench_scenes[] = {
     {"a graph of 1,000 nodes, panned", build_graph, act_graph, 1000},
     {"an editor, in use", build_editor, act_editor, 2000},
     {"an editor, resized", build_editor, act_resize, 2000},
+    {"the level editor, at rest", build_level_editor, NULL, 1},
+    {"the level editor, in use", build_level_editor, act_level_editor, 1},
+    {"the level editor, 10,000 actors, at rest", build_level_editor_large, NULL, 1},
+    {"the level editor, 10,000 actors, in use", build_level_editor_large, act_level_editor, 1},
     {"a game's HUD, in play", build_game_hud, act_game_hud, 1},
     {"a game's inventory, an item dragged", build_game_bag, act_game_bag, 1},
 };
@@ -889,6 +927,9 @@ static void scene_open(gui_bench *bench, const gui_bench_scene *scene)
 
 static void scene_close(gui_bench *bench)
 {
+    /* An editor goes before its GUI. */
+    level_editor_destroy(bench->editor);
+    bench->editor = NULL;
     rpg_ui_destroy(bench->screens);
     bench->screens = NULL;
     tb_gui_destroy(bench->gui);

@@ -2270,6 +2270,110 @@ until the next input. A kind draws its focus ring by the state
 `TB_WIDGET_FOCUS_VISIBLE`, not `TB_WIDGET_FOCUSED`, so a button clicked is
 not ringed; fields show their caret by `TB_WIDGET_FOCUSED` either way.
 
+## What a tool is built with
+
+A tool is a window of panels around a document: a scene, a hierarchy, an
+inspector, a console. The [level designer](demo.md#the-level-designer) is
+built as one, and what it found missing is here.
+
+### Timers
+
+A timer is a function a GUI calls from `tb_gui_update()`, before the
+widgets are laid out: once after a time (`tb_gui_after()`, Tk's `after`),
+or again and again (`tb_gui_every()`). With 0 seconds it is called every
+update.
+
+```c
+static void load_some(tb_gui *gui, double seconds, void *user)
+{
+    browser *const shown = user;
+    browser_draw_two_thumbnails(shown); /* a little work, each update */
+}
+
+shown->loader = tb_gui_every(gui, 0.0, load_some, shown);
+/* ... */
+tb_gui_timer_cancel(shown->loader);
+```
+
+A panel that loads a thumbnail a frame, reads a value again, or moves a
+playhead keeps a timer, and its application calls nothing for it every
+frame: it feeds the GUI its events and updates it. A timer's function may
+make and destroy widgets, and make and cancel timers, its own included;
+one made by a function waits for the next update. A repeating timer is
+called once an update at most, so a long frame is not followed by a burst.
+Timers are the primitive layer of work done over time; [animation](#animation)
+is the productivity layer for a property that moves. A GUI at rest with
+timers running allocates nothing.
+
+### Over a surface
+
+A tool paints over its scene and lays widgets out over it. Both are the
+[surface](#surfaces)'s.
+
+```c
+static void paint_over(tb_widget surface, tb_gui_paint *paint, void *user)
+{
+    tool *const made = user;
+    tb_vec2 at = {0};
+
+    /* an outline where the chosen thing is in the picture */
+    if (tb_surface_place(surface, &made->camera, made->chosen, &at))
+    {
+        tb_gui_paint_circle(paint, at, 6.0f, made->accent);
+    }
+}
+
+tb_widget view = tb_surface(panes, &(tb_surface_desc){.draw = paint_over, .user = made});
+
+/* a gizmo in the scene's top right corner; the rest is the scene's */
+tb_widget over = tb_surface_overlay(view);
+tb_widget gizmo = tb_canvas_widget(over, &(tb_canvas_widget_desc){.width = 84, .height = 84});
+tb_grid(gizmo, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_N | TB_STICKY_E});
+tb_grid_column_configure(over, 0, &(tb_grid_track){.weight = 1.0f});
+tb_grid_row_configure(over, 1, &(tb_grid_track){.weight = 1.0f});
+```
+
+- **The primitive layer** is a function that paints
+  (`tb_surface_desc::draw`, `tb_surface_set_draw()`): it is called each
+  update with the [paint functions](#images-and-canvases), clipped to the
+  surface, over the scene and under the surface's border. What it paints
+  takes no mouse: the surface does, and its bindings decide what a press
+  on a handle means. `tb_surface_place()` says where a point of the scene
+  is in the GUI, the inverse of `tb_surface_point()` and `tb_camera_ray()`;
+  it is false for a point behind the camera.
+- **The productivity layer** is `tb_surface_overlay()`: a frame that fills
+  the surface, a little in from its edges, seen through by the eye and by
+  the mouse. A widget in it takes the mouse, and everywhere else the
+  surface under it does: presses, the wheel, and what is dropped. An empty
+  row and column given a weight keep its widgets in the corners.
+
+### The keyboard in a tool
+
+- **A menu's plain accelerators reach a tool's panels.** A list, a tree, a
+  table, an icon grid, a scale, a canvas and a surface take the focus on a
+  click and are not typed in (`TB_WIDGET_CLASS_NOT_TYPED`), so a key
+  without Control, Alt or Command that they do not use is a
+  [menu's accelerator](#menus): "Del" deletes and "F" frames with the
+  focus in the scene or the hierarchy. A field being typed in keeps such
+  keys, and so do a tree and a table while an item or a cell is edited in
+  place. A kind of a game's own that takes the focus on a click keeps them
+  too, unless it says it is not typed in.
+- **Tab is offered to the focus's own bindings first.** A function bound
+  to a field's keys that uses Tab (`tb_gui_accept_event()`) keeps the
+  focus, as a command line completes a word with it; one that does not
+  use it lets Tab move the focus as ever. The widget's kind and its
+  ancestors are not asked.
+- **A menu item is renamed** with `tb_menu_set_item_label()`, as "Undo"
+  names the step it would take back ("Undo Move Crate"), and
+  `tb_menu_item_label()` reads it.
+- **A table's chosen rows are copied** by Control+C, and by
+  `tb_table_copy_rows()`: a line for each row, in the order shown, its
+  cells between tabs.
+- **A tree takes an item at its end at once.** An item inserted after the
+  last child (`SIZE_MAX`) is linked to it without a walk along its
+  siblings, so a tree of ten thousand filled an item at a time is filled
+  in time along its length.
+
 ## Performance
 
 A GUI in a game shares a frame of 16.7 ms with the game, and a tool's
@@ -2314,6 +2418,10 @@ machine (an Intel Core i9-14900HX, the release build with MSVC, 1920 by
 | A complex HUD: the same with ten cooldowns, a minimap, objectives, notices and counters | 71 | 0.014 ms | 0.02 ms |
 | An editor in use: menus, tools, a tree of 2,000 items, an inspector, a log of 5,000 lines | 150 | 0.04 ms | 0.06 ms |
 | The same editor, another size every frame | 150 | 0.05 ms | 0.12 ms |
+| The level designer's window, every panel docked, at rest | 159 | 0.04 ms | 0.06 ms |
+| The same in use: the mouse crossing it, another actor chosen three times a second, the timeline's time moving | 192 | 0.06 ms | 0.18 ms |
+| The same with 10,000 actors in its hierarchy, at rest | 159 | 0.05 ms | 0.06 ms |
+| The same with 10,000 actors, in use | 192 | 0.07 ms | 0.21 ms |
 | 1,000 buttons in view | 1,001 | 0.18 ms | 0.34 ms |
 | 1,000 labels in view | 1,001 | 0.24 ms | 0.4 ms |
 | 10,000 widgets in a scroll frame, at rest | 10,002 | 0.27 ms | 0.45 ms |
@@ -2428,6 +2536,9 @@ thread that renders. GUIs are independent of one another.
 - A dock's floating group detached into a window of the operating system
   (#632); a dock's panels declared in a layout file, tabs that do not fit
   their strip scrolled, and panels rearranged by the keys alone (#633).
+- An application's Undo reached by Control+Z while a field has the focus,
+  a vector field without spin arrows for a narrow inspector, and an
+  outline of a thing in a surface's scene drawn by the renderer (#661).
 
 ## Examples
 
@@ -2442,13 +2553,15 @@ These programs show the GUI at work, one of each of its uses:
   1920 by 1080 units in the viewport of the studio's display policy, drawn
   in the game theme with a theme file over it, and walked by the keyboard
   and a gamepad's actions alone.
-- **A tool around a 3D scene.** The studio's
-  [`level_designer`](demo.md#the-level-designer) demo is a small level
-  designer: a menu bar, a tool bar and a status bar around a
-  [dock](#docks-and-workspaces) of a palette, an outliner, a surface the
-  scene is drawn in, and an inspector, arranged by dragging their tabs and
-  kept between runs; actors dragged from the palette into the scene; and
-  every kind of widget in a gallery, in each look and appearance.
+- **A game engine's editor, in miniature.** The studio's
+  [`level_designer`](demo.md#the-level-designer) demo is one: a menu bar,
+  a tool bar and a status bar around a [dock](#docks-and-workspaces) of a
+  scene with handles painted [over it](#over-a-surface), a hierarchy, an
+  [inspector](#the-inspector), an asset browser, a console, a timeline and
+  a profiler, arranged by dragging their tabs and kept between runs; every
+  edit a step of a [history](collections.md#history); and every kind of widget in a
+  gallery, in each look and appearance. Its interface is built by
+  functions that take a GUI, and tested without a window.
 - **A game's interface.** The studio's
   [`rpg_ui`](demo.md#the-rpg-interface) demo is a small RPG's: menus,
   settings and saves, a heads-up display over the game, an inventory with

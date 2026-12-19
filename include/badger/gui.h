@@ -914,7 +914,13 @@ typedef enum tb_widget_class_flags
      * to type in, or a list. Focus moved to it by navigation leaves it
      * unengaged, and its arrows move the focus on; Accept engages it, and
      * Back lets it go. See tb_widget_engaged(). */
-    TB_WIDGET_CLASS_ENGAGES = 1u << 2
+    TB_WIDGET_CLASS_ENGAGES = 1u << 2,
+    /** It takes the focus on a click and is not typed in: a list, a tree,
+     * a canvas, a 3D surface. A key without Control, Alt or Command that
+     * it does not use is then a menu's accelerator, as "Del" or "F" is in
+     * a tool; a kind without this keeps such keys from the menus, as a
+     * field being typed in must. */
+    TB_WIDGET_CLASS_NOT_TYPED = 1u << 3
 } tb_widget_class_flags;
 
 /** @brief Space between a widget's edges and the grid of its children, in units. */
@@ -3711,6 +3717,9 @@ typedef struct tb_surface_desc
 {
     float width;  /**< Units across it wants; 0 for what its cell gives it. */
     float height; /**< Units down it wants. */
+    /** Optional: paints over the scene, as tb_surface_set_draw() sets. */
+    void (*draw)(tb_widget surface, tb_gui_paint *paint, void *user);
+    void *user; /**< Given to `draw`. */
 } tb_surface_desc;
 
 /**
@@ -5468,5 +5477,132 @@ TB_API bool tb_gui_watch_theme(tb_gui *gui, tb_theme *theme, struct tb_vfs *vfs,
 
 /** @brief Stop watching a theme's file. @return false when it was not watched. */
 TB_API bool tb_gui_unwatch_theme(tb_gui *gui, tb_theme *theme);
+
+/* ---------------------------------------------------------------------------
+ * What a tool's panels need: timers, overlays over a surface, a menu item
+ * renamed, and a table's rows copied.
+ * ------------------------------------------------------------------------- */
+
+/** @brief A timer of a GUI: a handle, stale once it ended. */
+typedef struct tb_gui_timer
+{
+    tb_gui *gui;
+    uint32_t index;
+    uint32_t generation;
+} tb_gui_timer;
+
+/** @brief No timer. */
+#define TB_GUI_TIMER_NONE ((tb_gui_timer){NULL, 0, 0})
+
+/**
+ * @brief What a timer calls, from tb_gui_update() before the widgets are
+ * laid out. It may make and destroy widgets, and make and cancel timers,
+ * its own included; it may not update the GUI.
+ * @param seconds How long it waited: since it was made, or last called.
+ * @param user The timer's argument.
+ */
+typedef void tb_gui_timer_function(tb_gui *gui, double seconds, void *user);
+
+/**
+ * @brief Call a function once, in the first update after a time has
+ * passed, after Tk's `after`.
+ *
+ * Timers are the primitive layer of work done over time: a panel that
+ * loads a thumbnail a frame, or reads a value again, keeps a timer and
+ * needs no call from its application every frame. tb_widget_animate() is
+ * the productivity layer for a property that moves.
+ *
+ * @param seconds The least time to wait; 0 or less is the next update.
+ * @param function Required.
+ * @return Its handle, for tb_gui_timer_cancel().
+ * @par Threading Stage-owned: the thread that updates the GUI.
+ */
+TB_API tb_gui_timer tb_gui_after(tb_gui *gui, double seconds, tb_gui_timer_function *function,
+                                 void *user);
+
+/**
+ * @brief Call a function again and again, each time `seconds` have passed,
+ * and once an update at most: one a long frame delayed is not called twice
+ * to catch up. With 0 it is called every update.
+ * @return Its handle; it runs until tb_gui_timer_cancel() or the GUI is
+ * destroyed.
+ */
+TB_API tb_gui_timer tb_gui_every(tb_gui *gui, double seconds, tb_gui_timer_function *function,
+                                 void *user);
+
+/** @brief End a timer: its function is not called again. @return false
+ * when it had ended already. */
+TB_API bool tb_gui_timer_cancel(tb_gui_timer timer);
+
+/** @brief Whether a timer has yet to be called, or repeats. */
+TB_API bool tb_gui_timer_running(tb_gui_timer timer);
+
+/** @brief How many timers a GUI has that have not ended. */
+TB_API size_t tb_gui_timer_count(const tb_gui *gui);
+
+/** @brief Paint over a surface's scene: called each update with the paint
+ * functions, clipped to the surface, before its border and the widgets in
+ * it are drawn. */
+typedef void tb_surface_draw(tb_widget surface, tb_gui_paint *paint, void *user);
+
+/**
+ * @brief Paint over a surface's scene: a selection's outline, a handle to
+ * drag, a ruler, text beside a thing of the scene. What it paints takes no
+ * mouse: the surface does, wherever no widget is over it, and its bindings
+ * decide what a press on a handle means.
+ *
+ * This is the primitive layer of overlays; tb_surface_overlay() is the
+ * productivity layer, for widgets over the scene.
+ *
+ * @param draw NULL paints nothing. @return false for a stale handle or
+ * another kind.
+ */
+TB_API bool tb_surface_set_draw(tb_widget surface, tb_surface_draw *draw, void *user);
+
+/**
+ * @brief Where a point of the scene is in the GUI, through a surface: the
+ * inverse of tb_surface_point() and tb_camera_ray(), for what is painted
+ * over the scene at a thing in it.
+ * @param camera The camera the scene is drawn by; required.
+ * @param point A point of the world.
+ * @param[out] position In units of the GUI, as tb_gui_event::position;
+ * it may be outside the surface. Required.
+ * @return false, with `position` zero, for a point behind the camera, a
+ * surface of no size, a stale handle or another kind.
+ */
+TB_API bool tb_surface_place(tb_widget surface, const tb_camera *camera, tb_vec3 point,
+                             tb_vec2 *position);
+
+/**
+ * @brief The frame that widgets are laid out in over a surface's scene: a
+ * tool bar in a corner, a gizmo, a line of statistics. It fills the
+ * surface, a little in from its edges, and is seen through by the eye and
+ * by the mouse: a widget in it takes the mouse, and everywhere else the
+ * surface does. Made the first time it is asked for.
+ *
+ * Its children are placed in its grid; a row and a column given a weight
+ * and left empty keep them in the corners.
+ *
+ * @return None for a stale handle or another kind.
+ */
+TB_API tb_widget tb_surface_overlay(tb_widget surface);
+
+/** @brief Give a menu's item another label, with its mnemonic: "Undo
+ * &Move". @param label Copied. @return false for a stale handle, an item
+ * not there, or a separator. */
+TB_API bool tb_menu_set_item_label(tb_widget menu, size_t index, const char *label);
+
+/** @brief A menu item's label, without the mark of its mnemonic; borrowed
+ * until the item's label is set. Empty for a stale handle or an item not
+ * there. */
+TB_API tb_text tb_menu_item_label(tb_widget menu, size_t index);
+
+/**
+ * @brief Copy a table's chosen rows to the GUI's clipboard, as Control+C
+ * in the table does: a line for each row, in the order shown, its cells
+ * between tabs.
+ * @return How many rows were copied; 0 leaves the clipboard as it was.
+ */
+TB_API size_t tb_table_copy_rows(tb_widget table);
 
 #endif
