@@ -168,7 +168,7 @@ uint64_t tb_app_tick_due(const tb_app *app);
 /* Call `tick` if it is due, and say whether it was. */
 bool tb_app_run_tick(tb_app *app);
 
-/* Wait until a time (UINT64_MAX for no time), or until woken when the
+/* Wait until a time, or until woken when the
  * clock is the platform's. A wake that came before the wait ends it at
  * once, and is used up. */
 void tb_app_wait_until(tb_app *app, uint64_t deadline);

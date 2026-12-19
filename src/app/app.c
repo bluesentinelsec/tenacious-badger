@@ -224,7 +224,7 @@ void tb_app_wait_until(tb_app *app, uint64_t deadline)
     if (!app->platform_clock)
     {
         /* A clock of the caller's waits as it likes, and is not woken. */
-        if (!tb_app_take_wake(app) && deadline != UINT64_MAX && tb_app_now(app) < deadline)
+        if (!tb_app_take_wake(app) && tb_app_now(app) < deadline)
         {
             app->clock.wait_until(app->clock.context, deadline);
         }
@@ -234,18 +234,11 @@ void tb_app_wait_until(tb_app *app, uint64_t deadline)
     while (!app->woken)
     {
         const uint64_t now = tb_platform_clock_nanoseconds();
-        if (deadline == UINT64_MAX)
-        {
-            tb_condition_wait(&app->wake_condition, &app->lock);
-        }
-        else if (now >= deadline)
+        if (now >= deadline)
         {
             break;
         }
-        else
-        {
-            (void)tb_condition_wait_for(&app->wake_condition, &app->lock, deadline - now);
-        }
+        (void)tb_condition_wait_for(&app->wake_condition, &app->lock, deadline - now);
     }
     app->woken = false;
     tb_mutex_unlock(&app->lock);

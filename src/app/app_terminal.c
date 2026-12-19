@@ -138,29 +138,21 @@ static tb_terminal_result tb_app_wait_terminal(tb_app *app, tb_terminal_event *e
         {
             return result;
         }
-        if (tb_app_take_wake(app) || tb_app_stop_pending(app))
+        if (tb_app_take_wake(app) || tb_app_stop_pending(app) ||
+            tb_app_now(app) >= tb_app_tick_due(app))
         {
             return TB_TERMINAL_TIMEOUT;
         }
-        if (tb_app_tick_due(app) == UINT64_MAX)
+        /* A terminal that does not wait, as a virtual one, or a clock of
+         * the caller's: the time to the tick passes on the clock, and with
+         * no tick the step has nothing to wait for. A terminal of the
+         * system's on the platform's clock is read again. */
+        if (tb_terminal_is_virtual(app->terminal) || !app->platform_clock)
         {
-            /* A virtual terminal never waits: with nothing left to read
-             * and no tick, the step has nothing to wait for. */
-            if (tb_terminal_is_virtual(app->terminal))
+            if (tb_app_tick_due(app) != UINT64_MAX)
             {
-                return TB_TERMINAL_TIMEOUT;
+                tb_app_wait_until(app, tb_app_tick_due(app));
             }
-            continue;
-        }
-        if (tb_app_now(app) >= tb_app_tick_due(app))
-        {
-            return TB_TERMINAL_TIMEOUT;
-        }
-        /* A clock of the caller's, or a terminal that does not wait: the
-         * clock waits for the tick. */
-        if (!app->platform_clock || tb_terminal_is_virtual(app->terminal))
-        {
-            tb_app_wait_until(app, tb_app_tick_due(app));
             return TB_TERMINAL_TIMEOUT;
         }
     }

@@ -18,6 +18,7 @@
 #include "badger/fs.h"
 #include "badger/jobs.h"
 #include "badger/path.h"
+#include "badger/platform.h"
 #include "badger/rhi.h"
 #include "badger/shutdown.h"
 #include "badger/sound.h"
@@ -1310,6 +1311,54 @@ TB_TEST(app_service, what_is_posted_after_the_last_step_is_run_by_the_close)
     TB_TEST_EXPECT_INT(tb_app_close(app, NULL), ==, 0);
     TB_TEST_EXPECT_INT(record.posted, ==, 1);
     TB_TEST_EXPECT_INT(record.posted_order[0], ==, 9);
+}
+
+static void quit_when_posted(tb_app *app, void *user)
+{
+    hatch *const record = user;
+
+    record->posted++;
+    tb_app_quit(app, 8);
+}
+
+static void post_a_quit(void *argument)
+{
+    hatch *const record = argument;
+
+    tb_app_post(record->app, quit_when_posted, record);
+}
+
+/* On the platform's clock a daemon waits out its period for real: three
+ * ticks of five milliseconds take fifteen at the least. And a daemon in
+ * the middle of a wait of an hour is woken by a job's post, whether the
+ * post comes before the wait begins or while it lasts. These are the only
+ * cases here that let real time pass, and it is a fiftieth of a second. */
+TB_TEST(app_service, a_daemon_on_the_platforms_clock_waits_its_period_and_is_woken_by_a_post)
+{
+    hatch record = {0};
+    tb_app_desc desc = {.name = "tb_app_hatch_test",
+                        .profile = tb_app_profile_console(),
+                        .callbacks = {.start = on_start, .tick = never_tick, .user = &record},
+                        .frames = 3,
+                        .tick_seconds = 0.005};
+    const uint64_t began = tb_platform_clock_nanoseconds();
+    tb_app *app = NULL;
+
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
+    TB_TEST_EXPECT_INT(record.ticks, ==, 3);
+    TB_TEST_EXPECT_UINT(tb_platform_clock_nanoseconds() - began, >=, 15 * MILLISECOND);
+
+    record = (hatch){0};
+    desc.frames = 0;
+    desc.tick_seconds = 3600.0;
+    TB_TEST_REQUIRE_UINT(tb_app_open(&desc, &app, NULL), ==, TB_APP_OK);
+    (void)tb_jobs_run(tb_app_jobs(app), post_a_quit, &record);
+    while (tb_app_step(app))
+    {
+    }
+    TB_TEST_EXPECT_INT(tb_app_close(app, NULL), ==, 8);
+    TB_TEST_EXPECT_INT(record.posted, ==, 1);
+    TB_TEST_EXPECT_INT(record.ticks, ==, 0);
 }
 
 /* The scheduler is the runner's, the caller's, or none: a caller's is
