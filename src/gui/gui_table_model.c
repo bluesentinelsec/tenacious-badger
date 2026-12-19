@@ -16,6 +16,9 @@
 
 struct tb_table_model
 {
+    /* Where it and its cells come from: the engine's heap, a model being
+     * an application's own and no GUI's. */
+    tb_blocks blocks;
     tb_gui_string *cells; /* `rows` times `columns`, a row after another */
     size_t rows;
     size_t capacity; /* rows */
@@ -30,11 +33,13 @@ struct tb_table_model
 
 tb_table_model *tb_table_model_create(size_t column_count)
 {
-    tb_table_model *const model = TB_NEW(tb_table_model);
+    const tb_blocks blocks = tb_blocks_make(NULL);
+    tb_table_model *const model = TB_BLOCKS_NEW(&blocks, tb_table_model);
 
     TB_ASSERT(column_count > 0);
+    model->blocks = blocks;
     model->columns = column_count;
-    model->numeric = tb_calloc(column_count, sizeof(*model->numeric));
+    model->numeric = tb_blocks_calloc(&model->blocks, column_count, sizeof(*model->numeric));
     return model;
 }
 
@@ -53,12 +58,13 @@ void tb_table_model_destroy(tb_table_model *model)
     }
     for (size_t cell = 0; cell < model->rows * model->columns; cell++)
     {
-        tb_gui_string_free(&model->cells[cell]);
+        tb_gui_string_free(&model->blocks, &model->cells[cell]);
     }
-    tb_free(model->cells);
-    tb_free(model->numeric);
-    tb_free(model->tables);
-    tb_free(model);
+    tb_blocks_free(&model->blocks, model->cells);
+    tb_blocks_free(&model->blocks, model->numeric);
+    tb_blocks_free(&model->blocks, model->tables);
+    const tb_blocks blocks = model->blocks;
+    tb_blocks_free(&blocks, model);
 }
 
 /* ---------------------------------------------------------------------------
@@ -70,8 +76,8 @@ void tb_gui_table_model_follow(tb_table_model *model, tb_widget table)
     if (model->table_count == model->table_capacity)
     {
         model->table_capacity = model->table_capacity == 0 ? 4u : model->table_capacity * 2;
-        model->tables =
-            tb_realloc_array(model->tables, model->table_capacity, sizeof(*model->tables));
+        model->tables = tb_blocks_realloc_array(&model->blocks, model->tables,
+                                                model->table_capacity, sizeof(*model->tables));
     }
     model->tables[model->table_count] = table;
     model->table_count++;
@@ -131,7 +137,8 @@ size_t tb_table_model_insert(tb_table_model *model, size_t index, const char *co
         const bool fits = tb_size_multiply(model->capacity, model->columns, &cell_capacity);
         TB_ASSERT_MSG(fits, "a table model larger than memory");
         (void)fits;
-        model->cells = tb_realloc_array(model->cells, cell_capacity, sizeof(*model->cells));
+        model->cells = tb_blocks_realloc_array(&model->blocks, model->cells, cell_capacity,
+                                               sizeof(*model->cells));
     }
     tb_gui_string *const row = &model->cells[at * model->columns];
     memmove(row + model->columns, row, (model->rows - at) * model->columns * sizeof(*row));
@@ -140,7 +147,7 @@ size_t tb_table_model_insert(tb_table_model *model, size_t index, const char *co
         row[column] = (tb_gui_string){0};
         if (column < cell_count && cells[column] != NULL)
         {
-            tb_gui_string_set(&row[column], tb_text_from_cstr(cells[column]));
+            tb_gui_string_set(&model->blocks, &row[column], tb_text_from_cstr(cells[column]));
         }
     }
     model->rows++;
@@ -159,7 +166,7 @@ size_t tb_table_model_delete(tb_table_model *model, size_t first, size_t count)
     tb_gui_string *const from = &model->cells[first * model->columns];
     for (size_t cell = 0; cell < removed * model->columns; cell++)
     {
-        tb_gui_string_free(&from[cell]);
+        tb_gui_string_free(&model->blocks, &from[cell]);
     }
     memmove(from, from + removed * model->columns,
             (model->rows - first - removed) * model->columns * sizeof(*from));
@@ -186,7 +193,8 @@ bool tb_table_model_set(tb_table_model *model, size_t row, size_t column, const 
     {
         return false;
     }
-    tb_gui_string_set(&model->cells[row * model->columns + column], tb_text_from_cstr(text));
+    tb_gui_string_set(&model->blocks, &model->cells[row * model->columns + column],
+                      tb_text_from_cstr(text));
     tb_gui_model_changed(model);
     return true;
 }
@@ -273,7 +281,7 @@ static bool tb_gui_model_set_text(void *user, size_t row, size_t column, tb_text
     {
         return false;
     }
-    tb_gui_string_set(&model->cells[row * model->columns + column], text);
+    tb_gui_string_set(&model->blocks, &model->cells[row * model->columns + column], text);
     return true;
 }
 
@@ -322,21 +330,23 @@ bool tb_table_model_sort(tb_table_model *model, size_t column, bool descending)
         return true;
     }
     /* The rows' places are sorted, then the cells are moved to them. */
-    size_t *const order = tb_calloc(model->rows, sizeof(*order));
-    tb_gui_string *const sorted = tb_calloc(model->rows * model->columns, sizeof(*sorted));
+    size_t *const order = tb_blocks_calloc(&model->blocks, model->rows, sizeof(*order));
+    tb_gui_string *const sorted =
+        tb_blocks_calloc(&model->blocks, model->rows * model->columns, sizeof(*sorted));
     for (size_t row = 0; row < model->rows; row++)
     {
         order[row] = row;
     }
-    tb_sort_stable(order, model->rows, sizeof(*order), tb_gui_model_sort_compare, &sorting, NULL);
+    tb_sort_stable(order, model->rows, sizeof(*order), tb_gui_model_sort_compare, &sorting,
+                   &model->blocks.allocator);
     for (size_t row = 0; row < model->rows; row++)
     {
         memcpy(&sorted[row * model->columns], &model->cells[order[row] * model->columns],
                model->columns * sizeof(*sorted));
     }
     memcpy(model->cells, sorted, model->rows * model->columns * sizeof(*sorted));
-    tb_free(sorted);
-    tb_free(order);
+    tb_blocks_free(&model->blocks, sorted);
+    tb_blocks_free(&model->blocks, order);
     tb_gui_model_changed(model);
     return true;
 }

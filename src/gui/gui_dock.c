@@ -140,16 +140,9 @@ tb_gui_dock *tb_gui_dock_of(tb_widget widget)
  * Text and rectangles.
  * ------------------------------------------------------------------------- */
 
-static char *tb_gui_dock_copy(tb_text text)
+static char *tb_gui_dock_copy(const tb_blocks *blocks, tb_text text)
 {
-    char *const copy = tb_malloc(text.length + 1);
-
-    if (text.length > 0)
-    {
-        memcpy(copy, text.bytes, text.length);
-    }
-    copy[text.length] = '\0';
-    return copy;
+    return tb_blocks_copy_text(blocks, text.bytes, text.length);
 }
 
 static bool tb_gui_dock_rect_finite(tb_canvas_rect rect)
@@ -170,7 +163,7 @@ static void tb_gui_dock_init(tb_widget widget, void *data)
 {
     tb_gui_dock *const dock = data;
 
-    (void)widget;
+    dock->blocks = &widget.gui->blocks;
     dock->root = TB_DOCK_NONE;
     dock->sash = TB_DOCK_NONE;
     dock->hot_sash = TB_DOCK_NONE;
@@ -182,10 +175,10 @@ static void tb_gui_dock_init(tb_widget widget, void *data)
     dock->next_serial = 1;
 }
 
-static void tb_gui_dock_panel_free(tb_dock_panel *panel)
+static void tb_gui_dock_panel_free(const tb_blocks *blocks, tb_dock_panel *panel)
 {
-    tb_free(panel->id);
-    tb_free(panel->title);
+    tb_blocks_free(blocks, panel->id);
+    tb_blocks_free(blocks, panel->title);
     *panel = (tb_dock_panel){0};
 }
 
@@ -196,17 +189,17 @@ static void tb_gui_dock_destroy(tb_widget widget, void *data)
     tb_gui_dock_keep_free(widget, dock);
     for (size_t index = 0; index < dock->panel_count; index++)
     {
-        tb_gui_dock_panel_free(&dock->panels[index]);
+        tb_gui_dock_panel_free(dock->blocks, &dock->panels[index]);
     }
     for (size_t index = 0; index < dock->group_count; index++)
     {
-        tb_free(dock->groups[index].tabs);
+        tb_blocks_free(dock->blocks, dock->groups[index].tabs);
     }
-    tb_free(dock->panels);
-    tb_free(dock->groups);
-    tb_free(dock->nodes);
-    tb_free(dock->floats);
-    tb_free(dock->default_text);
+    tb_blocks_free(dock->blocks, dock->panels);
+    tb_blocks_free(dock->blocks, dock->groups);
+    tb_blocks_free(dock->blocks, dock->nodes);
+    tb_blocks_free(dock->blocks, dock->floats);
+    tb_blocks_free(dock->blocks, dock->default_text);
 }
 
 uint32_t tb_gui_dock_find(const tb_gui_dock *dock, tb_text id)
@@ -232,7 +225,8 @@ static uint32_t tb_gui_dock_panel_new(tb_gui_dock *dock)
     if (dock->panel_count == dock->panel_capacity)
     {
         dock->panel_capacity = dock->panel_capacity == 0 ? TB_DOCK_FIRST : dock->panel_capacity * 2;
-        dock->panels = tb_realloc_array(dock->panels, dock->panel_capacity, sizeof(*dock->panels));
+        dock->panels = tb_blocks_realloc_array(dock->blocks, dock->panels, dock->panel_capacity,
+                                               sizeof(*dock->panels));
     }
     dock->panels[dock->panel_count] = (tb_dock_panel){0};
     dock->panel_count++;
@@ -244,7 +238,7 @@ static uint32_t tb_gui_dock_panel_new(tb_gui_dock *dock)
  * with them. */
 static void tb_gui_dock_panel_drop(tb_gui_dock *dock, uint32_t index)
 {
-    tb_gui_dock_panel_free(&dock->panels[index]);
+    tb_gui_dock_panel_free(dock->blocks, &dock->panels[index]);
     for (size_t at = index; at + 1 < dock->panel_count; at++)
     {
         dock->panels[at] = dock->panels[at + 1];
@@ -287,8 +281,8 @@ uint32_t tb_gui_dock_group_new(tb_widget widget, tb_gui_dock *dock)
         {
             dock->group_capacity =
                 dock->group_capacity == 0 ? TB_DOCK_FIRST : dock->group_capacity * 2;
-            dock->groups =
-                tb_realloc_array(dock->groups, dock->group_capacity, sizeof(*dock->groups));
+            dock->groups = tb_blocks_realloc_array(dock->blocks, dock->groups, dock->group_capacity,
+                                                   sizeof(*dock->groups));
         }
         found = (uint32_t)dock->group_count;
         dock->group_count++;
@@ -322,7 +316,8 @@ static uint32_t tb_gui_dock_node_new(tb_gui_dock *dock)
     if (dock->node_count == dock->node_capacity)
     {
         dock->node_capacity = dock->node_capacity == 0 ? TB_DOCK_FIRST : dock->node_capacity * 2;
-        dock->nodes = tb_realloc_array(dock->nodes, dock->node_capacity, sizeof(*dock->nodes));
+        dock->nodes = tb_blocks_realloc_array(dock->blocks, dock->nodes, dock->node_capacity,
+                                              sizeof(*dock->nodes));
     }
     dock->node_count++;
     return (uint32_t)(dock->node_count - 1);
@@ -420,7 +415,8 @@ void tb_gui_dock_group_float(tb_gui_dock *dock, uint32_t group, tb_canvas_rect r
     if (dock->float_count == dock->float_capacity)
     {
         dock->float_capacity = dock->float_capacity == 0 ? TB_DOCK_FIRST : dock->float_capacity * 2;
-        dock->floats = tb_realloc_array(dock->floats, dock->float_capacity, sizeof(*dock->floats));
+        dock->floats = tb_blocks_realloc_array(dock->blocks, dock->floats, dock->float_capacity,
+                                               sizeof(*dock->floats));
     }
     dock->floats[dock->float_count] = group;
     dock->float_count++;
@@ -506,7 +502,7 @@ static void tb_gui_dock_group_free(tb_gui_dock *dock, uint32_t group)
 
     tb_gui_dock_group_forget(dock, group);
     tb_gui_dock_detach(dock, group);
-    tb_free(dock->groups[group].tabs);
+    tb_blocks_free(dock->blocks, dock->groups[group].tabs);
     dock->groups[group] = (tb_dock_group){0};
     tb_widget_destroy(frame);
 }
@@ -519,7 +515,8 @@ void tb_gui_dock_group_add(tb_gui_dock *dock, uint32_t group, uint32_t panel, si
     if (held->count == held->capacity)
     {
         held->capacity = held->capacity == 0 ? TB_DOCK_FIRST : held->capacity * 2;
-        held->tabs = tb_realloc_array(held->tabs, held->capacity, sizeof(*held->tabs));
+        held->tabs =
+            tb_blocks_realloc_array(dock->blocks, held->tabs, held->capacity, sizeof(*held->tabs));
     }
     for (size_t index = held->count; index > place; index--)
     {
@@ -596,7 +593,7 @@ void tb_gui_dock_clear(tb_widget widget, tb_gui_dock *dock)
         {
             const tb_widget frame = dock->groups[index].frame;
             tb_gui_dock_group_forget(dock, (uint32_t)index);
-            tb_free(dock->groups[index].tabs);
+            tb_blocks_free(dock->blocks, dock->groups[index].tabs);
             dock->groups[index] = (tb_dock_group){0};
             tb_widget_destroy(frame);
         }
@@ -1473,7 +1470,8 @@ static uint32_t *tb_gui_dock_carried(const tb_gui_dock *dock, size_t *count)
 {
     const tb_dock_group *const group = &dock->groups[dock->drag_group];
     const bool whole = dock->drag_panel == TB_DOCK_NONE;
-    uint32_t *const panels = tb_malloc((whole ? group->count : 1) * sizeof(*panels));
+    uint32_t *const panels =
+        tb_blocks_alloc(dock->blocks, (whole ? group->count : 1) * sizeof(*panels));
 
     *count = whole ? group->count : 1;
     for (size_t index = 0; index < *count; index++)
@@ -1532,7 +1530,7 @@ static void tb_gui_dock_drop(tb_widget widget, tb_gui_dock *dock)
         dock->groups[group].selected = 0;
         break;
     }
-    tb_free(panels);
+    tb_blocks_free(dock->blocks, panels);
     tb_gui_dock_changed(widget, dock);
 }
 
@@ -2465,14 +2463,15 @@ bool tb_dock_add(tb_widget dock, tb_widget panel, const tb_dock_panel_desc *desc
     }
     const uint32_t index = tb_gui_dock_panel_new(data);
     const char *const title = desc->title != NULL ? desc->title : desc->id;
-    data->panels[index] = (tb_dock_panel){.used = true,
-                                          .widget = panel,
-                                          .id = tb_gui_dock_copy(tb_text_from_cstr(desc->id)),
-                                          .title = tb_gui_dock_copy(tb_text_from_cstr(title)),
-                                          .closable = desc->closable,
-                                          .see_through = desc->see_through,
-                                          .group = TB_DOCK_NONE,
-                                          .last_group = TB_DOCK_NONE};
+    data->panels[index] =
+        (tb_dock_panel){.used = true,
+                        .widget = panel,
+                        .id = tb_gui_dock_copy(data->blocks, tb_text_from_cstr(desc->id)),
+                        .title = tb_gui_dock_copy(data->blocks, tb_text_from_cstr(title)),
+                        .closable = desc->closable,
+                        .see_through = desc->see_through,
+                        .group = TB_DOCK_NONE,
+                        .last_group = TB_DOCK_NONE};
     (void)tb_grid(panel, NULL);
     if (!tb_gui_dock_put_panel(dock, data, index, desc->beside, desc->side, desc->share,
                                desc->floating))
@@ -2581,8 +2580,8 @@ bool tb_dock_set_title(tb_widget dock, const char *id, const char *title)
     {
         return false;
     }
-    tb_free(data->panels[index].title);
-    data->panels[index].title = tb_gui_dock_copy(tb_text_from_cstr(title));
+    tb_blocks_free(data->blocks, data->panels[index].title);
+    data->panels[index].title = tb_gui_dock_copy(data->blocks, tb_text_from_cstr(title));
     return true;
 }
 

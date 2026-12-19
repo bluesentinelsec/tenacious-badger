@@ -29,6 +29,7 @@ typedef struct tb_gui_pane
 
 typedef struct tb_gui_paned
 {
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
     tb_gui_pane *panes;
     size_t count;
     size_t capacity;
@@ -45,7 +46,7 @@ static void tb_gui_paned_init(tb_widget widget, void *data)
 {
     tb_gui_paned *const paned = data;
 
-    (void)widget;
+    paned->blocks = &widget.gui->blocks;
     paned->dragging = SIZE_MAX;
 }
 
@@ -54,7 +55,7 @@ static void tb_gui_paned_destroy(tb_widget widget, void *data)
     tb_gui_paned *const paned = data;
 
     (void)widget;
-    tb_free(paned->panes);
+    tb_blocks_free(paned->blocks, paned->panes);
 }
 
 static bool tb_gui_paned_across(const tb_gui_paned *paned)
@@ -431,7 +432,8 @@ size_t tb_panedwindow_add(tb_widget panedwindow, tb_widget pane, const tb_pane_o
     if (paned->count == paned->capacity)
     {
         paned->capacity = paned->capacity == 0 ? TB_GUI_PANED_FIRST : paned->capacity * 2;
-        paned->panes = tb_realloc_array(paned->panes, paned->capacity, sizeof(*paned->panes));
+        paned->panes = tb_blocks_realloc_array(paned->blocks, paned->panes, paned->capacity,
+                                               sizeof(*paned->panes));
     }
     const size_t index = paned->count;
     paned->panes[index] = (tb_gui_pane){.widget = pane, .minsize = chosen.minsize};

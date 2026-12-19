@@ -80,7 +80,7 @@ void tb_ui_paint_reset(tb_ui_paint *paint, float scale)
 
 void tb_ui_paint_free(tb_ui_paint *paint)
 {
-    tb_free(paint->commands);
+    tb_blocks_free(paint->blocks, paint->commands);
     paint->commands = NULL;
     paint->count = 0;
     paint->capacity = 0;
@@ -91,8 +91,8 @@ void tb_ui_paint_push(tb_ui_paint *paint, const tb_ui_command *command)
     if (paint->count == paint->capacity)
     {
         paint->capacity = paint->capacity == 0 ? TB_UI_PAINT_FIRST_CAPACITY : paint->capacity * 2;
-        paint->commands =
-            tb_realloc_array(paint->commands, paint->capacity, sizeof(*paint->commands));
+        paint->commands = tb_blocks_realloc_array(paint->blocks, paint->commands, paint->capacity,
+                                                  sizeof(*paint->commands));
     }
     paint->commands[paint->count] = *command;
     paint->count++;

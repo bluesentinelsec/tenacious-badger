@@ -7,6 +7,8 @@
 #include "badger/font.h"
 #include "badger/gui.h"
 
+#include "counting_allocator.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -25,10 +27,16 @@ typedef struct gui_fixture
     tb_gui *gui;
     float scale;   /* the display's */
     tb_vec2 mouse; /* where the last input put it, in units */
+    /* The GUI's allocator: every case that closes its fixture is checked
+     * for a block released with a wrong size, released through another
+     * allocator, or never released. The fixture does not move while its
+     * GUI lives. */
+    tb_counting_allocator memory;
 } gui_fixture;
 
 /* A GUI of 800 by 600 units at a display's scale, its theme's every font
- * Roboto at GUI_FONT_SIZE, its frame given and laid out. */
+ * Roboto at GUI_FONT_SIZE, its frame given and laid out; its memory is the
+ * fixture's counting allocator's, which closing the fixture checks. */
 void gui_fixture_open(gui_fixture *fixture, float scale);
 void gui_fixture_close(gui_fixture *fixture);
 

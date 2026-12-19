@@ -212,7 +212,7 @@ static void tb_gui_stop_input(tb_gui *gui)
         (void)tb_gui_map_key(gui, tb_gui_followed_keys[index].key, 0,
                              tb_gui_followed_keys[index].nav);
     }
-    tb_free(bridge);
+    tb_blocks_free(&gui->blocks, bridge);
     gui->input_bridge = NULL;
 }
 
@@ -227,7 +227,7 @@ void tb_gui_use_input(tb_gui *gui, const tb_gui_input_desc *desc)
     TB_ASSERT_MSG(desc->player != NULL, "the player whose actions the GUI follows");
     TB_ASSERT_MSG(desc->repeat_delay >= 0.0 && desc->repeat_interval >= 0.0,
                   "repeats of no negative time");
-    tb_gui_input_bridge *const bridge = TB_NEW(tb_gui_input_bridge);
+    tb_gui_input_bridge *const bridge = TB_BLOCKS_NEW(&gui->blocks, tb_gui_input_bridge);
     bridge->gui = gui;
     bridge->player = desc->player;
     bridge->input = tb_input_player_input(desc->player);

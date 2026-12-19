@@ -86,7 +86,7 @@ bool tb_widget_set_accessible_name(tb_widget widget, const char *name)
     {
         return false;
     }
-    tb_gui_string_set(&node->accessible_name, tb_text_from_cstr(name));
+    tb_gui_string_set(&widget.gui->blocks, &node->accessible_name, tb_text_from_cstr(name));
     return true;
 }
 

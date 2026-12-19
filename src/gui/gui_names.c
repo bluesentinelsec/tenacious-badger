@@ -122,9 +122,11 @@ static bool tb_gui_named_add(tb_gui *gui, const char *name, const tb_gui_value *
     if (gui->name_count == gui->name_capacity)
     {
         gui->name_capacity = gui->name_capacity == 0 ? TB_GUI_FIRST_NAMES : gui->name_capacity * 2;
-        gui->names = tb_realloc_array(gui->names, gui->name_capacity, sizeof(*gui->names));
+        gui->names = tb_blocks_realloc_array(&gui->blocks, gui->names, gui->name_capacity,
+                                             sizeof(*gui->names));
     }
-    gui->names[gui->name_count] = (tb_gui_named){.name = tb_str_dup(NULL, name), .value = *value};
+    gui->names[gui->name_count] =
+        (tb_gui_named){.name = tb_blocks_copy_string(&gui->blocks, name), .value = *value};
     gui->name_count++;
     return true;
 }
@@ -137,7 +139,7 @@ static bool tb_gui_named_remove(tb_gui *gui, tb_gui_type type, const char *name)
     {
         return false;
     }
-    tb_str_free(NULL, gui->names[index].name);
+    tb_blocks_free(&gui->blocks, gui->names[index].name);
     /* Kept in the order registered: the first of two names of one object wins. */
     memmove(&gui->names[index], &gui->names[index + 1],
             (gui->name_count - index - 1) * sizeof(*gui->names));
@@ -155,9 +157,9 @@ void tb_gui_names_free(tb_gui *gui)
 {
     for (size_t index = 0; index < gui->name_count; index++)
     {
-        tb_str_free(NULL, gui->names[index].name);
+        tb_blocks_free(&gui->blocks, gui->names[index].name);
     }
-    tb_free(gui->names);
+    tb_blocks_free(&gui->blocks, gui->names);
     gui->names = NULL;
     gui->name_count = 0;
     gui->name_capacity = 0;

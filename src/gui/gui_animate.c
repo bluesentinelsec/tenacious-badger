@@ -352,7 +352,8 @@ static tb_gui_animation *tb_gui_animation_take(tb_gui *gui, uint32_t *index)
     }
     const size_t before = gui->animation_capacity;
     const size_t grown = before == 0 ? 16u : before * 2u;
-    gui->animations = tb_realloc_array(gui->animations, grown, sizeof(*gui->animations));
+    gui->animations =
+        tb_blocks_realloc_array(&gui->blocks, gui->animations, grown, sizeof(*gui->animations));
     for (size_t at = before; at < grown; at++)
     {
         gui->animations[at] = (tb_gui_animation){.generation = 1u};
@@ -506,7 +507,7 @@ size_t tb_gui_animation_count(const tb_gui *gui)
 
 void tb_gui_animations_free(tb_gui *gui)
 {
-    tb_free(gui->animations);
+    tb_blocks_free(&gui->blocks, gui->animations);
     gui->animations = NULL;
     gui->animation_capacity = 0;
     gui->animation_count = 0;

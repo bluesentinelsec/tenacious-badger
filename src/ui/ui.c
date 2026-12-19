@@ -275,8 +275,10 @@ tb_ui *tb_ui_create(const tb_ui_options *options)
 {
     static const tb_ui_options defaults = {0};
     const tb_ui_options *const chosen = options != NULL ? options : &defaults;
-    tb_ui *const ui = TB_NEW(tb_ui);
+    const tb_blocks blocks = tb_blocks_make(chosen->allocator);
+    tb_ui *const ui = TB_BLOCKS_NEW(&blocks, tb_ui);
 
+    ui->blocks = blocks;
     ui->theme = chosen->theme != NULL ? *chosen->theme : tb_ui_theme_dark();
     ui->layer = chosen->layer != 0 ? chosen->layer : TB_UI_DEFAULT_LAYER;
     ui->forget_frames =
@@ -284,6 +286,7 @@ tb_ui *tb_ui_create(const tb_ui_options *options)
     ui->arena = tb_arena_create(TB_UI_ARENA_CHUNK);
     ui->scale = 1.0f;
     ui->paint.arena = ui->arena;
+    ui->paint.blocks = &ui->blocks;
     ui->paint.scale = 1.0f;
     return ui;
 }
@@ -294,13 +297,16 @@ void tb_ui_destroy(tb_ui *ui)
     {
         return;
     }
+    /* The interface is itself a block of its memory: a copy outlives it. */
+    const tb_blocks blocks = ui->blocks;
+
     tb_arena_destroy(ui->arena);
-    tb_free(ui->states);
-    tb_free(ui->slots);
-    tb_free(ui->focusables);
+    tb_blocks_free(&blocks, ui->states);
+    tb_blocks_free(&blocks, ui->slots);
+    tb_blocks_free(&blocks, ui->focusables);
     tb_ui_paint_free(&ui->paint);
-    tb_ui_clipboard_state_free(&ui->clipboard);
-    tb_free(ui);
+    tb_ui_clipboard_state_free(&ui->clipboard, &blocks);
+    tb_blocks_free(&blocks, ui);
 }
 
 void tb_ui_set_theme(tb_ui *ui, const tb_ui_theme *theme)
@@ -426,8 +432,8 @@ static void tb_ui_reindex(tb_ui *ui)
     }
     if (wanted != ui->slot_count)
     {
-        tb_free(ui->slots);
-        ui->slots = tb_calloc(wanted, sizeof(*ui->slots));
+        tb_blocks_free(&ui->blocks, ui->slots);
+        ui->slots = tb_blocks_calloc(&ui->blocks, wanted, sizeof(*ui->slots));
         ui->slot_count = wanted;
     }
     memset(ui->slots, 0, ui->slot_count * sizeof(*ui->slots));
@@ -458,7 +464,8 @@ size_t tb_ui_state_index(tb_ui *ui, tb_ui_id id, bool *created)
         if (ui->state_count == ui->state_capacity)
         {
             ui->state_capacity = ui->state_capacity == 0 ? 64 : ui->state_capacity * 2;
-            ui->states = tb_realloc_array(ui->states, ui->state_capacity, sizeof(*ui->states));
+            ui->states = tb_blocks_realloc_array(&ui->blocks, ui->states, ui->state_capacity,
+                                                 sizeof(*ui->states));
         }
         ui->states[index] = (tb_ui_state){.id = id};
         ui->state_count++;
@@ -807,8 +814,8 @@ static void tb_ui_add_focusable(tb_ui *ui, tb_ui_id id, tb_ui_id root)
     if (ui->focusable_count == ui->focusable_capacity)
     {
         ui->focusable_capacity = ui->focusable_capacity == 0 ? 64 : ui->focusable_capacity * 2;
-        ui->focusables =
-            tb_realloc_array(ui->focusables, ui->focusable_capacity, sizeof(*ui->focusables));
+        ui->focusables = tb_blocks_realloc_array(&ui->blocks, ui->focusables,
+                                                 ui->focusable_capacity, sizeof(*ui->focusables));
     }
     ui->focusables[ui->focusable_count] = (tb_ui_focusable){.id = id, .root = root};
     ui->focusable_count++;
@@ -932,14 +939,14 @@ void tb_ui_stats_of(const tb_ui *ui, tb_ui_stats *stats)
 tb_text tb_ui_clipboard(tb_ui *ui)
 {
     TB_ASSERT(ui != NULL);
-    return tb_ui_clipboard_state_text(&ui->clipboard);
+    return tb_ui_clipboard_state_text(&ui->clipboard, &ui->blocks);
 }
 
 void tb_ui_set_clipboard(tb_ui *ui, tb_text text)
 {
     TB_ASSERT(ui != NULL);
     TB_ASSERT(text.bytes != NULL || text.length == 0);
-    tb_ui_clipboard_state_set_text(&ui->clipboard, text);
+    tb_ui_clipboard_state_set_text(&ui->clipboard, &ui->blocks, text);
 }
 
 void tb_ui_set_clipboard_functions(tb_ui *ui, const tb_ui_clipboard_functions *functions)

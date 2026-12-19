@@ -141,7 +141,8 @@ bool tb_widget_popup(tb_widget widget, const tb_gui_popup_options *options)
     {
         gui->popup_capacity =
             gui->popup_capacity == 0 ? TB_GUI_FIRST_POPUPS : gui->popup_capacity * 2;
-        gui->popups = tb_realloc_array(gui->popups, gui->popup_capacity, sizeof(*gui->popups));
+        gui->popups = tb_blocks_realloc_array(&gui->blocks, gui->popups, gui->popup_capacity,
+                                              sizeof(*gui->popups));
     }
     tb_gui_remember_focus(gui, widget);
     gui->popups[gui->popup_count] = (tb_gui_popup_entry){.widget = widget, .options = chosen};

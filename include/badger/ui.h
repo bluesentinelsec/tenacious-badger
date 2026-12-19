@@ -117,6 +117,7 @@
 #ifndef TB_UI_H
 #define TB_UI_H
 
+#include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/canvas.h"
 #include "badger/font.h"
@@ -349,6 +350,23 @@ typedef struct tb_ui_options
     /** Frames a widget's state is kept after it was last seen; 0 is
      * #TB_UI_DEFAULT_FORGET_FRAMES. */
     uint32_t forget_frames;
+    /** Where the interface's memory comes from; copied; NULL is the
+     * engine's heap. Everything the interface allocates for itself comes
+     * from it and goes back to it by tb_ui_destroy(): the interface, the
+     * state it keeps for each widget, its list of draw commands, and the
+     * text of its own clipboard. It is called while the interface is made,
+     * while a frame is built, when text is copied or pasted, and when the
+     * interface is destroyed, always on the thread that makes those calls.
+     * What its context points to outlives the interface. Each block is
+     * asked for at an alignment of 16 bytes, with 16 bytes before it for
+     * its size.
+     *
+     * Not from it: the arena of a frame's text and layouts, whose chunks
+     * are the heap's and are kept from frame to frame; the text a
+     * clipboard's read function returns, which is the heap's by that
+     * function's contract and is copied; and what the renderer keeps for
+     * what is drawn. */
+    const tb_allocator *allocator;
 } tb_ui_options;
 
 /**

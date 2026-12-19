@@ -270,6 +270,8 @@ set(TB_TEST_CASE_SOURCES
     game/kit_2d_test.c
     gui/gui_accessible_test.c
     gui/gui_actions_test.c
+    gui/gui_allocator_test.c
+    support/counting_allocator.c
     gui/gui_choice_test.c
     gui/gui_clipboard_test.c
     gui/gui_combobox_test.c
@@ -366,6 +368,7 @@ set(TB_TEST_CASE_SOURCES
     render/skinning_test.c
     render/sky_test.c
     rhi/rhi_test.c
+    ui/ui_allocator_test.c
     ui/ui_draw_test.c
     ui/ui_fixture.c
     ui/ui_test.c

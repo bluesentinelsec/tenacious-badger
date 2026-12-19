@@ -333,6 +333,10 @@ struct tb_gui
     /* Navigation by a player's ui actions (gui_actions.c); NULL for none. */
     struct tb_gui_input_bridge *input_bridge;
 
+    /* Where everything the GUI allocates comes from, its arenas aside:
+     * the allocator it was made with (tb_gui_options::allocator). */
+    tb_blocks blocks;
+
     /* What tb_gui_draw() draws. */
     tb_arena *arena;
     tb_ui_paint paint;
@@ -401,9 +405,15 @@ tb_vec2 tb_gui_untransform(const tb_gui_node *node, tb_vec2 point);
 /* The same, with those of every widget it is in. */
 tb_vec2 tb_gui_point_in(tb_gui *gui, uint32_t index, tb_vec2 point);
 void tb_gui_flush_deferred(tb_gui *gui);
-void tb_gui_string_set(tb_gui_string *string, tb_text text);
-void tb_gui_string_free(tb_gui_string *string);
+/* Text a widget, a variable or a model owns: `blocks` is its owner's
+ * memory, the same from the first text set to the string's release. */
+void tb_gui_string_set(const tb_blocks *blocks, tb_gui_string *string, tb_text text);
+void tb_gui_string_free(const tb_blocks *blocks, tb_gui_string *string);
 tb_text tb_gui_string_text(const tb_gui_string *string);
+/* The memory of the GUI a widget is of, for what a function allocates and
+ * releases before it returns; the heap for a widget that is none, whose GUI
+ * is not known. */
+tb_blocks tb_gui_blocks_of(tb_widget widget);
 /* The font of a spec against a base: the spec's face, or the base's when
  * the spec's weight is 0; at the spec's size, or the base's, or else the
  * palette's. */
@@ -419,7 +429,7 @@ void tb_gui_layout(tb_gui *gui);
 /* Measure a slot's subtree; place it, then its subtree, in a rectangle. */
 tb_vec2 tb_gui_measure(tb_gui *gui, uint32_t index);
 void tb_gui_arrange(tb_gui *gui, uint32_t index, tb_canvas_rect rect);
-void tb_gui_axis_free(tb_gui_axis *axis);
+void tb_gui_axis_free(const tb_blocks *blocks, tb_gui_axis *axis);
 tb_gui_view tb_gui_compute_view(const tb_gui *gui);
 /* How far into extra space an anchor places something along an axis: 0 at
  * the left or top, 1 at the right or bottom. */
@@ -637,8 +647,9 @@ void tb_gui_register_file_browser(tb_gui *gui);
 void tb_gui_register_file_dialog(tb_gui *gui);
 /* gui_filebrowser.c: a path made whole: itself when it is absolute, or
  * else taken from a directory; normalized. The caller frees it with
- * tb_str_free(). NULL when it is no path, or is relative with no directory. */
-char *tb_gui_path_under(const char *directory, tb_text path);
+ * tb_blocks_free() and the same `blocks`. NULL when it is no path, or is
+ * relative with no directory. */
+char *tb_gui_path_under(const tb_blocks *blocks, const char *directory, tb_text path);
 /* gui_look.c: the engine's looks, registered; and the looks released. */
 void tb_gui_register_looks(tb_gui *gui);
 void tb_gui_looks_free(tb_gui *gui);
@@ -658,10 +669,11 @@ const char *tb_gui_named_name_of(tb_gui *gui, const tb_gui_value *value);
 void tb_gui_names_free(tb_gui *gui);
 
 /* gui_file.c: a file's bytes read through a VFS, with a terminator after
- * them, for the caller to free; the error says why not. */
+ * them, for the caller to release with tb_blocks_free() and the same
+ * `blocks`; the error says why not. */
 struct tb_vfs;
-tb_gui_file_result tb_gui_read_file(struct tb_vfs *vfs, const char *path, char **bytes,
-                                    size_t *length, tb_gui_file_error *error);
+tb_gui_file_result tb_gui_read_file(const tb_blocks *blocks, struct tb_vfs *vfs, const char *path,
+                                    char **bytes, size_t *length, tb_gui_file_error *error);
 /* What layout files and theme files share of their errors: text added to a
  * buffer, cut short at its end; an error's message, of its file's name, its
  * place, its path, its reason, and what was named (`detail`, or NULL); and

@@ -41,10 +41,11 @@ static char tb_gui_lower(char letter)
 }
 
 /* Read a label: "&File" is "File", F its mnemonic; "&&" is an ampersand. */
-static void tb_gui_menu_label_set(tb_gui_menu_label *label, const char *source)
+static void tb_gui_menu_label_set(const tb_blocks *blocks, tb_gui_menu_label *label,
+                                  const char *source)
 {
     const tb_text text = tb_text_from_cstr(source != NULL ? source : "");
-    char *const bytes = tb_malloc(text.length + 1);
+    char *const bytes = tb_blocks_alloc(blocks, text.length + 1);
     size_t length = 0;
 
     label->mnemonic_at = SIZE_MAX;
@@ -66,7 +67,7 @@ static void tb_gui_menu_label_set(tb_gui_menu_label *label, const char *source)
         length++;
     }
     bytes[length] = '\0';
-    tb_gui_string_free(&label->text);
+    tb_gui_string_free(blocks, &label->text);
     label->text = (tb_gui_string){.bytes = bytes, .length = length};
 }
 
@@ -183,6 +184,7 @@ typedef struct tb_gui_menu_item
 
 typedef struct tb_gui_menu
 {
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
     tb_gui_menu_item *items;
     size_t count;
     size_t capacity;
@@ -195,7 +197,7 @@ static void tb_gui_menu_init(tb_widget widget, void *data)
 {
     tb_gui_menu *const menu = data;
 
-    (void)widget;
+    menu->blocks = &widget.gui->blocks;
     menu->active = SIZE_MAX;
 }
 
@@ -206,10 +208,10 @@ static void tb_gui_menu_destroy(tb_widget widget, void *data)
     (void)widget;
     for (size_t index = 0; index < menu->count; index++)
     {
-        tb_gui_string_free(&menu->items[index].label.text);
-        tb_gui_string_free(&menu->items[index].accelerator);
+        tb_gui_string_free(menu->blocks, &menu->items[index].label.text);
+        tb_gui_string_free(menu->blocks, &menu->items[index].accelerator);
     }
-    tb_free(menu->items);
+    tb_blocks_free(menu->blocks, menu->items);
 }
 
 static bool tb_gui_menu_selectable(const tb_gui_menu_item *item)
@@ -643,7 +645,8 @@ size_t tb_menu_add(tb_widget menu, const tb_menu_item_desc *item)
     if (data->count == data->capacity)
     {
         data->capacity = data->capacity == 0 ? TB_GUI_MENU_FIRST : data->capacity * 2;
-        data->items = tb_realloc_array(data->items, data->capacity, sizeof(*data->items));
+        data->items = tb_blocks_realloc_array(data->blocks, data->items, data->capacity,
+                                              sizeof(*data->items));
     }
     tb_gui_menu_item *const added = &data->items[data->count];
     *added = (tb_gui_menu_item){.kind = (int32_t)item->kind,
@@ -652,8 +655,8 @@ size_t tb_menu_add(tb_widget menu, const tb_menu_item_desc *item)
                                 .group = item->group,
                                 .submenu = item->submenu,
                                 .disabled = item->disabled};
-    tb_gui_menu_label_set(&added->label, item->label);
-    tb_gui_string_set(&added->accelerator,
+    tb_gui_menu_label_set(data->blocks, &added->label, item->label);
+    tb_gui_string_set(data->blocks, &added->accelerator,
                       tb_text_from_cstr(item->accelerator != NULL ? item->accelerator : ""));
     data->count++;
     tb_gui_mark_widget_layout(menu.gui, menu.index);
@@ -715,7 +718,7 @@ bool tb_menu_set_item_label(tb_widget menu, size_t index, const char *label)
     {
         return false;
     }
-    tb_gui_menu_label_set(&data->items[index].label, label);
+    tb_gui_menu_label_set(data->blocks, &data->items[index].label, label);
     /* Another label may be another width. */
     tb_gui_mark_widget_layout(menu.gui, menu.index);
     return true;
@@ -767,6 +770,7 @@ typedef struct tb_gui_menubar_entry
 
 typedef struct tb_gui_menubar
 {
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
     tb_gui_menubar_entry *entries;
     size_t count;
     size_t capacity;
@@ -781,7 +785,7 @@ static void tb_gui_menubar_init(tb_widget widget, void *data)
 {
     tb_gui_menubar *const bar = data;
 
-    (void)widget;
+    bar->blocks = &widget.gui->blocks;
     bar->hot = SIZE_MAX;
     bar->accelerators = true;
 }
@@ -793,9 +797,9 @@ static void tb_gui_menubar_destroy(tb_widget widget, void *data)
     (void)widget;
     for (size_t index = 0; index < bar->count; index++)
     {
-        tb_gui_string_free(&bar->entries[index].label.text);
+        tb_gui_string_free(bar->blocks, &bar->entries[index].label.text);
     }
-    tb_free(bar->entries);
+    tb_blocks_free(bar->blocks, bar->entries);
 }
 
 static float tb_gui_menubar_entry_width(tb_widget widget, const tb_gui_menubar_entry *entry)
@@ -1338,11 +1342,12 @@ size_t tb_menubar_add(tb_widget menubar, const char *label, tb_widget menu)
     if (bar->count == bar->capacity)
     {
         bar->capacity = bar->capacity == 0 ? TB_GUI_MENU_FIRST : bar->capacity * 2;
-        bar->entries = tb_realloc_array(bar->entries, bar->capacity, sizeof(*bar->entries));
+        bar->entries = tb_blocks_realloc_array(bar->blocks, bar->entries, bar->capacity,
+                                               sizeof(*bar->entries));
     }
     tb_gui_menubar_entry *const entry = &bar->entries[bar->count];
     *entry = (tb_gui_menubar_entry){.menu = menu};
-    tb_gui_menu_label_set(&entry->label, label);
+    tb_gui_menu_label_set(bar->blocks, &entry->label, label);
     bar->count++;
     tb_gui_mark_widget_layout(menubar.gui, menubar.index);
     return bar->count - 1;

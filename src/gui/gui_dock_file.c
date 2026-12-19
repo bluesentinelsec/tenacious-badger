@@ -150,7 +150,8 @@ static bool tb_dock_write_closed(tb_json_writer *writer, const tb_gui_dock *dock
  * writes its workspace a last time. */
 static bool tb_dock_write(const tb_gui_dock *dock, tb_stream *sink)
 {
-    tb_json_writer *const writer = tb_json_writer_create(sink, TB_JSON_INDENTED, NULL);
+    tb_json_writer *const writer =
+        tb_json_writer_create(sink, TB_JSON_INDENTED, &dock->blocks->allocator);
     bool written = tb_json_write_begin_object(writer) == TB_JSON_OK &&
                    tb_dock_write_key(writer, "format") == TB_JSON_OK &&
                    tb_dock_write_text(writer, TB_DOCK_FILE_FORMAT) == TB_JSON_OK &&
@@ -212,7 +213,8 @@ typedef struct tb_dock_reader
     tb_gui_file_error *error;
     char path[TB_GUI_FILE_ERROR_CAPACITY]; /* of the value being read */
     size_t path_length;
-    tb_text *ids; /* every panel named so far: each may be named once */
+    const tb_blocks *blocks; /* the dock's GUI's: where `ids` come from */
+    tb_text *ids;            /* every panel named so far: each may be named once */
     size_t id_count;
     size_t id_capacity;
 } tb_dock_reader;
@@ -314,7 +316,8 @@ static bool tb_dock_check_id(tb_dock_reader *reader, const tb_json_value *value,
     if (reader->id_count == reader->id_capacity)
     {
         reader->id_capacity = reader->id_capacity == 0 ? 16u : reader->id_capacity * 2;
-        reader->ids = tb_realloc_array(reader->ids, reader->id_capacity, sizeof(*reader->ids));
+        reader->ids = tb_blocks_realloc_array(reader->blocks, reader->ids, reader->id_capacity,
+                                              sizeof(*reader->ids));
     }
     reader->ids[reader->id_count] = tb_text_make(text, length);
     reader->id_count++;
@@ -607,7 +610,8 @@ static void tb_dock_build(tb_widget widget, const tb_json_value *root)
     const tb_json_value *const tree = tb_dock_member(root, "root");
     const tb_json_value *const floating = tb_dock_member(root, "floating");
     const tb_json_value *const closed = tb_dock_member(root, "closed");
-    bool *const stays_closed = tb_calloc(dock->panel_count + 1, sizeof(*stays_closed));
+    bool *const stays_closed =
+        tb_blocks_calloc(dock->blocks, dock->panel_count + 1, sizeof(*stays_closed));
 
     tb_gui_dock_clear(widget, dock);
     if (tree != NULL && tb_json_type_of(tree) != TB_JSON_NULL)
@@ -643,7 +647,7 @@ static void tb_dock_build(tb_widget widget, const tb_json_value *root)
             tb_gui_dock_tab_anywhere(widget, dock, (uint32_t)index);
         }
     }
-    tb_free(stays_closed);
+    tb_blocks_free(dock->blocks, stays_closed);
     tb_gui_dock_changed(widget, dock);
 }
 
@@ -669,6 +673,7 @@ tb_gui_file_result tb_dock_load(tb_widget dock, const char *text, size_t length,
         tb_gui_error_message(reader.error, name, NULL);
         return TB_GUI_FILE_INVALID;
     }
+    reader.blocks = data->blocks;
     tb_arena *const arena = tb_arena_create(0);
     tb_gui_append(reader.path, sizeof(reader.path), &reader.path_length, "$");
     if (tb_json_parse(text, length, &options, arena, &root, &json_error) != TB_JSON_OK)
@@ -689,7 +694,7 @@ tb_gui_file_result tb_dock_load(tb_widget dock, const char *text, size_t length,
     tb_gui_dock_prune(dock, data);
     tb_dock_build(dock, root);
 cleanup:
-    tb_free(reader.ids);
+    tb_blocks_free(reader.blocks, reader.ids);
     tb_arena_destroy(arena);
     return result;
 }
@@ -704,13 +709,14 @@ tb_gui_file_result tb_dock_load_file(tb_widget dock, struct tb_vfs *vfs, const c
 
     TB_ASSERT(vfs != NULL);
     TB_ASSERT(path != NULL);
-    const tb_gui_file_result read = tb_gui_read_file(vfs, path, &bytes, &length, found);
+    const tb_blocks blocks = tb_gui_blocks_of(dock);
+    const tb_gui_file_result read = tb_gui_read_file(&blocks, vfs, path, &bytes, &length, found);
     if (read != TB_GUI_FILE_OK)
     {
         return read;
     }
     const tb_gui_file_result result = tb_dock_load(dock, bytes, length, path, found);
-    tb_free(bytes);
+    tb_blocks_free(&blocks, bytes);
     return result;
 }
 
@@ -730,13 +736,13 @@ bool tb_dock_set_default(tb_widget dock)
     }
     tb_gui_dock_prune(dock, data);
     data = tb_gui_dock_of(dock);
-    tb_stream_open_buffer(NULL, &sink);
+    tb_stream_open_buffer(&data->blocks->allocator, &sink);
     const bool written = tb_dock_write(data, &sink);
     const unsigned char *const bytes = tb_stream_buffer_bytes(&sink, &length);
     if (written && bytes != NULL)
     {
-        tb_free(data->default_text);
-        data->default_text = tb_malloc(length);
+        tb_blocks_free(data->blocks, data->default_text);
+        data->default_text = tb_blocks_alloc(data->blocks, length);
         memcpy(data->default_text, bytes, length);
         data->default_length = length;
     }
@@ -754,10 +760,10 @@ bool tb_dock_reset(tb_widget dock)
     }
     /* A copy: loading may remember another default while it reads this one. */
     const size_t length = data->default_length;
-    char *const text = tb_malloc(length);
+    char *const text = tb_blocks_alloc(data->blocks, length);
     memcpy(text, data->default_text, length);
     const tb_gui_file_result result = tb_dock_load(dock, text, length, NULL, NULL);
-    tb_free(text);
+    tb_blocks_free(data->blocks, text);
     return result == TB_GUI_FILE_OK;
 }
 
@@ -856,14 +862,14 @@ void tb_gui_dock_keep_write(tb_widget widget, tb_gui_dock *dock)
     {
         return;
     }
-    char *const directory =
-        tb_path_parent_new(NULL, style, tb_dock_view(dock->keep_path), &parented);
+    char *const directory = tb_path_parent_new(&dock->blocks->allocator, style,
+                                               tb_dock_view(dock->keep_path), &parented);
     if (directory != NULL && directory[0] != '\0')
     {
         (void)tb_fs_make_directories(tb_dock_view(directory));
     }
-    tb_str_free(NULL, directory);
-    tb_stream_open_buffer(NULL, &sink);
+    tb_str_free(&dock->blocks->allocator, directory);
+    tb_stream_open_buffer(&dock->blocks->allocator, &sink);
     const bool written = tb_dock_write(dock, &sink);
     const unsigned char *const bytes = tb_stream_buffer_bytes(&sink, &length);
     /* The file is replaced whole, so that one cut short is never read. What
@@ -881,7 +887,7 @@ void tb_gui_dock_keep_free(tb_widget widget, tb_gui_dock *dock)
     {
         tb_gui_dock_keep_write(widget, dock);
     }
-    tb_free(dock->keep_path);
+    tb_blocks_free(dock->blocks, dock->keep_path);
     dock->keep_path = NULL;
 }
 
@@ -908,10 +914,9 @@ bool tb_dock_keep(tb_widget dock, const char *path, tb_gui_file_error *error)
         data = tb_gui_dock_of(dock);
     }
     const size_t path_length = tb_str_length(path);
-    data->keep_path = tb_malloc(path_length + 1);
-    memcpy(data->keep_path, path, path_length + 1);
+    data->keep_path = tb_blocks_copy_text(data->blocks, path, path_length);
     const tb_fs_result read =
-        tb_fs_read_file(tb_dock_view(path), NULL, TB_DOCK_FILE_BYTES, &buffer);
+        tb_fs_read_file(tb_dock_view(path), &data->blocks->allocator, TB_DOCK_FILE_BYTES, &buffer);
     if (read == TB_FS_OK)
     {
         (void)tb_dock_load(dock, (const char *)buffer.data, buffer.length, path, found);

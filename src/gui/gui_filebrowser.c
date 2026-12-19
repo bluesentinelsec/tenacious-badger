@@ -226,6 +226,13 @@ static int tb_gui_browser_compare_names(tb_text left, tb_text right)
     return bytes < 0 ? -1 : (bytes > 0 ? 1 : 0);
 }
 
+/* The memory of the GUI a browser is of, once tb_file_browser() gave it its
+ * widget. */
+static const tb_blocks *tb_gui_browser_blocks(const tb_gui_browser *browser)
+{
+    return &browser->self.gui->blocks;
+}
+
 /* A name joined to the browser's directory, in its scratch: terminated,
  * and the browser's until the next path is made. NULL when the two do not
  * make a path. */
@@ -244,7 +251,8 @@ static const char *tb_gui_browser_join(tb_gui_browser *browser, tb_text name)
     }
     if (required > browser->scratch_capacity)
     {
-        browser->scratch = tb_realloc(browser->scratch, required * 2);
+        browser->scratch =
+            tb_blocks_realloc(tb_gui_browser_blocks(browser), browser->scratch, required * 2);
         browser->scratch_capacity = required * 2;
     }
     if (tb_path_join(style, directory, last, browser->scratch, browser->scratch_capacity,
@@ -255,7 +263,7 @@ static const char *tb_gui_browser_join(tb_gui_browser *browser, tb_text name)
     return browser->scratch;
 }
 
-char *tb_gui_path_under(const char *directory, tb_text path)
+char *tb_gui_path_under(const tb_blocks *blocks, const char *directory, tb_text path)
 {
     const tb_path_style style = tb_fs_native_style();
     const tb_path_view given = {path.bytes, path.length};
@@ -263,6 +271,7 @@ char *tb_gui_path_under(const char *directory, tb_text path)
     tb_path_result result = TB_PATH_OK;
     char *joined = NULL;
     char *normal = NULL;
+    char *under = NULL;
     tb_path_view from = given;
 
     if (path.length == 0 || tb_path_parse(style, given, &parts) != TB_PATH_OK)
@@ -275,23 +284,31 @@ char *tb_gui_path_under(const char *directory, tb_text path)
         {
             return NULL;
         }
-        joined = tb_path_join_new(NULL, style, (tb_path_view){directory, tb_str_length(directory)},
-                                  given, &result);
+        joined =
+            tb_path_join_new(&blocks->allocator, style,
+                             (tb_path_view){directory, tb_str_length(directory)}, given, &result);
         if (joined == NULL)
         {
             return NULL;
         }
         from = (tb_path_view){joined, tb_str_length(joined)};
     }
-    normal = tb_path_normalize_new(NULL, style, from, &result);
-    tb_str_free(NULL, joined);
-    return normal;
+    normal = tb_path_normalize_new(&blocks->allocator, style, from, &result);
+    tb_str_free(&blocks->allocator, joined);
+    /* What the path functions make is released with its size: the caller is
+     * given a block that knows its own. */
+    if (normal != NULL)
+    {
+        under = tb_blocks_copy_string(blocks, normal);
+        tb_str_free(&blocks->allocator, normal);
+    }
+    return under;
 }
 
 /* A path made absolute against the process's directory, and normalized;
  * the process's directory itself for none. The caller frees it with
- * tb_str_free(). NULL when it is no path. */
-static char *tb_gui_browser_absolute(const char *path)
+ * tb_blocks_free(). NULL when it is no path. */
+static char *tb_gui_browser_absolute(const tb_blocks *blocks, const char *path)
 {
     const size_t length = tb_process_current_directory(NULL, 0);
     char *current = NULL;
@@ -299,22 +316,23 @@ static char *tb_gui_browser_absolute(const char *path)
 
     if (length > 0)
     {
-        current = tb_malloc(length + 1);
+        current = tb_blocks_alloc(blocks, length + 1);
         if (tb_process_current_directory(current, length + 1) != length)
         {
-            tb_free(current);
+            tb_blocks_free(blocks, current);
             current = NULL;
         }
     }
     if (path == NULL || path[0] == '\0')
     {
-        absolute = current != NULL ? tb_gui_path_under(NULL, tb_text_from_cstr(current)) : NULL;
+        absolute =
+            current != NULL ? tb_gui_path_under(blocks, NULL, tb_text_from_cstr(current)) : NULL;
     }
     else
     {
-        absolute = tb_gui_path_under(current, tb_text_from_cstr(path));
+        absolute = tb_gui_path_under(blocks, current, tb_text_from_cstr(path));
     }
-    tb_free(current);
+    tb_blocks_free(blocks, current);
     return absolute;
 }
 
@@ -497,7 +515,8 @@ static size_t tb_gui_browser_keep_name(tb_gui_browser *browser, tb_text name)
         {
             capacity *= 2;
         }
-        browser->names = tb_realloc(browser->names, capacity);
+        browser->names =
+            tb_blocks_realloc(tb_gui_browser_blocks(browser), browser->names, capacity);
         browser->names_capacity = capacity;
     }
     memcpy(browser->names + at, name.bytes, name.length);
@@ -533,7 +552,7 @@ static bool tb_gui_browser_set_text(void *user, size_t row, size_t column, tb_te
         *reason = "That is not a name.";
         return false;
     }
-    from = tb_str_dup(NULL, old_path);
+    from = tb_blocks_copy_string(tb_gui_browser_blocks(browser), old_path);
     const char *const new_path = tb_gui_browser_join(browser, text);
     tb_fs_info info = {0};
     tb_fs_result result = TB_FS_INVALID;
@@ -555,7 +574,7 @@ static bool tb_gui_browser_set_text(void *user, size_t row, size_t column, tb_te
     {
         *reason = tb_gui_browser_reason(result);
     }
-    tb_str_free(NULL, from);
+    tb_blocks_free(tb_gui_browser_blocks(browser), from);
     return renamed;
 }
 
@@ -653,7 +672,8 @@ static void tb_gui_browser_add(tb_gui_browser *browser, tb_text name)
     if (browser->count == browser->capacity)
     {
         browser->capacity = browser->capacity > 0 ? browser->capacity * 2 : 256;
-        browser->items = tb_realloc(browser->items, browser->capacity * sizeof(*browser->items));
+        browser->items = tb_blocks_realloc(tb_gui_browser_blocks(browser), browser->items,
+                                           browser->capacity * sizeof(*browser->items));
     }
     browser->items[browser->count] =
         (tb_gui_file_item){.name = tb_gui_browser_keep_name(browser, name),
@@ -683,7 +703,7 @@ static bool tb_gui_browser_read_one(tb_gui_browser *browser)
     }
     if (result == TB_FS_BUFFER_TOO_SMALL && required > sizeof(name))
     {
-        char *const longer = tb_malloc(required);
+        char *const longer = tb_blocks_alloc(tb_gui_browser_blocks(browser), required);
         size_t again = 0;
         const bool read =
             tb_directory_next(&browser->reading, longer, required, &again) == TB_FS_OK;
@@ -691,7 +711,7 @@ static bool tb_gui_browser_read_one(tb_gui_browser *browser)
         {
             tb_gui_browser_add(browser, tb_text_make(longer, again > 0 ? again - 1 : 0));
         }
-        tb_free(longer);
+        tb_blocks_free(tb_gui_browser_blocks(browser), longer);
         return read;
     }
     return false;
@@ -742,17 +762,17 @@ static void tb_gui_browser_read(tb_gui *gui, double seconds, void *user)
 /* Show a directory: false, and nothing changes, when it cannot be opened. */
 static bool tb_gui_browser_open(tb_gui_browser *browser, const char *path)
 {
-    char *const absolute = tb_gui_browser_absolute(path);
+    char *const absolute = tb_gui_browser_absolute(tb_gui_browser_blocks(browser), path);
     tb_directory opened = {0};
 
     if (absolute == NULL ||
         tb_directory_open((tb_path_view){absolute, tb_str_length(absolute)}, &opened) != TB_FS_OK)
     {
-        tb_str_free(NULL, absolute);
+        tb_blocks_free(tb_gui_browser_blocks(browser), absolute);
         return false;
     }
     tb_gui_browser_forget_entries(browser);
-    tb_str_free(NULL, browser->directory);
+    tb_blocks_free(tb_gui_browser_blocks(browser), browser->directory);
     browser->directory = absolute;
     browser->reading = opened;
     browser->loading = true;
@@ -824,7 +844,7 @@ static void tb_gui_browser_choose_wanted(tb_gui_browser *browser)
         {
             tb_gui_browser_choose(browser, row);
         }
-        tb_str_free(NULL, browser->wanted);
+        tb_blocks_free(tb_gui_browser_blocks(browser), browser->wanted);
         browser->wanted = NULL;
     }
 }
@@ -880,9 +900,9 @@ static void tb_gui_browser_activate(tb_gui_browser *browser, size_t row)
         const char *const path = tb_gui_browser_join(browser, tb_gui_browser_name(browser, row));
         if (path != NULL)
         {
-            char *const into = tb_str_dup(NULL, path);
+            char *const into = tb_blocks_copy_string(tb_gui_browser_blocks(browser), path);
             (void)tb_gui_browser_open(browser, into);
-            tb_str_free(NULL, into);
+            tb_blocks_free(tb_gui_browser_blocks(browser), into);
         }
         return;
     }
@@ -913,14 +933,14 @@ static void tb_gui_browser_on_path_key(const tb_gui_event *event, void *user)
     }
     tb_gui_accept_event(event);
     const tb_text typed = tb_widget_text(browser->path);
-    char *const path = tb_malloc(typed.length + 1);
+    char *const path = tb_blocks_alloc(tb_gui_browser_blocks(browser), typed.length + 1);
     memcpy(path, typed.bytes, typed.length);
     path[typed.length] = '\0';
     if (!tb_gui_browser_open(browser, path) && browser->directory != NULL)
     {
         (void)tb_widget_set_text(browser->path, browser->directory);
     }
-    tb_free(path);
+    tb_blocks_free(tb_gui_browser_blocks(browser), path);
 }
 
 static void tb_gui_browser_on_search(const tb_gui_event *event, void *user)
@@ -928,14 +948,14 @@ static void tb_gui_browser_on_search(const tb_gui_event *event, void *user)
     tb_gui_browser *const browser = user;
     const tb_text typed = tb_widget_text(event->widget);
     const size_t column = TB_GUI_BROWSER_NAME_COLUMN;
-    char *const text = tb_malloc(typed.length + 1);
+    char *const text = tb_blocks_alloc(tb_gui_browser_blocks(browser), typed.length + 1);
 
     memcpy(text, typed.bytes, typed.length);
     text[typed.length] = '\0';
     (void)tb_table_set_filter_text(browser->table, text, &column, 1);
     (void)tb_iconview_refresh(browser->icons);
     tb_iconview_clear_selection(browser->icons);
-    tb_free(text);
+    tb_blocks_free(tb_gui_browser_blocks(browser), text);
 }
 
 static void tb_gui_browser_on_switch(const tb_gui_event *event, void *user)
@@ -1050,12 +1070,12 @@ static void tb_gui_browser_destroy(tb_widget widget, void *data)
     (void)widget;
     (void)tb_gui_timer_cancel(browser->after);
     (void)tb_directory_close(&browser->reading);
-    tb_str_free(NULL, browser->directory);
-    tb_str_free(NULL, browser->patterns);
-    tb_str_free(NULL, browser->wanted);
-    tb_free(browser->items);
-    tb_free(browser->names);
-    tb_free(browser->scratch);
+    tb_blocks_free(&widget.gui->blocks, browser->directory);
+    tb_blocks_free(&widget.gui->blocks, browser->patterns);
+    tb_blocks_free(&widget.gui->blocks, browser->wanted);
+    tb_blocks_free(&widget.gui->blocks, browser->items);
+    tb_blocks_free(&widget.gui->blocks, browser->names);
+    tb_blocks_free(&widget.gui->blocks, browser->scratch);
     *browser = (tb_gui_browser){0};
 }
 
@@ -1160,7 +1180,9 @@ tb_widget tb_file_browser(tb_widget parent, const tb_file_browser_desc *desc)
     browser->command = (tb_gui_command){chosen.command, chosen.user};
     browser->activate_command = (tb_gui_command){chosen.activate_command, chosen.user};
     browser->directory_command = (tb_gui_command){chosen.directory_command, chosen.user};
-    browser->patterns = chosen.patterns != NULL ? tb_str_dup(NULL, chosen.patterns) : NULL;
+    browser->patterns = chosen.patterns != NULL
+                            ? tb_blocks_copy_string(&widget.gui->blocks, chosen.patterns)
+                            : NULL;
 
     const tb_widget bar = tb_frame(widget, NULL);
     (void)tb_grid(bar,
@@ -1257,22 +1279,23 @@ bool tb_file_browser_up(tb_widget widget)
     char *left = NULL;
     if (tb_path_parse(tb_fs_native_style(), here, &parts) == TB_PATH_OK && parts.name.length > 0)
     {
-        left = tb_malloc(parts.name.length + 1);
+        left = tb_blocks_alloc(tb_gui_browser_blocks(browser), parts.name.length + 1);
         memcpy(left, parts.name.data, parts.name.length);
         left[parts.name.length] = '\0';
     }
-    char *const parent = tb_path_parent_new(NULL, tb_fs_native_style(), here, &result);
+    char *const parent = tb_path_parent_new(&tb_gui_browser_blocks(browser)->allocator,
+                                            tb_fs_native_style(), here, &result);
     if (parent != NULL && !tb_str_equal(parent, browser->directory))
     {
         went = tb_gui_browser_open(browser, parent);
     }
     if (went && left != NULL)
     {
-        tb_str_free(NULL, browser->wanted);
-        browser->wanted = tb_str_dup(NULL, left);
+        tb_blocks_free(tb_gui_browser_blocks(browser), browser->wanted);
+        browser->wanted = tb_blocks_copy_string(tb_gui_browser_blocks(browser), left);
     }
-    tb_free(left);
-    tb_str_free(NULL, parent);
+    tb_blocks_free(tb_gui_browser_blocks(browser), left);
+    tb_str_free(&tb_gui_browser_blocks(browser)->allocator, parent);
     return went;
 }
 
@@ -1285,9 +1308,9 @@ bool tb_file_browser_refresh(tb_widget widget)
     {
         return false;
     }
-    char *const again = tb_str_dup(NULL, browser->directory);
+    char *const again = tb_blocks_copy_string(tb_gui_browser_blocks(browser), browser->directory);
     read = tb_gui_browser_open(browser, again);
-    tb_str_free(NULL, again);
+    tb_blocks_free(tb_gui_browser_blocks(browser), again);
     return read;
 }
 
@@ -1411,8 +1434,8 @@ bool tb_file_browser_select_name(tb_widget widget, const char *name)
     if (browser->loading)
     {
         /* Not read yet: chosen when it is. */
-        tb_str_free(NULL, browser->wanted);
-        browser->wanted = tb_str_dup(NULL, name);
+        tb_blocks_free(tb_gui_browser_blocks(browser), browser->wanted);
+        browser->wanted = tb_blocks_copy_string(tb_gui_browser_blocks(browser), name);
         return true;
     }
     return false;
@@ -1445,8 +1468,10 @@ bool tb_file_browser_set_patterns(tb_widget widget, const char *patterns)
     {
         return false;
     }
-    char *const copy = patterns != NULL && patterns[0] != '\0' ? tb_str_dup(NULL, patterns) : NULL;
-    tb_str_free(NULL, browser->patterns);
+    char *const copy = patterns != NULL && patterns[0] != '\0'
+                           ? tb_blocks_copy_string(tb_gui_browser_blocks(browser), patterns)
+                           : NULL;
+    tb_blocks_free(tb_gui_browser_blocks(browser), browser->patterns);
     browser->patterns = copy;
     tb_table_clear_selection(browser->table);
     tb_iconview_clear_selection(browser->icons);

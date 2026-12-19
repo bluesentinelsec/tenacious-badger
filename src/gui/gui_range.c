@@ -53,6 +53,7 @@ static bool tb_gui_range_set_positive(void *data, size_t offset, const tb_gui_va
 
 typedef struct tb_gui_scale
 {
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
     tb_var variable;
     float from;
     float to;
@@ -475,7 +476,7 @@ static bool tb_gui_scale_set_format(tb_widget widget, void *data, const tb_gui_v
     {
         return false;
     }
-    tb_gui_string_set(&scale->format, value->text);
+    tb_gui_string_set(scale->blocks, &scale->format, value->text);
     return true;
 }
 
@@ -484,14 +485,14 @@ static void tb_gui_scale_destroy(tb_widget widget, void *data)
     tb_gui_scale *const scale = data;
 
     (void)widget;
-    tb_gui_string_free(&scale->format);
+    tb_gui_string_free(scale->blocks, &scale->format);
 }
 
 static void tb_gui_scale_init(tb_widget widget, void *data)
 {
     tb_gui_scale *const scale = data;
 
-    (void)widget;
+    scale->blocks = &widget.gui->blocks;
     scale->to = TB_GUI_RANGE_DEFAULT_TO;
     scale->length = TB_GUI_RANGE_LENGTH;
 }

@@ -40,7 +40,8 @@ typedef struct tb_gui_field_row
  * and what they were made for. */
 struct tb_gui_field_cache
 {
-    tb_gui_field_row *rows; /* owned */
+    const tb_blocks *blocks; /* the field's: where `rows` come from */
+    tb_gui_field_row *rows;  /* owned */
     size_t count;
     size_t capacity;
     bool filled;
@@ -63,16 +64,18 @@ struct tb_gui_field_cache
     size_t counted_line;
 };
 
-void tb_gui_field_init(tb_gui_field *field, bool multiline)
+void tb_gui_field_init(tb_gui_field *field, const tb_blocks *blocks, bool multiline)
 {
-    field->editor.buffer = tb_malloc(TB_GUI_FIRST_FIELD);
+    field->blocks = blocks;
+    field->editor.buffer = tb_blocks_alloc(blocks, TB_GUI_FIRST_FIELD);
     field->editor.buffer[0] = '\0';
     field->editor.capacity = TB_GUI_FIRST_FIELD;
     field->editor.multiline = multiline;
     field->wraps = multiline;
     if (multiline)
     {
-        field->cache = tb_calloc(1, sizeof(*field->cache));
+        field->cache = tb_blocks_calloc(blocks, 1, sizeof(*field->cache));
+        field->cache->blocks = blocks;
     }
 }
 
@@ -83,11 +86,11 @@ void tb_gui_field_free(tb_gui_field *field)
     tb_gui_field_forget_edits(field);
     if (field->cache != NULL)
     {
-        tb_free(field->cache->rows);
-        tb_free(field->cache);
+        tb_blocks_free(field->blocks, field->cache->rows);
+        tb_blocks_free(field->blocks, field->cache);
         field->cache = NULL;
     }
-    tb_free(field->editor.buffer);
+    tb_blocks_free(field->blocks, field->editor.buffer);
     field->editor = (tb_ui_editor){0};
 }
 
@@ -105,7 +108,7 @@ static void tb_gui_field_reserve(tb_gui_field *field, size_t extra)
     }
     if (capacity != editor->capacity)
     {
-        editor->buffer = tb_realloc(editor->buffer, capacity);
+        editor->buffer = tb_blocks_realloc(field->blocks, editor->buffer, capacity);
         editor->capacity = capacity;
     }
 }
@@ -289,7 +292,8 @@ static void tb_gui_cache_reserve(struct tb_gui_field_cache *cache, size_t extra)
     }
     if (capacity != cache->capacity)
     {
-        cache->rows = tb_realloc(cache->rows, capacity * sizeof(*cache->rows));
+        cache->rows =
+            tb_blocks_realloc(cache->blocks, cache->rows, capacity * sizeof(*cache->rows));
         cache->capacity = capacity;
     }
 }
@@ -858,7 +862,7 @@ typedef struct tb_gui_field_before
 static tb_gui_field_before tb_gui_field_keep(const tb_gui_field *field)
 {
     const tb_ui_editor *const editor = &field->editor;
-    tb_gui_field_before before = {.bytes = tb_malloc(editor->length + 1),
+    tb_gui_field_before before = {.bytes = tb_blocks_alloc(field->blocks, editor->length + 1),
                                   .length = editor->length,
                                   .caret = editor->caret,
                                   .anchor = editor->anchor};
@@ -911,6 +915,7 @@ typedef struct tb_gui_field_step
 
 struct tb_gui_field_history
 {
+    const tb_blocks *blocks;                    /* the field's: where the steps' bytes come from */
     tb_gui_field_step steps[TB_GUI_UNDO_STEPS]; /* the oldest first */
     size_t count;                               /* steps, done and taken back */
     size_t done;                                /* those before it are taken back first */
@@ -922,8 +927,8 @@ struct tb_gui_field_history
 static void tb_gui_step_free(struct tb_gui_field_history *history, tb_gui_field_step *step)
 {
     history->bytes -= step->removed_length + step->inserted_length;
-    tb_free(step->removed);
-    tb_free(step->inserted);
+    tb_blocks_free(history->blocks, step->removed);
+    tb_blocks_free(history->blocks, step->inserted);
     *step = (tb_gui_field_step){0};
 }
 
@@ -956,13 +961,13 @@ static void tb_gui_field_forget_edits(tb_gui_field *field)
     }
     field->history->done = 0;
     tb_gui_steps_forget_redo(field->history);
-    tb_free(field->history);
+    tb_blocks_free(field->blocks, field->history);
     field->history = NULL;
 }
 
-static char *tb_gui_bytes_copy(const char *bytes, size_t length)
+static char *tb_gui_bytes_copy(const tb_blocks *blocks, const char *bytes, size_t length)
 {
-    char *const copy = tb_malloc(length > 0 ? length : 1);
+    char *const copy = tb_blocks_alloc(blocks, length > 0 ? length : 1);
 
     if (length > 0)
     {
@@ -1015,15 +1020,15 @@ static tb_gui_delta tb_gui_delta_between(tb_text before, tb_text after)
 }
 
 /* The step from one text to another. */
-static tb_gui_field_step tb_gui_step_between(tb_text before, tb_text after)
+static tb_gui_field_step tb_gui_step_between(const tb_blocks *blocks, tb_text before, tb_text after)
 {
     const tb_gui_delta delta = tb_gui_delta_between(before, after);
 
     return (tb_gui_field_step){
         .offset = delta.offset,
-        .removed = tb_gui_bytes_copy(before.bytes + delta.offset, delta.removed),
+        .removed = tb_gui_bytes_copy(blocks, before.bytes + delta.offset, delta.removed),
         .removed_length = delta.removed,
-        .inserted = tb_gui_bytes_copy(after.bytes + delta.offset, delta.inserted),
+        .inserted = tb_gui_bytes_copy(blocks, after.bytes + delta.offset, delta.inserted),
         .inserted_length = delta.inserted};
 }
 
@@ -1060,10 +1065,11 @@ static bool tb_gui_edit_goes_on(const tb_gui_field *field, const tb_gui_field_be
 
 /* The text a step was made from, given the text it left: the step undone
  * on a copy. The caller frees it. */
-static char *tb_gui_step_undone(const tb_gui_field_step *step, tb_text after, size_t *length)
+static char *tb_gui_step_undone(const tb_blocks *blocks, const tb_gui_field_step *step,
+                                tb_text after, size_t *length)
 {
     const size_t tail = after.length - step->offset - step->inserted_length;
-    char *const text = tb_malloc(step->offset + step->removed_length + tail + 1);
+    char *const text = tb_blocks_alloc(blocks, step->offset + step->removed_length + tail + 1);
 
     memcpy(text, after.bytes, step->offset);
     memcpy(text + step->offset, step->removed, step->removed_length);
@@ -1085,7 +1091,8 @@ static void tb_gui_field_remember(tb_gui_field *field, const tb_gui_field_before
 
     if (field->history == NULL)
     {
-        field->history = tb_calloc(1, sizeof(*field->history));
+        field->history = tb_blocks_calloc(field->blocks, 1, sizeof(*field->history));
+        field->history->blocks = field->blocks;
     }
     struct tb_gui_field_history *const history = field->history;
     if (from == TB_GUI_EDIT_UNDO)
@@ -1109,15 +1116,16 @@ static void tb_gui_field_remember(tb_gui_field *field, const tb_gui_field_before
         /* One step from where the run began to where it is now. */
         tb_gui_field_step *const run = &history->steps[history->done - 1];
         size_t began_length = 0;
-        char *const began =
-            tb_gui_step_undone(run, tb_text_make(before->bytes, before->length), &began_length);
-        tb_gui_field_step whole = tb_gui_step_between(tb_text_make(began, began_length), now);
+        char *const began = tb_gui_step_undone(
+            field->blocks, run, tb_text_make(before->bytes, before->length), &began_length);
+        tb_gui_field_step whole =
+            tb_gui_step_between(field->blocks, tb_text_make(began, began_length), now);
 
         whole.caret_before = run->caret_before;
         whole.anchor_before = run->anchor_before;
         whole.caret_after = editor->caret;
         whole.anchor_after = editor->anchor;
-        tb_free(began);
+        tb_blocks_free(field->blocks, began);
         tb_gui_step_free(history, run);
         *run = whole;
         history->bytes += whole.removed_length + whole.inserted_length;
@@ -1125,7 +1133,7 @@ static void tb_gui_field_remember(tb_gui_field *field, const tb_gui_field_before
     else
     {
         tb_gui_field_step step =
-            tb_gui_step_between(tb_text_make(before->bytes, before->length), now);
+            tb_gui_step_between(field->blocks, tb_text_make(before->bytes, before->length), now);
 
         step.caret_before = before->caret;
         step.anchor_before = before->anchor;
@@ -1212,7 +1220,7 @@ static void tb_gui_field_commit_as(tb_widget widget, tb_gui_field *field,
     }
     tb_gui_values_changed(widget, (tb_gui_command){0});
 done:
-    tb_free(before->bytes);
+    tb_blocks_free(field->blocks, before->bytes);
     *before = (tb_gui_field_before){0};
 }
 
@@ -1260,7 +1268,7 @@ static bool tb_gui_field_step_by(tb_widget widget, tb_gui_field *field, tb_gui_e
         (back ? step->inserted_length : step->removed_length) > editor->length - step->offset)
     {
         /* The text is not the one the step was made of: it is left alone. */
-        tb_free(now.bytes);
+        tb_blocks_free(field->blocks, now.bytes);
         return false;
     }
     if (back)

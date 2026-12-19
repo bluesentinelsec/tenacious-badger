@@ -199,7 +199,7 @@ static void tb_gui_entry_init(tb_widget widget, void *data)
 {
     tb_gui_entry *const entry = data;
 
-    tb_gui_field_init(&entry->field, false);
+    tb_gui_field_init(&entry->field, &widget.gui->blocks, false);
     entry->width = TB_GUI_ENTRY_WIDTH;
     tb_widget_set_cursor(widget, TB_CURSOR_TEXT);
 }
@@ -290,7 +290,7 @@ static void tb_gui_text_box_init(tb_widget widget, void *data)
 {
     tb_gui_entry *const box = data;
 
-    tb_gui_field_init(&box->field, true);
+    tb_gui_field_init(&box->field, &widget.gui->blocks, true);
     box->width = TB_GUI_TEXT_BOX_WIDTH;
     box->height = TB_GUI_TEXT_BOX_HEIGHT;
     tb_widget_set_cursor(widget, TB_CURSOR_TEXT);

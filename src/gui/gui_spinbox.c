@@ -34,7 +34,8 @@ typedef struct tb_gui_spinbox
     int32_t width;
     bool wrap;
     tb_gui_command command;
-    int32_t held; /* the arrow held: TB_GUI_ARROW_UP, _DOWN, or none */
+    int32_t held;            /* the arrow held: TB_GUI_ARROW_UP, _DOWN, or none */
+    const tb_blocks *blocks; /* borrowed: the memory of the GUI the widget is of */
 } tb_gui_spinbox;
 
 TB_STATIC_ASSERT(offsetof(tb_gui_spinbox, field) == 0, "a field is first in its kind's data");
@@ -354,7 +355,8 @@ static void tb_gui_spinbox_init(tb_widget widget, void *data)
 {
     tb_gui_spinbox *const box = data;
 
-    tb_gui_field_init(&box->field, false);
+    box->blocks = &widget.gui->blocks;
+    tb_gui_field_init(&box->field, &widget.gui->blocks, false);
     box->field.deferred = true;
     box->width = TB_GUI_SPINBOX_WIDTH;
     box->to = TB_GUI_SPINBOX_DEFAULT_TO;
@@ -507,7 +509,7 @@ static bool tb_gui_spinbox_set_format(tb_widget widget, void *data, const tb_gui
     {
         return false;
     }
-    tb_gui_string_set(&box->format, value->text);
+    tb_gui_string_set(box->blocks, &box->format, value->text);
     tb_gui_spinbox_show(box);
     return true;
 }
@@ -538,7 +540,7 @@ static void tb_gui_spinbox_release_format(tb_widget widget, void *data)
 {
     tb_gui_spinbox *const box = data;
 
-    tb_gui_string_free(&box->format);
+    tb_gui_string_free(box->blocks, &box->format);
     tb_gui_spinbox_destroy(widget, data);
 }
 

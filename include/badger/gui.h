@@ -100,6 +100,7 @@
 #ifndef TB_GUI_H
 #define TB_GUI_H
 
+#include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/canvas.h"
 #include "badger/data.h"
@@ -250,6 +251,31 @@ typedef struct tb_gui_options
     /** Optional: the theme its widgets are drawn by, before the default
      * (tb_gui_set_style_theme()); borrowed. */
     tb_theme *style_theme;
+    /** Where the GUI's memory comes from; copied; NULL is the engine's
+     * heap. Everything the GUI allocates for itself comes from it and goes
+     * back to it by tb_gui_destroy(): the GUI, its widgets and each kind's
+     * data, their text, grids, bindings and styles, its variables, timers
+     * and animations, its default theme, the fonts it opens from its
+     * catalog, its list of draw commands, the text of its own clipboard,
+     * and what a layout, a workspace or a file dialog allocates while it
+     * works. A widget, a variable and a timer take their GUI's allocator.
+     * It is called while the GUI is made, in any call that makes, changes
+     * or destroys something of the GUI, in tb_gui_update() and
+     * tb_gui_draw(), and when the GUI is destroyed: always on the thread
+     * that makes those calls, so it need not be thread-safe. What its
+     * context points to outlives the GUI. Each block is asked for at an
+     * alignment of 16 bytes, with 16 bytes before it for its size.
+     *
+     * Not from it: the arenas, whose chunks are the heap's (the arena of a
+     * frame's text, kept from frame to frame, and the arena a layout, a
+     * theme or a workspace file is parsed in, released when it is read);
+     * a theme the application made (tb_theme_create()) and a table model
+     * (tb_table_model_create()), which are the application's and the
+     * heap's; the path tb_dock_workspace_path() gives, which has an
+     * allocator of its own; the text a clipboard's read function returns,
+     * which is the heap's by that function's contract and is copied; and
+     * what the renderer keeps for the images and text that are drawn. */
+    const tb_allocator *allocator;
 } tb_gui_options;
 
 /**

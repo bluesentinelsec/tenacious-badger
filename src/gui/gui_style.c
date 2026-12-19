@@ -128,22 +128,30 @@ bool tb_style_value_check(const char *name, const tb_style_value *value, tb_styl
  * Themes.
  * ------------------------------------------------------------------------- */
 
-tb_theme *tb_theme_create(void)
+tb_theme *tb_theme_make(const tb_blocks *blocks)
 {
-    tb_theme *const theme = TB_NEW(tb_theme);
+    tb_theme *const theme = TB_BLOCKS_NEW(blocks, tb_theme);
 
+    theme->blocks = *blocks;
     theme->generation = 1;
     return theme;
 }
 
-static void tb_theme_class_free(tb_theme_class *style_class)
+tb_theme *tb_theme_create(void)
+{
+    const tb_blocks heap = tb_blocks_make(NULL);
+
+    return tb_theme_make(&heap);
+}
+
+static void tb_theme_class_free(const tb_blocks *blocks, tb_theme_class *style_class)
 {
     for (size_t index = 0; index < style_class->count; index++)
     {
-        tb_str_free(NULL, style_class->entries[index].name);
+        tb_blocks_free(blocks, style_class->entries[index].name);
     }
-    tb_free(style_class->entries);
-    tb_str_free(NULL, style_class->name);
+    tb_blocks_free(blocks, style_class->entries);
+    tb_blocks_free(blocks, style_class->name);
     *style_class = (tb_theme_class){0};
 }
 
@@ -151,9 +159,9 @@ static void tb_theme_free_classes(tb_theme *theme)
 {
     for (size_t index = 0; index < theme->class_count; index++)
     {
-        tb_theme_class_free(&theme->classes[index]);
+        tb_theme_class_free(&theme->blocks, &theme->classes[index]);
     }
-    tb_free(theme->classes);
+    tb_blocks_free(&theme->blocks, theme->classes);
     theme->classes = NULL;
     theme->class_count = 0;
     theme->class_capacity = 0;
@@ -168,15 +176,17 @@ void tb_theme_destroy(tb_theme *theme)
     tb_theme_free_classes(theme);
     for (size_t index = 0; index < theme->image_count; index++)
     {
-        tb_str_free(NULL, theme->images[index].path);
+        tb_blocks_free(&theme->blocks, theme->images[index].path);
     }
-    tb_free(theme->images);
+    tb_blocks_free(&theme->blocks, theme->images);
     for (size_t index = 0; index < theme->owned_count; index++)
     {
         tb_image_destroy(theme->renderer, theme->owned[index]);
     }
-    tb_free(theme->owned);
-    tb_free(theme);
+    tb_blocks_free(&theme->blocks, theme->owned);
+    /* The theme is itself a block of its memory: a copy outlives it. */
+    const tb_blocks blocks = theme->blocks;
+    tb_blocks_free(&blocks, theme);
 }
 
 void tb_theme_clear(tb_theme *theme)
@@ -188,6 +198,9 @@ void tb_theme_clear(tb_theme *theme)
 
 void tb_theme_take_classes(tb_theme *into, tb_theme *from)
 {
+    TB_ASSERT_MSG(into->blocks.allocator.function == from->blocks.allocator.function &&
+                      into->blocks.allocator.context == from->blocks.allocator.context,
+                  "classes move between themes of one allocator");
     tb_theme_free_classes(into);
     into->classes = from->classes;
     into->class_count = from->class_count;
@@ -236,18 +249,19 @@ static tb_theme_class *tb_theme_class_for(tb_theme *theme, const char *name)
     if (theme->class_count == theme->class_capacity)
     {
         theme->class_capacity = tb_style_grown(theme->class_capacity);
-        theme->classes =
-            tb_realloc_array(theme->classes, theme->class_capacity, sizeof(*theme->classes));
+        theme->classes = tb_blocks_realloc_array(&theme->blocks, theme->classes,
+                                                 theme->class_capacity, sizeof(*theme->classes));
     }
     tb_theme_class *const made = &theme->classes[theme->class_count];
-    *made = (tb_theme_class){.name = tb_str_dup(NULL, name)};
+    *made = (tb_theme_class){.name = tb_blocks_copy_string(&theme->blocks, name)};
     theme->class_count++;
     return made;
 }
 
 /* Set an entry of a list, replacing the one of the same name and states. */
-static void tb_style_entries_set(tb_gui_style_entry **entries, size_t *count, size_t *capacity,
-                                 const char *name, uint32_t states, const tb_style_value *value)
+static void tb_style_entries_set(const tb_blocks *blocks, tb_gui_style_entry **entries,
+                                 size_t *count, size_t *capacity, const char *name, uint32_t states,
+                                 const tb_style_value *value)
 {
     for (size_t index = 0; index < *count; index++)
     {
@@ -261,10 +275,10 @@ static void tb_style_entries_set(tb_gui_style_entry **entries, size_t *count, si
     if (*count == *capacity)
     {
         *capacity = tb_style_grown(*capacity);
-        *entries = tb_realloc_array(*entries, *capacity, sizeof(**entries));
+        *entries = tb_blocks_realloc_array(blocks, *entries, *capacity, sizeof(**entries));
     }
-    (*entries)[*count] =
-        (tb_gui_style_entry){.name = tb_str_dup(NULL, name), .states = states, .value = *value};
+    (*entries)[*count] = (tb_gui_style_entry){
+        .name = tb_blocks_copy_string(blocks, name), .states = states, .value = *value};
     (*count)++;
 }
 
@@ -287,7 +301,8 @@ bool tb_theme_set(tb_theme *theme, const char *style_class, const char *name, ui
         return false;
     }
     tb_theme_class *const found = tb_theme_class_for(theme, style_class);
-    tb_style_entries_set(&found->entries, &found->count, &found->capacity, name, states, &checked);
+    tb_style_entries_set(&theme->blocks, &found->entries, &found->count, &found->capacity, name,
+                         states, &checked);
     theme->generation++;
     return true;
 }
@@ -370,11 +385,11 @@ void tb_theme_add_image(tb_theme *theme, const char *path, const tb_image *image
     if (theme->image_count == theme->image_capacity)
     {
         theme->image_capacity = tb_style_grown(theme->image_capacity);
-        theme->images =
-            tb_realloc_array(theme->images, theme->image_capacity, sizeof(*theme->images));
+        theme->images = tb_blocks_realloc_array(&theme->blocks, theme->images,
+                                                theme->image_capacity, sizeof(*theme->images));
     }
     theme->images[theme->image_count] =
-        (tb_theme_image_name){.path = tb_str_dup(NULL, path), .image = image};
+        (tb_theme_image_name){.path = tb_blocks_copy_string(&theme->blocks, path), .image = image};
     theme->image_count++;
     theme->generation++;
 }
@@ -403,7 +418,8 @@ const tb_image *tb_theme_make_image(tb_theme *theme, tb_renderer *renderer,
     if (theme->owned_count == theme->owned_capacity)
     {
         theme->owned_capacity = tb_style_grown(theme->owned_capacity);
-        theme->owned = tb_realloc_array(theme->owned, theme->owned_capacity, sizeof(*theme->owned));
+        theme->owned = tb_blocks_realloc_array(&theme->blocks, theme->owned, theme->owned_capacity,
+                                               sizeof(*theme->owned));
     }
     theme->owned[theme->owned_count] = image;
     theme->owned_count++;
@@ -439,8 +455,8 @@ static void tb_gui_theme_acquire(tb_gui *gui, const tb_theme *theme)
     if (gui->theme_use_count == gui->theme_use_capacity)
     {
         gui->theme_use_capacity = tb_style_grown(gui->theme_use_capacity);
-        gui->theme_uses =
-            tb_realloc_array(gui->theme_uses, gui->theme_use_capacity, sizeof(*gui->theme_uses));
+        gui->theme_uses = tb_blocks_realloc_array(
+            &gui->blocks, gui->theme_uses, gui->theme_use_capacity, sizeof(*gui->theme_uses));
     }
     gui->theme_uses[gui->theme_use_count] =
         (tb_gui_theme_use){.theme = theme, .count = 1, .generation = theme->generation};
@@ -481,10 +497,10 @@ void tb_gui_styles_free(tb_gui *gui)
 {
     tb_theme_destroy(gui->default_theme);
     gui->default_theme = NULL;
-    tb_free(gui->theme_uses);
+    tb_blocks_free(&gui->blocks, gui->theme_uses);
     gui->theme_uses = NULL;
     gui->theme_use_count = 0;
-    tb_free(gui->theme_chain);
+    tb_blocks_free(&gui->blocks, gui->theme_chain);
     gui->theme_chain = NULL;
 }
 
@@ -598,11 +614,11 @@ static size_t tb_style_elements_offset(void)
     return (sizeof(tb_style) + align - 1u) / align * align;
 }
 
-static void tb_gui_style_cache_clear(tb_gui_style_cache *cache)
+static void tb_gui_style_cache_clear(const tb_blocks *blocks, tb_gui_style_cache *cache)
 {
     for (size_t index = 0; index < TB_STYLE_STATE_SETS; index++)
     {
-        tb_free(cache->styles[index]);
+        tb_blocks_free(blocks, cache->styles[index]);
         cache->styles[index] = NULL;
     }
     cache->epoch = 0;
@@ -614,7 +630,7 @@ void tb_gui_style_forget(tb_gui *gui, uint32_t index)
 
     if (node->style_cache != NULL)
     {
-        tb_gui_style_cache_clear(node->style_cache);
+        tb_gui_style_cache_clear(&gui->blocks, node->style_cache);
     }
     tb_gui_mark_layout(gui);
 }
@@ -625,15 +641,15 @@ void tb_gui_style_release(tb_gui *gui, uint32_t index)
 
     if (node->style_cache != NULL)
     {
-        tb_gui_style_cache_clear(node->style_cache);
-        tb_free(node->style_cache);
+        tb_gui_style_cache_clear(&gui->blocks, node->style_cache);
+        tb_blocks_free(&gui->blocks, node->style_cache);
         node->style_cache = NULL;
     }
     for (size_t entry = 0; entry < node->override_count; entry++)
     {
-        tb_str_free(NULL, node->overrides[entry].name);
+        tb_blocks_free(&gui->blocks, node->overrides[entry].name);
     }
-    tb_free(node->overrides);
+    tb_blocks_free(&gui->blocks, node->overrides);
     node->overrides = NULL;
     node->override_count = 0;
     node->override_capacity = 0;
@@ -662,7 +678,7 @@ bool tb_widget_override_style(tb_widget widget, const char *name, uint32_t state
             tb_gui_style_entry *const entry = &node->overrides[index];
             if (entry->states == states && tb_str_equal(entry->name, name))
             {
-                tb_str_free(NULL, entry->name);
+                tb_blocks_free(&widget.gui->blocks, entry->name);
                 node->overrides[index] = node->overrides[node->override_count - 1];
                 node->override_count--;
                 break;
@@ -675,8 +691,8 @@ bool tb_widget_override_style(tb_widget widget, const char *name, uint32_t state
     {
         return false;
     }
-    tb_style_entries_set(&node->overrides, &node->override_count, &node->override_capacity, name,
-                         states, &checked);
+    tb_style_entries_set(&widget.gui->blocks, &node->overrides, &node->override_count,
+                         &node->override_capacity, name, states, &checked);
     tb_gui_style_forget(widget.gui, widget.index);
     return true;
 }
@@ -691,7 +707,7 @@ void tb_widget_clear_style_overrides(tb_widget widget)
     }
     for (size_t index = 0; index < node->override_count; index++)
     {
-        tb_str_free(NULL, node->overrides[index].name);
+        tb_blocks_free(&widget.gui->blocks, node->overrides[index].name);
     }
     node->override_count = 0;
     tb_gui_style_forget(widget.gui, widget.index);
@@ -765,8 +781,9 @@ static size_t tb_style_themes_of(tb_gui *gui, uint32_t index)
         if (count == gui->theme_chain_capacity)
         {
             gui->theme_chain_capacity = tb_style_grown(gui->theme_chain_capacity);
-            gui->theme_chain = tb_realloc_array(gui->theme_chain, gui->theme_chain_capacity,
-                                                sizeof(*gui->theme_chain));
+            gui->theme_chain =
+                tb_blocks_realloc_array(&gui->blocks, gui->theme_chain, gui->theme_chain_capacity,
+                                        sizeof(*gui->theme_chain));
         }
         gui->theme_chain[count] = theme;
         count++;
@@ -781,8 +798,9 @@ static size_t tb_style_themes_of(tb_gui *gui, uint32_t index)
         if (count == gui->theme_chain_capacity)
         {
             gui->theme_chain_capacity = tb_style_grown(gui->theme_chain_capacity);
-            gui->theme_chain = tb_realloc_array(gui->theme_chain, gui->theme_chain_capacity,
-                                                sizeof(*gui->theme_chain));
+            gui->theme_chain =
+                tb_blocks_realloc_array(&gui->blocks, gui->theme_chain, gui->theme_chain_capacity,
+                                        sizeof(*gui->theme_chain));
         }
         gui->theme_chain[count] = last[at];
         count++;
@@ -907,13 +925,15 @@ static tb_style *tb_style_resolve(tb_gui *gui, uint32_t index, uint32_t states)
     const size_t element_count = desc != NULL ? desc->element_count : 0;
     const tb_style_chain chain = tb_style_chain_of(node);
     const size_t theme_count = tb_style_themes_of(gui, index);
-    const tb_theme_class **const classes = tb_calloc(theme_count, chain.count * sizeof(*classes));
+    const tb_theme_class **const classes =
+        tb_blocks_calloc(&gui->blocks, theme_count, chain.count * sizeof(*classes));
     tb_style_sources sources = {.node = node, .classes = classes};
     char *block = NULL;
 
     /* A kind declares its elements in a table of its own: a few. */
     TB_ASSERT(element_count < SIZE_MAX / sizeof(tb_style_value) - tb_style_elements_offset());
-    block = tb_calloc(1, tb_style_elements_offset() + element_count * sizeof(tb_style_value));
+    block = tb_blocks_calloc(&gui->blocks, 1,
+                             tb_style_elements_offset() + element_count * sizeof(tb_style_value));
     tb_style *const style = (tb_style *)(void *)block;
     tb_style_value *const elements = (tb_style_value *)(void *)(block + tb_style_elements_offset());
 
@@ -951,7 +971,7 @@ static tb_style *tb_style_resolve(tb_gui *gui, uint32_t index, uint32_t states)
     style->desc = desc;
     style->elements = elements;
     style->element_count = element_count;
-    tb_free(classes);
+    tb_blocks_free(&gui->blocks, classes);
     return style;
 }
 
@@ -967,12 +987,12 @@ const tb_style *tb_style_in(tb_widget widget, uint32_t states)
     const uint32_t drawn = (states & TB_STYLE_STATE_MASK) & (desc != NULL ? desc->states : ~0u);
     if (node->style_cache == NULL)
     {
-        node->style_cache = TB_NEW(tb_gui_style_cache);
+        node->style_cache = TB_BLOCKS_NEW(&widget.gui->blocks, tb_gui_style_cache);
     }
     tb_gui_style_cache *const cache = node->style_cache;
     if (cache->epoch != widget.gui->style_epoch)
     {
-        tb_gui_style_cache_clear(cache);
+        tb_gui_style_cache_clear(&widget.gui->blocks, cache);
         cache->epoch = widget.gui->style_epoch;
     }
     TB_ASSERT(drawn < TB_STYLE_STATE_SETS);

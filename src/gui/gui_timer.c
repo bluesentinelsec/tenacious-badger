@@ -49,7 +49,8 @@ static tb_gui_timer tb_gui_timer_make(tb_gui *gui, double seconds, bool repeats,
     {
         const size_t grown =
             gui->timer_capacity == 0 ? TB_GUI_TIMER_FIRST : gui->timer_capacity * 2;
-        gui->timers = tb_realloc_array(gui->timers, grown, sizeof(*gui->timers));
+        gui->timers =
+            tb_blocks_realloc_array(&gui->blocks, gui->timers, grown, sizeof(*gui->timers));
         for (size_t at = gui->timer_capacity; at < grown; at++)
         {
             gui->timers[at] = (tb_gui_timer_slot){.generation = 1u};
@@ -157,7 +158,7 @@ void tb_gui_timers_update(tb_gui *gui, double seconds)
 
 void tb_gui_timers_free(tb_gui *gui)
 {
-    tb_free(gui->timers);
+    tb_blocks_free(&gui->blocks, gui->timers);
     gui->timers = NULL;
     gui->timer_capacity = 0;
     gui->timer_count = 0;
