@@ -65,6 +65,7 @@
 /**
  * @brief Number of bytes in a string, not counting its terminator.
  * @param string Required non-null.
+ * @return The length in bytes; 0 for the empty string.
  */
 TB_API size_t tb_str_length(const char *string);
 
@@ -82,6 +83,7 @@ TB_API int tb_str_compare(const char *left, const char *right);
  * @brief Whether two strings have the same bytes.
  * @param left Required non-null.
  * @param right Required non-null.
+ * @return true when both have the same length and the same bytes.
  */
 TB_API bool tb_str_equal(const char *left, const char *right);
 
@@ -89,6 +91,8 @@ TB_API bool tb_str_equal(const char *left, const char *right);
  * @brief Whether a string begins with another.
  * @param string Required non-null.
  * @param prefix Required non-null. Every string begins with the empty string.
+ * @return true when the first bytes of `string` are those of `prefix`; false when the prefix is
+ * the longer.
  */
 TB_API bool tb_str_starts_with(const char *string, const char *prefix);
 
@@ -96,6 +100,8 @@ TB_API bool tb_str_starts_with(const char *string, const char *prefix);
  * @brief Whether a string ends with another.
  * @param string Required non-null.
  * @param suffix Required non-null. Every string ends with the empty string.
+ * @return true when the last bytes of `string` are those of `suffix`; false when the suffix is the
+ * longer.
  */
 TB_API bool tb_str_ends_with(const char *string, const char *suffix);
 
@@ -104,6 +110,8 @@ TB_API bool tb_str_ends_with(const char *string, const char *suffix);
  * @param string Required non-null.
  * @param position Where the pattern must begin; at most the length.
  * @param pattern Required non-null. The empty pattern occurs at every position.
+ * @return true when the bytes of `string` from `position` begin with those of `pattern`; false
+ * when the string ends before the pattern does.
  */
 TB_API bool tb_str_matches_at(const char *string, size_t position, const char *pattern);
 
@@ -123,7 +131,13 @@ TB_API bool tb_str_matches_at(const char *string, size_t position, const char *p
  */
 TB_API size_t tb_str_find_char(const char *string, size_t begin, size_t end, char character);
 
-/** @brief Find the last occurrence of a byte in a range. See tb_str_find_char(). */
+/** @brief Find the last occurrence of a byte in a range. See tb_str_find_char().
+ * @param string Required non-null.
+ * @param begin Start of the range.
+ * @param end End of the range, or #TB_STR_END.
+ * @param character Byte to look for. The terminator is not part of the string, so `'\0'` is never
+ * found.
+ * @return The index of its last occurrence in the range, or #TB_STR_NOT_FOUND. */
 TB_API size_t tb_str_rfind_char(const char *string, size_t begin, size_t end, char character);
 
 /**
@@ -137,7 +151,12 @@ TB_API size_t tb_str_rfind_char(const char *string, size_t begin, size_t end, ch
  */
 TB_API size_t tb_str_find_any(const char *string, size_t begin, size_t end, const char *set);
 
-/** @brief Find the last byte in a range that is one of a set. See tb_str_find_any(). */
+/** @brief Find the last byte in a range that is one of a set. See tb_str_find_any().
+ * @param string Required non-null.
+ * @param begin Start of the range.
+ * @param end End of the range, or #TB_STR_END.
+ * @param set The bytes to look for, as a string; required non-null. An empty set matches nothing.
+ * @return The index of the last such byte in the range, or #TB_STR_NOT_FOUND. */
 TB_API size_t tb_str_rfind_any(const char *string, size_t begin, size_t end, const char *set);
 
 /**
@@ -197,6 +216,9 @@ TB_API size_t tb_str_rspan(const char *string, size_t begin, size_t end, const c
  * @brief Copy a string.
  * @param allocator Where the copy comes from, or NULL for the engine's heap.
  * @param string Required non-null.
+ * @return The copy; never NULL. The caller owns it and releases it with tb_str_free(), passing the
+ * same allocator.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API char *tb_str_dup(const tb_allocator *allocator, const char *string);
 
@@ -206,6 +228,9 @@ TB_API char *tb_str_dup(const tb_allocator *allocator, const char *string);
  * @param string Required non-null.
  * @param begin Start of the part; at most `end`.
  * @param end End of the part; at most the length, or #TB_STR_END.
+ * @return The part as a string of its own, empty for an empty range; never NULL. The caller owns
+ * it and releases it with tb_str_free(), passing the same allocator.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API char *tb_str_sub(const tb_allocator *allocator, const char *string, size_t begin,
                         size_t end);
@@ -215,6 +240,10 @@ TB_API char *tb_str_sub(const tb_allocator *allocator, const char *string, size_
  * @param allocator Where the result comes from, or NULL for the heap.
  * @param left Required non-null.
  * @param right Required non-null.
+ * @return The bytes of `left`, then those of `right`; never NULL. The caller owns it and releases
+ * it with tb_str_free(), passing the same allocator.
+ * @par Errors Exhaustion, or a length that overflows `size_t`, calls the memory failure handler
+ * and ends the process.
  */
 TB_API char *tb_str_cat(const tb_allocator *allocator, const char *left, const char *right);
 
@@ -226,6 +255,10 @@ TB_API char *tb_str_cat(const tb_allocator *allocator, const char *left, const c
  * @param count Number of strings; 0 gives the empty string.
  * @param separator Placed between neighbors, not before the first or after
  * the last; NULL for none.
+ * @return The joined string; never NULL. The caller owns it and releases it with tb_str_free(),
+ * passing the same allocator.
+ * @par Errors Exhaustion, or a length that overflows `size_t`, calls the memory failure handler
+ * and ends the process.
  */
 TB_API char *tb_str_join(const tb_allocator *allocator, const char *const *strings, size_t count,
                          const char *separator);
@@ -235,6 +268,10 @@ TB_API char *tb_str_join(const tb_allocator *allocator, const char *const *strin
  * @param allocator Where the result comes from, or NULL for the heap.
  * @param string Required non-null.
  * @param count Number of copies; 0 gives the empty string.
+ * @return The repeated string; never NULL. The caller owns it and releases it with tb_str_free(),
+ * passing the same allocator.
+ * @par Errors Exhaustion, or a length that overflows `size_t`, calls the memory failure handler
+ * and ends the process.
  */
 TB_API char *tb_str_repeat(const tb_allocator *allocator, const char *string, size_t count);
 
@@ -246,6 +283,9 @@ TB_API char *tb_str_repeat(const tb_allocator *allocator, const char *string, si
  *
  * @param allocator Where the result comes from, or NULL for the heap.
  * @param string Required non-null.
+ * @return The reversed string, of the same length; never NULL. The caller owns it and releases it
+ * with tb_str_free(), passing the same allocator.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API char *tb_str_reverse(const tb_allocator *allocator, const char *string);
 
@@ -261,6 +301,9 @@ TB_API char *tb_str_reverse(const tb_allocator *allocator, const char *string);
  * @param from The bytes to replace; required non-null. When a byte occurs
  * twice, its last counterpart is used.
  * @param to Their counterparts; required non-null, with the length of `from`.
+ * @return The mapped string, of the same length; never NULL. The caller owns it and releases it
+ * with tb_str_free(), passing the same allocator.
+ * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API char *tb_str_map(const tb_allocator *allocator, const char *string, const char *from,
                         const char *to);

@@ -86,12 +86,14 @@ TB_API bool tb_rng_seed_from_system(tb_rng *rng, uint64_t *seed);
 /**
  * @brief The next 64 random bits.
  * @param rng A seeded generator; required non-null.
+ * @return The bits; the generator moves on one step.
  */
 TB_API uint64_t tb_rng_next(tb_rng *rng);
 
 /**
  * @brief The next 32 random bits: the upper half of tb_rng_next().
  * @param rng A seeded generator; required non-null.
+ * @return The bits; the generator moves on one step, as for tb_rng_next().
  */
 TB_API uint32_t tb_rng_next_u32(tb_rng *rng);
 
@@ -105,6 +107,7 @@ TB_API uint32_t tb_rng_next_u32(tb_rng *rng);
  *
  * @param rng A seeded generator; required non-null.
  * @param bound Exclusive upper limit; at least 1.
+ * @return The integer, 0 to `bound - 1`.
  */
 TB_API uint64_t tb_rng_below(tb_rng *rng, uint64_t bound);
 
@@ -115,6 +118,7 @@ TB_API uint64_t tb_rng_below(tb_rng *rng, uint64_t bound);
  * @param minimum Smallest value.
  * @param maximum Largest value; not less than `minimum`. The whole range of
  * int64_t is allowed.
+ * @return The integer, `minimum` to `maximum`.
  */
 TB_API int64_t tb_rng_between(tb_rng *rng, int64_t minimum, int64_t maximum);
 
@@ -122,6 +126,7 @@ TB_API int64_t tb_rng_between(tb_rng *rng, int64_t minimum, int64_t maximum);
  * @brief A random float in `[0, 1)`: one of the 2^24 multiples of 2^-24 below
  * 1, every one equally likely.
  * @param rng A seeded generator; required non-null.
+ * @return The float, 0 or more and less than 1.
  */
 TB_API float tb_rng_float(tb_rng *rng);
 
@@ -129,6 +134,7 @@ TB_API float tb_rng_float(tb_rng *rng);
  * @brief A random double in `[0, 1)`: one of the 2^53 multiples of 2^-53
  * below 1, every one equally likely.
  * @param rng A seeded generator; required non-null.
+ * @return The double, 0 or more and less than 1.
  */
 TB_API double tb_rng_double(tb_rng *rng);
 
@@ -142,6 +148,7 @@ TB_API double tb_rng_double(tb_rng *rng);
  * @param minimum Smallest value; finite.
  * @param maximum Largest value; finite, not less than `minimum`, and such that
  * `maximum - minimum` is finite.
+ * @return The float, `minimum` to `maximum`, either end included.
  */
 TB_API float tb_rng_float_between(tb_rng *rng, float minimum, float maximum);
 

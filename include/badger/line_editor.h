@@ -132,7 +132,9 @@ typedef enum tb_line_result
 /**
  * @brief Make a line editor, with an empty history.
  * @param options NULL for all zero.
- * @param[out] editor Required; the editor.
+ * @param[out] editor Required; the editor, the caller's to destroy with tb_line_editor_destroy().
+ * Never NULL.
+ * @par Errors Running out of memory ends the process.
  * @par Threading Thread-safe; each call makes its own editor.
  */
 TB_API void tb_line_editor_create(const tb_line_editor_options *options, tb_line_editor **editor);
@@ -160,7 +162,8 @@ TB_API void tb_line_editor_destroy(tb_line_editor *editor);
  * otherwise.
  * @param[out] length Required: bytes of the line; 0 otherwise.
  * @param[out] error Optional; says why on TB_LINE_SYSTEM_ERROR.
- * @return What the read came to.
+ * @return TB_LINE_OK; TB_LINE_INTERRUPTED on Ctrl+C; TB_LINE_END once the input has ended; or
+ * TB_LINE_SYSTEM_ERROR when the terminal could not be put in raw mode, read or written.
  */
 TB_API tb_line_result tb_line_editor_read(tb_line_editor *editor, tb_terminal *terminal,
                                           const char *prompt, const char **line, size_t *length,
@@ -196,6 +199,7 @@ TB_API void tb_line_editor_add_history(tb_line_editor *editor, const char *line)
 /**
  * @brief The lines in the history.
  * @param editor Required.
+ * @return The count, 0 to the history's capacity.
  */
 TB_API size_t tb_line_editor_history_count(const tb_line_editor *editor);
 
@@ -203,7 +207,8 @@ TB_API size_t tb_line_editor_history_count(const tb_line_editor *editor);
  * @brief A line of the history, the oldest first.
  * @param editor Required.
  * @param index Less than tb_line_editor_history_count().
- * @return The line, owned by the editor, valid until the history changes.
+ * @return The line, UTF-8, terminated; owned by the editor, valid until the history changes. Never
+ * NULL.
  */
 TB_API const char *tb_line_editor_history_line(const tb_line_editor *editor, size_t index);
 

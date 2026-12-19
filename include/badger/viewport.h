@@ -243,6 +243,8 @@ TB_API tb_viewport tb_viewport_compute(const tb_viewport_policy *policy,
 /**
  * @brief The pixel of the frame where a point in units is drawn.
  * @param viewport Required.
+ * @param units A point in the viewport's units, from its top left.
+ * @return The pixel, in the frame's pixels; not rounded to a whole one.
  * @par Threading Thread-safe.
  */
 TB_API tb_vec2 tb_viewport_to_pixels(const tb_viewport *viewport, tb_vec2 units);
@@ -251,6 +253,8 @@ TB_API tb_vec2 tb_viewport_to_pixels(const tb_viewport *viewport, tb_vec2 units)
  * @brief The point in units drawn at a pixel of the frame: where the mouse
  * points. A pixel outside the viewport gives a point outside its units.
  * @param viewport Required.
+ * @param pixel In the frame's pixels, such as a mouse event's `pixel_x` and `pixel_y`.
+ * @return The point, in units from the viewport's top left.
  * @par Threading Thread-safe.
  */
 TB_API tb_vec2 tb_viewport_from_pixels(const tb_viewport *viewport, tb_vec2 pixel);
@@ -261,6 +265,8 @@ TB_API tb_vec2 tb_viewport_from_pixels(const tb_viewport *viewport, tb_vec2 pixe
  * @param viewport Required.
  * @param pixel In the frame's pixels, such as a mouse event's `pixel_x` and
  * `pixel_y`.
+ * @return true from the rectangle's left and top up to, but not including, its right and bottom;
+ * false for every pixel when the viewport has no size.
  * @par Threading Thread-safe.
  */
 TB_API bool tb_viewport_contains(const tb_viewport *viewport, tb_vec2 pixel);
@@ -294,6 +300,7 @@ TB_API float tb_viewport_design_aspect(const tb_viewport *viewport);
  * at any aspect.
  * @param viewport Required.
  * @param anchor Across and down, usually from 0 to 1.
+ * @return The point, in units: the units shown times the anchor.
  * @par Threading Thread-safe.
  */
 TB_API tb_vec2 tb_viewport_anchor(const tb_viewport *viewport, tb_vec2 anchor);
@@ -304,6 +311,7 @@ TB_API tb_vec2 tb_viewport_anchor(const tb_viewport *viewport, tb_vec2 anchor);
  * middle of what is shown wherever the design fits.
  * @param viewport Required.
  * @param anchor Across and down, usually from 0 to 1.
+ * @return The point, in units: the design rectangle's top left plus its size times the anchor.
  * @par Threading Thread-safe.
  */
 TB_API tb_vec2 tb_viewport_design_anchor(const tb_viewport *viewport, tb_vec2 anchor);
@@ -312,6 +320,7 @@ TB_API tb_vec2 tb_viewport_design_anchor(const tb_viewport *viewport, tb_vec2 an
  * @brief The pixels a unit of what must not stretch, such as text: the
  * smaller of the two scales, which are the same but in `ignore`.
  * @param viewport Required.
+ * @return The smaller of `scale.x` and `scale.y`, in pixels a unit.
  * @par Threading Thread-safe.
  */
 TB_API float tb_viewport_uniform_scale(const tb_viewport *viewport);
@@ -331,12 +340,20 @@ typedef enum tb_orientation
 /**
  * @brief The orientation of a size: of a frame, in pixels, or of a design,
  * in units. A square is landscape, and so is a size of nothing.
+ * @param width Across, in pixels or in units.
+ * @param height Down, in the same.
+ * @return #TB_ORIENTATION_PORTRAIT when `height` is more than `width`, else
+ * #TB_ORIENTATION_LANDSCAPE; never #TB_ORIENTATION_ANY.
  * @par Threading Thread-safe.
  */
 TB_API tb_orientation tb_orientation_of(uint32_t width, uint32_t height);
 
 /** @brief An orientation's name: "landscape", "portrait" or "any";
- * "unknown" for another value. @par Threading Thread-safe. */
+ * "unknown" for another value.
+ * @param orientation Any value.
+ * @return A string with static storage duration; "unknown" for a value that is none of the three.
+ * Never NULL.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_orientation_name(tb_orientation orientation);
 
 /**
@@ -386,6 +403,7 @@ TB_API void tb_viewport_policy_from_settings(const struct tb_engine_settings *en
  * #tb_viewport_frame takes it: 0 for `auto`; else 16/9, 16/10, 64/27 for
  * `21_9` (2560 by 1080), 32/9, or 4/3.
  * @param engine Required; the engine's settings.
+ * @return Width over height, or 0 for none.
  * @par Threading Thread-safe, as reading settings is.
  */
 TB_API float tb_viewport_aspect_ratio_from_settings(const struct tb_engine_settings *engine);
@@ -402,15 +420,24 @@ TB_API bool tb_viewport_parse_color(const char *text, tb_vec4 *color);
 
 /** @brief An aspect's name as `display.stretch_aspect` spells it: "keep",
  * "keep_width", "keep_height", "expand" or "ignore"; "unknown" for another
- * value. @par Threading Thread-safe. */
+ * value.
+ * @param aspect Any value.
+ * @return A string with static storage duration; "unknown" for no aspect. Never NULL.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_viewport_aspect_name(tb_viewport_aspect aspect);
 
 /** @brief A scale mode's name: "fractional" or "integer"; "unknown" for
- * another value. @par Threading Thread-safe. */
+ * another value.
+ * @param mode Any value.
+ * @return A string with static storage duration; "unknown" for no scale mode. Never NULL.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_viewport_scale_mode_name(tb_viewport_scale_mode mode);
 
 /** @brief A render mode's name: "canvas" or "viewport"; "unknown" for
- * another value. @par Threading Thread-safe. */
+ * another value.
+ * @param mode Any value.
+ * @return A string with static storage duration; "unknown" for no render mode. Never NULL.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_viewport_render_mode_name(tb_viewport_render_mode mode);
 
 #endif

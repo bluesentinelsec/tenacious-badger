@@ -987,3 +987,16 @@ compares medians and 95th percentiles, reports a case only when it moved
 beyond its learned noise, and writes and compares baselines
 (`--write-baseline`, `--baseline`), which belong to a machine and are not
 kept in the repository. No public API of the library changed.
+
+A reference of every public function. The comments of 97 public headers now
+say, for each function, what every parameter may be, what comes back, how
+the call fails, and who releases what it gives and for how long it lasts,
+each written from the function's source; no declaration changed.
+`tools/check_api_docs.py` checks it in the suite, with a baseline of
+findings per header that can only go down, and `docs/conventions.md` says
+where a comment answers each question. `docs/c-cheatsheet.md` is new: every
+public function on one page, by header and by task, opening with the calls
+each common task takes. A change to a public header runs
+`python tools/c_cheatsheet.py`, and
+`python tools/check_api_docs.py --lower-baseline` when it documents a
+function.

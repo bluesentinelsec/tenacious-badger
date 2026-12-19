@@ -62,6 +62,7 @@ TB_API uint64_t tb_hash_u64(uint64_t value);
  * as tb_hash_u64() does.
  *
  * @param pointer Any pointer, including NULL.
+ * @return The hash of the address, as tb_hash_u64() gives it.
  */
 TB_API uint64_t tb_hash_pointer(const void *pointer);
 

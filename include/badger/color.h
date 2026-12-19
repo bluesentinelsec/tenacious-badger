@@ -160,7 +160,9 @@ TB_API tb_color_when tb_color_get_when(void);
 TB_API bool tb_color_enabled(tb_process_stream stream);
 
 /** @brief The name `--color` gives a choice: "auto", "always" or "never".
- * @param when Any value. @return A string with static storage duration. */
+ * @param when Any value.
+ * @return A string with static storage duration; "unknown" for a value that is no choice. Never
+ * NULL. */
 TB_API const char *tb_color_when_name(tb_color_when when);
 
 /* -------------------------------------------------------------------------
@@ -170,8 +172,8 @@ TB_API const char *tb_color_when_name(tb_color_when when);
 /**
  * @brief The escape sequence that starts a style.
  * @param style Any value.
- * @return The sequence, with static storage duration; "" for
- * #TB_COLOR_STYLE_PLAIN and a value that is no style.
+ * @return The sequence, with static storage duration; "" for #TB_COLOR_STYLE_PLAIN and a value
+ * that is no style. Never NULL.
  */
 TB_API const char *tb_color_style_escape(tb_color_style style);
 
@@ -189,7 +191,15 @@ TB_API const char *tb_color_style_escape(tb_color_style style);
 TB_API size_t tb_color_write(tb_fmt_sink *sink, void *context, bool colored, tb_color_style style,
                              const char *format, ...);
 
-/** @brief tb_color_write() with its arguments in a `va_list`, which is left as it was. */
+/** @brief tb_color_write() with its arguments in a `va_list`, which is left as it was.
+ * @param sink Receives the bytes; required.
+ * @param context Passed to `sink`.
+ * @param colored Whether the destination is colored, as the policy decided.
+ * @param style The text's style.
+ * @param format Format string, as tb_fmt_write() takes; required.
+ * @param arguments One argument for each conversion. The list is copied, not advanced; the caller
+ * still ends it with `va_end`.
+ * @return The number of bytes written, escapes included. */
 TB_API size_t tb_color_vwrite(tb_fmt_sink *sink, void *context, bool colored, tb_color_style style,
                               const char *format, va_list arguments);
 

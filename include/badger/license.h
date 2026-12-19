@@ -43,7 +43,9 @@ typedef enum tb_license_result
 /**
  * @brief Check a license.
  * @param license Terminated; required.
- * @return OK, or what is wrong.
+ * @return OK; EMPTY for ""; UNKNOWN for an identifier that is not known; EXPRESSION for `OR` or
+ * `AND` with nothing on one side, another word between identifiers, or a space doubled or at
+ * either end.
  */
 TB_API tb_license_result tb_license_check(const char *license);
 
@@ -59,19 +61,22 @@ TB_API tb_license_result tb_license_check(const char *license);
  */
 TB_API size_t tb_license_suggest(const char *license, const char **suggestions, size_t capacity);
 
-/** @brief The number of identifiers known. */
+/** @brief The number of identifiers known.
+ * @return The count, the same for the life of the process. */
 TB_API size_t tb_license_count(void);
 
 /**
  * @brief An identifier known, in order.
  * @param index Less than tb_license_count().
- * @return The identifier, with static storage duration.
+ * @return The identifier, with static storage duration. Never NULL.
  */
 TB_API const char *tb_license_at(size_t index);
 
 /**
  * @brief Say what a result means, for a message.
- * @param result Any value. @return A string with static storage duration.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for a value that is no result.
+ * Never NULL.
  */
 TB_API const char *tb_license_result_name(tb_license_result result);
 

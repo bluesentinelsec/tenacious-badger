@@ -199,8 +199,8 @@ TB_API void tb_dxc_release(tb_dxc_output *output);
  * named `unknown`.
  *
  * @param dxc Required, open.
- * @return UTF-8, NUL-terminated, shorter than TB_DXC_VERSION_CAPACITY;
- * owned by `dxc`, and valid until tb_dxc_close().
+ * @return UTF-8, NUL-terminated, shorter than TB_DXC_VERSION_CAPACITY; never NULL. Owned by `dxc`,
+ * and valid until tb_dxc_close().
  * @par Threading Thread-safe.
  */
 TB_API const char *tb_dxc_version(const tb_dxc *dxc);

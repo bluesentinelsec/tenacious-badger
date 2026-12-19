@@ -80,7 +80,7 @@ Whatever it scores, the library fails outright while any of these is true:
 | Runtime extensibility | Met for profiles, widget kinds, looks, data types and formats, behaviors, commands and audio decoders: each is added at run time (M). There is no registry of image decoders or importers (#671) |
 | Hot reload | Partial (N) |
 | ABI honesty | Met before 1.0.0: a consumer and a module compare one ABI version and are refused with a reason; a running program asks the library its version; every exported function is listed (L) |
-| Documentation | Partial (P, Q) |
+| Documentation | Partial (P, Q): every function's comment is checked for its parameters, result, failure and ownership, with 107 findings left; the reference is not built by CI |
 | Testability | Met in the tree: the GUI, the loop, the runner and the demos' windows are tested with no window and no GPU. A consumer's own tests have less: the test framework and the golden-image comparison are not installed |
 
 ### A. The independent consumer
@@ -169,10 +169,10 @@ no change to the core, linked statically and loaded dynamically.
 
 | What | Proof | Stands |
 | --- | --- | --- |
-| Every public function states its threading contract | `tools/check_contracts.py`, in the suite: 2,452 functions | Met |
-| Every public function has a comment with its purpose | All 2,453 do; no check keeps it so | Partial |
-| Every parameter and result is documented | 542 functions with parameters name none, and 628 that return a value do not say what; more than half are `gui.h`'s | Not met |
-| Every public function states ownership, lifetime, errors and preconditions where it has them | About four in ten of those that return a pointer or a handle say who releases it | Not met |
+| Every public function states its threading contract | `tools/check_contracts.py`, in the suite: 2,720 functions (one it does not read: #723) | Met |
+| Every public function has a comment with its purpose | `source_checks.api_docs`: all 2,721, kept so by the check | Met |
+| Every parameter and result is documented | `tools/check_api_docs.py`, with a ratchet (`tools/api_docs_baseline.txt`): 58 findings left, 53 of them in `app.h`, `game_loop.h` and `options_menu.h`, which were being reshaped (#723) | Partial |
+| Every public function states ownership, lifetime, errors and preconditions where it has them | The same check: 646 of 672 functions that give a pointer or a handle say whose it is; failure is checked for results and pointers; preconditions are not checked. Eight functions are left unsaid until their behavior is decided (#722) | Partial |
 | A function of one layer names its counterpart | | Partial: `app.h`, `gui.h`, `canvas.h`, `sprite.h`, `input.h`, `camera2d.h`, `collision2d.h`, `fade.h`, `audio.h`, `mixer.h`, `save.h` and `data.h` do |
 
 ## Productivity
@@ -212,7 +212,7 @@ lines and concepts counted.
 | What | Proof | Stands |
 | --- | --- | --- |
 | A reference of the public C API | Doxygen, built by hand (`make doc`) | Partial: not built or published by CI |
-| A cheat sheet of the C API | | Not met: Ruby has one |
+| A cheat sheet of the C API | [`docs/c-cheatsheet.md`](c-cheatsheet.md), written from the headers by `tools/c_cheatsheet.py` and kept by `source_checks.c_cheatsheet` | Met |
 | A minimal example for each major subsystem | `@code` in most headers, compiled by nothing | Partial |
 | Examples of each layer, and a page on choosing one | | Not met |
 

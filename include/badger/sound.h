@@ -169,7 +169,7 @@ TB_API tb_sound_result tb_sound_create(const tb_sound_spec *spec, size_t frame_c
  * zero. Copied; need not be aligned.
  * @param length Bytes of `samples`: a whole number of frames.
  * @param allocator Where the sound lives, or NULL for the heap.
- * @param[out] sound Required; the sound on OK; NULL otherwise.
+ * @param[out] sound Required; the sound on OK, for tb_sound_destroy(); NULL otherwise.
  * @return OK; INVALID for a spec out of range, or a length that is not a
  * whole number of frames.
  * @par Errors Running out of memory ends the process.
@@ -192,7 +192,8 @@ TB_API tb_sound_result tb_sound_create_copy(const tb_sound_spec *spec, const voi
  * destroyed or owns a copy. Need not be aligned.
  * @param length Bytes of `samples`: a whole number of frames.
  * @param allocator Where the sound lives, or NULL for the heap.
- * @param[out] sound Required; the sound on OK; NULL otherwise.
+ * @param[out] sound Required; the sound on OK, for tb_sound_destroy(), which leaves the caller's
+ * samples alone; NULL otherwise.
  * @return As tb_sound_create_copy().
  * @par Errors Running out of memory ends the process.
  */
@@ -234,16 +235,22 @@ TB_API void tb_sound_destroy(tb_sound *sound);
  * @param[out] spec Required. */
 TB_API void tb_sound_get_spec(const tb_sound *sound, tb_sound_spec *spec);
 
-/** @brief Frames in the sound. @param sound Required. */
+/** @brief Frames in the sound. @param sound Required.
+ * @return The count; 0 for an empty sound. */
 TB_API size_t tb_sound_frame_count(const tb_sound *sound);
 
-/** @brief Bytes of one frame: channels times the size of a sample. @param sound Required. */
+/** @brief Bytes of one frame: channels times the size of a sample. @param sound Required.
+ * @return The bytes: what tb_sound_format_size() gives for the sound's format, times its channels.
+ */
 TB_API size_t tb_sound_frame_size(const tb_sound *sound);
 
-/** @brief How long the sound plays, in seconds. @param sound Required. */
+/** @brief How long the sound plays, in seconds. @param sound Required.
+ * @return The seconds: the frame count over the sample rate; 0 for an empty sound. */
 TB_API double tb_sound_duration(const tb_sound *sound);
 
-/** @brief Whether the sound owns its samples, or reads a caller's. @param sound Required. */
+/** @brief Whether the sound owns its samples, or reads a caller's. @param sound Required.
+ * @return false for a sound made by tb_sound_create_borrowed() that still reads the caller's
+ * samples; true for every other. */
 TB_API bool tb_sound_owns_samples(const tb_sound *sound);
 
 /**
@@ -310,6 +317,8 @@ TB_API void tb_sound_write_frames(tb_sound *sound, size_t first, size_t count, c
  * @brief The largest magnitude of any sample, as a float: 0 for silence, 1
  * for an integer sample at its negative full scale.
  * @param sound Required.
+ * @return The peak, 0 or more; 0 for an empty sound, and more than 1 where a float sample is past
+ * full scale.
  */
 TB_API float tb_sound_peak(const tb_sound *sound);
 
@@ -317,7 +326,8 @@ TB_API float tb_sound_peak(const tb_sound *sound);
  * Loops.
  * ------------------------------------------------------------------------- */
 
-/** @brief The number of loops the sound keeps. @param sound Required. */
+/** @brief The number of loops the sound keeps. @param sound Required.
+ * @return The count, from 0 to #TB_SOUND_MAX_LOOPS. */
 TB_API size_t tb_sound_loop_count(const tb_sound *sound);
 
 /**
@@ -449,17 +459,24 @@ TB_API tb_sound_result tb_sound_append(tb_sound *sound, const tb_sound *other);
  * Names and sizes.
  * ------------------------------------------------------------------------- */
 
-/** @brief Bytes of one sample of a format; 0 for an unknown format. */
+/** @brief Bytes of one sample of a format; 0 for an unknown format.
+ * @param format Any value.
+ * @return The bytes, from 1 to 4; 0 for a value that is no format. */
 TB_API size_t tb_sound_format_size(tb_sound_format format);
 
 /**
  * @brief The channel mask players assume for a count of channels with none:
  * front centre for 1, front left and right for 2, and the layouts of
  * WAVE_FORMAT_EXTENSIBLE's documentation up to 7.1 for 8; 0 past 8.
+ * @param channels A count of channels; any value.
+ * @return The mask, a bit of `TB_SOUND_FRONT_LEFT` and its kin for each channel; 0 for no channels
+ * and for more than 8.
  */
 TB_API uint32_t tb_sound_default_channel_mask(uint32_t channels);
 
-/** @brief A short name of a result, such as "too large". */
+/** @brief A short name of a result, such as "too large".
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL. */
 TB_API const char *tb_sound_result_name(tb_sound_result result);
 
 #endif

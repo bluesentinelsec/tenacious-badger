@@ -114,8 +114,9 @@ TB_API tb_fs_result tb_file_read(tb_file *file, void *bytes, size_t capacity, si
  * @param bytes Borrowed input, NULL only at length zero.
  * @param length Input bytes.
  * @param[out] transferred Required; completed prefix length even on error.
- * @return Status. Data is not durable until a successful flush.
- */
+ * @return OK; ACCESS for a handle that was not opened to write; NO_SPACE for a full disk or an
+ * exhausted quota; otherwise a native failure, as the result that names it. Data is not durable
+ * until a successful flush. */
 TB_API tb_fs_result tb_file_write(tb_file *file, const void *bytes, size_t length,
                                   size_t *transferred);
 /** @brief Read up to capacity bytes starting at an offset, without using the cursor.
@@ -147,11 +148,11 @@ TB_API tb_fs_result tb_file_read_at(tb_file *file, uint64_t offset, void *bytes,
  * @param length Input bytes. A write that would end past INT64_MAX is shortened,
  * and one that can write nothing there returns TOO_LARGE.
  * @param[out] transferred Required; completed prefix length even on error.
- * @return Status; caller must handle short writes. Data is not durable until a
- * successful flush. The cursor is unspecified afterwards, as for tb_file_read_at.
+ * @return OK; INVALID for an offset above INT64_MAX; TOO_LARGE as `length` says; otherwise as
+ * tb_file_write(). Caller must handle short writes. Data is not durable until a successful flush.
+ * The cursor is unspecified afterwards, as for tb_file_read_at.
  * @par Threading
- * As tb_file_read_at.
- */
+ * As tb_file_read_at. */
 TB_API tb_fs_result tb_file_write_at(tb_file *file, uint64_t offset, const void *bytes,
                                      size_t length, size_t *transferred);
 /** @brief Seek a regular file; seeking beyond EOF does not extend it.
@@ -165,14 +166,16 @@ TB_API tb_fs_result tb_file_seek(tb_file *file, int64_t offset, tb_file_origin o
                                  uint64_t *position);
 /** @brief Read the cursor. Required output is unchanged on failure.
  * @param file Required open handle. @param[out] position Required cursor output.
- * @return Status. */
+ * @return OK; otherwise a native failure, as the result that names it. */
 TB_API tb_fs_result tb_file_tell(tb_file *file, uint64_t *position);
 /** @brief Query byte size without changing the cursor.
  * @param file Required open handle. @param[out] size Required; unchanged on failure.
- * @return Status. */
+ * @return OK; otherwise a native failure, as the result that names it. */
 TB_API tb_fs_result tb_file_size(tb_file *file, uint64_t *size);
 /** @brief Flush file data and metadata to the OS storage contract.
- * @param file Required open handle. @return Status; hardware may have weaker guarantees. */
+ * @param file Required open handle.
+ * @return OK; NO_SPACE for a full disk or an exhausted quota; otherwise a native failure, as the
+ * result that names it. Hardware may have weaker guarantees. */
 TB_API tb_fs_result tb_file_flush(tb_file *file);
 /** @brief Close and zero a handle even when close reports an error.
  * @param file Required; a zero handle is accepted. @return Status; never retry a failed close. */
@@ -185,7 +188,10 @@ TB_API tb_fs_result tb_fs_query(tb_path_view path, tb_fs_info *info);
  * @param path Borrowed UTF-8 name. @return EXISTS for any existing name. */
 TB_API tb_fs_result tb_fs_make_directory(tb_path_view path);
 /** @brief Remove one file/link, or one empty directory; never recurse.
- * @param path Borrowed UTF-8 name. @return Status. */
+ * @param path Borrowed UTF-8 name.
+ * @return OK; INVALID for an empty or malformed path; NOT_FOUND for a name that is not there;
+ * NOT_EMPTY for a directory with entries; ACCESS where the system refuses; otherwise a native
+ * failure, as the result that names it. */
 TB_API tb_fs_result tb_fs_remove(tb_path_view path);
 /** @brief Atomically rename within one filesystem, replacing an existing file.
  * @param source Existing UTF-8 name. @param destination New UTF-8 name.
@@ -194,8 +200,11 @@ TB_API tb_fs_result tb_fs_remove(tb_path_view path);
 TB_API tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination);
 /** @brief Begin directory enumeration; output must be zero.
  * @param path UTF-8 directory. @param[out] directory Required owned iterator.
- * @return Status; order is unspecified and concurrent mutations are unspecified.
- * Iterator does not follow entries. Close with tb_directory_close. */
+ * @return OK; INVALID for an empty or malformed path; NOT_FOUND for a name that is not there;
+ * NOT_DIRECTORY for one that is not a directory; ACCESS where the system refuses; NO_MEMORY;
+ * otherwise a native failure, as the result that names it. The iterator stays zero on failure.
+ * Order is unspecified and concurrent mutations are unspecified. Iterator does not follow entries.
+ * Close with tb_directory_close. */
 TB_API tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory);
 /** @brief Read the next name, excluding dot and dot-dot.
  * @param directory Required open iterator.
@@ -214,8 +223,11 @@ TB_API tb_fs_result tb_directory_close(tb_directory *directory);
  * @param location Location to query. @param destination Output or NULL to measure.
  * @param capacity Bytes including NUL. @param[out] required Required bytes
  * including NUL on OK/BUFFER_TOO_SMALL, zero otherwise. Output unchanged on error.
- * @return Status. Environment-dependent locations require stable environment.
- * Append an application identifier with tb_path_rooted_join before use. */
+ * @return OK; INVALID for a location that is none, or a path that is not valid UTF-8;
+ * BUFFER_TOO_SMALL when a destination is given and `capacity` is less than `*required`; NOT_FOUND
+ * on POSIX for a user with no home directory; otherwise a native failure, as the result that names
+ * it. Environment-dependent locations require stable environment. Append an application identifier
+ * with tb_path_rooted_join before use. */
 TB_API tb_fs_result tb_fs_get_location(tb_fs_location location, char *destination, size_t capacity,
                                        size_t *required);
 /** @brief Create a unique empty file in a supplied existing directory.
@@ -224,7 +236,10 @@ TB_API tb_fs_result tb_fs_get_location(tb_fs_location location, char *destinatio
  * @param capacity Bytes available including NUL; at least directory bytes+64
  * (or 32768 for the system default) is recommended. No object created on BUFFER_TOO_SMALL.
  * @param[out] file Required zero handle, owned on success. Remove path separately.
- * @return Status. File is exclusively created; temporary is a lifetime convention. */
+ * @return OK; INVALID for a directory that is not valid UTF-8; NOT_FOUND for one that is not
+ * there; BUFFER_TOO_SMALL when `capacity` cannot hold the path; EXISTS when every name tried was
+ * taken; otherwise a native failure, as the result that names it. On failure `path` is not written
+ * and `file` stays zero. File is exclusively created; temporary is a lifetime convention. */
 TB_API tb_fs_result tb_fs_temp_file(tb_path_view directory, char *path, size_t capacity,
                                     tb_file *file);
 /** @brief Create a unique empty directory, removed explicitly by its owner.
@@ -232,6 +247,7 @@ TB_API tb_fs_result tb_fs_temp_file(tb_path_view directory, char *path, size_t c
  * @param path Required output path. @param capacity Bytes including NUL, as temp_file.
  * @return Status; no object created on BUFFER_TOO_SMALL. */
 TB_API tb_fs_result tb_fs_temp_directory(tb_path_view directory, char *path, size_t capacity);
-/** @brief Return this adapter's native path syntax. Thread-safe, no resources. */
+/** @brief Return this adapter's native path syntax. Thread-safe, no resources.
+ * @return TB_PATH_WINDOWS on Windows; TB_PATH_POSIX on Linux and macOS. */
 TB_API tb_path_style tb_fs_native_style(void);
 #endif

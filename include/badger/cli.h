@@ -295,7 +295,8 @@ struct tb_cli_outcome
  * Command-line texts written to destinations point into them. Environment
  * and config values borrow their respective source storage.
  * @param[out] outcome Required; filled in whatever the result.
- * @return What the parse came to.
+ * @return What the parse came to: TB_CLI_OK; TB_CLI_HELP or TB_CLI_VERSION when the command line
+ * asks for one; TB_CLI_ERROR when it is wrong, with what is wrong in the outcome's message.
  */
 TB_API tb_cli_result tb_cli_parse(const tb_cli_command *program, size_t count,
                                   const char *const *arguments, tb_cli_outcome *outcome);

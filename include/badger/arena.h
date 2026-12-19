@@ -381,6 +381,7 @@ TB_API tb_allocator tb_arena_allocator(tb_arena *arena);
  * pages not committed yet; use tb_arena_committed_size for committed bytes.
  *
  * @param arena Required non-null.
+ * @return The capacity, in bytes.
  */
 TB_API size_t tb_arena_capacity(const tb_arena *arena);
 
@@ -395,6 +396,7 @@ TB_API size_t tb_arena_capacity(const tb_arena *arena);
  * if the operating system cannot commit them.
  *
  * @param arena Required non-null.
+ * @return The bytes left, from the arena's next free byte to the end of that chunk.
  */
 TB_API size_t tb_arena_remaining(const tb_arena *arena);
 

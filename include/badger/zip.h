@@ -152,7 +152,8 @@ TB_API tb_zip_result tb_zip_open(tb_stream *source, const tb_zip_options *option
 /** @brief Close an archive. Its entry streams must be closed first. @param archive Optional. */
 TB_API void tb_zip_close(tb_zip_archive *archive);
 
-/** @brief The number of entries. @param archive Required. */
+/** @brief The number of entries. @param archive Required.
+ * @return The count; 0 for an archive that holds none. */
 TB_API size_t tb_zip_count(const tb_zip_archive *archive);
 
 /**
@@ -258,7 +259,10 @@ TB_API tb_zip_result tb_zip_write_data(tb_zip_writer *writer, const void *bytes,
  */
 TB_API tb_zip_result tb_zip_writer_finish(tb_zip_writer *writer);
 
-/** @brief A short name of a result, such as "malformed". Thread-safe. */
+/** @brief A short name of a result, such as "malformed". Thread-safe.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for a value that is no result.
+ * Never NULL. */
 TB_API const char *tb_zip_result_name(tb_zip_result result);
 
 #endif

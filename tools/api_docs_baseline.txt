@@ -1,0 +1,12 @@
+# How many findings of tools/check_api_docs.py each public header may still have.
+# A header that is not here must have none. A count only ever goes down:
+# `python tools/check_api_docs.py --lower-baseline` writes this file.
+app.h 91
+bitmap.h 2
+doc.h 1
+game_loop.h 6
+gui.h 2
+log.h 2
+options_menu.h 1
+rhi.h 1
+script.h 1

@@ -285,8 +285,8 @@ typedef struct tb_font_atlas tb_font_atlas;
  * @brief Create an empty atlas, its image cleared to 0.
  * @param options Optional; NULL for every default.
  * @param allocator Where the atlas lives, or NULL for the heap. It is copied.
- * @return The atlas; never NULL. Its whole image is listed as changed, and
- * its generation is 0.
+ * @return The atlas, the caller's to release with tb_font_atlas_destroy(); never NULL. Its whole
+ * image is listed as changed, and its generation is 0.
  * @par Errors Running out of memory ends the process.
  */
 TB_API tb_font_atlas *tb_font_atlas_create(const tb_font_atlas_options *options,
@@ -334,6 +334,7 @@ TB_API uint64_t tb_font_atlas_generation(const tb_font_atlas *atlas);
 /**
  * @brief How many glyphs the atlas holds, blank ones included.
  * @param atlas Required.
+ * @return The count; 0 for an atlas just created or reset.
  */
 TB_API size_t tb_font_atlas_glyph_count(const tb_font_atlas *atlas);
 

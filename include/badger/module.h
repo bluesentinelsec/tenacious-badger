@@ -171,6 +171,8 @@ typedef const tb_module *tb_module_entry_function(void);
  * @brief An address that names this copy of the runtime: the same from
  * everything that shares it, and another from a second copy linked into the
  * same process.
+ * @return The address of an object with static storage duration, the same for the life of the
+ * process: to compare, never to read. Never NULL.
  * @par Threading Thread-safe.
  */
 TB_API const void *tb_module_runtime(void);
@@ -260,7 +262,7 @@ typedef struct tb_module_registry tb_module_registry;
  * @brief Make an empty registry.
  * @param host What its modules are lent; copied. NULL lends nothing. What
  * it points at outlives the registry.
- * @return The registry; never NULL.
+ * @return The registry, for tb_module_registry_destroy(); never NULL.
  */
 TB_API tb_module_registry *tb_module_registry_create(const tb_module_host *host);
 
@@ -282,6 +284,7 @@ TB_API size_t tb_module_registry_destroy(tb_module_registry *registry);
 /**
  * @brief Take a module linked into the program: check its descriptor, and
  * call its `load`.
+ * @param registry Required.
  * @param module Its descriptor, as `tb_module_<identifier>()` returns it;
  * required, and it outlives its place in the registry.
  * @param[out] error Optional; says why on failure.
@@ -295,6 +298,7 @@ TB_API tb_module_result tb_module_registry_add(tb_module_registry *registry,
 /**
  * @brief Load a module from a shared library, and take it as
  * tb_module_registry_add() does. On any failure the library is closed.
+ * @param registry Required.
  * @param name The library: its file name, for
  * #TB_LIBRARY_SEARCH_APPLICATION, beside the executable; or an absolute
  * path, for #TB_LIBRARY_SEARCH_PATH. Required.
@@ -343,24 +347,39 @@ TB_API tb_module_result tb_module_registry_unload(tb_module_registry *registry, 
 TB_API tb_module_result tb_module_registry_reload(tb_module_registry *registry, const char *name,
                                                   tb_module_error *error);
 
-/** @brief How many modules the registry holds. */
+/** @brief How many modules the registry holds.
+ * @param registry Required.
+ * @return The count; an index less than it names a module for tb_module_registry_at(). */
 TB_API size_t tb_module_registry_count(const tb_module_registry *registry);
 
 /** @brief A module, by index, in the order they were taken.
- * @return NULL past the end. */
+ * @param registry Required.
+ * @param index From 0, the first taken.
+ * @return The module's descriptor, borrowed: it is the module's own, valid while the module is in
+ * the registry, and one loaded from a shared library goes with the library when the module is
+ * unloaded. NULL past the end. */
 TB_API const tb_module *tb_module_registry_at(const tb_module_registry *registry, size_t index);
 
-/** @brief A module, by name. @param name Required.
- * @return NULL when none has it. */
+/** @brief A module, by name.
+ * @param registry Required.
+ * @param name Required.
+ * @return The module's descriptor, borrowed as tb_module_registry_at() gives it. NULL when none
+ * has the name. */
 TB_API const tb_module *tb_module_registry_find(const tb_module_registry *registry,
                                                 const char *name);
 
 /** @brief Whether a module was loaded from a shared library, and not linked
- * in. @return false too when no module has the name. */
+ * in.
+ * @param registry Required.
+ * @param name Required; the module's name.
+ * @return false too when no module has the name. */
 TB_API bool tb_module_registry_is_dynamic(const tb_module_registry *registry, const char *name);
 
 /** @brief Name a result, for a message: "built for another ABI"; "unknown
- * result" for another value. @par Threading Thread-safe. */
+ * result" for another value.
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL.
+ * @par Threading Thread-safe. */
 TB_API const char *tb_module_result_name(tb_module_result result);
 
 #endif

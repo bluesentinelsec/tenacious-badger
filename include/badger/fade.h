@@ -163,7 +163,8 @@ TB_API void tb_fade_draw(const tb_fade *fade, tb_renderer *renderer, const tb_vi
 TB_API double tb_fade_ease_at(tb_fade_ease ease, double share);
 
 /** @brief An ease's name, as a setting writes it: "smooth", "linear",
- * "cubic". @param ease Any. @return Static; "" for a value that is none.
+ * "cubic". @param ease Any.
+ * @return Static; "" for a value that is none. Never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_fade_ease_name(tb_fade_ease ease);
 
