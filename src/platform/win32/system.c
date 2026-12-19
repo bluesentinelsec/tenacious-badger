@@ -245,19 +245,15 @@ void tb_win32_free_processor_list(tb_win32_processor *list)
     }
 }
 
-size_t tb_system_list_processors(tb_system_processor *processors, size_t capacity)
+tb_system_result tb_system_list_processors(tb_system_processor *processors, size_t capacity,
+                                           size_t *count)
 {
-    tb_win32_processor_tally tally = {0};
     tb_win32_processor *list = NULL;
     uint8_t fastest_class = 0;
     size_t listed = 0;
 
     TB_ASSERT(processors != NULL || capacity == 0);
-    if (capacity == 0)
-    {
-        tb_win32_tally_processors(&tally);
-        return tally.logical_count;
-    }
+    TB_ASSERT(count != NULL);
     list = tb_win32_new_processor_list(&listed, &fastest_class);
     /* coverage-off: as above */
     if (list == NULL)
@@ -266,11 +262,17 @@ size_t tb_system_list_processors(tb_system_processor *processors, size_t capacit
                              "for the list of processors\n");
     }
     /* coverage-on */
-    for (size_t index = 0; index < listed && index < capacity; index++)
+    *count = listed;
+    if (listed > capacity)
+    {
+        tb_win32_free_processor_list(list);
+        return TB_SYSTEM_BUFFER_TOO_SMALL;
+    }
+    for (size_t index = 0; index < listed; index++)
     {
         processors[index].core = list[index].core;
         processors[index].is_performance = list[index].efficiency_class == fastest_class;
     }
     tb_win32_free_processor_list(list);
-    return listed;
+    return TB_SYSTEM_OK;
 }

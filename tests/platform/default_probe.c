@@ -502,7 +502,58 @@ TB_TEST(platform_default, tb_system_get_processors)
 
 TB_TEST(platform_default, tb_system_list_processors)
 {
-    (void)tb_system_list_processors(NULL, 0);
+    size_t count = 0;
+
+    (void)tb_system_list_processors(NULL, 0, &count);
+}
+
+TB_TEST(platform_default, tb_system_get_processor_times)
+{
+    tb_system_processor_times times = {0};
+
+    (void)tb_system_get_processor_times(&times);
+}
+
+TB_TEST(platform_default, tb_system_list_processor_times)
+{
+    size_t count = 0;
+
+    (void)tb_system_list_processor_times(NULL, 0, &count);
+}
+
+TB_TEST(platform_default, tb_system_get_memory)
+{
+    tb_system_memory memory = {0};
+
+    (void)tb_system_get_memory(&memory);
+}
+
+TB_TEST(platform_default, tb_system_get_process_usage)
+{
+    tb_system_process_usage usage = {0};
+
+    (void)tb_system_get_process_usage(&usage);
+}
+
+TB_TEST(platform_default, tb_system_list_processes)
+{
+    size_t count = 0;
+
+    (void)tb_system_list_processes(NULL, 0, &count);
+}
+
+TB_TEST(platform_default, tb_system_get_os)
+{
+    tb_system_os os = {0};
+
+    (void)tb_system_get_os(&os);
+}
+
+TB_TEST(platform_default, tb_system_get_uptime)
+{
+    uint64_t nanoseconds = 0;
+
+    (void)tb_system_get_uptime(&nanoseconds);
 }
 
 TB_TEST(platform_default, tb_thread_create)

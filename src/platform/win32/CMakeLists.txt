@@ -15,6 +15,9 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/atomic.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/random.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/system.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system_info.c"
+    # The names and units of badger/system.h that need nothing from a system.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/system_text.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/thread.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/time.c"
     # Shared by every adapter that names threads.

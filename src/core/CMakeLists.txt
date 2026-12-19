@@ -70,6 +70,7 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/stream_file.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/stream_memory.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sum.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/table.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/text.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/utf8.c"

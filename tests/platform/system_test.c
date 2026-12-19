@@ -112,10 +112,9 @@ TB_TEST(platform_system, the_list_of_processors_agrees_with_the_counts)
     size_t fast_cores = 0;
 
     tb_system_get_processors(&counts);
-    count = tb_system_list_processors(list, LIST_CAPACITY);
+    TB_TEST_REQUIRE_UINT(tb_system_list_processors(list, LIST_CAPACITY, &count), ==, TB_SYSTEM_OK);
     TB_TEST_REQUIRE_UINT(count, ==, counts.logical_count);
     TB_TEST_REQUIRE_UINT(count, <=, LIST_CAPACITY);
-    TB_TEST_EXPECT_UINT(tb_system_list_processors(NULL, 0), ==, count);
     for (size_t index = 0; index < count; index++)
     {
         TB_TEST_CONTEXT("processor %zu", index);
@@ -136,6 +135,39 @@ TB_TEST(platform_system, the_list_of_processors_agrees_with_the_counts)
     }
     TB_TEST_EXPECT_UINT(next_core, ==, counts.core_count);
     TB_TEST_EXPECT_UINT(fast_cores, ==, counts.performance_core_count);
+}
+
+/* A list with no room is how the processors are counted, and a list with too
+ * little room is left as it was: half a list is not a list. */
+TB_TEST(platform_system, a_list_of_processors_that_does_not_fit_is_not_written)
+{
+    const tb_system_processor untouched = {.core = SIZE_MAX, .is_performance = false};
+    tb_system_processor one[1] = {{.core = SIZE_MAX, .is_performance = false}};
+    tb_system_processors counts = {0};
+    size_t count = 0;
+
+    tb_system_get_processors(&counts);
+    TB_TEST_EXPECT_UINT(tb_system_list_processors(NULL, 0, &count), ==, TB_SYSTEM_BUFFER_TOO_SMALL);
+    TB_TEST_EXPECT_UINT(count, ==, counts.logical_count);
+    if (counts.logical_count < 2)
+    {
+        return;
+    }
+    count = 0;
+    TB_TEST_EXPECT_UINT(tb_system_list_processors(one, 1, &count), ==, TB_SYSTEM_BUFFER_TOO_SMALL);
+    TB_TEST_EXPECT_UINT(count, ==, counts.logical_count);
+    TB_TEST_EXPECT_UINT(one[0].core, ==, untouched.core);
+    TB_TEST_EXPECT(!one[0].is_performance);
+}
+
+/* How many processors the list has: what a call with no room for them
+ * says. */
+static size_t count_processors(void)
+{
+    size_t count = 0;
+
+    (void)tb_system_list_processors(NULL, 0, &count);
+    return count;
 }
 
 typedef struct placed
@@ -193,7 +225,7 @@ static void expect_confined(const size_t *places, size_t count, const size_t *al
  * that is not in the list is left out. */
 TB_TEST(platform_system, a_confined_thread_runs_where_it_was_put)
 {
-    const size_t count = tb_system_list_processors(NULL, 0);
+    const size_t count = count_processors();
     const size_t last = count - 1;
     const size_t first_and_last[] = {0, last};
     const size_t with_one_too_many[] = {last, count + 5};
@@ -224,7 +256,7 @@ TB_TEST(platform_system, a_confined_thread_runs_where_it_was_put)
 /* The calling thread is on one of the processors of the list. */
 TB_TEST(platform_system, the_calling_thread_is_on_a_listed_processor)
 {
-    const size_t count = tb_system_list_processors(NULL, 0);
+    const size_t count = count_processors();
     const size_t place = tb_thread_current_processor();
 
     if (!tb_thread_can_be_confined())
@@ -237,8 +269,16 @@ TB_TEST(platform_system, the_calling_thread_is_on_a_listed_processor)
 
 static void list_into_null(void *context)
 {
+    size_t count = 0;
+
     (void)context;
-    (void)tb_system_list_processors(NULL, 1);
+    (void)tb_system_list_processors(NULL, 1, &count);
+}
+
+static void list_without_a_count(void *context)
+{
+    (void)context;
+    (void)tb_system_list_processors(NULL, 0, NULL);
 }
 
 static void name_no_processors(void *context)
@@ -257,5 +297,6 @@ TB_TEST(platform_system, bad_arguments_to_the_list_violate_the_contract)
         TB_TEST_SKIP("the platform adapter was built without assertions");
     }
     TB_TEST_EXPECT_TRAP(list_into_null, NULL, "processors != NULL");
+    TB_TEST_EXPECT_TRAP(list_without_a_count, NULL, "count != NULL");
     TB_TEST_EXPECT_TRAP(name_no_processors, NULL, "processors are named");
 }

@@ -607,6 +607,18 @@ if(TB_AUDIO_DEVICE_SOURCES)
             "${PROJECT_SOURCE_DIR}/src/platform/linux/audio_pipewire_pod.c")
     endif()
 endif()
+# How a system's names and units become the engine's, and what Linux writes
+# under /proc and in /etc/os-release, are standard C over text, so they are
+# tested on every platform.
+list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/system_text_test.c)
+if(TB_USE_DEFAULT_PLATFORM_ADAPTER)
+    list(APPEND TB_INTERNAL_TEST_CASE_SOURCES
+        "${PROJECT_SOURCE_DIR}/src/platform/shared/system_text.c")
+endif()
+if(TB_USE_DEFAULT_PLATFORM_ADAPTER OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND TB_INTERNAL_TEST_CASE_SOURCES
+        "${PROJECT_SOURCE_DIR}/src/platform/linux/system_proc.c")
+endif()
 # Input that a platform sends only to the window in front is handed to its
 # backend's handling directly.
 if(WIN32)
@@ -1046,6 +1058,7 @@ set(TB_PLATFORM_TEST_SOURCES
     platform/library_test.c platform/name_test.c platform/process_test.c
     platform/process_run_test.c
     platform/random_test.c platform/semaphore_test.c platform/stack_test.c platform/system_test.c
+    platform/system_info_test.c
     platform/thread_local_test.c
     platform/thread_options_test.c platform/thread_test.c platform/time_test.c)
 # An adapter reports a broken contract through tb_assert_fail(), which the
