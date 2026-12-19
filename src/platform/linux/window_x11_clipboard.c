@@ -719,7 +719,7 @@ static tb_clipboard_result tb_x11_clipboard_choose(tb_x11_clipboard *clipboard,
         return tb_x11_clipboard_failure(state);
     }
     atoms = tb_clipboard_incoming_take(&clipboard->incoming, &length);
-    count = clipboard->incoming_format == 32 ? length / sizeof(tb_x11_id) : 0;
+    count = atoms != NULL && clipboard->incoming_format == 32 ? length / sizeof(tb_x11_id) : 0;
     names = tb_calloc(count + 1u, sizeof(*names));
     offered = tb_calloc(count + 1u, sizeof(*offered));
     for (size_t index = 0; index < count; index++)

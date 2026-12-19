@@ -215,7 +215,7 @@ TB_TEST(platform_clipboard_transfer, parts_are_joined_until_an_empty_one)
         in_order = in_order && bytes[index] == (char)('a' + index / PART_SIZE % 26u);
     }
     TB_TEST_EXPECT(in_order);
-    TB_TEST_EXPECT_UINT(bytes[length], ==, 0);
+    TB_TEST_EXPECT(bytes[length] == '\0');
     tb_free(bytes);
     tb_free(part);
 }
