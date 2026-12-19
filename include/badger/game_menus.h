@@ -63,7 +63,9 @@
  *   action (Escape, a gamepad's Start) while no screen shows, and pauses
  *   the loop; closing it resumes. A loop the game had paused itself stays
  *   paused.
- * - **The options:** the engine's own screen over `badger/options_menu.h`.
+ * - **The options:** the engine's own screen over `badger/options_menu.h`:
+ *   display, graphics, audio, controls and interface, with the bindings of
+ *   the loop's input listed in the controls and rebound there.
  * - **Loading and saving:** the store's slots, the newest first, a damaged
  *   one marked; the save slots in their order, an empty one said so. Saving
  *   over a save asks. A load that fails says why, and offers the save
@@ -269,7 +271,11 @@ typedef enum tb_game_menus_string
     TB_GAME_MENUS_TEXT_OPTIONS_NOT_APPLIED_WARNING,
     /** #tb_options_menu_strings::unavailable_title. */
     TB_GAME_MENUS_TEXT_OPTIONS_RENDERER_UNAVAILABLE,
-    TB_GAME_MENUS_TEXT_OPTIONS_SWITCH_TO, /**< #tb_options_menu_strings::switch_to. */
+    TB_GAME_MENUS_TEXT_OPTIONS_SWITCH_TO,   /**< #tb_options_menu_strings::switch_to. */
+    TB_GAME_MENUS_TEXT_OPTIONS_PRESS_A_KEY, /**< #tb_options_menu_strings::press_a_key. */
+    TB_GAME_MENUS_TEXT_OPTIONS_UNBOUND,     /**< #tb_options_menu_strings::unbound. */
+    /** #tb_options_menu_strings::reset_bindings. */
+    TB_GAME_MENUS_TEXT_OPTIONS_RESET_BINDINGS,
     /** Why a save or a load failed, one for each #tb_save_result, at this
      * entry plus the result: by default tb_save_result_name()'s. */
     TB_GAME_MENUS_TEXT_SAVE_RESULT,
@@ -420,9 +426,12 @@ typedef struct tb_game_menus_desc
     /** The engine's settings, by field; required with `settings`. */
     const tb_engine_settings *engine;
     /** What the options screen is given beyond the settings: the renderer
-     * its switch moves, the player's file Apply saves, the displays. Its
-     * `screen`, `settings`, `engine`, `strings`, `closed`, `trace` and
-     * `user` are the menus' to set. */
+     * its switch moves, the player's file Apply saves, the displays, the
+     * contexts whose bindings it lists, and who is told of a binding that
+     * changed, with the callbacks' `user`. Its `screen`, `settings`,
+     * `engine`, `strings`, `closed`, `trace` and `user` are the menus' to
+     * set; its `input`, where it is NULL, is the loop's. The settings are
+     * given to the GUI (tb_gui_set_settings()), for the screen's variables. */
     tb_options_menu_desc options;
     /** The game loop the pause menu pauses, whose awaited player the prompt
      * names, whose input walks the GUI, and which Quit quits; NULL for

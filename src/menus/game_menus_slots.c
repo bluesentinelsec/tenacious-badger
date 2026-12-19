@@ -345,11 +345,15 @@ static void tb_menus_save_now(tb_game_menus *menus, const char *slot)
         return;
     }
     tb_menus_trace(menus, "saved %s", slot);
-    tb_game_menus_refresh(menus);
+    /* The save screen gives way to the one it was shown from, which looks
+     * at the saves as it is shown; its list is not filled again under the
+     * button that was just chosen. */
     if (menus->screen == TB_GAME_MENUS_SAVE)
     {
         (void)tb_menus_request(menus, TB_MENUS_ACTION_RETURN, TB_GAME_MENUS_NONE, NULL, false);
+        return;
     }
+    tb_game_menus_refresh(menus);
 }
 
 static void tb_menus_on_overwrite_answer(tb_message_result result, void *user)

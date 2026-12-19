@@ -9,6 +9,7 @@
  * an audio device, and none rumbles a gamepad. */
 #include "badger/app.h"
 #include "badger/audio.h"
+#include "badger/data.h"
 #include "badger/fade.h"
 #include "badger/fmt.h"
 #include "badger/game_loop.h"
@@ -1449,6 +1450,58 @@ TB_TEST(game_menus, replace_a_layout_with_a_file_and_keep_the_commands)
     tb_vfs_destroy(vfs);
 }
 
+/* A layout of the game's that is watched is loaded again when its file
+ * changes, while the game runs: the screen stays shown, with the file's
+ * new widgets, and works. A file that is wrong leaves it as it was, and
+ * the game is told. */
+TB_TEST(game_menus, a_watched_layout_is_loaded_again_when_its_file_changes)
+{
+    static const char changed_layout[] =
+        "{\"format\": \"badger-gui\", \"version\": 1,"
+        " \"root\": {\"kind\": \"frame\", \"name\": \"changed_main\","
+        "  \"grid\": {\"sticky\": [\"n\", \"s\", \"e\", \"w\"]}, \"children\": ["
+        "  {\"kind\": \"frame\", \"name\": \"panel\", \"grid\": {\"row\": 0}, \"children\": ["
+        "   {\"kind\": \"frame\", \"name\": \"items\", \"grid\": {\"row\": 0}, \"children\": ["
+        "    {\"kind\": \"button\", \"name\": \"new_game\", \"grid\": {\"row\": 0},"
+        "     \"properties\": {\"text\": \"?\", \"command\": \"menu_new_game\"}}]}]}]}}";
+    menus_case made = {0};
+    layout_file file = {.path = "ui/main.json", .bytes = own_main_layout};
+    tb_vfs *const vfs = layout_vfs(&file);
+    open_world(&made, 0);
+    const tb_game_menus_desc more = {
+        .files = vfs, .layouts = {[TB_GAME_MENUS_MAIN] = "ui/main.json"}, .watch = true};
+    open_menus(&made, &more);
+
+    show(&made, TB_GAME_MENUS_MAIN);
+    TB_TEST_EXPECT(tb_widget_alive(widget_of(&made, TB_GAME_MENUS_MAIN, "panel/legal")));
+    file.bytes = changed_layout;
+    step(&made, 80);
+    TB_TEST_EXPECT_STRING(
+        string_of(tb_widget_name(tb_game_menus_screen_widget(made.menus, TB_GAME_MENUS_MAIN))), ==,
+        "changed_main");
+    TB_TEST_EXPECT(!tb_widget_alive(widget_of(&made, TB_GAME_MENUS_MAIN, "panel/legal")));
+    TB_TEST_EXPECT_UINT(shown(&made), ==, TB_GAME_MENUS_MAIN);
+    TB_TEST_EXPECT_STRING(text_at(&made, TB_GAME_MENUS_MAIN, "panel/items/new_game"), ==,
+                          "New game");
+    TB_TEST_EXPECT_STRING(focused(&made), ==, "new_game");
+
+    file.bytes = broken_layout;
+    step(&made, 80);
+    TB_TEST_EXPECT_STRING(
+        string_of(tb_widget_name(tb_game_menus_screen_widget(made.menus, TB_GAME_MENUS_MAIN))), ==,
+        "changed_main");
+    bool told = false;
+    for (size_t index = 0; index < made.trace_count; index++)
+    {
+        told = told || tb_str_starts_with(made.traces[index], "layout not loaded: ");
+    }
+    TB_TEST_EXPECT(told);
+    press(&made, TB_GAMEPAD_BUTTON_SOUTH);
+    TB_TEST_EXPECT_INT(made.new_games, ==, 1);
+    close_case(&made);
+    tb_vfs_destroy(vfs);
+}
+
 /* A layout that cannot be built fails the making of the menus, with where
  * and why, and nothing of them is left in the GUI. */
 TB_TEST(game_menus, a_layout_that_is_wrong_fails_with_where_and_why)
@@ -1900,7 +1953,7 @@ TB_TEST(game_menus, the_reconnect_prompt_names_the_player_and_goes_when_they_are
     TB_TEST_EXPECT_UINT(tb_game_menus_awaited_player(made.menus), ==, TB_INPUT_NO_PLAYER);
     TB_TEST_EXPECT_UINT(shown(&made), ==, TB_GAME_MENUS_MAIN);
     TB_TEST_EXPECT(!tb_game_menus_busy(made.menus));
-    TB_TEST_EXPECT_UINT(made.screen_changes, ==, 1);
+    TB_TEST_EXPECT_INT(made.screen_changes, ==, 1);
     TB_TEST_EXPECT_STRING(focused(&made), ==, "load");
     TB_TEST_EXPECT(traced(&made, "player 1 is back"));
     /* The menu works again. */
@@ -2004,6 +2057,199 @@ TB_TEST(game_menus, moving_and_choosing_play_their_sounds_offline)
 }
 
 /* ---------------------------------------------------------------------------
+ * Bindings, and saved games as documents.
+ * ------------------------------------------------------------------------- */
+
+static void on_rebound(void *user)
+{
+    ((menus_case *)user)->customs++;
+}
+
+/* The button of a row of the Controls tab's bindings: the rows are a label
+ * and a button each, in the order of the context's mappings. */
+static tb_widget binding_button(const menus_case *made, size_t row)
+{
+    tb_widget child = tb_widget_first_child(
+        widget_of(made, TB_GAME_MENUS_OPTIONS, "panel/tabs/controls/bindings"));
+
+    for (size_t index = 0; index < 2 * row + 1; index++)
+    {
+        child = tb_widget_next_sibling(child);
+    }
+    return child;
+}
+
+/* The options' Controls tab lists the bindings of the game's contexts, not
+ * the engine's `ui`. Choosing one listens for a key of its kind of device
+ * and binds it at once; a key another mapping has is swapped with it;
+ * Escape keeps the key it had and leaves the options open; and a button
+ * puts them all back. The game is told each time, to save them. */
+TB_TEST(game_menus, the_controls_tab_lists_the_games_bindings_and_rebinds_them)
+{
+    static const tb_input_trigger pressed = {.type = TB_INPUT_TRIGGER_PRESSED};
+    menus_case made = {0};
+    open_world(&made, 0);
+    tb_input *const input = tb_game_loop_input(made.loop);
+    tb_input_player *const player = tb_input_player_at(input, 0);
+    const tb_input_action jump = tb_input_create_action(
+        input, &(tb_input_action_desc){.name = "jump", .type = TB_INPUT_VALUE_BOOL});
+    const tb_input_action crouch = tb_input_create_action(
+        input, &(tb_input_action_desc){.name = "crouch", .type = TB_INPUT_VALUE_BOOL});
+    const tb_input_context gameplay = tb_input_create_context(input, "gameplay");
+    const tb_input_mapping_desc mappings[] = {
+        {.action = jump, .key = TB_INPUT_KEY_SPACE, .triggers = &pressed, .trigger_count = 1},
+        {.action = jump,
+         .key = TB_INPUT_KEY_GAMEPAD_FACE_SOUTH,
+         .triggers = &pressed,
+         .trigger_count = 1},
+        {.action = crouch, .key = TB_INPUT_KEY_C, .triggers = &pressed, .trigger_count = 1},
+    };
+    for (size_t index = 0; index < 3; index++)
+    {
+        tb_input_context_map(input, gameplay, &mappings[index]);
+    }
+    tb_input_add_context(player, gameplay, 10);
+    const tb_game_menus_desc more = {.options = {.rebound = on_rebound}};
+    open_menus(&made, &more);
+
+    show(&made, TB_GAME_MENUS_OPTIONS);
+    const tb_widget bindings =
+        widget_of(&made, TB_GAME_MENUS_OPTIONS, "panel/tabs/controls/bindings");
+    TB_TEST_REQUIRE(tb_widget_alive(bindings));
+    /* Three rows of a label and a button, and the button that resets. */
+    TB_TEST_REQUIRE_UINT(tb_widget_child_count(bindings), ==, 7);
+    TB_TEST_EXPECT_STRING(string_of(tb_widget_text(tb_widget_first_child(bindings))), ==, "jump");
+    TB_TEST_EXPECT_STRING(string_of(tb_widget_text(binding_button(&made, 0))), ==, "Space");
+    TB_TEST_EXPECT_STRING(string_of(tb_widget_text(binding_button(&made, 2))), ==, "C");
+
+    /* The keyboard's jump: listen, press F, bound. */
+    TB_TEST_REQUIRE(tb_widget_invoke(binding_button(&made, 0)));
+    step(&made, 2);
+    TB_TEST_EXPECT_STRING(string_of(tb_widget_text(binding_button(&made, 0))), ==,
+                          "Press a key...");
+    /* A pad's button is not a key for the keyboard's row. */
+    press(&made, TB_GAMEPAD_BUTTON_NORTH);
+    TB_TEST_EXPECT_UINT(tb_input_binding_key(player, gameplay, 0), ==, TB_INPUT_KEY_SPACE);
+    key(&made, TB_KEY_F);
+    TB_TEST_EXPECT_UINT(tb_input_binding_key(player, gameplay, 0), ==, TB_INPUT_KEY_F);
+    TB_TEST_EXPECT_STRING(string_of(tb_widget_text(binding_button(&made, 0))), ==, "F");
+    TB_TEST_EXPECT(traced(&made, "bound jump to F"));
+    TB_TEST_EXPECT_INT(made.customs, ==, 1);
+    TB_TEST_EXPECT_UINT(shown(&made), ==, TB_GAME_MENUS_OPTIONS);
+
+    /* The pad's jump: east, which is Back in the menus, is taken as a key
+     * and goes back from nothing. */
+    TB_TEST_REQUIRE(tb_widget_invoke(binding_button(&made, 1)));
+    step(&made, 2);
+    press(&made, TB_GAMEPAD_BUTTON_EAST);
+    TB_TEST_EXPECT_UINT(tb_input_binding_key(player, gameplay, 1), ==,
+                        TB_INPUT_KEY_GAMEPAD_FACE_EAST);
+    TB_TEST_EXPECT_UINT(shown(&made), ==, TB_GAME_MENUS_OPTIONS);
+
+    /* Crouch on F, which jump has: they are swapped. */
+    TB_TEST_REQUIRE(tb_widget_invoke(binding_button(&made, 2)));
+    step(&made, 2);
+    key(&made, TB_KEY_F);
+    TB_TEST_EXPECT_UINT(tb_input_binding_key(player, gameplay, 2), ==, TB_INPUT_KEY_F);
+    TB_TEST_EXPECT_UINT(tb_input_binding_key(player, gameplay, 0), ==, TB_INPUT_KEY_C);
+    TB_TEST_EXPECT_STRING(string_of(tb_widget_text(binding_button(&made, 0))), ==, "C");
+
+    /* Escape keeps the key, and the options stay. */
+    TB_TEST_REQUIRE(tb_widget_invoke(binding_button(&made, 0)));
+    step(&made, 2);
+    key(&made, TB_KEY_ESCAPE);
+    TB_TEST_EXPECT_UINT(tb_input_binding_key(player, gameplay, 0), ==, TB_INPUT_KEY_C);
+    TB_TEST_EXPECT_STRING(string_of(tb_widget_text(binding_button(&made, 0))), ==, "C");
+    TB_TEST_EXPECT_UINT(shown(&made), ==, TB_GAME_MENUS_OPTIONS);
+    TB_TEST_EXPECT_INT(made.customs, ==, 3);
+
+    /* Reset puts them all back. */
+    TB_TEST_REQUIRE(tb_widget_invoke(tb_widget_find(bindings, "reset_bindings")));
+    TB_TEST_EXPECT_UINT(tb_input_binding_key(player, gameplay, 0), ==, TB_INPUT_KEY_SPACE);
+    TB_TEST_EXPECT_UINT(tb_input_binding_key(player, gameplay, 2), ==, TB_INPUT_KEY_C);
+    TB_TEST_EXPECT_STRING(string_of(tb_widget_text(binding_button(&made, 1))), ==, "A");
+    TB_TEST_EXPECT(traced(&made, "bindings reset"));
+    TB_TEST_EXPECT_INT(made.customs, ==, 4);
+    close_case(&made);
+}
+
+/* With no context of the game's, the Controls tab has no bindings to
+ * show, and says nothing of them. */
+TB_TEST(game_menus, the_bindings_are_hidden_when_the_game_has_none)
+{
+    menus_case made = {0};
+    open_case(&made, NULL, 0);
+
+    show(&made, TB_GAME_MENUS_OPTIONS);
+    TB_TEST_EXPECT(!visible_at(&made, TB_GAME_MENUS_OPTIONS, "panel/tabs/controls/bindings"));
+    TB_TEST_EXPECT(
+        !visible_at(&made, TB_GAME_MENUS_OPTIONS, "panel/tabs/controls/bindings_heading"));
+    close_case(&made);
+}
+
+/* The menus over a game's saves as documents (tb_save_games): Continue is
+ * there once a document is saved, and loads the newest, autosaves
+ * included. */
+TB_TEST(game_menus, continue_follows_a_games_saves_as_documents)
+{
+    menus_case made = {0};
+    open_world(&made, CASE_NO_SAVES);
+    tb_data_registry *const registry = tb_data_registry_create();
+    tb_data_type *state = NULL;
+    TB_TEST_REQUIRE_UINT(
+        tb_data_define_type(registry, &(tb_data_type_info){.name = "state"}, &state), ==,
+        TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_add_field(state, &(tb_data_field_info){.name = "level", .kind = TB_DATA_KIND_INT}),
+        ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_define_format(
+            registry,
+            &(tb_data_format_info){.name = "menus-save", .version = 1, .root_type = "state"}),
+        ==, TB_DATA_OK);
+    const tb_save_storage table = memory_storage_table(&made.storage);
+    tb_save_games *games = NULL;
+    TB_TEST_REQUIRE_UINT(tb_save_games_open(&(tb_save_games_options){.store = {.storage = &table},
+                                                                     .registry = registry,
+                                                                     .format = "menus-save"},
+                                            &games),
+                         ==, TB_SAVE_OK);
+    /* The game's callbacks read the store beneath. */
+    made.store = tb_save_games_store(games);
+    tb_game_menus_desc desc = case_desc(&made, NULL);
+    desc.store = NULL;
+    desc.saves = games;
+    TB_TEST_REQUIRE_UINT(tb_game_menus_create(&desc, &made.menus, &made.report), ==,
+                         TB_GAME_MENUS_OK);
+    TB_TEST_EXPECT(made.report.screens[TB_GAME_MENUS_LOAD]);
+
+    show(&made, TB_GAME_MENUS_MAIN);
+    TB_TEST_EXPECT(!visible_at(&made, TB_GAME_MENUS_MAIN, "panel/items/continue"));
+    tb_data_document *document = NULL;
+    TB_TEST_REQUIRE_UINT(tb_data_document_create(registry, "menus-save", &document), ==,
+                         TB_DATA_OK);
+    tb_data_set_int(tb_data_get(tb_data_root(document), "level"), 3);
+    TB_TEST_REQUIRE_UINT(tb_save_games_save(games, "slot-1", document, NULL), ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(tb_save_games_autosave(games, document, NULL, NULL), ==, TB_SAVE_OK);
+    tb_data_document_destroy(document);
+    tb_game_menus_refresh(made.menus);
+    step(&made, 1);
+    TB_TEST_EXPECT(visible_at(&made, TB_GAME_MENUS_MAIN, "panel/items/continue"));
+    TB_TEST_EXPECT_UINT(tb_game_menus_choose(made.menus, TB_GAME_MENUS_ITEM_CONTINUE), ==,
+                        TB_GAME_MENUS_OK);
+    TB_TEST_EXPECT_INT(made.loads, ==, 1);
+    TB_TEST_EXPECT_STRING(made.slot, ==, "autosave-1");
+    TB_TEST_EXPECT_UINT(shown(&made), ==, TB_GAME_MENUS_NONE);
+
+    made.store = NULL;
+    tb_game_menus_destroy(made.menus);
+    made.menus = NULL;
+    tb_save_games_close(games);
+    tb_data_registry_destroy(registry);
+    close_case(&made);
+}
+
+/* ---------------------------------------------------------------------------
  * An application on the runner.
  * ------------------------------------------------------------------------- */
 
@@ -2059,6 +2305,33 @@ static void app_stop(tb_app *app, void *user)
     (void)app;
     tb_game_menus_destroy(game->menus);
     game->menus = NULL;
+}
+
+static int console_main(tb_app *app, int count, char **values, void *user)
+{
+    app_game *const game = user;
+
+    (void)count;
+    (void)values;
+    game->made = tb_game_menus_create_for_app(app, NULL, &game->menus, &game->report);
+    return 0;
+}
+
+/* An application with no window has no GUI, and so no menus: it is told
+ * so, and why, and nothing is made. */
+TB_TEST(game_menus, an_application_without_a_window_is_told_it_has_no_menus)
+{
+    app_game game = {.made = TB_GAME_MENUS_OK};
+    const tb_app_desc desc = {.name = "tb_game_menus_test",
+                              .profile = tb_app_profile_console(),
+                              .callbacks = {.main = console_main, .user = &game}};
+
+    /* Anything but NULL, to see it set. */
+    game.menus = (tb_game_menus *)&game;
+    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_UINT(game.made, ==, TB_GAME_MENUS_INVALID);
+    TB_TEST_EXPECT(game.menus == NULL);
+    TB_TEST_EXPECT(tb_str_starts_with(game.report.message, "the application has no GUI"));
 }
 
 /* An application on the runner makes its menus from what the runner

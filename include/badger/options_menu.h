@@ -40,13 +40,22 @@
  *   screen it came from.
  * - **What code fills in**: the displays' names in the monitor's list, the
  *   switch button's text, and a status line while changes wait.
+ * - **Bindings**, where the menu is given an input (`badger/input.h`): a
+ *   row for each mapping of the game's contexts, with the key it is bound
+ *   to. Choosing a row listens for the next key of the row's kind of device
+ *   (tb_input_listen()) and binds it (tb_input_rebind()), at once; a key
+ *   that another mapping of the context has is swapped with it, so that
+ *   none is left without; Escape or a gamepad's Start keeps the key it had.
+ *   A button puts every binding back. The game is told, to save them
+ *   (tb_input_save_bindings()).
  * - **Text**, each from a table the game replaces
  *   (#tb_options_menu_strings).
  *
  * The widgets are found by their paths under the screen, as the engine's
  * options file names them: `panel/tabs/display/monitor`,
- * `panel/tabs/graphics/switch_renderer`, and `panel/bar/status`. A screen
- * without one goes without it.
+ * `panel/tabs/graphics/switch_renderer`, `panel/bar/status`, and
+ * `panel/tabs/controls/bindings` with its `bindings_heading` beside it. A
+ * screen without one goes without it.
  *
  * See docs/menus.md for the menus, docs/gui.md for layout files and
  * docs/settings.md for the settings.
@@ -60,7 +69,9 @@
 
 #include "badger/api.h"
 #include "badger/engine_settings.h"
+#include "badger/gamepad.h"
 #include "badger/gui.h"
+#include "badger/input.h"
 #include "badger/renderer.h"
 #include "badger/settings.h"
 #include "badger/vfs.h"
@@ -79,8 +90,12 @@ typedef void tb_options_menu_closed(void *user);
 
 /** @brief Told what the options menu did, for a log or a test: "options
  * applied", "options reverted", "options set to their defaults", "renderer
- * switched to d3d11". */
+ * switched to d3d11", "bound jump to F", "bindings reset". */
 typedef void tb_options_menu_trace(void *user, const char *what);
+
+/** @brief Told that the player bound a key, or put the bindings back: the
+ * game saves them (tb_input_save_bindings()). */
+typedef void tb_options_menu_rebound(void *user);
 
 /** @brief The text an options menu shows, for another language. Each is
  * UTF-8; NULL for the engine's own, in English, which the comments give. */
@@ -96,6 +111,9 @@ typedef struct tb_options_menu_strings
     /** The switch button, `{backend}` replaced by the backend's name:
      * "Switch to {backend}". */
     const char *switch_to;
+    const char *press_a_key;    /**< A binding that listens: "Press a key...". */
+    const char *unbound;        /**< A mapping with no key: "Unbound". */
+    const char *reset_bindings; /**< The button under the bindings: "Reset bindings". */
 } tb_options_menu_strings;
 
 /** @brief How an options menu is made. Each pointer is borrowed and
@@ -125,8 +143,23 @@ typedef struct tb_options_menu_desc
     tb_options_menu_closed *closed; /**< Optional: Back left the menu. */
     tb_options_menu_trace *trace;   /**< Optional: what the menu did. */
     void *user;                     /**< Given to `closed` and `trace`. */
-    /** The menu's text; NULL for the engine's own. Copied. */
+    /** The menu's text; NULL for the engine's own. The table is copied;
+     * its texts are borrowed, and outlive the menu or the next
+     * tb_options_menu_set_strings(). */
     const tb_options_menu_strings *strings;
+    /** The input whose bindings the Controls tab lists and rebinds; NULL
+     * for none, and the tab's bindings are hidden. */
+    tb_input *input;
+    /** The player whose bindings they are, below tb_input_player_count(). */
+    size_t binding_player;
+    /** The contexts listed, by name; NULL for every context of the input
+     * but the engine's `ui`. */
+    const char *const *binding_contexts;
+    size_t binding_context_count; /**< Entries of `binding_contexts`. */
+    /** The family of gamepad a pad's keys are labelled for, until
+     * tb_options_menu_show_bindings() gives another. */
+    tb_gamepad_family gamepad_family;
+    tb_options_menu_rebound *rebound; /**< Optional: a binding changed. Given `user`. */
 } tb_options_menu_desc;
 
 /**
@@ -174,8 +207,9 @@ TB_API void tb_options_menu_set_screen(tb_options_menu *menu, tb_widget screen);
  * @brief Show the menu's text from another table, as a game does when its
  * player changes the language: the status line and the switch follow at
  * the next tb_options_menu_update().
- * @param menu Required. @param strings The table, copied; NULL for the
- * engine's own.
+ * @param menu Required. @param strings The table, copied, its texts
+ * borrowed until the menu is destroyed or this is called again; NULL for
+ * the engine's own.
  */
 TB_API void tb_options_menu_set_strings(tb_options_menu *menu,
                                         const tb_options_menu_strings *strings);
@@ -207,8 +241,19 @@ TB_API void tb_options_menu_back(tb_options_menu *menu);
  */
 TB_API bool tb_options_menu_switch_renderer(tb_options_menu *menu);
 
+/**
+ * @brief Write the bindings' rows again, a pad's keys labelled for a family
+ * of gamepads: what a game calls when the pad in a player's hands is
+ * another, or when it changed a binding by itself. A row that listens for
+ * a key stops listening.
+ * @param menu Required. @param family The family; a value that is none is
+ * generic.
+ */
+TB_API void tb_options_menu_show_bindings(tb_options_menu *menu, tb_gamepad_family family);
+
 /** @brief Show whether changes wait in the status line, and the switch's
- * backend: once a frame, after tb_gui_update(). @param menu Required. */
+ * backend, and bind the key a row that listens was given: once a frame,
+ * before or after tb_gui_update(). @param menu Required. */
 TB_API void tb_options_menu_update(tb_options_menu *menu);
 
 #endif

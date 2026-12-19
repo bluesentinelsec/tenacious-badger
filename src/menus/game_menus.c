@@ -91,6 +91,9 @@ static const char *const tb_menus_default_strings[TB_GAME_MENUS_TEXT_SAVE_RESULT
         "A value was out of its range, and kept as it was.",
     [TB_GAME_MENUS_TEXT_OPTIONS_RENDERER_UNAVAILABLE] = "Renderer unavailable",
     [TB_GAME_MENUS_TEXT_OPTIONS_SWITCH_TO] = "Switch to {backend}",
+    [TB_GAME_MENUS_TEXT_OPTIONS_PRESS_A_KEY] = "Press a key...",
+    [TB_GAME_MENUS_TEXT_OPTIONS_UNBOUND] = "Unbound",
+    [TB_GAME_MENUS_TEXT_OPTIONS_RESET_BINDINGS] = "Reset bindings",
 };
 
 /* An item of a menu: its screen, its widget's name under the items, its
@@ -509,6 +512,9 @@ static tb_options_menu_strings tb_menus_options_strings(const tb_game_menus *men
         .not_applied_text = tb_menus_text(menus, TB_GAME_MENUS_TEXT_OPTIONS_NOT_APPLIED_WARNING),
         .unavailable_title = tb_menus_text(menus, TB_GAME_MENUS_TEXT_OPTIONS_RENDERER_UNAVAILABLE),
         .switch_to = tb_menus_text(menus, TB_GAME_MENUS_TEXT_OPTIONS_SWITCH_TO),
+        .press_a_key = tb_menus_text(menus, TB_GAME_MENUS_TEXT_OPTIONS_PRESS_A_KEY),
+        .unbound = tb_menus_text(menus, TB_GAME_MENUS_TEXT_OPTIONS_UNBOUND),
+        .reset_bindings = tb_menus_text(menus, TB_GAME_MENUS_TEXT_OPTIONS_RESET_BINDINGS),
     };
 }
 
@@ -716,6 +722,8 @@ static void tb_menus_unbind_input(tb_game_menus *menus)
  * Showing a screen.
  * ------------------------------------------------------------------------- */
 
+static tb_gamepad_family tb_menus_gamepad_family(const tb_game_menus *menus);
+
 void tb_game_menus_refresh(tb_game_menus *menus)
 {
     const tb_game_menus_screen screen = menus->screen;
@@ -727,6 +735,10 @@ void tb_game_menus_refresh(tb_game_menus *menus)
     if (screen == TB_GAME_MENUS_LOAD || screen == TB_GAME_MENUS_SAVE)
     {
         tb_menus_fill_slots(menus, screen);
+    }
+    if (screen == TB_GAME_MENUS_OPTIONS)
+    {
+        tb_options_menu_show_bindings(menus->options, tb_menus_gamepad_family(menus));
     }
 }
 
@@ -1109,6 +1121,34 @@ static void tb_menus_on_options_closed(void *user)
 static void tb_menus_on_options_trace(void *user, const char *what)
 {
     tb_menus_trace(user, "%s", what);
+}
+
+/* A binding changed: the game is told as it asked to be, with its own
+ * `user`. */
+static void tb_menus_on_options_rebound(void *user)
+{
+    const tb_game_menus *const menus = user;
+
+    if (menus->desc.options.rebound != NULL)
+    {
+        menus->desc.options.rebound(menus->desc.callbacks.user);
+    }
+}
+
+/* The family of the first gamepad plugged in, which the bindings' keys are
+ * labelled for. */
+static tb_gamepad_family tb_menus_gamepad_family(const tb_game_menus *menus)
+{
+    for (size_t slot = 0; menus->desc.loop != NULL && slot < TB_GAMEPAD_SLOT_COUNT; slot++)
+    {
+        tb_gamepad_info info = {0};
+        tb_game_loop_gamepad_info(menus->desc.loop, slot, &info);
+        if (info.name[0] != '\0' || info.family != TB_GAMEPAD_FAMILY_GENERIC)
+        {
+            return info.family;
+        }
+    }
+    return menus->desc.options.gamepad_family;
 }
 
 /* The item a command chooses: the options and the way out are one command
@@ -1632,6 +1672,11 @@ static void tb_menus_make_options(tb_game_menus *menus)
     options.trace = tb_menus_on_options_trace;
     options.user = menus;
     options.strings = &strings;
+    options.rebound = tb_menus_on_options_rebound;
+    if (options.input == NULL && menus->desc.loop != NULL)
+    {
+        options.input = tb_game_loop_input(menus->desc.loop);
+    }
     tb_gui_set_settings(menus->gui, menus->desc.settings);
     menus->options = tb_options_menu_create(menus->gui, &options);
 }
