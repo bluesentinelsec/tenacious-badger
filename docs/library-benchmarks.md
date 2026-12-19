@@ -92,7 +92,7 @@ The C programs pass with the shared library and with the static one.
 
 | What | Proof | Stands |
 | --- | --- | --- |
-| A console program, static and shared, against an installed SDK | `consumers.static`, `tests/consumers/shared`, `tests/consumers/foundation`, and the `hello` [example](examples.md) built alone (`tools/build_examples.py`), in CI on every platform | Met |
+| A console program, static and shared, against an installed SDK | `consumers.static`, `tests/consumers/shared`, `tests/consumers/foundation`, and the `hello`, `minimal_console` and `file_transform` [examples](examples.md) built alone (`tools/build_examples.py`), in CI on every platform | Met |
 | A graphical program, static and shared, against an installed SDK | None: no outside program opens a window, and nothing says how a consumer gets the shader libraries the renderer loads | Not met |
 | A Python program reaching the public interfaces | `tests/ffi/ctypes_smoke.py`, in CI against the installed SDK, calls 13 of 2,453 functions. 70 functions are `static inline` and out of its reach (59 of `math.h`, 11 of `gui.h`) | Partial |
 
@@ -193,7 +193,7 @@ code is preferred to a clever one-liner.
 | Save and load application state | 1 to 3 | Preferences through settings: 2. A structure: node by node | Partial |
 | Switch the rendering backend | One setting | One at start; while running, only the options menu switches | Partial |
 | Start background work | One call | `tb_jobs_run()`; the runner hands out no scheduler | Met |
-| Run a headless service | One description | One; nothing stops it cleanly on a signal | Partial |
+| Run a headless service | One description | One; a request to stop is a primitive (`shutdown.h`) that the runner does not yet follow | Partial |
 
 ### D. The minimal useful application
 
@@ -202,7 +202,7 @@ lines and concepts counted.
 
 | Profile | Proof | Stands |
 | --- | --- | --- |
-| Console: arguments, a file processed, errors, an exit code | | Not met: no example |
+| Console: arguments, a file processed, errors, an exit code | `examples/minimal_console`, `examples.minimal_console.*`: 80 lines of code, 6 concepts, 2 releases by hand | Met |
 | Desktop: a window, a GUI, input, a preference kept, a clean exit | | Not met: no example |
 | Game: a display, a scene, mapped input, a simulation, a sprite, sound | | Not met: no example; about 250 lines of infrastructure today |
 
@@ -225,10 +225,10 @@ Each profile has a reference application, an example under `examples/`.
 | --- | --- |
 | Argument parsing, configuration, logging, filesystem, streams of any size in bounded memory | Met in the library (`cli.h`, `command.h`, `log.h`, `fs.h`, `stream.h`) |
 | Tested without spawning a process | Met in the library (`tb_command_main()` with its streams given) |
-| Environment variables, the standard streams as streams | Partial |
-| Errors with one structure across modules | Partial |
-| Cancellation, progress on a terminal | Not met |
-| The reference application, and a file of several gigabytes in bounded memory | Not met: no example |
+| Environment variables, the standard streams as streams | Met (`environment.h`, `tb_stream_open_standard()`; `platform_environment.*`, `examples.file_transform.pipes_carry_bytes_as_they_are`) |
+| Errors with one structure across modules | Partial: each module has its results and their names; a copy says which stream failed |
+| Cancellation, progress on a terminal | Met (`cancel.h`, `progress.h`; `core_cancel.*`, `core_progress.*`, `examples.file_transform.an_interrupt_leaves_no_partial_output`). A read that blocks is not interrupted (#689) |
+| The reference application, and a file of several gigabytes in bounded memory | Met: `examples/file_transform`; `examples.file_transform.gigabytes_are_transformed_in_bounded_memory` puts 4 GiB and a byte through with under 256 KiB allocated |
 
 ### G. Desktop application: a text editor or a file browser
 
@@ -285,7 +285,8 @@ Each profile has a reference application, an example under `examples/`.
 | Worker threads, headless running | Met |
 | Task scheduling | Partial: dependencies and two priorities; no cancel, delay or bound |
 | Structured logging | Partial: fixed fields; no keys and values, no JSON |
-| Filesystem watching, configuration reloaded, cancellation, a clean stop on a signal | Not met |
+| Cancellation, a clean stop on a signal | Met as primitives (`cancel.h`, `shutdown.h`; `platform_shutdown.*`) |
+| Filesystem watching, configuration reloaded | Not met |
 | The reference application, and a soak under load | Not met |
 
 ### O. The polished game

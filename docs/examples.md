@@ -89,3 +89,5 @@ cmake --build build/hello
 | Example | What it shows |
 | --- | --- |
 | `hello` | The smallest consumer: a program that says the version of the library it was built with |
+| `minimal_console` | The smallest meaningful console program (library benchmark D): it takes arguments, counts the lines, words and bytes of a file, reports why it could not, and exits with a status. Its header counts its lines, its API concepts and its manual resource operations |
+| `file_transform` | The console reference application (library benchmark F): commands that convert line endings, encode and decode Base64, compress and decompress gzip, and compute checksums, from a file or standard input to a file or standard output, through streams in bounded memory. Options come from the command line, the environment and a configuration file; errors have one shape and a status each; Ctrl+C cancels and leaves no partial file; progress is drawn when standard error is a terminal. Its logic is apart from its `main`, and `file_transform_tests` runs the whole program in its own process, including more than 4 GiB through it in under a quarter of a megabyte |

@@ -70,10 +70,94 @@ the parent, so any number of ranges can share one parent: one per entry of
 an archive, each with its own position. Its window is not checked against the
 parent's size; where the parent ends first, so does the range.
 
+## The standard streams
+
+`tb_stream_open_standard` opens the process's standard input, standard
+output or standard error as a stream, so that a program reads `tool < in`
+and `tool in` through the same code, and copies either with
+`tb_stream_copy`.
+
+| Stream | Reads | Writes, flushes | Seeks, size |
+| --- | --- | --- | --- |
+| `TB_STREAM_STANDARD_INPUT` | yes | no | no |
+| `TB_STREAM_STANDARD_OUTPUT`, `TB_STREAM_STANDARD_ERROR` | no | yes | no |
+
+- **Bytes pass as they are** where the stream is a pipe or a file, on every
+  platform: no line ending is translated on Windows, and no byte ends the
+  input. `examples/file_transform` proves it with a carriage return, a line
+  feed, an end-of-file character and a zero sent through both.
+- **A terminal is text.** Where the stream is a Windows console, UTF-8 is
+  written as UTF-16 and what is typed is read as UTF-8.
+- **Nothing is buffered**, so a flush has nothing to do, and a write is in
+  the system's hands when it returns. `tb_fmt_print` buffers in the C
+  runtime: a program that writes through both calls `tb_fmt_flush` between
+  them.
+- **Closing one releases nothing** and leaves the process's stream open. It
+  allocates nothing either.
+- `tb_stream_standard_is_terminal` says whether a person is at one.
+
+They are built on `tb_process_read_input` and `tb_process_write`
+([platforms](platforms.md#standard-streams)), which are the layer below:
+both are primitives.
+
+## Copying, with a token and its progress
+
+`tb_stream_copy` copies until the source ends. `tb_stream_copy_with` takes
+its buffer, its limit and two things more in a `tb_stream_copy_options`:
+
+- **a cancellation token**, asked before each block is read. A cancelled
+  token ends the copy with `TB_STREAM_CANCELLED`, within one block and never
+  in the middle of a write, so a copy of gigabytes ends promptly when its
+  user gives up;
+- **a progress function**, called after each block is written with the
+  bytes copied so far, which is what a [progress line](command-line.md#progress)
+  is given.
+
+It fills a `tb_stream_copy_outcome` with the bytes copied and with which
+stream failed, the source or the destination: what a program needs to say
+"cannot read" or "cannot write". A read or a write that the system blocks
+in is not interrupted: the token is asked between them.
+
+## Cancellation
+
+Public declaration: `include/badger/cancel.h`. A token is how work that
+takes long is told to stop, from any thread. Whoever may want the work
+stopped makes the token and gives it to the work; the work asks it between
+one piece and the next.
+
+| Function | What it does |
+| --- | --- |
+| `tb_cancel_create`, `tb_cancel_destroy` | Make a token, from an allocator and with a parent if the options name them, and release it |
+| `tb_cancel_request` | Cancels it, and every token made from it, with a reason; the first reason is kept |
+| `tb_cancel_is_cancelled`, `tb_cancel_reason_of` | Ask it: one atomic load. No token at all, `NULL`, is one that is never cancelled |
+| `tb_cancel_wait` | Waits until it is cancelled, or for a time: how a thread sleeps and still stops at once |
+| `tb_cancel_create_for_shutdown` | Makes a token that is cancelled when the program is asked to stop |
+
+**Tokens nest.** A token made with a parent is cancelled when its parent
+is, with the parent's reason, and may be cancelled alone: a program has one
+token for its shutdown and a child of it for each operation its user may
+cancel. A child is destroyed before its parent.
+
+**Reasons** are `TB_CANCEL_REQUESTED`, `TB_CANCEL_SHUTDOWN`,
+`TB_CANCEL_TIMEOUT` and `TB_CANCEL_FAILED`, and an application's own from
+`TB_CANCEL_APPLICATION` up.
+
+**The layers.** Everything but the last function is the primitive layer.
+`tb_cancel_create_for_shutdown` is the productivity layer: it holds the
+[shutdown interface](platforms.md#being-asked-to-stop), listens to it,
+cancels its token on Ctrl+C, a request to terminate or a hang-up, and sets
+the interface's limit so that a second request ends a program that has not
+stopped. Each of those is an option, or a call a program makes itself with
+`tb_shutdown_listen` and `tb_cancel_request`.
+
+Cancelling tells; it interrupts nothing. Work stops where it asks, so a
+read of standard input that waits for a person is not ended by a token:
+the second request is what ends such a program.
+
 ## Results
 
 `tb_stream_result` has the shared names of [the conventions](conventions.md)
-and four of its own:
+and five of its own:
 
 | Result | Named | Meaning |
 | --- | --- | --- |
@@ -81,6 +165,7 @@ and four of its own:
 | `TB_STREAM_END` | `"unexpected end"` | The stream ended before the length that was required. |
 | `TB_STREAM_NO_SPACE` | `"no space left"` | The sink is full. |
 | `TB_STREAM_MALFORMED` | `"malformed data"` | The bytes are not a valid encoding. No stream of this header returns it; it is there so codecs report bad input the same way. |
+| `TB_STREAM_CANCELLED` | `"cancelled"` | The operation's token was cancelled before it was done. |
 
 `TB_STREAM_ACCESS` passes on a refusal from the system. Other failures of a
 file pass on as `TB_STREAM_OS_ERROR`.

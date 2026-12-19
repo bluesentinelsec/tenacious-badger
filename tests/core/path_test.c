@@ -13,6 +13,23 @@ static tb_path_view view(const char *text)
     return result;
 }
 
+/* A caller with a C string, such as a command-line argument, passes it
+ * where a path is taken: the view is the string's own bytes, without its
+ * terminator, and no string is the empty path. */
+TB_TEST(core_path, a_terminated_string_is_viewed_without_its_terminator)
+{
+    static const char text[] = "saves/slot 1.json";
+    const tb_path_view whole = tb_path_from_string(text);
+    const tb_path_view empty = tb_path_from_string("");
+    const tb_path_view none = tb_path_from_string(NULL);
+
+    TB_TEST_EXPECT(whole.data == text);
+    TB_TEST_EXPECT_UINT(whole.length, ==, sizeof(text) - 1);
+    TB_TEST_EXPECT_UINT(empty.length, ==, 0);
+    TB_TEST_EXPECT(none.data == NULL);
+    TB_TEST_EXPECT_UINT(none.length, ==, 0);
+}
+
 TB_TEST(core_path, normalization_covers_roots_and_dot_components)
 {
     static const struct

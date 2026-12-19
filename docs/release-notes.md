@@ -842,3 +842,27 @@ file they are kept in, and a look that changes when it is applied. See
 [the graph editor](demo.md#the-graph-editor),
 [the file browser](demo.md#the-file-browser) and
 [the settings window](demo.md#the-settings-window).
+
+A command-line program stops cleanly. `badger/shutdown.h` tells a program
+that Ctrl+C, a request to terminate, a hang-up, a closed console or a
+session's end asked it to stop, and by which, in place of ending it where
+it stands. `badger/cancel.h` adds cancellation tokens: cancelled with a
+reason, asked with one atomic load, waited on, and linked to a parent;
+`tb_cancel_create_for_shutdown()` makes one that a request to stop cancels.
+`tb_stream_copy_with()` copies with a token and a progress function, and
+says which stream failed. `badger/environment.h` reads, sets, removes and
+lists environment variables as UTF-8. `tb_stream_open_standard()` opens
+standard input, output and error as streams that pass bytes as they are.
+`tb_path_from_string()` views a C string as a path. `badger/progress.h`
+draws a progress line on a terminal, plain lines for a log, or nothing.
+
+**Breaking:** `tb_stream_result` gains `TB_STREAM_CANCELLED` before
+`TB_STREAM_OS_ERROR`, whose value moves: a `switch` over every result names
+one more, and a number kept from an older build no longer means the same.
+
+Programs that consume the library as an outside project does now have a
+place, `examples/`, each built in the tree and alone against an installed
+SDK, with the static library and with the shared one. `minimal_console` is
+the smallest meaningful console program, and `file_transform` a file
+transformation utility that puts gigabytes through in bounded memory. See
+[examples](examples.md).
