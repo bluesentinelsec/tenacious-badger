@@ -14,20 +14,10 @@ tb_analyze_target(badger-shaderc)
 # keys it compiles them by. shaders/Engine/Shaders.manifest lists them.
 set(TB_SHADER_MANIFEST "${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest")
 set(TB_SHADER_LIBRARY_DIRECTORY "${PROJECT_BINARY_DIR}/bin/Shaders")
-# The backends this platform builds whose shaders are compiled ahead of time.
-# D3D12's are DXIL, compiled by DXC; D3D11's DXBC, compiled by D3DCompiler,
-# part of Windows. The other backends' compilers come later.
-set(TB_SHADER_BACKENDS "")
-if(WIN32)
-    list(APPEND TB_SHADER_BACKENDS d3d12 d3d11)
-    if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        list(APPEND TB_SHADER_BACKENDS opengl vulkan)
-    endif()
-elseif(APPLE AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-    list(APPEND TB_SHADER_BACKENDS metal opengl)
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-    list(APPEND TB_SHADER_BACKENDS opengl vulkan)
-endif()
+# The backends this platform builds whose shaders are compiled ahead of
+# time: the list a consumer's badger_shader_backends() gives too
+# (cmake/BadgerShaders.cmake).
+_badger_shader_backends_of_build(TB_SHADER_BACKENDS)
 set(TB_SHADER_LIBRARIES "")
 set(backend_arguments "")
 foreach(backend IN LISTS TB_SHADER_BACKENDS)

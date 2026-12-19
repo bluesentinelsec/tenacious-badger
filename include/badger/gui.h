@@ -1010,7 +1010,8 @@ struct tb_widget_class
 /**
  * @brief Register a kind, so that it is found by its name: by layout
  * files, and the editor. The engine's are registered when a GUI is made.
- * @param kind Required; borrowed for the GUI's life.
+ * @param kind Required; borrowed until the GUI is destroyed or the kind is
+ * taken out (tb_gui_unregister_class()).
  * @return false when another of its name is registered.
  */
 TB_API bool tb_gui_register_class(tb_gui *gui, const tb_widget_class *kind);
@@ -1025,6 +1026,51 @@ TB_API size_t tb_gui_class_count(const tb_gui *gui);
 /** @brief A registered kind, by index, in the order registered.
  * @return NULL past the end. */
 TB_API const tb_widget_class *tb_gui_class_at(const tb_gui *gui, size_t index);
+
+/** @brief What taking an entry out of a GUI's registries came to
+ * (tb_gui_unregister_class(), tb_gui_unregister_look()). */
+typedef enum tb_gui_registry_result
+{
+    TB_GUI_REGISTRY_OK,        /**< Taken out. */
+    TB_GUI_REGISTRY_NOT_FOUND, /**< None is registered by the name. */
+    /** The GUI still uses it: widgets of the kind exist, or the GUI is
+     * drawn by the look. Nothing was changed. */
+    TB_GUI_REGISTRY_IN_USE
+} tb_gui_registry_result;
+
+/** @brief Name a result, for a message: "in use"; "unknown result" for
+ * another value. Static. @par Threading Thread-safe. */
+TB_API const char *tb_gui_registry_result_name(tb_gui_registry_result result);
+
+/**
+ * @brief How many widgets of a kind the GUI holds, registered or not: what
+ * must be 0 before the kind's code and data may go, as a native module's do
+ * when it is unloaded. A primitive: it counts, and decides nothing.
+ *
+ * A widget destroyed while events are being given is counted until they
+ * end, since its kind's `destroy` is called then.
+ * @param gui Required. @param kind Required; compared by its address.
+ * @return The count; 0 when the GUI holds none.
+ */
+TB_API size_t tb_gui_class_widget_count(const tb_gui *gui, const tb_widget_class *kind);
+
+/**
+ * @brief Take a kind out of the registry, so that the GUI no longer holds
+ * its address: what tb_gui_register_class() gave is taken back. A
+ * primitive, which destroys no widget and chooses nothing.
+ *
+ * A kind is refused while a widget of it exists
+ * (tb_gui_class_widget_count()): the GUI calls a kind's functions for each
+ * of its widgets, so they must go first, and whoever made them destroys
+ * them. One of the engine's kinds may be taken out too; layout files then
+ * no longer find it by name, and widgets are still made of it by its
+ * address.
+ * @param gui Required. @param name Required; the kind's name.
+ * @return #TB_GUI_REGISTRY_OK, after which the kind is borrowed no more;
+ * #TB_GUI_REGISTRY_NOT_FOUND when none is registered by the name; or
+ * #TB_GUI_REGISTRY_IN_USE, with the registry unchanged.
+ */
+TB_API tb_gui_registry_result tb_gui_unregister_class(tb_gui *gui, const char *name);
 
 /** @brief The engine's kinds. @par Threading Thread-safe. */
 TB_API const tb_widget_class *tb_frame_class(void);
@@ -2192,13 +2238,83 @@ TB_API void tb_gui_text_position(tb_text text, size_t offset, size_t *line, size
  * line's end. @par Threading Thread-safe. */
 TB_API size_t tb_gui_text_offset(tb_text text, size_t line, size_t column);
 
-/** @brief The text that Ctrl+C and Ctrl+X last copied from a widget.
- * @return Borrowed until it next changes; empty for none. */
-TB_API tb_text tb_gui_clipboard(const tb_gui *gui);
+/* ---------------------------------------------------------------------------
+ * The clipboard.
+ *
+ * A GUI has a clipboard of its own, which holds what Cut and Copy took for
+ * Paste to put back: all that a GUI with no window has, as every test's.
+ * A desktop application gives it the system's, and Cut, Copy and Paste in
+ * every text widget, and whatever else copies (a table's rows), then reach
+ * every other program. The GUI's own stays as what it falls back on.
+ *
+ * - The primitive layer is tb_gui_set_clipboard_functions(): two functions
+ *   of the application's, which the GUI calls to copy and to paste, for any
+ *   clipboard the application has.
+ * - The productivity layer is tb_gui_use_system_clipboard(): the clipboard
+ *   of a window system, with its opinions, each of which the primitive
+ *   replaces.
+ *
+ * The GUI never opens a window system and never needs one: it is handed
+ * its clipboard, or has its own.
+ * ------------------------------------------------------------------------- */
 
-/** @brief Set the text Ctrl+V pastes: from the system's clipboard, for one.
- * @param text Copied. */
+/**
+ * @brief The text that Paste inserts: the clipboard's, read through the
+ * functions the GUI was given, else the text that Cut and Copy last took
+ * in it. What an Edit menu's Paste command reads.
+ * @param gui Required non-null.
+ * @return Borrowed until the clipboard is next read or set; empty for none.
+ */
+TB_API tb_text tb_gui_clipboard(tb_gui *gui);
+
+/** @brief Copy text to the clipboard, as Copy does: to the GUI's own, and
+ * through the functions the GUI was given. What an Edit menu's Copy command
+ * calls. @param gui Required non-null. @param text Copied. */
 TB_API void tb_gui_set_clipboard(tb_gui *gui, tb_text text);
+
+/**
+ * @brief Give a GUI a clipboard in place of its own. Primitive layer;
+ * tb_gui_use_system_clipboard() gives it the system's.
+ * @param gui Required non-null.
+ * @param functions The clipboard, copied; NULL for the GUI's own alone, as
+ * a new GUI has. What `user` points to must outlive the GUI, or be taken
+ * back with NULL first.
+ */
+TB_API void tb_gui_set_clipboard_functions(tb_gui *gui, const tb_ui_clipboard_functions *functions);
+
+/**
+ * @brief Have a GUI cut, copy and paste through the system's clipboard, by
+ * way of a window system: one call, and a desktop application's text
+ * leaves the program and comes into it. Productivity layer, built from
+ * tb_gui_set_clipboard_functions(), tb_clipboard_read() and
+ * tb_clipboard_write().
+ *
+ * What it decides, each of which an application's own functions decide
+ * otherwise: the clipboard is #TB_CLIPBOARD_SYSTEM and the format
+ * #TB_CLIPBOARD_TEXT; pasted text has its line endings made "\n", as a
+ * Windows program's "\r\n" would otherwise show; a clipboard that holds no
+ * text, an image for one, pastes nothing; and a clipboard that cannot be
+ * used (a Wayland compositor without one, a program that holds Windows'
+ * open) leaves the GUI on its own, which tb_gui_clipboard_fell_back()
+ * tells.
+ *
+ * @code
+ * tb_gui_use_system_clipboard(gui, system);
+ * @endcode
+ *
+ * @param gui Required non-null.
+ * @param system The window system, borrowed: it must stay open while the
+ * GUI uses it, so destroy the GUI first, or take it back with NULL. NULL
+ * for the GUI's own clipboard alone.
+ * @par Threading Stage-owned: the GUI is then used on the window system's
+ * thread.
+ */
+TB_API void tb_gui_use_system_clipboard(tb_gui *gui, tb_window_system *system);
+
+/** @brief Whether the last copy or paste could not use the clipboard the
+ * GUI was given, and used the GUI's own: for a status bar to say so.
+ * @param gui Required non-null. @return false for a GUI with only its own. */
+TB_API bool tb_gui_clipboard_fell_back(const tb_gui *gui);
 
 /* ---------------------------------------------------------------------------
  * Check buttons and radio buttons.
@@ -2277,7 +2393,9 @@ typedef struct tb_entry_desc
  * typed text (#TB_GUI_EVENT_TEXT), Left and Right by characters or with
  * Control by words, Home and End, Backspace and Delete, Shift with each to
  * select, and Control with A, C, X, and V to select all, copy, cut, and
- * paste through the GUI's clipboard (tb_gui_clipboard()). Each change sends
+ * paste through the GUI's clipboard (tb_gui_clipboard()), which is the
+ * system's once the GUI is given it (tb_gui_use_system_clipboard()). Each
+ * change sends
  * #TB_GUI_EVENT_CHANGED. Enter and Escape are left to its ancestors: a
  * dialog's default button and its cancel.
  * @param desc Optional. @return None when `parent` is stale.
@@ -5135,7 +5253,8 @@ typedef struct tb_gui_look
 /**
  * @brief Register a look, so that it is found by its name. The engine's
  * are registered when a GUI is made.
- * @param look Required; borrowed for the GUI's life.
+ * @param look Required; borrowed until the GUI is destroyed or the look is
+ * taken out (tb_gui_unregister_look()).
  * @return false when another of its name is registered.
  */
 TB_API bool tb_gui_register_look(tb_gui *gui, const tb_gui_look *look);
@@ -5149,6 +5268,22 @@ TB_API size_t tb_gui_look_count(const tb_gui *gui);
 /** @brief A registered look, by index, in the order registered.
  * @return NULL past the end. */
 TB_API const tb_gui_look *tb_gui_look_at(const tb_gui *gui, size_t index);
+
+/**
+ * @brief Take a look out of the registry, so that the GUI no longer holds
+ * its address: what tb_gui_register_look() gave is taken back. A
+ * primitive, which chooses no other look.
+ *
+ * The look the GUI is drawn by (tb_gui_look_of()) is refused: set another
+ * first (tb_gui_set_look()), or a palette (tb_gui_set_theme()). A theme
+ * the look filled before holds copies of its values and nothing of the
+ * look's own, so it outlives it.
+ * @param gui Required. @param name Required; the look's name.
+ * @return #TB_GUI_REGISTRY_OK, after which the look is borrowed no more;
+ * #TB_GUI_REGISTRY_NOT_FOUND when none is registered by the name; or
+ * #TB_GUI_REGISTRY_IN_USE, with the registry unchanged.
+ */
+TB_API tb_gui_registry_result tb_gui_unregister_look(tb_gui *gui, const char *name);
 
 /**
  * @brief Draw by a look, in an appearance, from now on: the GUI's palette

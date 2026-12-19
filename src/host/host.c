@@ -1006,6 +1006,7 @@ static int tb_host_open_shell(tb_host *host)
         .settings = options->settings,
         .engine = host->engine,
         .renderer = host->renderer,
+        .window_system = host->system,
         .adapter = options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
         .shader_files = host->shader_files,
         .player_path = options->player_path,

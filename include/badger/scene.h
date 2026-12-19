@@ -49,13 +49,16 @@
 
 struct tb_vfs;
 
-/** @brief Why a scene could not be made. */
+/** @brief Why a scene could not be made, or a behavior not taken off a stack. */
 typedef enum tb_scene_result
 {
     TB_SCENE_OK,      /**< Success. */
     TB_SCENE_INVALID, /**< A file has errors, or an override names nothing; see the diagnostics. */
-    TB_SCENE_NOT_FOUND, /**< A scene file is not in the VFS. */
-    TB_SCENE_TOO_DEEP   /**< Scenes place or extend one another in a cycle, or more than 16 deep. */
+    /** A scene file is not in the VFS; or no behavior of a stack serves the
+     * component named. */
+    TB_SCENE_NOT_FOUND,
+    TB_SCENE_TOO_DEEP, /**< Scenes place or extend one another in a cycle, or more than 16 deep. */
+    TB_SCENE_IN_USE    /**< A scene on the stack runs the behavior; nothing was changed. */
 } tb_scene_result;
 
 /** @brief Scenes placed or extended within one another at most. */
@@ -410,6 +413,24 @@ TB_API void tb_scene_stack_destroy(tb_scene_stack *stack);
  * @return false when the stack has #TB_SCENE_MOST_BEHAVIORS already.
  */
 TB_API bool tb_scene_stack_add_behavior(tb_scene_stack *stack, const tb_scene_behavior *behavior);
+
+/**
+ * @brief Take a behavior off a stack, so that the scenes it is given from
+ * now on do not run it: what tb_scene_stack_add_behavior() gave is taken
+ * back, as a native module does when it is unloaded. A primitive, which
+ * stops no scene.
+ *
+ * A scene is given a copy of the stack's behaviors when it is put on, and
+ * runs them until it is destroyed. A behavior is therefore refused while a
+ * scene on the stack runs it: take those scenes off first.
+ * @param stack Required.
+ * @param component Required: the component type the behavior serves, as it
+ * was added.
+ * @return OK, after which the stack calls none of the behavior's functions
+ * and holds none of its pointers; NOT_FOUND when no behavior of the stack
+ * serves the component; or IN_USE, with the stack unchanged.
+ */
+TB_API tb_scene_result tb_scene_stack_remove_behavior(tb_scene_stack *stack, const char *component);
 
 /**
  * @brief Put a scene on top, over what is there, and start it with the

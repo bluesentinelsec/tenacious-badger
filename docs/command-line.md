@@ -247,6 +247,64 @@ int main(int count, char **values)
 }
 ```
 
+## What a command-line program stands on
+
+A command line is one of the things a console program needs. The others
+are primitives of their own, each usable alone, and
+`examples/file_transform` uses them all ([examples](examples.md)):
+
+| Need | Where |
+| --- | --- |
+| The arguments, as UTF-8 | `tb_process_get_arguments` ([platforms](platforms.md#command-line-arguments)) |
+| The environment | `badger/environment.h` ([platforms](platforms.md#the-environment)) |
+| Standard input and output as streams | `tb_stream_open_standard` ([streams](streams.md#the-standard-streams)) |
+| A path from an argument | `tb_path_from_string` ([paths](paths.md)) |
+| Being asked to stop | `badger/shutdown.h` ([platforms](platforms.md#being-asked-to-stop)) |
+| Cancelling long work | `badger/cancel.h` ([streams](streams.md#cancellation)) |
+| Progress | `badger/progress.h`, below |
+| Commands, tested in the process | `badger/command.h` ([tools](tools.md)) |
+
+A program asked to stop by Ctrl+C that has nothing to put away needs none
+of this: the system ends it. One that writes a file makes a token with
+`tb_cancel_create_for_shutdown()`, gives it to its copies, and removes what
+is half written when a copy says it was cancelled.
+
+### Progress
+
+Public declaration: `include/badger/progress.h`. Long work says how far it
+is, and the library draws it where a person is watching:
+
+```
+copying [###############---------------]  50% 2.0 GiB/4.0 GiB 96.3 MiB/s 0:21
+```
+
+| Mode | What is written |
+| --- | --- |
+| `TB_PROGRESS_LINE` | One line, redrawn in place: a carriage return, the line, and an erase to the end of the line. For a terminal |
+| `TB_PROGRESS_PLAIN` | A whole line, ended by a line feed, each time, and a last one that says what was done and how long it took. For a log |
+| `TB_PROGRESS_SILENT` | Nothing |
+
+- With a total, a line holds a bar, the percentage, the amounts, the rate
+  and the time left; without one, the amount and the rate. Amounts are
+  bytes in binary units, or plain counts.
+- **It never draws more often than its interval**, a tenth of a second for
+  a line and five seconds for plain lines unless the options say otherwise,
+  so reporting costs a reading of the clock.
+- **It cleans up.** `tb_progress_finish` and `tb_progress_cancel` erase the
+  line a terminal shows, so the next thing written is not drawn over the
+  remains of a bar.
+- A line keeps to the width it is given, one column less than the
+  terminal's: the bar gives way first.
+
+`tb_progress_begin` is the **primitive**: the caller names a sink, a mode,
+a width and, for tests, a clock, and nothing is asked of the process. A
+test draws on a virtual [terminal](terminal.md) and checks the bytes.
+`tb_progress_begin_standard` is the **productivity layer**, built on it: it
+draws a line on standard output or standard error when that is a terminal
+that shows escape sequences, and otherwise does what the caller chose,
+nothing or plain lines. `tb_stream_copy_with` takes a function that is
+given the bytes copied, which is what `tb_progress_update` wants.
+
 ## The engine's programs
 
 The studio (`tb_host_main()`), `badger-data` and `badger-shaderc` declare

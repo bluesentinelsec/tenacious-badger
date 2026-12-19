@@ -22,24 +22,47 @@ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/BadgerExample.cmake")
 
 badger_example(hello SOURCES main.c)
 badger_example_test(hello says_the_version
-    PROPERTIES PASS_REGULAR_EXPRESSION "^Tenacious Badger [0-9]+\.[0-9]+\.[0-9]+")
+    PROPERTIES PASS_REGULAR_EXPRESSION "^Tenacious Badger [0-9]+\\.[0-9]+\\.[0-9]+")
 ```
 
 - `badger_example(<name> SOURCES <file>... [INCLUDES <directory>...] [DATA
-  <directory>])` makes two programs from the same sources: `<name>`, linked
-  with the static library, and `<name>_shared`, linked with the shared one.
-  An example passes only when both do. `DATA` names a directory that is
-  copied beside each program as `<name>.data`, which the program finds from
-  where it is itself (`TB_FS_EXECUTABLE`), as a shipped program does.
+  <directory>] [SHADERS])` makes two programs from the same sources:
+  `<name>`, linked with the static library, and `<name>_shared`, linked
+  with the shared one. An example passes only when both do. `DATA` names a
+  directory that is copied beside each program as `<name>.data`, which the
+  program finds from where it is itself (`TB_FS_EXECUTABLE`), as a shipped
+  program does. `SHADERS` says the example draws: each program is given the
+  engine's shader libraries, in `Shaders/` beside it
+  ([consuming](consuming.md#a-program-that-draws-the-shader-libraries)).
+  `WITHOUT` names subsystems of the library that the program linked
+  statically must hold none of, since it calls none: `ruby`, `windowing`,
+  `rhi`, `renderer`, `gui`
+  ([what a static program holds](consuming.md#what-a-static-program-holds)).
+  An example of several programs calls `badger_example()` once for each.
 - `badger_example_test(<name> <test> [ARGS <argument>...] [PROPERTIES
   <property> <value>...])` runs both programs as tests:
   `examples.<name>.<test>` and `examples.<name>.<test>.shared`. A program
   passes by exiting with 0, or by what CTest's properties say of it.
+- `badger_example_module(<name> MODULE <module> SOURCES <file>...
+  [FILE_DEFINITION <macro>])` gives an example a
+  [native module](modules.md), built from the same sources both ways:
+  `<module>_linked`, linked into `<name>`, and `<module>`, a shared library
+  beside `<name>_shared`, which loads it. `FILE_DEFINITION` names a macro
+  that `<name>_shared` alone is compiled with, the module's file name, by
+  which the program tells that it loads its module.
 
 An example's sources include `badger/*.h` and the C library, and nothing
 else of this tree. Its tests need no window and no GPU: a program with a
 window takes a number of frames to run and the null renderer, as
-[an application](applications.md#testing-an-application) does.
+[an application](applications.md#testing-an-application) does. Where there
+is no window system at all, as on a machine with no display, such a program
+leaves with 77, which its test takes for skipped (`SKIP_RETURN_CODE 77`);
+what it does is tested apart from its window, by a program that needs none.
+
+In this tree, a program that says `WITHOUT` has one more test,
+`examples.<name>.holds_only_what_it_calls`: its static program is read for
+what it holds of the library, and fails when it holds a subsystem it named.
+The test's output says the program's size.
 
 ## Two builds
 
@@ -88,4 +111,9 @@ cmake --build build/hello
 
 | Example | What it shows |
 | --- | --- |
-| `hello` | The smallest consumer: a program that says the version of the library it was built with |
+| `hello` | The smallest consumer: a program that says the version of the library it loaded and the one it was built with, and stops if the two do not go together |
+| `window` | A graphical program from primitives alone: its own window, renderer, GUI and loop, with no application runner; a button, a label, and the engine's shader libraries beside it. `window_counter_test` tests what it does with no window |
+| `isolation` | Seven programs, one for each primitive that stands alone: a window with no Ruby VM (`isolation_window`), a file read with no runner (`isolation_file`), a thread with no renderer (`isolation_thread`), an image decoded with no GPU device (`isolation_image`), a GPU buffer on the null backend with no scene (`isolation_gpu_buffer`), the data model with no project (`isolation_data`), and a simulation with no window (`isolation_simulation`); and a console program on the application runner (`isolation_console_app`). Each includes only the headers of what it uses, and says what its static program must not hold |
+| `minimal_console` | The smallest meaningful console program (library benchmark D): it takes arguments, counts the lines, words and bytes of a file, reports why it could not, and exits with a status. Its header counts its lines, its API concepts and its manual resource operations |
+| `file_transform` | The console reference application (library benchmark F): commands that convert line endings, encode and decode Base64, compress and decompress gzip, and compute checksums, from a file or standard input to a file or standard output, through streams in bounded memory. Options come from the command line, the environment and a configuration file; errors have one shape and a status each; Ctrl+C cancels and leaves no partial file; progress is drawn when standard error is a terminal. Its logic is apart from its `main`, and `file_transform_tests` runs the whole program in its own process, including more than 4 GiB through it in under a quarter of a megabyte |
+| `module` | A [native module](modules.md) from outside the tree, and the program that takes it: the module adds a profile, a component and its behavior, a file format, a command, a kind of widget and a look, and the program uses each, reloads the module and unloads it. `module` links the module in; `module_shared` loads it from the shared library beside it |

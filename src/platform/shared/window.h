@@ -47,10 +47,33 @@ typedef struct tb_window_ops
     void (*update_cursor)(tb_window *window);
 } tb_window_ops;
 
+/* What a backend does with the system's clipboards; each function is
+ * required. The front (window_clipboard.c) has checked the format's name
+ * and the text before any is called. */
+typedef struct tb_clipboard_ops
+{
+    /* Whether the clipboard holds the format: OK, NO_FORMAT, EMPTY, or why
+     * it could not be asked. */
+    tb_clipboard_result (*query)(tb_window_system *system, tb_clipboard_id id, const char *format);
+    /* A copy of the content, from tb_malloc(), with a NUL after it that
+     * `length` does not count. Nothing is allocated on failure. */
+    tb_clipboard_result (*read)(tb_window_system *system, tb_clipboard_id id, const char *format,
+                                void **bytes, size_t *length);
+    /* Put the items in place of what the clipboard held; none empties it. */
+    tb_clipboard_result (*write)(tb_window_system *system, tb_clipboard_id id,
+                                 const tb_clipboard_item *items, size_t count);
+    /* A number that differs once the content changed; 0 without the
+     * clipboard. */
+    uint64_t (*change_count)(tb_window_system *system, tb_clipboard_id id);
+} tb_clipboard_ops;
+
 struct tb_window_system
 {
     tb_window_backend backend;
     const tb_window_ops *ops;
+    /* The backend's clipboards; NULL for a backend without any, whose
+     * every clipboard is unavailable. */
+    const tb_clipboard_ops *clipboard;
     void *native;       /* The backend's state. */
     tb_array *displays; /* tb_display; the primary first. */
     tb_array *events;   /* tb_window_event, a queue from `next_event`. */

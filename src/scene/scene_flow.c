@@ -5,6 +5,8 @@
 #include "badger/memory.h"
 #include "badger/str.h"
 
+#include "scene_internal.h"
+
 struct tb_scene_stack
 {
     tb_scene **scenes; /* bottom first */
@@ -25,6 +27,37 @@ bool tb_scene_stack_add_behavior(tb_scene_stack *stack, const tb_scene_behavior 
     stack->behaviors[stack->behavior_count] = *behavior;
     stack->behavior_count++;
     return true;
+}
+
+tb_scene_result tb_scene_stack_remove_behavior(tb_scene_stack *stack, const char *component)
+{
+    TB_ASSERT(stack != NULL && component != NULL);
+    size_t found = 0;
+
+    while (found < stack->behavior_count &&
+           !tb_str_equal(stack->behaviors[found].component, component))
+    {
+        found++;
+    }
+    if (found == stack->behavior_count)
+    {
+        return TB_SCENE_NOT_FOUND;
+    }
+    for (size_t index = 0; index < stack->count; index++)
+    {
+        if (tb_scene_holds_behavior(stack->scenes[index], &stack->behaviors[found]))
+        {
+            return TB_SCENE_IN_USE;
+        }
+    }
+    /* The others keep the order they were added in. */
+    for (size_t index = found; index + 1 < stack->behavior_count; index++)
+    {
+        stack->behaviors[index] = stack->behaviors[index + 1];
+    }
+    stack->behavior_count--;
+    stack->behaviors[stack->behavior_count] = (tb_scene_behavior){0};
+    return TB_SCENE_OK;
 }
 
 tb_scene_stack *tb_scene_stack_create(void)

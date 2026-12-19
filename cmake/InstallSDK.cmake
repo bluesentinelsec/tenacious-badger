@@ -14,6 +14,15 @@ if(TARGET badger_studio)
     install(TARGETS badger_studio RUNTIME DESTINATION bin)
     install(FILES "${PROJECT_BINARY_DIR}/bin/badger-runtime-source.txt" DESTINATION bin)
 endif()
+# The engine's shader libraries, beside the installed badger, which finds
+# them there as any program that draws does. A consumer's program takes
+# them from here with badger_target_shaders() (cmake/BadgerShaders.cmake).
+include("${PROJECT_SOURCE_DIR}/cmake/BadgerShaders.cmake")
+if(TB_BUILD_SHADERS)
+    file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/bin/Shaders")
+    install(DIRECTORY "${PROJECT_BINARY_DIR}/bin/Shaders/" DESTINATION bin/Shaders
+        FILES_MATCHING PATTERN "*.tbsl")
+endif()
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/include/badger" DESTINATION include)
 install(FILES "${PROJECT_BINARY_DIR}/generated/badger/api.h"
     "${PROJECT_BINARY_DIR}/generated/badger/thread_storage.h"
@@ -40,6 +49,7 @@ install(FILES "${PROJECT_BINARY_DIR}/TenaciousBadgerConfig.cmake"
     "${PROJECT_BINARY_DIR}/TenaciousBadgerConfigVersion.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerPackageKey.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerModule.cmake"
+    "${PROJECT_SOURCE_DIR}/cmake/BadgerShaders.cmake"
     DESTINATION lib/cmake/TenaciousBadger)
 
 if(MSVC)
