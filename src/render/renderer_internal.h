@@ -609,4 +609,13 @@ void tb_renderer_upscale_record(tb_renderer *renderer, tb_upscale_recording *rec
  * is not whole can undo. Linear otherwise. */
 bool tb_upscale_is_nearest(const tb_viewport_policy *policy, const tb_viewport *viewport);
 
+/* Why a renderer that has neither a shader library nor a shader compiler
+ * cannot be made, for the caller's error: the library's file, as it was
+ * looked for, and how a program gets it, before the compiler's own reason,
+ * which is the part an error's capacity may cut. `has_files` is whether the
+ * renderer was given shader files to look in at all. Returns the length of
+ * the whole message, as tb_fmt_buffer() does. */
+size_t tb_renderer_describe_missing_shaders(char *message, size_t capacity, const char *library,
+                                            bool has_files, const char *compiler);
+
 #endif

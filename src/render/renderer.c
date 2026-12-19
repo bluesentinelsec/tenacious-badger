@@ -323,6 +323,25 @@ static bool tb_renderer_open_compiler(tb_renderer *renderer, char *why, size_t s
     return opened;
 }
 
+size_t tb_renderer_describe_missing_shaders(char *message, size_t capacity, const char *library,
+                                            bool has_files, const char *compiler)
+{
+    if (!has_files)
+    {
+        return tb_fmt_buffer(message, capacity,
+                             "renderer: no shader files were given to find %s in "
+                             "(tb_renderer_options::shader_vfs; in CMake, badger_target_shaders() "
+                             "puts the engine's beside a program), and there is no shader "
+                             "compiler: %s",
+                             library, compiler);
+    }
+    return tb_fmt_buffer(message, capacity,
+                         "renderer: %s is not in the shader files given (in CMake, "
+                         "badger_target_shaders() puts the engine's beside a program; "
+                         "docs/consuming.md), and there is no shader compiler: %s",
+                         library, compiler);
+}
+
 /* Where the device's shaders come from: its backend's library, the cache,
  * and its backend's compiler, DXC for D3D12 or D3DCompiler for D3D11.
  * Without the compiler, the device draws only with what the library holds;
@@ -340,10 +359,10 @@ static tb_rhi_result tb_renderer_shader_sources(tb_renderer *renderer,
     {
         return TB_RHI_OK;
     }
+    const size_t length = tb_fmt_buffer(name, sizeof(name), "Shaders/%s.tbsl",
+                                        tb_rhi_backend_name(renderer->info.backend));
     if (options->shader_vfs != NULL)
     {
-        const size_t length = tb_fmt_buffer(name, sizeof(name), "Shaders/%s.tbsl",
-                                            tb_rhi_backend_name(renderer->info.backend));
         const tb_shader_library_result loaded =
             tb_shader_library_load(options->shader_vfs, name, length, &renderer->shader_library);
         if (loaded != TB_SHADER_LIBRARY_OK && loaded != TB_SHADER_LIBRARY_NOT_FOUND &&
@@ -360,8 +379,10 @@ static tb_rhi_result tb_renderer_shader_sources(tb_renderer *renderer,
     }
     if (!tb_renderer_open_compiler(renderer, why, sizeof(why)) && renderer->shader_library == NULL)
     {
-        return tb_renderer_fail(error, TB_RHI_UNAVAILABLE,
-                                "renderer: no shader library, and no shader compiler: %s", why);
+        char message[TB_RHI_MESSAGE_CAPACITY] = {0};
+        (void)tb_renderer_describe_missing_shaders(message, sizeof(message), name,
+                                                   options->shader_vfs != NULL, why);
+        return tb_renderer_fail(error, TB_RHI_UNAVAILABLE, "%s", message);
     }
     return TB_RHI_OK;
 }

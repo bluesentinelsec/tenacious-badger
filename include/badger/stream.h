@@ -47,8 +47,10 @@
 
 #include "badger/allocator.h"
 #include "badger/api.h"
+#include "badger/cancel.h"
 #include "badger/file.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -64,6 +66,7 @@ typedef enum tb_stream_result
     TB_STREAM_NO_SPACE,    /**< The sink is full: a disk, a quota, or a fixed limit. */
     TB_STREAM_MALFORMED,   /**< The bytes are not a valid encoding, as a codec reports. */
     TB_STREAM_ACCESS,      /**< The system refused the operation: permission, sharing. */
+    TB_STREAM_CANCELLED,   /**< The operation's token was cancelled before it was done. */
     TB_STREAM_OS_ERROR     /**< The operating system reported a failure no other result names. */
 } tb_stream_result;
 
@@ -287,6 +290,74 @@ TB_API tb_stream_result tb_stream_copy(tb_stream *source, tb_stream *destination
                                        size_t capacity, uint64_t limit, uint64_t *copied);
 
 /**
+ * @brief Hears how far a copy has come, after each block is written.
+ * @param copied Bytes written to the destination so far.
+ * @param context What the options gave.
+ */
+typedef void tb_stream_progress_function(uint64_t copied, void *context);
+
+/**
+ * @brief How tb_stream_copy_with() copies. Zero-initialize with
+ * #TB_STREAM_COPY_OPTIONS_INIT, then give it a buffer.
+ */
+typedef struct tb_stream_copy_options
+{
+    void *buffer;    /**< Required scratch space, the caller's. */
+    size_t capacity; /**< Bytes in `buffer`; not zero. It is the most read at a time. */
+    /** Most bytes to copy, as for tb_stream_copy(); 0 for no limit. */
+    uint64_t limit;
+    /** A token that stops the copy when it is cancelled, asked before each
+     * block is read; NULL for none. Borrowed for the call. */
+    const tb_cancel *cancel;
+    /** Called after each block is written, with the bytes copied so far:
+     * for a progress line (badger/progress.h). NULL for none. */
+    tb_stream_progress_function *progress;
+    void *progress_context; /**< Passed to `progress`. */
+} tb_stream_copy_options;
+
+/** @brief Options before they are set: no limit, no token, no progress. */
+#define TB_STREAM_COPY_OPTIONS_INIT {NULL, 0, 0, NULL, NULL, NULL}
+
+/** @brief Which stream of a copy failed: what a program says when a copy
+ * does not finish, "cannot read" or "cannot write". */
+typedef enum tb_stream_copy_side
+{
+    /** Neither: the copy finished, passed its limit, or was cancelled. */
+    TB_STREAM_COPY_NEITHER,
+    TB_STREAM_COPY_SOURCE,     /**< A read of the source failed. */
+    TB_STREAM_COPY_DESTINATION /**< A write to the destination failed. */
+} tb_stream_copy_side;
+
+/** @brief What a copy came to, beyond its result. */
+typedef struct tb_stream_copy_outcome
+{
+    uint64_t copied;            /**< Bytes written to the destination. */
+    tb_stream_copy_side failed; /**< The stream whose failure the result is. */
+} tb_stream_copy_outcome;
+
+/**
+ * @brief Copy from one stream to another until the source ends, as
+ * tb_stream_copy() does, and stop early when a token is cancelled: how a
+ * copy of gigabytes ends promptly when its user gives up.
+ *
+ * The token is asked between blocks, so a copy stops within one block of
+ * `capacity` bytes, and never in the middle of a write. A read or a write
+ * that the system blocks in is not interrupted.
+ *
+ * @param source Required open stream that can read.
+ * @param destination Required open stream that can write; not the source.
+ * @param options Required, with a buffer.
+ * @param[out] outcome Optional; how far the copy came and which stream
+ * failed, filled whatever the result.
+ * @return Status of the first read or write that failed; TOO_LARGE past the
+ * limit; CANCELLED when the token was cancelled before the source ended,
+ * with what was copied so far written.
+ */
+TB_API tb_stream_result tb_stream_copy_with(tb_stream *source, tb_stream *destination,
+                                            const tb_stream_copy_options *options,
+                                            tb_stream_copy_outcome *outcome);
+
+/**
  * @brief Name a result, for a log or a message: "unexpected end", "not supported".
  * @param result Any value; one that is no result is named "unknown result".
  * @return A string with static storage duration; never NULL.
@@ -374,5 +445,62 @@ TB_API tb_fs_result tb_stream_open_file(tb_path_view path, unsigned flags,
  */
 TB_API tb_stream_result tb_stream_open_range(tb_stream *parent, uint64_t offset, uint64_t length,
                                              const tb_allocator *allocator, tb_stream *stream);
+
+/* -------------------------------------------------------------------------
+ * The process's standard streams.
+ * ------------------------------------------------------------------------- */
+
+/** @brief One of the process's standard streams. */
+typedef enum tb_stream_standard
+{
+    TB_STREAM_STANDARD_INPUT,  /**< Standard input: what a program is given to read. */
+    TB_STREAM_STANDARD_OUTPUT, /**< Standard output: a program's results. */
+    TB_STREAM_STANDARD_ERROR   /**< Standard error: its diagnostics. */
+} tb_stream_standard;
+
+/**
+ * @brief Open one of the process's standard streams as a stream, so that a
+ * program reads its input and writes its output as it reads and writes a
+ * file: `tool < in > out`, and `tool in out`, through the same code.
+ *
+ * Standard input can read; standard output and standard error can write and
+ * flush. None can seek or report a size. They are built on
+ * tb_process_read_input() and tb_process_write() (badger/process.h), and
+ * transfer as those do:
+ * - **Bytes pass as they are** where the stream is a pipe or a file, on
+ *   every platform: no line ending is translated, and no byte ends the
+ *   input.
+ * - **A terminal is text.** Where the stream is a Windows console, UTF-8 is
+ *   written as UTF-16 and what is typed is read as UTF-8, with a line
+ *   ending as "\n" and Ctrl+Z at the start of a line as the end of the
+ *   input.
+ * - **Nothing is buffered.** A write reaches the system before it returns,
+ *   so a flush has nothing to do. tb_fmt_print() buffers in the C runtime:
+ *   a program that writes through both calls tb_fmt_flush() between them.
+ * - A process with no such stream, as one started detached, reads nothing
+ *   and writes nowhere, and succeeds.
+ *
+ * @param which Which stream.
+ * @param[out] stream Required zero stream; open on return. Closing it
+ * releases nothing and leaves the process's stream open: every program has
+ * its standard streams for as long as it runs.
+ * @par Errors A read or a write the system refuses returns
+ * TB_STREAM_OS_ERROR.
+ * @par Threading Thread-safe to open. The streams opened on one standard
+ * stream are the same stream: one thread reads standard input at a time,
+ * and writes of one stream from several threads may interleave.
+ */
+TB_API void tb_stream_open_standard(tb_stream_standard which, tb_stream *stream);
+
+/**
+ * @brief Whether a standard stream is an interactive terminal: a console on
+ * Windows, a TTY on Linux and macOS. A program draws its progress, colors
+ * its output and asks its questions only where one is.
+ * @param which Which stream.
+ * @return Whether a person can be typing at it, or reading it as it is
+ * written; as tb_process_input_is_terminal() and its peers say.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_stream_standard_is_terminal(tb_stream_standard which);
 
 #endif

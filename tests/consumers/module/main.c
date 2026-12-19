@@ -24,8 +24,8 @@ int main(void)
     {
         status = EXIT_SUCCESS;
     }
-    tb_module_registry_destroy(modules);
-    if (tb_app_profiles_find(profiles, "fixture_kiosk") != NULL)
+    if (tb_module_registry_destroy(modules) != 0 ||
+        tb_app_profiles_find(profiles, "fixture_kiosk") != NULL)
     {
         status = EXIT_FAILURE;
     }

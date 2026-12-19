@@ -273,6 +273,17 @@ TB_API tb_data_result tb_data_define_format(tb_data_registry *registry,
                                             const tb_data_format_info *info);
 
 /**
+ * @brief Remove a format and its migrations, as a native module that is
+ * unloaded removes the formats it registered, so that they are registered
+ * again. Its root type stays: remove it with tb_data_remove_type().
+ * @param registry Required; no document of the format may be alive.
+ * @param name Required; the format's name.
+ * @return OK, after which the registry calls none of the format's
+ * migrations; or NOT_FOUND with the registry unchanged.
+ */
+TB_API tb_data_result tb_data_remove_format(tb_data_registry *registry, const char *name);
+
+/**
  * @brief Register the migration of a format from one version to the next.
  * A file of version `from` is given to it, then to the migration from
  * `from + 1`, up to the format's version.

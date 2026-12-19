@@ -58,6 +58,167 @@ bundle the engine with your distribution. The exported CMake target carries
 include paths and linkage; it does not package the application's runtime files.
 See [desktop releases](releasing.md) for badger's reference layouts.
 
+## A program that draws: the shader libraries
+
+The renderer draws with the engine's own shaders. It finds those of its
+device's backend already compiled in a **shader library**,
+`Shaders/<backend>.tbsl`, in the shader files it is given
+([shaders](shaders.md), [the shader cache](shader-cache.md)). A program
+that ships carries one library for each backend its platform builds, beside
+its executable, as `badger` itself does.
+
+The engine's build compiles them, and the SDK holds them, in
+`bin/Shaders/`. A program takes them with one line of CMake:
+
+```cmake
+add_executable(my_game main.c)
+target_link_libraries(my_game PRIVATE TenaciousBadger::badger)
+badger_target_shaders(my_game)
+```
+
+After `my_game` is built, the libraries are copied to `Shaders/` beside it,
+or to `Contents/Resources/Shaders` of a macOS bundle. That is where
+`tb_app_run()` looks. A program with a renderer of its own mounts the
+directory it is in and gives it to the renderer
+(`tb_renderer_options::shader_vfs`), as `examples/window` does.
+
+| | What `badger_target_shaders()` copies |
+| --- | --- |
+| An installed SDK (`find_package`) | The SDK's `bin/Shaders/*.tbsl` |
+| The engine in the program's tree (FetchContent) | What the engine's build writes. `TB_BUILD_SHADERS` is off there by default: turn it on before the engine is added, `set(TB_BUILD_SHADERS ON CACHE BOOL "" FORCE)`, or the call stops the configuration and says so |
+
+`badger_shader_backends(<variable>)` gives the backends whose libraries a
+program gets: `d3d12;d3d11;opengl;vulkan` on Windows, `metal;opengl` on
+macOS, `opengl;vulkan` on Linux, and nothing for an engine built without
+them.
+
+**A program without its libraries** still draws wherever its backend's
+shaders can be compiled when it starts: OpenGL, Vulkan and Metal by the
+engine's own compiler, Direct3D 11 by the compiler that is part of Windows.
+That is slower to start, and it is not what a program ships with. Direct3D
+12 needs DXC, which a player's machine does not have: there the renderer
+is not made, and `tb_renderer_create()` fails with what was looked for and
+what to do:
+
+```
+renderer: Shaders/d3d12.tbsl is not in the shader files given (in CMake,
+badger_target_shaders() puts the engine's beside a program;
+docs/consuming.md), and there is no shader compiler: ...
+```
+
+The null backend (`--renderer null`, for tests) draws nothing and needs no
+shaders.
+
+## What a static program holds
+
+`badger_static` is an archive with one object for each source file of the
+library, and a linker takes an object only when something refers to a symbol
+it defines. A program linked with it therefore carries what it calls, and
+not the rest: a program that prints holds no window system, no GPU backend,
+no GUI and no Ruby.
+
+That is checked, not assumed. `tools/check_static_contents.py` reads a
+static program for the symbols it holds, and the library's objects for
+which object defines each and which subsystem the object is of, by its
+source's directory. It fails when the program holds a subsystem it was told
+it must not, and says which object refers to what:
+
+```
+python tools/check_static_contents.py --program build/debug/bin/hello \
+    --objects build/debug/src/CMakeFiles/badger_static.dir --without ruby --without windowing
+```
+
+The examples run it in this tree, as the tests
+`examples.<name>.holds_only_what_it_calls`, whose output says each
+program's size and how many of the library's objects it holds. These sizes
+are of a Debug build on Windows, where the C library is linked in too:
+
+| Program | What it uses | Holds none of | Size |
+| --- | --- | --- | --- |
+| `hello` | Formatted output, the library's version | Ruby, windowing, RHI, renderer, GUI | 1.3 MiB |
+| `isolation_thread` | Threads, a mutex | Ruby, windowing, RHI, renderer, GUI | 1.4 MiB |
+| `isolation_file` | The file system, paths | Ruby, windowing, RHI, renderer, GUI | 1.4 MiB |
+| `isolation_window` | The window system | Ruby, RHI, renderer, GUI | 1.5 MiB |
+| `isolation_image` | The bitmap decoders | Ruby, windowing, RHI, renderer, GUI | 1.8 MiB |
+| `isolation_data` | The data model | Ruby, windowing, RHI, renderer, GUI | 1.9 MiB |
+| `isolation_gpu_buffer` | The RHI, on the null backend | Ruby, renderer, GUI | 2.4 MiB |
+| `isolation_simulation` | The game loop, with no window | Ruby, RHI, renderer, GUI | 2.5 MiB |
+| `isolation_console_app` | The application runner, `console` profile | Ruby | 8.7 MiB |
+
+Three of them hold more than they call, and each has an issue:
+
+- **A console program on `tb_app_run()` holds every front**, a window's
+  among them, with its renderer and its GUI. The runner's one entry runs
+  whichever front a profile names while the program runs, and a description
+  with no profile means a window, so no arrangement of the library's
+  sources can leave the window out: the API has to change (#676). Until
+  then, a console program that must be small is written without the runner,
+  as `hello` and `tests/consumers/foundation` are.
+- **A simulation with no window holds the window system**: the game loop is
+  one source for its timing and for the window it may be given (#675).
+- **A device on the null backend holds the platform's other backends** and
+  the window their swap chains name (#677).
+
+## Which library a program runs with
+
+A program is compiled with one set of headers and runs with a library. With
+the shared library those are found at two different times, and are not
+always the same release. Each answers for itself:
+
+| Asked of | What | How |
+| --- | --- | --- |
+| The headers, when compiling | The version the program is built with | `TB_VERSION_STRING`, `TB_VERSION_RELEASE`, and the numbers `TB_VERSION_MAJOR`, `TB_VERSION_MINOR`, `TB_VERSION_PATCH` (`badger/version.h`); `TB_ABI_VERSION` (`badger/runtime.h`) |
+| The library, while running | The version the program loaded | `tb_runtime_version_string()`, `tb_runtime_version_release()`, `tb_runtime_version_major()`, `tb_runtime_version_minor()`, `tb_runtime_version_patch()`, `tb_runtime_abi()`, or all four numbers with `tb_runtime_version_get()` |
+
+Those are primitives: they report, and decide nothing. One call compares
+the two by the library's own rule, and says why not and what to do:
+
+```c
+#include "badger/runtime.h"
+
+const tb_runtime_version built = TB_RUNTIME_VERSION_BUILT;
+char why[TB_RUNTIME_MESSAGE_CAPACITY] = {0};
+
+if (tb_runtime_check(&built, why, sizeof(why)) != TB_RUNTIME_OK)
+{
+    tb_fmt_print_error("%s\n", why);
+    return EXIT_FAILURE;
+}
+```
+
+**The rule.** A program built with one version runs with a library of
+another when:
+
+- their ABI versions are the same. `TB_ABI_VERSION` is the library's one
+  ABI version: it grows when something built before could no longer run
+  soundly, and a native module's descriptor carries the same number
+  ([modules](modules.md));
+- their major versions are the same;
+- before 1.0.0, their minor versions are the same, since until then a minor
+  version may break its callers;
+- from 1.0.0, the library's minor version is the program's or a later one.
+
+A patch version never matters. `tb_runtime_check()` returns which of these
+did not hold (`TB_RUNTIME_ABI_MISMATCH`, `TB_RUNTIME_MAJOR_MISMATCH`,
+`TB_RUNTIME_MINOR_MISMATCH`, `TB_RUNTIME_TOO_OLD`). It refuses nothing
+itself: what a program does about a mismatch is the program's to say, and a
+program with a rule of its own reads the numbers and applies it.
+`tb_runtime_check_versions()` is the same rule for any two versions.
+
+A program with no headers asks the same functions. From Python:
+
+```python
+library = ctypes.CDLL("badger.dll")
+library.tb_runtime_version_string.restype = ctypes.c_char_p
+print(library.tb_runtime_version_string().decode())
+```
+
+Every public API is **experimental** until 1.0.0: its signature and its
+meaning may change in any minor version. What the library exports is listed
+in [`api-symbols.txt`](api-symbols.txt), so that a function added, removed
+or renamed is a line of a pull request's diff
+([from Python](#from-python-and-what-is-exported)).
+
 ## Extending the runtime with native modules
 
 A project that takes the engine either way has `badger_add_module()` and
@@ -101,3 +262,44 @@ a separate FetchContent consumer linked to the dynamic library. These tests run
 in both Debug and Release. SDK archives are extracted and their C ABI is checked
 again outside the build tree. Downstream programs can use the same documented
 ABI without the engine's internal sources or a third-party wrapper.
+
+## From Python, and what is exported
+
+A public operation is a plain C function, so a foreign-function interface
+reaches it with no header and no wrapper. `tests/ffi/ctypes_smoke.py` is a
+Python program that consumes the installed shared library through `ctypes`,
+and does one thing in each of several modules: it asks the library its
+version and is refused as a program of another ABI; adds with overflow
+checked; allocates and counts; reads the clock; measures, searches and
+validates UTF-8 strings; writes, reads and removes a file with a name
+outside ASCII; parses JSON into an arena and reads it, and is told where
+text that is not JSON goes wrong; and runs its own Python functions on the
+job system's worker threads.
+
+```
+python tests/ffi/ctypes_smoke.py --prefix stage/sdk
+```
+
+It then checks the whole interface by name (`tests/ffi/api_symbols.py`):
+
+- **Every function the public headers declare with `TB_API` resolves in the
+  shared library.** A function declared and never defined, defined and not
+  exported, or exported under another name fails the check on the platform
+  where that is so.
+- **The functions are the ones in [`api-symbols.txt`](api-symbols.txt)**, a
+  sorted list kept in the repository. A function added, removed or renamed
+  without the list fails the check; with it, the change is a line of the
+  pull request's diff. One command writes the list again from the headers:
+
+  ```
+  python tests/ffi/api_symbols.py --include include --update
+  ```
+
+- **Functions defined inline are counted, and are out of reach**: they are
+  in no library. They are the small math of `badger/math.h` and a few
+  constructors of `badger/gui.h`
+  ([conventions](conventions.md#headers-and-prefixes)).
+
+The suite runs both against the build tree, as
+`ffi.python_calls_the_library_and_finds_every_function`, and CI runs them
+against the installed SDK and against the SDK's archive once extracted.
