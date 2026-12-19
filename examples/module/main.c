@@ -194,7 +194,8 @@ static bool tour_profile(const tb_command_call *call, const host *program)
                                        .profile = board,
                                        .callbacks = {.terminal_draw = count_draw, .user = &draws},
                                        .frames = 2,
-                                       .terminal = terminal});
+                                       .terminal = terminal},
+                        NULL);
     tb_terminal_close(terminal);
     (void)tb_command_print(call, "profile    %s: \"%s\", ran %d frames\n", board->name,
                            board->title, draws);

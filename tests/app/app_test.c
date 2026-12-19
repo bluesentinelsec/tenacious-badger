@@ -245,8 +245,8 @@ TB_TEST(app_run, a_stub_is_refused_and_nothing_of_it_is_called)
     tb_app_desc web = desc;
 
     web.profile = tb_app_profile_web();
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, TB_APP_EXIT_NOT_IMPLEMENTED);
-    TB_TEST_EXPECT_INT(tb_app_run(&web), ==, TB_APP_EXIT_NOT_IMPLEMENTED);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, TB_APP_EXIT_NOT_IMPLEMENTED);
+    TB_TEST_EXPECT_INT(tb_app_run(&web, NULL), ==, TB_APP_EXIT_NOT_IMPLEMENTED);
     TB_TEST_EXPECT_INT(record.starts, ==, 0);
     TB_TEST_EXPECT_INT(record.stops, ==, 0);
 }
@@ -286,14 +286,14 @@ TB_TEST(app_run, a_console_program_is_its_main)
                               .arguments = values};
     const tb_app_desc silent = {.name = "tb_app_test", .profile = tb_app_profile_console()};
 
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 7);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 7);
     TB_TEST_EXPECT_INT(record.mains, ==, 1);
     TB_TEST_EXPECT_INT(record.count, ==, 2);
     TB_TEST_EXPECT_STRING(record.first, ==, "--verbose");
     TB_TEST_EXPECT(record.complete);
     TB_TEST_EXPECT(record.nothing_else);
     /* A console program without a main does nothing, and succeeds. */
-    TB_TEST_EXPECT_INT(tb_app_run(&silent), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&silent, NULL), ==, 0);
 }
 
 /* ---------------------------------------------------------------------------
@@ -394,7 +394,7 @@ TB_TEST(app_run, a_console_gui_draws_reads_its_keys_and_puts_the_terminal_back)
 
     /* Two keys, an arrow, and the key that quits; the one after is never read. */
     tb_terminal_feed(terminal, "ab\x1b[Bqz", 7);
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 5);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 5);
     TB_TEST_EXPECT_INT(record.starts, ==, 1);
     TB_TEST_EXPECT_INT(record.stops, ==, 1);
     TB_TEST_EXPECT(record.complete);
@@ -426,7 +426,7 @@ TB_TEST(app_run, a_console_gui_follows_the_terminals_size_and_ends_with_its_inpu
     tb_terminal_resize_virtual(terminal, &larger);
     tb_terminal_feed(terminal, "x", 1);
     tb_terminal_end_input(terminal);
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(record.resizes, ==, 1);
     TB_TEST_EXPECT_UINT(record.resized.columns, ==, 60);
     TB_TEST_EXPECT_UINT(record.resized.rows, ==, 20);
@@ -454,13 +454,13 @@ TB_TEST(app_run, a_console_gui_stops_after_its_frames_and_when_its_start_refuses
                         .terminal = terminal};
 
     tb_terminal_feed(terminal, "abc", 3);
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(record.terminal_draws, ==, 2);
     TB_TEST_EXPECT_INT(record.events, ==, 1);
     TB_TEST_EXPECT(!tb_terminal_is_raw(terminal));
 
     desc.callbacks.user = &refused;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 1);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 1);
     TB_TEST_EXPECT_INT(refused.starts, ==, 1);
     TB_TEST_EXPECT_INT(refused.stops, ==, 0);
     TB_TEST_EXPECT_INT(refused.terminal_draws, ==, 0);
@@ -471,7 +471,7 @@ TB_TEST(app_run, a_console_gui_stops_after_its_frames_and_when_its_start_refuses
     TB_TEST_REQUIRE_UINT(tb_terminal_enter_raw(terminal, NULL), ==, TB_TERMINAL_OK);
     desc.callbacks.user = &record;
     desc.frames = 1;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT(tb_terminal_is_raw(terminal));
     tb_terminal_close(terminal);
 }
@@ -489,7 +489,7 @@ TB_TEST(app_run, a_console_gui_without_a_terminal_fails_and_calls_nothing)
                                             .stop = record_stop,
                                             .user = &record},
                               .frames = 1};
-    const int status = tb_app_run(&desc);
+    const int status = tb_app_run(&desc, NULL);
 
     if (status == 0)
     {
@@ -636,7 +636,7 @@ static bool window_event(tb_app *app, const tb_window_event *event, void *user)
 static tb_app_desc window_desc(app_case *made, app_record *record, const tb_app_profile *profile)
 {
     return (tb_app_desc){.name = "tb_app_test",
-                         .profile = profile,
+                         .profile = profile != NULL ? profile : tb_app_profile_desktop(),
                          .callbacks = {.start = window_start,
                                        .tick = window_tick,
                                        .frame = window_frame,
@@ -662,7 +662,7 @@ TB_TEST(app_run, a_desktop_application_runs_its_frames_with_a_gui)
     require_windowing();
     open_case(&made);
     const tb_app_desc desc = window_desc(&made, &record, NULL);
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(record.starts, ==, 1);
     TB_TEST_EXPECT_INT(record.stops, ==, 1);
     TB_TEST_EXPECT(record.complete);
@@ -701,7 +701,7 @@ TB_TEST(app_run, a_games_defaults_are_its_design_and_a_light_copy_is_light)
                                          "display.stretch_aspect", "keep"),
                          ==, TB_SETTING_OK);
     const tb_app_desc desc = window_desc(&made, &record, &windowed);
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(record.frames, ==, 4);
     TB_TEST_EXPECT(!record.has_gui || record.look_followed);
     TB_TEST_EXPECT_UINT(record.policy.design_width, ==, 1920);
@@ -724,7 +724,7 @@ TB_TEST(app_run, a_description_changes_its_profiles_design_and_look)
     desc.design_width = 640;
     desc.design_height = 360;
     desc.look = "solarized";
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_UINT(record.policy.design_width, ==, 640);
     TB_TEST_EXPECT_UINT(record.policy.design_height, ==, 360);
     TB_TEST_EXPECT(!record.has_gui || record.look_followed);
@@ -747,7 +747,7 @@ TB_TEST(app_run, a_profile_with_no_such_window_mode_leaves_the_setting_alone)
                          ==, TB_SETTING_OK);
     tb_app_desc desc = window_desc(&made, &record, &odd);
     desc.frames = 2;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(record.frames, ==, 2);
     TB_TEST_EXPECT(
         !tb_setting_has_layer(made.engine.display.window_mode, TB_SETTING_LAYER_DEFAULT_FILE));
@@ -763,7 +763,7 @@ TB_TEST(app_run, an_application_without_settings_of_its_own_is_given_them)
     require_windowing();
     tb_app_desc desc = window_desc(NULL, &record, NULL);
     desc.frames = 2;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT(record.complete);
     TB_TEST_EXPECT_INT(record.frames, ==, 2);
 }
@@ -779,14 +779,14 @@ TB_TEST(app_run, a_refused_start_fails_the_run_and_a_quit_gives_its_status)
     require_windowing();
     open_case(&made);
     tb_app_desc desc = window_desc(&made, &refused, NULL);
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 1);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 1);
     TB_TEST_EXPECT_INT(refused.starts, ==, 1);
     TB_TEST_EXPECT_INT(refused.frames, ==, 0);
     TB_TEST_EXPECT_INT(refused.stops, ==, 0);
 
     desc.callbacks.user = &quit;
     desc.frames = 50;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 9);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 9);
     TB_TEST_EXPECT_INT(quit.frames, ==, 2);
     TB_TEST_EXPECT_INT(quit.stops, ==, 1);
     close_case(&made);
@@ -806,19 +806,19 @@ TB_TEST(app_run, closing_asks_the_application_and_escape_is_its_own)
     tb_app_desc desc = window_desc(&made, &asked, NULL);
     desc.frames = 50;
     desc.callbacks.closing = window_closing;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(asked.closings, ==, 2);
     TB_TEST_EXPECT_INT(asked.frames, ==, 2);
     TB_TEST_EXPECT_INT(asked.stops, ==, 1);
 
     desc.callbacks.closing = NULL;
     desc.callbacks.user = &unasked;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(unasked.frames, ==, 2);
 
     desc.callbacks.user = &escaped;
     desc.frames = 4;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(escaped.frames, ==, 4);
     TB_TEST_EXPECT(escaped.events >= 1);
     close_case(&made);
@@ -835,7 +835,7 @@ TB_TEST(app_run, a_simulated_phone_is_a_window_of_its_designs_shape)
     open_case(&made);
     tb_app_desc desc = window_desc(&made, &record, tb_app_profile_mobile());
     desc.simulate = true;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(record.frames, ==, 4);
     TB_TEST_EXPECT_UINT(record.window.mode, ==, TB_WINDOW_MODE_WINDOWED);
     TB_TEST_EXPECT_UINT(record.window.height, >, record.window.width);
@@ -865,14 +865,14 @@ TB_TEST(app_run, a_simulated_phone_turns_its_design_only_where_permitted)
                          ==, TB_SETTING_OK);
     tb_app_desc desc = window_desc(&made, &held, tb_app_profile_mobile());
     desc.simulate = true;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_UINT(held.window.width, >, held.window.height);
     TB_TEST_EXPECT_UINT(held.policy.design_width, ==, 390);
     TB_TEST_EXPECT_UINT(held.policy.design_height, ==, 844);
 
     desc.callbacks.user = &turned;
     desc.orientations = TB_ORIENTATION_ANY;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_UINT(turned.policy.design_width, ==, 844);
     TB_TEST_EXPECT_UINT(turned.policy.design_height, ==, 390);
     close_case(&made);
@@ -929,7 +929,7 @@ TB_TEST(app_run, the_look_is_set_and_toggled_and_kept_in_the_settings)
     open_case(&made);
     tb_app_desc desc = window_desc(&made, &record, NULL);
     desc.callbacks.start = look_start;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT(record.look_changed);
     TB_TEST_EXPECT_INT(record.frames, ==, 4);
 
@@ -940,7 +940,7 @@ TB_TEST(app_run, the_look_is_set_and_toggled_and_kept_in_the_settings)
                          ==, TB_SETTING_OK);
     desc.callbacks.start = window_start;
     desc.callbacks.user = &unknown;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(unknown.frames, ==, 4);
     close_case(&made);
 }
