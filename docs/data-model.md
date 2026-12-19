@@ -340,7 +340,7 @@ A row of the table, `tb_data_member`, holds:
 | `kind` | What it holds: a `tb_data_kind` |
 | `offset`, `size` | Where it is and how large an element is: `TB_DATA_MEMBER(type, member)` |
 | `count` | Elements, for an array: `TB_DATA_MEMBER_ARRAY(type, member)` |
-| `minimum`, `maximum` | Its range; with both 0, any number. One bound alone is written with `INFINITY` for the other |
+| `minimum`, `maximum` | Its range; with both 0, any number. One bound alone is written with `HUGE_VAL` for the other |
 | `default_json` | Its default, as JSON text; NULL for its kind's own |
 | `choices`, `choice_count` | An enumeration's names |
 | `doc` | A sentence for people: a tooltip, a schema's description |

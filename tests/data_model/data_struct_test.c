@@ -77,7 +77,7 @@ static const tb_data_member hero_members[] = {
     {.name = "distance",
      .kind = TB_DATA_KIND_FLOAT,
      .minimum = 0,
-     .maximum = INFINITY,
+     .maximum = HUGE_VAL,
      TB_DATA_MEMBER(hero, distance)},
     {.name = "job",
      .kind = TB_DATA_KIND_ENUM,

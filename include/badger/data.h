@@ -803,7 +803,7 @@ typedef struct tb_data_member
      * after another, share an expander. NULL for none. */
     const char *group;
     /** The least a number is, and each number of a vector; with `maximum`
-     * both 0, any. One bound alone is written with `INFINITY` for the other. */
+     * both 0, any. One bound alone is written with `HUGE_VAL` for the other. */
     double minimum;
     double maximum;             /**< The most a number is. */
     double step;                /**< What an editor's arrow steps by; 0 is 1, or 0.1 of a float. */
