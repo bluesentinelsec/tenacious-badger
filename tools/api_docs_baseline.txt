@@ -9,7 +9,6 @@ gui.h 1053
 license.h 4
 line_editor.h 4
 log.h 2
-memory.h 5
 naming.h 4
 options_menu.h 1
 package.h 5
