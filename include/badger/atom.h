@@ -81,7 +81,7 @@ typedef struct tb_atom_table tb_atom_table;
  * @brief Create an empty table.
  * @param allocator Where the table and its atoms get their memory, or NULL
  * for the engine's heap. It is copied.
- * @return The table; never NULL.
+ * @return The table, the caller's to release with tb_atom_table_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API tb_atom_table *tb_atom_table_create(const tb_allocator *allocator);
@@ -95,7 +95,7 @@ TB_API tb_atom_table *tb_atom_table_create(const tb_allocator *allocator);
  * for the engine's heap. It is copied. The table calls it only while it
  * holds its own lock, so an allocator that nothing else uses need not be
  * thread-safe.
- * @return The table; never NULL.
+ * @return The table, the caller's to release with tb_atom_table_destroy(); never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  * @par Threading Thread-safe; tables are independent of one another.
  */
@@ -108,7 +108,8 @@ TB_API tb_atom_table *tb_atom_table_create_shared(const tb_allocator *allocator)
  */
 TB_API void tb_atom_table_destroy(tb_atom_table *table);
 
-/** @brief Number of distinct atoms in a table. @param table Required non-null. */
+/** @brief Number of distinct atoms in a table. @param table Required non-null.
+ * @return The count; 0 for a new table. */
 TB_API size_t tb_atom_table_count(const tb_atom_table *table);
 
 /**
@@ -117,8 +118,8 @@ TB_API size_t tb_atom_table_count(const tb_atom_table *table);
  * @param bytes The bytes, which are copied when they are new to the table;
  * may be NULL only when `length` is 0.
  * @param length Number of bytes. They may include zero bytes.
- * @return The atom for those bytes: the same pointer every time the same
- * bytes are interned in this table. Never NULL.
+ * @return The atom for those bytes: the same pointer every time the same bytes are interned in
+ * this table. It is the table's, valid until the table is destroyed. Never NULL.
  * @par Errors Exhaustion calls the memory failure handler and ends the process.
  */
 TB_API const char *tb_atom_new(tb_atom_table *table, const char *bytes, size_t length);
@@ -144,8 +145,8 @@ TB_API const char *tb_atom_int(tb_atom_table *table, long long value);
  * @param table Required non-null.
  * @param bytes The bytes to look for; may be NULL only when `length` is 0.
  * @param length Number of bytes.
- * @return The atom for those bytes, or NULL when they were never interned in
- * this table. The table is not changed.
+ * @return The atom for those bytes, the table's and valid until the table is destroyed, or NULL
+ * when they were never interned in this table. The table is not changed.
  */
 TB_API const char *tb_atom_find(const tb_atom_table *table, const char *bytes, size_t length);
 
