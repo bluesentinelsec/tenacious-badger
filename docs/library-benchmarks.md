@@ -1,0 +1,356 @@
+# The library benchmarks
+
+What the library is held to, what proves each benchmark, and how each
+stands. [AGENTS.md](../AGENTS.md#the-library-benchmarks) says why they
+exist and how they are kept; decision
+[0035](decisions/0035-library-benchmarks.md) records them. They are not the
+performance benchmarks that `tb_bench` times ([benchmarks](benchmarks.md)),
+though some of them are measured with it.
+
+The library must build, with no `badger` host, no studio and no Ruby: a
+command-line utility, a daemon, a desktop application, a 2D game, a 3D
+game, an editor, and a framework of a developer's own made from its
+primitives.
+
+## How to read this page
+
+Each benchmark has a letter, as the author gave them. Each row says what
+must be true, what proves it, and how it stands:
+
+- **Met**: a test that runs with the suite proves it.
+- **Partial**: some of it is proven, or it is possible and nothing proves
+  it. The row says what is missing, and links its issue.
+- **Not met**: it cannot be done today.
+- **Waits**: it needs a decision that is the author's
+  ([open questions](../AGENTS.md#open-questions)).
+
+A row is changed by the pull request that changes how it stands. The work
+is tracked in #666.
+
+## The score
+
+The benchmarks give a score out of 100, by these weights. A category's
+points are the share of its rows that are met, with a partial row counting
+half.
+
+| Category | Weight | Rows that count |
+| --- | --- | --- |
+| Correctness and reliability | 20 | The suite, the sanitizers and the analyzers on every platform; N, K's soak |
+| Primitive API quality | 15 | A, B, the standards of ownership, errors, conventions and threading |
+| Productivity API quality | 20 | The productivity targets, D, O |
+| Composability and customization | 15 | C, E, the three ways |
+| Performance | 10 | The performance rows |
+| Portability and independent consumption | 10 | A, the examples on three platforms |
+| Documentation and consistency | 5 | P, Q |
+| Extensibility and compatibility | 5 | L, M, N |
+
+The score is worked out when the first milestone's proofs are in place: a
+number before then would be an impression, which is what the benchmarks
+exist to replace.
+
+Whatever it scores, the library fails outright while any of these is true:
+
+| Hard failure | How it stands |
+| --- | --- |
+| The library requires the host executable | Not so: consumers link `badger` or `badger_static` alone (`consumers.static`, the installed-SDK checks in CI) |
+| The productivity layer cannot be used on its own | Not so for the runner and the GUI; the pause and options screens are the host's today (O) |
+| A primitive is out of reach beneath the productivity layer | Not so where measured; nothing yet proves it for every subsystem (E) |
+| A default cannot be replaced without giving up the others | **So today**: the runner's timing, input and rendering are replaced only by leaving the runner (C) |
+| A core operation requires Ruby | Not so |
+| A native consumer must include a private header | Not so for what consumers do today; the host's screens are not public (#479, #480) |
+| An ownership or error contract is ambiguous | Not measured for every function (Q) |
+| An important capability can be tested only by launching the studio | Not so: demos' logic and windows are tested without one; the same must hold of examples |
+
+## API quality
+
+### The standards
+
+| Standard | How it stands |
+| --- | --- |
+| Independent consumption | Met for a console program; not for one with a window (A) |
+| Primitive independence | Partial: possible everywhere looked, proven by a consumer for files alone (B) |
+| Productivity independence | Partial: the runner and the GUI need neither the command line nor the studio; the pause and options screens are the host's (O) |
+| Composability | Partial: the layers mix in the tree's own tests; no test compares them (E) |
+| No hidden dependencies | Partial: no subsystem starts audio, jobs, file logging or Ruby behind a caller. A game loop with a window opens gamepads and makes an input; the runner reads and writes a settings file. One source file of the runner names the window, the renderer and the GUI, so a console program on it links them (B) |
+| Explicit ownership | Partial: about four in ten of the functions that return a pointer or a handle say in their own comment who releases it (Q) |
+| Controllable defaults | Partial: settings and callbacks; the runner's loop, input and frame are not replaced (C) |
+| Error transparency | Partial: 48 result types with names, by one convention. `gui.h` has 195 functions that return `bool` for more than one reason, and `tb_app_run()` gives an exit code with its reason on standard error alone |
+| Consistent conventions | Partial: descriptions are `_desc`, `_options`, `_config` and `_spec`; lifecycles are `create`/`destroy` and `open`/`close`; a failure's detail comes four ways |
+| Thread safety | Met for the statement: every public function has one, checked in the suite. Not judged for truth |
+| Runtime extensibility | Partial: registries for profiles, widget kinds, looks, data types and formats, behaviors, commands; a module is lent only the GUI's and the profiles' (M) |
+| Hot reload | Partial (N) |
+| ABI honesty | Partial: a module of another ABI is refused; a consumer cannot ask the library its version (L) |
+| Documentation | Partial (P, Q) |
+| Testability | Met in the tree: the GUI, the loop, the runner and the demos' windows are tested with no window and no GPU. A consumer's own tests have less: the test framework and the golden-image comparison are not installed |
+
+### A. The independent consumer
+
+Three programs outside the library consume it: a C17 console program, a C17
+graphical program, and a Python program through `ctypes`. None changes the
+tree, copies an engine source, includes a private header or needs the host.
+The C programs pass with the shared library and with the static one.
+
+| What | Proof | Stands |
+| --- | --- | --- |
+| A console program, static and shared, against an installed SDK | `consumers.static`, `tests/consumers/shared` and `tests/consumers/foundation`, in CI on every platform | Met |
+| A graphical program, static and shared, against an installed SDK | None: no outside program opens a window, and nothing says how a consumer gets the shader libraries the renderer loads | Not met |
+| A Python program reaching the public interfaces | `tests/ffi/ctypes_smoke.py`, in CI against the installed SDK, calls 13 of 2,453 functions. 70 functions are `static inline` and out of its reach (59 of `math.h`, 11 of `gui.h`) | Partial |
+
+### B. Primitive isolation
+
+Every primitive works with only its documented prerequisites.
+
+A test of the tree that links the whole library and happens not to call
+another subsystem does not prove isolation. A program that links only what
+it names does.
+
+| A developer can | Proof | Stands |
+| --- | --- | --- |
+| Open a window without a Ruby VM | Possible (`tb_window_system_open()`, `tb_window_create()`) | Partial: no program proves it |
+| Read a file without the application runner | `tests/consumers/foundation`, against the installed SDK | Met |
+| Start a thread without a renderer | Possible (`thread.h`) | Partial: no program proves it |
+| Decode an image without a GPU device | Possible (`tb_bitmap_decode()`) | Partial: no program proves it |
+| Make a GPU buffer without a scene | Possible (`tb_rhi_device_create()`, `tb_rhi_buffer_create()` on the null backend) | Partial: no program proves it |
+| Use the data model without a project | Possible (`tb_data_registry_create()`) | Partial: no program proves it |
+| Run a simulation with no window | Possible on an injected clock; the loop requires the engine's whole family of settings | Partial |
+| Link a console program that holds no windowing, GPU backend or Ruby | Nothing looks at what a static consumer holds. By the sources, a console program on the runner links the window and the renderer | Not met |
+
+### C. The escape hatches
+
+A developer on the runner (`tb_app_run`) replaces one default and keeps the
+rest.
+
+| Replaced | Stands |
+| --- | --- |
+| The frame's timing | Not met: the loop takes a clock (`tb_game_loop_options`), and the runner passes none |
+| The input mapping | Partial: the loop's contexts are cleared and loaded; the runner cannot be given an input, or told to make none |
+| A render pass | Partial: the `draw` callback and `tb_renderer_draw_custom()` record inside the scene's pass; no pass of a caller's own, with its targets and its place in the frame |
+| A subsystem's allocator | Partial: the VFS, JSON, scripts, fonts, terminals, packages, containers and decoders take one; the GUI, the renderer, the RHI, the mixer, jobs, the data model, scenes, input, settings and windows do not |
+| Where resources are loaded from | Partial: a VFS mounts a source of the application's (`tb_vfs_source_functions`); the runner keeps its VFS to itself |
+
+### L. ABI and maturity
+
+| What | Proof | Stands |
+| --- | --- | --- |
+| A module of another ABI is refused with a reason | `tests/module`: the descriptor's version and the runtime's identity | Met |
+| A consumer asks the library its version while it runs | | Not met: the version is two strings of a header |
+| A removed or renamed public symbol is seen in review | | Not met: no list of what is exported is kept |
+| Every public API has a maturity, said in one place | [AGENTS.md](../AGENTS.md), principle 16: all are experimental until 1.0.0. No header says so | Partial |
+| A client built against one SDK runs on a newer compatible library | Not asked before 1.0.0 | Waits for 1.0.0 |
+
+### M. Registry extensibility
+
+A native module from outside the tree adds an entry to each registry, with
+no change to the core, linked statically and loaded dynamically.
+
+| Entry added | Proof | Stands |
+| --- | --- | --- |
+| An application profile | `module_registry.*`, `consumers.static_module`, `module_shared.*` | Met |
+| A GUI widget kind, a look | `tb_gui_register_class()` and `tb_gui_register_look()`, with no module's test and no way to take one back (#617) | Partial |
+| A component type | `tb_data_define_type()`, `tb_scene_add_behavior()`; a module is not lent the registry | Partial |
+| A serializer | `tb_data_define_format()`, `tb_data_add_migration()`; a module is not lent the registry; there is no registry of importers or decoders | Partial |
+| A command | `tb_command_register()`; a module is not lent the registry | Partial |
+| A module built against an installed SDK | | Not met (#616) |
+
+### N. Hot reload
+
+| Replaced while running | Proof | Stands |
+| --- | --- | --- |
+| A shader | | Not met: nothing in the renderer watches or reloads one |
+| A GUI layout file | `gui_watch.a_watched_file_is_loaded_again_when_it_changes`, by polling | Met |
+| A GUI theme | `gui_theme_file.watched_files_load_again_as_they_change`, by polling | Met |
+| A native module | `module_shared.*`: unloaded and loaded by hand; no state carried over, and a GUI's kinds and looks cannot be taken back (#617) | Partial |
+| An asset | | Not met: there is no asset system |
+| A script | | Not met |
+| A file changed on disk is noticed without polling | | Not met: no directory watching on any platform |
+
+### Q. Documentation consistency
+
+| What | Proof | Stands |
+| --- | --- | --- |
+| Every public function states its threading contract | `tools/check_contracts.py`, in the suite: 2,452 functions | Met |
+| Every public function has a comment with its purpose | All 2,453 do; no check keeps it so | Partial |
+| Every parameter and result is documented | 542 functions with parameters name none, and 628 that return a value do not say what; more than half are `gui.h`'s | Not met |
+| Every public function states ownership, lifetime, errors and preconditions where it has them | About four in ten of those that return a pointer or a handle say who releases it | Not met |
+| A function of one layer names its counterpart | | Partial: `app.h` and `gui.h` do |
+
+## Productivity
+
+### The productivity targets
+
+Calls a developer makes on the productivity layer, with the primitive layer
+beneath for full control. A target is a design aim: explicit, understandable
+code is preferred to a clever one-liner.
+
+| Task | Target | Today | Stands |
+| --- | --- | --- | --- |
+| Open a window | 1 to 3 | 1: `tb_app_run()` | Met |
+| Load and display an image | 3 to 5 | 8: a stream, a bitmap, its facts, an image, two releases, a draw | Partial |
+| Play an audio file | 1 to 3 | 8, all primitives: the runner has no sound (#614) | Not met |
+| A mapped action from a key and a pad | 1 to 3 | 7 in code, about 5 from a file | Partial |
+| A ticking application | One description | One, for a window; a program with a terminal or with no front has no tick | Partial |
+| A GUI button | One declaration | One | Met |
+| Save and load application state | 1 to 3 | Preferences through settings: 2. A structure: node by node | Partial |
+| Switch the rendering backend | One setting | One at start; while running, only the options menu switches | Partial |
+| Start background work | One call | `tb_jobs_run()`; the runner hands out no scheduler | Met |
+| Run a headless service | One description | One; nothing stops it cleanly on a signal | Partial |
+
+### D. The minimal useful application
+
+The smallest meaningful program of each profile, as an example, with its
+lines and concepts counted.
+
+| Profile | Proof | Stands |
+| --- | --- | --- |
+| Console: arguments, a file processed, errors, an exit code | | Not met: no example |
+| Desktop: a window, a GUI, input, a preference kept, a clean exit | | Not met: no example |
+| Game: a display, a scene, mapped input, a simulation, a sprite, sound | | Not met: no example; about 250 lines of infrastructure today |
+
+### P. Discoverability
+
+| What | Proof | Stands |
+| --- | --- | --- |
+| A reference of the public C API | Doxygen, built by hand (`make doc`) | Partial: not built or published by CI |
+| A cheat sheet of the C API | | Not met: Ruby has one |
+| A minimal example for each major subsystem | `@code` in most headers, compiled by nothing | Partial |
+| Examples of each layer, and a page on choosing one | | Not met |
+
+## Capability
+
+Each profile has a reference application, an example under `examples/`.
+
+### F. Console application: a file transformation utility
+
+| Capability | Stands |
+| --- | --- |
+| Argument parsing, configuration, logging, filesystem, streams of any size in bounded memory | Met in the library (`cli.h`, `command.h`, `log.h`, `fs.h`, `stream.h`) |
+| Tested without spawning a process | Met in the library (`tb_command_main()` with its streams given) |
+| Environment variables, the standard streams as streams | Partial |
+| Errors with one structure across modules | Partial |
+| Cancellation, progress on a terminal | Not met |
+| The reference application, and a file of several gigabytes in bounded memory | Not met: no example |
+
+### G. Desktop application: a text editor or a file browser
+
+| Capability | Stands |
+| --- | --- |
+| Menus, tool bars, resizable layouts, dialogs, shortcuts, mouse, scrolling, text editing, themes, kept preferences, high DPI | Met in the library; proven by demos, which are the studio's |
+| Docked panels, an asset browser, a 3D viewport in an editor | Met, by the level designer demo |
+| Keyboard navigation and accessibility | Partial: roles and names for every widget; no bridge to the systems' assistive technology (#647) |
+| The system's clipboard | Not met: the GUI's clipboard is the process's own |
+| Several windows | Not met: a renderer draws to one window (#632) |
+| Input methods, right-to-left and shaped text | Not met |
+| The reference application as an example | Not met: the text editor and the file browser are demos |
+
+### H. Console GUI: a terminal system monitor
+
+| Capability | Stands |
+| --- | --- |
+| Colors and styles, resizing, the terminal put back on every exit | Met |
+| Keys, windows of a screen, a line of input | Partial: primitives, with no focus and no layout |
+| Scrolling content, tables, widgets | Waits: the toolkit's shape is an open question (#610) |
+| Updates on a timer | Not met: the runner waits for a key forever |
+| The processor, memory and processes of the system | Not met |
+| The reference application | Not met |
+
+### I. 2D game: a small platformer
+
+| Capability | Stands |
+| --- | --- |
+| Input mapping; a pad that goes and comes back | Met |
+| Sprites | Partial: six calls from a file to an image |
+| Sprite animation | Partial: frames and clips; nothing plays or draws one |
+| Cameras | Partial: a view; no camera that follows |
+| Audio | Partial: buses and clips; no music stream, WAV alone |
+| Scene transitions | Partial: of GUI screens; a frame's fade is the host's |
+| Collision queries | Partial: 3D boxes, spheres and rays; nothing in 2D |
+| Deterministic replay | Partial: recorded and replayed in memory; no file |
+| Saved games | Not met |
+| The reference application | Not met |
+
+### J. 3D game: a third-person prototype
+
+| Capability | Stands |
+| --- | --- |
+| Cameras, configurable quality, a backend switched with handles kept | Met |
+| Meshes and materials, animated characters, lighting, scenes, profiling | Partial |
+| Shadows, asset streaming, a model decoder | Not met |
+| Collision | Waits: the scope of physics is an open question |
+| The reference application | Not met |
+
+### K. Daemon: a background asset-processing service
+
+| Capability | Stands |
+| --- | --- |
+| Worker threads, headless running | Met |
+| Task scheduling | Partial: dependencies and two priorities; no cancel, delay or bound |
+| Structured logging | Partial: fixed fields; no keys and values, no JSON |
+| Filesystem watching, configuration reloaded, cancellation, a clean stop on a signal | Not met |
+| The reference application, and a soak under load | Not met |
+
+### O. The polished game
+
+A small complete game on the productivity layer, whose developer wrote its
+rules and no infrastructure.
+
+| The library gives, unasked | Stands |
+| --- | --- |
+| Keyboard and gamepad menu navigation; display settings applied; a clean shutdown | Met |
+| A pad that goes: the game pauses and waits | Partial: no prompt is drawn |
+| An options menu | Partial: its logic is the library's, its screen the host's |
+| Pause and resume | Partial: the loop pauses; the menu is the host's |
+| Audio settings applied | Partial: one call, which only the host makes |
+| A main menu, saved games, a frame's transitions | Not met |
+
+## Composability
+
+### E. Two implementations, one outcome
+
+The same small application from primitives alone and on the productivity
+layer, compared by a test that runs with the suite: what is drawn, its
+state, its input, what it owns, how it fails, and its cost.
+
+| What | Stands |
+| --- | --- |
+| Both draw through one primitive, and a frame is captured from either | Met in the library (`tb_canvas_*`, `tb_renderer_capture_next_frame()`) |
+| Pixels with no GPU, to compare on any machine | Not met: the null backend draws nothing, and there is no software backend |
+| The comparison | Not met |
+
+### The same application three ways
+
+The first benchmark. A small 2D game with a GUI, saved games and sound:
+**A** from primitives alone; **B** on the productivity layer; **C** as B,
+with its rendering, input mapping, resource loading and timing replaced.
+
+| Measure | Wanted | Stands |
+| --- | --- | --- |
+| Behavior | The three alike | Not met: B and C cannot be written yet |
+| Application code | B about half of A | |
+| Steady-state cost | B within 5% of A | |
+| Customization | C replaces each default alone | |
+| Reuse | C keeps most of what B saved | |
+
+## Performance
+
+Measured with `tb_bench` and compared between builds; no frame rate is a
+target.
+
+| What | Stands |
+| --- | --- |
+| A change compared with its base in CI | Met: "Benchmarks against the base", which reports and never fails |
+| Median, 95th percentile, operations a second, peak memory, allocations | Partial: the fastest time of each case; percentiles and allocations for the GUI alone |
+| A primitive against the native call it wraps | Partial: against the C library; no platform primitive |
+| The productivity layer against its primitive | Partial: `tb_jobs_for()` against a loop |
+| A GUI of 1,000 widgets; 100,000 small tasks | Met |
+| 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Not met |
+| 100,000 instances drawn | Not met: no instancing |
+| 100,000 and 1,000,000 entities | Waits: the ECS is an open question |
+
+## The milestones
+
+| Milestone | Proves | Stands |
+| --- | --- | --- |
+| 1. The library architecture | A, B, L, M, Q | Under way |
+| 2. The productivity architecture | The targets, D, F, G, H, K | Not started |
+| 3. Game development expertise | I, O | Not started |
+| 4. The escape hatches | C, E, the three ways | Not started |

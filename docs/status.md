@@ -21,6 +21,11 @@ gaps) or **not started**. Gaps link their issues.
 | Running other programs, and the working directory | Done | `tb_process_run()`: a program found on PATH, its arguments passed exactly, its streams inherited, captured or discarded, with a time limit. See [platforms](platforms.md#running-another-program). |
 | Async I/O and directory watching | Not started | Directory watching is what hot reload needs. |
 
+## The library benchmarks
+
+What the library is held to as a library, benchmark by benchmark, is the
+scorecard: [library benchmarks](library-benchmarks.md). The work is #666.
+
 ## Rendering
 
 | Area | Status | Notes |
@@ -55,7 +60,7 @@ gaps) or **not started**. Gaps link their issues.
 | ECS | Not started | See AGENTS.md, Open Questions. |
 | Physics | Not started | |
 | Console and cvars | Partial | Settings, config files and the command line exist; the drop-down console and its commands do not. See [settings](settings.md). |
-| Hot reload | Not started | Shader hot reload in development builds is the only reload today. |
+| Hot reload | Partial | A GUI's layout files and theme files are loaded again when they change, by polling. A native module is unloaded and loaded by hand. Shaders, assets and scripts are not reloaded, and no platform watches a directory. |
 
 ## Studio and demos
 

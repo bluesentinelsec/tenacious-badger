@@ -87,6 +87,18 @@ The runtime is general-purpose: it must support first-person and third-person
 studio and its **demos**, each of which proves a subsystem, keep the runtime
 honest: every feature must serve something playable or usable.
 
+**It is a RAD framework with a game developer's expertise, not a game engine
+that also makes other things.** The library alone, with no `badger` host, no
+studio and no Ruby, must build a command-line utility, a daemon, a desktop
+application, a 2D game, a 3D game, an editor, and a framework of a
+developer's own made from its primitives. What it knows of games is offered
+wherever a program wants it, and is never a prerequisite of a program that
+does not. It is held to the control of SDL, the simplicity of Raylib, the
+productivity of Godot and the systems of Unreal, without requiring any one
+application architecture. [The library benchmarks](#the-library-benchmarks)
+say how that is proven, and decision
+[0035](docs/decisions/0035-library-benchmarks.md) records it.
+
 ## Guiding Principles
 
 1. **C and native APIs only.** No third-party packages. Anything the platform does not provide (containers, JSON, compression, image/audio decoding, UI) we write ourselves. The one exception is mruby, which we vendored and own as engine code: it is no longer a dependency or a fork, and it follows every rule here with no exemptions (see [Scripting](#scripting-mruby)). The project's C idioms (see [Engineering Standards](#engineering-standards)) are binding. They cover warnings as errors, zero-initialization, explicit ownership, arenas, `goto` cleanup, checked arithmetic and Doxygen on public APIs.
@@ -120,6 +132,36 @@ honest: every feature must serve something playable or usable.
     - **The high level never hides the low one.** A caller drops down for one thing without giving up the rest, and nothing the high level does is out of the low level's reach.
     - **Both levels are fast.** The high level costs a caller its opinions, never its frame rate.
     - **Both levels are documented as such**, each naming the other, so that a reader knows which one they hold and where the other is.
+11. **The library stands alone.** `badger` and `badger_static` are the product. The host, the studio, the command line and Ruby are consumers of it, as any outside program is.
+    - **An unrelated C17 program consumes it through its public headers alone**: no private header, no engine source copied, no change to this tree, and no host executable. It works with the shared library and with the static one.
+    - **Core operations never require Ruby**, and nothing needs the studio to be built, run, tested or shipped.
+    - **A foreign-function interface reaches it.** A public operation is a plain C function with a plain C signature, so that Python's `ctypes` calls it. A macro may shorten a call and is never the only way to make one.
+    - **A high-level API works without the command line or the studio**, and a primitive works without the high-level API over it.
+12. **A subsystem starts only what it documents.** Nothing is initialized behind a caller's back.
+    - **Every primitive works with only its documented prerequisites.** A window opens without a Ruby VM. A file is read without the application runner. A thread starts without a renderer. An image is decoded without a GPU device. A GPU buffer is made without a scene. The data model is used without a project. A simulation runs with no window.
+    - **Starting one subsystem never starts an unrelated one.** What a function needs it is given, as an argument or a field; it reaches for no global that another subsystem must have set up.
+    - **A program carries what it calls.** A console program linked statically holds no windowing, no GPU backend and no Ruby.
+    - **Major functionality is tested with no window and no GPU**, on fixtures and the null backend, so that a test of a rule never waits on a device.
+13. **Opinions are replaced one at a time.** This is the test of principle 10: a program that follows the productivity layer takes back one decision and keeps the rest.
+    - **Each default is replaced independently**: the frame's timing, the input mapping, a render pass, a subsystem's allocator, where resources are loaded from. Replacing one never means giving up the runner, the menus or any other convenience.
+    - **The layers mix freely.** Rendering, audio and input are used without scenes or actors. The runtime is used without the application runner. A caller's own tasks run on the engine's job system, and a caller's own widgets sit in the GUI's grid.
+    - **The same program is built three ways and compared**: from primitives alone, on the productivity layer, and on the productivity layer with its internals replaced. The three behave alike, the second is much the smallest, and the third keeps most of what the second saved.
+14. **Game development expertise, offered and never imposed.** Productivity is of two kinds, and the second never becomes a prerequisite of the first.
+    - **General productivity** serves any program: an application's lifecycle, configuration and its persistence, background work, GUI layout, resources, and errors with a structure. A daemon and a desktop tool use it as a game does.
+    - **Domain productivity** is what shipping games teaches: actions, contexts and rebinding; whose gamepad is whose; resolution policies and safe areas; fixed ticks, interpolation and frame pacing; music, effects and volume categories; cameras, materials and render paths; cooking, streaming and reload; scenes and their transitions; saved games; pause and options menus worked by a controller; graphics presets; recorded input, replay and golden images.
+    - **A game's developer writes the game's rules, not infrastructure.** A main menu, settings, pause and resume, a pad that goes and comes back, saving and loading, audio and display settings, transitions and a clean shutdown are the library's work, done once.
+    - **Each of them stands on a primitive anyone may use**, and none is needed to make a program that is not a game.
+15. **Easy to hold, and honest about failure.** An API is judged by what a developer must know to use it, not by how much it can do.
+    - **Essential complexity is what is counted**: the calls and the concepts a task needs. A window is one to three calls, a sound played is one to three, a mapped action is one to three, a button is one declaration, a running application is one description. [The library benchmarks](#the-library-benchmarks) hold the targets. Explicit, understandable code is still preferred to a clever one-liner: a target is never met by hiding a decision.
+    - **Conventions are the same everywhere**: how a thing is named, described, made, released and reported failed ([conventions](docs/conventions.md)). A developer who has used one module guesses the next one right.
+    - **Failure is discoverable and actionable, and never swallowed.** A caller learns that an operation failed, why, and what to do next. Nothing fails silently, and no error is only a log line.
+    - **Ownership is never a guess.** Every allocation, handle and borrowed pointer says who releases it and how long it lasts.
+    - **It is found without being taught.** A developer who knows C writes a first program of each profile from the reference and the examples, without reading the engine's sources.
+16. **Better now, stable at 1.0.0.** Until the author declares 1.0.0, a public API that can be made better is changed.
+    - **A breaking change needs no permission and no apology**: a function is renamed, reshaped or removed when that serves these principles. The pull request moves every caller in the tree, and the release notes say what changed and what to write instead.
+    - **Nothing is kept for old callers.** No deprecated alias, no compatibility shim, no second way left beside the better one: before 1.0.0 they are clutter that every reader pays for.
+    - **Every public API has a maturity**: experimental, stable or deprecated. All of them are experimental until 1.0.0, and say so in one place. After it, a stable API keeps its signature and its meaning within a major version.
+    - **A mismatch is refused, never run.** A module or a consumer built for another ABI is told so with a reason, at load, even while everything is experimental.
 
 ## Where we borrow from
 
@@ -261,6 +303,84 @@ and the contract of each is written down ([modules](docs/modules.md)).
   back on every exit. Its primitives are the terminal and the screen
   ([terminal](docs/terminal.md)); a widget toolkit over them follows the
   graphical one's shape.
+
+## The Library Benchmarks
+
+The library is judged by benchmarks of its own, harder than a game engine's
+or a general C library's. They are of three classes: **API quality** (is it
+well designed), **productivity** (how much work does it take away) and
+**capability** (what can be built with it). Each benchmark, what proves it
+and how it stands today are in
+[`docs/library-benchmarks.md`](docs/library-benchmarks.md), the
+**scorecard**. Principles 11 to 16 are what the benchmarks assume; this
+section says how they are kept.
+
+- **A benchmark is passed by a test, never by an impression.** Its proof is
+  a program that builds and a test that runs with the suite. A benchmark
+  with no such proof is not met, whatever the code can do.
+- **Reference applications prove capability.** Each profile has one: a file
+  transformation utility for `console`, an asset-processing service for a
+  daemon, a text editor or file browser for `desktop`, a system monitor for
+  `console_gui`, a platformer for a 2D game, a third-person prototype for a
+  3D one. They are **examples**: programs under `examples/` that consume
+  the library as an outside project does, through its public headers, and
+  that build both in this tree and alone against an installed SDK. They are
+  not studio plugins and not demos, and they never use the host.
+- **The same application three ways is the first benchmark.** A small game
+  with a GUI, saved games and sound is built from primitives alone, on the
+  productivity layer, and on the productivity layer with its rendering,
+  input mapping, resource loading and timing replaced. The three are
+  compared by tests on every change: equal behavior, the second with about
+  half the application's code of the first, and a steady-state cost within
+  5% of it.
+- **Cost is measured and compared, not guessed.** A primitive is compared
+  with the native call it wraps, the productivity layer with its primitive,
+  and whole workloads at stated scales (`tb_bench`). What is kept is a
+  baseline to compare a change against, on the hardware we own, not a frame
+  rate to reach. An overhead found is written down, never hidden.
+- **The scorecard is kept by the pull request that moves it.** A change
+  that adds or reshapes a public API says which benchmark it serves, and
+  updates the scorecard's row when it changes how one stands.
+
+The API quality standards, each a row of the scorecard:
+
+| Standard | What passes | Priority |
+| --- | --- | --- |
+| Independent consumption | An unrelated C17 program consumes the library without the host | Critical |
+| Primitive independence | Low-level APIs work without initializing high-level systems | Critical |
+| Productivity independence | High-level APIs work without the command line or the studio | Critical |
+| Composability | Primitive and productivity calls combine freely | Critical |
+| No hidden dependencies | Starting one subsystem starts no unrelated one | Critical |
+| Explicit ownership | Every allocation and resource has a documented owner and lifetime | Critical |
+| Controllable defaults | Every high-level opinion is overridden or turned off | Critical |
+| Error transparency | Failures are discoverable and actionable, and never swallowed | Critical |
+| Consistent conventions | Naming, configuration, errors and lifecycles are predictable | High |
+| Thread safety | Every API documents its threading contract, and it is checked | High |
+| Runtime extensibility | New implementations register without editing central code | High |
+| Hot reload | What is reloaded keeps its handles across the replacement | High |
+| ABI honesty | A consumer of another ABI is refused with a reason; after 1.0.0, a compatible library never breaks one | High |
+| Documentation | Every public operation has a reference, and common tasks have examples | High |
+| Testability | Major functionality is tested with no window and no GPU | High |
+
+**What fails the library outright**, whatever else it scores:
+
+- The library requires the host executable.
+- The productivity layer cannot be used on its own.
+- A primitive is out of reach beneath the productivity layer.
+- A default cannot be replaced without giving up the others.
+- A core operation requires Ruby.
+- A native consumer must include a private header.
+- An ownership or error contract is ambiguous.
+- An important capability cannot be tested without launching the studio.
+
+The benchmarks are met in four milestones, each proven before the next is
+leaned on: the library architecture (independent consumers, both library
+variants, isolated primitives, ownership and errors, registration from
+outside); the productivity architecture (a desktop application and a
+headless service with no repeated infrastructure); game development
+expertise (a complete small 2D game whose developer wrote only its rules);
+and the escape hatches (parts of those programs rebuilt from primitives
+while the rest of the productivity layer stays).
 
 ## Target Hardware
 
@@ -637,6 +757,7 @@ its command registry (`badger/command.h`). The executable holds only its
   - tests that every "not implemented" default fails with a clear message.
   - leave escape hatches in order to test the game loop a specified number of frames.
 - **CI.** Windows, Linux and macOS each build everything and run the full suite, their own platform adapter's tests included. Tests of a backend run where that backend exists: D3D12 on Windows.
+- **Examples.** Every program under `examples/` builds twice in CI on each desktop platform: in this tree, and alone against the installed SDK, as an outside project would build it. Each carries its own tests, and a directory added under `examples/` is found without editing a list.
 - Every interface, platform requirement and capability tier is documented under `docs/`.
 
 
@@ -767,6 +888,8 @@ These C and workflow standards are binding for all project code.
 - Tests should document intent: state specifically what is being checked and why. This can be helpful when deciding whether to deprecate or update a failing test.
 - Treat automated tests as essential evidence of correctness. Unit-test business rules and edge cases; use integration tests to check that modules work together.
 - Keep tests repeatable and independent of execution order.
+- Test a rule where no device is needed: on a fixture, the null backend or fed events, with no window and no GPU. A capability that can be tested only by launching the studio is not tested.
+- Test a command, a tool or a service in the process that tests it, by calling its entry with arguments and streams, before any test that spawns it.
 
 ### Design Principles
 - Give each module one clear responsibility. Keep unrelated behavior out of the same module, and make module boundaries visible in the public API.
@@ -790,6 +913,8 @@ These C and workflow standards are binding for all project code.
 ### Public API Documentation
 - Document every public function, type, macro, and global symbol; use Doxygen-compatible comments.
 - For public functions, document parameters, return values, ownership and lifetime, valid inputs, and error behavior where applicable.
+- Every public function's comment answers the same questions: its purpose, its parameters, what it returns, how it fails, its threading contract, who owns what it takes and gives, how long that lasts, and what must be true before the call. A function of one layer names its counterpart in the other. The aim is every public function, and a check enforces whatever a check can.
+- Every major subsystem has a minimal example, and where it has two layers, one of each. Common tasks are found from a cheat sheet of the C API, as the Ruby API has.
 - Document programmer intent for particularly important functions, functions that may be a frequent source of change, and code that is likely to violate the principle of least surprise.
 
 ### Package Dependencies
@@ -808,6 +933,7 @@ These C and workflow standards are binding for all project code.
 
 ### Error Contracts
 - Give each fallible function a clear, consistent way to report failure. Document which outputs are valid on success and failure, and handle or propagate every failure result.
+- A failure tells its caller what failed, why, and what to do next. A function that can fail for more than one reason says which; a log line is never the only report of an error, and no failure is swallowed.
 - Keep cleanup centralized, using the established `goto` cleanup pattern where it fits.
 
 ### Concurrency
@@ -835,6 +961,7 @@ These C and workflow standards are binding for all project code.
 - Follow semantic versioning (non-negotiable).
 - During initial development, start versions at 0.1.0. Increment only the minor version to reflect new features, and the patch version for bug fixes or trivial changes. The app will stay on 0.x.x until the author indicates the app is ready for 1.0.0.
 - App versions should be defined in ONE location to avoid version drift.
+- Before 1.0.0, a breaking change to a public API is an ordinary change (principle 16): make it when it makes the API better, move every caller in the same pull request, keep no alias or shim for the old form, and say in the release notes what changed and what to write instead. It increments the minor version, as a feature does.
 
 ### Clarity and Explicitness
 - Optimize for code that a human can understand quickly, not for the fewest lines. Keep functions focused on one task and short enough to follow without jumping across unrelated logic.
@@ -866,6 +993,7 @@ Work on this project passes between many agents and sessions. These rules keep e
 ### Pull requests
 
 - One focused change, with a summary, the rationale, the validation and the known gaps. The body ends with `Closes #N` or `Part of #N`.
+- **A change to a public API says three things:** which layer each new function is of and what its counterpart is, which [library benchmark](#the-library-benchmarks) it serves, and what it breaks, with what a caller writes instead. It updates the scorecard's row when it changes how a benchmark stands.
 - **Stacked pull requests:**
   - Branch each one from its parent, and bring changes in with merges, never rebases.
   - Once a parent is squash-merged, its child conflicts with `main`. Where `main`'s copy of a conflicting file equals the parent's tip, take the child's side.
@@ -946,6 +1074,17 @@ Tests and agents may run on the author's real devices.
 | Dock | A container whose user arranges its panels: in groups of tabs, split across and down, or floating |
 | Panel | A widget a dock holds, with an id a workspace names it by, a title, and a tab |
 | Workspace | A dock's arrangement as data: which panel is where, in a versioned JSON file, kept between runs |
+| Library benchmark | An acceptance criterion of the library itself, of API quality, productivity or capability, passed by a test; not a performance benchmark, which `tb_bench` times |
+| Scorecard | `docs/library-benchmarks.md`: each library benchmark, what proves it, and how it stands |
+| Example | A program under `examples/` that consumes the library as an outside project does, built in this tree and alone against an installed SDK; never a demo, which the studio runs |
+| Reference application | The example that proves a profile's capability benchmark: a console utility, a daemon, a desktop application, a console GUI, a 2D game, a 3D game |
+| Independent consumer | A program outside this tree that uses the library through its public headers alone, without the host, the studio or Ruby |
+| Prerequisite | What a caller must have made or started before a call, which the call's documentation names; a primitive has no other |
+| Escape hatch | The way one default of the productivity layer is replaced by a caller's own code while every other stays |
+| General productivity | What the productivity layer does for any program: lifecycle, configuration, background work, layout, resources, errors |
+| Domain productivity | What the productivity layer does because it knows games: actions, pads and their players, fixed ticks, saved games, game menus; never a prerequisite of general productivity |
+| Maturity | Whether a public API is experimental, stable or deprecated; all are experimental until 1.0.0 |
+| Breaking change | A change after which a correct caller of a public API no longer builds or no longer behaves the same; ordinary before 1.0.0 |
 | Highlighter | A function of an application's that a text box asks for the ranges of its text in view drawn in colors of their own |
 | File browser | A widget that shows a directory's entries as a list or as icons, read a part an update |
 | File dialog | A file browser shown modally to open a file, save one, or choose a folder; drawn by the engine, never the operating system's |
