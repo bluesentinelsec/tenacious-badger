@@ -3,7 +3,6 @@
 
 #include "badger/memory.h"
 #include "badger/str.h"
-#include "tb_test.h"
 
 #include <string.h>
 
@@ -19,14 +18,18 @@ memory_file *memory_storage_find(memory_storage *storage, const char *name)
     return NULL;
 }
 
-void memory_storage_put(memory_storage *storage, const char *name, const void *bytes, size_t length)
+bool memory_storage_put(memory_storage *storage, const char *name, const void *bytes, size_t length)
 {
     memory_file *file = memory_storage_find(storage, name);
 
+    /* No check of the test framework's here: a store runs this on a worker,
+     * and the framework's checks are the test thread's alone. */
     if (file == NULL)
     {
-        TB_TEST_REQUIRE(storage->count < MEMORY_FILES_MOST);
-        TB_TEST_REQUIRE(tb_str_length(name) < MEMORY_NAME_CAPACITY);
+        if (storage->count >= MEMORY_FILES_MOST || tb_str_length(name) >= MEMORY_NAME_CAPACITY)
+        {
+            return false;
+        }
         file = &storage->files[storage->count];
         storage->count++;
         memcpy(file->name, name, tb_str_length(name) + 1);
@@ -39,6 +42,7 @@ void memory_storage_put(memory_storage *storage, const char *name, const void *b
     {
         memcpy(file->bytes, bytes, length);
     }
+    return true;
 }
 
 void memory_storage_free(memory_storage *storage)
@@ -83,7 +87,10 @@ static tb_fs_result memory_store(void *context, const char *name, const void *by
     {
         return storage->refuse;
     }
-    memory_storage_put(storage, name, bytes, length);
+    if (!memory_storage_put(storage, name, bytes, length))
+    {
+        return TB_FS_NO_SPACE;
+    }
     storage->stores++;
     return TB_FS_OK;
 }

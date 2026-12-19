@@ -38,8 +38,9 @@ tb_save_storage memory_storage_table(memory_storage *storage);
 /* A file by name, or NULL. */
 memory_file *memory_storage_find(memory_storage *storage, const char *name);
 
-/* Put a file of the test's own in the storage, in place of one of its name. */
-void memory_storage_put(memory_storage *storage, const char *name, const void *bytes,
+/* Put a file of the test's own in the storage, in place of one of its name;
+ * false when the storage has no room for another file. */
+bool memory_storage_put(memory_storage *storage, const char *name, const void *bytes,
                         size_t length);
 
 /* Release every file. */

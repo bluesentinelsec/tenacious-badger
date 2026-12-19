@@ -293,9 +293,9 @@ TB_TEST(save_store, lists_the_slots_newest_first_each_with_its_state)
     TB_TEST_REQUIRE_UINT(
         tb_save_write(store, "a", &(tb_save_record){.written_seconds = 1000}, NULL), ==,
         TB_SAVE_OK);
-    memory_storage_put(&storage, "notes.txt", "not a save", 10);
-    memory_storage_put(&storage, "broken.save", "not a save either", 17);
-    memory_storage_put(&storage, "bad name.save", "x", 1);
+    TB_TEST_REQUIRE(memory_storage_put(&storage, "notes.txt", "not a save", 10));
+    TB_TEST_REQUIRE(memory_storage_put(&storage, "broken.save", "not a save either", 17));
+    TB_TEST_REQUIRE(memory_storage_put(&storage, "bad name.save", "x", 1));
     TB_TEST_EXPECT_UINT(tb_save_list(store, infos, 2), ==, 4);
     TB_TEST_EXPECT_STRING(infos[0].slot, ==, "a");
     TB_TEST_EXPECT_STRING(infos[1].slot, ==, "c");
@@ -422,7 +422,7 @@ TB_TEST(save_store, a_file_cut_short_or_with_lengths_that_lie_is_damaged)
     memcpy(copy, whole->bytes, length);
     for (size_t cut = 0; cut < length; cut++)
     {
-        memory_storage_put(&storage, "cut.save", copy, cut);
+        TB_TEST_REQUIRE(memory_storage_put(&storage, "cut.save", copy, cut));
         TB_TEST_CONTEXT("cut at %zu", cut);
         TB_TEST_EXPECT_UINT(tb_save_read(store, "cut", &data), ==, TB_SAVE_DAMAGED);
     }
@@ -430,7 +430,7 @@ TB_TEST(save_store, a_file_cut_short_or_with_lengths_that_lie_is_damaged)
     for (size_t at = 0; at < length; at++)
     {
         copy[at] ^= 0x80;
-        memory_storage_put(&storage, "bent.save", copy, length);
+        TB_TEST_REQUIRE(memory_storage_put(&storage, "bent.save", copy, length));
         TB_TEST_CONTEXT("byte %zu", at);
         TB_TEST_EXPECT_UINT(tb_save_read(store, "bent", &data), ==, TB_SAVE_DAMAGED);
         copy[at] ^= 0x80;
@@ -444,10 +444,10 @@ TB_TEST(save_store, a_file_cut_short_or_with_lengths_that_lie_is_damaged)
     copy[13] = (unsigned char)(checksum >> 8);
     copy[14] = (unsigned char)(checksum >> 16);
     copy[15] = (unsigned char)(checksum >> 24);
-    memory_storage_put(&storage, "later.save", copy, length);
+    TB_TEST_REQUIRE(memory_storage_put(&storage, "later.save", copy, length));
     TB_TEST_EXPECT_UINT(tb_save_read(store, "later", &data), ==, TB_SAVE_NEWER);
     /* And bytes after the end are not part of a save. */
-    memory_storage_put(&storage, "long.save", copy, length + 1);
+    TB_TEST_REQUIRE(memory_storage_put(&storage, "long.save", copy, length + 1));
     TB_TEST_EXPECT_UINT(tb_save_read(store, "long", &data), ==, TB_SAVE_DAMAGED);
     tb_save_store_close(store);
     memory_storage_free(&storage);
