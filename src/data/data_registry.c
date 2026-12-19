@@ -861,6 +861,30 @@ tb_data_result tb_data_add_migration(tb_data_registry *registry, const char *nam
     return TB_DATA_OK;
 }
 
+tb_data_result tb_data_remove_format(tb_data_registry *registry, const char *name)
+{
+    size_t found = 0;
+
+    TB_ASSERT(registry != NULL && name != NULL);
+    while (found < registry->format_count &&
+           !tb_str_equal(registry->formats[found]->info.name, name))
+    {
+        found++;
+    }
+    if (found == registry->format_count)
+    {
+        return TB_DATA_NOT_FOUND;
+    }
+    tb_data_format_destroy(registry->formats[found]);
+    /* The others keep the order they were registered in. */
+    for (size_t index = found; index + 1 < registry->format_count; index++)
+    {
+        registry->formats[index] = registry->formats[index + 1];
+    }
+    registry->format_count--;
+    return TB_DATA_OK;
+}
+
 tb_data_result tb_data_define_table(tb_data_registry *registry, const tb_data_type_info *info,
                                     const tb_data_field_info *fields, size_t count)
 {

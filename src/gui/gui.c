@@ -623,6 +623,65 @@ const tb_widget_class *tb_gui_class_at(const tb_gui *gui, size_t index)
     return index < gui->class_count ? gui->classes[index] : NULL;
 }
 
+const char *tb_gui_registry_result_name(tb_gui_registry_result result)
+{
+    switch (result)
+    {
+    case TB_GUI_REGISTRY_OK:
+        return "ok";
+    case TB_GUI_REGISTRY_NOT_FOUND:
+        return "not found";
+    case TB_GUI_REGISTRY_IN_USE:
+        return "in use";
+    }
+    return "unknown result";
+}
+
+size_t tb_gui_class_widget_count(const tb_gui *gui, const tb_widget_class *kind)
+{
+    TB_ASSERT(gui != NULL);
+    TB_ASSERT(kind != NULL);
+    size_t count = 0;
+
+    /* A slot in use holds a widget alive, or one destroyed whose kind is
+     * still to release it. */
+    for (size_t index = 0; index < gui->node_count; index++)
+    {
+        if (gui->nodes[index].in_use && gui->nodes[index].kind == kind)
+        {
+            count++;
+        }
+    }
+    return count;
+}
+
+tb_gui_registry_result tb_gui_unregister_class(tb_gui *gui, const char *name)
+{
+    TB_ASSERT(gui != NULL);
+    TB_ASSERT(name != NULL);
+    size_t found = 0;
+
+    while (found < gui->class_count && !tb_str_equal(gui->classes[found]->name, name))
+    {
+        found++;
+    }
+    if (found == gui->class_count)
+    {
+        return TB_GUI_REGISTRY_NOT_FOUND;
+    }
+    if (tb_gui_class_widget_count(gui, gui->classes[found]) > 0)
+    {
+        return TB_GUI_REGISTRY_IN_USE;
+    }
+    /* The others keep the order they were registered in. */
+    for (size_t index = found; index + 1 < gui->class_count; index++)
+    {
+        gui->classes[index] = gui->classes[index + 1];
+    }
+    gui->class_count--;
+    return TB_GUI_REGISTRY_OK;
+}
+
 /* ---------------------------------------------------------------------------
  * The tree.
  * ------------------------------------------------------------------------- */

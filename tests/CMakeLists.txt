@@ -273,6 +273,10 @@ set(TB_TEST_CASE_SOURCES
     # A native module linked into the program, and the registry that takes it.
     module/module_fixture.c
     module/module_test.c
+    # A module from outside the engine that adds an entry to each registry:
+    # the example's, compiled in as the program's own sources are.
+    module/module_kit_test.c
+    ../examples/module/kit.c
     gui/gui_grid_test.c
     gui/gui_listbox_test.c
     gui/gui_animate_test.c
@@ -280,6 +284,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_inspect_test.c
     gui/gui_keyboard_test.c
     gui/gui_looks_test.c
+    gui/gui_unregister_test.c
     gui/gui_paint_test.c
     gui/gui_table_test.c
     gui/gui_text_box_test.c
@@ -448,6 +453,7 @@ endif()
 # The cases of a native module loaded from its shared library need the shared
 # runtime that the module links, which of the test programs only this one has.
 tb_add_tests(tb_tests SOURCES ${TB_TEST_CASE_SOURCES} module/module_shared_test.c
+    module/module_kit_shared_test.c
     LIBRARIES TenaciousBadger::badger)
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
@@ -1090,6 +1096,16 @@ add_dependencies(tb_tests tb_module_fixture tb_library_fixture)
 set_source_files_properties(module/module_shared_test.c module/module_runtime_test.c PROPERTIES
     COMPILE_DEFINITIONS
     "TB_MODULE_FIXTURE_FILE=\"$<TARGET_FILE_NAME:tb_module_fixture>\";TB_MODULE_PLAIN_LIBRARY_FILE=\"$<TARGET_FILE_NAME:tb_library_fixture>\"")
+# The kit, examples/module/kit.c: a module from outside the engine, which adds
+# an entry to each registry. It is compiled into the test programs, and built
+# here as the shared library tb_tests loads. Its cases read its header.
+badger_add_module(NAME tb_module_kit SOURCES ../examples/module/kit.c SHARED)
+tb_configure_target(tb_module_kit)
+add_dependencies(tb_tests tb_module_kit)
+set_source_files_properties(module/module_kit_test.c module/module_kit_shared_test.c PROPERTIES
+    INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/examples/module")
+set_source_files_properties(module/module_kit_shared_test.c PROPERTIES
+    COMPILE_DEFINITIONS "TB_MODULE_KIT_FILE=\"$<TARGET_FILE_NAME:tb_module_kit>\"")
 badger_add_module(NAME tb_module_fixture_linked SOURCES module/module_fixture.c STATIC)
 tb_configure_target(tb_module_fixture_linked)
 add_executable(tb_module_consumer consumers/module/main.c)

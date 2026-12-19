@@ -12,14 +12,22 @@
  *
  * static bool weather_load(tb_module_host *host, char *error, size_t capacity)
  * {
- *     (void)error;
- *     (void)capacity;
- *     return host->gui != NULL && tb_gui_register_look(host->gui, &weather_look);
+ *     if (host->gui == NULL)
+ *     {
+ *         tb_fmt_buffer(error, capacity, "it adds a look, and was lent no GUI");
+ *         return false;
+ *     }
+ *     return tb_gui_register_look(host->gui, &weather_look);
  * }
  *
- * static void weather_unload(tb_module_host *host)
+ * static bool weather_unload(tb_module_host *host, char *error, size_t capacity)
  * {
- *     (void)host; // what it registered goes with the GUI
+ *     if (tb_gui_unregister_look(host->gui, weather_look.name) == TB_GUI_REGISTRY_IN_USE)
+ *     {
+ *         tb_fmt_buffer(error, capacity, "the GUI is drawn by its look: set another first");
+ *         return false;
+ *     }
+ *     return true;
  * }
  *
  * TB_MODULE_DEFINE(weather, "github.com/someone/weather", "1.2.0", weather_load, weather_unload)
@@ -43,11 +51,17 @@
  * - **One descriptor** (#tb_module): the ABI version it was built for, its
  *   name, its version, the runtime it was built against, and two
  *   functions. #TB_MODULE_DEFINE writes it.
- * - **A module adds only through registries**: kinds of widgets and looks
- *   of the GUI it is lent (badger/gui.h), application profiles
- *   (badger/app.h), and whatever else its host lends it. It edits no list.
- * - **A module removes what it added** in `unload`, where the registry it
- *   added to lets it, so that it can be loaded again.
+ * - **A module adds only through registries**, each lent by its host
+ *   (#tb_module_host): kinds of widgets and looks of a GUI (badger/gui.h),
+ *   application profiles (badger/app.h), types, components, formats and
+ *   migrations of the data model (badger/data.h), behaviors of the scenes
+ *   that run (badger/scene.h), and commands of the program's command line
+ *   (badger/command.h). It edits no list. A module that needs a registry
+ *   it was not lent refuses to load, and says which.
+ * - **A module removes what it added** in `unload`, so that it can be
+ *   loaded again, and so that no registry points into a library that is
+ *   gone. Where the host still uses what it added (a widget of its kind
+ *   exists), it refuses, removes nothing, and stays loaded.
  * - **A dynamic module shares its host's runtime.** It links the shared
  *   `badger` library and never a copy of its own, so that memory, handles
  *   and registries are one: what the runtime allocates for a module is
@@ -61,9 +75,12 @@
  *   never from the system's libraries, the working directory, or a search
  *   path (badger/library.h).
  *
- * The registry is both layers at once, small as it is: adding and loading
- * are primitives, which report and decide nothing; what a program loads,
- * and when, is the program's to say.
+ * **The two layers.** The primitive layer is the registry's
+ * tb_module_registry_add(), tb_module_registry_load() and
+ * tb_module_registry_unload(), which check, call and report, and decide
+ * nothing: what a program loads, and when, is the program's to say. The
+ * productivity layer is tb_module_registry_reload(), which is those two
+ * calls made in order for a module the registry holds.
  *
  * See docs/modules.md, and `cmake/BadgerModule.cmake` for
  * `badger_add_module()` and `badger_fetch_module()`.
@@ -85,25 +102,43 @@
 
 struct tb_gui;
 struct tb_app_profiles;
+struct tb_data_registry;
+struct tb_scene_stack;
+struct tb_command_registry;
 
 /** @brief The version of the contract between a module and its host. A
- * registry refuses a module built for another. */
-#define TB_MODULE_ABI 1u
+ * registry refuses a module built for another. 2 since the host lends the
+ * data model, the scenes and the commands, and `unload` may refuse. */
+#define TB_MODULE_ABI 2u
 
 /** @brief The symbol a dynamic module exports: a function that returns its
  * descriptor, of the type #tb_module_entry_function. */
 #define TB_MODULE_ENTRY "tb_module_entry"
 
 /**
- * @brief What a module may reach: what the program lends it. Each member
- * is optional, and a module that needs one it was not lent says so from
- * its `load`.
+ * @brief What a module may reach: the registries the program lends it.
+ * Each member is optional, NULL where the program has none, and a module
+ * that needs one it was not lent says so from its `load`. What each points
+ * at is the program's, and outlives the module's place in the registry.
  */
 typedef struct tb_module_host
 {
-    void *user;                       /**< The program's own, for modules written for it. */
-    struct tb_gui *gui;               /**< A GUI to register kinds of widgets and looks with. */
-    struct tb_app_profiles *profiles; /**< A registry of application profiles. */
+    void *user; /**< The program's own, for modules written for it. */
+    /** A GUI: kinds of widgets (tb_gui_register_class()), looks
+     * (tb_gui_register_look()) and named commands
+     * (tb_gui_register_command()). */
+    struct tb_gui *gui;
+    /** Application profiles (tb_app_profiles_add()). */
+    struct tb_app_profiles *profiles;
+    /** The data model: types and components (tb_data_define_type()), file
+     * formats and their migrations (tb_data_define_format(),
+     * tb_data_add_migration()). */
+    struct tb_data_registry *data;
+    /** The scenes that run: behaviors, which serve a component type
+     * (tb_scene_stack_add_behavior()). */
+    struct tb_scene_stack *scenes;
+    /** The commands of the program's command line (tb_command_register()). */
+    struct tb_command_registry *commands;
 } tb_module_host;
 
 /** @brief A module's descriptor. Written by #TB_MODULE_DEFINE; static, and
@@ -122,8 +157,12 @@ typedef struct tb_module
      * `error`, terminated; the module must then have left nothing behind.
      * Required. */
     bool (*load)(tb_module_host *host, char *error, size_t capacity);
-    /** Remove what `load` added. Optional. */
-    void (*unload)(tb_module_host *host);
+    /** Remove what `load` added, from every registry it added to. False
+     * refuses, with why in `error`, terminated, where the host still uses
+     * something of the module's, as a widget of a kind of its; the module
+     * must then have removed nothing, and it stays loaded. NULL for a
+     * module with nothing to remove. */
+    bool (*unload)(tb_module_host *host, char *error, size_t capacity);
 } tb_module;
 
 /** @brief The type of a dynamic module's entry, #TB_MODULE_ENTRY. */
@@ -193,7 +232,10 @@ typedef enum tb_module_result
     TB_MODULE_REFUSED,          /**< Its `load` returned false. */
     TB_MODULE_UNAVAILABLE,      /**< Its shared library could not be loaded. */
     TB_MODULE_ENTRY_MISSING,    /**< Its shared library does not export #TB_MODULE_ENTRY. */
-    TB_MODULE_NOT_FOUND         /**< No module of the name is in the registry. */
+    TB_MODULE_NOT_FOUND,        /**< No module of the name is in the registry. */
+    /** Its `unload` returned false: the host still uses what it added. It
+     * stays loaded, as it was. */
+    TB_MODULE_BUSY
 } tb_module_result;
 
 /** @brief Bytes of an error's message, its NUL included. */
@@ -223,9 +265,20 @@ typedef struct tb_module_registry tb_module_registry;
  */
 TB_API tb_module_registry *tb_module_registry_create(const tb_module_host *host);
 
-/** @brief Unload every module, the last loaded first, and release the
- * registry. NULL is ignored. */
-TB_API void tb_module_registry_destroy(tb_module_registry *registry);
+/**
+ * @brief Unload every module, the last loaded first, and release the
+ * registry.
+ *
+ * A module that refuses to unload is left as it is: what it registered
+ * stays registered, and its library stays loaded for the life of the
+ * process, since closing it would leave the host's registries pointing at
+ * code that is gone. Unload such a module first
+ * (tb_module_registry_unload()) to learn why it refuses.
+ * @param registry A registry, or NULL to do nothing. What its host lends
+ * is still alive.
+ * @return How many modules refused to unload; 0 when every one went.
+ */
+TB_API size_t tb_module_registry_destroy(tb_module_registry *registry);
 
 /**
  * @brief Take a module linked into the program: check its descriptor, and
@@ -259,10 +312,37 @@ TB_API tb_module_result tb_module_registry_load(tb_module_registry *registry, co
 /**
  * @brief Unload a module by its name: call its `unload`, and close its
  * library when it was loaded from one. It may then be added or loaded
- * again.
- * @return #TB_MODULE_OK, or #TB_MODULE_NOT_FOUND.
+ * again. A primitive; tb_module_registry_reload() is its counterpart.
+ * @param registry Required.
+ * @param name Required; the module's name. It may be the descriptor's own
+ * string, which is not read once the library is closed.
+ * @param[out] error Optional; says why on failure.
+ * @return #TB_MODULE_OK; #TB_MODULE_NOT_FOUND; or #TB_MODULE_BUSY when the
+ * module's `unload` refused, with the module, its library and the registry
+ * as they were.
  */
-TB_API tb_module_result tb_module_registry_unload(tb_module_registry *registry, const char *name);
+TB_API tb_module_result tb_module_registry_unload(tb_module_registry *registry, const char *name,
+                                                  tb_module_error *error);
+
+/**
+ * @brief Unload a module and take it again from where it came: the same
+ * descriptor for one linked in, and the same file, read again, for one
+ * loaded from a shared library, so that a file built anew replaces the code
+ * that ran. The productivity layer, made of tb_module_registry_unload()
+ * and tb_module_registry_add() or tb_module_registry_load(), which a
+ * program calls itself to load from another file or to do something
+ * between the two.
+ *
+ * The module carries nothing over: it removes what it added, and adds it
+ * again. It is taken last in the registry's order.
+ * @param registry Required. @param name Required; the module's name.
+ * @param[out] error Optional; says why on failure.
+ * @return #TB_MODULE_OK; #TB_MODULE_NOT_FOUND, or #TB_MODULE_BUSY, with the
+ * registry as it was; or what taking it again returned, with the module no
+ * longer in the registry.
+ */
+TB_API tb_module_result tb_module_registry_reload(tb_module_registry *registry, const char *name,
+                                                  tb_module_error *error);
 
 /** @brief How many modules the registry holds. */
 TB_API size_t tb_module_registry_count(const tb_module_registry *registry);

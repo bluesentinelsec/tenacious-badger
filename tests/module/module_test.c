@@ -85,11 +85,17 @@ TB_TEST(module_registry, a_module_linked_in_adds_what_it_brings_and_takes_it_awa
     TB_TEST_EXPECT_UINT(kiosk->version, ==, 3);
     TB_TEST_EXPECT_UINT(tb_app_profiles_count(made.profiles), ==, engine + 1);
 
-    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME), ==, TB_MODULE_OK);
+    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME, &error), ==,
+                        TB_MODULE_OK);
+    TB_TEST_EXPECT_STRING(error.message, ==, "");
     TB_TEST_EXPECT_INT(made.loads, ==, 0);
     TB_TEST_EXPECT_UINT(tb_module_registry_count(made.modules), ==, 0);
     TB_TEST_EXPECT_POINTER(tb_app_profiles_find(made.profiles, FIXTURE_PROFILE), ==, NULL);
-    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME), ==,
+    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME, &error), ==,
+                        TB_MODULE_NOT_FOUND);
+    TB_TEST_EXPECT_UINT(error.result, ==, TB_MODULE_NOT_FOUND);
+    TB_TEST_EXPECT(mentions(error.message, FIXTURE_NAME));
+    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME, NULL), ==,
                         TB_MODULE_NOT_FOUND);
     /* And it is taken again. */
     TB_TEST_EXPECT_UINT(tb_module_registry_add(made.modules, tb_module_fixture(), NULL), ==,
@@ -133,8 +139,8 @@ TB_TEST(module_registry, a_module_that_refuses_to_load_says_why_and_is_not_kept)
     TB_TEST_EXPECT(mentions(error.message, FIXTURE_NAME));
     TB_TEST_EXPECT(mentions(error.message, "lent no registry"));
     TB_TEST_EXPECT_UINT(tb_module_registry_count(bare), ==, 0);
-    tb_module_registry_destroy(bare);
-    tb_module_registry_destroy(NULL);
+    TB_TEST_EXPECT_UINT(tb_module_registry_destroy(bare), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_module_registry_destroy(NULL), ==, 0);
 
     open_case(&made);
     taken.name = FIXTURE_PROFILE;
@@ -177,6 +183,18 @@ static bool load_accepted(tb_module_host *host, char *error, size_t capacity)
     return true;
 }
 
+/* How often a load that must never be called was. */
+static int loads_never_made;
+
+static bool load_never(tb_module_host *host, char *error, size_t capacity)
+{
+    (void)host;
+    (void)error;
+    (void)capacity;
+    loads_never_made++;
+    return true;
+}
+
 /* A registry refuses a descriptor that is not one, a module of another
  * ABI, and one built against another copy of the runtime, each with a
  * message that names the module and says what to do. */
@@ -199,8 +217,8 @@ TB_TEST(module_registry, a_registry_refuses_what_it_cannot_take_soundly)
     TB_TEST_EXPECT_UINT(tb_module_registry_add(made.modules, &wrong, &error), ==,
                         TB_MODULE_ABI_MISMATCH);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_MODULE_ABI_MISMATCH);
-    TB_TEST_EXPECT(mentions(error.message, "sound: built for module ABI 2"));
-    TB_TEST_EXPECT(mentions(error.message, "this runtime's is 1"));
+    TB_TEST_EXPECT(mentions(error.message, "sound: built for module ABI 3"));
+    TB_TEST_EXPECT(mentions(error.message, "this runtime's is 2"));
 
     wrong = sound;
     wrong.version = "v1";
@@ -235,7 +253,123 @@ TB_TEST(module_registry, a_registry_refuses_what_it_cannot_take_soundly)
 
     /* The sound one is taken, and one without an unload is unloaded. */
     TB_TEST_EXPECT_UINT(tb_module_registry_add(made.modules, &sound, &error), ==, TB_MODULE_OK);
-    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, "sound"), ==, TB_MODULE_OK);
+    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, "sound", NULL), ==, TB_MODULE_OK);
+    close_case(&made);
+}
+
+/* A module built before the host lent the data model, the scenes and the
+ * commands, and before an unload could refuse, was built for ABI 1: its
+ * `load` would read a host of another shape, and its `unload` returns
+ * nothing. It is refused by its ABI before either is called, with what to
+ * do. */
+TB_TEST(module_registry, a_module_of_the_abi_before_is_refused)
+{
+    module_case made = {0};
+    tb_module_error error = TB_MODULE_ERROR_INIT;
+    const tb_module before = {1u, "before", "0.9.0", test_runtime, load_never, NULL};
+
+    TB_TEST_REQUIRE_UINT(TB_MODULE_ABI, ==, 2);
+    open_case(&made);
+    TB_TEST_EXPECT_UINT(tb_module_registry_add(made.modules, &before, &error), ==,
+                        TB_MODULE_ABI_MISMATCH);
+    TB_TEST_EXPECT_UINT(error.result, ==, TB_MODULE_ABI_MISMATCH);
+    TB_TEST_EXPECT_STRING(error.message, ==,
+                          "before: built for module ABI 1, and this runtime's is 2: build it "
+                          "again against this runtime");
+    TB_TEST_EXPECT_INT(loads_never_made, ==, 0);
+    TB_TEST_EXPECT_UINT(tb_module_registry_count(made.modules), ==, 0);
+    close_case(&made);
+}
+
+/* A module that its host still uses refuses to unload, and says why: it
+ * stays in the registry as it was, with what it added, and goes once the
+ * host lets it. */
+TB_TEST(module_registry, a_module_still_in_use_refuses_to_unload_and_stays)
+{
+    module_case made = {0};
+    tb_module_error error = TB_MODULE_ERROR_INIT;
+
+    open_case(&made);
+    TB_TEST_REQUIRE_UINT(tb_module_registry_add(made.modules, tb_module_fixture(), NULL), ==,
+                         TB_MODULE_OK);
+    /* The fixture reads a counter below zero as its host still using it. */
+    made.loads = -1;
+    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME, &error), ==,
+                        TB_MODULE_BUSY);
+    TB_TEST_EXPECT_UINT(error.result, ==, TB_MODULE_BUSY);
+    TB_TEST_EXPECT_STRING(error.message, ==, FIXTURE_NAME ": its host still uses its profile");
+    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, FIXTURE_NAME, NULL), ==,
+                        TB_MODULE_BUSY);
+    TB_TEST_EXPECT_UINT(tb_module_registry_reload(made.modules, FIXTURE_NAME, &error), ==,
+                        TB_MODULE_BUSY);
+    TB_TEST_EXPECT_UINT(tb_module_registry_count(made.modules), ==, 1);
+    TB_TEST_EXPECT_POINTER(tb_module_registry_find(made.modules, FIXTURE_NAME), ==,
+                           tb_module_fixture());
+    TB_TEST_EXPECT_POINTER(tb_app_profiles_find(made.profiles, FIXTURE_PROFILE), !=, NULL);
+
+    /* Destroying the registry cannot make it go either, and says how many
+     * stayed; what it registered is still the host's to use. */
+    TB_TEST_EXPECT_UINT(tb_module_registry_destroy(made.modules), ==, 1);
+    made.modules = NULL;
+    TB_TEST_EXPECT_POINTER(tb_app_profiles_find(made.profiles, FIXTURE_PROFILE), !=, NULL);
+    close_case(&made);
+}
+
+static bool unload_silently_refused(tb_module_host *host, char *error, size_t capacity)
+{
+    (void)host;
+    (void)error;
+    (void)capacity;
+    return false;
+}
+
+/* An unload that refuses without a word is still reported, in the
+ * registry's own. */
+TB_TEST(module_registry, an_unload_that_refuses_without_saying_why_is_reported)
+{
+    module_case made = {0};
+    tb_module_error error = TB_MODULE_ERROR_INIT;
+    const tb_module stubborn = {TB_MODULE_ABI, "stubborn",    "0.1.0",
+                                test_runtime,  load_accepted, unload_silently_refused};
+
+    open_case(&made);
+    TB_TEST_REQUIRE_UINT(tb_module_registry_add(made.modules, &stubborn, NULL), ==, TB_MODULE_OK);
+    TB_TEST_EXPECT_UINT(tb_module_registry_unload(made.modules, "stubborn", &error), ==,
+                        TB_MODULE_BUSY);
+    TB_TEST_EXPECT(mentions(error.message, "stubborn: its unload function refused"));
+    TB_TEST_EXPECT(mentions(error.message, "did not say why"));
+    TB_TEST_EXPECT_UINT(tb_module_registry_destroy(made.modules), ==, 1);
+    made.modules = NULL;
+    close_case(&made);
+}
+
+/* A module linked in is reloaded by its descriptor: unloaded, and taken
+ * again, last in the registry's order; one that is not there is not found. */
+TB_TEST(module_registry, a_module_linked_in_is_reloaded)
+{
+    module_case made = {0};
+    tb_module_error error = TB_MODULE_ERROR_INIT;
+    const tb_module sound = {TB_MODULE_ABI, "sound", "0.1.0", test_runtime, load_accepted, NULL};
+
+    open_case(&made);
+    TB_TEST_REQUIRE_UINT(tb_module_registry_add(made.modules, tb_module_fixture(), NULL), ==,
+                         TB_MODULE_OK);
+    TB_TEST_REQUIRE_UINT(tb_module_registry_add(made.modules, &sound, NULL), ==, TB_MODULE_OK);
+    for (int round = 0; round < 2; round++)
+    {
+        TB_TEST_EXPECT_UINT(tb_module_registry_reload(made.modules, FIXTURE_NAME, &error), ==,
+                            TB_MODULE_OK);
+        TB_TEST_CONTEXT("%s", error.message);
+        TB_TEST_EXPECT_INT(made.loads, ==, 1);
+        TB_TEST_EXPECT_UINT(tb_module_registry_count(made.modules), ==, 2);
+        TB_TEST_EXPECT_POINTER(tb_app_profiles_find(made.profiles, FIXTURE_PROFILE), !=, NULL);
+        TB_TEST_EXPECT(!tb_module_registry_is_dynamic(made.modules, FIXTURE_NAME));
+    }
+    TB_TEST_EXPECT_POINTER(tb_module_registry_at(made.modules, 0), ==, &sound);
+    TB_TEST_EXPECT_POINTER(tb_module_registry_at(made.modules, 1), ==, tb_module_fixture());
+    TB_TEST_EXPECT_UINT(tb_module_registry_reload(made.modules, "weather", &error), ==,
+                        TB_MODULE_NOT_FOUND);
+    TB_TEST_EXPECT(mentions(error.message, "weather: no module of this name"));
     close_case(&made);
 }
 
@@ -245,7 +379,7 @@ TB_TEST(module_registry, every_result_has_a_name)
     static const tb_module_result results[] = {
         TB_MODULE_OK,        TB_MODULE_INVALID, TB_MODULE_ABI_MISMATCH, TB_MODULE_RUNTIME_MISMATCH,
         TB_MODULE_DUPLICATE, TB_MODULE_REFUSED, TB_MODULE_UNAVAILABLE,  TB_MODULE_ENTRY_MISSING,
-        TB_MODULE_NOT_FOUND};
+        TB_MODULE_NOT_FOUND, TB_MODULE_BUSY};
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(results); index++)
     {
@@ -253,5 +387,6 @@ TB_TEST(module_registry, every_result_has_a_name)
     }
     TB_TEST_EXPECT_STRING(tb_module_result_name(TB_MODULE_ABI_MISMATCH), ==,
                           "built for another ABI");
+    TB_TEST_EXPECT_STRING(tb_module_result_name(TB_MODULE_BUSY), ==, "refused to unload");
     TB_TEST_EXPECT_STRING(tb_module_result_name((tb_module_result)99), ==, "unknown result");
 }
