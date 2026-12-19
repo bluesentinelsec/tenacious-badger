@@ -393,8 +393,9 @@ module's `load` and `unload` run on the thread that called it.
 - Ruby libraries by `badger get`: #499.
 - `badger_fetch_module()` is not yet checked by a test: #616.
 - What Ruby defined in C cannot do yet (a superclass, optional arguments,
-  blocks, values other than nil, booleans, numbers and Strings), and the
-  rest of a Ruby surface: #615.
+  blocks, values other than nil, booleans, numbers and Strings): #747.
+- The rest of a Ruby surface, profiles and applications from a script:
+  #615.
 - A version-control backend and a setting cannot be removed: #670.
 - A registry of importers and decoders: #671.
 - State carried across a reload: #672.

@@ -483,6 +483,12 @@ TB_API tb_script_result tb_script_compile(const char *name, const char *source, 
  * static void station_reading(tb_script_call *call, void *context)
  * {
  *     const station *self = tb_script_call_object(call);
+ *     if (self == NULL)
+ *     {
+ *         // a subclass whose initialize did not call super
+ *         tb_script_call_raise(call, "Weather::Error", "the station was not opened");
+ *         return;
+ *     }
  *     tb_script_return_float(call, station_read(self));
  * }
  *
@@ -527,7 +533,7 @@ TB_API tb_script_result tb_script_compile(const char *name, const char *source, 
  * **What is not done:** a superclass other than Object; methods of optional
  * or keyword arguments, or with a block; values other than nil, booleans,
  * Integers, Floats and Strings, given or returned; a method of a module
- * that is not a class. A method that needs one is a gap to report (#615).
+ * that is not a class. A method that needs one is a gap to report (#747).
  * @{
  */
 

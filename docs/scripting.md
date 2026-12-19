@@ -157,7 +157,7 @@ new code ([modules](modules.md#reloading)).
 
 **Not done:** a superclass other than Object; arguments that are optional,
 keywords or a block; values other than nil, booleans, Integers, Floats and
-Strings; methods of a module that is not a class (#615).
+Strings; methods of a module that is not a class (#747).
 
 ## Actors
 

@@ -318,6 +318,12 @@ static void kit_dial_turn(tb_script_call *call, void *context)
     double seconds = 0.0;
 
     (void)context;
+    if (dial == NULL)
+    {
+        /* A subclass whose `initialize` did not call `super`. */
+        tb_script_call_raise(call, KIT_RUBY_ERROR, "the dial was not made: call super");
+        return;
+    }
     if (!tb_script_call_float(call, 0, &seconds))
     {
         return;
@@ -332,6 +338,11 @@ static void kit_dial_turns(tb_script_call *call, void *context)
     const kit_dial *const dial = tb_script_call_object(call);
 
     (void)context;
+    if (dial == NULL)
+    {
+        tb_script_call_raise(call, KIT_RUBY_ERROR, "the dial was not made: call super");
+        return;
+    }
     tb_script_return_float(call, dial->turns);
 }
 
