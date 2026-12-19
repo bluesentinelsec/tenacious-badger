@@ -580,7 +580,7 @@ static void tb_bench_print_json(const tb_bench_result *result)
                        result->allocations);
     if (result->has_processor)
     {
-        (void)tb_fmt_print(",\"processors\":%.2f", result->processor);
+        (void)tb_fmt_print(",\"cpu\":%.2f", result->processor);
     }
     if (result->peak_memory != 0)
     {

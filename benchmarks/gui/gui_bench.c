@@ -21,7 +21,6 @@
 #include "badger/font_catalog.h"
 #include "badger/gui.h"
 #include "badger/memory.h"
-#include "badger/sort.h"
 #include "badger/ui.h"
 #include "badger/viewport.h"
 #include "badger/window.h"
@@ -1032,15 +1031,6 @@ static void run_frames(void *context)
     }
     tb_gui_stats_of(bench->gui, &stats);
     tb_bench_keep(stats.commands);
-}
-
-static int compare_times(const void *left, const void *right, void *context)
-{
-    const uint64_t first = *(const uint64_t *)left;
-    const uint64_t second = *(const uint64_t *)right;
-
-    (void)context;
-    return first < second ? -1 : (first > second ? 1 : 0);
 }
 
 /* A scene's frames one by one: the middle, the slow and the slowest, in

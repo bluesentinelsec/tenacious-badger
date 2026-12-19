@@ -241,8 +241,8 @@ void tb_bench_shuffle(size_t *order, size_t count, uint64_t seed);
  * @brief Run every benchmark. Used by the entry point.
  * @param argument_count Number of command-line arguments, as main() gets it.
  * @param arguments The arguments: `--quick`, `--repeats N`, `--json`,
- * `--memory`, `--scale`, `--help`, and the names of the modules to run; none
- * runs all but those of scale.
+ * `--memory`, `--scale`, `--self-test`, `--help`, and the names of the
+ * modules to run; none runs all but those of scale.
  * @return The exit status of the process.
  */
 int tb_bench_main(int argument_count, char **arguments);

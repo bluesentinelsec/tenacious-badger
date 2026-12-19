@@ -462,11 +462,11 @@ What the performance section asks for and nothing here gives is #688.
 ## What is not tested
 
 No test depends on a timing: neither a developer's machine in the middle of a
-build nor a hosted CI runner is quiet enough. CTest runs `tb_bench --quick`,
-`tb_bench --quick --scale`, `tb_bench --quick --json` and
-`tb_bench --quick --memory`, each of which fails when a benchmark crashes or
-stops working, on every platform; and `tb_bench --self-test`, which checks
-the percentiles and the overhead against samples with known answers. CI runs
+build nor a hosted CI runner is quiet enough. CTest runs `tb_bench --quick`
+and `tb_bench --quick --scale`, which fail when a benchmark crashes or stops
+working, on every platform; a few modules again with `--json` and with
+`--memory`; and `tb_bench --self-test`, which checks the percentiles and the
+overhead against samples with known answers. CI runs
 `compare_benchmarks.py --self-test`, which does the same for the comparison.
 
 ## Adding a benchmark

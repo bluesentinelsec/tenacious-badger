@@ -111,9 +111,13 @@ if(TB_BUILD_TESTS)
     # The workloads at scale, at a small size: a few hundred entries and a
     # buffer's worth of bytes, so that they stay alive without their cost.
     add_test(NAME benchmarks.every_case_at_scale_runs COMMAND tb_bench --quick --scale)
-    add_test(NAME benchmarks.every_case_runs_as_records COMMAND tb_bench --quick --json)
-    add_test(NAME benchmarks.every_case_runs_with_its_bytes_counted
-        COMMAND tb_bench --quick --memory)
+    # The other ways of printing and of counting, over a few modules: one with
+    # cases that are compared, one on several threads, and the GUI, which
+    # reports frames it timed itself. Every case has run once above already.
+    add_test(NAME benchmarks.cases_run_as_records
+        COMMAND tb_bench --quick --json memory native jobs gui)
+    add_test(NAME benchmarks.cases_run_with_their_bytes_counted
+        COMMAND tb_bench --quick --memory memory native jobs)
     add_test(NAME benchmarks.the_statistics_give_the_known_answers COMMAND tb_bench --self-test)
     add_test(NAME benchmarks.an_unknown_module_is_a_usage_error COMMAND tb_bench no_such_module)
     set_tests_properties(benchmarks.an_unknown_module_is_a_usage_error PROPERTIES
