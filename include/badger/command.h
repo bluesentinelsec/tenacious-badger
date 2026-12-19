@@ -301,13 +301,14 @@ TB_API tb_command_result tb_command_unregister(tb_command_registry *registry, co
  */
 TB_API const tb_command *tb_command_find(const tb_command_registry *registry, const char *name);
 
-/** @brief The number of commands registered. @param registry Required. */
+/** @brief The number of commands registered. @param registry Required.
+ * @return How many commands the registry holds. */
 TB_API size_t tb_command_count(const tb_command_registry *registry);
 
 /**
  * @brief A command, in the order of their names.
  * @param registry Required. @param index Less than tb_command_count().
- * @return Its entry, valid until the registry changes.
+ * @return Its entry, the registry's, valid until the registry changes or is destroyed; never NULL.
  */
 TB_API const tb_command *tb_command_at(const tb_command_registry *registry, size_t index);
 
@@ -441,7 +442,8 @@ TB_API bool tb_command_check_args(const tb_command_call *call);
 
 /** @brief Name a result, for a message: "a command of that name is
  * registered already".
- * @param result Any value. @return A string with static storage duration. */
+ * @param result Any value.
+ * @return A string with static storage duration; "unknown result" for no result. Never NULL. */
 TB_API const char *tb_command_result_name(tb_command_result result);
 
 #endif
