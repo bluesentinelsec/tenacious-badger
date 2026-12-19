@@ -50,6 +50,8 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/library.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/list.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/log.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/log_fields.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/log_file.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/math.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/math_portable.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/${tb_math_kernels}"

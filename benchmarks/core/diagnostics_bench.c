@@ -44,7 +44,7 @@ static void run_log_write(void *context)
 
     for (size_t index = 0; index < state->records; index++)
     {
-        (void)tb_log_write(state->log, TB_LOG_INFO, NULL, 0, message, sizeof(message) - 1);
+        (void)tb_log_write(state->log, TB_LOG_INFO, NULL, 0, message, sizeof(message) - 1, NULL, 0);
     }
     tb_bench_keep(state->bytes);
 }
