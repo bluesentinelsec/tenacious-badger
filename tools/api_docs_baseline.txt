@@ -65,7 +65,6 @@ tar.h 5
 thread.h 2
 utf8.h 2
 vcs.h 6
-virtual_memory.h 3
 watch.h 2
 watcher.h 2
 wav.h 8
