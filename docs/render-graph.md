@@ -31,12 +31,20 @@ tonemap.colors[0] = (tb_render_graph_color){.texture = back, .load = TB_RHI_LOAD
 tonemap.color_count = 1;
 tb_render_graph_add_pass(graph, &tonemap);
 
-(void)tb_render_graph_execute(graph);
+(void)tb_render_graph_execute(graph, NULL);
 ```
 
 A pass's callback records into the command list it is given, and turns
 handles into the RHI's with `tb_render_graph_rhi_texture()` and
 `tb_render_graph_rhi_buffer()`.
+
+`tb_render_graph_execute()` returns a `tb_rhi_result` and gives the
+submission's number through its second argument. A device with no memory for
+a transient resource fails the frame and not the process: nothing is
+submitted, the pooled memory is released, the dump ends with the resource's
+name and the device's reason, and the next frame begins as ever. The
+renderer, which is the productivity layer over the graph, treats that as it
+treats every exhausted GPU allocation, and ends the process.
 
 `tb_render_graph_dump()` describes the last frame, one line each, for the
 console and tests:

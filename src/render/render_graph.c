@@ -4,7 +4,6 @@
 #include "renderer_internal.h"
 
 #include "badger/assert.h"
-#include "badger/fatal.h"
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/str.h"
@@ -517,11 +516,14 @@ static bool tb_rg_same_buffer(const tb_rhi_buffer_desc *a, const tb_rhi_buffer_d
 }
 
 /* Memory for a transient resource at its first use: pooled memory of the
- * same description that is free, or new memory. */
-static void tb_rg_acquire(tb_render_graph *graph, tb_rg_resource *resource)
+ * same description that is free, or new memory. What the device returned
+ * when it could not make new memory, with the reason in the dump, and the
+ * pool as it was. */
+static tb_rhi_result tb_rg_acquire(tb_render_graph *graph, tb_rg_resource *resource)
 {
     tb_rg_pooled *pooled = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
+    tb_rhi_result made = TB_RHI_OK;
 
     for (uint32_t index = 0; index < graph->pool_count && pooled == NULL; index++)
     {
@@ -549,26 +551,26 @@ static void tb_rg_acquire(tb_render_graph *graph, tb_rg_resource *resource)
                                  .texture_desc = resource->texture_desc,
                                  .buffer_desc = resource->buffer_desc,
                                  .state = TB_RHI_STATE_COMMON};
-        resource->pooled = graph->pool_count;
-        graph->pool_count++;
         if (resource->kind == TB_RG_TEXTURE)
         {
             tb_rhi_texture_desc desc = resource->texture_desc;
             desc.name = resource->name;
-            if (tb_rhi_texture_create(graph->device, &desc, &pooled->texture, &error) != TB_RHI_OK)
-            {
-                tb_fatal("render graph: no memory for %s: %s", resource->name, error.message);
-            }
+            made = tb_rhi_texture_create(graph->device, &desc, &pooled->texture, &error);
         }
         else
         {
             tb_rhi_buffer_desc desc = resource->buffer_desc;
             desc.name = resource->name;
-            if (tb_rhi_buffer_create(graph->device, &desc, &pooled->buffer, &error) != TB_RHI_OK)
-            {
-                tb_fatal("render graph: no memory for %s: %s", resource->name, error.message);
-            }
+            made = tb_rhi_buffer_create(graph->device, &desc, &pooled->buffer, &error);
         }
+        if (made != TB_RHI_OK)
+        {
+            /* The pool does not count what was not made. */
+            tb_rg_write(graph, "no memory for %s: %s\n", resource->name, error.message);
+            return made;
+        }
+        resource->pooled = graph->pool_count;
+        graph->pool_count++;
     }
     pooled->taken = true;
     pooled->last_frame = graph->frame;
@@ -576,6 +578,7 @@ static void tb_rg_acquire(tb_render_graph *graph, tb_rg_resource *resource)
     resource->buffer = pooled->buffer;
     resource->state = pooled->state;
     tb_rg_write(graph, "  memory %u for %s\n", resource->pooled, resource->name);
+    return TB_RHI_OK;
 }
 
 /* ---------------------------------------------------------------------------
@@ -678,12 +681,13 @@ static void tb_rg_release_after(tb_render_graph *graph, uint32_t pass)
     }
 }
 
-uint64_t tb_render_graph_execute(tb_render_graph *graph)
+tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submission)
 {
     tb_rhi_command_list *list = NULL;
     tb_rhi_barrier finals[64] = {0};
     size_t final_count = 0;
-    uint64_t submission = 0;
+    uint64_t number = 0;
+    tb_rhi_result result = TB_RHI_OK;
 
     TB_ASSERT(graph != NULL);
     graph->dump_length = 0;
@@ -711,7 +715,11 @@ uint64_t tb_render_graph_execute(tb_render_graph *graph)
                     resource->texture_desc.usage =
                         tb_rg_texture_usage(graph, pass->uses[use].resource);
                 }
-                tb_rg_acquire(graph, resource);
+                result = tb_rg_acquire(graph, resource);
+                if (result != TB_RHI_OK)
+                {
+                    goto unrecorded;
+                }
             }
         }
         tb_rg_record(graph, pass, list);
@@ -734,7 +742,25 @@ uint64_t tb_render_graph_execute(tb_render_graph *graph)
     {
         tb_rhi_cmd_barriers(list, finals, final_count);
     }
-    submission = tb_rhi_submit(graph->device, &list, 1);
+    result = tb_rhi_submit(graph->device, &list, 1, &number);
     graph->executing = false;
-    return submission;
+    if (submission != NULL)
+    {
+        *submission = number;
+    }
+    return result;
+
+unrecorded:
+    /* A transient resource has no memory. Nothing of the frame is given to
+     * the GPU, so the states the barriers recorded so far were to leave the
+     * pooled memory in are never reached: the pool is released with the
+     * list, and the next frame makes its memory anew. */
+    tb_rhi_command_list_discard(list);
+    tb_render_graph_discard_pool(graph);
+    graph->executing = false;
+    if (submission != NULL)
+    {
+        *submission = 0;
+    }
+    return result;
 }

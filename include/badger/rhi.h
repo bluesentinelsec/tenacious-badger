@@ -32,8 +32,10 @@
  * tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target,
  *                                            .before = TB_RHI_STATE_RENDER_TARGET,
  *                                            .after = TB_RHI_STATE_PRESENT});
- * (void)tb_rhi_submit(device, &list, 1);
- * (void)tb_rhi_swap_chain_present(chain);
+ * if (tb_rhi_submit(device, &list, 1, NULL) == TB_RHI_OK)
+ * {
+ *     (void)tb_rhi_swap_chain_present(chain);
+ * }
  * @endcode
  *
  * **Handles.** Buffers, textures, samplers, shaders and pipelines are named
@@ -1063,6 +1065,8 @@ TB_API void tb_rhi_swap_chain_destroy(tb_rhi_swap_chain *chain);
  * barrier says otherwise.
  * @param chain Required non-null.
  * @return The image's handle, the swap chain's: stale once the swap chain is resized or destroyed.
+ * The zero handle, which names nothing, for a swap chain that a failed
+ * tb_rhi_swap_chain_resize() left without images.
  * @par Threading Stage-owned. */
 TB_API tb_rhi_texture tb_rhi_swap_chain_current(tb_rhi_swap_chain *chain);
 
@@ -1070,8 +1074,9 @@ TB_API tb_rhi_texture tb_rhi_swap_chain_current(tb_rhi_swap_chain *chain);
  * @brief Show the current image, and move to the next.
  * @param chain Required non-null.
  * @return #TB_RHI_OK; #TB_RHI_DEVICE_LOST where the device is lost, in this call or before it;
- * otherwise why the backend could not show the image: #TB_RHI_UNAVAILABLE, #TB_RHI_OUT_OF_MEMORY
- * or #TB_RHI_SYSTEM_ERROR.
+ * otherwise why the backend could not show the image: #TB_RHI_UNAVAILABLE, which is also what a
+ * swap chain left without images by a failed tb_rhi_swap_chain_resize() gives,
+ * #TB_RHI_OUT_OF_MEMORY or #TB_RHI_SYSTEM_ERROR.
  * @par Threading Stage-owned.
  */
 TB_API tb_rhi_result tb_rhi_swap_chain_present(tb_rhi_swap_chain *chain);
@@ -1087,7 +1092,11 @@ TB_API tb_rhi_result tb_rhi_swap_chain_present(tb_rhi_swap_chain *chain);
  * @return #TB_RHI_OK, or why the images were not made: #TB_RHI_DEVICE_LOST where the device is
  * lost; #TB_RHI_UNAVAILABLE where the backend has no images for the window, as some have none for
  * a window of no pixels; #TB_RHI_OUT_OF_MEMORY; or #TB_RHI_SYSTEM_ERROR where the graphics API
- * refused.
+ * refused. On any of them the swap chain is left usable. Where the backend kept the images it
+ * had, as Vulkan, OpenGL and Metal do, they stay with their size and their handles, and are
+ * drawn and shown as before. Where it had to release them first, as Direct3D does, the swap
+ * chain has none until a later resize succeeds: tb_rhi_swap_chain_current() gives the zero
+ * handle and tb_rhi_swap_chain_present() #TB_RHI_UNAVAILABLE.
  * @par Threading Stage-owned.
  */
 TB_API tb_rhi_result tb_rhi_swap_chain_resize(tb_rhi_swap_chain *chain, uint32_t width,
@@ -1113,11 +1122,19 @@ TB_API void tb_rhi_command_list_discard(tb_rhi_command_list *list);
  * @param count How many lists: any number, on every backend. 0 runs nothing
  * and is still a submission, with a number the GPU reaches once every
  * submission before it is done.
- * @return The submission's number: more than any before.
+ * @param[out] submission Optional. The submission's number: more than any
+ * before. It is written whatever is returned, since a submission that
+ * failed is still one: tb_rhi_wait() and tb_rhi_completed() take its number.
+ * @return #TB_RHI_OK when the lists were given to the GPU.
+ * #TB_RHI_OUT_OF_MEMORY when a list could not be recorded whole: none of the
+ * submission's lists ran, and the GPU reaches its number as if it had been
+ * empty. #TB_RHI_DEVICE_LOST when the device is lost, by this submission or
+ * before it: tb_rhi_wait() says so too from then on, until the device is
+ * recovered (tb_rhi_device_recover()) or made again.
  * @par Threading Thread-safe, as one submission at a time.
  */
-TB_API uint64_t tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists,
-                              size_t count);
+TB_API tb_rhi_result tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists,
+                                   size_t count, uint64_t *submission);
 
 /** @brief The number of the last submission the GPU has finished.
  * @param device Required non-null.

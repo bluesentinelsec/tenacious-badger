@@ -697,6 +697,8 @@ TB_API bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *came
  * @brief End the frame: record what was drawn, and show it.
  * @param renderer Required; inside a frame, one that tb_renderer_begin_frame() returned true for.
  * @return #TB_RHI_OK, or #TB_RHI_DEVICE_LOST.
+ * @par Errors Running out of memory ends the process, as it does for a mesh or an image: the
+ * device's memory for one of the frame's targets, or for the frame's commands.
  */
 TB_API tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer);
 

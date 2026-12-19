@@ -56,6 +56,19 @@ static tb_rhi_result tb_renderer_fail(tb_rhi_error *error, tb_rhi_result result,
     return result;
 }
 
+tb_rhi_result tb_renderer_submit_upload(tb_rhi_device *device, tb_rhi_command_list *list,
+                                        tb_rhi_error *error)
+{
+    const tb_rhi_result result = tb_rhi_submit(device, &list, 1, NULL);
+
+    if (result == TB_RHI_OK || result == TB_RHI_DEVICE_LOST)
+    {
+        return TB_RHI_OK;
+    }
+    return tb_renderer_fail(error, result, "an upload's commands could not be recorded: %s",
+                            tb_rhi_result_name(result));
+}
+
 /* ---------------------------------------------------------------------------
  * Shaders and pipelines.
  * ------------------------------------------------------------------------- */
@@ -1749,7 +1762,14 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
             tb_render_graph_add_pass(renderer->graph, &pass);
         }
     }
-    submission = tb_render_graph_execute(renderer->graph);
+    result = tb_render_graph_execute(renderer->graph, &submission);
+    if (result != TB_RHI_OK && result != TB_RHI_DEVICE_LOST)
+    {
+        /* The device had no memory for the frame's targets or its commands:
+         * fatal, as it is for a mesh or an image. A lost device is not: the
+         * swap chain says so below, and the caller recovers it. */
+        tb_fatal("renderer: the frame could not be recorded: %s", tb_rhi_result_name(result));
+    }
     renderer->frames[renderer->slot].submission = submission;
     tb_renderer_temporal_end_frame(renderer, recording.unjittered_clip);
     if (renderer->capture.generation != 0)
@@ -1816,10 +1836,10 @@ static tb_rhi_result tb_mesh_upload(tb_rhi_device *device, const tb_mesh *mesh,
                                                   .before = TB_RHI_STATE_COPY_DEST,
                                                   .after = TB_RHI_STATE_VERTEX_INDEX}},
                         2);
-    (void)tb_rhi_submit(device, &list, 1);
+    const tb_rhi_result submitted = tb_renderer_submit_upload(device, list, error);
     /* The staging buffer goes once the GPU has copied it. */
     tb_rhi_buffer_destroy(device, staging);
-    return TB_RHI_OK;
+    return submitted;
 }
 
 static tb_rhi_result tb_mesh_restore(tb_renderer_upload_target target, tb_renderer_source *source,

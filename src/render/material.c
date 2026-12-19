@@ -245,10 +245,10 @@ static tb_rhi_result tb_texture_upload(tb_renderer_upload_target target, const t
                                                    .before = TB_RHI_STATE_STORAGE,
                                                    .after = TB_RHI_STATE_SHADER_READ});
     }
-    (void)tb_rhi_submit(target.device, &list, 1);
+    const tb_rhi_result submitted = tb_renderer_submit_upload(target.device, list, error);
     /* The staging buffer goes once the GPU has copied it. */
     tb_rhi_buffer_destroy(target.device, staging);
-    return TB_RHI_OK;
+    return submitted;
 }
 
 static tb_rhi_result tb_texture_restore(tb_renderer_upload_target target,

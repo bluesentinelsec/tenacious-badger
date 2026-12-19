@@ -289,7 +289,7 @@ static void run_rhi_frame(void *context)
     tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = bench->target,
                                                .before = TB_RHI_STATE_RENDER_TARGET,
                                                .after = TB_RHI_STATE_COMMON});
-    tb_bench_keep(tb_rhi_submit(bench->device, &list, 1));
+    tb_bench_keep((uint64_t)tb_rhi_submit(bench->device, &list, 1, NULL));
 }
 
 /* A device on the null backend with no window, a target of the frame's

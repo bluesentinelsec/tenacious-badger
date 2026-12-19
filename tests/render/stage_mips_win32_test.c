@@ -44,7 +44,9 @@ static void read_second_level(tb_rhi_device *device, tb_rhi_texture texture,
     tb_rhi_cmd_copy_texture_to_buffer(
         list, &(tb_rhi_texture_copy){
                   .texture = texture, .mip = 1, .buffer = readback, .row_pitch = ROW_PITCH});
-    TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, tb_rhi_submit(device, &list, 1)), ==, TB_RHI_OK);
+    uint64_t submission = 0;
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
     for (size_t row = 0; row < LEVEL_SIDE; row++)
     {
         tb_rhi_buffer_read(device, readback, row * ROW_PITCH, level + row * LEVEL_ROW, LEVEL_ROW);

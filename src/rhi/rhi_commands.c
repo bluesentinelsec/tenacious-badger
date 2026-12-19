@@ -36,11 +36,13 @@ void tb_rhi_command_list_discard(tb_rhi_command_list *list)
     tb_rhi_list_close(list);
 }
 
-uint64_t tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists, size_t count)
+tb_rhi_result tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists, size_t count,
+                            uint64_t *submission)
 {
     void **backends = NULL;
-    uint64_t submission = 0;
+    uint64_t number = 0;
     tb_rhi_result result = TB_RHI_OK;
+    bool lost = false;
 
     TB_ASSERT(device != NULL && (lists != NULL || count == 0));
     backends = tb_calloc(count == 0 ? 1 : count, sizeof(*backends));
@@ -54,9 +56,9 @@ uint64_t tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists,
     tb_mutex_lock(&device->submit_lock);
     tb_mutex_lock(&device->lock);
     device->submitted++;
-    submission = device->submitted;
+    number = device->submitted;
     tb_mutex_unlock(&device->lock);
-    result = device->table->submit(device->state, (void *const *)backends, count, submission);
+    result = device->table->submit(device->state, (void *const *)backends, count, number);
     tb_mutex_unlock(&device->submit_lock);
     tb_free(backends);
     for (size_t index = 0; index < count; index++)
@@ -65,12 +67,19 @@ uint64_t tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists,
     }
     tb_mutex_lock(&device->lock);
     device->lost = device->lost || result == TB_RHI_DEVICE_LOST;
-    if (!device->lost)
+    lost = device->lost;
+    if (!lost)
     {
         tb_rhi_collect(device, device->table->completed(device->state));
     }
     tb_mutex_unlock(&device->lock);
-    return submission;
+    if (submission != NULL)
+    {
+        *submission = number;
+    }
+    /* A device lost before this submission is lost for it too, whatever its
+     * backend made of the lists. */
+    return lost ? TB_RHI_DEVICE_LOST : result;
 }
 
 uint64_t tb_rhi_completed(tb_rhi_device *device)

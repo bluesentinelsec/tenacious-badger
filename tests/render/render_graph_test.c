@@ -92,7 +92,9 @@ TB_TEST(render_graph, unused_work_is_culled_and_barriers_follow_the_states)
     pass.color_count = 1;
     tb_render_graph_add_pass(graph, &pass);
 
-    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph), ==, 1);
+    uint64_t submission = 0;
+    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &submission), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(submission, ==, 1);
     TB_TEST_EXPECT_STRING(log.order, ==, "ab");
     TB_TEST_EXPECT(dumped(graph, "pass draw scene\n"));
     TB_TEST_EXPECT(dumped(graph, "culled draw nothing used\n"));
@@ -157,7 +159,7 @@ TB_TEST(render_graph, transient_textures_share_memory_within_and_across_frames)
         pass.color_count = 1;
         tb_render_graph_add_pass(graph, &pass);
 
-        (void)tb_render_graph_execute(graph);
+        (void)tb_render_graph_execute(graph, NULL);
         TB_TEST_EXPECT(dumped(graph, "  memory 0 for first\n"));
         TB_TEST_EXPECT(dumped(graph, "  memory 0 for second\n"));
         TB_TEST_EXPECT_UINT(tb_render_graph_pooled(graph), ==, 1);
@@ -169,7 +171,7 @@ TB_TEST(render_graph, transient_textures_share_memory_within_and_across_frames)
     for (int frame = 0; frame < 5; frame++)
     {
         tb_render_graph_begin(graph);
-        (void)tb_render_graph_execute(graph);
+        (void)tb_render_graph_execute(graph, NULL);
     }
     TB_TEST_EXPECT_UINT(tb_render_graph_pooled(graph), ==, 0);
 
@@ -229,7 +231,7 @@ TB_TEST(render_graph, storage_writes_are_ordered_and_readbacks_are_kept)
     pass.access_count = 2;
     tb_render_graph_add_pass(graph, &pass);
 
-    (void)tb_render_graph_execute(graph);
+    (void)tb_render_graph_execute(graph, NULL);
     TB_TEST_EXPECT(dumped(
         graph, "pass spawn\n  memory 0 for particles\n  barrier particles common -> storage\n"));
     TB_TEST_EXPECT(dumped(graph, "pass simulate\n  barrier particles storage -> storage\n"));
@@ -268,7 +270,7 @@ TB_TEST(render_graph, read_only_depth_keeps_its_producer)
     pass.color_count = 1;
     pass.depth = (tb_render_graph_depth){.texture = depth, .read_only = true};
     tb_render_graph_add_pass(graph, &pass);
-    (void)tb_render_graph_execute(graph);
+    (void)tb_render_graph_execute(graph, NULL);
     TB_TEST_EXPECT_STRING(log.order, ==, "ab");
     TB_TEST_EXPECT(dumped(graph, "  barrier depth depth_write -> depth_read\n"));
     TB_TEST_EXPECT_UINT(tb_render_graph_dump(graph, NULL, 0), >, 0);
@@ -278,6 +280,76 @@ TB_TEST(render_graph, read_only_depth_keeps_its_producer)
 
     tb_render_graph_destroy(graph);
     tb_render_graph_destroy(NULL);
+    tb_rhi_texture_destroy(device, back);
+    tb_rhi_device_destroy(device);
+}
+
+/* A device with no memory for a transient texture ended the process from
+ * inside tb_render_graph_execute(), and nothing in its comment said so. It
+ * is the frame that fails now: nothing is recorded or submitted, the memory
+ * the graph had pooled is released, and the next frame is tried afresh. */
+TB_TEST(render_graph, a_transient_the_device_has_no_memory_for_fails_the_frame_alone)
+{
+    tb_rhi_device *device = NULL;
+    /* Room for one texture that a shader reads; the back buffer is read by none. */
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_device_create(
+            &(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL, .bindless_resources = 1},
+            &device, NULL),
+        ==, TB_RHI_OK);
+    tb_render_graph *const graph = tb_render_graph_create(device);
+    const tb_rhi_texture back = make_target(device);
+    ran log = {0};
+    tb_render_graph_pass pass = {0};
+    uint64_t submission = 99;
+
+    tb_render_graph_begin(graph);
+    tb_render_graph_texture output = tb_render_graph_import_texture(
+        graph, back, TB_RHI_STATE_PRESENT, TB_RHI_STATE_PRESENT, "back");
+    tb_render_graph_texture scene = tb_render_graph_create_texture(graph, &color_desc, "scene");
+    const tb_render_graph_texture glow = tb_render_graph_create_texture(graph, &color_desc, "glow");
+    pass = (tb_render_graph_pass){.name = "draw both", .execute = record, .context = &log};
+    pass.colors[0] = (tb_render_graph_color){.texture = scene, .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[1] = (tb_render_graph_color){.texture = glow, .load = TB_RHI_LOAD_CLEAR};
+    pass.color_count = 2;
+    tb_render_graph_add_pass(graph, &pass);
+    pass = (tb_render_graph_pass){.name = "combine", .execute = record, .context = &log};
+    pass.accesses[0] =
+        (tb_render_graph_access){.texture = scene, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[1] = (tb_render_graph_access){.texture = glow, .state = TB_RHI_STATE_SHADER_READ};
+    pass.access_count = 2;
+    pass.colors[0] = (tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_ANY};
+    pass.color_count = 1;
+    tb_render_graph_add_pass(graph, &pass);
+
+    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &submission), ==, TB_RHI_OUT_OF_MEMORY);
+    TB_TEST_EXPECT_UINT(submission, ==, 0);
+    TB_TEST_EXPECT_STRING(log.order, ==, "");
+    TB_TEST_EXPECT(dumped(graph, "no memory for glow"));
+    TB_TEST_EXPECT_UINT(tb_render_graph_pooled(graph), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_rhi_completed(device), ==, 0);
+
+    /* A frame that fits runs, on the same graph and device. */
+    tb_render_graph_begin(graph);
+    output = tb_render_graph_import_texture(graph, back, TB_RHI_STATE_PRESENT, TB_RHI_STATE_PRESENT,
+                                            "back");
+    scene = tb_render_graph_create_texture(graph, &color_desc, "scene");
+    pass = (tb_render_graph_pass){.name = "draw scene", .execute = record, .context = &log};
+    pass.colors[0] = (tb_render_graph_color){.texture = scene, .load = TB_RHI_LOAD_CLEAR};
+    pass.color_count = 1;
+    tb_render_graph_add_pass(graph, &pass);
+    pass = (tb_render_graph_pass){.name = "tonemap", .execute = record, .context = &log};
+    pass.accesses[0] =
+        (tb_render_graph_access){.texture = scene, .state = TB_RHI_STATE_SHADER_READ};
+    pass.access_count = 1;
+    pass.colors[0] = (tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_ANY};
+    pass.color_count = 1;
+    tb_render_graph_add_pass(graph, &pass);
+    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &submission), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(submission, ==, 1);
+    TB_TEST_EXPECT_STRING(log.order, ==, "ab");
+
+    tb_render_graph_destroy(graph);
     tb_rhi_texture_destroy(device, back);
     tb_rhi_device_destroy(device);
 }

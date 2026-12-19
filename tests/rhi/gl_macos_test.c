@@ -60,7 +60,9 @@ TB_TEST(rhi_opengl, metal_and_opengl_present_in_the_same_cocoa_window)
                                                                .load = TB_RHI_LOAD_CLEAR,
                                                                .clear = {0, 0, 1, 1}}}});
         tb_rhi_cmd_end_pass(list);
-        TB_TEST_REQUIRE_UINT(tb_rhi_wait(metal, tb_rhi_submit(metal, &list, 1)), ==, TB_RHI_OK);
+        uint64_t submission = 0;
+        TB_TEST_REQUIRE_UINT(tb_rhi_submit(metal, &list, 1, &submission), ==, TB_RHI_OK);
+        TB_TEST_REQUIRE_UINT(tb_rhi_wait(metal, submission), ==, TB_RHI_OK);
         TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
         tb_rhi_swap_chain_destroy(chain);
     }

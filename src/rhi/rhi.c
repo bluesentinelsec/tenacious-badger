@@ -1164,6 +1164,11 @@ tb_rhi_texture tb_rhi_swap_chain_current(tb_rhi_swap_chain *chain)
     uint32_t index = 0;
 
     TB_ASSERT(chain != NULL);
+    /* A resize that failed after its backend released the images left none. */
+    if (chain->image_count == 0)
+    {
+        return (tb_rhi_texture){0};
+    }
     index = chain->device->table->swap_chain_current(chain->device->state, chain->object);
     TB_ASSERT(index < chain->image_count);
     return chain->images[index];
@@ -1179,6 +1184,10 @@ tb_rhi_result tb_rhi_swap_chain_present(tb_rhi_swap_chain *chain)
     if (lost)
     {
         return TB_RHI_DEVICE_LOST;
+    }
+    if (chain->image_count == 0)
+    {
+        return TB_RHI_UNAVAILABLE;
     }
     const tb_rhi_result result = device->table->swap_chain_present(device->state, chain->object);
     if (result == TB_RHI_DEVICE_LOST)
@@ -1202,17 +1211,26 @@ tb_rhi_result tb_rhi_swap_chain_resize(tb_rhi_swap_chain *chain, uint32_t width,
     {
         return tb_rhi_fail(error, result, "the device was lost");
     }
-    tb_rhi_unregister_images(chain);
+    /* The handles stay until the backend has said what became of the
+     * images: one that refuses, as some do for a window of no pixels, keeps
+     * the images it had, and the chain goes on with them and their handles. */
     result = device->table->swap_chain_resize(device->state, chain->object, width, height, vsync,
                                               &images, error);
     if (result != TB_RHI_OK)
     {
+        if (!images.kept)
+        {
+            /* The backend released them before it failed: the chain has no
+             * image until a resize succeeds. */
+            tb_rhi_unregister_images(chain);
+        }
         if (result == TB_RHI_DEVICE_LOST)
         {
             tb_rhi_device_report_loss(device);
         }
         return result;
     }
+    tb_rhi_unregister_images(chain);
     chain->vsync = vsync;
     tb_rhi_register_images(chain, &images);
     tb_rhi_succeed(error);

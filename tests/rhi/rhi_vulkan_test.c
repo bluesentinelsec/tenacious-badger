@@ -153,7 +153,8 @@ static void copy_back(tb_rhi_command_list *list, const target *drawn)
 
 static void submit_and_wait(tb_rhi_device *device, tb_rhi_command_list *list)
 {
-    const uint64_t submission = tb_rhi_submit(device, &list, 1);
+    uint64_t submission = 0;
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_rhi_completed(device), >=, submission);
 }
@@ -257,7 +258,8 @@ TB_TEST(rhi_vulkan, a_submission_of_more_lists_than_a_batch_runs_them_all)
     begin_target(lists[0], &drawn, clear);
     tb_rhi_cmd_end_pass(lists[0]);
     copy_back(lists[LISTS - 1], &drawn);
-    const uint64_t submission = tb_rhi_submit(opened.device, lists, LISTS);
+    uint64_t submission = 0;
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(opened.device, lists, LISTS, &submission), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait(opened.device, submission), ==, TB_RHI_OK);
     TB_TEST_EXPECT(near_pixel(pixel(opened.device, &drawn, 0, 0), 0xFFBF8040u));
     TB_TEST_EXPECT(near_pixel(pixel(opened.device, &drawn, 7, 3), 0xFFBF8040u));
@@ -1446,7 +1448,7 @@ static bool present_on(tb_window_system *system)
             tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
                                                        .before = TB_RHI_STATE_RENDER_TARGET,
                                                        .after = TB_RHI_STATE_PRESENT});
-            (void)tb_rhi_submit(device, &list, 1);
+            (void)tb_rhi_submit(device, &list, 1, NULL);
             TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
         }
         /* Without vsync; at a size of its own; then the window's again. */

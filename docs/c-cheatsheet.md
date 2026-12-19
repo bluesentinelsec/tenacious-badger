@@ -992,7 +992,7 @@ The render graph: a frame's passes, the resources they read and write, and the b
 - `tb_render_graph_texture tb_render_graph_import_texture(graph, texture, state, final_state, name)`: A texture that outlives the frame, such as a swap chain's image
 - `tb_render_graph_buffer tb_render_graph_import_buffer(graph, buffer, state, final_state, name)`: A buffer that outlives the frame
 - `void tb_render_graph_add_pass(tb_render_graph *graph, const tb_render_graph_pass *pass)`: Add a pass, after those added before it
-- `uint64_t tb_render_graph_execute(tb_render_graph *graph)`: Cull, allocate, record and submit the frame's passes
+- `tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submission)`: Cull, allocate, record and submit the frame's passes
 - `tb_rhi_texture tb_render_graph_rhi_texture(graph, texture)`: The RHI's texture behind a handle, while the graph executes
 - `tb_rhi_buffer tb_render_graph_rhi_buffer(graph, buffer)`: The RHI's buffer behind a handle, while the graph executes
 - `size_t tb_render_graph_dump(const tb_render_graph *graph, char *buffer, size_t capacity)`: Describe the last executed frame
@@ -1046,7 +1046,7 @@ The render hardware interface: one interface to every graphics API.
 - `tb_rhi_result tb_rhi_swap_chain_resize(chain, width, height, vsync, error)`: Size the images to a window's new size in pixels
 - `tb_rhi_command_list *tb_rhi_command_list_begin(tb_rhi_device *device)`: Begin a command list
 - `void tb_rhi_command_list_discard(tb_rhi_command_list *list)`: Give back a command list without running it
-- `uint64_t tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists, size_t count)`: Run command lists on the GPU, in order, after every submission before
+- `tb_rhi_result tb_rhi_submit(device, lists, count, submission)`: Run command lists on the GPU, in order, after every submission before
 - `uint64_t tb_rhi_completed(tb_rhi_device *device)`: The number of the last submission the GPU has finished
 - `tb_rhi_result tb_rhi_wait(tb_rhi_device *device, uint64_t submission)`: Wait until the GPU has finished a submission
 - `tb_rhi_result tb_rhi_wait_idle(tb_rhi_device *device)`: Wait until the GPU has finished everything submitted
@@ -2790,7 +2790,7 @@ Logging on Python's model: named loggers in a hierarchy, numeric levels with a r
 - `tb_log_result tb_log_handler_open_file(path, options, handler)`: Make a handler that writes to a file it opens
 - `tb_log_result tb_log_handler_rotate(tb_log_handler *handler)`: Rotate a file handler's file now, whatever its size
 - `tb_log_handler *tb_log_handler_create(write, flush, context)`: Make a handler that calls a function with each record
-- `void tb_log_handler_release(tb_log_handler *handler)`: Drop the caller's reference to a handler
+- `tb_log_result tb_log_handler_release(tb_log_handler *handler)`: Drop the caller's reference to a handler
 - `tb_log_result tb_log_handler_set_level(tb_log_handler *handler, tb_log_level level)`: Set a handler's threshold
 - `tb_log_level tb_log_handler_level(tb_log_handler *handler)`: A handler's threshold
 - `tb_log_result tb_log_handler_set_format(tb_log_handler *handler, const char *format)`: Set a handler's format

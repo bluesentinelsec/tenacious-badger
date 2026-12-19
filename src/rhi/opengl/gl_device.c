@@ -654,6 +654,9 @@ static tb_rhi_result chain_resize(void *state, void *object, uint32_t width, uin
     gl_device *const d = state;
     gl_chain *const chain = object;
     tb_window_state window = {0};
+    /* Until the new images take their place, the chain has the images it
+     * had: every failure below leaves them as they were. */
+    images->kept = true;
     tb_window_state_of(chain->window, &window);
     tb_rhi_swap_chain_images next = {.width = width ? width : window.pixel_width,
                                      .height = height ? height : window.pixel_height,

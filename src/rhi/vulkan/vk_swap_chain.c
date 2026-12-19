@@ -706,6 +706,9 @@ tb_rhi_result tb_vk_swap_chain_resize(void *state, void *object, uint32_t width,
     vk_device *const device = state;
     vk_chain *const chain = object;
     tb_window_state window = {0};
+    /* Until the new targets take their place, the chain has the targets it
+     * had: every failure below leaves them as they were. */
+    images->kept = true;
     tb_window_state_of(chain->window, &window);
     tb_rhi_swap_chain_images next = {.count = chain->targets.count,
                                      .format = chain->targets.format,

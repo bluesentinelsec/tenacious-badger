@@ -93,6 +93,10 @@ typedef struct tb_rhi_swap_chain_images
     uint32_t width;
     uint32_t height;
     tb_rhi_format format;
+    /* Set by a resize that fails: the chain still has the images it had
+     * before the call, untouched, and goes on with them. Left false by one
+     * that released them before it failed, which leaves the chain none. */
+    bool kept;
 } tb_rhi_swap_chain_images;
 
 /* Source and destination on the same physical adapter; bytes is zero for a

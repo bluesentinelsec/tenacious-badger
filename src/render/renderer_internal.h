@@ -48,6 +48,14 @@ typedef struct tb_renderer_upload_target
     tb_rhi_pipeline mip_pipeline;
 } tb_renderer_upload_target;
 
+/* Submit the one list that uploads a source's content, and say whether the
+ * content is on its way to the GPU. A list that could not be recorded is
+ * the upload's failure, returned as tb_rhi_submit() gives it, with `error`
+ * (optional) filled. A lost device is not: the device says so itself, and
+ * recovering it uploads every source again, so that is TB_RHI_OK here. */
+tb_rhi_result tb_renderer_submit_upload(tb_rhi_device *device, tb_rhi_command_list *list,
+                                        tb_rhi_error *error);
+
 /* An owned texture or mesh and the CPU source that restores it. */
 typedef struct tb_renderer_source
 {

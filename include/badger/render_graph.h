@@ -28,7 +28,7 @@
  * pass.color_count = 1;
  * pass.depth = (tb_render_graph_depth){.texture = depth, .load = TB_RHI_LOAD_CLEAR};
  * tb_render_graph_add_pass(graph, &pass);
- * (void)tb_render_graph_execute(graph);
+ * (void)tb_render_graph_execute(graph, NULL);
  * @endcode
  *
  * **Handles** of resources are good from tb_render_graph_create_texture() or
@@ -208,9 +208,17 @@ TB_API void tb_render_graph_add_pass(tb_render_graph *graph, const tb_render_gra
 /**
  * @brief Cull, allocate, record and submit the frame's passes.
  * @param graph Required.
- * @return The submission's number, as tb_rhi_submit() gives it.
+ * @param[out] submission Optional. The submission's number, as tb_rhi_submit() gives it; 0 when
+ * nothing was submitted.
+ * @return #TB_RHI_OK when the frame was submitted. What tb_rhi_submit() returned when it was not
+ * OK: #TB_RHI_OUT_OF_MEMORY for commands that could not be recorded, #TB_RHI_DEVICE_LOST for a
+ * lost device; the submission has its number all the same. What the device returned when it
+ * could not make a transient texture or buffer, #TB_RHI_OUT_OF_MEMORY for one: then no pass from
+ * that one on is recorded, nothing is submitted, the memory the graph kept from frame to frame
+ * is released, and tb_render_graph_dump() ends with the resource's name and the device's
+ * reason. After any failure the graph is whole: begin the next frame as ever.
  */
-TB_API uint64_t tb_render_graph_execute(tb_render_graph *graph);
+TB_API tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submission);
 
 /** @brief The RHI's texture behind a handle, while the graph executes.
  * @param graph Required; executing, so called from a pass's callback.

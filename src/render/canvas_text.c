@@ -477,9 +477,15 @@ static void tb_text_upload(tb_renderer *renderer)
     tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = renderer->glyph_texture,
                                                .before = TB_RHI_STATE_COPY_DEST,
                                                .after = TB_RHI_STATE_SHADER_READ});
-    (void)tb_rhi_submit(renderer->device, &list, 1);
+    const tb_rhi_result submitted = tb_renderer_submit_upload(renderer->device, list, NULL);
     /* The staging buffer goes once the GPU has copied it. */
     tb_rhi_buffer_destroy(renderer->device, staging);
+    if (submitted != TB_RHI_OK)
+    {
+        /* None of the copies ran: the glyphs stay dirty, and the next frame
+         * uploads them again. */
+        return;
+    }
     renderer->glyph_texture_written = true;
     tb_font_atlas_clear_dirty(renderer->glyph_atlas);
 }
