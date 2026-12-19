@@ -37,7 +37,6 @@ scene.h 39
 script.h 1
 set.h 20
 settings.h 28
-shader_cache.h 1
 skinning.h 16
 sound.h 16
 table.h 12
