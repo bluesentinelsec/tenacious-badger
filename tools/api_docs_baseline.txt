@@ -21,7 +21,6 @@ deflate.h 2
 doc.h 11
 dxc.h 1
 fade.h 1
-file.h 10
 first_person.h 17
 font.h 5
 font_catalog.h 20
