@@ -18,7 +18,6 @@ fade.h 1
 first_person.h 17
 font.h 5
 font_catalog.h 20
-font_raster.h 2
 frame_memory.h 1
 game_loop.h 6
 gui.h 1053
