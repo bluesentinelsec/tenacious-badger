@@ -34,7 +34,6 @@ font_raster.h 2
 frame_memory.h 1
 game_loop.h 6
 gamepad.h 7
-geometry.h 58
 gui.h 1053
 hash.h 1
 history.h 21
