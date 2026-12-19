@@ -25,7 +25,6 @@ project.h 10
 rhi.h 1
 rng.h 7
 ruby_format.h 4
-scene.h 39
 script.h 1
 settings.h 28
 tar.h 5
