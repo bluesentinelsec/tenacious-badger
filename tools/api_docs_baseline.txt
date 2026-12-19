@@ -10,7 +10,6 @@ audio_device.h 3
 bit.h 12
 bitmap.h 2
 build.h 1
-canvas.h 72
 cells.h 2
 cli.h 1
 color.h 9

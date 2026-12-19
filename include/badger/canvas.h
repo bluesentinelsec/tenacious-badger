@@ -283,6 +283,7 @@ typedef struct tb_canvas_stats
 
 /**
  * @brief A view in pixels: one unit is one pixel of the frame.
+ * @return The view, by value: a scale of 1, its origin the frame's top left, and no clip.
  * @par Threading Thread-safe.
  */
 TB_API tb_canvas_view tb_canvas_view_pixels(void);
@@ -297,6 +298,9 @@ TB_API tb_canvas_view tb_canvas_view_pixels(void);
  * scale as its events are pumped (#TB_WINDOW_EVENT_SCALE_CHANGED), and the
  * renderer the new size of its pixels at the next tb_renderer_begin_frame();
  * a view made in each frame follows it in the frame after the move.
+ * @param renderer Required.
+ * @return The view, by value: its scale the window's content scale, or 1 where the window reports
+ * none; its origin the frame's top left, and no clip.
  */
 TB_API tb_canvas_view tb_canvas_view_logical(const tb_renderer *renderer);
 
@@ -310,6 +314,7 @@ TB_API tb_canvas_view tb_canvas_view_logical(const tb_renderer *renderer);
  * @param height Units down to show; more than 0.
  * @param whole_pixels Scale by a whole number of pixels per unit, at least
  * 1, and place the view on whole pixels: pixel art stays sharp and even.
+ * @return The view, by value, clipped to what it shows. A frame of no size gives a scale of 1.
  * @par Threading Thread-safe.
  */
 TB_API tb_canvas_view tb_canvas_view_fit(uint32_t frame_width, uint32_t frame_height, float width,
@@ -326,6 +331,7 @@ TB_API tb_canvas_view tb_canvas_view_fit(uint32_t frame_width, uint32_t frame_he
  * a unit, clipped to the target, so that what is drawn in it, text
  * included, is drawn at the target's pixels and upscaled with the 3D scene.
  * @param viewport Required.
+ * @return The view, by value.
  * @par Threading Thread-safe.
  */
 TB_API tb_canvas_view tb_canvas_view_viewport(const tb_viewport *viewport);
@@ -334,6 +340,9 @@ TB_API tb_canvas_view tb_canvas_view_viewport(const tb_viewport *viewport);
  * @brief The pixel of the view's target, the frame's or the viewport's,
  * where a point of the canvas is drawn.
  * @param view Required.
+ * @param point In the canvas's units.
+ * @return The pixel, from the target's top left. It is not clamped to the view's clip or to the
+ * target.
  * @par Threading Thread-safe.
  */
 TB_API tb_vec2 tb_canvas_view_to_pixels(const tb_canvas_view *view, tb_vec2 point);
@@ -344,6 +353,8 @@ TB_API tb_vec2 tb_canvas_view_to_pixels(const tb_canvas_view *view, tb_vec2 poin
  * mouse in a view of the viewport's target by the viewport itself
  * (tb_viewport_from_pixels()).
  * @param view Required.
+ * @param pixel From the target's top left.
+ * @return The point, in the canvas's units. It is not clamped to what the view shows.
  * @par Threading Thread-safe.
  */
 TB_API tb_vec2 tb_canvas_view_from_pixels(const tb_canvas_view *view, tb_vec2 pixel);
@@ -356,6 +367,7 @@ TB_API tb_vec2 tb_canvas_view_from_pixels(const tb_canvas_view *view, tb_vec2 pi
 /**
  * @brief Use a view for what is drawn after, in this frame. Each frame
  * begins with tb_canvas_view_pixels().
+ * @param renderer Required; inside a frame.
  * @param view Required; copied. Its scale more than 0.
  */
 TB_API void tb_canvas_set_view(tb_renderer *renderer, const tb_canvas_view *view);
@@ -363,48 +375,83 @@ TB_API void tb_canvas_set_view(tb_renderer *renderer, const tb_canvas_view *view
 /**
  * @brief Draw what comes after on a layer, in this frame. Each frame begins
  * on layer 0. Higher layers are drawn over lower ones.
+ * @param renderer Required; inside a frame.
+ * @param layer Any value; a negative layer is drawn under layer 0.
  */
 TB_API void tb_canvas_set_layer(tb_renderer *renderer, int32_t layer);
 
-/** @brief A filled rectangle. */
+/** @brief A filled rectangle.
+ * @param renderer Required; inside a frame.
+ * @param rect In the canvas's units; a width or a height of 0 or less draws nothing.
+ * @param color Straight alpha; zero alpha draws nothing. */
 TB_API void tb_canvas_fill_rect(tb_renderer *renderer, tb_canvas_rect rect, tb_vec4 color);
 
-/** @brief A rectangle's outline, `thickness` units wide inside its edges. */
+/** @brief A rectangle's outline, `thickness` units wide inside its edges.
+ * @param renderer Required; inside a frame.
+ * @param rect In the canvas's units; a width or a height of 0 or less draws nothing.
+ * @param thickness Units; 0 or more, and 0 fills the rectangle.
+ * @param color Straight alpha; zero alpha draws nothing. */
 TB_API void tb_canvas_stroke_rect(tb_renderer *renderer, tb_canvas_rect rect, float thickness,
                                   tb_vec4 color);
 
 /** @brief A filled rectangle with corners rounded by `radius` units, at most
- * half its shorter side. */
+ * half its shorter side.
+ * @param renderer Required; inside a frame.
+ * @param rect In the canvas's units; a width or a height of 0 or less draws nothing.
+ * @param radius Units; 0 or more. More than half the shorter side is drawn as half of it.
+ * @param color Straight alpha; zero alpha draws nothing. */
 TB_API void tb_canvas_fill_rounded_rect(tb_renderer *renderer, tb_canvas_rect rect, float radius,
                                         tb_vec4 color);
 
 /** @brief A rounded rectangle's outline, `thickness` units wide inside its
- * edges. */
+ * edges.
+ * @param renderer Required; inside a frame.
+ * @param rect In the canvas's units; a width or a height of 0 or less draws nothing.
+ * @param radius Units; 0 or more. More than half the shorter side is drawn as half of it.
+ * @param thickness Units; 0 or more, and 0 fills the rectangle.
+ * @param color Straight alpha; zero alpha draws nothing. */
 TB_API void tb_canvas_stroke_rounded_rect(tb_renderer *renderer, tb_canvas_rect rect, float radius,
                                           float thickness, tb_vec4 color);
 
-/** @brief A filled circle. */
+/** @brief A filled circle.
+ * @param renderer Required; inside a frame.
+ * @param center In the canvas's units.
+ * @param radius Units; 0 or less draws nothing.
+ * @param color Straight alpha; zero alpha draws nothing. */
 TB_API void tb_canvas_fill_circle(tb_renderer *renderer, tb_vec2 center, float radius,
                                   tb_vec4 color);
 
-/** @brief A circle's outline, `thickness` units wide inside its edge. */
+/** @brief A circle's outline, `thickness` units wide inside its edge.
+ * @param renderer Required; inside a frame.
+ * @param center In the canvas's units.
+ * @param radius Units, to the outline's outer edge; 0 or less draws nothing.
+ * @param thickness Units; 0 or more, and 0 fills the circle.
+ * @param color Straight alpha; zero alpha draws nothing. */
 TB_API void tb_canvas_stroke_circle(tb_renderer *renderer, tb_vec2 center, float radius,
                                     float thickness, tb_vec4 color);
 
 /** @brief A line from `a` to `b`, `thickness` units wide, its ends square
- * at `a` and `b`. A line of no length draws nothing. */
+ * at `a` and `b`. A line of no length draws nothing.
+ * @param renderer Required; inside a frame.
+ * @param a Where it starts, in the canvas's units.
+ * @param b Where it ends.
+ * @param thickness Units, half to each side of the line; 0 or more, and 0 draws nothing.
+ * @param color Straight alpha; zero alpha draws nothing. */
 TB_API void tb_canvas_line(tb_renderer *renderer, tb_vec2 a, tb_vec2 b, float thickness,
                            tb_vec4 color);
 
 /**
  * @brief An image at its size, one unit a texel, its top left at `position`.
+ * @param renderer Required; inside a frame.
  * @param image Required.
+ * @param position In the canvas's units.
  * @param tint Multiplies its colors: (1, 1, 1, 1) draws it as it is.
  */
 TB_API void tb_canvas_draw_image(tb_renderer *renderer, const tb_image *image, tb_vec2 position,
                                  tb_vec4 tint);
 
 /** @brief A sprite.
+ * @param renderer Required; inside a frame.
  * @param sprite Required; copied. Its image, if any, alive until the frame ends. */
 TB_API void tb_canvas_draw_sprite(tb_renderer *renderer, const tb_canvas_sprite *sprite);
 
@@ -465,8 +512,10 @@ TB_API size_t tb_canvas_nine_slice_layout(const tb_canvas_nine_slice *slice, uin
 
 /**
  * @brief A nine-slice panel over a rectangle, at the current view's scale.
+ * @param renderer Required; inside a frame.
  * @param slice Required; copied. Its image, if any, alive until the frame
  * ends; none draws nothing.
+ * @param rect Where the panel is drawn, in the canvas's units.
  * @param tint Multiplies its colors.
  */
 TB_API void tb_canvas_draw_nine_slice(tb_renderer *renderer, const tb_canvas_nine_slice *slice,
@@ -479,6 +528,7 @@ TB_API void tb_canvas_draw_nine_slice(tb_renderer *renderer, const tb_canvas_nin
  * The text is laid out at `size` times the view's scale in pixels, and
  * each glyph is drawn on a whole pixel, its baseline on a whole row.
  *
+ * @param renderer Required; inside a frame.
  * @param font Required; open until the frame ends.
  * @param text UTF-8; copied as it is laid out.
  * @param size The size in the canvas's units to the em: 16 in a logical
@@ -502,6 +552,7 @@ TB_API void tb_canvas_draw_text(tb_renderer *renderer, const tb_font *font, tb_t
 /**
  * @brief Measure text as tb_canvas_draw_text() would draw it in the current
  * view, without drawing it.
+ * @param renderer Required.
  * @param font Required.
  * @param text UTF-8.
  * @param size As tb_canvas_draw_text() takes it.
@@ -517,12 +568,14 @@ TB_API tb_vec2 tb_canvas_measure_text(const tb_renderer *renderer, const tb_font
  * keeps glyphs by their font's address, which a font opened later may
  * reuse. Clears the whole atlas, whose glyphs are then drawn again as text
  * asks for them.
+ * @param renderer Required.
  * @param font The font to forget; NULL forgets every font.
  * @par Threading Outside a frame, on the thread that renders.
  */
 TB_API void tb_canvas_forget_font(tb_renderer *renderer, const tb_font *font);
 
 /** @brief What the canvas drew in the last frame that ended.
+ * @param renderer Required.
  * @param stats Required; filled. */
 TB_API void tb_canvas_stats_of(const tb_renderer *renderer, tb_canvas_stats *stats);
 
@@ -533,12 +586,14 @@ TB_API void tb_canvas_stats_of(const tb_renderer *renderer, tb_canvas_stats *sta
 /**
  * @brief Make an image from RGBA pixels, 8 bits a channel, rows from the
  * top.
+ * @param renderer Required.
  * @param desc Required.
  * @param pixels `width * height * 4` bytes, copied; NULL for a transparent
  * image to fill with tb_image_update().
  * @param size Bytes of `pixels`; 0 with NULL.
- * @return The image; never NULL. Running out of GPU memory is fatal, as it
- * is for a mesh.
+ * @return The image, the caller's to destroy with tb_image_destroy(); never NULL. Running out of
+ * GPU memory is fatal, as it is for a mesh.
+ * @par Errors Running out of memory ends the process.
  */
 TB_API tb_image *tb_image_create(tb_renderer *renderer, const tb_image_desc *desc,
                                  const uint8_t *pixels, size_t size);
@@ -689,13 +744,15 @@ TB_API tb_image_result tb_image_load_grid(tb_renderer *renderer, struct tb_vfs *
                                           tb_image_error *error);
 
 /** @brief A short name of a result, such as "not found"; "unknown result"
- * for a value that is none. @param result Any. @return Static.
+ * for a value that is none. @param result Any.
+ * @return A string with static storage duration; never NULL.
  * @par Threading Thread-safe. */
 TB_API const char *tb_image_result_name(tb_image_result result);
 
 /**
  * @brief Replace a region of an image's pixels. The frames after, and the
  * frame being drawn, see the new pixels.
+ * @param renderer Required.
  * @param image Required.
  * @param region Pixels to replace, inside the image; a zero size is all of
  * them.
@@ -708,7 +765,9 @@ TB_API void tb_image_update(tb_renderer *renderer, tb_image *image, tb_rhi_rect 
                             const uint8_t *pixels, size_t size);
 
 /** @brief Destroy an image, outside a frame or in one that has not drawn
- * it. NULL is ignored. */
+ * it. NULL is ignored.
+ * @param renderer Required.
+ * @param image The image, or NULL to do nothing. */
 TB_API void tb_image_destroy(tb_renderer *renderer, tb_image *image);
 
 /** @brief An image's size in pixels.
@@ -722,7 +781,13 @@ TB_API void tb_image_size(const tb_image *image, uint32_t *width, uint32_t *heig
  * @brief Fill RGBA pixels with a checkerboard of `cell`-pixel squares, `a`
  * at the top left.
  * @param pixels Required; `size` bytes, at least `width * height * 4`.
+ * @param size Bytes of `pixels`.
+ * @param width Pixels across; more than 0.
+ * @param height Pixels down; more than 0.
  * @param cell Pixels a side of a square; more than 0.
+ * @param a The color of the top left square and every other one, straight RGBA; each channel is
+ * clamped to 0 to 1.
+ * @param b The color of the squares between, likewise.
  * @par Threading Thread-safe.
  */
 TB_API void tb_image_fill_checkerboard(uint8_t *pixels, size_t size, uint32_t width,
@@ -740,6 +805,12 @@ typedef enum tb_image_gradient
  * @brief Fill RGBA pixels with a gradient from `from` to `to`, each pixel
  * the color at its middle.
  * @param pixels Required; `size` bytes, at least `width * height * 4`.
+ * @param size Bytes of `pixels`.
+ * @param width Pixels across; more than 0.
+ * @param height Pixels down; more than 0.
+ * @param direction Which way it runs.
+ * @param from The color where it starts, straight RGBA; each channel is clamped to 0 to 1.
+ * @param to The color where it ends, likewise.
  * @par Threading Thread-safe.
  */
 TB_API void tb_image_fill_gradient(uint8_t *pixels, size_t size, uint32_t width, uint32_t height,
@@ -750,7 +821,11 @@ TB_API void tb_image_fill_gradient(uint8_t *pixels, size_t size, uint32_t width,
  * value every `cell` pixels, blended smoothly between. The same seed gives
  * the same pixels on every platform.
  * @param pixels Required; `size` bytes, at least `width * height * 4`.
+ * @param size Bytes of `pixels`.
+ * @param width Pixels across; more than 0.
+ * @param height Pixels down; more than 0.
  * @param cell Pixels between random values; more than 0.
+ * @param seed Any value.
  * @par Threading Thread-safe.
  */
 TB_API void tb_image_fill_noise(uint8_t *pixels, size_t size, uint32_t width, uint32_t height,
