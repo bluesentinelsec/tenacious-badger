@@ -21,7 +21,7 @@
  * rate and the time left:
  *
  * ```
- * copying [##########----------]  50% 2.0 GiB/4.0 GiB 96.4 MiB/s 0:21
+ * copying [###############---------------]  50% 2.0 GiB/4.0 GiB 96.3 MiB/s 0:21
  * ```
  *
  * Without one, the amount and the rate: `copying 2.0 GiB 96.4 MiB/s`.

@@ -275,7 +275,7 @@ Public declaration: `include/badger/progress.h`. Long work says how far it
 is, and the library draws it where a person is watching:
 
 ```
-copying [##########----------]  50% 2.0 GiB/4.0 GiB 96.4 MiB/s 0:21
+copying [###############---------------]  50% 2.0 GiB/4.0 GiB 96.3 MiB/s 0:21
 ```
 
 | Mode | What is written |
