@@ -1,7 +1,6 @@
 # How many findings of tools/check_api_docs.py each public header may still have.
 # A header that is not here must have none. A count only ever goes down:
 # `python tools/check_api_docs.py --lower-baseline` writes this file.
-allocator.h 3
 app.h 91
 arena.h 2
 atom.h 5
