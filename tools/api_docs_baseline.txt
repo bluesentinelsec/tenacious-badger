@@ -33,7 +33,6 @@ ruby_format.h 4
 scene.h 39
 script.h 1
 settings.h 28
-sound.h 16
 table.h 12
 tar.h 5
 vcs.h 6
