@@ -150,11 +150,12 @@ static bool tb_license_is_known(const char *text, size_t length)
 
 tb_license_result tb_license_check(const char *license)
 {
-    const size_t total = tb_str_length(license);
+    size_t total = 0;
     size_t start = 0;
     bool expect_identifier = true;
 
     TB_ASSERT(license != NULL);
+    total = tb_str_length(license);
     if (total == 0)
     {
         return TB_LICENSE_EMPTY;

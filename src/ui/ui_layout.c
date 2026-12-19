@@ -294,14 +294,18 @@ tb_canvas_rect tb_ui_window_rect(const tb_ui *ui)
 
 void tb_ui_begin_panel(tb_ui *ui, const char *name, float height)
 {
-    tb_ui_container *const parent = tb_ui_top(ui);
-    const float left_over =
-        parent->clip.y + parent->clip.height - parent->cursor - parent->padding.y;
-    const float wanted = height > 0.0f ? height : fmaxf(left_over, ui->frame_height);
-    const tb_canvas_rect item = tb_ui_next_item(ui, 0.0f, wanted, true);
+    const tb_ui_container *parent = NULL;
+    float left_over = 0.0f;
+    float wanted = 0.0f;
+    tb_canvas_rect item = {0};
     tb_ui_container container = {0};
 
+    TB_ASSERT(ui != NULL);
     TB_ASSERT(name != NULL);
+    parent = tb_ui_top(ui);
+    left_over = parent->clip.y + parent->clip.height - parent->cursor - parent->padding.y;
+    wanted = height > 0.0f ? height : fmaxf(left_over, ui->frame_height);
+    item = tb_ui_next_item(ui, 0.0f, wanted, true);
     container.kind = TB_UI_CONTAINER_PANEL;
     container.id = tb_ui_get_id(ui, name);
     container.state = tb_ui_touch(ui, container.id, NULL);
@@ -553,13 +557,17 @@ void tb_ui_split_label(tb_ui *ui, tb_canvas_rect item, const char *label, tb_can
 
 void tb_ui_row(tb_ui *ui, size_t columns, const float *widths)
 {
-    tb_ui_container *const container = tb_ui_top(ui);
-    const float across = ui->theme.item_spacing.x;
+    tb_ui_container *container = NULL;
+    float across = 0.0f;
     float fixed = 0.0f;
     size_t shared = 0;
-    float x = container->left;
+    float x = 0.0f;
 
+    TB_ASSERT(ui != NULL);
     TB_ASSERT_MSG(columns <= TB_UI_MOST_COLUMNS, "too many columns");
+    container = tb_ui_top(ui);
+    across = ui->theme.item_spacing.x;
+    x = container->left;
     container->columns = columns;
     container->column = 0;
     if (columns == 0)
@@ -641,11 +649,12 @@ void tb_ui_begin_table(tb_ui *ui, const char *name, size_t columns, const char *
                        const float *widths)
 {
     tb_ui_container *container = NULL;
-    const float margin = ui->theme.frame_padding.x * 0.5f;
+    float margin = 0.0f;
 
     TB_ASSERT(ui != NULL);
     TB_ASSERT(name != NULL);
     TB_ASSERT_MSG(columns >= 1 && columns <= TB_UI_MOST_COLUMNS, "a table of 1 to 16 columns");
+    margin = ui->theme.frame_padding.x * 0.5f;
     container = tb_ui_top(ui);
     TB_ASSERT_MSG(!container->table, "a table inside a table");
     tb_ui_push_id(ui, name);

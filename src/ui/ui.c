@@ -204,10 +204,11 @@ static void tb_ui_input_add_key(tb_ui_input *input, const tb_window_event *event
 
 void tb_ui_input_add_event(tb_ui_input *input, const tb_window_event *event)
 {
-    const tb_window_event_type type = event->type;
+    tb_window_event_type type = {0};
 
     TB_ASSERT(input != NULL);
     TB_ASSERT(event != NULL);
+    type = event->type;
     if (type == TB_WINDOW_EVENT_MOUSE_MOVED || type == TB_WINDOW_EVENT_MOUSE_ENTERED ||
         type == TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN || type == TB_WINDOW_EVENT_MOUSE_BUTTON_UP ||
         type == TB_WINDOW_EVENT_MOUSE_WHEEL)

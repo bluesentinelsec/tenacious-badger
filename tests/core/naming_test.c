@@ -4,6 +4,7 @@
  * A user meets these through `badger new`, so the cases are the spec's. */
 #include "badger/naming.h"
 
+#include "badger/assert.h"
 #include "badger/str.h"
 
 #include "tb_test.h"
@@ -279,4 +280,19 @@ TB_TEST(core_naming, results_have_reasons)
         TB_TEST_EXPECT(tb_str_length(tb_name_result_name((tb_name_result)result)) > 0);
     }
     TB_TEST_EXPECT_STRING(tb_name_result_name((tb_name_result)99), ==, "unknown result");
+}
+
+static void check_no_module(void *context)
+{
+    (void)tb_name_check_module(context);
+}
+
+/* As tb_license_check(): the length was taken before the assertion. */
+TB_TEST(core_naming, a_missing_module_path_is_caught_as_the_module)
+{
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("the engine was built without assertions");
+    }
+    TB_TEST_EXPECT_TRAP(check_no_module, NULL, "module != NULL");
 }

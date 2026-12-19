@@ -3,6 +3,7 @@
  * as docs/badger-new.md shows them. */
 #include "badger/license.h"
 
+#include "badger/assert.h"
 #include "badger/str.h"
 
 #include "tb_test.h"
@@ -119,4 +120,21 @@ TB_TEST(core_license, results_have_reasons)
     TB_TEST_EXPECT_STRING(tb_license_result_name(TB_LICENSE_EMPTY), ==, "no license given");
     TB_TEST_EXPECT(tb_str_length(tb_license_result_name(TB_LICENSE_EXPRESSION)) > 0);
     TB_TEST_EXPECT_STRING(tb_license_result_name((tb_license_result)99), ==, "unknown result");
+}
+
+static void check_no_license(void *context)
+{
+    (void)tb_license_check(context);
+}
+
+/* The license's length was taken before the assertion that there is a
+ * license, so the failure named a string of the string functions and not
+ * the argument of tb_license_check(). */
+TB_TEST(core_license, a_missing_license_is_caught_as_the_license)
+{
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("the engine was built without assertions");
+    }
+    TB_TEST_EXPECT_TRAP(check_no_license, NULL, "license != NULL");
 }

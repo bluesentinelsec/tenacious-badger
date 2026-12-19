@@ -2,6 +2,7 @@
  * drags, keys, and text, frame by frame, and what each widget returns and
  * draws. A window is never under the mouse in its first frame, which has
  * not been drawn yet, so each case draws a frame before it points at one. */
+#include "badger/assert.h"
 #include "badger/font_catalog.h"
 #include "badger/str.h"
 
@@ -1315,4 +1316,72 @@ TB_TEST(ui_theme, fonts_are_bold_only_when_the_caller_asks)
     TB_TEST_EXPECT_FLOAT(fonts.size, ==, 13.0f);
     tb_ui_fonts_close(&fonts);
     tb_font_catalog_destroy(catalog);
+}
+
+/* ---------------------------------------------------------------------------
+ * What a function is given is checked before it is read.
+ * ------------------------------------------------------------------------- */
+
+static void text_wrapped_of_nothing(void *context)
+{
+    tb_ui_text_wrapped(context, context == NULL ? "text" : NULL);
+}
+
+static void plot_of_nothing(void *context)
+{
+    tb_ui_plot(context, "plot", NULL, 0, 0.0f, 1.0f, 0.0f);
+}
+
+static void selectable_of_nothing(void *context)
+{
+    (void)tb_ui_selectable(context, "item", false);
+}
+
+static void tooltip_of_nothing(void *context)
+{
+    tb_ui_tooltip(context, "tip");
+}
+
+static void table_of_nothing(void *context)
+{
+    tb_ui_begin_table(context, "table", 2, NULL, NULL);
+}
+
+static void panel_of_nothing(void *context)
+{
+    tb_ui_begin_panel(context, "panel", 0.0f);
+}
+
+static void row_of_nothing(void *context)
+{
+    tb_ui_row(context, 2, NULL);
+}
+
+static void event_of_nothing(void *context)
+{
+    tb_ui_input_add_event(context, NULL);
+}
+
+/* Each of these read the interface, or the event, in a declaration above
+ * the assertion that it is there (two asserted nothing at all), so a NULL
+ * crashed before anything said whose argument it was. */
+TB_TEST(ui_contract, a_missing_argument_is_caught_before_it_is_read)
+{
+    ui_fixture fixture = {0};
+
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("the engine was built without assertions");
+    }
+    ui_fixture_open(&fixture, 1.0f, 0);
+    TB_TEST_EXPECT_TRAP(text_wrapped_of_nothing, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(text_wrapped_of_nothing, fixture.ui, "text != NULL");
+    TB_TEST_EXPECT_TRAP(plot_of_nothing, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(selectable_of_nothing, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(tooltip_of_nothing, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(table_of_nothing, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(panel_of_nothing, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(row_of_nothing, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(event_of_nothing, &fixture.input, "event != NULL");
+    ui_fixture_close(&fixture);
 }

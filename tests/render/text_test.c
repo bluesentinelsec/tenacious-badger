@@ -148,6 +148,22 @@ TB_TEST(canvas_text, text_measures_in_the_view_units)
     close_screen(&opened);
 }
 
+static void measure_with_no_renderer(void *context)
+{
+    (void)tb_canvas_measure_text(NULL, context, TB_TEXT("text"), 10.0f, NULL);
+}
+
+/* The view's scale was read from the renderer in a declaration above the
+ * assertion that there is a renderer, so a NULL crashed before it failed. */
+TB_TEST(canvas_text, measuring_with_no_renderer_is_caught_before_it_is_read)
+{
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("assertions disabled");
+    }
+    TB_TEST_EXPECT_TRAP(measure_with_no_renderer, NULL, "renderer != NULL");
+}
+
 /* A label is drawn where its point is in front of the camera, in the
  * debug font, or until one is chosen in the catalog's UI font; behind the
  * camera, it is not. */
