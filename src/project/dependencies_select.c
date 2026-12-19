@@ -306,7 +306,9 @@ static void tb_select_mark(tb_select_work *work, bool shipped)
             tb_select_choice *const choice = tb_select_choice_of(work, request->module);
             bool reached = false;
 
-            if (shipped && request->root_test)
+            /* Every request reached a node, and every node's package has a
+             * choice: a request without one is not part of the build. */
+            if (choice == NULL || (shipped && request->root_test))
             {
                 continue;
             }
@@ -318,7 +320,8 @@ static void tb_select_mark(tb_select_work *work, bool shipped)
             {
                 const tb_select_node *const node = tb_select_node_at(work, request->from);
                 const tb_select_choice *const owner = tb_select_choice_of(work, node->module);
-                reached = owner->node == request->from && (shipped ? owner->shipped : owner->live);
+                reached = owner != NULL && owner->node == request->from &&
+                          (shipped ? owner->shipped : owner->live);
             }
             if (!reached)
             {
@@ -562,11 +565,14 @@ static tb_dependencies_result tb_select_check_majors(tb_select_work *work)
     {
         const tb_select_request *const request = tb_select_request_at(work, index);
         const tb_select_choice *const choice = tb_select_choice_of(work, request->module);
-        const tb_select_node *const selected = tb_select_node_at(work, choice->node);
         const tb_select_request *agreeing = NULL;
 
-        if (!tb_select_request_live(work, request) || selected->replacement != NULL ||
-            request->semver.major == selected->semver.major)
+        if (choice == NULL || !tb_select_request_live(work, request))
+        {
+            continue;
+        }
+        const tb_select_node *const selected = tb_select_node_at(work, choice->node);
+        if (selected->replacement != NULL || request->semver.major == selected->semver.major)
         {
             continue;
         }
@@ -641,14 +647,14 @@ static tb_dependencies_result tb_select_check_libraries(tb_select_work *work)
     {
         const tb_select_request *const request = tb_select_request_at(work, index);
         const tb_dependency *const dependency = request->dependency;
+        const tb_select_choice *const choice = tb_select_choice_of(work, request->module);
 
-        if (dependency == NULL || dependency->library_count == 0 ||
+        if (choice == NULL || dependency == NULL || dependency->library_count == 0 ||
             !tb_select_request_live(work, request))
         {
             continue;
         }
-        const tb_select_node *const node =
-            tb_select_node_at(work, tb_select_choice_of(work, request->module)->node);
+        const tb_select_node *const node = tb_select_node_at(work, choice->node);
         for (size_t name = 0; name < dependency->library_count; name++)
         {
             bool offered = false;
@@ -660,11 +666,19 @@ static tb_dependencies_result tb_select_check_libraries(tb_select_work *work)
             if (!offered)
             {
                 char who[TB_DEPENDENCIES_MESSAGE_CAPACITY] = {0};
+                char offers[TB_DEPENDENCIES_MESSAGE_CAPACITY] = {0};
+                size_t used = 0;
                 tb_select_describe(work, request, who, sizeof(who));
+                for (size_t at = 0; at < node->manifest->library_count && used < sizeof(offers);
+                     at++)
+                {
+                    used += tb_fmt_buffer(offers + used, sizeof(offers) - used, "%s%s",
+                                          at > 0 ? ", " : "", node->manifest->libraries[at].name);
+                }
                 return tb_dependencies_say(TB_DEPENDENCIES_NOT_FOUND, work->message, work->capacity,
-                                           "%s %s has no library \"%s\" (%s): it offers %zu",
+                                           "%s %s has no library \"%s\" (%s); it offers %s",
                                            node->module, node->version, dependency->libraries[name],
-                                           who, node->manifest->library_count);
+                                           who, offers[0] != '\0' ? offers : "none");
             }
         }
     }

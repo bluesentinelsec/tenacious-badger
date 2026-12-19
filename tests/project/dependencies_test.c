@@ -747,6 +747,7 @@ TB_TEST(project_dependencies, libraries_kinds_and_links_are_what_importers_ask)
                      NULL, &selection, message, sizeof(message)),
         ==, TB_DEPENDENCIES_NOT_FOUND);
     TB_TEST_EXPECT(tb_str_find(message, 0, TB_STR_END, "\"mixer\"") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(message, 0, TB_STR_END, "it offers ruby") != TB_STR_NOT_FOUND);
     graph_release(&graph);
 }
 
