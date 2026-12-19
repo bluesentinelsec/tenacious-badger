@@ -15,6 +15,7 @@ struct RData;
 struct tb_vfs;
 struct tb_log;
 struct tb_data_registry;
+struct tb_script_native_class;
 
 /* Features the engine knows, at most: a state keeps which it is granted. */
 #define TB_SCRIPT_FEATURE_SLOTS 32
@@ -70,7 +71,39 @@ struct tb_script
     bool test_defined;
     char **test_names;
     size_t test_count;
+    /* Native libraries (script_native.c): the registry `require` finds them
+     * in, borrowed; the names of those this state required, owned, each one
+     * use of its entry until the state is destroyed; of those whose
+     * definitions ran; and the classes it defined in C, released after the
+     * VM, whose objects they release. */
+    struct tb_script_libraries *libraries;
+    tb_script_names native_held;
+    tb_script_names native_required;
+    struct tb_script_native_class *native_classes;
 };
+
+/* Appends an owned name to a list, which takes it. */
+void tb_script_names_push(tb_script_names *names, char *name);
+
+/* The index of a name in a list; SIZE_MAX for none. */
+size_t tb_script_names_find(const tb_script_names *names, const char *name);
+
+/* Releases a list and its names. */
+void tb_script_names_release(tb_script_names *names);
+
+/* Why a script may not require a name, or NULL when it may. */
+const char *tb_script_name_fault(const char *name);
+
+/* Requires a native library of the state's registry by its name, once:
+ * false when the registry holds none of the name, which is then a file's.
+ * On true, `*ran` says whether its definitions ran now, and `*outcome` is
+ * OK, or RAISED with a LoadError recorded that says why they failed. */
+bool tb_script_native_require(tb_script *script, const char *name, bool *ran,
+                              tb_script_result *outcome);
+
+/* Releases what the state's native libraries and classes hold: called once
+ * its VM is closed, which released every object they wrapped. */
+void tb_script_native_release(tb_script *script);
 
 /* A copy of `length` bytes of text, terminated, on the engine's heap. */
 char *tb_script_copy(const char *text, size_t length);

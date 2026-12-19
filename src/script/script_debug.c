@@ -1412,6 +1412,8 @@ tb_script_result tb_script_debugger_evaluate(tb_script_debugger *debugger, const
     case TB_SCRIPT_NO_MEMORY:
     case TB_SCRIPT_LIMIT:
     case TB_SCRIPT_UNAVAILABLE:
+    case TB_SCRIPT_DUPLICATE:
+    case TB_SCRIPT_IN_USE:
         text = job.text;
         job.text = NULL;
         break;

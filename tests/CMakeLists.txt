@@ -399,6 +399,7 @@ set(TB_TEST_CASE_SOURCES
     script/script_feature_test.c
     script/script_testing_test.c
     script/script_scene_test.c
+    script/script_native_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c
     framework/selftest/pattern_test.c
