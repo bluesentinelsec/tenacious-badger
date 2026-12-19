@@ -428,6 +428,40 @@ cleanup:
     free(to);
     return result;
 }
+tb_fs_result tb_fs_set_read_only(tb_path_view path, bool read_only)
+{
+    char *name = NULL;
+    struct stat metadata = {0};
+    mode_t mode = {0};
+    tb_fs_result result = {0};
+    result = tb_native_fs_copy_path(path, &name);
+    if (result != TB_FS_OK)
+    {
+        return result;
+    }
+    if (stat(name, &metadata) != 0)
+    {
+        result = tb_native_fs_errno(errno);
+        goto cleanup;
+    }
+    /* mode_t is 16 bits on macOS, so each result is narrowed explicitly. */
+    mode = (mode_t)(metadata.st_mode & (mode_t)07777);
+    if (read_only)
+    {
+        mode = (mode_t)(mode & (mode_t) ~(mode_t)(S_IWUSR | S_IWGRP | S_IWOTH));
+    }
+    else
+    {
+        mode = (mode_t)(mode | (mode_t)S_IWUSR);
+    }
+    if (chmod(name, mode) != 0)
+    {
+        result = tb_native_fs_errno(errno);
+    }
+cleanup:
+    free(name);
+    return result;
+}
 tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)
 {
     char *name = NULL;

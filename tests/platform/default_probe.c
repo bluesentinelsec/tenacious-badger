@@ -876,6 +876,11 @@ TB_TEST(platform_default, tb_fs_rename)
     (void)tb_fs_rename((tb_path_view){0}, (tb_path_view){0});
 }
 
+TB_TEST(platform_default, tb_fs_set_read_only)
+{
+    (void)tb_fs_set_read_only((tb_path_view){0}, true);
+}
+
 TB_TEST(platform_default, tb_directory_open)
 {
     (void)tb_directory_open((tb_path_view){0}, NULL);
