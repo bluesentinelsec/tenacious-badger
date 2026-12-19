@@ -54,7 +54,6 @@ skinning.h 16
 sound.h 16
 table.h 12
 tar.h 5
-utf8.h 2
 vcs.h 6
 watch.h 2
 watcher.h 2
