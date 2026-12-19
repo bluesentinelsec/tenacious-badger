@@ -172,7 +172,7 @@ no change to the core, linked statically and loaded dynamically.
 | Every public function states its threading contract | `tools/check_contracts.py`, in the suite: 2,720 functions (one it does not read: #723) | Met |
 | Every public function has a comment with its purpose | `source_checks.api_docs`: all 2,721, kept so by the check | Met |
 | Every parameter and result is documented | `tools/check_api_docs.py`, with a ratchet (`tools/api_docs_baseline.txt`): 58 findings left, 53 of them in `app.h`, `game_loop.h` and `options_menu.h`, which were being reshaped (#723) | Partial |
-| Every public function states ownership, lifetime, errors and preconditions where it has them | The same check: 646 of 672 functions that give a pointer or a handle say whose it is; failure is checked for results and pointers; preconditions are not checked. Eight functions are left unsaid until their behavior is decided (#722) | Partial |
+| Every public function states ownership, lifetime, errors and preconditions where it has them | The same check: 646 of 672 functions that give a pointer or a handle say whose it is; failure is checked for results and pointers; preconditions are not checked. An audit of 250 of the 1,376 rewritten comments against their sources found none false by the comment's fault and eight incomplete (#741); 21 older comments name no result (#740). Eight functions are left unsaid until their behavior is decided (#722) | Partial |
 | A function of one layer names its counterpart | | Partial: `app.h`, `gui.h`, `canvas.h`, `sprite.h`, `input.h`, `camera2d.h`, `collision2d.h`, `fade.h`, `audio.h`, `mixer.h`, `save.h` and `data.h` do |
 
 ## Productivity

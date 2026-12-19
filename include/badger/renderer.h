@@ -683,7 +683,7 @@ TB_API void tb_renderer_quality_from_settings(const struct tb_engine_settings *e
 
 /**
  * @brief Begin a frame seen through a camera.
- * @param renderer Required.
+ * @param renderer Required; outside a frame: the frame before was ended.
  * @param camera Required; copied.
  * @param clear The color behind everything in the viewport; the bars beside
  * it are the policy's color.
@@ -695,7 +695,7 @@ TB_API bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *came
 
 /**
  * @brief End the frame: record what was drawn, and show it.
- * @param renderer Required.
+ * @param renderer Required; inside a frame, one that tb_renderer_begin_frame() returned true for.
  * @return #TB_RHI_OK, or #TB_RHI_DEVICE_LOST.
  */
 TB_API tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer);
@@ -759,8 +759,9 @@ TB_API tb_mesh *tb_mesh_create(tb_renderer *renderer, const tb_mesh_vertex *vert
  * @brief Make a mesh of a shape.
  * @param renderer Required.
  * @param shape Which shape.
- * @param detail Segments around a round shape; 0 is 32. A cube and a plane
- * ignore it.
+ * @param detail Segments around a round shape; 0 is 32. Any other count is
+ * raised to at least 4 and, when odd, by one to the next even count. A cube
+ * and a plane ignore it.
  * @return The mesh, the caller's to destroy with tb_mesh_destroy(); never NULL.
  * @par Errors Running out of memory ends the process.
  */
@@ -796,7 +797,7 @@ typedef enum tb_mesh_shading
 
 /**
  * @brief Draw a mesh this frame.
- * @param renderer Required.
+ * @param renderer Required; inside a frame.
  * @param mesh Required.
  * @param transform From the mesh's space to the world's.
  * @param color Linear RGB and alpha; alpha below 1 is not blended yet.
@@ -805,7 +806,7 @@ TB_API void tb_renderer_draw_mesh(tb_renderer *renderer, const tb_mesh *mesh, tb
                                   tb_vec4 color);
 
 /** @brief Draw a mesh this frame, shaded as asked. As tb_renderer_draw_mesh().
- * @param renderer Required.
+ * @param renderer Required; inside a frame.
  * @param mesh Required.
  * @param transform From the mesh's space to the world's.
  * @param color Linear RGB and alpha.
@@ -837,7 +838,7 @@ typedef void tb_renderer_draw_function(const tb_renderer_draw_context *draw);
  * RHI itself with pipelines of tb_renderer_target_formats(). Its colors
  * are light, in linear HDR, which the output transform maps as the
  * scene's; it tests and writes the scene's depth.
- * @param renderer Required.
+ * @param renderer Required; inside a frame.
  * @param draw Required; called once, while the frame ends.
  * @param context Given to `draw`.
  */

@@ -448,8 +448,9 @@ typedef struct tb_sprite_atlas_options
  * @param sheet Required; the frames are added to it, named as the inputs.
  * @param[out] atlas Required; an RGBA8 bitmap with straight alpha on OK, the caller's to destroy
  * with tb_bitmap_destroy(); NULL otherwise.
- * @return OK; INVALID for an input of no pixels or no name; NAME_TAKEN;
- * TOO_LARGE when the bitmaps do not fit. On failure the sheet is as it was.
+ * @return OK; INVALID for a count of 0, or an input of no pixels or no name;
+ * NAME_TAKEN; TOO_LARGE when the bitmaps do not fit. On failure the sheet is
+ * as it was.
  */
 TB_API tb_sprite_result tb_sprite_atlas_pack(const tb_sprite_atlas_input *inputs, size_t count,
                                              const tb_sprite_atlas_options *options,
