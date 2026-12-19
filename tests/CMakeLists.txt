@@ -134,6 +134,8 @@ set(TB_TEST_CASE_SOURCES
     core/hash_test.c
     core/list_test.c
     core/log_test.c
+    core/log_fields_test.c
+    core/log_file_test.c
     core/math_test.c
     core/memory_test.c
     core/memory_debug_test.c

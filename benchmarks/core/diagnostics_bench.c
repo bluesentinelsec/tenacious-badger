@@ -16,6 +16,7 @@
 /* --- logging -------------------------------------------------------------------- */
 
 #define LOG_RECORDS ((size_t)500000)
+#define LOG_FIELD_RECORDS ((size_t)200000)
 
 typedef struct log_state
 {
@@ -44,7 +45,7 @@ static void run_log_write(void *context)
 
     for (size_t index = 0; index < state->records; index++)
     {
-        (void)tb_log_write(state->log, TB_LOG_INFO, NULL, 0, message, sizeof(message) - 1);
+        (void)tb_log_write(state->log, TB_LOG_INFO, NULL, 0, message, sizeof(message) - 1, NULL, 0);
     }
     tb_bench_keep(state->bytes);
 }
@@ -59,6 +60,73 @@ static void run_log_printf(void *context)
                           index, 88);
     }
     tb_bench_keep(state->bytes);
+}
+
+/* A record with four fields of its own: what a service says of one piece of
+ * work. The sink keeps the line's length, so the formatter's work is used. */
+static bool count_the_line(void *context, const tb_log_record *record, const char *text,
+                           size_t text_length)
+{
+    (void)record;
+    (void)text;
+    log_state *const state = context;
+
+    state->bytes += text_length;
+    return true;
+}
+
+static void run_log_fields(void *context)
+{
+    log_state *const state = context;
+
+    for (size_t index = 0; index < state->records; index++)
+    {
+        const tb_log_field fields[] = {
+            tb_log_field_text("asset", "levels/level_01.scene"),
+            tb_log_field_unsigned("entities", index),
+            tb_log_field_number("seconds", 0.0125),
+            tb_log_field_boolean("cached", true),
+        };
+
+        (void)tb_log_info_fields(state->log, fields, 4, "level %s loaded: %d MiB of assets",
+                                 "level_01", 88);
+    }
+    tb_bench_keep(state->bytes);
+}
+
+/* Two of the four fields are the logger's, set once, and two are the call's. */
+static void run_log_carried_fields(void *context)
+{
+    log_state *const state = context;
+
+    for (size_t index = 0; index < state->records; index++)
+    {
+        const tb_log_field fields[] = {
+            tb_log_field_unsigned("entities", index),
+            tb_log_field_number("seconds", 0.0125),
+        };
+
+        (void)tb_log_info_fields(state->log, fields, 2, "level %s loaded: %d MiB of assets",
+                                 "level_01", 88);
+    }
+    tb_bench_keep(state->bytes);
+}
+
+/* A logger of the benchmark's own that sends each record's line to the sink,
+ * written by a formatter. */
+static void log_with_formatter(log_state *state, const char *name, tb_log_formatter formatter,
+                               const char *format, size_t records)
+{
+    tb_log_handler *const handler = tb_log_handler_create(count_the_line, NULL, state);
+
+    state->log = tb_log_get(name);
+    state->records = records;
+    (void)tb_log_handler_set_formatter(handler, formatter);
+    (void)tb_log_handler_set_format(handler, format);
+    (void)tb_log_set_level(state->log, TB_LOG_INFO);
+    (void)tb_log_set_propagate(state->log, false);
+    (void)tb_log_add_handler(state->log, handler);
+    tb_log_handler_release(handler);
 }
 
 static void run_log_filtered(void *context)
@@ -78,11 +146,41 @@ static void run_log_filtered(void *context)
 void tb_bench_log(tb_bench *bench)
 {
     log_state state = {0};
+    log_state plain = {0};
+    log_state text = {0};
+    log_state json = {0};
+    log_state logfmt = {0};
+    log_state carried = {0};
     tb_log_handler *handler = NULL;
+    size_t records = {0};
     tb_bench_case cases[] = {
         {.name = "send a record of 46 bytes", .variant = "tb_log_write", .run = run_log_write},
         {.name = "format and send a record", .variant = "tb_log_info", .run = run_log_printf},
         {.name = "a record that is filtered out", .variant = "tb_log_log", .run = run_log_filtered},
+    };
+    /* The same record through each formatter. The default format writes no
+     * fields: its case is what carrying them costs. */
+    tb_bench_case with_fields[] = {
+        {.name = "format and send a record with 4 fields",
+         .variant = "text, the default format",
+         .run = run_log_fields,
+         .context = &plain},
+        {.name = "format and send a record with 4 fields",
+         .variant = "text, with {fields}",
+         .run = run_log_fields,
+         .context = &text},
+        {.name = "format and send a record with 4 fields",
+         .variant = "JSON",
+         .run = run_log_fields,
+         .context = &json},
+        {.name = "format and send a record with 4 fields",
+         .variant = "logfmt",
+         .run = run_log_fields,
+         .context = &logfmt},
+        {.name = "format and send a record with 4 fields",
+         .variant = "JSON, 2 of them the logger's",
+         .run = run_log_carried_fields,
+         .context = &carried},
     };
 
     if (!tb_bench_wants(bench, "log"))
@@ -102,6 +200,24 @@ void tb_bench_log(tb_bench *bench)
         cases[index].operations = (double)state.records;
         tb_bench_measure(bench, "log", &cases[index], 1);
     }
+
+    records = tb_bench_size(bench, LOG_FIELD_RECORDS);
+    log_with_formatter(&plain, "bench.plain", TB_LOG_FORMATTER_TEXT, TB_LOG_DEFAULT_FORMAT,
+                       records);
+    log_with_formatter(&text, "bench.text", TB_LOG_FORMATTER_TEXT, TB_LOG_FIELDS_FORMAT, records);
+    log_with_formatter(&json, "bench.json", TB_LOG_FORMATTER_JSON, TB_LOG_DEFAULT_FORMAT, records);
+    log_with_formatter(&logfmt, "bench.logfmt", TB_LOG_FORMATTER_LOGFMT, TB_LOG_DEFAULT_FORMAT,
+                       records);
+    log_with_formatter(&carried, "bench.carried", TB_LOG_FORMATTER_JSON, TB_LOG_DEFAULT_FORMAT,
+                       records);
+    (void)tb_log_set_fields(carried.log,
+                            TB_LOG_FIELDS(tb_log_field_text("asset", "levels/level_01.scene"),
+                                          tb_log_field_boolean("cached", true)));
+    for (size_t index = 0; index < (sizeof(with_fields) / sizeof(with_fields[0])); index++)
+    {
+        with_fields[index].operations = (double)records;
+    }
+    tb_bench_measure(bench, "log", with_fields, (sizeof(with_fields) / sizeof(with_fields[0])));
     (void)tb_log_shutdown();
 }
 
