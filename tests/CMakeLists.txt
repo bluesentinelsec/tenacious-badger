@@ -252,6 +252,7 @@ set(TB_TEST_CASE_SOURCES
     game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c
+    game/kit_2d_test.c
     gui/gui_accessible_test.c
     gui/gui_actions_test.c
     gui/gui_choice_test.c
