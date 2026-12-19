@@ -9,5 +9,4 @@ gui.h 1053
 log.h 2
 options_menu.h 1
 rhi.h 1
-ruby_format.h 4
 script.h 1
