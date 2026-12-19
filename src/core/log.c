@@ -96,6 +96,9 @@ static tb_log tb_log_root = {.name = tb_log_root_name,
                              .handlers = {&tb_log_default_handler},
                              .handler_count = 1};
 static tb_log **tb_log_loggers = NULL; /* every logger but the root */
+/* How many loggers carry fields: while it is 0, a record without fields of
+ * its own asks no logger for any. */
+static size_t tb_log_carrying_count = {0};
 static size_t tb_log_logger_count = {0};
 static size_t tb_log_logger_capacity = {0};
 
@@ -347,9 +350,52 @@ static void tb_log_civil_date(int64_t days, int64_t *year, unsigned *month, unsi
     *year = year_of_era + era * 400 + (*month <= 2 ? 1 : 0);
 }
 
+/* Room for the digits of any 64-bit number. */
+#define TB_LOG_DIGITS_CAPACITY 20
+
+void tb_log_put_unsigned(tb_log_text *text, uint64_t value)
+{
+    char digits[TB_LOG_DIGITS_CAPACITY] = {0};
+    size_t start = sizeof(digits);
+    uint64_t rest = value;
+    do
+    {
+        start--;
+        digits[start] = (char)('0' + rest % 10);
+        rest /= 10;
+    } while (rest > 0);
+    tb_log_text_put(text, digits + start, sizeof(digits) - start);
+}
+
+void tb_log_put_integer(tb_log_text *text, int64_t value)
+{
+    if (value >= 0)
+    {
+        tb_log_put_unsigned(text, (uint64_t)value);
+        return;
+    }
+    tb_log_text_put(text, "-", 1);
+    /* The magnitude of INT64_MIN does not fit an int64_t; it fits a uint64_t. */
+    tb_log_put_unsigned(text, (uint64_t)(-(value + 1)) + 1);
+}
+
+/* Writes a number below 10 to the power of `width` in exactly that many
+ * digits, with leading zeros. */
+static void tb_log_fixed_digits(char *digits, size_t width, unsigned value)
+{
+    unsigned rest = value;
+    for (size_t index = width; index > 0; index--)
+    {
+        digits[index - 1] = (char)('0' + rest % 10);
+        rest /= 10;
+    }
+}
+
 void tb_log_put_time(tb_log_text *text, const tb_log_record *record)
 {
     static const int64_t seconds_per_day = 86400;
+    /* 2026-12-01T09:30:05.123Z, the digits filled in below. */
+    char stamp[] = "0000-00-00T00:00:00.000Z";
     int64_t days = record->seconds / seconds_per_day;
     int64_t second_of_day = record->seconds % seconds_per_day;
     int64_t year = {0};
@@ -361,10 +407,23 @@ void tb_log_put_time(tb_log_text *text, const tb_log_record *record)
         days--;
     }
     tb_log_civil_date(days, &year, &month, &day);
-    (void)tb_fmt_write(tb_log_text_put, text, "%04lld-%02u-%02uT%02u:%02u:%02u.%03dZ",
-                       (long long)year, month, day, (unsigned)(second_of_day / 3600),
-                       (unsigned)(second_of_day / 60 % 60), (unsigned)(second_of_day % 60),
-                       (int)(record->nanoseconds / 1000000));
+    if (year < 0 || year > 9999)
+    {
+        /* A year of another width: rare enough to be formatted the long way. */
+        (void)tb_fmt_write(tb_log_text_put, text, "%04lld-%02u-%02uT%02u:%02u:%02u.%03dZ",
+                           (long long)year, month, day, (unsigned)(second_of_day / 3600),
+                           (unsigned)(second_of_day / 60 % 60), (unsigned)(second_of_day % 60),
+                           (int)(record->nanoseconds / 1000000));
+        return;
+    }
+    tb_log_fixed_digits(&stamp[0], 4, (unsigned)year);
+    tb_log_fixed_digits(&stamp[5], 2, month);
+    tb_log_fixed_digits(&stamp[8], 2, day);
+    tb_log_fixed_digits(&stamp[11], 2, (unsigned)(second_of_day / 3600));
+    tb_log_fixed_digits(&stamp[14], 2, (unsigned)(second_of_day / 60 % 60));
+    tb_log_fixed_digits(&stamp[17], 2, (unsigned)(second_of_day % 60));
+    tb_log_fixed_digits(&stamp[20], 3, (unsigned)(record->nanoseconds / 1000000));
+    tb_log_text_put(text, stamp, sizeof(stamp) - 1);
 }
 
 const char *tb_log_base_name(const char *path)
@@ -445,10 +504,10 @@ static void tb_log_put_placeholder(tb_log_text *text, tb_log_placeholder placeho
         tb_log_text_put_string(text, tb_log_base_name(record->file));
         break;
     case TB_LOG_PLACEHOLDER_LINE:
-        (void)tb_fmt_write(tb_log_text_put, text, "%d", record->line);
+        tb_log_put_integer(text, record->line);
         break;
     case TB_LOG_PLACEHOLDER_THREAD:
-        (void)tb_fmt_write(tb_log_text_put, text, "%llu", (unsigned long long)record->thread);
+        tb_log_put_unsigned(text, record->thread);
         break;
     case TB_LOG_PLACEHOLDER_FIELDS:
         tb_log_put_fields(text, record);
@@ -1472,6 +1531,14 @@ tb_log_result tb_log_set_fields(tb_log *log, const tb_log_field *fields, size_t 
         copy = tb_log_fields_copy(fields, count, &kept);
     }
     (void)tb_log_enter();
+    if (log->field_count > 0)
+    {
+        tb_log_carrying_count--;
+    }
+    if (kept > 0)
+    {
+        tb_log_carrying_count++;
+    }
     tb_free(log->fields);
     log->fields = copy;
     log->field_count = kept;
@@ -1614,7 +1681,10 @@ static tb_log_result tb_log_dispatch(tb_log *log, tb_log_level level, const char
         (void)tb_fmt_buffer(label, sizeof(label), "LEVEL %d", level);
         record.level_name = label;
     }
-    carried = tb_log_carried_field_count(log);
+    if (tb_log_carrying_count > 0)
+    {
+        carried = tb_log_carried_field_count(log);
+    }
     if (carried == 0 && field_count == 0)
     {
         /* A record without fields pays nothing for them. */
@@ -1748,6 +1818,7 @@ tb_log_result tb_log_shutdown(void)
     tb_free(tb_log_root.fields);
     tb_log_root.fields = NULL;
     tb_log_root.field_count = 0;
+    tb_log_carrying_count = 0;
     tb_log_root.level = TB_LOG_DEBUG;
     tb_platform_atomic_u32_store(&tb_log_root.effective, TB_LOG_DEBUG);
     memset(&tb_log_levels[TB_LOG_ENGINE_LEVEL_COUNT], 0,

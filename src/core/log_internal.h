@@ -35,6 +35,10 @@ void tb_log_text_put_string(tb_log_text *text, const char *string);
  * returns the text's whole length. */
 size_t tb_log_text_copy(const tb_log_text *text, char *buffer, size_t capacity);
 
+/* A whole number in decimal digits. A record has several, and none needs a
+ * format to be read for it. */
+void tb_log_put_unsigned(tb_log_text *text, uint64_t value);
+void tb_log_put_integer(tb_log_text *text, int64_t value);
 /* A record's `{time}`: UTC, with milliseconds. */
 void tb_log_put_time(tb_log_text *text, const tb_log_record *record);
 /* A path's last part. */

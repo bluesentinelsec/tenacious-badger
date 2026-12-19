@@ -2,7 +2,6 @@
  * write them, as JSON and as key=value pairs. */
 #include "badger/assert.h"
 #include "badger/decimal.h"
-#include "badger/fmt.h"
 #include "badger/log.h"
 #include "badger/str.h"
 #include "badger/utf8.h"
@@ -313,11 +312,10 @@ static void tb_log_put_value(tb_log_text *text, const tb_log_field *field, bool 
         }
         return;
     case TB_LOG_FIELD_INTEGER:
-        (void)tb_fmt_write(tb_log_text_put, text, "%lld", (long long)field->integer);
+        tb_log_put_integer(text, field->integer);
         return;
     case TB_LOG_FIELD_UNSIGNED:
-        (void)tb_fmt_write(tb_log_text_put, text, "%llu",
-                           (unsigned long long)field->unsigned_integer);
+        tb_log_put_unsigned(text, field->unsigned_integer);
         return;
     case TB_LOG_FIELD_NUMBER:
         tb_log_put_number(text, field->number, json);
@@ -383,10 +381,11 @@ void tb_log_put_json(tb_log_text *text, const tb_log_record *record)
     }
     if (record->line != 0)
     {
-        (void)tb_fmt_write(tb_log_text_put, text, ",\"line\":%d", record->line);
+        TB_LOG_PUT(text, ",\"line\":");
+        tb_log_put_integer(text, record->line);
     }
-    (void)tb_fmt_write(tb_log_text_put, text, ",\"thread\":%llu",
-                       (unsigned long long)record->thread);
+    TB_LOG_PUT(text, ",\"thread\":");
+    tb_log_put_unsigned(text, record->thread);
     TB_LOG_PUT(text, ",\"message\":");
     tb_log_put_quoted(text, record->message, record->message != NULL ? record->length : 0);
     for (size_t index = 0; index < record->field_count; index++)
@@ -418,9 +417,11 @@ void tb_log_put_logfmt(tb_log_text *text, const tb_log_record *record)
     }
     if (record->line != 0)
     {
-        (void)tb_fmt_write(tb_log_text_put, text, " line=%d", record->line);
+        TB_LOG_PUT(text, " line=");
+        tb_log_put_integer(text, record->line);
     }
-    (void)tb_fmt_write(tb_log_text_put, text, " thread=%llu", (unsigned long long)record->thread);
+    TB_LOG_PUT(text, " thread=");
+    tb_log_put_unsigned(text, record->thread);
     TB_LOG_PUT(text, " message=");
     tb_log_put_logfmt_text(text, record->message, record->message != NULL ? record->length : 0);
     tb_log_put_fields(text, record);

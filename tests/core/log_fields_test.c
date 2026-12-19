@@ -673,6 +673,7 @@ TB_TEST(core_log_fields, json_lines_read_back_as_the_values_that_were_logged)
                                      3.141592653589793,
                                      123456789.125};
     static const char awkward[] = "quote \" backslash \\ slash / newline \n return \r tab \t "
+                                  "backspace \b feed \f "
                                   "bell \x07 escape \x1b delete \x7f caf\xc3\xa9 \xe6\x97\xa5 "
                                   "\xf0\x9f\xa6\xa1 end";
     static const char with_nul[] = {'a', '\0', 'b'};

@@ -387,7 +387,8 @@ TB_TEST(core_log, every_field_is_written_as_documented)
     TB_TEST_EXPECT_UINT(tb_log_format_record("{name}", &record, NULL, 0), ==, 7);
 }
 
-/* Dates far from now: the epoch, a leap day, and before 1970. */
+/* Dates far from now: the epoch, a leap day, before 1970, and years that are
+ * not four digits wide. */
 TB_TEST(core_log, times_are_utc_calendar_dates)
 {
     static const struct
@@ -398,7 +399,11 @@ TB_TEST(core_log, times_are_utc_calendar_dates)
     } times[] = {{0, 0, "1970-01-01T00:00:00.000Z"},
                  {951825600, 999999999, "2000-02-29T12:00:00.999Z"},
                  {-1, 0, "1969-12-31T23:59:59.000Z"},
-                 {4102444799, 0, "2099-12-31T23:59:59.000Z"}};
+                 {4102444799, 0, "2099-12-31T23:59:59.000Z"},
+                 {-62135596800, 0, "0001-01-01T00:00:00.000Z"},
+                 {253402300799, 0, "9999-12-31T23:59:59.000Z"},
+                 {253402300800, 0, "10000-01-01T00:00:00.000Z"},
+                 {-62198755200, 0, "-001-01-01T00:00:00.000Z"}};
     for (size_t index = 0; index < TB_TEST_COUNT_OF(times); index++)
     {
         tb_log_record record = {0};
