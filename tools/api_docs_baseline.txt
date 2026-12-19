@@ -6,7 +6,6 @@ bitmap.h 2
 doc.h 1
 game_loop.h 6
 gui.h 1053
-line_editor.h 4
 log.h 2
 naming.h 4
 options_menu.h 1
