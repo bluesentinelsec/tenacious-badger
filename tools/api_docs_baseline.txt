@@ -47,7 +47,6 @@ ruby_format.h 4
 runtime.h 1
 scene.h 39
 script.h 1
-semver.h 2
 set.h 20
 settings.h 28
 shader_cache.h 1
