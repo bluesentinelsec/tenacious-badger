@@ -6,7 +6,6 @@ atom.h 5
 audio.h 5
 bit.h 12
 bitmap.h 2
-build.h 1
 cli.h 1
 color.h 9
 d3dcompiler.h 1
