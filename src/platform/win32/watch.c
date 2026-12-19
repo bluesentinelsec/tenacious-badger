@@ -180,19 +180,22 @@ static tb_watch_result tb_win32_watch_root(tb_path_view directory, WCHAR **root,
         rest = absolute + 2;
         rest_length = (size_t)written - 2;
     }
-    verbatim = tb_calloc(prefix_length + rest_length + 1, sizeof(WCHAR));
-    if (prefix_length != 0)
-    {
-        memcpy(verbatim, prefix, prefix_length * sizeof(WCHAR));
-    }
-    memcpy(verbatim + prefix_length, rest, rest_length * sizeof(WCHAR));
-    *length = prefix_length + rest_length;
     /* A separator at the end is dropped, except a drive's own: "C:\". */
-    while (*length > 1 && verbatim[*length - 1] == L'\\' && verbatim[*length - 2] != L':')
+    while (rest_length > 1 && rest[rest_length - 1] == L'\\' && rest[rest_length - 2] != L':')
     {
-        (*length)--;
-        verbatim[*length] = L'\0';
+        rest_length--;
     }
+    /* Zeroed, so the copy ends with a NUL. */
+    verbatim = tb_calloc(prefix_length + rest_length + 1, sizeof(WCHAR));
+    for (size_t index = 0; index < prefix_length; index++)
+    {
+        verbatim[index] = prefix[index];
+    }
+    for (size_t index = 0; index < rest_length; index++)
+    {
+        verbatim[prefix_length + index] = rest[index];
+    }
+    *length = prefix_length + rest_length;
     *root = verbatim;
 
 cleanup:
