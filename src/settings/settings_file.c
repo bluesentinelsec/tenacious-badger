@@ -38,6 +38,8 @@ typedef struct tb_settings_line
     char *name;
     char *value;
     size_t value_length;
+    /* Whether no setting has the name: the line is kept, not applied. */
+    bool is_unknown;
 } tb_settings_line;
 
 /* A value a layer will hold once the text is loaded. */
@@ -53,6 +55,9 @@ typedef struct tb_settings_loader
     tb_array *lines;    /* tb_settings_line. */
     tb_array *problems; /* tb_settings_problem. */
     tb_array *pending;  /* tb_settings_pending. */
+    /* Receives each setting whose value the load changed, as tb_setting *;
+     * NULL when nobody asks. */
+    tb_array *changed;
 } tb_settings_loader;
 
 static bool tb_settings_blank(char character)
@@ -226,7 +231,8 @@ static void tb_settings_note_pending(tb_settings_loader *loader, tb_setting *set
     (void)tb_array_push(loader->pending, &entry);
 }
 
-/* Resolve every line to its setting, with the registry locked. */
+/* Resolve every line to its setting, with the registry locked. Nothing of
+ * the registry changes: a text that is refused leaves no trace. */
 static void tb_settings_resolve_lines(tb_settings *settings, tb_settings_loader *loader)
 {
     for (size_t index = 0; index < tb_array_length(loader->lines); index++)
@@ -241,7 +247,7 @@ static void tb_settings_resolve_lines(tb_settings *settings, tb_settings_loader 
         {
             (void)tb_fmt_buffer(message, sizeof(message), "'%s' is not a setting", line->name);
             tb_settings_problem_at(loader, line->number, TB_SETTING_UNKNOWN, message);
-            tb_settings_keep(settings, loader->layer, line);
+            line->is_unknown = true;
             continue;
         }
         result = tb_setting_read_value(setting, line->value, line->value_length, &value);
@@ -256,13 +262,30 @@ static void tb_settings_resolve_lines(tb_settings *settings, tb_settings_loader 
     }
 }
 
+/* Keep the lines whose names no setting has, in place of what the layer
+ * kept before. With the registry locked. */
+static void tb_settings_keep_unknown(tb_settings *settings, tb_settings_loader *loader)
+{
+    tb_settings_forget_kept(settings, loader->layer);
+    for (size_t index = 0; index < tb_array_length(loader->lines); index++)
+    {
+        tb_settings_line *const line = TB_ARRAY_AT(loader->lines, tb_settings_line, index);
+
+        if (line->is_unknown)
+        {
+            tb_settings_keep(settings, loader->layer, line);
+        }
+    }
+}
+
 /* Give the layer of every setting its new value, or none, so that each
  * setting's version moves once at most. */
 static void tb_settings_apply_pending(tb_settings *settings, tb_settings_loader *loader)
 {
     for (size_t index = 0; index < tb_array_length(settings->settings); index++)
     {
-        tb_setting *const setting = *TB_ARRAY_AT(settings->settings, tb_setting *, index);
+        tb_setting *setting = *TB_ARRAY_AT(settings->settings, tb_setting *, index);
+        const uint64_t version = setting->version;
         bool found = false;
 
         for (size_t entry = 0; entry < tb_array_length(loader->pending); entry++)
@@ -279,6 +302,10 @@ static void tb_settings_apply_pending(tb_settings *settings, tb_settings_loader 
         if (!found)
         {
             tb_setting_clear_locked(setting, loader->layer);
+        }
+        if (loader->changed != NULL && setting->version != version)
+        {
+            (void)tb_array_push(loader->changed, &setting);
         }
     }
 }
@@ -298,6 +325,20 @@ static int tb_settings_compare_problems(const void *left, const void *right, voi
     return 0;
 }
 
+static void tb_settings_sort_problems(tb_settings_loader *loader)
+{
+    tb_sort_stable(tb_array_data(loader->problems), tb_array_length(loader->problems),
+                   sizeof(tb_settings_problem), tb_settings_compare_problems, NULL, NULL);
+}
+
+static void tb_settings_start_loader(tb_settings_loader *loader, tb_setting_layer layer)
+{
+    *loader = (tb_settings_loader){.layer = layer};
+    loader->lines = TB_ARRAY_CREATE(NULL, tb_settings_line);
+    loader->problems = TB_ARRAY_CREATE(NULL, tb_settings_problem);
+    loader->pending = TB_ARRAY_CREATE(NULL, tb_settings_pending);
+}
+
 static void tb_settings_release_loader(tb_settings_loader *loader)
 {
     for (size_t index = 0; index < tb_array_length(loader->lines); index++)
@@ -309,35 +350,36 @@ static void tb_settings_release_loader(tb_settings_loader *loader)
     tb_array_destroy(loader->lines);
     tb_array_destroy(loader->problems);
     tb_array_destroy(loader->pending);
+    if (loader->changed != NULL)
+    {
+        tb_array_destroy(loader->changed);
+    }
 }
 
 size_t tb_settings_load_text(tb_settings *settings, tb_setting_layer layer, const char *text,
                              size_t length, tb_settings_report_function *report, void *context)
 {
-    tb_settings_loader loader = {.layer = layer};
+    tb_settings_loader loader = {0};
     size_t problems = 0;
 
     TB_ASSERT(settings != NULL);
     TB_ASSERT_MSG(layer > TB_SETTING_LAYER_BUILT_IN && layer < TB_SETTING_LAYER_COUNT,
                   "the layer is one a value may be set at");
     TB_ASSERT(text != NULL || length == 0);
-    loader.lines = TB_ARRAY_CREATE(NULL, tb_settings_line);
-    loader.problems = TB_ARRAY_CREATE(NULL, tb_settings_problem);
-    loader.pending = TB_ARRAY_CREATE(NULL, tb_settings_pending);
+    tb_settings_start_loader(&loader, layer);
     if (length > 0)
     {
         tb_settings_read_lines(&loader, text, length);
     }
 
     tb_mutex_lock(settings->mutex);
-    tb_settings_forget_kept(settings, layer);
     tb_settings_resolve_lines(settings, &loader);
+    tb_settings_keep_unknown(settings, &loader);
     tb_settings_apply_pending(settings, &loader);
     tb_mutex_unlock(settings->mutex);
 
     problems = tb_array_length(loader.problems);
-    tb_sort_stable(tb_array_data(loader.problems), problems, sizeof(tb_settings_problem),
-                   tb_settings_compare_problems, NULL, NULL);
+    tb_settings_sort_problems(&loader);
     for (size_t index = 0; index < problems && report != NULL; index++)
     {
         report(context, TB_ARRAY_AT(loader.problems, tb_settings_problem, index));
@@ -362,6 +404,119 @@ tb_fs_result tb_settings_load_file(tb_settings *settings, tb_setting_layer layer
                                 context);
     tb_fs_buffer_free(&buffer);
     return TB_FS_OK;
+}
+
+/* ---------------------------------------------------------------------------
+ * Loading a file again, whole or not at all.
+ * ------------------------------------------------------------------------- */
+
+/* How many of a loader's problems put its text at fault. A name that no
+ * setting has is kept for later by design, and is a fault only for a caller
+ * that says so. */
+static size_t tb_settings_count_faults(const tb_settings_loader *loader, bool unknown_is_fault)
+{
+    size_t faults = 0;
+
+    for (size_t index = 0; index < tb_array_length(loader->problems); index++)
+    {
+        const tb_settings_problem *const problem =
+            TB_ARRAY_AT(loader->problems, tb_settings_problem, index);
+
+        if (problem->result != TB_SETTING_UNKNOWN || unknown_is_fault)
+        {
+            faults++;
+        }
+    }
+    return faults;
+}
+
+/* Release the values of a text that was refused: no setting took them. */
+static void tb_settings_drop_pending(tb_settings_loader *loader)
+{
+    for (size_t index = 0; index < tb_array_length(loader->pending); index++)
+    {
+        const tb_settings_pending *const pending =
+            TB_ARRAY_AT(loader->pending, tb_settings_pending, index);
+
+        if (pending->setting->type == TB_SETTING_TEXT)
+        {
+            tb_free(pending->value.text);
+        }
+    }
+}
+
+tb_settings_reload_result tb_settings_reload_file(tb_settings *settings, tb_setting_layer layer,
+                                                  tb_path_view path, bool unknown_is_fault,
+                                                  tb_settings_reload_function *report,
+                                                  void *context)
+{
+    tb_settings_reload reload = {.layer = layer};
+    tb_settings_loader loader = {0};
+    tb_fs_buffer buffer = {0};
+
+    TB_ASSERT(settings != NULL);
+    TB_ASSERT_MSG(layer > TB_SETTING_LAYER_BUILT_IN && layer < TB_SETTING_LAYER_COUNT,
+                  "the layer is one a value may be set at");
+    reload.file = tb_fs_read_file(path, NULL, TB_SETTINGS_FILE_LIMIT, &buffer);
+    if (reload.file != TB_FS_OK)
+    {
+        reload.result = TB_SETTINGS_RELOAD_UNREAD;
+        if (report != NULL)
+        {
+            report(context, &reload);
+        }
+        return reload.result;
+    }
+    tb_settings_start_loader(&loader, layer);
+    loader.changed = TB_ARRAY_CREATE(NULL, tb_setting *);
+    if (buffer.length > 0)
+    {
+        tb_settings_read_lines(&loader, (const char *)buffer.data, buffer.length);
+    }
+    tb_fs_buffer_free(&buffer);
+
+    /* Resolved and applied under one lock: the file is judged against the
+     * settings it is then given to. */
+    tb_mutex_lock(settings->mutex);
+    tb_settings_resolve_lines(settings, &loader);
+    reload.fault_count = tb_settings_count_faults(&loader, unknown_is_fault);
+    if (reload.fault_count == 0)
+    {
+        tb_settings_keep_unknown(settings, &loader);
+        tb_settings_apply_pending(settings, &loader);
+    }
+    else
+    {
+        tb_settings_drop_pending(&loader);
+        reload.result = TB_SETTINGS_RELOAD_AT_FAULT;
+    }
+    tb_mutex_unlock(settings->mutex);
+
+    tb_settings_sort_problems(&loader);
+    reload.problems = tb_array_data(loader.problems);
+    reload.problem_count = tb_array_length(loader.problems);
+    reload.changed = tb_array_data(loader.changed);
+    reload.changed_count = tb_array_length(loader.changed);
+    if (report != NULL)
+    {
+        report(context, &reload);
+    }
+    tb_settings_release_loader(&loader);
+    return reload.result;
+}
+
+const char *tb_settings_reload_result_name(tb_settings_reload_result result)
+{
+    switch (result)
+    {
+    case TB_SETTINGS_RELOAD_OK:
+        return "ok";
+    case TB_SETTINGS_RELOAD_AT_FAULT:
+        return "file at fault";
+    case TB_SETTINGS_RELOAD_UNREAD:
+        return "file not read";
+    }
+    return "unknown result";
 }
 
 /* ---------------------------------------------------------------------------

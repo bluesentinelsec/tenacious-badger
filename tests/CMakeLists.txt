@@ -315,6 +315,7 @@ set(TB_TEST_CASE_SOURCES
     platform/window_test.c
     settings/engine_settings_test.c
     settings/settings_test.c
+    settings/settings_watch_test.c
     terminal/cells_test.c
     terminal/line_editor_test.c
     terminal/screen_test.c
