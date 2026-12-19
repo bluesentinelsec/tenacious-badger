@@ -325,11 +325,17 @@ static void tb_app_on_shutdown(tb_shutdown_reason reason, void *context)
     tb_app_wake(context);
 }
 
+/* Ask to be told of requests to stop, in place of being ended by them. A
+ * program that is its `main` is left as it was: its whole run is one step,
+ * so the runner has no step between which to follow a request, and holding
+ * the interface would only make the program deaf to an interrupt. */
 static void tb_app_hold_shutdown(tb_app *app)
 {
+    const bool is_its_main =
+        app->profile.front == TB_APP_FRONT_NONE && app->desc->callbacks.main != NULL;
     tb_shutdown_result result = TB_SHUTDOWN_OK;
 
-    if (app->desc->no_shutdown)
+    if (app->desc->no_shutdown || is_its_main)
     {
         return;
     }

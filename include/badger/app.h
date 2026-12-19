@@ -563,7 +563,8 @@ typedef struct tb_app_desc
     /** Every front: do not ask to be told of requests to stop
      * (badger/shutdown.h): an interrupt ends the process where it stands,
      * as it does without the runner, unless the application holds the
-     * interface itself. */
+     * interface itself. A program that is its `main` is never asked for:
+     * the runner has no step between which to follow a request. */
     bool no_shutdown;
     /** Every front: a scheduler of the caller's (badger/jobs.h), handed
      * out by tb_app_jobs() and given to the sound for its music, in place
@@ -607,7 +608,10 @@ typedef struct tb_app_desc
  * - **None.** Nothing.
  *
  * On every front the runner asks to be told of requests to stop
- * (tb_shutdown_acquire()), and follows them at each step.
+ * (tb_shutdown_acquire()), and follows them at each step. A program that
+ * is its `main` is the exception: its whole run is one step, so an
+ * interrupt ends it as it would without the runner, unless its `main`
+ * holds the interface itself.
  *
  * A profile that nothing runs yet (tb_app_profile_status()) is refused,
  * unless `simulate` is set, with #TB_APP_NOT_IMPLEMENTED and a message

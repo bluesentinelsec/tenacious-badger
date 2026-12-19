@@ -45,7 +45,7 @@ nothing else: [windows](windows.md), [the renderer](renderer.md),
 [the display policy](display.md), [the GUI](gui.md),
 [the game loop](game-loop.md), [terminals and the screen](terminal.md),
 [settings](settings.md), [audio](audio.md), [jobs](jobs.md) and
-[requests to stop](shutdown.md). A program that wants two windows, or
+[requests to stop](platforms.md#being-asked-to-stop). A program that wants two windows, or
 nothing of the runner, calls those itself, and reads a profile for its
 defaults or ignores profiles. A program on the runner drops down for one
 thing without giving up the rest: the runner hands it everything it
@@ -349,7 +349,7 @@ application's. Each is turned off, or replaced, by a field of
 | --- | --- | --- | --- |
 | Sound: the audio facade opened with the settings, updated each frame, told the window's focus, held while the loop is paused, closed | window | `no_audio`; `audio`, options of the application's | `tb_app_audio()` |
 | The system's clipboard, for the GUI's cut, copy and paste | window | `no_clipboard` | `tb_gui_clipboard()` |
-| A request to stop (Ctrl+C, a service manager, a console closed, a session ending) is followed: a window is asked to close, through `closing`; a terminal's and a frontless program's run ends | all | `no_shutdown` | [`tb_shutdown_requested()`](shutdown.md) |
+| A request to stop (Ctrl+C, a service manager, a console closed, a session ending) is followed: a window is asked to close, through `closing`; a terminal's and a frontless program's run ends | all | `no_shutdown` | [`tb_shutdown_requested()`](platforms.md#being-asked-to-stop) |
 | A job scheduler: made with a window, and at the first `tb_app_jobs()` otherwise; it feeds the sound's music | all | `no_jobs`; `jobs`, a scheduler of the application's | `tb_app_jobs()` |
 | Posting: a function called on the application's thread at its next step, from any thread | all | | `tb_app_post()`, `tb_app_wake()` |
 | A tick: the simulation's fixed step for a window, a timer for the others | all | no `tick` callback | `tb_game_time` |
@@ -359,6 +359,13 @@ application's. Each is turned off, or replaced, by a field of
 **Sound on the null renderer is offline.** With `renderer = "null"`, as a
 test runs an application, the sound is opened offline whatever the
 description's options say: no device is opened, and nothing is heard.
+
+**A program that is its `main` is not asked for.** The runner follows a
+request to stop between steps, and a program with a `main` is one step: an
+interrupt ends it where it stands, as it would without the runner. A
+`main` that must stop in its own time holds the interface itself
+([platforms](platforms.md#being-asked-to-stop)), or gives its work a
+[cancellation token](streams.md#cancellation) that a request cancels.
 
 **Background work.** A job does its work on a worker and posts its result:
 

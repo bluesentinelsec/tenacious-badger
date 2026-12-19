@@ -1034,6 +1034,91 @@ TB_TEST(app_service, a_daemon_stops_when_it_is_asked_to)
     tb_shutdown_release();
 }
 
+static void hear_nothing(tb_shutdown_reason reason, void *context)
+{
+    (void)reason;
+    (void)context;
+}
+
+/* How many listeners for requests to stop there is room for, as seen from
+ * inside an application: the interface takes a set number, and a runner
+ * that is listening has taken one of them. */
+static size_t listener_room(void)
+{
+    int room[TB_SHUTDOWN_LISTENER_LIMIT] = {0};
+    size_t listening = 0;
+
+    if (tb_shutdown_acquire() != TB_SHUTDOWN_OK)
+    {
+        return 0;
+    }
+    for (size_t index = 0; index < TB_SHUTDOWN_LISTENER_LIMIT; index++)
+    {
+        if (tb_shutdown_listen(hear_nothing, &room[index]) == TB_SHUTDOWN_OK)
+        {
+            listening++;
+        }
+    }
+    for (size_t index = 0; index < TB_SHUTDOWN_LISTENER_LIMIT; index++)
+    {
+        tb_shutdown_unlisten(hear_nothing, &room[index]);
+    }
+    tb_shutdown_release();
+    return listening;
+}
+
+static int room_in_main(tb_app *app, int count, char **values, void *user)
+{
+    size_t *const room = user;
+
+    (void)app;
+    (void)count;
+    (void)values;
+    *room = listener_room();
+    return 0;
+}
+
+static bool room_at_start(tb_app *app, void *user)
+{
+    size_t *const room = user;
+
+    (void)app;
+    *room = listener_room();
+    return true;
+}
+
+static void idle_tick(tb_app *app, const tb_game_time *time, void *user)
+{
+    (void)app;
+    (void)time;
+    (void)user;
+}
+
+/* A program that is its main is one step, with no step between which a
+ * request could be followed: the runner does not ask to be told, so that
+ * an interrupt ends the program as it would without the runner, and a main
+ * that holds the interface itself has all of it. A daemon, which steps, is
+ * listened for. */
+TB_TEST(app_service, a_program_that_is_its_main_is_left_to_the_systems_interrupt)
+{
+    size_t room = 0;
+    const tb_app_desc program = {.name = "tb_app_hatch_test",
+                                 .profile = tb_app_profile_console(),
+                                 .callbacks = {.main = room_in_main, .user = &room}};
+    const tb_app_desc service = {
+        .name = "tb_app_hatch_test",
+        .profile = tb_app_profile_console(),
+        .callbacks = {.start = room_at_start, .tick = idle_tick, .user = &room}};
+    tb_app *app = NULL;
+
+    TB_TEST_EXPECT_INT(tb_app_run(&program, NULL), ==, 0);
+    TB_TEST_EXPECT_UINT(room, ==, TB_SHUTDOWN_LISTENER_LIMIT);
+
+    TB_TEST_REQUIRE_UINT(tb_app_open(&service, &app, NULL), ==, TB_APP_OK);
+    TB_TEST_EXPECT_UINT(room, ==, TB_SHUTDOWN_LISTENER_LIMIT - 1);
+    TB_TEST_EXPECT_INT(tb_app_close(app, NULL), ==, 0);
+}
+
 /* ---------------------------------------------------------------------------
  * A console GUI's tick.
  * ------------------------------------------------------------------------- */
