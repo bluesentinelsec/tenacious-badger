@@ -37,7 +37,7 @@ hash.h 1
 history.h 21
 host.h 13
 host_kit.h 1
-input.h 36
+input.h 35
 jobs.h 2
 json.h 6
 license.h 4

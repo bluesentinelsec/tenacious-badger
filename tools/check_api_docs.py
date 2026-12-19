@@ -130,7 +130,8 @@ def findings(function, handles):
         if name not in names:
             found.append(('stray', f'has an @param for `{name}`, which is no parameter of it'))
     returns_value = function.return_type != 'void'
-    returned = comment.returns or ''
+    # A phrase may be broken across two lines of the comment.
+    returned = ' '.join((comment.returns or '').split())
     if returns_value and comment.returns is None:
         found.append(('return', 'has no @return'))
     if not returns_value and comment.returns is not None:
@@ -146,7 +147,8 @@ def findings(function, handles):
     for name, declaration in function.parameters:
         if not writable_pointer_to_pointer(declaration):
             continue
-        if ownership is None and OWNERSHIP.search(comment.parameters.get(name, '')) is None:
+        said = ' '.join(comment.parameters.get(name, '').split())
+        if ownership is None and OWNERSHIP.search(said) is None:
             found.append(('ownership', f'does not say whose `*{name}` is or how long it lasts'))
     if errors is None:
         if function.return_type.endswith('_result') and not names_a_failure(returned):
@@ -259,7 +261,8 @@ TB_API tb_fs_result tb_thing_open(const char *path, tb_item **thing);
 TB_API void tb_thing_close(tb_item *thing);
 /** @brief Its name.
  * @param thing Required.
- * @return The name, valid until the thing is closed; never NULL. */
+ * @return The name, the thing's, and never NULL: it is valid for as long
+ * as the thing is open. */
 TB_API const char *tb_thing_name(const tb_item *thing);
 /** @brief A new handle.
  * @param owner,count The owner, and how many.
