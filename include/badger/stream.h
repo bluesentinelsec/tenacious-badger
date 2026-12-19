@@ -229,7 +229,9 @@ TB_API tb_stream_result tb_stream_read_at(tb_stream *stream, uint64_t offset, vo
  * @brief Pass written bytes on to where they are kept: a file's storage, or
  * the stream below a codec.
  * @param stream Required open stream.
- * @return Status. A stream that keeps nothing back succeeds.
+ * @return Status: OK, or the failure the stream's own flush reports. A file's is its storage's,
+ * such as NO_SPACE or OS_ERROR; a codec's is that of the stream below it. A stream that keeps
+ * nothing back succeeds.
  */
 TB_API tb_stream_result tb_stream_flush(tb_stream *stream);
 
