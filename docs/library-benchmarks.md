@@ -67,11 +67,11 @@ Whatever it scores, the library fails outright while any of these is true:
 
 | Standard | How it stands |
 | --- | --- |
-| Independent consumption | Met for a console program; not for one with a window (A) |
-| Primitive independence | Partial: possible everywhere looked, proven by a consumer for files alone (B) |
+| Independent consumption | Met: a console program and one with a window, static and shared, against the installed SDK; a Python program resolves every export (A) |
+| Primitive independence | Met for a window, a file, a thread, an image, a GPU buffer and the data model, each a program that links only what it names; a simulation with no window runs and still links the window system (B) |
 | Productivity independence | Partial: the runner and the GUI need neither the command line nor the studio; the pause and options screens are the host's (O) |
 | Composability | Partial: the layers mix in the tree's own tests; no test compares them (E) |
-| No hidden dependencies | Partial: no subsystem starts audio, jobs, file logging or Ruby behind a caller. A game loop with a window opens gamepads and makes an input; the runner reads and writes a settings file. One source file of the runner names the window, the renderer and the GUI, so a console program on it links them (B) |
+| No hidden dependencies | Partial: no subsystem starts audio, jobs, file logging or Ruby behind a caller, and a console program on primitives holds no window, GPU backend, GUI or Ruby, checked (`holds_only_what_it_calls`). A game loop links the window system (#675); a console program on the runner links every front, because a description with no profile means a window (#676); a device on the null backend links the platform's other backends (#677) |
 | Explicit ownership | Partial: about four in ten of the functions that return a pointer or a handle say in their own comment who releases it (Q) |
 | Controllable defaults | Partial: settings and callbacks; the runner's loop, input and frame are not replaced (C) |
 | Error transparency | Partial: 48 result types with names, by one convention. `gui.h` has 195 functions that return `bool` for more than one reason, and `tb_app_run()` gives an exit code with its reason on standard error alone |
@@ -79,7 +79,7 @@ Whatever it scores, the library fails outright while any of these is true:
 | Thread safety | Met for the statement: every public function has one, checked in the suite. Not judged for truth |
 | Runtime extensibility | Partial: registries for profiles, widget kinds, looks, data types and formats, behaviors, commands; a module is lent only the GUI's and the profiles' (M) |
 | Hot reload | Partial (N) |
-| ABI honesty | Partial: a module of another ABI is refused; a consumer cannot ask the library its version (L) |
+| ABI honesty | Met before 1.0.0: a consumer and a module compare one ABI version and are refused with a reason; a running program asks the library its version; every exported function is listed (L) |
 | Documentation | Partial (P, Q) |
 | Testability | Met in the tree: the GUI, the loop, the runner and the demos' windows are tested with no window and no GPU. A consumer's own tests have less: the test framework and the golden-image comparison are not installed |
 
@@ -93,8 +93,8 @@ The C programs pass with the shared library and with the static one.
 | What | Proof | Stands |
 | --- | --- | --- |
 | A console program, static and shared, against an installed SDK | `consumers.static`, `tests/consumers/shared`, `tests/consumers/foundation`, and the `hello`, `minimal_console` and `file_transform` [examples](examples.md) built alone (`tools/build_examples.py`), in CI on every platform | Met |
-| A graphical program, static and shared, against an installed SDK | None: no outside program opens a window, and nothing says how a consumer gets the shader libraries the renderer loads | Not met |
-| A Python program reaching the public interfaces | `tests/ffi/ctypes_smoke.py`, in CI against the installed SDK, calls 13 of 2,453 functions. 70 functions are `static inline` and out of its reach (59 of `math.h`, 11 of `gui.h`) | Partial |
+| A graphical program, static and shared, against an installed SDK | `examples/window`: its own window, renderer, GUI and loop, with the SDK's shader libraries beside it (`badger_target_shaders()`); `examples.window.*`, built alone by `tools/build_examples.py`, and `shared.fetch_content_window*` by FetchContent. It opens a window where CI has a display, and runs its logic where it has none | Met |
+| A Python program reaching the public interfaces | `ffi.python_calls_the_library_and_finds_every_function`, in CI against the installed SDK: every function the headers export resolves by name, and eight modules are called for real. 70 functions are `static inline` and out of its reach (59 of `math.h`, 11 of `gui.h`) | Met |
 
 ### B. Primitive isolation
 
@@ -106,14 +106,14 @@ it names does.
 
 | A developer can | Proof | Stands |
 | --- | --- | --- |
-| Open a window without a Ruby VM | Possible (`tb_window_system_open()`, `tb_window_create()`) | Partial: no program proves it |
+| Open a window without a Ruby VM | `examples.isolation_window.*`, and its static program holds no Ruby | Met |
 | Read a file without the application runner | `tests/consumers/foundation`, against the installed SDK | Met |
-| Start a thread without a renderer | Possible (`thread.h`) | Partial: no program proves it |
-| Decode an image without a GPU device | Possible (`tb_bitmap_decode()`) | Partial: no program proves it |
-| Make a GPU buffer without a scene | Possible (`tb_rhi_device_create()`, `tb_rhi_buffer_create()` on the null backend) | Partial: no program proves it |
-| Use the data model without a project | Possible (`tb_data_registry_create()`) | Partial: no program proves it |
-| Run a simulation with no window | Possible on an injected clock; the loop requires the engine's whole family of settings | Partial |
-| Link a console program that holds no windowing, GPU backend or Ruby | Nothing looks at what a static consumer holds. By the sources, a console program on the runner links the window and the renderer | Not met |
+| Start a thread without a renderer | `examples.isolation_thread.*`, holding no window, RHI, renderer, GUI or Ruby | Met |
+| Decode an image without a GPU device | `examples.isolation_image.*`, holding the same none | Met |
+| Make a GPU buffer without a scene | `examples.isolation_buffer.*`, on the null backend; it links the platform's other backends (#677) | Met |
+| Use the data model without a project | `examples.isolation_data.*`, holding the same none | Met |
+| Run a simulation with no window | `examples.isolation_simulation.runs_with_no_window`; the loop links the window system all the same (#675) | Partial |
+| Link a console program that holds no windowing, GPU backend or Ruby | `examples.<name>.holds_only_what_it_calls` (`tools/check_static_contents.py`) for `hello`, `minimal_console`, `file_transform` and the isolation programs, on primitives. A console program on the runner holds every front (#676) | Partial |
 
 ### C. The escape hatches
 
@@ -132,10 +132,10 @@ rest.
 
 | What | Proof | Stands |
 | --- | --- | --- |
-| A module of another ABI is refused with a reason | `tests/module`: the descriptor's version and the runtime's identity | Met |
-| A consumer asks the library its version while it runs | | Not met: the version is two strings of a header |
-| A removed or renamed public symbol is seen in review | | Not met: no list of what is exported is kept |
-| Every public API has a maturity, said in one place | [AGENTS.md](../AGENTS.md), principle 16: all are experimental until 1.0.0. No header says so | Partial |
+| A module of another ABI is refused with a reason | `tests/module`: one ABI version, `TB_ABI_VERSION`, and the runtime's identity | Met |
+| A consumer asks the library its version while it runs | `badger/runtime.h`: `core_runtime.*`, `examples.hello.says_the_version`, and from Python | Met |
+| A removed or renamed public symbol is seen in review | `docs/api-symbols.txt`, compared with the headers by `ffi.api_symbols_self_test` and the Python check | Met |
+| Every public API has a maturity, said in one place | [AGENTS.md](../AGENTS.md), principle 16, and `badger/runtime.h`: all are experimental until 1.0.0 | Met |
 | A client built against one SDK runs on a newer compatible library | Not asked before 1.0.0 | Waits for 1.0.0 |
 
 ### M. Registry extensibility
@@ -351,7 +351,7 @@ target.
 
 | Milestone | Proves | Stands |
 | --- | --- | --- |
-| 1. The library architecture | A, B, L, M, Q | Under way |
+| 1. The library architecture | A, B, L, M, Q | A and L met; B but for the loop and the runner; M and Q under way |
 | 2. The productivity architecture | The targets, D, F, G, H, K | Not started |
 | 3. Game development expertise | I, O | Not started |
 | 4. The escape hatches | C, E, the three ways | Not started |

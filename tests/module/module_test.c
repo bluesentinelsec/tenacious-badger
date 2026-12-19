@@ -74,7 +74,7 @@ TB_TEST(module_registry, a_module_linked_in_adds_what_it_brings_and_takes_it_awa
     TB_TEST_EXPECT_POINTER(tb_module_registry_find(made.modules, FIXTURE_NAME), ==, module);
     TB_TEST_EXPECT_POINTER(tb_module_registry_at(made.modules, 1), ==, NULL);
     TB_TEST_EXPECT_POINTER(tb_module_registry_find(made.modules, "weather"), ==, NULL);
-    TB_TEST_EXPECT_UINT(module->abi, ==, TB_MODULE_ABI);
+    TB_TEST_EXPECT_UINT(module->abi, ==, TB_ABI_VERSION);
     TB_TEST_EXPECT_STRING(module->name, ==, FIXTURE_NAME);
     TB_TEST_EXPECT_STRING(module->version, ==, "1.2.0");
     TB_TEST_EXPECT(!tb_module_registry_is_dynamic(made.modules, FIXTURE_NAME));
@@ -184,7 +184,7 @@ TB_TEST(module_registry, a_registry_refuses_what_it_cannot_take_soundly)
 {
     module_case made = {0};
     tb_module_error error = TB_MODULE_ERROR_INIT;
-    const tb_module sound = {TB_MODULE_ABI, "sound", "0.1.0", test_runtime, load_accepted, NULL};
+    const tb_module sound = {TB_ABI_VERSION, "sound", "0.1.0", test_runtime, load_accepted, NULL};
     tb_module wrong = sound;
 
     open_case(&made);
@@ -195,7 +195,7 @@ TB_TEST(module_registry, a_registry_refuses_what_it_cannot_take_soundly)
     TB_TEST_EXPECT_UINT(tb_module_registry_add(made.modules, &wrong, &error), ==,
                         TB_MODULE_INVALID);
     wrong = sound;
-    wrong.abi = TB_MODULE_ABI + 1;
+    wrong.abi = TB_ABI_VERSION + 1;
     TB_TEST_EXPECT_UINT(tb_module_registry_add(made.modules, &wrong, &error), ==,
                         TB_MODULE_ABI_MISMATCH);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_MODULE_ABI_MISMATCH);

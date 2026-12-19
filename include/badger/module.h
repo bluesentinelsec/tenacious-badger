@@ -54,8 +54,10 @@
  *   freed by the same allocator. A program built on `badger_static` takes
  *   modules statically only. A module built against another copy of the
  *   runtime is refused, since its #tb_module::runtime is not the host's.
- * - **A module of another ABI version is refused.** #TB_MODULE_ABI grows
- *   when a module built before could no longer be loaded soundly.
+ * - **A module of another ABI version is refused.** #TB_ABI_VERSION
+ *   (badger/runtime.h) grows when a module built before could no longer be
+ *   loaded soundly. It is the library's one ABI version: a module has none
+ *   of its own.
  * - **Nothing is searched for.** A dynamic module is loaded from the
  *   application's directory, by its file name, or from one absolute path:
  *   never from the system's libraries, the working directory, or a search
@@ -78,6 +80,7 @@
 
 #include "badger/api.h"
 #include "badger/library.h"
+#include "badger/runtime.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -85,10 +88,6 @@
 
 struct tb_gui;
 struct tb_app_profiles;
-
-/** @brief The version of the contract between a module and its host. A
- * registry refuses a module built for another. */
-#define TB_MODULE_ABI 1u
 
 /** @brief The symbol a dynamic module exports: a function that returns its
  * descriptor, of the type #tb_module_entry_function. */
@@ -110,7 +109,7 @@ typedef struct tb_module_host
  * valid while the module is linked or loaded. */
 typedef struct tb_module
 {
-    uint32_t abi; /**< #TB_MODULE_ABI, as the module was built. */
+    uint32_t abi; /**< #TB_ABI_VERSION, as the module was built. */
     /** Its name, unique in a registry: its module path
      * ("github.com/someone/weather") or a short name. Required. */
     const char *name;
@@ -171,7 +170,7 @@ TB_API const void *tb_module_runtime(void);
         return tb_module_runtime();                                                                \
     }                                                                                              \
     static const tb_module tb_module_##identifier##_descriptor = {                                 \
-        TB_MODULE_ABI,   (module_name),    (module_version), tb_module_##identifier##_runtime,     \
+        TB_ABI_VERSION,  (module_name),    (module_version), tb_module_##identifier##_runtime,     \
         (load_function), (unload_function)};                                                       \
     TB_MODULE_ENTRY_LINKAGE const tb_module *TB_MODULE_ENTRY_NAME(identifier)(void);               \
     TB_MODULE_ENTRY_LINKAGE const tb_module *TB_MODULE_ENTRY_NAME(identifier)(void)                \
@@ -187,7 +186,7 @@ typedef enum tb_module_result
      * version, no runtime or no `load`; or a search that is not the
      * application's directory or a path. */
     TB_MODULE_INVALID,
-    TB_MODULE_ABI_MISMATCH,     /**< The module was built for another #TB_MODULE_ABI. */
+    TB_MODULE_ABI_MISMATCH,     /**< The module was built for another #TB_ABI_VERSION. */
     TB_MODULE_RUNTIME_MISMATCH, /**< The module was built against another copy of the runtime. */
     TB_MODULE_DUPLICATE,        /**< A module of its name is in the registry. */
     TB_MODULE_REFUSED,          /**< Its `load` returned false. */

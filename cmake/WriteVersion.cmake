@@ -12,6 +12,12 @@ if(NOT TB_VERSION_RELEASE MATCHES "^0\\.[0-9]+\\.[0-9]+$")
     message(FATAL_ERROR "VERSION must contain a development semantic version: 0.x.y")
 endif()
 
+# The release's three numbers, for a program that compares versions.
+string(REPLACE "." ";" tb_version_numbers "${TB_VERSION_RELEASE}")
+list(GET tb_version_numbers 0 TB_VERSION_MAJOR)
+list(GET tb_version_numbers 1 TB_VERSION_MINOR)
+list(GET tb_version_numbers 2 TB_VERSION_PATCH)
+
 set(TB_VERSION_STRING "${TB_VERSION_RELEASE}")
 find_package(Git QUIET)
 if(Git_FOUND)

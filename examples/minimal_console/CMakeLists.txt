@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 project(minimal_console LANGUAGES C)
 include("${CMAKE_CURRENT_LIST_DIR}/../cmake/BadgerExample.cmake")
 
-badger_example(minimal_console SOURCES main.c)
+badger_example(minimal_console SOURCES main.c WITHOUT ruby windowing rhi renderer gui)
 
 # The file is three lines, eight words and forty-one bytes, and the line the
 # program writes says so, with the name it was given.

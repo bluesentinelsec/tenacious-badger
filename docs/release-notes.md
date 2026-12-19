@@ -866,3 +866,18 @@ SDK, with the static library and with the shared one. `minimal_console` is
 the smallest meaningful console program, and `file_transform` a file
 transformation utility that puts gigabytes through in bounded memory. See
 [examples](examples.md).
+
+A running program can ask the library which version and ABI it loaded, and
+whether it was built for it: `tb_runtime_check()` and the
+`tb_runtime_version_*` queries in the new `badger/runtime.h`, with
+`TB_VERSION_MAJOR`, `TB_VERSION_MINOR` and `TB_VERSION_PATCH` in
+`badger/version.h`. The SDK now installs the engine's shader libraries in
+`bin/Shaders`, and `badger_target_shaders(<target>)` copies them beside a
+program that draws, from an installed SDK or from FetchContent with
+`TB_BUILD_SHADERS` on; a renderer with neither a library nor a compiler
+names the file it looked for. `docs/api-symbols.txt` lists every exported
+function, so that a change to the interface is a line of a diff. See
+[consuming](consuming.md).
+
+**Breaking:** `TB_MODULE_ABI` is removed. There is one ABI version,
+`TB_ABI_VERSION`, in `badger/runtime.h`, which `badger/module.h` includes.

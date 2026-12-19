@@ -4,7 +4,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/BadgerExample.cmake")
 
 # The program, and its tests: the same logic, transform.c, with the process
 # around it in one and a test's streams in the other.
-badger_example(file_transform SOURCES main.c transform.c)
+badger_example(file_transform SOURCES main.c transform.c
+    WITHOUT ruby windowing rhi renderer gui)
 badger_example(file_transform_tests SOURCES tests.c transform.c)
 
 # Each case runs the whole program in the test's own process (tests.c), in a

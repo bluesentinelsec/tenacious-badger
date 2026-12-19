@@ -1096,6 +1096,9 @@ Tests and agents may run on the author's real devices.
 | Cancellation token | What long work asks to learn that it should stop; cancelled with a reason, and with it every token made from it |
 | Standard stream | The process's standard input, output or error, opened as a stream |
 | Progress line | One line on a terminal, redrawn in place, that says how far long work is, how fast, and how long is left |
+| ABI version | The one number, `TB_ABI_VERSION`, that grows when something built before could no longer run soundly with the library; a consumer and a native module compare it |
+| Shader library | A backend's compiled engine shaders, `Shaders/<backend>.tbsl`, which a program that draws carries beside its executable |
+| Symbol list | `docs/api-symbols.txt`: every function the public headers export, kept so that a change to the interface is a line of a diff |
 
 ## Open Questions
 
