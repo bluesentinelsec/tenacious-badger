@@ -44,4 +44,13 @@ typedef struct kit_spinner_state
 /* A look. */
 #define KIT_LOOK "kit_slate"
 
+/* A native library of Ruby, which a script requires by the module's name:
+ * `require("badger.example/kit")`. It defines `Kit::Dial`, a dial in C:
+ * `Kit::Dial.new(speed)` in turns a second, `dial.turn(seconds)`, which
+ * returns the turns made so far, and `dial.turns`; and `Kit::Error`, which
+ * `new` raises for a speed below zero. */
+#define KIT_RUBY_LIBRARY KIT_MODULE_NAME
+#define KIT_RUBY_CLASS "Kit::Dial"
+#define KIT_RUBY_ERROR "Kit::Error"
+
 #endif

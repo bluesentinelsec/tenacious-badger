@@ -96,6 +96,7 @@
 struct tb_vfs;
 struct tb_log;
 struct tb_data_registry;
+struct tb_script_libraries;
 struct tb_data_node;
 struct tb_scene_behavior;
 struct tb_scene_input_event;
@@ -112,6 +113,11 @@ typedef enum tb_script_result
     TB_SCRIPT_NO_MEMORY,    /**< The allocator could not give the state the memory it needs. */
     TB_SCRIPT_LIMIT,        /**< A script is too large, or requires nest or number too many. */
     TB_SCRIPT_UNAVAILABLE,  /**< This build carries no debugger: a Release build. */
+    /** A native library of the name is registered, or a constant of the
+     * name is defined. */
+    TB_SCRIPT_DUPLICATE,
+    /** A state still holds what a native library defined: destroy it first. */
+    TB_SCRIPT_IN_USE,
 } tb_script_result;
 
 /** @brief Bytes of a script's source, at most. */
@@ -290,11 +296,15 @@ typedef struct tb_script_config
      * own compiler made, such as a package that `badger build` wrote: the VM
      * runs bytecode without verifying it. false reads source alone. */
     bool bytecode;
+    /** The native libraries `require` finds by name, borrowed: what native
+     * modules defined in C (@ref script_native). It must outlive the state.
+     * NULL finds none: `require` reads files alone. */
+    struct tb_script_libraries *libraries;
 } tb_script_config;
 
 /** @brief A configuration with every field at its default. */
 #define TB_SCRIPT_CONFIG_INIT                                                                      \
-    {NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0, false, false}
+    {NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0, false, false, NULL}
 
 /** @brief What went wrong in the last call that failed. Owned by the state. */
 typedef struct tb_script_error
@@ -348,11 +358,17 @@ TB_API void tb_script_destroy(tb_script *script);
 /**
  * @brief Run a script of the roots, once: what Ruby's `require` does.
  *
- * `name` is relative to a root, with or without ".rb": "main" runs the first
- * "<root>/main.rb" of the roots, in their order. A file already required, by
- * C or by a script, does not run again, and the call is OK.
+ * `name` is first a native library's, when the state's libraries hold one
+ * of it (tb_script_config::libraries): "github.com/someone/weather" runs that
+ * library's definitions in the state. Otherwise it is relative to a root,
+ * with or without ".rb": "main" runs the first "<root>/main.rb" of the roots,
+ * in their order. A library or a file already required, by C or by a script,
+ * does not run again, and the call is OK.
  * @param script Required. @param name Required, terminated UTF-8.
- * @return OK; INVALID for a name a script may not require; NOT_FOUND;
+ * @return OK; INVALID for a name a script may not require; NOT_FOUND, its
+ * LoadError naming what was asked, the file looked for and the libraries;
+ * RAISED for a native library whose definitions failed, its LoadError saying
+ * why;
  * INPUT_FAILED; SYNTAX_ERROR; RAISED; NO_MEMORY; LIMIT for a script larger
  * than #TB_SCRIPT_MOST_SOURCE, requires nested deeper than
  * #TB_SCRIPT_MOST_DEPTH, or more than #TB_SCRIPT_MOST_FILES files. On failure
@@ -433,6 +449,387 @@ typedef struct tb_script_syntax
 TB_API tb_script_result tb_script_compile(const char *name, const char *source, size_t length,
                                           uint8_t **bytecode, size_t *size,
                                           tb_script_syntax *syntax);
+
+/* ---------------------------------------------------------------------------
+ * Ruby defined in C.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @defgroup script_native Ruby defined in C
+ *
+ * Classes whose methods are C functions, as the engine's own are (decision
+ * 0007), defined by a program or a native module without mruby's headers:
+ * a Ruby author calls them and never writes a C signature (decision 0036).
+ *
+ * @code
+ * // A class that wraps a C object: Weather::Station.new(name), station.reading
+ * static void station_initialize(tb_script_call *call, void *context)
+ * {
+ *     const char *name = NULL;
+ *     size_t length = 0;
+ *     if (!tb_script_call_string(call, 0, &name, &length))
+ *     {
+ *         return; // it raised TypeError, naming the argument
+ *     }
+ *     station *made = station_open(name, length);
+ *     if (made == NULL)
+ *     {
+ *         tb_script_call_raise(call, "Weather::Error", "no station of the name");
+ *         return;
+ *     }
+ *     (void)tb_script_call_set_object(call, made);
+ * }
+ *
+ * static void station_reading(tb_script_call *call, void *context)
+ * {
+ *     const station *self = tb_script_call_object(call);
+ *     tb_script_return_float(call, station_read(self));
+ * }
+ *
+ * static void station_release(void *object, void *context)
+ * {
+ *     station_close(object);
+ * }
+ *
+ * static const tb_script_method station_methods[] = {
+ *     {.name = "initialize", .function = station_initialize, .arguments = 1},
+ *     {.name = "reading", .function = station_reading},
+ * };
+ *
+ * static tb_script_result weather_define(tb_script *script, void *context)
+ * {
+ *     tb_script_result result = tb_script_define_error(script, "Weather::Error");
+ *     if (result != TB_SCRIPT_OK)
+ *     {
+ *         return result;
+ *     }
+ *     return tb_script_define_class(script, &(tb_script_class){
+ *         .name = "Weather::Station", .methods = station_methods,
+ *         .method_count = 2, .release = station_release});
+ * }
+ * @endcode
+ *
+ * **A method never longjmps through C.** Its function converts its
+ * arguments and gives its value through the call; each conversion that
+ * fails, and tb_script_call_raise(), leaves an exception pending, which is
+ * raised in Ruby when the function has returned. Nothing a helper does
+ * skips the rest of the function, so its own cleanup always runs.
+ *
+ * **The two layers.** The primitive layer is tb_script_define_class() and
+ * tb_script_define_error(), which define in a state now, and the call's
+ * functions. The productivity layer is a registry of native libraries
+ * (#tb_script_libraries), each a name and the function that defines it,
+ * which a script reaches with `require("github.com/someone/weather")`: the
+ * definitions run once in a state that requires the library, and in no
+ * other. A native module adds its library to the registry its host lends it
+ * (tb_module_host::ruby) and removes it when it is unloaded.
+ *
+ * **What is not done:** a superclass other than Object; methods of optional
+ * or keyword arguments, or with a block; values other than nil, booleans,
+ * Integers, Floats and Strings, given or returned; a method of a module
+ * that is not a class. A method that needs one is a gap to report (#615).
+ * @{
+ */
+
+/** @brief One call of a method defined in C: its arguments, its receiver,
+ * and what it returns or raises. Lent to the method's function, and valid
+ * only during it. */
+typedef struct tb_script_call tb_script_call;
+
+/** @brief A method defined in C.
+ * @param call The call, valid until the function returns.
+ * @param context The class's tb_script_class::context. */
+typedef void tb_script_method_function(tb_script_call *call, void *context);
+
+/** @brief Release the C object an instance wraps, as the instance is
+ * collected or its state is destroyed.
+ * @param object What tb_script_call_set_object() gave the instance.
+ * @param context The class's tb_script_class::context. */
+typedef void tb_script_release_function(void *object, void *context);
+
+/** @brief A method of a class defined in C. */
+typedef struct tb_script_method
+{
+    /** Its Ruby name, borrowed for the definition: "reading", "valid?",
+     * "speed=", or "initialize", which `new` calls. Required. */
+    const char *name;
+    tb_script_method_function *function; /**< Required. */
+    /** How many arguments it takes, exactly; another count raises
+     * ArgumentError before the function is called. At most 16. */
+    uint32_t arguments;
+    /** A method of the class itself, `Weather::Station.find(name)`, and not
+     * of its instances. */
+    bool singleton;
+} tb_script_method;
+
+/** @brief A class defined in C. Its instances may each wrap a C object. */
+typedef struct tb_script_class
+{
+    /** Its full name, borrowed for the definition: "Weather::Station". The
+     * modules it is under are made where they are not defined. Required. */
+    const char *name;
+    /** Its methods, borrowed for the definition; NULL with a count of 0. */
+    const tb_script_method *methods;
+    size_t method_count; /**< Methods in `methods`. */
+    /** Releases the C object of each instance; NULL for objects the class
+     * does not own. Called on the state's thread, and it must outlive the
+     * state. */
+    tb_script_release_function *release;
+    /** Given to every method and to `release`, borrowed; it must outlive
+     * the state. */
+    void *context;
+} tb_script_class;
+
+/** @brief Most arguments of a method defined in C. */
+#define TB_SCRIPT_MOST_ARGUMENTS 16u
+
+/**
+ * @brief Define a class whose methods are C functions, in a state.
+ *
+ * A primitive: it defines now, in this state. A native library's define
+ * function calls it (#tb_script_library), and a program may call it on a
+ * state it made. The functions are kept by the state, and must outlive it.
+ * @param script Required.
+ * @param definition Required; read during the call.
+ * @return OK; INVALID for a name that is no constant path ("Weather::Station"),
+ * a method name that is no Ruby method's, a method with no function or more
+ * than #TB_SCRIPT_MOST_ARGUMENTS arguments, or a module of the path that is
+ * no module; DUPLICATE for a constant of the name already defined; NO_MEMORY.
+ * On failure tb_script_last_error() says why, and nothing is defined.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_define_class(tb_script *script,
+                                               const tb_script_class *definition);
+
+/**
+ * @brief Define an error class, a subclass of `Badger::Error`, that methods
+ * defined in C raise with tb_script_call_raise(), and scripts rescue.
+ * @param script Required.
+ * @param name Required: its full name, "Weather::Error"; the modules it is
+ * under are made where they are not defined.
+ * @return OK; INVALID or DUPLICATE as tb_script_define_class() returns them;
+ * NO_MEMORY. On failure tb_script_last_error() says why.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_define_error(tb_script *script, const char *name);
+
+/**
+ * @brief An argument that is an Integer.
+ * @param call Required. @param index Below the method's argument count.
+ * @param[out] value Required; the Integer, written only on true.
+ * @return true; false for an argument of another class, with a TypeError
+ * pending that names the argument and the method.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_call_integer(tb_script_call *call, size_t index, int64_t *value);
+
+/**
+ * @brief An argument that is a Float, or an Integer as a Float.
+ * @param call Required. @param index Below the method's argument count.
+ * @param[out] value Required; written only on true.
+ * @return true; false for another class, with a TypeError pending.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_call_float(tb_script_call *call, size_t index, double *value);
+
+/**
+ * @brief An argument that is a String.
+ * @param call Required. @param index Below the method's argument count.
+ * @param[out] text Required; its bytes, borrowed for the call and not
+ * terminated, written only on true.
+ * @param[out] length Required; bytes of `text`, written only on true.
+ * @return true; false for another class, with a TypeError pending.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_call_string(tb_script_call *call, size_t index, const char **text,
+                                  size_t *length);
+
+/**
+ * @brief An argument that is `true` or `false`.
+ * @param call Required. @param index Below the method's argument count.
+ * @param[out] value Required; written only on true.
+ * @return true; false for anything else, `nil` too, with a TypeError pending.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_call_bool(tb_script_call *call, size_t index, bool *value);
+
+/**
+ * @brief The C object the receiver wraps.
+ * @param call Required.
+ * @return The object tb_script_call_set_object() gave the instance, borrowed
+ * from it; NULL for a singleton method, or an instance given none.
+ * @par Threading Stage-owned.
+ */
+TB_API void *tb_script_call_object(const tb_script_call *call);
+
+/**
+ * @brief Give the receiver, an instance of a class defined in C, the C
+ * object it wraps: from `initialize`. The class's `release` releases it.
+ * @param call Required.
+ * @param object Required; the instance owns it from here.
+ * @return true; false, owning nothing, for a receiver that is no instance
+ * of a class defined in C, or that wraps an object already.
+ * @par Threading Stage-owned.
+ */
+TB_API bool tb_script_call_set_object(tb_script_call *call, void *object);
+
+/**
+ * @brief Return an Integer. The last value given is returned; a call that
+ * gives none returns `nil`.
+ * @param call Required. @param value The Integer.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_return_integer(tb_script_call *call, int64_t value);
+
+/**
+ * @brief Return a Float, as tb_script_return_integer() returns an Integer.
+ * @param call Required. @param value The Float.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_return_float(tb_script_call *call, double value);
+
+/**
+ * @brief Return a String, a copy of the bytes, as tb_script_return_integer()
+ * returns an Integer. When the Ruby heap has no room, NoMemoryError is
+ * pending instead.
+ * @param call Required.
+ * @param text The bytes, UTF-8, borrowed for the call; NULL only with a
+ * length of 0.
+ * @param length Bytes of `text`.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_return_string(tb_script_call *call, const char *text, size_t length);
+
+/**
+ * @brief Return `true` or `false`, as tb_script_return_integer() returns an
+ * Integer.
+ * @param call Required. @param value The boolean.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_return_bool(tb_script_call *call, bool value);
+
+/**
+ * @brief Raise an error when the method's function returns, in place of
+ * its value. The first exception pending is the one raised.
+ * @param call Required.
+ * @param error_class The error's full name, a `Badger::Error` or a class
+ * under it that tb_script_define_error() defined; NULL for `Badger::Error`.
+ * A name of no such class raises TypeError, naming it, with the message.
+ * @param message Required: what went wrong, UTF-8, copied.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_call_raise(tb_script_call *call, const char *error_class,
+                                 const char *message);
+
+/**
+ * @brief Define a native library's classes in a state.
+ * @param script The state that requires the library.
+ * @param context The library's tb_script_library::context.
+ * @return OK, or the result of the definition that failed, whose error
+ * tb_script_last_error() holds; `require` raises a LoadError with it.
+ */
+typedef tb_script_result tb_script_define_function(tb_script *script, void *context);
+
+/** @brief A native library: a name `require` finds, and the function that
+ * defines it. */
+typedef struct tb_script_library
+{
+    /** The name a script requires it by, its import name: the native
+     * module's path, "github.com/someone/weather", or that path and the
+     * library's name in a package of several,
+     * "github.com/someone/kit/audio" (decision 0036). A name a script may
+     * require, without ".rb". Required. */
+    const char *name;
+    tb_script_define_function *define; /**< Required. */
+    void *context;                     /**< Given to `define`; borrowed. */
+} tb_script_library;
+
+/** @brief A registry of native libraries: what `require` finds by name in
+ * the states made with it. Created by tb_script_libraries_create(); owned
+ * by the caller; released by tb_script_libraries_destroy(). */
+typedef struct tb_script_libraries tb_script_libraries;
+
+/**
+ * @brief Make an empty registry of native libraries.
+ * @return The registry, for tb_script_libraries_destroy(); never NULL.
+ * @par Threading Externally synchronized with the states made with it: a
+ * registry and its states are used by one thread at a time.
+ */
+TB_API tb_script_libraries *tb_script_libraries_create(void);
+
+/**
+ * @brief Release a registry. Every state made with it is destroyed first.
+ * @param libraries A registry, or NULL to do nothing.
+ * @par Threading Externally synchronized.
+ */
+TB_API void tb_script_libraries_destroy(tb_script_libraries *libraries);
+
+/**
+ * @brief Add a native library, which states made afterwards find, and those
+ * made before find from their next `require` of it.
+ * @param libraries Required.
+ * @param library Required; copied, its name with it. Its function and
+ * context must outlive its place in the registry, and every state that
+ * required it.
+ * @return OK; INVALID for no name, a name a script may not require, one
+ * with a component "." or "..", or one that ends in ".rb", or no function;
+ * DUPLICATE for a library of the name.
+ * @par Threading Externally synchronized.
+ */
+TB_API tb_script_result tb_script_libraries_add(tb_script_libraries *libraries,
+                                                const tb_script_library *library);
+
+/**
+ * @brief Remove a native library by its name. States made afterwards do not
+ * find it; a state that required it keeps what it defined, so a library is
+ * removed only once no such state is left.
+ * @param libraries Required. @param name Required.
+ * @return OK; NOT_FOUND; or IN_USE while a state that required it is not
+ * destroyed, with the registry as it was.
+ * @par Threading Externally synchronized.
+ */
+TB_API tb_script_result tb_script_libraries_remove(tb_script_libraries *libraries,
+                                                   const char *name);
+
+/**
+ * @brief How many states hold what a native library defined: those that
+ * required it and are not destroyed. While any does,
+ * tb_script_libraries_remove() refuses it.
+ * @param libraries Required. @param name Required.
+ * @return The count; 0 too for a name of no library.
+ * @par Threading Externally synchronized.
+ */
+TB_API size_t tb_script_libraries_users(const tb_script_libraries *libraries, const char *name);
+
+/**
+ * @brief How many native libraries the registry holds.
+ * @param libraries Required.
+ * @return The count: the bound of tb_script_libraries_at()'s index.
+ * @par Threading Externally synchronized.
+ */
+TB_API size_t tb_script_libraries_count(const tb_script_libraries *libraries);
+
+/**
+ * @brief A native library, by index, in the order they were added.
+ * @param libraries Required. @param index From 0.
+ * @return The registry's copy, valid until the library is removed; NULL
+ * past the end.
+ * @par Threading Externally synchronized.
+ */
+TB_API const tb_script_library *tb_script_libraries_at(const tb_script_libraries *libraries,
+                                                       size_t index);
+
+/**
+ * @brief A native library, by its name.
+ * @param libraries Required. @param name Required.
+ * @return The registry's copy, valid until the library is removed; NULL
+ * when none has the name.
+ * @par Threading Externally synchronized.
+ */
+TB_API const tb_script_library *tb_script_libraries_find(const tb_script_libraries *libraries,
+                                                         const char *name);
+
+/** @} */
 
 /* ---------------------------------------------------------------------------
  * Actors.

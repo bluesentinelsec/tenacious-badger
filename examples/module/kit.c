@@ -8,6 +8,7 @@
  *   a command                   tb_command_register()
  *   a kind of widget            tb_gui_register_class()
  *   a look                      tb_gui_register_look()
+ *   a native library of Ruby    tb_script_libraries_add()
  *
  * It is one source. badger_add_module(... STATIC) links it into a program,
  * and badger_add_module(... SHARED) makes the shared library a program
@@ -25,6 +26,7 @@
 #include "badger/memory.h"
 #include "badger/module.h"
 #include "badger/scene.h"
+#include "badger/script.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -276,6 +278,95 @@ static const tb_gui_look kit_look = {.name = KIT_LOOK,
                                      .styles = kit_slate_styles};
 
 /* ---------------------------------------------------------------------------
+ * A native library of Ruby: Kit::Dial, a dial in C.
+ * ------------------------------------------------------------------------- */
+
+typedef struct kit_dial
+{
+    double speed; /* turns a second */
+    double turns; /* turns made */
+} kit_dial;
+
+/* Kit::Dial.new(speed): a dial that turns `speed` times a second. */
+static void kit_dial_initialize(tb_script_call *call, void *context)
+{
+    double speed = 0.0;
+
+    (void)context;
+    if (!tb_script_call_float(call, 0, &speed))
+    {
+        return;
+    }
+    if (speed < 0.0)
+    {
+        tb_script_call_raise(call, KIT_RUBY_ERROR, "a dial turns forward: its speed is below zero");
+        return;
+    }
+    kit_dial *const dial = tb_calloc(1, sizeof(*dial));
+    dial->speed = speed;
+    if (!tb_script_call_set_object(call, dial))
+    {
+        tb_free(dial);
+        tb_script_call_raise(call, KIT_RUBY_ERROR, "the dial is made already");
+    }
+}
+
+/* dial.turn(seconds): turns the dial for a time, and returns its turns. */
+static void kit_dial_turn(tb_script_call *call, void *context)
+{
+    kit_dial *const dial = tb_script_call_object(call);
+    double seconds = 0.0;
+
+    (void)context;
+    if (!tb_script_call_float(call, 0, &seconds))
+    {
+        return;
+    }
+    dial->turns += dial->speed * seconds;
+    tb_script_return_float(call, dial->turns);
+}
+
+/* dial.turns: the turns made. */
+static void kit_dial_turns(tb_script_call *call, void *context)
+{
+    const kit_dial *const dial = tb_script_call_object(call);
+
+    (void)context;
+    tb_script_return_float(call, dial->turns);
+}
+
+static void kit_dial_release(void *object, void *context)
+{
+    (void)context;
+    tb_free(object);
+}
+
+static const tb_script_method kit_dial_methods[] = {
+    {.name = "initialize", .function = kit_dial_initialize, .arguments = 1},
+    {.name = "turn", .function = kit_dial_turn, .arguments = 1},
+    {.name = "turns", .function = kit_dial_turns},
+};
+
+static const tb_script_class kit_dial_class = {.name = KIT_RUBY_CLASS,
+                                               .methods = kit_dial_methods,
+                                               .method_count = 3,
+                                               .release = kit_dial_release};
+
+/* What `require("badger.example/kit")` runs, once in each state. */
+static tb_script_result kit_define_ruby(tb_script *script, void *context)
+{
+    (void)context;
+    const tb_script_result result = tb_script_define_error(script, KIT_RUBY_ERROR);
+    if (result != TB_SCRIPT_OK)
+    {
+        return result;
+    }
+    return tb_script_define_class(script, &kit_dial_class);
+}
+
+static const tb_script_library kit_ruby = {.name = KIT_RUBY_LIBRARY, .define = kit_define_ruby};
+
+/* ---------------------------------------------------------------------------
  * The module.
  * ------------------------------------------------------------------------- */
 
@@ -309,6 +400,10 @@ static const char *kit_missing(const tb_module_host *host)
     if (host->gui == NULL)
     {
         return "it adds a kind of widget and a look, and was lent no GUI";
+    }
+    if (host->ruby == NULL)
+    {
+        return "it adds a native library of Ruby, and was lent no registry of them";
     }
     return NULL;
 }
@@ -360,8 +455,16 @@ static bool kit_load(tb_module_host *host, char *error, size_t capacity)
         (void)kit_refuse(error, capacity, "a look named " KIT_LOOK " is registered already");
         goto remove_kind;
     }
+    if (tb_script_libraries_add(host->ruby, &kit_ruby) != TB_SCRIPT_OK)
+    {
+        (void)kit_refuse(error, capacity,
+                         "a native library named " KIT_RUBY_LIBRARY " is registered already");
+        goto remove_look;
+    }
     return true;
 
+remove_look:
+    (void)tb_gui_unregister_look(host->gui, KIT_LOOK);
 remove_kind:
     (void)tb_gui_unregister_class(host->gui, KIT_WIDGET);
 remove_command:
@@ -391,12 +494,19 @@ static bool kit_unload(tb_module_host *host, char *error, size_t capacity)
         return kit_refuse(error, capacity,
                           "the GUI is drawn by its look " KIT_LOOK ": set another first");
     }
+    if (tb_script_libraries_users(host->ruby, KIT_RUBY_LIBRARY) > 0)
+    {
+        return kit_refuse(error, capacity,
+                          "a script state required its library " KIT_RUBY_LIBRARY
+                          ": destroy the state first");
+    }
     if (tb_scene_stack_remove_behavior(host->scenes, KIT_COMPONENT) == TB_SCENE_IN_USE)
     {
         return kit_refuse(error, capacity,
                           "a scene on the stack runs its behavior of " KIT_COMPONENT
                           ": take the scene off first");
     }
+    (void)tb_script_libraries_remove(host->ruby, KIT_RUBY_LIBRARY);
     (void)tb_gui_unregister_look(host->gui, KIT_LOOK);
     (void)tb_gui_unregister_class(host->gui, KIT_WIDGET);
     (void)tb_command_unregister(host->commands, KIT_COMMAND);
