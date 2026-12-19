@@ -28,7 +28,6 @@ font_catalog.h 20
 font_raster.h 2
 frame_memory.h 1
 game_loop.h 6
-gamepad.h 7
 gui.h 1053
 hash.h 1
 host.h 13
