@@ -190,60 +190,85 @@ static tb_dependencies_result tb_dependencies_walk_file(tb_dependencies_walk *wa
 /* Gathers every file under `relative` (empty for the root), leaving out
  * each directory named `.git`. */
 static tb_dependencies_result tb_dependencies_walk_directory(tb_dependencies_walk *walk,
+                                                             const char *relative);
+
+/* The paths one level of a walk names, kept on the heap: a walk recurses
+ * once a directory deep, and four paths a level would fill the stack. */
+typedef struct tb_dependencies_walk_paths
+{
+    char full[TB_DEPENDENCIES_PATH_CAPACITY];
+    char name[TB_DEPENDENCIES_PATH_CAPACITY];
+    char child[TB_DEPENDENCIES_PATH_CAPACITY];
+    char child_full[TB_DEPENDENCIES_PATH_CAPACITY];
+} tb_dependencies_walk_paths;
+
+/* Gathers one entry of a directory: a file, or a directory walked in turn. */
+static tb_dependencies_result tb_dependencies_walk_entry(tb_dependencies_walk *walk,
+                                                         const char *relative,
+                                                         tb_dependencies_walk_paths *paths)
+{
+    tb_fs_info info = {0};
+    const bool named =
+        relative[0] == '\0'
+            ? tb_fmt_buffer(paths->child, sizeof(paths->child), "%s", paths->name) <
+                  sizeof(paths->child)
+            : tb_dependencies_join(paths->child, sizeof(paths->child), relative, paths->name);
+
+    if (!named || !tb_dependencies_join(paths->child_full, sizeof(paths->child_full), walk->root,
+                                        paths->child))
+    {
+        return TB_DEPENDENCIES_TOO_LARGE;
+    }
+    if (tb_fs_query(tb_path_from_string(paths->child_full), &info) != TB_FS_OK)
+    {
+        return TB_DEPENDENCIES_OK;
+    }
+    if (info.kind == TB_FS_DIRECTORY)
+    {
+        if (tb_str_equal(paths->name, ".git"))
+        {
+            return TB_DEPENDENCIES_OK;
+        }
+        return tb_dependencies_walk_directory(walk, paths->child);
+    }
+    if (info.kind == TB_FS_REGULAR || info.kind == TB_FS_LINK)
+    {
+        return tb_dependencies_walk_file(walk, paths->child_full, paths->child);
+    }
+    return TB_DEPENDENCIES_OK;
+}
+
+static tb_dependencies_result tb_dependencies_walk_directory(tb_dependencies_walk *walk,
                                                              const char *relative)
 {
-    char full[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
-    char name[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
+    tb_dependencies_walk_paths *const paths = tb_calloc(1, sizeof(*paths));
     tb_directory directory = {0};
     size_t required = 0;
     tb_fs_result opened = TB_FS_OK;
     tb_dependencies_result result = TB_DEPENDENCIES_OK;
 
-    if (!tb_dependencies_join(full, sizeof(full), walk->root, relative))
+    if (!tb_dependencies_join(paths->full, sizeof(paths->full), walk->root, relative))
     {
-        return TB_DEPENDENCIES_TOO_LARGE;
+        result = TB_DEPENDENCIES_TOO_LARGE;
+        goto cleanup;
     }
-    opened = tb_directory_open(tb_path_from_string(full), &directory);
+    opened = tb_directory_open(tb_path_from_string(paths->full), &directory);
     if (opened != TB_FS_OK)
     {
-        return tb_dependencies_say(opened == TB_FS_NOT_FOUND ? TB_DEPENDENCIES_NOT_FOUND
-                                                             : TB_DEPENDENCIES_OS_ERROR,
-                                   walk->message, walk->message_capacity, "could not list %s: %s",
-                                   full, tb_fs_result_name(opened));
+        result = tb_dependencies_say(opened == TB_FS_NOT_FOUND ? TB_DEPENDENCIES_NOT_FOUND
+                                                               : TB_DEPENDENCIES_OS_ERROR,
+                                     walk->message, walk->message_capacity, "could not list %s: %s",
+                                     paths->full, tb_fs_result_name(opened));
+        goto cleanup;
     }
     while (result == TB_DEPENDENCIES_OK &&
-           tb_directory_next(&directory, name, sizeof(name), &required) == TB_FS_OK)
+           tb_directory_next(&directory, paths->name, sizeof(paths->name), &required) == TB_FS_OK)
     {
-        char child[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
-        char child_full[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
-        tb_fs_info info = {0};
-
-        const bool named = relative[0] == '\0'
-                               ? tb_fmt_buffer(child, sizeof(child), "%s", name) < sizeof(child)
-                               : tb_dependencies_join(child, sizeof(child), relative, name);
-        if (!named || !tb_dependencies_join(child_full, sizeof(child_full), walk->root, child))
-        {
-            result = TB_DEPENDENCIES_TOO_LARGE;
-            break;
-        }
-        if (tb_fs_query(tb_path_from_string(child_full), &info) != TB_FS_OK)
-        {
-            continue;
-        }
-        if (info.kind == TB_FS_DIRECTORY)
-        {
-            if (!tb_str_equal(name, ".git"))
-            {
-                result = tb_dependencies_walk_directory(walk, child);
-            }
-            continue;
-        }
-        if (info.kind == TB_FS_REGULAR || info.kind == TB_FS_LINK)
-        {
-            result = tb_dependencies_walk_file(walk, child_full, child);
-        }
+        result = tb_dependencies_walk_entry(walk, relative, paths);
     }
     (void)tb_directory_close(&directory);
+cleanup:
+    tb_free(paths);
     return result;
 }
 

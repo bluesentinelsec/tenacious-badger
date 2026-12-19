@@ -395,24 +395,24 @@ static void tb_resolve_keep_manifest(tb_resolve *resolve, const tb_resolve_packa
     char info_path[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     char text_path[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     char parent[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
-    char info[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
 
     if (!tb_resolve_version_file(resolve, package->module, package->version, ".info", info_path,
                                  sizeof(info_path)) ||
         !tb_resolve_version_file(resolve, package->module, package->version, ".json", text_path,
                                  sizeof(text_path)) ||
-        !tb_dependencies_parent(info_path, parent, sizeof(parent)) ||
-        tb_fmt_buffer(info, sizeof(info), "%s\n%s\n%s\n", package->commit, package->repository,
-                      package->directory) >= sizeof(info))
+        !tb_dependencies_parent(info_path, parent, sizeof(parent)))
     {
         return;
     }
+    char *const info = tb_fmt_string(NULL, "%s\n%s\n%s\n", package->commit, package->repository,
+                                     package->directory);
     /* A cache that cannot be written is read from the source next time. */
     if (tb_fs_make_directories(tb_path_from_string(parent)) == TB_FS_OK &&
         tb_fs_replace_file_cached(tb_path_from_string(text_path), text, length) == TB_FS_OK)
     {
         (void)tb_fs_replace_file_cached(tb_path_from_string(info_path), info, tb_str_length(info));
     }
+    tb_str_free(NULL, info);
 }
 
 /* Reads a file of a repository at a commit, from the source. */
