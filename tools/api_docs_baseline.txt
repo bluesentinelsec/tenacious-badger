@@ -7,7 +7,6 @@ doc.h 1
 game_loop.h 6
 gui.h 1053
 log.h 2
-naming.h 4
 options_menu.h 1
 rhi.h 1
 ruby_format.h 4
