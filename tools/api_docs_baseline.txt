@@ -55,7 +55,6 @@ sound.h 16
 table.h 12
 tar.h 5
 vcs.h 6
-watcher.h 2
 wav.h 8
 xp.h 1
 zip.h 5
