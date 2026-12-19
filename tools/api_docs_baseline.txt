@@ -50,7 +50,6 @@ script.h 1
 set.h 20
 settings.h 28
 shader_cache.h 1
-shader_library.h 2
 skinning.h 16
 sound.h 16
 table.h 12
