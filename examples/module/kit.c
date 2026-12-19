@@ -34,13 +34,15 @@
  * An application profile.
  * ------------------------------------------------------------------------- */
 
-static const tb_app_profile kit_profile = {.name = KIT_PROFILE,
-                                           .title = "Board",
-                                           .summary = "A console GUI of a board of meters.",
-                                           .version = 1,
-                                           .front = TB_APP_FRONT_TERMINAL,
-                                           .host = TB_APP_HOST_DESKTOP,
-                                           .input = TB_APP_INPUT_KEYS};
+/* What runs its front is named when the module is loaded: the address of
+ * the library's driver is no constant for an initializer to hold. */
+static tb_app_profile kit_profile = {.name = KIT_PROFILE,
+                                     .title = "Board",
+                                     .summary = "A console GUI of a board of meters.",
+                                     .version = 1,
+                                     .front = TB_APP_FRONT_TERMINAL,
+                                     .host = TB_APP_HOST_DESKTOP,
+                                     .input = TB_APP_INPUT_KEYS};
 
 /* ---------------------------------------------------------------------------
  * A component type, and its behavior.
@@ -324,6 +326,7 @@ static bool kit_load(tb_module_host *host, char *error, size_t capacity)
     {
         return kit_refuse(error, capacity, missing);
     }
+    kit_profile.driver = tb_app_front_terminal();
     if (!tb_app_profiles_add(host->profiles, &kit_profile))
     {
         return kit_refuse(error, capacity, "a profile named " KIT_PROFILE " is registered already");

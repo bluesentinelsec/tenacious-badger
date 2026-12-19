@@ -2372,7 +2372,7 @@ TB_TEST(game_menus, an_application_without_a_window_is_told_it_has_no_menus)
 
     /* Anything but NULL, to see it set. */
     game.menus = (tb_game_menus *)&game;
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_UINT(game.made, ==, TB_GAME_MENUS_INVALID);
     TB_TEST_EXPECT(game.menus == NULL);
     TB_TEST_EXPECT(tb_str_starts_with(game.report.message, "the application has no GUI"));
@@ -2408,7 +2408,7 @@ TB_TEST(game_menus, an_application_on_the_runner_makes_its_menus_in_one_call)
         .settings = settings,
         .engine = &engine};
 
-    TB_TEST_EXPECT_INT(tb_app_run(&desc), ==, 0);
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_UINT(game.made, ==, TB_GAME_MENUS_OK);
     TB_TEST_EXPECT(game.had_main);
     TB_TEST_EXPECT(game.had_options);

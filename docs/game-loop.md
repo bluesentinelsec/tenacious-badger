@@ -191,6 +191,15 @@ player whose pad went, when `gameplay.pause_when_gamepad_disconnects` says
 to ([when a pad goes](#when-a-pad-goes)). `developer.time_scale`
 slows or speeds simulated time.
 
+`tb_game_loop_paused()` says whether the loop is paused, for any of the
+three reasons. `tb_game_loop_pause_requested()` says whether the game
+itself asked, which is what a pause menu shows itself for: a loop paused
+only because its window lost the focus was not asked, and a menu that
+opened for it would still be open when the focus came back.
+`tb_game_loop_focused()` says whether the window has the focus, at any
+time, as `tb_game_time::focused` says it in a tick or a frame
+(`game_loop.a_pause_the_game_asked_for_is_told_from_one_for_the_focus`).
+
 ## Quitting
 
 The close button, Alt+F4, Command+Q, and Escape ask to quit.
@@ -238,8 +247,27 @@ says which key a platform uses.
 ## Without a window
 
 A loop with no window runs the same, for a dedicated server, a replay, or a
-test, and handles the events `tb_game_loop_inject()` gives it. A loop may also
-run on a clock of its own, which tests use to count ticks and frames exactly.
+test, and handles the events `tb_game_loop_inject()` gives it.
+
+## Timing of the game's own
+
+Each part of the loop's timing is an option of `tb_game_loop_options` that
+replaces the loop's own, one at a time, with the others left as they were:
+
+| Option | Replaces | For |
+| --- | --- | --- |
+| `clock` | The platform's clock and its wait | A test or a replay, which counts ticks and frames exactly and runs faster than real time |
+| `tick_rate` | The `engine.tick_rate` setting | A game whose simulation has a rate of its own, whatever a settings file says |
+| `max_frame_seconds` | The `engine.max_frame_time` setting | A game that counts a long frame for more, or for less |
+| `disable_pacing` | The wait `display.frame_limit` asks for | A program that steps the loop from a loop of its own, and waits where it likes |
+
+The application runner passes each through from its description
+(`tb_app_desc::clock`, `tick_rate`, `max_frame_seconds`, `no_pacing`;
+[applications](applications.md#the-escape-hatches)), with the input and
+the gamepads the loop already took. `tests/game/game_loop_test.c` replaces
+each by itself: `game_loop.a_tick_rate_of_the_games_own_replaces_the_settings`,
+`game_loop.a_longest_frame_of_the_games_own_replaces_the_settings` and
+`game_loop.a_game_that_paces_itself_is_never_made_to_wait`.
 
 `developer.frame_count` stops the loop after that many frames, the escape
 hatch for running a game for a fixed number of frames in tests and CI.
