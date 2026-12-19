@@ -25,10 +25,12 @@ them; a build too old to print them is compared by its fastest runs.
    every round of the other. Two builds of the same code overlap, unless
    chance orders all their rounds: once in ten comparisons with 3 rounds
    each, once in 126 with 5.
-2. *The change is larger than the noise.* The noise of a case is how far
-   its rounds were apart within one build, as a share of their middle: the
-   larger of the two builds'. The middles of the two builds must differ by
-   more than twice that, and by more than the margin.
+2. *The change is larger than the noise.* The noise of a case is the
+   largest of two things, in either build: how far its rounds were apart,
+   as a share of their middle; and how far its middle run was from its
+   fastest within a round, which is how much the machine disturbed it even
+   where there is one round only. The middles of the two builds must differ
+   by more than twice the noise, and by more than the margin.
 
 So the threshold is learned for each case from repeated runs of the same
 build, and a case that this machine moves by a third between two runs of one
@@ -38,6 +40,14 @@ program is not reported for moving by a quarter.
 over, in one file: `--write-baseline` makes one with a round for each run.
 `--baseline` compares a build with it. A baseline belongs to one machine and
 is not kept in the repository.
+
+A baseline was not run in turn with the build it is compared with, so the
+machine may have been busier or quieter then. That shows as every case
+moving together. The comparison finds how far the cases moved as a whole,
+the middle of their ratios, says so, and then judges each case by how far
+it moved beside the rest. A change that slows everything alike is therefore
+reported as the whole having moved, not as cases: compare the two builds in
+turn to tell it from the machine.
 
 `--noise` runs one build against itself and lists how far each case moved:
 how quiet this machine is today, and what margin means something on it.
@@ -62,6 +72,11 @@ DEFAULT_ROUNDS = 3
 
 # A change must be this many times the noise of its case.
 NOISE_FACTOR = 2.0
+
+# Rounds of each build below which the order of the rounds says little: with
+# one round of one and three of the other, chance alone puts them apart one
+# time in two.
+FEW_ROUNDS = 3
 
 # The statistics of a case, the one that decides first. A build that prints
 # only its fastest runs has only the last.
@@ -143,11 +158,25 @@ def spread(values):
     return (max(values) - min(values)) / center
 
 
-def judge(old, new, margin):
-    """Whether one statistic moved: ('slower' | 'faster' | None, before, after, ratio, noise)."""
+def unrest(statistics):
+    """How far a build's middle runs were from its fastest in the same round,
+    as a share of the middle: what the machine did to the case meanwhile."""
+    if 'median' not in statistics or 'min' not in statistics:
+        return 0.0
+    shares = [(median - fastest) / median
+              for median, fastest in zip(statistics['median'], statistics['min']) if median > 0]
+    return max(0.0, middle(shares)) if shares else 0.0
+
+
+def judge(old, new, margin, floor=0.0):
+    """Whether one statistic moved: ('slower' | 'faster' | None, before, after, ratio, noise).
+
+    `floor` is noise known from elsewhere than the rounds: the least the
+    noise is taken to be.
+    """
     before = middle(old)
     after = middle(new)
-    noise = max(spread(old), spread(new))
+    noise = max(spread(old), spread(new), floor)
     if before <= 0 or after <= 0:
         return None, before, after, None, noise
     ratio = after / before
@@ -176,11 +205,12 @@ def compare(before, after, margin):
             rows.append(('gone', case, middle(old[decisive(old, old)]), None, None, None, None))
             continue
         name = decisive(old, new)
-        kind, was, now, ratio, noise = judge(old[name], new[name], margin)
+        floor = max(unrest(old), unrest(new)) if name == 'median' else 0.0
+        kind, was, now, ratio, noise = judge(old[name], new[name], margin, floor)
         tail = None
         tail_kind = None
         if name == 'median' and 'p95' in old and 'p95' in new:
-            tail_kind, tail_was, tail_now, _, _ = judge(old['p95'], new['p95'], margin)
+            tail_kind, tail_was, tail_now, _, _ = judge(old['p95'], new['p95'], margin, floor)
             tail = (tail_was, tail_now)
         if kind is None and tail_kind is not None:
             kind = tail_kind + ' tail'
@@ -196,6 +226,33 @@ def compare(before, after, margin):
                                -(row[4] or 0) if row[0].startswith('slower') else (row[4] or 0),
                                row[1]))
     return rows
+
+
+def drift(before, after):
+    """How far the cases of two builds moved as a whole: the middle of the
+    ratios of their middles, after over before; 1.0 when none can be compared."""
+    ratios = []
+    for case in set(before) & set(after):
+        name = decisive(before[case], after[case])
+        old = middle(before[case][name])
+        new = middle(after[case][name])
+        if old > 0 and new > 0:
+            ratios.append(new / old)
+    return middle(ratios) if ratios else 1.0
+
+
+def rescale(series, factor):
+    """A build's times divided by a factor: what it would have measured on a
+    machine that much faster. What an operation allocates is left alone."""
+    return {case: {name: values if name == 'allocations' else [value / factor for value in values]
+                   for name, values in statistics.items()}
+            for case, statistics in series.items()}
+
+
+def rounds_of(series):
+    """The rounds a build was run for: the most that any of its cases has."""
+    return max((len(values) for statistics in series.values() for values in statistics.values()),
+               default=0)
 
 
 def decisive(old, new):
@@ -348,6 +405,16 @@ def self_test():
         (judge([10.0], [12.0], 1.25)[0], None),
         (judge([10.0], [13.0], 1.25)[0], 'slower'),
         (judge([0.0], [0.0], 1.25)[0], None),
+        # The middle run a fifth above the fastest: a disturbed machine.
+        (unrest({'median': [10.0, 12.0, 10.0], 'min': [8.0, 9.0, 8.0]}), 0.2),
+        (unrest({'min': [8.0]}), 0.0),
+        # One round each, apart by a third, on a machine that disturbed the
+        # case by a fifth: within twice the noise, and not reported.
+        (compare({table: {'median': [10.0], 'min': [8.0]}},
+                 {table: {'median': [13.0], 'min': [10.4]}}, 1.05), []),
+        ([row[0] for row in compare({table: {'median': [10.0], 'min': [9.9]}},
+                                    {table: {'median': [13.0], 'min': [12.9]}}, 1.05)],
+         ['slower']),
         # A build with medians beside one without is compared by fastest runs.
         (decisive({'min': [1.0]}, {'min': [1.0], 'median': [1.0]}), 'min'),
         (decisive({'min': [1.0], 'median': [1.0]}, {'min': [1.0], 'median': [1.0]}), 'median'),
@@ -370,6 +437,23 @@ def self_test():
          'p95 12.00 -> 12.00'),
         (describe_noise({table: {'median': [10.0, 11.0, 12.0]}}, 3)[1],
          '   50% of the cases moved by no more than 18.2%'),
+        # A busier machine: three cases took twice as long and one four times.
+        (drift(build(table={'median': [10.0]}, line={'median': [100.0]}, ring={'median': [3.0]}),
+               build(table={'median': [20.0]}, line={'median': [200.0]}, ring={'median': [12.0]})),
+         2.0),
+        (drift({}, {}), 1.0),
+        (rounds_of({table: {'median': [1.0, 2.0], 'min': [1.0, 2.0]}, line: {'min': [1.0]}}), 2),
+        (rounds_of({}), 0),
+        (rescale(build(table={'median': [20.0, 22.0], 'allocations': [1.0, 1.0]}), 2.0),
+         build(table={'median': [10.0, 11.0], 'allocations': [1.0, 1.0]})),
+        # With the machine taken out, only the case that moved beside the rest is left.
+        ([(row[0], row[1][0]) for row in compare(
+            build(table={'median': [10.0, 10.0, 10.0]}, line={'median': [100.0, 100.0, 100.0]},
+                  ring={'median': [3.0, 3.0, 3.0]}),
+            rescale(build(table={'median': [20.0, 20.0, 20.0]},
+                          line={'median': [200.0, 200.0, 200.0]},
+                          ring={'median': [12.0, 12.0, 12.0]}), 2.0), 1.05)],
+         [('slower', 'ring')]),
     ]
     wrong = [(actual, wanted) for actual, wanted in answers if actual != wanted]
     for actual, wanted in wrong:
@@ -394,9 +478,24 @@ def take(arguments, name, default, convert):
     return value
 
 
-def report(before, after, margin, rounds, summary, fail_above, title):
+def report(before, after, margin, rounds, summary, fail_above, title, apart=False):
+    """Compare and print. `apart` says the two were not run in turn, so the
+    machine's own change between them is found and taken out first."""
+    note = []
+    if apart:
+        moved = drift(before, after)
+        after = rescale(after, moved)
+        note = [f'The cases as a whole took x{moved:.2f} as long as when the baseline was made: '
+                f'the machine, or a change beneath everything. Each case below is judged by '
+                f'how far it moved beside the rest.', '']
+    if min(rounds_of(before), rounds_of(after)) < FEW_ROUNDS:
+        note += [f'One of the two was run for fewer than {FEW_ROUNDS} rounds, so chance alone '
+                 f'can put its rounds apart from the other\'s: what is listed is a reason to '
+                 f'run more rounds, not a finding.', '']
     rows = compare(before, after, margin)
     text, markdown = describe(rows, len(set(before) & set(after)), margin, rounds, title)
+    text = note[0::2] + text
+    markdown = markdown[:2] + note + markdown[2:]
     print('\n'.join(text))
     if summary is not None:
         with open(summary, 'a', encoding='utf-8') as file:
@@ -442,7 +541,8 @@ def main():
         # is compared with those alone, and the rest are not called gone.
         if arguments:
             kept = {case: statistics for case, statistics in kept.items() if case[0] in arguments}
-        report(kept, after, margin, rounds, summary, fail_above, 'Benchmarks against the baseline')
+        report(kept, after, margin, rounds, summary, fail_above, 'Benchmarks against the baseline',
+               apart=True)
     elif before_program and after_program:
         printed = measure([before_program, after_program], rounds, repeats, arguments)
         report(series_of(printed[0]), series_of(printed[1]), margin, rounds, summary, fail_above,
