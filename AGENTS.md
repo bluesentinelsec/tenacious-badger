@@ -1102,6 +1102,16 @@ Tests and agents may run on the author's real devices.
 | Clipboard format | The name, a MIME type, that content on the clipboard is offered and asked for by |
 | Primary selection | X11's and Wayland's second clipboard, which holds what is selected and is pasted by the middle mouse button |
 | Clipboard functions | The two functions, read and write, by which a GUI is handed a clipboard that is not its own |
+| Sprite player | A value that keeps one animation's time, moved on by the seconds its caller gives |
+| Marked frame | A frame of a sheet whose showing a sprite player reports, such as the frame a foot lands in |
+| Dead zone | Of a camera: the rectangle around its position in which its target moves without the camera following |
+| Contact | How two shapes overlap, as the normal, depth and point of the shortest move that parts them |
+| Sweep | Where a box moving in a straight line first meets something, as the share of its motion made |
+| One-way tile | A tile landed on from above and passed every other way |
+| Broad phase | What finds which boxes are near which, before a narrow phase tests them exactly |
+| Move and slide | The kinematic step that moves a box as far as it goes and slides the rest of its motion along what it met |
+| Fingerprint | Of an input: a number that stands for what its keys mean, by which a recording is matched to an input |
+| Cover | Of a fade: how far its color covers what is under it, from 0 to 1 |
 
 ## Open Questions
 

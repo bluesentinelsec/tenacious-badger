@@ -89,6 +89,9 @@ The foundation layer so far, one public header per module under
 | `settings.h`, `engine_settings.h` | [Settings](settings.md): the options players and developers choose, in layers from defaults to run time, and the engine's catalog of them |
 | `options_menu.h` | An options menu over the engine's settings, from a layout file: Apply, Revert, Defaults, Back, and the renderer switched while the game runs ([the studio's shell](demo.md#the-shell)) |
 | `host.h`, `host_kit.h` | [The host](demo.md): scenes registered with an application, played from a home screen with fades and the shell of pause, options, return home and exit, from its command line; and the kit the developer demos draw with |
+| `camera2d.h` | [The 2D kit](game-2d.md#the-camera): a 2D camera as a value, with following, clamping, pixel snapping and a seeded shake |
+| `collision2d.h` | [The 2D kit](game-2d.md#collision-queries): overlap, contact, ray and sweep queries of 2D shapes, a grid of tiles, a broad phase, and move and slide |
+| `fade.h` | [The 2D kit](game-2d.md#a-frames-fade): a frame's fade and a transition between scenes |
 
 What these headers do the same way, such as how a function reports failure,
 is in [the conventions of the public API](conventions.md).

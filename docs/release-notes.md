@@ -914,3 +914,18 @@ GUI any clipboard as two functions. See [windows](windows.md).
 **Breaking:** `tb_gui_clipboard()` and `tb_ui_clipboard()` take a non-const
 pointer and return what Paste would insert, which is the given clipboard's
 text once one is given: pass a non-const `tb_gui *` or `tb_ui *`.
+
+The 2D kit. `tb_image_load()` loads an image from the file system or a VFS
+in one call and says what failed and for which file; `tb_image_load_sheet()`
+and `tb_image_load_grid()` load a sprite sheet with its image; a
+`tb_sprite_player` plays an animation by the seconds it is given, and
+`tb_canvas_draw_sprite_frame()` draws its frame by its trimming and pivot.
+`badger/camera2d.h` adds a 2D camera with following, clamping, pixel
+snapping and a seeded shake. `badger/collision2d.h` adds overlap, contact,
+ray and sweep queries for boxes, circles, capsules and convex polygons, a
+grid of tiles, a broad phase, and `tb_move_and_slide2d()`. `badger/fade.h`
+adds a frame's fade and a transition. `tb_input_map_action()`,
+`tb_input_map_axis()` and `tb_input_pressed()` map and read an action in two
+calls, and `tb_input_recording_save()`, `_load()` and `_check()` keep a
+recording in a file. An image widget takes a `path`. See
+[the 2D kit](game-2d.md).

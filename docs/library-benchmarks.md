@@ -172,7 +172,7 @@ no change to the core, linked statically and loaded dynamically.
 | Every public function has a comment with its purpose | All 2,453 do; no check keeps it so | Partial |
 | Every parameter and result is documented | 542 functions with parameters name none, and 628 that return a value do not say what; more than half are `gui.h`'s | Not met |
 | Every public function states ownership, lifetime, errors and preconditions where it has them | About four in ten of those that return a pointer or a handle say who releases it | Not met |
-| A function of one layer names its counterpart | | Partial: `app.h` and `gui.h` do |
+| A function of one layer names its counterpart | | Partial: `app.h`, `gui.h`, `canvas.h`, `sprite.h`, `input.h`, `camera2d.h`, `collision2d.h` and `fade.h` do |
 
 ## Productivity
 
@@ -185,9 +185,9 @@ code is preferred to a clever one-liner.
 | Task | Target | Today | Stands |
 | --- | --- | --- | --- |
 | Open a window | 1 to 3 | 1: `tb_app_run()` | Met |
-| Load and display an image | 3 to 5 | 8: a stream, a bitmap, its facts, an image, two releases, a draw | Partial |
+| Load and display an image | 3 to 5 | 3: `tb_image_load()`, `tb_canvas_draw_image()`, `tb_image_destroy()` (`image_load.an_image_from_a_file_is_load_draw_destroy`) | Met |
 | Play an audio file | 1 to 3 | 8, all primitives: the runner has no sound (#614) | Not met |
-| A mapped action from a key and a pad | 1 to 3 | 7 in code, about 5 from a file | Partial |
+| A mapped action from a key and a pad | 1 to 3 | 2: `tb_input_map_action()`, `tb_input_pressed()`; 3 with the call that gives the input (`input_quick.an_action_is_mapped_in_one_call_and_read_in_another`) | Met |
 | A ticking application | One description | One, for a window; a program with a terminal or with no front has no tick | Partial |
 | A GUI button | One declaration | One | Met |
 | Save and load application state | 1 to 3 | Preferences through settings: 2. A structure: node by node | Partial |
@@ -258,13 +258,13 @@ Each profile has a reference application, an example under `examples/`.
 | Capability | Stands |
 | --- | --- |
 | Input mapping; a pad that goes and comes back | Met |
-| Sprites | Partial: six calls from a file to an image |
-| Sprite animation | Partial: frames and clips; nothing plays or draws one |
-| Cameras | Partial: a view; no camera that follows |
+| Sprites | Met: `tb_image_load()`, `tb_image_load_sheet()` (`image_load.*`) |
+| Sprite animation | Met: `tb_sprite_player`, `tb_canvas_draw_sprite_frame()` (`sprite_player.*`, `canvas_frame.*`) |
+| Cameras | Met: `tb_camera2d`, which follows, clamps, snaps and shakes (`camera2d*`); a turned camera's view does not turn (#699) |
 | Audio | Partial: buses and clips; no music stream, WAV alone |
-| Scene transitions | Partial: of GUI screens; a frame's fade is the host's |
-| Collision queries | Partial: 3D boxes, spheres and rays; nothing in 2D |
-| Deterministic replay | Partial: recorded and replayed in memory; no file |
+| Scene transitions | Partial: a frame's fade and transition are the library's (`fade*`); a consumer without the host has no scene stack that uses them |
+| Collision queries | Met in 2D: overlap, contact, rays and sweeps of boxes, circles, capsules and polygons, a grid of tiles, a broad phase, and move and slide (`collision2d*`); slopes are left out (#700) |
+| Deterministic replay | Met: a recording in a file, checked against the input it was made for (`input_recording.*`, `kit_2d.a_platformer_plays_and_replays_from_a_saved_recording_to_the_same_place`); the game loop does not check it itself (#701) |
 | Saved games | Not met |
 | The reference application | Not met |
 

@@ -133,6 +133,7 @@ set(TB_TEST_CASE_SOURCES
     core/frame_memory_test.c
     core/fs_test.c
     core/geometry_test.c
+    core/collision2d_test.c
     core/hash_test.c
     core/list_test.c
     core/log_test.c
@@ -179,6 +180,7 @@ set(TB_TEST_CASE_SOURCES
     media/sound_edit_test.c
     media/sound_test.c
     media/sprite_atlas_test.c
+    media/sprite_player_test.c
     media/sprite_test.c
     media/wav_builder.c
     media/wav_malformed_test.c
@@ -255,6 +257,7 @@ set(TB_TEST_CASE_SOURCES
     game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c
+    game/kit_2d_test.c
     gui/gui_accessible_test.c
     gui/gui_actions_test.c
     gui/gui_choice_test.c
@@ -315,7 +318,9 @@ set(TB_TEST_CASE_SOURCES
     input/input_file_test.c
     input/input_gamepad_test.c
     input/input_test.c
+    input/input_quick_test.c
     input/input_rebind_test.c
+    input/input_recording_test.c
     input/input_rules_test.c
     jobs/loop_test.c
     anim/anim_test.c
@@ -334,7 +339,10 @@ set(TB_TEST_CASE_SOURCES
     ${TB_SHADER_REFLECTION_SOURCE}
     render/canvas_slice_test.c
     render/canvas_test.c
+    render/camera2d_test.c
     render/device_check_test.c
+    render/fade_test.c
+    render/image_load_test.c
     render/light_test.c
     render/material_test.c
     render/quality_test.c
