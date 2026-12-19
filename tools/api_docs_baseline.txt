@@ -21,5 +21,4 @@ ruby_format.h 4
 script.h 1
 tar.h 5
 vcs.h 6
-wav.h 8
 zip.h 5
