@@ -165,6 +165,14 @@ function(badger_example name)
                 _badger_example_check_contents(${target} ${arg_WITHOUT})
             endif()
         endif()
+        if(arg_SHADERS)
+            # A library built without shader libraries has none to give: the
+            # example still runs wherever its backend compiles its own.
+            badger_shader_backends(shader_backends)
+            if(shader_backends)
+                badger_target_shaders(${target})
+            endif()
+        endif()
         if(arg_DATA)
             add_custom_command(TARGET ${target} POST_BUILD
                 COMMAND "${CMAKE_COMMAND}" -E copy_directory
