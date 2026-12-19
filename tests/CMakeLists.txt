@@ -306,7 +306,9 @@ set(TB_TEST_CASE_SOURCES
     input/input_file_test.c
     input/input_gamepad_test.c
     input/input_test.c
+    input/input_quick_test.c
     input/input_rebind_test.c
+    input/input_recording_test.c
     input/input_rules_test.c
     jobs/loop_test.c
     anim/anim_test.c
