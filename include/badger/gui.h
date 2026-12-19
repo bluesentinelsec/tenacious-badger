@@ -4545,8 +4545,10 @@ TB_API float tb_panedwindow_sash(tb_widget panedwindow, size_t sash);
 /** @brief Move a sash as dragging it does, its panes kept at least their
  * least sizes.
  * @param panedwindow A paned window; a stale handle or another kind gives false.
+ * @param sash The sash's index, from 0, as tb_panedwindow_sash() takes it: any index that is not
+ * below the count of panes less one names no sash.
  * @param position Units of the GUI along the axis. One that is not finite is refused, with false.
- * @return false for none. */
+ * @return false for a sash that is not there, and true once it is moved. */
 TB_API bool tb_panedwindow_set_sash(tb_widget panedwindow, size_t sash, float position);
 
 /* ---------------------------------------------------------------------------

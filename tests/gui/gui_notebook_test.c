@@ -253,6 +253,29 @@ TB_TEST(gui_paned, a_sash_is_dragged_and_placed_its_panes_kept_at_their_least)
     gui_fixture_close(&made.fixture);
 }
 
+/* The check for a sash that is there added one to the index, which wraps
+ * for the largest: SIZE_MAX was taken for a sash, and its pane was read far
+ * outside the panes. */
+TB_TEST(gui_paned, the_largest_index_names_no_sash)
+{
+    paned_case made = {0};
+    open_paned(&made, TB_GUI_ORIENT_HORIZONTAL);
+    const float left = tb_widget_rect(made.left).width;
+
+    TB_TEST_EXPECT(!tb_panedwindow_set_sash(made.paned, SIZE_MAX, 10.0f));
+    TB_TEST_EXPECT_FLOAT(tb_panedwindow_sash(made.paned, SIZE_MAX), ==, 0.0f);
+    TB_TEST_EXPECT(!tb_panedwindow_set_sash(made.paned, SIZE_MAX - 1, 10.0f));
+    TB_TEST_EXPECT_FLOAT(tb_panedwindow_sash(made.paned, SIZE_MAX - 1), ==, 0.0f);
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT_FLOAT(tb_widget_rect(made.left).width, ==, left);
+    /* A paned window of no pane has no sash either. */
+    const tb_widget empty = tb_panedwindow(tb_gui_root(made.fixture.gui), NULL);
+    TB_TEST_EXPECT(!tb_panedwindow_set_sash(empty, 0, 10.0f));
+    TB_TEST_EXPECT(!tb_panedwindow_set_sash(empty, SIZE_MAX, 10.0f));
+    TB_TEST_EXPECT_FLOAT(tb_panedwindow_sash(empty, SIZE_MAX), ==, 0.0f);
+    gui_fixture_close(&made.fixture);
+}
+
 TB_TEST(gui_paned, a_vertical_window_stacks_its_panes)
 {
     paned_case made = {0};
