@@ -14,7 +14,6 @@ font.h 5
 font_catalog.h 20
 game_loop.h 6
 gui.h 1053
-hash.h 1
 host.h 13
 host_kit.h 1
 input.h 35
