@@ -211,6 +211,19 @@ set(TB_TEST_CASE_SOURCES
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_hud.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_inventory.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_pages.c"
+    demo/data_browser_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_browser_ui.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_store.c"
+    demo/graph_editor_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor/graph_editor_ui.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor/graph_model.c"
+    demo/file_browser_test.c
+    demo/tools_layout_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser/file_browser_ui.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser/file_list.c"
+    demo/settings_app_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/settings_app/settings_ui.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/settings_app/prefs.c"
     game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c
@@ -340,6 +353,12 @@ function(tb_add_tests target)
         "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer"
         # The RPG interface demo's game and screens, tested without a window.
         "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
+        # The data browser demo's records and window, tested without a window.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser"
+        # The graph editor demo's graph and window, tested the same way.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor"
+        "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser"
+        "${PROJECT_SOURCE_DIR}/demo/scenes/settings_app"
         # The framework's own cases test its internal interfaces.
         "${CMAKE_CURRENT_SOURCE_DIR}/framework/src")
     tb_configure_target(${target})
@@ -893,9 +912,8 @@ if(TARGET badger_studio)
         PASS_REGULAR_EXPRESSION "runtime: loaded\ncontent: ")
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")
-    foreach(demo triangle text ui gui gui_tool gui_fonts level_designer lighting display input
-            gamepad
-            rpg_ui)
+    foreach(demo triangle text ui gui gui_tool gui_fonts level_designer data_browser
+            graph_editor file_browser settings_app lighting display input gamepad rpg_ui)
         add_test(NAME studio.draws_${demo}_on_the_null_backend
             COMMAND badger_studio --renderer null --demo ${demo} --card --frames 3)
         list(APPEND tb_studio_null_tests studio.draws_${demo}_on_the_null_backend)
