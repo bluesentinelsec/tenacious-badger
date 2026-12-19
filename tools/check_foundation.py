@@ -246,6 +246,14 @@ AUTHORIZED = {
        for path, names in {
            'src/platform/win32/process.c': 'malloc free',
        }.items()},
+    # The environment's names and values are converted and copied beneath the
+    # foundation too.
+    **{path: (set(names.split()),
+              'implements the environment beneath the foundation modules')
+       for path, names in {
+           'src/platform/win32/environment.c': 'malloc free',
+           'src/platform/posix/environment.c': 'malloc realloc free',
+       }.items()},
     # Other programs are run beneath the foundation too, so that the platform
     # tests build the adapter alone.
     **{path: (set(names.split()),

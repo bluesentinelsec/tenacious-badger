@@ -4,6 +4,7 @@ set(TB_PLATFORM_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/fs.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/abort.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/crash.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/environment.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/error_stream.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/library.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/process.c"

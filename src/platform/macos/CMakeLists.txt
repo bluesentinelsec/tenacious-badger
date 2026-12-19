@@ -9,6 +9,8 @@ set(TB_PLATFORM_SOURCES
     # except where a signal's context says which instruction raised it.
     "${CMAKE_CURRENT_SOURCE_DIR}/../posix/crash.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/crash_context.c"
+    # The environment is the C library's on Linux and macOS.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../posix/environment.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../posix/error_stream.c"
     # Loading a library is the same on Linux and macOS, except where the
     # system's own libraries are.

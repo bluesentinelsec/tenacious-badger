@@ -188,6 +188,17 @@ static bool tb_path_root_read(tb_path_style style, tb_path_view input, tb_path_r
     return true;
 }
 
+tb_path_view tb_path_from_string(const char *string)
+{
+    tb_path_view view = {0};
+    if (string != NULL)
+    {
+        view.data = string;
+        view.length = tb_str_length(string);
+    }
+    return view;
+}
+
 tb_path_result tb_path_parse(tb_path_style style, tb_path_view input, tb_path_parts *parts)
 {
     tb_path_root root = {0};

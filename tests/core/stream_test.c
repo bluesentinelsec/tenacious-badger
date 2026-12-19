@@ -4,6 +4,7 @@
  * that the helpers handle every short transfer and every failure. */
 #include "badger/assert.h"
 #include "badger/fs.h"
+#include "badger/process.h"
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/thread.h"
@@ -445,6 +446,67 @@ TB_TEST(core_stream, a_copy_with_options_reports_its_progress_and_keeps_its_limi
     TB_TEST_EXPECT_UINT(tb_stream_close(&source), ==, TB_STREAM_OK);
     TB_TEST_EXPECT_UINT(tb_stream_close(&sink), ==, TB_STREAM_OK);
     tb_cancel_destroy(token);
+}
+
+/* -------------------------------------------------------------------------
+ * The process's standard streams.
+ * ------------------------------------------------------------------------- */
+
+/* A program reads its input and writes its output as streams: each standard
+ * stream offers what it can do and no more, none can seek, and closing one
+ * leaves the process's stream open. What they transfer through a pipe is
+ * checked by a program that is run with one: examples/file_transform. */
+TB_TEST(core_stream, standard_streams_offer_what_they_can_do)
+{
+    tb_stream input = {0};
+    tb_stream output = {0};
+    tb_stream error = {0};
+    unsigned char byte = {0};
+    size_t count = {0};
+    uint64_t value = {0};
+
+    tb_stream_open_standard(TB_STREAM_STANDARD_INPUT, &input);
+    tb_stream_open_standard(TB_STREAM_STANDARD_OUTPUT, &output);
+    tb_stream_open_standard(TB_STREAM_STANDARD_ERROR, &error);
+
+    TB_TEST_EXPECT_UINT(tb_stream_write(&input, &byte, 1, &count), ==, TB_STREAM_UNSUPPORTED);
+    TB_TEST_EXPECT_UINT(tb_stream_read(&output, &byte, 1, &count), ==, TB_STREAM_UNSUPPORTED);
+    TB_TEST_EXPECT_UINT(tb_stream_read(&error, &byte, 1, &count), ==, TB_STREAM_UNSUPPORTED);
+    TB_TEST_EXPECT_UINT(tb_stream_seek(&input, 0, TB_STREAM_FROM_START, NULL), ==,
+                        TB_STREAM_UNSUPPORTED);
+    TB_TEST_EXPECT_UINT(tb_stream_size(&output, &value), ==, TB_STREAM_UNSUPPORTED);
+    TB_TEST_EXPECT_UINT(tb_stream_tell(&error, &value), ==, TB_STREAM_UNSUPPORTED);
+
+    /* Nothing written is nothing to refuse, and nothing is held back. */
+    TB_TEST_EXPECT_UINT(tb_stream_write_all(&output, "", 0), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(tb_stream_write_all(&error, "", 0), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(tb_stream_flush(&output), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(tb_stream_flush(&error), ==, TB_STREAM_OK);
+    /* A read of no bytes reads nothing, and does not wait for input. */
+    TB_TEST_EXPECT_UINT(tb_stream_read(&input, NULL, 0, &count), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(count, ==, 0);
+
+    TB_TEST_EXPECT_UINT(tb_stream_close(&input), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(tb_stream_close(&output), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(tb_stream_close(&error), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT(input.functions == NULL && output.functions == NULL);
+
+    /* A stream closed is opened again: the process's own was never closed. */
+    tb_stream_open_standard(TB_STREAM_STANDARD_ERROR, &error);
+    TB_TEST_EXPECT_UINT(tb_stream_write_all(&error, "", 0), ==, TB_STREAM_OK);
+    TB_TEST_EXPECT_UINT(tb_stream_close(&error), ==, TB_STREAM_OK);
+}
+
+/* Whether a standard stream is a terminal is what the process interface
+ * says of it: one answer, whichever is asked. */
+TB_TEST(core_stream, a_standard_stream_is_a_terminal_when_the_process_says_so)
+{
+    TB_TEST_EXPECT(tb_stream_standard_is_terminal(TB_STREAM_STANDARD_INPUT) ==
+                   tb_process_input_is_terminal());
+    TB_TEST_EXPECT(tb_stream_standard_is_terminal(TB_STREAM_STANDARD_OUTPUT) ==
+                   tb_process_output_is_terminal());
+    TB_TEST_EXPECT(tb_stream_standard_is_terminal(TB_STREAM_STANDARD_ERROR) ==
+                   tb_process_error_is_terminal());
 }
 
 /* -------------------------------------------------------------------------

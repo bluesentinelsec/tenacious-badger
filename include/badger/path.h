@@ -45,6 +45,17 @@ typedef struct tb_path_view
     const char *data; /**< Input bytes; no terminator is required. */
     size_t length;    /**< Number of bytes. */
 } tb_path_view;
+/**
+ * @brief The view of a terminated string: its bytes, without the
+ * terminator. What a caller with a C string, such as a command-line
+ * argument, passes where a path is taken:
+ * `tb_file_open(tb_path_from_string(arguments[1]), TB_FILE_READ, &file)`.
+ * @param string A terminated string, or NULL for the empty view. Borrowed:
+ * the view is valid for as long as the string is, unchanged.
+ * @return The view. It allocates nothing and cannot fail.
+ */
+TB_API tb_path_view tb_path_from_string(const char *string);
+
 /** @brief Borrowed parts of an unmodified input path. */
 typedef struct tb_path_parts
 {

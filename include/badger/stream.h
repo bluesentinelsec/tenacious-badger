@@ -50,6 +50,7 @@
 #include "badger/cancel.h"
 #include "badger/file.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -426,5 +427,62 @@ TB_API tb_fs_result tb_stream_open_file(tb_path_view path, unsigned flags,
  */
 TB_API tb_stream_result tb_stream_open_range(tb_stream *parent, uint64_t offset, uint64_t length,
                                              const tb_allocator *allocator, tb_stream *stream);
+
+/* -------------------------------------------------------------------------
+ * The process's standard streams.
+ * ------------------------------------------------------------------------- */
+
+/** @brief One of the process's standard streams. */
+typedef enum tb_stream_standard
+{
+    TB_STREAM_STANDARD_INPUT,  /**< Standard input: what a program is given to read. */
+    TB_STREAM_STANDARD_OUTPUT, /**< Standard output: a program's results. */
+    TB_STREAM_STANDARD_ERROR   /**< Standard error: its diagnostics. */
+} tb_stream_standard;
+
+/**
+ * @brief Open one of the process's standard streams as a stream, so that a
+ * program reads its input and writes its output as it reads and writes a
+ * file: `tool < in > out`, and `tool in out`, through the same code.
+ *
+ * Standard input can read; standard output and standard error can write and
+ * flush. None can seek or report a size. They are built on
+ * tb_process_read_input() and tb_process_write() (badger/process.h), and
+ * transfer as those do:
+ * - **Bytes pass as they are** where the stream is a pipe or a file, on
+ *   every platform: no line ending is translated, and no byte ends the
+ *   input.
+ * - **A terminal is text.** Where the stream is a Windows console, UTF-8 is
+ *   written as UTF-16 and what is typed is read as UTF-8, with a line
+ *   ending as "\n" and Ctrl+Z at the start of a line as the end of the
+ *   input.
+ * - **Nothing is buffered.** A write reaches the system before it returns,
+ *   so a flush has nothing to do. tb_fmt_print() buffers in the C runtime:
+ *   a program that writes through both calls tb_fmt_flush() between them.
+ * - A process with no such stream, as one started detached, reads nothing
+ *   and writes nowhere, and succeeds.
+ *
+ * @param which Which stream.
+ * @param[out] stream Required zero stream; open on return. Closing it
+ * releases nothing and leaves the process's stream open: every program has
+ * its standard streams for as long as it runs.
+ * @par Errors A read or a write the system refuses returns
+ * TB_STREAM_OS_ERROR.
+ * @par Threading Thread-safe to open. The streams opened on one standard
+ * stream are the same stream: one thread reads standard input at a time,
+ * and writes of one stream from several threads may interleave.
+ */
+TB_API void tb_stream_open_standard(tb_stream_standard which, tb_stream *stream);
+
+/**
+ * @brief Whether a standard stream is an interactive terminal: a console on
+ * Windows, a TTY on Linux and macOS. A program draws its progress, colors
+ * its output and asks its questions only where one is.
+ * @param which Which stream.
+ * @return Whether a person can be typing at it, or reading it as it is
+ * written; as tb_process_input_is_terminal() and its peers say.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_stream_standard_is_terminal(tb_stream_standard which);
 
 #endif

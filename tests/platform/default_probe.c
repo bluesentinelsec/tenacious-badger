@@ -11,6 +11,7 @@
 #include "badger/crash.h"
 #include "badger/d3dcompiler.h"
 #include "badger/dxc.h"
+#include "badger/environment.h"
 #include "badger/gamepad.h"
 #include "badger/library.h"
 #include "badger/platform.h"
@@ -359,6 +360,36 @@ TB_TEST(platform_default, tb_platform_clock_nanoseconds)
 TB_TEST(platform_default, tb_platform_utc_nanoseconds)
 {
     (void)tb_platform_utc_nanoseconds();
+}
+
+TB_TEST(platform_default, tb_environment_get)
+{
+    size_t length = 0;
+
+    (void)tb_environment_get("PATH", NULL, 0, &length);
+}
+
+TB_TEST(platform_default, tb_environment_set)
+{
+    (void)tb_environment_set("TB_PROBE", "value");
+}
+
+TB_TEST(platform_default, tb_environment_unset)
+{
+    (void)tb_environment_unset("TB_PROBE");
+}
+
+static bool visit_nothing(const char *name, const char *value, void *context)
+{
+    (void)name;
+    (void)value;
+    (void)context;
+    return true;
+}
+
+TB_TEST(platform_default, tb_environment_visit)
+{
+    (void)tb_environment_visit(visit_nothing, NULL);
 }
 
 TB_TEST(platform_default, tb_shutdown_acquire)

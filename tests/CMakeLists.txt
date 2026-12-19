@@ -126,6 +126,7 @@ set(TB_TEST_CASE_SOURCES
     core/naming_test.c
     core/semver_test.c
     core/decimal_test.c
+    core/environment_test.c
     core/exclusive_test.c
     core/fatal_test.c
     core/fmt_test.c
@@ -141,6 +142,7 @@ set(TB_TEST_CASE_SOURCES
     core/history_test.c
     core/path_test.c
     core/pool_test.c
+    core/progress_test.c
     core/result_test.c
     core/ring_test.c
     core/rng_test.c
@@ -1041,6 +1043,7 @@ set(TB_PLATFORM_TEST_SOURCES
     platform/fs_test.c platform/virtual_memory_test.c
     platform/atomic_test.c platform/contract_test.c platform/crash_text_test.c
     platform/library_test.c platform/name_test.c platform/process_test.c
+    platform/environment_test.c
     platform/process_run_test.c
     platform/random_test.c platform/semaphore_test.c platform/stack_test.c platform/system_test.c
     platform/shutdown_test.c
@@ -1153,6 +1156,7 @@ set(TB_PLATFORM_INTERFACE_HEADERS
     "${PROJECT_SOURCE_DIR}/include/badger/crash.h"
     "${PROJECT_SOURCE_DIR}/include/badger/d3dcompiler.h"
     "${PROJECT_SOURCE_DIR}/include/badger/dxc.h"
+    "${PROJECT_SOURCE_DIR}/include/badger/environment.h"
     "${PROJECT_SOURCE_DIR}/include/badger/virtual_memory.h"
     "${PROJECT_SOURCE_DIR}/include/badger/file.h"
     "${PROJECT_SOURCE_DIR}/include/badger/gamepad.h"
@@ -1171,7 +1175,7 @@ add_test(NAME platform_default.every_function_reports_not_implemented
     COMMAND "${CMAKE_COMMAND}" "-DTB_PROBE=$<TARGET_FILE:tb_platform_default_probe>"
         "-DTB_HEADERS=${tb_platform_interface_headers}"
         "-DTB_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
-        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/shutdown.c"
+        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/shutdown.c,${PROJECT_SOURCE_DIR}/src/core/environment.c"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformDefault.cmake")
 # The package key: compiled in from a key file and from a password, it comes
 # back whole and is nowhere in the executable; and keys are made and kept.
