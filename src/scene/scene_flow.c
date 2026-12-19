@@ -99,9 +99,21 @@ static void tb_scene_stack_cover(tb_scene_stack *stack)
     }
 }
 
-void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)
+/* Whether a scene has room for the stack's behaviors beside its own. One
+ * that has started takes none. */
+static bool tb_scene_stack_fits(const tb_scene_stack *stack, const tb_scene *scene)
+{
+    return tb_scene_started(scene) ||
+           stack->behavior_count <= TB_SCENE_MOST_BEHAVIORS - scene->behavior_count;
+}
+
+bool tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)
 {
     TB_ASSERT(stack != NULL && scene != NULL);
+    if (!tb_scene_stack_fits(stack, scene))
+    {
+        return false;
+    }
     if (stack->count == stack->capacity)
     {
         stack->capacity = stack->capacity == 0 ? 4 : stack->capacity * 2;
@@ -113,11 +125,14 @@ void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)
     {
         for (size_t index = 0; index < stack->behavior_count; index++)
         {
-            (void)tb_scene_add_behavior(scene, &stack->behaviors[index]);
+            const bool added = tb_scene_add_behavior(scene, &stack->behaviors[index]);
+            TB_ASSERT_MSG(added, "a scene that fits the stack's behaviors takes each");
+            (void)added;
         }
         tb_scene_start(scene);
     }
     tb_scene_stack_cover(stack);
+    return true;
 }
 
 bool tb_scene_stack_pop(tb_scene_stack *stack)
@@ -134,11 +149,16 @@ bool tb_scene_stack_pop(tb_scene_stack *stack)
     return true;
 }
 
-void tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene)
+bool tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene)
 {
     TB_ASSERT(stack != NULL && scene != NULL);
+    /* Refused before anything is destroyed: the stack stays as it was. */
+    if (!tb_scene_stack_fits(stack, scene))
+    {
+        return false;
+    }
     tb_scene_stack_drop_all(stack);
-    tb_scene_stack_push(stack, scene);
+    return tb_scene_stack_push(stack, scene);
 }
 
 size_t tb_scene_stack_count(const tb_scene_stack *stack)

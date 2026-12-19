@@ -340,9 +340,9 @@ Scenes at run time: a `badger-scene` file made into a tree of actors, its instan
 - `void tb_scene_stack_destroy(tb_scene_stack *stack)`: Release a stack and every scene on it
 - `bool tb_scene_stack_add_behavior(tb_scene_stack *stack, const tb_scene_behavior *behavior)`: Add a behavior to every scene the stack is given from now on
 - `tb_scene_result tb_scene_stack_remove_behavior(tb_scene_stack *stack, const char *component)`: Take a behavior off a stack
-- `void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)`: Put a scene on top, over what is there
+- `bool tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)`: Put a scene on top, over what is there
 - `bool tb_scene_stack_pop(tb_scene_stack *stack)`: Take the top scene off and destroy it
-- `void tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene)`: Destroy every scene on the stack and put one in their place
+- `bool tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene)`: Destroy every scene on the stack and put one in their place
 - `size_t tb_scene_stack_count(const tb_scene_stack *stack)`: Scenes on the stack
 - `tb_scene *tb_scene_stack_at(const tb_scene_stack *stack, size_t index)`: A scene by position, from the bottom
 - `bool tb_scene_stack_paused(const tb_scene_stack *stack, size_t index)`: Whether a scene of the stack is paused

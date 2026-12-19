@@ -1402,7 +1402,7 @@ tb_scene *title = NULL;
 if (tb_scene_load(registry, vfs, tb_project_start_scene(project), NULL, &title, diagnostics) ==
     TB_SCENE_OK)
 {
-    tb_scene_stack_replace(stack, title);
+    (void)tb_scene_stack_replace(stack, title);
 }
 tb_actor gun = tb_scene_find(title, "ship/gun/barrel");
 const tb_data_node *mesh = tb_actor_component(title, gun, "mesh");
@@ -1465,7 +1465,7 @@ the calls of each actor's lifecycle, after Godot's:
 tb_scene_behavior scripts = {0};
 tb_script_scene_behavior(script, &scripts); /* badger/script.h: script components */
 tb_scene_stack_add_behavior(stack, &scripts); /* for the scenes put on from now on */
-tb_scene_stack_replace(stack, title);       /* starts it */
+(void)tb_scene_stack_replace(stack, title); /* starts it; false if it has no room for them */
 tb_scene_stack_input(stack, &event);        /* each input event, top down */
 tb_scene_stack_fixed_update(stack, tick);   /* each tick */
 tb_scene_stack_update(stack, frame);        /* each frame */

@@ -250,7 +250,7 @@ static void check_component_runs(const kit_host *host)
     TB_TEST_EXPECT_STRING(described.origin, ==, "kit");
     TB_TEST_REQUIRE_UINT(tb_scene_load(host->data, host->vfs, KIT_SCENE_PATH, NULL, &scene, NULL),
                          ==, TB_SCENE_OK);
-    tb_scene_stack_push(host->scenes, scene);
+    (void)tb_scene_stack_push(host->scenes, scene);
     const tb_actor dial = tb_scene_find(scene, "dial");
     TB_TEST_REQUIRE(tb_scene_alive(scene, dial));
     const kit_spinner_state *const spinner = tb_actor_behavior_state(scene, dial, KIT_COMPONENT);
@@ -765,7 +765,7 @@ TB_TEST(module_removal, a_behavior_is_taken_off_a_stack_once_no_scene_runs_it)
         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_scene_load(host.data, host.vfs, KIT_SCENE_PATH, NULL, &scene, NULL), ==,
                          TB_SCENE_OK);
-    tb_scene_stack_push(host.scenes, scene);
+    (void)tb_scene_stack_push(host.scenes, scene);
     TB_TEST_EXPECT_INT(attachments_made, ==, 1);
     TB_TEST_EXPECT_UINT(tb_scene_stack_remove_behavior(host.scenes, "transform"), ==,
                         TB_SCENE_IN_USE);
@@ -781,7 +781,7 @@ TB_TEST(module_removal, a_behavior_is_taken_off_a_stack_once_no_scene_runs_it)
      * no component for. */
     TB_TEST_REQUIRE_UINT(tb_scene_load(host.data, host.vfs, KIT_SCENE_PATH, NULL, &scene, NULL), ==,
                          TB_SCENE_OK);
-    tb_scene_stack_push(host.scenes, scene);
+    (void)tb_scene_stack_push(host.scenes, scene);
     TB_TEST_EXPECT_INT(attachments_made, ==, 1);
     TB_TEST_REQUIRE(tb_scene_stack_pop(host.scenes));
     TB_TEST_EXPECT_UINT(tb_scene_stack_remove_behavior(host.scenes, "sprite"), ==, TB_SCENE_OK);

@@ -509,8 +509,15 @@ tb_scene_result tb_scene_load(const tb_data_registry *registry, struct tb_vfs *v
     {
         return result;
     }
-    /* What was merged in is described again, and filled in, by its types. */
-    (void)tb_data_check_document(document, &(tb_data_load_options){.stage = loader.stage}, NULL);
+    /* What was merged in is described again, and filled in, by its types.
+     * The merged document can be wrong where no file of it was: an override
+     * puts any value where it names, and scenes placed in scenes nest. */
+    if (tb_data_check_document(document, &(tb_data_load_options){.stage = loader.stage},
+                               diagnostics) != TB_DATA_OK)
+    {
+        tb_data_document_destroy(document);
+        return TB_SCENE_INVALID;
+    }
     /* A scene is made with a registry, and takes its memory where the
      * registry takes its own. */
     const tb_blocks *const blocks = tb_data_registry_blocks(registry);
@@ -874,9 +881,15 @@ tb_scene_result tb_scene_spawn(tb_scene *scene, tb_actor parent, const char *id,
         (void)tb_data_remove(map, id);
         return result;
     }
-    /* What was placed is described, and filled in, by its types. */
-    (void)tb_data_check_document(scene->document, &(tb_data_load_options){.stage = scene->stage},
-                                 NULL);
+    /* What was placed is described, and filled in, by its types; and what
+     * is wrong once merged, as an override of the wrong kind is, is refused
+     * before any actor is made of it. */
+    if (tb_data_check_document(scene->document, &(tb_data_load_options){.stage = scene->stage},
+                               diagnostics) != TB_DATA_OK)
+    {
+        (void)tb_data_remove(map, id);
+        return TB_SCENE_INVALID;
+    }
     const uint32_t made = tb_scene_new_actor(scene, actor, tb_scene_key(map, id), parent.index);
     tb_scene_link_sibling(scene, made);
     for (size_t index = made; index < scene->count; index++)

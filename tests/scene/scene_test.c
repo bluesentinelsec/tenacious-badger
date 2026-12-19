@@ -266,6 +266,78 @@ TB_TEST(scene_graph, an_override_of_nothing_is_an_error)
     fixture_close(&test);
 }
 
+/* An override puts its value where it names, whatever the value is, and
+ * the merged document is then checked again by its types. That check's
+ * result was thrown away with its diagnostics: a visible that is a string
+ * loaded as OK, with nothing said. */
+TB_TEST(scene_graph, an_override_of_the_wrong_kind_is_an_error_of_the_load)
+{
+    static const memory_file files[] = {
+        {"Game/a.scene.json",
+         HEAD "\"id\":\"a\",\"actors\":{\"gun\":{\"instance\":\"/Game/gun.scene.json\","
+              "\"overrides\":{\"barrel/mesh.visible\":\"yes\"}}}}"},
+        {"Game/gun.scene.json",
+         HEAD "\"id\":\"gun\",\"actors\":{\"barrel\":{\"components\":{\"mesh\":{\"mesh\":"
+              "\"/Game/barrel.mesh\"}}}}}"},
+        {"Game/barrel.mesh", "a mesh"},
+    };
+    fixture test = {0};
+    tb_scene *scene = NULL;
+    tb_data_diagnostic diagnostic = {0};
+
+    fixture_open(&test, files, TB_TEST_COUNT_OF(files));
+    TB_TEST_EXPECT_UINT(tb_scene_load(test.registry, test.vfs, "/Game/a.scene.json", NULL, &scene,
+                                      test.diagnostics),
+                        ==, TB_SCENE_INVALID);
+    TB_TEST_EXPECT_POINTER(scene, ==, NULL);
+    tb_scene_destroy(scene);
+    TB_TEST_REQUIRE_UINT(tb_data_diagnostics_errors(test.diagnostics), ==, 1);
+    tb_data_diagnostics_at(test.diagnostics, 0, &diagnostic);
+    TB_TEST_EXPECT_STRING(diagnostic.path, ==,
+                          "$.actors.gun.children.barrel.components.mesh.visible");
+    fixture_close(&test);
+}
+
+/* A scene spawned at run time is merged and checked the same way, and the
+ * same result was thrown away: the spawn said OK. Refused, it leaves the
+ * scene as it was. */
+TB_TEST(scene_graph, a_spawned_scene_whose_merge_is_wrong_is_refused_and_leaves_no_actor)
+{
+    static const memory_file files[] = {
+        {"Game/level.scene.json", HEAD "\"id\":\"level\",\"actors\":{\"ship\":{}}}"},
+        {"Game/turret.scene.json",
+         HEAD "\"id\":\"turret\",\"actors\":{\"gun\":{\"instance\":\"/Game/gun.scene.json\","
+              "\"overrides\":{\"barrel/mesh.visible\":\"yes\"}}}}"},
+        {"Game/gun.scene.json",
+         HEAD "\"id\":\"gun\",\"actors\":{\"barrel\":{\"components\":{\"mesh\":{\"mesh\":"
+              "\"/Game/barrel.mesh\"}}}}}"},
+        {"Game/barrel.mesh", "a mesh"},
+    };
+    fixture test = {0};
+    tb_scene *scene = NULL;
+    tb_actor spawned = TB_ACTOR_NONE;
+
+    fixture_open(&test, files, TB_TEST_COUNT_OF(files));
+    TB_TEST_REQUIRE_UINT(tb_scene_load(test.registry, test.vfs, "/Game/level.scene.json", NULL,
+                                       &scene, test.diagnostics),
+                         ==, TB_SCENE_OK);
+    const size_t actors = tb_scene_actor_count(scene);
+    TB_TEST_EXPECT_UINT(tb_scene_spawn(scene, tb_scene_find(scene, "ship"), "turret",
+                                       "/Game/turret.scene.json", &spawned, test.diagnostics),
+                        ==, TB_SCENE_INVALID);
+    TB_TEST_EXPECT(tb_actor_is_none(spawned));
+    TB_TEST_EXPECT_UINT(tb_data_diagnostics_errors(test.diagnostics), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_scene_actor_count(scene), ==, actors);
+    TB_TEST_EXPECT(tb_actor_is_none(tb_scene_find(scene, "ship/turret")));
+    /* The ID is free again: a scene that is right takes it. */
+    TB_TEST_EXPECT_UINT(tb_scene_spawn(scene, tb_scene_find(scene, "ship"), "turret",
+                                       "/Game/gun.scene.json", &spawned, test.diagnostics),
+                        ==, TB_SCENE_OK);
+    TB_TEST_EXPECT(tb_scene_alive(scene, tb_scene_find(scene, "ship/turret/barrel")));
+    tb_scene_destroy(scene);
+    fixture_close(&test);
+}
+
 /* A scene that extends a base has the base's actors, with its own merged in by ID. */
 TB_TEST(scene_graph, a_scene_extends_its_base)
 {
@@ -394,22 +466,22 @@ TB_TEST(scene_graph, the_stack_pauses_what_is_under_an_overlay)
     tb_scene_stack *const stack = tb_scene_stack_create();
 
     fixture_open(&test, files, TB_TEST_COUNT_OF(files));
-    tb_scene_stack_push(stack, load_or_fail(&test, "/Game/level.scene.json"));
-    tb_scene_stack_push(stack, load_or_fail(&test, "/Game/hud.scene.json"));
+    (void)tb_scene_stack_push(stack, load_or_fail(&test, "/Game/level.scene.json"));
+    (void)tb_scene_stack_push(stack, load_or_fail(&test, "/Game/hud.scene.json"));
     TB_TEST_EXPECT(!tb_scene_stack_paused(stack, 0));
-    tb_scene_stack_push(stack, load_or_fail(&test, "/Game/pause.scene.json"));
+    (void)tb_scene_stack_push(stack, load_or_fail(&test, "/Game/pause.scene.json"));
     TB_TEST_EXPECT_UINT(tb_scene_stack_count(stack), ==, 3);
     TB_TEST_EXPECT(tb_scene_stack_paused(stack, 0));
     TB_TEST_EXPECT(tb_scene_stack_paused(stack, 1));
     TB_TEST_EXPECT(!tb_scene_stack_paused(stack, 2));
     TB_TEST_EXPECT(tb_scene_stack_pop(stack));
     TB_TEST_EXPECT(!tb_scene_stack_paused(stack, 0));
-    tb_scene_stack_replace(stack, load_or_fail(&test, "/Game/pause.scene.json"));
+    (void)tb_scene_stack_replace(stack, load_or_fail(&test, "/Game/pause.scene.json"));
     TB_TEST_EXPECT_UINT(tb_scene_stack_count(stack), ==, 1);
     TB_TEST_EXPECT_STRING(tb_scene_path(tb_scene_stack_at(stack, 0)), ==, "/Game/pause.scene.json");
     TB_TEST_EXPECT(tb_scene_stack_pop(stack));
     TB_TEST_EXPECT(!tb_scene_stack_pop(stack));
-    tb_scene_stack_push(stack, load_or_fail(&test, "/Game/level.scene.json"));
+    (void)tb_scene_stack_push(stack, load_or_fail(&test, "/Game/level.scene.json"));
     tb_scene_stack_destroy(stack);
     fixture_close(&test);
 }

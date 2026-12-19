@@ -213,7 +213,12 @@ static bool tour_component(const tb_command_call *call, const host *program)
     {
         return false;
     }
-    tb_scene_stack_push(program->scenes, scene);
+    if (!tb_scene_stack_push(program->scenes, scene))
+    {
+        /* Refused, the scene is still ours. */
+        tb_scene_destroy(scene);
+        return false;
+    }
     tb_scene_stack_update(program->scenes, 0.25);
     tb_scene_stack_update(program->scenes, 0.25);
     const kit_spinner_state *const spinner =
