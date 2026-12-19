@@ -1133,6 +1133,12 @@ Tests and agents may run on the author's real devices.
 | Formatter | How a handler turns a record into a line |
 | Rotation | Closing a log file, renaming the kept files up a number, and opening a new one |
 | Kept file | A rotated log file beside the live one, `name.1` the newest |
+| Baseline | What `tb_bench --json` printed on one machine, in a file outside the repository, that a later build on that machine is compared with |
+| Reference case | The case of a benchmark group the others are compared with: the native call, or the primitive |
+| Native rival | The system's own call doing the work of a benchmark case, measured in turn with the engine's primitive that wraps it |
+| Workload at scale | A benchmark of a whole workload at a size the library benchmarks name, run by `tb_bench --scale` and left out of a default run |
+| Overhead | How much more an operation cost a case than its reference's, as the middle of their ratios round by round |
+| Noise | How far a measurement moved for no reason of the code: between rounds of one build, or between a round's middle and fastest runs |
 
 ## Open Questions
 

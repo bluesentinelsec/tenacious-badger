@@ -312,8 +312,10 @@ whether a change moves either.
 
 ## Benchmarks
 
-`tb_bench` times the public operations of the foundation modules and prints
-the nanoseconds each takes; [Benchmarks](benchmarks.md) explains how to run it,
+`tb_bench` times the public operations of the foundation modules, the
+platform's primitives beside the system's own calls, and workloads at scale,
+and prints for each its fastest run, its median and percentiles, and what it
+allocated; [Benchmarks](benchmarks.md) explains how to run it,
 how to compare two builds, and how to add a case. A change made for speed
 reports the numbers before and after. The tests run every benchmark once at a
 small size, so that none can rot, and never depend on a timing.
@@ -373,7 +375,7 @@ publishes verified native exports after all tagged-build checks pass.
 - `demo/`: the `badger` executable's `main` and its demos ([the studio](demo.md)).
 - `tests/`: unit tests and platform integration checks.
 - `benchmarks/`: `tb_bench`, which times the operations of the foundation
-  modules. [Benchmarks](benchmarks.md) explains how to run it and how to read it.
+  modules, the platform's primitives and workloads at scale. [Benchmarks](benchmarks.md) explains how to run it and how to read it.
 - `tests/framework/`: the in-house `tb_test` unit test framework and its tests.
 - `tests/support/`: the test entry point, which turns the engine's fatal
   conditions into test results and checks every case for leaks.

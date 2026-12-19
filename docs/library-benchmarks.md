@@ -339,12 +339,12 @@ target.
 
 | What | Stands |
 | --- | --- |
-| A change compared with its base in CI | Met: "Benchmarks against the base", which reports and never fails |
-| Median, 95th percentile, operations a second, peak memory, allocations | Partial: the fastest time of each case; percentiles and allocations for the GUI alone |
-| A primitive against the native call it wraps | Partial: against the C library; no platform primitive |
-| The productivity layer against its primitive | Partial: `tb_jobs_for()` against a loop |
-| A GUI of 1,000 widgets; 100,000 small tasks | Met |
-| 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Not met |
+| A change compared with its base in CI | Met: "Benchmarks against the base", which reports and never fails; and against a baseline kept for a machine (`compare_benchmarks.py --baseline`) |
+| Median, 95th percentile, operations a second, peak memory, allocations | Met for every case; bytes, the heap's peak and what it kept with `--memory` (`benchmarks.the_statistics_give_the_known_answers`). GPU utilization is not measured (#688) |
+| A primitive against the native call it wraps | Met for the mutex, clock, thread, file, virtual memory and the heap (`tb_bench native memory`). Overheads found: the heap 52% to 58% (#682), the clock 18% and virtual memory 11% (#683). GPU resources, command submission and events are not measured (#688) |
+| The productivity layer against its primitive | Measured, not met (`tb_bench layers`): none of four pairs is within 5%. A canvas sprite costs four times its quad (#684); the input tick, the loop's step and a layout file are exceptions for the author to rule on (#687) |
+| A GUI of 1,000 widgets; 100,000 small tasks | Met; a batch from one thread slows with every worker (#686) |
+| 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Measured (`tb_bench --scale`, `benchmarks.every_case_at_scale_runs`), with findings (#685): assets are files through the VFS, and the data model's document is 50 MB, since `tb_data_load()` stops at 64 MiB |
 | 100,000 instances drawn | Not met: no instancing |
 | 100,000 and 1,000,000 entities | Waits: the ECS is an open question |
 

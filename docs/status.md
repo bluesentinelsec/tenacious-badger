@@ -67,6 +67,7 @@ scorecard: [library benchmarks](library-benchmarks.md). The work is #666.
 | Physics | Not started | |
 | Console and cvars | Partial | Settings, config files and the command line exist; the drop-down console and its commands do not. See [settings](settings.md). |
 | What a service needs | Done | Directory watching, a settings file that is followed, jobs that are cancelled, delayed, repeated, bounded and report how they ended, structured logs in JSON lines or `key=value` with a file that rotates, and readings of the machine's memory, processors and processes. No Ruby API (#716). |
+| Benchmarks | Done | `tb_bench` reports every case's fastest run, median, 95th and 99th percentiles, operations a second, allocations and peak memory, as a table or as records, with bytes under `--memory`; it measures each platform primitive beside its native call, the productivity layer beside its primitive, and workloads at scale behind `--scale`; `compare_benchmarks.py` compares medians against a base or a machine's own baseline with a noise threshold learned from repeated runs. See [benchmarks](benchmarks.md). |
 | Hot reload | Partial | A settings file is followed and loaded again whole or not at all (`tb_settings_watch_file()`). A GUI's layout files and theme files are loaded again when they change, by polling (#712). A native module is unloaded and loaded by hand. Shaders, assets and scripts are not reloaded. |
 
 ## Studio and demos
