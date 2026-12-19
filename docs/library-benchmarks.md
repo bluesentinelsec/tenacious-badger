@@ -237,7 +237,7 @@ Each profile has a reference application, an example under `examples/`.
 | Menus, tool bars, resizable layouts, dialogs, shortcuts, mouse, scrolling, text editing, themes, kept preferences, high DPI | Met in the library; proven by demos, which are the studio's |
 | Docked panels, an asset browser, a 3D viewport in an editor | Met, by the level designer demo |
 | Keyboard navigation and accessibility | Partial: roles and names for every widget; no bridge to the systems' assistive technology (#647) |
-| The system's clipboard | Not met: the GUI's clipboard is the process's own |
+| The system's clipboard | Met in the library: `tb_clipboard_*` on Windows, macOS, X11 and Wayland, and `tb_gui_use_system_clipboard()`; `platform_clipboard.*`, `gui_system_clipboard.*`. Wayland's is unproven against a seat (#679); the runner and the demos are not handed it yet (#680) |
 | Several windows | Not met: a renderer draws to one window (#632) |
 | Input methods, right-to-left and shaped text | Not met |
 | The reference application as an example | Not met: the text editor and the file browser are demos |

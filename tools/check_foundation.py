@@ -362,6 +362,9 @@ AUTHORIZED = {
     'tests/platform/linux/window_input_test.c': (
         {'write', 'lseek', 'close'},
         'supplies an anonymous Wayland keymap descriptor and checks its shared file offset'),
+    'tests/platform/linux/window_clipboard_test.c': (
+        {'close'},
+        'closes the reading end of the pipes it plays another program on'),
     'tests/platform/linux/affinity_test.c': (
         {'sched_getaffinity'},
         'reads the processors of the process to confine it and to give them back'),

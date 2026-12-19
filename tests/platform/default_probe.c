@@ -1018,6 +1018,29 @@ TB_TEST(platform_default, tb_mouse_button_name)
     (void)tb_mouse_button_name(TB_MOUSE_BUTTON_LEFT);
 }
 
+TB_TEST(platform_default, tb_clipboard_query)
+{
+    (void)tb_clipboard_query(NULL, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT);
+}
+
+TB_TEST(platform_default, tb_clipboard_read)
+{
+    void *bytes = NULL;
+    size_t length = 0;
+
+    (void)tb_clipboard_read(NULL, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length);
+}
+
+TB_TEST(platform_default, tb_clipboard_write)
+{
+    (void)tb_clipboard_write(NULL, TB_CLIPBOARD_SYSTEM, NULL, 0);
+}
+
+TB_TEST(platform_default, tb_clipboard_change_count)
+{
+    (void)tb_clipboard_change_count(NULL, TB_CLIPBOARD_SYSTEM);
+}
+
 TB_TEST(platform_default, tb_terminal_open)
 {
     tb_terminal *terminal = NULL;

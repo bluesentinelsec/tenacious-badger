@@ -901,3 +901,16 @@ having removed nothing, where the host still uses what the module added.
 or NULL, and may return `TB_MODULE_BUSY`. `tb_module_registry_destroy()`
 returns how many modules refused to unload. `tb_scene_result` has a new
 value, `TB_SCENE_IN_USE`.
+
+The system's clipboard. `tb_clipboard_write()`, `tb_clipboard_read()`,
+`tb_clipboard_query()` and `tb_clipboard_change_count()` reach the clipboard
+through a window system on Windows, macOS, X11 and Wayland; a format is a
+name, with `TB_CLIPBOARD_TEXT`, `TB_CLIPBOARD_PNG` and any format of a
+program's own. `tb_gui_use_system_clipboard(gui, system)` has a GUI's text
+widgets copy to and paste from it, falling back to the GUI's own clipboard
+when the system's cannot be used; `tb_gui_set_clipboard_functions()` gives a
+GUI any clipboard as two functions. See [windows](windows.md).
+
+**Breaking:** `tb_gui_clipboard()` and `tb_ui_clipboard()` take a non-const
+pointer and return what Paste would insert, which is the given clipboard's
+text once one is given: pass a non-const `tb_gui *` or `tb_ui *`.

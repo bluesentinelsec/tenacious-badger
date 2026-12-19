@@ -556,8 +556,8 @@ with the editing the immediate interface's text field shares
 caret, in place of the selection; Left and Right move by characters, or by
 words with Control; Home and End to the line's ends; Backspace and Delete
 erase; Shift with each selects; Control with A, C, X, and V selects all,
-copies, cuts, and pastes through the GUI's clipboard (`tb_gui_clipboard`,
-which a game may connect to the system's). A click places the caret, a drag
+copies, cuts, and pastes through the GUI's clipboard, which is the system's
+once the GUI is given it ([The clipboard](#the-clipboard)). A click places the caret, a drag
 selects, and a double click selects a word; Tab's focus selects a line's
 whole text. A text box takes Enter as a line break; Up and Down move by
 lines, Page Up and Page Down by its height, and Control with Home and End
@@ -597,6 +597,49 @@ lines, check buttons by their text beside an indicator a line high,
 sliders and progress bars by their `length` and a line's thickness, a
 slider's value beside it as wide as its widest. So each is one size in
 units at any scale, and its text is drawn at the display's own pixels.
+
+### The clipboard
+
+A GUI has a clipboard of its own, which holds what Cut and Copy took for
+Paste to put back. It is all that a GUI with no window has, as every
+test's, and enough within one program. A desktop application gives the GUI
+the system's, in one call, and Cut, Copy and Paste in every entry, text box
+and spin box, and whatever else copies, as a table's rows do, then reach
+every other program:
+
+```c
+tb_gui_use_system_clipboard(gui, system);
+```
+
+The GUI is handed its clipboard and never reaches for one: it opens no
+window system, and is made and tested without any.
+
+| Layer | Function | What it does |
+| --- | --- | --- |
+| Productivity | `tb_gui_use_system_clipboard(gui, system)` | Cut, Copy and Paste through the clipboard of a window system ([Windows and displays](windows.md#the-clipboard)); `NULL` takes it back |
+| Primitive | `tb_gui_set_clipboard_functions(gui, &functions)` | Gives the GUI any clipboard an application has, as two functions (`tb_ui_clipboard_functions`): `read` gives the text Paste inserts, `write` takes the text Copy took |
+| Both | `tb_gui_clipboard(gui)`, `tb_gui_set_clipboard(gui, text)` | What Paste would insert, and a copy the program makes: what an Edit menu's commands call |
+| Both | `tb_gui_clipboard_fell_back(gui)` | Whether the last copy or paste had to use the GUI's own, for a status bar to say so |
+
+What the productivity layer decides, each of which an application's own
+functions decide otherwise:
+
+- The clipboard is `TB_CLIPBOARD_SYSTEM` and the format `TB_CLIPBOARD_TEXT`.
+- Pasted text has its line endings made `\n`: a Windows program's are
+  `\r\n`, which a text box would show. Copied text goes out as it is.
+- A clipboard that holds no text, an image another program copied, pastes
+  nothing, and not what the GUI copied before it.
+- A clipboard that cannot be used leaves the GUI on its own: a Wayland
+  compositor without one, a program that holds Windows' open, an owner
+  that does not answer. A copy the system's did not take is still what
+  Paste inserts, until a copy gets through.
+
+The window system must stay open while the GUI uses it: destroy the GUI
+first, or take the clipboard back with `NULL`. The host gives its shell's
+GUI the clipboard of its window system; the demos' GUIs and the application
+runner's are not handed one yet
+([#680](https://github.com/bluesentinelsec/tenacious-badger/issues/680)).
+
 ## Containers and overlays
 
 ### Scrolling

@@ -317,6 +317,11 @@ tb_cli_write_completion
 tb_cli_write_help
 tb_cli_write_help_colored
 tb_cli_write_usage
+tb_clipboard_change_count
+tb_clipboard_query
+tb_clipboard_read
+tb_clipboard_result_name
+tb_clipboard_write
 tb_color_decide
 tb_color_enabled
 tb_color_for
@@ -754,6 +759,7 @@ tb_gui_class_widget_count
 tb_gui_clear_focus
 tb_gui_clear_key_map
 tb_gui_clipboard
+tb_gui_clipboard_fell_back
 tb_gui_close_popups
 tb_gui_commands
 tb_gui_common_properties
@@ -820,6 +826,7 @@ tb_gui_root
 tb_gui_save
 tb_gui_set_appearance
 tb_gui_set_clipboard
+tb_gui_set_clipboard_functions
 tb_gui_set_focus_visible
 tb_gui_set_look
 tb_gui_set_scale
@@ -845,6 +852,7 @@ tb_gui_unwatch
 tb_gui_unwatch_theme
 tb_gui_update
 tb_gui_use_input
+tb_gui_use_system_clipboard
 tb_gui_view_of
 tb_gui_viewport_of
 tb_gui_wants_keyboard
@@ -2221,6 +2229,7 @@ tb_ui_begin_window
 tb_ui_button
 tb_ui_checkbox
 tb_ui_clipboard
+tb_ui_clipboard_fell_back
 tb_ui_color_edit
 tb_ui_color_swatch
 tb_ui_combo
@@ -2258,6 +2267,7 @@ tb_ui_same_line
 tb_ui_selectable
 tb_ui_separator
 tb_ui_set_clipboard
+tb_ui_set_clipboard_functions
 tb_ui_set_theme
 tb_ui_slider_float
 tb_ui_slider_int
@@ -2277,6 +2287,7 @@ tb_ui_tooltip
 tb_ui_tree_pop
 tb_ui_tree_push
 tb_ui_unindent
+tb_ui_use_system_clipboard
 tb_ui_value
 tb_ui_wants_keyboard
 tb_ui_wants_mouse

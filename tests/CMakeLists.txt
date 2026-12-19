@@ -258,6 +258,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_accessible_test.c
     gui/gui_actions_test.c
     gui/gui_choice_test.c
+    gui/gui_clipboard_test.c
     gui/gui_combobox_test.c
     gui/gui_controls_test.c
     gui/gui_deferred_test.c
@@ -319,6 +320,7 @@ set(TB_TEST_CASE_SOURCES
     jobs/loop_test.c
     anim/anim_test.c
     platform/audio_device_test.c
+    platform/clipboard_test.c
     platform/gamepad_test.c
     platform/window_test.c
     settings/engine_settings_test.c
@@ -533,6 +535,10 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     shader/shader_form_test.c
     shader/shader_hlsl_test.c
     shader/shader_parse_test.c
+    # A GUI given the clipboard of a window system of the test's own.
+    gui/gui_system_clipboard_test.c
+    platform/clipboard_front_test.c
+    platform/clipboard_transfer_test.c
     platform/window_input_test.c
     platform/window_size_test.c
     # mruby's suites, which call the runtime's own headers.
@@ -613,6 +619,12 @@ if(TB_AUDIO_DEVICE_SOURCES)
             "${PROJECT_SOURCE_DIR}/src/platform/linux/audio_pipewire_pod.c")
     endif()
 endif()
+# What the clipboards of X11 and Wayland share is standard C, so it is tested
+# on every platform with windowing.
+if(TB_WINDOW_SOURCES AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND TB_INTERNAL_TEST_CASE_SOURCES
+        "${PROJECT_SOURCE_DIR}/src/platform/shared/clipboard_transfer.c")
+endif()
 # Input that a platform sends only to the window in front is handed to its
 # backend's handling directly.
 if(WIN32)
@@ -621,10 +633,12 @@ if(WIN32)
             render/recovery_vulkan_test.c)
     endif()
     list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/win32/random_fill_test.c
+        platform/win32/window_clipboard_test.c
         platform/win32/window_raw_test.c
         platform/win32/gamepad_xinput_test.c platform/win32/gamepad_rawhid_test.c)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/linux/window_input_test.c
+        platform/linux/window_clipboard_test.c
         platform/linux/gamepad_linux_test.c)
     if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         list(APPEND TB_INTERNAL_TEST_CASE_SOURCES rhi/gl_context_test.c rhi/gl_linux_test.c

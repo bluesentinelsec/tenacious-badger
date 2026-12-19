@@ -1099,6 +1099,9 @@ Tests and agents may run on the author's real devices.
 | ABI version | The one number, `TB_ABI_VERSION`, that grows when something built before could no longer run soundly with the library; a consumer and a native module compare it |
 | Shader library | A backend's compiled engine shaders, `Shaders/<backend>.tbsl`, which a program that draws carries beside its executable |
 | Symbol list | `docs/api-symbols.txt`: every function the public headers export, kept so that a change to the interface is a line of a diff |
+| Clipboard format | The name, a MIME type, that content on the clipboard is offered and asked for by |
+| Primary selection | X11's and Wayland's second clipboard, which holds what is selected and is pasted by the middle mouse button |
+| Clipboard functions | The two functions, read and write, by which a GUI is handed a clipboard that is not its own |
 
 ## Open Questions
 

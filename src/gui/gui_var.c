@@ -78,7 +78,6 @@ struct tb_gui_values
     size_t free_count;
     size_t free_capacity;
     uint32_t notifying; /* observers running */
-    tb_gui_string clipboard;
 };
 
 static tb_gui_values *tb_gui_values_of(tb_gui *gui)
@@ -130,7 +129,6 @@ void tb_gui_vars_free(tb_gui *gui)
     {
         tb_gui_var_release(&values->slots[index]);
     }
-    tb_gui_string_free(&values->clipboard);
     tb_free(values->slots);
     tb_free(values->free_slots);
     tb_free(values);
@@ -1423,19 +1421,33 @@ void tb_gui_vars_update(tb_gui *gui)
  * The clipboard.
  * ------------------------------------------------------------------------- */
 
-tb_text tb_gui_clipboard(const tb_gui *gui)
+tb_text tb_gui_clipboard(tb_gui *gui)
 {
     TB_ASSERT(gui != NULL);
-    if (gui->values == NULL)
-    {
-        return tb_text_make("", 0);
-    }
-    return tb_gui_string_text(&gui->values->clipboard);
+    return tb_ui_clipboard_state_text(&gui->clipboard);
 }
 
 void tb_gui_set_clipboard(tb_gui *gui, tb_text text)
 {
     TB_ASSERT(gui != NULL);
     TB_ASSERT(text.bytes != NULL || text.length == 0);
-    tb_gui_string_set(&tb_gui_values_of(gui)->clipboard, text);
+    tb_ui_clipboard_state_set_text(&gui->clipboard, text);
+}
+
+void tb_gui_set_clipboard_functions(tb_gui *gui, const tb_ui_clipboard_functions *functions)
+{
+    TB_ASSERT(gui != NULL);
+    tb_ui_clipboard_state_set_functions(&gui->clipboard, functions);
+}
+
+void tb_gui_use_system_clipboard(tb_gui *gui, tb_window_system *system)
+{
+    TB_ASSERT(gui != NULL);
+    tb_ui_clipboard_state_use_system(&gui->clipboard, system);
+}
+
+bool tb_gui_clipboard_fell_back(const tb_gui *gui)
+{
+    TB_ASSERT(gui != NULL);
+    return gui->clipboard.fell_back;
 }

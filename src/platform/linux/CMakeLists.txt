@@ -59,9 +59,15 @@ target_sources(badger_static PRIVATE ${TB_PLATFORM_SOURCES})
 set(TB_WINDOW_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/window.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../shared/window_size.c"
+    # The clipboard: the shared front; what Wayland's and X11's share, in
+    # standard C; and each behind it.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/window_clipboard.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared/clipboard_transfer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/window.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/window_wayland.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/window_wayland_clipboard.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/window_x11.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/window_x11_clipboard.c"
     CACHE INTERNAL "Selected windowing sources")
 target_sources(badger PRIVATE ${TB_WINDOW_SOURCES})
 target_sources(badger_static PRIVATE ${TB_WINDOW_SOURCES})
