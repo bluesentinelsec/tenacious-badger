@@ -35,23 +35,23 @@ static void counter_on_press(const tb_gui_event *event, void *user)
     (void)tb_widget_set_text(pressed->label, text);
 }
 
-void counter_build(counter *counter, tb_gui *gui)
+void counter_build(counter *state, tb_gui *gui)
 {
     const tb_widget root = tb_gui_root(gui);
     const tb_widget form = tb_frame(root, &(tb_frame_desc){.padding = COUNTER_PADDING});
     char text[COUNTER_TEXT_CAPACITY] = {0};
 
-    counter->count = 0;
-    counter_describe(counter->count, text, sizeof(text));
+    state->count = 0;
+    counter_describe(state->count, text, sizeof(text));
     /* The form sits in the middle of the window, whatever its size. */
     tb_grid(form, NULL);
     tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1});
     tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1});
 
-    counter->label = tb_label(form, &(tb_label_desc){.text = text});
-    tb_grid(counter->label,
+    state->label = tb_label(form, &(tb_label_desc){.text = text});
+    tb_grid(state->label,
             &(tb_grid_options){.row = 0, .column = 0, .pady = {0.0f, COUNTER_PADDING}});
-    counter->button = tb_button(
-        form, &(tb_button_desc){.text = "Press", .command = counter_on_press, .user = counter});
-    tb_grid(counter->button, &(tb_grid_options){.row = 1, .column = 0});
+    state->button = tb_button(
+        form, &(tb_button_desc){.text = "Press", .command = counter_on_press, .user = state});
+    tb_grid(state->button, &(tb_grid_options){.row = 1, .column = 0});
 }

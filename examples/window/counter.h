@@ -20,7 +20,7 @@ typedef struct counter
 
 /* Make the counter's label and button under a GUI's root. The counter
  * outlives the GUI: the button's command is given its address. */
-void counter_build(counter *counter, tb_gui *gui);
+void counter_build(counter *state, tb_gui *gui);
 
 /* What the label says for a count: "Pressed 2 times". Written into `text`,
  * terminated, and truncated to `capacity` bytes. */

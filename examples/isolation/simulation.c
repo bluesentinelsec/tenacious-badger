@@ -20,25 +20,25 @@
 #define FRAME_NANOSECONDS UINT64_C(16666667)
 
 /* The ball, the loop that moves it, and the clock the loop reads. */
-typedef struct simulation
+typedef struct ball_simulation
 {
     tb_game_loop *loop;
     uint64_t now; /* the clock, in nanoseconds */
     uint64_t ticks;
     double height;
     double speed;
-} simulation;
+} ball_simulation;
 
 static uint64_t clock_now(void *context)
 {
-    const simulation *const simulation = context;
+    const ball_simulation *const simulation = context;
 
     return simulation->now;
 }
 
 static void clock_wait_until(void *context, uint64_t nanoseconds)
 {
-    simulation *const simulation = context;
+    ball_simulation *const simulation = context;
 
     if (nanoseconds > simulation->now)
     {
@@ -55,7 +55,7 @@ static void fall(double *height, double *speed, double seconds)
 
 static void on_tick(void *context, const tb_game_time *time)
 {
-    simulation *const simulation = context;
+    ball_simulation *const simulation = context;
 
     fall(&simulation->height, &simulation->speed, time->tick_seconds);
     simulation->ticks++;
@@ -67,7 +67,7 @@ static void on_tick(void *context, const tb_game_time *time)
 
 static void on_frame(void *context, const tb_game_time *time)
 {
-    simulation *const simulation = context;
+    ball_simulation *const simulation = context;
 
     (void)time;
     simulation->now += FRAME_NANOSECONDS;
@@ -77,7 +77,7 @@ int main(void)
 {
     tb_settings *const settings = tb_settings_create();
     tb_engine_settings engine = {0};
-    simulation simulation = {0};
+    ball_simulation simulation = {0};
     tb_game_clock clock = {.now = clock_now, .wait_until = clock_wait_until};
     double expected_height = 0.0;
     double expected_speed = 0.0;

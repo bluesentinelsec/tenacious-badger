@@ -260,6 +260,13 @@ def run(command):
     return result.stdout
 
 
+def archive_members(listing):
+    """The objects an archive holds, sorted, from `ar t`: a line each. macOS
+    lists the archive's table of symbols among them, which is no object."""
+    return sorted(line.strip() for line in listing.splitlines()
+                  if line.strip() and not line.startswith('__.SYMDEF'))
+
+
 def library_objects(arguments):
     if arguments.library:
         text = run([arguments.dumpbin, '/nologo', '/archivemembers', '/symbols',
@@ -274,16 +281,29 @@ def library_objects(arguments):
         # The archive names its objects without their directories. It still
         # says how many there are of each name, which tells when a directory
         # of objects was left out of what this was given.
-        members = sorted(run([arguments.ar, 't', str(arguments.archive)]).split())
-        if members != sorted(path.name for path in files):
+        members = archive_members(run([arguments.ar, 't', str(arguments.archive)]))
+        names = sorted(path.name for path in files)
+        if members != names:
+            only_archive = sorted(set(members) - set(names))[:8]
+            only_directories = sorted(set(names) - set(members))[:8]
             raise SystemExit(f'{arguments.archive} holds {len(members)} objects, and the '
                              f'directories given hold {len(files)}: name every directory of '
-                             f'objects the archive is made of with --objects')
+                             f'objects the archive is made of with --objects, and build the '
+                             f'library again if a source was removed. In the archive alone: '
+                             f'{", ".join(only_archive) or "none"}. In the directories alone: '
+                             f'{", ".join(only_directories) or "none"}.')
     objects = []
     # A command line has a limit: the objects are read a part at a time.
-    for start in range(0, len(files), 100):
-        part = [str(path) for path in files[start:start + 100]]
-        objects.extend(read_nm_objects(run([arguments.nm, '-g'] + part)))
+    # nm names a file before its symbols only when it is given several, so
+    # no part is one file alone.
+    parts = [files[start:start + 100] for start in range(0, len(files), 100)]
+    if len(parts) > 1 and len(parts[-1]) == 1:
+        parts[-1].insert(0, parts[-2].pop())
+    for part in parts:
+        if len(part) == 1:
+            part = part + part
+        found = read_nm_objects(run([arguments.nm, '-g'] + [str(path) for path in part]))
+        objects.extend(found[:len(set(part))])
     return objects
 
 
@@ -461,6 +481,9 @@ def self_test():
     expect(objects[0].defined == {'_tb_fmt_print', '_tb_fmt_table'}, 'macOS definitions')
     lines, failed = check(objects, symbols, ['windowing'])
     expect(failed, 'underscored names are joined as they are')
+
+    expect(archive_members('__.SYMDEF SORTED\nfmt.c.o\napp.c.o\n') == ['app.c.o', 'fmt.c.o'],
+           'an archive\'s objects, without its table of symbols')
 
     try:
         check(objects, {'main'}, ['ruby'])

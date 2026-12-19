@@ -25,17 +25,17 @@
 static int failures = 0;
 
 /* Check that the counter's label says what a count says. */
-static void expect_label(const counter *counter, uint32_t count)
+static void expect_label(const counter *state, uint32_t count)
 {
     char expected[TEXT_CAPACITY] = {0};
-    const tb_text shown = tb_widget_text(counter->label);
+    const tb_text shown = tb_widget_text(state->label);
 
     counter_describe(count, expected, sizeof(expected));
-    if (counter->count != count || !tb_text_equal(shown, tb_text_from_cstr(expected)))
+    if (state->count != count || !tb_text_equal(shown, tb_text_from_cstr(expected)))
     {
         (void)tb_fmt_print_error(
             "counter_test: expected %u and \"%s\", and it has %u and \"%.*s\"\n", (unsigned)count,
-            expected, (unsigned)counter->count, (int)shown.length, shown.bytes);
+            expected, (unsigned)state->count, (int)shown.length, shown.bytes);
         failures++;
     }
 }
@@ -61,7 +61,7 @@ int main(void)
     tb_ui_fonts fonts = {0};
     tb_ui_theme theme = tb_ui_theme_dark();
     tb_gui *gui = NULL;
-    counter counter = {0};
+    counter state = {0};
     tb_canvas_rect button = {0};
 
     if (!tb_ui_fonts_open(catalog, NULL, &fonts))
@@ -73,13 +73,13 @@ int main(void)
     tb_ui_theme_set_fonts(&theme, &fonts);
     gui = tb_gui_create(&(tb_gui_options){.theme = &theme, .catalog = catalog});
     tb_gui_resize(gui, FRAME_WIDTH, FRAME_HEIGHT, 1.0f);
-    counter_build(&counter, gui);
+    counter_build(&state, gui);
     tb_gui_update(gui, FRAME_SECONDS);
-    expect_label(&counter, 0);
+    expect_label(&state, 0);
 
     /* A click: the mouse moves over the button, and its button goes down
      * and comes up there. */
-    button = tb_widget_rect(counter.button);
+    button = tb_widget_rect(state.button);
     if (button.width <= 0.0f || button.height <= 0.0f)
     {
         (void)tb_fmt_print_error("counter_test: the button was given no place in the frame\n");
@@ -91,18 +91,18 @@ int main(void)
                button.y + button.height / 2.0f);
     feed_mouse(gui, TB_WINDOW_EVENT_MOUSE_BUTTON_UP, button.x + button.width / 2.0f,
                button.y + button.height / 2.0f);
-    expect_label(&counter, 1);
+    expect_label(&state, 1);
 
     /* The keyboard, a gamepad and a test invoke the button the same way. */
-    (void)tb_widget_invoke(counter.button);
+    (void)tb_widget_invoke(state.button);
     tb_gui_update(gui, FRAME_SECONDS);
-    expect_label(&counter, 2);
+    expect_label(&state, 2);
 
     /* A click beside the button counts nothing. */
     feed_mouse(gui, TB_WINDOW_EVENT_MOUSE_MOVED, 1.0f, 1.0f);
     feed_mouse(gui, TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN, 1.0f, 1.0f);
     feed_mouse(gui, TB_WINDOW_EVENT_MOUSE_BUTTON_UP, 1.0f, 1.0f);
-    expect_label(&counter, 2);
+    expect_label(&state, 2);
 
     tb_gui_destroy(gui);
     tb_ui_fonts_close(&fonts);

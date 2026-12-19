@@ -214,7 +214,10 @@ print(library.tb_runtime_version_string().decode())
 ```
 
 Every public API is **experimental** until 1.0.0: its signature and its
-meaning may change in any minor version.
+meaning may change in any minor version. What the library exports is listed
+in [`api-symbols.txt`](api-symbols.txt), so that a function added, removed
+or renamed is a line of a pull request's diff
+([from Python](#from-python-and-what-is-exported)).
 
 ## Extending the runtime with native modules
 
@@ -259,3 +262,44 @@ a separate FetchContent consumer linked to the dynamic library. These tests run
 in both Debug and Release. SDK archives are extracted and their C ABI is checked
 again outside the build tree. Downstream programs can use the same documented
 ABI without the engine's internal sources or a third-party wrapper.
+
+## From Python, and what is exported
+
+A public operation is a plain C function, so a foreign-function interface
+reaches it with no header and no wrapper. `tests/ffi/ctypes_smoke.py` is a
+Python program that consumes the installed shared library through `ctypes`,
+and does one thing in each of several modules: it asks the library its
+version and is refused as a program of another ABI; adds with overflow
+checked; allocates and counts; reads the clock; measures, searches and
+validates UTF-8 strings; writes, reads and removes a file with a name
+outside ASCII; parses JSON into an arena and reads it, and is told where
+text that is not JSON goes wrong; and runs its own Python functions on the
+job system's worker threads.
+
+```
+python tests/ffi/ctypes_smoke.py --prefix stage/sdk
+```
+
+It then checks the whole interface by name (`tests/ffi/api_symbols.py`):
+
+- **Every function the public headers declare with `TB_API` resolves in the
+  shared library.** A function declared and never defined, defined and not
+  exported, or exported under another name fails the check on the platform
+  where that is so.
+- **The functions are the ones in [`api-symbols.txt`](api-symbols.txt)**, a
+  sorted list kept in the repository. A function added, removed or renamed
+  without the list fails the check; with it, the change is a line of the
+  pull request's diff. One command writes the list again from the headers:
+
+  ```
+  python tests/ffi/api_symbols.py --include include --update
+  ```
+
+- **Functions defined inline are counted, and are out of reach**: they are
+  in no library. They are the small math of `badger/math.h` and a few
+  constructors of `badger/gui.h`
+  ([conventions](conventions.md#headers-and-prefixes)).
+
+The suite runs both against the build tree, as
+`ffi.python_calls_the_library_and_finds_every_function`, and CI runs them
+against the installed SDK and against the SDK's archive once extracted.

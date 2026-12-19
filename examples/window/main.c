@@ -52,7 +52,7 @@
 #define NANOSECONDS_A_SECOND 1e9
 
 /* Everything the program opened, in the order it opened it. */
-typedef struct program
+typedef struct window_program
 {
     tb_window_system *system;
     tb_window *window;
@@ -63,7 +63,7 @@ typedef struct program
     bool has_fonts;
     tb_gui *gui;
     counter counter;
-} program;
+} window_program;
 
 /* The backend a name of `graphics.renderer` means: "auto", "d3d12", "null".
  * False for a name that is no backend's. */
@@ -126,7 +126,7 @@ static int check_shader_library(const char *backend)
 }
 
 /* Open the window, the renderer and the GUI. EXIT_SUCCESS, or why not. */
-static int program_open(program *program, tb_rhi_backend backend)
+static int program_open(window_program *program, tb_rhi_backend backend)
 {
     tb_window_error window_error = TB_WINDOW_ERROR_INIT;
     tb_rhi_error renderer_error = TB_RHI_ERROR_INIT;
@@ -178,7 +178,7 @@ static int program_open(program *program, tb_rhi_backend backend)
 
 /* Close what was opened, the last first. Every step takes what was never
  * opened. */
-static void program_close(program *program)
+static void program_close(window_program *program)
 {
     if (program->gui != NULL && program->renderer != NULL)
     {
@@ -208,7 +208,7 @@ static void program_close(program *program)
 /* One frame: the GUI laid out in the renderer's viewport and updated, then
  * drawn. False when the device was lost, which this program does not
  * recover from. */
-static bool program_frame(program *program, double seconds)
+static bool program_frame(window_program *program, double seconds)
 {
     const tb_camera camera = tb_camera_perspective(FIELD_OF_VIEW);
     const tb_viewport viewport = tb_renderer_viewport(program->renderer);
@@ -228,7 +228,7 @@ static bool program_frame(program *program, double seconds)
 
 /* The loop: the window's events to the GUI, then a frame, until the window
  * is closed or `frame_limit` frames were drawn; 0 is no limit. */
-static int program_run(program *program, uint64_t frame_limit)
+static int program_run(window_program *program, uint64_t frame_limit)
 {
     uint64_t frames = 0;
     uint64_t before = tb_platform_clock_nanoseconds();
@@ -290,7 +290,7 @@ int main(int count, char **arguments)
                                     .option_count = TB_CLI_COUNT_OF(options)};
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
     tb_rhi_backend backend = TB_RHI_BACKEND_AUTOMATIC;
-    program program = {0};
+    window_program program = {0};
     int status = EXIT_SUCCESS;
 
     if (tb_cli_parse(&command, (size_t)count, (const char *const *)arguments, &outcome) !=

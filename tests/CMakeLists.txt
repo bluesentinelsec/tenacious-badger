@@ -771,6 +771,16 @@ add_test(NAME source_checks.benchmark_comparison_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/compare_benchmarks.py" --self-test)
 add_test(NAME source_checks.coverage_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_coverage.py" --self-test)
+# A Python program consumes the shared library through ctypes, with no
+# header and no wrapper: one thing done in each of several modules, then
+# every function the public headers declare looked up by name and compared
+# with docs/api-symbols.txt. CI runs the same against the installed SDK.
+add_test(NAME ffi.python_calls_the_library_and_finds_every_function
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/ffi/ctypes_smoke.py"
+        --library "$<TARGET_FILE:badger>"
+        --include "${PROJECT_SOURCE_DIR}/include" --include "${PROJECT_BINARY_DIR}/generated")
+add_test(NAME ffi.api_symbols_self_test
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/ffi/api_symbols.py" --self-test)
 add_test(NAME source_checks.static_contents_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_static_contents.py"
         --self-test)

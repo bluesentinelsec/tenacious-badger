@@ -1,16 +1,43 @@
 """Call the installed shared library from Python without headers or a C wrapper.
 
     python tests/ffi/ctypes_smoke.py --prefix stage/sdk
+    python tests/ffi/ctypes_smoke.py --library build/bin/libbadger.so \\
+        --include include --include build/generated
+
+The first is an installed SDK. The second is a build tree, where the
+library and its headers are not yet laid out as an SDK: the suite runs it.
 
 A Python program has no headers: what it knows of the library it loaded is
 what the library says of itself. Each check here does one meaningful thing
-in a module, with nothing but `ctypes`.
+in a module, with nothing but `ctypes`: the library's version, checked
+arithmetic, memory, the platform, strings, files, JSON and the job system.
+Then every function the public headers declare is looked up in the library
+by its name, and compared with the list kept in docs/api-symbols.txt
+(tests/ffi/api_symbols.py).
 """
 import argparse
 import ctypes
 from pathlib import Path
 import platform
 import re
+import sys
+import tempfile
+import threading
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import api_symbols  # noqa: E402  (beside this file)
+
+SIZE_MAX = ctypes.c_size_t(-1).value
+
+
+class PathView(ctypes.Structure):
+    """tb_path_view: a path's bytes and their number, passed by value."""
+    _fields_ = [('data', ctypes.c_char_p), ('length', ctypes.c_size_t)]
+
+
+def path_view(path):
+    encoded = str(path).encode('utf-8')
+    return PathView(encoded, len(encoded))
 
 
 def library_path(prefix):
@@ -20,7 +47,7 @@ def library_path(prefix):
     return (Path(prefix) / relative).resolve(strict=True)
 
 
-def check_version(library, prefix):
+def check_version(library, includes):
     """The library says its version and its ABI, and refuses a program of another."""
     library.tb_runtime_version_string.argtypes = []
     library.tb_runtime_version_string.restype = ctypes.c_char_p
@@ -37,8 +64,9 @@ def check_version(library, prefix):
         raise RuntimeError(f'The library says release {release} and numbers {numbers}')
     if not library.tb_runtime_version_string().decode('utf-8').startswith(release):
         raise RuntimeError('The library\'s version does not begin with its release')
-    # The headers installed beside the library are the ones it was built with.
-    header = (Path(prefix) / 'include/badger/version.h').read_text(encoding='utf-8')
+    # The headers beside the library are the ones it was built with.
+    header = next(Path(include) / 'badger/version.h' for include in includes
+                  if (Path(include) / 'badger/version.h').is_file()).read_text(encoding='utf-8')
     installed = re.search(r'#define TB_VERSION_RELEASE "([^"]+)"', header).group(1)
     if installed != release:
         raise RuntimeError(f'The library is {release} and its installed headers are {installed}')
@@ -148,17 +176,206 @@ def check_platform(library):
         raise RuntimeError('External thread identifier invocation failed')
 
 
+def check_strings(library):
+    """Strings are UTF-8, measured in bytes, searched, and checked."""
+    text = 'badger: h\u00e9llo'.encode('utf-8')
+    library.tb_str_length.argtypes = [ctypes.c_char_p]
+    library.tb_str_length.restype = ctypes.c_size_t
+    if library.tb_str_length(text) != len(text):
+        raise RuntimeError('External string length is not its bytes')
+    library.tb_str_find.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_size_t,
+                                    ctypes.c_char_p]
+    library.tb_str_find.restype = ctypes.c_size_t
+    if library.tb_str_find(text, 0, SIZE_MAX, 'h\u00e9'.encode('utf-8')) != 8:
+        raise RuntimeError('External string search did not find its pattern')
+    if library.tb_str_find(text, 0, SIZE_MAX, b'fox') != SIZE_MAX:
+        raise RuntimeError('External string search found what is not there')
+    library.tb_utf8_validate.argtypes = [ctypes.c_char_p, ctypes.c_size_t,
+                                         ctypes.POINTER(ctypes.c_size_t)]
+    library.tb_utf8_validate.restype = ctypes.c_bool
+    error = ctypes.c_size_t(0)
+    if not library.tb_utf8_validate(text, len(text), ctypes.byref(error)) or \
+            error.value != len(text):
+        raise RuntimeError('External UTF-8 validation refused well-formed text')
+    broken = b'ok \xc3'
+    if library.tb_utf8_validate(broken, len(broken), ctypes.byref(error)) or error.value != 3:
+        raise RuntimeError('External UTF-8 validation did not say where the text is ill-formed')
+
+
+def check_files(library):
+    """A file is written, read back, and removed; a file that is not there
+    is refused with a result that has a name."""
+
+    class Allocator(ctypes.Structure):
+        _fields_ = [('function', ctypes.c_void_p), ('context', ctypes.c_void_p)]
+
+    class Buffer(ctypes.Structure):
+        _fields_ = [('data', ctypes.c_void_p), ('length', ctypes.c_size_t),
+                    ('capacity', ctypes.c_size_t), ('allocator', Allocator)]
+
+    library.tb_fs_write_file.argtypes = [PathView, ctypes.c_char_p, ctypes.c_size_t]
+    library.tb_fs_write_file.restype = ctypes.c_int
+    library.tb_fs_read_file.argtypes = [PathView, ctypes.c_void_p, ctypes.c_size_t,
+                                        ctypes.POINTER(Buffer)]
+    library.tb_fs_read_file.restype = ctypes.c_int
+    library.tb_fs_buffer_free.argtypes = [ctypes.POINTER(Buffer)]
+    library.tb_fs_buffer_free.restype = None
+    library.tb_fs_remove.argtypes = [PathView]
+    library.tb_fs_remove.restype = ctypes.c_int
+    library.tb_fs_result_name.argtypes = [ctypes.c_int]
+    library.tb_fs_result_name.restype = ctypes.c_char_p
+    content = 'written through ctypes: \u00fc\n'.encode('utf-8') * 3
+    with tempfile.TemporaryDirectory(prefix='tb-ffi-') as directory:
+        # A name outside ASCII: paths are UTF-8 on every platform.
+        path = Path(directory) / 'n\u00f6te.txt'
+        if library.tb_fs_write_file(path_view(path), content, len(content)) != 0:
+            raise RuntimeError('External file write failed')
+        if path.read_bytes() != content:
+            raise RuntimeError('External file write did not write what it was given')
+        buffer = Buffer()
+        if library.tb_fs_read_file(path_view(path), None, 4096, ctypes.byref(buffer)) != 0:
+            raise RuntimeError('External file read failed')
+        if ctypes.string_at(buffer.data, buffer.length) != content:
+            raise RuntimeError('External file read did not read what was written')
+        library.tb_fs_buffer_free(ctypes.byref(buffer))
+        if buffer.data is not None or buffer.length != 0:
+            raise RuntimeError('External file buffer was not zeroed when freed')
+        if library.tb_fs_remove(path_view(path)) != 0 or path.exists():
+            raise RuntimeError('External file removal failed')
+        missing = library.tb_fs_read_file(path_view(path), None, 4096, ctypes.byref(buffer))
+        if library.tb_fs_result_name(missing) != b'not found':
+            raise RuntimeError('External read of a file that is not there was not refused by name')
+
+
+def check_json(library):
+    """JSON is parsed into a document in an arena, and its values are read;
+    text that is not JSON is refused with where and why."""
+
+    class Error(ctypes.Structure):
+        _fields_ = [('result', ctypes.c_int), ('offset', ctypes.c_size_t),
+                    ('line', ctypes.c_size_t), ('column', ctypes.c_size_t),
+                    ('reason', ctypes.c_char_p)]
+
+    library.tb_arena_create.argtypes = [ctypes.c_size_t]
+    library.tb_arena_create.restype = ctypes.c_void_p
+    library.tb_arena_destroy.argtypes = [ctypes.c_void_p]
+    library.tb_arena_destroy.restype = None
+    library.tb_json_parse.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_void_p,
+                                      ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+                                      ctypes.POINTER(Error)]
+    library.tb_json_parse.restype = ctypes.c_int
+    library.tb_json_find.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+    library.tb_json_find.restype = ctypes.c_void_p
+    library.tb_json_at.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    library.tb_json_at.restype = ctypes.c_void_p
+    library.tb_json_count.argtypes = [ctypes.c_void_p]
+    library.tb_json_count.restype = ctypes.c_size_t
+    library.tb_json_as_int64.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int64)]
+    library.tb_json_as_int64.restype = ctypes.c_bool
+    library.tb_json_as_text.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+    library.tb_json_as_text.restype = ctypes.c_void_p
+    arena = library.tb_arena_create(4096)
+    text = b'{"name": "badger", "legs": 4, "tags": ["tenacious", "nocturnal"]}'
+    root = ctypes.c_void_p()
+    error = Error()
+    if library.tb_json_parse(text, len(text), None, arena, ctypes.byref(root),
+                             ctypes.byref(error)) != 0 or not root.value:
+        raise RuntimeError('External JSON parse refused a document')
+    legs = ctypes.c_int64(0)
+    if not library.tb_json_as_int64(library.tb_json_find(root, b'legs', 4), ctypes.byref(legs)) \
+            or legs.value != 4:
+        raise RuntimeError('External JSON number was not read')
+    length = ctypes.c_size_t(0)
+    name = library.tb_json_as_text(library.tb_json_find(root, b'name', 4), ctypes.byref(length))
+    if ctypes.string_at(name, length.value) != b'badger':
+        raise RuntimeError('External JSON string was not read')
+    tags = library.tb_json_find(root, b'tags', 4)
+    second = library.tb_json_as_text(library.tb_json_at(tags, 1), ctypes.byref(length))
+    if library.tb_json_count(tags) != 2 or ctypes.string_at(second, length.value) != b'nocturnal':
+        raise RuntimeError('External JSON array was not read')
+    if library.tb_json_find(root, b'wings', 5):
+        raise RuntimeError('External JSON lookup found a member that is not there')
+    broken = b'{"name": \n  badger}'
+    if library.tb_json_parse(broken, len(broken), None, arena, ctypes.byref(root),
+                             ctypes.byref(error)) == 0:
+        raise RuntimeError('External JSON parse accepted text that is not JSON')
+    if root.value or error.line != 2 or error.column != 3 or not error.reason:
+        raise RuntimeError('External JSON parse did not say where and why it failed')
+    library.tb_arena_destroy(arena)
+
+
+def check_jobs(library):
+    """The job system runs a caller's functions on its worker threads: here
+    Python's own, each called once."""
+
+    class Job(ctypes.Structure):
+        _fields_ = [('slot', ctypes.c_uint32), ('generation', ctypes.c_uint32)]
+
+    function_type = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
+    library.tb_jobs_create.argtypes = [ctypes.c_void_p]
+    library.tb_jobs_create.restype = ctypes.c_void_p
+    library.tb_jobs_destroy.argtypes = [ctypes.c_void_p]
+    library.tb_jobs_destroy.restype = None
+    library.tb_jobs_worker_count.argtypes = [ctypes.c_void_p]
+    library.tb_jobs_worker_count.restype = ctypes.c_size_t
+    library.tb_jobs_run.argtypes = [ctypes.c_void_p, function_type, ctypes.c_void_p]
+    library.tb_jobs_run.restype = Job
+    library.tb_jobs_wait.argtypes = [ctypes.c_void_p, Job]
+    library.tb_jobs_wait.restype = None
+    library.tb_jobs_wait_for_all.argtypes = [ctypes.c_void_p]
+    library.tb_jobs_wait_for_all.restype = None
+    library.tb_jobs_is_finished.argtypes = [ctypes.c_void_p, Job]
+    library.tb_jobs_is_finished.restype = ctypes.c_bool
+    lock = threading.Lock()
+    seen = []
+
+    def record(argument):
+        with lock:
+            seen.append(argument)
+
+    # Kept until the jobs are done: the library calls it from its threads.
+    callback = function_type(record)
+    jobs = library.tb_jobs_create(None)
+    if library.tb_jobs_worker_count(jobs) < 1:
+        raise RuntimeError('External job system has no worker')
+    first = library.tb_jobs_run(jobs, callback, 1000)
+    library.tb_jobs_wait(jobs, first)
+    if seen != [1000] or not library.tb_jobs_is_finished(jobs, first):
+        raise RuntimeError('External job did not run before its wait returned')
+    for number in range(1, 65):
+        library.tb_jobs_run(jobs, callback, number)
+    library.tb_jobs_wait_for_all(jobs)
+    library.tb_jobs_destroy(jobs)
+    if sorted(seen[1:]) != list(range(1, 65)):
+        raise RuntimeError('External jobs did not each run once')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--prefix', type=Path, required=True)
+    parser.add_argument('--prefix', type=Path, help='an installed SDK')
+    parser.add_argument('--library', type=Path,
+                        help='the shared library, in place of the SDK\'s')
+    parser.add_argument('--include', type=Path, action='append', default=[],
+                        help='a directory that holds badger/*.h, in place of the SDK\'s; may '
+                             'be given more than once')
     arguments = parser.parse_args()
-    path = library_path(arguments.prefix)
+    if arguments.prefix is None and (arguments.library is None or not arguments.include):
+        parser.error('--prefix, or --library and --include, are required')
+    path = (arguments.library.resolve(strict=True) if arguments.library
+            else library_path(arguments.prefix))
+    includes = arguments.include or [arguments.prefix / 'include']
     library = ctypes.CDLL(str(path))
-    release = check_version(library, arguments.prefix)
+    release = check_version(library, includes)
     check_sums(library)
     check_memory(library)
     check_platform(library)
+    check_strings(library)
+    check_files(library)
+    check_json(library)
+    check_jobs(library)
     print(f'Python ctypes successfully invoked the installed C ABI: {path.name} {release}')
+    # Every function the headers declare, by name.
+    api_symbols.check(includes, library)
 
 
 if __name__ == '__main__':
