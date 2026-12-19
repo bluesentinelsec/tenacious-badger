@@ -19,5 +19,4 @@ rhi.h 1
 ruby_format.h 4
 script.h 1
 tar.h 5
-vcs.h 6
 zip.h 5
