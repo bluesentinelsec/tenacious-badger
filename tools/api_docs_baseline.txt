@@ -14,4 +14,3 @@ options_menu.h 1
 rhi.h 1
 ruby_format.h 4
 script.h 1
-zip.h 5
