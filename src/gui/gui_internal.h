@@ -197,6 +197,7 @@ typedef struct tb_gui_measured
 /* A property of a widget on its way from one value to another
  * (gui_animate.c). */
 typedef struct tb_gui_animation tb_gui_animation;
+typedef struct tb_gui_timer_slot tb_gui_timer_slot;
 
 typedef struct tb_gui_resolved_font
 {
@@ -251,7 +252,11 @@ struct tb_gui
     bool alt_alone;               /* Alt went down, and nothing else has since */
     tb_gui_animation *animations; /* slots; those not `active` are free */
     size_t animation_capacity;
-    size_t animation_count;      /* active */
+    size_t animation_count;    /* active */
+    tb_gui_timer_slot *timers; /* slots; those not `active` are free */
+    size_t timer_capacity;
+    size_t timer_count;          /* active */
+    bool timers_running;         /* the update is calling its timers */
     uint64_t laid_out_epoch;     /* the epoch of the last layout */
     uint64_t update_nanoseconds; /* the last update's, for the statistics */
     uint64_t paint_nanoseconds;
@@ -283,11 +288,12 @@ struct tb_gui
     tb_gui_popup_entry *popups; /* the last in front */
     size_t popup_count;
     size_t popup_capacity;
-    double hover_time;    /* when the widget under the mouse was entered */
-    tb_widget tooltip;    /* the tooltip shown, or none */
-    bool tooltip_spent;   /* a press or a key hid it: none until another widget is entered */
-    double focus_time;    /* when the focus last moved */
-    bool focus_tip_spent; /* a key hid the focus's tooltip: none until the focus moves */
+    double hover_time;       /* when the widget under the mouse was entered */
+    tb_widget tooltip;       /* the tooltip shown, or none */
+    tb_widget tooltip_owner; /* the widget it is shown for: under the mouse, or with the focus */
+    bool tooltip_spent;      /* a press or a key hid it: none until another widget is entered */
+    double focus_time;       /* when the focus last moved */
+    bool focus_tip_spent;    /* a key hid the focus's tooltip: none until the focus moves */
     uint32_t dispatch_depth;
     bool event_accepted; /* a binding accepted the event being given */
     bool focus_engaged;  /* the widget with the focus has the keys of navigation */
@@ -336,11 +342,6 @@ struct tb_gui
     tb_gui_watch_entry *watches;
     size_t watch_count;
     size_t watch_capacity;
-    /* Calls to make later (gui_after.c). */
-    struct tb_gui_after_entry *afters;
-    size_t after_count;
-    size_t after_capacity;
-    uint64_t after_next; /* the last id given */
 };
 
 /* What a kind draws with: the widget, its rectangle, and its clip. */
@@ -382,6 +383,9 @@ void tb_gui_hide(tb_gui *gui, uint32_t index);
 /* Move every animation on by an update's seconds. */
 void tb_gui_animations_update(tb_gui *gui, double seconds);
 void tb_gui_animations_free(tb_gui *gui);
+/* Timers (gui_timer.c): call those whose time has come. */
+void tb_gui_timers_update(tb_gui *gui, double seconds);
+void tb_gui_timers_free(tb_gui *gui);
 /* A widget that goes is no longer counted among those drawn otherwise. */
 void tb_gui_transform_forget(tb_gui *gui, uint32_t index);
 /* Draw the commands from `first` on, a widget's and those of the widgets
@@ -442,6 +446,11 @@ tb_widget tb_gui_widget_under_mouse(tb_gui *gui);
 void tb_gui_drag_moved(tb_gui *gui);
 bool tb_gui_drag_released(tb_gui *gui);
 bool tb_gui_drag_escape(tb_gui *gui);
+/* The focus moved: what the keys carry is over the widget that has it now. */
+void tb_gui_drag_focus_moved(tb_gui *gui);
+/* An action while something is carried: Accept puts it down on the widget
+ * with the focus, and Back lets it go. Returns whether the drag took it. */
+bool tb_gui_drag_navigate(tb_gui *gui, tb_gui_nav action);
 void tb_gui_drag_forget(tb_gui *gui, tb_widget widget);
 void tb_gui_drag_free(tb_gui *gui);
 /* The label of what is dragged, beside the mouse, on a layer. */
@@ -616,15 +625,12 @@ void tb_gui_register_message_box(tb_gui *gui);
 void tb_gui_register_image(tb_gui *gui);
 void tb_gui_register_canvas(tb_gui *gui);
 void tb_gui_register_controls(tb_gui *gui);
+void tb_gui_register_hud(tb_gui *gui);
 void tb_gui_register_color(tb_gui *gui);
 void tb_gui_register_inspect(tb_gui *gui);
 void tb_gui_register_dock(tb_gui *gui);
 void tb_gui_register_file_browser(tb_gui *gui);
 void tb_gui_register_file_dialog(tb_gui *gui);
-/* gui_after.c: the calls due are made, at the start of an update; and
- * their memory released with the GUI's. */
-void tb_gui_afters_run(tb_gui *gui);
-void tb_gui_afters_free(tb_gui *gui);
 /* gui_filebrowser.c: a path made whole: itself when it is absolute, or
  * else taken from a directory; normalized. The caller frees it with
  * tb_str_free(). NULL when it is no path, or is relative with no directory. */

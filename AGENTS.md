@@ -934,6 +934,8 @@ Tests and agents may run on the author's real devices.
 | Surface | A widget that gives the renderer a rectangle to draw a 3D scene in |
 | Native module | C code that extends the runtime, described by one descriptor and taken statically or dynamically by the same contract (decision 0033) |
 | Console GUI | A GUI of cells in a terminal, as curses makes |
+| Timer | A function a GUI calls from its update, once after a time or again and again, as Tk's `after` does: how a panel does a little work each update |
+| Overlay | What is painted, or laid out as widgets, over a surface's scene: an outline, a handle, a gizmo; the mouse is the surface's wherever no widget of it is |
 | Inspector | A panel of rows, a label and an editor each, built from a table of an object's fields |
 | History | The actions a user did in a tool, to take back and to make again: its undo (`badger/history.h`) |
 | Role | What a widget is, whatever it looks like: a button, a text field, a list; what assistive technology and tests know it by |
@@ -947,6 +949,10 @@ Tests and agents may run on the author's real devices.
 | Highlighter | A function of an application's that a text box asks for the ranges of its text in view drawn in colors of their own |
 | File browser | A widget that shows a directory's entries as a list or as icons, read a part an update |
 | File dialog | A file browser shown modally to open a file, save one, or choose a folder; drawn by the engine, never the operating system's |
+| Radial indicator | A ring filled round as far as a value is to its maximum: a cooldown, a charge |
+| Toast | A notice that comes, stays a while and goes by itself, in a place for toasts, never taking input |
+| Card | A tooltip that holds widgets, filled for the widget it is shown for: an item's |
+| Carry | To drag without a mouse: what is picked up is over the widget with the focus, and Accept puts it down |
 
 ## Open Questions
 

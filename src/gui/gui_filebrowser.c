@@ -69,8 +69,8 @@ typedef struct tb_gui_browser
     char *directory; /* owned; absolute, normalized; NULL before the first */
     tb_directory reading;
     bool loading;
-    uint64_t after; /* the call that reads on; 0 for none */
-    double shown;   /* the GUI's time when the rows were last shown */
+    tb_gui_timer after; /* the timer that reads on; none while nothing is read */
+    double shown;       /* the GUI's time when the rows were last shown */
     size_t shown_count;
     tb_gui_file_item *items;
     size_t count;
@@ -699,14 +699,15 @@ static bool tb_gui_browser_read_one(tb_gui_browser *browser)
 
 static void tb_gui_browser_choose_wanted(tb_gui_browser *browser);
 
-/* The call that reads on (tb_gui_after()): entries until the update's
+/* The timer that reads on (tb_gui_after()): entries until the update's
  * share of time is spent, then itself again, until the end. */
-static void tb_gui_browser_read(tb_gui *gui, void *user)
+static void tb_gui_browser_read(tb_gui *gui, double seconds, void *user)
 {
     tb_gui_browser *const browser = user;
     const uint64_t until = tb_platform_clock_nanoseconds() + TB_GUI_BROWSER_READ_NANOSECONDS;
 
-    browser->after = 0;
+    (void)seconds;
+    browser->after = TB_GUI_TIMER_NONE;
     while (browser->loading)
     {
         for (size_t run = 0; run < TB_GUI_BROWSER_READ_RUN && browser->loading; run++)
@@ -761,7 +762,7 @@ static bool tb_gui_browser_open(tb_gui_browser *browser, const char *path)
     (void)tb_widget_select(browser->path, tb_str_length(absolute), tb_str_length(absolute));
     (void)tb_widget_see_caret(browser->path);
     tb_gui_browser_show_rows(browser);
-    if (browser->after == 0)
+    if (!tb_gui_timer_running(browser->after))
     {
         browser->after = tb_gui_after(browser->self.gui, 0.0, tb_gui_browser_read, browser);
     }
@@ -1046,10 +1047,8 @@ static void tb_gui_browser_destroy(tb_widget widget, void *data)
 {
     tb_gui_browser *const browser = data;
 
-    if (browser->after != 0)
-    {
-        (void)tb_gui_after_cancel(widget.gui, browser->after);
-    }
+    (void)widget;
+    (void)tb_gui_timer_cancel(browser->after);
     (void)tb_directory_close(&browser->reading);
     tb_str_free(NULL, browser->directory);
     tb_str_free(NULL, browser->patterns);

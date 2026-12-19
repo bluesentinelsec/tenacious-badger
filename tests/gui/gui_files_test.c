@@ -166,10 +166,11 @@ typedef struct later
     struct later *log;
 } later;
 
-static void count_call(tb_gui *gui, void *user)
+static void count_call(tb_gui *gui, double seconds, void *user)
 {
     later *const call = user;
 
+    (void)seconds;
     call->calls++;
     if (call->log != NULL && call->log->ordered < 8)
     {
@@ -179,7 +180,7 @@ static void count_call(tb_gui *gui, void *user)
     if (call->again > 0)
     {
         call->again--;
-        TB_TEST_EXPECT_UINT(tb_gui_after(gui, 0.0, count_call, call), !=, 0);
+        TB_TEST_EXPECT(tb_gui_timer_running(tb_gui_after(gui, 0.0, count_call, call)));
     }
 }
 
@@ -196,19 +197,19 @@ TB_TEST(gui_files, a_call_is_made_later_once)
     later looping = {.again = 3};
 
     gui_fixture_open(&fixture, 1.0f);
-    const uint64_t first = tb_gui_after(fixture.gui, 0.0, count_call, &soon);
-    const uint64_t second = tb_gui_after(fixture.gui, 0.06, count_call, &late);
-    const uint64_t third = tb_gui_after(fixture.gui, 0.0, count_call, &never);
-    TB_TEST_EXPECT_UINT(first, !=, 0);
-    TB_TEST_EXPECT_UINT(second, !=, first);
-    TB_TEST_EXPECT(tb_gui_after_cancel(fixture.gui, third));
-    TB_TEST_EXPECT(!tb_gui_after_cancel(fixture.gui, third));
+    const tb_gui_timer first = tb_gui_after(fixture.gui, 0.0, count_call, &soon);
+    const tb_gui_timer second = tb_gui_after(fixture.gui, 0.06, count_call, &late);
+    const tb_gui_timer third = tb_gui_after(fixture.gui, 0.0, count_call, &never);
+    TB_TEST_EXPECT(tb_gui_timer_running(first));
+    TB_TEST_EXPECT(tb_gui_timer_running(second));
+    TB_TEST_EXPECT(tb_gui_timer_cancel(third));
+    TB_TEST_EXPECT(!tb_gui_timer_cancel(third));
     TB_TEST_EXPECT_INT(soon.calls, ==, 0);
     gui_update(&fixture);
     TB_TEST_EXPECT_INT(soon.calls, ==, 1);
     TB_TEST_EXPECT_INT(late.calls, ==, 0);
     /* Made: there is nothing left to cancel. */
-    TB_TEST_EXPECT(!tb_gui_after_cancel(fixture.gui, first));
+    TB_TEST_EXPECT(!tb_gui_timer_cancel(first));
     gui_update(&fixture);
     gui_update(&fixture);
     TB_TEST_EXPECT_INT(late.calls, ==, 0);
@@ -222,7 +223,7 @@ TB_TEST(gui_files, a_call_is_made_later_once)
     TB_TEST_EXPECT_INT(log.order[0], ==, 1);
     TB_TEST_EXPECT_INT(log.order[1], ==, 2);
 
-    TB_TEST_EXPECT_UINT(tb_gui_after(fixture.gui, -1.0, count_call, &looping), !=, 0);
+    TB_TEST_EXPECT(tb_gui_timer_running(tb_gui_after(fixture.gui, -1.0, count_call, &looping)));
     gui_update(&fixture);
     TB_TEST_EXPECT_INT(looping.calls, ==, 1);
     gui_update(&fixture);
@@ -232,7 +233,7 @@ TB_TEST(gui_files, a_call_is_made_later_once)
     gui_update(&fixture);
     TB_TEST_EXPECT_INT(looping.calls, ==, 4);
     /* A call still owed when the GUI goes is never made. */
-    TB_TEST_EXPECT_UINT(tb_gui_after(fixture.gui, 100.0, count_call, &never), !=, 0);
+    TB_TEST_EXPECT(tb_gui_timer_running(tb_gui_after(fixture.gui, 100.0, count_call, &never)));
     gui_fixture_close(&fixture);
     TB_TEST_EXPECT_INT(never.calls, ==, 0);
 }

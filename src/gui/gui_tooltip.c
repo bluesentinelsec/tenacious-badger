@@ -19,6 +19,7 @@ typedef struct tb_gui_tooltip
 {
     tb_gui_string text;
     float delay;
+    tb_gui_command command; /* called before it is shown for a widget */
 } tb_gui_tooltip;
 
 static const tb_widget_style_desc tb_gui_tooltip_style = {.name = "Tooltip"};
@@ -32,10 +33,32 @@ static tb_gui_text_block tb_gui_tooltip_block(tb_widget widget, const tb_gui_too
                                .anchor = TB_GUI_ANCHOR_NW};
 }
 
+/* Whether it holds a card: widgets of the application's own, gridded in it. */
+static bool tb_gui_tooltip_has_card(tb_widget widget)
+{
+    return tb_widget_alive(tb_widget_first_child(widget));
+}
+
+/* The height its text takes above its card, with the gap between them;
+ * none without both. */
+static float tb_gui_tooltip_heading(tb_widget widget, const tb_gui_tooltip *tooltip)
+{
+    const tb_gui_text_block block = tb_gui_tooltip_block(widget, tooltip);
+
+    if (tooltip->text.length == 0 || !tb_gui_tooltip_has_card(widget))
+    {
+        return 0.0f;
+    }
+    return tb_gui_measure_block(widget, &block).y + tb_style_in(widget, 0)->padding.top;
+}
+
 static tb_vec2 tb_gui_tooltip_measure(tb_widget widget, const void *data)
 {
     const tb_gui_text_block block = tb_gui_tooltip_block(widget, data);
-    return tb_gui_measure_block(widget, &block);
+    const tb_vec2 text = tb_gui_measure_block(widget, &block);
+
+    /* Over a card, its text's height is part of its insets. */
+    return tb_gui_tooltip_has_card(widget) ? (tb_vec2){text.x, 0.0f} : text;
 }
 
 static tb_gui_edges tb_gui_tooltip_insets(tb_widget widget, const void *data)
@@ -43,8 +66,8 @@ static tb_gui_edges tb_gui_tooltip_insets(tb_widget widget, const void *data)
     const tb_style *const style = tb_style_in(widget, 0);
     const float border = style->border_width;
 
-    (void)data;
-    return (tb_gui_edges){style->padding.left + border, style->padding.top + border,
+    return (tb_gui_edges){style->padding.left + border,
+                          style->padding.top + border + tb_gui_tooltip_heading(widget, data),
                           style->padding.right + border, style->padding.bottom + border};
 }
 
@@ -53,10 +76,11 @@ static void tb_gui_tooltip_draw(tb_widget widget, const void *data, tb_gui_paint
     const tb_gui_text_block block = tb_gui_tooltip_block(widget, data);
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
-    const tb_gui_edges insets = tb_gui_tooltip_insets(widget, data);
-    const tb_canvas_rect inner = {rect.x + insets.left, rect.y + insets.top,
-                                  rect.width - insets.left - insets.right,
-                                  rect.height - insets.top - insets.bottom};
+    const float border = style->border_width;
+    const tb_canvas_rect inner = {
+        rect.x + style->padding.left + border, rect.y + style->padding.top + border,
+        rect.width - style->padding.left - style->padding.right - 2.0f * border,
+        rect.height - style->padding.top - style->padding.bottom - 2.0f * border};
 
     tb_gui_paint_box(paint, rect, style);
     tb_gui_paint_text(paint, &block, inner, style->text_color);
@@ -93,6 +117,7 @@ static const tb_gui_property tb_gui_tooltip_properties[] = {
      .type = TB_GUI_TYPE_FLOAT,
      .get = tb_gui_tooltip_get_delay,
      .set = tb_gui_tooltip_set_delay},
+    {.name = "command", .type = TB_GUI_TYPE_COMMAND, .offset = offsetof(tb_gui_tooltip, command)},
 };
 
 static const tb_widget_class tb_gui_tooltip_kind = {.name = "tooltip",
@@ -119,9 +144,11 @@ tb_widget tb_tooltip(tb_widget widget, const tb_tooltip_desc *desc)
     const tb_gui_value text =
         tb_gui_text(tb_text_from_cstr(chosen.text != NULL ? chosen.text : ""));
     const tb_gui_value delay = tb_gui_float(chosen.delay);
+    const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
 
     (void)tb_widget_set(tooltip, "text", &text);
     (void)tb_widget_set(tooltip, "delay", &delay);
+    (void)tb_widget_set(tooltip, "command", &command);
     return tooltip;
 }
 
@@ -136,13 +163,38 @@ static tb_widget tb_gui_tooltip_for(tb_gui *gui, tb_widget hovered)
         {
             const tb_gui_node *const node = tb_gui_node_at(gui, child);
             const tb_gui_tooltip *const tooltip = node->data;
-            if (node->kind == &tb_gui_tooltip_kind && node->visible && tooltip->text.length > 0)
+            /* One with text, or with a card of widgets in it. */
+            if (node->kind == &tb_gui_tooltip_kind && node->visible &&
+                (tooltip->text.length > 0 || node->first_child != TB_GUI_NO_NODE))
             {
                 return tb_gui_handle(gui, child);
             }
         }
     }
     return TB_WIDGET_NONE;
+}
+
+/* Whether a tooltip has nothing to show: no text, and no widget in it that
+ * is visible. Its command hides its card for a widget that has nothing to
+ * say, an empty slot. */
+static bool tb_gui_tooltip_blank(tb_gui *gui, tb_widget widget)
+{
+    const tb_gui_node *const node = tb_gui_node_at(gui, widget.index);
+    const tb_gui_tooltip *const tooltip = node->data;
+
+    if (tooltip->text.length > 0)
+    {
+        return false;
+    }
+    for (uint32_t child = node->first_child; child != TB_GUI_NO_NODE;
+         child = tb_gui_node_at(gui, child)->next)
+    {
+        if (tb_gui_node_at(gui, child)->visible)
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 void tb_gui_update_tooltips(tb_gui *gui)
@@ -160,24 +212,62 @@ void tb_gui_update_tooltips(tb_gui *gui)
         found = tb_gui_tooltip_for(gui, gui->focus);
     }
 
+    const tb_widget owner = focused ? gui->focus : gui->hovered;
+
     if (tb_widget_alive(gui->tooltip) && !tb_widget_equal(found, gui->tooltip))
     {
         const tb_widget shown = gui->tooltip;
         gui->tooltip = TB_WIDGET_NONE;
+        gui->tooltip_owner = TB_WIDGET_NONE;
         tb_widget_close_popup(shown);
     }
-    if (!tb_widget_alive(found) || tb_widget_alive(gui->tooltip))
+    if (!tb_widget_alive(found))
+    {
+        gui->tooltip_owner = TB_WIDGET_NONE;
+        return;
+    }
+    /* Asked already for this very widget, and shown, or with nothing to
+     * show: nothing to do. Shown for another widget it is also the tooltip
+     * of, a slot beside the last, it moves there at once and says what that
+     * one has. */
+    if (tb_widget_equal(owner, gui->tooltip_owner))
     {
         return;
     }
     const tb_gui_tooltip *const tooltip = tb_widget_data(found);
     const double delay =
         (double)(tooltip->delay > 0.0f ? tooltip->delay : gui->theme.tooltip_delay);
-    if (gui->time - (focused ? gui->focus_time : gui->hover_time) < delay)
+    if (!tb_widget_alive(gui->tooltip) &&
+        gui->time - (focused ? gui->focus_time : gui->hover_time) < delay)
     {
         return;
     }
+    const bool shown = tb_widget_alive(gui->tooltip);
     gui->tooltip = found;
+    gui->tooltip_owner = owner;
+    if (tooltip->command.callback != NULL)
+    {
+        tb_gui_event event = tb_gui_event_for(found, TB_GUI_EVENT_COMMAND);
+        event.target = owner;
+        tooltip->command.callback(&event, tooltip->command.user);
+        if (!tb_widget_alive(found) || !tb_widget_alive(owner))
+        {
+            gui->tooltip = TB_WIDGET_NONE;
+            gui->tooltip_owner = TB_WIDGET_NONE;
+            return;
+        }
+    }
+    if (tb_gui_tooltip_blank(gui, found))
+    {
+        /* Nothing to say of this widget: it is not asked again until the
+         * mouse or the focus is on another. */
+        gui->tooltip = TB_WIDGET_NONE;
+        if (shown)
+        {
+            tb_widget_close_popup(found);
+        }
+        return;
+    }
     if (focused)
     {
         /* Below the widget itself: there is no mouse to hang it from. */

@@ -437,6 +437,7 @@ static void tb_gui_set_focus(tb_gui *gui, tb_widget target)
         tb_gui_send_kind(gui, TB_GUI_EVENT_FOCUS_IN, target);
         (void)tb_widget_see(target);
     }
+    tb_gui_drag_focus_moved(gui);
 }
 
 void tb_gui_give_focus(tb_gui *gui, tb_widget target, bool engaged)
@@ -516,6 +517,7 @@ void tb_gui_forget_widget(tb_gui *gui, tb_widget widget)
     if (tb_widget_equal(gui->tooltip, widget))
     {
         gui->tooltip = TB_WIDGET_NONE;
+        gui->tooltip_owner = TB_WIDGET_NONE;
     }
     tb_gui_drag_forget(gui, widget);
     if (tb_gui_modal_contains(gui, widget.index))
@@ -540,10 +542,23 @@ bool tb_gui_takes_focus(tb_gui *gui, tb_widget widget, uint32_t flags)
 
 bool tb_widget_focus(tb_widget widget)
 {
-    if (!tb_gui_takes_focus(widget.gui, widget,
-                            TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK))
+    const uint32_t flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK;
+
+    if (!tb_widget_alive(widget))
     {
         return false;
+    }
+    if (!tb_gui_takes_focus(widget.gui, widget, flags))
+    {
+        /* The focus is given only to what is shown, and a widget made
+         * visible since the widgets were last placed is not shown yet: a
+         * dialogue's choices, shown and focused in one command. They are
+         * placed first. */
+        tb_gui_layout(widget.gui);
+        if (!tb_gui_takes_focus(widget.gui, widget, flags))
+        {
+            return false;
+        }
     }
     tb_gui_give_focus(widget.gui, widget, true);
     return true;
@@ -1045,8 +1060,24 @@ static bool tb_gui_typing_takes(tb_gui *gui, const tb_gui_key_press *press)
     {
         return false;
     }
-    const uint32_t flags = tb_gui_node_at(gui, gui->focus.index)->kind->flags;
-    return (flags & TB_WIDGET_CLASS_FOCUS_ON_CLICK) != 0;
+    const tb_widget_class *const kind = tb_gui_node_at(gui, gui->focus.index)->kind;
+    size_t row = 0;
+    size_t column = 0;
+    if ((kind->flags & TB_WIDGET_CLASS_FOCUS_ON_CLICK) == 0)
+    {
+        return false;
+    }
+    /* A tree and a table are typed in only while an item or a cell is
+     * edited in place. */
+    if (kind == tb_treeview_class())
+    {
+        return tb_treeview_editing(gui->focus) != TB_TREE_ROOT;
+    }
+    if (kind == tb_table_class())
+    {
+        return tb_table_editing(gui->focus, &row, &column);
+    }
+    return (kind->flags & TB_WIDGET_CLASS_NOT_TYPED) == 0;
 }
 
 /* A key that nothing used, offered to the menu bars shown: Alt with a
@@ -1074,6 +1105,11 @@ static void tb_gui_press_key(tb_gui *gui, const tb_gui_key_press *press)
     tb_widget target = gui->focus;
     bool by_target = false;
 
+    /* What the keys carry is put down, or let go, before any widget hears. */
+    if (tb_gui_drag_navigate(gui, action))
+    {
+        return;
+    }
     if (tb_widget_alive(popup))
     {
         tb_gui_popup_key(gui, popup, press);
@@ -1086,6 +1122,15 @@ static void tb_gui_press_key(tb_gui *gui, const tb_gui_key_press *press)
         action == TB_GUI_NAV_NEXT && press->key == TB_KEY_TAB && tb_gui_field_takes_tab(target);
     if ((action == TB_GUI_NAV_NEXT || action == TB_GUI_NAV_PREVIOUS) && !typed)
     {
+        /* The focus's own bindings are offered it first, and may use it,
+         * as a command line completes a word with Tab; its kind and its
+         * ancestors are not asked, so that Tab leaves any widget that
+         * does not say otherwise. */
+        if (tb_widget_alive(target) &&
+            tb_gui_offer_key(gui, target, target, press, false, true, &by_target))
+        {
+            return;
+        }
         tb_gui_focus_next(gui, action == TB_GUI_NAV_PREVIOUS);
         return;
     }

@@ -763,6 +763,17 @@ No tooltip needs a mouse: the widget the keyboard or a gamepad moved the
 focus to shows its own once the focus has rested on it as long, below the
 widget. A key hides it, and the focus moving on starts the next widget's.
 
+**A tooltip is also a card.** Widgets gridded in the tooltip itself are
+shown in it, under its text when it has one, so an item's tooltip is a
+title, lines of numbers and a line about it. One tooltip serves many
+widgets, a grid of slots: its `command` is called just before it is shown,
+and again when the mouse or the focus moves to another widget it is the
+tooltip of, with that widget as the event's `target`, and fills the card
+for it. The tooltip then moves there at once, without waiting again. A
+command that leaves it with nothing to show, no text and no widget
+visible, keeps it hidden for that widget: an empty slot has no card.
+Neither a tooltip nor anything in it ever takes the mouse or the keys.
+
 ### Trees
 
 A `treeview` is Tk's `ttk.Treeview`: items in a hierarchy, each with its
@@ -1047,14 +1058,6 @@ nothing in the text box knows a language. The `text_editor` demo
 - **Undo.** An edit is kept as what it changed, not as a copy of the text,
   so a long text keeps as many steps as a short one: 128, within a megabyte.
 
-### Calls made later
-
-`tb_gui_after(gui, seconds, callback, user)` calls a function once, from the
-update that reaches its time, as Tk's `after` does; `tb_gui_after_cancel(gui,
-id)` cancels it. A call that asks for itself again is made once an update
-and never twice in one: it is how work that would hold a frame up is done a
-part at a time, and how the file browser reads a directory.
-
 ### File browsers and file dialogs
 
 `tb_file_browser(parent, desc)` shows a directory: its entries in a table
@@ -1067,7 +1070,7 @@ give its two views back for what it does not do.
 
 - **A directory is read a part an update.** A few milliseconds of each
   update go to `tb_directory_next()` and `tb_fs_query()`
-  (`tb_gui_after()`), and the entries appear as they are read, filtered and
+  (a [timer](#timers)), and the entries appear as they are read, filtered and
   sorted: a directory of 10,000 entries never holds a frame up.
   `tb_file_browser_loading()` says whether it is still being read, and the
   `directory_command` is called when it begins and when it ends.
@@ -1195,6 +1198,37 @@ reads `#rgb`). `tb_color_from_hsv` and `tb_color_to_hsv` are the model the
 picker shows, and it keeps a color's hue while the color is dragged
 through gray and black, where a hue cannot be told from its red, green
 and blue.
+
+### Radial indicators and toasts
+
+What a game's heads-up display is made of beyond bars and labels.
+
+`tb_gui_paint_arc(paint, center, radius, from, to, thickness, color)` is
+the primitive: an arc between two angles in turns, clockwise from the top
+as a clock's hand goes, drawn through the paint's view like every other
+shape.
+
+`tb_radial(parent, &(tb_radial_desc){.variable = left, .maximum = 8.0f,
+.drains = true})` is a ring filled as far as its value is to its maximum:
+a cooldown, a charge, a loading circle. It fills clockwise as its value
+rises; with `drains` it shows what is left, the part of the ring not yet
+swept, which shrinks toward the top. It shows a number variable, as a
+progress bar does, or its own `value`. It never takes the mouse, and what
+is gridded in it is placed inside the ring: an icon, the seconds left.
+Its style class is "Radial", with a `trough_color` and a `fill_color`.
+
+`tb_toasts(parent, &(tb_toasts_desc){.seconds = 3.5, .most = 4})` is a
+place for what a program says in passing, and `tb_toast(toasts, "Quest
+updated")` says it: the toast fades and slides in, stays its seconds,
+fades out and is destroyed, one under another in the order they came.
+With as many shown as the place holds, the oldest goes early to make room,
+and `tb_toast_dismiss()` sends one away now. A toast is a widget of the
+style class "Toast" holding a label, in which a program may grid more.
+Neither the place nor its toasts take the mouse, so the place is gridded
+over a game's view. This is the productivity layer's use of
+[animation](#animation): a toast is two animations of `opacity`, one after
+the other, and a callback that destroys it; a program that wants another
+kind of notice makes it from the same primitives.
 
 ### The inspector
 
@@ -1451,6 +1485,20 @@ nothing dropped; a source destroyed ends it without a word.
 `tb_gui_dragging()` says what is being dragged, for a target that shows
 where it would land.
 
+**A picture of what is dragged.** A drag's `picture` draws it in place of
+its text, `picture_size` units large: an item's icon, a card.
+
+**Without a mouse.** `tb_widget_carry(source, &desc)` picks the same thing
+up for the keyboard and a gamepad. What is carried is over the widget with
+the focus, and follows it as the directions move it, each widget told as
+under a mouse. Accept puts it down: the widget with the focus is sent
+`TB_GUI_EVENT_DROP`, then its ancestors, until one uses it. Back lets go
+of it. Either way the source is told how it ended. While something is
+carried, Accept and Back are the drag's and reach no widget, the mouse
+moves nothing, and the picture is drawn by the widget it is over.
+`tb_gui_drag::carried` tells a target which kind of drag it is. When to
+pick up is a widget's own to say: an inventory's slot does on Accept.
+
 ## Animation
 
 A game's menus slide and fade, its HUD's meters ease, and a button answers
@@ -1508,6 +1556,10 @@ the seconds `tb_gui_update()` is given, not by frames and not by a game's
 fixed tick, so one of 0.6 seconds is half way after 0.3 at 30, 60 or 144
 frames a second, and one long frame ends it at its end. Running
 animations allocate nothing.
+
+**A sequence** is animations that wait for one another (`after`). One that
+waits replaces nothing until its turn comes, so a fade in and a fade out
+of one widget are made together and run in order.
 
 **The productivity layer** is what menus are made of:
 
@@ -2266,6 +2318,9 @@ that Down from its last item comes to its first.
 `tb_widget_focus_default(container)` gives the focus to a screen's first
 widget: the first, in the order of the tree, marked `default_focus`, or
 else the first that takes the focus. A game calls it when it shows a menu.
+`tb_widget_focus()` gives it to one widget, and to one made visible a
+moment ago as well: the widgets are placed first when they need to be, so
+a conversation's choices are shown and focused in one command.
 A modal widget shown gives the focus to its widget marked so, when it has
 one; it traps the focus, as every input, inside it, so the arrows and Tab
 go around its own widgets only.
@@ -2311,6 +2366,110 @@ until the next input. A kind draws its focus ring by the state
 `TB_WIDGET_FOCUS_VISIBLE`, not `TB_WIDGET_FOCUSED`, so a button clicked is
 not ringed; fields show their caret by `TB_WIDGET_FOCUSED` either way.
 
+## What a tool is built with
+
+A tool is a window of panels around a document: a scene, a hierarchy, an
+inspector, a console. The [level designer](demo.md#the-level-designer) is
+built as one, and what it found missing is here.
+
+### Timers
+
+A timer is a function a GUI calls from `tb_gui_update()`, before the
+widgets are laid out: once after a time (`tb_gui_after()`, Tk's `after`),
+or again and again (`tb_gui_every()`). With 0 seconds it is called every
+update.
+
+```c
+static void load_some(tb_gui *gui, double seconds, void *user)
+{
+    browser *const shown = user;
+    browser_draw_two_thumbnails(shown); /* a little work, each update */
+}
+
+shown->loader = tb_gui_every(gui, 0.0, load_some, shown);
+/* ... */
+tb_gui_timer_cancel(shown->loader);
+```
+
+A panel that loads a thumbnail a frame, reads a value again, or moves a
+playhead keeps a timer, and its application calls nothing for it every
+frame: it feeds the GUI its events and updates it. A timer's function may
+make and destroy widgets, and make and cancel timers, its own included;
+one made by a function waits for the next update. A repeating timer is
+called once an update at most, so a long frame is not followed by a burst.
+Timers are the primitive layer of work done over time; [animation](#animation)
+is the productivity layer for a property that moves. A GUI at rest with
+timers running allocates nothing.
+
+### Over a surface
+
+A tool paints over its scene and lays widgets out over it. Both are the
+[surface](#surfaces)'s.
+
+```c
+static void paint_over(tb_widget surface, tb_gui_paint *paint, void *user)
+{
+    tool *const made = user;
+    tb_vec2 at = {0};
+
+    /* an outline where the chosen thing is in the picture */
+    if (tb_surface_place(surface, &made->camera, made->chosen, &at))
+    {
+        tb_gui_paint_circle(paint, at, 6.0f, made->accent);
+    }
+}
+
+tb_widget view = tb_surface(panes, &(tb_surface_desc){.draw = paint_over, .user = made});
+
+/* a gizmo in the scene's top right corner; the rest is the scene's */
+tb_widget over = tb_surface_overlay(view);
+tb_widget gizmo = tb_canvas_widget(over, &(tb_canvas_widget_desc){.width = 84, .height = 84});
+tb_grid(gizmo, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_N | TB_STICKY_E});
+tb_grid_column_configure(over, 0, &(tb_grid_track){.weight = 1.0f});
+tb_grid_row_configure(over, 1, &(tb_grid_track){.weight = 1.0f});
+```
+
+- **The primitive layer** is a function that paints
+  (`tb_surface_desc::draw`, `tb_surface_set_draw()`): it is called each
+  update with the [paint functions](#images-and-canvases), clipped to the
+  surface, over the scene and under the surface's border. What it paints
+  takes no mouse: the surface does, and its bindings decide what a press
+  on a handle means. `tb_surface_place()` says where a point of the scene
+  is in the GUI, the inverse of `tb_surface_point()` and `tb_camera_ray()`;
+  it is false for a point behind the camera.
+- **The productivity layer** is `tb_surface_overlay()`: a frame that fills
+  the surface, a little in from its edges, seen through by the eye and by
+  the mouse. A widget in it takes the mouse, and everywhere else the
+  surface under it does: presses, the wheel, and what is dropped. An empty
+  row and column given a weight keep its widgets in the corners.
+
+### The keyboard in a tool
+
+- **A menu's plain accelerators reach a tool's panels.** A list, a tree, a
+  table, an icon grid, a scale, a canvas and a surface take the focus on a
+  click and are not typed in (`TB_WIDGET_CLASS_NOT_TYPED`), so a key
+  without Control, Alt or Command that they do not use is a
+  [menu's accelerator](#menus): "Del" deletes and "F" frames with the
+  focus in the scene or the hierarchy. A field being typed in keeps such
+  keys, and so do a tree and a table while an item or a cell is edited in
+  place. A kind of a game's own that takes the focus on a click keeps them
+  too, unless it says it is not typed in.
+- **Tab is offered to the focus's own bindings first.** A function bound
+  to a field's keys that uses Tab (`tb_gui_accept_event()`) keeps the
+  focus, as a command line completes a word with it; one that does not
+  use it lets Tab move the focus as ever. The widget's kind and its
+  ancestors are not asked.
+- **A menu item is renamed** with `tb_menu_set_item_label()`, as "Undo"
+  names the step it would take back ("Undo Move Crate"), and
+  `tb_menu_item_label()` reads it.
+- **A table's chosen rows are copied** by Control+C, and by
+  `tb_table_copy_rows()`: a line for each row, in the order shown, its
+  cells between tabs.
+- **A tree takes an item at its end at once.** An item inserted after the
+  last child (`SIZE_MAX`) is linked to it without a walk along its
+  siblings, so a tree of ten thousand filled an item at a time is filled
+  in time along its length.
+
 ## Performance
 
 A GUI in a game shares a frame of 16.7 ms with the game, and a tool's
@@ -2355,6 +2514,10 @@ machine (an Intel Core i9-14900HX, the release build with MSVC, 1920 by
 | A complex HUD: the same with ten cooldowns, a minimap, objectives, notices and counters | 71 | 0.014 ms | 0.02 ms |
 | An editor in use: menus, tools, a tree of 2,000 items, an inspector, a log of 5,000 lines | 150 | 0.04 ms | 0.06 ms |
 | The same editor, another size every frame | 150 | 0.05 ms | 0.12 ms |
+| The level designer's window, every panel docked, at rest | 159 | 0.04 ms | 0.06 ms |
+| The same in use: the mouse crossing it, another actor chosen three times a second, the timeline's time moving | 192 | 0.06 ms | 0.18 ms |
+| The same with 10,000 actors in its hierarchy, at rest | 159 | 0.05 ms | 0.06 ms |
+| The same with 10,000 actors, in use | 192 | 0.07 ms | 0.21 ms |
 | 1,000 buttons in view | 1,001 | 0.18 ms | 0.34 ms |
 | 1,000 labels in view | 1,001 | 0.24 ms | 0.4 ms |
 | 10,000 widgets in a scroll frame, at rest | 10,002 | 0.27 ms | 0.45 ms |
@@ -2366,6 +2529,8 @@ machine (an Intel Core i9-14900HX, the release build with MSVC, 1920 by
 | A text box of 5,000 lines of code in colors, at rest | 2 | 0.18 ms | 0.25 ms |
 | The same, scrolled every frame | 2 | 0.19 ms | 0.28 ms |
 | The same, a character typed in its middle every frame | 2 | 0.38 ms | 0.51 ms |
+| A game's HUD in play: the [RPG interface demo](demo.md#the-rpg-interface)'s own, every screen of it built | 235 | 0.04 ms | 0.06 ms |
+| The same game's inventory, an item dragged across it | 231 | 0.06 ms | 0.07 ms |
 
 No frame of any scene took 1.5 ms. A widget made, drawn and destroyed
 costs under two microseconds, and a table of 100,000 rows is sorted by a
@@ -2467,13 +2632,24 @@ thread that renders. GUIs are independent of one another.
   local time, and several files opened at once (#658).
 - A text box's tab characters, a ground behind a line or a match, and a
   focus given to a widget made in the same update (#659).
+- The tab actions given to a screen's notebook wherever the focus is on
+  the screen, not only inside the notebook (#651); a scene of the studio's
+  kit given the loop's input player, so that its GUI follows the `ui`
+  actions as a player rebinds them (#652).
+- A game's screens declared in layout files where they use kinds and
+  callbacks of the game's own, a stack split by a number asked for, and a
+  message dialog's buttons styled apart from an application's others
+  (#653).
 - A dock's floating group detached into a window of the operating system
   (#632); a dock's panels declared in a layout file, tabs that do not fit
   their strip scrolled, and panels rearranged by the keys alone (#633).
+- An application's Undo reached by Control+Z while a field has the focus,
+  a vector field without spin arrows for a narrow inspector, and an
+  outline of a thing in a surface's scene drawn by the renderer (#661).
 
 ## Examples
 
-Two programs show the GUI at work, one of each of its uses:
+These programs show the GUI at work, one of each of its uses:
 
 - **A program's screens, from layout files.** [The studio's](demo.md)
   home, pause, and options screens are JSON files, read through a VFS and
@@ -2484,13 +2660,22 @@ Two programs show the GUI at work, one of each of its uses:
   1920 by 1080 units in the viewport of the studio's display policy, drawn
   in the game theme with a theme file over it, and walked by the keyboard
   and a gamepad's actions alone.
-- **A tool around a 3D scene.** The studio's
-  [`level_designer`](demo.md#the-level-designer) demo is a small level
-  designer: a menu bar, a tool bar and a status bar around a
-  [dock](#docks-and-workspaces) of a palette, an outliner, a surface the
-  scene is drawn in, and an inspector, arranged by dragging their tabs and
-  kept between runs; actors dragged from the palette into the scene; and
-  every kind of widget in a gallery, in each look and appearance.
+- **A game engine's editor, in miniature.** The studio's
+  [`level_designer`](demo.md#the-level-designer) demo is one: a menu bar,
+  a tool bar and a status bar around a [dock](#docks-and-workspaces) of a
+  scene with handles painted [over it](#over-a-surface), a hierarchy, an
+  [inspector](#the-inspector), an asset browser, a console, a timeline and
+  a profiler, arranged by dragging their tabs and kept between runs; every
+  edit a step of a [history](collections.md#history); and every kind of widget in a
+  gallery, in each look and appearance. Its interface is built by
+  functions that take a GUI, and tested without a window.
+- **A game's interface.** The studio's
+  [`rpg_ui`](demo.md#the-rpg-interface) demo is a small RPG's: menus,
+  settings and saves, a heads-up display over the game, an inventory with
+  drag and drop, a skill tree, a journal and a conversation, on a design
+  of 1920 by 1080 fitted to any frame, by mouse, keyboard or gamepad. Its
+  game is kept apart from its screens, which are built in any GUI, so its
+  tests drive them without a window.
 - **A tool, from code.** The studio's [`gui_fonts`](demo.md#the-gui-demo)
   demo is a font browser written in C as a Tkinter tool is written: a
   paned window of a tree view and a pane of an entry, a canvas widget, and

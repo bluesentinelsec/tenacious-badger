@@ -178,8 +178,10 @@ static void tb_gui_tree_set_value(tb_gui_tree_node *node, size_t column, tb_text
 static void tb_gui_tree_link(tb_gui_treeview *tree, tb_tree_item parent, size_t index,
                              tb_tree_item item)
 {
-    tb_tree_item before = tree->items[parent].first_child;
+    tb_tree_item before = index == SIZE_MAX ? TB_TREE_ROOT : tree->items[parent].first_child;
 
+    /* The end is known without walking to it: a tree filled an item at a
+     * time is filled in time along its length, not its square. */
     for (size_t at = 0; at < index && before != TB_TREE_ROOT; at++)
     {
         before = tree->items[before].next;

@@ -696,6 +696,31 @@ bool tb_menu_set_item_enabled(tb_widget menu, size_t index, bool enabled)
     return true;
 }
 
+tb_text tb_menu_item_label(tb_widget menu, size_t index)
+{
+    const tb_gui_menu *const data = tb_gui_menu_of(menu);
+
+    if (data == NULL || index >= data->count)
+    {
+        return tb_text_make("", 0);
+    }
+    return tb_text_make(data->items[index].label.text.bytes, data->items[index].label.text.length);
+}
+
+bool tb_menu_set_item_label(tb_widget menu, size_t index, const char *label)
+{
+    tb_gui_menu *const data = tb_gui_menu_of(menu);
+
+    if (data == NULL || index >= data->count || data->items[index].kind == TB_MENU_ITEM_SEPARATOR)
+    {
+        return false;
+    }
+    tb_gui_menu_label_set(&data->items[index].label, label);
+    /* Another label may be another width. */
+    tb_gui_mark_widget_layout(menu.gui, menu.index);
+    return true;
+}
+
 size_t tb_menu_active(tb_widget menu)
 {
     const tb_gui_menu *const data = tb_gui_menu_of(menu);

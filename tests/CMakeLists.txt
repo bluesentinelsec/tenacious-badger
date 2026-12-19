@@ -200,6 +200,9 @@ set(TB_TEST_CASE_SOURCES
     ${TB_JSON_SUITE_SOURCE}
     serialize/json_writer_test.c
     demo/level_world_test.c
+    demo/level_edit_test.c
+    demo/level_tools_test.c
+    demo/level_editor_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_world.c"
     # The text editor demo: its documents and highlighters alone, and the
     # whole editor built in a GUI with no window.
@@ -208,6 +211,42 @@ set(TB_TEST_CASE_SOURCES
     "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor/text_document.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor/text_highlight.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor/text_editor_app.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_edit.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_file.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_console.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_assets.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_timeline.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_editor.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/level_gallery.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_viewport.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_hierarchy.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_inspector.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_assets.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_console.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer/editor_timeline.c"
+    # What a game's interface needs of the GUI, and the RPG interface demo:
+    # its game, and its screens built without a window.
+    gui/gui_hud_test.c
+    demo/rpg_state_test.c
+    demo/rpg_screens_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_state.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_screens.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_hud.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_inventory.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_pages.c"
+    demo/data_browser_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_browser_ui.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_store.c"
+    demo/graph_editor_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor/graph_editor_ui.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor/graph_model.c"
+    demo/file_browser_test.c
+    demo/tools_layout_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser/file_browser_ui.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser/file_list.c"
+    demo/settings_app_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/settings_app/settings_ui.c"
+    "${PROJECT_SOURCE_DIR}/demo/scenes/settings_app/prefs.c"
     game/first_person_test.c
     game/game_loop_input_test.c
     game/game_loop_test.c
@@ -237,6 +276,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_grid_test.c
     gui/gui_listbox_test.c
     gui/gui_animate_test.c
+    gui/gui_tool_test.c
     gui/gui_inspect_test.c
     gui/gui_keyboard_test.c
     gui/gui_looks_test.c
@@ -339,6 +379,14 @@ function(tb_add_tests target)
         "${PROJECT_SOURCE_DIR}/demo/scenes/level_designer"
         # The text editor demo, which is tested without a window.
         "${PROJECT_SOURCE_DIR}/demo/scenes/text_editor"
+        # The RPG interface demo's game and screens, tested without a window.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
+        # The data browser demo's records and window, tested without a window.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser"
+        # The graph editor demo's graph and window, tested the same way.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor"
+        "${PROJECT_SOURCE_DIR}/demo/scenes/file_browser"
+        "${PROJECT_SOURCE_DIR}/demo/scenes/settings_app"
         # The framework's own cases test its internal interfaces.
         "${CMAKE_CURRENT_SOURCE_DIR}/framework/src")
     tb_configure_target(${target})
@@ -892,8 +940,9 @@ if(TARGET badger_studio)
         PASS_REGULAR_EXPRESSION "runtime: loaded\ncontent: ")
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
     set(tb_studio_null_tests "")
-    foreach(demo triangle text ui gui gui_tool gui_fonts level_designer text_editor lighting
-            display input gamepad)
+    foreach(demo triangle text ui gui gui_tool gui_fonts level_designer data_browser
+            graph_editor file_browser settings_app lighting display input gamepad rpg_ui
+            text_editor)
         add_test(NAME studio.draws_${demo}_on_the_null_backend
             COMMAND badger_studio --renderer null --demo ${demo} --card --frames 3)
         list(APPEND tb_studio_null_tests studio.draws_${demo}_on_the_null_backend)
@@ -916,7 +965,8 @@ if(TARGET badger_studio)
         # Shader Model 5, its resources bound from their heap indices.
         foreach(backend d3d12 d3d11)
             foreach(demo shapes materials lighting sky_cube text skinning ui gui gui_tool gui_fonts
-                    level_designer text_editor display)
+                    level_designer text_editor display
+                    rpg_ui)
                 if(backend STREQUAL "d3d11" AND demo STREQUAL "gui_fonts")
                     continue()
                 endif()

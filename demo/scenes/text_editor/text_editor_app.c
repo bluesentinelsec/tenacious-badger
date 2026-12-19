@@ -114,8 +114,8 @@ struct text_editor
     int32_t next_number;
     editor_pending pending;
     size_t pending_slot;
-    uint64_t tick;    /* the call that keeps the bars up to date */
-    uint64_t message; /* the call that takes the status bar's message down; 0 for none */
+    tb_gui_timer tick;    /* the timer that keeps the bars up to date */
+    tb_gui_timer message; /* the timer that takes the status bar's message down */
     /* Widgets. */
     tb_widget parts[EDITOR_PARTS]; /* what it built in the root */
     tb_widget dock;
@@ -190,12 +190,12 @@ static char *editor_text_copy(tb_text text)
     return copy;
 }
 
-static void editor_on_message_over(tb_gui *gui, void *user)
+static void editor_on_message_over(tb_gui *gui, double seconds, void *user)
 {
     text_editor *const editor = user;
 
     (void)gui;
-    editor->message = 0;
+    (void)seconds;
     (void)tb_widget_set_text(editor->status, "");
 }
 
@@ -203,10 +203,7 @@ static void editor_on_message_over(tb_gui *gui, void *user)
 static void editor_say(text_editor *editor, const char *text)
 {
     (void)tb_widget_set_text(editor->status, text);
-    if (editor->message != 0)
-    {
-        (void)tb_gui_after_cancel(editor->gui, editor->message);
-    }
+    (void)tb_gui_timer_cancel(editor->message);
     editor->message =
         tb_gui_after(editor->gui, EDITOR_MESSAGE_SECONDS, editor_on_message_over, editor);
 }
@@ -2011,11 +2008,12 @@ static void editor_follow_status(text_editor *editor)
     }
 }
 
-/* Once an update (tb_gui_after()), and again the next. */
-static void editor_tick(tb_gui *gui, void *user)
+/* Every update (tb_gui_every()). */
+static void editor_tick(tb_gui *gui, double seconds, void *user)
 {
     text_editor *const editor = user;
 
+    (void)seconds;
     /* A host, or the View menu, changed a setting: the screen follows. */
     if (editor_preferences_stamp(editor) != editor->preferences_seen)
     {
@@ -2037,7 +2035,6 @@ static void editor_tick(tb_gui *gui, void *user)
     {
         tb_widget_set_enabled(editor->dialog_apply, tb_gui_settings_pending(gui));
     }
-    editor->tick = tb_gui_after(gui, 0.0, editor_tick, editor);
 }
 
 /* ---------------------------------------------------------------------------
@@ -2133,7 +2130,7 @@ text_editor *text_editor_create(tb_gui *gui, const text_editor_options *options)
     {
         (void)editor_new_document(editor, NULL, "", false);
     }
-    editor->tick = tb_gui_after(gui, 0.0, editor_tick, editor);
+    editor->tick = tb_gui_every(gui, 0.0, editor_tick, editor);
     return editor;
 }
 
@@ -2143,11 +2140,8 @@ void text_editor_destroy(text_editor *editor)
     {
         return;
     }
-    (void)tb_gui_after_cancel(editor->gui, editor->tick);
-    if (editor->message != 0)
-    {
-        (void)tb_gui_after_cancel(editor->gui, editor->message);
-    }
+    (void)tb_gui_timer_cancel(editor->tick);
+    (void)tb_gui_timer_cancel(editor->message);
     /* Every widget it made is given the editor: they go before it does. */
     for (size_t slot = 0; slot < EDITOR_MOST_DOCUMENTS; slot++)
     {
