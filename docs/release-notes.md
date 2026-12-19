@@ -762,6 +762,19 @@ The arrangement is a workspace, written as versioned JSON by
 `tb_dock_keep()` keeps it in a file of the user's configuration between
 runs. The Level Designer's panels are a dock's, with a Window menu. See
 [docks and workspaces](gui.md#docks-and-workspaces).
+The retained GUI makes a game's whole interface. A radial indicator
+(`tb_radial()`) is a ring filled as far as its value, for a cooldown, over
+a new arc primitive (`tb_gui_paint_arc()`). Toasts (`tb_toasts()`,
+`tb_toast()`) come, stay and go by themselves. A tooltip is a card of
+widgets, filled by its command for the widget it is shown for. What is
+dragged is drawn as a picture, and is carried without a mouse
+(`tb_widget_carry()`): it follows the focus, Accept puts it down, and Back
+lets it go. An animation that waits for another of the same property no
+longer replaces it, and a widget made visible takes the focus at once.
+The studio's RPG Interface demo is a small game's menus, heads-up display,
+inventory, skill tree, journal and conversation, by mouse, keyboard or
+gamepad. See [the GUI](gui.md#radial-indicators-and-toasts) and
+[the demo](demo.md#the-rpg-interface).
 
 Every widget of the retained GUI says what it is. A kind declares a role
 (`tb_gui_role`: a button, a text field, a list, a dialog), and

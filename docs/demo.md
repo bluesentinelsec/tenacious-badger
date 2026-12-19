@@ -393,6 +393,7 @@ left corner of every developer demo.
 | `gui_tool` | GUI | [The GUI](gui.md) in the shape of an editor: a menu bar (cascades, check and radio items, accelerators' text, mnemonics) over a paned window of an outliner, a tree view with a column of types, and a notebook of an asset list in a scroll frame with a context menu, a page of details with tooltips, and a viewport drawn by a canvas callback beside an image; message dialogs confirm quitting and deleting |
 | `gui_fonts` | GUI | [The GUI](gui.md) as a small tool built from code alone, in the dark tool theme: a font browser over the [font catalog](fonts.md), with a tree view of its families and their styles and weights, an entry of sample text, a preview of the chosen font at the size of each of the catalog's roles drawn by a canvas widget in the font itself, and the font's facts (family, style, weight, italic, category, license, pixel size, file) in a grid, beside the tree in a paned window |
 | `level_designer` | GUI | [The GUI](gui.md) as a game development tool around a 3D scene: [the level designer](#the-level-designer) |
+| `rpg_ui` | GUI | [The GUI](gui.md) as a game's whole interface, by mouse, keyboard or gamepad: [the RPG interface](#the-rpg-interface) |
 | `data_browser` | GUI | [The GUI](gui.md) as a data management application: [the data browser](#the-data-browser), a [table](gui.md#tables) over 100,000 records it holds none of |
 | `graph_editor` | GUI | [The GUI](gui.md) as a node graph editor an application builds itself: [the graph editor](#the-graph-editor), a canvas widget painted through a [view](gui.md#images-and-canvases) |
 | `file_browser` | GUI | [The GUI](gui.md) as a file browser: [the file browser](#the-file-browser), 10,000 entries as a [table](gui.md#tables) or an icon grid over one list |
@@ -539,6 +540,65 @@ a canvas widget whose callback draws the sample at each role's size in the
 chosen font (`tb_gui_text_block::face`), and a grid of labels set when the
 tree's selection changes. It starts on the UI role's font.
 
+## The RPG interface
+
+The `rpg_ui` demo is the interface of a small RPG, Lowmarsh, made from code
+with the retained GUI over a scene of turning shapes that stands in for
+the game. It shows that a game's whole interface is made with the GUI: no
+widget of it is drawn by the demo but its icons, its map and its skill
+tree, which use the paint's primitives, and it ships no art.
+
+- **Laid out as a game is.** Its design is 1920 by 1080, fitted to
+  whatever frame the window has by the studio's display policy, with the
+  GUI at one and a half times the design's units, so its text is read
+  from a sofa. The display keeps to the frame's corners as the frame
+  widens.
+- **Menus.** A main menu; settings on Audio, Video and Controls pages,
+  each control bound to the game's settings both ways, with Defaults; and
+  saved games, to save in or to load, with a question before anything is
+  lost. Screens give way to one another by sliding, fading and zooming,
+  and none is made or destroyed for it.
+- **The heads-up display** is over the game, and what only shows lets the
+  mouse through to it: health and stamina that ease to a blow, the
+  effects on the hero in rings of the time they have left, a map, the
+  quests followed, and what the game says in passing, as
+  [toasts](gui.md#radial-indicators-and-toasts). Its bar takes the mouse:
+  abilities under rings of their cooldowns, two supplies, and the
+  screens.
+- **The inventory** is the game's bag and what the hero wears. An item is
+  dragged with the mouse, or picked up with Accept, carried by the
+  directions and put down with Accept. Stacks join; gear goes only where
+  it fits, and a slot that refuses flashes, is nudged, and says why. An
+  item's card is the tooltip of its slot, a filter dims what it leaves
+  out, the bag is sorted four ways, and a slot's menu uses, wears and
+  throws away.
+- **A skill tree** of nodes and curves in a view that is dragged and
+  zoomed and walked by the directions; **a journal** of a list beside a
+  page; and **a conversation** written out a few characters at a time,
+  with choices.
+
+| Input | Does |
+| --- | --- |
+| Arrows, a d-pad or the left stick | move the focus |
+| Enter, or A | chooses; picks an item up and puts it down |
+| Backspace, or B | goes back; lets go of an item |
+| The shoulder buttons | turn the pages of the settings |
+| X | opens the menu of the slot with the focus |
+| I, K, J, T, M (Y and Start on a gamepad for I and M) | the bag, skills, journal, a conversation, the menu |
+| 1 to 6 | abilities and supplies |
+
+The game (`rpg_state`) knows nothing of the GUI, and the screens
+(`rpg_screens`) are built by functions that take a GUI, so
+`tests/demo/rpg_screens_test.c` builds every screen without a window and
+drives it by fed events and navigation: every control reached by the
+directions alone, an item dragged, stacked, carried, refused, sorted,
+filtered and thrown away, each screen opened and closed at 30 and 144
+frames a second, and every screen checked at 1280 by 720, 1920 by 1080,
+2560 by 1440, 3840 by 2160, 1920 by 1200 and 3440 by 1440: no two
+controls overlap, each is inside the frame and reached by the mouse, and
+no text is smaller than 10 pixels. `tb_bench gui` times its display and
+its inventory. A gamepad is read from the host's gamepads and turned into
+the GUI's actions by the scene; the demo plays no sound and never rumbles.
 ## The data browser
 
 The `data_browser` demo is a data management application: an inventory of

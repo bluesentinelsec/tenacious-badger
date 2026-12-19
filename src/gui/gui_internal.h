@@ -283,11 +283,12 @@ struct tb_gui
     tb_gui_popup_entry *popups; /* the last in front */
     size_t popup_count;
     size_t popup_capacity;
-    double hover_time;    /* when the widget under the mouse was entered */
-    tb_widget tooltip;    /* the tooltip shown, or none */
-    bool tooltip_spent;   /* a press or a key hid it: none until another widget is entered */
-    double focus_time;    /* when the focus last moved */
-    bool focus_tip_spent; /* a key hid the focus's tooltip: none until the focus moves */
+    double hover_time;       /* when the widget under the mouse was entered */
+    tb_widget tooltip;       /* the tooltip shown, or none */
+    tb_widget tooltip_owner; /* the widget it is shown for: under the mouse, or with the focus */
+    bool tooltip_spent;      /* a press or a key hid it: none until another widget is entered */
+    double focus_time;       /* when the focus last moved */
+    bool focus_tip_spent;    /* a key hid the focus's tooltip: none until the focus moves */
     uint32_t dispatch_depth;
     bool event_accepted; /* a binding accepted the event being given */
     bool focus_engaged;  /* the widget with the focus has the keys of navigation */
@@ -437,6 +438,11 @@ tb_widget tb_gui_widget_under_mouse(tb_gui *gui);
 void tb_gui_drag_moved(tb_gui *gui);
 bool tb_gui_drag_released(tb_gui *gui);
 bool tb_gui_drag_escape(tb_gui *gui);
+/* The focus moved: what the keys carry is over the widget that has it now. */
+void tb_gui_drag_focus_moved(tb_gui *gui);
+/* An action while something is carried: Accept puts it down on the widget
+ * with the focus, and Back lets it go. Returns whether the drag took it. */
+bool tb_gui_drag_navigate(tb_gui *gui, tb_gui_nav action);
 void tb_gui_drag_forget(tb_gui *gui, tb_widget widget);
 void tb_gui_drag_free(tb_gui *gui);
 /* The label of what is dragged, beside the mouse, on a layer. */
@@ -611,6 +617,7 @@ void tb_gui_register_message_box(tb_gui *gui);
 void tb_gui_register_image(tb_gui *gui);
 void tb_gui_register_canvas(tb_gui *gui);
 void tb_gui_register_controls(tb_gui *gui);
+void tb_gui_register_hud(tb_gui *gui);
 void tb_gui_register_color(tb_gui *gui);
 void tb_gui_register_inspect(tb_gui *gui);
 void tb_gui_register_dock(tb_gui *gui);

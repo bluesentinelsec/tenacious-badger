@@ -117,8 +117,10 @@ over the scenes of [its budgets](gui.md#performance): two heads-up
 displays, an editor's window in use and resized, a thousand buttons and
 labels in view, ten thousand widgets behind a scroll frame, a list of a
 hundred thousand items, a table of as many rows over a data source (and
-what sorting them costs), a tree of ten thousand items, and widgets
-changed, made and destroyed every frame. After the harness's lines it runs
+what sorting them costs), a tree of ten thousand items, widgets
+changed, made and destroyed every frame, and a game's whole interface:
+the [RPG interface demo](demo.md#the-rpg-interface)'s own display with
+the game in play, and its inventory with an item dragged across it. After the harness's lines it runs
 each scene for 600 frames more and prints their times in percentiles, with
 what a frame builds and allocates, since a mean hides the frame that
 stalls:

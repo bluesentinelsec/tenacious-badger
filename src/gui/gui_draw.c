@@ -286,6 +286,46 @@ void tb_gui_paint_circle(tb_gui_paint *paint, tb_vec2 center, float radius, tb_v
                        tb_gui_id_of(paint->widget));
 }
 
+/* The lines an arc is drawn as: one for about this many pixels of its
+ * length, within these bounds. */
+#define TB_GUI_ARC_PIXELS 4.0f
+#define TB_GUI_ARC_LEAST 6
+#define TB_GUI_ARC_MOST 128
+#define TB_GUI_TURN 6.28318530718f
+
+void tb_gui_paint_arc(tb_gui_paint *paint, tb_vec2 center, float radius, float from, float to,
+                      float thickness, tb_vec4 color)
+{
+    TB_ASSERT(paint != NULL);
+    const tb_vec2 at = tb_gui_viewed_point(paint, center);
+    const float reach = tb_gui_viewed_length(paint, radius);
+    const float wide = tb_gui_viewed_length(paint, thickness);
+    const tb_canvas_rect around = {at.x - reach - wide, at.y - reach - wide, 2.0f * (reach + wide),
+                                   2.0f * (reach + wide)};
+    const float sweep = to - from;
+
+    if (!(reach > 0.0f) || sweep == 0.0f ||
+        tb_ui_rect_empty(tb_ui_rect_intersect(around, paint->clip)))
+    {
+        return;
+    }
+    const float pixels = fabsf(sweep) * TB_GUI_TURN * reach * paint->gui->view.scale;
+    int32_t steps = (int32_t)ceilf(pixels / TB_GUI_ARC_PIXELS);
+    steps = steps < TB_GUI_ARC_LEAST ? TB_GUI_ARC_LEAST : steps;
+    steps = steps > TB_GUI_ARC_MOST ? TB_GUI_ARC_MOST : steps;
+    /* Turns from the top, clockwise: the top is the angle of -90 degrees. */
+    tb_vec2 before = {at.x + sinf(from * TB_GUI_TURN) * reach,
+                      at.y - cosf(from * TB_GUI_TURN) * reach};
+    for (int32_t step = 1; step <= steps; step++)
+    {
+        const float turn = (from + sweep * (float)step / (float)steps) * TB_GUI_TURN;
+        const tb_vec2 next = {at.x + sinf(turn) * reach, at.y - cosf(turn) * reach};
+        tb_ui_paint_line(&paint->gui->paint, paint->layer, paint->clip, before, next, wide, color,
+                         tb_gui_id_of(paint->widget));
+        before = next;
+    }
+}
+
 /* Whether a line between two points of the GUI, `thickness` wide, can be
  * seen through a clip: whether the box around it meets the clip. */
 static bool tb_gui_line_seen(tb_canvas_rect clip, tb_vec2 from, tb_vec2 to, float thickness)
