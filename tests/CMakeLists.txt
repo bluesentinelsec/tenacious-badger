@@ -131,6 +131,7 @@ set(TB_TEST_CASE_SOURCES
     core/frame_memory_test.c
     core/fs_test.c
     core/geometry_test.c
+    core/collision2d_test.c
     core/hash_test.c
     core/list_test.c
     core/log_test.c
