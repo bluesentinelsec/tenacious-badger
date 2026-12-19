@@ -60,7 +60,6 @@ project_new.h 12
 render_graph.h 25
 rhi.h 1
 rhi_shader_library.h 2
-ring.h 24
 rng.h 7
 ruby_format.h 4
 runtime.h 1
