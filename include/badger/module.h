@@ -291,8 +291,9 @@ TB_API size_t tb_module_registry_destroy(tb_module_registry *registry);
  * @brief Take a module linked into the program: check its descriptor, and
  * call its `load`.
  * @param registry Required.
- * @param module Its descriptor, as `tb_module_<identifier>()` returns it;
- * required, and it outlives its place in the registry.
+ * @param module Its descriptor, as `tb_module_<identifier>()` returns it; it outlives its place
+ * in the registry. NULL, as a module's entry may give, is refused as #TB_MODULE_INVALID, as a
+ * descriptor without a name is.
  * @param[out] error Optional; says why on failure.
  * @return #TB_MODULE_OK, or #TB_MODULE_INVALID, #TB_MODULE_ABI_MISMATCH,
  * #TB_MODULE_RUNTIME_MISMATCH, #TB_MODULE_DUPLICATE or #TB_MODULE_REFUSED,

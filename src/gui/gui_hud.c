@@ -384,7 +384,19 @@ static tb_gui_toast *tb_gui_toast_of(tb_widget widget)
 
 size_t tb_toasts_count(tb_widget widget)
 {
-    return tb_gui_toasts_of(widget) != NULL ? tb_widget_child_count(widget) : 0;
+    size_t count = 0;
+
+    if (tb_gui_toasts_of(widget) == NULL)
+    {
+        return 0;
+    }
+    /* Only its toasts: a widget the application put in the place is none. */
+    for (tb_widget child = tb_widget_first_child(widget); tb_widget_alive(child);
+         child = tb_widget_next_sibling(child))
+    {
+        count += tb_gui_toast_of(child) != NULL ? 1u : 0u;
+    }
+    return count;
 }
 
 /* A toast has gone: it is destroyed, and its row is empty. */

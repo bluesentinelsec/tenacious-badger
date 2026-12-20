@@ -4535,7 +4535,8 @@ typedef struct tb_pane_options
 TB_API size_t tb_panedwindow_add(tb_widget panedwindow, tb_widget pane,
                                  const tb_pane_options *options);
 
-/** @brief How many panes a paned window has.
+/** @brief How many panes a paned window has. A pane destroyed is no longer
+ * one: the panes after it close up, and their sashes' indices with them.
  * @param panedwindow A paned window.
  * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_panedwindow_pane_count(tb_widget panedwindow);
@@ -5948,7 +5949,8 @@ TB_API bool tb_toast_dismiss(tb_widget toast);
 
 /** @brief How many toasts a place shows, those on their way out included.
  * @param toasts A place for toasts.
- * @return Its count of children, which its toasts are; 0 for a stale handle or another kind. */
+ * @return How many of its children are toasts (tb_toast()), a widget the application put in it
+ * not counted; 0 for a stale handle or another kind. */
 TB_API size_t tb_toasts_count(tb_widget toasts);
 
 /** @brief The kind of places for toasts.
@@ -7188,7 +7190,8 @@ TB_API bool tb_gui_unwatch(tb_widget widget);
  * each class an object of values by "name" or "name:state+state". See
  * docs/gui.md for the format.
  * @param theme Required.
- * @param text Required: `length` bytes of UTF-8 JSON.
+ * @param text `length` bytes of UTF-8 JSON; required unless `length` is 0, when it may be NULL
+ * (no text, which is MALFORMED).
  * @param length Bytes of `text`.
  * @param name Optional: the file's name, for the error's message.
  * @param[out] error Optional: where and why it failed, as a layout file's
