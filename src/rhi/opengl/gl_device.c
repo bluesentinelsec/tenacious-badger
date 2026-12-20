@@ -416,10 +416,17 @@ static tb_rhi_result shader_create(void *state, const tb_rhi_shader_desc *desc, 
                                    tb_rhi_error *error)
 {
     gl_device *const d = state;
-    if (desc->stage == TB_RHI_STAGE_COMPUTE || desc->size > INT_MAX)
+    /* A compute shader is a capability OpenGL 4.1 lacks; source too long
+     * for the API, or source it does not compile, is the caller's input
+     * refused, the same result as every backend gives (decision 0037). */
+    if (desc->stage == TB_RHI_STAGE_COMPUTE)
     {
-        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
-                           "OpenGL 4.1 requires a raster shader of representable length");
+        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL 4.1 has no compute shaders");
+    }
+    if (desc->size > INT_MAX)
+    {
+        return tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR,
+                           "OpenGL takes shader source of at most INT_MAX bytes");
     }
     gl_shader *const shader = TB_NEW(gl_shader);
     tb_gl_enter(d);
@@ -439,7 +446,7 @@ static tb_rhi_result shader_create(void *state, const tb_rhi_shader_desc *desc, 
         g->DeleteShader(shader->name);
         tb_free(shader);
         tb_gl_leave(d);
-        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "GLSL %s: %s", desc->entry, log);
+        return tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "GLSL %s: %s", desc->entry, log);
     }
     tb_gl_leave(d);
     *object = shader;

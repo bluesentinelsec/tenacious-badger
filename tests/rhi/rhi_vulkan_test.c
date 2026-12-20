@@ -748,7 +748,7 @@ TB_TEST(rhi_vulkan, bytes_that_are_not_spirv_are_refused)
             opened.device,
             &(tb_rhi_shader_desc){.stage = TB_RHI_STAGE_PIXEL, .code = dxbc, .size = sizeof(dxbc)},
             &shader, &error),
-        ==, TB_RHI_UNAVAILABLE);
+        ==, TB_RHI_SYSTEM_ERROR);
     TB_TEST_EXPECT(error.message[0] != '\0');
     close_vulkan(&opened);
 }

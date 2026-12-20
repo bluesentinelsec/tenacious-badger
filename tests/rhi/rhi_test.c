@@ -689,3 +689,47 @@ TB_TEST(rhi, a_swap_chain_cycles_its_images)
     tb_window_destroy(window);
     tb_window_system_close(system);
 }
+
+/* Bytes a backend refuses are the caller's input refused, the same result on
+ * every backend (decision 0037): never #TB_RHI_UNAVAILABLE, which says a
+ * capability is missing and sends a caller to another backend. Each backend
+ * this platform has and this machine can open is tried; one it cannot is
+ * passed over. */
+TB_TEST(rhi, bytes_a_backend_refuses_are_the_same_result_on_every_backend)
+{
+    /* No backend's shader: not SPIR-V's magic, not DXIL or DXBC, not text. */
+    static const uint32_t garbage[4] = {0xdeadbeefu, 0xfeedfaceu, 0xffffffffu, 0x80808080u};
+    static const tb_rhi_backend backends[] = {TB_RHI_BACKEND_D3D12, TB_RHI_BACKEND_D3D11,
+                                              TB_RHI_BACKEND_VULKAN, TB_RHI_BACKEND_OPENGL,
+                                              TB_RHI_BACKEND_METAL};
+    size_t tried = 0;
+
+    for (size_t i = 0; i < sizeof(backends) / sizeof(backends[0]); i++)
+    {
+        tb_rhi_device *device = NULL;
+        tb_rhi_shader shader = {0};
+        tb_rhi_error error = TB_RHI_ERROR_INIT;
+        const tb_rhi_device_options options = {.backend = backends[i]};
+        if (!tb_rhi_backend_implemented(backends[i]) ||
+            tb_rhi_device_create(&options, &device, NULL) != TB_RHI_OK)
+        {
+            continue;
+        }
+        tried++;
+        TB_TEST_CONTEXT("%s", tb_rhi_backend_name(backends[i]));
+        TB_TEST_EXPECT_UINT(tb_rhi_shader_create(device,
+                                                 &(tb_rhi_shader_desc){.stage = TB_RHI_STAGE_PIXEL,
+                                                                       .code = garbage,
+                                                                       .size = sizeof(garbage)},
+                                                 &shader, &error),
+                            ==, TB_RHI_SYSTEM_ERROR);
+        TB_TEST_EXPECT_UINT(error.result, ==, TB_RHI_SYSTEM_ERROR);
+        TB_TEST_EXPECT(error.message[0] != '\0');
+        TB_TEST_EXPECT_UINT(shader.generation, ==, 0);
+        tb_rhi_device_destroy(device);
+    }
+    if (tried == 0)
+    {
+        TB_TEST_SKIP("no backend but the null one opens here");
+    }
+}

@@ -441,7 +441,7 @@ tb_rhi_result tb_vk_shader_create(void *state, const tb_rhi_shader_desc *desc, v
     if (desc->size < TB_SPIRV_HEADER_WORDS * 4u || desc->size % 4u != 0 ||
         ((uintptr_t)desc->code) % 4u != 0 || words[0] != TB_SPIRV_MAGIC)
     {
-        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "Vulkan takes SPIR-V shaders only");
+        return tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "Vulkan takes SPIR-V shaders only");
     }
     vk_shader *const shader = TB_NEW(vk_shader);
     shader->code = tb_calloc(desc->size / 4u, sizeof(uint32_t));
