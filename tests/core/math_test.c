@@ -462,7 +462,33 @@ TB_TEST(core_math, a_view_needs_a_line_of_sight_and_an_up_off_it)
 
     TB_TEST_EXPECT(!tb_mat4_look_at(unit_x, unit_x, unit_y, &view));
     TB_TEST_EXPECT(!tb_mat4_look_at(unit_x, tb_vec3_add(unit_x, unit_y), unit_y, &view));
+    TB_TEST_EXPECT(!tb_mat4_look_at(unit_x, tb_vec3_add(unit_x, unit_z), (tb_vec3){0}, &view));
     TB_TEST_EXPECT(mat4_nearly_equal(view, tb_mat4_identity()));
+}
+
+/* Only the directions of `up` and the line of sight matter: a short one is
+ * as good as a long one, and the test of a degenerate basis is of the angle
+ * between them, not of their lengths (#722). */
+TB_TEST(core_math, a_view_takes_a_short_up_and_line_of_sight)
+{
+    const tb_vec3 eye = {3.0f, 4.0f, 5.0f};
+    const tb_vec3 short_up = {0.0f, 1e-4f, 0.0f};
+    const tb_vec3 near_target = tb_vec3_add(eye, (tb_vec3){0.0f, 0.0f, -1e-4f});
+    tb_mat4 expected = tb_mat4_identity();
+    tb_mat4 view = tb_mat4_identity();
+
+    TB_TEST_REQUIRE(
+        tb_mat4_look_at(eye, tb_vec3_add(eye, tb_vec3_negate(unit_z)), unit_y, &expected));
+    TB_TEST_REQUIRE(tb_mat4_look_at(eye, near_target, short_up, &view));
+    TB_TEST_EXPECT(mat4_nearly_equal(view, expected));
+    /* At the origin, a line of sight and an up whose squares are below
+     * what a float holds. */
+    TB_TEST_REQUIRE(tb_mat4_look_at((tb_vec3){0}, tb_vec3_negate(unit_z), unit_y, &expected));
+    TB_TEST_REQUIRE(tb_mat4_look_at((tb_vec3){0}, (tb_vec3){0.0f, 0.0f, -1e-20f},
+                                    (tb_vec3){0.0f, 1e-20f, 0.0f}, &view));
+    TB_TEST_EXPECT(mat4_nearly_equal(view, expected));
+    /* An up a hair off the line of sight is still along it. */
+    TB_TEST_EXPECT(!tb_mat4_look_at(eye, near_target, (tb_vec3){0.0f, 1e-9f, -1.0f}, &view));
 }
 
 /* Clip coordinates of a point in view space, divided by w. */
