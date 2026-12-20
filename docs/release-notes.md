@@ -1053,3 +1053,49 @@ module refuses to unload until the state is destroyed. **Breaking:**
 `TB_SCRIPT_DUPLICATE` and `TB_SCRIPT_IN_USE`; `tb_script_config` and
 `TB_SCRIPT_CONFIG_INIT` gain `libraries`; the LoadError of a missing
 `require` now names what was asked.
+
+A project's packages are resolved by the runtime (`badger/dependencies.h`,
+decision 0036), with no command line yet: the manifest's dependencies,
+test-only and per-platform dependencies, libraries, engine version,
+retractions and replacements; versions from git tags (`v1.2.0`, or
+`audio/v1.2.0` for a package that releases alone); minimal version
+selection over Ruby and native packages together, refusing two major
+versions of one package and naming both dependents; `badger.lock`, which
+pins every package to a commit and a checksum of its source; and a
+read-only cache under `BADGER_HOME`. Sources are fetched by the developer's
+own `git`. `tb_dependencies_resolve()` does all of it in one call.
+**Breaking:** the `badger-project` format is version 3, which `badger new`
+writes; versions 1 and 2 are read and migrated. `tb_vcs_backend` gains four
+optional members.
+
+Memory-safety faults found while documenting the headers are fixed (#720):
+uses after free when an edit's callback destroyed its tree view, table or
+model; out-of-bounds reads for the largest sash index and for more than 64
+Vulkan command lists; offsets from NULL for bitmaps and texts with no bytes;
+a data race in `tb_build_host_target`; and assertions placed after the
+dereference they guard. `tb_aabb_from_points()` now takes zero points. 
+`tb_renderer_set_anisotropy()` takes 1, 2, 4, 8 or 16 and nothing else.
+
+Failures that public functions swallowed are now returned (#721).
+**Breaking:** `tb_rhi_submit()` and `tb_render_graph_execute()` return a
+`tb_rhi_result` and give the submission's number through an out parameter;
+`tb_scene_stack_push()` and `tb_scene_stack_replace()` return a
+`tb_scene_result`, `TB_SCENE_TOO_LARGE` for a scene with no room for the
+stack's behaviors. `tb_scene_load()` and `tb_scene_spawn()` report errors
+that only the merged scene has; removing or clearing a log handler whose
+last flush fails returns `TB_LOG_IO`; a refused swap chain resize keeps its
+images; released clips are no longer dropped past 64; and
+`tb_doc_render_json()` writes U+FFFD for text that is not UTF-8. Functions
+now do what their comments say (#722): radio menu items, nine-slice
+painting under a view, a palette's appearance, sliders that only clamp,
+`tb_script_defines()`, a spin box's caret, and stale handles that give
+false. The reference check accepts only a function's own result names in
+`@return` (#740).
+
+Scripts behave as Ruby does in more places (#457): Integer bit operations
+refuse what is not an Integer; rounding an Integer to negative digits is
+right; `pow` with a modulus no longer overflows; `%e`, `%f`, `%g` and
+`Float#to_s` are exact, padded and signed as in Ruby; implicit `super`
+passes keyword arguments; `block_given?` inside `define_method` asks the
+scope the body was written in; `nil&.attr += x` is nil; `begin ... end
+while` runs its body first; `"\u12"` is an error; and `$-w` is a global.
