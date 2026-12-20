@@ -280,6 +280,15 @@ TB_TEST(save_games, opening_needs_a_registered_format)
     options.store = (tb_save_store_options){0};
     TB_TEST_EXPECT_UINT(tb_save_games_open(&options, &games), ==, TB_SAVE_INVALID);
     TB_TEST_EXPECT_POINTER(games, ==, NULL);
+
+    /* The rotation's limit is public, so a caller can check against it. */
+    options.store = (tb_save_store_options){.storage = &table};
+    options.autosave_count = TB_SAVE_MOST_AUTOSAVES + 1;
+    TB_TEST_EXPECT_UINT(tb_save_games_open(&options, &games), ==, TB_SAVE_INVALID);
+    TB_TEST_EXPECT_POINTER(games, ==, NULL);
+    options.autosave_count = TB_SAVE_MOST_AUTOSAVES;
+    TB_TEST_REQUIRE_UINT(tb_save_games_open(&options, &games), ==, TB_SAVE_OK);
+    tb_save_games_close(games);
     tb_data_registry_destroy(registry);
 }
 
