@@ -274,3 +274,54 @@ assert('an exception crosses many method frames to its rescue') do
   raised = assert_raise(IndexError) { klass.new.deep(50) }
   assert_equal 'bottom', raised.message
 end
+
+class VmKeywordParent
+  def keywords(a:, b: 2, **rest)
+    [a, b, rest]
+  end
+
+  def mixed(x, y = 1, *more, a:, b: 2)
+    [x, y, more, a, b]
+  end
+end
+
+class VmKeywordChild < VmKeywordParent
+  def keywords(a:, b: 3)
+    super
+  end
+
+  def mixed(x, y = 5, *more, a:, b: 4)
+    a = a * 10
+    super
+  end
+end
+
+class VmKeywordRestChild < VmKeywordParent
+  def keywords(a:, **rest)
+    super
+  end
+end
+
+class VmKeywordBlockChild < VmKeywordParent
+  def keywords(a:, b: 3)
+    [1].map do |unused|
+      super
+    end.first
+  end
+end
+
+assert('implicit super passes keyword arguments as they are now') do
+  assert_equal [1, 3, {}], VmKeywordChild.new.keywords(a: 1)
+  assert_equal [1, 5, {}], VmKeywordChild.new.keywords(a: 1, b: 5)
+  assert_equal [7, 5, [], 10, 4], VmKeywordChild.new.mixed(7, a: 1)
+  assert_equal [7, 8, [9], 10, 6], VmKeywordChild.new.mixed(7, 8, 9, a: 1, b: 6)
+end
+
+assert('implicit super passes the remaining keywords with the named ones') do
+  assert_equal [1, 2, {c: 3}], VmKeywordRestChild.new.keywords(a: 1, c: 3)
+  assert_equal [1, 5, {}], VmKeywordRestChild.new.keywords(a: 1, b: 5)
+end
+
+assert('implicit super in a block passes the method\'s keyword arguments') do
+  assert_equal [1, 3, {}], VmKeywordBlockChild.new.keywords(a: 1)
+end

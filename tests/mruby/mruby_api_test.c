@@ -9,6 +9,7 @@
 #include "badger/str.h"
 
 #include <mruby.h>
+#include <mruby/array.h>
 #include <mruby/class.h>
 #include <mruby/compile.h>
 #include <mruby/data.h>
@@ -493,6 +494,31 @@ TB_TEST(mruby_api, class_variables_from_c)
     tb_api_cv_lookup missing = {singleton, mrb_intern_lit(mrb, "@@missing")};
     TB_TEST_EXPECT(
         tb_api_raised(mrb, tb_api_rescue(mrb, tb_api_cv_get, &missing), E_NAME_ERROR, NULL));
+    mrb_close(mrb);
+}
+
+/* A class variable written through a singleton class is the one its
+ * attached class inherits, as a read through the singleton class finds: the
+ * write must not give the subclass a second variable of the same name. */
+TB_TEST(mruby_api, class_variables_set_through_a_singleton_class_reach_the_superclass)
+{
+    mrb_state *mrb = mrb_open();
+    TB_TEST_REQUIRE(mrb != NULL);
+    mrb_sym shared = mrb_intern_lit(mrb, "@@shared");
+    struct RClass *base = mrb_define_class(mrb, "ApiSingletonBase", mrb->object_class);
+    struct RClass *derived = mrb_define_class(mrb, "ApiSingletonDerived", base);
+    mrb_value base_value = mrb_obj_value(base);
+    mrb_value derived_value = mrb_obj_value(derived);
+    mrb_cv_set(mrb, base_value, shared, mrb_fixnum_value(1));
+
+    mrb_value singleton = mrb_singleton_class(mrb, derived_value);
+    mrb_cv_set(mrb, singleton, shared, mrb_fixnum_value(2));
+
+    TB_TEST_EXPECT(mrb_obj_eq(mrb, mrb_cv_get(mrb, base_value, shared), mrb_fixnum_value(2)));
+    TB_TEST_EXPECT(mrb_obj_eq(mrb, mrb_cv_get(mrb, derived_value, shared), mrb_fixnum_value(2)));
+    mrb_value own = mrb_funcall(mrb, derived_value, "class_variables", 1, mrb_false_value());
+    TB_TEST_REQUIRE(mrb->exc == NULL);
+    TB_TEST_EXPECT_INT(RARRAY_LEN(own), ==, 0);
     mrb_close(mrb);
 }
 

@@ -218,6 +218,39 @@ TB_TEST(mruby_parser, the_lexer_reports_malformed_tokens)
     tb_parser_expect_errors(cases, TB_TEST_COUNT_OF(cases));
 }
 
+/* A \u escape without braces takes exactly four hex digits, as Ruby's does:
+ * fewer is an error, not the code point the digits spell. */
+TB_TEST(mruby_parser, a_bare_unicode_escape_needs_four_hex_digits)
+{
+    static const tb_parser_error_case cases[] = {
+        {"x = \"\\u12\"", "invalid Unicode escape", 1},
+        {"x = \"\\u123\"", "invalid Unicode escape", 1},
+        {"x = \"\\u1\"", "invalid Unicode escape", 1},
+        {"x = ?\\u12", "invalid Unicode escape", 1},
+    };
+    tb_parser_expect_errors(cases, TB_TEST_COUNT_OF(cases));
+
+    mrb_state *mrb = tb_parser_open();
+    mrb_value result = mrb_load_string(mrb, "\"\\u0041\\u00e9z\"");
+    TB_TEST_REQUIRE(mrb->exc == NULL);
+    TB_TEST_REQUIRE(mrb_string_p(result));
+    TB_TEST_EXPECT_STRING(mrb_str_to_cstr(mrb, result), ==, "A\xc3\xa9z");
+    mrb_close(mrb);
+}
+
+/* $- and one letter is one global variable's name ($-w, $-v), as in Ruby. */
+TB_TEST(mruby_parser, a_dash_global_takes_its_letter)
+{
+    mrb_state *mrb = tb_parser_open();
+    mrb_value result = mrb_load_string(mrb, "$-w = 5\n$-w + 1");
+    TB_TEST_REQUIRE(mrb->exc == NULL);
+    TB_TEST_EXPECT(mrb_integer_p(result) && mrb_integer(result) == 6);
+    result = mrb_load_string(mrb, "$-v = 2\n$-w * $-v");
+    TB_TEST_REQUIRE(mrb->exc == NULL);
+    TB_TEST_EXPECT(mrb_integer_p(result) && mrb_integer(result) == 10);
+    mrb_close(mrb);
+}
+
 /* Ordinary syntax errors, which Bison describes by the token it met and the
  * tokens it expected, and their lines. */
 TB_TEST(mruby_parser, syntax_errors_name_the_unexpected_token)
@@ -754,6 +787,53 @@ TB_TEST(mruby_parser, a_parse_out_of_memory_fails_cleanly)
         {
             saw_error = true;
             TB_TEST_EXPECT(parser->tree == NULL);
+        }
+        else
+        {
+            TB_TEST_EXPECT(parser->tree != NULL);
+            succeeded = failing.failures == 0;
+        }
+        mrb_parser_free(parser);
+    }
+    TB_TEST_EXPECT(saw_error);
+    TB_TEST_EXPECT(succeeded);
+    mrb_close(mrb);
+}
+
+/* With errors captured, running out of memory is reported as an error
+ * without allocating: recording the message must not need the memory that
+ * ran out, or the parser would fail again in its own handler, forever. */
+TB_TEST(mruby_parser, a_parse_capturing_errors_out_of_memory_fails_cleanly)
+{
+    static const char source[] = "def captured(a, b = 2)\n"
+                                 "  [a, b, \"#{a} and #{b}\", :symbol_of_some_length]\n"
+                                 "end\n";
+    mrb_state *mrb = tb_parser_open();
+    tb_parser_failing failing = {0};
+    bool saw_error = false;
+    bool succeeded = false;
+    for (size_t successes = TB_PARSER_OWN_ALLOCATIONS;
+         successes < TB_PARSER_MAX_FAILURES && !succeeded; successes++)
+    {
+        mrb_ccontext *context = mrb_ccontext_new(mrb);
+        TB_TEST_REQUIRE(context != NULL);
+        context->capture_errors = TRUE;
+        tb_parser_fail_after(mrb, &failing, successes);
+        struct mrb_parser_state *parser =
+            mrb_parse_nstring(mrb, source, sizeof(source) - 1, context);
+        tb_parser_stop_failing(mrb);
+        mrb->exc = NULL;
+        mrb_ccontext_free(mrb, context);
+        if (parser == NULL)
+        {
+            continue;
+        }
+        if (parser->nerr > 0)
+        {
+            saw_error = true;
+            TB_TEST_EXPECT(parser->tree == NULL);
+            TB_TEST_EXPECT(tb_parser_contains(parser->error_buffer[0].message,
+                                              "memory allocation error"));
         }
         else
         {
