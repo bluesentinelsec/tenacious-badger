@@ -1482,7 +1482,10 @@ TB_API void tb_gui_feed_navigation(tb_gui *gui, tb_gui_nav action);
  * @param modifiers #tb_modifier bits; a key with others held is another key.
  * @param action #TB_GUI_NAV_NONE unmaps the key.
  * @return false, changing nothing, for a key or action out of range, for #TB_KEY_UNKNOWN, or for
- * modifiers with bits that are not #tb_modifier's.
+ * modifiers with bits that are not #tb_modifier's. Unknown bits are refused here and ignored by
+ * tb_gui_key_action() on purpose: a mapping comes from the caller's configuration, where an
+ * unknown bit is a mistake to report, and a key pressed comes from a device, which may hold bits
+ * no mapping names.
  */
 TB_API bool tb_gui_map_key(tb_gui *gui, tb_key key, uint32_t modifiers, tb_gui_nav action);
 
@@ -1490,7 +1493,9 @@ TB_API bool tb_gui_map_key(tb_gui *gui, tb_key key, uint32_t modifiers, tb_gui_n
  * #TB_GUI_NAV_NONE for none.
  * @param gui Required.
  * @param key Any key.
- * @param modifiers #tb_modifier bits; other bits are ignored.
+ * @param modifiers #tb_modifier bits; other bits are ignored, since a key comes from a device,
+ * which may report modifiers no mapping can name (tb_gui_map_key() refuses them, since a mapping
+ * comes from configuration).
  * @return The action; #TB_GUI_NAV_NONE for a key that is not mapped. */
 TB_API tb_gui_nav tb_gui_key_action(const tb_gui *gui, tb_key key, uint32_t modifiers);
 
