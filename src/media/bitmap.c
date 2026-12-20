@@ -427,6 +427,12 @@ uint8_t *tb_bitmap_row(tb_bitmap *bitmap, uint32_t y)
 {
     TB_ASSERT(bitmap != NULL);
     TB_ASSERT_MSG(y < bitmap->height, "a row of the bitmap");
+    /* A bitmap of no pixels may have rows and a stride: no offset is
+     * taken from its NULL. */
+    if (bitmap->pixels == NULL)
+    {
+        return NULL;
+    }
     return bitmap->pixels + (size_t)y * bitmap->stride;
 }
 
@@ -434,6 +440,10 @@ const uint8_t *tb_bitmap_const_row(const tb_bitmap *bitmap, uint32_t y)
 {
     TB_ASSERT(bitmap != NULL);
     TB_ASSERT_MSG(y < bitmap->height, "a row of the bitmap");
+    if (bitmap->pixels == NULL)
+    {
+        return NULL;
+    }
     return bitmap->pixels + (size_t)y * bitmap->stride;
 }
 

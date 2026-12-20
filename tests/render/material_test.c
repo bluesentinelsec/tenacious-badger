@@ -2,6 +2,7 @@
  * textures know their size and mip chain, borrowed textures stay their
  * caller's, and frames draw materials beside plain meshes as the
  * anisotropy changes. */
+#include "badger/assert.h"
 #include "badger/canvas.h"
 #include "badger/engine_settings.h"
 #include "badger/material.h"
@@ -246,4 +247,45 @@ TB_TEST(material_settings, anisotropic_filtering_comes_from_the_setting)
                          TB_SETTING_OK);
     TB_TEST_EXPECT_UINT(tb_engine_settings_anisotropy(&engine), ==, 16);
     tb_settings_destroy(settings);
+}
+
+typedef struct anisotropy_request
+{
+    tb_renderer *renderer;
+    uint32_t anisotropy;
+} anisotropy_request;
+
+static void set_the_anisotropy(void *context)
+{
+    const anisotropy_request *const request = context;
+
+    tb_renderer_set_anisotropy(request->renderer, request->anisotropy);
+}
+
+/* The anisotropy a renderer takes is one the setting offers, 1, 2, 4, 8 or
+ * 16: any other, though within them, breaks the contract rather than
+ * reaching the sampler. */
+TB_TEST(material_settings, an_anisotropy_the_setting_does_not_offer_violates_the_contract)
+{
+    static const uint32_t refused[] = {0, 3, 5, 6, 7, 9, 12, 15, 17, 32};
+    static const uint32_t taken[] = {1, 2, 4, 8, 16};
+    screen opened = {0};
+
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("the engine was built without assertions");
+    }
+    open_screen(&opened, 0);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(refused); index++)
+    {
+        anisotropy_request request = {.renderer = opened.renderer, .anisotropy = refused[index]};
+
+        TB_TEST_CONTEXT("anisotropy %u", refused[index]);
+        TB_TEST_EXPECT_TRAP(set_the_anisotropy, &request, "an anisotropy of 1, 2, 4, 8 or 16");
+    }
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(taken); index++)
+    {
+        tb_renderer_set_anisotropy(opened.renderer, taken[index]);
+    }
+    close_screen(&opened);
 }

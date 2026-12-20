@@ -96,30 +96,11 @@ static bool tb_build_colors(const tb_script_console *console, tb_color_when when
  * The target.
  * ------------------------------------------------------------------------- */
 
-/* The processor this program was compiled for, as targets name it. */
-static const char *tb_build_host_arch(void)
-{
-#if defined(__aarch64__) || defined(_M_ARM64)
-    return "arm64";
-#elif defined(__x86_64__) || defined(_M_X64)
-    return "x64";
-#else
-    return "unknown";
-#endif
-}
-
+/* A constant of the host's, made when compiled: no first call writes it,
+ * so threads read it at once with no lock. */
 const char *tb_build_host_target(void)
 {
-    static char target[32] = {0};
-    if (target[0] == '\0')
-    {
-        char *made = tb_fmt_string(NULL, "%s-%s", tb_build_host()->os, tb_build_host_arch());
-        size_t length = tb_str_length(made);
-        TB_ASSERT(length < sizeof(target));
-        memcpy(target, made, length + 1);
-        tb_str_free(NULL, made);
-    }
-    return target;
+    return tb_build_host()->target;
 }
 
 /* Checks the target; false, said, for any but the host's. */

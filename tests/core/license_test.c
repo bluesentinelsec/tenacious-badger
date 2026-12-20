@@ -1,6 +1,7 @@
 /* Licenses by SPDX identifier: those known, expressions of them, the
  * escape for any other, and the suggestions a user gets for a near miss,
  * as docs/badger-new.md shows them. */
+#include "badger/assert.h"
 #include "badger/license.h"
 
 #include "badger/str.h"
@@ -119,4 +120,20 @@ TB_TEST(core_license, results_have_reasons)
     TB_TEST_EXPECT_STRING(tb_license_result_name(TB_LICENSE_EMPTY), ==, "no license given");
     TB_TEST_EXPECT(tb_str_length(tb_license_result_name(TB_LICENSE_EXPRESSION)) > 0);
     TB_TEST_EXPECT_STRING(tb_license_result_name((tb_license_result)99), ==, "unknown result");
+}
+
+static void check_no_license(void *context)
+{
+    (void)tb_license_check(context);
+}
+
+/* NULL is no license: the function's own assertion says so, before the
+ * text is read. */
+TB_TEST(core_license, a_null_license_violates_the_contract)
+{
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("the engine was built without assertions");
+    }
+    TB_TEST_EXPECT_TRAP(check_no_license, NULL, "license != NULL");
 }

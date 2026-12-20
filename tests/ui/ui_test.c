@@ -2,6 +2,7 @@
  * drags, keys, and text, frame by frame, and what each widget returns and
  * draws. A window is never under the mouse in its first frame, which has
  * not been drawn yet, so each case draws a frame before it points at one. */
+#include "badger/assert.h"
 #include "badger/font_catalog.h"
 #include "badger/str.h"
 
@@ -1345,4 +1346,65 @@ TB_TEST(ui_theme, fonts_are_bold_only_when_the_caller_asks)
     TB_TEST_EXPECT_FLOAT(fonts.size, ==, 13.0f);
     tb_ui_fonts_close(&fonts);
     tb_font_catalog_destroy(catalog);
+}
+
+static void plot_in_no_ui(void *context)
+{
+    static const float values[] = {1.0f, 2.0f};
+    tb_ui_plot(context, "plot", values, 2, 0.0f, 2.0f, 0.0f);
+}
+
+static void select_in_no_ui(void *context)
+{
+    (void)tb_ui_selectable(context, "item", false);
+}
+
+static void tooltip_in_no_ui(void *context)
+{
+    tb_ui_tooltip(context, "tip");
+}
+
+static void wrap_text_in_no_ui(void *context)
+{
+    tb_ui_text_wrapped(context, "text");
+}
+
+static void begin_a_table_in_no_ui(void *context)
+{
+    tb_ui_begin_table(context, "table", 1, NULL, NULL);
+}
+
+static void begin_a_panel_in_no_ui(void *context)
+{
+    tb_ui_begin_panel(context, "panel", 0.0f);
+}
+
+static void lay_a_row_in_no_ui(void *context)
+{
+    tb_ui_row(context, 2, NULL);
+}
+
+static void add_no_event(void *context)
+{
+    tb_ui_input_add_event(context, NULL);
+}
+
+/* A required pointer that is NULL is caught by the function's own
+ * assertion, which says which one, before anything is read through it. */
+TB_TEST(ui_contract, a_null_ui_or_event_violates_the_contract)
+{
+    tb_ui_input input = {0};
+
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("the engine was built without assertions");
+    }
+    TB_TEST_EXPECT_TRAP(plot_in_no_ui, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(select_in_no_ui, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(tooltip_in_no_ui, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(wrap_text_in_no_ui, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(begin_a_table_in_no_ui, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(begin_a_panel_in_no_ui, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(lay_a_row_in_no_ui, NULL, "ui != NULL");
+    TB_TEST_EXPECT_TRAP(add_no_event, &input, "event != NULL");
 }

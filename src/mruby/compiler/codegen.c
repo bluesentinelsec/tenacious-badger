@@ -63,6 +63,10 @@ typedef struct scope
     uint32_t lastpc;
     uint32_t lastlabel;
     uint16_t ainfo;
+    /* The keyword parameters of a method's scope, and whether it also takes
+     * the rest of the keywords (**), for an implicit super to pass on. */
+    node *keywords;
+    mrb_bool keyword_rest : 1;
     mrb_bool mscope : 1;
 
     struct loopinfo *loop;
@@ -1978,6 +1982,8 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
             {
                 kwrest = 1;
             }
+            s->keywords = kwds;
+            s->keyword_rest = kwrest != 0;
             mrb_assert(nint(tail->car) == NODE_ARGS_TAIL);
             mrb_assert(node_len(tail) == 4);
 
@@ -3157,6 +3163,54 @@ static void gen_blkmove(codegen_scope *s, uint16_t ainfo, int lv)
     push();
 }
 
+/* An implicit super passes the method's keyword parameters as they are now,
+ * as Ruby does: name: value for each, then the rest of the keywords (**).
+ * OP_ARGARY has put the arguments at cursp(), the keyword dictionary after
+ * them and the block after that; the dictionary no longer holds the named
+ * keywords, which OP_KARG took out of it as it bound them, so a new hash
+ * built at the register after the block replaces it. lv is how many scopes
+ * out the method's scope, method, is. */
+static void gen_zsuper_keywords(codegen_scope *s, codegen_scope *method, int lv)
+{
+    uint16_t arguments = cursp();
+    uint16_t dictionary = (uint16_t)(arguments + 1);
+    int pairs = 0;
+
+    push_n(3); /* the arguments, the dictionary and the block */
+    for (node *keyword = method->keywords; keyword; keyword = keyword->cdr)
+    {
+        mrb_sym name = nsym(keyword->car->cdr->car);
+        int index = lv_idx(method, name);
+
+        genop_2(s, OP_LOADSYM, cursp(), new_sym(s, name));
+        push();
+        if (lv == 0)
+        {
+            gen_move(s, cursp(), index, 1);
+        }
+        else
+        {
+            genop_3(s, OP_GETUPVAR, cursp(), index, lv - 1);
+        }
+        push();
+        pairs++;
+    }
+    pop_n(pairs * 2);
+    genop_2(s, OP_HASH, cursp(), pairs);
+    push();
+    if (method->keyword_rest)
+    {
+        gen_move(s, cursp(), dictionary, 1);
+        push();
+        pop_n(2);
+        genop_1(s, OP_HASHCAT, cursp());
+        push();
+    }
+    pop();
+    gen_move(s, dictionary, cursp(), 1);
+    pop_n(3);
+}
+
 static void codegen(codegen_scope *s, node *tree, int val)
 {
     int nt;
@@ -3518,9 +3572,18 @@ static void codegen(codegen_scope *s, node *tree, int val)
     break;
 
     case NODE_WHILE:
-    case NODE_UNTIL: {
+    case NODE_UNTIL:
+    case NODE_DO_WHILE:
+    case NODE_DO_UNTIL: {
         node *condition = tree->car;
-        int loop_type = nt;
+        /* begin ... end while runs its body before the first test: the loop
+         * is entered at the body, past the test. */
+        mrb_bool body_first = nt == NODE_DO_WHILE || nt == NODE_DO_UNTIL;
+        int loop_type = NODE_UNTIL;
+        if (nt == NODE_WHILE || nt == NODE_DO_WHILE)
+        {
+            loop_type = NODE_WHILE;
+        }
         if (canonical(s))
         {
             mrb_bool negated = FALSE;
@@ -3530,37 +3593,38 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 loop_type = loop_type == NODE_WHILE ? NODE_UNTIL : NODE_WHILE;
             }
         }
+        /* A constant test that ends the loop skips a loop that tests first;
+         * one that runs its body first still runs it once. */
+        mrb_bool ends_at_once = FALSE;
         if (true_always(condition))
         {
-            if (loop_type == NODE_UNTIL)
-            {
-                if (val)
-                {
-                    genop_1(s, OP_LOADNIL, cursp());
-                    push();
-                }
-                goto exit;
-            }
+            ends_at_once = loop_type == NODE_UNTIL;
         }
         else if (false_always(condition))
         {
-            if (loop_type == NODE_WHILE)
+            ends_at_once = loop_type == NODE_WHILE;
+        }
+        if (ends_at_once && !body_first)
+        {
+            if (val)
             {
-                if (val)
-                {
-                    genop_1(s, OP_LOADNIL, cursp());
-                    push();
-                }
-                goto exit;
+                genop_1(s, OP_LOADNIL, cursp());
+                push();
             }
+            goto exit;
         }
 
         uint32_t pos = JMPLINK_START;
+        uint32_t enter = JMPLINK_START;
         struct loopinfo *lp = loop_push(s, LOOP_NORMAL);
 
         if (!val)
         {
             lp->reg = -1;
+        }
+        if (body_first)
+        {
+            enter = genjmp_0(s, OP_JMP);
         }
         lp->pc0 = new_label(s);
         codegen(s, condition, VAL);
@@ -3572,6 +3636,10 @@ static void codegen(codegen_scope *s, node *tree, int val)
         else
         {
             pos = genjmp2_0(s, OP_JMPIF, cursp(), NOVAL);
+        }
+        if (body_first)
+        {
+            dispatch(s, enter);
         }
         lp->pc1 = new_label(s);
         genop_0(s, OP_NOP); /* for redo */
@@ -3894,6 +3962,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         mrb_int len;
         const char *name = mrb_sym_name_len(s->mrb, sym, &len);
         int idx, callargs = -1, vsp = -1;
+        /* The jump past the whole assignment when a &. receiver is nil. */
+        uint32_t safe_skip = JMPLINK_START;
+        mrb_bool safe = nint(tree->car->car) == NODE_SCALL;
 
         if ((len == 2 && name[0] == '|' && name[1] == '|') &&
             (nint(tree->car->car) == NODE_CONST || nint(tree->car->car) == NODE_CVAR))
@@ -3920,7 +3991,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
             dispatch(s, noexc);
             loop_pop(s, NOVAL);
         }
-        else if (nint(tree->car->car) == NODE_CALL)
+        else if (nint(tree->car->car) == NODE_CALL || safe)
         {
             node *n = tree->car->cdr;
             int base, i, nargs = 0;
@@ -3934,6 +4005,16 @@ static void codegen(codegen_scope *s, node *tree, int val)
             codegen(s, n->car, VAL); /* receiver */
             idx = new_sym(s, nsym(n->cdr->car));
             base = cursp() - 1;
+            if (safe)
+            {
+                /* recv&.name op= value is nil, and evaluates neither the
+                 * reader, the value nor the writer, when recv is nil. */
+                if (val)
+                {
+                    gen_move(s, vsp, base, 1);
+                }
+                safe_skip = genjmp2_0(s, OP_JMPNIL, base, 1);
+            }
             if (n->cdr->cdr->car)
             {
                 nargs = gen_values(s, n->cdr->cdr->car->car, VAL, 13);
@@ -3986,7 +4067,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
             {
                 gen_move(s, vsp, cursp(), 1);
             }
-            if (nint(tree->car->car) == NODE_CALL)
+            if (callargs >= 0)
             {
                 if (callargs == CALL_MAXARGS)
                 {
@@ -4007,6 +4088,10 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 gen_assignment(s, tree->car, NULL, cursp(), val);
             }
             dispatch(s, pos);
+            if (safe)
+            {
+                dispatch(s, safe_skip);
+            }
             goto exit;
         }
         codegen(s, tree->cdr->cdr->car, VAL);
@@ -4075,6 +4160,10 @@ static void codegen(codegen_scope *s, node *tree, int val)
             pop();
             idx = new_sym(s, attrsym(s, nsym(tree->car->cdr->cdr->car)));
             genop_3(s, OP_SEND, cursp(), idx, callargs);
+            if (safe)
+            {
+                dispatch(s, safe_skip);
+            }
         }
     }
     break;
@@ -4197,6 +4286,10 @@ static void codegen(codegen_scope *s, node *tree, int val)
             /* keyword arguments */
             if (ainfo & 0x1)
             {
+                if (s2 && s2->keywords)
+                {
+                    gen_zsuper_keywords(s, s2, lv);
+                }
                 n |= CALL_MAXARGS << 4;
                 push();
             }

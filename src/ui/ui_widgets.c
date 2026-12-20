@@ -138,14 +138,14 @@ void tb_ui_heading(tb_ui *ui, const char *text)
 
 void tb_ui_text_wrapped(tb_ui *ui, const char *text)
 {
+    TB_ASSERT(ui != NULL);
+    TB_ASSERT(text != NULL);
     const tb_ui_container *container = NULL;
     float width = 0.0f;
     tb_vec2 size = {0};
     tb_canvas_rect item = {0};
     const tb_text whole = tb_text_from_cstr(text);
 
-    TB_ASSERT(ui != NULL);
-    TB_ASSERT(text != NULL);
     container = tb_ui_top(ui);
     width = container->columns > 0 ? container->column_width[container->column]
                                    : container->right - container->left;
@@ -179,11 +179,11 @@ static void tb_ui_extent(const float *values, size_t count, float *min, float *m
 void tb_ui_plot(tb_ui *ui, const char *label, const float *values, size_t count, float min,
                 float max, float height)
 {
+    TB_ASSERT(ui != NULL);
+    TB_ASSERT(values != NULL || count == 0);
     tb_canvas_rect item = {0};
     const tb_vec2 padding = {ui->theme.frame_padding.y, ui->theme.frame_padding.y};
 
-    TB_ASSERT(ui != NULL);
-    TB_ASSERT(values != NULL || count == 0);
     item = tb_ui_next_item(ui, 0.0f, height > 0.0f ? height : 3.0f * ui->frame_height, true);
     tb_ui_fill(ui, item, ui->theme.frame_rounding, tb_ui_color_of(ui, TB_UI_COLOR_FRAME), 0);
     tb_ui_outline(ui, item, ui->theme.frame_rounding, ui->theme.border,
@@ -375,13 +375,13 @@ bool tb_ui_radio(tb_ui *ui, const char *label, int32_t *value, int32_t option)
 
 bool tb_ui_selectable(tb_ui *ui, const char *label, bool selected)
 {
+    TB_ASSERT(ui != NULL);
+    TB_ASSERT(label != NULL);
     tb_ui_id id = 0;
     tb_canvas_rect item = {0};
     tb_ui_interaction interaction = {0};
     const float padding = ui->theme.frame_padding.x;
 
-    TB_ASSERT(ui != NULL);
-    TB_ASSERT(label != NULL);
     id = tb_ui_get_id(ui, label);
     item = tb_ui_next_item(ui, 0.0f, ui->frame_height, true);
     interaction = tb_ui_interact(ui, id, item, false);
@@ -925,12 +925,12 @@ bool tb_ui_color_edit(tb_ui *ui, const char *label, tb_vec4 *color)
 
 void tb_ui_tooltip(tb_ui *ui, const char *text)
 {
+    TB_ASSERT(ui != NULL);
+    TB_ASSERT(text != NULL);
     tb_ui_container layer = {0};
     const tb_vec2 padding = ui->theme.frame_padding;
     const tb_text whole = tb_text_from_cstr(text);
 
-    TB_ASSERT(ui != NULL);
-    TB_ASSERT(text != NULL);
     if (ui->last_id == 0 || !ui->last_hot || ui->last_id != ui->hover_id || ui->active != 0 ||
         ui->hover_seconds < (double)ui->theme.tooltip_delay)
     {

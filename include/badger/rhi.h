@@ -1113,7 +1113,8 @@ TB_API void tb_rhi_command_list_discard(tb_rhi_command_list *list);
  * @param device Required non-null.
  * @param lists Required non-null unless `count` is 0; `count` lists of this device, each out of
  * any pass. Each is given back, whatever the result: none may be used again.
- * @param count How many lists; 0 makes a submission of no work, a point to wait for.
+ * @param count How many lists, 0 or more: every backend takes as many as it is given; 0 makes a
+ * submission of no work, a point to wait for.
  * @param[out] submission Required: receives the submission's number, more than any before, on
  * success and on failure alike. It completes even when the lists ran nothing, so that
  * tb_rhi_wait() on it never waits for work that will not come.

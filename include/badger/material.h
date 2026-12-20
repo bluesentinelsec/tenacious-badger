@@ -221,7 +221,8 @@ TB_API void tb_renderer_draw_mesh_material(tb_renderer *renderer, const tb_mesh 
  * (tb_engine_settings_anisotropy()).
  * @param renderer Required.
  * @param anisotropy Texels a sample blends along a slope at most: 1 (off),
- * 2, 4, 8 or 16.
+ * 2, 4, 8 or 16. Any other, 3 or 0 among them, violates the contract, which
+ * an assertion catches.
  */
 TB_API void tb_renderer_set_anisotropy(tb_renderer *renderer, uint32_t anisotropy);
 

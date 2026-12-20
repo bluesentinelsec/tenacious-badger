@@ -256,3 +256,19 @@ TB_TEST(canvas_text, forgetting_a_font_inside_a_frame_traps)
     (void)end(opened.renderer);
     close_screen(&opened);
 }
+
+static void measure_with_no_renderer(void *context)
+{
+    (void)tb_canvas_measure_text(NULL, context, TB_TEXT("text"), 16.0f, NULL);
+}
+
+/* No renderer is caught by the function's own assertion, before its view
+ * is read. The font is never reached, so none is needed. */
+TB_TEST(canvas_text, measuring_with_no_renderer_violates_the_contract)
+{
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("assertions disabled");
+    }
+    TB_TEST_EXPECT_TRAP(measure_with_no_renderer, NULL, "renderer != NULL");
+}

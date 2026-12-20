@@ -152,12 +152,25 @@ void tb_build_generator_arguments(const tb_build_session *session, tb_build_stri
  * The host adapter (build_host_<os>.c, chosen by CMake).
  * ------------------------------------------------------------------------- */
 
+/* The processor this program was compiled for, as targets name it: a
+ * string literal, so that each host's target is a constant. */
+#if defined(__aarch64__) || defined(_M_ARM64)
+#define TB_BUILD_HOST_ARCH "arm64"
+#elif defined(__x86_64__) || defined(_M_X64)
+#define TB_BUILD_HOST_ARCH "x64"
+#else
+#define TB_BUILD_HOST_ARCH "unknown"
+#endif
+
 typedef struct tb_build_host_info
 {
     const char *os;                /* "windows", "macos" or "linux". */
     const char *executable_suffix; /* ".exe" or "". */
     bool zip;                      /* Archives are .zip; otherwise .tar.gz. */
     bool strip;                    /* A release program is stripped as it is installed. */
+    /* `<os>-<arch>`, a constant made when compiled: reading it needs no
+     * lock (tb_build_host_target()). */
+    const char *target;
 } tb_build_host_info;
 
 /* This operating system's. */

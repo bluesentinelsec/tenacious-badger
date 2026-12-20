@@ -46,7 +46,11 @@ float tb_plane_signed_distance(tb_plane plane, tb_vec3 point)
 
 tb_aabb tb_aabb_from_points(const tb_vec3 *points, size_t count)
 {
-    TB_ASSERT_MSG(points != NULL && count > 0, "a box holds at least one point");
+    TB_ASSERT_MSG(points != NULL || count == 0, "points != NULL");
+    if (count == 0)
+    {
+        return (tb_aabb){0};
+    }
     tb_aabb box = {.minimum = points[0], .maximum = points[0]};
 
     for (size_t index = 1; index < count; index++)

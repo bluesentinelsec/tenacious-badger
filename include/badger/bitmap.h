@@ -281,13 +281,13 @@ TB_API const uint8_t *tb_bitmap_const_pixels(const tb_bitmap *bitmap);
 /** @brief The first byte of a row, to change.
  * @param bitmap Required. @param y Below the height.
  * @return The first byte of row `y`, in the pixels tb_bitmap_pixels() gives, valid until those are
- * released. */
+ * released; NULL for a bitmap of no pixels, such as one no pixels wide. */
 TB_API uint8_t *tb_bitmap_row(tb_bitmap *bitmap, uint32_t y);
 
 /** @brief The first byte of a row, to read.
  * @param bitmap Required. @param y Below the height.
  * @return The first byte of row `y`, in the pixels tb_bitmap_const_pixels() gives, valid until
- * those are released. */
+ * those are released; NULL for a bitmap of no pixels, such as one no pixels wide. */
 TB_API const uint8_t *tb_bitmap_const_row(const tb_bitmap *bitmap, uint32_t y);
 
 /**

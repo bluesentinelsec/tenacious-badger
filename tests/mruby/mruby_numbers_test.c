@@ -30,15 +30,19 @@ static bool tb_numbers_format(char *buffer, size_t size, mrb_float value, int fo
     return length >= 0 && tb_str_length(buffer) == (size_t)length;
 }
 
-/* A buffer too small for the shortest exponent form gets a lone '?', or an
- * empty string if even that does not fit, and a length that says so. */
-TB_TEST(mruby_numbers, a_tiny_buffer_gets_a_question_mark)
+/* A buffer too small for the conversion gets what fits of it, terminated, as
+ * snprintf's does, and the length of the whole conversion says it did not
+ * fit; a buffer of no bytes gets nothing. */
+TB_TEST(mruby_numbers, a_small_buffer_gets_what_fits_and_the_whole_length)
 {
     char buffer[TB_NUMBERS_WIDE_BUFFER] = {0};
-    TB_TEST_EXPECT_INT(mrb_format_float(1.5, buffer, 7, 'g', 6, '\0'), ==, 1);
-    TB_TEST_EXPECT_STRING(buffer, ==, "?");
-    TB_TEST_EXPECT_INT(mrb_format_float(1.5, buffer, 1, 'g', 6, '\0'), ==, 0);
+    TB_TEST_EXPECT_INT(mrb_format_float(1.5, buffer, 3, 'f', 6, '\0'), ==, 8);
+    TB_TEST_EXPECT_STRING(buffer, ==, "1.");
+    TB_TEST_EXPECT_INT(mrb_format_float(1.5, buffer, 1, 'g', 6, '\0'), ==, 3);
     TB_TEST_EXPECT_STRING(buffer, ==, "");
+    buffer[0] = 'x';
+    TB_TEST_EXPECT_INT(mrb_format_float(1.5, buffer, 0, 'g', 6, '\0'), ==, 3);
+    TB_TEST_EXPECT(buffer[0] == 'x');
 }
 
 /* Infinities and NaN are written in the case of the conversion, after their
@@ -56,31 +60,37 @@ TB_TEST(mruby_numbers, infinities_and_nan_follow_the_case_of_the_format)
     TB_TEST_EXPECT_STRING(buffer, ==, "NAN");
 }
 
-/* A precision that would overflow the buffer is cut to what fits, for a value
- * below one in fixed and exponent form. */
-TB_TEST(mruby_numbers, a_fraction_is_cut_to_the_buffer)
+/* The alternate form (0x80 in the format), a sign for positive values and
+ * the default precision of a negative one are C's. */
+TB_TEST(mruby_numbers, flags_and_the_default_precision_are_c_s)
 {
     char buffer[TB_NUMBERS_WIDE_BUFFER] = {0};
-    TB_TEST_EXPECT(tb_numbers_format(buffer, 10, 0.5, 'f', 20));
-    TB_TEST_EXPECT_STRING(buffer, ==, "0.5000000");
-    TB_TEST_EXPECT(tb_numbers_format(buffer, 12, 0.5, 'e', 10));
-    TB_TEST_EXPECT_STRING(buffer, ==, "5.0000e-01");
-    TB_TEST_EXPECT(tb_numbers_format(buffer, 12, 1.5e-10, 'g', 10));
-    TB_TEST_EXPECT_STRING(buffer, ==, "1.5e-10");
+    TB_TEST_EXPECT_INT(mrb_format_float(2.0, buffer, sizeof(buffer), 'f' | 0x80, 0, '\0'), ==, 2);
+    TB_TEST_EXPECT_STRING(buffer, ==, "2.");
+    TB_TEST_EXPECT_INT(mrb_format_float(1.5, buffer, sizeof(buffer), 'e', 1, '+'), ==, 8);
+    TB_TEST_EXPECT_STRING(buffer, ==, "+1.5e+00");
+    TB_TEST_EXPECT_INT(mrb_format_float(1.5, buffer, sizeof(buffer), 'g', 2, ' '), ==, 4);
+    TB_TEST_EXPECT_STRING(buffer, ==, " 1.5");
+    TB_TEST_EXPECT_INT(mrb_format_float(0.25, buffer, sizeof(buffer), 'f', -1, '\0'), ==, 8);
+    TB_TEST_EXPECT_STRING(buffer, ==, "0.250000");
 }
 
-/* A value of one or more that does not fit in fixed form with its precision
- * loses fraction digits, and one whose integer part does not fit at all is
- * written in exponent form instead. */
-TB_TEST(mruby_numbers, a_large_value_is_cut_or_switched_to_an_exponent)
+/* The precision asked for is kept, however many digits it writes, and a
+ * value far from one keeps its notation: the formatter never trades digits
+ * for room, which would make a wrong number look right. */
+TB_TEST(mruby_numbers, the_precision_and_notation_asked_for_are_kept)
 {
     char buffer[TB_NUMBERS_WIDE_BUFFER] = {0};
-    TB_TEST_EXPECT(tb_numbers_format(buffer, 10, 12345.0, 'f', 6));
-    TB_TEST_EXPECT_STRING(buffer, ==, "12345.000");
-    TB_TEST_EXPECT(tb_numbers_format(buffer, 9, 12345678.0, 'f', 6));
-    TB_TEST_EXPECT_STRING(buffer, ==, "12345678");
-    TB_TEST_EXPECT(tb_numbers_format(buffer, 12, 1e20, 'f', 6));
-    TB_TEST_EXPECT_STRING(buffer, ==, "1.00000e+20");
+    TB_TEST_EXPECT(tb_numbers_format(buffer, sizeof(buffer), 0.5, 'f', 20));
+    TB_TEST_EXPECT_STRING(buffer, ==, "0.50000000000000000000");
+    TB_TEST_EXPECT(tb_numbers_format(buffer, sizeof(buffer), 0.5, 'e', 10));
+    TB_TEST_EXPECT_STRING(buffer, ==, "5.0000000000e-01");
+    TB_TEST_EXPECT(tb_numbers_format(buffer, sizeof(buffer), 1.5e-10, 'g', 10));
+    TB_TEST_EXPECT_STRING(buffer, ==, "1.5e-10");
+    TB_TEST_EXPECT(tb_numbers_format(buffer, sizeof(buffer), 1e20, 'f', 6));
+    TB_TEST_EXPECT_STRING(buffer, ==, "100000000000000000000.000000");
+    TB_TEST_EXPECT(tb_numbers_format(buffer, sizeof(buffer), 1e100, 'e', 6));
+    TB_TEST_EXPECT_STRING(buffer, ==, "1.000000e+100");
 }
 
 /* mrb_int_to_cstr refuses a base outside 2..36 and a buffer too short for

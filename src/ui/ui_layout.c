@@ -294,6 +294,7 @@ tb_canvas_rect tb_ui_window_rect(const tb_ui *ui)
 
 void tb_ui_begin_panel(tb_ui *ui, const char *name, float height)
 {
+    TB_ASSERT(ui != NULL);
     tb_ui_container *const parent = tb_ui_top(ui);
     const float left_over =
         parent->clip.y + parent->clip.height - parent->cursor - parent->padding.y;
@@ -553,6 +554,7 @@ void tb_ui_split_label(tb_ui *ui, tb_canvas_rect item, const char *label, tb_can
 
 void tb_ui_row(tb_ui *ui, size_t columns, const float *widths)
 {
+    TB_ASSERT(ui != NULL);
     tb_ui_container *const container = tb_ui_top(ui);
     const float across = ui->theme.item_spacing.x;
     float fixed = 0.0f;
@@ -640,11 +642,11 @@ void tb_ui_unindent(tb_ui *ui)
 void tb_ui_begin_table(tb_ui *ui, const char *name, size_t columns, const char *const *headers,
                        const float *widths)
 {
+    TB_ASSERT(ui != NULL);
+    TB_ASSERT(name != NULL);
     tb_ui_container *container = NULL;
     const float margin = ui->theme.frame_padding.x * 0.5f;
 
-    TB_ASSERT(ui != NULL);
-    TB_ASSERT(name != NULL);
     TB_ASSERT_MSG(columns >= 1 && columns <= TB_UI_MOST_COLUMNS, "a table of 1 to 16 columns");
     container = tb_ui_top(ui);
     TB_ASSERT_MSG(!container->table, "a table inside a table");

@@ -261,5 +261,38 @@ assert('Code after __END__ is not compiled') do
   assert_equal :before_end, parser_before_end
 end
 
+assert('A begin block with a while or until modifier runs its body before the first test') do
+  j = 0
+  begin
+    j += 1
+  end until true
+  assert_equal 1, j
+  k = 0
+  begin
+    k += 1
+  end while false
+  assert_equal 1, k
+  n = 0
+  begin
+    n += 1
+  end while n < 3
+  assert_equal 3, n
+  m = 0
+  begin
+    m += 1
+  rescue
+    m = -1
+  end until true
+  assert_equal 1, m
+end
+
+assert('A parenthesized statement with a modifier tests before it runs') do
+  j = 0
+  (j += 1) until true
+  assert_equal 0, j
+  j += 1 while false
+  assert_equal 0, j
+end
+
 __END__
 this is not Ruby {{{ and is never parsed

@@ -1155,9 +1155,16 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
         BATCH = 64
     };
     vk_device *const device = state;
-    VkCommandBufferSubmitInfo buffers[BATCH + 1] = {0};
+    /* The setup list and the caller's: on the stack for a usual count, on
+     * the heap for more, so that a submission holds any count of lists. */
+    VkCommandBufferSubmitInfo batch[BATCH + 1] = {0};
+    VkCommandBufferSubmitInfo *buffers = batch;
     bool failed = false;
-    TB_ASSERT(count <= BATCH);
+    TB_ASSERT_MSG(count < UINT32_MAX, "more lists than one submission holds");
+    if (count > BATCH)
+    {
+        buffers = tb_calloc(count + 1, sizeof(*buffers));
+    }
     tb_mutex_lock(&device->queue_lock);
     uint32_t at = 0;
     const VkCommandBuffer setup = tb_vk_record_setup(device, submission);
@@ -1193,6 +1200,10 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
     info.pSignalSemaphoreInfos = &signal;
     const VkResult result = device->api.vkQueueSubmit2(device->queue, 1, &info, VK_NULL_HANDLE);
     tb_mutex_unlock(&device->queue_lock);
+    if (buffers != batch)
+    {
+        tb_free(buffers);
+    }
     for (size_t i = 0; i < count; i++)
     {
         vk_list *const list = lists[i];

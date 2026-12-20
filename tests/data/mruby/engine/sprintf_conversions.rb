@@ -95,3 +95,26 @@ end
 assert('Arguments beyond those the format uses are ignored') do
   assert_equal "1 2", "%s %s" % [1, 2, 3]
 end
+
+assert('The + and space flags sign a negative number in any base, without two\'s complement') do
+  assert_equal "-ff", "%+x" % -255
+  assert_equal "+ff", "%+x" % 255
+  assert_equal "-ff", "% x" % -255
+  assert_equal " ff", "% x" % 255
+  assert_equal "-101", "%+b" % -5
+  assert_equal "-10", "%+o" % -8
+  assert_equal "-0xff", "%+#x" % -255
+end
+
+assert('A two\'s complement number is padded to a right-aligned width') do
+  assert_equal "   ..f01", "%8x" % -255
+  assert_equal "    ..f01", "%9x" % -255
+  assert_equal "..f01", "%3x" % -255
+end
+
+assert('A two\'s complement number fills its precision and zero padding with its sign digit') do
+  assert_equal "..110101", "%08b" % -11
+  assert_equal "..11111011", "%.10b" % -5
+  assert_equal "            ..fffff5", "%20.8x" % -11
+  assert_equal "..fffff5            ", "%-20.8x" % -11
+end

@@ -3792,7 +3792,7 @@ TB_API size_t tb_treeview_index(tb_widget treeview, tb_tree_item item);
  * @param item The item to rename, by the id tb_treeview_insert() gave it.
  * @return false for the root or an item not there, and when a rename already under way, which is
  * ended first as tb_treeview_end_edit() does with `commit`, stays because the edit command refused
- * its text.
+ * its text; false too when that command destroyed the tree or the item.
  */
 TB_API bool tb_treeview_edit(tb_widget treeview, tb_tree_item item);
 
@@ -4129,7 +4129,8 @@ TB_API bool tb_table_see(tb_widget table, size_t row);
  * (tb_table_column_desc::editable).
  * @return false when the column is not there or not editable, the source takes no text, or the row
  * is not shown; false too when a cell was being edited and the source refused its text: that edit
- * is ended first, as Enter ends it.
+ * is ended first, as Enter ends it. And false when the source that took that text destroyed the
+ * table, or left the cell no longer editable.
  */
 TB_API bool tb_table_edit(tb_widget table, size_t row, size_t column);
 
@@ -4175,17 +4176,19 @@ typedef struct tb_table_model tb_table_model;
  * @par Threading Externally synchronized, with the GUIs whose tables show it. */
 TB_API tb_table_model *tb_table_model_create(size_t column_count);
 
-/** @brief Destroy a model. The tables that show it show nothing from then
- * on. @param model Optional; NULL does nothing. */
+/** @brief Destroy a model. The tables that show it, following it
+ * (tb_table_set_model()) or given its source (tb_table_model_source()),
+ * show nothing from then on; a table destroyed earlier, inside the same
+ * event, is let go of too. @param model Optional; NULL does nothing. */
 TB_API void tb_table_model_destroy(tb_table_model *model);
 
 /** @brief The model as a data source: for tb_table_desc::source. A table
  * given it this way is refreshed by its application (tb_table_refresh());
  * tb_table_set_model() makes it follow the model.
  * @param model Required; borrowed by the source, as its `user`.
- * @return The source, by value. It holds the model, not a copy of its rows, and
- * tb_table_model_destroy() tells only the tables that follow the model (tb_table_set_model()): a
- * table given this source is given another, or destroyed, before the model is. */
+ * @return The source, by value. It holds the model, not a copy of its rows. A table given it
+ * (tb_table_set_source(), tb_table_desc::source) is known to the model, which
+ * tb_table_model_destroy() makes show nothing, as it does the tables that follow it. */
 TB_API tb_table_source tb_table_model_source(tb_table_model *model);
 
 /** @brief Show a model's rows in a table, which is refreshed whenever the
@@ -4541,8 +4544,11 @@ TB_API float tb_panedwindow_sash(tb_widget panedwindow, size_t sash);
 /** @brief Move a sash as dragging it does, its panes kept at least their
  * least sizes.
  * @param panedwindow A paned window; a stale handle or another kind gives false.
+ * @param sash The sash's index, from 0: sash `n` is between pane `n` and the next. Any index past
+ * the last sash, `SIZE_MAX` included, is refused, with false.
  * @param position Units of the GUI along the axis. One that is not finite is refused, with false.
- * @return false for none. */
+ * @return true when the sash was moved; false for a sash that is not there, a position that is
+ * not finite, and a stale handle or another kind. */
 TB_API bool tb_panedwindow_set_sash(tb_widget panedwindow, size_t sash, float position);
 
 /* ---------------------------------------------------------------------------

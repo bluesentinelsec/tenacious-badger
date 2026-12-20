@@ -305,6 +305,11 @@ tb_text tb_text_repeat(const tb_allocator *allocator, tb_text text, size_t count
     {
         tb_memory_fail(count, text.length, TB_TEXT_ALIGNMENT);
     }
+    /* An empty result has no bytes: no offset is taken from their NULL. */
+    if (length == 0)
+    {
+        return tb_text_make(NULL, 0);
+    }
     bytes = tb_text_new_bytes(allocator, length);
     for (size_t copy = 0; copy < count; copy++)
     {

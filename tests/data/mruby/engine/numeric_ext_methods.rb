@@ -45,3 +45,10 @@ end
 assert('Integer#size is the bytes of an Integer') do
   assert_equal 8, 1.size
 end
+
+assert('Integer#pow with a modulus past 32 bits multiplies without overflow') do
+  assert_equal 4611686016279904257, (2**31).pow(3, 2**62 + 1)
+  assert_equal 1, (2**62).pow(2, 2**62 - 1)
+  assert_equal 2, (-2).pow(3, 5)
+  assert_equal 9223372036854775806, 9223372036854775806.pow(3, 9223372036854775807)
+end

@@ -113,3 +113,36 @@ assert('Integer rounding whose result is past the Integer range raises RangeErro
   assert_raise(RangeError) { INT_MAX.round(-14) }
   assert_raise(RangeError) { INT_MIN.round(-14) }
 end
+
+assert('Integer#round to negative digits rounds a remainder below half down, and half away from zero') do
+  assert_equal 10, 12.round(-1)
+  assert_equal 10, 14.round(-1)
+  assert_equal 20, 15.round(-1)
+  assert_equal(-20, -15.round(-1))
+  assert_equal(-10, -12.round(-1))
+  assert_equal 30, 25.round(-1)
+end
+
+assert('Integer#ceil and #floor of a multiple of the digits keep it') do
+  assert_equal 10, 10.ceil(-1)
+  assert_equal(-10, -10.ceil(-1))
+  assert_equal 10, 10.floor(-1)
+  assert_equal(-10, -10.floor(-1))
+  assert_equal 20, 11.ceil(-1)
+  assert_equal(-20, -11.floor(-1))
+end
+
+assert('Integer rounding to digits wider than an Integer gives zero, or raises RangeError past the range') do
+  assert_equal 0, 1.round(-19)
+  assert_equal 0, 4999999999999999999.round(-19)
+  assert_raise(RangeError) { 5000000000000000000.round(-19) }
+  assert_raise(RangeError) { INT_MIN.round(-19) }
+  assert_equal 0, INT_MAX.round(-20)
+  assert_equal 0, 1.truncate(-19)
+  assert_equal 0, 1.floor(-20)
+  assert_equal 0, -1.ceil(-20)
+  assert_equal 0, 0.ceil(-20)
+  assert_raise(RangeError) { 1.ceil(-19) }
+  assert_raise(RangeError) { 1.ceil(-20) }
+  assert_raise(RangeError) { -1.floor(-20) }
+end
