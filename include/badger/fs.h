@@ -26,6 +26,13 @@ typedef struct tb_fs_buffer
     tb_allocator allocator; /**< Private allocator copy; its context must outlive data. */
 } tb_fs_buffer;
 /** @brief Read until EOF, bounded by a caller's resource limit.
+ *
+ * A primitive: it tries once and reports what happened. On Windows a read
+ * begun while tb_fs_replace_file() renames a new file over the name may find
+ * no file (#TB_FS_NOT_FOUND) or be refused (#TB_FS_ACCESS), and succeeds
+ * when tried again; this function does not try again. Its counterpart in the
+ * productivity layer, tb_fs_read_changed_file(), does, and is what a program
+ * that reads a file because it changed calls.
  * @param path Borrowed UTF-8 filename.
  * @param allocator Result allocator, or NULL for the engine heap.
  * @param maximum Maximum payload bytes; zero accepts only an empty file.
@@ -36,6 +43,64 @@ typedef struct tb_fs_buffer
  */
 TB_API tb_fs_result tb_fs_read_file(tb_path_view path, const tb_allocator *allocator,
                                     size_t maximum, tb_fs_buffer *output);
+
+/** @brief How long tb_fs_read_changed_file() keeps trying a file that cannot
+ * be read, unless its options say otherwise: a tenth of a second. */
+#define TB_FS_RETRY_TOTAL_DEFAULT UINT64_C(100000000)
+
+/** @brief How long tb_fs_read_changed_file() waits between two tries, unless
+ * its options say otherwise: a hundredth of a second. */
+#define TB_FS_RETRY_INTERVAL_DEFAULT UINT64_C(10000000)
+
+/** @brief How tb_fs_read_changed_file() tries again. Zero-initialized, it
+ * asks for the defaults. */
+typedef struct tb_fs_retry_options
+{
+    /** How long after the first try, in nanoseconds, another may still
+     * begin, or 0 for #TB_FS_RETRY_TOTAL_DEFAULT. Any other value is taken
+     * as it is. */
+    uint64_t total_nanoseconds;
+    /** How long to wait between two tries, in nanoseconds, or 0 for
+     * #TB_FS_RETRY_INTERVAL_DEFAULT. */
+    uint64_t interval_nanoseconds;
+} tb_fs_retry_options;
+
+/**
+ * @brief Read a file that has just changed, trying again for a moment while
+ * it is out of reach.
+ *
+ * A program that reads a file because a watcher said it changed may read it
+ * while it is still being replaced. On Windows a replacement by rename is
+ * not atomic to a thread that looks the name up at that instant: the read
+ * finds no file, or is refused, for a few microseconds. This function reads
+ * as tb_fs_read_file() does, and when that finds no file (#TB_FS_NOT_FOUND)
+ * or is refused (#TB_FS_ACCESS), waits and tries again, until it succeeds,
+ * fails for another reason, or its time is up; then it reports what the last
+ * try came to. A file that is really gone, or really locked, is reported
+ * after that time, on every platform.
+ *
+ * Of the productivity layer: it is built from tb_fs_read_file(), its
+ * primitive, and tb_platform_sleep(). Its opinions are the fields of
+ * tb_fs_retry_options; a program that wants another policy calls the
+ * primitive.
+ *
+ * @param path Borrowed UTF-8 filename, for the call.
+ * @param allocator Result allocator, or NULL for the engine heap.
+ * @param maximum Maximum payload bytes, as for tb_fs_read_file().
+ * @param options How to try again, or NULL for the defaults. Borrowed for
+ * the call.
+ * @param[out] output Required zero-initialized buffer, the caller's to
+ * release with tb_fs_buffer_free() on #TB_FS_OK; unchanged on error.
+ * @return As tb_fs_read_file(): #TB_FS_OK, or the result of the last try,
+ * #TB_FS_NOT_FOUND or #TB_FS_ACCESS when the file stayed out of reach for
+ * the whole time.
+ * @par Threading Thread-safe, as tb_fs_read_file(). It blocks the calling
+ * thread for at most `total_nanoseconds` and one interval, beyond the time
+ * the reads take.
+ */
+TB_API tb_fs_result tb_fs_read_changed_file(tb_path_view path, const tb_allocator *allocator,
+                                            size_t maximum, const tb_fs_retry_options *options,
+                                            tb_fs_buffer *output);
 /** @brief Release and zero an owned buffer; already-zero buffers are accepted.
  * @param buffer Required, exclusively owned buffer from tb_fs_read_file. */
 TB_API void tb_fs_buffer_free(tb_fs_buffer *buffer);
@@ -65,7 +130,7 @@ TB_API tb_fs_result tb_fs_write_file_cached(tb_path_view path, const void *bytes
  * On Windows the system's rename is not atomic to a thread that looks the
  * name up at that instant: a read begun then may find no file
  * (#TB_FS_NOT_FOUND) or be refused (#TB_FS_ACCESS), and succeeds when tried
- * again. No power-loss durability for the directory
+ * again, as tb_fs_read_changed_file() does. No power-loss durability for the directory
  * entry is promised. On failure cleanup is attempted; permission changes may
  * prevent removal of a temporary file named tb-*. No directory is created.
  */

@@ -138,6 +138,7 @@
 #include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/file.h"
+#include "badger/fs.h"
 #include "badger/path.h"
 #include "badger/watcher.h"
 
@@ -798,6 +799,11 @@ typedef struct tb_settings_watch_options
     /** Passed to `on_reload`; it must stay valid until the watch is
      * closed. */
     void *context;
+    /** How long the file is tried again when it is out of reach while it
+     * is loaded, as an editor's replacement of it may leave it for a moment
+     * on Windows; zero-initialized, the defaults of
+     * tb_fs_read_changed_file(). */
+    tb_fs_retry_options retry;
 } tb_settings_watch_options;
 
 /**
@@ -809,8 +815,9 @@ typedef struct tb_settings_watch_options
  * between the two.
  *
  * Of the productivity layer: it is built from tb_watcher_open(),
- * tb_watcher_next() and tb_settings_reload_file(), which are its primitives,
- * and a program that wants another policy calls those.
+ * tb_watcher_next(), tb_fs_read_changed_file() and what
+ * tb_settings_reload_file() does with the bytes, and a program that wants
+ * another policy calls those.
  *
  * @param settings The registry; required non-null. It must outlive the
  * watch.
@@ -834,9 +841,14 @@ TB_API tb_watch_result tb_settings_watch_file(tb_settings *settings, tb_setting_
 /**
  * @brief Load the followed file again if it has changed and settled.
  *
- * It never waits. Call it once in each turn of the program's loop, or from
+ * It waits only while a changed file is out of reach, as `retry` says
+ * below. Call it once in each turn of the program's loop, or from
  * a job that repeats. The file is loaded as tb_settings_reload_file() loads
  * it, on the calling thread, and `on_reload` is called before this returns.
+ * A file that has changed may still be being replaced: one that is not
+ * found or is refused is tried again for a moment, as `retry` in its
+ * options says, before it is reported unread; so a file that has really
+ * been removed is reported a tenth of a second later by default.
  *
  * @param watch Required non-null.
  * @return #TB_WATCH_OK when the file was loaded again, or an attempt was

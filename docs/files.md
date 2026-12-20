@@ -94,6 +94,16 @@ Release its owned result with `tb_fs_buffer_free`. A file that grows after the
 initial size query is still bounded by the limit. Allocation failure closes the
 handle, releases partial data, and leaves the output unchanged.
 
+`tb_fs_read_file` is a primitive: it tries once and reports what happened, as
+SDL's file calls do. On Windows a read begun while `tb_fs_replace_file`
+renames over the name may find no file (`TB_FS_NOT_FOUND`) or be refused
+(`TB_FS_ACCESS`) for a moment. Its counterpart in the productivity layer,
+`tb_fs_read_changed_file`, is what reads a file because a watcher said it
+changed (a followed settings file, hot reload): on those two results it waits
+and tries again, every 10 ms for 100 ms unless its `tb_fs_retry_options` say
+otherwise, then reports the last result. Any other failure is reported at
+once.
+
 `tb_fs_write_file` truncates immediately and can leave a partial file on error.
 `tb_fs_replace_file` instead creates a unique file in the destination's original
 parent directory, handles short writes, flushes and closes it, and only then
