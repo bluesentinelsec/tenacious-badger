@@ -3,6 +3,8 @@
  * the GPU has finished the work submitted before; and a lost device says so. */
 #include "rhi/rhi_internal.h"
 
+#include "badger/memory.h"
+
 #include "tb_test.h"
 
 /* A backend of the null backend's objects, whose GPU finishes only what a
@@ -132,14 +134,54 @@ static tb_rhi_result refusing_resize(void *state, void *chain, uint32_t width, u
     return TB_RHI_UNAVAILABLE;
 }
 
+/* A swap chain of two images that needs no window: one byte each, in the
+ * chain's own block. */
+typedef struct windowless_chain
+{
+    unsigned char images[2];
+} windowless_chain;
+
+static tb_rhi_result windowless_create(void *state, struct tb_window *window,
+                                       const tb_rhi_swap_chain_desc *desc, void **chain,
+                                       tb_rhi_swap_chain_images *images, tb_rhi_error *error)
+{
+    (void)state;
+    (void)window;
+    (void)error;
+    windowless_chain *const made = tb_calloc(1, sizeof(*made));
+    *images = (tb_rhi_swap_chain_images){.objects = {&made->images[0], &made->images[1]},
+                                         .count = 2,
+                                         .width = 4,
+                                         .height = 4,
+                                         .format = desc->format};
+    *chain = made;
+    return TB_RHI_OK;
+}
+
+static void windowless_destroy(void *state, void *chain)
+{
+    (void)state;
+    tb_free(chain);
+}
+
+static uint32_t windowless_current(void *state, void *chain)
+{
+    (void)state;
+    (void)chain;
+    return 0;
+}
+
 TB_TEST(rhi_device, a_refused_resize_keeps_the_swap_chain_usable)
 {
     tb_rhi_backend_table table = {0};
     tb_rhi_device *const device = open_lagging(&table);
     tb_rhi_swap_chain *chain = NULL;
-    /* The null backend keeps a swap chain's window without looking at it. */
+    /* The fake chain never looks at its window. */
     struct tb_window *const window = (struct tb_window *)&gpu;
 
+    table.swap_chain_create = windowless_create;
+    table.swap_chain_destroy = windowless_destroy;
+    table.swap_chain_current = windowless_current;
     table.swap_chain_resize = refusing_resize;
     TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(
                              device, window, &(tb_rhi_swap_chain_desc){.images = 2}, &chain, NULL),
