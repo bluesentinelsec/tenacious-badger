@@ -1,4 +1,5 @@
 #include "badger/assert.h"
+#include "badger/platform.h"
 #include "badger/size.h"
 #include "badger/str.h"
 #include "fs_internal.h"
@@ -109,6 +110,39 @@ cleanup: {
         tb_fs_buffer_free(&buffer);
     }
     return result;
+}
+/* What a reader meets while a file is being replaced: on Windows, a rename
+ * that has taken the name and not yet given it back. */
+static bool tb_fs_is_out_of_reach(tb_fs_result result)
+{
+    return result == TB_FS_NOT_FOUND || result == TB_FS_ACCESS;
+}
+tb_fs_result tb_fs_read_changed_file(tb_path_view path, const tb_allocator *allocator,
+                                     size_t maximum, const tb_fs_retry_options *options,
+                                     tb_fs_buffer *output)
+{
+    uint64_t total = TB_FS_RETRY_TOTAL_DEFAULT;
+    uint64_t interval = TB_FS_RETRY_INTERVAL_DEFAULT;
+    uint64_t start = {0};
+    tb_fs_result result = {0};
+    if (options != NULL && options->total_nanoseconds != 0)
+    {
+        total = options->total_nanoseconds;
+    }
+    if (options != NULL && options->interval_nanoseconds != 0)
+    {
+        interval = options->interval_nanoseconds;
+    }
+    start = tb_platform_clock_nanoseconds();
+    for (;;)
+    {
+        result = tb_fs_read_file(path, allocator, maximum, output);
+        if (!tb_fs_is_out_of_reach(result) || tb_platform_clock_nanoseconds() - start >= total)
+        {
+            return result;
+        }
+        tb_platform_sleep(interval);
+    }
 }
 static tb_fs_result tb_fs_write_all(tb_file *file, const void *bytes, size_t length,
                                     tb_fs_durability durability,

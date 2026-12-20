@@ -54,7 +54,10 @@ Errors map to a small engine enum. `NOT_FOUND` means absent; an access failure
 must not be treated as absence. Native systems sometimes classify malformed
 parent paths differently (`NOT_DIRECTORY` versus `NOT_FOUND`). Other native
 failures map to `IO`. File flush requests the platform's storage guarantee;
-rename within a filesystem provides replacement visibility, not a guarantee of
+a handle opened only to read has nothing to flush, and its flush succeeds and
+does nothing on every platform, as `SDL_FlushIO` does. A size the system
+reports as negative is `TOO_LARGE` on every platform. Rename within a
+filesystem provides replacement visibility, not a guarantee of
 survival after power loss. Cross-filesystem moves fail instead of copying.
 
 `tb_fs_set_read_only` makes a regular file read-only, or writable again, as
@@ -93,6 +96,16 @@ through short reads, and adds a convenience NUL after the binary payload.
 Release its owned result with `tb_fs_buffer_free`. A file that grows after the
 initial size query is still bounded by the limit. Allocation failure closes the
 handle, releases partial data, and leaves the output unchanged.
+
+`tb_fs_read_file` is a primitive: it tries once and reports what happened, as
+SDL's file calls do. On Windows a read begun while `tb_fs_replace_file`
+renames over the name may find no file (`TB_FS_NOT_FOUND`) or be refused
+(`TB_FS_ACCESS`) for a moment. Its counterpart in the productivity layer,
+`tb_fs_read_changed_file`, is what reads a file because a watcher said it
+changed (a followed settings file, hot reload): on those two results it waits
+and tries again, every 10 ms for 100 ms unless its `tb_fs_retry_options` say
+otherwise, then reports the last result. Any other failure is reported at
+once.
 
 `tb_fs_write_file` truncates immediately and can leave a partial file on error.
 `tb_fs_replace_file` instead creates a unique file in the destination's original

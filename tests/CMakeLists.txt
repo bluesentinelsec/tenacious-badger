@@ -460,6 +460,9 @@ endif()
 # are cases of the engine's tests.
 if(WIN32)
     list(APPEND TB_TEST_CASE_SOURCES platform/win32/window_messages_test.c)
+    # A followed settings file out of reach while it is replaced, as only Windows
+    # leaves one.
+    list(APPEND TB_TEST_CASE_SOURCES settings/win32/settings_watch_replace_test.c)
     # DXIL that tools/make_rhi_test_shaders.py compiled from tests/data/rhi, and
     # the sources, which the D3D11 cases compile for themselves.
     tb_embed_test_data(TB_RHI_SHADER_SOURCE tb_rhi_shader_files rhi "*.dxil")

@@ -197,7 +197,8 @@ tb_settings_watch_close(watch);
 
 - **Nothing happens behind the program's back.** The file is read, and
   `on_reload` called, by the thread that calls `tb_settings_watch_poll()`,
-  which never waits. No thread is started.
+  which waits only while a file that changed is out of reach. No thread is
+  started.
 - **Open the watch, then load the file**, so that no change falls between
   the two. Following a file loads nothing by itself.
 - **The file need not exist yet.** It is loaded when it appears, and its
@@ -206,6 +207,12 @@ tb_settings_watch_close(watch);
   times, or written beside and renamed over. Any settled change in the
   directory is a reason to look at the file, and it is loaded again when its
   name was reported or its size or time of writing has changed.
+- **A file being replaced is tried again.** On Windows a rename over the
+  file is not atomic to a reader that opens it at that instant, which finds
+  no file or is refused. The file is read with `tb_fs_read_changed_file()`
+  ([files](files.md)), which tries again for a moment before the file is
+  reported unread, as hot reload does in Unreal and Godot; so a file that is
+  really removed is reported a tenth of a second later.
 
 | Opinion of `tb_settings_watch_file()` | Default | Replaced by |
 | --- | --- | --- |
@@ -213,6 +220,7 @@ tb_settings_watch_close(watch);
 | A name that no setting has is not a fault | | `unknown_is_fault` |
 | The file must be quiet for a time first | 100 ms | `quiet_nanoseconds` |
 | Time is the engine's clock | | `clock` |
+| A file out of reach is tried again before it is reported | for 100 ms, every 10 ms | `retry` |
 
 ## Restoring defaults
 

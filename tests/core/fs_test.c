@@ -354,3 +354,84 @@ TB_TEST(core_files, helper_required_pointers_and_empty_output_are_contracts)
         TB_TEST_EXPECT_TRAP(invalid_file_helper_contract, &choice, "assertion failed");
     }
 }
+
+/* What makes a file appear a moment after a reader first looks for it, as
+ * a replacement on Windows gives a name back. */
+typedef struct late_writer
+{
+    const char *path;
+    tb_fs_result result;
+} late_writer;
+
+/* Long enough that the reader has looked and missed before the file is
+ * there. */
+#define LATE_WRITER_DELAY_NANOSECONDS UINT64_C(50000000)
+/* Far beyond a busy machine's longest pause, so that only a reader that does
+ * not try again misses the file. */
+#define PATIENT_TOTAL_NANOSECONDS UINT64_C(10000000000)
+
+static void write_late(void *context)
+{
+    late_writer *const writer = context;
+
+    tb_platform_sleep(LATE_WRITER_DELAY_NANOSECONDS);
+    writer->result = tb_fs_replace_file(view(writer->path), "late", 4);
+}
+
+/* A file read because it changed is tried again while it is out of reach,
+ * and read once it is back (#751). The primitive, asked the same, reports
+ * at once that there is no file: it never tries again. */
+TB_TEST(core_files, a_changed_file_out_of_reach_for_a_moment_is_read_when_it_is_back)
+{
+    char root[32768] = {0};
+    char path[32768] = {0};
+    tb_fs_buffer content = {0};
+    tb_thread thread = {0};
+    late_writer writer = {0};
+    const tb_fs_retry_options patient = {.total_nanoseconds = PATIENT_TOTAL_NANOSECONDS,
+                                         .interval_nanoseconds = UINT64_C(1000000)};
+
+    make_fixture(root, sizeof(root), path, sizeof(path));
+    TB_TEST_EXPECT_UINT(tb_fs_read_file(view(path), NULL, 100, &content), ==, TB_FS_NOT_FOUND);
+    writer.path = path;
+    tb_thread_create(&thread, write_late, &writer);
+    TB_TEST_EXPECT_UINT(tb_fs_read_changed_file(view(path), NULL, 100, &patient, &content), ==,
+                        TB_FS_OK);
+    tb_thread_join(&thread);
+    TB_TEST_EXPECT_UINT(writer.result, ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(content.length, ==, 4);
+    TB_TEST_EXPECT(content.data != NULL && memcmp(content.data, "late", 4) == 0);
+    tb_fs_buffer_free(&content);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(view(path)), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(view(root)), ==, TB_FS_OK);
+}
+
+/* A file that stays gone is reported gone once the time to try again has
+ * passed, and no sooner; a failure that is not a file out of reach is
+ * reported at once, however long the caller would wait. */
+TB_TEST(core_files, a_changed_file_that_stays_out_of_reach_is_reported_after_its_time)
+{
+    char root[32768] = {0};
+    char path[32768] = {0};
+    tb_fs_buffer content = {0};
+    const tb_fs_retry_options forever = {.total_nanoseconds = UINT64_MAX};
+    uint64_t start = 0;
+
+    make_fixture(root, sizeof(root), path, sizeof(path));
+    start = tb_platform_clock_nanoseconds();
+    TB_TEST_EXPECT_UINT(tb_fs_read_changed_file(view(path), NULL, 100, NULL, &content), ==,
+                        TB_FS_NOT_FOUND);
+    TB_TEST_EXPECT(tb_platform_clock_nanoseconds() - start >= TB_FS_RETRY_TOTAL_DEFAULT);
+    TB_TEST_EXPECT(content.data == NULL);
+
+    /* Too large is no replacement in progress: waiting would not change it. */
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(view(path), "too long", 8), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_read_changed_file(view(path), NULL, 2, &forever, &content), ==,
+                        TB_FS_TOO_LARGE);
+    TB_TEST_EXPECT_UINT(tb_fs_read_changed_file(view(path), NULL, 100, &forever, &content), ==,
+                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(content.length, ==, 8);
+    tb_fs_buffer_free(&content);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(view(path)), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(view(root)), ==, TB_FS_OK);
+}
