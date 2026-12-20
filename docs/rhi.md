@@ -304,7 +304,9 @@ levels and their sizes.
 
 A command list records on one thread; many threads record different lists
 at once. `tb_rhi_submit()` runs lists in order after every submission before,
-and returns a number that grows with each. `tb_rhi_completed()` says how far
+says whether the backend took them (a lost device, or a list Vulkan could
+not finish recording, runs none of their work), and gives a number that
+grows with each. `tb_rhi_completed()` says how far
 the GPU has come, `tb_rhi_wait()` waits for a number, and
 `tb_rhi_wait_idle()` for everything.
 
@@ -323,7 +325,8 @@ tb_rhi_cmd_end_pass(list);
 tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target,
                                            .before = TB_RHI_STATE_RENDER_TARGET,
                                            .after = TB_RHI_STATE_PRESENT});
-const uint64_t submission = tb_rhi_submit(device, &list, 1);
+uint64_t submission = 0;
+const tb_rhi_result result = tb_rhi_submit(device, &list, 1, &submission);
 ```
 
 **Barriers** state each resource's change of state, before and after, as

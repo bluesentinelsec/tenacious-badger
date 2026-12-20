@@ -397,7 +397,9 @@ TB_API void tb_renderer_destroy(tb_renderer *renderer);
  * @brief Recover a reported device loss on a supported backend and restore renderer-owned assets.
  * @param renderer Required, between frames. Release additional caller-owned swap chains first.
  * @param error Optional reason for failure.
- * @return #TB_RHI_OK when drawing can resume. After failure, retry recovery or destroy the
+ * @return #TB_RHI_OK when drawing can resume; #TB_RHI_UNAVAILABLE on a backend without device
+ * recovery; #TB_RHI_SYSTEM_ERROR when no loss was reported; otherwise why the device or the
+ * renderer's assets could not be made again. After failure, retry recovery or destroy the
  * renderer. Meshes, images, materials, texture handles and bindless indices stay valid. The caller
  * must re-upload any raw RHI data it owns, including textures borrowed by a material.
  * @par Threading Stage-owned. Call on the presentation thread with exclusive device access.
@@ -696,7 +698,8 @@ TB_API bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *came
 /**
  * @brief End the frame: record what was drawn, and show it.
  * @param renderer Required; inside a frame, one that tb_renderer_begin_frame() returned true for.
- * @return #TB_RHI_OK, or #TB_RHI_DEVICE_LOST.
+ * @return #TB_RHI_OK; #TB_RHI_DEVICE_LOST; or #TB_RHI_OUT_OF_MEMORY when the backend could not
+ * finish recording the frame (tb_rhi_submit()), which then is not shown.
  */
 TB_API tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer);
 

@@ -369,13 +369,19 @@ TB_API tb_log_result tb_log_add_handler(tb_log *log, tb_log_handler *handler);
  * @brief Detach a handler, dropping the logger's reference to it.
  * @param log Required.
  * @param handler Required.
- * @return OK, also when it was not attached, or REENTRANT. A handler with no
- * reference left is flushed and freed before this returns.
+ * @return OK, also when it was not attached; IO when the handler had no
+ * reference left and its last flush, or the closing of its file, failed: it
+ * is detached and freed all the same, and the failure is counted and
+ * reported as any handler's is; or REENTRANT, with nothing changed. A
+ * handler with no reference left is flushed and freed before this returns.
  */
 TB_API tb_log_result tb_log_remove_handler(tb_log *log, tb_log_handler *handler);
 
 /** @brief Detach every handler of a logger, as tb_log_remove_handler() does each.
- * @param log Required. */
+ * @param log Required.
+ * @return OK; IO when the last flush, or the closing of the file, of a
+ * handler freed here failed, after every handler was detached; or
+ * REENTRANT, with nothing changed. */
 TB_API tb_log_result tb_log_clear_handlers(tb_log *log);
 
 /** @brief How many handlers the logger itself has, not counting its ancestors'.

@@ -355,6 +355,17 @@ void tb_gui_flush_deferred(tb_gui *gui)
  * GUIs.
  * ------------------------------------------------------------------------- */
 
+/* The appearance a palette is drawn in: dark when its windows are darker
+ * than its text, as the dark appearance of every look is. */
+static tb_gui_appearance tb_gui_palette_appearance(const tb_ui_theme *theme)
+{
+    const tb_vec4 window = theme->colors[TB_UI_COLOR_WINDOW];
+    const tb_vec4 text = theme->colors[TB_UI_COLOR_TEXT];
+    const float window_brightness = window.x + window.y + window.z;
+    const float text_brightness = text.x + text.y + text.z;
+    return window_brightness < text_brightness ? TB_GUI_APPEARANCE_DARK : TB_GUI_APPEARANCE_LIGHT;
+}
+
 tb_gui *tb_gui_create(const tb_gui_options *options)
 {
     static const tb_gui_options defaults = {0};
@@ -365,6 +376,7 @@ tb_gui *tb_gui_create(const tb_gui_options *options)
 
     gui->blocks = blocks;
     gui->theme = chosen->theme != NULL ? *chosen->theme : tb_ui_theme_dark();
+    gui->appearance = tb_gui_palette_appearance(&gui->theme);
     gui->catalog = chosen->catalog;
     gui->layer = chosen->layer != 0 ? chosen->layer : TB_GUI_DEFAULT_LAYER;
     gui->viewport = (tb_viewport){.scale = {1.0f, 1.0f}};
@@ -444,6 +456,7 @@ void tb_gui_set_theme(tb_gui *gui, const tb_ui_theme *theme)
     /* A palette given is drawn as it is, by the tool theme of it. */
     gui->look = NULL;
     gui->theme = *theme;
+    gui->appearance = tb_gui_palette_appearance(theme);
     tb_gui_styles_palette_changed(gui);
 }
 

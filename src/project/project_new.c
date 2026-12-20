@@ -320,6 +320,9 @@ typedef struct tb_project_contents
 {
     bool exists;
     bool is_directory;
+    /* It could not be opened, or listing it failed: what it holds is not
+     * known. */
+    bool unreadable;
     size_t entries;
     bool has_project;
     /* The backend whose own directory is the only entry, or NULL. */
@@ -342,12 +345,35 @@ static tb_project_contents tb_project_look(tb_project_plan *plan, const char *pa
     }
     contents.exists = true;
     contents.is_directory = info.kind == TB_FS_DIRECTORY;
-    if (!contents.is_directory || tb_directory_open(view, &directory) != TB_FS_OK)
+    if (!contents.is_directory)
     {
         return contents;
     }
-    while (tb_directory_next(&directory, name, sizeof(name), &required) != TB_FS_END)
+    if (tb_directory_open(view, &directory) != TB_FS_OK)
     {
+        contents.unreadable = true;
+        return contents;
+    }
+    for (;;)
+    {
+        const tb_fs_result next = tb_directory_next(&directory, name, sizeof(name), &required);
+        if (next == TB_FS_END)
+        {
+            break;
+        }
+        if (next == TB_FS_INVALID)
+        {
+            /* An entry whose name is not Unicode: an entry all the same, and
+             * none of a project's or a repository's. */
+            contents.entries++;
+            only[0] = '\0';
+            continue;
+        }
+        if (next != TB_FS_OK)
+        {
+            contents.unreadable = true;
+            break;
+        }
         contents.entries++;
         contents.has_project = contents.has_project || tb_str_equal(name, TB_PROJECT_FILE_NAME);
         (void)tb_fmt_buffer(only, sizeof(only), "%s", name);
@@ -383,6 +409,15 @@ bool tb_project_plan_check_destination(tb_project_plan *plan, char *message, siz
     if (!contents.exists)
     {
         return true;
+    }
+    if (contents.unreadable)
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "%s cannot be read, so whether it is empty is not known.\n"
+                            "  Choose another place with --directory, or another name with "
+                            "--name.",
+                            directory);
+        return false;
     }
     if (!contents.is_directory)
     {

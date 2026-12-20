@@ -82,10 +82,11 @@ static tb_rhi_result tb_image_upload(tb_rhi_device *device, tb_image *image, tb_
     tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image->source.texture,
                                                .before = TB_RHI_STATE_COPY_DEST,
                                                .after = TB_RHI_STATE_SHADER_READ});
-    (void)tb_rhi_submit(device, &list, 1);
+    uint64_t submission = 0;
+    const tb_rhi_result submitted = tb_rhi_submit(device, &list, 1, &submission);
     /* The staging buffer goes once the GPU has copied it. */
     tb_rhi_buffer_destroy(device, staging);
-    return TB_RHI_OK;
+    return submitted;
 }
 
 static tb_rhi_result tb_image_restore(tb_renderer_upload_target target, tb_renderer_source *source,

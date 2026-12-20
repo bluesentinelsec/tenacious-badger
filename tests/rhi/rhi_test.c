@@ -512,7 +512,8 @@ TB_TEST(rhi, recreation_preserves_the_scene_and_its_submission_timeline)
     const uint32_t sampler_index = tb_rhi_sampler_index(device, sampler);
     tb_rhi_command_list *list = tb_rhi_command_list_begin(device);
     TB_TEST_EXPECT_UINT(tb_rhi_device_recreate(device, NULL), ==, TB_RHI_SYSTEM_ERROR);
-    const uint64_t before = tb_rhi_submit(device, &list, 1);
+    uint64_t before = 0;
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &before), ==, TB_RHI_OK);
     for (size_t pass = 0; pass < 2; pass++)
     {
         TB_TEST_REQUIRE_UINT(tb_rhi_device_recreate(device, NULL), ==, TB_RHI_OK);
@@ -522,7 +523,8 @@ TB_TEST(rhi, recreation_preserves_the_scene_and_its_submission_timeline)
         list = tb_rhi_command_list_begin(device);
         tb_rhi_cmd_pipeline(list, made.dispatch);
         tb_rhi_cmd_dispatch(list, 1, 1, 1);
-        const uint64_t submission = tb_rhi_submit(device, &list, 1);
+        uint64_t submission = 0;
+        TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
         TB_TEST_EXPECT_UINT(submission, ==, before + pass + 1);
         TB_TEST_EXPECT_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
     }
@@ -590,11 +592,12 @@ TB_TEST(rhi, a_frame_records_and_submits)
         &(tb_rhi_texture_copy){.buffer = made.staging, .row_pitch = 256, .texture = made.image});
     lists[0] = list;
     lists[1] = second;
-    submission = tb_rhi_submit(device, lists, 2);
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, lists, 2, &submission), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(submission, ==, 1);
     TB_TEST_EXPECT_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_rhi_completed(device), ==, 1);
-    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, NULL, 0), ==, 2);
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, NULL, 0, &submission), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(submission, ==, 2);
     TB_TEST_EXPECT_UINT(tb_rhi_wait_idle(device), ==, TB_RHI_OK);
 
     tb_rhi_command_list_discard(tb_rhi_command_list_begin(device));

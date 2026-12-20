@@ -413,6 +413,17 @@ void tb_gui_paint_curve(tb_gui_paint *paint, tb_vec2 from, tb_vec2 control_from,
     }
 }
 
+/* Placed by the paint's view, as every rectangle is; its borders keep their
+ * size in texels, as a panel's do at any size. */
+void tb_gui_paint_nine_slice(tb_gui_paint *paint, const tb_canvas_nine_slice *slice,
+                             tb_canvas_rect rect, tb_vec4 tint)
+{
+    TB_ASSERT(paint != NULL);
+    TB_ASSERT(slice != NULL);
+    tb_ui_paint_nine_slice(&paint->gui->paint, paint->layer, paint->clip, slice,
+                           tb_gui_viewed_rect(paint, rect), tint, tb_gui_id_of(paint->widget));
+}
+
 void tb_gui_paint_image(tb_gui_paint *paint, const tb_image *image, tb_canvas_rect rect,
                         tb_vec4 tint)
 {

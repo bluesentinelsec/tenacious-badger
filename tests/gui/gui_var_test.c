@@ -386,6 +386,8 @@ TB_TEST(gui_var, a_bound_variable_and_its_setting_follow_each_other)
     TB_TEST_EXPECT(tb_var_set_text(name, "Honey badger"));
     TB_TEST_EXPECT(tb_text_equal(tb_var_get_text(name), TB_TEXT("Honey badger")));
     TB_TEST_EXPECT(!tb_var_setting_accepts(name));
+    /* A stale handle gives false, as the header says of every one (#722). */
+    TB_TEST_EXPECT(!tb_var_setting_accepts(TB_VAR_NONE));
     char buffer[16] = {0};
     (void)tb_setting_text(settings.name, buffer, sizeof(buffer));
     TB_TEST_EXPECT_STRING(buffer, ==, "Ferret");

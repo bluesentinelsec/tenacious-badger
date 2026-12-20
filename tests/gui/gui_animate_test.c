@@ -852,6 +852,40 @@ TB_TEST(gui_animate, a_screen_comes_or_goes_alone)
     gui_fixture_close(&fixture);
 }
 
+/* What an animation could not move is refused at once: a fade to an opacity
+ * that is not a number, a slide from a place that is not finite, and a
+ * transition of a time that is none change nothing and return no animation,
+ * where they used to start one that never moved, or show a screen at no
+ * opacity (#721). */
+TB_TEST(gui_animate, what_cannot_be_animated_changes_nothing)
+{
+    gui_fixture fixture = {0};
+
+    gui_fixture_open(&fixture, 1.0f);
+    const tb_widget root = tb_gui_root(fixture.gui);
+    const tb_widget screen = screen_in(root, false);
+    const tb_widget other = screen_in(root, true);
+    gui_update(&fixture);
+    TB_TEST_EXPECT(!tb_animation_running(tb_widget_fade(other, NAN, 0.2)));
+    TB_TEST_EXPECT(
+        !tb_animation_running(tb_widget_slide_in(other, (tb_vec2){INFINITY, 0.0f}, 0.2)));
+    TB_TEST_EXPECT(!tb_animation_running(tb_widget_slide_in(other, (tb_vec2){0.0f, NAN}, 0.2)));
+    TB_TEST_EXPECT_UINT(tb_gui_animation_count(fixture.gui), ==, 0);
+    for (int how = 0; how < (int)TB_GUI_TRANSITION_COUNT; how++)
+    {
+        TB_TEST_CONTEXT("transition %d", how);
+        TB_TEST_EXPECT(!tb_animation_running(
+            tb_gui_transition_between(other, screen, (tb_gui_transition)how, -1.0)));
+        TB_TEST_EXPECT(!tb_animation_running(
+            tb_gui_transition_between(other, screen, (tb_gui_transition)how, NAN)));
+        TB_TEST_EXPECT(!tb_widget_visible(screen));
+        TB_TEST_EXPECT(tb_widget_visible(other));
+        TB_TEST_EXPECT_FLOAT(tb_widget_opacity(screen), ==, 1.0f);
+        TB_TEST_EXPECT_UINT(tb_gui_animation_count(fixture.gui), ==, 0);
+    }
+    gui_fixture_close(&fixture);
+}
+
 /* ---------------------------------------------------------------------------
  * Styles that ease.
  * ------------------------------------------------------------------------- */

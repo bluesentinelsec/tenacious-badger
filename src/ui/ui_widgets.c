@@ -448,7 +448,10 @@ static bool tb_ui_slider_in(tb_ui *ui, tb_ui_id id, tb_canvas_rect field, double
         chosen += step;
     }
     chosen = tb_ui_clamp_value(whole ? round(chosen) : chosen, min, max);
-    const bool changed = chosen != *value;
+    /* A value the caller gave out of range is kept within it, which is no
+     * change the player made. */
+    const double kept = tb_ui_clamp_value(whole ? round(*value) : *value, min, max);
+    const bool changed = chosen != kept;
     *value = chosen;
 
     const float filled = (float)((chosen - min) / range) * field.width;
@@ -532,7 +535,11 @@ bool tb_ui_drag_in(tb_ui *ui, tb_ui_id id, tb_canvas_rect rect, double *value, f
     }
     chosen = whole ? round(chosen) : chosen;
     chosen = limited ? tb_ui_clamp_value(chosen, min, max) : chosen;
-    const bool changed = chosen != *value;
+    /* A value the caller gave out of range is kept within it, which is no
+     * change the player made. */
+    const double given = whole ? round(*value) : *value;
+    const double kept = limited ? tb_ui_clamp_value(given, min, max) : given;
+    const bool changed = chosen != kept;
     *value = chosen;
     if (interaction.hot || interaction.active)
     {
@@ -903,9 +910,10 @@ bool tb_ui_color_edit(tb_ui *ui, const char *label, tb_vec4 *color)
         if (tb_ui_drag_in(ui, tb_ui_derived_id(id, channels[channel]), rect, &value, 0.005f, 0.0,
                           1.0, "%.2f", false))
         {
-            *values[channel] = (float)value;
             changed = true;
         }
+        /* Kept between 0 and 1 whether or not the player changed it. */
+        *values[channel] = (float)value;
         /* Each channel is marked by its color on its left, as Unreal marks
          * a vector's axes. */
         tb_ui_fill(ui, (tb_canvas_rect){rect.x, rect.y, 3.0f, rect.height}, 0.0f, marks[channel],

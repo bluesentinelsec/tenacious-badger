@@ -8,12 +8,14 @@
 #include "badger/array.h"
 #include "badger/assert.h"
 #include "badger/cells.h"
+#include "badger/fatal.h"
 #include "badger/fmt.h"
 #include "badger/json.h"
 #include "badger/memory.h"
 #include "badger/sort.h"
 #include "badger/str.h"
 #include "badger/stream.h"
+#include "badger/utf8.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -634,10 +636,42 @@ static void tb_doc_json_take(tb_doc_json *json, tb_json_result result)
     }
 }
 
+/* Text that is not UTF-8, as a source file may hold, is written with U+FFFD
+ * in place of each byte that begins no character, so that the JSON is
+ * always whole: JSON holds only UTF-8. */
 static void tb_doc_json_string(tb_doc_json *json, const char *key, const char *value)
 {
+    static const char replacement[] = "\xef\xbf\xbd";
+    const size_t length = tb_str_length(value);
+    size_t offset = 0;
+
     tb_doc_json_take(json, tb_json_write_key(json->writer, key, tb_str_length(key)));
-    tb_doc_json_take(json, tb_json_write_string(json->writer, value, tb_str_length(value)));
+    if (tb_utf8_validate(value, length, &offset))
+    {
+        tb_doc_json_take(json, tb_json_write_string(json->writer, value, length));
+        return;
+    }
+    tb_array *const repaired = tb_array_create(NULL, 1, 1);
+    tb_array_reserve(repaired, length * (sizeof(replacement) - 1));
+    offset = 0;
+    while (offset < length)
+    {
+        uint32_t scalar = 0;
+        size_t next = 0;
+        if (tb_utf8_decode(value, length, offset, &scalar, &next))
+        {
+            tb_array_append(repaired, value + offset, next - offset);
+            offset = next;
+        }
+        else
+        {
+            tb_array_append(repaired, replacement, sizeof(replacement) - 1);
+            offset++;
+        }
+    }
+    tb_doc_json_take(json, tb_json_write_string(json->writer, tb_array_data(repaired),
+                                                tb_array_length(repaired)));
+    tb_array_destroy(repaired);
 }
 
 static const char *tb_doc_access_name(tb_doc_access access)
@@ -733,23 +767,22 @@ char *tb_doc_render_json(const tb_doc_index *index, bool include_unexported, siz
     tb_doc_json_take(&json, tb_json_writer_finish(writer));
     tb_json_writer_destroy(writer);
 
-    char *text = NULL;
-    if (json.result == TB_JSON_OK)
+    /* Every string is UTF-8 by now, and memory running out ends the
+     * process: the writer has nothing left to refuse. */
+    if (json.result != TB_JSON_OK)
     {
-        size_t written = 0;
-        const unsigned char *bytes = tb_stream_buffer_bytes(&stream, &written);
-        text = tb_malloc(written + 1);
-        if (written > 0)
-        {
-            memcpy(text, bytes, written);
-        }
-        text[written] = '\0';
-        *length = written;
+        tb_fatal("doc: the index could not be written as JSON: %s",
+                 tb_json_result_name(json.result));
     }
-    else
+    size_t written = 0;
+    const unsigned char *bytes = tb_stream_buffer_bytes(&stream, &written);
+    char *const text = tb_malloc(written + 1);
+    if (written > 0)
     {
-        *length = 0;
+        memcpy(text, bytes, written);
     }
+    text[written] = '\0';
+    *length = written;
     (void)tb_stream_close(&stream);
     return text;
 }

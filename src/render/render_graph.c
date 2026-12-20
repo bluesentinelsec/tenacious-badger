@@ -678,14 +678,14 @@ static void tb_rg_release_after(tb_render_graph *graph, uint32_t pass)
     }
 }
 
-uint64_t tb_render_graph_execute(tb_render_graph *graph)
+tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submission)
 {
     tb_rhi_command_list *list = NULL;
     tb_rhi_barrier finals[64] = {0};
     size_t final_count = 0;
-    uint64_t submission = 0;
+    tb_rhi_result result = TB_RHI_OK;
 
-    TB_ASSERT(graph != NULL);
+    TB_ASSERT(graph != NULL && submission != NULL);
     graph->dump_length = 0;
     tb_rg_write(graph, "");
     tb_rg_cull(graph);
@@ -734,7 +734,7 @@ uint64_t tb_render_graph_execute(tb_render_graph *graph)
     {
         tb_rhi_cmd_barriers(list, finals, final_count);
     }
-    submission = tb_rhi_submit(graph->device, &list, 1);
+    result = tb_rhi_submit(graph->device, &list, 1, submission);
     graph->executing = false;
-    return submission;
+    return result;
 }

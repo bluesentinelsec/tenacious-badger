@@ -229,6 +229,11 @@ bool tb_gui_watch_theme(tb_gui *gui, tb_theme *theme, struct tb_vfs *vfs, const 
 bool tb_gui_unwatch_theme(tb_gui *gui, tb_theme *theme)
 {
     TB_ASSERT(gui != NULL);
+    /* A layout file's watch holds no theme: NULL is no theme watched. */
+    if (theme == NULL)
+    {
+        return false;
+    }
     const size_t index = tb_gui_theme_watch_index(gui, theme);
     if (index == SIZE_MAX)
     {

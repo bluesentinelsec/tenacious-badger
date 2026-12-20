@@ -864,6 +864,31 @@ TB_TEST(doc_render, all_shows_each_member_s_whole_doc)
     tb_doc_index_destroy(index);
 }
 
+/* Text that is not UTF-8 is rendered with U+FFFD in place of each bad byte,
+ * in every build: before, a debug build asserted and a release build gave
+ * NULL (#721). */
+TB_TEST(doc_render, json_of_text_that_is_not_utf8_is_still_json)
+{
+    tb_doc_index *index = tb_doc_index_create();
+    tb_doc_project project = {0};
+    size_t length = 0;
+    project.name = "Bad \xff byte";
+    project.namespace_name = "Bad";
+    project.module = "example.com/bad";
+    project.description = "\xc3";
+    project.version = "0.1.0";
+    tb_doc_index_set_project(index, &project);
+    char *json = tb_doc_render_json(index, false, &length);
+    TB_TEST_REQUIRE_POINTER(json, !=, NULL);
+    TB_TEST_EXPECT_UINT(length, ==, tb_str_length(json));
+    TB_TEST_EXPECT(tb_str_find(json, 0, TB_STR_END, "\"name\": \"Bad \xef\xbf\xbd byte\"") !=
+                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(json, 0, TB_STR_END, "\"description\": \"\xef\xbf\xbd\"") !=
+                   TB_STR_NOT_FOUND);
+    tb_free(json);
+    tb_doc_index_destroy(index);
+}
+
 TB_TEST(doc_render, the_index_as_json_has_every_field)
 {
     tb_doc_index *index = weather_report();

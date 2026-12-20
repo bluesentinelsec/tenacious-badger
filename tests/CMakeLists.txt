@@ -885,7 +885,7 @@ if(TARGET badger_studio)
         "spinning_shapes +3D Rendering/Lighting")
     add_test(NAME studio.a_demo_not_registered_is_refused
         COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"
-            "-DTB_ARGUMENT=--demo=nope" "-DTB_STATUS=2" "-DTB_EXPECTED=no demo is named nope"
+            "-DTB_ARGUMENT=--demo=nope" "-DTB_STATUS=2" "-DTB_EXPECTED=no demo is named nope; .* demos. names them"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectProgramOutput.cmake")
     add_test(NAME studio.a_card_needs_a_demo
         COMMAND "${CMAKE_COMMAND}" "-DTB_PROGRAM=$<TARGET_FILE:badger_studio>"

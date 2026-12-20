@@ -283,7 +283,8 @@ TB_API tb_data_result tb_data_define_type(tb_data_registry *registry, const tb_d
  * @return OK; DUPLICATE for a name the type has; INVALID for a malformed
  * name, a kind out of range, a default that is not JSON of the kind, a
  * requirement on a kind that is never empty, an enum without choices, a
- * range on a kind without numbers, or a list or map of lists or maps.
+ * range on a kind without numbers, or a list or map of lists or maps;
+ * TOO_LARGE when the type's count of fields cannot grow.
  */
 TB_API tb_data_result tb_data_add_field(tb_data_type *type, const tb_data_field_info *info);
 
@@ -300,7 +301,8 @@ TB_API tb_data_result tb_data_remove_type(tb_data_registry *registry, const char
  * @brief Register a format. @param registry Required.
  * @param info Required; its strings are copied.
  * @return OK; INVALID for a version below 1 or a missing name or root type;
- * DUPLICATE for a name taken.
+ * DUPLICATE for a name taken; TOO_LARGE when the count of formats cannot
+ * grow.
  */
 TB_API tb_data_result tb_data_define_format(tb_data_registry *registry,
                                             const tb_data_format_info *info);

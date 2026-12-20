@@ -262,6 +262,11 @@ TB_TEST(gui_menu, check_and_radio_items_turn_as_they_are_chosen)
     /* By hand: set, enabled, and invoked as a click is, without a menu
      * shown. */
     TB_TEST_EXPECT(tb_menu_set_checked(made.file, WIRE, true));
+    /* A radio item turned on by hand turns the others of its group off, as a
+     * click does; only a check or radio item is turned at all (#722). */
+    TB_TEST_EXPECT(!tb_menu_item_checked(made.file, LIT));
+    TB_TEST_EXPECT(!tb_menu_set_checked(made.file, OPEN, true));
+    TB_TEST_EXPECT(!tb_menu_item_checked(made.file, OPEN));
     TB_TEST_EXPECT(!tb_menu_set_checked(made.file, 40, true));
     TB_TEST_EXPECT(tb_menu_set_item_enabled(made.file, QUIT, true));
     TB_TEST_EXPECT(!tb_menu_set_item_enabled(made.file, 40, true));

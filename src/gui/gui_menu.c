@@ -683,7 +683,21 @@ bool tb_menu_set_checked(tb_widget menu, size_t index, bool checked)
     {
         return false;
     }
-    data->items[index].checked = checked;
+    tb_gui_menu_item *const item = &data->items[index];
+    if (item->kind != TB_MENU_ITEM_CHECK && item->kind != TB_MENU_ITEM_RADIO)
+    {
+        return false;
+    }
+    /* A radio item turned on turns the others of its group off, as a click
+     * does. */
+    for (size_t at = 0; checked && item->kind == TB_MENU_ITEM_RADIO && at < data->count; at++)
+    {
+        if (data->items[at].kind == TB_MENU_ITEM_RADIO && data->items[at].group == item->group)
+        {
+            data->items[at].checked = false;
+        }
+    }
+    item->checked = checked;
     return true;
 }
 

@@ -984,7 +984,7 @@ bool tb_table_end_edit(tb_widget table, bool commit)
 
     if (data == NULL || !data->editing)
     {
-        return true;
+        return data != NULL;
     }
     if (!commit)
     {

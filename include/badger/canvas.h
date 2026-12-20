@@ -569,7 +569,8 @@ TB_API tb_vec2 tb_canvas_measure_text(const tb_renderer *renderer, const tb_font
  * reuse. Clears the whole atlas, whose glyphs are then drawn again as text
  * asks for them.
  * @param renderer Required.
- * @param font The font to forget; NULL forgets every font.
+ * @param font The font that closes. The whole atlas is cleared whatever it is, so every font's
+ * glyphs are forgotten; NULL does the same.
  * @par Threading Outside a frame, on the thread that renders.
  */
 TB_API void tb_canvas_forget_font(tb_renderer *renderer, const tb_font *font);

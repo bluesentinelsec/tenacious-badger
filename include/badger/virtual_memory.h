@@ -56,14 +56,16 @@ TB_API tb_vm_result tb_vm_reserve(size_t size, tb_vm_region *region);
 /** @brief Make a regular reservation's pages readable/writable.
  * @param region Required owned regular region. @param offset Page-aligned offset.
  * @param size Nonzero page multiple, wholly within the region.
- * @return Status. Newly committed pages contain zeros; already committed pages
+ * @return OK; INVALID for a range that is not of whole pages inside the region; NO_MEMORY where
+ * the system refuses the memory. Newly committed pages contain zeros; already committed pages
  * retain contents. On failure do not access the range until commit succeeds. */
 TB_API tb_vm_result tb_vm_commit(tb_vm_region *region, size_t offset, size_t size);
 /** @brief Discard contents and revoke access while retaining the address range.
  * @param region Required owned regular region. @param offset Page-aligned offset.
  * @param size Nonzero page multiple wholly within the region.
- * @return Status. Successful recommit supplies zeros. Contents are not preserved
- * on failure. The caller must prevent concurrent accesses and mapping changes. */
+ * @return OK; INVALID for a range that is not of whole pages inside the region; OS_ERROR where
+ * the system refuses. Successful recommit supplies zeros. Contents are not preserved on failure.
+ * The caller must prevent concurrent accesses and mapping changes. */
 TB_API tb_vm_result tb_vm_decommit(tb_vm_region *region, size_t offset, size_t size);
 /** @brief Release an entire region and zero it on success. Empty is accepted.
  * @param region Required owner; unchanged on native release failure.

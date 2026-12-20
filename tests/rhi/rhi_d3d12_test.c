@@ -148,7 +148,8 @@ static void copy_back(tb_rhi_command_list *list, const target *drawn)
 
 static void submit_and_wait(tb_rhi_device *device, tb_rhi_command_list *list)
 {
-    const uint64_t submission = tb_rhi_submit(device, &list, 1);
+    uint64_t submission = 0;
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
 }
 
@@ -714,7 +715,7 @@ TB_TEST(rhi_d3d12, a_swap_chain_presents)
         tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
                                                    .before = TB_RHI_STATE_RENDER_TARGET,
                                                    .after = TB_RHI_STATE_PRESENT});
-        (void)tb_rhi_submit(opened.device, &list, 1);
+        TB_TEST_EXPECT_UINT(tb_rhi_submit(opened.device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
         TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
         if (frame == 2)
         {

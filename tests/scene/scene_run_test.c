@@ -536,9 +536,11 @@ TB_TEST(scene_run, the_stack_runs_its_scenes)
     tb_scene_input_event fire = {"fire", TB_INPUT_EVENT_TRIGGERED, pressed, 1, false};
     TB_TEST_EXPECT(!tb_scene_stack_input(stack, &fire));
 
-    tb_scene_stack_push(stack, run_load(&test, "/Game/drone.scene.json"));
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, run_load(&test, "/Game/drone.scene.json")), ==,
+                         TB_SCENE_OK);
     run_expect(&test.record, "attach:rotor ready:rotor");
-    tb_scene_stack_push(stack, run_load(&test, "/Game/menu.scene.json"));
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, run_load(&test, "/Game/menu.scene.json")), ==,
+                         TB_SCENE_OK);
     run_expect(&test.record, "attach:button ready:button");
     tb_scene_stack_update(stack, 0.5);
     run_expect(&test.record, "update:button");
@@ -555,7 +557,7 @@ TB_TEST(scene_run, the_stack_runs_its_scenes)
     /* A scene started before it is pushed keeps what it runs. */
     tb_scene *started = run_load(&test, "/Game/menu.scene.json");
     tb_scene_start(started);
-    tb_scene_stack_replace(stack, started);
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_replace(stack, started), ==, TB_SCENE_OK);
     run_expect(&test.record, "leave:rotor detach:rotor");
     tb_scene_stack_update(stack, 0.5);
     run_expect(&test.record, "");
@@ -565,6 +567,32 @@ TB_TEST(scene_run, the_stack_runs_its_scenes)
         TB_TEST_EXPECT(tb_scene_stack_add_behavior(stack, &behavior));
     }
     TB_TEST_EXPECT(!tb_scene_stack_add_behavior(stack, &behavior));
+    tb_scene_stack_destroy(stack);
+    run_close_fixture(&test);
+}
+
+/* A scene that cannot take every behavior of the stack is refused, not
+ * started without some of them (#721); it stays the caller's. */
+TB_TEST(scene_run, a_scene_with_no_room_for_the_stacks_behaviors_is_refused)
+{
+    run_fixture test = {0};
+    run_open_fixture(&test);
+    tb_scene_stack *stack = tb_scene_stack_create();
+    const tb_scene_behavior behavior = run_behavior(&test.record);
+    TB_TEST_REQUIRE(tb_scene_stack_add_behavior(stack, &behavior));
+    tb_scene *full = run_load(&test, "/Game/drone.scene.json");
+    for (size_t index = 0; index < TB_SCENE_MOST_BEHAVIORS; index++)
+    {
+        TB_TEST_REQUIRE(tb_scene_add_behavior(full, &behavior));
+    }
+    TB_TEST_EXPECT_UINT(tb_scene_stack_push(stack, full), ==, TB_SCENE_TOO_LARGE);
+    TB_TEST_EXPECT_UINT(tb_scene_stack_count(stack), ==, 0);
+    TB_TEST_EXPECT(!tb_scene_started(full));
+    TB_TEST_EXPECT_UINT(tb_scene_stack_replace(stack, full), ==, TB_SCENE_TOO_LARGE);
+    TB_TEST_EXPECT_UINT(tb_scene_stack_count(stack), ==, 0);
+    run_expect(&test.record, "");
+    tb_scene_destroy(full);
+    TB_TEST_EXPECT_STRING(tb_scene_result_name(TB_SCENE_TOO_LARGE), ==, "too large");
     tb_scene_stack_destroy(stack);
     run_close_fixture(&test);
 }
@@ -583,7 +611,7 @@ TB_TEST(scene_run, every_hook_comes_in_its_order)
     const tb_scene_behavior behavior = run_behavior(&test.record);
     TB_TEST_REQUIRE(tb_scene_stack_add_behavior(stack, &behavior));
     tb_scene *level = run_load(&test, "/Game/level.scene.json");
-    tb_scene_stack_push(stack, level);
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, level), ==, TB_SCENE_OK);
     run_expect(&test.record, "attach:a attach:a1 attach:a2 attach:b attach:b1 attach:c attach:c1 "
                              "enter:a enter:a1 enter:a2 enter:b enter:b1 enter:c enter:c1 "
                              "ready:a1 ready:a2 ready:a ready:b1 ready:b ready:c1 ready:c");
@@ -604,7 +632,8 @@ TB_TEST(scene_run, every_hook_comes_in_its_order)
     run_expect(&test.record, "");
 
     /* A scene above, not an overlay, takes input first. */
-    tb_scene_stack_push(stack, run_load(&test, "/Game/drone.scene.json"));
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, run_load(&test, "/Game/drone.scene.json")), ==,
+                         TB_SCENE_OK);
     run_expect(&test.record, "attach:rotor enter:rotor ready:rotor");
     const double pressed[1] = {1.0};
     tb_scene_input_event fire = {"fire", TB_INPUT_EVENT_TRIGGERED, pressed, 1, false};
@@ -619,7 +648,8 @@ TB_TEST(scene_run, every_hook_comes_in_its_order)
     run_expect(&test.record, "input:rotor");
 
     /* An overlay pauses both, and taking it off resumes them. */
-    tb_scene_stack_push(stack, run_load(&test, "/Game/menu.scene.json"));
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, run_load(&test, "/Game/menu.scene.json")), ==,
+                         TB_SCENE_OK);
     run_expect(&test.record, "attach:button enter:button ready:button paused:a paused:a1 "
                              "paused:a2 paused:b paused:b1 paused:c paused:c1 paused:rotor");
     TB_TEST_EXPECT(tb_scene_paused(level));
@@ -631,7 +661,8 @@ TB_TEST(scene_run, every_hook_comes_in_its_order)
     TB_TEST_EXPECT(!tb_scene_paused(level));
 
     /* Destroying the stack resumes nothing on its way out. */
-    tb_scene_stack_push(stack, run_load(&test, "/Game/menu.scene.json"));
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, run_load(&test, "/Game/menu.scene.json")), ==,
+                         TB_SCENE_OK);
     run_expect(&test.record, test.record.text);
     tb_scene_stack_destroy(stack);
     TB_TEST_EXPECT(!run_recorded(&test.record, "resumed"));

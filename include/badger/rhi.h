@@ -32,7 +32,8 @@
  * tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target,
  *                                            .before = TB_RHI_STATE_RENDER_TARGET,
  *                                            .after = TB_RHI_STATE_PRESENT});
- * (void)tb_rhi_submit(device, &list, 1);
+ * uint64_t submission = 0;
+ * if (tb_rhi_submit(device, &list, 1, &submission) != TB_RHI_OK) { ... }
  * (void)tb_rhi_swap_chain_present(chain);
  * @endcode
  *
@@ -52,8 +53,9 @@
  * #TB_RHI_PUSH_CONSTANT_BYTES), or in constant buffers bound at `b1` and `b2`.
  * There are no binding layouts to declare: every pipeline shares one.
  *
- * **Submissions.** tb_rhi_submit() hands recorded command lists to the GPU
- * and returns a number that grows with every submission. tb_rhi_completed()
+ * **Submissions.** tb_rhi_submit() hands recorded command lists to the GPU,
+ * says whether the backend took them, and gives a number that grows with
+ * every submission. tb_rhi_completed()
  * says how far the GPU has come, and tb_rhi_wait() waits for a number.
  *
  * **Lifetimes.** Destroying an object takes its handle away at once; the
@@ -1087,7 +1089,8 @@ TB_API tb_rhi_result tb_rhi_swap_chain_present(tb_rhi_swap_chain *chain);
  * @return #TB_RHI_OK, or why the images were not made: #TB_RHI_DEVICE_LOST where the device is
  * lost; #TB_RHI_UNAVAILABLE where the backend has no images for the window, as some have none for
  * a window of no pixels; #TB_RHI_OUT_OF_MEMORY; or #TB_RHI_SYSTEM_ERROR where the graphics API
- * refused.
+ * refused. On failure the chain keeps the images it had, their handles and their size, so that
+ * tb_rhi_swap_chain_current() still gives one.
  * @par Threading Stage-owned.
  */
 TB_API tb_rhi_result tb_rhi_swap_chain_resize(tb_rhi_swap_chain *chain, uint32_t width,
@@ -1108,13 +1111,19 @@ TB_API void tb_rhi_command_list_discard(tb_rhi_command_list *list);
  * @brief Run command lists on the GPU, in order, after every submission
  * before.
  * @param device Required non-null.
- * @param lists Required non-null; `count` lists of this device, each out of
- * any pass. Each is given back: none may be used again.
- * @return The submission's number: more than any before.
+ * @param lists Required non-null unless `count` is 0; `count` lists of this device, each out of
+ * any pass. Each is given back, whatever the result: none may be used again.
+ * @param count How many lists; 0 makes a submission of no work, a point to wait for.
+ * @param[out] submission Required: receives the submission's number, more than any before, on
+ * success and on failure alike. It completes even when the lists ran nothing, so that
+ * tb_rhi_wait() on it never waits for work that will not come.
+ * @return #TB_RHI_OK; #TB_RHI_DEVICE_LOST where the device is lost, and none of the lists' work
+ * ran; #TB_RHI_OUT_OF_MEMORY where the backend could not finish recording a list (Vulkan), and
+ * none of the lists' work ran.
  * @par Threading Thread-safe, as one submission at a time.
  */
-TB_API uint64_t tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists,
-                              size_t count);
+TB_API tb_rhi_result tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists,
+                                   size_t count, uint64_t *submission);
 
 /** @brief The number of the last submission the GPU has finished.
  * @param device Required non-null.

@@ -189,6 +189,15 @@ TB_TEST(gui_text_box, the_rows_in_view_say_their_lines_and_follow_the_scroll)
     TB_TEST_EXPECT(!tb_text_box_scroll(tb_gui_root(fixture.gui), &offset, NULL, NULL));
     TB_TEST_EXPECT(!tb_text_box_scroll_to(tb_gui_root(fixture.gui), offset));
     TB_TEST_EXPECT(!tb_widget_see_caret(tb_gui_root(fixture.gui)));
+    /* An entry is another kind to these, though its text follows its caret
+     * as a spin box's does (#722). */
+    const tb_widget entry = tb_entry(tb_gui_root(fixture.gui), NULL);
+    const tb_widget spin = tb_spinbox(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_EXPECT_UINT(tb_text_box_lines(entry, lines, 16), ==, 0);
+    TB_TEST_EXPECT(!tb_text_box_scroll(entry, &offset, NULL, NULL));
+    TB_TEST_EXPECT(!tb_text_box_scroll_to(entry, offset));
+    TB_TEST_EXPECT(tb_widget_see_caret(entry));
+    TB_TEST_EXPECT(tb_widget_see_caret(spin));
     gui_fixture_close(&fixture);
     tb_free(text);
 }

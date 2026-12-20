@@ -28,7 +28,8 @@
  * pass.color_count = 1;
  * pass.depth = (tb_render_graph_depth){.texture = depth, .load = TB_RHI_LOAD_CLEAR};
  * tb_render_graph_add_pass(graph, &pass);
- * (void)tb_render_graph_execute(graph);
+ * uint64_t submission = 0;
+ * const tb_rhi_result result = tb_render_graph_execute(graph, &submission);
  * @endcode
  *
  * **Handles** of resources are good from tb_render_graph_create_texture() or
@@ -207,10 +208,16 @@ TB_API void tb_render_graph_add_pass(tb_render_graph *graph, const tb_render_gra
 
 /**
  * @brief Cull, allocate, record and submit the frame's passes.
+ *
+ * A transient texture or buffer the device cannot make ends the process with
+ * tb_fatal(), naming the resource: the frame's passes are recorded as they
+ * are allocated, and there is no frame to give back half made.
  * @param graph Required.
- * @return The submission's number, as tb_rhi_submit() gives it.
+ * @param[out] submission Required: receives the submission's number, as tb_rhi_submit() gives
+ * it, on success and on failure alike.
+ * @return As tb_rhi_submit(): #TB_RHI_OK, or why the backend ran none of the frame's work.
  */
-TB_API uint64_t tb_render_graph_execute(tb_render_graph *graph);
+TB_API tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submission);
 
 /** @brief The RHI's texture behind a handle, while the graph executes.
  * @param graph Required; executing, so called from a pass's callback.

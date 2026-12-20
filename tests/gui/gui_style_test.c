@@ -9,6 +9,7 @@
 #include "gui_fixture.h"
 #include "tb_test.h"
 
+#include <math.h>
 #include <string.h>
 
 static const tb_vec4 red = {1.0f, 0.0f, 0.0f, 1.0f};
@@ -574,6 +575,88 @@ TB_TEST(gui_style, game_themes_draw_nine_slice_panels_on_the_canvas)
     tb_gui_forget_fonts(fixture.gui, renderer);
     gui_fixture_close(&fixture);
     tb_theme_destroy(retro);
+    tb_theme_destroy(game);
+    tb_renderer_destroy(renderer);
+    tb_window_destroy(window);
+    tb_window_system_close(system);
+}
+
+/* A nine-slice panel painted in a view is placed and sized by it, as every
+ * other rectangle is (#722): a box's border and its background stay
+ * together. */
+static void paint_viewed_panel(tb_widget widget, tb_gui_paint *paint, void *user)
+{
+    const tb_canvas_nine_slice *const slice = user;
+    const tb_paint_view view = {{100.0f, 50.0f}, 2.0f};
+
+    (void)widget;
+    tb_gui_paint_set_view(paint, &view);
+    tb_gui_paint_nine_slice(paint, slice, (tb_canvas_rect){110.0f, 60.0f, 40.0f, 20.0f},
+                            (tb_vec4){1, 1, 1, 1});
+}
+
+TB_TEST(gui_style, a_nine_slice_is_placed_by_the_paints_view)
+{
+    gui_fixture fixture = {0};
+    tb_window_system *system = NULL;
+    tb_window *window = NULL;
+    tb_renderer *renderer = NULL;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    tb_renderer_options options = {0};
+    size_t count = 0;
+    float left = INFINITY;
+    float top = INFINITY;
+    float right = -INFINITY;
+    float bottom = -INFINITY;
+
+    if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
+    {
+        TB_TEST_SKIP("no windowing here");
+    }
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(
+            system,
+            &(tb_window_options){.title = "gui", .width = 400, .height = 300, .fixed_size = true},
+            &window, NULL),
+        ==, TB_WINDOW_OK);
+    options.window = window;
+    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, &error), ==, TB_RHI_OK);
+    tb_theme *const game = tb_theme_create_game(renderer, TB_THEME_GAME_FANTASY);
+    gui_fixture_open(&fixture, 1.0f);
+    tb_gui_set_style_theme(fixture.gui, game);
+    const tb_widget frame =
+        tb_frame(tb_gui_root(fixture.gui), &(tb_frame_desc){.background = true});
+    TB_TEST_REQUIRE(tb_grid(frame, NULL));
+    gui_update(&fixture);
+    const tb_canvas_nine_slice slice = tb_style_in(frame, 0)->image.slice;
+    TB_TEST_REQUIRE(slice.image != NULL);
+    tb_widget_destroy(frame);
+    const tb_widget canvas = tb_canvas_widget(
+        tb_gui_root(fixture.gui),
+        &(tb_canvas_widget_desc){
+            .width = 300.0f, .height = 200.0f, .draw = paint_viewed_panel, .user = (void *)&slice});
+    TB_TEST_REQUIRE(tb_grid(canvas, NULL));
+    gui_update(&fixture);
+    const tb_canvas_rect rect = tb_widget_rect(canvas);
+    const tb_ui_command *const commands = tb_gui_commands(fixture.gui, &count);
+    for (size_t index = 0; index < count; index++)
+    {
+        if (commands[index].type == TB_UI_COMMAND_IMAGE)
+        {
+            left = fminf(left, commands[index].rect.x);
+            top = fminf(top, commands[index].rect.y);
+            right = fmaxf(right, commands[index].rect.x + commands[index].rect.width);
+            bottom = fmaxf(bottom, commands[index].rect.y + commands[index].rect.height);
+        }
+    }
+    /* The content's (110, 60) is 10 by 10 from the view's origin: 20 by 20
+     * units from the widget's corner, twice the size. */
+    TB_TEST_EXPECT_FLOAT_NEAR(left, rect.x + 20.0f, 1e-3);
+    TB_TEST_EXPECT_FLOAT_NEAR(top, rect.y + 20.0f, 1e-3);
+    TB_TEST_EXPECT_FLOAT_NEAR(right - left, 80.0f, 1e-3);
+    TB_TEST_EXPECT_FLOAT_NEAR(bottom - top, 40.0f, 1e-3);
+    gui_fixture_close(&fixture);
     tb_theme_destroy(game);
     tb_renderer_destroy(renderer);
     tb_window_destroy(window);

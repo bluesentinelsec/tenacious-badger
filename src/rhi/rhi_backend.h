@@ -154,6 +154,8 @@ typedef struct tb_rhi_backend_table
     void (*swap_chain_destroy)(void *state, void *chain);
     uint32_t (*swap_chain_current)(void *state, void *chain);
     tb_rhi_result (*swap_chain_present)(void *state, void *chain);
+    /* A resize that fails keeps the images the chain had, as the same
+     * objects, so that the handles the device gave them stay good. */
     tb_rhi_result (*swap_chain_resize)(void *state, void *chain, uint32_t width, uint32_t height,
                                        bool vsync, tb_rhi_swap_chain_images *images,
                                        tb_rhi_error *error);

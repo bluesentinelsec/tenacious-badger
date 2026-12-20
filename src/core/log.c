@@ -1399,6 +1399,7 @@ tb_log_result tb_log_remove_handler(tb_log *log, tb_log_handler *handler)
     {
         return TB_LOG_REENTRANT;
     }
+    bool flushed = true;
     for (size_t index = 0; index < log->handler_count; index++)
     {
         if (log->handlers[index] != handler)
@@ -1409,11 +1410,11 @@ tb_log_result tb_log_remove_handler(tb_log *log, tb_log_handler *handler)
                 (log->handler_count - index - 1) * sizeof(log->handlers[0]));
         log->handler_count--;
         log->handlers[log->handler_count] = NULL;
-        (void)tb_log_handler_drop(handler);
+        flushed = tb_log_handler_drop(handler);
         break;
     }
     tb_log_leave();
-    return TB_LOG_OK;
+    return flushed ? TB_LOG_OK : TB_LOG_IO;
 }
 
 /* Called under the lock. With `flush_kept`, a handler that outlives its
@@ -1442,9 +1443,9 @@ tb_log_result tb_log_clear_handlers(tb_log *log)
     {
         return TB_LOG_REENTRANT;
     }
-    (void)tb_log_clear_handlers_locked(log, false);
+    const bool flushed = tb_log_clear_handlers_locked(log, false);
     tb_log_leave();
-    return TB_LOG_OK;
+    return flushed ? TB_LOG_OK : TB_LOG_IO;
 }
 
 size_t tb_log_handler_count(tb_log *log)
@@ -1771,6 +1772,8 @@ tb_log_result tb_log_vformat(tb_log *log, tb_log_level level, const char *file, 
     /* Inside while formatting too: a conversion of the program's own may log. */
     tb_log_inside = true;
     tb_log_text_start(&text);
+    /* The count of bytes is the text's length; the sink cannot fail, as it
+     * ends the process when memory does. */
     (void)tb_fmt_vwrite(tb_log_text_put, &text, format, arguments);
     result = tb_log_send(log, level, file, line, text.bytes, text.length, fields, field_count);
     tb_log_text_end(&text);

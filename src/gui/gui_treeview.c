@@ -947,7 +947,7 @@ bool tb_treeview_end_edit(tb_widget treeview, bool commit)
 
     if (tree == NULL || tree->editing == TB_TREE_ROOT)
     {
-        return true;
+        return tree != NULL;
     }
     if (!commit)
     {

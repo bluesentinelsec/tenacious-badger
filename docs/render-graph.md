@@ -31,7 +31,8 @@ tonemap.colors[0] = (tb_render_graph_color){.texture = back, .load = TB_RHI_LOAD
 tonemap.color_count = 1;
 tb_render_graph_add_pass(graph, &tonemap);
 
-(void)tb_render_graph_execute(graph);
+uint64_t submission = 0;
+const tb_rhi_result result = tb_render_graph_execute(graph, &submission);
 ```
 
 A pass's callback records into the command list it is given, and turns

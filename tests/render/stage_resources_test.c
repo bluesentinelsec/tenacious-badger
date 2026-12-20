@@ -74,7 +74,9 @@ static void check_uploads(tb_rhi_device *device, tb_rhi_texture image, tb_rhi_te
                                                                    .row_pitch = 256});
     tb_rhi_cmd_copy_buffer(list, readback, 1024, vertices, 0, sizeof(tb_mesh_vertex));
     tb_rhi_cmd_copy_buffer(list, readback, 1280, indices, 0, 3 * sizeof(uint32_t));
-    TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, tb_rhi_submit(device, &list, 1)), ==, TB_RHI_OK);
+    uint64_t submission = 0;
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
     uint8_t rgba[4] = {0};
     tb_rhi_buffer_read(device, readback, 260, rgba, sizeof(rgba));
     const uint8_t green[] = {0, 255, 0, 255};

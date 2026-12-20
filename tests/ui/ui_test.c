@@ -163,6 +163,36 @@ static void values_scene(ui_fixture *fixture)
     }
 }
 
+static void gallery_scene(ui_fixture *fixture);
+
+/* A value the caller gave out of range is brought within it, but that is
+ * not a change the player made: the widgets say false (#722). */
+TB_TEST(ui_values, a_value_only_kept_in_range_is_not_a_change)
+{
+    ui_fixture fixture = {0};
+
+    ui_fixture_open(&fixture, 1.0f, 0);
+    fixture.scene = values_scene;
+    fixture.value = 150.0f;
+    fixture.number = -3;
+    fixture.choice = 9;
+    ui_frame(&fixture);
+    TB_TEST_EXPECT(!fixture.returned[1]);
+    TB_TEST_EXPECT_FLOAT(fixture.value, ==, 100.0f);
+    TB_TEST_EXPECT(!fixture.returned[5]);
+    TB_TEST_EXPECT_INT(fixture.number, ==, 0);
+    TB_TEST_EXPECT(!fixture.returned[6]);
+    TB_TEST_EXPECT_INT(fixture.choice, ==, 5);
+
+    fixture.scene = gallery_scene;
+    fixture.color = (tb_vec4){1.5f, 0.5f, -0.25f, 1.0f};
+    ui_frame(&fixture);
+    TB_TEST_EXPECT(!fixture.returned[3]);
+    TB_TEST_EXPECT_FLOAT(fixture.color.x, ==, 1.0f);
+    TB_TEST_EXPECT_FLOAT(fixture.color.z, ==, 0.0f);
+    ui_fixture_close(&fixture);
+}
+
 TB_TEST(ui_checkbox, a_click_toggles_it)
 {
     ui_fixture fixture = {0};

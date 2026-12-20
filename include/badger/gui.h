@@ -2428,8 +2428,8 @@ TB_API tb_setting *tb_var_setting(tb_var var);
  * when it is bound to none. False while a text variable holds text its
  * setting refused.
  * @param var The variable.
- * @return false only while a text variable holds text its setting refused, or, deferred, would
- * refuse; true otherwise, also for a stale handle. */
+ * @return false while a text variable holds text its setting refused, or, deferred, would
+ * refuse, and for a stale handle; true otherwise. */
 TB_API bool tb_var_setting_accepts(tb_var var);
 
 /**
@@ -2588,7 +2588,9 @@ TB_API size_t tb_widget_redo_count(tb_widget widget);
 TB_API bool tb_widget_edit_text(tb_widget widget, size_t begin, size_t end, tb_text text);
 
 /** @brief Scroll a widget's text so that its caret is seen, as typing
- * does. @return false when it edits no text. */
+ * does.
+ * @param widget An entry, a text box, or a spin box; another kind, or a stale handle, gives false.
+ * @return false when it edits no text. */
 TB_API bool tb_widget_see_caret(tb_widget widget);
 
 /** @brief How tb_gui_find_text() looks. Zero is forward, by the case. */
@@ -3361,8 +3363,10 @@ TB_API bool tb_menu_item_checked(tb_widget menu, size_t index);
  * command.
  * @param menu A menu; a stale handle or another kind gives false.
  * @param index The item's index, from 0, as tb_menu_add() gave it.
- * @param checked On or off; the other radio items of its group are left as they are.
- * @return false past the end. */
+ * @param checked On or off. A radio item turned on turns the others of its group off, as a click
+ * does; one turned off leaves them as they are.
+ * @return false past the end, and for an item that is neither a check nor a radio item, which is
+ * left as it is. */
 TB_API bool tb_menu_set_checked(tb_widget menu, size_t index, bool checked);
 
 /** @brief Enable an item or disable it.
@@ -3798,12 +3802,12 @@ TB_API bool tb_treeview_edit(tb_widget treeview, tb_tree_item item);
 TB_API tb_tree_item tb_treeview_editing(tb_widget treeview);
 
 /** @brief End the rename under way.
- * @param treeview A tree view; a stale handle or another kind has no rename under way, and gives
- * true.
+ * @param treeview A tree view; a stale handle or another kind gives false.
  * @param commit Take the text, as Enter
  * does; false leaves the item as it was, as Escape does. @return false
- * when the edit command refused the text, and the editor stays; true
- * otherwise, and when no item was being renamed. */
+ * when the edit command refused the text, and the editor stays, and for a
+ * stale handle or another kind; true otherwise, and when no item was being
+ * renamed. */
 TB_API bool tb_treeview_end_edit(tb_widget treeview, bool commit);
 
 /** @brief What a tree's items are dragged as (#tb_gui_drag::type): the
@@ -4138,12 +4142,11 @@ TB_API bool tb_table_edit(tb_widget table, size_t row, size_t column);
 TB_API bool tb_table_editing(tb_widget table, size_t *row, size_t *column);
 
 /** @brief End the edit under way.
- * @param table A table; a stale handle or another kind gives true, as a table with no cell being
- * edited does.
+ * @param table A table; a stale handle or another kind gives false.
  * @param commit Give the text to the
  * source, as Enter does; false puts the cell back, as Escape does.
- * @return false when the source refused the text, and the editor stays; true
- * otherwise, and when no cell was being edited. */
+ * @return false when the source refused the text, and the editor stays, and for a stale handle
+ * or another kind; true otherwise, and when no cell was being edited. */
 TB_API bool tb_table_end_edit(tb_widget table, bool commit);
 
 /** @brief How the last edit of a cell ended, for a table's edit command. */
@@ -5424,9 +5427,10 @@ typedef struct tb_animation_desc
  * @param desc Required.
  * @return The animation, stale once it has ended; #TB_ANIMATION_NONE for a stale handle, a
  * property the widget has not, one of another type than a number, two numbers or a color, a `to`
- * of another type than the property's, a `from` of another type when `has_from`, a duration or a
- * delay that is below 0 or not a number, or a widget destroyed by the callback of the animation
- * this one replaced.
+ * of another type than the property's, a `from` of another type when `has_from`, a `to` or a
+ * `from` with a number that is not finite, a duration or a delay that is below 0 or not a number,
+ * or a widget destroyed by the callback of the animation this one replaced. Nothing is changed
+ * when it is none.
  */
 TB_API tb_animation tb_widget_animate(tb_widget widget, const tb_animation_desc *desc);
 
@@ -5462,7 +5466,8 @@ TB_API size_t tb_gui_animation_count(const tb_gui *gui);
  * @param opacity Where it ends, from 0 to 1; kept within them.
  * @param seconds 0 is #TB_GUI_ANIMATION_SECONDS.
  * @return The animation, the GUI's: stale once it has ended (tb_animation_running()).
- * #TB_ANIMATION_NONE for a stale handle, or seconds below 0 or not a number.
+ * #TB_ANIMATION_NONE, with nothing changed, for a stale handle, an opacity that is not a number,
+ * or seconds below 0 or not a number.
  */
 TB_API tb_animation tb_widget_fade(tb_widget widget, float opacity, double seconds);
 
@@ -5473,7 +5478,8 @@ TB_API tb_animation tb_widget_fade(tb_widget widget, float opacity, double secon
  * @param from Where it starts, in units from its place.
  * @param seconds 0 is #TB_GUI_ANIMATION_SECONDS.
  * @return The animation, the GUI's: stale once it has ended (tb_animation_running()).
- * #TB_ANIMATION_NONE for a stale handle, or seconds below 0 or not a number.
+ * #TB_ANIMATION_NONE, with nothing changed, for a stale handle, a `from` that is not finite, or
+ * seconds below 0 or not a number.
  */
 TB_API tb_animation tb_widget_slide_in(tb_widget widget, tb_vec2 from, double seconds);
 
@@ -5506,7 +5512,8 @@ typedef enum tb_gui_transition
  * @param how The way one gives way to the other; a value that is no #tb_gui_transition fades.
  * @param seconds 0 is #TB_GUI_ANIMATION_SECONDS.
  * @return The animation that ends last; #TB_ANIMATION_NONE when both are
- * stale or none.
+ * stale or none, and, with neither screen changed, for seconds below 0 or
+ * not a number.
  */
 TB_API tb_animation tb_gui_transition_between(tb_widget from, tb_widget to, tb_gui_transition how,
                                               double seconds);
@@ -6400,10 +6407,12 @@ TB_API bool tb_gui_set_look(tb_gui *gui, const char *name, tb_gui_appearance app
  * palette alone (tb_gui_set_theme(), or no look set). */
 TB_API const tb_gui_look *tb_gui_look_of(const tb_gui *gui);
 
-/** @brief The appearance the GUI is drawn in; light before a look is set.
+/** @brief The appearance the GUI is drawn in.
  * @param gui Required.
- * @return The appearance last set with a look, which tb_gui_set_theme() leaves as it was;
- * #TB_GUI_APPEARANCE_LIGHT before any was set. */
+ * @return The appearance last set with a look; or, for a GUI drawn by a palette alone (one given
+ * to tb_gui_create() or tb_gui_set_theme(), or the default, which is dark), the palette's:
+ * #TB_GUI_APPEARANCE_DARK when its windows are darker than its text, #TB_GUI_APPEARANCE_LIGHT
+ * otherwise. */
 TB_API tb_gui_appearance tb_gui_appearance_of(const tb_gui *gui);
 
 /**
@@ -6559,7 +6568,7 @@ TB_API void tb_gui_paint_box(tb_gui_paint *paint, tb_canvas_rect rect, const tb_
  * scale.
  * @param paint Required.
  * @param slice Required.
- * @param rect The rectangle it is drawn over.
+ * @param rect The rectangle it is drawn over, placed by the paint's view as every rectangle is.
  * @param tint Multiplies the image's colors; zero alpha draws nothing. */
 TB_API void tb_gui_paint_nine_slice(tb_gui_paint *paint, const tb_canvas_nine_slice *slice,
                                     tb_canvas_rect rect, tb_vec4 tint);
@@ -7219,8 +7228,8 @@ TB_API bool tb_gui_watch_theme(tb_gui *gui, tb_theme *theme, struct tb_vfs *vfs,
 
 /** @brief Stop watching a theme's file.
  * @param gui Required.
- * @param theme The theme given to tb_gui_watch_theme().
- * @return false when it was not watched. */
+ * @param theme The theme given to tb_gui_watch_theme(); NULL is a theme never watched.
+ * @return false when it was not watched, and for NULL. */
 TB_API bool tb_gui_unwatch_theme(tb_gui *gui, tb_theme *theme);
 
 /* ---------------------------------------------------------------------------

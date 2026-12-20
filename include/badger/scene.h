@@ -58,7 +58,10 @@ typedef enum tb_scene_result
      * component named. */
     TB_SCENE_NOT_FOUND,
     TB_SCENE_TOO_DEEP, /**< Scenes place or extend one another in a cycle, or more than 16 deep. */
-    TB_SCENE_IN_USE    /**< A scene on the stack runs the behavior; nothing was changed. */
+    TB_SCENE_IN_USE,   /**< A scene on the stack runs the behavior; nothing was changed. */
+    /** A scene has no room for every behavior of the stack it is given to
+     * (#TB_SCENE_MOST_BEHAVIORS); nothing was changed. */
+    TB_SCENE_TOO_LARGE
 } tb_scene_result;
 
 /** @brief Scenes placed or extended within one another at most. */
@@ -106,8 +109,10 @@ typedef struct tb_scene_options
  * @param options Optional.
  * @param[out] scene Required; receives the scene, the caller's to release with tb_scene_destroy()
  * or to give to a stack, or NULL on failure.
- * @param diagnostics Optional.
- * @return OK, INVALID, NOT_FOUND, or TOO_DEEP.
+ * @param diagnostics Optional; what was wrong with the scene or a scene it places or extends.
+ * @return OK; INVALID for a file with errors, an override that names nothing, or an error only the
+ * scene merged with what it places and extends has, such as an override of a field with a value
+ * of the wrong kind; NOT_FOUND; or TOO_DEEP.
  */
 TB_API tb_scene_result tb_scene_load(const tb_data_registry *registry, struct tb_vfs *vfs,
                                      const char *path, const tb_scene_options *options,
@@ -252,7 +257,8 @@ TB_API void tb_scene_remove(tb_scene *scene, tb_actor actor);
  * @param[out] spawned Required; the new actor on OK, #TB_ACTOR_NONE otherwise.
  * @param diagnostics Optional; what was wrong with the placed scene.
  * @return OK; INVALID for an ID that is malformed or taken, or a scene with
- * errors; NOT_FOUND; TOO_DEEP.
+ * errors, those it has only once merged included; NOT_FOUND; TOO_DEEP. On
+ * failure the scene is as it was.
  */
 TB_API tb_scene_result tb_scene_spawn(tb_scene *scene, tb_actor parent, const char *id,
                                       const char *instance, tb_actor *spawned,
@@ -465,9 +471,12 @@ TB_API tb_scene_result tb_scene_stack_remove_behavior(tb_scene_stack *stack, con
  * stack's behaviors, unless it has started. Taking a scene off, or putting one
  * on, pauses the scenes an overlay covers and resumes those it no longer does
  * (tb_scene_set_paused()).
- * @param stack Required. @param scene Required; the stack owns it from now on.
+ * @param stack Required.
+ * @param scene Required; the stack owns it from now on on OK, and it stays the caller's otherwise.
+ * @return OK; or TOO_LARGE for a scene not started that has no room for every behavior of the
+ * stack, which then is not started and not put on.
  */
-TB_API void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene);
+TB_API tb_scene_result tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene);
 
 /**
  * @brief Take the top scene off and destroy it. @param stack Required.
@@ -478,9 +487,11 @@ TB_API bool tb_scene_stack_pop(tb_scene_stack *stack);
 /**
  * @brief Destroy every scene on the stack and put one in their place, as a
  * flow moves from one state to the next.
- * @param stack Required. @param scene Required; the stack owns it from now on.
+ * @param stack Required.
+ * @param scene Required; the stack owns it from now on on OK, and it stays the caller's otherwise.
+ * @return OK; or TOO_LARGE, as tb_scene_stack_push() refuses the scene, with the stack unchanged.
  */
-TB_API void tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene);
+TB_API tb_scene_result tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene);
 
 /** @brief Scenes on the stack. @param stack Required.
  * @return How many. */

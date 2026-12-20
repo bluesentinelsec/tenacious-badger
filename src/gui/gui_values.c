@@ -263,9 +263,17 @@ tb_gui_field *tb_gui_field_of(tb_widget widget)
     const tb_widget_class *const kind = tb_widget_class_of(widget);
 
     /* Each kind that edits text has its field first in its data: a table
-     * and a tree hold one for the cell or the item edited in place. */
-    if (kind == tb_entry_class() || kind == tb_text_box_class() || kind == tb_spinbox_class() ||
-        kind == tb_table_class() || kind == tb_treeview_class())
+     * and a tree hold one for the cell or the item edited in place, and edit
+     * text only while one is. */
+    if (kind == tb_entry_class() || kind == tb_text_box_class() || kind == tb_spinbox_class())
+    {
+        return tb_widget_data(widget);
+    }
+    if (kind == tb_table_class() && tb_table_editing(widget, NULL, NULL))
+    {
+        return tb_widget_data(widget);
+    }
+    if (kind == tb_treeview_class() && tb_treeview_editing(widget) != TB_TREE_ROOT)
     {
         return tb_widget_data(widget);
     }

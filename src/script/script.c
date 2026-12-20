@@ -15,6 +15,7 @@
 
 #include <mruby.h>
 #include <mruby/array.h>
+#include <mruby/class.h>
 #include <mruby/compile.h>
 #include <mruby/debug.h>
 #include <mruby/dump.h>
@@ -1444,7 +1445,15 @@ bool tb_script_defines(const tb_script *script, const char *method)
     TB_ASSERT(script != NULL && method != NULL);
     mrb_state *mrb = script->mrb;
     mrb_sym name = mrb_intern_check_cstr(mrb, method);
-    return name != 0 && mrb_obj_respond_to(mrb, mrb->object_class, name);
+    if (name == 0)
+    {
+        return false;
+    }
+    /* A method a script defines at the top level is Object's own, and
+     * written in Ruby: Kernel's, and Object's of C, are Ruby's. */
+    struct RClass *owner = mrb->object_class;
+    const mrb_method_t found = mrb_method_search_vm(mrb, &owner, name);
+    return !MRB_METHOD_UNDEF_P(found) && owner == mrb->object_class && !MRB_METHOD_CFUNC_P(found);
 }
 
 /* A call with an Array of strings, kept outside the frame mruby may longjmp out of. */

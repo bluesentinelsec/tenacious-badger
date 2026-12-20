@@ -640,3 +640,16 @@ tb_widget tb_spinbox(tb_widget parent, const tb_spinbox_desc *desc)
     }
     return widget;
 }
+
+bool tb_gui_spinbox_see_caret(tb_widget widget)
+{
+    if (tb_widget_class_of(widget) != &tb_gui_spinbox_kind)
+    {
+        return false;
+    }
+    tb_gui_spinbox *const box = tb_widget_data(widget);
+    tb_gui_field_sync(&box->field);
+    tb_gui_field_follow(widget, &box->field,
+                        tb_gui_spinbox_text_rect(widget, tb_widget_rect(widget)));
+    return true;
+}
