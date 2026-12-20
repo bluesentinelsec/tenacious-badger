@@ -265,3 +265,9 @@ assert('A # before @ or $ that begins no variable stays in the string') do
   assert_equal '#@name', '#@name'
   assert_equal '#@name', "\#@name"
 end
+
+assert('A string interpolates a special, dashed or numbered global after #') do
+  $parser_special = "unused"
+  assert_equal "<><><>", "<#$;><#$-w><#$1>"
+  assert_equal "#$parser_special.", "unused."
+end
