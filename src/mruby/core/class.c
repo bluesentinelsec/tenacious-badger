@@ -3470,24 +3470,49 @@ static mrb_code new_iseq[] = {
     OP_RETURN, 0               // OP_RETURN    R0
 };
 
-MRB_PRESYM_DEFINE_VAR_AND_INITER(new_syms, 2, MRB_SYM(allocate), MRB_SYM(initialize))
-
-static mrb_irep new_irep = {
-    4, 6, 0, MRB_IREP_STATIC, new_iseq, NULL, new_syms, NULL, NULL, NULL, sizeof(new_iseq), 0,
-    2, 0, 0,
-};
-
-mrb_alignas(8) static struct RProc new_proc = {
-    NULL,        NULL, MRB_TT_PROC, MRB_GC_RED, MRB_OBJ_IS_FROZEN, MRB_PROC_SCOPE | MRB_PROC_STRICT,
-    {&new_irep}, NULL, {NULL}};
-
+/* Class#new is new_iseq, run by a proc and an irep of each state's own: the
+ * instructions are shared, read only, but the symbols they send are numbers
+ * of the state's symbol table. One table of symbols shared by every state
+ * would be written by each state that opens, racing with a state opening on
+ * another thread, and would hold the numbers of whichever state wrote it
+ * last. The proc is the state's to collect, and frees the irep and its
+ * symbols with it. */
 static void init_class_new(mrb_state *mrb, struct RClass *cls)
 {
-    mrb_method_t m;
+    enum
+    {
+        new_symbol_count = 2
+    };
 
-    MRB_PRESYM_INIT_SYMBOLS(mrb, new_syms);
-    MRB_METHOD_FROM_PROC(m, &new_proc);
-    mrb_define_method_raw(mrb, cls, MRB_SYM(new), m);
+    /* Class#new is a proc, and the classes made before mrb_init_proc need
+     * Class#new, so Proc is made here; mrb_init_proc gives it its methods. */
+    mrb->proc_class = mrb_define_class_id(mrb, MRB_SYM(Proc), mrb->object_class); /* 15.2.17 */
+    MRB_SET_INSTANCE_TT(mrb->proc_class, MRB_TT_PROC);
+
+    mrb_sym allocate = MRB_SYM(allocate);
+    mrb_sym initialize = MRB_SYM(initialize);
+
+    /* Each step that can run out of memory leaves what it made owned: the
+     * proc by the collector, the irep by the proc, the symbols by the irep. */
+    struct RProc *proc = MRB_OBJ_ALLOC(mrb, MRB_TT_PROC, mrb->proc_class);
+    proc->flags = MRB_PROC_SCOPE | MRB_PROC_STRICT;
+    mrb_irep *irep = mrb_add_irep(mrb);
+    irep->nlocals = 4;
+    irep->nregs = 6;
+    irep->flags = MRB_ISEQ_NO_FREE;
+    irep->iseq = new_iseq;
+    irep->ilen = sizeof(new_iseq);
+    proc->body.irep = irep;
+    mrb_sym *symbols = (mrb_sym *)mrb_malloc(mrb, sizeof(mrb_sym) * new_symbol_count);
+    symbols[0] = allocate;
+    symbols[1] = initialize;
+    irep->syms = symbols;
+    irep->slen = new_symbol_count;
+    proc->frozen = MRB_OBJ_IS_FROZEN;
+
+    mrb_method_t method = {0};
+    MRB_METHOD_FROM_PROC(method, proc);
+    mrb_define_method_raw(mrb, cls, MRB_SYM(new), method);
 }
 
 void mrb_init_class(mrb_state *mrb)

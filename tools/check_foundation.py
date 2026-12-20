@@ -404,6 +404,11 @@ AUTHORIZED = {
     'tests/platform/win32/terminal_console_test.c': (
         {'ReadFile', 'WriteFile'},
         'plays the terminal emulator on the pipes of a pseudoconsole'),
+    # A followed file is made out of reach as a rename in progress leaves it.
+    'tests/settings/win32/settings_watch_replace_test.c': (
+        {'CreateFileW', 'SetFileInformationByHandle'},
+        'marks a file for deletion through a handle it keeps open, so that no one may open it '
+        'for a moment, as a reader meeting a rename in progress on Windows is refused'),
     'tests/platform/linux/window_input_test.c': (
         {'write', 'lseek', 'close'},
         'supplies an anonymous Wayland keymap descriptor and checks its shared file offset'),

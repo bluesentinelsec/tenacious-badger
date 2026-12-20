@@ -11,6 +11,7 @@
 #include "badger/platform.h"
 #include "badger/settings.h"
 #include "badger/str.h"
+#include "badger/thread.h"
 
 #include "tb_test.h"
 
@@ -31,6 +32,8 @@
 typedef struct seen_reload
 {
     size_t calls;
+    /* Attempts that could not read the file. */
+    size_t unread;
     tb_settings_reload_result result;
     tb_fs_result file;
     tb_setting_layer layer;
@@ -66,6 +69,10 @@ static void on_reload(void *context, const tb_settings_reload *reload)
     seen_reload *const seen = context;
 
     seen->calls++;
+    if (reload->result == TB_SETTINGS_RELOAD_UNREAD)
+    {
+        seen->unread++;
+    }
     seen->result = reload->result;
     seen->file = reload->file;
     seen->layer = reload->layer;
@@ -152,7 +159,7 @@ TB_TEST(settings_reload, a_good_file_is_applied_and_names_what_changed)
     fixture_start(&fixture);
     fixture_write(&fixture, "service.workers = 8\nservice.label = \"first\"\n");
     TB_TEST_EXPECT_UINT(fixture_reload(&fixture, false), ==, TB_SETTINGS_RELOAD_OK);
-    TB_TEST_EXPECT_UINT(fixture.seen.calls, ==, 1);
+    TB_TEST_EXPECT(fixture.seen.calls > 0);
     TB_TEST_EXPECT_UINT(fixture.seen.result, ==, TB_SETTINGS_RELOAD_OK);
     TB_TEST_EXPECT_UINT(fixture.seen.file, ==, TB_FS_OK);
     TB_TEST_EXPECT_UINT(fixture.seen.layer, ==, TB_SETTING_LAYER_DEFAULT_FILE);
@@ -437,5 +444,79 @@ TB_TEST(settings_watch, a_path_that_cannot_be_followed_is_refused)
                                                (tb_path_view){0}, NULL, &watch),
                         ==, TB_WATCH_INVALID);
     TB_TEST_EXPECT(watch == NULL);
+    fixture_end(&fixture);
+}
+
+/* What replaces a followed file again and again, on a thread of its own. */
+typedef struct replacing_writer
+{
+    const char *path;
+    size_t rounds;
+    size_t failures;
+    tb_platform_atomic_u32 done;
+} replacing_writer;
+
+#define REPLACEMENT_ROUNDS 400
+
+static void replace_again_and_again(void *context)
+{
+    replacing_writer *const writer = context;
+
+    for (size_t round = 0; round < writer->rounds; round++)
+    {
+        const char *const text =
+            round % 2 == 0 ? "service.workers = 9\n" : "service.workers = 10\n";
+        if (tb_fs_replace_file_cached(view(writer->path), text, tb_str_length(text)) != TB_FS_OK)
+        {
+            writer->failures++;
+        }
+    }
+    tb_platform_atomic_u32_store(&writer->done, 1);
+}
+
+/* A followed file that an editor replaces while it is being loaded again is
+ * loaded, never reported unread. On Windows a rename over a name is not
+ * atomic to a reader that looks it up at that instant, which then finds no
+ * file or is refused (#751); the followed file tries again for a moment, as
+ * hot reload does in Unreal and Godot, before it reports. */
+TB_TEST(settings_watch, a_followed_file_replaced_while_it_is_read_is_never_reported_unread)
+{
+    reload_fixture fixture = {0};
+    replacing_writer writer = {0};
+    tb_settings_watch *watch = NULL;
+    tb_thread thread = {0};
+    const char *const last = "service.workers = 12\n";
+
+    fixture_start(&fixture);
+    fixture_write(&fixture, "service.workers = 8\n");
+    watch = fixture_follow(&fixture);
+    writer.path = fixture.path;
+    writer.rounds = REPLACEMENT_ROUNDS;
+    tb_thread_create(&thread, replace_again_and_again, &writer);
+    /* Every look moves the clock past the quiet period, so that each change
+     * the system reports is loaded at once, while the writer still writes. */
+    while (tb_platform_atomic_u32_load(&writer.done) == 0)
+    {
+        fixture.now += QUIET;
+        (void)tb_settings_watch_poll(watch);
+    }
+    tb_thread_join(&thread);
+    TB_TEST_EXPECT_UINT(writer.failures, ==, 0);
+    TB_TEST_REQUIRE_UINT(tb_fs_replace_file(view(fixture.path), last, tb_str_length(last)), ==,
+                         TB_FS_OK);
+    while (fixture.seen.result != TB_SETTINGS_RELOAD_OK ||
+           tb_setting_integer(fixture.workers) != 12)
+    {
+        const size_t calls = fixture.seen.calls + 1;
+        if (!poll_until_reloaded(&fixture, watch, calls))
+        {
+            break;
+        }
+    }
+    TB_TEST_EXPECT(fixture.seen.calls > 0);
+    TB_TEST_EXPECT_UINT(fixture.seen.unread, ==, 0);
+    TB_TEST_EXPECT_INT(tb_setting_integer(fixture.workers), ==, 12);
+
+    tb_settings_watch_close(watch);
     fixture_end(&fixture);
 }

@@ -398,6 +398,9 @@ tb_rhi_result tb_renderer_create_library_mip_pipeline(tb_rhi_device *device,
                                                       const struct tb_shader_library *library,
                                                       tb_rhi_pipeline *pipeline,
                                                       tb_rhi_error *error);
+/* Whether `anisotropy` is one of the setting's choices, each a power of two
+ * up to 16: 1 is off. */
+bool tb_renderer_anisotropy_offered(uint32_t anisotropy);
 tb_rhi_result tb_renderer_materials_create(tb_renderer *renderer, uint32_t anisotropy,
                                            tb_rhi_error *error);
 void tb_renderer_materials_destroy(tb_renderer *renderer);

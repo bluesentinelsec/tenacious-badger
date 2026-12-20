@@ -843,6 +843,7 @@ tb_fs_make_directories
 tb_fs_make_directory
 tb_fs_native_style
 tb_fs_query
+tb_fs_read_changed_file
 tb_fs_read_file
 tb_fs_remove
 tb_fs_rename

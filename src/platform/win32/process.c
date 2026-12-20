@@ -97,8 +97,10 @@ cleanup:
 
 bool tb_process_get_arguments(int count, char **values, tb_arguments *arguments)
 {
-    (void)count;
-    (void)values;
+    /* main's arguments are required here as on every platform, though they
+     * are not read: they are in the ANSI code page, and the command line is
+     * read again as UTF-16, as SDL_main does. */
+    TB_ASSERT(count >= 1 && values != NULL);
     TB_ASSERT(arguments != NULL);
     return tb_win32_arguments_from(GetCommandLineW(), arguments);
 }

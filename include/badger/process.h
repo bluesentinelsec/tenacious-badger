@@ -53,12 +53,15 @@ typedef struct tb_arguments
 /**
  * @brief Get the process's command-line arguments as UTF-8.
  *
- * @param count `main`'s first parameter. Linux and macOS use it and
- * `values`; Windows reads the command line from the system instead, and
- * splits it with CommandLineToArgvW, whose rules for quotes and
- * backslashes are the C runtime's in all but rare cases.
- * @param values `main`'s second parameter; required. On Linux and macOS
- * the arguments returned are these, and stay valid as long as they do.
+ * @param count `main`'s first parameter; at least 1, on every platform.
+ * Linux and macOS use it and `values`. Windows reads the command line from
+ * the system instead, as SDL_main does, because `main` is given its
+ * arguments there in the ANSI code page and not in UTF-8; it splits the
+ * line with CommandLineToArgvW, whose rules for quotes and backslashes are
+ * the C runtime's in all but rare cases.
+ * @param values `main`'s second parameter; required on every platform. On
+ * Linux and macOS the arguments returned are these, and stay valid as long
+ * as they do.
  * @param[out] arguments Required, as #TB_ARGUMENTS_INIT; filled on success,
  * left so on failure.
  * @return Whether the arguments were got. false only when the system is out

@@ -474,13 +474,21 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
  * The renderer's part.
  * ------------------------------------------------------------------------- */
 
+bool tb_renderer_anisotropy_offered(uint32_t anisotropy)
+{
+    return anisotropy >= 1 && anisotropy <= TB_MATERIAL_MAX_ANISOTROPY &&
+           (anisotropy & (anisotropy - 1u)) == 0;
+}
+
+/* The anisotropy a renderer's options ask for, which tb_renderer_create()
+ * checked: 0 is the setting's default. */
 static uint32_t tb_material_anisotropy(uint32_t asked)
 {
     if (asked == 0)
     {
         return TB_MATERIAL_DEFAULT_ANISOTROPY;
     }
-    return asked < TB_MATERIAL_MAX_ANISOTROPY ? asked : TB_MATERIAL_MAX_ANISOTROPY;
+    return asked;
 }
 
 static tb_rhi_result tb_material_sampler_create(tb_renderer *renderer, uint32_t anisotropy,
@@ -628,9 +636,7 @@ void tb_renderer_materials_destroy(tb_renderer *renderer)
 void tb_renderer_set_anisotropy(tb_renderer *renderer, uint32_t anisotropy)
 {
     TB_ASSERT(renderer != NULL);
-    /* The setting's choices, each a power of two: 1 is off. */
-    const bool offered = anisotropy >= 1 && anisotropy <= TB_MATERIAL_MAX_ANISOTROPY &&
-                         (anisotropy & (anisotropy - 1u)) == 0;
+    const bool offered = tb_renderer_anisotropy_offered(anisotropy);
     TB_ASSERT_MSG(offered, "an anisotropy of 1, 2, 4, 8 or 16");
     (void)offered;
     renderer->anisotropy_wanted = anisotropy;

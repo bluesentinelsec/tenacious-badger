@@ -112,4 +112,14 @@ void tb_setting_clear_locked(tb_setting *setting, tb_setting_layer layer);
 /* The layer that gives a setting its value. */
 tb_setting_layer tb_setting_source_locked(const tb_setting *setting);
 
+/* Load a layer from a settings file again, as tb_settings_reload_file()
+ * does. With `retry`, the file is read by tb_fs_read_changed_file() with
+ * those options, as a followed file is; with NULL, it is read once. */
+tb_settings_reload_result tb_settings_reload_path(tb_settings *settings, tb_setting_layer layer,
+                                                  tb_path_view path,
+                                                  const tb_fs_retry_options *retry,
+                                                  bool unknown_is_fault,
+                                                  tb_settings_reload_function *report,
+                                                  void *context);
+
 #endif

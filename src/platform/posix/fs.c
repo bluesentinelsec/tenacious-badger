@@ -302,7 +302,15 @@ tb_fs_result tb_file_flush(tb_file *file)
 {
     int result = {0};
     int descriptor = {0};
+    int status = {0};
     descriptor = tb_file_descriptor(file);
+    /* A handle opened only to read has written nothing: its flush succeeds
+     * and does nothing, as on every platform. */
+    status = fcntl(descriptor, F_GETFL);
+    if (status != -1 && (status & O_ACCMODE) == O_RDONLY)
+    {
+        return TB_FS_OK;
+    }
     do
     {
         result = fsync(descriptor);

@@ -40,6 +40,7 @@ struct tb_settings_watch
     bool unknown_is_fault;
     tb_settings_reload_function *on_reload;
     void *context;
+    tb_fs_retry_options retry;
     /* Why the directory is no longer watched, or TB_WATCH_OK while it is. */
     tb_watch_result ended;
 };
@@ -125,6 +126,7 @@ tb_watch_result tb_settings_watch_file(tb_settings *settings, tb_setting_layer l
     (*watch)->unknown_is_fault = chosen.unknown_is_fault;
     (*watch)->on_reload = chosen.on_reload;
     (*watch)->context = chosen.context;
+    (*watch)->retry = chosen.retry;
     (*watch)->stamp = tb_settings_watch_look(*watch);
     return TB_WATCH_OK;
 }
@@ -172,8 +174,11 @@ tb_watch_result tb_settings_watch_poll(tb_settings_watch *watch)
         return result;
     }
     watch->stamp = stamp;
-    (void)tb_settings_reload_file(watch->settings, watch->layer, tb_settings_watch_path(watch),
-                                  watch->unknown_is_fault, watch->on_reload, watch->context);
+    /* The file changed, and may still be being replaced: it is tried again
+     * for a moment before it is reported unread. */
+    (void)tb_settings_reload_path(watch->settings, watch->layer, tb_settings_watch_path(watch),
+                                  &watch->retry, watch->unknown_is_fault, watch->on_reload,
+                                  watch->context);
     return TB_WATCH_OK;
 }
 
