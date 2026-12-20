@@ -961,7 +961,8 @@ are inserted, set, deleted and sorted. A column marked numeric
 (`tb_table_model_set_numeric`) sorts "9" before "10", and a validator
 (`tb_table_model_set_validator`) may refuse text typed into a cell.
 `tb_table_model_source` gives the same model as a plain data source, for a
-caller that refreshes its tables itself.
+caller that refreshes its tables itself. Either way, a model destroyed
+leaves every table that shows it empty, never holding a model that is gone.
 
 ```c
 tb_table_model *model = tb_table_model_create(2);

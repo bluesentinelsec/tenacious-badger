@@ -914,13 +914,20 @@ static tb_canvas_rect tb_gui_tree_edit_rect(tb_widget widget, tb_gui_treeview *t
 
 bool tb_treeview_edit(tb_widget treeview, tb_tree_item item)
 {
-    tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
+    const tb_gui_treeview *const before = tb_gui_treeview_of(treeview);
 
-    if (tree == NULL || item == TB_TREE_ROOT || !tb_gui_tree_has(tree, item))
+    if (before == NULL || item == TB_TREE_ROOT || !tb_gui_tree_has(before, item))
     {
         return false;
     }
-    if (tree->editing != TB_TREE_ROOT && !tb_treeview_end_edit(treeview, true))
+    if (before->editing != TB_TREE_ROOT && !tb_treeview_end_edit(treeview, true))
+    {
+        return false;
+    }
+    /* The edit command of the rename ended may have destroyed the tree, or
+     * the item: both are looked up again. */
+    tb_gui_treeview *const tree = tb_gui_treeview_of(treeview);
+    if (tree == NULL || !tb_gui_tree_has(tree, item))
     {
         return false;
     }

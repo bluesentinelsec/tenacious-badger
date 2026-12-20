@@ -1110,6 +1110,7 @@ TB_API void tb_rhi_command_list_discard(tb_rhi_command_list *list);
  * @param device Required non-null.
  * @param lists Required non-null; `count` lists of this device, each out of
  * any pass. Each is given back: none may be used again.
+ * @param count How many lists, 0 or more: every backend takes as many as it is given.
  * @return The submission's number: more than any before.
  * @par Threading Thread-safe, as one submission at a time.
  */

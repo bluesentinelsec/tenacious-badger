@@ -2656,7 +2656,7 @@ Planes, boxes, spheres, rays and view frustums: the shapes that culling, picking
 - `tb_plane tb_plane_from_point_normal(tb_vec3 point, tb_vec3 normal)`: The plane through `point` facing `normal`
 - `bool tb_plane_from_points(tb_vec3 a, tb_vec3 b, tb_vec3 c, tb_plane *plane)`: The plane through three points, facing the side from which they turn counterclockwise
 - `float tb_plane_signed_distance(tb_plane plane, tb_vec3 point)`: How far `point` is in front of `plane`
-- `tb_aabb tb_aabb_from_points(const tb_vec3 *points, size_t count)`: The smallest box that holds `count` points, at least one
+- `tb_aabb tb_aabb_from_points(const tb_vec3 *points, size_t count)`: The smallest box that holds `count` points
 - `tb_aabb tb_aabb_union(tb_aabb a, tb_aabb b)`: The smallest box that holds both boxes
 - `bool tb_aabb_contains_point(tb_aabb box, tb_vec3 point)`: Whether `point` is in the box or on its surface
 - `bool tb_aabb_overlaps(tb_aabb a, tb_aabb b)`: Whether two boxes share a point, touching included

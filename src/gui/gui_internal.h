@@ -628,11 +628,18 @@ void tb_gui_register_tooltip(tb_gui *gui);
 void tb_gui_register_treeview(tb_gui *gui);
 void tb_gui_register_table(tb_gui *gui);
 void tb_gui_register_iconview(tb_gui *gui);
-/* gui_table_model.c and gui_table.c: a table follows a model, and lets go
- * of it; and a model destroyed tells each table that followed it. */
-void tb_gui_table_model_follow(tb_table_model *model, tb_widget table);
-void tb_gui_table_model_forget(tb_table_model *model, tb_widget table);
+/* gui_table_model.c and gui_table.c: a table that shows a model, following
+ * it or holding its source alone, is known to the model by where it keeps
+ * the model (`holder`, in the table's data, which lives until the table is
+ * released), and lets go of it by the same; a model destroyed clears every
+ * holder, then tells each table that is still alive. A destroyed table
+ * whose release is deferred is thus never left holding a model that is
+ * gone. The model whose source a source is, or NULL for another source. */
+void tb_gui_table_model_follow(tb_table_model *model, tb_widget table, tb_table_model **holder,
+                               bool follows);
+void tb_gui_table_model_forget(tb_table_model *model, tb_table_model *const *holder);
 void tb_gui_table_model_gone(tb_widget table);
+tb_table_model *tb_gui_table_model_of_source(const tb_table_source *source);
 void tb_gui_register_notebook(tb_gui *gui);
 void tb_gui_register_panedwindow(tb_gui *gui);
 void tb_gui_register_message_box(tb_gui *gui);

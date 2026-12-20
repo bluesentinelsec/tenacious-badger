@@ -25,7 +25,8 @@
 #define TB_BUILD_SIGN_VARIABLE "BADGER_WINDOWS_SIGN"
 #define TB_BUILD_THUMBPRINT_VARIABLE "BADGER_WINDOWS_SIGNING_THUMBPRINT"
 
-static const tb_build_host_info tb_build_windows = {"windows", ".exe", true, false};
+static const tb_build_host_info tb_build_windows = {"windows", ".exe", true, false,
+                                                    "windows-" TB_BUILD_HOST_ARCH};
 
 const tb_build_host_info *tb_build_host(void)
 {

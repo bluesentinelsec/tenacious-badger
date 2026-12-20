@@ -465,11 +465,18 @@ size_t tb_panedwindow_pane_count(tb_widget panedwindow)
     return paned != NULL ? paned->count : 0;
 }
 
+/* Whether a sash is there: one between each pane and the next. Asked
+ * without adding to `sash`, which may be the largest size there is. */
+static bool tb_gui_paned_has_sash(const tb_gui_paned *paned, size_t sash)
+{
+    return paned->count >= 2 && sash < paned->count - 1;
+}
+
 float tb_panedwindow_sash(tb_widget panedwindow, size_t sash)
 {
     const tb_gui_paned *const paned = tb_gui_paned_of(panedwindow);
 
-    if (paned == NULL || sash + 1 >= paned->count)
+    if (paned == NULL || !tb_gui_paned_has_sash(paned, sash))
     {
         return 0.0f;
     }
@@ -481,7 +488,7 @@ bool tb_panedwindow_set_sash(tb_widget panedwindow, size_t sash, float position)
 {
     tb_gui_paned *const paned = tb_gui_paned_of(panedwindow);
 
-    if (paned == NULL || sash + 1 >= paned->count || !isfinite(position))
+    if (paned == NULL || !tb_gui_paned_has_sash(paned, sash) || !isfinite(position))
     {
         return false;
     }

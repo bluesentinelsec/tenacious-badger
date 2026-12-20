@@ -208,11 +208,12 @@ void tb_canvas_draw_text(tb_renderer *renderer, const tb_font *font, tb_text tex
 tb_vec2 tb_canvas_measure_text(const tb_renderer *renderer, const tb_font *font, tb_text text,
                                float size, const tb_font_layout_options *options)
 {
+    TB_ASSERT(renderer != NULL);
+    TB_ASSERT(font != NULL);
     const float scale = renderer->canvas.view.scale;
     tb_font_layout_options scaled = {0};
     tb_font_text_size measured = {0};
 
-    TB_ASSERT(renderer != NULL && font != NULL);
     scaled = tb_text_options_in_pixels(options, scale);
     tb_font_measure_text(font, text, size * scale, &scaled, &measured);
     return (tb_vec2){measured.width / scale, measured.height / scale};
