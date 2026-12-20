@@ -55,7 +55,7 @@ typedef struct tb_gui_table
 {
     tb_gui_field edit; /* the text of the cell being edited */
     tb_table_source source;
-    tb_table_model *model; /* the model it follows, or NULL */
+    tb_table_model *model; /* the model it shows, followed or as a source, or NULL */
     tb_gui_table_column *columns;
     size_t column_count;
     size_t column_capacity;
@@ -581,8 +581,16 @@ bool tb_table_set_source(tb_widget table, const tb_table_source *source)
     }
     if (data->model != NULL)
     {
-        tb_gui_table_model_forget(data->model, table);
+        tb_gui_table_model_forget(data->model, &data->model);
         data->model = NULL;
+    }
+    /* A model's source is held, not followed: the model still lets go of
+     * the table when it is destroyed, so its source is never left behind. */
+    tb_table_model *const model = tb_gui_table_model_of_source(source);
+    if (model != NULL)
+    {
+        data->model = model;
+        tb_gui_table_model_follow(model, table, &data->model, false);
     }
     tb_gui_table_take_source(table, data, source);
     return true;
@@ -598,7 +606,7 @@ bool tb_table_set_model(tb_widget table, tb_table_model *model)
     }
     if (data->model != NULL)
     {
-        tb_gui_table_model_forget(data->model, table);
+        tb_gui_table_model_forget(data->model, &data->model);
     }
     data->model = model;
     if (model == NULL)
@@ -608,7 +616,7 @@ bool tb_table_set_model(tb_widget table, tb_table_model *model)
     }
     const tb_table_source source = tb_table_model_source(model);
     tb_gui_table_take_source(table, data, &source);
-    tb_gui_table_model_follow(model, table);
+    tb_gui_table_model_follow(model, table, &data->model, true);
     return true;
 }
 
@@ -927,17 +935,30 @@ static void tb_gui_table_see_column(tb_gui_table *table, size_t column)
     }
 }
 
+/* Whether a cell of a table may be edited now. */
+static bool tb_gui_table_cell_editable(tb_gui_table *data, size_t row, size_t column)
+{
+    return column < data->column_count && data->columns[column].editable &&
+           data->source.set_text != NULL && tb_gui_table_place_of(data, row) != SIZE_MAX;
+}
+
 bool tb_table_edit(tb_widget table, size_t row, size_t column)
 {
-    tb_gui_table *const data = tb_gui_table_of(table);
+    tb_gui_table *const before = tb_gui_table_of(table);
     char buffer[TB_GUI_CELL_CAPACITY] = {0};
 
-    if (data == NULL || column >= data->column_count || !data->columns[column].editable ||
-        data->source.set_text == NULL || tb_gui_table_place_of(data, row) == SIZE_MAX)
+    if (before == NULL || !tb_gui_table_cell_editable(before, row, column))
     {
         return false;
     }
-    if (data->editing && !tb_table_end_edit(table, true))
+    if (before->editing && !tb_table_end_edit(table, true))
+    {
+        return false;
+    }
+    /* The source that took the edit ended may have destroyed the table, or
+     * changed it: both are asked again. */
+    tb_gui_table *const data = tb_gui_table_of(table);
+    if (data == NULL || !tb_gui_table_cell_editable(data, row, column))
     {
         return false;
     }
@@ -1057,9 +1078,10 @@ static void tb_gui_table_destroy(tb_widget widget, void *data)
 {
     tb_gui_table *const table = data;
 
+    (void)widget;
     if (table->model != NULL)
     {
-        tb_gui_table_model_forget(table->model, widget);
+        tb_gui_table_model_forget(table->model, &table->model);
     }
     for (size_t column = 0; column < table->column_count; column++)
     {

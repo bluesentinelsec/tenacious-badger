@@ -607,11 +607,11 @@ static tb_name_result tb_name_check_element(const char *module, size_t start, si
 
 tb_name_result tb_name_check_module(const char *module)
 {
+    TB_ASSERT(module != NULL);
     const size_t total = tb_str_length(module);
     size_t start = 0;
     bool first = true;
 
-    TB_ASSERT(module != NULL);
     if (total == 0)
     {
         return TB_NAME_EMPTY;

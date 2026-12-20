@@ -2,6 +2,7 @@
  * docs/badger-new.md's table shows, and refused where it says; suggestions
  * for a name refused; and identifiers and module paths, made and checked.
  * A user meets these through `badger new`, so the cases are the spec's. */
+#include "badger/assert.h"
 #include "badger/naming.h"
 
 #include "badger/str.h"
@@ -279,4 +280,20 @@ TB_TEST(core_naming, results_have_reasons)
         TB_TEST_EXPECT(tb_str_length(tb_name_result_name((tb_name_result)result)) > 0);
     }
     TB_TEST_EXPECT_STRING(tb_name_result_name((tb_name_result)99), ==, "unknown result");
+}
+
+static void check_no_module(void *context)
+{
+    (void)tb_name_check_module(context);
+}
+
+/* NULL is no module path: the function's own assertion says so, before the
+ * text is read. */
+TB_TEST(core_naming, a_null_module_path_violates_the_contract)
+{
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("the engine was built without assertions");
+    }
+    TB_TEST_EXPECT_TRAP(check_no_module, NULL, "module != NULL");
 }

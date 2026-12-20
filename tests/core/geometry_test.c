@@ -59,6 +59,20 @@ TB_TEST(core_geometry, points_on_a_line_make_no_plane)
  * Boxes and spheres.
  * ------------------------------------------------------------------------- */
 
+/* No points make the box of no size at the origin, in every build: the
+ * points are not read, so a pointer just past an array is safe to give. */
+TB_TEST(core_geometry, a_box_of_no_points_reads_none)
+{
+    const tb_vec3 points[] = {{1.0f, -2.0f, 3.0f}};
+    const tb_aabb box = tb_aabb_from_points(points + 1, 0);
+    const tb_aabb none = tb_aabb_from_points(NULL, 0);
+
+    TB_TEST_EXPECT(tb_vec3_nearly_equal(box.minimum, (tb_vec3){0.0f, 0.0f, 0.0f}, 0.0f));
+    TB_TEST_EXPECT(tb_vec3_nearly_equal(box.maximum, (tb_vec3){0.0f, 0.0f, 0.0f}, 0.0f));
+    TB_TEST_EXPECT(tb_vec3_nearly_equal(none.minimum, box.minimum, 0.0f));
+    TB_TEST_EXPECT(tb_vec3_nearly_equal(none.maximum, box.maximum, 0.0f));
+}
+
 TB_TEST(core_geometry, a_box_of_points_holds_every_point)
 {
     const tb_vec3 points[] = {{1.0f, -2.0f, 3.0f}, {-4.0f, 5.0f, 0.0f}, {2.0f, 0.0f, -6.0f}};

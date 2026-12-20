@@ -14,6 +14,15 @@
 /* Rows a model first holds. */
 #define TB_GUI_MODEL_FIRST ((size_t)16)
 
+/* A table that shows a model: where it keeps the model, and whether it is
+ * refreshed as the model changes or only by its application. */
+typedef struct tb_gui_model_table
+{
+    tb_widget table;
+    tb_table_model **holder;
+    bool follows;
+} tb_gui_model_table;
+
 struct tb_table_model
 {
     /* Where it and its cells come from: the engine's heap, a model being
@@ -26,7 +35,7 @@ struct tb_table_model
     bool *numeric; /* a column's cells compare as numbers */
     tb_table_set_text_function *validate;
     void *validate_user;
-    tb_widget *tables; /* those that follow it */
+    tb_gui_model_table *tables; /* those that show it */
     size_t table_count;
     size_t table_capacity;
 };
@@ -49,12 +58,15 @@ void tb_table_model_destroy(tb_table_model *model)
     {
         return;
     }
-    /* Each table lets go of the model as it is told, so the list shrinks. */
+    /* Every table lets go of the model, a destroyed one whose release waits
+     * for the end of an event among them: its holder is cleared, and a table
+     * still alive shows nothing from then on. */
     while (model->table_count > 0)
     {
-        const tb_widget table = model->tables[model->table_count - 1];
+        const tb_gui_model_table shown = model->tables[model->table_count - 1];
         model->table_count--;
-        tb_gui_table_model_gone(table);
+        *shown.holder = NULL;
+        tb_gui_table_model_gone(shown.table);
     }
     for (size_t cell = 0; cell < model->rows * model->columns; cell++)
     {
@@ -71,7 +83,8 @@ void tb_table_model_destroy(tb_table_model *model)
  * The tables that follow it.
  * ------------------------------------------------------------------------- */
 
-void tb_gui_table_model_follow(tb_table_model *model, tb_widget table)
+void tb_gui_table_model_follow(tb_table_model *model, tb_widget table, tb_table_model **holder,
+                               bool follows)
 {
     if (model->table_count == model->table_capacity)
     {
@@ -79,17 +92,18 @@ void tb_gui_table_model_follow(tb_table_model *model, tb_widget table)
         model->tables = tb_blocks_realloc_array(&model->blocks, model->tables,
                                                 model->table_capacity, sizeof(*model->tables));
     }
-    model->tables[model->table_count] = table;
+    model->tables[model->table_count] =
+        (tb_gui_model_table){.table = table, .holder = holder, .follows = follows};
     model->table_count++;
 }
 
-void tb_gui_table_model_forget(tb_table_model *model, tb_widget table)
+void tb_gui_table_model_forget(tb_table_model *model, tb_table_model *const *holder)
 {
     size_t kept = 0;
 
     for (size_t index = 0; index < model->table_count; index++)
     {
-        if (!tb_widget_equal(model->tables[index], table))
+        if (model->tables[index].holder != holder)
         {
             model->tables[kept] = model->tables[index];
             kept++;
@@ -103,7 +117,10 @@ static void tb_gui_model_changed(tb_table_model *model)
 {
     for (size_t index = 0; index < model->table_count; index++)
     {
-        (void)tb_table_refresh(model->tables[index]);
+        if (model->tables[index].follows)
+        {
+            (void)tb_table_refresh(model->tables[index].table);
+        }
     }
 }
 
@@ -293,6 +310,15 @@ tb_table_source tb_table_model_source(tb_table_model *model)
                              .cell_text = tb_gui_model_cell_text,
                              .compare = tb_gui_model_compare,
                              .set_text = tb_gui_model_set_text};
+}
+
+tb_table_model *tb_gui_table_model_of_source(const tb_table_source *source)
+{
+    if (source == NULL || source->row_count != tb_gui_model_row_count)
+    {
+        return NULL;
+    }
+    return source->user;
 }
 
 /* ---------------------------------------------------------------------------

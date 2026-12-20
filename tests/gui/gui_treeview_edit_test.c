@@ -30,6 +30,10 @@ typedef struct edit_case
     int moves;
     tb_tree_move moved;
     bool refuse_moves;
+    /* What the edit command does besides: delete the lamp, or destroy the
+     * tree. */
+    bool deletes_lamp;
+    bool destroys_tree;
 } edit_case;
 
 static void on_rename(const tb_gui_event *event, void *user)
@@ -43,6 +47,14 @@ static void on_rename(const tb_gui_event *event, void *user)
     if (made->refuse_empty && event->text[0] == '\0')
     {
         tb_gui_refuse_edit(event->widget);
+    }
+    if (made->deletes_lamp)
+    {
+        (void)tb_treeview_delete(event->widget, made->lamp);
+    }
+    if (made->destroys_tree)
+    {
+        tb_widget_destroy(event->widget);
     }
 }
 
@@ -388,6 +400,42 @@ TB_TEST(gui_treeview_edit, an_item_is_renamed_in_place_and_the_command_may_refus
     TB_TEST_EXPECT(!tb_treeview_edit(made.tree, TB_TREE_ROOT));
     TB_TEST_EXPECT(!tb_treeview_edit(tb_gui_root(made.fixture.gui), made.sun));
     TB_TEST_EXPECT_UINT(tb_treeview_editing(tb_gui_root(made.fixture.gui)), ==, TB_TREE_ROOT);
+    gui_fixture_close(&made.fixture);
+}
+
+/* A rename under way is ended before another begins, and its command may
+ * delete the item that was to be renamed next: that rename is not begun,
+ * rather than one of an item no longer there. */
+TB_TEST(gui_treeview_edit, a_rename_whose_item_the_ending_one_deleted_is_not_begun)
+{
+    edit_case made = {0};
+
+    open_tree(&made, true, false);
+    TB_TEST_REQUIRE(tb_treeview_edit(made.tree, made.sun));
+    made.deletes_lamp = true;
+    TB_TEST_EXPECT(!tb_treeview_edit(made.tree, made.lamp));
+    TB_TEST_EXPECT_INT(made.renames, ==, 1);
+    TB_TEST_EXPECT(!tb_treeview_exists(made.tree, made.lamp));
+    TB_TEST_EXPECT_UINT(tb_treeview_editing(made.tree), ==, TB_TREE_ROOT);
+    TB_TEST_EXPECT_UINT(tb_treeview_focus_item(made.tree), !=, made.lamp);
+    gui_update(&made.fixture);
+    gui_fixture_close(&made.fixture);
+}
+
+/* The command of the rename that is ended may destroy the tree, outside
+ * any event, which releases it at once: the rename asked for next is not
+ * begun, and the tree's memory is not touched again. */
+TB_TEST(gui_treeview_edit, a_rename_whose_tree_the_ending_one_destroyed_is_not_begun)
+{
+    edit_case made = {0};
+
+    open_tree(&made, true, false);
+    TB_TEST_REQUIRE(tb_treeview_edit(made.tree, made.sun));
+    made.destroys_tree = true;
+    TB_TEST_EXPECT(!tb_treeview_edit(made.tree, made.lamp));
+    TB_TEST_EXPECT_INT(made.renames, ==, 1);
+    TB_TEST_EXPECT(!tb_widget_alive(made.tree));
+    gui_update(&made.fixture);
     gui_fixture_close(&made.fixture);
 }
 

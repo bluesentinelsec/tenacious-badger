@@ -627,8 +627,11 @@ void tb_renderer_materials_destroy(tb_renderer *renderer)
 void tb_renderer_set_anisotropy(tb_renderer *renderer, uint32_t anisotropy)
 {
     TB_ASSERT(renderer != NULL);
-    TB_ASSERT_MSG(anisotropy >= 1 && anisotropy <= TB_MATERIAL_MAX_ANISOTROPY,
-                  "an anisotropy from 1 to 16");
+    /* The setting's choices, each a power of two: 1 is off. */
+    const bool offered = anisotropy >= 1 && anisotropy <= TB_MATERIAL_MAX_ANISOTROPY &&
+                         (anisotropy & (anisotropy - 1u)) == 0;
+    TB_ASSERT_MSG(offered, "an anisotropy of 1, 2, 4, 8 or 16");
+    (void)offered;
     renderer->anisotropy_wanted = anisotropy;
 }
 
