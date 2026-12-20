@@ -1099,3 +1099,39 @@ right; `pow` with a modulus no longer overflows; `%e`, `%f`, `%g` and
 passes keyword arguments; `block_given?` inside `define_method` asks the
 scope the body was written in; `nil&.attr += x` is nil; `begin ... end
 while` runs its body first; `"\u12"` is an error; and `$-w` is a global.
+
+The questions the header sweep left open follow what shipped engines do
+(decision 0037). **Breaking:** `tb_setting_parse()` and `tb_settings_set()`
+take a final `tb_setting_error *error`, which says why a value was refused;
+pass NULL for the old behavior. The host's `--set`, the runner's
+`--NAME=VALUE` and a project's settings defaults print the reason. Shader
+bytes a backend refuses are `TB_RHI_SYSTEM_ERROR` on every backend; Vulkan
+and OpenGL used to say `TB_RHI_UNAVAILABLE`. `tb_widget_state()` no longer
+reports `TB_WIDGET_DISABLED` for a widget that is only hidden; ask
+`tb_widget_visible()`. A ray of direction 0 hits nothing in
+`tb_ray_intersect_aabb()`, as in the other tests; `tb_mat4_look_at()`
+accepts a short `up` or line of sight; `TB_SAVE_MOST_AUTOSAVES` is public; a
+destroyed pane leaves no gap; and `tb_toasts_count()` counts only toasts.
+`tb_renderer_create()` holds its options to the anisotropies the setting
+offers (0, 1, 2, 4, 8 or 16), as `tb_renderer_set_anisotropy()` does (#754).
+
+Files: the new `tb_fs_read_changed_file()`, the productivity layer over
+`tb_fs_read_file()`, tries a changed file again while it is not found or
+refused (100 ms by default, set by `tb_fs_retry_options`), and the followed
+settings file reads through it (`tb_settings_watch_options.retry`).
+`tb_file_flush()` on a handle opened only to read succeeds and does nothing
+on every platform; Windows used to fail. `tb_file_size()` reports a
+negative system size as `TB_FS_TOO_LARGE` on Windows too.
+`tb_process_get_arguments()` and `tb_host_main()` assert on Windows, as on
+POSIX, that they are given `main`'s own arguments.
+
+Ruby follows CRuby more closely. Block parameters ending in a comma (`|a,|`)
+take an Array apart while the arity stays 1. `"#@name"`, `"#$name"` and
+`"#@@name"` interpolate; the style check asks for `#{@name}` instead.
+Floats keep every bit of their double (`0.1 + 0.2 == 0.30000000000000004`,
+and `5e-324` is no longer 0), and text is read to the nearest double.
+Values are now NaN-boxed: Float arithmetic is about 20% faster, while an
+Integer outside the 32-bit range is allocated, so arithmetic on such
+Integers takes about twice as long. A native module that read
+`mrb_value.w` reads `mrb_value.u`. Two mruby states opened on two threads at
+once no longer race on shared symbol tables (#458).
