@@ -6,7 +6,9 @@
 #include "tb_test.h"
 
 #include "badger/memory.h"
+#include "badger/platform.h"
 #include "badger/str.h"
+#include "badger/thread.h"
 
 #include <mruby.h>
 #include <mruby/class.h>
@@ -549,6 +551,108 @@ TB_TEST(mruby_api, constants_and_globals_from_c)
     mrb_gv_remove(mrb, global);
     TB_TEST_EXPECT(mrb_nil_p(mrb_gv_get(mrb, global)));
     mrb_close(mrb);
+}
+
+/* --- Several states ----------------------------------------------------- */
+
+/* The symbols that the bytecode of state's Class#new sends, by its own
+ * symbol table. */
+static const mrb_sym *tb_api_class_new_symbols(mrb_state *mrb)
+{
+    mrb_method_t method = mrb_method_search(mrb, mrb->class_class, mrb_intern_lit(mrb, "new"));
+    if (MRB_METHOD_UNDEF_P(method) || !MRB_METHOD_PROC_P(method))
+    {
+        return NULL;
+    }
+    const struct RProc *proc = MRB_METHOD_PROC(method);
+    if (MRB_PROC_CFUNC_P(proc) || proc->body.irep == NULL || proc->body.irep->slen != 2)
+    {
+        return NULL;
+    }
+    return proc->body.irep->syms;
+}
+
+/* Each state's Class#new sends `allocate` and `initialize` by numbers of its
+ * own symbol table, held by that state: a table shared by every state is
+ * written by each that opens, so two states opened at once race on it, and
+ * one whose symbols were numbered otherwise would send the other's. */
+TB_TEST(mruby_api, each_state_holds_the_symbols_of_its_own_class_new)
+{
+    mrb_state *first = mrb_open();
+    TB_TEST_REQUIRE(first != NULL);
+    mrb_state *second = mrb_open();
+    TB_TEST_REQUIRE(second != NULL);
+
+    const mrb_sym *first_symbols = tb_api_class_new_symbols(first);
+    const mrb_sym *second_symbols = tb_api_class_new_symbols(second);
+    TB_TEST_REQUIRE(first_symbols != NULL);
+    TB_TEST_REQUIRE(second_symbols != NULL);
+    TB_TEST_EXPECT_POINTER(first_symbols, !=, second_symbols);
+    TB_TEST_EXPECT(first_symbols[0] == mrb_intern_lit(first, "allocate"));
+    TB_TEST_EXPECT(first_symbols[1] == mrb_intern_lit(first, "initialize"));
+    TB_TEST_EXPECT(second_symbols[0] == mrb_intern_lit(second, "allocate"));
+    TB_TEST_EXPECT(second_symbols[1] == mrb_intern_lit(second, "initialize"));
+
+    mrb_value made = mrb_load_string(second, "Object.new.class == Object");
+    TB_TEST_EXPECT(second->exc == NULL);
+    TB_TEST_EXPECT(mrb_true_p(made));
+    mrb_close(second);
+
+    /* The first state still makes objects once the second is gone. */
+    made = mrb_load_string(first, "Object.new.class == Object");
+    TB_TEST_EXPECT(first->exc == NULL);
+    TB_TEST_EXPECT(mrb_true_p(made));
+    mrb_close(first);
+}
+
+/* How many states each thread opens, uses and closes in turn. */
+#define TB_API_STATES_PER_THREAD 4
+
+/* Two threads that open states at the same moment. */
+typedef struct tb_api_opening_race
+{
+    tb_platform_atomic_size arrived; /* Threads that have reached the start. */
+    tb_platform_atomic_size made;    /* Objects that the states made. */
+} tb_api_opening_race;
+
+/* Waits until both threads have arrived, then opens states one after
+ * another and makes an object in each through Class#new. */
+static void tb_api_open_states(void *argument)
+{
+    tb_api_opening_race *race = argument;
+    (void)tb_platform_atomic_size_add(&race->arrived, 1);
+    while (tb_platform_atomic_size_load(&race->arrived) < 2)
+    {
+        tb_thread_relax();
+    }
+    for (size_t round = 0; round < TB_API_STATES_PER_THREAD; round++)
+    {
+        mrb_state *mrb = mrb_open();
+        if (mrb == NULL)
+        {
+            continue;
+        }
+        mrb_value made = mrb_load_string(mrb, "Object.new.class == Object");
+        if (mrb->exc == NULL && mrb_true_p(made))
+        {
+            (void)tb_platform_atomic_size_add(&race->made, 1);
+        }
+        mrb_close(mrb);
+    }
+}
+
+/* States opened on two threads at once share no data that opening writes:
+ * ThreadSanitizer reports a race on any, and each state makes its objects. */
+TB_TEST(mruby_api, states_open_on_two_threads_at_once)
+{
+    tb_api_opening_race race = {0};
+    tb_thread first = {0};
+    tb_thread second = {0};
+    tb_thread_create(&first, tb_api_open_states, &race);
+    tb_thread_create(&second, tb_api_open_states, &race);
+    tb_thread_join(&first);
+    tb_thread_join(&second);
+    TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&race.made), ==, 2 * TB_API_STATES_PER_THREAD);
 }
 
 /* --- Exits and running out of memory ------------------------------------ */

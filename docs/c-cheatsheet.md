@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 2912 functions the public
+`tools/c_cheatsheet.py` writes this page from the 2913 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2069,6 +2069,7 @@ The virtual file system: one namespace of game files, made of mounted directorie
 Allocator-aware whole-file helpers over the native file interface.
 
 - `tb_fs_result tb_fs_read_file(path, allocator, maximum, output)`: Read until EOF, bounded by a caller's resource limit
+- `tb_fs_result tb_fs_read_changed_file(path, allocator, maximum, options, output)`: Read a file that has just changed, trying again for a moment while it is out of reach
 - `void tb_fs_buffer_free(tb_fs_buffer *buffer)`: Release and zero an owned buffer
 - `tb_fs_result tb_fs_write_file(tb_path_view path, const void *bytes, size_t length)`: Create/truncate and write a complete binary file, then flush and close
 - `tb_fs_result tb_fs_write_file_cached(tb_path_view path, const void *bytes, size_t length)`: Write a file as tb_fs_write_file() does, but leave the bytes in the system's cache

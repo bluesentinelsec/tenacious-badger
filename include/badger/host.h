@@ -457,10 +457,12 @@ typedef struct tb_host_program
  *
  * It catches crashes (tb_crash_catch()) and writes their dumps.
  * @param program Required.
- * @param count The number of `values`, as main() has it.
- * @param values The arguments, as main() has them: in the system's encoding, read again as UTF-8
- * where the system says so. Required, the program's name first; borrowed for the call, and never
- * written.
+ * @param count The number of `values`, as main() has it; at least 1.
+ * @param values The arguments, as main() has them, the program's name first; required on every
+ * platform, borrowed for the call, and never written. On Linux and macOS they are the arguments
+ * used. On Windows the arguments are read again from the system's wide command line instead, as
+ * SDL_main does, because main() is given them there in the ANSI code page, where a name outside
+ * it arrives as question marks, and not in UTF-8 (tb_process_get_arguments()).
  * @return The process's exit status: the command's; as tb_host_run()'s for
  * the studio; TB_CLI_EXIT_USAGE for a wrong command line; and EXIT_SUCCESS
  * for help, the version and the list.

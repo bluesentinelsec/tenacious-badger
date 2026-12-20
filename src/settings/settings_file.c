@@ -450,6 +450,16 @@ tb_settings_reload_result tb_settings_reload_file(tb_settings *settings, tb_sett
                                                   tb_settings_reload_function *report,
                                                   void *context)
 {
+    return tb_settings_reload_path(settings, layer, path, NULL, unknown_is_fault, report, context);
+}
+
+tb_settings_reload_result tb_settings_reload_path(tb_settings *settings, tb_setting_layer layer,
+                                                  tb_path_view path,
+                                                  const tb_fs_retry_options *retry,
+                                                  bool unknown_is_fault,
+                                                  tb_settings_reload_function *report,
+                                                  void *context)
+{
     tb_settings_reload reload = {.layer = layer};
     tb_settings_loader loader = {0};
     tb_fs_buffer buffer = {0};
@@ -457,7 +467,14 @@ tb_settings_reload_result tb_settings_reload_file(tb_settings *settings, tb_sett
     TB_ASSERT(settings != NULL);
     TB_ASSERT_MSG(layer > TB_SETTING_LAYER_BUILT_IN && layer < TB_SETTING_LAYER_COUNT,
                   "the layer is one a value may be set at");
-    reload.file = tb_fs_read_file(path, NULL, TB_SETTINGS_FILE_LIMIT, &buffer);
+    if (retry != NULL)
+    {
+        reload.file = tb_fs_read_changed_file(path, NULL, TB_SETTINGS_FILE_LIMIT, retry, &buffer);
+    }
+    else
+    {
+        reload.file = tb_fs_read_file(path, NULL, TB_SETTINGS_FILE_LIMIT, &buffer);
+    }
     if (reload.file != TB_FS_OK)
     {
         reload.result = TB_SETTINGS_RELOAD_UNREAD;

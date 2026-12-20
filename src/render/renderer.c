@@ -753,6 +753,10 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     tb_rhi_result result = TB_RHI_OK;
 
     TB_ASSERT(options != NULL && options->window != NULL && made != NULL);
+    const bool anisotropy_offered =
+        options->anisotropy == 0 || tb_renderer_anisotropy_offered(options->anisotropy);
+    TB_ASSERT_MSG(anisotropy_offered, "an anisotropy of 1, 2, 4, 8 or 16");
+    (void)anisotropy_offered;
     *made = NULL;
     renderer = tb_calloc(1, sizeof(*renderer));
     tb_list_init(&renderer->sources);
