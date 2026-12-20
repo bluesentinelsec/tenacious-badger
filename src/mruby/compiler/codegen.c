@@ -63,6 +63,10 @@ typedef struct scope
     uint32_t lastpc;
     uint32_t lastlabel;
     uint16_t ainfo;
+    /* The keyword parameters of a method's scope, and whether it also takes
+     * the rest of the keywords (**), for an implicit super to pass on. */
+    node *keywords;
+    mrb_bool keyword_rest : 1;
     mrb_bool mscope : 1;
 
     struct loopinfo *loop;
@@ -1978,6 +1982,8 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
             {
                 kwrest = 1;
             }
+            s->keywords = kwds;
+            s->keyword_rest = kwrest != 0;
             mrb_assert(nint(tail->car) == NODE_ARGS_TAIL);
             mrb_assert(node_len(tail) == 4);
 
@@ -3157,6 +3163,54 @@ static void gen_blkmove(codegen_scope *s, uint16_t ainfo, int lv)
     push();
 }
 
+/* An implicit super passes the method's keyword parameters as they are now,
+ * as Ruby does: name: value for each, then the rest of the keywords (**).
+ * OP_ARGARY has put the arguments at cursp(), the keyword dictionary after
+ * them and the block after that; the dictionary no longer holds the named
+ * keywords, which OP_KARG took out of it as it bound them, so a new hash
+ * built at the register after the block replaces it. lv is how many scopes
+ * out the method's scope, method, is. */
+static void gen_zsuper_keywords(codegen_scope *s, codegen_scope *method, int lv)
+{
+    uint16_t arguments = cursp();
+    uint16_t dictionary = (uint16_t)(arguments + 1);
+    int pairs = 0;
+
+    push_n(3); /* the arguments, the dictionary and the block */
+    for (node *keyword = method->keywords; keyword; keyword = keyword->cdr)
+    {
+        mrb_sym name = nsym(keyword->car->cdr->car);
+        int index = lv_idx(method, name);
+
+        genop_2(s, OP_LOADSYM, cursp(), new_sym(s, name));
+        push();
+        if (lv == 0)
+        {
+            gen_move(s, cursp(), index, 1);
+        }
+        else
+        {
+            genop_3(s, OP_GETUPVAR, cursp(), index, lv - 1);
+        }
+        push();
+        pairs++;
+    }
+    pop_n(pairs * 2);
+    genop_2(s, OP_HASH, cursp(), pairs);
+    push();
+    if (method->keyword_rest)
+    {
+        gen_move(s, cursp(), dictionary, 1);
+        push();
+        pop_n(2);
+        genop_1(s, OP_HASHCAT, cursp());
+        push();
+    }
+    pop();
+    gen_move(s, dictionary, cursp(), 1);
+    pop_n(3);
+}
+
 static void codegen(codegen_scope *s, node *tree, int val)
 {
     int nt;
@@ -4197,6 +4251,10 @@ static void codegen(codegen_scope *s, node *tree, int val)
             /* keyword arguments */
             if (ainfo & 0x1)
             {
+                if (s2 && s2->keywords)
+                {
+                    gen_zsuper_keywords(s, s2, lv);
+                }
                 n |= CALL_MAXARGS << 4;
                 push();
             }

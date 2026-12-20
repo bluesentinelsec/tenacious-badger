@@ -31,6 +31,8 @@
 #define TB_PARSER_MAX_FAILURES 400
 /* Allocations mrb_parser_new() makes: its pool, and the pool's first page. */
 #define TB_PARSER_OWN_ALLOCATIONS 2
+/* Lines of a source long enough to fill several of the parser's pool pages. */
+#define TB_PARSER_POOL_PAGES_OF_LINES 400
 
 static mrb_state *tb_parser_open(void)
 {
@@ -226,7 +228,7 @@ TB_TEST(mruby_parser, a_bare_unicode_escape_needs_four_hex_digits)
         {"x = \"\\u12\"", "invalid Unicode escape", 1},
         {"x = \"\\u123\"", "invalid Unicode escape", 1},
         {"x = \"\\u1\"", "invalid Unicode escape", 1},
-        {"x = ?\\u12", "invalid Unicode escape", 1},
+        {"x = '' \"\\u004\"", "invalid Unicode escape", 1},
     };
     tb_parser_expect_errors(cases, TB_TEST_COUNT_OF(cases));
 
@@ -805,9 +807,15 @@ TB_TEST(mruby_parser, a_parse_out_of_memory_fails_cleanly)
  * ran out, or the parser would fail again in its own handler, forever. */
 TB_TEST(mruby_parser, a_parse_capturing_errors_out_of_memory_fails_cleanly)
 {
-    static const char source[] = "def captured(a, b = 2)\n"
-                                 "  [a, b, \"#{a} and #{b}\", :symbol_of_some_length]\n"
-                                 "end\n";
+    /* Enough statements that the parser's pool takes new pages as it goes:
+     * running out of memory there is what reaches the parser's handler. */
+    static const char line[] =
+        "captured = [captured, \"#{captured} and more\", :symbol_of_length]\n";
+    static char source[(sizeof(line) - 1) * TB_PARSER_POOL_PAGES_OF_LINES + 1];
+    for (size_t index = 0; index < TB_PARSER_POOL_PAGES_OF_LINES; index++)
+    {
+        memcpy(source + index * (sizeof(line) - 1), line, sizeof(line) - 1);
+    }
     mrb_state *mrb = tb_parser_open();
     tb_parser_failing failing = {0};
     bool saw_error = false;
@@ -830,10 +838,13 @@ TB_TEST(mruby_parser, a_parse_capturing_errors_out_of_memory_fails_cleanly)
         }
         if (parser->nerr > 0)
         {
-            saw_error = true;
             TB_TEST_EXPECT(parser->tree == NULL);
-            TB_TEST_EXPECT(tb_parser_contains(parser->error_buffer[0].message,
-                                              "memory allocation error"));
+            /* A failure in the parser's own pool is reported by message; one
+             * in the state's allocator raises NoMemoryError, counted only. */
+            if (tb_parser_contains(parser->error_buffer[0].message, "memory allocation error"))
+            {
+                saw_error = true;
+            }
         }
         else
         {

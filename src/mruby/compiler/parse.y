@@ -4692,8 +4692,10 @@ scan_hex(const int *start, int len, int *retlen)
   return (int32_t)retval;
 }
 
+/* Reads the hex digits of a \u escape, at most limit of them: exactly
+   limit when exact, as the bare form \uXXXX takes four. */
 static int32_t
-read_escape_unicode(parser_state *p, int limit)
+read_escape_unicode(parser_state *p, int limit, mrb_bool exact)
 {
   int buf[9];
   int i;
@@ -4720,6 +4722,10 @@ read_escape_unicode(parser_state *p, int limit)
   }
   else {
     pushback(p, buf[0]);
+  }
+  if (exact && i < limit) {
+    yyerror(NULL, p, "invalid Unicode escape");
+    return -1;
   }
   hex = scan_hex(buf, i, &i);
   if (i == 0 || hex > 0x10FFFF || ((uint32_t)hex & 0xFFFFF800) == 0xD800) {
@@ -4803,12 +4809,12 @@ read_escape(parser_state *p)
     if (peek(p, '{')) {
       /* \u{xxxxxxxx} form */
       nextc(p);
-      c = read_escape_unicode(p, 8);
+      c = read_escape_unicode(p, 8, FALSE);
       if (c < 0) return 0;
       if (nextc(p) != '}') goto eof;
     }
     else {
-      c = read_escape_unicode(p, 4);
+      c = read_escape_unicode(p, 4, TRUE);
       if (c < 0) return 0;
     }
     return -c;
@@ -5063,7 +5069,7 @@ parse_string(parser_state *p)
             do c = nextc(p); while (ISSPACE(c));
             if (c == '}') break;
             pushback(p, c);
-            c = read_escape_unicode(p, 8);
+            c = read_escape_unicode(p, 8, FALSE);
             if (c < 0) break;
             tokadd(p, -c);
           }
@@ -6394,7 +6400,13 @@ parser_yylex(parser_state *p)
       tokadd(p, '$');
       tokadd(p, c);
       c = nextc(p);
-      pushback(p, c);
+      if (c >= 0 && identchar(c)) {
+        /* $-w, $-v: the dash and one character name the variable */
+        tokadd(p, c);
+      }
+      else {
+        pushback(p, c);
+      }
       gvar:
       tokfix(p);
       pylval.id = intern(tok(p), toklen(p));
@@ -6855,6 +6867,24 @@ parser_update_cxt(parser_state *p, mrb_ccontext *cxt)
   }
 }
 
+/* The message of a parse that ran out of memory. It is recorded without
+   allocating, since allocating is what failed; it is never written. */
+static char parser_memory_error_message[] = "memory allocation error";
+
+/* Reports that the parse ran out of memory, allocating nothing: yyerror
+   copies its message into the parser's pool, which would fail again and
+   return to the same handler forever. */
+static void
+parser_memory_error(parser_state *p)
+{
+  if (p->capture_errors && p->nerr < sizeof(p->error_buffer) / sizeof(p->error_buffer[0])) {
+    p->error_buffer[p->nerr].message = parser_memory_error_message;
+    p->error_buffer[p->nerr].lineno = p->lineno;
+    p->error_buffer[p->nerr].column = p->column;
+  }
+  p->nerr++;
+}
+
 MRB_API void
 mrb_parser_parse(parser_state *p, mrb_ccontext *c)
 {
@@ -6880,12 +6910,14 @@ mrb_parser_parse(parser_state *p, mrb_ccontext *c)
     parser_update_cxt(p, c);
   }
   MRB_CATCH(p->mrb->jmp) {
-    p->nerr++;
+    /* A parse that a raise or exhausted memory ended has no tree. */
     if (p->mrb->exc == NULL) {
-      yyerror(NULL, p, "memory allocation error");
-      p->nerr++;
-      p->tree = 0;
+      parser_memory_error(p);
     }
+    else {
+      p->nerr++;
+    }
+    p->tree = 0;
   }
   MRB_END_EXC(p->jmp);
   p->mrb->jmp = prev;

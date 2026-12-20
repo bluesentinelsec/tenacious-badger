@@ -9,7 +9,6 @@
 #include "badger/str.h"
 
 #include <mruby.h>
-#include <mruby/array.h>
 #include <mruby/class.h>
 #include <mruby/compile.h>
 #include <mruby/data.h>
@@ -516,9 +515,9 @@ TB_TEST(mruby_api, class_variables_set_through_a_singleton_class_reach_the_super
 
     TB_TEST_EXPECT(mrb_obj_eq(mrb, mrb_cv_get(mrb, base_value, shared), mrb_fixnum_value(2)));
     TB_TEST_EXPECT(mrb_obj_eq(mrb, mrb_cv_get(mrb, derived_value, shared), mrb_fixnum_value(2)));
-    mrb_value own = mrb_funcall(mrb, derived_value, "class_variables", 1, mrb_false_value());
-    TB_TEST_REQUIRE(mrb->exc == NULL);
-    TB_TEST_EXPECT_INT(RARRAY_LEN(own), ==, 0);
+    /* A class keeps its own class variables with its instance variables. */
+    TB_TEST_EXPECT(!mrb_iv_defined(mrb, derived_value, shared));
+    TB_TEST_EXPECT(mrb_iv_defined(mrb, base_value, shared));
     mrb_close(mrb);
 }
 

@@ -1376,9 +1376,16 @@ static mrb_value int_rev(mrb_state *mrb, mrb_value num)
     return mrb_int_value(mrb, ~val);
 }
 
+/* The bit operations take only an Integer: Ruby raises TypeError for a Float,
+ * nil or anything else, where reading another type's bits as an Integer would
+ * give a meaningless number. */
 #define bit_op(x, y, op1, op2)                                                                     \
     do                                                                                             \
     {                                                                                              \
+        if (!mrb_integer_p(y))                                                                     \
+        {                                                                                          \
+            mrb_int_noconv(mrb, y);                                                                \
+        }                                                                                          \
         return mrb_int_value(mrb, (mrb_integer(x) op2 mrb_integer(y)));                            \
     } while (0)
 
@@ -1542,22 +1549,51 @@ static mrb_value int_rshift(mrb_state *mrb, mrb_value x)
     return mrb_int_value(mrb, val);
 }
 
-static mrb_value prepare_int_rounding(mrb_state *mrb)
+/* How an Integer rounds to a number of digits. */
+typedef enum int_rounding
+{
+    INT_ROUNDING_NONE,  /* The digits are not negative: an Integer is its own result. */
+    INT_ROUNDING_POWER, /* It rounds to a multiple of a power of ten that an Integer holds. */
+    INT_ROUNDING_HUGE,  /* The power of ten is past the Integer range, so every Integer is
+                           smaller in magnitude. */
+} int_rounding;
+
+/* 10 ** -negative_digits into *power, for negative_digits <= 0; false when it
+ * is past the Integer range. Counting up to zero never negates the digits, so
+ * MRB_INT_MIN is taken too. */
+static mrb_bool int_power_of_ten(mrb_int negative_digits, mrb_int *power)
+{
+    mrb_int result = 1;
+
+    for (mrb_int place = negative_digits; place < 0; place++)
+    {
+        if (mrb_int_mul_overflow(result, 10, &result))
+        {
+            return FALSE;
+        }
+    }
+    *power = result;
+    return TRUE;
+}
+
+/* Reads the optional ndigits argument of Integer's rounding methods. For
+ * INT_ROUNDING_POWER, *power is 10 ** -ndigits, which is at least 10. */
+static int_rounding prepare_int_rounding(mrb_state *mrb, mrb_int *digits, mrb_int *power)
 {
     mrb_int nd = 0;
-    size_t bytes;
 
     mrb_get_args(mrb, "|i", &nd);
+    *digits = nd;
+    *power = 1;
     if (nd >= 0)
     {
-        return mrb_nil_value();
+        return INT_ROUNDING_NONE;
     }
-    bytes = sizeof(mrb_int);
-    if (-0.415241 * (double)nd - 0.125 > (double)bytes)
+    if (!int_power_of_ten(nd, power))
     {
-        return mrb_undef_value();
+        return INT_ROUNDING_HUGE;
     }
-    return mrb_int_pow(mrb, mrb_fixnum_value(10), mrb_fixnum_value(-nd));
+    return INT_ROUNDING_POWER;
 }
 
 /* 15.2.8.3.14 Integer#ceil */
@@ -1573,31 +1609,39 @@ static mrb_value prepare_int_rounding(mrb_state *mrb)
  */
 static mrb_value int_ceil(mrb_state *mrb, mrb_value x)
 {
-    mrb_value f = prepare_int_rounding(mrb);
-    if (mrb_undef_p(f))
-    {
-        return mrb_fixnum_value(0);
-    }
-    if (mrb_nil_p(f))
+    mrb_int digits = 0;
+    mrb_int b = 0;
+    int_rounding rounding = prepare_int_rounding(mrb, &digits, &b);
+    mrb_int a = mrb_integer(x);
+
+    if (rounding == INT_ROUNDING_NONE)
     {
         return x;
     }
-    mrb_int a = mrb_integer(x);
-    mrb_int b = mrb_integer(f);
-    /* prepare_int_rounding() gives 10 ** -ndigits, which is at least 10. */
-    TB_ASSERT(b > 0);
-    mrb_int c = a % b;
-    int neg = a < 0;
-    a -= c;
-    if (!neg)
+    if (rounding == INT_ROUNDING_HUGE)
     {
-        if (mrb_int_add_overflow(a, b, &c))
+        /* A positive Integer's ceiling is the power of ten itself. */
+        if (a > 0)
         {
             mrb_int_overflow(mrb, "ceil");
         }
-        a = c;
+        return mrb_fixnum_value(0);
     }
-    return mrb_int_value(mrb, a);
+    TB_ASSERT(b > 0);
+    /* a % b has a's sign, so a - c is a moved toward zero: the ceiling of a
+     * negative a, and of any a that is already a multiple. */
+    mrb_int c = a % b;
+    mrb_int toward_zero = a - c;
+    if (c <= 0)
+    {
+        return mrb_int_value(mrb, toward_zero);
+    }
+    mrb_int result = 0;
+    if (mrb_int_add_overflow(toward_zero, b, &result))
+    {
+        mrb_int_overflow(mrb, "ceil");
+    }
+    return mrb_int_value(mrb, result);
 }
 
 /* 15.2.8.3.17 Integer#floor */
@@ -1613,31 +1657,39 @@ static mrb_value int_ceil(mrb_state *mrb, mrb_value x)
  */
 static mrb_value int_floor(mrb_state *mrb, mrb_value x)
 {
-    mrb_value f = prepare_int_rounding(mrb);
-    if (mrb_undef_p(f))
-    {
-        return mrb_fixnum_value(0);
-    }
-    if (mrb_nil_p(f))
+    mrb_int digits = 0;
+    mrb_int b = 0;
+    int_rounding rounding = prepare_int_rounding(mrb, &digits, &b);
+    mrb_int a = mrb_integer(x);
+
+    if (rounding == INT_ROUNDING_NONE)
     {
         return x;
     }
-    mrb_int a = mrb_integer(x);
-    mrb_int b = mrb_integer(f);
-    /* prepare_int_rounding() gives 10 ** -ndigits, which is at least 10. */
-    TB_ASSERT(b > 0);
-    mrb_int c = a % b;
-    int neg = a < 0;
-    a -= c;
-    if (neg)
+    if (rounding == INT_ROUNDING_HUGE)
     {
-        if (mrb_int_sub_overflow(a, b, &c))
+        /* A negative Integer's floor is minus the power of ten itself. */
+        if (a < 0)
         {
             mrb_int_overflow(mrb, "floor");
         }
-        a = c;
+        return mrb_fixnum_value(0);
     }
-    return mrb_int_value(mrb, a);
+    TB_ASSERT(b > 0);
+    /* a % b has a's sign, so a - c is a moved toward zero: the floor of a
+     * positive a, and of any a that is already a multiple. */
+    mrb_int c = a % b;
+    mrb_int toward_zero = a - c;
+    if (c >= 0)
+    {
+        return mrb_int_value(mrb, toward_zero);
+    }
+    mrb_int result = 0;
+    if (mrb_int_sub_overflow(toward_zero, b, &result))
+    {
+        mrb_int_overflow(mrb, "floor");
+    }
+    return mrb_int_value(mrb, result);
 }
 
 /* 15.2.8.3.20 Integer#round */
@@ -1649,49 +1701,57 @@ static mrb_value int_floor(mrb_state *mrb, mrb_value x)
  *  Returns self.
  *
  *  When the precision (ndigits) is negative, the returned value is an integer
- *  with at least <code>ndigits.abs</code> trailing zeros.
+ *  with at least <code>ndigits.abs</code> trailing zeros. A remainder of half
+ *  the power of ten or more rounds away from zero.
  */
 static mrb_value int_round(mrb_state *mrb, mrb_value x)
 {
-    mrb_value f = prepare_int_rounding(mrb);
-    if (mrb_undef_p(f))
-    {
-        return mrb_fixnum_value(0);
-    }
-    if (mrb_nil_p(f))
+    mrb_int digits = 0;
+    mrb_int b = 0;
+    int_rounding rounding = prepare_int_rounding(mrb, &digits, &b);
+    mrb_int a = mrb_integer(x);
+
+    if (rounding == INT_ROUNDING_NONE)
     {
         return x;
     }
-    mrb_int a = mrb_integer(x);
-    mrb_int b = mrb_integer(f);
-    /* prepare_int_rounding() gives 10 ** -ndigits, which is at least 10. */
+    if (rounding == INT_ROUNDING_HUGE)
+    {
+        /* Half the power of ten is 5 * 10 ** (-digits - 1). An Integer of that
+         * magnitude or more rounds to the power itself, past the range. */
+        mrb_int tenth = 0;
+        mrb_int half = 0;
+        mrb_bool half_fits = int_power_of_ten(digits + 1, &tenth);
+        if (half_fits)
+        {
+            half_fits = !mrb_int_mul_overflow(tenth, 5, &half);
+        }
+        if (half_fits && (a >= half || a <= -half))
+        {
+            mrb_int_overflow(mrb, "round");
+        }
+        return mrb_fixnum_value(0);
+    }
     TB_ASSERT(b > 0);
     mrb_int c = a % b;
-    a -= c;
-    if (c < 0)
+    mrb_int toward_zero = a - c;
+    mrb_int result = toward_zero;
+    /* |c| < b, so neither b - |c| nor -c overflows. */
+    if (c > 0 && c >= b - c)
     {
-        c = -c;
-        if (b / 2 < c)
+        if (mrb_int_add_overflow(toward_zero, b, &result))
         {
-            if (mrb_int_sub_overflow(a, b, &c))
-            {
-                mrb_int_overflow(mrb, "round");
-            }
+            mrb_int_overflow(mrb, "round");
         }
-        a = c;
     }
-    else
+    else if (c < 0 && -c >= b + c)
     {
-        if (b / 2 < c)
+        if (mrb_int_sub_overflow(toward_zero, b, &result))
         {
-            if (mrb_int_add_overflow(a, b, &c))
-            {
-                mrb_int_overflow(mrb, "round");
-            }
+            mrb_int_overflow(mrb, "round");
         }
-        a = c;
     }
-    return mrb_int_value(mrb, a);
+    return mrb_int_value(mrb, result);
 }
 
 /* 15.2.8.3.26 Integer#truncate */
@@ -1707,18 +1767,19 @@ static mrb_value int_round(mrb_state *mrb, mrb_value x)
  */
 static mrb_value int_truncate(mrb_state *mrb, mrb_value x)
 {
-    mrb_value f = prepare_int_rounding(mrb);
-    if (mrb_undef_p(f))
-    {
-        return mrb_fixnum_value(0);
-    }
-    if (mrb_nil_p(f))
+    mrb_int digits = 0;
+    mrb_int b = 0;
+    int_rounding rounding = prepare_int_rounding(mrb, &digits, &b);
+    mrb_int a = mrb_integer(x);
+
+    if (rounding == INT_ROUNDING_NONE)
     {
         return x;
     }
-    mrb_int a = mrb_integer(x);
-    mrb_int b = mrb_integer(f);
-    /* prepare_int_rounding() gives 10 ** -ndigits, which is at least 10. */
+    if (rounding == INT_ROUNDING_HUGE)
+    {
+        return mrb_fixnum_value(0);
+    }
     TB_ASSERT(b > 0);
     return mrb_int_value(mrb, a - (a % b));
 }

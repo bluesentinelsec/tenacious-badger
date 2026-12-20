@@ -317,7 +317,8 @@ mrb_bool mrb_proc_eql(mrb_state *mrb, mrb_value self, mrb_value other)
     struct RProc *p2 = mrb_proc_ptr(other);
     if (MRB_PROC_CFUNC_P(p1))
     {
-        if (!MRB_PROC_CFUNC_P(p1))
+        /* A Ruby proc's body is an irep, not a function: never compare the two. */
+        if (!MRB_PROC_CFUNC_P(p2))
         {
             return FALSE;
         }

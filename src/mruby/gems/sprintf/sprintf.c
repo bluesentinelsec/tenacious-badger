@@ -15,6 +15,7 @@
 #include <mruby/string.h>
 #include <string.h>
 
+#include <badger/fmt.h>
 #include <badger/str.h>
 
 #define BIT_DIGITS(N) (((N) * 146) / 485 + 1) /* log2(10) =~ 146/485 */
@@ -104,69 +105,60 @@ static char *mrb_uint_to_cstr(char *buf, size_t len, mrb_int num, int base)
 #define FPREC 64
 #define FPREC0 128
 
+/* The longest conversion fmt_float writes: % and its five flags, then the
+ * width and the precision as '*', and the conversion letter. */
+#define FMT_FLOAT_SPEC_SIZE 16
+
+/* Writes a finite Float with C's flags, width and precision: the engine's
+ * formatter does what printf does, which is what Ruby's format does for a
+ * finite Float. A negative width or precision is none. Returns the length
+ * written, or -1 when it did not fit. */
 static int fmt_float(char *buf, size_t buf_size, int fmt, int flags, int width, int prec,
                      mrb_float f)
 {
-    char sign = '\0';
-    int left_align = 0;
-    int zero_pad = 0;
+    char spec[FMT_FLOAT_SPEC_SIZE] = {0};
+    size_t length = 0;
 
+    spec[length++] = '%';
     if (flags & FSHARP)
     {
-        fmt |= 0x80;
+        spec[length++] = '#';
     }
     if (flags & FPLUS)
     {
-        sign = '+';
+        spec[length++] = '+';
     }
     if (flags & FMINUS)
     {
-        left_align = 1;
+        spec[length++] = '-';
     }
     if (flags & FZERO)
     {
-        zero_pad = 1;
+        spec[length++] = '0';
     }
     if (flags & FSPACE)
     {
-        sign = ' ';
+        spec[length++] = ' ';
+    }
+    spec[length++] = '*';
+    spec[length++] = '.';
+    spec[length++] = '*';
+    spec[length++] = (char)fmt;
+    if (width < 0)
+    {
+        width = 0;
+    }
+    if (prec < 0)
+    {
+        prec = 6;
     }
 
-    int len = mrb_format_float(f, buf, buf_size, fmt, prec, sign);
-
-    // buf[0] < '0' returns true if the first character is space, + or -
-    // buf[1] < '9' matches a digit, and doesn't match when we get back +nan or +inf
-    if (buf[0] < '0' && buf[1] <= '9' && zero_pad)
+    size_t written = tb_fmt_buffer(buf, buf_size, spec, width, prec, (double)f);
+    if (written >= buf_size)
     {
-        buf++;
-        width--;
-        len--;
+        return -1;
     }
-    if (*buf < '0' || *buf >= '9')
-    {
-        // For inf or nan, we don't want to zero pad.
-        zero_pad = 0;
-    }
-    if (len >= width)
-    {
-        return len;
-    }
-    buf[width] = '\0';
-    if (left_align)
-    {
-        memset(&buf[len], ' ', (size_t)(width - len));
-        return width;
-    }
-    memmove(&buf[width - len], buf, (size_t)len);
-    if (zero_pad)
-    {
-        memset(buf, '0', (size_t)(width - len));
-    }
-    else
-    {
-        memset(buf, ' ', (size_t)(width - len));
-    }
-    return width;
+    return (int)written;
 }
 
 #define CHECK(l)                                                                                   \
@@ -715,6 +707,12 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                 base = 10;
                 break;
             }
+            /* With + or space, Ruby writes a negative number in any base with a
+             * minus sign, not in two's complement. */
+            if (flags & (FPLUS | FSPACE))
+            {
+                sign = 1;
+            }
 
         bin_retry:
             switch (mrb_type(val))
@@ -892,6 +890,21 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
                     }
                     prec = len;
                 }
+                /* Two's complement is written after "..", with one sign digit
+                 * before its digits when they do not begin with one; the field
+                 * holds them too. */
+                if (dots)
+                {
+                    int dots_field = len + 2;
+                    if (*s != fc)
+                    {
+                        dots_field += 1;
+                    }
+                    if (prec < dots_field)
+                    {
+                        prec = dots_field;
+                    }
+                }
                 width -= prec;
             }
 
@@ -914,27 +927,27 @@ static mrb_value mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *a
             if (dots)
             {
                 prec -= 2;
-                width -= 2;
                 PUSH("..", 2);
                 if (*s != fc)
                 {
                     FILL(fc, 1);
                     prec--;
-                    width--;
                 }
             }
 
             if (prec > len)
             {
                 CHECK(prec - len);
-                if ((flags & (FMINUS | FPREC)) != FMINUS)
+                /* Two's complement is padded with its sign digit, as Ruby pads
+                 * it, so that the digits keep their value. */
+                if (dots)
+                {
+                    FILL(fc, prec - len);
+                }
+                else if ((flags & (FMINUS | FPREC)) != FMINUS)
                 {
                     char c = '0';
                     FILL(c, prec - len);
-                }
-                else if (v < 0)
-                {
-                    FILL(fc, prec - len);
                 }
             }
             PUSH(s, len);

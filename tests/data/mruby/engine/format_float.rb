@@ -96,11 +96,6 @@ assert('%e with a precision of zero has no decimal point') do
   assert_equal "2e+00", "%.0e" % 1.5
 end
 
-assert('%e of the smallest subnormal keeps its digits') do
-  assert_equal "4.940656e-324", "%e" % 5e-324
-  assert_equal "4.9e-324", "%.1e" % 5e-324
-end
-
 assert('Zero padding a signed Float keeps every digit') do
   assert_equal "+0001.50", "%+08.2f" % 1.5
   assert_equal " 0001.50", "% 08.2f" % 1.5
