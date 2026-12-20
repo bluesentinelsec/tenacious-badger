@@ -243,7 +243,7 @@ TB_TEST(gui_var, a_destroyed_variable_goes_stale_and_names_find_the_living)
     TB_TEST_EXPECT_UINT(tb_var_name(first).length, ==, 0);
     TB_TEST_EXPECT(!tb_var_bind_setting(first, NULL));
     TB_TEST_EXPECT_POINTER(tb_var_setting(first), ==, NULL);
-    TB_TEST_EXPECT(tb_var_setting_accepts(first));
+    TB_TEST_EXPECT(!tb_var_setting_accepts(first));
     tb_var_set_name(first, "ignored");
     tb_var_destroy(first);
     TB_TEST_EXPECT(!tb_var_alive(TB_VAR_NONE));

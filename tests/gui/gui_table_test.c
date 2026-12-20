@@ -982,7 +982,7 @@ TB_TEST(gui_table, properties_are_set_and_other_widgets_are_refused)
     TB_TEST_EXPECT(!tb_table_see(other, 0));
     TB_TEST_EXPECT(!tb_table_edit(other, 0, 0));
     TB_TEST_EXPECT(!tb_table_editing(other, NULL, NULL));
-    TB_TEST_EXPECT(tb_table_end_edit(other, true));
+    TB_TEST_EXPECT(!tb_table_end_edit(other, true));
     TB_TEST_EXPECT(!tb_table_last_edit(other, &result));
     gui_fixture_close(&made.fixture);
 }
