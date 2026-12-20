@@ -54,7 +54,10 @@ Errors map to a small engine enum. `NOT_FOUND` means absent; an access failure
 must not be treated as absence. Native systems sometimes classify malformed
 parent paths differently (`NOT_DIRECTORY` versus `NOT_FOUND`). Other native
 failures map to `IO`. File flush requests the platform's storage guarantee;
-rename within a filesystem provides replacement visibility, not a guarantee of
+a handle opened only to read has nothing to flush, and its flush succeeds and
+does nothing on every platform, as `SDL_FlushIO` does. A size the system
+reports as negative is `TOO_LARGE` on every platform. Rename within a
+filesystem provides replacement visibility, not a guarantee of
 survival after power loss. Cross-filesystem moves fail instead of copying.
 
 `tb_fs_set_read_only` makes a regular file read-only, or writable again, as
