@@ -513,7 +513,11 @@ builds one, the same on every platform, set in
 - **Values are words** (`MRB_WORD_BOXING`): an integer, a symbol or a pointer
   in one machine word. Integers are 64 bits on 64-bit platforms.
 - **No preallocated symbols** (`MRB_NO_PRESYM`): symbols are made when the
-  state starts. Preallocating them is a build step that runs CRuby.
+  state starts. Preallocating them is a build step that runs CRuby. A
+  symbol's number is therefore its state's own, so the runtime keeps no
+  table of symbols in static storage: whatever sends a symbol by number,
+  such as `Class#new`'s bytecode, holds it in its state, and states may be
+  opened on several threads at once.
 - **A switch dispatches instructions** (`MRB_USE_VM_SWITCH_DISPATCH`):
   computed goto is not ISO C.
 - **Strings are UTF-8** (`MRB_UTF8_STRING`): lengths and indexes count
