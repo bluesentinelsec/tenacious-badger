@@ -94,10 +94,6 @@ static bool sheet_set(void *user, size_t row, size_t column, tb_text text, const
     sheet *const files = user;
 
     files->sets++;
-    if (tb_widget_alive(files->destroys))
-    {
-        tb_widget_destroy(files->destroys);
-    }
     if (column != 0 || text.length == 0 || text.length >= NAME_CAPACITY)
     {
         *reason = "A name is needed";
@@ -105,6 +101,11 @@ static bool sheet_set(void *user, size_t row, size_t column, tb_text text, const
     }
     memcpy(files->names[row], text.bytes, text.length);
     files->names[row][text.length] = '\0';
+    /* The text is the table's: it is taken before the table is destroyed. */
+    if (tb_widget_alive(files->destroys))
+    {
+        tb_widget_destroy(files->destroys);
+    }
     return true;
 }
 
