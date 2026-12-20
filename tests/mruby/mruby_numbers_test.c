@@ -60,6 +60,21 @@ TB_TEST(mruby_numbers, infinities_and_nan_follow_the_case_of_the_format)
     TB_TEST_EXPECT_STRING(buffer, ==, "NAN");
 }
 
+/* The alternate form (0x80 in the format), a sign for positive values and
+ * the default precision of a negative one are C's. */
+TB_TEST(mruby_numbers, flags_and_the_default_precision_are_c_s)
+{
+    char buffer[TB_NUMBERS_WIDE_BUFFER] = {0};
+    TB_TEST_EXPECT_INT(mrb_format_float(2.0, buffer, sizeof(buffer), 'f' | 0x80, 0, '\0'), ==, 2);
+    TB_TEST_EXPECT_STRING(buffer, ==, "2.");
+    TB_TEST_EXPECT_INT(mrb_format_float(1.5, buffer, sizeof(buffer), 'e', 1, '+'), ==, 8);
+    TB_TEST_EXPECT_STRING(buffer, ==, "+1.5e+00");
+    TB_TEST_EXPECT_INT(mrb_format_float(1.5, buffer, sizeof(buffer), 'g', 2, ' '), ==, 4);
+    TB_TEST_EXPECT_STRING(buffer, ==, " 1.5");
+    TB_TEST_EXPECT_INT(mrb_format_float(0.25, buffer, sizeof(buffer), 'f', -1, '\0'), ==, 8);
+    TB_TEST_EXPECT_STRING(buffer, ==, "0.250000");
+}
+
 /* The precision asked for is kept, however many digits it writes, and a
  * value far from one keeps its notation: the formatter never trades digits
  * for room, which would make a wrong number look right. */
