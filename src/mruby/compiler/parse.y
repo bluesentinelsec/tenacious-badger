@@ -6895,7 +6895,7 @@ yylex(void *lval, void *lp, parser_state *p)
 {
   struct mrb_parser_token token = {0};
   int result;
-  int string_variable = p->string_variable;
+  enum mrb_string_variable string_variable = p->string_variable;
 
   (void)lp;
   p->ylval = lval;
