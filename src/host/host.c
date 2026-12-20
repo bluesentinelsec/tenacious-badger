@@ -1171,7 +1171,11 @@ int tb_host_run(const tb_host_options *options)
     tb_host *const host = tb_calloc(1, sizeof(*host));
     int status = EXIT_SUCCESS;
 
+    /* Every field the options call required, so that what a context hands
+     * on (tb_host_context_settings()) is never NULL. */
+    TB_ASSERT(options != NULL);
     TB_ASSERT(options->name != NULL && options->content_directory != NULL);
+    TB_ASSERT(options->settings != NULL && options->engine != NULL && options->host != NULL);
     host->options = options;
     host->engine = options->engine;
     host->status = EXIT_SUCCESS;

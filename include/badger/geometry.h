@@ -231,7 +231,10 @@ TB_API tb_frustum tb_frustum_from_matrix(tb_mat4 view_projection);
  * @return false when `point` is behind any of the six planes. */
 TB_API bool tb_frustum_contains_point(const tb_frustum *frustum, tb_vec3 point);
 
-/** @brief Where `sphere` is, relative to the frustum.
+/** @brief Where `sphere` is, relative to the frustum, tested against each
+ * plane alone, as tb_frustum_test_aabb() is: a sphere beside a corner of
+ * the frustum may be called intersecting when it is outside, which a cull
+ * keeps, which is safe.
  * @param frustum Required.
  * @param sphere A sphere in the frustum's coordinates.
  * @return #TB_CONTAINMENT_OUTSIDE when the sphere is wholly behind one plane,

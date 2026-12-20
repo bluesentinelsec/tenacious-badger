@@ -382,7 +382,8 @@ typedef struct tb_host_options
  * @brief Open a window as the settings describe it, a renderer on it, the
  * shell and the game loop, and run until the player exits, or
  * developer.frame_count frames have run.
- * @param options Required.
+ * @param options Required, with each field it calls required (`name`, `settings`, `engine`,
+ * `host`, `content_directory`), which are asserted.
  * @return The process's exit status: EXIT_SUCCESS; TB_CLI_EXIT_USAGE for a
  * `start` no entry has, a `direct` run without one, or a `navigate` that is
  * not a script of actions; EXIT_FAILURE when there is no window or renderer,

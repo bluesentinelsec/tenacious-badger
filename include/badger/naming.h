@@ -68,8 +68,11 @@ typedef enum tb_name_result
  * @brief Check a binary name: the program's file name, without `.exe`, and
  * the project's directory.
  * @param name Terminated; required.
- * @return OK, or the first rule it breaks: EMPTY, INVALID_CHARACTER, DOUBLE_HYPHEN,
- * NOT_LETTER_FIRST, HYPHEN_AT_END, TOO_LONG, RESERVED_BY_WINDOWS or RESERVED_BY_BADGER.
+ * @return OK, or the first rule it breaks, the rules tried in this order: EMPTY; then, reading
+ * the name from its start, INVALID_CHARACTER or DOUBLE_HYPHEN, whichever comes first in it; then
+ * NOT_LETTER_FIRST, HYPHEN_AT_END, TOO_LONG, RESERVED_BY_WINDOWS and RESERVED_BY_BADGER. So the
+ * first is by the order of the rules, not of the name: `1a--b` is DOUBLE_HYPHEN, not
+ * NOT_LETTER_FIRST.
  */
 TB_API tb_name_result tb_name_check_binary(const char *name);
 

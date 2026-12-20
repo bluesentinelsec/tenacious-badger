@@ -1375,8 +1375,8 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `bool tb_var_apply(tb_var var)`: Give a deferred variable's setting the value it holds, at the setting's runtime layer
 - `bool tb_var_revert(tb_var var)`: Give a bound variable its setting's value, letting go of what a deferred one held
 - `bool tb_var_restore_default(tb_var var)`: Give a bound variable its setting's default
-- `bool tb_gui_apply_settings(tb_gui *gui)`: Apply every deferred variable of a GUI (tb_var_apply()), in the order they were made
-- `void tb_gui_revert_settings(tb_gui *gui)`: Revert every deferred variable of a GUI (tb_var_revert())
+- `bool tb_gui_apply_settings(tb_gui *gui)`: Apply every deferred variable of a GUI (tb_var_apply()), in the order of their slots
+- `void tb_gui_revert_settings(tb_gui *gui)`: Revert every deferred variable of a GUI (tb_var_revert()), in the order tb_gui_apply_settings() applies them
 - `void tb_gui_restore_default_settings(tb_gui *gui)`: Give every deferred variable of a GUI its setting's default (tb_var_restore_default())
 - `bool tb_gui_settings_pending(tb_gui *gui)`: Whether any deferred variable of a GUI holds a change not yet applied (tb_var_pending())
 - `void tb_gui_refuse_edit(tb_widget widget)`: Refuse the edit a #TB_GUI_EVENT_VALIDATE proposes, from its binding or its widget's `validate` command
@@ -2672,7 +2672,7 @@ Planes, boxes, spheres, rays and view frustums: the shapes that culling, picking
 - `bool tb_ray_intersect_sphere(tb_ray ray, tb_sphere sphere, float *t)`: Where the ray enters `sphere`
 - `tb_frustum tb_frustum_from_matrix(tb_mat4 view_projection)`: The frustum of a camera, from the product of its projection and view matrices (math.h's conventions), in the...
 - `bool tb_frustum_contains_point(const tb_frustum *frustum, tb_vec3 point)`: Whether `point` is in the frustum or on its surface
-- `tb_containment tb_frustum_test_sphere(const tb_frustum *frustum, tb_sphere sphere)`: Where `sphere` is, relative to the frustum
+- `tb_containment tb_frustum_test_sphere(const tb_frustum *frustum, tb_sphere sphere)`: Where `sphere` is, relative to the frustum, tested against each plane alone
 - `tb_containment tb_frustum_test_aabb(const tb_frustum *frustum, tb_aabb box)`: Where `box` is, relative to the frustum
 
 ### `badger/collision2d.h`
