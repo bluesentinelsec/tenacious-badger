@@ -752,3 +752,33 @@ TB_TEST(platform_files, replacement_keeps_open_readers_on_the_previous_file)
     TB_TEST_EXPECT_UINT(tb_fs_remove(path_view(old_path)), ==, TB_FS_OK);
     TB_TEST_EXPECT_UINT(tb_fs_remove(path_view(root)), ==, TB_FS_OK);
 }
+
+/* Flushing a handle opened only to read succeeds and does nothing, on every
+ * platform, as SDL_FlushIO does: it has nothing to put on the disk. Windows'
+ * FlushFileBuffers needs write access, and refused such a handle. */
+TB_TEST(platform_files, flushing_a_handle_opened_to_read_succeeds_and_does_nothing)
+{
+    char root[32768] = {0};
+    char path[32768] = {0};
+    tb_file file = {0};
+    size_t count = {0};
+    char byte = {0};
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_file(path_view(root), path, sizeof(path), &file), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_write(&file, "r", 1, &count), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_close(&file), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_file_open(path_view(path), TB_FILE_READ, &file), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_flush(&file), ==, TB_FS_OK);
+    /* The handle is as it was: it still reads from where it was. */
+    TB_TEST_EXPECT_UINT(tb_file_read(&file, &byte, 1, &count), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(count, ==, 1);
+    TB_TEST_EXPECT_INT(byte, ==, 'r');
+    TB_TEST_EXPECT_UINT(tb_file_close(&file), ==, TB_FS_OK);
+    /* A handle opened to read and write is still flushed. */
+    TB_TEST_REQUIRE_UINT(tb_file_open(path_view(path), TB_FILE_READ | TB_FILE_WRITE, &file), ==,
+                         TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_flush(&file), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_file_close(&file), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(path_view(path)), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(path_view(root)), ==, TB_FS_OK);
+}

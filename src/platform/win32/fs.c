@@ -280,10 +280,20 @@ static tb_fs_result tb_fs_windows_utf8(const WCHAR *wide, char **text)
     }
     return TB_FS_OK;
 }
+/* A kernel handle is a multiple of four, and the system ignores its two low
+ * bits (OBJ_HANDLE_TAGBITS). A file's token keeps one of them to remember a
+ * handle opened without write access, which has nothing to flush. */
+#define TB_FILE_READ_ONLY_TAG ((uintptr_t)1)
+#define TB_FILE_TAG_BITS ((uintptr_t)3)
 static HANDLE tb_file_handle(const tb_file *file)
 {
     TB_ASSERT(file != NULL && file->value != 0);
-    return (HANDLE)file->value;
+    return (HANDLE)(file->value & ~TB_FILE_TAG_BITS);
+}
+static bool tb_file_is_read_only(const tb_file *file)
+{
+    TB_ASSERT(file != NULL && file->value != 0);
+    return (file->value & TB_FILE_READ_ONLY_TAG) != 0;
 }
 tb_fs_result tb_file_open(tb_path_view path, unsigned flags, tb_file *file)
 {
@@ -347,7 +357,12 @@ tb_fs_result tb_file_open(tb_path_view path, unsigned flags, tb_file *file)
         result = tb_fs_last_error();
         goto failed;
     }
+    TB_ASSERT(((uintptr_t)handle & TB_FILE_TAG_BITS) == 0);
     file->value = (uintptr_t)handle;
+    if ((flags & TB_FILE_WRITE) == 0)
+    {
+        file->value |= TB_FILE_READ_ONLY_TAG;
+    }
     return TB_FS_OK;
 failed:
     (void)CloseHandle(handle);
@@ -509,11 +524,24 @@ tb_fs_result tb_file_size(tb_file *file, uint64_t *size)
     {
         return tb_fs_last_error();
     }
+    /* coverage-off: the system reports a size as signed, and a negative one
+     * only from a damaged file system or driver */
+    if (answer.QuadPart < 0)
+    {
+        return TB_FS_TOO_LARGE;
+    }
+    /* coverage-on */
     *size = (uint64_t)answer.QuadPart;
     return TB_FS_OK;
 }
 tb_fs_result tb_file_flush(tb_file *file)
 {
+    /* FlushFileBuffers needs write access; a handle without it has written
+     * nothing, and its flush succeeds as it does on every platform. */
+    if (tb_file_is_read_only(file))
+    {
+        return TB_FS_OK;
+    }
     return FlushFileBuffers(tb_file_handle(file)) ? TB_FS_OK : tb_fs_last_error();
 }
 tb_fs_result tb_file_close(tb_file *file)

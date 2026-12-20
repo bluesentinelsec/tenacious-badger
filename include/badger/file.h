@@ -174,9 +174,13 @@ TB_API tb_fs_result tb_file_seek(tb_file *file, int64_t offset, tb_file_origin o
 TB_API tb_fs_result tb_file_tell(tb_file *file, uint64_t *position);
 /** @brief Query byte size without changing the cursor.
  * @param file Required open handle. @param[out] size Required; unchanged on failure.
- * @return OK; otherwise a native failure, as the result that names it. */
+ * @return OK; TOO_LARGE, on every platform, for a size the system reports as negative, which
+ * the result cannot hold; otherwise a native failure, as the result that names it. */
 TB_API tb_fs_result tb_file_size(tb_file *file, uint64_t *size);
 /** @brief Flush file data and metadata to the OS storage contract.
+ *
+ * A handle opened only to read has nothing to flush: its flush succeeds and
+ * does nothing, on every platform, as SDL_FlushIO does.
  * @param file Required open handle.
  * @return OK; NO_SPACE for a full disk or an exhausted quota; otherwise a native failure, as the
  * result that names it. Hardware may have weaker guarantees. */
