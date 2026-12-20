@@ -129,7 +129,8 @@ typedef struct tb_renderer_options
     bool vsync;                   /**< Wait for the display's refresh. */
     /** Texels a material's sample blends along a slope at most: 1 (off), 2,
      * 4, 8 or 16, as `graphics.anisotropic_filtering` says
-     * (tb_engine_settings_anisotropy()); 0 is 8, the setting's default. */
+     * (tb_engine_settings_anisotropy()); 0 is 8, the setting's default. Any
+     * other value breaks the contract, as tb_renderer_set_anisotropy() says. */
     uint32_t anisotropy;
     /** Where messages go, the RHI's validation included; NULL drops them.
      * Borrowed until the renderer is destroyed. */

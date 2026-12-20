@@ -289,3 +289,54 @@ TB_TEST(material_settings, an_anisotropy_the_setting_does_not_offer_violates_the
     }
     close_screen(&opened);
 }
+
+typedef struct anisotropy_creation
+{
+    tb_window *window;
+    uint32_t anisotropy;
+} anisotropy_creation;
+
+static void create_with_the_anisotropy(void *context)
+{
+    const anisotropy_creation *const creation = context;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    tb_renderer *renderer = NULL;
+    tb_renderer_options options = {0};
+
+    options.window = creation->window;
+    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.anisotropy = creation->anisotropy;
+    TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, &error), ==, TB_RHI_OK);
+    tb_renderer_destroy(renderer);
+}
+
+/* A renderer's options hold it to the same choices from the start: 0, for
+ * the setting's default, or 1, 2, 4, 8 or 16. Any other never reaches the
+ * sampler, as it would if it were clamped. */
+TB_TEST(material_settings, an_anisotropy_the_options_do_not_offer_violates_the_contract)
+{
+    static const uint32_t refused[] = {3, 5, 12, 17, 32};
+    static const uint32_t taken[] = {0, 1, 2, 4, 8, 16};
+    screen opened = {0};
+
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("the engine was built without assertions");
+    }
+    open_screen(&opened, 0);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(refused); index++)
+    {
+        anisotropy_creation creation = {.window = opened.window, .anisotropy = refused[index]};
+
+        TB_TEST_CONTEXT("anisotropy %u", refused[index]);
+        TB_TEST_EXPECT_TRAP(create_with_the_anisotropy, &creation,
+                            "an anisotropy of 1, 2, 4, 8 or 16");
+    }
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(taken); index++)
+    {
+        anisotropy_creation creation = {.window = opened.window, .anisotropy = taken[index]};
+
+        create_with_the_anisotropy(&creation);
+    }
+    close_screen(&opened);
+}
