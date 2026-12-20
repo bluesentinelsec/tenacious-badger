@@ -629,13 +629,13 @@ TB_TEST(gui_style, a_nine_slice_is_placed_by_the_paints_view)
         tb_frame(tb_gui_root(fixture.gui), &(tb_frame_desc){.background = true});
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
     gui_update(&fixture);
-    const tb_canvas_nine_slice slice = tb_style_in(frame, 0)->image.slice;
+    tb_canvas_nine_slice slice = tb_style_in(frame, 0)->image.slice;
     TB_TEST_REQUIRE(slice.image != NULL);
     tb_widget_destroy(frame);
     const tb_widget canvas = tb_canvas_widget(
         tb_gui_root(fixture.gui),
         &(tb_canvas_widget_desc){
-            .width = 300.0f, .height = 200.0f, .draw = paint_viewed_panel, .user = (void *)&slice});
+            .width = 300.0f, .height = 200.0f, .draw = paint_viewed_panel, .user = &slice});
     TB_TEST_REQUIRE(tb_grid(canvas, NULL));
     gui_update(&fixture);
     const tb_canvas_rect rect = tb_widget_rect(canvas);
