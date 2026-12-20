@@ -3948,6 +3948,9 @@ static void codegen(codegen_scope *s, node *tree, int val)
         mrb_int len;
         const char *name = mrb_sym_name_len(s->mrb, sym, &len);
         int idx, callargs = -1, vsp = -1;
+        /* The jump past the whole assignment when a &. receiver is nil. */
+        uint32_t safe_skip = JMPLINK_START;
+        mrb_bool safe = nint(tree->car->car) == NODE_SCALL;
 
         if ((len == 2 && name[0] == '|' && name[1] == '|') &&
             (nint(tree->car->car) == NODE_CONST || nint(tree->car->car) == NODE_CVAR))
@@ -3974,7 +3977,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
             dispatch(s, noexc);
             loop_pop(s, NOVAL);
         }
-        else if (nint(tree->car->car) == NODE_CALL)
+        else if (nint(tree->car->car) == NODE_CALL || safe)
         {
             node *n = tree->car->cdr;
             int base, i, nargs = 0;
@@ -3988,6 +3991,16 @@ static void codegen(codegen_scope *s, node *tree, int val)
             codegen(s, n->car, VAL); /* receiver */
             idx = new_sym(s, nsym(n->cdr->car));
             base = cursp() - 1;
+            if (safe)
+            {
+                /* recv&.name op= value is nil, and evaluates neither the
+                 * reader, the value nor the writer, when recv is nil. */
+                if (val)
+                {
+                    gen_move(s, vsp, base, 1);
+                }
+                safe_skip = genjmp2_0(s, OP_JMPNIL, base, 1);
+            }
             if (n->cdr->cdr->car)
             {
                 nargs = gen_values(s, n->cdr->cdr->car->car, VAL, 13);
@@ -4040,7 +4053,7 @@ static void codegen(codegen_scope *s, node *tree, int val)
             {
                 gen_move(s, vsp, cursp(), 1);
             }
-            if (nint(tree->car->car) == NODE_CALL)
+            if (callargs >= 0)
             {
                 if (callargs == CALL_MAXARGS)
                 {
@@ -4061,6 +4074,10 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 gen_assignment(s, tree->car, NULL, cursp(), val);
             }
             dispatch(s, pos);
+            if (safe)
+            {
+                dispatch(s, safe_skip);
+            }
             goto exit;
         }
         codegen(s, tree->cdr->cdr->car, VAL);
@@ -4129,6 +4146,10 @@ static void codegen(codegen_scope *s, node *tree, int val)
             pop();
             idx = new_sym(s, attrsym(s, nsym(tree->car->cdr->cdr->car)));
             genop_3(s, OP_SEND, cursp(), idx, callargs);
+            if (safe)
+            {
+                dispatch(s, safe_skip);
+            }
         }
     }
     break;
