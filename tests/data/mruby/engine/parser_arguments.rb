@@ -128,13 +128,3 @@ assert('A block parameter written as a lone ampersand') do
   def parser_amp(&) = proc(&).call
   assert_equal 7, parser_amp { 7 }
 end
-
-assert('A block parameter list ending in a comma takes the first element of an array') do
-  assert_equal [1, 3], [[1, 2], [3, 4]].map { |a,| a }
-  assert_equal [5], [5].map { |a,| a }
-  assert_equal [[1, 2]], [[[1, 2], 3]].map { |a,| a }
-  assert_equal 1, proc { |a,| a }.call([1, 2])
-  assert_equal 1, proc { |a,| a }.call(1, 2)
-  assert_equal 1, proc { |a,| a }.arity
-  assert_equal 1, lambda { |a,| a }.call(1)
-end

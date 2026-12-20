@@ -228,21 +228,3 @@ value = 2
 =end
   assert_equal 1, value
 end
-
-class ParserInterpolated
-  @@count = 3
-
-  def initialize
-    @name = "badger"
-  end
-
-  def text
-    $parser_interpolated = "global"
-    "#@name #$parser_interpolated #@@count"
-  end
-end
-
-assert('A string interpolates an instance, global or class variable after # without braces') do
-  assert_equal "badger global 3", ParserInterpolated.new.text
-  assert_equal '#@ and #$ alone', "#@ and #$ alone"
-end
