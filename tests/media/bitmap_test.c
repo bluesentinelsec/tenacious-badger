@@ -109,6 +109,26 @@ TB_TEST(media_bitmap, a_bitmap_may_have_no_pixels)
     tb_bitmap_destroy(NULL);
 }
 
+/* A bitmap no pixels wide may still have rows, and a stride when it was
+ * wrapped: each of its rows is NULL, as its pixels are, never an offset
+ * from NULL. */
+TB_TEST(media_bitmap, a_row_of_a_bitmap_of_no_pixels_is_null)
+{
+    tb_bitmap *const owned = tb_bitmap_create(0, 3, TB_BITMAP_RGBA8, NULL);
+    tb_bitmap *const wrapped = tb_bitmap_wrap(NULL, 0, 0, 3, 16, TB_BITMAP_RGBA8, NULL);
+
+    for (uint32_t y = 0; y < 3; y++)
+    {
+        TB_TEST_CONTEXT("row %u", y);
+        TB_TEST_EXPECT_POINTER(tb_bitmap_row(owned, y), ==, NULL);
+        TB_TEST_EXPECT_POINTER(tb_bitmap_const_row(owned, y), ==, NULL);
+        TB_TEST_EXPECT_POINTER(tb_bitmap_row(wrapped, y), ==, NULL);
+        TB_TEST_EXPECT_POINTER(tb_bitmap_const_row(wrapped, y), ==, NULL);
+    }
+    tb_bitmap_destroy(wrapped);
+    tb_bitmap_destroy(owned);
+}
+
 /* Pixels given with a stride wider than a row are copied, packed; the
  * caller's memory is not kept. */
 TB_TEST(media_bitmap, pixels_are_copied_from_the_caller)

@@ -27,6 +27,7 @@ typedef struct sheet
     bool compares; /* it orders its rows itself: sizes as numbers */
     size_t asked;  /* cells asked for */
     size_t sets;
+    tb_widget destroys; /* a table its next edit destroys; none for none */
 } sheet;
 
 typedef struct table_case
@@ -93,6 +94,10 @@ static bool sheet_set(void *user, size_t row, size_t column, tb_text text, const
     sheet *const files = user;
 
     files->sets++;
+    if (tb_widget_alive(files->destroys))
+    {
+        tb_widget_destroy(files->destroys);
+    }
     if (column != 0 || text.length == 0 || text.length >= NAME_CAPACITY)
     {
         *reason = "A name is needed";
@@ -1100,6 +1105,97 @@ TB_TEST(gui_table, a_model_is_a_ready_source_that_its_tables_follow)
     tb_table_model_destroy(model);
     TB_TEST_EXPECT_UINT(tb_table_row_count(second), ==, 0);
     tb_table_model_destroy(NULL);
+    gui_update(&fixture);
+    gui_fixture_close(&fixture);
+}
+
+/* ---------------------------------------------------------------------------
+ * Tables and models destroyed by the callbacks they call.
+ * ------------------------------------------------------------------------- */
+
+/* An edit under way is ended before another begins, and its source may
+ * destroy the table, outside any event, which releases it at once: the
+ * edit asked for next is not begun, and the table's memory is not touched
+ * again. */
+TB_TEST(gui_table, an_edit_whose_table_the_ending_one_destroyed_is_not_begun)
+{
+    table_case made = {0};
+
+    open_table(&made, TB_LISTBOX_BROWSE, true);
+    TB_TEST_REQUIRE(tb_table_edit(made.table, 0, 0));
+    gui_type(&made.fixture, "golf");
+    made.files.destroys = made.table;
+    TB_TEST_EXPECT(!tb_table_edit(made.table, 1, 0));
+    TB_TEST_EXPECT_UINT(made.files.sets, ==, 1);
+    TB_TEST_EXPECT(!tb_widget_alive(made.table));
+    gui_update(&made.fixture);
+    gui_fixture_close(&made.fixture);
+}
+
+/* A table given a model as a plain source, and not told to follow it, is
+ * still let go of when the model is destroyed: it shows nothing, rather
+ * than asking a model that is gone. */
+TB_TEST(gui_table, a_model_destroyed_under_a_table_given_its_source_leaves_it_empty)
+{
+    gui_fixture fixture = {0};
+    tb_table_model *const model = tb_table_model_create(1);
+
+    gui_fixture_open(&fixture, 1.0f);
+    (void)tb_table_model_insert(model, SIZE_MAX, (const char *[]){"rope"}, 1);
+    (void)tb_table_model_insert(model, SIZE_MAX, (const char *[]){"axe"}, 1);
+    const tb_widget table = tb_table(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_grid(table, NULL));
+    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Item"});
+    const tb_table_source source = tb_table_model_source(model);
+    TB_TEST_REQUIRE(tb_table_set_source(table, &source));
+    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 2);
+    gui_update(&fixture);
+    tb_table_model_destroy(model);
+    TB_TEST_REQUIRE(tb_table_refresh(table));
+    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 0);
+    gui_update(&fixture);
+    gui_fixture_close(&fixture);
+}
+
+typedef struct doomed_model
+{
+    tb_table_model *model;
+    int edits;
+} doomed_model;
+
+/* An edit's command that destroys its table, then the table's model. */
+static void destroy_table_then_model(const tb_gui_event *event, void *user)
+{
+    doomed_model *const doomed = user;
+
+    doomed->edits++;
+    tb_widget_destroy(event->widget);
+    tb_table_model_destroy(doomed->model);
+    doomed->model = NULL;
+}
+
+/* Inside an event, a table destroyed is released only after the event; the
+ * model destroyed after it, in the same callback, is not reached again
+ * when the table is released. */
+TB_TEST(gui_table, a_table_then_its_model_destroyed_in_one_callback_are_both_let_go)
+{
+    gui_fixture fixture = {0};
+    doomed_model doomed = {.model = tb_table_model_create(1)};
+
+    gui_fixture_open(&fixture, 1.0f);
+    (void)tb_table_model_insert(doomed.model, SIZE_MAX, (const char *[]){"rope"}, 1);
+    const tb_widget table = tb_table(
+        tb_gui_root(fixture.gui),
+        &(tb_table_desc){.edit_command = destroy_table_then_model, .user = &doomed, .height = 4});
+    TB_TEST_REQUIRE(tb_grid(table, NULL));
+    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Item", .editable = true});
+    TB_TEST_REQUIRE(tb_table_set_model(table, doomed.model));
+    gui_update(&fixture);
+    TB_TEST_REQUIRE(tb_table_edit(table, 0, 0));
+    gui_type(&fixture, "axe");
+    gui_key(&fixture, TB_KEY_ENTER, 0);
+    TB_TEST_EXPECT_INT(doomed.edits, ==, 1);
+    TB_TEST_EXPECT(!tb_widget_alive(table));
     gui_update(&fixture);
     gui_fixture_close(&fixture);
 }

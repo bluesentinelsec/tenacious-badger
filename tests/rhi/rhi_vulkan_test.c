@@ -235,6 +235,33 @@ TB_TEST(rhi_vulkan, a_cleared_target_reads_back)
     close_vulkan(&opened);
 }
 
+#define MANY_LISTS ((size_t)150)
+
+/* A submission holds as many lists as its caller gives, as D3D12's does:
+ * more than a batch of the backend's own, the last of them drawing what is
+ * read back. */
+TB_TEST(rhi_vulkan, a_submission_of_more_lists_than_a_batch_runs_them_all)
+{
+    static const float clear[4] = {0.25f, 0.5f, 0.75f, 1.0f};
+    tb_rhi_command_list *lists[MANY_LISTS] = {0};
+    gpu opened = {0};
+    open_vulkan(&opened);
+    const target drawn = make_target(opened.device, 8, 4);
+    for (size_t index = 0; index < MANY_LISTS; index++)
+    {
+        lists[index] = tb_rhi_command_list_begin(opened.device);
+    }
+    begin_target(lists[MANY_LISTS - 1], &drawn, clear);
+    tb_rhi_cmd_end_pass(lists[MANY_LISTS - 1]);
+    copy_back(lists[MANY_LISTS - 1], &drawn);
+    const uint64_t submission = tb_rhi_submit(opened.device, lists, MANY_LISTS);
+    TB_TEST_REQUIRE_UINT(tb_rhi_wait(opened.device, submission), ==, TB_RHI_OK);
+    TB_TEST_EXPECT(near_pixel(pixel(opened.device, &drawn, 0, 0), 0xFFBF8040u));
+    TB_TEST_EXPECT(near_pixel(pixel(opened.device, &drawn, 7, 3), 0xFFBF8040u));
+    free_target(opened.device, &drawn);
+    close_vulkan(&opened);
+}
+
 /* Copies preserve bytes through GPU memory and across device recreation. */
 TB_TEST(rhi_vulkan, buffers_copy_through_the_gpu)
 {

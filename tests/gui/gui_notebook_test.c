@@ -253,6 +253,22 @@ TB_TEST(gui_paned, a_sash_is_dragged_and_placed_its_panes_kept_at_their_least)
     gui_fixture_close(&made.fixture);
 }
 
+/* The last index a size can hold is no sash, though one past it wraps to
+ * 0: it is refused, as any index past the last sash is, and no pane is
+ * read for it. */
+TB_TEST(gui_paned, the_largest_index_is_no_sash)
+{
+    paned_case made = {0};
+    open_paned(&made, TB_GUI_ORIENT_HORIZONTAL);
+    const float width = tb_widget_rect(made.left).width;
+
+    TB_TEST_EXPECT(!tb_panedwindow_set_sash(made.paned, SIZE_MAX, 10.0f));
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_panedwindow_sash(made.paned, SIZE_MAX), 0.0f, 1e-6);
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_rect(made.left).width, width, 1e-3);
+    gui_fixture_close(&made.fixture);
+}
+
 TB_TEST(gui_paned, a_vertical_window_stacks_its_panes)
 {
     paned_case made = {0};
