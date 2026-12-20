@@ -7,8 +7,6 @@
 #ifndef MRUBY_PRESYM_DISABLE_H
 #define MRUBY_PRESYM_DISABLE_H
 
-#include <string.h>
-
 #define MRB_PRESYM_MAX 0
 
 #define MRB_OPSYM(name) MRB_OPSYM__##name(mrb)
@@ -60,14 +58,8 @@
 #define MRB_OPSYM__eqq(mrb) mrb_intern_lit(mrb, "===")
 #define MRB_OPSYM__aset(mrb) mrb_intern_lit(mrb, "[]=")
 
-#define MRB_PRESYM_DEFINE_VAR_AND_INITER(name, size, ...)                                          \
-    static mrb_sym name[size];                                                                     \
-    static void presym_init_##name(mrb_state *mrb)                                                 \
-    {                                                                                              \
-        mrb_sym name__[] = {__VA_ARGS__};                                                          \
-        memcpy(name, name__, sizeof(name));                                                        \
-    }
-
-#define MRB_PRESYM_INIT_SYMBOLS(mrb, name) presym_init_##name(mrb)
+/* Without preallocated symbols a symbol's number is the state's own, so no
+ * table of symbols is kept in static storage, where every state would write
+ * it: a state keeps its tables of symbols itself. */
 
 #endif /* MRUBY_PRESYM_DISABLE_H */

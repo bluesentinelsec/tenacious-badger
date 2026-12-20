@@ -652,8 +652,7 @@ TB_TEST(mruby_api, states_open_on_two_threads_at_once)
     tb_thread_create(&second, tb_api_open_states, &race);
     tb_thread_join(&first);
     tb_thread_join(&second);
-    TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&race.made), ==,
-                        2 * TB_API_STATES_PER_THREAD);
+    TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&race.made), ==, 2 * TB_API_STATES_PER_THREAD);
 }
 
 /* --- Exits and running out of memory ------------------------------------ */

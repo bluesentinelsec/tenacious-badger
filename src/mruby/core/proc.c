@@ -433,8 +433,8 @@ mrb_int mrb_proc_arity(struct RProc *p)
 void mrb_init_proc(mrb_state *mrb)
 {
     mrb_method_t m;
-    struct RClass *pc = mrb->proc_class =
-        mrb_define_class_id(mrb, MRB_SYM(Proc), mrb->object_class); /* 15.2.17 */
+    /* mrb_init_class made Proc, for Class#new. */
+    struct RClass *pc = mrb->proc_class;
 
     MRB_SET_INSTANCE_TT(pc, MRB_TT_PROC);
     MRB_UNDEF_ALLOCATOR(pc);
