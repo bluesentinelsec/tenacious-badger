@@ -793,10 +793,16 @@ static char tb_rf_lower(char character)
 }
 
 /* Whether a backslash before this character in a double-quoted string does
- * nothing: punctuation that needs no escape there. */
-static bool tb_rf_escape_is_needless(char character, char after)
+ * nothing: punctuation that needs no escape there. Before is the character
+ * before the backslash: after a #, the backslash of {, @ or $ is what keeps
+ * the # from interpolating. */
+static bool tb_rf_escape_is_needless(char before, char character, char after)
 {
     if (character == '"' || character == '\\')
+    {
+        return false;
+    }
+    if (before == '#' && (character == '{' || character == '@' || character == '$'))
     {
         return false;
     }
@@ -835,7 +841,8 @@ static void tb_rf_put_double_quoted_text(tb_array *out, const char *text, size_t
             at++;
             continue;
         }
-        if (tb_rf_escape_is_needless(next, after))
+        char before = at > 0 ? text[at - 1] : '\0';
+        if (tb_rf_escape_is_needless(before, next, after))
         {
             tb_rf_put_char(out, next);
             at++;
@@ -880,6 +887,12 @@ static void tb_rf_visit_literal_text(tb_rf_rewriter *rewriter, const tb_rf_unit 
         int kind = tokens[at].kind;
         visit(rewriter, at, data);
         at++;
+        if (kind == MRB_TOKEN_STRING_DVAR)
+        {
+            /* The variable of #@name, which no brace closes. */
+            at++;
+            continue;
+        }
         if (kind != MRB_TOKEN_STRING_PART)
         {
             continue;
@@ -934,12 +947,17 @@ static void tb_rf_rewrite_text_token(tb_rf_rewriter *rewriter, size_t token, voi
     {
         end -= 2; /* #{ */
     }
+    else if (kind == MRB_TOKEN_STRING_DVAR && end - begin >= 1)
+    {
+        end -= 1; /* the # of #@name */
+    }
     bool last = text_token->end == quoted->end;
     if (last && kind == MRB_TOKEN_STRING && end > begin)
     {
         end -= 1; /* the closing quote */
     }
-    if (kind != MRB_TOKEN_STRING_PART && kind != MRB_TOKEN_STRING_MID && kind != MRB_TOKEN_STRING)
+    if (kind != MRB_TOKEN_STRING_PART && kind != MRB_TOKEN_STRING_DVAR &&
+        kind != MRB_TOKEN_STRING_MID && kind != MRB_TOKEN_STRING)
     {
         return;
     }

@@ -14,7 +14,14 @@
 MRB_API mrb_bool mrb_obj_eq(mrb_state *mrb, mrb_value v1, mrb_value v2)
 {
     (void)mrb;
-    return v1.w == v2.w;
+    if (v1.u == v2.u)
+    {
+        return TRUE;
+    }
+    /* An Integer too wide to be immediate is an object of its own each time
+     * it is made: equal ones are the same Integer, as immediate ones are. */
+    return mrb_integer_p(v1) && !mrb_fixnum_p(v1) && mrb_integer_p(v2) && !mrb_fixnum_p(v2) &&
+           mrb_integer(v1) == mrb_integer(v2);
 }
 
 MRB_API mrb_bool mrb_obj_equal(mrb_state *mrb, mrb_value v1, mrb_value v2)

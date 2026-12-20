@@ -160,9 +160,9 @@ MRB_VTYPE_FOREACH(MRB_VTYPE_TYPEDEF)
  *
  * Actual implementation depends on configured boxing type.
  *
- * @see mruby/boxing_word.h Word boxing representation (Default)
+ * @see mruby/boxing_nan.h Boxed double representation (the engine's)
+ * @see mruby/boxing_word.h Word boxing representation
  * @see mruby/boxing_no.h No boxing representation
- * @see mruby/boxing_nan.h Boxed double representation
  */
 typedef void mrb_value;
 
@@ -174,7 +174,7 @@ struct RCptr
     void *p;
 };
 
-#include "boxing_word.h"
+#include "boxing_nan.h"
 
 #if INTPTR_MAX < MRB_INT_MAX
 typedef intptr_t mrb_ssize;

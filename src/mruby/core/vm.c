@@ -2629,7 +2629,8 @@ RETRY_TRY_BLOCK:
                     }
                 }
                 /* extract first argument array to arguments */
-                else if (len > 1 && argc == 1 && mrb_array_p(argv[0]))
+                else if ((len > 1 || MRB_ASPEC_EXCESS_COMMA(a)) && argc == 1 &&
+                         mrb_array_p(argv[0]))
                 {
                     mrb_gc_protect(mrb, argv[0]);
                     argc = (int)RARRAY_LEN(argv[0]);

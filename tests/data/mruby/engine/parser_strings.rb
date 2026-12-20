@@ -228,3 +228,46 @@ value = 2
 =end
   assert_equal 1, value
 end
+
+class ParserInterpolated
+  @@count = 3
+
+  def initialize
+    @name = "badger"
+  end
+
+  def text
+    $parser_interpolated = "global"
+    "#@name #$parser_interpolated #@@count"
+  end
+
+  def heredoc
+    <<~EOS
+      #@name and #@@count
+    EOS
+  end
+
+  def others
+    [:"#@name", `#@name`, %W[#@name x], "#@name#{1}#@name", "#$parser_interpolated"]
+  end
+end
+
+assert('A string interpolates an instance, global or class variable after # without braces') do
+  assert_equal "badger global 3", ParserInterpolated.new.text
+  assert_equal "badger and 3\n", ParserInterpolated.new.heredoc
+  assert_equal [:badger, "ran badger", ["badger", "x"], "badger1badger", "global"],
+               ParserInterpolated.new.others
+end
+
+assert('A # before @ or $ that begins no variable stays in the string') do
+  assert_equal '#@ and #$ alone', "#@ and #$ alone"
+  assert_equal '#@1 #@@ #$ ', "#@1 #@@ #$ "
+  assert_equal '#@name', '#@name'
+  assert_equal '#@name', "\#@name"
+end
+
+assert('A string interpolates a special, dashed or numbered global after #') do
+  $parser_special = "unused"
+  assert_equal "<><><>", "<#$;><#$-w><#$1>"
+  assert_equal "#$parser_special.", "unused."
+end

@@ -35,33 +35,42 @@ typedef struct mrb_value
     uint64_t u;
 } mrb_value;
 
+/* What a double's bits gain when it is stored: the top 14 bits of every
+ * stored double are then not all zero, which tells a Float from the rest. */
+#define MRB_NANBOX_FLOAT_OFFSET UINT64_C(0x8004000000000000)
+/* The one NaN every NaN is stored as: its payload is not kept. */
+#define MRB_NANBOX_QUIET_NAN UINT64_C(0x7ff8000000000000)
+
 static inline mrb_float mrb_nan_boxing_value_float(mrb_value v)
 {
     union {
         mrb_float f;
         uint64_t u;
-    } x;
-    x.u = v.u - 0x8004000000000000;
+    } x = {0};
+    x.u = v.u - MRB_NANBOX_FLOAT_OFFSET;
     return x.f;
 }
 
-#define SET_FLOAT_VALUE(mrb, r, f)                                                                 \
-    do                                                                                             \
-    {                                                                                              \
-        union {                                                                                    \
-            mrb_float f;                                                                           \
-            uint64_t u;                                                                            \
-        } float_uint_union;                                                                        \
-        if ((f) != (f))                                                                            \
-        { /* NaN */                                                                                \
-            float_uint_union.u = 0x7ff8000000000000UL;                                             \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            float_uint_union.f = (f);                                                              \
-        }                                                                                          \
-        r.u = float_uint_union.u + 0x8004000000000000;                                             \
-    } while (0)
+static inline mrb_value mrb_nan_boxing_float_value(mrb_float f)
+{
+    union {
+        mrb_float f;
+        uint64_t u;
+    } x = {0};
+    mrb_value v = {0};
+    if (f != f)
+    {
+        x.u = MRB_NANBOX_QUIET_NAN;
+    }
+    else
+    {
+        x.f = f;
+    }
+    v.u = x.u + MRB_NANBOX_FLOAT_OFFSET;
+    return v;
+}
+
+#define SET_FLOAT_VALUE(mrb, r, v) ((r) = mrb_nan_boxing_float_value(v))
 
 #define mrb_float_p(o) (((uint64_t)((o).u) & 0xfffc000000000000) != 0)
 
@@ -80,7 +89,7 @@ MRB_INLINE enum mrb_vtype mrb_type(mrb_value o)
         return MRB_TT_FLOAT;
     }
 
-    int64_t u = o.u;
+    uint64_t u = o.u;
     switch (mrb_nb_tt(o))
     {
     case MRB_NANBOX_TT_OBJECT: {

@@ -128,3 +128,26 @@ assert('A block parameter written as a lone ampersand') do
   def parser_amp(&) = proc(&).call
   assert_equal 7, parser_amp { 7 }
 end
+
+assert('A block parameter list ending in a comma takes the first element of an array') do
+  assert_equal [1, 3], [[1, 2], [3, 4]].map { |a,| a }
+  assert_equal [[1, 2]], [[[1, 2], 3]].map { |a,| a }
+  assert_equal 1, proc { |a,| a }.call([1, 2])
+  assert_equal 1, proc { |a,| a }.call(1, 2)
+  assert_equal 1, proc { |a,| a }.arity
+  assert_equal [[:opt, :a]], proc { |a,| a }.parameters
+  assert_equal 1, lambda { |a,| a }.call(1)
+  assert_equal [1, 2], lambda { |a,| a }.call([1, 2])
+  assert_equal 1, lambda { |a,| a }.arity
+  assert_raise(ArgumentError) { lambda { |a,| a }.call(1, 2) }
+  assert_raise(ArgumentError) { lambda { |a,| a }.call }
+end
+
+assert('A block parameter list ending in a comma before a block-local variable still takes an array apart') do
+  assert_equal [1], [[1, 2]].map { |a, ; b| b = a; b }
+end
+
+assert('A comma before a block parameter or a keyword is not an excess comma') do
+  assert_equal [[1, 2]], [[1, 2]].map { |a, &b| a }
+  assert_equal 1, proc { |a, &b| a }.arity
+end

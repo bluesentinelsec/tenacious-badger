@@ -76,6 +76,11 @@ struct RProc
 #define MRB_ASPEC_KEY(a) (((a) >> 2) & 0x1f)
 #define MRB_ASPEC_KDICT(a) (((a) >> 1) & 0x1)
 #define MRB_ASPEC_BLOCK(a) ((a) & 1)
+/* The block's parameters end in a comma, as |a,| does: given one Array, it
+ * takes it apart as |a, *| would, while its arity stays that of |a|. Only
+ * the code generator sets it, in the bit above the argument spec's 23. */
+#define MRB_ASPEC_EXCESS_COMMA(a) (((a) >> 23) & 0x1)
+#define MRB_ASPEC_EXCESS_COMMA_FLAG ((mrb_aspec)1 << 23)
 
 #define MRB_PROC_CFUNC_FL 128
 #define MRB_PROC_CFUNC_P(p) (((p)->flags & MRB_PROC_CFUNC_FL) != 0)

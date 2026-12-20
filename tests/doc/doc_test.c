@@ -448,6 +448,29 @@ TB_TEST(doc_extract, declarations_inside_strings_conditions_and_blocks_are_not_r
     tb_doc_index_destroy(index);
 }
 
+/* "#@name" interpolates with no braces, so no } closes it: what follows the
+ * string is read as it would be after any other. */
+TB_TEST(doc_extract, a_variable_interpolated_without_braces_ends_with_its_string)
+{
+    tb_doc_index *index = index_of("lib/greeter.rb", "class Greeter\n"
+                                                     "  TEXT = \"#@name #$global #@@count\"\n"
+                                                     "  # Greets.\n"
+                                                     "  def greet\n"
+                                                     "    return \"hello #@name\"\n"
+                                                     "  end\n"
+                                                     "  # After the greeting.\n"
+                                                     "  def last\n"
+                                                     "  end\n"
+                                                     "end\n");
+    TB_TEST_EXPECT_STRING(entry_at(index, "Greeter::TEXT")->declaration, ==,
+                          "TEXT = \"#@name #$global #@@count\"");
+    TB_TEST_EXPECT_STRING(entry_at(index, "Greeter#greet")->doc, ==, "Greets.");
+    const tb_doc_entry *last = entry_at(index, "Greeter#last");
+    TB_TEST_EXPECT_POINTER(last->parent, ==, entry_at(index, "Greeter"));
+    TB_TEST_EXPECT_STRING(last->doc, ==, "After the greeting.");
+    tb_doc_index_destroy(index);
+}
+
 TB_TEST(doc_extract, a_source_that_is_not_read_adds_nothing_and_is_a_problem)
 {
     tb_doc_index *index = tb_doc_index_create();
