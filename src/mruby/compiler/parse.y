@@ -946,6 +946,19 @@ new_args_tail(parser_state *p, node *kws, node *kwrest, mrb_sym blk)
   return list4((node*)NODE_ARGS_TAIL, kws, kwrest, nsym(blk));
 }
 
+/* |a,|: block parameters that end in a comma take an array apart, as
+   |a, *| does, while the block keeps the arity of |a|, as in CRuby. The
+   tail, which is empty here, gains a fifth cell that says so:
+   (:args_tail keywords rest_keywords_sym block_sym excess_comma) */
+static node*
+new_args_excess_comma(parser_state *p, node *m, node *tail)
+{
+  node *args = new_args(p, m, 0, 0, 0, tail);
+
+  tail->cdr->cdr->cdr->cdr = list1(nint(1));
+  return args;
+}
+
 /* (:kw_arg kw_sym def_arg) */
 static node*
 new_kw_arg(parser_state *p, mrb_sym kw, node *def_arg)
@@ -3176,7 +3189,7 @@ block_param     : f_arg ',' f_block_optarg ',' f_rest_arg opt_block_args_tail
                     }
                 | f_arg ',' opt_block_args_tail
                     {
-                      $$ = new_args(p, $1, 0, 0, 0, $3);
+                      $$ = new_args_excess_comma(p, $1, $3);
                     }
                 | f_arg ',' f_rest_arg ',' f_arg opt_block_args_tail
                     {
@@ -4973,6 +4986,56 @@ heredoc_push_indented(parser_state *p, parser_heredoc_info *hinfo, node *pair, n
   }
 }
 
+/* Whether c may begin the name of a variable interpolated without braces. */
+static mrb_bool
+string_variable_name_start(int c)
+{
+  return c >= 0 && (c == '_' || ISALPHA(c) || !ISASCII(c));
+}
+
+/* The punctuation that names a global after $, as $~ and $! do: CRuby's
+   list, which the lexer's case '$' reads. */
+static mrb_bool
+string_variable_global_punct(int c)
+{
+  switch (c) {
+  case '~': case '*': case '$': case '?': case '!': case '@': case '/':
+  case '\\': case ';': case ',': case '.': case '=': case ':': case '<':
+  case '>': case '"': case '&': case '`': case '\'': case '+':
+    return TRUE;
+  default:
+    return FALSE;
+  }
+}
+
+/* Whether a # in a string is followed by a variable it interpolates without
+   braces, as in CRuby: "#@name", "#@@name", "#$name", "#$1" and "#$~". The
+   lexer reads it as "#{@name}". Only looks ahead: reads nothing. */
+static mrb_bool
+string_variable_follows(parser_state *p)
+{
+  int c = peekc_n(p, 0);
+
+  if (c == '$') {
+    c = peekc_n(p, 1);
+    if (c == '-') {
+      return string_variable_name_start(peekc_n(p, 2));
+    }
+    if (ISDIGIT(c) || string_variable_global_punct(c)) {
+      return TRUE;
+    }
+    return string_variable_name_start(c);
+  }
+  if (c != '@') {
+    return FALSE;
+  }
+  c = peekc_n(p, 1);
+  if (c == '@') {
+    c = peekc_n(p, 2);
+  }
+  return string_variable_name_start(c);
+}
+
 static int
 parse_string(parser_state *p)
 {
@@ -5121,7 +5184,14 @@ parse_string(parser_state *p)
       continue;
     }
     else if ((c == '#') && (type & STR_FUNC_EXPAND)) {
-      c = nextc(p);
+      if (string_variable_follows(p)) {
+        /* "#@name" is read as "#{@name}": yylex() gives the } after it */
+        p->string_variable = MRB_STRING_VARIABLE_OPENED;
+        c = '{';
+      }
+      else {
+        c = nextc(p);
+      }
       if (c == '{') {
         tokfix(p);
         p->lstate = EXPR_BEG;
@@ -6825,9 +6895,23 @@ yylex(void *lval, void *lp, parser_state *p)
 {
   struct mrb_parser_token token = {0};
   int result;
+  int string_variable = p->string_variable;
 
   (void)lp;
   p->ylval = lval;
+  if (string_variable == MRB_STRING_VARIABLE_READ) {
+    /* The } that closes "#@name" as it closes "#{@name}". It is not in the
+       source, so no token hook hears of it. */
+    p->string_variable = MRB_STRING_VARIABLE_NONE;
+    COND_LEXPOP();
+    CMDARG_LEXPOP();
+    p->lstate = EXPR_END;
+    return '}';
+  }
+  if (string_variable == MRB_STRING_VARIABLE_OPENED) {
+    /* the token read now is the variable */
+    p->string_variable = MRB_STRING_VARIABLE_READ;
+  }
   if (!p->token_hook) {
     return parser_yylex(p);
   }
@@ -6837,6 +6921,11 @@ yylex(void *lval, void *lp, parser_state *p)
   result = parser_yylex(p);
   if (result > 0) {
     token.kind = token_kind(result);
+    if (p->string_variable == MRB_STRING_VARIABLE_OPENED) {
+      /* the text before "#@name" and its #, which a token hook hears of
+         apart from the text before "#{" */
+      token.kind = result == tHD_STRING_PART ? MRB_TOKEN_HD_STRING_DVAR : MRB_TOKEN_STRING_DVAR;
+    }
     token.begin = p->token_begin;
     token.end = lex_position(p);
     token.lineno = p->lineno;

@@ -1,55 +1,49 @@
 #include <mruby.h>
 
-#include <math.h>
-#include <string.h>
+#include <badger/assert.h>
+#include <badger/decimal.h>
 
+#include <stddef.h>
+
+/* Reads the number at the start of str, after any space, as mruby's grammar
+ * of a Float has it: a sign, digits, a fraction, and an exponent, which is
+ * left unread when no digit follows its e. The text so found is read to the
+ * nearest double by the engine's reader, which counts every digit, so that
+ * the value is the one CRuby and C's strtod give; summing the digits in a
+ * double and scaling by a power of ten would round at each step. */
 MRB_API mrb_bool mrb_read_float(const char *str, const char **endp, double *fp)
 {
     const char *p = str;
-    const char *a = p;
-    double res = 0.0, frac = 0.0, div = 1.0;
-    int sign = 1;
+    const char *number = NULL;
+    const char *end = NULL;
     int digits = 0;
+    double value = 0.0;
 
-    // Skip whitespace
     while (ISSPACE((unsigned char)*p))
     {
         p++;
     }
-
-    // Handle sign
-    if (*p == '-')
-    {
-        sign = -1;
-        p++;
-    }
-    else if (*p == '+')
+    number = p;
+    if (*p == '-' || *p == '+')
     {
         p++;
     }
-
-    // Parse integer part
     while (ISDIGIT(*p))
     {
-        res = res * 10.0 + (*p - '0');
         digits++;
-        a = ++p;
+        p++;
     }
-
-    // Parse fractional part
+    end = p;
     if (*p == '.')
     {
         p++;
         while (ISDIGIT(*p))
         {
-            frac = frac * 10.0 + (*p++ - '0');
-            div *= 10.0;
             digits++;
+            p++;
         }
-        a = p;
+        end = p;
     }
-
-    // If no digits were found, return 0
     if (digits == 0)
     {
         if (endp)
@@ -59,54 +53,31 @@ MRB_API mrb_bool mrb_read_float(const char *str, const char **endp, double *fp)
         *fp = 0.0;
         return FALSE;
     }
-
-    // Combine integer and fractional parts
-    res += frac / div;
-    res *= sign;
-
-    // Handle exponent
     if ((*p | 32) == 'e')
     {
-        int e = 0;
-        sign = 1;
-        p++;
-        if (*p == '-')
+        const char *exponent = p + 1;
+        if (*exponent == '-' || *exponent == '+')
         {
-            sign = -1;
-            p++;
+            exponent++;
         }
-        else if (*p == '+')
+        if (ISDIGIT(*exponent))
         {
-            p++;
-        }
-
-        // If no digits follow 'e', ignore the exponent part
-        if (!ISDIGIT(*p))
-        {
-            goto done;
-        }
-
-        while (ISDIGIT(*p))
-        {
-            if (e < 10000) // 10000 is big enough to get Infinity
+            while (ISDIGIT(*exponent))
             {
-                e = e * 10 + (*p - '0');
+                exponent++;
             }
-            p++;
+            end = exponent;
         }
-        res *= pow(10.0, sign * e);
-        a = p;
     }
-
-    // Set endp
-done:
+    /* The text has the form the reader takes, so it is never refused: a
+     * value too large is infinity and one too small is zero. */
+    tb_decimal_result result = tb_decimal_parse(number, (size_t)(end - number), &value);
+    TB_ASSERT(result == TB_DECIMAL_OK);
+    (void)result;
     if (endp)
     {
-        *endp = a;
+        *endp = end;
     }
-    *fp = res;
-
-    // strtod(3) stores ERANGE to errno for overflow/underflow
-    // mruby does not require those checks
+    *fp = value;
     return TRUE;
 }

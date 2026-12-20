@@ -510,8 +510,17 @@ mruby was written for many configurations, chosen by macros. The engine
 builds one, the same on every platform, set in
 `src/mruby/include/mrbconf.h`:
 
-- **Values are words** (`MRB_WORD_BOXING`): an integer, a symbol or a pointer
-  in one machine word. Integers are 64 bits on 64-bit platforms.
+- **Values are NaN-boxed** (`MRB_NAN_BOXING`): a value is 64 bits, a
+  double as it is, or one of the NaNs no arithmetic makes holding an
+  integer, a symbol or a pointer. A Float keeps every bit of its double and
+  costs no object, as numbers do in Lua and GDScript (decision 0037); only a
+  NaN's payload is lost, every NaN being the one quiet NaN. Integers are 64
+  bits: those from -2^31 to 2^31 - 1 are held in the value, and wider ones
+  in an object of their own, which costs an allocation (a loop of 40-bit
+  arithmetic runs about twice as long as it did under word boxing, when
+  integers to 2^62 were held in the value). A pointer must fit in 48 bits,
+  as every user-space address on x64 and arm64 does on Windows, macOS and
+  Linux.
 - **No preallocated symbols** (`MRB_NO_PRESYM`): symbols are made when the
   state starts. Preallocating them is a build step that runs CRuby.
 - **A switch dispatches instructions** (`MRB_USE_VM_SWITCH_DISPATCH`):
@@ -627,6 +636,21 @@ program that runs:
   assignment or return of an `if` moved into its branches. A program
   compiled so assumes `!` is `BasicObject#!`, and is compared, never run.
   It lives in `codegen.c`, so the grammar and `y.tab.c` are unchanged.
+
+Where mruby 3.4.0 read the language otherwise than CRuby, the engine's
+parser follows CRuby (decision 0037):
+
+- `"#@name"`, `"#@@name"` and `"#$name"` interpolate as `"#{@name}"` does.
+  The lexer reads them so, with no rule of the grammar changed; a `#` before
+  an `@` or `$` that begins no variable stays in the string. The project's
+  style still writes `#{@name}`.
+- Block parameters that end in a comma, `|a,|`, take an Array apart as
+  `|a, *|` does, while the block's arity stays that of `|a|` and a lambda's
+  takes exactly one argument. The code generator marks it in the bit of
+  `OP_ENTER`'s argument spec above the 23 that mruby uses
+  (`MRB_ASPEC_EXCESS_COMMA`, `mruby/proc.h`).
+- A Float is read from text to the nearest double: `mrb_read_float` finds
+  the number and `tb_decimal_parse()` reads it, counting every digit.
 
 `lex.def`, the table of keywords that gperf generated from `keywords`, is
 maintained by hand: the engine builds without gperf, and the keywords of the

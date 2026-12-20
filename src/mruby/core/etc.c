@@ -77,58 +77,16 @@ MRB_API mrb_sym mrb_obj_to_sym(mrb_state *mrb, mrb_value name)
     mrb_raisef(mrb, E_TYPE_ERROR, "%!v is not a symbol nor a string", name);
 }
 
-static mrb_int mrb_float_id(mrb_float f)
-{
-    /* normalize -0.0 to 0.0 */
-    if (f == 0)
-    {
-        f = 0.0;
-    }
-    return (mrb_int)mrb_byte_hash((uint8_t *)&f, sizeof(f));
-}
-
 MRB_API mrb_int mrb_obj_id(mrb_value obj)
 {
-    if (!mrb_immediate_p(obj))
+    /* An Integer too wide to be immediate is an object of its own each time
+     * it is made; its id is its value, so that equal Integers share one, as
+     * immediate ones do. */
+    if (mrb_integer_p(obj) && !mrb_fixnum_p(obj))
     {
-        if (mrb_integer_p(obj))
-        {
-            return mrb_integer(obj);
-        }
-        if (mrb_float_p(obj))
-        {
-            return mrb_float_id(mrb_float(obj));
-        }
+        return mrb_integer(obj);
     }
-    return (mrb_int)obj.w;
-}
-
-MRB_API mrb_value mrb_word_boxing_float_value(mrb_state *mrb, mrb_float f)
-{
-    (void)mrb;
-    union mrb_value_ v;
-
-    v.f = f;
-    v.w = (v.w & ~(uintptr_t)3) | 2;
-    return v.value;
-}
-
-MRB_API mrb_float mrb_word_boxing_value_float(mrb_value v)
-{
-    union mrb_value_ u;
-    u.value = v;
-    u.w &= ~(uintptr_t)3;
-    return u.f;
-}
-
-MRB_API mrb_value mrb_word_boxing_cptr_value(mrb_state *mrb, void *p)
-{
-    mrb_value v;
-    struct RCptr *cptr = MRB_OBJ_ALLOC(mrb, MRB_TT_CPTR, mrb->object_class);
-
-    SET_OBJ_VALUE(v, cptr);
-    cptr->p = p;
-    return v;
+    return (mrb_int)obj.u;
 }
 
 MRB_API mrb_value mrb_boxing_int_value(mrb_state *mrb, mrb_int n)

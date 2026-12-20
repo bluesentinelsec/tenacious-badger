@@ -241,7 +241,7 @@ enum mrb_token_kind
     MRB_TOKEN_SYMBEG, /* the : of a symbol */
     MRB_TOKEN_STRING_BEG,
     MRB_TOKEN_XSTRING_BEG,
-    MRB_TOKEN_STRING_DVAR,
+    MRB_TOKEN_STRING_DVAR, /* text and the # before a variable it interpolates: "#@name" */
     MRB_TOKEN_REGEXP_BEG,
     MRB_TOKEN_WORDS_BEG,
     MRB_TOKEN_SYMBOLS_BEG,
@@ -252,6 +252,7 @@ enum mrb_token_kind
     MRB_TOKEN_HD_LITERAL_DELIM,
     MRB_TOKEN_HD_STRING_PART,
     MRB_TOKEN_HD_STRING_MID,
+    MRB_TOKEN_HD_STRING_DVAR, /* in a here document, as MRB_TOKEN_STRING_DVAR */
     /* What the lexer skips, which the grammar never sees: */
     MRB_TOKEN_COMMENT,           /* # to the end of its line, without the newline */
     MRB_TOKEN_EMBEDDED_DOCUMENT, /* =begin to =end, without the last newline */
@@ -339,6 +340,15 @@ struct mrb_parser_state
     void *token_data;
     const char *token_source; /* the first byte of the source */
     size_t token_begin;       /* where the token being read began */
+
+    /* Where the lexer is in a variable a string interpolates without
+     * braces, "#@name", which it reads as "#{@name}". */
+    enum mrb_string_variable
+    {
+        MRB_STRING_VARIABLE_NONE,   /* in none */
+        MRB_STRING_VARIABLE_OPENED, /* the # was read: the variable comes next */
+        MRB_STRING_VARIABLE_READ,   /* the variable was read: the } comes next */
+    } string_variable;
 
     /* Set by a tool that compares two programs, such as the Ruby formatter,
      * and never for a program that runs: mrb_generate_code() then compiles

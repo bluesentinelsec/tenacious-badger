@@ -102,3 +102,14 @@ assert('Zero padding a signed Float keeps every digit') do
   assert_equal "-0001.50", "%08.2f" % -1.5
   assert_equal "+1.50", "%+05.2f" % 1.5
 end
+
+assert('A Float keeps every bit of its double') do
+  assert_equal 0.30000000000000004, 0.1 + 0.2
+  assert_equal Math.ldexp(5404319552844596, -54), 0.1 + 0.2
+  assert_false 0.1 + 0.2 == 0.3
+  assert_equal "4.940656e-324", "%e" % 5e-324
+  assert_equal "4.940656e-324", "%e" % Math.ldexp(1.0, -1074)
+  assert_true Math.ldexp(1.0, -1074) > 0.0
+  assert_equal 1.0, (1.0 + Math.ldexp(1.0, -52)) - Math.ldexp(1.0, -52)
+  assert_false 1.0 == 1.0 + Math.ldexp(1.0, -52)
+end

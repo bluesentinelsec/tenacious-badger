@@ -1898,7 +1898,7 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
     else
     {
         mrb_aspec a;
-        int ma, oa, ra, pa, ka, kd, ba, i;
+        int ma, oa, ra, pa, ka, kd, ba, xa, i;
         uint32_t pos;
         node *opt;
         node *margs, *pargs;
@@ -1922,14 +1922,17 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
         kd = tail && tail->cdr->cdr->car ? 1 : 0;
         /* block argument? */
         ba = tail && tail->cdr->cdr->cdr->car ? 1 : 0;
+        /* a block's parameters that end in a comma, as |a,| does? */
+        xa = tail && tail->cdr->cdr->cdr->cdr ? 1 : 0;
 
         if (ma > 0x1f || oa > 0x1f || pa > 0x1f || ka > 0x1f)
         {
             codegen_error(s); /* too many formal arguments */
         }
-        /* (23bits = 5:5:1:5:5:1:1) */
+        /* (24bits = 1:5:5:1:5:5:1:1) */
         a = MRB_ARGS_REQ(ma) | MRB_ARGS_OPT(oa) | (ra ? MRB_ARGS_REST() : 0) | MRB_ARGS_POST(pa) |
-            MRB_ARGS_KEY(ka, kd) | (ba ? MRB_ARGS_BLOCK() : 0);
+            MRB_ARGS_KEY(ka, kd) | (ba ? MRB_ARGS_BLOCK() : 0) |
+            (xa ? MRB_ASPEC_EXCESS_COMMA_FLAG : 0);
         genop_W(s, OP_ENTER, a);
         /* (12bits = 5:1:5:1) */
         s->ainfo = (uint16_t)((((ma + oa) & 0x3f) << 7) | ((ra & 0x1) << 6) | ((pa & 0x1f) << 1) |
@@ -1985,7 +1988,7 @@ static int lambda_body(codegen_scope *s, node *tree, int blk)
             s->keywords = kwds;
             s->keyword_rest = kwrest != 0;
             mrb_assert(nint(tail->car) == NODE_ARGS_TAIL);
-            mrb_assert(node_len(tail) == 4);
+            mrb_assert(node_len(tail) == 4 || node_len(tail) == 5);
 
             while (kwds)
             {

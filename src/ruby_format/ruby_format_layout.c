@@ -105,7 +105,8 @@ static bool tb_rf_is_literal_end(int kind)
 bool tb_rf_is_heredoc_part(int kind)
 {
     return kind == MRB_TOKEN_HD_STRING_PART || kind == MRB_TOKEN_HD_STRING_MID ||
-           kind == MRB_TOKEN_HD_LITERAL_DELIM || kind == MRB_TOKEN_HEREDOC_END;
+           kind == MRB_TOKEN_HD_STRING_DVAR || kind == MRB_TOKEN_HD_LITERAL_DELIM ||
+           kind == MRB_TOKEN_HEREDOC_END;
 }
 
 /* What a literal's tokens are inside: its text, or the code of an
@@ -153,6 +154,12 @@ size_t tb_rf_literal_end(const tb_rf_token *tokens, size_t count, size_t first, 
             {
                 tb_array_pop(levels, NULL);
             }
+            continue;
+        }
+        if (kind == MRB_TOKEN_STRING_DVAR)
+        {
+            /* The variable of #@name, which no brace closes. */
+            index++;
             continue;
         }
         if (kind == MRB_TOKEN_STRING_PART)

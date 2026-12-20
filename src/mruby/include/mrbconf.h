@@ -24,7 +24,7 @@
 
 /* Values are words: an integer, a symbol, or a pointer to an object, told
  * apart by their low bits. Integers are as wide as a word. */
-#define MRB_WORD_BOXING
+#define MRB_NAN_BOXING
 #ifdef MRB_64BIT
 #define MRB_INT64
 #else

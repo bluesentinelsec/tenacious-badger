@@ -83,3 +83,16 @@ assert('A number followed by a range operator') do
   assert_equal [1, 2], (1...3).to_a
   assert_float 1.5, (1.5..2).begin
 end
+
+assert('A Float is read from text exactly, to the nearest double') do
+  assert_equal Math.ldexp(5181497684667136, -1082), "1e-310".to_f
+  assert_equal Math.ldexp(5181497684667136, -1082), 1e-310
+  assert_equal Math.ldexp(7205759403792794, -56), "0.1".to_f
+  assert_equal Math.ldexp(4503599627370496, -1126), "5e-324".to_f
+  assert_equal Math.ldexp(4503599627370496, -1126), "2.4703282292062328e-324".to_f
+  assert_equal 0.0, "2.4703282292062327e-324".to_f
+  assert_equal Math.ldexp(9007199254740990, -1075), "2.2250738585072011e-308".to_f
+  assert_equal Math.ldexp(9007199254740991, 971), "1.7976931348623157e308".to_f
+  assert_equal Math.ldexp(7641605111999506, -89), "123456789012345678901234567890e-40".to_f
+  assert_equal Math.ldexp(5404319552844596, -54), "0.30000000000000004".to_f
+end

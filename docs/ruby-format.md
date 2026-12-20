@@ -259,7 +259,7 @@ can make the same program, and say why below.
 | `def-parentheses` | A method's parameters without parentheses, left as they are |
 | `call-parentheses` | A call's arguments without parentheses, left as they are: in an interpolation |
 | `single-quote` | A string in single quotes, left as it is: in an interpolation |
-| `interpolation` | An interpolation of anything but a plain name: `"#{ship.name}"` |
+| `interpolation` | An interpolation of anything but a plain name: `"#{ship.name}"`; and a variable interpolated without braces, `"#@name"`, `"#$name"` or `"#@@name"`, which the style writes `"#{@name}"` |
 | `rescue` | A `rescue` that does not name a class and a variable: `rescue Error => error` |
 | `metaprogramming` | `send`, `public_send`, `method_missing`, `define_method`, `instance_variable_get`, `eval` and their kin |
 | `one-class` | A second class in a file |
@@ -280,7 +280,10 @@ skips, and `__END__`: its kind, its bytes in the source, and the lexer's
 state before and after it. The kinds are the grammar's, so the layout knows
 what the parser knew: a `do` of a block from one of a loop, a `{` of a
 hash from one of a block, a `-` that negates from one that subtracts, a
-modifier `if` from a statement. The layout never changes a token's text,
+modifier `if` from a statement. A variable a string interpolates without
+braces, `"#@name"`, comes as a string part whose text ends in its `#`
+(`MRB_TOKEN_STRING_DVAR`, or `MRB_TOKEN_HD_STRING_DVAR` in a here
+document) and the variable; no `}` closes it. The layout never changes a token's text,
 apart from braces that become `do` and `end`, and the spacing rules keep
 the space that the lexer reads a token by, as in `foo -1` and `foo [1]`.
 

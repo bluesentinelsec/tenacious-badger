@@ -730,6 +730,11 @@ void tb_rf_check_rules(const tb_rf_source *source, const char *file, tb_array *d
         {
             (void)tb_rf_check_interpolation(&rules, index + 1);
         }
+        if (kind == MRB_TOKEN_STRING_DVAR || kind == MRB_TOKEN_HD_STRING_DVAR)
+        {
+            tb_rf_report(&rules, token->end - 1, "interpolation",
+                         "interpolate with braces: #{name}");
+        }
         tb_rf_check_keyword(&rules, token);
         tb_rf_check_operator(&rules, index);
         tb_rf_check_name(&rules, index);
