@@ -451,7 +451,7 @@ static bool tb_gui_write_setting(const tb_blocks *blocks, tb_setting *setting,
         else
         {
             result = tb_setting_parse(setting, TB_SETTING_LAYER_RUNTIME, value->text.bytes,
-                                      value->text.length);
+                                      value->text.length, NULL);
         }
         tb_blocks_free(blocks, text);
         return result == TB_SETTING_OK;

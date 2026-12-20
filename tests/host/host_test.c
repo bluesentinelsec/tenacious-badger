@@ -172,15 +172,15 @@ static void open_case(host_case *made, const char *frames)
     tb_engine_settings_add(made->settings, &(tb_engine_settings_options){.developer = true},
                            &made->engine);
     tb_host_settings_add(made->settings, &made->host);
-    TB_TEST_REQUIRE_UINT(
-        tb_settings_set(made->settings, TB_SETTING_LAYER_COMMAND_LINE, "graphics.renderer", "null"),
-        ==, TB_SETTING_OK);
     TB_TEST_REQUIRE_UINT(tb_settings_set(made->settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "developer.frame_count", frames),
+                                         "graphics.renderer", "null", NULL),
+                         ==, TB_SETTING_OK);
+    TB_TEST_REQUIRE_UINT(tb_settings_set(made->settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                         "developer.frame_count", frames, NULL),
                          ==, TB_SETTING_OK);
     /* A test's window may never have the focus, which would pause it. */
     TB_TEST_REQUIRE_UINT(tb_settings_set(made->settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "gameplay.pause_when_unfocused", "false"),
+                                         "gameplay.pause_when_unfocused", "false", NULL),
                          ==, TB_SETTING_OK);
     made->options =
         (tb_host_options){.name = "host_test",
@@ -231,8 +231,8 @@ TB_TEST(host_settings, the_demo_family_holds_the_fades)
     TB_TEST_EXPECT_FLOAT(tb_setting_number(host.fade_seconds), ==, 0.35);
     TB_TEST_EXPECT_UINT(tb_setting_choice(host.fade_easing), ==, 1);
     TB_TEST_EXPECT_UINT(
-        tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE, "demo.fade_easing", "cubic"), ==,
-        TB_SETTING_OK);
+        tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE, "demo.fade_easing", "cubic", NULL),
+        ==, TB_SETTING_OK);
     TB_TEST_EXPECT_UINT(tb_setting_choice(host.fade_easing), ==, 2);
     tb_settings_destroy(settings);
 }
@@ -326,15 +326,15 @@ TB_TEST(host_run, the_pad_in_use_going_pauses_the_scene)
         TB_TEST_CONTEXT("gameplay.pause_when_gamepad_disconnects = %s", values[index]);
         probe = (probe_record){0};
         open_case(&made, "400");
-        TB_TEST_REQUIRE_UINT(
-            tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "demo.fade_seconds", "0"),
-            ==, TB_SETTING_OK);
         TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                             "developer.quit_without_asking", "true"),
+                                             "demo.fade_seconds", "0", NULL),
+                             ==, TB_SETTING_OK);
+        TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                             "developer.quit_without_asking", "true", NULL),
                              ==, TB_SETTING_OK);
         TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
                                              "gameplay.pause_when_gamepad_disconnects",
-                                             values[index]),
+                                             values[index], NULL),
                              ==, TB_SETTING_OK);
         made.options.start = NULL;
         made.options.direct = false;
@@ -356,11 +356,11 @@ TB_TEST(host_run, a_script_plays_a_scene_from_home_and_exits)
     require_windowing();
     probe = (probe_record){0};
     open_case(&made, "400");
-    TB_TEST_REQUIRE_UINT(
-        tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "demo.fade_seconds", "0"), ==,
-        TB_SETTING_OK);
     TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "developer.quit_without_asking", "true"),
+                                         "demo.fade_seconds", "0", NULL),
+                         ==, TB_SETTING_OK);
+    TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                         "developer.quit_without_asking", "true", NULL),
                          ==, TB_SETTING_OK);
     made.options.start = NULL;
     made.options.direct = false;

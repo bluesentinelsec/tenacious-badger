@@ -318,6 +318,7 @@ static bool tb_project_apply_layer(const tb_data_node *values, struct tb_setting
         const tb_data_node *const value = tb_data_at(values, index);
         tb_setting *const setting = tb_settings_find(settings, tb_data_key_at(values, index));
         tb_setting_result parsed = TB_SETTING_OK;
+        tb_setting_error refused = TB_SETTING_ERROR_INIT;
         if (setting == NULL)
         {
             tb_data_diagnostics_add_at(diagnostics, TB_DATA_ERROR, value, "no such setting",
@@ -332,13 +333,12 @@ static bool tb_project_apply_layer(const tb_data_node *values, struct tb_setting
             applied = false;
             continue;
         }
-        parsed =
-            tb_setting_parse(setting, TB_SETTING_LAYER_DEFAULT_FILE, text, tb_str_length(text));
+        parsed = tb_setting_parse(setting, TB_SETTING_LAYER_DEFAULT_FILE, text, tb_str_length(text),
+                                  &refused);
         if (parsed != TB_SETTING_OK)
         {
             tb_data_diagnostics_add_at(diagnostics, TB_DATA_ERROR, value,
-                                       "a value the setting refuses",
-                                       tb_setting_result_name(parsed));
+                                       "a value the setting refuses", refused.message);
             applied = false;
         }
     }

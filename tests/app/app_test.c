@@ -520,7 +520,7 @@ static void open_case(app_case *made)
     tb_engine_settings_add(made->settings, NULL, &made->engine);
     /* A test's window may never have the focus, which would pause it. */
     TB_TEST_REQUIRE_UINT(tb_settings_set(made->settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "gameplay.pause_when_unfocused", "false"),
+                                         "gameplay.pause_when_unfocused", "false", NULL),
                          ==, TB_SETTING_OK);
 }
 
@@ -698,7 +698,7 @@ TB_TEST(app_run, a_games_defaults_are_its_design_and_a_light_copy_is_light)
     windowed.window_mode = TB_WINDOW_MODE_WINDOWED;
     windowed.appearance = TB_GUI_APPEARANCE_LIGHT;
     TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_DEFAULT_FILE,
-                                         "display.stretch_aspect", "keep"),
+                                         "display.stretch_aspect", "keep", NULL),
                          ==, TB_SETTING_OK);
     const tb_app_desc desc = window_desc(&made, &record, &windowed);
     TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
@@ -743,7 +743,7 @@ TB_TEST(app_run, a_profile_with_no_such_window_mode_leaves_the_setting_alone)
     open_case(&made);
     odd.window_mode = (tb_window_mode)99;
     TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "display.window_mode", "windowed"),
+                                         "display.window_mode", "windowed", NULL),
                          ==, TB_SETTING_OK);
     tb_app_desc desc = window_desc(&made, &record, &odd);
     desc.frames = 2;
@@ -858,10 +858,10 @@ TB_TEST(app_run, a_simulated_phone_turns_its_design_only_where_permitted)
     open_case(&made);
     /* A window wider than tall, as a phone on its side. */
     TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "display.window_width", "640"),
+                                         "display.window_width", "640", NULL),
                          ==, TB_SETTING_OK);
     TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "display.window_height", "360"),
+                                         "display.window_height", "360", NULL),
                          ==, TB_SETTING_OK);
     tb_app_desc desc = window_desc(&made, &held, tb_app_profile_mobile());
     desc.simulate = true;
@@ -936,7 +936,7 @@ TB_TEST(app_run, the_look_is_set_and_toggled_and_kept_in_the_settings)
     /* The application's choice is the runtime's; a file's is under it. */
     tb_setting_clear(made.engine.user_interface.look, TB_SETTING_LAYER_RUNTIME);
     TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "interface.look", "from another program"),
+                                         "interface.look", "from another program", NULL),
                          ==, TB_SETTING_OK);
     desc.callbacks.start = window_start;
     desc.callbacks.user = &unknown;

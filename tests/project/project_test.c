@@ -281,8 +281,8 @@ TB_TEST(project_boot, settings_defaults_are_layered_under_the_players)
     TB_TEST_EXPECT_UINT(tb_setting_source(engine.display.vsync), ==, TB_SETTING_LAYER_DEFAULT_FILE);
     /* The player's choice is over the project's. */
     TB_TEST_REQUIRE_UINT(
-        tb_settings_set(settings, TB_SETTING_LAYER_PLAYER_FILE, "display.frame_limit", "144"), ==,
-        TB_SETTING_OK);
+        tb_settings_set(settings, TB_SETTING_LAYER_PLAYER_FILE, "display.frame_limit", "144", NULL),
+        ==, TB_SETTING_OK);
     TB_TEST_EXPECT_INT(tb_setting_integer(engine.display.frame_limit), ==, 144);
     tb_project_destroy(project);
     TB_TEST_REQUIRE_UINT(tb_project_load(registry, files.root, NULL, &project, NULL), ==,
@@ -323,6 +323,7 @@ TB_TEST(project_boot, settings_a_project_cannot_set_are_reported)
     tb_data_diagnostics_at(diagnostics, 0, &diagnostic);
     TB_TEST_EXPECT_STRING(diagnostic.path, ==, "$.settings.defaults[\"display.vsync\"]");
     TB_TEST_EXPECT_STRING(diagnostic.reason, ==, "a value the setting refuses");
+    TB_TEST_EXPECT_STRING(diagnostic.detail, ==, "'display.vsync' has no choice 'sometimes'");
     TB_TEST_EXPECT_UINT(diagnostic.line, ==, 1);
     tb_data_diagnostics_at(diagnostics, 1, &diagnostic);
     TB_TEST_EXPECT_STRING(diagnostic.reason, ==, "no such setting");

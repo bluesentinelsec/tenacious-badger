@@ -104,7 +104,7 @@ No example calls `tb_data_struct_defaults()` yet.
 
 One setting, `graphics.renderer`, read when the renderer is made; a running renderer moves with one call.
 
-- `tb_setting_result tb_settings_set(settings, layer, name, value)`: Set a setting by its name, at a layer, from text (`badger/settings.h`)
+- `tb_setting_result tb_settings_set(settings, layer, name, value, error)`: Set a setting by its name, at a layer, from text (`badger/settings.h`)
 - `tb_rhi_result tb_renderer_switch_device(renderer, options, shaders, error)`: Switch devices between frames, preserving renderer-owned scene handles and indices (`badger/renderer.h`)
 
 No example calls `tb_settings_set()` yet.
@@ -249,8 +249,8 @@ Settings: the options a player or a developer chooses, with their defaults, chan
 - `tb_setting_result tb_setting_set_number(tb_setting *setting, double value)`: Set a number setting at the runtime layer
 - `tb_setting_result tb_setting_set_choice(tb_setting *setting, size_t index)`: Set a choice setting at the runtime layer
 - `tb_setting_result tb_setting_set_text(tb_setting *setting, const char *text)`: Set a text setting at the runtime layer
-- `tb_setting_result tb_setting_parse(setting, layer, text, length)`: Set any setting at a layer, from text written as a file writes it
-- `tb_setting_result tb_settings_set(settings, layer, name, value)`: Set a setting by its name, at a layer, from text
+- `tb_setting_result tb_setting_parse(setting, layer, text, length, error)`: Set any setting at a layer, from text written as a file writes it
+- `tb_setting_result tb_settings_set(settings, layer, name, value, error)`: Set a setting by its name, at a layer, from text
 - `void tb_setting_clear(tb_setting *setting, tb_setting_layer layer)`: Remove a layer's value from a setting
 - `void tb_setting_restore_default(tb_setting *setting)`: Restore a setting's default
 - `void tb_settings_restore_family(tb_settings *settings, const char *family)`: Restore the defaults of every setting of a family

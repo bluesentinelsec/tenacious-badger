@@ -270,7 +270,7 @@ static void run_set_settings(void *context)
         const size_t entry = state->order[index];
 
         if (tb_settings_set(state->settings, TB_SETTING_LAYER_RUNTIME, state->names[entry],
-                            values[entry % 4]) == TB_SETTING_OK)
+                            values[entry % 4], NULL) == TB_SETTING_OK)
         {
             set++;
         }

@@ -792,9 +792,9 @@ static tb_rhi_device *open_chosen(const char *renderer, first_record *first)
     tb_rhi_result result = TB_RHI_OK;
 
     tb_engine_settings_add(settings, NULL, &engine);
-    TB_TEST_REQUIRE_UINT(
-        tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE, "graphics.renderer", renderer), ==,
-        TB_SETTING_OK);
+    TB_TEST_REQUIRE_UINT(tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                         "graphics.renderer", renderer, NULL),
+                         ==, TB_SETTING_OK);
     tb_engine_settings_device_options(&engine, &options);
     tb_settings_destroy(settings);
     /* The first record of INFO or above, which says what was chosen. */

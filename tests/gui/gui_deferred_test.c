@@ -187,8 +187,8 @@ TB_TEST(gui_deferred, revert_and_defaults)
     (void)tb_settings_load_text(made.settings, TB_SETTING_LAYER_PLAYER_FILE, player,
                                 tb_str_length(player), NULL, NULL);
     TB_TEST_REQUIRE_UINT(
-        tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "test.vsync", "false"), ==,
-        TB_SETTING_OK);
+        tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "test.vsync", "false", NULL),
+        ==, TB_SETTING_OK);
     gui_update(&made.fixture);
     TB_TEST_EXPECT_FLOAT(tb_var_get_float(volume), ==, 0.75);
     TB_TEST_EXPECT_INT(tb_var_get_int(mode), ==, 2);

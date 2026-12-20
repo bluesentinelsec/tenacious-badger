@@ -183,7 +183,7 @@ TB_TEST(settings_layers, the_highest_layer_with_a_value_gives_the_setting_its_va
     {
         TB_TEST_CONTEXT("layer %s", tb_setting_layer_name((tb_setting_layer)layer));
         TB_TEST_EXPECT_UINT(tb_setting_parse(made.frame_limit, (tb_setting_layer)layer,
-                                             values[layer], tb_str_length(values[layer])),
+                                             values[layer], tb_str_length(values[layer]), NULL),
                             ==, TB_SETTING_OK);
         TB_TEST_EXPECT_UINT(tb_setting_source(made.frame_limit), ==, layer);
         TB_TEST_EXPECT_INT(tb_setting_integer(made.frame_limit), ==, (int64_t)layer * 10);
@@ -263,7 +263,7 @@ TB_TEST(settings_versions, a_version_moves_when_and_only_when_the_value_changes)
     (void)tb_setting_set_number(made.volume, 0.5);
     TB_TEST_EXPECT_UINT(tb_setting_version(made.volume), ==, 1);
     /* A layer below the runtime's is hidden by it. */
-    (void)tb_setting_parse(made.volume, TB_SETTING_LAYER_PLAYER_FILE, "0.1", 3);
+    (void)tb_setting_parse(made.volume, TB_SETTING_LAYER_PLAYER_FILE, "0.1", 3, NULL);
     TB_TEST_EXPECT_UINT(tb_setting_version(made.volume), ==, 1);
     /* Removing the runtime value reveals the player's. */
     tb_setting_clear(made.volume, TB_SETTING_LAYER_RUNTIME);
@@ -287,7 +287,8 @@ TB_TEST(settings_versions, a_version_moves_when_and_only_when_the_value_changes)
 
 static tb_setting_result parse(tb_setting *setting, const char *text)
 {
-    return tb_setting_parse(setting, TB_SETTING_LAYER_COMMAND_LINE, text, tb_str_length(text));
+    return tb_setting_parse(setting, TB_SETTING_LAYER_COMMAND_LINE, text, tb_str_length(text),
+                            NULL);
 }
 
 TB_TEST(settings_text, booleans_read_the_usual_words_in_any_case)
@@ -380,12 +381,56 @@ TB_TEST(settings_text, numbers_choices_and_text_read_and_write_back)
     TB_TEST_EXPECT_UINT(parse(made.language, "\"a\" b"), ==, TB_SETTING_INVALID);
     TB_TEST_EXPECT_UINT(parse(made.language, "\"\\q\""), ==, TB_SETTING_INVALID);
     TB_TEST_EXPECT_UINT(parse(made.language, "\"\\"), ==, TB_SETTING_INVALID);
-    TB_TEST_EXPECT_UINT(tb_setting_parse(made.language, TB_SETTING_LAYER_COMMAND_LINE, "a\0b", 3),
-                        ==, TB_SETTING_INVALID);
+    TB_TEST_EXPECT_UINT(
+        tb_setting_parse(made.language, TB_SETTING_LAYER_COMMAND_LINE, "a\0b", 3, NULL), ==,
+        TB_SETTING_INVALID);
     TB_TEST_EXPECT_UINT(parse(made.language, "\"\""), ==, TB_SETTING_OK);
-    TB_TEST_EXPECT_UINT(tb_setting_parse(made.language, TB_SETTING_LAYER_COMMAND_LINE, NULL, 0), ==,
-                        TB_SETTING_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_setting_parse(made.language, TB_SETTING_LAYER_COMMAND_LINE, NULL, 0, NULL), ==,
+        TB_SETTING_OK);
     expect_format(made.language, TB_SETTING_LAYER_COUNT, "\"\"");
+    tb_settings_destroy(made.settings);
+}
+
+/* A refused value says why, as a console says why a cvar was not set
+ * (decision 0037): the reason malformed quoting gives, the type a value is
+ * not, the range it is outside, and a name no setting has. */
+TB_TEST(settings_text, a_refused_value_says_why)
+{
+    fixture made = make_fixture();
+    tb_setting_error error = TB_SETTING_ERROR_INIT;
+
+    TB_TEST_EXPECT_UINT(
+        tb_setting_parse(made.language, TB_SETTING_LAYER_COMMAND_LINE, "\"open", 5, &error), ==,
+        TB_SETTING_INVALID);
+    TB_TEST_EXPECT_UINT(error.result, ==, TB_SETTING_INVALID);
+    TB_TEST_EXPECT_STRING(error.message, ==,
+                          "'video.language': quoted text without its closing quote");
+    error = (tb_setting_error)TB_SETTING_ERROR_INIT;
+    TB_TEST_EXPECT_UINT(
+        tb_setting_parse(made.frame_limit, TB_SETTING_LAYER_COMMAND_LINE, "many", 4, &error), ==,
+        TB_SETTING_INVALID);
+    TB_TEST_EXPECT_STRING(error.message, ==, "'video.frame_limit': 'many' is not an integer");
+    TB_TEST_EXPECT_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_RUNTIME,
+                                        "video.frame_limit", "2000", &error),
+                        ==, TB_SETTING_OUT_OF_RANGE);
+    TB_TEST_EXPECT_UINT(error.result, ==, TB_SETTING_OUT_OF_RANGE);
+    TB_TEST_EXPECT_STRING(error.message, ==, "'video.frame_limit': '2000' is not from 0 to 1000");
+    TB_TEST_EXPECT_UINT(
+        tb_settings_set(made.settings, TB_SETTING_LAYER_RUNTIME, "video.missing", "1", &error), ==,
+        TB_SETTING_UNKNOWN);
+    TB_TEST_EXPECT_STRING(error.message, ==, "'video.missing' is not a setting");
+
+    /* Success leaves the error as it was, and NULL takes none. */
+    error = (tb_setting_error)TB_SETTING_ERROR_INIT;
+    TB_TEST_EXPECT_UINT(
+        tb_setting_parse(made.frame_limit, TB_SETTING_LAYER_COMMAND_LINE, "30", 2, &error), ==,
+        TB_SETTING_OK);
+    TB_TEST_EXPECT_UINT(error.result, ==, TB_SETTING_OK);
+    TB_TEST_EXPECT_STRING(error.message, ==, "");
+    TB_TEST_EXPECT_UINT(
+        tb_setting_parse(made.frame_limit, TB_SETTING_LAYER_COMMAND_LINE, "x", 1, NULL), ==,
+        TB_SETTING_INVALID);
     tb_settings_destroy(made.settings);
 }
 
@@ -413,17 +458,17 @@ TB_TEST(settings_text, setting_by_name_finds_the_setting_or_says_there_is_none)
 {
     fixture made = make_fixture();
 
-    TB_TEST_EXPECT_UINT(
-        tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "video.frame_limit", "60"),
-        ==, TB_SETTING_OK);
+    TB_TEST_EXPECT_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                        "video.frame_limit", "60", NULL),
+                        ==, TB_SETTING_OK);
     TB_TEST_EXPECT_INT(tb_setting_integer(made.frame_limit), ==, 60);
     TB_TEST_EXPECT_UINT(tb_setting_source(made.frame_limit), ==, TB_SETTING_LAYER_COMMAND_LINE);
-    TB_TEST_EXPECT_UINT(
-        tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "video.frame_limt", "60"), ==,
-        TB_SETTING_UNKNOWN);
-    TB_TEST_EXPECT_UINT(
-        tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "video.frame_limit", "sixty"),
-        ==, TB_SETTING_INVALID);
+    TB_TEST_EXPECT_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                        "video.frame_limt", "60", NULL),
+                        ==, TB_SETTING_UNKNOWN);
+    TB_TEST_EXPECT_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                        "video.frame_limit", "sixty", NULL),
+                        ==, TB_SETTING_INVALID);
     TB_TEST_EXPECT_STRING(tb_setting_result_name(TB_SETTING_OUT_OF_RANGE), ==, "out of range");
     TB_TEST_EXPECT_STRING(tb_setting_result_name(TB_SETTING_UNKNOWN), ==, "unknown setting");
     TB_TEST_EXPECT_STRING(tb_setting_result_name(TB_SETTING_INVALID), ==, "invalid value");
@@ -662,7 +707,8 @@ TB_TEST(settings_write, only_the_players_own_choices_are_written)
 
     (void)load(&made, TB_SETTING_LAYER_DEFAULT_FILE, "video.frame_limit = 60\n", &found);
     (void)load(&made, TB_SETTING_LAYER_PLAYER_FILE, "video.sound.volume = 0.5\n", &found);
-    (void)tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "video.fullscreen", "true");
+    (void)tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "video.fullscreen", "true",
+                          NULL);
     (void)tb_setting_set_choice(made.quality, 0);
     /* A runtime change wins over the player's file. */
     (void)tb_setting_set_number(made.volume, 0.75);
@@ -735,7 +781,8 @@ TB_TEST(settings_restore, restoring_removes_the_players_choices_and_nothing_else
     TB_TEST_EXPECT_UINT(tb_setting_choice(made.quality), ==, 0);
 
     /* A command line's value outlasts a restore: it is the session's. */
-    (void)tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "video.quality", "medium");
+    (void)tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE, "video.quality", "medium",
+                          NULL);
     (void)tb_setting_set_integer(made.tick_rate, 30);
     tb_settings_restore_family(made.settings, "video");
     TB_TEST_EXPECT_UINT(tb_setting_choice(made.quality), ==, 1);
@@ -774,7 +821,8 @@ TB_TEST(settings_files, saving_creates_the_directory_and_loading_reads_it_back)
     (void)tb_fmt_buffer(aside, sizeof(aside), "%s.bak", path);
 
     /* Before the first save there is no file, and the layer is untouched. */
-    (void)tb_settings_set(other.settings, TB_SETTING_LAYER_PLAYER_FILE, "video.frame_limit", "5");
+    (void)tb_settings_set(other.settings, TB_SETTING_LAYER_PLAYER_FILE, "video.frame_limit", "5",
+                          NULL);
     TB_TEST_EXPECT_UINT(tb_settings_load_file(other.settings, TB_SETTING_LAYER_PLAYER_FILE,
                                               view(path), collect, &found),
                         ==, TB_FS_NOT_FOUND);
@@ -1005,7 +1053,7 @@ static void set_the_built_in_layer(void *context)
     tb_settings *const settings = context;
     tb_setting *const setting = tb_settings_add(
         settings, &(tb_setting_definition){.name = "video.layer", .type = TB_SETTING_BOOLEAN});
-    (void)tb_setting_parse(setting, TB_SETTING_LAYER_BUILT_IN, "true", 4);
+    (void)tb_setting_parse(setting, TB_SETTING_LAYER_BUILT_IN, "true", 4, NULL);
 }
 
 static void restore_unknown_family(void *context)

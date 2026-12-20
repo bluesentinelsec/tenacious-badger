@@ -120,7 +120,7 @@ TB_TEST(settings_engine, every_default_writes_and_reads_back)
         TB_TEST_CONTEXT("%s", tb_setting_name(setting));
         (void)tb_setting_format(setting, TB_SETTING_LAYER_BUILT_IN, written, sizeof(written));
         TB_TEST_EXPECT_UINT(tb_setting_parse(setting, TB_SETTING_LAYER_PLAYER_FILE, written,
-                                             tb_str_length(written)),
+                                             tb_str_length(written), NULL),
                             ==, TB_SETTING_OK);
         (void)tb_setting_format(setting, TB_SETTING_LAYER_PLAYER_FILE, read, sizeof(read));
         TB_TEST_EXPECT_STRING(read, ==, written);
@@ -239,15 +239,15 @@ TB_TEST(settings_engine, the_renderer_chooses_the_device_backend)
         tb_rhi_device_options options = {.validation = true, .adapter = TB_RHI_ADAPTER_SOFTWARE};
         TB_TEST_CONTEXT("%s", cases[index].value);
         TB_TEST_REQUIRE_UINT(tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                             "graphics.renderer", cases[index].value),
+                                             "graphics.renderer", cases[index].value, NULL),
                              ==, TB_SETTING_OK);
         tb_engine_settings_device_options(&engine, &options);
         TB_TEST_EXPECT_UINT(options.backend, ==, cases[index].backend);
         TB_TEST_EXPECT(options.validation);
         TB_TEST_EXPECT_UINT(options.adapter, ==, TB_RHI_ADAPTER_SOFTWARE);
     }
-    TB_TEST_EXPECT_UINT(
-        tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE, "graphics.renderer", "directx"),
-        ==, TB_SETTING_OUT_OF_RANGE);
+    TB_TEST_EXPECT_UINT(tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                        "graphics.renderer", "directx", NULL),
+                        ==, TB_SETTING_OUT_OF_RANGE);
     tb_settings_destroy(settings);
 }
