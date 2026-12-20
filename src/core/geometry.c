@@ -188,6 +188,12 @@ bool tb_ray_intersect_aabb(tb_ray ray, tb_aabb box, float *t)
     float enter = 0.0f;
     float leave = INFINITY;
 
+    /* A ray that goes nowhere hits nothing, even a box it starts in, as the
+     * plane's and the sphere's tests have it. */
+    if (ray.direction.x == 0.0f && ray.direction.y == 0.0f && ray.direction.z == 0.0f)
+    {
+        return false;
+    }
     if (!tb_ray_clip_slab(ray.origin.x, ray.direction.x, box.minimum.x, box.maximum.x, &enter,
                           &leave) ||
         !tb_ray_clip_slab(ray.origin.y, ray.direction.y, box.minimum.y, box.maximum.y, &enter,
