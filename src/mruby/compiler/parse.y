@@ -492,6 +492,26 @@ new_until(parser_state *p, node *a, node *b)
   return cons((node*)NODE_UNTIL, cons(a, b));
 }
 
+/* (:while cond body) or (:until cond body) for a statement with a while or
+   until modifier, which tests first; (:do_while cond body) or
+   (:do_until cond body) when the statement is a begin block, which runs its
+   body before the first test, as in Ruby. */
+static node*
+new_loop_modifier(parser_state *p, node *a, node *b, mrb_bool until)
+{
+  void_expr_error(p, a);
+  if (b != NULL && b == p->begin_block) {
+    if (until) {
+      return cons((node*)NODE_DO_UNTIL, cons(a, b));
+    }
+    return cons((node*)NODE_DO_WHILE, cons(a, b));
+  }
+  if (until) {
+    return cons((node*)NODE_UNTIL, cons(a, b));
+  }
+  return cons((node*)NODE_WHILE, cons(a, b));
+}
+
 /* (:for var obj body) */
 static node*
 new_for(parser_state *p, node *v, node *o, node *b)
@@ -1319,6 +1339,7 @@ call_with_block(parser_state *p, node *a, node *b)
     break;
   case NODE_METHOD: case NODE_SCOPE: case NODE_BLOCK: case NODE_IF:
   case NODE_CASE: case NODE_WHEN: case NODE_WHILE: case NODE_UNTIL:
+  case NODE_DO_WHILE: case NODE_DO_UNTIL:
   case NODE_ITER: case NODE_FOR: case NODE_REDO: case NODE_RETRY:
   case NODE_BEGIN: case NODE_RESCUE: case NODE_ENSURE: case NODE_AND:
   case NODE_OR: case NODE_NOT: case NODE_MASGN: case NODE_ASGN:
@@ -1514,6 +1535,7 @@ prohibit_literals(parser_state *p, node *n)
       break;
     case NODE_METHOD: case NODE_SCOPE: case NODE_BLOCK: case NODE_IF:
     case NODE_CASE: case NODE_WHEN: case NODE_WHILE: case NODE_UNTIL:
+    case NODE_DO_WHILE: case NODE_DO_UNTIL:
     case NODE_ITER: case NODE_FOR: case NODE_BREAK: case NODE_NEXT:
     case NODE_REDO: case NODE_RETRY: case NODE_BEGIN: case NODE_RESCUE:
     case NODE_ENSURE: case NODE_AND: case NODE_OR: case NODE_NOT:
@@ -1839,11 +1861,11 @@ stmt            : keyword_alias fsym {p->lstate = EXPR_FNAME;} fsym
                     }
                 | stmt modifier_while expr_value
                     {
-                      $$ = new_while(p, cond($3), $1);
+                      $$ = new_loop_modifier(p, cond($3), $1, FALSE);
                     }
                 | stmt modifier_until expr_value
                     {
-                      $$ = new_until(p, cond($3), $1);
+                      $$ = new_loop_modifier(p, cond($3), $1, TRUE);
                     }
                 | stmt modifier_rescue stmt
                     {
@@ -2793,6 +2815,7 @@ primary         : literal
                     {
                       p->cmdarg_stack = $<stack>2;
                       $$ = $3;
+                      p->begin_block = $$;
                     }
                 | tLPAREN_ARG
                     {

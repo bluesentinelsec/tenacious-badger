@@ -3572,9 +3572,18 @@ static void codegen(codegen_scope *s, node *tree, int val)
     break;
 
     case NODE_WHILE:
-    case NODE_UNTIL: {
+    case NODE_UNTIL:
+    case NODE_DO_WHILE:
+    case NODE_DO_UNTIL: {
         node *condition = tree->car;
-        int loop_type = nt;
+        /* begin ... end while runs its body before the first test: the loop
+         * is entered at the body, past the test. */
+        mrb_bool body_first = nt == NODE_DO_WHILE || nt == NODE_DO_UNTIL;
+        int loop_type = NODE_UNTIL;
+        if (nt == NODE_WHILE || nt == NODE_DO_WHILE)
+        {
+            loop_type = NODE_WHILE;
+        }
         if (canonical(s))
         {
             mrb_bool negated = FALSE;
@@ -3584,37 +3593,38 @@ static void codegen(codegen_scope *s, node *tree, int val)
                 loop_type = loop_type == NODE_WHILE ? NODE_UNTIL : NODE_WHILE;
             }
         }
+        /* A constant test that ends the loop skips a loop that tests first;
+         * one that runs its body first still runs it once. */
+        mrb_bool ends_at_once = FALSE;
         if (true_always(condition))
         {
-            if (loop_type == NODE_UNTIL)
-            {
-                if (val)
-                {
-                    genop_1(s, OP_LOADNIL, cursp());
-                    push();
-                }
-                goto exit;
-            }
+            ends_at_once = loop_type == NODE_UNTIL;
         }
         else if (false_always(condition))
         {
-            if (loop_type == NODE_WHILE)
+            ends_at_once = loop_type == NODE_WHILE;
+        }
+        if (ends_at_once && !body_first)
+        {
+            if (val)
             {
-                if (val)
-                {
-                    genop_1(s, OP_LOADNIL, cursp());
-                    push();
-                }
-                goto exit;
+                genop_1(s, OP_LOADNIL, cursp());
+                push();
             }
+            goto exit;
         }
 
         uint32_t pos = JMPLINK_START;
+        uint32_t enter = JMPLINK_START;
         struct loopinfo *lp = loop_push(s, LOOP_NORMAL);
 
         if (!val)
         {
             lp->reg = -1;
+        }
+        if (body_first)
+        {
+            enter = genjmp_0(s, OP_JMP);
         }
         lp->pc0 = new_label(s);
         codegen(s, condition, VAL);
@@ -3626,6 +3636,10 @@ static void codegen(codegen_scope *s, node *tree, int val)
         else
         {
             pos = genjmp2_0(s, OP_JMPIF, cursp(), NOVAL);
+        }
+        if (body_first)
+        {
+            dispatch(s, enter);
         }
         lp->pc1 = new_label(s);
         genop_0(s, OP_NOP); /* for redo */
