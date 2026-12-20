@@ -257,7 +257,9 @@ typedef struct tb_ruby_format_report tb_ruby_format_report;
  * @param[out] report Required. Always set to a new report, which the caller
  * releases with tb_ruby_format_report_destroy(); on failure it holds the
  * files formatted before it.
- * @return TB_FS_OK, or the failure reading root or a directory under it. A
+ * @return TB_FS_OK; TB_FS_INVALID for a root, or a name under it, that is
+ * neither a file nor a directory; or the failure reading root or a
+ * directory under it. A
  * file that cannot be read or written back is not a failure of the walk:
  * its report entry's io says why.
  * @par Errors The engine's heap's exhaustion ends the process.

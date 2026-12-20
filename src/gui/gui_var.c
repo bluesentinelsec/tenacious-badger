@@ -1284,7 +1284,7 @@ tb_setting *tb_var_setting(tb_var var)
 bool tb_var_setting_accepts(tb_var var)
 {
     const tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
-    return slot == NULL || slot->accepted;
+    return slot != NULL && slot->accepted;
 }
 
 /* ---------------------------------------------------------------------------

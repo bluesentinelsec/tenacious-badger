@@ -92,7 +92,9 @@ TB_TEST(render_graph, unused_work_is_culled_and_barriers_follow_the_states)
     pass.color_count = 1;
     tb_render_graph_add_pass(graph, &pass);
 
-    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph), ==, 1);
+    uint64_t submission = 0;
+    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &submission), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(submission, ==, 1);
     TB_TEST_EXPECT_STRING(log.order, ==, "ab");
     TB_TEST_EXPECT(dumped(graph, "pass draw scene\n"));
     TB_TEST_EXPECT(dumped(graph, "culled draw nothing used\n"));
@@ -157,7 +159,7 @@ TB_TEST(render_graph, transient_textures_share_memory_within_and_across_frames)
         pass.color_count = 1;
         tb_render_graph_add_pass(graph, &pass);
 
-        (void)tb_render_graph_execute(graph);
+        TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &(uint64_t){0}), ==, TB_RHI_OK);
         TB_TEST_EXPECT(dumped(graph, "  memory 0 for first\n"));
         TB_TEST_EXPECT(dumped(graph, "  memory 0 for second\n"));
         TB_TEST_EXPECT_UINT(tb_render_graph_pooled(graph), ==, 1);
@@ -169,7 +171,7 @@ TB_TEST(render_graph, transient_textures_share_memory_within_and_across_frames)
     for (int frame = 0; frame < 5; frame++)
     {
         tb_render_graph_begin(graph);
-        (void)tb_render_graph_execute(graph);
+        TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &(uint64_t){0}), ==, TB_RHI_OK);
     }
     TB_TEST_EXPECT_UINT(tb_render_graph_pooled(graph), ==, 0);
 
@@ -229,7 +231,7 @@ TB_TEST(render_graph, storage_writes_are_ordered_and_readbacks_are_kept)
     pass.access_count = 2;
     tb_render_graph_add_pass(graph, &pass);
 
-    (void)tb_render_graph_execute(graph);
+    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &(uint64_t){0}), ==, TB_RHI_OK);
     TB_TEST_EXPECT(dumped(
         graph, "pass spawn\n  memory 0 for particles\n  barrier particles common -> storage\n"));
     TB_TEST_EXPECT(dumped(graph, "pass simulate\n  barrier particles storage -> storage\n"));
@@ -268,7 +270,7 @@ TB_TEST(render_graph, read_only_depth_keeps_its_producer)
     pass.color_count = 1;
     pass.depth = (tb_render_graph_depth){.texture = depth, .read_only = true};
     tb_render_graph_add_pass(graph, &pass);
-    (void)tb_render_graph_execute(graph);
+    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &(uint64_t){0}), ==, TB_RHI_OK);
     TB_TEST_EXPECT_STRING(log.order, ==, "ab");
     TB_TEST_EXPECT(dumped(graph, "  barrier depth depth_write -> depth_read\n"));
     TB_TEST_EXPECT_UINT(tb_render_graph_dump(graph, NULL, 0), >, 0);

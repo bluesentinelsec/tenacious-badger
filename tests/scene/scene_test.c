@@ -266,6 +266,46 @@ TB_TEST(scene_graph, an_override_of_nothing_is_an_error)
     fixture_close(&test);
 }
 
+/* An override that gives a field a value of the wrong kind is found only once
+ * the instance is merged in; loading and spawning report it, not OK (#721). */
+TB_TEST(scene_graph, an_error_only_the_merged_scene_has_is_reported)
+{
+    static const memory_file files[] = {
+        {"Game/a.scene.json",
+         HEAD "\"id\":\"a\",\"actors\":{\"gun\":{\"instance\":\"/Game/gun.scene.json\","
+              "\"overrides\":{\"barrel/mesh.visible\":\"yes\"}}}}"},
+        {"Game/b.scene.json", HEAD "\"id\":\"b\",\"actors\":{}}"},
+        {"Game/gun.scene.json",
+         HEAD "\"id\":\"gun\",\"actors\":{\"barrel\":{\"components\":{\"mesh\":{\"mesh\":"
+              "\"/Game/barrel.mesh\"}}}}}"},
+        {"Game/barrel.mesh", "a mesh"},
+    };
+    fixture test = {0};
+    tb_scene *scene = NULL;
+    tb_actor spawned = TB_ACTOR_NONE;
+
+    fixture_open(&test, files, TB_TEST_COUNT_OF(files));
+    TB_TEST_EXPECT_UINT(tb_scene_load(test.registry, test.vfs, "/Game/a.scene.json", NULL, &scene,
+                                      test.diagnostics),
+                        ==, TB_SCENE_INVALID);
+    TB_TEST_EXPECT_POINTER(scene, ==, NULL);
+    TB_TEST_EXPECT_UINT(tb_data_diagnostics_errors(test.diagnostics), >, 0);
+    tb_data_diagnostics_clear(test.diagnostics);
+
+    TB_TEST_REQUIRE_UINT(tb_scene_load(test.registry, test.vfs, "/Game/b.scene.json", NULL, &scene,
+                                       test.diagnostics),
+                         ==, TB_SCENE_OK);
+    TB_TEST_EXPECT_UINT(tb_scene_spawn(scene, TB_ACTOR_NONE, "thing", "/Game/a.scene.json",
+                                       &spawned, test.diagnostics),
+                        ==, TB_SCENE_INVALID);
+    TB_TEST_EXPECT(tb_actor_is_none(spawned));
+    TB_TEST_EXPECT_UINT(tb_data_diagnostics_errors(test.diagnostics), >, 0);
+    TB_TEST_EXPECT_UINT(tb_scene_actor_count(scene), ==, 0);
+    TB_TEST_EXPECT(tb_actor_is_none(tb_scene_first_child(scene, TB_ACTOR_NONE)));
+    tb_scene_destroy(scene);
+    fixture_close(&test);
+}
+
 /* A scene that extends a base has the base's actors, with its own merged in by ID. */
 TB_TEST(scene_graph, a_scene_extends_its_base)
 {
@@ -394,22 +434,28 @@ TB_TEST(scene_graph, the_stack_pauses_what_is_under_an_overlay)
     tb_scene_stack *const stack = tb_scene_stack_create();
 
     fixture_open(&test, files, TB_TEST_COUNT_OF(files));
-    tb_scene_stack_push(stack, load_or_fail(&test, "/Game/level.scene.json"));
-    tb_scene_stack_push(stack, load_or_fail(&test, "/Game/hud.scene.json"));
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, load_or_fail(&test, "/Game/level.scene.json")),
+                         ==, TB_SCENE_OK);
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, load_or_fail(&test, "/Game/hud.scene.json")),
+                         ==, TB_SCENE_OK);
     TB_TEST_EXPECT(!tb_scene_stack_paused(stack, 0));
-    tb_scene_stack_push(stack, load_or_fail(&test, "/Game/pause.scene.json"));
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, load_or_fail(&test, "/Game/pause.scene.json")),
+                         ==, TB_SCENE_OK);
     TB_TEST_EXPECT_UINT(tb_scene_stack_count(stack), ==, 3);
     TB_TEST_EXPECT(tb_scene_stack_paused(stack, 0));
     TB_TEST_EXPECT(tb_scene_stack_paused(stack, 1));
     TB_TEST_EXPECT(!tb_scene_stack_paused(stack, 2));
     TB_TEST_EXPECT(tb_scene_stack_pop(stack));
     TB_TEST_EXPECT(!tb_scene_stack_paused(stack, 0));
-    tb_scene_stack_replace(stack, load_or_fail(&test, "/Game/pause.scene.json"));
+    TB_TEST_REQUIRE_UINT(
+        tb_scene_stack_replace(stack, load_or_fail(&test, "/Game/pause.scene.json")), ==,
+        TB_SCENE_OK);
     TB_TEST_EXPECT_UINT(tb_scene_stack_count(stack), ==, 1);
     TB_TEST_EXPECT_STRING(tb_scene_path(tb_scene_stack_at(stack, 0)), ==, "/Game/pause.scene.json");
     TB_TEST_EXPECT(tb_scene_stack_pop(stack));
     TB_TEST_EXPECT(!tb_scene_stack_pop(stack));
-    tb_scene_stack_push(stack, load_or_fail(&test, "/Game/level.scene.json"));
+    TB_TEST_REQUIRE_UINT(tb_scene_stack_push(stack, load_or_fail(&test, "/Game/level.scene.json")),
+                         ==, TB_SCENE_OK);
     tb_scene_stack_destroy(stack);
     fixture_close(&test);
 }

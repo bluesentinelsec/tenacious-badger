@@ -1206,15 +1206,6 @@ float tb_gui_style_number_named(const tb_style *style, const char *name)
  * Drawing, and text.
  * ------------------------------------------------------------------------- */
 
-void tb_gui_paint_nine_slice(tb_gui_paint *paint, const tb_canvas_nine_slice *slice,
-                             tb_canvas_rect rect, tb_vec4 tint)
-{
-    TB_ASSERT(paint != NULL);
-    TB_ASSERT(slice != NULL);
-    tb_ui_paint_nine_slice(&paint->gui->paint, paint->layer, paint->clip, slice, rect, tint,
-                           (tb_ui_id)paint->widget.index + 1u);
-}
-
 void tb_gui_paint_box(tb_gui_paint *paint, tb_canvas_rect rect, const tb_style *style)
 {
     TB_ASSERT(paint != NULL);

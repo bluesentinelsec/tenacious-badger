@@ -126,8 +126,9 @@ TB_API bool tb_inflater_finished(const tb_inflater *inflater);
  * @param output Room for the decompressed bytes, NULL only at capacity zero.
  * @param capacity Bytes of room: the most the caller accepts.
  * @param[out] written Required; bytes written, even on failure.
- * @return Status. TOO_LARGE when the output does not fit; TRUNCATED when the
- * input ends first; MALFORMED when bytes follow the end of the stream.
+ * @return Status. INVALID for a format that is none; TOO_LARGE when the output
+ * does not fit; TRUNCATED when the input ends first; MALFORMED when bytes
+ * follow the end of the stream.
  * @par Errors The inflater it uses is allocated on the heap, and running out
  * of memory for it ends the process.
  */
@@ -149,7 +150,7 @@ TB_API tb_deflate_result tb_inflate(tb_deflate_format format, const void *input,
  * @param format How the data is framed.
  * @param allocator Where the stream's state is allocated, or NULL for the heap.
  * @param[out] stream Required zero stream; open on success, zero on failure.
- * @return Status. UNSUPPORTED if the source cannot read.
+ * @return Status. INVALID for a format that is none; UNSUPPORTED if the source cannot read.
  * @par Errors Running out of memory for the state ends the process.
  * @par Threading Thread-safe; the new stream is the caller's.
  */

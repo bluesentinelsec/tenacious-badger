@@ -1186,7 +1186,7 @@ int tb_host_run(const tb_host_options *options)
         host->start = tb_host_find(options, options->start);
         if (host->start == NULL)
         {
-            (void)tb_fmt_print_error("%s: error: no demo is named %s; `%s list` names them\n",
+            (void)tb_fmt_print_error("%s: error: no demo is named %s; `%s demos` names them\n",
                                      options->name, options->start, options->name);
             tb_free(host);
             return TB_CLI_EXIT_USAGE;

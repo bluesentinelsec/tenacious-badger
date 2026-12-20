@@ -18,9 +18,7 @@
 #define TB_HOST_AUDIO_CHANNELS 2u
 #define TB_HOST_AUDIO_VOICES 32u
 
-/* The most clips waiting to be released, and the frames of a block mixed
- * to nothing without a device. */
-#define TB_HOST_MOST_RELEASED 64u
+/* The frames of a block mixed to nothing without a device. */
 #define TB_HOST_SILENT_FRAMES 256u
 
 /* Blocks mixed at exit, at most: more than a second, longer than a stop's
@@ -50,8 +48,9 @@ struct tb_host_context
     tb_mixer *mixer;
     tb_audio_system *audio;
     tb_audio_device *device;
-    tb_mixer_clip *released[TB_HOST_MOST_RELEASED]; /* Waiting for their voices. */
+    tb_mixer_clip **released; /* Waiting for their voices; grows as it must. */
     size_t released_count;
+    size_t released_capacity;
     float silence[TB_HOST_SILENT_FRAMES * TB_HOST_AUDIO_CHANNELS];
 };
 
@@ -91,6 +90,7 @@ void tb_host_context_destroy(tb_host_context *context)
         }
         /* coverage-on */
     }
+    tb_free(context->released);
     tb_mixer_destroy(context->mixer);
     tb_free(context);
 }
@@ -174,13 +174,13 @@ void tb_host_context_release_clip(tb_host_context *context, tb_mixer_clip *clip)
     {
         return;
     }
-    /* coverage-off: a scene releases more clips at once than the host keeps */
-    if (context->released_count >= TB_HOST_MOST_RELEASED)
+    if (context->released_count == context->released_capacity)
     {
-        (void)tb_fmt_print_error("%s: too many clips playing to release one\n", context->desc.name);
-        return;
+        context->released_capacity =
+            context->released_capacity == 0 ? 16 : context->released_capacity * 2;
+        context->released = tb_realloc_array(context->released, context->released_capacity,
+                                             sizeof(*context->released));
     }
-    /* coverage-on */
     context->released[context->released_count] = clip;
     context->released_count++;
 }

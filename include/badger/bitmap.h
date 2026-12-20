@@ -516,7 +516,8 @@ typedef enum tb_bitmap_bmp_depth
  * @param sink Required open stream that can write; borrowed.
  * @param[out] error Why it failed; NULL when nobody asks.
  * @return OK; INVALID for a bitmap of no pixels, which no BMP file holds;
- * or OUTPUT_FAILED.
+ * TOO_LARGE for one whose file would pass 4 GiB, which a BMP file cannot
+ * say; or OUTPUT_FAILED.
  */
 TB_API tb_bitmap_result tb_bitmap_write_bmp(const tb_bitmap *bitmap, tb_bitmap_bmp_depth depth,
                                             tb_stream *sink, tb_bitmap_error *error);

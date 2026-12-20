@@ -3,6 +3,8 @@
  * the GPU has finished the work submitted before; and a lost device says so. */
 #include "rhi/rhi_internal.h"
 
+#include "badger/memory.h"
+
 #include "tb_test.h"
 
 /* A backend of the null backend's objects, whose GPU finishes only what a
@@ -13,6 +15,7 @@ typedef struct lagging
     size_t buffers_released;
     size_t waits;
     bool lose;
+    tb_rhi_result refuse; /* What a submission returns when the device is not lost. */
 } lagging;
 
 static lagging gpu;
@@ -28,7 +31,7 @@ static tb_rhi_result lagging_submit(void *state, void *const *lists, size_t coun
 {
     (void)submission;
     (void)tb_rhi_null_backend.submit(state, lists, count, 0);
-    return gpu.lose ? TB_RHI_DEVICE_LOST : TB_RHI_OK;
+    return gpu.lose ? TB_RHI_DEVICE_LOST : gpu.refuse;
 }
 
 static uint64_t lagging_completed(void *state)
@@ -62,7 +65,7 @@ TB_TEST(rhi_device, an_object_outlives_its_handle_until_the_gpu_is_done)
     uint64_t submission = 0;
 
     TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device, &desc, &buffer, NULL), ==, TB_RHI_OK);
-    submission = tb_rhi_submit(device, NULL, 0);
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, NULL, 0, &submission), ==, TB_RHI_OK);
     tb_rhi_buffer_destroy(device, buffer);
     TB_TEST_EXPECT_UINT(gpu.buffers_released, ==, 0);
     /* Its one index is not free while the GPU may still read it. */
@@ -85,11 +88,110 @@ TB_TEST(rhi_device, a_lost_device_says_so_when_waited_on)
     uint64_t submission = 0;
 
     gpu.lose = true;
-    submission = tb_rhi_submit(device, NULL, 0);
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, NULL, 0, &submission), ==, TB_RHI_DEVICE_LOST);
     TB_TEST_EXPECT_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_DEVICE_LOST);
     TB_TEST_EXPECT_UINT(tb_rhi_wait_idle(device), ==, TB_RHI_DEVICE_LOST);
     TB_TEST_EXPECT_UINT(tb_rhi_device_recreate(device, NULL), ==, TB_RHI_DEVICE_LOST);
     gpu.completed = submission;
+    tb_rhi_device_destroy(device);
+}
+
+/* A backend's failure to submit, other than a lost device, is the caller's to
+ * know: the lists ran none of their commands (#721). The submission still
+ * has its number, which completes, so that waiting on it does not hang. */
+TB_TEST(rhi_device, a_submission_the_backend_refuses_says_so)
+{
+    tb_rhi_backend_table table = {0};
+    tb_rhi_device *const device = open_lagging(&table);
+    tb_rhi_command_list *list = tb_rhi_command_list_begin(device);
+    uint64_t submission = 0;
+
+    gpu.refuse = TB_RHI_OUT_OF_MEMORY;
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OUT_OF_MEMORY);
+    TB_TEST_EXPECT_UINT(submission, ==, 1);
+    gpu.refuse = TB_RHI_OK;
+    list = tb_rhi_command_list_begin(device);
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(submission, ==, 2);
+    gpu.completed = submission;
+    tb_rhi_device_destroy(device);
+}
+
+/* A resize the backend refuses, as Vulkan, OpenGL and Metal refuse a window
+ * of no pixels, leaves the swap chain with the images it had, so that the
+ * next frame still has one to draw to (#721). */
+static tb_rhi_result refusing_resize(void *state, void *chain, uint32_t width, uint32_t height,
+                                     bool vsync, tb_rhi_swap_chain_images *images,
+                                     tb_rhi_error *error)
+{
+    (void)state;
+    (void)chain;
+    (void)width;
+    (void)height;
+    (void)vsync;
+    (void)images;
+    (void)error;
+    return TB_RHI_UNAVAILABLE;
+}
+
+/* A swap chain of two images that needs no window: one byte each, in the
+ * chain's own block. */
+typedef struct windowless_chain
+{
+    unsigned char images[2];
+} windowless_chain;
+
+static tb_rhi_result windowless_create(void *state, struct tb_window *window,
+                                       const tb_rhi_swap_chain_desc *desc, void **chain,
+                                       tb_rhi_swap_chain_images *images, tb_rhi_error *error)
+{
+    (void)state;
+    (void)window;
+    (void)error;
+    windowless_chain *const made = tb_calloc(1, sizeof(*made));
+    *images = (tb_rhi_swap_chain_images){.objects = {&made->images[0], &made->images[1]},
+                                         .count = 2,
+                                         .width = 4,
+                                         .height = 4,
+                                         .format = desc->format};
+    *chain = made;
+    return TB_RHI_OK;
+}
+
+static void windowless_destroy(void *state, void *chain)
+{
+    (void)state;
+    tb_free(chain);
+}
+
+static uint32_t windowless_current(void *state, void *chain)
+{
+    (void)state;
+    (void)chain;
+    return 0;
+}
+
+TB_TEST(rhi_device, a_refused_resize_keeps_the_swap_chain_usable)
+{
+    tb_rhi_backend_table table = {0};
+    tb_rhi_device *const device = open_lagging(&table);
+    tb_rhi_swap_chain *chain = NULL;
+    /* The fake chain never looks at its window. */
+    struct tb_window *const window = (struct tb_window *)&gpu;
+
+    table.swap_chain_create = windowless_create;
+    table.swap_chain_destroy = windowless_destroy;
+    table.swap_chain_current = windowless_current;
+    table.swap_chain_resize = refusing_resize;
+    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(
+                             device, window, &(tb_rhi_swap_chain_desc){.images = 2}, &chain, NULL),
+                         ==, TB_RHI_OK);
+    const tb_rhi_texture before = tb_rhi_swap_chain_current(chain);
+    TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_resize(chain, 0, 0, false, NULL), ==, TB_RHI_UNAVAILABLE);
+    const tb_rhi_texture after = tb_rhi_swap_chain_current(chain);
+    TB_TEST_EXPECT_UINT(after.index, ==, before.index);
+    TB_TEST_EXPECT_UINT(after.generation, ==, before.generation);
+    tb_rhi_swap_chain_destroy(chain);
     tb_rhi_device_destroy(device);
 }
 
@@ -244,7 +346,8 @@ TB_TEST(rhi_device, recovery_retires_unfinished_submissions_without_reading_the_
     table.buffer_write(device->state, slot->object, 0, &sentinel, sizeof(sentinel));
     TB_TEST_EXPECT_UINT(tb_rhi_device_recover(device, NULL), ==, TB_RHI_SYSTEM_ERROR);
     gpu.lose = true;
-    const uint64_t failed = tb_rhi_submit(device, NULL, 0);
+    uint64_t failed = 0;
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, NULL, 0, &failed), ==, TB_RHI_DEVICE_LOST);
     tb_rhi_buffer_destroy(device, retired);
     TB_TEST_EXPECT_UINT(gpu.buffers_released, ==, 0);
     table.device_copy = fail_copy;
@@ -260,6 +363,8 @@ TB_TEST(rhi_device, recovery_retires_unfinished_submissions_without_reading_the_
     tb_rhi_buffer_read(device, buffer, 0, &value, sizeof(value));
     /* New null buffers are zeroed. The original bytes were never transferred. */
     TB_TEST_EXPECT_UINT(value, ==, 0);
-    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, NULL, 0), ==, failed + 1);
+    uint64_t after = 0;
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, NULL, 0, &after), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(after, ==, failed + 1);
     tb_rhi_device_destroy(device);
 }

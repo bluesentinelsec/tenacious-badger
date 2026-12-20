@@ -171,6 +171,22 @@ TB_TEST(script, a_missing_or_invalid_script_is_refused)
     script_stop(&fixture);
 }
 
+/* A method the scripts define at the top level is found; Ruby's own methods,
+ * which every object answers, are not the scripts' (#722). */
+TB_TEST(script, only_the_scripts_own_top_level_methods_are_defined)
+{
+    script_fixture fixture = script_start(NULL, NULL);
+    static const char source[] = "def main(args)\n  return 0\nend\n";
+    TB_TEST_EXPECT(!tb_script_defines(fixture.script, "main"));
+    TB_TEST_REQUIRE_UINT(tb_script_eval(fixture.script, "(main)", source, sizeof(source) - 1), ==,
+                         TB_SCRIPT_OK);
+    TB_TEST_EXPECT(tb_script_defines(fixture.script, "main"));
+    TB_TEST_EXPECT(!tb_script_defines(fixture.script, "puts"));
+    TB_TEST_EXPECT(!tb_script_defines(fixture.script, "inspect"));
+    TB_TEST_EXPECT(!tb_script_defines(fixture.script, "nobody_has_this"));
+    script_stop(&fixture);
+}
+
 /* Source that is not a file runs under the name it is given. */
 TB_TEST(script, evaluated_source_is_named_in_its_errors)
 {

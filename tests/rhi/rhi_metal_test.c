@@ -156,7 +156,8 @@ TB_TEST(rhi_metal, raster_triangle_reads_each_draws_constants)
                                                    .after = TB_RHI_STATE_COPY_SOURCE});
         tb_rhi_cmd_copy_texture_to_buffer(
             list, &(tb_rhi_texture_copy){.buffer = readback, .row_pitch = 256, .texture = target});
-        uint64_t submission = tb_rhi_submit(device, &list, 1);
+        uint64_t submission = 0;
+        TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
         TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
         for (size_t y = 0; y < 16; y++)
         {
@@ -209,14 +210,15 @@ TB_TEST(rhi_metal, recreation_copies_nonzero_texture_levels_and_slices)
     const uint32_t index = tb_rhi_texture_storage_mip_index(device, texture, 1);
     tb_rhi_command_list *list = tb_rhi_command_list_begin(device);
     tb_rhi_cmd_copy_buffer_to_texture(list, &copy);
-    (void)tb_rhi_submit(device, &list, 1);
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
     tb_rhi_buffer_destroy(device, upload);
     TB_TEST_REQUIRE_UINT(tb_rhi_device_recreate(device, &error), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_rhi_texture_storage_mip_index(device, texture, 1), ==, index);
     copy.buffer = readback;
     list = tb_rhi_command_list_begin(device);
     tb_rhi_cmd_copy_texture_to_buffer(list, &copy);
-    const uint64_t submission = tb_rhi_submit(device, &list, 1);
+    uint64_t submission = 0;
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
     uint32_t observed = 0;
     tb_rhi_buffer_read(device, readback, 0, &observed, sizeof(observed));
@@ -275,7 +277,7 @@ TB_TEST(rhi_metal, swap_chain_tracks_backing_pixels_and_presents_after_resize)
                                                                .load = TB_RHI_LOAD_CLEAR,
                                                                .clear = {0, 1, 0, 1}}}});
         tb_rhi_cmd_end_pass(list);
-        (void)tb_rhi_submit(device, &list, 1);
+        TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
         TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
         TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_current(chain).index, !=, target.index);
     }

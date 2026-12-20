@@ -263,8 +263,10 @@ TB_TEST(gui_watch, a_watch_ends_with_its_widget_or_when_asked)
     TB_TEST_EXPECT(!tb_gui_unwatch(root));
     TB_TEST_EXPECT(!tb_gui_unwatch(TB_WIDGET_NONE));
 
-    /* Unwatched, a change is not loaded. */
+    /* Unwatched, a change is not loaded. Asking to unwatch no theme is not
+     * asking to unwatch a layout, whose watch holds no theme (#722). */
     TB_TEST_REQUIRE(tb_gui_watch(panel, vfs, PANEL_PATH, &options));
+    TB_TEST_EXPECT(!tb_gui_unwatch_theme(fixture.gui, NULL));
     TB_TEST_EXPECT(tb_gui_unwatch(panel));
     TB_TEST_EXPECT(!tb_gui_unwatch(panel));
     set_bytes(&file, panel_changed);

@@ -1202,11 +1202,12 @@ tb_rhi_result tb_rhi_swap_chain_resize(tb_rhi_swap_chain *chain, uint32_t width,
     {
         return tb_rhi_fail(error, result, "the device was lost");
     }
-    tb_rhi_unregister_images(chain);
     result = device->table->swap_chain_resize(device->state, chain->object, width, height, vsync,
                                               &images, error);
     if (result != TB_RHI_OK)
     {
+        /* The backend kept the images it had, so their handles stay: the
+         * next frame still has one to draw to. */
         if (result == TB_RHI_DEVICE_LOST)
         {
             tb_rhi_device_report_loss(device);
@@ -1214,6 +1215,7 @@ tb_rhi_result tb_rhi_swap_chain_resize(tb_rhi_swap_chain *chain, uint32_t width,
         return result;
     }
     chain->vsync = vsync;
+    tb_rhi_unregister_images(chain);
     tb_rhi_register_images(chain, &images);
     tb_rhi_succeed(error);
     return TB_RHI_OK;

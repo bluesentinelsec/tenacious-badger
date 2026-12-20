@@ -52,6 +52,10 @@ void tb_host_kit_shapes_destroy(tb_host_kit *box, void *state)
 {
     tb_host_kit_shapes *const scene = state;
 
+    if (scene == NULL)
+    {
+        return;
+    }
     for (int shape = 0; shape < TB_HOST_KIT_SHAPE_COUNT; shape++)
     {
         tb_mesh_destroy(box->renderer, scene->meshes[shape]);

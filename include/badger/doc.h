@@ -404,7 +404,10 @@ TB_API char *tb_doc_render_source(const tb_doc_index *index, const tb_doc_entry 
  * @param include_unexported Whether to include entries that are not exported.
  * @param[out] length Required; the text's bytes, without its terminator.
  * @return The JSON, indented and terminated, which the caller releases with
- * tb_free().
+ * tb_free(). Never NULL: text of the index that is not UTF-8 is written with
+ * U+FFFD in place of each byte that begins no character, as JSON holds only
+ * UTF-8.
+ * @par Errors Running out of memory ends the process.
  * @par Threading Thread-safe once the index is filled.
  */
 TB_API char *tb_doc_render_json(const tb_doc_index *index, bool include_unexported, size_t *length);

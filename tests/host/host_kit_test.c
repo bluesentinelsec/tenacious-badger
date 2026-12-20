@@ -64,6 +64,8 @@ static void kit_test_destroy(tb_host_kit *kit, void *state)
     record.destroyed++;
     tb_host_kit_shapes_destroy(kit, record.shapes);
     record.shapes = NULL;
+    /* NULL is ignored, as the header says; it was dereferenced (#722). */
+    tb_host_kit_shapes_destroy(kit, NULL);
 }
 
 static bool kit_test_event(tb_host_kit *kit, void *state, const tb_window_event *event)

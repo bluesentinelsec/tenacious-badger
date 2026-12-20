@@ -656,6 +656,19 @@ TB_TEST(gui_table, a_cell_is_edited_in_place_and_its_source_may_refuse)
     open_table(&made, TB_LISTBOX_BROWSE, true);
     TB_TEST_EXPECT(!tb_table_last_edit(made.table, &result));
     TB_TEST_EXPECT_STRING(result.reason, ==, "");
+    /* With no cell edited, the table edits no text: the functions of text
+     * being edited answer false for it (#722). */
+    size_t caret = 0;
+    size_t anchor = 0;
+    TB_TEST_EXPECT(!tb_widget_selection(made.table, &caret, &anchor));
+    TB_TEST_EXPECT(!tb_widget_select(made.table, 0, 0));
+    TB_TEST_EXPECT(!tb_widget_undo(made.table));
+    TB_TEST_EXPECT(!tb_widget_redo(made.table));
+    TB_TEST_EXPECT(!tb_widget_edit_text(made.table, 0, 0, TB_TEXT("x")));
+    TB_TEST_EXPECT_INT(made.edits, ==, 0);
+    /* A stale handle gives false, as the header says of every one (#722). */
+    TB_TEST_EXPECT(!tb_table_end_edit(TB_WIDGET_NONE, true));
+    TB_TEST_EXPECT(!tb_treeview_end_edit(TB_WIDGET_NONE, true));
     click_place(&made, 1, 0);
     gui_key(&made.fixture, TB_KEY_F2, 0);
     TB_TEST_REQUIRE(tb_table_editing(made.table, &row, &column));
@@ -975,7 +988,7 @@ TB_TEST(gui_table, properties_are_set_and_other_widgets_are_refused)
     TB_TEST_EXPECT(!tb_table_see(other, 0));
     TB_TEST_EXPECT(!tb_table_edit(other, 0, 0));
     TB_TEST_EXPECT(!tb_table_editing(other, NULL, NULL));
-    TB_TEST_EXPECT(tb_table_end_edit(other, true));
+    TB_TEST_EXPECT(!tb_table_end_edit(other, true));
     TB_TEST_EXPECT(!tb_table_last_edit(other, &result));
     gui_fixture_close(&made.fixture);
 }

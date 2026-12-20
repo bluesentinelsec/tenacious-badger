@@ -381,6 +381,8 @@ TB_API tb_script_result tb_script_require(tb_script *script, const char *name);
  * @brief Whether the state's scripts define a method at the top level, as
  * `def main(args)` in a file defines `main`.
  * @param script Required. @param method Required: its name.
+ * @return true when a script defined it at the top level; false for a method of Ruby's own that
+ * every object answers, such as `puts`, and for one no script defined.
  * @par Threading Stage-owned.
  */
 TB_API bool tb_script_defines(const tb_script *script, const char *method);
@@ -1191,8 +1193,8 @@ TB_API void tb_script_debugger_detach(tb_script_debugger *debugger);
  * reached: it breaks only when true. NULL breaks each time.
  * @param[out] id Required: the breakpoint's ID, from 1.
  * @return OK; INVALID for a line below 1 or an empty file; SYNTAX_ERROR for a
- * condition that does not compile. A condition that raises holds, so the
- * stop shows why.
+ * condition that does not compile; UNAVAILABLE in a build that carries no
+ * debugger. A condition that raises holds, so the stop shows why.
  * @par Threading Stage-owned.
  */
 TB_API tb_script_result tb_script_debugger_break_line(tb_script_debugger *debugger,
@@ -1204,7 +1206,8 @@ TB_API tb_script_result tb_script_debugger_break_line(tb_script_debugger *debugg
  * "Ship#fire", an instance method of a class; "Ship.make", a class's own.
  * @param debugger Required. @param method Required. @param condition As
  * tb_script_debugger_break_line(). @param[out] id Required.
- * @return OK, INVALID for an empty name, or SYNTAX_ERROR.
+ * @return OK, INVALID for an empty name, SYNTAX_ERROR, or UNAVAILABLE in a
+ * build that carries no debugger.
  * @par Threading Stage-owned.
  */
 TB_API tb_script_result tb_script_debugger_break_method(tb_script_debugger *debugger,
@@ -1219,7 +1222,9 @@ TB_API tb_script_result tb_script_debugger_break_method(tb_script_debugger *debu
  * frame. Its value is first taken here.
  * @param debugger Required. @param expression Required Ruby.
  * @param[out] id Required: the watch's ID, from the breakpoints' series.
- * @return OK, or SYNTAX_ERROR for an expression that does not compile.
+ * @return OK; SYNTAX_ERROR for an expression that does not compile; RAISED
+ * when compiling or first evaluating it raises; UNAVAILABLE in a build that
+ * carries no debugger.
  * @par Threading Stage-owned.
  */
 TB_API tb_script_result tb_script_debugger_watch(tb_script_debugger *debugger,
@@ -1295,7 +1300,8 @@ TB_API void tb_script_debugger_variable(tb_script_debugger *debugger, tb_script_
  * @param debugger Required. @param expression Required.
  * @param[out] value Required: the value as inspect gives it, or the error's
  * class and message; it lives until the debugger resumes.
- * @return OK, SYNTAX_ERROR or RAISED.
+ * @return OK, SYNTAX_ERROR, RAISED, or UNAVAILABLE in a build that carries no
+ * debugger.
  * @par Threading Stage-owned.
  */
 TB_API tb_script_result tb_script_debugger_evaluate(tb_script_debugger *debugger,

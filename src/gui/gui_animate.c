@@ -295,6 +295,26 @@ static bool tb_gui_animates(tb_gui_type type)
     return type == TB_GUI_TYPE_FLOAT || type == TB_GUI_TYPE_VEC2 || type == TB_GUI_TYPE_COLOR;
 }
 
+/* Whether a value of a type that animates is one a property can be set to
+ * on the way: every number in it finite. */
+static bool tb_gui_animated_value_is_finite(const tb_gui_value *value)
+{
+    if (value->type == TB_GUI_TYPE_FLOAT)
+    {
+        return isfinite(value->number);
+    }
+    if (value->type == TB_GUI_TYPE_VEC2)
+    {
+        return isfinite(value->vec2.x) && isfinite(value->vec2.y);
+    }
+    if (value->type == TB_GUI_TYPE_COLOR)
+    {
+        return isfinite(value->color.x) && isfinite(value->color.y) && isfinite(value->color.z) &&
+               isfinite(value->color.w);
+    }
+    return false;
+}
+
 static float tb_gui_lerp(float from, float to, float t)
 {
     return from + (to - from) * t;
@@ -377,8 +397,10 @@ tb_animation tb_widget_animate(tb_widget widget, const tb_animation_desc *desc)
     }
     const tb_gui_property *const property = tb_gui_property_find(node, desc->property);
     if (property == NULL || !tb_gui_animates(property->type) || desc->to.type != property->type ||
-        (desc->has_from && desc->from.type != property->type) || !(desc->duration >= 0.0) ||
-        !(desc->delay >= 0.0))
+        !tb_gui_animated_value_is_finite(&desc->to) ||
+        (desc->has_from &&
+         (desc->from.type != property->type || !tb_gui_animated_value_is_finite(&desc->from))) ||
+        !(desc->duration >= 0.0) || !(desc->delay >= 0.0))
     {
         return TB_ANIMATION_NONE;
     }
@@ -671,6 +693,12 @@ tb_animation tb_gui_transition_between(tb_widget from, tb_widget to, tb_gui_tran
     const tb_vec2 travel = tb_gui_transition_travel(from, to, how);
     tb_animation last = TB_ANIMATION_NONE;
 
+    /* A time no animation takes changes nothing: neither screen is shown,
+     * hidden or faded for an animation that would be refused. */
+    if (!(seconds >= 0.0))
+    {
+        return TB_ANIMATION_NONE;
+    }
     if (comes)
     {
         tb_widget_set_visible(to, true);

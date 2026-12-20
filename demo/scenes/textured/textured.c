@@ -85,9 +85,10 @@ static bool textured_upload(tb_host_kit *box, textured_scene *scene)
     tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = scene->texture,
                                                .before = TB_RHI_STATE_COPY_DEST,
                                                .after = TB_RHI_STATE_SHADER_READ});
-    (void)tb_rhi_submit(box->device, &list, 1);
+    uint64_t submission = 0;
+    const tb_rhi_result submitted = tb_rhi_submit(box->device, &list, 1, &submission);
     tb_rhi_buffer_destroy(box->device, staging);
-    return true;
+    return submitted == TB_RHI_OK;
 }
 
 static bool textured_create(tb_host_kit *box, void **state)

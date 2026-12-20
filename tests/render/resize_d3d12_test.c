@@ -93,7 +93,7 @@ static void present_cleared(tb_rhi_device *device, tb_rhi_swap_chain *chain)
     tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
                                                .before = TB_RHI_STATE_RENDER_TARGET,
                                                .after = TB_RHI_STATE_PRESENT});
-    (void)tb_rhi_submit(device, &list, 1);
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
 }
 

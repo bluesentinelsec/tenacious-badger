@@ -26,7 +26,9 @@ TB_API tb_shader_target tb_rhi_backend_shader_target(tb_rhi_backend backend);
  * @param shader Receives the owned shader handle, or zero on failure. Pipelines retain its
  * identity.
  * @param error Optional diagnostic.
- * @return #TB_RHI_OK, or an error for an invalid request or rejected shader.
+ * @return #TB_RHI_OK; #TB_RHI_UNAVAILABLE for a stage with no pipeline or a target that is not
+ * the device's; #TB_RHI_SYSTEM_ERROR when the request's source cannot be identified; otherwise as
+ * tb_rhi_shader_create() rejects the code.
  */
 TB_API tb_rhi_result tb_rhi_shader_create_compiled(tb_rhi_device *device,
                                                    const tb_shader_compile_request *request,

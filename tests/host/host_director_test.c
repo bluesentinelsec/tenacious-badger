@@ -8,6 +8,9 @@
 #include "host/host_director.h"
 
 #include "badger/engine_settings.h"
+#include "badger/memory.h"
+#include "badger/mixer.h"
+#include "badger/sound.h"
 #include "badger/str.h"
 
 #include "tb_test.h"
@@ -464,4 +467,35 @@ TB_TEST(host_director, scenes_hear_of_changes_and_may_be_bare)
     (void)frames_until(&made, TB_HOST_PHASE_HOME);
     TB_TEST_EXPECT(fake.drawn);
     close_case(&made);
+}
+
+/* Clips a scene releases while voices still hold them wait for those voices
+ * however many there are: none is dropped and leaked (#721). */
+TB_TEST(host_director, every_clip_released_while_playing_is_destroyed)
+{
+    enum
+    {
+        RELEASED = 100
+    };
+    static const float silence[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    const tb_sound_spec spec = {.sample_rate = 48000, .channels = 2, .format = TB_SOUND_FORMAT_F32};
+    const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
+    director_case made = {0};
+    tb_sound *sound = NULL;
+    const size_t before = tb_memory_allocation_count();
+
+    open_case(&made, 0.0);
+    tb_mixer *const mixer = tb_host_context_mixer(made.context);
+    TB_TEST_REQUIRE_UINT(tb_sound_create_copy(&spec, silence, sizeof(silence), NULL, &sound), ==,
+                         TB_SOUND_OK);
+    for (size_t index = 0; index < RELEASED; index++)
+    {
+        tb_mixer_clip *clip = NULL;
+        TB_TEST_REQUIRE_UINT(tb_mixer_prepare_clip(mixer, sound, &clip), ==, TB_SOUND_OK);
+        (void)tb_mixer_play(mixer, clip, &desc);
+        tb_host_context_release_clip(made.context, clip);
+    }
+    tb_sound_destroy(sound);
+    close_case(&made);
+    TB_TEST_EXPECT_UINT(tb_memory_allocation_count(), ==, before);
 }

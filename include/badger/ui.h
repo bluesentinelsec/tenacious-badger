@@ -843,8 +843,8 @@ TB_API bool tb_ui_selectable(tb_ui *ui, const char *label, bool selected);
  * @param value Required; kept between `min` and `max`.
  * @param min The value at the left. @param max At the right; more than `min`.
  * @param format As tb_fmt_buffer() takes it, of a `double`: "%.2f". NULL is "%.3f".
- * @return true in the frame `*value` changed: by the player, or by being brought between `min` and
- * `max`.
+ * @return true in the frame the player changed `*value`; false when it was only brought between
+ * `min` and `max`, which is no change the player made.
  */
 TB_API bool tb_ui_slider_float(tb_ui *ui, const char *label, float *value, float min, float max,
                                const char *format);
@@ -867,8 +867,8 @@ TB_API bool tb_ui_slider_int(tb_ui *ui, const char *label, int32_t *value, int32
  * @param speed The change a unit of the mouse's motion; Shift is ten times as fast.
  * @param min The least it goes to. @param max The most; `min == max` is no limit.
  * @param format As tb_ui_slider_float() takes it.
- * @return true in the frame `*value` changed: by the player, or by being brought between `min` and
- * `max` where they limit it.
+ * @return true in the frame the player changed `*value`; false when it was only brought between
+ * `min` and `max` where they limit it, which is no change the player made.
  */
 TB_API bool tb_ui_drag_float(tb_ui *ui, const char *label, float *value, float speed, float min,
                              float max, const char *format);
@@ -954,7 +954,8 @@ TB_API bool tb_ui_color_swatch(tb_ui *ui, const char *label, tb_vec4 color);
 /** @brief A color's swatch and its four channels, each dragged from 0 to 1.
  * @param ui Required.
  * @param label Required. @param color Required.
- * @return true in the frame a channel changed: by the player, or by being brought between 0 and 1.
+ * @return true in the frame the player changed a channel; false when channels were only brought
+ * between 0 and 1, which is no change the player made.
  */
 TB_API bool tb_ui_color_edit(tb_ui *ui, const char *label, tb_vec4 *color);
 

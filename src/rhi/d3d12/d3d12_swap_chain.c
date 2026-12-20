@@ -200,7 +200,13 @@ tb_rhi_result tb_d3d12_swap_chain_resize(void *state, void *chain, uint32_t widt
         d3d12_chain->tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u);
     if (FAILED(result))
     {
+        /* coverage-off: only a driver that refuses a resize reaches this */
+        /* A refused resize leaves the buffers as they were: they are taken
+         * again into the same images, whose handles the device keeps. */
+        tb_rhi_swap_chain_images kept = {0};
+        (void)tb_d3d12_chain_images(d3d12_chain, &kept, NULL);
         return tb_d3d12_fail(error, result, "resizing a swap chain");
+        /* coverage-on */
     }
     return tb_d3d12_chain_images(d3d12_chain, images, error);
 }

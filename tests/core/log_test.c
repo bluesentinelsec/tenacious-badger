@@ -577,6 +577,36 @@ TB_TEST(core_log, a_failing_handler_is_reported_and_the_rest_still_run)
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_IO);
 }
 
+/* Detaching a handler's last reference flushes it; a flush that fails then is
+ * the caller's to know, not only a line on standard error (#721). */
+TB_TEST(core_log, a_failed_last_flush_on_remove_or_clear_is_io)
+{
+    tb_log *const root = quiet_root();
+    capture removed = {0};
+    capture cleared = {0};
+    capture kept = {0};
+    tb_log_handler *const first = tb_log_handler_create(capture_write, capture_flush, &removed);
+    tb_log_handler *const second = tb_log_handler_create(capture_write, capture_flush, &cleared);
+    tb_log_handler *const third = tb_log_handler_create(capture_write, capture_flush, &kept);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, first), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, second), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, third), ==, TB_LOG_OK);
+    tb_log_handler_release(first);
+    tb_log_handler_release(second);
+    removed.fail_flush = true;
+    cleared.fail_flush = true;
+    kept.fail_flush = true;
+    TB_TEST_EXPECT_UINT(tb_log_remove_handler(root, first), ==, TB_LOG_IO);
+    TB_TEST_EXPECT_UINT(removed.flushes, ==, 1);
+    /* `third` outlives its detachment, so it is not flushed and cannot fail. */
+    TB_TEST_REQUIRE_UINT(tb_log_remove_handler(root, third), ==, TB_LOG_OK);
+    TB_TEST_EXPECT_UINT(tb_log_clear_handlers(root), ==, TB_LOG_IO);
+    TB_TEST_EXPECT_UINT(cleared.flushes, ==, 1);
+    kept.fail_flush = false;
+    tb_log_handler_release(third);
+    TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
+}
+
 /* --- messages ---------------------------------------------------------------------- */
 
 static size_t formatted = {0};

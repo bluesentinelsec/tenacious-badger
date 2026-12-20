@@ -886,7 +886,8 @@ TB_API char *tb_settings_write_text(const tb_settings *settings, const tb_alloca
  *
  * @param settings Required non-null.
  * @param path The file's UTF-8 path.
- * @return #TB_FS_OK, or why the file could not be written.
+ * @return #TB_FS_OK; #TB_FS_INVALID for a path that has no parent directory;
+ * or why the directory or the file could not be written.
  */
 TB_API tb_fs_result tb_settings_save_file(const tb_settings *settings, tb_path_view path);
 

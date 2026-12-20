@@ -366,9 +366,9 @@ Scenes at run time: a `badger-scene` file made into a tree of actors, its instan
 - `void tb_scene_stack_destroy(tb_scene_stack *stack)`: Release a stack and every scene on it
 - `bool tb_scene_stack_add_behavior(tb_scene_stack *stack, const tb_scene_behavior *behavior)`: Add a behavior to every scene the stack is given from now on
 - `tb_scene_result tb_scene_stack_remove_behavior(tb_scene_stack *stack, const char *component)`: Take a behavior off a stack
-- `void tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)`: Put a scene on top, over what is there
+- `tb_scene_result tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)`: Put a scene on top, over what is there
 - `bool tb_scene_stack_pop(tb_scene_stack *stack)`: Take the top scene off and destroy it
-- `void tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene)`: Destroy every scene on the stack and put one in their place
+- `tb_scene_result tb_scene_stack_replace(tb_scene_stack *stack, tb_scene *scene)`: Destroy every scene on the stack and put one in their place
 - `size_t tb_scene_stack_count(const tb_scene_stack *stack)`: Scenes on the stack
 - `tb_scene *tb_scene_stack_at(const tb_scene_stack *stack, size_t index)`: A scene by position, from the bottom
 - `bool tb_scene_stack_paused(const tb_scene_stack *stack, size_t index)`: Whether a scene of the stack is paused
@@ -1039,7 +1039,7 @@ The render graph: a frame's passes, the resources they read and write, and the b
 - `tb_render_graph_texture tb_render_graph_import_texture(graph, texture, state, final_state, name)`: A texture that outlives the frame, such as a swap chain's image
 - `tb_render_graph_buffer tb_render_graph_import_buffer(graph, buffer, state, final_state, name)`: A buffer that outlives the frame
 - `void tb_render_graph_add_pass(tb_render_graph *graph, const tb_render_graph_pass *pass)`: Add a pass, after those added before it
-- `uint64_t tb_render_graph_execute(tb_render_graph *graph)`: Cull, allocate, record and submit the frame's passes
+- `tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submission)`: Cull, allocate, record and submit the frame's passes
 - `tb_rhi_texture tb_render_graph_rhi_texture(graph, texture)`: The RHI's texture behind a handle, while the graph executes
 - `tb_rhi_buffer tb_render_graph_rhi_buffer(graph, buffer)`: The RHI's buffer behind a handle, while the graph executes
 - `size_t tb_render_graph_dump(const tb_render_graph *graph, char *buffer, size_t capacity)`: Describe the last executed frame
@@ -1093,7 +1093,7 @@ The render hardware interface: one interface to every graphics API.
 - `tb_rhi_result tb_rhi_swap_chain_resize(chain, width, height, vsync, error)`: Size the images to a window's new size in pixels
 - `tb_rhi_command_list *tb_rhi_command_list_begin(tb_rhi_device *device)`: Begin a command list
 - `void tb_rhi_command_list_discard(tb_rhi_command_list *list)`: Give back a command list without running it
-- `uint64_t tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *lists, size_t count)`: Run command lists on the GPU, in order, after every submission before
+- `tb_rhi_result tb_rhi_submit(device, lists, count, submission)`: Run command lists on the GPU, in order, after every submission before
 - `uint64_t tb_rhi_completed(tb_rhi_device *device)`: The number of the last submission the GPU has finished
 - `tb_rhi_result tb_rhi_wait(tb_rhi_device *device, uint64_t submission)`: Wait until the GPU has finished a submission
 - `tb_rhi_result tb_rhi_wait_idle(tb_rhi_device *device)`: Wait until the GPU has finished everything submitted

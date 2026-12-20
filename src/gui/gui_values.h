@@ -200,6 +200,10 @@ bool tb_gui_field_event(tb_widget widget, tb_gui_field *field, const tb_gui_even
 /* Scroll it so the caret is seen in `rect`. */
 void tb_gui_field_follow(tb_widget widget, tb_gui_field *field, tb_canvas_rect rect);
 
+/* Scroll a spin box's text so that its caret is seen, as typing does: false
+ * for another kind. tb_widget_see_caret() for a spin box. */
+bool tb_gui_spinbox_see_caret(tb_widget widget);
+
 /* Draw text as the field's, with its selection and caret (with the focus),
  * in `rect`: its own, or what its kind shows while it is not edited. */
 void tb_gui_field_draw(tb_widget widget, const tb_gui_field *field, tb_gui_paint *paint,

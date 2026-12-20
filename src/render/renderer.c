@@ -1749,14 +1749,24 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
             tb_render_graph_add_pass(renderer->graph, &pass);
         }
     }
-    submission = tb_render_graph_execute(renderer->graph);
+    result = tb_render_graph_execute(renderer->graph, &submission);
     renderer->frames[renderer->slot].submission = submission;
     tb_renderer_temporal_end_frame(renderer, recording.unjittered_clip);
-    if (renderer->capture.generation != 0)
+    if (renderer->capture.generation != 0 && result == TB_RHI_OK)
     {
         tb_renderer_keep_capture(renderer, submission, capturing.pitch);
     }
+    else if (renderer->capture.generation != 0)
+    {
+        /* The frame ran none of its work: there is nothing to keep. */
+        tb_rhi_buffer_destroy(renderer->device, renderer->capture);
+        renderer->capture = (tb_rhi_buffer){0};
+    }
     renderer->capture_next = false;
+    if (result != TB_RHI_OK)
+    {
+        return result;
+    }
     result = tb_rhi_swap_chain_present(renderer->chain);
     return result;
 }
@@ -1816,10 +1826,11 @@ static tb_rhi_result tb_mesh_upload(tb_rhi_device *device, const tb_mesh *mesh,
                                                   .before = TB_RHI_STATE_COPY_DEST,
                                                   .after = TB_RHI_STATE_VERTEX_INDEX}},
                         2);
-    (void)tb_rhi_submit(device, &list, 1);
+    uint64_t submission = 0;
+    const tb_rhi_result submitted = tb_rhi_submit(device, &list, 1, &submission);
     /* The staging buffer goes once the GPU has copied it. */
     tb_rhi_buffer_destroy(device, staging);
-    return TB_RHI_OK;
+    return submitted;
 }
 
 static tb_rhi_result tb_mesh_restore(tb_renderer_upload_target target, tb_renderer_source *source,

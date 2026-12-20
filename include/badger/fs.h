@@ -84,9 +84,10 @@ TB_API tb_fs_result tb_fs_replace_file_cached(tb_path_view path, const void *byt
 /** @brief Create missing directories, accepting directories already present.
  * @param path Borrowed UTF-8 directory. Native host syntax is used.
  * Ordinary dot components are normalized lexically before creation.
- * @return Status; partial directory creation remains on failure. Existing
- * directory symlinks/reparse points are followed as native directory aliases.
- * This is a convenience operation, not a race-free security boundary. */
+ * @return OK; INVALID for an empty, malformed or verbatim path; NOT_DIRECTORY where a component
+ * is a file; otherwise as tb_fs_make_directory() and tb_fs_query() fail. Partial directory
+ * creation remains on failure. Existing directory symlinks/reparse points are followed as native
+ * directory aliases. This is a convenience operation, not a race-free security boundary. */
 TB_API tb_fs_result tb_fs_make_directories(tb_path_view path);
 /** @brief Name a result, for a log or a message: "not found", "access denied".
  * @param result Any value; one that is no result is named "unknown result".

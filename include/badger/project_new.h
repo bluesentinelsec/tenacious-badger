@@ -193,7 +193,8 @@ TB_API bool tb_project_plan_check(tb_project_plan *plan, tb_project_field field,
  * exist, or is empty, or holds only a repository.
  * @param plan Required. @param message Receives why not; required.
  * @param capacity Bytes of `message`.
- * @return Whether the project can be made there.
+ * @return Whether the project can be made there; false too for a directory
+ * that cannot be opened or listed, whose contents are not known.
  */
 TB_API bool tb_project_plan_check_destination(tb_project_plan *plan, char *message,
                                               size_t capacity);
@@ -269,8 +270,11 @@ TB_API const char *tb_project_plan_file_text(tb_project_plan *plan, const char *
  * @param plan Required.
  * @param message Receives why it failed, or, for UNVERSIONED, why it has no
  * repository; empty for OK. Required. @param capacity Bytes of it.
- * @return How it ended; on any but OK and UNVERSIONED, nothing is left at the
- * destination that was not there before.
+ * @return OK; INVALID for a value that breaks its rule; TAKEN for a
+ * destination that exists and is not empty, or is a project; FAILED when a
+ * file or a directory could not be made; UNVERSIONED when the project was
+ * written and its repository could not be made. On any but OK and
+ * UNVERSIONED, nothing is left at the destination that was not there before.
  */
 TB_API tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *message,
                                                      size_t capacity);

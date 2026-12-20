@@ -33,7 +33,10 @@ below.
 `failure` is asked of a function that returns a `tb_<module>_result`, which
 answers by naming a result other than success or by saying when it fails, and
 of a function that returns a pointer, which answers by saying when it is NULL
-or that it never is. An `@par Errors` paragraph answers for either.
+or that it never is. An `@par Errors` paragraph answers for either. A result
+is named by a member of the function's own enumeration, in full
+(`TB_FS_NOT_FOUND`) or by its suffix (`NOT_FOUND`): another word in capitals,
+such as `POSIX` or `INT64_MAX`, names none.
 
 The threading contract is `tools/check_contracts.py`'s.
 
@@ -83,6 +86,29 @@ NULLNESS = re.compile(r'\bNULL\b|' + DEFERS, re.IGNORECASE)
 HANDLE = re.compile(r'\bhandle\b', re.IGNORECASE)
 TYPEDEF = re.compile(r'\s*typedef\b[^;{]*(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})?\s*'
                      r'(tb_[a-z0-9_]+)\s*;')
+# An enumeration of results, and its members.
+RESULT_ENUM = re.compile(r'typedef\s+enum\s+\w*\s*\{([^{}]*)\}\s*(tb_[a-z0-9_]*_result)\s*;')
+MEMBER = re.compile(r'^\s*(TB_[A-Z0-9_]+)\b', re.MULTILINE)
+COMMENTS = re.compile(r'/\*.*?\*/|//[^\n]*', re.DOTALL)
+
+
+def result_members(text):
+    """The members of a header's enumerations of results: {type: {name, ...}}, each member by its
+    full name and by its suffix, the part after the prefix every member shares."""
+    found = {}
+    for enumeration in RESULT_ENUM.finditer(text):
+        members = MEMBER.findall(COMMENTS.sub('', enumeration.group(1)))
+        if not members:
+            continue
+        prefix = members[0][:members[0].rfind('_') + 1]
+        while prefix and not all(member.startswith(prefix) for member in members):
+            prefix = prefix[:prefix[:-1].rfind('_') + 1]
+        names = set()
+        for member in members:
+            names.add(member)
+            names.add(member[len(prefix):])
+        found[enumeration.group(2)] = names
+    return found
 
 
 def handle_types(text):
@@ -105,17 +131,23 @@ def writable_pointer_to_pointer(declaration):
     return re.search(r'\*\s*const\s*\*', declaration) is None
 
 
-def names_a_failure(text):
-    """Whether an `@return` names a result other than success, or says when it fails."""
+def names_a_failure(text, members=None):
+    """Whether an `@return` names a result other than success, or says when it fails.
+
+    `members` are the names of the function's own results (result_members()): a word in capitals
+    that is none of them names no result. Without them, any word in capitals is taken for one."""
     for name in RESULT_NAME.findall(text):
         bare = name[3:] if name.startswith('TB_') else name
-        if len(bare) > 1 and bare not in NOT_A_FAILURE and not bare.endswith('_OK'):
+        if len(bare) <= 1 or bare in NOT_A_FAILURE or bare.endswith('_OK'):
+            continue
+        if members is None or name in members:
             return True
     return FAILS.search(text) is not None
 
 
-def findings(function, handles):
-    """The findings of one function, as (kind, what is wrong)."""
+def findings(function, handles, results=None):
+    """The findings of one function, as (kind, what is wrong). `results` are the members of the
+    enumerations of results, by type (result_members())."""
     comment = function.comment
     if comment is None:
         return [('comment', 'has no comment')]
@@ -151,7 +183,8 @@ def findings(function, handles):
         if ownership is None and OWNERSHIP.search(said) is None:
             found.append(('ownership', f'does not say whose `*{name}` is or how long it lasts'))
     if errors is None:
-        if function.return_type.endswith('_result') and not names_a_failure(returned):
+        members = (results or {}).get(function.return_type)
+        if function.return_type.endswith('_result') and not names_a_failure(returned, members):
             found.append(('failure', 'returns a result and does not say how it fails'))
         if is_pointer and NULLNESS.search(returned) is None:
             found.append(('failure', 'returns a pointer and does not say when it is NULL, or '
@@ -159,11 +192,11 @@ def findings(function, handles):
     return found
 
 
-def check_text(text, handles):
+def check_text(text, handles, results=None):
     """The findings of a header's text, as (line, function, kind, what is wrong)."""
     found = []
     for function in api_headers.functions(text):
-        for kind, what in findings(function, handles):
+        for kind, what in findings(function, handles, results):
             found.append((function.line, function.name, kind, what))
     return found
 
@@ -173,10 +206,12 @@ def check(root):
     texts = {header.name: header.read_text(encoding='utf-8')
              for header in api_headers.headers(root)}
     handles = set()
+    results = {}
     for text in texts.values():
         handles |= handle_types(text)
+        results.update(result_members(text))
     count = sum(len(api_headers.functions(text)) for text in texts.values())
-    return {name: check_text(text, handles) for name, text in texts.items()}, count
+    return {name: check_text(text, handles, results) for name, text in texts.items()}, count
 
 
 def read_baseline(text):
@@ -313,10 +348,29 @@ TB_API const char *tb_bad_null(void);
 /** @brief Everything. */
 TB_API tb_item *tb_bad_all(int value);
 '''
+    results_header = '''/** @brief How a call ended. */
+typedef enum tb_fs_result
+{
+    TB_FS_OK,        /**< Success. */
+    TB_FS_NOT_FOUND, /**< Nothing there; see TB_FS_OK. */
+    TB_FS_INVALID
+} tb_fs_result;
+'''
+    capitals = '''/** @file capitals.h */
+/** @brief Open. @return Status. Windows shares; POSIX uses no locks. */
+TB_API tb_fs_result tb_capitals_open(void);
+/** @brief Seek. @return Status; values above INT64_MAX are rejected. */
+TB_API tb_fs_result tb_capitals_seek(void);
+/** @brief Read. @return OK, or NOT_FOUND. */
+TB_API tb_fs_result tb_capitals_read(void);
+/** @brief Write. @return #TB_FS_OK, or #TB_FS_INVALID for a name that is none. */
+TB_API tb_fs_result tb_capitals_write(void);
+'''
     handles = handle_types(handles_header)
+    results = result_members(results_header)
 
     def kinds(text):
-        return [(name, kind) for _, name, kind, _ in check_text(text, handles)]
+        return [(name, kind) for _, name, kind, _ in check_text(text, handles, results)]
 
     signatures = [(function.name, function.return_type,
                    [name for name, _ in function.parameters])
@@ -349,6 +403,11 @@ TB_API tb_item *tb_bad_all(int value);
         (names_a_failure('#TB_FS_OK.'), False),
         (names_a_failure('OK, or the stream\'s failure.'), True),
         (names_a_failure('The result of the JSON read.'), False),
+        (results, {'tb_fs_result': {'TB_FS_OK', 'OK', 'TB_FS_NOT_FOUND', 'NOT_FOUND',
+                                    'TB_FS_INVALID', 'INVALID'}}),
+        (kinds(capitals), [('tb_capitals_open', 'failure'), ('tb_capitals_seek', 'failure')]),
+        (names_a_failure('Status; POSIX uses no locks.'), True),
+        (names_a_failure('Status; POSIX uses no locks.', results['tb_fs_result']), False),
         (OWNERSHIP.search('The VFS, for tb_vfs_destroy().') is not None, True),
         (OWNERSHIP.search('A string with static storage duration.') is not None, True),
         (OWNERSHIP.search('The root; never NULL.') is not None, False),

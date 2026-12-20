@@ -464,11 +464,17 @@ static tb_gui_entry *tb_gui_entry_of(tb_widget widget)
     return NULL;
 }
 
+/* A text box's data: NULL for any other kind, an entry too. */
+static tb_gui_entry *tb_gui_text_box_of(tb_widget widget)
+{
+    return tb_widget_class_of(widget) == &tb_gui_text_box_kind ? tb_widget_data(widget) : NULL;
+}
+
 bool tb_text_box_set_highlighter(tb_widget widget, tb_text_highlighter *highlighter, void *user)
 {
-    tb_gui_entry *const box = tb_gui_entry_of(widget);
+    tb_gui_entry *const box = tb_gui_text_box_of(widget);
 
-    if (box == NULL || tb_widget_class_of(widget) != &tb_gui_text_box_kind)
+    if (box == NULL)
     {
         return false;
     }
@@ -479,7 +485,7 @@ bool tb_text_box_set_highlighter(tb_widget widget, tb_text_highlighter *highligh
 
 size_t tb_text_box_lines(tb_widget widget, tb_text_box_line *lines, size_t capacity)
 {
-    tb_gui_entry *const box = tb_gui_entry_of(widget);
+    tb_gui_entry *const box = tb_gui_text_box_of(widget);
 
     TB_ASSERT(lines != NULL || capacity == 0);
     if (box == NULL || capacity == 0)
@@ -494,7 +500,7 @@ size_t tb_text_box_lines(tb_widget widget, tb_text_box_line *lines, size_t capac
 
 bool tb_text_box_scroll(tb_widget widget, tb_vec2 *offset, tb_vec2 *content, tb_vec2 *view)
 {
-    tb_gui_entry *const box = tb_gui_entry_of(widget);
+    tb_gui_entry *const box = tb_gui_text_box_of(widget);
     tb_vec2 scrolled = {0};
     tb_vec2 size = {0};
 
@@ -522,7 +528,7 @@ bool tb_text_box_scroll(tb_widget widget, tb_vec2 *offset, tb_vec2 *content, tb_
 
 bool tb_text_box_scroll_to(tb_widget widget, tb_vec2 offset)
 {
-    tb_gui_entry *const box = tb_gui_entry_of(widget);
+    tb_gui_entry *const box = tb_gui_text_box_of(widget);
 
     TB_ASSERT(isfinite(offset.x) && isfinite(offset.y));
     if (box == NULL)
@@ -541,7 +547,7 @@ bool tb_widget_see_caret(tb_widget widget)
 
     if (box == NULL)
     {
-        return false;
+        return tb_gui_spinbox_see_caret(widget);
     }
     tb_gui_field_sync(&box->field);
     tb_gui_field_follow(widget, &box->field,

@@ -96,8 +96,11 @@ typedef enum tb_fs_location
  * @param path Borrowed UTF-8 filename.
  * @param flags Bitwise TB_FILE_* combination; no implicit locking or append.
  * @param[out] file Required owned output. Close with tb_file_close.
- * @return Status. Windows shares read, write and delete; POSIX uses no advisory
- * locks. Handles are non-inheritable. Newly created POSIX files use 0600.
+ * @return OK; INVALID for flags that make no sense together (none of READ and WRITE, CREATE or
+ * TRUNCATE without WRITE, EXCLUSIVE without CREATE), a malformed path, or a name that is neither a
+ * regular file nor a directory; IS_DIRECTORY for a directory; NOT_FOUND, EXISTS, ACCESS and the
+ * other native failures, as the result that names each. Windows shares read, write and delete;
+ * POSIX uses no advisory locks. Handles are non-inheritable. Newly created POSIX files use 0600.
  * Existing links are followed by open; use trusted paths for sensitive I/O.
  */
 TB_API tb_fs_result tb_file_open(tb_path_view path, unsigned flags, tb_file *file);
@@ -160,7 +163,8 @@ TB_API tb_fs_result tb_file_write_at(tb_file *file, uint64_t offset, const void 
  * @param offset Signed byte displacement.
  * @param origin Starting point.
  * @param[out] position Required resulting offset; unchanged on failure.
- * @return Status; negative positions and values above INT64_MAX are rejected.
+ * @return OK; INVALID for an origin that is none, or a resulting position that is negative or
+ * above INT64_MAX; otherwise a native failure, as the result that names it.
  */
 TB_API tb_fs_result tb_file_seek(tb_file *file, int64_t offset, tb_file_origin origin,
                                  uint64_t *position);
@@ -182,7 +186,8 @@ TB_API tb_fs_result tb_file_flush(tb_file *file);
 TB_API tb_fs_result tb_file_close(tb_file *file);
 /** @brief Query a path without following its final symlink/reparse point.
  * @param path Borrowed UTF-8 name. @param[out] info Required; unchanged on error.
- * @return NOT_FOUND means absent; ACCESS does not imply absence. */
+ * @return OK; NOT_FOUND means absent; ACCESS does not imply absence; TOO_LARGE on POSIX for a size
+ * the system reports as negative; otherwise a native failure, as the result that names it. */
 TB_API tb_fs_result tb_fs_query(tb_path_view path, tb_fs_info *info);
 /** @brief Create one directory, with POSIX mode 0700. Parents must exist.
  * @param path Borrowed UTF-8 name. @return EXISTS for any existing name. */
@@ -195,8 +200,10 @@ TB_API tb_fs_result tb_fs_make_directory(tb_path_view path);
 TB_API tb_fs_result tb_fs_remove(tb_path_view path);
 /** @brief Atomically rename within one filesystem, replacing an existing file.
  * @param source Existing UTF-8 name. @param destination New UTF-8 name.
- * @return Status; cross-device moves fail. Directory replacement is not portable.
- * Atomic visibility is distinct from durability after power loss. */
+ * @return OK; INVALID for an empty or malformed name; NO_MEMORY where Windows has no memory
+ * for the request; otherwise a native failure, as the result that names it: a move across devices
+ * fails. Directory replacement is not portable. Atomic visibility is distinct from durability after
+ * power loss. */
 TB_API tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination);
 /** @brief Make a regular file read-only, or writable again, as a cache of
  * fetched sources keeps its files.

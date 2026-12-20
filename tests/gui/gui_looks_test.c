@@ -29,6 +29,16 @@ TB_TEST(gui_looks, the_engines_looks_are_registered)
     /* A GUI given a palette is drawn by it, and by no look. */
     TB_TEST_EXPECT(tb_gui_look_of(fixture.gui) == NULL);
     TB_TEST_EXPECT(!tb_gui_set_appearance(fixture.gui, TB_GUI_APPEARANCE_DARK));
+    /* The palette's appearance is what it is drawn in: the fixture's is
+     * dark, and a palette given after a light look is too (#722). */
+    TB_TEST_EXPECT_UINT(tb_gui_appearance_of(fixture.gui), ==, TB_GUI_APPEARANCE_DARK);
+    const tb_ui_theme dark = *tb_gui_theme(fixture.gui);
+    TB_TEST_REQUIRE(tb_gui_set_look(fixture.gui, TB_GUI_DEFAULT_LOOK, TB_GUI_APPEARANCE_LIGHT));
+    tb_gui_set_theme(fixture.gui, &dark);
+    TB_TEST_EXPECT_UINT(tb_gui_appearance_of(fixture.gui), ==, TB_GUI_APPEARANCE_DARK);
+    tb_gui *const plain = tb_gui_create(&(tb_gui_options){0});
+    TB_TEST_EXPECT_UINT(tb_gui_appearance_of(plain), ==, TB_GUI_APPEARANCE_DARK);
+    tb_gui_destroy(plain);
     TB_TEST_EXPECT_STRING(tb_gui_appearance_name(TB_GUI_APPEARANCE_LIGHT), ==, "light");
     TB_TEST_EXPECT_STRING(tb_gui_appearance_name(TB_GUI_APPEARANCE_DARK), ==, "dark");
     TB_TEST_EXPECT_STRING(tb_gui_appearance_name(TB_GUI_APPEARANCE_COUNT), ==, "unknown");
