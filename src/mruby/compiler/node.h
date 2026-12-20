@@ -98,6 +98,8 @@ enum node_type
     NODE_LITERAL_DELIM,
     NODE_WORDS,
     NODE_SYMBOLS,
+    NODE_DO_WHILE, /* begin ... end while: the body runs before the first test */
+    NODE_DO_UNTIL, /* begin ... end until */
     NODE_LAST
 };
 

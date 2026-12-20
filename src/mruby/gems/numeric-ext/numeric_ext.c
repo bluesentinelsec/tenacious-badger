@@ -6,6 +6,8 @@
 #include <mruby/numeric.h>
 #include <mruby/presym.h>
 
+#include <stdint.h>
+
 static mrb_value flo_remainder(mrb_state *mrb, mrb_value self);
 
 /*
@@ -36,6 +38,37 @@ static mrb_value int_remainder(mrb_state *mrb, mrb_value x)
         return mrb_int_value(mrb, a % b);
     }
     return flo_remainder(mrb, mrb_float_value(mrb, mrb_as_float(mrb, x)));
+}
+
+/* (a * b) % mod for 0 <= a, b < mod, with no intermediate past mod * 2. A
+ * product of two values below 2**63 needs up to 126 bits, so it is formed by
+ * doubling and adding, each step reduced: unsigned, since mod * 2 may pass
+ * MRB_INT_MAX but never UINT64_MAX. */
+static mrb_int int_mul_mod(mrb_int a, mrb_int b, mrb_int mod)
+{
+    uint64_t modulus = (uint64_t)mod;
+    uint64_t addend = (uint64_t)a;
+    uint64_t multiplier = (uint64_t)b;
+    uint64_t product = 0;
+
+    while (multiplier != 0)
+    {
+        if ((multiplier & 1u) != 0)
+        {
+            product += addend;
+            if (product >= modulus)
+            {
+                product -= modulus;
+            }
+        }
+        addend += addend;
+        if (addend >= modulus)
+        {
+            addend -= modulus;
+        }
+        multiplier >>= 1;
+    }
+    return (mrb_int)product;
 }
 
 /*
@@ -86,37 +119,26 @@ static mrb_value int_powm(mrb_state *mrb, mrb_value x)
     {
         return mrb_fixnum_value(0);
     }
-    mrb_int base = mrb_integer(x);
+    /* The base is brought into [0, mod), so every product is of two values
+     * below mod, which int_mul_mod() forms without overflow. The result is
+     * then in [0, mod) too, the sign of the positive modulus, as Ruby's is. */
+    mrb_int base = mrb_integer(x) % mod;
+    if (base < 0)
+    {
+        base += mod;
+    }
     for (;;)
     {
-        mrb_int tmp;
         if (exp & 1)
         {
-            if (mrb_int_mul_overflow(result, base, &tmp))
-            {
-                result %= mod;
-                base %= mod;
-                if (mrb_int_mul_overflow(result, base, &tmp))
-                {
-                    mrb_int_overflow(mrb, "pow");
-                }
-            }
-            result = tmp % mod;
+            result = int_mul_mod(result, base, mod);
         }
         exp >>= 1;
         if (exp == 0)
         {
             break;
         }
-        if (mrb_int_mul_overflow(base, base, &tmp))
-        {
-            base %= mod;
-            if (mrb_int_mul_overflow(base, base, &tmp))
-            {
-                mrb_int_overflow(mrb, "pow");
-            }
-        }
-        base = tmp % mod;
+        base = int_mul_mod(base, base, mod);
     }
     return mrb_int_value(mrb, result);
 }

@@ -78,3 +78,27 @@ assert('Signs, widths and zero padding of a Float') do
   assert_equal "    1.50", "%8.2f" % 1.5
   assert_equal "00001.50", "%08.2f" % 1.5
 end
+
+assert('Huge exponents keep every digit of the mantissa') do
+  assert_equal "1.000000e+100", "%e" % 1e100
+  assert_equal "1.0e+100", 1e100.to_s
+  assert_equal "1.0e+200", 1e200.to_s
+  assert_equal "1.5e+300", 1.5e300.to_s
+end
+
+assert('Rounding %e into a new leading digit keeps the precision') do
+  assert_equal "1.0e+01", "%.1e" % 9.96
+  assert_equal "1.00e+03", "%.2e" % 999.9
+end
+
+assert('%e with a precision of zero has no decimal point') do
+  assert_equal "1e+04", "%.0e" % 12345.0
+  assert_equal "2e+00", "%.0e" % 1.5
+end
+
+assert('Zero padding a signed Float keeps every digit') do
+  assert_equal "+0001.50", "%+08.2f" % 1.5
+  assert_equal " 0001.50", "% 08.2f" % 1.5
+  assert_equal "-0001.50", "%08.2f" % -1.5
+  assert_equal "+1.50", "%+05.2f" % 1.5
+end

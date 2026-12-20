@@ -317,6 +317,9 @@ struct mrb_parser_state
     size_t nerr;
     size_t nwarn;
     mrb_ast_node *tree;
+    /* The tree of the latest begin ... end block: a while or until
+     * modifier on exactly it runs the block before its first test. */
+    mrb_ast_node *begin_block;
 
     mrb_bool no_optimize : 1;
     mrb_bool capture_errors : 1;

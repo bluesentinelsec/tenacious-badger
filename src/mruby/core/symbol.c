@@ -584,19 +584,10 @@ static mrb_bool symname_p(const char *name)
             m++;
         }
         break;
+    /* || and && are operators of the language, not methods, so their symbols
+     * are quoted as Ruby quotes them: only | and & are bare. */
     case '|':
-        if (*++m == '|')
-        {
-            m++;
-        }
-        break;
     case '&':
-        if (*++m == '&')
-        {
-            m++;
-        }
-        break;
-
     case '^':
     case '/':
     case '%':

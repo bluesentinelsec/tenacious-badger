@@ -79,3 +79,10 @@ assert('A Symbol name must be shorter than 65535 bytes') do
   assert_equal 65534, ("a" * 65534).to_sym.size
   assert_raise(ArgumentError) { ("a" * 65535).to_sym }
 end
+
+assert('Symbol#inspect quotes || and &&, which are not method names') do
+  assert_equal ':"||"', :"||".inspect
+  assert_equal ':"&&"', :"&&".inspect
+  assert_equal ':|', :"|".inspect
+  assert_equal ':&', :"&".inspect
+end

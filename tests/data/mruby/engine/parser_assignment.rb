@@ -226,3 +226,16 @@ assert('A top-level constant reference') do
   assert_equal Object, ::Object
   assert_equal 1, ::ParserScope::VALUE
 end
+
+assert('Operator assignment through safe navigation on nil does nothing and gives nil') do
+  none = nil
+  result = (none&.value += parser_id(1))
+  assert_nil result
+  result = (none&.value ||= 5)
+  assert_nil result
+  result = (none&.value &&= 7)
+  assert_nil result
+  calls = []
+  none&.value += calls.push(1).size
+  assert_equal [], calls
+end

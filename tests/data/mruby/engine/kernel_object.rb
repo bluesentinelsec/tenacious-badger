@@ -31,9 +31,7 @@ assert('Object#inspect without instance variables is to_s') do
 end
 
 assert('Object#inspect of an object that holds itself stops at the repeat') do
-  # The inner repeat's opening '#' is left out (see the engine's report on
-  # mruby's recursive inspect); only the outer form and the stop are held.
-  assert_match '#<KernelSelfReferent:0x* @me=*<KernelSelfReferent:0x* ...>>',
+  assert_match '#<KernelSelfReferent:0x* @me=#<KernelSelfReferent:0x* ...>>',
                KernelSelfReferent.new.inspect
 end
 
@@ -165,4 +163,26 @@ assert('hash of an integer too wide to be immediate follows its value') do
   big = 2**62
   assert_equal big.hash, (2**62).hash
   assert_equal big.object_id, (2**62).object_id
+end
+
+class KernelDefinedMethods
+  define_method(:defined_in_the_class_body) do
+    block_given?
+  end
+
+  def define_given(name)
+    self.class.define_method(name) do
+      block_given?
+    end
+  end
+end
+
+assert('block_given? in a define_method body asks the method the body was written in') do
+  o = KernelDefinedMethods.new
+  assert_false o.defined_in_the_class_body
+  assert_false(o.defined_in_the_class_body { 1 })
+  o.define_given(:defined_without_a_block)
+  assert_false(o.defined_without_a_block { 1 })
+  o.define_given(:defined_with_a_block) { 1 }
+  assert_true o.defined_with_a_block
 end

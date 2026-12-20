@@ -561,18 +561,24 @@ MRB_API void mrb_iv_copy(mrb_state *mrb, mrb_value dest, mrb_value src)
     }
 }
 
+/* The string an object's inspect builds, and whether a variable is in it yet. */
+typedef struct inspect_state
+{
+    mrb_value str;
+    mrb_bool first;
+} inspect_state;
+
 static int inspect_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
 {
-    mrb_value str = *(mrb_value *)p;
+    inspect_state *state = (inspect_state *)p;
+    mrb_value str = state->str;
     const char *s;
     mrb_int len;
     mrb_value ins;
-    char *sp = RSTRING_PTR(str);
 
-    /* need not to show internal data */
-    if (sp[0] == '-')
-    { /* first element */
-        sp[0] = '#';
+    if (state->first)
+    {
+        state->first = FALSE;
         mrb_str_cat_lit(mrb, str, " ");
     }
     else
@@ -597,7 +603,7 @@ mrb_value mrb_obj_iv_inspect(mrb_state *mrb, struct RObject *obj)
         const char *cn = mrb_obj_classname(mrb, mrb_obj_value(obj));
         mrb_value str = mrb_str_new_capa(mrb, 30);
 
-        mrb_str_cat_lit(mrb, str, "-<");
+        mrb_str_cat_lit(mrb, str, "#<");
         mrb_str_cat_cstr(mrb, str, cn);
         mrb_str_cat_lit(mrb, str, ":");
         mrb_str_cat_str(mrb, str, mrb_ptr_to_str(mrb, obj));
@@ -607,7 +613,8 @@ mrb_value mrb_obj_iv_inspect(mrb_state *mrb, struct RObject *obj)
             mrb_str_cat_lit(mrb, str, " ...>");
             return str;
         }
-        iv_foreach(mrb, t, inspect_i, &str);
+        inspect_state state = {str, TRUE};
+        iv_foreach(mrb, t, inspect_i, &state);
         mrb_str_cat_lit(mrb, str, ">");
         return str;
     }
@@ -778,11 +785,10 @@ MRB_API mrb_value mrb_cv_get(mrb_state *mrb, mrb_value mod, mrb_sym sym)
     return mrb_mod_cv_get(mrb, mrb_class_ptr(mod), sym);
 }
 
-MRB_API void mrb_mod_cv_set(mrb_state *mrb, struct RClass *c, mrb_sym sym, mrb_value v)
+/* Assigns v to the class variable sym of c or of the nearest of its
+ * superclasses that has one; false when none has. */
+static mrb_bool cv_assign_existing(mrb_state *mrb, struct RClass *c, mrb_sym sym, mrb_value v)
 {
-    struct RClass *cls = c;
-
-    TB_ASSERT(cls != NULL);
     while (c)
     {
         iv_tbl *t = class_iv_ptr(c);
@@ -793,9 +799,21 @@ MRB_API void mrb_mod_cv_set(mrb_state *mrb, struct RClass *c, mrb_sym sym, mrb_v
             mrb_check_frozen(mrb, c);
             t->ptr[pos - 1] = v; /* iv_get returns pos+1 to put */
             mrb_field_write_barrier_value(mrb, (struct RBasic *)c, v);
-            return;
+            return TRUE;
         }
         c = c->super;
+    }
+    return FALSE;
+}
+
+MRB_API void mrb_mod_cv_set(mrb_state *mrb, struct RClass *c, mrb_sym sym, mrb_value v)
+{
+    struct RClass *cls = c;
+
+    TB_ASSERT(cls != NULL);
+    if (cv_assign_existing(mrb, c, sym, v))
+    {
+        return;
     }
 
     if (cls && cls->tt == MRB_TT_SCLASS)
@@ -809,6 +827,12 @@ MRB_API void mrb_mod_cv_set(mrb_state *mrb, struct RClass *c, mrb_sym sym, mrb_v
         case MRB_TT_MODULE:
         case MRB_TT_SCLASS:
             c = mrb_class_ptr(klass);
+            /* The attached class's own variable or an inherited one, as a read
+             * through the singleton class finds (mrb_mod_cv_get). */
+            if (cv_assign_existing(mrb, c, sym, v))
+            {
+                return;
+            }
             break;
         case MRB_TT_FALSE:
         case MRB_TT_TRUE:

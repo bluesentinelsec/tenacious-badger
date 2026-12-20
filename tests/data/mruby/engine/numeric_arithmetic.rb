@@ -210,3 +210,10 @@ assert('Integer comparisons outside the immediate range use the full value') do
   assert_equal [1, big, INT_MAX], [INT_MAX, big, 1].sort
   assert_equal [INT_MIN, -1.5, big], [big, -1.5, INT_MIN].sort
 end
+
+assert('Integer#&, #| and #^ refuse what is not an Integer') do
+  assert_raise(TypeError) { 6 & 2.0 }
+  assert_raise(TypeError) { 6 | nil }
+  assert_raise(TypeError) { 6 ^ 1.5 }
+  assert_raise(TypeError) { 6.__send__(:&, "2") }
+end

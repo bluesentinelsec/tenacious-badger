@@ -203,10 +203,12 @@ static mrb_value mrb_f_block_given_p_m(mrb_state *mrb, mrb_value self)
         return mrb_false_value();
     }
     p = ci->proc;
-    /* search method/class/module proc */
+    /* search method/class/module proc. A block that define_method made a
+     * method of is a scope with an environment: its block is the one of the
+     * scope it was written in, as in Ruby, not the one its caller passes. */
     while (p)
     {
-        if (MRB_PROC_SCOPE_P(p))
+        if (MRB_PROC_SCOPE_P(p) && !MRB_PROC_ENV_P(p))
         {
             break;
         }
@@ -219,6 +221,11 @@ static mrb_value mrb_f_block_given_p_m(mrb_state *mrb, mrb_value self)
     }
     if (e)
     {
+        /* A class body has no block; its environment names no method. */
+        if (e->mid == 0)
+        {
+            return mrb_false_value();
+        }
         bidx = env_bidx(e);
         if (bidx < 0)
         {
