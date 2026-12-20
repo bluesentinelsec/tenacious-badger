@@ -5,6 +5,7 @@
 #include "settings_internal.h"
 
 #include "badger/assert.h"
+#include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/str.h"
 
@@ -815,8 +816,21 @@ tb_setting_result tb_setting_set_text(tb_setting *setting, const char *text)
     return result;
 }
 
+/* Say why a value was refused, when the caller asked: `name` in quotes,
+ * then `why`. */
+static tb_setting_result tb_setting_refuse(tb_setting_error *error, tb_setting_result result,
+                                           const char *name, const char *why)
+{
+    if (error != NULL)
+    {
+        error->result = result;
+        (void)tb_fmt_buffer(error->message, sizeof(error->message), "'%s'%s", name, why);
+    }
+    return result;
+}
+
 tb_setting_result tb_setting_parse(tb_setting *setting, tb_setting_layer layer, const char *text,
-                                   size_t length)
+                                   size_t length, tb_setting_error *error)
 {
     tb_setting_value value = {0};
     tb_setting_result result = TB_SETTING_OK;
@@ -831,9 +845,17 @@ tb_setting_result tb_setting_parse(tb_setting *setting, tb_setting_layer layer, 
     unquoted = tb_settings_unquote(text != NULL ? text : "", length, &unquoted_length, &problem);
     if (unquoted == NULL)
     {
-        return TB_SETTING_INVALID;
+        char why[TB_SETTINGS_MESSAGE_CAPACITY] = {0};
+        (void)tb_fmt_buffer(why, sizeof(why), ": %s", problem);
+        return tb_setting_refuse(error, TB_SETTING_INVALID, setting->name, why);
     }
     result = tb_setting_read_value(setting, unquoted, unquoted_length, &value);
+    if (result != TB_SETTING_OK && error != NULL)
+    {
+        error->result = result;
+        tb_setting_describe_failure(setting, result, unquoted, unquoted_length, error->message,
+                                    sizeof(error->message));
+    }
     tb_free(unquoted);
     if (result == TB_SETTING_OK)
     {
@@ -843,7 +865,7 @@ tb_setting_result tb_setting_parse(tb_setting *setting, tb_setting_layer layer, 
 }
 
 tb_setting_result tb_settings_set(tb_settings *settings, tb_setting_layer layer, const char *name,
-                                  const char *value)
+                                  const char *value, tb_setting_error *error)
 {
     tb_setting *setting = NULL;
 
@@ -852,9 +874,9 @@ tb_setting_result tb_settings_set(tb_settings *settings, tb_setting_layer layer,
     setting = tb_settings_find(settings, name);
     if (setting == NULL)
     {
-        return TB_SETTING_UNKNOWN;
+        return tb_setting_refuse(error, TB_SETTING_UNKNOWN, name, " is not a setting");
     }
-    return tb_setting_parse(setting, layer, value, tb_str_length(value));
+    return tb_setting_parse(setting, layer, value, tb_str_length(value), error);
 }
 
 void tb_setting_clear(tb_setting *setting, tb_setting_layer layer)

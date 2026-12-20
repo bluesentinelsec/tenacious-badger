@@ -1296,8 +1296,10 @@ typedef enum tb_widget_state_flags
 
 /** @brief What a widget is doing: #tb_widget_state_flags.
  * @param widget Any widget.
- * @return The flags; #TB_WIDGET_DISABLED alone for a widget not shown, or disabled itself or by an
- * ancestor; 0 for a stale handle. */
+ * @return The flags; #TB_WIDGET_DISABLED alone for a widget disabled itself or by an ancestor,
+ * whether it is shown or not; 0 for a stale handle. Being shown is separate, as Godot's `visible`
+ * and `disabled` are: a widget not shown reports its flags as one shown does
+ * (tb_widget_visible() says whether it is to be shown). */
 TB_API uint32_t tb_widget_state(tb_widget widget);
 
 /** @brief Set a widget's text: its `text` property.
@@ -1480,7 +1482,10 @@ TB_API void tb_gui_feed_navigation(tb_gui *gui, tb_gui_nav action);
  * @param modifiers #tb_modifier bits; a key with others held is another key.
  * @param action #TB_GUI_NAV_NONE unmaps the key.
  * @return false, changing nothing, for a key or action out of range, for #TB_KEY_UNKNOWN, or for
- * modifiers with bits that are not #tb_modifier's.
+ * modifiers with bits that are not #tb_modifier's. Unknown bits are refused here and ignored by
+ * tb_gui_key_action() on purpose: a mapping comes from the caller's configuration, where an
+ * unknown bit is a mistake to report, and a key pressed comes from a device, which may hold bits
+ * no mapping names.
  */
 TB_API bool tb_gui_map_key(tb_gui *gui, tb_key key, uint32_t modifiers, tb_gui_nav action);
 
@@ -1488,7 +1493,9 @@ TB_API bool tb_gui_map_key(tb_gui *gui, tb_key key, uint32_t modifiers, tb_gui_n
  * #TB_GUI_NAV_NONE for none.
  * @param gui Required.
  * @param key Any key.
- * @param modifiers #tb_modifier bits; other bits are ignored.
+ * @param modifiers #tb_modifier bits; other bits are ignored, since a key comes from a device,
+ * which may report modifiers no mapping can name (tb_gui_map_key() refuses them, since a mapping
+ * comes from configuration).
  * @return The action; #TB_GUI_NAV_NONE for a key that is not mapped. */
 TB_API tb_gui_nav tb_gui_key_action(const tb_gui *gui, tb_key key, uint32_t modifiers);
 
@@ -2491,18 +2498,22 @@ TB_API bool tb_var_revert(tb_var var);
 TB_API bool tb_var_restore_default(tb_var var);
 
 /** @brief Apply every deferred variable of a GUI (tb_var_apply()), in the
- * order they were made.
+ * order of their slots: the order they were made while none was destroyed,
+ * since a variable made after one was destroyed takes its slot, and is
+ * applied where it was. A caller that needs an order applies each itself.
  * @param gui Required.
  * @return false when a setting refused a value; the
  * others are applied all the same. */
 TB_API bool tb_gui_apply_settings(tb_gui *gui);
 
-/** @brief Revert every deferred variable of a GUI (tb_var_revert()).
+/** @brief Revert every deferred variable of a GUI (tb_var_revert()), in
+ * the order tb_gui_apply_settings() applies them.
  * @param gui Required. */
 TB_API void tb_gui_revert_settings(tb_gui *gui);
 
 /** @brief Give every deferred variable of a GUI its setting's default
- * (tb_var_restore_default()), to hold until applied.
+ * (tb_var_restore_default()), to hold until applied, in the order
+ * tb_gui_apply_settings() applies them.
  * @param gui Required. */
 TB_API void tb_gui_restore_default_settings(tb_gui *gui);
 
@@ -3603,10 +3614,13 @@ TB_API bool tb_treeview_set_column_width(tb_widget treeview, size_t column, floa
 /** @brief An item to insert. */
 typedef struct tb_tree_item_desc
 {
-    const char *text;          /**< In the tree's column; copied; NULL for none. */
-    const char *const *values; /**< One for each column of values, copied; NULL for none. */
-    size_t value_count;        /**< How many. */
-    bool open;                 /**< Its children are shown. */
+    const char *text; /**< In the tree's column; copied; NULL for none. */
+    /** One for each column of values, copied; NULL for none. Not checked
+     * against the columns added: values past them are kept, and shown once
+     * their columns are added (tb_treeview_set_value()). */
+    const char *const *values;
+    size_t value_count; /**< How many. */
+    bool open;          /**< Its children are shown. */
 } tb_tree_item_desc;
 
 /**
@@ -3683,7 +3697,8 @@ TB_API tb_text tb_treeview_value(tb_widget treeview, tb_tree_item item, size_t c
  * @param treeview A tree view; a stale handle or another kind gives false.
  * @param item The item; the root, or one not there, gives false.
  * @param column A column of values, from 0, as tb_treeview_add_column() counts them; UINT32_MAX or
- * more gives false.
+ * more gives false. It is not checked against the columns added: a value past them is kept, the
+ * item's values growing to it, and shown once its column is added.
  * @param text Required;
  * copied. @return false for none. */
 TB_API bool tb_treeview_set_value(tb_widget treeview, tb_tree_item item, size_t column,
@@ -4528,7 +4543,8 @@ typedef struct tb_pane_options
 TB_API size_t tb_panedwindow_add(tb_widget panedwindow, tb_widget pane,
                                  const tb_pane_options *options);
 
-/** @brief How many panes a paned window has.
+/** @brief How many panes a paned window has. A pane destroyed is no longer
+ * one: the panes after it close up, and their sashes' indices with them.
  * @param panedwindow A paned window.
  * @return The count; 0 for a stale handle or another kind. */
 TB_API size_t tb_panedwindow_pane_count(tb_widget panedwindow);
@@ -4623,7 +4639,11 @@ TB_API bool tb_gui_match_patterns(const char *patterns, tb_text name);
 /** @brief An entry of the directory a file browser shows. */
 typedef struct tb_file_entry
 {
-    tb_text name;             /**< Borrowed until the browser reads a directory, or renames. */
+    /** Borrowed until the browser takes another entry or reads a directory:
+     * it renames one, tb_file_browser_make_directory() adds one, or
+     * tb_gui_update() reads more of a directory being loaded. Copy it to
+     * keep it. */
+    tb_text name;
     bool directory;           /**< A directory, not a file. */
     uint64_t size;            /**< A file's bytes; 0 for a directory. */
     int64_t modified_seconds; /**< When it last changed: UTC seconds since 1970. */
@@ -4791,7 +4811,7 @@ TB_API bool tb_file_browser_set_view(tb_widget browser, tb_file_view view);
 TB_API tb_file_view tb_file_browser_view(tb_widget browser);
 
 /** @brief Show the files that match other patterns; directories are
- * always shown.
+ * always shown. Nothing is chosen afterwards, in the list or the icons.
  * @param browser A file browser.
  * @param patterns As "*.c;*.h"; NULL or "" for every file;
  * copied.
@@ -4799,7 +4819,8 @@ TB_API tb_file_view tb_file_browser_view(tb_widget browser);
 TB_API bool tb_file_browser_set_patterns(tb_widget browser, const char *patterns);
 
 /** @brief Show only the entries whose names hold a text, as typing in the
- * filter field does.
+ * filter field does. Whatever was chosen among the icons is no longer
+ * chosen.
  * @param browser A file browser.
  * @param text NULL or "" shows them all.
  * @return false for a stale handle or another kind. */
@@ -4810,7 +4831,8 @@ TB_API bool tb_file_browser_set_filter_text(tb_widget browser, const char *text)
  * field open and says why.
  * @param browser A file browser; a stale handle or another kind returns false.
  * @param index The entry's index; one past the end returns false.
- * @return false when it is not shown. */
+ * @return false, with no field shown, for a stale handle, another kind or an index past the end,
+ * or when a name already being edited cannot be ended, its text refused (tb_table_edit()). */
 TB_API bool tb_file_browser_rename(tb_widget browser, size_t index);
 
 /** @brief Make a directory in the one shown, and choose it.
@@ -5427,7 +5449,9 @@ typedef struct tb_animation_desc
  * from where the property is. One that waits for another (`after`) replaces
  * nothing until its turn comes, so a fade in followed by a fade out is two
  * animations of `opacity`. A widget destroyed takes its animations with
- * it, without their callbacks.
+ * it, without their callbacks: they end at the next tb_gui_update(), and
+ * until then tb_animation_running() is true of them, and
+ * tb_gui_animation_count() counts them.
  *
  * @param widget Any widget.
  * @param desc Required.
@@ -5941,7 +5965,8 @@ TB_API bool tb_toast_dismiss(tb_widget toast);
 
 /** @brief How many toasts a place shows, those on their way out included.
  * @param toasts A place for toasts.
- * @return Its count of children, which its toasts are; 0 for a stale handle or another kind. */
+ * @return How many of its children are toasts (tb_toast()), a widget the application put in it
+ * not counted; 0 for a stale handle or another kind. */
 TB_API size_t tb_toasts_count(tb_widget toasts);
 
 /** @brief The kind of places for toasts.
@@ -7063,7 +7088,8 @@ TB_API tb_gui_file_result tb_dock_load_file(tb_widget dock, struct tb_vfs *vfs, 
  * @brief Remember the arrangement a dock has now as the one tb_dock_reset()
  * goes back to: an application's own, before its user's is read.
  * @param dock A dock; another kind gives false, as a stale handle does.
- * @return false for a stale handle.
+ * @return false, the default kept as it was, for a stale handle or another kind, or when the
+ * arrangement cannot be written as a workspace file: a panel's id or title that is not UTF-8.
  */
 TB_API bool tb_dock_set_default(tb_widget dock);
 
@@ -7181,7 +7207,8 @@ TB_API bool tb_gui_unwatch(tb_widget widget);
  * each class an object of values by "name" or "name:state+state". See
  * docs/gui.md for the format.
  * @param theme Required.
- * @param text Required: `length` bytes of UTF-8 JSON.
+ * @param text `length` bytes of UTF-8 JSON; required unless `length` is 0, when it may be NULL
+ * (no text, which is MALFORMED).
  * @param length Bytes of `text`.
  * @param name Optional: the file's name, for the error's message.
  * @param[out] error Optional: where and why it failed, as a layout file's

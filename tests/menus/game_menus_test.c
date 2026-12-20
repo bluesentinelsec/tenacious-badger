@@ -2397,7 +2397,7 @@ TB_TEST(game_menus, an_application_on_the_runner_makes_its_menus_in_one_call)
     tb_engine_settings_add(settings, NULL, &engine);
     /* A test's window may never have the focus, which would pause it. */
     TB_TEST_REQUIRE_UINT(tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "gameplay.pause_when_unfocused", "false"),
+                                         "gameplay.pause_when_unfocused", "false", NULL),
                          ==, TB_SETTING_OK);
     const tb_app_desc desc = {
         .name = "tb_game_menus_test",

@@ -56,7 +56,7 @@ typedef struct tb_sphere
 typedef struct tb_ray
 {
     tb_vec3 origin;    /**< Where the ray starts. */
-    tb_vec3 direction; /**< Where it goes; not 0, and of any length. */
+    tb_vec3 direction; /**< Where it goes, of any length; a ray of direction 0 hits nothing. */
 } tb_ray;
 
 /** @brief Where a shape is, relative to a frustum. */
@@ -187,8 +187,8 @@ TB_API tb_vec3 tb_ray_at(tb_ray ray, float t);
  * @param ray The ray; its direction of any length.
  * @param plane The plane. A ray that lies in it is parallel to it, and does not meet it.
  * @param[out] t How far along the ray, when it meets the plane.
- * @return false, leaving `*t` alone, when the ray is parallel to the plane or
- *         points away from it.
+ * @return false, leaving `*t` alone, when the ray is parallel to the plane,
+ *         points away from it, or has a direction of 0.
  */
 TB_API bool tb_ray_intersect_plane(tb_ray ray, tb_plane plane, float *t);
 
@@ -198,7 +198,8 @@ TB_API bool tb_ray_intersect_plane(tb_ray ray, tb_plane plane, float *t);
  * @param box The box. A ray that only touches it meets it.
  * @param[out] t How far along the ray, when it meets the box; 0 when the ray
  *         starts inside.
- * @return false, leaving `*t` alone, when the ray misses the box.
+ * @return false, leaving `*t` alone, when the ray misses the box or has a
+ *         direction of 0, which hits nothing even from inside.
  */
 TB_API bool tb_ray_intersect_aabb(tb_ray ray, tb_aabb box, float *t);
 
@@ -208,7 +209,8 @@ TB_API bool tb_ray_intersect_aabb(tb_ray ray, tb_aabb box, float *t);
  * @param sphere The sphere. A ray that only touches it meets it.
  * @param[out] t How far along the ray, when it meets the sphere; 0 when the
  *         ray starts inside.
- * @return false, leaving `*t` alone, when the ray misses the sphere.
+ * @return false, leaving `*t` alone, when the ray misses the sphere or has a
+ *         direction of 0, which hits nothing even from inside.
  */
 TB_API bool tb_ray_intersect_sphere(tb_ray ray, tb_sphere sphere, float *t);
 
@@ -229,7 +231,10 @@ TB_API tb_frustum tb_frustum_from_matrix(tb_mat4 view_projection);
  * @return false when `point` is behind any of the six planes. */
 TB_API bool tb_frustum_contains_point(const tb_frustum *frustum, tb_vec3 point);
 
-/** @brief Where `sphere` is, relative to the frustum.
+/** @brief Where `sphere` is, relative to the frustum, tested against each
+ * plane alone, as tb_frustum_test_aabb() is: a sphere beside a corner of
+ * the frustum may be called intersecting when it is outside, which a cull
+ * keeps, which is safe.
  * @param frustum Required.
  * @param sphere A sphere in the frustum's coordinates.
  * @return #TB_CONTAINMENT_OUTSIDE when the sphere is wholly behind one plane,

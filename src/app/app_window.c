@@ -170,7 +170,7 @@ static void tb_app_default(tb_setting *setting, const char *text)
     {
         return;
     }
-    (void)tb_setting_parse(setting, TB_SETTING_LAYER_DEFAULT_FILE, text, tb_str_length(text));
+    (void)tb_setting_parse(setting, TB_SETTING_LAYER_DEFAULT_FILE, text, tb_str_length(text), NULL);
 }
 
 static void tb_app_default_unsigned(tb_setting *setting, uint32_t value)
@@ -247,6 +247,7 @@ static bool tb_app_apply_argument(tb_app *app, const char *argument)
     const size_t equals = tb_str_find_char(argument, 0, TB_STR_END, '=');
     const char *setting = NULL;
     tb_setting_result result = TB_SETTING_OK;
+    tb_setting_error refused = TB_SETTING_ERROR_INIT;
 
     if (!tb_str_starts_with(argument, "--") || equals == TB_STR_NOT_FOUND || equals < 3 ||
         equals - 2 >= sizeof(name))
@@ -263,10 +264,10 @@ static bool tb_app_apply_argument(tb_app *app, const char *argument)
         return true;
     }
     result = tb_settings_set(app->settings, TB_SETTING_LAYER_COMMAND_LINE, setting,
-                             argument + equals + 1);
+                             argument + equals + 1, &refused);
     if (result != TB_SETTING_OK)
     {
-        tb_app_fail(app, TB_APP_INVALID, argument, tb_setting_result_name(result));
+        tb_app_fail(app, TB_APP_INVALID, argument, refused.message);
         return false;
     }
     return true;
@@ -327,14 +328,14 @@ static bool tb_app_open_settings(tb_app *app)
     if (desc->renderer != NULL)
     {
         (void)tb_setting_parse(app->engine->graphics.renderer, TB_SETTING_LAYER_COMMAND_LINE,
-                               desc->renderer, tb_str_length(desc->renderer));
+                               desc->renderer, tb_str_length(desc->renderer), NULL);
     }
     if (desc->frames > 0)
     {
         char frames[TB_APP_VALUE_CAPACITY] = {0};
         (void)tb_fmt_buffer(frames, sizeof(frames), "%llu", (unsigned long long)desc->frames);
         (void)tb_setting_parse(app->engine->developer.frame_count, TB_SETTING_LAYER_COMMAND_LINE,
-                               frames, tb_str_length(frames));
+                               frames, tb_str_length(frames), NULL);
     }
     app->settings_version = tb_settings_version(app->settings);
     return true;

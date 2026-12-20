@@ -25,6 +25,7 @@ typedef struct tb_gui_pane
 {
     tb_widget widget;
     float minsize;
+    float share; /* its track's weight, kept to place it again */
 } tb_gui_pane;
 
 typedef struct tb_gui_paned
@@ -114,22 +115,89 @@ static float tb_gui_paned_length(const tb_gui_paned *paned, tb_canvas_rect rect)
     return tb_gui_paned_across(paned) ? rect.width : rect.height;
 }
 
+/* Configure a track along the panes' axis. */
+static void tb_gui_paned_track_configure(tb_widget widget, const tb_gui_paned *paned, size_t index,
+                                         const tb_grid_track *track)
+{
+    if (tb_gui_paned_across(paned))
+    {
+        (void)tb_grid_column_configure(widget, index, track);
+    }
+    else
+    {
+        (void)tb_grid_row_configure(widget, index, track);
+    }
+}
+
 /* Configure a pane's track: its share, its least size, in the group. */
-static void tb_gui_paned_configure(tb_widget widget, const tb_gui_paned *paned, size_t pane,
-                                   float share)
+static void tb_gui_paned_configure(tb_widget widget, tb_gui_paned *paned, size_t pane, float share)
 {
     const tb_grid_track track = {.weight = fmaxf(share, 1e-3f),
                                  .minsize = paned->panes[pane].minsize,
                                  .uniform = TB_GUI_PANES_GROUP};
 
-    if (tb_gui_paned_across(paned))
+    paned->panes[pane].share = track.weight;
+    tb_gui_paned_track_configure(widget, paned, 2 * pane, &track);
+}
+
+/* Place a pane in its track, and the sash before it in its own. */
+static void tb_gui_paned_place(tb_widget widget, tb_gui_paned *paned, size_t pane, float share)
+{
+    const int32_t track = (int32_t)(2 * pane);
+    const bool across = tb_gui_paned_across(paned);
+    tb_grid_options placed = {.sticky = TB_STICKY_NSEW};
+
+    (void)tb_grid_info(paned->panes[pane].widget, &placed);
+    placed.row = across ? 0 : track;
+    placed.column = across ? track : 0;
+    (void)tb_grid(paned->panes[pane].widget, &placed);
+    tb_gui_paned_configure(widget, paned, pane, share);
+    if (pane > 0)
     {
-        (void)tb_grid_column_configure(widget, 2 * pane, &track);
+        const tb_grid_track sash = {.minsize = tb_gui_sash_width(widget)};
+        tb_gui_paned_track_configure(widget, paned, 2 * pane - 1, &sash);
     }
-    else
+}
+
+/* Forget the panes that were destroyed: the panes after one close up, and
+ * the tracks left over at the end are as a paned window's are before it
+ * has panes. */
+static void tb_gui_paned_prune(tb_widget widget, tb_gui_paned *paned)
+{
+    const size_t before = paned->count;
+    size_t kept = 0;
+
+    for (size_t pane = 0; pane < before; pane++)
     {
-        (void)tb_grid_row_configure(widget, 2 * pane, &track);
+        const tb_widget child = paned->panes[pane].widget;
+        if (tb_widget_alive(child) && tb_widget_equal(tb_widget_parent(child), widget))
+        {
+            paned->panes[kept] = paned->panes[pane];
+            kept++;
+        }
     }
+    if (kept == before)
+    {
+        return;
+    }
+    paned->count = kept;
+    paned->dragging = SIZE_MAX;
+    for (size_t pane = 0; pane < kept; pane++)
+    {
+        tb_gui_paned_place(widget, paned, pane, paned->panes[pane].share);
+    }
+    for (size_t track = kept > 0 ? 2 * kept - 1 : 0; track + 1 < 2 * before; track++)
+    {
+        /* The first track fills it, as tb_panedwindow() made it. */
+        const tb_grid_track empty = {.weight = track == 0 ? 1.0f : 0.0f};
+        tb_gui_paned_track_configure(widget, paned, track, &empty);
+    }
+}
+
+static void tb_gui_paned_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
+{
+    (void)rect;
+    tb_gui_paned_prune(widget, data);
 }
 
 /* The sash at a point, or SIZE_MAX. */
@@ -176,6 +244,10 @@ static tb_vec2 tb_gui_paned_measure(tb_widget widget, const void *data)
     /* Each pane's natural size along the axis, and the largest across it. */
     for (size_t pane = 0; pane < paned->count; pane++)
     {
+        if (!tb_widget_alive(paned->panes[pane].widget))
+        {
+            continue; /* destroyed: forgotten when it is next arranged */
+        }
         const tb_vec2 natural = tb_widget_natural_size(paned->panes[pane].widget);
         const bool sideways = tb_gui_paned_across(paned);
         along += fmaxf(sideways ? natural.x : natural.y, paned->panes[pane].minsize);
@@ -216,6 +288,7 @@ static bool tb_gui_paned_event(tb_widget widget, void *data, const tb_gui_event 
     const tb_cursor resize =
         tb_gui_paned_across(paned) ? TB_CURSOR_RESIZE_HORIZONTAL : TB_CURSOR_RESIZE_VERTICAL;
 
+    tb_gui_paned_prune(widget, paned);
     switch (event->kind)
     {
     case TB_GUI_EVENT_PRESS: {
@@ -385,6 +458,7 @@ static const tb_widget_class tb_gui_paned_kind = {.name = "panedwindow",
                                                   .init = tb_gui_paned_init,
                                                   .destroy = tb_gui_paned_destroy,
                                                   .measure = tb_gui_paned_measure,
+                                                  .arrange = tb_gui_paned_arrange,
                                                   .draw = tb_gui_paned_draw,
                                                   .event = tb_gui_paned_event,
                                                   .viewport = tb_gui_paned_viewport,
@@ -429,6 +503,7 @@ size_t tb_panedwindow_add(tb_widget panedwindow, tb_widget pane, const tb_pane_o
     {
         return SIZE_MAX;
     }
+    tb_gui_paned_prune(panedwindow, paned);
     if (paned->count == paned->capacity)
     {
         paned->capacity = paned->capacity == 0 ? TB_GUI_PANED_FIRST : paned->capacity * 2;
@@ -438,31 +513,20 @@ size_t tb_panedwindow_add(tb_widget panedwindow, tb_widget pane, const tb_pane_o
     const size_t index = paned->count;
     paned->panes[index] = (tb_gui_pane){.widget = pane, .minsize = chosen.minsize};
     paned->count++;
-    const int32_t track = (int32_t)(2 * index);
-    const bool across = tb_gui_paned_across(paned);
-    (void)tb_grid(pane, &(tb_grid_options){.row = across ? 0 : track,
-                                           .column = across ? track : 0,
-                                           .sticky = TB_STICKY_NSEW});
-    tb_gui_paned_configure(panedwindow, paned, index, chosen.weight > 0.0f ? chosen.weight : 1.0f);
-    if (index > 0)
-    {
-        const tb_grid_track sash = {.minsize = tb_gui_sash_width(panedwindow)};
-        if (across)
-        {
-            (void)tb_grid_column_configure(panedwindow, 2 * index - 1, &sash);
-        }
-        else
-        {
-            (void)tb_grid_row_configure(panedwindow, 2 * index - 1, &sash);
-        }
-    }
+    tb_gui_paned_place(panedwindow, paned, index, chosen.weight > 0.0f ? chosen.weight : 1.0f);
     return index;
 }
 
 size_t tb_panedwindow_pane_count(tb_widget panedwindow)
 {
-    const tb_gui_paned *const paned = tb_gui_paned_of(panedwindow);
-    return paned != NULL ? paned->count : 0;
+    tb_gui_paned *const paned = tb_gui_paned_of(panedwindow);
+
+    if (paned == NULL)
+    {
+        return 0;
+    }
+    tb_gui_paned_prune(panedwindow, paned);
+    return paned->count;
 }
 
 /* Whether a sash is there: one between each pane and the next. Asked
@@ -474,8 +538,12 @@ static bool tb_gui_paned_has_sash(const tb_gui_paned *paned, size_t sash)
 
 float tb_panedwindow_sash(tb_widget panedwindow, size_t sash)
 {
-    const tb_gui_paned *const paned = tb_gui_paned_of(panedwindow);
+    tb_gui_paned *const paned = tb_gui_paned_of(panedwindow);
 
+    if (paned != NULL)
+    {
+        tb_gui_paned_prune(panedwindow, paned);
+    }
     if (paned == NULL || !tb_gui_paned_has_sash(paned, sash))
     {
         return 0.0f;
@@ -488,6 +556,10 @@ bool tb_panedwindow_set_sash(tb_widget panedwindow, size_t sash, float position)
 {
     tb_gui_paned *const paned = tb_gui_paned_of(panedwindow);
 
+    if (paned != NULL)
+    {
+        tb_gui_paned_prune(panedwindow, paned);
+    }
     if (paned == NULL || !tb_gui_paned_has_sash(paned, sash) || !isfinite(position))
     {
         return false;

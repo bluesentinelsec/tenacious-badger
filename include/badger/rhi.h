@@ -167,7 +167,8 @@ typedef enum tb_rhi_result
                              capability, not a fault; the message says why. */
     TB_RHI_OUT_OF_MEMORY, /**< The GPU's memory, or the system's, ran out. */
     TB_RHI_DEVICE_LOST,   /**< The device was removed or reset; make a new one. */
-    TB_RHI_SYSTEM_ERROR   /**< The graphics API refused; the message says how. */
+    TB_RHI_SYSTEM_ERROR   /**< The graphics API refused, the caller's input or the call; the
+                             message says how. */
 } tb_rhi_result;
 
 /** @brief Bytes of an error's message, its NUL included. */
@@ -989,10 +990,11 @@ TB_API uint32_t tb_rhi_sampler_index(tb_rhi_device *device, tb_rhi_sampler sampl
  * @param desc Required non-null.
  * @param shader Required non-null; set to the shader, or to none on failure.
  * @param error May be NULL; on failure, says why.
- * @return #TB_RHI_OK, or why there is no shader. Bytes the backend does not take are
- * #TB_RHI_SYSTEM_ERROR on some backends and #TB_RHI_UNAVAILABLE on others; the null backend takes
- * any. #TB_RHI_UNAVAILABLE is also a shader this device cannot run; #TB_RHI_OUT_OF_MEMORY and
- * #TB_RHI_DEVICE_LOST are as the graphics API reports.
+ * @return #TB_RHI_OK, or why there is no shader. Bytes the backend does not take (not its
+ * format, or code its compiler refuses) are #TB_RHI_SYSTEM_ERROR on every backend, the message
+ * saying why: the caller's input was refused, not a capability missing. The null backend takes
+ * any. #TB_RHI_UNAVAILABLE is a shader this device cannot run, such as a stage the backend lacks;
+ * #TB_RHI_OUT_OF_MEMORY and #TB_RHI_DEVICE_LOST are as the graphics API reports.
  */
 TB_API tb_rhi_result tb_rhi_shader_create(tb_rhi_device *device, const tb_rhi_shader_desc *desc,
                                           tb_rhi_shader *shader, tb_rhi_error *error);

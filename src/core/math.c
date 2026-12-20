@@ -430,18 +430,39 @@ tb_mat4 tb_mat4_from_trs(tb_vec3 translation, tb_quat rotation, tb_vec3 scale)
     return transform;
 }
 
-bool tb_mat4_look_at(tb_vec3 eye, tb_vec3 target, tb_vec3 up, tb_mat4 *view)
+/* `a`'s direction, of length 1, however short or long `a` is: scaled by its
+ * largest component first, so that a square below what a float holds is no
+ * length of 0. False for 0, and for a component that is not finite. */
+static bool tb_vec3_direction(tb_vec3 a, tb_vec3 *unit)
 {
-    TB_ASSERT(view != NULL);
-    const tb_vec3 line_of_sight = tb_vec3_sub(target, eye);
-    const tb_vec3 across = tb_vec3_cross(line_of_sight, up);
+    const float largest = fmaxf(fabsf(a.x), fmaxf(fabsf(a.y), fabsf(a.z)));
 
-    if (tb_vec3_length_squared(line_of_sight) <= TB_MATH_DEGENERATE_SQUARED ||
-        tb_vec3_length_squared(across) <= TB_MATH_DEGENERATE_SQUARED)
+    if (!(largest > 0.0f) || !isfinite(largest))
     {
         return false;
     }
-    const tb_vec3 forward = tb_vec3_normalize(line_of_sight);
+    *unit = tb_vec3_normalize(tb_vec3_scale(a, 1.0f / largest));
+    return true;
+}
+
+bool tb_mat4_look_at(tb_vec3 eye, tb_vec3 target, tb_vec3 up, tb_mat4 *view)
+{
+    TB_ASSERT(view != NULL);
+    tb_vec3 forward = {0};
+    tb_vec3 upward = {0};
+
+    /* Only directions matter: the basis is degenerate when the line of sight
+     * or up is 0, or the angle between them is too small to tell (its sine
+     * at most 1e-6), whatever their lengths. */
+    if (!tb_vec3_direction(tb_vec3_sub(target, eye), &forward) || !tb_vec3_direction(up, &upward))
+    {
+        return false;
+    }
+    const tb_vec3 across = tb_vec3_cross(forward, upward);
+    if (tb_vec3_length_squared(across) <= TB_MATH_DEGENERATE_SQUARED)
+    {
+        return false;
+    }
     const tb_vec3 right = tb_vec3_normalize(across);
     const tb_vec3 above = tb_vec3_cross(right, forward);
     /* The camera's axes are the view's rows: right is +x, above is +y, and

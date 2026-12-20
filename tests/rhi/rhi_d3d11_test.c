@@ -830,9 +830,9 @@ TB_TEST(rhi_d3d11, the_renderer_setting_names_d3d11)
     tb_rhi_device_info info = {0};
 
     tb_engine_settings_add(settings, NULL, &engine);
-    TB_TEST_REQUIRE_UINT(
-        tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE, "graphics.renderer", "d3d11"), ==,
-        TB_SETTING_OK);
+    TB_TEST_REQUIRE_UINT(tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                         "graphics.renderer", "d3d11", NULL),
+                         ==, TB_SETTING_OK);
     tb_engine_settings_device_options(&engine, &options);
     tb_settings_destroy(settings);
     TB_TEST_EXPECT_UINT(options.backend, ==, TB_RHI_BACKEND_D3D11);

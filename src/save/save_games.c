@@ -18,7 +18,6 @@
 #include <string.h>
 
 #define TB_SAVE_DEFAULT_AUTOSAVES ((size_t)3)
-#define TB_SAVE_MOST_AUTOSAVES ((size_t)99)
 #define TB_SAVE_AUTOSAVE_UNKNOWN SIZE_MAX
 
 /* A write that was begun: what to write, kept until it is polled. */

@@ -743,14 +743,14 @@ TB_API tb_mat4 tb_mat4_from_trs(tb_vec3 translation, tb_quat rotation, tb_vec3 s
  * with `up` above it. The view puts the camera at the origin looking down −z,
  * with +y up.
  * @param eye Where the camera is, in the world.
- * @param target The point it looks at; farther than 1e-6 from `eye`.
- * @param up Which way is up for the camera; it need not have length 1, nor be perpendicular to the
- * line of sight. Its cross product with the line of sight, `target - eye`, must be longer than
- * 1e-6.
+ * @param target The point it looks at; not `eye`, and at any distance from it.
+ * @param up Which way is up for the camera; not 0, of any length, and need not be perpendicular to
+ * the line of sight. Only its direction matters: it must be off the line of sight,
+ * `target - eye`, by an angle whose sine is more than 1e-6, whatever the two lengths.
  * @param[out] view Required; receives the matrix from the world's space to the camera's when the
  * result is true.
  * @return false, leaving `*view` alone, when `eye` and `target` are the same
- *         point or `up` points along the line of sight.
+ *         point, `up` is 0, `up` points along the line of sight, or any of them is not finite.
  */
 TB_API bool tb_mat4_look_at(tb_vec3 eye, tb_vec3 target, tb_vec3 up, tb_mat4 *view);
 

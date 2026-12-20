@@ -264,6 +264,11 @@ TB_TEST(gui_hud, a_toast_comes_stays_and_goes_by_itself)
     run(&fixture, 0.5, 1.0 / 60.0);
     TB_TEST_EXPECT(!tb_widget_alive(toast));
     TB_TEST_EXPECT_UINT(tb_toasts_count(toasts), ==, 0);
+    /* A widget of the application's in the place is no toast, and is not
+     * counted as one. */
+    const tb_widget other = tb_label(toasts, &(tb_label_desc){.text = "Mine"});
+    TB_TEST_EXPECT_UINT(tb_toasts_count(toasts), ==, 0);
+    tb_widget_destroy(other);
     TB_TEST_EXPECT_UINT(tb_gui_animation_count(fixture.gui), ==, 0);
     gui_fixture_close(&fixture);
 }

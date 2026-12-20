@@ -287,6 +287,18 @@ typedef struct tb_settings_problem
  */
 typedef void tb_settings_report_function(void *context, const tb_settings_problem *problem);
 
+/** @brief Why setting a value from text failed, for a report: what a console
+ * says when a cvar was not set. */
+typedef struct tb_setting_error
+{
+    tb_setting_result result; /**< As the function returned; #TB_SETTING_OK before a failure. */
+    /** What is wrong, in UTF-8: "'video.frame_limit': '2000' is not from 0 to 1000". */
+    char message[TB_SETTINGS_MESSAGE_CAPACITY];
+} tb_setting_error;
+
+/** @brief An error before a call. */
+#define TB_SETTING_ERROR_INIT {TB_SETTING_OK, {0}}
+
 /* ---------------------------------------------------------------------------
  * The registry.
  * ------------------------------------------------------------------------- */
@@ -581,12 +593,14 @@ TB_API tb_setting_result tb_setting_set_text(tb_setting *setting, const char *te
  * @param layer The layer to set; not #TB_SETTING_LAYER_BUILT_IN.
  * @param text The value; required unless `length` is 0.
  * @param length Bytes of `text`.
+ * @param error May be NULL; on failure, set to the result and a message that names the setting
+ * and says why, which a caller shows as it is; left alone on success.
  * @return #TB_SETTING_OK; or, with nothing changed, #TB_SETTING_INVALID for quoted text that is
  * malformed and for text that is not a value of the setting's type, or #TB_SETTING_OUT_OF_RANGE
  * for a value outside the range or the choices, or text longer than the limit.
  */
 TB_API tb_setting_result tb_setting_parse(tb_setting *setting, tb_setting_layer layer,
-                                          const char *text, size_t length);
+                                          const char *text, size_t length, tb_setting_error *error);
 
 /**
  * @brief Set a setting by its name, at a layer, from text: what a command
@@ -595,11 +609,14 @@ TB_API tb_setting_result tb_setting_parse(tb_setting *setting, tb_setting_layer 
  * @param layer The layer to set; not #TB_SETTING_LAYER_BUILT_IN.
  * @param name Required.
  * @param value Required; as for tb_setting_parse().
+ * @param error May be NULL; on failure, set to the result and a message that says why, as for
+ * tb_setting_parse(); left alone on success.
  * @return #TB_SETTING_OK; #TB_SETTING_UNKNOWN when no setting has the name,
  * with nothing kept for one added later; or what is wrong with the value.
  */
 TB_API tb_setting_result tb_settings_set(tb_settings *settings, tb_setting_layer layer,
-                                         const char *name, const char *value);
+                                         const char *name, const char *value,
+                                         tb_setting_error *error);
 
 /**
  * @brief Remove a layer's value from a setting, so that the layers below

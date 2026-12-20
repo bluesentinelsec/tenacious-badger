@@ -250,7 +250,7 @@ static tb_widget tb_gui_radio_neighbour(tb_widget widget, const tb_gui_choice *c
         const tb_gui_choice *const other = tb_widget_data(child);
         const bool same = tb_widget_class_of(child) == tb_radiobutton_class() &&
                           tb_var_equal(other->variable, choice->variable) &&
-                          (tb_widget_state(child) & TB_WIDGET_DISABLED) == 0;
+                          tb_gui_node_shown_enabled(child.gui, child.index);
         if (!same)
         {
             continue;

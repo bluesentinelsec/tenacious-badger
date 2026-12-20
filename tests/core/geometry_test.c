@@ -203,6 +203,23 @@ TB_TEST(core_geometry, a_ray_enters_a_sphere_where_it_first_meets_it)
     TB_TEST_EXPECT_FLOAT(t, ==, -1.0f);
 }
 
+/* A ray whose direction is 0 goes nowhere, and hits nothing in any test, as
+ * a trace of no length does in Unreal and Godot (decision 0037): not even a
+ * box, sphere or plane its origin is in. */
+TB_TEST(core_geometry, a_ray_of_no_direction_hits_nothing)
+{
+    const tb_ray still = {.origin = {0.0f, 0.0f, 0.0f}, .direction = {0.0f, 0.0f, 0.0f}};
+    const tb_sphere around = {.center = {0.0f, 0.0f, 0.0f}, .radius = 1.0f};
+    const tb_plane through =
+        tb_plane_from_point_normal((tb_vec3){0.0f, 0.0f, 0.0f}, (tb_vec3){0.0f, 1.0f, 0.0f});
+    float t = -1.0f;
+
+    TB_TEST_EXPECT(!tb_ray_intersect_aabb(still, unit_box, &t));
+    TB_TEST_EXPECT(!tb_ray_intersect_sphere(still, around, &t));
+    TB_TEST_EXPECT(!tb_ray_intersect_plane(still, through, &t));
+    TB_TEST_EXPECT_FLOAT(t, ==, -1.0f);
+}
+
 /* ---------------------------------------------------------------------------
  * Frustums.
  * ------------------------------------------------------------------------- */

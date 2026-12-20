@@ -34,7 +34,7 @@ static void open_window_case(window_case *made)
     made->settings = tb_settings_create();
     tb_engine_settings_add(made->settings, NULL, &made->engine);
     TB_TEST_REQUIRE_UINT(tb_settings_set(made->settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "gameplay.pause_when_unfocused", "false"),
+                                         "gameplay.pause_when_unfocused", "false", NULL),
                          ==, TB_SETTING_OK);
 }
 
@@ -428,7 +428,7 @@ TB_TEST(app_saves, saved_games_are_opened_for_a_game_that_asks_for_them)
 
     /* In a window, for the test's sake: a game opens the whole display. */
     TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
-                                         "display.window_mode", "windowed"),
+                                         "display.window_mode", "windowed", NULL),
                          ==, TB_SETTING_OK);
     TB_TEST_EXPECT_INT(tb_app_run(&desc, &report), ==, 0);
     TB_TEST_EXPECT_UINT(report.result, ==, TB_APP_OK);

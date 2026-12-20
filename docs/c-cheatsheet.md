@@ -104,7 +104,7 @@ No example calls `tb_data_struct_defaults()` yet.
 
 One setting, `graphics.renderer`, read when the renderer is made; a running renderer moves with one call.
 
-- `tb_setting_result tb_settings_set(settings, layer, name, value)`: Set a setting by its name, at a layer, from text (`badger/settings.h`)
+- `tb_setting_result tb_settings_set(settings, layer, name, value, error)`: Set a setting by its name, at a layer, from text (`badger/settings.h`)
 - `tb_rhi_result tb_renderer_switch_device(renderer, options, shaders, error)`: Switch devices between frames, preserving renderer-owned scene handles and indices (`badger/renderer.h`)
 
 No example calls `tb_settings_set()` yet.
@@ -249,8 +249,8 @@ Settings: the options a player or a developer chooses, with their defaults, chan
 - `tb_setting_result tb_setting_set_number(tb_setting *setting, double value)`: Set a number setting at the runtime layer
 - `tb_setting_result tb_setting_set_choice(tb_setting *setting, size_t index)`: Set a choice setting at the runtime layer
 - `tb_setting_result tb_setting_set_text(tb_setting *setting, const char *text)`: Set a text setting at the runtime layer
-- `tb_setting_result tb_setting_parse(setting, layer, text, length)`: Set any setting at a layer, from text written as a file writes it
-- `tb_setting_result tb_settings_set(settings, layer, name, value)`: Set a setting by its name, at a layer, from text
+- `tb_setting_result tb_setting_parse(setting, layer, text, length, error)`: Set any setting at a layer, from text written as a file writes it
+- `tb_setting_result tb_settings_set(settings, layer, name, value, error)`: Set a setting by its name, at a layer, from text
 - `void tb_setting_clear(tb_setting *setting, tb_setting_layer layer)`: Remove a layer's value from a setting
 - `void tb_setting_restore_default(tb_setting *setting)`: Restore a setting's default
 - `void tb_settings_restore_family(tb_settings *settings, const char *family)`: Restore the defaults of every setting of a family
@@ -1375,8 +1375,8 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `bool tb_var_apply(tb_var var)`: Give a deferred variable's setting the value it holds, at the setting's runtime layer
 - `bool tb_var_revert(tb_var var)`: Give a bound variable its setting's value, letting go of what a deferred one held
 - `bool tb_var_restore_default(tb_var var)`: Give a bound variable its setting's default
-- `bool tb_gui_apply_settings(tb_gui *gui)`: Apply every deferred variable of a GUI (tb_var_apply()), in the order they were made
-- `void tb_gui_revert_settings(tb_gui *gui)`: Revert every deferred variable of a GUI (tb_var_revert())
+- `bool tb_gui_apply_settings(tb_gui *gui)`: Apply every deferred variable of a GUI (tb_var_apply()), in the order of their slots
+- `void tb_gui_revert_settings(tb_gui *gui)`: Revert every deferred variable of a GUI (tb_var_revert()), in the order tb_gui_apply_settings() applies them
 - `void tb_gui_restore_default_settings(tb_gui *gui)`: Give every deferred variable of a GUI its setting's default (tb_var_restore_default())
 - `bool tb_gui_settings_pending(tb_gui *gui)`: Whether any deferred variable of a GUI holds a change not yet applied (tb_var_pending())
 - `void tb_gui_refuse_edit(tb_widget widget)`: Refuse the edit a #TB_GUI_EVENT_VALIDATE proposes, from its binding or its widget's `validate` command
@@ -2673,7 +2673,7 @@ Planes, boxes, spheres, rays and view frustums: the shapes that culling, picking
 - `bool tb_ray_intersect_sphere(tb_ray ray, tb_sphere sphere, float *t)`: Where the ray enters `sphere`
 - `tb_frustum tb_frustum_from_matrix(tb_mat4 view_projection)`: The frustum of a camera, from the product of its projection and view matrices (math.h's conventions), in the...
 - `bool tb_frustum_contains_point(const tb_frustum *frustum, tb_vec3 point)`: Whether `point` is in the frustum or on its surface
-- `tb_containment tb_frustum_test_sphere(const tb_frustum *frustum, tb_sphere sphere)`: Where `sphere` is, relative to the frustum
+- `tb_containment tb_frustum_test_sphere(const tb_frustum *frustum, tb_sphere sphere)`: Where `sphere` is, relative to the frustum, tested against each plane alone
 - `tb_containment tb_frustum_test_aabb(const tb_frustum *frustum, tb_aabb box)`: Where `box` is, relative to the frustum
 
 ### `badger/collision2d.h`

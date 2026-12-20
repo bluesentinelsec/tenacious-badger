@@ -670,8 +670,8 @@ TB_TEST(game_loop, back_from_fullscreen_a_window_has_its_size_again)
         TB_TEST_SKIP("no windowing here");
     }
     tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = true}, &engine);
-    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_width", "640");
-    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_height", "360");
+    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_width", "640", NULL);
+    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_height", "360", NULL);
     tb_engine_settings_window_options(&engine, "loop", &options);
     TB_TEST_REQUIRE_UINT(tb_window_create(system, &options, &window, NULL), ==, TB_WINDOW_OK);
     loop = tb_game_loop_create(
@@ -713,8 +713,8 @@ TB_TEST(game_loop, back_from_fullscreen_a_window_has_its_size_again)
     tb_game_loop_inject(loop, &shortcut);
     step_until(loop, system, window, TB_WINDOW_MODE_BORDERLESS, display.pixel_width,
                display.pixel_height);
-    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_width", "720");
-    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_height", "405");
+    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_width", "720", NULL);
+    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_height", "405", NULL);
     TB_TEST_EXPECT(tb_game_loop_step(loop));
     shortcut = fullscreen_shortcut(system, window);
     tb_game_loop_inject(loop, &shortcut);
@@ -746,14 +746,15 @@ TB_TEST(game_loop, changed_display_settings_reconfigure_the_window)
         TB_TEST_SKIP("no windowing here");
     }
     tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = true}, &engine);
-    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_width", "640");
-    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_height", "360");
+    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_width", "640", NULL);
+    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_height", "360", NULL);
     tb_engine_settings_window_options(&engine, "loop", &options);
     TB_TEST_REQUIRE_UINT(tb_window_create(system, &options, &window, NULL), ==, TB_WINDOW_OK);
     loop = tb_game_loop_create(
         &(tb_game_loop_options){.system = system, .window = window, .settings = &engine});
     TB_TEST_EXPECT(tb_game_loop_step(loop));
-    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_mode", "borderless");
+    (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_mode", "borderless",
+                          NULL);
     TB_TEST_EXPECT(tb_game_loop_step(loop));
     tb_window_state_of(window, &state);
     TB_TEST_EXPECT_UINT(state.mode, ==, TB_WINDOW_MODE_BORDERLESS);

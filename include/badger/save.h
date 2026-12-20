@@ -96,6 +96,10 @@ typedef enum tb_save_result
 /** @brief The most bytes a thumbnail has: 16 MiB. */
 #define TB_SAVE_MOST_THUMBNAIL_BYTES ((size_t)16 * 1024 * 1024)
 
+/** @brief The most slots an autosave rotation has
+ * (tb_save_games_options::autosave_count): 99. */
+#define TB_SAVE_MOST_AUTOSAVES ((size_t)99)
+
 /* ---------------------------------------------------------------------------
  * The primitive layer: a save store.
  * ------------------------------------------------------------------------- */
@@ -367,7 +371,9 @@ typedef struct tb_save_games_options
     /** The name of the registered format a save is a document of. Its
      * version is the saves' version. Copied. Required. */
     const char *format;
-    size_t autosave_count; /**< Slots the autosave rotates through; 0 is 3. */
+    /** Slots the autosave rotates through, from 1 to #TB_SAVE_MOST_AUTOSAVES;
+     * 0 is 3. */
+    size_t autosave_count;
     /** Run tb_save_games_begin_save()'s writes on a worker of this
      * scheduler. NULL runs them at once, on the caller's thread. Borrowed
      * until the saves are closed. */
@@ -397,7 +403,7 @@ typedef struct tb_save_ticket
  * @param[out] games Required; the saves on #TB_SAVE_OK, for tb_save_games_close(); NULL otherwise.
  * @return As tb_save_store_open(); #TB_SAVE_INVALID also without a registry,
  * for a format that is not registered in it or whose version is not from 1
- * to UINT32_MAX, or for an `autosave_count` above 99.
+ * to UINT32_MAX, or for an `autosave_count` above #TB_SAVE_MOST_AUTOSAVES.
  * @par Errors Running out of memory ends the process.
  */
 TB_API tb_save_result tb_save_games_open(const tb_save_games_options *options,

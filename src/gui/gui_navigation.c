@@ -181,6 +181,8 @@ bool tb_gui_map_key(tb_gui *gui, tb_key key, uint32_t modifiers, tb_gui_nav acti
 tb_gui_nav tb_gui_key_action(const tb_gui *gui, tb_key key, uint32_t modifiers)
 {
     TB_ASSERT(gui != NULL);
+    /* A device's bits no mapping names are ignored, where tb_gui_map_key()
+     * refuses them: a key pressed is not the caller's mistake. */
     const size_t found = tb_gui_key_index(gui->navigation, key, modifiers & tb_gui_modifier_mask);
     return found != SIZE_MAX ? gui->navigation->keys[found].action : TB_GUI_NAV_NONE;
 }

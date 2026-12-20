@@ -109,13 +109,13 @@ static void tb_host_cli_report(void *context, const tb_settings_problem *problem
 static int tb_host_cli_set(const tb_host_cli *cli, tb_settings *settings, const char *name,
                            const char *value, const char *given)
 {
+    tb_setting_error refused = TB_SETTING_ERROR_INIT;
     const tb_setting_result result =
-        tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE, name, value);
+        tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE, name, value, &refused);
 
     if (result != TB_SETTING_OK)
     {
-        (void)tb_fmt_print_error("%s: error: %s: %s\n", cli->program->name, given,
-                                 tb_setting_result_name(result));
+        (void)tb_fmt_print_error("%s: error: %s: %s\n", cli->program->name, given, refused.message);
         return TB_CLI_EXIT_USAGE;
     }
     return EXIT_SUCCESS;

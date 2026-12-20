@@ -246,6 +246,31 @@ TB_TEST(gui_event, a_disabled_widget_takes_nothing_and_blocks_the_mouse)
     gui_fixture_close(&fixture);
 }
 
+/* Being shown and being enabled are separate, as Godot's `visible` and
+ * `disabled` are (decision 0037): a widget not shown is not called disabled,
+ * and one disabled is, shown or not. */
+TB_TEST(gui_event, a_widget_not_shown_is_not_called_disabled)
+{
+    gui_fixture fixture = {0};
+    gui_fixture_open(&fixture, 1.0f);
+    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "Go"});
+
+    TB_TEST_REQUIRE(tb_grid(button, NULL));
+    gui_update(&fixture);
+    TB_TEST_EXPECT_UINT(tb_widget_state(button), ==, 0);
+    tb_widget_set_visible(button, false);
+    gui_update(&fixture);
+    TB_TEST_EXPECT_UINT(tb_widget_state(button), ==, 0);
+    TB_TEST_EXPECT(!tb_widget_visible(button));
+    TB_TEST_EXPECT(tb_widget_enabled(button));
+    tb_widget_set_enabled(button, false);
+    TB_TEST_EXPECT_UINT(tb_widget_state(button), ==, TB_WIDGET_DISABLED);
+    tb_widget_set_visible(button, true);
+    gui_update(&fixture);
+    TB_TEST_EXPECT_UINT(tb_widget_state(button), ==, TB_WIDGET_DISABLED);
+    gui_fixture_close(&fixture);
+}
+
 TB_TEST(gui_event, a_button_calls_its_command_when_clicked_or_pressed_with_keys)
 {
     gui_fixture fixture = {0};

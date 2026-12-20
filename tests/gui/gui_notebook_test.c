@@ -253,6 +253,40 @@ TB_TEST(gui_paned, a_sash_is_dragged_and_placed_its_panes_kept_at_their_least)
     gui_fixture_close(&made.fixture);
 }
 
+/* A pane destroyed is no pane: it is not counted, takes no share of the
+ * space, and leaves no sash; the panes after it close up (#722). */
+TB_TEST(gui_paned, a_destroyed_pane_leaves_no_gap)
+{
+    paned_case made = {0};
+    open_paned(&made, TB_GUI_ORIENT_HORIZONTAL);
+    const float sash = tb_gui_theme(made.fixture.gui)->item_spacing.x;
+    const tb_widget last = gui_box(made.paned, 50.0f, 50.0f);
+
+    TB_TEST_REQUIRE_UINT(tb_panedwindow_add(made.paned, last, &(tb_pane_options){.weight = 1.0f}),
+                         ==, 2);
+    gui_update(&made.fixture);
+    tb_widget_destroy(made.right);
+    TB_TEST_EXPECT_UINT(tb_panedwindow_pane_count(made.paned), ==, 2);
+    gui_update(&made.fixture);
+    gui_update(&made.fixture);
+    /* The two left share 408 less one sash, one to one. */
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_rect(made.left).width, (408.0f - sash) * 0.5f, 1.0f);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_rect(last).width, (408.0f - sash) * 0.5f, 1.0f);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_rect(last).x + tb_widget_rect(last).width,
+                              tb_widget_rect(made.paned).x + 408.0f, 1.0f);
+    TB_TEST_EXPECT_FLOAT(tb_panedwindow_sash(made.paned, 1), ==, 0.0f);
+
+    /* All destroyed, it has none, and takes a new one as its first. */
+    tb_widget_destroy(made.left);
+    tb_widget_destroy(last);
+    TB_TEST_EXPECT_UINT(tb_panedwindow_pane_count(made.paned), ==, 0);
+    const tb_widget again = gui_box(made.paned, 50.0f, 50.0f);
+    TB_TEST_EXPECT_UINT(tb_panedwindow_add(made.paned, again, NULL), ==, 0);
+    gui_update(&made.fixture);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_rect(again).width, 408.0f, 1.0f);
+    gui_fixture_close(&made.fixture);
+}
+
 /* The last index a size can hold is no sash, though one past it wraps to
  * 0: it is refused, as any index past the last sash is, and no pane is
  * read for it. */

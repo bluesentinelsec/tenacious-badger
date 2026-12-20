@@ -123,10 +123,11 @@ bool tb_gui_node_inside(tb_gui *gui, uint32_t index, uint32_t ancestor)
 
 bool tb_gui_node_shown_enabled(tb_gui *gui, uint32_t index)
 {
-    if (!tb_gui_node_at(gui, index)->shown)
-    {
-        return false;
-    }
+    return tb_gui_node_at(gui, index)->shown && tb_gui_node_enabled(gui, index);
+}
+
+bool tb_gui_node_enabled(tb_gui *gui, uint32_t index)
+{
     for (uint32_t at = index; at != TB_GUI_NO_NODE; at = tb_gui_node_at(gui, at)->parent)
     {
         if (!tb_gui_node_at(gui, at)->enabled)
@@ -840,7 +841,9 @@ uint32_t tb_widget_state(tb_widget widget)
     {
         return 0;
     }
-    if (!tb_gui_node_shown_enabled(gui, widget.index))
+    /* Being shown is not being enabled, as Godot's `visible` and `disabled`
+     * are separate: a widget not shown reports its own flags. */
+    if (!tb_gui_node_enabled(gui, widget.index))
     {
         return TB_WIDGET_DISABLED;
     }
