@@ -197,6 +197,14 @@ TB_TEST(gui_choice, radio_buttons_share_a_variable_each_with_its_value)
     TB_TEST_EXPECT_INT(tb_var_get_int(level), ==, 1);
     TB_TEST_EXPECT(tb_widget_set(radios[2], "selected", &on));
     TB_TEST_EXPECT_INT(tb_var_get_int(level), ==, 3);
+
+    /* The arrows pass over a radio button that is not shown, as over one
+     * disabled. */
+    tb_widget_set_visible(radios[1], false);
+    gui_update(&fixture);
+    TB_TEST_REQUIRE(tb_widget_focus(radios[2]));
+    gui_key(&fixture, TB_KEY_UP, 0);
+    TB_TEST_EXPECT_INT(tb_var_get_int(level), ==, 1);
     gui_fixture_close(&fixture);
 }
 

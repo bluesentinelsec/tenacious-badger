@@ -372,6 +372,8 @@ tb_gui_node *tb_gui_node_of(tb_widget widget);
 tb_gui_node *tb_gui_node_at(tb_gui *gui, uint32_t index);
 tb_widget tb_gui_handle(tb_gui *gui, uint32_t index);
 bool tb_gui_node_shown_enabled(tb_gui *gui, uint32_t index);
+/* Whether a widget and each of its ancestors is enabled, shown or not. */
+bool tb_gui_node_enabled(tb_gui *gui, uint32_t index);
 bool tb_gui_node_inside(tb_gui *gui, uint32_t index, uint32_t ancestor);
 /* The size of a run of text at the GUI's scale, measured once and kept. */
 tb_vec2 tb_gui_measure_run(tb_gui *gui, const tb_ui_text_run *run, tb_text text);

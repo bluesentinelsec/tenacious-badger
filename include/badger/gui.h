@@ -1296,8 +1296,10 @@ typedef enum tb_widget_state_flags
 
 /** @brief What a widget is doing: #tb_widget_state_flags.
  * @param widget Any widget.
- * @return The flags; #TB_WIDGET_DISABLED alone for a widget not shown, or disabled itself or by an
- * ancestor; 0 for a stale handle. */
+ * @return The flags; #TB_WIDGET_DISABLED alone for a widget disabled itself or by an ancestor,
+ * whether it is shown or not; 0 for a stale handle. Being shown is separate, as Godot's `visible`
+ * and `disabled` are: a widget not shown reports its flags as one shown does
+ * (tb_widget_visible() says whether it is to be shown). */
 TB_API uint32_t tb_widget_state(tb_widget widget);
 
 /** @brief Set a widget's text: its `text` property.
