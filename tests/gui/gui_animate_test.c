@@ -877,7 +877,7 @@ TB_TEST(gui_animate, what_cannot_be_animated_changes_nothing)
         TB_TEST_EXPECT(!tb_animation_running(
             tb_gui_transition_between(other, screen, (tb_gui_transition)how, -1.0)));
         TB_TEST_EXPECT(!tb_animation_running(
-            tb_gui_transition_between(other, screen, (tb_gui_transition)how, NAN)));
+            tb_gui_transition_between(other, screen, (tb_gui_transition)how, (double)NAN)));
         TB_TEST_EXPECT(!tb_widget_visible(screen));
         TB_TEST_EXPECT(tb_widget_visible(other));
         TB_TEST_EXPECT_FLOAT(tb_widget_opacity(screen), ==, 1.0f);
