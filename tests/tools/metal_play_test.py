@@ -130,6 +130,15 @@ def main():
         backend = arguments[3] if len(arguments) > 3 else default
     else:
         backend = arguments[2] if len(arguments) > 2 else 'metal'
+    if mode == 'paused' and backend == 'opengl':
+        # Where a Mac has no OpenGL on its GPU, as a CI runner's virtual one
+        # has none, Apple's software renderer draws, and until its shader
+        # compiler has built a program it interprets it, seconds a draw. The
+        # pause check forces the full tier, whose temporal anti-aliasing at
+        # the default render scale was most of a run's time (#511). The
+        # check turns it off for the frames it compares, and the switch from
+        # Metal to OpenGL and back still rebuilds it, so here it is off.
+        options += ['--set', 'graphics.anti_aliasing=off', '--set', 'graphics.upscaler_mode=native']
     if sys.platform == 'win32' or (backend in ('opengl', 'vulkan') and
                                    sys.platform.startswith('linux')):
         options += ['--set', 'display.vsync=off', '--set', 'gameplay.pause_when_unfocused=false']
