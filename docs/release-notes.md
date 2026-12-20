@@ -1073,7 +1073,7 @@ uses after free when an edit's callback destroyed its tree view, table or
 model; out-of-bounds reads for the largest sash index and for more than 64
 Vulkan command lists; offsets from NULL for bitmaps and texts with no bytes;
 a data race in `tb_build_host_target`; and assertions placed after the
-dereference they guard. `tb_aabb_from_points()` now takes zero points. 
+dereference they guard. `tb_aabb_from_points()` now takes zero points.
 `tb_renderer_set_anisotropy()` takes 1, 2, 4, 8 or 16 and nothing else.
 
 Failures that public functions swallowed are now returned (#721).
