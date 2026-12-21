@@ -96,6 +96,19 @@ typedef struct tb_bench_native_table
      * it, `count` times, touching none of it. Returns a sum over the
      * addresses. */
     uint64_t (*commit_memory)(size_t count, size_t size);
+
+    /** What the regular expressions are: "regcomp and regexec". */
+    const char *regex_name;
+    /** Compile a POSIX extended pattern (UTF-8). Returns the system's
+     * compiled pattern, for count_matches and free_regex, or NULL when it
+     * does not compile. */
+    void *(*compile_regex)(const char *pattern);
+    /** Count the matches of a compiled pattern in `text`, which has a zero
+     * byte after its `length` bytes, each search starting where the last
+     * match ended. Returns the count. */
+    uint64_t (*count_matches)(void *regex, const char *text, size_t length);
+    /** Release a pattern compile_regex made. */
+    void (*free_regex)(void *regex);
 } tb_bench_native_table;
 
 /**

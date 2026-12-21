@@ -25,6 +25,7 @@
 #include "badger/json.h"
 #include "badger/memory.h"
 #include "badger/path.h"
+#include "badger/regex.h"
 #include "badger/str.h"
 #include "badger/text.h"
 #include "badger/text_builder.h"
@@ -714,4 +715,57 @@ TB_TEST(core_thread_safety, every_thread_can_read_one_text_and_build_its_own)
     make_shared_text();
     run_on_every_thread(read_one_text, workers, NULL);
     expect_no_wrong_answer(workers);
+}
+
+/* --- one compiled pattern, a matcher on each thread ---------------------------------- */
+
+#define REGEX_ROUNDS ((size_t)200)
+
+/* The pattern every thread matches with; compiled once before they start. */
+static tb_regex *shared_regex;
+
+/* A compiled pattern is immutable: threads share it with no lock, each with
+ * a matcher of its own. Each thread finds every line of the shared text and
+ * its groups, and searches with the convenience that makes a matcher of its
+ * own for each call. */
+static void match_one_pattern(void *argument)
+{
+    worker *const self = argument;
+    const tb_text text = tb_text_make(shared_text, shared_text_length);
+    tb_regex_matcher *const matcher = tb_regex_matcher_create(NULL, shared_regex);
+    tb_regex_span groups[3] = {{0, 0}};
+
+    for (size_t round = 0; round < REGEX_ROUNDS; round++)
+    {
+        tb_regex_iterator iterator = tb_regex_iterate(matcher, text);
+        size_t matches = 0;
+        bool right = true;
+
+        while (tb_regex_next(&iterator, groups, 3))
+        {
+            const tb_text number = tb_regex_span_text(text, groups[1]);
+            const tb_text word = tb_regex_span_text(text, groups[2]);
+
+            right = right && number.length == 2 && tb_text_equal(word, TB_TEXT("caf\xC3\xA9"));
+            matches++;
+        }
+        count_unless(self, right && matches == SHARED_TEXT_LINES);
+        count_unless(self, tb_regex_search(shared_regex, text, groups, 2) && groups[0].begin == 0);
+    }
+    tb_regex_matcher_destroy(matcher);
+}
+
+TB_TEST(core_thread_safety, every_thread_can_match_one_compiled_pattern)
+{
+    worker workers[THREAD_COUNT] = {0};
+    tb_regex_error error = TB_REGEX_ERROR_INIT;
+
+    make_shared_text();
+    TB_TEST_REQUIRE_INT(tb_regex_compile(NULL, TB_TEXT("(?m)^Line (\\d+): (\\w+\\p{L})"), NULL,
+                                         &shared_regex, &error),
+                        ==, TB_REGEX_OK);
+    run_on_every_thread(match_one_pattern, workers, NULL);
+    expect_no_wrong_answer(workers);
+    tb_regex_destroy(shared_regex);
+    shared_regex = NULL;
 }

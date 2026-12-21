@@ -1,6 +1,7 @@
 /* Linux and macOS themselves, without the engine: what the process has
  * cost, and the calls the engine's platform interfaces wrap, each doing the
- * work of one benchmark case. Every call here is the one the adapter in
+ * work of one benchmark case. Every call here but the regular expressions,
+ * which are the system's rival to the engine's own, is the one the adapter in
  * src/platform/posix makes, so that the difference between a case and its
  * rival is the interface and nothing else. */
 /* MAP_ANONYMOUS is outside strict POSIX; ask each system for its own API. */
@@ -11,9 +12,12 @@
 #include "native_posix.h"
 #include "native.h"
 
+#include "badger/memory.h"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <regex.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/statvfs.h>
@@ -188,6 +192,54 @@ static uint64_t native_commit_memory(size_t count, size_t size)
     return sum;
 }
 
+/* The system's regular expressions: POSIX's, which match leftmost-longest
+ * with an engine of each C library's own. */
+static void *native_compile_regex(const char *pattern)
+{
+    regex_t *const regex = tb_malloc(sizeof(regex_t));
+
+    if (regcomp(regex, pattern, REG_EXTENDED) != 0)
+    {
+        tb_free(regex);
+        return NULL;
+    }
+    return regex;
+}
+
+static uint64_t native_count_matches(void *regex, const char *text, size_t length)
+{
+    uint64_t count = 0;
+    size_t position = 0;
+
+    while (position <= length)
+    {
+        regmatch_t match = {0};
+        const int flags = position > 0 ? REG_NOTBOL : 0;
+
+        if (regexec(regex, text + position, 1, &match, flags) != 0)
+        {
+            break;
+        }
+        count++;
+        /* An empty match moves on a byte, as the patterns measured are ASCII. */
+        if (match.rm_eo == match.rm_so)
+        {
+            position += (size_t)match.rm_eo + 1;
+        }
+        else
+        {
+            position += (size_t)match.rm_eo;
+        }
+    }
+    return count;
+}
+
+static void native_free_regex(void *regex)
+{
+    regfree(regex);
+    tb_free(regex);
+}
+
 const tb_bench_native_table *tb_bench_native_get(void)
 {
     static const tb_bench_native_table native = {
@@ -203,6 +255,10 @@ const tb_bench_native_table *tb_bench_native_get(void)
         .read_file = native_read_file,
         .memory_name = "mmap and mprotect",
         .commit_memory = native_commit_memory,
+        .regex_name = "regcomp and regexec",
+        .compile_regex = native_compile_regex,
+        .count_matches = native_count_matches,
+        .free_regex = native_free_regex,
     };
 
     return &native;

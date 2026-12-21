@@ -10,6 +10,7 @@ under `include/badger/`, which is its API reference.
 | [Text builder](#text-builder) | `text_builder.h` | One growing string: appends, formatting and replacement in place, then a text or a C string. |
 | [Formatting](#formatting) | `fmt.h` | printf-style output to a buffer, a new string, a stream, or any function. |
 | [Atoms](#atoms) | `atom.h`, `hash.h` | Names stored once, so that equal names are the same pointer. |
+| [Regular expressions](regex.md) | `regex.h` | Patterns found in linear time, their matches as spans and views of a text. |
 
 ## What they have in common
 

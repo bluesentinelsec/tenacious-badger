@@ -11,4 +11,4 @@ The binding vision is in [AGENTS.md](AGENTS.md).
 
 **Under construction.**
 
-[Development](docs/development.md) · [Testing](docs/testing.md) · [Memory](docs/memory.md) · [Collections](docs/collections.md) · [Strings](docs/strings.md) · [Library SDK](docs/consuming.md) · [Releases](https://github.com/bluesentinelsec/tenacious-badger/releases) · [Apache-2.0](LICENSE)
+[Development](docs/development.md) · [Testing](docs/testing.md) · [Memory](docs/memory.md) · [Collections](docs/collections.md) · [Strings](docs/strings.md) · [Regular expressions](docs/regex.md) · [Library SDK](docs/consuming.md) · [Releases](https://github.com/bluesentinelsec/tenacious-badger/releases) · [Apache-2.0](LICENSE)
