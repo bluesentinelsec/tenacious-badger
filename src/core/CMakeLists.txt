@@ -1,6 +1,7 @@
-# The SIMD kernels of badger/math.h are chosen by the processor the build
-# targets: SSE2 on x64, NEON on 64-bit ARM, and portable C on anything else,
-# including a macOS build for more than one architecture at once.
+# The SIMD kernels of badger/math.h and badger/utf8.h are chosen by the
+# processor the build targets: SSE2 on x64, NEON on 64-bit ARM, and portable C
+# on anything else, including a macOS build for more than one architecture at
+# once.
 if(CMAKE_C_COMPILER_ARCHITECTURE_ID)
     set(tb_math_processor "${CMAKE_C_COMPILER_ARCHITECTURE_ID}")
 elseif(CMAKE_OSX_ARCHITECTURES)
@@ -11,12 +12,15 @@ endif()
 string(TOLOWER "${tb_math_processor}" tb_math_processor)
 if(tb_math_processor MATCHES "^(x86_64|amd64|x64)$")
     set(tb_math_kernels math_sse2.c)
+    set(tb_utf8_kernels utf8_sse2.c)
 elseif(tb_math_processor MATCHES "^(arm64|aarch64)$")
     set(tb_math_kernels math_neon.c)
+    set(tb_utf8_kernels utf8_neon.c)
 else()
     set(tb_math_kernels math_kernel_portable.c)
+    set(tb_utf8_kernels utf8_kernel_portable.c)
 endif()
-message(STATUS "badger: math kernels for '${tb_math_processor}': ${tb_math_kernels}")
+message(STATUS "badger: kernels for '${tb_math_processor}': ${tb_math_kernels} ${tb_utf8_kernels}")
 
 set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/allocator.c"
@@ -61,6 +65,7 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/math.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/math_portable.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/${tb_math_kernels}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/${tb_utf8_kernels}"
     "${CMAKE_CURRENT_SOURCE_DIR}/history.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/memory.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/memory_debug.c"
@@ -83,6 +88,7 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/system.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/table.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/text.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/text_builder.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/utf8.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/virtual_memory.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/watch.c"

@@ -288,6 +288,10 @@ void tb_bench_rng(tb_bench *bench);
 void tb_bench_sort(tb_bench *bench);
 /** @brief Benchmarks of badger/table.h. */
 void tb_bench_table(tb_bench *bench);
+/** @brief The string library benchmarks: badger/utf8.h, badger/text.h,
+ * badger/text_builder.h and badger/hash.h at five sizes, beside the C library
+ * and scalar references. */
+void tb_bench_strings(tb_bench *bench);
 /** @brief Benchmarks of the searches of badger/str.h and badger/text.h. */
 void tb_bench_text(tb_bench *bench);
 /** @brief Benchmarks of the mutex and the condition variable of badger/thread.h. */

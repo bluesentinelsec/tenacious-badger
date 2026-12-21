@@ -159,6 +159,7 @@ set(TB_TEST_CASE_SOURCES
     core/subsystem_allocators_test.c
     core/sum_test.c
     core/table_test.c
+    core/text_builder_test.c
     core/text_test.c
     core/thread_safety_test.c
     core/utf8_test.c
@@ -541,6 +542,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     core/exclusive_list_test.c
     core/fs_transaction_test.c
     core/math_kernels_test.c
+    core/utf8_kernels_test.c
     core/reserved_arena_failure_test.c
     codec/crc32_table_test.c
     font/font_embedded_cache_test.c

@@ -1,6 +1,20 @@
 #include "badger/utf8.h"
 #include "badger/assert.h"
 #include "badger/size.h"
+#include "utf8_kernels.h"
+
+#include <string.h>
+
+/* Every byte of ASCII has its high bit clear, so a word whose bytes all have
+ * a clear high bit is ASCII: the fast path tests sixteen bytes in two words
+ * at once instead of decoding them one at a time. */
+#define TB_UTF8_WORD_HIGH_BITS ((uint64_t)0x8080808080808080u)
+#define TB_UTF8_WORD_BYTES ((size_t)8)
+#define TB_UTF8_RUN_BYTES ((size_t)16)
+/* One in the lowest bit of each byte of a word. */
+#define TB_UTF8_WORD_LOW_BITS ((uint64_t)0x0101010101010101u)
+/* The shift that brings the top byte of a word to the bottom. */
+#define TB_UTF8_TOP_BYTE_SHIFT 56
 
 static bool tb_utf8_is_continuation(unsigned char byte)
 {
@@ -127,38 +141,205 @@ size_t tb_utf8_encode(uint32_t scalar, char *destination, size_t capacity)
     return width;
 }
 
-bool tb_utf8_validate(const char *bytes, size_t length, size_t *error)
+/* Returns how many bytes of ASCII begin at `position`, at most `length -
+ * position`, a whole run of words at a time. Words are read with memcpy, so
+ * the bytes need no alignment, and never past `length`. */
+static size_t tb_utf8_ascii_run(const char *bytes, size_t length, size_t position)
 {
-    size_t position = {0};
-    uint32_t scalar = {0};
-    TB_ASSERT(bytes != NULL || length == 0);
-    TB_ASSERT(error != NULL);
-    while (position < length)
+    size_t start = position;
+
+    while (length - position >= TB_UTF8_RUN_BYTES)
     {
-        *error = position;
-        if (!tb_utf8_decode(bytes, length, position, &scalar, &position))
+        uint64_t first = {0};
+        uint64_t second = {0};
+
+        memcpy(&first, bytes + position, TB_UTF8_WORD_BYTES);
+        memcpy(&second, bytes + position + TB_UTF8_WORD_BYTES, TB_UTF8_WORD_BYTES);
+        if (((first | second) & TB_UTF8_WORD_HIGH_BITS) != 0)
         {
-            return false;
+            break;
+        }
+        position += TB_UTF8_RUN_BYTES;
+    }
+    while (position < length && (unsigned char)bytes[position] < 0x80u)
+    {
+        position++;
+    }
+    return position - start;
+}
+
+/* Returns the number of bytes of the well-formed sequence that starts at
+ * `position`, or 0 when it is ill-formed or truncated. It checks the bytes
+ * against the table of well-formed sequences of the Unicode Standard (table
+ * 3-7), whose ranges for the second byte rule out overlong forms, surrogates
+ * and values above U+10FFFF, so it never builds the scalar. */
+static size_t tb_utf8_sequence_width(const unsigned char *bytes, size_t length, size_t position)
+{
+    const unsigned char lead = bytes[position];
+    unsigned char second_minimum = 0x80u;
+    unsigned char second_maximum = 0xBFu;
+    size_t width = {0};
+
+    if (lead < 0x80u)
+    {
+        return 1;
+    }
+    if (lead >= 0xC2u && lead <= 0xDFu)
+    {
+        width = 2;
+    }
+    else if (lead >= 0xE0u && lead <= 0xEFu)
+    {
+        width = 3;
+        if (lead == 0xE0u)
+        {
+            second_minimum = 0xA0u;
+        }
+        else if (lead == 0xEDu)
+        {
+            second_maximum = 0x9Fu;
         }
     }
-    *error = length;
-    return true;
+    else if (lead >= 0xF0u && lead <= 0xF4u)
+    {
+        width = 4;
+        if (lead == 0xF0u)
+        {
+            second_minimum = 0x90u;
+        }
+        else if (lead == 0xF4u)
+        {
+            second_maximum = 0x8Fu;
+        }
+    }
+    else
+    {
+        return 0;
+    }
+    if (width > length - position)
+    {
+        return 0;
+    }
+    if (bytes[position + 1] < second_minimum || bytes[position + 1] > second_maximum)
+    {
+        return 0;
+    }
+    for (size_t index = 2; index < width; index++)
+    {
+        if (!tb_utf8_is_continuation(bytes[position + index]))
+        {
+            return 0;
+        }
+    }
+    return width;
+}
+
+size_t tb_utf8_character_start(const unsigned char *bytes, size_t end)
+{
+    size_t start = end;
+
+    if (end == 0)
+    {
+        return 0;
+    }
+    start = end - 1;
+    while (start > 0 && end - start < TB_UTF8_MAX_BYTES && tb_utf8_is_continuation(bytes[start]))
+    {
+        start--;
+    }
+    return start;
+}
+
+/* Counts the scalars of a range known to be well-formed: the bytes that are
+ * not continuation bytes, a word at a time. A continuation byte has its high
+ * bit set and the next one clear, which shifting the word by one bit lines
+ * up. */
+static size_t tb_utf8_count_valid(const char *bytes, size_t length)
+{
+    size_t continuations = {0};
+    size_t position = {0};
+
+    while (length - position >= TB_UTF8_WORD_BYTES)
+    {
+        uint64_t word = {0};
+        uint64_t marks = {0};
+
+        memcpy(&word, bytes + position, TB_UTF8_WORD_BYTES);
+        marks = (word & ~(word << 1) & TB_UTF8_WORD_HIGH_BITS) >> 7;
+        /* Each byte of `marks` is 0 or 1, so the product sums them into the
+         * top byte, which holds at most 8. */
+        continuations += (size_t)((marks * TB_UTF8_WORD_LOW_BITS) >> TB_UTF8_TOP_BYTE_SHIFT);
+        position += TB_UTF8_WORD_BYTES;
+    }
+    while (position < length)
+    {
+        if (tb_utf8_is_continuation((unsigned char)bytes[position]))
+        {
+            continuations++;
+        }
+        position++;
+    }
+    return length - continuations;
+}
+
+/* Walks a range as far as the first ill-formed sequence. Returns whether it
+ * reached the end; `*stop` receives where it stopped and, when `count` is
+ * not NULL, `*count` the scalars before that.
+ *
+ * The SIMD kernel checks as much of the text as it can at once; the scalar
+ * walk below goes on from where the kernel stopped, to find the exact place
+ * of a failure and to check the bytes after the last whole block. */
+static bool tb_utf8_walk(const char *bytes, size_t length, size_t *stop, size_t *count)
+{
+    const unsigned char *const units = (const unsigned char *)bytes;
+    const size_t checked = tb_utf8_kernel_valid_prefix(bytes, length);
+    size_t position = checked;
+    size_t found = {0};
+
+    while (position < length)
+    {
+        const size_t ascii = tb_utf8_ascii_run(bytes, length, position);
+        size_t width = {0};
+
+        position += ascii;
+        found += ascii;
+        if (position == length)
+        {
+            break;
+        }
+        width = tb_utf8_sequence_width(units, length, position);
+        if (width == 0)
+        {
+            break;
+        }
+        position += width;
+        found++;
+    }
+    *stop = position;
+    if (count != NULL)
+    {
+        *count = tb_utf8_count_valid(bytes, checked) + found;
+    }
+    return position == length;
+}
+
+bool tb_utf8_validate(const char *bytes, size_t length, size_t *error)
+{
+    TB_ASSERT(bytes != NULL || length == 0);
+    TB_ASSERT(error != NULL);
+    return tb_utf8_walk(bytes, length, error, NULL);
 }
 
 bool tb_utf8_count(const char *bytes, size_t length, size_t *count)
 {
-    size_t position = {0};
+    size_t stop = {0};
     size_t found = {0};
-    uint32_t scalar = {0};
+
     TB_ASSERT(bytes != NULL || length == 0);
     TB_ASSERT(count != NULL);
-    while (position < length)
+    if (!tb_utf8_walk(bytes, length, &stop, &found))
     {
-        if (!tb_utf8_decode(bytes, length, position, &scalar, &position))
-        {
-            return false;
-        }
-        found++;
+        return false;
     }
     *count = found;
     return true;

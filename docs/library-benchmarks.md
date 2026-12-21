@@ -36,7 +36,7 @@ half.
 | Category | Weight | Rows that count |
 | --- | --- | --- |
 | Correctness and reliability | 20 | The suite, the sanitizers and the analyzers on every platform; N, K's soak |
-| Primitive API quality | 15 | A, B, the standards of ownership, errors, conventions and threading |
+| Primitive API quality | 15 | A, B, R, the standards of ownership, errors, conventions and threading |
 | Productivity API quality | 20 | The productivity targets, D, O |
 | Composability and customization | 15 | C, E, the three ways |
 | Performance | 10 | The performance rows |
@@ -174,6 +174,23 @@ no change to the core, linked statically and loaded dynamically.
 | Every parameter and result is documented | `tools/check_api_docs.py`, with a ratchet (`tools/api_docs_baseline.txt`): 58 findings left, 53 of them in `app.h`, `game_loop.h` and `options_menu.h`, which were being reshaped (#723) | Partial |
 | Every public function states ownership, lifetime, errors and preconditions where it has them | The same check: 646 of 672 functions that give a pointer or a handle say whose it is; failure is checked for results and pointers; preconditions are not checked. An audit of 250 of the 1,376 rewritten comments against their sources found none false by the comment's fault and eight incomplete (#741); 21 older comments name no result (#740). Eight functions are left unsaid until their behavior is decided (#722) | Partial |
 | A function of one layer names its counterpart | | Partial: `app.h`, `gui.h`, `canvas.h`, `sprite.h`, `input.h`, `camera2d.h`, `collision2d.h`, `fade.h`, `audio.h`, `mixer.h`, `save.h` and `data.h` do |
+
+### R. A competent string library
+
+Strings are what nearly every program handles, so they are held to the
+standard of a string library of their own: views and owned strings, strict
+UTF-8, the operations programs need, measured speed, and contracts that are
+proven. [Strings](strings.md) is the reference, and decision
+[0038](decisions/0038-string-library-benchmarks.md) records the benchmark.
+
+| What | Proof | Stands |
+| --- | --- | --- |
+| 1. Views that borrow, an owned string that grows, C strings on demand, the zero value valid | `text.h`, `text_builder.h`, `str.h`; `core_text_builder.the_zero_builder_is_empty_and_ready_on_the_heap`, `.growth_is_geometric_so_appending_is_linear`, `.finishing_hands_over_exactly_the_bytes_of_the_text`, `.a_builder_in_an_arena_is_released_with_the_arena` | Met |
+| 2. UTF-8: validation with the offset of the error, counting, decoding and encoding, walking both ways, no silent replacement, a fast path, exhaustive tests | `utf8.h`; `core_utf8.*`: every scalar round-trips, random bytes against a byte grammar, every bad byte at every position of 0 to 80 bytes, and random texts against a decoder of one scalar at a time; `core_utf8_kernels.*` holds the SIMD kernel to its contract | Met |
+| 3. Compare (also ignoring ASCII case), find and rfind, find any and not any, slices, concatenation, replace (once, `n` times, all; in place in a builder), split and join as views, ASCII case, hashing | `core_text.*`, with references for each: `random_replacements_agree_with_a_replacement_one_byte_at_a_time`, `split_then_join_gives_the_text_back`, `random_searches_agree_with_searches_one_byte_at_a_time`, `random_comparisons_ignoring_case_agree_with_folding_one_byte_at_a_time`, and the builder's `random_replacements_in_place_agree_with_making_a_new_text` | Met |
+| 4. Measured at 16 B to 1 MiB against `memchr`, `strlen`, `strstr`, `memcmp`, `memcpy` and a scalar loop: ASCII validation and search within 1.5 to 2 times `memchr`, other UTF-8 within 3 to 4 times the ASCII path, appends amortized | `tb_bench strings`. ASCII validation is faster than `memchr`, a search within 3% of it, and appends are amortized (at most 15 growths for 100,000 appends). Other UTF-8 is 15 times the ASCII path and 8.5 times `memchr` on NEON, and x64 is not yet measured (#770); slower cases are in #771 | Partial |
+| 5. Failure and contracts: allocation failure forced, sizes checked for overflow, every function's threading contract, immutable texts read by many threads | `core_text_builder.try_reserve_reports_what_reserve_would_end_the_process_for`, `.a_builder_that_cannot_grow_ends_the_process`, `core_text.splitting_and_replacing_the_empty_text_violate_the_contract` (a replacement too large for memory is refused before it allocates), the contract traps; `core_thread_safety.every_thread_can_read_one_text_and_build_its_own`; `source_checks.contracts` | Met |
+| 6. A builder and a formatter over an arena, UTF-16 conversion, and a console program on the string library that needs no window, GPU or Ruby | `tb_text_builder_append_format`, `tb_utf8_to_utf16`; `examples/text_search`, with `examples.text_search.holds_only_what_it_calls` | Met |
 
 ## Productivity
 
@@ -345,6 +362,7 @@ target.
 | The productivity layer against its primitive | Measured, not met (`tb_bench layers`): none of four pairs is within 5%. A canvas sprite costs four times its quad (#684); the input tick, the loop's step and a layout file are exceptions for the author to rule on (#687) |
 | A GUI of 1,000 widgets; 100,000 small tasks | Met; a batch from one thread slows with every worker (#686) |
 | 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Measured (`tb_bench --scale`, `benchmarks.every_case_at_scale_runs`), with findings (#685): assets are files through the VFS, and the data model's document is 50 MB, since `tb_data_load()` stops at 64 MiB |
+| Strings at 16 B to 1 MiB against the C library | Met for ASCII validation, search, comparison and appends; partial for other UTF-8 and unmeasured on x64 (R.4, #770, #771) |
 | 100,000 instances drawn | Not met: no instancing |
 | 100,000 and 1,000,000 entities | Waits: the ECS is an open question |
 

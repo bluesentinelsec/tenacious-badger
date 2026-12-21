@@ -137,6 +137,88 @@ bool tb_text_ends_with(tb_text text, tb_text suffix)
     return tb_text_matches_at(text, text.length - suffix.length, suffix);
 }
 
+/* Eight bytes at a time: a word of a text, read with memcpy so that the
+ * bytes need no alignment. */
+#define TB_TEXT_WORD_BYTES ((size_t)8)
+/* The same byte in each of a word's eight. */
+#define TB_TEXT_EACH_BYTE(value) ((uint64_t)0x0101010101010101u * (uint64_t)(value))
+/* The bit that tells an ASCII letter's cases apart. */
+#define TB_TEXT_CASE_BIT 0x20u
+
+/* The byte as a small ASCII letter if it is a capital one, else itself. */
+static unsigned char tb_text_fold_byte(unsigned char byte)
+{
+    if (byte >= 'A' && byte <= 'Z')
+    {
+        return (unsigned char)(byte | TB_TEXT_CASE_BIT);
+    }
+    return byte;
+}
+
+/* The bytes of a word that are ASCII letters from `first` to `last`, as the
+ * case bit of each. Adding to the low seven bits of a byte carries into its
+ * high bit exactly when the byte reaches a bound, and no carry crosses into
+ * the next byte; a byte whose own high bit is set is no letter. */
+static uint64_t tb_text_letters_of_word(uint64_t word, unsigned char first, unsigned char last)
+{
+    const uint64_t low_seven = word & TB_TEXT_EACH_BYTE(0x7F);
+    const uint64_t from_first = low_seven + TB_TEXT_EACH_BYTE(0x80 - first);
+    const uint64_t past_last = low_seven + TB_TEXT_EACH_BYTE(0x80 - last - 1);
+    const uint64_t letters = from_first & ~past_last & ~word & TB_TEXT_EACH_BYTE(0x80);
+
+    return letters >> 2;
+}
+
+/* A word with its capital ASCII letters made small. */
+static uint64_t tb_text_fold_word(uint64_t word)
+{
+    return word | tb_text_letters_of_word(word, 'A', 'Z');
+}
+
+int tb_text_compare_ascii_case(tb_text left, tb_text right)
+{
+    const size_t shorter = left.length < right.length ? left.length : right.length;
+    size_t index = 0;
+
+    TB_ASSERT_MSG(tb_text_is_valid(left), "a text with a length must have bytes");
+    TB_ASSERT_MSG(tb_text_is_valid(right), "a text with a length must have bytes");
+    /* Whole words that are equal once folded are passed at once; the bytes
+     * of the first word that differs are compared one at a time below. */
+    while (shorter - index >= TB_TEXT_WORD_BYTES)
+    {
+        uint64_t left_word = {0};
+        uint64_t right_word = {0};
+
+        memcpy(&left_word, left.bytes + index, TB_TEXT_WORD_BYTES);
+        memcpy(&right_word, right.bytes + index, TB_TEXT_WORD_BYTES);
+        if (tb_text_fold_word(left_word) != tb_text_fold_word(right_word))
+        {
+            break;
+        }
+        index += TB_TEXT_WORD_BYTES;
+    }
+    for (; index < shorter; index++)
+    {
+        const unsigned char left_byte = tb_text_fold_byte((unsigned char)left.bytes[index]);
+        const unsigned char right_byte = tb_text_fold_byte((unsigned char)right.bytes[index]);
+
+        if (left_byte != right_byte)
+        {
+            return left_byte < right_byte ? -1 : 1;
+        }
+    }
+    if (left.length == right.length)
+    {
+        return 0;
+    }
+    return left.length < right.length ? -1 : 1;
+}
+
+bool tb_text_equal_ascii_case(tb_text left, tb_text right)
+{
+    return left.length == right.length && tb_text_compare_ascii_case(left, right) == 0;
+}
+
 /* ---------------------------------------------------------------------------
  * Searching.
  * ------------------------------------------------------------------------- */
@@ -205,6 +287,63 @@ size_t tb_text_rspan(tb_text text, size_t begin, size_t end, tb_text set)
     end = tb_text_range_end(text, begin, end);
     tb_byte_set_add(&members, set.bytes, set.length);
     return tb_bytes_rspan(text.bytes, begin, end, &members);
+}
+
+/* ---------------------------------------------------------------------------
+ * Taking a text apart at a separator.
+ * ------------------------------------------------------------------------- */
+
+bool tb_text_cut(tb_text text, tb_text separator, tb_text *before, tb_text *after)
+{
+    size_t found = {0};
+
+    TB_ASSERT(before != NULL);
+    TB_ASSERT(after != NULL);
+    found = tb_text_find(text, 0, TB_TEXT_END, separator);
+    if (found == TB_TEXT_NOT_FOUND)
+    {
+        *before = text;
+        *after = tb_text_sub(text, text.length, TB_TEXT_END);
+        return false;
+    }
+    *before = tb_text_sub(text, 0, found);
+    *after = tb_text_sub(text, found + separator.length, TB_TEXT_END);
+    return true;
+}
+
+tb_text_splitter tb_text_split(tb_text text, tb_text separator)
+{
+    tb_text_splitter splitter = {0};
+
+    TB_ASSERT_MSG(tb_text_is_valid(text), "a text with a length must have bytes");
+    TB_ASSERT_MSG(tb_text_is_valid(separator), "a text with a length must have bytes");
+    TB_ASSERT_MSG(separator.length > 0, "a text cannot be split at the empty separator");
+    splitter.rest = text;
+    splitter.separator = separator;
+    return splitter;
+}
+
+bool tb_text_split_next(tb_text_splitter *splitter, tb_text *part)
+{
+    tb_text before = {0};
+    tb_text after = {0};
+
+    TB_ASSERT(splitter != NULL);
+    TB_ASSERT(part != NULL);
+    if (splitter->finished)
+    {
+        return false;
+    }
+    if (tb_text_cut(splitter->rest, splitter->separator, &before, &after))
+    {
+        *part = before;
+        splitter->rest = after;
+        return true;
+    }
+    *part = splitter->rest;
+    splitter->rest = after;
+    splitter->finished = true;
+    return true;
 }
 
 /* ---------------------------------------------------------------------------
@@ -355,6 +494,109 @@ tb_text tb_text_map(const tb_allocator *allocator, tb_text text, tb_text from, t
         bytes[index] = (char)mapped[(unsigned char)text.bytes[index]];
     }
     return tb_text_make(bytes, text.length);
+}
+
+/* Counts the occurrences tb_text_replace() replaces, at most `limit`. */
+static size_t tb_text_count_occurrences(tb_text text, tb_text pattern, size_t limit)
+{
+    size_t count = {0};
+    size_t position = {0};
+
+    while (count < limit)
+    {
+        const size_t found = tb_text_find(text, position, TB_TEXT_END, pattern);
+
+        if (found == TB_TEXT_NOT_FOUND)
+        {
+            break;
+        }
+        count++;
+        position = found + pattern.length;
+    }
+    return count;
+}
+
+tb_text tb_text_replace(const tb_allocator *allocator, tb_text text, tb_text pattern,
+                        tb_text replacement, size_t limit)
+{
+    size_t count = {0};
+    size_t removed = {0};
+    size_t added = {0};
+    size_t length = {0};
+    size_t read = {0};
+    size_t written = {0};
+    char *bytes = NULL;
+
+    TB_ASSERT_MSG(tb_text_is_valid(text), "a text with a length must have bytes");
+    TB_ASSERT_MSG(tb_text_is_valid(pattern), "a text with a length must have bytes");
+    TB_ASSERT_MSG(tb_text_is_valid(replacement), "a text with a length must have bytes");
+    TB_ASSERT_MSG(pattern.length > 0, "the empty pattern cannot be replaced");
+    count = tb_text_count_occurrences(text, pattern, limit);
+    /* Each occurrence lies inside the text, so what is removed is at most its
+     * length; what is added may overflow. */
+    removed = count * pattern.length;
+    if (!tb_size_multiply(count, replacement.length, &added) ||
+        !tb_size_add(text.length - removed, added, &length))
+    {
+        tb_memory_fail(1, SIZE_MAX, TB_TEXT_ALIGNMENT);
+    }
+    if (length == 0)
+    {
+        return tb_text_make(NULL, 0);
+    }
+    bytes = tb_text_new_bytes(allocator, length);
+    for (size_t replaced = 0; replaced < count; replaced++)
+    {
+        const size_t found = tb_text_find(text, read, TB_TEXT_END, pattern);
+
+        tb_text_copy_bytes(bytes + written, text.bytes + read, found - read);
+        written += found - read;
+        tb_text_copy_bytes(bytes + written, replacement.bytes, replacement.length);
+        written += replacement.length;
+        read = found + pattern.length;
+    }
+    tb_text_copy_bytes(bytes + written, text.bytes + read, text.length - read);
+    return tb_text_make(bytes, length);
+}
+
+/* Makes a copy of a text with each ASCII letter from `first` to `last` given
+ * the other case, a word at a time. */
+static tb_text tb_text_change_case(const tb_allocator *allocator, tb_text text, unsigned char first,
+                                   unsigned char last)
+{
+    char *bytes = NULL;
+    size_t index = 0;
+
+    TB_ASSERT_MSG(tb_text_is_valid(text), "a text with a length must have bytes");
+    bytes = tb_text_new_bytes(allocator, text.length);
+    while (text.length - index >= TB_TEXT_WORD_BYTES)
+    {
+        uint64_t word = {0};
+
+        memcpy(&word, text.bytes + index, TB_TEXT_WORD_BYTES);
+        /* The two cases of an ASCII letter differ in one bit. */
+        word ^= tb_text_letters_of_word(word, first, last);
+        memcpy(bytes + index, &word, TB_TEXT_WORD_BYTES);
+        index += TB_TEXT_WORD_BYTES;
+    }
+    for (; index < text.length; index++)
+    {
+        const unsigned char byte = (unsigned char)text.bytes[index];
+        const bool is_letter = byte >= first && byte <= last;
+
+        bytes[index] = (char)(is_letter ? byte ^ TB_TEXT_CASE_BIT : byte);
+    }
+    return tb_text_make(bytes, text.length);
+}
+
+tb_text tb_text_lower(const tb_allocator *allocator, tb_text text)
+{
+    return tb_text_change_case(allocator, text, 'A', 'Z');
+}
+
+tb_text tb_text_upper(const tb_allocator *allocator, tb_text text)
+{
+    return tb_text_change_case(allocator, text, 'a', 'z');
 }
 
 void tb_text_free(const tb_allocator *allocator, tb_text text)

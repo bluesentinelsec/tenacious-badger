@@ -381,6 +381,9 @@ all.
 
 The C library's rivals of the foundation modules (`snprintf`, `qsort`,
 `strstr`, `fopen`) are beside their cases in `fmt`, `sort`, `text` and `fs`.
+`strings` puts UTF-8, search, comparison, appends and hashing beside
+`memchr`, `strlen`, `strstr`, `memcmp`, `memcpy` and a scalar loop, at 16
+bytes to 1 MiB; [strings](strings.md#how-fast) has its numbers.
 
 ### The productivity layer beside its primitive
 
