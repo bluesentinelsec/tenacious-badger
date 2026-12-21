@@ -26,6 +26,10 @@
 /* Bytes one run of a case goes over, whatever the size of its text: a text
  * of 16 bytes is gone over 65,536 times, one of 1 MiB once. */
 #define STRINGS_WORK_BYTES ((size_t)1 << 20)
+/* A byte that is never in UTF-8, for the inputs that fail. A character
+ * literal, since a cast of 0xFF to a signed char is the implementation's to
+ * define. */
+#define STRINGS_NEVER_UTF8 '\xFF'
 
 static const size_t strings_sizes[] = {16, 64, 1024, 65536, (size_t)1 << 20};
 static const char *const strings_size_names[] = {"16 B", "64 B", "1 KiB", "64 KiB", "1 MiB"};
@@ -262,8 +266,8 @@ static void measure_validation(tb_bench *bench, size_t size, size_t work, const 
      * and in the last byte. */
     make_input(&early, size, work, strings_ascii);
     make_input(&late, size, work, strings_ascii);
-    early.bytes[size / 8] = (char)0xFF;
-    late.bytes[size - 1] = (char)0xFF;
+    early.bytes[size / 8] = STRINGS_NEVER_UTF8;
+    late.bytes[size - 1] = STRINGS_NEVER_UTF8;
 
     (void)tb_fmt_buffer(names[0], sizeof(names[0]), "validate UTF-8, %s", size_name);
     (void)tb_fmt_buffer(names[1], sizeof(names[1]), "find where UTF-8 fails, %s", size_name);
