@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 2936 functions the public
+`tools/c_cheatsheet.py` writes this page from the 2952 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -3750,6 +3750,27 @@ Room for the debug check that one thread at a time changes an object, for public
 ## Other headers
 
 Headers that tools/c_cheatsheet.py does not place in a group yet.
+
+### `badger/regex.h`
+
+Regular expressions over UTF-8 text, matched in time linear in the text, whatever the pattern.
+
+- `tb_regex_result tb_regex_compile(allocator, pattern, options, regex, error)`: Compile a pattern
+- `void tb_regex_destroy(tb_regex *regex)`: Release a compiled pattern
+- `size_t tb_regex_group_count(const tb_regex *regex)`: The groups of a pattern, the whole match, group 0, included
+- `size_t tb_regex_group_index(const tb_regex *regex, tb_text name)`: The number of the group of a name
+- `tb_text tb_regex_group_name(const tb_regex *regex, size_t group)`: The name of a group
+- `tb_text tb_regex_pattern(const tb_regex *regex)`: The text a pattern was compiled from
+- `const char *tb_regex_result_name(tb_regex_result result)`: The name of a result
+- `tb_regex_matcher *tb_regex_matcher_create(const tb_allocator *allocator, const tb_regex *regex)`: Make the state for matching one pattern on one thread
+- `void tb_regex_matcher_destroy(tb_regex_matcher *matcher)`: Release a matcher
+- `bool tb_regex_find(matcher, input, start, groups, group_count)`: Find the leftmost match at or after an offset
+- `bool tb_regex_span_found(tb_regex_span span)`: Whether a group took part in a match
+- `tb_text tb_regex_span_text(tb_text input, tb_regex_span span)`: The text of a span
+- `tb_regex_iterator tb_regex_iterate(tb_regex_matcher *matcher, tb_text input)`: Begin going over every match of a text, in order and apart
+- `bool tb_regex_next(tb_regex_iterator *iterator, tb_regex_span *groups, size_t group_count)`: The next match
+- `tb_regex_result tb_regex_replace(output, matcher, input, replacement, limit, count, error)`: Append a text to a builder with its matches replaced
+- `bool tb_regex_search(regex, input, groups, group_count)`: Find the leftmost match, without a matcher of the caller's
 
 ### `badger/text_builder.h`
 

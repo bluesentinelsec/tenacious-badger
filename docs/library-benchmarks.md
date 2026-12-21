@@ -36,7 +36,7 @@ half.
 | Category | Weight | Rows that count |
 | --- | --- | --- |
 | Correctness and reliability | 20 | The suite, the sanitizers and the analyzers on every platform; N, K's soak |
-| Primitive API quality | 15 | A, B, R, the standards of ownership, errors, conventions and threading |
+| Primitive API quality | 15 | A, B, R, S, the standards of ownership, errors, conventions and threading |
 | Productivity API quality | 20 | The productivity targets, D, O |
 | Composability and customization | 15 | C, E, the three ways |
 | Performance | 10 | The performance rows |
@@ -191,6 +191,23 @@ proven. [Strings](strings.md) is the reference, and decision
 | 4. Measured at 16 B to 1 MiB against `memchr`, `strlen`, `strstr`, `memcmp`, `memcpy` and a scalar loop: ASCII validation and search within 1.5 to 2 times `memchr`, other UTF-8 within 3 to 4 times the ASCII path, appends amortized | `tb_bench strings`. ASCII validation is faster than `memchr`, a search within 3% of it, and appends are amortized (at most 15 growths for 100,000 appends). Other UTF-8 is 15 times the ASCII path and 8.5 times `memchr` on NEON, and x64 is not yet measured (#770); slower cases are in #771 | Partial |
 | 5. Failure and contracts: allocation failure forced, sizes checked for overflow, every function's threading contract, immutable texts read by many threads | `core_text_builder.try_reserve_reports_what_reserve_would_end_the_process_for`, `.a_builder_that_cannot_grow_ends_the_process`, `core_text.splitting_and_replacing_the_empty_text_violate_the_contract` (a replacement too large for memory is refused before it allocates), the contract traps; `core_thread_safety.every_thread_can_read_one_text_and_build_its_own`; `source_checks.contracts` | Met |
 | 6. A builder and a formatter over an arena, UTF-16 conversion, and a console program on the string library that needs no window, GPU or Ruby | `tb_text_builder_append_format`, `tb_utf8_to_utf16`; `examples/text_search`, with `examples.text_search.holds_only_what_it_calls` | Met |
+
+### S. A competent regex library
+
+Regular expressions are held to the standard of a regex library of their
+own: exactly the safe subset of the syntax, matched in time linear in the
+text, on the string library's views, with contracts that are proven.
+[Regular expressions](regex.md) is the reference, and decision
+[0039](decisions/0039-regex-library.md) records the benchmark.
+
+| What | Proof | Stands |
+| --- | --- | --- |
+| 1. The syntax: literals, alternation, greedy and lazy counted repetition, classes and their escapes, anchors, groups of every kind, bounded lookahead, `\p{...}` and scripts, case-insensitive, multiline and dot-all; and the refusal at compile time, with offset, length and reason, of backreferences, recursion, subroutine calls, conditionals, lookbehind and unbounded lookahead | `regex.h`; `core_regex.*`: a table for each kind of syntax, `every_unsafe_or_unknown_form_is_refused_where_it_is_written` (51 refusals, each with its result, offset and length), `the_limits_are_reached_exactly_and_refused_one_past` (nesting 250, counts 1,000, groups 1,000, lookahead 256), `the_empty_pattern_and_the_empty_text_match_as_documented`. Bounded lookbehind is refused too, for the author to rule on (#775) | Met |
+| 2. Matches on code-point boundaries; numbered and named groups, including those that did not take part; leftmost-first, empty matches and iteration documented; a matched view used with the string library | `core_regex.matches_over_two_three_and_four_byte_text_take_whole_characters`, `.groups_capture_by_number_and_by_name_and_may_not_take_part`, `.a_matched_view_is_used_directly_with_the_string_library`, `.random_patterns_match_as_a_backtracking_reference_does` (3,000 random patterns over 1- to 4-byte text, every group compared) | Met |
+| 3. Linear time for every accepted pattern, measured at 16 B to 1 MiB: literals, classes, alternation, captures, lookahead, Unicode beside ASCII, compile time, adversarial patterns; beside `memchr`, `strstr`, a scalar loop and the system's `regexec` | `tb_bench regex`: the time per byte is the same at every size for every pattern, `(a*)*b` and `(?:a?){30}a{30}b` included (`core_regex.patterns_that_make_a_backtracker_exponential_finish_on_long_text` runs them on 64 KiB). A literal is as fast as `memchr`; `[0-9]+` is 4 times a byte loop; patterns with classes are 13 to 42 ns a byte, faster than macOS's `regexec` but not yet a DFA's speed (#774); x64 is not yet measured (#774) | Partial |
+| 4. An immutable pattern shared by threads; reusable match state, so that matching allocates nothing; spans and `tb_text` views; the threading contract; an independent consumer | `core_regex.a_pattern_and_a_matcher_take_all_their_memory_from_their_allocators` (no allocation in 200 searches), `.one_matcher_is_reused_across_texts_and_searches`, `.a_matched_view_is_used_directly_with_the_string_library` (the text freed after the match); `core_thread_safety.every_thread_can_match_one_compiled_pattern`; `examples/regex_search`, built alone against the installed SDK | Met |
+| 5. Errors with a location, nothing silent, no read past the input, no invalid UTF-8 returned, fail-fast allocation | Every result of `tb_regex_result` is tested; `core_regex.bytes_that_are_not_utf8_match_nothing_so_a_match_is_always_utf8`, `.random_texts_never_yield_a_match_that_splits_a_character` (random bytes, every match checked), `.running_out_of_memory_ends_the_program_as_every_allocation_does`, `.a_call_that_breaks_its_contract_is_caught`, under AddressSanitizer in CI | Met |
+| 6. Unicode: no sequence split, the ASCII and Unicode policy of `\w \d \s \b` documented, `\p` tested, case-insensitive matching tested on ASCII and Unicode, vectors with U+FFFD and 4-byte sequences | `core_regex.the_word_classes_are_ascii_unless_the_unicode_flag_is_set`, `.unicode_properties_and_scripts_match_their_characters`, `.case_is_ignored_by_simple_unicode_folding_on_ascii_and_beyond` (k, K and KELVIN SIGN; σ, Σ and ς; ß and ẞ; Deseret); `core_unicode_data.*` holds the generated tables to their order | Met |
 
 ## Productivity
 
@@ -363,6 +380,7 @@ target.
 | A GUI of 1,000 widgets; 100,000 small tasks | Met; a batch from one thread slows with every worker (#686) |
 | 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Measured (`tb_bench --scale`, `benchmarks.every_case_at_scale_runs`), with findings (#685): assets are files through the VFS, and the data model's document is 50 MB, since `tb_data_load()` stops at 64 MiB |
 | Strings at 16 B to 1 MiB against the C library | Met for ASCII validation, search, comparison and appends; partial for other UTF-8 and unmeasured on x64 (R.4, #770, #771) |
+| Regular expressions at 16 B to 1 MiB, linear on adversarial patterns | Met for linear time and literals (as fast as `memchr`); patterns with classes at 13 to 42 ns a byte await a lazy DFA, and x64 is unmeasured (S.3, #774) |
 | 100,000 instances drawn | Not met: no instancing |
 | 100,000 and 1,000,000 entities | Waits: the ECS is an open question |
 

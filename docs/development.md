@@ -23,6 +23,7 @@ The foundation layer so far, one public header per module under
 | `frame_memory.h` | [Frame memory](memory.md#frame-memory): an arena for each thread, released when its frame's memory comes round again |
 | `array.h`, `bit.h`, `ring.h`, `list.h`, `table.h`, `set.h`, `sort.h` | [Collections](collections.md): a dynamic array, a bit vector, a ring, an intrusive list, a hash table, a set, and sorting |
 | `str.h`, `text.h`, `fmt.h`, `atom.h`, `hash.h` | [Strings](strings.md): C strings, text values, formatted output, atoms, and hash functions |
+| `regex.h` | [Regular expressions](regex.md): patterns matched in linear time over UTF-8, with groups as spans and views |
 | `decimal.h` | [Floating-point text that reads back](strings.md#floating-point-text-that-reads-back): the shortest text of a `double`, and reading text into one |
 | `platform.h` | [Native platform interfaces](platforms.md): the clock, sleeping and pacing, abort, writing to stderr without the C library, and atomic values |
 | `thread.h` | [Threads, mutexes, condition variables, semaphores, and thread-local values](platforms.md#threads-mutexes-and-condition-variables) |
@@ -426,6 +427,7 @@ replaces:
 | `fflush` | `tb_fmt_flush` | [`fmt.h`](strings.md#formatting) |
 | `strlen`, `strcmp`, `strncmp`, `strchr`, `strrchr`, `strstr`, `strspn`, `strcspn`, `strpbrk` | `tb_str_length`, `tb_str_equal`, `tb_str_compare`, `tb_str_find_char`, `tb_str_find`, `tb_str_span`, `tb_str_find_any` | [`str.h`](strings.md#c-strings) |
 | `strcpy`, `strncpy`, `strcat`, `strncat`, `strtok`, and their relatives | `tb_str_dup`, `tb_str_sub`, `tb_str_cat`, `tb_str_join`, `tb_fmt_buffer` | [`str.h`](strings.md#c-strings) |
+| `regcomp`, `regexec`, `regfree`, `<regex.h>` | `tb_regex_compile`, `tb_regex_find`, `tb_regex_destroy` | [`regex.h`](regex.md) |
 | `assert`, `static_assert`, `_Static_assert`, `<assert.h>` | `TB_ASSERT`, `TB_ASSERT_MSG`, `TB_STATIC_ASSERT` | `assert.h` |
 | `abort` | `TB_ASSERT`, or `tb_platform_abort` after reporting | [`platform.h`](platforms.md#abnormal-termination) |
 | `timespec_get`, `clock_gettime`, `QueryPerformanceCounter`, `mach_absolute_time`, and other native clocks | `tb_platform_clock_nanoseconds` | [`platform.h`](platforms.md#clock) |

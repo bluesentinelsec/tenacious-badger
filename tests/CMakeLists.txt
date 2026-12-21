@@ -146,6 +146,7 @@ set(TB_TEST_CASE_SOURCES
     core/path_test.c
     core/pool_test.c
     core/progress_test.c
+    core/regex_test.c
     core/result_test.c
     core/ring_test.c
     core/rng_test.c
@@ -543,6 +544,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     core/fs_transaction_test.c
     core/math_kernels_test.c
     core/utf8_kernels_test.c
+    core/unicode_data_test.c
     core/reserved_arena_failure_test.c
     codec/crc32_table_test.c
     font/font_embedded_cache_test.c

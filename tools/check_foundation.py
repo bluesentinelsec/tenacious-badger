@@ -220,8 +220,13 @@ SIMD = rule('badger/math.h', 'docs/math.md', {
         '<immintrin.h> <intrin.h> <arm_neon.h>',
 })
 
+PATTERNS = rule('badger/regex.h', 'docs/regex.md', {
+    'tb_regex_compile and tb_regex_find, which match in linear time on every platform':
+        'regcomp regexec regfree regerror <regex.h>',
+})
+
 RULES = [ALLOCATION, FORMATTING, STRINGS, FAILURES, TIMING, ATOMICS, THREADS, PROCESSORS,
-         SYSTEM, RANDOMNESS, GENERATORS, LIBRARIES, SORTING, COLLECTIONS, FILES, SIMD]
+         SYSTEM, RANDOMNESS, GENERATORS, LIBRARIES, SORTING, COLLECTIONS, FILES, SIMD, PATTERNS]
 FORBIDDEN = {name: entry for group in RULES for name, entry in group.items()}
 PREFIXES = sorted((name[:-1] for name in FORBIDDEN if name.endswith('*')), key=len, reverse=True)
 
@@ -342,6 +347,9 @@ AUTHORIZED = {
     'benchmarks/core/strings_bench.c': (
         {'strlen', 'strstr'},
         'measures the C library beside badger/utf8.h and badger/text.h'),
+    'benchmarks/core/regex_bench.c': (
+        {'strstr'},
+        'measures the C library beside badger/regex.h'),
     'benchmarks/core/text_bench.c': (
         {'strstr', 'strrchr', 'strcspn'},
         'measures the C library beside badger/str.h'),
@@ -355,7 +363,7 @@ AUTHORIZED = {
         'process has cost around every run without calling the engine it measures'),
     'benchmarks/platform/posix/native_posix.c': (
         {'<pthread.h>', 'pthread_*', 'open', 'write', 'read', 'close', 'mmap', 'mprotect',
-         'munmap', 'getrusage'},
+         'munmap', 'getrusage', '<regex.h>', 'regcomp', 'regexec', 'regfree'},
         'measures the POSIX calls beside the platform interfaces, and reads what the '
         'process has cost around every run without calling the engine it measures'),
     'benchmarks/platform/linux/native_linux.c': (

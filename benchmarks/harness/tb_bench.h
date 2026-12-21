@@ -292,6 +292,10 @@ void tb_bench_table(tb_bench *bench);
  * badger/text_builder.h and badger/hash.h at five sizes, beside the C library
  * and scalar references. */
 void tb_bench_strings(tb_bench *bench);
+/** @brief The regular expression benchmarks: badger/regex.h at four sizes, beside
+ * the C library, scalar references and the system's regexec, with compile time
+ * and adversarial patterns. */
+void tb_bench_regex(tb_bench *bench);
 /** @brief Benchmarks of the searches of badger/str.h and badger/text.h. */
 void tb_bench_text(tb_bench *bench);
 /** @brief Benchmarks of the mutex and the condition variable of badger/thread.h. */

@@ -1163,6 +1163,13 @@ Tests and agents may run on the author's real devices.
 | Splitter | A value that holds what is left of a text being split, giving the next part between separators as a view |
 | Scalar reference | The plain loop, a byte or a scalar at a time, that a fast path is tested against and measured beside |
 | Kernel | The form of an operation for one kind of processor, SSE2, NEON or portable C, chosen by the build |
+| Pattern (regular expression) | A regular expression compiled once into an immutable `tb_regex`, which any number of threads match with |
+| Matcher | The state one thread matches a pattern in, `tb_regex_matcher`: made once, reused for every search, allocating nothing once warm |
+| Span | A match or a group as the byte offsets of its start and end in the caller's text; `TB_REGEX_NO_MATCH` for a group that did not take part |
+| Pike VM | A matcher that follows every way through a pattern at once, a character at a time, with at most one thread at each instruction: time linear in the text |
+| Leftmost-first | The rule for which match is found: the one that begins earliest, and of those, the one a backtracking matcher would find first |
+| Prefilter | What lets a search skip text no match can begin in: a literal found by the string library, or the bytes every match begins with |
+| Case fold | Unicode's simple mapping of a character to the one its case-insensitive matches share; its orbit is every character that maps to the same |
 
 ## Open Questions
 

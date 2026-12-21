@@ -1151,3 +1151,23 @@ faster than `memchr` finds a byte, and other text about five times faster
 than before. Nothing changes in what they answer. `tb_bench strings`
 measures it all against the C library at 16 bytes to 1 MiB, and
 `examples/text_search` is a console program built on it. Nothing breaks.
+
+Regular expressions are held to the benchmarks of a competent regex library
+(decision 0039, benchmark S of the scorecard). The new `badger/regex.h`
+compiles a pattern once into an immutable `tb_regex` that threads share,
+and matches with a `tb_regex_matcher` that each thread keeps and that
+allocates nothing once warm. Matches are byte spans that become `tb_text`
+views. The syntax is the common core of Perl, RE2 and Rust: classes,
+`\d \w \s`, `\p{...}` with Unicode's categories and sixteen scripts,
+greedy and lazy counted repetition, anchors, numbered and named groups,
+lookahead of bounded length, and the `i`, `m`, `s` and `u` flags, with case
+ignored by Unicode's simple folding. Backreferences, lookbehind, recursion,
+conditionals and possessive forms are refused when a pattern is compiled,
+with the offset and the reason. Matching is a Pike VM, leftmost-first,
+in time linear in the text for every pattern: `(a*)*b` on a megabyte of
+`a` takes as long per byte as on sixteen. `tb_regex_iterate()`,
+`tb_regex_replace()` and `tb_regex_search()` are the productivity layer.
+`tb_bench regex` measures it beside `memchr`, `strstr` and the system's
+`regexec`, and `examples/regex_search` is a console program built on it.
+The engine now carries tables from the Unicode Character Database, under
+the Unicode License (NOTICE). Nothing breaks.
