@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 2952 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3086 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2911,20 +2911,18 @@ Text in a terminal's cells: how many cells a character takes, and where the char
 
 ### `badger/line_editor.h`
 
-A line editor, as readline is: a prompt, a line edited with Emacs's keys, a history to recall and search, and completion.
+A line editor, as readline is: a prompt, an entry edited with Emacs's keys, a history to recall and search, and completion, on a terminal.
 
 - `void tb_line_editor_create(const tb_line_editor_options *options, tb_line_editor **editor)`: Make a line editor
-- `void tb_line_editor_destroy(tb_line_editor *editor)`: Destroy a line editor, its history and its last line
-- `tb_line_result tb_line_editor_read(editor, terminal, prompt, line, length, error)`: Read a line from a terminal, edited as the file's comment says
+- `void tb_line_editor_destroy(tb_line_editor *editor)`: Destroy a line editor
+- `tb_line_result tb_line_editor_read(editor, terminal, prompt, line, length, error)`: Read an entry from a terminal, edited as the file's comment says
 - `tb_line_result tb_line_editor_read_plain(editor, reader, context, line, length)`: Read a line plainly
-- `void tb_line_editor_add_history(tb_line_editor *editor, const char *line)`: Add a line to the end of the history, unless it is empty or the same as the last
-- `size_t tb_line_editor_history_count(const tb_line_editor *editor)`: The lines in the history
-- `const char *tb_line_editor_history_line(const tb_line_editor *editor, size_t index)`: A line of the history, the oldest first
-- `void tb_line_editor_clear_history(tb_line_editor *editor)`: Forget every line of the history
-- `tb_fs_result tb_line_editor_load_history(tb_line_editor *editor, const char *path)`: Add the lines of a file to the history
-- `tb_fs_result tb_line_editor_save_history(const tb_line_editor *editor, const char *path)`: Write the history to a file, a line each, the oldest first, replacing the file whole
-- `void tb_line_completions_add(tb_line_completions *completions, const char *candidate)`: Offer a candidate, from a completion function
-- `void tb_line_completions_replace_from(tb_line_completions *completions, size_t start)`: Say where the text the candidates replace starts
+- `tb_edit_buffer *tb_line_editor_buffer(const tb_line_editor *editor)`: The buffer the editor edits
+- `tb_line_history *tb_line_editor_history(const tb_line_editor *editor)`: The history the editor recalls
+- `tb_completion *tb_line_editor_completion(const tb_line_editor *editor)`: The completion Tab uses
+- `tb_keymap *tb_line_editor_keymap(const tb_line_editor *editor)`: The editor's own keymap
+- `tb_edit_context *tb_line_editor_context(const tb_line_editor *editor)`: The edit context the keys act on
+- `bool tb_keystroke_from_terminal(const tb_terminal_event *event, tb_keystroke *key)`: The keystroke of a terminal's key event
 - `const char *tb_line_result_name(tb_line_result result)`: Name a result
 
 ### `badger/color.h`
@@ -3751,6 +3749,156 @@ Room for the debug check that one thread at a time changes an object, for public
 
 Headers that tools/c_cheatsheet.py does not place in a group yet.
 
+### `badger/completion.h`
+
+Completion: the word at a cursor, candidates for it from sources a program registers, matched and ranked, chosen among, and put in place of the word in an edit buffer.
+
+- `size_t tb_completion_word_spaced(tb_text text, size_t cursor, void *user)`: Find the word as a shell does
+- `size_t tb_completion_word_identifier(tb_text text, size_t cursor, void *user)`: Find the word as an identifier
+- `void tb_completion_create(const tb_completion_options *options, tb_completion **completion)`: Make a completion with no sources
+- `void tb_completion_destroy(tb_completion *completion)`: Destroy a completion, its sources and its candidates
+- `tb_completion_result tb_completion_add_source(completion, source)`: Register a source
+- `bool tb_completion_remove_source(tb_completion *completion, const char *name)`: Unregister a source
+- `size_t tb_completion_source_count(const tb_completion *completion)`: How many sources are registered
+- `const tb_completion_source *tb_completion_source_at(completion, index)`: A source, in the order registered
+- `size_t tb_completion_begin(tb_completion *completion, tb_text text, size_t cursor)`: Begin completing
+- `bool tb_completion_add(tb_completion *completion, const tb_completion_candidate *candidate)`: Add a candidate, from a source
+- `void tb_completion_set_start(tb_completion *completion, size_t start)`: Say, from a source, that the candidates replace the text from an earlier start
+- `size_t tb_completion_update(tb_completion *completion, tb_text text, size_t cursor)`: Match the candidates the sources gave against the word as typed further, without asking the sources again
+- `void tb_completion_cancel(tb_completion *completion)`: End completing, leaving any text as it is
+- `bool tb_completion_is_active(const tb_completion *completion)`: Whether completing is begun
+- `size_t tb_completion_count(const tb_completion *completion)`: How many candidates match the word
+- `size_t tb_completion_total(const tb_completion *completion)`: How many candidates the sources gave, matching or not, duplicates dropped
+- `const tb_completion_candidate *tb_completion_at(const tb_completion *completion, size_t index)`: A matching candidate, in rank order
+- `tb_completion_kind tb_completion_kind_at(const tb_completion *completion, size_t index)`: How a matching candidate matched
+- `size_t tb_completion_start(const tb_completion *completion)`: Where the text the candidates replace starts
+- `tb_text tb_completion_word(const tb_completion *completion)`: The word the candidates are matched against
+- `tb_text tb_completion_common(const tb_completion *completion)`: The longest text every matching candidate's text begins with, at a code point's boundary
+- `size_t tb_completion_selected(const tb_completion *completion)`: The selected candidate
+- `void tb_completion_select(tb_completion *completion, size_t index)`: Select a candidate
+- `size_t tb_completion_select_next(tb_completion *completion)`: Select the next candidate
+- `size_t tb_completion_select_previous(tb_completion *completion)`: Select the candidate before
+- `bool tb_completion_accept(tb_completion *completion, tb_edit_buffer *buffer)`: Put the selected candidate
+- `bool tb_completion_insert_common(tb_completion *completion, tb_edit_buffer *buffer)`: Put the text every matching candidate begins with in place of the word, when it is longer than the word
+- `void tb_completion_layout_of(completion, width, max_rows, page, descriptions, layout)`: Lay the matching candidates out in columns as wide as their widest display text, down then across, a page at...
+- `size_t tb_completion_layout_item(const tb_completion_layout *layout, size_t row, size_t column)`: The candidate at a row and a column of a page
+- `const char *tb_completion_result_name(tb_completion_result result)`: Name a result
+
+### `badger/edit_actions.h`
+
+The standard actions of a line editor, and Emacs's keys for them: an edit buffer, a line history and a completion driven by keys, for any front end to draw.
+
+- `void tb_edit_context_create(const tb_edit_context_options *options, tb_edit_context **context)`: Make an edit context over a buffer, recalling the newest entry first
+- `void tb_edit_context_destroy(tb_edit_context *context)`: Destroy a context
+- `void tb_edit_context_reset(tb_edit_context *context)`: Begin a new entry
+- `tb_edit_signal tb_edit_context_key(context, keymap, state, key)`: Handle a key
+- `tb_edit_signal tb_edit_context_paste(tb_edit_context *context, tb_text text)`: Insert pasted text at the cursor
+- `void tb_edit_context_signal(tb_edit_context *context, tb_edit_signal signal)`: Raise a signal, from an action
+- `tb_edit_buffer *tb_edit_context_buffer(const tb_edit_context *context)`: The buffer a context edits
+- `void tb_edit_context_shown(const tb_edit_context *context, tb_text *text, size_t *cursor)`: What a front end draws
+- `const tb_line_search *tb_edit_context_search(const tb_edit_context *context)`: The search under way
+- `size_t tb_edit_context_history_index(const tb_edit_context *context)`: Which entry of the history is recalled
+- `bool tb_edit_context_is_overwriting(const tb_edit_context *context)`: Whether typing replaces what is under the cursor
+- `void tb_edit_actions_define(tb_keymap *keymap)`: Define every standard action in a keymap, each acting on the #tb_edit_context it is invoked with
+- `void tb_edit_actions_bind_emacs(tb_keymap *keymap)`: Define the standard actions
+- `const char *tb_edit_signal_name(tb_edit_signal signal)`: Name a signal
+
+### `badger/edit_buffer.h`
+
+An edit buffer: text a user types, edited at a cursor, with a kill ring, undo and redo, and the change since it was last drawn.
+
+- `void tb_edit_buffer_create(const tb_edit_buffer_options *options, tb_edit_buffer **buffer)`: Make an empty edit buffer, its cursor at 0
+- `void tb_edit_buffer_destroy(tb_edit_buffer *buffer)`: Destroy an edit buffer, its text, its kill ring and its undo
+- `tb_text tb_edit_buffer_text(const tb_edit_buffer *buffer)`: The text
+- `size_t tb_edit_buffer_length(const tb_edit_buffer *buffer)`: The text's length
+- `size_t tb_edit_buffer_cursor(const tb_edit_buffer *buffer)`: Where the cursor is
+- `bool tb_edit_buffer_is_boundary(const tb_edit_buffer *buffer, size_t offset)`: Whether a position is a code point's boundary
+- `void tb_edit_buffer_set_cursor(tb_edit_buffer *buffer, size_t offset)`: Put the cursor at a position
+- `size_t tb_edit_buffer_boundary(buffer, offset, unit, direction)`: Where a move from a position would land, without moving
+- `bool tb_edit_buffer_move(tb_edit_buffer *buffer, tb_edit_unit unit, tb_edit_direction direction)`: Move the cursor by a unit
+- `bool tb_edit_buffer_move_line(tb_edit_buffer *buffer, tb_edit_direction direction)`: Move the cursor to the line before or after, at the same column in cells
+- `tb_edit_result tb_edit_buffer_insert(tb_edit_buffer *buffer, tb_text text)`: Insert text at the cursor
+- `tb_edit_result tb_edit_buffer_overwrite(tb_edit_buffer *buffer, tb_text text)`: Type text over what is at the cursor
+- `tb_edit_result tb_edit_buffer_replace(buffer, begin, end, text)`: Replace a range with text
+- `tb_edit_result tb_edit_buffer_set_text(tb_edit_buffer *buffer, tb_text text)`: Replace the whole text
+- `void tb_edit_buffer_clear(tb_edit_buffer *buffer)`: Empty the buffer and forget its undo
+- `bool tb_edit_buffer_delete(buffer, unit, direction)`: Delete from the cursor by a unit, without keeping what was deleted
+- `bool tb_edit_buffer_kill(tb_edit_buffer *buffer, tb_edit_unit unit, tb_edit_direction direction)`: Kill from the cursor by a unit
+- `bool tb_edit_buffer_kill_range(tb_edit_buffer *buffer, size_t begin, size_t end)`: Kill a range
+- `bool tb_edit_buffer_copy(tb_edit_buffer *buffer, size_t begin, size_t end)`: Keep a range in the kill ring without deleting it
+- `bool tb_edit_buffer_yank(tb_edit_buffer *buffer)`: Insert the newest kill at the cursor
+- `bool tb_edit_buffer_yank_pop(tb_edit_buffer *buffer)`: Replace what the last yank inserted with the next older kill, round the ring
+- `size_t tb_edit_buffer_kill_count(const tb_edit_buffer *buffer)`: How many kills the ring holds
+- `tb_text tb_edit_buffer_kill_at(const tb_edit_buffer *buffer, size_t index)`: A kill of the ring
+- `bool tb_edit_buffer_undo(tb_edit_buffer *buffer)`: Take back the last step of undo
+- `bool tb_edit_buffer_redo(tb_edit_buffer *buffer)`: Make again the last step taken back
+- `void tb_edit_buffer_seal(tb_edit_buffer *buffer)`: End the step of undo that is being made
+- `void tb_edit_buffer_begin_group(tb_edit_buffer *buffer)`: Start a group
+- `void tb_edit_buffer_end_group(tb_edit_buffer *buffer)`: End a group that tb_edit_buffer_begin_group() started
+- `size_t tb_edit_buffer_line_count(const tb_edit_buffer *buffer)`: How many lines the text is
+- `size_t tb_edit_buffer_line_of(const tb_edit_buffer *buffer, size_t offset)`: The line a position is on
+- `size_t tb_edit_buffer_line_start(const tb_edit_buffer *buffer, size_t line)`: Where a line starts
+- `size_t tb_edit_buffer_line_end(const tb_edit_buffer *buffer, size_t line)`: Where a line ends
+- `size_t tb_edit_buffer_column(const tb_edit_buffer *buffer, size_t offset)`: The column of a position
+- `void tb_edit_buffer_take_change(tb_edit_buffer *buffer, tb_edit_change *change)`: Say what changed since the last call
+- `void tb_edit_buffer_set_highlighter(buffer, highlighter, user)`: Give the buffer a highlighter
+- `size_t tb_edit_buffer_styles(buffer, begin, end, spans, capacity)`: The styles of a part of the text, from the highlighter, checked
+- `const char *tb_edit_result_name(tb_edit_result result)`: Name a result
+
+### `badger/keymap.h`
+
+Keystrokes and keymaps: keys as values, sequences of them bound to named actions, and the resolving of keys as they come.
+
+- `bool tb_keystroke_equal(const tb_keystroke *left, const tb_keystroke *right)`: Whether two keystrokes are the same key
+- `bool tb_keystroke_parse(text, keys, capacity, count, error_offset)`: Read a sequence of keystrokes from its text
+- `void tb_keystroke_format(const tb_keystroke *keys, size_t count, tb_text_builder *output)`: Write a sequence of keystrokes as text
+- `void tb_keymap_create(const tb_keymap_options *options, tb_keymap **keymap)`: Make an empty keymap
+- `void tb_keymap_destroy(tb_keymap *keymap)`: Destroy a keymap, its actions and its bindings
+- `tb_keymap_result tb_keymap_define(tb_keymap *keymap, const tb_keymap_action *action)`: Define an action
+- `bool tb_keymap_undefine(tb_keymap *keymap, const char *name)`: Undefine an action
+- `const tb_keymap_action *tb_keymap_find(const tb_keymap *keymap, const char *name)`: Find an action by name
+- `size_t tb_keymap_action_count(const tb_keymap *keymap)`: How many actions are defined
+- `const tb_keymap_action *tb_keymap_action_at(const tb_keymap *keymap, size_t index)`: An action, in the order they were first defined
+- `tb_keymap_result tb_keymap_bind(keymap, keys, count, action, error)`: Bind a sequence to an action
+- `tb_keymap_result tb_keymap_bind_text(keymap, keys, action, error)`: Bind a sequence written as text
+- `bool tb_keymap_unbind(tb_keymap *keymap, const tb_keystroke *keys, size_t count)`: Unbind a sequence
+- `size_t tb_keymap_binding_count(const tb_keymap *keymap)`: How many sequences are bound
+- `void tb_keymap_binding_at(const tb_keymap *keymap, size_t index, tb_keymap_binding *binding)`: A binding, in the order the sequences were first bound
+- `const tb_keymap_action *tb_keymap_lookup(keymap, keys, count)`: The action a whole sequence is bound to
+- `tb_keymap_outcome tb_keymap_feed(keymap, state, key, match)`: Feed a key
+- `void tb_keymap_invoke(const tb_keymap_match *match, void *target)`: Call the action a match found
+- `void tb_keymap_write_help(const tb_keymap *keymap, tb_text_builder *output)`: Write a help listing
+- `const char *tb_keymap_result_name(tb_keymap_result result)`: Name a result
+
+### `badger/line_history.h`
+
+A line history: the lines a user entered, to recall and to search, as a shell's or a REPL's.
+
+- `void tb_line_history_create(const tb_line_history_options *options, tb_line_history **history)`: Make an empty history
+- `void tb_line_history_destroy(tb_line_history *history)`: Destroy a history and its entries
+- `tb_line_history_result tb_line_history_add(history, text, time)`: Add a line as the newest entry, letting the oldest go when the history is full
+- `size_t tb_line_history_count(const tb_line_history *history)`: How many entries the history holds
+- `size_t tb_line_history_capacity(const tb_line_history *history)`: The most entries the history holds
+- `tb_line_history_entry tb_line_history_at(const tb_line_history *history, size_t index)`: An entry
+- `void tb_line_history_clear(tb_line_history *history)`: Forget every entry
+- `size_t tb_line_history_find(history, query, from, direction, matching, offset)`: Find the nearest entry that matches a query, from a position, one way
+- `void tb_line_history_encode(const tb_line_history *history, tb_text_builder *output)`: Write the history as text, an entry a line
+- `size_t tb_line_history_decode(tb_line_history *history, tb_text text, size_t *refused)`: Add the entries of a text that tb_line_history_encode() wrote, the oldest first
+- `tb_fs_result tb_line_history_load_file(history, path, refused)`: Add the entries of a file
+- `tb_fs_result tb_line_history_save_file(const tb_line_history *history, const char *path)`: Write the history to a file
+- `const char *tb_line_history_result_name(tb_line_history_result result)`: Name a result
+- `void tb_line_search_create(const tb_allocator *allocator, tb_line_search **search)`: Make an incremental search
+- `void tb_line_search_destroy(tb_line_search *search)`: Destroy a search
+- `void tb_line_search_start(search, history, direction)`: Start a search again
+- `bool tb_line_search_type(tb_line_search *search, const tb_line_history *history, tb_text text)`: Add text to the query
+- `bool tb_line_search_again(search, history, direction)`: Find the next match of the same query, past the one matched now, one way
+- `bool tb_line_search_erase(tb_line_search *search)`: Take back the last step, tb_line_search_type() or tb_line_search_again()
+- `tb_text tb_line_search_query(const tb_line_search *search)`: What is searched for
+- `size_t tb_line_search_index(const tb_line_search *search)`: The entry matched now
+- `size_t tb_line_search_offset(const tb_line_search *search)`: Where the query is in the entry matched now
+- `bool tb_line_search_failed(const tb_line_search *search)`: Whether the last step found nothing
+- `tb_line_history_direction tb_line_search_direction(const tb_line_search *search)`: Which way the search goes
+
 ### `badger/regex.h`
 
 Regular expressions over UTF-8 text, matched in time linear in the text, whatever the pattern.
@@ -3791,3 +3939,19 @@ A text builder: an owned string that grows as text is appended to it.
 - `const char *tb_text_builder_cstr(const tb_text_builder *builder)`: The text a builder holds
 - `tb_text tb_text_builder_finish(tb_text_builder *builder)`: Hand the text to the caller as a tb_text
 - `char *tb_text_builder_finish_cstr(tb_text_builder *builder, size_t *length)`: Hand the text to the caller as a C string
+
+### `badger/vt.h`
+
+VT sequences, written into a text builder: the cursor moved, shown or hidden, parts of a line or the screen erased, and styles set, for a program that draws on a terminal's main screen a part at a time.
+
+- `void tb_vt_cursor_to(tb_text_builder *output, size_t row, size_t column)`: Move the cursor to a cell
+- `void tb_vt_cursor_up(tb_text_builder *output, size_t rows)`: Move the cursor up
+- `void tb_vt_cursor_down(tb_text_builder *output, size_t rows)`: Move the cursor down
+- `void tb_vt_cursor_forward(tb_text_builder *output, size_t columns)`: Move the cursor right
+- `void tb_vt_cursor_back(tb_text_builder *output, size_t columns)`: Move the cursor left
+- `void tb_vt_cursor_column(tb_text_builder *output, size_t column)`: Move the cursor to a column of its row
+- `void tb_vt_show_cursor(tb_text_builder *output, bool visible)`: Show or hide the cursor
+- `void tb_vt_erase_line(tb_text_builder *output, tb_vt_erase part)`: Erase part of the cursor's line
+- `void tb_vt_erase_screen(tb_text_builder *output, tb_vt_erase part)`: Erase part of the screen
+- `void tb_vt_style(tb_text_builder *output, const tb_screen_style *style, tb_screen_colors colors)`: Set a style, from the terminal's default
+- `void tb_vt_reset_style(tb_text_builder *output)`: Go back to the terminal's default style

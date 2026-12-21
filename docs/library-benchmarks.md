@@ -36,7 +36,7 @@ half.
 | Category | Weight | Rows that count |
 | --- | --- | --- |
 | Correctness and reliability | 20 | The suite, the sanitizers and the analyzers on every platform; N, K's soak |
-| Primitive API quality | 15 | A, B, R, S, the standards of ownership, errors, conventions and threading |
+| Primitive API quality | 15 | A, B, R, S, T, the standards of ownership, errors, conventions and threading |
 | Productivity API quality | 20 | The productivity targets, D, O |
 | Composability and customization | 15 | C, E, the three ways |
 | Performance | 10 | The performance rows |
@@ -208,6 +208,24 @@ text, on the string library's views, with contracts that are proven.
 | 4. An immutable pattern shared by threads; reusable match state, so that matching allocates nothing; spans and `tb_text` views; the threading contract; an independent consumer | `core_regex.a_pattern_and_a_matcher_take_all_their_memory_from_their_allocators` (no allocation in 200 searches), `.one_matcher_is_reused_across_texts_and_searches`, `.a_matched_view_is_used_directly_with_the_string_library` (the text freed after the match); `core_thread_safety.every_thread_can_match_one_compiled_pattern`; `examples/regex_search`, built alone against the installed SDK | Met |
 | 5. Errors with a location, nothing silent, no read past the input, no invalid UTF-8 returned, fail-fast allocation | Every result of `tb_regex_result` is tested; `core_regex.bytes_that_are_not_utf8_match_nothing_so_a_match_is_always_utf8`, `.random_texts_never_yield_a_match_that_splits_a_character` (random bytes, every match checked), `.running_out_of_memory_ends_the_program_as_every_allocation_does`, `.a_call_that_breaks_its_contract_is_caught`, under AddressSanitizer in CI | Met |
 | 6. Unicode: no sequence split, the ASCII and Unicode policy of `\w \d \s \b` documented, `\p` tested, case-insensitive matching tested on ASCII and Unicode, vectors with U+FFFD and 4-byte sequences | `core_regex.the_word_classes_are_ascii_unless_the_unicode_flag_is_set`, `.unicode_properties_and_scripts_match_their_characters`, `.case_is_ignored_by_simple_unicode_folding_on_ascii_and_beyond` (k, K and KELVIN SIGN; σ, Σ and ς; ß and ẞ; Deseret); `core_unicode_data.*` holds the generated tables to their order | Met |
+
+### T. The REPL primitives
+
+A REPL, a line editor and a GUI's text field are made of the same parts:
+text edited at a cursor, a history, keys bound to actions, and completion.
+They are held to the standard of a readline of their own, made of primitives
+that know no terminal. [Editing](editing.md) is the reference, and decision
+[0040](decisions/0040-repl-primitives.md) records the benchmark.
+
+| What | Proof | Stands |
+| --- | --- | --- |
+| 1. A line editor's buffer: insert, delete, backspace and overwrite, by byte and code point; moves by character, word, line, buffer and column; a kill ring with kill, yank and yank-pop; bounded undo and redo; several lines; the region changed since it was drawn; syntax-coloring hooks; the buffer owns its text, views last until the next change, no globals | `edit_buffer.h`; `edit_buffer.*`: empty, one-line, several-line, ASCII and multi-byte text; `.undo_and_redo_restore_the_cursor`; `.thousands_of_random_edits` (5,000 random edits under the counting allocator, each change replayed on a copy drawn before it, then all undone and redone); `.the_change_since_drawing`; `.a_highlighters_ranges_are_checked`; the line editor drawn byte for byte (`terminal_line_editor.*`) | Met |
+| 2. History: append, previous and next, jump to an entry; persistence as strings, with the file apart; incremental search both ways; times; a size with eviction; entries apart from the buffer | `line_history.h`; `line_history.*`: `.eviction_round_the_ring`, `.an_incremental_search`, `.searches_that_match_nothing`, `.encoding_round_trip`, `.files`, `.a_hundred_thousand_entries`; `edit_actions.recalling_restores_the_buffer_exactly` and `.searching_restores_or_takes` (the buffer and its cursor given back exactly); `tb_bench edit` at 10,000 and 100,000 entries | Met |
+| 3. Key binding: a keystroke of characters, named keys, modifiers and sequences; a table of bindings to actions and callbacks; Emacs's defaults; rebinding while it runs; no terminal | `keymap.h`, `edit_actions.h`; `keymap.*`: `.sequences` (Escape, `C-x C-s`), `.conflicts_and_prefixes`, `.rebinding_while_it_runs`; `edit_actions.an_editor_driven_by_keys` (every edit by keys alone), `.actions_of_a_programs_own`; `terminal_line_editor.rebinding_keys` | Met |
+| 4. Completion: pluggable prefix extraction; candidates from a list or a function, filtered and ranked; prefix and subsequence matching documented; display, description and tag; next, previous, accept (replacing the prefix) and cancel; a layout in columns or pages; providers; an explicit session object | `completion.h`; `completion.*`: `.finding_the_word`, `.a_word_function_and_a_wider_start`, `.matching_by_prefix`, `.matching_ignoring_case` (beyond ASCII), `.matching_a_subsequence`, `.accepting_and_cancelling`, `.a_custom_provider`, `.columns_and_pages`, `.a_hundred_thousand_candidates` (linear, counted); `edit_actions.completing_with_tab`, `.cycling_through_candidates` | Met |
+| 5. A terminal: raw mode put back, keys read without blocking, the cursor placed, clearing, colors and attributes, resizes, partial updates | `terminal.h` (raw mode and its restore tested on a pseudo-terminal and a pseudoconsole, `platform_terminal_posix.*`, `platform_terminal_win32.*`), `vt.h` (`terminal_vt.*`: every sequence byte for byte, styles at 16, 256 and true colors and none), `terminal_vt.a_resize_redraws_the_line`, the line editor drawing only its own rows | Met |
+| 6. Help from the primitives: bindings with actions' names and descriptions, completion sources, candidates with descriptions | `tb_keymap_write_help()`; `edit_actions.a_help_listing_from_the_primitives` builds one from the keymap, the sources and the candidates; `examples/mini_repl`'s `keys` command (`examples.mini_repl.lists_its_keys`) | Met |
+| 7. Competent: a mini-REPL in a few dozen lines; explicit ownership; correct UTF-8; tested without a terminal; keystroke latency, large history search and large completion lists measured; the same primitives drive a terminal and a GUI REPL | `examples/mini_repl` (its wiring is `repl_open()` and `press()`), driven by keys with no terminal in its tests and by the line editor on one; `tb_bench edit`: a keystroke 0.34 µs in a line and 11.5 µs in 1 MiB, a key from the terminal to the line drawn 1.7 µs, history search 36 ns an entry, completion 116 to 201 ns a candidate. No GUI REPL exists yet to prove the last (#779, #780) | Partial |
 
 ## Productivity
 

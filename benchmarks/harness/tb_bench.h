@@ -296,6 +296,10 @@ void tb_bench_strings(tb_bench *bench);
  * the C library, scalar references and the system's regexec, with compile time
  * and adversarial patterns. */
 void tb_bench_regex(tb_bench *bench);
+/** @brief The editing benchmarks: a keystroke in buffers of three sizes and from a
+ * terminal to the line drawn, history searches of 10 000 and 100 000 entries
+ * beside strstr, completion of up to 100 000 candidates, and a keymap's keys. */
+void tb_bench_edit(tb_bench *bench);
 /** @brief Benchmarks of the searches of badger/str.h and badger/text.h. */
 void tb_bench_text(tb_bench *bench);
 /** @brief Benchmarks of the mutex and the condition variable of badger/thread.h. */

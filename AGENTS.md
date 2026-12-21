@@ -1085,7 +1085,7 @@ Tests and agents may run on the author's real devices.
 | Domain productivity | What the productivity layer does because it knows games: actions, pads and their players, fixed ticks, saved games, game menus; never a prerequisite of general productivity |
 | Maturity | Whether a public API is experimental, stable or deprecated; all are experimental until 1.0.0 |
 | Breaking change | A change after which a correct caller of a public API no longer builds or no longer behaves the same; ordinary before 1.0.0 |
-| Highlighter | A function of an application's that a text box asks for the ranges of its text in view drawn in colors of their own |
+| Highlighter | A function of an application's that a text box or an edit buffer asks for the ranges of its text in view drawn in styles of their own |
 | File browser | A widget that shows a directory's entries as a list or as icons, read a part an update |
 | File dialog | A file browser shown modally to open a file, save one, or choose a folder; drawn by the engine, never the operating system's |
 | Radial indicator | A ring filled round as far as a value is to its maximum: a cooldown, a charge |
@@ -1170,6 +1170,18 @@ Tests and agents may run on the author's real devices.
 | Leftmost-first | The rule for which match is found: the one that begins earliest, and of those, the one a backtracking matcher would find first |
 | Prefilter | What lets a search skip text no match can begin in: a literal found by the string library, or the bytes every match begins with |
 | Case fold | Unicode's simple mapping of a character to the one its case-insensitive matches share; its orbit is every character that maps to the same |
+| Edit buffer | Text a user types, edited at a cursor, with a kill ring, undo and redo, and the change since it was drawn (`badger/edit_buffer.h`); it knows no terminal or window |
+| Kill ring | The texts an edit buffer's kills deleted and kept, the newest first, which a yank puts back and a yank-pop goes round |
+| Change (of an edit buffer) | The range of the old text and of the new between which bytes may differ since a front end last drew, and whether the cursor moved |
+| Line history | The lines a user entered in a shell or a REPL, to recall and to search (`badger/line_history.h`); not a tool's undo, which is a history |
+| Incremental search | A search of the line history whose match follows its query as it is typed, a step of which can be taken back: Ctrl+R |
+| Keystroke | A key pressed with its modifiers, as a value, whatever sent it; written as text `C-x`, `M-Backspace` |
+| Keymap | A table of sequences of keystrokes bound to actions, fed a key at a time (`badger/keymap.h`) |
+| Action (of a keymap) | A named function with a description that a sequence of keystrokes is bound to: `kill-line`, `complete` |
+| Completion | The candidates for the word at a cursor, from sources, matched, ranked and chosen among, and the object that keeps them (`badger/completion.h`) |
+| Completion source | A function a program registers that adds candidates for a word, with their descriptions and tags |
+| Edit context | An edit buffer joined to a line history and a completion, which the standard actions of a line editor act on (`badger/edit_actions.h`) |
+| Signal (of an edit context) | What an action asks its front end to do, since it draws nothing: take the entry, ring, list the candidates, clear the screen |
 
 ## Open Questions
 

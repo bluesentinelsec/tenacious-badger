@@ -2,7 +2,8 @@
  * Unicode Character Database by tools/generate_unicode_data.py, and the
  * lookups over them. Private to the engine: regular expressions use them for
  * \p{...}, for \d, \w and \s over Unicode, and for matching without regard to
- * case. Decision 0039 says which properties there are.
+ * case; the edit buffer and completion use them for words and for matching
+ * without regard to case. Decision 0039 says which properties there are.
  *
  * Threading: thread-safe; the tables are constants. */
 #ifndef TB_CORE_UNICODE_DATA_H
@@ -67,5 +68,15 @@ bool tb_unicode_ranges_contain(const tb_unicode_range *ranges, size_t count, uin
 /* The fold entries for the code points from `first` to `last`: the index of
  * the first, and through `count` how many. */
 size_t tb_unicode_folds_between(uint32_t first, uint32_t last, size_t *count);
+
+/* A code point's simple case fold, as a key: the smallest code point of its
+ * orbit, so that two code points fold to the same key exactly when Unicode's
+ * simple case folding makes them match. "K", "k" and KELVIN SIGN fold to
+ * "K". A code point with no fold is its own key. */
+uint32_t tb_unicode_fold_key(uint32_t code_point);
+
+/* Whether a code point is of a word, as Unicode's \w has it (UTS #18): a
+ * letter, a mark, a number, or connector punctuation such as '_'. */
+bool tb_unicode_is_word(uint32_t code_point);
 
 #endif

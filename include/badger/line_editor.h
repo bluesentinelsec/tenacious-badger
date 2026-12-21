@@ -1,16 +1,20 @@
 /** @file line_editor.h
- * @brief A line editor, as readline is: a prompt, a line edited with Emacs's
- * keys, a history to recall and search, and completion.
+ * @brief A line editor, as readline is: a prompt, an entry edited with
+ * Emacs's keys, a history to recall and search, and completion, on a
+ * terminal.
  *
- * A command-line program asks for a line, and gets it once the user presses
- * Enter. While the user types, the editor moves over whole characters as the
- * user sees them, wide ones and those with combining marks included (see
- * badger/cells.h), and scrolls a line longer than the terminal sideways.
+ * A command-line program asks for an entry, and gets it once the user
+ * presses Enter. While the user types, the editor moves over whole
+ * characters as the user sees them, wide ones and those with combining
+ * marks included (see badger/cells.h), and scrolls a line longer than the
+ * terminal sideways. With `multiline`, an entry may have several lines,
+ * drawn a row each, as a REPL's unfinished expression is.
  *
  * @code
  * tb_line_editor *editor = NULL;
  * tb_line_editor_create(NULL, &editor);
- * (void)tb_line_editor_load_history(editor, history_path);
+ * tb_line_history *history = tb_line_editor_history(editor);
+ * (void)tb_line_history_load_file(history, history_path, NULL);
  * for (;;)
  * {
  *     const char *line = NULL;
@@ -25,32 +29,35 @@
  *     {
  *         break;
  *     }
- *     tb_line_editor_add_history(editor, line);
  *     ...
  * }
- * (void)tb_line_editor_save_history(editor, history_path);
+ * (void)tb_line_history_save_file(history, history_path);
  * tb_line_editor_destroy(editor);
  * @endcode
  *
- * **Keys.**
- * | Keys | What they do |
- * | --- | --- |
- * | Left, Ctrl+B; Right, Ctrl+F | Move a character |
- * | Alt+B, Ctrl+Left; Alt+F, Ctrl+Right | Move a word |
- * | Home, Ctrl+A; End, Ctrl+E | Move to the start or the end |
- * | Backspace, Ctrl+H; Delete | Delete the character before or under the cursor |
- * | Ctrl+D | Delete the character under the cursor; on an empty line, end the input |
- * | Ctrl+K; Ctrl+U | Cut to the end; cut to the start |
- * | Ctrl+W; Alt+Backspace; Alt+D | Cut the word before, back to a space; back to a word's start;
- * the word after | | Ctrl+Y | Paste what was cut last; cuts in a row are cut together | | Ctrl+T |
- * Swap the characters before and under the cursor | | Up, Ctrl+P; Down, Ctrl+N | Recall the history
- * | | Ctrl+R | Search the history as you type; Ctrl+R again for an older match, Enter to take it,
- * Escape or Ctrl+G to cancel | | Tab | Complete; a second Tab lists what is possible | | Ctrl+L |
- * Clear the screen | | Ctrl+C | Abandon the line: #TB_LINE_INTERRUPTED | | Enter | Take the line |
+ * **Made of primitives.** The editor is the terminal's productivity layer
+ * over the editing primitives: an edit buffer (badger/edit_buffer.h), a line
+ * history (badger/line_history.h), a completion (badger/completion.h) and a
+ * keymap (badger/keymap.h), joined by an edit context
+ * (badger/edit_actions.h), and drawn with VT sequences (badger/vt.h). Each
+ * is reached through the editor, and each but the buffer may be the
+ * caller's own instead, given in the options:
  *
- * A word is letters and digits; for Ctrl+W, anything but spaces. A paste,
- * where the terminal has bracketed paste on, is inserted as text, its control
- * characters and line endings as spaces.
+ * - **Keys** are Emacs's, as badger/edit_actions.h lists them. Rebind one
+ *   with tb_keymap_bind_text() on tb_line_editor_keymap(), or give a keymap
+ *   of your own.
+ * - **The history** keeps each entry taken, unless the options say not to.
+ *   Load and save it with tb_line_history_load_file() and
+ *   tb_line_history_save_file().
+ * - **Completion** has no source until one is added with
+ *   tb_completion_add_source() on tb_line_editor_completion(); then Tab
+ *   completes the word before the cursor.
+ * - **Colors** come from the buffer's highlighter
+ *   (tb_edit_buffer_set_highlighter()), each style it names drawn as the
+ *   options' table of styles says.
+ *
+ * A paste, where the terminal has bracketed paste on, is inserted as text,
+ * as tb_edit_context_paste() inserts it.
  *
  * **Without a terminal.** A program whose input is a pipe or a file reads its
  * lines with tb_line_editor_read_plain(), from standard input or a reader of
@@ -58,14 +65,19 @@
  *
  * @par Threading
  * Externally synchronized: the caller serializes every call that names the
- * same editor. Different editors are independent.
+ * same editor, or any of its primitives. Different editors are independent.
  */
 #ifndef TB_LINE_EDITOR_H
 #define TB_LINE_EDITOR_H
 
 #include "badger/allocator.h"
 #include "badger/api.h"
-#include "badger/file.h"
+#include "badger/completion.h"
+#include "badger/edit_actions.h"
+#include "badger/edit_buffer.h"
+#include "badger/keymap.h"
+#include "badger/line_history.h"
+#include "badger/screen.h"
 #include "badger/terminal.h"
 
 #include <stdbool.h>
@@ -74,27 +86,6 @@
 /** @brief A line editor. Created by tb_line_editor_create(); owned by the
  * caller; destroyed by tb_line_editor_destroy(). */
 typedef struct tb_line_editor tb_line_editor;
-
-/** @brief What a completion offers, filled in by the completion function. */
-typedef struct tb_line_completions tb_line_completions;
-
-/**
- * @brief Offer the completions of a line, on Tab.
- *
- * The function adds each candidate with tb_line_completions_add(). A
- * candidate replaces the text from where tb_line_completions_replace_from()
- * says, the start of the word before the cursor unless it says otherwise, up
- * to the cursor. A candidate that completes a whole word ends in a space,
- * when the caller wants one typed after it.
- *
- * @param context The context the options gave.
- * @param line The line, UTF-8, terminated; valid for the call.
- * @param length Bytes of `line`.
- * @param cursor Where the cursor is, in bytes.
- * @param completions Where to add candidates; valid for the call.
- */
-typedef void tb_line_completion_function(void *context, const char *line, size_t length,
-                                         size_t cursor, tb_line_completions *completions);
 
 /**
  * @brief Read input for tb_line_editor_read_plain(): up to `capacity` bytes,
@@ -113,11 +104,36 @@ typedef struct tb_line_editor_options
 {
     /** Where the editor gets its memory; NULL for the heap. Copied. */
     const tb_allocator *allocator;
-    /** The most lines the history holds; the oldest goes first. 0 for 1000. */
+    /** A history of the caller's to recall and keep entries in; NULL for the
+     * editor's own. Borrowed: it outlives the editor. */
+    tb_line_history *history;
+    /** With no history given, the most entries the editor's own holds; 0 for 1000. */
     size_t history_capacity;
-    /** What Tab calls; NULL for no completion. */
-    tb_line_completion_function *complete;
-    void *complete_context; /**< Passed to `complete`. */
+    /** Leave adding entries to the history to the caller. By default each
+     * entry taken is added, with no time. */
+    bool manual_history;
+    /** A completion of the caller's for Tab; NULL for the editor's own,
+     * which matches by prefix and has no source. Borrowed. */
+    tb_completion *completion;
+    /** A keymap of the caller's, whose actions act on an edit context, as
+     * the standard ones do; NULL for the editor's own, with Emacs's keys.
+     * Borrowed. */
+    const tb_keymap *keymap;
+    /** Edit entries of several lines, as tb_edit_context_options says. */
+    bool multiline;
+    /** With `multiline`, whether Enter takes the entry; NULL for always. */
+    tb_edit_complete_function *is_complete;
+    void *is_complete_user; /**< Given to `is_complete`. */
+    /** What the rows after an entry's first begin with, such as "... ":
+     * UTF-8, terminated, copied; NULL for nothing. It may hold SGR sequences. */
+    const char *continuation_prompt;
+    /** How each style the buffer's highlighter names is drawn, indexed by
+     * it; text in no range, and a style past the table, are drawn in the
+     * terminal's default. NULL for no colors. Borrowed: it outlives the editor. */
+    const tb_screen_style *styles;
+    size_t style_count; /**< Styles in `styles`. */
+    /** The colors the terminal shows; 0, automatic, reads the environment. */
+    tb_screen_colors colors;
 } tb_line_editor_options;
 
 /** @brief What reading a line came to. */
@@ -140,26 +156,28 @@ typedef enum tb_line_result
 TB_API void tb_line_editor_create(const tb_line_editor_options *options, tb_line_editor **editor);
 
 /**
- * @brief Destroy a line editor, its history and its last line.
+ * @brief Destroy a line editor: its buffer, and its own history, completion
+ * and keymap. Those the options gave are the caller's, and are left.
  * @param editor NULL is accepted and does nothing.
  */
 TB_API void tb_line_editor_destroy(tb_line_editor *editor);
 
 /**
- * @brief Read a line from a terminal, edited as the file's comment says.
+ * @brief Read an entry from a terminal, edited as the file's comment says.
  *
  * The terminal is put in raw mode for the read and given back as it was. The
- * prompt is written at the start of the line the cursor is on, and the line
- * after it; once the line is taken, or abandoned, the cursor goes to the
- * start of the next line.
+ * prompt is written at the start of the row the cursor is on, and the entry
+ * after it; once the entry is taken, or abandoned, the cursor goes to the
+ * start of the row after its last. The whole entry is drawn again, in one
+ * write, after each key.
  *
  * @param editor Required.
  * @param terminal Required: a terminal of the system, or a virtual one.
  * @param prompt UTF-8, terminated; NULL for none. It may hold SGR sequences
  * (`ESC [ ... m`), which take no cells.
- * @param[out] line Required: the line, UTF-8, terminated, on TB_LINE_OK;
- * owned by the editor, valid until its next read or its destruction. NULL
- * otherwise.
+ * @param[out] line Required: the entry, UTF-8, terminated, on TB_LINE_OK:
+ * the buffer's text, owned by the editor, valid until the buffer next
+ * changes, its next read or its destruction. NULL otherwise.
  * @param[out] length Required: bytes of the line; 0 otherwise.
  * @param[out] error Optional; says why on TB_LINE_SYSTEM_ERROR.
  * @return TB_LINE_OK; TB_LINE_INTERRUPTED on Ctrl+C; TB_LINE_END once the input has ended; or
@@ -188,69 +206,54 @@ TB_API tb_line_result tb_line_editor_read_plain(tb_line_editor *editor, tb_line_
                                                 void *context, const char **line, size_t *length);
 
 /**
- * @brief Add a line to the end of the history, unless it is empty or the
- * same as the last.
+ * @brief The buffer the editor edits: its text is the entry being read, and
+ * after a read, the entry it gave.
  * @param editor Required.
- * @param line Required: UTF-8, terminated. Copied; a line feed or carriage
- * return in it ends it.
+ * @return The editor's buffer, borrowed until the editor is destroyed. Never NULL.
  */
-TB_API void tb_line_editor_add_history(tb_line_editor *editor, const char *line);
+TB_API tb_edit_buffer *tb_line_editor_buffer(const tb_line_editor *editor);
 
 /**
- * @brief The lines in the history.
+ * @brief The history the editor recalls.
  * @param editor Required.
- * @return The count, 0 to the history's capacity.
+ * @return The history the options gave, or the editor's own, borrowed until the editor is
+ * destroyed. Never NULL.
  */
-TB_API size_t tb_line_editor_history_count(const tb_line_editor *editor);
+TB_API tb_line_history *tb_line_editor_history(const tb_line_editor *editor);
 
 /**
- * @brief A line of the history, the oldest first.
+ * @brief The completion Tab uses: add sources to it.
  * @param editor Required.
- * @param index Less than tb_line_editor_history_count().
- * @return The line, UTF-8, terminated; owned by the editor, valid until the history changes. Never
- * NULL.
+ * @return The completion the options gave, or the editor's own, borrowed until the editor is
+ * destroyed. Never NULL.
  */
-TB_API const char *tb_line_editor_history_line(const tb_line_editor *editor, size_t index);
+TB_API tb_completion *tb_line_editor_completion(const tb_line_editor *editor);
 
 /**
- * @brief Forget every line of the history.
+ * @brief The editor's own keymap, to rebind its keys while it runs.
  * @param editor Required.
+ * @return The editor's own keymap, borrowed until the editor is destroyed; NULL when the
+ * options gave one, which is the caller's.
  */
-TB_API void tb_line_editor_clear_history(tb_line_editor *editor);
+TB_API tb_keymap *tb_line_editor_keymap(const tb_line_editor *editor);
 
 /**
- * @brief Add the lines of a file to the history, as tb_line_editor_add_history()
- * adds them: a line each, the oldest first, in UTF-8.
+ * @brief The edit context the keys act on: for a custom action's caller,
+ * or to read what a search shows.
  * @param editor Required.
- * @param path The file, UTF-8, terminated; required.
- * @return #TB_FS_OK; #TB_FS_NOT_FOUND for no file, which a first run has;
- * or why it could not be read.
+ * @return The editor's context, borrowed until the editor is destroyed. Never NULL.
  */
-TB_API tb_fs_result tb_line_editor_load_history(tb_line_editor *editor, const char *path);
+TB_API tb_edit_context *tb_line_editor_context(const tb_line_editor *editor);
 
 /**
- * @brief Write the history to a file, a line each, the oldest first,
- * replacing the file whole, so that a reader never sees half of it.
- * @param editor Required.
- * @param path The file, UTF-8, terminated; required. Its directory must exist.
- * @return #TB_FS_OK, or why it could not be written.
+ * @brief The keystroke of a terminal's key event: its key, its scalar and
+ * its modifiers, Shift dropped from a character, whose case says it.
+ * @param event Required.
+ * @param[out] key Required: the keystroke when the event is a key; zero otherwise.
+ * @return true for a key event; false for any other.
+ * @par Threading Thread-safe.
  */
-TB_API tb_fs_result tb_line_editor_save_history(const tb_line_editor *editor, const char *path);
-
-/**
- * @brief Offer a candidate, from a completion function.
- * @param completions Required: the function's.
- * @param candidate Required: UTF-8, terminated. Copied.
- */
-TB_API void tb_line_completions_add(tb_line_completions *completions, const char *candidate);
-
-/**
- * @brief Say where the text the candidates replace starts.
- * @param completions Required: the function's.
- * @param start A byte offset of the line, at most the cursor's, at the start
- * of a character.
- */
-TB_API void tb_line_completions_replace_from(tb_line_completions *completions, size_t start);
+TB_API bool tb_keystroke_from_terminal(const tb_terminal_event *event, tb_keystroke *key);
 
 /** @brief Name a result, for a log: "interrupted".
  * @param result Any value; one that is no result is named "unknown result".
