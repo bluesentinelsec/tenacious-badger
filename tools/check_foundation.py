@@ -89,8 +89,10 @@ STRINGS = rule('badger/str.h', 'docs/strings.md', {
     'tb_str_dup, tb_str_sub, tb_str_cat, or tb_str_join; tb_fmt_buffer for a buffer of your own':
         'strcpy strncpy strcat strncat strlcpy strlcat stpcpy stpncpy strcpy_s strncpy_s '
         'strcat_s strncat_s',
-    'tb_str_find_any with tb_str_sub, or badger/text.h for parts that are not copied':
+    'tb_text_split or tb_text_cut, whose parts are not copied':
         'strtok strtok_r strtok_s strsep',
+    'tb_text_compare_ascii_case or tb_text_equal_ascii_case':
+        'strcasecmp strncasecmp _stricmp _strnicmp stricmp strnicmp',
 })
 
 FAILURES = rule('badger/assert.h', 'include/badger/assert.h', {
@@ -212,7 +214,8 @@ FILES = rule('badger/file.h', 'docs/files.md', {
 })
 
 SIMD = rule('badger/math.h', 'docs/math.md', {
-    'badger/math.h, or a kernel in src/core/math_kernels.h for the build to choose by processor':
+    'badger/math.h, or a kernel in src/core/math_kernels.h or src/core/utf8_kernels.h for the '
+    'build to choose by processor':
         '<xmmintrin.h> <emmintrin.h> <pmmintrin.h> <tmmintrin.h> <smmintrin.h> <nmmintrin.h> '
         '<immintrin.h> <intrin.h> <arm_neon.h>',
 })
@@ -300,6 +303,10 @@ AUTHORIZED = {
         {'<xmmintrin.h>'}, 'implements the kernels of badger/math.h for x64'),
     'src/core/math_neon.c': (
         {'<arm_neon.h>'}, 'implements the kernels of badger/math.h for 64-bit ARM'),
+    'src/core/utf8_sse2.c': (
+        {'<emmintrin.h>'}, 'implements the validation kernel of badger/utf8.h for x64'),
+    'src/core/utf8_neon.c': (
+        {'<arm_neon.h>'}, 'implements the validation kernel of badger/utf8.h for 64-bit ARM'),
     'include/badger/assert.h': (
         {'_Static_assert'},
         'defines TB_STATIC_ASSERT'),
@@ -332,6 +339,9 @@ AUTHORIZED = {
     'benchmarks/core/sort_bench.c': (
         {'qsort'},
         'measures the C library beside badger/sort.h'),
+    'benchmarks/core/strings_bench.c': (
+        {'strlen', 'strstr'},
+        'measures the C library beside badger/utf8.h and badger/text.h'),
     'benchmarks/core/text_bench.c': (
         {'strstr', 'strrchr', 'strcspn'},
         'measures the C library beside badger/str.h'),

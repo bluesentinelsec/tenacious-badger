@@ -7,6 +7,7 @@ under `include/badger/`, which is its API reference.
 | --- | --- | --- |
 | [C strings](#c-strings) | `str.h` | Searching, comparing, and building NUL-terminated strings. |
 | [Text](#text) | `text.h` | A length and a pointer: substrings without copying, any bytes, no terminator. |
+| [Text builder](#text-builder) | `text_builder.h` | One growing string: appends, formatting and replacement in place, then a text or a C string. |
 | [Formatting](#formatting) | `fmt.h` | printf-style output to a buffer, a new string, a stream, or any function. |
 | [Atoms](#atoms) | `atom.h`, `hash.h` | Names stored once, so that equal names are the same pointer. |
 
@@ -49,6 +50,31 @@ byte offsets. `tb_utf8_decode` returns a scalar and the next offset;
 `tb_utf8_previous` walks back from a boundary; `tb_utf8_boundary` finds a safe
 cut at or before an arbitrary byte offset. Code points are not grapheme
 clusters or display widths.
+
+**Slicing by characters.** `tb_utf8_offset` turns a count of scalars into a
+byte offset, and `tb_text_sub` takes the part between two of them without
+copying:
+
+```c
+size_t begin = 0;
+size_t end = 0;
+
+if (tb_utf8_offset(text.bytes, text.length, 0, 2, &begin) &&
+    tb_utf8_offset(text.bytes, text.length, begin, 3, &end))
+{
+    const tb_text three = tb_text_sub(text, begin, end); /* scalars 2, 3 and 4 */
+}
+```
+
+**Fast paths.** Validation and counting take ASCII 16 bytes at a time in
+portable C, and a SIMD kernel checks the rest 16 bytes at a time: SSE2 on
+x64, NEON on 64-bit ARM, chosen by the build as the kernels of `math.h` are
+(`src/core/utf8_kernels.h`). A kernel only says how far the text is known to
+be valid; the scalar walk finishes the text and finds where an error starts,
+so every form gives the same answers. The tests hold each of them to a
+decoder that reads one scalar at a time, for every position of a bad byte in
+texts of 0 to 80 bytes and for random texts, and hold the kernel itself to
+stopping only at the start of a character.
 
 The module follows [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) and the
 [Unicode encoding forms](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G7404).
@@ -158,9 +184,14 @@ if (tb_text_ends_with(name, TB_TEXT(".png")))
 | The text of a C string or of bytes | `tb_text_from_cstr(string)`, `tb_text_make(bytes, length)` |
 | A part, without copying | `tb_text_sub(text, begin, end)`, `tb_text_trim(text, set)` |
 | Compare | `tb_text_compare`, `tb_text_equal`, `tb_text_starts_with`, `tb_text_ends_with`, `tb_text_matches_at` |
+| Compare, ignoring the case of A to Z | `tb_text_compare_ascii_case`, `tb_text_equal_ascii_case` |
 | Search | `tb_text_find_char`, `tb_text_find_any`, `tb_text_find`, `tb_text_span`, each with an `r` form |
+| Cut in two at a separator, without copying | `tb_text_cut(text, separator, &before, &after)` |
+| Split at a separator, without copying | `tb_text_split(text, separator)`, then `tb_text_split_next(&splitter, &part)` |
 | A copy that owns its bytes | `tb_text_copy(allocator, text)`, `tb_text_to_cstr(allocator, text)` |
 | Build | `tb_text_cat`, `tb_text_join`, `tb_text_repeat`, `tb_text_reverse`, `tb_text_map` |
+| Replace a pattern, the first `limit` times or all (`TB_TEXT_ALL`) | `tb_text_replace(allocator, text, pattern, replacement, limit)` |
+| Change the case of A to Z | `tb_text_lower(allocator, text)`, `tb_text_upper(allocator, text)` |
 | Release what was built | `tb_text_free(allocator, text)` |
 | Format | `%T`, after `tb_text_register_format()` |
 
@@ -202,6 +233,119 @@ cuts, as for `%s`:
 ```c
 tb_fmt_print("loading %T (%zu bytes)\n", name, name.length);
 ```
+
+**Splitting.** A splitter is a value that holds what is left of a text. Each
+call to `tb_text_split_next` gives the next part, a view into the same bytes,
+so splitting a file into lines allocates nothing. Two separators in a row give
+an empty part, and a text that ends with a separator ends with one; a text of
+`n` separators has `n + 1` parts, so joining the parts with the separator
+gives the text back. `tb_text_cut` is the one-step form, for a `key=value`:
+
+```c
+tb_text_splitter lines = tb_text_split(contents, TB_TEXT("\n"));
+tb_text line = {0};
+
+while (tb_text_split_next(&lines, &line))
+{
+    tb_text key = {0};
+    tb_text value = {0};
+
+    if (tb_text_cut(line, TB_TEXT("="), &key, &value))
+    {
+        ...
+    }
+}
+```
+
+**Case.** The case functions know the 26 letters of ASCII and leave every
+other byte as it is, so they never change the length of a text, nor break its
+UTF-8. Case in other scripts needs Unicode's tables, which the engine does not
+have.
+
+## Text builder
+
+`text_builder.h` is the productivity layer over `text.h` and `fmt.h`: one
+string that grows as it is written, for code that makes a text a piece at a
+time. A builder is a value, zero-initialized with `TB_TEXT_BUILDER_INIT`; it
+allocates nothing until the first append.
+
+```c
+tb_text_builder report = TB_TEXT_BUILDER_INIT;
+
+tb_text_builder_append(&report, TB_TEXT("assets: "));
+tb_text_builder_append_format(&report, "%zu loaded, %zu missing\n", loaded, missing);
+tb_text_builder_replace(&report, TB_TEXT("\\"), TB_TEXT("/"), TB_TEXT_ALL);
+tb_fmt_print("%s", tb_text_builder_cstr(&report));
+tb_text_builder_release(&report);
+```
+
+| Need | Use |
+| --- | --- |
+| Start, with an allocator or the heap | `TB_TEXT_BUILDER_INIT`, `tb_text_builder_init(builder, allocator)` |
+| Append | `tb_text_builder_append`, `_append_byte`, `_append_scalar`, `_append_format`, `_append_vformat` |
+| Make room ahead | `tb_text_builder_reserve`, or `tb_text_builder_try_reserve`, which reports failure |
+| Replace in place | `tb_text_builder_replace(builder, pattern, replacement, limit)` |
+| Read what was built, borrowed | `tb_text_builder_text`, `tb_text_builder_cstr` |
+| Cut back | `tb_text_builder_truncate(builder, length)` |
+| Take what was built, owned | `tb_text_builder_finish` (a `tb_text`), `tb_text_builder_finish_cstr` (a C string) |
+| Release | `tb_text_builder_release` |
+
+- **Growth is geometric**, so appending costs constant time on average:
+  100,000 appends grow a builder at most 15 times. `tb_text_builder_reserve`
+  grows it once, for a caller who knows the size.
+- **It is always terminated.** `tb_text_builder_cstr` is a C string at every
+  moment, `""` before the first append, and borrowed until the next call that
+  changes the builder.
+- **Replacing works in place.** A replacement no longer than its pattern
+  rewrites the bytes where they are; a longer one grows the builder at most
+  once, by exactly what it needs.
+- **Ownership is handed over by `finish`.** The builder gives up its bytes,
+  shrunk to their length, and is empty again; the caller releases them with
+  `tb_text_free`, or `tb_str_free` for the C string. A builder made with an
+  arena's allocator is never released one string at a time: its bytes go with
+  the arena.
+- **Allocation fails fast**, as everywhere in the engine. `try_reserve` is the
+  one call that reports it instead, for a builder whose size comes from
+  outside.
+- **One thread at a time.** A builder is externally synchronized; the texts it
+  is given may be read by any number of threads.
+
+The primitive counterparts are `text.h`, for texts that are cut and searched
+without copying, and `tb_fmt_buffer`, which formats into a buffer the caller
+owns. `examples/text_search` is a console program built on both layers.
+
+## How fast
+
+`tb_bench strings` measures the string operations at 16 bytes, 64 bytes,
+1 KiB, 64 KiB and 1 MiB, each beside the C library's call that does the same
+work and beside a plain scalar loop: `memchr`, `strlen`, `strstr`, `memcmp`
+and `memcpy`. Release, Apple clang 21, Apple M1 Max, NEON kernel, in
+nanoseconds a byte at 64 KiB (1 MiB in brackets where it differs):
+
+| Operation | badger | The C library | Scalar loop |
+| --- | --- | --- | --- |
+| Validate ASCII | 0.011 (0.010) | `memchr` 0.020 | 2.18 |
+| Validate 2-, 3- or 4-byte text | 0.17 | | 0.93 |
+| Count scalars, ASCII | 0.05 | | |
+| Count scalars, 1 to 4 bytes | 0.21 | | 1.63 |
+| Find a byte | 0.020 | `memchr` 0.020 | |
+| Find 6 bytes | 0.021 | `strstr` 0.73 | 0.93 |
+| Find 72 bytes | 0.28 (0.27) | `strstr` 0.51 | 1.55 |
+| Find a periodic pattern | 0.02 | `strstr` 7.19 | 10.8 |
+| Compare equal texts | 0.025 | `memcmp` 0.025 | |
+| Compare, ignoring ASCII case | 0.17 | | |
+| Lower the case of a copy | 0.09 | | |
+| Append 8 bytes at a time, to 1 MiB | 0.59 | `memcpy` into room 0.27; `realloc` by what is needed 2.67 | |
+
+- **ASCII validation is faster than `memchr`**, since it skips 64 bytes at a
+  time while they are ASCII, and a search is within 3% of `memchr`.
+- **Other text is validated at about 6 GB a second**: five times faster than
+  a scalar loop, eight and a half times `memchr`, and fifteen times the ASCII
+  path. The comparison-only SSE2
+  kernel is slower than NEON's table lookups (#770), and other slower cases are in #771.
+- **A hash** of 8 bytes takes 2.6 ns, of 64 bytes 6.6 ns, and of 1 KiB 69 ns.
+- At 16 and 64 bytes the fixed cost of a call dominates: validating 16 bytes
+  takes 5 ns, against `memchr`'s 1.5 ns.
 
 ## Formatting
 

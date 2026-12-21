@@ -1135,3 +1135,19 @@ Integer outside the 32-bit range is allocated, so arithmetic on such
 Integers takes about twice as long. A native module that read
 `mrb_value.w` reads `mrb_value.u`. Two mruby states opened on two threads at
 once no longer race on shared symbol tables (#458).
+
+Strings are held to the benchmarks of a competent string library (decision
+0038, benchmark R of the scorecard). The new `badger/text_builder.h` is a
+string that grows: appends, formatting and replacement in place, with
+geometric growth from any allocator or an arena, terminated at every moment,
+and handed over as a `tb_text` or a C string. `text.h` gains
+`tb_text_split()` and `tb_text_split_next()`, which give the parts between
+separators as views; `tb_text_cut()`; `tb_text_replace()`, once, `n` times
+or of all (`TB_TEXT_ALL`); `tb_text_lower()` and `tb_text_upper()`; and
+`tb_text_compare_ascii_case()` and `tb_text_equal_ascii_case()`. UTF-8
+validation and counting take ASCII 64 bytes at a time and check other text
+with SSE2 on x64 and NEON on 64-bit ARM: on an M1 Max, ASCII is validated
+faster than `memchr` finds a byte, and other text about five times faster
+than before. Nothing changes in what they answer. `tb_bench strings`
+measures it all against the C library at 16 bytes to 1 MiB, and
+`examples/text_search` is a console program built on it. Nothing breaks.

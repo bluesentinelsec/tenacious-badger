@@ -1158,6 +1158,11 @@ Tests and agents may run on the author's real devices.
 | Vendoring | Copying every dependency into the project, so that its builds never touch the network |
 | Native library | A name a script requires and the C function that defines its Ruby classes, held in a `tb_script_libraries` registry |
 | Import name | The name a library is required by: its package's module path, or that path and the library's name |
+| Text | A length and a pointer to bytes that do not change, `tb_text`: a view that borrows, needs no terminator and is cut without copying |
+| Text builder | A string that grows as it is written, `tb_text_builder`: always terminated, and handed over as a text or a C string |
+| Splitter | A value that holds what is left of a text being split, giving the next part between separators as a view |
+| Scalar reference | The plain loop, a byte or a scalar at a time, that a fast path is tested against and measured beside |
+| Kernel | The form of an operation for one kind of processor, SSE2, NEON or portable C, chosen by the build |
 
 ## Open Questions
 

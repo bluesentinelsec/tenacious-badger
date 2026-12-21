@@ -26,6 +26,8 @@
 #include "badger/memory.h"
 #include "badger/path.h"
 #include "badger/str.h"
+#include "badger/text.h"
+#include "badger/text_builder.h"
 #include "badger/thread.h"
 #include "badger/utf8.h"
 #include "badger/xp.h"
@@ -627,4 +629,89 @@ TB_TEST(core_thread_safety, every_thread_can_read_one_json_document)
     shared_document = NULL;
     tb_free(text);
     tb_arena_destroy(arena);
+}
+
+/* --- one text read by every thread ---------------------------------------------- */
+
+#define SHARED_TEXT_ROUNDS ((size_t)500)
+#define SHARED_TEXT_LINES ((size_t)64)
+
+/* The text every thread reads: lines of ASCII and of characters of two to
+ * four bytes, made once before the threads start and never changed. */
+static char shared_text[SHARED_TEXT_LINES * 32];
+static size_t shared_text_length;
+
+static void make_shared_text(void)
+{
+    tb_text_builder builder = {0};
+
+    for (size_t line = 0; line < SHARED_TEXT_LINES; line++)
+    {
+        (void)tb_text_builder_append_format(
+            &builder, "Line %02zu: caf\xC3\xA9 \xE6\xBC\xA2 \xF0\x9F\xA6\xA1\n", line);
+    }
+    TB_TEST_REQUIRE_UINT(builder.length, <=, sizeof(shared_text));
+    memcpy(shared_text, builder.bytes, builder.length);
+    shared_text_length = builder.length;
+    tb_text_builder_release(&builder);
+}
+
+/* A text is an immutable value: threads that only read one share it with no
+ * lock. Each thread validates and counts it, splits it into lines, finds and
+ * compares, and builds a copy of its own in a builder of its own, which must
+ * be the same text. */
+static void read_one_text(void *argument)
+{
+    worker *const self = argument;
+    const tb_text text = tb_text_make(shared_text, shared_text_length);
+    char wanted[16] = {0};
+    const size_t wanted_length = tb_fmt_buffer(wanted, sizeof(wanted), "LINE %02zu:", self->number);
+
+    for (size_t round = 0; round < SHARED_TEXT_ROUNDS; round++)
+    {
+        tb_text_splitter lines = tb_text_split(text, TB_TEXT("\n"));
+        tb_text line = {0};
+        tb_text_builder copy = {0};
+        size_t error = 0;
+        size_t count = 0;
+        size_t line_count = 0;
+        bool found = false;
+
+        count_unless(self, tb_utf8_validate(text.bytes, text.length, &error));
+        count_unless(self, tb_utf8_count(text.bytes, text.length, &count));
+        /* Each line is "Line NN: caf", é, a space, 漢, a space, a badger and
+         * its end: 18 scalars in 24 bytes. */
+        count_unless(self, count == SHARED_TEXT_LINES * 18);
+        while (tb_text_split_next(&lines, &line))
+        {
+            if (line.length == 0)
+            {
+                continue;
+            }
+            line_count++;
+            if (tb_text_equal_ascii_case(tb_text_sub(line, 0, wanted_length),
+                                         tb_text_make(wanted, wanted_length)))
+            {
+                found = true;
+            }
+            tb_text_builder_append(&copy, line);
+            tb_text_builder_append_byte(&copy, '\n');
+        }
+        count_unless(self, line_count == SHARED_TEXT_LINES && found);
+        count_unless(self, tb_text_equal(tb_text_builder_text(&copy), text));
+        count_unless(self, tb_text_builder_replace(&copy, TB_TEXT("\xE6\xBC\xA2"), TB_TEXT("kan"),
+                                                   TB_TEXT_ALL) == SHARED_TEXT_LINES);
+        count_unless(self, tb_text_find(tb_text_builder_text(&copy), 0, TB_TEXT_END,
+                                        TB_TEXT("\xE6\xBC\xA2")) == TB_TEXT_NOT_FOUND);
+        tb_text_builder_release(&copy);
+    }
+}
+
+TB_TEST(core_thread_safety, every_thread_can_read_one_text_and_build_its_own)
+{
+    worker workers[THREAD_COUNT] = {0};
+
+    make_shared_text();
+    run_on_every_thread(read_one_text, workers, NULL);
+    expect_no_wrong_answer(workers);
 }

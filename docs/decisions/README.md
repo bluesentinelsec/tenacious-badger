@@ -52,3 +52,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0035](0035-library-benchmarks.md) | The library is judged by benchmarks of its own, and breaking changes are free until 1.0.0 |
 | [0036](0036-packages.md) | Packages after Go and Cargo: several to a repository, versions from tags, minimal version selection, one lock for Ruby and C, native modules built from source through FetchContent |
 | [0037](0037-open-api-questions-follow-engines.md) | The API's open questions follow what shipped engines do: primitives report and the layer above retries, one result per refusal, full-precision Floats, CRuby's grammar |
+| [0038](0038-string-library-benchmarks.md) | Strings are held to the benchmarks of a competent string library: views and a builder, strict UTF-8 with SIMD kernels, measured against the C library |

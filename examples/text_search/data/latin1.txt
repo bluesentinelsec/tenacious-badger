@@ -1,0 +1,2 @@
+Plain ASCII to begin with.
+Then café in Latin-1.

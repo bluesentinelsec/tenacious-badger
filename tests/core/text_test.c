@@ -992,3 +992,427 @@ TB_TEST(core_text, malformed_texts_and_bad_arguments_violate_the_contract)
     TB_TEST_EXPECT_TRAP(map_with_unequal_sets, NULL, "from and to must have the same length");
     TB_TEST_EXPECT_TRAP(join_without_texts, NULL, "texts != NULL || count == 0");
 }
+
+/* --- case --------------------------------------------------------------------- */
+
+TB_TEST(core_text, ascii_case_is_ignored_by_comparison_and_changed_by_lower_and_upper)
+{
+    tb_test_allocator tracker = {0};
+    const tb_allocator allocator = tb_test_allocator_start(&tracker);
+    /* "Größe.PNG": the UTF-8 of ö and ß must pass through untouched. */
+    const tb_text name = TB_TEXT("Gr\xC3\xB6\xC3\x9F"
+                                 "e.PNG");
+
+    TB_TEST_EXPECT(tb_text_equal_ascii_case(TB_TEXT("Stone.PNG"), TB_TEXT("stone.png")));
+    TB_TEST_EXPECT(tb_text_equal_ascii_case(TB_TEXT(""), tb_text_make(NULL, 0)));
+    TB_TEST_EXPECT(!tb_text_equal_ascii_case(TB_TEXT("stone"), TB_TEXT("stones")));
+    /* Only ASCII folds: É (C3 89) and é (C3 A9) stay different. */
+    TB_TEST_EXPECT(!tb_text_equal_ascii_case(TB_TEXT("\xC3\x89"), TB_TEXT("\xC3\xA9")));
+    /* The fold is to small letters, so '_' (0x5F) sorts before 'a' and after
+     * 'Z' would have; and a prefix sorts first. */
+    TB_TEST_EXPECT_INT(tb_text_compare_ascii_case(TB_TEXT("_"), TB_TEXT("A")), <, 0);
+    TB_TEST_EXPECT_INT(tb_text_compare_ascii_case(TB_TEXT("ABC"), TB_TEXT("abd")), <, 0);
+    TB_TEST_EXPECT_INT(tb_text_compare_ascii_case(TB_TEXT("abd"), TB_TEXT("ABC")), >, 0);
+    TB_TEST_EXPECT_INT(tb_text_compare_ascii_case(TB_TEXT("Ab"), TB_TEXT("aBc")), <, 0);
+    TB_TEST_EXPECT_INT(tb_text_compare_ascii_case(TB_TEXT("aBc"), TB_TEXT("Ab")), >, 0);
+    TB_TEST_EXPECT_INT(tb_text_compare_ascii_case(TB_TEXT("MiXeD"), TB_TEXT("mixed")), ==, 0);
+
+    expect_built(&tracker, &allocator, tb_text_lower(&allocator, name),
+                 "gr\xC3\xB6\xC3\x9F"
+                 "e.png");
+    expect_built(&tracker, &allocator, tb_text_upper(&allocator, name),
+                 "GR\xC3\xB6\xC3\x9F"
+                 "E.PNG");
+    expect_built(&tracker, &allocator, tb_text_lower(&allocator, TB_TEXT("")), "");
+}
+
+TB_TEST(core_text, lower_and_upper_change_exactly_the_ascii_letters_of_every_byte)
+{
+    char every_byte[256] = {0};
+    tb_text lowered = {0};
+    tb_text raised = {0};
+
+    for (size_t value = 0; value < 256; value++)
+    {
+        every_byte[value] = (char)value;
+    }
+    lowered = tb_text_lower(NULL, tb_text_make(every_byte, 256));
+    raised = tb_text_upper(NULL, tb_text_make(every_byte, 256));
+    for (size_t value = 0; value < 256; value++)
+    {
+        const bool is_capital = value >= 'A' && value <= 'Z';
+        const bool is_small = value >= 'a' && value <= 'z';
+        const size_t expected_lower = is_capital ? value + 32 : value;
+        const size_t expected_upper = is_small ? value - 32 : value;
+
+        TB_TEST_CONTEXT("byte %zu", value);
+        TB_TEST_EXPECT_UINT((unsigned char)lowered.bytes[value], ==, expected_lower);
+        TB_TEST_EXPECT_UINT((unsigned char)raised.bytes[value], ==, expected_upper);
+        TB_TEST_EXPECT(tb_text_equal_ascii_case(tb_text_make(every_byte + value, 1),
+                                                tb_text_make(lowered.bytes + value, 1)));
+    }
+    tb_text_free(NULL, lowered);
+    tb_text_free(NULL, raised);
+}
+
+/* The sign of a comparison of two texts with their ASCII letters folded one
+ * byte at a time: the reference for tb_text_compare_ascii_case(). */
+static int plain_compare_ascii_case(tb_text left, tb_text right)
+{
+    const size_t shorter = left.length < right.length ? left.length : right.length;
+
+    for (size_t index = 0; index < shorter; index++)
+    {
+        unsigned char left_byte = (unsigned char)left.bytes[index];
+        unsigned char right_byte = (unsigned char)right.bytes[index];
+
+        if (left_byte >= 'A' && left_byte <= 'Z')
+        {
+            left_byte = (unsigned char)(left_byte + 32);
+        }
+        if (right_byte >= 'A' && right_byte <= 'Z')
+        {
+            right_byte = (unsigned char)(right_byte + 32);
+        }
+        if (left_byte != right_byte)
+        {
+            return left_byte < right_byte ? -1 : 1;
+        }
+    }
+    if (left.length == right.length)
+    {
+        return 0;
+    }
+    return left.length < right.length ? -1 : 1;
+}
+
+TB_TEST(core_text, random_comparisons_ignoring_case_agree_with_folding_one_byte_at_a_time)
+{
+    enum
+    {
+        ROUND_COUNT = 20000,
+        TEXT_LIMIT = 40
+    };
+    /* Letters of both cases, and the bytes just outside their ranges, where
+     * a fold that is wrong by one shows; and bytes above 0x7F. */
+    static const char alphabet[] = "aAzZ@[`{\xC3\x89\xE9";
+
+    for (size_t round = 0; round < ROUND_COUNT; round++)
+    {
+        char left_bytes[TEXT_LIMIT] = {0};
+        char right_bytes[TEXT_LIMIT] = {0};
+        const size_t left_length = (size_t)tb_test_random_below(TEXT_LIMIT + 1);
+        size_t right_length = (size_t)tb_test_random_below(TEXT_LIMIT + 1);
+        tb_text left = {0};
+        tb_text right = {0};
+        int expected = 0;
+        int actual = 0;
+
+        fill_from_alphabet(left_bytes, left_length, alphabet, sizeof(alphabet) - 1);
+        if (round % 2 == 0)
+        {
+            /* The same text with the case of its letters changed at random,
+             * and a byte changed now and then, so that most comparisons go
+             * far before they differ. */
+            right_length = left_length;
+            for (size_t index = 0; index < left_length; index++)
+            {
+                const char byte = left_bytes[index];
+                const bool is_letter = (byte >= 'A' && byte <= 'Z') || (byte >= 'a' && byte <= 'z');
+                const bool flips = tb_test_random_below(2) == 0;
+
+                right_bytes[index] = (char)(is_letter && flips ? byte ^ 0x20 : byte);
+            }
+            if (left_length > 0 && tb_test_random_below(4) == 0)
+            {
+                right_bytes[tb_test_random_below(left_length)] =
+                    alphabet[tb_test_random_below(sizeof(alphabet) - 1)];
+            }
+        }
+        else
+        {
+            fill_from_alphabet(right_bytes, right_length, alphabet, sizeof(alphabet) - 1);
+        }
+        left = tb_text_make(left_bytes, left_length);
+        right = tb_text_make(right_bytes, right_length);
+        expected = plain_compare_ascii_case(left, right);
+        actual = tb_text_compare_ascii_case(left, right);
+        TB_TEST_CONTEXT("round %zu", round);
+        TB_TEST_REQUIRE_INT((actual > 0) - (actual < 0), ==, expected);
+        TB_TEST_REQUIRE(tb_text_equal_ascii_case(left, right) == (expected == 0));
+    }
+}
+
+/* --- cutting and splitting ---------------------------------------------------- */
+
+TB_TEST(core_text, cut_parts_a_text_at_its_first_separator_without_copying)
+{
+    static const char source[] = "r_fov = 90 = degrees";
+    const tb_text line = TB_TEXT_INIT(source);
+    tb_text key = {0};
+    tb_text value = {0};
+
+    TB_TEST_REQUIRE(tb_text_cut(line, TB_TEXT(" = "), &key, &value));
+    expect_text(key, "r_fov");
+    expect_text(value, "90 = degrees");
+    TB_TEST_EXPECT_POINTER(key.bytes, ==, source);
+    TB_TEST_EXPECT_POINTER(value.bytes, ==, source + 8);
+
+    /* No separator: the whole text before, and nothing after, at its end. */
+    TB_TEST_EXPECT(!tb_text_cut(line, TB_TEXT(":"), &key, &value));
+    TB_TEST_EXPECT_POINTER(key.bytes, ==, source);
+    TB_TEST_EXPECT_UINT(key.length, ==, line.length);
+    TB_TEST_EXPECT_UINT(value.length, ==, 0);
+    TB_TEST_EXPECT_POINTER(value.bytes, ==, source + line.length);
+
+    /* A separator at either end leaves an empty part on that side. */
+    TB_TEST_REQUIRE(tb_text_cut(TB_TEXT("=x"), TB_TEXT("="), &key, &value));
+    expect_text(key, "");
+    expect_text(value, "x");
+    TB_TEST_REQUIRE(tb_text_cut(TB_TEXT("x="), TB_TEXT("="), &key, &value));
+    expect_text(key, "x");
+    expect_text(value, "");
+    /* The empty text has no separator in it. */
+    TB_TEST_EXPECT(!tb_text_cut(tb_text_make(NULL, 0), TB_TEXT("="), &key, &value));
+    expect_text(key, "");
+    expect_text(value, "");
+}
+
+/* Splits a text and checks its parts, which must point into it. */
+static void expect_split(tb_text text, tb_text separator, const char *const *expected,
+                         size_t expected_count)
+{
+    tb_text_splitter splitter = tb_text_split(text, separator);
+    tb_text part = {0};
+    size_t count = 0;
+    size_t position = 0;
+
+    while (tb_text_split_next(&splitter, &part))
+    {
+        TB_TEST_CONTEXT("part %zu", count);
+        TB_TEST_REQUIRE_UINT(count, <, expected_count);
+        expect_text(part, expected[count]);
+        if (text.bytes != NULL)
+        {
+            TB_TEST_EXPECT_POINTER(part.bytes, ==, text.bytes + position);
+        }
+        position += part.length + separator.length;
+        count++;
+    }
+    TB_TEST_EXPECT_UINT(count, ==, expected_count);
+    /* A finished split stays finished, and leaves the part alone. */
+    part = TB_TEXT("kept");
+    TB_TEST_EXPECT(!tb_text_split_next(&splitter, &part));
+    expect_text(part, "kept");
+}
+
+TB_TEST(core_text, split_gives_every_part_between_separators_as_views)
+{
+    static const char *const fields[] = {"a", "", "b", ""};
+    static const char *const one_empty[] = {""};
+    static const char *const words[] = {"stone", "wood", "glass"};
+    static const char *const characters[] = {"caf\xC3\xA9", "na\xC3\xAFve", "\xE6\xBC\xA2"};
+    static const char *const lines[] = {"first", "second", ""};
+    static const char *const whole[] = {"no separator here"};
+
+    expect_split(TB_TEXT("a,,b,"), TB_TEXT(","), fields, 4);
+    expect_split(tb_text_make(NULL, 0), TB_TEXT(","), one_empty, 1);
+    expect_split(TB_TEXT("stone::wood::glass"), TB_TEXT("::"), words, 3);
+    /* A character of several bytes is a separator like any other: the arrow
+     * U+2192 between words of several bytes each. */
+    expect_split(TB_TEXT("caf\xC3\xA9\xE2\x86\x92na\xC3\xAFve\xE2\x86\x92\xE6\xBC\xA2"),
+                 TB_TEXT("\xE2\x86\x92"), characters, 3);
+    expect_split(TB_TEXT("first\nsecond\n"), TB_TEXT("\n"), lines, 3);
+    expect_split(TB_TEXT("no separator here"), TB_TEXT(","), whole, 1);
+}
+
+TB_TEST(core_text, split_then_join_gives_the_text_back)
+{
+    enum
+    {
+        ROUND_COUNT = 2000,
+        TEXT_LIMIT = 40,
+        PART_LIMIT = TEXT_LIMIT + 1
+    };
+
+    for (size_t round = 0; round < ROUND_COUNT; round++)
+    {
+        char bytes[TEXT_LIMIT] = {0};
+        tb_text parts[PART_LIMIT] = {0};
+        const size_t length = (size_t)tb_test_random_below(TEXT_LIMIT + 1);
+        const tb_text separator = round % 2 == 0 ? TB_TEXT(",") : TB_TEXT(",;");
+        tb_text_splitter splitter = {0};
+        tb_text part = {0};
+        tb_text joined = {0};
+        size_t count = 0;
+
+        fill_from_alphabet(bytes, length, "a,;", 3);
+        splitter = tb_text_split(tb_text_make(bytes, length), separator);
+        while (tb_text_split_next(&splitter, &part))
+        {
+            TB_TEST_REQUIRE_UINT(count, <, PART_LIMIT);
+            TB_TEST_REQUIRE_UINT(tb_text_find(part, 0, TB_TEXT_END, separator), ==,
+                                 TB_TEXT_NOT_FOUND);
+            parts[count] = part;
+            count++;
+        }
+        joined = tb_text_join(NULL, parts, count, separator);
+        TB_TEST_CONTEXT("round %zu", round);
+        TB_TEST_REQUIRE(tb_text_equal(joined, tb_text_make(bytes, length)));
+        tb_text_free(NULL, joined);
+    }
+}
+
+/* --- replacing ---------------------------------------------------------------- */
+
+/* Replaces as the documentation says, one byte at a time: the reference for
+ * tb_text_replace() and the builder's replace. Returns the count. */
+static size_t plain_replace(tb_text text, tb_text pattern, tb_text replacement, size_t limit,
+                            char *output, size_t capacity, size_t *length)
+{
+    size_t read = 0;
+    size_t written = 0;
+    size_t count = 0;
+
+    while (read < text.length)
+    {
+        if (count < limit && plain_matches(text, read, text.length, pattern))
+        {
+            TB_TEST_REQUIRE_UINT(written + replacement.length, <=, capacity);
+            memcpy(output + written, replacement.bytes, replacement.length);
+            written += replacement.length;
+            read += pattern.length;
+            count++;
+            continue;
+        }
+        TB_TEST_REQUIRE_UINT(written + 1, <=, capacity);
+        output[written] = text.bytes[read];
+        written++;
+        read++;
+    }
+    *length = written;
+    return count;
+}
+
+TB_TEST(core_text, replace_makes_a_new_text_with_occurrences_replaced)
+{
+    tb_test_allocator tracker = {0};
+    const tb_allocator allocator = tb_test_allocator_start(&tracker);
+    const tb_text path = TB_TEXT("assets\\levels\\one.map");
+
+    expect_built(&tracker, &allocator,
+                 tb_text_replace(&allocator, path, TB_TEXT("\\"), TB_TEXT("/"), TB_TEXT_ALL),
+                 "assets/levels/one.map");
+    expect_built(&tracker, &allocator,
+                 tb_text_replace(&allocator, path, TB_TEXT("\\"), TB_TEXT("/"), 1),
+                 "assets/levels\\one.map");
+    expect_built(
+        &tracker, &allocator,
+        tb_text_replace(&allocator, path, TB_TEXT("\\"), TB_TEXT(" \xE2\x86\x92 "), TB_TEXT_ALL),
+        "assets \xE2\x86\x92 levels \xE2\x86\x92 one.map");
+    /* Removing, replacing nothing, and occurrences that overlap. */
+    expect_built(&tracker, &allocator,
+                 tb_text_replace(&allocator, path, TB_TEXT("\\"), TB_TEXT(""), TB_TEXT_ALL),
+                 "assetslevelsone.map");
+    expect_built(&tracker, &allocator,
+                 tb_text_replace(&allocator, path, TB_TEXT("\\"), TB_TEXT("/"), 0),
+                 "assets\\levels\\one.map");
+    expect_built(
+        &tracker, &allocator,
+        tb_text_replace(&allocator, TB_TEXT("aaa"), TB_TEXT("aa"), TB_TEXT("b"), TB_TEXT_ALL),
+        "ba");
+    /* A replacement is not searched again. */
+    expect_built(
+        &tracker, &allocator,
+        tb_text_replace(&allocator, TB_TEXT("ab"), TB_TEXT("a"), TB_TEXT("aa"), TB_TEXT_ALL),
+        "aab");
+    /* A result that is empty has no bytes. */
+    expect_built(&tracker, &allocator,
+                 tb_text_replace(&allocator, TB_TEXT("xx"), TB_TEXT("x"), TB_TEXT(""), TB_TEXT_ALL),
+                 "");
+}
+
+TB_TEST(core_text, random_replacements_agree_with_a_replacement_one_byte_at_a_time)
+{
+    enum
+    {
+        ROUND_COUNT = 4000,
+        TEXT_LIMIT = 48,
+        OUTPUT_LIMIT = TEXT_LIMIT * 4
+    };
+
+    for (size_t round = 0; round < ROUND_COUNT; round++)
+    {
+        char bytes[TEXT_LIMIT] = {0};
+        char pattern_bytes[3] = {0};
+        char replacement_bytes[4] = {0};
+        char expected[OUTPUT_LIMIT] = {0};
+        const size_t length = (size_t)tb_test_random_below(TEXT_LIMIT + 1);
+        const size_t pattern_length = 1 + (size_t)tb_test_random_below(3);
+        const size_t replacement_length = (size_t)tb_test_random_below(5);
+        const size_t limits[] = {0, 1, 2, TB_TEXT_ALL};
+        const size_t limit = limits[tb_test_random_below(4)];
+        size_t expected_length = 0;
+        tb_text replaced = {0};
+
+        fill_from_alphabet(bytes, length, "ab", 2);
+        fill_from_alphabet(pattern_bytes, pattern_length, "ab", 2);
+        fill_from_alphabet(replacement_bytes, replacement_length, "abc", 3);
+        (void)plain_replace(tb_text_make(bytes, length),
+                            tb_text_make(pattern_bytes, pattern_length),
+                            tb_text_make(replacement_bytes, replacement_length), limit, expected,
+                            sizeof(expected), &expected_length);
+        replaced = tb_text_replace(NULL, tb_text_make(bytes, length),
+                                   tb_text_make(pattern_bytes, pattern_length),
+                                   tb_text_make(replacement_bytes, replacement_length), limit);
+        TB_TEST_CONTEXT("round %zu", round);
+        TB_TEST_REQUIRE(tb_text_equal(replaced, tb_text_make(expected, expected_length)));
+        tb_text_free(NULL, replaced);
+    }
+}
+
+static void split_at_nothing(void *context)
+{
+    (void)context;
+    (void)tb_text_split(TB_TEXT("abc"), TB_TEXT(""));
+}
+
+static void replace_nothing(void *context)
+{
+    (void)context;
+    (void)tb_text_replace(NULL, TB_TEXT("abc"), TB_TEXT(""), TB_TEXT("x"), TB_TEXT_ALL);
+}
+
+static void cut_into_nowhere(void *context)
+{
+    tb_text before = {0};
+
+    (void)context;
+    (void)tb_text_cut(TB_TEXT("a=b"), TB_TEXT("="), &before, NULL);
+}
+
+static void replace_beyond_memory(void *context)
+{
+    static const char many[] = "xxxxxxxx";
+    /* Eight occurrences, each replaced by more than SIZE_MAX / 8 bytes. The
+     * replacement is never read: the length overflows first. */
+    const tb_text replacement = tb_text_make(many, SIZE_MAX / 4);
+
+    (void)tb_text_replace(context, tb_text_make(many, 8), TB_TEXT("x"), replacement, TB_TEXT_ALL);
+}
+
+TB_TEST(core_text, splitting_and_replacing_the_empty_text_violate_the_contract)
+{
+    tb_test_allocator tracker = {0};
+    tb_allocator allocator = tb_test_allocator_start(&tracker);
+
+    TB_TEST_EXPECT_TRAP(replace_beyond_memory, &allocator, "out of memory");
+    TB_TEST_EXPECT_UINT(tracker.request_count, ==, 0);
+    if (!tb_assert_library_enabled())
+    {
+        TB_TEST_SKIP("the engine was built without assertions");
+    }
+    TB_TEST_EXPECT_TRAP(split_at_nothing, NULL, "a text cannot be split at the empty separator");
+    TB_TEST_EXPECT_TRAP(replace_nothing, NULL, "the empty pattern cannot be replaced");
+    TB_TEST_EXPECT_TRAP(cut_into_nowhere, NULL, "after != NULL");
+}

@@ -87,6 +87,7 @@ static const tb_bench_module tb_bench_modules[] = {
     {"ring", tb_bench_ring, false},
     {"rng", tb_bench_rng, false},
     {"sort", tb_bench_sort, false},
+    {"strings", tb_bench_strings, false},
     {"table", tb_bench_table, false},
     {"text", tb_bench_text, false},
     {"thread", tb_bench_thread, false},

@@ -30,10 +30,15 @@
  * but not including, `end`, as in str.h. #TB_TEXT_END as `end` means the end
  * of the text.
  *
+ * **Building.** A text never changes. To build one a piece at a time, append
+ * to a tb_text_builder (text_builder.h), which grows, and take a text of it.
+ *
  * **Bytes, not characters.** Text is UTF-8 and these functions do not decode
  * it. The notes in str.h apply: searching and comparing are correct for
  * UTF-8, positions count bytes, and tb_text_reverse() and tb_text_map() are
- * for ASCII.
+ * for ASCII. tb_text_lower(), tb_text_upper() and the `_ascii_case`
+ * comparisons change or fold only ASCII letters, so valid UTF-8 stays valid.
+ * utf8.h validates, counts and walks the characters of a text.
  *
  * @par Threading
  * Thread-safe: a text is an immutable value and no function keeps state. The
@@ -64,6 +69,9 @@ typedef struct tb_text
 
 /** @brief As the `end` of a range: the end of the text. */
 #define TB_TEXT_END SIZE_MAX
+
+/** @brief As the `limit` of tb_text_replace(): every occurrence. */
+#define TB_TEXT_ALL SIZE_MAX
 
 /**
  * @brief The text of a string literal, as an expression: `TB_TEXT(".png")`.
@@ -168,6 +176,29 @@ TB_API bool tb_text_ends_with(tb_text text, tb_text suffix);
  */
 TB_API bool tb_text_matches_at(tb_text text, size_t position, tb_text pattern);
 
+/**
+ * @brief Compare two texts byte by byte, as if their ASCII letters were small.
+ *
+ * `A` to `Z` compare as `a` to `z`; every other byte, those of multi-byte
+ * UTF-8 characters included, compares as itself. This is how a file's
+ * extension, a command or a name typed by a user is matched without regard
+ * to case. Letters outside ASCII are not folded: `É` and `é` differ.
+ *
+ * @param left Any text, the empty text too.
+ * @param right The text `left` is compared with.
+ * @return Negative, zero, or positive as `left` sorts before, equal to, or
+ * after `right` once folded; a text that is a prefix of the other sorts first.
+ */
+TB_API int tb_text_compare_ascii_case(tb_text left, tb_text right);
+
+/** @brief Whether two texts are equal once their ASCII letters are folded to small ones.
+ * See tb_text_compare_ascii_case().
+ * @param left Any text, the empty text too.
+ * @param right The text `left` is compared with.
+ * @return true when they have the same length and the same bytes but for the case of ASCII
+ * letters. */
+TB_API bool tb_text_equal_ascii_case(tb_text left, tb_text right);
+
 /* -------------------------------------------------------------------------
  * Searching a range of a text. `begin` is at most `end`, and `end` is at
  * most the length of the text or is TB_TEXT_END. A search returns an index
@@ -251,6 +282,80 @@ TB_API size_t tb_text_span(tb_text text, size_t begin, size_t end, tb_text set);
 TB_API size_t tb_text_rspan(tb_text text, size_t begin, size_t end, tb_text set);
 
 /* -------------------------------------------------------------------------
+ * Taking a text apart at a separator. The parts are texts that point into
+ * the bytes of the whole: nothing is copied or allocated.
+ *
+ * A separator is any text: a byte, the UTF-8 of one character, or a longer
+ * delimiter. Because no character's encoding appears inside another's, a
+ * separator of valid UTF-8 cuts valid UTF-8 only between characters.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @brief Cut a text in two at the first occurrence of a separator.
+ *
+ * `tb_text_cut(line, TB_TEXT("="), &key, &value)` parses `key=value`.
+ *
+ * @param text The text cut.
+ * @param separator What to cut at. The empty separator is found at the start.
+ * @param[out] before Required non-null; receives the part before the
+ * separator, or the whole text when there is none.
+ * @param[out] after Required non-null; receives the part after the separator,
+ * or the empty text at the end of `text` when there is none.
+ * @return true when the separator was found; false when it was not, which is
+ * an answer, not a failure. Both parts borrow the bytes of `text` and are
+ * valid as long as they are.
+ */
+TB_API bool tb_text_cut(tb_text text, tb_text separator, tb_text *before, tb_text *after);
+
+/**
+ * @brief The state of a split: what is left of a text, and what it is split at.
+ *
+ * Make one with tb_text_split() and take its parts with tb_text_split_next().
+ * Read the members freely; change them only through those functions. It is a
+ * small value that borrows the bytes of the text and the separator, and needs
+ * no release.
+ */
+typedef struct tb_text_splitter
+{
+    tb_text rest;      /**< The part of the text not yet returned. */
+    tb_text separator; /**< What the text is split at; never empty. */
+    bool finished;     /**< Whether the last part has been returned. */
+} tb_text_splitter;
+
+/**
+ * @brief Start splitting a text at every occurrence of a separator.
+ *
+ * A text with `n` separators has `n + 1` parts, empty ones included, as
+ * Python's `str.split` with a separator gives them: `"a,,b"` split at `","` is
+ * `"a"`, `""` and `"b"`, and the empty text is one empty part.
+ *
+ * @code
+ * tb_text_splitter lines = tb_text_split(file, TB_TEXT("\n"));
+ * tb_text line = {0};
+ *
+ * while (tb_text_split_next(&lines, &line))
+ * {
+ *     ...
+ * }
+ * @endcode
+ *
+ * @param text The text to split; it must outlive the splitter.
+ * @param separator What to split at; must not be empty, and must outlive the
+ * splitter.
+ * @return The splitter, by value. It borrows `text` and `separator`.
+ */
+TB_API tb_text_splitter tb_text_split(tb_text text, tb_text separator);
+
+/**
+ * @brief Take the next part of a split.
+ * @param splitter Required non-null; made by tb_text_split().
+ * @param[out] part Required non-null; receives the next part, which borrows
+ * the bytes of the text being split. Unchanged when there are no more.
+ * @return true when a part was taken; false once every part has been.
+ */
+TB_API bool tb_text_split_next(tb_text_splitter *splitter, tb_text *part);
+
+/* -------------------------------------------------------------------------
  * Making texts with bytes of their own. Each takes its bytes from the
  * allocator, NULL for the engine's heap, and never fails: exhaustion, or a
  * length that overflows `size_t`, calls the memory failure handler and ends
@@ -327,6 +432,52 @@ TB_API tb_text tb_text_reverse(const tb_allocator *allocator, tb_text text);
  * tb_text_free() and the same allocator; the empty text, which has none, for an empty one.
  */
 TB_API tb_text tb_text_map(const tb_allocator *allocator, tb_text text, tb_text from, tb_text to);
+
+/**
+ * @brief Make a text with occurrences of a pattern replaced.
+ *
+ * Occurrences are found from the start, each after the end of the one before,
+ * as tb_text_find() finds them: replacing `"aa"` in `"aaa"` replaces the
+ * first two bytes. A replacement is never searched again.
+ *
+ * @param allocator Where the bytes come from, or NULL for the heap.
+ * @param text The text.
+ * @param pattern What to replace; must not be empty.
+ * @param replacement What to put in its place; the empty text removes it.
+ * @param limit The most occurrences to replace: 1 for the first, #TB_TEXT_ALL
+ * for every one. 0 replaces none and copies the text.
+ * @return A text with bytes of its own, the caller's to release with tb_text_free() and the same
+ * allocator; the empty text, which has none, when the result is empty.
+ * @par Errors Exhaustion, or a length that overflows `size_t`, calls the memory failure handler
+ * and ends the process. tb_text_builder_replace() replaces in place.
+ */
+TB_API tb_text tb_text_replace(const tb_allocator *allocator, tb_text text, tb_text pattern,
+                               tb_text replacement, size_t limit);
+
+/**
+ * @brief Make a text with its ASCII capital letters made small.
+ *
+ * Only `A` to `Z` change, so the result has the length of the text, and valid
+ * UTF-8 stays valid. Letters outside ASCII are copied as they are.
+ *
+ * @param allocator Where the bytes come from, or NULL for the heap.
+ * @param text The text.
+ * @return A text of the length of `text` with bytes of its own, the caller's to release with
+ * tb_text_free() and the same allocator; the empty text, which has none, for an empty one.
+ */
+TB_API tb_text tb_text_lower(const tb_allocator *allocator, tb_text text);
+
+/**
+ * @brief Make a text with its ASCII small letters made capital.
+ *
+ * Only `a` to `z` change; see tb_text_lower().
+ *
+ * @param allocator Where the bytes come from, or NULL for the heap.
+ * @param text The text.
+ * @return A text of the length of `text` with bytes of its own, the caller's to release with
+ * tb_text_free() and the same allocator; the empty text, which has none, for an empty one.
+ */
+TB_API tb_text tb_text_upper(const tb_allocator *allocator, tb_text text);
 
 /**
  * @brief Release the bytes of a text made by one of the functions above.

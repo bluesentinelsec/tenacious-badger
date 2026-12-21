@@ -1,4 +1,5 @@
 #include "badger/assert.h"
+#include "badger/str.h"
 #include "badger/utf8.h"
 #include "tb_test.h"
 #include <string.h>
@@ -407,5 +408,125 @@ TB_TEST(core_utf8, required_pointers_are_contracts)
     for (size_t choice = {0}; choice < 15; choice++)
     {
         TB_TEST_EXPECT_TRAP(violate_contract, &choice, "!= NULL");
+    }
+}
+
+/* The scalar reference for the fast path of tb_utf8_validate() and
+ * tb_utf8_count(): one tb_utf8_decode() after another, which builds every
+ * scalar and has no fast path. Returns whether the range is valid, where the
+ * first ill-formed sequence starts, and the scalars before it. */
+static bool decode_one_at_a_time(const char *bytes, size_t length, size_t *error, size_t *count)
+{
+    size_t position = {0};
+    size_t found = {0};
+    while (position < length)
+    {
+        uint32_t scalar = {0};
+        if (!tb_utf8_decode(bytes, length, position, &scalar, &position))
+        {
+            *error = position;
+            *count = found;
+            return false;
+        }
+        found++;
+    }
+    *error = length;
+    *count = found;
+    return true;
+}
+
+static void expect_agreement(const char *bytes, size_t length)
+{
+    size_t expected_error = {0};
+    size_t expected_count = {0};
+    size_t error = {0};
+    size_t count = SIZE_MAX;
+    const bool expected_valid =
+        decode_one_at_a_time(bytes, length, &expected_error, &expected_count);
+
+    TB_TEST_REQUIRE(tb_utf8_validate(bytes, length, &error) == expected_valid);
+    TB_TEST_REQUIRE_UINT(error, ==, expected_error);
+    TB_TEST_REQUIRE(tb_utf8_count(bytes, length, &count) == expected_valid);
+    if (expected_valid)
+    {
+        TB_TEST_REQUIRE_UINT(count, ==, expected_count);
+    }
+    else
+    {
+        TB_TEST_REQUIRE_UINT(count, ==, SIZE_MAX);
+    }
+}
+
+TB_TEST(core_utf8, the_ascii_fast_path_finds_a_bad_byte_at_every_position_and_length)
+{
+    /* Lengths around the 8-byte word and the 16-byte run the fast path reads,
+     * and past four runs, with each kind of failure at every position: a byte
+     * that never starts a sequence, a lone continuation byte, a lead byte the
+     * text ends inside, and a surrogate. */
+    static const char *const faults[] = {"\xFF", "\x80", "\xE6\xBC", "\xED\xA0\x80"};
+    char bytes[80] = {0};
+
+    for (size_t length = 0; length <= sizeof(bytes); length++)
+    {
+        memset(bytes, 'a', length);
+        TB_TEST_CONTEXT("ASCII of %zu bytes", length);
+        expect_agreement(bytes, length);
+        for (size_t fault = 0; fault < TB_TEST_COUNT_OF(faults); fault++)
+        {
+            const size_t fault_length = tb_str_length(faults[fault]);
+
+            for (size_t position = 0; position + fault_length <= length; position++)
+            {
+                size_t error = {0};
+
+                memset(bytes, 'a', length);
+                memcpy(bytes + position, faults[fault], fault_length);
+                TB_TEST_CONTEXT("fault %zu at %zu of %zu bytes", fault, position, length);
+                TB_TEST_REQUIRE(!tb_utf8_validate(bytes, length, &error));
+                TB_TEST_REQUIRE_UINT(error, ==, position);
+                expect_agreement(bytes, length);
+            }
+        }
+    }
+}
+
+TB_TEST(core_utf8, the_fast_path_agrees_with_decoding_one_scalar_at_a_time)
+{
+    /* Runs of ASCII long enough for the fast path, between characters of two,
+     * three and four bytes, then a byte or two changed at random, so that
+     * sequences are cut, overlong, out of range and misplaced in every way the
+     * random bytes find. */
+    static const char *const pieces[] = {
+        "assets/levels/",   "a",
+        "\xC3\xA9",         "\xE6\xBC\xA2",
+        "\xF0\x9F\xA6\xA1", "\xF4\x8F\xBF\xBF",
+        "\xEF\xBF\xBF",     "\x7F",
+    };
+
+    for (size_t round = {0}; round < 20000; round++)
+    {
+        char bytes[160] = {0};
+        size_t length = {0};
+
+        while (length < 120)
+        {
+            const char *const piece = pieces[tb_test_random_below(TB_TEST_COUNT_OF(pieces))];
+            const size_t piece_length = tb_str_length(piece);
+
+            memcpy(bytes + length, piece, piece_length);
+            length += piece_length;
+        }
+        if (round % 2 == 1)
+        {
+            const size_t changes = 1 + (size_t)tb_test_random_below(2);
+
+            for (size_t change = {0}; change < changes; change++)
+            {
+                bytes[tb_test_random_below(length)] = (char)tb_test_random_below(256);
+            }
+        }
+        TB_TEST_CONTEXT("round %zu", round);
+        expect_agreement(bytes, length);
+        expect_agreement(bytes + 1, length - 1);
     }
 }

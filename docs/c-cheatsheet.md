@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 2913 functions the public
+`tools/c_cheatsheet.py` writes this page from the 2936 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -3513,6 +3513,8 @@ Text: a string as a length and a pointer to bytes that do not change.
 - `bool tb_text_starts_with(tb_text text, tb_text prefix)`: Whether a text begins with another
 - `bool tb_text_ends_with(tb_text text, tb_text suffix)`: Whether a text ends with another
 - `bool tb_text_matches_at(tb_text text, size_t position, tb_text pattern)`: Whether a pattern occurs in a text at a position
+- `int tb_text_compare_ascii_case(tb_text left, tb_text right)`: Compare two texts byte by byte
+- `bool tb_text_equal_ascii_case(tb_text left, tb_text right)`: Whether two texts are equal once their ASCII letters are folded to small ones
 - `size_t tb_text_find_char(tb_text text, size_t begin, size_t end, char character)`: Find the first occurrence of a byte in a range
 - `size_t tb_text_rfind_char(tb_text text, size_t begin, size_t end, char character)`: Find the last occurrence of a byte in a range
 - `size_t tb_text_find_any(tb_text text, size_t begin, size_t end, tb_text set)`: Find the first byte in a range that is one of the bytes of `set`
@@ -3521,6 +3523,9 @@ Text: a string as a length and a pointer to bytes that do not change.
 - `size_t tb_text_rfind(tb_text text, size_t begin, size_t end, tb_text pattern)`: Find the last occurrence of a pattern that lies wholly in a range
 - `size_t tb_text_span(tb_text text, size_t begin, size_t end, tb_text set)`: Measure the run of bytes from a set at the start of a range
 - `size_t tb_text_rspan(tb_text text, size_t begin, size_t end, tb_text set)`: Measure the run of bytes from a set at the end of a range
+- `bool tb_text_cut(tb_text text, tb_text separator, tb_text *before, tb_text *after)`: Cut a text in two at the first occurrence of a separator
+- `tb_text_splitter tb_text_split(tb_text text, tb_text separator)`: Start splitting a text at every occurrence of a separator
+- `bool tb_text_split_next(tb_text_splitter *splitter, tb_text *part)`: Take the next part of a split
 - `tb_text tb_text_copy(const tb_allocator *allocator, tb_text text)`: Copy the bytes of a text
 - `char *tb_text_to_cstr(const tb_allocator *allocator, tb_text text)`: Copy a text into a new C string
 - `tb_text tb_text_cat(const tb_allocator *allocator, tb_text left, tb_text right)`: Join two texts end to end
@@ -3528,6 +3533,9 @@ Text: a string as a length and a pointer to bytes that do not change.
 - `tb_text tb_text_repeat(const tb_allocator *allocator, tb_text text, size_t count)`: Make a text of `count` copies of another, end to end
 - `tb_text tb_text_reverse(const tb_allocator *allocator, tb_text text)`: Make a text with the bytes of another in reverse order
 - `tb_text tb_text_map(const tb_allocator *allocator, tb_text text, tb_text from, tb_text to)`: Make a text with each byte of a set replaced by its counterpart
+- `tb_text tb_text_replace(allocator, text, pattern, replacement, limit)`: Make a text with occurrences of a pattern replaced
+- `tb_text tb_text_lower(const tb_allocator *allocator, tb_text text)`: Make a text with its ASCII capital letters made small
+- `tb_text tb_text_upper(const tb_allocator *allocator, tb_text text)`: Make a text with its ASCII small letters made capital
 - `void tb_text_free(const tb_allocator *allocator, tb_text text)`: Release the bytes of a text made by one of the functions above
 - `void tb_text_register_format(void)`: Register the `%T` conversion with the formatter (fmt.h)
 
@@ -3738,3 +3746,27 @@ Report the crashes that the system raises, with the call stack, as the engine re
 ### `badger/exclusive.h`
 
 Room for the debug check that one thread at a time changes an object, for public structures whose caller serializes their use.
+
+## Other headers
+
+Headers that tools/c_cheatsheet.py does not place in a group yet.
+
+### `badger/text_builder.h`
+
+A text builder: an owned string that grows as text is appended to it.
+
+- `void tb_text_builder_init(tb_text_builder *builder, const tb_allocator *allocator)`: Make an empty builder that takes its bytes from an allocator
+- `void tb_text_builder_release(tb_text_builder *builder)`: Release a builder's bytes and leave it empty
+- `void tb_text_builder_reserve(tb_text_builder *builder, size_t additional)`: Make room for at least `additional` more bytes
+- `bool tb_text_builder_try_reserve(tb_text_builder *builder, size_t additional)`: Make room for at least `additional` more bytes
+- `void tb_text_builder_append(tb_text_builder *builder, tb_text text)`: Append the bytes of a text
+- `void tb_text_builder_append_byte(tb_text_builder *builder, char byte)`: Append one byte
+- `bool tb_text_builder_append_scalar(tb_text_builder *builder, uint32_t scalar)`: Append the UTF-8 encoding of a Unicode scalar
+- `size_t tb_text_builder_append_format(tb_text_builder *builder, const char *format, ...)`: Append formatted text
+- `size_t tb_text_builder_append_vformat(builder, format, arguments)`: Append formatted text
+- `size_t tb_text_builder_replace(builder, pattern, replacement, limit)`: Replace occurrences of a pattern, in place
+- `void tb_text_builder_truncate(tb_text_builder *builder, size_t length)`: Shorten the text to a length, keeping the capacity
+- `tb_text tb_text_builder_text(const tb_text_builder *builder)`: The text a builder holds
+- `const char *tb_text_builder_cstr(const tb_text_builder *builder)`: The text a builder holds
+- `tb_text tb_text_builder_finish(tb_text_builder *builder)`: Hand the text to the caller as a tb_text
+- `char *tb_text_builder_finish_cstr(tb_text_builder *builder, size_t *length)`: Hand the text to the caller as a C string
