@@ -356,10 +356,16 @@ set(TB_TEST_CASE_SOURCES
     settings/engine_settings_test.c
     settings/settings_test.c
     settings/settings_watch_test.c
+    edit/completion_test.c
+    edit/edit_actions_test.c
+    edit/edit_buffer_test.c
+    edit/keymap_test.c
+    edit/line_history_test.c
     terminal/cells_test.c
     terminal/line_editor_test.c
     terminal/screen_test.c
     terminal/terminal_test.c
+    terminal/vt_test.c
     shader/shader_cache_test.c
     shader/shader_compile_test.c
     ${TB_SHADER_REFLECTION_SOURCE}
@@ -743,7 +749,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_APP_SOURCES} ${TB_MODULE_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
-    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES}
+    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES} ${TB_EDIT_SOURCES}
     ${TB_SAVE_SOURCES}
     ${TB_TERMINAL_DRIVER_SOURCES} ${TB_WATCH_SOURCES} ${TB_MRUBY_OBJECTS})
 

@@ -1171,3 +1171,35 @@ in time linear in the text for every pattern: `(a*)*b` on a megabyte of
 `regexec`, and `examples/regex_search` is a console program built on it.
 The engine now carries tables from the Unicode Character Database, under
 the Unicode License (NOTICE). Nothing breaks.
+
+The primitives of a REPL are in place (decision 0040, benchmark T of the
+scorecard), apart from any terminal, so that a terminal, a GUI and a test
+drive them alike. `badger/edit_buffer.h` is text edited at a cursor, by
+grapheme, code point, word, line and the whole, with a kill ring, undo and
+redo that put back the cursor, the change since it was drawn, and a
+highlighter. `badger/line_history.h` is the lines entered, with eviction,
+incremental search both ways, and a file of a line an entry.
+`badger/keymap.h` binds sequences of keystrokes such as `C-x C-s` to named
+actions, refuses a binding that would shadow a longer one, rebinds while it
+runs, and writes its own help. `badger/completion.h` finds the word at the
+cursor, asks a program's sources for candidates, matches them by prefix,
+ignoring case or as a subsequence, ranks them and lays them out.
+`badger/edit_actions.h` joins them in an edit context and defines the
+standard actions of a line editor with Emacs's keys; `badger/vt.h` writes
+the VT sequences a part of the screen is drawn with. `tb_bench edit`
+measures them, and `examples/mini_repl` is a REPL wired from them.
+
+The line editor is now built on these, and edits entries of several lines,
+draws a highlighter's colors, searches forward with Ctrl+S, undoes with
+Ctrl+_, and takes a keymap, a history and a completion of the caller's. This
+breaks its history and completion functions, which are replaced by the
+primitives:
+
+| Was | Write instead |
+| --- | --- |
+| `tb_line_editor_add_history(editor, line)` | Nothing: an entry taken is added; or `tb_line_history_add(tb_line_editor_history(editor), text, time)` with `manual_history` |
+| `tb_line_editor_history_count()`, `tb_line_editor_history_line()` | `tb_line_history_count()`, `tb_line_history_at()` on `tb_line_editor_history(editor)` |
+| `tb_line_editor_clear_history()` | `tb_line_history_clear()` |
+| `tb_line_editor_load_history()`, `tb_line_editor_save_history()` | `tb_line_history_load_file()`, `tb_line_history_save_file()`; the file now escapes `\`, line feeds and carriage returns |
+| The options' `complete` and `complete_context`, `tb_line_completions_add()` | A `tb_completion_source` added to `tb_line_editor_completion(editor)`, which calls `tb_completion_add()` |
+| `tb_line_completions_replace_from()` | `tb_completion_set_start()` |

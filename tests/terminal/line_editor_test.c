@@ -263,7 +263,7 @@ TB_TEST(terminal_line_editor, pastes_resizes_and_the_screen)
     tb_line_editor_destroy(editor);
     tb_terminal_close(terminal);
     TB_TEST_EXPECT_STRING(got.line, ==, "a b c");
-    TB_TEST_EXPECT(contains(&got, "\x1b[H\x1b[2J"));
+    TB_TEST_EXPECT(contains(&got, "\x1b[1;1H\x1b[2J"));
 }
 
 /* A terminal raw before the read is raw after it. */
@@ -284,15 +284,30 @@ TB_TEST(terminal_line_editor, a_raw_terminal_stays_raw)
  * The history.
  * ------------------------------------------------------------------------- */
 
+static void add_history(tb_line_editor *editor, const char *line)
+{
+    (void)tb_line_history_add(tb_line_editor_history(editor), tb_text_from_cstr(line), 0);
+}
+
+/* An editor that adds nothing to its history itself, so that a test's
+ * history is only what the test adds. */
+static tb_line_editor *manual_editor(void)
+{
+    tb_line_editor_options options = {0};
+    tb_line_editor *editor = NULL;
+    options.manual_history = true;
+    tb_line_editor_create(&options, &editor);
+    return editor;
+}
+
 /* Up and Down recall the history, and Down past the newest gives back the
  * line that was being typed. */
 TB_TEST(terminal_line_editor, recalling_the_history)
 {
-    tb_line_editor *editor = NULL;
+    tb_line_editor *editor = manual_editor();
     tb_terminal *terminal = open_terminal(80);
-    tb_line_editor_create(NULL, &editor);
-    tb_line_editor_add_history(editor, "first");
-    tb_line_editor_add_history(editor, "second");
+    add_history(editor, "first");
+    add_history(editor, "second");
     expect_line_on(editor, terminal, "", UP UP UP "!\r", "first!");
     expect_line_on(editor, terminal, "", "new" UP DOWN DOWN "\r", "new");
     const char control[] = {CTRL('p'), CTRL('p'), CTRL('n'), '\r', '\0'};
@@ -301,64 +316,68 @@ TB_TEST(terminal_line_editor, recalling_the_history)
     tb_terminal_close(terminal);
 }
 
-/* Empty lines and a line the same as the last are not added; the oldest goes
- * when the history is full; a line ends at its line ending. */
-TB_TEST(terminal_line_editor, what_the_history_keeps)
+/* By default each entry taken is added to the history, as the history adds
+ * one: not an empty one, nor one the same as the newest; an entry
+ * interrupted is not taken. */
+TB_TEST(terminal_line_editor, entries_taken_are_kept)
 {
     tb_line_editor *editor = NULL;
-    const tb_line_editor_options options = {NULL, 2, NULL, NULL};
-    tb_line_editor_create(&options, &editor);
-    tb_line_editor_add_history(editor, "");
-    tb_line_editor_add_history(editor, "one");
-    tb_line_editor_add_history(editor, "one");
-    tb_line_editor_add_history(editor, "two\nlost");
-    tb_line_editor_add_history(editor, "three");
-    TB_TEST_REQUIRE_UINT(tb_line_editor_history_count(editor), ==, 2);
-    TB_TEST_EXPECT_STRING(tb_line_editor_history_line(editor, 0), ==, "two");
-    TB_TEST_EXPECT_STRING(tb_line_editor_history_line(editor, 1), ==, "three");
-    tb_line_editor_clear_history(editor);
-    TB_TEST_EXPECT_UINT(tb_line_editor_history_count(editor), ==, 0);
+    tb_terminal *terminal = open_terminal(80);
+    tb_line_editor_create(NULL, &editor);
+    const tb_line_history *history = tb_line_editor_history(editor);
+    expect_line_on(editor, terminal, "", "one\r", "one");
+    expect_line_on(editor, terminal, "", "one\r", "one");
+    expect_line_on(editor, terminal, "", "\r", "");
+    const char interrupted[] = {'t', 'w', 'o', CTRL('c'), '\0'};
+    (void)read_on(editor, terminal, "", interrupted);
+    expect_line_on(editor, terminal, "", UP "\r", "one");
+    TB_TEST_REQUIRE_UINT(tb_line_history_count(history), ==, 1);
+    TB_TEST_EXPECT(tb_text_equal(tb_line_history_at(history, 0).text, TB_TEXT("one")));
     tb_line_editor_destroy(editor);
-    tb_line_editor_destroy(NULL);
+
+    editor = manual_editor();
+    expect_line_on(editor, terminal, "", "one\r", "one");
+    TB_TEST_EXPECT_UINT(tb_line_history_count(tb_line_editor_history(editor)), ==, 0);
+    tb_line_editor_destroy(editor);
+    tb_terminal_close(terminal);
 }
 
-/* The history is saved a line each and loaded back the same. */
-TB_TEST(terminal_line_editor, saving_and_loading_the_history)
+/* A history of the caller's is the one recalled and kept, and outlives the
+ * editor. */
+TB_TEST(terminal_line_editor, a_history_of_the_callers)
 {
-    static const char path[] = "line_editor_history_test.txt";
-    tb_line_editor *saved = NULL;
-    tb_line_editor *loaded = NULL;
-    tb_line_editor_create(NULL, &saved);
-    tb_line_editor_create(NULL, &loaded);
-    tb_line_editor_add_history(saved, "make");
-    tb_line_editor_add_history(saved, "caf\xC3\xA9");
-    TB_TEST_REQUIRE_INT(tb_line_editor_save_history(saved, path), ==, TB_FS_OK);
-    TB_TEST_REQUIRE_INT(tb_line_editor_load_history(loaded, path), ==, TB_FS_OK);
-    TB_TEST_REQUIRE_UINT(tb_line_editor_history_count(loaded), ==, 2);
-    TB_TEST_EXPECT_STRING(tb_line_editor_history_line(loaded, 1), ==, "caf\xC3\xA9");
-    const tb_path_view view = {path, sizeof(path) - 1};
-    TB_TEST_EXPECT_INT(tb_fs_remove(view), ==, TB_FS_OK);
-    TB_TEST_EXPECT_INT(tb_line_editor_load_history(loaded, path), ==, TB_FS_NOT_FOUND);
-    TB_TEST_EXPECT_UINT(tb_line_editor_history_count(loaded), ==, 2);
-    tb_line_editor_destroy(saved);
-    tb_line_editor_destroy(loaded);
+    tb_line_history *history = NULL;
+    tb_line_history_create(NULL, &history);
+    (void)tb_line_history_add(history, TB_TEXT("theirs"), 0);
+    tb_line_editor_options options = {0};
+    options.history = history;
+    tb_line_editor *editor = NULL;
+    tb_line_editor_create(&options, &editor);
+    TB_TEST_EXPECT_POINTER(tb_line_editor_history(editor), ==, history);
+    tb_terminal *terminal = open_terminal(80);
+    expect_line_on(editor, terminal, "", UP "!\r", "theirs!");
+    tb_line_editor_destroy(editor);
+    tb_terminal_close(terminal);
+    TB_TEST_EXPECT_UINT(tb_line_history_count(history), ==, 2);
+    tb_line_history_destroy(history);
 }
 
 /* Ctrl+R searches the history as the query is typed, Ctrl+R again finds an
  * older match, Enter takes it, and Escape gives back the line from before. */
 TB_TEST(terminal_line_editor, searching_the_history)
 {
-    tb_line_editor *editor = NULL;
+    tb_line_editor *editor = manual_editor();
     tb_terminal *terminal = open_terminal(80);
-    tb_line_editor_create(NULL, &editor);
-    tb_line_editor_add_history(editor, "git status");
-    tb_line_editor_add_history(editor, "make");
-    tb_line_editor_add_history(editor, "git push");
+    add_history(editor, "git status");
+    add_history(editor, "make");
+    add_history(editor, "git push");
 
     const char older[] = {CTRL('r'), 'g', 'i', 't', CTRL('r'), '\r', '\0'};
     reading got = read_on(editor, terminal, "> ", older);
     TB_TEST_EXPECT_STRING(got.line, ==, "git status");
     TB_TEST_EXPECT(contains(&got, "(reverse-i-search)`git': git push"));
+    /* Once taken, the entry is drawn after the prompt again. */
+    TB_TEST_EXPECT(contains(&got, "\r> git status\x1b[K"));
 
     /* Escape then Enter would be Alt+Enter: the Escape here is followed by
      * the right arrow, which does nothing at the end of the line. */
@@ -378,6 +397,11 @@ TB_TEST(terminal_line_editor, searching_the_history)
     /* Another key takes the match and does what it does. */
     const char taken[] = {CTRL('r'), 's', 't', CTRL('e'), '!', '\r', '\0'};
     expect_line_on(editor, terminal, "> ", taken, "git status!");
+    /* Ctrl+S searches toward the newest. */
+    const char forward[] = {CTRL('s'), 'g', 'i', 't', CTRL('s'), '\r', '\0'};
+    got = read_on(editor, terminal, "> ", forward);
+    TB_TEST_EXPECT(contains(&got, "(i-search)`git': git status"));
+    TB_TEST_EXPECT_STRING(got.line, ==, "git push");
     tb_line_editor_destroy(editor);
     tb_terminal_close(terminal);
 }
@@ -386,34 +410,36 @@ TB_TEST(terminal_line_editor, searching_the_history)
  * Completion.
  * ------------------------------------------------------------------------- */
 
-static void complete_commands(void *context, const char *line, size_t length, size_t cursor,
-                              tb_line_completions *completions)
+static void complete_commands(tb_completion *completion, const tb_completion_request *request,
+                              void *user)
 {
     static const char *const commands[] = {"build ", "bench ", "run "};
-    (void)context;
-    (void)length;
-    size_t start = cursor;
-    while (start > 0 && line[start - 1] != ' ')
-    {
-        start--;
-    }
+    (void)request;
+    (void)user;
     for (size_t index = 0; index < TB_TEST_COUNT_OF(commands); index++)
     {
-        const size_t typed = cursor - start;
-        if (tb_str_length(commands[index]) >= typed &&
-            memcmp(commands[index], line + start, typed) == 0)
-        {
-            tb_line_completions_add(completions, commands[index]);
-        }
+        tb_completion_candidate candidate = {0};
+        candidate.text = tb_text_from_cstr(commands[index]);
+        (void)tb_completion_add(completion, &candidate);
     }
+}
+
+static tb_line_editor *completing_editor(tb_completion_source_function *function)
+{
+    tb_line_editor *editor = NULL;
+    tb_line_editor_create(NULL, &editor);
+    tb_completion_source source = {0};
+    source.name = "commands";
+    source.function = function;
+    TB_TEST_EXPECT_INT(tb_completion_add_source(tb_line_editor_completion(editor), &source), ==,
+                       TB_COMPLETION_OK);
+    return editor;
 }
 
 static reading complete(const char *keys, uint32_t columns)
 {
-    tb_line_editor *editor = NULL;
+    tb_line_editor *editor = completing_editor(complete_commands);
     tb_terminal *terminal = open_terminal(columns);
-    const tb_line_editor_options options = {NULL, 0, complete_commands, NULL};
-    tb_line_editor_create(&options, &editor);
     const reading got = read_on(editor, terminal, "$ ", keys);
     tb_line_editor_destroy(editor);
     tb_terminal_close(terminal);
@@ -427,7 +453,8 @@ static void expect_completed(const char *keys, uint32_t columns, const char *exp
 }
 
 /* One candidate is typed; several are typed as far as they agree; when they
- * agree no further, Tab rings, and a second Tab lists them. */
+ * agree no further, Tab rings, and a second Tab lists them, in order, in
+ * columns. */
 TB_TEST(terminal_line_editor, completing)
 {
     expect_completed("r\t\r", 80, "run ");
@@ -436,44 +463,199 @@ TB_TEST(terminal_line_editor, completing)
     TB_TEST_EXPECT_STRING(got.line, ==, "b");
     TB_TEST_EXPECT(contains(&got, "\a"));
     got = complete("b\t\t\r", 80);
-    TB_TEST_EXPECT(contains(&got, "\r\nbuild   bench \r\n"));
+    TB_TEST_EXPECT(contains(&got, "\r\nbench   build \r\n\r$ b\x1b[K\r\x1b[3C"));
     /* A terminal too narrow for two columns lists one a row. */
     got = complete("b\t\t\r", 8);
-    TB_TEST_EXPECT(contains(&got, "\r\nbuild \r\nbench \r\n"));
+    TB_TEST_EXPECT(contains(&got, "\r\nbench \r\nbuild \r\n"));
     got = complete("x\t\r", 80);
     TB_TEST_EXPECT_STRING(got.line, ==, "x");
     TB_TEST_EXPECT(contains(&got, "\a"));
     /* Several that agree past what was typed. */
     expect_completed("\t\t\r", 80, "");
+    /* Alt+? lists them at once. */
+    got = complete("\x1b?\r", 80);
+    TB_TEST_EXPECT(contains(&got, "\r\nbench   build   run \r\n"));
 }
 
-static void complete_from_start(void *context, const char *line, size_t length, size_t cursor,
-                                tb_line_completions *completions)
+/* A source that widens the word back to the text's start, as one that
+ * completes a whole path or a qualified name does. */
+static void complete_from_start(tb_completion *completion, const tb_completion_request *request,
+                                void *user)
 {
-    (void)context;
-    (void)line;
-    (void)length;
-    (void)cursor;
-    tb_line_completions_replace_from(completions, 0);
-    tb_line_completions_add(completions, "caf\xC3\xA9s");
-    tb_line_completions_add(completions, "caf\xC3\xA9 ");
+    (void)request;
+    (void)user;
+    tb_completion_set_start(completion, 0);
+    tb_completion_candidate candidate = {0};
+    candidate.text = TB_TEXT("x caf\xC3\xA9");
+    (void)tb_completion_add(completion, &candidate);
+    candidate.text = TB_TEXT("x caf\xC3\xA8");
+    (void)tb_completion_add(completion, &candidate);
+    candidate.text = TB_TEXT("y caf\xC3\xA9");
+    (void)tb_completion_add(completion, &candidate);
 }
 
-/* A completion may replace more than the word; agreement stops at a whole
- * character. */
-TB_TEST(terminal_line_editor, completing_from_where_the_function_says)
+/* A source may replace more than the word, matched against all it
+ * replaces; candidates that agree into a character agree only up to it. */
+TB_TEST(terminal_line_editor, completing_from_where_the_source_says)
 {
-    tb_line_editor *editor = NULL;
+    tb_line_editor *editor = completing_editor(complete_from_start);
     tb_terminal *terminal = open_terminal(80);
-    const tb_line_editor_options options = {NULL, 0, complete_from_start, NULL};
-    tb_line_editor_create(&options, &editor);
-    expect_line_on(editor, terminal, "", "x y\t\r", "caf\xC3\xA9");
+    expect_line_on(editor, terminal, "", "x c\t\r", "x caf");
     tb_line_editor_destroy(editor);
     tb_terminal_close(terminal);
-    /* Without a completion function, Tab rings. */
+    /* With no source, Tab rings. */
     const reading got = read_line("", "a\t\r");
     TB_TEST_EXPECT_STRING(got.line, ==, "a");
     TB_TEST_EXPECT(contains(&got, "\a"));
+}
+
+/* ---------------------------------------------------------------------------
+ * Keys, entries of several lines, and colors.
+ * ------------------------------------------------------------------------- */
+
+/* The editor's keymap is rebound while it runs, and the next read follows
+ * it; a sequence of two keys is a binding as one is. */
+TB_TEST(terminal_line_editor, rebinding_keys)
+{
+    tb_line_editor *editor = NULL;
+    tb_terminal *terminal = open_terminal(80);
+    tb_line_editor_create(NULL, &editor);
+    tb_keymap *keymap = tb_line_editor_keymap(editor);
+    TB_TEST_REQUIRE_POINTER(keymap, !=, NULL);
+    TB_TEST_REQUIRE_INT(tb_keymap_bind_text(keymap, "C-x C-a", "beginning-of-line", NULL), ==,
+                        TB_KEYMAP_OK);
+    TB_TEST_REQUIRE_INT(tb_keymap_bind_text(keymap, "C-b", "end-of-line", NULL), ==, TB_KEYMAP_OK);
+    const char keys[] = {'b', 'c', CTRL('x'), CTRL('a'), 'a', CTRL('b'), 'd', '\r', '\0'};
+    expect_line_on(editor, terminal, "", keys, "abcd");
+    /* Undo by Ctrl+X Ctrl+U, and Ctrl+_; redo by Alt+_. */
+    const char undo[] = {'o', 'n', 'e', ' ', 't', 'w', 'o', CTRL('x'), CTRL('u'), '\r', '\0'};
+    expect_line_on(editor, terminal, "", undo, "one ");
+    const char redo[] = {'o', 'n', 'e', 0x1F, 0x1b, '_', '!', '\r', '\0'};
+    expect_line_on(editor, terminal, "", redo, "one!");
+    tb_line_editor_destroy(editor);
+    tb_terminal_close(terminal);
+}
+
+static bool balanced(tb_text text, void *user)
+{
+    (void)user;
+    size_t depth = 0;
+    for (size_t index = 0; index < text.length; index++)
+    {
+        if (text.bytes[index] == '(')
+        {
+            depth++;
+        }
+        if (text.bytes[index] == ')' && depth > 0)
+        {
+            depth--;
+        }
+    }
+    return depth == 0;
+}
+
+/* With several lines, Enter on an unfinished entry begins a new line, drawn
+ * on a row of its own after the continuation prompt, and Up moves between
+ * the rows before it recalls the history. */
+TB_TEST(terminal_line_editor, entries_of_several_lines)
+{
+    tb_line_editor_options options = {0};
+    options.multiline = true;
+    options.is_complete = balanced;
+    options.continuation_prompt = "... ";
+    tb_line_editor *editor = NULL;
+    tb_line_editor_create(&options, &editor);
+    tb_terminal *terminal = open_terminal(80);
+    reading got = read_on(editor, terminal, ">> ", "f(1,\r2)\r");
+    TB_TEST_EXPECT_STRING(got.line, ==, "f(1,\n2)");
+    TB_TEST_EXPECT(contains(&got, "\r>> f(1,\x1b[K\r\n... 2)\x1b[K\r\x1b[6C"));
+    TB_TEST_EXPECT(ends_with(&got, "\r\n\x1b[?2004l"));
+    /* Up from the second row goes to the first; Up again recalls. */
+    got = read_on(editor, terminal, ">> ", "(\rx" UP "y" UP "\r");
+    TB_TEST_EXPECT(contains(&got, "\r>> (y\x1b[K\r\n... x\x1b[K\x1b[1A\r\x1b[5C"));
+    TB_TEST_EXPECT_STRING(got.line, ==, "f(1,\n2)");
+    /* A recalled entry of two rows over one draws over both rows, and
+     * erases what is below the shorter. */
+    got = read_on(editor, terminal, ">> ", UP DOWN "\r");
+    TB_TEST_EXPECT(contains(&got, "\x1b[1A\r>> \x1b[K\x1b[J\r\x1b[3C"));
+    /* Alt+Enter begins a new line whether or not the entry is finished. */
+    got = read_on(editor, terminal, ">> ", "a\x1b\rb\r");
+    TB_TEST_EXPECT_STRING(got.line, ==, "a\nb");
+    tb_line_editor_destroy(editor);
+    tb_terminal_close(terminal);
+}
+
+/* Spans of digits, in style 1; all else in no span. */
+static size_t color_digits(tb_text text, size_t begin, size_t end, tb_edit_span *spans,
+                           size_t capacity, void *user)
+{
+    size_t count = 0;
+    (void)user;
+    size_t offset = begin;
+    while (offset < end && count < capacity)
+    {
+        if (text.bytes[offset] < '0' || text.bytes[offset] > '9')
+        {
+            offset++;
+            continue;
+        }
+        const size_t start = offset;
+        while (offset < end && text.bytes[offset] >= '0' && text.bytes[offset] <= '9')
+        {
+            offset++;
+        }
+        spans[count].begin = start;
+        spans[count].end = offset;
+        spans[count].style = 1;
+        count++;
+    }
+    return count;
+}
+
+/* The buffer's highlighter colors the entry as the options' styles say,
+ * and the terminal's default comes back after each colored run. */
+TB_TEST(terminal_line_editor, a_highlighted_entry)
+{
+    tb_screen_style styles[2] = {0};
+    styles[1].foreground = TB_SCREEN_INDEXED(2);
+    styles[1].attributes = TB_SCREEN_BOLD;
+    tb_line_editor_options options = {0};
+    options.styles = styles;
+    options.style_count = TB_TEST_COUNT_OF(styles);
+    options.colors = TB_SCREEN_COLORS_256;
+    tb_line_editor *editor = NULL;
+    tb_line_editor_create(&options, &editor);
+    tb_edit_buffer_set_highlighter(tb_line_editor_buffer(editor), color_digits, NULL);
+    tb_terminal *terminal = open_terminal(80);
+    const reading got = read_on(editor, terminal, "", "x 42 y\r");
+    TB_TEST_EXPECT_STRING(got.line, ==, "x 42 y");
+    TB_TEST_EXPECT(contains(&got, "\rx \x1b[0;1;32m42\x1b[0m y\x1b[K\r\x1b[6C"));
+    tb_line_editor_destroy(editor);
+    tb_terminal_close(terminal);
+}
+
+/* A terminal's key event is the keystroke a keymap knows: Shift is the
+ * character's case, and an event that is no key is none. */
+TB_TEST(terminal_line_editor, keystrokes_from_a_terminal)
+{
+    tb_terminal_event event = {0};
+    tb_keystroke key = {0};
+    event.type = TB_TERMINAL_EVENT_KEY;
+    event.key = TB_TERMINAL_KEY_CHARACTER;
+    event.scalar = 'A';
+    event.modifiers = TB_TERMINAL_MODIFIER_SHIFT | TB_TERMINAL_MODIFIER_ALT;
+    TB_TEST_REQUIRE(tb_keystroke_from_terminal(&event, &key));
+    const tb_keystroke alt_a = TB_KEYSTROKE_CHAR('A', TB_KEYSTROKE_ALT);
+    TB_TEST_EXPECT(tb_keystroke_equal(&key, &alt_a));
+    event.key = TB_TERMINAL_KEY_F12;
+    event.modifiers = TB_TERMINAL_MODIFIER_CONTROL | TB_TERMINAL_MODIFIER_SHIFT;
+    TB_TEST_REQUIRE(tb_keystroke_from_terminal(&event, &key));
+    const tb_keystroke f12 =
+        TB_KEYSTROKE_KEY(TB_KEYSTROKE_F12, TB_KEYSTROKE_CONTROL | TB_KEYSTROKE_SHIFT);
+    TB_TEST_EXPECT(tb_keystroke_equal(&key, &f12));
+    event.type = TB_TERMINAL_EVENT_FOCUS;
+    TB_TEST_EXPECT(!tb_keystroke_from_terminal(&event, &key));
+    TB_TEST_EXPECT_UINT(key.scalar, ==, 0);
 }
 
 /* ---------------------------------------------------------------------------

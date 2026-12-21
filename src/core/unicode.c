@@ -2,6 +2,7 @@
 #include "unicode_data.h"
 
 #include "badger/assert.h"
+#include "badger/str.h"
 
 /* A byte of a property's name, as loose matching compares it: lower case,
  * or 0 for a byte loose matching ignores. */
@@ -145,4 +146,54 @@ size_t tb_unicode_folds_between(uint32_t first, uint32_t last, size_t *count)
     }
     *count = end - low;
     return low;
+}
+
+uint32_t tb_unicode_fold_key(uint32_t code_point)
+{
+    size_t count = 0;
+    const size_t first = tb_unicode_folds_between(code_point, code_point, &count);
+    uint32_t key = code_point;
+
+    if (count == 0)
+    {
+        return key;
+    }
+    const tb_unicode_fold *const fold = &tb_unicode_folds[first];
+    for (uint32_t index = 0; index < fold->count; index++)
+    {
+        if (fold->others[index] < key)
+        {
+            key = fold->others[index];
+        }
+    }
+    return key;
+}
+
+/* Whether a code point has a general category, named exactly as the tables
+ * name it. */
+static bool tb_unicode_in_category(uint32_t code_point, const char *name)
+{
+    for (size_t index = 0; index < tb_unicode_property_count; index++)
+    {
+        const tb_unicode_property *const property = &tb_unicode_properties[index];
+
+        if (property->kind == TB_UNICODE_CATEGORY && tb_str_equal(property->name, name))
+        {
+            return tb_unicode_ranges_contain(&tb_unicode_ranges[property->first_range],
+                                             property->range_count, code_point);
+        }
+    }
+    return false;
+}
+
+bool tb_unicode_is_word(uint32_t code_point)
+{
+    if (code_point < 0x80u)
+    {
+        return (code_point >= '0' && code_point <= '9') ||
+               (code_point >= 'a' && code_point <= 'z') ||
+               (code_point >= 'A' && code_point <= 'Z') || code_point == '_';
+    }
+    return tb_unicode_in_category(code_point, "L") || tb_unicode_in_category(code_point, "M") ||
+           tb_unicode_in_category(code_point, "N") || tb_unicode_in_category(code_point, "Pc");
 }

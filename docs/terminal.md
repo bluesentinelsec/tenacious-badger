@@ -165,74 +165,88 @@ recorded input is played back through one.
 
 ## The line editor
 
-`line_editor.h` reads a line as readline does: a prompt, a line edited with
-Emacs's keys, a history to recall and search, and completion. It is
-platform-agnostic, over a terminal of `terminal.h`, real or virtual.
+`line_editor.h` reads an entry as readline does: a prompt, an entry edited
+with Emacs's keys, a history to recall and search, and completion. It is the
+terminal's productivity layer over the editing primitives ([editing](editing.md)):
+an edit buffer, a line history, a completion and a keymap, joined by an edit
+context and drawn with `vt.h`. It is platform-agnostic, over a terminal of
+`terminal.h`, real or virtual.
 
 ```c
 tb_line_editor *editor = NULL;
-tb_line_editor_create(&(tb_line_editor_options){.complete = complete_command}, &editor);
+tb_line_editor_create(NULL, &editor);
+(void)tb_completion_add_source(tb_line_editor_completion(editor), &(tb_completion_source){
+    .name = "commands", .function = complete_command});
 const char *line = NULL;
 size_t length = 0;
 while (tb_line_editor_read(editor, terminal, "> ", &line, &length, NULL) != TB_LINE_END)
 {
-    tb_line_editor_add_history(editor, line);
+    run(line, length);
 }
 ```
 
 A read puts the terminal in raw mode, and gives it back as it was. It draws
-the prompt and the line on the row the cursor is on, and draws them again,
-whole and in one write, after every key: a carriage return, the prompt, the
-part of the line that fits, an erase to the end of the row, and a move to the
-cursor's column. A line wider than the row scrolls sideways to keep the cursor
-in sight, with the last column left empty so that a full row never wraps. A
-prompt may hold SGR colors, which take no cells.
+the prompt and the entry from the row the cursor is on, and draws them again,
+whole and in one write, after every key: for each line of the entry, a
+carriage return, the prompt (or the continuation prompt), the part of the line
+that fits, and an erase to the end of the row; then a move to the cursor. A
+line wider than the row scrolls sideways to keep the cursor in sight, with the
+last column left empty so that a full row never wraps. A prompt may hold SGR
+colors, which take no cells. A resize draws the entry again at the new width.
 
-| Keys | What they do |
-| --- | --- |
-| Left, Ctrl+B; Right, Ctrl+F | Move a character |
-| Alt+B, Ctrl+Left; Alt+F, Ctrl+Right | Move a word |
-| Home, Ctrl+A; End, Ctrl+E | Move to the start or the end |
-| Backspace, Ctrl+H; Delete | Delete the character before or under the cursor |
-| Ctrl+D | Delete the character under the cursor; on an empty line, end the input |
-| Ctrl+K; Ctrl+U | Cut to the end; cut to the start |
-| Ctrl+W; Alt+Backspace; Alt+D | Cut the word before back to a space; back to a word's start; cut the word after |
-| Ctrl+Y | Paste what was cut last; cuts in a row are cut together |
-| Ctrl+T | Swap the characters before and under the cursor |
-| Up, Ctrl+P; Down, Ctrl+N | Recall the history |
-| Ctrl+R | Search the history as you type |
-| Tab | Complete; a second Tab lists what is possible |
-| Ctrl+L | Clear the screen |
-| Ctrl+C | Abandon the line: `TB_LINE_INTERRUPTED` |
-| Enter | Take the line |
+The keys are the standard actions' (`edit_actions.h` lists them): moves by
+character, word, line and entry; deletions; kills and yanks round a kill
+ring; undo and redo; overwrite; recalling and searching the history;
+completion; Ctrl+L to clear the screen; Ctrl+C to abandon the entry
+(`TB_LINE_INTERRUPTED`); Ctrl+D on an empty entry to end the input; Enter to
+take it. A character, to the cursor, is a grapheme, which takes the cells
+`cells.h` says, so a wide character is moved over and deleted as one and drawn
+two cells wide.
 
-A character, to the cursor, is a grapheme: a character with its combining
-marks, an emoji sequence, or a flag, which take the cells `cells.h` says, so
-a wide character is moved over and deleted as one and drawn two cells wide.
+**Each part can be the caller's.** `tb_line_editor_buffer()`,
+`tb_line_editor_history()`, `tb_line_editor_completion()`,
+`tb_line_editor_keymap()` and `tb_line_editor_context()` reach the parts the
+editor made; the options take a history, a completion or a keymap of the
+caller's instead, which the editor borrows. A key is rebound with
+`tb_keymap_bind_text()` on the editor's keymap, between reads or during one.
 
-**History.** The history is in memory, the oldest first, up to the options'
-capacity (1000 lines). A line is added by the caller, with
-`tb_line_editor_add_history()`, unless it is empty or the same as the last.
-`tb_line_editor_save_history()` writes it to a file, a line each, replacing the
-file whole; `tb_line_editor_load_history()` adds a file's lines. Ctrl+R shows
-`(reverse-i-search)` and the query, and the newest line that holds it; Ctrl+R
-again finds an older one, Backspace shortens the query, Enter takes the line,
-Escape or Ctrl+G gives back the line from before, and any other key takes the
-line and does what it does.
+**History.** Each entry taken is added to the history, unless the options
+leave that to the caller (`manual_history`); an empty entry and one the same
+as the last are not kept. `tb_line_history_save_file()` and
+`tb_line_history_load_file()` keep it in a file. Ctrl+R shows
+`(reverse-i-search)` and the query, and the newest entry that holds it;
+Ctrl+R again finds an older one, Ctrl+S a newer one, Backspace shortens the
+query, Escape or Ctrl+G gives back the entry from before, and any other key
+takes the match and does what it does.
 
-**Completion.** Tab calls the options' completion function with the line and
-the cursor. It adds candidates with `tb_line_completions_add()`; each replaces
-the text from the start of the word before the cursor, or from where
-`tb_line_completions_replace_from()` says. One candidate is typed; several are
-typed as far as they agree; when they agree no further, Tab rings the bell,
-and a second Tab lists them in columns under the line. A command line built
-with `cli.h` bridges its commands and options to this function.
+**Completion.** Tab asks the completion's sources for the word before the
+cursor. One candidate is typed; several are typed as far as they agree; when
+they agree no further, Tab rings the bell, and a second Tab lists them in
+columns under the entry.
+
+**Several lines.** With `multiline`, Enter asks the options' `is_complete`
+whether the entry is whole, as a REPL asks whether an expression is finished,
+and begins a new line when it is not; Alt+Enter always begins one. Each line
+is drawn on its own row, after the continuation prompt.
+
+**Colors.** A highlighter set on the editor's buffer
+(`tb_edit_buffer_set_highlighter()`) names a style for each range of the
+entry, and the options' table of `tb_screen_style` says how each is drawn.
 
 **Without a terminal.** A program whose input is a pipe or a file, as
-`tb_terminal_stream_is_terminal()` says, reads lines with
+`tb_process_input_is_terminal()` says, reads lines with
 `tb_line_editor_read_plain()`: the bytes up to each line feed, without a
 carriage return before it, with no prompt and no editing. It reads standard
 input, or a reader the caller gives.
+
+## Drawing a part of the screen
+
+`vt.h` writes the VT sequences a program uses to draw a part of the
+terminal's main screen into a text builder: the cursor moved, absolutely or
+by cells, shown or hidden; a line or the screen erased, to its end, to its
+start or whole; and a style set, as near as the terminal's colors allow. The
+line editor draws with them; a program that owns the whole screen uses
+`screen.h`, which writes the same styles.
 
 ## Cells
 
@@ -312,7 +326,7 @@ with the new size, which blanks the screen, and draws it again.
 
 A terminal, a line editor and a screen are each externally synchronized:
 one thread at a time calls the functions that name it. The functions of
-`cells.h` are thread-safe.
+`cells.h` and `vt.h` are thread-safe.
 
 ## Tests
 
@@ -332,7 +346,8 @@ test makes, never on the one a person is using:
 
 The line editor is tested on virtual terminals: recorded keys are fed as a
 terminal sends them, and the line read and every byte the editor wrote are
-compared with what is expected (`tests/terminal/line_editor_test.c`). The
+compared with what is expected (`tests/terminal/line_editor_test.c`); `vt.h`'s
+sequences are compared byte for byte (`tests/terminal/vt_test.c`). The
 screen is tested the same way: what each flush writes is compared byte for
 byte, and recorded keys are decoded and drawn (`tests/terminal/screen_test.c`).
 

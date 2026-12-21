@@ -350,6 +350,9 @@ AUTHORIZED = {
     'benchmarks/core/regex_bench.c': (
         {'strstr'},
         'measures the C library beside badger/regex.h'),
+    'benchmarks/core/edit_bench.c': (
+        {'strstr'},
+        'measures the C library beside badger/line_history.h\'s searches'),
     'benchmarks/core/text_bench.c': (
         {'strstr', 'strrchr', 'strcspn'},
         'measures the C library beside badger/str.h'),

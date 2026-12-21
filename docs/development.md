@@ -24,6 +24,7 @@ The foundation layer so far, one public header per module under
 | `array.h`, `bit.h`, `ring.h`, `list.h`, `table.h`, `set.h`, `sort.h` | [Collections](collections.md): a dynamic array, a bit vector, a ring, an intrusive list, a hash table, a set, and sorting |
 | `str.h`, `text.h`, `fmt.h`, `atom.h`, `hash.h` | [Strings](strings.md): C strings, text values, formatted output, atoms, and hash functions |
 | `regex.h` | [Regular expressions](regex.md): patterns matched in linear time over UTF-8, with groups as spans and views |
+| `edit_buffer.h`, `line_history.h`, `keymap.h`, `completion.h`, `edit_actions.h` | [Editing](editing.md): text edited at a cursor, the lines entered, keys bound to actions, and completion, the parts of a REPL apart from any terminal |
 | `decimal.h` | [Floating-point text that reads back](strings.md#floating-point-text-that-reads-back): the shortest text of a `double`, and reading text into one |
 | `platform.h` | [Native platform interfaces](platforms.md): the clock, sleeping and pacing, abort, writing to stderr without the C library, and atomic values |
 | `thread.h` | [Threads, mutexes, condition variables, semaphores, and thread-local values](platforms.md#threads-mutexes-and-condition-variables) |

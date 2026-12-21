@@ -54,3 +54,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0037](0037-open-api-questions-follow-engines.md) | The API's open questions follow what shipped engines do: primitives report and the layer above retries, one result per refusal, full-precision Floats, CRuby's grammar |
 | [0038](0038-string-library-benchmarks.md) | Strings are held to the benchmarks of a competent string library: views and a builder, strict UTF-8 with SIMD kernels, measured against the C library |
 | [0039](0039-regex-library.md) | Regular expressions match in linear time over a safe subset: a Pike VM, leftmost-first, bounded lookahead and no lookbehind, ASCII classes unless asked, Unicode's simple case folding from tables of its own |
+| [0040](0040-repl-primitives.md) | A REPL is made of editing primitives that know no terminal: an edit buffer, a line history, keymaps and completion, joined by the standard actions of a line editor; the line editor is their terminal front end |
