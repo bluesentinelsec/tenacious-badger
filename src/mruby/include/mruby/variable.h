@@ -96,6 +96,8 @@ MRB_API mrb_bool mrb_cv_defined(mrb_state *mrb, mrb_value mod, mrb_sym sym);
 /* return non zero to break the loop */
 typedef int(mrb_iv_foreach_func)(mrb_state *, mrb_sym, mrb_value, void *);
 MRB_API void mrb_iv_foreach(mrb_state *mrb, mrb_value obj, mrb_iv_foreach_func *func, void *p);
+/* Calls func for each global variable, as mrb_iv_foreach() does for an object's. */
+MRB_API void mrb_gv_foreach(mrb_state *mrb, mrb_iv_foreach_func *func, void *p);
 
 MRB_END_DECL
 

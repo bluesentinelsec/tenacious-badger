@@ -410,6 +410,8 @@ set(TB_TEST_CASE_SOURCES
     script/script_testing_test.c
     script/script_scene_test.c
     script/script_native_test.c
+    script/script_session_test.c
+    repl/ruby_repl_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c
     framework/selftest/pattern_test.c
@@ -562,6 +564,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     host/host_new_test.c
     host/host_run_test.c
     host/host_format_command_test.c
+    host/host_repl_command_test.c
     host/host_test_command_test.c
     host/host_doc_test.c
     host/host_rows_test.c
@@ -749,7 +752,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_SETTINGS_SOURCES} ${TB_WINDOW_SOURCES} ${TB_DXC_SOURCES} ${TB_GAME_SOURCES}
     ${TB_SHADER_SOURCES} ${TB_RHI_SOURCES} ${TB_RENDER_SOURCES} ${TB_ANIM_SOURCES}
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_APP_SOURCES} ${TB_MODULE_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
-    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES} ${TB_EDIT_SOURCES}
+    ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES} ${TB_EDIT_SOURCES} ${TB_REPL_SOURCES}
     ${TB_SAVE_SOURCES}
     ${TB_TERMINAL_DRIVER_SOURCES} ${TB_WATCH_SOURCES} ${TB_MRUBY_OBJECTS})
 

@@ -43,6 +43,7 @@ set(TB_SCRIPT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/script_math.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/script_native.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/script_scene.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/script_session.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/script_test.c"
     ${tb_script_feature_sources}
     CACHE INTERNAL "Script sources")

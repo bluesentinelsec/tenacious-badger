@@ -1189,6 +1189,22 @@ standard actions of a line editor with Emacs's keys; `badger/vt.h` writes
 the VT sequences a part of the screen is drawn with. `tb_bench edit`
 measures them, and `examples/mini_repl` is a REPL wired from them.
 
+`badger repl` evaluates Ruby as it is typed, as irb does (decision 0041;
+[repl](repl.md) is its guide). Each entry's value is printed with
+`inspect` and its locals are kept for the next; `_` is the last value; an
+open `def`, block or string goes on to a new line, as the parser says; an
+error is printed with its backtrace. Tab completes locals, methods,
+constants, keywords, a receiver's methods, a module's constants and the
+scripts a `require` names, without running any code. The entry is colored
+by Ruby's own tokenizer, the history is kept in `~/.badger/repl_history`,
+and `.help`, `.keys`, `.ls`, `.history` and `.exit` are its commands. It
+reads a terminal, a pipe, or keys given with `--keys`. It is a runtime API
+first: `badger/ruby_repl.h` is the REPL, which a program embeds as its
+console (`examples/ruby_console`), and `tb_script_session_*` in
+`badger/script.h` is the primitive under it, evaluating entries with their
+locals kept and reading them without running them. `tb_bench repl`
+measures it. Nothing breaks.
+
 The line editor is now built on these, and edits entries of several lines,
 draws a highlighter's colors, searches forward with Ctrl+S, undoes with
 Ctrl+_, and takes a keymap, a history and a completion of the caller's. This

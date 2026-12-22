@@ -26,6 +26,7 @@ badger test --run Greeting      # only those whose names hold "Greeting"
 badger test --json              # the report as JSON, for a program
 badger doc                      # the project's documentation, as go doc shows Go's
 badger doc --symbol Greeting.greet   # one symbol's; -s is short for --symbol
+badger repl                     # Ruby evaluated as it is typed, in the project here
 badger format                   # format the project's Ruby in place
 badger fmt -c                   # list what is not formatted, and fail; for CI
 ```
@@ -43,6 +44,7 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | `test [--run TEXT] [--json]` | Runs the tests of the tool project in the current directory: [badger test](#badger-test). |
 | `doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
 | `format [--check \| -c] [--diff \| -d]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |
+| `repl [--no-history] [--keys KEYS]` | Evaluates Ruby as it is typed, in the current directory: [badger repl](#badger-repl). |
 | `help [COMMAND]` | Explains the program and lists its commands, or explains one command. |
 | `version` | Writes `badger` and its version. |
 
@@ -267,6 +269,24 @@ it. It is the front end of `badger/doc.h` ([doc](doc.md)):
 
 Every argument is a named flag, each with a one-letter abbreviation where
 one is obvious ([decision 0014](decisions/0014-named-flags.md)).
+
+## badger repl
+
+`badger repl` evaluates Ruby as it is typed, as `irb` does; [repl](repl.md)
+is its guide. It is the front end of `badger/ruby_repl.h`
+([decision 0041](decisions/0041-ruby-repl.md)):
+
+- **In the current directory.** `require("lib/ship")` reads the
+  directory's `lib/ship.rb`, as `badger run` reads a tool project's, and
+  `-C DIR` runs it elsewhere. Every feature the build carries is granted.
+- **On a terminal it edits**, with Emacs's keys, Tab completion and colors;
+  **from a pipe or a file it reads** entries plainly; and **`--keys KEYS`**
+  presses keys with no terminal, printing each entry and what it gives, as
+  the tests drive it.
+- **The history** is kept in `repl_history` under `BADGER_HOME`, or
+  `~/.badger`, unless **`--no-history`**.
+- **Its exit code** is what `exit(n)` or `.exit n` gives, and 0 when the
+  input ends.
 
 ## A program's arguments: `--args`
 

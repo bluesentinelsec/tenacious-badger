@@ -1388,6 +1388,8 @@ void tb_script_destroy(tb_script *script)
     {
         return;
     }
+    /* A session's compile context is the VM's: it goes first. */
+    TB_ASSERT(script->session == NULL);
     if (script->mrb != NULL)
     {
         tb_script_debugger_detach(script->debugger);

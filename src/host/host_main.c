@@ -585,6 +585,11 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                             .run = tb_host_command_run,
                             .version = 1};
 
+    const tb_command repl = {.name = "repl",
+                             .summary = "Evaluate Ruby as it is typed, in the project here.",
+                             .run = tb_host_command_repl,
+                             .version = 1};
+
     const tb_command doc = {.name = "doc",
                             .summary = "Show the documentation of the project here.",
                             .run = tb_host_command_doc,
@@ -622,6 +627,7 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
     (void)tb_command_register(registry, &create);
     (void)tb_command_register(registry, &initialize);
     (void)tb_command_register(registry, &run);
+    (void)tb_command_register(registry, &repl);
     (void)tb_command_register(registry, &build);
     (void)tb_command_register(registry, &package);
     (void)tb_command_register(registry, &dist);

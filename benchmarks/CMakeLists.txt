@@ -36,6 +36,7 @@ add_executable(tb_bench
     core/strings_bench.c
     core/regex_bench.c
     core/edit_bench.c
+    core/repl_bench.c
     core/text_bench.c
     core/text_units_bench.c
     core/xp_bench.c

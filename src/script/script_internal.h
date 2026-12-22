@@ -80,6 +80,9 @@ struct tb_script
     tb_script_names native_held;
     tb_script_names native_required;
     struct tb_script_native_class *native_classes;
+    /* The session open on the state (script_session.c), borrowed: its
+     * owner destroys it before the state. NULL for none. */
+    tb_script_session *session;
 };
 
 /* Appends an owned name to a list, which takes it. */
