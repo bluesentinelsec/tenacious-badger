@@ -12,6 +12,7 @@
 #include "badger/command.h"
 #include "badger/dependencies.h"
 #include "badger/fmt.h"
+#include "badger/memory.h"
 #include "badger/process.h"
 #include "badger/ruby_repl.h"
 #include "badger/terminal.h"
@@ -25,13 +26,19 @@
 #define TB_REPL_PATH_CAPACITY 4096
 /* The history's file, under badger's home. */
 #define TB_REPL_HISTORY_FILE "repl_history"
+/* The longest line read from a pipe or a file; a longer one is cut. */
+#define TB_REPL_LINE_CAPACITY 65536
 
 /* The command's streams as the REPL's console: what entries print and what
- * the REPL says go where the command writes, and input is the process's.
- * Its context is the call's. */
+ * the REPL says go where the command writes, and what it reads, entries
+ * and `gets` alike, comes a line at a time from the command's input. */
 typedef struct tb_host_repl_streams
 {
     const tb_command_call *call;
+    /* The line read and not yet given, with its line ending put back. */
+    char line[TB_REPL_LINE_CAPACITY];
+    size_t length;
+    size_t given;
 } tb_host_repl_streams;
 
 static bool tb_host_repl_write(void *context, tb_script_stream stream, const char *bytes,
@@ -49,11 +56,31 @@ static bool tb_host_repl_write(void *context, tb_script_stream stream, const cha
     return true;
 }
 
+/* Gives what is left of the line read, reading the next when it is all
+ * given; 0 bytes at the end of the input. */
 static bool tb_host_repl_read(void *context, char *bytes, size_t capacity, size_t *length)
 {
-    (void)context;
-    const tb_script_console *standard = tb_script_standard_console();
-    return standard->read_input(standard->context, bytes, capacity, length);
+    tb_host_repl_streams *streams = context;
+    *length = 0;
+    if (streams->given == streams->length)
+    {
+        size_t read = 0;
+        streams->given = 0;
+        streams->length = 0;
+        if (!tb_command_read_line(streams->call, streams->line, sizeof(streams->line) - 1, &read))
+        {
+            return true;
+        }
+        streams->line[read] = '\n';
+        streams->length = read + 1;
+    }
+    while (*length < capacity && streams->given < streams->length)
+    {
+        bytes[*length] = streams->line[streams->given];
+        (*length)++;
+        streams->given++;
+    }
+    return true;
 }
 
 static bool tb_host_repl_flush(void *context)
@@ -95,8 +122,10 @@ static int tb_host_repl_keys(const tb_command_call *call, tb_ruby_repl *repl, co
     return tb_ruby_repl_exit_status(repl);
 }
 
-/* Reads entries from the terminal, or from standard input when it is none. */
-static int tb_host_repl_interactive(const tb_command_call *call, tb_ruby_repl *repl)
+/* Reads entries from the terminal when a person is at it, or else from the
+ * command's input a line at a time. */
+static int tb_host_repl_interactive(const tb_command_call *call, tb_ruby_repl *repl,
+                                    tb_host_repl_streams *streams)
 {
     tb_terminal *terminal = NULL;
     tb_terminal_error error = {0};
@@ -104,10 +133,9 @@ static int tb_host_repl_interactive(const tb_command_call *call, tb_ruby_repl *r
      * a time. */
     tb_terminal_options options = TB_TERMINAL_OPTIONS_INIT;
     options.bracketed_paste = true;
-    if (!tb_process_input_is_terminal() ||
-        tb_terminal_open(&options, &terminal, &error) != TB_TERMINAL_OK)
+    if (!call->io->interactive || tb_terminal_open(&options, &terminal, &error) != TB_TERMINAL_OK)
     {
-        return tb_ruby_repl_run_plain(repl, NULL, NULL);
+        return tb_ruby_repl_run_plain(repl, tb_host_repl_read, streams);
     }
     const int status = tb_ruby_repl_run(repl, terminal, &error);
     tb_terminal_close(terminal);
@@ -172,9 +200,10 @@ int tb_host_command_repl(const tb_command_call *call)
             tb_fmt_buffer(history, sizeof(history), "%s/%s", home, TB_REPL_HISTORY_FILE);
         keeps_history = written > 0 && written < sizeof(history);
     }
-    tb_host_repl_streams streams = {call};
+    tb_host_repl_streams *streams = tb_calloc(1, sizeof(*streams));
+    streams->call = call;
     const tb_script_console console = {tb_host_repl_write, tb_host_repl_read, tb_host_repl_flush,
-                                       &streams};
+                                       streams};
     tb_ruby_repl_options repl_options = {0};
     repl_options.directory = directory;
     repl_options.console = &console;
@@ -187,10 +216,12 @@ int tb_host_command_repl(const tb_command_call *call)
     {
         tb_command_error(call, "the REPL's script state could not be made (%s)",
                          tb_script_result_name(made));
+        tb_free(streams);
         return 1;
     }
-    const int status =
-        keys != NULL ? tb_host_repl_keys(call, repl, keys) : tb_host_repl_interactive(call, repl);
+    const int status = keys != NULL ? tb_host_repl_keys(call, repl, keys)
+                                    : tb_host_repl_interactive(call, repl, streams);
     tb_ruby_repl_destroy(repl);
+    tb_free(streams);
     return status;
 }
