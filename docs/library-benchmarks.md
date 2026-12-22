@@ -215,7 +215,9 @@ A REPL, a line editor and a GUI's text field are made of the same parts:
 text edited at a cursor, a history, keys bound to actions, and completion.
 They are held to the standard of a readline of their own, made of primitives
 that know no terminal. [Editing](editing.md) is the reference, and decision
-[0040](decisions/0040-repl-primitives.md) records the benchmark.
+[0040](decisions/0040-repl-primitives.md) records the benchmark. The Ruby
+REPL built on them ([repl](repl.md)) is held to rows 8 and 9, which decision
+[0041](decisions/0041-ruby-repl.md) records.
 
 | What | Proof | Stands |
 | --- | --- | --- |
@@ -226,6 +228,8 @@ that know no terminal. [Editing](editing.md) is the reference, and decision
 | 5. A terminal: raw mode put back, keys read without blocking, the cursor placed, clearing, colors and attributes, resizes, partial updates | `terminal.h` (raw mode and its restore tested on a pseudo-terminal and a pseudoconsole, `platform_terminal_posix.*`, `platform_terminal_win32.*`), `vt.h` (`terminal_vt.*`: every sequence byte for byte, styles at 16, 256 and true colors and none), `terminal_vt.a_resize_redraws_the_line`, the line editor drawing only its own rows | Met |
 | 6. Help from the primitives: bindings with actions' names and descriptions, completion sources, candidates with descriptions | `tb_keymap_write_help()`; `edit_actions.a_help_listing_from_the_primitives` builds one from the keymap, the sources and the candidates; `examples/mini_repl`'s `keys` command (`examples.mini_repl.lists_its_keys`) | Met |
 | 7. Competent: a mini-REPL in a few dozen lines; explicit ownership; correct UTF-8; tested without a terminal; keystroke latency, large history search and large completion lists measured; the same primitives drive a terminal and a GUI REPL | `examples/mini_repl` (its wiring is `repl_open()` and `press()`), driven by keys with no terminal in its tests and by the line editor on one; `tb_bench edit`: a keystroke 0.34 µs in a line and 11.5 µs in 1 MiB, a key from the terminal to the line drawn 1.7 µs, history search 36 ns an entry, completion 116 to 201 ns a candidate. No GUI REPL exists yet to prove the last (#779, #780) | Partial |
+| 8. A Ruby REPL on the primitives: expressions evaluated and their values shown, entries of several lines, a history, completion of Ruby's names; reachable through the C API; started by a `badger` command and an example; tested headless by feeding keys and checking what each entry gives | `ruby_repl.h` over `tb_script_session_*` (`script.h`); `badger repl`; `script_session.*` (locals kept, `_`, errors that count lines, whether an entry is whole, tokens, names, a receiver's members found without running it, `require` paths); `ruby_repl.*` by keys alone: `.typed_entries_are_evaluated_and_their_values_printed`, `.an_unfinished_entry_goes_on_to_a_new_line`, `.tab_completes_rubys_names`, `.completion_runs_nothing`, `.a_require_completes_the_directorys_scripts`, `.the_history_outlives_the_repl_in_its_file`, `.plain_input_is_read_an_entry_at_a_time`, and `.a_terminal_is_read_through_the_line_editor` on a virtual terminal; `host_command_repl.*` runs `badger repl --keys` in process; `examples/ruby_console` embeds it with a class defined in C, tested by keys. Ctrl+C does not yet stop a running entry (#783) | Met |
+| 9. The REPL's cost measured, and no hidden dependency: no window, GPU or host; its state, history file and console the caller's to choose | `tb_bench repl`: an entry evaluated 1.4 µs through a session and 1.9 µs through the REPL, an entry's tokens 2 µs at 80 bytes and 93 µs at 4 KiB, a key with its colors 2 µs, Tab after a receiver 29 µs; `ruby_repl.a_callers_state_is_borrowed`; `examples/ruby_console` built alone against the installed SDK, `WITHOUT windowing rhi renderer gui` | Met |
 
 ## Productivity
 

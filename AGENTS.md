@@ -1182,6 +1182,11 @@ Tests and agents may run on the author's real devices.
 | Completion source | A function a program registers that adds candidates for a word, with their descriptions and tags |
 | Edit context | An edit buffer joined to a line history and a completion, which the standard actions of a line editor act on (`badger/edit_actions.h`) |
 | Signal (of an edit context) | What an action asks its front end to do, since it draws nothing: take the entry, ring, list the candidates, clear the screen |
+| Session (of a script state) | Entries of Ruby evaluated one after another at a state's top level, the locals one assigns kept for the next, and read without running them: whether one is whole, its tokens, the names in reach (`tb_script_session`) |
+| Entry | What a user types into a REPL and takes with Enter: a line of Ruby or several, or a command |
+| Entry status | Whether an entry is whole, wants more lines, or is wrong whatever follows, as the parser says |
+| REPL command | An entry beginning with a dot that the REPL answers itself, never Ruby: `.help`, `.ls`, `.exit` |
+| Token kind | What a part of an entry is to Ruby's tokenizer, for colors: a keyword, a constant, a number, a string, a symbol, a regular expression, a variable, a comment |
 
 ## Open Questions
 

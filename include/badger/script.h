@@ -453,6 +453,276 @@ TB_API tb_script_result tb_script_compile(const char *name, const char *source, 
                                           tb_script_syntax *syntax);
 
 /* ---------------------------------------------------------------------------
+ * Sessions: a REPL's evaluation.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @defgroup script_session Sessions
+ *
+ * A session evaluates entries one after another at the top level of a
+ * state, as a REPL does: a local variable one entry assigns, the next
+ * reads, and each entry's value is given back as `inspect` writes it. The
+ * value of the last entry that ran is also `_` to the next, as irb has it.
+ * Entries are named as the session is, "(repl)", and their lines are
+ * counted on from one entry to the next, so that a backtrace says which
+ * entry, and where in it.
+ *
+ * A session also answers, without running anything, what a REPL's editor
+ * asks as the user types: whether an entry is whole or wants more lines
+ * (tb_script_session_check()), its tokens, for colors
+ * (tb_script_session_tokens()), and the names that may come next
+ * (tb_script_session_names(), tb_script_session_members(),
+ * tb_script_files()).
+ *
+ * @code
+ * tb_script_session *session = NULL;
+ * if (tb_script_session_create(script, "(repl)", &session) == TB_SCRIPT_OK)
+ * {
+ *     tb_script_value value = {0};
+ *     (void)tb_script_session_eval(session, "x = 6 * 7", 9, &value);
+ *     if (tb_script_session_eval(session, "x + 1", 5, &value) == TB_SCRIPT_OK)
+ *     {
+ *         printf("=> %s\n", value.inspect); // => 43
+ *     }
+ *     tb_script_session_destroy(session);
+ * }
+ * @endcode
+ *
+ * **Layers.** These are primitives. badger/ruby_repl.h is the productivity
+ * layer over them: a REPL that edits, completes, colors, evaluates and
+ * prints, on a terminal or driven by keys.
+ *
+ * **The top level is the session's.** A state has at most one session, and
+ * its local variables live in the state's top-level frame. A source run
+ * from C at the top level while the session is open, by tb_script_eval() or
+ * tb_script_require(), may set them to nil; a `require` from an entry does
+ * not.
+ *
+ * @par Threading
+ * Stage-owned, as the state is: every call that names a session is made on
+ * the state's thread, and never from inside a method a script called.
+ * @{
+ */
+
+/** @brief A session of a state. Made by tb_script_session_create(); owned by
+ * the caller; destroyed by tb_script_session_destroy() before its state. */
+typedef struct tb_script_session tb_script_session;
+
+/** @brief Whether a source is a whole entry. */
+typedef enum tb_script_entry_status
+{
+    TB_SCRIPT_ENTRY_COMPLETE,   /**< It is whole: evaluate it. */
+    TB_SCRIPT_ENTRY_INCOMPLETE, /**< It wants more lines: an open `def`, string or bracket. */
+    TB_SCRIPT_ENTRY_INVALID     /**< No more lines would make it Ruby: evaluate it, to say why. */
+} tb_script_entry_status;
+
+/** @brief An entry's value, as tb_script_session_eval() gives it. */
+typedef struct tb_script_value
+{
+    /** What `inspect` returned, UTF-8, terminated: "42", "\"text\"", "nil".
+     * Owned by the session; valid until its next evaluation or its
+     * destruction. */
+    const char *inspect;
+    size_t length; /**< Bytes of `inspect`. */
+    /** The value's class, such as "Integer"; owned and valid as `inspect` is. */
+    const char *class_name;
+    /** `inspect` raised, or did not return a String: `inspect` is then the
+     * class and the object's identity, "#<Ship:0x...>", as Ruby's default
+     * `to_s` writes it. */
+    bool inspect_failed;
+} tb_script_value;
+
+/** @brief What a token of Ruby is, for colors. */
+typedef enum tb_script_token_kind
+{
+    TB_SCRIPT_TOKEN_OTHER,    /**< An operator, a bracket, a method's or a local's name. */
+    TB_SCRIPT_TOKEN_KEYWORD,  /**< `def`, `if`, `end`, `self`, `nil`, `true`... */
+    TB_SCRIPT_TOKEN_CONSTANT, /**< A name that begins with a capital: a class, a module. */
+    TB_SCRIPT_TOKEN_NUMBER,   /**< An Integer or a Float, its sign included. */
+    TB_SCRIPT_TOKEN_STRING,   /**< A string, a character, a command string, a here document. */
+    TB_SCRIPT_TOKEN_SYMBOL,   /**< A symbol, or a label: `:name`, `name:`. */
+    TB_SCRIPT_TOKEN_REGEXP,   /**< A regular expression. */
+    TB_SCRIPT_TOKEN_VARIABLE, /**< An instance, class or global variable: `@x`, `@@x`, `$x`. */
+    TB_SCRIPT_TOKEN_COMMENT   /**< A comment, an embedded document, or what follows __END__. */
+} tb_script_token_kind;
+
+/** @brief A token: where it is in the source, and what it is. */
+typedef struct tb_script_token
+{
+    size_t begin;              /**< Its first byte. */
+    size_t end;                /**< The byte after its last. */
+    tb_script_token_kind kind; /**< What it is. */
+} tb_script_token;
+
+/** @brief What a name is, as the name functions give it. */
+typedef enum tb_script_name_kind
+{
+    TB_SCRIPT_NAME_LOCAL,             /**< A local variable of the session. */
+    TB_SCRIPT_NAME_METHOD,            /**< A method. */
+    TB_SCRIPT_NAME_CONSTANT,          /**< A constant: a class, a module or a value. */
+    TB_SCRIPT_NAME_GLOBAL,            /**< A global variable, with its `$`. */
+    TB_SCRIPT_NAME_INSTANCE_VARIABLE, /**< An instance variable of the top level, with its `@`. */
+    TB_SCRIPT_NAME_KEYWORD,           /**< A keyword of Ruby. */
+    TB_SCRIPT_NAME_FILE,              /**< A script that can be required, without ".rb". */
+    TB_SCRIPT_NAME_DIRECTORY          /**< A directory of scripts, with a '/' after it. */
+} tb_script_name_kind;
+
+/**
+ * @brief Take a name, from tb_script_session_names() and its kin.
+ * @param context As the caller gave it.
+ * @param kind What the name is.
+ * @param name UTF-8, not terminated; borrowed for the call.
+ * @param length Bytes of `name`.
+ */
+typedef void tb_script_name_function(void *context, tb_script_name_kind kind, const char *name,
+                                     size_t length);
+
+/** @brief What follows a receiver, and so which of its names are asked for. */
+typedef enum tb_script_member_kind
+{
+    TB_SCRIPT_MEMBER_METHODS,  /**< After `.` or `&.`: its public methods. */
+    TB_SCRIPT_MEMBER_CONSTANTS /**< After `::`: a module's constants, and its public methods. */
+} tb_script_member_kind;
+
+/**
+ * @brief Open a session on a state: its entries named `name`, counted
+ * from line 1, with no local variables yet.
+ * @param script Required: a state with no session.
+ * @param name What backtraces call the entries, such as "(repl)"; NULL for
+ * "(repl)". Copied.
+ * @param[out] session Required: the session on OK, the caller's to destroy
+ * with tb_script_session_destroy(); NULL otherwise.
+ * @return OK; IN_USE when the state has a session already; NO_MEMORY. On
+ * failure tb_script_last_error() says why.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_session_create(tb_script *script, const char *name,
+                                                 tb_script_session **session);
+
+/**
+ * @brief Close a session. Its local variables are forgotten by the state;
+ * what its entries defined (methods, classes, globals) stays.
+ * @param session NULL is accepted and does nothing.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_session_destroy(tb_script_session *session);
+
+/**
+ * @brief The state a session evaluates in.
+ * @param session Required.
+ * @return The state it was made on, borrowed. Never NULL.
+ */
+TB_API tb_script *tb_script_session_script(const tb_script_session *session);
+
+/**
+ * @brief Whether a source is a whole entry, or wants more lines, as a REPL
+ * asks when Enter is pressed. Nothing is run, and nothing is kept.
+ * @param session Required: its local variables are known, as Ruby reads
+ * `x -1` by whether `x` is one.
+ * @param source UTF-8, borrowed for the call; need not be terminated; NULL only at length 0.
+ * @param length Bytes of `source`; an empty source is whole.
+ * @return Whether it is whole, wants more, or is wrong whatever follows. A
+ * source that could not be read for want of memory is whole, so that its
+ * evaluation says so.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_entry_status tb_script_session_check(tb_script_session *session,
+                                                      const char *source, size_t length);
+
+/**
+ * @brief Evaluate an entry at the top level, keeping its local variables
+ * for the next, and give back its value.
+ * @param session Required.
+ * @param source UTF-8, borrowed for the call; need not be terminated; NULL only at length 0.
+ * @param length Bytes of `source`.
+ * @param[out] value Optional: on OK the entry's value; zero otherwise.
+ * @return OK; SYNTAX_ERROR; RAISED, an `exit` among them as a `SystemExit`
+ * whose status tb_script_error::exit_status gives; NO_MEMORY. On failure
+ * tb_script_last_error() says why, and where: the session's name and the
+ * line, counted on from earlier entries.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_session_eval(tb_script_session *session, const char *source,
+                                               size_t length, tb_script_value *value);
+
+/**
+ * @brief The tokens of a source, in order, for a highlighter: as much of it
+ * as Ruby's lexer reads, up to an error. Nothing is run.
+ * @param session Required: its local variables are known, as for
+ * tb_script_session_check().
+ * @param source UTF-8, borrowed for the call; NULL only at length 0.
+ * @param length Bytes of `source`.
+ * @param[out] tokens Where to write them; NULL only at a capacity of 0.
+ * @param capacity Tokens `tokens` holds.
+ * @return How many tokens the source has: more than `capacity` when only
+ * the first `capacity` were written. Whatever lies between tokens is space.
+ * @par Threading Stage-owned.
+ */
+TB_API size_t tb_script_session_tokens(tb_script_session *session, const char *source,
+                                       size_t length, tb_script_token *tokens, size_t capacity);
+
+/**
+ * @brief Every name an entry may begin with at the top level: the
+ * session's local variables, the top level's instance variables, the
+ * globals, the constants of Object, the methods of the top-level object,
+ * private ones included, and Ruby's keywords. Nothing is run.
+ * @param session Required.
+ * @param each Required: given each name, in no order; a name may come twice
+ * as two kinds.
+ * @param context Given to `each`.
+ * @par Threading Stage-owned.
+ */
+TB_API void tb_script_session_names(tb_script_session *session, tb_script_name_function *each,
+                                    void *context);
+
+/**
+ * @brief The names that may follow a receiver: after `.`, its public
+ * methods; after `::`, a module's constants and public methods.
+ *
+ * The receiver is found without running code: a local variable of the
+ * session, `self`, `nil`, `true`, `false`, an instance variable of the top
+ * level, a global, a constant's path (`Badger::Math`, `::Object`), or a
+ * literal whose class its first and last characters say: a number, a
+ * string, a symbol, an array `[...]` or a hash `{...}`. A method's result
+ * is not found, as finding it would run the method.
+ * @param session Required.
+ * @param receiver Its text, UTF-8, borrowed for the call: what is before
+ * the `.` or the `::`.
+ * @param length Bytes of `receiver`.
+ * @param kind What follows the receiver.
+ * @param each Required: given each name, in no order.
+ * @param context Given to `each`.
+ * @return OK; NOT_FOUND when the receiver is not one found without running
+ * code, or names nothing, with no name given. Nothing is recorded as the
+ * last error.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_session_members(tb_script_session *session, const char *receiver,
+                                                  size_t length, tb_script_member_kind kind,
+                                                  tb_script_name_function *each, void *context);
+
+/**
+ * @brief The scripts and directories a `require` may name in a directory
+ * of the state's roots, for completing its name: "lib" gives "ship" for
+ * each root's lib/ship.rb, and "cli/" for its lib/cli. Nothing is run.
+ * @param script Required.
+ * @param directory A directory under the roots, without a slash at either
+ * end; "" for the roots themselves. Borrowed for the call.
+ * @param length Bytes of `directory`.
+ * @param each Required: given each script (#TB_SCRIPT_NAME_FILE, without
+ * ".rb") and each directory (#TB_SCRIPT_NAME_DIRECTORY, with '/'), in the
+ * order of their bytes, root by root.
+ * @param context Given to `each`.
+ * @return OK; NOT_FOUND when no root has the directory; INVALID for a name
+ * a script may not require.
+ * @par Threading Stage-owned.
+ */
+TB_API tb_script_result tb_script_files(tb_script *script, const char *directory, size_t length,
+                                        tb_script_name_function *each, void *context);
+
+/** @} */
+
+/* ---------------------------------------------------------------------------
  * Ruby defined in C.
  * ------------------------------------------------------------------------- */
 

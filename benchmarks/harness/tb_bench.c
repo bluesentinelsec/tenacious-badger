@@ -90,6 +90,7 @@ static const tb_bench_module tb_bench_modules[] = {
     {"strings", tb_bench_strings, false},
     {"regex", tb_bench_regex, false},
     {"edit", tb_bench_edit, false},
+    {"repl", tb_bench_repl, false},
     {"table", tb_bench_table, false},
     {"text", tb_bench_text, false},
     {"thread", tb_bench_thread, false},

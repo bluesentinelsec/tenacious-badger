@@ -17,6 +17,12 @@ int tb_host_command_new(const tb_command_call *call);
  * `--args`; its exit code is the command's. */
 int tb_host_command_run(const tb_command_call *call);
 
+/* `NAME repl [--no-history] [--keys KEYS]`: the Ruby REPL (badger/ruby_repl.h)
+ * in the current directory, on the terminal, from a pipe, or handed the keys
+ * given with no terminal; its exit code is that of `exit`, or 0 once the
+ * input ends. */
+int tb_host_command_repl(const tb_command_call *call);
+
 /* `NAME test [--run TEXT] [--json]`: the tests of the tool project in the
  * current directory run (badger/tool.h); 0 when every test passes, and 1
  * otherwise. */

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3086 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3114 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -400,6 +400,15 @@ Ruby scripts: a state that loads Ruby source files through a VFS and runs them, 
 - `tb_script_result tb_script_call_with_strings(script, method, strings, count)`: Call a method defined at the top level with one argument
 - `tb_script_result tb_script_eval(script, name, source, length)`: Compile and run Ruby source that is not a file, such as a console line
 - `tb_script_result tb_script_compile(name, source, length, bytecode, size, syntax)`: Compile a Ruby source file to bytecode
+- `tb_script_result tb_script_session_create(script, name, session)`: Open a session on a state
+- `void tb_script_session_destroy(tb_script_session *session)`: Close a session
+- `tb_script *tb_script_session_script(const tb_script_session *session)`: The state a session evaluates in
+- `tb_script_entry_status tb_script_session_check(session, source, length)`: Whether a source is a whole entry
+- `tb_script_result tb_script_session_eval(session, source, length, value)`: Evaluate an entry at the top level, keeping its local variables for the next
+- `size_t tb_script_session_tokens(session, source, length, tokens, capacity)`: The tokens of a source, in order
+- `void tb_script_session_names(session, each, context)`: Every name an entry may begin with at the top level
+- `tb_script_result tb_script_session_members(session, receiver, length, kind, each, context)`: The names that may follow a receiver
+- `tb_script_result tb_script_files(script, directory, length, each, context)`: The scripts and directories a `require` may name in a directory of the state's roots
 - `tb_script_result tb_script_define_class(tb_script *script, const tb_script_class *definition)`: Define a class whose methods are C functions, in a state
 - `tb_script_result tb_script_define_error(tb_script *script, const char *name)`: Define an error class, a subclass of `Badger::Error`, that methods defined in C raise with...
 - `bool tb_script_call_integer(tb_script_call *call, size_t index, int64_t *value)`: An argument that is an Integer
@@ -3919,6 +3928,30 @@ Regular expressions over UTF-8 text, matched in time linear in the text, whateve
 - `bool tb_regex_next(tb_regex_iterator *iterator, tb_regex_span *groups, size_t group_count)`: The next match
 - `tb_regex_result tb_regex_replace(output, matcher, input, replacement, limit, count, error)`: Append a text to a builder with its matches replaced
 - `bool tb_regex_search(regex, input, groups, group_count)`: Find the leftmost match, without a matcher of the caller's
+
+### `badger/ruby_repl.h`
+
+The Ruby REPL: Ruby typed an entry at a time, evaluated in a script state, and its value printed, with Emacs's keys, a history kept in a file, completion of Ruby's names, colors, and entries of several lines.
+
+- `tb_script_result tb_ruby_repl_create(const tb_ruby_repl_options *options, tb_ruby_repl **repl)`: Make a REPL
+- `void tb_ruby_repl_destroy(tb_ruby_repl *repl)`: Destroy a REPL
+- `int tb_ruby_repl_run(tb_ruby_repl *repl, tb_terminal *terminal, tb_terminal_error *error)`: Read and evaluate entries from a terminal until the input ends, Ctrl+D on an empty entry
+- `int tb_ruby_repl_run_plain(tb_ruby_repl *repl, tb_line_reader *reader, void *context)`: Read and evaluate entries from a pipe or a file
+- `tb_edit_signal tb_ruby_repl_key(tb_ruby_repl *repl, const tb_keystroke *key)`: Hand the REPL a keystroke
+- `bool tb_ruby_repl_submit(tb_ruby_repl *repl, tb_text entry)`: Evaluate an entry as Enter does, but not from the buffer
+- `bool tb_ruby_repl_add_command(tb_ruby_repl *repl, const tb_ruby_repl_command *command)`: Add a command
+- `void tb_ruby_repl_write(tb_ruby_repl *repl, tb_script_stream stream, tb_text text)`: Write to the REPL's console
+- `void tb_ruby_repl_end(tb_ruby_repl *repl, int status)`: End the REPL
+- `bool tb_ruby_repl_ended(const tb_ruby_repl *repl)`: Whether the REPL has ended
+- `int tb_ruby_repl_exit_status(const tb_ruby_repl *repl)`: The exit status the REPL ended with
+- `const char *tb_ruby_repl_prompt(const tb_ruby_repl *repl, size_t line)`: The prompt for a line of the entry being typed
+- `tb_script_session *tb_ruby_repl_session(const tb_ruby_repl *repl)`: The session the entries run in
+- `tb_edit_buffer *tb_ruby_repl_buffer(const tb_ruby_repl *repl)`: The REPL's edit buffer
+- `tb_edit_context *tb_ruby_repl_context(const tb_ruby_repl *repl)`: The REPL's edit context, over its buffer, history and completion
+- `tb_line_history *tb_ruby_repl_history(const tb_ruby_repl *repl)`: The REPL's history
+- `tb_completion *tb_ruby_repl_completion(const tb_ruby_repl *repl)`: The REPL's completion, whose source "ruby" gives Ruby's names
+- `tb_keymap *tb_ruby_repl_keymap(const tb_ruby_repl *repl)`: The REPL's keymap
+- `size_t tb_ruby_repl_word(tb_text text, size_t cursor, void *user)`: Find the word before a cursor as Ruby's names are written
 
 ### `badger/text_builder.h`
 

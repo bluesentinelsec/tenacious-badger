@@ -300,6 +300,11 @@ void tb_bench_regex(tb_bench *bench);
  * terminal to the line drawn, history searches of 10 000 and 100 000 entries
  * beside strstr, completion of up to 100 000 candidates, and a keymap's keys. */
 void tb_bench_edit(tb_bench *bench);
+/** @brief Benchmarks of the Ruby REPL (badger/ruby_repl.h): an entry
+ * evaluated through a session and through the REPL, an entry's tokens read at
+ * 80 bytes and 4 KiB, a key typed with the entry's colors taken, and Tab after
+ * a receiver. */
+void tb_bench_repl(tb_bench *bench);
 /** @brief Benchmarks of the searches of badger/str.h and badger/text.h. */
 void tb_bench_text(tb_bench *bench);
 /** @brief Benchmarks of the mutex and the condition variable of badger/thread.h. */

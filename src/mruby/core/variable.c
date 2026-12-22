@@ -481,6 +481,12 @@ MRB_API void mrb_iv_foreach(mrb_state *mrb, mrb_value obj, mrb_iv_foreach_func *
     iv_foreach(mrb, mrb_obj_ptr(obj)->iv, func, p);
 }
 
+/* Iterates over the global variables: what a REPL completes after `$`. */
+MRB_API void mrb_gv_foreach(mrb_state *mrb, mrb_iv_foreach_func *func, void *p)
+{
+    iv_foreach(mrb, mrb->globals, func, p);
+}
+
 MRB_API void mrb_iv_set(mrb_state *mrb, mrb_value obj, mrb_sym sym, mrb_value v)
 {
     if (obj_iv_p(obj))

@@ -383,6 +383,29 @@ own and says whether it passed, failed an assertion
 (`Badger::Test::Failure`, with the file and line of the assertion in
 `tb_script_last_error()`), or raised anything else.
 
+## Sessions: Ruby an entry at a time
+
+A **session** (`tb_script_session`) evaluates entries at the top level of a
+state, one after another, as a REPL does, with what one entry assigns kept
+for the next. It is the primitive under the [Ruby REPL](repl.md)
+(`badger/ruby_repl.h`), and a program builds a console of a shape of its
+own from it ([decision 0041](decisions/0041-ruby-repl.md)).
+
+| Function | What it does |
+| --- | --- |
+| `tb_script_session_create`, `_destroy` | Make one on a state, named for its errors (`"(repl)"`); a state has one at a time. |
+| `tb_script_session_eval` | Evaluate an entry: its value as `inspect` writes it, with its class, or the error in `tb_script_last_error()`, its lines counted on from the entries before. `_` is the last value. |
+| `tb_script_session_check` | Whether an entry is whole, wants more (an open `def`, block, bracket, string or here document), or is wrong whatever follows, from the parser's own state. Runs nothing. |
+| `tb_script_session_tokens` | The entry's tokens and what each is (keyword, constant, number, string, symbol, regular expression, variable, comment), for colors. |
+| `tb_script_session_names` | The names in reach at the top level: locals, methods, constants, globals, instance variables and keywords. |
+| `tb_script_session_members` | A receiver's public methods, or a module's constants, found without calling anything: a local, `self`, an instance variable, a global, a constant path or a literal. |
+| `tb_script_files` | The scripts and directories a `require` may name in a directory of the state's roots. |
+
+Entries are evaluated as mruby's own `mirb` evaluates them: one compile
+context keeps the locals' names, and the top frame keeps their values
+between entries. An entry with a syntax error runs nothing and adds no
+local; an entry that raises keeps the locals it assigned before the raise.
+
 ## Debugging
 
 `badger/script.h` carries a source-level debugger for a state's Ruby, as a C
@@ -640,6 +663,10 @@ program that runs:
   assignment or return of an `if` moved into its branches. A program
   compiled so assumes `!` is `BasicObject#!`, and is compared, never run.
   It lives in `codegen.c`, so the grammar and `y.tab.c` are unchanged.
+
+One addition to the runtime serves a REPL's completion: `mrb_gv_foreach()`
+calls a function for each global variable, as upstream's `mrb_iv_foreach()`
+does for an object's instance variables ([sessions](#sessions-ruby-an-entry-at-a-time)).
 
 Where mruby 3.4.0 read the language otherwise than CRuby, the engine's
 parser follows CRuby (decision 0037):

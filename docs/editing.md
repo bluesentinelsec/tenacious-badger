@@ -262,8 +262,8 @@ The line editor is tested byte for byte on virtual terminals
 
 ## Not yet
 
-- The REPL shells: a terminal's and an IDLE-like GUI's, over these
-  primitives, for the Ruby layer: #778, #779.
+- An IDLE-like GUI REPL over these primitives, beside the terminal's Ruby
+  REPL ([repl](repl.md)): #779.
 - A GUI's keys as keystrokes, as `tb_keystroke_from_terminal()` gives a
   terminal's: #780.
 - Vi's keys: #781.
