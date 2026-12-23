@@ -415,6 +415,37 @@ TB_API tb_script_result tb_script_call_with_strings(tb_script *script, const cha
 TB_API tb_script_result tb_script_eval(tb_script *script, const char *name, const char *source,
                                        size_t length);
 
+/**
+ * @brief Ask the Ruby running in a state to stop, as Ctrl+C asks irb: it
+ * raises `Interrupt` at its next backward branch, or the next block or
+ * method it enters, so that every loop and every recursion hears it. The
+ * call that ran it returns #TB_SCRIPT_RAISED, with `Interrupt` as the
+ * error's class and its backtrace. `Interrupt` is an `Exception` and no
+ * `StandardError`: `rescue => error` lets it through, as CRuby's does, and
+ * an `ensure` still runs.
+ *
+ * A request made while nothing runs is kept for the next Ruby that runs,
+ * until tb_script_interrupt_clear(). Code that runs in C for a long time,
+ * without returning to Ruby, hears it only when it does.
+ *
+ * A primitive: what a REPL's Ctrl+C, a window's Stop button and a watchdog
+ * are made of.
+ * @param script Required: a state that outlives the call.
+ * @par Threading Thread-safe, and safe in a signal's handler: it stores one
+ * atomic value and allocates nothing. This is the one function of a state
+ * that is not stage-owned.
+ */
+TB_API void tb_script_interrupt(tb_script *script);
+
+/**
+ * @brief Forget a request of tb_script_interrupt() that no Ruby has heard
+ * yet: what a REPL does before an entry, so that a Ctrl+C pressed between
+ * entries stops none.
+ * @param script Required.
+ * @par Threading Thread-safe.
+ */
+TB_API void tb_script_interrupt_clear(tb_script *script);
+
 /** @brief Bytes of the message of a syntax error that tb_script_compile() reports, at most. */
 #define TB_SCRIPT_SYNTAX_MESSAGE_CAPACITY 256
 

@@ -1187,6 +1187,8 @@ Tests and agents may run on the author's real devices.
 | Entry status | Whether an entry is whole, wants more lines, or is wrong whatever follows, as the parser says |
 | REPL command | An entry beginning with a dot that the REPL answers itself, never Ruby: `.help`, `.ls`, `.exit` |
 | Token kind | What a part of an entry is to Ruby's tokenizer, for colors: a keyword, a constant, a number, a string, a symbol, a regular expression, a variable, a comment |
+| Interrupt (of a script state) | A request, from any thread, that the Ruby running in a state stop: it raises `Interrupt`, an `Exception` and no `StandardError`, at its next loop's turn or block or method entry (`tb_script_interrupt()`) |
+| Window keys | A window's key events and the text it types, made keystrokes once a press (`badger/window_keys.h`) |
 
 ## Open Questions
 

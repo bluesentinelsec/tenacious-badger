@@ -1205,6 +1205,17 @@ console (`examples/ruby_console`), and `tb_script_session_*` in
 locals kept and reading them without running them. `tb_bench repl`
 measures it. Nothing breaks.
 
+Ctrl+C now stops an entry that runs, as irb's does: the entry raises
+`Interrupt` where it is, its backtrace is printed, and the REPL goes on
+with its locals. `tb_script_interrupt()` is the primitive: it asks the Ruby
+running in a state to stop, from any thread or a signal's handler, at its
+next loop's turn or block or method entry, at no measurable cost.
+`Interrupt` is an `Exception` and no `StandardError`, so
+`rescue => error` lets it through. A window's keys and text are now made
+the keystrokes a keymap takes (`badger/window_keys.h`), once a press, with
+Alt as Meta or as typing and AltGr typing its character, so that a GUI is
+driven by the same keymaps and edit actions as a terminal. Nothing breaks.
+
 The line editor is now built on these, and edits entries of several lines,
 draws a highlighter's colors, searches forward with Ctrl+S, undoes with
 Ctrl+_, and takes a keymap, a history and a completion of the caller's. This

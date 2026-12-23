@@ -11,6 +11,7 @@
 #include "badger/fs.h"
 #include "badger/memory.h"
 #include "badger/runtime.h"
+#include "badger/shutdown.h"
 #include "badger/sort.h"
 #include "badger/str.h"
 #include "badger/text_builder.h"
@@ -33,6 +34,11 @@
 #define TB_RUBY_REPL_FEATURES_MOST 32
 /* The exit status of a terminal or an input that failed. */
 #define TB_RUBY_REPL_FAILED 1
+/* The exit status of a REPL a request to stop other than Ctrl+C ended, as a
+ * shell reports a process SIGTERM ended: 128 and the signal's number. */
+#define TB_RUBY_REPL_TERMINATED 143
+/* The same, for a terminal that hung up: SIGHUP's. */
+#define TB_RUBY_REPL_HUNG_UP 129
 
 /* A command, as the REPL keeps it. */
 typedef struct tb_ruby_repl_entry
@@ -374,6 +380,8 @@ static void tb_ruby_repl_run_command(tb_ruby_repl *repl, tb_text entry)
 static void tb_ruby_repl_evaluate(tb_ruby_repl *repl, tb_text entry)
 {
     tb_script_value value = {0};
+    /* A Ctrl+C that came between entries stops none. */
+    tb_script_interrupt_clear(repl->script);
     const tb_script_result result =
         tb_script_session_eval(repl->session, entry.bytes, entry.length, &value);
     if (result == TB_SCRIPT_OK)
@@ -1268,6 +1276,43 @@ tb_edit_signal tb_ruby_repl_key(tb_ruby_repl *repl, const tb_keystroke *key)
     return repl->ended ? TB_EDIT_SIGNAL_END : signal;
 }
 
+/* Hears a request to stop while an entry runs at a terminal, which is not
+ * raw then, so that Ctrl+C is a signal: the entry is interrupted. */
+static void tb_ruby_repl_heard(tb_shutdown_reason reason, void *context)
+{
+    tb_ruby_repl *repl = context;
+    (void)reason;
+    tb_script_interrupt(repl->script);
+}
+
+/* Submits an entry typed at a terminal, so that Ctrl+C interrupts it as it
+ * runs; a request to end the process, as `kill` makes, interrupts it too and
+ * ends the REPL. Where requests cannot be heard, the entry runs as it is. */
+static void tb_ruby_repl_submit_interruptible(tb_ruby_repl *repl, tb_text entry)
+{
+    if (tb_shutdown_acquire() != TB_SHUTDOWN_OK)
+    {
+        (void)tb_ruby_repl_submit(repl, entry);
+        return;
+    }
+    const bool listening = tb_shutdown_listen(tb_ruby_repl_heard, repl) == TB_SHUTDOWN_OK;
+    (void)tb_ruby_repl_submit(repl, entry);
+    if (listening)
+    {
+        tb_shutdown_unlisten(tb_ruby_repl_heard, repl);
+    }
+    const tb_shutdown_reason reason = tb_shutdown_requested();
+    tb_shutdown_release();
+    if (reason == TB_SHUTDOWN_HANGUP)
+    {
+        tb_ruby_repl_end(repl, TB_RUBY_REPL_HUNG_UP);
+    }
+    else if (reason != TB_SHUTDOWN_NONE && reason != TB_SHUTDOWN_INTERRUPT)
+    {
+        tb_ruby_repl_end(repl, TB_RUBY_REPL_TERMINATED);
+    }
+}
+
 int tb_ruby_repl_run(tb_ruby_repl *repl, tb_terminal *terminal, tb_terminal_error *error)
 {
     TB_ASSERT(repl != NULL && terminal != NULL);
@@ -1325,7 +1370,7 @@ int tb_ruby_repl_run(tb_ruby_repl *repl, tb_terminal *terminal, tb_terminal_erro
             break;
         }
         tb_text entry = tb_text_copy(NULL, tb_text_make(line, length));
-        (void)tb_ruby_repl_submit(repl, entry);
+        tb_ruby_repl_submit_interruptible(repl, entry);
         tb_text_free(NULL, entry);
     }
     tb_line_editor_destroy(editor);

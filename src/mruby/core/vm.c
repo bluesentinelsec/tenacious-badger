@@ -1347,6 +1347,19 @@ static const struct mrb_irep_catch_handler *catch_handler_find(mrb_irep *irep, c
     } while (0)
 
 #define RAISE_LIT(mrb, c, str) RAISE_EXC(mrb, mrb_exc_new_lit(mrb, c, str))
+
+/* Raises Interrupt when mrb_interrupt() was called since the last check: at
+ * each backward branch and each block or method entry, so that every loop
+ * and every recursion hears it. One atomic load when it was not. */
+#define CHECK_INTERRUPT(mrb)                                                                       \
+    do                                                                                             \
+    {                                                                                              \
+        if (tb_platform_atomic_u32_load(&(mrb)->interrupt) != 0 &&                                 \
+            tb_platform_atomic_u32_exchange(&(mrb)->interrupt, 0) != 0)                            \
+        {                                                                                          \
+            RAISE_LIT(mrb, mrb_class_get(mrb, "Interrupt"), "interrupted");                        \
+        }                                                                                          \
+    } while (0)
 #define RAISE_FORMAT(mrb, c, fmt, ...)                                                             \
     RAISE_EXC(mrb, mrb_exc_new_str(mrb, c, mrb_format(mrb, fmt, __VA_ARGS__)))
 
@@ -1948,6 +1961,10 @@ RETRY_TRY_BLOCK:
 
             CASE(OP_JMP, S)
             {
+                if ((int16_t)a < 0)
+                {
+                    CHECK_INTERRUPT(mrb);
+                }
                 ci->pc += (int16_t)a;
                 JUMP;
             }
@@ -1955,6 +1972,10 @@ RETRY_TRY_BLOCK:
             {
                 if (mrb_test(regs[a]))
                 {
+                    if ((int16_t)b < 0)
+                    {
+                        CHECK_INTERRUPT(mrb);
+                    }
                     ci->pc += (int16_t)b;
                     JUMP;
                 }
@@ -1964,6 +1985,10 @@ RETRY_TRY_BLOCK:
             {
                 if (!mrb_test(regs[a]))
                 {
+                    if ((int16_t)b < 0)
+                    {
+                        CHECK_INTERRUPT(mrb);
+                    }
                     ci->pc += (int16_t)b;
                     JUMP;
                 }
@@ -1973,6 +1998,10 @@ RETRY_TRY_BLOCK:
             {
                 if (mrb_nil_p(regs[a]))
                 {
+                    if ((int16_t)b < 0)
+                    {
+                        CHECK_INTERRUPT(mrb);
+                    }
                     ci->pc += (int16_t)b;
                     JUMP;
                 }
@@ -2537,6 +2566,7 @@ RETRY_TRY_BLOCK:
 
             CASE(OP_ENTER, W)
             {
+                CHECK_INTERRUPT(mrb);
                 mrb_int argc = ci->n;
                 mrb_value *argv = regs + 1;
 
@@ -3714,4 +3744,14 @@ MRB_API mrb_value mrb_top_run(mrb_state *mrb, struct RProc *proc, mrb_value self
         cipush(mrb, 0, CINFO_SKIP, mrb->object_class, NULL, NULL, 0, 0);
     }
     return mrb_vm_run(mrb, proc, self, stack_keep);
+}
+
+MRB_API void mrb_interrupt(mrb_state *mrb)
+{
+    tb_platform_atomic_u32_store(&mrb->interrupt, 1);
+}
+
+MRB_API void mrb_interrupt_clear(mrb_state *mrb)
+{
+    tb_platform_atomic_u32_store(&mrb->interrupt, 0);
 }

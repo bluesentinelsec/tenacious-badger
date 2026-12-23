@@ -150,6 +150,33 @@ a program runs; a sequence part way through goes on against the keymap as it
 is when its next key comes. `tb_keymap_write_help()` lists every binding with
 its action's name and description, for a help screen.
 
+### Keystrokes from a terminal and from a window
+
+A terminal sends each key once, and `tb_keystroke_from_terminal()`
+(`badger/line_editor.h`) makes it a keystroke. A window reports a press
+twice: a key event that names the key where it is on the keyboard, with the
+modifiers held, and the text the system makes of it by the layout. A
+`tb_window_keys` (`badger/window_keys.h`) takes both as they come and gives
+each press once, so that a GUI's REPL is driven by the same keymaps and edit
+actions as a terminal's:
+
+| A press | Its keystroke |
+| --- | --- |
+| A key with a name of its own: Enter, Tab, Backspace, Escape, the arrows, Home, End, Page Up and Down, Insert, Delete, F1 to F12 | That key with every modifier held: `S-Enter`, `C-Left`, `M-Backspace` |
+| A letter, a digit, Space or the grave key with Control, Alt or Super | That character with those modifiers: `C-a`, `M-f`, `s-v`; the text the system types for it, such as "ƒ" for Option+F on a Mac, is not typed too |
+| Anything else | Its text, a character keystroke each |
+
+- **Alt, Option on a Mac, is Meta** by default, as Emacs and a terminal set
+  so have it. With `alt_types` it types what the system makes of it, as a
+  Mac's text fields do, and is a modifier only of a named key.
+- **Control with Alt is AltGr**, which types "@" on a German keyboard: the
+  text, and no keystroke.
+- **A punctuation key with Alt as Meta** is its text with Alt, where the
+  system types it: `M-<` on X11 and Wayland.
+- **What a window cannot send.** `tb_key` names no punctuation key, so
+  Control with one (`C-_`, `C-/`) comes from no window: a keymap for a
+  window binds such an action to another key too, as `C-x C-u` is undo.
+
 ## Completion
 
 A completion finds the word before the cursor (by default the text since the
@@ -251,6 +278,8 @@ Every primitive is tested with no terminal (`tests/edit`):
   encoding round trip, and 100,000 entries;
 - the keymap's sequences, conflicts and prefixes, rebinding while it runs, and
   its help;
+- a window's keys and text made keystrokes once each, with Alt as Meta or as
+  typing, AltGr, and punctuation with Alt;
 - completion's words, matching, ranking, accepting and cancelling, a custom
   source, and 100,000 candidates;
 - the edit context driven entirely by keys through Emacs's keymap, and a help
@@ -264,7 +293,5 @@ The line editor is tested byte for byte on virtual terminals
 
 - An IDLE-like GUI REPL over these primitives, beside the terminal's Ruby
   REPL ([repl](repl.md)): #779.
-- A GUI's keys as keystrokes, as `tb_keystroke_from_terminal()` gives a
-  terminal's: #780.
 - Vi's keys: #781.
 - A line longer than the terminal edited on several rows: #518.

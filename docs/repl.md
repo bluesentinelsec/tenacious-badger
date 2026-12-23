@@ -72,6 +72,27 @@ line with the continuation prompt `..`:
 and **Ctrl+C** abandons the entry being typed. An entry that no more text
 could mend, `1 + )`, is taken at once, so that its error is reported.
 
+**Ctrl+C while an entry runs** stops it, as irb does: the entry raises
+`Interrupt` where it is, the error is printed with its backtrace, and the
+REPL goes on with every local the entry had changed so far:
+
+```text
+>> count = 0
+=> 0
+>> while true; count += 1; end
+^C(repl):2: interrupted (Interrupt)
+>> count
+=> 48214577
+```
+
+`Interrupt` is an `Exception` and no `StandardError`, so an entry's
+`rescue => error` lets it through and its `ensure` runs; only
+`rescue Interrupt` stops it. It is raised at the next loop's turn or the
+next block or method entered, so an entry stuck in one long call of C, as
+a huge string's `*` is, stops when that call returns. Another request to
+stop while an entry runs, as `kill` sends, interrupts it too and ends the
+REPL, with status 143 (129 when the terminal hung up).
+
 **What is kept from entry to entry:**
 
 - **Local variables.** What one entry assigns, the next reads. A block
@@ -126,7 +147,7 @@ most:
 | Ctrl+Y, Alt+Y | Paste the newest kill; then go round the older ones |
 | Ctrl+_ , Alt+_ | Undo and redo |
 | Ctrl+L | Clear the screen |
-| Ctrl+C | Abandon the entry |
+| Ctrl+C | Abandon the entry; while one runs, interrupt it |
 | Ctrl+D | Delete the character under the cursor; on an empty entry, leave |
 
 Text pasted into a terminal that brackets pastes is taken as typed text,
@@ -262,9 +283,6 @@ line editor's own costs are in [editing](editing.md).
 
 ## Not yet
 
-- **Ctrl+C does not stop an entry that is running.** It abandons an entry
-  being typed; an entry in an endless loop runs until the process is
-  stopped (#783).
 - **A GUI's REPL**, IDLE's kind, in a window over the same REPL (#779).
 - **Vi's keys** (#781).
 - **Completion of a method's result**, which would need its type without

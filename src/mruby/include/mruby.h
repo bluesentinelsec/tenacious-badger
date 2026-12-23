@@ -42,6 +42,7 @@
 #endif
 
 #include "badger/assert.h"
+#include "badger/platform.h"
 
 /* mruby's own assertions stay compiled out unless MRB_DEBUG is defined, as upstream. */
 #ifdef MRB_DEBUG
@@ -290,6 +291,11 @@ typedef struct mrb_state
      * and pays nothing. NULL otherwise. */
     mrb_code_fetch_hook code_fetch_hook;
     mrb_raise_hook raise_hook;
+
+    /* Not 0 once mrb_interrupt() was called: the running code raises
+     * Interrupt at its next backward branch or block or method entry, and
+     * this is 0 again. Atomic, as any thread may set it. */
+    tb_platform_atomic_u32 interrupt;
 } mrb_state;
 
 /**
@@ -703,6 +709,20 @@ MRB_API mrb_bool mrb_class_defined_id(mrb_state *mrb, mrb_sym name);
  * @return [struct RClass *] A reference to the class.
  */
 MRB_API struct RClass *mrb_class_get(mrb_state *mrb, const char *name);
+
+/**
+ * Asks the code running in a state to stop: it raises Interrupt, an
+ * Exception that is no StandardError, at its next backward branch or block
+ * or method entry. A request made while nothing runs is kept for the next
+ * code that runs, until mrb_interrupt_clear().
+ *
+ * Safe to call from any thread, and from a signal's handler: it stores one
+ * atomic value, and allocates nothing.
+ */
+MRB_API void mrb_interrupt(mrb_state *mrb);
+
+/** Forgets a request of mrb_interrupt() that no code has heard yet. */
+MRB_API void mrb_interrupt_clear(mrb_state *mrb);
 MRB_API struct RClass *mrb_class_get_id(mrb_state *mrb, mrb_sym name);
 
 /**
