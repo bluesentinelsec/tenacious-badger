@@ -1216,6 +1216,25 @@ the keystrokes a keymap takes (`badger/window_keys.h`), once a press, with
 Alt as Meta or as typing and AltGr typing its character, so that a GUI is
 driven by the same keymaps and edit actions as a terminal. Nothing breaks.
 
+The Ruby REPL now runs in a window too: `badger/ruby_repl_view.h` is a
+widget a program places in its own GUI, a transcript over an input. The
+input is the REPL's, with its keys, completion listed under it, Ctrl+R and a
+paste taken whole; the transcript is a read-only text box, colored by
+Ruby's tokens and what the REPL wrote, kept to its end as output comes.
+Entries run on a thread of the view's own, so the window goes on while one
+runs, Ctrl+C interrupts it, keys typed meanwhile wait for it, and `gets`
+reads a line typed into the input. `examples/ruby_desktop` is a desktop
+application of one. Beneath it, the REPL gives what it writes of its own to
+an output function a styled run at a time (`tb_ruby_repl_options.output`),
+`tb_widget_put_text()` puts the program's text in a text box, read-only or
+not, laying out only the lines it touches, and a kind of widget takes Tab
+with `TB_WIDGET_CLASS_TAKES_TAB`. One behavior changes:
+`tb_ruby_repl_submit()` no longer clears an interrupt asked for before it
+began, which now stops the entry as it begins, so that a Ctrl+C sent while
+an entry is handed to another thread is not lost; a program that interrupts
+a REPL from another thread calls `tb_script_interrupt_clear()` before it
+hands over the next entry, as `badger repl` and the view do.
+
 The line editor is now built on these, and edits entries of several lines,
 draws a highlighter's colors, searches forward with Ctrl+S, undoes with
 Ctrl+_, and takes a keymap, a history and a completion of the caller's. This

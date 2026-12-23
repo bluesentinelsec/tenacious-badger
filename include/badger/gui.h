@@ -1002,7 +1002,11 @@ typedef enum tb_widget_class_flags
      * it does not use is then a menu's accelerator, as "Del" or "F" is in
      * a tool; a kind without this keeps such keys from the menus, as a
      * field being typed in must. */
-    TB_WIDGET_CLASS_NOT_TYPED = 1u << 3
+    TB_WIDGET_CLASS_NOT_TYPED = 1u << 3,
+    /** Tab is its own key, not the next widget's: a REPL completes a word
+     * with it, as a text box that keeps tabs types one. Shift with Tab
+     * still moves the focus back, so the keyboard is never held there. */
+    TB_WIDGET_CLASS_TAKES_TAB = 1u << 4
 } tb_widget_class_flags;
 
 /** @brief Space between a widget's edges and the grid of its children, in units. */
@@ -2597,6 +2601,31 @@ TB_API size_t tb_widget_redo_count(tb_widget widget);
  * is not within its text. A validation may still refuse the edit.
  */
 TB_API bool tb_widget_edit_text(tb_widget widget, size_t begin, size_t end, tb_text text);
+
+/**
+ * @brief Put text in place of a range of a widget's text as the program
+ * does, not the user: a read-only text box too, with no validation, no step
+ * to take back and no change sent, as tb_widget_set_text() sets the whole
+ * of it. What a log or a REPL's transcript does as output comes. Only the
+ * lines it touches are laid out again, so text added at the end of a long
+ * one costs what is added.
+ *
+ * The caret and the selection move with the text after the range, and one
+ * within the range goes to its start; the edits there were to take back are
+ * forgotten. Its variable, if it has one, is set.
+ *
+ * Layer: the primitive of program-made text; tb_widget_edit_text() is the
+ * edit of the user's, and tb_widget_set_text() puts the whole text.
+ * @param widget An entry, a text box, or a spin box; a stale handle gives false.
+ * @param begin The first byte replaced. @param end The byte after the last;
+ * equal to `begin` to insert, and both the text's length to add to its end.
+ * Both on characters' boundaries.
+ * @param text What to put there; copied; UTF-8.
+ * @return false when the widget edits no text, or the range is not within
+ * its text.
+ * @par Threading Stage-owned: the GUI's thread.
+ */
+TB_API bool tb_widget_put_text(tb_widget widget, size_t begin, size_t end, tb_text text);
 
 /** @brief Scroll a widget's text so that its caret is seen, as typing
  * does.
