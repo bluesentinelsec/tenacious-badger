@@ -46,6 +46,18 @@
  * no function. A host scene is not a scene of actors (badger/scene.h): it
  * is what the host runs, which may load one.
  *
+ * **Native plugins.** A plugin is one tool of the studio, done well, that
+ * takes files in neutral formats and writes them (decision 0042). A native
+ * plugin is written in C, as a static library linked into the host's
+ * program, and described by a #tb_host_plugin: its name, its version, the
+ * ABI it was built for, what it reads and writes, and its scene, whose
+ * lifecycle is any scene's. The host lists them in the home screen's
+ * Plugins row, after the program's categories, and `studio --plugin NAME`
+ * opens one by itself. A plugin is a thin shell over a runtime API, which a
+ * program without the host uses the same: the Ruby REPL's plugin is
+ * badger/ruby_repl_view.h in the host's window. Native code is replaced by
+ * building the host again; what is replaced while the host runs is Ruby.
+ *
  * **What a scene must not do.** A scene creates no window and runs no game
  * loop of its own: the host has them. It removes what it adds to the
  * renderer (lights, the sky) by `destroy`, and stops the voices it plays.
@@ -71,6 +83,7 @@
 #include "badger/gamepad.h"
 #include "badger/mixer.h"
 #include "badger/renderer.h"
+#include "badger/runtime.h"
 #include "badger/settings.h"
 #include "badger/vfs.h"
 #include "badger/window.h"
@@ -171,7 +184,47 @@ typedef struct tb_host_entry
      * mounts over their copy beside the executable, so that a file an
      * author saves is read again; NULL in a release build, or for none. */
     const char *source_files;
+    /** A tool, as a plugin is: it goes on when the window loses focus, where
+     * a game is paused (gameplay.pause_when_unfocused). */
+    bool tool;
 } tb_host_entry;
+
+/** @brief The category of the home screen's row of plugins, after every
+ * category of the program's. */
+#define TB_HOST_PLUGIN_CATEGORY "Plugins"
+
+/**
+ * @brief A native plugin of the host: one tool of the studio, written in C
+ * and linked into the host's program as a static library.
+ *
+ * A plugin defines one, constant, with `abi` set to #TB_ABI_VERSION where it
+ * is compiled, and the program lists it in tb_host_program::plugins; the
+ * studio's build does so for every directory of plugins/ (docs/plugins.md).
+ * The host refuses to run with a plugin of another ABI, a plugin missing a
+ * required field, or two plugins or a plugin and an entry of one name, and
+ * says which.
+ *
+ * Its scene is a host scene like any other, with the same lifecycle; the
+ * host shows it in the row #TB_HOST_PLUGIN_CATEGORY names, and opens it from
+ * there, or by itself with `studio --plugin NAME`. It is the productivity
+ * layer's shell over a runtime API, which is its primitive: a plugin holds
+ * no logic the runtime lacks.
+ */
+typedef struct tb_host_plugin
+{
+    /** Required: #TB_ABI_VERSION, as the plugin was compiled. */
+    uint32_t abi;
+    const char *name;        /**< Required: a word, unique among the program's scenes: "repl". */
+    const char *title;       /**< Required: "Ruby REPL". */
+    const char *version;     /**< Required: its semantic version, "0.1.0". */
+    const char *description; /**< A sentence or two; NULL for none. */
+    /** What it takes, as files or input, in neutral formats: "Ruby scripts
+     * (.rb)"; NULL for nothing. */
+    const char *reads;
+    /** What it writes, in neutral formats; NULL for nothing. */
+    const char *writes;
+    const tb_host_scene *scene; /**< Required: what the host runs. */
+} tb_host_plugin;
 
 /** @brief What the host's command line asked of the scenes: what a
  * developer's scene reads, such as one that draws an inspector over itself. */
@@ -419,6 +472,10 @@ typedef struct tb_host_program
      * at count zero. Each is borrowed for the call. */
     const tb_command *commands;
     size_t command_count; /**< Number of `commands`. */
+    /** The native plugins linked into the program: each a plugin's own
+     * descriptor, borrowed for the call; NULL at count zero. */
+    const tb_host_plugin *const *plugins;
+    size_t plugin_count; /**< Number of `plugins`. */
 } tb_host_program;
 
 /**
@@ -428,16 +485,19 @@ typedef struct tb_host_program
  * The host's commands are:
  * - `studio`, the default: read the settings (the engine's, the host's, its
  *   defaults, then the player's file, then the command line's), and run
- *   (tb_host_run()). Its options are `[--demo NAME] [--set NAME=VALUE]...
+ *   (tb_host_run()). Its options are `[--demo NAME] [--plugin NAME] [--set NAME=VALUE]...
  *   [--renderer NAME] [--frames COUNT] [--navigate ACTIONS] [--capture FILE]
  *   [--card] [--trace] [--no-audio] [--settings-file FILE] [--software]
  *   [--validation] [--inspector] [--cpu-skinning] [--ui-scale PERCENT]
  *   [--log-file FILE]`; docs/demo.md says what each does. `--card` captures
  *   a scene's card: the scene by itself, with no home screen, fades or
  *   overlays, in a window of 640 by 360, on a clock of one tick a frame,
- *   without the player's file. A command line that begins with an option
+ *   without the player's file. `--plugin` opens a plugin by itself, with no
+ *   home screen, and exits when it ends. A command line that begins with an option
  *   other than `--help` or `--version` is the studio's.
  * - `demos`: list the scenes.
+ * - `plugins`: list the native plugins, with their versions and what they
+ *   read and write.
  * - `new`, and `init`, the same command: create a project
  *   (badger/project_new.h), as docs/badger-new.md specifies.
  * - `run`: run the tool project in the current directory (badger/tool.h),
@@ -450,6 +510,8 @@ typedef struct tb_host_program
  *   project there as one native program.
  * - `selftest`: check that this program is whole, its runtime and its
  *   content.
+ * - `repl`: evaluate Ruby as it is typed; with `--gui`, in the plugin named
+ *   `repl`, by itself, as `studio --plugin repl`.
  * - `help` and `version`, and the program's own `commands`.
  *
  * Its own options, before any command, are `-C DIR`, `--quiet`,
@@ -464,7 +526,8 @@ typedef struct tb_host_program
  * SDL_main does, because main() is given them there in the ANSI code page, where a name outside
  * it arrives as question marks, and not in UTF-8 (tb_process_get_arguments()).
  * @return The process's exit status: the command's; as tb_host_run()'s for
- * the studio; TB_CLI_EXIT_USAGE for a wrong command line; and EXIT_SUCCESS
+ * the studio; EXIT_FAILURE for a plugin refused, which standard error
+ * names; TB_CLI_EXIT_USAGE for a wrong command line; and EXIT_SUCCESS
  * for help, the version and the list.
  */
 TB_API int tb_host_main(const tb_host_program *program, int count, char **values);

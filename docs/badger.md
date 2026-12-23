@@ -10,6 +10,8 @@ badger                          # the studio: the home screen of demos
 badger studio --demo shapes     # the studio, playing a demo at once
 badger --demo shapes            # the same: options first are the studio's
 badger demos                    # every demo, with its category
+badger plugins                  # every native plugin, with what it reads and writes
+badger studio --plugin repl     # one plugin by itself, with no home screen
 badger help                     # every command
 badger help studio              # one command's options, as `badger studio --help`
 badger version                  # the release and its commit: `badger 0.13.0+0cdd6bbbb405`
@@ -27,6 +29,7 @@ badger test --json              # the report as JSON, for a program
 badger doc                      # the project's documentation, as go doc shows Go's
 badger doc --symbol Greeting.greet   # one symbol's; -s is short for --symbol
 badger repl                     # Ruby evaluated as it is typed, in the project here
+badger repl --gui               # the same in a window: the studio's REPL plugin
 badger format                   # format the project's Ruby in place
 badger fmt -c                   # list what is not formatted, and fail; for CI
 ```
@@ -37,6 +40,7 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | --- | --- |
 | `studio` | Opens the studio. Its options are in [the studio](demo.md). |
 | `demos` | Lists every demo: its name, its category and its title. |
+| `plugins` | Lists every native plugin: its name, its version and its title, and what it reads and writes ([plugins](plugins.md)). |
 | `selftest` | Checks that this badger is whole, without a window: its runtime library loads, and its home, pause and options screens build from its content. An export runs it to prove that it starts and carries its files ([releasing](releasing.md)). |
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
 | `run [--args ARGUMENTS...]` | Runs the tool project in the current directory: [badger run](#badger-run). |
@@ -44,7 +48,7 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | `test [--run TEXT] [--json]` | Runs the tests of the tool project in the current directory: [badger test](#badger-test). |
 | `doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
 | `format [--check \| -c] [--diff \| -d]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |
-| `repl [--no-history] [--keys KEYS]` | Evaluates Ruby as it is typed, in the current directory: [badger repl](#badger-repl). |
+| `repl [--no-history] [--keys KEYS] [--gui]` | Evaluates Ruby as it is typed, in the current directory: [badger repl](#badger-repl). |
 | `help [COMMAND]` | Explains the program and lists its commands, or explains one command. |
 | `version` | Writes `badger` and its version. |
 
@@ -287,6 +291,9 @@ is its guide. It is the front end of `badger/ruby_repl.h`
   `~/.badger`, unless **`--no-history`**.
 - **Its exit code** is what `exit(n)` or `.exit n` gives, and 0 when the
   input ends.
+- **`--gui` opens it in a window**: the studio's Ruby REPL plugin
+  ([plugins](plugins.md)) by itself, as `badger studio --plugin repl` does,
+  in the same directory and with the same history. `exit` closes it.
 
 ## A program's arguments: `--args`
 
@@ -387,8 +394,9 @@ static int greet(const tb_command_call *call)
 }
 ```
 
-The host (`badger/host.h`) registers `studio`, `demos` and `selftest`, and a host
-application adds its own through `tb_host_program::commands`.
+The host (`badger/host.h`) registers `studio`, `demos`, `plugins` and `selftest`, and a host
+application adds its own through `tb_host_program::commands`, and its native
+plugins through `tb_host_program::plugins`.
 
 ## Where it follows Go and Cargo
 

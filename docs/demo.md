@@ -5,7 +5,9 @@ studio shows every demo of the runtime on a home screen. The player chooses
 one, plays it, pauses it, changes the options, and
 returns home or exits to the desktop. Each demo is a **scene** that the
 build registers: a directory and one line of CMake. Nothing else changes
-when a demo is added.
+when a demo is added. The studio's tools, its **native plugins**, sit in the
+home screen's last row, Plugins, and are registered the same way
+([plugins](plugins.md)).
 
 Everything `badger` does is the runtime's **host** module
 (`badger/host.h`, in `badger.dll` and `badger_static`): its commands,
@@ -24,6 +26,7 @@ The studio's options follow `badger studio`, or come first with no command:
 badger                                    # the home screen
 badger demos                              # every demo, with its category
 badger --demo spinning_shapes             # play a demo at once
+badger --plugin repl                      # open a plugin by itself, with no home screen
 badger --renderer d3d11                   # draw with another backend
 badger --no-audio                         # open no audio device
 badger --frames 120 --capture shot.png    # stop after 120 frames, saving the last
@@ -948,9 +951,10 @@ and the frame time stay crisp in both, as overlays.
 
 `--navigate=ACTIONS` gives the host actions, one a frame once nothing fades:
 `up`, `down`, `left`, `right`, `accept`, `back`, `next`, `previous`,
-`tab_next`, `tab_previous`, `menu`, `wait`, and `unplug`, which plugs a
+`tab_next`, `tab_previous`, `menu`, `wait`, `unplug`, which plugs a
 fake gamepad in, presses a button of it and unplugs it, as the pad in the
-player's hands going does. The script alone drives navigation during the
+player's hands going does, and `unfocus`, which is the window losing the
+focus: a demo pauses, and a plugin, a tool, goes on. The script alone drives navigation during the
 run. The host writes each scene's lifecycle, each
 screen and each phase (`--trace` writes them without a script).
 

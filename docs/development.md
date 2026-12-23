@@ -25,7 +25,7 @@ The foundation layer so far, one public header per module under
 | `str.h`, `text.h`, `fmt.h`, `atom.h`, `hash.h` | [Strings](strings.md): C strings, text values, formatted output, atoms, and hash functions |
 | `regex.h` | [Regular expressions](regex.md): patterns matched in linear time over UTF-8, with groups as spans and views |
 | `edit_buffer.h`, `line_history.h`, `keymap.h`, `completion.h`, `edit_actions.h` | [Editing](editing.md): text edited at a cursor, the lines entered, keys bound to actions, and completion, the parts of a REPL apart from any terminal |
-| `ruby_repl.h` | [The Ruby REPL](repl.md): Ruby evaluated an entry at a time over a script session and the editing primitives, driven by a terminal, a pipe or keys; `badger repl` is its front end |
+| `ruby_repl.h`, `ruby_repl_view.h`, `window_keys.h` | [The Ruby REPL](repl.md): Ruby evaluated an entry at a time over a script session and the editing primitives, driven by a terminal, a pipe or keys; `badger repl` is its front end; and the same REPL as a widget of a GUI, fed a window's keys as keystrokes |
 | `decimal.h` | [Floating-point text that reads back](strings.md#floating-point-text-that-reads-back): the shortest text of a `double`, and reading text into one |
 | `platform.h` | [Native platform interfaces](platforms.md): the clock, sleeping and pacing, abort, writing to stderr without the C library, and atomic values |
 | `thread.h` | [Threads, mutexes, condition variables, semaphores, and thread-local values](platforms.md#threads-mutexes-and-condition-variables) |
@@ -96,7 +96,7 @@ The foundation layer so far, one public header per module under
 | `game_loop.h` | [The game loop](game-loop.md): fixed ticks, frames between them, frame pacing, pausing, settings applied as they change, and quitting |
 | `settings.h`, `engine_settings.h` | [Settings](settings.md): the options players and developers choose, in layers from defaults to run time, and the engine's catalog of them |
 | `options_menu.h` | An options menu over the engine's settings, from a layout file: Apply, Revert, Defaults, Back, and the renderer switched while the game runs ([the studio's shell](demo.md#the-shell)) |
-| `host.h`, `host_kit.h` | [The host](demo.md): scenes registered with an application, played from a home screen with fades and the shell of pause, options, return home and exit, from its command line; and the kit the developer demos draw with |
+| `host.h`, `host_kit.h` | [The host](demo.md): scenes registered with an application, played from a home screen with fades and the shell of pause, options, return home and exit, from its command line; its [native plugins](plugins.md); and the kit the developer demos draw with |
 | `camera2d.h` | [The 2D kit](game-2d.md#the-camera): a 2D camera as a value, with following, clamping, pixel snapping and a seeded shake |
 | `collision2d.h` | [The 2D kit](game-2d.md#collision-queries): overlap, contact, ray and sweep queries of 2D shapes, a grid of tiles, a broad phase, and move and slide |
 | `fade.h` | [The 2D kit](game-2d.md#a-frames-fade): a frame's fade and a transition between scenes |

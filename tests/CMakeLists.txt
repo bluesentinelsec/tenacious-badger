@@ -569,6 +569,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     host/host_repl_command_test.c
     host/host_test_command_test.c
     host/host_doc_test.c
+    host/host_plugins_test.c
     host/host_rows_test.c
     host/host_shell_test.c
     jobs/deque_test.c
@@ -998,6 +999,13 @@ if(TARGET badger_studio)
             "$<TARGET_FILE:badger_studio>")
     set_tests_properties(studio.the_host_plays_every_demo_and_returns PROPERTIES
         SKIP_RETURN_CODE 77)
+    # The native plugins from the command line, and the Ruby REPL's plugin
+    # run by itself in a window with the null renderer; skipped where there
+    # is no display.
+    add_test(NAME studio.lists_and_opens_its_plugins
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/repl_plugin_test.py"
+            "$<TARGET_FILE:badger_studio>")
+    set_tests_properties(studio.lists_and_opens_its_plugins PROPERTIES SKIP_RETURN_CODE 77)
     # A card captured as the build captures it, twice the same; skipped
     # where there is no display.
     add_test(NAME studio.captures_a_card_the_same_each_time

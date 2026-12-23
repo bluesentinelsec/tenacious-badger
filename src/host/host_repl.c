@@ -150,7 +150,12 @@ int tb_host_command_repl(const tb_command_call *call)
 {
     const char *keys = NULL;
     bool no_history = false;
+    bool gui = false;
     const tb_cli_option options[] = {
+        {.long_name = "gui",
+         .flag = &gui,
+         .help = "Open the REPL in a window, the studio's Ruby REPL plugin, as `studio --plugin "
+                 "repl` does."},
         {.long_name = "no-history",
          .flag = &no_history,
          .help = "Keep no history in a file: neither read it nor write it."},
@@ -174,7 +179,8 @@ int tb_host_command_repl(const tb_command_call *call)
         .epilog = "Examples:\n\n"
                   "  badger repl\n"
                   "  echo 'puts(6 * 7)' | badger repl\n"
-                  "  badger repl --no-history --keys 'x=[1,2] Enter x.su Tab Enter'"
+                  "  badger repl --no-history --keys 'x=[1,2] Enter x.su Tab Enter'\n"
+                  "  badger repl --gui"
                   "\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
@@ -183,6 +189,15 @@ int tb_host_command_repl(const tb_command_call *call)
     if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
     {
         return tb_command_finish(call, &outcome);
+    }
+    if (gui && (keys != NULL || no_history))
+    {
+        tb_command_error(call, "--gui takes neither --keys nor --no-history");
+        return TB_CLI_EXIT_USAGE;
+    }
+    if (gui)
+    {
+        return tb_host_open_plugin(call, "repl");
     }
     char directory[TB_REPL_PATH_CAPACITY] = {0};
     const size_t length = tb_process_current_directory(directory, sizeof(directory));

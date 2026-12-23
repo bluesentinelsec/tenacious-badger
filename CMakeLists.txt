@@ -105,6 +105,8 @@ if(TB_SCRIPT_DEBUGGER)
 endif()
 add_subdirectory(src)
 if(TB_BUILD_STUDIO)
+    # The native plugins first: the studio's registry lists them.
+    add_subdirectory(plugins)
     add_subdirectory(demo)
     # Where badger finds the runtime's source that badger build compiles
     # (src/builder/build_runtime.c): one line, this source tree. An export

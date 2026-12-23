@@ -1235,6 +1235,20 @@ an entry is handed to another thread is not lost; a program that interrupts
 a REPL from another thread calls `tb_script_interrupt_clear()` before it
 hands over the next entry, as `badger repl` and the view do.
 
+The studio now takes native plugins, and its first is the Ruby REPL in a
+window: `badger repl --gui` opens it, and the home screen shows it in a new
+Plugins row. A native plugin is written in C as a static library under
+`plugins/`, which the build finds and links into `badger` with no list to
+edit. It is described by a `tb_host_plugin` (`badger/host.h`): the ABI it
+was built for, its name, version and title, what it reads and writes, and a
+host scene with the usual lifecycle. The host refuses to start with a
+plugin of another ABI, one missing a field, or a name another scene has,
+and says which. `badger plugins` lists them, and `badger studio --plugin
+NAME` opens one by itself. A plugin is a tool, so it is not paused when its
+window loses the focus (`tb_host_entry.tool`). A native plugin is replaced
+by building the host again; Ruby is what reloads while it runs (decision
+0042, [plugins](plugins.md)). Nothing breaks.
+
 The line editor is now built on these, and edits entries of several lines,
 draws a highlighter's colors, searches forward with Ctrl+S, undoes with
 Ctrl+_, and takes a keymap, a history and a completion of the caller's. This

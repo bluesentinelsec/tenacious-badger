@@ -6,6 +6,7 @@
 #include "badger/host.h"
 
 #include "host_commands.h"
+#include "host_plugins.h"
 
 #include "badger/assert.h"
 #include "badger/cli.h"
@@ -67,6 +68,12 @@ typedef struct tb_host_cli
     const char *renderer_name;
     int64_t frames;
     const char *start;
+    /* --plugin: a plugin opened by itself. */
+    const char *plugin;
+    /* The entries and categories the host is given: the program's and its
+     * plugins'; built once, by tb_host_cli_catalog(). */
+    tb_host_catalog catalog;
+    bool catalog_built;
     const char *navigation;
     const char *capture;
     const char *settings_file;
@@ -256,7 +263,54 @@ static bool tb_host_cli_pause_check(const tb_host_cli *cli, tb_host_pause_check 
     return true;
 }
 
-static int tb_host_cli_run(const tb_host_cli *cli)
+/* The program's entries and plugins, built once: false, saying which
+ * plugin was refused and why, when one cannot run here. */
+static bool tb_host_cli_catalog(tb_host_cli *cli)
+{
+    char error[TB_HOST_CATALOG_ERROR_CAPACITY] = {0};
+
+    if (cli->catalog_built)
+    {
+        return true;
+    }
+    if (!tb_host_catalog_build(cli->program, &cli->catalog, error))
+    {
+        (void)tb_fmt_print_error("%s: error: %s\n", cli->program->name, error);
+        return false;
+    }
+    cli->catalog_built = true;
+    return true;
+}
+
+/* What the studio starts with: the demo --demo names, from the home screen;
+ * or the plugin --plugin names, by itself. Returns EXIT_SUCCESS, or the
+ * status of a wrong command line, which it says. */
+static int tb_host_cli_choose_start(const tb_host_cli *cli, const char **start, bool *direct)
+{
+    *start = cli->start;
+    *direct = cli->card;
+    if (cli->plugin == NULL)
+    {
+        return EXIT_SUCCESS;
+    }
+    if (cli->start != NULL)
+    {
+        (void)tb_fmt_print_error("%s: error: give --demo or --plugin, not both\n",
+                                 cli->program->name);
+        return TB_CLI_EXIT_USAGE;
+    }
+    if (tb_host_plugin_find(cli->program, cli->plugin) == NULL)
+    {
+        (void)tb_fmt_print_error("%s: error: no plugin is named %s; `%s plugins` names them\n",
+                                 cli->program->name, cli->plugin, cli->program->name);
+        return TB_CLI_EXIT_USAGE;
+    }
+    *start = cli->plugin;
+    *direct = true;
+    return EXIT_SUCCESS;
+}
+
+static int tb_host_cli_run(tb_host_cli *cli)
 {
     const tb_host_program *const program = cli->program;
     tb_settings *const settings = tb_settings_create();
@@ -265,8 +319,18 @@ static int tb_host_cli_run(const tb_host_cli *cli)
     char *player_path = NULL;
 
     tb_host_pause_check pause_check = {0};
+    const char *start = NULL;
+    bool direct = false;
 
-    int status = tb_host_cli_settings(cli, settings, &engine, &host, &player_path);
+    int status = tb_host_cli_choose_start(cli, &start, &direct);
+    if (status == EXIT_SUCCESS && !tb_host_cli_catalog(cli))
+    {
+        status = EXIT_FAILURE;
+    }
+    if (status == EXIT_SUCCESS)
+    {
+        status = tb_host_cli_settings(cli, settings, &engine, &host, &player_path);
+    }
     if (status == EXIT_SUCCESS && !tb_host_cli_pause_check(cli, &pause_check))
     {
         status = TB_CLI_EXIT_USAGE;
@@ -278,15 +342,15 @@ static int tb_host_cli_run(const tb_host_cli *cli)
                                          .engine = &engine,
                                          .host = &host,
                                          .player_path = player_path,
-                                         .entries = program->entries,
-                                         .entry_count = program->entry_count,
-                                         .categories = program->categories,
-                                         .category_count = program->category_count,
+                                         .entries = cli->catalog.entries,
+                                         .entry_count = cli->catalog.entry_count,
+                                         .categories = cli->catalog.categories,
+                                         .category_count = cli->catalog.category_count,
                                          .content_directory = program->content_directory,
                                          .source_content = program->source_content,
                                          .source_content_count = program->source_content_count,
-                                         .start = cli->start,
-                                         .direct = cli->card,
+                                         .start = start,
+                                         .direct = direct,
                                          .fixed_clock = cli->card,
                                          .navigate = cli->navigation,
                                          .capture = cli->capture,
@@ -316,11 +380,12 @@ static int tb_host_cli_run(const tb_host_cli *cli)
  * content, without a window. */
 static int tb_host_cli_selftest(const tb_command_call *call)
 {
-    const tb_host_cli *const cli = call->context;
+    tb_host_cli *const cli = call->context;
     const tb_host_program *const program = cli->program;
     const tb_cli_command command = {
         .name = call->name,
-        .description = "Check that this program is whole: that its runtime library loads, and "
+        .description = "Check that this program is whole: that its runtime library loads, that its "
+                       "plugins may run with it, and "
                        "that its home, pause and options screens build from its content, "
                        "without opening a window. An export runs it to prove that it starts "
                        "and carries its files.\n\n"};
@@ -334,6 +399,10 @@ static int tb_host_cli_selftest(const tb_command_call *call)
         return tb_command_finish(call, &outcome);
     }
     (void)tb_fmt_print("%s %s\nruntime: loaded\n", program->name, TB_VERSION_STRING);
+    if (!tb_host_cli_catalog(cli))
+    {
+        return EXIT_FAILURE;
+    }
     settings = tb_settings_create();
     tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = program->developer},
                            &engine);
@@ -342,10 +411,10 @@ static int tb_host_cli_selftest(const tb_command_call *call)
                                      .settings = settings,
                                      .engine = &engine,
                                      .host = &host,
-                                     .entries = program->entries,
-                                     .entry_count = program->entry_count,
-                                     .categories = program->categories,
-                                     .category_count = program->category_count,
+                                     .entries = cli->catalog.entries,
+                                     .entry_count = cli->catalog.entry_count,
+                                     .categories = cli->catalog.categories,
+                                     .category_count = cli->catalog.category_count,
                                      .content_directory = program->content_directory,
                                      .source_content = program->source_content,
                                      .source_content_count = program->source_content_count,
@@ -381,6 +450,40 @@ static int tb_host_cli_demos(const tb_command_call *call)
     return EXIT_SUCCESS;
 }
 
+/* `NAME plugins`: every native plugin, with its version, and what it reads
+ * and writes. */
+static int tb_host_cli_plugins(const tb_command_call *call)
+{
+    const tb_host_cli *const cli = call->context;
+    const tb_cli_command command = {
+        .name = call->name,
+        .description = "List the native plugins linked into this program, each with its version "
+                       "and title, and what it reads and writes; `studio --plugin NAME` opens "
+                       "one.\n\n"};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+
+    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    {
+        return tb_command_finish(call, &outcome);
+    }
+    for (size_t index = 0; index < cli->program->plugin_count; index++)
+    {
+        const tb_host_plugin *const plugin = cli->program->plugins[index];
+        (void)tb_command_print(call, "%-20s %-10s %s\n", plugin->name != NULL ? plugin->name : "",
+                               plugin->version != NULL ? plugin->version : "",
+                               plugin->title != NULL ? plugin->title : "");
+        if (plugin->reads != NULL)
+        {
+            (void)tb_command_print(call, "%-20s reads:  %s\n", "", plugin->reads);
+        }
+        if (plugin->writes != NULL)
+        {
+            (void)tb_command_print(call, "%-20s writes: %s\n", "", plugin->writes);
+        }
+    }
+    return EXIT_SUCCESS;
+}
+
 /* `NAME studio`: read the studio's options, send the output where
  * --log-file says before anything is written, then run the host. */
 static int tb_host_cli_studio(const tb_command_call *call)
@@ -391,6 +494,11 @@ static int tb_host_cli_studio(const tb_command_call *call)
          .name = "NAME",
          .text = &cli->start,
          .help = "Play this demo at once, from the home screen; the demos command names them."},
+        {.long_name = "plugin",
+         .name = "NAME",
+         .text = &cli->plugin,
+         .help = "Open this plugin by itself, with no home screen, and exit when it ends; the "
+                 "plugins command names them."},
         {.long_name = "set",
          .name = "NAME=VALUE",
          .texts = cli->values,
@@ -501,6 +609,19 @@ static int tb_host_cli_studio(const tb_command_call *call)
     return tb_host_cli_run(cli);
 }
 
+int tb_host_open_plugin(const tb_command_call *call, const char *name)
+{
+    tb_host_cli *const cli = call->context;
+
+    if (cli == NULL)
+    {
+        tb_command_error(call, "this program opens no plugins");
+        return EXIT_FAILURE;
+    }
+    cli->plugin = name;
+    return tb_host_cli_run(cli);
+}
+
 /* Once the program's own options are read: send the output where its
  * --log-file says, before any command writes. */
 static int tb_host_cli_start(const tb_command_program *commands, void *context)
@@ -560,6 +681,12 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                               .run = tb_host_cli_demos,
                               .context = cli,
                               .version = 1};
+    const tb_command plugins = {.name = "plugins",
+                                .summary = "List the native plugins, with what they read and "
+                                           "write.",
+                                .run = tb_host_cli_plugins,
+                                .context = cli,
+                                .version = 1};
     const tb_command selftest = {.name = "selftest",
                                  .summary = "Check that this program is whole: its runtime and its "
                                             "content.",
@@ -579,6 +706,7 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
 
     (void)tb_command_register(registry, &studio);
     (void)tb_command_register(registry, &demos);
+    (void)tb_command_register(registry, &plugins);
     (void)tb_command_register(registry, &selftest);
     const tb_command run = {.name = "run",
                             .summary = "Run the tool project here, with its program's arguments.",
@@ -588,6 +716,7 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
     const tb_command repl = {.name = "repl",
                              .summary = "Evaluate Ruby as it is typed, in the project here.",
                              .run = tb_host_command_repl,
+                             .context = cli,
                              .version = 1};
 
     const tb_command doc = {.name = "doc",
@@ -696,6 +825,7 @@ int tb_host_main(const tb_host_program *program, int count, char **values)
     /* coverage-on */
     tb_host_cli_register(registry, cli);
     status = tb_command_main(registry, &commands, arguments.count, arguments.values, NULL);
+    tb_host_catalog_release(&cli->catalog);
     tb_process_release_arguments(&arguments);
     tb_command_registry_destroy(registry);
     tb_free(cli);

@@ -10,7 +10,7 @@ and daemons. The bullets below still hold, read with that wider scope.
 - **The project is a rapid application development suite for video games:** our own SDL, plus what it takes to ship a game, plus opinionated tools, with a code-first developer experience.
 - **The runtime library holds all shared logic.** That is `badger.dll`, `libbadger.so` or `libbadger.dylib`. Executables hold only what is particular to them.
 - **The host application is `badger`** (`badger.exe`). It runs the demos today, and will bootstrap, build, run, test and debug plugins. `badger-demo` is retired in its favor.
-- **The studio is made of plugins.** Each is self-contained and does one thing very well: an image editor, an actor studio, a level designer, a GUI designer and more. Plugins are written in Ruby and exchange only files in agnostic formats: PNG and BMP images, WAV sound, and the engine's JSON.
+- **The studio is made of plugins.** Each is self-contained and does one thing very well: an image editor, an actor studio, a level designer, a GUI designer and more. Plugins are written in Ruby and exchange only files in agnostic formats: PNG and BMP images, WAV sound, and the engine's JSON. ([0042](0042-native-plugins.md) adds native plugins, written in C and linked into the host.)
 - **Every demo becomes an mruby project**, including those written in C today.
 - **Plugins, scenes and actors onboard at run time**, through registries, and **hot reload** keeps iteration fast.
 
