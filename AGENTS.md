@@ -731,6 +731,10 @@ its command registry (`badger/command.h`). The executable holds only its
 - **A plugin is a project written in Ruby** on the Ruby API, registered with
   the studio through its registry and reloaded while the studio runs. It
   never calls another plugin's code.
+- **A native plugin is written in C**, a static library linked into the
+  host, found by the build under `plugins/` (decision 0042). It is a thin
+  shell over a runtime API, and is replaced by building the host again;
+  what reloads while the host runs is Ruby.
 - **The studio is built like a game**, on the same runtime. Plugins and demos
   are scenes that the host gives pause, options, transitions and hot reload.
 - **Every output has a code-first path**: a C or Ruby API, or a command-line
@@ -1034,7 +1038,8 @@ Tests and agents may run on the author's real devices.
 | Prefab | A scene placed inside another scene, with overrides |
 | Flow | A project's moves between scenes, on events and timeouts, each with its transition |
 | Registry | A table that accepts entries at build time and at run time, and can replace them |
-| Plugin | A self-contained tool of the studio, written in Ruby, that exchanges files with other tools |
+| Plugin | A self-contained tool of the studio, written in Ruby or in C, that exchanges files with other tools |
+| Native plugin | A plugin written in C: a static library linked into the host, described by a `tb_host_plugin` with its ABI and its host scene (decision 0042) |
 | Demo | A project the studio runs to prove one subsystem, with an automated test |
 | Host scene | What the host runs: a table of lifecycle functions registered with it (`tb_host_scene`), a demo today and a plugin later; not a scene of actors, though it may load one |
 | Manifest | A project's `project.json`: the single source of truth for its name, type, version, features, dependencies and metadata (decision 0010) |
@@ -1201,6 +1206,5 @@ Raise the following open questions when they can no longer be deferred:
 - **D3D12 Agility SDK.** Do we ship Microsoft's redistributable `D3D12Core.dll` to get newer shader models and features (work graphs, SM 6.8+), or stay on the OS runtime?
 - **Physics scope.** Collision queries only, or a full rigid-body solver?
 - **Actors and the ECS.** Scenes are now trees of actors with components. Is the archetype ECS above still the storage for hot simulation data under that tree (as Unreal's Mass sits under its actors), or does the actor tree replace it?
-- **Native plugins.** Plugins are written in Ruby. C code reaches the runtime as a native module (decision 0033). May a studio plugin carry a native module of its own, and what may that module touch?
 - **Console GUI widgets.** The `console_gui` profile has the terminal's screen and a loop. Is its widget toolkit the graphical GUI drawn in cells, or a toolkit of its own with the same API?
 - **Fibers.** Are task-system fibers worth adopting after we profile the first scheduler?

@@ -229,6 +229,20 @@ static void tb_host_unplug_pad(tb_host *host)
     tb_game_loop_inject_gamepad(host->loop, slot, &gone, NULL);
 }
 
+/* The window lost the focus. A game pauses, so that the player comes back
+ * to a game that waited for them; a tool goes on, as a user leaves it to
+ * copy something and comes back to type. */
+static void tb_host_focus_lost(tb_host *host)
+{
+    const tb_host_entry *const playing = tb_host_director_entry(host->director);
+    const bool tool = playing != NULL && playing->tool;
+
+    if (!tool && tb_setting_boolean(host->engine->gameplay.pause_when_unfocused))
+    {
+        tb_host_pause(host);
+    }
+}
+
 /* A pad came or went. When the pad the player was using goes, the scene is
  * paused under the pause menu, as when the window loses the focus, so that
  * the player comes back to a game that waited for them. The shell's menu is
@@ -260,6 +274,11 @@ static void tb_host_act(tb_host *host, const tb_host_input_action *action)
     if (action->action == TB_HOST_ACTION_UNPLUG)
     {
         tb_host_unplug_pad(host);
+        return;
+    }
+    if (action->action == TB_HOST_ACTION_UNFOCUS)
+    {
+        tb_host_focus_lost(host);
         return;
     }
     if (action->action == TB_HOST_ACTION_MENU)
@@ -322,10 +341,9 @@ static bool tb_host_on_event(void *user, const tb_window_event *event)
         tb_host_close_requested(host);
         return true;
     }
-    if (type == TB_WINDOW_EVENT_FOCUS_LOST &&
-        tb_setting_boolean(host->engine->gameplay.pause_when_unfocused))
+    if (type == TB_WINDOW_EVENT_FOCUS_LOST)
     {
-        tb_host_pause(host);
+        tb_host_focus_lost(host);
     }
     if (!tb_host_director_settled(host->director))
     {

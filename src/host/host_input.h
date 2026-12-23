@@ -26,7 +26,10 @@ typedef enum tb_host_action
     TB_HOST_ACTION_MENU,     /* Escape, or Start: pause, or resume. */
     /* A test's: the gamepad the player was using goes, as one unplugged or
      * out of power does. */
-    TB_HOST_ACTION_UNPLUG
+    TB_HOST_ACTION_UNPLUG,
+    /* A test's: the window loses the focus, as when the user turns to
+     * another program. */
+    TB_HOST_ACTION_UNFOCUS
 } tb_host_action;
 
 typedef struct tb_host_input_action

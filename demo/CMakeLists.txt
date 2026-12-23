@@ -1,5 +1,6 @@
 # badger, the studio: the host application of the runtime (badger/host.h),
-# with every demo of the engine on its home screen. A demo is a scene
+# with every demo of the engine on its home screen, and every native plugin
+# of plugins/ in its Plugins row. A demo is a scene
 # registered at build time: a directory under scenes/ whose CMakeLists.txt
 # says one line,
 #
@@ -171,10 +172,27 @@ foreach(category IN LISTS TB_DEMO_CATEGORIES)
     string(APPEND demo_category_rows "    \"${category}\",\n")
 endforeach()
 list(LENGTH TB_DEMO_CATEGORIES demo_category_count)
+# The native plugins (plugins/CMakeLists.txt): each one's descriptor, which
+# its static library defines, and the library linked into badger.
+get_property(plugin_names GLOBAL PROPERTY TB_PLUGIN_NAMES)
+set(plugin_declarations "")
+set(plugin_rows "")
+set(plugin_libraries "")
+foreach(name IN LISTS plugin_names)
+    string(APPEND plugin_declarations "extern const tb_host_plugin badger_plugin_${name};\n")
+    string(APPEND plugin_rows "    &badger_plugin_${name},\n")
+    list(APPEND plugin_libraries badger_plugin_${name})
+    # Its card, captured as a demo's is, from its sources.
+    get_property(plugin_sources GLOBAL PROPERTY TB_PLUGIN_${name}_SOURCES)
+    list(JOIN plugin_sources "|" plugin_sources)
+    string(APPEND demo_card_lines "${name}|${TB_DEMO_CARD_TIME}|${plugin_sources}\n")
+endforeach()
+list(LENGTH plugin_names plugin_count)
 set(demo_registry_source "${CMAKE_CURRENT_BINARY_DIR}/demo_registry.c")
 file(CONFIGURE OUTPUT "${demo_registry_source}" CONTENT
-"/* The demos the build registered, written by demo/CMakeLists.txt from each
- * badger_demo_add(). Not edited by hand. */
+"/* The demos and the plugins the build registered, written by
+ * demo/CMakeLists.txt from each badger_demo_add() and badger_plugin_add().
+ * Not edited by hand. */
 #include \"badger/host.h\"
 
 #include <stddef.h>
@@ -188,6 +206,7 @@ file(CONFIGURE OUTPUT "${demo_registry_source}" CONTENT
 #endif
 
 @demo_declarations@
+@plugin_declarations@
 extern const tb_host_entry demo_registry[];
 extern const size_t demo_registry_count;
 extern const char *const demo_categories[];
@@ -204,6 +223,16 @@ const char *const demo_categories[] = {
 @demo_category_rows@};
 
 const size_t demo_category_count = @demo_category_count@;
+
+extern const tb_host_plugin *const plugin_registry[];
+extern const size_t plugin_registry_count;
+
+/* The last row is none, so that the table is never empty. */
+const tb_host_plugin *const plugin_registry[] = {
+@plugin_rows@    NULL,
+};
+
+const size_t plugin_registry_count = @plugin_count@;
 " @ONLY)
 
 # badger: its main, the registry and every demo. The CMake target is
@@ -215,7 +244,8 @@ set_target_properties(badger_studio PROPERTIES OUTPUT_NAME badger
     # Its symbols and import library beside the engine library's badger.pdb
     # and badger.lib, not over them.
     PDB_NAME badger_studio ARCHIVE_OUTPUT_NAME badger_studio)
-target_link_libraries(badger_studio PRIVATE TenaciousBadger::badger ${demo_libraries})
+target_link_libraries(badger_studio PRIVATE TenaciousBadger::badger ${demo_libraries}
+    ${plugin_libraries})
 target_compile_definitions(badger_studio PRIVATE
     "DEMO_DEVELOPER=$<IF:$<CONFIG:Release,MinSizeRel>,0,1>"
     # A developer build reads the host's content from the source tree first,

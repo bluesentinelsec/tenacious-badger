@@ -276,3 +276,26 @@ TB_TEST(host_command_repl, the_history_is_kept_under_badger_home)
     (void)tb_fs_remove((tb_path_view){home, tb_str_length(home)});
     repl_workspace_remove(&workspace);
 }
+
+/* --gui opens the plugin of the host that registered the command: a
+ * command with no host behind it says so, and --gui refuses the options of
+ * the terminal's REPL, which it would ignore. */
+TB_TEST(host_command_repl, gui_needs_a_host_and_takes_no_terminal_options)
+{
+    repl_workspace workspace = {0};
+    repl_workspace_make(&workspace);
+
+    const char *const alone[] = {"--gui"};
+    repl_run run = {0};
+    repl_in(workspace.root, alone, 1, TB_COLOR_NEVER, &run);
+    TB_TEST_EXPECT_INT(run.status, ==, 1);
+    TB_TEST_EXPECT(tb_str_find(run.error.text, 0, TB_STR_END, "this program opens no plugins") !=
+                   TB_STR_NOT_FOUND);
+
+    const char *const with_keys[] = {"--gui", "--keys", "x"};
+    repl_in(workspace.root, with_keys, 3, TB_COLOR_NEVER, &run);
+    TB_TEST_EXPECT_INT(run.status, ==, 2);
+    TB_TEST_EXPECT(tb_str_find(run.error.text, 0, TB_STR_END,
+                               "--gui takes neither --keys nor --no-history") != TB_STR_NOT_FOUND);
+    repl_workspace_remove(&workspace);
+}

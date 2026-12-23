@@ -323,6 +323,13 @@ sequences to read.
 window is a REPL view, with a command of its own, `.theme`, that switches
 between light and dark.
 
+**In the studio**, the view is the Ruby REPL plugin
+([plugins](plugins.md)), in the home screen's Plugins row. `badger repl
+--gui` opens it by itself, in the current directory, with the history
+`badger repl` keeps; `exit` closes it, and Escape, when nothing of the
+REPL's wants it, pauses it under the host's menu. Its look and its
+appearance are the options', and change with them.
+
 ## What it costs
 
 `tb_bench repl` measures it (release build, Apple M1 Max):

@@ -131,6 +131,11 @@ bool tb_host_input_named(const char *word, tb_host_input_action *action)
         *action = (tb_host_input_action){TB_HOST_ACTION_UNPLUG, TB_GUI_NAV_NONE};
         return true;
     }
+    if (tb_str_equal(word, "unfocus"))
+    {
+        *action = (tb_host_input_action){TB_HOST_ACTION_UNFOCUS, TB_GUI_NAV_NONE};
+        return true;
+    }
     for (size_t index = 0; index < TB_GUI_NAV_COUNT; index++)
     {
         if (names[index] != NULL && tb_str_equal(word, names[index]))

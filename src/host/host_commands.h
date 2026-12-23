@@ -17,11 +17,17 @@ int tb_host_command_new(const tb_command_call *call);
  * `--args`; its exit code is the command's. */
 int tb_host_command_run(const tb_command_call *call);
 
-/* `NAME repl [--no-history] [--keys KEYS]`: the Ruby REPL (badger/ruby_repl.h)
- * in the current directory, on the terminal, from a pipe, or handed the keys
- * given with no terminal; its exit code is that of `exit`, or 0 once the
- * input ends. */
+/* `NAME repl [--no-history] [--keys KEYS] [--gui]`: the Ruby REPL
+ * (badger/ruby_repl.h) in the current directory, on the terminal, from a
+ * pipe, or handed the keys given with no terminal; its exit code is that of
+ * `exit`, or 0 once the input ends. With --gui, the plugin named `repl` in
+ * the host's window, as tb_host_open_plugin() opens it. */
 int tb_host_command_repl(const tb_command_call *call);
+
+/* Open the plugin named `name` by itself, as `studio --plugin NAME` does,
+ * for a command whose call's context is the host's command line (the
+ * studio's commands, and repl): its exit status is the studio's. */
+int tb_host_open_plugin(const tb_command_call *call, const char *name);
 
 /* `NAME test [--run TEXT] [--json]`: the tests of the tool project in the
  * current directory run (badger/tool.h); 0 when every test passes, and 1

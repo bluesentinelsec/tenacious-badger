@@ -347,6 +347,43 @@ TB_TEST(host_run, the_pad_in_use_going_pauses_the_scene)
     }
 }
 
+/* The window losing the focus pauses a game, and leaves a tool, such as a
+ * plugin, going: a user turns to another program to copy something and
+ * comes back to type. */
+TB_TEST(host_run, losing_the_focus_pauses_a_game_and_not_a_tool)
+{
+    static const bool tools[] = {false, true};
+
+    require_windowing();
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(tools); index++)
+    {
+        host_case made = {0};
+        tb_host_entry entries[1] = {probe_entries[0]};
+        entries[0].tool = tools[index];
+        TB_TEST_CONTEXT("tool = %s", tools[index] ? "true" : "false");
+        probe = (probe_record){0};
+        open_case(&made, "400");
+        TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                             "demo.fade_seconds", "0", NULL),
+                             ==, TB_SETTING_OK);
+        TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                             "developer.quit_without_asking", "true", NULL),
+                             ==, TB_SETTING_OK);
+        TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
+                                             "gameplay.pause_when_unfocused", "true", NULL),
+                             ==, TB_SETTING_OK);
+        made.options.entries = entries;
+        made.options.start = NULL;
+        made.options.direct = false;
+        made.options.navigate = "accept,wait,wait,unfocus,wait,down,down,accept";
+        TB_TEST_EXPECT_INT(tb_host_run(&made.options), ==, EXIT_SUCCESS);
+        TB_TEST_EXPECT_INT(probe.entered, ==, 1);
+        TB_TEST_EXPECT_INT(probe.pauses, ==, tools[index] ? 0 : 1);
+        TB_TEST_EXPECT_INT(probe.left, ==, 1);
+        close_case(&made);
+    }
+}
+
 /* From the home screen, a script of actions opens the scene, pauses it and
  * returns home, then exits: every fade cut. */
 TB_TEST(host_run, a_script_plays_a_scene_from_home_and_exits)

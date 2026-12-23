@@ -1,5 +1,6 @@
 /* badger, the studio: the runtime's host (badger/host.h) with every demo
- * the build registered (demo/CMakeLists.txt) on its home screen. What it
+ * the build registered (demo/CMakeLists.txt) on its home screen, and every
+ * native plugin (plugins/) in its Plugins row. What it
  * holds of its own is this main and that list; the command line, the
  * settings, the home screen and the shell are the runtime's. */
 #include "badger/host.h"
@@ -7,11 +8,13 @@
 #include <stddef.h>
 
 /* The registry: demo_registry.c, which the build writes from every
- * badger_demo_add(). */
+ * badger_demo_add() and badger_plugin_add(). */
 extern const tb_host_entry demo_registry[];
 extern const size_t demo_registry_count;
 extern const char *const demo_categories[];
 extern const size_t demo_category_count;
+extern const tb_host_plugin *const plugin_registry[];
+extern const size_t plugin_registry_count;
 
 /* Whether this build is a developer build: every configuration but Release
  * and MinSizeRel, as the build says. */
@@ -44,6 +47,8 @@ int main(int count, char **values)
         .source_content = badger_source_content,
         .source_content_count = BADGER_SOURCE_CONTENT_COUNT,
         .developer = DEMO_DEVELOPER,
+        .plugins = plugin_registry,
+        .plugin_count = plugin_registry_count,
     };
 
     return tb_host_main(&program, count, values);
