@@ -669,6 +669,62 @@ TB_TEST(gui_text_box, rows_mended_by_edits_are_the_rows_of_the_text)
     }
 }
 
+/* Text the program puts in place of a range is no edit of the user's: it
+ * is put in a box read only too, sends no change, leaves nothing to take
+ * back, and moves the caret and the selection with the text after it. A
+ * log's lines added at its end are laid out as a box made with them is. */
+TB_TEST(gui_text_box, text_the_program_puts_is_no_edit_of_the_users)
+{
+    gui_fixture fixture = {0};
+    gui_log log = {0};
+    size_t caret = 0;
+    size_t anchor = 0;
+
+    gui_fixture_open(&fixture, 1.0f);
+    const tb_widget box = box_of(&fixture, "one two three", TB_TEXT_WRAP_WORD);
+    TB_TEST_REQUIRE(tb_widget_edit_text(box, 0, 0, TB_TEXT("> ")));
+    TB_TEST_EXPECT_UINT(tb_widget_undo_count(box), ==, 1);
+    const tb_gui_value read_only = tb_gui_bool(true);
+    TB_TEST_REQUIRE(tb_widget_set(box, "read_only", &read_only));
+    TB_TEST_REQUIRE(tb_widget_select(box, 9, 6));
+    gui_record_all(box, &log);
+
+    TB_TEST_EXPECT(tb_widget_put_text(box, 0, 2, TB_TEXT("")));
+    TB_TEST_EXPECT(tb_text_equal(tb_widget_text(box), TB_TEXT("one two three")));
+    TB_TEST_REQUIRE(tb_widget_selection(box, &caret, &anchor));
+    TB_TEST_EXPECT_UINT(caret, ==, 7);
+    TB_TEST_EXPECT_UINT(anchor, ==, 4);
+    TB_TEST_EXPECT(tb_widget_put_text(box, 13, 13, TB_TEXT("\nfour")));
+    TB_TEST_EXPECT(tb_text_equal(tb_widget_text(box), TB_TEXT("one two three\nfour")));
+    TB_TEST_EXPECT_UINT(gui_log_count(&log, TB_GUI_EVENT_CHANGED, box), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_widget_undo_count(box), ==, 0);
+    /* A range outside the text, and a kind with no text. */
+    TB_TEST_EXPECT(!tb_widget_put_text(box, 5, 999, TB_TEXT("x")));
+    TB_TEST_EXPECT(!tb_widget_put_text(box, 6, 5, TB_TEXT("x")));
+    TB_TEST_EXPECT(!tb_widget_put_text(tb_gui_root(fixture.gui), 0, 0, TB_TEXT("x")));
+
+    const tb_widget fresh =
+        tb_text_box(tb_gui_root(fixture.gui),
+                    &(tb_text_box_desc){.width = 30, .height = 5, .wrap = TB_TEXT_WRAP_WORD});
+    TB_TEST_REQUIRE(tb_grid(fresh, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W}));
+    gui_update(&fixture);
+    for (size_t line = 0; line < 40; line++)
+    {
+        const size_t end = tb_widget_text(box).length;
+        TB_TEST_REQUIRE(
+            tb_widget_put_text(box, end, end, TB_TEXT("\na line of a log, long enough to wrap")));
+        gui_update(&fixture);
+    }
+    char *const now = tb_malloc(tb_widget_text(box).length + 1);
+    memcpy(now, tb_widget_text(box).bytes, tb_widget_text(box).length);
+    now[tb_widget_text(box).length] = '\0';
+    TB_TEST_REQUIRE(tb_widget_set_text(fresh, now));
+    tb_free(now);
+    gui_update(&fixture);
+    expect_same_rows(&fixture, box, fresh);
+    gui_fixture_close(&fixture);
+}
+
 /* A text box that keeps its selection draws it while another widget has
  * the focus; one that does not, draws it only with the focus. */
 TB_TEST(gui_text_box, a_selection_kept_is_drawn_without_the_focus)

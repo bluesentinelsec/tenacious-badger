@@ -73,6 +73,8 @@ struct tb_ruby_repl
     char *banner;
     bool color;
     bool echo;
+    tb_ruby_repl_output_function *output;
+    void *output_user;
     const tb_screen_style *styles;
     size_t style_count;
     tb_screen_colors colors;
@@ -106,13 +108,28 @@ static const tb_screen_style tb_ruby_repl_dim_style = {{0}, {0}, TB_SCREEN_DIM};
  * Writing.
  * ------------------------------------------------------------------------- */
 
-void tb_ruby_repl_write(tb_ruby_repl *repl, tb_script_stream stream, tb_text text)
+/* Writes text as it is to the console. */
+static void tb_ruby_repl_console_write(tb_ruby_repl *repl, tb_script_stream stream, tb_text text)
 {
-    TB_ASSERT(repl != NULL);
     if (text.length > 0)
     {
         (void)repl->console->write_stream(repl->console->context, stream, text.bytes, text.length);
     }
+}
+
+void tb_ruby_repl_write(tb_ruby_repl *repl, tb_script_stream stream, tb_text text)
+{
+    TB_ASSERT(repl != NULL);
+    if (text.length == 0)
+    {
+        return;
+    }
+    if (repl->output != NULL)
+    {
+        repl->output(stream, TB_RUBY_REPL_STYLE_TEXT, text, repl->output_user);
+        return;
+    }
+    tb_ruby_repl_console_write(repl, stream, text);
 }
 
 static void tb_ruby_repl_write_builder(tb_ruby_repl *repl, tb_script_stream stream,
@@ -121,32 +138,78 @@ static void tb_ruby_repl_write_builder(tb_ruby_repl *repl, tb_script_stream stre
     tb_ruby_repl_write(repl, stream, tb_text_builder_text(builder));
 }
 
-/* Adds a style's sequence, when the REPL colors. */
-static void tb_ruby_repl_style(const tb_ruby_repl *repl, tb_text_builder *output,
-                               const tb_screen_style *style)
+/* What the REPL writes of its own, a run of a style at a time: colored for
+ * a terminal and written to the console at its end, or each run given to
+ * the options' output function. */
+typedef struct tb_ruby_repl_writer
 {
-    if (repl->color)
-    {
-        tb_vt_style(output, style, repl->colors);
-    }
+    tb_ruby_repl *repl;
+    tb_script_stream stream;
+    tb_text_builder text;
+} tb_ruby_repl_writer;
+
+static tb_ruby_repl_writer tb_ruby_repl_writer_open(tb_ruby_repl *repl, tb_script_stream stream)
+{
+    tb_ruby_repl_writer writer = {0};
+    writer.repl = repl;
+    writer.stream = stream;
+    tb_text_builder_init(&writer.text, NULL);
+    return writer;
 }
 
-static void tb_ruby_repl_reset(const tb_ruby_repl *repl, tb_text_builder *output)
+static void tb_ruby_repl_writer_close(tb_ruby_repl_writer *writer)
 {
-    if (repl->color)
+    if (writer->repl->output == NULL)
     {
-        tb_vt_reset_style(output);
+        tb_ruby_repl_console_write(writer->repl, writer->stream,
+                                   tb_text_builder_text(&writer->text));
     }
+    tb_text_builder_release(&writer->text);
 }
 
-/* The style of a kind of token, from the options' table or the REPL's. */
-static const tb_screen_style *tb_ruby_repl_token_style(const tb_ruby_repl *repl, uint32_t kind)
+/* The style a terminal draws a run in; NULL for none. */
+static const tb_screen_style *tb_ruby_repl_screen_style(const tb_ruby_repl *repl, uint32_t style)
 {
-    if (kind < repl->style_count)
+    if (style == TB_RUBY_REPL_STYLE_NOTE || style == TB_RUBY_REPL_STYLE_BACKTRACE)
     {
-        return &repl->styles[kind];
+        return &tb_ruby_repl_dim_style;
     }
-    return &tb_ruby_repl_default_styles[TB_SCRIPT_TOKEN_OTHER];
+    if (style == TB_RUBY_REPL_STYLE_ERROR)
+    {
+        return &tb_ruby_repl_error_style;
+    }
+    if (style == TB_RUBY_REPL_STYLE_TEXT || style >= TB_RUBY_REPL_STYLE_PROMPT)
+    {
+        return NULL;
+    }
+    if (style < repl->style_count)
+    {
+        return &repl->styles[style];
+    }
+    return NULL;
+}
+
+static void tb_ruby_repl_put(tb_ruby_repl_writer *writer, uint32_t style, tb_text text)
+{
+    tb_ruby_repl *repl = writer->repl;
+    if (text.length == 0)
+    {
+        return;
+    }
+    if (repl->output != NULL)
+    {
+        repl->output(writer->stream, style, text, repl->output_user);
+        return;
+    }
+    const tb_screen_style *screen = tb_ruby_repl_screen_style(repl, style);
+    if (repl->color && screen != NULL)
+    {
+        tb_vt_style(&writer->text, screen, repl->colors);
+        tb_text_builder_append(&writer->text, text);
+        tb_vt_reset_style(&writer->text);
+        return;
+    }
+    tb_text_builder_append(&writer->text, text);
 }
 
 /* The tokens of a text, in the REPL's array; their count. */
@@ -164,13 +227,16 @@ static size_t tb_ruby_repl_tokenize(tb_ruby_repl *repl, tb_text text)
     return count;
 }
 
-/* Adds a text of Ruby, colored by its tokens when the REPL colors. */
-static void tb_ruby_repl_append_ruby(tb_ruby_repl *repl, tb_text_builder *output, tb_text text)
+/* Puts a text of Ruby, a run for each kind of token, when its styles are
+ * drawn. */
+static void tb_ruby_repl_put_ruby(tb_ruby_repl_writer *writer, tb_text text)
 {
+    tb_ruby_repl *repl = writer->repl;
     /* An object's default inspect, "#<Ship ...>", reads as a comment. */
-    if (!repl->color || tb_text_starts_with(text, TB_TEXT("#<")))
+    const bool styled = repl->color || repl->output != NULL;
+    if (!styled || tb_text_starts_with(text, TB_TEXT("#<")))
     {
-        tb_text_builder_append(output, text);
+        tb_ruby_repl_put(writer, TB_RUBY_REPL_STYLE_TEXT, text);
         return;
     }
     const size_t count = tb_ruby_repl_tokenize(repl, text);
@@ -192,55 +258,49 @@ static void tb_ruby_repl_append_ruby(tb_ruby_repl *repl, tb_text_builder *output
             index++;
             end = tokens[index].end;
         }
-        tb_text_builder_append(output, tb_text_sub(text, at, token->begin));
-        tb_ruby_repl_style(repl, output, tb_ruby_repl_token_style(repl, (uint32_t)token->kind));
-        tb_text_builder_append(output, tb_text_sub(text, token->begin, end));
-        tb_ruby_repl_reset(repl, output);
+        tb_ruby_repl_put(writer, TB_RUBY_REPL_STYLE_TEXT, tb_text_sub(text, at, token->begin));
+        tb_ruby_repl_put(writer, (uint32_t)token->kind, tb_text_sub(text, token->begin, end));
         at = end;
     }
-    tb_text_builder_append(output, tb_text_sub(text, at, text.length));
+    tb_ruby_repl_put(writer, TB_RUBY_REPL_STYLE_TEXT, tb_text_sub(text, at, text.length));
 }
 
 static void tb_ruby_repl_print_value(tb_ruby_repl *repl, const tb_script_value *value)
 {
-    tb_text_builder output = TB_TEXT_BUILDER_INIT;
-    tb_ruby_repl_style(repl, &output, &tb_ruby_repl_dim_style);
-    tb_text_builder_append(&output, TB_TEXT("=> "));
-    tb_ruby_repl_reset(repl, &output);
-    tb_ruby_repl_append_ruby(repl, &output, tb_text_make(value->inspect, value->length));
+    tb_ruby_repl_writer writer = tb_ruby_repl_writer_open(repl, TB_SCRIPT_OUTPUT);
+    tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_NOTE, TB_TEXT("=> "));
+    tb_ruby_repl_put_ruby(&writer, tb_text_make(value->inspect, value->length));
     if (value->inspect_failed)
     {
-        tb_ruby_repl_style(repl, &output, &tb_ruby_repl_dim_style);
-        tb_text_builder_append(&output, TB_TEXT("  (its inspect failed)"));
-        tb_ruby_repl_reset(repl, &output);
+        tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_NOTE, TB_TEXT("  (its inspect failed)"));
     }
-    tb_text_builder_append_byte(&output, '\n');
-    tb_ruby_repl_write_builder(repl, TB_SCRIPT_OUTPUT, &output);
-    tb_text_builder_release(&output);
+    tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, TB_TEXT("\n"));
+    tb_ruby_repl_writer_close(&writer);
 }
 
 /* Writes an error as Ruby reports one: where, the message and the class,
  * then each frame it came through. */
 static void tb_ruby_repl_print_error(tb_ruby_repl *repl, const tb_script_error *error)
 {
-    tb_text_builder output = TB_TEXT_BUILDER_INIT;
+    tb_ruby_repl_writer writer = tb_ruby_repl_writer_open(repl, TB_SCRIPT_ERROR);
+    tb_text_builder first_line = TB_TEXT_BUILDER_INIT;
     const tb_text backtrace = tb_text_from_cstr(error->backtrace);
     tb_text_splitter frames = tb_text_split(backtrace, TB_TEXT("\n"));
     tb_text first = {0};
     const bool has_frame = backtrace.length > 0 && tb_text_split_next(&frames, &first);
-    tb_ruby_repl_style(repl, &output, &tb_ruby_repl_error_style);
     if (has_frame)
     {
-        tb_text_builder_append(&output, first);
-        tb_text_builder_append(&output, TB_TEXT(": "));
+        tb_text_builder_append(&first_line, first);
+        tb_text_builder_append(&first_line, TB_TEXT(": "));
     }
     else if (error->file[0] != '\0' && error->line > 0)
     {
-        (void)tb_text_builder_append_format(&output, "%s:%d: ", error->file, (int)error->line);
+        (void)tb_text_builder_append_format(&first_line, "%s:%d: ", error->file, (int)error->line);
     }
-    (void)tb_text_builder_append_format(&output, "%s (%s)", error->message, error->class_name);
-    tb_ruby_repl_reset(repl, &output);
-    tb_text_builder_append_byte(&output, '\n');
+    (void)tb_text_builder_append_format(&first_line, "%s (%s)", error->message, error->class_name);
+    tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_ERROR, tb_text_builder_text(&first_line));
+    tb_text_builder_release(&first_line);
+    tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, TB_TEXT("\n"));
     tb_text frame = {0};
     while (has_frame && tb_text_split_next(&frames, &frame))
     {
@@ -248,14 +308,11 @@ static void tb_ruby_repl_print_error(tb_ruby_repl *repl, const tb_script_error *
         {
             continue;
         }
-        tb_ruby_repl_style(repl, &output, &tb_ruby_repl_dim_style);
-        tb_text_builder_append(&output, TB_TEXT("\tfrom "));
-        tb_text_builder_append(&output, frame);
-        tb_ruby_repl_reset(repl, &output);
-        tb_text_builder_append_byte(&output, '\n');
+        tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_BACKTRACE, TB_TEXT("\tfrom "));
+        tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_BACKTRACE, frame);
+        tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, TB_TEXT("\n"));
     }
-    tb_ruby_repl_write_builder(repl, TB_SCRIPT_ERROR, &output);
-    tb_text_builder_release(&output);
+    tb_ruby_repl_writer_close(&writer);
 }
 
 static void tb_ruby_repl_say(tb_ruby_repl *repl, tb_script_stream stream, const char *format, ...)
@@ -380,8 +437,6 @@ static void tb_ruby_repl_run_command(tb_ruby_repl *repl, tb_text entry)
 static void tb_ruby_repl_evaluate(tb_ruby_repl *repl, tb_text entry)
 {
     tb_script_value value = {0};
-    /* A Ctrl+C that came between entries stops none. */
-    tb_script_interrupt_clear(repl->script);
     const tb_script_result result =
         tb_script_session_eval(repl->session, entry.bytes, entry.length, &value);
     if (result == TB_SCRIPT_OK)
@@ -398,22 +453,30 @@ static void tb_ruby_repl_evaluate(tb_ruby_repl *repl, tb_text entry)
     tb_ruby_repl_print_error(repl, error);
 }
 
-/* Writes an entry after its prompts, as a transcript shows it. */
+/* Writes an entry after its prompts, as a transcript shows it, in its
+ * tokens' styles where they are drawn. */
 static void tb_ruby_repl_echo(tb_ruby_repl *repl, tb_text entry)
 {
-    tb_text_builder output = TB_TEXT_BUILDER_INIT;
+    tb_ruby_repl_writer writer = tb_ruby_repl_writer_open(repl, TB_SCRIPT_OUTPUT);
     tb_text_splitter lines = tb_text_split(entry, TB_TEXT("\n"));
     tb_text line = {0};
     size_t number = 0;
     while (tb_text_split_next(&lines, &line))
     {
-        tb_text_builder_append(&output, tb_text_from_cstr(tb_ruby_repl_prompt(repl, number)));
-        tb_text_builder_append(&output, line);
-        tb_text_builder_append_byte(&output, '\n');
+        tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_PROMPT,
+                         tb_text_from_cstr(tb_ruby_repl_prompt(repl, number)));
+        if (tb_ruby_repl_is_command(tb_ruby_repl_trim(entry)))
+        {
+            tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, line);
+        }
+        else
+        {
+            tb_ruby_repl_put_ruby(&writer, line);
+        }
+        tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, TB_TEXT("\n"));
         number++;
     }
-    tb_ruby_repl_write_builder(repl, TB_SCRIPT_OUTPUT, &output);
-    tb_text_builder_release(&output);
+    tb_ruby_repl_writer_close(&writer);
 }
 
 bool tb_ruby_repl_submit(tb_ruby_repl *repl, tb_text entry)
@@ -862,7 +925,8 @@ static void tb_ruby_repl_write_listing(tb_ruby_repl *repl, tb_ruby_repl_listing 
         names[index].name.bytes = pool + names[index].offset;
     }
     tb_sort_stable(names, count, sizeof(*names), tb_ruby_repl_listed_compare, NULL, NULL);
-    tb_text_builder output = TB_TEXT_BUILDER_INIT;
+    tb_ruby_repl_writer writer = tb_ruby_repl_writer_open(repl, TB_SCRIPT_OUTPUT);
+    tb_text_builder heading = TB_TEXT_BUILDER_INIT;
     size_t column = 0;
     for (size_t index = 0; index < count; index++)
     {
@@ -875,29 +939,29 @@ static void tb_ruby_repl_write_listing(tb_ruby_repl *repl, tb_ruby_repl_listing 
         {
             if (index > 0)
             {
-                tb_text_builder_append_byte(&output, '\n');
+                tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, TB_TEXT("\n"));
             }
-            tb_ruby_repl_style(repl, &output, &tb_ruby_repl_dim_style);
-            (void)tb_text_builder_append_format(&output,
+            tb_text_builder_truncate(&heading, 0);
+            (void)tb_text_builder_append_format(&heading,
                                                 "%s:", tb_ruby_repl_heading(names[index].kind));
-            tb_ruby_repl_reset(repl, &output);
+            tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_NOTE, tb_text_builder_text(&heading));
             column = tb_str_length(tb_ruby_repl_heading(names[index].kind)) + 1;
         }
         if (column + 2 + names[index].name.length > TB_RUBY_REPL_LS_WIDTH)
         {
-            tb_text_builder_append(&output, TB_TEXT("\n "));
+            tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, TB_TEXT("\n "));
             column = 1;
         }
-        tb_text_builder_append(&output, TB_TEXT("  "));
-        tb_text_builder_append(&output, names[index].name);
+        tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, TB_TEXT("  "));
+        tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, names[index].name);
         column += 2 + names[index].name.length;
     }
     if (count > 0)
     {
-        tb_text_builder_append_byte(&output, '\n');
+        tb_ruby_repl_put(&writer, TB_RUBY_REPL_STYLE_TEXT, TB_TEXT("\n"));
     }
-    tb_ruby_repl_write_builder(repl, TB_SCRIPT_OUTPUT, &output);
-    tb_text_builder_release(&output);
+    tb_text_builder_release(&heading);
+    tb_ruby_repl_writer_close(&writer);
 }
 
 static void tb_ruby_repl_command_ls(tb_ruby_repl *repl, tb_text argument, void *user)
@@ -1148,6 +1212,8 @@ tb_script_result tb_ruby_repl_create(const tb_ruby_repl_options *options, tb_rub
         options->history_path == NULL ? NULL : tb_str_dup(NULL, options->history_path);
     made->color = options->color;
     made->echo = options->echo;
+    made->output = options->output;
+    made->output_user = options->output_user;
     made->styles = options->styles != NULL ? options->styles : tb_ruby_repl_default_styles;
     made->style_count = options->styles != NULL ? options->style_count
                                                 : sizeof(tb_ruby_repl_default_styles) /
@@ -1295,6 +1361,8 @@ static void tb_ruby_repl_submit_interruptible(tb_ruby_repl *repl, tb_text entry)
         (void)tb_ruby_repl_submit(repl, entry);
         return;
     }
+    /* A Ctrl+C that came between entries stops none. */
+    tb_script_interrupt_clear(repl->script);
     const bool listening = tb_shutdown_listen(tb_ruby_repl_heard, repl) == TB_SHUTDOWN_OK;
     (void)tb_ruby_repl_submit(repl, entry);
     if (listening)

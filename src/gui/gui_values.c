@@ -335,6 +335,14 @@ bool tb_widget_edit_text(tb_widget widget, size_t begin, size_t end, tb_text tex
     return field != NULL && tb_gui_field_edit(widget, field, begin, end, text);
 }
 
+bool tb_widget_put_text(tb_widget widget, size_t begin, size_t end, tb_text text)
+{
+    tb_gui_field *const field = tb_gui_field_now(widget);
+
+    TB_ASSERT(text.bytes != NULL || text.length == 0);
+    return field != NULL && tb_gui_field_put(field, begin, end, text);
+}
+
 static char tb_gui_folded(char letter, bool fold)
 {
     return fold && letter >= 'A' && letter <= 'Z' ? (char)(letter - 'A' + 'a') : letter;

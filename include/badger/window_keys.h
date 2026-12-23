@@ -54,7 +54,8 @@
  *
  * **Layers.** A primitive, as tb_keystroke_from_terminal() is: it reports
  * keystrokes and acts on nothing. Its productivity counterpart is a widget
- * that edits by a keymap and takes its keys through it.
+ * that edits by a keymap and takes its keys through it: the Ruby REPL's
+ * view (badger/ruby_repl_view.h).
  *
  * @par Threading
  * A #tb_window_keys is a value of one stream of events, used by one thread

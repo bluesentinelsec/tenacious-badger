@@ -1100,6 +1100,21 @@ static bool tb_gui_menu_key_press(tb_gui *gui, const tb_gui_key_press *press)
     return tb_gui_invoke_accelerator(gui, press->key, press->modifiers);
 }
 
+/* Whether the widget with the focus takes Tab as its own key. */
+static bool tb_gui_takes_tab(tb_gui *gui, tb_widget target)
+{
+    if (!tb_widget_alive(target))
+    {
+        return false;
+    }
+    const tb_widget_class *const kind = tb_gui_node_at(gui, target.index)->kind;
+    if ((kind->flags & TB_WIDGET_CLASS_TAKES_TAB) != 0)
+    {
+        return true;
+    }
+    return tb_gui_field_takes_tab(target);
+}
+
 static void tb_gui_press_key(tb_gui *gui, const tb_gui_key_press *press)
 {
     const tb_widget popup = tb_gui_active_popup(gui);
@@ -1117,11 +1132,11 @@ static void tb_gui_press_key(tb_gui *gui, const tb_gui_key_press *press)
         tb_gui_popup_key(gui, popup, press);
         return;
     }
-    /* Tab goes to the next widget, unless the one with the focus types
-     * it: a text box that keeps tabs. Shift with Tab still goes back, so
-     * the keyboard is never held there. */
+    /* Tab goes to the next widget, unless the one with the focus takes
+     * it: a text box that keeps tabs, or a kind that says so. Shift with
+     * Tab still goes back, so the keyboard is never held there. */
     const bool typed =
-        action == TB_GUI_NAV_NEXT && press->key == TB_KEY_TAB && tb_gui_field_takes_tab(target);
+        action == TB_GUI_NAV_NEXT && press->key == TB_KEY_TAB && tb_gui_takes_tab(gui, target);
     if ((action == TB_GUI_NAV_NEXT || action == TB_GUI_NAV_PREVIOUS) && !typed)
     {
         /* The focus's own bindings are offered it first, and may use it,

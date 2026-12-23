@@ -61,6 +61,10 @@ GROUPS = [
     ('Console programs', 'Arguments, streams, a terminal, logging and an exit code.',
      ['cli.h', 'command.h', 'process.h', 'environment.h', 'log.h', 'terminal.h', 'screen.h',
       'cells.h', 'line_editor.h', 'color.h', 'progress.h']),
+    ('Editing and the REPL', 'Text a user types, its history, keys and completion, and the Ruby '
+     'REPL on a terminal or in a GUI.',
+     ['edit_buffer.h', 'line_history.h', 'keymap.h', 'completion.h', 'edit_actions.h',
+      'window_keys.h', 'ruby_repl.h', 'ruby_repl_view.h']),
     ('The toolchain', 'What the `badger` command line is made of.',
      ['host.h', 'host_kit.h', 'tool.h', 'build.h', 'project_new.h', 'naming.h', 'license.h',
       'semver.h', 'vcs.h', 'dependencies.h', 'doc.h', 'ruby_format.h']),

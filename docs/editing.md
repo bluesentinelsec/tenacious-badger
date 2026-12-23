@@ -285,13 +285,16 @@ Every primitive is tested with no terminal (`tests/edit`):
 - the edit context driven entirely by keys through Emacs's keymap, and a help
   listing generated from the primitives.
 
+The same primitives drive a GUI: the Ruby REPL in a window
+([repl](repl.md#in-a-window)) feeds its edit context the keystrokes
+`badger/window_keys.h` makes of a window's keys, and draws the buffer, its
+highlighter's styles and the completion's layout itself.
+
 The line editor is tested byte for byte on virtual terminals
 (`tests/terminal/line_editor_test.c`), `vt.h` byte for byte
 (`tests/terminal/vt_test.c`), and `examples/mini_repl` by keys with no terminal.
 
 ## Not yet
 
-- An IDLE-like GUI REPL over these primitives, beside the terminal's Ruby
-  REPL ([repl](repl.md)): #779.
 - Vi's keys: #781.
 - A line longer than the terminal edited on several rows: #518.

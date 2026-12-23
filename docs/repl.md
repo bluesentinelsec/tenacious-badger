@@ -216,7 +216,8 @@ and an error is red. `--color never`, or `NO_COLOR`, turns colors off;
 ## Embedding it
 
 The REPL is `badger/ruby_repl.h`, and needs no host: a game or a tool makes
-one as its developer console, in a terminal, in a window, or in a test.
+one as its developer console, in a terminal, in a window ([In a
+window](#in-a-window)), or in a test.
 
 ```c
 tb_ruby_repl_options options = {0};
@@ -238,9 +239,10 @@ if (tb_ruby_repl_create(&options, &repl) == TB_SCRIPT_OK)
 **Three front ends, one REPL.** `tb_ruby_repl_run()` reads from a terminal
 through the line editor. `tb_ruby_repl_run_plain()` reads lines from a pipe
 or a reader of the caller's. `tb_ruby_repl_key()` hands it one keystroke
-at a time, with no terminal at all: what a GUI's console does with the keys
-of its window, and what a test does. It returns what the front end should
-do (draw the candidates, ring, leave), since the REPL draws nothing itself.
+at a time, with no terminal at all, and evaluates an entry it takes there
+and then: what a test does. It returns what the front end should do (draw
+the candidates, ring, leave), since the REPL draws nothing itself. A GUI's
+REPL evaluates on a thread of its own instead ([In a window](#in-a-window)).
 
 **Every opinion is a field.** The options choose the Ruby state (the
 REPL's own, or one of the program's, borrowed), the directory `require`
@@ -265,6 +267,62 @@ session and the editing primitives, as `badger/ruby_repl.h` does.
 way: it defines a class in C, `Thermostat`, that the console reads and
 sets, and a command of its own, `.status`.
 
+## In a window
+
+`badger/ruby_repl_view.h` puts the same REPL in a GUI, IDLE's kind: a
+widget a program places in its own window as a tool's console, a game's
+debug panel, or the studio's REPL. It is a **transcript** over an
+**input**:
+
+- **The transcript** is a read-only text box: each entry after its prompts,
+  what it printed and its value or its error, colored by Ruby's tokens and
+  by what the REPL wrote (the prompt, `=> `, an error and its backtrace).
+  Its text is selected and copied as any text box's is, and it keeps to its
+  end while output comes, unless it was scrolled up to read. It keeps
+  1 MiB by default, dropping its oldest lines whole.
+- **The input** is the REPL's edit buffer, drawn with its prompts and its
+  colors: every key of [Keys](#keys), Tab to complete with the candidates
+  listed under it, Ctrl+R's search shown as at a terminal, and a paste from
+  the clipboard (Command+V, Control+V, Control+Shift+V or Shift+Insert)
+  taken whole, newlines and all.
+
+**Entries run on a thread of the view's own**, so the window goes on while
+one runs. What it prints comes into the transcript as it is printed, Ctrl+C
+interrupts it, and keys typed meanwhile are kept and typed once it ends, as
+a terminal's type-ahead is. Ruby's `gets` reads a line typed into the input;
+Ctrl+D there is the end of the input. Escape ends a completion listed or a
+search; otherwise it is the window's, which a host takes to pause.
+
+```c
+tb_ruby_repl_view_options options = {0};
+options.repl.directory = "/path/to/project";
+options.repl.history_path = "/home/me/.badger/repl_history";
+tb_ruby_repl_view *view = NULL;
+if (tb_ruby_repl_view_create(tb_gui_root(gui), &options, &view) == TB_SCRIPT_OK)
+{
+    tb_grid(tb_ruby_repl_view_widget(view), &(tb_grid_options){.sticky = TB_STICKY_NSEW});
+    tb_widget_focus(tb_ruby_repl_view_input(view));
+}
+/* ... the GUI is fed and updated each frame; the view needs no call ... */
+tb_ruby_repl_view_destroy(view); /* before the GUI */
+```
+
+The view's options are the REPL's, with the transcript's limit, the keys
+kept while an entry runs, the font's size and a palette of a color for each
+style; without one, the view follows the GUI's appearance, light or dark.
+Its REPL is reached with `tb_ruby_repl_view_repl()` while no entry runs, to
+add a command or bind a key. A front end of a shape of its own is made from
+what the view is made from: the REPL's edit context fed keystrokes
+(`tb_window_keys_down()` and `tb_window_keys_text()` make a window's keys
+ones), `tb_ruby_repl_submit()` on a thread of its own, and the REPL's
+output function (`tb_ruby_repl_options.output`), which gives what the REPL
+writes a styled run at a time, so that a GUI colors it with no escape
+sequences to read.
+
+[`examples/ruby_desktop`](examples.md) is a desktop application whose
+window is a REPL view, with a command of its own, `.theme`, that switches
+between light and dark.
+
 ## What it costs
 
 `tb_bench repl` measures it (release build, Apple M1 Max):
@@ -283,7 +341,6 @@ line editor's own costs are in [editing](editing.md).
 
 ## Not yet
 
-- **A GUI's REPL**, IDLE's kind, in a window over the same REPL (#779).
 - **Vi's keys** (#781).
 - **Completion of a method's result**, which would need its type without
   calling it: by design, completion never runs code.

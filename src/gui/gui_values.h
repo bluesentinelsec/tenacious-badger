@@ -156,6 +156,11 @@ typedef struct tb_gui_field
  * change. False for a field that is read only, or a range outside it. */
 bool tb_gui_field_edit(tb_widget widget, tb_gui_field *field, size_t begin, size_t end,
                        tb_text text);
+/* Put text in place of a range of a field's text, as a program does: on a
+ * field read only too, with no validation, no step kept and no event; its
+ * variable is set, the caret and the selection move with the text, and its
+ * rows are mended. False for a range outside it. */
+bool tb_gui_field_put(tb_gui_field *field, size_t begin, size_t end, tb_text text);
 /* The rows of a field's text that are seen in a rectangle, from the top:
  * how many were written, of at most `capacity`. */
 size_t tb_gui_field_lines(tb_widget widget, const tb_gui_field *field, tb_canvas_rect rect,

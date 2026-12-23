@@ -107,7 +107,9 @@ game makes its own the same way, and nothing in the GUI tells them apart.
 
 `flags` say whether Tab gives a widget the focus (`TB_WIDGET_CLASS_FOCUSABLE`),
 and whether a click does (`TB_WIDGET_CLASS_FOCUS_ON_CLICK`, for fields to
-type in). `mouse_filter` is its widgets' filter when they are made.
+type in). `TB_WIDGET_CLASS_TAKES_TAB` keeps Tab for the widget with the
+focus, as a REPL's input completes a word with it; Shift with Tab still
+moves the focus back. `mouse_filter` is its widgets' filter when they are made.
 `style` says what it draws by: its style class, states, and elements (see
 [styles](#styles)).
 `tb_gui_register_class` registers a kind by its name, so that layout files
@@ -1098,8 +1100,12 @@ nothing in the text box knows a language. The `text_editor` demo
   (`TB_GUI_FIND_WHOLE_WORD`). `tb_widget_edit_text(widget, begin, end, text)`
   puts text in place of a range as one edit of the user's: validated, kept
   as one step to take back, and sent as a change, where `tb_widget_set_text`
-  would start the history over. `tb_widget_see_caret(widget)` scrolls to the
-  caret. The property `keep_selection` draws the selection while another
+  would start the history over. `tb_widget_put_text(widget, begin, end, text)`
+  is the program's own text in place of a range, as a log or a REPL's
+  transcript adds what comes: in a read-only box too, with no validation, no
+  step to take back and no change sent, and the caret and the selection
+  moved with the text after it; only the lines it touches are laid out
+  again. `tb_widget_see_caret(widget)` scrolls to the caret. The property `keep_selection` draws the selection while another
   widget has the focus, so that what a Find bar found stays in sight.
 - **Lines and columns.** `tb_gui_text_position(text, offset, &line, &column)`
   and `tb_gui_text_offset(text, line, column)` go between a byte and a line

@@ -174,6 +174,59 @@ TB_TEST(ruby_repl, typed_entries_are_evaluated_and_their_values_printed)
     repl_close(&fixture);
 }
 
+/* What the REPL writes of its own, given to an output function a styled
+ * run at a time: a front end that draws its own colors needs no escape
+ * sequences to parse. What entries print still goes to the console. */
+typedef struct repl_runs
+{
+    tb_text_builder text; /* each run as "[style]text" */
+} repl_runs;
+
+static void repl_runs_output(tb_script_stream stream, uint32_t style, tb_text text, void *user)
+{
+    repl_runs *runs = user;
+    TB_TEST_EXPECT(text.length > 0);
+    (void)tb_text_builder_append_format(&runs->text, "[%u%s]", style,
+                                        stream == TB_SCRIPT_ERROR ? "!" : "");
+    tb_text_builder_append(&runs->text, text);
+}
+
+TB_TEST(ruby_repl, an_output_function_is_given_what_the_repl_writes_a_styled_run_at_a_time)
+{
+    repl_runs runs = {0};
+    tb_text_builder_init(&runs.text, NULL);
+    tb_ruby_repl_options options = {0};
+    options.echo = true;
+    options.output = repl_runs_output;
+    options.output_user = &runs;
+    repl_fixture fixture = {0};
+    repl_open_with(&fixture, &options);
+
+    repl_press(&fixture, "x Space = Space :sym Enter");
+    tb_text_builder expected = TB_TEXT_BUILDER_INIT;
+    (void)tb_text_builder_append_format(
+        &expected, "[%u]>> [0]x = [%u]:sym[0]\n[%u]=> [%u]:sym[0]\n",
+        (unsigned)TB_RUBY_REPL_STYLE_PROMPT, (unsigned)TB_SCRIPT_TOKEN_SYMBOL,
+        (unsigned)TB_RUBY_REPL_STYLE_NOTE, (unsigned)TB_SCRIPT_TOKEN_SYMBOL);
+    TB_TEST_EXPECT_STRING(tb_text_builder_cstr(&runs.text), ==, tb_text_builder_cstr(&expected));
+
+    tb_text_builder_truncate(&runs.text, 0);
+    repl_press(&fixture, "puts(1) Enter");
+    TB_TEST_EXPECT_STRING(repl_output(&fixture), ==, "1\n");
+    tb_text_builder_truncate(&runs.text, 0);
+    repl_press(&fixture, "raise(\"no\") Enter");
+    tb_text_builder_truncate(&expected, 0);
+    (void)tb_text_builder_append_format(&expected, "[%u!](repl):3: no (RuntimeError)[0!]\n",
+                                        (unsigned)TB_RUBY_REPL_STYLE_ERROR);
+    TB_TEST_EXPECT(repl_says(tb_text_builder_cstr(&runs.text), tb_text_builder_cstr(&expected)));
+    TB_TEST_EXPECT_STRING(repl_output(&fixture), ==, "1\n");
+    TB_TEST_EXPECT_STRING(repl_error(&fixture), ==, "");
+
+    tb_text_builder_release(&expected);
+    tb_text_builder_release(&runs.text);
+    repl_close(&fixture);
+}
+
 /* An entry Ruby says is unfinished goes on to a new line at Enter, and is
  * taken whole once it is finished. */
 TB_TEST(ruby_repl, an_unfinished_entry_goes_on_to_a_new_line)

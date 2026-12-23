@@ -50,7 +50,10 @@
  * history, completion and keymap. tb_ruby_repl_run_plain() reads them from
  * a pipe or a file, a line at a time, with no editing. tb_ruby_repl_key()
  * hands one keystroke at a time to the REPL's own edit context, with no
- * terminal at all: what a GUI's REPL, or a test, does.
+ * terminal at all, and evaluates an entry it takes there and then: what a
+ * test does. A GUI's REPL feeds the context itself and evaluates the entry
+ * it takes with tb_ruby_repl_submit() on a thread of its own, as
+ * badger/ruby_repl_view.h does.
  *
  * **Layers.** This is the productivity layer. Its primitives are a script
  * session (tb_script_session_eval() and its kin) and the editing
@@ -61,8 +64,12 @@
  * time.
  *
  * @par Threading
- * Stage-owned, as a script state is: every call that names a REPL, or one
- * of its primitives, is made on the thread that made it.
+ * Externally synchronized, as a script state is: one thread at a time
+ * makes the calls that name a REPL, or one of its primitives. A front end
+ * that evaluates on a thread of its own, so that its window goes on while
+ * an entry runs, hands the REPL to that thread for the entry and back, with
+ * a mutex between, as badger/ruby_repl_view.h does; tb_script_interrupt()
+ * of its state is the one call any thread makes at any time.
  */
 #ifndef TB_RUBY_REPL_H
 #define TB_RUBY_REPL_H
@@ -92,6 +99,42 @@ typedef struct tb_ruby_repl tb_ruby_repl;
 #define TB_RUBY_REPL_CONTINUATION_PROMPT ".. "
 /** @brief Entries the history holds, when the options say 0. */
 #define TB_RUBY_REPL_HISTORY_CAPACITY 1000
+
+/** @brief What a run of a REPL's own output is, for a front end that draws
+ * it in styles of its own (tb_ruby_repl_options::output). A run of Ruby,
+ * an entry echoed or a value, is a run for each kind of its tokens, whose
+ * style is that #tb_script_token_kind; the values below follow them. */
+typedef enum tb_ruby_repl_style
+{
+    /** Plain text: what a command writes, and Ruby between its tokens. It
+     * is #TB_SCRIPT_TOKEN_OTHER. */
+    TB_RUBY_REPL_STYLE_TEXT = TB_SCRIPT_TOKEN_OTHER,
+    /** A prompt an entry is echoed after: past every kind of token. */
+    TB_RUBY_REPL_STYLE_PROMPT = 16,
+    /** What the REPL adds to a value or a listing: `=> `, `.ls`'s headings,
+     * a note that an inspect failed. A terminal draws it dim. */
+    TB_RUBY_REPL_STYLE_NOTE,
+    /** An error's first line: where it was, its message and its class. */
+    TB_RUBY_REPL_STYLE_ERROR,
+    /** A frame of an error's backtrace, after its first line. */
+    TB_RUBY_REPL_STYLE_BACKTRACE
+} tb_ruby_repl_style;
+
+/** @brief One past the greatest style, of a token or of the REPL's own: as
+ * many colors as a palette indexed by style holds. */
+#define TB_RUBY_REPL_STYLE_COUNT 20u
+
+/**
+ * @brief Take a run of what a REPL writes of its own, in place of its
+ * console: an entry echoed, a value, an error, a command's text.
+ * @param stream The stream the console would have been given it on.
+ * @param style What it is: a #tb_script_token_kind or a #tb_ruby_repl_style.
+ * @param text The run, UTF-8, borrowed for the call; never empty. A line
+ * ends with a run of "\n" of #TB_RUBY_REPL_STYLE_TEXT.
+ * @param user As the options gave it.
+ */
+typedef void tb_ruby_repl_output_function(tb_script_stream stream, uint32_t style, tb_text text,
+                                          void *user);
 
 /** @brief How a REPL is made. Zero-initialize; every zero is a sound choice. */
 typedef struct tb_ruby_repl_options
@@ -131,6 +174,12 @@ typedef struct tb_ruby_repl_options
      * copied: NULL for a line that names the runtime and says how to get
      * help and how to leave; "" for nothing. */
     const char *banner;
+    /** Where what the REPL writes of its own goes, a styled run at a time,
+     * for a front end that draws its own styles, as a GUI does; `color` is
+     * then not used. What entries print still goes to the console, in the
+     * order it comes. NULL writes it all to the console. */
+    tb_ruby_repl_output_function *output;
+    void *output_user; /**< Given to `output`; borrowed. */
     /** How each kind of token is drawn on a terminal, indexed by
      * #tb_script_token_kind; NULL for the REPL's own. Borrowed. */
     const tb_screen_style *styles;
@@ -222,6 +271,10 @@ TB_API tb_edit_signal tb_ruby_repl_key(tb_ruby_repl *repl, const tb_keystroke *k
  * command, or Ruby whose value or error is printed. The entry is added to
  * the history unless it is empty or the newest entry already.
  * @param repl Required.
+ * An interrupt of the REPL's state (tb_script_interrupt()) asked for before
+ * the call stops the entry as it begins: a front end that interrupts clears
+ * one left from the entry before (tb_script_interrupt_clear()) when it takes
+ * the next, before it hands it over.
  * @param entry UTF-8, borrowed for the call; need not be terminated.
  * @return true while the REPL goes on; false once it has ended.
  */

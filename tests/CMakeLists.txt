@@ -413,6 +413,7 @@ set(TB_TEST_CASE_SOURCES
     script/script_native_test.c
     script/script_session_test.c
     repl/ruby_repl_test.c
+    repl/ruby_repl_view_test.c
     framework/selftest/checks_test.c
     framework/selftest/options_test.c
     framework/selftest/pattern_test.c

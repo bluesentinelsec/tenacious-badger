@@ -1320,6 +1320,48 @@ bool tb_gui_field_edit(tb_widget widget, tb_gui_field *field, size_t begin, size
     return true;
 }
 
+/* Move a place in a text for text put in place of [begin, end): one after
+ * the range moves with the text after it, one within it to its start. */
+static size_t tb_gui_field_moved(size_t place, size_t begin, size_t end, size_t inserted)
+{
+    if (place >= end)
+    {
+        return place - (end - begin) + inserted;
+    }
+    if (place > begin)
+    {
+        return begin;
+    }
+    return place;
+}
+
+bool tb_gui_field_put(tb_gui_field *field, size_t begin, size_t end, tb_text text)
+{
+    tb_ui_editor *const editor = &field->editor;
+
+    if (begin > end || end > editor->length)
+    {
+        return false;
+    }
+    /* What the user could take back was of the text before, as when a
+     * program sets the whole of it. */
+    tb_gui_field_forget_edits(field);
+    const uint64_t edits_before = field->edits;
+    tb_gui_field_splice(field, begin, end - begin, text.bytes, text.length);
+    editor->changed = false;
+    editor->caret = tb_gui_field_moved(editor->caret, begin, end, text.length);
+    editor->anchor = tb_gui_field_moved(editor->anchor, begin, end, text.length);
+    field->edits++;
+    tb_gui_field_edited(field, edits_before, begin, end - begin, text.length);
+    field->dirty = false;
+    if (tb_var_alive(field->variable))
+    {
+        (void)tb_gui_var_set_span(field->variable, tb_gui_field_text(field));
+        field->synced = tb_var_version(field->variable);
+    }
+    return true;
+}
+
 /* Insert text at the caret, as typing or pasting does. */
 static void tb_gui_field_insert_as(tb_widget widget, tb_gui_field *field, tb_text text,
                                    tb_gui_edit_kind kind)
