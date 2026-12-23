@@ -116,6 +116,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+struct tb_engine_settings;
 struct tb_input_player;
 struct tb_vfs;
 
@@ -6483,6 +6484,28 @@ TB_API tb_gui_appearance tb_gui_appearance_of(const tb_gui *gui);
  * @return false when the GUI has no look.
  */
 TB_API bool tb_gui_set_appearance(tb_gui *gui, tb_gui_appearance appearance);
+
+/**
+ * @brief Draw a GUI by the look and the appearance the engine's settings
+ * name (`interface.look`, `interface.appearance`), when it is not drawn by
+ * them already: a player's choice, or an options menu's, followed while the
+ * program runs. A look the GUI's registry does not have, as a settings file
+ * written by another program may name, is the engine's own,
+ * #TB_GUI_DEFAULT_LOOK.
+ *
+ * Cheap when nothing changed, so a program calls it once a frame; the
+ * application runner and the host do. This is the productivity layer of
+ * looks: tb_gui_set_look() and tb_gui_set_appearance() are its primitives,
+ * which a program calls instead to choose a look of its own whatever the
+ * settings say.
+ *
+ * @param gui Required.
+ * @param engine Required; the engine's settings, read and not kept.
+ * @return true when the GUI's look or appearance changed, false when it was
+ * already drawn by them.
+ * @par Threading Externally synchronized, as the GUI is.
+ */
+TB_API bool tb_gui_follow_look_settings(tb_gui *gui, const struct tb_engine_settings *engine);
 
 /** @brief An appearance's name: "light" or "dark"; "unknown" for another
  * value.

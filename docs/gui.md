@@ -1702,9 +1702,16 @@ filled holds copies of its values, and outlives it.
 **The settings.** `interface.look` and `interface.appearance` hold a
 player's choice ([settings](settings.md#interface)); with no choice made,
 an interface is dark (decision
-[0034](decisions/0034-dark-by-default.md)). A switch and a combo
-box bound to them by variables change them with no code between, and the
-program draws by them each frame, as the `level_designer` demo does:
+[0034](decisions/0034-dark-by-default.md)).
+`tb_gui_follow_look_settings(gui, engine)` draws a GUI by them when it is
+not already, and is cheap when nothing changed, so a program calls it once
+a frame; a look the GUI's registry lacks, as a settings file another
+program wrote may name, is the engine's own. The application runner and
+the studio call it for their GUIs; it is the productivity layer over
+`tb_gui_set_look()`, which a program calls instead to choose a look
+whatever the settings say. A switch, a segmented control, radio buttons
+or a combo box bound to the settings by variables change them with no code
+between, as the `level_designer` demo and the studio's options do:
 
 ```c
 tb_var appearance = tb_var_string(gui, "dark");
@@ -2779,8 +2786,8 @@ These programs show the GUI at work, one of each of its uses:
   that hold their changes until applied, with Apply, Revert, Defaults, and
   a message dialog when Back would lose changes. They are laid out at
   1920 by 1080 units in the viewport of the studio's display policy, drawn
-  in the game theme with a theme file over it, and walked by the keyboard
-  and a gamepad's actions alone.
+  by the look the player chose with a theme file of sizes and fonts over
+  it, and walked by the keyboard and a gamepad's actions alone.
 - **A game engine's editor, in miniature.** The studio's
   [`level_designer`](demo.md#the-level-designer) demo is one: a menu bar,
   a tool bar and a status bar around a [dock](#docks-and-workspaces) of a

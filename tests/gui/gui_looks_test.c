@@ -1,9 +1,11 @@
 /* Looks: the registry of them, the engine's three, a GUI drawn by one in
- * each appearance, its palette's colors changed and its fonts kept, and a
- * look of a game's own. */
+ * each appearance, its palette's colors changed and its fonts kept, a
+ * look of a game's own, and the look the engine's settings name. */
 #include "gui_fixture.h"
 #include "tb_test.h"
 
+#include "badger/engine_settings.h"
+#include "badger/settings.h"
 #include "badger/str.h"
 
 /* The mean of a color's red, green and blue. */
@@ -170,5 +172,44 @@ TB_TEST(gui_looks, a_game_registers_a_look_of_its_own)
     TB_TEST_EXPECT_FLOAT(tb_style_of(button)->radius, ==, 11.0f);
     TB_TEST_REQUIRE(tb_gui_set_appearance(fixture.gui, TB_GUI_APPEARANCE_LIGHT));
     TB_TEST_EXPECT_FLOAT(tb_gui_theme(fixture.gui)->colors[TB_UI_COLOR_WINDOW].x, ==, 0.9f);
+    gui_fixture_close(&fixture);
+}
+
+/* A GUI follows the look and the appearance the engine's settings name, a
+ * change of either as it is made; it is told nothing new while they stay,
+ * and a look its registry lacks is the engine's own, chosen once rather
+ * than again on every call. */
+TB_TEST(gui_looks, the_settings_choose_the_look_and_the_appearance)
+{
+    gui_fixture fixture = {0};
+    gui_fixture_open(&fixture, 1.0f);
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+    tb_engine_settings_add(settings, &(tb_engine_settings_options){0}, &engine);
+
+    /* No choice made: the engine's look, dark (decision 0034). */
+    TB_TEST_EXPECT(tb_gui_follow_look_settings(fixture.gui, &engine));
+    TB_TEST_EXPECT_STRING(tb_gui_look_of(fixture.gui)->name, ==, TB_GUI_DEFAULT_LOOK);
+    TB_TEST_EXPECT_UINT(tb_gui_appearance_of(fixture.gui), ==, TB_GUI_APPEARANCE_DARK);
+    TB_TEST_EXPECT(!tb_gui_follow_look_settings(fixture.gui, &engine));
+
+    TB_TEST_REQUIRE_INT(tb_setting_set_text(engine.user_interface.look, "solarized"), ==,
+                        TB_SETTING_OK);
+    TB_TEST_REQUIRE_INT(
+        tb_setting_set_choice(engine.user_interface.appearance, (size_t)TB_GUI_APPEARANCE_LIGHT),
+        ==, TB_SETTING_OK);
+    TB_TEST_EXPECT(tb_gui_follow_look_settings(fixture.gui, &engine));
+    TB_TEST_EXPECT_STRING(tb_gui_look_of(fixture.gui)->name, ==, "solarized");
+    TB_TEST_EXPECT_UINT(tb_gui_appearance_of(fixture.gui), ==, TB_GUI_APPEARANCE_LIGHT);
+    TB_TEST_EXPECT(!tb_gui_follow_look_settings(fixture.gui, &engine));
+
+    TB_TEST_REQUIRE_INT(tb_setting_set_text(engine.user_interface.look, "another_programs"), ==,
+                        TB_SETTING_OK);
+    TB_TEST_EXPECT(tb_gui_follow_look_settings(fixture.gui, &engine));
+    TB_TEST_EXPECT_STRING(tb_gui_look_of(fixture.gui)->name, ==, TB_GUI_DEFAULT_LOOK);
+    TB_TEST_EXPECT_UINT(tb_gui_appearance_of(fixture.gui), ==, TB_GUI_APPEARANCE_LIGHT);
+    TB_TEST_EXPECT(!tb_gui_follow_look_settings(fixture.gui, &engine));
+
+    tb_settings_destroy(settings);
     gui_fixture_close(&fixture);
 }

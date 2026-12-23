@@ -12,7 +12,7 @@
       {
         "kind": "frame",
         "name": "panel",
-        "properties": {"style": "Panel.Frame", "background": true, "focus_wrap": ["vertical"]},
+        "properties": {"style": "Panel.Card.Frame", "background": true, "focus_wrap": ["vertical"]},
         "grid": {"row": 1, "column": 1},
         "columns": [{"minsize": 520}],
         "children": [

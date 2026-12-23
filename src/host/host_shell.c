@@ -2,6 +2,7 @@
  * files, commands by name, and the questions asked before exiting. */
 #include "host_shell.h"
 
+#include "host_context.h"
 #include "host_home.h"
 
 #include "badger/assert.h"
@@ -32,6 +33,9 @@
 
 /* The canvas layer of the shell: over a scene's own GUI, at the default. */
 #define TB_HOST_SHELL_LAYER 400
+/* The shade over a scene under the shell's menus: under the shell, over a
+ * scene's GUI. */
+#define TB_HOST_SHELL_SHADE_LAYER (TB_HOST_SHELL_LAYER - 1)
 
 static const char *const tb_host_screen_names[TB_HOST_SCREEN_COUNT] = {"none", "home", "pause",
                                                                        "options"};
@@ -463,11 +467,12 @@ tb_host_shell *tb_host_shell_create(const tb_host_shell_options *options,
         return NULL;
     }
     tb_ui_theme_set_fonts(&palette, &shell->fonts);
-    shell->gui = tb_gui_create(&(tb_gui_options){.theme = &palette,
-                                                 .catalog = options->catalog,
-                                                 .style_theme = options->theme,
-                                                 .layer = TB_HOST_SHELL_LAYER});
+    shell->gui = tb_gui_create(&(tb_gui_options){
+        .theme = &palette, .catalog = options->catalog, .layer = TB_HOST_SHELL_LAYER});
     tb_gui_set_settings(shell->gui, options->settings);
+    /* Drawn by the look the player chose, as every plugin's GUI is, so the
+     * studio looks the same wherever it is. */
+    (void)tb_gui_follow_look_settings(shell->gui, options->engine);
     /* Copy and Paste in the shell's text reach other programs where the
      * host has a window; the GUI's own clipboard stands in where it has
      * none, or where the system's cannot be used. */
@@ -550,17 +555,25 @@ void tb_host_shell_update(tb_host_shell *shell, const tb_viewport *viewport, dou
     {
         const tb_engine_settings *const engine = shell->options.engine;
         const float interface_scale = (float)tb_setting_number(engine->user_interface.scale);
-        /* The settings register standard, large and largest in this order. */
-        static const float text_factors[] = {1.0f, 1.25f, 1.5f};
-        const size_t text_size = tb_setting_choice(engine->accessibility.text_size);
-        TB_ASSERT(text_size < sizeof(text_factors) / sizeof(text_factors[0]));
-        tb_gui_set_text_scale(shell->gui, text_factors[text_size]);
+        tb_gui_set_text_scale(shell->gui, tb_host_text_scale(engine));
         tb_gui_set_scale(shell->gui, fit * interface_scale);
     }
+    (void)tb_gui_follow_look_settings(shell->gui, shell->options.engine);
     tb_gui_set_viewport(shell->gui, viewport);
     tb_host_home_update(shell->home, delta_seconds);
     tb_gui_update(shell->gui, delta_seconds);
     tb_options_menu_update(shell->menu);
+}
+
+/* Whether the screen shown is over a scene: the pause menu, or the options
+ * opened from it. */
+static bool tb_host_shell_over_scene(const tb_host_shell *shell)
+{
+    if (shell->screen == TB_HOST_SCREEN_PAUSE)
+    {
+        return true;
+    }
+    return shell->screen == TB_HOST_SCREEN_OPTIONS && shell->options_from == TB_HOST_SCREEN_PAUSE;
 }
 
 void tb_host_shell_draw(tb_host_shell *shell, tb_renderer *renderer)
@@ -569,7 +582,26 @@ void tb_host_shell_draw(tb_host_shell *shell, tb_renderer *renderer)
     {
         return;
     }
+    /* A scene under a menu is dimmed by the look's shadow, as a sheet dims
+     * the window it is over, so that the menu reads over a tool's own
+     * panels as well as over a game. */
+    if (tb_host_shell_over_scene(shell))
+    {
+        const tb_viewport viewport = tb_renderer_viewport(renderer);
+        const tb_canvas_view whole = tb_canvas_view_viewport(&viewport);
+        tb_canvas_set_view(renderer, &whole);
+        tb_canvas_set_layer(renderer, TB_HOST_SHELL_SHADE_LAYER);
+        tb_canvas_fill_rect(renderer,
+                            (tb_canvas_rect){0.0f, 0.0f, viewport.size.x, viewport.size.y},
+                            tb_host_shell_color(shell, TB_UI_COLOR_SHADOW));
+    }
     tb_gui_draw(shell->gui, renderer);
+}
+
+tb_vec4 tb_host_shell_color(const tb_host_shell *shell, tb_ui_color color)
+{
+    TB_ASSERT((size_t)color < TB_UI_COLOR_COUNT);
+    return tb_gui_theme(shell->gui)->colors[color];
 }
 
 tb_cursor tb_host_shell_cursor(const tb_host_shell *shell)

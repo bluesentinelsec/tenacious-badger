@@ -1249,6 +1249,20 @@ window loses the focus (`tb_host_entry.tool`). A native plugin is replaced
 by building the host again; Ruby is what reloads while it runs (decision
 0042, [plugins](plugins.md)). Nothing breaks.
 
+The studio is now drawn by the look the player chooses, in the engine's
+embedded fonts: Badger, the engine's own after Apple's interfaces;
+Solarized; or Classic; each light or dark, from a new Interface tab of the
+options. The home screen, the pause menu, the options, the load's progress
+and every plugin follow the choice as it is made, so the studio looks the
+same wherever it is, and its old bronze-and-gold theme is gone (decision
+0043). Behind the home screen the look's window color is shown exactly,
+and a menu over a plugin dims it. A plugin gets the studio's GUI in three
+calls, `tb_host_context_create_gui()`, `tb_host_context_draw_gui()` and
+`tb_host_context_destroy_gui()` ([plugins](plugins.md#its-gui)), and any
+program follows the look settings with `tb_gui_follow_look_settings()`,
+which the application runner now calls; it no longer makes the look again
+every frame when the settings name one its GUI lacks. Nothing breaks.
+
 The line editor is now built on these, and edits entries of several lines,
 draws a highlighter's colors, searches forward with Ctrl+S, undoes with
 Ctrl+_, and takes a keymap, a history and a completion of the caller's. This

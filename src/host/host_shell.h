@@ -69,7 +69,6 @@ typedef struct tb_host_shell_options
     tb_rhi_adapter_preference adapter;
     tb_vfs *shader_files;    /* Where the shader libraries are, for a switch. */
     const char *player_path; /* Saved by Apply; NULL saves nothing. */
-    tb_theme *theme;         /* The look; NULL for the GUI's default. */
     const tb_display *displays;
     size_t display_count;
     const tb_host_entry *entries; /* The demos, in the order shown. */
@@ -113,6 +112,10 @@ void tb_host_shell_update(tb_host_shell *shell, const tb_viewport *viewport, dou
 
 /* Draw the screen shown, between the renderer's begin and end. */
 void tb_host_shell_draw(tb_host_shell *shell, tb_renderer *renderer);
+
+/* A color of the look the shell is drawn by, as the player chose it: what
+ * the host clears behind the home screen and draws its progress in. */
+tb_vec4 tb_host_shell_color(const tb_host_shell *shell, tb_ui_color color);
 
 tb_cursor tb_host_shell_cursor(const tb_host_shell *shell);
 tb_gui *tb_host_shell_gui(tb_host_shell *shell);

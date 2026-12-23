@@ -32,6 +32,11 @@ typedef struct tb_host_context_desc
 /* Make a context. Never NULL. */
 tb_host_context *tb_host_context_create(const tb_host_context_desc *desc);
 
+/* The factor text is drawn larger by, from the player's
+ * accessibility.text_size: 1, 1.25 or 1.5. The shell's and every plugin's
+ * GUI are drawn by it. */
+float tb_host_text_scale(const tb_engine_settings *engine);
+
 /* Release it, its mixer and audio device. NULL is ignored. */
 void tb_host_context_destroy(tb_host_context *context);
 

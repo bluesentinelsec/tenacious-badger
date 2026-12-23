@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3136 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3140 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -1709,6 +1709,7 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `const tb_gui_look *tb_gui_look_of(const tb_gui *gui)`: The look the GUI is drawn by
 - `tb_gui_appearance tb_gui_appearance_of(const tb_gui *gui)`: The appearance the GUI is drawn in
 - `bool tb_gui_set_appearance(tb_gui *gui, tb_gui_appearance appearance)`: Change the appearance alone, keeping the look
+- `bool tb_gui_follow_look_settings(tb_gui *gui, const struct tb_engine_settings *engine)`: Draw a GUI by the look and the appearance the engine's settings name (`interface.look`...
 - `const char *tb_gui_appearance_name(tb_gui_appearance appearance)`: An appearance's name
 - `void tb_gui_set_style_theme(tb_gui *gui, tb_theme *theme)`: Draw a GUI's widgets by a theme, before its default, the tool theme of its palette (tb_gui_set_theme())
 - `tb_theme *tb_gui_style_theme(const tb_gui *gui)`: The theme set with tb_gui_set_style_theme()
@@ -3198,6 +3199,9 @@ The host: an application that shows the scenes registered with it on a home scre
 - `void tb_host_context_set_whole_window(tb_host_context *context, bool whole)`: Lay the scene out as a tool is, in logical pixels over the whole window
 - `void tb_host_context_log(tb_host_context *context, const char *format, ...)`: Write a line to standard output, after "<host>: <scene>: ", such as "badger: lighting: "
 - `void tb_host_context_return_home(tb_host_context *context)`: Go back to the home screen, after this frame
+- `tb_gui *tb_host_context_create_gui(tb_host_context *context)`: A GUI made as the host makes its own
+- `void tb_host_context_draw_gui(tb_host_context *context, tb_gui *gui, const tb_host_time *time)`: Lay out and draw a GUI made by tb_host_context_create_gui() over the scene's viewport
+- `void tb_host_context_destroy_gui(tb_host_context *context, tb_gui *gui)`: Destroy a GUI made by tb_host_context_create_gui()
 - `void tb_host_settings_add(tb_settings *settings, tb_host_settings *host)`: Add the `demo` family and its settings to a registry
 - `int tb_host_run(const tb_host_options *options)`: Open a window as the settings describe it, a renderer on it, the shell and the game loop
 - `int tb_host_main(const tb_host_program *program, int count, char **values)`: A host application's main

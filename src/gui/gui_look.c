@@ -8,10 +8,14 @@
 #include "gui_style.h"
 
 #include "badger/assert.h"
+#include "badger/engine_settings.h"
 #include "badger/memory.h"
 #include "badger/str.h"
 
 #include <stddef.h>
+
+/* Bytes of a look's name read from the settings, its terminator included. */
+#define TB_LOOK_NAME_CAPACITY 65
 
 #define TB_LOOK_COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
 
@@ -507,6 +511,33 @@ bool tb_gui_set_appearance(tb_gui *gui, tb_gui_appearance appearance)
         return false;
     }
     return tb_gui_set_look(gui, gui->look->name, appearance);
+}
+
+bool tb_gui_follow_look_settings(tb_gui *gui, const tb_engine_settings *engine)
+{
+    TB_ASSERT(gui != NULL);
+    TB_ASSERT(engine != NULL);
+    const tb_gui_appearance appearance =
+        tb_setting_choice(engine->user_interface.appearance) == (size_t)TB_GUI_APPEARANCE_DARK
+            ? TB_GUI_APPEARANCE_DARK
+            : TB_GUI_APPEARANCE_LIGHT;
+    char name[TB_LOOK_NAME_CAPACITY] = {0};
+
+    (void)tb_setting_text(engine->user_interface.look, name, sizeof(name));
+    if (gui->look != NULL && tb_str_equal(gui->look->name, name) && gui->appearance == appearance)
+    {
+        return false;
+    }
+    if (tb_gui_set_look(gui, name, appearance))
+    {
+        return true;
+    }
+    if (gui->look != NULL && tb_str_equal(gui->look->name, TB_GUI_DEFAULT_LOOK) &&
+        gui->appearance == appearance)
+    {
+        return false;
+    }
+    return tb_gui_set_look(gui, TB_GUI_DEFAULT_LOOK, appearance);
 }
 
 const char *tb_gui_appearance_name(tb_gui_appearance appearance)

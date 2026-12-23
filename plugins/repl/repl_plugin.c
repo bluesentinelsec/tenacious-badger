@@ -9,7 +9,6 @@
  * keeps, in repl_history under badger's home. It writes nothing else.
  * `exit` returns home, or ends the studio when the plugin was opened by
  * itself (`badger repl --gui`). */
-#include "badger/canvas.h"
 #include "badger/dependencies.h"
 #include "badger/fmt.h"
 #include "badger/gui.h"
@@ -18,8 +17,6 @@
 #include "badger/process.h"
 #include "badger/ruby_repl_view.h"
 #include "badger/settings.h"
-#include "badger/str.h"
-#include "badger/ui.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -28,45 +25,16 @@
 #define REPL_PLUGIN_PATH_CAPACITY 4096
 /* The history's file under badger's home: the terminal REPL's. */
 #define REPL_PLUGIN_HISTORY_FILE "repl_history"
-/* Bytes enough for a look's name. */
-#define REPL_PLUGIN_LOOK_CAPACITY 64
 /* The space around the view, in units. */
 #define REPL_PLUGIN_MARGIN 12.0f
 
 typedef struct repl_plugin
 {
-    tb_ui_fonts fonts;
-    tb_gui *gui;
+    tb_gui *gui; /* The host's kind: the studio's look, fonts and scale. */
     tb_ruby_repl_view *view;
     /* The REPL's `exit` was seen, and the host asked to return home. */
     bool returned;
 } repl_plugin;
-
-/* Draw the GUI by the look and the appearance the player chose, as an
- * application of the runner is: a choice made in the options while the
- * REPL is open is followed at once. */
-static void repl_plugin_follow_look(tb_host_context *context, repl_plugin *plugin)
-{
-    const tb_engine_settings *const engine = tb_host_context_engine_settings(context);
-    const tb_gui_appearance appearance =
-        tb_setting_choice(engine->user_interface.appearance) == (size_t)TB_GUI_APPEARANCE_DARK
-            ? TB_GUI_APPEARANCE_DARK
-            : TB_GUI_APPEARANCE_LIGHT;
-    const tb_gui_look *const current = tb_gui_look_of(plugin->gui);
-    char name[REPL_PLUGIN_LOOK_CAPACITY] = {0};
-
-    (void)tb_setting_text(engine->user_interface.look, name, sizeof(name));
-    if (current != NULL && tb_str_equal(current->name, name) &&
-        tb_gui_appearance_of(plugin->gui) == appearance)
-    {
-        return;
-    }
-    /* A look this GUI does not have is the engine's own. */
-    if (!tb_gui_set_look(plugin->gui, name, appearance))
-    {
-        (void)tb_gui_set_look(plugin->gui, TB_GUI_DEFAULT_LOOK, appearance);
-    }
-}
 
 /* The history's path, under badger's home; false for none, as in a run that
  * is a test or a capture, which reads and keeps nothing. */
@@ -88,31 +56,6 @@ static bool repl_plugin_history_path(tb_host_context *context, char *path, size_
     return written > 0 && written < capacity;
 }
 
-/* The GUI the view is a widget of, in the engine's fonts, at the
- * interface's scale. False where the host has no fonts. */
-static bool repl_plugin_open_gui(tb_host_context *context, repl_plugin *plugin)
-{
-    const tb_font_catalog *const catalog = tb_host_context_fonts(context);
-    tb_ui_theme palette = tb_ui_theme_dark();
-
-    if (catalog == NULL || !tb_ui_fonts_open(catalog, NULL, &plugin->fonts))
-    {
-        tb_host_context_log(context,
-                            "this build of the engine carries no fonts, so the REPL has no window");
-        return false;
-    }
-    tb_ui_theme_set_fonts(&palette, &plugin->fonts);
-    plugin->gui = tb_gui_create(&(tb_gui_options){
-        .theme = &palette, .catalog = catalog, .scale = tb_host_context_launch(context)->ui_scale});
-    tb_window_system *const system = tb_host_context_window_system(context);
-    if (system != NULL)
-    {
-        tb_gui_use_system_clipboard(plugin->gui, system);
-    }
-    repl_plugin_follow_look(context, plugin);
-    return true;
-}
-
 static bool repl_plugin_create(tb_host_context *context, void **state)
 {
     repl_plugin *const plugin = tb_calloc(1, sizeof(*plugin));
@@ -120,7 +63,8 @@ static bool repl_plugin_create(tb_host_context *context, void **state)
     char history[REPL_PLUGIN_PATH_CAPACITY] = {0};
 
     *state = plugin;
-    if (!repl_plugin_open_gui(context, plugin))
+    plugin->gui = tb_host_context_create_gui(context);
+    if (plugin->gui == NULL)
     {
         return false;
     }
@@ -183,20 +127,9 @@ static bool repl_plugin_event(tb_host_context *context, void *state, const tb_wi
 static void repl_plugin_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
     repl_plugin *const plugin = state;
-    tb_renderer *const renderer = tb_host_context_renderer(context);
-    tb_window *const window = tb_host_context_window(context);
     int status = 0;
 
-    repl_plugin_follow_look(context, plugin);
-    tb_host_context_set_clear(context, tb_gui_theme(plugin->gui)->colors[TB_UI_COLOR_WINDOW]);
-    const tb_viewport viewport = tb_renderer_viewport(renderer);
-    tb_gui_set_viewport(plugin->gui, &viewport);
-    tb_gui_update(plugin->gui, time->frame_seconds);
-    tb_gui_draw(plugin->gui, renderer);
-    if (window != NULL)
-    {
-        tb_window_set_cursor(window, time->paused ? TB_CURSOR_ARROW : tb_gui_cursor(plugin->gui));
-    }
+    tb_host_context_draw_gui(context, plugin->gui, time);
     if (!plugin->returned && tb_ruby_repl_view_ended(plugin->view, &status))
     {
         plugin->returned = true;
@@ -207,7 +140,6 @@ static void repl_plugin_draw(tb_host_context *context, void *state, const tb_hos
 static void repl_plugin_destroy(tb_host_context *context, void *state)
 {
     repl_plugin *const plugin = state;
-    tb_renderer *const renderer = tb_host_context_renderer(context);
     tb_window *const window = tb_host_context_window(context);
 
     if (plugin == NULL)
@@ -220,19 +152,7 @@ static void repl_plugin_destroy(tb_host_context *context, void *state)
     }
     /* The view first: its thread stops before the GUI it draws in goes. */
     tb_ruby_repl_view_destroy(plugin->view);
-    if (plugin->gui != NULL)
-    {
-        tb_gui_forget_fonts(plugin->gui, renderer);
-    }
-    tb_gui_destroy(plugin->gui);
-    for (size_t font = 0; font < TB_UI_FONT_COUNT; font++)
-    {
-        if (plugin->fonts.fonts[font] != NULL)
-        {
-            tb_canvas_forget_font(renderer, plugin->fonts.fonts[font]);
-        }
-    }
-    tb_ui_fonts_close(&plugin->fonts);
+    tb_host_context_destroy_gui(context, plugin->gui);
     tb_free(plugin);
 }
 

@@ -562,6 +562,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     # The host's director, home screen rows, shell and kit, which it keeps
     # to itself; the shell from the files the host ships.
     host/host_director_test.c
+    host/host_gui_test.c
     host/host_kit_test.c
     host/host_new_test.c
     host/host_run_test.c

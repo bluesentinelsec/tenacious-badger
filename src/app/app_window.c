@@ -424,31 +424,11 @@ static void tb_app_open_files(tb_app *app)
  * A window: the look.
  * ------------------------------------------------------------------------- */
 
-/* Draw the GUI by the look and the appearance the settings name, when they
- * are not the ones it is drawn by: a player's choice, an options menu's, or
- * tb_app_set_look()'s. */
+/* Draw the GUI by the look and the appearance the settings name: a
+ * player's choice, an options menu's, or tb_app_set_look()'s. */
 static void tb_app_follow_look(tb_app *app)
 {
-    const tb_engine_settings *const engine = app->engine;
-    const tb_gui_appearance appearance =
-        tb_setting_choice(engine->user_interface.appearance) == (size_t)TB_GUI_APPEARANCE_DARK
-            ? TB_GUI_APPEARANCE_DARK
-            : TB_GUI_APPEARANCE_LIGHT;
-    const tb_gui_look *const current = tb_gui_look_of(app->gui);
-    char name[TB_APP_VALUE_CAPACITY + 1] = {0};
-
-    (void)tb_setting_text(engine->user_interface.look, name, sizeof(name));
-    if (current != NULL && tb_str_equal(current->name, name) &&
-        tb_gui_appearance_of(app->gui) == appearance)
-    {
-        return;
-    }
-    /* A look the GUI does not have, as a settings file from another
-     * program may name, is the engine's own. */
-    if (!tb_gui_set_look(app->gui, name, appearance))
-    {
-        (void)tb_gui_set_look(app->gui, TB_GUI_DEFAULT_LOOK, appearance);
-    }
+    (void)tb_gui_follow_look_settings(app->gui, app->engine);
 }
 
 /* The color behind everything: the application's, or the look's window. */

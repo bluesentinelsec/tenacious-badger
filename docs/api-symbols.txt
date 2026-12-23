@@ -1047,6 +1047,7 @@ tb_gui_fit_rect
 tb_gui_focus_direction
 tb_gui_focus_next
 tb_gui_focus_visible
+tb_gui_follow_look_settings
 tb_gui_forget_fonts
 tb_gui_invoke_accelerator
 tb_gui_key_action
@@ -1145,6 +1146,9 @@ tb_hmac_sha256
 tb_hmac_sha256_final
 tb_hmac_sha256_init
 tb_hmac_sha256_update
+tb_host_context_create_gui
+tb_host_context_destroy_gui
+tb_host_context_draw_gui
 tb_host_context_engine_settings
 tb_host_context_entry
 tb_host_context_files

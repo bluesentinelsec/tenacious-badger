@@ -57,6 +57,9 @@
 
 /* The canvas layer of the fade and of the load's progress: over everything. */
 #define TB_HOST_FADE_LAYER 100000
+/* The canvas layer of the look's window color behind the home screen,
+ * under the shell's. */
+#define TB_HOST_GROUND_LAYER 0
 
 /* The load's progress bar: its height and margin, in units of the design. */
 #define TB_HOST_PROGRESS_HEIGHT 6.0f
@@ -65,12 +68,8 @@
 /* The longest a fade may be, in seconds. */
 #define TB_HOST_MOST_FADE_SECONDS 5.0
 
-/* Behind the home screen. */
-static const tb_vec4 tb_host_home_clear = {0.05f, 0.05f, 0.07f, 1.0f};
-
-/* The progress bar's track and fill. */
+/* The progress bar's track, over the fade; its fill is the look's accent. */
 static const tb_vec4 tb_host_progress_track = {1.0f, 1.0f, 1.0f, 0.12f};
-static const tb_vec4 tb_host_progress_fill = {0.95f, 0.75f, 0.30f, 0.9f};
 
 /* The fade's eases, as the `demo.fade_easing` setting lists them, and the
  * library's ease each is. */
@@ -103,7 +102,6 @@ typedef struct tb_host
     tb_vfs *shader_files; /* Beside the executable: Shaders/<backend>.tbsl. */
     tb_vfs *content;
     tb_font_catalog *catalog;
-    tb_theme *theme;
     tb_display displays[TB_HOST_MOST_DISPLAYS];
     size_t display_count;
     tb_gamepad_system *gamepads; /* The loop's; NULL without them. */
@@ -513,6 +511,21 @@ static void tb_host_follow_director(tb_host *host)
 
 /* The fade over everything, across the whole frame, bars included; and
  * the load's progress over the black. */
+/* Behind the home screen and what opens over it, the look's window color,
+ * painted on the canvas: the frame's clear is the scene's, tone mapped as a
+ * sky is, so it is not the look's color on the screen. */
+static void tb_host_draw_ground(tb_host *host)
+{
+    const tb_viewport viewport = tb_renderer_viewport(host->renderer);
+    const tb_canvas_view design = tb_canvas_view_viewport(&viewport);
+
+    tb_canvas_set_view(host->renderer, &design);
+    tb_canvas_set_layer(host->renderer, TB_HOST_GROUND_LAYER);
+    tb_canvas_fill_rect(host->renderer,
+                        (tb_canvas_rect){0.0f, 0.0f, viewport.size.x, viewport.size.y},
+                        tb_host_shell_color(host->shell, TB_UI_COLOR_WINDOW));
+}
+
 static void tb_host_draw_fade(tb_host *host)
 {
     const tb_fade fade = tb_host_director_fade(host->director);
@@ -537,7 +550,7 @@ static void tb_host_draw_fade(tb_host *host)
                         (tb_canvas_rect){TB_HOST_PROGRESS_MARGIN, down,
                                          across * tb_host_director_progress(host->director),
                                          TB_HOST_PROGRESS_HEIGHT},
-                        tb_host_progress_fill);
+                        tb_host_shell_color(host->shell, TB_UI_COLOR_ACCENT));
 }
 
 static void tb_host_recover(tb_host *host)
@@ -560,7 +573,8 @@ static void tb_host_recover(tb_host *host)
 static bool tb_host_draw(tb_host *host, const tb_host_frame *frame)
 {
     const bool scene = tb_host_director_scene_shown(host->director);
-    const tb_vec4 clear = scene ? tb_host_context_clear(host->context) : tb_host_home_clear;
+    const tb_vec4 clear = scene ? tb_host_context_clear(host->context)
+                                : tb_host_shell_color(host->shell, TB_UI_COLOR_WINDOW);
     const tb_camera *const camera = tb_host_context_camera(host->context);
 
     if (!tb_renderer_begin_frame(host->renderer, camera, clear))
@@ -570,6 +584,10 @@ static bool tb_host_draw(tb_host *host, const tb_host_frame *frame)
             tb_host_recover(host);
         }
         return false;
+    }
+    if (!scene)
+    {
+        tb_host_draw_ground(host);
     }
     tb_host_director_draw(host->director, frame);
     tb_host_shell_draw(host->shell, host->renderer);
@@ -1007,7 +1025,6 @@ static int tb_host_open_shell(tb_host *host)
 
     host->content = tb_host_content(options);
     host->catalog = tb_font_catalog_create(NULL);
-    host->theme = tb_theme_create_game(host->renderer, TB_THEME_GAME_FANTASY);
     host->display_count = tb_window_system_display_count(host->system);
     if (host->display_count > TB_HOST_MOST_DISPLAYS)
     {
@@ -1028,7 +1045,6 @@ static int tb_host_open_shell(tb_host *host)
         .adapter = options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
         .shader_files = host->shader_files,
         .player_path = options->player_path,
-        .theme = host->theme,
         .displays = host->displays,
         .display_count = host->display_count,
         .entries = options->entries,
@@ -1134,7 +1150,6 @@ static void tb_host_close(tb_host *host)
     tb_host_input_detach(&host->input);
     tb_game_loop_destroy(host->loop);
     tb_host_shell_destroy(host->shell, host->renderer);
-    tb_theme_destroy(host->theme);
     tb_font_catalog_destroy(host->catalog);
     tb_vfs_destroy(host->content);
     tb_renderer_destroy(host->renderer);

@@ -1,11 +1,13 @@
 /* The host's shell, built from the files the host ships, without a
  * window: the home screen with a button for each demo; the pause menu's
  * Resume, Options and Return to home; Back from each screen; exiting,
- * which asks first and goes on only on Yes; and the host's input words. */
+ * which asks first and goes on only on Yes; the look the player chose,
+ * and the options that choose it; and the host's input words. */
 #include "host/host_input.h"
 #include "host/host_shell.h"
 
 #include "badger/engine_settings.h"
+#include "badger/settings.h"
 #include "badger/str.h"
 
 #include "tb_test.h"
@@ -274,6 +276,63 @@ TB_TEST(host_shell, the_list_view_nests_categories)
     TB_TEST_EXPECT(tb_widget_visible(find(&made, "home/rows")));
     TB_TEST_EXPECT(!tb_widget_visible(tree));
     TB_TEST_EXPECT(focused(&made, "home/rows"));
+    close_case(&made);
+}
+
+/* The shell is drawn by the look and the appearance the player chose, the
+ * engine's own and dark until they choose, and follows a change of either
+ * at its next update; the host clears and draws its progress in that look's
+ * colors. */
+TB_TEST(host_shell, the_shell_follows_the_players_look)
+{
+    shell_case made = {0};
+    open_case(&made);
+    update(&made);
+    tb_gui *const gui = tb_host_shell_gui(made.shell);
+
+    TB_TEST_EXPECT_STRING(tb_gui_look_of(gui)->name, ==, TB_GUI_DEFAULT_LOOK);
+    TB_TEST_EXPECT_UINT(tb_gui_appearance_of(gui), ==, TB_GUI_APPEARANCE_DARK);
+    TB_TEST_REQUIRE_INT(tb_setting_set_text(made.engine.user_interface.look, "solarized"), ==,
+                        TB_SETTING_OK);
+    TB_TEST_REQUIRE_INT(tb_setting_set_choice(made.engine.user_interface.appearance,
+                                              (size_t)TB_GUI_APPEARANCE_LIGHT),
+                        ==, TB_SETTING_OK);
+    update(&made);
+    TB_TEST_EXPECT_STRING(tb_gui_look_of(gui)->name, ==, "solarized");
+    TB_TEST_EXPECT_UINT(tb_gui_appearance_of(gui), ==, TB_GUI_APPEARANCE_LIGHT);
+    const tb_vec4 window = tb_host_shell_color(made.shell, TB_UI_COLOR_WINDOW);
+    const tb_vec4 expected = tb_gui_theme(gui)->colors[TB_UI_COLOR_WINDOW];
+    TB_TEST_EXPECT(window.x == expected.x && window.y == expected.y && window.z == expected.z);
+    close_case(&made);
+}
+
+/* The options' Interface tab chooses the look and the appearance with no
+ * code between them and the settings: a choice is the player's once it is
+ * applied, and the shell is drawn by it from the next update. */
+TB_TEST(host_shell, the_options_choose_the_look_and_the_appearance)
+{
+    shell_case made = {0};
+    open_case(&made);
+    tb_host_shell_show(made.shell, TB_HOST_SCREEN_OPTIONS);
+    update(&made);
+    tb_gui *const gui = tb_host_shell_gui(made.shell);
+
+    TB_TEST_REQUIRE(tb_widget_invoke(find(&made, "options/panel/tabs/interface/look_classic")));
+    const tb_var appearance = tb_gui_find_var(gui, "appearance");
+    TB_TEST_REQUIRE(tb_var_alive(appearance));
+    TB_TEST_REQUIRE(tb_var_set_int(appearance, (int32_t)TB_GUI_APPEARANCE_LIGHT));
+    update(&made);
+    /* Deferred, as every option is, until Apply. */
+    TB_TEST_EXPECT_STRING(tb_gui_look_of(gui)->name, ==, TB_GUI_DEFAULT_LOOK);
+    TB_TEST_REQUIRE(tb_widget_invoke(find(&made, "options/panel/bar/apply")));
+    update(&made);
+    char look[16] = {0};
+    (void)tb_setting_text(made.engine.user_interface.look, look, sizeof(look));
+    TB_TEST_EXPECT_STRING(look, ==, "classic");
+    TB_TEST_EXPECT_UINT(tb_setting_choice(made.engine.user_interface.appearance), ==,
+                        (size_t)TB_GUI_APPEARANCE_LIGHT);
+    TB_TEST_EXPECT_STRING(tb_gui_look_of(gui)->name, ==, "classic");
+    TB_TEST_EXPECT_UINT(tb_gui_appearance_of(gui), ==, TB_GUI_APPEARANCE_LIGHT);
     close_case(&made);
 }
 
