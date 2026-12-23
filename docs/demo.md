@@ -326,7 +326,21 @@ engine alone captures no card again: delete the cache for that.
 
 Every scene has the same shell around it, built with [the GUI](gui.md) from
 the host's layout files, laid out at 1920 by 1080 units and scaled to the
-viewport, then by `interface.scale` and `accessibility.text_size`:
+viewport, then by `interface.scale` and `accessibility.text_size`.
+
+The studio is drawn by the [look](gui.md#looks-and-appearances) the player
+chose: `interface.look` (Badger, the engine's own after Apple's
+interfaces; Solarized; or Classic) in `interface.appearance` (light or dark;
+dark until they choose), in the engine's embedded fonts, and follows a
+change of either as it is made. The home screen, its cards' focus, the
+pause menu, the options, the load's progress and every plugin take their
+colors from that one look, so the studio looks the same wherever it is
+(decision [0043](decisions/0043-the-studios-look.md)). The host's theme
+file, `Content/UI/host.theme.json`, gives the screens their sizes and
+fonts and no color. Behind the home screen the host paints the look's
+window color, and a menu over a scene dims it with the look's shadow, as a
+sheet dims the window it is over.
+
 
 - **Pause**: Escape, a gamepad's Start, the window losing the focus when
   `gameplay.pause_when_unfocused` is on, or the gamepad the player was using
@@ -337,7 +351,8 @@ viewport, then by `interface.scale` and `accessibility.text_size`:
 - **Options**: the engine's options menu (`badger/options_menu.h`) over the
   engine's settings, from the host's options file: Display, Graphics (with the
   renderer switched to the next backend this build has, while the scene
-  runs), Controls, Audio, and Accessibility; Apply saves the player's file,
+  runs), Controls, Audio, Interface (the appearance and the look), and
+  Accessibility; Apply saves the player's file,
   Revert and Defaults, and Back asks whether to keep changes not applied.
 - **Exit to desktop** asks first. So does Back on the home screen, and the
   window's close button, unless `developer.quit_without_asking` is on.

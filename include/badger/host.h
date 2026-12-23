@@ -81,6 +81,7 @@
 #include "badger/engine_settings.h"
 #include "badger/font_catalog.h"
 #include "badger/gamepad.h"
+#include "badger/gui.h"
 #include "badger/mixer.h"
 #include "badger/renderer.h"
 #include "badger/runtime.h"
@@ -344,6 +345,67 @@ TB_API void tb_host_context_log(tb_host_context *context, const char *format, ..
  * A scene the host runs by itself (tb_host_options::direct) ends, and the
  * host exits. @param context Required. */
 TB_API void tb_host_context_return_home(tb_host_context *context);
+
+/**
+ * @brief A GUI made as the host makes its own, so that a plugin looks like
+ * the studio it runs in: drawn in the engine's embedded fonts, by the look
+ * and the appearance the player chose (`interface.look`,
+ * `interface.appearance`: Badger, Solarized or Classic, light or dark), at
+ * the interface's scale and text size, with the system's clipboard where
+ * the host has a window, its variables bound to the host's settings by
+ * name, and its root filled with the look's window color. Its draw
+ * (tb_host_context_draw_gui()) keeps it so as the player changes any of
+ * them. A scene that draws a 3D scene behind its widgets sets the root's
+ * `background` false.
+ *
+ * This is the productivity layer of a plugin's GUI. Its primitive layer is
+ * tb_gui_create() with tb_host_context_fonts(), tb_ui_fonts_open() and
+ * tb_gui_follow_look_settings(), which a scene uses instead to draw a GUI
+ * its own way. A GUI made here is an ordinary one: a scene adds widgets to
+ * tb_gui_root(), feeds it events with tb_gui_feed_event(), and may set a
+ * look or a theme of its own on it.
+ *
+ * @param context Required.
+ * @return The GUI, the scene's, which it gives back with
+ * tb_host_context_destroy_gui() by its destroy. NULL, having logged why,
+ * where the build of the engine carries no fonts.
+ * @par Threading Stage-owned: the host's thread, from a scene's lifecycle
+ * functions.
+ */
+TB_API tb_gui *tb_host_context_create_gui(tb_host_context *context);
+
+/**
+ * @brief Lay out and draw a GUI made by tb_host_context_create_gui() over
+ * the scene's viewport: what a plugin's draw does. It follows the player's
+ * look, appearance, interface scale and text size first; clears behind the
+ * scene in the look's window color; runs the GUI's update; draws it; and
+ * gives the window the GUI's cursor, or the arrow while the pause menu is
+ * over the scene.
+ *
+ * A scene that wants another clear color sets it after the call
+ * (tb_host_context_set_clear()). Its primitive layer is
+ * tb_gui_follow_look_settings(), tb_gui_set_viewport(), tb_gui_update()
+ * and tb_gui_draw().
+ *
+ * @param context Required.
+ * @param gui Required; one tb_host_context_create_gui() made.
+ * @param time Required; the frame's, as the scene's draw is given it.
+ * @par Threading Stage-owned: the host's thread, from a scene's draw.
+ */
+TB_API void tb_host_context_draw_gui(tb_host_context *context, tb_gui *gui,
+                                     const tb_host_time *time);
+
+/**
+ * @brief Destroy a GUI made by tb_host_context_create_gui(), and let its
+ * fonts go from the renderer: what a scene does by its destroy. The host
+ * closes the fonts its GUIs share once the last is destroyed.
+ * @param context Required.
+ * @param gui Optional; NULL does nothing. Invalid after the call, with its
+ * widgets.
+ * @par Threading Stage-owned: the host's thread, from a scene's lifecycle
+ * functions.
+ */
+TB_API void tb_host_context_destroy_gui(tb_host_context *context, tb_gui *gui);
 
 /** @brief The host's own settings, in the `demo` family: how it moves
  * between its home screen and its scenes. Filled by tb_host_settings_add();

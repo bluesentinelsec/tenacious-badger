@@ -2,6 +2,8 @@
   "format": "badger-gui",
   "version": 1,
   "variables": [
+    {"name": "appearance", "type": "int", "setting": "interface.appearance", "deferred": true},
+    {"name": "look", "type": "string", "setting": "interface.look", "deferred": true},
     {"name": "interface_scale", "type": "float", "setting": "interface.scale", "deferred": true},
     {"name": "text_size", "type": "int", "setting": "accessibility.text_size", "deferred": true},
     {
@@ -231,7 +233,7 @@
         "kind": "frame",
         "name": "panel",
         "properties": {
-          "style": "Panel.Frame",
+          "style": "Panel.Card.Frame",
           "background": true
         },
         "grid": {
@@ -264,7 +266,7 @@
             "kind": "notebook",
             "name": "tabs",
             "properties": {
-              "tabs": "Display\nGraphics\nControls\nAudio\nAccessibility",
+              "tabs": "Display\nGraphics\nControls\nAudio\nInterface\nAccessibility",
               "padding": 32,
               "default_focus": true
             },
@@ -1433,6 +1435,43 @@
               },
               {
                 "kind": "frame",
+                "name": "interface",
+                "columns": [{"minsize": 400}, {}, {}, {}],
+                "children": [
+                  {
+                    "kind": "label", "name": "appearance_label",
+                    "properties": {"style": "Field.Label", "text": "Appearance"},
+                    "grid": {"row": 0, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                  },
+                  {
+                    "kind": "segmented", "name": "appearance",
+                    "properties": {"variable": "appearance", "values": "Light\nDark"},
+                    "grid": {"row": 0, "column": 1, "column_span": 3, "sticky": ["w"], "pady": [6, 6]}
+                  },
+                  {
+                    "kind": "label", "name": "look_label",
+                    "properties": {"style": "Field.Label", "text": "Look"},
+                    "grid": {"row": 1, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                  },
+                  {
+                    "kind": "radiobutton", "name": "look_badger",
+                    "properties": {"variable": "look", "value": "badger", "text": "Badger"},
+                    "grid": {"row": 1, "column": 1, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                  },
+                  {
+                    "kind": "radiobutton", "name": "look_solarized",
+                    "properties": {"variable": "look", "value": "solarized", "text": "Solarized"},
+                    "grid": {"row": 1, "column": 2, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                  },
+                  {
+                    "kind": "radiobutton", "name": "look_classic",
+                    "properties": {"variable": "look", "value": "classic", "text": "Classic"},
+                    "grid": {"row": 1, "column": 3, "sticky": ["w"], "pady": [6, 6]}
+                  }
+                ]
+              },
+              {
+                "kind": "frame",
                 "name": "accessibility",
                 "columns": [{"minsize": 400}, {"weight": 1}],
                 "children": [
@@ -1480,7 +1519,7 @@
                 "kind": "label",
                 "name": "status",
                 "properties": {
-                  "style": "Hint.Label",
+                  "style": "Hint.Secondary.Label",
                   "text": ""
                 },
                 "grid": {

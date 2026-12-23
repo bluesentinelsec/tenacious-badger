@@ -51,11 +51,11 @@
 #define TB_HOST_HOME_DESCRIPTION_PATH "hero/description"
 #define TB_HOST_HOME_BACKENDS_PATH "hero/backends"
 
-static const tb_vec4 tb_host_home_ring = {1.0f, 0.80f, 0.30f, 1.0f};
-static const tb_vec4 tb_host_home_text = {0.96f, 0.95f, 0.92f, 1.0f};
-static const tb_vec4 tb_host_home_dim = {0.72f, 0.70f, 0.66f, 1.0f};
+/* A card's caption is drawn over its picture, on a scrim, in white
+ * whatever the look: text over an image, as Apple's media shelves draw it. */
 static const tb_vec4 tb_host_home_band = {0.0f, 0.0f, 0.0f, 0.55f};
 static const tb_vec4 tb_host_home_white = {1.0f, 1.0f, 1.0f, 1.0f};
+static const tb_vec4 tb_host_home_caption_dim = {1.0f, 1.0f, 1.0f, 0.72f};
 
 struct tb_host_home
 {
@@ -145,8 +145,9 @@ static tb_canvas_rect tb_host_home_card_rect(const tb_host_home *home, tb_canvas
     return (tb_canvas_rect){area.x + place.x, area.y + place.y, place.width, place.height};
 }
 
-static void tb_host_home_draw_card(const tb_host_home *home, tb_gui_paint *paint,
-                                   tb_canvas_rect area, size_t row, size_t column, bool focused)
+static void tb_host_home_draw_card(const tb_host_home *home, const tb_ui_theme *palette,
+                                   tb_gui_paint *paint, tb_canvas_rect area, size_t row,
+                                   size_t column, bool focused)
 {
     const tb_host_entry *const entry = tb_host_rows_entry(&home->rows, row, column);
     const tb_canvas_rect rect = tb_host_home_card_rect(home, area, row, column);
@@ -157,13 +158,14 @@ static void tb_host_home_draw_card(const tb_host_home *home, tb_gui_paint *paint
     const tb_canvas_rect band = {rect.x, rect.y + rect.height - band_height, rect.width,
                                  band_height};
     const float inner = band.width - TB_HOST_HOME_CAPTION_PADDING * 2.0f;
-    const tb_gui_text_block caption = {
-        .text = tb_text_from_cstr(entry->title),
-        .font = {.role = TB_FONT_ROLE_HEADING, .size = TB_HOST_HOME_CAPTION_SIZE},
-        .anchor = TB_GUI_ANCHOR_W};
+    const tb_gui_text_block caption = {.text = tb_text_from_cstr(entry->title),
+                                       .font = {.role = TB_FONT_ROLE_HEADING,
+                                                .weight = TB_FONT_WEIGHT_SEMI_BOLD,
+                                                .size = TB_HOST_HOME_CAPTION_SIZE},
+                                       .anchor = TB_GUI_ANCHOR_W};
     const tb_gui_text_block summary = {
         .text = tb_text_from_cstr(entry->description != NULL ? entry->description : ""),
-        .font = {.role = TB_FONT_ROLE_BODY, .size = TB_HOST_HOME_SUMMARY_SIZE},
+        .font = {.role = TB_FONT_ROLE_UI, .size = TB_HOST_HOME_SUMMARY_SIZE},
         .wrap_length = inner,
         .anchor = TB_GUI_ANCHOR_NW};
 
@@ -184,7 +186,7 @@ static void tb_host_home_draw_card(const tb_host_home *home, tb_gui_paint *paint
     tb_gui_paint_text(paint, &caption,
                       (tb_canvas_rect){band.x + TB_HOST_HOME_CAPTION_PADDING, band.y, inner,
                                        TB_HOST_HOME_CAPTION_HEIGHT},
-                      focused ? tb_host_home_text : tb_host_home_dim);
+                      focused ? tb_host_home_white : tb_host_home_caption_dim);
     if (focused)
     {
         tb_gui_paint_text(paint, &summary,
@@ -192,21 +194,22 @@ static void tb_host_home_draw_card(const tb_host_home *home, tb_gui_paint *paint
                                            band.y + TB_HOST_HOME_CAPTION_HEIGHT, inner,
                                            band.height - TB_HOST_HOME_CAPTION_HEIGHT -
                                                TB_HOST_HOME_CAPTION_PADDING},
-                          tb_host_home_dim);
+                          tb_host_home_caption_dim);
         tb_gui_paint_outline(paint, rect, TB_HOST_HOME_CARD_RADIUS, TB_HOST_HOME_RING_WIDTH,
-                             tb_host_home_ring);
+                             palette->colors[TB_UI_COLOR_ACCENT]);
     }
 }
 
-static void tb_host_home_draw_row(const tb_host_home *home, tb_gui_paint *paint,
-                                  tb_canvas_rect area, size_t row)
+static void tb_host_home_draw_row(const tb_host_home *home, const tb_ui_theme *palette,
+                                  tb_gui_paint *paint, tb_canvas_rect area, size_t row)
 {
     const tb_host_row *const about = &home->rows.rows[row];
     const float top = area.y + (float)row * home->rows.layout.row_height - home->rows.scroll;
-    const tb_gui_text_block title = {
-        .text = tb_text_from_cstr(about->title),
-        .font = {.role = TB_FONT_ROLE_HEADING, .size = TB_HOST_HOME_ROW_TITLE_SIZE},
-        .anchor = TB_GUI_ANCHOR_W};
+    const tb_gui_text_block title = {.text = tb_text_from_cstr(about->title),
+                                     .font = {.role = TB_FONT_ROLE_HEADING,
+                                              .weight = TB_FONT_WEIGHT_SEMI_BOLD,
+                                              .size = TB_HOST_HOME_ROW_TITLE_SIZE},
+                                     .anchor = TB_GUI_ANCHOR_W};
     const bool focused_row =
         row == home->rows.row && (tb_widget_state(home->rows_widget) & TB_WIDGET_FOCUSED) != 0;
 
@@ -214,22 +217,22 @@ static void tb_host_home_draw_row(const tb_host_home *home, tb_gui_paint *paint,
     {
         return;
     }
-    tb_gui_paint_text(paint, &title,
-                      (tb_canvas_rect){area.x + TB_HOST_HOME_MARGIN, top,
-                                       area.width - TB_HOST_HOME_MARGIN * 2.0f,
-                                       TB_HOST_HOME_ROW_TITLE_HEIGHT},
-                      focused_row ? tb_host_home_text : tb_host_home_dim);
+    tb_gui_paint_text(
+        paint, &title,
+        (tb_canvas_rect){area.x + TB_HOST_HOME_MARGIN, top, area.width - TB_HOST_HOME_MARGIN * 2.0f,
+                         TB_HOST_HOME_ROW_TITLE_HEIGHT},
+        focused_row ? palette->colors[TB_UI_COLOR_TEXT] : palette->colors[TB_UI_COLOR_TEXT_DIM]);
     for (size_t column = 0; column < about->count; column++)
     {
         if (!(focused_row && column == about->column))
         {
-            tb_host_home_draw_card(home, paint, area, row, column, false);
+            tb_host_home_draw_card(home, palette, paint, area, row, column, false);
         }
     }
     /* The focused card last, over its neighbours as it grows. */
     if (focused_row)
     {
-        tb_host_home_draw_card(home, paint, area, row, about->column, true);
+        tb_host_home_draw_card(home, palette, paint, area, row, about->column, true);
     }
 }
 
@@ -256,15 +259,17 @@ static void tb_host_rows_widget_draw(tb_widget widget, const void *data, tb_gui_
                                         .width = area.width,
                                         .height = area.height};
 
-    (void)widget;
     if (home == NULL)
     {
         return;
     }
+    /* The look's colors, as the player chose it, for the rows' titles and
+     * the focus. */
+    const tb_ui_theme *const palette = tb_gui_theme(widget.gui);
     tb_host_rows_set_layout(&home->rows, &layout);
     for (size_t row = 0; row < home->rows.row_count; row++)
     {
-        tb_host_home_draw_row(home, paint, area, row);
+        tb_host_home_draw_row(home, palette, paint, area, row);
     }
 }
 

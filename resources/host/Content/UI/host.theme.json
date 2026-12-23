@@ -1,18 +1,17 @@
 {
   "format": "badger-theme",
   "version": 1,
-  "name": "badger",
+  "name": "badger studio",
   "styles": {
     ".": {
-      "font": {"role": "body", "weight": 400, "size": 26}
+      "font": {"role": "ui", "weight": 400, "size": 26}
     },
     "Button": {
-      "font": {"role": "heading", "weight": 400, "size": 30},
-      "padding": [40, 12],
-      "focus_width:focus_visible": 3
+      "font": {"role": "ui", "weight": 400, "size": 28},
+      "padding": [40, 12]
     },
     "Combobox": {
-      "font": {"role": "body", "weight": 400, "size": 26},
+      "font": {"role": "ui", "weight": 400, "size": 26},
       "padding": [18, 8]
     },
     "ComboboxList": {
@@ -28,51 +27,40 @@
       "spacing": 14
     },
     "Notebook": {
-      "font": {"role": "heading", "weight": 400, "size": 30},
-      "tab_padding": [36, 10],
-      "tab_line_width": 3
+      "font": {"role": "ui", "weight": 400, "size": 28},
+      "tab_padding": [36, 10]
     },
     "Categories.Treeview": {
-      "font": {"role": "body", "weight": 400, "size": 30},
+      "font": {"role": "ui", "weight": 400, "size": 30},
       "padding": [16, 10],
       "indent": 40
     },
     "Brand.Label": {
-      "font": {"role": "heading", "weight": 400, "size": 40},
-      "text_color": "#ffcc4d"
+      "font": {"role": "heading", "weight": 600, "size": 40}
     },
-    "Bar.Button": {
-      "font": {"role": "heading", "weight": 400, "size": 24},
-      "padding": [28, 8]
+    "Bar.Tool.Button": {
+      "font": {"role": "ui", "weight": 400, "size": 24},
+      "padding": [24, 8]
     },
-    "HeroCategory.Label": {
-      "font": {"role": "body", "weight": 400, "size": 24},
-      "text_color": "#ffcc4d"
+    "HeroCategory.Secondary.Label": {
+      "font": {"role": "ui", "weight": 600, "size": 22}
     },
     "HeroTitle.Label": {
-      "font": {"role": "heading", "weight": 400, "size": 64},
-      "text_color": "#f6f2ea"
+      "font": {"role": "heading", "weight": 600, "size": 64}
     },
-    "HeroBody.Label": {
-      "font": {"role": "body", "weight": 400, "size": 26},
-      "text_color": "#d9d2c3"
+    "HeroBody.Secondary.Label": {
+      "font": {"role": "ui", "weight": 400, "size": 26}
     },
     "Title.Label": {
-      "font": {"role": "heading", "weight": 400, "size": 56},
-      "text_color": "#ffcc4d"
+      "font": {"role": "heading", "weight": 600, "size": 52}
     },
     "Heading.Label": {
-      "font": {"role": "heading", "weight": 400, "size": 32},
-      "text_color": "#ffcc4d"
+      "font": {"role": "heading", "weight": 600, "size": 30}
     },
-    "Field.Label": {
-      "text_color": "#eedfb8"
+    "Hint.Secondary.Label": {
+      "font": {"role": "ui", "weight": 400, "size": 22}
     },
-    "Hint.Label": {
-      "font": {"role": "body", "weight": 400, "italic": true, "size": 22},
-      "text_color": "#b7aa8c"
-    },
-    "Panel.Frame": {
+    "Panel.Card.Frame": {
       "padding": [48, 40]
     },
     "Messagebox": {

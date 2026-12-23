@@ -6,10 +6,12 @@
 #include "badger/audio_device.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
+#include "badger/gui.h"
 #include "badger/math.h"
 #include "badger/memory.h"
 #include "badger/path.h"
 #include "badger/str.h"
+#include "badger/ui.h"
 
 #include <stdarg.h>
 
@@ -52,6 +54,10 @@ struct tb_host_context
     size_t released_count;
     size_t released_capacity;
     float silence[TB_HOST_SILENT_FRAMES * TB_HOST_AUDIO_CHANNELS];
+    /* The fonts the GUIs of tb_host_context_create_gui() share, open while
+     * any of them is. */
+    tb_ui_fonts gui_fonts;
+    size_t gui_count;
 };
 
 tb_host_context *tb_host_context_create(const tb_host_context_desc *desc)
@@ -91,6 +97,8 @@ void tb_host_context_destroy(tb_host_context *context)
         /* coverage-on */
     }
     tb_free(context->released);
+    /* Open only where a scene kept a GUI past its destroy. */
+    tb_ui_fonts_close(&context->gui_fonts);
     tb_mixer_destroy(context->mixer);
     tb_free(context);
 }
@@ -348,4 +356,102 @@ tb_mixer *tb_host_context_mixer(tb_host_context *context)
         tb_host_context_open_audio(context, &format);
     }
     return context->mixer;
+}
+
+/* ---------------------------------------------------------------------------
+ * A plugin's GUI, made and drawn as the shell's is.
+ * ------------------------------------------------------------------------- */
+
+float tb_host_text_scale(const tb_engine_settings *engine)
+{
+    /* The settings register standard, large and largest in this order. */
+    static const float factors[] = {1.0f, 1.25f, 1.5f};
+    const size_t size = tb_setting_choice(engine->accessibility.text_size);
+
+    TB_ASSERT(size < sizeof(factors) / sizeof(factors[0]));
+    return factors[size];
+}
+
+tb_gui *tb_host_context_create_gui(tb_host_context *context)
+{
+    TB_ASSERT(context != NULL);
+    const tb_font_catalog *const catalog = context->desc.fonts;
+    tb_ui_theme palette = tb_ui_theme_dark();
+
+    if (context->gui_count == 0 &&
+        (catalog == NULL || !tb_ui_fonts_open(catalog, NULL, &context->gui_fonts)))
+    {
+        tb_host_context_log(context, "this build of the engine carries no fonts, so it has no GUI");
+        return NULL;
+    }
+    context->gui_count++;
+    tb_ui_theme_set_fonts(&palette, &context->gui_fonts);
+    tb_gui *const gui = tb_gui_create(&(tb_gui_options){
+        .theme = &palette, .catalog = catalog, .scale = context->desc.launch.ui_scale});
+    tb_gui_set_settings(gui, context->desc.settings);
+    if (context->desc.system != NULL)
+    {
+        tb_gui_use_system_clipboard(gui, context->desc.system);
+    }
+    (void)tb_gui_follow_look_settings(gui, context->desc.engine);
+    /* The look's window color behind every widget, painted by the GUI: the
+     * frame's clear color is the scene's, tone mapped as a sky is, and is
+     * not the look's color on the screen. */
+    const tb_widget root = tb_gui_root(gui);
+    (void)tb_widget_set(root, "background", &(tb_gui_value){TB_GUI_TYPE_BOOL, {.boolean = true}});
+    (void)tb_widget_set(root, "border", &(tb_gui_value){TB_GUI_TYPE_BOOL, {.boolean = false}});
+    return gui;
+}
+
+void tb_host_context_draw_gui(tb_host_context *context, tb_gui *gui, const tb_host_time *time)
+{
+    TB_ASSERT(context != NULL && gui != NULL && time != NULL);
+    const tb_engine_settings *const engine = context->desc.engine;
+    tb_renderer *const renderer = context->desc.renderer;
+    tb_window *const window = context->desc.window;
+    const float interface_scale = (float)tb_setting_number(engine->user_interface.scale);
+
+    (void)tb_gui_follow_look_settings(gui, engine);
+    tb_gui_set_scale(gui, context->desc.launch.ui_scale * interface_scale);
+    tb_gui_set_text_scale(gui, tb_host_text_scale(engine));
+    context->clear = tb_gui_theme(gui)->colors[TB_UI_COLOR_WINDOW];
+    const tb_viewport viewport = tb_renderer_viewport(renderer);
+    tb_gui_set_viewport(gui, &viewport);
+    tb_gui_update(gui, time->frame_seconds);
+    tb_gui_draw(gui, renderer);
+    if (window != NULL)
+    {
+        tb_window_set_cursor(window, time->paused ? TB_CURSOR_ARROW : tb_gui_cursor(gui));
+    }
+}
+
+void tb_host_context_destroy_gui(tb_host_context *context, tb_gui *gui)
+{
+    TB_ASSERT(context != NULL);
+    tb_renderer *const renderer = context->desc.renderer;
+
+    if (gui == NULL)
+    {
+        return;
+    }
+    TB_ASSERT(context->gui_count > 0);
+    if (renderer != NULL)
+    {
+        tb_gui_forget_fonts(gui, renderer);
+    }
+    tb_gui_destroy(gui);
+    context->gui_count--;
+    if (context->gui_count > 0)
+    {
+        return;
+    }
+    for (size_t font = 0; font < TB_UI_FONT_COUNT && renderer != NULL; font++)
+    {
+        if (context->gui_fonts.fonts[font] != NULL)
+        {
+            tb_canvas_forget_font(renderer, context->gui_fonts.fonts[font]);
+        }
+    }
+    tb_ui_fonts_close(&context->gui_fonts);
+    context->gui_fonts = (tb_ui_fonts){0};
 }

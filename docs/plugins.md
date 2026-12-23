@@ -47,9 +47,12 @@ const tb_host_plugin badger_plugin_painter = {
   `load` until done, `enter`, then `tick`, `update` and `draw` each frame;
   `pause` and `resume` around the host's menu; `settings_changed`;
   `leave`; and `destroy` ([the host](demo.md)). A plugin creates no window
-  and runs no loop. It draws with the GUI through the context's renderer,
-  in the fonts of `tb_host_context_fonts()`. The developer demos' kit
-  (`badger/host_kit.h`) is not for plugins.
+  and runs no loop. The developer demos' kit (`badger/host_kit.h`) is not
+  for plugins.
+- **It looks like the studio it runs in.** A plugin draws with
+  [the GUI](gui.md), on a GUI the host makes as it makes its own (see
+  [below](#its-gui)), so that every plugin has the studio's look,
+  appearance, fonts and scale, and follows the player's choice of them.
 - **A plugin is a tool, not a game.** It goes on when its window loses the
   focus, where a demo pauses, so that a user can turn to another program
   and come back. Escape belongs to the host, which pauses, unless the
@@ -59,6 +62,57 @@ const tb_host_plugin badger_plugin_painter = {
   `badger/ruby_repl_view.h` in the host's window, and
   [`examples/ruby_desktop`](examples.md) is the same view in a program of
   its own.
+
+## Its GUI
+
+Three calls give a plugin the studio's GUI
+(decision [0043](decisions/0043-the-studios-look.md)):
+
+```c
+static bool painter_create(tb_host_context *context, void **state)
+{
+    painter *const made = tb_calloc(1, sizeof(*made));
+    *state = made;
+    made->gui = tb_host_context_create_gui(context); /* NULL without fonts */
+    if (made->gui == NULL)
+    {
+        return false;
+    }
+    /* widgets in tb_gui_root(made->gui), laid out by its grid */
+    return true;
+}
+
+static void painter_draw(tb_host_context *context, void *state, const tb_host_time *time)
+{
+    tb_host_context_draw_gui(context, ((painter *)state)->gui, time);
+}
+
+static void painter_destroy(tb_host_context *context, void *state)
+{
+    painter *const made = state;
+    if (made != NULL)
+    {
+        tb_host_context_destroy_gui(context, made->gui);
+        tb_free(made);
+    }
+}
+```
+
+`tb_host_context_create_gui()` makes the GUI in the engine's embedded
+fonts, drawn by the look and the appearance the player chose
+(`interface.look`, `interface.appearance`), at the interface's scale, with
+the system's clipboard, its variables bound to the settings by name, and
+its root filled with the look's window color. `tb_host_context_draw_gui()`
+follows any change of the look, the appearance, `interface.scale` and
+`accessibility.text_size`, clears behind the scene in the look's window
+color, updates and draws the GUI, and sets the window's cursor. The
+plugin's `event` gives the GUI its events with `tb_gui_feed_event()`.
+
+These are the productivity layer. A plugin that wants another way calls
+their primitives instead (`tb_gui_create()`, `tb_ui_fonts_open()` with
+`tb_host_context_fonts()`, `tb_gui_follow_look_settings()`), or sets a
+look or a theme of its own on the GUI it was given; one that draws a 3D
+scene behind its widgets sets the root's `background` false.
 
 ## The build finds it
 
