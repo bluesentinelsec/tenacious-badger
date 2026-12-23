@@ -2153,6 +2153,8 @@ tb_script_instance_ready
 tb_script_instance_resumed
 tb_script_instance_state
 tb_script_instance_update
+tb_script_interrupt
+tb_script_interrupt_clear
 tb_script_last_error
 tb_script_libraries_add
 tb_script_libraries_at
@@ -3004,6 +3006,9 @@ tb_window_configure
 tb_window_confirm
 tb_window_create
 tb_window_destroy
+tb_window_keys_down
+tb_window_keys_feed
+tb_window_keys_text
 tb_window_native_of
 tb_window_result_name
 tb_window_set_cursor

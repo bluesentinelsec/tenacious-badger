@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3114 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3119 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -399,6 +399,8 @@ Ruby scripts: a state that loads Ruby source files through a VFS and runs them, 
 - `bool tb_script_defines(const tb_script *script, const char *method)`: Whether the state's scripts define a method at the top level
 - `tb_script_result tb_script_call_with_strings(script, method, strings, count)`: Call a method defined at the top level with one argument
 - `tb_script_result tb_script_eval(script, name, source, length)`: Compile and run Ruby source that is not a file, such as a console line
+- `void tb_script_interrupt(tb_script *script)`: Ask the Ruby running in a state to stop
+- `void tb_script_interrupt_clear(tb_script *script)`: Forget a request of tb_script_interrupt() that no Ruby has heard yet
 - `tb_script_result tb_script_compile(name, source, length, bytecode, size, syntax)`: Compile a Ruby source file to bytecode
 - `tb_script_result tb_script_session_create(script, name, session)`: Open a session on a state
 - `void tb_script_session_destroy(tb_script_session *session)`: Close a session
@@ -3988,3 +3990,11 @@ VT sequences, written into a text builder: the cursor moved, shown or hidden, pa
 - `void tb_vt_erase_screen(tb_text_builder *output, tb_vt_erase part)`: Erase part of the screen
 - `void tb_vt_style(tb_text_builder *output, const tb_screen_style *style, tb_screen_colors colors)`: Set a style, from the terminal's default
 - `void tb_vt_reset_style(tb_text_builder *output)`: Go back to the terminal's default style
+
+### `badger/window_keys.h`
+
+Keystrokes from a window: its key events and the text it types made into the #tb_keystroke values a keymap takes, as tb_keystroke_from_terminal() makes them of a terminal's keys, so that a GUI's line editor, a GUI REPL and a terminal's are driven by the same keymaps and edit actions (badger/edit_actions.h).
+
+- `bool tb_window_keys_down(keys, key, modifiers, keystroke)`: The keystroke of a key that went down
+- `size_t tb_window_keys_text(keys, text, keystrokes, capacity)`: The keystrokes of text a window typed
+- `size_t tb_window_keys_feed(keys, event, keystrokes, capacity)`: The keystrokes of a window event

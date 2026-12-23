@@ -9,6 +9,7 @@ set(TB_EDIT_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/keymap.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/completion.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/edit_actions.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/window_keys.c"
     CACHE INTERNAL "Editing sources")
 target_sources(badger PRIVATE ${TB_EDIT_SOURCES})
 target_sources(badger_static PRIVATE ${TB_EDIT_SOURCES})

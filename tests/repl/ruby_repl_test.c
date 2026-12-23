@@ -9,9 +9,12 @@
 #include "badger/file.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
+#include "badger/platform.h"
 #include "badger/ruby_repl.h"
+#include "badger/shutdown.h"
 #include "badger/str.h"
 #include "badger/text_builder.h"
+#include "badger/thread.h"
 #include "badger/utf8.h"
 #include "badger/vfs.h"
 
@@ -536,4 +539,88 @@ TB_TEST(ruby_repl, a_callers_state_is_borrowed)
     TB_TEST_EXPECT(tb_script_defines(script, "kept"));
     tb_script_destroy(script);
     tb_vfs_destroy(vfs);
+}
+
+/* ---------------------------------------------------------------------------
+ * Interrupting an entry that runs.
+ * ------------------------------------------------------------------------- */
+
+typedef struct repl_interrupter
+{
+    tb_script *script;              /* Interrupted directly, when given. */
+    tb_platform_atomic_u32 stopped; /* Set once the REPL has gone on. */
+} repl_interrupter;
+
+/* Asks every few milliseconds until told to stop, so that the request comes
+ * while the entry runs however slowly the machine starts it. */
+static void repl_interrupt_until_stopped(void *argument)
+{
+    repl_interrupter *from = argument;
+    while (tb_platform_atomic_u32_load(&from->stopped) == 0)
+    {
+        tb_platform_sleep(10u * 1000u * 1000u);
+        if (from->script != NULL)
+        {
+            tb_script_interrupt(from->script);
+        }
+        else
+        {
+            tb_shutdown_request(TB_SHUTDOWN_INTERRUPT);
+        }
+    }
+}
+
+/* An entry that never ends is interrupted, as a window's thread interrupts
+ * it: Interrupt is printed with where it was, the locals it changed are
+ * kept, and the REPL goes on to the next entry. */
+TB_TEST(ruby_repl, an_entry_that_runs_is_interrupted_and_the_repl_goes_on)
+{
+    repl_fixture fixture = {0};
+    repl_open(&fixture);
+    (void)repl_press(&fixture, "count = 0 Enter");
+    repl_interrupter from = {0};
+    from.script = tb_script_session_script(tb_ruby_repl_session(fixture.repl));
+    tb_thread thread = {0};
+    tb_thread_create(&thread, repl_interrupt_until_stopped, &from);
+    TB_TEST_EXPECT(tb_ruby_repl_submit(fixture.repl, TB_TEXT("while true\n  count += 1\nend")));
+    tb_platform_atomic_u32_store(&from.stopped, 1);
+    tb_thread_join(&thread);
+    TB_TEST_EXPECT(repl_says(repl_error(&fixture), "(repl):"));
+    TB_TEST_EXPECT(repl_says(repl_error(&fixture), "interrupted (Interrupt)"));
+    repl_clear(&fixture);
+    (void)repl_press(&fixture, "count Space > Space 0 Enter");
+    TB_TEST_EXPECT(repl_says(repl_output(&fixture), "=> true"));
+    TB_TEST_EXPECT_STRING(repl_error(&fixture), ==, "");
+    repl_close(&fixture);
+}
+
+/* At a terminal, Ctrl+C while an entry runs is the system's interrupt, as
+ * the terminal is not raw then: the REPL hears it through the shutdown
+ * interface (badger/shutdown.h), and interrupts the entry in place of the
+ * process ending. */
+TB_TEST(ruby_repl, ctrl_c_at_a_terminal_interrupts_the_running_entry)
+{
+    repl_fixture fixture = {0};
+    tb_ruby_repl_options options = {0};
+    options.banner = "";
+    repl_open_with(&fixture, &options);
+    tb_terminal_virtual_options terminal_options = {TB_TERMINAL_OPTIONS_INIT, 80, 24};
+    tb_terminal *terminal = NULL;
+    tb_terminal_open_virtual(&terminal_options, &terminal);
+    const char keys[] = "count = 0\rwhile true; count += 1; end\rcount > 0\r\x04";
+    tb_terminal_feed(terminal, keys, sizeof(keys) - 1);
+    /* The test holds the interface too, so that its requests are recorded
+     * whenever they come, and the process is never ended by one. */
+    TB_TEST_REQUIRE_UINT(tb_shutdown_acquire(), ==, TB_SHUTDOWN_OK);
+    repl_interrupter from = {0};
+    tb_thread thread = {0};
+    tb_thread_create(&thread, repl_interrupt_until_stopped, &from);
+    TB_TEST_EXPECT_INT(tb_ruby_repl_run(fixture.repl, terminal, NULL), ==, 0);
+    tb_platform_atomic_u32_store(&from.stopped, 1);
+    tb_thread_join(&thread);
+    tb_shutdown_release();
+    TB_TEST_EXPECT(repl_says(repl_error(&fixture), "interrupted (Interrupt)"));
+    TB_TEST_EXPECT(repl_says(repl_output(&fixture), "=> true"));
+    tb_terminal_close(terminal);
+    repl_close(&fixture);
 }

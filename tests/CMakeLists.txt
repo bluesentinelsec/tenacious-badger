@@ -361,6 +361,7 @@ set(TB_TEST_CASE_SOURCES
     edit/edit_buffer_test.c
     edit/keymap_test.c
     edit/line_history_test.c
+    edit/window_keys_test.c
     terminal/cells_test.c
     terminal/line_editor_test.c
     terminal/screen_test.c

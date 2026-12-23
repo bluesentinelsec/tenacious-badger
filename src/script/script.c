@@ -1434,6 +1434,18 @@ tb_script_result tb_script_require(tb_script *script, const char *name)
     return outcome;
 }
 
+void tb_script_interrupt(tb_script *script)
+{
+    TB_ASSERT(script != NULL && script->mrb != NULL);
+    mrb_interrupt(script->mrb);
+}
+
+void tb_script_interrupt_clear(tb_script *script)
+{
+    TB_ASSERT(script != NULL && script->mrb != NULL);
+    mrb_interrupt_clear(script->mrb);
+}
+
 tb_script_result tb_script_eval(tb_script *script, const char *name, const char *source,
                                 size_t length)
 {

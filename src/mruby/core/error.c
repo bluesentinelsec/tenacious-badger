@@ -757,6 +757,10 @@ void mrb_init_exception(mrb_state *mrb)
     struct RClass *stack_error = mrb_define_class_id(mrb, MRB_SYM(SystemStackError), exception);
     mrb->stack_err = mrb_obj_ptr(mrb_exc_new_lit(mrb, stack_error, "stack level too deep"));
 
+    /* What mrb_interrupt() raises: an Exception, so that `rescue => error`,
+     * which rescues StandardError, lets it through, as CRuby's does. */
+    mrb_define_class(mrb, "Interrupt", exception);
+
     struct RClass *nomem_error = mrb_define_class_id(mrb, MRB_SYM(NoMemoryError), exception);
     mrb->nomem_err = mrb_obj_ptr(mrb_exc_new_lit(mrb, nomem_error, "Out of memory"));
 }

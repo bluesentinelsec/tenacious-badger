@@ -8,9 +8,11 @@
 #include "badger/allocator.h"
 #include "badger/log.h"
 #include "badger/memory.h"
+#include "badger/platform.h"
 #include "badger/script.h"
 #include "badger/str.h"
 #include "badger/stream.h"
+#include "badger/thread.h"
 #include "badger/vfs.h"
 #include "engine_test.h"
 
@@ -386,4 +388,108 @@ TB_TEST(script, results_have_names)
     TB_TEST_EXPECT_STRING(tb_script_result_name(TB_SCRIPT_RAISED), ==, "raised");
     TB_TEST_EXPECT_STRING(tb_script_result_name(TB_SCRIPT_NO_MEMORY), ==, "no memory");
     TB_TEST_EXPECT_STRING(tb_script_result_name((tb_script_result)99), ==, "unknown result");
+}
+
+/* Runs Ruby and says what it came to, with the class of what it raised. */
+static tb_script_result script_run(tb_script *script, const char *source)
+{
+    return tb_script_eval(script, "(interrupt)", source, tb_str_length(source));
+}
+
+/* tb_script_interrupt() is how a REPL's Ctrl+C and a window's Stop stop
+ * Ruby that would never return: it raises Interrupt in the running code at
+ * its next backward branch, and at the next block or method it enters, so
+ * that loops and recursion both hear it. A request made before the code
+ * runs is heard by it. */
+TB_TEST(script, an_interrupt_stops_loops_and_recursion)
+{
+    script_fixture fixture = script_start(NULL, NULL);
+    tb_script_interrupt(fixture.script);
+    TB_TEST_EXPECT_UINT(script_run(fixture.script, "$count = 0\nwhile true\n  $count += 1\nend"),
+                        ==, TB_SCRIPT_RAISED);
+    const tb_script_error *error = tb_script_last_error(fixture.script);
+    TB_TEST_EXPECT_STRING(error->class_name, ==, "Interrupt");
+    TB_TEST_EXPECT_STRING(error->message, ==, "interrupted");
+    TB_TEST_EXPECT_STRING(error->file, ==, "(interrupt)");
+    /* At the loop's branch back, which mruby places after its body. */
+    TB_TEST_EXPECT_INT(error->line, ==, 3);
+    /* It is heard once: the state goes on, and the loop's work stays. */
+    script_expect(fixture.script, "Check.that($count == 1, \"one pass\")");
+
+    tb_script_interrupt(fixture.script);
+    TB_TEST_EXPECT_UINT(script_run(fixture.script, "def spin(n)\n  spin(n + 1)\nend\nspin(0)"), ==,
+                        TB_SCRIPT_RAISED);
+    TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->class_name, ==, "Interrupt");
+
+    /* A block entered by a method of C, as `times` enters its block. */
+    tb_script_interrupt(fixture.script);
+    TB_TEST_EXPECT_UINT(script_run(fixture.script, "1000000000.times do |index|\nend"), ==,
+                        TB_SCRIPT_RAISED);
+    TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->class_name, ==, "Interrupt");
+    script_stop(&fixture);
+}
+
+/* Interrupt is an Exception and no StandardError, as CRuby's: `rescue =>
+ * error` lets it through, so that code that rescues its own errors is
+ * still stopped, an `ensure` runs, and only `rescue Interrupt` takes it. */
+TB_TEST(script, an_interrupt_passes_rescue_of_errors_and_runs_ensure)
+{
+    script_fixture fixture = script_start(NULL, NULL);
+    tb_script_interrupt(fixture.script);
+    TB_TEST_EXPECT_UINT(script_run(fixture.script, "$rescued = false\n$ensured = false\n"
+                                                   "begin\n  while true\n  end\n"
+                                                   "rescue => error\n  $rescued = true\n"
+                                                   "ensure\n  $ensured = true\nend"),
+                        ==, TB_SCRIPT_RAISED);
+    script_expect(fixture.script, "Check.that($rescued == false, \"not rescued\")");
+    script_expect(fixture.script, "Check.that($ensured == true, \"ensured\")");
+    script_expect(fixture.script,
+                  "Check.that(Interrupt.ancestors.include?(StandardError) == false, \"class\")");
+
+    tb_script_interrupt(fixture.script);
+    script_expect(fixture.script, "$message = nil\nbegin\n  while true\n  end\n"
+                                  "rescue Interrupt => error\n  $message = error.message\nend\n"
+                                  "Check.that($message == \"interrupted\", \"rescued\")");
+    script_stop(&fixture);
+}
+
+/* A request no Ruby has heard is forgotten by tb_script_interrupt_clear(),
+ * as a REPL forgets a Ctrl+C pressed between entries; and Ruby that loops
+ * and ends is not touched by an interrupt never asked for. */
+TB_TEST(script, a_cleared_interrupt_stops_nothing)
+{
+    script_fixture fixture = script_start(NULL, NULL);
+    tb_script_interrupt(fixture.script);
+    tb_script_interrupt_clear(fixture.script);
+    script_expect(fixture.script, "$sum = 0\nindex = 0\nwhile index < 1000\n  $sum += index\n"
+                                  "  index += 1\nend\nCheck.that($sum == 499500, \"sum\")");
+    script_stop(&fixture);
+}
+
+typedef struct interrupter
+{
+    tb_script *script;
+} interrupter;
+
+static void interrupt_later(void *argument)
+{
+    interrupter *from = argument;
+    /* Long enough that the loop runs first, on any machine. */
+    tb_platform_sleep(20u * 1000u * 1000u);
+    tb_script_interrupt(from->script);
+}
+
+/* From another thread, while the state runs: what a window's thread does
+ * while Ruby runs on a worker, and what the shutdown interface's thread
+ * does for Ctrl+C. */
+TB_TEST(script, an_interrupt_from_another_thread_stops_running_ruby)
+{
+    script_fixture fixture = script_start(NULL, NULL);
+    interrupter from = {fixture.script};
+    tb_thread thread = {0};
+    tb_thread_create(&thread, interrupt_later, &from);
+    TB_TEST_EXPECT_UINT(script_run(fixture.script, "loop do\nend"), ==, TB_SCRIPT_RAISED);
+    tb_thread_join(&thread);
+    TB_TEST_EXPECT_STRING(tb_script_last_error(fixture.script)->class_name, ==, "Interrupt");
+    script_stop(&fixture);
 }

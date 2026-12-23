@@ -406,6 +406,27 @@ context keeps the locals' names, and the top frame keeps their values
 between entries. An entry with a syntax error runs nothing and adds no
 local; an entry that raises keeps the locals it assigned before the raise.
 
+## Interrupting Ruby that runs
+
+`tb_script_interrupt()` asks the Ruby running in a state to stop, from any
+thread or from a signal's handler: it stores one atomic value. The running
+code raises `Interrupt` at its next backward branch, or the next block or
+method it enters, so every loop and every recursion hears it, and the call
+that ran it returns `TB_SCRIPT_RAISED` with the class and backtrace in
+`tb_script_last_error()`. A REPL's Ctrl+C is made of it, and so is a
+window's Stop button or a watchdog.
+
+- **`Interrupt` is an `Exception` and no `StandardError`**, as CRuby's is:
+  `rescue => error` lets it through, an `ensure` runs, and only
+  `rescue Interrupt` stops it.
+- **A request made while nothing runs is kept** for the next Ruby that
+  runs. `tb_script_interrupt_clear()` forgets it, as a REPL does before
+  each entry so that a Ctrl+C pressed between entries stops none.
+- **Code in C is not stopped** until it returns to Ruby: a long call of C
+  hears the interrupt when it does.
+- **It costs no measurable time**: one atomic load at each backward branch
+  and each entry, which a loop of thirty million turns does not show.
+
 ## Debugging
 
 `badger/script.h` carries a source-level debugger for a state's Ruby, as a C
@@ -667,6 +688,10 @@ program that runs:
 One addition to the runtime serves a REPL's completion: `mrb_gv_foreach()`
 calls a function for each global variable, as upstream's `mrb_iv_foreach()`
 does for an object's instance variables ([sessions](#sessions-ruby-an-entry-at-a-time)).
+Another stops Ruby that runs: `mrb_interrupt()` sets an atomic field of
+the state, which the VM checks at each backward branch and `OP_ENTER`, and
+raises `Interrupt`, a class `mrb_init_exception()` defines under
+`Exception` ([interrupting](#interrupting-ruby-that-runs)).
 
 Where mruby 3.4.0 read the language otherwise than CRuby, the engine's
 parser follows CRuby (decision 0037):
