@@ -38,6 +38,15 @@ are in flight: the CPU fills one while the GPU draws the other. The swap
 chain follows the window's size in pixels by itself, and a frame the window
 does not show (minimized) is skipped: `tb_renderer_begin_frame()` returns
 false. `tb_renderer_set_vsync()` takes effect at the next frame.
+
+The clear color is a color of the scene, as a camera's background is in
+Unity and Godot: what the lighting writes where nothing was drawn, which
+the output transform (exposure, the ACES filmic curve, sRGB's encoding)
+changes as it changes the sky. A program whose ground must be a color it
+names, as an interface's window color is, clears with
+`tb_renderer_display_clear(renderer, color)`, the inverse of that
+transform, which shows as the color given to the rounding of the output's
+8 bits. The application runner clears so with its look's window color.
 `tb_renderer_graph()` gives the render graph the frames go through, whose
 `tb_render_graph_dump()` describes the last of them.
 

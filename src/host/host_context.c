@@ -372,6 +372,20 @@ float tb_host_text_scale(const tb_engine_settings *engine)
     return factors[size];
 }
 
+/* Clear behind the scene in a GUI's look's window color, shown on the
+ * screen as the GUI's colors are; as given, where the host draws nothing. */
+static void tb_host_context_clear_behind(tb_host_context *context, const tb_gui *gui)
+{
+    const tb_vec4 window = tb_gui_theme(gui)->colors[TB_UI_COLOR_WINDOW];
+
+    if (context->desc.renderer == NULL)
+    {
+        context->clear = window;
+        return;
+    }
+    context->clear = tb_renderer_display_clear(context->desc.renderer, window);
+}
+
 tb_gui *tb_host_context_create_gui(tb_host_context *context)
 {
     TB_ASSERT(context != NULL);
@@ -394,12 +408,7 @@ tb_gui *tb_host_context_create_gui(tb_host_context *context)
         tb_gui_use_system_clipboard(gui, context->desc.system);
     }
     (void)tb_gui_follow_look_settings(gui, context->desc.engine);
-    /* The look's window color behind every widget, painted by the GUI: the
-     * frame's clear color is the scene's, tone mapped as a sky is, and is
-     * not the look's color on the screen. */
-    const tb_widget root = tb_gui_root(gui);
-    (void)tb_widget_set(root, "background", &(tb_gui_value){TB_GUI_TYPE_BOOL, {.boolean = true}});
-    (void)tb_widget_set(root, "border", &(tb_gui_value){TB_GUI_TYPE_BOOL, {.boolean = false}});
+    tb_host_context_clear_behind(context, gui);
     return gui;
 }
 
@@ -414,7 +423,7 @@ void tb_host_context_draw_gui(tb_host_context *context, tb_gui *gui, const tb_ho
     (void)tb_gui_follow_look_settings(gui, engine);
     tb_gui_set_scale(gui, context->desc.launch.ui_scale * interface_scale);
     tb_gui_set_text_scale(gui, tb_host_text_scale(engine));
-    context->clear = tb_gui_theme(gui)->colors[TB_UI_COLOR_WINDOW];
+    tb_host_context_clear_behind(context, gui);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     tb_gui_set_viewport(gui, &viewport);
     tb_gui_update(gui, time->frame_seconds);

@@ -1263,6 +1263,16 @@ program follows the look settings with `tb_gui_follow_look_settings()`,
 which the application runner now calls; it no longer makes the look again
 every frame when the settings name one its GUI lacks. Nothing breaks.
 
+The ground behind a GUI is now its look's color exactly, in the studio and
+in every program `tb_app_run()` opens: Solarized Dark's #002b36 had shown as
+about #006474, since a frame's clear color is a color of the scene and is
+tone mapped as the sky is. `tb_renderer_display_clear()` gives the clear
+that shows as a color named, and the runner and the studio clear with it;
+the studio no longer paints its ground. The developer kit's inspector now
+follows the player's look too, its colors from `tb_gui_engine_look()`, which
+gives the engine's own looks with no GUI. Nothing breaks: a clear passed to
+`tb_app_set_clear()` or `tb_renderer_begin_frame()` means what it did.
+
 The line editor is now built on these, and edits entries of several lines,
 draws a highlighter's colors, searches forward with Ctrl+S, undoes with
 Ctrl+_, and takes a keymap, a history and a completion of the caller's. This

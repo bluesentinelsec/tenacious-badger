@@ -353,10 +353,9 @@ TB_API void tb_host_context_return_home(tb_host_context *context);
  * `interface.appearance`: Badger, Solarized or Classic, light or dark), at
  * the interface's scale and text size, with the system's clipboard where
  * the host has a window, its variables bound to the host's settings by
- * name, and its root filled with the look's window color. Its draw
- * (tb_host_context_draw_gui()) keeps it so as the player changes any of
- * them. A scene that draws a 3D scene behind its widgets sets the root's
- * `background` false.
+ * name, behind it the look's window color as the GUI's colors are shown
+ * (tb_renderer_display_clear()). Its draw (tb_host_context_draw_gui())
+ * keeps it so as the player changes any of them.
  *
  * This is the productivity layer of a plugin's GUI. Its primitive layer is
  * tb_gui_create() with tb_host_context_fonts(), tb_ui_fonts_open() and
@@ -378,7 +377,8 @@ TB_API tb_gui *tb_host_context_create_gui(tb_host_context *context);
  * @brief Lay out and draw a GUI made by tb_host_context_create_gui() over
  * the scene's viewport: what a plugin's draw does. It follows the player's
  * look, appearance, interface scale and text size first; clears behind the
- * scene in the look's window color; runs the GUI's update; draws it; and
+ * scene in the look's window color, as tb_renderer_display_clear() gives
+ * it; runs the GUI's update; draws it; and
  * gives the window the GUI's cursor, or the arrow while the pause menu is
  * over the scene.
  *

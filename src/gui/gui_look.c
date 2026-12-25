@@ -561,11 +561,30 @@ tb_theme *tb_gui_make_default_theme(tb_gui *gui)
     return theme;
 }
 
+/* The engine's own looks, in the order every GUI registers them. */
+static const tb_gui_look *const tb_gui_engine_looks[] = {
+    &tb_gui_look_badger, &tb_gui_look_solarized, &tb_gui_look_classic};
+#define TB_GUI_ENGINE_LOOK_COUNT (sizeof(tb_gui_engine_looks) / sizeof(tb_gui_engine_looks[0]))
+
+const tb_gui_look *tb_gui_engine_look(const char *name)
+{
+    TB_ASSERT(name != NULL);
+    for (size_t index = 0; index < TB_GUI_ENGINE_LOOK_COUNT; index++)
+    {
+        if (tb_str_equal(tb_gui_engine_looks[index]->name, name))
+        {
+            return tb_gui_engine_looks[index];
+        }
+    }
+    return NULL;
+}
+
 void tb_gui_register_looks(tb_gui *gui)
 {
-    (void)tb_gui_register_look(gui, &tb_gui_look_badger);
-    (void)tb_gui_register_look(gui, &tb_gui_look_solarized);
-    (void)tb_gui_register_look(gui, &tb_gui_look_classic);
+    for (size_t index = 0; index < TB_GUI_ENGINE_LOOK_COUNT; index++)
+    {
+        (void)tb_gui_register_look(gui, tb_gui_engine_looks[index]);
+    }
 }
 
 void tb_gui_looks_free(tb_gui *gui)

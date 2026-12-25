@@ -101,18 +101,20 @@ static void painter_destroy(tb_host_context *context, void *state)
 `tb_host_context_create_gui()` makes the GUI in the engine's embedded
 fonts, drawn by the look and the appearance the player chose
 (`interface.look`, `interface.appearance`), at the interface's scale, with
-the system's clipboard, its variables bound to the settings by name, and
-its root filled with the look's window color. `tb_host_context_draw_gui()`
-follows any change of the look, the appearance, `interface.scale` and
-`accessibility.text_size`, clears behind the scene in the look's window
-color, updates and draws the GUI, and sets the window's cursor. The
+the system's clipboard and its variables bound to the settings by name.
+`tb_host_context_draw_gui()` follows any change of the look, the
+appearance, `interface.scale` and `accessibility.text_size`, clears behind
+the scene in the look's window color as the screen shows it
+(`tb_renderer_display_clear()`), updates and draws the GUI, and sets the
+window's cursor. The
 plugin's `event` gives the GUI its events with `tb_gui_feed_event()`.
 
 These are the productivity layer. A plugin that wants another way calls
 their primitives instead (`tb_gui_create()`, `tb_ui_fonts_open()` with
 `tb_host_context_fonts()`, `tb_gui_follow_look_settings()`), or sets a
 look or a theme of its own on the GUI it was given; one that draws a 3D
-scene behind its widgets sets the root's `background` false.
+scene behind its widgets sets its own clear after the draw's, or draws the
+scene over it.
 
 ## The build finds it
 

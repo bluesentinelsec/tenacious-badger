@@ -97,13 +97,12 @@ static bool repl_plugin_create(tb_host_context *context, void **state)
 }
 
 /* A tool's window: no design size, so that its units are logical pixels
- * over the whole window, behind it the look's window color. */
+ * over the whole window. Behind it is the look's window color, which the
+ * host's GUI clears with. */
 static void repl_plugin_enter(tb_host_context *context, void *state)
 {
-    repl_plugin *const plugin = state;
-
+    (void)state;
     tb_host_context_set_whole_window(context, true);
-    tb_host_context_set_clear(context, tb_gui_theme(plugin->gui)->colors[TB_UI_COLOR_WINDOW]);
 }
 
 static bool repl_plugin_event(tb_host_context *context, void *state, const tb_window_event *event)

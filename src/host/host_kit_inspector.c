@@ -6,7 +6,9 @@
 #include "host_kit_inspector.h"
 
 #include "badger/canvas.h"
+#include "badger/engine_settings.h"
 #include "badger/fmt.h"
+#include "badger/gui.h"
 #include "badger/memory.h"
 #include "badger/render_graph.h"
 #include "badger/skinning.h"
@@ -30,6 +32,10 @@
 #define INSPECTOR_REFRESH_SECONDS 0.5
 /* Bytes of the render graph's description kept. */
 #define INSPECTOR_DUMP_CAPACITY 8192
+/* The longest look's name the settings hold, and its terminator. */
+#define INSPECTOR_LOOK_CAPACITY 65
+/* Of a row, the share its label takes. */
+#define INSPECTOR_LABEL_FRACTION 0.45f
 /* Choices a combo of a setting lists at most. */
 #define INSPECTOR_MOST_CHOICES 32
 /* An integer setting of a range at most this wide is a slider; wider, a
@@ -46,6 +52,10 @@ struct tb_host_kit_inspector
     tb_ui_fonts fonts;
     tb_ui_input input;
     bool shown;
+    /* The look and the appearance its theme was last made from. */
+    char look[INSPECTOR_LOOK_CAPACITY];
+    tb_gui_appearance appearance;
+    bool styled;
     /* Text settings' buffers, one for each setting, and the version each
      * was read at. */
     char **texts;
@@ -60,11 +70,44 @@ struct tb_host_kit_inspector
     char *dump;
 };
 
+/* Draw by the look and the appearance the player chose, as the studio's
+ * GUIs are: its palette, in the inspector's fonts, made again only when
+ * the settings change. A look only a GUI registers, or none, is the
+ * engine's default. */
+static void inspector_follow_look(tb_host_kit_inspector *inspector)
+{
+    const tb_engine_settings *const engine = inspector->engine;
+    const tb_gui_appearance appearance =
+        tb_setting_choice(engine->user_interface.appearance) == (size_t)TB_GUI_APPEARANCE_DARK
+            ? TB_GUI_APPEARANCE_DARK
+            : TB_GUI_APPEARANCE_LIGHT;
+    char name[INSPECTOR_LOOK_CAPACITY] = {0};
+
+    (void)tb_setting_text(engine->user_interface.look, name, sizeof(name));
+    if (inspector->styled && inspector->appearance == appearance &&
+        tb_str_equal(inspector->look, name))
+    {
+        return;
+    }
+    const tb_gui_look *look = tb_gui_engine_look(name);
+    if (look == NULL)
+    {
+        look = tb_gui_engine_look(TB_GUI_DEFAULT_LOOK);
+    }
+    tb_ui_theme theme = tb_ui_theme_dark();
+    look->palette(appearance, &theme);
+    tb_ui_theme_set_fonts(&theme, &inspector->fonts);
+    theme.label_fraction = INSPECTOR_LABEL_FRACTION;
+    tb_ui_set_theme(inspector->ui, &theme);
+    memcpy(inspector->look, name, sizeof(name));
+    inspector->appearance = appearance;
+    inspector->styled = true;
+}
+
 tb_host_kit_inspector *tb_host_kit_inspector_create(tb_host_kit *box, tb_settings *settings,
                                                     const tb_engine_settings *engine, bool shown)
 {
     tb_host_kit_inspector *const inspector = tb_calloc(1, sizeof(*inspector));
-    tb_ui_theme theme = tb_ui_theme_dark();
 
     inspector->settings = settings;
     inspector->engine = engine;
@@ -85,10 +128,18 @@ tb_host_kit_inspector *tb_host_kit_inspector_create(tb_host_kit *box, tb_setting
     {
         return inspector; /* a build that carries no fonts shows no inspector */
     }
-    tb_ui_theme_set_fonts(&theme, &inspector->fonts);
-    theme.label_fraction = 0.45f;
-    inspector->ui = tb_ui_create(&(tb_ui_options){.theme = &theme, .layer = INSPECTOR_LAYER});
+    inspector->ui = tb_ui_create(&(tb_ui_options){.layer = INSPECTOR_LAYER});
+    inspector_follow_look(inspector);
     return inspector;
+}
+
+const tb_ui_theme *tb_host_kit_inspector_theme(const tb_host_kit_inspector *inspector)
+{
+    if (inspector->ui == NULL)
+    {
+        return NULL;
+    }
+    return tb_ui_get_theme(inspector->ui);
 }
 
 void tb_host_kit_inspector_destroy(tb_host_kit_inspector *inspector, tb_host_kit *box)
@@ -505,6 +556,7 @@ void tb_host_kit_inspector_draw(tb_host_kit_inspector *inspector, tb_host_kit *b
     {
         return;
     }
+    inspector_follow_look(inspector);
     tb_renderer_size(box->renderer, &width, &height);
     inspector->input.scale = tb_canvas_view_logical(box->renderer).scale * box->ui_scale;
     inspector->input.size = (tb_vec2){(float)width, (float)height};

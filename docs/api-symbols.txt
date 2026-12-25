@@ -1033,6 +1033,7 @@ tb_gui_destroy
 tb_gui_dragging
 tb_gui_draw
 tb_gui_ease_at
+tb_gui_engine_look
 tb_gui_every
 tb_gui_feed_event
 tb_gui_feed_events
@@ -1849,6 +1850,7 @@ tb_renderer_check_device
 tb_renderer_create
 tb_renderer_destroy
 tb_renderer_device
+tb_renderer_display_clear
 tb_renderer_draw_custom
 tb_renderer_draw_mesh
 tb_renderer_draw_mesh_material

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3140 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3142 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -732,6 +732,7 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `void tb_renderer_camera_cut(tb_renderer *renderer)`: Say that the next frame does not follow from the last
 - `void tb_renderer_quality_from_settings(engine, quality)`: The quality the engine's settings describe
 - `bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_vec4 clear)`: Begin a frame seen through a camera
+- `tb_vec4 tb_renderer_display_clear(const tb_renderer *renderer, tb_vec4 display)`: The clear color that shows as a color given
 - `tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)`: End the frame
 - `void tb_renderer_capture_next_frame(tb_renderer *renderer)`: Save the next frame's pixels when it ends
 - `const uint8_t *tb_renderer_captured(renderer, width, height)`: The pixels the last captured frame ended with
@@ -1702,6 +1703,7 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `void tb_theme_fill_tool(tb_theme *theme, const tb_ui_theme *palette)`: Set every engine kind's styles in a theme from a palette's colors, sizes and spacing, flat
 - `bool tb_gui_register_look(tb_gui *gui, const tb_gui_look *look)`: Register a look
 - `const tb_gui_look *tb_gui_find_look(const tb_gui *gui, const char *name)`: A registered look, by name
+- `const tb_gui_look *tb_gui_engine_look(const char *name)`: One of the engine's own looks, by name
 - `size_t tb_gui_look_count(const tb_gui *gui)`: How many looks are registered
 - `const tb_gui_look *tb_gui_look_at(const tb_gui *gui, size_t index)`: A registered look, by index, in the order registered
 - `tb_gui_registry_result tb_gui_unregister_look(tb_gui *gui, const char *name)`: Take a look out of the registry

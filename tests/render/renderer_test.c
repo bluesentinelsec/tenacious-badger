@@ -405,6 +405,54 @@ static void draw_frame(tb_renderer *renderer, tb_mesh *cube)
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
 }
 
+/* The output transform of Tonemap.hlsl, written again in C: exposure 1,
+ * Narkowicz's fit of the ACES curve, then sRGB's encoding. */
+static float shown_channel(float scene)
+{
+    const double x = (double)scene * 0.6;
+    double curve = x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14);
+    if (curve < 0.0)
+    {
+        curve = 0.0;
+    }
+    if (curve > 1.0)
+    {
+        curve = 1.0;
+    }
+    if (curve <= 0.0031308)
+    {
+        return (float)(curve * 12.92);
+    }
+    return (float)(1.055 * pow(curve, 1.0 / 2.4) - 0.055);
+}
+
+/* A clear given by tb_renderer_display_clear() shows as the color asked
+ * for: the inverse of the output transform, for every shade a look's
+ * grounds use and the ends of the range, clamped outside it, its alpha
+ * kept. */
+TB_TEST(renderer_frame, a_display_clear_shows_as_the_color_asked_for)
+{
+    screen opened = {0};
+    static const float shades[] = {0.0f, 0.004f, 0.04f, 0.118f, 0.169f, 0.5f, 0.925f, 0.992f, 1.0f};
+
+    open_screen(&opened, TB_RHI_BACKEND_NULL);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(shades); index++)
+    {
+        const float shade = shades[index];
+        const tb_vec4 clear =
+            tb_renderer_display_clear(opened.renderer, (tb_vec4){shade, shade, shade, 0.5f});
+        TB_TEST_CONTEXT("shade %g", (double)shade);
+        TB_TEST_EXPECT(clear.x >= 0.0f);
+        TB_TEST_EXPECT_FLOAT_NEAR(shown_channel(clear.x), shade, 1e-4f);
+        TB_TEST_EXPECT_FLOAT(clear.w, ==, 0.5f);
+    }
+    tb_test_context_clear();
+    const tb_vec4 below = tb_renderer_display_clear(opened.renderer, (tb_vec4){-1.0f, 2.0f, 0, 1});
+    TB_TEST_EXPECT_FLOAT(below.x, ==, 0.0f);
+    TB_TEST_EXPECT_FLOAT_NEAR(shown_channel(below.y), 1.0f, 1e-4f);
+    close_screen(&opened);
+}
+
 static void count_custom(const tb_renderer_draw_context *draw)
 {
     int *const calls = draw->context;

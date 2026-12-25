@@ -44,11 +44,15 @@ change without a new record):
   the studio's fonts, look, appearance, interface scale, text size and
   clipboard, and keep it following them. Its primitives stay open to a
   plugin that wants another way.
-- **The ground is painted, not cleared.** The renderer's clear color is the
-  scene's, tone mapped as a sky is, so a look's window color given as the
-  clear is not that color on the screen. The host paints the look's window
-  color behind the home screen, a plugin's GUI fills its root with it, and
-  a menu over a scene dims it with the look's shadow.
+- **The ground is the look's color exactly.** The renderer's clear color is
+  the scene's, tone mapped as a sky is, so a look's window color given as
+  the clear would not be that color on the screen. The host clears with the
+  color that shows as the look's (`tb_renderer_display_clear()`, the
+  inverse of the output transform) behind the home screen and every
+  plugin's GUI, as the application runner does, and a menu over a scene
+  dims it with the look's shadow. Overlays the studio draws in immediate
+  mode, such as the developer kit's inspector, take their colors from the
+  same look (`tb_gui_engine_look()`).
 
 **What it rules out:** a theme or colors of the studio's own beside the
 looks; a plugin with fonts, colors or a scale that do not follow the

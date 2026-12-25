@@ -1,6 +1,7 @@
 /* Looks: the registry of them, the engine's three, a GUI drawn by one in
  * each appearance, its palette's colors changed and its fonts kept, a
- * look of a game's own, and the look the engine's settings name. */
+ * look of a game's own, the look the engine's settings name, and the
+ * engine's looks reached with no GUI. */
 #include "gui_fixture.h"
 #include "tb_test.h"
 
@@ -211,5 +212,33 @@ TB_TEST(gui_looks, the_settings_choose_the_look_and_the_appearance)
     TB_TEST_EXPECT(!tb_gui_follow_look_settings(fixture.gui, &engine));
 
     tb_settings_destroy(settings);
+    gui_fixture_close(&fixture);
+}
+
+/* The engine's looks are found with no GUI, the same ones every GUI
+ * registers, and only they: a program's own is a GUI's alone. */
+TB_TEST(gui_looks, the_engines_looks_are_found_without_a_gui)
+{
+    gui_fixture fixture = {0};
+    static const char *const names[] = {"badger", "solarized", "classic"};
+
+    for (size_t index = 0; index < 3; index++)
+    {
+        const tb_gui_look *const look = tb_gui_engine_look(names[index]);
+        TB_TEST_CONTEXT("%s", names[index]);
+        TB_TEST_REQUIRE(look != NULL);
+        TB_TEST_EXPECT_STRING(look->name, ==, names[index]);
+        TB_TEST_EXPECT(look->palette != NULL && look->styles != NULL);
+    }
+    tb_test_context_clear();
+    TB_TEST_EXPECT(tb_gui_engine_look("a game's own") == NULL);
+    TB_TEST_EXPECT(tb_gui_engine_look("") == NULL);
+
+    gui_fixture_open(&fixture, 1.0f);
+    for (size_t index = 0; index < 3; index++)
+    {
+        TB_TEST_EXPECT(tb_gui_find_look(fixture.gui, names[index]) ==
+                       tb_gui_engine_look(names[index]));
+    }
     gui_fixture_close(&fixture);
 }
