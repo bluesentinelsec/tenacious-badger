@@ -431,14 +431,16 @@ static void tb_app_follow_look(tb_app *app)
     (void)tb_gui_follow_look_settings(app->gui, app->engine);
 }
 
-/* The color behind everything: the application's, or the look's window. */
+/* The color behind everything: the application's, a color of its scene;
+ * or the look's window, shown on the screen as the GUI's colors are. */
 static tb_vec4 tb_app_clear_color(const tb_app *app)
 {
     if (app->clear_chosen || app->gui == NULL)
     {
         return app->clear;
     }
-    return tb_gui_theme(app->gui)->colors[TB_UI_COLOR_WINDOW];
+    return tb_renderer_display_clear(app->renderer,
+                                     tb_gui_theme(app->gui)->colors[TB_UI_COLOR_WINDOW]);
 }
 
 /* ---------------------------------------------------------------------------

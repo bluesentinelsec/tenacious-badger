@@ -417,7 +417,7 @@ void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list
 {
     const tb_tonemap_constants constants = {
         .scene = scene,
-        .exposure = 1.0f,
+        .exposure = TB_RENDERER_EXPOSURE,
         .sampler = tb_rhi_sampler_index(renderer->device, renderer->canvas_samplers[0]),
         .inverse = {1.0f / (float)renderer->scene_rect.width,
                     1.0f / (float)renderer->scene_rect.height},

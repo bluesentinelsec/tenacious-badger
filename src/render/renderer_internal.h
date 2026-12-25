@@ -468,6 +468,9 @@ void tb_renderer_lighting_record(tb_renderer *renderer, tb_rhi_command_list *lis
 /* Tone map the scene's color, by its bindless index, into the scene's
  * rectangle of the output, inside the tonemap pass, filtered bilinearly
  * when its size is not the rectangle's. */
+/* What the scene's color is multiplied by before the tone map's curve. */
+#define TB_RENDERER_EXPOSURE 1.0f
+
 void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list, uint32_t scene);
 
 /* The i-th point of Halton's sequence of a base: the radical inverse of i,

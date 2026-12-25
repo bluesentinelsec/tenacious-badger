@@ -3,10 +3,12 @@
  * keys, mouse and wheel, paused, moved to another device and made again,
  * and released; and a pipeline made from HLSL in memory. */
 #include "host/host_context.h"
+#include "host/host_kit_inspector.h"
 #include "host/host_kit_scene.h"
 
 #include "badger/engine_settings.h"
 #include "badger/font_catalog.h"
+#include "badger/gui.h"
 #include "badger/host_kit.h"
 #include "badger/renderer.h"
 #include "badger/settings.h"
@@ -205,6 +207,73 @@ TB_TEST(host_kit, a_kit_scene_is_made_drawn_made_again_and_released)
     kit_frame(&made, 4, true);
     close_case(&made);
     TB_TEST_EXPECT_INT(record.destroyed, ==, 1);
+}
+
+static bool same_color(tb_vec4 left, tb_vec4 right)
+{
+    return left.x == right.x && left.y == right.y && left.z == right.z && left.w == right.w;
+}
+
+/* The inspector is drawn by the look and the appearance the player chose,
+ * as the studio's GUIs are, and follows a change of either at its next
+ * draw; a look only a GUI registers draws it by the engine's default. */
+TB_TEST(host_kit, the_inspector_is_drawn_by_the_players_look)
+{
+    kit_case made = {0};
+    tb_host_kit box = {0};
+    tb_ui_theme expected = tb_ui_theme_dark();
+
+    open_case(&made, false);
+    box.renderer = made.renderer;
+    box.catalog = made.catalog;
+    box.ui_scale = 1.0f;
+    TB_TEST_REQUIRE_INT(tb_setting_set_text(made.engine.user_interface.look, "solarized"), ==,
+                        TB_SETTING_OK);
+    TB_TEST_REQUIRE_INT(tb_setting_set_choice(made.engine.user_interface.appearance,
+                                              (size_t)TB_GUI_APPEARANCE_LIGHT),
+                        ==, TB_SETTING_OK);
+    tb_host_kit_inspector *const inspector =
+        tb_host_kit_inspector_create(&box, made.settings, &made.engine, true);
+    const tb_ui_theme *theme = tb_host_kit_inspector_theme(inspector);
+    if (theme == NULL)
+    {
+        tb_host_kit_inspector_destroy(inspector, &box);
+        close_case(&made);
+        TB_TEST_SKIP("a build that carries no fonts");
+    }
+    tb_gui_engine_look("solarized")->palette(TB_GUI_APPEARANCE_LIGHT, &expected);
+    TB_TEST_EXPECT(
+        same_color(theme->colors[TB_UI_COLOR_WINDOW], expected.colors[TB_UI_COLOR_WINDOW]));
+    TB_TEST_EXPECT(same_color(theme->colors[TB_UI_COLOR_TEXT], expected.colors[TB_UI_COLOR_TEXT]));
+
+    /* The player chooses Badger, dark, while it shows. */
+    TB_TEST_REQUIRE_INT(tb_setting_set_text(made.engine.user_interface.look, "badger"), ==,
+                        TB_SETTING_OK);
+    TB_TEST_REQUIRE_INT(tb_setting_set_choice(made.engine.user_interface.appearance,
+                                              (size_t)TB_GUI_APPEARANCE_DARK),
+                        ==, TB_SETTING_OK);
+    const tb_camera camera = tb_camera_perspective(1.0f);
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(made.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    tb_host_kit_inspector_draw(inspector, &box, "test", 1.0 / 60.0);
+    (void)tb_renderer_end_frame(made.renderer);
+    expected = tb_ui_theme_dark();
+    tb_gui_engine_look("badger")->palette(TB_GUI_APPEARANCE_DARK, &expected);
+    theme = tb_host_kit_inspector_theme(inspector);
+    TB_TEST_EXPECT(
+        same_color(theme->colors[TB_UI_COLOR_WINDOW], expected.colors[TB_UI_COLOR_WINDOW]));
+    TB_TEST_EXPECT(theme->fonts[TB_UI_FONT_REGULAR] != NULL);
+
+    /* A look the engine does not have: its default, in the same appearance. */
+    TB_TEST_REQUIRE_INT(tb_setting_set_text(made.engine.user_interface.look, "a game's own"), ==,
+                        TB_SETTING_OK);
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(made.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    tb_host_kit_inspector_draw(inspector, &box, "test", 1.0 / 60.0);
+    (void)tb_renderer_end_frame(made.renderer);
+    theme = tb_host_kit_inspector_theme(inspector);
+    TB_TEST_EXPECT(
+        same_color(theme->colors[TB_UI_COLOR_WINDOW], expected.colors[TB_UI_COLOR_WINDOW]));
+    tb_host_kit_inspector_destroy(inspector, &box);
+    close_case(&made);
 }
 
 /* The function keys go to a scene that takes them before the inspector;

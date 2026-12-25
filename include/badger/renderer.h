@@ -697,6 +697,29 @@ TB_API void tb_renderer_quality_from_settings(const struct tb_engine_settings *e
 TB_API bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_vec4 clear);
 
 /**
+ * @brief The clear color that shows as a color given: what to pass
+ * tb_renderer_begin_frame() for the ground behind everything to be that
+ * color on the screen, as an interface's colors are.
+ *
+ * A frame's clear is a color of the scene, as a camera's background is in
+ * Unity and Godot: the output transform that lights the scene (exposure,
+ * the ACES filmic curve, sRGB's encoding) changes it as it changes the sky.
+ * This is that transform's inverse, for the path the renderer draws by: a
+ * renderer without bindless resources clears its output directly, and the
+ * color is given back unchanged. A GUI's look's window color passed through
+ * it is the GUI's ground exactly, to the rounding of the output's 8 bits;
+ * the application runner and the studio clear so.
+ *
+ * @param renderer Required.
+ * @param display The color wanted on the screen, as a GUI's colors are
+ * written: sRGB-encoded red, green and blue from 0 to 1, each clamped to
+ * that range. Its alpha is given back as it is.
+ * @return The clear color, linear and in the scene's units.
+ * @par Threading Thread-safe: it reads only what the renderer was made with.
+ */
+TB_API tb_vec4 tb_renderer_display_clear(const tb_renderer *renderer, tb_vec4 display);
+
+/**
  * @brief End the frame: record what was drawn, and show it.
  * @param renderer Required; inside a frame, one that tb_renderer_begin_frame() returned true for.
  * @return #TB_RHI_OK; #TB_RHI_DEVICE_LOST; or #TB_RHI_OUT_OF_MEMORY when the backend could not

@@ -6420,6 +6420,19 @@ TB_API bool tb_gui_register_look(tb_gui *gui, const tb_gui_look *look);
  * storage duration. NULL when none has the name. */
 TB_API const tb_gui_look *tb_gui_find_look(const tb_gui *gui, const char *name);
 
+/** @brief One of the engine's own looks, by name, with no GUI: what an
+ * interface that is not a GUI, such as an immediate-mode one, takes its
+ * colors from (the look's `palette`), to be drawn as the GUIs around it are.
+ *
+ * This is the primitive beneath a GUI's registry, whose looks it is given
+ * at its making; tb_gui_find_look() finds those and a program's own.
+ * @param name Required: "badger" (#TB_GUI_DEFAULT_LOOK), "solarized" or
+ * "classic".
+ * @return The look, of static storage duration; NULL for any other name,
+ * since only a GUI's registry holds a program's looks.
+ * @par Threading Thread-safe: the engine's looks never change. */
+TB_API const tb_gui_look *tb_gui_engine_look(const char *name);
+
 /** @brief How many looks are registered.
  * @param gui Required.
  * @return The count, the engine's included. */

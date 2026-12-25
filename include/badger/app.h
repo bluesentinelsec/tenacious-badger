@@ -1126,7 +1126,10 @@ TB_API void tb_app_end_frame(tb_app *app);
 TB_API void tb_app_set_camera(tb_app *app, const tb_camera *camera);
 
 /** @brief The color behind everything in the viewport, from the next frame
- * on. An application begins with its look's window color.
+ * on: a color of the scene, which the renderer's output transform changes
+ * as it changes the sky (tb_renderer_display_clear() gives the one that
+ * shows as a color wanted). An application begins with its look's window
+ * color, shown on the screen exactly as the GUI's colors are.
  * @param app Required; open. @param color Red, green, blue and alpha, each
  * from 0 to 1.
  * @par Threading Stage-owned. */

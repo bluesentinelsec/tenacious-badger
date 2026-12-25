@@ -280,7 +280,7 @@ Then `start` is called, where an application builds its GUI. Each frame:
 | The GUI | Its viewport is the renderer's, and it is updated: its callbacks run here |
 | The sound | Held while the loop is paused; updated |
 | The frame's drawing | `tb_app_draw_frame()`, or the application's `render`, which is made of the four steps below |
-| Begin | `tb_app_begin_frame()`: from the application's camera, over its clear color or the look's window color |
+| Begin | `tb_app_begin_frame()`: from the application's camera, over its clear color or the look's window color, shown exactly (`tb_renderer_display_clear()`) |
 | `draw` | `tb_app_draw_scene()`: meshes and the canvas |
 | The GUI | `tb_app_draw_gui()`: drawn over them; the window's cursor is the GUI's; then the `draw_over_gui` of each module attached |
 | End | `tb_app_end_frame()` |

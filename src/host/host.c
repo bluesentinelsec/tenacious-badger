@@ -57,9 +57,6 @@
 
 /* The canvas layer of the fade and of the load's progress: over everything. */
 #define TB_HOST_FADE_LAYER 100000
-/* The canvas layer of the look's window color behind the home screen,
- * under the shell's. */
-#define TB_HOST_GROUND_LAYER 0
 
 /* The load's progress bar: its height and margin, in units of the design. */
 #define TB_HOST_PROGRESS_HEIGHT 6.0f
@@ -511,21 +508,6 @@ static void tb_host_follow_director(tb_host *host)
 
 /* The fade over everything, across the whole frame, bars included; and
  * the load's progress over the black. */
-/* Behind the home screen and what opens over it, the look's window color,
- * painted on the canvas: the frame's clear is the scene's, tone mapped as a
- * sky is, so it is not the look's color on the screen. */
-static void tb_host_draw_ground(tb_host *host)
-{
-    const tb_viewport viewport = tb_renderer_viewport(host->renderer);
-    const tb_canvas_view design = tb_canvas_view_viewport(&viewport);
-
-    tb_canvas_set_view(host->renderer, &design);
-    tb_canvas_set_layer(host->renderer, TB_HOST_GROUND_LAYER);
-    tb_canvas_fill_rect(host->renderer,
-                        (tb_canvas_rect){0.0f, 0.0f, viewport.size.x, viewport.size.y},
-                        tb_host_shell_color(host->shell, TB_UI_COLOR_WINDOW));
-}
-
 static void tb_host_draw_fade(tb_host *host)
 {
     const tb_fade fade = tb_host_director_fade(host->director);
@@ -573,8 +555,12 @@ static void tb_host_recover(tb_host *host)
 static bool tb_host_draw(tb_host *host, const tb_host_frame *frame)
 {
     const bool scene = tb_host_director_scene_shown(host->director);
-    const tb_vec4 clear = scene ? tb_host_context_clear(host->context)
-                                : tb_host_shell_color(host->shell, TB_UI_COLOR_WINDOW);
+    /* Behind the home screen and what opens over it, the look's window
+     * color, shown as the shell's colors are. */
+    const tb_vec4 clear =
+        scene ? tb_host_context_clear(host->context)
+              : tb_renderer_display_clear(host->renderer,
+                                          tb_host_shell_color(host->shell, TB_UI_COLOR_WINDOW));
     const tb_camera *const camera = tb_host_context_camera(host->context);
 
     if (!tb_renderer_begin_frame(host->renderer, camera, clear))
@@ -584,10 +570,6 @@ static bool tb_host_draw(tb_host *host, const tb_host_frame *frame)
             tb_host_recover(host);
         }
         return false;
-    }
-    if (!scene)
-    {
-        tb_host_draw_ground(host);
     }
     tb_host_director_draw(host->director, frame);
     tb_host_shell_draw(host->shell, host->renderer);

@@ -21,6 +21,7 @@
 #include "badger/str.h"
 #include "badger/window.h"
 
+#include <math.h>
 #include <stdarg.h>
 #include <string.h>
 
@@ -1094,6 +1095,65 @@ static bool tb_renderer_follow_window(tb_renderer *renderer)
     renderer->width = state.pixel_width;
     renderer->height = state.pixel_height;
     return true;
+}
+
+/* sRGB's decoding of one channel, as the display reads the swap chain. */
+static double tb_renderer_srgb_decode(double encoded)
+{
+    if (encoded <= 0.04045)
+    {
+        return encoded / 12.92;
+    }
+    return pow((encoded + 0.055) / 1.055, 2.4);
+}
+
+/* The inverse of Tonemap.hlsl's FilmicACES on one channel: the x for which
+ * Narkowicz's fit, x (2.51 x + 0.03) / (x (2.43 x + 0.59) + 0.14), of
+ * 0.6 x is `shown`, the root of (2.43 y - 2.51) x^2 + (0.59 y - 0.03) x +
+ * 0.14 y = 0 that is not negative. Its leading coefficient is negative for
+ * every shown value up to 1, so the root is the one below. */
+static double tb_renderer_inverse_aces(double shown)
+{
+    const double a = 2.43 * shown - 2.51;
+    const double b = 0.59 * shown - 0.03;
+    const double c = 0.14 * shown;
+    const double discriminant = b * b - 4.0 * a * c;
+    const double scaled = (b + sqrt(discriminant)) / (-2.0 * a);
+
+    return scaled / 0.6;
+}
+
+/* The scene's value of one channel that the output transform shows as
+ * `display`, an sRGB-encoded value clamped to 0 to 1. */
+static float tb_renderer_display_channel(float display)
+{
+    double encoded = (double)display;
+
+    if (encoded < 0.0)
+    {
+        encoded = 0.0;
+    }
+    if (encoded > 1.0)
+    {
+        encoded = 1.0;
+    }
+    const double shown = tb_renderer_srgb_decode(encoded);
+
+    return (float)(tb_renderer_inverse_aces(shown) / (double)TB_RENDERER_EXPOSURE);
+}
+
+tb_vec4 tb_renderer_display_clear(const tb_renderer *renderer, tb_vec4 display)
+{
+    TB_ASSERT(renderer != NULL);
+    /* coverage-off: only a device without bindless resources clears its
+     * output directly, and no backend that tests run on lacks them */
+    if (!renderer->deferred)
+    {
+        return display;
+    }
+    /* coverage-on */
+    return (tb_vec4){tb_renderer_display_channel(display.x), tb_renderer_display_channel(display.y),
+                     tb_renderer_display_channel(display.z), display.w};
 }
 
 bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_vec4 clear)

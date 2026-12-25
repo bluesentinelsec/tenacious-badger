@@ -1,8 +1,8 @@
 /* A plugin's GUI made by the host (tb_host_context_create_gui()): drawn by
- * the look the player chose, its root filled with that look's window color,
- * its fonts shared by every such GUI and let go with the last; and drawn
- * by tb_host_context_draw_gui(), which follows a change of look, scale and
- * text size, and clears behind the scene in the look's window color. */
+ * the look the player chose, its fonts shared by every such GUI and let go
+ * with the last; and drawn by tb_host_context_draw_gui(), which follows a
+ * change of look, and clears behind the scene in the look's window color
+ * as the GUI's colors are shown. */
 #include "host/host_context.h"
 
 #include "badger/engine_settings.h"
@@ -84,9 +84,9 @@ static bool same_color(tb_vec4 left, tb_vec4 right)
     return left.x == right.x && left.y == right.y && left.z == right.z && left.w == right.w;
 }
 
-/* Made with no window: the player's look and appearance, the root filled
- * with the look's window color, and the fonts the GUIs share open while
- * any of them is, so that two plugins' GUIs come and go in any order. */
+/* Made with no window: the player's look and appearance, the look's
+ * window color behind it, and the fonts the GUIs share open while any of
+ * them is, so that two plugins' GUIs come and go in any order. */
 TB_TEST(host_gui, a_plugins_gui_is_drawn_by_the_players_look)
 {
     gui_case made = {0};
@@ -98,9 +98,8 @@ TB_TEST(host_gui, a_plugins_gui_is_drawn_by_the_players_look)
     TB_TEST_REQUIRE(first != NULL);
     TB_TEST_EXPECT_STRING(tb_gui_look_of(first)->name, ==, "solarized");
     TB_TEST_EXPECT_UINT(tb_gui_appearance_of(first), ==, TB_GUI_APPEARANCE_DARK);
-    tb_gui_value background = {0};
-    TB_TEST_REQUIRE(tb_widget_get(tb_gui_root(first), "background", &background));
-    TB_TEST_EXPECT(background.boolean);
+    TB_TEST_EXPECT(same_color(tb_host_context_clear(made.context),
+                              tb_gui_theme(first)->colors[TB_UI_COLOR_WINDOW]));
     TB_TEST_EXPECT(tb_gui_theme(first)->fonts[TB_UI_FONT_REGULAR] != NULL);
 
     tb_gui *const second = tb_host_context_create_gui(made.context);
@@ -116,7 +115,8 @@ TB_TEST(host_gui, a_plugins_gui_is_drawn_by_the_players_look)
 }
 
 /* Drawn: a change of look made while it shows is followed at its next
- * draw, which clears behind the scene in the new look's window color. */
+ * draw, which clears behind the scene in the new look's window color as
+ * the renderer shows it (tb_renderer_display_clear()). */
 TB_TEST(host_gui, drawing_follows_the_look_and_clears_in_its_window_color)
 {
     gui_case made = {0};
@@ -134,8 +134,9 @@ TB_TEST(host_gui, drawing_follows_the_look_and_clears_in_its_window_color)
     (void)tb_renderer_end_frame(made.renderer);
 
     TB_TEST_EXPECT_UINT(tb_gui_appearance_of(gui), ==, TB_GUI_APPEARANCE_LIGHT);
-    TB_TEST_EXPECT(same_color(tb_host_context_clear(made.context),
-                              tb_gui_theme(gui)->colors[TB_UI_COLOR_WINDOW]));
+    TB_TEST_EXPECT(same_color(
+        tb_host_context_clear(made.context),
+        tb_renderer_display_clear(made.renderer, tb_gui_theme(gui)->colors[TB_UI_COLOR_WINDOW])));
     tb_host_context_destroy_gui(made.context, gui);
     close_case(&made);
 }
