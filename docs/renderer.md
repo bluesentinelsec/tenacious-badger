@@ -482,11 +482,11 @@ written as given.
 
 | Pass | Writes | Reads |
 | --- | --- | --- |
-| `skinning` | the frame's skinned vertices | skinned meshes, joint matrices |
-| `gbuffer` | base color (`R8G8B8A8_SRGB`), normal (`R16G16_FLOAT`, octahedral), surface (`R8G8B8A8_UNORM`: metallic, roughness, occlusion, lit), emissive (`R11G11B10_FLOAT`), depth | meshes, materials' textures |
+| `skinning` | the frame's skinned vertices, kept for the next | skinned meshes, joint matrices |
+| `gbuffer` | base color (`R8G8B8A8_SRGB`), normal (`R16G16_FLOAT`, octahedral), surface (`R8G8B8A8_UNORM`: metallic, roughness, occlusion, lit), emissive (`R11G11B10_FLOAT`), motion (`R16G16_FLOAT`), depth | meshes, materials' textures, the last frame's skinned vertices |
 | `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; lights and constants from the frame's uploads |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
-| `temporal anti-aliasing` | a history, at the output's size | the scene's light and depth, the last history |
+| `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
 | `tonemap` | the swap chain's image | the history, or the scene's light without TAA |
 | `debug lines` | the swap chain's image | depth |
 | `canvas` | the swap chain's image | the frame's quads |
@@ -498,7 +498,8 @@ written as given.
   surface the lighting pass passes through. The normal is octahedrally
   encoded in two halves (Cigolle et al. 2014), which keeps it to 4 bytes.
   The color targets are not cleared: the lighting pass reads them only
-  where depth says something was drawn.
+  where depth says something was drawn. Motion is, as the temporal pass
+  reads it everywhere.
 - **The lighting pass** is one triangle over the view. Each pixel loads
   its depth, and where nothing was drawn writes the frame's clear color;
   elsewhere it rebuilds its place in the world through the inverse of the
@@ -534,6 +535,11 @@ tb_renderer_quality_from_settings(&engine, &quality);   /* or from the graphics 
 tb_renderer_set_quality(renderer, &quality);            /* from the next frame */
 
 tb_renderer_camera_cut(renderer); /* the next frame does not follow from this one */
+
+/* in a frame: what moves is named, so that its pixels are followed */
+tb_renderer_set_object(renderer, ship_id);
+tb_renderer_draw_model(renderer, &(tb_render_model_draw){.model = ship, .transform = place});
+tb_renderer_set_object(renderer, 0);
 ```
 
 **Jitter.** With TAA on, each frame's projection moves by a fraction of a
@@ -552,13 +558,16 @@ the sky, before tone mapping, into one of two history textures
   Over a cycle each pixel gathers samples from all over its area, which
   smooths its edges and, from a frame rendered smaller, makes up the
   output's detail.
-- **Motion** is the camera's alone: the pixel's place in the last frame
-  comes from the nearest depth of the 3x3 texels around it, through this
-  frame's unjittered clip transform and the last's. The renderer draws
-  meshes as they are given each frame, and keeps none of their last
-  transforms, so a moving mesh is reprojected as if it stood still; its
-  history is held in check by the clamp below. Per-object motion vectors
-  come with the renderer's own scene representation.
+- **Motion** says where each pixel was in the last frame. The G-buffer pass
+  writes it for every mesh, from where its object was, its vertices as they
+  were skinned then, and the last frame's camera; the pass takes the motion
+  of the nearest depth of the 3x3 texels around a pixel. Where no mesh was
+  drawn, the sky or a custom draw, the camera's motion alone is followed,
+  through this frame's unjittered clip transform and the last's.
+- **Objects.** The renderer draws meshes as they are given each frame, so a
+  caller says which draws are the same object from frame to frame, with
+  `tb_renderer_set_object()`. A draw of no object is taken to have stood
+  still; its history is held in check by the clamp below.
 - The history there is **clamped** to the box of the 3x3 neighbourhood's
   colors in YCoCg (Karis 2014), which rejects what is not there any more,
   and blended with the sample by weights over one plus luma, the sample's

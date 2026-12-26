@@ -6,15 +6,16 @@
 // rendered smaller, makes up the detail of the output's resolution. A frame
 // without a history takes the frame filtered bilinearly at that place
 // instead. Its place in the last frame comes from the nearest depth of
-// the 3x3 texels around it (depth is reversed, so the greatest), through
-// this frame's unjittered clip and the last's: the camera's motion alone,
-// as nothing moves the renderer knows of. The history there is clamped
+// the 3x3 texels around it (depth is reversed, so the greatest): by the
+// motion there, which is the camera's and the object's; or, where no mesh
+// was drawn, through this frame's unjittered clip and the last's, which is
+// the camera's alone. The history there is clamped
 // to the box of the neighbourhood's colors in YCoCg (Karis, "High Quality
 // Temporal Supersampling", 2014), which rejects what was not there, and
 // blended with the frame by weights over one plus luma, which keeps bright
 // pixels from flickering. A pixel whose last place was off the view, or a
 // frame without a history, takes the frame alone.
-struct TemporalIndices { uint Scene; uint Depth; uint History; uint Sampler; };
+struct TemporalIndices { uint Scene; uint Depth; uint History; uint Sampler; uint Motion; };
 ConstantBuffer<TemporalIndices> Inputs : register(b0);
 struct TemporalConstants
 {
@@ -43,6 +44,7 @@ float4 MainPS(VertexOut input) : SV_Target
 {
     Texture2D<float4> scene = ResourceDescriptorHeap[Inputs.Scene];
     Texture2D<float> depth = ResourceDescriptorHeap[Inputs.Depth];
+    Texture2D<float2> motion = ResourceDescriptorHeap[Inputs.Motion];
     Texture2D<float4> history = ResourceDescriptorHeap[Inputs.History];
     SamplerState filter = SamplerDescriptorHeap[Inputs.Sampler];
     const float2 uv = input.Position.xy * Temporal.OutputSize.zw;
@@ -61,6 +63,7 @@ float4 MainPS(VertexOut input) : SV_Target
     float3 low = float3(1e30, 1e30, 1e30);
     float3 high = float3(-1e30, -1e30, -1e30);
     float nearest = 0.0;
+    int3 nearest_at = int3(middle, 0);
     for (int y = -1; y <= 1; y++)
     {
         for (int x = -1; x <= 1; x++)
@@ -69,14 +72,27 @@ float4 MainPS(VertexOut input) : SV_Target
             const float3 color = ToYCoCg(max(scene.Load(at).rgb, 0.0));
             low = min(low, color);
             high = max(high, color);
-            nearest = max(nearest, depth.Load(at));
+            const float away = depth.Load(at);
+            if (away > nearest)
+            {
+                nearest = away;
+                nearest_at = at;
+            }
         }
     }
     const float2 ndc = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     const float4 before = mul(Temporal.ClipToPrevious, float4(ndc, nearest, 1));
     const float2 before_ndc = before.xy / before.w;
-    const float2 before_uv = float2(before_ndc.x * 0.5 + 0.5, 0.5 - before_ndc.y * 0.5);
-    if (before.w <= 0.0 || before_uv.x < 0.0 || before_uv.y < 0.0 || before_uv.x > 1.0 ||
+    float2 before_uv = float2(before_ndc.x * 0.5 + 0.5, 0.5 - before_ndc.y * 0.5);
+    bool known = before.w > 0.0;
+    const float2 moved = motion.Load(nearest_at);
+    // Motion is at most 2 where a mesh was drawn, and 4 elsewhere.
+    if (moved.x < 3.0)
+    {
+        before_uv = uv + moved;
+        known = true;
+    }
+    if (!known || before_uv.x < 0.0 || before_uv.y < 0.0 || before_uv.x > 1.0 ||
         before_uv.y > 1.0)
     {
         return float4(current, 1);

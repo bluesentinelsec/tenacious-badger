@@ -6,6 +6,7 @@
 #include "renderer_internal.h"
 
 #include "badger/assert.h"
+#include "badger/fatal.h"
 #include "badger/fmt.h"
 #include "badger/log.h"
 #include "badger/memory.h"
@@ -125,27 +126,53 @@ static uint64_t tb_renderer_skin_on_gpu(tb_renderer *renderer, const tb_skinned_
     return skin.output;
 }
 
-/* Skin a draw's vertices on the CPU into the frame's uploads: where they
- * are, or UINT64_MAX when the uploads have no room for them. */
+/* Skin a draw's vertices on the CPU: where they are among the frame's, or
+ * UINT64_MAX when the uploads have no room for them. */
 static uint64_t tb_renderer_skin_on_cpu(tb_renderer *renderer, const tb_skinned_draw *draw)
 {
+    const uint32_t written = renderer->motion_written;
     const tb_skinned_mesh *const mesh = draw->mesh;
-    const size_t vertex_count = mesh->vertex_count;
-    const size_t bytes = vertex_count * sizeof(tb_mesh_vertex);
+    const size_t first = renderer->cpu_skinned_count[written];
+    const size_t needed = first + mesh->vertex_count;
 
-    if (bytes > tb_renderer_upload_room(renderer, TB_SKIN_CPU_ALIGNMENT))
+    if (needed * sizeof(tb_mesh_vertex) > tb_renderer_upload_room(renderer, TB_SKIN_CPU_ALIGNMENT))
     {
         return UINT64_MAX;
     }
-    if (vertex_count > renderer->cpu_skinned_capacity)
+    if (needed > renderer->cpu_skinned_capacity[written])
     {
-        renderer->cpu_skinned =
-            tb_realloc_array(renderer->cpu_skinned, vertex_count, sizeof(*renderer->cpu_skinned));
-        renderer->cpu_skinned_capacity = vertex_count;
+        size_t capacity = renderer->cpu_skinned_capacity[written] * 2u;
+        capacity = capacity > needed ? capacity : needed;
+        renderer->cpu_skinned[written] = tb_realloc_array(renderer->cpu_skinned[written], capacity,
+                                                          sizeof(*renderer->cpu_skinned[written]));
+        renderer->cpu_skinned_capacity[written] = capacity;
     }
-    tb_skin_vertices(mesh->mesh.cpu_vertices, vertex_count, draw->joints, draw->joint_count,
-                     renderer->cpu_skinned);
-    return tb_renderer_upload(renderer, renderer->cpu_skinned, bytes, TB_SKIN_CPU_ALIGNMENT);
+    tb_skin_vertices(mesh->mesh.cpu_vertices, mesh->vertex_count, draw->joints, draw->joint_count,
+                     &renderer->cpu_skinned[written][first]);
+    renderer->cpu_skinned_count[written] = needed;
+    return (uint64_t)first * sizeof(tb_mesh_vertex);
+}
+
+void tb_renderer_skinning_upload(tb_renderer *renderer, uint64_t *offset, uint64_t *previous)
+{
+    const uint32_t written = renderer->motion_written;
+    const uint32_t before = 1u - written;
+
+    *offset = UINT64_MAX;
+    *previous = UINT64_MAX;
+    if (renderer->cpu_skinned_count[written] == 0)
+    {
+        return;
+    }
+    *offset = tb_renderer_upload(renderer, renderer->cpu_skinned[written],
+                                 renderer->cpu_skinned_count[written] * sizeof(tb_mesh_vertex),
+                                 TB_SKIN_CPU_ALIGNMENT);
+    if (renderer->cpu_skinned_count[before] > 0 && renderer->deferred)
+    {
+        *previous = tb_renderer_upload(renderer, renderer->cpu_skinned[before],
+                                       renderer->cpu_skinned_count[before] * sizeof(tb_mesh_vertex),
+                                       TB_SKIN_CPU_ALIGNMENT);
+    }
 }
 
 void tb_renderer_draw_skinned(tb_renderer *renderer, const tb_skinned_draw *draw)
@@ -212,6 +239,34 @@ static void tb_renderer_record_skinning(const tb_render_graph_pass_context *pass
     }
 }
 
+/* This frame's skinned vertices, made anew when those of two frames ago are
+ * not large enough to write over. */
+static tb_rhi_buffer tb_skinning_make_buffer(tb_renderer *renderer, uint64_t size)
+{
+    const uint32_t written = renderer->motion_written;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+
+    if (size <= renderer->skinned_capacity[written])
+    {
+        return renderer->skinned_vertices[written];
+    }
+    /* The frames before read the old one, which goes once the GPU is done. */
+    tb_rhi_buffer_destroy(renderer->device, renderer->skinned_vertices[written]);
+    renderer->skinned_vertices[written] = (tb_rhi_buffer){0};
+    if (tb_rhi_buffer_create(
+            renderer->device,
+            &(tb_rhi_buffer_desc){.size = size,
+                                  .usage = TB_RHI_BUFFER_STORAGE | TB_RHI_BUFFER_VERTEX,
+                                  .name = "skinned vertices"},
+            &renderer->skinned_vertices[written], &error) != TB_RHI_OK)
+    {
+        tb_fatal("renderer: no memory for skinned vertices: %s", error.message);
+    }
+    renderer->skinned_capacity[written] = size;
+    renderer->skinned_state[written] = TB_RHI_STATE_COMMON;
+    return renderer->skinned_vertices[written];
+}
+
 /* Bytes of the frame's skinned vertices, rounded up to a power of two, so
  * that frames that skin about as much reuse one buffer. */
 static uint64_t tb_skinning_buffer_size(uint64_t bytes)
@@ -227,20 +282,30 @@ static uint64_t tb_skinning_buffer_size(uint64_t bytes)
 
 void tb_renderer_skinning_record(tb_renderer *renderer, tb_skinning_recording *recording)
 {
+    const uint32_t written = renderer->motion_written;
+    const uint32_t before = 1u - written;
+    tb_rhi_buffer vertices = {0};
     tb_render_graph_pass pass = {0};
 
     recording->renderer = renderer;
     recording->vertices = (tb_render_graph_buffer){0};
+    recording->previous = (tb_render_graph_buffer){0};
     if (renderer->skin_count == 0)
     {
         return;
     }
     TB_ASSERT_MSG(renderer->skinned_bytes <= UINT32_MAX, "a frame's skinned vertices in 4 GiB");
-    recording->vertices = tb_render_graph_create_buffer(
-        renderer->graph,
-        &(tb_rhi_buffer_desc){.size = tb_skinning_buffer_size(renderer->skinned_bytes),
-                              .usage = TB_RHI_BUFFER_STORAGE | TB_RHI_BUFFER_VERTEX},
-        "skinned vertices");
+    vertices = tb_skinning_make_buffer(renderer, tb_skinning_buffer_size(renderer->skinned_bytes));
+    recording->vertices =
+        tb_render_graph_import_buffer(renderer->graph, vertices, renderer->skinned_state[written],
+                                      TB_RHI_STATE_VERTEX_INDEX, "skinned vertices");
+    renderer->skinned_state[written] = TB_RHI_STATE_VERTEX_INDEX;
+    if (renderer->deferred && renderer->skinned_state[before] == TB_RHI_STATE_VERTEX_INDEX)
+    {
+        recording->previous = tb_render_graph_import_buffer(
+            renderer->graph, renderer->skinned_vertices[before], TB_RHI_STATE_VERTEX_INDEX,
+            TB_RHI_STATE_VERTEX_INDEX, "skinned vertices before");
+    }
     pass = (tb_render_graph_pass){
         .name = "skinning", .execute = tb_renderer_record_skinning, .context = recording};
     pass.accesses[0] =
@@ -318,10 +383,15 @@ tb_rhi_result tb_renderer_skinning_create(tb_renderer *renderer, tb_rhi_error *e
 void tb_renderer_skinning_destroy(tb_renderer *renderer)
 {
     tb_rhi_pipeline_destroy(renderer->device, renderer->skin_pipeline);
+    for (size_t index = 0; index < 2; index++)
+    {
+        tb_rhi_buffer_destroy(renderer->device, renderer->skinned_vertices[index]);
+        renderer->skinned_vertices[index] = (tb_rhi_buffer){0};
+        tb_free(renderer->cpu_skinned[index]);
+        renderer->cpu_skinned[index] = NULL;
+    }
     tb_free(renderer->skins);
     renderer->skins = NULL;
-    tb_free(renderer->cpu_skinned);
-    renderer->cpu_skinned = NULL;
 }
 
 /* Whether the CPU skins the next frame. */
@@ -336,6 +406,7 @@ void tb_renderer_skinning_begin_frame(tb_renderer *renderer)
 
     renderer->skin_count = 0;
     renderer->skinned_bytes = 0;
+    renderer->cpu_skinned_count[renderer->motion_written] = 0;
     if (on_cpu != renderer->skin_on_cpu)
     {
         renderer->skin_on_cpu = on_cpu;

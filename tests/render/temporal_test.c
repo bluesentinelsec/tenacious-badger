@@ -186,3 +186,61 @@ TB_TEST(render_temporal, a_quality_is_capped_by_the_capabilities)
     TB_TEST_EXPECT_FLOAT(quality.render_scale, ==, 0.75f);
     TB_TEST_EXPECT_UINT(quality.max_lights, ==, 100);
 }
+
+/* A draw follows the same draw of its object in the last frame, matched by
+ * its order among the object's and by its mesh; a draw of no object, of a
+ * new one or of another mesh has not moved. */
+TB_TEST(render_motion, a_draw_follows_its_object_from_the_last_frame)
+{
+    tb_renderer renderer = {.in_frame = true};
+    const tb_mesh hull = {0};
+    const tb_mesh turret = {0};
+    const tb_mat4 near = tb_mat4_translation((tb_vec3){1, 0, 0});
+    const tb_mat4 far = tb_mat4_translation((tb_vec3){9, 0, 0});
+    tb_renderer_draw draw = {0};
+
+    tb_renderer_motion_begin_frame(&renderer);
+    /* Enough objects that their index grows and their slots collide. */
+    for (uint64_t object = 1; object <= 200; object++)
+    {
+        const float place = (float)object;
+        tb_renderer_set_object(&renderer, object);
+        draw = (tb_renderer_draw){.mesh = &hull,
+                                  .transform = tb_mat4_translation((tb_vec3){place, 0, 0})};
+        tb_renderer_motion_follow(&renderer, &draw);
+        TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, place);
+        draw = (tb_renderer_draw){.mesh = &turret,
+                                  .transform = tb_mat4_translation((tb_vec3){-place, 0, 0})};
+        tb_renderer_motion_follow(&renderer, &draw);
+    }
+
+    tb_renderer_motion_begin_frame(&renderer);
+    for (uint64_t object = 200; object > 0; object--)
+    {
+        TB_TEST_CONTEXT("object %u", (unsigned)object);
+        tb_renderer_set_object(&renderer, object);
+        draw = (tb_renderer_draw){.mesh = &hull, .transform = far};
+        tb_renderer_motion_follow(&renderer, &draw);
+        TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, (float)object);
+        draw = (tb_renderer_draw){.mesh = &turret, .transform = far};
+        tb_renderer_motion_follow(&renderer, &draw);
+        TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, -(float)object);
+    }
+    tb_renderer_set_object(&renderer, 0);
+    draw = (tb_renderer_draw){.mesh = &hull, .transform = near};
+    tb_renderer_motion_follow(&renderer, &draw);
+    TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, 1.0f);
+
+    tb_renderer_motion_begin_frame(&renderer);
+    tb_renderer_set_object(&renderer, 7);
+    draw = (tb_renderer_draw){.mesh = &turret, .transform = near};
+    tb_renderer_motion_follow(&renderer, &draw);
+    TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, 1.0f);
+    tb_renderer_motion_forget(&renderer);
+    tb_renderer_motion_begin_frame(&renderer);
+    tb_renderer_set_object(&renderer, 7);
+    draw = (tb_renderer_draw){.mesh = &turret, .transform = far};
+    tb_renderer_motion_follow(&renderer, &draw);
+    TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, 9.0f);
+    tb_renderer_motion_destroy(&renderer);
+}

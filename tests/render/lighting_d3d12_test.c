@@ -7,6 +7,8 @@
 #include "badger/light.h"
 #include "badger/log.h"
 #include "badger/material.h"
+#include "badger/memory.h"
+#include "badger/skinning.h"
 #include "badger/sky.h"
 #include "badger/window.h"
 #include "engine_test.h"
@@ -17,6 +19,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* The backend the case runs on: each runs on D3D12, then on D3D11, and
  * most on OpenGL. */
@@ -654,4 +657,181 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_opengl)
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_smooths_edges_case();
+}
+
+/* What moves the board of the cases below: its transform, or its joint. */
+typedef enum board_mover
+{
+    BOARD_TRANSFORM,
+    BOARD_JOINT,
+    BOARD_JOINT_ON_CPU
+} board_mover;
+
+typedef struct board
+{
+    tb_texture *checks;
+    tb_material *material;
+    tb_skinned_mesh *skinned; /* the quad, on one joint */
+} board;
+
+#define BOARD_SIDE 32u
+#define BOARD_FRAMES 32
+/* Pixels of the output the board moves each frame. */
+#define BOARD_STEP 5
+
+static void make_board(screen *opened, board *made)
+{
+    static const uint32_t indices[6] = {0, 2, 1, 1, 2, 3};
+    tb_skinned_vertex vertices[4] = {0};
+    uint8_t *const texels = tb_calloc((size_t)BOARD_SIDE * BOARD_SIDE, 4u);
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+
+    for (uint32_t y = 0; y < BOARD_SIDE; y++)
+    {
+        for (uint32_t x = 0; x < BOARD_SIDE; x++)
+        {
+            const uint8_t shade = ((x ^ y) & 1u) != 0 ? 255u : 0u;
+            uint8_t *const texel = &texels[((size_t)y * BOARD_SIDE + x) * 4u];
+            texel[0] = shade;
+            texel[1] = shade;
+            texel[2] = shade;
+            texel[3] = 255u;
+        }
+    }
+    for (uint32_t corner = 0; corner < 4; corner++)
+    {
+        const float x = (corner & 1u) != 0 ? 1.0f : 0.0f;
+        const float y = (corner & 2u) != 0 ? 1.0f : 0.0f;
+        vertices[corner].position = (tb_vec3){2.0f * x - 1.0f, 1.0f - 2.0f * y, 0.0f};
+        vertices[corner].normal = (tb_vec3){0, 0, 1};
+        vertices[corner].uv = (tb_vec2){x, y};
+        vertices[corner].weights[0] = 1.0f;
+    }
+    made->skinned = tb_skinned_mesh_create(opened->renderer, vertices, 4, indices, 6);
+    made->checks = tb_texture_create(opened->renderer,
+                                     &(tb_texture_desc){.width = BOARD_SIDE, .height = BOARD_SIDE},
+                                     texels, (size_t)BOARD_SIDE * BOARD_SIDE * 4u);
+    desc.base_color = made->checks;
+    desc.unlit = true;
+    made->material = tb_material_create(opened->renderer, &desc);
+    tb_free(texels);
+}
+
+/* Draw a board, of an object or of none, that has moved by `step` pixels a
+ * frame to the middle of the view: the last frame's pixels, for the caller
+ * to free. */
+static uint8_t *draw_board(screen *opened, const board *made, board_mover mover, uint64_t object,
+                           int step)
+{
+    const tb_camera camera = tb_camera_orthographic(2.5f);
+    const uint8_t *pixels = NULL;
+    uint8_t *kept = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_renderer_force_cpu_skinning(opened->renderer, mover == BOARD_JOINT_ON_CPU);
+    tb_renderer_camera_cut(opened->renderer);
+    for (int frame = BOARD_FRAMES - 1; frame >= 0; frame--)
+    {
+        const float away = -(float)(frame * step) * 2.5f / (float)GOLDEN_HEIGHT;
+        const tb_mat4 moved = tb_mat4_translation((tb_vec3){away, 0, 0});
+        if (frame == 0)
+        {
+            tb_renderer_capture_next_frame(opened->renderer);
+        }
+        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        tb_renderer_set_object(opened->renderer, object);
+        if (mover == BOARD_TRANSFORM)
+        {
+            tb_renderer_draw_mesh_material(opened->renderer, opened->quad, moved, made->material);
+        }
+        else
+        {
+            tb_renderer_draw_skinned(opened->renderer,
+                                     &(tb_skinned_draw){.mesh = made->skinned,
+                                                        .transform = tb_mat4_identity(),
+                                                        .joints = &moved,
+                                                        .joint_count = 1,
+                                                        .material = made->material});
+        }
+        TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    }
+    pixels = tb_renderer_captured(opened->renderer, &width, &height);
+    TB_TEST_REQUIRE(pixels != NULL);
+    TB_TEST_REQUIRE_UINT(width, ==, GOLDEN_WIDTH);
+    TB_TEST_REQUIRE_UINT(height, ==, GOLDEN_HEIGHT);
+    kept = tb_calloc((size_t)width * height, 4u);
+    memcpy(kept, pixels, (size_t)width * height * 4u);
+    return kept;
+}
+
+/* How far the middles of two pictures differ, of 255, on average. */
+static double board_difference(const uint8_t *left, const uint8_t *right)
+{
+    double sum = 0.0;
+    size_t count = 0;
+
+    for (uint32_t y = GOLDEN_HEIGHT * 3u / 8u; y < GOLDEN_HEIGHT * 5u / 8u; y++)
+    {
+        for (uint32_t x = GOLDEN_WIDTH * 3u / 8u; x < GOLDEN_WIDTH * 5u / 8u; x++)
+        {
+            const size_t green = ((size_t)y * GOLDEN_WIDTH + x) * 4u + 1u;
+            sum += fabs((double)left[green] - (double)right[green]);
+            count++;
+        }
+    }
+    return sum / (double)count;
+}
+
+/* A board of checks too fine for one frame at half the resolution, moving
+ * across the view, is as sharp as one that stands still when its draws are
+ * an object's: each pixel finds its history where the object was, whether a
+ * transform moved it or a joint did, on the GPU or the CPU. Without an
+ * object, its history is another part of it, and the checks blur. */
+static void a_moving_object_keeps_its_detail_case(void)
+{
+    static const board_mover movers[3] = {BOARD_TRANSFORM, BOARD_JOINT, BOARD_JOINT_ON_CPU};
+    screen opened = {0};
+    board made = {0};
+
+    open_screen(&opened);
+    ask_temporal(&opened, 0.5f);
+    make_board(&opened, &made);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(movers); index++)
+    {
+        const uint64_t object = index + 1u;
+        uint8_t *const still = draw_board(&opened, &made, movers[index], object, 0);
+        uint8_t *const followed = draw_board(&opened, &made, movers[index], object, BOARD_STEP);
+        uint8_t *const unknown = draw_board(&opened, &made, movers[index], 0, BOARD_STEP);
+        const double near = board_difference(still, followed);
+        const double far = board_difference(still, unknown);
+        TB_TEST_CONTEXT("mover %zu: %.1f of an object, %.1f of none", index, near, far);
+        TB_TEST_EXPECT(near * 3.0 < far);
+        tb_free(still);
+        tb_free(followed);
+        tb_free(unknown);
+    }
+    tb_material_destroy(opened.renderer, made.material);
+    tb_texture_destroy(opened.renderer, made.checks);
+    tb_skinned_mesh_destroy(opened.renderer, made.skinned);
+    close_screen(&opened);
+}
+
+TB_TEST(lighting_frame, a_moving_object_keeps_its_detail_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    a_moving_object_keeps_its_detail_case();
+}
+
+TB_TEST(lighting_frame, a_moving_object_keeps_its_detail_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    a_moving_object_keeps_its_detail_case();
+}
+
+TB_TEST(lighting_frame, a_moving_object_keeps_its_detail_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    a_moving_object_keeps_its_detail_case();
 }

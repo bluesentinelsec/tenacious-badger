@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3168 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3169 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -740,6 +740,7 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `tb_mesh *tb_mesh_create_shape(tb_renderer *renderer, tb_mesh_shape shape, uint32_t detail)`: Make a mesh of a shape
 - `void tb_mesh_generate(shape, detail, vertices, vertex_count, indices, index_count)`: Generate a shape's triangles without making a mesh
 - `void tb_mesh_destroy(tb_renderer *renderer, tb_mesh *mesh)`: Destroy a mesh
+- `void tb_renderer_set_object(tb_renderer *renderer, uint64_t object)`: Say what object the draws that follow are of
 - `void tb_renderer_draw_mesh(renderer, mesh, transform, color)`: Draw a mesh this frame
 - `void tb_renderer_draw_mesh_shaded(renderer, mesh, transform, color, shading)`: Draw a mesh this frame, shaded as asked
 - `void tb_renderer_draw_custom(renderer, draw, context)`: Record a draw of the caller's own in this frame, after the meshes are lit and before the sky and the debug...

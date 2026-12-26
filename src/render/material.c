@@ -64,15 +64,17 @@ typedef struct tb_material_constants
     tb_vec4 uv;           /* the scale of the texture coordinates, then their offset */
     uint32_t textures[4]; /* base color, normal, metallic-roughness, sampler */
     tb_vec4 emissive;     /* the emissive factor, and the alpha cutoff */
-    tb_vec4 extra;        /* the occlusion's strength */
+    tb_vec4 extra;        /* the occlusion's strength, and the jitter of `clip` */
     uint32_t more[4];     /* occlusion, emissive, and the draw's flags */
+    tb_mat4 previous;     /* the mesh to the last frame's clip, unjittered */
 } tb_material_constants;
 
 /* The flags of `more`, as the material shader's FLAG_ macros. */
 #define TB_MATERIAL_FLAG_TWO_SIDED 1u
 #define TB_MATERIAL_FLAG_MIRRORED 2u
 
-TB_STATIC_ASSERT(sizeof(tb_material_constants) <= 256u, "a draw's constants in 256 bytes");
+TB_STATIC_ASSERT(sizeof(tb_material_constants) <= 2u * TB_RHI_CONSTANT_ALIGNMENT,
+                 "a draw's constants in two alignments");
 
 /* A level's making, as the mip shader's MipConstants lays it out. */
 typedef struct tb_mip_constants
@@ -554,13 +556,15 @@ tb_rhi_pipeline tb_renderer_material_pipeline(const tb_renderer *renderer,
 }
 
 uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_draw *draw,
-                                     tb_mat4 clip)
+                                     const tb_renderer_view *view)
 {
     const tb_material *const material = draw->material;
     const float lit = draw->shading == TB_MESH_LIT ? 1.0f : 0.0f;
     tb_material_constants constants = {0};
 
-    constants.clip = clip;
+    constants.clip = tb_mat4_mul(view->clip, draw->transform);
+    constants.previous = tb_mat4_mul(view->previous_clip, draw->previous_transform);
+    constants.extra = (tb_vec4){0.0f, view->jitter.x, view->jitter.y, 0.0f};
     constants.model = draw->transform;
     constants.color = draw->color;
     constants.textures[3] = tb_rhi_sampler_index(renderer->device, renderer->material_sampler);
@@ -588,7 +592,7 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
                              material->uv_offset.y};
     constants.emissive = (tb_vec4){material->emissive_factor.x, material->emissive_factor.y,
                                    material->emissive_factor.z, material->alpha_cutoff};
-    constants.extra = (tb_vec4){material->occlusion_strength, 0.0f, 0.0f, 0.0f};
+    constants.extra.x = material->occlusion_strength;
     constants.more[0] = material->occlusion;
     constants.more[1] = material->emissive;
     if (material->double_sided)
@@ -636,17 +640,20 @@ static tb_rhi_result tb_material_sampler_create(tb_renderer *renderer, uint32_t 
 
 static tb_rhi_result tb_material_pipelines(tb_renderer *renderer, tb_rhi_error *error)
 {
-    const tb_rhi_vertex_attribute attributes[3] = {
+    const tb_rhi_vertex_attribute attributes[4] = {
         {.semantic = "POSITION", .format = TB_RHI_FORMAT_R32G32B32_FLOAT},
         {.semantic = "NORMAL", .format = TB_RHI_FORMAT_R32G32B32_FLOAT, .offset = 12},
-        {.semantic = "TEXCOORD", .format = TB_RHI_FORMAT_R32G32_FLOAT, .offset = 24}};
+        {.semantic = "TEXCOORD", .format = TB_RHI_FORMAT_R32G32_FLOAT, .offset = 24},
+        /* Where the vertex was in the last frame, from vertices of its own. */
+        {.semantic = "PREVIOUS", .format = TB_RHI_FORMAT_R32G32B32_FLOAT, .buffer = 1}};
     tb_rhi_graphics_pipeline_desc desc = {0};
     tb_rhi_result result = TB_RHI_OK;
 
     desc.attributes = attributes;
-    desc.attribute_count = 3;
+    desc.attribute_count = 4;
     desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_mesh_vertex)};
-    desc.buffer_count = 1;
+    desc.buffers[1] = desc.buffers[0];
+    desc.buffer_count = 2;
     desc.cull = TB_RHI_CULL_BACK;
     desc.depth_test = true;
     desc.depth_write = true;
@@ -655,6 +662,7 @@ static tb_rhi_result tb_material_pipelines(tb_renderer *renderer, tb_rhi_error *
     desc.colors[1] = TB_RENDERER_NORMAL_FORMAT;
     desc.colors[2] = TB_RENDERER_SURFACE_FORMAT;
     desc.colors[3] = TB_RENDERER_EMISSIVE_FORMAT;
+    desc.colors[TB_RENDERER_GBUFFER_MOTION] = TB_RENDERER_MOTION_FORMAT;
     desc.color_count = TB_RENDERER_GBUFFER_TARGETS;
     desc.depth = TB_RENDERER_DEPTH_FORMAT;
     desc.name = "material";

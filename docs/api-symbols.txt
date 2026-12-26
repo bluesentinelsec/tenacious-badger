@@ -1895,6 +1895,7 @@ tb_renderer_set_anisotropy
 tb_renderer_set_camera_rect
 tb_renderer_set_debug_font
 tb_renderer_set_light
+tb_renderer_set_object
 tb_renderer_set_quality
 tb_renderer_set_sky
 tb_renderer_set_viewport_policy
