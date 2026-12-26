@@ -24,12 +24,16 @@ typedef enum tb_ray_effect
 
 /* The lights whose shadows are traced: one a channel of a texture. */
 #define TB_RAY_SHADOW_CHANNELS 4u
+/* Above the effects' bits: reflections and bounced light follow paths. */
+#define TB_RAY_PATHS (1u << TB_RAY_EFFECT_COUNT)
 
 typedef enum tb_ray_pipeline
 {
     TB_RAY_PIPELINE_SHADOWS, /* in the order of tb_ray_effect */
     TB_RAY_PIPELINE_REFLECTIONS,
     TB_RAY_PIPELINE_BOUNCE,
+    TB_RAY_PIPELINE_PATH_REFLECTIONS, /* the last two, following paths */
+    TB_RAY_PIPELINE_PATH_BOUNCE,
     TB_RAY_PIPELINE_GEOMETRY,
     TB_RAY_PIPELINE_ACCUMULATE,
     TB_RAY_PIPELINE_FILTER,
@@ -65,7 +69,7 @@ typedef struct tb_ray_history
 typedef struct tb_rays
 {
     tb_rhi_pipeline pipelines[TB_RAY_PIPELINE_COUNT]; /* made when rays are first asked for */
-    uint32_t effects;                                 /* bits of this frame's, by tb_ray_effect */
+    uint32_t effects;                                 /* by tb_ray_effect, and TB_RAY_PATHS */
     tb_ray_mesh *meshes;                              /* by tb_mesh::ray_slot */
     size_t mesh_count;
     size_t mesh_capacity;

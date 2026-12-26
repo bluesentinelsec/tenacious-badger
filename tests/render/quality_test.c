@@ -120,7 +120,13 @@ TB_TEST(renderer_quality, hybrid_lighting_asks_for_the_effects_that_are_on)
     TB_TEST_EXPECT(quality.ray_shadows && !quality.ray_reflections && !quality.ray_bounce);
     TB_TEST_REQUIRE_UINT(tb_setting_set_boolean(engine.graphics.shadows, false), ==, TB_SETTING_OK);
     tb_renderer_quality_from_settings(&engine, &quality);
-    TB_TEST_EXPECT(!quality.ray_shadows);
+    TB_TEST_EXPECT(!quality.ray_shadows && !quality.path_tracing);
+
+    /* Path tracing is every effect, whichever the hybrid mode has. */
+    TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.lighting, LIGHTING_HYBRID + 1u), ==,
+                         TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT(quality.path_tracing && quality.ray_reflections && quality.ray_bounce);
     tb_settings_destroy(settings);
 }
 

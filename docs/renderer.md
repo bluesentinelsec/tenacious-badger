@@ -499,6 +499,17 @@ of `tb_renderer_quality`, turned on by itself:
 | `ray_bounce` | `graphics.ray_traced_bounce` | the light that arrives from every way about a surface: the sky's where nothing is before it, and what other surfaces send on. It takes the ambient light's place. |
 
 The settings apply where `graphics.lighting` is `hybrid`.
+
+**Path tracing** is `path_tracing`, or `graphics.lighting=path_tracing`, with
+all three effects: the ray of a reflection and of bounced light goes on from
+the surface it meets, by its gloss or its matte color as often as each gives,
+to up to four surfaces. So mirrors show mirrors, a room lit through a door is
+lit as far as light finds its way, and rough surfaces reflect the scene
+instead of fading to the ambient light. Each surface on the way is lit by one
+light chosen by what it would give, and the first by all of them. It is the
+real-time mode, denoised as the hybrid mode is; a reference mode that gathers
+paths without a denoiser is #815.
+
 `tb_renderer_capabilities_of()` says whether rays can be traced
 (`ray_tracing`), and `ray_tracing_reason` why not: they need D3D12, a device
 with ray queries, and the full profile. Where they cannot be, the quality in
@@ -518,8 +529,8 @@ a program that culls by what the camera sees takes things out of reflections
 and shadows too. A mesh's [acceleration structure](rhi.md#acceleration-structures)
 is built once; skinned meshes' are built each frame from the frame's vertices,
 as is the scene's. A material's alpha cutoff is asked for at each triangle.
-Custom draws, debug lines and the canvas are not met, and a mirror in a mirror
-shows the sky (#813).
+Custom draws, debug lines and the canvas are not met, and in the
+hybrid mode a mirror in a mirror shows the sky (#813).
 
 Each effect traces one ray a pixel, and a denoiser makes a picture of it: what
 the last frames found is followed by the motion of each pixel and kept where

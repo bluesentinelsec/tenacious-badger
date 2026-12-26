@@ -1382,3 +1382,9 @@ traced shadows; a light written without `TB_LIGHT_INIT` has the sharpest.
 `tb_rhi_ray_instance` gains `cut_out`. A line of a shader manifest may name the
 one backend its shader is for, as `@d3d12`. The courtyard demo turns rays on
 and off with R.
+
+Path tracing draws in real time on D3D12: `path_tracing` of
+`tb_renderer_quality`, or `graphics.lighting=path_tracing`, which until now drew
+as `hybrid`. Reflections and bounced light are followed from surface to surface
+([ray tracing](renderer.md#ray-tracing)). It is the courtyard demo's "ultra"
+level of ray tracing.
