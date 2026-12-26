@@ -444,13 +444,15 @@ uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
 }
 
 void tb_renderer_lighting_record(tb_renderer *renderer, tb_rhi_command_list *list,
-                                 uint64_t constants, const tb_renderer_gbuffer_indices *gbuffer)
+                                 uint64_t constants, const tb_renderer_gbuffer_indices *gbuffer,
+                                 bool shadowed)
 {
     if (constants == UINT64_MAX)
     {
         return;
     }
-    tb_rhi_cmd_pipeline(list, renderer->lighting_pipeline);
+    tb_rhi_cmd_pipeline(list, shadowed ? renderer->lighting_pipeline
+                                       : renderer->lighting_unshadowed_pipeline);
     tb_rhi_cmd_push_constants(list, gbuffer, sizeof(*gbuffer));
     tb_rhi_cmd_constant_buffer(list, 0, renderer->frames[renderer->slot].upload, constants);
     tb_rhi_cmd_draw(list, 3, 1, 0, 0);
@@ -494,6 +496,12 @@ tb_rhi_result tb_renderer_lighting_create(tb_renderer *renderer, tb_rhi_error *e
                                   &renderer->lighting_pipeline, error);
     if (result == TB_RHI_OK)
     {
+        desc.name = "lighting, unshadowed";
+        result = tb_renderer_pipeline(renderer, "/Engine/Private/DeferredLightingUnshadowed.hlsl",
+                                      NULL, &desc, &renderer->lighting_unshadowed_pipeline, error);
+    }
+    if (result == TB_RHI_OK)
+    {
         result = tb_renderer_shadows_create(renderer, error);
     }
     if (result != TB_RHI_OK)
@@ -509,5 +517,6 @@ tb_rhi_result tb_renderer_lighting_create(tb_renderer *renderer, tb_rhi_error *e
 void tb_renderer_lighting_destroy(tb_renderer *renderer)
 {
     tb_rhi_pipeline_destroy(renderer->device, renderer->lighting_pipeline);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->lighting_unshadowed_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, renderer->tonemap_pipeline);
 }

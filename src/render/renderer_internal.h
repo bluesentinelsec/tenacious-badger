@@ -251,13 +251,14 @@ struct tb_renderer
      * G-buffer lit by a full-screen pass, tone mapped into the swap chain.
      * Without, meshes are drawn lit by one light straight into it. */
     bool deferred;
-    tb_rhi_pipeline mesh_pipeline;     /* without bindless resources */
-    tb_rhi_pipeline line_pipeline;     /* lines tested against depth */
-    tb_rhi_pipeline line_top_pipeline; /* lines on top */
-    tb_rhi_pipeline lighting_pipeline; /* with bindless resources */
-    tb_rhi_pipeline tonemap_pipeline;  /* with bindless resources */
-    tb_light_slot *lights;             /* the scene's, by slot */
-    size_t light_slots;                /* in use or freed */
+    tb_rhi_pipeline mesh_pipeline;                /* without bindless resources */
+    tb_rhi_pipeline line_pipeline;                /* lines tested against depth */
+    tb_rhi_pipeline line_top_pipeline;            /* lines on top */
+    tb_rhi_pipeline lighting_pipeline;            /* with bindless resources */
+    tb_rhi_pipeline lighting_unshadowed_pipeline; /* of a frame with no shadow map */
+    tb_rhi_pipeline tonemap_pipeline;             /* with bindless resources */
+    tb_light_slot *lights;                        /* the scene's, by slot */
+    size_t light_slots;                           /* in use or freed */
     size_t light_capacity;
     size_t light_count;
     tb_vec3 ambient_sky; /* without a sky */
@@ -673,9 +674,11 @@ typedef struct tb_renderer_gbuffer_indices
 uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
                                      const tb_shadow_recording *shadows);
 
-/* Light the G-buffer into the scene's color, inside the lighting pass. */
+/* Light the G-buffer into the scene's color, inside the lighting pass, by
+ * the shader that reads a shadow map where the frame has one. */
 void tb_renderer_lighting_record(tb_renderer *renderer, tb_rhi_command_list *list,
-                                 uint64_t constants, const tb_renderer_gbuffer_indices *gbuffer);
+                                 uint64_t constants, const tb_renderer_gbuffer_indices *gbuffer,
+                                 bool shadowed);
 
 /* Tone map the scene's color, by its bindless index, into the scene's
  * rectangle of the output, inside the tonemap pass, filtered bilinearly

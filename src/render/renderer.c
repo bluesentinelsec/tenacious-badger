@@ -631,6 +631,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->masked_pipeline,
                                        &renderer->sky_pipeline,
                                        &renderer->lighting_pipeline,
+                                       &renderer->lighting_unshadowed_pipeline,
                                        &renderer->tonemap_pipeline,
                                        &renderer->upscale_pipeline,
                                        &renderer->upscaler_motion_pipeline,
@@ -1637,7 +1638,8 @@ static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass
                 tb_renderer_graph_index(pass, recording->rays.signals[effect].output);
         }
     }
-    tb_renderer_lighting_record(recording->renderer, pass->list, recording->lighting, &indices);
+    tb_renderer_lighting_record(recording->renderer, pass->list, recording->lighting, &indices,
+                                recording->shadows.side != 0);
 }
 
 /* After lighting, what is drawn into the scene's light as it is: the
