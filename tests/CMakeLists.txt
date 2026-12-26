@@ -711,7 +711,7 @@ endif()
 # backend's handling directly.
 if(WIN32)
     if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES rhi/gl_context_test.c rhi/gl_win32_test.c
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES rhi/gl_context_test.c rhi/rhi_opengl_test.c rhi/gl_win32_test.c
             render/recovery_vulkan_test.c)
     endif()
     list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/win32/random_fill_test.c
@@ -723,13 +723,13 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         platform/linux/window_clipboard_test.c
         platform/linux/gamepad_linux_test.c)
     if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES rhi/gl_context_test.c rhi/gl_linux_test.c
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES rhi/gl_context_test.c rhi/rhi_opengl_test.c rhi/gl_linux_test.c
             render/recovery_vulkan_test.c)
     endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/macos/gamepad_macos_test.c)
     if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES rhi/rhi_metal_test.c rhi/gl_context_test.c rhi/gl_macos_test.c render/recovery_metal_test.c ${TB_RHI_HLSL_SOURCE})
+        list(APPEND TB_INTERNAL_TEST_CASE_SOURCES rhi/rhi_metal_test.c rhi/gl_context_test.c rhi/rhi_opengl_test.c rhi/gl_macos_test.c render/recovery_metal_test.c ${TB_RHI_HLSL_SOURCE})
     endif()
 endif()
 if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
