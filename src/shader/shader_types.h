@@ -210,7 +210,7 @@ typedef enum tb_shader_symbol_kind
     TB_SHADER_SYMBOL_FUNCTION,
     TB_SHADER_SYMBOL_FIELD,
     TB_SHADER_SYMBOL_TYPE,
-    TB_SHADER_SYMBOL_ENUMERATOR,
+    TB_SHADER_SYMBOL_ENUMERATOR, /* And a constant that is built in. */
     TB_SHADER_SYMBOL_NAMESPACE
 } tb_shader_symbol_kind;
 

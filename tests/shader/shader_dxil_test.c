@@ -5,6 +5,7 @@
  * and macOS always, and on Windows without the Windows SDK. */
 #include "badger/arena.h"
 #include "badger/dxc.h"
+#include "badger/fmt.h"
 #include "badger/shader.h"
 #include "badger/str.h"
 #include "tb_test.h"
@@ -414,6 +415,63 @@ TB_TEST(shader_dxil, a_shader_of_the_descriptor_heaps_compiles_into_signed_dxil)
                           "'ResourceDescriptorHeap' is not declared");
     TB_TEST_EXPECT_UINT(out.output.diagnostics[0].line, ==, 6);
     tb_arena_destroy(out.arena);
+    tb_dxc_close(dxc);
+}
+
+/* The compiler's ray constants have DXC's values: each array below has a size
+ * of one for a compiler that agrees with the value written here, and a size
+ * that is refused for one that does not. The text is compiled by both. */
+TB_TEST(shader_dxil, ray_constants_have_dxcs_values)
+{
+    static const struct
+    {
+        const char *name;
+        unsigned value;
+    } constants[] = {
+        {"RAY_FLAG_NONE", 0},
+        {"RAY_FLAG_FORCE_OPAQUE", 1},
+        {"RAY_FLAG_FORCE_NON_OPAQUE", 2},
+        {"RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH", 4},
+        {"RAY_FLAG_SKIP_CLOSEST_HIT_SHADER", 8},
+        {"RAY_FLAG_CULL_BACK_FACING_TRIANGLES", 16},
+        {"RAY_FLAG_CULL_FRONT_FACING_TRIANGLES", 32},
+        {"RAY_FLAG_CULL_OPAQUE", 64},
+        {"RAY_FLAG_CULL_NON_OPAQUE", 128},
+        {"RAY_FLAG_SKIP_TRIANGLES", 256},
+        {"RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES", 512},
+        {"RAYTRACING_PIPELINE_FLAG_NONE", 0},
+        {"RAYTRACING_PIPELINE_FLAG_SKIP_TRIANGLES", 256},
+        {"RAYTRACING_PIPELINE_FLAG_SKIP_PROCEDURAL_PRIMITIVES", 512},
+        {"CANDIDATE_NON_OPAQUE_TRIANGLE", 0},
+        {"CANDIDATE_PROCEDURAL_PRIMITIVE", 1},
+        {"COMMITTED_NOTHING", 0},
+        {"COMMITTED_TRIANGLE_HIT", 1},
+        {"COMMITTED_PROCEDURAL_PRIMITIVE_HIT", 2},
+        {"HIT_KIND_NONE", 0},
+        {"HIT_KIND_TRIANGLE_FRONT_FACE", 254},
+        {"HIT_KIND_TRIANGLE_BACK_FACE", 255},
+    };
+    tb_dxc *const dxc = open_or_skip();
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(constants); index++)
+    {
+        char text[512] = {0};
+        (void)tb_fmt_buffer(text, sizeof(text),
+                            "RWByteAddressBuffer Output;\n"
+                            "groupshared uint Check[%s == %u ? 1 : -1];\n"
+                            "[numthreads(1, 1, 1)] void main() { Check[0] = %s; "
+                            "Output.Store(0, Check[0]); }\n",
+                            constants[index].name, constants[index].value, constants[index].name);
+        tb_shader_compile_request request = {0};
+        request.stage = TB_SHADER_STAGE_COMPUTE;
+        request.entry_point = "main";
+        request.target = TB_SHADER_TARGET_DXIL;
+        request.dxc = dxc;
+        compiled out = {0};
+        compile_text(&out, text, &request);
+        TB_TEST_CONTEXT("constant: %s", constants[index].name);
+        TB_TEST_EXPECT_UINT(out.result, ==, TB_SHADER_OK);
+        tb_arena_destroy(out.arena);
+    }
     tb_dxc_close(dxc);
 }
 
