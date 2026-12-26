@@ -17,7 +17,8 @@
 //
 // Where rays are traced, their passes' textures stand in: the shadows of the
 // lights that have a channel for the map's, reflections for the sky's up to
-// a roughness, and the light that bounces for the ambient light.
+// a roughness, or at any where paths are followed, and the light that
+// bounces for the ambient light.
 struct GBufferIndices
 {
     uint BaseColor; uint Normal; uint Surface; uint Depth; uint Emissive; uint Shadows;
@@ -154,8 +155,10 @@ float4 MainPS(VertexOut input) : SV_Target
     if ((Lighting.Lights.w & LIGHTING_RAY_REFLECTIONS) != 0)
     {
         Texture2D<float4> reflection_map = ResourceDescriptorHeap[GBuffer.TracedReflections];
-        reflection = lerp(reflection_map.Load(texel).rgb, reflection,
-                          smoothstep(RAY_FADES_FROM, RAY_ROUGHEST, roughness));
+        const float untraced = (Lighting.Lights.w & LIGHTING_PATHS) != 0
+                                   ? 0.0
+                                   : smoothstep(RAY_FADES_FROM, RAY_ROUGHEST, roughness);
+        reflection = lerp(reflection_map.Load(texel).rgb, reflection, untraced);
     }
     color += (ambient * diffuse + reflection * EnvironmentBRDF(specular, roughness, n_dot_v)) * occlusion;
     color += emissive_map.Load(texel).rgb;

@@ -135,6 +135,7 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     quality.ray_shadows = quality.ray_shadows && capabilities->ray_tracing;
     quality.ray_reflections = quality.ray_reflections && capabilities->ray_tracing;
     quality.ray_bounce = quality.ray_bounce && capabilities->ray_tracing;
+    quality.path_tracing = quality.path_tracing && capabilities->ray_tracing;
     return quality;
 }
 
@@ -237,11 +238,13 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t reflections = 0;
     size_t shadows = 0;
     size_t upscaler = 0;
+    size_t lighting = 0;
     bool taa = false;
 
     TB_ASSERT(engine != NULL && quality != NULL);
     mode = tb_setting_choice(engine->graphics.upscaler_mode);
     upscaler = tb_setting_choice(engine->graphics.upscaler);
+    lighting = tb_setting_choice(engine->graphics.lighting);
     lights = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_LIGHTS]);
     reflections = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_REFLECTIONS]);
     shadows = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADOWS]);
@@ -272,12 +275,15 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     {
         quality->shadow_size = 0;
     }
-    if (tb_setting_choice(engine->graphics.lighting) != TB_QUALITY_LIGHTING_RASTER)
+    if (lighting != TB_QUALITY_LIGHTING_RASTER)
     {
-        /* Path tracing is not written yet: every effect stands in for it. */
-        quality->ray_shadows =
-            quality->shadow_size > 0 && tb_setting_boolean(engine->graphics.ray_traced_shadows);
-        quality->ray_reflections = tb_setting_boolean(engine->graphics.ray_traced_reflections);
-        quality->ray_bounce = tb_setting_boolean(engine->graphics.ray_traced_bounce);
+        /* Path tracing is every effect; the hybrid mode's are chosen. */
+        const bool paths = lighting == TB_QUALITY_LIGHTING_PATH_TRACING;
+        quality->path_tracing = paths;
+        quality->ray_shadows = quality->shadow_size > 0 &&
+                               (paths || tb_setting_boolean(engine->graphics.ray_traced_shadows));
+        quality->ray_reflections =
+            paths || tb_setting_boolean(engine->graphics.ray_traced_reflections);
+        quality->ray_bounce = paths || tb_setting_boolean(engine->graphics.ray_traced_bounce);
     }
 }

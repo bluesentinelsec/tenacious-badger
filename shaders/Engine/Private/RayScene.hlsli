@@ -257,24 +257,33 @@ float3 LightsOn(Hit hit, float3 view)
     }
     return sum;
 }
-// The light that arrives at a hit of one light, chosen by how much each
-// would give were nothing in its way, and made to stand for them all: what a
-// matte surface sends on of it.
-float3 OneLightOn(Hit hit, float random)
+// One light of those that reach a hit, chosen by how much each would give
+// were nothing in its way, and how many times it counts to stand for them all.
+struct ChosenLight
+{
+    float3 ToLight;
+    float3 Radiance;
+    float Reach;
+    float Times; // 0 for no light
+    bool Casts;
+};
+ChosenLight ChooseLight(Hit hit, float random)
 {
     ByteAddressBuffer lights = ResourceDescriptorHeap[Lighting.Lights.x];
     float total = 0.0;
     float left = random;
-    float chosen = 0.0;
-    float3 given = float3(0, 0, 0);
-    float3 to_light = float3(0, 1, 0);
-    float reach = 0.0;
-    bool casts = false;
+    float weight_chosen = 0.0;
+    ChosenLight chosen;
+    chosen.ToLight = float3(0, 1, 0);
+    chosen.Radiance = float3(0, 0, 0);
+    chosen.Reach = 0.0;
+    chosen.Times = 0.0;
+    chosen.Casts = false;
     for (uint index = 0; index < Lighting.Lights.z; index++)
     {
         const LightAt light = ReadLight(lights, index, hit.World);
-        const float3 light_given = light.Radiance * saturate(dot(hit.Normal, light.ToLight));
-        const float weight = dot(light_given, float3(0.2126, 0.7152, 0.0722));
+        const float weight = dot(light.Radiance, float3(0.2126, 0.7152, 0.0722)) *
+                             saturate(dot(hit.Normal, light.ToLight));
         if (weight <= 0.0)
         {
             continue;
@@ -284,25 +293,32 @@ float3 OneLightOn(Hit hit, float random)
         if (left < chance)
         {
             left /= chance;
-            chosen = weight;
-            given = light_given;
-            to_light = light.ToLight;
-            reach = ReachOfLight(light);
-            casts = light.Channel != 0;
+            weight_chosen = weight;
+            chosen.ToLight = light.ToLight;
+            chosen.Radiance = light.Radiance;
+            chosen.Reach = ReachOfLight(light);
+            chosen.Casts = light.Channel != 0;
         }
         else
         {
             left = (left - chance) / max(1.0 - chance, 1e-6);
         }
     }
-    if (chosen <= 0.0)
+    if (weight_chosen > 0.0)
     {
-        return float3(0, 0, 0);
+        chosen.Times = total / weight_chosen;
+        if (chosen.Casts && Blocked(Above(hit.World, hit.Normal), chosen.ToLight, chosen.Reach))
+        {
+            chosen.Times = 0.0;
+        }
     }
-    if (casts && Blocked(Above(hit.World, hit.Normal), to_light, reach))
-    {
-        return float3(0, 0, 0);
-    }
-    return given * (total / chosen) / PI;
+    return chosen;
+}
+// What a matte surface sends on of the light of one light at a hit, less its
+// color.
+float3 OneLightOn(Hit hit, float random)
+{
+    const ChosenLight light = ChooseLight(hit, random);
+    return light.Radiance * (saturate(dot(hit.Normal, light.ToLight)) * light.Times / PI);
 }
 #endif

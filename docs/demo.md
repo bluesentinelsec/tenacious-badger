@@ -524,7 +524,7 @@ colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
 | --- | --- |
 | P | The next preset: native, low, medium, high, ultra |
 | R | [Ray tracing](renderer.md#ray-tracing) on or off |
-| Shift+R | The next level of ray tracing: low traces shadows, medium reflections too, and high the light that bounces between surfaces too |
+| Shift+R | The next level of ray tracing: low traces shadows, medium reflections too, high the light that bounces between surfaces too, and ultra follows paths of light |
 | S | The next level of shadow maps, which draw shadows where rays do not |
 | D | [DLSS](renderer.md#nvidia-dlss) on or off |
 | Shift+D | The next level of DLSS: low is its performance mode, medium balanced, high quality, and ultra DLAA, which draws every pixel |
