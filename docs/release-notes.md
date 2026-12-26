@@ -875,9 +875,10 @@ whether it was built for it: `tb_runtime_check()` and the
 `bin/Shaders`, and `badger_target_shaders(<target>)` copies them beside a
 program that draws, from an installed SDK or from FetchContent with
 `TB_BUILD_SHADERS` on; a renderer with neither a library nor a compiler
-names the file it looked for. `docs/api-symbols.txt` lists every exported
-function, so that a change to the interface is a line of a diff. See
-[consuming](consuming.md).
+names the file it looked for. Programs built into one directory may be given
+them at the same time, as a parallel build does. `docs/api-symbols.txt`
+lists every exported function, so that a change to the interface is a line of
+a diff. See [consuming](consuming.md).
 
 **Breaking:** `TB_MODULE_ABI` is removed. There is one ABI version,
 `TB_ABI_VERSION`, in `badger/runtime.h`, which `badger/module.h` includes.

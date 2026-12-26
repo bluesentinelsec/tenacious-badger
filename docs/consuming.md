@@ -84,7 +84,8 @@ or to `Contents/Resources/Shaders` of a macOS bundle. That is where
 `tb_app_run()` looks, unless it is given a VFS of the application's
 (`tb_app_desc::vfs`). A program with a renderer of its own mounts the
 directory it is in and gives it to the renderer
-(`tb_renderer_options::shader_vfs`), as `examples/window` does.
+(`tb_renderer_options::shader_vfs`), as `examples/window` does. Several
+programs of one build may share a directory, and its `Shaders/`.
 
 | | What `badger_target_shaders()` copies |
 | --- | --- |
