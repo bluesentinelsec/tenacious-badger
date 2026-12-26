@@ -15,6 +15,21 @@
 #define TB_UPSCALER_OUTPUT_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
 #define TB_UPSCALER_MOTION_FORMAT TB_RHI_FORMAT_R16G16_FLOAT
 
+/* What the guides' pass reads, as push constants. */
+typedef struct tb_upscaler_guide_indices
+{
+    uint32_t base_color;
+    uint32_t normal;
+    uint32_t surface;
+    uint32_t depth;
+    uint32_t reflections;
+    uint32_t traced; /* 1 where there are reflections */
+} tb_upscaler_guide_indices;
+
+static const tb_rhi_format tb_upscaler_guide_formats[TB_UPSCALER_GUIDES] = {
+    TB_RHI_FORMAT_R16G16B16A16_FLOAT, TB_RHI_FORMAT_R16G16B16A16_FLOAT,
+    TB_RHI_FORMAT_R16G16B16A16_FLOAT, TB_RHI_FORMAT_R16_FLOAT};
+
 /* What the motion pass reads by bindless index, as push constants. */
 typedef struct tb_upscaler_motion_indices
 {
@@ -96,6 +111,7 @@ void tb_renderer_upscaler_status_of(const tb_renderer *renderer,
     *status = (tb_renderer_upscaler_status){0};
     status->running = renderer->upscaling ? renderer->upscaler : NULL;
     status->why_not = renderer->upscaler_why_not;
+    status->denoised = renderer->reconstructing;
 }
 
 void tb_renderer_upscaler_stop(tb_renderer *renderer)
@@ -108,6 +124,7 @@ void tb_renderer_upscaler_stop(tb_renderer *renderer)
     renderer->upscaler_state = NULL;
     renderer->upscaler_refused = NULL;
     renderer->upscaling = false;
+    renderer->reconstructing = false;
 }
 
 /* The upscaler cannot run: say so once, and not try it again until another
@@ -160,6 +177,7 @@ bool tb_renderer_upscaler_begin_frame(tb_renderer *renderer)
     const uint32_t height = renderer->scene_rect.height;
 
     renderer->upscaling = false;
+    renderer->reconstructing = false;
     if (quality->upscaler == NULL)
     {
         renderer->upscaler_refused = NULL;
@@ -187,6 +205,10 @@ bool tb_renderer_upscaler_begin_frame(tb_renderer *renderer)
     }
     renderer->upscaler_why_not = (tb_upscaler_error){0};
     renderer->upscaling = true;
+    renderer->reconstructing =
+        quality->ray_reconstruction &&
+        (quality->ray_shadows || quality->ray_reflections || quality->ray_bounce) &&
+        asked->denoises != NULL && asked->denoises(renderer->upscaler_state);
     return true;
 }
 
@@ -237,6 +259,43 @@ static void tb_upscaler_motion_execute(const tb_render_graph_pass_context *pass)
     tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
 }
 
+static uint32_t tb_upscaler_index(const tb_render_graph_pass_context *pass,
+                                  const tb_renderer *renderer, tb_render_graph_texture texture)
+{
+    return texture.id == 0
+               ? 0u
+               : tb_rhi_texture_index(renderer->device,
+                                      tb_render_graph_rhi_texture(pass->graph, texture));
+}
+
+static void tb_upscaler_guides_execute(const tb_render_graph_pass_context *pass)
+{
+    const tb_temporal_recording *const recording = pass->context;
+    const tb_renderer *const renderer = recording->renderer;
+    const tb_upscaler_guide_indices indices = {
+        .base_color = tb_upscaler_index(pass, renderer, recording->base_color),
+        .normal = tb_upscaler_index(pass, renderer, recording->normal),
+        .surface = tb_upscaler_index(pass, renderer, recording->surface),
+        .depth = tb_upscaler_index(pass, renderer, recording->depth),
+        .reflections = tb_upscaler_index(pass, renderer, recording->reflections),
+        .traced = recording->reflections.id != 0 ? 1u : 0u};
+
+    tb_rhi_cmd_pipeline(pass->list, renderer->upscaler_guides_pipeline);
+    tb_rhi_cmd_push_constants(pass->list, &indices, sizeof(indices));
+    tb_rhi_cmd_constant_buffer(pass->list, 0, renderer->frames[renderer->slot].upload,
+                               recording->lighting);
+    tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
+}
+
+/* The texture a guide is, or none. */
+static tb_rhi_texture tb_upscaler_guide(const tb_render_graph_pass_context *pass,
+                                        const tb_temporal_recording *recording, uint32_t guide)
+{
+    return recording->guides[guide].id == 0
+               ? (tb_rhi_texture){0}
+               : tb_render_graph_rhi_texture(pass->graph, recording->guides[guide]);
+}
+
 static void tb_upscaler_execute(const tb_render_graph_pass_context *pass)
 {
     const tb_temporal_recording *const recording = pass->context;
@@ -258,6 +317,12 @@ static void tb_upscaler_execute(const tb_render_graph_pass_context *pass)
         .view = tb_camera_view(camera),
         .projection = tb_renderer_projection(renderer),
         .clip_to_previous = recording->clip_to_previous,
+        .noisy = recording->guides[0].id != 0,
+        .diffuse_albedo = tb_upscaler_guide(pass, recording, 0),
+        .specular_albedo = tb_upscaler_guide(pass, recording, 1),
+        .normal_roughness = tb_upscaler_guide(pass, recording, 2),
+        .specular_distance = recording->reflections.id != 0 ? tb_upscaler_guide(pass, recording, 3)
+                                                            : (tb_rhi_texture){0},
         .near_plane = camera->near_plane,
         .far_plane = camera->far_plane,
         .orthographic = camera->projection == TB_CAMERA_ORTHOGRAPHIC,
@@ -268,6 +333,41 @@ static void tb_upscaler_execute(const tb_render_graph_pass_context *pass)
         tb_upscaler_refuse(renderer, renderer->upscaler, &why);
         renderer->upscaler_failed = true;
     }
+}
+
+/* The pass that writes what an upscaler that denoises is told. */
+static void tb_upscaler_record_guides(tb_renderer *renderer, tb_temporal_recording *recording)
+{
+    static const char *const names[TB_UPSCALER_GUIDES] = {
+        "diffuse albedo", "specular albedo", "normal and roughness", "reflected distance"};
+    const tb_render_graph_texture read[] = {recording->base_color, recording->normal,
+                                            recording->surface, recording->depth,
+                                            recording->reflections};
+    tb_render_graph_pass pass = {
+        .name = "upscaler guides", .execute = tb_upscaler_guides_execute, .context = recording};
+
+    for (size_t index = 0; index < sizeof(read) / sizeof(read[0]); index++)
+    {
+        if (read[index].id != 0)
+        {
+            pass.accesses[pass.access_count] =
+                (tb_render_graph_access){.texture = read[index], .state = TB_RHI_STATE_SHADER_READ};
+            pass.access_count++;
+        }
+    }
+    for (uint32_t guide = 0; guide < TB_UPSCALER_GUIDES; guide++)
+    {
+        recording->guides[guide] = tb_render_graph_create_texture(
+            renderer->graph,
+            &(tb_rhi_texture_desc){.format = tb_upscaler_guide_formats[guide],
+                                   .width = renderer->render_width,
+                                   .height = renderer->render_height},
+            names[guide]);
+        pass.colors[guide] =
+            (tb_render_graph_color){.texture = recording->guides[guide], .load = TB_RHI_LOAD_ANY};
+    }
+    pass.color_count = TB_UPSCALER_GUIDES;
+    tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
 void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *recording)
@@ -298,6 +398,11 @@ void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *r
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 
+    if (renderer->reconstructing && recording->lighting != UINT64_MAX)
+    {
+        tb_upscaler_record_guides(renderer, recording);
+    }
+
     pass = (tb_render_graph_pass){
         .name = renderer->upscaler->title, .execute = tb_upscaler_execute, .context = recording};
     pass.accesses[0] =
@@ -309,6 +414,12 @@ void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *r
     pass.accesses[3] =
         (tb_render_graph_access){.texture = recording->output, .state = TB_RHI_STATE_STORAGE};
     pass.access_count = 4;
+    for (uint32_t guide = 0; guide < TB_UPSCALER_GUIDES && recording->guides[0].id != 0; guide++)
+    {
+        pass.accesses[pass.access_count] = (tb_render_graph_access){
+            .texture = recording->guides[guide], .state = TB_RHI_STATE_SHADER_READ};
+        pass.access_count++;
+    }
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
@@ -335,6 +446,7 @@ void tb_renderer_upscaler_end_frame(tb_renderer *renderer)
 tb_rhi_result tb_renderer_upscaler_create(tb_renderer *renderer, tb_rhi_error *error)
 {
     tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_result result = TB_RHI_OK;
 
     if (!renderer->deferred)
     {
@@ -343,12 +455,25 @@ tb_rhi_result tb_renderer_upscaler_create(tb_renderer *renderer, tb_rhi_error *e
     desc.colors[0] = TB_UPSCALER_MOTION_FORMAT;
     desc.color_count = 1;
     desc.name = "upscaler motion";
-    return tb_renderer_pipeline(renderer, "/Engine/Private/UpscalerMotion.hlsl", NULL, &desc,
-                                &renderer->upscaler_motion_pipeline, error);
+    result = tb_renderer_pipeline(renderer, "/Engine/Private/UpscalerMotion.hlsl", NULL, &desc,
+                                  &renderer->upscaler_motion_pipeline, error);
+    if (result != TB_RHI_OK)
+    {
+        return result;
+    }
+    for (uint32_t guide = 0; guide < TB_UPSCALER_GUIDES; guide++)
+    {
+        desc.colors[guide] = tb_upscaler_guide_formats[guide];
+    }
+    desc.color_count = TB_UPSCALER_GUIDES;
+    desc.name = "upscaler guides";
+    return tb_renderer_pipeline(renderer, "/Engine/Private/UpscalerGuides.hlsl", NULL, &desc,
+                                &renderer->upscaler_guides_pipeline, error);
 }
 
 void tb_renderer_upscaler_destroy(tb_renderer *renderer)
 {
     tb_renderer_upscaler_stop(renderer);
     tb_rhi_pipeline_destroy(renderer->device, renderer->upscaler_motion_pipeline);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->upscaler_guides_pipeline);
 }

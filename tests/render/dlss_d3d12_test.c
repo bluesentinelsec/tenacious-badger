@@ -4,6 +4,7 @@
  * half the size is compared with the same drawn at twice the size, which is
  * how a wrong sign of the jitter or the motion shows; and DLSS stops and
  * starts again with its renderer. */
+#include "badger/light.h"
 #include "badger/memory.h"
 #include "badger/renderer.h"
 #include "badger/str.h"
@@ -106,6 +107,32 @@ static void draw_blocks(screen *opened, int frames, float pan)
     }
 }
 
+/* Draw still frames of a wall that a block before it shadows. */
+static void draw_wall(screen *opened, int frames)
+{
+    tb_camera camera = tb_camera_perspective(tb_radians(50.0f));
+
+    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 8}, (tb_vec3){0, 0, 0}));
+    for (int frame = 0; frame < frames; frame++)
+    {
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0.02f, 0.02f, 0.02f, 1}));
+        tb_renderer_draw_mesh(opened->renderer, opened->cube,
+                              tb_mat4_from_trs((tb_vec3){0, 0, -1}, tb_quat_identity(),
+                                               (tb_vec3){20.0f, 20.0f, 1.0f}),
+                              (tb_vec4){0.6f, 0.4f, 0.3f, 1});
+        tb_renderer_draw_mesh(opened->renderer, opened->cube,
+                              tb_mat4_from_trs((tb_vec3){0.5f, 0.5f, 1.5f}, tb_quat_identity(),
+                                               (tb_vec3){1.5f, 1.5f, 1.5f}),
+                              (tb_vec4){0.2f, 0.5f, 0.7f, 1});
+        if (frame + 1 == frames)
+        {
+            tb_renderer_capture_next_frame(opened->renderer);
+        }
+        TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    }
+}
+
 /* The root of the mean square of a capture's difference from a reference of
  * its size, in the green of 0 to 255. */
 static float difference(const uint8_t *pixels, const uint8_t *reference, size_t count)
@@ -169,6 +196,68 @@ TB_TEST(dlss_d3d12, it_gathers_the_detail_of_the_frames_before)
     TB_TEST_EXPECT_FLOAT(first, >, still);
     TB_TEST_EXPECT_FLOAT(still, <, 6.0f);
     TB_TEST_EXPECT_FLOAT(moving, <, 6.7f);
+    tb_free(reference);
+    close_screen(&opened);
+}
+
+/* Where rays are traced, Ray Reconstruction makes nearly the picture that the
+ * engine's denoiser does of a lit wall with a shadow on it, at every mode, and
+ * gives way to DLSS alone and comes back. */
+TB_TEST(dlss_d3d12, it_denoises_what_rays_trace)
+{
+    screen opened = {0};
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_upscaler_status status = {0};
+    tb_light sun = TB_LIGHT_INIT;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint8_t *reference = NULL;
+
+    open_screen(&opened);
+    tb_renderer_capabilities_of(opened.renderer, &capabilities);
+    if (!capabilities.ray_tracing)
+    {
+        close_screen(&opened);
+        TB_TEST_SKIP("no rays here: %s", capabilities.ray_tracing_reason);
+    }
+    sun.kind = TB_LIGHT_DIRECTIONAL;
+    sun.direction = (tb_vec3){-0.5f, -0.5f, -1.0f};
+    TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &sun).id != 0);
+    quality.upscaler = "dlss";
+    quality.ray_shadows = true;
+    quality.ray_reflections = true;
+    quality.ray_bounce = true;
+    quality.path_tracing = true;
+    for (int mode = -1; mode < (int)TB_UPSCALER_MODE_COUNT; mode++)
+    {
+        const bool engine = mode < 0;
+        quality.ray_reconstruction = !engine;
+        quality.upscaler_mode = engine ? TB_UPSCALER_MODE_NATIVE : (tb_upscaler_mode)mode;
+        tb_renderer_set_quality(opened.renderer, &quality);
+        draw_wall(&opened, SETTLED_FRAMES);
+        tb_renderer_upscaler_status_of(opened.renderer, &status);
+        TB_TEST_EXPECT_STRING(status.why_not.message, ==, "");
+        TB_TEST_REQUIRE(status.running != NULL);
+        const uint8_t *const pixels = tb_renderer_captured(opened.renderer, &width, &height);
+        const size_t count = (size_t)width * height;
+        TB_TEST_REQUIRE(pixels != NULL);
+        if (engine)
+        {
+            TB_TEST_EXPECT(!status.denoised);
+            reference = tb_malloc(count * 4u);
+            memcpy(reference, pixels, count * 4u);
+            continue;
+        }
+        if (!status.denoised)
+        {
+            tb_free(reference);
+            close_screen(&opened);
+            TB_TEST_SKIP("no Ray Reconstruction here");
+        }
+        TB_TEST_CONTEXT("mode %d", mode);
+        TB_TEST_EXPECT_FLOAT(difference(pixels, reference, count), <, 12.0f);
+    }
     tb_free(reference);
     close_screen(&opened);
 }

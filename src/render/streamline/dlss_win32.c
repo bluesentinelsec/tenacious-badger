@@ -1,4 +1,4 @@
-/* DLSS Super Resolution on Direct3D 12, through NVIDIA Streamline, whose
+/* DLSS Super Resolution and Ray Reconstruction on Direct3D 12, through NVIDIA Streamline, whose
  * libraries are loaded while the program runs from `streamline` beside its
  * executable, and called from C (streamline_abi.h). */
 #include "badger/upscaler.h"
@@ -32,7 +32,8 @@
 #define TB_DLSS_PATH_CAPACITY ((size_t)1024)
 /* Names the engine to NVIDIA's libraries, which keep nothing by it. */
 #define TB_DLSS_PROJECT "3f2b7c1e-5a0d-4e86-9c4b-7d1a2e6f8b90"
-#define TB_DLSS_TAGS 4u
+/* The most textures a frame is told of by. */
+#define TB_DLSS_TAGS 8u
 /* Meters to the end of a view that has none, which Streamline must be told. */
 #define TB_DLSS_NO_END 1.0e8f
 
@@ -65,6 +66,9 @@ typedef struct tb_dlss
     bool hooked;      /* it stands in front of the swap chains */
     uint32_t frame;
     tb_sl_dlss_options options; /* as last given; a mode of 0 for none */
+    /* Ray Reconstruction, which draws in DLSS's place where rays are noisy. */
+    tb_sl_reconstruction_options_function *set_reconstruction; /* NULL where it cannot run */
+    bool reconstructing;                                       /* the last frame */
     /* The size last asked for, and what DLSS answered. */
     tb_upscaler_mode asked_mode;
     uint32_t asked_width;
@@ -333,11 +337,26 @@ static bool tb_dlss_load(tb_dlss *dlss, tb_upscaler_error *error,
     return true;
 }
 
-/* Start Streamline with DLSS alone, on the device's adapter. */
+/* Find Ray Reconstruction, which a program may ship without. */
+static void tb_dlss_find_reconstruction(tb_dlss *dlss, const tb_sl_adapter *adapter)
+{
+    tb_sl_feature_function *const find = (tb_sl_feature_function *)dlss->functions.feature_function;
+    void *set_options = NULL;
+
+    if (((tb_sl_supported_function *)dlss->functions.supported)(TB_SL_FEATURE_RAY_RECONSTRUCTION,
+                                                                adapter) == TB_SL_OK &&
+        find(TB_SL_FEATURE_RAY_RECONSTRUCTION, "slDLSSDSetOptions", &set_options) == TB_SL_OK)
+    {
+        dlss->set_reconstruction = (tb_sl_reconstruction_options_function *)(uintptr_t)set_options;
+    }
+}
+
+/* Start Streamline with DLSS and Ray Reconstruction alone, on the device's
+ * adapter. */
 static bool tb_dlss_start(tb_dlss *dlss, const wchar_t *directory, tb_rhi_native_device *native,
                           tb_upscaler_error *error)
 {
-    const uint32_t features[] = {TB_SL_FEATURE_DLSS};
+    const uint32_t features[] = {TB_SL_FEATURE_DLSS, TB_SL_FEATURE_RAY_RECONSTRUCTION};
     const wchar_t *paths[] = {directory};
     const tb_sl_preferences preferences = {.base = TB_SL_PREFERENCES_BASE,
                                            .log_level = 1,
@@ -348,7 +367,7 @@ static bool tb_dlss_start(tb_dlss *dlss, const wchar_t *directory, tb_rhi_native
                                                     TB_SL_PREFERENCE_MANUAL_HOOKING |
                                                     TB_SL_PREFERENCE_TAG_BY_FRAME,
                                            .features = features,
-                                           .feature_count = 1,
+                                           .feature_count = 2,
                                            .engine_version = TB_VERSION_STRING,
                                            .project = TB_DLSS_PROJECT,
                                            .api = TB_SL_API_D3D12};
@@ -386,7 +405,13 @@ static bool tb_dlss_start(tb_dlss *dlss, const wchar_t *directory, tb_rhi_native
     }
     dlss->optimal = (tb_sl_dlss_optimal_function *)(uintptr_t)optimal;
     dlss->set_options = (tb_sl_dlss_options_function *)(uintptr_t)set_options;
+    tb_dlss_find_reconstruction(dlss, &adapter);
     return true;
+}
+
+static uint32_t tb_dlss_running(const tb_dlss *dlss)
+{
+    return dlss->reconstructing ? TB_SL_FEATURE_RAY_RECONSTRUCTION : TB_SL_FEATURE_DLSS;
 }
 
 static void tb_dlss_destroy(void *state)
@@ -399,7 +424,7 @@ static void tb_dlss_destroy(void *state)
     }
     if (dlss->initialized)
     {
-        (void)((tb_sl_free_function *)dlss->functions.free_resources)(TB_SL_FEATURE_DLSS,
+        (void)((tb_sl_free_function *)dlss->functions.free_resources)(tb_dlss_running(dlss),
                                                                       &dlss->viewport);
         (void)((tb_sl_shutdown_function *)dlss->functions.shutdown)();
     }
@@ -567,12 +592,31 @@ static int tb_dlss_describe(const tb_dlss *dlss, const tb_upscaler_frame *frame,
         tb_dlss_resource(dlss, frame->motion, TB_RHI_STATE_SHADER_READ, width, height);
     tb_sl_resource output = tb_dlss_resource(dlss, frame->output, TB_RHI_STATE_STORAGE,
                                              frame->output_width, frame->output_height);
-    tb_sl_tag tags[TB_DLSS_TAGS] = {{.resource = &color, .buffer = TB_SL_BUFFER_INPUT_COLOR},
-                                    {.resource = &depth, .buffer = TB_SL_BUFFER_DEPTH},
-                                    {.resource = &motion, .buffer = TB_SL_BUFFER_MOTION},
-                                    {.resource = &output, .buffer = TB_SL_BUFFER_OUTPUT_COLOR}};
+    tb_sl_resource guides[4] = {{.base = TB_SL_RESOURCE_BASE}};
+    tb_sl_tag tags[TB_DLSS_TAGS] = {
+        {.resource = &color, .buffer = TB_SL_BUFFER_INPUT_COLOR},
+        {.resource = &depth, .buffer = TB_SL_BUFFER_DEPTH},
+        {.resource = &motion, .buffer = TB_SL_BUFFER_MOTION},
+        {.resource = &output, .buffer = TB_SL_BUFFER_OUTPUT_COLOR},
+        {.resource = &guides[0], .buffer = TB_SL_BUFFER_ALBEDO},
+        {.resource = &guides[1], .buffer = TB_SL_BUFFER_SPECULAR_ALBEDO},
+        {.resource = &guides[2], .buffer = TB_SL_BUFFER_NORMAL_ROUGHNESS},
+        {.resource = &guides[3], .buffer = TB_SL_BUFFER_SPECULAR_DISTANCE}};
+    uint32_t count = 4;
 
-    for (size_t index = 0; index < TB_DLSS_TAGS; index++)
+    if (frame->noisy)
+    {
+        const tb_rhi_texture textures[4] = {frame->diffuse_albedo, frame->specular_albedo,
+                                            frame->normal_roughness, frame->specular_distance};
+        const uint32_t given = frame->specular_distance.generation != 0 ? 4u : 3u;
+        for (uint32_t guide = 0; guide < given; guide++)
+        {
+            guides[guide] =
+                tb_dlss_resource(dlss, textures[guide], TB_RHI_STATE_SHADER_READ, width, height);
+        }
+        count += given;
+    }
+    for (uint32_t index = 0; index < count; index++)
     {
         tags[index].base = (tb_sl_base)TB_SL_TAG_BASE;
         tags[index].lifecycle = TB_SL_UNTIL_EVALUATED;
@@ -588,7 +632,7 @@ static int tb_dlss_describe(const tb_dlss *dlss, const tb_upscaler_frame *frame,
     }
     *what = "slSetTagForFrame";
     return ((tb_sl_set_tags_function *)dlss->functions.set_tags)(token, &dlss->viewport, tags,
-                                                                 TB_DLSS_TAGS, commands);
+                                                                 count, commands);
 }
 
 /* Free what DLSS made for a size, once the GPU has done with it. DLSS would
@@ -601,8 +645,34 @@ static void tb_dlss_free_feature(tb_dlss *dlss)
         return;
     }
     (void)tb_rhi_wait_idle(dlss->device);
-    (void)((tb_sl_free_function *)dlss->functions.free_resources)(TB_SL_FEATURE_DLSS,
+    (void)((tb_sl_free_function *)dlss->functions.free_resources)(tb_dlss_running(dlss),
                                                                   &dlss->viewport);
+}
+
+static bool tb_dlss_denoises(void *state)
+{
+    const tb_dlss *const dlss = state;
+
+    return dlss->set_reconstruction != NULL;
+}
+
+/* Ray Reconstruction's options, which hold the camera, and so are given each
+ * frame. */
+static int tb_dlss_give_camera(const tb_dlss *dlss, const tb_upscaler_frame *frame)
+{
+    const tb_sl_dlss_options *const like = &dlss->options;
+    const tb_sl_reconstruction_options options = {.base = TB_SL_RECONSTRUCTION_OPTIONS_BASE,
+                                                  .mode = like->mode,
+                                                  .output_width = like->output_width,
+                                                  .output_height = like->output_height,
+                                                  .pre_exposure = like->pre_exposure,
+                                                  .exposure_scale = like->exposure_scale,
+                                                  .hdr = like->hdr,
+                                                  .normal_roughness_mode = TB_SL_ROUGHNESS_PACKED,
+                                                  .world_to_camera = frame->view,
+                                                  .camera_to_world = tb_dlss_inverse(frame->view)};
+
+    return dlss->set_reconstruction(&dlss->viewport, &options);
 }
 
 static bool tb_dlss_record(void *state, const tb_upscaler_frame *frame, tb_upscaler_error *error)
@@ -616,15 +686,25 @@ static bool tb_dlss_record(void *state, const tb_upscaler_frame *frame, tb_upsca
     int result = TB_SL_OK;
 
     if (options.mode != dlss->options.mode || options.output_width != dlss->options.output_width ||
-        options.output_height != dlss->options.output_height)
+        options.output_height != dlss->options.output_height ||
+        frame->noisy != dlss->reconstructing)
     {
         tb_dlss_free_feature(dlss);
+        dlss->reconstructing = frame->noisy;
         result = dlss->set_options(&dlss->viewport, &options);
         if (result != TB_SL_OK)
         {
             return tb_dlss_fail(error, what, result);
         }
         dlss->options = options;
+    }
+    if (dlss->reconstructing)
+    {
+        result = tb_dlss_give_camera(dlss, frame);
+        if (result != TB_SL_OK)
+        {
+            return tb_dlss_fail(error, "slDLSSDSetOptions", result);
+        }
     }
     dlss->frame++;
     result = ((tb_sl_frame_function *)dlss->functions.frame)(&token, &dlss->frame);
@@ -638,7 +718,7 @@ static bool tb_dlss_record(void *state, const tb_upscaler_frame *frame, tb_upsca
     {
         what = "slEvaluateFeature";
         result = ((tb_sl_evaluate_function *)dlss->functions.evaluate)(
-            TB_SL_FEATURE_DLSS, token, (const tb_sl_base **)(uintptr_t)inputs, 1, commands);
+            tb_dlss_running(dlss), token, (const tb_sl_base **)(uintptr_t)inputs, 1, commands);
     }
     tb_rhi_cmd_end_native(frame->list);
     /* Out of video memory is a warning: it ran, slowly. */
@@ -655,6 +735,7 @@ const tb_upscaler *tb_upscaler_dlss(void)
                                      .create = tb_dlss_create,
                                      .destroy = tb_dlss_destroy,
                                      .render_size = tb_dlss_render_size,
-                                     .record = tb_dlss_record};
+                                     .record = tb_dlss_record,
+                                     .denoises = tb_dlss_denoises};
     return &dlss;
 }

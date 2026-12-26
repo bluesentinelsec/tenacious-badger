@@ -40,7 +40,7 @@ scorecard: [library benchmarks](library-benchmarks.md). The work is #666.
 | Shaders written once in HLSL | Done | Our compiler writes HLSL, SPIR-V, GLSL and MSL. See [shaders](shaders.md). |
 | Render graph | Partial | See its "Not yet" section in [render-graph](render-graph.md). |
 | Lighting modes | Partial | Raster, with the sun's shadows by cascaded shadow maps; point and spot lights cast none there (#326). Hybrid on D3D12, with shadows, reflections and bounced light traced and denoised ([ray tracing](renderer.md#ray-tracing)), less what #813 lists. Path tracing on D3D12, in real time with the same denoiser; its reference mode is #815. |
-| Vendor upscalers and latency plugins | Partial | The renderer takes [upscalers](renderer.md#other-upscalers). [DLSS Super Resolution](renderer.md#nvidia-dlss) runs on D3D12, its libraries fetched and not shipped; the options menu has no row for it (#809). FSR, XeSS, MetalFX, Reflex and Anti-Lag 2 are not written, and each SDK needs the author's approval. |
+| Vendor upscalers and latency plugins | Partial | The renderer takes [upscalers](renderer.md#other-upscalers). [DLSS Super Resolution](renderer.md#nvidia-dlss) and Ray Reconstruction run on D3D12, their libraries fetched and not shipped; the options menu has no row for it (#809). FSR, XeSS, MetalFX, Reflex and Anti-Lag 2 are not written, and each SDK needs the author's approval. |
 
 ## Runtime
 

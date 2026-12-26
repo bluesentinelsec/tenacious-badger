@@ -70,6 +70,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                                          .ray_tracing = COURTYARD_HIGH,
                                          .upscaling = COURTYARD_HIGH,
                                          .dlss = COURTYARD_HIGH,
+                                         .reconstruction = true,
                                          .sky = COURTYARD_SKY_DAY,
                                          .output_4k = !info.software,
                                          .moving = true,
@@ -155,6 +156,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     quality.ray_shadows = scene->options.ray_tracing >= COURTYARD_LOW;
     quality.ray_reflections = scene->options.ray_tracing >= COURTYARD_MEDIUM;
     quality.ray_bounce = scene->options.ray_tracing >= COURTYARD_HIGH;
+    quality.ray_reconstruction = scene->options.reconstruction;
     quality.path_tracing = scene->options.ray_tracing >= COURTYARD_ULTRA;
     tb_renderer_set_quality(renderer, &quality);
     if (scene->options.output_4k)
@@ -210,6 +212,10 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_K)
     {
         options->sky = (courtyard_sky)((options->sky + 1) % COURTYARD_SKY_COUNT);
+    }
+    else if (key == TB_KEY_N)
+    {
+        options->reconstruction = !options->reconstruction;
     }
     else if (key == TB_KEY_S)
     {

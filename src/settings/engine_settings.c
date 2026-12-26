@@ -391,6 +391,9 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
         "ultra_performance at less and less of it, as the vendors name them; custom at the "
         "render scale.",
         tb_engine_upscaler_modes, TB_ENGINE_UPSCALER_MODE_QUALITY);
+    engine->graphics.ray_reconstruction = tb_engine_boolean(
+        settings, "graphics.ray_reconstruction",
+        "Leave the denoising of traced rays to the upscaler, where it does that.", true);
     engine->graphics.sharpening = tb_engine_number(
         settings, "graphics.sharpening",
         "How much the picture is sharpened, by the upscaler where one runs.", 0.5, 0.0, 1.0);

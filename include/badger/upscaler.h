@@ -99,9 +99,24 @@ typedef struct tb_upscaler_frame
     tb_mat4 view;             /**< The world to the camera. */
     tb_mat4 projection;       /**< The camera to clip space, without the jitter. */
     tb_mat4 clip_to_previous; /**< This frame's clip space to the last's, without jitter. */
-    float near_plane;         /**< Meters to the nearest drawn. */
-    float far_plane;          /**< Meters to the farthest drawn; 0 for no end. */
-    bool orthographic;        /**< The camera has no perspective. */
+    /** The color is of rays traced this frame, a few a pixel, and nothing has
+     * denoised it: the upscaler does, by the four textures that follow, which
+     * are of the size drawn at and in #TB_RHI_STATE_SHADER_READ. Only given
+     * to one whose `denoises` said it does; else they are no textures. */
+    bool noisy;
+    /** How much light of every way about it each pixel's surface sends on;
+     * 1 for the sky and for what is its color alone. */
+    tb_rhi_texture diffuse_albedo;
+    /** How much of what it reflects each sends on, seen from the camera. */
+    tb_rhi_texture specular_albedo;
+    /** Each one's normal in the world, and its roughness in alpha. */
+    tb_rhi_texture normal_roughness;
+    /** Meters from each to what it reflects; no texture where reflections
+     * are not traced. */
+    tb_rhi_texture specular_distance;
+    float near_plane;  /**< Meters to the nearest drawn. */
+    float far_plane;   /**< Meters to the farthest drawn; 0 for no end. */
+    bool orthographic; /**< The camera has no perspective. */
     /** Nothing before follows into this frame: the camera was cut, or the
      * size changed. */
     bool reset;
@@ -132,10 +147,15 @@ typedef struct tb_upscaler
      * not, and the output then holds nothing. Leaves every texture in the
      * state it came in. Required. */
     bool (*record)(void *state, const tb_upscaler_frame *frame, tb_upscaler_error *error);
+    /** Whether it denoises what rays traced, as one started: asked each frame
+     * in which rays are, before it is drawn. Then the engine's denoiser is
+     * left out, and the frame is `noisy`. NULL for one that never does. */
+    bool (*denoises)(void *state);
 } tb_upscaler;
 
 /**
- * @brief NVIDIA DLSS Super Resolution, as an upscaler: "dlss".
+ * @brief NVIDIA DLSS Super Resolution, as an upscaler: "dlss"; and, where
+ * rays are traced, Ray Reconstruction, which denoises them too.
  *
  * It runs on Windows, through Direct3D 12, on a GeForce RTX, with NVIDIA's
  * libraries in the directory `streamline` beside the program, which are

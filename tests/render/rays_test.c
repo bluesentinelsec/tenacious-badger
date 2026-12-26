@@ -8,6 +8,7 @@
 #include "badger/renderer.h"
 #include "badger/skinning.h"
 #include "badger/str.h"
+#include "badger/upscaler.h"
 #include "badger/window.h"
 
 #include "tb_test.h"
@@ -162,6 +163,94 @@ TB_TEST(rays, go_on_as_the_scene_and_the_render_size_change)
         tb_renderer_quality_of(opened.renderer, &quality);
         quality.render_scale = (index & 1u) != 0 ? 1.0f : 0.5f;
         tb_renderer_set_quality(opened.renderer, &quality);
+    }
+    close_yard(&opened);
+}
+
+static bool denoiser_available(tb_rhi_device *device, tb_upscaler_error *error)
+{
+    (void)device;
+    (void)error;
+    return true;
+}
+
+static bool denoiser_create(tb_rhi_device *device, struct tb_log *log, void **state,
+                            tb_upscaler_error *error)
+{
+    (void)device;
+    (void)log;
+    (void)error;
+    *state = NULL;
+    return true;
+}
+
+static void denoiser_destroy(void *state)
+{
+    (void)state;
+}
+
+static bool denoiser_render_size(void *state, tb_upscaler_mode mode, uint32_t output_width,
+                                 uint32_t output_height, uint32_t *width, uint32_t *height)
+{
+    (void)state;
+    (void)mode;
+    *width = output_width / 2u;
+    *height = output_height / 2u;
+    return true;
+}
+
+static bool denoiser_denoises(void *state)
+{
+    (void)state;
+    return true;
+}
+
+static bool denoiser_given_guides;
+
+static bool denoiser_record(void *state, const tb_upscaler_frame *frame, tb_upscaler_error *error)
+{
+    (void)state;
+    (void)error;
+    denoiser_given_guides = frame->noisy && frame->diffuse_albedo.generation != 0 &&
+                            frame->specular_albedo.generation != 0 &&
+                            frame->normal_roughness.generation != 0;
+    return true;
+}
+
+/* An upscaler that denoises takes the engine's denoisers' place, and is told
+ * what each surface is, only where rays are traced and it is let to. */
+TB_TEST(rays, an_upscaler_that_denoises_stands_in_for_the_denoisers)
+{
+    static const tb_upscaler denoiser = {.name = "denoiser",
+                                         .title = "Denoiser",
+                                         .version = 1,
+                                         .available = denoiser_available,
+                                         .create = denoiser_create,
+                                         .destroy = denoiser_destroy,
+                                         .render_size = denoiser_render_size,
+                                         .denoises = denoiser_denoises,
+                                         .record = denoiser_record};
+    static yard opened;
+
+    open_yard(&opened);
+    TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened.renderer, &denoiser));
+    for (unsigned asked = 0; asked < 4u; asked++)
+    {
+        const bool rays = (asked & 1u) != 0;
+        const bool let = (asked & 2u) != 0;
+        tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+        TB_TEST_CONTEXT("rays %d, let to %d", rays, let);
+        quality.upscaler = "denoiser";
+        quality.ray_shadows = rays;
+        quality.ray_bounce = rays;
+        quality.ray_reconstruction = let;
+        tb_renderer_set_quality(opened.renderer, &quality);
+        denoiser_given_guides = false;
+        draw_things(&opened, 2, 3);
+        TB_TEST_EXPECT(denoiser_given_guides == (rays && let));
+        TB_TEST_EXPECT(recorded(&opened, "upscaler guides") == (rays && let));
+        TB_TEST_EXPECT(recorded(&opened, "denoise shadows") == (rays && !let));
+        TB_TEST_EXPECT(recorded(&opened, "ray shadows") == rays);
     }
     close_yard(&opened);
 }

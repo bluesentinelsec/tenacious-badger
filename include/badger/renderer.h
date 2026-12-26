@@ -198,6 +198,9 @@ typedef struct tb_renderer_quality
      * followed on from surface to surface, up to four, and reflections are
      * traced on rough surfaces too. Alone it draws nothing. */
     bool path_tracing;
+    /** Leave the denoising of what rays trace to the upscaler, where it does
+     * that (DLSS Ray Reconstruction); else the engine's own denoises. */
+    bool ray_reconstruction;
 } tb_renderer_quality;
 
 /** @brief The most pixels a side of a part of the sun's shadow map. */
@@ -211,7 +214,8 @@ typedef struct tb_renderer_quality
      .max_lights = 256u,                                                                           \
      .reflections = true,                                                                          \
      .shadow_size = 2048u,                                                                         \
-     .shadow_distance = 100.0f}
+     .shadow_distance = 100.0f,                                                                    \
+     .ray_reconstruction = true}
 
 /** @brief What a renderer can draw, and why not, as its profile decides. */
 typedef struct tb_renderer_capabilities
@@ -245,6 +249,8 @@ typedef struct tb_renderer_upscaler_status
     /** Why the one asked for does not run; empty where it does, or where
      * none was asked for. */
     tb_upscaler_error why_not;
+    /** The one that ran denoised what rays traced, too. */
+    bool denoised;
 } tb_renderer_upscaler_status;
 
 /** @brief How a camera projects. */

@@ -193,6 +193,7 @@ void tb_renderer_quality_begin_frame(tb_renderer *renderer)
 {
     const bool was_temporal = renderer->quality.temporal_aa;
     const bool was_upscaling = renderer->upscaling;
+    const bool was_reconstructing = renderer->reconstructing;
 
     if (renderer->quality_asked.ray_shadows || renderer->quality_asked.ray_reflections ||
         renderer->quality_asked.ray_bounce)
@@ -220,6 +221,7 @@ void tb_renderer_quality_begin_frame(tb_renderer *renderer)
      * drawn another way, or seen through another kind of projection does
      * not follow from this frame. */
     if (!was_temporal || was_upscaling != renderer->upscaling ||
+        was_reconstructing != renderer->reconstructing ||
         renderer->render_width != renderer->previous_render_width ||
         renderer->render_height != renderer->previous_render_height ||
         renderer->scene_rect.width != renderer->history_width ||
@@ -258,6 +260,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
      * nothing upscales. A vendor's has modes and no scale of a player's
      * own, and the engine's stands in for one that cannot run. */
     quality->temporal_aa = quality->render_scale < 1.0f || taa;
+    quality->ray_reconstruction = tb_setting_boolean(engine->graphics.ray_reconstruction);
     if (upscaler != 0 && mode < TB_QUALITY_UPSCALER_MODE_CUSTOM)
     {
         quality->upscaler = tb_setting_choice_name(engine->graphics.upscaler, upscaler);

@@ -151,10 +151,11 @@ typedef struct tb_engine_settings
         /** native, quality, balanced, performance, ultra_performance, or custom
          *  for `render_scale`. */
         tb_setting *upscaler_mode;
-        tb_setting *sharpening;       /**< 0 to 1. */
-        tb_setting *frame_generation; /**< Generated frames between rendered ones. */
-        tb_setting *low_latency;      /**< off, on or boost: Reflex, Anti-Lag. */
-        tb_setting *lighting;         /**< raster, hybrid or path_tracing. */
+        tb_setting *ray_reconstruction; /**< The upscaler denoises rays, where it can. */
+        tb_setting *sharpening;         /**< 0 to 1. */
+        tb_setting *frame_generation;   /**< Generated frames between rendered ones. */
+        tb_setting *low_latency;        /**< off, on or boost: Reflex, Anti-Lag. */
+        tb_setting *lighting;           /**< raster, hybrid or path_tracing. */
         /** What is ray traced in the hybrid lighting: the lights' shadows, the
          *  reflections, and the light that bounces between surfaces. */
         tb_setting *ray_traced_shadows;

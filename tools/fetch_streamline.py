@@ -35,6 +35,8 @@ FILES = [
     "bin/x64/sl.common.dll",
     "bin/x64/sl.dlss.dll",
     "bin/x64/nvngx_dlss.dll",
+    "bin/x64/sl.dlss_d.dll",
+    "bin/x64/nvngx_dlssd.dll",
     "bin/x64/nvngx_dlss.license.txt",
     "license.txt",
 ]
