@@ -3,10 +3,6 @@
 #ifndef TB_RAY_SCENE_HLSLI
 #define TB_RAY_SCENE_HLSLI
 #include "RayCommon.hlsli"
-// HLSL's own names of these, which the engine's compiler does not know.
-#define RAY_FLAG_NONE 0x00
-#define RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH 0x04
-#define COMMITTED_TRIANGLE_HIT 1u
 // Bytes of an instance's record, and of a vertex.
 #define INSTANCE_BYTES 96
 #define VERTEX_BYTES 32
