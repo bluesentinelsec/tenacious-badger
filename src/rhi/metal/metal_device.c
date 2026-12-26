@@ -32,6 +32,7 @@ tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_devi
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "Metal requires a hardware GPU");
     }
     tb_metal_device *const d = tb_calloc(1, sizeof(*d));
+    d->log = options->log;
     tb_library_function functions[5] = {0};
     const tb_library_binding runtime[] = {{"objc_getClass", &functions[0], true},
                                           {"sel_registerName", &functions[1], true},
@@ -131,8 +132,8 @@ static tb_rhi_result metal_replacement(void *original, const tb_rhi_device_info 
     tb_metal_device *const old = original;
     tb_rhi_device_info fresh_info = *info;
     void *state = NULL;
-    const tb_rhi_result opened =
-        tb_metal_device_create(NULL, &(tb_rhi_device_options){0}, &state, &fresh_info, error);
+    const tb_rhi_result opened = tb_metal_device_create(
+        NULL, &(tb_rhi_device_options){.log = old->log}, &state, &fresh_info, error);
     if (state == NULL)
     {
         return opened;
