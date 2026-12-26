@@ -8,15 +8,19 @@
 #include "tb_test.h"
 
 #include "badger/keymap.h"
+#include "badger/platform.h"
 #include "badger/ruby_repl.h"
 #include "badger/ruby_repl_view.h"
 #include "badger/utf8.h"
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* Long enough for any entry of these tests on a slow machine. */
 #define VIEW_WAIT_SECONDS 20.0
+#define VIEW_WAIT_NANOSECONDS UINT64_C(20000000000)
+#define VIEW_STEP_NANOSECONDS UINT64_C(1000000)
 
 typedef struct view_fixture
 {
@@ -285,6 +289,34 @@ TB_TEST(ruby_repl_view, a_paste_goes_into_the_entry)
     view_wait(&fixture);
     view_wait(&fixture);
     TB_TEST_EXPECT(view_says(&fixture, "=> 42\n"));
+    view_close(&fixture);
+}
+
+/* Keys and pastes that come after an entry ended, while keys typed as it ran
+ * are still kept, go behind those kept: what was typed is taken in order,
+ * whenever the entry ends. */
+TB_TEST(ruby_repl_view, what_is_typed_as_an_entry_ends_stays_in_order)
+{
+    view_fixture fixture = {0};
+    view_open(&fixture);
+    view_press(&fixture, "while Space true; Space end Enter");
+    view_press(&fixture, "7 Space");
+    view_press(&fixture, "C-c");
+    /* The entry ends with no update of the GUI, which would type what is kept. */
+    const uint64_t start = tb_platform_clock_nanoseconds();
+    while (tb_ruby_repl_view_running(fixture.view))
+    {
+        TB_TEST_REQUIRE(tb_platform_clock_nanoseconds() - start < VIEW_WAIT_NANOSECONDS);
+        tb_platform_sleep(VIEW_STEP_NANOSECONDS);
+    }
+    view_press(&fixture, "* Space");
+    tb_ruby_repl_view_paste(fixture.view, TB_TEXT("3 "));
+    view_press(&fixture, "* Space 2");
+    gui_update(&fixture.gui);
+    TB_TEST_EXPECT(tb_text_equal(view_entry(&fixture), TB_TEXT("7 * 3 * 2")));
+    /* With nothing kept, a key is typed at once again. */
+    view_press(&fixture, "0");
+    TB_TEST_EXPECT(tb_text_equal(view_entry(&fixture), TB_TEXT("7 * 3 * 20")));
     view_close(&fixture);
 }
 
