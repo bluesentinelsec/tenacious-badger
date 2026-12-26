@@ -399,7 +399,8 @@ TB_TEST(frame_generation, one_that_fails_leaves_the_rendered_frames)
         TB_TEST_EXPECT_INT(maker.created, ==, 0);
         tb_renderer_set_frame_generation(opened.renderer, TB_FRAME_GENERATION_OFF);
         draw(opened.renderer, 1);
-        TB_TEST_EXPECT_STRING(status_of(opened.renderer).why_not.message, ==, "");
+        const tb_renderer_generation_status fine = status_of(opened.renderer);
+        TB_TEST_EXPECT_STRING(fine.why_not.message, ==, "");
         tb_renderer_set_frame_generation(opened.renderer, TB_FRAME_GENERATION_2X);
         draw(opened.renderer, 1);
         TB_TEST_EXPECT_INT(maker.created, ==, 1);
