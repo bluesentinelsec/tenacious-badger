@@ -530,6 +530,8 @@ colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
 | Shift+D | The next level of DLSS: low is its performance mode, medium balanced, high quality, and ultra DLAA, which draws every pixel |
 | N | [Ray Reconstruction](renderer.md#nvidia-dlss) on or off: whether DLSS or the engine denoises the rays |
 | U | The next level of the engine's own upscaling, which draws where DLSS is off or cannot run: low draws the fewest pixels |
+| C | Compares: draws with the levels kept aside, at first the native preset's, and keeps these; C again goes back |
+| M | Measures every setting, as below; M again stops it |
 | K | The next sky |
 | Space | Stops and starts what moves |
 | T | Stops and starts the camera's tour; a drag turns the camera, and the wheel brings it nearer |
@@ -539,6 +541,13 @@ The panel has the same choices, and reads out the frame rate, the size drawn
 and the size shown, what rays trace or why they do not, the upscaler that ran or why DLSS did not, and the GPU's time for the frame and for each pass, where
 the backend has a clock ([how long passes
 take](render-graph.md#how-long-passes-take)).
+
+**Measuring.** M, or the panel's button, draws the same moments of the yard
+with ray tracing and DLSS each off, at each level and together, thirteen
+settings in all, and gives the options back. It writes `courtyard-results` in the
+working directory: a picture of the last frame of each, and `report.md`, a table
+of the size each drew at, the upscaler that ran or why it did not, and the
+GPU's mean and slowest time over 240 frames.
 
 Its models are in the repository. `python tools/fetch_demo_assets.py` fetches
 photographed skies for it (70 MB, CC0), checked against the digests the

@@ -21,9 +21,6 @@
 /* The tour: how far it swings each way, and seconds to swing over and back. */
 #define COURTYARD_SWING 0.62f
 #define COURTYARD_SWING_SECONDS 36.0
-/* The output the settings are compared at. */
-#define COURTYARD_WIDTH 3840u
-#define COURTYARD_HEIGHT 2160u
 
 const courtyard_preset courtyard_presets[COURTYARD_PRESET_COUNT] = {
     {"Native", COURTYARD_HIGH, COURTYARD_OFF, COURTYARD_OFF, COURTYARD_OFF},
@@ -40,7 +37,9 @@ typedef struct courtyard_scene
     courtyard_level dlss_level; /* and DLSS */
     courtyard_world *world;
     courtyard_panel *panel;
-    courtyard_sky sky; /* the one set */
+    courtyard_measure *measure; /* NULL but while it runs */
+    courtyard_options other;    /* what C compares with */
+    courtyard_sky sky;          /* the one set */
     tb_camera camera;
     float yaw;
     float pitch;
@@ -75,6 +74,11 @@ static bool courtyard_create(tb_host_context *context, void **state)
                                          .output_4k = !info.software,
                                          .moving = true,
                                          .tour = true};
+    scene->other = scene->options;
+    scene->other.shadows = courtyard_presets[0].shadows;
+    scene->other.ray_tracing = courtyard_presets[0].ray_tracing;
+    scene->other.upscaling = courtyard_presets[0].upscaling;
+    scene->other.dlss = courtyard_presets[0].dlss;
     scene->ray_level = scene->options.ray_tracing;
     scene->dlss_level = scene->options.dlss;
     scene->sky = COURTYARD_SKY_COUNT;
@@ -98,6 +102,10 @@ static void courtyard_destroy(tb_host_context *context, void *state)
     if (scene == NULL)
     {
         return;
+    }
+    if (scene->measure != NULL)
+    {
+        courtyard_measure_stop(scene->measure, &scene->options);
     }
     courtyard_panel_destroy(context, scene->panel);
     courtyard_world_destroy(scene->world);
@@ -170,11 +178,40 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     }
 }
 
+/* Start, go on with or end the measurement, as the options ask. */
+static void courtyard_measure_frame(tb_host_context *context, courtyard_scene *scene)
+{
+    double seconds = 0.0;
+
+    if (scene->options.measuring && scene->measure == NULL)
+    {
+        scene->measure = courtyard_measure_start(context, &scene->options);
+    }
+    if (scene->measure == NULL)
+    {
+        return;
+    }
+    if (scene->options.measuring &&
+        courtyard_measure_update(context, scene->measure, &scene->options, &seconds))
+    {
+        scene->seconds = seconds;
+        scene->tour_seconds = seconds;
+        courtyard_panel_refresh(scene->panel);
+        courtyard_panel_say(scene->panel, courtyard_measure_text(scene->measure));
+        return;
+    }
+    courtyard_measure_stop(scene->measure, &scene->options);
+    scene->measure = NULL;
+    courtyard_panel_refresh(scene->panel);
+}
+
 static void courtyard_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
     courtyard_scene *const scene = state;
-    const double seconds = time->paused ? 0.0 : time->frame_seconds;
+    double seconds = time->paused ? 0.0 : time->frame_seconds;
 
+    courtyard_measure_frame(context, scene);
+    seconds = scene->measure != NULL ? 0.0 : seconds; /* the measurement's own */
     if (scene->options.sky != scene->sky)
     {
         scene->sky = scene->options.sky;
@@ -195,7 +232,9 @@ static void courtyard_draw(tb_host_context *context, void *state, const tb_host_
     courtyard_scene *const scene = state;
 
     courtyard_world_draw(scene->world, scene->seconds);
-    courtyard_panel_draw(context, scene->panel, time, scene->panel_shown);
+    courtyard_panel_draw(context, scene->panel, time,
+                         scene->panel_shown && (scene->measure == NULL ||
+                                                courtyard_measure_shows_panel(scene->measure)));
 }
 
 /* Change the option a key stands for; false for a key that stands for none. */
@@ -250,8 +289,36 @@ static void courtyard_change_level(courtyard_level *level, courtyard_level *kept
     *level = *level == COURTYARD_OFF ? *kept : COURTYARD_OFF;
 }
 
+/* Draw with the levels kept aside, and keep these. */
+static void courtyard_compare(courtyard_scene *scene)
+{
+    const courtyard_options shown = scene->options;
+
+    scene->options.shadows = scene->other.shadows;
+    scene->options.ray_tracing = scene->other.ray_tracing;
+    scene->options.upscaling = scene->other.upscaling;
+    scene->options.dlss = scene->other.dlss;
+    scene->options.reconstruction = scene->other.reconstruction;
+    scene->other = shown;
+    courtyard_panel_refresh(scene->panel);
+}
+
 static bool courtyard_key(courtyard_scene *scene, tb_key key, bool shift)
 {
+    if (key == TB_KEY_M)
+    {
+        scene->options.measuring = !scene->options.measuring;
+        return true;
+    }
+    if (scene->measure != NULL)
+    {
+        return false; /* it chooses the options */
+    }
+    if (key == TB_KEY_C)
+    {
+        courtyard_compare(scene);
+        return true;
+    }
     if (key == TB_KEY_D)
     {
         courtyard_change_level(&scene->options.dlss, &scene->dlss_level, COURTYARD_ULTRA, shift);
@@ -340,6 +407,10 @@ static bool courtyard_event(tb_host_context *context, void *state, const tb_wind
     if (scene->panel_shown && courtyard_panel_event(scene->panel, event))
     {
         return true;
+    }
+    if (scene->measure != NULL)
+    {
+        return false;
     }
     return courtyard_drag(scene, event);
 }
