@@ -815,6 +815,30 @@ TB_API void tb_mesh_generate(tb_mesh_shape shape, uint32_t detail, tb_mesh_verte
  * @param mesh The mesh, or NULL to do nothing. */
 TB_API void tb_mesh_destroy(tb_renderer *renderer, tb_mesh *mesh);
 
+/**
+ * @brief Say what object the draws that follow are of, so that each is
+ * matched with the same draw of the last frame and what moves is followed:
+ * temporal anti-aliasing then finds where every pixel of it was, where a
+ * draw of no object is taken to have moved with the camera alone.
+ *
+ * An object's draws of a frame are matched with those of the last in the
+ * order they are made, each to one of the same mesh. An object is named once
+ * a frame, before all of its draws, of whatever kind: meshes, skinned
+ * meshes, or a model (badger/render_model.h).
+ *
+ * @code
+ * tb_renderer_set_object(renderer, ship_id);
+ * tb_renderer_draw_mesh(renderer, hull, transform, color);
+ * tb_renderer_draw_mesh(renderer, turret, turret_transform, color);
+ * tb_renderer_set_object(renderer, 0);
+ * @endcode
+ * @param renderer Required; inside a frame. Each frame begins with none.
+ * @param object Any number the caller keeps for the object from frame to
+ * frame, or 0 for none. An object that jumps is given a new one, or its
+ * path across the view is taken for motion.
+ */
+TB_API void tb_renderer_set_object(tb_renderer *renderer, uint64_t object);
+
 /** @brief How a mesh is shaded. */
 typedef enum tb_mesh_shading
 {

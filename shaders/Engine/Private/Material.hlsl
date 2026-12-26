@@ -8,7 +8,7 @@
 // the lighting pass lights: its base color; its normal, octahedrally
 // encoded (Cigolle et al., "A Survey of Efficient Representations for
 // Independent Unit Vectors", 2014); and its metallic, roughness, ambient
-// occlusion, and whether it is lit; and the light it gives.
+// occlusion, and whether it is lit; the light it gives; and its motion.
 //
 // A normal goes to the world by the model matrix's cofactors, which keep it
 // square to a surface that is scaled more one way than another. A mesh that
@@ -21,18 +21,24 @@
 struct MaterialConstants
 {
     float4x4 Clip; float4x4 Model; float4 Color; float4 Surface; float4 UV; uint4 Textures;
-    float4 Emissive; float4 Extra; uint4 More;
+    float4 Emissive; float4 Extra; uint4 More; float4x4 Previous;
 };
 #define FLAG_TWO_SIDED 1u
 #define FLAG_MIRRORED 2u
 ConstantBuffer<MaterialConstants> Draw : register(b1);
-struct VertexIn { float3 Position : POSITION; float3 Normal : NORMAL; float2 UV : TEXCOORD0; };
+struct VertexIn
+{
+    float3 Position : POSITION; float3 Normal : NORMAL; float2 UV : TEXCOORD0;
+    float3 Previous : PREVIOUS;
+};
 struct VertexOut
 {
     float4 Position : SV_Position;
     float3 World : TEXCOORD1;
     float3 Normal : NORMAL;
     float2 UV : TEXCOORD0;
+    float3 Now : TEXCOORD2;
+    float3 Before : TEXCOORD3;
 };
 struct GBuffer
 {
@@ -40,6 +46,7 @@ struct GBuffer
     float2 Normal : SV_Target1;
     float4 Surface : SV_Target2;
     float4 Emissive : SV_Target3;
+    float2 Motion : SV_Target4;
 };
 VertexOut MainVS(VertexIn input)
 {
@@ -54,7 +61,23 @@ VertexOut MainVS(VertexIn input)
                dot(cross(row0, row1), input.Normal));
     output.Normal = (Draw.More.z & FLAG_MIRRORED) != 0 ? -normal : normal;
     output.UV = input.UV * Draw.UV.xy + Draw.UV.zw;
+    const float4 now = output.Position;
+    const float4 before = mul(Draw.Previous, float4(input.Previous, 1));
+    output.Now = float3(now.xy - Draw.Extra.yz * now.w, now.w);
+    output.Before = float3(before.xy, before.w);
     return output;
+}
+// How far a pixel moved since the last frame, in the scene's texture
+// coordinates, from where it is to where it was, without the jitter of
+// either. One that was behind the camera is said to have been off the view.
+float2 MotionOf(float3 now, float3 before)
+{
+    if (before.z <= 0.0)
+    {
+        return float2(2, 2);
+    }
+    const float2 moved = before.xy / before.z - now.xy / now.z;
+    return clamp(moved * float2(0.5, -0.5), -2.0, 2.0);
 }
 float3 BendNormal(float3 normal, float3 position, float2 uv, float3 bent)
 {
@@ -114,6 +137,7 @@ GBuffer WriteSurface(VertexOut input, bool front, float4 base)
                             Draw.Surface.w);
     output.Emissive =
         float4(emissive_map.Sample(filter, input.UV).rgb * Draw.Emissive.rgb, 1);
+    output.Motion = MotionOf(input.Now, input.Before);
     return output;
 }
 float4 BaseColor(VertexOut input)

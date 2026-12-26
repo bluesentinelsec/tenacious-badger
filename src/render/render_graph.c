@@ -508,7 +508,8 @@ static bool tb_rg_same_texture(const tb_rhi_texture_desc *a, const tb_rhi_textur
 {
     return a->kind == b->kind && a->format == b->format && a->width == b->width &&
            a->height == b->height && a->layers == b->layers && a->mips == b->mips &&
-           a->samples == b->samples && a->usage == b->usage;
+           a->samples == b->samples && a->usage == b->usage &&
+           memcmp(a->clear, b->clear, sizeof(a->clear)) == 0;
 }
 
 static bool tb_rg_same_buffer(const tb_rhi_buffer_desc *a, const tb_rhi_buffer_desc *b)

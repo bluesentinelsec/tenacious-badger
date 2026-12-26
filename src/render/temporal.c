@@ -1,7 +1,7 @@
 /* Temporal anti-aliasing, and the render scale it upsamples from: each
  * frame's projection is jittered by a fraction of a pixel along Halton's
  * sequence, and a full-screen pass at the size of the scene's rectangle blends the frame
- * with the last, reprojected by the camera's motion and clamped to the
+ * with the last, reprojected by each pixel's motion and clamped to the
  * frame's neighbourhood, into a history that is the next frame's last. */
 #include "renderer_internal.h"
 
@@ -37,6 +37,7 @@ typedef struct tb_temporal_indices
     uint32_t depth;
     uint32_t history;
     uint32_t sampler;
+    uint32_t motion;
 } tb_temporal_indices;
 
 /* ---------------------------------------------------------------------------
@@ -85,6 +86,7 @@ void tb_renderer_camera_cut(tb_renderer *renderer)
 {
     TB_ASSERT(renderer != NULL);
     renderer->history_valid = false;
+    renderer->previous_clip_known = false;
 }
 
 static void tb_temporal_destroy_history(tb_renderer *renderer)
@@ -176,6 +178,7 @@ static void tb_temporal_execute(const tb_render_graph_pass_context *pass)
         .scene = tb_temporal_index(pass, recording->scene),
         .depth = tb_temporal_index(pass, recording->depth),
         .history = tb_temporal_index(pass, recording->history),
+        .motion = tb_temporal_index(pass, recording->motion),
         .sampler = tb_rhi_sampler_index(renderer->device, renderer->canvas_samplers[0])};
 
     tb_rhi_cmd_pipeline(pass->list, renderer->temporal_pipeline);
@@ -205,7 +208,9 @@ void tb_renderer_temporal_record(tb_renderer *renderer, tb_temporal_recording *r
         (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
     pass.accesses[2] =
         (tb_render_graph_access){.texture = recording->history, .state = TB_RHI_STATE_SHADER_READ};
-    pass.access_count = 3;
+    pass.accesses[3] =
+        (tb_render_graph_access){.texture = recording->motion, .state = TB_RHI_STATE_SHADER_READ};
+    pass.access_count = 4;
     pass.colors[0] = (tb_render_graph_color){.texture = recording->output, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
@@ -214,6 +219,7 @@ void tb_renderer_temporal_record(tb_renderer *renderer, tb_temporal_recording *r
 void tb_renderer_temporal_end_frame(tb_renderer *renderer, tb_mat4 clip)
 {
     renderer->previous_clip = clip;
+    renderer->previous_clip_known = true;
     renderer->previous_projection = renderer->camera.projection;
     renderer->previous_render_width = renderer->render_width;
     renderer->previous_render_height = renderer->render_height;

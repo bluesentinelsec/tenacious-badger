@@ -803,7 +803,8 @@ TB_TEST(rhi_vulkan, the_engine_shaders_make_pipelines)
         {.semantic = "POSITION", .format = TB_RHI_FORMAT_R32G32B32_FLOAT},
         {.semantic = "NORMAL", .format = TB_RHI_FORMAT_R32G32B32_FLOAT, .offset = 12},
         {.semantic = "TEXCOORD", .format = TB_RHI_FORMAT_R32G32_FLOAT, .offset = 24},
-        {.semantic = "COLOR", .format = TB_RHI_FORMAT_R32G32B32A32_FLOAT, .offset = 32}};
+        {.semantic = "COLOR", .format = TB_RHI_FORMAT_R32G32B32A32_FLOAT, .offset = 32},
+        {.semantic = "PREVIOUS", .format = TB_RHI_FORMAT_R32G32B32_FLOAT}};
     size_t made = 0;
     for (size_t i = 0; i < manifest.entry_count; i++)
     {

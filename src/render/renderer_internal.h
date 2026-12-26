@@ -31,14 +31,19 @@ struct tb_shader_library;
 #define TB_RENDERER_DEPTH_FORMAT TB_RHI_FORMAT_D32_FLOAT
 /* The raster lighting mode's targets: the scene's light, in linear HDR,
  * and the G-buffer's base color, octahedral normal, and surface (metallic,
- * roughness, ambient occlusion, and 1 for lit or 0 for unlit), and the
- * light it gives. */
+ * roughness, ambient occlusion, and 1 for lit or 0 for unlit), the light
+ * it gives, and its motion. */
 #define TB_RENDERER_SCENE_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
 #define TB_RENDERER_BASE_COLOR_FORMAT TB_RHI_FORMAT_R8G8B8A8_SRGB
 #define TB_RENDERER_NORMAL_FORMAT TB_RHI_FORMAT_R16G16_FLOAT
 #define TB_RENDERER_SURFACE_FORMAT TB_RHI_FORMAT_R8G8B8A8_UNORM
 #define TB_RENDERER_EMISSIVE_FORMAT TB_RHI_FORMAT_R11G11B10_FLOAT
-#define TB_RENDERER_GBUFFER_TARGETS 4u
+/* How far each pixel moved since the last frame, in the scene's texture
+ * coordinates; TB_RENDERER_NO_MOTION where no mesh was drawn. */
+#define TB_RENDERER_MOTION_FORMAT TB_RHI_FORMAT_R16G16_FLOAT
+#define TB_RENDERER_NO_MOTION 4.0f
+#define TB_RENDERER_GBUFFER_TARGETS 5u
+#define TB_RENDERER_GBUFFER_MOTION 4u
 /* The render scale's bounds. */
 #define TB_RENDERER_MIN_RENDER_SCALE 0.25f
 #define TB_RENDERER_MAX_RENDER_SCALE 2.0f
@@ -72,6 +77,28 @@ struct tb_mesh
     tb_rhi_buffer indices;
     uint32_t index_count;
 };
+
+/* A draw of an object, kept for the next frame's draw of it (motion.c). */
+typedef struct tb_motion_draw
+{
+    uint64_t object; /* never 0 */
+    uint32_t part;   /* which of the object's draws, in order */
+    const tb_mesh *mesh;
+    tb_mat4 transform;
+    bool skinned;
+    bool on_cpu;             /* skinned, and on the CPU */
+    uint64_t skinned_offset; /* bytes into the frame's skinned vertices, of either kind */
+} tb_motion_draw;
+
+/* A frame's draws of objects, and where each is among them. */
+typedef struct tb_motion_frame
+{
+    tb_motion_draw *draws;
+    size_t count;
+    size_t capacity;
+    size_t *slots; /* one more than a draw's index, by hash; 0 for none */
+    size_t slot_count;
+} tb_motion_frame;
 
 /* A draw's constants, as the mesh shader's DrawConstants lays them out. */
 typedef struct tb_renderer_draw_constants
@@ -109,8 +136,12 @@ typedef struct tb_renderer_draw
     tb_mesh_shading shading;
     uint64_t constants;      /* where in the frame's uploads; UINT64_MAX when they ran out */
     bool skinned;            /* its vertices are the frame's skinned vertices, not its mesh's */
-    bool skinned_on_cpu;     /* skinned, and they are in the frame's uploads */
-    uint64_t skinned_offset; /* bytes into the frame's skinned vertices, or its uploads */
+    bool skinned_on_cpu;     /* skinned, and they are the frame's skinned on the CPU */
+    uint64_t skinned_offset; /* bytes into the frame's skinned vertices, of either kind */
+    /* The same of the last frame, or of this one where it is not known. */
+    tb_mat4 previous_transform;
+    uint64_t previous_offset;
+    bool previous_skinned; /* `previous_offset` is into the last frame's */
 } tb_renderer_draw;
 
 /* A skinned draw of the frame, which the skinning pass skins. */
@@ -238,6 +269,7 @@ struct tb_renderer
     bool history_valid;       /* the one not written holds the last frame */
     uint32_t jitter_frame;    /* frames jittered, for the Halton sequence */
     tb_mat4 previous_clip;    /* the last frame's clip, unjittered */
+    bool previous_clip_known; /* there was one, and no cut since */
     tb_camera_projection previous_projection;
     uint32_t previous_render_width; /* the last frame's render size */
     uint32_t previous_render_height;
@@ -274,17 +306,29 @@ struct tb_renderer
     tb_sky sky;                   /* behind every frame, until changed */
     tb_rhi_pipeline sky_pipeline; /* none without bindless resources */
 
+    /* Motion (motion.c): this frame's draws of objects and the last's. */
+    tb_motion_frame motion[2];
+    uint32_t motion_written; /* which is this frame's */
+    uint64_t object;         /* what the draws that follow are of; 0 for none */
+    uint32_t object_part;    /* how many draws of it there were */
+
     tb_rhi_pipeline skin_pipeline; /* none where the GPU cannot skin */
-    tb_renderer_skin *skins;       /* this frame's, for the skinning pass */
+    /* The skinned vertices of this frame and the last, by motion_written. */
+    tb_rhi_buffer skinned_vertices[2];
+    uint64_t skinned_capacity[2]; /* their bytes */
+    tb_rhi_state skinned_state[2];
+    tb_renderer_skin *skins; /* this frame's, for the skinning pass */
     size_t skin_count;
     size_t skin_capacity;
     uint64_t skinned_bytes; /* of the frame's skinned vertices */
     /* Why the GPU cannot skin, so that the CPU does; "" when it can. */
     char skin_unavailable[TB_RHI_MESSAGE_CAPACITY];
-    bool skin_cpu_forced;        /* the CPU skins from the next frame on */
-    bool skin_on_cpu;            /* the CPU skins this frame */
-    tb_mesh_vertex *cpu_skinned; /* a draw's vertices, skinned on the CPU */
-    size_t cpu_skinned_capacity;
+    bool skin_cpu_forced; /* the CPU skins from the next frame on */
+    bool skin_on_cpu;     /* the CPU skins this frame */
+    /* What the CPU skinned this frame and the last, by motion_written. */
+    tb_mesh_vertex *cpu_skinned[2];
+    size_t cpu_skinned_count[2];
+    size_t cpu_skinned_capacity[2];
 
     tb_canvas_batch canvas;            /* this frame's 2D */
     tb_rhi_pipeline canvas_pipeline;   /* none without bindless resources */
@@ -340,6 +384,7 @@ typedef struct tb_skinning_recording
 {
     tb_renderer *renderer;
     tb_render_graph_buffer vertices; /* what it writes; none when nothing is skinned */
+    tb_render_graph_buffer previous; /* the last frame's; none when there are none */
 } tb_skinning_recording;
 
 /* The canvas's draw into one target in a frame being recorded. */
@@ -424,11 +469,19 @@ void tb_renderer_materials_begin_frame(tb_renderer *renderer);
 tb_renderer_draw tb_renderer_material_draw(const tb_mesh *mesh, tb_mat4 transform,
                                            const tb_material *material);
 
+/* What the G-buffer's draws of a frame are seen through. */
+typedef struct tb_renderer_view
+{
+    tb_mat4 clip;          /* jittered, as the scene is drawn */
+    tb_mat4 previous_clip; /* the last frame's, unjittered */
+    tb_vec2 jitter;        /* what `clip` is moved by, in clip space a unit of w */
+} tb_renderer_view;
+
 /* Write a draw's constants for the G-buffer to the frame's uploads, of its
  * material or, for a draw of a color, of a plain material of that color:
  * their offset, or UINT64_MAX when the uploads are full. */
 uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_draw *draw,
-                                     tb_mat4 clip);
+                                     const tb_renderer_view *view);
 
 /* The pipeline that draws a draw into the G-buffer: by its material's sides
  * and cutoff, and by whether its transform mirrors it. */
@@ -550,6 +603,7 @@ typedef struct tb_temporal_recording
     uint64_t constants;            /* in the frame's uploads; UINT64_MAX for none */
     tb_render_graph_texture scene; /* what it reads */
     tb_render_graph_texture depth;
+    tb_render_graph_texture motion;
     tb_render_graph_texture history; /* the last frame's */
     tb_render_graph_texture output;  /* what it writes, the next frame's history */
 } tb_temporal_recording;
@@ -558,8 +612,8 @@ typedef struct tb_temporal_recording
  * unjittered clip are these: their offset in its uploads, or UINT64_MAX. */
 uint64_t tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 clip);
 
-/* Add the temporal pass, which reads `recording->scene` and `->depth`, to
- * the frame's graph: `recording->output` is what it writes, at the
+/* Add the temporal pass, which reads `recording->scene`, `->depth` and
+ * `->motion`, to the frame's graph: `recording->output` is what it writes, at the
  * output's size. `recording` lives until the graph is executed. */
 void tb_renderer_temporal_record(tb_renderer *renderer, tb_temporal_recording *recording);
 
@@ -567,14 +621,33 @@ void tb_renderer_temporal_record(tb_renderer *renderer, tb_temporal_recording *r
  * frame's to read. */
 void tb_renderer_temporal_end_frame(tb_renderer *renderer, tb_mat4 clip);
 
+/* Turn the last frame's draws of objects over, at the start of a frame
+ * (motion.c). */
+void tb_renderer_motion_begin_frame(tb_renderer *renderer);
+
+/* Fill in where a draw's object was in the last frame, and keep where it is
+ * for the next. */
+void tb_renderer_motion_follow(tb_renderer *renderer, tb_renderer_draw *draw);
+
+/* Forget every object and the last frame's view: what is on the GPU was
+ * made again. */
+void tb_renderer_motion_forget(tb_renderer *renderer);
+void tb_renderer_motion_destroy(tb_renderer *renderer);
+
 /* The skinning pipeline (skinning.c), or, where it cannot be made, why the
  * CPU skins instead; logged. A GPU that cannot skin is a capability
  * missing, so this returns TB_RHI_OK. */
 tb_rhi_result tb_renderer_skinning_create(tb_renderer *renderer, tb_rhi_error *error);
 void tb_renderer_skinning_destroy(tb_renderer *renderer);
 
-/* Forget the last frame's skinned draws. */
+/* Turn the last frame's skinned vertices over, after the frame's motion is
+ * begun. */
 void tb_renderer_skinning_begin_frame(tb_renderer *renderer);
+
+/* Copy what the CPU skinned to the frame's uploads: `offset` receives where
+ * this frame's begins, and `previous` the last frame's, each UINT64_MAX for
+ * none or no room. */
+void tb_renderer_skinning_upload(tb_renderer *renderer, uint64_t *offset, uint64_t *previous);
 
 /* Add the pass that skins the frame's skinned draws, before the scene
  * pass, which reads `recording->vertices`. `recording` lives until the

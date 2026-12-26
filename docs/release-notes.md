@@ -1327,3 +1327,8 @@ with the content `TB_TEXTURE_LIGHT`.
 JPEG files are read wherever images are, baseline and progressive
 ([JPEG files](media.md#jpeg-files)): by the bitmaps, the canvas, the GUI and
 models.
+
+What moves stays sharp under temporal anti-aliasing: `tb_renderer_set_object()`
+names the object that the draws after it are of, and each of its pixels is then
+followed from where it was in the last frame, skinned meshes' too
+([resolution and anti-aliasing](renderer.md#resolution-and-anti-aliasing)).
