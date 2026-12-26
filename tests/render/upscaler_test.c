@@ -320,3 +320,26 @@ TB_TEST(rhi_native, a_backend_without_objects_says_so)
     tb_rhi_texture_destroy(device, texture);
     tb_rhi_device_destroy(device);
 }
+
+/* DLSS is there to be named on every platform, and where it cannot run, as
+ * on a device that is not Direct3D 12's, it says why and makes nothing. */
+TB_TEST(upscaler, dlss_says_why_it_does_not_run)
+{
+    const tb_upscaler *const dlss = tb_upscaler_dlss();
+    const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_NULL};
+    tb_rhi_device *device = NULL;
+    tb_upscaler_error error = {0};
+    void *state = &upscaler;
+
+    TB_TEST_EXPECT_STRING(dlss->name, ==, "dlss");
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create(&options, &device, NULL), ==, TB_RHI_OK);
+    TB_TEST_EXPECT(!dlss->available(device, &error));
+    TB_TEST_EXPECT_UINT(tb_str_find(error.message, 0, TB_STR_END, "Direct3D 12"), !=,
+                        TB_STR_NOT_FOUND);
+    error = (tb_upscaler_error){0};
+    TB_TEST_EXPECT(!dlss->create(device, NULL, &state, &error));
+    TB_TEST_EXPECT(state == NULL);
+    TB_TEST_EXPECT_UINT(tb_str_find(error.message, 0, TB_STR_END, "Direct3D 12"), !=,
+                        TB_STR_NOT_FOUND);
+    tb_rhi_device_destroy(device);
+}

@@ -91,13 +91,21 @@ typedef struct tb_light
     float inner_angle;
     /** Spot: radians from its axis where its light ends; less than π/2. */
     float outer_angle;
-    /** What it lights casts shadows. Of the scene's lights, the brightest
-     * directional one that may casts them now. */
+    /** What it lights casts shadows. Without ray tracing, only the brightest
+     * directional light that may does; with it, so do the first three others. */
     bool casts_shadow;
+    /** Point and spot: meters from its middle to its edge, which soften the
+     * shadows that rays trace; a ray to it ends there. 0 or more. */
+    float source_radius;
+    /** Directional: radians from its middle to its edge, as it is seen: what
+     * softens its traced shadows. 0 or more, less than π/4. */
+    float source_angle;
 } tb_light;
 
 /** @brief A white point light of intensity 1 at the origin, reaching 10
- * meters, that casts shadows; as a spot, a cone of 20 degrees fading from 15, pointing down. */
+ * meters, of a source 5 cm in radius, that casts shadows; as a directional
+ * light, as large as the sun is seen; as a spot, a cone of 20 degrees fading from 15, pointing
+ * down. */
 #define TB_LIGHT_INIT                                                                              \
     {.kind = TB_LIGHT_POINT,                                                                       \
      .color = {1.0f, 1.0f, 1.0f},                                                                  \
@@ -106,7 +114,9 @@ typedef struct tb_light
      .range = 10.0f,                                                                               \
      .inner_angle = 0.2618f,                                                                       \
      .outer_angle = 0.3491f,                                                                       \
-     .casts_shadow = true}
+     .casts_shadow = true,                                                                         \
+     .source_radius = 0.05f,                                                                       \
+     .source_angle = 0.00465f}
 
 /** @brief A light of a renderer's scene. Zero names none. */
 typedef struct tb_light_id

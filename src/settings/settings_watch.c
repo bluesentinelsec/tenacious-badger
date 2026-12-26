@@ -8,7 +8,11 @@
  * another file over it. So any settled change is a reason to look at the
  * file itself, and it is loaded again when its name was reported, or when
  * its size or its time of writing is not what it was when it was last
- * looked at. */
+ * looked at.
+ *
+ * What was read is applied only if the file was left alone meanwhile. One
+ * that changed as it was read may be half written, or empty before its
+ * first byte: its change has yet to settle, and it is read again then. */
 #include "settings_internal.h"
 
 #include "badger/assert.h"
@@ -37,6 +41,10 @@ struct tb_settings_watch
     size_t path_length;
     char *name;
     tb_settings_stamp stamp;
+    /* Of the changes that have settled and are not answered yet: whether
+     * there is any, and whether one of them named the file. */
+    bool has_settled;
+    bool is_named;
     bool unknown_is_fault;
     tb_settings_reload_function *on_reload;
     void *context;
@@ -131,21 +139,13 @@ tb_watch_result tb_settings_watch_file(tb_settings *settings, tb_setting_layer l
     return TB_WATCH_OK;
 }
 
-tb_watch_result tb_settings_watch_poll(tb_settings_watch *watch)
+/* Takes every change that has settled: one look at the file answers for all
+ * of them. */
+static void tb_settings_watch_take_settled(tb_settings_watch *watch)
 {
     tb_watcher_change change = {0};
-    tb_settings_stamp stamp = {0};
     tb_watch_result result = TB_WATCH_OK;
-    bool has_settled = false;
-    bool is_named = false;
 
-    TB_ASSERT(watch != NULL);
-    if (watch->ended != TB_WATCH_OK)
-    {
-        return watch->ended;
-    }
-    /* Every change that has settled is taken: one look at the file answers
-     * for all of them. */
     for (;;)
     {
         result = tb_watcher_next(watch->watcher, 0, &change);
@@ -153,32 +153,68 @@ tb_watch_result tb_settings_watch_poll(tb_settings_watch *watch)
         {
             break;
         }
-        has_settled = true;
+        watch->has_settled = true;
         if (change.kind != TB_WATCHER_RESCAN && tb_str_equal(change.path.data, watch->name))
         {
-            is_named = true;
+            watch->is_named = true;
         }
     }
     if (result != TB_WATCH_TIMEOUT)
     {
         watch->ended = result;
     }
-    if (!has_settled)
+}
+
+/* Whether the file has changed since it looked as `before`. The system may
+ * name it as the caller does not, which its size and time of writing tell. */
+static bool tb_settings_watch_changed_since(tb_settings_watch *watch,
+                                            const tb_settings_stamp *before)
+{
+    const tb_settings_stamp now = tb_settings_watch_look(watch);
+
+    tb_settings_watch_take_settled(watch);
+    return watch->is_named || !tb_settings_stamp_equal(&now, before) ||
+           (watch->ended == TB_WATCH_OK && tb_watcher_is_pending(watch->watcher, watch->name));
+}
+
+tb_watch_result tb_settings_watch_poll(tb_settings_watch *watch)
+{
+    tb_settings_stamp stamp = {0};
+    tb_fs_buffer buffer = {0};
+    tb_fs_result file = TB_FS_OK;
+    bool is_named = false;
+
+    TB_ASSERT(watch != NULL);
+    if (watch->ended != TB_WATCH_OK)
     {
-        return result;
+        return watch->ended;
     }
+    tb_settings_watch_take_settled(watch);
+    if (!watch->has_settled)
+    {
+        return watch->ended != TB_WATCH_OK ? watch->ended : TB_WATCH_TIMEOUT;
+    }
+    is_named = watch->is_named;
+    watch->has_settled = false;
+    watch->is_named = false;
     stamp = tb_settings_watch_look(watch);
     if (!is_named && tb_settings_stamp_equal(&stamp, &watch->stamp))
     {
         /* Something else in the directory changed. */
-        return result;
+        return watch->ended != TB_WATCH_OK ? watch->ended : TB_WATCH_TIMEOUT;
     }
     watch->stamp = stamp;
     /* The file changed, and may still be being replaced: it is tried again
      * for a moment before it is reported unread. */
-    (void)tb_settings_reload_path(watch->settings, watch->layer, tb_settings_watch_path(watch),
-                                  &watch->retry, watch->unknown_is_fault, watch->on_reload,
-                                  watch->context);
+    file = tb_fs_read_changed_file(tb_settings_watch_path(watch), NULL, TB_SETTINGS_FILE_LIMIT,
+                                   &watch->retry, &buffer);
+    if (tb_settings_watch_changed_since(watch, &stamp))
+    {
+        tb_fs_buffer_free(&buffer);
+        return TB_WATCH_TIMEOUT;
+    }
+    (void)tb_settings_reload_read(watch->settings, watch->layer, file, &buffer,
+                                  watch->unknown_is_fault, watch->on_reload, watch->context);
     return TB_WATCH_OK;
 }
 

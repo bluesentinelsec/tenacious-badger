@@ -875,9 +875,10 @@ whether it was built for it: `tb_runtime_check()` and the
 `bin/Shaders`, and `badger_target_shaders(<target>)` copies them beside a
 program that draws, from an installed SDK or from FetchContent with
 `TB_BUILD_SHADERS` on; a renderer with neither a library nor a compiler
-names the file it looked for. `docs/api-symbols.txt` lists every exported
-function, so that a change to the interface is a line of a diff. See
-[consuming](consuming.md).
+names the file it looked for. Programs built into one directory may be given
+them at the same time, as a parallel build does. `docs/api-symbols.txt`
+lists every exported function, so that a change to the interface is a line of
+a diff. See [consuming](consuming.md).
 
 **Breaking:** `TB_MODULE_ABI` is removed. There is one ABI version,
 `TB_ABI_VERSION`, in `badger/runtime.h`, which `badger/module.h` includes.
@@ -1118,7 +1119,10 @@ offers (0, 1, 2, 4, 8 or 16), as `tb_renderer_set_anisotropy()` does (#754).
 Files: the new `tb_fs_read_changed_file()`, the productivity layer over
 `tb_fs_read_file()`, tries a changed file again while it is not found or
 refused (100 ms by default, set by `tb_fs_retry_options`), and the followed
-settings file reads through it (`tb_settings_watch_options.retry`).
+settings file reads through it (`tb_settings_watch_options.retry`). A
+followed settings file that is still being written is never loaded: a retry
+could meet it empty and give every setting its default. The new
+`tb_watcher_is_pending()` says whether a path has changed and not settled.
 `tb_file_flush()` on a handle opened only to read succeeds and does nothing
 on every platform; Windows used to fail. `tb_file_size()` reports a
 negative system size as `TB_FS_TOO_LARGE` on Windows too.
@@ -1341,6 +1345,11 @@ the brightest directional light whose new `casts_shadow` is set, as
 macro has none. On OpenGL and Metal, a pixel shader may give no color and only
 discard, and on Apple's OpenGL a pipeline may have no pixel shader.
 
+The shader compiler knows HLSL's ray tracing constants (`RAY_FLAG_NONE`,
+`COMMITTED_TRIANGLE_HIT` and the rest), with DXC's values. A shader that
+defines one of them as a macro still compiles; one that declares it as a
+global of its own no longer does, as in DXC.
+
 The GPU's work is timed: `tb_render_graph_timings()` says how long each pass of
 the last finished frame took, and `tb_rhi_cmd_timestamp()` writes the GPU's
 clock from a command list ([how long passes take](render-graph.md#how-long-passes-take)).
@@ -1357,3 +1366,34 @@ new `upscaler` and `upscaler_mode`
 ([other upscalers](renderer.md#other-upscalers)). `badger/rhi_native.h` gives
 D3D12's own objects behind the RHI's
 ([the graphics API's own objects](rhi.md#the-graphics-apis-own-objects)).
+
+DLSS Super Resolution draws the output's frame from a smaller one on a GeForce
+RTX: `tb_upscaler_dlss()`, or `graphics.upscaler=dlss`
+([NVIDIA DLSS](renderer.md#nvidia-dlss)). NVIDIA's libraries are not part of the
+engine: `tools/fetch_streamline.py` fetches them, they are loaded while the
+program runs, and without them the engine's own upscaler draws and says why. The
+courtyard demo turns it on and off with D.
+
+Rays are traced on D3D12: `badger/rhi_rays.h` makes and builds acceleration
+structures, which shaders find by index and trace through with `RayQuery`
+([acceleration structures](rhi.md#acceleration-structures)). A device says it
+has them by `TB_RHI_FEATURE_RAY_QUERY`. `TB_RHI_STATE_GEOMETRY` is the state of
+vertices and indices that draws, shaders and builds all read.
+
+The hybrid lighting mode traces rays on D3D12: the lights' shadows, reflections
+of the scene, and the light that bounces between surfaces, each denoised and
+each turned on by itself, by `ray_shadows`, `ray_reflections` and `ray_bounce`
+of `tb_renderer_quality`, or by `graphics.lighting=hybrid` and the new
+`graphics.ray_traced_*` settings ([ray tracing](renderer.md#ray-tracing)).
+`tb_renderer_capabilities` says whether a device can, and why not. `tb_light`
+gains `source_radius` and `source_angle`, the size of a light, which soften its
+traced shadows; a light written without `TB_LIGHT_INIT` has the sharpest.
+`tb_rhi_ray_instance` gains `cut_out`. A line of a shader manifest may name the
+one backend its shader is for, as `@d3d12`. The courtyard demo turns rays on
+and off with R.
+
+Path tracing draws in real time on D3D12: `path_tracing` of
+`tb_renderer_quality`, or `graphics.lighting=path_tracing`, which until now drew
+as `hybrid`. Reflections and bounced light are followed from surface to surface
+([ray tracing](renderer.md#ray-tracing)). It is the courtyard demo's "ultra"
+level of ray tracing.

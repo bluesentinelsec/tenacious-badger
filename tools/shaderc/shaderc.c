@@ -221,6 +221,11 @@ static bool shaderc_build(const shaderc_backend *backend, const tb_shader_manife
         {
             continue; /* The macOS 4.1 core profile has no compute stage. */
         }
+        if (manifest->entries[index].backend != NULL &&
+            !tb_str_equal(manifest->entries[index].backend, backend->name))
+        {
+            continue; /* It needs what another backend has. */
+        }
         work.shaders[count++].entry = &manifest->entries[index];
     }
     tb_jobs_for(jobs, count, 1, shaderc_compile_range, &work);
@@ -423,7 +428,8 @@ static const tb_cli_command shaderc_program = {
                    "shader library for each backend. The engine finds them there by the same "
                    "keys it compiles them by at run time, and both share the shader cache.\n\n",
     .epilog = "A manifest lists a shader on each line: its virtual path, its stage, its entry "
-              "point, and any defines, as NAME or NAME=VALUE. A # begins a comment. See "
+              "point, and any defines, as NAME or NAME=VALUE. @NAME after the entry point "
+              "keeps it to one backend's library. A # begins a comment. See "
               "docs/shader-cache.md.\n\n",
     .options = shaderc_options,
     .option_count = TB_CLI_COUNT_OF(shaderc_options),

@@ -27,6 +27,13 @@ enum
     TB_QUALITY_ANTI_ALIASING_TAA
 };
 
+enum
+{
+    TB_QUALITY_LIGHTING_RASTER,
+    TB_QUALITY_LIGHTING_HYBRID,
+    TB_QUALITY_LIGHTING_PATH_TRACING
+};
+
 /* The render scale of each upscaler mode before custom, as the vendors
  * name them: DLSS's and FSR's quality, balanced, performance and ultra
  * performance. */
@@ -40,7 +47,22 @@ static const float tb_quality_shadow_distances[] = {40.0f, 70.0f, 100.0f, 150.0f
 static const uint32_t tb_quality_lights[TB_QUALITY_LEVELS] = {16u, 64u, 256u,
                                                               TB_RENDERER_MAX_LIGHTS};
 
-tb_renderer_capabilities tb_renderer_capabilities_for(const tb_rhi_device_info *info,
+/* Whether a device that draws the full profile traces rays, and why not. */
+static void tb_quality_check_rays(const tb_rhi_device_info *info,
+                                  tb_renderer_capabilities *capabilities)
+{
+    capabilities->ray_tracing = capabilities->profile == TB_RENDERER_PROFILE_FULL &&
+                                (info->features & TB_RHI_FEATURE_RAY_QUERY) != 0;
+    if (!capabilities->ray_tracing)
+    {
+        (void)tb_fmt_buffer(
+            capabilities->ray_tracing_reason, sizeof(capabilities->ray_tracing_reason), "%s",
+            capabilities->reason[0] != '\0' ? capabilities->reason
+                                            : "the device has no ray queries through this backend");
+    }
+}
+
+static tb_renderer_capabilities tb_quality_raster_for(const tb_rhi_device_info *info,
                                                       tb_renderer_profile profile)
 {
     tb_renderer_capabilities capabilities = {0};
@@ -90,6 +112,15 @@ tb_renderer_capabilities tb_renderer_capabilities_for(const tb_rhi_device_info *
     return capabilities;
 }
 
+tb_renderer_capabilities tb_renderer_capabilities_for(const tb_rhi_device_info *info,
+                                                      tb_renderer_profile profile)
+{
+    tb_renderer_capabilities capabilities = tb_quality_raster_for(info, profile);
+
+    tb_quality_check_rays(info, &capabilities);
+    return capabilities;
+}
+
 tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
                                                const tb_renderer_capabilities *capabilities)
 {
@@ -101,6 +132,10 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
                                                                        : capabilities->max_lights;
     quality.reflections = quality.reflections && capabilities->reflections;
     quality.shadow_size = capabilities->shadows ? quality.shadow_size : 0u;
+    quality.ray_shadows = quality.ray_shadows && capabilities->ray_tracing;
+    quality.ray_reflections = quality.ray_reflections && capabilities->ray_tracing;
+    quality.ray_bounce = quality.ray_bounce && capabilities->ray_tracing;
+    quality.path_tracing = quality.path_tracing && capabilities->ray_tracing;
     return quality;
 }
 
@@ -159,6 +194,11 @@ void tb_renderer_quality_begin_frame(tb_renderer *renderer)
     const bool was_temporal = renderer->quality.temporal_aa;
     const bool was_upscaling = renderer->upscaling;
 
+    if (renderer->quality_asked.ray_shadows || renderer->quality_asked.ray_reflections ||
+        renderer->quality_asked.ray_bounce)
+    {
+        (void)tb_renderer_rays_ready(renderer); /* the capabilities say whether */
+    }
     renderer->quality =
         tb_renderer_quality_within(&renderer->quality_asked, &renderer->capabilities);
     tb_render_size_of(renderer->scene_rect.width, renderer->scene_rect.height,
@@ -197,10 +237,14 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t lights = 0;
     size_t reflections = 0;
     size_t shadows = 0;
+    size_t upscaler = 0;
+    size_t lighting = 0;
     bool taa = false;
 
     TB_ASSERT(engine != NULL && quality != NULL);
     mode = tb_setting_choice(engine->graphics.upscaler_mode);
+    upscaler = tb_setting_choice(engine->graphics.upscaler);
+    lighting = tb_setting_choice(engine->graphics.lighting);
     lights = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_LIGHTS]);
     reflections = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_REFLECTIONS]);
     shadows = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADOWS]);
@@ -211,9 +255,14 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
                                 : (float)tb_setting_number(engine->graphics.render_scale);
     /* The engine's own upscaler is its temporal anti-aliasing, as Unreal's
      * TAAU is; `graphics.anti_aliasing` says how edges are smoothed when
-     * nothing upscales. Vendors' upscalers are not plugins yet: the
-     * engine's stands in for them. */
+     * nothing upscales. A vendor's has modes and no scale of a player's
+     * own, and the engine's stands in for one that cannot run. */
     quality->temporal_aa = quality->render_scale < 1.0f || taa;
+    if (upscaler != 0 && mode < TB_QUALITY_UPSCALER_MODE_CUSTOM)
+    {
+        quality->upscaler = tb_setting_choice_name(engine->graphics.upscaler, upscaler);
+        quality->upscaler_mode = (tb_upscaler_mode)mode;
+    }
     quality->max_lights =
         lights < TB_QUALITY_LEVELS ? tb_quality_lights[lights] : TB_RENDERER_MAX_LIGHTS;
     quality->reflections = reflections != (size_t)TB_GRAPHICS_QUALITY_LOW;
@@ -225,5 +274,16 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     if (!tb_setting_boolean(engine->graphics.shadows))
     {
         quality->shadow_size = 0;
+    }
+    if (lighting != TB_QUALITY_LIGHTING_RASTER)
+    {
+        /* Path tracing is every effect; the hybrid mode's are chosen. */
+        const bool paths = lighting == TB_QUALITY_LIGHTING_PATH_TRACING;
+        quality->path_tracing = paths;
+        quality->ray_shadows = quality->shadow_size > 0 &&
+                               (paths || tb_setting_boolean(engine->graphics.ray_traced_shadows));
+        quality->ray_reflections =
+            paths || tb_setting_boolean(engine->graphics.ray_traced_reflections);
+        quality->ray_bounce = paths || tb_setting_boolean(engine->graphics.ray_traced_bounce);
     }
 }

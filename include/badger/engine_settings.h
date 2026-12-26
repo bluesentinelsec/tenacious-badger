@@ -155,7 +155,12 @@ typedef struct tb_engine_settings
         tb_setting *frame_generation; /**< Generated frames between rendered ones. */
         tb_setting *low_latency;      /**< off, on or boost: Reflex, Anti-Lag. */
         tb_setting *lighting;         /**< raster, hybrid or path_tracing. */
-        tb_setting *anti_aliasing;    /**< off, fxaa or taa. */
+        /** What is ray traced in the hybrid lighting: the lights' shadows, the
+         *  reflections, and the light that bounces between surfaces. */
+        tb_setting *ray_traced_shadows;
+        tb_setting *ray_traced_reflections;
+        tb_setting *ray_traced_bounce;
+        tb_setting *anti_aliasing; /**< off, fxaa or taa. */
         /** Each quality group, low to ultra, by its tb_quality_group. */
         tb_setting *quality[TB_QUALITY_GROUP_COUNT];
         tb_setting *shadows;               /**< Whether lights cast shadows. */

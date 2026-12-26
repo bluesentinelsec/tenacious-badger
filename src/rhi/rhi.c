@@ -38,7 +38,7 @@ tb_rhi_result tb_rhi_fail(tb_rhi_error *error, tb_rhi_result result, const char 
     return result;
 }
 
-static void tb_rhi_succeed(tb_rhi_error *error)
+void tb_rhi_succeed(tb_rhi_error *error)
 {
     if (error != NULL)
     {
@@ -171,7 +171,7 @@ void tb_rhi_index_give(tb_rhi_index_pool *pool, uint32_t index)
 }
 
 /* Give back every index an object had. */
-static void tb_rhi_indices_give(tb_rhi_index_pool *pool, const tb_rhi_indices *indices)
+void tb_rhi_indices_give(tb_rhi_index_pool *pool, const tb_rhi_indices *indices)
 {
     tb_rhi_index_give(pool, indices->read);
     tb_rhi_index_give(pool, indices->write);
@@ -183,8 +183,8 @@ static void tb_rhi_indices_give(tb_rhi_index_pool *pool, const tb_rhi_indices *i
 
 /* Take the indices an object needs: one to read, and one to write each of
  * `writes` levels; or none if a heap is full. */
-static tb_rhi_result tb_rhi_indices_take(tb_rhi_index_pool *pool, bool read, uint32_t writes,
-                                         tb_rhi_indices *indices, tb_rhi_error *error)
+tb_rhi_result tb_rhi_indices_take(tb_rhi_index_pool *pool, bool read, uint32_t writes,
+                                  tb_rhi_indices *indices, tb_rhi_error *error)
 {
     bool full = false;
 
@@ -248,6 +248,9 @@ void tb_rhi_release_object(const tb_rhi_backend_table *table, void *state, tb_rh
         break;
     case TB_RHI_KIND_PIPELINE:
         table->pipeline_destroy(state, object);
+        break;
+    case TB_RHI_KIND_ACCELERATION:
+        table->rays->destroy(state, object);
         break;
     case TB_RHI_KIND_COUNT:
         TB_ASSERT_MSG(false, "not a kind of object");
@@ -316,8 +319,7 @@ static void tb_rhi_release_description(tb_rhi_kind kind, tb_rhi_slot *slot)
 }
 
 /* Take a handle away now, and the object once the GPU is done with it. */
-static void tb_rhi_retire(tb_rhi_device *device, tb_rhi_kind kind, uint32_t index,
-                          uint32_t generation)
+void tb_rhi_retire(tb_rhi_device *device, tb_rhi_kind kind, uint32_t index, uint32_t generation)
 {
     tb_rhi_slot *const slot = tb_rhi_slot_of(device, kind, index, generation);
 
@@ -583,8 +585,8 @@ static void tb_rhi_copy_name(char *name, const char *given)
 }
 
 /* A new slot for an object the backend made. */
-static uint32_t tb_rhi_add(tb_rhi_device *device, tb_rhi_kind kind, void *object,
-                           tb_rhi_indices indices, const char *name, tb_rhi_slot **made)
+uint32_t tb_rhi_add(tb_rhi_device *device, tb_rhi_kind kind, void *object, tb_rhi_indices indices,
+                    const char *name, tb_rhi_slot **made)
 {
     uint32_t index = 0;
     tb_rhi_slot *slot = NULL;

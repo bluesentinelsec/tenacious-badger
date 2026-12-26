@@ -15,6 +15,7 @@ enum
     UPSCALER_PERFORMANCE = 3,
     UPSCALER_CUSTOM = 5,
     ANTI_ALIASING_OFF = 0,
+    LIGHTING_HYBRID = 1,
     QUALITY_LOW = 0,
     QUALITY_ULTRA = 3
 };
@@ -35,6 +36,7 @@ TB_TEST(renderer_quality, the_default_settings_upscale_from_two_thirds)
     TB_TEST_EXPECT(quality.reflections);
     TB_TEST_EXPECT_UINT(quality.shadow_size, ==, 2048);
     TB_TEST_EXPECT_FLOAT(quality.shadow_distance, ==, 100.0f);
+    TB_TEST_EXPECT(!quality.ray_shadows && !quality.ray_reflections && !quality.ray_bounce);
     tb_settings_destroy(settings);
 }
 
@@ -64,6 +66,14 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
     TB_TEST_EXPECT_FLOAT(quality.render_scale, ==, 0.5f);
     TB_TEST_EXPECT(quality.temporal_aa);
 
+    /* A vendor's upscaler by its name and at the same mode, and the
+     * engine's own where the scale is the player's. */
+    TB_TEST_EXPECT(quality.upscaler == NULL);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.upscaler, 1), ==, TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_STRING(quality.upscaler, ==, "dlss");
+    TB_TEST_EXPECT_INT(quality.upscaler_mode, ==, TB_UPSCALER_MODE_PERFORMANCE);
+
     TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.upscaler_mode, UPSCALER_CUSTOM), ==,
                          TB_SETTING_OK);
     TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.graphics.render_scale, 0.8), ==,
@@ -71,6 +81,7 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
     tb_engine_settings_set_quality(&engine, TB_GRAPHICS_QUALITY_LOW);
     tb_renderer_quality_from_settings(&engine, &quality);
     TB_TEST_EXPECT_FLOAT_NEAR(quality.render_scale, 0.8f, 1e-6f);
+    TB_TEST_EXPECT(quality.upscaler == NULL);
     TB_TEST_EXPECT_UINT(quality.max_lights, ==, 16);
     TB_TEST_EXPECT(!quality.reflections);
     TB_TEST_EXPECT_UINT(quality.shadow_size, ==, 1024);
@@ -85,6 +96,37 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
     tb_renderer_quality_from_settings(&engine, &quality);
     TB_TEST_EXPECT_UINT(quality.shadow_size, ==, 0);
     TB_TEST_EXPECT_UINT(QUALITY_LOW, ==, (unsigned)TB_GRAPHICS_QUALITY_LOW);
+    tb_settings_destroy(settings);
+}
+
+/* The hybrid lighting traces every effect whose setting is on; the shadows,
+ * only where shadows are drawn. */
+TB_TEST(renderer_quality, hybrid_lighting_asks_for_the_effects_that_are_on)
+{
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+    tb_renderer_quality quality = {0};
+
+    tb_engine_settings_add(settings, NULL, &engine);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.lighting, LIGHTING_HYBRID), ==,
+                         TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT(quality.ray_shadows && quality.ray_reflections && quality.ray_bounce);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_boolean(engine.graphics.ray_traced_reflections, false), ==,
+                         TB_SETTING_OK);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_boolean(engine.graphics.ray_traced_bounce, false), ==,
+                         TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT(quality.ray_shadows && !quality.ray_reflections && !quality.ray_bounce);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_boolean(engine.graphics.shadows, false), ==, TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT(!quality.ray_shadows && !quality.path_tracing);
+
+    /* Path tracing is every effect, whichever the hybrid mode has. */
+    TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.lighting, LIGHTING_HYBRID + 1u), ==,
+                         TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT(quality.path_tracing && quality.ray_reflections && quality.ray_bounce);
     tb_settings_destroy(settings);
 }
 
@@ -252,6 +294,8 @@ TB_TEST(renderer_quality, the_low_profile_caps_the_quality)
     TB_TEST_EXPECT(!quality.reflections);
     TB_TEST_EXPECT(!capabilities.shadows);
     TB_TEST_EXPECT_UINT(quality.shadow_size, ==, 0);
+    TB_TEST_EXPECT(!capabilities.ray_tracing);
+    TB_TEST_EXPECT(capabilities.ray_tracing_reason[0] != '\0');
     draw_frame(&opened);
     close_screen(&opened);
 }

@@ -225,11 +225,17 @@ with nothing else is ignored. A shader has at most
 `TB_SHADER_MANIFEST_MAX_DEFINES`, 32, defines. `tb_shader_manifest_read()`
 reads one.
 
+A shader that needs what only one backend has, as ray queries are, names that
+backend after its entry point, as `@d3d12`. `badger-shaderc` leaves it out of
+the other backends' libraries, and `tb_shader_manifest_entry::backend` says
+which it is.
+
 ```
 # path                           stage     entry point  defines
 /Engine/Private/Sky.hlsl         vertex    MainVS
 /Engine/Private/Sky.hlsl         pixel     MainPS
 /Engine/Private/Blur.hlsl        compute   MainCS       RADIUS=4 HORIZONTAL
+/Engine/Private/RayEffects.hlsl  compute   ShadowsCS    @d3d12
 ```
 
 ### The engine's shaders in the build

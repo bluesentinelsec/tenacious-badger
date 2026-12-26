@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3182 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3191 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2226,6 +2226,7 @@ A watched directory whose changes have settled: one change for a burst of events
 - `void tb_watcher_close(tb_watcher *watcher)`: Stop watching
 - `tb_watch_result tb_watcher_next(watcher, nanoseconds, change)`: Take the next settled change, waiting up to a time for one
 - `size_t tb_watcher_pending_count(const tb_watcher *watcher)`: How many paths wait for their quiet period
+- `bool tb_watcher_is_pending(const tb_watcher *watcher, const char *path)`: Whether a path has changed and has not settled yet
 - `const char *tb_watcher_change_kind_name(tb_watcher_change_kind kind)`: Name a kind of change
 
 ### `badger/watch.h`
@@ -4056,6 +4057,18 @@ The graphics API's own objects behind the RHI's handles, for code that calls the
 - `void tb_rhi_cmd_end_native(tb_rhi_command_list *list)`: Go back to recording through the RHI
 - `bool tb_rhi_device_hook_swap_chains(tb_rhi_device *device, const tb_rhi_swap_chain_hook *hook)`: Put a vendor's library in front of a device's swap chains
 
+### `badger/rhi_rays.h`
+
+Acceleration structures: what the GPU traces rays through.
+
+- `void tb_rhi_acceleration_sizes(device, desc, sizes)`: How much memory a structure takes
+- `tb_rhi_result tb_rhi_acceleration_create(device, desc, acceleration, error)`: Make a structure, empty until it is built
+- `void tb_rhi_acceleration_destroy(tb_rhi_device *device, tb_rhi_acceleration acceleration)`: Destroy a structure, once the GPU has finished with it
+- `uint32_t tb_rhi_acceleration_index(tb_rhi_device *device, tb_rhi_acceleration acceleration)`: The index by which shaders find a top structure
+- `void tb_rhi_ray_instances_write(device, buffer, offset, instances, count)`: Write instances to a buffer
+- `void tb_rhi_cmd_build_accelerations(list, builds, count)`: Build structures on the GPU, in any order and at once
+- `void tb_rhi_cmd_acceleration_barrier(tb_rhi_command_list *list)`: Have what comes after wait for every build before
+
 ### `badger/text_builder.h`
 
 A text builder: an owned string that grows as text is appended to it.
@@ -4079,6 +4092,8 @@ A text builder: an owned string that grows as text is appended to it.
 ### `badger/upscaler.h`
 
 Upscalers: what makes a frame of the output's resolution from one drawn smaller, and the frames before it.
+
+- `const tb_upscaler *tb_upscaler_dlss(void)`: NVIDIA DLSS Super Resolution
 
 ### `badger/vt.h`
 

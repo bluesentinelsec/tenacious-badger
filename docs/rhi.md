@@ -346,6 +346,34 @@ other APIs accept.
 Every command's contract is checked before it reaches the backend: a draw
 outside a pass, a pass of targets of different sizes, a copy past an edge.
 
+### Acceleration structures
+
+`badger/rhi_rays.h` makes what the GPU traces rays through. A **bottom**
+structure holds a mesh's triangles; a **top** one holds instances of bottom
+ones, each with a transform, an id and a mask, and is a scene. A shader of any
+stage finds a top one by its index, as it finds a buffer, and traces with
+`RayQuery`.
+
+- **Made, then built.** `tb_rhi_acceleration_sizes()` says what a structure
+  and its scratch memory take, `tb_rhi_acceleration_create()` makes it empty,
+  and `tb_rhi_cmd_build_accelerations()` builds it on the GPU from buffers,
+  in scratch memory its caller gives.
+- **Instances are a buffer.** `tb_rhi_ray_instances_write()` writes them to
+  upload memory as the GPU reads them.
+- **Updated or built again.** One made with `TB_RHI_ACCELERATION_UPDATABLE` is
+  moved to where its vertices or instances are now, which is faster than
+  building it and makes tracing slower the farther they go. One that changes
+  nearly every frame is made `TB_RHI_ACCELERATION_DYNAMIC`.
+- **Ordered by one barrier.** `tb_rhi_cmd_acceleration_barrier()` has what
+  comes after see every build before: between the bottom ones and the top, and
+  between the top and what traces it. Vertices and indices that rays and draws
+  both read stay in `TB_RHI_STATE_GEOMETRY`.
+
+D3D12 has them where the device has ray tracing tier 1.1, WARP included, and
+says so by `TB_RHI_FEATURE_RAY_QUERY`; elsewhere making one is
+`TB_RHI_UNAVAILABLE`. The engine traces with ray queries alone, so there are
+no ray-tracing pipelines and no shader tables.
+
 ### The graphics API's own objects
 
 `badger/rhi_native.h` is the way beneath the RHI, for a vendor's library or a

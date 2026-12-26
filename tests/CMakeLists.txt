@@ -399,7 +399,9 @@ set(TB_TEST_CASE_SOURCES
     render/renderer_test.c
     render/skinning_test.c
     render/sky_test.c
+    render/rays_test.c
     render/upscaler_test.c
+    rhi/rhi_rays_test.c
     rhi/rhi_test.c
     ui/ui_allocator_test.c
     ui/ui_draw_test.c
@@ -494,13 +496,14 @@ if(WIN32)
     tb_embed_test_data(TB_RHI_SHADER_SOURCE tb_rhi_shader_files rhi "*.dxil")
     # Frames the renderer drew on WARP, looked at by eye (see docs/testing.md).
     tb_embed_test_data(TB_GOLDEN_SOURCE tb_golden_files golden "*.bmp")
-    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_d3d12_test.c ${TB_RHI_SHADER_SOURCE}
+    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_d3d12_test.c rhi/rhi_rays_d3d12_test.c
+        ${TB_RHI_SHADER_SOURCE}
         rhi/rhi_d3d11_test.c
         render/canvas_d3d12_test.c render/golden.c render/lighting_d3d12_test.c ${TB_GOLDEN_SOURCE}
         render/material_d3d12_test.c render/render_model_d3d12_test.c
         render/renderer_d3d12_test.c render/resize_d3d12_test.c render/skinning_d3d12_test.c
-        render/sky_d3d12_test.c
-        render/text_d3d12_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
+        render/rays_d3d12_test.c render/sky_d3d12_test.c
+        render/text_d3d12_test.c render/dlss_d3d12_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
         gui/gui_d3d12_test.c
         gui/gui_look_d3d12_test.c)
@@ -528,7 +531,7 @@ tb_add_tests(tb_tests SOURCES ${TB_TEST_CASE_SOURCES} module/module_shared_test.
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
 # compare with what they compile at run time.
-set_source_files_properties(shader/shader_library_msl_test.c shader/shader_library_d3d12_test.c shader/shader_library_d3d11_test.c
+set_source_files_properties(shader/shader_library_msl_test.c shader/shader_library_d3d12_test.c shader/shader_library_d3d11_test.c render/rays_d3d12_test.c
     PROPERTIES COMPILE_DEFINITIONS
     "TB_TEST_SHADER_MANIFEST=\"${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest\";TB_TEST_SHADER_DIRECTORY=\"${PROJECT_BINARY_DIR}/bin\"")
 if(TB_BUILD_SHADERS)
@@ -1341,6 +1344,11 @@ add_test(NAME package_key.keys_are_made_kept_and_refused
     COMMAND "${CMAKE_COMMAND}" "-DTB_MODULE=${PROJECT_SOURCE_DIR}/cmake/BadgerPackageKey.cmake"
         "-DTB_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/package_key_generation"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPackageKeyGeneration.cmake")
+
+add_test(NAME consumer_shaders.programs_of_one_directory_are_given_them_at_once
+    COMMAND "${CMAKE_COMMAND}" "-DTB_MODULE=${PROJECT_SOURCE_DIR}/cmake/BadgerShaders.cmake"
+        "-DTB_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/shared_shader_directory"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectSharedShaderDirectory.cmake")
 
 add_test(NAME platform_selection.an_unsupported_platform_stops_the_build
     COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformSelection.cmake")

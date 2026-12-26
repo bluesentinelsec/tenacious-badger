@@ -450,31 +450,25 @@ tb_settings_reload_result tb_settings_reload_file(tb_settings *settings, tb_sett
                                                   tb_settings_reload_function *report,
                                                   void *context)
 {
-    return tb_settings_reload_path(settings, layer, path, NULL, unknown_is_fault, report, context);
+    tb_fs_buffer buffer = {0};
+    const tb_fs_result file = tb_fs_read_file(path, NULL, TB_SETTINGS_FILE_LIMIT, &buffer);
+
+    return tb_settings_reload_read(settings, layer, file, &buffer, unknown_is_fault, report,
+                                   context);
 }
 
-tb_settings_reload_result tb_settings_reload_path(tb_settings *settings, tb_setting_layer layer,
-                                                  tb_path_view path,
-                                                  const tb_fs_retry_options *retry,
+tb_settings_reload_result tb_settings_reload_read(tb_settings *settings, tb_setting_layer layer,
+                                                  tb_fs_result file, tb_fs_buffer *buffer,
                                                   bool unknown_is_fault,
                                                   tb_settings_reload_function *report,
                                                   void *context)
 {
-    tb_settings_reload reload = {.layer = layer};
+    tb_settings_reload reload = {.layer = layer, .file = file};
     tb_settings_loader loader = {0};
-    tb_fs_buffer buffer = {0};
 
     TB_ASSERT(settings != NULL);
     TB_ASSERT_MSG(layer > TB_SETTING_LAYER_BUILT_IN && layer < TB_SETTING_LAYER_COUNT,
                   "the layer is one a value may be set at");
-    if (retry != NULL)
-    {
-        reload.file = tb_fs_read_changed_file(path, NULL, TB_SETTINGS_FILE_LIMIT, retry, &buffer);
-    }
-    else
-    {
-        reload.file = tb_fs_read_file(path, NULL, TB_SETTINGS_FILE_LIMIT, &buffer);
-    }
     if (reload.file != TB_FS_OK)
     {
         reload.result = TB_SETTINGS_RELOAD_UNREAD;
@@ -486,11 +480,11 @@ tb_settings_reload_result tb_settings_reload_path(tb_settings *settings, tb_sett
     }
     tb_settings_start_loader(&loader, layer);
     loader.changed = TB_ARRAY_CREATE(NULL, tb_setting *);
-    if (buffer.length > 0)
+    if (buffer->length > 0)
     {
-        tb_settings_read_lines(&loader, (const char *)buffer.data, buffer.length);
+        tb_settings_read_lines(&loader, (const char *)buffer->data, buffer->length);
     }
-    tb_fs_buffer_free(&buffer);
+    tb_fs_buffer_free(buffer);
 
     /* Resolved and applied under one lock: the file is judged against the
      * settings it is then given to. */
