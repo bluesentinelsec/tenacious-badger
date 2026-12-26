@@ -1317,3 +1317,9 @@ On OpenGL and Metal, a shader's index of a matrix, `Model[1]`, now names its
 row, as HLSL's does, and a matrix made of vectors is made of rows; both took
 columns. Writing part of a matrix is refused on those backends. A pixel shader
 may ask there which face it is of, by `SV_IsFrontFace`.
+
+Radiance HDR files, photographs of light, are read by `badger/hdr.h`, and
+`tb_sky_load()` makes a sky of one in a call: a cube map that keeps light past
+white, and the sun, taken out of the picture, as a directional light
+([images of light](media.md#images-of-light)). Textures of light are made
+with the content `TB_TEXTURE_LIGHT`.

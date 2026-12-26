@@ -7,6 +7,8 @@ set(TB_MEDIA_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_png.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_png_write.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_tga.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/hdr.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/hdr_file.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/model.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/model_gltf.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/model_gltf_accessor.c"

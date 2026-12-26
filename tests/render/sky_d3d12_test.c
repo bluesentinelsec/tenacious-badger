@@ -1,10 +1,14 @@
 /* Skies on D3D12, on WARP, where Windows builds it: looking up shows the
  * zenith, down the ground, toward the sun the sun; the sky stays behind
  * what the scene drew; and a cube map shows the face a direction reaches. */
+#include "badger/fmt.h"
+#include "badger/fs.h"
 #include "badger/log.h"
 #include "badger/material.h"
 #include "badger/memory.h"
+#include "badger/path.h"
 #include "badger/sky.h"
+#include "badger/str.h"
 #include "badger/window.h"
 #include "engine_test.h"
 
@@ -13,6 +17,7 @@
 #include "tb_test.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 /* The backend the case runs on: each runs on D3D12, then on D3D11, then
  * on OpenGL. */
@@ -292,4 +297,78 @@ TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_opengl)
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
     a_cube_map_sky_shows_each_face_where_it_should_case();
+}
+
+/* A panorama of green twice as bright as white above, and dim orange below,
+ * written as a Radiance file: a scanline's four bytes a pixel. */
+static size_t write_panorama(uint8_t *file, size_t capacity)
+{
+    static const uint8_t above[4] = {0, 128, 0, 130};
+    static const uint8_t below[4] = {128, 64, 0, 128};
+    size_t length =
+        tb_fmt_buffer((char *)file, capacity, "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 8 +X 16\n");
+
+    for (size_t pixel = 0; pixel < 128; pixel++)
+    {
+        memcpy(&file[length], pixel < 64 ? above : below, 4);
+        length += 4u;
+    }
+    return length;
+}
+
+/* A sky from a file keeps light over 1, on each backend, and is where
+ * the panorama has it. */
+static void a_panorama_lights_past_white_case(void)
+{
+    static char root[32768];
+    static char path[33000];
+    uint8_t file[1024] = {0};
+    screen opened = {0};
+    tb_sky_image image = {0};
+    tb_bitmap_error error = {0};
+
+    open_screen(&opened);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    (void)tb_fmt_buffer(path, sizeof(path), "%s/sky.hdr", root);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, file,
+                                          write_panorama(file, sizeof(file))),
+                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path,
+                                     &(tb_sky_load_options){.side = 16}, &image, &error),
+                         ==, TB_BITMAP_OK);
+    TB_TEST_EXPECT(!image.has_sun);
+    tb_renderer_set_sky(opened.renderer, &image.sky);
+    tb_camera camera = camera_turned((tb_vec3){1, 0, 0}, TB_PI * 0.5f);
+    uint32_t color = middle_of(&opened, &camera, NULL);
+    TB_TEST_CONTEXT("up: %06X", (unsigned)color);
+    TB_TEST_EXPECT(near_color(color, display_rgb(0.0f, 2.0f, 0.0f), 2));
+    camera = camera_turned((tb_vec3){1, 0, 0}, -TB_PI * 0.5f);
+    color = middle_of(&opened, &camera, NULL);
+    TB_TEST_CONTEXT("down: %06X", (unsigned)color);
+    TB_TEST_EXPECT(near_color(color, display_rgb(0.5f, 0.25f, 0.0f), 2));
+    tb_renderer_set_sky(opened.renderer, NULL);
+    tb_sky_unload(opened.renderer, &image);
+    TB_TEST_EXPECT(image.cube == NULL);
+    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove((tb_path_view){root, tb_str_length(root)});
+    close_screen(&opened);
+}
+
+TB_TEST(sky_frame, a_panorama_lights_past_white_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    a_panorama_lights_past_white_case();
+}
+
+TB_TEST(sky_frame, a_panorama_lights_past_white_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    a_panorama_lights_past_white_case();
+}
+
+TB_TEST(sky_frame, a_panorama_lights_past_white_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    a_panorama_lights_past_white_case();
 }

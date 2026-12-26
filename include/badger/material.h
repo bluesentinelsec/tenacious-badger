@@ -77,7 +77,11 @@ typedef enum tb_texture_content
     TB_TEXTURE_DATA,
     /** Tangent-space normals, each channel from -1 at 0 to 1 at 255, +Z out
      * of the surface (0.5, 0.5, 1 is flat): renormalized in each level. */
-    TB_TEXTURE_NORMAL
+    TB_TEXTURE_NORMAL,
+    /** Light: linear color with no upper limit, each channel 16 bits of
+     * floating point (tb_half_from_float()), 8 bytes a texel in the machine's
+     * order. Skies, from panoramas (badger/hdr.h). */
+    TB_TEXTURE_LIGHT
 } tb_texture_content;
 
 /** @brief A texture to make. Zero-initialize, then set what differs. */
@@ -96,7 +100,7 @@ typedef struct tb_texture_desc
  * frames after: its uploads are submitted before them.
  * @param renderer Required.
  * @param desc Required; a size the device makes.
- * @param pixels Required; `width * height * 4` bytes; copied.
+ * @param pixels Required; `width * height * 4` bytes, or twice that for #TB_TEXTURE_LIGHT; copied.
  * @param size Bytes of `pixels`.
  * @return The texture, the caller's to destroy with tb_texture_destroy(); never NULL. Running out
  * of GPU memory is fatal, as it is for meshes and images.
@@ -115,7 +119,8 @@ TB_API tb_texture *tb_texture_create(tb_renderer *renderer, const tb_texture_des
  * (badger/sky.h), and reflections later.
  * @param renderer Required.
  * @param desc Required; `width` equal to `height`.
- * @param pixels Required; `width * height * 4 * 6` bytes; copied.
+ * @param pixels Required; `width * height * 4 * 6` bytes, or twice that for #TB_TEXTURE_LIGHT;
+ * copied.
  * @param size Bytes of `pixels`.
  * @return The texture, the caller's to destroy with tb_texture_destroy(); never NULL. Running out
  * of GPU memory is fatal, as it is for a texture.

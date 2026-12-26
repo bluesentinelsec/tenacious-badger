@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3154 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3168 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -899,6 +899,23 @@ Bitmaps: pixels in memory that the CPU reads and changes, and the image files th
 - `tb_bitmap_result tb_bitmap_write_tga(bitmap, compress, sink, error)`: Write a 32-bit TGA with straight alpha in top-left order
 - `const char *tb_bitmap_result_name(tb_bitmap_result result)`: A short name of a result, such as "malformed"
 
+### `badger/hdr.h`
+
+Images of light: pixels of linear red, green and blue with no upper limit, read from Radiance HDR files, and made into what lights a scene.
+
+- `tb_hdr *tb_hdr_create(uint32_t width, uint32_t height, const tb_allocator *allocator)`: Make an image of no light
+- `void tb_hdr_destroy(tb_hdr *image)`: Destroy an image
+- `void tb_hdr_size(const tb_hdr *image, uint32_t *width, uint32_t *height)`: An image's size
+- `tb_vec3 *tb_hdr_pixels(tb_hdr *image)`: An image's pixels
+- `tb_bitmap_result tb_hdr_decode(bytes, length, options, allocator, image, error)`: Decode a Radiance HDR file (`.hdr`, `.pic`) held in memory
+- `tb_bitmap_result tb_hdr_load(vfs, path, options, allocator, image, error)`: Load a Radiance HDR file
+- `tb_vec3 tb_hdr_direction(float u, float v)`: The way in the world a place in a panorama is
+- `tb_vec3 tb_hdr_sample(const tb_hdr *image, tb_vec3 direction)`: The light of a panorama from one way, filtered between its pixels
+- `bool tb_hdr_take_sun(tb_hdr *image, tb_hdr_sun *sun)`: Take the sun out of a panorama
+- `void tb_hdr_to_cube(const tb_hdr *image, uint32_t side, uint16_t *texels, size_t count)`: Write a panorama as the six faces of a cube map
+- `uint16_t tb_half_from_float(float value)`: A number as 16 bits of floating point, rounded to the nearest
+- `float tb_half_to_float(uint16_t half)`: The number 16 bits of floating point hold
+
 ### `badger/model.h`
 
 3D models in memory: meshes, materials, images, a hierarchy of nodes, skins and animations, and reading them from glTF 2.0 files.
@@ -951,6 +968,8 @@ Lights of a renderer's scene, for the raster lighting mode: directional, point a
 The sky behind a renderer's scene: a procedural sky of a gradient and a sun, computed in a shader with no texture, or a cube map a caller fills.
 
 - `void tb_renderer_set_sky(tb_renderer *renderer, const tb_sky *sky)`: Set the sky drawn behind every frame from the next on, until it is set again
+- `tb_bitmap_result tb_sky_load(renderer, vfs, path, options, image, error)`: Load a panorama of light, a Radiance HDR file
+- `void tb_sky_unload(tb_renderer *renderer, tb_sky_image *image)`: Release a sky's cube map, once another sky is set
 
 ### `badger/skinning.h`
 

@@ -21,6 +21,9 @@
  * is Direct3D's: the face of the direction's largest component, +X, -X, +Y,
  * -Y, +Z, -Z, each face laid out as Direct3D lays it (tb_texture_create_cube()).
  *
+ * **From a file.** tb_sky_load() makes a cube map of a photographed
+ * panorama, and a light of its sun.
+ *
  * **Colors** are linear RGB, light that the output transform maps as the
  * scene's.
  *
@@ -38,6 +41,8 @@
 #define TB_SKY_H
 
 #include "badger/api.h"
+#include "badger/bitmap.h"
+#include "badger/light.h"
 #include "badger/material.h"
 #include "badger/math.h"
 #include "badger/renderer.h"
@@ -92,5 +97,62 @@ typedef struct tb_sky
  * @param sky The sky, copied; NULL, or of #TB_SKY_NONE, for none.
  */
 TB_API void tb_renderer_set_sky(tb_renderer *renderer, const tb_sky *sky);
+
+/** @brief How tb_sky_load() loads. Zero-initialize for the defaults. */
+typedef struct tb_sky_load_options
+{
+    tb_bitmap_decode_options decode; /**< How the file is decoded, and its limits. */
+    /** Texels a side of a face of the cube map; 0 for a quarter of the
+     * panorama's width, at most 1024. */
+    uint32_t side;
+    float brightness; /**< What the light is multiplied by; 0 for 1. */
+    /** Leave the sun in the picture and give no light for it: for a renderer
+     * that finds the sun by tracing rays to the sky. */
+    bool keep_sun;
+} tb_sky_load_options;
+
+/** @brief A sky made from a panorama. Made by tb_sky_load(); its texture is
+ * released by tb_sky_unload(). */
+typedef struct tb_sky_image
+{
+    tb_sky sky;       /**< For tb_renderer_set_sky(). */
+    bool has_sun;     /**< Whether the panorama had a sun, taken out of it. */
+    tb_light sun;     /**< The sun as a directional light, for tb_renderer_add_light(). */
+    tb_texture *cube; /**< The sky's cube map, which this owns. */
+} tb_sky_image;
+
+/**
+ * @brief Load a panorama of light, a Radiance HDR file, as a sky and its sun:
+ * the productivity layer over badger/hdr.h and tb_texture_create_cube(). The
+ * scene is lit by the sky once it is set, and by the sun once it is added.
+ *
+ * @code
+ * tb_sky_image noon = {0};
+ * if (tb_sky_load(renderer, vfs, "skies/noon.hdr", NULL, &noon, &error) == TB_BITMAP_OK)
+ * {
+ *     tb_renderer_set_sky(renderer, &noon.sky);
+ *     if (noon.has_sun)
+ *     {
+ *         sun = tb_renderer_add_light(renderer, &noon.sun);
+ *     }
+ * }
+ * @endcode
+ * @param renderer Required.
+ * @param vfs The VFS `path` names a file of; NULL for the file system.
+ * @param path Required; UTF-8.
+ * @param options How to load, or NULL for the defaults.
+ * @param[out] image Required; the sky on OK, the caller's to release with
+ * tb_sky_unload(); zero on failure.
+ * @param[out] error Why it failed; NULL when nobody asks.
+ * @return As tb_hdr_load(). Running out of GPU memory is fatal, as it is for a texture.
+ */
+TB_API tb_bitmap_result tb_sky_load(tb_renderer *renderer, struct tb_vfs *vfs, const char *path,
+                                    const tb_sky_load_options *options, tb_sky_image *image,
+                                    tb_bitmap_error *error);
+
+/** @brief Release a sky's cube map, once another sky is set.
+ * @param renderer Required; the renderer it was loaded with.
+ * @param image Required; a sky of tb_sky_load(), or zero to do nothing; zero after. */
+TB_API void tb_sky_unload(tb_renderer *renderer, tb_sky_image *image);
 
 #endif

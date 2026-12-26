@@ -816,6 +816,43 @@ before anything is written; the writer does not write RF64.
 Reading and writing are thread-safe for different sounds and streams; each
 stream is externally synchronized, as streams are, and so is a reader.
 
+## Images of light
+
+`badger/hdr.h` holds light: linear red, green and blue with no upper limit, a
+cloud at 2 and the sun at tens of thousands, where a bitmap stops at 1. Its
+images are read from Radiance HDR files (`.hdr`, `.pic`), which is what
+photographed skies are published in.
+
+```c
+tb_hdr *sky = NULL;
+tb_bitmap_error error = {0};
+if (tb_hdr_load(vfs, "skies/noon.hdr", NULL, NULL, &sky, &error) != TB_BITMAP_OK)
+{
+    tb_log_error(log, "%s", error.message);
+}
+```
+
+- **Files** are read as the [bitmaps](#image-files) are, with their options,
+  limits, results and errors. Pixels may be plain or in either of the format's
+  run-length encodings, from any corner; an `EXPOSURE` is divided out. Pixels
+  in XYZ or stored by columns are `TB_BITMAP_UNSUPPORTED`.
+- **Panoramas** are equirectangular: across is the compass and down is from up
+  to down, with -Z in the middle. `tb_hdr_sample()` looks one up by direction,
+  and `tb_hdr_to_cube()` writes it as a cube map's faces of halves.
+- **The sun** is a light, not a picture: a few pixels hold most of a clear
+  day's light, which a blurred sky spreads and no shadow comes from.
+  `tb_hdr_take_sun()` takes what is far brighter than the rest out of the
+  picture, and gives its direction and what it lays on a surface facing it.
+- **Halves** are 16 bits of floating point: `tb_half_from_float()` and
+  `tb_half_to_float()`.
+
+The productivity layer is `tb_sky_load()` ([skies](renderer.md#skies)), which
+takes a file to a sky and its sun in one call.
+
+**Testing.** `tests/media/hdr_test.c` reads files of known values in each
+encoding, damages and cuts them, and checks panoramas, cubes and the sun
+against directions worked out by hand.
+
 ## Models
 
 `badger/model.h` reads a 3D model whole: its meshes, materials and images,

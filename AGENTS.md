@@ -1200,6 +1200,8 @@ Tests and agents may run on the author's real devices.
 | Model | A 3D model in memory: meshes, materials, images, nodes, skins and clips, read from a file and knowing nothing of the GPU (`badger/model.h`) |
 | Render model | A model made for drawing: its meshes, textures and materials on the GPU, posed by its clips (`badger/render_model.h`) |
 | Alpha cutoff | The alpha below which a material has nothing: how leaves and grates are cut out of a texture |
+| Panorama | An image of light of every way about a place, the compass across and up to down (equirectangular) (`badger/hdr.h`) |
+| Image of light | Pixels of linear color with no upper limit, as a Radiance HDR file holds: `tb_hdr` |
 | Node (of a model) | A place in a model's hierarchy, with a mesh or none; the joint of the same index in the model's skeleton |
 
 ## Open Questions
