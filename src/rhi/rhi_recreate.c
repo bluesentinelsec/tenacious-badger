@@ -72,6 +72,9 @@ tb_rhi_result tb_rhi_rebuild_object(const tb_rhi_backend_table *table, void *sta
         return table->shader_create(state, &slot->desc.shader->desc, object, error);
     case TB_RHI_KIND_PIPELINE:
         return rebuild_pipeline(table, state, slot, object, error);
+    case TB_RHI_KIND_ACCELERATION:
+        return table->rays->create(state, &slot->desc.acceleration, slot->name, slot->indices,
+                                   object, error);
     case TB_RHI_KIND_COUNT:
         break;
     }

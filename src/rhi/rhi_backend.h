@@ -15,6 +15,7 @@
 
 #include "badger/rhi.h"
 #include "badger/rhi_native.h"
+#include "badger/rhi_rays.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -117,6 +118,51 @@ typedef struct tb_rhi_native_table
     void (*hook_swap_chains)(void *state, const tb_rhi_swap_chain_hook *hook);
 } tb_rhi_native_table;
 
+/* A geometry, looked up; no buffers where only a size is asked. */
+typedef struct tb_rhi_ray_geometry_ref
+{
+    const tb_rhi_ray_geometry *geometry;
+    void *vertices;
+    void *indices;
+} tb_rhi_ray_geometry_ref;
+
+/* What an acceleration structure is built from, looked up. */
+typedef struct tb_rhi_acceleration_ref
+{
+    const tb_rhi_ray_geometry_ref *geometries; /* a bottom one's */
+    uint32_t geometry_count;
+    bool top;
+    void *instances; /* a top one's, NULL for none or where a size is asked */
+    uint64_t instance_offset;
+    uint32_t instance_count;
+    uint32_t flags; /* tb_rhi_acceleration_flag */
+} tb_rhi_acceleration_ref;
+
+/* What an acceleration structure was made with, enough to make it again. */
+typedef struct tb_rhi_acceleration_kept
+{
+    uint64_t bytes;
+    uint32_t geometry_count;
+    uint32_t max_instances; /* 0 for a bottom one */
+    uint32_t flags;
+} tb_rhi_acceleration_kept;
+
+/* Acceleration structures (badger/rhi_rays.h). */
+typedef struct tb_rhi_ray_table
+{
+    void (*sizes)(void *state, const tb_rhi_acceleration_ref *ref, tb_rhi_ray_sizes *sizes);
+    /* A top one is read through indices.read; a bottom one has none. */
+    tb_rhi_result (*create)(void *state, const tb_rhi_acceleration_kept *kept, const char *name,
+                            tb_rhi_indices indices, void **object, tb_rhi_error *error);
+    void (*destroy)(void *state, void *object);
+    /* An instance as the GPU reads it, in TB_RHI_RAY_INSTANCE_BYTES bytes. */
+    void (*instance)(void *state, const tb_rhi_ray_instance *instance, const void *bottom,
+                     uint8_t *bytes);
+    void (*cmd_build)(void *list, const tb_rhi_acceleration_ref *ref, void *target, void *scratch,
+                      uint64_t scratch_offset, bool update);
+    void (*cmd_barrier)(void *list);
+} tb_rhi_ray_table;
+
 typedef struct tb_rhi_backend_table
 {
     tb_rhi_backend backend;
@@ -208,6 +254,7 @@ typedef struct tb_rhi_backend_table
     void (*cmd_end_marker)(void *list);
 
     const tb_rhi_native_table *native; /* NULL where the backend gives none. */
+    const tb_rhi_ray_table *rays;      /* NULL where it never reports TB_RHI_FEATURE_RAY_QUERY. */
 } tb_rhi_backend_table;
 
 /* The backend that accepts everything and draws nothing. */

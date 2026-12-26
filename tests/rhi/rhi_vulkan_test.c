@@ -1277,7 +1277,7 @@ TB_TEST(rhi_vulkan, barriers_scissors_and_wide_indices)
         TB_RHI_STATE_SHADER_READ, TB_RHI_STATE_STORAGE,      TB_RHI_STATE_RENDER_TARGET,
         TB_RHI_STATE_DEPTH_WRITE, TB_RHI_STATE_DEPTH_READ,   TB_RHI_STATE_COPY_SOURCE,
         TB_RHI_STATE_COPY_DEST,   TB_RHI_STATE_INDIRECT,     TB_RHI_STATE_PRESENT,
-        TB_RHI_STATE_COMMON};
+        TB_RHI_STATE_GEOMETRY,    TB_RHI_STATE_COMMON};
     gpu opened = {0};
     tb_rhi_buffer index_buffer = {0};
     tb_rhi_graphics_pipeline_desc desc = {0};

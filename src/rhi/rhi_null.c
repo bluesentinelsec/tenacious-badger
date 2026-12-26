@@ -55,7 +55,7 @@ static tb_rhi_result tb_rhi_null_device_create(struct tb_window *window,
     (void)tb_fmt_buffer(info->adapter, sizeof(info->adapter), "%s", "null");
     info->features = TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES |
                      TB_RHI_FEATURE_DEVICE_RECOVERY | TB_RHI_FEATURE_DEVICE_RECREATE |
-                     TB_RHI_FEATURE_TIMESTAMPS;
+                     TB_RHI_FEATURE_TIMESTAMPS | TB_RHI_FEATURE_RAY_QUERY;
     info->timestamp_frequency = TB_RHI_NULL_FREQUENCY;
     info->shader_model = 66;
     info->max_texture_size = 16384;
@@ -485,6 +485,61 @@ static void tb_rhi_null_cmd_begin_marker(void *list, const char *name)
     (void)name;
 }
 
+/* Sizes that grow with what is built, so that who allots memory is tried. */
+static void tb_rhi_null_ray_sizes(void *state, const tb_rhi_acceleration_ref *ref,
+                                  tb_rhi_ray_sizes *sizes)
+{
+    uint64_t parts = ref->instance_count;
+
+    (void)state;
+    for (uint32_t index = 0; index < ref->geometry_count; index++)
+    {
+        parts += ref->geometries[index].geometry->index_count / 3u;
+    }
+    sizes->bytes = 256u + parts * 64u;
+    sizes->build_scratch = 256u + parts * 32u;
+    sizes->update_scratch = (ref->flags & TB_RHI_ACCELERATION_UPDATABLE) != 0 ? 256u : 0u;
+}
+
+static tb_rhi_result tb_rhi_null_ray_create(void *state, const tb_rhi_acceleration_kept *kept,
+                                            const char *name, tb_rhi_indices indices, void **object,
+                                            tb_rhi_error *error)
+{
+    (void)state;
+    (void)kept;
+    (void)name;
+    (void)indices;
+    (void)error;
+    *object = tb_rhi_null_object();
+    return TB_RHI_OK;
+}
+
+static void tb_rhi_null_ray_instance(void *state, const tb_rhi_ray_instance *instance,
+                                     const void *bottom, uint8_t *bytes)
+{
+    (void)state;
+    (void)bottom;
+    memcpy(bytes, instance->transform, sizeof(instance->transform));
+}
+
+static void tb_rhi_null_cmd_build(void *list, const tb_rhi_acceleration_ref *ref, void *target,
+                                  void *scratch, uint64_t scratch_offset, bool update)
+{
+    (void)list;
+    (void)ref;
+    (void)target;
+    (void)scratch;
+    (void)scratch_offset;
+    (void)update;
+}
+
+static const tb_rhi_ray_table tb_rhi_null_rays = {.sizes = tb_rhi_null_ray_sizes,
+                                                  .create = tb_rhi_null_ray_create,
+                                                  .destroy = tb_rhi_null_destroy,
+                                                  .instance = tb_rhi_null_ray_instance,
+                                                  .cmd_build = tb_rhi_null_cmd_build,
+                                                  .cmd_barrier = tb_rhi_null_cmd_list};
+
 const tb_rhi_backend_table tb_rhi_null_backend = {
     .backend = TB_RHI_BACKEND_NULL,
     .device_create = tb_rhi_null_device_create,
@@ -533,4 +588,5 @@ const tb_rhi_backend_table tb_rhi_null_backend = {
     .cmd_timestamp = tb_rhi_null_cmd_timestamp,
     .cmd_begin_marker = tb_rhi_null_cmd_begin_marker,
     .cmd_end_marker = tb_rhi_null_cmd_list,
+    .rays = &tb_rhi_null_rays,
 };
