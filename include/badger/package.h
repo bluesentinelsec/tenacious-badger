@@ -150,6 +150,7 @@ TB_API bool tb_package_find(const tb_package *package, const char *name, size_t 
  * @brief Open a stream of an entry's data, restored and decompressed. It ends
  * after the entry's size; data that does not decode, runs short or long, or
  * whose CRC-32 differs, is read as TB_STREAM_MALFORMED, at the latest at the end.
+ * It reports its size, and cannot seek.
  * @param package Required; must outlive the stream.
  * @param index Less than tb_package_count().
  * @param allocator Where the stream's state lives, or NULL for the heap.

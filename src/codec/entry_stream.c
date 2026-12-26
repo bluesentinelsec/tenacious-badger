@@ -10,6 +10,7 @@ typedef struct tb_entry_stream
 {
     tb_entry_layers layers;
     tb_allocator allocator;
+    uint64_t size;
     uint64_t remaining;
     uint32_t crc32;
     uint32_t expected_crc32;
@@ -81,6 +82,13 @@ void tb_entry_layers_close(tb_entry_layers *layers)
     }
 }
 
+static tb_stream_result tb_entry_size(void *state, uint64_t *size)
+{
+    const tb_entry_stream *const stream = state;
+    *size = stream->size;
+    return TB_STREAM_OK;
+}
+
 static tb_stream_result tb_entry_release(void *state)
 {
     tb_entry_stream *const stream = state;
@@ -92,6 +100,7 @@ static tb_stream_result tb_entry_release(void *state)
 
 static const tb_stream_functions tb_entry_functions = {
     .read_bytes = tb_entry_read,
+    .size = tb_entry_size,
     .release = tb_entry_release,
 };
 
@@ -105,6 +114,7 @@ void tb_entry_stream_open(const tb_entry_layers *layers, uint64_t size, uint32_t
     state = TB_ALLOCATOR_NEW(&resolved, tb_entry_stream);
     state->layers = *layers;
     state->allocator = resolved;
+    state->size = size;
     state->remaining = size;
     state->expected_crc32 = crc32;
     stream->functions = &tb_entry_functions;

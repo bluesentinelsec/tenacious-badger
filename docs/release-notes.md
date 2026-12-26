@@ -1292,3 +1292,8 @@ The options menu no longer offers a choice of upscaler: DLSS, FSR, XeSS and
 MetalFX were listed, and every one of them drew with the engine's own. The
 row returns with the first vendor's upscaler, listing what the machine has.
 The upscaler's quality stays. A settings file that names one still loads.
+
+A file in a package or a ZIP archive now knows its size when it is opened,
+compressed or not. Sprite sheets, GUI layouts, input files and scenes ask for
+it before they read, so none of them loaded from a compressed pack; they do
+now, as they do from a directory.
