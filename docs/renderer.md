@@ -632,6 +632,44 @@ tb_renderer_upscaler_status_of(renderer, &status); /* which ran, or why not */
 An upscaler reaches the graphics API's own objects through
 [`badger/rhi_native.h`](rhi.md#the-graphics-apis-own-objects).
 
+#### NVIDIA DLSS
+
+`tb_upscaler_dlss()` is NVIDIA's DLSS Super Resolution, by way of
+[Streamline](https://github.com/NVIDIA-RTX/Streamline) 2.14.16. It runs on D3D12 on
+64-bit Windows with a GeForce RTX, and is unavailable everywhere else, with the
+reason. The application runner and the host give it to their renderers, so there
+`graphics.upscaler=dlss` turns it on; a program that makes its own renderer adds
+it with `tb_renderer_add_upscaler()`.
+
+**The engine carries none of NVIDIA's libraries.** It loads them, when DLSS is
+first drawn with, from the `streamline` directory beside the executable, and
+from nowhere else. Each must be signed by NVIDIA. In a source tree,
+
+```sh
+python tools/fetch_streamline.py
+```
+
+downloads NVIDIA's release (checked against the digest the script holds) and
+keeps the four libraries DLSS needs, with their licenses, in
+`vendor/streamline`, which git ignores; the next build of the studio copies them
+beside it. Where they are missing the engine's own upscaler draws.
+
+A program that ships DLSS puts the same files in a `streamline` directory beside
+its executable, and does what NVIDIA's license asks: read `nvngx_dlss.license.txt`
+and `license.txt` there. Among other things it asks for NVIDIA's attribution, for
+notice before a commercial release, and that the libraries are not
+given out alone.
+
+What to know of it:
+
+- The first frame with DLSS starts Streamline, which takes over a second, and
+  each change of the size drawn waits for the GPU.
+- One renderer of a process runs it at a time. Another says so, and draws with
+  the engine's own.
+- `graphics.upscaler_mode=native` with it is DLAA: DLSS as anti-aliasing alone.
+- With `custom`, the scale is the player's, which DLSS has no mode for, and the
+  engine's own upscaler draws.
+
 ## Quality and profiles
 
 A `tb_renderer_quality` holds what the quality settings set, as Unreal's
@@ -649,7 +687,7 @@ settings:
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
 | `graphics.reflection_quality` | reflections, unless `low` |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |
-| `graphics.upscaler` | no vendor's upscaler comes with the engine yet: its own stands in |
+| `graphics.upscaler` | which upscaler draws: `dlss` is [NVIDIA's](#nvidia-dlss); the engine's own stands in for one that cannot run, and for `fsr`, `xess` and `metalfx`, which are not written |
 
 **Profiles.** The renderer takes what its profile allows of the quality
 asked. A device whose GPU runs on the CPU (WARP) takes the low

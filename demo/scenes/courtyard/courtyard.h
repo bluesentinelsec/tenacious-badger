@@ -39,6 +39,7 @@ typedef struct courtyard_options
 {
     courtyard_level shadows;
     courtyard_level upscaling; /* low draws the fewest pixels; off draws them all */
+    courtyard_level dlss;      /* the same, by NVIDIA's; off leaves it to `upscaling` */
     courtyard_sky sky;
     bool output_4k; /* 3840 by 2160, scaled to the window; else the window's own pixels */
     bool moving;
@@ -51,6 +52,7 @@ typedef struct courtyard_preset
     const char *name;
     courtyard_level shadows;
     courtyard_level upscaling;
+    courtyard_level dlss;
 } courtyard_preset;
 
 #define COURTYARD_PRESET_COUNT 5u

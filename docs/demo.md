@@ -522,22 +522,26 @@ colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
 
 | Key | Does |
 | --- | --- |
-| P | The next preset: fastest, low, medium, high, ultra |
+| P | The next preset: native, low, medium, high, ultra |
 | S | The next level of shadows |
-| U | The next level of upscaling: low draws the fewest pixels |
+| D | [DLSS](renderer.md#nvidia-dlss) on or off |
+| Shift+D | The next level of DLSS: low is its performance mode, medium balanced, high quality, and ultra DLAA, which draws every pixel |
+| U | The next level of the engine's own upscaling, which draws where DLSS is off or cannot run: low draws the fewest pixels |
 | K | The next sky |
 | Space | Stops and starts what moves |
 | T | Stops and starts the camera's tour; a drag turns the camera, and the wheel brings it nearer |
 | H | Hides and shows the panel |
 
 The panel has the same choices, and reads out the frame rate, the size drawn
-and the size shown, and the GPU's time for the frame and for each pass, where
+and the size shown, the upscaler that ran or why DLSS did not, and the GPU's time for the frame and for each pass, where
 the backend has a clock ([how long passes
 take](render-graph.md#how-long-passes-take)).
 
 Its models are in the repository. `python tools/fetch_demo_assets.py` fetches
 photographed skies for it (70 MB, CC0), checked against the digests the
-script holds; without them the demo draws skies of its own.
+script holds; without them the demo draws skies of its own. DLSS needs a GeForce
+RTX, and NVIDIA's libraries, which `python tools/fetch_streamline.py` fetches (61
+MB) before a build; without them the panel says what is missing.
 
 ## The ui demo
 
