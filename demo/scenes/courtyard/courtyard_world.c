@@ -32,6 +32,8 @@
 #define FLOOR_SLABS 4u
 
 #define YARD_LAMPS 3
+#define YARD_LAMP_RADIUS 0.13f
+#define YARD_LAMP_SOURCE 0.15f
 #define YARD_WALKERS 4
 /* The circle the characters walk, and how fast: a walk that does not slide. */
 #define YARD_WALK_RADIUS 4.3f
@@ -396,6 +398,8 @@ void courtyard_world_place_lights(courtyard_world *world, double seconds)
         light.color = yard_lamp_colors[lamp];
         light.intensity = 3.0f;
         light.range = 9.0f;
+        /* Past the lamp's own sphere, which would shadow all it lights. */
+        light.source_radius = YARD_LAMP_SOURCE;
         if (!tb_renderer_set_light(world->renderer, world->lamps[lamp], &light))
         {
             world->lamps[lamp] = tb_renderer_add_light(world->renderer, &light);
@@ -549,8 +553,10 @@ void courtyard_world_draw(const courtyard_world *world, double seconds)
     yard_draw_characters(&frame, seconds);
     for (int lamp = 0; lamp < YARD_LAMPS; lamp++)
     {
-        yard_still(&frame, YARD_SPHERE, (yard_material)(YARD_LAMP_0 + lamp),
-                   yard_lamp_place(lamp, seconds), (tb_vec3){0.26f, 0.26f, 0.26f});
+        yard_still(
+            &frame, YARD_SPHERE, (yard_material)(YARD_LAMP_0 + lamp),
+            yard_lamp_place(lamp, seconds),
+            (tb_vec3){2.0f * YARD_LAMP_RADIUS, 2.0f * YARD_LAMP_RADIUS, 2.0f * YARD_LAMP_RADIUS});
     }
     tb_renderer_set_object(world->renderer, 0);
 }

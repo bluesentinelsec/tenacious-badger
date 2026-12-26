@@ -465,7 +465,8 @@ occlusion texture darkens this ambient light and no other.
 
 **Shadows** are the sun's: the brightest directional light whose
 `casts_shadow` is set (it is by default), or the default light, is shadowed
-by cascaded shadow maps, and the other lights cast none yet (#326). How fine
+by cascaded shadow maps; the other lights cast some only by
+[ray tracing](#ray-tracing) (#326). How fine
 the shadows are and how far they reach are the quality's `shadow_size` and
 `shadow_distance`; a size of 0 draws none. A material's alpha cutoff cuts
 its shadow out too. Custom draws and the canvas cast none.
@@ -485,6 +486,47 @@ a surface lit to 2 as 236: colors given to the renderer are light, not
 pixels. The canvas and debug lines draw after it, and their colors are
 written as given.
 
+### Ray tracing
+
+The hybrid lighting mode draws the G-buffer as the raster mode does, and
+traces rays for what a raster frame can only guess at. Each effect is a member
+of `tb_renderer_quality`, turned on by itself:
+
+| Member | Setting | Traces |
+| --- | --- | --- |
+| `ray_shadows` | `graphics.ray_traced_shadows` | the shadows of the sun and of up to three other lights that cast them, or of four without a sun, in the shadow map's place. The larger a light's `source_radius`, or a directional light's `source_angle`, the softer they are away from what casts them. |
+| `ray_reflections` | `graphics.ray_traced_reflections` | the scene in what is smooth: from a roughness of 0.5 the sky's reflection takes over, and from 0.65 it is alone |
+| `ray_bounce` | `graphics.ray_traced_bounce` | the light that arrives from every way about a surface: the sky's where nothing is before it, and what other surfaces send on. It takes the ambient light's place. |
+
+The settings apply where `graphics.lighting` is `hybrid`.
+`tb_renderer_capabilities_of()` says whether rays can be traced
+(`ray_tracing`), and `ray_tracing_reason` why not: they need D3D12, a device
+with ray queries, and the full profile. Where they cannot be, the quality in
+use has the effects off, and the raster mode draws. Nothing is made for rays
+until a frame asks for them.
+
+```c
+tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+quality.ray_shadows = true;
+quality.ray_reflections = true;
+quality.ray_bounce = true;
+tb_renderer_set_quality(renderer, &quality);
+```
+
+Rays meet every mesh drawn in the frame, whether or not the camera sees it, so
+a program that culls by what the camera sees takes things out of reflections
+and shadows too. A mesh's [acceleration structure](rhi.md#acceleration-structures)
+is built once; skinned meshes' are built each frame from the frame's vertices,
+as is the scene's. A material's alpha cutoff is asked for at each triangle.
+Custom draws, debug lines and the canvas are not met, and a mirror in a mirror
+shows the sky (#813).
+
+Each effect traces one ray a pixel, and a denoiser makes a picture of it: what
+the last frames found is followed by the motion of each pixel and kept where
+the surface is the same, then filtered with its neighbors, more widely each
+time, across what has the same normal and depth. So an effect takes a few
+frames to settle after a cut.
+
 ### How it draws
 
 | Pass | Writes | Reads |
@@ -492,6 +534,10 @@ written as given.
 | `skinning` | the frame's skinned vertices, kept for the next | skinned meshes, joint matrices |
 | `shadows` | the sun's shadow map, four cascades in one depth texture | the frame's meshes, skinned vertices, the textures that cut out |
 | `gbuffer` | base color (`R8G8B8A8_SRGB`), normal (`R16G16_FLOAT`, octahedral), surface (`R8G8B8A8_UNORM`: metallic, roughness, occlusion, lit), emissive (`R11G11B10_FLOAT`), motion (`R16G16_FLOAT`), depth | meshes, materials' textures, the last frame's skinned vertices |
+| `ray scene` | the acceleration structures | the frame's meshes and skinned vertices; hybrid only, as the next three |
+| `ray history` | each pixel's normal, depth and age | the G-buffer, the last frame's |
+| `ray shadows`, `ray reflections`, `ray bounce` | what a ray a pixel found | the scene to trace, the G-buffer, lights, materials' textures |
+| `denoise shadows`, `denoise reflections`, `denoise bounce` | each effect, accumulated and filtered | what was traced, the last frames' |
 | `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow map; lights and constants from the frame's uploads |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |

@@ -26,17 +26,18 @@
 #define COURTYARD_HEIGHT 2160u
 
 const courtyard_preset courtyard_presets[COURTYARD_PRESET_COUNT] = {
-    {"Native", COURTYARD_HIGH, COURTYARD_OFF, COURTYARD_OFF},
-    {"Low", COURTYARD_LOW, COURTYARD_LOW, COURTYARD_LOW},
-    {"Medium", COURTYARD_MEDIUM, COURTYARD_MEDIUM, COURTYARD_MEDIUM},
-    {"High", COURTYARD_HIGH, COURTYARD_HIGH, COURTYARD_HIGH},
-    {"Ultra", COURTYARD_ULTRA, COURTYARD_OFF, COURTYARD_ULTRA},
+    {"Native", COURTYARD_HIGH, COURTYARD_OFF, COURTYARD_OFF, COURTYARD_OFF},
+    {"Low", COURTYARD_LOW, COURTYARD_LOW, COURTYARD_LOW, COURTYARD_LOW},
+    {"Medium", COURTYARD_MEDIUM, COURTYARD_MEDIUM, COURTYARD_MEDIUM, COURTYARD_MEDIUM},
+    {"High", COURTYARD_HIGH, COURTYARD_HIGH, COURTYARD_HIGH, COURTYARD_HIGH},
+    {"Ultra", COURTYARD_ULTRA, COURTYARD_HIGH, COURTYARD_OFF, COURTYARD_ULTRA},
 };
 
 typedef struct courtyard_scene
 {
     courtyard_options options;
-    courtyard_level dlss_level; /* what DLSS is turned back on at */
+    courtyard_level ray_level;  /* what ray tracing is turned back on at */
+    courtyard_level dlss_level; /* and DLSS */
     courtyard_world *world;
     courtyard_panel *panel;
     courtyard_sky sky; /* the one set */
@@ -66,12 +67,14 @@ static bool courtyard_create(tb_host_context *context, void **state)
     *state = scene;
     tb_rhi_device_info_of(tb_renderer_device(tb_host_context_renderer(context)), &info);
     scene->options = (courtyard_options){.shadows = COURTYARD_HIGH,
+                                         .ray_tracing = COURTYARD_HIGH,
                                          .upscaling = COURTYARD_HIGH,
                                          .dlss = COURTYARD_HIGH,
                                          .sky = COURTYARD_SKY_DAY,
                                          .output_4k = !info.software,
                                          .moving = true,
                                          .tour = true};
+    scene->ray_level = scene->options.ray_tracing;
     scene->dlss_level = scene->options.dlss;
     scene->sky = COURTYARD_SKY_COUNT;
     scene->camera = tb_camera_perspective(tb_radians(50.0f));
@@ -149,6 +152,9 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     }
     quality.shadow_size = sizes[scene->options.shadows];
     quality.shadow_distance = 45.0f;
+    quality.ray_shadows = scene->options.ray_tracing >= COURTYARD_LOW;
+    quality.ray_reflections = scene->options.ray_tracing >= COURTYARD_MEDIUM;
+    quality.ray_bounce = scene->options.ray_tracing >= COURTYARD_HIGH;
     tb_renderer_set_quality(renderer, &quality);
     if (scene->options.output_4k)
     {
@@ -219,30 +225,36 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     return true;
 }
 
-/* Turn DLSS off, or on again at the level it had; with Shift, take the next
- * level. */
-static void courtyard_change_dlss(courtyard_scene *scene, bool next)
+/* Turn a feature off, or on again at the level it had, which `kept` keeps;
+ * or take the next level, of those up to `highest`. */
+static void courtyard_change_level(courtyard_level *level, courtyard_level *kept,
+                                   courtyard_level highest, bool next)
 {
-    courtyard_options *const options = &scene->options;
-
-    if (options->dlss != COURTYARD_OFF)
+    if (*level != COURTYARD_OFF)
     {
-        scene->dlss_level = options->dlss;
+        *kept = *level;
     }
     if (next)
     {
-        scene->dlss_level = (courtyard_level)(scene->dlss_level % COURTYARD_ULTRA + 1);
-        options->dlss = scene->dlss_level;
+        *kept = (courtyard_level)(*kept % highest + 1);
+        *level = *kept;
         return;
     }
-    options->dlss = options->dlss == COURTYARD_OFF ? scene->dlss_level : COURTYARD_OFF;
+    *level = *level == COURTYARD_OFF ? *kept : COURTYARD_OFF;
 }
 
 static bool courtyard_key(courtyard_scene *scene, tb_key key, bool shift)
 {
     if (key == TB_KEY_D)
     {
-        courtyard_change_dlss(scene, shift);
+        courtyard_change_level(&scene->options.dlss, &scene->dlss_level, COURTYARD_ULTRA, shift);
+        courtyard_panel_refresh(scene->panel);
+        return true;
+    }
+    if (key == TB_KEY_R)
+    {
+        courtyard_change_level(&scene->options.ray_tracing, &scene->ray_level, COURTYARD_HIGH,
+                               shift);
         courtyard_panel_refresh(scene->panel);
         return true;
     }

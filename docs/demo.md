@@ -523,7 +523,9 @@ colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
 | Key | Does |
 | --- | --- |
 | P | The next preset: native, low, medium, high, ultra |
-| S | The next level of shadows |
+| R | [Ray tracing](renderer.md#ray-tracing) on or off |
+| Shift+R | The next level of ray tracing: low traces shadows, medium reflections too, and high the light that bounces between surfaces too |
+| S | The next level of shadow maps, which draw shadows where rays do not |
 | D | [DLSS](renderer.md#nvidia-dlss) on or off |
 | Shift+D | The next level of DLSS: low is its performance mode, medium balanced, high quality, and ultra DLAA, which draws every pixel |
 | U | The next level of the engine's own upscaling, which draws where DLSS is off or cannot run: low draws the fewest pixels |
@@ -533,7 +535,7 @@ colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
 | H | Hides and shows the panel |
 
 The panel has the same choices, and reads out the frame rate, the size drawn
-and the size shown, the upscaler that ran or why DLSS did not, and the GPU's time for the frame and for each pass, where
+and the size shown, what rays trace or why they do not, the upscaler that ran or why DLSS did not, and the GPU's time for the frame and for each pass, where
 the backend has a clock ([how long passes
 take](render-graph.md#how-long-passes-take)).
 

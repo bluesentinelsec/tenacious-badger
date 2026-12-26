@@ -22,6 +22,8 @@
 #define TB_AMBIENT_GROUND 0.08f
 /* The lighting pass's flags. */
 #define TB_LIGHTING_SPECULAR_AMBIENT 1u
+/* Above it, a bit for each tb_ray_effect. */
+#define TB_LIGHTING_RAYS_SHIFT 1u
 
 TB_STATIC_ASSERT(sizeof(tb_packed_light) == TB_PACKED_LIGHT_BYTES, "a light in 64 bytes");
 TB_STATIC_ASSERT(TB_RENDERER_MAX_LIGHTS <= TB_LIGHT_SLOT_MASK, "a light's slot in its handle");
@@ -86,7 +88,9 @@ tb_packed_light tb_light_pack(const tb_light *light)
 
     packed.direction =
         tb_light_vec4(tb_light_direction(light->direction), (float)(uint32_t)light->kind);
-    packed.radiance = tb_light_vec4(radiance, 0.0f);
+    packed.radiance =
+        tb_light_vec4(radiance, light->kind == TB_LIGHT_DIRECTIONAL ? tanf(light->source_angle)
+                                                                    : light->source_radius);
     if (light->kind == TB_LIGHT_DIRECTIONAL)
     {
         return packed;
@@ -110,6 +114,9 @@ static void tb_light_check(const tb_light *light)
                   "a direction that is not zero");
     TB_ASSERT_MSG(light->kind == TB_LIGHT_DIRECTIONAL || light->range > 0.0f,
                   "a range of more than 0");
+    TB_ASSERT_MSG(light->source_radius >= 0.0f && light->source_angle >= 0.0f &&
+                      light->source_angle < TB_PI * 0.25f,
+                  "a source of a radius of 0 or more, and an angle below an eighth of a turn");
     TB_ASSERT_MSG(light->kind != TB_LIGHT_SPOT ||
                       (light->inner_angle >= 0.0f && light->inner_angle < light->outer_angle &&
                        light->outer_angle < TB_PI * 0.5f),
@@ -270,12 +277,33 @@ static int tb_light_choice_compare(const void *left, const void *right, void *co
     return a->slot < b->slot ? -1 : (a->slot > b->slot ? 1 : 0);
 }
 
+/* Mark a packed light, of a slot, for the shadow map or for a channel of
+ * the traced shadows. The map's light has the first channel, and `next` is
+ * the one for the next light that casts. */
+static void tb_light_mark(const tb_renderer *renderer, size_t slot, size_t caster, uint32_t *next,
+                          tb_packed_light *packed)
+{
+    if (slot == caster)
+    {
+        packed->cone.z = 1.0f;
+        packed->cone.w = renderer->rays.effects != 0 ? 1.0f : 0.0f;
+        return;
+    }
+    if (renderer->rays.effects != 0 && renderer->lights[slot].light.casts_shadow &&
+        *next <= TB_RAY_SHADOW_CHANNELS)
+    {
+        packed->cone.w = (float)*next;
+        (*next)++;
+    }
+}
+
 /* Write the lights the frame shades when it has more than the quality
  * allows: the directional first, then the nearest to the camera. */
 static uint64_t tb_lights_upload_nearest(tb_renderer *renderer, size_t caster, uint32_t *count)
 {
     tb_light_choice *const choices = tb_calloc(renderer->light_count, sizeof(*choices));
     size_t chosen = 0;
+    uint32_t channel = caster == SIZE_MAX ? 1u : 2u;
     uint64_t offset = UINT64_MAX;
 
     for (size_t slot = 0; slot < renderer->light_slots; slot++)
@@ -297,7 +325,7 @@ static uint64_t tb_lights_upload_nearest(tb_renderer *renderer, size_t caster, u
     {
         tb_packed_light packed = tb_light_pack(&renderer->lights[choices[index].slot].light);
         uint64_t at = 0;
-        packed.cone.z = choices[index].slot == caster ? 1.0f : 0.0f;
+        tb_light_mark(renderer, choices[index].slot, caster, &channel, &packed);
         at = tb_renderer_upload(renderer, &packed, sizeof(packed), TB_PACKED_LIGHT_BYTES);
         offset = index == 0 ? at : offset;
     }
@@ -313,6 +341,7 @@ static uint64_t tb_lights_upload(tb_renderer *renderer, size_t caster, uint32_t 
 {
     /* One after another, so that the shader finds the lights at one offset. */
     const uint64_t needed = TB_PACKED_LIGHT_BYTES * (uint64_t)(renderer->light_count + 1u);
+    uint32_t channel = caster == SIZE_MAX ? 1u : 2u;
     uint64_t offset = UINT64_MAX;
 
     *count = 0;
@@ -325,6 +354,7 @@ static uint64_t tb_lights_upload(tb_renderer *renderer, size_t caster, uint32_t 
         const tb_light light = tb_renderer_default_light(renderer);
         tb_packed_light packed = tb_light_pack(&light);
         packed.cone.z = 1.0f;
+        packed.cone.w = renderer->rays.effects != 0 ? 1.0f : 0.0f;
         *count = 1;
         return tb_renderer_upload(renderer, &packed, sizeof(packed), TB_PACKED_LIGHT_BYTES);
     }
@@ -341,7 +371,7 @@ static uint64_t tb_lights_upload(tb_renderer *renderer, size_t caster, uint32_t 
             continue;
         }
         packed = tb_light_pack(&renderer->lights[slot].light);
-        packed.cone.z = slot == caster ? 1.0f : 0.0f;
+        tb_light_mark(renderer, slot, caster, &channel, &packed);
         at = tb_renderer_upload(renderer, &packed, sizeof(packed), TB_PACKED_LIGHT_BYTES);
         offset = *count == 0 ? at : offset;
         (*count)++;
@@ -401,7 +431,8 @@ uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
         tb_rhi_buffer_index(renderer->device, renderer->frames[renderer->slot].upload);
     constants.lights[1] = (uint32_t)lights;
     constants.lights[2] = count;
-    constants.lights[3] = renderer->quality.reflections ? TB_LIGHTING_SPECULAR_AMBIENT : 0u;
+    constants.lights[3] = (renderer->quality.reflections ? TB_LIGHTING_SPECULAR_AMBIENT : 0u) |
+                          renderer->rays.effects << TB_LIGHTING_RAYS_SHIFT;
     if (shadows->side != 0)
     {
         constants.shadows[0] = TB_SHADOW_CASCADES;

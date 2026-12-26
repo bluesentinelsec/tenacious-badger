@@ -208,6 +208,7 @@ typedef struct tb_shader_manifest_entry
     const char *entry_point;         /**< The function the stage runs. */
     const tb_shader_define *defines; /**< Its defines, in order. */
     size_t define_count;             /**< Entries of `defines`. */
+    const char *backend;             /**< The one backend it is for, or NULL for every one. */
     size_t line;                     /**< Its line in the manifest, from 1. */
 } tb_shader_manifest_entry;
 
@@ -226,7 +227,9 @@ typedef struct tb_shader_manifest
  *
  * A line lists a shader's virtual path, its stage as `[shader("...")]`
  * names it, its entry point, and its defines, `NAME` or `NAME=VALUE`,
- * separated by spaces or tabs. A `#` begins a comment, to the end of the
+ * separated by spaces or tabs. A field `@NAME` after the entry point keeps
+ * the shader to the library of the backend of that name, such as `@d3d12`,
+ * for one that needs what the others lack. A `#` begins a comment, to the end of the
  * line, and a line with nothing else is ignored:
  * @code
  * # path                          stage   entry point  defines

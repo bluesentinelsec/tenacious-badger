@@ -186,6 +186,14 @@ typedef struct tb_renderer_quality
      * #TB_RENDERER_MAX_SHADOW_SIZE. */
     uint32_t shadow_size;
     float shadow_distance; /**< Meters from the camera shadows reach, from 1. */
+    /** Shadows traced by rays, in the map's place: of the sun and of up to
+     * three other lights that cast them, softer the larger the light. */
+    bool ray_shadows;
+    /** Reflections of the scene, traced by rays, on what is not too rough. */
+    bool ray_reflections;
+    /** Light that surfaces send on to each other, and the sky's where it
+     * reaches, traced by rays in the ambient light's place. */
+    bool ray_bounce;
 } tb_renderer_quality;
 
 /** @brief The most pixels a side of a part of the sun's shadow map. */
@@ -214,9 +222,12 @@ typedef struct tb_renderer_capabilities
     uint32_t max_lights;    /**< The lights shaded a frame at most. */
     bool reflections;       /**< Reflections of the sky can run. */
     bool shadows;           /**< The sun's shadows can be drawn. */
+    bool ray_tracing;       /**< Rays can be traced. */
     /** Why the profile is low, in UTF-8, for the console and an options
      * menu; empty for full. */
     char reason[128];
+    /** Why no rays are traced, in UTF-8; empty where they can be. */
+    char ray_tracing_reason[128];
 } tb_renderer_capabilities;
 
 /** @brief The most upscalers a renderer holds. */

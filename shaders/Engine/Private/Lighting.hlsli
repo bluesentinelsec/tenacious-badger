@@ -1,0 +1,141 @@
+// What the passes that light a surface share: the lighting's constants and
+// lights, Unreal's default lit shading model, and the sky's light.
+#ifndef TB_LIGHTING_HLSLI
+#define TB_LIGHTING_HLSLI
+#define PI 3.14159265
+// The flags of Lights.w.
+#define LIGHTING_REFLECTS_SKY 1u
+#define LIGHTING_RAY_SHADOWS 2u
+#define LIGHTING_RAY_REFLECTIONS 4u
+#define LIGHTING_RAY_BOUNCE 8u
+// Reflections are traced up to a roughness, and fade to the ambient light's
+// before it.
+#define RAY_FADES_FROM 0.5
+#define RAY_ROUGHEST 0.65
+// Bytes of a light in the frame's uploads.
+#define LIGHT_BYTES 64
+struct LightingConstants
+{
+    float4x4 ClipToWorld; float4 Eye; float4 Forward; float4 Clear;
+    float4 Zenith; float4 Horizon; float4 Ground; float4 Size; uint4 Lights; uint4 Sky;
+    uint4 Shadows;
+};
+ConstantBuffer<LightingConstants> Lighting : register(b1);
+float3 DecodeNormal(float2 encoded)
+{
+    float3 normal = float3(encoded.x, encoded.y, 1.0 - abs(encoded.x) - abs(encoded.y));
+    const float fold = saturate(-normal.z);
+    normal.x += normal.x >= 0.0 ? -fold : fold;
+    normal.y += normal.y >= 0.0 ? -fold : fold;
+    return normalize(normal);
+}
+float Pow5(float x)
+{
+    const float x2 = x * x;
+    return x2 * x2 * x;
+}
+float DistributionGGX(float a2, float n_dot_h)
+{
+    const float d = (n_dot_h * a2 - n_dot_h) * n_dot_h + 1.0;
+    return a2 / (PI * d * d);
+}
+float VisibilitySmithJoint(float a2, float n_dot_v, float n_dot_l)
+{
+    const float a = sqrt(a2);
+    const float smith_v = n_dot_l * (n_dot_v * (1.0 - a) + a);
+    const float smith_l = n_dot_v * (n_dot_l * (1.0 - a) + a);
+    return 0.5 / (smith_v + smith_l);
+}
+float3 FresnelSchlick(float3 specular, float v_dot_h)
+{
+    const float fc = Pow5(1.0 - v_dot_h);
+    return saturate(50.0 * specular.g) * fc + (1.0 - fc) * specular;
+}
+float3 EnvironmentBRDF(float3 specular, float roughness, float n_dot_v)
+{
+    const float4 c0 = float4(-1.0, -0.0275, -0.572, 0.022);
+    const float4 c1 = float4(1.0, 0.0425, 1.04, -0.04);
+    const float4 r = roughness * c0 + c1;
+    const float a004 = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
+    const float2 ab = float2(-1.04, 1.04) * a004 + r.zw;
+    return specular * ab.x + saturate(50.0 * specular.g) * ab.y;
+}
+float3 SkyLight(float3 direction, float blur)
+{
+    if (Lighting.Sky.x != 0)
+    {
+        TextureCube<float4> cube = ResourceDescriptorHeap[Lighting.Sky.y];
+        SamplerState filter = SamplerDescriptorHeap[Lighting.Sky.z];
+        const float level = blur * (float)(Lighting.Sky.w - 1);
+        return cube.SampleLevel(filter, direction, level).rgb;
+    }
+    const float up = direction.y;
+    float3 sharp = lerp(Lighting.Horizon.rgb, Lighting.Ground.rgb, saturate(-up * 12.0));
+    if (up >= 0.0)
+    {
+        sharp = lerp(Lighting.Horizon.rgb, Lighting.Zenith.rgb, sqrt(up));
+    }
+    const float3 above = 0.5 * (Lighting.Horizon.rgb + Lighting.Zenith.rgb);
+    const float3 soft = lerp(Lighting.Ground.rgb, above, saturate(0.5 + 0.5 * up));
+    return lerp(sharp, soft, blur);
+}
+float3 Shade(float3 diffuse, float3 specular, float a2, float3 normal, float3 view,
+             float3 to_light, float n_dot_v)
+{
+    const float n_dot_l = saturate(dot(normal, to_light));
+    if (n_dot_l <= 0.0)
+    {
+        return float3(0, 0, 0);
+    }
+    const float3 halfway = normalize(view + to_light);
+    const float n_dot_h = saturate(dot(normal, halfway));
+    const float v_dot_h = saturate(dot(view, halfway));
+    const float3 lobe = DistributionGGX(a2, n_dot_h) *
+                        VisibilitySmithJoint(a2, n_dot_v, n_dot_l) *
+                        FresnelSchlick(specular, v_dot_h);
+    return (diffuse / PI + lobe) * n_dot_l;
+}
+// A light as it reaches a point: the way to it, what it gives there facing
+// it, how far away it is, how large it is, and its marks.
+struct LightAt
+{
+    float3 ToLight;
+    float3 Radiance;
+    float Distance;
+    float Size;
+    bool Mapped;  // the light of the shadow map
+    uint Channel; // one more than its channel of the traced shadows, or 0
+};
+LightAt ReadLight(ByteAddressBuffer lights, uint index, float3 world)
+{
+    const uint at = Lighting.Lights.y + index * LIGHT_BYTES;
+    const float4 position = lights.Load<float4>(at);
+    const float4 direction = lights.Load<float4>(at + 16);
+    const float4 radiance = lights.Load<float4>(at + 32);
+    const float4 cone = lights.Load<float4>(at + 48);
+    LightAt light;
+    light.ToLight = -direction.xyz;
+    light.Distance = 1e6;
+    light.Size = radiance.w;
+    light.Mapped = cone.z > 0.5;
+    light.Channel = (uint)cone.w;
+    float attenuation = 1.0;
+    if (direction.w > 0.5)
+    {
+        const float3 offset = position.xyz - world;
+        const float distance2 = max(dot(offset, offset), 1e-4);
+        const float reach = distance2 * position.w;
+        const float window = saturate(1.0 - reach * reach);
+        light.ToLight = offset * rsqrt(distance2);
+        light.Distance = sqrt(distance2);
+        attenuation = window * window / distance2;
+        if (direction.w > 1.5)
+        {
+            const float spot = saturate((dot(-light.ToLight, direction.xyz) - cone.x) * cone.y);
+            attenuation *= spot * spot;
+        }
+    }
+    light.Radiance = radiance.rgb * attenuation;
+    return light;
+}
+#endif
