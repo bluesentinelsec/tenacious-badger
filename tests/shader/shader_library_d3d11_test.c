@@ -54,12 +54,18 @@ TB_TEST(shader_library_d3d11, ahead_of_time_and_run_time_compiles_give_the_same_
                                                 &manifest),
                         ==, TB_SHADER_OK);
     TB_TEST_EXPECT_UINT(manifest.entry_count, >, 0);
-    /* Every shader of the engine's runs on D3D11. */
-    TB_TEST_EXPECT_UINT(tb_shader_library_count(library), ==, manifest.entry_count);
+    /* Every shader of the engine's that is for no other backend runs on D3D11. */
+    size_t count = 0;
     const tb_shader_loader loader = tb_shader_engine_loader();
     for (size_t index = 0; index < manifest.entry_count; index++)
     {
         const tb_shader_manifest_entry *const entry = &manifest.entries[index];
+        if (entry->backend != NULL)
+        {
+            TB_TEST_EXPECT_STRING(entry->backend, ==, "d3d12");
+            continue;
+        }
+        count++;
         TB_TEST_CONTEXT("%s %s", entry->path, entry->entry_point);
         tb_shader_compile_request request = {0};
         request.source.path = entry->path;
@@ -80,6 +86,7 @@ TB_TEST(shader_library_d3d11, ahead_of_time_and_run_time_compiles_give_the_same_
         TB_TEST_REQUIRE_UINT(compiled.code_size, ==, ahead_size);
         TB_TEST_EXPECT_BYTES(compiled.code, ahead, ahead_size);
     }
+    TB_TEST_EXPECT_UINT(tb_shader_library_count(library), ==, count);
     tb_shader_library_close(library);
     tb_fs_buffer_free(&manifest_text);
     tb_fs_buffer_free(&library_bytes);

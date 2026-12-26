@@ -312,7 +312,10 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.sharpening` | number, 0 to 1 | `0.5` | the renderer, to come |
 | `graphics.frame_generation` | boolean | `false` | the renderer, to come |
 | `graphics.low_latency` | `off`, `on`, `boost` | `off` | the renderer, to come |
-| `graphics.lighting` | `raster`, `hybrid`, `path_tracing` | `raster` | the renderer, to come |
+| `graphics.lighting` | `raster`, `hybrid`, `path_tracing` | `raster` | [the renderer](renderer.md#ray-tracing): `hybrid` traces the effects below; `path_tracing` is not yet, and draws as `hybrid` |
+| `graphics.ray_traced_shadows` | boolean | `true` | the renderer: in `hybrid`, whether rays trace the lights' shadows, where `graphics.shadows` is on |
+| `graphics.ray_traced_reflections` | boolean | `true` | the renderer: in `hybrid`, whether rays trace reflections |
+| `graphics.ray_traced_bounce` | boolean | `true` | the renderer: in `hybrid`, whether rays trace the light that bounces between surfaces |
 | `graphics.anti_aliasing` | `off`, `fxaa`, `taa` | `taa` | [the renderer](renderer.md#quality-and-profiles): `taa`; `fxaa` is not yet, and is off |
 | `graphics.texture_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.geometry_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |

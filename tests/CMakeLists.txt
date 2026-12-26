@@ -501,7 +501,7 @@ if(WIN32)
         render/canvas_d3d12_test.c render/golden.c render/lighting_d3d12_test.c ${TB_GOLDEN_SOURCE}
         render/material_d3d12_test.c render/render_model_d3d12_test.c
         render/renderer_d3d12_test.c render/resize_d3d12_test.c render/skinning_d3d12_test.c
-        render/sky_d3d12_test.c
+        render/rays_d3d12_test.c render/sky_d3d12_test.c
         render/text_d3d12_test.c render/dlss_d3d12_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
         gui/gui_d3d12_test.c
@@ -530,7 +530,7 @@ tb_add_tests(tb_tests SOURCES ${TB_TEST_CASE_SOURCES} module/module_shared_test.
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
 # compare with what they compile at run time.
-set_source_files_properties(shader/shader_library_msl_test.c shader/shader_library_d3d12_test.c shader/shader_library_d3d11_test.c
+set_source_files_properties(shader/shader_library_msl_test.c shader/shader_library_d3d12_test.c shader/shader_library_d3d11_test.c render/rays_d3d12_test.c
     PROPERTIES COMPILE_DEFINITIONS
     "TB_TEST_SHADER_MANIFEST=\"${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest\";TB_TEST_SHADER_DIRECTORY=\"${PROJECT_BINARY_DIR}/bin\"")
 if(TB_BUILD_SHADERS)

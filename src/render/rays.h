@@ -1,0 +1,131 @@
+/* Ray tracing in the renderer (rays.c): the scene's acceleration structures,
+ * kept from frame to frame, and the hybrid lighting mode's effects traced
+ * through them. */
+#ifndef TB_RENDER_RAYS_H
+#define TB_RENDER_RAYS_H
+
+#include "badger/math.h"
+#include "badger/render_graph.h"
+#include "badger/rhi_rays.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* What rays give the lighting pass, a bit for each; the lighting shader's
+ * flags are the same, moved up by one. */
+typedef enum tb_ray_effect
+{
+    TB_RAY_SHADOWS,
+    TB_RAY_REFLECTIONS,
+    TB_RAY_BOUNCE,
+    TB_RAY_EFFECT_COUNT
+} tb_ray_effect;
+
+/* The lights whose shadows are traced: one a channel of a texture. */
+#define TB_RAY_SHADOW_CHANNELS 4u
+
+typedef enum tb_ray_pipeline
+{
+    TB_RAY_PIPELINE_SHADOWS, /* in the order of tb_ray_effect */
+    TB_RAY_PIPELINE_REFLECTIONS,
+    TB_RAY_PIPELINE_BOUNCE,
+    TB_RAY_PIPELINE_GEOMETRY,
+    TB_RAY_PIPELINE_ACCUMULATE,
+    TB_RAY_PIPELINE_FILTER,
+    TB_RAY_PIPELINE_COUNT
+} tb_ray_pipeline;
+
+/* A mesh's acceleration structure, made when a ray first may meet it. */
+typedef struct tb_ray_mesh
+{
+    tb_rhi_acceleration structure;
+    uint64_t scratch; /* bytes, to build it */
+    bool used;        /* by a mesh that is alive */
+    bool built;       /* on the GPU, or will be by the frame recorded */
+} tb_ray_mesh;
+
+/* A skinned draw's, built each frame from the frame's skinned vertices. */
+typedef struct tb_ray_skin
+{
+    tb_rhi_acceleration structure;
+    uint64_t scratch;
+    uint32_t vertex_count;
+    uint32_t index_count;
+} tb_ray_skin;
+
+/* A texture of this frame and one of the last, that a denoiser reads. */
+typedef struct tb_ray_history
+{
+    tb_rhi_texture textures[2];
+    tb_rhi_state states[2];
+} tb_ray_history;
+
+/* What the renderer keeps. */
+typedef struct tb_rays
+{
+    tb_rhi_pipeline pipelines[TB_RAY_PIPELINE_COUNT]; /* made when rays are first asked for */
+    uint32_t effects;                                 /* bits of this frame's, by tb_ray_effect */
+    tb_ray_mesh *meshes;                              /* by tb_mesh::ray_slot */
+    size_t mesh_count;
+    size_t mesh_capacity;
+    tb_ray_skin *skins; /* by the order of the frame's skinned draws */
+    size_t skin_count;
+    size_t skin_capacity;
+    tb_rhi_acceleration scene;
+    uint64_t scene_scratch;
+    uint32_t scene_capacity; /* instances */
+    tb_rhi_buffer scratch;
+    uint64_t scratch_capacity;
+    tb_rhi_state scratch_state;
+    /* What the frame builds: a geometry for each bottom structure's build. */
+    tb_rhi_acceleration_build *builds;
+    tb_rhi_ray_geometry *geometries;
+    tb_rhi_acceleration_build scene_build; /* after them */
+    size_t build_count;
+    size_t build_capacity;
+    uint64_t build_scratch; /* bytes the bottom structures' builds take */
+    tb_rhi_ray_instance *instances;
+    size_t instance_capacity;
+    /* The denoisers' histories, of a size and of some effects. */
+    tb_ray_history geometry;
+    tb_ray_history signals[TB_RAY_EFFECT_COUNT];
+    uint32_t history_width;
+    uint32_t history_height;
+    uint32_t history_effects;
+    uint32_t history_written; /* which of each two this frame writes */
+    bool history_valid;       /* the other holds the last frame */
+    tb_vec2 previous_jitter;  /* in pixels */
+    uint32_t frame;
+} tb_rays;
+
+/* The denoiser's textures of one effect in a frame being recorded. */
+typedef struct tb_ray_signal
+{
+    struct tb_ray_recording *recording;
+    tb_ray_effect effect;
+    tb_render_graph_texture traced;
+    tb_render_graph_texture before; /* accumulated, of the last frame */
+    tb_render_graph_texture now;    /* and of this */
+    tb_render_graph_texture filtered[2];
+    tb_render_graph_texture output; /* one of `filtered` */
+} tb_ray_signal;
+
+/* The rays of a frame being recorded. */
+typedef struct tb_ray_recording
+{
+    struct tb_renderer *renderer;
+    uint64_t constants; /* in the frame's uploads */
+    uint64_t lighting;  /* the lighting pass's, which the rays' passes read too */
+    tb_render_graph_buffer skinned;
+    tb_render_graph_buffer scratch;
+    tb_render_graph_texture normal;
+    tb_render_graph_texture surface;
+    tb_render_graph_texture depth;
+    tb_render_graph_texture motion;
+    tb_render_graph_texture geometry;
+    tb_render_graph_texture geometry_before;
+    tb_ray_signal signals[TB_RAY_EFFECT_COUNT];
+} tb_ray_recording;
+
+#endif

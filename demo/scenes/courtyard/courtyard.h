@@ -37,7 +37,9 @@ typedef enum courtyard_sky
 /* What the panel and the keys choose. */
 typedef struct courtyard_options
 {
-    courtyard_level shadows;
+    courtyard_level shadows; /* the shadow map's, where no rays trace them */
+    /* Low traces shadows; medium, reflections too; high, bounced light too. */
+    courtyard_level ray_tracing;
     courtyard_level upscaling; /* low draws the fewest pixels; off draws them all */
     courtyard_level dlss;      /* the same, by NVIDIA's; off leaves it to `upscaling` */
     courtyard_sky sky;
@@ -51,6 +53,7 @@ typedef struct courtyard_preset
 {
     const char *name;
     courtyard_level shadows;
+    courtyard_level ray_tracing;
     courtyard_level upscaling;
     courtyard_level dlss;
 } courtyard_preset;

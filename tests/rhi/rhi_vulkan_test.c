@@ -809,6 +809,10 @@ TB_TEST(rhi_vulkan, the_engine_shaders_make_pipelines)
     for (size_t i = 0; i < manifest.entry_count; i++)
     {
         const tb_shader_manifest_entry *const entry = &manifest.entries[i];
+        if (entry->backend != NULL && !tb_str_equal(entry->backend, "vulkan"))
+        {
+            continue;
+        }
         TB_TEST_CONTEXT("%s %s", entry->path, entry->entry_point);
         tb_rhi_pipeline pipeline = {0};
         tb_rhi_error error = TB_RHI_ERROR_INIT;

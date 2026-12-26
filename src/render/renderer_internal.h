@@ -3,6 +3,7 @@
 #define TB_RENDERER_INTERNAL_H
 
 #include "canvas_internal.h"
+#include "rays.h"
 
 #include "badger/arena.h"
 #include "badger/font_catalog.h"
@@ -81,6 +82,7 @@ struct tb_mesh
     /* A sphere around its vertices, in its space; as bound, when skinned. */
     tb_vec3 bound_center;
     float bound_radius;
+    size_t ray_slot; /* of tb_rays::meshes */
 };
 
 /* A draw of an object, kept for the next frame's draw of it (motion.c). */
@@ -120,9 +122,12 @@ typedef struct tb_packed_light
 {
     tb_vec4 position;  /* in the world; w: 1 / range squared, 0 for none */
     tb_vec4 direction; /* the way its light goes, of unit length; w: its tb_light_kind */
-    tb_vec4 radiance;  /* color * intensity * pi, which a Lambert surface divides by pi */
+    /* color * intensity * pi, which a Lambert surface divides by pi; w: its
+     * source's radius, in meters, or, a meter away, for a directional */
+    tb_vec4 radiance;
     /* a spot's cosine of its outer angle, and 1 / (cos inner - cos outer);
-     * z: 1 for the light of the shadow map */
+     * z: 1 for the light of the shadow map; w: one more than its channel of
+     * the traced shadows, or 0 */
     tb_vec4 cone;
 } tb_packed_light;
 
@@ -333,6 +338,8 @@ struct tb_renderer
     uint64_t object;         /* what the draws that follow are of; 0 for none */
     uint32_t object_part;    /* how many draws of it there were */
 
+    tb_rays rays; /* rays.c */
+
     tb_rhi_pipeline skin_pipeline; /* none where the GPU cannot skin */
     /* The skinned vertices of this frame and the last, by motion_written. */
     tb_rhi_buffer skinned_vertices[2];
@@ -522,6 +529,9 @@ uint64_t tb_renderer_upload(tb_renderer *renderer, const void *data, size_t size
 /* Bytes this frame's uploads have left at an alignment. */
 uint64_t tb_renderer_upload_room(const tb_renderer *renderer, uint64_t alignment);
 
+/* The same, for the caller to write with tb_rhi_buffer_write(). */
+uint64_t tb_renderer_upload_reserve(tb_renderer *renderer, size_t size, uint64_t alignment);
+
 /* Add a draw of a mesh to the frame. */
 void tb_renderer_add_draw(tb_renderer *renderer, const tb_renderer_draw *draw);
 
@@ -590,6 +600,32 @@ tb_rhi_pipeline tb_renderer_material_pipeline(const tb_renderer *renderer,
  * alpha below which there is nothing. */
 bool tb_material_cutout(const tb_material *material, uint32_t *texture, tb_vec4 *uv, float *cutoff);
 
+bool tb_material_is_cut_out(const tb_material *material);
+
+/* An instance of the scene rays are traced through, as the rays' shaders'
+ * Instance: where its triangles are, and what its surface is. */
+typedef struct tb_ray_record
+{
+    uint32_t vertices; /* bindless index */
+    uint32_t vertex_offset;
+    uint32_t indices;
+    uint32_t flags; /* 1 when it is lit */
+    uint32_t base_color;
+    uint32_t metallic_roughness;
+    uint32_t emissive;
+    uint32_t sampler;
+    tb_vec4 color;
+    /* roughness, metallic, and the base map's longer side in texels, as WARP
+     * loses the device when a ray's shader asks a texture its size */
+    tb_vec4 surface;
+    tb_vec4 uv;
+    tb_vec4 emissive_factor; /* and the alpha cutoff */
+} tb_ray_record;
+
+/* A draw's record, all but where its triangles are. */
+tb_ray_record tb_renderer_material_record(const tb_renderer *renderer,
+                                          const tb_renderer_draw *draw);
+
 /* A texture's bindless index, and whether it is a cube map. */
 uint32_t tb_texture_bindless_index(const tb_texture *texture);
 bool tb_texture_is_cube(const tb_texture *texture);
@@ -626,6 +662,8 @@ typedef struct tb_renderer_gbuffer_indices
     uint32_t depth;
     uint32_t emissive;
     uint32_t shadows; /* the sun's shadow map, where the constants say there is one */
+    /* What rays found, where the constants say they were traced. */
+    uint32_t traced[TB_RAY_EFFECT_COUNT];
 } tb_renderer_gbuffer_indices;
 
 /* Write the lighting pass's constants, and the frame's lights (at most the
@@ -788,6 +826,36 @@ void tb_renderer_skinning_upload(tb_renderer *renderer, uint64_t *offset, uint64
  * pass, which reads `recording->vertices`. `recording` lives until the
  * graph is executed. */
 void tb_renderer_skinning_record(tb_renderer *renderer, tb_skinning_recording *recording);
+
+/* This frame's skinned vertices on the GPU, large enough for its draws. */
+tb_rhi_buffer tb_renderer_skinning_buffer(tb_renderer *renderer);
+
+/* Whether rays can be traced, their pipelines made the first time it is
+ * asked (rays.c). When they cannot, the capabilities say why from then on. */
+bool tb_renderer_rays_ready(tb_renderer *renderer);
+
+/* Destroy what rays keep on the device, before it goes or is recovered: a
+ * frame that asks for rays makes it again. */
+void tb_renderer_rays_forget(tb_renderer *renderer);
+void tb_renderer_rays_destroy(tb_renderer *renderer);
+
+/* A place for a mesh's acceleration structure, and its end. */
+size_t tb_renderer_rays_add_mesh(tb_renderer *renderer);
+void tb_renderer_rays_remove_mesh(tb_renderer *renderer, size_t slot);
+
+/* Gather the scene that the frame's rays are traced through, before its
+ * lights are uploaded, given its jitter and where its vertices skinned on
+ * the CPU are in the uploads. Afterwards, tb_rays::effects are the effects
+ * traced: none when none is asked for, or the uploads have no room. */
+void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cpu_skinned,
+                              tb_ray_recording *recording);
+
+/* Add the passes that build the scene, trace the effects and denoise them,
+ * given `recording`'s lighting, skinned vertices and G-buffer: each signal's
+ * `output` is what the lighting pass reads. `recording` lives until the
+ * graph is executed. */
+void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording);
+void tb_renderer_rays_end_frame(tb_renderer *renderer);
 
 /* The canvas's samplers, image and pipeline (canvas.c). */
 tb_rhi_result tb_renderer_canvas_create(tb_renderer *renderer, uint32_t glyph_atlas_size,

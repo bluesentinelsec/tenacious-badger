@@ -1370,3 +1370,15 @@ structures, which shaders find by index and trace through with `RayQuery`
 ([acceleration structures](rhi.md#acceleration-structures)). A device says it
 has them by `TB_RHI_FEATURE_RAY_QUERY`. `TB_RHI_STATE_GEOMETRY` is the state of
 vertices and indices that draws, shaders and builds all read.
+
+The hybrid lighting mode traces rays on D3D12: the lights' shadows, reflections
+of the scene, and the light that bounces between surfaces, each denoised and
+each turned on by itself, by `ray_shadows`, `ray_reflections` and `ray_bounce`
+of `tb_renderer_quality`, or by `graphics.lighting=hybrid` and the new
+`graphics.ray_traced_*` settings ([ray tracing](renderer.md#ray-tracing)).
+`tb_renderer_capabilities` says whether a device can, and why not. `tb_light`
+gains `source_radius` and `source_angle`, the size of a light, which soften its
+traced shadows; a light written without `TB_LIGHT_INIT` has the sharpest.
+`tb_rhi_ray_instance` gains `cut_out`. A line of a shader manifest may name the
+one backend its shader is for, as `@d3d12`. The courtyard demo turns rays on
+and off with R.

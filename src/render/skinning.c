@@ -273,12 +273,13 @@ static tb_rhi_buffer tb_skinning_make_buffer(tb_renderer *renderer, uint64_t siz
     /* The frames before read the old one, which goes once the GPU is done. */
     tb_rhi_buffer_destroy(renderer->device, renderer->skinned_vertices[written]);
     renderer->skinned_vertices[written] = (tb_rhi_buffer){0};
-    if (tb_rhi_buffer_create(
-            renderer->device,
-            &(tb_rhi_buffer_desc){.size = size,
-                                  .usage = TB_RHI_BUFFER_STORAGE | TB_RHI_BUFFER_VERTEX,
-                                  .name = "skinned vertices"},
-            &renderer->skinned_vertices[written], &error) != TB_RHI_OK)
+    if (tb_rhi_buffer_create(renderer->device,
+                             &(tb_rhi_buffer_desc){.size = size,
+                                                   .usage = TB_RHI_BUFFER_STORAGE |
+                                                            TB_RHI_BUFFER_VERTEX |
+                                                            TB_RHI_BUFFER_SHADER_READ,
+                                                   .name = "skinned vertices"},
+                             &renderer->skinned_vertices[written], &error) != TB_RHI_OK)
     {
         tb_fatal("renderer: no memory for skinned vertices: %s", error.message);
     }
@@ -300,6 +301,12 @@ static uint64_t tb_skinning_buffer_size(uint64_t bytes)
     return size;
 }
 
+tb_rhi_buffer tb_renderer_skinning_buffer(tb_renderer *renderer)
+{
+    TB_ASSERT_MSG(renderer->skinned_bytes <= UINT32_MAX, "a frame's skinned vertices in 4 GiB");
+    return tb_skinning_make_buffer(renderer, tb_skinning_buffer_size(renderer->skinned_bytes));
+}
+
 void tb_renderer_skinning_record(tb_renderer *renderer, tb_skinning_recording *recording)
 {
     const uint32_t written = renderer->motion_written;
@@ -314,17 +321,16 @@ void tb_renderer_skinning_record(tb_renderer *renderer, tb_skinning_recording *r
     {
         return;
     }
-    TB_ASSERT_MSG(renderer->skinned_bytes <= UINT32_MAX, "a frame's skinned vertices in 4 GiB");
-    vertices = tb_skinning_make_buffer(renderer, tb_skinning_buffer_size(renderer->skinned_bytes));
+    vertices = tb_renderer_skinning_buffer(renderer);
     recording->vertices =
         tb_render_graph_import_buffer(renderer->graph, vertices, renderer->skinned_state[written],
-                                      TB_RHI_STATE_VERTEX_INDEX, "skinned vertices");
-    renderer->skinned_state[written] = TB_RHI_STATE_VERTEX_INDEX;
-    if (renderer->deferred && renderer->skinned_state[before] == TB_RHI_STATE_VERTEX_INDEX)
+                                      TB_RHI_STATE_GEOMETRY, "skinned vertices");
+    renderer->skinned_state[written] = TB_RHI_STATE_GEOMETRY;
+    if (renderer->deferred && renderer->skinned_state[before] == TB_RHI_STATE_GEOMETRY)
     {
         recording->previous = tb_render_graph_import_buffer(
-            renderer->graph, renderer->skinned_vertices[before], TB_RHI_STATE_VERTEX_INDEX,
-            TB_RHI_STATE_VERTEX_INDEX, "skinned vertices before");
+            renderer->graph, renderer->skinned_vertices[before], TB_RHI_STATE_GEOMETRY,
+            TB_RHI_STATE_GEOMETRY, "skinned vertices before");
     }
     pass = (tb_render_graph_pass){
         .name = "skinning", .execute = tb_renderer_record_skinning, .context = recording};

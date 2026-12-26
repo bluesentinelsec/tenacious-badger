@@ -38,6 +38,7 @@ struct tb_material
     uint32_t base_color; /* bindless indices of its textures */
     uint32_t normal;
     uint32_t metallic_roughness;
+    float base_color_side; /* the longer side of the base color's, in texels */
     tb_vec4 base_color_factor;
     float normal_scale;
     float roughness;
@@ -485,6 +486,12 @@ tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *d
     TB_ASSERT(renderer != NULL && desc != NULL);
     material = tb_calloc(1, sizeof(*material));
     material->base_color = tb_material_index(desc->base_color, renderer->material_white);
+    if (desc->base_color != NULL)
+    {
+        const tb_texture *const base = desc->base_color;
+        material->base_color_side =
+            (float)(base->width > base->height ? base->width : base->height);
+    }
     material->normal = tb_material_index(desc->normal, renderer->material_flat);
     material->metallic_roughness =
         tb_material_index(desc->metallic_roughness, renderer->material_white);
@@ -541,6 +548,40 @@ void tb_renderer_draw_mesh_material(tb_renderer *renderer, const tb_mesh *mesh, 
     TB_ASSERT(renderer != NULL && mesh != NULL && material != NULL);
     draw = tb_renderer_material_draw(mesh, transform, material);
     tb_renderer_add_draw(renderer, &draw);
+}
+
+bool tb_material_is_cut_out(const tb_material *material)
+{
+    return material->alpha_cutoff > 0.0f;
+}
+
+tb_ray_record tb_renderer_material_record(const tb_renderer *renderer, const tb_renderer_draw *draw)
+{
+    const tb_material *const material = draw->material;
+    tb_ray_record record = {.flags = draw->shading == TB_MESH_LIT ? 1u : 0u,
+                            .base_color = renderer->material_white->index,
+                            .metallic_roughness = renderer->material_white->index,
+                            .emissive = renderer->material_white->index,
+                            .sampler =
+                                tb_rhi_sampler_index(renderer->device, renderer->material_sampler),
+                            .color = draw->color,
+                            .surface = {1.0f, 0.0f, 0.0f, 0.0f},
+                            .uv = {1.0f, 1.0f, 0.0f, 0.0f}};
+
+    if (material == NULL)
+    {
+        return record;
+    }
+    record.base_color = material->base_color;
+    record.metallic_roughness = material->metallic_roughness;
+    record.emissive = material->emissive;
+    record.surface =
+        (tb_vec4){material->roughness, material->metallic, material->base_color_side, 0.0f};
+    record.uv = (tb_vec4){material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
+                          material->uv_offset.y};
+    record.emissive_factor = (tb_vec4){material->emissive_factor.x, material->emissive_factor.y,
+                                       material->emissive_factor.z, material->alpha_cutoff};
+    return record;
 }
 
 /* Whether a transform mirrors what it places, which turns its triangles over. */
