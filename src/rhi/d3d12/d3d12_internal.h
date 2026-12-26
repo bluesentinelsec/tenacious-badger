@@ -49,6 +49,7 @@ typedef struct tb_d3d12_device
     IDXGIFactory6 *factory;
     IDXGIAdapter1 *adapter;
     ID3D12Device *device;
+    ID3D12Device5 *rays;         /* the same, where it has ray queries; or NULL */
     ID3D12InfoQueue *info_queue; /* with validation only */
     ID3D12CommandQueue *queue;
     ID3D12Fence *fence;
@@ -112,7 +113,8 @@ struct tb_d3d12_list
     tb_d3d12_device *device;
     ID3D12CommandAllocator *allocator;
     ID3D12GraphicsCommandList *list;
-    ID3D12DescriptorHeap *targets; /* render targets, then a depth target */
+    ID3D12GraphicsCommandList4 *rays; /* the same, where the device has ray queries */
+    ID3D12DescriptorHeap *targets;    /* render targets, then a depth target */
     ID3D12DescriptorHeap *depths;
     ID3D12QueryHeap *timestamps; /* TB_RHI_LIST_TIMESTAMPS of them; made for the first */
     /* Where each timestamp goes when the list ends. */
@@ -127,6 +129,12 @@ struct tb_d3d12_list
 
 /* The format D3D12 calls a format of the RHI. */
 DXGI_FORMAT tb_d3d12_format(tb_rhi_format format);
+
+/* Name an object for debuggers; NULL names nothing. */
+void tb_d3d12_name(ID3D12Object *object, const char *name);
+
+/* Acceleration structures, in d3d12_rays.c. */
+extern const tb_rhi_ray_table tb_d3d12_rays;
 
 /* Fill an error from a failed call; returns its result. */
 tb_rhi_result tb_d3d12_fail(tb_rhi_error *error, HRESULT result, const char *what);

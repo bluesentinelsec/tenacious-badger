@@ -28,6 +28,10 @@ static void tb_d3d12_list_free(tb_d3d12_list *list)
     {
         (void)ID3D12QueryHeap_Release(list->timestamps);
     }
+    if (list->rays != NULL)
+    {
+        (void)ID3D12GraphicsCommandList4_Release(list->rays);
+    }
     if (list->list != NULL)
     {
         (void)ID3D12GraphicsCommandList_Release(list->list);
@@ -72,6 +76,11 @@ static tb_d3d12_list *tb_d3d12_list_make(tb_d3d12_device *device)
     {
         result = ID3D12Device_CreateDescriptorHeap(
             device->device, &depths, &IID_ID3D12DescriptorHeap, (void **)&list->depths);
+    }
+    if (SUCCEEDED(result) && device->rays != NULL)
+    {
+        result = ID3D12GraphicsCommandList_QueryInterface(
+            list->list, &IID_ID3D12GraphicsCommandList4, (void **)&list->rays);
     }
     if (FAILED(result))
     {
@@ -267,7 +276,11 @@ D3D12_RESOURCE_STATES tb_d3d12_state(tb_rhi_state state)
         [TB_RHI_STATE_COPY_SOURCE] = D3D12_RESOURCE_STATE_COPY_SOURCE,
         [TB_RHI_STATE_COPY_DEST] = D3D12_RESOURCE_STATE_COPY_DEST,
         [TB_RHI_STATE_INDIRECT] = D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT,
-        [TB_RHI_STATE_PRESENT] = D3D12_RESOURCE_STATE_PRESENT};
+        [TB_RHI_STATE_PRESENT] = D3D12_RESOURCE_STATE_PRESENT,
+        [TB_RHI_STATE_GEOMETRY] = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER |
+                                  D3D12_RESOURCE_STATE_INDEX_BUFFER |
+                                  D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
+                                  D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE};
     return states[state];
 }
 

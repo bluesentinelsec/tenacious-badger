@@ -1364,3 +1364,9 @@ RTX: `tb_upscaler_dlss()`, or `graphics.upscaler=dlss`
 engine: `tools/fetch_streamline.py` fetches them, they are loaded while the
 program runs, and without them the engine's own upscaler draws and says why. The
 courtyard demo turns it on and off with D.
+
+Rays are traced on D3D12: `badger/rhi_rays.h` makes and builds acceleration
+structures, which shaders find by index and trace through with `RayQuery`
+([acceleration structures](rhi.md#acceleration-structures)). A device says it
+has them by `TB_RHI_FEATURE_RAY_QUERY`. `TB_RHI_STATE_GEOMETRY` is the state of
+vertices and indices that draws, shaders and builds all read.
