@@ -1388,3 +1388,11 @@ Path tracing draws in real time on D3D12: `path_tracing` of
 as `hybrid`. Reflections and bounced light are followed from surface to surface
 ([ray tracing](renderer.md#ray-tracing)). It is the courtyard demo's "ultra"
 level of ray tracing.
+
+DLSS Ray Reconstruction denoises what rays trace, where DLSS runs
+([NVIDIA DLSS](renderer.md#nvidia-dlss)); `ray_reconstruction` of
+`tb_renderer_quality`, or `graphics.ray_reconstruction`, turns it off. An
+upscaler of a program's own can do the same: a `tb_upscaler` whose new
+`denoises` says so is given frames that are `noisy`, with what each surface is.
+Run `tools/fetch_streamline.py` again for its two libraries. The courtyard demo
+turns it on and off with N.

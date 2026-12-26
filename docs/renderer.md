@@ -535,7 +535,8 @@ hybrid mode a mirror in a mirror shows the sky (#813).
 Each effect traces one ray a pixel, and a denoiser makes a picture of it: what
 the last frames found is followed by the motion of each pixel and kept where
 the surface is the same, then filtered with its neighbors, more widely each
-time, across what has the same normal and depth. So an effect takes a few
+time, across what has the same normal and depth. An upscaler that denoises
+([Ray Reconstruction](#nvidia-dlss)) does it instead, where one runs. An effect takes a few
 frames to settle after a cut.
 
 ### How it draws
@@ -707,7 +708,7 @@ python tools/fetch_streamline.py
 ```
 
 downloads NVIDIA's release (checked against the digest the script holds) and
-keeps the four libraries DLSS needs, with their licenses, in
+keeps the six libraries DLSS needs, with their licenses, in
 `vendor/streamline`, which git ignores; the next build of the studio copies them
 beside it. Where they are missing the engine's own upscaler draws.
 
@@ -716,6 +717,17 @@ its executable, and does what NVIDIA's license asks: read `nvngx_dlss.license.tx
 and `license.txt` there. Among other things it asks for NVIDIA's attribution, for
 notice before a commercial release, and that the libraries are not
 given out alone.
+
+**Ray Reconstruction** takes DLSS's place where [rays are
+traced](#ray-tracing), unless `ray_reconstruction` of the quality, or
+`graphics.ray_reconstruction`, is off. It denoises the rays and upscales in one,
+so the engine's denoisers are left out, and it is told of each pixel what its
+surface sends on of the light about it and of what it reflects, its normal and
+its roughness. It costs more of the GPU's time than DLSS and the engine's
+denoisers do, and keeps more of the detail in reflections.
+`tb_renderer_upscaler_status::denoised` says whether it ran; where its two
+libraries (`sl.dlss_d.dll` and `nvngx_dlssd.dll`) are left out, the engine
+denoises.
 
 What to know of it:
 

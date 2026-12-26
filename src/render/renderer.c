@@ -634,6 +634,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->tonemap_pipeline,
                                        &renderer->upscale_pipeline,
                                        &renderer->upscaler_motion_pipeline,
+                                       &renderer->upscaler_guides_pipeline,
                                        &renderer->temporal_pipeline,
                                        &renderer->canvas_pipeline,
                                        &renderer->shadow_pipeline,
@@ -1823,6 +1824,11 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         recording->temporal.scene = recording->scene;
         recording->temporal.depth = recording->depth;
         recording->temporal.motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION];
+        recording->temporal.lighting = recording->lighting;
+        recording->temporal.base_color = recording->gbuffer[0];
+        recording->temporal.normal = recording->gbuffer[1];
+        recording->temporal.surface = recording->gbuffer[2];
+        recording->temporal.reflections = recording->rays.signals[TB_RAY_REFLECTIONS].output;
         if (renderer->upscaling)
         {
             tb_renderer_upscaler_record(renderer, &recording->temporal);

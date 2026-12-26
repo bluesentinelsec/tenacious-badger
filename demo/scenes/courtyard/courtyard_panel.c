@@ -28,6 +28,7 @@ struct courtyard_panel
     tb_var ray_tracing;
     tb_var upscaling;
     tb_var dlss;
+    tb_var reconstruction;
     tb_var sky;
     tb_var output_4k;
     tb_var moving;
@@ -76,6 +77,7 @@ void courtyard_panel_refresh(courtyard_panel *panel)
     (void)tb_var_set_int(panel->ray_tracing, (int32_t)options->ray_tracing);
     (void)tb_var_set_int(panel->upscaling, (int32_t)options->upscaling);
     (void)tb_var_set_int(panel->dlss, (int32_t)options->dlss);
+    (void)tb_var_set_bool(panel->reconstruction, options->reconstruction);
     (void)tb_var_set_int(panel->sky, (int32_t)options->sky);
     (void)tb_var_set_bool(panel->output_4k, options->output_4k);
     (void)tb_var_set_bool(panel->moving, options->moving);
@@ -107,6 +109,7 @@ static void panel_on_change(const tb_gui_event *event, void *user)
     options->ray_tracing = (courtyard_level)tb_var_get_int(panel->ray_tracing);
     options->upscaling = (courtyard_level)tb_var_get_int(panel->upscaling);
     options->dlss = (courtyard_level)tb_var_get_int(panel->dlss);
+    options->reconstruction = tb_var_get_bool(panel->reconstruction);
     options->sky = (courtyard_sky)tb_var_get_int(panel->sky);
     options->output_4k = tb_var_get_bool(panel->output_4k);
     options->moving = tb_var_get_bool(panel->moving);
@@ -169,6 +172,7 @@ static void panel_build(courtyard_panel *panel)
     panel->ray_tracing = tb_var_int(panel->gui, 0);
     panel->upscaling = tb_var_int(panel->gui, 0);
     panel->dlss = tb_var_int(panel->gui, 0);
+    panel->reconstruction = tb_var_bool(panel->gui, false);
     panel->sky = tb_var_int(panel->gui, 0);
     panel->output_4k = tb_var_bool(panel->gui, false);
     panel->moving = tb_var_bool(panel->gui, false);
@@ -180,6 +184,8 @@ static void panel_build(courtyard_panel *panel)
     panel_add_choice(panel, form, row++, "DLSS (D, Shift+D)", levels, panel->dlss);
     panel_add_choice(panel, form, row++, "Else upscaling (U)", levels, panel->upscaling);
     panel_add_choice(panel, form, row++, "Sky (K)", "Day\nSunset\nNight", panel->sky);
+    panel_add_switch(panel, form, row++, "DLSS denoises the rays: Ray Reconstruction (N)",
+                     panel->reconstruction);
     panel_add_switch(panel, form, row++, "Draw 3840 x 2160, whatever the window's size",
                      panel->output_4k);
     panel_add_switch(panel, form, row++, "Move (Space)", panel->moving);
@@ -289,7 +295,7 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
     running = width < output_width ? "the engine's, temporal" : "none; temporal anti-aliasing";
     if (upscaler.running != NULL)
     {
-        running = upscaler.running->title;
+        running = upscaler.denoised ? "NVIDIA DLSS, Ray Reconstruction" : upscaler.running->title;
     }
     (void)tb_fmt_buffer(
         panel->text, sizeof(panel->text),

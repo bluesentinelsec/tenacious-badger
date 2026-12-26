@@ -47,6 +47,7 @@
 #define TB_SL_LOG_ERROR 2u
 #define TB_SL_API_D3D12 1u
 #define TB_SL_FEATURE_DLSS 0u
+#define TB_SL_FEATURE_RAY_RECONSTRUCTION 1001u
 
 /* What an application asks of slInit(): to restore the command list's state
  * itself, to hook by hand, and to tag the resources of each frame. */
@@ -141,6 +142,10 @@ typedef struct tb_sl_resource
 #define TB_SL_BUFFER_MOTION 1u
 #define TB_SL_BUFFER_INPUT_COLOR 3u
 #define TB_SL_BUFFER_OUTPUT_COLOR 4u
+#define TB_SL_BUFFER_ALBEDO 7u
+#define TB_SL_BUFFER_SPECULAR_ALBEDO 8u
+#define TB_SL_BUFFER_NORMAL_ROUGHNESS 14u
+#define TB_SL_BUFFER_SPECULAR_DISTANCE 42u
 #define TB_SL_UNTIL_EVALUATED 2u
 
 typedef struct tb_sl_tag
@@ -216,6 +221,30 @@ typedef struct tb_sl_dlss_options
 #define TB_SL_DLSS_OPTIONS_BASE                                                                    \
     {NULL, {0x6ac826e4u, 0x4c61u, 0x4101u, {0xa9, 0x2d, 0x63, 0x8d, 0x42, 0x10, 0x57, 0xb8}}, 3}
 
+/* sl::DLSSDOptions: DLSS's, for Ray Reconstruction. */
+typedef struct tb_sl_reconstruction_options
+{
+    tb_sl_base base;
+    uint32_t mode; /* a TB_SL_DLSS_MODE_ */
+    uint32_t output_width;
+    uint32_t output_height;
+    float sharpness;
+    float pre_exposure;
+    float exposure_scale;
+    char hdr;
+    char invert_x;
+    char invert_y;
+    uint32_t normal_roughness_mode;
+    tb_mat4 world_to_camera;
+    tb_mat4 camera_to_world;
+    char alpha;
+    uint32_t presets[6];
+} tb_sl_reconstruction_options;
+#define TB_SL_RECONSTRUCTION_OPTIONS_BASE                                                          \
+    {NULL, {0x0ad87504u, 0x774eu, 0x4bf3u, {0x96, 0x33, 0xa4, 0x4d, 0x1f, 0x7f, 0x9c, 0xb8}}, 3}
+/* The roughness is in the normals' alpha. */
+#define TB_SL_ROUGHNESS_PACKED 1u
+
 typedef struct tb_sl_dlss_optimal
 {
     tb_sl_base base;
@@ -251,6 +280,11 @@ TB_STATIC_ASSERT(sizeof(tb_sl_dlss_options) == 88, "sl::DLSSOptions");
 TB_STATIC_ASSERT(offsetof(tb_sl_dlss_options, automatic_exposure) == 84,
                  "sl::DLSSOptions::useAutoExposure");
 TB_STATIC_ASSERT(sizeof(tb_sl_dlss_optimal) == 64, "sl::DLSSOptimalSettings");
+TB_STATIC_ASSERT(sizeof(tb_sl_reconstruction_options) == 224, "sl::DLSSDOptions");
+TB_STATIC_ASSERT(offsetof(tb_sl_reconstruction_options, world_to_camera) == 64,
+                 "sl::DLSSDOptions::worldToCameraView");
+TB_STATIC_ASSERT(offsetof(tb_sl_reconstruction_options, presets) == 196,
+                 "sl::DLSSDOptions::dlaaPreset");
 
 /* The functions found in sl.interposer.dll. Each returns a result. */
 typedef int tb_sl_init_function(const tb_sl_preferences *preferences, uint64_t version);
@@ -274,5 +308,7 @@ typedef int tb_sl_dlss_optimal_function(const tb_sl_dlss_options *options,
                                         tb_sl_dlss_optimal *settings);
 typedef int tb_sl_dlss_options_function(const tb_sl_viewport *viewport,
                                         const tb_sl_dlss_options *options);
+typedef int tb_sl_reconstruction_options_function(const tb_sl_viewport *viewport,
+                                                  const tb_sl_reconstruction_options *options);
 
 #endif

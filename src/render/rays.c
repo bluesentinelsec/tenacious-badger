@@ -472,6 +472,12 @@ static void tb_rays_size_histories(tb_renderer *renderer)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     size_t count = 1;
 
+    if (renderer->reconstructing)
+    {
+        /* The upscaler keeps what it needs of the frames before. */
+        tb_rays_destroy_histories(renderer);
+        return;
+    }
     if (rays->history_width == renderer->render_width &&
         rays->history_height == renderer->render_height && rays->history_effects == rays->effects)
     {
@@ -723,7 +729,10 @@ static void tb_rays_read_gbuffer(const tb_ray_recording *recording, tb_render_gr
     tb_rays_access(pass, recording->surface, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(pass, recording->depth, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(pass, recording->motion, TB_RHI_STATE_SHADER_READ);
-    tb_rays_access(pass, recording->geometry_before, TB_RHI_STATE_SHADER_READ);
+    if (recording->geometry_before.id != 0)
+    {
+        tb_rays_access(pass, recording->geometry_before, TB_RHI_STATE_SHADER_READ);
+    }
 }
 
 static tb_render_graph_texture tb_rays_target(tb_renderer *renderer, const char *name)
@@ -762,6 +771,15 @@ static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recor
     signal->recording = recording;
     signal->effect = effect;
     signal->traced = tb_rays_target(renderer, "traced");
+    tb_rays_read_gbuffer(recording, &pass);
+    tb_rays_access(&pass, signal->traced, TB_RHI_STATE_STORAGE);
+    tb_render_graph_add_pass(renderer->graph, &pass);
+    if (renderer->reconstructing)
+    {
+        signal->output = signal->traced; /* the upscaler denoises what it lights */
+        return;
+    }
+
     signal->filtered[0] = tb_rays_target(renderer, "filtered");
     signal->filtered[1] = tb_rays_target(renderer, "filtered back");
     signal->output = signal->filtered[(tb_ray_filters[effect] - 1u) % 2u];
@@ -769,10 +787,6 @@ static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recor
                                     "signal before");
     signal->now =
         tb_rays_import(renderer, &rays->signals[effect], rays->history_written, "signal now");
-    tb_rays_read_gbuffer(recording, &pass);
-    tb_rays_access(&pass, signal->traced, TB_RHI_STATE_STORAGE);
-    tb_render_graph_add_pass(renderer->graph, &pass);
-
     pass = (tb_render_graph_pass){
         .name = names[effect][1], .execute = tb_rays_execute_denoise, .context = signal};
     tb_rays_read_gbuffer(recording, &pass);
@@ -782,6 +796,22 @@ static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recor
     tb_rays_access(&pass, signal->now, TB_RHI_STATE_STORAGE);
     tb_rays_access(&pass, signal->filtered[0], TB_RHI_STATE_STORAGE);
     tb_rays_access(&pass, signal->filtered[1], TB_RHI_STATE_STORAGE);
+    tb_render_graph_add_pass(renderer->graph, &pass);
+}
+
+/* What the denoisers know a surface by, of this frame and of the last. */
+static void tb_rays_record_geometry(tb_renderer *renderer, tb_ray_recording *recording)
+{
+    tb_rays *const rays = &renderer->rays;
+    tb_render_graph_pass pass = {
+        .name = "ray history", .execute = tb_rays_execute_geometry, .context = recording};
+
+    recording->geometry_before = tb_rays_import(renderer, &rays->geometry,
+                                                1u - rays->history_written, "ray geometry before");
+    recording->geometry =
+        tb_rays_import(renderer, &rays->geometry, rays->history_written, "ray geometry");
+    tb_rays_read_gbuffer(recording, &pass);
+    tb_rays_access(&pass, recording->geometry, TB_RHI_STATE_STORAGE);
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
@@ -816,15 +846,10 @@ void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording)
         return; /* no lights to trace to, and nothing is lit */
     }
 
-    recording->geometry_before = tb_rays_import(renderer, &rays->geometry,
-                                                1u - rays->history_written, "ray geometry before");
-    recording->geometry =
-        tb_rays_import(renderer, &rays->geometry, rays->history_written, "ray geometry");
-    pass = (tb_render_graph_pass){
-        .name = "ray history", .execute = tb_rays_execute_geometry, .context = recording};
-    tb_rays_read_gbuffer(recording, &pass);
-    tb_rays_access(&pass, recording->geometry, TB_RHI_STATE_STORAGE);
-    tb_render_graph_add_pass(renderer->graph, &pass);
+    if (!renderer->reconstructing)
+    {
+        tb_rays_record_geometry(renderer, recording);
+    }
     for (uint32_t effect = 0; effect < TB_RAY_EFFECT_COUNT; effect++)
     {
         if ((rays->effects & (1u << effect)) != 0)
@@ -838,7 +863,7 @@ void tb_renderer_rays_end_frame(tb_renderer *renderer)
 {
     tb_rays *const rays = &renderer->rays;
 
-    rays->history_valid = rays->effects != 0;
+    rays->history_valid = rays->effects != 0 && !renderer->reconstructing;
     rays->history_written = 1u - rays->history_written;
     rays->frame++;
     rays->effects = 0;

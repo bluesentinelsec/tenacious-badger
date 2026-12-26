@@ -528,6 +528,7 @@ colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
 | S | The next level of shadow maps, which draw shadows where rays do not |
 | D | [DLSS](renderer.md#nvidia-dlss) on or off |
 | Shift+D | The next level of DLSS: low is its performance mode, medium balanced, high quality, and ultra DLAA, which draws every pixel |
+| N | [Ray Reconstruction](renderer.md#nvidia-dlss) on or off: whether DLSS or the engine denoises the rays |
 | U | The next level of the engine's own upscaling, which draws where DLSS is off or cannot run: low draws the fewest pixels |
 | K | The next sky |
 | Space | Stops and starts what moves |

@@ -294,8 +294,10 @@ struct tb_renderer
     const tb_upscaler *upscaler_refused; /* asked for, and could not run */
     tb_upscaler_error upscaler_why_not;
     bool upscaling;       /* it draws this frame, in the temporal pass's place */
+    bool reconstructing;  /* and denoises what rays trace in it */
     bool upscaler_failed; /* while the frame was recorded */
     tb_rhi_pipeline upscaler_motion_pipeline;
+    tb_rhi_pipeline upscaler_guides_pipeline;
 
     tb_renderer_frame frames[TB_RENDERER_FRAMES];
     uint32_t slot;
@@ -739,6 +741,10 @@ tb_rhi_result tb_renderer_temporal_create(tb_renderer *renderer, tb_rhi_error *e
 void tb_renderer_temporal_destroy(tb_renderer *renderer);
 
 /* A frame's temporal anti-aliasing, as it is recorded. */
+/* Diffuse albedo, specular albedo, normal and roughness, and the distance of
+ * what is reflected. */
+#define TB_UPSCALER_GUIDES 4u
+
 typedef struct tb_temporal_recording
 {
     tb_renderer *renderer;
@@ -753,6 +759,13 @@ typedef struct tb_temporal_recording
     tb_vec2 jitter;
     tb_mat4 clip_to_previous; /* the identity when the frame does not follow */
     bool follows;             /* from the last */
+    /* What one that denoises takes, beside them. */
+    uint64_t lighting; /* the lighting pass's constants */
+    tb_render_graph_texture base_color;
+    tb_render_graph_texture normal;
+    tb_render_graph_texture surface;
+    tb_render_graph_texture reflections; /* as traced; none where they are not */
+    tb_render_graph_texture guides[TB_UPSCALER_GUIDES];
 } tb_temporal_recording;
 
 /* Write the temporal pass's constants for a frame whose jitter and

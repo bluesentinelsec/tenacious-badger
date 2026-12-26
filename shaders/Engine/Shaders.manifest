@@ -43,5 +43,7 @@
 /Engine/Private/Tonemap.hlsl             pixel     MainPS
 /Engine/Private/Upscale.hlsl             vertex    MainVS
 /Engine/Private/Upscale.hlsl             pixel     MainPS
+/Engine/Private/UpscalerGuides.hlsl      vertex    MainVS
+/Engine/Private/UpscalerGuides.hlsl      pixel     MainPS
 /Engine/Private/UpscalerMotion.hlsl      vertex    MainVS
 /Engine/Private/UpscalerMotion.hlsl      pixel     MainPS
