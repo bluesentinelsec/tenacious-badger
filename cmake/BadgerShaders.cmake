@@ -24,10 +24,13 @@
 # installed SDK (find_package).
 
 # Run as a script, this file is the copy itself:
-#   cmake -DBADGER_SHADERS_FROM=<directory> -DBADGER_SHADERS_TO=<directory> -P BadgerShaders.cmake
+#   cmake -DBADGER_SHADERS_FROM=<directory> -DBADGER_SHADERS_TO=<directory>
+#         -DBADGER_SHADERS_LOCK=<file> -P BadgerShaders.cmake
+# Copies that name the same lock file take turns.
 if(CMAKE_SCRIPT_MODE_FILE)
-    if(NOT BADGER_SHADERS_FROM OR NOT BADGER_SHADERS_TO)
-        message(FATAL_ERROR "BadgerShaders.cmake: BADGER_SHADERS_FROM and BADGER_SHADERS_TO are required")
+    if(NOT BADGER_SHADERS_FROM OR NOT BADGER_SHADERS_TO OR NOT BADGER_SHADERS_LOCK)
+        message(FATAL_ERROR
+            "BadgerShaders.cmake: BADGER_SHADERS_FROM, BADGER_SHADERS_TO and BADGER_SHADERS_LOCK are required")
     endif()
     file(GLOB badger_shader_files "${BADGER_SHADERS_FROM}/*.tbsl")
     if(NOT badger_shader_files)
@@ -41,6 +44,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
     file(REAL_PATH "${BADGER_SHADERS_TO}" badger_shaders_to)
     # A program built into the engine's own output directory has them already.
     if(NOT badger_shaders_from STREQUAL badger_shaders_to)
+        # Programs of one directory share its Shaders, and a parallel build
+        # finishes them at the same time. file(COPY) removes a file before it
+        # writes it again, so a second copy at once would take away what the
+        # first is writing. The lock is held until this process ends.
+        file(LOCK "${BADGER_SHADERS_LOCK}")
         file(COPY ${badger_shader_files} DESTINATION "${BADGER_SHADERS_TO}")
     endif()
     return()
@@ -124,7 +132,7 @@ function(badger_target_shaders)
         endif()
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND "${CMAKE_COMMAND}" "-DBADGER_SHADERS_FROM=${from}" "-DBADGER_SHADERS_TO=${to}"
-                -P "${module}"
+                "-DBADGER_SHADERS_LOCK=${CMAKE_BINARY_DIR}/CMakeFiles/badger_shaders.lock" -P "${module}"
             VERBATIM)
         if(NOT installed)
             # The libraries are written before the program that carries them

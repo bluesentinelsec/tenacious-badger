@@ -1345,6 +1345,11 @@ add_test(NAME package_key.keys_are_made_kept_and_refused
         "-DTB_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/package_key_generation"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPackageKeyGeneration.cmake")
 
+add_test(NAME consumer_shaders.programs_of_one_directory_are_given_them_at_once
+    COMMAND "${CMAKE_COMMAND}" "-DTB_MODULE=${PROJECT_SOURCE_DIR}/cmake/BadgerShaders.cmake"
+        "-DTB_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/shared_shader_directory"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectSharedShaderDirectory.cmake")
+
 add_test(NAME platform_selection.an_unsupported_platform_stops_the_build
     COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformSelection.cmake")
 
