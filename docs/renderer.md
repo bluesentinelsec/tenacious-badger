@@ -686,6 +686,7 @@ settings:
 | `graphics.anti_aliasing` | TAA when `taa`, or whenever the render scale is below 1, since the engine's upscaler is TAA; `fxaa` is not yet, and is off |
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
 | `graphics.reflection_quality` | reflections, unless `low` |
+| `graphics.shadows` | the sun's shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |
 | `graphics.upscaler` | which upscaler draws: `dlss` is [NVIDIA's](#nvidia-dlss); the engine's own stands in for one that cannot run, and for `fsr`, `xess` and `metalfx`, which are not written |
 
