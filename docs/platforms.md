@@ -1467,6 +1467,7 @@ if (tb_watch_open(directory, &options, &watch) == TB_WATCH_OK)
 | `tb_watcher_open`, `tb_watcher_close` | Productivity | The same directory, reported as settled changes. |
 | `tb_watcher_next` | Productivity | The next path that has been quiet for the quiet period. |
 | `tb_watcher_pending_count` | Productivity | How many paths have not settled yet. |
+| `tb_watcher_is_pending` | Productivity | Whether one path has changed and not settled yet. |
 
 **No thread is started.** The thread that calls `tb_watch_next` reads from
 the system and waits as long as it is told to. A program with a loop of its

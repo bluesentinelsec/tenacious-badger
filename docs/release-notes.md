@@ -875,9 +875,10 @@ whether it was built for it: `tb_runtime_check()` and the
 `bin/Shaders`, and `badger_target_shaders(<target>)` copies them beside a
 program that draws, from an installed SDK or from FetchContent with
 `TB_BUILD_SHADERS` on; a renderer with neither a library nor a compiler
-names the file it looked for. `docs/api-symbols.txt` lists every exported
-function, so that a change to the interface is a line of a diff. See
-[consuming](consuming.md).
+names the file it looked for. Programs built into one directory may be given
+them at the same time, as a parallel build does. `docs/api-symbols.txt`
+lists every exported function, so that a change to the interface is a line of
+a diff. See [consuming](consuming.md).
 
 **Breaking:** `TB_MODULE_ABI` is removed. There is one ABI version,
 `TB_ABI_VERSION`, in `badger/runtime.h`, which `badger/module.h` includes.
@@ -1118,7 +1119,10 @@ offers (0, 1, 2, 4, 8 or 16), as `tb_renderer_set_anisotropy()` does (#754).
 Files: the new `tb_fs_read_changed_file()`, the productivity layer over
 `tb_fs_read_file()`, tries a changed file again while it is not found or
 refused (100 ms by default, set by `tb_fs_retry_options`), and the followed
-settings file reads through it (`tb_settings_watch_options.retry`).
+settings file reads through it (`tb_settings_watch_options.retry`). A
+followed settings file that is still being written is never loaded: a retry
+could meet it empty and give every setting its default. The new
+`tb_watcher_is_pending()` says whether a path has changed and not settled.
 `tb_file_flush()` on a handle opened only to read succeeds and does nothing
 on every platform; Windows used to fail. `tb_file_size()` reports a
 negative system size as `TB_FS_TOO_LARGE` on Windows too.

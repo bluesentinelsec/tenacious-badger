@@ -312,9 +312,10 @@ static bool poll_until_reloaded(reload_fixture *fixture, tb_settings_watch *watc
     return fixture->seen.calls >= calls;
 }
 
-static tb_settings_watch *fixture_follow(reload_fixture *fixture)
+static tb_settings_watch *fixture_follow_retrying(reload_fixture *fixture, uint64_t nanoseconds)
 {
     const tb_settings_watch_options options = {.quiet_nanoseconds = QUIET,
+                                               .retry = {.total_nanoseconds = nanoseconds},
                                                .clock = fixture_clock,
                                                .clock_context = fixture,
                                                .on_reload = on_reload,
@@ -326,6 +327,11 @@ static tb_settings_watch *fixture_follow(reload_fixture *fixture)
                          ==, TB_WATCH_OK);
     TB_TEST_REQUIRE(watch != NULL);
     return watch;
+}
+
+static tb_settings_watch *fixture_follow(reload_fixture *fixture)
+{
+    return fixture_follow_retrying(fixture, 0);
 }
 
 /* A followed file is loaded again when it changes, by the thread that
@@ -444,6 +450,88 @@ TB_TEST(settings_watch, a_path_that_cannot_be_followed_is_refused)
                                                (tb_path_view){0}, NULL, &watch),
                         ==, TB_WATCH_INVALID);
     TB_TEST_EXPECT(watch == NULL);
+    fixture_end(&fixture);
+}
+
+/* What makes a followed file again and, after a moment, writes it. */
+typedef struct slow_writer
+{
+    const char *path;
+    const char *text;
+    /* Set as the file is made: what is read from now on may be half of it. */
+    tb_platform_atomic_u32 has_begun;
+    tb_fs_result made;
+    tb_fs_result written;
+} slow_writer;
+
+/* How long the file is gone, and how long it is then empty: each many times
+ * the pause between two tries of a followed file, so that one try meets the
+ * file gone and another meets it empty. */
+#define SLOW_WRITER_NANOSECONDS UINT64_C(200000000)
+/* How long the followed file tries again: far beyond the writer. */
+#define SLOW_WRITER_RETRY_NANOSECONDS UINT64_C(10000000000)
+
+static void make_then_write(void *context)
+{
+    slow_writer *const writer = context;
+
+    tb_platform_sleep(SLOW_WRITER_NANOSECONDS);
+    tb_platform_atomic_u32_store(&writer->has_begun, 1);
+    writer->made = tb_fs_write_file(view(writer->path), "", 0);
+    tb_platform_sleep(SLOW_WRITER_NANOSECONDS);
+    writer->written =
+        tb_fs_write_file(view(writer->path), writer->text, tb_str_length(writer->text));
+}
+
+/* A followed file that is empty between being made and being written is not
+ * loaded while it is empty, which would give every setting its default: it is
+ * loaded once, when it is whole. */
+TB_TEST(settings_watch, a_followed_file_is_not_loaded_before_it_is_written)
+{
+    reload_fixture fixture = {0};
+    slow_writer writer = {.text = "service.workers = 12\n"};
+    tb_settings_watch *watch = NULL;
+    tb_thread thread = {0};
+    uint64_t start = 0;
+    bool is_joined = false;
+
+    fixture_start(&fixture);
+    fixture_write(&fixture, "service.workers = 8\n");
+    watch = fixture_follow_retrying(&fixture, SLOW_WRITER_RETRY_NANOSECONDS);
+    TB_TEST_REQUIRE_UINT(tb_settings_load_file(fixture.settings, TB_SETTING_LAYER_DEFAULT_FILE,
+                                               view(fixture.path), NULL, NULL),
+                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_remove(view(fixture.path)), ==, TB_FS_OK);
+    writer.path = fixture.path;
+    tb_thread_create(&thread, make_then_write, &writer);
+    start = tb_platform_clock_nanoseconds();
+    while (fixture.seen.calls == 0 &&
+           tb_platform_clock_nanoseconds() - start < CHANGE_DEADLINE_NANOSECONDS)
+    {
+        fixture.now += QUIET;
+        if (tb_settings_watch_poll(watch) == TB_WATCH_TIMEOUT)
+        {
+            tb_platform_sleep(LOOK_NANOSECONDS);
+        }
+        /* The clock the case moves would call the file quiet while it is
+         * written, so it stands still until the writer is done. */
+        if (!is_joined && tb_platform_atomic_u32_load(&writer.has_begun) != 0)
+        {
+            tb_thread_join(&thread);
+            is_joined = true;
+        }
+    }
+    if (!is_joined)
+    {
+        tb_thread_join(&thread);
+    }
+    TB_TEST_EXPECT_UINT(writer.made, ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(writer.written, ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(fixture.seen.calls, ==, 1);
+    TB_TEST_EXPECT_UINT(fixture.seen.result, ==, TB_SETTINGS_RELOAD_OK);
+    TB_TEST_EXPECT_INT(tb_setting_integer(fixture.workers), ==, 12);
+
+    tb_settings_watch_close(watch);
     fixture_end(&fixture);
 }
 
