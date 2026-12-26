@@ -1287,3 +1287,8 @@ primitives:
 | `tb_line_editor_load_history()`, `tb_line_editor_save_history()` | `tb_line_history_load_file()`, `tb_line_history_save_file()`; the file now escapes `\`, line feeds and carriage returns |
 | The options' `complete` and `complete_context`, `tb_line_completions_add()` | A `tb_completion_source` added to `tb_line_editor_completion(editor)`, which calls `tb_completion_add()` |
 | `tb_line_completions_replace_from()` | `tb_completion_set_start()` |
+
+The options menu no longer offers a choice of upscaler: DLSS, FSR, XeSS and
+MetalFX were listed, and every one of them drew with the engine's own. The
+row returns with the first vendor's upscaler, listing what the machine has.
+The upscaler's quality stays. A settings file that names one still loads.

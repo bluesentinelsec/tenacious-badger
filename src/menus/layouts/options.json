@@ -39,12 +39,6 @@
       "deferred": true
     },
     {
-      "name": "upscaler",
-      "type": "int",
-      "setting": "graphics.upscaler",
-      "deferred": true
-    },
-    {
       "name": "upscaler_mode",
       "type": "int",
       "setting": "graphics.upscaler_mode",
@@ -595,53 +589,12 @@
                   },
                   {
                     "kind": "label",
-                    "name": "upscaler_label",
-                    "properties": {
-                      "text": "Upscaler"
-                    },
-                    "grid": {
-                      "row": 1,
-                      "sticky": [
-                        "w"
-                      ],
-                      "padx": [
-                        0,
-                        16
-                      ],
-                      "pady": [
-                        3,
-                        3
-                      ]
-                    }
-                  },
-                  {
-                    "kind": "combobox",
-                    "name": "upscaler",
-                    "properties": {
-                      "values": "Native\nDLSS\nFSR\nXeSS\nMetalFX",
-                      "width": 18,
-                      "variable": "upscaler"
-                    },
-                    "grid": {
-                      "row": 1,
-                      "column": 1,
-                      "sticky": [
-                        "w"
-                      ],
-                      "pady": [
-                        3,
-                        3
-                      ]
-                    }
-                  },
-                  {
-                    "kind": "label",
                     "name": "upscaler_mode_label",
                     "properties": {
                       "text": "Upscaler quality"
                     },
                     "grid": {
-                      "row": 2,
+                      "row": 1,
                       "sticky": [
                         "w"
                       ],
@@ -664,7 +617,7 @@
                       "variable": "upscaler_mode"
                     },
                     "grid": {
-                      "row": 2,
+                      "row": 1,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -682,7 +635,7 @@
                       "text": "Render scale"
                     },
                     "grid": {
-                      "row": 3,
+                      "row": 2,
                       "sticky": [
                         "w"
                       ],
@@ -709,7 +662,7 @@
                       "variable": "render_scale"
                     },
                     "grid": {
-                      "row": 3,
+                      "row": 2,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -727,7 +680,7 @@
                       "text": "Sharpening"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 3,
                       "sticky": [
                         "w"
                       ],
@@ -754,7 +707,7 @@
                       "variable": "sharpening"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 3,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -772,7 +725,7 @@
                       "text": "Anti-aliasing"
                     },
                     "grid": {
-                      "row": 5,
+                      "row": 4,
                       "sticky": [
                         "w"
                       ],
@@ -795,7 +748,7 @@
                       "variable": "anti_aliasing"
                     },
                     "grid": {
-                      "row": 5,
+                      "row": 4,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -813,7 +766,7 @@
                       "text": "Texture filtering"
                     },
                     "grid": {
-                      "row": 6,
+                      "row": 5,
                       "sticky": [
                         "w"
                       ],
@@ -836,7 +789,7 @@
                       "variable": "anisotropic_filtering"
                     },
                     "grid": {
-                      "row": 6,
+                      "row": 5,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -854,7 +807,7 @@
                       "text": "Motion blur"
                     },
                     "grid": {
-                      "row": 7,
+                      "row": 6,
                       "sticky": [
                         "w"
                       ],
@@ -877,7 +830,7 @@
                       "variable": "motion_blur"
                     },
                     "grid": {
-                      "row": 7,
+                      "row": 6,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -896,7 +849,7 @@
                       "command": "switch_renderer"
                     },
                     "grid": {
-                      "row": 8,
+                      "row": 7,
                       "column": 1,
                       "sticky": [
                         "w"

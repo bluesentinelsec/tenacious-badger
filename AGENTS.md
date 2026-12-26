@@ -611,8 +611,8 @@ Shared mutable state uses atomics or synchronization primitives, never `volatile
 
 ### Assets
 
-- **Source and cooked formats.** Tools import source formats (PNG, glTF, WAV and others) into engine-native cooked formats. The runtime loads only cooked data; this is Unreal's cooking model. All importers and decoders are our own.
-- **Packaging.** Cooked assets ship in package files mounted through the VFS. Packages are compressed with our codecs and optionally **obfuscated**. Obfuscation deters casual extraction; it is not security.
+- **Source formats, read from disk.** While a program is developed, the runtime reads source formats (PNG, JPEG, glTF, Radiance HDR, WAV and others) as their tools wrote them. All decoders are our own, and each makes plain CPU data that knows nothing of the GPU. Cooked formats, after Unreal's, may come later as a faster form of the same data, never as a prerequisite (decision [0044](docs/decisions/0044-assets-from-disk.md)).
+- **Packaging.** Assets ship embedded in the executable, or in package files beside it, mounted through the VFS: a loader cannot tell them from a directory. Packages are compressed with our codecs and optionally **obfuscated**. Obfuscation deters casual extraction; it is not security.
 - **Loading.** Async streaming through the task system and native async I/O, with hot reload of assets and configuration in development builds.
 
 ## Scripting (mruby)
@@ -1202,7 +1202,7 @@ Tests and agents may run on the author's real devices.
 
 Raise the following open questions when they can no longer be deferred:
 
-- **Vendor SDKs.** Which headers and redistributable DLLs we adopt for DLSS (NGX or Streamline), FSR (FidelityFX API), XeSS, Reflex (NVAPI) and Anti-Lag 2. We could hand-declare minimal entry points where the license allows, or vendor the official headers. Each needs explicit approval.
+- **Vendor SDKs.** DLSS is reached through Streamline (decision [0045](docs/decisions/0045-ray-tracing-and-dlss.md)). Still open: which headers and redistributable DLLs we adopt for FSR (FidelityFX API), XeSS, Reflex and Anti-Lag 2. We could hand-declare minimal entry points where the license allows, or vendor the official headers. Each needs explicit approval.
 - **D3D12 Agility SDK.** Do we ship Microsoft's redistributable `D3D12Core.dll` to get newer shader models and features (work graphs, SM 6.8+), or stay on the OS runtime?
 - **Physics scope.** Collision queries only, or a full rigid-body solver?
 - **Actors and the ECS.** Scenes are now trees of actors with components. Is the archetype ECS above still the storage for hot simulation data under that tree (as Unreal's Mass sits under its actors), or does the actor tree replace it?
