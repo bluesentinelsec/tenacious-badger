@@ -463,6 +463,13 @@ This is image-based lighting at its cheapest: a prefiltered cube map,
 and spherical harmonics come with the hybrid mode's needs. A material's
 occlusion texture darkens this ambient light and no other.
 
+**Shadows** are the sun's: the brightest directional light whose
+`casts_shadow` is set (it is by default), or the default light, is shadowed
+by cascaded shadow maps, and the other lights cast none yet (#326). How fine
+the shadows are and how far they reach are the quality's `shadow_size` and
+`shadow_distance`; a size of 0 draws none. A material's alpha cutoff cuts
+its shadow out too. Custom draws and the canvas cast none.
+
 **Shading** is Unreal's default lit model: a Lambert diffuse, and a GGX
 specular with Smith's joint visibility (approximated) and Schlick's
 Fresnel, roughness remapped as Unreal's (α = roughness²). Dielectrics
@@ -483,8 +490,9 @@ written as given.
 | Pass | Writes | Reads |
 | --- | --- | --- |
 | `skinning` | the frame's skinned vertices, kept for the next | skinned meshes, joint matrices |
+| `shadows` | the sun's shadow map, four cascades in one depth texture | the frame's meshes, skinned vertices, the textures that cut out |
 | `gbuffer` | base color (`R8G8B8A8_SRGB`), normal (`R16G16_FLOAT`, octahedral), surface (`R8G8B8A8_UNORM`: metallic, roughness, occlusion, lit), emissive (`R11G11B10_FLOAT`), motion (`R16G16_FLOAT`), depth | meshes, materials' textures, the last frame's skinned vertices |
-| `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; lights and constants from the frame's uploads |
+| `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow map; lights and constants from the frame's uploads |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
 | `tonemap` | the swap chain's image | the history, or the scene's light without TAA |
@@ -500,6 +508,16 @@ written as given.
   The color targets are not cleared: the lighting pass reads them only
   where depth says something was drawn. Motion is, as the temporal pass
   reads it everywhere.
+- **The shadow map** cuts the view, to the shadows' distance, in four
+  slices, each deeper than the last, and gives each a square quarter of one
+  depth texture that looks along the light. A quarter is fitted to a sphere
+  around its slice, so that its size does not change as the camera turns,
+  and moves by whole texels, so that the edges of shadows do not crawl. Its
+  depth reaches back to whatever the frame draws nearer the light, and a
+  mesh whose bounding sphere misses a quarter is not drawn into it. The
+  lighting pass takes the first quarter that holds a pixel, moves the pixel
+  off its surface by a texel and a half against shadows of itself, and
+  filters nine texels. Shadows fade out at the end of the last quarter.
 - **The lighting pass** is one triangle over the view. Each pixel loads
   its depth, and where nothing was drawn writes the frame's clear color;
   elsewhere it rebuilds its place in the world through the inverse of the
@@ -585,8 +603,8 @@ bilinearly up to the viewport's size.
 A `tb_renderer_quality` holds what the quality settings set, as Unreal's
 scalability groups set console variables: the render scale (0.25 to 2),
 TAA, the most lights shaded a frame (the directional lights first, then
-the nearest to the camera), and reflections of the sky (without, the
-specular takes the ambient light the surface faces).
+the nearest to the camera), reflections of the sky (without, the
+specular takes the ambient light the surface faces), and the sun's shadows.
 `tb_renderer_quality_from_settings()` reads them from the engine's
 settings:
 
@@ -596,12 +614,14 @@ settings:
 | `graphics.anti_aliasing` | TAA when `taa`, or whenever the render scale is below 1, since the engine's upscaler is TAA; `fxaa` is not yet, and is off |
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
 | `graphics.reflection_quality` | reflections, unless `low` |
+| `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |
 | `graphics.upscaler` | vendors' upscalers are not plugins yet: the engine's stands in |
 
 **Profiles.** The renderer takes what its profile allows of the quality
 asked. A device whose GPU runs on the CPU (WARP) takes the low
 profile by itself, as the author's CPU fallback: at most half the output's
-resolution, filtered up, with no TAA or reflections and 16 lights at most,
+resolution, filtered up, with no TAA, reflections or shadows and 16 lights
+at most,
 so that a software adapter still draws a playable frame. A device without
 bindless resources is low too, without the raster lighting mode.
 `tb_renderer_options.profile` asks for full or low instead: tests of the
@@ -853,15 +873,15 @@ the same way, but no library holds it.
 ## Not yet
 
 - Instanced draws; surfaces that are seen through (#799).
-- Skinned meshes in other passes (shadows, ray tracing), dual-quaternion
-  skinning, more than four joints a vertex, and normals of non-uniformly
+- Skinned meshes in ray tracing, dual-quaternion skinning, more than four joints a vertex, and normals of non-uniformly
   scaled joints (transformed by the inverse transpose).
 - Skinning on the CPU across the job system's workers, rather than on the
   thread that renders.
-- Shadows; light culling by tiles or clusters.
+- Shadows of point and spot lights, and light culling by tiles or clusters
+  (#326).
 - Prefiltered image-based lighting, clouds and atmosphere.
 - Automatic exposure, `display.brightness`, and HDR output.
-- Per-object motion vectors, FXAA, sharpening, dynamic resolution, and the
+- FXAA, sharpening, dynamic resolution, and the
   vendors' upscalers as plugins.
 - Precomputed tangents, texture compression, and streaming of mip levels.
 - Debug drawing that lasts more than one frame.

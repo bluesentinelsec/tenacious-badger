@@ -40,6 +40,7 @@ typedef struct tb_lighting_constants
     tb_vec4 size;          /* the G-buffer's pixels, and one over each */
     uint32_t lights[4];    /* the uploads' bindless index, the lights' offset, count, flags */
     uint32_t sky[4];       /* 1 for a cube map, its index, its sampler's, its levels */
+    uint32_t shadows[4];   /* the cascades, their offset in the uploads, and a part's side */
 } tb_lighting_constants;
 
 TB_STATIC_ASSERT(sizeof(tb_lighting_constants) <= 256u, "the lighting's constants in 256 bytes");
@@ -271,7 +272,7 @@ static int tb_light_choice_compare(const void *left, const void *right, void *co
 
 /* Write the lights the frame shades when it has more than the quality
  * allows: the directional first, then the nearest to the camera. */
-static uint64_t tb_lights_upload_nearest(tb_renderer *renderer, uint32_t *count)
+static uint64_t tb_lights_upload_nearest(tb_renderer *renderer, size_t caster, uint32_t *count)
 {
     tb_light_choice *const choices = tb_calloc(renderer->light_count, sizeof(*choices));
     size_t chosen = 0;
@@ -294,9 +295,10 @@ static uint64_t tb_lights_upload_nearest(tb_renderer *renderer, uint32_t *count)
     tb_sort(choices, chosen, sizeof(*choices), tb_light_choice_compare, NULL);
     for (size_t index = 0; index < renderer->quality.max_lights; index++)
     {
-        const tb_packed_light packed = tb_light_pack(&renderer->lights[choices[index].slot].light);
-        const uint64_t at =
-            tb_renderer_upload(renderer, &packed, sizeof(packed), TB_PACKED_LIGHT_BYTES);
+        tb_packed_light packed = tb_light_pack(&renderer->lights[choices[index].slot].light);
+        uint64_t at = 0;
+        packed.cone.z = choices[index].slot == caster ? 1.0f : 0.0f;
+        at = tb_renderer_upload(renderer, &packed, sizeof(packed), TB_PACKED_LIGHT_BYTES);
         offset = index == 0 ? at : offset;
     }
     *count = renderer->quality.max_lights;
@@ -305,8 +307,9 @@ static uint64_t tb_lights_upload_nearest(tb_renderer *renderer, uint32_t *count)
 }
 
 /* Write the frame's lights to its uploads, or its default light when it
- * has none: their offset, or UINT64_MAX when there is no room. */
-static uint64_t tb_lights_upload(tb_renderer *renderer, uint32_t *count)
+ * has none, the one of the shadow map marked: their offset, or UINT64_MAX
+ * when there is no room. */
+static uint64_t tb_lights_upload(tb_renderer *renderer, size_t caster, uint32_t *count)
 {
     /* One after another, so that the shader finds the lights at one offset. */
     const uint64_t needed = TB_PACKED_LIGHT_BYTES * (uint64_t)(renderer->light_count + 1u);
@@ -320,13 +323,14 @@ static uint64_t tb_lights_upload(tb_renderer *renderer, uint32_t *count)
     if (renderer->light_count == 0)
     {
         const tb_light light = tb_renderer_default_light(renderer);
-        const tb_packed_light packed = tb_light_pack(&light);
+        tb_packed_light packed = tb_light_pack(&light);
+        packed.cone.z = 1.0f;
         *count = 1;
         return tb_renderer_upload(renderer, &packed, sizeof(packed), TB_PACKED_LIGHT_BYTES);
     }
     if (renderer->light_count > renderer->quality.max_lights)
     {
-        return tb_lights_upload_nearest(renderer, count);
+        return tb_lights_upload_nearest(renderer, caster, count);
     }
     for (size_t slot = 0; slot < renderer->light_slots; slot++)
     {
@@ -337,6 +341,7 @@ static uint64_t tb_lights_upload(tb_renderer *renderer, uint32_t *count)
             continue;
         }
         packed = tb_light_pack(&renderer->lights[slot].light);
+        packed.cone.z = slot == caster ? 1.0f : 0.0f;
         at = tb_renderer_upload(renderer, &packed, sizeof(packed), TB_PACKED_LIGHT_BYTES);
         offset = *count == 0 ? at : offset;
         (*count)++;
@@ -372,12 +377,13 @@ static void tb_lighting_sky(const tb_renderer *renderer, tb_lighting_constants *
     }
 }
 
-uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip)
+uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
+                                     const tb_shadow_recording *shadows)
 {
     const tb_camera *const camera = &renderer->camera;
     tb_lighting_constants constants = {0};
     uint32_t count = 0;
-    const uint64_t lights = tb_lights_upload(renderer, &count);
+    const uint64_t lights = tb_lights_upload(renderer, shadows->caster, &count);
 
     if (lights == UINT64_MAX || !tb_mat4_inverse(clip, &constants.clip_to_world))
     {
@@ -396,6 +402,12 @@ uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip)
     constants.lights[1] = (uint32_t)lights;
     constants.lights[2] = count;
     constants.lights[3] = renderer->quality.reflections ? TB_LIGHTING_SPECULAR_AMBIENT : 0u;
+    if (shadows->side != 0)
+    {
+        constants.shadows[0] = TB_SHADOW_CASCADES;
+        constants.shadows[1] = (uint32_t)shadows->offset;
+        constants.shadows[2] = shadows->side;
+    }
     tb_lighting_sky(renderer, &constants);
     return tb_renderer_upload(renderer, &constants, sizeof(constants), TB_RHI_CONSTANT_ALIGNMENT);
 }
@@ -449,6 +461,10 @@ tb_rhi_result tb_renderer_lighting_create(tb_renderer *renderer, tb_rhi_error *e
     desc.name = "lighting";
     result = tb_renderer_pipeline(renderer, "/Engine/Private/DeferredLighting.hlsl", NULL, &desc,
                                   &renderer->lighting_pipeline, error);
+    if (result == TB_RHI_OK)
+    {
+        result = tb_renderer_shadows_create(renderer, error);
+    }
     if (result != TB_RHI_OK)
     {
         return result;

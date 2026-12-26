@@ -76,6 +76,9 @@ struct tb_mesh
     tb_rhi_buffer vertices;
     tb_rhi_buffer indices;
     uint32_t index_count;
+    /* A sphere around its vertices, in its space; as bound, when skinned. */
+    tb_vec3 bound_center;
+    float bound_radius;
 };
 
 /* A draw of an object, kept for the next frame's draw of it (motion.c). */
@@ -116,7 +119,9 @@ typedef struct tb_packed_light
     tb_vec4 position;  /* in the world; w: 1 / range squared, 0 for none */
     tb_vec4 direction; /* the way its light goes, of unit length; w: its tb_light_kind */
     tb_vec4 radiance;  /* color * intensity * pi, which a Lambert surface divides by pi */
-    tb_vec4 cone;      /* a spot's cosine of its outer angle, and 1 / (cos inner - cos outer) */
+    /* a spot's cosine of its outer angle, and 1 / (cos inner - cos outer);
+     * z: 1 for the light of the shadow map */
+    tb_vec4 cone;
 } tb_packed_light;
 
 /* A light of the scene, and the generation of the handles that name it. */
@@ -296,12 +301,14 @@ struct tb_renderer
      * its alpha or of a mesh that is mirrored. */
     tb_rhi_pipeline two_sided_pipeline;
     tb_rhi_pipeline masked_pipeline;
-    tb_rhi_pipeline mip_pipeline;    /* none without bindless resources */
-    tb_rhi_sampler material_sampler; /* trilinear, repeating, anisotropic */
-    uint32_t anisotropy;             /* of material_sampler */
-    uint32_t anisotropy_wanted;      /* from the next frame on */
-    tb_texture *material_white;      /* what a material without a texture samples */
-    tb_texture *material_flat;       /* the normal map of a material without one */
+    tb_rhi_pipeline shadow_pipeline;        /* the sun's shadows (shadows.c) */
+    tb_rhi_pipeline shadow_cutout_pipeline; /* of what a texture cuts out */
+    tb_rhi_pipeline mip_pipeline;           /* none without bindless resources */
+    tb_rhi_sampler material_sampler;        /* trilinear, repeating, anisotropic */
+    uint32_t anisotropy;                    /* of material_sampler */
+    uint32_t anisotropy_wanted;             /* from the next frame on */
+    tb_texture *material_white;             /* what a material without a texture samples */
+    tb_texture *material_flat;              /* the normal map of a material without one */
 
     tb_sky sky;                   /* behind every frame, until changed */
     tb_rhi_pipeline sky_pipeline; /* none without bindless resources */
@@ -387,6 +394,80 @@ typedef struct tb_skinning_recording
     tb_render_graph_buffer previous; /* the last frame's; none when there are none */
 } tb_skinning_recording;
 
+/* Where a pass finds the frame's skinned vertices. */
+typedef struct tb_skinned_sources
+{
+    tb_render_graph_buffer vertices; /* the GPU's; none when nothing is skinned */
+    uint64_t on_cpu;                 /* the CPU's, in the uploads; UINT64_MAX for none */
+} tb_skinned_sources;
+
+/* The vertices a draw is drawn from, inside a pass: false when they did not
+ * fit in the frame's uploads. */
+bool tb_renderer_draw_vertices(const tb_renderer *renderer, const tb_render_graph *graph,
+                               const tb_skinned_sources *skinned, const tb_renderer_draw *draw,
+                               tb_rhi_buffer *vertices, uint64_t *offset);
+
+/* The parts of the sun's shadow map: two across and two down. */
+#define TB_SHADOW_CASCADES 4u
+
+typedef struct tb_shadow_sphere
+{
+    tb_vec3 center;
+    float radius;
+} tb_shadow_sphere;
+
+/* A part of the sun's shadow map. */
+typedef struct tb_shadow_cascade
+{
+    tb_mat4 clip;      /* from the world */
+    float texel;       /* meters a texel is wide */
+    float depth_texel; /* the depth that many meters are */
+} tb_shadow_cascade;
+
+/* A cascade as the lighting shader reads it: the rows of its clip, and how
+ * far a surface is moved along its normal and toward the light. */
+typedef struct tb_packed_cascade
+{
+    tb_vec4 across;
+    tb_vec4 down;
+    tb_vec4 deep;
+    tb_vec4 bias;
+} tb_packed_cascade;
+
+/* The sun's shadows in a frame being recorded. */
+typedef struct tb_shadow_recording
+{
+    tb_renderer *renderer;
+    tb_shadow_cascade cascades[TB_SHADOW_CASCADES];
+    tb_skinned_sources skinned;
+    size_t caster;   /* the light's slot; SIZE_MAX for the default light */
+    uint32_t side;   /* pixels a side of a part; 0 for no shadows this frame */
+    uint64_t offset; /* of its packed cascades in the frame's uploads */
+    tb_render_graph_texture map;
+} tb_shadow_recording;
+
+/* Where the slices of the view are cut, from `nearest` for 0 to `farthest`
+ * for `count` (shadows.c). */
+float tb_shadow_split(uint32_t index, uint32_t count, float nearest, float farthest);
+
+/* The part of a shadow map of a light going `way`, of unit length, that
+ * holds a slice, from the depth `nearest` along the way or its own. */
+tb_shadow_cascade tb_shadow_fit(tb_shadow_sphere slice, tb_vec3 way, float nearest, uint32_t side);
+
+/* A sphere around what a draw draws, in the world. */
+tb_shadow_sphere tb_shadow_draw_bounds(const tb_renderer_draw *draw);
+
+/* Choose the light that casts, and fit its cascades to the frame, before
+ * the lighting's upload. */
+void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *recording);
+
+/* Add the pass that draws the shadow map, when there is one, with
+ * `recording->skinned` filled in. `recording` lives until the graph is
+ * executed. */
+void tb_renderer_shadows_record(tb_renderer *renderer, tb_shadow_recording *recording);
+tb_rhi_result tb_renderer_shadows_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_shadows_destroy(tb_renderer *renderer);
+
 /* The canvas's draw into one target in a frame being recorded. */
 typedef struct tb_canvas_draw
 {
@@ -413,7 +494,8 @@ tb_rhi_result tb_renderer_pipeline(tb_renderer *renderer, const char *path, cons
                                    tb_rhi_graphics_pipeline_desc *desc, tb_rhi_pipeline *pipeline,
                                    tb_rhi_error *error);
 
-/* The same, with a pixel shader of another entry point than MainPS. */
+/* The same, with a pixel shader of another entry point than MainPS, or with
+ * none, for depth alone, when it is NULL. */
 tb_rhi_result tb_renderer_pipeline_of(tb_renderer *renderer, const char *path, const char *source,
                                       const char *pixel_entry, tb_rhi_graphics_pipeline_desc *desc,
                                       tb_rhi_pipeline *pipeline, tb_rhi_error *error);
@@ -488,6 +570,11 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
 tb_rhi_pipeline tb_renderer_material_pipeline(const tb_renderer *renderer,
                                               const tb_renderer_draw *draw);
 
+/* Whether a material, or NULL, cuts its surface out by a texture's alpha:
+ * the texture's bindless index, its coordinates' scale and offset, and the
+ * alpha below which there is nothing. */
+bool tb_material_cutout(const tb_material *material, uint32_t *texture, tb_vec4 *uv, float *cutoff);
+
 /* A texture's bindless index, and whether it is a cube map. */
 uint32_t tb_texture_bindless_index(const tb_texture *texture);
 bool tb_texture_is_cube(const tb_texture *texture);
@@ -523,13 +610,15 @@ typedef struct tb_renderer_gbuffer_indices
     uint32_t surface;
     uint32_t depth;
     uint32_t emissive;
+    uint32_t shadows; /* the sun's shadow map, where the constants say there is one */
 } tb_renderer_gbuffer_indices;
 
 /* Write the lighting pass's constants, and the frame's lights (at most the
  * quality's, the directional first, then the nearest), to its uploads, for
  * the frame's camera seen through `clip`: their offset, or UINT64_MAX when
  * there is no room. */
-uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip);
+uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
+                                     const tb_shadow_recording *shadows);
 
 /* Light the G-buffer into the scene's color, inside the lighting pass. */
 void tb_renderer_lighting_record(tb_renderer *renderer, tb_rhi_command_list *list,

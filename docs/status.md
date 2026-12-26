@@ -39,7 +39,7 @@ scorecard: [library benchmarks](library-benchmarks.md). The work is #666.
 | Recreating a healthy device | Partial | Metal, null, and Vulkan. Vulkan preserves buffers, single-sample textures and swap chains. Multisampled contents remain open in #438. |
 | Shaders written once in HLSL | Done | Our compiler writes HLSL, SPIR-V, GLSL and MSL. See [shaders](shaders.md). |
 | Render graph | Partial | See its "Not yet" section in [render-graph](render-graph.md). |
-| Lighting modes | Partial | Raster only; hybrid and path tracing are not started. |
+| Lighting modes | Partial | Raster only, with the sun's shadows by cascaded shadow maps; point and spot lights cast none (#326). Hybrid and path tracing are not started. |
 | Vendor upscalers and latency plugins | Not started | Each SDK needs the author's approval. |
 
 ## Runtime

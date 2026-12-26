@@ -18,6 +18,7 @@
 #include "badger/shader.h"
 #include "badger/shader_cache.h"
 #include "badger/shader_library.h"
+#include "badger/skinning.h"
 #include "badger/str.h"
 #include "badger/window.h"
 
@@ -181,7 +182,7 @@ tb_rhi_result tb_renderer_pipeline_of(tb_renderer *renderer, const char *path, c
     tb_rhi_result result = tb_renderer_shader(renderer, path, source, "MainVS", TB_RHI_STAGE_VERTEX,
                                               &desc->vertex, error);
 
-    if (result == TB_RHI_OK)
+    if (result == TB_RHI_OK && pixel_entry != NULL)
     {
         result = tb_renderer_shader(renderer, path, source, pixel_entry, TB_RHI_STAGE_PIXEL,
                                     &desc->pixel, error);
@@ -192,6 +193,8 @@ tb_rhi_result tb_renderer_pipeline_of(tb_renderer *renderer, const char *path, c
     }
     tb_rhi_shader_destroy(renderer->device, desc->vertex);
     tb_rhi_shader_destroy(renderer->device, desc->pixel);
+    desc->vertex = (tb_rhi_shader){0};
+    desc->pixel = (tb_rhi_shader){0};
     return result;
 }
 
@@ -619,10 +622,13 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     /* Build every active pass before releasing the window. The source
      * descriptors carry shader identities for both directions of a switch. */
     tb_rhi_pipeline *const active[] = {
-        &renderer->mesh_pipeline,     &renderer->line_pipeline,      &renderer->line_top_pipeline,
-        &renderer->material_pipeline, &renderer->two_sided_pipeline, &renderer->masked_pipeline,
-        &renderer->sky_pipeline,      &renderer->lighting_pipeline,  &renderer->tonemap_pipeline,
-        &renderer->upscale_pipeline,  &renderer->temporal_pipeline,  &renderer->canvas_pipeline};
+        &renderer->mesh_pipeline,      &renderer->line_pipeline,
+        &renderer->line_top_pipeline,  &renderer->material_pipeline,
+        &renderer->two_sided_pipeline, &renderer->masked_pipeline,
+        &renderer->sky_pipeline,       &renderer->lighting_pipeline,
+        &renderer->tonemap_pipeline,   &renderer->upscale_pipeline,
+        &renderer->temporal_pipeline,  &renderer->canvas_pipeline,
+        &renderer->shadow_pipeline,    &renderer->shadow_cutout_pipeline};
     tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
     for (size_t i = 0; i < sizeof(active) / sizeof(active[0]); i++)
     {
@@ -884,6 +890,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_upscale_destroy(renderer);
         tb_renderer_temporal_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
+        tb_renderer_shadows_destroy(renderer);
         tb_renderer_skinning_destroy(renderer);
         tb_renderer_motion_destroy(renderer);
         tb_renderer_sky_destroy(renderer);
@@ -1299,8 +1306,9 @@ typedef struct tb_renderer_recording
     uint64_t lighting;              /* the lighting pass's; UINT64_MAX when they did not fit */
     uint64_t lines_offset[2];
     tb_skinning_recording skinning; /* the frame's skinned vertices, and the last's */
-    uint64_t cpu_skinned;           /* where those the CPU skinned are in the uploads */
-    uint64_t cpu_previous;          /* where the last frame's are; UINT64_MAX for none */
+    uint64_t cpu_previous;          /* where the last frame's skinned on the CPU are in the
+                                       uploads; UINT64_MAX for none */
+    tb_shadow_recording shadows;
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
     tb_render_graph_texture scene; /* the scene's light, before tone mapping */
@@ -1349,7 +1357,8 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
         renderer->deferred
             ? tb_renderer_temporal_upload(renderer, jitter, recording->unjittered_clip)
             : UINT64_MAX;
-    tb_renderer_skinning_upload(renderer, &recording->cpu_skinned, &recording->cpu_previous);
+    tb_renderer_skinning_upload(renderer, &recording->shadows.skinned.on_cpu,
+                                &recording->cpu_previous);
     seen.clip = recording->clip;
     seen.previous_clip =
         renderer->previous_clip_known ? renderer->previous_clip : recording->unjittered_clip;
@@ -1369,7 +1378,9 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
     recording->sky = tb_renderer_sky_upload(renderer);
     if (renderer->deferred)
     {
-        recording->lighting = tb_renderer_lighting_upload(renderer, recording->clip);
+        tb_renderer_shadows_prepare(renderer, &recording->shadows);
+        recording->lighting =
+            tb_renderer_lighting_upload(renderer, recording->clip, &recording->shadows);
     }
     tb_mutex_lock(&renderer->lines_lock);
     for (int layer = 0; layer < 2; layer++)
@@ -1425,35 +1436,27 @@ static bool tb_renderer_bind_vertices(const tb_renderer_recording *recording,
                                       const tb_renderer_draw *draw)
 {
     const tb_renderer *const renderer = recording->renderer;
-    tb_rhi_buffer vertices = draw->mesh->vertices;
-    tb_rhi_buffer previous = vertices;
+    tb_rhi_buffer vertices = {0};
+    tb_rhi_buffer previous = {0};
     uint64_t offset = 0;
     uint64_t previous_offset = 0;
 
-    if (draw->skinned_on_cpu)
+    if (!tb_renderer_draw_vertices(renderer, pass->graph, &recording->shadows.skinned, draw,
+                                   &vertices, &offset))
     {
-        if (recording->cpu_skinned == UINT64_MAX)
-        {
-            return false; /* the frame's uploads ran out */
-        }
-        vertices = renderer->frames[renderer->slot].upload;
-        offset = recording->cpu_skinned + draw->skinned_offset;
-        previous = vertices;
-        previous_offset = draw->previous_skinned && recording->cpu_previous != UINT64_MAX
-                              ? recording->cpu_previous + draw->previous_offset
-                              : offset;
+        return false; /* the frame's uploads ran out */
     }
-    else if (draw->skinned)
+    previous = vertices;
+    previous_offset = offset;
+    if (draw->previous_skinned && draw->skinned_on_cpu && recording->cpu_previous != UINT64_MAX)
     {
-        vertices = tb_render_graph_rhi_buffer(pass->graph, recording->skinning.vertices);
-        offset = draw->skinned_offset;
-        previous = vertices;
-        previous_offset = offset;
-        if (draw->previous_skinned && recording->skinning.previous.id != 0)
-        {
-            previous = tb_render_graph_rhi_buffer(pass->graph, recording->skinning.previous);
-            previous_offset = draw->previous_offset;
-        }
+        previous_offset = recording->cpu_previous + draw->previous_offset;
+    }
+    else if (draw->previous_skinned && !draw->skinned_on_cpu &&
+             recording->skinning.previous.id != 0)
+    {
+        previous = tb_render_graph_rhi_buffer(pass->graph, recording->skinning.previous);
+        previous_offset = draw->previous_offset;
     }
     tb_rhi_cmd_vertex_buffer(pass->list, 0, vertices, offset);
     if (renderer->deferred)
@@ -1583,7 +1586,10 @@ static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass
         .normal = tb_renderer_graph_index(pass, recording->gbuffer[1]),
         .surface = tb_renderer_graph_index(pass, recording->gbuffer[2]),
         .depth = tb_renderer_graph_index(pass, recording->depth),
-        .emissive = tb_renderer_graph_index(pass, recording->gbuffer[3])};
+        .emissive = tb_renderer_graph_index(pass, recording->gbuffer[3]),
+        .shadows = recording->shadows.side != 0
+                       ? tb_renderer_graph_index(pass, recording->shadows.map)
+                       : 0u};
 
     tb_renderer_lighting_record(recording->renderer, pass->list, recording->lighting, &indices);
 }
@@ -1712,6 +1718,7 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
 {
     tb_render_graph_pass pass = {0};
 
+    tb_renderer_shadows_record(renderer, &recording->shadows);
     tb_renderer_add_gbuffer_pass(renderer, recording);
     recording->scene = tb_renderer_target(renderer, TB_RENDERER_SCENE_FORMAT, "scene color");
     pass = (tb_render_graph_pass){
@@ -1724,6 +1731,12 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
     pass.accesses[TB_RENDERER_GBUFFER_MOTION] =
         (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = TB_RENDERER_GBUFFER_MOTION + 1u;
+    if (recording->shadows.side != 0)
+    {
+        pass.accesses[pass.access_count] = (tb_render_graph_access){
+            .texture = recording->shadows.map, .state = TB_RHI_STATE_SHADER_READ};
+        pass.access_count++;
+    }
     pass.colors[0] = (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_ANY};
     if (recording->lighting == UINT64_MAX)
     {
@@ -1863,6 +1876,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
         tb_render_graph_import_texture(renderer->graph, tb_rhi_swap_chain_current(renderer->chain),
                                        TB_RHI_STATE_PRESENT, TB_RHI_STATE_PRESENT, "back buffer");
     tb_renderer_skinning_record(renderer, &recording.skinning);
+    recording.shadows.skinned.vertices = recording.skinning.vertices;
     tb_renderer_canvas_upload(renderer, &canvas);
     if (renderer->viewport.target_width > 0)
     {
@@ -1986,6 +2000,31 @@ static tb_rhi_result tb_mesh_upload(tb_rhi_device *device, const tb_mesh *mesh,
     return submitted;
 }
 
+/* A sphere around a mesh's vertices, each of which begins with its place. */
+static void tb_mesh_measure(tb_mesh *mesh, size_t stride)
+{
+    const unsigned char *const bytes = mesh->cpu_vertices;
+    tb_vec3 low = {INFINITY, INFINITY, INFINITY};
+    tb_vec3 high = {-INFINITY, -INFINITY, -INFINITY};
+    float farthest = 0.0f;
+
+    for (size_t at = 0; at + stride <= mesh->vertex_bytes; at += stride)
+    {
+        tb_vec3 place = {0};
+        memcpy(&place, &bytes[at], sizeof(place));
+        low = (tb_vec3){fminf(low.x, place.x), fminf(low.y, place.y), fminf(low.z, place.z)};
+        high = (tb_vec3){fmaxf(high.x, place.x), fmaxf(high.y, place.y), fmaxf(high.z, place.z)};
+    }
+    mesh->bound_center = tb_vec3_scale(tb_vec3_add(low, high), 0.5f);
+    for (size_t at = 0; at + stride <= mesh->vertex_bytes; at += stride)
+    {
+        tb_vec3 place = {0};
+        memcpy(&place, &bytes[at], sizeof(place));
+        farthest = fmaxf(farthest, tb_vec3_length_squared(tb_vec3_sub(place, mesh->bound_center)));
+    }
+    mesh->bound_radius = sqrtf(farthest);
+}
+
 static tb_rhi_result tb_mesh_restore(tb_renderer_upload_target target, tb_renderer_source *source,
                                      tb_rhi_error *error)
 {
@@ -2005,6 +2044,7 @@ void tb_renderer_mesh_init(tb_renderer *renderer, tb_mesh *mesh, const void *ver
     mesh->vertex_state = skinned ? TB_RHI_STATE_SHADER_READ : TB_RHI_STATE_VERTEX_INDEX;
     mesh->cpu_vertices = tb_malloc(vertex_bytes);
     memcpy(mesh->cpu_vertices, vertices, vertex_bytes);
+    tb_mesh_measure(mesh, skinned ? sizeof(tb_skinned_vertex) : sizeof(tb_mesh_vertex));
     mesh->cpu_indices = tb_malloc(index_bytes);
     memcpy(mesh->cpu_indices, indices, index_bytes);
     mesh->source.mesh = mesh;

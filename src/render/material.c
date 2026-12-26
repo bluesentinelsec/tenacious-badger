@@ -510,6 +510,19 @@ void tb_material_destroy(tb_renderer *renderer, tb_material *material)
     tb_free(material);
 }
 
+bool tb_material_cutout(const tb_material *material, uint32_t *texture, tb_vec4 *uv, float *cutoff)
+{
+    if (material == NULL || material->alpha_cutoff <= 0.0f)
+    {
+        return false;
+    }
+    *texture = material->base_color;
+    *uv = (tb_vec4){material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
+                    material->uv_offset.y};
+    *cutoff = material->alpha_cutoff;
+    return true;
+}
+
 tb_renderer_draw tb_renderer_material_draw(const tb_mesh *mesh, tb_mat4 transform,
                                            const tb_material *material)
 {

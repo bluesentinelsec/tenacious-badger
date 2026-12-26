@@ -317,7 +317,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.texture_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.geometry_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.shading_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
-| `graphics.shadow_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
+| `graphics.shadow_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): how fine the sun's shadows are, and how far they reach |
 | `graphics.reflection_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): reflections of the sky unless `low` |
 | `graphics.light_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): 16, 64, 256 or 1024 lights a frame |
 | `graphics.directional_occlusion_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
