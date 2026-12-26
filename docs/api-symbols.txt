@@ -1845,6 +1845,11 @@ tb_render_graph_import_texture
 tb_render_graph_pooled
 tb_render_graph_rhi_buffer
 tb_render_graph_rhi_texture
+tb_render_model_clip
+tb_render_model_contents
+tb_render_model_create
+tb_render_model_destroy
+tb_render_model_load
 tb_renderer_add_light
 tb_renderer_begin_frame
 tb_renderer_camera_cut
@@ -1861,6 +1866,7 @@ tb_renderer_draw_custom
 tb_renderer_draw_mesh
 tb_renderer_draw_mesh_material
 tb_renderer_draw_mesh_shaded
+tb_renderer_draw_model
 tb_renderer_draw_skinned
 tb_renderer_end_frame
 tb_renderer_force_cpu_skinning

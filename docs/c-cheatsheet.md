@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3148 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3154 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -909,6 +909,17 @@ Bitmaps: pixels in memory that the CPU reads and changes, and the image files th
 - `const tb_model_contents *tb_model_contents_of(const tb_model *model)`: What a model holds
 - `uint32_t tb_model_find_clip(const tb_model *model, const char *name)`: The first clip of a name
 - `const char *tb_model_result_name(tb_model_result result)`: Name a result
+
+### `badger/render_model.h`
+
+3D models on the GPU: a file loaded, uploaded and drawn, posed by its own animations.
+
+- `tb_model_result tb_render_model_load(renderer, vfs, path, options, model, error)`: Read a model file and make it for drawing
+- `tb_model_result tb_render_model_create(renderer, source, options, model, error)`: Make a model that is already read for drawing
+- `void tb_render_model_destroy(tb_renderer *renderer, tb_render_model *model)`: Destroy a model, outside a frame that draws it
+- `const tb_model_contents *tb_render_model_contents(const tb_render_model *model)`: What a model holds
+- `const tb_anim_clip *tb_render_model_clip(const tb_render_model *model, const char *name)`: The first of a model's clips of a name
+- `void tb_renderer_draw_model(tb_renderer *renderer, const tb_render_model_draw *draw)`: Draw a model this frame
 
 ### `badger/material.h`
 

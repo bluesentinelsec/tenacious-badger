@@ -72,6 +72,7 @@ The foundation layer so far, one public header per module under
 | `ruby_format.h` | [The Ruby formatter](ruby-format.md): Ruby in one fixed layout, keeping its program and its comments, with the style rules a layout cannot fix reported |
 | `bitmap.h` | [Bitmaps](media.md#bitmaps): pixels in memory to read, change, blit and scale, and the image files they load from, BMP, PNG and TGA |
 | `model.h` | [Models](media.md#models): 3D models read from glTF 2.0: meshes, materials, images, nodes, skins and animations |
+| `render_model.h` | [Models drawn](renderer.md#models): a model file loaded, uploaded and drawn, posed by its own animations |
 | `font.h` | [Fonts](fonts.md): TrueType fonts read from bytes: glyphs, outlines of lines and curves, advances, kerning, metrics, and names |
 | `font_catalog.h` | [Embedded fonts](fonts.md#embedded-fonts): the fonts the engine carries, a catalog that finds fonts by family, weight, and slant, and the default roles |
 | `font_raster.h` | [Drawing glyphs](fonts.md#drawing-glyphs): glyphs rasterized into coverage, smooth or aliased, measures in pixels, and an atlas that packs them into one image |

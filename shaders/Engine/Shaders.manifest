@@ -19,6 +19,7 @@
 /Engine/Private/GenerateMips.hlsl        compute   MainCS
 /Engine/Private/Material.hlsl            vertex    MainVS
 /Engine/Private/Material.hlsl            pixel     MainPS
+/Engine/Private/Material.hlsl            pixel     MainMaskedPS
 /Engine/Private/Mesh.hlsl                vertex    MainVS
 /Engine/Private/Mesh.hlsl                pixel     MainPS
 /Engine/Private/Skinning.hlsl            compute   MainCS

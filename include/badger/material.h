@@ -171,9 +171,24 @@ typedef struct tb_material_desc
     /** Roughness in green and metallic in blue, as glTF has them: a texture
      * of #TB_TEXTURE_DATA, or NULL for white. */
     const tb_texture *metallic_roughness;
-    float roughness;  /**< Multiplies the texture's roughness: 0 a mirror, 1 matte. */
-    float metallic;   /**< Multiplies the texture's metallic: 0 dielectric, 1 metal. */
-    tb_vec2 uv_scale; /**< Multiplies the mesh's texture coordinates: tiling. */
+    float roughness;   /**< Multiplies the texture's roughness: 0 a mirror, 1 matte. */
+    float metallic;    /**< Multiplies the texture's metallic: 0 dielectric, 1 metal. */
+    tb_vec2 uv_scale;  /**< Multiplies the mesh's texture coordinates: tiling. */
+    tb_vec2 uv_offset; /**< Added to the texture coordinates, after the scale. */
+    /** How much of the sky's light reaches it, in red: a texture of
+     * #TB_TEXTURE_DATA, or NULL for all of it. */
+    const tb_texture *occlusion;
+    float occlusion_strength; /**< How much of the occlusion applies: 0 none, 1 all. */
+    /** The light it gives, whatever falls on it: a texture of
+     * #TB_TEXTURE_COLOR, or NULL for white, which the factor multiplies. */
+    const tb_texture *emissive;
+    /** Multiplies the emissive color: linear RGB, over 1 for a bright lamp;
+     * 0, as it is unless set, gives no light. It lights no other surface. */
+    tb_vec3 emissive_factor;
+    /** Where the base color's alpha is below this there is nothing: leaves,
+     * fences, grates. 0 cuts out nothing. */
+    float alpha_cutoff;
+    bool double_sided; /**< Seen, and lit, from behind too: cloth, leaves, paper. */
     /** Draw its base color alone, unlit, as #TB_MESH_FLAT draws a color:
      * screens, signs, and tests that read exact texels. */
     bool unlit;
@@ -181,11 +196,12 @@ typedef struct tb_material_desc
 } tb_material_desc;
 
 /** @brief A material description of a plain white, rough, non-metal
- * surface, with no textures. */
+ * surface seen from its front, with no textures. */
 #define TB_MATERIAL_DESC_INIT                                                                      \
     {.base_color_factor = {1.0f, 1.0f, 1.0f, 1.0f},                                                \
      .normal_scale = 1.0f,                                                                         \
      .roughness = 1.0f,                                                                            \
+     .occlusion_strength = 1.0f,                                                                   \
      .uv_scale = {1.0f, 1.0f}}
 
 /**

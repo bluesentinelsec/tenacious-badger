@@ -41,7 +41,7 @@ GROUPS = [
     ('Windows and input', 'A window, its events, and what a player presses.',
      ['window.h', 'viewport.h', 'input.h', 'gamepad.h', 'first_person.h']),
     ('Drawing', 'Frames in 2D and 3D, from the canvas down to the render hardware interface.',
-     ['renderer.h', 'canvas.h', 'sprite.h', 'camera2d.h', 'fade.h', 'bitmap.h', 'model.h',
+     ['renderer.h', 'canvas.h', 'sprite.h', 'camera2d.h', 'fade.h', 'bitmap.h', 'model.h', 'render_model.h',
       'material.h',
       'light.h', 'sky.h', 'skinning.h', 'anim.h', 'font_catalog.h', 'font.h', 'font_layout.h',
       'font_raster.h', 'render_graph.h', 'rhi.h', 'rhi_shader_library.h', 'shader.h',

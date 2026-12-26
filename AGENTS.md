@@ -1198,6 +1198,8 @@ Tests and agents may run on the author's real devices.
 | Transcript | What a REPL view shows of a session: each entry after its prompts, what it printed and its value or error, in a read-only text box |
 | Type-ahead | Keys typed while an entry runs, kept and typed once it ends, as a terminal keeps them |
 | Model | A 3D model in memory: meshes, materials, images, nodes, skins and clips, read from a file and knowing nothing of the GPU (`badger/model.h`) |
+| Render model | A model made for drawing: its meshes, textures and materials on the GPU, posed by its clips (`badger/render_model.h`) |
+| Alpha cutoff | The alpha below which a material has nothing: how leaves and grates are cut out of a texture |
 | Node (of a model) | A place in a model's hierarchy, with a mesh or none; the joint of the same index in the model's skeleton |
 
 ## Open Questions

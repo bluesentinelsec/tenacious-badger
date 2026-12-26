@@ -221,6 +221,50 @@ roughness and metallic shaping Unreal's default lit model. `unlit` draws
 the base color alone, through the same output transform. A device without
 bindless resources draws a material in its base color factor.
 
+**What else a material says.** An occlusion texture, how much of the sky's
+light reaches a place; an emissive color and texture, the light a surface
+gives, which may be over 1 and lights nothing else; an `alpha_cutoff`, below
+which there is nothing, for leaves and grates; and `double_sided`, seen from
+behind and lit there by the normal turned round. A solid material's shader
+discards nothing, so that depth is tested before it runs; cutouts have a
+pipeline of their own. A transform that mirrors a mesh turns its triangles
+over, which the renderer allows for: its front stays its front.
+
+## Models
+
+`badger/render_model.h` takes a model file to the screen: the productivity
+layer over [the model reader](media.md#models), the
+[animation module](animation.md), and the meshes and materials above, which
+it is written with.
+
+```c
+tb_render_model *hero = NULL;
+tb_model_error error = {0};
+if (tb_render_model_load(renderer, vfs, "models/hero.glb", NULL, &hero, &error) != TB_MODEL_OK)
+{
+    tb_log_error(log, "%s", error.message);
+}
+
+/* each frame */
+tb_renderer_draw_model(renderer, &(tb_render_model_draw){
+                                     .model = hero,
+                                     .transform = transform,
+                                     .clip = tb_render_model_clip(hero, "walk"),
+                                     .time = seconds});
+```
+
+- **One clip moves everything**: every node of a model is a joint, so the
+  parts a node places and the parts a skin moves follow the same clip.
+  `layers` blends several, and `pose` takes matrices the caller made.
+- **Materials are the file's, unless the caller says.** The options'
+  `material` function is given each before it is made, to change: a kit whose
+  exporter wrote every surface as metal is made matte there.
+- **Read on another thread.** `tb_model_load()` may run on any thread, and
+  `tb_render_model_create()` makes what it read ready to draw, on the thread
+  that renders.
+- **A blended surface is cut out** at one half, until the renderer draws what
+  is seen through (#799).
+
 ## Skinned meshes
 
 `badger/skinning.h` draws meshes whose vertices follow the joints of a
@@ -396,7 +440,8 @@ the average of the half it faces, scaled by Karis's analytical fit of the
 environment BRDF. Without a sky, `tb_renderer_set_ambient(renderer, sky,
 ground)` sets the colors of the gradient (0.25 and 0.08 gray by default).
 This is image-based lighting at its cheapest: a prefiltered cube map,
-spherical harmonics and occlusion come with the hybrid mode's needs.
+and spherical harmonics come with the hybrid mode's needs. A material's
+occlusion texture darkens this ambient light and no other.
 
 **Shading** is Unreal's default lit model: a Lambert diffuse, and a GGX
 specular with Smith's joint visibility (approximated) and Schlick's
@@ -418,7 +463,7 @@ written as given.
 | Pass | Writes | Reads |
 | --- | --- | --- |
 | `skinning` | the frame's skinned vertices | skinned meshes, joint matrices |
-| `gbuffer` | base color (`R8G8B8A8_SRGB`), normal (`R16G16_FLOAT`, octahedral), surface (`R8G8B8A8_UNORM`: metallic, roughness, occlusion, lit), depth | meshes, materials' textures |
+| `gbuffer` | base color (`R8G8B8A8_SRGB`), normal (`R16G16_FLOAT`, octahedral), surface (`R8G8B8A8_UNORM`: metallic, roughness, occlusion, lit), emissive (`R11G11B10_FLOAT`), depth | meshes, materials' textures |
 | `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; lights and constants from the frame's uploads |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light and depth, the last history |
@@ -778,14 +823,13 @@ the same way, but no library holds it.
 
 ## Not yet
 
-- Instanced draws, transparency.
+- Instanced draws; surfaces that are seen through (#799).
 - Skinned meshes in other passes (shadows, ray tracing), dual-quaternion
   skinning, more than four joints a vertex, and normals of non-uniformly
   scaled joints (transformed by the inverse transpose).
 - Skinning on the CPU across the job system's workers, rather than on the
   thread that renders.
-- Shadows; light culling by tiles or clusters; emissive materials and
-  ambient occlusion textures.
+- Shadows; light culling by tiles or clusters.
 - Prefiltered image-based lighting, clouds and atmosphere.
 - Automatic exposure, `display.brightness`, and HDR output.
 - Per-object motion vectors, FXAA, sharpening, dynamic resolution, and the
