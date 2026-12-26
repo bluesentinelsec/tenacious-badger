@@ -813,7 +813,9 @@ static void write_source(msl_writer *writer, const tb_shader_reflection *reflect
         return;
     }
     const size_t params = tb_array_length(fn->parameters);
-    const uint32_t input = params == 1
+    /* A pixel shader may take more after what is interpolated. */
+    const bool has_input = params == 1 || (params > 1 && !vertex && !compute);
+    const uint32_t input = has_input
                                ? TB_ARRAY_AT(fn->parameters, tb_shader_form_parameter, 0)->type
                                : TB_SHADER_FORM_NONE;
     writer->vertex_input = vertex ? input : TB_SHADER_FORM_NONE;

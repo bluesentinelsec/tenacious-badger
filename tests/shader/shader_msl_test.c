@@ -1,6 +1,7 @@
 #include "badger/arena.h"
 #include "badger/shader.h"
 #include "badger/str.h"
+#include "badger/text.h"
 #include "tb_test.h"
 #include "test_data.h"
 
@@ -47,7 +48,7 @@ TB_TEST(shader_msl, triangle_uses_vertex_id_and_draw_constants)
         char *const text = tb_arena_calloc(arena, compiled.code_size + 1, 1, 1);
         memcpy(text, compiled.code, compiled.code_size);
         TB_TEST_EXPECT_UINT(tb_str_find(text, 0, compiled.code_size, attributes[index]), !=,
-                            TB_STR_NOT_FOUND);
+                            TB_TEXT_NOT_FOUND);
     }
     tb_arena_destroy(arena);
 }
@@ -67,8 +68,16 @@ TB_TEST(shader_msl, unsupported_stage_reports_the_source_location)
     tb_arena_destroy(arena);
 }
 
+/* Where some text is in the code, which ends without a NUL. */
+static size_t find_code(const tb_shader_compiled *compiled, const char *pattern)
+{
+    return tb_text_find(tb_text_make(compiled->code, compiled->code_size), 0, TB_TEXT_END,
+                        tb_text_from_cstr(pattern));
+}
+
 /* A two-sided material asks which face a pixel is of: each language has its
- * own name for it, beside the interpolated inputs. */
+ * own name for it, beside the interpolated inputs, which still say what of
+ * the vertex shader's they are. */
 TB_TEST(shader_msl, a_pixel_shader_learns_which_face_it_is_of)
 {
     static const char text[] =
@@ -80,6 +89,8 @@ TB_TEST(shader_msl, a_pixel_shader_learns_which_face_it_is_of)
         tb_shader_target target;
         const char *name;
     } cases[] = {{TB_SHADER_TARGET_MSL, "[[front_facing]]"},
+                 {TB_SHADER_TARGET_MSL, "[[position]]"},
+                 {TB_SHADER_TARGET_MSL, "[[user(tb_TEXCOORD0)]]"},
                  {TB_SHADER_TARGET_GLSL, "gl_FrontFacing"}};
     const tb_shader_file file = {"/Engine/Private/Face.hlsl", text, sizeof(text) - 1};
 
@@ -94,8 +105,7 @@ TB_TEST(shader_msl, a_pixel_shader_learns_which_face_it_is_of)
             .target = cases[index].target};
         TB_TEST_CONTEXT("%s", cases[index].name);
         TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
-        TB_TEST_EXPECT_UINT(tb_str_find(compiled.code, 0, compiled.code_size, cases[index].name),
-                            !=, TB_STR_NOT_FOUND);
+        TB_TEST_EXPECT_UINT(find_code(&compiled, cases[index].name), !=, TB_TEXT_NOT_FOUND);
         tb_arena_destroy(arena);
     }
 }
@@ -144,9 +154,7 @@ TB_TEST(shader_msl, an_index_of_a_matrix_is_its_row)
                             cases[index].holds != NULL ? TB_SHADER_OK : TB_SHADER_FAILED);
         if (result == TB_SHADER_OK && cases[index].holds != NULL)
         {
-            TB_TEST_EXPECT_UINT(
-                tb_str_find(compiled.code, 0, compiled.code_size, cases[index].holds), !=,
-                TB_STR_NOT_FOUND);
+            TB_TEST_EXPECT_UINT(find_code(&compiled, cases[index].holds), !=, TB_TEXT_NOT_FOUND);
         }
         tb_arena_destroy(arena);
     }
