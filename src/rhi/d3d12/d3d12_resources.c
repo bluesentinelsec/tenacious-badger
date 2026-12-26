@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-static void tb_d3d12_name(ID3D12Object *object, const char *name)
+void tb_d3d12_name(ID3D12Object *object, const char *name)
 {
     wchar_t wide[TB_RHI_NAME_CAPACITY] = {0};
     size_t index = 0;

@@ -1913,6 +1913,10 @@ tb_renderer_upscaler_status_of
 tb_renderer_upscalers
 tb_renderer_viewport
 tb_renderer_viewport_policy
+tb_rhi_acceleration_create
+tb_rhi_acceleration_destroy
+tb_rhi_acceleration_index
+tb_rhi_acceleration_sizes
 tb_rhi_backend_implemented
 tb_rhi_backend_name
 tb_rhi_backend_shader_target
@@ -1923,11 +1927,13 @@ tb_rhi_buffer_index
 tb_rhi_buffer_read
 tb_rhi_buffer_storage_index
 tb_rhi_buffer_write
+tb_rhi_cmd_acceleration_barrier
 tb_rhi_cmd_barrier
 tb_rhi_cmd_barriers
 tb_rhi_cmd_begin_marker
 tb_rhi_cmd_begin_native
 tb_rhi_cmd_begin_pass
+tb_rhi_cmd_build_accelerations
 tb_rhi_cmd_constant_buffer
 tb_rhi_cmd_copy_buffer
 tb_rhi_cmd_copy_buffer_to_texture
@@ -1969,6 +1975,7 @@ tb_rhi_native_state
 tb_rhi_native_texture
 tb_rhi_pipeline_create_from_library
 tb_rhi_pipeline_destroy
+tb_rhi_ray_instances_write
 tb_rhi_result_name
 tb_rhi_sampler_create
 tb_rhi_sampler_destroy

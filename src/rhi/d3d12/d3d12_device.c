@@ -252,8 +252,12 @@ static void tb_d3d12_describe(tb_d3d12_device *device, tb_rhi_device_info *info)
     device->bindless =
         info->shader_model >= 66 && options.ResourceBindingTier >= D3D12_RESOURCE_BINDING_TIER_3;
     info->features |= device->bindless ? TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES : 0u;
-    info->features |=
-        options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1 ? TB_RHI_FEATURE_RAY_QUERY : 0u;
+    if (options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1 &&
+        SUCCEEDED(ID3D12Device_QueryInterface(device->device, &IID_ID3D12Device5,
+                                              (void **)&device->rays)))
+    {
+        info->features |= TB_RHI_FEATURE_RAY_QUERY;
+    }
     info->features |=
         options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_0 ? TB_RHI_FEATURE_RAY_PIPELINE : 0u;
     info->features |=
@@ -456,6 +460,7 @@ static void tb_d3d12_device_destroy(void *state)
     TB_D3D12_RELEASE(device->fence, ID3D12Fence_Release)
     TB_D3D12_RELEASE(device->queue, ID3D12CommandQueue_Release)
     TB_D3D12_RELEASE(device->info_queue, ID3D12InfoQueue_Release)
+    TB_D3D12_RELEASE(device->rays, ID3D12Device5_Release)
     TB_D3D12_RELEASE(device->device, ID3D12Device_Release)
     TB_D3D12_RELEASE(device->adapter, IDXGIAdapter1_Release)
     TB_D3D12_RELEASE(device->factory, IDXGIFactory6_Release)
@@ -596,4 +601,5 @@ const tb_rhi_backend_table tb_rhi_d3d12_backend = {
     .cmd_begin_marker = tb_d3d12_cmd_begin_marker,
     .cmd_end_marker = tb_d3d12_cmd_end_marker,
     .native = &tb_d3d12_native,
+    .rays = &tb_d3d12_rays,
 };

@@ -226,6 +226,11 @@ static tb_vk_scope tb_vk_scope_of(tb_rhi_state state)
     case TB_RHI_STATE_PRESENT:
         /* A swap chain's images are copied from when it presents. */
         return (tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT};
+    case TB_RHI_STATE_GEOMETRY:
+        return (tb_vk_scope){VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT |
+                                 VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | shaders,
+                             VK_ACCESS_2_INDEX_READ_BIT | VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT |
+                                 VK_ACCESS_2_SHADER_READ_BIT};
     case TB_RHI_STATE_COMMON:
     default:
         return (tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,

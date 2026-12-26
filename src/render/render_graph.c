@@ -516,6 +516,7 @@ static uint32_t tb_rg_texture_usage(const tb_render_graph *graph, uint32_t id)
             case TB_RHI_STATE_COPY_DEST:
             case TB_RHI_STATE_INDIRECT:
             case TB_RHI_STATE_PRESENT:
+            case TB_RHI_STATE_GEOMETRY:
                 break;
             }
         }
