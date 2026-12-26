@@ -634,6 +634,28 @@ static tb_edit_signal tb_ruby_repl_view_keep_typed(tb_ruby_repl_view *view, cons
     return TB_EDIT_SIGNAL_NONE;
 }
 
+/* Whether what is typed now waits: an entry runs, or keys typed before it are
+ * still kept, which go first even when the entry has just ended. */
+static bool tb_ruby_repl_view_keeps_typed(const tb_ruby_repl_view *view, bool busy)
+{
+    return busy || tb_array_length(view->typed) > 0;
+}
+
+/* Types a key into the entry; none runs. */
+static tb_edit_signal tb_ruby_repl_view_entry_key(tb_ruby_repl_view *view, const tb_keystroke *key)
+{
+    const tb_edit_signal signal = tb_edit_context_key(
+        tb_ruby_repl_context(view->repl), tb_ruby_repl_keymap(view->repl), &view->keys, key);
+    return tb_ruby_repl_view_signal(view, signal);
+}
+
+/* Pastes into the entry; none runs. */
+static void tb_ruby_repl_view_entry_paste(tb_ruby_repl_view *view, tb_text text)
+{
+    const tb_edit_signal signal = tb_edit_context_paste(tb_ruby_repl_context(view->repl), text);
+    (void)tb_ruby_repl_view_signal(view, signal);
+}
+
 tb_edit_signal tb_ruby_repl_view_key(tb_ruby_repl_view *view, const tb_keystroke *key)
 {
     TB_ASSERT(view != NULL && key != NULL);
@@ -654,13 +676,11 @@ tb_edit_signal tb_ruby_repl_view_key(tb_ruby_repl_view *view, const tb_keystroke
     {
         return tb_ruby_repl_view_line_key(view, key);
     }
-    if (busy)
+    if (tb_ruby_repl_view_keeps_typed(view, busy))
     {
         return tb_ruby_repl_view_keep_typed(view, key, TB_TEXT(""));
     }
-    const tb_edit_signal signal = tb_edit_context_key(
-        tb_ruby_repl_context(view->repl), tb_ruby_repl_keymap(view->repl), &view->keys, key);
-    return tb_ruby_repl_view_signal(view, signal);
+    return tb_ruby_repl_view_entry_key(view, key);
 }
 
 void tb_ruby_repl_view_paste(tb_ruby_repl_view *view, tb_text text)
@@ -679,13 +699,12 @@ void tb_ruby_repl_view_paste(tb_ruby_repl_view *view, tb_text text)
         (void)tb_edit_context_paste(view->line_context, text);
         return;
     }
-    if (busy)
+    if (tb_ruby_repl_view_keeps_typed(view, busy))
     {
         (void)tb_ruby_repl_view_keep_typed(view, NULL, text);
         return;
     }
-    const tb_edit_signal signal = tb_edit_context_paste(tb_ruby_repl_context(view->repl), text);
-    (void)tb_ruby_repl_view_signal(view, signal);
+    tb_ruby_repl_view_entry_paste(view, text);
 }
 
 /* Types the keys kept while an entry ran, until one runs another. */
@@ -700,12 +719,12 @@ static void tb_ruby_repl_view_type_ahead(tb_ruby_repl_view *view)
         index++;
         if (typed.paste)
         {
-            tb_ruby_repl_view_paste(
+            tb_ruby_repl_view_entry_paste(
                 view, tb_text_make(view->typed_text.bytes + typed.offset, typed.length));
         }
         else
         {
-            (void)tb_ruby_repl_view_key(view, &typed.key);
+            (void)tb_ruby_repl_view_entry_key(view, &typed.key);
         }
     }
     if (index == 0)
