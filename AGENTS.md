@@ -976,6 +976,7 @@ These C and workflow standards are binding for all project code.
 - Flatten nested branches.
 - Name meaningful constants instead of embedding unexplained values in expressions.
 - Use comments to explain intent, constraints, or non-obvious decisions; do not use comments to narrate code that is already clear (with possible exceptions for public symbols/functions).
+- **Write only comments that last.** A comment states what stays true of the code: why it is so, what it relies on, what would break it. It says nothing of the change being made, the pull request it belongs to, what the code used to be, or what is planned; that belongs in the commit message, the pull request, an issue or `docs/status.md`. A comment that would be wrong or pointless once the task at hand is done is not written.
 - Prefer functions over function-like macros for behavior. Use macros when the C language or build configuration calls for them, and keep their effects obvious.
 
 ## Agent Working Agreement
