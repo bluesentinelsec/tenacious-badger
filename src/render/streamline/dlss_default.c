@@ -20,6 +20,7 @@ static bool tb_dlss_create(tb_rhi_device *device, struct tb_log *log, void **sta
     return tb_dlss_available(device, error);
 }
 
+/* coverage-off: nothing is ever made for these to be called with. */
 static void tb_dlss_destroy(void *state)
 {
     (void)state;
@@ -41,6 +42,7 @@ static bool tb_dlss_record(void *state, const tb_upscaler_frame *frame, tb_upsca
     (void)frame;
     return tb_dlss_available(NULL, error);
 }
+/* coverage-on */
 
 const tb_upscaler *tb_upscaler_dlss(void)
 {
