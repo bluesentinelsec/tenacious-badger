@@ -6,6 +6,7 @@
 
 #include "badger/assert.h"
 #include "badger/fatal.h"
+#include "badger/hdr.h"
 #include "badger/log.h"
 #include "badger/memory.h"
 
@@ -178,6 +179,55 @@ static void downsample_rgba(const uint8_t *previous, size_t pitch, uint32_t widt
     }
 }
 
+/* A level of light from the one before, averaged: four halves a texel, which
+ * the mip shader's storage views do not write on every backend. */
+static void downsample_light(const uint8_t *previous, size_t pitch, uint32_t width, uint32_t height,
+                             uint8_t *next, size_t next_pitch)
+{
+    for (uint32_t y = 0; y < tb_rhi_mip_size(height, 1); y++)
+    {
+        for (uint32_t x = 0; x < tb_rhi_mip_size(width, 1); x++)
+        {
+            float sum[4] = {0};
+            uint16_t texel[4] = {0};
+            for (unsigned sample = 0; sample < 4; sample++)
+            {
+                const uint32_t across = x * 2u + (sample & 1u);
+                const uint32_t down = y * 2u + (sample >> 1);
+                const size_t row = down < height ? down : height - 1u;
+                const size_t column = across < width ? across : width - 1u;
+                memcpy(texel, previous + row * pitch + column * sizeof(texel), sizeof(texel));
+                for (unsigned channel = 0; channel < 4; channel++)
+                {
+                    sum[channel] += tb_half_to_float(texel[channel]);
+                }
+            }
+            for (unsigned channel = 0; channel < 4; channel++)
+            {
+                texel[channel] = tb_half_from_float(sum[channel] * 0.25f);
+            }
+            memcpy(next + y * next_pitch + x * sizeof(texel), texel, sizeof(texel));
+        }
+    }
+}
+
+static void downsample(const uint8_t *previous, size_t pitch, uint32_t width, uint32_t height,
+                       tb_texture_content content, uint8_t *next, size_t next_pitch)
+{
+    if (content == TB_TEXTURE_LIGHT)
+    {
+        downsample_light(previous, pitch, width, height, next, next_pitch);
+        return;
+    }
+    downsample_rgba(previous, pitch, width, height, content, next, next_pitch);
+}
+
+/* Bytes of a texel: four halves of light, or four bytes. */
+static size_t tb_texture_texel_bytes(tb_texture_content content)
+{
+    return content == TB_TEXTURE_LIGHT ? 4u * sizeof(uint16_t) : 4u;
+}
+
 /* Copy each layer's pixels into the texture's first level, make the levels
  * after, and leave it to be sampled. The copy is submitted at once, before
  * any frame that draws it. */
@@ -185,13 +235,15 @@ static tb_rhi_result tb_texture_upload(tb_renderer_upload_target target, const t
                                        tb_texture_content content, uint32_t layers,
                                        const uint8_t *pixels, tb_rhi_error *error)
 {
-    const size_t row = (size_t)texture->width * 4u;
-    const bool mips = texture->mips > 1 && target.mip_pipeline.generation != 0;
+    const size_t texel = tb_texture_texel_bytes(content);
+    const size_t row = (size_t)texture->width * texel;
+    const bool mips =
+        texture->mips > 1 && target.mip_pipeline.generation != 0 && content != TB_TEXTURE_LIGHT;
     const uint32_t copied = mips ? 1 : texture->mips;
     size_t pitches[TB_RHI_MAX_MIPS] = {0}, offsets[TB_RHI_MAX_MIPS] = {0}, layer_bytes = 0;
     for (uint32_t mip = 0; mip < copied; mip++)
     {
-        const size_t packed = (size_t)tb_rhi_mip_size(texture->width, mip) * 4u;
+        const size_t packed = (size_t)tb_rhi_mip_size(texture->width, mip) * texel;
         pitches[mip] = (packed + TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT - 1u) &
                        ~(size_t)(TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT - 1u);
         offsets[mip] = layer_bytes;
@@ -212,10 +264,10 @@ static tb_rhi_result tb_texture_upload(tb_renderer_upload_target target, const t
         }
         for (uint32_t mip = 1; mip < copied; mip++)
         {
-            downsample_rgba(face + offsets[mip - 1], pitches[mip - 1],
-                            tb_rhi_mip_size(texture->width, mip - 1),
-                            tb_rhi_mip_size(texture->height, mip - 1), content, face + offsets[mip],
-                            pitches[mip]);
+            downsample(face + offsets[mip - 1], pitches[mip - 1],
+                       tb_rhi_mip_size(texture->width, mip - 1),
+                       tb_rhi_mip_size(texture->height, mip - 1), content, face + offsets[mip],
+                       pitches[mip]);
         }
     }
     const tb_rhi_result result =
@@ -274,6 +326,21 @@ static tb_rhi_result tb_texture_restore(tb_renderer_upload_target target,
                              texture->pixels, error);
 }
 
+static tb_rhi_format tb_texture_format(tb_texture_content content)
+{
+    switch (content)
+    {
+    case TB_TEXTURE_COLOR:
+        return TB_RHI_FORMAT_R8G8B8A8_SRGB;
+    case TB_TEXTURE_LIGHT:
+        return TB_RHI_FORMAT_R16G16B16A16_FLOAT;
+    case TB_TEXTURE_DATA:
+    case TB_TEXTURE_NORMAL:
+        break;
+    }
+    return TB_RHI_FORMAT_R8G8B8A8_UNORM;
+}
+
 /* Make a texture of `layers` square or flat images, as a 2D texture or a
  * cube, from pixels laid out one layer after another. */
 static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc *desc,
@@ -285,29 +352,31 @@ static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc 
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
     TB_ASSERT(renderer != NULL && desc != NULL && pixels != NULL);
+    const size_t texel = tb_texture_texel_bytes(desc->content);
+    const bool light = desc->content == TB_TEXTURE_LIGHT;
     TB_ASSERT_MSG(desc->width > 0 && desc->height > 0 &&
                       desc->width <= renderer->info.max_texture_size &&
                       desc->height <= renderer->info.max_texture_size,
                   "a texture of a size the device makes");
-    TB_ASSERT_MSG((size_t)desc->width * desc->height <= SIZE_MAX / 4u / layers &&
-                      size == (size_t)desc->width * desc->height * 4u * layers,
-                  "width * height RGBA pixels for each layer");
+    TB_ASSERT_MSG((size_t)desc->width * desc->height <= SIZE_MAX / texel / layers &&
+                      size == (size_t)desc->width * desc->height * texel * layers,
+                  "width * height pixels of the content's size for each layer");
     texture = tb_calloc(1, sizeof(*texture));
     texture->owned = true;
     texture->cube = kind == TB_RHI_TEXTURE_CUBE;
     texture->width = desc->width;
     texture->height = desc->height;
-    texture->mips = desc->no_mipmaps || !tb_texture_can_make_mips(renderer)
+    texture->mips = desc->no_mipmaps || (!light && !tb_texture_can_make_mips(renderer))
                         ? 1u
                         : tb_rhi_mip_count(desc->width, desc->height);
     made.kind = kind;
-    made.format = desc->content == TB_TEXTURE_COLOR ? TB_RHI_FORMAT_R8G8B8A8_SRGB
-                                                    : TB_RHI_FORMAT_R8G8B8A8_UNORM;
+    made.format = tb_texture_format(desc->content);
     made.width = desc->width;
     made.height = desc->height;
     made.layers = layers;
     made.mips = texture->mips;
-    made.usage = TB_RHI_TEXTURE_SAMPLED | (texture->mips > 1 ? TB_RHI_TEXTURE_STORAGE : 0u);
+    made.usage =
+        TB_RHI_TEXTURE_SAMPLED | (texture->mips > 1 && !light ? TB_RHI_TEXTURE_STORAGE : 0u);
     made.name = desc->name != NULL ? desc->name : "texture";
     if (tb_rhi_texture_create(renderer->device, &made, &texture->source.texture, &error) !=
         TB_RHI_OK)
@@ -320,7 +389,7 @@ static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc 
     {
         tb_fatal("renderer: no memory for a texture's pixels: %s", error.message);
     }
-    texture->source.mipmapped = texture->mips > 1;
+    texture->source.mipmapped = texture->mips > 1 && !light;
     texture->pixels = tb_malloc(size);
     memcpy(texture->pixels, pixels, size);
     texture->content = desc->content;

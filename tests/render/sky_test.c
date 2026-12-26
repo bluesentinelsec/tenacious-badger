@@ -1,12 +1,18 @@
 /* Skies on the null backend, which every platform runs: a procedural sky,
  * a cube map's, and none, through perspective and orthographic cameras; a
  * cube texture has six faces and its mip chain. */
+#include "badger/fmt.h"
+#include "badger/fs.h"
 #include "badger/material.h"
 #include "badger/memory.h"
+#include "badger/path.h"
 #include "badger/sky.h"
+#include "badger/str.h"
 #include "badger/window.h"
 
 #include "tb_test.h"
+
+#include <string.h>
 
 typedef struct screen
 {
@@ -148,5 +154,73 @@ TB_TEST(sky_frame, a_picture_in_a_rectangle_draws_under_a_sky)
     TB_TEST_EXPECT_FLOAT(rect.width, ==, 1.0f);
     draw_frame(opened.renderer, &perspective);
     tb_renderer_set_sky(opened.renderer, NULL);
+    close_screen(&opened);
+}
+
+/* A panorama of a dim sky and one pixel of sun is a cube of light and a
+ * directional light; with the sun kept, a cube alone; and a file that is not
+ * there is named. */
+TB_TEST(sky_load, a_panorama_becomes_a_sky_and_its_sun)
+{
+    static char root[32768];
+    static char path[33000];
+    char file[1024] = {0};
+    screen opened = {0};
+    tb_sky_image image = {0};
+    tb_bitmap_error error = {0};
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint32_t mips = 0;
+
+    open_screen(&opened);
+    size_t length =
+        tb_fmt_buffer(file, sizeof(file), "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 8 +X 16\n");
+    for (size_t pixel = 0; pixel < 128; pixel++)
+    {
+        /* The sun is in the second row, right of the middle. */
+        const uint8_t texel[4] = {128, 128, 64, pixel == 28 ? 145 : 129};
+        memcpy(&file[length], texel, sizeof(texel));
+        length += sizeof(texel);
+    }
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    (void)tb_fmt_buffer(path, sizeof(path), "%s/sky.hdr", root);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, file, length),
+                         ==, TB_FS_OK);
+
+    TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path, NULL, &image, &error), ==,
+                         TB_BITMAP_OK);
+    TB_TEST_REQUIRE(image.has_sun);
+    TB_TEST_EXPECT_UINT(image.sun.kind, ==, TB_LIGHT_DIRECTIONAL);
+    TB_TEST_EXPECT_FLOAT(image.sun.direction.y, <, -0.7f);
+    TB_TEST_EXPECT_FLOAT(image.sun.direction.x, <, -0.1f);
+    TB_TEST_EXPECT_FLOAT_NEAR(image.sun.color.x, 1.0f, 1e-3f);
+    TB_TEST_EXPECT_FLOAT_NEAR(image.sun.color.z, 0.5f, 1e-3f);
+    const float bright = image.sun.intensity;
+    tb_texture_size(image.cube, &width, &height, &mips);
+    TB_TEST_EXPECT_UINT(width, ==, 4);
+    TB_TEST_EXPECT_UINT(mips, ==, 3);
+    tb_renderer_set_sky(opened.renderer, &image.sky);
+    const tb_camera camera = tb_camera_perspective(tb_radians(70.0f));
+    draw_frame(opened.renderer, &camera);
+    tb_renderer_set_sky(opened.renderer, NULL);
+    tb_sky_unload(opened.renderer, &image);
+
+    const tb_sky_load_options half = {.brightness = 0.5f, .side = 8};
+    TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path, &half, &image, &error), ==,
+                         TB_BITMAP_OK);
+    TB_TEST_EXPECT_FLOAT_NEAR(image.sun.intensity, bright * 0.5f, bright * 1e-3f);
+    tb_sky_unload(opened.renderer, &image);
+    const tb_sky_load_options kept = {.keep_sun = true};
+    TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path, &kept, &image, &error), ==,
+                         TB_BITMAP_OK);
+    TB_TEST_EXPECT(!image.has_sun);
+    tb_sky_unload(opened.renderer, &image);
+
+    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove((tb_path_view){root, tb_str_length(root)});
+    TB_TEST_EXPECT_UINT(tb_sky_load(opened.renderer, NULL, path, NULL, &image, &error), ==,
+                        TB_BITMAP_NOT_FOUND);
+    TB_TEST_EXPECT(image.cube == NULL);
+    tb_sky_unload(opened.renderer, &image);
     close_screen(&opened);
 }

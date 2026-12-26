@@ -352,7 +352,7 @@ mesh's vertices into ranges across [the job system](jobs.md).
 ## Skies
 
 `badger/sky.h` draws a sky behind the scene: a procedural one, computed in
-its shader with no texture, or a cube map a caller fills.
+its shader with no texture, or a cube map, a caller's or a photograph's.
 
 ```c
 tb_sky sky = TB_SKY_PROCEDURAL_INIT;   /* blue overhead, pale at the horizon, a sun */
@@ -370,6 +370,26 @@ tb_renderer_set_sky(renderer, NULL);   /* back to the clear color */
 next until it is set again, as a level's sky is; a game need not repeat it
 each frame. A cube map is borrowed while it is the sky.
 
+**From a photograph.** `tb_sky_load()` makes a cube map of light of a
+panorama, a [Radiance HDR file](media.md#images-of-light), and takes the sun
+out of it as a directional light, so that it casts shadows and nothing is lit
+by it twice.
+
+```c
+tb_sky_image noon = {0};
+if (tb_sky_load(renderer, vfs, "skies/noon.hdr", NULL, &noon, &error) == TB_BITMAP_OK)
+{
+    tb_renderer_set_sky(renderer, &noon.sky);
+    if (noon.has_sun)
+    {
+        sun = tb_renderer_add_light(renderer, &noon.sun);
+    }
+}
+```
+
+`keep_sun` leaves the sun in the picture, for a renderer that finds it by
+tracing rays. `tb_sky_unload()` releases the cube map once another sky is set.
+
 **Procedural.** Above the horizon the color runs from the horizon's to the
 zenith's, by the square root of the direction's height, so it changes
 quickly near the horizon as a sky does; below, it reaches the ground's a few
@@ -379,7 +399,7 @@ smoothed over a pixel, with a faint glow.
 **Cube maps** are six square faces in Direct3D's order (+X, -X, +Y, -Y, +Z,
 -Z), each laid out as Direct3D lays it; `tb_texture_create_cube()` names the
 direction of each texel. Their mip chains are made as a texture's are, each
-face's levels in one dispatch. The RHI's `TB_RHI_TEXTURE_CUBE` is a texture
+face's levels in one dispatch; those of light (`TB_TEXTURE_LIGHT`) on the CPU. The RHI's `TB_RHI_TEXTURE_CUBE` is a texture
 of six layers sampled as a `TextureCube`; its faces are filled by a copy to
 each layer.
 

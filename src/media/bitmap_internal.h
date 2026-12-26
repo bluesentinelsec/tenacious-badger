@@ -74,4 +74,26 @@ tb_bitmap_result tb_bitmap_fail_in(tb_bitmap_error *error, tb_bitmap_result resu
  * the byte at fault when there is one. */
 void tb_bitmap_describe(tb_bitmap_error *error, const char *name);
 
+/* The limits of the options, or their defaults. */
+typedef struct tb_bitmap_limits
+{
+    uint32_t max_side;
+    uint64_t max_pixels;
+    uint64_t max_bytes;
+    const char *name;
+} tb_bitmap_limits;
+
+/* Resolve options to limits; false for options that are wrong. */
+bool tb_bitmap_limits_of(const tb_bitmap_decode_options *options, tb_bitmap_limits *limits);
+
+/* Open a file of a VFS, or of the file system when `vfs` is NULL: OK,
+ * NOT_FOUND or INPUT_FAILED. */
+tb_bitmap_result tb_bitmap_open(struct tb_vfs *vfs, const char *path, tb_stream *stream,
+                                tb_bitmap_error *error);
+
+/* Read a stream from its position to its end, at most `max_bytes`, into
+ * memory of the heap: on OK the caller's, to release with tb_free(). */
+tb_bitmap_result tb_bitmap_read_all(tb_stream *stream, uint64_t max_bytes, uint8_t **bytes,
+                                    size_t *length, tb_bitmap_error *error);
+
 #endif

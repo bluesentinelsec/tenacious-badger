@@ -3,8 +3,11 @@
 #include "bitmap_internal.h"
 
 #include "badger/assert.h"
+#include "badger/file.h"
 #include "badger/fmt.h"
+#include "badger/fs.h"
 #include "badger/memory.h"
+#include "badger/path.h"
 #include "badger/str.h"
 #include "badger/vfs.h"
 
@@ -92,16 +95,7 @@ void tb_bitmap_describe(tb_bitmap_error *error, const char *name)
     }
 }
 
-/* The limits of the options, or their defaults; false for options that are wrong. */
-typedef struct tb_bitmap_limits
-{
-    uint32_t max_side;
-    uint64_t max_pixels;
-    uint64_t max_bytes;
-    const char *name;
-} tb_bitmap_limits;
-
-static bool tb_bitmap_limits_of(const tb_bitmap_decode_options *options, tb_bitmap_limits *limits)
+bool tb_bitmap_limits_of(const tb_bitmap_decode_options *options, tb_bitmap_limits *limits)
 {
     const tb_bitmap_decode_options none = {0};
     const tb_bitmap_decode_options *const given = options != NULL ? options : &none;
@@ -177,11 +171,10 @@ tb_bitmap_result tb_bitmap_decode(const void *bytes, size_t length,
     return result;
 }
 
-/* Read a stream from its position to its end, into memory of the heap. The
- * buffer grows to one byte past the limit at most: a stream that fills that
- * goes on past the limit. */
-static tb_bitmap_result tb_bitmap_read_all(tb_stream *stream, uint64_t max_bytes, uint8_t **bytes,
-                                           size_t *length, tb_bitmap_error *error)
+/* The buffer grows to one byte past the limit at most: a stream that fills
+ * that goes on past the limit. */
+tb_bitmap_result tb_bitmap_read_all(tb_stream *stream, uint64_t max_bytes, uint8_t **bytes,
+                                    size_t *length, tb_bitmap_error *error)
 {
     uint8_t *buffer = NULL;
     size_t capacity = 0;
@@ -272,6 +265,48 @@ tb_bitmap_result tb_bitmap_read(tb_stream *stream, const tb_bitmap_decode_option
     return result;
 }
 
+/* A file of the file system. */
+static tb_bitmap_result tb_bitmap_open_file(const char *path, tb_stream *stream,
+                                            tb_bitmap_error *error)
+{
+    const tb_fs_result opened =
+        tb_stream_open_file((tb_path_view){path, tb_str_length(path)}, TB_FILE_READ, NULL, stream);
+
+    if (opened == TB_FS_OK)
+    {
+        return TB_BITMAP_OK;
+    }
+    if (opened == TB_FS_NOT_FOUND || opened == TB_FS_IS_DIRECTORY ||
+        opened == TB_FS_NOT_DIRECTORY || opened == TB_FS_INVALID)
+    {
+        return tb_bitmap_fail(error, TB_BITMAP_NOT_FOUND, TB_BITMAP_NO_OFFSET, "no such file");
+    }
+    /* coverage-off: a file that is there and cannot be opened */
+    return tb_bitmap_fail(error, TB_BITMAP_INPUT_FAILED, TB_BITMAP_NO_OFFSET,
+                          tb_fs_result_name(opened));
+    /* coverage-on */
+}
+
+tb_bitmap_result tb_bitmap_open(struct tb_vfs *vfs, const char *path, tb_stream *stream,
+                                tb_bitmap_error *error)
+{
+    if (vfs == NULL)
+    {
+        return tb_bitmap_open_file(path, stream, error);
+    }
+    const tb_vfs_result opened = tb_vfs_open(vfs, path, tb_str_length(path), NULL, stream);
+    if (opened == TB_VFS_OK)
+    {
+        return TB_BITMAP_OK;
+    }
+    if (opened == TB_VFS_NOT_FOUND || opened == TB_VFS_NOT_A_FILE || opened == TB_VFS_INVALID)
+    {
+        return tb_bitmap_fail(error, TB_BITMAP_NOT_FOUND, TB_BITMAP_NO_OFFSET, "no such file");
+    }
+    return tb_bitmap_fail(error, TB_BITMAP_INPUT_FAILED, TB_BITMAP_NO_OFFSET,
+                          tb_vfs_result_name(opened));
+}
+
 tb_bitmap_result tb_bitmap_load(struct tb_vfs *vfs, const char *path,
                                 const tb_bitmap_decode_options *options,
                                 const tb_allocator *allocator, tb_bitmap **bitmap,
@@ -291,16 +326,9 @@ tb_bitmap_result tb_bitmap_load(struct tb_vfs *vfs, const char *path,
                                 "limits over what a bitmap can have");
         goto done;
     }
-    const tb_vfs_result opened = tb_vfs_open(vfs, path, tb_str_length(path), NULL, &stream);
-    if (opened == TB_VFS_NOT_FOUND || opened == TB_VFS_NOT_A_FILE || opened == TB_VFS_INVALID)
+    result = tb_bitmap_open(vfs, path, &stream, found);
+    if (result != TB_BITMAP_OK)
     {
-        result = tb_bitmap_fail(found, TB_BITMAP_NOT_FOUND, TB_BITMAP_NO_OFFSET, "no such file");
-        goto done;
-    }
-    if (opened != TB_VFS_OK)
-    {
-        result = tb_bitmap_fail(found, TB_BITMAP_INPUT_FAILED, TB_BITMAP_NO_OFFSET,
-                                tb_vfs_result_name(opened));
         goto done;
     }
     result = tb_bitmap_read_limited(&stream, &limits, allocator, bitmap, found);
