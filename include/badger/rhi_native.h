@@ -18,7 +18,7 @@
  * }
  * @endcode
  *
- * Only D3D12 gives its objects today. Every function says so by its result,
+ * A backend may give no objects. Every function says so by its result,
  * and none fails for it: a caller without them does without the feature.
  *
  * No header of the graphics API is included: the objects are given as
