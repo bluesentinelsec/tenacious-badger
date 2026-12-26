@@ -161,8 +161,7 @@ static void panel_build(courtyard_panel *panel)
     panel->output_4k = tb_var_bool(panel->gui, false);
     panel->moving = tb_var_bool(panel->gui, false);
     panel->tour = tb_var_bool(panel->gui, false);
-    panel->preset =
-        tb_button(form, &(tb_button_desc){.command = panel_on_preset, .user = panel});
+    panel->preset = tb_button(form, &(tb_button_desc){.command = panel_on_preset, .user = panel});
     panel_place(panel->preset, row++, 0, 2);
     panel_add_choice(panel, form, row++, "Shadows (S)", levels, panel->shadows);
     panel_add_choice(panel, form, row++, "Upscaling (U)", levels, panel->upscaling);
@@ -241,8 +240,8 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
                         "Shadows: %s; upscaler: %s\n%s, %s",
                         1.0 / each, each * 1000.0, width, height, output_width, output_height,
                         quality.shadow_size > 0 ? "cascaded maps" : "none",
-                        width < output_width ? "the engine's, temporal" : "none",
-                        info.adapter, tb_rhi_backend_name(info.backend));
+                        width < output_width ? "the engine's, temporal" : "none", info.adapter,
+                        tb_rhi_backend_name(info.backend));
     (void)tb_widget_set_text(panel->summary, panel->text);
 }
 

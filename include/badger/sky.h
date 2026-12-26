@@ -109,6 +109,9 @@ typedef struct tb_sky_load_options
     /** Leave the sun in the picture and give no light for it: for a renderer
      * that finds the sun by tracing rays to the sky. */
     bool keep_sun;
+    /** Radians to turn the sky about up, counterclockwise from above, so that
+     * its sun shines where the scene wants it; to the nearest pixel. */
+    float turn;
 } tb_sky_load_options;
 
 /** @brief A sky made from a panorama. Made by tb_sky_load(); its texture is

@@ -1344,3 +1344,8 @@ The GPU's work is timed: `tb_render_graph_timings()` says how long each pass of
 the last finished frame took, and `tb_rhi_cmd_timestamp()` writes the GPU's
 clock from a command list ([how long passes take](render-graph.md#how-long-passes-take)).
 D3D12 alone has them today. The inspector over the demos (F1) shows them.
+
+The studio's new demo, `badger --demo courtyard`, compares the levels of
+shadows and upscaling at 4K, with what each pass costs the GPU
+([the courtyard demo](demo.md#the-courtyard-demo)). `tb_sky_load()` can turn a
+photographed sky about up, so that its sun shines where a scene wants it.

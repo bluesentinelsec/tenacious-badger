@@ -87,12 +87,18 @@ typedef enum yard_model
 } yard_model;
 
 static const char *const yard_model_files[YARD_MODEL_COUNT] = {
-    "courtyard/character-oobi.glb", "courtyard/character-oodi.glb",
-    "courtyard/character-ooli.glb", "courtyard/character-oopi.glb",
-    "courtyard/block-grass-large.glb", "courtyard/tree.glb",
-    "courtyard/tree-pine.glb",      "courtyard/flowers.glb",
-    "courtyard/crate.glb",          "courtyard/barrel.glb",
-    "courtyard/coin-gold.glb",      "courtyard/fence-straight.glb",
+    "courtyard/character-oobi.glb",
+    "courtyard/character-oodi.glb",
+    "courtyard/character-ooli.glb",
+    "courtyard/character-oopi.glb",
+    "courtyard/block-grass-large.glb",
+    "courtyard/tree.glb",
+    "courtyard/tree-pine.glb",
+    "courtyard/flowers.glb",
+    "courtyard/crate.glb",
+    "courtyard/barrel.glb",
+    "courtyard/coin-gold.glb",
+    "courtyard/fence-straight.glb",
 };
 
 /* A model that stands still. */
@@ -128,6 +134,7 @@ typedef struct yard_sky
 {
     const char *file; /* the photograph, when it has been fetched */
     float brightness; /* of the photograph */
+    float turn;       /* of the photograph, so that its sun shines into the yard */
     tb_sky drawn;     /* without it */
     float sun;        /* the drawn sun's intensity */
 } yard_sky;
@@ -135,6 +142,7 @@ typedef struct yard_sky
 static const yard_sky yard_skies[COURTYARD_SKY_COUNT] = {
     {"courtyard/fetched/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
      0.8f,
+     -1.75f,
      {.kind = TB_SKY_PROCEDURAL,
       .zenith = {0.12f, 0.28f, 0.62f},
       .horizon = {0.55f, 0.66f, 0.78f},
@@ -144,7 +152,8 @@ static const yard_sky yard_skies[COURTYARD_SKY_COUNT] = {
       .sun_radius = 0.03f},
      3.4f},
     {"courtyard/fetched/venice_sunset_4k.hdr",
-     1.0f,
+     0.6f,
+     -2.16f,
      {.kind = TB_SKY_PROCEDURAL,
       .zenith = {0.10f, 0.13f, 0.30f},
       .horizon = {0.75f, 0.38f, 0.20f},
@@ -155,6 +164,7 @@ static const yard_sky yard_skies[COURTYARD_SKY_COUNT] = {
      2.6f},
     {"courtyard/fetched/moonless_golf_4k.hdr",
      0.35f,
+     0.0f,
      {.kind = TB_SKY_PROCEDURAL,
       .zenith = {0.006f, 0.010f, 0.030f},
       .horizon = {0.020f, 0.028f, 0.055f},
@@ -341,7 +351,7 @@ void courtyard_world_destroy(courtyard_world *world)
 void courtyard_world_set_sky(courtyard_world *world, courtyard_sky sky)
 {
     const yard_sky *const chosen = &yard_skies[sky];
-    const tb_sky_load_options options = {.brightness = chosen->brightness};
+    const tb_sky_load_options options = {.brightness = chosen->brightness, .turn = chosen->turn};
     tb_vfs *const files = tb_host_context_files(world->context);
     tb_sky_image photograph = {0};
     tb_light sun = TB_LIGHT_INIT;
@@ -413,8 +423,7 @@ static void yard_shape(yard_frame *frame, yard_mesh mesh, yard_material material
     frame->object++;
     tb_renderer_set_object(world->renderer, frame->object);
     tb_renderer_draw_mesh_material(world->renderer, world->meshes[mesh],
-                                   tb_mat4_from_trs(place, turn, size),
-                                   world->materials[material]);
+                                   tb_mat4_from_trs(place, turn, size), world->materials[material]);
 }
 
 static void yard_still(yard_frame *frame, yard_mesh mesh, yard_material material, tb_vec3 place,
@@ -486,8 +495,8 @@ static void yard_draw_shapes(yard_frame *frame, double seconds)
 
     yard_still(frame, YARD_CYLINDER, YARD_STONE, (tb_vec3){0, 0.25f, -0.6f},
                (tb_vec3){2.6f, 0.5f, 2.6f});
-    yard_still(frame, YARD_SPHERE, YARD_CHROME,
-               (tb_vec3){0, 1.45f + 0.12f * sinf(t * 1.1f), -0.6f}, (tb_vec3){1.6f, 1.6f, 1.6f});
+    yard_still(frame, YARD_SPHERE, YARD_CHROME, (tb_vec3){0, 1.45f + 0.12f * sinf(t * 1.1f), -0.6f},
+               (tb_vec3){1.6f, 1.6f, 1.6f});
     yard_shape(frame, YARD_TORUS, YARD_GOLD, (tb_vec3){-2.6f, 1.1f, 0.4f}, tumble,
                (tb_vec3){1.3f, 1.3f, 1.3f});
     yard_shape(frame, YARD_CUBE, YARD_BLUE_GLOSS, (tb_vec3){2.6f, 1.0f, 0.3f}, tumble,

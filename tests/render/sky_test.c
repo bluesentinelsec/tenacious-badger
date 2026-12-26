@@ -210,6 +210,16 @@ TB_TEST(sky_load, a_panorama_becomes_a_sky_and_its_sun)
     TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path, &half, &image, &error), ==,
                          TB_BITMAP_OK);
     TB_TEST_EXPECT_FLOAT_NEAR(image.sun.intensity, bright * 0.5f, bright * 1e-3f);
+    /* A quarter turn counterclockwise from above takes -Z to -X, and -X to
+     * +Z: the sun goes round with the sky, as high as it was. */
+    const tb_vec3 before = image.sun.direction;
+    tb_sky_unload(opened.renderer, &image);
+    const tb_sky_load_options turned = {.turn = TB_PI * 0.5f};
+    TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path, &turned, &image, &error), ==,
+                         TB_BITMAP_OK);
+    TB_TEST_EXPECT_FLOAT_NEAR(image.sun.direction.x, before.z, 1e-3f);
+    TB_TEST_EXPECT_FLOAT_NEAR(image.sun.direction.y, before.y, 1e-3f);
+    TB_TEST_EXPECT_FLOAT_NEAR(image.sun.direction.z, -before.x, 1e-3f);
     tb_sky_unload(opened.renderer, &image);
     const tb_sky_load_options kept = {.keep_sun = true};
     TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path, &kept, &image, &error), ==,

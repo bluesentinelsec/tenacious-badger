@@ -26,10 +26,8 @@
 #define COURTYARD_HEIGHT 2160u
 
 const courtyard_preset courtyard_presets[COURTYARD_PRESET_COUNT] = {
-    {"Fastest", COURTYARD_OFF, COURTYARD_LOW},
-    {"Low", COURTYARD_LOW, COURTYARD_LOW},
-    {"Medium", COURTYARD_MEDIUM, COURTYARD_MEDIUM},
-    {"High", COURTYARD_HIGH, COURTYARD_HIGH},
+    {"Fastest", COURTYARD_OFF, COURTYARD_LOW},      {"Low", COURTYARD_LOW, COURTYARD_LOW},
+    {"Medium", COURTYARD_MEDIUM, COURTYARD_MEDIUM}, {"High", COURTYARD_HIGH, COURTYARD_HIGH},
     {"Ultra", COURTYARD_ULTRA, COURTYARD_OFF},
 };
 
@@ -176,34 +174,50 @@ static void courtyard_draw(tb_host_context *context, void *state, const tb_host_
     courtyard_panel_draw(context, scene->panel, time, scene->panel_shown);
 }
 
+/* Change the option a key stands for; false for a key that stands for none. */
+static bool courtyard_change_option(courtyard_options *options, tb_key key)
+{
+    if (key == TB_KEY_T)
+    {
+        options->tour = !options->tour;
+    }
+    else if (key == TB_KEY_SPACE)
+    {
+        options->moving = !options->moving;
+    }
+    else if (key == TB_KEY_K)
+    {
+        options->sky = (courtyard_sky)((options->sky + 1) % COURTYARD_SKY_COUNT);
+    }
+    else if (key == TB_KEY_S)
+    {
+        options->shadows = (courtyard_level)((options->shadows + 1) % COURTYARD_LEVEL_COUNT);
+    }
+    else if (key == TB_KEY_U)
+    {
+        options->upscaling = (courtyard_level)((options->upscaling + 1) % COURTYARD_LEVEL_COUNT);
+    }
+    else
+    {
+        return false;
+    }
+    return true;
+}
+
 static bool courtyard_key(courtyard_scene *scene, tb_key key)
 {
-    courtyard_options *const options = &scene->options;
-
-    switch (key)
+    if (key == TB_KEY_P)
     {
-    case TB_KEY_P:
         courtyard_panel_next_preset(scene->panel);
         return true;
-    case TB_KEY_H:
+    }
+    if (key == TB_KEY_H)
+    {
         scene->panel_shown = !scene->panel_shown;
         return true;
-    case TB_KEY_T:
-        options->tour = !options->tour;
-        break;
-    case TB_KEY_SPACE:
-        options->moving = !options->moving;
-        break;
-    case TB_KEY_K:
-        options->sky = (courtyard_sky)((options->sky + 1) % COURTYARD_SKY_COUNT);
-        break;
-    case TB_KEY_S:
-        options->shadows = (courtyard_level)((options->shadows + 1) % COURTYARD_LEVEL_COUNT);
-        break;
-    case TB_KEY_U:
-        options->upscaling = (courtyard_level)((options->upscaling + 1) % COURTYARD_LEVEL_COUNT);
-        break;
-    default:
+    }
+    if (!courtyard_change_option(&scene->options, key))
+    {
         return false;
     }
     courtyard_panel_refresh(scene->panel);
@@ -221,8 +235,7 @@ static bool courtyard_drag(courtyard_scene *scene, const tb_window_event *event)
         scene->mouse_y = event->y;
         return true;
     }
-    if (event->type == TB_WINDOW_EVENT_MOUSE_BUTTON_UP ||
-        event->type == TB_WINDOW_EVENT_FOCUS_LOST)
+    if (event->type == TB_WINDOW_EVENT_MOUSE_BUTTON_UP || event->type == TB_WINDOW_EVENT_FOCUS_LOST)
     {
         scene->dragging = false;
         return false;
@@ -234,14 +247,14 @@ static bool courtyard_drag(courtyard_scene *scene, const tb_window_event *event)
         scene->mouse_x = event->x;
         scene->mouse_y = event->y;
         scene->yaw -= across * COURTYARD_TURN;
-        scene->pitch = fminf(fmaxf(scene->pitch + down * COURTYARD_TURN, COURTYARD_LOWEST),
-                             COURTYARD_HIGHEST);
+        scene->pitch =
+            fminf(fmaxf(scene->pitch + down * COURTYARD_TURN, COURTYARD_LOWEST), COURTYARD_HIGHEST);
     }
     else if (event->type == TB_WINDOW_EVENT_MOUSE_WHEEL)
     {
-        scene->distance = fminf(fmaxf(scene->distance * powf(0.9f, (float)event->delta_y),
-                                      COURTYARD_NEAREST),
-                                COURTYARD_FARTHEST);
+        scene->distance =
+            fminf(fmaxf(scene->distance * powf(0.9f, (float)event->delta_y), COURTYARD_NEAREST),
+                  COURTYARD_FARTHEST);
     }
     else
     {
