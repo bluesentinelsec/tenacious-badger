@@ -35,8 +35,9 @@ for (size_t i = 0; i < character_count; i++)
 }
 ```
 
-Data comes from the caller: the module reads no files. A glTF loader, when
-it comes, fills the same descriptions.
+Data comes from the caller: the module reads no files. A
+[model](media.md#models) read from a glTF file brings a skeleton of its
+nodes, and its animations as clips that play on it.
 
 ## Skeletons
 
@@ -59,9 +60,9 @@ skeleton that reads out of bounds.
 
 A clip holds **channels**: one joint's translation, rotation or scale, as
 keys at increasing times in seconds. Between keys a channel blends
-linearly, rotations by slerp, or holds the earlier key (`TB_ANIM_STEP`), as
-glTF's `LINEAR` and `STEP` do; cubic splines are not done yet. Before its
-first key and after its last, a channel holds the nearest. A joint no channel
+linearly, rotations by slerp, holds the earlier key (`TB_ANIM_STEP`), or
+follows a spline through tangents each key has (`TB_ANIM_CUBIC`), as glTF's
+`LINEAR`, `STEP` and `CUBICSPLINE` do. Before its first key and after its last, a channel holds the nearest. A joint no channel
 moves keeps its rest transform, so a clip of an arm plays on a whole body.
 
 A clip's **duration** is its last key's time unless the description sets
@@ -114,7 +115,7 @@ sample them at once.
 
 ## Not yet
 
-- Cubic-spline keys, and compressed keys.
+- Compressed keys.
 - Root motion, events and curves in clips.
 - Retargeting a clip between skeletons, and masks that blend part of a
   skeleton.

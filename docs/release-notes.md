@@ -1297,3 +1297,10 @@ A file in a package or a ZIP archive now knows its size when it is opened,
 compressed or not. Sprite sheets, GUI layouts, input files and scenes ask for
 it before they read, so none of them loaded from a compressed pack; they do
 now, as they do from a directory.
+
+The engine reads 3D models. `tb_model_load()` (`badger/model.h`) reads a glTF
+2.0 file, text or binary, from a directory, a pack or memory, into its
+meshes, materials, images, nodes, skins and animations, as plain data; its
+animations are clips that play on a skeleton of its nodes
+([models](media.md#models)). A clip's channel may now follow a cubic spline,
+`TB_ANIM_CUBIC`, as glTF's do.

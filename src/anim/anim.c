@@ -17,6 +17,8 @@
 /* Floats of a key of a rotation, and of a translation or a scale. */
 #define TB_ANIM_ROTATION_FLOATS 4u
 #define TB_ANIM_VECTOR_FLOATS 3u
+/* Sets of values of a cubic key: the tangent in, the value, the tangent out. */
+#define TB_ANIM_CUBIC_SETS 3u
 
 struct tb_skeleton
 {
@@ -34,7 +36,7 @@ typedef struct tb_anim_track
     tb_anim_interpolation interpolation;
     size_t key_count;
     float *times;
-    float *values; /* tb_anim_floats(path) a key */
+    float *values; /* tb_anim_key_floats() a key */
 } tb_anim_track;
 
 struct tb_anim_clip
@@ -230,7 +232,7 @@ static bool tb_anim_channel_valid(const tb_anim_channel *channel)
 {
     if (channel->times == NULL || channel->values == NULL || channel->key_count == 0 ||
         channel->joint >= TB_SKELETON_MAX_JOINTS || (unsigned)channel->path > TB_ANIM_SCALE ||
-        (unsigned)channel->interpolation > TB_ANIM_STEP)
+        (unsigned)channel->interpolation > TB_ANIM_CUBIC)
     {
         return false;
     }
@@ -258,9 +260,17 @@ static void tb_anim_clip_clear_table(tb_anim_clip *clip)
     }
 }
 
+/* Floats from a key to the next: a cubic key has its two tangents too. */
+static size_t tb_anim_key_floats(tb_anim_path path, tb_anim_interpolation interpolation)
+{
+    return tb_anim_floats(path) *
+           (interpolation == TB_ANIM_CUBIC ? (size_t)TB_ANIM_CUBIC_SETS : (size_t)1);
+}
+
 static void tb_anim_track_copy(tb_anim_track *track, const tb_anim_channel *channel)
 {
-    const size_t floats = tb_anim_floats(channel->path);
+    const size_t floats = tb_anim_key_floats(channel->path, channel->interpolation);
+    const size_t first = channel->interpolation == TB_ANIM_CUBIC ? TB_ANIM_ROTATION_FLOATS : 0u;
 
     track->path = channel->path;
     track->interpolation = channel->interpolation;
@@ -276,7 +286,7 @@ static void tb_anim_track_copy(tb_anim_track *track, const tb_anim_channel *chan
     /* Rotations are kept of length 1, which slerp needs. */
     for (size_t key = 0; key < channel->key_count; key++)
     {
-        float *const value = &track->values[key * TB_ANIM_ROTATION_FLOATS];
+        float *const value = &track->values[key * floats + first];
         const tb_quat rotation =
             tb_quat_normalize((tb_quat){value[0], value[1], value[2], value[3]});
         value[0] = rotation.x;
@@ -408,10 +418,45 @@ static size_t tb_anim_key_before(const tb_anim_track *track, float time)
     return low;
 }
 
+/* A cubic track's value between a key and the next, by glTF's Hermite basis. */
+static void tb_anim_track_sample_cubic(const tb_anim_track *track, size_t key, float time,
+                                       float value[4])
+{
+    const size_t floats = tb_anim_floats(track->path);
+    const size_t stride = floats * TB_ANIM_CUBIC_SETS;
+    const float seconds = track->times[key + 1] - track->times[key];
+    const float t = (time - track->times[key]) / seconds;
+    const float t2 = t * t;
+    const float t3 = t2 * t;
+    const float *const from = &track->values[key * stride + floats];
+    const float *const leaving = from + floats;
+    const float *const arriving = &track->values[(key + 1) * stride];
+    const float *const to = arriving + floats;
+
+    for (size_t index = 0; index < floats; index++)
+    {
+        value[index] = (2.0f * t3 - 3.0f * t2 + 1.0f) * from[index] +
+                       (t3 - 2.0f * t2 + t) * seconds * leaving[index] +
+                       (3.0f * t2 - 2.0f * t3) * to[index] + (t3 - t2) * seconds * arriving[index];
+    }
+    if (track->path == TB_ANIM_ROTATION)
+    {
+        const tb_quat rotation =
+            tb_quat_normalize((tb_quat){value[0], value[1], value[2], value[3]});
+        value[0] = rotation.x;
+        value[1] = rotation.y;
+        value[2] = rotation.z;
+        value[3] = rotation.w;
+    }
+}
+
 /* A track's value at a time: four floats for a rotation, three otherwise. */
 static void tb_anim_track_sample(const tb_anim_track *track, float time, float value[4])
 {
     const size_t floats = tb_anim_floats(track->path);
+    const size_t stride = tb_anim_key_floats(track->path, track->interpolation);
+    /* Where a key's own value is among its floats. */
+    const size_t own = track->interpolation == TB_ANIM_CUBIC ? floats : 0u;
     const size_t last = track->key_count - 1;
     size_t key = 0;
     float t = 0.0f;
@@ -420,15 +465,20 @@ static void tb_anim_track_sample(const tb_anim_track *track, float time, float v
 
     if (time <= track->times[0] || last == 0)
     {
-        memcpy(value, track->values, floats * sizeof(float));
+        memcpy(value, &track->values[own], floats * sizeof(float));
         return;
     }
     if (time >= track->times[last])
     {
-        memcpy(value, &track->values[last * floats], floats * sizeof(float));
+        memcpy(value, &track->values[last * stride + own], floats * sizeof(float));
         return;
     }
     key = tb_anim_key_before(track, time);
+    if (track->interpolation == TB_ANIM_CUBIC)
+    {
+        tb_anim_track_sample_cubic(track, key, time, value);
+        return;
+    }
     from = &track->values[key * floats];
     if (track->interpolation == TB_ANIM_STEP)
     {
