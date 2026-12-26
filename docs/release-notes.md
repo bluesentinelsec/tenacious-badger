@@ -1357,3 +1357,10 @@ new `upscaler` and `upscaler_mode`
 ([other upscalers](renderer.md#other-upscalers)). `badger/rhi_native.h` gives
 D3D12's own objects behind the RHI's
 ([the graphics API's own objects](rhi.md#the-graphics-apis-own-objects)).
+
+DLSS Super Resolution draws the output's frame from a smaller one on a GeForce
+RTX: `tb_upscaler_dlss()`, or `graphics.upscaler=dlss`
+([NVIDIA DLSS](renderer.md#nvidia-dlss)). NVIDIA's libraries are not part of the
+engine: `tools/fetch_streamline.py` fetches them, they are loaded while the
+program runs, and without them the engine's own upscaler draws and says why. The
+courtyard demo turns it on and off with D.

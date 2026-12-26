@@ -768,6 +768,8 @@ static bool tb_app_open_renderer(tb_app *app)
         tb_app_fail(app, TB_APP_NO_RENDERER, "no renderer", error.message);
         return false;
     }
+    /* What `graphics.upscaler` names, where the machine has it. */
+    (void)tb_renderer_add_upscaler(app->renderer, tb_upscaler_dlss());
     app->vsync_version = tb_setting_version(app->engine->display.vsync);
     app->renderer_version = tb_setting_version(app->engine->graphics.renderer);
     return true;

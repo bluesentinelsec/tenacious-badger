@@ -4,6 +4,7 @@
 #include "rhi/rhi_internal.h"
 
 #include "badger/memory.h"
+#include "badger/rhi_native.h"
 
 #include "tb_test.h"
 
@@ -366,5 +367,104 @@ TB_TEST(rhi_device, recovery_retires_unfinished_submissions_without_reading_the_
     uint64_t after = 0;
     TB_TEST_EXPECT_UINT(tb_rhi_submit(device, NULL, 0, &after), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(after, ==, failed + 1);
+    tb_rhi_device_destroy(device);
+}
+
+/* A backend that gives its API's own objects, each known by its address. */
+typedef struct giving
+{
+    int device;
+    int texture;
+    int list;
+    size_t ended;
+    const tb_rhi_swap_chain_hook *hook;
+} giving;
+
+static giving given;
+
+static void give_device(void *state, tb_rhi_native_device *native)
+{
+    (void)state;
+    native->device = &given.device;
+}
+
+static void *give_texture(void *object)
+{
+    TB_TEST_EXPECT(object != NULL);
+    return &given.texture;
+}
+
+static uint32_t give_state(tb_rhi_state state)
+{
+    return (uint32_t)state + 100u;
+}
+
+static void *give_list(void *list)
+{
+    TB_TEST_EXPECT(list != NULL);
+    return &given.list;
+}
+
+static void end_list(void *list)
+{
+    TB_TEST_EXPECT(list != NULL);
+    given.ended++;
+}
+
+static void take_hook(void *state, const tb_rhi_swap_chain_hook *hook)
+{
+    (void)state;
+    given.hook = hook;
+}
+
+static void change_chain(void *user, void **swap_chain)
+{
+    (void)user;
+    (void)swap_chain;
+}
+
+/* What such a backend gives reaches the caller, looked up from the RHI's own
+ * handles; a pipeline set before native commands must be set again after. */
+TB_TEST(rhi_device, a_backends_own_objects_reach_the_caller)
+{
+    static const tb_rhi_native_table native = {.device = give_device,
+                                               .texture = give_texture,
+                                               .state = give_state,
+                                               .list_begin = give_list,
+                                               .list_end = end_list,
+                                               .hook_swap_chains = take_hook};
+    const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_NULL};
+    const tb_rhi_swap_chain_hook hook = {.attach = change_chain, .detach = change_chain};
+    const tb_rhi_texture_desc desc = {.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                                      .width = 4,
+                                      .height = 4,
+                                      .usage = TB_RHI_TEXTURE_SAMPLED};
+    tb_rhi_device *device = NULL;
+    tb_rhi_native_device objects = {0};
+    tb_rhi_texture texture = {0};
+
+    given = (giving){0};
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create(&options, &device, NULL), ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_texture_create(device, &desc, &texture, NULL), ==, TB_RHI_OK);
+    const tb_rhi_backend_table *const own = device->table;
+    tb_rhi_backend_table table = *own;
+    table.native = &native;
+    device->table = &table;
+    TB_TEST_EXPECT(tb_rhi_native_device_of(device, &objects));
+    TB_TEST_EXPECT(objects.device == &given.device);
+    TB_TEST_EXPECT(tb_rhi_native_texture(device, texture) == &given.texture);
+    TB_TEST_EXPECT_UINT(tb_rhi_native_state(device, TB_RHI_STATE_SHADER_READ), ==,
+                        (uint32_t)TB_RHI_STATE_SHADER_READ + 100u);
+    TB_TEST_EXPECT(tb_rhi_device_hook_swap_chains(device, &hook));
+    TB_TEST_EXPECT(given.hook == &hook);
+    tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
+    TB_TEST_EXPECT(tb_rhi_cmd_begin_native(list) == &given.list);
+    list->has_pipeline = true;
+    tb_rhi_cmd_end_native(list);
+    TB_TEST_EXPECT_UINT(given.ended, ==, 1u);
+    TB_TEST_EXPECT(!list->has_pipeline);
+    tb_rhi_command_list_discard(list);
+    device->table = own;
+    tb_rhi_texture_destroy(device, texture);
     tb_rhi_device_destroy(device);
 }

@@ -2865,6 +2865,7 @@ tb_ui_wants_mouse
 tb_ui_wants_text
 tb_ui_window_rect
 tb_unbind
+tb_upscaler_dlss
 tb_utf8_boundary
 tb_utf8_count
 tb_utf8_decode

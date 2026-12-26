@@ -270,6 +270,18 @@ add_custom_command(OUTPUT "${demo_content_stamp}"
 add_custom_target(badger_demo_content ALL DEPENDS "${demo_content_stamp}")
 add_dependencies(badger_studio badger_demo_content)
 
+# NVIDIA's libraries for DLSS, where tools/fetch_streamline.py has put them:
+# beside the executable of this build, and in no package.
+set(TB_STREAMLINE_DIRECTORY "${PROJECT_SOURCE_DIR}/vendor/streamline")
+if(WIN32 AND EXISTS "${TB_STREAMLINE_DIRECTORY}/version.txt")
+    add_custom_target(badger_streamline ALL
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${TB_STREAMLINE_DIRECTORY}"
+            "$<TARGET_FILE_DIR:badger_studio>/streamline"
+        COMMENT "Copying NVIDIA Streamline"
+        VERBATIM)
+    add_dependencies(badger_studio badger_streamline)
+endif()
+
 # The cards, after badger and its content: each demo whose hash is new is
 # captured, the rest taken from the cache. It runs at every build, and is
 # quick when nothing changed; a card that cannot be captured is warned
