@@ -34,6 +34,7 @@ typedef struct things
     const tb_material *blocker;     /* between it and the light; NULL for none */
     const tb_skinned_mesh *skinned; /* or this, bent in its place */
     bool red;                       /* a great red thing behind the camera */
+    bool corner;                    /* a mirror there, and the red thing in it */
 } things;
 
 /* What validation warns of fails the case. */
@@ -157,6 +158,21 @@ static bool draw(screen *opened, const things *scene)
                                                       tb_quat_identity(),
                                                       (tb_vec3){100.0f, 100.0f, 1.0f}),
                                      (tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
+    }
+    if (scene->corner)
+    {
+        const tb_quat half_right = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI / 4.0f);
+        const tb_quat right = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI / 2.0f);
+        tb_renderer_draw_mesh_material(
+            opened->renderer, opened->quad,
+            tb_mat4_from_trs((tb_vec3){0, 0, 10}, half_right, (tb_vec3){4, 4, 1}), opened->mirror);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            tb_renderer_draw_mesh_shaded(
+                opened->renderer, opened->quad,
+                tb_mat4_from_trs((tb_vec3){20.0f * (float)side, 0, 10}, right, (tb_vec3){8, 8, 1}),
+                (tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
+        }
     }
     return tb_renderer_end_frame(opened->renderer) == TB_RHI_OK;
 }
@@ -310,6 +326,35 @@ TB_TEST(renderer_rays, reflect_and_bounce_what_the_camera_does_not_see)
     color = middle(&opened, &scene);
     TB_TEST_EXPECT_UINT(red_of(color), >, 150);
     TB_TEST_EXPECT_UINT(green_of(color), <, 40);
+    close_screen(&opened);
+}
+
+/* A mirror, turned to look at another behind the camera, shows the red thing
+ * that one sees only where light is followed from surface to surface; and a
+ * matte surface is lit by way of the mirror. */
+TB_TEST(renderer_rays, follow_paths_from_mirror_to_mirror)
+{
+    screen opened = {0};
+    things scene = {.red = false, .corner = true};
+    tb_light light = TB_LIGHT_INIT;
+    tb_renderer_quality quality = {0};
+    uint32_t color = 0;
+
+    open_traced(&opened);
+    light.position = (tb_vec3){0, 0, -500};
+    light.range = 1.0f;
+    TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
+    scene.material = opened.mirror;
+    ask(&opened, false, true, true);
+    TB_TEST_EXPECT_UINT(red_of(middle(&opened, &scene)), <, 8);
+    tb_renderer_quality_of(opened.renderer, &quality);
+    quality.path_tracing = true;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    color = middle(&opened, &scene);
+    TB_TEST_EXPECT_UINT(red_of(color), >, 150);
+    TB_TEST_EXPECT_UINT(green_of(color), <, 40);
+    scene.material = opened.matte;
+    TB_TEST_EXPECT_UINT(red_of(middle(&opened, &scene)), >, 20);
     close_screen(&opened);
 }
 

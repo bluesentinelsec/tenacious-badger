@@ -194,6 +194,10 @@ typedef struct tb_renderer_quality
     /** Light that surfaces send on to each other, and the sky's where it
      * reaches, traced by rays in the ambient light's place. */
     bool ray_bounce;
+    /** Path tracing: the light of `ray_reflections` and of `ray_bounce` is
+     * followed on from surface to surface, up to four, and reflections are
+     * traced on rough surfaces too. Alone it draws nothing. */
+    bool path_tracing;
 } tb_renderer_quality;
 
 /** @brief The most pixels a side of a part of the sun's shadow map. */

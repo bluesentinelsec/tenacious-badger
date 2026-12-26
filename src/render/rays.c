@@ -1,4 +1,4 @@
-/* The hybrid lighting mode's rays: an acceleration structure for each mesh
+/* The rays of the hybrid and path tracing lighting modes: an acceleration structure for each mesh
  * drawn and one for the scene, a pass for each effect that traces a ray or a
  * few a pixel, and the passes that denoise what they found, whose results
  * the lighting pass reads. Everything here is made when rays are first asked
@@ -69,6 +69,9 @@ static tb_rhi_result tb_rays_make_pipelines(tb_renderer *renderer, tb_rhi_error 
         [TB_RAY_PIPELINE_SHADOWS] = {"/Engine/Private/RayEffects.hlsl", "ShadowsCS"},
         [TB_RAY_PIPELINE_REFLECTIONS] = {"/Engine/Private/RayEffects.hlsl", "ReflectionsCS"},
         [TB_RAY_PIPELINE_BOUNCE] = {"/Engine/Private/RayEffects.hlsl", "BounceCS"},
+        [TB_RAY_PIPELINE_PATH_REFLECTIONS] = {"/Engine/Private/RayEffects.hlsl",
+                                              "PathReflectionsCS"},
+        [TB_RAY_PIPELINE_PATH_BOUNCE] = {"/Engine/Private/RayEffects.hlsl", "PathBounceCS"},
         [TB_RAY_PIPELINE_GEOMETRY] = {"/Engine/Private/RayGeometry.hlsl", "MainCS"},
         [TB_RAY_PIPELINE_ACCUMULATE] = {"/Engine/Private/Denoise.hlsl", "AccumulateCS"},
         [TB_RAY_PIPELINE_FILTER] = {"/Engine/Private/Denoise.hlsl", "FilterCS"}};
@@ -536,6 +539,7 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
         rays->effects = 0;
         return;
     }
+    rays->effects |= quality->path_tracing ? TB_RAY_PATHS : 0u;
     records = tb_renderer_upload_reserve(renderer, renderer->draw_count * sizeof(tb_ray_record),
                                          sizeof(tb_ray_record));
     instances = tb_renderer_upload_reserve(
@@ -653,11 +657,17 @@ static void tb_rays_execute_geometry(const tb_render_graph_pass_context *pass)
 
 static void tb_rays_execute_trace(const tb_render_graph_pass_context *pass)
 {
+    static const tb_ray_pipeline pipelines[TB_RAY_EFFECT_COUNT][2] = {
+        [TB_RAY_SHADOWS] = {TB_RAY_PIPELINE_SHADOWS, TB_RAY_PIPELINE_SHADOWS},
+        [TB_RAY_REFLECTIONS] = {TB_RAY_PIPELINE_REFLECTIONS, TB_RAY_PIPELINE_PATH_REFLECTIONS},
+        [TB_RAY_BOUNCE] = {TB_RAY_PIPELINE_BOUNCE, TB_RAY_PIPELINE_PATH_BOUNCE}};
     const tb_ray_signal *const signal = pass->context;
+    const bool paths = (signal->recording->renderer->rays.effects & TB_RAY_PATHS) != 0;
     tb_ray_indices indices = tb_rays_shared(signal->recording, pass);
 
     indices.output = tb_rays_storage(signal->recording, pass, signal->traced);
-    tb_rays_dispatch(signal->recording, pass->list, (tb_ray_pipeline)signal->effect, &indices);
+    tb_rays_dispatch(signal->recording, pass->list, pipelines[signal->effect][paths ? 1 : 0],
+                     &indices);
 }
 
 static void tb_rays_turn(const tb_render_graph_pass_context *pass, tb_render_graph_texture texture,

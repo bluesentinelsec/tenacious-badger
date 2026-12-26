@@ -31,7 +31,10 @@ float MostFrames(int2 pixel)
     {
         return 40.0;
     }
-    return lerp(1.0, 32.0, saturate((RoughnessAt(pixel) - 0.04) * 5.0));
+    // What a mirror shows is one ray's and exact, unless chance goes on from
+    // there along a path.
+    const float fewest = (Lighting.Lights.w & LIGHTING_PATHS) != 0 ? 8.0 : 1.0;
+    return lerp(fewest, 32.0, saturate((RoughnessAt(pixel) - 0.04) * 5.0));
 }
 int2 Inside(int2 pixel)
 {

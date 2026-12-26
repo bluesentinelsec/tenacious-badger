@@ -22,7 +22,7 @@
 #define TB_AMBIENT_GROUND 0.08f
 /* The lighting pass's flags. */
 #define TB_LIGHTING_SPECULAR_AMBIENT 1u
-/* Above it, a bit for each tb_ray_effect. */
+/* Above it, a bit for each tb_ray_effect, and TB_RAY_PATHS. */
 #define TB_LIGHTING_RAYS_SHIFT 1u
 
 TB_STATIC_ASSERT(sizeof(tb_packed_light) == TB_PACKED_LIGHT_BYTES, "a light in 64 bytes");

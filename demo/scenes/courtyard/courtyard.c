@@ -30,7 +30,7 @@ const courtyard_preset courtyard_presets[COURTYARD_PRESET_COUNT] = {
     {"Low", COURTYARD_LOW, COURTYARD_LOW, COURTYARD_LOW, COURTYARD_LOW},
     {"Medium", COURTYARD_MEDIUM, COURTYARD_MEDIUM, COURTYARD_MEDIUM, COURTYARD_MEDIUM},
     {"High", COURTYARD_HIGH, COURTYARD_HIGH, COURTYARD_HIGH, COURTYARD_HIGH},
-    {"Ultra", COURTYARD_ULTRA, COURTYARD_HIGH, COURTYARD_OFF, COURTYARD_ULTRA},
+    {"Ultra", COURTYARD_ULTRA, COURTYARD_ULTRA, COURTYARD_OFF, COURTYARD_ULTRA},
 };
 
 typedef struct courtyard_scene
@@ -155,6 +155,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     quality.ray_shadows = scene->options.ray_tracing >= COURTYARD_LOW;
     quality.ray_reflections = scene->options.ray_tracing >= COURTYARD_MEDIUM;
     quality.ray_bounce = scene->options.ray_tracing >= COURTYARD_HIGH;
+    quality.path_tracing = scene->options.ray_tracing >= COURTYARD_ULTRA;
     tb_renderer_set_quality(renderer, &quality);
     if (scene->options.output_4k)
     {
@@ -253,7 +254,7 @@ static bool courtyard_key(courtyard_scene *scene, tb_key key, bool shift)
     }
     if (key == TB_KEY_R)
     {
-        courtyard_change_level(&scene->options.ray_tracing, &scene->ray_level, COURTYARD_HIGH,
+        courtyard_change_level(&scene->options.ray_tracing, &scene->ray_level, COURTYARD_ULTRA,
                                shift);
         courtyard_panel_refresh(scene->panel);
         return true;

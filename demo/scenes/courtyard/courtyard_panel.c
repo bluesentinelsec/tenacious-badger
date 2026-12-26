@@ -175,8 +175,7 @@ static void panel_build(courtyard_panel *panel)
     panel->tour = tb_var_bool(panel->gui, false);
     panel->preset = tb_button(form, &(tb_button_desc){.command = panel_on_preset, .user = panel});
     panel_place(panel->preset, row++, 0, 2);
-    panel_add_choice(panel, form, row++, "Ray tracing (R, Shift+R)", "Off\nLow\nMedium\nHigh",
-                     panel->ray_tracing);
+    panel_add_choice(panel, form, row++, "Ray tracing (R, Shift+R)", levels, panel->ray_tracing);
     panel_add_choice(panel, form, row++, "Shadow maps (S)", levels, panel->shadows);
     panel_add_choice(panel, form, row++, "DLSS (D, Shift+D)", levels, panel->dlss);
     panel_add_choice(panel, form, row++, "Else upscaling (U)", levels, panel->upscaling);
@@ -243,6 +242,10 @@ static const char *panel_name_rays(const courtyard_panel *panel, const tb_render
     if (!capabilities->ray_tracing)
     {
         return capabilities->ray_tracing_reason;
+    }
+    if (quality->path_tracing)
+    {
+        return "shadows, and paths of light";
     }
     if (quality->ray_bounce)
     {

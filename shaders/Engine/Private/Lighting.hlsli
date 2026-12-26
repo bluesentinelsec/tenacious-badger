@@ -8,8 +8,9 @@
 #define LIGHTING_RAY_SHADOWS 2u
 #define LIGHTING_RAY_REFLECTIONS 4u
 #define LIGHTING_RAY_BOUNCE 8u
+#define LIGHTING_PATHS 16u
 // Reflections are traced up to a roughness, and fade to the ambient light's
-// before it.
+// before it; paths are followed from any.
 #define RAY_FADES_FROM 0.5
 #define RAY_ROUGHEST 0.65
 // Bytes of a light in the frame's uploads.

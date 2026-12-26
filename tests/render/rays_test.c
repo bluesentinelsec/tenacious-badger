@@ -75,13 +75,14 @@ static void close_yard(yard *opened)
     tb_window_system_close(opened->system);
 }
 
-static void ask(yard *opened, bool shadows, bool reflections, bool bounce)
+static void ask(yard *opened, bool shadows, bool reflections, bool bounce, bool paths)
 {
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
 
     quality.ray_shadows = shadows;
     quality.ray_reflections = reflections;
     quality.ray_bounce = bounce;
+    quality.path_tracing = paths;
     tb_renderer_set_quality(opened->renderer, &quality);
 }
 
@@ -119,21 +120,21 @@ static bool recorded(const yard *opened, const char *pass)
 }
 
 /* Each effect has its passes, and only where it is asked for; traced
- * shadows take the shadow map's place. */
+ * shadows take the shadow map's place, whether or not paths are followed. */
 TB_TEST(rays, a_frame_records_the_effects_asked_for)
 {
     static yard opened;
 
     open_yard(&opened);
-    for (unsigned effects = 0; effects < 8u; effects++)
+    for (unsigned effects = 0; effects < 16u; effects++)
     {
         const bool shadows = (effects & 1u) != 0;
         const bool reflections = (effects & 2u) != 0;
         const bool bounce = (effects & 4u) != 0;
         TB_TEST_CONTEXT("effects %u", effects);
-        ask(&opened, shadows, reflections, bounce);
+        ask(&opened, shadows, reflections, bounce, (effects & 8u) != 0);
         draw_things(&opened, 2, 3);
-        TB_TEST_EXPECT(recorded(&opened, "ray scene") == (effects != 0));
+        TB_TEST_EXPECT(recorded(&opened, "ray scene") == ((effects & 7u) != 0));
         TB_TEST_EXPECT(recorded(&opened, "ray shadows") == shadows);
         TB_TEST_EXPECT(recorded(&opened, "ray reflections") == reflections);
         TB_TEST_EXPECT(recorded(&opened, "ray bounce") == bounce);
@@ -151,7 +152,7 @@ TB_TEST(rays, go_on_as_the_scene_and_the_render_size_change)
     static yard opened;
 
     open_yard(&opened);
-    ask(&opened, true, true, true);
+    ask(&opened, true, true, true, false);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(counts); index++)
     {
         TB_TEST_CONTEXT("%d things", counts[index]);
