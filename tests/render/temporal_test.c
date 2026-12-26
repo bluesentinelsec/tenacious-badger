@@ -32,8 +32,8 @@ TB_TEST(render_temporal, the_jitter_covers_the_pixel_in_a_cycle_of_eight)
 
     for (uint32_t frame = 0; frame < 8; frame++)
     {
-        const tb_vec2 jitter = tb_temporal_jitter(frame);
-        const tb_vec2 again = tb_temporal_jitter(frame + 8);
+        const tb_vec2 jitter = tb_temporal_jitter(frame, 8);
+        const tb_vec2 again = tb_temporal_jitter(frame + 8, 8);
         TB_TEST_CONTEXT("frame %u", frame);
         TB_TEST_EXPECT(jitter.x >= -0.5f && jitter.x < 0.5f);
         TB_TEST_EXPECT(jitter.y >= -0.5f && jitter.y < 0.5f);
@@ -41,7 +41,7 @@ TB_TEST(render_temporal, the_jitter_covers_the_pixel_in_a_cycle_of_eight)
         TB_TEST_EXPECT_FLOAT(again.y, ==, jitter.y);
         for (uint32_t other = 0; other < frame; other++)
         {
-            const tb_vec2 before = tb_temporal_jitter(other);
+            const tb_vec2 before = tb_temporal_jitter(other, 8);
             TB_TEST_EXPECT(before.x != jitter.x || before.y != jitter.y);
         }
         sum.x += jitter.x;

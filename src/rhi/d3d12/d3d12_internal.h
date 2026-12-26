@@ -35,6 +35,7 @@ typedef HRESULT(WINAPI *tb_d3d12_serialize_root_signature)(
 typedef HRESULT(WINAPI *tb_dxgi_create_factory)(UINT, REFIID, void **);
 
 typedef struct tb_d3d12_list tb_d3d12_list;
+typedef struct tb_d3d12_chain tb_d3d12_chain;
 
 typedef struct tb_d3d12_device
 {
@@ -74,6 +75,9 @@ typedef struct tb_d3d12_device
     size_t idle_count;
     size_t idle_capacity;
     tb_mutex messages_lock; /* one drain of validation messages at a time */
+
+    tb_d3d12_chain *chains;      /* the swap chains alive, each pointing at the next */
+    tb_rhi_swap_chain_hook hook; /* what stands in front of them; attach NULL for none */
 } tb_d3d12_device;
 
 typedef struct tb_d3d12_buffer
@@ -172,7 +176,15 @@ tb_rhi_result tb_d3d12_swap_chain_resize(void *state, void *chain, uint32_t widt
                                          bool vsync, tb_rhi_swap_chain_images *images,
                                          tb_rhi_error *error);
 
+/* Put a hook in front of the swap chains alive and to come, or take away
+ * the one there is. */
+void tb_d3d12_hook_swap_chains(void *state, const tb_rhi_swap_chain_hook *hook);
+
 void *tb_d3d12_list_begin(void *state);
+/* What every list is recorded with: the heaps and the root signature. */
+void tb_d3d12_list_bind(tb_d3d12_list *list);
+/* The states D3D12 calls a state of the RHI. */
+D3D12_RESOURCE_STATES tb_d3d12_state(tb_rhi_state state);
 void tb_d3d12_list_discard(void *state, void *list);
 tb_rhi_result tb_d3d12_submit(void *state, void *const *lists, size_t count, uint64_t submission);
 void tb_d3d12_release_lists(tb_d3d12_device *device);

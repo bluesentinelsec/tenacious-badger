@@ -1205,6 +1205,8 @@ Tests and agents may run on the author's real devices.
 | Node (of a model) | A place in a model's hierarchy, with a mesh or none; the joint of the same index in the model's skeleton |
 | Object (of a frame) | What a caller names draws by, a number kept from frame to frame, so that the renderer matches them with the last frame's |
 | Cascade | One of the parts of the sun's shadow map, each covering a farther and deeper slice of the view |
+| Upscaler | What makes a frame of the output's size from one drawn smaller and those before it: the renderer's own, or a `tb_upscaler` it is given |
+| Native object | The graphics API's own object behind an RHI handle, given by `badger/rhi_native.h` |
 | Motion (of a pixel) | How far what a pixel shows has moved since the last frame, in the scene's texture coordinates, written with the G-buffer |
 
 ## Open Questions

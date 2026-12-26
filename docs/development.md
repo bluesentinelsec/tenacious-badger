@@ -88,6 +88,8 @@ The foundation layer so far, one public header per module under
 | `input.h` | [Input](input.md): actions and mapping contexts after Unreal's Enhanced Input, from the keyboard, the mouse and gamepads |
 | `shader.h` | [Shaders](shaders.md): HLSL written once for every backend; virtual shader paths, includes and the preprocessor |
 | `shader_cache.h`, `shader_library.h` | [The shader cache and shader libraries](shader-cache.md): keys of what a compile writes, compiled shaders kept on disk, and the libraries a game ships |
+| `rhi_native.h` | [The graphics API's own objects](rhi.md#the-graphics-apis-own-objects) behind the RHI's handles |
+| `upscaler.h` | [Upscalers](renderer.md#other-upscalers): what makes a frame from a smaller one, a vendor's or a program's own |
 | `rhi.h` | [The render hardware interface](rhi.md): one interface to every graphics API, with bindless resources, command lists and submissions |
 | `renderer.h` | [The renderer](renderer.md): frames from a camera, meshes and generated shapes, and debug drawing |
 | `viewport.h` | [The display policy](display.md): an app's design resolution placed on a frame of any size and shape, and the viewport it gives |

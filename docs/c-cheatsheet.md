@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3172 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3182 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -727,6 +727,10 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `tb_camera_rect tb_renderer_camera_rect(const tb_renderer *renderer)`: The rectangle tb_renderer_set_camera_rect() set
 - `void tb_renderer_set_quality(tb_renderer *renderer, const tb_renderer_quality *quality)`: Ask for a quality from the next frame on
 - `void tb_renderer_quality_of(const tb_renderer *renderer, tb_renderer_quality *quality)`: The quality the renderer draws with
+- `bool tb_renderer_add_upscaler(tb_renderer *renderer, const tb_upscaler *upscaler)`: Give a renderer an upscaler
+- `size_t tb_renderer_upscalers(renderer, upscalers, capacity)`: The upscalers a renderer was given, in the order they came
+- `bool tb_renderer_upscaler_available(renderer, name, error)`: Whether an upscaler could run here, found without starting it
+- `void tb_renderer_upscaler_status_of(renderer, status)`: Which upscaler drew the last frame
 - `void tb_renderer_capabilities_of(renderer, capabilities)`: What the renderer can draw
 - `void tb_renderer_render_size(const tb_renderer *renderer, uint32_t *width, uint32_t *height)`: The size the scene renders at, in pixels
 - `void tb_renderer_camera_cut(tb_renderer *renderer)`: Say that the next frame does not follow from the last
@@ -4041,6 +4045,17 @@ Regular expressions over UTF-8 text, matched in time linear in the text, whateve
 - `tb_regex_result tb_regex_replace(output, matcher, input, replacement, limit, count, error)`: Append a text to a builder with its matches replaced
 - `bool tb_regex_search(regex, input, groups, group_count)`: Find the leftmost match, without a matcher of the caller's
 
+### `badger/rhi_native.h`
+
+The graphics API's own objects behind the RHI's handles, for code that calls the API itself: a vendor's library, or a feature the RHI does not have.
+
+- `bool tb_rhi_native_device_of(tb_rhi_device *device, tb_rhi_native_device *native)`: A device's own objects
+- `void *tb_rhi_native_texture(tb_rhi_device *device, tb_rhi_texture texture)`: The object behind a texture
+- `uint32_t tb_rhi_native_state(tb_rhi_device *device, tb_rhi_state state)`: What the graphics API calls a state of the RHI
+- `void *tb_rhi_cmd_begin_native(tb_rhi_command_list *list)`: Begin recording a list's commands through the graphics API
+- `void tb_rhi_cmd_end_native(tb_rhi_command_list *list)`: Go back to recording through the RHI
+- `bool tb_rhi_device_hook_swap_chains(tb_rhi_device *device, const tb_rhi_swap_chain_hook *hook)`: Put a vendor's library in front of a device's swap chains
+
 ### `badger/text_builder.h`
 
 A text builder: an owned string that grows as text is appended to it.
@@ -4060,6 +4075,10 @@ A text builder: an owned string that grows as text is appended to it.
 - `const char *tb_text_builder_cstr(const tb_text_builder *builder)`: The text a builder holds
 - `tb_text tb_text_builder_finish(tb_text_builder *builder)`: Hand the text to the caller as a tb_text
 - `char *tb_text_builder_finish_cstr(tb_text_builder *builder, size_t *length)`: Hand the text to the caller as a C string
+
+### `badger/upscaler.h`
+
+Upscalers: what makes a frame of the output's resolution from one drawn smaller, and the frames before it.
 
 ### `badger/vt.h`
 

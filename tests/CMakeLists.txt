@@ -399,6 +399,7 @@ set(TB_TEST_CASE_SOURCES
     render/renderer_test.c
     render/skinning_test.c
     render/sky_test.c
+    render/upscaler_test.c
     rhi/rhi_test.c
     ui/ui_allocator_test.c
     ui/ui_draw_test.c
@@ -499,7 +500,7 @@ if(WIN32)
         render/material_d3d12_test.c render/render_model_d3d12_test.c
         render/renderer_d3d12_test.c render/resize_d3d12_test.c render/skinning_d3d12_test.c
         render/sky_d3d12_test.c
-        render/text_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
+        render/text_d3d12_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
         gui/gui_d3d12_test.c
         gui/gui_look_d3d12_test.c)
