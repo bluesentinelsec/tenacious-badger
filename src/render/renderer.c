@@ -621,14 +621,21 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     }
     /* Build every active pass before releasing the window. The source
      * descriptors carry shader identities for both directions of a switch. */
-    tb_rhi_pipeline *const active[] = {
-        &renderer->mesh_pipeline,      &renderer->line_pipeline,
-        &renderer->line_top_pipeline,  &renderer->material_pipeline,
-        &renderer->two_sided_pipeline, &renderer->masked_pipeline,
-        &renderer->sky_pipeline,       &renderer->lighting_pipeline,
-        &renderer->tonemap_pipeline,   &renderer->upscale_pipeline,
-        &renderer->temporal_pipeline,  &renderer->canvas_pipeline,
-        &renderer->shadow_pipeline,    &renderer->shadow_cutout_pipeline};
+    tb_rhi_pipeline *const active[] = {&renderer->mesh_pipeline,
+                                       &renderer->line_pipeline,
+                                       &renderer->line_top_pipeline,
+                                       &renderer->material_pipeline,
+                                       &renderer->two_sided_pipeline,
+                                       &renderer->masked_pipeline,
+                                       &renderer->sky_pipeline,
+                                       &renderer->lighting_pipeline,
+                                       &renderer->lighting_unshadowed_pipeline,
+                                       &renderer->tonemap_pipeline,
+                                       &renderer->upscale_pipeline,
+                                       &renderer->temporal_pipeline,
+                                       &renderer->canvas_pipeline,
+                                       &renderer->shadow_pipeline,
+                                       &renderer->shadow_cutout_pipeline};
     tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
     for (size_t i = 0; i < sizeof(active) / sizeof(active[0]); i++)
     {
@@ -1591,7 +1598,8 @@ static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass
                        ? tb_renderer_graph_index(pass, recording->shadows.map)
                        : 0u};
 
-    tb_renderer_lighting_record(recording->renderer, pass->list, recording->lighting, &indices);
+    tb_renderer_lighting_record(recording->renderer, pass->list, recording->lighting, &indices,
+                                recording->shadows.side != 0);
 }
 
 /* After lighting, what is drawn into the scene's light as it is: the
