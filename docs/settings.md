@@ -309,6 +309,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.dynamic_resolution` | integer, 0 to 1000 frames a second | `0`, a fixed resolution | the renderer, to come |
 | `graphics.upscaler` | `native`, `dlss`, `fsr`, `xess`, `metalfx` | `native` | the renderer: [`dlss`](renderer.md#nvidia-dlss) where it can run; `native`, its temporal anti-aliasing, stands in where it cannot, and for the others until they are written |
 | `graphics.upscaler_mode` | `native`, `quality`, `balanced`, `performance`, `ultra_performance`, `custom` | `quality` | [the renderer's render scale](renderer.md#quality-and-profiles) |
+| `graphics.ray_reconstruction` | boolean | `true` | [the renderer](renderer.md#nvidia-dlss): whether the upscaler denoises traced rays, where it does that; else the engine does |
 | `graphics.sharpening` | number, 0 to 1 | `0.5` | the renderer, to come |
 | `graphics.frame_generation` | boolean | `false` | the renderer, to come |
 | `graphics.low_latency` | `off`, `on`, `boost` | `off` | the renderer, to come |

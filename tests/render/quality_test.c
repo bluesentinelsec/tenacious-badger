@@ -127,6 +127,11 @@ TB_TEST(renderer_quality, hybrid_lighting_asks_for_the_effects_that_are_on)
                          TB_SETTING_OK);
     tb_renderer_quality_from_settings(&engine, &quality);
     TB_TEST_EXPECT(quality.path_tracing && quality.ray_reflections && quality.ray_bounce);
+    TB_TEST_EXPECT(quality.ray_reconstruction);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_boolean(engine.graphics.ray_reconstruction, false), ==,
+                         TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT(!quality.ray_reconstruction);
     tb_settings_destroy(settings);
 }
 
