@@ -7,10 +7,10 @@
  * functions a renderer is given and calls by name.
  *
  * @code{.c}
- * tb_renderer_add_upscaler(renderer, &my_upscaler);
+ * tb_renderer_add_upscaler(renderer, tb_upscaler_dlss());
  *
  * tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
- * quality.upscaler = "mine";
+ * quality.upscaler = "dlss";
  * quality.upscaler_mode = TB_UPSCALER_MODE_QUALITY;
  * tb_renderer_set_quality(renderer, &quality);
  *
@@ -133,5 +133,20 @@ typedef struct tb_upscaler
      * state it came in. Required. */
     bool (*record)(void *state, const tb_upscaler_frame *frame, tb_upscaler_error *error);
 } tb_upscaler;
+
+/**
+ * @brief NVIDIA DLSS Super Resolution, as an upscaler: "dlss".
+ *
+ * It runs on Windows, through Direct3D 12, on a GeForce RTX, with NVIDIA's
+ * libraries in the directory `streamline` beside the program, which are
+ * loaded when it starts and never linked. Anywhere else it is unavailable,
+ * and says why. It serves one renderer of a program at a time.
+ *
+ * The application runner and the host give it to the renderers they make. A
+ * program with a renderer of its own calls tb_renderer_add_upscaler().
+ * @return The upscaler, of static storage duration; never NULL.
+ * @par Threading Thread-safe; the upscaler's functions are as #tb_upscaler says.
+ */
+TB_API const tb_upscaler *tb_upscaler_dlss(void);
 
 #endif

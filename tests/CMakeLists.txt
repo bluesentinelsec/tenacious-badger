@@ -400,6 +400,7 @@ set(TB_TEST_CASE_SOURCES
     render/skinning_test.c
     render/sky_test.c
     render/upscaler_test.c
+    rhi/rhi_rays_test.c
     rhi/rhi_test.c
     ui/ui_allocator_test.c
     ui/ui_draw_test.c
@@ -494,13 +495,14 @@ if(WIN32)
     tb_embed_test_data(TB_RHI_SHADER_SOURCE tb_rhi_shader_files rhi "*.dxil")
     # Frames the renderer drew on WARP, looked at by eye (see docs/testing.md).
     tb_embed_test_data(TB_GOLDEN_SOURCE tb_golden_files golden "*.bmp")
-    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_d3d12_test.c ${TB_RHI_SHADER_SOURCE}
+    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_d3d12_test.c rhi/rhi_rays_d3d12_test.c
+        ${TB_RHI_SHADER_SOURCE}
         rhi/rhi_d3d11_test.c
         render/canvas_d3d12_test.c render/golden.c render/lighting_d3d12_test.c ${TB_GOLDEN_SOURCE}
         render/material_d3d12_test.c render/render_model_d3d12_test.c
         render/renderer_d3d12_test.c render/resize_d3d12_test.c render/skinning_d3d12_test.c
         render/sky_d3d12_test.c
-        render/text_d3d12_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
+        render/text_d3d12_test.c render/dlss_d3d12_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
         gui/gui_d3d12_test.c
         gui/gui_look_d3d12_test.c)

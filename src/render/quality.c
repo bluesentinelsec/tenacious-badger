@@ -197,10 +197,12 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t lights = 0;
     size_t reflections = 0;
     size_t shadows = 0;
+    size_t upscaler = 0;
     bool taa = false;
 
     TB_ASSERT(engine != NULL && quality != NULL);
     mode = tb_setting_choice(engine->graphics.upscaler_mode);
+    upscaler = tb_setting_choice(engine->graphics.upscaler);
     lights = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_LIGHTS]);
     reflections = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_REFLECTIONS]);
     shadows = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADOWS]);
@@ -211,9 +213,14 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
                                 : (float)tb_setting_number(engine->graphics.render_scale);
     /* The engine's own upscaler is its temporal anti-aliasing, as Unreal's
      * TAAU is; `graphics.anti_aliasing` says how edges are smoothed when
-     * nothing upscales. Vendors' upscalers are not plugins yet: the
-     * engine's stands in for them. */
+     * nothing upscales. A vendor's has modes and no scale of a player's
+     * own, and the engine's stands in for one that cannot run. */
     quality->temporal_aa = quality->render_scale < 1.0f || taa;
+    if (upscaler != 0 && mode < TB_QUALITY_UPSCALER_MODE_CUSTOM)
+    {
+        quality->upscaler = tb_setting_choice_name(engine->graphics.upscaler, upscaler);
+        quality->upscaler_mode = (tb_upscaler_mode)mode;
+    }
     quality->max_lights =
         lights < TB_QUALITY_LEVELS ? tb_quality_lights[lights] : TB_RENDERER_MAX_LIGHTS;
     quality->reflections = reflections != (size_t)TB_GRAPHICS_QUALITY_LOW;

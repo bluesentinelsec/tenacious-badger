@@ -26,6 +26,7 @@ struct courtyard_panel
     tb_gui *gui;
     tb_var shadows;
     tb_var upscaling;
+    tb_var dlss;
     tb_var sky;
     tb_var output_4k;
     tb_var moving;
@@ -46,7 +47,8 @@ static size_t panel_find_preset(const courtyard_options *options)
     for (size_t index = 0; index < COURTYARD_PRESET_COUNT; index++)
     {
         if (courtyard_presets[index].shadows == options->shadows &&
-            courtyard_presets[index].upscaling == options->upscaling)
+            courtyard_presets[index].upscaling == options->upscaling &&
+            courtyard_presets[index].dlss == options->dlss)
         {
             return index;
         }
@@ -70,6 +72,7 @@ void courtyard_panel_refresh(courtyard_panel *panel)
 
     (void)tb_var_set_int(panel->shadows, (int32_t)options->shadows);
     (void)tb_var_set_int(panel->upscaling, (int32_t)options->upscaling);
+    (void)tb_var_set_int(panel->dlss, (int32_t)options->dlss);
     (void)tb_var_set_int(panel->sky, (int32_t)options->sky);
     (void)tb_var_set_bool(panel->output_4k, options->output_4k);
     (void)tb_var_set_bool(panel->moving, options->moving);
@@ -85,6 +88,7 @@ void courtyard_panel_next_preset(courtyard_panel *panel)
 
     panel->options->shadows = courtyard_presets[next].shadows;
     panel->options->upscaling = courtyard_presets[next].upscaling;
+    panel->options->dlss = courtyard_presets[next].dlss;
     courtyard_panel_refresh(panel);
 }
 
@@ -97,6 +101,7 @@ static void panel_on_change(const tb_gui_event *event, void *user)
     (void)event;
     options->shadows = (courtyard_level)tb_var_get_int(panel->shadows);
     options->upscaling = (courtyard_level)tb_var_get_int(panel->upscaling);
+    options->dlss = (courtyard_level)tb_var_get_int(panel->dlss);
     options->sky = (courtyard_sky)tb_var_get_int(panel->sky);
     options->output_4k = tb_var_get_bool(panel->output_4k);
     options->moving = tb_var_get_bool(panel->moving);
@@ -157,6 +162,7 @@ static void panel_build(courtyard_panel *panel)
                                            .pady = {PANEL_PADDING, 0.0f}});
     panel->shadows = tb_var_int(panel->gui, 0);
     panel->upscaling = tb_var_int(panel->gui, 0);
+    panel->dlss = tb_var_int(panel->gui, 0);
     panel->sky = tb_var_int(panel->gui, 0);
     panel->output_4k = tb_var_bool(panel->gui, false);
     panel->moving = tb_var_bool(panel->gui, false);
@@ -164,7 +170,8 @@ static void panel_build(courtyard_panel *panel)
     panel->preset = tb_button(form, &(tb_button_desc){.command = panel_on_preset, .user = panel});
     panel_place(panel->preset, row++, 0, 2);
     panel_add_choice(panel, form, row++, "Shadows (S)", levels, panel->shadows);
-    panel_add_choice(panel, form, row++, "Upscaling (U)", levels, panel->upscaling);
+    panel_add_choice(panel, form, row++, "DLSS (D, Shift+D)", levels, panel->dlss);
+    panel_add_choice(panel, form, row++, "Else upscaling (U)", levels, panel->upscaling);
     panel_add_choice(panel, form, row++, "Sky (K)", "Day\nSunset\nNight", panel->sky);
     panel_add_switch(panel, form, row++, "Draw 3840 x 2160, whatever the window's size",
                      panel->output_4k);
@@ -228,20 +235,29 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
     const double each = panel->since_reading / (double)panel->frames;
     tb_rhi_device_info info = {0};
     tb_renderer_quality quality = {0};
+    tb_renderer_upscaler_status upscaler = {0};
+    const char *running = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
 
     tb_rhi_device_info_of(tb_renderer_device(renderer), &info);
     tb_renderer_render_size(renderer, &width, &height);
     tb_renderer_quality_of(renderer, &quality);
+    tb_renderer_upscaler_status_of(renderer, &upscaler);
+    running = width < output_width ? "the engine's, temporal" : "none; temporal anti-aliasing";
+    if (upscaler.running != NULL)
+    {
+        running = upscaler.running->title;
+    }
     (void)tb_fmt_buffer(panel->text, sizeof(panel->text),
                         "%.0f frames a second, %.2f ms each\n"
                         "Drawn at %u x %u, shown at %u x %u\n"
-                        "Shadows: %s; upscaler: %s\n%s, %s",
+                        "Shadows: %s; upscaler: %s\n%s, %s%s%s",
                         1.0 / each, each * 1000.0, width, height, output_width, output_height,
-                        quality.shadow_size > 0 ? "cascaded maps" : "none",
-                        width < output_width ? "the engine's, temporal" : "none", info.adapter,
-                        tb_rhi_backend_name(info.backend));
+                        quality.shadow_size > 0 ? "cascaded maps" : "none", running, info.adapter,
+                        tb_rhi_backend_name(info.backend),
+                        upscaler.why_not.message[0] != '\0' ? "\nNo DLSS: " : "",
+                        upscaler.why_not.message);
     (void)tb_widget_set_text(panel->summary, panel->text);
 }
 

@@ -1,0 +1,278 @@
+/* The part of NVIDIA Streamline's binary interface the engine calls, declared
+ * in C from its headers of release 2.14.16. Streamline is written for C++,
+ * but what it exports is plain C: functions, structures that begin with a
+ * tagged header, and references that are pointers. Nothing of it is linked:
+ * the functions are found in sl.interposer.dll once it is loaded.
+ *
+ * Streamline's headers are under this license:
+ *
+ * Copyright (c) 2022-2025 NVIDIA CORPORATION. All rights reserved
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE. */
+#ifndef TB_STREAMLINE_ABI_H
+#define TB_STREAMLINE_ABI_H
+
+#include "badger/assert.h"
+#include "badger/math.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* The version of the interface, which slInit() checks: 2.14.16. */
+#define TB_SL_SDK_VERSION ((2ull << 48) | (14ull << 32) | (16ull << 16) | 0xFEDCull)
+
+/* A float that was not given. */
+#define TB_SL_INVALID_FLOAT 3.40282346638528859811704183484516925440e+38f
+
+#define TB_SL_OK 0 /* sl::Result::eOk; every other but the last is an error */
+#define TB_SL_WARN_OUT_OF_VIDEO_MEMORY 39
+#define TB_SL_LOG_WARNING 1u
+#define TB_SL_LOG_ERROR 2u
+#define TB_SL_API_D3D12 1u
+#define TB_SL_FEATURE_DLSS 0u
+
+/* What an application asks of slInit(): to restore the command list's state
+ * itself, to hook by hand, and to tag the resources of each frame. */
+#define TB_SL_PREFERENCE_NO_STATE_TRACKING (1ull << 0)
+#define TB_SL_PREFERENCE_MANUAL_HOOKING (1ull << 2)
+#define TB_SL_PREFERENCE_TAG_BY_FRAME (1ull << 7)
+
+/* Booleans of the constants and options: a char. */
+#define TB_SL_FALSE 0
+#define TB_SL_TRUE 1
+
+typedef struct tb_sl_type
+{
+    uint32_t data1;
+    uint16_t data2;
+    uint16_t data3;
+    uint8_t data4[8];
+} tb_sl_type;
+
+/* What every structure begins with. */
+typedef struct tb_sl_base
+{
+    struct tb_sl_base *next;
+    tb_sl_type type;
+    size_t version;
+} tb_sl_base;
+
+typedef struct tb_sl_preferences
+{
+    tb_sl_base base;
+    bool show_console;
+    uint32_t log_level;
+    const wchar_t **plugin_paths;
+    uint32_t plugin_path_count;
+    const wchar_t *log_path;
+    void *allocate;
+    void *release;
+    void (*log)(uint32_t kind, const char *message);
+    uint64_t flags;
+    const uint32_t *features;
+    uint32_t feature_count;
+    uint32_t application;
+    uint32_t engine; /* 0: one of its own */
+    const char *engine_version;
+    const char *project;
+    uint32_t api;
+} tb_sl_preferences;
+#define TB_SL_PREFERENCES_BASE                                                                     \
+    {NULL, {0x1ca10965u, 0xbf8eu, 0x432bu, {0x8d, 0xa1, 0x67, 0x16, 0xd8, 0x79, 0xfb, 0x14}}, 1}
+
+typedef struct tb_sl_adapter
+{
+    tb_sl_base base;
+    uint8_t *luid;
+    uint32_t luid_size;
+    void *vulkan;
+} tb_sl_adapter;
+#define TB_SL_ADAPTER_BASE                                                                         \
+    {NULL, {0x0677315fu, 0xa746u, 0x4492u, {0x9f, 0x42, 0xcb, 0x61, 0x42, 0xc9, 0xc3, 0xd4}}, 1}
+
+typedef struct tb_sl_viewport
+{
+    tb_sl_base base;
+    uint32_t value;
+} tb_sl_viewport;
+#define TB_SL_VIEWPORT_BASE                                                                        \
+    {NULL, {0x171b6435u, 0x9b3cu, 0x4fc8u, {0x99, 0x94, 0xfb, 0xe5, 0x25, 0x69, 0xaa, 0xa4}}, 1}
+
+typedef struct tb_sl_resource
+{
+    tb_sl_base base;
+    char type; /* 0: a texture */
+    void *native;
+    void *memory;
+    void *view;
+    uint32_t state;
+    uint32_t width;
+    uint32_t height;
+    uint32_t format;
+    uint32_t mip_levels;
+    uint32_t array_layers;
+    uint64_t address;
+    uint32_t flags;
+    uint32_t usage;
+    uint32_t reserved;
+} tb_sl_resource;
+#define TB_SL_RESOURCE_BASE                                                                        \
+    {NULL, {0x3a9d70cfu, 0x2418u, 0x4b72u, {0x83, 0x91, 0x13, 0xf8, 0x72, 0x1c, 0x72, 0x61}}, 1}
+
+/* What a tagged resource is, and how long it stays as it is. */
+#define TB_SL_BUFFER_DEPTH 0u
+#define TB_SL_BUFFER_MOTION 1u
+#define TB_SL_BUFFER_INPUT_COLOR 3u
+#define TB_SL_BUFFER_OUTPUT_COLOR 4u
+#define TB_SL_UNTIL_EVALUATED 2u
+
+typedef struct tb_sl_tag
+{
+    tb_sl_base base;
+    tb_sl_resource *resource;
+    uint32_t buffer;
+    uint32_t lifecycle;
+    uint32_t top;
+    uint32_t left;
+    uint32_t width;
+    uint32_t height;
+} tb_sl_tag;
+#define TB_SL_TAG_BASE                                                                             \
+    {NULL, {0x4c6a5aadu, 0xb445u, 0x496cu, {0x87, 0xff, 0x1a, 0xf3, 0x84, 0x5b, 0xe6, 0x53}}, 1}
+
+/* Matrices are rows for vectors on the left, which are the columns of ours
+ * for vectors on the right: the same 16 floats in the same order. */
+typedef struct tb_sl_constants
+{
+    tb_sl_base base;
+    tb_mat4 view_to_clip;
+    tb_mat4 clip_to_view;
+    tb_mat4 clip_to_lens;
+    tb_mat4 clip_to_previous;
+    tb_mat4 previous_to_clip;
+    tb_vec2 jitter;
+    tb_vec2 motion_scale;
+    tb_vec2 pinhole;
+    tb_vec3 camera_position;
+    tb_vec3 camera_up;
+    tb_vec3 camera_right;
+    tb_vec3 camera_forward;
+    float near_plane;
+    float far_plane;
+    float field_of_view;
+    float aspect_ratio;
+    float motion_invalid;
+    char depth_inverted;
+    char camera_motion_included;
+    char motion_3d;
+    char reset;
+    char orthographic;
+    char motion_dilated;
+    char motion_jittered;
+    float minimum_relative_depth;
+} tb_sl_constants;
+#define TB_SL_CONSTANTS_BASE                                                                       \
+    {NULL, {0xdcd35ad7u, 0x4e4au, 0x4badu, {0xa9, 0x0c, 0xe0, 0xc4, 0x9e, 0xb2, 0x3a, 0xfe}}, 2}
+
+#define TB_SL_DLSS_MODE_PERFORMANCE 1u
+#define TB_SL_DLSS_MODE_BALANCED 2u
+#define TB_SL_DLSS_MODE_QUALITY 3u
+#define TB_SL_DLSS_MODE_ULTRA_PERFORMANCE 4u
+#define TB_SL_DLSS_MODE_DLAA 6u
+
+typedef struct tb_sl_dlss_options
+{
+    tb_sl_base base;
+    uint32_t mode;
+    uint32_t output_width;
+    uint32_t output_height;
+    float sharpness;
+    float pre_exposure;
+    float exposure_scale;
+    char hdr;
+    char invert_x;
+    char invert_y;
+    uint32_t presets[6];
+    char automatic_exposure;
+    char alpha;
+} tb_sl_dlss_options;
+#define TB_SL_DLSS_OPTIONS_BASE                                                                    \
+    {NULL, {0x6ac826e4u, 0x4c61u, 0x4101u, {0xa9, 0x2d, 0x63, 0x8d, 0x42, 0x10, 0x57, 0xb8}}, 3}
+
+typedef struct tb_sl_dlss_optimal
+{
+    tb_sl_base base;
+    uint32_t width;
+    uint32_t height;
+    float sharpness;
+    uint32_t minimum_width;
+    uint32_t minimum_height;
+    uint32_t maximum_width;
+    uint32_t maximum_height;
+} tb_sl_dlss_optimal;
+#define TB_SL_DLSS_OPTIMAL_BASE                                                                    \
+    {NULL, {0xef1d0957u, 0xfd58u, 0x4df7u, {0xb5, 0x04, 0x8b, 0x69, 0xd8, 0xaa, 0x6b, 0x76}}, 1}
+
+/* The layouts, as the C++ compiler lays out Streamline's own. */
+TB_STATIC_ASSERT(sizeof(tb_sl_base) == 32, "sl::BaseStructure");
+TB_STATIC_ASSERT(sizeof(tb_sl_preferences) == 144, "sl::Preferences");
+TB_STATIC_ASSERT(offsetof(tb_sl_preferences, flags) == 88, "sl::Preferences::flags");
+TB_STATIC_ASSERT(offsetof(tb_sl_preferences, project) == 128, "sl::Preferences::projectId");
+TB_STATIC_ASSERT(sizeof(tb_sl_adapter) == 56, "sl::AdapterInfo");
+TB_STATIC_ASSERT(sizeof(tb_sl_viewport) == 40, "sl::ViewportHandle");
+TB_STATIC_ASSERT(sizeof(tb_sl_resource) == 112, "sl::Resource");
+TB_STATIC_ASSERT(offsetof(tb_sl_resource, state) == 64, "sl::Resource::state");
+TB_STATIC_ASSERT(offsetof(tb_sl_resource, address) == 88, "sl::Resource::gpuVirtualAddress");
+TB_STATIC_ASSERT(sizeof(tb_sl_tag) == 64, "sl::ResourceTag");
+TB_STATIC_ASSERT(sizeof(tb_sl_constants) == 456, "sl::Constants");
+TB_STATIC_ASSERT(offsetof(tb_sl_constants, jitter) == 352, "sl::Constants::jitterOffset");
+TB_STATIC_ASSERT(offsetof(tb_sl_constants, near_plane) == 424, "sl::Constants::cameraNear");
+TB_STATIC_ASSERT(offsetof(tb_sl_constants, depth_inverted) == 444, "sl::Constants::depthInverted");
+TB_STATIC_ASSERT(offsetof(tb_sl_constants, minimum_relative_depth) == 452,
+                 "sl::Constants::minRelativeLinearDepthObjectSeparation");
+TB_STATIC_ASSERT(sizeof(tb_sl_dlss_options) == 88, "sl::DLSSOptions");
+TB_STATIC_ASSERT(offsetof(tb_sl_dlss_options, automatic_exposure) == 84,
+                 "sl::DLSSOptions::useAutoExposure");
+TB_STATIC_ASSERT(sizeof(tb_sl_dlss_optimal) == 64, "sl::DLSSOptimalSettings");
+
+/* The functions found in sl.interposer.dll. Each returns a result. */
+typedef int tb_sl_init_function(const tb_sl_preferences *preferences, uint64_t version);
+typedef int tb_sl_shutdown_function(void);
+typedef int tb_sl_supported_function(uint32_t feature, const tb_sl_adapter *adapter);
+typedef int tb_sl_set_device_function(void *device);
+typedef int tb_sl_feature_function(uint32_t feature, const char *name, void **function);
+typedef int tb_sl_frame_function(void **token, const uint32_t *index);
+typedef int tb_sl_set_constants_function(const tb_sl_constants *constants, const void *token,
+                                         const tb_sl_viewport *viewport);
+typedef int tb_sl_set_tags_function(const void *token, const tb_sl_viewport *viewport,
+                                    const tb_sl_tag *tags, uint32_t count, void *commands);
+typedef int tb_sl_evaluate_function(uint32_t feature, const void *token, const tb_sl_base **inputs,
+                                    uint32_t count, void *commands);
+typedef int tb_sl_free_function(uint32_t feature, const tb_sl_viewport *viewport);
+typedef int tb_sl_upgrade_function(void **object);
+typedef int tb_sl_native_function(void *proxy, void **object);
+
+/* Those of DLSS, which slGetFeatureFunction() gives. */
+typedef int tb_sl_dlss_optimal_function(const tb_sl_dlss_options *options,
+                                        tb_sl_dlss_optimal *settings);
+typedef int tb_sl_dlss_options_function(const tb_sl_viewport *viewport,
+                                        const tb_sl_dlss_options *options);
+
+#endif

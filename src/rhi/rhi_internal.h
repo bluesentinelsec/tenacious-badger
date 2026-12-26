@@ -18,6 +18,7 @@ typedef enum tb_rhi_kind
     TB_RHI_KIND_SAMPLER,
     TB_RHI_KIND_SHADER,
     TB_RHI_KIND_PIPELINE,
+    TB_RHI_KIND_ACCELERATION,
     TB_RHI_KIND_COUNT
 } tb_rhi_kind;
 
@@ -69,6 +70,7 @@ typedef struct tb_rhi_slot
         tb_rhi_sampler_desc sampler;
         tb_rhi_shader_data *shader;
         tb_rhi_pipeline_data *pipeline;
+        tb_rhi_acceleration_kept acceleration;
     } desc;
     char name[TB_RHI_NAME_CAPACITY];
 } tb_rhi_slot;
@@ -154,6 +156,17 @@ struct tb_rhi_swap_chain
  * violation, caught in every build. Takes the device's lock. */
 tb_rhi_slot *tb_rhi_slot_of(tb_rhi_device *device, tb_rhi_kind kind, uint32_t index,
                             uint32_t generation);
+
+/* What making and destroying an object of any kind takes, in rhi.c. The
+ * indices and tb_rhi_add() are called with the lock held; tb_rhi_retire()
+ * takes it. */
+void tb_rhi_succeed(tb_rhi_error *error);
+tb_rhi_result tb_rhi_indices_take(tb_rhi_index_pool *pool, bool read, uint32_t writes,
+                                  tb_rhi_indices *indices, tb_rhi_error *error);
+void tb_rhi_indices_give(tb_rhi_index_pool *pool, const tb_rhi_indices *indices);
+uint32_t tb_rhi_add(tb_rhi_device *device, tb_rhi_kind kind, void *object, tb_rhi_indices indices,
+                    const char *name, tb_rhi_slot **slot);
+void tb_rhi_retire(tb_rhi_device *device, tb_rhi_kind kind, uint32_t index, uint32_t generation);
 
 uint32_t tb_rhi_table_take(tb_rhi_table *table);
 void tb_rhi_table_give(tb_rhi_table *table, uint32_t index);

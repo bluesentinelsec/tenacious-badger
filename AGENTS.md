@@ -1207,6 +1207,8 @@ Tests and agents may run on the author's real devices.
 | Cascade | One of the parts of the sun's shadow map, each covering a farther and deeper slice of the view |
 | Upscaler | What makes a frame of the output's size from one drawn smaller and those before it: the renderer's own, or a `tb_upscaler` it is given |
 | Native object | The graphics API's own object behind an RHI handle, given by `badger/rhi_native.h` |
+| Acceleration structure | What the GPU traces rays through: a bottom one of a mesh's triangles, or a top one of bottom ones placed in a scene (`badger/rhi_rays.h`) |
+| Ray query | A ray a shader of any stage traces itself, and reads the answer of; the engine's only way to trace |
 | Motion (of a pixel) | How far what a pixel shows has moved since the last frame, in the scene's texture coordinates, written with the G-buffer |
 
 ## Open Questions

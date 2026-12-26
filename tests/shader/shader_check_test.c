@@ -973,6 +973,26 @@ TB_TEST(shader_check, streams_ray_queries_and_feedback_have_methods)
                  "void f(float2 p) { feedback.WriteSamplerFeedbackLevel(t, s, p, 0); }");
 }
 
+TB_TEST(shader_check, ray_constants_are_declared_as_dxc_declares_them)
+{
+    /* Constants, wherever HLSL asks for one. */
+    expect_clean(
+        "RaytracingAccelerationStructure scene;\n"
+        "bool f(RayDesc ray) {\n"
+        "  RayQuery<RAY_FLAG_CULL_NON_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;\n"
+        "  q.TraceRayInline(scene, RAY_FLAG_NONE, 0xff, ray); q.Proceed();\n"
+        "  switch (q.CandidateType()) { case CANDIDATE_PROCEDURAL_PRIMITIVE: return false; }\n"
+        "  return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT; }");
+    expect_clean("[numthreads(RAY_FLAG_FORCE_OPAQUE, 1, 1)] void main() { }");
+    /* A narrower scope may use the name again; the outermost may not. */
+    expect_clean("float f() { float RAY_FLAG_NONE = 1.0; return RAY_FLAG_NONE; }\n"
+                 "namespace N { static const uint RAY_FLAG_NONE = 9; }");
+    expect_diagnostic("static const uint RAY_FLAG_NONE = 0;",
+                      AT(1, 19) "error: redefinition of 'RAY_FLAG_NONE'");
+    expect_message("void f() { RAY_FLAG_NONE = 1; }",
+                   "'RAY_FLAG_NONE' is const, and cannot be assigned");
+}
+
 #define MEMBERS                                                                                    \
     "Texture2D<float> tf; Texture1D t1; Texture2DArray t2a; Texture3D t3; "                        \
     "Texture2DMS<float4> ms; Texture2DMSArray<uint2> msa; static uint m; static uint2 p; "         \

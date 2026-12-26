@@ -1344,6 +1344,11 @@ the brightest directional light whose new `casts_shadow` is set, as
 macro has none. On OpenGL and Metal, a pixel shader may give no color and only
 discard, and on Apple's OpenGL a pipeline may have no pixel shader.
 
+The shader compiler knows HLSL's ray tracing constants (`RAY_FLAG_NONE`,
+`COMMITTED_TRIANGLE_HIT` and the rest), with DXC's values. A shader that
+defines one of them as a macro still compiles; one that declares it as a
+global of its own no longer does, as in DXC.
+
 The GPU's work is timed: `tb_render_graph_timings()` says how long each pass of
 the last finished frame took, and `tb_rhi_cmd_timestamp()` writes the GPU's
 clock from a command list ([how long passes take](render-graph.md#how-long-passes-take)).
@@ -1360,3 +1365,16 @@ new `upscaler` and `upscaler_mode`
 ([other upscalers](renderer.md#other-upscalers)). `badger/rhi_native.h` gives
 D3D12's own objects behind the RHI's
 ([the graphics API's own objects](rhi.md#the-graphics-apis-own-objects)).
+
+DLSS Super Resolution draws the output's frame from a smaller one on a GeForce
+RTX: `tb_upscaler_dlss()`, or `graphics.upscaler=dlss`
+([NVIDIA DLSS](renderer.md#nvidia-dlss)). NVIDIA's libraries are not part of the
+engine: `tools/fetch_streamline.py` fetches them, they are loaded while the
+program runs, and without them the engine's own upscaler draws and says why. The
+courtyard demo turns it on and off with D.
+
+Rays are traced on D3D12: `badger/rhi_rays.h` makes and builds acceleration
+structures, which shaders find by index and trace through with `RayQuery`
+([acceleration structures](rhi.md#acceleration-structures)). A device says it
+has them by `TB_RHI_FEATURE_RAY_QUERY`. `TB_RHI_STATE_GEOMETRY` is the state of
+vertices and indices that draws, shaders and builds all read.

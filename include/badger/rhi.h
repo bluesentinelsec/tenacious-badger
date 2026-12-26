@@ -597,7 +597,10 @@ typedef enum tb_rhi_state
     TB_RHI_STATE_COPY_SOURCE,   /**< Copied from. */
     TB_RHI_STATE_COPY_DEST,     /**< Copied to. */
     TB_RHI_STATE_INDIRECT,      /**< Arguments of indirect draws. */
-    TB_RHI_STATE_PRESENT        /**< Shown by a swap chain. */
+    TB_RHI_STATE_PRESENT,       /**< Shown by a swap chain. */
+    TB_RHI_STATE_GEOMETRY       /**< Read as vertices or indices, by shaders by index, and by
+                                     builds of acceleration structures, with no barrier
+                                     between them. */
 } tb_rhi_state;
 
 /** @brief A change of one resource's state. Name a buffer or a texture. */
