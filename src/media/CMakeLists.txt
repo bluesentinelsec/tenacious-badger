@@ -4,6 +4,8 @@ set(TB_MEDIA_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_bmp.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_file.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_jpeg.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_jpeg_pixels.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_png.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_png_write.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_tga.c"

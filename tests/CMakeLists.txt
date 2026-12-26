@@ -44,6 +44,9 @@ tb_embed_test_data(TB_ZIP_DATA_SOURCE tb_zip_files zip "*.zip")
 # PNG files that Python's zlib, WIC and GDI+ wrote (tools/make_png_test_data.py).
 tb_embed_test_data(TB_PNG_DATA_SOURCE tb_png_files png "*.png")
 
+# JPEG files that libjpeg wrote (tools/make_jpeg_test_data.py).
+tb_embed_test_data(TB_JPEG_DATA_SOURCE tb_jpeg_files jpeg "*.jpg")
+
 # A model of Kenney's Platformer Kit, CC0, and its texture (see data/gltf/README.md).
 tb_embed_test_data(TB_GLTF_DATA_SOURCE tb_gltf_files gltf "**/*.[gp][ln][bg]")
 
@@ -185,6 +188,8 @@ set(TB_TEST_CASE_SOURCES
     audio/mixer_stream_test.c
     audio/mixer_test.c
     media/bitmap_bmp_test.c
+    media/bitmap_jpeg_test.c
+    ${TB_JPEG_DATA_SOURCE}
     media/bitmap_png_malformed_test.c
     media/bitmap_png_test.c
     media/bitmap_tga_test.c

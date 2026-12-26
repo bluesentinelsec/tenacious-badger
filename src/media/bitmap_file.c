@@ -126,6 +126,11 @@ static tb_bitmap_result tb_bitmap_decode_limited(const void *bytes, size_t lengt
         return tb_bitmap_decode_png(bytes, length, limits->max_side, limits->max_pixels, allocator,
                                     bitmap, error);
     }
+    if (tb_bitmap_is_jpeg(bytes, length))
+    {
+        return tb_bitmap_decode_jpeg(bytes, length, limits->max_side, limits->max_pixels, allocator,
+                                     bitmap, error);
+    }
     if (tb_bitmap_is_tga(bytes, length))
     {
         return tb_bitmap_decode_tga(bytes, length, limits->max_side, limits->max_pixels, allocator,

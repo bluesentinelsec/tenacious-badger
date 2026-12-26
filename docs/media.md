@@ -222,8 +222,8 @@ replaces part of an image from pixels laid out the same way, such as a
 
 Each recognizes the format by the file's bytes, not its name, and gives an
 RGBA8 bitmap with straight alpha that owns its pixels: a
-[BMP file](#bmp-files) by its `BM`, and a [PNG file](#png-files) by its
-signature of eight bytes. It then checks for a [TGA file](#tga-files) by its footer or header. Other data returns `TB_BITMAP_UNKNOWN_FORMAT`.
+[BMP file](#bmp-files) by its `BM`, a [PNG file](#png-files) by its
+signature of eight bytes, and a [JPEG file](#jpeg-files) by its first marker. It then checks for a [TGA file](#tga-files) by its footer or header. Other data returns `TB_BITMAP_UNKNOWN_FORMAT`.
 
 **Files are untrusted.** Every size, offset, count and dimension is checked
 against the bytes there are before it is used, with arithmetic that cannot
@@ -380,6 +380,25 @@ are compressed by the engine's DEFLATE at the options' `level`, 1 to 9, 6
 by default, into `IDAT` chunks of 64 KiB. Files read back exactly in
 every color type that keeps the pixels.
 
+### JPEG files
+
+JPEG (ITU T.81) is read: it is what photographed textures come in, and what a
+model from elsewhere often holds. It is not written.
+
+- **Read:** baseline, extended sequential and progressive files, Huffman
+  coded, 8 bits a sample; gray, and color as brightness and two differences or
+  as red, green and blue; any sampling of each component; restart markers.
+- **Not read**, and said so as `TB_BITMAP_UNSUPPORTED`: CMYK, 12 bits a
+  sample, arithmetic-coded, lossless and hierarchical files, and a height given
+  after the pixels.
+- **Not applied:** the turn an EXIF block asks for, and color profiles.
+- **Coarsely sampled color** is blended between samples, as libjpeg blends it,
+  so that colors do not step.
+- **The same pixels everywhere.** Decoding is in whole numbers. The pixels are
+  within 3 of 255 of libjpeg's.
+- **Limits.** A picture larger than the file's bits could hold is refused
+  before its memory is taken, and so is a file of more than 512 scans.
+
 ### TGA files
 
 The bitmap loaders recognize a TGA v2 footer or a plausible 18-byte header
@@ -428,6 +447,12 @@ decompression bomb without allocating; and decodes every cut of files of
 each color type, and thousands of copies with random bytes changed and
 their CRCs made right again, so that the damage reaches past the CRC
 check, under the sanitizers.
+
+`tests/media/bitmap_jpeg_test.c` reads files that libjpeg wrote
+(`tools/make_jpeg_test_data.py`, to `tests/data/jpeg/`) of one computed
+picture in each form, pins the pixels of noise by their checksum, changes each
+field a header has, and decodes every cut of two files and thousands of
+damaged copies.
 
 ## Sprites that play
 

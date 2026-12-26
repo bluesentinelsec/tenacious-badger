@@ -47,6 +47,13 @@ tb_bitmap_result tb_bitmap_decode_png(const uint8_t *bytes, size_t length, uint3
                                       uint64_t max_pixels, const tb_allocator *allocator,
                                       tb_bitmap **bitmap, tb_bitmap_error *error);
 
+/* Whether a file begins as JPEG files do, and decode one. As
+ * tb_bitmap_decode_bmp(). */
+bool tb_bitmap_is_jpeg(const uint8_t *bytes, size_t length);
+tb_bitmap_result tb_bitmap_decode_jpeg(const uint8_t *bytes, size_t length, uint32_t max_side,
+                                       uint64_t max_pixels, const tb_allocator *allocator,
+                                       tb_bitmap **bitmap, tb_bitmap_error *error);
+
 /* TGA has no leading signature. Check its footer or header after the signed formats. */
 bool tb_bitmap_is_tga(const uint8_t *bytes, size_t length);
 tb_bitmap_result tb_bitmap_decode_tga(const uint8_t *bytes, size_t length, uint32_t max_side,
