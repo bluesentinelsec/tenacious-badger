@@ -11,18 +11,62 @@
  * gets stretched ones. */
 #include "d3d12_internal.h"
 
+#include "badger/assert.h"
 #include "badger/memory.h"
 #include "badger/window.h"
 
-typedef struct tb_d3d12_chain
+struct tb_d3d12_chain
 {
-    IDXGISwapChain3 *chain;
+    IDXGISwapChain3 *chain; /* or what a hook put in front of it */
+    tb_d3d12_chain *next;   /* of the device's */
     tb_d3d12_texture images[TB_RHI_SWAP_CHAIN_MAX_IMAGES];
     uint32_t count;
     tb_rhi_format format;
     bool vsync;
     bool tearing; /* made able to tear */
-} tb_d3d12_chain;
+};
+
+static void tb_d3d12_chain_attach(const tb_d3d12_device *device, tb_d3d12_chain *chain)
+{
+    if (device->hook.attach != NULL)
+    {
+        device->hook.attach(device->hook.user, (void **)&chain->chain);
+    }
+}
+
+static void tb_d3d12_chain_detach(const tb_d3d12_device *device, tb_d3d12_chain *chain)
+{
+    if (device->hook.detach != NULL)
+    {
+        device->hook.detach(device->hook.user, (void **)&chain->chain);
+    }
+}
+
+void tb_d3d12_hook_swap_chains(void *state, const tb_rhi_swap_chain_hook *hook)
+{
+    tb_d3d12_device *const device = state;
+
+    TB_ASSERT_MSG(hook == NULL || device->hook.attach == NULL, "a second swap chain hook");
+    if (hook != NULL)
+    {
+        device->hook = *hook;
+    }
+    for (tb_d3d12_chain *chain = device->chains; chain != NULL; chain = chain->next)
+    {
+        if (hook != NULL)
+        {
+            tb_d3d12_chain_attach(device, chain);
+        }
+        else
+        {
+            tb_d3d12_chain_detach(device, chain);
+        }
+    }
+    if (hook == NULL)
+    {
+        device->hook = (tb_rhi_swap_chain_hook){0};
+    }
+}
 
 /* A flip-model swap chain's buffers are UNORM; sRGB is a view of them. */
 static DXGI_FORMAT tb_d3d12_chain_format(tb_rhi_format format)
@@ -142,15 +186,26 @@ tb_rhi_result tb_d3d12_swap_chain_create(void *state, struct tb_window *window,
         tb_free(made);
         return images_made;
     }
+    made->next = device->chains;
+    device->chains = made;
+    tb_d3d12_chain_attach(device, made);
     *chain = made;
     return TB_RHI_OK;
 }
 
 void tb_d3d12_swap_chain_destroy(void *state, void *chain)
 {
+    tb_d3d12_device *const device = state;
     tb_d3d12_chain *const d3d12_chain = chain;
+    tb_d3d12_chain **link = &device->chains;
 
-    (void)tb_d3d12_flush(state);
+    (void)tb_d3d12_flush(device);
+    while (*link != d3d12_chain)
+    {
+        link = &(*link)->next;
+    }
+    *link = d3d12_chain->next;
+    tb_d3d12_chain_detach(device, d3d12_chain);
     tb_d3d12_chain_release_images(d3d12_chain);
     (void)IDXGISwapChain3_Release(d3d12_chain->chain);
     tb_free(d3d12_chain);

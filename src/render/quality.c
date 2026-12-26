@@ -157,6 +157,7 @@ void tb_renderer_render_size(const tb_renderer *renderer, uint32_t *width, uint3
 void tb_renderer_quality_begin_frame(tb_renderer *renderer)
 {
     const bool was_temporal = renderer->quality.temporal_aa;
+    const bool was_upscaling = renderer->upscaling;
 
     renderer->quality =
         tb_renderer_quality_within(&renderer->quality_asked, &renderer->capabilities);
@@ -171,10 +172,15 @@ void tb_renderer_quality_begin_frame(tb_renderer *renderer)
         renderer->render_height = renderer->scene_rect.height;
         /* coverage-on */
     }
+    if (tb_renderer_upscaler_begin_frame(renderer))
+    {
+        renderer->quality.temporal_aa = true;
+    }
     /* A history of another size, of a viewport of another size, of frames
      * drawn another way, or seen through another kind of projection does
      * not follow from this frame. */
-    if (!was_temporal || renderer->render_width != renderer->previous_render_width ||
+    if (!was_temporal || was_upscaling != renderer->upscaling ||
+        renderer->render_width != renderer->previous_render_width ||
         renderer->render_height != renderer->previous_render_height ||
         renderer->scene_rect.width != renderer->history_width ||
         renderer->scene_rect.height != renderer->history_height ||

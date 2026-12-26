@@ -14,6 +14,7 @@
 #define TB_RHI_BACKEND_H
 
 #include "badger/rhi.h"
+#include "badger/rhi_native.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -104,6 +105,18 @@ typedef struct tb_rhi_device_copy
     uint64_t bytes;
 } tb_rhi_device_copy;
 
+/* The functions of a backend that gives its API's own objects
+ * (badger/rhi_native.h). */
+typedef struct tb_rhi_native_table
+{
+    void (*device)(void *state, tb_rhi_native_device *native);
+    void *(*texture)(void *object);
+    uint32_t (*state)(tb_rhi_state state);
+    void *(*list_begin)(void *list);
+    void (*list_end)(void *list);
+    void (*hook_swap_chains)(void *state, const tb_rhi_swap_chain_hook *hook);
+} tb_rhi_native_table;
+
 typedef struct tb_rhi_backend_table
 {
     tb_rhi_backend backend;
@@ -193,6 +206,8 @@ typedef struct tb_rhi_backend_table
     void (*cmd_timestamp)(void *list, void *dest, uint64_t dest_offset);
     void (*cmd_begin_marker)(void *list, const char *name);
     void (*cmd_end_marker)(void *list);
+
+    const tb_rhi_native_table *native; /* NULL where the backend gives none. */
 } tb_rhi_backend_table;
 
 /* The backend that accepts everything and draws nothing. */

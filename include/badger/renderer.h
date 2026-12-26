@@ -79,6 +79,7 @@
 #include "badger/math.h"
 #include "badger/rhi.h"
 #include "badger/text.h"
+#include "badger/upscaler.h"
 #include "badger/viewport.h"
 
 #include <stdbool.h>
@@ -165,6 +166,13 @@ typedef struct tb_renderer_quality
      * Below 1, temporal anti-aliasing upsamples it, or, without, a bilinear
      * filter. The canvas is drawn at the output's. */
     float render_scale;
+    /** The upscaler to draw with, by its name (badger/upscaler.h), a string
+     * that outlives the renderer; NULL for the engine's own, which
+     * `render_scale` and `temporal_aa` describe. Where the one named runs, it
+     * decides the scene's resolution from `upscaler_mode`, and smooths edges;
+     * where it cannot, the engine's own draws, as described. */
+    const char *upscaler;
+    tb_upscaler_mode upscaler_mode; /**< How far the upscaler named upscales. */
     /** Temporal anti-aliasing: each frame's projection jittered within a
      * pixel, and blended with the frames before. */
     bool temporal_aa;
@@ -210,6 +218,19 @@ typedef struct tb_renderer_capabilities
      * menu; empty for full. */
     char reason[128];
 } tb_renderer_capabilities;
+
+/** @brief The most upscalers a renderer holds. */
+#define TB_RENDERER_MAX_UPSCALERS 8u
+
+/** @brief Which upscaler a renderer draws with. */
+typedef struct tb_renderer_upscaler_status
+{
+    /** The one that drew the last frame; NULL for the engine's own. */
+    const tb_upscaler *running;
+    /** Why the one asked for does not run; empty where it does, or where
+     * none was asked for. */
+    tb_upscaler_error why_not;
+} tb_renderer_upscaler_status;
 
 /** @brief How a camera projects. */
 typedef enum tb_camera_projection
@@ -656,6 +677,53 @@ TB_API void tb_renderer_set_quality(tb_renderer *renderer, const tb_renderer_qua
 TB_API void tb_renderer_quality_of(const tb_renderer *renderer, tb_renderer_quality *quality);
 
 /**
+ * @brief Give a renderer an upscaler, for tb_renderer_quality::upscaler to
+ * name. It starts when a frame first asks for it, which takes a moment, and
+ * is kept until another is asked for or the renderer goes.
+ *
+ * The primitive is the upscaler itself (badger/upscaler.h).
+ * @param renderer Required.
+ * @param upscaler Required, its fields too; borrowed for the renderer's life.
+ * @return false, adding nothing, when it has one of that name or
+ * #TB_RENDERER_MAX_UPSCALERS already.
+ * @par Threading Stage-owned: the thread that draws, outside a frame.
+ */
+TB_API bool tb_renderer_add_upscaler(tb_renderer *renderer, const tb_upscaler *upscaler);
+
+/**
+ * @brief The upscalers a renderer was given, in the order they came.
+ * @param renderer Required.
+ * @param[out] upscalers Receives up to `capacity`, borrowed; may be NULL at 0.
+ * @param capacity How many `upscalers` holds.
+ * @return How many there are.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API size_t tb_renderer_upscalers(const tb_renderer *renderer, const tb_upscaler **upscalers,
+                                    size_t capacity);
+
+/**
+ * @brief Whether an upscaler could run here, found without starting it: what
+ * an options menu asks before it offers one.
+ * @param renderer Required.
+ * @param name Required; the upscaler's.
+ * @param[out] error Receives why not, or nothing; may be NULL.
+ * @return Whether it could; false for a name the renderer was not given.
+ * @par Threading Stage-owned: the thread that draws, outside a frame.
+ */
+TB_API bool tb_renderer_upscaler_available(const tb_renderer *renderer, const char *name,
+                                           tb_upscaler_error *error);
+
+/**
+ * @brief Which upscaler drew the last frame, and why the one asked for did
+ * not, which the renderer also logs once.
+ * @param renderer Required.
+ * @param[out] status Required; receives it.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API void tb_renderer_upscaler_status_of(const tb_renderer *renderer,
+                                           tb_renderer_upscaler_status *status);
+
+/**
  * @brief What the renderer can draw: its profile, what the profile allows,
  * and why it is low, which the renderer also logs when it is made.
  * @param renderer Required.
@@ -666,8 +734,8 @@ TB_API void tb_renderer_capabilities_of(const tb_renderer *renderer,
 
 /**
  * @brief The size the scene renders at, in pixels: the viewport's times the
- * render scale in effect, at least 1. As of the last tb_renderer_begin_frame()
- * that drew, or the renderer's creation.
+ * render scale in effect, at least 1, or what an upscaler asks for. As of the last
+ * tb_renderer_begin_frame() that drew, or the renderer's creation.
  * @param renderer Required.
  * @param width Required; receives the pixels across.
  * @param height Required; receives the pixels down.

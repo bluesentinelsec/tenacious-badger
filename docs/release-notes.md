@@ -1350,3 +1350,10 @@ The studio's new demo, `badger --demo courtyard`, compares the levels of
 shadows and upscaling at 4K, with what each pass costs the GPU
 ([the courtyard demo](demo.md#the-courtyard-demo)). `tb_sky_load()` can turn a
 photographed sky about up, so that its sun shines where a scene wants it.
+
+A renderer takes upscalers beside its own: `badger/upscaler.h` describes one,
+`tb_renderer_add_upscaler()` gives it, and `tb_renderer_quality` names it by its
+new `upscaler` and `upscaler_mode`
+([other upscalers](renderer.md#other-upscalers)). `badger/rhi_native.h` gives
+D3D12's own objects behind the RHI's
+([the graphics API's own objects](rhi.md#the-graphics-apis-own-objects)).

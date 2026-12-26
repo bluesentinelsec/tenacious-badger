@@ -4,6 +4,7 @@
  * and validation's messages, written to the log. */
 #include "d3d12_internal.h"
 
+#include "badger/assert.h"
 #include "badger/fmt.h"
 #include "badger/log.h"
 #include "badger/memory.h"
@@ -507,6 +508,47 @@ static tb_rhi_result tb_d3d12_wait(void *state, uint64_t submission)
     return TB_RHI_OK;
 }
 
+static void tb_d3d12_native_device(void *state, tb_rhi_native_device *native)
+{
+    const tb_d3d12_device *const device = state;
+    DXGI_ADAPTER_DESC1 desc = {0};
+
+    TB_STATIC_ASSERT(sizeof(desc.AdapterLuid) == sizeof(native->adapter), "a LUID of 8 bytes");
+    native->device = device->device;
+    native->queue = device->queue;
+    if (SUCCEEDED(IDXGIAdapter1_GetDesc1(device->adapter, &desc)))
+    {
+        memcpy(native->adapter, &desc.AdapterLuid, sizeof(native->adapter));
+    }
+}
+
+static void *tb_d3d12_native_texture(void *object)
+{
+    return ((tb_d3d12_texture *)object)->resource;
+}
+
+static uint32_t tb_d3d12_native_state(tb_rhi_state state)
+{
+    return (uint32_t)tb_d3d12_state(state);
+}
+
+static void *tb_d3d12_native_list(void *list)
+{
+    return ((tb_d3d12_list *)list)->list;
+}
+
+static void tb_d3d12_native_list_end(void *list)
+{
+    tb_d3d12_list_bind(list);
+}
+
+static const tb_rhi_native_table tb_d3d12_native = {.device = tb_d3d12_native_device,
+                                                    .texture = tb_d3d12_native_texture,
+                                                    .state = tb_d3d12_native_state,
+                                                    .list_begin = tb_d3d12_native_list,
+                                                    .list_end = tb_d3d12_native_list_end,
+                                                    .hook_swap_chains = tb_d3d12_hook_swap_chains};
+
 const tb_rhi_backend_table tb_rhi_d3d12_backend = {
     .backend = TB_RHI_BACKEND_D3D12,
     .device_create = tb_d3d12_device_create,
@@ -553,4 +595,5 @@ const tb_rhi_backend_table tb_rhi_d3d12_backend = {
     .cmd_timestamp = tb_d3d12_cmd_timestamp,
     .cmd_begin_marker = tb_d3d12_cmd_begin_marker,
     .cmd_end_marker = tb_d3d12_cmd_end_marker,
+    .native = &tb_d3d12_native,
 };

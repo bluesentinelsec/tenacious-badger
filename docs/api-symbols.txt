@@ -1865,6 +1865,7 @@ tb_render_model_create
 tb_render_model_destroy
 tb_render_model_load
 tb_renderer_add_light
+tb_renderer_add_upscaler
 tb_renderer_begin_frame
 tb_renderer_camera_cut
 tb_renderer_camera_rect
@@ -1907,6 +1908,9 @@ tb_renderer_skinning_info
 tb_renderer_stage_resources
 tb_renderer_switch_device
 tb_renderer_target_formats
+tb_renderer_upscaler_available
+tb_renderer_upscaler_status_of
+tb_renderer_upscalers
 tb_renderer_viewport
 tb_renderer_viewport_policy
 tb_rhi_backend_implemented
@@ -1922,6 +1926,7 @@ tb_rhi_buffer_write
 tb_rhi_cmd_barrier
 tb_rhi_cmd_barriers
 tb_rhi_cmd_begin_marker
+tb_rhi_cmd_begin_native
 tb_rhi_cmd_begin_pass
 tb_rhi_cmd_constant_buffer
 tb_rhi_cmd_copy_buffer
@@ -1931,6 +1936,7 @@ tb_rhi_cmd_dispatch
 tb_rhi_cmd_draw
 tb_rhi_cmd_draw_indexed
 tb_rhi_cmd_end_marker
+tb_rhi_cmd_end_native
 tb_rhi_cmd_end_pass
 tb_rhi_cmd_index_buffer
 tb_rhi_cmd_pipeline
@@ -1946,6 +1952,7 @@ tb_rhi_compute_pipeline_create
 tb_rhi_device_create
 tb_rhi_device_create_for_window
 tb_rhi_device_destroy
+tb_rhi_device_hook_swap_chains
 tb_rhi_device_info_of
 tb_rhi_device_recover
 tb_rhi_device_recreate
@@ -1957,6 +1964,9 @@ tb_rhi_format_size
 tb_rhi_graphics_pipeline_create
 tb_rhi_mip_count
 tb_rhi_mip_size
+tb_rhi_native_device_of
+tb_rhi_native_state
+tb_rhi_native_texture
 tb_rhi_pipeline_create_from_library
 tb_rhi_pipeline_destroy
 tb_rhi_result_name
