@@ -399,6 +399,7 @@ set(TB_TEST_CASE_SOURCES
     render/renderer_test.c
     render/skinning_test.c
     render/sky_test.c
+    render/rays_test.c
     render/upscaler_test.c
     rhi/rhi_rays_test.c
     rhi/rhi_test.c

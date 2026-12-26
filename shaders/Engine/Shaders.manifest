@@ -18,6 +18,8 @@
 /Engine/Private/DebugLinesOutput.hlsl    pixel     MainPS
 /Engine/Private/DeferredLighting.hlsl    vertex    MainVS
 /Engine/Private/DeferredLighting.hlsl    pixel     MainPS
+/Engine/Private/DeferredLightingUnshadowed.hlsl vertex MainVS
+/Engine/Private/DeferredLightingUnshadowed.hlsl pixel  MainPS
 /Engine/Private/GenerateMips.hlsl        compute   MainCS
 /Engine/Private/Material.hlsl            vertex    MainVS
 /Engine/Private/Material.hlsl            pixel     MainPS
