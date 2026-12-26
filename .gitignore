@@ -62,3 +62,6 @@ default.profraw
 *.pfx
 *.p12
 *.key
+
+# Assets tools/fetch_demo_assets.py fetches
+demo/scenes/courtyard/resources/courtyard/fetched/
