@@ -29,10 +29,11 @@ TB_TEST(shader_manifest, each_line_is_a_shader)
         "/Engine/Private/Sky.hlsl  vertex MainVS\n"
         "\t/Engine/Private/Sky.hlsl\tpixel\tMainPS   # the sky's color\r\n"
         "/Engine/Private/Blur.hlsl compute MainCS RADIUS=4 HORIZONTAL EMPTY=\n"
-        "/Game/Water.hlsl closesthit WaterHit";
+        "/Game/Water.hlsl closesthit WaterHit\n"
+        "/Game/Trace.hlsl compute TraceCS @d3d12 RAYS=2\n";
     tb_arena *const arena = tb_arena_create(0);
     const tb_shader_manifest manifest = read_manifest(arena, text, TB_SHADER_OK);
-    TB_TEST_REQUIRE_UINT(manifest.entry_count, ==, 4);
+    TB_TEST_REQUIRE_UINT(manifest.entry_count, ==, 5);
     TB_TEST_EXPECT_UINT(manifest.diagnostic_count, ==, 0);
 
     TB_TEST_EXPECT_STRING(manifest.entries[0].path, ==, "/Engine/Private/Sky.hlsl");
@@ -57,6 +58,12 @@ TB_TEST(shader_manifest, each_line_is_a_shader)
 
     TB_TEST_EXPECT_INT(manifest.entries[3].stage, ==, TB_SHADER_STAGE_CLOSEST_HIT);
     TB_TEST_EXPECT_UINT(manifest.entries[3].line, ==, 6);
+    TB_TEST_EXPECT(manifest.entries[3].backend == NULL);
+
+    /* A shader for one backend, and its defines after. */
+    TB_TEST_EXPECT_STRING(manifest.entries[4].backend, ==, "d3d12");
+    TB_TEST_REQUIRE_UINT(manifest.entries[4].define_count, ==, 1);
+    TB_TEST_EXPECT_STRING(manifest.entries[4].defines[0].name, ==, "RAYS");
     tb_arena_destroy(arena);
 }
 
@@ -81,6 +88,8 @@ TB_TEST(shader_manifest, a_wrong_line_is_an_error_where_it_is)
          "Test.manifest(1,40): error: '=4' is no define: write NAME or NAME=VALUE"},
         {"/Engine/Private/Sky.hlsl vertex MainVS A-B\n",
          "Test.manifest(1,40): error: 'A-B' is no define: write NAME or NAME=VALUE"},
+        {"/Engine/Private/Sky.hlsl vertex MainVS @\n",
+         "Test.manifest(1,40): error: '@' is no backend: write @ and its name, such as @d3d12"},
     };
     tb_arena *const arena = tb_arena_create(0);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)

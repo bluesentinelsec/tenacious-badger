@@ -48,6 +48,12 @@ static void check_manifest(tb_shader_target target, const char *library_name)
         {
             continue;
         }
+        if (entry->backend != NULL)
+        {
+            /* It is for D3D12, which none of these targets is. */
+            TB_TEST_EXPECT_STRING(entry->backend, ==, "d3d12");
+            continue;
+        }
         count++;
         TB_TEST_CONTEXT("%s %s", entry->path, entry->entry_point);
         tb_shader_compile_request request = {.source = {.path = entry->path,

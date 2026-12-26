@@ -131,6 +131,9 @@ typedef struct tb_rhi_ray_instance
     bool two_sided;
     /** Front faces are wound counter-clockwise, as the engine's meshes are. */
     bool counter_clockwise;
+    /** A query stops at each of its triangles as a candidate, even of an
+     * opaque geometry: one mesh is then placed both whole and with holes. */
+    bool cut_out;
 } tb_rhi_ray_instance;
 
 /** @brief A structure to build on the GPU. */

@@ -595,6 +595,8 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                   tb_rhi_backend_name(options->backend));
         goto done;
     }
+    /* Rays are traced on a device that can when a frame next asks. */
+    tb_renderer_rays_forget(renderer);
     result = stage_resources(renderer, true, options, destination.shader_library,
                              &destination.device, error);
     if (result != TB_RHI_OK)
@@ -745,6 +747,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
                                 "Renderer recovery requires a reported device loss");
     }
     tb_renderer_upscaler_stop(renderer);
+    tb_renderer_rays_forget(renderer);
     tb_rhi_swap_chain_destroy(renderer->chain);
     renderer->chain = NULL;
     tb_render_graph_discard_pool(renderer->graph);
@@ -908,6 +911,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_temporal_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
         tb_renderer_shadows_destroy(renderer);
+        tb_renderer_rays_destroy(renderer);
         tb_renderer_skinning_destroy(renderer);
         tb_renderer_motion_destroy(renderer);
         tb_renderer_sky_destroy(renderer);
@@ -1244,6 +1248,18 @@ uint64_t tb_renderer_upload_room(const tb_renderer *renderer, uint64_t alignment
 uint64_t tb_renderer_upload(tb_renderer *renderer, const void *data, size_t size,
                             uint64_t alignment)
 {
+    const uint64_t offset = tb_renderer_upload_reserve(renderer, size, alignment);
+
+    if (offset != UINT64_MAX)
+    {
+        tb_rhi_buffer_write(renderer->device, renderer->frames[renderer->slot].upload, offset, data,
+                            size);
+    }
+    return offset;
+}
+
+uint64_t tb_renderer_upload_reserve(tb_renderer *renderer, size_t size, uint64_t alignment)
+{
     tb_renderer_frame *const frame = &renderer->frames[renderer->slot];
     const uint64_t offset = (frame->used + alignment - 1) / alignment * alignment;
 
@@ -1251,7 +1267,6 @@ uint64_t tb_renderer_upload(tb_renderer *renderer, const void *data, size_t size
     {
         return UINT64_MAX;
     }
-    tb_rhi_buffer_write(renderer->device, frame->upload, offset, data, size);
     frame->used = offset + size;
     return offset;
 }
@@ -1326,6 +1341,7 @@ typedef struct tb_renderer_recording
     uint64_t cpu_previous;          /* where the last frame's skinned on the CPU are in the
                                        uploads; UINT64_MAX for none */
     tb_shadow_recording shadows;
+    tb_ray_recording rays;
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
     tb_render_graph_texture scene; /* the scene's light, before tone mapping */
@@ -1397,9 +1413,12 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
     recording->sky = tb_renderer_sky_upload(renderer);
     if (renderer->deferred)
     {
+        tb_renderer_rays_prepare(renderer, jitter, recording->shadows.skinned.on_cpu,
+                                 &recording->rays);
         tb_renderer_shadows_prepare(renderer, &recording->shadows);
         recording->lighting =
             tb_renderer_lighting_upload(renderer, recording->clip, &recording->shadows);
+        recording->rays.lighting = recording->lighting;
     }
     tb_mutex_lock(&renderer->lines_lock);
     for (int layer = 0; layer < 2; layer++)
@@ -1492,13 +1511,13 @@ static void tb_renderer_access_skinned(const tb_renderer_recording *recording,
     if (recording->skinning.vertices.id != 0)
     {
         pass->accesses[pass->access_count] = (tb_render_graph_access){
-            .buffer = recording->skinning.vertices, .state = TB_RHI_STATE_VERTEX_INDEX};
+            .buffer = recording->skinning.vertices, .state = TB_RHI_STATE_GEOMETRY};
         pass->access_count++;
     }
     if (recording->skinning.previous.id != 0)
     {
         pass->accesses[pass->access_count] = (tb_render_graph_access){
-            .buffer = recording->skinning.previous, .state = TB_RHI_STATE_VERTEX_INDEX};
+            .buffer = recording->skinning.previous, .state = TB_RHI_STATE_GEOMETRY};
         pass->access_count++;
     }
 }
@@ -1600,7 +1619,7 @@ static uint32_t tb_renderer_graph_index(const tb_render_graph_pass_context *pass
 static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass)
 {
     tb_renderer_recording *const recording = pass->context;
-    const tb_renderer_gbuffer_indices indices = {
+    tb_renderer_gbuffer_indices indices = {
         .base_color = tb_renderer_graph_index(pass, recording->gbuffer[0]),
         .normal = tb_renderer_graph_index(pass, recording->gbuffer[1]),
         .surface = tb_renderer_graph_index(pass, recording->gbuffer[2]),
@@ -1610,6 +1629,14 @@ static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass
                        ? tb_renderer_graph_index(pass, recording->shadows.map)
                        : 0u};
 
+    for (size_t effect = 0; effect < TB_RAY_EFFECT_COUNT; effect++)
+    {
+        if (recording->rays.signals[effect].output.id != 0)
+        {
+            indices.traced[effect] =
+                tb_renderer_graph_index(pass, recording->rays.signals[effect].output);
+        }
+    }
     tb_renderer_lighting_record(recording->renderer, pass->list, recording->lighting, &indices);
 }
 
@@ -1739,6 +1766,12 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
 
     tb_renderer_shadows_record(renderer, &recording->shadows);
     tb_renderer_add_gbuffer_pass(renderer, recording);
+    recording->rays.skinned = recording->skinning.vertices;
+    recording->rays.normal = recording->gbuffer[1];
+    recording->rays.surface = recording->gbuffer[2];
+    recording->rays.depth = recording->depth;
+    recording->rays.motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION];
+    tb_renderer_rays_record(renderer, &recording->rays);
     recording->scene = tb_renderer_target(renderer, TB_RENDERER_SCENE_FORMAT, "scene color");
     pass = (tb_render_graph_pass){
         .name = "lighting", .execute = tb_renderer_record_lighting, .context = recording};
@@ -1755,6 +1788,16 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         pass.accesses[pass.access_count] = (tb_render_graph_access){
             .texture = recording->shadows.map, .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count++;
+    }
+    for (size_t effect = 0; effect < TB_RAY_EFFECT_COUNT; effect++)
+    {
+        if (recording->rays.signals[effect].output.id != 0)
+        {
+            pass.accesses[pass.access_count] =
+                (tb_render_graph_access){.texture = recording->rays.signals[effect].output,
+                                         .state = TB_RHI_STATE_SHADER_READ};
+            pass.access_count++;
+        }
     }
     pass.colors[0] = (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_ANY};
     if (recording->lighting == UINT64_MAX)
@@ -1946,6 +1989,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     renderer->frames[renderer->slot].submission = submission;
     tb_renderer_temporal_end_frame(renderer, recording.unjittered_clip);
     tb_renderer_upscaler_end_frame(renderer);
+    tb_renderer_rays_end_frame(renderer);
     if (renderer->capture.generation != 0 && result == TB_RHI_OK)
     {
         tb_renderer_keep_capture(renderer, submission, capturing.pitch);
@@ -2018,7 +2062,7 @@ static tb_rhi_result tb_mesh_upload(tb_rhi_device *device, const tb_mesh *mesh,
                                                   .after = mesh->vertex_state},
                                                  {.buffer = mesh->indices,
                                                   .before = TB_RHI_STATE_COPY_DEST,
-                                                  .after = TB_RHI_STATE_VERTEX_INDEX}},
+                                                  .after = TB_RHI_STATE_GEOMETRY}},
                         2);
     uint64_t submission = 0;
     const tb_rhi_result submitted = tb_rhi_submit(device, &list, 1, &submission);
@@ -2068,7 +2112,8 @@ void tb_renderer_mesh_init(tb_renderer *renderer, tb_mesh *mesh, const void *ver
     const size_t index_bytes = index_count * sizeof(*indices);
     mesh->index_count = (uint32_t)index_count;
     mesh->vertex_bytes = vertex_bytes;
-    mesh->vertex_state = skinned ? TB_RHI_STATE_SHADER_READ : TB_RHI_STATE_VERTEX_INDEX;
+    mesh->vertex_state = skinned ? TB_RHI_STATE_SHADER_READ : TB_RHI_STATE_GEOMETRY;
+    mesh->ray_slot = tb_renderer_rays_add_mesh(renderer);
     mesh->cpu_vertices = tb_malloc(vertex_bytes);
     memcpy(mesh->cpu_vertices, vertices, vertex_bytes);
     tb_mesh_measure(mesh, skinned ? sizeof(tb_skinned_vertex) : sizeof(tb_mesh_vertex));
@@ -2079,15 +2124,16 @@ void tb_renderer_mesh_init(tb_renderer *renderer, tb_mesh *mesh, const void *ver
     tb_list_push_back(&renderer->sources, &mesh->source.link);
     if (tb_rhi_buffer_create(renderer->device,
                              &(tb_rhi_buffer_desc){.size = vertex_bytes,
-                                                   .usage = skinned ? TB_RHI_BUFFER_SHADER_READ
-                                                                    : TB_RHI_BUFFER_VERTEX,
+                                                   .usage = TB_RHI_BUFFER_SHADER_READ |
+                                                            (skinned ? 0u : TB_RHI_BUFFER_VERTEX),
                                                    .name = "mesh vertices"},
                              &mesh->vertices, &error) != TB_RHI_OK ||
-        tb_rhi_buffer_create(renderer->device,
-                             &(tb_rhi_buffer_desc){.size = index_bytes,
-                                                   .usage = TB_RHI_BUFFER_INDEX,
-                                                   .name = "mesh indices"},
-                             &mesh->indices, &error) != TB_RHI_OK ||
+        tb_rhi_buffer_create(
+            renderer->device,
+            &(tb_rhi_buffer_desc){.size = index_bytes,
+                                  .usage = TB_RHI_BUFFER_INDEX | TB_RHI_BUFFER_SHADER_READ,
+                                  .name = "mesh indices"},
+            &mesh->indices, &error) != TB_RHI_OK ||
         tb_mesh_upload(renderer->device, mesh, vertices, indices, &error) != TB_RHI_OK)
     {
         tb_fatal("renderer: no memory for a mesh: %s", error.message);
@@ -2127,6 +2173,7 @@ void tb_renderer_mesh_release(tb_renderer *renderer, tb_mesh *mesh)
     tb_list_remove(&mesh->source.link);
     tb_free(mesh->cpu_vertices);
     tb_free(mesh->cpu_indices);
+    tb_renderer_rays_remove_mesh(renderer, mesh->ray_slot);
     tb_rhi_buffer_destroy(renderer->device, mesh->vertices);
     tb_rhi_buffer_destroy(renderer->device, mesh->indices);
 }

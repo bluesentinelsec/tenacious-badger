@@ -4,7 +4,9 @@
 # here is compiled at run time, where the game allows it.
 #
 # Each line is one shader: its virtual path, its stage, its entry point, and
-# any defines, as NAME or NAME=VALUE. Add a shader with one line.
+# any defines, as NAME or NAME=VALUE. A field that begins with @ names a
+# backend that has what the shader needs, and keeps it out of the others'
+# libraries. Add a shader with one line.
 #
 # path                                  stage     entry point
 
@@ -22,6 +24,12 @@
 /Engine/Private/Material.hlsl            pixel     MainMaskedPS
 /Engine/Private/Mesh.hlsl                vertex    MainVS
 /Engine/Private/Mesh.hlsl                pixel     MainPS
+/Engine/Private/Denoise.hlsl            compute   AccumulateCS  @d3d12
+/Engine/Private/Denoise.hlsl            compute   FilterCS      @d3d12
+/Engine/Private/RayEffects.hlsl         compute   BounceCS      @d3d12
+/Engine/Private/RayEffects.hlsl         compute   ReflectionsCS @d3d12
+/Engine/Private/RayEffects.hlsl         compute   ShadowsCS     @d3d12
+/Engine/Private/RayGeometry.hlsl        compute   MainCS        @d3d12
 /Engine/Private/Shadow.hlsl              vertex    MainVS
 /Engine/Private/Shadow.hlsl              pixel     MainPS
 /Engine/Private/Skinning.hlsl            compute   MainCS

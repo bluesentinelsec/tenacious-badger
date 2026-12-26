@@ -13,7 +13,8 @@
 
 /* A line's fields: a path, a stage, an entry point, then its defines. */
 #define FIXED_FIELDS ((size_t)3)
-#define MOST_FIELDS (FIXED_FIELDS + TB_SHADER_MANIFEST_MAX_DEFINES)
+/* One more for its backend. */
+#define MOST_FIELDS (FIXED_FIELDS + TB_SHADER_MANIFEST_MAX_DEFINES + 1)
 
 typedef struct field
 {
@@ -43,6 +44,14 @@ static void report(reader *state, size_t line, size_t column, const char *messag
     diagnostic.message = message;
     (void)tb_array_push(state->diagnostics, &diagnostic);
     state->error_count++;
+}
+
+/* Report the field that is one define too many. */
+static void report_too_many(reader *state, size_t line, const field *extra)
+{
+    report(state, line, extra->column,
+           tb_fmt_string(&state->allocator, "a shader has at most %zu defines",
+                         TB_SHADER_MANIFEST_MAX_DEFINES));
 }
 
 static bool is_space(char character)
@@ -99,9 +108,7 @@ static bool split(reader *state, const char *line, size_t length, size_t number,
         }
         if (*count == MOST_FIELDS)
         {
-            report(state, number, start + 1,
-                   tb_fmt_string(&state->allocator, "a shader has at most %zu defines",
-                                 TB_SHADER_MANIFEST_MAX_DEFINES));
+            report_too_many(state, number, &(field){.column = start + 1});
             return false;
         }
         fields[*count].text = line + start;
@@ -156,6 +163,7 @@ static bool read_define(reader *state, const field *text, size_t number, tb_shad
 static void read_entry(reader *state, const field *fields, size_t count, size_t number)
 {
     tb_shader_manifest_entry entry = {0};
+    size_t first_define = FIXED_FIELDS;
     entry.line = number;
     if (count < FIXED_FIELDS)
     {
@@ -181,13 +189,30 @@ static void read_entry(reader *state, const field *fields, size_t count, size_t 
     }
     entry.path = copy_text(state, fields[0].text, fields[0].length);
     entry.entry_point = copy_text(state, fields[2].text, fields[2].length);
-    entry.define_count = count - FIXED_FIELDS;
+    if (count > FIXED_FIELDS && fields[FIXED_FIELDS].text[0] == '@')
+    {
+        const field *const backend = &fields[FIXED_FIELDS];
+        if (!is_identifier(backend->text + 1, backend->length - 1))
+        {
+            report_field(state, number, backend,
+                         "no backend: write @ and its name, such as @d3d12");
+            return;
+        }
+        entry.backend = copy_text(state, backend->text + 1, backend->length - 1);
+        first_define++;
+    }
+    if (count - first_define > TB_SHADER_MANIFEST_MAX_DEFINES)
+    {
+        report_too_many(state, number, &fields[count - 1]);
+        return;
+    }
+    entry.define_count = count - first_define;
     tb_shader_define *const defines =
         tb_arena_calloc(state->arena, entry.define_count == 0 ? 1 : entry.define_count,
                         sizeof(tb_shader_define), _Alignof(tb_shader_define));
     for (size_t index = 0; index < entry.define_count; index++)
     {
-        if (!read_define(state, &fields[FIXED_FIELDS + index], number, &defines[index]))
+        if (!read_define(state, &fields[first_define + index], number, &defines[index]))
         {
             return;
         }

@@ -155,11 +155,12 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
     recording->renderer = renderer;
     recording->caster = SIZE_MAX;
     recording->side = 0;
-    if (renderer->quality.shadow_size == 0 || !renderer->deferred || renderer->draw_count == 0)
+    recording->caster = tb_shadow_caster(renderer);
+    if (renderer->quality.shadow_size == 0 || !renderer->deferred || renderer->draw_count == 0 ||
+        (renderer->rays.effects & (1u << TB_RAY_SHADOWS)) != 0)
     {
         return;
     }
-    recording->caster = tb_shadow_caster(renderer);
     if (recording->caster == SIZE_MAX && renderer->light_count > 0)
     {
         return;
@@ -277,7 +278,7 @@ void tb_renderer_shadows_record(tb_renderer *renderer, tb_shadow_recording *reco
     if (recording->skinned.vertices.id != 0)
     {
         pass.accesses[0] = (tb_render_graph_access){.buffer = recording->skinned.vertices,
-                                                    .state = TB_RHI_STATE_VERTEX_INDEX};
+                                                    .state = TB_RHI_STATE_GEOMETRY};
         pass.access_count = 1;
     }
     pass.depth = (tb_render_graph_depth){.texture = recording->map, .load = TB_RHI_LOAD_CLEAR};

@@ -164,6 +164,10 @@ static void tb_d3d12_ray_instance(void *state, const tb_rhi_ray_instance *instan
     {
         desc.Flags |= D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_CULL_DISABLE;
     }
+    if (instance->cut_out)
+    {
+        desc.Flags |= D3D12_RAYTRACING_INSTANCE_FLAG_FORCE_NON_OPAQUE;
+    }
     if (instance->counter_clockwise)
     {
         desc.Flags |= D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_FRONT_COUNTERCLOCKWISE;
