@@ -365,28 +365,28 @@ typedef struct waited
 
 static void on_waited_begin(void *context)
 {
-    waited *const seen = context;
+    waited *const order = context;
 
-    seen->begun++;
+    order->begun++;
 }
 
 static bool on_waited_event(void *context, const tb_window_event *event)
 {
-    waited *const seen = context;
+    waited *const order = context;
 
     (void)event;
-    seen->events++;
-    TB_TEST_EXPECT_INT(seen->begun, >, seen->frames);
+    order->events++;
+    TB_TEST_EXPECT_INT(order->begun, >, order->frames);
     return false;
 }
 
 static void on_waited_frame(void *context, const tb_game_time *time)
 {
-    waited *const seen = context;
+    waited *const order = context;
 
     (void)time;
-    TB_TEST_EXPECT_INT(seen->begun, >, seen->frames);
-    seen->frames++;
+    TB_TEST_EXPECT_INT(order->begun, >, order->frames);
+    order->frames++;
 }
 
 /* Every frame begins once, before its events are read, so that what waits
@@ -395,7 +395,7 @@ static void on_waited_frame(void *context, const tb_game_time *time)
 TB_TEST(game_loop_refresh, a_frame_begins_before_its_events_are_read)
 {
     game played = {.state = open_drag()};
-    waited seen = {0};
+    waited order = {0};
     fixture made = make_loop(&played, "display.frame_limit = 0\n");
 
     tb_game_loop_destroy(made.loop);
@@ -406,12 +406,12 @@ TB_TEST(game_loop_refresh, a_frame_begins_before_its_events_are_read)
                                                             .callbacks = {.begin = on_waited_begin,
                                                                           .event = on_waited_event,
                                                                           .frame = on_waited_frame,
-                                                                          .context = &seen}});
+                                                                          .context = &order}});
     played.state->held_refreshes = 2;
     TB_TEST_EXPECT(tb_game_loop_step(made.loop));
-    TB_TEST_EXPECT_INT(seen.begun, ==, 3);
-    TB_TEST_EXPECT_INT(seen.frames, ==, 3);
-    TB_TEST_EXPECT_INT(seen.events, >=, 2);
+    TB_TEST_EXPECT_INT(order.begun, ==, 3);
+    TB_TEST_EXPECT_INT(order.frames, ==, 3);
+    TB_TEST_EXPECT_INT(order.events, >=, 2);
     release_loop(&made);
     close_drag(played.state);
 }
