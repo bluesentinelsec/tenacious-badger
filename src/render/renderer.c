@@ -171,12 +171,19 @@ tb_rhi_result tb_renderer_pipeline(tb_renderer *renderer, const char *path, cons
                                    tb_rhi_graphics_pipeline_desc *desc, tb_rhi_pipeline *pipeline,
                                    tb_rhi_error *error)
 {
+    return tb_renderer_pipeline_of(renderer, path, source, "MainPS", desc, pipeline, error);
+}
+
+tb_rhi_result tb_renderer_pipeline_of(tb_renderer *renderer, const char *path, const char *source,
+                                      const char *pixel_entry, tb_rhi_graphics_pipeline_desc *desc,
+                                      tb_rhi_pipeline *pipeline, tb_rhi_error *error)
+{
     tb_rhi_result result = tb_renderer_shader(renderer, path, source, "MainVS", TB_RHI_STAGE_VERTEX,
                                               &desc->vertex, error);
 
     if (result == TB_RHI_OK)
     {
-        result = tb_renderer_shader(renderer, path, source, "MainPS", TB_RHI_STAGE_PIXEL,
+        result = tb_renderer_shader(renderer, path, source, pixel_entry, TB_RHI_STAGE_PIXEL,
                                     &desc->pixel, error);
     }
     if (result == TB_RHI_OK)
@@ -611,11 +618,11 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     }
     /* Build every active pass before releasing the window. The source
      * descriptors carry shader identities for both directions of a switch. */
-    tb_rhi_pipeline *const active[] = {&renderer->mesh_pipeline,     &renderer->line_pipeline,
-                                       &renderer->line_top_pipeline, &renderer->material_pipeline,
-                                       &renderer->sky_pipeline,      &renderer->lighting_pipeline,
-                                       &renderer->tonemap_pipeline,  &renderer->upscale_pipeline,
-                                       &renderer->temporal_pipeline, &renderer->canvas_pipeline};
+    tb_rhi_pipeline *const active[] = {
+        &renderer->mesh_pipeline,     &renderer->line_pipeline,      &renderer->line_top_pipeline,
+        &renderer->material_pipeline, &renderer->two_sided_pipeline, &renderer->masked_pipeline,
+        &renderer->sky_pipeline,      &renderer->lighting_pipeline,  &renderer->tonemap_pipeline,
+        &renderer->upscale_pipeline,  &renderer->temporal_pipeline,  &renderer->canvas_pipeline};
     tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
     for (size_t i = 0; i < sizeof(active) / sizeof(active[0]); i++)
     {
@@ -1392,25 +1399,33 @@ static void tb_renderer_record_lines(tb_renderer_recording *recording,
     tb_rhi_cmd_draw(pass->list, (uint32_t)renderer->lines[layer].count, 1, 0, 0);
 }
 
-/* Draw the frame's meshes with a pipeline, skipping those whose constants
- * did not fit in the frame's uploads. */
+/* Draw the frame's meshes, each with the pipeline its material asks for,
+ * or, without bindless resources, all with one, skipping those whose
+ * constants did not fit in the frame's uploads. */
 static void tb_renderer_record_draws(tb_renderer_recording *recording,
-                                     const tb_render_graph_pass_context *pass,
-                                     tb_rhi_pipeline pipeline)
+                                     const tb_render_graph_pass_context *pass)
 {
     tb_renderer *const renderer = recording->renderer;
     const tb_renderer_frame *const frame = &renderer->frames[renderer->slot];
     const tb_rhi_buffer skinned = recording->skinned.id != 0
                                       ? tb_render_graph_rhi_buffer(pass->graph, recording->skinned)
                                       : (tb_rhi_buffer){0};
+    tb_rhi_pipeline bound = {0};
 
-    tb_rhi_cmd_pipeline(pass->list, pipeline);
     for (size_t index = 0; index < renderer->draw_count; index++)
     {
         const tb_renderer_draw *const draw = &renderer->draws[index];
         if (draw->constants == UINT64_MAX)
         {
             continue; /* the frame's uploads ran out */
+        }
+        const tb_rhi_pipeline pipeline = renderer->deferred
+                                             ? tb_renderer_material_pipeline(renderer, draw)
+                                             : renderer->mesh_pipeline;
+        if (pipeline.index != bound.index || pipeline.generation != bound.generation)
+        {
+            tb_rhi_cmd_pipeline(pass->list, pipeline);
+            bound = pipeline;
         }
         tb_rhi_cmd_constant_buffer(pass->list, 0, frame->upload, draw->constants);
         if (draw->skinned_on_cpu)
@@ -1458,7 +1473,7 @@ static void tb_renderer_record_scene(const tb_render_graph_pass_context *pass)
     tb_renderer_recording *const recording = pass->context;
 
     tb_renderer_cmd_viewport(recording->renderer, pass->list);
-    tb_renderer_record_draws(recording, pass, recording->renderer->mesh_pipeline);
+    tb_renderer_record_draws(recording, pass);
     tb_renderer_record_customs(recording, pass);
     tb_renderer_record_lines(recording, pass, 0);
 }
@@ -1477,7 +1492,7 @@ static void tb_renderer_record_gbuffer(const tb_render_graph_pass_context *pass)
 {
     tb_renderer_recording *const recording = pass->context;
 
-    tb_renderer_record_draws(recording, pass, recording->renderer->material_pipeline);
+    tb_renderer_record_draws(recording, pass);
 }
 
 static uint32_t tb_renderer_graph_index(const tb_render_graph_pass_context *pass,
@@ -1496,7 +1511,8 @@ static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass
         .base_color = tb_renderer_graph_index(pass, recording->gbuffer[0]),
         .normal = tb_renderer_graph_index(pass, recording->gbuffer[1]),
         .surface = tb_renderer_graph_index(pass, recording->gbuffer[2]),
-        .depth = tb_renderer_graph_index(pass, recording->depth)};
+        .depth = tb_renderer_graph_index(pass, recording->depth),
+        .emissive = tb_renderer_graph_index(pass, recording->gbuffer[3])};
 
     tb_renderer_lighting_record(recording->renderer, pass->list, recording->lighting, &indices);
 }
@@ -1588,9 +1604,10 @@ static void tb_renderer_add_forward_passes(tb_renderer *renderer, tb_renderer_re
 static void tb_renderer_add_gbuffer_pass(tb_renderer *renderer, tb_renderer_recording *recording)
 {
     static const tb_rhi_format formats[TB_RENDERER_GBUFFER_TARGETS] = {
-        TB_RENDERER_BASE_COLOR_FORMAT, TB_RENDERER_NORMAL_FORMAT, TB_RENDERER_SURFACE_FORMAT};
+        TB_RENDERER_BASE_COLOR_FORMAT, TB_RENDERER_NORMAL_FORMAT, TB_RENDERER_SURFACE_FORMAT,
+        TB_RENDERER_EMISSIVE_FORMAT};
     static const char *const names[TB_RENDERER_GBUFFER_TARGETS] = {"base color", "normal",
-                                                                   "surface"};
+                                                                   "surface", "emissive"};
     tb_render_graph_pass pass = {
         .name = "gbuffer", .execute = tb_renderer_record_gbuffer, .context = recording};
 

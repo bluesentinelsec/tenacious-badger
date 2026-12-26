@@ -821,7 +821,9 @@ stream is externally synchronized, as streams are, and so is a reader.
 `badger/model.h` reads a 3D model whole: its meshes, materials and images,
 the hierarchy of its nodes, its skins and its animations. It is plain data
 on the CPU, the primitive layer, which knows nothing of a renderer: a caller
-draws it, collides with it, or bakes it into something else.
+draws it, collides with it, or bakes it into something else. The productivity
+layer over it, `badger/render_model.h`, loads and
+[draws a model](renderer.md#models) in two calls.
 
 ```c
 tb_model *hero = NULL;

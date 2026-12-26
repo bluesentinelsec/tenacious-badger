@@ -383,6 +383,8 @@ set(TB_TEST_CASE_SOURCES
     render/image_load_test.c
     render/light_test.c
     render/material_test.c
+    render/render_model_sample.c
+    render/render_model_test.c
     render/quality_test.c
     render/text_test.c
     render/viewport_test.c
@@ -488,7 +490,7 @@ if(WIN32)
     list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_d3d12_test.c ${TB_RHI_SHADER_SOURCE}
         rhi/rhi_d3d11_test.c
         render/canvas_d3d12_test.c render/golden.c render/lighting_d3d12_test.c ${TB_GOLDEN_SOURCE}
-        render/material_d3d12_test.c
+        render/material_d3d12_test.c render/render_model_d3d12_test.c
         render/renderer_d3d12_test.c render/resize_d3d12_test.c render/skinning_d3d12_test.c
         render/sky_d3d12_test.c
         render/text_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c

@@ -373,6 +373,38 @@ static uint32_t heap_slot(msl_writer *writer, const tb_shader_form_function *fn,
     return element;
 }
 
+/* Whether an expression is a matrix, or a pointer to one. */
+static bool is_matrix(const msl_writer *writer, uint32_t index)
+{
+    const tb_shader_form_expression *const expr =
+        tb_shader_form_expression_at(writer->function, index);
+
+    return tb_shader_form_type_at(writer->form, expr->type)->kind == TB_SHADER_FORM_MATRIX;
+}
+
+/* Whether a pointer is to a row, or a component, of a matrix. */
+static bool is_in_matrix(const msl_writer *writer, const tb_shader_form_expression *pointer)
+{
+    while (pointer->kind == TB_SHADER_FORM_ACCESS || pointer->kind == TB_SHADER_FORM_ACCESS_INDEX)
+    {
+        if (is_matrix(writer, pointer->operands[0]))
+        {
+            return true;
+        }
+        pointer = tb_shader_form_expression_at(writer->function, pointer->operands[0]);
+    }
+    return false;
+}
+
+/* A row of a matrix, which HLSL's index names: the native languages' names a
+ * column, so the row is gathered from the four. */
+static const char *matrix_row(msl_writer *writer, const char *matrix, const char *row)
+{
+    return tb_fmt_string(&writer->allocator, "%s(%s[0][%s],%s[1][%s],%s[2][%s],%s[3][%s])",
+                         writer->glsl ? "vec4" : "float4", matrix, row, matrix, row, matrix, row,
+                         matrix, row);
+}
+
 static const char *expression(msl_writer *writer, const tb_shader_form_expression *expr)
 {
     static const char *const operators[] = {"",   "-",  "!",  "~",  "+", "-", "*",  "/",
@@ -410,6 +442,11 @@ static const char *expression(msl_writer *writer, const tb_shader_form_expressio
             }
             return tb_fmt_string(allocator, "%s.m%u", values[expr->operands[0]], expr->index);
         }
+        if (type->kind == TB_SHADER_FORM_MATRIX)
+        {
+            return matrix_row(writer, values[expr->operands[0]],
+                              tb_fmt_string(allocator, "%u", expr->index));
+        }
         return tb_fmt_string(allocator, "%s[%u]", values[expr->operands[0]], expr->index);
     }
     case TB_SHADER_FORM_CONVERT:
@@ -419,6 +456,12 @@ static const char *expression(msl_writer *writer, const tb_shader_form_expressio
     case TB_SHADER_FORM_COMPOSE: {
         const char *const args = arguments(writer, expr->first_operand, expr->operand_count);
         const tb_shader_form_type *const type = tb_shader_form_type_at(writer->form, expr->type);
+        if (type->kind == TB_SHADER_FORM_MATRIX)
+        {
+            /* Made of rows, where the native languages take columns. */
+            return tb_fmt_string(allocator, "transpose(%s(%s))", type_name(writer, expr->type),
+                                 args);
+        }
         return tb_fmt_string(
             allocator, type->kind == TB_SHADER_FORM_STRUCT && !writer->glsl ? "%s{%s}" : "%s(%s)",
             type_name(writer, expr->type), args);
@@ -437,6 +480,10 @@ static const char *expression(msl_writer *writer, const tb_shader_form_expressio
         return tb_fmt_string(allocator, "(%s %s %s)", values[expr->operands[0]],
                              operators[expr->op], values[expr->operands[1]]);
     case TB_SHADER_FORM_ACCESS:
+        if (is_matrix(writer, expr->operands[0]))
+        {
+            return matrix_row(writer, values[expr->operands[0]], values[expr->operands[1]]);
+        }
         return tb_fmt_string(allocator, "%s[%s]", values[expr->operands[0]],
                              values[expr->operands[1]]);
     case TB_SHADER_FORM_SWIZZLE: {
@@ -536,6 +583,11 @@ static void block(msl_writer *writer, uint32_t index)
                        writer->values[stmt->operands[1]], coord,
                        array ? tb_fmt_string(&writer->allocator, ",uint(%s.z)", coord) : "");
                 break;
+            }
+            if (is_in_matrix(writer, ptr))
+            {
+                writer->reason = "GLSL and Metal output cannot write part of a matrix";
+                return;
             }
             append(writer, "    %s = %s;\n", writer->values[stmt->operands[0]],
                    writer->values[stmt->operands[1]]);
@@ -724,6 +776,16 @@ static void helper_signature(msl_writer *w, const tb_shader_form_function *fn, u
     append(w, "%s%s)", count && w->context_params[0] ? ", " : "", w->context_params);
 }
 
+/* Whether a parameter is a pixel shader's `bool front : SV_IsFrontFace`. */
+static bool is_front_face(const tb_shader_form_parameter *parameter,
+                          const tb_shader_form_type *type, bool pixel)
+{
+    return pixel && parameter->semantic != NULL &&
+           tb_str_equal(parameter->semantic, "SV_IsFrontFace") &&
+           parameter->direction == TB_SHADER_FORM_IN && type->kind == TB_SHADER_FORM_SCALAR &&
+           type->scalar == TB_SHADER_SCALAR_BOOL;
+}
+
 static void write_source(msl_writer *writer, const tb_shader_reflection *reflection,
                          tb_arena *arena)
 {
@@ -751,7 +813,9 @@ static void write_source(msl_writer *writer, const tb_shader_reflection *reflect
         return;
     }
     const size_t params = tb_array_length(fn->parameters);
-    const uint32_t input = params == 1
+    /* A pixel shader may take more after what is interpolated. */
+    const bool has_input = params == 1 || (params > 1 && !vertex && !compute);
+    const uint32_t input = has_input
                                ? TB_ARRAY_AT(fn->parameters, tb_shader_form_parameter, 0)->type
                                : TB_SHADER_FORM_NONE;
     writer->vertex_input = vertex ? input : TB_SHADER_FORM_NONE;
@@ -976,9 +1040,13 @@ static void write_source(msl_writer *writer, const tb_shader_reflection *reflect
             append(writer, "uint3 p%zu [[thread_position_in_grid]]", i);
         }
         else if (type->kind == TB_SHADER_FORM_STRUCT && p->direction == TB_SHADER_FORM_IN &&
-                 params == 1)
+                 (params == 1 || (!compute && !vertex && i == 0)))
         {
             append(writer, "%s p%zu [[stage_in]]", type_name(writer, p->type), i);
+        }
+        else if (is_front_face(p, type, !compute && !vertex))
+        {
+            append(writer, "bool p%zu [[front_facing]]", i);
         }
         else if (vertex && p->semantic &&
                  (tb_str_equal(p->semantic, "SV_VertexID") ||
@@ -992,7 +1060,8 @@ static void write_source(msl_writer *writer, const tb_shader_reflection *reflect
         else
         {
             writer->reason =
-                "Metal output needs a stage input struct or an unsigned vertex or instance ID";
+                "Metal output needs a stage input struct, an unsigned vertex or instance ID, or "
+                "whether a pixel is of a front face";
             return;
         }
     }
@@ -1194,6 +1263,10 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
                  vertex)
         {
             value = gl_input(w, p->semantic, true);
+        }
+        else if (is_front_face(p, type, !vertex))
+        {
+            value = "gl_FrontFacing";
         }
         else
         {

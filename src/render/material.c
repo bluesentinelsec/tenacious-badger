@@ -42,6 +42,13 @@ struct tb_material
     float roughness;
     float metallic;
     tb_vec2 uv_scale;
+    tb_vec2 uv_offset;
+    uint32_t occlusion;
+    uint32_t emissive;
+    tb_vec3 emissive_factor;
+    float occlusion_strength;
+    float alpha_cutoff;
+    bool double_sided;
     bool unlit;
 };
 
@@ -53,9 +60,16 @@ typedef struct tb_material_constants
     tb_mat4 model;
     tb_vec4 color;        /* the base color factor */
     tb_vec4 surface;      /* roughness, metallic, normal scale, and 1 for lit or 0 for unlit */
-    tb_vec4 uv;           /* the scale of the texture coordinates */
+    tb_vec4 uv;           /* the scale of the texture coordinates, then their offset */
     uint32_t textures[4]; /* base color, normal, metallic-roughness, sampler */
+    tb_vec4 emissive;     /* the emissive factor, and the alpha cutoff */
+    tb_vec4 extra;        /* the occlusion's strength */
+    uint32_t more[4];     /* occlusion, emissive, and the draw's flags */
 } tb_material_constants;
+
+/* The flags of `more`, as the material shader's FLAG_ macros. */
+#define TB_MATERIAL_FLAG_TWO_SIDED 1u
+#define TB_MATERIAL_FLAG_MIRRORED 2u
 
 TB_STATIC_ASSERT(sizeof(tb_material_constants) <= 256u, "a draw's constants in 256 bytes");
 
@@ -408,6 +422,13 @@ tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *d
     material->roughness = desc->roughness;
     material->metallic = desc->metallic;
     material->uv_scale = desc->uv_scale;
+    material->uv_offset = desc->uv_offset;
+    material->occlusion = tb_material_index(desc->occlusion, renderer->material_white);
+    material->occlusion_strength = desc->occlusion_strength;
+    material->emissive = tb_material_index(desc->emissive, renderer->material_white);
+    material->emissive_factor = desc->emissive_factor;
+    material->alpha_cutoff = desc->alpha_cutoff;
+    material->double_sided = desc->double_sided;
     material->unlit = desc->unlit;
     return material;
 }
@@ -438,6 +459,31 @@ void tb_renderer_draw_mesh_material(tb_renderer *renderer, const tb_mesh *mesh, 
     tb_renderer_add_draw(renderer, &draw);
 }
 
+/* Whether a transform mirrors what it places, which turns its triangles over. */
+static bool tb_transform_mirrors(const tb_mat4 *transform)
+{
+    const tb_vec4 *const columns = transform->columns;
+    const tb_vec3 x = {columns[0].x, columns[0].y, columns[0].z};
+    const tb_vec3 y = {columns[1].x, columns[1].y, columns[1].z};
+    const tb_vec3 z = {columns[2].x, columns[2].y, columns[2].z};
+
+    return tb_vec3_dot(tb_vec3_cross(x, y), z) < 0.0f;
+}
+
+tb_rhi_pipeline tb_renderer_material_pipeline(const tb_renderer *renderer,
+                                              const tb_renderer_draw *draw)
+{
+    const tb_material *const material = draw->material;
+    const bool two_sided = material != NULL && material->double_sided;
+    const bool cut_out = material != NULL && material->alpha_cutoff > 0.0f;
+
+    if (cut_out || (!two_sided && tb_transform_mirrors(&draw->transform)))
+    {
+        return renderer->masked_pipeline;
+    }
+    return two_sided ? renderer->two_sided_pipeline : renderer->material_pipeline;
+}
+
 uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_draw *draw,
                                      tb_mat4 clip)
 {
@@ -449,6 +495,12 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
     constants.model = draw->transform;
     constants.color = draw->color;
     constants.textures[3] = tb_rhi_sampler_index(renderer->device, renderer->material_sampler);
+    constants.more[0] = renderer->material_white->index;
+    constants.more[1] = renderer->material_white->index;
+    if (tb_transform_mirrors(&draw->transform))
+    {
+        constants.more[2] |= TB_MATERIAL_FLAG_MIRRORED;
+    }
     if (material == NULL)
     {
         /* A color is drawn as a material of it with no textures would be:
@@ -463,7 +515,17 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
     }
     constants.surface =
         (tb_vec4){material->roughness, material->metallic, material->normal_scale, lit};
-    constants.uv = (tb_vec4){material->uv_scale.x, material->uv_scale.y, 0.0f, 0.0f};
+    constants.uv = (tb_vec4){material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
+                             material->uv_offset.y};
+    constants.emissive = (tb_vec4){material->emissive_factor.x, material->emissive_factor.y,
+                                   material->emissive_factor.z, material->alpha_cutoff};
+    constants.extra = (tb_vec4){material->occlusion_strength, 0.0f, 0.0f, 0.0f};
+    constants.more[0] = material->occlusion;
+    constants.more[1] = material->emissive;
+    if (material->double_sided)
+    {
+        constants.more[2] |= TB_MATERIAL_FLAG_TWO_SIDED;
+    }
     constants.textures[0] = material->base_color;
     constants.textures[1] = material->normal;
     constants.textures[2] = material->metallic_roughness;
@@ -523,11 +585,27 @@ static tb_rhi_result tb_material_pipelines(tb_renderer *renderer, tb_rhi_error *
     desc.colors[0] = TB_RENDERER_BASE_COLOR_FORMAT;
     desc.colors[1] = TB_RENDERER_NORMAL_FORMAT;
     desc.colors[2] = TB_RENDERER_SURFACE_FORMAT;
+    desc.colors[3] = TB_RENDERER_EMISSIVE_FORMAT;
     desc.color_count = TB_RENDERER_GBUFFER_TARGETS;
     desc.depth = TB_RENDERER_DEPTH_FORMAT;
     desc.name = "material";
     result = tb_renderer_pipeline(renderer, "/Engine/Private/Material.hlsl", NULL, &desc,
                                   &renderer->material_pipeline, error);
+    if (result != TB_RHI_OK)
+    {
+        return result;
+    }
+    desc.cull = TB_RHI_CULL_NONE;
+    desc.name = "material, two-sided";
+    result = tb_renderer_pipeline(renderer, "/Engine/Private/Material.hlsl", NULL, &desc,
+                                  &renderer->two_sided_pipeline, error);
+    if (result != TB_RHI_OK)
+    {
+        return result;
+    }
+    desc.name = "material, masked";
+    result = tb_renderer_pipeline_of(renderer, "/Engine/Private/Material.hlsl", NULL,
+                                     "MainMaskedPS", &desc, &renderer->masked_pipeline, error);
     if (result != TB_RHI_OK)
     {
         return result;
@@ -629,6 +707,8 @@ void tb_renderer_materials_destroy(tb_renderer *renderer)
     renderer->material_white = NULL;
     renderer->material_flat = NULL;
     tb_rhi_pipeline_destroy(renderer->device, renderer->material_pipeline);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->two_sided_pipeline);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->masked_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, renderer->mip_pipeline);
     tb_rhi_sampler_destroy(renderer->device, renderer->material_sampler);
 }

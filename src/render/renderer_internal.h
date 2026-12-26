@@ -31,12 +31,14 @@ struct tb_shader_library;
 #define TB_RENDERER_DEPTH_FORMAT TB_RHI_FORMAT_D32_FLOAT
 /* The raster lighting mode's targets: the scene's light, in linear HDR,
  * and the G-buffer's base color, octahedral normal, and surface (metallic,
- * roughness, ambient occlusion, and 1 for lit or 0 for unlit). */
+ * roughness, ambient occlusion, and 1 for lit or 0 for unlit), and the
+ * light it gives. */
 #define TB_RENDERER_SCENE_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
 #define TB_RENDERER_BASE_COLOR_FORMAT TB_RHI_FORMAT_R8G8B8A8_SRGB
 #define TB_RENDERER_NORMAL_FORMAT TB_RHI_FORMAT_R16G16_FLOAT
 #define TB_RENDERER_SURFACE_FORMAT TB_RHI_FORMAT_R8G8B8A8_UNORM
-#define TB_RENDERER_GBUFFER_TARGETS 3u
+#define TB_RENDERER_EMISSIVE_FORMAT TB_RHI_FORMAT_R11G11B10_FLOAT
+#define TB_RENDERER_GBUFFER_TARGETS 4u
 /* The render scale's bounds. */
 #define TB_RENDERER_MIN_RENDER_SCALE 0.25f
 #define TB_RENDERER_MAX_RENDER_SCALE 2.0f
@@ -258,12 +260,16 @@ struct tb_renderer
     tb_renderer_lines lines[2];
 
     tb_rhi_pipeline material_pipeline; /* into the G-buffer; none without bindless */
-    tb_rhi_pipeline mip_pipeline;      /* none without bindless resources */
-    tb_rhi_sampler material_sampler;   /* trilinear, repeating, anisotropic */
-    uint32_t anisotropy;               /* of material_sampler */
-    uint32_t anisotropy_wanted;        /* from the next frame on */
-    tb_texture *material_white;        /* what a material without a texture samples */
-    tb_texture *material_flat;         /* the normal map of a material without one */
+    /* The same, of a material seen from behind too, and of one cut out by
+     * its alpha or of a mesh that is mirrored. */
+    tb_rhi_pipeline two_sided_pipeline;
+    tb_rhi_pipeline masked_pipeline;
+    tb_rhi_pipeline mip_pipeline;    /* none without bindless resources */
+    tb_rhi_sampler material_sampler; /* trilinear, repeating, anisotropic */
+    uint32_t anisotropy;             /* of material_sampler */
+    uint32_t anisotropy_wanted;      /* from the next frame on */
+    tb_texture *material_white;      /* what a material without a texture samples */
+    tb_texture *material_flat;       /* the normal map of a material without one */
 
     tb_sky sky;                   /* behind every frame, until changed */
     tb_rhi_pipeline sky_pipeline; /* none without bindless resources */
@@ -362,6 +368,11 @@ tb_rhi_result tb_renderer_pipeline(tb_renderer *renderer, const char *path, cons
                                    tb_rhi_graphics_pipeline_desc *desc, tb_rhi_pipeline *pipeline,
                                    tb_rhi_error *error);
 
+/* The same, with a pixel shader of another entry point than MainPS. */
+tb_rhi_result tb_renderer_pipeline_of(tb_renderer *renderer, const char *path, const char *source,
+                                      const char *pixel_entry, tb_rhi_graphics_pipeline_desc *desc,
+                                      tb_rhi_pipeline *pipeline, tb_rhi_error *error);
+
 /* Write bytes to this frame's uploads at an alignment; their offset, or
  * UINT64_MAX when they are full. */
 uint64_t tb_renderer_upload(tb_renderer *renderer, const void *data, size_t size,
@@ -419,6 +430,11 @@ tb_renderer_draw tb_renderer_material_draw(const tb_mesh *mesh, tb_mat4 transfor
 uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_draw *draw,
                                      tb_mat4 clip);
 
+/* The pipeline that draws a draw into the G-buffer: by its material's sides
+ * and cutoff, and by whether its transform mirrors it. */
+tb_rhi_pipeline tb_renderer_material_pipeline(const tb_renderer *renderer,
+                                              const tb_renderer_draw *draw);
+
 /* A texture's bindless index, and whether it is a cube map. */
 uint32_t tb_texture_bindless_index(const tb_texture *texture);
 bool tb_texture_is_cube(const tb_texture *texture);
@@ -453,6 +469,7 @@ typedef struct tb_renderer_gbuffer_indices
     uint32_t normal;
     uint32_t surface;
     uint32_t depth;
+    uint32_t emissive;
 } tb_renderer_gbuffer_indices;
 
 /* Write the lighting pass's constants, and the frame's lights (at most the

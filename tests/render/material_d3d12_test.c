@@ -400,3 +400,124 @@ TB_TEST(material_frame, a_normal_maps_up_is_up_on_opengl)
     golden_skip_without_backend(tb_test_backend);
     a_normal_maps_up_is_up_case();
 }
+
+/* What a material says of its sides, its cutouts and its own light, each on
+ * a small quad of a row. */
+enum
+{
+    ROW_PLAIN,
+    ROW_BEHIND,          /* one side, seen from behind: nothing */
+    ROW_TWO_SIDED,       /* two sides, seen from behind: lit as from the front */
+    ROW_MIRRORED,        /* one side, mirrored: its front is still its front */
+    ROW_MIRRORED_BEHIND, /* and its back still its back */
+    ROW_CUT,             /* its left half cut out */
+    ROW_EMISSIVE,        /* black, giving green light */
+    ROW_OCCLUDED,        /* no light from the sky */
+    ROW_TILTED_UP,       /* leaning back, toward the light from above */
+    ROW_TILTED_DOWN,     /* leaning forward, away from it */
+    ROW_COUNT
+};
+
+static void sides_cutouts_and_light_case(void)
+{
+    static const uint8_t halves[2 * 4] = {255, 255, 255, 0, 255, 255, 255, 255};
+    static const uint8_t dark[4] = {0, 0, 0, 255};
+    const float spacing = 0.26f;
+    const tb_quat around = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI);
+    screen opened = {0};
+    tb_texture *cut = NULL;
+    tb_texture *occlusion = NULL;
+    tb_material *materials[ROW_COUNT] = {0};
+    tb_mat4 transforms[ROW_COUNT] = {0};
+    uint32_t across[ROW_COUNT] = {0};
+    const uint8_t *pixels = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    open_screen(&opened);
+    cut = tb_texture_create(opened.renderer,
+                            &(tb_texture_desc){.width = 2, .height = 1, .no_mipmaps = true}, halves,
+                            sizeof(halves));
+    occlusion = tb_texture_create(
+        opened.renderer, &(tb_texture_desc){.width = 1, .height = 1, .content = TB_TEXTURE_DATA},
+        dark, sizeof(dark));
+    for (int index = 0; index < ROW_COUNT; index++)
+    {
+        const bool turned =
+            index == ROW_BEHIND || index == ROW_TWO_SIDED || index == ROW_MIRRORED_BEHIND;
+        const bool mirrored = index == ROW_MIRRORED || index == ROW_MIRRORED_BEHIND;
+        tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+        desc.double_sided = index == ROW_TWO_SIDED;
+        if (index == ROW_CUT)
+        {
+            desc.base_color = cut;
+            desc.alpha_cutoff = 0.5f;
+        }
+        if (index == ROW_EMISSIVE)
+        {
+            desc.base_color_factor = (tb_vec4){0, 0, 0, 1};
+            desc.emissive_factor = (tb_vec3){0, 1, 0};
+        }
+        desc.occlusion = index == ROW_OCCLUDED ? occlusion : NULL;
+        materials[index] = tb_material_create(opened.renderer, &desc);
+        float lean = index == ROW_TILTED_UP ? -0.6f : 0.0f;
+        lean = index == ROW_TILTED_DOWN ? 0.6f : lean;
+        const tb_quat facing = turned ? around : tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, lean);
+        transforms[index] =
+            tb_mat4_from_trs((tb_vec3){((float)index - 4.5f) * spacing, 0, 0}, facing,
+                             (tb_vec3){mirrored ? -0.1f : 0.1f, 0.1f, 0.1f});
+    }
+    pixels = draw_quads(&opened, (const tb_material *const *)materials, transforms, ROW_COUNT,
+                        &width, &height);
+    for (int index = 0; index < ROW_COUNT; index++)
+    {
+        const float unit = (float)height * 0.5f;
+        across[index] = (uint32_t)((float)width * 0.5f + ((float)index - 4.5f) * spacing * unit);
+    }
+    const uint32_t middle = height / 2u;
+    const int plain = channel_at(pixels, width, across[ROW_PLAIN], middle, 1);
+    TB_TEST_EXPECT_INT(plain, >, 100);
+    TB_TEST_EXPECT(pixel_near(pixels, width, across[ROW_BEHIND], middle, 0, 0, 0, 1));
+    TB_TEST_EXPECT(
+        pixel_near(pixels, width, across[ROW_TWO_SIDED], middle, plain, plain, plain, 2));
+    TB_TEST_EXPECT(pixel_near(pixels, width, across[ROW_MIRRORED], middle, plain, plain, plain, 2));
+    TB_TEST_EXPECT(pixel_near(pixels, width, across[ROW_MIRRORED_BEHIND], middle, 0, 0, 0, 1));
+    /* A quad is a tenth of the view's height from its middle to its edge. */
+    const uint32_t half = height / 40u;
+    TB_TEST_EXPECT(pixel_near(pixels, width, across[ROW_CUT] - half, middle, 0, 0, 0, 1));
+    TB_TEST_EXPECT(
+        pixel_near(pixels, width, across[ROW_CUT] + half, middle, plain, plain, plain, 2));
+    const int green = channel_at(pixels, width, across[ROW_EMISSIVE], middle, 1);
+    TB_TEST_EXPECT_INT(abs(green - display_channel(1.0f)), <=, 6);
+    TB_TEST_EXPECT_INT(channel_at(pixels, width, across[ROW_EMISSIVE], middle, 2), <, green / 2);
+    TB_TEST_EXPECT_INT(channel_at(pixels, width, across[ROW_OCCLUDED], middle, 1), <, plain - 4);
+    TB_TEST_EXPECT_INT(channel_at(pixels, width, across[ROW_OCCLUDED], middle, 1), >, plain / 2);
+    TB_TEST_EXPECT_INT(channel_at(pixels, width, across[ROW_TILTED_UP], middle, 1), >, plain + 5);
+    TB_TEST_EXPECT_INT(channel_at(pixels, width, across[ROW_TILTED_DOWN], middle, 1), <, plain - 5);
+    for (int index = 0; index < ROW_COUNT; index++)
+    {
+        tb_material_destroy(opened.renderer, materials[index]);
+    }
+    tb_texture_destroy(opened.renderer, cut);
+    tb_texture_destroy(opened.renderer, occlusion);
+    close_screen(&opened);
+}
+
+TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    sides_cutouts_and_light_case();
+}
+
+TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    sides_cutouts_and_light_case();
+}
+
+TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    sides_cutouts_and_light_case();
+}

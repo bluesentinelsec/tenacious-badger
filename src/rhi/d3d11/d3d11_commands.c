@@ -661,6 +661,17 @@ static void tb_d3d11_unbind_graphics(tb_d3d11_replay *replay)
     }
 }
 
+/* Unbind the vertex buffers at a list's end: the next list may write one,
+ * as the next frame's skinning does. */
+static void tb_d3d11_unbind_vertices(ID3D11DeviceContext *context)
+{
+    ID3D11Buffer *const buffers[TB_RHI_VERTEX_BUFFERS] = {0};
+    const UINT zeros[TB_RHI_VERTEX_BUFFERS] = {0};
+
+    ID3D11DeviceContext_IASetVertexBuffers(context, 0, TB_RHI_VERTEX_BUFFERS, buffers, zeros,
+                                           zeros);
+}
+
 static void tb_d3d11_before_draw(tb_d3d11_replay *replay)
 {
     const tb_d3d11_pipeline *const pipeline = replay->pipeline;
@@ -1149,6 +1160,7 @@ tb_rhi_result tb_d3d11_submit(void *state, void *const *lists, size_t count, uin
         tb_d3d11_replay_list(&replay, lists[index]);
         tb_d3d11_unbind_graphics(&replay);
         tb_d3d11_unbind_compute(&replay);
+        tb_d3d11_unbind_vertices(device->context);
         ID3D11DeviceContext_OMSetRenderTargets(device->context, 0, NULL, NULL);
     }
     tb_d3d11_signal(device, submission);

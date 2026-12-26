@@ -1304,3 +1304,16 @@ meshes, materials, images, nodes, skins and animations, as plain data; its
 animations are clips that play on a skeleton of its nodes
 ([models](media.md#models)). A clip's channel may now follow a cubic spline,
 `TB_ANIM_CUBIC`, as glTF's do.
+
+A model file is loaded and drawn in two calls: `tb_render_model_load()` and
+`tb_renderer_draw_model()` (`badger/render_model.h`), posed by its own clips
+([drawing models](renderer.md#models)). Materials gain an occlusion texture,
+an emissive color and texture, an alpha cutoff, a second side, and an offset
+of their texture coordinates; start a description from `TB_MATERIAL_DESC_INIT`,
+whose defaults draw as before. A mesh scaled more one way than another is now
+lit by the right normals, and one a transform mirrors shows its front.
+
+On OpenGL and Metal, a shader's index of a matrix, `Model[1]`, now names its
+row, as HLSL's does, and a matrix made of vectors is made of rows; both took
+columns. Writing part of a matrix is refused on those backends. A pixel shader
+may ask there which face it is of, by `SV_IsFrontFace`.

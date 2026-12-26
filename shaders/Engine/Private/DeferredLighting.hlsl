@@ -11,9 +11,9 @@
 // go black. Point and spot lights
 // fall off by the inverse square of their distance, windowed to nothing at
 // their range; a spot's cone fades between its angles, squared, as
-// Unreal's do.
+// Unreal's do. What a surface gives of its own light is added at the end.
 #define PI 3.14159265
-struct GBufferIndices { uint BaseColor; uint Normal; uint Surface; uint Depth; };
+struct GBufferIndices { uint BaseColor; uint Normal; uint Surface; uint Depth; uint Emissive; };
 ConstantBuffer<GBufferIndices> GBuffer : register(b0);
 struct LightingConstants
 {
@@ -166,6 +166,7 @@ float4 MainPS(VertexOut input) : SV_Target
         color += Shade(diffuse, specular, a2, normal, view, to_light, n_dot_v) *
                  radiance.rgb * attenuation;
     }
+    Texture2D<float4> emissive_map = ResourceDescriptorHeap[GBuffer.Emissive];
     const float occlusion = surface.b;
     const float3 ambient = SkyLight(normal, 1.0);
     float3 reflection = ambient;
@@ -174,5 +175,6 @@ float4 MainPS(VertexOut input) : SV_Target
         reflection = SkyLight(reflect(-view, normal), roughness);
     }
     color += (ambient * diffuse + reflection * EnvironmentBRDF(specular, roughness, n_dot_v)) * occlusion;
+    color += emissive_map.Load(texel).rgb;
     return float4(color, 1);
 }

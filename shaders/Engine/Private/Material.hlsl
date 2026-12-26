@@ -8,11 +8,23 @@
 // the lighting pass lights: its base color; its normal, octahedrally
 // encoded (Cigolle et al., "A Survey of Efficient Representations for
 // Independent Unit Vectors", 2014); and its metallic, roughness, ambient
-// occlusion, and whether it is lit.
+// occlusion, and whether it is lit; and the light it gives.
+//
+// A normal goes to the world by the model matrix's cofactors, which keep it
+// square to a surface that is scaled more one way than another. A mesh that
+// is mirrored has its triangles turned over, so what the rasterizer calls
+// their front is their back.
+//
+// Two pixel shaders write the same surface. MainPS keeps every pixel, so
+// that depth is tested before it runs. MainMaskedPS cuts out what is below
+// the alpha cutoff, and the backs of a surface that has one side.
 struct MaterialConstants
 {
     float4x4 Clip; float4x4 Model; float4 Color; float4 Surface; float4 UV; uint4 Textures;
+    float4 Emissive; float4 Extra; uint4 More;
 };
+#define FLAG_TWO_SIDED 1u
+#define FLAG_MIRRORED 2u
 ConstantBuffer<MaterialConstants> Draw : register(b1);
 struct VertexIn { float3 Position : POSITION; float3 Normal : NORMAL; float2 UV : TEXCOORD0; };
 struct VertexOut
@@ -27,14 +39,21 @@ struct GBuffer
     float4 BaseColor : SV_Target0;
     float2 Normal : SV_Target1;
     float4 Surface : SV_Target2;
+    float4 Emissive : SV_Target3;
 };
 VertexOut MainVS(VertexIn input)
 {
     VertexOut output;
     output.Position = mul(Draw.Clip, float4(input.Position, 1));
     output.World = mul(Draw.Model, float4(input.Position, 1)).xyz;
-    output.Normal = mul(Draw.Model, float4(input.Normal, 0)).xyz;
-    output.UV = input.UV * Draw.UV.xy;
+    const float3 row0 = Draw.Model[0].xyz;
+    const float3 row1 = Draw.Model[1].xyz;
+    const float3 row2 = Draw.Model[2].xyz;
+    const float3 normal =
+        float3(dot(cross(row1, row2), input.Normal), dot(cross(row2, row0), input.Normal),
+               dot(cross(row0, row1), input.Normal));
+    output.Normal = (Draw.More.z & FLAG_MIRRORED) != 0 ? -normal : normal;
+    output.UV = input.UV * Draw.UV.xy + Draw.UV.zw;
     return output;
 }
 float3 BendNormal(float3 normal, float3 position, float2 uv, float3 bent)
@@ -64,22 +83,55 @@ float2 EncodeNormal(float3 normal)
     const float2 sign_of = float2(folded.x >= 0.0 ? 1.0 : -1.0, folded.y >= 0.0 ? 1.0 : -1.0);
     return (1.0 - abs(folded.yx)) * sign_of;
 }
-GBuffer MainPS(VertexOut input)
+bool FacesAway(bool front)
 {
-    Texture2D<float4> base_map = ResourceDescriptorHeap[Draw.Textures.x];
+    const bool mirrored = (Draw.More.z & FLAG_MIRRORED) != 0;
+    return front == mirrored;
+}
+GBuffer WriteSurface(VertexOut input, bool front, float4 base)
+{
     Texture2D<float4> normal_map = ResourceDescriptorHeap[Draw.Textures.y];
     Texture2D<float4> surface_map = ResourceDescriptorHeap[Draw.Textures.z];
+    Texture2D<float4> occlusion_map = ResourceDescriptorHeap[Draw.More.x];
+    Texture2D<float4> emissive_map = ResourceDescriptorHeap[Draw.More.y];
     SamplerState filter = SamplerDescriptorHeap[Draw.Textures.w];
-    const float4 base = base_map.Sample(filter, input.UV) * Draw.Color;
     float3 bent = normal_map.Sample(filter, input.UV).xyz * 2.0 - 1.0;
     bent.xy *= Draw.Surface.z;
-    const float3 normal =
-        BendNormal(normalize(input.Normal), input.World, input.UV, bent);
+    float3 facing = normalize(input.Normal);
+    if ((Draw.More.z & FLAG_TWO_SIDED) != 0 && FacesAway(front))
+    {
+        facing = -facing;
+    }
+    const float3 normal = BendNormal(facing, input.World, input.UV, bent);
+    const float occlusion =
+        1.0 + Draw.Extra.x * (occlusion_map.Sample(filter, input.UV).r - 1.0);
     const float4 surface = surface_map.Sample(filter, input.UV);
     GBuffer output;
     output.BaseColor = float4(saturate(base.rgb), 1);
     output.Normal = EncodeNormal(normal);
     output.Surface = float4(saturate(surface.b * Draw.Surface.y),
-                            saturate(surface.g * Draw.Surface.x), 1, Draw.Surface.w);
+                            saturate(surface.g * Draw.Surface.x), saturate(occlusion),
+                            Draw.Surface.w);
+    output.Emissive =
+        float4(emissive_map.Sample(filter, input.UV).rgb * Draw.Emissive.rgb, 1);
     return output;
+}
+float4 BaseColor(VertexOut input)
+{
+    Texture2D<float4> base_map = ResourceDescriptorHeap[Draw.Textures.x];
+    SamplerState filter = SamplerDescriptorHeap[Draw.Textures.w];
+    return base_map.Sample(filter, input.UV) * Draw.Color;
+}
+GBuffer MainPS(VertexOut input, bool front : SV_IsFrontFace)
+{
+    return WriteSurface(input, front, BaseColor(input));
+}
+GBuffer MainMaskedPS(VertexOut input, bool front : SV_IsFrontFace)
+{
+    const float4 base = BaseColor(input);
+    if (base.a < Draw.Emissive.w || ((Draw.More.z & FLAG_TWO_SIDED) == 0 && FacesAway(front)))
+    {
+        discard;
+    }
+    return WriteSurface(input, front, base);
 }
