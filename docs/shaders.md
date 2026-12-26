@@ -336,6 +336,12 @@ SamplerState sampler = SamplerDescriptorHeap[Draw.Sampler];
   heap, is an error that names the heap it comes from. DXC 1.8 compiles
   both, into a shader that reads the wrong kind of descriptor.
 
+Ray tracing's constants are built in, as DXC declares them for every shader
+model: `RAY_FLAG_*`, `RAYTRACING_PIPELINE_FLAG_*`, `CANDIDATE_*`,
+`COMMITTED_*` and `HIT_KIND_*`, each a constant `uint`. They go wherever HLSL
+asks for a constant, as `RayQuery<RAY_FLAG_CULL_NON_OPAQUE>` does. A shader
+that declares one again in the outermost scope is an error.
+
 **Not yet.** Templates come later, and so do these intrinsics: the
 tessellation factor functions, the packed 8-bit types and their `pack_` and
 `unpack_` functions, and the legacy `tex2D` family. The methods of

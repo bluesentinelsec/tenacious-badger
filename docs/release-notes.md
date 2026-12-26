@@ -1341,6 +1341,11 @@ the brightest directional light whose new `casts_shadow` is set, as
 macro has none. On OpenGL and Metal, a pixel shader may give no color and only
 discard, and on Apple's OpenGL a pipeline may have no pixel shader.
 
+The shader compiler knows HLSL's ray tracing constants (`RAY_FLAG_NONE`,
+`COMMITTED_TRIANGLE_HIT` and the rest), with DXC's values. A shader that
+defines one of them as a macro still compiles; one that declares it as a
+global of its own no longer does, as in DXC.
+
 The GPU's work is timed: `tb_render_graph_timings()` says how long each pass of
 the last finished frame took, and `tb_rhi_cmd_timestamp()` writes the GPU's
 clock from a command list ([how long passes take](render-graph.md#how-long-passes-take)).
