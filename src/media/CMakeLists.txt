@@ -1,5 +1,5 @@
-# Media: bitmaps and sounds in memory, and the image and WAV files they are
-# read from and written to.
+# Media: bitmaps, sounds and models in memory, and the image, WAV and glTF
+# files they are read from and written to.
 set(TB_MEDIA_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_bmp.c"
@@ -7,6 +7,12 @@ set(TB_MEDIA_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_png.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_png_write.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/bitmap_tga.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/model.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/model_gltf.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/model_gltf_accessor.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/model_gltf_material.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/model_gltf_mesh.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/model_gltf_scene.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sound.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sound_edit.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sprite.c"

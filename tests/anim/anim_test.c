@@ -123,6 +123,47 @@ TB_TEST(anim_clip, a_step_channel_holds_each_key)
     tb_skeleton_destroy(arm);
 }
 
+/* A cubic channel follows glTF's Hermite spline through its keys, leaving and
+ * reaching each by its tangents, a second's worth of motion each. */
+TB_TEST(anim_clip, a_cubic_channel_follows_its_tangents)
+{
+    static const float times[2] = {0.0f, 2.0f};
+    /* Each key: the tangent in, the value, the tangent out. */
+    static const float rises[2][9] = {{9, 9, 9, 0, 0, 0, 0, 1, 0}, {0, 3, 0, 0, 4, 0, 9, 9, 9}};
+    static const float turns[2][12] = {{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0},
+                                       {0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0}};
+    const tb_anim_channel channels[2] = {{.joint = 0,
+                                          .path = TB_ANIM_TRANSLATION,
+                                          .interpolation = TB_ANIM_CUBIC,
+                                          .times = times,
+                                          .values = rises[0],
+                                          .key_count = 2},
+                                         {.joint = 1,
+                                          .path = TB_ANIM_ROTATION,
+                                          .interpolation = TB_ANIM_CUBIC,
+                                          .times = times,
+                                          .values = turns[0],
+                                          .key_count = 2}};
+    tb_skeleton *const arm = make_arm();
+    tb_anim_clip *const clip =
+        tb_anim_clip_create(&(tb_anim_clip_desc){.channels = channels, .channel_count = 2});
+    tb_anim_transform pose[ARM_JOINTS] = {0};
+
+    TB_TEST_REQUIRE(arm != NULL && clip != NULL);
+    tb_anim_clip_sample(clip, arm, 0.0f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
+    expect_vec3(pose[0].translation, (tb_vec3){0, 0, 0});
+    /* Halfway: half the values, and an eighth of 2 s of the tangents' difference. */
+    tb_anim_clip_sample(clip, arm, 1.0f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
+    expect_vec3(pose[0].translation, (tb_vec3){0, 2.0f + (1.0f - 3.0f) * 2.0f / 8.0f, 0});
+    /* Values are brought to length 1, so the halves weigh alike. */
+    expect_rotation(pose[1].rotation, turn_about_z(TB_PI * 0.5f));
+    tb_anim_clip_sample(clip, arm, 2.0f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
+    expect_vec3(pose[0].translation, (tb_vec3){0, 4, 0});
+    expect_rotation(pose[1].rotation, turn_about_z(TB_PI));
+    tb_anim_clip_destroy(clip);
+    tb_skeleton_destroy(arm);
+}
+
 /* Looping wraps forward and back into [0, duration); clamping stops at
  * either end; a clip of no duration is always at 0. */
 TB_TEST(anim_clip, time_loops_and_clamps)

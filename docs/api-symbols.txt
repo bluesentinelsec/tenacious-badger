@@ -1622,6 +1622,12 @@ tb_mixer_stream_get_status
 tb_mixer_stream_space
 tb_mixer_stream_write
 tb_mixer_voice_active
+tb_model_contents_of
+tb_model_decode
+tb_model_destroy
+tb_model_find_clip
+tb_model_load
+tb_model_result_name
 tb_module_registry_add
 tb_module_registry_at
 tb_module_registry_count

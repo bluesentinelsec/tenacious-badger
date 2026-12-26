@@ -191,7 +191,11 @@ typedef enum tb_anim_path
 typedef enum tb_anim_interpolation
 {
     TB_ANIM_LINEAR, /**< Blends linearly; rotations by slerp. */
-    TB_ANIM_STEP    /**< Holds a key's value until the next. */
+    TB_ANIM_STEP,   /**< Holds a key's value until the next. */
+    /** A cubic Hermite spline, as glTF's `CUBICSPLINE` is. Each key has three
+     * sets of values, one after another: the tangent it is reached by, the
+     * value itself, and the tangent it is left by, both in units a second. */
+    TB_ANIM_CUBIC
 } tb_anim_interpolation;
 
 /** @brief What a time outside a clip's duration becomes. */
@@ -208,7 +212,8 @@ typedef struct tb_anim_channel
     tb_anim_path path;                   /**< What it moves. */
     tb_anim_interpolation interpolation; /**< Between keys. */
     const float *times;                  /**< Seconds; `key_count` of them, increasing; copied. */
-    const float *values;                 /**< 3 or 4 floats a key, as `path` says; copied. */
+    const float *values;                 /**< 3 or 4 floats a key, as `path` says, three times
+                                              as many for #TB_ANIM_CUBIC; copied. */
     size_t key_count;                    /**< At least 1. */
 } tb_anim_channel;
 

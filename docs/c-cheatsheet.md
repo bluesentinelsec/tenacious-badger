@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3142 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3148 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -898,6 +898,17 @@ Bitmaps: pixels in memory that the CPU reads and changes, and the image files th
 - `tb_bitmap_result tb_bitmap_write_png(bitmap, options, sink, error)`: Write a bitmap as a PNG file
 - `tb_bitmap_result tb_bitmap_write_tga(bitmap, compress, sink, error)`: Write a 32-bit TGA with straight alpha in top-left order
 - `const char *tb_bitmap_result_name(tb_bitmap_result result)`: A short name of a result, such as "malformed"
+
+### `badger/model.h`
+
+3D models in memory: meshes, materials, images, a hierarchy of nodes, skins and animations, and reading them from glTF 2.0 files.
+
+- `tb_model_result tb_model_decode(bytes, length, vfs, options, allocator, model, error)`: Decode a model file held in memory
+- `tb_model_result tb_model_load(vfs, path, options, allocator, model, error)`: Load a model file
+- `void tb_model_destroy(tb_model *model)`: Destroy a model and all it holds
+- `const tb_model_contents *tb_model_contents_of(const tb_model *model)`: What a model holds
+- `uint32_t tb_model_find_clip(const tb_model *model, const char *name)`: The first clip of a name
+- `const char *tb_model_result_name(tb_model_result result)`: Name a result
 
 ### `badger/material.h`
 

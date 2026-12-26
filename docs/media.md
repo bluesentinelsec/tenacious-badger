@@ -1,7 +1,8 @@
 # Media
 
 The `media` module holds what games are made of before the engine plays or
-draws them: bitmaps and sounds in memory, and the files they come in. Its
+draws them: bitmaps, sounds and 3D models in memory, and the files they come
+in. Its
 code lives in `src/media/`, and each kind of media has its own public
 header. Everything is the engine's own C; no image, audio or other media
 library is used.
@@ -814,3 +815,77 @@ before anything is written; the writer does not write RF64.
 
 Reading and writing are thread-safe for different sounds and streams; each
 stream is externally synchronized, as streams are, and so is a reader.
+
+## Models
+
+`badger/model.h` reads a 3D model whole: its meshes, materials and images,
+the hierarchy of its nodes, its skins and its animations. It is plain data
+on the CPU, the primitive layer, which knows nothing of a renderer: a caller
+draws it, collides with it, or bakes it into something else.
+
+```c
+tb_model *hero = NULL;
+tb_model_error error = {0};
+if (tb_model_load(vfs, "models/hero.glb", NULL, NULL, &hero, &error) != TB_MODEL_OK)
+{
+    tb_log_error(log, "%s", error.message); /* models/hero.glb: accessors[3]: reads past ... */
+}
+const tb_model_contents *const contents = tb_model_contents_of(hero);
+const uint32_t walk = tb_model_find_clip(hero, "walk");
+tb_anim_clip_sample(contents->clips[walk], contents->skeleton, seconds, TB_ANIM_LOOP, pose,
+                    contents->node_count);
+tb_model_destroy(hero);
+```
+
+- **Where the file is.** The first argument is a [VFS](vfs.md); `NULL` is
+  the file system. The buffers and images a file names are found beside it,
+  in the same place, so a model loads from a pack as it does from a
+  directory. `tb_model_decode()` reads one already in memory.
+- **Every node is a joint.** The file's nodes become one
+  [skeleton](animation.md), parents first, and node `n` is joint `n`. A
+  model of moving parts and a model with skin are posed the same way: sample
+  a clip, make the model matrices, and place each node's mesh, or move each
+  skin's joints, by them.
+- **Meshes are ready to draw.** Whatever form the file has, a primitive is
+  separate arrays of positions, normals and texture coordinates, and
+  triangles of 32-bit indices, with four joints and weights a vertex where
+  there is skin. Missing normals are made flat, as the format says.
+- **Shown.** A file may hold nodes its scene leaves out; `shown` says which
+  to draw, and the model's bounds are of those, at rest.
+- **What is left out is said.** `left_out` names what the file holds and the
+  model does not, for a tool to warn of.
+
+### glTF files
+
+glTF 2.0 is read as text (`.gltf`) and as binary (`.glb`), told apart by
+their bytes.
+
+| Part | Read |
+| --- | --- |
+| Buffers | A `.glb`'s own chunk, base64 data URIs, and files beside the document |
+| Accessors | Every component type, normalized integers, strides and sparse accessors |
+| Primitives | Triangles, strips and fans; not points or lines |
+| Materials | Metallic-roughness, normal, occlusion and emissive textures and factors, alpha modes, double-sided |
+| Images | Every format the [bitmaps](#image-files) read |
+| Skins | Four joints a vertex |
+| Animations | Translation, rotation and scale, stepped, linear and cubic |
+| Extensions | `KHR_materials_unlit`, `KHR_materials_emissive_strength`, `KHR_mesh_quantization`, and the scale and offset of `KHR_texture_transform` |
+
+Left out, and said in `left_out`: morph targets, cameras, vertex colors,
+texture coordinates after the first set, samplers that clamp, rotated
+textures, more than four joints a vertex, and optional extensions. A file
+that **requires** an extension the engine does not read is
+`TB_MODEL_UNSUPPORTED`, naming it, since drawing it would be wrong.
+
+**Untrusted bytes.** Every read is checked against its view, its buffer and
+its file before it is made, and the options limit the bytes of a file and
+the numbers read from it, which a small file can claim many of. A URI is a
+relative path or a data URI: a model opens nothing of the network and no
+absolute path, and within a VFS it cannot leave the mounts. On the file
+system a relative path may climb with `..`, as glTF allows; load a model
+that is not trusted through a VFS.
+
+**Testing.** `tests/media/model_test.c` checks each value of a small
+document, damages it in each way a reader must refuse, cuts it at every
+length, and runs it out of memory at every allocation; a model of Kenney's
+Platformer Kit (CC0) is loaded from a pack and from the disk.
