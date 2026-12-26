@@ -1,0 +1,556 @@
+/* What stands in the courtyard: a polished floor between colored walls, a
+ * colonnade, shapes on and around a pedestal, blocks and plants of a level
+ * kit, characters that walk, and lamps that move; and the skies over it.
+ *
+ * The models are Kenney's Platformer Kit (CC0), in resources/. The skies and
+ * the stone are drawn in code, unless tools/fetch_demo_assets.py has fetched
+ * the photographed ones. */
+#include "courtyard.h"
+
+#include "badger/bitmap.h"
+#include "badger/light.h"
+#include "badger/material.h"
+#include "badger/math.h"
+#include "badger/memory.h"
+#include "badger/render_model.h"
+#include "badger/sky.h"
+#include "badger/vfs.h"
+
+#include <math.h>
+#include <string.h>
+
+/* The yard, in meters. */
+#define YARD_HALF_WIDTH 9.0f
+#define YARD_BACK -8.0f
+#define YARD_FRONT 8.0f
+#define YARD_WALL_HEIGHT 5.0f
+#define YARD_WALL_FRONT 3.0f
+#define YARD_COLUMNS 6
+
+/* The floor's texture: texels a side, and slabs a side. */
+#define FLOOR_SIDE 512u
+#define FLOOR_SLABS 4u
+
+#define YARD_LAMPS 3
+#define YARD_WALKERS 4
+/* The circle the characters walk, and how fast: a walk that does not slide. */
+#define YARD_WALK_RADIUS 4.3f
+#define YARD_WALK_SPEED 1.15f
+#define YARD_CHARACTER_SCALE 1.7f
+
+typedef enum yard_mesh
+{
+    YARD_CUBE,
+    YARD_SPHERE,
+    YARD_CYLINDER,
+    YARD_CONE,
+    YARD_TORUS,
+    YARD_CAPSULE,
+    YARD_MESH_COUNT
+} yard_mesh;
+
+typedef enum yard_material
+{
+    YARD_FLOOR,
+    YARD_PLASTER,
+    YARD_RED,
+    YARD_GREEN,
+    YARD_STONE,
+    YARD_CHROME,
+    YARD_GOLD,
+    YARD_COPPER,
+    YARD_MIRROR,
+    YARD_BLUE_GLOSS,
+    YARD_ORANGE,
+    YARD_WHITE_GLOSS,
+    YARD_LAMP_0, /* one for each lamp */
+    YARD_LAMP_1,
+    YARD_LAMP_2,
+    YARD_MATERIAL_COUNT
+} yard_material;
+
+typedef enum yard_model
+{
+    YARD_OOBI,
+    YARD_OODI,
+    YARD_OOLI,
+    YARD_OOPI,
+    YARD_BLOCK,
+    YARD_TREE,
+    YARD_PINE,
+    YARD_FLOWERS,
+    YARD_CRATE,
+    YARD_BARREL,
+    YARD_COIN,
+    YARD_FENCE,
+    YARD_MODEL_COUNT
+} yard_model;
+
+static const char *const yard_model_files[YARD_MODEL_COUNT] = {
+    "courtyard/character-oobi.glb",
+    "courtyard/character-oodi.glb",
+    "courtyard/character-ooli.glb",
+    "courtyard/character-oopi.glb",
+    "courtyard/block-grass-large.glb",
+    "courtyard/tree.glb",
+    "courtyard/tree-pine.glb",
+    "courtyard/flowers.glb",
+    "courtyard/crate.glb",
+    "courtyard/barrel.glb",
+    "courtyard/coin-gold.glb",
+    "courtyard/fence-straight.glb",
+};
+
+/* A model that stands still. */
+typedef struct yard_prop
+{
+    yard_model model;
+    tb_vec3 place;
+    float turn; /* radians about up */
+    float scale;
+} yard_prop;
+
+static const yard_prop yard_props[] = {
+    {YARD_BLOCK, {-6.6f, 0.0f, -2.4f}, 0.0f, 1.0f},
+    {YARD_BLOCK, {-6.6f, 0.0f, -0.3f}, 0.0f, 1.0f},
+    {YARD_TREE, {-6.7f, 1.0f, -2.5f}, 0.4f, 1.3f},
+    {YARD_PINE, {-6.5f, 1.0f, -0.2f}, 1.2f, 1.1f},
+    {YARD_FLOWERS, {-6.0f, 1.0f, -1.2f}, 0.0f, 1.2f},
+    {YARD_BLOCK, {6.7f, 0.0f, 0.4f}, 1.5708f, 1.0f},
+    {YARD_TREE, {6.8f, 1.0f, 0.4f}, 2.1f, 1.2f},
+    {YARD_FLOWERS, {6.2f, 1.0f, 1.0f}, 0.8f, 1.1f},
+    {YARD_CRATE, {6.2f, 0.0f, -2.6f}, 0.3f, 2.0f},
+    {YARD_CRATE, {7.3f, 0.0f, -2.2f}, -0.2f, 2.0f},
+    {YARD_CRATE, {6.7f, 1.0f, -2.5f}, 0.9f, 1.8f},
+    {YARD_BARREL, {5.2f, 0.0f, -3.0f}, 0.0f, 2.0f},
+    {YARD_BARREL, {-4.7f, 0.0f, -3.1f}, 0.7f, 2.0f},
+    {YARD_FENCE, {-7.6f, 0.0f, 1.7f}, 0.0f, 1.8f},
+    {YARD_FENCE, {-5.8f, 0.0f, 1.7f}, 0.0f, 1.8f},
+    {YARD_FENCE, {5.8f, 0.0f, 2.4f}, 0.0f, 1.8f},
+    {YARD_FENCE, {7.6f, 0.0f, 2.4f}, 0.0f, 1.8f},
+};
+
+typedef struct yard_sky
+{
+    const char *file; /* the photograph, when it has been fetched */
+    float brightness; /* of the photograph */
+    float turn;       /* of the photograph, so that its sun shines into the yard */
+    tb_sky drawn;     /* without it */
+    float sun;        /* the drawn sun's intensity */
+} yard_sky;
+
+static const yard_sky yard_skies[COURTYARD_SKY_COUNT] = {
+    {"courtyard/fetched/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+     0.8f,
+     -1.75f,
+     {.kind = TB_SKY_PROCEDURAL,
+      .zenith = {0.12f, 0.28f, 0.62f},
+      .horizon = {0.55f, 0.66f, 0.78f},
+      .ground = {0.22f, 0.20f, 0.18f},
+      .sun_direction = {0.55f, 0.75f, 0.55f},
+      .sun_color = {1.0f, 0.93f, 0.82f},
+      .sun_radius = 0.03f},
+     3.4f},
+    {"courtyard/fetched/venice_sunset_4k.hdr",
+     0.6f,
+     -2.16f,
+     {.kind = TB_SKY_PROCEDURAL,
+      .zenith = {0.10f, 0.13f, 0.30f},
+      .horizon = {0.75f, 0.38f, 0.20f},
+      .ground = {0.10f, 0.08f, 0.08f},
+      .sun_direction = {0.75f, 0.30f, 0.50f},
+      .sun_color = {1.0f, 0.55f, 0.28f},
+      .sun_radius = 0.04f},
+     2.6f},
+    {"courtyard/fetched/moonless_golf_4k.hdr",
+     0.35f,
+     0.0f,
+     {.kind = TB_SKY_PROCEDURAL,
+      .zenith = {0.006f, 0.010f, 0.030f},
+      .horizon = {0.020f, 0.028f, 0.055f},
+      .ground = {0.006f, 0.006f, 0.008f},
+      .sun_direction = {-0.45f, 0.70f, 0.50f},
+      .sun_color = {0.55f, 0.68f, 1.0f},
+      .sun_radius = 0.02f},
+     0.16f},
+};
+
+static const tb_vec3 yard_lamp_colors[YARD_LAMPS] = {
+    {1.0f, 0.35f, 0.12f}, {0.2f, 0.55f, 1.0f}, {0.75f, 0.25f, 1.0f}};
+
+struct courtyard_world
+{
+    tb_host_context *context;
+    tb_renderer *renderer;
+    tb_mesh *meshes[YARD_MESH_COUNT];
+    tb_texture *slabs;
+    tb_material *materials[YARD_MATERIAL_COUNT];
+    tb_render_model *models[YARD_MODEL_COUNT];
+    tb_sky_image photograph; /* of the sky set, when it is one */
+    tb_light_id sun;
+    tb_light_id lamps[YARD_LAMPS];
+};
+
+/* ---------------------------------------------------------------------------
+ * Making it.
+ * ------------------------------------------------------------------------- */
+
+/* Light and dark slabs of stone with a thin joint between them, each slab a
+ * shade of its own. */
+static tb_texture *yard_make_slabs(tb_renderer *renderer)
+{
+    const uint32_t slab = FLOOR_SIDE / FLOOR_SLABS;
+    const size_t size = (size_t)FLOOR_SIDE * FLOOR_SIDE * 4u;
+    uint8_t *const pixels = tb_malloc(size);
+    tb_texture *texture = NULL;
+
+    for (uint32_t y = 0; y < FLOOR_SIDE; y++)
+    {
+        for (uint32_t x = 0; x < FLOOR_SIDE; x++)
+        {
+            const uint32_t column = x / slab;
+            const uint32_t row = y / slab;
+            const bool joint = x % slab < 2u || y % slab < 2u;
+            const float vein = sinf((float)x * 0.049f + (float)row * 2.0f +
+                                    3.0f * sinf((float)y * 0.021f + (float)column * 1.7f));
+            const float shade = (float)((column * 7u + row * 13u) % 5u) * 4.0f;
+            const float stone = ((column + row) % 2u == 0u ? 196.0f : 92.0f) + shade +
+                                (vein > 0.96f ? 22.0f : 4.0f * vein);
+            const uint8_t value = joint ? 48u : (uint8_t)stone;
+            uint8_t *const texel = &pixels[((size_t)y * FLOOR_SIDE + x) * 4u];
+            texel[0] = value;
+            texel[1] = (uint8_t)((uint32_t)value * 97u / 100u);
+            texel[2] = (uint8_t)((uint32_t)value * 92u / 100u);
+            texel[3] = 255u;
+        }
+    }
+    texture = tb_texture_create(
+        renderer,
+        &(tb_texture_desc){.width = FLOOR_SIDE, .height = FLOOR_SIDE, .name = "courtyard slabs"},
+        pixels, size);
+    tb_free(pixels);
+    return texture;
+}
+
+static tb_material *yard_surface(tb_renderer *renderer, tb_vec3 color, float roughness,
+                                 float metallic)
+{
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+
+    desc.base_color_factor = (tb_vec4){color.x, color.y, color.z, 1.0f};
+    desc.roughness = roughness;
+    desc.metallic = metallic;
+    return tb_material_create(renderer, &desc);
+}
+
+static void yard_make_materials(courtyard_world *world)
+{
+    static const struct
+    {
+        yard_material material;
+        tb_vec3 color;
+        float roughness;
+        float metallic;
+    } surfaces[] = {
+        {YARD_PLASTER, {0.80f, 0.78f, 0.74f}, 0.9f, 0.0f},
+        {YARD_RED, {0.70f, 0.07f, 0.05f}, 0.8f, 0.0f},
+        {YARD_GREEN, {0.08f, 0.45f, 0.12f}, 0.8f, 0.0f},
+        {YARD_STONE, {0.62f, 0.60f, 0.56f}, 0.6f, 0.0f},
+        {YARD_CHROME, {0.95f, 0.95f, 0.96f}, 0.03f, 1.0f},
+        {YARD_GOLD, {1.00f, 0.76f, 0.33f}, 0.15f, 1.0f},
+        {YARD_COPPER, {0.95f, 0.50f, 0.36f}, 0.30f, 1.0f},
+        {YARD_MIRROR, {0.92f, 0.94f, 0.95f}, 0.02f, 1.0f},
+        {YARD_BLUE_GLOSS, {0.05f, 0.16f, 0.75f}, 0.12f, 0.0f},
+        {YARD_ORANGE, {0.95f, 0.36f, 0.04f}, 0.5f, 0.0f},
+        {YARD_WHITE_GLOSS, {0.88f, 0.88f, 0.88f}, 0.1f, 0.0f},
+    };
+    tb_material_desc floor = TB_MATERIAL_DESC_INIT;
+
+    world->slabs = yard_make_slabs(world->renderer);
+    floor.base_color = world->slabs;
+    floor.roughness = 0.18f;
+    floor.uv_scale = (tb_vec2){4.0f, 4.0f};
+    world->materials[YARD_FLOOR] = tb_material_create(world->renderer, &floor);
+    for (size_t index = 0; index < sizeof(surfaces) / sizeof(surfaces[0]); index++)
+    {
+        world->materials[surfaces[index].material] =
+            yard_surface(world->renderer, surfaces[index].color, surfaces[index].roughness,
+                         surfaces[index].metallic);
+    }
+    for (int lamp = 0; lamp < YARD_LAMPS; lamp++)
+    {
+        tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+        desc.base_color_factor = (tb_vec4){0.0f, 0.0f, 0.0f, 1.0f};
+        desc.emissive_factor = tb_vec3_scale(yard_lamp_colors[lamp], 8.0f);
+        world->materials[YARD_LAMP_0 + lamp] = tb_material_create(world->renderer, &desc);
+    }
+}
+
+courtyard_world *courtyard_world_create(tb_host_context *context)
+{
+    static const tb_mesh_shape shapes[YARD_MESH_COUNT] = {TB_MESH_CUBE,     TB_MESH_SPHERE,
+                                                          TB_MESH_CYLINDER, TB_MESH_CONE,
+                                                          TB_MESH_TORUS,    TB_MESH_CAPSULE};
+    courtyard_world *const world = tb_calloc(1, sizeof(*world));
+
+    world->context = context;
+    world->renderer = tb_host_context_renderer(context);
+    for (size_t index = 0; index < YARD_MESH_COUNT; index++)
+    {
+        world->meshes[index] = tb_mesh_create_shape(world->renderer, shapes[index], 48);
+    }
+    yard_make_materials(world);
+    for (size_t index = 0; index < YARD_MODEL_COUNT; index++)
+    {
+        tb_model_error error = {0};
+        if (tb_render_model_load(world->renderer, tb_host_context_files(context),
+                                 yard_model_files[index], NULL, &world->models[index],
+                                 &error) != TB_MODEL_OK)
+        {
+            tb_host_context_log(context, "%s: %s", yard_model_files[index], error.message);
+            courtyard_world_destroy(world);
+            return NULL;
+        }
+    }
+    return world;
+}
+
+void courtyard_world_destroy(courtyard_world *world)
+{
+    if (world == NULL)
+    {
+        return;
+    }
+    tb_renderer_remove_light(world->renderer, world->sun);
+    for (int lamp = 0; lamp < YARD_LAMPS; lamp++)
+    {
+        tb_renderer_remove_light(world->renderer, world->lamps[lamp]);
+    }
+    tb_renderer_set_sky(world->renderer, NULL);
+    tb_sky_unload(world->renderer, &world->photograph);
+    for (size_t index = 0; index < YARD_MODEL_COUNT; index++)
+    {
+        tb_render_model_destroy(world->renderer, world->models[index]);
+    }
+    for (size_t index = 0; index < YARD_MATERIAL_COUNT; index++)
+    {
+        tb_material_destroy(world->renderer, world->materials[index]);
+    }
+    tb_texture_destroy(world->renderer, world->slabs);
+    for (size_t index = 0; index < YARD_MESH_COUNT; index++)
+    {
+        tb_mesh_destroy(world->renderer, world->meshes[index]);
+    }
+    tb_free(world);
+}
+
+/* ---------------------------------------------------------------------------
+ * Light.
+ * ------------------------------------------------------------------------- */
+
+void courtyard_world_set_sky(courtyard_world *world, courtyard_sky sky)
+{
+    const yard_sky *const chosen = &yard_skies[sky];
+    const tb_sky_load_options options = {.brightness = chosen->brightness, .turn = chosen->turn};
+    tb_vfs *const files = tb_host_context_files(world->context);
+    tb_sky_image photograph = {0};
+    tb_light sun = TB_LIGHT_INIT;
+    bool shines = true;
+
+    sun.kind = TB_LIGHT_DIRECTIONAL;
+    sun.direction = tb_vec3_negate(chosen->drawn.sun_direction);
+    sun.color = chosen->drawn.sun_color;
+    sun.intensity = chosen->sun;
+    if (tb_sky_load(world->renderer, files, chosen->file, &options, &photograph, NULL) ==
+        TB_BITMAP_OK)
+    {
+        tb_renderer_set_sky(world->renderer, &photograph.sky);
+        shines = photograph.has_sun;
+        sun = photograph.has_sun ? photograph.sun : sun;
+    }
+    else
+    {
+        tb_renderer_set_sky(world->renderer, &chosen->drawn);
+    }
+    tb_sky_unload(world->renderer, &world->photograph);
+    world->photograph = photograph;
+    tb_renderer_remove_light(world->renderer, world->sun);
+    world->sun = shines ? tb_renderer_add_light(world->renderer, &sun) : (tb_light_id){0};
+}
+
+/* Where a lamp is: each goes along the colonnade and back, at a height and a
+ * pace of its own. */
+static tb_vec3 yard_lamp_place(int lamp, double seconds)
+{
+    const float turn = (float)(seconds * (0.35 + 0.1 * lamp)) + (float)lamp * 2.1f;
+    return (tb_vec3){6.5f * sinf(turn), 1.4f + 0.6f * (float)lamp + 0.3f * sinf(turn * 2.3f),
+                     -6.2f + 0.5f * cosf(turn * 1.7f)};
+}
+
+void courtyard_world_place_lights(courtyard_world *world, double seconds)
+{
+    for (int lamp = 0; lamp < YARD_LAMPS; lamp++)
+    {
+        tb_light light = TB_LIGHT_INIT;
+        light.position = yard_lamp_place(lamp, seconds);
+        light.color = yard_lamp_colors[lamp];
+        light.intensity = 3.0f;
+        light.range = 9.0f;
+        if (!tb_renderer_set_light(world->renderer, world->lamps[lamp], &light))
+        {
+            world->lamps[lamp] = tb_renderer_add_light(world->renderer, &light);
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * Drawing it.
+ * ------------------------------------------------------------------------- */
+
+/* What the draws of a frame share: everything is an object of its own, in
+ * the same order every frame, so that the renderer follows it. */
+typedef struct yard_frame
+{
+    const courtyard_world *world;
+    uint64_t object;
+} yard_frame;
+
+static void yard_shape(yard_frame *frame, yard_mesh mesh, yard_material material, tb_vec3 place,
+                       tb_quat turn, tb_vec3 size)
+{
+    const courtyard_world *const world = frame->world;
+
+    frame->object++;
+    tb_renderer_set_object(world->renderer, frame->object);
+    tb_renderer_draw_mesh_material(world->renderer, world->meshes[mesh],
+                                   tb_mat4_from_trs(place, turn, size), world->materials[material]);
+}
+
+static void yard_still(yard_frame *frame, yard_mesh mesh, yard_material material, tb_vec3 place,
+                       tb_vec3 size)
+{
+    yard_shape(frame, mesh, material, place, tb_quat_identity(), size);
+}
+
+static void yard_draw_model(yard_frame *frame, yard_model model, tb_vec3 place, float turn,
+                            float scale, const char *clip, double seconds)
+{
+    const courtyard_world *const world = frame->world;
+    const tb_quat about = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, turn);
+
+    frame->object++;
+    tb_renderer_set_object(world->renderer, frame->object);
+    tb_renderer_draw_model(
+        world->renderer,
+        &(tb_render_model_draw){
+            .model = world->models[model],
+            .transform = tb_mat4_from_trs(place, about, (tb_vec3){scale, scale, scale}),
+            .clip = clip == NULL ? NULL : tb_render_model_clip(world->models[model], clip),
+            .time = (float)seconds});
+}
+
+static void yard_draw_walls(yard_frame *frame)
+{
+    const float depth = YARD_FRONT - YARD_BACK;
+    const float side_depth = YARD_WALL_FRONT - YARD_BACK;
+    const float side_middle = (YARD_WALL_FRONT + YARD_BACK) * 0.5f;
+    const float wall_middle = YARD_WALL_HEIGHT * 0.5f;
+
+    yard_still(frame, YARD_CUBE, YARD_FLOOR, (tb_vec3){0, -0.1f, (YARD_FRONT + YARD_BACK) * 0.5f},
+               (tb_vec3){YARD_HALF_WIDTH * 2.0f, 0.2f, depth});
+    yard_still(frame, YARD_CUBE, YARD_PLASTER, (tb_vec3){0, wall_middle, YARD_BACK - 0.15f},
+               (tb_vec3){YARD_HALF_WIDTH * 2.0f + 0.6f, YARD_WALL_HEIGHT, 0.3f});
+    yard_still(frame, YARD_CUBE, YARD_RED,
+               (tb_vec3){-YARD_HALF_WIDTH - 0.15f, wall_middle, side_middle},
+               (tb_vec3){0.3f, YARD_WALL_HEIGHT, side_depth});
+    yard_still(frame, YARD_CUBE, YARD_GREEN,
+               (tb_vec3){YARD_HALF_WIDTH + 0.15f, wall_middle, side_middle},
+               (tb_vec3){0.3f, YARD_WALL_HEIGHT, side_depth});
+    /* The colonnade: a roof along the back wall, on columns. */
+    yard_still(frame, YARD_CUBE, YARD_PLASTER, (tb_vec3){0, 4.0f, -6.2f},
+               (tb_vec3){YARD_HALF_WIDTH * 2.0f, 0.3f, 3.6f});
+    for (int column = 0; column < YARD_COLUMNS; column++)
+    {
+        const float x = -7.5f + 3.0f * (float)column;
+        yard_still(frame, YARD_CYLINDER, YARD_STONE, (tb_vec3){x, 1.925f, -4.8f},
+                   (tb_vec3){0.55f, 3.85f, 0.55f});
+        yard_still(frame, YARD_CUBE, YARD_STONE, (tb_vec3){x, 0.12f, -4.8f},
+                   (tb_vec3){0.8f, 0.24f, 0.8f});
+        yard_still(frame, YARD_CUBE, YARD_STONE, (tb_vec3){x, 3.75f, -4.8f},
+                   (tb_vec3){0.8f, 0.2f, 0.8f});
+    }
+    /* A mirror on the green wall. */
+    yard_still(frame, YARD_CUBE, YARD_MIRROR, (tb_vec3){YARD_HALF_WIDTH - 0.04f, 2.2f, -1.6f},
+               (tb_vec3){0.06f, 3.0f, 4.0f});
+}
+
+/* The shapes: a chrome sphere over a pedestal, and others that turn about
+ * themselves round it. */
+static void yard_draw_shapes(yard_frame *frame, double seconds)
+{
+    const float t = (float)seconds;
+    const tb_quat spin = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, t * 0.6f);
+    const tb_quat tumble =
+        tb_quat_mul(spin, tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, 0.9f + 0.4f * sinf(t)));
+
+    yard_still(frame, YARD_CYLINDER, YARD_STONE, (tb_vec3){0, 0.25f, -0.6f},
+               (tb_vec3){2.6f, 0.5f, 2.6f});
+    yard_still(frame, YARD_SPHERE, YARD_CHROME, (tb_vec3){0, 1.45f + 0.12f * sinf(t * 1.1f), -0.6f},
+               (tb_vec3){1.6f, 1.6f, 1.6f});
+    yard_shape(frame, YARD_TORUS, YARD_GOLD, (tb_vec3){-2.6f, 1.1f, 0.4f}, tumble,
+               (tb_vec3){1.3f, 1.3f, 1.3f});
+    yard_shape(frame, YARD_CUBE, YARD_BLUE_GLOSS, (tb_vec3){2.6f, 1.0f, 0.3f}, tumble,
+               (tb_vec3){0.8f, 0.8f, 0.8f});
+    yard_shape(frame, YARD_CONE, YARD_ORANGE, (tb_vec3){1.9f, 0.6f, 2.2f}, spin,
+               (tb_vec3){0.9f, 1.2f, 0.9f});
+    yard_shape(frame, YARD_CAPSULE, YARD_COPPER, (tb_vec3){-1.9f, 0.9f, 2.3f}, tumble,
+               (tb_vec3){0.9f, 0.9f, 0.9f});
+    yard_still(frame, YARD_SPHERE, YARD_WHITE_GLOSS, (tb_vec3){0.4f, 0.35f, 2.7f},
+               (tb_vec3){0.7f, 0.7f, 0.7f});
+}
+
+static void yard_draw_characters(yard_frame *frame, double seconds)
+{
+    const double round = seconds * (double)(YARD_WALK_SPEED / YARD_WALK_RADIUS);
+
+    for (int walker = 0; walker < YARD_WALKERS; walker++)
+    {
+        const float angle = (float)round + (float)walker * TB_PI * 2.0f / (float)YARD_WALKERS;
+        const tb_vec3 place = {YARD_WALK_RADIUS * cosf(angle), 0.0f,
+                               -0.4f - YARD_WALK_RADIUS * 0.8f * sinf(angle)};
+        yard_draw_model(frame, (yard_model)(YARD_OOBI + walker), place, angle + TB_PI,
+                        YARD_CHARACTER_SCALE, "walk", seconds + 0.13 * (double)walker);
+    }
+    /* Two in the shade of the colonnade, who stand and talk. */
+    yard_draw_model(frame, YARD_OODI, (tb_vec3){-3.2f, 0.0f, -6.4f}, 1.3f, YARD_CHARACTER_SCALE,
+                    "idle", seconds);
+    yard_draw_model(frame, YARD_OOPI, (tb_vec3){-1.9f, 0.0f, -6.2f}, -1.5f, YARD_CHARACTER_SCALE,
+                    "emote-yes", seconds);
+}
+
+void courtyard_world_draw(const courtyard_world *world, double seconds)
+{
+    yard_frame frame = {.world = world};
+
+    yard_draw_walls(&frame);
+    yard_draw_shapes(&frame, seconds);
+    for (size_t index = 0; index < sizeof(yard_props) / sizeof(yard_props[0]); index++)
+    {
+        const yard_prop *const prop = &yard_props[index];
+        yard_draw_model(&frame, prop->model, prop->place, prop->turn, prop->scale, NULL, 0.0);
+    }
+    for (int coin = 0; coin < 5; coin++)
+    {
+        const tb_vec3 place = {-2.4f + 1.2f * (float)coin,
+                               0.5f + 0.1f * sinf((float)seconds * 2.0f + (float)coin), 4.4f};
+        yard_draw_model(&frame, YARD_COIN, place, (float)seconds * 2.0f + (float)coin * 0.5f, 1.4f,
+                        NULL, 0.0);
+    }
+    yard_draw_characters(&frame, seconds);
+    for (int lamp = 0; lamp < YARD_LAMPS; lamp++)
+    {
+        yard_still(&frame, YARD_SPHERE, (yard_material)(YARD_LAMP_0 + lamp),
+                   yard_lamp_place(lamp, seconds), (tb_vec3){0.26f, 0.26f, 0.26f});
+    }
+    tb_renderer_set_object(world->renderer, 0);
+}
