@@ -139,6 +139,11 @@ def main():
         # check turns it off for the frames it compares, and the switch from
         # Metal to OpenGL and back still rebuilds it, so here it is off.
         options += ['--set', 'graphics.anti_aliasing=off', '--set', 'graphics.upscaler_mode=native']
+    if mode == 'paused' and diagnostic.startswith('switch-renderer-on-pause='):
+        # The sun's shadow compares sixteen texels a pixel, which the same
+        # interpreted OpenGL, on either side of the switch, takes a minute a
+        # frame to do.
+        options += ['--set', 'graphics.shadows=false']
     if sys.platform == 'win32' or (backend in ('opengl', 'vulkan') and
                                    sys.platform.startswith('linux')):
         options += ['--set', 'display.vsync=off', '--set', 'gameplay.pause_when_unfocused=false']

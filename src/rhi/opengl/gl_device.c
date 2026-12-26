@@ -158,6 +158,13 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
         g->TexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA8, 1, 1, 0, GL_RGBA,
                       GL_UNSIGNED_BYTE, black);
     }
+    /* The core profile draws depth alone without a fragment shader. Apple's
+     * driver refuses the draw, so such a pipeline is given one that does
+     * nothing. */
+    const char *const nothing = "#version 410 core\nvoid main() {}\n";
+    d->no_pixels = g->CreateShader(GL_FRAGMENT_SHADER);
+    g->ShaderSource(d->no_pixels, 1, &nothing, NULL);
+    g->CompileShader(d->no_pixels);
     g->GenVertexArrays(1, &d->vao);
     g->BindVertexArray(d->vao);
     g->GenBuffers(1, &d->push);
@@ -555,10 +562,7 @@ static tb_rhi_result pipeline_create(void *state, const tb_rhi_graphics_pipeline
     gl_api *const g = &d->api;
     p->name = g->CreateProgram();
     g->AttachShader(p->name, ((const gl_shader *)ref->vertex)->name);
-    if (ref->pixel)
-    {
-        g->AttachShader(p->name, ((const gl_shader *)ref->pixel)->name);
-    }
+    g->AttachShader(p->name, ref->pixel ? ((const gl_shader *)ref->pixel)->name : d->no_pixels);
     g->LinkProgram(p->name);
     GLint linked = 0;
     g->GetProgramiv(p->name, GL_LINK_STATUS, &linked);
