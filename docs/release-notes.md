@@ -1336,6 +1336,7 @@ followed from where it was in the last frame, skinned meshes' too
 The sun casts shadows, by cascaded shadow maps ([lighting](renderer.md#lighting)):
 the brightest directional light whose new `casts_shadow` is set, as
 `TB_LIGHT_INIT` sets it. `tb_renderer_quality` gains `shadow_size` and
-`shadow_distance`, which `graphics.shadow_quality` now sets; a quality or a
-light written without its `_INIT` macro has none. On OpenGL and Metal, a pixel
-shader may give no color and only discard.
+`shadow_distance`, which `graphics.shadow_quality` now sets, and the new
+`graphics.shadows` turns off; a quality or a light written without its `_INIT`
+macro has none. On OpenGL and Metal, a pixel shader may give no color and only
+discard, and on Apple's OpenGL a pipeline may have no pixel shader.

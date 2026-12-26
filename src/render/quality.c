@@ -216,4 +216,8 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
         quality->shadow_size = tb_quality_shadow_sizes[shadows];
         quality->shadow_distance = tb_quality_shadow_distances[shadows];
     }
+    if (!tb_setting_boolean(engine->graphics.shadows))
+    {
+        quality->shadow_size = 0;
+    }
 }
