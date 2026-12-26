@@ -207,6 +207,30 @@ TB_API tb_watch_result tb_watcher_next(tb_watcher *watcher, uint64_t nanoseconds
 TB_API size_t tb_watcher_pending_count(const tb_watcher *watcher);
 
 /**
+ * @brief Whether a path has changed and has not settled yet.
+ *
+ * A program that has read a file because it changed asks whether the file
+ * changed again meanwhile: if so, what was read may be half of what is being
+ * written, and the watcher will report the path once it is quiet. It answers
+ * from what has been read, as tb_watcher_pending_count() does: call
+ * tb_watcher_next() first to read what the system has.
+ *
+ * Of the productivity layer; the primitive, tb_watch_next(), gives each event
+ * as it comes, and knows of no settling.
+ *
+ * @param watcher Required non-null.
+ * @param path The path as the watcher reports it, relative to the watched
+ * directory, with `/` between names. Required non-null, NUL-terminated, and
+ * borrowed for the call. It is compared byte for byte: another spelling of
+ * the same file is another path.
+ * @return Whether its change waits to be reported; true for every path while
+ * a rescan waits.
+ * @par Threading Externally synchronized with every call that names the
+ * watcher.
+ */
+TB_API bool tb_watcher_is_pending(const tb_watcher *watcher, const char *path);
+
+/**
  * @brief Name a kind of change, for a log or a message.
  * @param kind A kind of change.
  * @return A word in lower case, with static storage duration: "changed", "removed", "rescan". A

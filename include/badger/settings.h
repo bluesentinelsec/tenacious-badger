@@ -866,10 +866,14 @@ TB_API tb_watch_result tb_settings_watch_file(tb_settings *settings, tb_setting_
  * found or is refused is tried again for a moment, as `retry` in its
  * options says, before it is reported unread; so a file that has really
  * been removed is reported a tenth of a second later by default.
+ * A file that changes again while it is read is not loaded from what was
+ * read, which may be half of what is being written: it is read again by a
+ * later call, once it has settled.
  *
  * @param watch Required non-null.
  * @return #TB_WATCH_OK when the file was loaded again, or an attempt was
- * made and `on_reload` was told; #TB_WATCH_TIMEOUT when it has not changed;
+ * made and `on_reload` was told; #TB_WATCH_TIMEOUT when it has not changed,
+ * or has not settled;
  * or why the directory is no longer watched, #TB_WATCH_NOT_FOUND when it is
  * gone, after which the watch does nothing more.
  * @par Threading Externally synchronized: the caller serializes the calls

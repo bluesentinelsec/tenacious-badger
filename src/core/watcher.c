@@ -388,6 +388,13 @@ size_t tb_watcher_pending_count(const tb_watcher *watcher)
     return tb_table_length(watcher->by_path);
 }
 
+bool tb_watcher_is_pending(const tb_watcher *watcher, const char *path)
+{
+    TB_ASSERT(watcher != NULL);
+    TB_ASSERT(path != NULL);
+    return watcher->is_rescan_due || tb_table_get(watcher->by_path, path) != NULL;
+}
+
 const char *tb_watcher_change_kind_name(tb_watcher_change_kind kind)
 {
     switch (kind)
