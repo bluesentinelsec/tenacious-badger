@@ -987,6 +987,74 @@ static void the_suns_shadow_falls_along_its_light_case(void)
     close_screen(&opened);
 }
 
+/* A floor with nothing over it is lit everywhere, wherever the camera looks
+ * from: also where it lies under a cascade but deeper than its map reaches,
+ * as the floor under the near part of a view does. */
+static void a_floor_under_the_open_sky_is_lit_case(void)
+{
+    static const float heights[] = {1.5f, 3.0f, 4.5f, 8.0f};
+    static const tb_vec3 ways[] = {{0.1f, -1.0f, 0.0f}, {0.6f, -0.7f, -0.6f}, {-0.6f, -0.5f, 0.5f}};
+    screen opened = {0};
+    board made = {0};
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    tb_light sun = TB_LIGHT_INIT;
+    tb_light_id sun_id = {0};
+
+    open_screen(&opened);
+    quality.temporal_aa = false;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    make_board(&opened, &made);
+    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0}, (tb_vec3){0});
+    sun.kind = TB_LIGHT_DIRECTIONAL;
+    sun_id = tb_renderer_add_light(opened.renderer, &sun);
+    for (size_t way = 0; way < TB_TEST_COUNT_OF(ways); way++)
+    {
+        sun.direction = ways[way];
+        TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, sun_id, &sun));
+        for (size_t height = 0; height < TB_TEST_COUNT_OF(heights); height++)
+        {
+            tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
+            TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, heights[height], 9},
+                                              (tb_vec3){0, heights[height] * 0.3f, -1}));
+            const uint8_t *const pixels =
+                draw_shadowed_floor(&opened, &made, NULL, CASTER_NONE, &camera);
+            for (int across = -2; across <= 2; across++)
+            {
+                for (int away = -8; away <= 0; away++)
+                {
+                    TB_TEST_CONTEXT("way %zu, height %zu, floor %d %d", way, height, across, away);
+                    TB_TEST_EXPECT_UINT(
+                        floor_light(pixels, &camera, (tb_vec3){(float)across, 0, (float)away}), >,
+                        60);
+                }
+            }
+        }
+    }
+    tb_material_destroy(opened.renderer, made.material);
+    tb_texture_destroy(opened.renderer, made.checks);
+    tb_skinned_mesh_destroy(opened.renderer, made.skinned);
+    close_screen(&opened);
+}
+
+TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    a_floor_under_the_open_sky_is_lit_case();
+}
+
+TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    a_floor_under_the_open_sky_is_lit_case();
+}
+
+TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    a_floor_under_the_open_sky_is_lit_case();
+}
+
 TB_TEST(lighting_frame, the_suns_shadow_falls_along_its_light_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
