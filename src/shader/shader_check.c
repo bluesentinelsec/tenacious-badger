@@ -282,6 +282,52 @@ static void declare_heaps(tb_shader_checker *checker, unsigned shader_model)
     }
 }
 
+/* What a RayQuery and the ray tracing stages take and answer, by the names
+ * HLSL gives them: constants of type `uint`, declared for every shader model
+ * and with the values DXC has, so a shader's own declaration of one at
+ * namespace scope is a redefinition. */
+static void declare_ray_constants(tb_shader_checker *checker)
+{
+    static const struct
+    {
+        const char *name;
+        uint32_t value;
+    } constants[] = {
+        {"RAY_FLAG_NONE", 0x000},
+        {"RAY_FLAG_FORCE_OPAQUE", 0x001},
+        {"RAY_FLAG_FORCE_NON_OPAQUE", 0x002},
+        {"RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH", 0x004},
+        {"RAY_FLAG_SKIP_CLOSEST_HIT_SHADER", 0x008},
+        {"RAY_FLAG_CULL_BACK_FACING_TRIANGLES", 0x010},
+        {"RAY_FLAG_CULL_FRONT_FACING_TRIANGLES", 0x020},
+        {"RAY_FLAG_CULL_OPAQUE", 0x040},
+        {"RAY_FLAG_CULL_NON_OPAQUE", 0x080},
+        {"RAY_FLAG_SKIP_TRIANGLES", 0x100},
+        {"RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES", 0x200},
+        {"RAYTRACING_PIPELINE_FLAG_NONE", 0x000},
+        {"RAYTRACING_PIPELINE_FLAG_SKIP_TRIANGLES", 0x100},
+        {"RAYTRACING_PIPELINE_FLAG_SKIP_PROCEDURAL_PRIMITIVES", 0x200},
+        {"CANDIDATE_NON_OPAQUE_TRIANGLE", 0},
+        {"CANDIDATE_PROCEDURAL_PRIMITIVE", 1},
+        {"COMMITTED_NOTHING", 0},
+        {"COMMITTED_TRIANGLE_HIT", 1},
+        {"COMMITTED_PROCEDURAL_PRIMITIVE_HIT", 2},
+        {"HIT_KIND_NONE", 0x00},
+        {"HIT_KIND_TRIANGLE_FRONT_FACE", 0xFE},
+        {"HIT_KIND_TRIANGLE_BACK_FACE", 0xFF},
+    };
+    for (size_t index = 0; index < sizeof(constants) / sizeof(constants[0]); index++)
+    {
+        tb_shader_symbol *const symbol = tb_shader_check_new_symbol(
+            checker, TB_SHADER_SYMBOL_ENUMERATOR, tb_shader_name_of(constants[index].name), NULL);
+        symbol->type = tb_shader_scalar_type(checker->types, TB_SHADER_SCALAR_UINT);
+        symbol->is_const = true;
+        symbol->has_value = true;
+        symbol->value.bits = constants[index].value;
+        (void)tb_table_put(checker->globals, &symbol->name, symbol);
+    }
+}
+
 tb_shader_result tb_shader_check(tb_shader_syntax *syntax, unsigned shader_model, tb_arena *arena,
                                  tb_shader_checked *checked)
 {
@@ -301,6 +347,7 @@ tb_shader_result tb_shader_check(tb_shader_syntax *syntax, unsigned shader_model
     checker.scope_changes = TB_ARRAY_CREATE(&checker.allocator, scope_change);
 
     declare_heaps(&checker, shader_model);
+    declare_ray_constants(&checker);
     tb_shader_check_declarations(&checker, syntax->declarations);
 
     checked->types = checker.types;

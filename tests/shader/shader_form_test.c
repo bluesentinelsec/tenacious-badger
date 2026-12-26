@@ -780,6 +780,14 @@ TB_TEST(shader_form, descriptor_heaps_give_resources_by_index)
                 "  }\n");
 }
 
+TB_TEST(shader_form, ray_constants_are_their_values)
+{
+    expect_form("uint f() { return HIT_KIND_TRIANGLE_BACK_FACE; }", "function uint f()\n"
+                                                                    "  {\n"
+                                                                    "    return 255:uint\n"
+                                                                    "  }\n");
+}
+
 TB_TEST(shader_form, a_ray_query_is_changed_through_a_pointer)
 {
     expect_form("RaytracingAccelerationStructure scene;\n"
