@@ -1396,3 +1396,8 @@ upscaler of a program's own can do the same: a `tb_upscaler` whose new
 `denoises` says so is given frames that are `noisy`, with what each surface is.
 Run `tools/fetch_streamline.py` again for its two libraries. The courtyard demo
 turns it on and off with N.
+
+The courtyard demo compares two sets of levels with C, and measures ray tracing
+and DLSS at every level with M: a picture of each and a table of what the GPU
+took, in `courtyard-results`
+([The courtyard demo](demo.md#the-courtyard-demo)).
