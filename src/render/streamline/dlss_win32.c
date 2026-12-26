@@ -1,70 +1,29 @@
-/* DLSS Super Resolution and Ray Reconstruction on Direct3D 12, through NVIDIA Streamline, whose
- * libraries are loaded while the program runs from `streamline` beside its
- * executable, and called from C (streamline_abi.h). */
+/* DLSS Super Resolution and Ray Reconstruction on Direct3D 12, through NVIDIA
+ * Streamline (streamline_session.h). */
 #include "badger/upscaler.h"
 
 #include "streamline_abi.h"
-#include "streamline_trust.h"
+#include "streamline_session.h"
 
 #include "badger/assert.h"
-#include "badger/file.h"
-#include "badger/fmt.h"
-#include "badger/library.h"
-#include "badger/log.h"
 #include "badger/memory.h"
 #include "badger/rhi_native.h"
-#include "badger/thread.h"
-#include "badger/utf8.h"
-#include "badger/version.h"
 
 #include <math.h>
 
-#define COBJMACROS
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
-#include <unknwn.h>
-
-#define TB_DLSS_VENDOR 0x10DEu
-#define TB_DLSS_DIRECTORY "streamline"
-#define TB_DLSS_LOADER "\\sl.interposer.dll"
-#define TB_DLSS_PUBLISHER L"NVIDIA Corporation"
-#define TB_DLSS_PATH_CAPACITY ((size_t)1024)
-/* Names the engine to NVIDIA's libraries, which keep nothing by it. */
-#define TB_DLSS_PROJECT "3f2b7c1e-5a0d-4e86-9c4b-7d1a2e6f8b90"
 /* The most textures a frame is told of by. */
 #define TB_DLSS_TAGS 8u
 /* Meters to the end of a view that has none, which Streamline must be told. */
 #define TB_DLSS_NO_END 1.0e8f
 
-/* sl.interposer.dll's functions, by the order they are bound in. */
-typedef struct tb_dlss_functions
-{
-    tb_library_function init;
-    tb_library_function shutdown;
-    tb_library_function supported;
-    tb_library_function set_device;
-    tb_library_function feature_function;
-    tb_library_function frame;
-    tb_library_function set_constants;
-    tb_library_function set_tags;
-    tb_library_function evaluate;
-    tb_library_function free_resources;
-    tb_library_function upgrade;
-    tb_library_function native;
-} tb_dlss_functions;
-
 typedef struct tb_dlss
 {
     tb_rhi_device *device;
-    tb_library *library;
-    tb_dlss_functions functions;
+    tb_streamline *session;
+    const tb_streamline_functions *functions; /* the session's */
     tb_sl_dlss_optimal_function *optimal;
     tb_sl_dlss_options_function *set_options;
     tb_sl_viewport viewport;
-    bool initialized; /* slInit() succeeded */
-    bool hooked;      /* it stands in front of the swap chains */
-    uint32_t frame;
     tb_sl_dlss_options options; /* as last given; a mode of 0 for none */
     /* Ray Reconstruction, which draws in DLSS's place where rays are noisy. */
     tb_sl_reconstruction_options_function *set_reconstruction; /* NULL where it cannot run */
@@ -77,335 +36,59 @@ typedef struct tb_dlss
     uint32_t render_height;
 } tb_dlss;
 
-/* Streamline is one for the process: so is the engine's use of it, and the
- * log its messages go to, which it gives no other way to know. */
-static struct
-{
-    tb_mutex lock; /* guards the rest */
-    bool used;
-    struct tb_log *log;
-} tb_dlss_shared;
-
-/* Take the process's one use of Streamline; false when it is taken. */
-static bool tb_dlss_take(struct tb_log *log)
-{
-    tb_mutex_lock(&tb_dlss_shared.lock);
-    const bool taken = !tb_dlss_shared.used;
-    if (taken)
-    {
-        tb_dlss_shared.used = true;
-        tb_dlss_shared.log = log;
-    }
-    tb_mutex_unlock(&tb_dlss_shared.lock);
-    return taken;
-}
-
-static void tb_dlss_give_back(void)
-{
-    tb_mutex_lock(&tb_dlss_shared.lock);
-    tb_dlss_shared.used = false;
-    tb_dlss_shared.log = NULL;
-    tb_mutex_unlock(&tb_dlss_shared.lock);
-}
-
-static void tb_dlss_hear(uint32_t kind, const char *message)
-{
-    size_t length = 0;
-
-    tb_mutex_lock(&tb_dlss_shared.lock);
-    struct tb_log *const log = tb_dlss_shared.log;
-    tb_mutex_unlock(&tb_dlss_shared.lock);
-
-    if (log == NULL || kind < TB_SL_LOG_WARNING)
-    {
-        return;
-    }
-    while (message[length] != '\0' && message[length] != '\n' && message[length] != '\r')
-    {
-        length++;
-    }
-    if (kind >= TB_SL_LOG_ERROR)
-    {
-        (void)tb_log_error(log, "streamline: %.*s", (int)length, message);
-        return;
-    }
-    (void)tb_log_debug(log, "streamline: %.*s", (int)length, message);
-}
-
-/* What a result of Streamline's means to whoever would play with DLSS. */
-static const char *tb_dlss_reason(int result)
-{
-    static const char *const reasons[] = {
-        [1] = "a file of its could not be read",
-        [2] = "the graphics driver is older than it needs",
-        [3] = "Windows is older than it needs",
-        [4] = "hardware-accelerated GPU scheduling is turned off in Windows",
-        [6] = "no GPU here runs it",
-        [7] = "this GPU does not run it",
-        [8] = "its libraries are incomplete",
-        [15] = "NVIDIA's runtime failed",
-        [34] = "one of its libraries could not be loaded",
-    };
-
-    if (result > 0 && (size_t)result < sizeof(reasons) / sizeof(reasons[0]) &&
-        reasons[result] != NULL)
-    {
-        return reasons[result];
-    }
-    return "Streamline refused";
-}
-
 static bool tb_dlss_fail(tb_upscaler_error *error, const char *what, int result)
 {
-    (void)tb_fmt_buffer(error->message, sizeof(error->message), "%s (%s: %d)",
-                        tb_dlss_reason(result), what, result);
-    return false;
-}
-
-/* `streamline` beside the executable: an absolute path, or false. */
-static bool tb_dlss_directory(char *path, size_t capacity)
-{
-    size_t required = 0;
-
-    if (tb_fs_get_location(TB_FS_EXECUTABLE, path, capacity, &required) != TB_FS_OK ||
-        required + sizeof(TB_DLSS_DIRECTORY) > capacity)
-    {
-        return false;
-    }
-    /* `required` counts the terminator, and the directory may end in its
-     * separator. */
-    size_t length = required - 1u;
-    while (length > 0 && (path[length - 1u] == '/' || path[length - 1u] == '\\'))
-    {
-        length--;
-    }
-    (void)tb_fmt_buffer(path + length, capacity - length, "\\%s", TB_DLSS_DIRECTORY);
-    for (size_t index = 0; index < length; index++)
-    {
-        path[index] = path[index] == '/' ? '\\' : path[index];
-    }
-    return true;
-}
-
-/* The loader's path, and the directory it is in. */
-static bool tb_dlss_paths(char directory[TB_DLSS_PATH_CAPACITY], char loader[TB_DLSS_PATH_CAPACITY])
-{
-    if (!tb_dlss_directory(directory, TB_DLSS_PATH_CAPACITY - sizeof(TB_DLSS_LOADER)))
-    {
-        return false;
-    }
-    (void)tb_fmt_buffer(loader, TB_DLSS_PATH_CAPACITY, "%s%s", directory, TB_DLSS_LOADER);
-    return true;
-}
-
-static bool tb_dlss_widen(const char *path, wchar_t wide[TB_DLSS_PATH_CAPACITY])
-{
-    size_t length = 0;
-    size_t written = 0;
-
-    while (path[length] != '\0')
-    {
-        length++;
-    }
-    TB_STATIC_ASSERT(sizeof(wchar_t) == sizeof(uint16_t), "Windows' wide characters are UTF-16");
-    if (!tb_utf8_to_utf16(path, length, (uint16_t *)wide, TB_DLSS_PATH_CAPACITY - 1u, &written))
-    {
-        return false;
-    }
-    wide[written] = L'\0';
-    return true;
+    return tb_streamline_fail(error->message, sizeof(error->message), what, result);
 }
 
 static bool tb_dlss_available(tb_rhi_device *device, tb_upscaler_error *error)
 {
-    char directory[TB_DLSS_PATH_CAPACITY] = {0};
-    char loader[TB_DLSS_PATH_CAPACITY] = {0};
-    tb_rhi_device_info info = {0};
-    tb_fs_info file = {0};
-
-    tb_rhi_device_info_of(device, &info);
-    if (info.backend != TB_RHI_BACKEND_D3D12)
-    {
-        (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                            "it runs through Direct3D 12, and the renderer is %s",
-                            tb_rhi_backend_name(info.backend));
-        return false;
-    }
-    if (info.vendor != TB_DLSS_VENDOR)
-    {
-        (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                            "it needs an NVIDIA GeForce RTX, and the GPU is %s", info.adapter);
-        return false;
-    }
-    if (!tb_dlss_paths(directory, loader) ||
-        tb_fs_query(tb_path_from_string(loader), &file) != TB_FS_OK)
-    {
-        (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                            "NVIDIA's libraries are not in the directory streamline beside the "
-                            "program; tools/fetch_streamline.py fetches them");
-        return false;
-    }
-    return true;
-}
-
-/* ---------------------------------------------------------------------------
- * In front of the swap chains, where Streamline counts the frames.
- * ------------------------------------------------------------------------- */
-
-/* Streamline's stand-in takes a reference of its own to what it stands in
- * front of: the one held passes to the stand-in's. */
-static void tb_dlss_attach(void *user, void **swap_chain)
-{
-    const tb_dlss *const dlss = user;
-    void *proxy = *swap_chain;
-
-    if (((tb_sl_upgrade_function *)dlss->functions.upgrade)(&proxy) != TB_SL_OK || proxy == NULL ||
-        proxy == *swap_chain)
-    {
-        return;
-    }
-    (void)IUnknown_Release((IUnknown *)*swap_chain);
-    *swap_chain = proxy;
-}
-
-static void tb_dlss_detach(void *user, void **swap_chain)
-{
-    const tb_dlss *const dlss = user;
-    void *native = NULL;
-
-    if (((tb_sl_native_function *)dlss->functions.native)(*swap_chain, &native) != TB_SL_OK ||
-        native == NULL)
-    {
-        return;
-    }
-    if (native == *swap_chain)
-    {
-        /* Nothing stood in front of it: only the reference asked for goes. */
-        (void)IUnknown_Release((IUnknown *)native);
-        return;
-    }
-    (void)IUnknown_Release((IUnknown *)*swap_chain);
-    *swap_chain = native;
+    return tb_streamline_available(device, error->message, sizeof(error->message));
 }
 
 /* ---------------------------------------------------------------------------
  * Starting and stopping.
  * ------------------------------------------------------------------------- */
 
-static bool tb_dlss_load(tb_dlss *dlss, tb_upscaler_error *error,
-                         wchar_t directory[TB_DLSS_PATH_CAPACITY])
-{
-    char narrow_directory[TB_DLSS_PATH_CAPACITY] = {0};
-    char loader[TB_DLSS_PATH_CAPACITY] = {0};
-    wchar_t wide_loader[TB_DLSS_PATH_CAPACITY] = {0};
-    tb_library_error why = TB_LIBRARY_ERROR_INIT;
-    tb_dlss_functions *const found = &dlss->functions;
-    const tb_library_binding bindings[] = {{"slInit", &found->init, true},
-                                           {"slShutdown", &found->shutdown, true},
-                                           {"slIsFeatureSupported", &found->supported, true},
-                                           {"slSetD3DDevice", &found->set_device, true},
-                                           {"slGetFeatureFunction", &found->feature_function, true},
-                                           {"slGetNewFrameToken", &found->frame, true},
-                                           {"slSetConstants", &found->set_constants, true},
-                                           {"slSetTagForFrame", &found->set_tags, true},
-                                           {"slEvaluateFeature", &found->evaluate, true},
-                                           {"slFreeResources", &found->free_resources, true},
-                                           {"slUpgradeInterface", &found->upgrade, true},
-                                           {"slGetNativeInterface", &found->native, true}};
-
-    if (!tb_dlss_paths(narrow_directory, loader) || !tb_dlss_widen(narrow_directory, directory) ||
-        !tb_dlss_widen(loader, wide_loader))
-    {
-        (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                            "the program's directory has a name too long");
-        return false;
-    }
-    /* Streamline checks what it loads. What loads Streamline checks it. */
-    if (!tb_streamline_signed_by(wide_loader, TB_DLSS_PUBLISHER))
-    {
-        (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                            "%s is not signed by NVIDIA, and was not loaded", loader);
-        return false;
-    }
-    if (tb_library_open(loader, TB_LIBRARY_SEARCH_PATH, &dlss->library, &why) != TB_LIBRARY_OK ||
-        tb_library_bind(dlss->library, bindings, sizeof(bindings) / sizeof(bindings[0]), &why) !=
-            TB_LIBRARY_OK)
-    {
-        (void)tb_fmt_buffer(error->message, sizeof(error->message), "%s", why.message);
-        return false;
-    }
-    return true;
-}
-
 /* Find Ray Reconstruction, which a program may ship without. */
-static void tb_dlss_find_reconstruction(tb_dlss *dlss, const tb_sl_adapter *adapter)
+static void tb_dlss_find_reconstruction(tb_dlss *dlss)
 {
-    tb_sl_feature_function *const find = (tb_sl_feature_function *)dlss->functions.feature_function;
     void *set_options = NULL;
 
-    if (((tb_sl_supported_function *)dlss->functions.supported)(TB_SL_FEATURE_RAY_RECONSTRUCTION,
-                                                                adapter) == TB_SL_OK &&
-        find(TB_SL_FEATURE_RAY_RECONSTRUCTION, "slDLSSDSetOptions", &set_options) == TB_SL_OK)
+    if (tb_streamline_supports(dlss->session, TB_SL_FEATURE_RAY_RECONSTRUCTION) == TB_SL_OK &&
+        tb_streamline_find(dlss->session, TB_SL_FEATURE_RAY_RECONSTRUCTION, "slDLSSDSetOptions",
+                           &set_options) == TB_SL_OK)
     {
         dlss->set_reconstruction = (tb_sl_reconstruction_options_function *)(uintptr_t)set_options;
     }
 }
 
-/* Start Streamline with DLSS and Ray Reconstruction alone, on the device's
- * adapter. */
-static bool tb_dlss_start(tb_dlss *dlss, const wchar_t *directory, tb_rhi_native_device *native,
-                          tb_upscaler_error *error)
+static bool tb_dlss_start(tb_dlss *dlss, tb_upscaler_error *error)
 {
-    const uint32_t features[] = {TB_SL_FEATURE_DLSS, TB_SL_FEATURE_RAY_RECONSTRUCTION};
-    const wchar_t *paths[] = {directory};
-    const tb_sl_preferences preferences = {.base = TB_SL_PREFERENCES_BASE,
-                                           .log_level = 1,
-                                           .plugin_paths = paths,
-                                           .plugin_path_count = 1,
-                                           .log = tb_dlss_hear,
-                                           .flags = TB_SL_PREFERENCE_NO_STATE_TRACKING |
-                                                    TB_SL_PREFERENCE_MANUAL_HOOKING |
-                                                    TB_SL_PREFERENCE_TAG_BY_FRAME,
-                                           .features = features,
-                                           .feature_count = 2,
-                                           .engine_version = TB_VERSION_STRING,
-                                           .project = TB_DLSS_PROJECT,
-                                           .api = TB_SL_API_D3D12};
-    const tb_sl_adapter adapter = {
-        .base = TB_SL_ADAPTER_BASE, .luid = native->adapter, .luid_size = sizeof(native->adapter)};
     void *optimal = NULL;
     void *set_options = NULL;
-    int result = ((tb_sl_init_function *)dlss->functions.init)(&preferences, TB_SL_SDK_VERSION);
+    int result = tb_streamline_supports(dlss->session, TB_SL_FEATURE_DLSS);
 
-    if (result != TB_SL_OK)
-    {
-        return tb_dlss_fail(error, "slInit", result);
-    }
-    dlss->initialized = true;
-    result = ((tb_sl_supported_function *)dlss->functions.supported)(TB_SL_FEATURE_DLSS, &adapter);
     if (result != TB_SL_OK)
     {
         return tb_dlss_fail(error, "slIsFeatureSupported", result);
     }
-    result = ((tb_sl_set_device_function *)dlss->functions.set_device)(native->device);
-    if (result != TB_SL_OK)
-    {
-        return tb_dlss_fail(error, "slSetD3DDevice", result);
-    }
-    tb_sl_feature_function *const find = (tb_sl_feature_function *)dlss->functions.feature_function;
-    result = find(TB_SL_FEATURE_DLSS, "slDLSSGetOptimalSettings", &optimal);
+    result =
+        tb_streamline_find(dlss->session, TB_SL_FEATURE_DLSS, "slDLSSGetOptimalSettings", &optimal);
     if (result != TB_SL_OK)
     {
         return tb_dlss_fail(error, "slDLSSGetOptimalSettings", result);
     }
-    result = find(TB_SL_FEATURE_DLSS, "slDLSSSetOptions", &set_options);
+    result =
+        tb_streamline_find(dlss->session, TB_SL_FEATURE_DLSS, "slDLSSSetOptions", &set_options);
     if (result != TB_SL_OK)
     {
         return tb_dlss_fail(error, "slDLSSSetOptions", result);
     }
     dlss->optimal = (tb_sl_dlss_optimal_function *)(uintptr_t)optimal;
     dlss->set_options = (tb_sl_dlss_options_function *)(uintptr_t)set_options;
-    tb_dlss_find_reconstruction(dlss, &adapter);
+    dlss->functions = tb_streamline_functions_of(dlss->session);
+    tb_dlss_find_reconstruction(dlss);
     return true;
 }
 
@@ -418,50 +101,33 @@ static void tb_dlss_destroy(void *state)
 {
     tb_dlss *const dlss = state;
 
-    if (dlss->hooked)
+    if (dlss->functions != NULL)
     {
-        (void)tb_rhi_device_hook_swap_chains(dlss->device, NULL);
+        (void)dlss->functions->free_resources(tb_dlss_running(dlss), &dlss->viewport);
     }
-    if (dlss->initialized)
-    {
-        (void)((tb_sl_free_function *)dlss->functions.free_resources)(tb_dlss_running(dlss),
-                                                                      &dlss->viewport);
-        (void)((tb_sl_shutdown_function *)dlss->functions.shutdown)();
-    }
-    tb_library_close(dlss->library);
+    tb_streamline_release(dlss->session);
     tb_free(dlss);
-    tb_dlss_give_back();
 }
 
 static bool tb_dlss_create(tb_rhi_device *device, struct tb_log *log, void **state,
                            tb_upscaler_error *error)
 {
-    wchar_t directory[TB_DLSS_PATH_CAPACITY] = {0};
-    tb_rhi_native_device native = {0};
-
     *state = NULL;
-    if (!tb_dlss_available(device, error))
+    tb_streamline *const session =
+        tb_streamline_acquire(device, log, error->message, sizeof(error->message));
+    if (session == NULL)
     {
-        return false;
-    }
-    if (!tb_dlss_take(log))
-    {
-        (void)tb_fmt_buffer(error->message, sizeof(error->message),
-                            "another renderer of the program uses it, and it serves one");
         return false;
     }
     tb_dlss *const dlss = tb_calloc(1, sizeof(*dlss));
     dlss->device = device;
+    dlss->session = session;
     dlss->viewport = (tb_sl_viewport){.base = TB_SL_VIEWPORT_BASE};
-    if (!tb_rhi_native_device_of(device, &native) || !tb_dlss_load(dlss, error, directory) ||
-        !tb_dlss_start(dlss, directory, &native, error))
+    if (!tb_dlss_start(dlss, error))
     {
         tb_dlss_destroy(dlss);
         return false;
     }
-    dlss->hooked = tb_rhi_device_hook_swap_chains(
-        device, &(tb_rhi_swap_chain_hook){
-                    .attach = tb_dlss_attach, .detach = tb_dlss_detach, .user = dlss});
     *state = dlss;
     return true;
 }
@@ -624,15 +290,13 @@ static int tb_dlss_describe(const tb_dlss *dlss, const tb_upscaler_frame *frame,
         tags[index].height = tags[index].resource->height;
     }
     *what = "slSetConstants";
-    const int result = ((tb_sl_set_constants_function *)dlss->functions.set_constants)(
-        &constants, token, &dlss->viewport);
+    const int result = dlss->functions->set_constants(&constants, token, &dlss->viewport);
     if (result != TB_SL_OK)
     {
         return result;
     }
     *what = "slSetTagForFrame";
-    return ((tb_sl_set_tags_function *)dlss->functions.set_tags)(token, &dlss->viewport, tags,
-                                                                 count, commands);
+    return dlss->functions->set_tags(token, &dlss->viewport, tags, count, commands);
 }
 
 /* Free what DLSS made for a size, once the GPU has done with it. DLSS would
@@ -645,8 +309,7 @@ static void tb_dlss_free_feature(tb_dlss *dlss)
         return;
     }
     (void)tb_rhi_wait_idle(dlss->device);
-    (void)((tb_sl_free_function *)dlss->functions.free_resources)(tb_dlss_running(dlss),
-                                                                  &dlss->viewport);
+    (void)dlss->functions->free_resources(tb_dlss_running(dlss), &dlss->viewport);
 }
 
 static bool tb_dlss_denoises(void *state)
@@ -706,8 +369,7 @@ static bool tb_dlss_record(void *state, const tb_upscaler_frame *frame, tb_upsca
             return tb_dlss_fail(error, "slDLSSDSetOptions", result);
         }
     }
-    dlss->frame++;
-    result = ((tb_sl_frame_function *)dlss->functions.frame)(&token, &dlss->frame);
+    result = tb_streamline_token(dlss->session, frame->frame, &token);
     if (result != TB_SL_OK)
     {
         return tb_dlss_fail(error, "slGetNewFrameToken", result);
@@ -717,8 +379,8 @@ static bool tb_dlss_record(void *state, const tb_upscaler_frame *frame, tb_upsca
     if (result == TB_SL_OK)
     {
         what = "slEvaluateFeature";
-        result = ((tb_sl_evaluate_function *)dlss->functions.evaluate)(
-            tb_dlss_running(dlss), token, (const tb_sl_base **)(uintptr_t)inputs, 1, commands);
+        result = dlss->functions->evaluate(tb_dlss_running(dlss), token,
+                                           (const tb_sl_base **)(uintptr_t)inputs, 1, commands);
     }
     tb_rhi_cmd_end_native(frame->list);
     /* Out of video memory is a warning: it ran, slowly. */

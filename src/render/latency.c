@@ -86,6 +86,10 @@ static void tb_latency_seek(tb_renderer *renderer)
 {
     tb_renderer_latency *const latency = &renderer->latency;
 
+    if (latency->reducer_count > 0 && tb_rhi_wait_idle(renderer->device) != TB_RHI_OK)
+    {
+        return;
+    }
     latency->sought = true;
     latency->why_not = (tb_latency_error){0};
     for (size_t index = 0; index < latency->reducer_count; index++)

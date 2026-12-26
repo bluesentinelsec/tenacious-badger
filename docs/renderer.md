@@ -708,7 +708,7 @@ python tools/fetch_streamline.py
 ```
 
 downloads NVIDIA's release (checked against the digest the script holds) and
-keeps the six libraries DLSS needs, with their licenses, in
+keeps the libraries DLSS and [Reflex](#nvidia-reflex) need, with their licenses, in
 `vendor/streamline`, which git ignores; the next build of the studio copies them
 beside it. Where they are missing the engine's own upscaler draws.
 
@@ -770,6 +770,27 @@ tb_renderer_latency_status_of(renderer, &status); /* what runs, and how long a f
 - **The readout is from reading the input to the GPU finishing the frame**, in
   every mode. A display's own time comes on top, and so does the wait in the
   swap chain's queue with vsync on and a GPU faster than the display (#828).
+
+### NVIDIA Reflex
+
+`tb_latency_reflex()` is NVIDIA's, by way of the same Streamline as
+[DLSS](#nvidia-dlss), and on the same terms: D3D12 on 64-bit Windows with a
+GeForce, its libraries (`sl.reflex.dll` and `sl.pcl.dll`) fetched and never
+carried, and `reflex.license.txt` to read before shipping them. The application
+runner and the host give it to their renderers. A program that makes its own
+renderer adds it with `tb_renderer_add_latency_reducer()`.
+
+- **The driver decides when a frame begins**, from the places the renderer marks
+  in every frame, and measures the frame itself: the readout is then the
+  driver's, and not the engine's reckoning.
+- **`boost`** keeps the GPU's clocks up while the CPU is the slower of the two.
+- **NVIDIA's latency tools** learn which frame picked up the input they send, as
+  long as the thread that draws is the one that reads the window's events.
+- **Starting it takes a moment**, as starting DLSS does, at the first frame with
+  low latency on. The two share what they start.
+- **One that frames are drawn without is not started**: with
+  `graphics.low_latency=off` from the beginning, nothing of NVIDIA's is loaded
+  for it.
 
 ## Quality and profiles
 

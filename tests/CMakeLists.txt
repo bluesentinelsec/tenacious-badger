@@ -505,6 +505,7 @@ if(WIN32)
         render/renderer_d3d12_test.c render/resize_d3d12_test.c render/skinning_d3d12_test.c
         render/rays_d3d12_test.c render/sky_d3d12_test.c
         render/text_d3d12_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
+        render/reflex_d3d12_test.c
         render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
         gui/gui_d3d12_test.c

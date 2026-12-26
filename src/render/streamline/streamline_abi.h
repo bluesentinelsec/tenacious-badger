@@ -47,6 +47,8 @@
 #define TB_SL_LOG_ERROR 2u
 #define TB_SL_API_D3D12 1u
 #define TB_SL_FEATURE_DLSS 0u
+#define TB_SL_FEATURE_REFLEX 3u
+#define TB_SL_FEATURE_PCL 4u /* how long input takes, as NVIDIA's tools measure it */
 #define TB_SL_FEATURE_RAY_RECONSTRUCTION 1001u
 
 /* What an application asks of slInit(): to restore the command list's state
@@ -259,6 +261,77 @@ typedef struct tb_sl_dlss_optimal
 #define TB_SL_DLSS_OPTIMAL_BASE                                                                    \
     {NULL, {0xef1d0957u, 0xfd58u, 0x4df7u, {0xb5, 0x04, 0x8b, 0x69, 0xd8, 0xaa, 0x6b, 0x76}}, 1}
 
+#define TB_SL_REFLEX_OFF 0u
+#define TB_SL_REFLEX_LOW_LATENCY 1u
+#define TB_SL_REFLEX_BOOST 2u
+
+typedef struct tb_sl_reflex_options
+{
+    tb_sl_base base;
+    uint32_t mode;
+    uint32_t frame_limit_microseconds; /* 0 for none */
+    bool use_markers_to_optimize;
+    uint16_t virtual_key;
+    uint32_t thread;
+} tb_sl_reflex_options;
+#define TB_SL_REFLEX_OPTIONS_BASE                                                                  \
+    {NULL, {0xf03af81au, 0x6d0bu, 0x4902u, {0xa6, 0x51, 0xc4, 0x96, 0x5e, 0x21, 0x54, 0x34}}, 1}
+
+/* Times are microseconds of one clock; 0 for what did not come yet. */
+typedef struct tb_sl_reflex_report
+{
+    tb_sl_base base;
+    uint64_t frame;
+    uint64_t input_sample;
+    uint64_t simulation_start;
+    uint64_t simulation_end;
+    uint64_t submit_start;
+    uint64_t submit_end;
+    uint64_t present_start;
+    uint64_t present_end;
+    uint64_t driver_start;
+    uint64_t driver_end;
+    uint64_t queue_start;
+    uint64_t queue_end;
+    uint64_t gpu_start;
+    uint64_t gpu_end;
+    uint32_t gpu_active_microseconds;
+    uint32_t gpu_frame_microseconds;
+} tb_sl_reflex_report;
+
+typedef struct tb_sl_reflex_report2
+{
+    tb_sl_base base;
+    uint64_t camera_constructed;
+    uint32_t cross_adapter_copy_microseconds;
+} tb_sl_reflex_report2;
+
+#define TB_SL_REFLEX_REPORTS 64u
+
+typedef struct tb_sl_reflex_state
+{
+    tb_sl_base base;
+    bool available;
+    bool reported; /* the reports are of frames */
+    uint32_t message;
+    tb_sl_reflex_report reports[TB_SL_REFLEX_REPORTS];
+    bool driver_flashes;
+    tb_sl_reflex_report2 reports2[TB_SL_REFLEX_REPORTS];
+} tb_sl_reflex_state;
+#define TB_SL_REFLEX_STATE_BASE                                                                    \
+    {NULL, {0xf0bb5985u, 0xdaf9u, 0x4728u, {0xb2, 0xfd, 0xae, 0x80, 0xa2, 0xbd, 0x79, 0x89}}, 2}
+
+/* sl::PCLState: the Windows message NVIDIA's tools post, as if it were input. */
+typedef struct tb_sl_pcl_state
+{
+    tb_sl_base base;
+    uint32_t message;
+} tb_sl_pcl_state;
+#define TB_SL_PCL_STATE_BASE                                                                       \
+    {NULL, {0xcfa32f9bu, 0x023cu, 0x420eu, {0x90, 0x56, 0x68, 0x32, 0xb7, 0x4f, 0x89, 0xb5}}, 1}
+/* sl::PCLMarker: the first six are the engine's own, in the same order. */
+#define TB_SL_MARKER_PING 8u
+
 /* The layouts, as the C++ compiler lays out Streamline's own. */
 TB_STATIC_ASSERT(sizeof(tb_sl_base) == 32, "sl::BaseStructure");
 TB_STATIC_ASSERT(sizeof(tb_sl_preferences) == 144, "sl::Preferences");
@@ -286,6 +359,14 @@ TB_STATIC_ASSERT(offsetof(tb_sl_reconstruction_options, world_to_camera) == 64,
 TB_STATIC_ASSERT(offsetof(tb_sl_reconstruction_options, presets) == 196,
                  "sl::DLSSDOptions::dlaaPreset");
 
+TB_STATIC_ASSERT(sizeof(tb_sl_reflex_options) == 48, "sl::ReflexOptions");
+TB_STATIC_ASSERT(sizeof(tb_sl_reflex_report) == 152, "sl::ReflexReport");
+TB_STATIC_ASSERT(sizeof(tb_sl_reflex_report2) == 48, "sl::ReflexReport2");
+TB_STATIC_ASSERT(sizeof(tb_sl_reflex_state) == 12848, "sl::ReflexState");
+TB_STATIC_ASSERT(offsetof(tb_sl_reflex_state, reports) == 40, "sl::ReflexState::frameReport");
+TB_STATIC_ASSERT(offsetof(tb_sl_reflex_state, reports2) == 9776, "sl::ReflexState::frameReport2");
+TB_STATIC_ASSERT(sizeof(tb_sl_pcl_state) == 40, "sl::PCLState");
+
 /* The functions found in sl.interposer.dll. Each returns a result. */
 typedef int tb_sl_init_function(const tb_sl_preferences *preferences, uint64_t version);
 typedef int tb_sl_shutdown_function(void);
@@ -310,5 +391,12 @@ typedef int tb_sl_dlss_options_function(const tb_sl_viewport *viewport,
                                         const tb_sl_dlss_options *options);
 typedef int tb_sl_reconstruction_options_function(const tb_sl_viewport *viewport,
                                                   const tb_sl_reconstruction_options *options);
+
+/* Those of Reflex, and of the markers. */
+typedef int tb_sl_reflex_options_function(const tb_sl_reflex_options *options);
+typedef int tb_sl_reflex_sleep_function(const void *token);
+typedef int tb_sl_reflex_state_function(tb_sl_reflex_state *state);
+typedef int tb_sl_pcl_marker_function(uint32_t marker, const void *token);
+typedef int tb_sl_pcl_state_function(tb_sl_pcl_state *state);
 
 #endif

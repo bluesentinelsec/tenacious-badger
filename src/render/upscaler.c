@@ -304,6 +304,7 @@ static void tb_upscaler_execute(const tb_render_graph_pass_context *pass)
     tb_upscaler_error why = {0};
     const tb_upscaler_frame frame = {
         .list = pass->list,
+        .frame = renderer->latency.frame,
         .color = tb_render_graph_rhi_texture(pass->graph, recording->scene),
         .depth = tb_render_graph_rhi_texture(pass->graph, recording->depth),
         .motion = tb_render_graph_rhi_texture(pass->graph, recording->full_motion),

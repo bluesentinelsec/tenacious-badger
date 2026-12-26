@@ -1414,6 +1414,7 @@ tb_label
 tb_label_class
 tb_labelframe
 tb_labelframe_class
+tb_latency_reflex
 tb_library_bind
 tb_library_close
 tb_library_find_data

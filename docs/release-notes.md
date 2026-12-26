@@ -1420,3 +1420,10 @@ program with its own renderer calls `tb_renderer_set_latency()`, and
 structure by its fields' names. `tb_renderer_latency_status_of()` says how long a
 frame takes from its input, which the courtyard demo shows. A vendor's library
 takes the pacing's place as a `tb_latency_reducer` (`badger/latency.h`).
+
+NVIDIA Reflex paces frames on a GeForce through D3D12, in the engine's place,
+where its libraries are: `tb_latency_reflex()`, or `graphics.low_latency`
+([NVIDIA Reflex](renderer.md#nvidia-reflex)). Run `tools/fetch_streamline.py`
+again for them. `tb_upscaler_frame` has a new `frame`, the frame's number, which
+a program that calls DLSS without the engine's renderer must fill in with one
+more for each frame.

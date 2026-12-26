@@ -1007,6 +1007,7 @@ static int tb_host_open_renderer(tb_host *host)
     }
     /* What `graphics.upscaler` names, where the machine has it. */
     (void)tb_renderer_add_upscaler(host->renderer, tb_upscaler_dlss());
+    (void)tb_renderer_add_latency_reducer(host->renderer, tb_latency_reflex());
     tb_renderer_force_cpu_skinning(host->renderer, host->options->launch.cpu_skinning);
     tb_rhi_device_info_of(tb_renderer_device(host->renderer), &info);
     host->backend = info.backend;
