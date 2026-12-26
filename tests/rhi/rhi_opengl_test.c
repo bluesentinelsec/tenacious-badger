@@ -1,10 +1,9 @@
 /* The OpenGL backend's pipelines, on whatever driver the machine has, drawn
  * offscreen: one with no pixel shader writes depth, on every driver. */
 #include "badger/rhi.h"
+#include "badger/str.h"
 
 #include "tb_test.h"
-
-#include <string.h>
 
 enum
 {
@@ -19,7 +18,7 @@ static tb_rhi_shader make_shader(tb_rhi_device *device, tb_rhi_stage stage, cons
     const tb_rhi_result result = tb_rhi_shader_create(
         device,
         &(tb_rhi_shader_desc){
-            .stage = stage, .code = source, .size = strlen(source), .entry = "main"},
+            .stage = stage, .code = source, .size = tb_str_length(source), .entry = "main"},
         &shader, &error);
 
     TB_TEST_CONTEXT("shader: %s", error.message);
