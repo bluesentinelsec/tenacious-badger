@@ -106,6 +106,12 @@ float3 Shade(float3 diffuse, float3 specular, float a2, float3 normal, float3 vi
                         FresnelSchlick(specular, v_dot_h);
     return (diffuse / PI + lobe) * n_dot_l;
 }
+#ifdef LIGHTING_UNSHADOWED
+float SunVisible(float3 world, float3 normal, ByteAddressBuffer uploads)
+{
+    return 1.0;
+}
+#else
 // How much of the sun reaches a point: each of the 3x3 texels around it
 // compared and weighed by how much of it a square of three texels covers,
 // which is a tent's filter with no steps between texels.
@@ -153,6 +159,7 @@ float SunVisible(float3 world, float3 normal, ByteAddressBuffer uploads)
     }
     return 1.0;
 }
+#endif
 float4 MainPS(VertexOut input) : SV_Target
 {
     const int3 texel = int3(input.Position.xy, 0);
