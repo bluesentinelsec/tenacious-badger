@@ -10,11 +10,20 @@
 
 #include <string.h>
 
+/* The null device's clock: a tick for each timestamp, a thousand a second. */
+#define TB_RHI_NULL_FREQUENCY 1000u
+
 typedef struct tb_rhi_null_state
 {
-    tb_mutex lock; /* guards completed */
+    uint64_t ticks; /* guarded by lock */
+    tb_mutex lock;  /* guards completed */
     uint64_t completed;
 } tb_rhi_null_state;
+
+typedef struct tb_rhi_null_list
+{
+    tb_rhi_null_state *state;
+} tb_rhi_null_list;
 
 typedef struct tb_rhi_null_buffer
 {
@@ -45,7 +54,9 @@ static tb_rhi_result tb_rhi_null_device_create(struct tb_window *window,
     *state = tb_calloc(1, sizeof(tb_rhi_null_state));
     (void)tb_fmt_buffer(info->adapter, sizeof(info->adapter), "%s", "null");
     info->features = TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES |
-                     TB_RHI_FEATURE_DEVICE_RECOVERY | TB_RHI_FEATURE_DEVICE_RECREATE;
+                     TB_RHI_FEATURE_DEVICE_RECOVERY | TB_RHI_FEATURE_DEVICE_RECREATE |
+                     TB_RHI_FEATURE_TIMESTAMPS;
+    info->timestamp_frequency = TB_RHI_NULL_FREQUENCY;
     info->shader_model = 66;
     info->max_texture_size = 16384;
     return TB_RHI_OK;
@@ -283,8 +294,10 @@ static tb_rhi_result tb_rhi_null_swap_chain_resize(void *state, void *chain, uin
 
 static void *tb_rhi_null_list_begin(void *state)
 {
-    (void)state;
-    return tb_rhi_null_object();
+    tb_rhi_null_list *const list = tb_calloc(1, sizeof(*list));
+
+    list->state = state;
+    return list;
 }
 
 static void tb_rhi_null_list_discard(void *state, void *list)
@@ -453,6 +466,19 @@ static void tb_rhi_null_cmd_copy_texture(void *list, const tb_rhi_texture_copy_r
     (void)copy;
 }
 
+static void tb_rhi_null_cmd_timestamp(void *list, void *dest, uint64_t dest_offset)
+{
+    tb_rhi_null_state *const state = ((const tb_rhi_null_list *)list)->state;
+    const tb_rhi_null_buffer *const buffer = dest;
+    uint64_t ticks = 0;
+
+    tb_mutex_lock(&state->lock);
+    state->ticks++;
+    ticks = state->ticks;
+    tb_mutex_unlock(&state->lock);
+    memcpy(buffer->bytes + dest_offset, &ticks, sizeof(ticks));
+}
+
 static void tb_rhi_null_cmd_begin_marker(void *list, const char *name)
 {
     (void)list;
@@ -504,6 +530,7 @@ const tb_rhi_backend_table tb_rhi_null_backend = {
     .cmd_copy_buffer = tb_rhi_null_cmd_copy_buffer,
     .cmd_copy_buffer_to_texture = tb_rhi_null_cmd_copy_texture,
     .cmd_copy_texture_to_buffer = tb_rhi_null_cmd_copy_texture,
+    .cmd_timestamp = tb_rhi_null_cmd_timestamp,
     .cmd_begin_marker = tb_rhi_null_cmd_begin_marker,
     .cmd_end_marker = tb_rhi_null_cmd_list,
 };

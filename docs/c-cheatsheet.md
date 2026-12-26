@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3169 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3172 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -1099,6 +1099,8 @@ The render graph: a frame's passes, the resources they read and write, and the b
 - `tb_rhi_buffer tb_render_graph_rhi_buffer(graph, buffer)`: The RHI's buffer behind a handle, while the graph executes
 - `size_t tb_render_graph_dump(const tb_render_graph *graph, char *buffer, size_t capacity)`: Describe the last executed frame
 - `size_t tb_render_graph_pooled(const tb_render_graph *graph)`: Transient resources the graph keeps between frames
+- `size_t tb_render_graph_timings(graph, timings, capacity)`: How long the GPU took over the passes of the last frame it has finished, a few frames behind the one being...
+- `double tb_render_graph_gpu_seconds(const tb_render_graph *graph)`: How long the GPU took over the whole of the frame that tb_render_graph_timings() is of
 
 ### `badger/rhi.h`
 
@@ -1166,6 +1168,7 @@ The render hardware interface: one interface to every graphics API.
 - `void tb_rhi_cmd_draw(list, vertices, instances, first_vertex, first_instance)`: Draw vertices, in a pass
 - `void tb_rhi_cmd_draw_indexed(list, indices, instances, first_index, vertex_offset, first_instance)`: Draw indexed vertices, in a pass
 - `void tb_rhi_cmd_dispatch(tb_rhi_command_list *list, uint32_t x, uint32_t y, uint32_t z)`: Run a compute pipeline's groups, out of any pass
+- `void tb_rhi_cmd_timestamp(tb_rhi_command_list *list, tb_rhi_buffer dest, uint64_t dest_offset)`: Write the GPU's clock to a buffer once the GPU has finished what the list holds so far
 - `void tb_rhi_cmd_copy_buffer(list, dest, dest_offset, source, source_offset, size)`: Copy bytes between buffers, out of any pass
 - `void tb_rhi_cmd_copy_buffer_to_texture(list, copy)`: Copy from a buffer to a texture's image, out of any pass
 - `void tb_rhi_cmd_copy_texture_to_buffer(list, copy)`: Copy from a texture's image to a buffer, out of any pass

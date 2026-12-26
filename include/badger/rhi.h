@@ -1268,6 +1268,24 @@ TB_API void tb_rhi_cmd_draw_indexed(tb_rhi_command_list *list, uint32_t indices,
  * @par Threading Externally synchronized. */
 TB_API void tb_rhi_cmd_dispatch(tb_rhi_command_list *list, uint32_t x, uint32_t y, uint32_t z);
 
+/** @brief The most timestamps one command list writes. */
+#define TB_RHI_LIST_TIMESTAMPS 256u
+
+/** @brief Write the GPU's clock to a buffer once the GPU has finished what
+ * the list holds so far. The difference of two, over the device's
+ * tb_rhi_device_info::timestamp_frequency, is the seconds between them. The
+ * render graph's tb_render_graph_timings() does this for every pass.
+ * @param list Required non-null; in a pass or out of any. It takes at most
+ * #TB_RHI_LIST_TIMESTAMPS.
+ * @param dest A live buffer of the list's device, of
+ * #TB_RHI_MEMORY_READBACK, written by the time the submission is complete.
+ * @param dest_offset Bytes into `dest`, a multiple of 8; 8 bytes, a
+ * uint64_t, are written there.
+ * @pre The device has #TB_RHI_FEATURE_TIMESTAMPS; asserted.
+ * @par Threading Externally synchronized. */
+TB_API void tb_rhi_cmd_timestamp(tb_rhi_command_list *list, tb_rhi_buffer dest,
+                                 uint64_t dest_offset);
+
 /** @brief Copy bytes between buffers, out of any pass.
  * @param list Required non-null; out of any pass.
  * @param dest A live buffer of the list's device, written.

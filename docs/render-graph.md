@@ -52,6 +52,23 @@ pass tonemap
 final back render_target -> present
 ```
 
+## How long passes take
+
+On a device with `TB_RHI_FEATURE_TIMESTAMPS`, the graph has the GPU write its
+clock before and after each pass (`tb_rhi_cmd_timestamp()`), and reads it back
+once the GPU has finished the frame, without waiting for it.
+`tb_render_graph_timings()` gives the passes of the last frame finished, by
+name, and `tb_render_graph_gpu_seconds()` the whole of it:
+
+```c
+tb_render_graph_timing timings[32] = {0};
+const size_t count = tb_render_graph_timings(tb_renderer_graph(renderer), timings, 32);
+for (size_t index = 0; index < count && index < 32; index++)
+{
+    tb_log_info(log, "%s: %.3f ms", timings[index].name, timings[index].seconds * 1000.0);
+}
+```
+
 ## Not yet
 
 - Passes are recorded on one thread, into one command list. Recording passes

@@ -68,6 +68,16 @@ typedef struct tb_render_graph_buffer
     uint32_t id; /**< Private. */
 } tb_render_graph_buffer;
 
+/** @brief Bytes of a pass's name, its NUL included; longer ones are cut. */
+#define TB_RENDER_GRAPH_NAME_CAPACITY 64u
+
+/** @brief How long the GPU took over one pass. */
+typedef struct tb_render_graph_timing
+{
+    char name[TB_RENDER_GRAPH_NAME_CAPACITY]; /**< The pass's. */
+    double seconds;                           /**< From its first barrier to its end. */
+} tb_render_graph_timing;
+
 /** @brief How many accesses, besides its targets, a pass may declare. */
 #define TB_RENDER_GRAPH_ACCESSES 16u
 
@@ -255,5 +265,29 @@ TB_API size_t tb_render_graph_dump(const tb_render_graph *graph, char *buffer, s
  * @return How many textures and buffers the graph holds memory for, in use this frame or kept for
  * a later one. */
 TB_API size_t tb_render_graph_pooled(const tb_render_graph *graph);
+
+/**
+ * @brief How long the GPU took over the passes of the last frame it has
+ * finished, a few frames behind the one being built. Every graph measures
+ * itself on a device with #TB_RHI_FEATURE_TIMESTAMPS, by
+ * tb_rhi_cmd_timestamp().
+ * @param graph Required non-null.
+ * @param[out] timings Receives up to `capacity` passes, in the order they
+ * ran; may be NULL when `capacity` is 0. The caller's.
+ * @param capacity How many `timings` holds.
+ * @return How many passes there are, which may be more than `capacity`; 0
+ * where the device has no timestamps, and until a frame has finished.
+ * @par Threading Externally synchronized with the graph.
+ */
+TB_API size_t tb_render_graph_timings(const tb_render_graph *graph, tb_render_graph_timing *timings,
+                                      size_t capacity);
+
+/** @brief How long the GPU took over the whole of the frame that
+ * tb_render_graph_timings() is of: from its first pass's beginning to its
+ * last one's end.
+ * @param graph Required non-null.
+ * @return Seconds; 0 when there are no timings.
+ * @par Threading Externally synchronized with the graph. */
+TB_API double tb_render_graph_gpu_seconds(const tb_render_graph *graph);
 
 #endif

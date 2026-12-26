@@ -110,6 +110,14 @@ struct tb_d3d12_list
     ID3D12GraphicsCommandList *list;
     ID3D12DescriptorHeap *targets; /* render targets, then a depth target */
     ID3D12DescriptorHeap *depths;
+    ID3D12QueryHeap *timestamps; /* TB_RHI_LIST_TIMESTAMPS of them; made for the first */
+    /* Where each timestamp goes when the list ends. */
+    struct
+    {
+        ID3D12Resource *dest;
+        UINT64 offset;
+    } stamped[TB_RHI_LIST_TIMESTAMPS];
+    UINT stamp_count;
     uint64_t submission; /* the last that ran it */
 };
 
@@ -195,6 +203,7 @@ void tb_d3d12_cmd_copy_buffer(void *list, void *dest, uint64_t dest_offset, void
                               uint64_t source_offset, uint64_t size);
 void tb_d3d12_cmd_copy_buffer_to_texture(void *list, const tb_rhi_texture_copy_ref *copy);
 void tb_d3d12_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_ref *copy);
+void tb_d3d12_cmd_timestamp(void *list, void *dest, uint64_t dest_offset);
 void tb_d3d12_cmd_begin_marker(void *list, const char *name);
 void tb_d3d12_cmd_end_marker(void *list);
 

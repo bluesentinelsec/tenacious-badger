@@ -504,10 +504,10 @@ graph, their average and worst, the frames a second, the scene, the
 backend and adapter, the renderer's profile (and why it is low), its render
 size and the quality it draws with, where skinned meshes are skinned and why
 (the GPU's compute pass, or the CPU), with a switch that forces the CPU to
-compare the two, what the canvas drew in the last frame, and the
-render graph's description of its passes and barriers
-(`tb_render_graph_dump()`), read again every half second. GPU timings wait
-for timestamp queries in the RHI.
+compare the two, how long the GPU took over the frame and each of its
+passes (`tb_render_graph_timings()`, on D3D12), what the canvas drew in the
+last frame, and the render graph's description of its passes and barriers
+(`tb_render_graph_dump()`), read again every half second.
 
 The inspector takes the mouse over its windows and the keys while it has
 the focus, before the scene and the fly camera.

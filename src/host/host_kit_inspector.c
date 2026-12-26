@@ -32,6 +32,8 @@
 #define INSPECTOR_REFRESH_SECONDS 0.5
 /* Bytes of the render graph's description kept. */
 #define INSPECTOR_DUMP_CAPACITY 8192
+/* Passes whose GPU time is shown. */
+#define INSPECTOR_TIMINGS 32u
 /* The longest look's name the settings hold, and its terminator. */
 #define INSPECTOR_LOOK_CAPACITY 65
 /* Of a row, the share its label takes. */
@@ -68,6 +70,9 @@ struct tb_host_kit_inspector
     double since_refresh;
     tb_canvas_stats canvas;
     char *dump;
+    tb_render_graph_timing timings[INSPECTOR_TIMINGS]; /* of the GPU, a pass each */
+    size_t timing_count;
+    double gpu_seconds;
 };
 
 /* Draw by the look and the appearance the player chose, as the studio's
@@ -416,6 +421,9 @@ void tb_host_kit_inspector_after_frame(tb_host_kit_inspector *inspector, tb_host
     tb_canvas_stats_of(box->renderer, &inspector->canvas);
     (void)tb_render_graph_dump(tb_renderer_graph(box->renderer), inspector->dump,
                                INSPECTOR_DUMP_CAPACITY);
+    inspector->timing_count = tb_render_graph_timings(tb_renderer_graph(box->renderer),
+                                                      inspector->timings, INSPECTOR_TIMINGS);
+    inspector->gpu_seconds = tb_render_graph_gpu_seconds(tb_renderer_graph(box->renderer));
 }
 
 /* The frame times, oldest first, and their average and worst. */
@@ -481,6 +489,8 @@ static void inspector_renderer(tb_host_kit *box, tb_ui *ui)
     (void)tb_fmt_buffer(line, sizeof(line), "%u", quality.max_lights);
     tb_ui_value(ui, "Lights at most", line);
     tb_ui_value(ui, "Reflections", quality.reflections ? "on" : "off");
+    (void)tb_fmt_buffer(line, sizeof(line), "%u", quality.shadow_size);
+    tb_ui_value(ui, "Shadows", quality.shadow_size > 0 ? line : "off");
 }
 
 /* Where the renderer skins, and why; and a switch to force the CPU. */
@@ -496,6 +506,26 @@ static void inspector_skinning(tb_host_kit *box, tb_ui *ui)
     if (tb_ui_checkbox(ui, "Skin on the CPU", &box->cpu_skinning))
     {
         tb_renderer_force_cpu_skinning(box->renderer, box->cpu_skinning);
+    }
+}
+
+/* How long the GPU took over each pass, where the device can say. */
+static void inspector_gpu(const tb_host_kit_inspector *inspector, tb_ui *ui)
+{
+    char line[64] = {0};
+
+    if (inspector->timing_count == 0)
+    {
+        tb_ui_text_wrapped(ui, "This backend does not time the GPU.");
+        return;
+    }
+    (void)tb_fmt_buffer(line, sizeof(line), "%.3f ms", inspector->gpu_seconds * 1000.0);
+    tb_ui_value(ui, "The whole frame", line);
+    for (size_t index = 0; index < inspector->timing_count && index < INSPECTOR_TIMINGS; index++)
+    {
+        (void)tb_fmt_buffer(line, sizeof(line), "%.3f ms",
+                            inspector->timings[index].seconds * 1000.0);
+        tb_ui_value(ui, inspector->timings[index].name, line);
     }
 }
 
@@ -530,6 +560,10 @@ static void inspector_frame(tb_host_kit_inspector *inspector, tb_host_kit *box, 
         inspector_renderer(box, ui);
     }
     inspector_skinning(box, ui);
+    if (tb_ui_header(ui, "GPU", true))
+    {
+        inspector_gpu(inspector, ui);
+    }
     if (tb_ui_header(ui, "Canvas", true))
     {
         tb_ui_textf(ui, "%zu quads in %u draws, %zu of them glyphs, %zu dropped",
