@@ -64,6 +64,14 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
     TB_TEST_EXPECT_FLOAT(quality.render_scale, ==, 0.5f);
     TB_TEST_EXPECT(quality.temporal_aa);
 
+    /* A vendor's upscaler by its name and at the same mode, and the
+     * engine's own where the scale is the player's. */
+    TB_TEST_EXPECT(quality.upscaler == NULL);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.upscaler, 1), ==, TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_STRING(quality.upscaler, ==, "dlss");
+    TB_TEST_EXPECT_INT(quality.upscaler_mode, ==, TB_UPSCALER_MODE_PERFORMANCE);
+
     TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.upscaler_mode, UPSCALER_CUSTOM), ==,
                          TB_SETTING_OK);
     TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.graphics.render_scale, 0.8), ==,
@@ -71,6 +79,7 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
     tb_engine_settings_set_quality(&engine, TB_GRAPHICS_QUALITY_LOW);
     tb_renderer_quality_from_settings(&engine, &quality);
     TB_TEST_EXPECT_FLOAT_NEAR(quality.render_scale, 0.8f, 1e-6f);
+    TB_TEST_EXPECT(quality.upscaler == NULL);
     TB_TEST_EXPECT_UINT(quality.max_lights, ==, 16);
     TB_TEST_EXPECT(!quality.reflections);
     TB_TEST_EXPECT_UINT(quality.shadow_size, ==, 1024);

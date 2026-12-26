@@ -26,14 +26,17 @@
 #define COURTYARD_HEIGHT 2160u
 
 const courtyard_preset courtyard_presets[COURTYARD_PRESET_COUNT] = {
-    {"Fastest", COURTYARD_OFF, COURTYARD_LOW},      {"Low", COURTYARD_LOW, COURTYARD_LOW},
-    {"Medium", COURTYARD_MEDIUM, COURTYARD_MEDIUM}, {"High", COURTYARD_HIGH, COURTYARD_HIGH},
-    {"Ultra", COURTYARD_ULTRA, COURTYARD_OFF},
+    {"Native", COURTYARD_HIGH, COURTYARD_OFF, COURTYARD_OFF},
+    {"Low", COURTYARD_LOW, COURTYARD_LOW, COURTYARD_LOW},
+    {"Medium", COURTYARD_MEDIUM, COURTYARD_MEDIUM, COURTYARD_MEDIUM},
+    {"High", COURTYARD_HIGH, COURTYARD_HIGH, COURTYARD_HIGH},
+    {"Ultra", COURTYARD_ULTRA, COURTYARD_OFF, COURTYARD_ULTRA},
 };
 
 typedef struct courtyard_scene
 {
     courtyard_options options;
+    courtyard_level dlss_level; /* what DLSS is turned back on at */
     courtyard_world *world;
     courtyard_panel *panel;
     courtyard_sky sky; /* the one set */
@@ -64,10 +67,12 @@ static bool courtyard_create(tb_host_context *context, void **state)
     tb_rhi_device_info_of(tb_renderer_device(tb_host_context_renderer(context)), &info);
     scene->options = (courtyard_options){.shadows = COURTYARD_HIGH,
                                          .upscaling = COURTYARD_HIGH,
+                                         .dlss = COURTYARD_HIGH,
                                          .sky = COURTYARD_SKY_DAY,
                                          .output_4k = !info.software,
                                          .moving = true,
                                          .tour = true};
+    scene->dlss_level = scene->options.dlss;
     scene->sky = COURTYARD_SKY_COUNT;
     scene->camera = tb_camera_perspective(tb_radians(50.0f));
     scene->pitch = 0.2f;
@@ -127,11 +132,21 @@ static void courtyard_place_camera(courtyard_scene *scene, double seconds)
 static void courtyard_apply(tb_host_context *context, const courtyard_scene *scene)
 {
     static const uint32_t sizes[COURTYARD_LEVEL_COUNT] = {0, 1024, 2048, 3072, 4096};
+    static const tb_upscaler_mode modes[COURTYARD_LEVEL_COUNT] = {
+        [COURTYARD_LOW] = TB_UPSCALER_MODE_PERFORMANCE,
+        [COURTYARD_MEDIUM] = TB_UPSCALER_MODE_BALANCED,
+        [COURTYARD_HIGH] = TB_UPSCALER_MODE_QUALITY,
+        [COURTYARD_ULTRA] = TB_UPSCALER_MODE_NATIVE};
     tb_renderer *const renderer = tb_host_context_renderer(context);
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
 
     quality.render_scale = courtyard_render_scale(scene->options.upscaling);
+    if (scene->options.dlss != COURTYARD_OFF)
+    {
+        quality.upscaler = tb_upscaler_dlss()->name;
+        quality.upscaler_mode = modes[scene->options.dlss];
+    }
     quality.shadow_size = sizes[scene->options.shadows];
     quality.shadow_distance = 45.0f;
     tb_renderer_set_quality(renderer, &quality);
@@ -204,8 +219,33 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     return true;
 }
 
-static bool courtyard_key(courtyard_scene *scene, tb_key key)
+/* Turn DLSS off, or on again at the level it had; with Shift, take the next
+ * level. */
+static void courtyard_change_dlss(courtyard_scene *scene, bool next)
 {
+    courtyard_options *const options = &scene->options;
+
+    if (options->dlss != COURTYARD_OFF)
+    {
+        scene->dlss_level = options->dlss;
+    }
+    if (next)
+    {
+        scene->dlss_level = (courtyard_level)(scene->dlss_level % COURTYARD_ULTRA + 1);
+        options->dlss = scene->dlss_level;
+        return;
+    }
+    options->dlss = options->dlss == COURTYARD_OFF ? scene->dlss_level : COURTYARD_OFF;
+}
+
+static bool courtyard_key(courtyard_scene *scene, tb_key key, bool shift)
+{
+    if (key == TB_KEY_D)
+    {
+        courtyard_change_dlss(scene, shift);
+        courtyard_panel_refresh(scene->panel);
+        return true;
+    }
     if (key == TB_KEY_P)
     {
         courtyard_panel_next_preset(scene->panel);
@@ -274,7 +314,7 @@ static bool courtyard_event(tb_host_context *context, void *state, const tb_wind
 
     (void)context;
     if (event->type == TB_WINDOW_EVENT_KEY_DOWN && !event->repeat &&
-        courtyard_key(scene, event->key))
+        courtyard_key(scene, event->key, (event->modifiers & TB_MODIFIER_SHIFT) != 0))
     {
         return true;
     }

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3182 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3183 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4079,6 +4079,8 @@ A text builder: an owned string that grows as text is appended to it.
 ### `badger/upscaler.h`
 
 Upscalers: what makes a frame of the output's resolution from one drawn smaller, and the frames before it.
+
+- `const tb_upscaler *tb_upscaler_dlss(void)`: NVIDIA DLSS Super Resolution
 
 ### `badger/vt.h`
 

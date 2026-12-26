@@ -251,6 +251,7 @@ tb_rhi_result tb_renderer_check_device(tb_renderer *renderer, const tb_renderer_
     tb_renderer_quality_of(renderer, &saved);
     tb_renderer_quality still = saved;
     still.temporal_aa = false;
+    still.upscaler = NULL;
     tb_renderer_set_quality(renderer, &still);
     if (!tb_device_capture_frame(renderer, check, &before))
     {
