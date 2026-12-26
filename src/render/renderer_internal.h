@@ -9,6 +9,7 @@
 #include "badger/arena.h"
 #include "badger/font_catalog.h"
 #include "badger/font_raster.h"
+#include "badger/frame_generator.h"
 #include "badger/light.h"
 #include "badger/list.h"
 #include "badger/material.h"
@@ -236,6 +237,26 @@ typedef struct tb_renderer_latency
     tb_latency_report last;
 } tb_renderer_latency;
 
+/* The frames shown between the rendered ones (frame_generation.c). */
+typedef struct tb_renderer_generation
+{
+    const tb_frame_generator *generators[TB_RENDERER_MAX_FRAME_GENERATORS];
+    size_t generator_count;
+    const tb_frame_generator *generator; /* the one started, or NULL */
+    void *state;                         /* the generator's */
+    tb_frame_generator_error why_not;
+    tb_frame_generator_error failure; /* of the one that runs, which the next frame stops */
+    tb_frame_generation mode;         /* as asked for */
+    bool sought;                      /* a generator was looked for on this device */
+    bool held;                        /* off for the frame being made */
+    uint32_t steady;                  /* frames drawn since the window's size changed */
+    uint32_t generated;               /* what the generator was last told */
+    bool automatic;
+    const char *resting; /* why it was told 0; NULL where it was not */
+    uint64_t rendered;
+    uint64_t shown;
+} tb_renderer_generation;
+
 struct tb_renderer
 {
     tb_rhi_device *device;
@@ -323,6 +344,7 @@ struct tb_renderer
     tb_rhi_pipeline upscaler_guides_pipeline;
 
     tb_renderer_latency latency;
+    tb_renderer_generation generation;
 
     tb_renderer_frame frames[TB_RENDERER_FRAMES];
     uint32_t slot;
@@ -385,8 +407,9 @@ struct tb_renderer
     size_t cpu_skinned_count[2];
     size_t cpu_skinned_capacity[2];
 
-    tb_canvas_batch canvas;            /* this frame's 2D */
-    tb_rhi_pipeline canvas_pipeline;   /* none without bindless resources */
+    tb_canvas_batch canvas;          /* this frame's 2D */
+    tb_rhi_pipeline canvas_pipeline; /* none without bindless resources */
+    tb_rhi_pipeline canvas_opacity_pipeline;
     tb_rhi_sampler canvas_samplers[2]; /* linear, nearest */
     tb_image *canvas_white;            /* what solid quads sample */
     tb_canvas_stats canvas_stats;      /* of the last frame */
@@ -827,6 +850,10 @@ bool tb_renderer_upscaler_begin_frame(tb_renderer *renderer);
 uint32_t tb_renderer_jitter_samples(const tb_renderer *renderer);
 float tb_renderer_mip_bias(const tb_renderer *renderer);
 
+/* Add the pass that writes `recording->full_motion` from its depth, motion and
+ * constants. */
+void tb_renderer_full_motion_record(tb_renderer *renderer, tb_temporal_recording *recording);
+
 /* Add the upscaler's passes in the temporal pass's place, as
  * tb_renderer_temporal_record() does. */
 void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *recording);
@@ -934,8 +961,17 @@ void tb_renderer_text_begin_frame(tb_renderer *renderer);
  * changed in the atlas to its texture. */
 void tb_renderer_text_end_frame(tb_renderer *renderer);
 
+/* How far the canvas covers a pixel. */
+#define TB_CANVAS_OPACITY_FORMAT TB_RHI_FORMAT_R8_UNORM
+
 /* Upload the frame's quads, in order, each target's together. */
 void tb_renderer_canvas_upload(tb_renderer *renderer, tb_canvas_recording *recording);
+
+/* Add the pass that draws how far the frame's quads cover each pixel of `opacity`,
+ * a texture of one channel and the frame's size, after
+ * tb_renderer_canvas_record() drew them. */
+void tb_renderer_canvas_record_opacity(tb_renderer *renderer, tb_canvas_recording *recording,
+                                       tb_render_graph_texture opacity);
 
 /* Add the pass that draws the quads of a target over `image`, of `width`
  * by `height` pixels, when it has any. `recording` lives until the graph is
@@ -962,6 +998,54 @@ typedef struct tb_upscale_recording
  * graph is executed. */
 void tb_renderer_upscale_record(tb_renderer *renderer, tb_upscale_recording *recording,
                                 tb_render_graph_texture target, tb_render_graph_texture image);
+
+/* Add the pass that copies `source` to `image`, both of the swap chain's size
+ * and format. `recording` lives until the graph is executed. */
+void tb_renderer_copy_record(tb_renderer *renderer, tb_upscale_recording *recording,
+                             tb_render_graph_texture source, tb_render_graph_texture image);
+
+/* A frame's part in generating the ones before it, as it is recorded. */
+typedef struct tb_generation_recording
+{
+    tb_renderer *renderer;
+    tb_render_graph_texture scene;   /* what is shown, without the canvas */
+    tb_render_graph_texture opacity; /* the canvas's */
+    tb_upscale_recording copy;       /* of the scene to what is shown */
+    const tb_temporal_recording *temporal;
+} tb_generation_recording;
+
+/* Before a frame looks at its window: start a generator that is asked for, or
+ * stop one that is not or that failed. Either lets the swap chain go, for the
+ * frame to make again. */
+void tb_renderer_generation_prepare(tb_renderer *renderer);
+
+/* The swap chain could not be made: with a generator before it, the next frame
+ * goes without. */
+void tb_renderer_generation_chain_failed(tb_renderer *renderer, const char *why);
+
+/* Stop the generator started, if any, with the GPU idle, the swap chain gone
+ * and the device alive: a frame that asks for one starts it again. */
+void tb_renderer_generation_stop(tb_renderer *renderer);
+
+/* The window's size is about to change, or nothing of it is shown: rest. */
+void tb_renderer_generation_unsteady(tb_renderer *renderer);
+
+/* As a frame is ended: whether frames are generated before it. */
+bool tb_renderer_generation_begin(tb_renderer *renderer);
+
+/* In a frame that generates: the texture its scene is drawn into in the
+ * image's place; then the image made of it, and the canvas's opacity; and,
+ * after the canvas, the generator's pass, the frame's last. `recording` lives
+ * until the graph is executed. */
+tb_render_graph_texture tb_renderer_generation_scene(tb_renderer *renderer,
+                                                     tb_generation_recording *recording);
+void tb_renderer_generation_interface(tb_renderer *renderer, tb_generation_recording *recording,
+                                      tb_canvas_recording *canvas, tb_render_graph_texture image);
+void tb_renderer_generation_record(tb_renderer *renderer, tb_generation_recording *recording,
+                                   tb_temporal_recording *temporal);
+
+/* A frame was presented. */
+void tb_renderer_generation_presented(tb_renderer *renderer);
 
 /* Whether the upscale reads its target nearest-neighbour: in the integer
  * scale mode, at whole pixels a unit both ways, which a policy's scale that

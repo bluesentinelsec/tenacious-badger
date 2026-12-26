@@ -96,6 +96,40 @@ void tb_renderer_upscale_record(tb_renderer *renderer, tb_upscale_recording *rec
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
+static void tb_copy_execute(const tb_render_graph_pass_context *pass)
+{
+    const tb_upscale_recording *const recording = pass->context;
+    const tb_renderer *const renderer = recording->renderer;
+    const float width = (float)renderer->width;
+    const float height = (float)renderer->height;
+    const tb_upscale_constants constants = {
+        .source = tb_rhi_texture_index(renderer->device,
+                                       tb_render_graph_rhi_texture(pass->graph, recording->target)),
+        .sampler = tb_rhi_sampler_index(renderer->device, renderer->canvas_samplers[1]),
+        .inverse = {1.0f / width, 1.0f / height},
+        .extent = {1.0f, 1.0f},
+        .high = {1.0f, 1.0f}};
+
+    tb_rhi_cmd_pipeline(pass->list, renderer->upscale_pipeline);
+    tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
+    tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
+}
+
+void tb_renderer_copy_record(tb_renderer *renderer, tb_upscale_recording *recording,
+                             tb_render_graph_texture source, tb_render_graph_texture image)
+{
+    tb_render_graph_pass pass = {
+        .name = "copy the scene", .execute = tb_copy_execute, .context = recording};
+
+    *recording = (tb_upscale_recording){.renderer = renderer, .target = source};
+    pass.accesses[0] =
+        (tb_render_graph_access){.texture = source, .state = TB_RHI_STATE_SHADER_READ};
+    pass.access_count = 1;
+    pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_ANY};
+    pass.color_count = 1;
+    tb_render_graph_add_pass(renderer->graph, &pass);
+}
+
 tb_rhi_result tb_renderer_upscale_create(tb_renderer *renderer, tb_rhi_error *error)
 {
     tb_rhi_graphics_pipeline_desc desc = {0};

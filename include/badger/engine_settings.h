@@ -153,7 +153,7 @@ typedef struct tb_engine_settings
         tb_setting *upscaler_mode;
         tb_setting *ray_reconstruction; /**< The upscaler denoises rays, where it can. */
         tb_setting *sharpening;         /**< 0 to 1. */
-        tb_setting *frame_generation;   /**< Generated frames between rendered ones. */
+        tb_setting *frame_generation;   /**< off, 2x to 6x or auto: a tb_frame_generation. */
         tb_setting *low_latency;        /**< off, on or boost: a tb_latency_mode. */
         tb_setting *lighting;           /**< raster, hybrid or path_tracing. */
         /** What is ray traced in the hybrid lighting: the lights' shadows, the

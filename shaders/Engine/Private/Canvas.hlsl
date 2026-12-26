@@ -70,3 +70,9 @@ float4 MainPS(VertexOut input) : SV_Target
     const bool inside = all(position >= input.Clip.xy) && all(position < input.Clip.zw);
     return color * (inside ? coverage : 0.0);
 }
+// How far the quads cover each pixel, for a target of one channel: blended as
+// the colors are, an opacity over another leaves what both cover.
+float4 OpacityPS(VertexOut input) : SV_Target
+{
+    return MainPS(input).aaaa;
+}

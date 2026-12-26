@@ -94,6 +94,8 @@ static const char *const tb_engine_renderers[] = {"auto",   "d3d12", "d3d11",   
 TB_STATIC_ASSERT(TB_COUNT_OF(tb_engine_renderers) == TB_RHI_BACKEND_COUNT,
                  "a renderer for each backend");
 static const char *const tb_engine_upscalers[] = {"native", "dlss", "fsr", "xess", "metalfx"};
+static const char *const tb_engine_frame_generation[] = {"off", "2x", "3x",  "4x",
+                                                         "5x",  "6x", "auto"};
 static const char *const tb_engine_low_latency[] = {"off", "on", "boost"};
 static const char *const tb_engine_lighting[] = {"raster", "hybrid", "path_tracing"};
 static const char *const tb_engine_anti_aliasing[] = {"off", "fxaa", "taa"};
@@ -149,6 +151,7 @@ TB_STATIC_ASSERT(TB_COUNT_OF(tb_engine_quality_groups) == TB_QUALITY_GROUP_COUNT
 enum
 {
     TB_ENGINE_UPSCALER_NATIVE = 0,
+    TB_ENGINE_FRAME_GENERATION_OFF = 0,
     TB_ENGINE_LOW_LATENCY_ON = 1,
     TB_ENGINE_LIGHTING_RASTER = 0,
     TB_ENGINE_ANTI_ALIASING_TAA = 2,
@@ -397,9 +400,12 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
     engine->graphics.sharpening = tb_engine_number(
         settings, "graphics.sharpening",
         "How much the picture is sharpened, by the upscaler where one runs.", 0.5, 0.0, 1.0);
-    engine->graphics.frame_generation =
-        tb_engine_boolean(settings, "graphics.frame_generation",
-                          "Generate frames between rendered ones, where the hardware can.", false);
+    engine->graphics.frame_generation = TB_ENGINE_CHOICE(
+        settings, "graphics.frame_generation",
+        "How many frames are shown for each rendered one, the others generated, where the "
+        "hardware can: as many as it can when asked for more, and as many as the display shows "
+        "with auto.",
+        tb_engine_frame_generation, TB_ENGINE_FRAME_GENERATION_OFF);
     engine->graphics.low_latency = TB_ENGINE_CHOICE(
         settings, "graphics.low_latency",
         "Shorten the time from input to the screen, by the GPU vendor's library where it runs, "

@@ -371,10 +371,11 @@ static void tb_upscaler_record_guides(tb_renderer *renderer, tb_temporal_recordi
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
-void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *recording)
+void tb_renderer_full_motion_record(tb_renderer *renderer, tb_temporal_recording *recording)
 {
-    tb_render_graph_pass pass = {
-        .name = "upscaler motion", .execute = tb_upscaler_motion_execute, .context = recording};
+    tb_render_graph_pass pass = {.name = "motion of every pixel",
+                                 .execute = tb_upscaler_motion_execute,
+                                 .context = recording};
 
     recording->renderer = renderer;
     recording->full_motion =
@@ -382,13 +383,7 @@ void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *r
                                        &(tb_rhi_texture_desc){.format = TB_UPSCALER_MOTION_FORMAT,
                                                               .width = renderer->render_width,
                                                               .height = renderer->render_height},
-                                       "upscaler motion");
-    recording->output = tb_render_graph_create_texture(
-        renderer->graph,
-        &(tb_rhi_texture_desc){.format = TB_UPSCALER_OUTPUT_FORMAT,
-                               .width = renderer->scene_rect.width,
-                               .height = renderer->scene_rect.height},
-        "upscaled scene");
+                                       "motion of every pixel");
     pass.accesses[0] =
         (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
     pass.accesses[1] =
@@ -398,7 +393,19 @@ void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *r
         (tb_render_graph_color){.texture = recording->full_motion, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
+}
 
+void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *recording)
+{
+    tb_render_graph_pass pass = {0};
+
+    tb_renderer_full_motion_record(renderer, recording);
+    recording->output = tb_render_graph_create_texture(
+        renderer->graph,
+        &(tb_rhi_texture_desc){.format = TB_UPSCALER_OUTPUT_FORMAT,
+                               .width = renderer->scene_rect.width,
+                               .height = renderer->scene_rect.height},
+        "upscaled scene");
     if (renderer->reconstructing && recording->lighting != UINT64_MAX)
     {
         tb_upscaler_record_guides(renderer, recording);

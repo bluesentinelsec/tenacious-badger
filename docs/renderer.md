@@ -792,6 +792,51 @@ renderer adds it with `tb_renderer_add_latency_reducer()`.
   `graphics.low_latency=off` from the beginning, nothing of NVIDIA's is loaded
   for it.
 
+## Frame generation
+
+A generator shows frames between the rendered ones, made on the GPU from the
+two on either side. Motion is smoother, and the game no more responsive, as a
+generated frame holds no new input:
+
+```c
+tb_renderer_set_frame_generation(renderer, TB_FRAME_GENERATION_2X);
+
+if (menu_is_open) /* each frame of it */
+{
+    tb_renderer_hold_frame_generation(renderer);
+}
+
+tb_renderer_generation_status status = {0};
+tb_renderer_generation_status_of(renderer, &status); /* what runs, or why not */
+```
+
+- **The engine has none of its own.** A vendor's is a `tb_frame_generator`
+  (`badger/frame_generator.h`), a table of functions given with
+  `tb_renderer_add_frame_generator()`. Where none runs, the rendered frames are
+  shown, and the status says why.
+- **It is handed the scene and the interface apart**: the picture before the
+  canvas was drawn over it, and how far the canvas covers each pixel, so that
+  text and menus are not bent by what moves behind them. It is handed the depth
+  and every pixel's motion, too, which take temporal anti-aliasing or an
+  upscaler. The two pictures are made only in a frame that generates.
+- **It rests, and is kept, where there is nothing to make frames of**: in a
+  frame `tb_renderer_hold_frame_generation()` was called for, for the first
+  frames after the window's size or vertical sync changed, without temporal
+  anti-aliasing, and in the viewport render mode, whose canvas is part of the
+  scene. `resting` in the status says which. The application runner and the
+  studio hold it while their game is paused. A game holds it in a menu, a film
+  or a loading screen of its own.
+- **Turning it on or off makes the swap chain again**, as a vendor's shows its
+  frames through it. That takes a moment, and is for the options menu.
+- **Low latency is on while it runs**, whatever was asked for, as a generated
+  frame holds the rendered one back.
+- **Two rates**: `rendered` and `shown` in the status count both kinds, and a
+  program that reports its speed says which it means.
+
+`graphics.frame_generation` is `off`, `2x` to `6x`, or `auto`, which makes as
+many as the display can show. More than the generator can make is as many as it
+can.
+
 ## Quality and profiles
 
 A `tb_renderer_quality` holds what the quality settings set, as Unreal's

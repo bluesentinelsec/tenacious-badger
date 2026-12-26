@@ -448,8 +448,16 @@ tb_rhi_result tb_renderer_canvas_create(tb_renderer *renderer, uint32_t glyph_at
     desc.colors[0] = TB_RENDERER_COLOR_FORMAT;
     desc.color_count = 1;
     desc.name = "canvas";
-    return tb_renderer_pipeline(renderer, "/Engine/Private/Canvas.hlsl", NULL, &desc,
-                                &renderer->canvas_pipeline, error);
+    result = tb_renderer_pipeline(renderer, "/Engine/Private/Canvas.hlsl", NULL, &desc,
+                                  &renderer->canvas_pipeline, error);
+    if (result != TB_RHI_OK)
+    {
+        return result;
+    }
+    desc.colors[0] = TB_CANVAS_OPACITY_FORMAT;
+    desc.name = "canvas opacity";
+    return tb_renderer_pipeline_of(renderer, "/Engine/Private/Canvas.hlsl", NULL, "OpacityPS",
+                                   &desc, &renderer->canvas_opacity_pipeline, error);
 }
 
 void tb_renderer_canvas_destroy(tb_renderer *renderer)
@@ -458,6 +466,7 @@ void tb_renderer_canvas_destroy(tb_renderer *renderer)
     renderer->canvas_white = NULL;
     tb_renderer_text_destroy(renderer);
     tb_rhi_pipeline_destroy(renderer->device, renderer->canvas_pipeline);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->canvas_opacity_pipeline);
     tb_rhi_sampler_destroy(renderer->device, renderer->canvas_samplers[0]);
     tb_rhi_sampler_destroy(renderer->device, renderer->canvas_samplers[1]);
     tb_canvas_batch_free(&renderer->canvas);
@@ -488,14 +497,15 @@ static uint32_t tb_canvas_count_runs(const tb_canvas_quad *quads, uint32_t count
     return runs;
 }
 
-static void tb_renderer_record_canvas(const tb_render_graph_pass_context *pass)
+static void tb_canvas_record_quads(const tb_render_graph_pass_context *pass,
+                                   tb_rhi_pipeline pipeline)
 {
     const tb_canvas_draw *const draw = pass->context;
     const tb_renderer *const renderer = draw->renderer;
     const uint32_t quads =
         tb_rhi_buffer_index(renderer->device, renderer->frames[renderer->slot].upload);
 
-    tb_rhi_cmd_pipeline(pass->list, renderer->canvas_pipeline);
+    tb_rhi_cmd_pipeline(pass->list, pipeline);
     for (uint32_t first = 0; first < draw->count;)
     {
         const uint32_t end = tb_canvas_run_end(draw->quads, first, draw->count);
@@ -515,6 +525,20 @@ static void tb_renderer_record_canvas(const tb_render_graph_pass_context *pass)
         tb_rhi_cmd_draw(pass->list, TB_CANVAS_QUAD_VERTICES, end - first, 0, 0);
         first = end;
     }
+}
+
+static void tb_renderer_record_canvas(const tb_render_graph_pass_context *pass)
+{
+    const tb_canvas_draw *const draw = pass->context;
+
+    tb_canvas_record_quads(pass, draw->renderer->canvas_pipeline);
+}
+
+static void tb_renderer_record_canvas_opacity(const tb_render_graph_pass_context *pass)
+{
+    const tb_canvas_draw *const draw = pass->context;
+
+    tb_canvas_record_quads(pass, draw->renderer->canvas_opacity_pipeline);
 }
 
 void tb_renderer_canvas_upload(tb_renderer *renderer, tb_canvas_recording *recording)
@@ -581,6 +605,24 @@ void tb_renderer_canvas_record(tb_renderer *renderer, tb_canvas_recording *recor
     renderer->canvas_stats.draws += tb_canvas_count_runs(draw->quads, draw->count);
     pass.name = target == TB_CANVAS_TARGET_VIEWPORT ? "canvas in the viewport" : "canvas";
     pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_KEEP};
+    pass.color_count = 1;
+    tb_render_graph_add_pass(renderer->graph, &pass);
+}
+
+void tb_renderer_canvas_record_opacity(tb_renderer *renderer, tb_canvas_recording *recording,
+                                       tb_render_graph_texture opacity)
+{
+    tb_canvas_draw *const draw = &recording->targets[TB_CANVAS_TARGET_FRAME];
+    tb_render_graph_pass pass = {
+        .name = "canvas opacity", .execute = tb_renderer_record_canvas_opacity, .context = draw};
+
+    if (draw->count == 0)
+    {
+        return;
+    }
+    draw->width = renderer->width;
+    draw->height = renderer->height;
+    pass.colors[0] = (tb_render_graph_color){.texture = opacity, .load = TB_RHI_LOAD_KEEP};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }

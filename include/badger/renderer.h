@@ -75,6 +75,7 @@
 #define TB_RENDERER_H
 
 #include "badger/api.h"
+#include "badger/frame_generator.h"
 #include "badger/geometry.h"
 #include "badger/latency.h"
 #include "badger/math.h"
@@ -270,6 +271,30 @@ typedef struct tb_renderer_latency_status
      * reckons when the GPU finishes from what frames before took. */
     tb_latency_report last;
 } tb_renderer_latency_status;
+
+/** @brief The most frame generators a renderer holds. */
+#define TB_RENDERER_MAX_FRAME_GENERATORS 4u
+
+/** @brief How a renderer shows more frames than it renders. */
+typedef struct tb_renderer_generation_status
+{
+    /** The one that runs; NULL for none. */
+    const tb_frame_generator *running;
+    /** Why the last one tried does not run; empty where one does, and where
+     * none was given or none is asked for. */
+    tb_frame_generator_error why_not;
+    /** The most frames made between two rendered ones; 0 where it rests. */
+    uint32_t generated;
+    /** Why the one that runs made none for the last frame, for a player to
+     * read: a menu, a window being dragged. NULL where it did, and where none
+     * runs. A string that is never freed. */
+    const char *resting;
+    /** Frames rendered and presented since the renderer was made. */
+    uint64_t rendered;
+    /** Frames shown since, the generated ones among them: how much this grew
+     * in a second is the rate a player sees. */
+    uint64_t shown;
+} tb_renderer_generation_status;
 
 /** @brief How a camera projects. */
 typedef enum tb_camera_projection
@@ -789,6 +814,72 @@ TB_API bool tb_renderer_add_latency_reducer(tb_renderer *renderer,
  * @par Threading Stage-owned: the thread that draws.
  */
 TB_API void tb_renderer_set_latency(tb_renderer *renderer, tb_latency_mode mode);
+
+/**
+ * @brief Give a renderer a way to show frames between those it renders. The
+ * first of them that runs on its device is started when generation is first
+ * asked for (tb_renderer_set_frame_generation()), and stopped when it no
+ * longer is.
+ *
+ * The primitive is the generator itself (badger/frame_generator.h).
+ * @param renderer Required.
+ * @param generator Required, its fields too; borrowed for the renderer's life.
+ * @return false, adding nothing, when it has one of that name or
+ * #TB_RENDERER_MAX_FRAME_GENERATORS already.
+ * @par Threading Stage-owned: the thread that draws, outside a frame, before
+ * generation is first asked for.
+ */
+TB_API bool tb_renderer_add_frame_generator(tb_renderer *renderer,
+                                            const tb_frame_generator *generator);
+
+/**
+ * @brief Show generated frames between the rendered ones, from the next frame
+ * on. A renderer begins with #TB_FRAME_GENERATION_OFF.
+ *
+ * Turning it on and off makes the window's swap chain again, which takes a
+ * moment: for a menu or a pause, call tb_renderer_hold_frame_generation().
+ * Low latency is on while a generator runs, whatever tb_renderer_set_latency()
+ * was given. The renderer makes no frames, and tb_renderer_generation_status
+ * says so, while the window changes size, without temporal anti-aliasing or an
+ * upscaler, and in the viewport render mode.
+ * @param renderer Required.
+ * @param mode How many frames to show for each rendered; more than the
+ * generator can is as many as it can.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API void tb_renderer_set_frame_generation(tb_renderer *renderer, tb_frame_generation mode);
+
+/**
+ * @brief The frame generation the engine's settings describe:
+ * `graphics.frame_generation`.
+ * @param engine Required; the engine's settings.
+ * @return The mode.
+ * @par Threading Thread-safe, as reading settings is.
+ */
+TB_API tb_frame_generation
+tb_renderer_frame_generation_from_settings(const struct tb_engine_settings *engine);
+
+/**
+ * @brief Show no generated frames before one frame: the one being made, or the
+ * next where none is. Call it in every frame of a menu that covers the scene,
+ * a pause, a loading screen or a film, where there is nothing to make them of.
+ *
+ * What generates is kept, so that it goes on at once in the first frame this
+ * is not called in. The application runner and the studio call it while their
+ * game is paused.
+ * @param renderer Required.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API void tb_renderer_hold_frame_generation(tb_renderer *renderer);
+
+/**
+ * @brief What generates frames, why it does not, and how many were shown.
+ * @param renderer Required.
+ * @param[out] status Required; receives it.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API void tb_renderer_generation_status_of(const tb_renderer *renderer,
+                                             tb_renderer_generation_status *status);
 
 /**
  * @brief The latency mode the engine's settings describe:

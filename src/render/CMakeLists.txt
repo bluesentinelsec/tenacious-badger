@@ -9,6 +9,7 @@ set(TB_RENDER_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/debug_draw.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/device_check.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/fade.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/frame_generation.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/frame_pacer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/image_load.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/image_pixels.c"

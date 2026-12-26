@@ -12,6 +12,7 @@
 
 /Engine/Private/Canvas.hlsl              vertex    MainVS
 /Engine/Private/Canvas.hlsl              pixel     MainPS
+/Engine/Private/Canvas.hlsl              pixel     OpacityPS
 /Engine/Private/DebugLines.hlsl          vertex    MainVS
 /Engine/Private/DebugLines.hlsl          pixel     MainPS
 /Engine/Private/DebugLinesOutput.hlsl    vertex    MainVS

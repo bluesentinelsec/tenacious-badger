@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3197 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3202 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -733,6 +733,11 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `void tb_renderer_upscaler_status_of(renderer, status)`: Which upscaler drew the last frame
 - `bool tb_renderer_add_latency_reducer(tb_renderer *renderer, const tb_latency_reducer *reducer)`: Give a renderer a latency reducer
 - `void tb_renderer_set_latency(tb_renderer *renderer, tb_latency_mode mode)`: Shorten the wait from input to its frame, from the next frame on
+- `bool tb_renderer_add_frame_generator(tb_renderer *renderer, const tb_frame_generator *generator)`: Give a renderer a way to show frames between those it renders
+- `void tb_renderer_set_frame_generation(tb_renderer *renderer, tb_frame_generation mode)`: Show generated frames between the rendered ones, from the next frame on
+- `tb_frame_generation tb_renderer_frame_generation_from_settings(engine)`: The frame generation the engine's settings describe
+- `void tb_renderer_hold_frame_generation(tb_renderer *renderer)`: Show no generated frames before one frame
+- `void tb_renderer_generation_status_of(renderer, status)`: What generates frames, why it does not
 - `tb_latency_mode tb_renderer_latency_from_settings(const struct tb_engine_settings *engine)`: The latency mode the engine's settings describe
 - `void tb_renderer_wait_for_input(tb_renderer *renderer)`: Begin a frame
 - `void tb_renderer_latency_status_of(renderer, status)`: What shortens the wait from input to its frame
@@ -4029,6 +4034,10 @@ Room for the debug check that one thread at a time changes an object, for public
 ## Other headers
 
 Headers that tools/c_cheatsheet.py does not place in a group yet.
+
+### `badger/frame_generator.h`
+
+Frame generation: frames shown between the rendered ones, made on the GPU from what the renderer knows of both.
 
 ### `badger/latency.h`
 

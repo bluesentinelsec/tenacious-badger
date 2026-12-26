@@ -402,6 +402,7 @@ set(TB_TEST_CASE_SOURCES
     render/rays_test.c
     render/upscaler_test.c
     render/latency_test.c
+    render/frame_generation_test.c
     rhi/rhi_rays_test.c
     rhi/rhi_test.c
     ui/ui_allocator_test.c
@@ -506,6 +507,7 @@ if(WIN32)
         render/rays_d3d12_test.c render/sky_d3d12_test.c
         render/text_d3d12_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
         render/reflex_d3d12_test.c
+        render/frame_generation_d3d12_test.c
         render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
         gui/gui_d3d12_test.c
