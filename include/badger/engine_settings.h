@@ -158,6 +158,7 @@ typedef struct tb_engine_settings
         tb_setting *anti_aliasing;    /**< off, fxaa or taa. */
         /** Each quality group, low to ultra, by its tb_quality_group. */
         tb_setting *quality[TB_QUALITY_GROUP_COUNT];
+        tb_setting *shadows;               /**< Whether lights cast shadows. */
         tb_setting *anisotropic_filtering; /**< off to 16x. */
         tb_setting *field_of_view;         /**< Horizontal, in degrees, at 16:9. */
         tb_setting *motion_blur;           /**< off, low, medium or high. */

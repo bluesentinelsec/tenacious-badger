@@ -42,7 +42,7 @@ TB_TEST(renderer_quality, the_default_settings_upscale_from_two_thirds)
  * turns temporal anti-aliasing off; upscaling turns it on whatever
  * anti-aliasing says, as the engine's upscaler is temporal; custom takes
  * graphics.render_scale; the light and reflection groups set lights and
- * reflections. */
+ * reflections; and shadows are turned off whatever their quality. */
 TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
 {
     tb_settings *const settings = tb_settings_create();
@@ -80,6 +80,10 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
         TB_SETTING_OK);
     tb_renderer_quality_from_settings(&engine, &quality);
     TB_TEST_EXPECT_UINT(quality.max_lights, ==, 1024);
+
+    TB_TEST_REQUIRE_UINT(tb_setting_set_boolean(engine.graphics.shadows, false), ==, TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_UINT(quality.shadow_size, ==, 0);
     TB_TEST_EXPECT_UINT(QUALITY_LOW, ==, (unsigned)TB_GRAPHICS_QUALITY_LOW);
     tb_settings_destroy(settings);
 }
