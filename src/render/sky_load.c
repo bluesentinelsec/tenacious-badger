@@ -7,6 +7,7 @@
 #include "badger/memory.h"
 
 #include <math.h>
+#include <string.h>
 
 /* The largest cube map made unless a caller asks for another. */
 #define TB_SKY_MOST_SIDE 1024u
@@ -22,6 +23,28 @@ static void tb_sky_brighten(tb_hdr *panorama, float brightness)
     {
         pixels[index] = tb_vec3_scale(pixels[index], brightness);
     }
+}
+
+/* Turn a panorama about up: its rows go round by whole pixels. */
+static void tb_sky_turn(tb_hdr *panorama, float turn)
+{
+    tb_vec3 *const pixels = tb_hdr_pixels(panorama);
+    const float rounds = turn / (2.0f * TB_PI);
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_hdr_size(panorama, &width, &height);
+    const uint32_t shift = (uint32_t)lroundf((rounds - floorf(rounds)) * (float)width) % width;
+    tb_vec3 *const row = tb_calloc(width, sizeof(*row));
+    for (uint32_t y = 0; y < height; y++)
+    {
+        tb_vec3 *const line = &pixels[(size_t)y * width];
+        /* A turn to the left moves what is seen to the left. */
+        memcpy(row, &line[shift], (size_t)(width - shift) * sizeof(*row));
+        memcpy(&row[width - shift], line, (size_t)shift * sizeof(*row));
+        memcpy(line, row, (size_t)width * sizeof(*row));
+    }
+    tb_free(row);
 }
 
 /* A directional light that lights as the sun does. */
@@ -75,6 +98,10 @@ tb_bitmap_result tb_sky_load(tb_renderer *renderer, struct tb_vfs *vfs, const ch
     if (given->brightness > 0.0f)
     {
         tb_sky_brighten(panorama, given->brightness);
+    }
+    if (given->turn != 0.0f)
+    {
+        tb_sky_turn(panorama, given->turn);
     }
     if (!given->keep_sun && tb_hdr_take_sun(panorama, &sun))
     {

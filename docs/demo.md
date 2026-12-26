@@ -512,6 +512,33 @@ last frame, and the render graph's description of its passes and barriers
 The inspector takes the mouse over its windows and the keys while it has
 the focus, before the scene and the fly camera.
 
+## The courtyard demo
+
+`badger --demo courtyard` is where the renderer's settings are compared: what
+they look like, and what each costs. Characters walk among a level kit's
+blocks and plants, shapes turn round a pedestal, and lamps move through a
+colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
+3840 by 2160 whatever the window's size, and scaled to it.
+
+| Key | Does |
+| --- | --- |
+| P | The next preset: fastest, low, medium, high, ultra |
+| S | The next level of shadows |
+| U | The next level of upscaling: low draws the fewest pixels |
+| K | The next sky |
+| Space | Stops and starts what moves |
+| T | Stops and starts the camera's tour; a drag turns the camera, and the wheel brings it nearer |
+| H | Hides and shows the panel |
+
+The panel has the same choices, and reads out the frame rate, the size drawn
+and the size shown, and the GPU's time for the frame and for each pass, where
+the backend has a clock ([how long passes
+take](render-graph.md#how-long-passes-take)).
+
+Its models are in the repository. `python tools/fetch_demo_assets.py` fetches
+photographed skies for it (70 MB, CC0), checked against the digests the
+script holds; without them the demo draws skies of its own.
+
 ## The ui demo
 
 In the `ui` demo the interface sees the window's events first: it takes

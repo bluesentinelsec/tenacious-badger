@@ -1101,7 +1101,7 @@ if(TARGET badger_studio)
         # scene expanded to fill a 4:3 frame). D3D11's shaders are written for
         # Shader Model 5, its resources bound from their heap indices.
         foreach(backend d3d12 d3d11)
-            foreach(demo shapes materials lighting sky_cube text skinning ui gui gui_tool gui_fonts
+            foreach(demo shapes materials lighting courtyard sky_cube text skinning ui gui gui_tool gui_fonts
                     level_designer text_editor display
                     rpg_ui)
                 if(backend STREQUAL "d3d11" AND demo STREQUAL "gui_fonts")

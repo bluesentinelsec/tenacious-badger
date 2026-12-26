@@ -1,0 +1,305 @@
+/* The courtyard's panel: a retained GUI that chooses the levels and says
+ * what is drawn, at what size, and what each pass costs the GPU. */
+#include "courtyard.h"
+
+#include "badger/engine_settings.h"
+#include "badger/fmt.h"
+#include "badger/memory.h"
+#include "badger/render_graph.h"
+#include "badger/str.h"
+#include "badger/ui.h"
+
+/* Units of the panel's padding and between its rows. */
+#define PANEL_PADDING 14.0f
+#define PANEL_GAP 7.0f
+/* The scale at a design of 1920 by 1080. */
+#define PANEL_SCALE 1.0f
+#define PANEL_DESIGN_HEIGHT 1080.0f
+/* Seconds between two readings, so that the numbers can be read. */
+#define PANEL_REFRESH_SECONDS 0.5
+#define PANEL_PASSES 24u
+#define PANEL_TEXT_CAPACITY 1024u
+
+struct courtyard_panel
+{
+    courtyard_options *options;
+    tb_gui *gui;
+    tb_var shadows;
+    tb_var upscaling;
+    tb_var sky;
+    tb_var output_4k;
+    tb_var moving;
+    tb_var tour;
+    tb_widget preset;
+    tb_widget summary;
+    tb_widget names;  /* of the passes */
+    tb_widget values; /* their times */
+    size_t next_preset;
+    double since_reading;
+    uint32_t frames; /* since the last reading */
+    char text[PANEL_TEXT_CAPACITY];
+};
+
+/* Which preset the options are; COURTYARD_PRESET_COUNT for none. */
+static size_t panel_find_preset(const courtyard_options *options)
+{
+    for (size_t index = 0; index < COURTYARD_PRESET_COUNT; index++)
+    {
+        if (courtyard_presets[index].shadows == options->shadows &&
+            courtyard_presets[index].upscaling == options->upscaling)
+        {
+            return index;
+        }
+    }
+    return COURTYARD_PRESET_COUNT;
+}
+
+static void panel_name_preset(courtyard_panel *panel)
+{
+    const size_t found = panel_find_preset(panel->options);
+    char text[64] = {0};
+
+    (void)tb_fmt_buffer(text, sizeof(text), "Preset: %s  (P for the next)",
+                        found == COURTYARD_PRESET_COUNT ? "custom" : courtyard_presets[found].name);
+    (void)tb_widget_set_text(panel->preset, text);
+}
+
+void courtyard_panel_refresh(courtyard_panel *panel)
+{
+    const courtyard_options *const options = panel->options;
+
+    (void)tb_var_set_int(panel->shadows, (int32_t)options->shadows);
+    (void)tb_var_set_int(panel->upscaling, (int32_t)options->upscaling);
+    (void)tb_var_set_int(panel->sky, (int32_t)options->sky);
+    (void)tb_var_set_bool(panel->output_4k, options->output_4k);
+    (void)tb_var_set_bool(panel->moving, options->moving);
+    (void)tb_var_set_bool(panel->tour, options->tour);
+    panel_name_preset(panel);
+}
+
+void courtyard_panel_next_preset(courtyard_panel *panel)
+{
+    const size_t found = panel_find_preset(panel->options);
+    const size_t next =
+        found == COURTYARD_PRESET_COUNT ? 0u : (found + 1u) % COURTYARD_PRESET_COUNT;
+
+    panel->options->shadows = courtyard_presets[next].shadows;
+    panel->options->upscaling = courtyard_presets[next].upscaling;
+    courtyard_panel_refresh(panel);
+}
+
+/* A widget changed a variable: take them all. */
+static void panel_on_change(const tb_gui_event *event, void *user)
+{
+    courtyard_panel *const panel = user;
+    courtyard_options *const options = panel->options;
+
+    (void)event;
+    options->shadows = (courtyard_level)tb_var_get_int(panel->shadows);
+    options->upscaling = (courtyard_level)tb_var_get_int(panel->upscaling);
+    options->sky = (courtyard_sky)tb_var_get_int(panel->sky);
+    options->output_4k = tb_var_get_bool(panel->output_4k);
+    options->moving = tb_var_get_bool(panel->moving);
+    options->tour = tb_var_get_bool(panel->tour);
+    panel_name_preset(panel);
+}
+
+static void panel_on_preset(const tb_gui_event *event, void *user)
+{
+    (void)event;
+    courtyard_panel_next_preset(user);
+}
+
+/* ---------------------------------------------------------------------------
+ * Building it.
+ * ------------------------------------------------------------------------- */
+
+static void panel_place(tb_widget widget, int32_t row, int32_t column, int32_t span)
+{
+    (void)tb_grid(widget, &(tb_grid_options){.row = row,
+                                             .column = column,
+                                             .column_span = span,
+                                             .sticky = TB_STICKY_W | TB_STICKY_E,
+                                             .padx = {0.0f, column == 0 ? PANEL_GAP : 0.0f},
+                                             .pady = {0.0f, PANEL_GAP}});
+}
+
+static void panel_add_choice(courtyard_panel *panel, tb_widget form, int32_t row, const char *title,
+                             const char *values, tb_var variable)
+{
+    panel_place(tb_label(form, &(tb_label_desc){.text = title}), row, 0, 1);
+    panel_place(tb_segmented(form, &(tb_segmented_desc){.values = values,
+                                                        .variable = variable,
+                                                        .command = panel_on_change,
+                                                        .user = panel}),
+                row, 1, 1);
+}
+
+static void panel_add_switch(courtyard_panel *panel, tb_widget form, int32_t row, const char *title,
+                             tb_var variable)
+{
+    panel_place(tb_switch(form, &(tb_switch_desc){.text = title,
+                                                  .variable = variable,
+                                                  .command = panel_on_change,
+                                                  .user = panel}),
+                row, 0, 2);
+}
+
+static void panel_build(courtyard_panel *panel)
+{
+    static const char levels[] = "Off\nLow\nMedium\nHigh\nUltra";
+    const tb_widget form = tb_frame(tb_gui_root(panel->gui),
+                                    &(tb_frame_desc){.padding = PANEL_PADDING, .background = true});
+    int32_t row = 0;
+
+    (void)tb_grid(form, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W,
+                                           .padx = {PANEL_PADDING, 0.0f},
+                                           .pady = {PANEL_PADDING, 0.0f}});
+    panel->shadows = tb_var_int(panel->gui, 0);
+    panel->upscaling = tb_var_int(panel->gui, 0);
+    panel->sky = tb_var_int(panel->gui, 0);
+    panel->output_4k = tb_var_bool(panel->gui, false);
+    panel->moving = tb_var_bool(panel->gui, false);
+    panel->tour = tb_var_bool(panel->gui, false);
+    panel->preset = tb_button(form, &(tb_button_desc){.command = panel_on_preset, .user = panel});
+    panel_place(panel->preset, row++, 0, 2);
+    panel_add_choice(panel, form, row++, "Shadows (S)", levels, panel->shadows);
+    panel_add_choice(panel, form, row++, "Upscaling (U)", levels, panel->upscaling);
+    panel_add_choice(panel, form, row++, "Sky (K)", "Day\nSunset\nNight", panel->sky);
+    panel_add_switch(panel, form, row++, "Draw 3840 x 2160, whatever the window's size",
+                     panel->output_4k);
+    panel_add_switch(panel, form, row++, "Move (Space)", panel->moving);
+    panel_add_switch(panel, form, row++, "Tour (T); drag to look, wheel to come nearer",
+                     panel->tour);
+    panel_place(tb_separator(form, &(tb_separator_desc){0}), row++, 0, 2);
+    panel->summary = tb_label(form, &(tb_label_desc){.text = "", .anchor = TB_GUI_ANCHOR_W});
+    panel_place(panel->summary, row++, 0, 2);
+    panel->names = tb_label(form, &(tb_label_desc){.text = "", .anchor = TB_GUI_ANCHOR_W});
+    panel_place(panel->names, row, 0, 1);
+    panel->values = tb_label(form, &(tb_label_desc){.text = "", .anchor = TB_GUI_ANCHOR_W});
+    panel_place(panel->values, row, 1, 1);
+}
+
+courtyard_panel *courtyard_panel_create(tb_host_context *context, courtyard_options *options)
+{
+    tb_gui *const gui = tb_host_context_create_gui(context);
+    courtyard_panel *panel = NULL;
+
+    if (gui == NULL)
+    {
+        return NULL;
+    }
+    panel = tb_calloc(1, sizeof(*panel));
+    panel->options = options;
+    panel->gui = gui;
+    panel_build(panel);
+    courtyard_panel_refresh(panel);
+    return panel;
+}
+
+void courtyard_panel_destroy(tb_host_context *context, courtyard_panel *panel)
+{
+    if (panel == NULL)
+    {
+        return;
+    }
+    tb_host_context_destroy_gui(context, panel->gui);
+    tb_free(panel);
+}
+
+bool courtyard_panel_event(courtyard_panel *panel, const tb_window_event *event)
+{
+    tb_gui_feed_event(panel->gui, event);
+    return tb_gui_wants_mouse(panel->gui);
+}
+
+/* ---------------------------------------------------------------------------
+ * What it says.
+ * ------------------------------------------------------------------------- */
+
+static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
+{
+    tb_renderer *const renderer = tb_host_context_renderer(context);
+    const tb_viewport viewport = tb_renderer_viewport(renderer);
+    const uint32_t output_width =
+        viewport.target_width != 0 ? viewport.target_width : viewport.width;
+    const uint32_t output_height =
+        viewport.target_height != 0 ? viewport.target_height : viewport.height;
+    const double each = panel->since_reading / (double)panel->frames;
+    tb_rhi_device_info info = {0};
+    tb_renderer_quality quality = {0};
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_rhi_device_info_of(tb_renderer_device(renderer), &info);
+    tb_renderer_render_size(renderer, &width, &height);
+    tb_renderer_quality_of(renderer, &quality);
+    (void)tb_fmt_buffer(panel->text, sizeof(panel->text),
+                        "%.0f frames a second, %.2f ms each\n"
+                        "Drawn at %u x %u, shown at %u x %u\n"
+                        "Shadows: %s; upscaler: %s\n%s, %s",
+                        1.0 / each, each * 1000.0, width, height, output_width, output_height,
+                        quality.shadow_size > 0 ? "cascaded maps" : "none",
+                        width < output_width ? "the engine's, temporal" : "none", info.adapter,
+                        tb_rhi_backend_name(info.backend));
+    (void)tb_widget_set_text(panel->summary, panel->text);
+}
+
+static void panel_read_passes(tb_host_context *context, courtyard_panel *panel)
+{
+    const tb_render_graph *const graph = tb_renderer_graph(tb_host_context_renderer(context));
+    tb_render_graph_timing timings[PANEL_PASSES] = {0};
+    const size_t count = tb_render_graph_timings(graph, timings, PANEL_PASSES);
+    size_t length = 0;
+
+    if (count == 0)
+    {
+        (void)tb_widget_set_text(panel->names, "This backend does not time the GPU.");
+        (void)tb_widget_set_text(panel->values, "");
+        return;
+    }
+    length = tb_fmt_buffer(panel->text, sizeof(panel->text), "GPU, the whole frame");
+    for (size_t index = 0; index < count && index < PANEL_PASSES; index++)
+    {
+        length += tb_fmt_buffer(panel->text + length, sizeof(panel->text) - length, "\n%s",
+                                timings[index].name);
+    }
+    (void)tb_widget_set_text(panel->names, panel->text);
+    length = tb_fmt_buffer(panel->text, sizeof(panel->text), "%.2f ms",
+                           tb_render_graph_gpu_seconds(graph) * 1000.0);
+    for (size_t index = 0; index < count && index < PANEL_PASSES; index++)
+    {
+        length += tb_fmt_buffer(panel->text + length, sizeof(panel->text) - length, "\n%.2f ms",
+                                timings[index].seconds * 1000.0);
+    }
+    (void)tb_widget_set_text(panel->values, panel->text);
+}
+
+void courtyard_panel_draw(tb_host_context *context, courtyard_panel *panel,
+                          const tb_host_time *time, bool shown)
+{
+    tb_renderer *const renderer = tb_host_context_renderer(context);
+    const tb_engine_settings *const engine = tb_host_context_engine_settings(context);
+    const tb_viewport viewport = tb_renderer_viewport(renderer);
+
+    panel->since_reading += time->frame_seconds;
+    panel->frames++;
+    if (panel->since_reading >= PANEL_REFRESH_SECONDS)
+    {
+        panel_read_summary(context, panel);
+        panel_read_passes(context, panel);
+        panel->since_reading = 0.0;
+        panel->frames = 0;
+    }
+    if (!shown)
+    {
+        return;
+    }
+    /* The same size on the screen whichever design the frame has: the 4K
+     * output's units are half as large as the host's. */
+    (void)tb_gui_follow_look_settings(panel->gui, engine);
+    tb_gui_set_scale(panel->gui, PANEL_SCALE * viewport.design_size.y / PANEL_DESIGN_HEIGHT);
+    tb_gui_set_viewport(panel->gui, &viewport);
+    tb_gui_update(panel->gui, time->frame_seconds);
+    tb_gui_draw(panel->gui, renderer);
+}
