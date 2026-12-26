@@ -48,11 +48,13 @@ float SunVisible(float3 world, float3 normal, ByteAddressBuffer uploads)
         const float2 ndc = float2(dot(uploads.Load<float4>(at), place),
                                   dot(uploads.Load<float4>(at + 16), place));
         const float edge = max(abs(ndc.x), abs(ndc.y));
-        if (edge >= 1.0 - 6.0 / side)
+        // Beyond the deepest its map holds, 0, all would seem to be behind
+        // something: a later cascade reaches it.
+        const float depth = dot(uploads.Load<float4>(at + 32), place) + bias.y;
+        if (edge >= 1.0 - 6.0 / side || depth <= 0.0)
         {
             continue;
         }
-        const float depth = dot(uploads.Load<float4>(at + 32), place) + bias.y;
         const float2 texel = (ndc * float2(0.5, -0.5) + 0.5) * side - 0.5;
         const float2 corner = floor(texel);
         const float2 part = texel - corner;
