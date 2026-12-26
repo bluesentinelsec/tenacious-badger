@@ -181,7 +181,8 @@ TB_API bool tb_zip_find(const tb_zip_archive *archive, const char *name, size_t 
  *
  * The stream ends after the entry's size. Data that is not a valid stream of
  * its method, that ends early or runs long, or whose CRC-32 differs, is read as
- * TB_STREAM_MALFORMED, at the latest when the end is reached.
+ * TB_STREAM_MALFORMED, at the latest when the end is reached. The stream
+ * reports its size, and cannot seek.
  * @param archive Required; must outlive the stream.
  * @param index Less than tb_zip_count().
  * @param allocator Where the stream's state lives, or NULL for the heap.

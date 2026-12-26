@@ -120,7 +120,11 @@ static size_t read_file(tb_vfs *vfs, const char *name, char *bytes, size_t capac
 {
     tb_stream stream = {0};
     size_t length = 0;
+    uint64_t size = 0;
     TB_TEST_REQUIRE_UINT(tb_vfs_open(vfs, name, tb_str_length(name), NULL, &stream), ==, TB_VFS_OK);
+    /* Every file knows its size before it is read, a compressed one too:
+     * what loads a file whole makes room for it. */
+    TB_TEST_REQUIRE_UINT(tb_stream_size(&stream, &size), ==, TB_STREAM_OK);
     for (;;)
     {
         size_t count = 0;
@@ -132,6 +136,7 @@ static size_t read_file(tb_vfs *vfs, const char *name, char *bytes, size_t capac
         }
         length += count;
     }
+    TB_TEST_EXPECT_UINT(size, ==, length);
     (void)tb_stream_close(&stream);
     return length;
 }
