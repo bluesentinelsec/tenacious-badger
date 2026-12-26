@@ -10,8 +10,6 @@
 
 #include <math.h>
 
-/* The jitter's positions before they repeat, as Unreal's default. */
-#define TB_TEMPORAL_SAMPLES 8u
 /* How much of each frame's own color the history takes. */
 #define TB_TEMPORAL_CURRENT_WEIGHT 0.1f
 #define TB_TEMPORAL_HISTORY_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
@@ -59,10 +57,10 @@ float tb_halton(uint32_t index, uint32_t base)
     return result;
 }
 
-tb_vec2 tb_temporal_jitter(uint32_t frame)
+tb_vec2 tb_temporal_jitter(uint32_t frame, uint32_t samples)
 {
     /* From the sequence's second point: its first is 0, a pixel's corner. */
-    const uint32_t index = frame % TB_TEMPORAL_SAMPLES + 1u;
+    const uint32_t index = frame % samples + 1u;
 
     return (tb_vec2){tb_halton(index, 2) - 0.5f, tb_halton(index, 3) - 0.5f};
 }
@@ -108,13 +106,16 @@ static void tb_temporal_size_history(tb_renderer *renderer)
     const uint32_t width = renderer->scene_rect.width;
     const uint32_t height = renderer->scene_rect.height;
 
-    if (renderer->history_width == width && renderer->history_height == height)
+    /* An upscaler keeps a history of its own. */
+    const bool kept = renderer->upscaling == (renderer->history[0].generation == 0);
+
+    if (kept && renderer->history_width == width && renderer->history_height == height)
     {
         return;
     }
     /* The frames before read the old ones, which go once the GPU is done. */
     tb_temporal_destroy_history(renderer);
-    for (int index = 0; index < 2; index++)
+    for (int index = 0; index < 2 && !renderer->upscaling; index++)
     {
         if (tb_rhi_texture_create(renderer->device,
                                   &(tb_rhi_texture_desc){.format = TB_TEMPORAL_HISTORY_FORMAT,
@@ -134,20 +135,26 @@ static void tb_temporal_size_history(tb_renderer *renderer)
     renderer->history_valid = false;
 }
 
-uint64_t tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 clip)
+void tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 clip,
+                                 tb_temporal_recording *recording)
 {
     tb_temporal_constants constants = {0};
     tb_mat4 to_world = {0};
 
+    recording->constants = UINT64_MAX;
+    recording->jitter = jitter;
+    recording->clip_to_previous = tb_mat4_identity();
     if (!renderer->quality.temporal_aa)
     {
-        return UINT64_MAX;
+        return;
     }
     tb_temporal_size_history(renderer);
     if (renderer->history_valid && tb_mat4_inverse(clip, &to_world))
     {
         constants.clip_to_previous = tb_mat4_mul(renderer->previous_clip, to_world);
         constants.blend.y = 1.0f;
+        recording->clip_to_previous = constants.clip_to_previous;
+        recording->follows = true;
     }
     constants.jitter = (tb_vec4){jitter.x, jitter.y, 0.0f, 0.0f};
     constants.render_size =
@@ -158,7 +165,8 @@ uint64_t tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_m
         1.0f / (float)renderer->scene_rect.width, 1.0f / (float)renderer->scene_rect.height};
     constants.blend.x = TB_TEMPORAL_CURRENT_WEIGHT;
     constants.blend.z = (float)renderer->scene_rect.width / (float)renderer->render_width;
-    return tb_renderer_upload(renderer, &constants, sizeof(constants), TB_RHI_CONSTANT_ALIGNMENT);
+    recording->constants =
+        tb_renderer_upload(renderer, &constants, sizeof(constants), TB_RHI_CONSTANT_ALIGNMENT);
 }
 
 static uint32_t tb_temporal_index(const tb_render_graph_pass_context *pass,
@@ -223,7 +231,12 @@ void tb_renderer_temporal_end_frame(tb_renderer *renderer, tb_mat4 clip)
     renderer->previous_projection = renderer->camera.projection;
     renderer->previous_render_width = renderer->render_width;
     renderer->previous_render_height = renderer->render_height;
-    if (!renderer->quality.temporal_aa || renderer->history[0].generation == 0)
+    if (!renderer->quality.temporal_aa)
+    {
+        return;
+    }
+    renderer->history_valid = renderer->upscaling || renderer->history[0].generation != 0;
+    if (renderer->history[0].generation == 0)
     {
         return;
     }
@@ -231,7 +244,6 @@ void tb_renderer_temporal_end_frame(tb_renderer *renderer, tb_mat4 clip)
     renderer->history_state[0] = TB_RHI_STATE_SHADER_READ;
     renderer->history_state[1] = TB_RHI_STATE_SHADER_READ;
     renderer->history_written = 1u - renderer->history_written;
-    renderer->history_valid = true;
 }
 
 /* ---------------------------------------------------------------------------

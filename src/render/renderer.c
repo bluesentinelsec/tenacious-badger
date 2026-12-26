@@ -621,14 +621,21 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     }
     /* Build every active pass before releasing the window. The source
      * descriptors carry shader identities for both directions of a switch. */
-    tb_rhi_pipeline *const active[] = {
-        &renderer->mesh_pipeline,      &renderer->line_pipeline,
-        &renderer->line_top_pipeline,  &renderer->material_pipeline,
-        &renderer->two_sided_pipeline, &renderer->masked_pipeline,
-        &renderer->sky_pipeline,       &renderer->lighting_pipeline,
-        &renderer->tonemap_pipeline,   &renderer->upscale_pipeline,
-        &renderer->temporal_pipeline,  &renderer->canvas_pipeline,
-        &renderer->shadow_pipeline,    &renderer->shadow_cutout_pipeline};
+    tb_rhi_pipeline *const active[] = {&renderer->mesh_pipeline,
+                                       &renderer->line_pipeline,
+                                       &renderer->line_top_pipeline,
+                                       &renderer->material_pipeline,
+                                       &renderer->two_sided_pipeline,
+                                       &renderer->masked_pipeline,
+                                       &renderer->sky_pipeline,
+                                       &renderer->lighting_pipeline,
+                                       &renderer->tonemap_pipeline,
+                                       &renderer->upscale_pipeline,
+                                       &renderer->upscaler_motion_pipeline,
+                                       &renderer->temporal_pipeline,
+                                       &renderer->canvas_pipeline,
+                                       &renderer->shadow_pipeline,
+                                       &renderer->shadow_cutout_pipeline};
     tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
     for (size_t i = 0; i < sizeof(active) / sizeof(active[0]); i++)
     {
@@ -651,6 +658,9 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
         goto done;
     }
 
+    /* An upscaler goes with its device, and before the chain it may stand
+     * in front of. */
+    tb_renderer_upscaler_stop(renderer);
     /* Flip-model swap chains require exclusive ownership of their window.
      * Keep the old device, scene and graph alive until its successor attaches. */
     tb_rhi_swap_chain_destroy(renderer->chain);
@@ -734,6 +744,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
         return tb_renderer_fail(error, TB_RHI_SYSTEM_ERROR,
                                 "Renderer recovery requires a reported device loss");
     }
+    tb_renderer_upscaler_stop(renderer);
     tb_rhi_swap_chain_destroy(renderer->chain);
     renderer->chain = NULL;
     tb_render_graph_discard_pool(renderer->graph);
@@ -858,6 +869,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_upscaler_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_upscale_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -886,6 +902,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
     if (renderer->device != NULL)
     {
         (void)tb_rhi_wait_idle(renderer->device);
+        tb_renderer_upscaler_destroy(renderer);
         tb_render_graph_destroy(renderer->graph);
         tb_renderer_upscale_destroy(renderer);
         tb_renderer_temporal_destroy(renderer);
@@ -1196,13 +1213,13 @@ bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_
         return false;
     }
     frame->used = 0;
-    tb_renderer_materials_begin_frame(renderer);
     tb_renderer_motion_begin_frame(renderer);
     tb_renderer_skinning_begin_frame(renderer);
     renderer->camera = *camera;
     renderer->clear = clear;
     tb_renderer_update_viewport(renderer);
     tb_renderer_quality_begin_frame(renderer);
+    tb_renderer_materials_begin_frame(renderer);
     renderer->draw_count = 0;
     renderer->custom_count = 0;
     tb_canvas_batch_begin(&renderer->canvas, renderer->width, renderer->height,
@@ -1343,7 +1360,7 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
 
     if (renderer->quality.temporal_aa)
     {
-        jitter = tb_temporal_jitter(renderer->jitter_frame);
+        jitter = tb_temporal_jitter(renderer->jitter_frame, tb_renderer_jitter_samples(renderer));
         renderer->jitter_frame++;
     }
     recording->renderer = renderer;
@@ -1353,10 +1370,12 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
         tb_temporal_jittered(projection, jitter, renderer->render_width, renderer->render_height);
     recording->clip = tb_mat4_mul(recording->projection, recording->view);
     recording->lighting = UINT64_MAX;
-    recording->temporal.constants =
-        renderer->deferred
-            ? tb_renderer_temporal_upload(renderer, jitter, recording->unjittered_clip)
-            : UINT64_MAX;
+    recording->temporal.constants = UINT64_MAX;
+    if (renderer->deferred)
+    {
+        tb_renderer_temporal_upload(renderer, jitter, recording->unjittered_clip,
+                                    &recording->temporal);
+    }
     tb_renderer_skinning_upload(renderer, &recording->shadows.skinned.on_cpu,
                                 &recording->cpu_previous);
     seen.clip = recording->clip;
@@ -1761,7 +1780,14 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         recording->temporal.scene = recording->scene;
         recording->temporal.depth = recording->depth;
         recording->temporal.motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION];
-        tb_renderer_temporal_record(renderer, &recording->temporal);
+        if (renderer->upscaling)
+        {
+            tb_renderer_upscaler_record(renderer, &recording->temporal);
+        }
+        else
+        {
+            tb_renderer_temporal_record(renderer, &recording->temporal);
+        }
     }
     pass = (tb_render_graph_pass){
         .name = "tonemap", .execute = tb_renderer_record_tonemap, .context = recording};
@@ -1919,6 +1945,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     result = tb_render_graph_execute(renderer->graph, &submission);
     renderer->frames[renderer->slot].submission = submission;
     tb_renderer_temporal_end_frame(renderer, recording.unjittered_clip);
+    tb_renderer_upscaler_end_frame(renderer);
     if (renderer->capture.generation != 0 && result == TB_RHI_OK)
     {
         tb_renderer_keep_capture(renderer, submission, capturing.pitch);

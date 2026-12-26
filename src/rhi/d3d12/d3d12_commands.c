@@ -148,18 +148,24 @@ void tb_d3d12_release_lists(tb_d3d12_device *device)
     device->idle_capacity = 0;
 }
 
+void tb_d3d12_list_bind(tb_d3d12_list *list)
+{
+    tb_d3d12_device *const device = list->device;
+    ID3D12DescriptorHeap *heaps[2] = {device->resources, device->samplers};
+
+    ID3D12GraphicsCommandList_SetDescriptorHeaps(list->list, 2, heaps);
+    ID3D12GraphicsCommandList_SetGraphicsRootSignature(list->list, device->root);
+    ID3D12GraphicsCommandList_SetComputeRootSignature(list->list, device->root);
+}
+
 void *tb_d3d12_list_begin(void *state)
 {
-    tb_d3d12_device *const device = state;
-    tb_d3d12_list *const list = tb_d3d12_list_take(device);
-    ID3D12DescriptorHeap *heaps[2] = {device->resources, device->samplers};
+    tb_d3d12_list *const list = tb_d3d12_list_take(state);
 
     (void)ID3D12CommandAllocator_Reset(list->allocator);
     (void)ID3D12GraphicsCommandList_Reset(list->list, list->allocator, NULL);
     list->stamp_count = 0;
-    ID3D12GraphicsCommandList_SetDescriptorHeaps(list->list, 2, heaps);
-    ID3D12GraphicsCommandList_SetGraphicsRootSignature(list->list, device->root);
-    ID3D12GraphicsCommandList_SetComputeRootSignature(list->list, device->root);
+    tb_d3d12_list_bind(list);
     return list;
 }
 
@@ -243,7 +249,7 @@ tb_rhi_result tb_d3d12_submit(void *state, void *const *lists, size_t count, uin
  * Barriers.
  * ------------------------------------------------------------------------- */
 
-static D3D12_RESOURCE_STATES tb_d3d12_state(tb_rhi_state state)
+D3D12_RESOURCE_STATES tb_d3d12_state(tb_rhi_state state)
 {
     static const D3D12_RESOURCE_STATES states[] = {
         [TB_RHI_STATE_COMMON] = D3D12_RESOURCE_STATE_COMMON,

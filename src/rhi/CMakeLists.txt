@@ -4,6 +4,7 @@
 set(TB_RHI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/rhi.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/rhi_names.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/rhi_native.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/rhi_recreate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/rhi_stage.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/rhi_shader_library.c"

@@ -643,7 +643,9 @@ static tb_rhi_result tb_material_sampler_create(tb_renderer *renderer, uint32_t 
                                                 tb_rhi_error *error)
 {
     tb_rhi_result result = tb_rhi_sampler_create(
-        renderer->device, &(tb_rhi_sampler_desc){.anisotropy = anisotropy, .name = "materials"},
+        renderer->device,
+        &(tb_rhi_sampler_desc){
+            .anisotropy = anisotropy, .mip_bias = renderer->material_mip_bias, .name = "materials"},
         &renderer->material_sampler, error);
 
     renderer->anisotropy = anisotropy;
@@ -814,12 +816,15 @@ void tb_renderer_set_anisotropy(tb_renderer *renderer, uint32_t anisotropy)
 
 void tb_renderer_materials_begin_frame(tb_renderer *renderer)
 {
+    const float mip_bias = tb_renderer_mip_bias(renderer);
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
-    if (renderer->anisotropy_wanted == renderer->anisotropy)
+    if (renderer->anisotropy_wanted == renderer->anisotropy &&
+        mip_bias == renderer->material_mip_bias)
     {
         return;
     }
+    renderer->material_mip_bias = mip_bias;
     /* The frames before were submitted with the old sampler, which goes
      * once the GPU has finished them. */
     tb_rhi_sampler_destroy(renderer->device, renderer->material_sampler);

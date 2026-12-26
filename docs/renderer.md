@@ -544,7 +544,7 @@ written as given.
 The scene renders at a share of the [viewport's](#the-viewport)
 resolution, the render scale, and temporal anti-aliasing (TAA) upsamples it
 to the viewport's, as Unreal's TAAU does: the engine's own upscaler, always
-there, which vendors' upscalers will stand beside as plugins. The canvas
+there, which [other upscalers](#other-upscalers) stand beside. The canvas
 and the debug lines are drawn at the output's resolution.
 
 ```c
@@ -598,6 +598,40 @@ the sky, before tone mapping, into one of two history textures
 **Without TAA** the scene is not jittered, and the tonemap pass filters it
 bilinearly up to the viewport's size.
 
+### Other upscalers
+
+A `tb_upscaler` (`badger/upscaler.h`) is a table of functions that makes the
+output's frame from the smaller one: a vendor's, or a program's own. A
+renderer is given it, and a quality names it:
+
+```c
+tb_renderer_add_upscaler(renderer, &my_upscaler);
+quality.upscaler = "mine";                        /* NULL: the engine's own */
+quality.upscaler_mode = TB_UPSCALER_MODE_QUALITY; /* how far it upscales */
+tb_renderer_set_quality(renderer, &quality);
+
+tb_renderer_upscaler_status status = {0};
+tb_renderer_upscaler_status_of(renderer, &status); /* which ran, or why not */
+```
+
+- **It takes the temporal pass's place**, and decides the size the scene is
+  drawn at. It reads the scene's light, the depth, and the motion of every
+  pixel, which a pass before it (`/Engine/Private/UpscalerMotion.hlsl`) fills
+  in where no mesh was drawn, and writes a texture of the viewport's size.
+- **The jitter's cycle is longer**, by the output's pixels to one drawn, so
+  that each of the output's pixels has as many samples. Materials' textures
+  are sampled at the level the output wants, and one sharper.
+- **It starts with the first frame that names it** and is kept while the
+  engine's own draws, so that switching back and forth costs nothing. It
+  stops with its device, and starts again on the next.
+- **One that cannot run is an unavailable capability.** The engine's own
+  draws, by `render_scale` and `temporal_aa`; the renderer logs why once, and
+  the status keeps it. An options menu asks
+  `tb_renderer_upscaler_available()`, which starts nothing.
+
+An upscaler reaches the graphics API's own objects through
+[`badger/rhi_native.h`](rhi.md#the-graphics-apis-own-objects).
+
 ## Quality and profiles
 
 A `tb_renderer_quality` holds what the quality settings set, as Unreal's
@@ -616,7 +650,7 @@ settings:
 | `graphics.reflection_quality` | reflections, unless `low` |
 | `graphics.shadows` | the sun's shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |
-| `graphics.upscaler` | vendors' upscalers are not plugins yet: the engine's stands in |
+| `graphics.upscaler` | no vendor's upscaler comes with the engine yet: its own stands in |
 
 **Profiles.** The renderer takes what its profile allows of the quality
 asked. A device whose GPU runs on the CPU (WARP) takes the low
@@ -883,7 +917,7 @@ the same way, but no library holds it.
 - Prefiltered image-based lighting, clouds and atmosphere.
 - Automatic exposure, `display.brightness`, and HDR output.
 - FXAA, sharpening, dynamic resolution, and the
-  vendors' upscalers as plugins.
+  vendors' upscalers as [upscalers](#other-upscalers).
 - Precomputed tangents, texture compression, and streaming of mip levels.
 - Debug drawing that lasts more than one frame.
 - Images with rounded or smoothed edges, gradients and polygons in 2D;

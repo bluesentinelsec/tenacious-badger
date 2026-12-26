@@ -9,6 +9,7 @@
 #include "badger/fatal.h"
 #include "badger/log.h"
 #include "badger/rhi.h"
+#include "badger/rhi_native.h"
 #include "badger/str.h"
 #include "badger/window.h"
 #include "engine_test.h"
@@ -729,6 +730,76 @@ TB_TEST(rhi_d3d12, a_swap_chain_presents)
     tb_rhi_swap_chain_destroy(chain);
     close_warp(&opened);
     tb_window_destroy(window);
+    tb_window_system_close(system);
+}
+
+/* Stands in for a vendor's library in front of the swap chains. */
+typedef struct standing
+{
+    int attached;
+    int detached;
+} standing;
+
+static void stand_in(void *user, void **swap_chain)
+{
+    TB_TEST_EXPECT(*swap_chain != NULL);
+    ((standing *)user)->attached++;
+}
+
+static void step_aside(void *user, void **swap_chain)
+{
+    TB_TEST_EXPECT(*swap_chain != NULL);
+    ((standing *)user)->detached++;
+}
+
+/* A hook is given each swap chain once, those that live when it is set and
+ * those made after, and gives each back once: as it goes, or as the hook is
+ * taken away. */
+TB_TEST(rhi_d3d12, a_hook_stands_in_front_of_each_swap_chain)
+{
+    gpu opened = {0};
+    tb_window_system *system = NULL;
+    tb_window *windows[2] = {0};
+    tb_rhi_swap_chain *chains[2] = {0};
+    tb_rhi_native_device native = {0};
+    standing hooked = {0};
+    const tb_rhi_swap_chain_hook hook = {.attach = stand_in, .detach = step_aside, .user = &hooked};
+
+    if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
+    {
+        TB_TEST_SKIP("no windowing here");
+    }
+    open_warp(&opened);
+    TB_TEST_REQUIRE(tb_rhi_native_device_of(opened.device, &native));
+    TB_TEST_EXPECT(native.device != NULL && native.queue != NULL);
+    for (int index = 0; index < 2; index++)
+    {
+        TB_TEST_REQUIRE_UINT(
+            tb_window_create(system,
+                             &(tb_window_options){.title = "hooked", .width = 64, .height = 64},
+                             &windows[index], NULL),
+            ==, TB_WINDOW_OK);
+        TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(opened.device, windows[index],
+                                                      &(tb_rhi_swap_chain_desc){.vsync = false},
+                                                      &chains[index], NULL),
+                             ==, TB_RHI_OK);
+        if (index == 0)
+        {
+            TB_TEST_REQUIRE(tb_rhi_device_hook_swap_chains(opened.device, &hook));
+        }
+        TB_TEST_EXPECT_INT(hooked.attached, ==, index + 1);
+    }
+    TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chains[0]), ==, TB_RHI_OK);
+    tb_rhi_swap_chain_destroy(chains[0]);
+    TB_TEST_EXPECT_INT(hooked.detached, ==, 1);
+    TB_TEST_REQUIRE(tb_rhi_device_hook_swap_chains(opened.device, NULL));
+    TB_TEST_EXPECT_INT(hooked.detached, ==, 2);
+    TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chains[1]), ==, TB_RHI_OK);
+    tb_rhi_swap_chain_destroy(chains[1]);
+    TB_TEST_EXPECT_INT(hooked.detached, ==, 2);
+    close_warp(&opened);
+    tb_window_destroy(windows[0]);
+    tb_window_destroy(windows[1]);
     tb_window_system_close(system);
 }
 

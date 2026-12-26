@@ -346,6 +346,17 @@ other APIs accept.
 Every command's contract is checked before it reaches the backend: a draw
 outside a pass, a pass of targets of different sizes, a copy past an edge.
 
+### The graphics API's own objects
+
+`badger/rhi_native.h` is the way beneath the RHI, for a vendor's library or a
+feature the RHI does not have. It gives a device's own objects, a texture's,
+and what the API calls a state; and
+`tb_rhi_cmd_begin_native()` gives a command list's, to record into until
+`tb_rhi_cmd_end_native()`, which puts back the heaps and root signatures the
+RHI's commands rely on. `tb_rhi_device_hook_swap_chains()` lets a library that
+must see every present stand in front of the swap chains. D3D12 alone gives
+them today; elsewhere each function says so by what it returns.
+
 ## Capabilities
 
 `tb_rhi_device_info_of()` says what a device is (backend, adapter, vendor,

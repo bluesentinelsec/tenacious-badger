@@ -27,6 +27,8 @@ struct tb_shader_library;
 
 /* Frames the CPU prepares while the GPU draws the ones before. */
 #define TB_RENDERER_FRAMES 2u
+/* The jitter's positions before they repeat, as Unreal's default. */
+#define TB_TEMPORAL_SAMPLES 8u
 #define TB_RENDERER_COLOR_FORMAT TB_RHI_FORMAT_B8G8R8A8_UNORM
 #define TB_RENDERER_DEPTH_FORMAT TB_RHI_FORMAT_D32_FLOAT
 /* The raster lighting mode's targets: the scene's light, in linear HDR,
@@ -279,6 +281,17 @@ struct tb_renderer
     uint32_t previous_render_width; /* the last frame's render size */
     uint32_t previous_render_height;
 
+    /* The upscalers beside the engine's own (upscaler.c). */
+    const tb_upscaler *upscalers[TB_RENDERER_MAX_UPSCALERS];
+    size_t upscaler_count;
+    const tb_upscaler *upscaler; /* the one started, or NULL */
+    void *upscaler_state;
+    const tb_upscaler *upscaler_refused; /* asked for, and could not run */
+    tb_upscaler_error upscaler_why_not;
+    bool upscaling;       /* it draws this frame, in the temporal pass's place */
+    bool upscaler_failed; /* while the frame was recorded */
+    tb_rhi_pipeline upscaler_motion_pipeline;
+
     tb_renderer_frame frames[TB_RENDERER_FRAMES];
     uint32_t slot;
     bool in_frame;
@@ -307,6 +320,7 @@ struct tb_renderer
     tb_rhi_sampler material_sampler;        /* trilinear, repeating, anisotropic */
     uint32_t anisotropy;                    /* of material_sampler */
     uint32_t anisotropy_wanted;             /* from the next frame on */
+    float material_mip_bias;                /* of material_sampler */
     tb_texture *material_white;             /* what a material without a texture samples */
     tb_texture *material_flat;              /* the normal map of a material without one */
 
@@ -543,7 +557,8 @@ tb_rhi_result tb_renderer_materials_create(tb_renderer *renderer, uint32_t aniso
                                            tb_rhi_error *error);
 void tb_renderer_materials_destroy(tb_renderer *renderer);
 
-/* Take the anisotropy asked for, at the start of a frame. */
+/* Take the anisotropy asked for, and the bias of the frame's upscaling, at
+ * the start of a frame. */
 void tb_renderer_materials_begin_frame(tb_renderer *renderer);
 
 /* A draw of a mesh with a material, as tb_renderer_draw_mesh_material()
@@ -636,10 +651,10 @@ void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list
  * from 0 to below 1 (temporal.c). */
 float tb_halton(uint32_t index, uint32_t base);
 
-/* A frame's sub-pixel jitter, from -0.5 to 0.5 of a pixel each way, x
+/* A frame's sub-pixel jitter in a cycle of `samples`, from -0.5 to 0.5 of a pixel each way, x
  * right and y down: Halton's sequence of bases 2 and 3 from its second
  * point, eight points a cycle. */
-tb_vec2 tb_temporal_jitter(uint32_t frame);
+tb_vec2 tb_temporal_jitter(uint32_t frame, uint32_t samples);
 
 /* A projection moved by a jitter in pixels of a view of a size. */
 tb_mat4 tb_temporal_jittered(tb_mat4 projection, tb_vec2 jitter, uint32_t width, uint32_t height);
@@ -695,11 +710,18 @@ typedef struct tb_temporal_recording
     tb_render_graph_texture motion;
     tb_render_graph_texture history; /* the last frame's */
     tb_render_graph_texture output;  /* what it writes, the next frame's history */
+    /* What an upscaler takes besides. */
+    tb_render_graph_texture full_motion; /* of every pixel, the sky's too */
+    tb_vec2 jitter;
+    tb_mat4 clip_to_previous; /* the identity when the frame does not follow */
+    bool follows;             /* from the last */
 } tb_temporal_recording;
 
 /* Write the temporal pass's constants for a frame whose jitter and
- * unjittered clip are these: their offset in its uploads, or UINT64_MAX. */
-uint64_t tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 clip);
+ * unjittered clip are these, and keep them in `recording`, whose constants
+ * are their offset in the frame's uploads, or UINT64_MAX. */
+void tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 clip,
+                                 tb_temporal_recording *recording);
 
 /* Add the temporal pass, which reads `recording->scene`, `->depth` and
  * `->motion`, to the frame's graph: `recording->output` is what it writes, at the
@@ -709,6 +731,30 @@ void tb_renderer_temporal_record(tb_renderer *renderer, tb_temporal_recording *r
 /* After the frame's graph is executed: the history written is the next
  * frame's to read. */
 void tb_renderer_temporal_end_frame(tb_renderer *renderer, tb_mat4 clip);
+
+/* The upscalers a renderer is given (upscaler.c). */
+tb_rhi_result tb_renderer_upscaler_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_upscaler_destroy(tb_renderer *renderer);
+
+/* Destroy the upscaler started, if any, with the GPU idle and before its
+ * device goes: a frame that asks for it starts it again. */
+void tb_renderer_upscaler_stop(tb_renderer *renderer);
+
+/* Whether an upscaler draws the frame that begins, whose quality and scene
+ * rectangle are set: the render size is then the one it asks for. */
+bool tb_renderer_upscaler_begin_frame(tb_renderer *renderer);
+
+/* The jitter's positions a cycle, and what is added to the level of a
+ * material's textures, for how the frame is upscaled. */
+uint32_t tb_renderer_jitter_samples(const tb_renderer *renderer);
+float tb_renderer_mip_bias(const tb_renderer *renderer);
+
+/* Add the upscaler's passes in the temporal pass's place, as
+ * tb_renderer_temporal_record() does. */
+void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *recording);
+
+/* After the frame's graph is executed: stop an upscaler that failed in it. */
+void tb_renderer_upscaler_end_frame(tb_renderer *renderer);
 
 /* Turn the last frame's draws of objects over, at the start of a frame
  * (motion.c). */
