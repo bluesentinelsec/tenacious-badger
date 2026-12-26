@@ -416,7 +416,8 @@ driver checks what the shader compiler wrote.
 
 ## Not yet
 
-- Timestamps, indirect draws, and queries.
+- Timestamps on backends other than D3D12 (Vulkan is #439); indirect draws,
+  and queries of other kinds.
 - Async compute and copy queues: one queue does everything for now.
 - Rebuilding every object on another backend while the game runs (#218).
 

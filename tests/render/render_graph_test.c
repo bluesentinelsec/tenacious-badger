@@ -283,3 +283,48 @@ TB_TEST(render_graph, read_only_depth_keeps_its_producer)
     tb_rhi_texture_destroy(device, back);
     tb_rhi_device_destroy(device);
 }
+
+/* Each pass that ran is timed, by name and in order, and one that was culled
+ * is not; the timings come once the GPU has finished the frame. The null
+ * device's clock ticks a thousandth of a second a timestamp, so a pass is
+ * one tick, and a frame of two passes three. */
+TB_TEST(render_graph, passes_are_timed_once_their_frame_is_finished)
+{
+    tb_rhi_device *const device = open_null();
+    const tb_rhi_texture back = make_target(device);
+    tb_render_graph *const graph = tb_render_graph_create(device);
+    tb_render_graph_timing timings[4] = {0};
+    ran log = {0};
+
+    TB_TEST_EXPECT_UINT(tb_render_graph_timings(graph, NULL, 0), ==, 0);
+    TB_TEST_EXPECT_FLOAT(tb_render_graph_gpu_seconds(graph), ==, 0.0);
+    for (int frame = 0; frame < 8; frame++)
+    {
+        uint64_t submission = 0;
+        tb_render_graph_begin(graph);
+        const tb_render_graph_texture target = tb_render_graph_import_texture(
+            graph, back, TB_RHI_STATE_COMMON, TB_RHI_STATE_COMMON, "back");
+        const tb_render_graph_texture unused =
+            tb_render_graph_create_texture(graph, &color_desc, "unused");
+        const char *const names[3] = {"first", "culled", "second"};
+        for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
+        {
+            tb_render_graph_pass pass = {
+                .name = names[index], .execute = record, .context = &log, .color_count = 1};
+            pass.colors[0] = (tb_render_graph_color){.texture = index == 1 ? unused : target,
+                                                     .load = TB_RHI_LOAD_KEEP};
+            tb_render_graph_add_pass(graph, &pass);
+        }
+        TB_TEST_REQUIRE_UINT(tb_render_graph_execute(graph, &submission), ==, TB_RHI_OK);
+    }
+    TB_TEST_REQUIRE_UINT(tb_render_graph_timings(graph, timings, 1), ==, 2);
+    TB_TEST_EXPECT_STRING(timings[0].name, ==, "first");
+    TB_TEST_EXPECT(timings[1].name[0] == '\0');
+    TB_TEST_REQUIRE_UINT(tb_render_graph_timings(graph, timings, 4), ==, 2);
+    TB_TEST_EXPECT_STRING(timings[1].name, ==, "second");
+    TB_TEST_EXPECT_FLOAT_NEAR((float)timings[1].seconds, 0.001f, 1e-6f);
+    TB_TEST_EXPECT_FLOAT_NEAR((float)tb_render_graph_gpu_seconds(graph), 0.003f, 1e-6f);
+    tb_render_graph_destroy(graph);
+    tb_rhi_texture_destroy(device, back);
+    tb_rhi_device_destroy(device);
+}

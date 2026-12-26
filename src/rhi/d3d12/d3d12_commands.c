@@ -24,6 +24,10 @@ static void tb_d3d12_list_free(tb_d3d12_list *list)
     {
         (void)ID3D12DescriptorHeap_Release(list->depths);
     }
+    if (list->timestamps != NULL)
+    {
+        (void)ID3D12QueryHeap_Release(list->timestamps);
+    }
     if (list->list != NULL)
     {
         (void)ID3D12GraphicsCommandList_Release(list->list);
@@ -152,6 +156,7 @@ void *tb_d3d12_list_begin(void *state)
 
     (void)ID3D12CommandAllocator_Reset(list->allocator);
     (void)ID3D12GraphicsCommandList_Reset(list->list, list->allocator, NULL);
+    list->stamp_count = 0;
     ID3D12GraphicsCommandList_SetDescriptorHeaps(list->list, 2, heaps);
     ID3D12GraphicsCommandList_SetGraphicsRootSignature(list->list, device->root);
     ID3D12GraphicsCommandList_SetComputeRootSignature(list->list, device->root);
@@ -165,6 +170,29 @@ void tb_d3d12_list_discard(void *state, void *list)
 
     (void)ID3D12GraphicsCommandList_Close(d3d12_list->list);
     tb_d3d12_list_give(device, d3d12_list);
+}
+
+/* Copy a list's timestamps, as it ends, to where each was asked for:
+ * together where they lie together. */
+static void tb_d3d12_resolve_timestamps(const tb_d3d12_list *list)
+{
+    UINT first = 0;
+
+    while (first < list->stamp_count)
+    {
+        UINT count = 1;
+        while (first + count < list->stamp_count &&
+               list->stamped[first + count].dest == list->stamped[first].dest &&
+               list->stamped[first + count].offset ==
+                   list->stamped[first].offset + count * sizeof(UINT64))
+        {
+            count++;
+        }
+        ID3D12GraphicsCommandList_ResolveQueryData(
+            list->list, list->timestamps, D3D12_QUERY_TYPE_TIMESTAMP, first, count,
+            list->stamped[first].dest, list->stamped[first].offset);
+        first += count;
+    }
 }
 
 tb_rhi_result tb_d3d12_submit(void *state, void *const *lists, size_t count, uint64_t submission)
@@ -181,7 +209,9 @@ tb_rhi_result tb_d3d12_submit(void *state, void *const *lists, size_t count, uin
     for (size_t index = 0; index < count; index++)
     {
         tb_d3d12_list *const list = lists[index];
-        HRESULT closed = ID3D12GraphicsCommandList_Close(list->list);
+        HRESULT closed = S_OK;
+        tb_d3d12_resolve_timestamps(list);
+        closed = ID3D12GraphicsCommandList_Close(list->list);
         result = FAILED(result) ? result : closed;
         batch[batched] = (ID3D12CommandList *)list->list;
         batched++;
@@ -541,6 +571,25 @@ void tb_d3d12_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_r
 
     tb_d3d12_copy_locations(copy, &buffer, &texture);
     ID3D12GraphicsCommandList_CopyTextureRegion(d3d12_list->list, &buffer, 0, 0, 0, &texture, &box);
+}
+
+void tb_d3d12_cmd_timestamp(void *list, void *dest, uint64_t dest_offset)
+{
+    tb_d3d12_list *const d3d12_list = list;
+    const tb_d3d12_buffer *const buffer = dest;
+    const D3D12_QUERY_HEAP_DESC desc = {D3D12_QUERY_HEAP_TYPE_TIMESTAMP, TB_RHI_LIST_TIMESTAMPS, 0};
+
+    if (d3d12_list->timestamps == NULL &&
+        FAILED(ID3D12Device_CreateQueryHeap(d3d12_list->device->device, &desc, &IID_ID3D12QueryHeap,
+                                            (void **)&d3d12_list->timestamps)))
+    {
+        tb_fatal("d3d12: no query heap can be made; the device is out of memory or lost");
+    }
+    ID3D12GraphicsCommandList_EndQuery(d3d12_list->list, d3d12_list->timestamps,
+                                       D3D12_QUERY_TYPE_TIMESTAMP, d3d12_list->stamp_count);
+    d3d12_list->stamped[d3d12_list->stamp_count].dest = buffer->resource;
+    d3d12_list->stamped[d3d12_list->stamp_count].offset = dest_offset;
+    d3d12_list->stamp_count++;
 }
 
 void tb_d3d12_cmd_begin_marker(void *list, const char *name)

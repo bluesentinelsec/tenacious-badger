@@ -379,6 +379,23 @@ void tb_rhi_cmd_dispatch(tb_rhi_command_list *list, uint32_t x, uint32_t y, uint
     list->device->table->cmd_dispatch(list->backend, x, y, z);
 }
 
+void tb_rhi_cmd_timestamp(tb_rhi_command_list *list, tb_rhi_buffer dest, uint64_t dest_offset)
+{
+    uint64_t size = 0;
+    void *object = NULL;
+
+    TB_ASSERT(list != NULL);
+    TB_ASSERT_MSG((list->device->info.features & TB_RHI_FEATURE_TIMESTAMPS) != 0,
+                  "a timestamp on a device without them");
+    TB_ASSERT_MSG(list->timestamps < TB_RHI_LIST_TIMESTAMPS, "too many timestamps in a list");
+    object = tb_rhi_buffer_object(list->device, dest, &size);
+    TB_ASSERT_MSG(dest_offset % sizeof(uint64_t) == 0 && dest_offset <= size &&
+                      sizeof(uint64_t) <= size - dest_offset,
+                  "a timestamp off its buffer");
+    list->timestamps++;
+    list->device->table->cmd_timestamp(list->backend, object, dest_offset);
+}
+
 void tb_rhi_cmd_copy_buffer(tb_rhi_command_list *list, tb_rhi_buffer dest, uint64_t dest_offset,
                             tb_rhi_buffer source, uint64_t source_offset, uint64_t size)
 {
