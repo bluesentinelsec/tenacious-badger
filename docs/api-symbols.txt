@@ -2979,6 +2979,7 @@ tb_watch_open
 tb_watch_result_name
 tb_watcher_change_kind_name
 tb_watcher_close
+tb_watcher_is_pending
 tb_watcher_next
 tb_watcher_open
 tb_watcher_pending_count

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3190 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3191 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2226,6 +2226,7 @@ A watched directory whose changes have settled: one change for a burst of events
 - `void tb_watcher_close(tb_watcher *watcher)`: Stop watching
 - `tb_watch_result tb_watcher_next(watcher, nanoseconds, change)`: Take the next settled change, waiting up to a time for one
 - `size_t tb_watcher_pending_count(const tb_watcher *watcher)`: How many paths wait for their quiet period
+- `bool tb_watcher_is_pending(const tb_watcher *watcher, const char *path)`: Whether a path has changed and has not settled yet
 - `const char *tb_watcher_change_kind_name(tb_watcher_change_kind kind)`: Name a kind of change
 
 ### `badger/watch.h`
