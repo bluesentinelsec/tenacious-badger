@@ -186,6 +186,9 @@ typedef struct tb_game_gamepad_event
 /** @brief What the loop calls. Each is optional. */
 typedef struct tb_game_loop_callbacks
 {
+    /** A step begins, and has read no input yet: what waits here keeps the
+     * frame's input fresh. tb_renderer_wait_for_input() is made for it. */
+    void (*begin)(void *context);
     /** One fixed step of the simulation. */
     void (*tick)(void *context, const tb_game_time *time);
     /** One frame: render, and run what is not simulation, such as menus. */

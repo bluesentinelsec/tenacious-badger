@@ -1213,6 +1213,8 @@ Tests and agents may run on the author's real devices.
 | Hybrid (lighting mode) | The raster mode's G-buffer lit with effects that rays trace: shadows, reflections and bounced light, each on or off by itself |
 | Bounced light | Light that reaches a surface from other surfaces and from the sky, not straight from a lamp |
 | Denoiser | What makes a picture of a ray or a few a pixel, by keeping what the last frames found and filtering with the neighbors |
+| Latency reducer | A vendor's library that decides when a frame begins, so that it shows newer input, in place of the engine's own pacing (`badger/latency.h`) |
+| Starved | Of a GPU: having nothing to do as a frame's work arrives |
 | Motion (of a pixel) | How far what a pixel shows has moved since the last frame, in the scene's texture coordinates, written with the G-buffer |
 
 ## Open Questions

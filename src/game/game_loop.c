@@ -1129,6 +1129,15 @@ static void tb_game_loop_start(tb_game_loop *loop)
     loop->deadline = loop->last_frame;
 }
 
+/* Before the step reads its input. */
+static void tb_game_loop_begin(const tb_game_loop *loop)
+{
+    if (loop->callbacks.begin != NULL)
+    {
+        loop->callbacks.begin(loop->callbacks.context);
+    }
+}
+
 /* A frame's work after its events: settings, the ticks due, and the frame. */
 static void tb_game_loop_run_frame(tb_game_loop *loop)
 {
@@ -1168,6 +1177,7 @@ bool tb_game_loop_step(tb_game_loop *loop)
         return false;
     }
     tb_game_loop_start(loop);
+    tb_game_loop_begin(loop);
     tb_game_loop_read_events(loop);
     if (loop->quitting)
     {
@@ -1197,6 +1207,7 @@ static void tb_game_loop_refresh(void *context)
     }
     tb_game_loop_start(loop);
     loop->busy = true;
+    tb_game_loop_begin(loop);
     tb_game_loop_read_events(loop);
     tb_game_loop_read_gamepads(loop);
     loop->busy = false;

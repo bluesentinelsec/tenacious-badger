@@ -1410,3 +1410,13 @@ The courtyard demo compares two sets of levels with C, and measures ray tracing
 and DLSS at every level with M: a picture of each and a table of what the GPU
 took, in `courtyard-results`
 ([The courtyard demo](demo.md#the-courtyard-demo)).
+
+Frames show newer input: with low latency on, a frame begins when the GPU is
+about to be free for it, on any GPU ([low latency](renderer.md#low-latency)).
+`graphics.low_latency` is now `on` by default, and was read by nothing before. A
+program with its own renderer calls `tb_renderer_set_latency()`, and
+`tb_renderer_wait_for_input()` before it reads its input; the game loop has a new
+`begin` callback for it, first of `tb_game_loop_callbacks`: initialize that
+structure by its fields' names. `tb_renderer_latency_status_of()` says how long a
+frame takes from its input, which the courtyard demo shows. A vendor's library
+takes the pacing's place as a `tb_latency_reducer` (`badger/latency.h`).

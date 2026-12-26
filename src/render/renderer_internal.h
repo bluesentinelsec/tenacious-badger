@@ -3,6 +3,7 @@
 #define TB_RENDERER_INTERNAL_H
 
 #include "canvas_internal.h"
+#include "frame_pacer.h"
 #include "rays.h"
 
 #include "badger/arena.h"
@@ -214,6 +215,27 @@ typedef struct tb_renderer_frame
     uint64_t submission; /* the last that read it */
 } tb_renderer_frame;
 
+/* How soon frames show their input (latency.c). Times are of
+ * tb_platform_clock_nanoseconds(). */
+typedef struct tb_renderer_latency
+{
+    const tb_latency_reducer *reducers[TB_RENDERER_MAX_LATENCY_REDUCERS];
+    size_t reducer_count;
+    const tb_latency_reducer *reducer; /* the one started, or NULL for the engine's pacing */
+    void *state;                       /* the reducer's */
+    tb_latency_error why_not;
+    bool sought; /* a reducer was looked for on this device */
+    tb_latency_mode mode_asked;
+    tb_latency_mode mode;
+    tb_frame_pacer pacer;
+    uint64_t frame;      /* the number of the last frame begun; the first is 1 */
+    uint64_t began;      /* when it began */
+    uint64_t submission; /* of the last frame drawn */
+    bool begun;          /* a frame has begun and is not submitted */
+    bool starved;        /* the GPU had nothing to do as the last frame came */
+    tb_latency_report last;
+} tb_renderer_latency;
+
 struct tb_renderer
 {
     tb_rhi_device *device;
@@ -299,6 +321,8 @@ struct tb_renderer
     bool upscaler_failed; /* while the frame was recorded */
     tb_rhi_pipeline upscaler_motion_pipeline;
     tb_rhi_pipeline upscaler_guides_pipeline;
+
+    tb_renderer_latency latency;
 
     tb_renderer_frame frames[TB_RENDERER_FRAMES];
     uint32_t slot;
@@ -809,6 +833,26 @@ void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *r
 
 /* After the frame's graph is executed: stop an upscaler that failed in it. */
 void tb_renderer_upscaler_end_frame(tb_renderer *renderer);
+
+/* Stop the latency reducer started, if any, with the GPU idle and before its
+ * device goes (latency.c): the next frame starts one again. */
+void tb_renderer_latency_stop(tb_renderer *renderer);
+
+/* Tell the reducer that runs, if any, of a place the frame came to. */
+void tb_renderer_latency_mark(tb_renderer *renderer, tb_latency_marker marker);
+
+/* Wait for the frame that last used `slot`, and note how far the GPU has come:
+ * what tb_rhi_wait() returns. */
+tb_rhi_result tb_renderer_latency_follow_gpu(tb_renderer *renderer, uint32_t slot);
+
+/* The frame's drawing begins: so does the frame, where
+ * tb_renderer_wait_for_input() did not begin it. */
+void tb_renderer_latency_begin_frame(tb_renderer *renderer);
+
+/* Just before the frame's work is submitted, and just after, as
+ * `submission`. */
+void tb_renderer_latency_submitting(tb_renderer *renderer);
+void tb_renderer_latency_submitted(tb_renderer *renderer, uint64_t submission);
 
 /* Turn the last frame's draws of objects over, at the start of a frame
  * (motion.c). */

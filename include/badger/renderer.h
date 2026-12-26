@@ -76,6 +76,7 @@
 
 #include "badger/api.h"
 #include "badger/geometry.h"
+#include "badger/latency.h"
 #include "badger/math.h"
 #include "badger/rhi.h"
 #include "badger/text.h"
@@ -252,6 +253,23 @@ typedef struct tb_renderer_upscaler_status
     /** The one that ran denoised what rays traced, too. */
     bool denoised;
 } tb_renderer_upscaler_status;
+
+/** @brief The most latency reducers a renderer holds. */
+#define TB_RENDERER_MAX_LATENCY_REDUCERS 4u
+
+/** @brief How a renderer shortens the wait from input to its frame. */
+typedef struct tb_renderer_latency_status
+{
+    /** The vendor's that runs; NULL for the engine's own pacing. */
+    const tb_latency_reducer *running;
+    /** Why the last one tried does not run; empty where one does, and where
+     * none was given or none was wanted yet. */
+    tb_latency_error why_not;
+    tb_latency_mode mode; /**< Of the last frame begun. */
+    /** How long a recent frame took, whatever the mode. The engine's own
+     * reckons when the GPU finishes from what frames before took. */
+    tb_latency_report last;
+} tb_renderer_latency_status;
 
 /** @brief How a camera projects. */
 typedef enum tb_camera_projection
@@ -743,6 +761,65 @@ TB_API bool tb_renderer_upscaler_available(const tb_renderer *renderer, const ch
  */
 TB_API void tb_renderer_upscaler_status_of(const tb_renderer *renderer,
                                            tb_renderer_upscaler_status *status);
+
+/**
+ * @brief Give a renderer a latency reducer, to run in place of its own pacing
+ * where it can. The first given that runs here is started when a frame first
+ * asks for low latency, and kept while the device is.
+ *
+ * The primitive is the reducer itself (badger/latency.h).
+ * @param renderer Required.
+ * @param reducer Required, its fields too; borrowed for the renderer's life.
+ * @return false, adding nothing, when it has one of that name or
+ * #TB_RENDERER_MAX_LATENCY_REDUCERS already.
+ * @par Threading Stage-owned: the thread that draws, outside a frame, before
+ * low latency is first asked for.
+ */
+TB_API bool tb_renderer_add_latency_reducer(tb_renderer *renderer,
+                                            const tb_latency_reducer *reducer);
+
+/**
+ * @brief Shorten the wait from input to its frame, from the next frame on. A
+ * renderer begins with #TB_LATENCY_OFF.
+ *
+ * It takes a program that calls tb_renderer_wait_for_input() before it reads
+ * its input, as the game loop's `begin` lets it.
+ * @param renderer Required.
+ * @param mode How hard to work for it.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API void tb_renderer_set_latency(tb_renderer *renderer, tb_latency_mode mode);
+
+/**
+ * @brief The latency mode the engine's settings describe:
+ * `graphics.low_latency`.
+ * @param engine Required; the engine's settings.
+ * @return The mode.
+ * @par Threading Thread-safe, as reading settings is.
+ */
+TB_API tb_latency_mode tb_renderer_latency_from_settings(const struct tb_engine_settings *engine);
+
+/**
+ * @brief Begin a frame: with low latency on, wait until the GPU is about to be
+ * free for it. Call it once a frame, before the frame's input is read, and
+ * read the input as it returns.
+ *
+ * A program that never calls it is not held back by the engine's own pacing:
+ * its frames begin with tb_renderer_begin_frame(), when their input was read
+ * already.
+ * @param renderer Required, outside a frame.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API void tb_renderer_wait_for_input(tb_renderer *renderer);
+
+/**
+ * @brief What shortens the wait from input to its frame, and how long it is.
+ * @param renderer Required.
+ * @param[out] status Required; receives it.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API void tb_renderer_latency_status_of(const tb_renderer *renderer,
+                                          tb_renderer_latency_status *status);
 
 /**
  * @brief What the renderer can draw: its profile, what the profile allows,

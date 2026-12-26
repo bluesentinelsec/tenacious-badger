@@ -1864,6 +1864,7 @@ tb_render_model_contents
 tb_render_model_create
 tb_render_model_destroy
 tb_render_model_load
+tb_renderer_add_latency_reducer
 tb_renderer_add_light
 tb_renderer_add_upscaler
 tb_renderer_begin_frame
@@ -1887,6 +1888,8 @@ tb_renderer_end_frame
 tb_renderer_force_cpu_skinning
 tb_renderer_get_light
 tb_renderer_graph
+tb_renderer_latency_from_settings
+tb_renderer_latency_status_of
 tb_renderer_light_count
 tb_renderer_quality_from_settings
 tb_renderer_quality_of
@@ -1897,6 +1900,7 @@ tb_renderer_set_ambient
 tb_renderer_set_anisotropy
 tb_renderer_set_camera_rect
 tb_renderer_set_debug_font
+tb_renderer_set_latency
 tb_renderer_set_light
 tb_renderer_set_object
 tb_renderer_set_quality
@@ -1913,6 +1917,7 @@ tb_renderer_upscaler_status_of
 tb_renderer_upscalers
 tb_renderer_viewport
 tb_renderer_viewport_policy
+tb_renderer_wait_for_input
 tb_rhi_acceleration_create
 tb_rhi_acceleration_destroy
 tb_rhi_acceleration_index

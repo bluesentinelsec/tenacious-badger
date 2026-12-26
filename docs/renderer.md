@@ -739,6 +739,38 @@ What to know of it:
 - With `custom`, the scale is the player's, which DLSS has no mode for, and the
   engine's own upscaler draws.
 
+## Low latency
+
+A frame that begins too early waits for the GPU with its input already read,
+and shows it late. With low latency on, a frame begins when the GPU is about
+to be free for it:
+
+```c
+tb_renderer_set_latency(renderer, TB_LATENCY_ON);
+tb_renderer_wait_for_input(renderer); /* first in a frame: then read its input */
+
+tb_renderer_latency_status status = {0};
+tb_renderer_latency_status_of(renderer, &status); /* what runs, and how long a frame takes */
+```
+
+- **The engine paces frames on any GPU.** It reckons when the GPU will finish
+  what it has, and how long the program takes to make a frame, and begins the
+  next so that its work arrives as the GPU turns to it. A margin, which grows
+  when a frame came too late, keeps the GPU busy. A GPU without timestamps is
+  learned from when it finishes frames.
+- **A vendor's library takes its place where one runs.** A
+  `tb_latency_reducer` (`badger/latency.h`) is a table of functions, given with
+  `tb_renderer_add_latency_reducer()`: it is told each place a frame comes to,
+  and says when the next begins. One that cannot run is an unavailable
+  capability: the engine paces, and the status says why.
+- **The game loop's `begin` callback** is where a program with a loop waits;
+  the application runner and the studio do so by themselves, in the mode
+  `graphics.low_latency` names, which is `on` unless a player says otherwise.
+  `boost` lets a vendor's library draw more power for a shorter wait.
+- **The readout is from reading the input to the GPU finishing the frame**, in
+  every mode. A display's own time comes on top, and so does the wait in the
+  swap chain's queue with vsync on and a GPU faster than the display (#828).
+
 ## Quality and profiles
 
 A `tb_renderer_quality` holds what the quality settings set, as Unreal's

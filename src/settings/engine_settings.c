@@ -149,7 +149,7 @@ TB_STATIC_ASSERT(TB_COUNT_OF(tb_engine_quality_groups) == TB_QUALITY_GROUP_COUNT
 enum
 {
     TB_ENGINE_UPSCALER_NATIVE = 0,
-    TB_ENGINE_LOW_LATENCY_OFF = 0,
+    TB_ENGINE_LOW_LATENCY_ON = 1,
     TB_ENGINE_LIGHTING_RASTER = 0,
     TB_ENGINE_ANTI_ALIASING_TAA = 2,
     TB_ENGINE_QUALITY_HIGH = 2,
@@ -402,8 +402,10 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
                           "Generate frames between rendered ones, where the hardware can.", false);
     engine->graphics.low_latency = TB_ENGINE_CHOICE(
         settings, "graphics.low_latency",
-        "Shorten the time from input to the screen, with the GPU vendor's low-latency mode.",
-        tb_engine_low_latency, TB_ENGINE_LOW_LATENCY_OFF);
+        "Shorten the time from input to the screen, by the GPU vendor's library where it runs, "
+        "and by the engine's own pacing elsewhere; boost lets the vendor's draw more "
+        "power for it.",
+        tb_engine_low_latency, TB_ENGINE_LOW_LATENCY_ON);
     engine->graphics.lighting =
         TB_ENGINE_CHOICE(settings, "graphics.lighting",
                          "Raster, hybrid ray tracing, or path tracing, as the hardware allows.",
