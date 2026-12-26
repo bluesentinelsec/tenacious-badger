@@ -1323,3 +1323,7 @@ Radiance HDR files, photographs of light, are read by `badger/hdr.h`, and
 white, and the sun, taken out of the picture, as a directional light
 ([images of light](media.md#images-of-light)). Textures of light are made
 with the content `TB_TEXTURE_LIGHT`.
+
+JPEG files are read wherever images are, baseline and progressive
+([JPEG files](media.md#jpeg-files)): by the bitmaps, the canvas, the GUI and
+models.

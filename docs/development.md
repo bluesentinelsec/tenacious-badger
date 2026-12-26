@@ -70,7 +70,7 @@ The foundation layer so far, one public header per module under
 | `scene.h` | [Scenes at run time](data-model.md#scenes-at-run-time): a scene file made into a tree of actors with its instances and base, a stack of scenes, and a project's flow |
 | `doc.h` | [Documentation of a project's Ruby](doc.md): what it declares, each with its doc comment, looked up as go doc does and rendered for a terminal or as JSON |
 | `ruby_format.h` | [The Ruby formatter](ruby-format.md): Ruby in one fixed layout, keeping its program and its comments, with the style rules a layout cannot fix reported |
-| `bitmap.h` | [Bitmaps](media.md#bitmaps): pixels in memory to read, change, blit and scale, and the image files they load from, BMP, PNG and TGA |
+| `bitmap.h` | [Bitmaps](media.md#bitmaps): pixels in memory to read, change, blit and scale, and the image files they load from, BMP, JPEG, PNG and TGA |
 | `hdr.h` | [Images of light](media.md#images-of-light): Radiance HDR files, panoramas made into cube maps, and the sun taken out of one |
 | `model.h` | [Models](media.md#models): 3D models read from glTF 2.0: meshes, materials, images, nodes, skins and animations |
 | `render_model.h` | [Models drawn](renderer.md#models): a model file loaded, uploaded and drawn, posed by its own animations |

@@ -8,7 +8,7 @@
  * GPU: an RGBA8 bitmap's pixels are what tb_image_create() takes
  * (badger/canvas.h). It is the first part of loading images as SDL_image
  * does: files are recognized by their bytes, and decode to RGBA8.
- * BMP, PNG and TGA files are read and written.
+ * BMP, PNG and TGA files are read and written, and JPEG files are read.
  *
  * @code
  * tb_bitmap_error error = {0};
@@ -455,7 +455,7 @@ typedef struct tb_bitmap_error
 
 /**
  * @brief Decode an image file held in memory, of any format the engine
- * reads, recognized by its bytes: BMP, PNG and TGA (see `docs/media.md`).
+ * reads, recognized by its bytes: BMP, JPEG, PNG and TGA (see `docs/media.md`).
  * @param bytes The file; NULL only at length 0. Not kept.
  * @param length Bytes of the file.
  * @param options How to decode, or NULL for the defaults.

@@ -664,7 +664,7 @@ typedef struct tb_image_load_options
 } tb_image_load_options;
 
 /**
- * @brief Load an image from a file: read it, decode it (BMP, PNG or TGA,
+ * @brief Load an image from a file: read it, decode it (BMP, JPEG, PNG or TGA,
  * recognized by its bytes), and make the image, in one call. The
  * productivity layer over tb_bitmap_load() or tb_bitmap_read(), and
  * tb_image_create_from_bitmap(), which it is written with: a caller that

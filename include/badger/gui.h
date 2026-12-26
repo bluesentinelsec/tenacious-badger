@@ -5024,7 +5024,7 @@ typedef struct tb_image_widget_desc
     tb_gui_anchor anchor; /**< Where it sits when it does not fill the widget. */
     float width;          /**< Units across it wants; 0 is the image's pixels. */
     float height;         /**< Units down it wants; 0 is the image's pixels. */
-    /** A file to load the image from when `image` is NULL: BMP, PNG or
+    /** A file to load the image from when `image` is NULL: BMP, JPEG, PNG or
      * TGA; UTF-8; read during the call. NULL for none. The widget owns the
      * image it loads, and destroys it when it is destroyed or given
      * another image, outside a frame that drew it. */
