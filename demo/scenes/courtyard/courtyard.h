@@ -47,7 +47,8 @@ typedef struct courtyard_options
     courtyard_sky sky;
     bool output_4k; /* 3840 by 2160, scaled to the window; else the window's own pixels */
     bool moving;
-    bool tour; /* the camera moves by itself */
+    bool tour;      /* the camera moves by itself */
+    bool measuring; /* every setting in turn, by itself */
 } courtyard_options;
 
 /* A named choice of the levels, which one key goes round. */
@@ -62,6 +63,10 @@ typedef struct courtyard_preset
 
 #define COURTYARD_PRESET_COUNT 5u
 extern const courtyard_preset courtyard_presets[COURTYARD_PRESET_COUNT];
+
+/* The output the settings are compared at, scaled to the window. */
+#define COURTYARD_WIDTH 3840u
+#define COURTYARD_HEIGHT 2160u
 
 /* The render scale of an upscaling level, as upscalers' modes have them. */
 float courtyard_render_scale(courtyard_level level);
@@ -92,6 +97,9 @@ void courtyard_world_draw(const courtyard_world *world, double seconds);
 
 typedef struct courtyard_panel courtyard_panel;
 
+/* Say something in the place of the preset's name; NULL to name it again. */
+void courtyard_panel_say(courtyard_panel *panel, const char *text);
+
 /* Make the panel over options that outlive it, which it reads and changes.
  * NULL, having logged why, where the build carries no fonts. */
 courtyard_panel *courtyard_panel_create(tb_host_context *context, courtyard_options *options);
@@ -109,5 +117,30 @@ bool courtyard_panel_event(courtyard_panel *panel, const tb_window_event *event)
 /* Lay the panel out and draw it, and measure the frame for its readout. */
 void courtyard_panel_draw(tb_host_context *context, courtyard_panel *panel,
                           const tb_host_time *time, bool shown);
+
+/* ---------------------------------------------------------------------------
+ * The measurement.
+ * ------------------------------------------------------------------------- */
+
+typedef struct courtyard_measure courtyard_measure;
+
+/* Begin to draw every setting in turn, over the options as they are. */
+courtyard_measure *courtyard_measure_start(tb_host_context *context,
+                                           const courtyard_options *options);
+
+/* End, done or not, and give the options back as they were. */
+void courtyard_measure_stop(courtyard_measure *measure, courtyard_options *options);
+
+/* Before each frame: the options to draw it with, and the moment of the yard
+ * and of the tour it is of. False once every setting is done, and the report
+ * and the pictures are written; the caller then stops it. */
+bool courtyard_measure_update(tb_host_context *context, courtyard_measure *measure,
+                              courtyard_options *options, double *seconds);
+
+/* Whether the panel may be drawn over the frame, which no picture is of. */
+bool courtyard_measure_shows_panel(const courtyard_measure *measure);
+
+/* How far it is; lent until the next call. */
+const char *courtyard_measure_text(courtyard_measure *measure);
 
 #endif

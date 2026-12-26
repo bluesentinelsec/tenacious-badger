@@ -34,6 +34,7 @@ struct courtyard_panel
     tb_var moving;
     tb_var tour;
     tb_widget preset;
+    tb_widget measure;
     tb_widget summary;
     tb_widget names;  /* of the passes */
     tb_widget values; /* their times */
@@ -66,6 +67,16 @@ static void panel_name_preset(courtyard_panel *panel)
 
     (void)tb_fmt_buffer(text, sizeof(text), "Preset: %s  (P for the next)",
                         found == COURTYARD_PRESET_COUNT ? "custom" : courtyard_presets[found].name);
+    (void)tb_widget_set_text(panel->preset, text);
+}
+
+void courtyard_panel_say(courtyard_panel *panel, const char *text)
+{
+    if (text == NULL)
+    {
+        panel_name_preset(panel);
+        return;
+    }
     (void)tb_widget_set_text(panel->preset, text);
 }
 
@@ -121,6 +132,14 @@ static void panel_on_preset(const tb_gui_event *event, void *user)
 {
     (void)event;
     courtyard_panel_next_preset(user);
+}
+
+static void panel_on_measure(const tb_gui_event *event, void *user)
+{
+    courtyard_panel *const panel = user;
+
+    (void)event;
+    panel->options->measuring = !panel->options->measuring;
 }
 
 /* ---------------------------------------------------------------------------
@@ -191,6 +210,10 @@ static void panel_build(courtyard_panel *panel)
     panel_add_switch(panel, form, row++, "Move (Space)", panel->moving);
     panel_add_switch(panel, form, row++, "Tour (T); drag to look, wheel to come nearer",
                      panel->tour);
+    panel->measure = tb_button(form, &(tb_button_desc){.text = "Measure every setting (M)",
+                                                       .command = panel_on_measure,
+                                                       .user = panel});
+    panel_place(panel->measure, row++, 0, 2);
     panel_place(tb_separator(form, &(tb_separator_desc){0}), row++, 0, 2);
     panel->summary = tb_label(form, &(tb_label_desc){.text = "", .anchor = TB_GUI_ANCHOR_W});
     panel_place(panel->summary, row++, 0, 2);
