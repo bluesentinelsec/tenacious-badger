@@ -1852,11 +1852,13 @@ tb_render_graph_create_texture
 tb_render_graph_destroy
 tb_render_graph_dump
 tb_render_graph_execute
+tb_render_graph_gpu_seconds
 tb_render_graph_import_buffer
 tb_render_graph_import_texture
 tb_render_graph_pooled
 tb_render_graph_rhi_buffer
 tb_render_graph_rhi_texture
+tb_render_graph_timings
 tb_render_model_clip
 tb_render_model_contents
 tb_render_model_create
@@ -1934,6 +1936,7 @@ tb_rhi_cmd_index_buffer
 tb_rhi_cmd_pipeline
 tb_rhi_cmd_push_constants
 tb_rhi_cmd_scissor
+tb_rhi_cmd_timestamp
 tb_rhi_cmd_vertex_buffer
 tb_rhi_cmd_viewport
 tb_rhi_command_list_begin

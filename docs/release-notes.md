@@ -1340,3 +1340,8 @@ the brightest directional light whose new `casts_shadow` is set, as
 `graphics.shadows` turns off; a quality or a light written without its `_INIT`
 macro has none. On OpenGL and Metal, a pixel shader may give no color and only
 discard, and on Apple's OpenGL a pipeline may have no pixel shader.
+
+The GPU's work is timed: `tb_render_graph_timings()` says how long each pass of
+the last finished frame took, and `tb_rhi_cmd_timestamp()` writes the GPU's
+clock from a command list ([how long passes take](render-graph.md#how-long-passes-take)).
+D3D12 alone has them today. The inspector over the demos (F1) shows them.

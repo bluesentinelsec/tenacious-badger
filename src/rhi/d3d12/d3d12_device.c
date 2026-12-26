@@ -550,6 +550,7 @@ const tb_rhi_backend_table tb_rhi_d3d12_backend = {
     .cmd_copy_buffer = tb_d3d12_cmd_copy_buffer,
     .cmd_copy_buffer_to_texture = tb_d3d12_cmd_copy_buffer_to_texture,
     .cmd_copy_texture_to_buffer = tb_d3d12_cmd_copy_texture_to_buffer,
+    .cmd_timestamp = tb_d3d12_cmd_timestamp,
     .cmd_begin_marker = tb_d3d12_cmd_begin_marker,
     .cmd_end_marker = tb_d3d12_cmd_end_marker,
 };

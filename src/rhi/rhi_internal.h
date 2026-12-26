@@ -138,6 +138,7 @@ struct tb_rhi_command_list
     tb_rhi_vertex_buffer_layout layouts[TB_RHI_VERTEX_BUFFERS];
     bool has_pipeline;
     uint32_t markers;
+    uint32_t timestamps;
 };
 
 struct tb_rhi_swap_chain

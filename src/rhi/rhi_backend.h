@@ -189,6 +189,8 @@ typedef struct tb_rhi_backend_table
                             uint64_t source_offset, uint64_t size);
     void (*cmd_copy_buffer_to_texture)(void *list, const tb_rhi_texture_copy_ref *copy);
     void (*cmd_copy_texture_to_buffer)(void *list, const tb_rhi_texture_copy_ref *copy);
+    /* NULL where the backend never reports TB_RHI_FEATURE_TIMESTAMPS. */
+    void (*cmd_timestamp)(void *list, void *dest, uint64_t dest_offset);
     void (*cmd_begin_marker)(void *list, const char *name);
     void (*cmd_end_marker)(void *list);
 } tb_rhi_backend_table;

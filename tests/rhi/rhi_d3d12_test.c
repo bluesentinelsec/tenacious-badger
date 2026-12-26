@@ -864,3 +864,41 @@ TB_TEST(rhi_d3d12, metal_is_not_implemented_on_windows)
                         "it; set graphics.renderer to auto, or run with --renderer=auto");
     tb_fatal_set_handler(NULL, NULL);
 }
+
+/* The GPU writes its clock where it is asked to, in a pass and out of one,
+ * the later the greater; a list made again begins again. */
+TB_TEST(rhi_d3d12, timestamps_are_written_in_order)
+{
+    static const float clear[4] = {0};
+    gpu opened = {0};
+    target drawn = {0};
+    tb_rhi_buffer stamps = {0};
+
+    open_warp(&opened);
+    drawn = make_target(opened.device, 8, 4);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(opened.device,
+                             &(tb_rhi_buffer_desc){.size = 40, .memory = TB_RHI_MEMORY_READBACK},
+                             &stamps, NULL),
+        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(opened.info.timestamp_frequency, >, 0);
+    for (int round = 0; round < 2; round++)
+    {
+        uint64_t ticks[5] = {0};
+        tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
+        tb_rhi_cmd_timestamp(list, stamps, 0);
+        begin_target(list, &drawn, clear);
+        tb_rhi_cmd_timestamp(list, stamps, 8);
+        tb_rhi_cmd_end_pass(list);
+        tb_rhi_cmd_timestamp(list, stamps, 32);
+        submit_and_wait(opened.device, list);
+        tb_rhi_buffer_read(opened.device, stamps, 0, ticks, sizeof(ticks));
+        TB_TEST_CONTEXT("round %d", round);
+        TB_TEST_EXPECT_UINT(ticks[0], >, 0);
+        TB_TEST_EXPECT_UINT(ticks[1], >=, ticks[0]);
+        TB_TEST_EXPECT_UINT(ticks[4], >=, ticks[1]);
+    }
+    tb_rhi_buffer_destroy(opened.device, stamps);
+    free_target(opened.device, &drawn);
+    close_warp(&opened);
+}

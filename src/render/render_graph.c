@@ -13,7 +13,11 @@
 #include <string.h>
 
 /* Bytes of a resource's or a pass's name, its NUL included. */
-#define TB_RG_NAME_CAPACITY 64u
+#define TB_RG_NAME_CAPACITY TB_RENDER_GRAPH_NAME_CAPACITY
+/* Frames whose timings may wait for the GPU at once. */
+#define TB_RG_TIMED_FRAMES 4u
+/* Passes of a frame that are timed: each has a timestamp at both ends. */
+#define TB_RG_TIMED_PASSES (TB_RHI_LIST_TIMESTAMPS / 2u)
 /* Frames a pooled resource may go unused before it is released. */
 #define TB_RG_POOL_FRAMES 3u
 /* Accesses of one pass: its own, its color targets and its depth target. */
@@ -75,8 +79,21 @@ typedef struct tb_rg_pooled
     uint64_t last_frame; /* the frame that last used it */
 } tb_rg_pooled;
 
+/* A frame the GPU is timing: a readback buffer of two timestamps a pass. */
+typedef struct tb_rg_timed
+{
+    tb_rhi_buffer buffer;
+    uint64_t submission;
+    uint32_t count; /* passes; 0 while it waits for nothing */
+    char names[TB_RG_TIMED_PASSES][TB_RG_NAME_CAPACITY];
+} tb_rg_timed;
+
 struct tb_render_graph
 {
+    tb_rg_timed timed[TB_RG_TIMED_FRAMES];
+    tb_render_graph_timing timings[TB_RG_TIMED_PASSES]; /* of the last frame finished */
+    uint32_t timing_count;
+    double gpu_seconds;
     tb_rhi_device *device;
     tb_rg_resource *resources;
     uint32_t resource_count;
@@ -169,6 +186,12 @@ void tb_render_graph_discard_pool(tb_render_graph *graph)
         tb_rg_release_pooled(graph, &graph->pool[index]);
     }
     graph->pool_count = 0;
+    for (uint32_t index = 0; index < TB_RG_TIMED_FRAMES; index++)
+    {
+        tb_rhi_buffer_destroy(graph->device, graph->timed[index].buffer);
+        graph->timed[index].buffer = (tb_rhi_buffer){0};
+        graph->timed[index].count = 0;
+    }
 }
 
 void tb_render_graph_destroy(tb_render_graph *graph)
@@ -679,11 +702,109 @@ static void tb_rg_release_after(tb_render_graph *graph, uint32_t pass)
     }
 }
 
+/* ---------------------------------------------------------------------------
+ * Timings.
+ * ------------------------------------------------------------------------- */
+
+/* Take the timings of a frame the GPU has finished. */
+static void tb_rg_read_timed(tb_render_graph *graph, tb_rg_timed *timed, uint64_t frequency)
+{
+    uint64_t ticks[TB_RG_TIMED_PASSES * 2u] = {0};
+    const uint32_t last = timed->count * 2u - 1u;
+
+    tb_rhi_buffer_read(graph->device, timed->buffer, 0, ticks,
+                       timed->count * 2u * sizeof(ticks[0]));
+    for (uint32_t index = 0; index < timed->count; index++)
+    {
+        const uint64_t begin = ticks[index * 2u];
+        const uint64_t end = ticks[index * 2u + 1u];
+        memcpy(graph->timings[index].name, timed->names[index], TB_RG_NAME_CAPACITY);
+        graph->timings[index].seconds =
+            end > begin ? (double)(end - begin) / (double)frequency : 0.0;
+    }
+    graph->timing_count = timed->count;
+    graph->gpu_seconds =
+        ticks[last] > ticks[0] ? (double)(ticks[last] - ticks[0]) / (double)frequency : 0.0;
+    timed->count = 0;
+}
+
+/* Where this frame's timings go, once those there are read; NULL where the
+ * device has no timestamps, or the GPU is further behind than they wait. */
+static tb_rg_timed *tb_rg_begin_timed(tb_render_graph *graph)
+{
+    tb_rg_timed *const timed = &graph->timed[graph->frame % TB_RG_TIMED_FRAMES];
+    const uint64_t completed = tb_rhi_completed(graph->device);
+    tb_rhi_device_info info = {0};
+    const tb_rhi_buffer_desc desc = {.size = TB_RG_TIMED_PASSES * 2u * sizeof(uint64_t),
+                                     .memory = TB_RHI_MEMORY_READBACK,
+                                     .name = "render graph timings"};
+
+    tb_rhi_device_info_of(graph->device, &info);
+    if ((info.features & TB_RHI_FEATURE_TIMESTAMPS) == 0 || info.timestamp_frequency == 0)
+    {
+        graph->timing_count = 0;
+        graph->gpu_seconds = 0.0;
+        return NULL;
+    }
+    if (timed->count > 0 && timed->submission > completed)
+    {
+        return NULL;
+    }
+    if (timed->count > 0)
+    {
+        tb_rg_read_timed(graph, timed, info.timestamp_frequency);
+    }
+    if (timed->buffer.index == 0 && timed->buffer.generation == 0 &&
+        tb_rhi_buffer_create(graph->device, &desc, &timed->buffer, NULL) != TB_RHI_OK)
+    {
+        timed->buffer = (tb_rhi_buffer){0};
+        return NULL; /* a frame that is not timed is still a frame */
+    }
+    return timed;
+}
+
+/* Record a pass, between two timestamps when the frame is timed. */
+static void tb_rg_record_timed(tb_render_graph *graph, const tb_rg_pass *pass,
+                               tb_rhi_command_list *list, tb_rg_timed *timed)
+{
+    uint64_t at = 0;
+
+    if (timed == NULL || timed->count == TB_RG_TIMED_PASSES)
+    {
+        tb_rg_record(graph, pass, list);
+        return;
+    }
+    at = timed->count * 2u * sizeof(uint64_t);
+    memcpy(timed->names[timed->count], pass->name, TB_RG_NAME_CAPACITY);
+    timed->count++;
+    tb_rhi_cmd_timestamp(list, timed->buffer, at);
+    tb_rg_record(graph, pass, list);
+    tb_rhi_cmd_timestamp(list, timed->buffer, at + sizeof(uint64_t));
+}
+
+size_t tb_render_graph_timings(const tb_render_graph *graph, tb_render_graph_timing *timings,
+                               size_t capacity)
+{
+    TB_ASSERT(graph != NULL && (timings != NULL || capacity == 0));
+    for (size_t index = 0; index < graph->timing_count && index < capacity; index++)
+    {
+        timings[index] = graph->timings[index];
+    }
+    return graph->timing_count;
+}
+
+double tb_render_graph_gpu_seconds(const tb_render_graph *graph)
+{
+    TB_ASSERT(graph != NULL);
+    return graph->gpu_seconds;
+}
+
 tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submission)
 {
     tb_rhi_command_list *list = NULL;
     tb_rhi_barrier finals[64] = {0};
     size_t final_count = 0;
+    tb_rg_timed *timed = NULL;
     tb_rhi_result result = TB_RHI_OK;
 
     TB_ASSERT(graph != NULL && submission != NULL);
@@ -692,6 +813,7 @@ tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submissi
     tb_rg_cull(graph);
     tb_rg_lifetimes(graph);
     graph->executing = true;
+    timed = tb_rg_begin_timed(graph);
     list = tb_rhi_command_list_begin(graph->device);
     for (uint32_t index = 0; index < graph->pass_count; index++)
     {
@@ -715,7 +837,7 @@ tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submissi
                 tb_rg_acquire(graph, resource);
             }
         }
-        tb_rg_record(graph, pass, list);
+        tb_rg_record_timed(graph, pass, list, timed);
         tb_rg_release_after(graph, index);
     }
     for (uint32_t index = 0; index < graph->resource_count; index++)
@@ -736,6 +858,11 @@ tb_rhi_result tb_render_graph_execute(tb_render_graph *graph, uint64_t *submissi
         tb_rhi_cmd_barriers(list, finals, final_count);
     }
     result = tb_rhi_submit(graph->device, &list, 1, submission);
+    if (timed != NULL)
+    {
+        timed->submission = *submission;
+        timed->count = result == TB_RHI_OK ? timed->count : 0u;
+    }
     graph->executing = false;
     return result;
 }
