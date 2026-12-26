@@ -213,6 +213,11 @@ tb_settings_watch_close(watch);
   ([files](files.md)), which tries again for a moment before the file is
   reported unread, as hot reload does in Unreal and Godot; so a file that is
   really removed is reported a tenth of a second later.
+- **A file still being written is never loaded.** What was read is dropped
+  when the file changed while it was read, by the watcher's word
+  (`tb_watcher_is_pending()`) or by its size and time of writing. It is read
+  again once it has been quiet, so a file that is empty between being made
+  and being written never gives every setting its default.
 
 | Opinion of `tb_settings_watch_file()` | Default | Replaced by |
 | --- | --- | --- |

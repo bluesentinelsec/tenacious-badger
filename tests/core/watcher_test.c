@@ -201,6 +201,8 @@ TB_TEST(core_watcher, a_path_is_reported_once_it_has_been_quiet)
     fixture.now += QUIET - 1;
     TB_TEST_EXPECT_UINT(tb_watcher_next(fixture.watcher, 0, &change), ==, TB_WATCH_TIMEOUT);
     TB_TEST_EXPECT(change.path.data == NULL);
+    TB_TEST_EXPECT(tb_watcher_is_pending(fixture.watcher, "asset.png"));
+    TB_TEST_EXPECT(!tb_watcher_is_pending(fixture.watcher, "asset"));
     TB_TEST_EXPECT_UINT(tb_watcher_pending_count(fixture.watcher), ==, 1);
 
     fixture.now += 1;
@@ -208,6 +210,7 @@ TB_TEST(core_watcher, a_path_is_reported_once_it_has_been_quiet)
     TB_TEST_EXPECT_UINT(change.kind, ==, TB_WATCHER_CHANGED);
     TB_TEST_EXPECT_STRING(change.path.data, ==, "asset.png");
     TB_TEST_EXPECT_UINT(change.path.length, ==, tb_str_length("asset.png"));
+    TB_TEST_EXPECT(!tb_watcher_is_pending(fixture.watcher, "asset.png"));
     TB_TEST_EXPECT_UINT(tb_watcher_next(fixture.watcher, 0, &change), ==, TB_WATCH_TIMEOUT);
 
     fixture_remove(&fixture, "asset.png");

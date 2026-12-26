@@ -1118,7 +1118,10 @@ offers (0, 1, 2, 4, 8 or 16), as `tb_renderer_set_anisotropy()` does (#754).
 Files: the new `tb_fs_read_changed_file()`, the productivity layer over
 `tb_fs_read_file()`, tries a changed file again while it is not found or
 refused (100 ms by default, set by `tb_fs_retry_options`), and the followed
-settings file reads through it (`tb_settings_watch_options.retry`).
+settings file reads through it (`tb_settings_watch_options.retry`). A
+followed settings file that is still being written is never loaded: a retry
+could meet it empty and give every setting its default. The new
+`tb_watcher_is_pending()` says whether a path has changed and not settled.
 `tb_file_flush()` on a handle opened only to read succeeds and does nothing
 on every platform; Windows used to fail. `tb_file_size()` reports a
 negative system size as `TB_FS_TOO_LARGE` on Windows too.

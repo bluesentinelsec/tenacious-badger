@@ -5,8 +5,8 @@
  * The file is marked for deletion through a handle that stays open. Until
  * the handle is closed the name stays, and every open of it is refused, as a
  * reader that meets a rename in progress is refused; then the name is gone
- * for a moment, and the file is written again, as the rename gives the name
- * back. Marking a file is no change to its directory, so the watch sees the
+ * for a moment, and the file is made again and, after another moment,
+ * written. Marking a file is no change to its directory, so the watch sees the
  * change the test made before it, and loads the file while it is held. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -33,6 +33,9 @@
 /* How long the file is held: long beyond the moment the system reports the
  * change, so that the reload meets it held. */
 #define HOLD_NANOSECONDS UINT64_C(300000000)
+/* How long the file made again is empty: many times the pause between two
+ * tries, so that a reload meets it empty. */
+#define EMPTY_NANOSECONDS UINT64_C(200000000)
 /* How long the followed file tries again: far beyond the hold, so that only
  * a reload that does not try again reports the file unread. */
 #define RETRY_NANOSECONDS UINT64_C(10000000000)
@@ -49,6 +52,9 @@ typedef struct replace_fixture
     tb_settings_reload_result result;
     tb_fs_result file;
     HANDLE held;
+    /* Set as the file is let go: what a poll read since may be half of it. */
+    tb_platform_atomic_u32 is_released;
+    tb_fs_result emptied;
     tb_fs_result written;
 } replace_fixture;
 
@@ -84,7 +90,10 @@ static void release_later(void *context)
     replace_fixture *const fixture = context;
 
     tb_platform_sleep(HOLD_NANOSECONDS);
+    tb_platform_atomic_u32_store(&fixture->is_released, 1);
     (void)CloseHandle(fixture->held);
+    fixture->emptied = tb_fs_write_file(view(fixture->path), "", 0);
+    tb_platform_sleep(EMPTY_NANOSECONDS);
     fixture->written = tb_fs_write_file(view(fixture->path), changed, sizeof(changed) - 1);
 }
 
@@ -106,7 +115,8 @@ static HANDLE hold_for_deletion(const char *path)
 }
 
 /* A followed file that cannot be opened for a moment after it changed is
- * loaded once it can be, and is not reported unread. */
+ * loaded once it can be and is whole: it is neither reported unread nor
+ * loaded while it is empty. */
 TB_TEST(settings_watch, a_followed_file_out_of_reach_for_a_moment_after_it_changed_is_still_loaded)
 {
     replace_fixture fixture = {0};
@@ -115,6 +125,7 @@ TB_TEST(settings_watch, a_followed_file_out_of_reach_for_a_moment_after_it_chang
     tb_thread thread = {0};
     size_t required = 0;
     uint64_t start = 0;
+    bool is_joined = false;
 
     fixture.now = 1;
     TB_TEST_REQUIRE_UINT(
@@ -164,8 +175,19 @@ TB_TEST(settings_watch, a_followed_file_out_of_reach_for_a_moment_after_it_chang
         {
             tb_platform_sleep(LOOK_NANOSECONDS);
         }
+        /* The clock the case moves would call the file quiet while it is
+         * written, so it stands still until the writer is done. */
+        if (!is_joined && tb_platform_atomic_u32_load(&fixture.is_released) != 0)
+        {
+            tb_thread_join(&thread);
+            is_joined = true;
+        }
     }
-    tb_thread_join(&thread);
+    if (!is_joined)
+    {
+        tb_thread_join(&thread);
+    }
+    TB_TEST_EXPECT_UINT(fixture.emptied, ==, TB_FS_OK);
     TB_TEST_EXPECT_UINT(fixture.written, ==, TB_FS_OK);
     TB_TEST_EXPECT_UINT(fixture.calls, ==, 1);
     TB_TEST_EXPECT_UINT(fixture.unread, ==, 0);
