@@ -414,6 +414,9 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
             settings, tb_engine_quality_groups[index].name,
             tb_engine_quality_groups[index].description, tb_engine_quality, TB_ENGINE_QUALITY_HIGH);
     }
+    engine->graphics.shadows =
+        tb_engine_boolean(settings, "graphics.shadows",
+                          "Lights cast shadows, as fine as graphics.shadow_quality says.", true);
     engine->graphics.anisotropic_filtering = TB_ENGINE_CHOICE(
         settings, "graphics.anisotropic_filtering", "The sharpness of textures seen at an angle.",
         tb_engine_anisotropy, TB_ENGINE_ANISOTROPY_8X);

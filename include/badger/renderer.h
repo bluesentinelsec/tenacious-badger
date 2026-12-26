@@ -173,12 +173,25 @@ typedef struct tb_renderer_quality
     uint32_t max_lights;
     /** Smooth surfaces reflect the sky. */
     bool reflections;
+    /** The sun's shadows: pixels a side of each of the four parts of their
+     * map, the nearest the finest; 0 for no shadows, and at most
+     * #TB_RENDERER_MAX_SHADOW_SIZE. */
+    uint32_t shadow_size;
+    float shadow_distance; /**< Meters from the camera shadows reach, from 1. */
 } tb_renderer_quality;
 
+/** @brief The most pixels a side of a part of the sun's shadow map. */
+#define TB_RENDERER_MAX_SHADOW_SIZE 8192u
+
 /** @brief The full quality: the output's resolution, temporal
- * anti-aliasing, 256 lights, and reflections. */
+ * anti-aliasing, 256 lights, reflections, and the sun's shadows. */
 #define TB_RENDERER_QUALITY_INIT                                                                   \
-    {.render_scale = 1.0f, .temporal_aa = true, .max_lights = 256u, .reflections = true}
+    {.render_scale = 1.0f,                                                                         \
+     .temporal_aa = true,                                                                          \
+     .max_lights = 256u,                                                                           \
+     .reflections = true,                                                                          \
+     .shadow_size = 2048u,                                                                         \
+     .shadow_distance = 100.0f}
 
 /** @brief What a renderer can draw, and why not, as its profile decides. */
 typedef struct tb_renderer_capabilities
@@ -192,6 +205,7 @@ typedef struct tb_renderer_capabilities
     bool temporal_aa;       /**< Temporal anti-aliasing can run. */
     uint32_t max_lights;    /**< The lights shaded a frame at most. */
     bool reflections;       /**< Reflections of the sky can run. */
+    bool shadows;           /**< The sun's shadows can be drawn. */
     /** Why the profile is low, in UTF-8, for the console and an options
      * menu; empty for full. */
     char reason[128];

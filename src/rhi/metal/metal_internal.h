@@ -6,6 +6,7 @@
 #include "../rhi_backend.h"
 #include "badger/array.h"
 #include "badger/library.h"
+#include "badger/log.h"
 #include "badger/thread.h"
 
 typedef struct tb_metal_resident
@@ -36,6 +37,7 @@ typedef struct tb_metal_device
     tb_condition finished;
     uint64_t completed;
     bool lost;
+    tb_log *log; /* the options', borrowed; NULL for none */
 } tb_metal_device;
 
 typedef struct tb_metal_bindings
@@ -88,6 +90,9 @@ extern const tb_rhi_backend_table tb_rhi_metal_backend;
 tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_device_options *options,
                                      void **state, tb_rhi_device_info *info, tb_rhi_error *error);
 void tb_metal_device_destroy(void *state);
+/* Wait for committed commands. False when they failed, and Metal's reason is
+ * then in the device's log. */
+bool tb_metal_finish(tb_metal_device *d, void *commands, const char *what);
 tb_rhi_result tb_metal_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                      tb_rhi_indices indices, void **object, tb_rhi_error *error);
 void tb_metal_buffer_write(void *state, void *object, uint64_t offset, const void *data,

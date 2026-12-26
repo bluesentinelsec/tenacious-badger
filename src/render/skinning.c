@@ -153,6 +153,26 @@ static uint64_t tb_renderer_skin_on_cpu(tb_renderer *renderer, const tb_skinned_
     return (uint64_t)first * sizeof(tb_mesh_vertex);
 }
 
+bool tb_renderer_draw_vertices(const tb_renderer *renderer, const tb_render_graph *graph,
+                               const tb_skinned_sources *skinned, const tb_renderer_draw *draw,
+                               tb_rhi_buffer *vertices, uint64_t *offset)
+{
+    *vertices = draw->mesh->vertices;
+    *offset = 0;
+    if (draw->skinned_on_cpu)
+    {
+        *vertices = renderer->frames[renderer->slot].upload;
+        *offset = skinned->on_cpu + draw->skinned_offset;
+        return skinned->on_cpu != UINT64_MAX;
+    }
+    if (draw->skinned)
+    {
+        *vertices = tb_render_graph_rhi_buffer(graph, skinned->vertices);
+        *offset = draw->skinned_offset;
+    }
+    return true;
+}
+
 void tb_renderer_skinning_upload(tb_renderer *renderer, uint64_t *offset, uint64_t *previous)
 {
     const uint32_t written = renderer->motion_written;

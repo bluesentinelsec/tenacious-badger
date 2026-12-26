@@ -24,6 +24,7 @@ typedef struct gl_device
     tb_mutex lock;
     tb_gl_current previous;
     GLuint vao, push, empty_cube;
+    GLuint no_pixels; /* the fragment shader of a pipeline that has none */
     uint64_t completed;
     tb_condition finished;
     struct tb_log *log;

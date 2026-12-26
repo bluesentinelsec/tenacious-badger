@@ -1204,6 +1204,7 @@ Tests and agents may run on the author's real devices.
 | Image of light | Pixels of linear color with no upper limit, as a Radiance HDR file holds: `tb_hdr` |
 | Node (of a model) | A place in a model's hierarchy, with a mesh or none; the joint of the same index in the model's skeleton |
 | Object (of a frame) | What a caller names draws by, a number kept from frame to frame, so that the renderer matches them with the last frame's |
+| Cascade | One of the parts of the sun's shadow map, each covering a farther and deeper slice of the view |
 | Motion (of a pixel) | How far what a pixel shows has moved since the last frame, in the scene's texture coordinates, written with the G-buffer |
 
 ## Open Questions

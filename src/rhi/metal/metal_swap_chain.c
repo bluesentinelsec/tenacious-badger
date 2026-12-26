@@ -182,10 +182,7 @@ tb_rhi_result tb_metal_swap_chain_present(void *state, void *object)
         tb_metal_call(d, encoder, "endEncoding");
         tb_metal_set(d, commands, "presentDrawable:", drawable);
         tb_metal_call(d, commands, "commit");
-        tb_metal_call(d, commands, "waitUntilCompleted");
-        const unsigned long status =
-            ((unsigned long (*)(void *, void *))d->send)(commands, d->selector("status"));
-        result = status == 4 ? TB_RHI_OK : TB_RHI_DEVICE_LOST;
+        result = tb_metal_finish(d, commands, "a present") ? TB_RHI_OK : TB_RHI_DEVICE_LOST;
     }
     chain->current = (chain->current + 1) % chain->ring.count;
     d->pool_pop(pool);

@@ -37,6 +37,10 @@
  * A frame without lights is lit by a default light: toward the procedural
  * sky's sun when there is one, else from above and behind the camera.
  *
+ * **Shadows.** The brightest directional light that casts shadows, or the
+ * default light, is shadowed by a map of the scene as it sees it, as fine as
+ * the renderer's quality says (tb_renderer_quality::shadow_size).
+ *
  * **Ambient.** The sky lights the scene too: its colors, or its cube map,
  * give each surface the light of the sky above it and the ground below,
  * and reflections. Without a sky, tb_renderer_set_ambient() sets the
@@ -87,10 +91,13 @@ typedef struct tb_light
     float inner_angle;
     /** Spot: radians from its axis where its light ends; less than π/2. */
     float outer_angle;
+    /** What it lights casts shadows. Of the scene's lights, the brightest
+     * directional one that may casts them now. */
+    bool casts_shadow;
 } tb_light;
 
 /** @brief A white point light of intensity 1 at the origin, reaching 10
- * meters; as a spot, a cone of 20 degrees fading from 15, pointing down. */
+ * meters, that casts shadows; as a spot, a cone of 20 degrees fading from 15, pointing down. */
 #define TB_LIGHT_INIT                                                                              \
     {.kind = TB_LIGHT_POINT,                                                                       \
      .color = {1.0f, 1.0f, 1.0f},                                                                  \
@@ -98,7 +105,8 @@ typedef struct tb_light
      .direction = {0.0f, -1.0f, 0.0f},                                                             \
      .range = 10.0f,                                                                               \
      .inner_angle = 0.2618f,                                                                       \
-     .outer_angle = 0.3491f}
+     .outer_angle = 0.3491f,                                                                       \
+     .casts_shadow = true}
 
 /** @brief A light of a renderer's scene. Zero names none. */
 typedef struct tb_light_id

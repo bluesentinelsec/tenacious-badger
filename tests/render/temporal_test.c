@@ -244,3 +244,53 @@ TB_TEST(render_motion, a_draw_follows_its_object_from_the_last_frame)
     TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, 9.0f);
     tb_renderer_motion_destroy(&renderer);
 }
+
+/* The slices of the view are cut from the nearest to the farthest, each
+ * deeper than the one before. */
+TB_TEST(render_shadows, slices_grow_with_distance)
+{
+    float before = 0.0f;
+    float cut = tb_shadow_split(0, 4, 0.1f, 100.0f);
+
+    TB_TEST_EXPECT_FLOAT_NEAR(cut, 0.1f, 1e-5f);
+    for (uint32_t index = 1; index <= 4; index++)
+    {
+        const float next = tb_shadow_split(index, 4, 0.1f, 100.0f);
+        TB_TEST_CONTEXT("cut %u", index);
+        TB_TEST_EXPECT(next - cut > before);
+        before = next - cut;
+        cut = next;
+    }
+    TB_TEST_EXPECT_FLOAT_NEAR(cut, 100.0f, 1e-3f);
+}
+
+/* A cascade holds its whole slice, nearer the light deeper in reversed
+ * depth, back to the nearest thing drawn; and moves by whole texels, so that
+ * a slice moved by less than one keeps its texels where they were. */
+TB_TEST(render_shadows, a_cascade_holds_its_slice_and_moves_by_texels)
+{
+    const tb_vec3 ways[3] = {{0, -1, 0}, {0.6f, -0.8f, 0}, {0, 0.6f, 0.8f}};
+
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(ways); index++)
+    {
+        const tb_shadow_sphere slice = {{13.3f, -2.0f, 7.7f}, 5.0f};
+        const tb_shadow_sphere moved = {{13.31f, -2.01f, 7.71f}, 5.0f};
+        const tb_vec3 way = ways[index];
+        const float along = tb_vec3_dot(slice.center, way);
+        const tb_shadow_cascade cascade = tb_shadow_fit(slice, way, along - 50.0f, 1024);
+        const tb_shadow_cascade after = tb_shadow_fit(moved, way, along - 50.0f, 1024);
+        const tb_vec3 near = tb_mat4_transform_point(
+            cascade.clip, tb_vec3_add(slice.center, tb_vec3_scale(way, -50.0f)));
+        const tb_vec3 far = tb_mat4_transform_point(
+            cascade.clip, tb_vec3_add(slice.center, tb_vec3_scale(way, 5.0f)));
+        const tb_vec3 here = tb_mat4_transform_point(cascade.clip, slice.center);
+        const tb_vec3 then = tb_mat4_transform_point(after.clip, slice.center);
+        const float texels = (then.x - here.x) * 512.0f;
+        TB_TEST_CONTEXT("way %zu", index);
+        TB_TEST_EXPECT_FLOAT_NEAR(near.z, 1.0f, 1e-4f);
+        TB_TEST_EXPECT_FLOAT_NEAR(far.z, 0.0f, 1e-4f);
+        TB_TEST_EXPECT(fabsf(here.x) < 0.01f && fabsf(here.y) < 0.01f);
+        TB_TEST_EXPECT_FLOAT_NEAR(texels, roundf(texels), 0.02f);
+        TB_TEST_EXPECT_FLOAT_NEAR(cascade.texel, 10.0f / 1024.0f, 1e-6f);
+    }
+}

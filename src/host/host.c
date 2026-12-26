@@ -19,6 +19,7 @@
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/game_loop.h"
+#include "badger/log.h"
 #include "badger/material.h"
 #include "badger/memory.h"
 #include "badger/path.h"
@@ -977,6 +978,11 @@ static int tb_host_open_renderer(tb_host *host)
         host->options->pause_check.change == TB_RENDERER_DEVICE_SWITCH)
     {
         options.profile = TB_RENDERER_PROFILE_FULL;
+    }
+    /* A check that fails says what the graphics API said. */
+    if (host->options->pause_check.enabled)
+    {
+        options.log = tb_log_get("renderer");
     }
     options.vsync = tb_setting_choice(host->engine->display.vsync) != 0;
     options.anisotropy = tb_engine_settings_anisotropy(host->engine);

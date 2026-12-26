@@ -191,6 +191,7 @@ TB_TEST(sky_load, a_panorama_becomes_a_sky_and_its_sun)
                          TB_BITMAP_OK);
     TB_TEST_REQUIRE(image.has_sun);
     TB_TEST_EXPECT_UINT(image.sun.kind, ==, TB_LIGHT_DIRECTIONAL);
+    TB_TEST_EXPECT(image.sun.casts_shadow);
     TB_TEST_EXPECT_FLOAT(image.sun.direction.y, <, -0.7f);
     TB_TEST_EXPECT_FLOAT(image.sun.direction.x, <, -0.1f);
     TB_TEST_EXPECT_FLOAT_NEAR(image.sun.color.x, 1.0f, 1e-3f);

@@ -125,6 +125,7 @@ static void ask_temporal(screen *opened, float render_scale)
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
 
     quality.render_scale = render_scale;
+    quality.shadow_size = 0;
     tb_renderer_set_quality(opened->renderer, &quality);
 }
 
@@ -834,4 +835,241 @@ TB_TEST(lighting_frame, a_moving_object_keeps_its_detail_on_opengl)
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
     a_moving_object_keeps_its_detail_case();
+}
+
+/* The light of a pixel of the floor of the case below, at a place on it. */
+static uint8_t floor_light(const uint8_t *pixels, const tb_camera *camera, tb_vec3 place)
+{
+    const float aspect = (float)GOLDEN_WIDTH / (float)GOLDEN_HEIGHT;
+    const tb_mat4 clip =
+        tb_mat4_mul(tb_camera_projection_of(camera, aspect), tb_camera_view(camera));
+    const tb_vec4 seen = tb_mat4_transform(clip, (tb_vec4){place.x, place.y, place.z, 1.0f});
+    const uint32_t x = (uint32_t)((seen.x / seen.w * 0.5f + 0.5f) * (float)GOLDEN_WIDTH);
+    const uint32_t y = (uint32_t)((0.5f - seen.y / seen.w * 0.5f) * (float)GOLDEN_HEIGHT);
+
+    TB_TEST_REQUIRE(x < GOLDEN_WIDTH && y < GOLDEN_HEIGHT);
+    return pixels[((size_t)y * GOLDEN_WIDTH + x) * 4u + 1u];
+}
+
+/* What stands over the floor of the case below. */
+typedef enum floor_caster
+{
+    CASTER_NONE,
+    CASTER_QUAD,
+    CASTER_SKINNED,
+    CASTER_HALF_CUT /* the quad, its left half cut out by its texture */
+} floor_caster;
+
+static const uint8_t *draw_shadowed_floor(screen *opened, const board *made, const tb_material *cut,
+                                          floor_caster caster, const tb_camera *camera)
+{
+    /* The quad, facing up, a meter over the floor and a meter a side. */
+    const tb_mat4 over = tb_mat4_from_trs(
+        (tb_vec3){0, 1, 0}, tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, -TB_PI * 0.5f),
+        (tb_vec3){0.5f, 0.5f, 0.5f});
+    const tb_mat4 floor = tb_mat4_from_trs(
+        (tb_vec3){0, 0, 0}, tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, -TB_PI * 0.5f),
+        (tb_vec3){20, 20, 20});
+    const tb_mat4 joint = tb_mat4_identity();
+    const uint8_t *pixels = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_renderer_capture_next_frame(opened->renderer);
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, camera, (tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh(opened->renderer, opened->quad, floor, (tb_vec4){1, 1, 1, 1});
+    if (caster == CASTER_QUAD)
+    {
+        tb_renderer_draw_mesh(opened->renderer, opened->quad, over, (tb_vec4){1, 1, 1, 1});
+    }
+    if (caster == CASTER_SKINNED)
+    {
+        tb_renderer_draw_skinned(opened->renderer, &(tb_skinned_draw){.mesh = made->skinned,
+                                                                      .transform = over,
+                                                                      .joints = &joint,
+                                                                      .joint_count = 1,
+                                                                      .color = {1, 1, 1, 1}});
+    }
+    if (caster == CASTER_HALF_CUT)
+    {
+        tb_renderer_draw_mesh_material(opened->renderer, opened->quad, over, cut);
+    }
+    TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    pixels = tb_renderer_captured(opened->renderer, &width, &height);
+    TB_TEST_REQUIRE(pixels != NULL);
+    return pixels;
+}
+
+/* A quad between a floor and a sun that leans takes the sun's light, and no
+ * more, from the floor where the sun's way says its shadow falls, whether it
+ * is a mesh, skinned on the GPU or the CPU, or in part cut out by its
+ * texture; the floor shadows itself nowhere. Without shadows, or of a light
+ * that casts none, the floor is as bright there as beside. */
+static void the_suns_shadow_falls_along_its_light_case(void)
+{
+    const uint8_t halves[8] = {255, 255, 255, 0, 255, 255, 255, 255};
+    /* The sun leans half a meter toward +X for each meter down. */
+    const tb_vec3 middle = {0.5f, 0, 0};
+    const tb_vec3 left = {0.25f, 0, 0};
+    const tb_vec3 right = {0.75f, 0, 0};
+    const tb_vec3 beside[4] = {{-0.3f, 0, 0}, {1.3f, 0, 0}, {0.5f, 0, 1.0f}, {-3.0f, 0, -3.0f}};
+    screen opened = {0};
+    board made = {0};
+    tb_texture *half = NULL;
+    tb_material *cut = NULL;
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    tb_light sun = TB_LIGHT_INIT;
+    tb_light_id sun_id = {0};
+    tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
+    const uint8_t *pixels = NULL;
+    uint8_t lit = 0;
+
+    open_screen(&opened);
+    quality.temporal_aa = false;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    make_board(&opened, &made);
+    half = tb_texture_create(opened.renderer, &(tb_texture_desc){.width = 2, .height = 1}, halves,
+                             sizeof(halves));
+    desc.base_color = half;
+    desc.alpha_cutoff = 0.5f;
+    cut = tb_material_create(opened.renderer, &desc);
+    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0}, (tb_vec3){0});
+    sun.kind = TB_LIGHT_DIRECTIONAL;
+    sun.direction = (tb_vec3){0.5f, -1, 0};
+    sun.intensity = 0.5f;
+    sun_id = tb_renderer_add_light(opened.renderer, &sun);
+    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0.5f, 3, 6}, (tb_vec3){0, 0, 0}));
+
+    pixels = draw_shadowed_floor(&opened, &made, cut, CASTER_NONE, &camera);
+    lit = floor_light(pixels, &camera, middle);
+    TB_TEST_EXPECT_UINT(lit, >, 100);
+    for (int pass = 0; pass < 4; pass++)
+    {
+        static const floor_caster casters[4] = {CASTER_QUAD, CASTER_SKINNED, CASTER_SKINNED,
+                                                CASTER_HALF_CUT};
+        TB_TEST_CONTEXT("pass %d", pass);
+        tb_renderer_force_cpu_skinning(opened.renderer, pass == 2);
+        pixels = draw_shadowed_floor(&opened, &made, cut, casters[pass], &camera);
+        TB_TEST_EXPECT_UINT(floor_light(pixels, &camera, right), <, 10);
+        if (casters[pass] == CASTER_HALF_CUT)
+        {
+            TB_TEST_EXPECT_UINT(floor_light(pixels, &camera, left), >=, lit - 3u);
+        }
+        else
+        {
+            TB_TEST_EXPECT_UINT(floor_light(pixels, &camera, left), <, 10);
+            TB_TEST_EXPECT_UINT(floor_light(pixels, &camera, middle), <, 10);
+        }
+        for (size_t index = 0; index < TB_TEST_COUNT_OF(beside); index++)
+        {
+            TB_TEST_CONTEXT("pass %d, beside %zu", pass, index);
+            TB_TEST_EXPECT_UINT(floor_light(pixels, &camera, beside[index]), >=, lit - 3u);
+        }
+    }
+
+    sun.casts_shadow = false;
+    TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, sun_id, &sun));
+    pixels = draw_shadowed_floor(&opened, &made, cut, CASTER_QUAD, &camera);
+    TB_TEST_EXPECT_UINT(floor_light(pixels, &camera, right), >=, lit - 3u);
+    sun.casts_shadow = true;
+    TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, sun_id, &sun));
+    quality.shadow_size = 0;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    pixels = draw_shadowed_floor(&opened, &made, cut, CASTER_QUAD, &camera);
+    TB_TEST_EXPECT_UINT(floor_light(pixels, &camera, right), >=, lit - 3u);
+
+    tb_material_destroy(opened.renderer, cut);
+    tb_texture_destroy(opened.renderer, half);
+    tb_material_destroy(opened.renderer, made.material);
+    tb_texture_destroy(opened.renderer, made.checks);
+    tb_skinned_mesh_destroy(opened.renderer, made.skinned);
+    close_screen(&opened);
+}
+
+/* A floor with nothing over it is lit everywhere, wherever the camera looks
+ * from: also where it lies under a cascade but deeper than its map reaches,
+ * as the floor under the near part of a view does. */
+static void a_floor_under_the_open_sky_is_lit_case(void)
+{
+    static const float heights[] = {1.5f, 3.0f, 4.5f, 8.0f};
+    static const tb_vec3 ways[] = {{0.1f, -1.0f, 0.0f}, {0.6f, -0.7f, -0.6f}, {-0.6f, -0.5f, 0.5f}};
+    screen opened = {0};
+    board made = {0};
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    tb_light sun = TB_LIGHT_INIT;
+    tb_light_id sun_id = {0};
+
+    open_screen(&opened);
+    quality.temporal_aa = false;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    make_board(&opened, &made);
+    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0}, (tb_vec3){0});
+    sun.kind = TB_LIGHT_DIRECTIONAL;
+    sun_id = tb_renderer_add_light(opened.renderer, &sun);
+    for (size_t way = 0; way < TB_TEST_COUNT_OF(ways); way++)
+    {
+        sun.direction = ways[way];
+        TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, sun_id, &sun));
+        for (size_t height = 0; height < TB_TEST_COUNT_OF(heights); height++)
+        {
+            tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
+            TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, heights[height], 9},
+                                              (tb_vec3){0, heights[height] * 0.3f, -1}));
+            const uint8_t *const pixels =
+                draw_shadowed_floor(&opened, &made, NULL, CASTER_NONE, &camera);
+            for (int across = -2; across <= 2; across++)
+            {
+                for (int away = -8; away <= 0; away++)
+                {
+                    TB_TEST_CONTEXT("way %zu, height %zu, floor %d %d", way, height, across, away);
+                    TB_TEST_EXPECT_UINT(
+                        floor_light(pixels, &camera, (tb_vec3){(float)across, 0, (float)away}), >,
+                        60);
+                }
+            }
+        }
+    }
+    tb_material_destroy(opened.renderer, made.material);
+    tb_texture_destroy(opened.renderer, made.checks);
+    tb_skinned_mesh_destroy(opened.renderer, made.skinned);
+    close_screen(&opened);
+}
+
+TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    a_floor_under_the_open_sky_is_lit_case();
+}
+
+TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    a_floor_under_the_open_sky_is_lit_case();
+}
+
+TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    a_floor_under_the_open_sky_is_lit_case();
+}
+
+TB_TEST(lighting_frame, the_suns_shadow_falls_along_its_light_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    the_suns_shadow_falls_along_its_light_case();
+}
+
+TB_TEST(lighting_frame, the_suns_shadow_falls_along_its_light_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    the_suns_shadow_falls_along_its_light_case();
+}
+
+TB_TEST(lighting_frame, the_suns_shadow_falls_along_its_light_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    the_suns_shadow_falls_along_its_light_case();
 }

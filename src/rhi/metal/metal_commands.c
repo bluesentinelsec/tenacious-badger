@@ -59,6 +59,28 @@ void tb_metal_list_discard(void *state, void *object)
     tb_free(list);
 }
 
+bool tb_metal_finish(tb_metal_device *d, void *commands, const char *what)
+{
+    tb_metal_call(d, commands, "waitUntilCompleted");
+    const unsigned long status =
+        ((unsigned long (*)(void *, void *))d->send)(commands, d->selector("status"));
+    if (status == 4) /* MTLCommandBufferStatusCompleted */
+    {
+        return true;
+    }
+    if (d->log != NULL)
+    {
+        /* Messages to nil answer nil, so an absent error has no reason. */
+        void *const failure = tb_metal_get(d, commands, "error");
+        const char *const why =
+            tb_metal_get(d, tb_metal_get(d, failure, "localizedDescription"), "UTF8String");
+        const long code = ((long (*)(void *, void *))d->send)(failure, d->selector("code"));
+        (void)tb_log_error(d->log, "Metal did not finish %s (status %lu, error %ld): %s", what,
+                           status, code, why != NULL ? why : "no reason given");
+    }
+    return false;
+}
+
 tb_rhi_result tb_metal_submit(void *state, void *const *lists, size_t count, uint64_t submission)
 {
     tb_metal_device *const d = state;
@@ -72,10 +94,7 @@ tb_rhi_result tb_metal_submit(void *state, void *const *lists, size_t count, uin
     for (size_t index = 0; index < count; index++)
     {
         metal_list *const list = lists[index];
-        tb_metal_call(d, list->commands, "waitUntilCompleted");
-        const unsigned long status =
-            ((unsigned long (*)(void *, void *))d->send)(list->commands, d->selector("status"));
-        lost = lost || status != 4; /* MTLCommandBufferStatusCompleted */
+        lost = !tb_metal_finish(d, list->commands, "a command list") || lost;
         tb_metal_list_discard(d, list);
     }
     d->pool_pop(pool);

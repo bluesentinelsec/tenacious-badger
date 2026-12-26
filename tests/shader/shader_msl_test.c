@@ -159,3 +159,40 @@ TB_TEST(shader_msl, an_index_of_a_matrix_is_its_row)
         tb_arena_destroy(arena);
     }
 }
+
+/* A pixel shader of depth alone gives nothing: it cuts out what a texture's
+ * alpha does, as a shadow map's does, and is written without an output. */
+TB_TEST(shader_msl, a_pixel_shader_may_only_discard)
+{
+    static const char text[] =
+        "struct In { float4 Position : SV_Position; float2 UV : TEXCOORD0; };\n"
+        "void MainPS(In input) { if (input.UV.x < 0.5) { discard; } }\n";
+    static const struct
+    {
+        tb_shader_target target;
+        const char *holds;
+    } cases[] = {{TB_SHADER_TARGET_MSL, "fragment void"},
+                 {TB_SHADER_TARGET_MSL, "discard_fragment()"},
+                 {TB_SHADER_TARGET_GLSL, "discard"},
+                 {TB_SHADER_TARGET_SPIRV, NULL}};
+    const tb_shader_file file = {"/Engine/Private/Cut.hlsl", text, sizeof(text) - 1};
+
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
+    {
+        tb_arena *const arena = tb_arena_create(0);
+        tb_shader_compiled compiled = {0};
+        const tb_shader_compile_request request = {
+            .source = {.path = file.path, .files = &file, .file_count = 1},
+            .entry_point = "MainPS",
+            .stage = TB_SHADER_STAGE_PIXEL,
+            .target = cases[index].target};
+        TB_TEST_CONTEXT("case %zu", index);
+        TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
+        TB_TEST_EXPECT_UINT(compiled.code_size, >, 0);
+        if (cases[index].holds != NULL)
+        {
+            TB_TEST_EXPECT_UINT(find_code(&compiled, cases[index].holds), !=, TB_TEXT_NOT_FOUND);
+        }
+        tb_arena_destroy(arena);
+    }
+}
