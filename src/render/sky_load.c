@@ -29,11 +29,13 @@ static tb_light tb_sky_sun_light(const tb_hdr_sun *sun)
 {
     const tb_vec3 color = tb_vec3_scale(sun->irradiance, 1.0f / TB_PI);
     const float most = fmaxf(color.x, fmaxf(color.y, color.z));
+    tb_light light = TB_LIGHT_INIT;
 
-    return (tb_light){.kind = TB_LIGHT_DIRECTIONAL,
-                      .color = tb_vec3_scale(color, 1.0f / most),
-                      .intensity = most,
-                      .direction = tb_vec3_scale(sun->direction, -1.0f)};
+    light.kind = TB_LIGHT_DIRECTIONAL;
+    light.color = tb_vec3_scale(color, 1.0f / most);
+    light.intensity = most;
+    light.direction = tb_vec3_scale(sun->direction, -1.0f);
+    return light;
 }
 
 static uint32_t tb_sky_side(const tb_hdr *panorama, uint32_t asked)
