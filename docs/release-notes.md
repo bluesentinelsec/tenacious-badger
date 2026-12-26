@@ -1332,3 +1332,11 @@ What moves stays sharp under temporal anti-aliasing: `tb_renderer_set_object()`
 names the object that the draws after it are of, and each of its pixels is then
 followed from where it was in the last frame, skinned meshes' too
 ([resolution and anti-aliasing](renderer.md#resolution-and-anti-aliasing)).
+
+The sun casts shadows, by cascaded shadow maps ([lighting](renderer.md#lighting)):
+the brightest directional light whose new `casts_shadow` is set, as
+`TB_LIGHT_INIT` sets it. `tb_renderer_quality` gains `shadow_size` and
+`shadow_distance`, which `graphics.shadow_quality` now sets, and the new
+`graphics.shadows` turns off; a quality or a light written without its `_INIT`
+macro has none. On OpenGL and Metal, a pixel shader may give no color and only
+discard, and on Apple's OpenGL a pipeline may have no pixel shader.

@@ -803,8 +803,11 @@ static void write_source(msl_writer *writer, const tb_shader_reflection *reflect
                                                tb_str_equal(fn->result_semantic, "SV_Target0"));
     const bool position = fn->result_semantic && tb_str_equal(fn->result_semantic, "SV_Position");
     const bool compute = entry->stage == TB_SHADER_FORM_STAGE_COMPUTE;
+    /* A pixel shader of depth alone gives no color: it only discards. */
+    const bool colorless =
+        entry->stage == TB_SHADER_FORM_STAGE_PIXEL && result->kind == TB_SHADER_FORM_VOID;
     if ((!vertex && !compute && entry->stage != TB_SHADER_FORM_STAGE_PIXEL) ||
-        (!compute && !struct_result &&
+        (!compute && !struct_result && !colorless &&
          (!(vertex ? position : color) || result->kind != TB_SHADER_FORM_VECTOR ||
           result->scalar != TB_SHADER_SCALAR_FLOAT || result->columns != 4)) ||
         (compute && result->kind != TB_SHADER_FORM_VOID))
@@ -1277,7 +1280,8 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
     }
     const tb_shader_form_type *const output = tb_shader_form_type_at(f, fn->result);
     const bool fields = output->kind == TB_SHADER_FORM_STRUCT;
-    const uint32_t outputs = fields ? output->member_count : 1u;
+    const bool colorless = !vertex && output->kind == TB_SHADER_FORM_VOID;
+    const uint32_t outputs = fields ? output->member_count : (colorless ? 0u : 1u);
     const tb_shader_form_member single = {.type = fn->result, .semantic = fn->result_semantic};
     const char *stores = "";
     for (uint32_t j = 0; j < outputs; j++)
@@ -1308,8 +1312,12 @@ static void write_glsl(msl_writer *w, const tb_shader_reflection *reflection, tb
         append(w, " {\n");
         function_body(w, helper, arena);
     }
-    append(w, "void main(){\n%s result = f%u(%s);\n%s", type_name(w, fn->result), entry->function,
-           args, stores);
+    append(w, "void main(){\n");
+    if (!colorless)
+    {
+        append(w, "%s result = ", type_name(w, fn->result));
+    }
+    append(w, "f%u(%s);\n%s", entry->function, args, stores);
     if (vertex)
     {
         append(

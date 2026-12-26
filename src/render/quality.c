@@ -31,6 +31,10 @@ enum
  * name them: DLSS's and FSR's quality, balanced, performance and ultra
  * performance. */
 static const float tb_quality_mode_scales[] = {1.0f, 2.0f / 3.0f, 0.58f, 0.5f, 1.0f / 3.0f};
+/* Pixels a side of each part of the sun's shadow map, and how far shadows
+ * reach, at each level of `graphics.shadow_quality`. */
+static const uint32_t tb_quality_shadow_sizes[] = {1024u, 1536u, 2048u, 4096u};
+static const float tb_quality_shadow_distances[] = {40.0f, 70.0f, 100.0f, 150.0f};
 /* The lights of each level of `graphics.light_quality`, low to ultra. */
 #define TB_QUALITY_LEVELS 4u
 static const uint32_t tb_quality_lights[TB_QUALITY_LEVELS] = {16u, 64u, 256u,
@@ -48,6 +52,7 @@ tb_renderer_capabilities tb_renderer_capabilities_for(const tb_rhi_device_info *
     capabilities.temporal_aa = true;
     capabilities.max_lights = TB_RENDERER_MAX_LIGHTS;
     capabilities.reflections = true;
+    capabilities.shadows = true;
     if (!bindless)
     {
         /* Without the raster lighting mode, meshes are drawn straight into
@@ -57,6 +62,7 @@ tb_renderer_capabilities tb_renderer_capabilities_for(const tb_rhi_device_info *
         capabilities.temporal_aa = false;
         capabilities.max_lights = 1;
         capabilities.reflections = false;
+        capabilities.shadows = false;
         (void)tb_fmt_buffer(capabilities.reason, sizeof(capabilities.reason),
                             "%s has no bindless resources, which the raster lighting mode needs",
                             info->adapter);
@@ -72,6 +78,7 @@ tb_renderer_capabilities tb_renderer_capabilities_for(const tb_rhi_device_info *
     capabilities.temporal_aa = false;
     capabilities.max_lights = TB_RENDERER_LOW_LIGHTS;
     capabilities.reflections = false;
+    capabilities.shadows = false;
     if (profile == TB_RENDERER_PROFILE_LOW)
     {
         (void)tb_fmt_buffer(capabilities.reason, sizeof(capabilities.reason),
@@ -93,6 +100,7 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     quality.max_lights = quality.max_lights < capabilities->max_lights ? quality.max_lights
                                                                        : capabilities->max_lights;
     quality.reflections = quality.reflections && capabilities->reflections;
+    quality.shadow_size = capabilities->shadows ? quality.shadow_size : 0u;
     return quality;
 }
 
@@ -113,6 +121,10 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                       quality->render_scale <= TB_RENDERER_MAX_RENDER_SCALE,
                   "a render scale from 0.25 to 2");
     TB_ASSERT_MSG(quality->max_lights >= 1, "at least one light");
+    TB_ASSERT_MSG(quality->shadow_size <= TB_RENDERER_MAX_SHADOW_SIZE,
+                  "shadows of at most TB_RENDERER_MAX_SHADOW_SIZE pixels a side");
+    TB_ASSERT_MSG(quality->shadow_size == 0 || quality->shadow_distance >= 1.0f,
+                  "shadows that reach a meter or more");
 }
 
 void tb_renderer_set_quality(tb_renderer *renderer, const tb_renderer_quality *quality)
@@ -178,12 +190,14 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t mode = 0;
     size_t lights = 0;
     size_t reflections = 0;
+    size_t shadows = 0;
     bool taa = false;
 
     TB_ASSERT(engine != NULL && quality != NULL);
     mode = tb_setting_choice(engine->graphics.upscaler_mode);
     lights = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_LIGHTS]);
     reflections = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_REFLECTIONS]);
+    shadows = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADOWS]);
     taa = tb_setting_choice(engine->graphics.anti_aliasing) == TB_QUALITY_ANTI_ALIASING_TAA;
     *quality = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
     quality->render_scale = mode < TB_QUALITY_UPSCALER_MODE_CUSTOM
@@ -197,4 +211,13 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     quality->max_lights =
         lights < TB_QUALITY_LEVELS ? tb_quality_lights[lights] : TB_RENDERER_MAX_LIGHTS;
     quality->reflections = reflections != (size_t)TB_GRAPHICS_QUALITY_LOW;
+    if (shadows < TB_QUALITY_LEVELS)
+    {
+        quality->shadow_size = tb_quality_shadow_sizes[shadows];
+        quality->shadow_distance = tb_quality_shadow_distances[shadows];
+    }
+    if (!tb_setting_boolean(engine->graphics.shadows))
+    {
+        quality->shadow_size = 0;
+    }
 }

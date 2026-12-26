@@ -16,12 +16,16 @@
 /Engine/Private/DebugLinesOutput.hlsl    pixel     MainPS
 /Engine/Private/DeferredLighting.hlsl    vertex    MainVS
 /Engine/Private/DeferredLighting.hlsl    pixel     MainPS
+/Engine/Private/DeferredLightingUnshadowed.hlsl vertex MainVS
+/Engine/Private/DeferredLightingUnshadowed.hlsl pixel  MainPS
 /Engine/Private/GenerateMips.hlsl        compute   MainCS
 /Engine/Private/Material.hlsl            vertex    MainVS
 /Engine/Private/Material.hlsl            pixel     MainPS
 /Engine/Private/Material.hlsl            pixel     MainMaskedPS
 /Engine/Private/Mesh.hlsl                vertex    MainVS
 /Engine/Private/Mesh.hlsl                pixel     MainPS
+/Engine/Private/Shadow.hlsl              vertex    MainVS
+/Engine/Private/Shadow.hlsl              pixel     MainPS
 /Engine/Private/Skinning.hlsl            compute   MainCS
 /Engine/Private/Sky.hlsl                 vertex    MainVS
 /Engine/Private/Sky.hlsl                 pixel     MainPS

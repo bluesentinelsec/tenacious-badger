@@ -11,14 +11,17 @@
 // go black. Point and spot lights
 // fall off by the inverse square of their distance, windowed to nothing at
 // their range; a spot's cone fades between its angles, squared, as
-// Unreal's do. What a surface gives of its own light is added at the end.
+// Unreal's do. The sun's light is shadowed by the first cascade of its map
+// that holds the pixel, filtered over three texels each way, and fades to
+// lit at the end of the last. What a surface gives of its own light is added at the end.
 #define PI 3.14159265
-struct GBufferIndices { uint BaseColor; uint Normal; uint Surface; uint Depth; uint Emissive; };
+struct GBufferIndices { uint BaseColor; uint Normal; uint Surface; uint Depth; uint Emissive; uint Shadows; };
 ConstantBuffer<GBufferIndices> GBuffer : register(b0);
 struct LightingConstants
 {
     float4x4 ClipToWorld; float4 Eye; float4 Forward; float4 Clear;
     float4 Zenith; float4 Horizon; float4 Ground; float4 Size; uint4 Lights; uint4 Sky;
+    uint4 Shadows;
 };
 ConstantBuffer<LightingConstants> Lighting : register(b1);
 struct VertexOut { float4 Position : SV_Position; };
@@ -103,6 +106,60 @@ float3 Shade(float3 diffuse, float3 specular, float a2, float3 normal, float3 vi
                         FresnelSchlick(specular, v_dot_h);
     return (diffuse / PI + lobe) * n_dot_l;
 }
+#ifdef LIGHTING_UNSHADOWED
+float SunVisible(float3 world, float3 normal, ByteAddressBuffer uploads)
+{
+    return 1.0;
+}
+#else
+// How much of the sun reaches a point: each of the 3x3 texels around it
+// compared and weighed by how much of it a square of three texels covers,
+// which is a tent's filter with no steps between texels.
+float SunVisible(float3 world, float3 normal, ByteAddressBuffer uploads)
+{
+    Texture2D<float> map = ResourceDescriptorHeap[GBuffer.Shadows];
+    const float side = (float)Lighting.Shadows.z;
+    for (uint cascade = 0; cascade < Lighting.Shadows.x; cascade++)
+    {
+        const uint at = Lighting.Shadows.y + cascade * 64;
+        const float4 bias = uploads.Load<float4>(at + 48);
+        const float4 place = float4(world + normal * bias.x, 1);
+        const float2 ndc = float2(dot(uploads.Load<float4>(at), place),
+                                  dot(uploads.Load<float4>(at + 16), place));
+        const float edge = max(abs(ndc.x), abs(ndc.y));
+        // Beyond the deepest its map holds, 0, all would seem to be behind
+        // something: a later cascade reaches it.
+        const float depth = dot(uploads.Load<float4>(at + 32), place) + bias.y;
+        if (edge >= 1.0 - 6.0 / side || depth <= 0.0)
+        {
+            continue;
+        }
+        const float2 texel = (ndc * float2(0.5, -0.5) + 0.5) * side - 0.5;
+        const float2 corner = floor(texel);
+        const float2 part = texel - corner;
+        const int2 first = int2(corner) - 1 +
+                           int2((int)(cascade & 1), (int)(cascade >> 1)) * (int)Lighting.Shadows.z;
+        float lit = 0.0;
+        for (int y = 0; y < 4; y++)
+        {
+            const float down = y == 0 ? 1.0 - part.y : (y == 3 ? part.y : 1.0);
+            for (int x = 0; x < 4; x++)
+            {
+                const float across = x == 0 ? 1.0 - part.x : (x == 3 ? part.x : 1.0);
+                const float blocker = map.Load(int3(first + int2(x, y), 0));
+                lit += blocker > depth ? 0.0 : across * down;
+            }
+        }
+        lit /= 9.0;
+        if (cascade + 1 == Lighting.Shadows.x)
+        {
+            lit = lerp(lit, 1.0, saturate(edge * 10.0 - 8.5));
+        }
+        return lit;
+    }
+    return 1.0;
+}
+#endif
 float4 MainPS(VertexOut input) : SV_Target
 {
     const int3 texel = int3(input.Position.xy, 0);
@@ -162,6 +219,10 @@ float4 MainPS(VertexOut input) : SV_Target
                 const float spot = saturate((dot(-to_light, direction.xyz) - cone.x) * cone.y);
                 attenuation *= spot * spot;
             }
+        }
+        if (cone.z > 0.5 && Lighting.Shadows.x != 0 && dot(normal, to_light) > 0.0)
+        {
+            attenuation *= SunVisible(world, normal, lights);
         }
         color += Shade(diffuse, specular, a2, normal, view, to_light, n_dot_v) *
                  radiance.rgb * attenuation;
