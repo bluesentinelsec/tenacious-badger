@@ -53,7 +53,7 @@ typedef struct tb_tonemap_constants
     uint32_t scene;   /* the bindless index of the scene's color */
     float exposure;   /* what the scene's color is multiplied by first */
     uint32_t sampler; /* the bindless index of a bilinear, clamped sampler */
-    uint32_t unused;  /* to the next 16 bytes */
+    float peak;       /* the brightest shown, where the interface's white is 1 */
     float inverse[2]; /* one over the scene's rectangle's width and height */
     float origin[2];  /* its top left in the output's pixels */
 } tb_tonemap_constants;
@@ -476,12 +476,13 @@ void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list
         .scene = scene,
         .exposure = TB_RENDERER_EXPOSURE,
         .sampler = tb_rhi_sampler_index(renderer->device, renderer->canvas_samplers[0]),
+        .peak = renderer->hdr.on ? renderer->hdr.peak / renderer->hdr.white : 1.0f,
         .inverse = {1.0f / (float)renderer->scene_rect.width,
                     1.0f / (float)renderer->scene_rect.height},
         .origin = {(float)renderer->scene_rect.x, (float)renderer->scene_rect.y}};
 
     tb_renderer_cmd_viewport(renderer, list);
-    tb_rhi_cmd_pipeline(list, renderer->tonemap_pipeline);
+    tb_rhi_cmd_pipeline(list, tb_renderer_output(renderer)->tonemap);
     tb_rhi_cmd_push_constants(list, &constants, sizeof(constants));
     tb_rhi_cmd_draw(list, 3, 1, 0, 0);
 }
@@ -512,23 +513,25 @@ tb_rhi_result tb_renderer_lighting_create(tb_renderer *renderer, tb_rhi_error *e
         result = tb_renderer_pipeline(renderer, "/Engine/Private/DeferredLightingUnshadowed.hlsl",
                                       NULL, &desc, &renderer->lighting_unshadowed_pipeline, error);
     }
-    if (result == TB_RHI_OK)
-    {
-        result = tb_renderer_shadows_create(renderer, error);
-    }
     if (result != TB_RHI_OK)
     {
         return result;
     }
-    desc.colors[0] = TB_RENDERER_COLOR_FORMAT;
-    desc.name = "tonemap";
-    return tb_renderer_pipeline(renderer, "/Engine/Private/Tonemap.hlsl", NULL, &desc,
-                                &renderer->tonemap_pipeline, error);
+    return tb_renderer_shadows_create(renderer, error);
+}
+
+tb_rhi_result tb_renderer_tonemap_pipeline(tb_renderer *renderer, tb_rhi_format format,
+                                           tb_rhi_pipeline *pipeline, tb_rhi_error *error)
+{
+    tb_rhi_graphics_pipeline_desc desc = {.name = "tonemap", .color_count = 1};
+
+    desc.colors[0] = format;
+    return tb_renderer_pipeline(renderer, "/Engine/Private/Tonemap.hlsl", NULL, &desc, pipeline,
+                                error);
 }
 
 void tb_renderer_lighting_destroy(tb_renderer *renderer)
 {
     tb_rhi_pipeline_destroy(renderer->device, renderer->lighting_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, renderer->lighting_unshadowed_pipeline);
-    tb_rhi_pipeline_destroy(renderer->device, renderer->tonemap_pipeline);
 }

@@ -79,6 +79,12 @@
       "type": "int"
     },
     {
+      "name": "hdr",
+      "type": "bool",
+      "setting": "display.hdr",
+      "deferred": true
+    },
+    {
       "name": "ray_reconstruction",
       "type": "bool",
       "setting": "graphics.ray_reconstruction",
@@ -1008,13 +1014,32 @@
                     }
                   },
                   {
+                    "kind": "checkbutton",
+                    "name": "hdr",
+                    "properties": {
+                      "text": "High dynamic range",
+                      "variable": "hdr"
+                    },
+                    "grid": {
+                      "row": 11,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
                     "kind": "label",
                     "name": "anisotropic_filtering_label",
                     "properties": {
                       "text": "Texture filtering"
                     },
                     "grid": {
-                      "row": 11,
+                      "row": 12,
                       "sticky": [
                         "w"
                       ],
@@ -1037,7 +1062,7 @@
                       "variable": "anisotropic_filtering"
                     },
                     "grid": {
-                      "row": 11,
+                      "row": 12,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -1055,7 +1080,7 @@
                       "text": "Motion blur"
                     },
                     "grid": {
-                      "row": 12,
+                      "row": 13,
                       "sticky": [
                         "w"
                       ],
@@ -1078,7 +1103,7 @@
                       "variable": "motion_blur"
                     },
                     "grid": {
-                      "row": 12,
+                      "row": 13,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -1097,7 +1122,7 @@
                       "command": "switch_renderer"
                     },
                     "grid": {
-                      "row": 13,
+                      "row": 14,
                       "column": 1,
                       "sticky": [
                         "w"

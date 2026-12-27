@@ -15,6 +15,7 @@
 #define TB_OPTIONS_GRAPHICS_PATH "panel/tabs/graphics/"
 #define TB_OPTIONS_GRAPHICS_NOTE TB_OPTIONS_GRAPHICS_PATH "note"
 #define TB_OPTIONS_GRAPHICS_RECONSTRUCTION TB_OPTIONS_GRAPHICS_PATH "ray_reconstruction"
+#define TB_OPTIONS_GRAPHICS_HDR TB_OPTIONS_GRAPHICS_PATH "hdr"
 #define TB_OPTIONS_GRAPHICS_PATH_CAPACITY 96
 #define TB_OPTIONS_NOTE_CAPACITY 512
 
@@ -173,20 +174,26 @@ static void tb_options_on_position(tb_var var, void *user)
     }
 }
 
-/* What the lists are filled for. */
-static void tb_options_graphics_read(const tb_options_graphics *graphics, tb_rhi_backend *backend,
-                                     uint32_t *most_generated)
+/* Read what the rows are filled for: whether it changed. */
+static bool tb_options_graphics_read(tb_options_graphics *graphics)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = {.backend = TB_RHI_BACKEND_NULL};
+    uint32_t most_generated = 0;
+    bool shows_hdr = false;
 
-    *backend = TB_RHI_BACKEND_NULL;
-    *most_generated = 0;
     if (graphics->renderer != NULL)
     {
         tb_rhi_device_info_of(tb_renderer_device(graphics->renderer), &info);
-        *backend = info.backend;
-        *most_generated = tb_renderer_frame_generation_most(graphics->renderer, NULL);
+        most_generated = tb_renderer_frame_generation_most(graphics->renderer, NULL);
+        shows_hdr = tb_renderer_hdr_output_available(graphics->renderer);
     }
+    const bool changed = info.backend != graphics->backend ||
+                         most_generated != graphics->most_generated ||
+                         shows_hdr != graphics->shows_hdr;
+    graphics->backend = info.backend;
+    graphics->most_generated = most_generated;
+    graphics->shows_hdr = shows_hdr;
+    return changed;
 }
 
 static void tb_options_graphics_fill(tb_options_graphics *graphics)
@@ -218,6 +225,9 @@ static void tb_options_graphics_fill(tb_options_graphics *graphics)
     }
     tb_options_show(tb_widget_find(graphics->screen, TB_OPTIONS_GRAPHICS_RECONSTRUCTION),
                     reconstructs);
+    /* Where it is asked for already, the row stays, to turn it off by. */
+    tb_options_show(tb_widget_find(graphics->screen, TB_OPTIONS_GRAPHICS_HDR),
+                    graphics->shows_hdr || tb_setting_boolean(graphics->engine->display.hdr));
 }
 
 /* Take a row, where the screen has it whole. */
@@ -269,18 +279,19 @@ void tb_options_graphics_open(tb_options_graphics *graphics, tb_gui *gui, tb_wid
     {
         tb_options_list_open(graphics, index);
     }
-    tb_options_graphics_read(graphics, &graphics->backend, &graphics->most_generated);
+    (void)tb_options_graphics_read(graphics);
     tb_options_graphics_fill(graphics);
 }
 
-/* Why what was asked for does not run: of rays, an upscaler and generated
- * frames, the first that does not, after its row's own label. */
+/* Why what was asked for does not run: of rays, an upscaler, generated frames
+ * and high dynamic range, the first that does not, after its row's own label. */
 static void tb_options_graphics_explain(const tb_options_graphics *graphics, char *text,
                                         size_t capacity)
 {
     tb_renderer_capabilities capabilities = {0};
     tb_renderer_upscaler_status upscaler = {0};
     tb_renderer_generation_status generation = {0};
+    tb_renderer_hdr_output_status hdr = {0};
 
     if (graphics->renderer == NULL)
     {
@@ -289,6 +300,7 @@ static void tb_options_graphics_explain(const tb_options_graphics *graphics, cha
     tb_renderer_capabilities_of(graphics->renderer, &capabilities);
     tb_renderer_upscaler_status_of(graphics->renderer, &upscaler);
     tb_renderer_generation_status_of(graphics->renderer, &generation);
+    tb_renderer_hdr_output_status_of(graphics->renderer, &hdr);
     /* The renderer tells of the quality it can do, and not of rays asked for. */
     const bool rays = tb_setting_choice(graphics->engine->graphics.lighting) != 0;
     const char *why = generation.why_not.message;
@@ -303,11 +315,18 @@ static void tb_options_graphics_explain(const tb_options_graphics *graphics, cha
         why = upscaler.why_not.message;
         row = "upscaler";
     }
+    else if (why[0] == '\0' && hdr.why_not != NULL)
+    {
+        why = hdr.why_not;
+        row = "hdr";
+    }
     if (why[0] == '\0')
     {
         return;
     }
-    const tb_widget label = tb_options_graphics_find(graphics, row, "_label");
+    const tb_widget beside = tb_options_graphics_find(graphics, row, "_label");
+    const tb_widget label =
+        tb_widget_alive(beside) ? beside : tb_options_graphics_find(graphics, row, "");
     const tb_text subject = tb_widget_alive(label) ? tb_widget_text(label) : (tb_text){0};
     (void)tb_fmt_buffer(text, capacity, "%.*s%s%s", (int)subject.length,
                         subject.length > 0 ? subject.bytes : "", subject.length > 0 ? ": " : "",
@@ -318,18 +337,13 @@ void tb_options_graphics_update(tb_options_graphics *graphics)
 {
     const tb_widget note = tb_widget_find(graphics->screen, TB_OPTIONS_GRAPHICS_NOTE);
     char text[TB_OPTIONS_NOTE_CAPACITY] = {0};
-    tb_rhi_backend backend = TB_RHI_BACKEND_NULL;
-    uint32_t most_generated = 0;
 
     if (!tb_widget_alive(graphics->screen) || !tb_widget_visible(graphics->screen))
     {
         return;
     }
-    tb_options_graphics_read(graphics, &backend, &most_generated);
-    if (backend != graphics->backend || most_generated != graphics->most_generated)
+    if (tb_options_graphics_read(graphics))
     {
-        graphics->backend = backend;
-        graphics->most_generated = most_generated;
         tb_options_graphics_fill(graphics);
     }
     if (!tb_widget_alive(note))

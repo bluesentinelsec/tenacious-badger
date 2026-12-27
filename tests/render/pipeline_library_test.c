@@ -34,7 +34,7 @@ static void transfer_canvas(tb_renderer *source, tb_renderer *destination)
     tb_arena_destroy(arena);
     tb_shader_library_writer_destroy(writer);
     tb_rhi_pipeline transferred = {0};
-    TB_TEST_EXPECT_UINT(tb_rhi_pipeline_create_from_library(source->device, source->canvas_pipeline,
+    TB_TEST_EXPECT_UINT(tb_rhi_pipeline_create_from_library(source->device, source->output.canvas,
                                                             destination->device, empty,
                                                             &transferred, &error),
                         ==, TB_RHI_UNAVAILABLE);
@@ -42,11 +42,11 @@ static void transfer_canvas(tb_renderer *source, tb_renderer *destination)
     expect_green_frame(source);
 
     TB_TEST_REQUIRE_UINT(tb_rhi_pipeline_create_from_library(
-                             source->device, source->canvas_pipeline, destination->device,
+                             source->device, source->output.canvas, destination->device,
                              destination->shader_library, &transferred, &error),
                          ==, TB_RHI_OK);
-    tb_rhi_pipeline_destroy(destination->device, destination->canvas_pipeline);
-    destination->canvas_pipeline = transferred;
+    tb_rhi_pipeline_destroy(destination->device, destination->output.canvas);
+    destination->output.canvas = transferred;
 }
 
 static void check_pipeline(tb_rhi_backend destination_backend)
@@ -88,7 +88,7 @@ static void check_pipeline(tb_rhi_backend destination_backend)
             unavailable = true;
             goto done;
         }
-        TB_TEST_REQUIRE_UINT(renderers[i]->canvas_pipeline.generation, !=, 0);
+        TB_TEST_REQUIRE_UINT(renderers[i]->output.canvas.generation, !=, 0);
     }
     transfer_canvas(renderers[0], renderers[1]);
     tb_renderer_destroy(renderers[0]);

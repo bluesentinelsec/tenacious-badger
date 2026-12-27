@@ -499,6 +499,7 @@ static void tb_app_apply_settings(tb_app *app)
     const uint64_t vsync = tb_setting_version(engine->display.vsync);
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+    tb_renderer_hdr_output hdr = {0};
     uint32_t width = 0;
     uint32_t height = 0;
 
@@ -512,6 +513,8 @@ static void tb_app_apply_settings(tb_app *app)
     tb_renderer_quality_from_settings(engine, &quality);
     tb_renderer_set_quality(app->renderer, &quality);
     tb_renderer_set_latency(app->renderer, tb_renderer_latency_from_settings(engine));
+    tb_renderer_hdr_output_from_settings(engine, &hdr);
+    tb_renderer_set_hdr_output(app->renderer, &hdr);
     tb_renderer_set_frame_generation(app->renderer,
                                      tb_renderer_frame_generation_from_settings(engine));
     tb_viewport_policy_from_settings(engine, &policy);

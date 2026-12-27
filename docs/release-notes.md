@@ -1450,6 +1450,14 @@ The courtyard demo turns frame generation on and off with G and goes through the
 low latency modes with L. Its panel says how many frames a second are rendered
 and how many are shown.
 
+Frames can be shown in high dynamic range on D3D12, on a display in its HDR mode:
+`display.hdr`, which nothing read before, or `tb_renderer_set_hdr_output()`
+([high dynamic range](renderer.md#high-dynamic-range)), with `display.hdr_white`
+and `display.hdr_peak` for its levels. It is on the options menu's Graphics tab
+where the display shows it, and on O in the courtyard demo. Under it, a
+`tb_rhi_swap_chain_desc` has a `color_space`, and `tb_rhi_display_of()` tells of a
+window's display.
+
 The options menu has ray tracing, the upscaler, frame generation and low latency
 on its Graphics tab, and offers only what can run on the player's machine
 ([what the machine can do](menus.md#what-the-machine-can-do)). A layout file of

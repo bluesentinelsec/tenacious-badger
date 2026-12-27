@@ -280,7 +280,9 @@ Games add their own, such as difficulty.
 | `display.frame_limit` | integer, 0 to 1000 | `0`, no limit | [the game loop](game-loop.md) |
 | `display.background_frame_limit` | integer, 0 to 1000 | `30` | [the game loop](game-loop.md) |
 | `display.brightness` | number, 0.5 to 2 | `1.0` | the renderer, to come |
-| `display.hdr` | boolean | `false` | the renderer, to come |
+| `display.hdr` | boolean | `false` | [the renderer](renderer.md#high-dynamic-range), where the display is in its HDR mode |
+| `display.hdr_white` | number, 0 to 1000 | `0`, the system's | [the renderer](renderer.md#high-dynamic-range): the nits of the interface's white |
+| `display.hdr_peak` | number, 0 to 10000 | `0`, the display's | [the renderer](renderer.md#high-dynamic-range): the nits of the brightest highlight |
 | `display.design_width` | integer, 0 to 16384 | `1920` | [the display policy](display.md), through `tb_viewport_policy_from_settings()` |
 | `display.design_height` | integer, 0 to 16384 | `1080` | [the display policy](display.md) |
 | `display.stretch_aspect` | `keep`, `keep_width`, `keep_height`, `expand`, `ignore` | `expand` | [the display policy](display.md#aspects) |

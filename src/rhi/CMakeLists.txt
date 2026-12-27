@@ -22,6 +22,7 @@ if(tb_rhi_platform STREQUAL "win32")
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_guids.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_rays.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_resources.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_display.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_swap_chain.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d11/d3d11_commands.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d11/d3d11_device.c"

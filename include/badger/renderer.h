@@ -272,6 +272,29 @@ typedef struct tb_renderer_latency_status
     tb_latency_report last;
 } tb_renderer_latency_status;
 
+/** @brief High dynamic range output, as asked for: see tb_renderer_set_hdr_output(). */
+typedef struct tb_renderer_hdr_output
+{
+    bool enabled; /**< Show it, wherever the display is in such a mode. */
+    /** The nits that white is shown at: of the canvas, and of a scene in standard
+     * range. 0 is the system's own, or 203 where it does not say. */
+    float white;
+    /** The nits the brightest of the scene is shown at, `white` at the least. 0 is
+     * what the display says it can, or 1,000 where it does not. */
+    float peak;
+} tb_renderer_hdr_output;
+
+/** @brief Whether frames are shown in high dynamic range. */
+typedef struct tb_renderer_hdr_output_status
+{
+    bool running; /**< The last frame was. */
+    float white;  /**< The nits white is shown at; 0 while it is not running. */
+    float peak;   /**< The brightest shown, in nits; 0 while it is not running. */
+    /** Why it is not running, in UTF-8; NULL where it is, or was not asked for.
+     * The renderer's, until the next frame begins. */
+    const char *why_not;
+} tb_renderer_hdr_output_status;
+
 /** @brief The most frame generators a renderer holds. */
 #define TB_RENDERER_MAX_FRAME_GENERATORS 4u
 
@@ -908,6 +931,54 @@ TB_API void tb_renderer_hold_frame_generation(tb_renderer *renderer);
  */
 TB_API void tb_renderer_generation_status_of(const tb_renderer *renderer,
                                              tb_renderer_generation_status *status);
+
+/**
+ * @brief Show frames in high dynamic range, from the next one on, while the
+ * window is on a display that is in such a mode; elsewhere they are shown in
+ * standard range, and tb_renderer_hdr_output_status_of() says why. A renderer
+ * begins without.
+ *
+ * The scene is tone mapped up to the display's peak in place of white, and is the
+ * same as in standard range up to half of white. The canvas looks as it does
+ * there, its white at `output->white`. Turning it on and off makes the window's
+ * swap chain again, which takes a moment. tb_renderer_captured() gives standard
+ * range all the same: what is brighter than white is white in it.
+ *
+ * The primitives are tb_rhi_display_of() and #TB_RHI_COLOR_SPACE_HDR10
+ * (badger/rhi.h).
+ * @param renderer Required.
+ * @param output Required; copied. Its nits are 0 or more.
+ * @par Threading Stage-owned: the thread that draws, outside a frame.
+ */
+TB_API void tb_renderer_set_hdr_output(tb_renderer *renderer, const tb_renderer_hdr_output *output);
+
+/**
+ * @brief Whether frames are shown in high dynamic range, and why not.
+ * @param renderer Required.
+ * @param[out] status Required; receives it.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API void tb_renderer_hdr_output_status_of(const tb_renderer *renderer,
+                                             tb_renderer_hdr_output_status *status);
+
+/**
+ * @brief Whether the display the window is on now would show high dynamic range,
+ * were it asked for: for a menu that offers it.
+ * @param renderer Required.
+ * @return Whether it would.
+ * @par Threading Stage-owned: the thread that draws.
+ */
+TB_API bool tb_renderer_hdr_output_available(const tb_renderer *renderer);
+
+/**
+ * @brief The high dynamic range output the engine's settings describe:
+ * `display.hdr`, `display.hdr_white` and `display.hdr_peak`.
+ * @param engine Required; the engine's settings.
+ * @param[out] output Required; receives it, for tb_renderer_set_hdr_output().
+ * @par Threading Thread-safe, as reading settings is.
+ */
+TB_API void tb_renderer_hdr_output_from_settings(const struct tb_engine_settings *engine,
+                                                 tb_renderer_hdr_output *output);
 
 /**
  * @brief The latency mode the engine's settings describe:

@@ -377,6 +377,13 @@ no ray-tracing pipelines and no shader tables.
 
 ### The graphics API's own objects
 
+A swap chain's images are sRGB, or HDR10 (BT.2020 and PQ, in
+`TB_RHI_FORMAT_R10G10B10A2_UNORM`) with the `color_space`
+`TB_RHI_COLOR_SPACE_HDR10`. `tb_rhi_display_of()` says whether the display a
+window is on is in such a mode, and how bright; it is false for a backend that
+shows none, which is every one but D3D12 and the null one, and there such a swap
+chain is `TB_RHI_UNAVAILABLE`.
+
 `badger/rhi_native.h` is the way beneath the RHI, for a vendor's library or a
 feature the RHI does not have. It gives a device's own objects, a texture's,
 and what the API calls a state; and

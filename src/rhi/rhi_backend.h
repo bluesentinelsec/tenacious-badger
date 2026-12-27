@@ -206,6 +206,10 @@ typedef struct tb_rhi_backend_table
                                              void **object, tb_rhi_error *error);
     void (*pipeline_destroy)(void *state, void *object);
 
+    /* What the display a window is on can show. NULL where the backend shows
+     * no high dynamic range, and is never asked for a chain of it. */
+    void (*display_of)(void *state, struct tb_window *window, tb_rhi_display *display);
+
     /* A swap chain makes its images; the device gives them handles. */
     tb_rhi_result (*swap_chain_create)(void *state, struct tb_window *window,
                                        const tb_rhi_swap_chain_desc *desc, void **chain,

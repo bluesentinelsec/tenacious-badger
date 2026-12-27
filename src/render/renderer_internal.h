@@ -33,6 +33,10 @@ struct tb_shader_library;
 /* The jitter's positions before they repeat, as Unreal's default. */
 #define TB_TEMPORAL_SAMPLES 8u
 #define TB_RENDERER_COLOR_FORMAT TB_RHI_FORMAT_B8G8R8A8_UNORM
+/* In high dynamic range, what stands in its place until the last pass, and the
+ * swap chain's that pass writes. */
+#define TB_RENDERER_HDR_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
+#define TB_RENDERER_HDR10_FORMAT TB_RHI_FORMAT_R10G10B10A2_UNORM
 #define TB_RENDERER_DEPTH_FORMAT TB_RHI_FORMAT_D32_FLOAT
 /* The raster lighting mode's targets: the scene's light, in linear HDR,
  * and the G-buffer's base color, octahedral normal, and surface (metallic,
@@ -261,6 +265,30 @@ typedef struct tb_renderer_generation
     uint64_t shown;
 } tb_renderer_generation;
 
+/* What draws into the frame's output, in the output's format; none without
+ * bindless resources. */
+typedef struct tb_output_pipelines
+{
+    tb_rhi_pipeline tonemap;
+    tb_rhi_pipeline lines;
+    tb_rhi_pipeline canvas;
+    tb_rhi_pipeline upscale;
+} tb_output_pipelines;
+
+/* High dynamic range output (hdr_output.c). */
+typedef struct tb_renderer_hdr
+{
+    tb_renderer_hdr_output asked;
+    bool on;      /* the swap chain is HDR10, and what is drawn half floats */
+    bool refused; /* it failed: not tried again until asked anew */
+    float white;  /* nits, while it is on */
+    float peak;
+    const char *why_not; /* NULL where it is on, or not asked for */
+    char refusal[TB_RHI_MESSAGE_CAPACITY];
+    tb_output_pipelines pipelines; /* made when it is first turned on */
+    tb_rhi_pipeline encode_pipeline;
+} tb_renderer_hdr;
+
 struct tb_renderer
 {
     tb_rhi_device *device;
@@ -288,9 +316,9 @@ struct tb_renderer
     /* Where the 3D scene is drawn on its output, in the output's pixels:
      * the viewport's rectangle of the swap chain, or the whole target. */
     tb_rhi_rect scene_rect;
-    bool viewport_mode_said;          /* that the viewport render mode needs bindless was logged */
-    tb_rhi_pipeline upscale_pipeline; /* none without bindless resources */
+    bool viewport_mode_said; /* that the viewport render mode needs bindless was logged */
     tb_rhi_pipeline upscale_opacity_pipeline; /* the same, to one channel */
+    tb_renderer_hdr hdr;
     bool vsync;
     bool vsync_wanted;
     bool vsync_changed;
@@ -304,7 +332,7 @@ struct tb_renderer
     tb_rhi_pipeline line_top_pipeline;            /* lines on top */
     tb_rhi_pipeline lighting_pipeline;            /* with bindless resources */
     tb_rhi_pipeline lighting_unshadowed_pipeline; /* of a frame with no shadow map */
-    tb_rhi_pipeline tonemap_pipeline;             /* with bindless resources */
+    tb_output_pipelines output;                   /* with bindless resources */
     tb_light_slot *lights;                        /* the scene's, by slot */
     size_t light_slots;                           /* in use or freed */
     size_t light_capacity;
@@ -418,8 +446,7 @@ struct tb_renderer
     size_t cpu_skinned_count[2];
     size_t cpu_skinned_capacity[2];
 
-    tb_canvas_batch canvas;          /* this frame's 2D */
-    tb_rhi_pipeline canvas_pipeline; /* none without bindless resources */
+    tb_canvas_batch canvas; /* this frame's 2D */
     tb_rhi_pipeline canvas_opacity_pipeline;
     tb_rhi_sampler canvas_samplers[2]; /* linear, nearest */
     tb_image *canvas_white;            /* what solid quads sample */
@@ -1085,6 +1112,44 @@ void tb_renderer_upscale_record_opacity(tb_renderer *renderer, tb_upscale_record
 void tb_renderer_copy_record(tb_renderer *renderer, tb_upscale_recording *recording,
                              tb_render_graph_texture source, tb_render_graph_texture image);
 
+/* The pass that writes HDR10, as it is recorded. */
+typedef struct tb_hdr_recording
+{
+    tb_renderer *renderer;
+    tb_render_graph_texture source;
+} tb_hdr_recording;
+
+/* The pipelines and the format that draw into what the frame shows. */
+const tb_output_pipelines *tb_renderer_output(const tb_renderer *renderer);
+tb_rhi_format tb_renderer_output_format(const tb_renderer *renderer);
+tb_rhi_result tb_renderer_output_pipelines(tb_renderer *renderer, tb_rhi_format format,
+                                           tb_output_pipelines *pipelines, tb_rhi_error *error);
+void tb_renderer_output_pipelines_destroy(tb_renderer *renderer, tb_output_pipelines *pipelines);
+
+/* Each of them, made by the source that draws with it. */
+tb_rhi_result tb_renderer_tonemap_pipeline(tb_renderer *renderer, tb_rhi_format format,
+                                           tb_rhi_pipeline *pipeline, tb_rhi_error *error);
+tb_rhi_result tb_renderer_canvas_pipeline(tb_renderer *renderer, tb_rhi_format format,
+                                          tb_rhi_pipeline *pipeline, tb_rhi_error *error);
+tb_rhi_result tb_renderer_upscale_pipeline(tb_renderer *renderer, tb_rhi_format format,
+                                           tb_rhi_pipeline *pipeline, tb_rhi_error *error);
+
+/* Before a frame looks at its window: turn high dynamic range on or off as it is
+ * asked for and the display's mode has it. Either lets the swap chain go, for the
+ * frame to make again. False where the device is lost. */
+bool tb_renderer_hdr_prepare(tb_renderer *renderer);
+/* It cannot be shown: off until it is asked for anew. */
+void tb_renderer_hdr_refuse(tb_renderer *renderer, const char *why);
+/* Off, its pipelines gone, with the GPU idle and the device alive: a frame that
+ * may show it turns it on again. */
+void tb_renderer_hdr_stop(tb_renderer *renderer);
+/* Add the pass that writes `source`, drawn in TB_RENDERER_HDR_FORMAT, as HDR10. */
+void tb_renderer_hdr_record(tb_renderer *renderer, tb_hdr_recording *recording,
+                            tb_render_graph_texture source, tb_render_graph_texture output);
+/* HDR10's pixels as BGRA in sRGB, in place, whose white is `white` nits: what is
+ * brighter is white. */
+void tb_hdr_to_standard(uint8_t *pixels, size_t count, float white);
+
 /* A frame's part in generating the ones before it, as it is recorded. */
 typedef struct tb_generation_recording
 {
@@ -1097,6 +1162,7 @@ typedef struct tb_generation_recording
     tb_upscale_recording scene_upscale;
     tb_upscale_recording opacity_upscale;
     tb_render_graph_texture target_opacity;
+    tb_hdr_recording encode; /* of the scene, as the swap chain has it */
     const tb_temporal_recording *temporal;
 } tb_generation_recording;
 

@@ -533,6 +533,7 @@ A pool, a ball of glass, a frosted pane and an amber one show
 | N | [Ray Reconstruction](renderer.md#nvidia-dlss) on or off: whether DLSS or the engine denoises the rays |
 | G | [Frame generation](renderer.md#frame-generation) on, at a frame between two, or off; the panel offers more |
 | L | [Low latency](renderer.md#low-latency) off, on, or boost |
+| O | [High dynamic range](renderer.md#high-dynamic-range) on or off, on a display in its HDR mode |
 | U | The next level of the engine's own upscaling, which draws where DLSS is off or cannot run: low draws the fewest pixels |
 | C | Compares: draws with the levels kept aside, at first the native preset's, and keeps these; C again goes back |
 | M | Measures every setting, as below; M again stops it |

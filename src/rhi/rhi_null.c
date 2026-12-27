@@ -233,6 +233,14 @@ static void tb_rhi_null_release_images(tb_rhi_null_chain *chain)
     }
 }
 
+/* A display of high dynamic range, so that what draws for one runs anywhere. */
+static void tb_rhi_null_display_of(void *state, struct tb_window *window, tb_rhi_display *display)
+{
+    (void)state;
+    (void)window;
+    *display = (tb_rhi_display){.hdr = true, .peak = 1000.0f, .sdr_white = 200.0f};
+}
+
 static tb_rhi_result tb_rhi_null_swap_chain_create(void *state, struct tb_window *window,
                                                    const tb_rhi_swap_chain_desc *desc, void **chain,
                                                    tb_rhi_swap_chain_images *images,
@@ -559,6 +567,7 @@ const tb_rhi_backend_table tb_rhi_null_backend = {
     .graphics_pipeline_create = tb_rhi_null_graphics_pipeline_create,
     .compute_pipeline_create = tb_rhi_null_compute_pipeline_create,
     .pipeline_destroy = tb_rhi_null_destroy,
+    .display_of = tb_rhi_null_display_of,
     .swap_chain_create = tb_rhi_null_swap_chain_create,
     .swap_chain_destroy = tb_rhi_null_swap_chain_destroy,
     .swap_chain_current = tb_rhi_null_swap_chain_current,

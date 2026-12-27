@@ -1106,6 +1106,18 @@ void tb_rhi_unregister_images(tb_rhi_swap_chain *chain)
     tb_mutex_unlock(&device->lock);
 }
 
+bool tb_rhi_display_of(tb_rhi_device *device, struct tb_window *window, tb_rhi_display *display)
+{
+    TB_ASSERT(device != NULL && window != NULL && display != NULL);
+    *display = (tb_rhi_display){0};
+    if (device->table->display_of == NULL)
+    {
+        return false;
+    }
+    device->table->display_of(device->state, window, display);
+    return true;
+}
+
 tb_rhi_result tb_rhi_swap_chain_create(tb_rhi_device *device, struct tb_window *window,
                                        const tb_rhi_swap_chain_desc *desc,
                                        tb_rhi_swap_chain **chain, tb_rhi_error *error)
@@ -1119,11 +1131,21 @@ tb_rhi_result tb_rhi_swap_chain_create(tb_rhi_device *device, struct tb_window *
     TB_ASSERT(device != NULL && window != NULL && desc != NULL && chain != NULL);
     *chain = NULL;
     filled = *desc;
-    filled.format =
-        filled.format == TB_RHI_FORMAT_UNKNOWN ? TB_RHI_FORMAT_B8G8R8A8_UNORM : filled.format;
+    const bool hdr = filled.color_space == TB_RHI_COLOR_SPACE_HDR10;
+    if (filled.format == TB_RHI_FORMAT_UNKNOWN)
+    {
+        filled.format = hdr ? TB_RHI_FORMAT_R10G10B10A2_UNORM : TB_RHI_FORMAT_B8G8R8A8_UNORM;
+    }
+    TB_ASSERT_MSG(!hdr || filled.format == TB_RHI_FORMAT_R10G10B10A2_UNORM,
+                  "HDR10 is shown from R10G10B10A2_UNORM");
     filled.images = filled.images == 0 ? 3u : filled.images;
     TB_ASSERT_MSG(filled.images >= 2 && filled.images <= TB_RHI_SWAP_CHAIN_MAX_IMAGES,
                   "a swap chain of 2 to 4 images");
+    if (hdr && device->table->display_of == NULL)
+    {
+        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "%s: it shows no high dynamic range",
+                           tb_rhi_backend_name(device->table->backend));
+    }
     result =
         device->table->swap_chain_create(device->state, window, &filled, &object, &images, error);
     if (result != TB_RHI_OK)

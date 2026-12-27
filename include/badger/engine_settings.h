@@ -128,7 +128,9 @@ typedef struct tb_engine_settings
         tb_setting *frame_limit;  /**< Frames a second at most; 0 for no limit. */
         tb_setting *background_frame_limit; /**< The same without the focus; 0 for no limit. */
         tb_setting *brightness;             /**< Brightness, 1 as the game was made. */
-        tb_setting *hdr; /**< High dynamic range output, where the display has it. */
+        tb_setting *hdr;       /**< High dynamic range output, where the display has it. */
+        tb_setting *hdr_white; /**< The interface's white in it, in nits; 0 for the system's. */
+        tb_setting *hdr_peak;  /**< Its brightest, in nits; 0 for the display's. */
         /** The app's design width in units; 0, with the height, for none
          * (badger/viewport.h). */
         tb_setting *design_width;

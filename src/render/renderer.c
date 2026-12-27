@@ -262,7 +262,9 @@ static tb_rhi_result tb_renderer_forward_pipelines(tb_renderer *renderer, tb_rhi
 
 /* The line pipeline of the raster lighting mode: lines over the output,
  * tested in the shader against the scene's depth or not. */
-static tb_rhi_result tb_renderer_output_line_pipeline(tb_renderer *renderer, tb_rhi_error *error)
+static tb_rhi_result tb_renderer_output_line_pipeline(tb_renderer *renderer, tb_rhi_format format,
+                                                      tb_rhi_pipeline *pipeline,
+                                                      tb_rhi_error *error)
 {
     tb_rhi_graphics_pipeline_desc desc = {0};
 
@@ -271,18 +273,59 @@ static tb_rhi_result tb_renderer_output_line_pipeline(tb_renderer *renderer, tb_
     desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_renderer_line_vertex)};
     desc.buffer_count = 1;
     desc.topology = TB_RHI_TOPOLOGY_LINES;
-    desc.colors[0] = TB_RENDERER_COLOR_FORMAT;
+    desc.colors[0] = format;
     desc.color_count = 1;
     desc.name = "debug lines";
     return tb_renderer_pipeline(renderer, "/Engine/Private/DebugLinesOutput.hlsl", NULL, &desc,
-                                &renderer->line_pipeline, error);
+                                pipeline, error);
+}
+
+const tb_output_pipelines *tb_renderer_output(const tb_renderer *renderer)
+{
+    return renderer->hdr.on ? &renderer->hdr.pipelines : &renderer->output;
+}
+
+tb_rhi_format tb_renderer_output_format(const tb_renderer *renderer)
+{
+    return renderer->hdr.on ? TB_RENDERER_HDR_FORMAT : TB_RENDERER_COLOR_FORMAT;
+}
+
+tb_rhi_result tb_renderer_output_pipelines(tb_renderer *renderer, tb_rhi_format format,
+                                           tb_output_pipelines *pipelines, tb_rhi_error *error)
+{
+    tb_rhi_result result =
+        tb_renderer_output_line_pipeline(renderer, format, &pipelines->lines, error);
+
+    if (result == TB_RHI_OK)
+    {
+        result = tb_renderer_tonemap_pipeline(renderer, format, &pipelines->tonemap, error);
+    }
+    if (result == TB_RHI_OK)
+    {
+        result = tb_renderer_canvas_pipeline(renderer, format, &pipelines->canvas, error);
+    }
+    if (result == TB_RHI_OK)
+    {
+        result = tb_renderer_upscale_pipeline(renderer, format, &pipelines->upscale, error);
+    }
+    return result;
+}
+
+void tb_renderer_output_pipelines_destroy(tb_renderer *renderer, tb_output_pipelines *pipelines)
+{
+    tb_rhi_pipeline_destroy(renderer->device, pipelines->tonemap);
+    tb_rhi_pipeline_destroy(renderer->device, pipelines->lines);
+    tb_rhi_pipeline_destroy(renderer->device, pipelines->canvas);
+    tb_rhi_pipeline_destroy(renderer->device, pipelines->upscale);
+    *pipelines = (tb_output_pipelines){0};
 }
 
 static tb_rhi_result tb_renderer_pipelines(tb_renderer *renderer, tb_rhi_error *error)
 {
     if (renderer->deferred)
     {
-        return tb_renderer_output_line_pipeline(renderer, error);
+        return tb_renderer_output_pipelines(renderer, TB_RENDERER_COLOR_FORMAT, &renderer->output,
+                                            error);
     }
     return tb_renderer_forward_pipelines(renderer, error);
 }
@@ -404,7 +447,10 @@ static tb_rhi_result attach_chain(tb_renderer *renderer, tb_renderer_attach *att
     tb_rhi_texture_desc image = {0};
     const tb_rhi_result result = attach(
         renderer->device, renderer->window,
-        &(tb_rhi_swap_chain_desc){.format = TB_RENDERER_COLOR_FORMAT, .vsync = renderer->vsync},
+        &(tb_rhi_swap_chain_desc){
+            .format = renderer->hdr.on ? TB_RENDERER_HDR10_FORMAT : TB_RENDERER_COLOR_FORMAT,
+            .color_space = renderer->hdr.on ? TB_RHI_COLOR_SPACE_HDR10 : TB_RHI_COLOR_SPACE_SRGB,
+            .vsync = renderer->vsync},
         &renderer->chain, error);
     if (result != TB_RHI_OK)
     {
@@ -419,7 +465,16 @@ static tb_rhi_result attach_chain(tb_renderer *renderer, tb_renderer_attach *att
 
 static tb_rhi_result tb_renderer_open_chain(tb_renderer *renderer, tb_rhi_error *error)
 {
+    const tb_rhi_result result = attach_chain(renderer, tb_rhi_swap_chain_create, error);
+
+    if (result == TB_RHI_OK || result == TB_RHI_DEVICE_LOST || !renderer->hdr.on)
+    {
+        return result;
+    }
+    /* coverage-off: only a driver that refuses the mode its display is in */
+    tb_renderer_hdr_refuse(renderer, error != NULL ? error->message : "no swap chain of it");
     return attach_chain(renderer, tb_rhi_swap_chain_create, error);
+    /* coverage-on */
 }
 
 static tb_rhi_result upload_scene(tb_renderer *renderer, tb_renderer_upload_target target,
@@ -635,13 +690,14 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->sky_pipeline,
                                        &renderer->lighting_pipeline,
                                        &renderer->lighting_unshadowed_pipeline,
-                                       &renderer->tonemap_pipeline,
-                                       &renderer->upscale_pipeline,
+                                       &renderer->output.tonemap,
+                                       &renderer->output.lines,
+                                       &renderer->output.canvas,
+                                       &renderer->output.upscale,
                                        &renderer->upscale_opacity_pipeline,
                                        &renderer->upscaler_motion_pipeline,
                                        &renderer->upscaler_guides_pipeline,
                                        &renderer->temporal_pipeline,
-                                       &renderer->canvas_pipeline,
                                        &renderer->canvas_opacity_pipeline,
                                        &renderer->shadow_pipeline,
                                        &renderer->shadow_cutout_pipeline};
@@ -671,6 +727,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
      * in front of. */
     tb_renderer_upscaler_stop(renderer);
     tb_renderer_latency_stop(renderer);
+    tb_renderer_hdr_stop(renderer);
     /* Flip-model swap chains require exclusive ownership of their window.
      * Keep the old device, scene and graph alive until its successor attaches. */
     tb_rhi_swap_chain_destroy(renderer->chain);
@@ -942,6 +999,8 @@ void tb_renderer_destroy(tb_renderer *renderer)
             tb_rhi_buffer_destroy(renderer->device, renderer->frames[slot].upload);
         }
         tb_rhi_buffer_destroy(renderer->device, renderer->capture);
+        tb_renderer_hdr_stop(renderer);
+        tb_renderer_output_pipelines_destroy(renderer, &renderer->output);
         tb_rhi_pipeline_destroy(renderer->device, renderer->mesh_pipeline);
         tb_rhi_pipeline_destroy(renderer->device, renderer->line_pipeline);
         tb_rhi_pipeline_destroy(renderer->device, renderer->line_top_pipeline);
@@ -1136,6 +1195,10 @@ static bool tb_renderer_follow_window(tb_renderer *renderer)
     if (state.minimized || state.pixel_width == 0 || state.pixel_height == 0)
     {
         tb_renderer_generation_unsteady(renderer);
+        return false;
+    }
+    if (!tb_renderer_hdr_prepare(renderer))
+    {
         return false;
     }
     if (renderer->chain == NULL)
@@ -1490,6 +1553,7 @@ static void tb_renderer_record_lines(tb_renderer_recording *recording,
     }
     if (renderer->deferred)
     {
+        pipeline = tb_renderer_output(renderer)->lines;
         constants.test = layer == 0 ? 1u : 0u;
         constants.depth = tb_rhi_texture_index(
             renderer->device, tb_render_graph_rhi_texture(pass->graph, recording->depth));
@@ -2065,7 +2129,7 @@ static void tb_renderer_add_viewport_passes(tb_renderer *renderer, tb_renderer_r
     const tb_render_graph_texture target = tb_render_graph_create_texture(
         renderer->graph,
         &(tb_rhi_texture_desc){
-            .format = TB_RENDERER_COLOR_FORMAT, .width = width, .height = height},
+            .format = tb_renderer_output_format(renderer), .width = width, .height = height},
         "viewport target");
 
     tb_renderer_add_deferred_passes(renderer, recording, target);
@@ -2113,6 +2177,11 @@ static void tb_renderer_keep_capture(tb_renderer *renderer, uint64_t submission,
     {
         memcpy(&renderer->captured[row * y], &padded[(size_t)pitch * y], row);
     }
+    if (renderer->hdr.on)
+    {
+        tb_hdr_to_standard(renderer->captured, (size_t)renderer->width * renderer->height,
+                           renderer->hdr.white);
+    }
     renderer->captured_width = renderer->width;
     renderer->captured_height = renderer->height;
     tb_free(padded);
@@ -2126,6 +2195,8 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     tb_renderer_capturing capturing = {0};
     tb_canvas_recording canvas = {0};
     tb_generation_recording generation = {0};
+    tb_hdr_recording encode = {0};
+    tb_render_graph_texture chain = {0};
     tb_render_graph_texture image = {0};
     tb_render_graph_texture scene = {0};
     tb_render_graph_pass pass = {0};
@@ -2140,9 +2211,19 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     tb_renderer_upload_frame(renderer, &recording);
 
     tb_render_graph_begin(renderer->graph);
-    image =
+    chain =
         tb_render_graph_import_texture(renderer->graph, tb_rhi_swap_chain_current(renderer->chain),
                                        TB_RHI_STATE_PRESENT, TB_RHI_STATE_PRESENT, "back buffer");
+    image = chain;
+    if (renderer->hdr.on)
+    {
+        image =
+            tb_render_graph_create_texture(renderer->graph,
+                                           &(tb_rhi_texture_desc){.format = TB_RENDERER_HDR_FORMAT,
+                                                                  .width = renderer->width,
+                                                                  .height = renderer->height},
+                                           "output past white");
+    }
     tb_renderer_skinning_record(renderer, &recording.skinning);
     recording.shadows.skinned.vertices = recording.skinning.vertices;
     tb_renderer_canvas_upload(renderer, &canvas);
@@ -2168,6 +2249,10 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     }
     tb_renderer_canvas_record(renderer, &canvas, TB_CANVAS_TARGET_FRAME, image, renderer->width,
                               renderer->height);
+    if (renderer->hdr.on)
+    {
+        tb_renderer_hdr_record(renderer, &encode, image, chain);
+    }
     if (generating)
     {
         tb_renderer_generation_record(renderer, &generation, &recording.temporal);
@@ -2178,7 +2263,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
         renderer->captured = NULL;
         renderer->captured_width = 0;
         renderer->captured_height = 0;
-        capturing = (tb_renderer_capturing){renderer, image, (renderer->width * 4u + 255u) & ~255u};
+        capturing = (tb_renderer_capturing){renderer, chain, (renderer->width * 4u + 255u) & ~255u};
         if (tb_rhi_buffer_create(
                 renderer->device,
                 &(tb_rhi_buffer_desc){.size = (uint64_t)capturing.pitch * renderer->height,
@@ -2191,7 +2276,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
                                           .context = &capturing,
                                           .never_cull = true};
             pass.accesses[0] =
-                (tb_render_graph_access){.texture = image, .state = TB_RHI_STATE_COPY_SOURCE};
+                (tb_render_graph_access){.texture = chain, .state = TB_RHI_STATE_COPY_SOURCE};
             pass.access_count = 1;
             tb_render_graph_add_pass(renderer->graph, &pass);
         }

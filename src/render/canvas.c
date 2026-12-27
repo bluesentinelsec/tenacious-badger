@@ -389,6 +389,32 @@ void tb_canvas_stats_of(const tb_renderer *renderer, tb_canvas_stats *stats)
     *stats = renderer->canvas_stats;
 }
 
+/* Premultiplied colors over what is there. */
+static void tb_canvas_pipeline_desc(tb_rhi_graphics_pipeline_desc *desc, tb_rhi_format format,
+                                    const char *name)
+{
+    *desc = (tb_rhi_graphics_pipeline_desc){
+        .topology = TB_RHI_TOPOLOGY_TRIANGLES, .color_count = 1, .name = name};
+    desc->colors[0] = format;
+    desc->blend[0] = (tb_rhi_blend){.enabled = true,
+                                    .color_source = TB_RHI_BLEND_ONE,
+                                    .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
+                                    .color_op = TB_RHI_BLEND_ADD,
+                                    .alpha_source = TB_RHI_BLEND_ONE,
+                                    .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
+                                    .alpha_op = TB_RHI_BLEND_ADD};
+}
+
+tb_rhi_result tb_renderer_canvas_pipeline(tb_renderer *renderer, tb_rhi_format format,
+                                          tb_rhi_pipeline *pipeline, tb_rhi_error *error)
+{
+    tb_rhi_graphics_pipeline_desc desc = {0};
+
+    tb_canvas_pipeline_desc(&desc, format, "canvas");
+    return tb_renderer_pipeline(renderer, "/Engine/Private/Canvas.hlsl", NULL, &desc, pipeline,
+                                error);
+}
+
 /* ---------------------------------------------------------------------------
  * The renderer's part.
  * ------------------------------------------------------------------------- */
@@ -437,25 +463,7 @@ tb_rhi_result tb_renderer_canvas_create(tb_renderer *renderer, uint32_t glyph_at
          * draws nothing, and its statistics say so. */
         return TB_RHI_OK;
     }
-    desc.topology = TB_RHI_TOPOLOGY_TRIANGLES;
-    desc.blend[0] = (tb_rhi_blend){.enabled = true,
-                                   .color_source = TB_RHI_BLEND_ONE,
-                                   .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
-                                   .color_op = TB_RHI_BLEND_ADD,
-                                   .alpha_source = TB_RHI_BLEND_ONE,
-                                   .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
-                                   .alpha_op = TB_RHI_BLEND_ADD};
-    desc.colors[0] = TB_RENDERER_COLOR_FORMAT;
-    desc.color_count = 1;
-    desc.name = "canvas";
-    result = tb_renderer_pipeline(renderer, "/Engine/Private/Canvas.hlsl", NULL, &desc,
-                                  &renderer->canvas_pipeline, error);
-    if (result != TB_RHI_OK)
-    {
-        return result;
-    }
-    desc.colors[0] = TB_CANVAS_OPACITY_FORMAT;
-    desc.name = "canvas opacity";
+    tb_canvas_pipeline_desc(&desc, TB_CANVAS_OPACITY_FORMAT, "canvas opacity");
     return tb_renderer_pipeline_of(renderer, "/Engine/Private/Canvas.hlsl", NULL, "OpacityPS",
                                    &desc, &renderer->canvas_opacity_pipeline, error);
 }
@@ -465,7 +473,6 @@ void tb_renderer_canvas_destroy(tb_renderer *renderer)
     tb_image_destroy(renderer, renderer->canvas_white);
     renderer->canvas_white = NULL;
     tb_renderer_text_destroy(renderer);
-    tb_rhi_pipeline_destroy(renderer->device, renderer->canvas_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, renderer->canvas_opacity_pipeline);
     tb_rhi_sampler_destroy(renderer->device, renderer->canvas_samplers[0]);
     tb_rhi_sampler_destroy(renderer->device, renderer->canvas_samplers[1]);
@@ -531,7 +538,7 @@ static void tb_renderer_record_canvas(const tb_render_graph_pass_context *pass)
 {
     const tb_canvas_draw *const draw = pass->context;
 
-    tb_canvas_record_quads(pass, draw->renderer->canvas_pipeline);
+    tb_canvas_record_quads(pass, tb_renderer_output(draw->renderer)->canvas);
 }
 
 static void tb_renderer_record_canvas_opacity(const tb_render_graph_pass_context *pass)
@@ -555,7 +562,7 @@ void tb_renderer_canvas_upload(tb_renderer *renderer, tb_canvas_recording *recor
     {
         return;
     }
-    if (renderer->canvas_pipeline.generation == 0)
+    if (renderer->output.canvas.generation == 0)
     {
         renderer->canvas_stats.dropped = count;
         return;

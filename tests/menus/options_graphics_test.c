@@ -357,6 +357,20 @@ TB_TEST(options_graphics, the_low_profile_offers_no_rays)
     close_case(&made);
 }
 
+/* High dynamic range is offered where the display shows it, as the null
+ * backend's does. */
+TB_TEST(options_graphics, high_dynamic_range_is_offered_where_it_is_shown)
+{
+    options_case made = {0};
+
+    open_case(&made, false);
+    TB_TEST_EXPECT(shown(&made, GRAPHICS "hdr"));
+    TB_TEST_REQUIRE(tb_var_set_bool(variable(&made, "hdr"), true));
+    TB_TEST_REQUIRE(tb_options_menu_apply(made.menu));
+    TB_TEST_EXPECT(tb_setting_boolean(made.engine.display.hdr));
+    close_case(&made);
+}
+
 /* A menu without a renderer, or whose screen is loaded again, goes on. */
 TB_TEST(options_graphics, it_follows_its_screen)
 {

@@ -35,6 +35,7 @@ typedef struct tb_options_graphics
     /* What the lists were filled for. */
     tb_rhi_backend backend;
     uint32_t most_generated;
+    bool shows_hdr;
 } tb_options_graphics;
 
 /* Take a screen, loaded or loaded again, and fill its rows. `graphics` is zeroed

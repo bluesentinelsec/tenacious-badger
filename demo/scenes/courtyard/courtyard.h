@@ -46,6 +46,7 @@ typedef struct courtyard_options
     bool reconstruction;            /* DLSS denoises the rays, not the engine */
     tb_frame_generation generation; /* frames shown between the rendered ones */
     tb_latency_mode latency;
+    bool hdr; /* shown in high dynamic range, where the display is */
     courtyard_sky sky;
     bool output_4k; /* 3840 by 2160, scaled to the window; else the window's own pixels */
     bool moving;

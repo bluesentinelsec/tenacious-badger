@@ -327,6 +327,14 @@ static void tb_engine_add_display(tb_settings *settings, const tb_engine_setting
                          "How bright the picture is; 1 is as the game was made.", 1.0, 0.5, 2.0);
     engine->display.hdr = tb_engine_boolean(
         settings, "display.hdr", "Output high dynamic range, where the display has it.", false);
+    engine->display.hdr_white = tb_engine_number(
+        settings, "display.hdr_white",
+        "The nits the interface's white is shown at in high dynamic range; 0 for the system's.",
+        0.0, 0.0, 1000.0);
+    engine->display.hdr_peak = tb_engine_number(
+        settings, "display.hdr_peak",
+        "The nits the brightest highlight is shown at; 0 for what the display says it can.", 0.0,
+        0.0, 10000.0);
 }
 
 /* The display policy (badger/viewport.h): what an app gives in its default

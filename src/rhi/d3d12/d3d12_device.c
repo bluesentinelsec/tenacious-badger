@@ -453,6 +453,7 @@ static void tb_d3d12_device_destroy(void *state)
 
     tb_d3d12_release_lists(device);
     tb_d3d12_drain_messages(device);
+    tb_d3d12_forget_display(device);
     TB_D3D12_RELEASE(device->root, ID3D12RootSignature_Release)
     TB_D3D12_RELEASE(device->samplers, ID3D12DescriptorHeap_Release)
     TB_D3D12_RELEASE(device->resources, ID3D12DescriptorHeap_Release)
@@ -571,6 +572,7 @@ const tb_rhi_backend_table tb_rhi_d3d12_backend = {
     .graphics_pipeline_create = tb_d3d12_graphics_pipeline_create,
     .compute_pipeline_create = tb_d3d12_compute_pipeline_create,
     .pipeline_destroy = tb_d3d12_pipeline_destroy,
+    .display_of = tb_d3d12_display_of,
     .swap_chain_create = tb_d3d12_swap_chain_create,
     .swap_chain_destroy = tb_d3d12_swap_chain_destroy,
     .swap_chain_current = tb_d3d12_swap_chain_current,

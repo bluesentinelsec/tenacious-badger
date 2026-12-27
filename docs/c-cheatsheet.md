@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3206 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3211 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -740,6 +740,10 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `tb_frame_generation tb_renderer_frame_generation_from_settings(engine)`: The frame generation the engine's settings describe
 - `void tb_renderer_hold_frame_generation(tb_renderer *renderer)`: Show no generated frames before one frame
 - `void tb_renderer_generation_status_of(renderer, status)`: What generates frames, why it does not
+- `void tb_renderer_set_hdr_output(tb_renderer *renderer, const tb_renderer_hdr_output *output)`: Show frames in high dynamic range, from the next one on, while the window is on a display that is in such a...
+- `void tb_renderer_hdr_output_status_of(renderer, status)`: Whether frames are shown in high dynamic range
+- `bool tb_renderer_hdr_output_available(const tb_renderer *renderer)`: Whether the display the window is on now would show high dynamic range, were it asked for
+- `void tb_renderer_hdr_output_from_settings(engine, output)`: The high dynamic range output the engine's settings describe
 - `tb_latency_mode tb_renderer_latency_from_settings(const struct tb_engine_settings *engine)`: The latency mode the engine's settings describe
 - `void tb_renderer_wait_for_input(tb_renderer *renderer)`: Begin a frame
 - `void tb_renderer_latency_status_of(renderer, status)`: What shortens the wait from input to its frame
@@ -1160,6 +1164,7 @@ The render hardware interface: one interface to every graphics API.
 - `tb_rhi_result tb_rhi_graphics_pipeline_create(device, desc, pipeline, error)`: Make a graphics pipeline
 - `tb_rhi_result tb_rhi_compute_pipeline_create(device, desc, pipeline, error)`: Make a compute pipeline
 - `void tb_rhi_pipeline_destroy(tb_rhi_device *device, tb_rhi_pipeline pipeline)`: Destroy a pipeline
+- `bool tb_rhi_display_of(tb_rhi_device *device, struct tb_window *window, tb_rhi_display *display)`: What the display that shows most of a window can show
 - `tb_rhi_result tb_rhi_swap_chain_create(device, window, desc, chain, error)`: Make a swap chain for a window, sized to its pixels
 - `void tb_rhi_swap_chain_destroy(tb_rhi_swap_chain *chain)`: Destroy a swap chain, waiting for the GPU to finish with it
 - `tb_rhi_texture tb_rhi_swap_chain_current(tb_rhi_swap_chain *chain)`: The image to draw this frame, in #TB_RHI_STATE_PRESENT until a barrier says otherwise
