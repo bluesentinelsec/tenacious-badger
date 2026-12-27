@@ -350,9 +350,10 @@ struct tb_renderer
 
     /* Temporal anti-aliasing (temporal.c). */
     tb_rhi_pipeline temporal_pipeline;
-    tb_rhi_texture history[2];     /* at the scene's rectangle's size; one read, one written */
-    tb_rhi_state history_state[2]; /* where each was left */
-    uint32_t history_width;        /* of the history textures */
+    tb_rhi_texture history[2];         /* at the scene's rectangle's size; one read, one written */
+    tb_rhi_texture history_surface[2]; /* the surface each pixel of them showed, beside it */
+    tb_rhi_state history_state[2];     /* where each was left, its surface with it */
+    uint32_t history_width;            /* of the history textures */
     uint32_t history_height;
     uint32_t history_written; /* which of `history` the next frame writes */
     bool history_valid;       /* the one not written holds the last frame */
@@ -897,7 +898,9 @@ typedef struct tb_temporal_recording
     tb_render_graph_texture depth;
     tb_render_graph_texture motion;
     tb_render_graph_texture history; /* the last frame's */
-    tb_render_graph_texture output;  /* what it writes, the next frame's history */
+    tb_render_graph_texture history_surface;
+    tb_render_graph_texture output; /* what it writes, the next frame's history */
+    tb_render_graph_texture output_surface;
     /* What an upscaler takes besides. */
     tb_render_graph_texture full_motion; /* of every pixel, the sky's too */
     tb_vec2 jitter;

@@ -218,7 +218,7 @@ uint32_t tb_renderer_jitter_samples(const tb_renderer *renderer)
 {
     const float ratio = (float)renderer->scene_rect.width / (float)renderer->render_width;
 
-    if (!renderer->upscaling)
+    if (ratio <= 1.0f)
     {
         return TB_TEMPORAL_SAMPLES;
     }
@@ -228,14 +228,18 @@ uint32_t tb_renderer_jitter_samples(const tb_renderer *renderer)
 
 float tb_renderer_mip_bias(const tb_renderer *renderer)
 {
-    if (!renderer->upscaling)
+    const float level = log2f((float)renderer->render_width / (float)renderer->scene_rect.width);
+
+    if (renderer->upscaling)
     {
-        return 0.0f;
+        /* Textures as sharp as the output's resolution wants them, and a
+         * level more, which the upscaler's many samples smooth: what NVIDIA's
+         * and AMD's guides ask for. */
+        return level - 1.0f;
     }
-    /* Textures as sharp as the output's resolution wants them, and a level
-     * more, which the upscaler's many samples smooth: what NVIDIA's and
-     * AMD's guides ask for. */
-    return log2f((float)renderer->render_width / (float)renderer->scene_rect.width) - 1.0f;
+    /* The engine's own gathers fewer samples of what moves, where that level
+     * more would shimmer. */
+    return renderer->quality.temporal_aa ? fminf(level, 0.0f) : 0.0f;
 }
 
 /* ---------------------------------------------------------------------------
