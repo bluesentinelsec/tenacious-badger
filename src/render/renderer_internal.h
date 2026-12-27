@@ -370,6 +370,8 @@ struct tb_renderer
     const tb_upscaler *upscaler; /* the one started, or NULL */
     void *upscaler_state;
     const tb_upscaler *upscaler_refused; /* asked for, and could not run */
+    bool upscaler_automatic;             /* the last frame asked for whichever runs */
+    size_t upscalers_passed;             /* of those given, by such frames, as they do not run */
     tb_upscaler_error upscaler_why_not;
     bool upscaling;       /* it draws this frame, in the temporal pass's place */
     bool reconstructing;  /* and denoises what rays trace in it */

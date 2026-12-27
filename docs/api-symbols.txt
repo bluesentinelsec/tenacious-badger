@@ -1926,6 +1926,7 @@ tb_renderer_skinning_info
 tb_renderer_stage_resources
 tb_renderer_switch_device
 tb_renderer_target_formats
+tb_renderer_upscaler_automatic
 tb_renderer_upscaler_available
 tb_renderer_upscaler_status_of
 tb_renderer_upscalers

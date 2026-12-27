@@ -100,9 +100,9 @@ typedef struct screen
     tb_renderer *renderer;
 } screen;
 
-/* A window and a renderer on the null backend with the test's upscaler, or a
- * skipped case where there is no windowing. */
-static void open_screen(screen *opened)
+/* A window and a renderer on the null backend with an upscaler, or a skipped
+ * case where there is no windowing. */
+static void open_screen(screen *opened, const tb_upscaler *given)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
@@ -122,7 +122,7 @@ static void open_screen(screen *opened)
     options.window = opened->window;
     options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &opened->renderer, &error), ==, TB_RHI_OK);
-    TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened->renderer, &fake));
+    TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened->renderer, given));
 }
 
 static void close_screen(screen *opened)
@@ -159,7 +159,7 @@ TB_TEST(upscaler, a_renderer_holds_one_of_each_name)
     const tb_upscaler *found[2] = {0};
     tb_upscaler_error why = {0};
 
-    open_screen(&opened);
+    open_screen(&opened, &fake);
     TB_TEST_EXPECT(!tb_renderer_add_upscaler(opened.renderer, &fake));
     TB_TEST_EXPECT_UINT(tb_renderer_upscalers(opened.renderer, found, 2), ==, 1u);
     TB_TEST_EXPECT(found[0] == &fake);
@@ -184,7 +184,7 @@ TB_TEST(upscaler, the_one_named_draws_the_frames)
     uint32_t width = 0;
     uint32_t height = 0;
 
-    open_screen(&opened);
+    open_screen(&opened, &fake);
     draw_frames(opened.renderer, 1);
     TB_TEST_EXPECT_INT(upscaler.created, ==, 0);
     ask_for(opened.renderer, "fake", TB_UPSCALER_MODE_PERFORMANCE);
@@ -223,6 +223,71 @@ TB_TEST(upscaler, the_one_named_draws_the_frames)
     TB_TEST_EXPECT_INT(upscaler.destroyed, ==, 1);
 }
 
+static bool never_available(tb_rhi_device *device, tb_upscaler_error *error)
+{
+    (void)device;
+    (void)tb_fmt_buffer(error->message, sizeof(error->message), "of another vendor");
+    return false;
+}
+
+/* Automatic is the first given that runs, whichever were given before it, and
+ * the engine's own where none does, which nobody asked about and nothing
+ * explains. One that failed is passed over until another choice was made. */
+TB_TEST(upscaler, automatic_is_the_first_that_runs)
+{
+    screen opened = {0};
+    tb_renderer_upscaler_status status = {0};
+    tb_upscaler absent = fake;
+    tb_upscaler later = fake;
+    tb_upscaler automatic = fake;
+
+    absent.name = "absent";
+    absent.available = never_available;
+    later.name = "later";
+    automatic.name = TB_UPSCALER_AUTOMATIC;
+    open_screen(&opened, &absent);
+    TB_TEST_EXPECT(!tb_renderer_add_upscaler(opened.renderer, &automatic));
+    TB_TEST_EXPECT(tb_renderer_upscaler_automatic(opened.renderer) == NULL);
+    ask_for(opened.renderer, TB_UPSCALER_AUTOMATIC, TB_UPSCALER_MODE_QUALITY);
+    draw_frames(opened.renderer, 2);
+    tb_renderer_upscaler_status_of(opened.renderer, &status);
+    TB_TEST_EXPECT(status.running == NULL);
+    TB_TEST_EXPECT_STRING(status.why_not.message, ==, "");
+
+    /* Given while such frames are drawn, they are found. */
+    TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened.renderer, &fake));
+    TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened.renderer, &later));
+    TB_TEST_EXPECT(tb_renderer_upscaler_automatic(opened.renderer) == &fake);
+    draw_frames(opened.renderer, 3);
+    tb_renderer_upscaler_status_of(opened.renderer, &status);
+    TB_TEST_EXPECT(status.running == &fake);
+    TB_TEST_EXPECT_INT(upscaler.created, ==, 1);
+    TB_TEST_EXPECT_INT(upscaler.recorded, ==, 3);
+
+    /* It fails, and the next that runs takes over. */
+    upscaler.fails = true;
+    draw_frames(opened.renderer, 1);
+    upscaler.fails = false;
+    draw_frames(opened.renderer, 2);
+    tb_renderer_upscaler_status_of(opened.renderer, &status);
+    TB_TEST_EXPECT(status.running == &later);
+    TB_TEST_EXPECT_INT(upscaler.created, ==, 2);
+    TB_TEST_EXPECT_INT(upscaler.destroyed, ==, 1);
+
+    /* Named, the one that failed is tried again; and so it is by automatic. */
+    ask_for(opened.renderer, "fake", TB_UPSCALER_MODE_QUALITY);
+    draw_frames(opened.renderer, 1);
+    tb_renderer_upscaler_status_of(opened.renderer, &status);
+    TB_TEST_EXPECT(status.running == &fake);
+    ask_for(opened.renderer, TB_UPSCALER_AUTOMATIC, TB_UPSCALER_MODE_QUALITY);
+    draw_frames(opened.renderer, 1);
+    tb_renderer_upscaler_status_of(opened.renderer, &status);
+    TB_TEST_EXPECT(status.running == &fake);
+    TB_TEST_EXPECT_INT(upscaler.created, ==, 3);
+    close_screen(&opened);
+    TB_TEST_EXPECT_INT(upscaler.destroyed, ==, 3);
+}
+
 /* Upscaling to four times the pixels takes four times the jitters, so that
  * each of the output's pixels has as many samples. */
 TB_TEST(upscaler, the_jitter_covers_the_outputs_pixels)
@@ -230,7 +295,7 @@ TB_TEST(upscaler, the_jitter_covers_the_outputs_pixels)
     screen opened = {0};
     tb_vec2 first = {0};
 
-    open_screen(&opened);
+    open_screen(&opened, &fake);
     ask_for(opened.renderer, "fake", TB_UPSCALER_MODE_PERFORMANCE);
     draw_frames(opened.renderer, 1);
     first = upscaler.last.jitter;
@@ -250,7 +315,7 @@ TB_TEST(upscaler, one_that_cannot_run_leaves_the_frame_to_the_engines)
     screen opened = {0};
     tb_renderer_upscaler_status status = {0};
 
-    open_screen(&opened);
+    open_screen(&opened, &fake);
     ask_for(opened.renderer, "other", TB_UPSCALER_MODE_QUALITY);
     draw_frames(opened.renderer, 2);
     tb_renderer_upscaler_status_of(opened.renderer, &status);

@@ -618,7 +618,7 @@
                   {
                     "kind": "combobox",
                     "name": "upscaler",
-                    "properties": {"values": "Built-in\nNVIDIA DLSS\nAMD FSR\nIntel XeSS\nApple MetalFX", "width": 18, "variable": "upscaler_position"},
+                    "properties": {"values": "Automatic\nBuilt-in\nNVIDIA DLSS\nAMD FSR\nIntel XeSS\nApple MetalFX", "width": 26, "variable": "upscaler_position"},
                     "grid": {"row": 3, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {

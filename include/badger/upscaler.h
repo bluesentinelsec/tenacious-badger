@@ -125,6 +125,11 @@ typedef struct tb_upscaler_frame
     bool reset;
 } tb_upscaler_frame;
 
+/** @brief The name that asks for whichever upscaler runs: the first a renderer
+ * was given that can, and the engine's own where none does. No upscaler has it
+ * for its own. */
+#define TB_UPSCALER_AUTOMATIC "auto"
+
 /** @brief An upscaler, as its functions. */
 typedef struct tb_upscaler
 {

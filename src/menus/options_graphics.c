@@ -18,6 +18,7 @@
 #define TB_OPTIONS_GRAPHICS_HDR TB_OPTIONS_GRAPHICS_PATH "hdr"
 #define TB_OPTIONS_GRAPHICS_PATH_CAPACITY 96
 #define TB_OPTIONS_NOTE_CAPACITY 512
+#define TB_OPTIONS_UPSCALER_NATIVE 1u /* its choice of `graphics.upscaler` */
 
 /* Whether a choice of a setting can run. The first of each can everywhere. */
 typedef bool tb_options_offers(const tb_options_graphics *graphics, const tb_setting *setting,
@@ -26,8 +27,23 @@ typedef bool tb_options_offers(const tb_options_graphics *graphics, const tb_set
 static bool tb_options_offers_upscaler(const tb_options_graphics *graphics,
                                        const tb_setting *setting, size_t choice)
 {
+    if (choice == TB_OPTIONS_UPSCALER_NATIVE)
+    {
+        /* Alone, it is what the automatic choice is. */
+        return tb_renderer_upscaler_automatic(graphics->renderer) != NULL;
+    }
     return tb_renderer_upscaler_available(graphics->renderer,
                                           tb_setting_choice_name(setting, choice), NULL);
+}
+
+/* What the automatic choice takes here, for a player to read beside it; NULL
+ * for the engine's own. */
+static const char *tb_options_automatic_upscaler(const tb_options_graphics *graphics)
+{
+    const tb_upscaler *const upscaler =
+        graphics->renderer != NULL ? tb_renderer_upscaler_automatic(graphics->renderer) : NULL;
+
+    return upscaler != NULL ? upscaler->title : NULL;
 }
 
 static bool tb_options_offers_lighting(const tb_options_graphics *graphics,
@@ -66,12 +82,14 @@ static const struct
     const char *chosen;
     const char *position;
     tb_options_offers *offers;
+    const char *(*automatic)(const tb_options_graphics *graphics); /* or NULL */
 } tb_options_lists[TB_OPTIONS_LIST_COUNT] = {
-    {"lighting", "lighting", "lighting_position", tb_options_offers_lighting},
-    {"upscaler", "upscaler", "upscaler_position", tb_options_offers_upscaler},
+    {"lighting", "lighting", "lighting_position", tb_options_offers_lighting, NULL},
+    {"upscaler", "upscaler", "upscaler_position", tb_options_offers_upscaler,
+     tb_options_automatic_upscaler},
     {"frame_generation", "frame_generation", "frame_generation_position",
-     tb_options_offers_generation},
-    {"low_latency", "low_latency", "low_latency_position", tb_options_offers_latency},
+     tb_options_offers_generation, NULL},
+    {"low_latency", "low_latency", "low_latency_position", tb_options_offers_latency, NULL},
 };
 
 static tb_widget tb_options_graphics_find(const tb_options_graphics *graphics, const char *name,
@@ -115,6 +133,9 @@ static void tb_options_list_fill(tb_options_list *list)
     const char *const name = tb_options_lists[list->index].widget;
     const tb_widget widget = tb_options_graphics_find(graphics, name, "");
     const size_t chosen = (size_t)tb_var_get_int(list->chosen);
+    const char *const automatic = tb_options_lists[list->index].automatic != NULL
+                                      ? tb_options_lists[list->index].automatic(graphics)
+                                      : NULL;
     tb_text_builder values = {0};
     size_t start = 0;
 
@@ -133,6 +154,12 @@ static void tb_options_list_fill(tb_options_list *list)
                 tb_text_builder_append(&values, tb_text_from_cstr("\n"));
             }
             tb_text_builder_append(&values, tb_text_make(list->texts + start, end - start));
+            if (choice == 0 && automatic != NULL)
+            {
+                tb_text_builder_append(&values, tb_text_from_cstr(" ("));
+                tb_text_builder_append(&values, tb_text_from_cstr(automatic));
+                tb_text_builder_append(&values, tb_text_from_cstr(")"));
+            }
             list->offered[list->offered_count] = choice;
             list->offered_count++;
         }

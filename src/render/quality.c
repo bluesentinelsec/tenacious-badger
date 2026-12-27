@@ -38,6 +38,8 @@ enum
  * name them: DLSS's and FSR's quality, balanced, performance and ultra
  * performance. */
 static const float tb_quality_mode_scales[] = {1.0f, 2.0f / 3.0f, 0.58f, 0.5f, 1.0f / 3.0f};
+/* The choice of `graphics.upscaler` that is the engine's own. */
+#define TB_QUALITY_UPSCALER_NATIVE 1u
 /* Pixels a side of each part of the sun's shadow map, and how far shadows
  * reach, at each level of `graphics.shadow_quality`. */
 static const uint32_t tb_quality_shadow_sizes[] = {1024u, 1536u, 2048u, 4096u};
@@ -293,7 +295,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     quality->temporal_aa = quality->render_scale < 1.0f || quality->target_frame_rate > 0.0f || taa;
     quality->sharpening = (float)tb_setting_number(engine->graphics.sharpening);
     quality->ray_reconstruction = tb_setting_boolean(engine->graphics.ray_reconstruction);
-    if (upscaler != 0 && mode < TB_QUALITY_UPSCALER_MODE_CUSTOM)
+    if (upscaler != TB_QUALITY_UPSCALER_NATIVE && mode < TB_QUALITY_UPSCALER_MODE_CUSTOM)
     {
         quality->upscaler = tb_setting_choice_name(engine->graphics.upscaler, upscaler);
         quality->upscaler_mode = (tb_upscaler_mode)mode;

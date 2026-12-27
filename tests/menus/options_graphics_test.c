@@ -275,7 +275,7 @@ TB_TEST(options_graphics, a_line_is_its_choice)
     options_case made = {0};
 
     open_case(&made, true);
-    expect_values(&made, GRAPHICS "upscaler", "Built-in\nNVIDIA DLSS");
+    expect_values(&made, GRAPHICS "upscaler", "Automatic (Fake)\nBuilt-in\nNVIDIA DLSS");
     expect_values(&made, GRAPHICS "frame_generation", "Off\n2\xC3\x97\nAutomatic");
     TB_TEST_REQUIRE(tb_var_set_int(variable(&made, "frame_generation_position"), 2));
     update(&made);
@@ -320,14 +320,14 @@ TB_TEST(options_graphics, what_was_asked_for_and_cannot_run_is_explained)
     tb_upscaler_error why = {0};
 
     open_case(&made, false);
-    TB_TEST_REQUIRE_INT(tb_setting_set_choice(made.engine.graphics.upscaler, 1), ==, TB_SETTING_OK);
+    TB_TEST_REQUIRE_INT(tb_setting_set_choice(made.engine.graphics.upscaler, 2), ==, TB_SETTING_OK);
     tb_renderer_quality_from_settings(&made.engine, &quality);
     tb_renderer_set_quality(made.renderer, &quality);
     draw(&made, 1);
     update(&made);
     TB_TEST_EXPECT(!tb_renderer_upscaler_available(made.renderer, "dlss", &why));
     TB_TEST_EXPECT(shown(&made, GRAPHICS "upscaler"));
-    expect_values(&made, GRAPHICS "upscaler", "Built-in\nNVIDIA DLSS");
+    expect_values(&made, GRAPHICS "upscaler", "Automatic\nNVIDIA DLSS");
     TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "upscaler_position")), ==, 1);
     expect_note(&made, "Upscaler: too old");
     close_case(&made);
@@ -379,10 +379,10 @@ TB_TEST(options_graphics, it_follows_its_screen)
     open_case(&made, true);
     tb_options_menu_set_screen(made.menu, made.screen);
     update(&made);
-    TB_TEST_REQUIRE(tb_var_set_int(variable(&made, "upscaler_position"), 1));
+    TB_TEST_REQUIRE(tb_var_set_int(variable(&made, "upscaler_position"), 2));
     update(&made);
     TB_TEST_REQUIRE(tb_options_menu_apply(made.menu));
-    TB_TEST_EXPECT_UINT(tb_setting_choice(made.engine.graphics.upscaler), ==, 1u);
+    TB_TEST_EXPECT_UINT(tb_setting_choice(made.engine.graphics.upscaler), ==, 2u);
     tb_options_menu_set_screen(made.menu, TB_WIDGET_NONE);
     tb_options_menu_update(made.menu);
     close_case(&made);

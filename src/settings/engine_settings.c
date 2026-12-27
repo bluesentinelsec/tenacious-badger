@@ -93,7 +93,8 @@ static const char *const tb_engine_renderers[] = {"auto",   "d3d12", "d3d11",   
                                                   "opengl", "metal", "software", "null"};
 TB_STATIC_ASSERT(TB_COUNT_OF(tb_engine_renderers) == TB_RHI_BACKEND_COUNT,
                  "a renderer for each backend");
-static const char *const tb_engine_upscalers[] = {"native", "dlss", "fsr", "xess", "metalfx"};
+static const char *const tb_engine_upscalers[] = {"auto", "native", "dlss",
+                                                  "fsr",  "xess",   "metalfx"};
 static const char *const tb_engine_frame_generation[] = {"off", "2x", "3x",  "4x",
                                                          "5x",  "6x", "auto"};
 static const char *const tb_engine_low_latency[] = {"off", "on", "boost"};
@@ -150,7 +151,7 @@ TB_STATIC_ASSERT(TB_COUNT_OF(tb_engine_quality_groups) == TB_QUALITY_GROUP_COUNT
 /* The indices of the defaults that are not the first choice. */
 enum
 {
-    TB_ENGINE_UPSCALER_NATIVE = 0,
+    TB_ENGINE_UPSCALER_AUTOMATIC = 0,
     TB_ENGINE_FRAME_GENERATION_OFF = 0,
     TB_ENGINE_LOW_LATENCY_ON = 1,
     TB_ENGINE_LIGHTING_RASTER = 0,
@@ -393,9 +394,10 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
         0, 0, TB_ENGINE_MOST_HERTZ);
     engine->graphics.upscaler = TB_ENGINE_CHOICE(
         settings, "graphics.upscaler",
-        "What upscales and anti-aliases the rendered picture: the engine's own, or a vendor's "
-        "where the hardware has it.",
-        tb_engine_upscalers, TB_ENGINE_UPSCALER_NATIVE);
+        "What upscales and anti-aliases the rendered picture: native is the engine's own, the "
+        "others a vendor's where the hardware has it; auto takes a vendor's where one runs, and "
+        "the engine's own elsewhere.",
+        tb_engine_upscalers, TB_ENGINE_UPSCALER_AUTOMATIC);
     engine->graphics.upscaler_mode = TB_ENGINE_CHOICE(
         settings, "graphics.upscaler_mode",
         "How far the upscaler upscales: native renders at the output's resolution, quality to "

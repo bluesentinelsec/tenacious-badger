@@ -1512,3 +1512,10 @@ It works on D3D12 and Vulkan, which time the GPU, and
 `TB_ABI_VERSION` is 4, so rebuild modules and programs that link the shared
 library: structures of the renderer, the engine's settings, materials and
 animations have new fields. A module built for 3 is refused, with the reason.
+
+`graphics.upscaler` is `auto` by default: a vendor's upscaler where one runs, and
+the engine's own elsewhere. The options menu names the one it takes.
+`TB_UPSCALER_AUTOMATIC` asks a renderer for the same, and
+`tb_renderer_upscaler_automatic()` says which it would be. **Breaking:** the choices
+of the setting are numbered from `auto`, so code that sets it by index, and a layout
+of the options menu that lists the upscalers, take `Automatic` as the first.
