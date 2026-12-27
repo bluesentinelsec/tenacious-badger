@@ -155,6 +155,8 @@ static void tb_quality_check(const tb_renderer_quality *quality)
     TB_ASSERT_MSG(quality->render_scale >= TB_RENDERER_MIN_RENDER_SCALE &&
                       quality->render_scale <= TB_RENDERER_MAX_RENDER_SCALE,
                   "a render scale from 0.25 to 2");
+    TB_ASSERT_MSG(quality->sharpening >= 0.0f && quality->sharpening <= 1.0f,
+                  "sharpening from 0 to 1");
     TB_ASSERT_MSG(quality->max_lights >= 1, "at least one light");
     TB_ASSERT_MSG(quality->shadow_size <= TB_RENDERER_MAX_SHADOW_SIZE,
                   "shadows of at most TB_RENDERER_MAX_SHADOW_SIZE pixels a side");
@@ -260,6 +262,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
      * nothing upscales. A vendor's has modes and no scale of a player's
      * own, and the engine's stands in for one that cannot run. */
     quality->temporal_aa = quality->render_scale < 1.0f || taa;
+    quality->sharpening = (float)tb_setting_number(engine->graphics.sharpening);
     quality->ray_reconstruction = tb_setting_boolean(engine->graphics.ray_reconstruction);
     if (upscaler != 0 && mode < TB_QUALITY_UPSCALER_MODE_CUSTOM)
     {

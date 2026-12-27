@@ -390,3 +390,85 @@ TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_opengl)
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     the_upscaler_comes_near_the_picture_case();
 }
+
+/* The still scene once it has settled, at a quality. */
+static void settle(stage *opened, const tb_renderer_quality *quality, float *light)
+{
+    const instant still = {0.0f, 2.0f, false};
+
+    tb_renderer_set_quality(opened->renderer, quality);
+    tb_renderer_camera_cut(opened->renderer);
+    for (int frame = 0; frame <= SETTLED; frame++)
+    {
+        draw_instant(opened, still, 0, 0, frame == SETTLED);
+    }
+    keep_picture(opened, light, 1.0f);
+}
+
+/* The least and the most light of a picture. */
+static void range_of(const float *picture, float *least, float *most)
+{
+    *least = 1.0f;
+    *most = 0.0f;
+    for (size_t index = 0; index < (size_t)GOLDEN_WIDTH * GOLDEN_HEIGHT; index++)
+    {
+        *least = fminf(*least, picture[index]);
+        *most = fmaxf(*most, picture[index]);
+    }
+}
+
+/* Sharpening brings an upscaled picture nearer to what it stands for, with
+ * nothing darker or brighter than there was, and leaves alone a picture that
+ * no temporal pass softened. */
+static void sharpening_takes_back_what_upscaling_softened_case(void)
+{
+    const size_t size = (size_t)GOLDEN_WIDTH * GOLDEN_HEIGHT;
+    const instant still = {0.0f, 2.0f, false};
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    float least[2] = {0};
+    float most[2] = {0};
+    stage opened = {0};
+
+    open_stage(&opened); /* or the case is skipped, with nothing to free */
+    float *const pictures = tb_calloc(size * 5u, sizeof(float));
+    quality.shadow_size = 0;
+    quality.render_scale = 2.0f / 3.0f;
+    settle(&opened, &quality, &pictures[0]);
+    quality.sharpening = 0.5f;
+    settle(&opened, &quality, &pictures[size]);
+    draw_reference(&opened, still, &pictures[2u * size]);
+    TB_TEST_EXPECT_FLOAT(error_within(&pictures[size], &pictures[2u * size], 0.0f, 1.0f), <,
+                         error_within(&pictures[0], &pictures[2u * size], 0.0f, 1.0f) * 0.97);
+    range_of(&pictures[0], &least[0], &most[0]);
+    range_of(&pictures[size], &least[1], &most[1]);
+    TB_TEST_EXPECT_FLOAT(least[1], >=, least[0] - 0.01f);
+    TB_TEST_EXPECT_FLOAT(most[1], <=, most[0] + 0.01f);
+
+    quality.temporal_aa = false;
+    quality.sharpening = 0.0f;
+    settle(&opened, &quality, &pictures[3u * size]);
+    quality.sharpening = 1.0f;
+    settle(&opened, &quality, &pictures[4u * size]);
+    TB_TEST_EXPECT_FLOAT(error_within(&pictures[3u * size], &pictures[4u * size], 0.0f, 1.0f), ==,
+                         0.0);
+    close_stage(&opened);
+    tb_free(pictures);
+}
+
+TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    sharpening_takes_back_what_upscaling_softened_case();
+}
+
+TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    sharpening_takes_back_what_upscaling_softened_case();
+}
+
+TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    sharpening_takes_back_what_upscaling_softened_case();
+}

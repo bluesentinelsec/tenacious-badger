@@ -317,7 +317,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.upscaler` | `native`, `dlss`, `fsr`, `xess`, `metalfx` | `native` | the renderer: [`dlss`](renderer.md#nvidia-dlss) where it can run; `native`, its temporal anti-aliasing, stands in where it cannot, and for the others until they are written |
 | `graphics.upscaler_mode` | `native`, `quality`, `balanced`, `performance`, `ultra_performance`, `custom` | `quality` | [the renderer's render scale](renderer.md#quality-and-profiles) |
 | `graphics.ray_reconstruction` | boolean | `true` | [the renderer](renderer.md#nvidia-dlss): whether the upscaler denoises traced rays, where it does that; else the engine does |
-| `graphics.sharpening` | number, 0 to 1 | `0.5` | the renderer, to come |
+| `graphics.sharpening` | number, 0 to 1 | `0.5` | the renderer |
 | `graphics.frame_generation` | `off`, `2x`, `3x`, `4x`, `5x`, `6x`, `auto` | `off` | [the renderer](renderer.md#frame-generation): how many frames are shown for each rendered one |
 | `graphics.low_latency` | `off`, `on`, `boost` | `on` | [the renderer](renderer.md#low-latency): how soon a frame shows its input |
 | `graphics.lighting` | `raster`, `hybrid`, `path_tracing` | `raster` | [the renderer](renderer.md#ray-tracing): `hybrid` traces the effects below; `path_tracing` traces all of them, following light from surface to surface |
@@ -358,8 +358,8 @@ The upscaler's mode sets the render scale as the vendors' modes do (`native`
 renders at the output's resolution, `ultra_performance` at a third of it),
 and `custom` uses `graphics.render_scale`. `graphics.dynamic_resolution`
 lowers the render resolution from there while frames are slower than it
-asks. Sharpening is the upscaler's own where one runs, and the engine's
-otherwise.
+asks. `graphics.sharpening` takes back what the
+upscaler or temporal anti-aliasing softens, and does nothing without either.
 
 **Quality.** The eleven `graphics.*_quality` settings are quality groups, as
 Unreal's scalability groups are, and the overall quality of an options menu

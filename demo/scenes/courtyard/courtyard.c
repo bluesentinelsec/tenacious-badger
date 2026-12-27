@@ -160,6 +160,8 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     tb_renderer_hdr_output hdr = {0};
 
     quality.render_scale = courtyard_render_scale(scene->options.upscaling);
+    quality.sharpening =
+        (float)tb_setting_number(tb_host_context_engine_settings(context)->graphics.sharpening);
     if (scene->options.dlss != COURTYARD_OFF)
     {
         quality.upscaler = tb_upscaler_dlss()->name;

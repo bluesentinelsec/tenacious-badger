@@ -1497,3 +1497,8 @@ second texture of the output's size, and costs more of the GPU's time than befor
 
 The Vulkan backend times the GPU, as D3D12's does: it has
 `TB_RHI_FEATURE_TIMESTAMPS`, and the render graph gives each pass's time.
+
+`graphics.sharpening` sharpens the scene, by `tb_renderer_quality::sharpening`,
+where temporal anti-aliasing or an upscaler softened it. It is half by default for
+a program that draws by the engine's settings, and 0 in
+`TB_RENDERER_QUALITY_INIT`.

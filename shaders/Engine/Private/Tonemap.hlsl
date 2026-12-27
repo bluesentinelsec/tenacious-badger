@@ -5,6 +5,12 @@
 // it as sRGB. It is drawn into the viewport's rectangle of the swap chain,
 // whose top left is Origin.
 //
+// Sharpen, above 0, takes back the softness a temporal pass leaves: each pixel
+// goes away from the average of the four beside it, as light over one plus its
+// greatest channel, where bright and dark count alike. It stays within the
+// darkest and the brightest of the five, so an edge grows steeper and gains no
+// outline.
+//
 // In high dynamic range, Peak is how many times brighter than the interface's
 // white the display can be: the curve is the same up to half of white, and goes on
 // from there in a shoulder that ends at the peak in white's place. The encoding
@@ -12,6 +18,7 @@
 struct ToneConstants
 {
     uint Scene; float Exposure; uint Sampler; float Peak; float2 Inverse; float2 Origin;
+    float Sharpen;
 };
 ConstantBuffer<ToneConstants> Tone : register(b0);
 struct VertexOut { float4 Position : SV_Position; };
@@ -41,13 +48,40 @@ float3 ToSRGB(float3 c)
 {
     return select(c <= 0.0031308, c * 12.92, 1.055 * pow(c, 1.0 / 2.4) - 0.055);
 }
+float3 Even(float3 light)
+{
+    const float3 c = max(light, 0.0) * Tone.Exposure;
+    return c / (1.0 + max(c.r, max(c.g, c.b)));
+}
+float3 Sharpened(Texture2D<float4> scene, SamplerState filter, float2 uv)
+{
+    const float2 across = float2(Tone.Inverse.x, 0.0);
+    const float2 down = float2(0.0, Tone.Inverse.y);
+    const float3 middle = Even(scene.SampleLevel(filter, uv, 0).rgb);
+    const float3 left = Even(scene.SampleLevel(filter, uv - across, 0).rgb);
+    const float3 right = Even(scene.SampleLevel(filter, uv + across, 0).rgb);
+    const float3 above = Even(scene.SampleLevel(filter, uv - down, 0).rgb);
+    const float3 below = Even(scene.SampleLevel(filter, uv + down, 0).rgb);
+    const float3 low = min(middle, min(min(left, right), min(above, below)));
+    const float3 high = max(middle, max(max(left, right), max(above, below)));
+    const float3 beside = (left + right + above + below) * 0.25;
+    const float3 even = clamp(middle + (middle - beside) * Tone.Sharpen, low, high);
+    return even / (1.0 - max(even.r, max(even.g, even.b)));
+}
 float4 MainPS(VertexOut input) : SV_Target
 {
     Texture2D<float4> scene = ResourceDescriptorHeap[Tone.Scene];
     SamplerState filter = SamplerDescriptorHeap[Tone.Sampler];
     const float2 uv = (input.Position.xy - Tone.Origin) * Tone.Inverse;
-    const float3 color = max(scene.SampleLevel(filter, uv, 0).rgb, 0.0);
-    const float3 light = color * Tone.Exposure;
+    float3 light = float3(0, 0, 0);
+    if (Tone.Sharpen > 0.0)
+    {
+        light = Sharpened(scene, filter, uv);
+    }
+    else
+    {
+        light = max(scene.SampleLevel(filter, uv, 0).rgb, 0.0) * Tone.Exposure;
+    }
     if (Tone.Peak > 1.0)
     {
         return float4(ToSRGB(FilmicToPeak(light, Tone.Peak)), 1);

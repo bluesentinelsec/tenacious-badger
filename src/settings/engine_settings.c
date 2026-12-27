@@ -407,7 +407,8 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
         "Leave the denoising of traced rays to the upscaler, where it does that.", true);
     engine->graphics.sharpening = tb_engine_number(
         settings, "graphics.sharpening",
-        "How much the picture is sharpened, by the upscaler where one runs.", 0.5, 0.0, 1.0);
+        "How much of the softness the upscaler or temporal anti-aliasing leaves is taken back.",
+        0.5, 0.0, 1.0);
     engine->graphics.frame_generation = TB_ENGINE_CHOICE(
         settings, "graphics.frame_generation",
         "How many frames are shown for each rendered one, the others generated, where the "
