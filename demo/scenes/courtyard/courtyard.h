@@ -41,9 +41,11 @@ typedef struct courtyard_options
     /* Low traces shadows; medium, reflections too; high, bounced light too;
      * ultra follows paths of light. */
     courtyard_level ray_tracing;
-    courtyard_level upscaling; /* low draws the fewest pixels; off draws them all */
-    courtyard_level dlss;      /* the same, by NVIDIA's; off leaves it to `upscaling` */
-    bool reconstruction;       /* DLSS denoises the rays, not the engine */
+    courtyard_level upscaling;      /* low draws the fewest pixels; off draws them all */
+    courtyard_level dlss;           /* the same, by NVIDIA's; off leaves it to `upscaling` */
+    bool reconstruction;            /* DLSS denoises the rays, not the engine */
+    tb_frame_generation generation; /* frames shown between the rendered ones */
+    tb_latency_mode latency;
     courtyard_sky sky;
     bool output_4k; /* 3840 by 2160, scaled to the window; else the window's own pixels */
     bool moving;

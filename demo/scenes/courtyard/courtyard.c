@@ -61,19 +61,23 @@ float courtyard_render_scale(courtyard_level level)
 static bool courtyard_create(tb_host_context *context, void **state)
 {
     courtyard_scene *const scene = tb_calloc(1, sizeof(*scene));
+    const tb_engine_settings *const engine = tb_host_context_engine_settings(context);
     tb_rhi_device_info info = {0};
 
     *state = scene;
     tb_rhi_device_info_of(tb_renderer_device(tb_host_context_renderer(context)), &info);
-    scene->options = (courtyard_options){.shadows = COURTYARD_HIGH,
-                                         .ray_tracing = COURTYARD_HIGH,
-                                         .upscaling = COURTYARD_HIGH,
-                                         .dlss = COURTYARD_HIGH,
-                                         .reconstruction = true,
-                                         .sky = COURTYARD_SKY_DAY,
-                                         .output_4k = !info.software,
-                                         .moving = true,
-                                         .tour = true};
+    scene->options =
+        (courtyard_options){.shadows = COURTYARD_HIGH,
+                            .ray_tracing = COURTYARD_HIGH,
+                            .upscaling = COURTYARD_HIGH,
+                            .dlss = COURTYARD_HIGH,
+                            .reconstruction = true,
+                            .generation = tb_renderer_frame_generation_from_settings(engine),
+                            .latency = tb_renderer_latency_from_settings(engine),
+                            .sky = COURTYARD_SKY_DAY,
+                            .output_4k = !info.software,
+                            .moving = true,
+                            .tour = true};
     scene->other = scene->options;
     scene->other.shadows = courtyard_presets[0].shadows;
     scene->other.ray_tracing = courtyard_presets[0].ray_tracing;
@@ -167,6 +171,8 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     quality.ray_reconstruction = scene->options.reconstruction;
     quality.path_tracing = scene->options.ray_tracing >= COURTYARD_ULTRA;
     tb_renderer_set_quality(renderer, &quality);
+    tb_renderer_set_frame_generation(renderer, scene->options.generation);
+    tb_renderer_set_latency(renderer, scene->options.latency);
     if (scene->options.output_4k)
     {
         policy.design_width = COURTYARD_WIDTH;
@@ -255,6 +261,16 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_N)
     {
         options->reconstruction = !options->reconstruction;
+    }
+    else if (key == TB_KEY_L)
+    {
+        options->latency = (tb_latency_mode)((options->latency + 1) % (TB_LATENCY_BOOST + 1));
+    }
+    else if (key == TB_KEY_G)
+    {
+        options->generation = options->generation == TB_FRAME_GENERATION_OFF
+                                  ? TB_FRAME_GENERATION_2X
+                                  : TB_FRAME_GENERATION_OFF;
     }
     else if (key == TB_KEY_S)
     {

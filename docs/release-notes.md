@@ -1443,3 +1443,7 @@ RTX 40, and more on newer ones, through D3D12: `tb_frame_generator_dlss()`, or
 generator of your own takes two more parameters. A `tb_rhi_swap_chain_hook` has a
 new `make`, called with what makes a swap chain before one is made; leave it
 `NULL` where you have no use for it.
+
+The courtyard demo turns frame generation on and off with G and goes through the
+low latency modes with L. Its panel says how many frames a second are rendered
+and how many are shown.
