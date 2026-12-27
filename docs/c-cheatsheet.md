@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3196 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3197 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4033,6 +4033,8 @@ Headers that tools/c_cheatsheet.py does not place in a group yet.
 ### `badger/latency.h`
 
 Low latency: how soon a frame shows the input it was made from.
+
+- `const tb_latency_reducer *tb_latency_reflex(void)`: NVIDIA Reflex
 
 ### `badger/regex.h`
 

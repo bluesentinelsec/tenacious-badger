@@ -102,7 +102,7 @@ typedef struct tb_latency_reducer
      * @param[out] error Required: receives why not, when it could not.
      * @return Whether it could. */
     bool (*available)(tb_rhi_device *device, tb_latency_error *error);
-    /** Start it on a device, in #TB_LATENCY_OFF.
+    /** Start it on a device, in #TB_LATENCY_OFF, with the GPU idle.
      * @param device Required; outlives the state.
      * @param log Where it writes; may be NULL; borrowed until `destroy`.
      * @param[out] state Required: receives what the other functions are given.
@@ -134,5 +134,17 @@ typedef struct tb_latency_reducer
      * @return Whether there is one. */
     bool (*report)(void *state, tb_latency_report *report);
 } tb_latency_reducer;
+
+/**
+ * @brief NVIDIA Reflex: the GPU's driver decides when a frame begins, on a
+ * GeForce through Direct3D 12 on Windows. Its libraries are not part of the
+ * engine: they are loaded from the directory `streamline` beside the program
+ * (tools/fetch_streamline.py), and where they are missing, as on every other
+ * platform, it is unavailable and says so.
+ * @return The reducer, for tb_renderer_add_latency_reducer(); never NULL, and valid for as long
+ * as the program runs.
+ * @par Threading Thread-safe.
+ */
+TB_API const tb_latency_reducer *tb_latency_reflex(void);
 
 #endif

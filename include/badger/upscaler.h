@@ -76,6 +76,9 @@ typedef struct tb_upscaler_frame
 {
     /** To record into, outside a pass. */
     tb_rhi_command_list *list;
+    /** The frame's number, more than any before: the one a latency reducer on
+     * the same device is told of the frame by (badger/latency.h). */
+    uint64_t frame;
     /** The scene's linear light, jittered, before tone mapping; in
      * #TB_RHI_STATE_SHADER_READ. */
     tb_rhi_texture color;

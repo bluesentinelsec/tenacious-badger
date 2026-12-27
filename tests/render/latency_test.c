@@ -310,3 +310,24 @@ TB_TEST(latency, the_setting_names_a_mode)
     TB_TEST_EXPECT_INT(tb_renderer_latency_from_settings(&engine), ==, TB_LATENCY_BOOST);
     tb_settings_destroy(settings);
 }
+
+/* Reflex is there to be named on every platform, and where it cannot run, as on
+ * a device that is not Direct3D 12's, it says why and makes nothing. */
+TB_TEST(latency, reflex_says_why_it_does_not_run)
+{
+    const tb_latency_reducer *const reflex = tb_latency_reflex();
+    const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_NULL};
+    tb_rhi_device *device = NULL;
+    tb_latency_error error = {0};
+    void *state = &reducer;
+
+    TB_TEST_EXPECT_STRING(reflex->name, ==, "reflex");
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create(&options, &device, NULL), ==, TB_RHI_OK);
+    TB_TEST_EXPECT(!reflex->available(device, &error));
+    TB_TEST_EXPECT(tb_str_find(error.message, 0, TB_STR_END, "Direct3D 12") != TB_STR_NOT_FOUND);
+    error = (tb_latency_error){0};
+    TB_TEST_EXPECT(!reflex->create(device, NULL, &state, &error));
+    TB_TEST_EXPECT(state == NULL);
+    TB_TEST_EXPECT(tb_str_find(error.message, 0, TB_STR_END, "Direct3D 12") != TB_STR_NOT_FOUND);
+    tb_rhi_device_destroy(device);
+}
