@@ -179,6 +179,8 @@ static void tb_rhi_build_one(tb_rhi_command_list *list, const tb_rhi_acceleratio
                   "a build of other geometries than the structure was made for");
     TB_ASSERT_MSG(build->instance_count <= kept->max_instances,
                   "more instances than the structure was made for");
+    TB_ASSERT_MSG(!ref.top || build->instance_count != 0,
+                  "a scene of no instances; one of a mask of 0 is met by no ray");
     TB_ASSERT_MSG(!build->update || (kept->flags & TB_RHI_ACCELERATION_UPDATABLE) != 0,
                   "an update of a structure not made for them");
     TB_ASSERT_MSG((scratch->desc.buffer.usage & TB_RHI_BUFFER_STORAGE) != 0,
@@ -195,7 +197,7 @@ static void tb_rhi_build_one(tb_rhi_command_list *list, const tb_rhi_acceleratio
             .vertices = tb_rhi_geometry_buffer(device, geometry->vertices),
             .indices = tb_rhi_geometry_buffer(device, geometry->indices)};
     }
-    if (build->instance_count != 0)
+    if (ref.top)
     {
         tb_rhi_build_instances(device, build, &ref);
     }

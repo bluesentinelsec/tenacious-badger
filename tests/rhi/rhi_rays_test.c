@@ -134,9 +134,6 @@ TB_TEST(rhi_rays, a_scene_builds_and_has_an_index)
                                                                 .scratch = opened.scratch,
                                                                 .scratch_offset = 256},
                                    1);
-    /* A scene of nothing is a scene. */
-    tb_rhi_cmd_build_accelerations(
-        list, &(tb_rhi_acceleration_build){.target = opened.top, .scratch = opened.scratch}, 1);
     TB_TEST_EXPECT_UINT(tb_rhi_submit(opened.device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_rhi_wait(opened.device, submission), ==, TB_RHI_OK);
     close_rays(&opened);
@@ -231,12 +228,17 @@ TB_TEST(rhi_rays, mistaken_builds_violate_the_contract)
     made.build = (tb_rhi_acceleration_build){
         .target = opened.top, .instance_count = 5, .scratch = opened.scratch};
     TB_TEST_EXPECT_TRAP(build_mistaken, &made, "more instances");
+    made.build.instance_count = 0;
+    TB_TEST_EXPECT_TRAP(build_mistaken, &made, "a scene of no instances");
     made.build.instance_count = 4;
     made.build.instances = opened.instances;
     made.build.instance_offset = 16;
     TB_TEST_EXPECT_TRAP(build_mistaken, &made, "instances off their buffer");
-    made.build = (tb_rhi_acceleration_build){
-        .target = opened.top, .scratch = opened.scratch, .update = true};
+    made.build = (tb_rhi_acceleration_build){.target = opened.top,
+                                             .instances = opened.instances,
+                                             .instance_count = 1,
+                                             .scratch = opened.scratch,
+                                             .update = true};
     TB_TEST_EXPECT_TRAP(build_mistaken, &made, "an update of a structure");
     made.build.update = false;
     made.build.scratch_offset = 16;
