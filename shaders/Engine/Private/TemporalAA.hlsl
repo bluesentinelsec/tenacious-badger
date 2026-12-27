@@ -10,7 +10,7 @@
 // rest (Karis, "High Quality Temporal Supersampling", 2014).
 //
 // The past. A pixel's place in the last frame comes from the motion of the
-// nearest depth of the 3x3 samples around it (depth is reversed, so the
+// nearest depth of the samples around it (depth is reversed, so the
 // greatest), which is the camera's and the object's; or, where no mesh was
 // drawn, from this frame's unjittered clip to the last's, the camera's alone.
 // The history is read there by a cubic, since a bilinear sample taken every
@@ -48,9 +48,8 @@ static const float AroundFalloff = 0.8;
 static const float LeastMoving = 0.4;
 // How far from the pixel the history's average is taken, in the render's.
 static const float AroundReach = 0.75;
-// Deviations from the neighborhood's mean that its box reaches, within its
-// lowest and highest.
-static const float BoxDeviations = 2.0;
+// How much of the neighborhood's range of luma stands for its deviation.
+static const float DeviationOfRange = 0.42;
 // How much nearer the last frame's depth is than expected where it covered
 // what is seen now, and the least pixels it moved apart from it, squared.
 static const float NearerThanExpected = 1.003;
@@ -114,34 +113,39 @@ PixelOut MainPS(VertexOut input)
     float detail_weight = 0.0;
     float wide_weight = 0.0;
     float around_weight = 0.0;
-    float3 mean = float3(0, 0, 0);
-    float3 square = float3(0, 0, 0);
     float3 low = float3(1e30, 1e30, 1e30);
     float3 high = float3(-1e30, -1e30, -1e30);
     float nearest = 0.0;
     int3 nearest_at = int3(middle, 0);
+    // Each Gaussian is the product of one along x and one along y.
+    const float3 falloff = float3(DetailFalloff * ratio * ratio, WideFalloff, AroundFalloff);
+    const float2 to_middle = float2(middle) + 0.5 - place;
+    const float2 to_left = to_middle - 1.0;
+    const float2 to_right = to_middle + 1.0;
+    const float3 column0 = exp(-falloff * (to_left.x * to_left.x));
+    const float3 column1 = exp(-falloff * (to_middle.x * to_middle.x));
+    const float3 column2 = exp(-falloff * (to_right.x * to_right.x));
+    const float3 row0 = exp(-falloff * (to_left.y * to_left.y));
+    const float3 row1 = exp(-falloff * (to_middle.y * to_middle.y));
+    const float3 row2 = exp(-falloff * (to_right.y * to_right.y));
     for (int y = -1; y <= 1; y++)
     {
         for (int x = -1; x <= 1; x++)
         {
             const int3 at = int3(clamp(middle + int2(x, y), int2(0, 0), last), 0);
             const float3 color = Weigh(scene.Load(at).rgb);
-            const float2 offset = float2(middle + int2(x, y)) + 0.5 - place;
-            const float apart = dot(offset, offset);
-            const float detail_share = exp(-DetailFalloff * apart * ratio * ratio);
-            const float wide_share = exp(-WideFalloff * apart);
-            const float around_share = exp(-AroundFalloff * apart);
-            detail += color * detail_share;
-            detail_weight += detail_share;
-            wide += color * wide_share;
-            wide_weight += wide_share;
-            around += color * around_share;
-            around_weight += around_share;
-            mean += color;
-            square += color * color;
+            const float3 shares = (x < 0 ? column0 : (x == 0 ? column1 : column2)) *
+                                  (y < 0 ? row0 : (y == 0 ? row1 : row2));
+            detail += color * shares.x;
+            detail_weight += shares.x;
+            wide += color * shares.y;
+            wide_weight += shares.y;
+            around += color * shares.z;
+            around_weight += shares.z;
             low = min(low, color);
             high = max(high, color);
-            const float away = depth.Load(at);
+            // The middle's depth and the corners' find an edge as all nine do.
+            const float away = (x == 0) == (y == 0) ? depth.Load(at) : 0.0;
             if (away > nearest)
             {
                 nearest = away;
@@ -152,8 +156,7 @@ PixelOut MainPS(VertexOut input)
     detail /= max(detail_weight, 1e-6);
     wide /= wide_weight;
     around /= around_weight;
-    mean /= 9.0;
-    const float3 spread = sqrt(max(square / 9.0 - mean * mean, 0.0));
+    const float spread = (high.x - low.x) * DeviationOfRange;
 
     const float2 ndc = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     const float4 before = mul(Temporal.ClipToPrevious, float4(ndc, nearest, 1));
@@ -178,22 +181,12 @@ PixelOut MainPS(VertexOut input)
         const float2 before_texel = before_uv * Temporal.OutputSize.xy - 0.5;
         const float2 corner = floor(before_texel);
 
-        // The farthest of the four surfaces that were there.
+        // The farther of two of the four surfaces that were there.
         const int2 end = int2(Temporal.OutputSize.xy) - 1;
         const int2 near_corner = clamp(int2(corner), int2(0, 0), end);
         const int2 far_corner = clamp(int2(corner) + 1, int2(0, 0), end);
         float4 then = history_surface.Load(int3(near_corner, 0));
-        const float4 right = history_surface.Load(int3(far_corner.x, near_corner.y, 0));
-        const float4 below = history_surface.Load(int3(near_corner.x, far_corner.y, 0));
         const float4 across = history_surface.Load(int3(far_corner, 0));
-        if (right.x < then.x)
-        {
-            then = right;
-        }
-        if (below.x < then.x)
-        {
-            then = below;
-        }
         if (across.x < then.x)
         {
             then = across;
@@ -237,13 +230,11 @@ PixelOut MainPS(VertexOut input)
 
         const float3 change = around - (beside0 + beside1 + beside2 + beside3 + past) / 5.0;
         const float changed = max(abs(change.x), max(abs(change.y), abs(change.z)));
-        const float distrust = saturate(changed / (0.04 + spread.x) * 2.0 - 1.0);
-        const float3 held = clamp(past, max(low, mean - spread * BoxDeviations),
-                                  min(high, mean + spread * BoxDeviations));
-        past = lerp(past, held, distrust);
+        const float distrust = saturate(changed / (0.04 + spread) * 2.0 - 1.0);
+        past = lerp(past, clamp(past, low, high), distrust);
 
         speed = saturate(length((before_uv - uv) * Temporal.OutputSize.xy) * 2.0);
-        doubt = lerp(then.w, clamp(change.x / (0.02 + 0.3 * spread.x), -2.0, 2.0), 0.25);
+        doubt = lerp(then.w, clamp(change.x / (0.02 + 0.3 * spread), -2.0, 2.0), 0.25);
         gathered = uncovered ? 0.0 : center.a;
         gathered = min(gathered, lerp(LongestStill, 1.0, saturate(abs(doubt) * 2.5 - 1.0)));
         gathered = min(gathered, lerp(LongestStill, LongestMoving, speed));
