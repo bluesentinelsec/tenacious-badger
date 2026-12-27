@@ -253,6 +253,7 @@ typedef struct tb_renderer_generation
     uint32_t generated;               /* what the generator was last told */
     bool automatic;
     const char *resting; /* why it was told 0; NULL where it was not */
+    uint32_t most;       /* what one said it makes on this device; 0 until one has run */
     uint64_t rendered;
     uint64_t shown;
 } tb_renderer_generation;

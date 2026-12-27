@@ -307,6 +307,7 @@ set(TB_TEST_CASE_SOURCES
     gui/gui_file_test.c
     gui/gui_files_test.c
     gui/gui_fixture.c
+    menus/options_graphics_test.c
     menus/options_menu_test.c
     menus/game_menus_test.c
     host/host_test.c

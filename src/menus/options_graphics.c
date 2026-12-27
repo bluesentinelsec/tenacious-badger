@@ -1,0 +1,348 @@
+/* The rows of the options menu's Graphics tab that depend on the machine. Each
+ * list's text is the layout file's, a line for each choice of its setting, so
+ * that a game translates or reorders none of it here; what is offered is the
+ * lines whose choices can run. */
+#include "options_graphics.h"
+
+#include "badger/engine_settings.h"
+#include "badger/fmt.h"
+#include "badger/memory.h"
+#include "badger/settings.h"
+#include "badger/str.h"
+#include "badger/text.h"
+#include "badger/text_builder.h"
+
+#define TB_OPTIONS_GRAPHICS_PATH "panel/tabs/graphics/"
+#define TB_OPTIONS_GRAPHICS_NOTE TB_OPTIONS_GRAPHICS_PATH "note"
+#define TB_OPTIONS_GRAPHICS_RECONSTRUCTION TB_OPTIONS_GRAPHICS_PATH "ray_reconstruction"
+#define TB_OPTIONS_GRAPHICS_PATH_CAPACITY 96
+#define TB_OPTIONS_NOTE_CAPACITY 512
+
+/* Whether a choice of a setting can run. The first of each can everywhere. */
+typedef bool tb_options_offers(const tb_options_graphics *graphics, const tb_setting *setting,
+                               size_t choice);
+
+static bool tb_options_offers_upscaler(const tb_options_graphics *graphics,
+                                       const tb_setting *setting, size_t choice)
+{
+    return tb_renderer_upscaler_available(graphics->renderer,
+                                          tb_setting_choice_name(setting, choice), NULL);
+}
+
+static bool tb_options_offers_lighting(const tb_options_graphics *graphics,
+                                       const tb_setting *setting, size_t choice)
+{
+    tb_renderer_capabilities capabilities = {0};
+
+    (void)setting;
+    (void)choice;
+    tb_renderer_capabilities_of(graphics->renderer, &capabilities);
+    return capabilities.ray_tracing;
+}
+
+static bool tb_options_offers_generation(const tb_options_graphics *graphics,
+                                         const tb_setting *setting, size_t choice)
+{
+    const uint32_t most = tb_renderer_frame_generation_most(graphics->renderer, NULL);
+
+    (void)setting;
+    return choice == TB_FRAME_GENERATION_AUTO ? most > 0 : choice <= most;
+}
+
+static bool tb_options_offers_latency(const tb_options_graphics *graphics,
+                                      const tb_setting *setting, size_t choice)
+{
+    (void)setting;
+    return choice < TB_LATENCY_BOOST ||
+           tb_renderer_latency_reducer_available(graphics->renderer, NULL);
+}
+
+/* Each list: the widget, whose label is of its name and `_label`; the variable
+ * bound to the setting; and the widget's own variable. */
+static const struct
+{
+    const char *widget;
+    const char *chosen;
+    const char *position;
+    tb_options_offers *offers;
+} tb_options_lists[TB_OPTIONS_LIST_COUNT] = {
+    {"lighting", "lighting", "lighting_position", tb_options_offers_lighting},
+    {"upscaler", "upscaler", "upscaler_position", tb_options_offers_upscaler},
+    {"frame_generation", "frame_generation", "frame_generation_position",
+     tb_options_offers_generation},
+    {"low_latency", "low_latency", "low_latency_position", tb_options_offers_latency},
+};
+
+static tb_widget tb_options_graphics_find(const tb_options_graphics *graphics, const char *name,
+                                          const char *suffix)
+{
+    char path[TB_OPTIONS_GRAPHICS_PATH_CAPACITY] = {0};
+
+    (void)tb_fmt_buffer(path, sizeof(path), TB_OPTIONS_GRAPHICS_PATH "%s%s", name, suffix);
+    return tb_widget_find(graphics->screen, path);
+}
+
+static void tb_options_show(tb_widget widget, bool shown)
+{
+    if (tb_widget_alive(widget))
+    {
+        tb_widget_set_visible(widget, shown);
+    }
+}
+
+/* Move the widget to its setting's choice; false where that is not offered. */
+static bool tb_options_list_place(const tb_options_list *list)
+{
+    const size_t chosen = (size_t)tb_var_get_int(list->chosen);
+
+    for (size_t line = 0; line < list->offered_count; line++)
+    {
+        if (list->offered[line] == chosen)
+        {
+            (void)tb_var_set_int(list->position, (int32_t)line);
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Offer the choices that can run, and the one that is set whether it can or
+ * not, so that the row never names another. */
+static void tb_options_list_fill(tb_options_list *list)
+{
+    const tb_options_graphics *const graphics = list->graphics;
+    const char *const name = tb_options_lists[list->index].widget;
+    const tb_widget widget = tb_options_graphics_find(graphics, name, "");
+    const size_t chosen = (size_t)tb_var_get_int(list->chosen);
+    tb_text_builder values = {0};
+    size_t start = 0;
+
+    list->offered_count = 0;
+    for (size_t choice = 0; choice < TB_OPTIONS_LIST_CAPACITY; choice++)
+    {
+        const size_t found = tb_str_find(list->texts, start, TB_STR_END, "\n");
+        const size_t end = found == TB_STR_NOT_FOUND ? tb_str_length(list->texts) : found;
+
+        if (choice == 0 || choice == chosen ||
+            (graphics->renderer != NULL &&
+             tb_options_lists[list->index].offers(graphics, tb_var_setting(list->chosen), choice)))
+        {
+            if (list->offered_count > 0)
+            {
+                tb_text_builder_append(&values, tb_text_from_cstr("\n"));
+            }
+            tb_text_builder_append(&values, tb_text_make(list->texts + start, end - start));
+            list->offered[list->offered_count] = choice;
+            list->offered_count++;
+        }
+        if (found == TB_STR_NOT_FOUND)
+        {
+            break;
+        }
+        start = end + 1;
+    }
+    (void)tb_widget_set(widget, "values",
+                        &(tb_gui_value){TB_GUI_TYPE_TEXT, {.text = tb_text_builder_text(&values)}});
+    tb_text_builder_release(&values);
+    (void)tb_options_list_place(list);
+    tb_options_show(widget, list->offered_count > 1);
+    tb_options_show(tb_options_graphics_find(graphics, name, "_label"), list->offered_count > 1);
+}
+
+/* The setting's choice moved: by the widget, by Revert or by Defaults. */
+static void tb_options_on_chosen(tb_var var, void *user)
+{
+    tb_options_list *const list = user;
+
+    (void)var;
+    if (!tb_options_list_place(list))
+    {
+        tb_options_list_fill(list);
+    }
+}
+
+/* The player took a line of the widget's. */
+static void tb_options_on_position(tb_var var, void *user)
+{
+    const tb_options_list *const list = user;
+    const size_t line = (size_t)tb_var_get_int(var);
+
+    if (line < list->offered_count)
+    {
+        (void)tb_var_set_int(list->chosen, (int32_t)list->offered[line]);
+    }
+}
+
+/* What the lists are filled for. */
+static void tb_options_graphics_read(const tb_options_graphics *graphics, tb_rhi_backend *backend,
+                                     uint32_t *most_generated)
+{
+    tb_rhi_device_info info = {0};
+
+    *backend = TB_RHI_BACKEND_NULL;
+    *most_generated = 0;
+    if (graphics->renderer != NULL)
+    {
+        tb_rhi_device_info_of(tb_renderer_device(graphics->renderer), &info);
+        *backend = info.backend;
+        *most_generated = tb_renderer_frame_generation_most(graphics->renderer, NULL);
+    }
+}
+
+static void tb_options_graphics_fill(tb_options_graphics *graphics)
+{
+    bool reconstructs = false;
+
+    for (size_t index = 0; index < TB_OPTIONS_LIST_COUNT; index++)
+    {
+        if (graphics->lists[index].texts != NULL)
+        {
+            tb_options_list_fill(&graphics->lists[index]);
+        }
+    }
+    if (graphics->renderer != NULL)
+    {
+        const tb_upscaler *upscalers[TB_RENDERER_MAX_UPSCALERS] = {0};
+        tb_renderer_capabilities capabilities = {0};
+        const size_t count =
+            tb_renderer_upscalers(graphics->renderer, upscalers, TB_RENDERER_MAX_UPSCALERS);
+
+        tb_renderer_capabilities_of(graphics->renderer, &capabilities);
+        for (size_t index = 0; index < count && capabilities.ray_tracing; index++)
+        {
+            reconstructs =
+                reconstructs ||
+                (upscalers[index]->denoises != NULL &&
+                 tb_renderer_upscaler_available(graphics->renderer, upscalers[index]->name, NULL));
+        }
+    }
+    tb_options_show(tb_widget_find(graphics->screen, TB_OPTIONS_GRAPHICS_RECONSTRUCTION),
+                    reconstructs);
+}
+
+/* Take a row, where the screen has it whole. */
+static void tb_options_list_open(tb_options_graphics *graphics, size_t index)
+{
+    tb_options_list *const list = &graphics->lists[index];
+    const tb_widget widget = tb_options_graphics_find(graphics, tb_options_lists[index].widget, "");
+    tb_gui_value values = {0};
+
+    *list = (tb_options_list){
+        .graphics = graphics,
+        .index = index,
+        .chosen = tb_gui_find_var(graphics->gui, tb_options_lists[index].chosen),
+        .position = tb_gui_find_var(graphics->gui, tb_options_lists[index].position)};
+    if (!tb_widget_alive(widget) || tb_var_setting(list->chosen) == NULL ||
+        !tb_var_trace(list->position, tb_options_on_position, list))
+    {
+        return;
+    }
+    (void)tb_var_trace(list->chosen, tb_options_on_chosen, list);
+    if (tb_widget_get(widget, "values", &values) && values.type == TB_GUI_TYPE_TEXT)
+    {
+        list->texts = tb_text_to_cstr(NULL, values.text);
+    }
+}
+
+void tb_options_graphics_close(tb_options_graphics *graphics)
+{
+    for (size_t index = 0; index < TB_OPTIONS_LIST_COUNT; index++)
+    {
+        tb_options_list *const list = &graphics->lists[index];
+
+        (void)tb_var_untrace(list->position, tb_options_on_position, list);
+        (void)tb_var_untrace(list->chosen, tb_options_on_chosen, list);
+        tb_free(list->texts);
+        *list = (tb_options_list){0};
+    }
+}
+
+void tb_options_graphics_open(tb_options_graphics *graphics, tb_gui *gui, tb_widget screen,
+                              const tb_engine_settings *engine, tb_renderer *renderer)
+{
+    tb_options_graphics_close(graphics);
+    graphics->gui = gui;
+    graphics->screen = screen;
+    graphics->engine = engine;
+    graphics->renderer = renderer;
+    for (size_t index = 0; index < TB_OPTIONS_LIST_COUNT; index++)
+    {
+        tb_options_list_open(graphics, index);
+    }
+    tb_options_graphics_read(graphics, &graphics->backend, &graphics->most_generated);
+    tb_options_graphics_fill(graphics);
+}
+
+/* Why what was asked for does not run: of rays, an upscaler and generated
+ * frames, the first that does not, after its row's own label. */
+static void tb_options_graphics_explain(const tb_options_graphics *graphics, char *text,
+                                        size_t capacity)
+{
+    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_upscaler_status upscaler = {0};
+    tb_renderer_generation_status generation = {0};
+
+    if (graphics->renderer == NULL)
+    {
+        return;
+    }
+    tb_renderer_capabilities_of(graphics->renderer, &capabilities);
+    tb_renderer_upscaler_status_of(graphics->renderer, &upscaler);
+    tb_renderer_generation_status_of(graphics->renderer, &generation);
+    /* The renderer tells of the quality it can do, and not of rays asked for. */
+    const bool rays = tb_setting_choice(graphics->engine->graphics.lighting) != 0;
+    const char *why = generation.why_not.message;
+    const char *row = "frame_generation";
+    if (rays && !capabilities.ray_tracing)
+    {
+        why = capabilities.ray_tracing_reason;
+        row = "lighting";
+    }
+    else if (upscaler.why_not.message[0] != '\0')
+    {
+        why = upscaler.why_not.message;
+        row = "upscaler";
+    }
+    if (why[0] == '\0')
+    {
+        return;
+    }
+    const tb_widget label = tb_options_graphics_find(graphics, row, "_label");
+    const tb_text subject = tb_widget_alive(label) ? tb_widget_text(label) : (tb_text){0};
+    (void)tb_fmt_buffer(text, capacity, "%.*s%s%s", (int)subject.length,
+                        subject.length > 0 ? subject.bytes : "", subject.length > 0 ? ": " : "",
+                        why);
+}
+
+void tb_options_graphics_update(tb_options_graphics *graphics)
+{
+    const tb_widget note = tb_widget_find(graphics->screen, TB_OPTIONS_GRAPHICS_NOTE);
+    char text[TB_OPTIONS_NOTE_CAPACITY] = {0};
+    tb_rhi_backend backend = TB_RHI_BACKEND_NULL;
+    uint32_t most_generated = 0;
+
+    if (!tb_widget_alive(graphics->screen) || !tb_widget_visible(graphics->screen))
+    {
+        return;
+    }
+    tb_options_graphics_read(graphics, &backend, &most_generated);
+    if (backend != graphics->backend || most_generated != graphics->most_generated)
+    {
+        graphics->backend = backend;
+        graphics->most_generated = most_generated;
+        tb_options_graphics_fill(graphics);
+    }
+    if (!tb_widget_alive(note))
+    {
+        return;
+    }
+    tb_options_graphics_explain(graphics, text, sizeof(text));
+    if (!tb_text_equal(tb_widget_text(note), tb_text_from_cstr(text)))
+    {
+        (void)tb_widget_set_text(note, text);
+    }
+    if (tb_widget_visible(note) != (text[0] != '\0'))
+    {
+        tb_widget_set_visible(note, text[0] != '\0');
+    }
+}

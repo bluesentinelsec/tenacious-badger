@@ -4,6 +4,7 @@
 #include "badger/options_menu.h"
 
 #include "menus_text.h"
+#include "options_graphics.h"
 
 #include "badger/fmt.h"
 #include "badger/fs.h"
@@ -52,6 +53,7 @@ struct tb_options_menu
     struct tb_options_binding *bindings; /* The rows of the Controls tab's bindings. */
     size_t binding_count;
     size_t listening; /* The row that listens for a key, or none. */
+    tb_options_graphics graphics;
 };
 
 /* A row of the bindings: a mapping of a context, and the button that shows
@@ -664,6 +666,8 @@ void tb_options_menu_set_screen(tb_options_menu *menu, tb_widget screen)
     (void)tb_bind(screen, TB_GUI_EVENT_BACK, tb_options_on_back_event, menu);
     tb_options_name_displays(menu);
     tb_options_show_switch(menu);
+    tb_options_graphics_open(&menu->graphics, menu->gui, screen, menu->desc.engine,
+                             menu->desc.renderer);
     tb_options_build_bindings(menu);
     menu->pending_shown = false;
 }
@@ -728,6 +732,7 @@ void tb_options_menu_destroy(tb_options_menu *menu)
     }
     (void)tb_unbind(menu->desc.screen, TB_GUI_EVENT_BACK, tb_options_on_back_event, menu);
     tb_options_stop_listening(menu);
+    tb_options_graphics_close(&menu->graphics);
     tb_free(menu->bindings);
     tb_free(menu);
 }
@@ -739,6 +744,7 @@ void tb_options_menu_update(tb_options_menu *menu)
 
     tb_options_follow_listening(menu);
     tb_options_show_switch(menu);
+    tb_options_graphics_update(&menu->graphics);
     if (pending == menu->pending_shown || !tb_widget_alive(status))
     {
         return;

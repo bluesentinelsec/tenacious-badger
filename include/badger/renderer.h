@@ -804,6 +804,19 @@ TB_API bool tb_renderer_add_latency_reducer(tb_renderer *renderer,
                                             const tb_latency_reducer *reducer);
 
 /**
+ * @brief Whether a latency reducer the renderer was given could run here, found
+ * without starting it: what an options menu asks before it offers
+ * #TB_LATENCY_BOOST, which the engine's own pacing has nothing more for.
+ * @param renderer Required.
+ * @param[out] error Receives why the last of them could not, or nothing; may be
+ * NULL.
+ * @return Whether one could.
+ * @par Threading Stage-owned: the thread that draws, outside a frame.
+ */
+TB_API bool tb_renderer_latency_reducer_available(const tb_renderer *renderer,
+                                                  tb_latency_error *error);
+
+/**
  * @brief Shorten the wait from input to its frame, from the next frame on. A
  * renderer begins with #TB_LATENCY_OFF.
  *
@@ -831,6 +844,21 @@ TB_API void tb_renderer_set_latency(tb_renderer *renderer, tb_latency_mode mode)
  */
 TB_API bool tb_renderer_add_frame_generator(tb_renderer *renderer,
                                             const tb_frame_generator *generator);
+
+/**
+ * @brief The most frames that can be shown between two rendered ones here, for
+ * an options menu to offer no more.
+ *
+ * It is found without starting a generator, which alone knows its number: until
+ * one has generated on this device, a generator that could run counts as one
+ * that makes 1, and from then on it is what the generator said.
+ * @param renderer Required.
+ * @param[out] error Receives why none can, or nothing; may be NULL.
+ * @return How many; 0 where no generator the renderer was given could run.
+ * @par Threading Stage-owned: the thread that draws, outside a frame.
+ */
+TB_API uint32_t tb_renderer_frame_generation_most(const tb_renderer *renderer,
+                                                  tb_frame_generator_error *error);
 
 /**
  * @brief Show generated frames between the rendered ones, from the next frame

@@ -685,7 +685,9 @@ tb_renderer_upscaler_status_of(renderer, &status); /* which ran, or why not */
 - **One that cannot run is an unavailable capability.** The engine's own
   draws, by `render_scale` and `temporal_aa`; the renderer logs why once, and
   the status keeps it. An options menu asks
-  `tb_renderer_upscaler_available()`, which starts nothing.
+  `tb_renderer_upscaler_available()`, which starts nothing; and, of the others,
+  `tb_renderer_latency_reducer_available()` and
+  `tb_renderer_frame_generation_most()`.
 
 An upscaler reaches the graphics API's own objects through
 [`badger/rhi_native.h`](rhi.md#the-graphics-apis-own-objects).

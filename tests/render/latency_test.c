@@ -181,6 +181,26 @@ TB_TEST(latency, a_reducer_starts_when_low_latency_is_asked_for)
     TB_TEST_EXPECT_INT(reducer.destroyed, ==, 1);
 }
 
+/* A menu learns whether one could run, and why not, and none is started. */
+TB_TEST(latency, whether_a_reducer_could_run_is_known_without_starting_it)
+{
+    screen opened = {0};
+    tb_latency_error why = {0};
+
+    open_screen(&opened);
+    TB_TEST_EXPECT(!tb_renderer_latency_reducer_available(opened.renderer, &why));
+    TB_TEST_EXPECT_STRING(why.message, ==, "there is no latency reducer");
+    TB_TEST_REQUIRE(tb_renderer_add_latency_reducer(opened.renderer, &fake));
+    TB_TEST_EXPECT(tb_renderer_latency_reducer_available(opened.renderer, &why));
+    TB_TEST_EXPECT_STRING(why.message, ==, "");
+    reducer.missing = true;
+    TB_TEST_EXPECT(!tb_renderer_latency_reducer_available(opened.renderer, &why));
+    TB_TEST_EXPECT_STRING(why.message, ==, "its library is missing");
+    TB_TEST_EXPECT(!tb_renderer_latency_reducer_available(opened.renderer, NULL));
+    TB_TEST_EXPECT_INT(reducer.created, ==, 0);
+    close_screen(&opened);
+}
+
 /* Every frame sleeps once and passes every place once, in order, by one
  * number, whether or not the program waits for its input. */
 TB_TEST(latency, a_frame_is_marked_in_order_by_one_number)

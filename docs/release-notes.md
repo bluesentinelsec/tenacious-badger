@@ -1447,3 +1447,10 @@ new `make`, called with what makes a swap chain before one is made; leave it
 The courtyard demo turns frame generation on and off with G and goes through the
 low latency modes with L. Its panel says how many frames a second are rendered
 and how many are shown.
+
+The options menu has ray tracing, the upscaler, frame generation and low latency
+on its Graphics tab, and offers only what can run on the player's machine
+([what the machine can do](menus.md#what-the-machine-can-do)). A layout file of
+your own that has an `upscaler` list binds it to `upscaler_position`, a second
+variable, in place of `upscaler`. `tb_renderer_latency_reducer_available()` and
+`tb_renderer_frame_generation_most()` answer the same for a menu of your own.
