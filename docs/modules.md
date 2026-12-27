@@ -100,11 +100,13 @@ do:
 | `TB_MODULE_NOT_FOUND` | No module of the name is in the registry |
 | `TB_MODULE_BUSY` | Its `unload` returned false: the host still uses what it added |
 
-`TB_ABI_VERSION` is 3. It grew to 3 when the host began to lend Ruby's
-native libraries, and to 2 when it began to lend the data model, the scenes
-and the commands, and `unload` began to answer: a module built for an
-earlier one would read a host of another shape, so it is refused before
-either of its functions is called, and told to be built again.
+`TB_ABI_VERSION` is 4. It grew to 4 when structures of the renderer, the
+engine's settings, materials and animations gained fields, to 3 when the
+host began to lend Ruby's native libraries, and to 2 when it began to lend
+the data model, the scenes and the commands, and `unload` began to answer: a
+module built for an earlier one would read structures of another shape, so it
+is refused before either of its functions is called, and told to be built
+again.
 
 ## The registries a module may extend
 

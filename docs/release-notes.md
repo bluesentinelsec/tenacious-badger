@@ -1508,3 +1508,7 @@ while the GPU is too slow for it, by `tb_renderer_quality::target_frame_rate` an
 `lowest_render_scale` ([dynamic resolution](renderer.md#resolution-and-anti-aliasing)).
 It works on D3D12 and Vulkan, which time the GPU, and
 `tb_renderer_capabilities::dynamic_resolution` says whether it can.
+
+`TB_ABI_VERSION` is 4, so rebuild modules and programs that link the shared
+library: structures of the renderer, the engine's settings, materials and
+animations have new fields. A module built for 3 is refused, with the reason.
