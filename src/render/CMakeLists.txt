@@ -40,13 +40,16 @@ tb_select_platform_adapter("${CMAKE_SYSTEM_NAME}" "${TB_USE_DEFAULT_PLATFORM_ADA
     tb_render_platform)
 if(tb_render_platform STREQUAL "win32" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     list(APPEND TB_RENDER_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/streamline/dlss_generator_win32.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/streamline/dlss_win32.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/streamline/reflex_win32.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/streamline/streamline_frame_win32.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/streamline/streamline_session_win32.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/streamline/streamline_trust.c")
 else()
     list(APPEND TB_RENDER_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/streamline/dlss_default.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/streamline/dlss_generator_default.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/streamline/reflex_default.c")
 endif()
 set(TB_RENDER_SOURCES ${TB_RENDER_SOURCES} CACHE INTERNAL "Renderer sources")

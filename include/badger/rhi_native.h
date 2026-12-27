@@ -63,13 +63,17 @@ typedef struct tb_rhi_native_device
  */
 typedef struct tb_rhi_swap_chain_hook
 {
+    /** Given what each chain is about to be made by, a D3D12
+     * `IDXGIFactory6 *`, for that chain alone, and may put another in its
+     * place as with a chain; NULL for no wish to. */
+    void (*make)(void *user, void **factory);
     /** Given each chain, those that live when the hook is set and those made
      * after. Required. */
     void (*attach)(void *user, void **swap_chain);
     /** Undoes `attach`, for each chain before it is released, and for all
      * when the hook is taken away. Required. */
     void (*detach)(void *user, void **swap_chain);
-    void *user; /**< Given to both; outlives the hook. */
+    void *user; /**< Given to each; outlives the hook. */
 } tb_rhi_swap_chain_hook;
 
 /**

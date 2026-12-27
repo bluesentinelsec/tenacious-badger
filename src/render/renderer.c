@@ -634,6 +634,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->lighting_unshadowed_pipeline,
                                        &renderer->tonemap_pipeline,
                                        &renderer->upscale_pipeline,
+                                       &renderer->upscale_opacity_pipeline,
                                        &renderer->upscaler_motion_pipeline,
                                        &renderer->upscaler_guides_pipeline,
                                        &renderer->temporal_pipeline,
@@ -1888,9 +1889,11 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
 /* The viewport render mode: the raster lighting mode and the design's
  * canvas into the viewport's target, at a pixel a unit, then the target
  * upscaled into the viewport's rectangle of the swap chain's image, with
- * the bars cleared around it. */
+ * the bars cleared around it. A frame that generates others keeps the scene
+ * without the canvas too: `generation` is NULL for any other. */
 static void tb_renderer_add_viewport_passes(tb_renderer *renderer, tb_renderer_recording *recording,
                                             tb_canvas_recording *canvas,
+                                            tb_generation_recording *generation,
                                             tb_render_graph_texture image)
 {
     const uint32_t width = renderer->viewport.target_width;
@@ -1902,6 +1905,10 @@ static void tb_renderer_add_viewport_passes(tb_renderer *renderer, tb_renderer_r
         "viewport target");
 
     tb_renderer_add_deferred_passes(renderer, recording, target);
+    if (generation != NULL)
+    {
+        tb_renderer_generation_target(renderer, generation, target);
+    }
     tb_renderer_canvas_record(renderer, canvas, TB_CANVAS_TARGET_VIEWPORT, target, width, height);
     tb_renderer_upscale_record(renderer, &recording->upscale, target, image);
 }
@@ -1980,7 +1987,8 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     scene = generating ? tb_renderer_generation_scene(renderer, &generation) : image;
     if (renderer->viewport.target_width > 0)
     {
-        tb_renderer_add_viewport_passes(renderer, &recording, &canvas, image);
+        tb_renderer_add_viewport_passes(renderer, &recording, &canvas,
+                                        generating ? &generation : NULL, image);
     }
     else if (renderer->deferred)
     {

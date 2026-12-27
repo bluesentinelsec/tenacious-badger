@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3202 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3203 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4038,6 +4038,8 @@ Headers that tools/c_cheatsheet.py does not place in a group yet.
 ### `badger/frame_generator.h`
 
 Frame generation: frames shown between the rendered ones, made on the GPU from what the renderer knows of both.
+
+- `const tb_frame_generator *tb_frame_generator_dlss(void)`: NVIDIA DLSS Frame Generation
 
 ### `badger/latency.h`
 

@@ -15,6 +15,9 @@
 /* Half of the frame's light, as a canvas's color covers it. */
 #define HALF_COVERED 0.5f
 #define ROUNDING 2
+/* A design of another shape than the window's, and fewer pixels. */
+#define DESIGN_WIDTH 80u
+#define DESIGN_HEIGHT 40u
 
 /* The last frame's textures, copied where the CPU reads them. */
 typedef struct copies
@@ -62,8 +65,10 @@ static void keeper_destroy(void *state)
     tb_rhi_buffer_destroy(made->device, made->opacity);
 }
 
-static uint32_t keeper_most(void *state)
+static uint32_t keeper_most(void *state, uint32_t width, uint32_t height)
 {
+    (void)width;
+    (void)height;
     (void)state;
     return 1;
 }
@@ -163,7 +168,10 @@ static void draw_interface(tb_renderer *renderer, float width, float height)
     tb_canvas_fill_rect(renderer, (tb_canvas_rect){0, 0, width / 2.0f, height / 2.0f}, veil);
 }
 
-TB_TEST(frame_generation_d3d12, the_scene_and_the_interface_come_apart)
+/* Draws frames until one is generated, and reads it back: in the design's own
+ * target, scaled up into the window with bars above and below it, or in the
+ * window's pixels. */
+static void take_apart(bool scaled)
 {
     tb_window_system *system = NULL;
     tb_window *window = NULL;
@@ -171,6 +179,8 @@ TB_TEST(frame_generation_d3d12, the_scene_and_the_interface_come_apart)
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     const tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
+    tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+    tb_viewport viewport = {0};
     uint32_t width = 0;
     uint32_t height = 0;
 
@@ -190,13 +200,24 @@ TB_TEST(frame_generation_d3d12, the_scene_and_the_interface_come_apart)
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, NULL), ==, TB_RHI_OK);
     quality.temporal_aa = true;
     tb_renderer_set_quality(renderer, &quality);
+    if (scaled)
+    {
+        policy.design_width = DESIGN_WIDTH;
+        policy.design_height = DESIGN_HEIGHT;
+        policy.aspect = TB_VIEWPORT_ASPECT_KEEP;
+        policy.render_mode = TB_VIEWPORT_RENDER_VIEWPORT;
+        tb_renderer_set_viewport_policy(renderer, &policy, 0.0f);
+    }
     TB_TEST_REQUIRE(tb_renderer_add_frame_generator(renderer, &keeper));
     tb_renderer_set_frame_generation(renderer, TB_FRAME_GENERATION_2X);
     for (int frame = 0; frame < SETTLED; frame++)
     {
         TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0.2f, 0, 1}));
         tb_renderer_size(renderer, &width, &height);
-        draw_interface(renderer, (float)width, (float)height);
+        viewport = tb_renderer_viewport(renderer);
+        const tb_canvas_view view = tb_canvas_view_viewport(&viewport);
+        tb_canvas_set_view(renderer, &view);
+        draw_interface(renderer, viewport.size.x, viewport.size.y);
         if (frame + 1 == SETTLED)
         {
             tb_renderer_capture_next_frame(renderer);
@@ -208,10 +229,11 @@ TB_TEST(frame_generation_d3d12, the_scene_and_the_interface_come_apart)
     TB_TEST_REQUIRE_UINT(kept.width, ==, width);
     TB_TEST_REQUIRE_UINT(kept.height, ==, height);
 
-    const uint32_t left = width / 4;
-    const uint32_t right = width * 3 / 4;
-    const uint32_t top = height / 4;
-    const uint32_t bottom = height * 3 / 4;
+    TB_TEST_REQUIRE(viewport.target_width == (scaled ? DESIGN_WIDTH : 0u));
+    const uint32_t left = viewport.x + viewport.width / 4;
+    const uint32_t right = viewport.x + viewport.width * 3 / 4;
+    const uint32_t top = viewport.y + viewport.height / 4;
+    const uint32_t bottom = viewport.y + viewport.height * 3 / 4;
     /* The scene is one color wherever the interface is. */
     const int scene = green_at(right, top);
     TB_TEST_EXPECT_INT(scene, >, 0);
@@ -221,6 +243,13 @@ TB_TEST(frame_generation_d3d12, the_scene_and_the_interface_come_apart)
     TB_TEST_EXPECT_INT(abs(opacity_at(left, bottom) - 128), <=, ROUNDING);
     TB_TEST_EXPECT_INT(abs(opacity_at(left, top) - 191), <=, ROUNDING);
     TB_TEST_EXPECT_INT(opacity_at(right, top), ==, 0);
+    if (scaled)
+    {
+        /* The bars are the scene's, and nothing covers them. */
+        TB_TEST_REQUIRE_UINT(viewport.y, >, 1u);
+        TB_TEST_EXPECT_INT(opacity_at(left, 0), ==, 0);
+        TB_TEST_EXPECT_INT(green_at(left, 0), ==, 0);
+    }
 
     /* What is shown has both. */
     const uint8_t *const shown = tb_renderer_captured(renderer, &width, &height);
@@ -232,4 +261,16 @@ TB_TEST(frame_generation_d3d12, the_scene_and_the_interface_come_apart)
     tb_renderer_destroy(renderer);
     tb_window_destroy(window);
     tb_window_system_close(system);
+}
+
+TB_TEST(frame_generation_d3d12, the_scene_and_the_interface_come_apart)
+{
+    take_apart(false);
+}
+
+/* A design drawn at its own resolution has its canvas in the picture that is
+ * scaled up: the scene is kept without it all the same. */
+TB_TEST(frame_generation_d3d12, they_come_apart_at_a_design_resolution)
+{
+    take_apart(true);
 }

@@ -907,6 +907,7 @@ tb_font_spec_of_role
 tb_font_spec_sized
 tb_frame
 tb_frame_class
+tb_frame_generator_dlss
 tb_frame_memory_alloc
 tb_frame_memory_arena
 tb_frame_memory_begin

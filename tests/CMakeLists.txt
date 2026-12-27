@@ -507,6 +507,7 @@ if(WIN32)
         render/rays_d3d12_test.c render/sky_d3d12_test.c
         render/text_d3d12_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
         render/reflex_d3d12_test.c
+        render/dlss_generator_d3d12_test.c
         render/frame_generation_d3d12_test.c
         render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
@@ -533,6 +534,10 @@ endif()
 tb_add_tests(tb_tests SOURCES ${TB_TEST_CASE_SOURCES} module/module_shared_test.c
     module/module_kit_shared_test.c
     LIBRARIES TenaciousBadger::badger)
+if(WIN32)
+    set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/render/DlssGeneratorAlone.cmake")
+endif()
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
 # compare with what they compile at run time.

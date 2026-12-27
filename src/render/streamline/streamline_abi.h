@@ -49,6 +49,7 @@
 #define TB_SL_FEATURE_DLSS 0u
 #define TB_SL_FEATURE_REFLEX 3u
 #define TB_SL_FEATURE_PCL 4u /* how long input takes, as NVIDIA's tools measure it */
+#define TB_SL_FEATURE_FRAME_GENERATION 1000u
 #define TB_SL_FEATURE_RAY_RECONSTRUCTION 1001u
 
 /* What an application asks of slInit(): to restore the command list's state
@@ -142,12 +143,16 @@ typedef struct tb_sl_resource
 /* What a tagged resource is, and how long it stays as it is. */
 #define TB_SL_BUFFER_DEPTH 0u
 #define TB_SL_BUFFER_MOTION 1u
+#define TB_SL_BUFFER_SCENE 2u /* what is shown, without the interface */
 #define TB_SL_BUFFER_INPUT_COLOR 3u
 #define TB_SL_BUFFER_OUTPUT_COLOR 4u
 #define TB_SL_BUFFER_ALBEDO 7u
 #define TB_SL_BUFFER_SPECULAR_ALBEDO 8u
 #define TB_SL_BUFFER_NORMAL_ROUGHNESS 14u
 #define TB_SL_BUFFER_SPECULAR_DISTANCE 42u
+#define TB_SL_BUFFER_SHOWN 53u /* the swap chain's; told of for its rectangle alone */
+#define TB_SL_BUFFER_INTERFACE_OPACITY 69u
+#define TB_SL_UNTIL_PRESENTED 1u
 #define TB_SL_UNTIL_EVALUATED 2u
 
 typedef struct tb_sl_tag
@@ -261,6 +266,53 @@ typedef struct tb_sl_dlss_optimal
 #define TB_SL_DLSS_OPTIMAL_BASE                                                                    \
     {NULL, {0xef1d0957u, 0xfd58u, 0x4df7u, {0xb5, 0x04, 0x8b, 0x69, 0xd8, 0xaa, 0x6b, 0x76}}, 1}
 
+#define TB_SL_GENERATION_OFF 0u
+#define TB_SL_GENERATION_ON 1u
+#define TB_SL_GENERATION_AUTO 2u    /* off where it would not help */
+#define TB_SL_GENERATION_DYNAMIC 3u /* as many as the display shows */
+/* Being off keeps what being on needs. */
+#define TB_SL_GENERATION_KEEP_RESOURCES (1u << 3)
+
+/* sl::DLSSGOptions. */
+typedef struct tb_sl_generation_options
+{
+    tb_sl_base base;
+    uint32_t mode;
+    uint32_t generated; /* between two rendered frames */
+    uint32_t flags;
+    uint32_t expected[12]; /* sizes and formats, for an estimate of memory */
+    void *hear_error;
+    char reserved;
+    uint32_t parallelism;
+    char recompose_interface;
+    float target_rate; /* 0 for the display's */
+} tb_sl_generation_options;
+#define TB_SL_GENERATION_OPTIONS_BASE                                                              \
+    {NULL, {0xfac5f1cbu, 0x2dfdu, 0x4f36u, {0xa1, 0xe6, 0x3a, 0x9e, 0x86, 0x52, 0x56, 0xc5}}, 5}
+/* sl::Boolean's third value, which a reserved field holds. */
+#define TB_SL_NOT_SET 2
+
+/* What is wrong, in sl::DLSSGState::status: bits, and 0 for nothing. */
+#define TB_SL_GENERATION_TOO_SMALL (1u << 0)
+
+/* sl::DLSSGState. */
+typedef struct tb_sl_generation_state
+{
+    tb_sl_base base;
+    uint64_t video_memory;
+    uint32_t status;
+    uint32_t minimum_side; /* of the swap chain, either way */
+    uint32_t shown;        /* frames, since the last time it was read */
+    uint32_t most_generated;
+    char reserved;
+    char vertical_sync;
+    void *fence;
+    uint64_t fence_value;
+    char dynamic;
+} tb_sl_generation_state;
+#define TB_SL_GENERATION_STATE_BASE                                                                \
+    {NULL, {0xcc8ac8e1u, 0xa179u, 0x44f5u, {0x97, 0xfa, 0xe7, 0x41, 0x12, 0xf9, 0xbc, 0x61}}, 4}
+
 #define TB_SL_REFLEX_OFF 0u
 #define TB_SL_REFLEX_LOW_LATENCY 1u
 #define TB_SL_REFLEX_BOOST 2u
@@ -359,6 +411,16 @@ TB_STATIC_ASSERT(offsetof(tb_sl_reconstruction_options, world_to_camera) == 64,
 TB_STATIC_ASSERT(offsetof(tb_sl_reconstruction_options, presets) == 196,
                  "sl::DLSSDOptions::dlaaPreset");
 
+TB_STATIC_ASSERT(sizeof(tb_sl_generation_options) == 120, "sl::DLSSGOptions");
+TB_STATIC_ASSERT(offsetof(tb_sl_generation_options, hear_error) == 96,
+                 "sl::DLSSGOptions::onErrorCallback");
+TB_STATIC_ASSERT(offsetof(tb_sl_generation_options, recompose_interface) == 112,
+                 "sl::DLSSGOptions::enableUserInterfaceRecomposition");
+TB_STATIC_ASSERT(sizeof(tb_sl_generation_state) == 88, "sl::DLSSGState");
+TB_STATIC_ASSERT(offsetof(tb_sl_generation_state, fence) == 64,
+                 "sl::DLSSGState::inputsProcessingCompletionFence");
+TB_STATIC_ASSERT(offsetof(tb_sl_generation_state, dynamic) == 80,
+                 "sl::DLSSGState::bIsDynamicMFGSupported");
 TB_STATIC_ASSERT(sizeof(tb_sl_reflex_options) == 48, "sl::ReflexOptions");
 TB_STATIC_ASSERT(sizeof(tb_sl_reflex_report) == 152, "sl::ReflexReport");
 TB_STATIC_ASSERT(sizeof(tb_sl_reflex_report2) == 48, "sl::ReflexReport2");
@@ -381,6 +443,7 @@ typedef int tb_sl_set_tags_function(const void *token, const tb_sl_viewport *vie
 typedef int tb_sl_evaluate_function(uint32_t feature, const void *token, const tb_sl_base **inputs,
                                     uint32_t count, void *commands);
 typedef int tb_sl_free_function(uint32_t feature, const tb_sl_viewport *viewport);
+typedef int tb_sl_load_function(uint32_t feature, bool loaded);
 typedef int tb_sl_upgrade_function(void **object);
 typedef int tb_sl_native_function(void *proxy, void **object);
 
@@ -391,6 +454,13 @@ typedef int tb_sl_dlss_options_function(const tb_sl_viewport *viewport,
                                         const tb_sl_dlss_options *options);
 typedef int tb_sl_reconstruction_options_function(const tb_sl_viewport *viewport,
                                                   const tb_sl_reconstruction_options *options);
+
+/* Those of DLSS Frame Generation. */
+typedef int tb_sl_generation_options_function(const tb_sl_viewport *viewport,
+                                              const tb_sl_generation_options *options);
+typedef int tb_sl_generation_state_function(const tb_sl_viewport *viewport,
+                                            tb_sl_generation_state *state,
+                                            const tb_sl_generation_options *options);
 
 /* Those of Reflex, and of the markers. */
 typedef int tb_sl_reflex_options_function(const tb_sl_reflex_options *options);

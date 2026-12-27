@@ -1433,3 +1433,13 @@ they are given: `badger/frame_generator.h` and `tb_renderer_set_frame_generation
 ([frame generation](renderer.md#frame-generation)). The setting
 `graphics.frame_generation` was a boolean that nothing read, and is now `off`,
 `2x`, `3x`, `4x`, `5x`, `6x` or `auto`: write `2x` for `true`.
+
+NVIDIA DLSS Frame Generation shows a frame between each two rendered on a GeForce
+RTX 40, and more on newer ones, through D3D12: `tb_frame_generator_dlss()`, or
+`graphics.frame_generation`
+([NVIDIA DLSS Frame Generation](renderer.md#nvidia-dlss-frame-generation)). Run
+`tools/fetch_streamline.py` again for its two libraries. A frame generator's
+`most` is now given the window's size, and answers 0 for one too small: a
+generator of your own takes two more parameters. A `tb_rhi_swap_chain_hook` has a
+new `make`, called with what makes a swap chain before one is made; leave it
+`NULL` where you have no use for it.

@@ -286,6 +286,7 @@ struct tb_renderer
     tb_rhi_rect scene_rect;
     bool viewport_mode_said;          /* that the viewport render mode needs bindless was logged */
     tb_rhi_pipeline upscale_pipeline; /* none without bindless resources */
+    tb_rhi_pipeline upscale_opacity_pipeline; /* the same, to one channel */
     bool vsync;
     bool vsync_wanted;
     bool vsync_changed;
@@ -967,11 +968,12 @@ void tb_renderer_text_end_frame(tb_renderer *renderer);
 /* Upload the frame's quads, in order, each target's together. */
 void tb_renderer_canvas_upload(tb_renderer *renderer, tb_canvas_recording *recording);
 
-/* Add the pass that draws how far the frame's quads cover each pixel of `opacity`,
- * a texture of one channel and the frame's size, after
- * tb_renderer_canvas_record() drew them. */
+/* Add the pass that draws how far a target's quads cover each pixel of
+ * `opacity`, a texture of one channel, `width` by `height`, over what covers it
+ * already. */
 void tb_renderer_canvas_record_opacity(tb_renderer *renderer, tb_canvas_recording *recording,
-                                       tb_render_graph_texture opacity);
+                                       tb_canvas_target target, tb_render_graph_texture opacity,
+                                       uint32_t width, uint32_t height);
 
 /* Add the pass that draws the quads of a target over `image`, of `width`
  * by `height` pixels, when it has any. `recording` lives until the graph is
@@ -989,6 +991,7 @@ void tb_renderer_upscale_destroy(tb_renderer *renderer);
 typedef struct tb_upscale_recording
 {
     tb_renderer *renderer;
+    tb_rhi_pipeline pipeline;       /* for the format drawn to */
     tb_render_graph_texture target; /* what it reads */
 } tb_upscale_recording;
 
@@ -998,6 +1001,11 @@ typedef struct tb_upscale_recording
  * graph is executed. */
 void tb_renderer_upscale_record(tb_renderer *renderer, tb_upscale_recording *recording,
                                 tb_render_graph_texture target, tb_render_graph_texture image);
+/* The same for how far something covers each pixel of a target, in one channel:
+ * nothing covers the bars. */
+void tb_renderer_upscale_record_opacity(tb_renderer *renderer, tb_upscale_recording *recording,
+                                        tb_render_graph_texture target,
+                                        tb_render_graph_texture opacity);
 
 /* Add the pass that copies `source` to `image`, both of the swap chain's size
  * and format. `recording` lives until the graph is executed. */
@@ -1011,6 +1019,11 @@ typedef struct tb_generation_recording
     tb_render_graph_texture scene;   /* what is shown, without the canvas */
     tb_render_graph_texture opacity; /* the canvas's */
     tb_upscale_recording copy;       /* of the scene to what is shown */
+    /* In the viewport render mode, the target with the scene alone, and how far
+     * the design's canvas covers it, each drawn as the target itself is. */
+    tb_upscale_recording scene_upscale;
+    tb_upscale_recording opacity_upscale;
+    tb_render_graph_texture target_opacity;
     const tb_temporal_recording *temporal;
 } tb_generation_recording;
 
@@ -1039,6 +1052,8 @@ bool tb_renderer_generation_begin(tb_renderer *renderer);
  * until the graph is executed. */
 tb_render_graph_texture tb_renderer_generation_scene(tb_renderer *renderer,
                                                      tb_generation_recording *recording);
+void tb_renderer_generation_target(tb_renderer *renderer, tb_generation_recording *recording,
+                                   tb_render_graph_texture target);
 void tb_renderer_generation_interface(tb_renderer *renderer, tb_generation_recording *recording,
                                       tb_canvas_recording *canvas, tb_render_graph_texture image);
 void tb_renderer_generation_record(tb_renderer *renderer, tb_generation_recording *recording,
