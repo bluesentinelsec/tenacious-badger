@@ -74,6 +74,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .reconstruction = true,
                             .generation = tb_renderer_frame_generation_from_settings(engine),
                             .latency = tb_renderer_latency_from_settings(engine),
+                            .hdr = tb_setting_boolean(engine->display.hdr),
                             .sky = COURTYARD_SKY_DAY,
                             .output_4k = !info.software,
                             .moving = true,
@@ -156,6 +157,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     tb_renderer *const renderer = tb_host_context_renderer(context);
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+    tb_renderer_hdr_output hdr = {0};
 
     quality.render_scale = courtyard_render_scale(scene->options.upscaling);
     if (scene->options.dlss != COURTYARD_OFF)
@@ -173,6 +175,9 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     tb_renderer_set_quality(renderer, &quality);
     tb_renderer_set_frame_generation(renderer, scene->options.generation);
     tb_renderer_set_latency(renderer, scene->options.latency);
+    tb_renderer_hdr_output_from_settings(tb_host_context_engine_settings(context), &hdr);
+    hdr.enabled = scene->options.hdr;
+    tb_renderer_set_hdr_output(renderer, &hdr);
     if (scene->options.output_4k)
     {
         policy.design_width = COURTYARD_WIDTH;
@@ -261,6 +266,10 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_N)
     {
         options->reconstruction = !options->reconstruction;
+    }
+    else if (key == TB_KEY_O)
+    {
+        options->hdr = !options->hdr;
     }
     else if (key == TB_KEY_L)
     {

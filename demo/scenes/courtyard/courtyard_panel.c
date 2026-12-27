@@ -39,6 +39,7 @@ struct courtyard_panel
     tb_var reconstruction;
     tb_var generation;
     tb_var latency_mode;
+    tb_var hdr;
     tb_var sky;
     tb_var output_4k;
     tb_var moving;
@@ -121,6 +122,7 @@ void courtyard_panel_refresh(courtyard_panel *panel)
     (void)tb_var_set_int(panel->generation, (int32_t)panel_generation_choice(options->generation));
     (void)tb_var_set_int(panel->latency_mode, (int32_t)options->latency);
     (void)tb_var_set_int(panel->sky, (int32_t)options->sky);
+    (void)tb_var_set_bool(panel->hdr, options->hdr);
     (void)tb_var_set_bool(panel->output_4k, options->output_4k);
     (void)tb_var_set_bool(panel->moving, options->moving);
     (void)tb_var_set_bool(panel->tour, options->tour);
@@ -155,6 +157,7 @@ static void panel_on_change(const tb_gui_event *event, void *user)
     options->generation = panel_generations[tb_var_get_int(panel->generation)];
     options->latency = (tb_latency_mode)tb_var_get_int(panel->latency_mode);
     options->sky = (courtyard_sky)tb_var_get_int(panel->sky);
+    options->hdr = tb_var_get_bool(panel->hdr);
     options->output_4k = tb_var_get_bool(panel->output_4k);
     options->moving = tb_var_get_bool(panel->moving);
     options->tour = tb_var_get_bool(panel->tour);
@@ -228,6 +231,7 @@ static void panel_build(courtyard_panel *panel)
     panel->generation = tb_var_int(panel->gui, 0);
     panel->latency_mode = tb_var_int(panel->gui, 0);
     panel->sky = tb_var_int(panel->gui, 0);
+    panel->hdr = tb_var_bool(panel->gui, false);
     panel->output_4k = tb_var_bool(panel->gui, false);
     panel->moving = tb_var_bool(panel->gui, false);
     panel->tour = tb_var_bool(panel->gui, false);
@@ -246,6 +250,7 @@ static void panel_build(courtyard_panel *panel)
     panel_add_choice(panel, form, row++, "Sky (K)", "Day\nSunset\nNight", panel->sky);
     panel_add_switch(panel, form, row++, "DLSS denoises the rays: Ray Reconstruction (N)",
                      panel->reconstruction);
+    panel_add_switch(panel, form, row++, "High dynamic range (O)", panel->hdr);
     panel_add_switch(panel, form, row++, "Draw 3840 x 2160, whatever the window's size",
                      panel->output_4k);
     panel_add_switch(panel, form, row++, "Move (Space)", panel->moving);
@@ -336,6 +341,22 @@ static const char *panel_name_shadows(const tb_renderer_quality *quality)
     return quality->shadow_size > 0 ? "cascaded maps" : "none";
 }
 
+/* The range of light the frame is shown in, or why it is not the high one. */
+static void panel_name_range(const tb_renderer *renderer, char *text, size_t capacity)
+{
+    tb_renderer_hdr_output_status status = {0};
+
+    tb_renderer_hdr_output_status_of(renderer, &status);
+    if (status.running)
+    {
+        (void)tb_fmt_buffer(text, capacity, "high, white %.0f nits, up to %.0f",
+                            (double)status.white, (double)status.peak);
+        return;
+    }
+    (void)tb_fmt_buffer(text, capacity, "standard%s%s", status.why_not != NULL ? "; " : "",
+                        status.why_not != NULL ? status.why_not : "");
+}
+
 /* What shortens the wait from input to its frame. */
 static const char *panel_name_latency(const tb_renderer_latency_status *latency)
 {
@@ -393,6 +414,7 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
     tb_renderer_latency_status latency = {0};
     tb_renderer_generation_status generation = {0};
     char generated[PANEL_REASON_CAPACITY] = {0};
+    char range[PANEL_REASON_CAPACITY] = {0};
     const char *running = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -404,6 +426,7 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
     tb_renderer_upscaler_status_of(renderer, &upscaler);
     tb_renderer_latency_status_of(renderer, &latency);
     tb_renderer_generation_status_of(renderer, &generation);
+    panel_name_range(renderer, range, sizeof(range));
     /* A swap chain made again counts on, and a renderer made again begins at 0. */
     const uint64_t shown = generation.shown >= panel->shown ? generation.shown - panel->shown : 0u;
     panel->shown = generation.shown;
@@ -419,11 +442,11 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
         "Rendered: %.0f frames a second, %.2f ms each\n"
         "Shown: %.0f frames a second\nGenerated: %s\n"
         "From input to drawn: %.1f ms; low latency: %s\n"
-        "Drawn at %u x %u, shown at %u x %u\n"
+        "Drawn at %u x %u, shown at %u x %u\nRange: %s\n"
         "Rays: %s\nShadows: %s; upscaler: %s\n%s, %s%s%s",
         1.0 / each, each * 1000.0, (double)shown / panel->since_reading, generated,
         panel->latency * 1000.0 / (double)panel->frames, panel_name_latency(&latency), width,
-        height, output_width, output_height, panel_name_rays(panel, &quality, &capabilities),
+        height, output_width, output_height, range, panel_name_rays(panel, &quality, &capabilities),
         panel_name_shadows(&quality), running, info.adapter, tb_rhi_backend_name(info.backend),
         upscaler.why_not.message[0] != '\0' ? "\nNo DLSS: " : "", upscaler.why_not.message);
     (void)tb_widget_set_text(panel->summary, panel->text);

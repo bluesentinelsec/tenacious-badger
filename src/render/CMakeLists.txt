@@ -13,6 +13,7 @@ set(TB_RENDER_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/frame_pacer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/image_load.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/image_pixels.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/hdr_output.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/latency.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/light.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/material.c"

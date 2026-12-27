@@ -77,7 +77,10 @@ typedef struct tb_d3d12_device
     size_t idle_capacity;
     tb_mutex messages_lock; /* one drain of validation messages at a time */
 
-    tb_d3d12_chain *chains;      /* the swap chains alive, each pointing at the next */
+    tb_d3d12_chain *chains;         /* the swap chains alive, each pointing at the next */
+    IDXGIFactory6 *display_factory; /* what is asked of displays; NULL until asked */
+    HMONITOR display_monitor;       /* the one `display` tells of */
+    tb_rhi_display display;
     tb_rhi_swap_chain_hook hook; /* what stands in front of them; attach NULL for none */
 } tb_d3d12_device;
 
@@ -173,6 +176,10 @@ tb_rhi_result tb_d3d12_compute_pipeline_create(void *state,
                                                void *shader, const tb_rhi_shader_desc *shader_desc,
                                                void **object, tb_rhi_error *error);
 void tb_d3d12_pipeline_destroy(void *state, void *object);
+
+/* What the display a window is on can show, in d3d12_display.c. */
+void tb_d3d12_display_of(void *state, struct tb_window *window, tb_rhi_display *display);
+void tb_d3d12_forget_display(tb_d3d12_device *device);
 
 tb_rhi_result tb_d3d12_swap_chain_create(void *state, struct tb_window *window,
                                          const tb_rhi_swap_chain_desc *desc, void **chain,

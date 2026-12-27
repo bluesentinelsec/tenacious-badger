@@ -335,8 +335,9 @@ bool tb_renderer_generation_begin(tb_renderer *renderer)
 tb_render_graph_texture tb_renderer_generation_scene(tb_renderer *renderer,
                                                      tb_generation_recording *recording)
 {
-    tb_rhi_texture_desc desc = {
-        .format = TB_RENDERER_COLOR_FORMAT, .width = renderer->width, .height = renderer->height};
+    tb_rhi_texture_desc desc = {.format = tb_renderer_output_format(renderer),
+                                .width = renderer->width,
+                                .height = renderer->height};
 
     recording->renderer = renderer;
     recording->scene =
@@ -460,6 +461,18 @@ void tb_renderer_generation_record(tb_renderer *renderer, tb_generation_recordin
                                  .never_cull = true};
 
     recording->temporal = temporal;
+    if (renderer->hdr.on)
+    {
+        /* A generator takes the scene as the swap chain holds it. */
+        const tb_render_graph_texture encoded = tb_render_graph_create_texture(
+            renderer->graph,
+            &(tb_rhi_texture_desc){.format = TB_RENDERER_HDR10_FORMAT,
+                                   .width = renderer->width,
+                                   .height = renderer->height},
+            "scene without the interface, in HDR10");
+        tb_renderer_hdr_record(renderer, &recording->encode, recording->scene, encoded);
+        recording->scene = encoded;
+    }
     if (temporal->full_motion.id == 0)
     {
         tb_renderer_full_motion_record(renderer, temporal);

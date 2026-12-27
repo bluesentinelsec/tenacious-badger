@@ -405,6 +405,7 @@ static void tb_host_apply_settings(tb_host *host)
                           tb_setting_version(host->options->host->fade_easing);
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
+    tb_renderer_hdr_output hdr = {0};
     tb_rhi_device_info info = {0};
     uint32_t changes = 0;
 
@@ -423,6 +424,8 @@ static void tb_host_apply_settings(tb_host *host)
     tb_renderer_quality_from_settings(engine, &quality);
     tb_renderer_set_quality(host->renderer, &quality);
     tb_renderer_set_latency(host->renderer, tb_renderer_latency_from_settings(engine));
+    tb_renderer_hdr_output_from_settings(engine, &hdr);
+    tb_renderer_set_hdr_output(host->renderer, &hdr);
     tb_renderer_set_frame_generation(host->renderer,
                                      tb_renderer_frame_generation_from_settings(engine));
     tb_viewport_policy_from_settings(engine, &policy);

@@ -575,12 +575,32 @@ typedef struct tb_rhi_compute_pipeline_desc
     const char *name;      /**< For debuggers; may be NULL; copied. */
 } tb_rhi_compute_pipeline_desc;
 
+/** @brief What the numbers in a swap chain's images mean. */
+typedef enum tb_rhi_color_space
+{
+    TB_RHI_COLOR_SPACE_SRGB, /**< sRGB: standard dynamic range. */
+    /** HDR10: BT.2020 primaries, each channel encoded by SMPTE ST 2084 (PQ),
+     * whose 1 is 10,000 nits. */
+    TB_RHI_COLOR_SPACE_HDR10
+} tb_rhi_color_space;
+
+/** @brief What the display a window is on can show: see tb_rhi_display_of(). */
+typedef struct tb_rhi_display
+{
+    bool hdr;   /**< It is in a high dynamic range mode now. */
+    float peak; /**< The brightest it says a small part of it can be, in nits; 0 for unknown. */
+    float sdr_white; /**< The nits the system shows sRGB's white at beside HDR; 0 for unknown. */
+} tb_rhi_display;
+
 /** @brief A swap chain to make. */
 typedef struct tb_rhi_swap_chain_desc
 {
-    tb_rhi_format format; /**< Unknown is #TB_RHI_FORMAT_B8G8R8A8_UNORM. */
-    uint32_t images;      /**< Images to cycle; 0 is 3, at least 2. */
-    bool vsync;           /**< Wait for the display's refresh. */
+    /** Unknown is #TB_RHI_FORMAT_B8G8R8A8_UNORM, or #TB_RHI_FORMAT_R10G10B10A2_UNORM for
+     * #TB_RHI_COLOR_SPACE_HDR10, the only one it takes. */
+    tb_rhi_format format;
+    tb_rhi_color_space color_space; /**< How the images are read. */
+    uint32_t images;                /**< Images to cycle; 0 is 3, at least 2. */
+    bool vsync;                     /**< Wait for the display's refresh. */
 } tb_rhi_swap_chain_desc;
 
 /** @brief The state of a resource, which barriers change. */
@@ -1044,6 +1064,20 @@ TB_API tb_rhi_result tb_rhi_compute_pipeline_create(tb_rhi_device *device,
 TB_API void tb_rhi_pipeline_destroy(tb_rhi_device *device, tb_rhi_pipeline pipeline);
 
 /**
+ * @brief What the display that shows most of a window can show: whether to make
+ * its swap chain in #TB_RHI_COLOR_SPACE_HDR10, and how bright. Cheap enough to
+ * ask each frame: the system is asked again only once the window moved to
+ * another display or a display changed.
+ * @param device Required non-null.
+ * @param window Required non-null.
+ * @param[out] display Required non-null; receives it, all zero where the backend cannot tell.
+ * @return Whether the backend can show high dynamic range at all.
+ * @par Threading Stage-owned: the thread that owns the window's swap chain.
+ */
+TB_API bool tb_rhi_display_of(tb_rhi_device *device, struct tb_window *window,
+                              tb_rhi_display *display);
+
+/**
  * @brief Make a swap chain for a window, sized to its pixels.
  * @param device Required non-null; outlives the swap chain.
  * @param window Required non-null; outlives the swap chain.
@@ -1052,8 +1086,8 @@ TB_API void tb_rhi_pipeline_destroy(tb_rhi_device *device, tb_rhi_pipeline pipel
  * tb_rhi_swap_chain_destroy(), or to NULL on failure.
  * @param error May be NULL; on failure, says why.
  * @return #TB_RHI_OK, or why there is no swap chain: #TB_RHI_UNAVAILABLE where the backend cannot
- * present to this window; #TB_RHI_OUT_OF_MEMORY; #TB_RHI_DEVICE_LOST; or #TB_RHI_SYSTEM_ERROR
- * where the graphics API refused.
+ * present to this window, or not in this color space; #TB_RHI_OUT_OF_MEMORY; #TB_RHI_DEVICE_LOST;
+ * or #TB_RHI_SYSTEM_ERROR where the graphics API refused.
  * @par Threading Stage-owned: the swap chain belongs to the calling thread.
  */
 TB_API tb_rhi_result tb_rhi_swap_chain_create(tb_rhi_device *device, struct tb_window *window,

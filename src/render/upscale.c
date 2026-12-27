@@ -98,7 +98,8 @@ static void tb_upscale_add(tb_renderer *renderer, tb_upscale_recording *recordin
 void tb_renderer_upscale_record(tb_renderer *renderer, tb_upscale_recording *recording,
                                 tb_render_graph_texture target, tb_render_graph_texture image)
 {
-    *recording = (tb_upscale_recording){.pipeline = renderer->upscale_pipeline, .target = target};
+    *recording =
+        (tb_upscale_recording){.pipeline = tb_renderer_output(renderer)->upscale, .target = target};
     tb_upscale_add(renderer, recording, image, renderer->viewport_policy.bar_color,
                    "viewport upscale");
 }
@@ -126,7 +127,7 @@ static void tb_copy_execute(const tb_render_graph_pass_context *pass)
         .extent = {1.0f, 1.0f},
         .high = {1.0f, 1.0f}};
 
-    tb_rhi_cmd_pipeline(pass->list, renderer->upscale_pipeline);
+    tb_rhi_cmd_pipeline(pass->list, tb_renderer_output(renderer)->upscale);
     tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
     tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
 }
@@ -146,32 +147,30 @@ void tb_renderer_copy_record(tb_renderer *renderer, tb_upscale_recording *record
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
+tb_rhi_result tb_renderer_upscale_pipeline(tb_renderer *renderer, tb_rhi_format format,
+                                           tb_rhi_pipeline *pipeline, tb_rhi_error *error)
+{
+    tb_rhi_graphics_pipeline_desc desc = {.name = "viewport upscale", .color_count = 1};
+
+    desc.colors[0] = format;
+    return tb_renderer_pipeline(renderer, "/Engine/Private/Upscale.hlsl", NULL, &desc, pipeline,
+                                error);
+}
+
 tb_rhi_result tb_renderer_upscale_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {0};
-    tb_rhi_result result = TB_RHI_OK;
+    tb_rhi_graphics_pipeline_desc desc = {.name = "interface opacity upscale", .color_count = 1};
 
     if (!renderer->deferred)
     {
         return TB_RHI_OK;
     }
-    desc.colors[0] = TB_RENDERER_COLOR_FORMAT;
-    desc.color_count = 1;
-    desc.name = "viewport upscale";
-    result = tb_renderer_pipeline(renderer, "/Engine/Private/Upscale.hlsl", NULL, &desc,
-                                  &renderer->upscale_pipeline, error);
-    if (result != TB_RHI_OK)
-    {
-        return result;
-    }
     desc.colors[0] = TB_CANVAS_OPACITY_FORMAT;
-    desc.name = "interface opacity upscale";
     return tb_renderer_pipeline(renderer, "/Engine/Private/Upscale.hlsl", NULL, &desc,
                                 &renderer->upscale_opacity_pipeline, error);
 }
 
 void tb_renderer_upscale_destroy(tb_renderer *renderer)
 {
-    tb_rhi_pipeline_destroy(renderer->device, renderer->upscale_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, renderer->upscale_opacity_pipeline);
 }

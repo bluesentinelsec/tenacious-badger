@@ -1895,6 +1895,9 @@ tb_renderer_frame_generation_most
 tb_renderer_generation_status_of
 tb_renderer_get_light
 tb_renderer_graph
+tb_renderer_hdr_output_available
+tb_renderer_hdr_output_from_settings
+tb_renderer_hdr_output_status_of
 tb_renderer_hold_frame_generation
 tb_renderer_latency_from_settings
 tb_renderer_latency_reducer_available
@@ -1910,6 +1913,7 @@ tb_renderer_set_anisotropy
 tb_renderer_set_camera_rect
 tb_renderer_set_debug_font
 tb_renderer_set_frame_generation
+tb_renderer_set_hdr_output
 tb_renderer_set_latency
 tb_renderer_set_light
 tb_renderer_set_object
@@ -1980,6 +1984,7 @@ tb_rhi_device_recreate
 tb_rhi_device_report_loss
 tb_rhi_device_stage_resources
 tb_rhi_device_stage_resources_for_window
+tb_rhi_display_of
 tb_rhi_format_is_depth
 tb_rhi_format_size
 tb_rhi_graphics_pipeline_create

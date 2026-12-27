@@ -102,8 +102,8 @@ are the game's `load` and `save`, since only the game knows its state.
   display, graphics, audio, controls and interface settings; Defaults,
   Revert and Apply; Back, which asks about changes not applied. The
   controls list the bindings of the game's own contexts, each rebound by
-  choosing it and pressing a key. Ray tracing, upscalers, frame generation and
-  low latency offer only [what can run](#what-the-machine-can-do).
+  choosing it and pressing a key. Ray tracing, upscalers, frame generation,
+  low latency and high dynamic range offer only [what can run](#what-the-machine-can-do).
 - **Loading.** The store's slots, the newest first, each with its
   description and when it was written, in UTC; a save that cannot be read
   is marked. A load that fails says why, in the result's words and the
@@ -181,7 +181,7 @@ The file's root has a `grid`, as every widget a file shows has.
 | --- | --- | --- |
 | Main | `menu_new_game`, `menu_continue`, `menu_load`, `menu_options`, `menu_quit` | `panel/title`; `panel/items` and in it `new_game`, `continue`, `load`, `options`, `quit` |
 | Pause | `menu_resume`, `menu_options`, `menu_save`, `menu_return_to_title`, `menu_quit` | `panel/title`; `panel/items` and in it `resume`, `options`, `save`, `return_to_title`, `quit` |
-| Options | `apply_options`, `revert_options`, `default_options`, `switch_renderer`, `back_options` | `panel/title`; `panel/tabs/display/monitor`; `panel/tabs/graphics/` and in it `switch_renderer`, `note`, `ray_reconstruction`, and `lighting`, `upscaler`, `frame_generation` and `low_latency`, each with its `_label`; `panel/tabs/controls/bindings` and `bindings_heading`; `panel/bar/status`, `defaults`, `revert`, `apply`, `back` |
+| Options | `apply_options`, `revert_options`, `default_options`, `switch_renderer`, `back_options` | `panel/title`; `panel/tabs/display/monitor`; `panel/tabs/graphics/` and in it `switch_renderer`, `note`, `ray_reconstruction`, `hdr`, and `lighting`, `upscaler`, `frame_generation` and `low_latency`, each with its `_label`; `panel/tabs/controls/bindings` and `bindings_heading`; `panel/bar/status`, `defaults`, `revert`, `apply`, `back` |
 | Load, Save | `menu_back` | `panel/title`; `panel/slots`, filled with a button for each slot, named by its slot; `panel/empty`; `panel/back` |
 | Reconnect | | `panel/title`; `panel/text` |
 

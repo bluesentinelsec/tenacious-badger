@@ -947,6 +947,40 @@ program that makes its own renderer adds it with
   as the rendered frame is drawn, and the wait while the generated one is shown
   first comes on top of it.
 
+## High dynamic range
+
+On a display in its HDR mode, frames can be shown in high dynamic range: lamps,
+the sun and its reflections are brighter than the white of a menu, as they are
+brighter than paper. `display.hdr` turns it on, `false` by default, or
+`tb_renderer_set_hdr_output()`, with the nits of white and of the brightest:
+
+```c
+tb_renderer_set_hdr_output(renderer, &(tb_renderer_hdr_output){.enabled = true});
+```
+
+- **The levels are the display's** where they are left at 0: white is where the
+  system shows it beside HDR, 203 nits where it does not say, and the peak is what
+  the display says it can, or 1,000. `display.hdr_white` and `display.hdr_peak`
+  are a player's own.
+- **It is the same picture, with highlights.** Up to half of white the tone curve
+  is that of standard range; from there it goes on to the peak, where standard
+  range ends at white. The canvas looks as it does in standard range.
+- **It follows the display.** A window moved to a display out of its HDR mode, or a
+  mode turned off, goes back to standard range with the next frame, and on again
+  when it can. Each makes the swap chain again. The engine never changes the
+  display's mode, which is its owner's.
+- **What cannot is said.** `tb_renderer_hdr_output_status_of()` tells whether it
+  runs, at what levels, and why not; `tb_renderer_hdr_output_available()` whether
+  to offer it. It runs on D3D12, with the raster lighting mode. The other backends
+  draw in standard range.
+- **A capture is in standard range**, what is brighter than white being white.
+
+Everything is drawn into half floats encoded as sRGB is, past 1, so that what is
+blended looks as in standard range. A last pass, `hdr output`, writes them into
+the swap chain as HDR10: BT.2020 and PQ, ten bits a channel, which frame
+generation takes too. The primitives are `tb_rhi_display_of()` and
+`TB_RHI_COLOR_SPACE_HDR10` ([the RHI](rhi.md)).
+
 ## Quality and profiles
 
 A `tb_renderer_quality` holds what the quality settings set, as Unreal's
@@ -1222,7 +1256,7 @@ the same way, but no library holds it.
 
 ## Not yet
 
-- Instanced draws; surfaces that are seen through (#799).
+- Instanced draws.
 - Skinned meshes in ray tracing, dual-quaternion skinning, more than four joints a vertex, and normals of non-uniformly
   scaled joints (transformed by the inverse transpose).
 - Skinning on the CPU across the job system's workers, rather than on the
@@ -1230,7 +1264,8 @@ the same way, but no library holds it.
 - Shadows of point and spot lights, and light culling by tiles or clusters
   (#326).
 - Prefiltered image-based lighting, clouds and atmosphere.
-- Automatic exposure, `display.brightness`, and HDR output.
+- Automatic exposure, `display.brightness`, and high dynamic range on backends
+  other than D3D12.
 - FXAA, sharpening, dynamic resolution, and the
   vendors' upscalers as [upscalers](#other-upscalers).
 - Precomputed tangents, texture compression, and streaming of mip levels.
