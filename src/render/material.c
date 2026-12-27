@@ -52,6 +52,7 @@ struct tb_material
     float alpha_cutoff;
     bool double_sided;
     bool unlit;
+    bool blended;
 };
 
 /* A draw's constants, as the material shader's MaterialConstants lays
@@ -508,6 +509,7 @@ tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *d
     material->alpha_cutoff = desc->alpha_cutoff;
     material->double_sided = desc->double_sided;
     material->unlit = desc->unlit;
+    material->blended = desc->blended;
     return material;
 }
 
@@ -550,6 +552,11 @@ void tb_renderer_draw_mesh_material(tb_renderer *renderer, const tb_mesh *mesh, 
     tb_renderer_add_draw(renderer, &draw);
 }
 
+bool tb_material_is_blended(const tb_material *material)
+{
+    return material != NULL && material->blended;
+}
+
 bool tb_material_is_cut_out(const tb_material *material)
 {
     return material->alpha_cutoff > 0.0f;
@@ -584,8 +591,7 @@ tb_ray_record tb_renderer_material_record(const tb_renderer *renderer, const tb_
     return record;
 }
 
-/* Whether a transform mirrors what it places, which turns its triangles over. */
-static bool tb_transform_mirrors(const tb_mat4 *transform)
+bool tb_transform_mirrors(const tb_mat4 *transform)
 {
     const tb_vec4 *const columns = transform->columns;
     const tb_vec3 x = {columns[0].x, columns[0].y, columns[0].z};
@@ -607,6 +613,11 @@ tb_rhi_pipeline tb_renderer_material_pipeline(const tb_renderer *renderer,
         return renderer->masked_pipeline;
     }
     return two_sided ? renderer->two_sided_pipeline : renderer->material_pipeline;
+}
+
+bool tb_material_is_double_sided(const tb_material *material)
+{
+    return material != NULL && material->double_sided;
 }
 
 uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_draw *draw,
@@ -694,22 +705,28 @@ static tb_rhi_result tb_material_sampler_create(tb_renderer *renderer, uint32_t 
     return result;
 }
 
-static tb_rhi_result tb_material_pipelines(tb_renderer *renderer, tb_rhi_error *error)
+void tb_material_vertex_layout(tb_rhi_graphics_pipeline_desc *desc)
 {
-    const tb_rhi_vertex_attribute attributes[4] = {
+    static const tb_rhi_vertex_attribute attributes[4] = {
         {.semantic = "POSITION", .format = TB_RHI_FORMAT_R32G32B32_FLOAT},
         {.semantic = "NORMAL", .format = TB_RHI_FORMAT_R32G32B32_FLOAT, .offset = 12},
         {.semantic = "TEXCOORD", .format = TB_RHI_FORMAT_R32G32_FLOAT, .offset = 24},
         /* Where the vertex was in the last frame, from vertices of its own. */
         {.semantic = "PREVIOUS", .format = TB_RHI_FORMAT_R32G32B32_FLOAT, .buffer = 1}};
+
+    desc->attributes = attributes;
+    desc->attribute_count = 4;
+    desc->buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_mesh_vertex)};
+    desc->buffers[1] = desc->buffers[0];
+    desc->buffer_count = 2;
+}
+
+static tb_rhi_result tb_material_pipelines(tb_renderer *renderer, tb_rhi_error *error)
+{
     tb_rhi_graphics_pipeline_desc desc = {0};
     tb_rhi_result result = TB_RHI_OK;
 
-    desc.attributes = attributes;
-    desc.attribute_count = 4;
-    desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_mesh_vertex)};
-    desc.buffers[1] = desc.buffers[0];
-    desc.buffer_count = 2;
+    tb_material_vertex_layout(&desc);
     desc.cull = TB_RHI_CULL_BACK;
     desc.depth_test = true;
     desc.depth_write = true;

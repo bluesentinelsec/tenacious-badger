@@ -629,6 +629,8 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->material_pipeline,
                                        &renderer->two_sided_pipeline,
                                        &renderer->masked_pipeline,
+                                       &renderer->transparent_front_pipeline,
+                                       &renderer->transparent_back_pipeline,
                                        &renderer->sky_pipeline,
                                        &renderer->lighting_pipeline,
                                        &renderer->lighting_unshadowed_pipeline,
@@ -862,6 +864,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_transparent_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_sky_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -926,6 +933,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_skinning_destroy(renderer);
         tb_renderer_motion_destroy(renderer);
         tb_renderer_sky_destroy(renderer);
+        tb_renderer_transparent_destroy(renderer);
         tb_renderer_materials_destroy(renderer);
         tb_renderer_canvas_destroy(renderer);
         for (uint32_t slot = 0; slot < TB_RENDERER_FRAMES; slot++)
@@ -1247,6 +1255,7 @@ bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_
     tb_renderer_quality_begin_frame(renderer);
     tb_renderer_materials_begin_frame(renderer);
     renderer->draw_count = 0;
+    renderer->blended_count = 0;
     renderer->custom_count = 0;
     tb_canvas_batch_begin(&renderer->canvas, renderer->width, renderer->height,
                           renderer->viewport.target_width, renderer->viewport.target_height);
@@ -1312,6 +1321,7 @@ void tb_renderer_add_draw(tb_renderer *renderer, const tb_renderer_draw *draw)
     renderer->draws[renderer->draw_count] = *draw;
     tb_renderer_motion_follow(renderer, &renderer->draws[renderer->draw_count]);
     renderer->draw_count++;
+    renderer->blended_count += tb_material_is_blended(draw->material) ? 1u : 0u;
 }
 
 void tb_renderer_draw_mesh_shaded(tb_renderer *renderer, const tb_mesh *mesh, tb_mat4 transform,
@@ -1561,6 +1571,10 @@ static void tb_renderer_record_draws(tb_renderer_recording *recording,
         {
             continue; /* the frame's uploads ran out */
         }
+        if (renderer->deferred && tb_material_is_blended(draw->material))
+        {
+            continue; /* the transparent pass's */
+        }
         const tb_rhi_pipeline pipeline = renderer->deferred
                                              ? tb_renderer_material_pipeline(renderer, draw)
                                              : renderer->mesh_pipeline;
@@ -1627,6 +1641,59 @@ static void tb_renderer_record_gbuffer(const tb_render_graph_pass_context *pass)
     tb_renderer_recording *const recording = pass->context;
 
     tb_renderer_record_draws(recording, pass);
+}
+
+/* One draw of what is seen through, its far faces or its near ones. */
+static void tb_renderer_draw_faces(const tb_render_graph_pass_context *pass,
+                                   const tb_renderer_draw *draw, tb_rhi_pipeline pipeline)
+{
+    tb_rhi_cmd_pipeline(pass->list, pipeline);
+    tb_rhi_cmd_draw_indexed(pass->list, draw->mesh->index_count, 1, 0, 0, 0);
+}
+
+/* What is seen through, the farthest first, and of a surface with two sides
+ * the faces turned away before those turned toward the camera. */
+static void tb_renderer_record_transparent(const tb_render_graph_pass_context *pass)
+{
+    tb_renderer_recording *const recording = pass->context;
+    tb_renderer *const renderer = recording->renderer;
+    const tb_rhi_buffer uploads = renderer->frames[renderer->slot].upload;
+    tb_transparent_order *const order = tb_calloc(renderer->blended_count, sizeof(*order));
+    const size_t count = tb_renderer_transparent_sort(renderer, order);
+    const uint32_t shadows =
+        recording->shadows.side != 0
+            ? tb_rhi_texture_index(renderer->device,
+                                   tb_render_graph_rhi_texture(pass->graph, recording->shadows.map))
+            : 0u;
+
+    for (size_t index = 0; index < count; index++)
+    {
+        const tb_renderer_draw *const draw = &renderer->draws[order[index].draw];
+        const bool mirrored = tb_transform_mirrors(&draw->transform);
+        const tb_rhi_pipeline toward =
+            mirrored ? renderer->transparent_back_pipeline : renderer->transparent_front_pipeline;
+        const tb_rhi_pipeline away =
+            mirrored ? renderer->transparent_front_pipeline : renderer->transparent_back_pipeline;
+        if (draw->constants == UINT64_MAX)
+        {
+            continue; /* the frame's uploads ran out */
+        }
+        tb_rhi_cmd_pipeline(pass->list, toward);
+        if (!tb_renderer_bind_vertices(recording, pass, draw))
+        {
+            continue;
+        }
+        tb_rhi_cmd_push_constants(pass->list, &shadows, sizeof(shadows));
+        tb_rhi_cmd_constant_buffer(pass->list, 0, uploads, draw->constants);
+        tb_rhi_cmd_constant_buffer(pass->list, 1, uploads, recording->lighting);
+        tb_rhi_cmd_index_buffer(pass->list, draw->mesh->indices, 0, TB_RHI_FORMAT_R32_UINT);
+        if (tb_material_is_double_sided(draw->material))
+        {
+            tb_renderer_draw_faces(pass, draw, away);
+        }
+        tb_renderer_draw_faces(pass, draw, toward);
+    }
+    tb_free(order);
 }
 
 static uint32_t tb_renderer_graph_index(const tb_render_graph_pass_context *pass,
@@ -1779,6 +1846,32 @@ static void tb_renderer_add_gbuffer_pass(tb_renderer *renderer, tb_renderer_reco
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
+/* What is seen through, over the scene's light and into its motion. */
+static void tb_renderer_add_transparent_pass(tb_renderer *renderer,
+                                             tb_renderer_recording *recording)
+{
+    tb_render_graph_pass pass = {
+        .name = "transparent", .execute = tb_renderer_record_transparent, .context = recording};
+
+    if (renderer->blended_count == 0 || recording->lighting == UINT64_MAX)
+    {
+        return;
+    }
+    tb_renderer_access_skinned(recording, &pass);
+    if (recording->shadows.side != 0)
+    {
+        pass.accesses[pass.access_count] = (tb_render_graph_access){
+            .texture = recording->shadows.map, .state = TB_RHI_STATE_SHADER_READ};
+        pass.access_count++;
+    }
+    pass.colors[0] = (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
+    pass.colors[1] = (tb_render_graph_color){
+        .texture = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION], .load = TB_RHI_LOAD_KEEP};
+    pass.color_count = 2;
+    pass.depth = (tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_KEEP};
+    tb_render_graph_add_pass(renderer->graph, &pass);
+}
+
 /* The raster lighting mode: the G-buffer, lit into the scene's light, the
  * custom draws and the sky over it, tone mapped into `image`, the swap
  * chain's or the viewport's target, and the lines over that. */
@@ -1841,6 +1934,7 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         pass.depth = (tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_KEEP};
         tb_render_graph_add_pass(renderer->graph, &pass);
     }
+    tb_renderer_add_transparent_pass(renderer, recording);
     if (recording->temporal.constants != UINT64_MAX)
     {
         recording->temporal.scene = recording->scene;

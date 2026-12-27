@@ -38,6 +38,11 @@
  * surface, and its roughness and metallic shape its diffuse and specular
  * light.
  *
+ * **What is seen through.** A `blended` material is drawn over the scene once
+ * the scene is lit, by its alpha. Meshes are sorted whole, so two that pass
+ * through each other, or one that folds over itself, may show in the wrong
+ * order: cut such a mesh in parts, or cut it out by `alpha_cutoff` instead.
+ *
  * **Filtering.** Materials are sampled trilinearly, repeating, and
  * anisotropically as the renderer's options and tb_renderer_set_anisotropy()
  * say: what the `graphics.anisotropic_filtering` setting holds.
@@ -165,7 +170,8 @@ typedef struct tb_material_desc
 {
     /** Its color: a texture of #TB_TEXTURE_COLOR, or NULL for white. */
     const tb_texture *base_color;
-    /** Multiplies the base color: linear RGB, and alpha (not blended yet). */
+    /** Multiplies the base color: linear RGB, and alpha, which `blended`
+     * and `alpha_cutoff` go by. */
     tb_vec4 base_color_factor;
     /** Its tangent-space normals: a texture of #TB_TEXTURE_NORMAL, or NULL
      * for none. The tangents follow the mesh's texture coordinates, worked
@@ -194,6 +200,12 @@ typedef struct tb_material_desc
      * fences, grates. 0 cuts out nothing. */
     float alpha_cutoff;
     bool double_sided; /**< Seen, and lit, from behind too: cloth, leaves, paper. */
+    /** What is behind it is seen through it, as its base color's alpha says: 0
+     * leaves nothing of it, 1 nothing of what is behind. It is lit as any
+     * other, and drawn after everything solid, the farthest first by the
+     * middles of the meshes. It casts no shadow, and rays do not find it.
+     * Smoke, screens, and what fades in or out. False draws it solid. */
+    bool blended;
     /** Draw its base color alone, unlit, as #TB_MESH_FLAT draws a color:
      * screens, signs, and tests that read exact texels. */
     bool unlit;

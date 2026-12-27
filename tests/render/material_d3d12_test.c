@@ -2,6 +2,7 @@
  * land where they should on a quad facing the camera, its mip chain
  * averages in linear light, and a normal map's up is up. */
 #include "badger/canvas.h"
+#include "badger/light.h"
 #include "badger/log.h"
 #include "badger/material.h"
 #include "badger/memory.h"
@@ -13,6 +14,7 @@
 #include "tb_test.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 /* The backend the case runs on: each runs on D3D12, then on D3D11, then
  * on OpenGL. */
@@ -135,6 +137,7 @@ static const uint8_t *draw_quads(screen *opened, const tb_material *const *mater
     TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
     for (size_t index = 0; index < count; index++)
     {
+        tb_renderer_set_object(opened->renderer, index + 1u);
         tb_renderer_draw_mesh_material(opened->renderer, opened->quad, transforms[index],
                                        materials[index]);
     }
@@ -520,4 +523,287 @@ TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_opengl)
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
     sides_cutouts_and_light_case();
+}
+
+/* A material of a color, unlit, solid or seen through. */
+static tb_material *make_color(tb_renderer *renderer, tb_vec4 color, bool blended)
+{
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+
+    desc.base_color_factor = color;
+    desc.unlit = true;
+    desc.blended = blended;
+    return tb_material_create(renderer, &desc);
+}
+
+/* What is seen through is blended in linear light over what is solid and over
+ * what is seen through behind it, whatever order the draws came in, and is
+ * hidden by what is solid in front of it. */
+static void what_is_seen_through_is_blended_back_to_front_case(void)
+{
+    screen opened = {0};
+    const uint8_t *pixels = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    open_screen(&opened);
+    tb_material *const red = make_color(opened.renderer, (tb_vec4){1, 0, 0, 0.5f}, true);
+    tb_material *const green = make_color(opened.renderer, (tb_vec4){0, 1, 0, 0.5f}, true);
+    tb_material *const blue = make_color(opened.renderer, (tb_vec4){0, 0, 1, 1}, false);
+    /* Nearest first: green over red, over blue on the left alone. */
+    const tb_mat4 places[] = {tb_mat4_translation((tb_vec3){0, 0, 0.2f}),
+                              tb_mat4_translation((tb_vec3){0, 0, 0.1f}),
+                              tb_mat4_translation((tb_vec3){-1, 0, 0})};
+    const tb_mat4 behind[] = {tb_mat4_translation((tb_vec3){0, 0, 0}),
+                              tb_mat4_translation((tb_vec3){0, 0, 0.1f})};
+
+    pixels = draw_quads(&opened, (const tb_material *const[]){green, red, blue}, places, 3, &width,
+                        &height);
+    TB_TEST_EXPECT(pixel_near(pixels, width, width / 2u + height / 4u, height / 2u,
+                              display_channel(0.25f), display_channel(0.5f), 0, 3));
+    TB_TEST_EXPECT(pixel_near(pixels, width, width / 2u - height / 4u, height / 2u,
+                              display_channel(0.25f), display_channel(0.5f), display_channel(0.25f),
+                              3));
+    pixels =
+        draw_quads(&opened, (const tb_material *const[]){red, blue}, behind, 2, &width, &height);
+    TB_TEST_EXPECT(
+        pixel_near(pixels, width, width / 2u, height / 2u, 0, 0, display_channel(1.0f), 1));
+    tb_material_destroy(opened.renderer, red);
+    tb_material_destroy(opened.renderer, green);
+    tb_material_destroy(opened.renderer, blue);
+    close_screen(&opened);
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_blended_back_to_front_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    what_is_seen_through_is_blended_back_to_front_case();
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_blended_back_to_front_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    what_is_seen_through_is_blended_back_to_front_case();
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_blended_back_to_front_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    what_is_seen_through_is_blended_back_to_front_case();
+}
+
+/* The most any channel of two pictures differs by, within a rectangle. */
+static int most_difference(const uint8_t *left, const uint8_t *right, uint32_t width,
+                           tb_rhi_rect in)
+{
+    int most = 0;
+
+    for (uint32_t y = (uint32_t)in.y; y < (uint32_t)in.y + in.height; y++)
+    {
+        for (uint32_t x = (uint32_t)in.x; x < (uint32_t)in.x + in.width; x++)
+        {
+            for (int channel = 0; channel < 3; channel++)
+            {
+                const int apart = abs(channel_at(left, width, x, y, channel) -
+                                      channel_at(right, width, x, y, channel));
+                most = apart > most ? apart : most;
+            }
+        }
+    }
+    return most;
+}
+
+/* Frames of a checkered quad that moves across the view, lit by a sun that a
+ * solid quad beside it blocks from part of it: the last one, copied. */
+static uint8_t *draw_checkers(screen *opened, bool blended, int frames, float step, uint32_t *width,
+                              uint32_t *height)
+{
+    enum
+    {
+        SIZE = 32
+    };
+    uint8_t texels[SIZE * SIZE * 4] = {0};
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+    tb_light sun = TB_LIGHT_INIT;
+    const uint8_t *pixels = NULL;
+
+    tb_image_fill_checkerboard(texels, sizeof(texels), SIZE, SIZE, 4, (tb_vec4){1, 1, 1, 1},
+                               (tb_vec4){0.2f, 0.1f, 0.4f, 1});
+    tb_texture *const checkers =
+        tb_texture_create(opened->renderer, &(tb_texture_desc){.width = SIZE, .height = SIZE},
+                          texels, sizeof(texels));
+    desc.base_color = checkers;
+    desc.roughness = 0.4f;
+    desc.blended = blended;
+    tb_material *const checkered = tb_material_create(opened->renderer, &desc);
+    tb_material *const blocker = make_color(opened->renderer, (tb_vec4){1, 1, 1, 1}, false);
+    sun.kind = TB_LIGHT_DIRECTIONAL;
+    sun.direction = (tb_vec3){1, 0, -1};
+    sun.casts_shadow = true;
+    const tb_light_id light = tb_renderer_add_light(opened->renderer, &sun);
+    for (int frame = 0; frame < frames; frame++)
+    {
+        const tb_mat4 places[] = {tb_mat4_translation((tb_vec3){step * (float)frame, 0, 0}),
+                                  tb_mat4_translation((tb_vec3){-2.0f, 0, 0.5f})};
+        pixels = draw_quads(opened, (const tb_material *const[]){checkered, blocker}, places, 2,
+                            width, height);
+    }
+    const size_t bytes = (size_t)*width * *height * 4u;
+    uint8_t *const kept = tb_malloc(bytes);
+    memcpy(kept, pixels, bytes);
+    tb_renderer_remove_light(opened->renderer, light);
+    tb_material_destroy(opened->renderer, checkered);
+    tb_material_destroy(opened->renderer, blocker);
+    tb_texture_destroy(opened->renderer, checkers);
+    return kept;
+}
+
+/* What is seen through, at an alpha of 1, is lit and shadowed as the same
+ * surface solid is. */
+static void what_is_seen_through_is_lit_as_what_is_solid_case(void)
+{
+    screen opened = {0};
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    open_screen(&opened);
+    tb_renderer_set_quality(opened.renderer, &(tb_renderer_quality){.render_scale = 1.0f,
+                                                                    .max_lights = 256,
+                                                                    .reflections = true,
+                                                                    .shadow_size = 1024,
+                                                                    .shadow_distance = 40.0f});
+    uint8_t *const solid = draw_checkers(&opened, false, 1, 0.0f, &width, &height);
+    uint8_t *const blended = draw_checkers(&opened, true, 1, 0.0f, &width, &height);
+    const tb_rhi_rect all = {0, 0, width, height};
+    const uint32_t left = (width - height) / 2u;
+    TB_TEST_EXPECT_INT(most_difference(solid, blended, width, all), <=, 2);
+    /* The left of the quad is in the shadow, and its right is not. */
+    TB_TEST_EXPECT_INT(channel_at(blended, width, left + height / 16u, height / 16u, 1) + 20, <,
+                       channel_at(blended, width, left + height * 9u / 16u, height / 16u, 1));
+    tb_free(solid);
+    tb_free(blended);
+    close_screen(&opened);
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_lit_as_what_is_solid_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    what_is_seen_through_is_lit_as_what_is_solid_case();
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_lit_as_what_is_solid_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    what_is_seen_through_is_lit_as_what_is_solid_case();
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_lit_as_what_is_solid_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    what_is_seen_through_is_lit_as_what_is_solid_case();
+}
+
+/* Temporal anti-aliasing follows what is seen through where it is most of what
+ * is seen, as it follows what is solid: it leaves no trail. */
+TB_TEST(material_frame, what_is_seen_through_is_followed_as_it_moves)
+{
+    const tb_renderer_quality quality = {
+        .render_scale = 1.0f, .temporal_aa = true, .max_lights = 256, .reflections = true};
+    screen opened = {0};
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    open_screen(&opened);
+    tb_renderer_set_quality(opened.renderer, &quality);
+    uint8_t *const solid = draw_checkers(&opened, false, 16, 0.021f, &width, &height);
+    /* A renderer of its own, so that both begin the same cycle of the jitter. */
+    close_screen(&opened);
+    open_screen(&opened);
+    tb_renderer_set_quality(opened.renderer, &quality);
+    uint8_t *const blended = draw_checkers(&opened, true, 16, 0.021f, &width, &height);
+    /* Away from the quad's edges, whose depth only what is solid writes. */
+    const tb_rhi_rect middle = {(int32_t)(width / 2u - height / 8u), (int32_t)(height / 4u),
+                                height / 4u, height / 2u};
+    TB_TEST_EXPECT_INT(most_difference(solid, blended, width, middle), <=, 6);
+    tb_free(solid);
+    tb_free(blended);
+    close_screen(&opened);
+}
+
+/* Where rays trace the shadows of what is solid, what is seen through is still
+ * shadowed, by the sun's map. */
+TB_TEST(material_frame, what_is_seen_through_is_shadowed_where_rays_trace_the_rest)
+{
+    screen opened = {0};
+    tb_renderer_capabilities capabilities = {0};
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    open_screen(&opened);
+    tb_renderer_capabilities_of(opened.renderer, &capabilities);
+    if (!capabilities.ray_tracing)
+    {
+        close_screen(&opened);
+        TB_TEST_SKIP("no rays here");
+    }
+    tb_renderer_set_quality(opened.renderer, &(tb_renderer_quality){.render_scale = 1.0f,
+                                                                    .max_lights = 256,
+                                                                    .reflections = true,
+                                                                    .shadow_size = 1024,
+                                                                    .shadow_distance = 40.0f,
+                                                                    .ray_shadows = true});
+    uint8_t *const blended = draw_checkers(&opened, true, 1, 0.0f, &width, &height);
+    const uint32_t left = (width - height) / 2u;
+    TB_TEST_EXPECT_INT(channel_at(blended, width, left + height / 16u, height / 16u, 1) + 20, <,
+                       channel_at(blended, width, left + height * 9u / 16u, height / 16u, 1));
+    tb_free(blended);
+    close_screen(&opened);
+}
+
+/* One side of what is seen through is seen, the same one when a transform
+ * mirrors it, and both when its material has two: then the far faces are drawn
+ * and the near ones, which for a flat quad is one or the other. */
+TB_TEST(material_frame, what_is_seen_through_has_the_sides_its_material_says)
+{
+    const tb_mat4 front = tb_mat4_identity();
+    const tb_mat4 behind = tb_mat4_rotation(tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI));
+    const tb_mat4 mirrored = tb_mat4_scaling((tb_vec3){-1, 1, 1});
+    screen opened = {0};
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    open_screen(&opened);
+    desc.base_color_factor = (tb_vec4){1, 1, 1, 0.5f};
+    desc.unlit = true;
+    desc.blended = true;
+    tb_material *const one = tb_material_create(opened.renderer, &desc);
+    desc.double_sided = true;
+    tb_material *const two = tb_material_create(opened.renderer, &desc);
+    const struct
+    {
+        const tb_material *material;
+        const tb_mat4 *transform;
+        float shown;
+    } cases[] = {{one, &front, 0.5f},
+                 {one, &behind, 0.0f},
+                 {one, &mirrored, 0.5f},
+                 {two, &front, 0.5f},
+                 {two, &behind, 0.5f}};
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
+    {
+        TB_TEST_CONTEXT("case %zu", index);
+        const int gray = cases[index].shown > 0.0f ? display_channel(cases[index].shown) : 0;
+        const uint8_t *const pixels =
+            draw_quads(&opened, &cases[index].material, cases[index].transform, 1, &width, &height);
+        TB_TEST_EXPECT(pixel_near(pixels, width, width / 2u, height / 2u, gray, gray, gray, 2));
+    }
+    tb_material_destroy(opened.renderer, one);
+    tb_material_destroy(opened.renderer, two);
+    close_screen(&opened);
 }

@@ -1,0 +1,87 @@
+/* What is seen through: the order the frame's blended draws are drawn in, and
+ * the pipelines that light them over the scene. */
+#include "renderer_internal.h"
+
+#include "badger/sort.h"
+
+/* The farthest first; of two as far away, the one drawn first. */
+static int tb_transparent_compare(const void *left, const void *right, void *context)
+{
+    const tb_transparent_order *const a = left;
+    const tb_transparent_order *const b = right;
+
+    (void)context;
+    if (a->away != b->away)
+    {
+        return a->away > b->away ? -1 : 1;
+    }
+    return a->draw < b->draw ? -1 : 1;
+}
+
+size_t tb_renderer_transparent_sort(const tb_renderer *renderer, tb_transparent_order *order)
+{
+    const tb_vec3 ahead = tb_quat_rotate(renderer->camera.orientation, (tb_vec3){0, 0, -1});
+    size_t count = 0;
+
+    for (size_t index = 0; index < renderer->draw_count; index++)
+    {
+        const tb_renderer_draw *const draw = &renderer->draws[index];
+        if (!tb_material_is_blended(draw->material))
+        {
+            continue;
+        }
+        const tb_vec3 middle = tb_mat4_transform_point(draw->transform, draw->mesh->bound_center);
+        order[count].draw = (uint32_t)index;
+        order[count].away = tb_vec3_dot(tb_vec3_sub(middle, renderer->camera.position), ahead);
+        count++;
+    }
+    tb_sort(order, count, sizeof(*order), tb_transparent_compare, NULL);
+    return count;
+}
+
+/* ---------------------------------------------------------------------------
+ * The renderer's part.
+ * ------------------------------------------------------------------------- */
+
+tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error *error)
+{
+    const tb_rhi_blend blend = {.enabled = true,
+                                .color_source = TB_RHI_BLEND_SOURCE_ALPHA,
+                                .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
+                                .alpha_source = TB_RHI_BLEND_ONE,
+                                .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA};
+    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_result result = TB_RHI_OK;
+
+    if (!renderer->deferred)
+    {
+        return TB_RHI_OK;
+    }
+    tb_material_vertex_layout(&desc);
+    desc.depth_test = true;
+    desc.depth_compare = TB_RHI_COMPARE_GREATER;
+    desc.depth = TB_RENDERER_DEPTH_FORMAT;
+    desc.colors[0] = TB_RENDERER_SCENE_FORMAT;
+    desc.colors[1] = TB_RENDERER_MOTION_FORMAT;
+    desc.color_count = 2;
+    desc.blend[0] = blend;
+    desc.blend[1] = blend;
+    desc.cull = TB_RHI_CULL_BACK;
+    desc.name = "transparent, near faces";
+    result = tb_renderer_pipeline(renderer, "/Engine/Private/Transparent.hlsl", NULL, &desc,
+                                  &renderer->transparent_front_pipeline, error);
+    if (result != TB_RHI_OK)
+    {
+        return result;
+    }
+    desc.cull = TB_RHI_CULL_FRONT;
+    desc.name = "transparent, far faces";
+    return tb_renderer_pipeline(renderer, "/Engine/Private/Transparent.hlsl", NULL, &desc,
+                                &renderer->transparent_back_pipeline, error);
+}
+
+void tb_renderer_transparent_destroy(tb_renderer *renderer)
+{
+    tb_rhi_pipeline_destroy(renderer->device, renderer->transparent_front_pipeline);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->transparent_back_pipeline);
+}
