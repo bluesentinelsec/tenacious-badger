@@ -8,7 +8,11 @@
 #define LIGHTING_RAY_SHADOWS 2u
 #define LIGHTING_RAY_REFLECTIONS 4u
 #define LIGHTING_RAY_BOUNCE 8u
-#define LIGHTING_PATHS 16u
+#define LIGHTING_RAY_LIGHTS 16u
+#define LIGHTING_PATHS 32u
+// The lights that have a channel of the traced shadows each; those whose Channel
+// is above it share the signal of LightsCS.
+#define SHADOW_CHANNELS 4u
 // Reflections are traced up to a roughness, and fade to the ambient light's
 // before it; paths are followed from any.
 #define RAY_FADES_FROM 0.5
@@ -114,7 +118,7 @@ struct LightAt
     float Distance;
     float Size;
     bool Mapped;  // the light of the shadow map
-    uint Channel; // one more than its channel of the traced shadows, or 0
+    uint Channel; // one more than its channel of the traced shadows, or 0 if it casts none
 };
 LightAt ReadLight(ByteAddressBuffer lights, uint index, float3 world)
 {

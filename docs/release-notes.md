@@ -1469,3 +1469,8 @@ through a material, and glTF's `KHR_materials_transmission`,
 has a second layer of normals, `detail_normal`, and `tb_material_set_offsets()`
 moves its textures, for water that flows. The courtyard demo has a pool and
 three pieces of glass.
+
+With ray traced shadows, every light that casts shadows has them, where only
+the first four had ([many shadowed lights](renderer.md#many-shadowed-lights)):
+a light past them that should cast none sets `casts_shadow` to false. The
+courtyard demo has eight lamps, where it had three.

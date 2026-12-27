@@ -53,7 +53,7 @@ typedef struct tb_ray_constants
 
 /* How many times each effect is filtered, by twice the distance each. */
 static const uint32_t tb_ray_filters[TB_RAY_EFFECT_COUNT] = {
-    [TB_RAY_SHADOWS] = 3u, [TB_RAY_REFLECTIONS] = 3u, [TB_RAY_BOUNCE] = 5u};
+    [TB_RAY_SHADOWS] = 3u, [TB_RAY_REFLECTIONS] = 3u, [TB_RAY_BOUNCE] = 5u, [TB_RAY_LIGHTS] = 3u};
 
 /* ---------------------------------------------------------------------------
  * Making and forgetting.
@@ -69,6 +69,7 @@ static tb_rhi_result tb_rays_make_pipelines(tb_renderer *renderer, tb_rhi_error 
         [TB_RAY_PIPELINE_SHADOWS] = {"/Engine/Private/RayEffects.hlsl", "ShadowsCS"},
         [TB_RAY_PIPELINE_REFLECTIONS] = {"/Engine/Private/RayEffects.hlsl", "ReflectionsCS"},
         [TB_RAY_PIPELINE_BOUNCE] = {"/Engine/Private/RayEffects.hlsl", "BounceCS"},
+        [TB_RAY_PIPELINE_LIGHTS] = {"/Engine/Private/RayEffects.hlsl", "LightsCS"},
         [TB_RAY_PIPELINE_PATH_REFLECTIONS] = {"/Engine/Private/RayEffects.hlsl",
                                               "PathReflectionsCS"},
         [TB_RAY_PIPELINE_PATH_BOUNCE] = {"/Engine/Private/RayEffects.hlsl", "PathBounceCS"},
@@ -548,9 +549,11 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
     recording->renderer = renderer;
     recording->constants = UINT64_MAX;
     rays->settles_behind = false;
-    rays->effects = (quality->ray_shadows ? 1u << TB_RAY_SHADOWS : 0u) |
-                    (quality->ray_reflections ? 1u << TB_RAY_REFLECTIONS : 0u) |
-                    (quality->ray_bounce ? 1u << TB_RAY_BOUNCE : 0u);
+    rays->effects =
+        (quality->ray_shadows ? 1u << TB_RAY_SHADOWS : 0u) |
+        (quality->ray_reflections ? 1u << TB_RAY_REFLECTIONS : 0u) |
+        (quality->ray_bounce ? 1u << TB_RAY_BOUNCE : 0u) |
+        (quality->ray_shadows && tb_renderer_shares_shadows(renderer) ? 1u << TB_RAY_LIGHTS : 0u);
     if (rays->effects == 0 || renderer->draw_count == 0)
     {
         rays->effects = 0;
@@ -642,7 +645,8 @@ static uint32_t tb_rays_storage(const tb_ray_recording *recording,
 static tb_ray_indices tb_rays_shared(const tb_ray_recording *recording,
                                      const tb_render_graph_pass_context *pass)
 {
-    return (tb_ray_indices){.normal = tb_rays_index(recording, pass, recording->normal),
+    return (tb_ray_indices){.base_color = tb_rays_index(recording, pass, recording->base_color),
+                            .normal = tb_rays_index(recording, pass, recording->normal),
                             .surface = tb_rays_index(recording, pass, recording->surface),
                             .depth = tb_rays_index(recording, pass, recording->depth),
                             .motion = tb_rays_index(recording, pass, recording->motion),
@@ -678,7 +682,8 @@ static void tb_rays_execute_trace(const tb_render_graph_pass_context *pass)
     static const tb_ray_pipeline pipelines[TB_RAY_EFFECT_COUNT][2] = {
         [TB_RAY_SHADOWS] = {TB_RAY_PIPELINE_SHADOWS, TB_RAY_PIPELINE_SHADOWS},
         [TB_RAY_REFLECTIONS] = {TB_RAY_PIPELINE_REFLECTIONS, TB_RAY_PIPELINE_PATH_REFLECTIONS},
-        [TB_RAY_BOUNCE] = {TB_RAY_PIPELINE_BOUNCE, TB_RAY_PIPELINE_PATH_BOUNCE}};
+        [TB_RAY_BOUNCE] = {TB_RAY_PIPELINE_BOUNCE, TB_RAY_PIPELINE_PATH_BOUNCE},
+        [TB_RAY_LIGHTS] = {TB_RAY_PIPELINE_LIGHTS, TB_RAY_PIPELINE_LIGHTS}};
     const tb_ray_signal *const signal = pass->context;
     const bool paths = (signal->recording->renderer->rays.effects & TB_RAY_PATHS) != 0;
     tb_ray_indices indices = tb_rays_shared(signal->recording, pass);
@@ -737,6 +742,7 @@ static void tb_rays_access(tb_render_graph_pass *pass, tb_render_graph_texture t
 /* What every pass over the G-buffer reads. */
 static void tb_rays_read_gbuffer(const tb_ray_recording *recording, tb_render_graph_pass *pass)
 {
+    tb_rays_access(pass, recording->base_color, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(pass, recording->normal, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(pass, recording->surface, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(pass, recording->depth, TB_RHI_STATE_SHADER_READ);
@@ -774,7 +780,8 @@ static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recor
     static const char *const names[TB_RAY_EFFECT_COUNT][2] = {
         [TB_RAY_SHADOWS] = {"ray shadows", "denoise shadows"},
         [TB_RAY_REFLECTIONS] = {"ray reflections", "denoise reflections"},
-        [TB_RAY_BOUNCE] = {"ray bounce", "denoise bounce"}};
+        [TB_RAY_BOUNCE] = {"ray bounce", "denoise bounce"},
+        [TB_RAY_LIGHTS] = {"ray lights", "denoise lights"}};
     tb_rays *const rays = &renderer->rays;
     tb_ray_signal *const signal = &recording->signals[effect];
     tb_render_graph_pass pass = {

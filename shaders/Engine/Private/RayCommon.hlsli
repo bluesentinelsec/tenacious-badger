@@ -22,6 +22,7 @@ ConstantBuffer<RayConstants> Tracing : register(b2);
 #define SIGNAL_SHADOWS 0u
 #define SIGNAL_REFLECTIONS 1u
 #define SIGNAL_BOUNCE 2u
+#define SIGNAL_LIGHTS 3u
 #define SIGNAL_BEHIND 7u // the lit scene, for glass to show
 // Above what the G-buffer's motion is where a mesh was drawn.
 #define NO_MOTION 3.5

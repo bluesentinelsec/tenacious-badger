@@ -25,8 +25,18 @@ float RoughnessAt(int2 pixel)
     Texture2D<float4> surface_map = ResourceDescriptorHeap[Ray.Surface];
     return surface_map.Load(int3(pixel, 0)).g;
 }
+// Whether the signal is how much of some lights arrives, which has no color of
+// what a ray met and no distance to it.
+bool OfLights()
+{
+    return Ray.Signal == SIGNAL_SHADOWS || Ray.Signal == SIGNAL_LIGHTS;
+}
 float MostFrames(int2 pixel)
 {
+    if (Ray.Signal == SIGNAL_LIGHTS)
+    {
+        return 24.0; // which light is chosen is chance too
+    }
     if (Ray.Signal == SIGNAL_SHADOWS)
     {
         return 16.0;
@@ -103,7 +113,7 @@ void AccumulateCS(uint3 thread : SV_DispatchThreadID)
 // How many pixels away the filter may reach.
 float ReachOf(int2 pixel, float4 center, float away)
 {
-    if (Ray.Signal == SIGNAL_SHADOWS)
+    if (OfLights())
     {
         return 16.0;
     }
@@ -185,7 +195,7 @@ void FilterCS(uint3 thread : SV_DispatchThreadID)
     for (uint tap = 0; tap < 9; tap++)
     {
         float4 alike = float4(1, 1, 1, 1);
-        if (Ray.Signal == SIGNAL_SHADOWS)
+        if (OfLights())
         {
             alike = exp(-abs(values[tap] - center) / (trust * noise + 0.01));
         }

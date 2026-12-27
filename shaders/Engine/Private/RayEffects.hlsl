@@ -3,6 +3,8 @@
 //
 // - ShadowsCS: how much of each light with a channel reaches the pixel, by
 //   one ray to a point of the light, so that shadows soften with distance.
+// - LightsCS: how much of what every other light that casts a shadow gives
+//   reaches the pixel, by a ray to one of them, chosen as often as it gives.
 // - ReflectionsCS: the light from where a surface reflects, about a normal
 //   chosen of its microfacets that are seen (Heitz, "Sampling the GGX
 //   Distribution of Visible Normals", 2018).
@@ -13,7 +15,7 @@
 // - PathReflectionsCS and PathBounceCS: the last two for the path tracing
 //   mode, whose rays go on from surface to surface.
 //
-// All but the first write how far their ray went in alpha.
+// All but the first two write how far their ray went in alpha.
 #include "RayScene.hlsli"
 // The most light a ray brings, so that one ray in many that finds a lamp
 // does not leave a spot.
@@ -66,7 +68,7 @@ void ShadowsCS(uint3 thread : SV_DispatchThreadID)
     for (uint index = 0; index < Lighting.Lights.z; index++)
     {
         const LightAt light = ReadLight(lights, index, pixel.World);
-        if (light.Channel == 0)
+        if (light.Channel == 0 || light.Channel > SHADOW_CHANNELS)
         {
             continue;
         }
@@ -85,6 +87,90 @@ void ShadowsCS(uint3 thread : SV_DispatchThreadID)
         }
     }
     output[thread.xy] = visible;
+}
+// The part of the shared lights' light that arrives, for each color: what one
+// gives, as many times as it stands for them all, by what they would give
+// together. The lighting pass has that sum without noise, and multiplies it by
+// this (Heitz et al., "Combining Analytic Direct Illumination and Stochastic
+// Shadows", 2018), so that only where there is a shadow is there any.
+[numthreads(8, 8, 1)]
+void LightsCS(uint3 thread : SV_DispatchThreadID)
+{
+    if (Outside(thread.xy))
+    {
+        return;
+    }
+    RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
+    ByteAddressBuffer lights = ResourceDescriptorHeap[Lighting.Lights.x];
+    const Pixel pixel = ReadPixel(int2(thread.xy));
+    output[thread.xy] = float4(1, 1, 1, 1);
+    if (!pixel.Any)
+    {
+        return;
+    }
+    Texture2D<float4> base_map = ResourceDescriptorHeap[Ray.BaseColor];
+    Texture2D<float4> surface_map = ResourceDescriptorHeap[Ray.Surface];
+    const float3 base = base_map.Load(int3(thread.xy, 0)).rgb;
+    const float metallic = surface_map.Load(int3(thread.xy, 0)).r;
+    const float3 diffuse = base * (1.0 - metallic);
+    const float3 specular = lerp(float3(0.04, 0.04, 0.04), base, metallic);
+    const float3 view = ViewFrom(pixel.World);
+    const float n_dot_v = saturate(abs(dot(pixel.Normal, view)) + 1e-5);
+    const float a = max(pixel.Roughness, 0.02) * max(pixel.Roughness, 0.02);
+    float3 sum = float3(0, 0, 0);
+    float3 chosen = float3(0, 0, 0);
+    float total = 0.0;
+    float weight_chosen = 0.0;
+    float left = Random(thread.xy, 5).x;
+    float3 to_chosen = float3(0, 1, 0);
+    float size = 0.0;
+    float distance = 0.0;
+    float reach = 0.0;
+    for (uint index = 0; index < Lighting.Lights.z; index++)
+    {
+        const LightAt light = ReadLight(lights, index, pixel.World);
+        if (light.Channel <= SHADOW_CHANNELS)
+        {
+            continue;
+        }
+        const float3 given = Shade(diffuse, specular, a * a, pixel.Normal, view, light.ToLight,
+                                   n_dot_v) * light.Radiance;
+        const float weight = dot(given, float3(0.2126, 0.7152, 0.0722));
+        if (weight <= 0.0)
+        {
+            continue;
+        }
+        sum += given;
+        total += weight;
+        const float chance = weight / total;
+        if (left < chance)
+        {
+            left /= chance;
+            weight_chosen = weight;
+            chosen = given;
+            to_chosen = light.ToLight;
+            size = light.Size;
+            distance = light.Distance < 1e5 ? light.Distance : 1.0;
+            reach = ReachOfLight(light);
+        }
+        else
+        {
+            left = (left - chance) / max(1.0 - chance, 1e-6);
+        }
+    }
+    if (weight_chosen <= 0.0)
+    {
+        return;
+    }
+    const float2 disk = OnDisk(Random(thread.xy, 6)) * size;
+    const float3 to_light = AroundAxis(float3(disk, distance), to_chosen);
+    if (dot(pixel.Normal, to_light) <= 0.0 ||
+        Blocked(Above(pixel.World, pixel.Normal), to_light, reach))
+    {
+        output[thread.xy] = float4(0, 0, 0, 1);
+        return;
+    }
+    output[thread.xy] = float4(chosen * (total / weight_chosen) / max(sum, 1e-6), 1);
 }
 // The normal of a microfacet that is seen, in the frame of the surface's.
 float3 SeenNormal(float3 view, float a, float2 random)
