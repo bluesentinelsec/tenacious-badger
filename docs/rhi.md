@@ -359,7 +359,8 @@ stage finds a top one by its index, as it finds a buffer, and traces with
   and `tb_rhi_cmd_build_accelerations()` builds it on the GPU from buffers,
   in scratch memory its caller gives.
 - **Instances are a buffer.** `tb_rhi_ray_instances_write()` writes them to
-  upload memory as the GPU reads them.
+  upload memory as the GPU reads them. A scene holds at least one: one of
+  nothing is an instance of a mask of 0, which no ray meets.
 - **Updated or built again.** One made with `TB_RHI_ACCELERATION_UPDATABLE` is
   moved to where its vertices or instances are now, which is faster than
   building it and makes tracing slower the farther they go. One that changes

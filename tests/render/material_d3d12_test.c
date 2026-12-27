@@ -938,7 +938,10 @@ TB_TEST(material_frame, glass_bends_blurs_and_tints_on_opengl)
  * red is green. */
 TB_TEST(material_frame, a_texture_moves_over_its_surface)
 {
-    static const uint8_t halves[] = {255, 0, 0, 255, 0, 255, 0, 255};
+    /* Two texels of each, so that what is looked at is between two alike and
+     * filters to their color wherever in a pixel its middle is. */
+    static const uint8_t halves[] = {255, 0,   0, 255, 255, 0,   0, 255,
+                                     0,   255, 0, 255, 0,   255, 0, 255};
     const tb_mat4 place = tb_mat4_identity();
     const int white = display_channel(1.0f);
     screen opened = {0};
@@ -949,7 +952,7 @@ TB_TEST(material_frame, a_texture_moves_over_its_surface)
     tb_test_backend = TB_RHI_BACKEND_D3D12;
     open_screen(&opened);
     tb_texture *const texture = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 2, .height = 1}, halves, sizeof(halves));
+        opened.renderer, &(tb_texture_desc){.width = 4, .height = 1}, halves, sizeof(halves));
     desc.base_color = texture;
     desc.unlit = true;
     tb_material *const material = tb_material_create(opened.renderer, &desc);

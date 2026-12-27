@@ -1378,7 +1378,9 @@ Rays are traced on D3D12: `badger/rhi_rays.h` makes and builds acceleration
 structures, which shaders find by index and trace through with `RayQuery`
 ([acceleration structures](rhi.md#acceleration-structures)). A device says it
 has them by `TB_RHI_FEATURE_RAY_QUERY`. `TB_RHI_STATE_GEOMETRY` is the state of
-vertices and indices that draws, shaders and builds all read.
+vertices and indices that draws, shaders and builds all read. A scene is built
+of one instance or more, since not every device survives the build of none:
+where there is nothing to trace, place one with a `mask` of 0.
 
 The hybrid lighting mode traces rays on D3D12: the lights' shadows, reflections
 of the scene, and the light that bounces between surfaces, each denoised and
